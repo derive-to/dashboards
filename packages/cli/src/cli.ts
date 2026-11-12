@@ -6,7 +6,13 @@ import { checkCatalog, type Issue, validateModel } from "@derive-dashboards/core
 import { migrate } from "derive-dashboards";
 import { type CliConfig, loadConfig } from "./config";
 import { proposeModel } from "./propose";
-import { renderDrizzle, renderKysely, renderModel } from "./render";
+import {
+	type GenerateDialect,
+	renderDrizzle,
+	renderKysely,
+	renderModel,
+	renderSql,
+} from "./render";
 
 export type Io = { cwd: string; out: (line: string) => void; err: (line: string) => void };
 
@@ -18,12 +24,27 @@ const USAGE = `Usage: derive-dashboards <command> [options]
       Prove the config's model against the database: tables, columns, keys, types.
   migrate
       Create or update the library's own tables (dd_*), under a lock.
-  generate --orm drizzle|kysely --out <file>
+  generate --orm drizzle|sql|kysely [--dialect postgres|sqlite] --out <file>
       Write the library's tables as ORM definitions, for typing.
 
   --config <file>   defaults to derive-dashboards.config.ts`;
 
-type Flags = { config?: string; tenant?: string[]; out?: string; force?: boolean; orm?: string };
+type Flags = {
+	config?: string;
+	tenant?: string[];
+	out?: string;
+	force?: boolean;
+	orm?: string;
+	dialect?: string;
+};
+
+/** The schema file for a host's own migration tool. */
+function generated(orm: string | undefined, dialect: GenerateDialect): string {
+	if (orm === "drizzle") return renderDrizzle(dialect);
+	if (orm === "sql") return renderSql(dialect);
+	if (orm === "kysely") return renderKysely();
+	throw new Error("generate needs --orm drizzle, sql or kysely.");
+}
 
 function need<T>(value: T | undefined, what: string): T {
 	if (value === undefined) throw new Error(`The config has no ${what}.`);
@@ -85,9 +106,10 @@ const COMMANDS: Record<string, (config: CliConfig, flags: Flags, io: Io) => Prom
 		return 0;
 	},
 	async generate(_config, flags, io) {
-		const render = { drizzle: renderDrizzle, kysely: renderKysely }[flags.orm ?? ""];
-		if (render === undefined) throw new Error("generate needs --orm drizzle or --orm kysely.");
-		await writeNew(io, need(flags.out, "--out"), render(), true);
+		const dialect = flags.dialect ?? "postgres";
+		if (dialect !== "postgres" && dialect !== "sqlite")
+			throw new Error("--dialect is postgres or sqlite.");
+		await writeNew(io, need(flags.out, "--out"), generated(flags.orm, dialect), true);
 		return 0;
 	},
 };
@@ -103,6 +125,7 @@ export async function run(argv: readonly string[], io: Io, given?: CliConfig): P
 			out: { type: "string" },
 			force: { type: "boolean" },
 			orm: { type: "string" },
+			dialect: { type: "string" },
 		},
 	});
 	const command = COMMANDS[positionals[0] ?? ""];

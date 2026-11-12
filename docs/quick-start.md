@@ -84,15 +84,16 @@ export const dashboards = deriveDashboards({
 app.all("/api/dashboards/*", (c) => dashboards.handler(c.req.raw));
 ```
 
-To keep stored dashboards as well as code-defined ones, add a store in the same database and
-migrate once per deploy ([the store](store.md)):
+To keep stored dashboards as well as code-defined ones, add a store in the same database. Its
+tables go in your own migrations: `derive-dashboards generate --orm drizzle` (or `--orm sql`)
+writes them for your tool ([the store](store.md)).
 
 ```ts
 const database = postgresStore({
 	run: async (text, params) => (await pool.query(text, [...params])).rows,
 	transaction: (fn) => inTransaction(pool, fn),
 });
-await migrate(database); // or `derive-dashboards migrate`
+// No migration tool? `await migrate(database)` creates the tables itself.
 ```
 
 The [CLI](cli.md) proposes a model from your tables (`derive-dashboards init --tenant

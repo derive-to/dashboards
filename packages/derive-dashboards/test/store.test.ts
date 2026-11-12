@@ -23,6 +23,7 @@ beforeAll(async () => {
 			title: "Our tasks",
 			description: null,
 			owner_id: "u1",
+			owner_kind: "user",
 			current_version: 2,
 			default_of: "tasks",
 			archived_at: null,
@@ -69,6 +70,35 @@ describe("dashboards from the store", () => {
 		});
 		expect((await ask("/dashboards/list", "admin")).body).toEqual({
 			dashboards: [{ id: "s1", title: "Our tasks", version: 2 }],
+		});
+	});
+
+	it("keeps serving the built-in while a customized copy is unpublished", async () => {
+		// Tenant b has started a copy of "tasks": a row with no published version yet.
+		await adapter.create({
+			table: "dd_dashboard",
+			data: {
+				id: "b1",
+				tenant: { org: "b" },
+				tenant_hash: await tenantHash({ org: "b" }),
+				key: "tasks",
+				title: "Draft copy",
+				description: null,
+				owner_id: "u9",
+				owner_kind: "user",
+				current_version: null,
+				default_of: "tasks",
+				archived_at: null,
+				created_at: NOW,
+				updated_at: NOW,
+			},
+		});
+		expect(
+			(await ask("/dashboards/get", "other", { dashboardId: "default:tasks" })).body,
+		).toMatchObject({ id: "default:tasks", version: 0 });
+		expect((await ask("/dashboards/get", "other", { dashboardId: "b1" })).status).toBe(404);
+		expect((await ask("/dashboards/list", "other")).body).toEqual({
+			dashboards: [{ id: "default:tasks", title: "Tasks", version: 0 }],
 		});
 	});
 

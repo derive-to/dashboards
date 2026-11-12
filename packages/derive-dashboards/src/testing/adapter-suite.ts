@@ -33,6 +33,7 @@ async function seedDashboard(
 			title: `Title ${id}`,
 			description: null,
 			owner_id: "u1",
+			owner_kind: "user",
 			current_version: 1,
 			default_of: null,
 			archived_at: null,

@@ -16,7 +16,6 @@ export type Verb = "view" | "edit" | "manage";
 
 export type Resource =
 	| { kind: "dashboard"; id: string }
-	| { kind: "saved_query"; id: string }
 	| { kind: "source"; id: string }
 	| { kind: "member"; id: string }
 	| { kind: "tenant" };

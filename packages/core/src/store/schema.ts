@@ -21,7 +21,11 @@ const json = { type: "json" } as const;
 const at = { type: "timestamp" } as const;
 
 export const TABLES = {
-	/** One row per dashboard. Title and description are projections of the current version's meta. */
+	/**
+	 * One row per dashboard. Title and description are projections of the current version's meta.
+	 * `current_version` is null until the first publish: a new dashboard that is only a draft, or
+	 * a built-in a workspace has started to customize, which keeps serving the built-in.
+	 */
 	dd_dashboard: {
 		fields: {
 			id: text,
@@ -31,7 +35,8 @@ export const TABLES = {
 			title: text,
 			description: optionalText,
 			owner_id: text,
-			current_version: integer,
+			owner_kind: text,
+			current_version: { type: "integer", nullable: true },
 			default_of: optionalText,
 			archived_at: { type: "timestamp", nullable: true },
 			created_at: at,
@@ -102,22 +107,6 @@ export const TABLES = {
 			created_at: at,
 		},
 		primaryKey: ["id"],
-	},
-	dd_saved_query: {
-		fields: {
-			id: text,
-			tenant: json,
-			tenant_hash: text,
-			owner_id: text,
-			title: text,
-			query: json,
-			display: { type: "json", nullable: true },
-			revision: integer,
-			created_at: at,
-			updated_at: at,
-		},
-		primaryKey: ["id"],
-		indexes: [{ name: "dd_saved_query_tenant", fields: ["tenant_hash"] }],
 	},
 	/** Off by default: one row per answered query, for `check --perf`. */
 	dd_query_log: {

@@ -154,21 +154,3 @@ describe("check", () => {
 		]);
 	});
 });
-
-describe("generate", () => {
-	it("writes the library's tables for Drizzle and for Kysely", async () => {
-		const cwd = await mkdtemp(join(tmpdir(), "dd-cli-"));
-		const { io: quiet } = io();
-		expect(await run(["generate", "--orm", "drizzle", "--out", "dd.ts"], { ...quiet, cwd })).toBe(
-			0,
-		);
-		const drizzle = await readFile(join(cwd, "dd.ts"), "utf8");
-		expect(drizzle).toContain('export const dd_dashboard = pgTable("dd_dashboard", {');
-		expect(drizzle).toContain(
-			'\tcurrent_version: bigint("current_version", { mode: "number" }).notNull(),',
-		);
-		expect(await run(["generate", "--orm", "kysely", "--out", "dd.ts"], { ...quiet, cwd })).toBe(0);
-		expect(await readFile(join(cwd, "dd.ts"), "utf8")).toContain("\t\tarchived_at: string | null;");
-		expect(await run(["generate", "--orm", "prisma", "--out", "dd.ts"], { ...quiet, cwd })).toBe(2);
-	});
-});

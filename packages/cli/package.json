@@ -45,6 +45,7 @@
 	"devDependencies": {
 		"@electric-sql/pglite": "catalog:",
 		"@types/node": "catalog:",
+		"drizzle-orm": "catalog:",
 		"vitest": "catalog:"
 	}
 }

@@ -1,4 +1,12 @@
-import { type Model, TABLES } from "@derive-dashboards/core";
+import {
+	createTable,
+	type Field,
+	LEDGER,
+	type Model,
+	type StoreDialect,
+	TABLES,
+	type TableDef,
+} from "@derive-dashboards/core";
 
 const IDENT = /"([A-Za-z_$][A-Za-z0-9_$]*)":/gu;
 
@@ -23,13 +31,86 @@ export const model = defineModel(${literal(model)});
 `;
 }
 
-const DRIZZLE = {
+/** The tables a host migrates: every table but `migrate`'s own ledger. */
+const HOST_TABLES = Object.entries(TABLES).filter(([name]) => name !== LEDGER);
+
+const HEADER = `// Written by \`derive-dashboards generate\`. Migrate it with your own tool; regenerate after
+// upgrading derive-dashboards. Each release only adds tables and nullable columns.`;
+
+export type GenerateDialect = StoreDialect;
+
+const DRIZZLE_PG = {
 	string: "text",
 	integer: "bigint",
 	boolean: "boolean",
 	json: "jsonb",
 	timestamp: "timestamp",
 } as const;
+
+function pgColumn(column: string, field: Field): string {
+	const name = JSON.stringify(column);
+	if (field.type === "integer") return `bigint(${name}, { mode: "number" })`;
+	if (field.type === "timestamp")
+		return `timestamp(${name}, { withTimezone: true, mode: "string" })`;
+	return `${DRIZZLE_PG[field.type]}(${name})`;
+}
+
+/** SQLite stores JSON and timestamps as text (ISO 8601 in UTC) and booleans as 0 or 1. */
+function sqliteColumn(column: string, field: Field): string {
+	const name = JSON.stringify(column);
+	if (field.type === "integer") return `integer(${name}, { mode: "number" })`;
+	if (field.type === "boolean") return `integer(${name}, { mode: "boolean" })`;
+	if (field.type === "json") return `text(${name}, { mode: "json" })`;
+	return `text(${name})`;
+}
+
+/** The table's keys and indexes, as Drizzle's extra config. */
+function drizzleKeys(def: TableDef): string[] {
+	const on = (fields: readonly string[]) => fields.map((f) => `t.${f}`).join(", ");
+	return [
+		`primaryKey({ columns: [${on(def.primaryKey)}] })`,
+		...(def.unique ?? []).map(
+			(u) =>
+				`uniqueIndex(${JSON.stringify(u.name)}).on(${on(u.fields)})${
+					u.whereNull === undefined ? "" : `.where(sql\`${JSON.stringify(u.whereNull)} IS NULL\`)`
+				}`,
+		),
+		...(def.indexes ?? []).map((i) => `index(${JSON.stringify(i.name)}).on(${on(i.fields)})`),
+	];
+}
+
+/**
+ * The library's tables as Drizzle tables, with their keys and indexes, for drizzle-kit to
+ * migrate like the host's own.
+ */
+export function renderDrizzle(dialect: GenerateDialect = "postgres"): string {
+	const pg = dialect === "postgres";
+	const tables = HOST_TABLES.map(([name, def]) => {
+		const columns = Object.entries(def.fields).map(([column, field]) => {
+			const base = pg ? pgColumn(column, field) : sqliteColumn(column, field);
+			return `\t\t${column}: ${base}${"nullable" in field ? "" : ".notNull()"},`;
+		});
+		const keys = drizzleKeys(def).map((k) => `\t\t${k},`);
+		const table = pg ? "pgTable" : "sqliteTable";
+		return `export const ${name} = ${table}(\n\t${JSON.stringify(name)},\n\t{\n${columns.join("\n")}\n\t},\n\t(t) => [\n${keys.join("\n")}\n\t],\n);`;
+	});
+	const imports = pg
+		? `import { bigint, boolean, index, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";`
+		: `import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";`;
+	return `${HEADER}
+import { sql } from "drizzle-orm";
+${imports}
+
+${tables.join("\n\n")}
+`;
+}
+
+/** The library's tables as SQL, the statements \`migrate\` runs, for a host's own migration files. */
+export function renderSql(dialect: GenerateDialect = "postgres"): string {
+	const statements = HOST_TABLES.flatMap(([name, def]) => createTable(dialect, name, def));
+	return `${HEADER.replaceAll("//", "--")}\n${statements.map((s) => `${s};`).join("\n")}\n`;
+}
+
 const TS = {
 	string: "string",
 	integer: "number",
@@ -38,35 +119,16 @@ const TS = {
 	timestamp: "string",
 } as const;
 
-/**
- * The library's tables as Drizzle table definitions, for typing and so drizzle-kit leaves
- * them alone. `derive-dashboards migrate` owns them; do not migrate them with drizzle-kit.
- */
-export function renderDrizzle(): string {
-	const tables = Object.entries(TABLES).map(([name, def]) => {
-		const columns = Object.entries(def.fields).map(([column, field]) => {
-			const base = `${DRIZZLE[field.type]}(${JSON.stringify(column)}${field.type === "integer" ? ', { mode: "number" }' : field.type === "timestamp" ? ', { withTimezone: true, mode: "string" }' : ""})`;
-			return `\t${column}: ${base}${"nullable" in field ? "" : ".notNull()"},`;
-		});
-		return `export const ${name} = pgTable(${JSON.stringify(name)}, {\n${columns.join("\n")}\n});`;
-	});
-	return `// Written by \`derive-dashboards generate\`. Owned by \`derive-dashboards migrate\`; do not edit.
-import { bigint, boolean, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
-
-${tables.join("\n\n")}
-`;
-}
-
-/** The library's tables as a Kysely database interface, for typing. */
+/** The library's tables as a Kysely database interface; migrate them with \`--orm sql\`. */
 export function renderKysely(): string {
-	const tables = Object.entries(TABLES).map(([name, def]) => {
+	const tables = HOST_TABLES.map(([name, def]) => {
 		const columns = Object.entries(def.fields).map(
 			([column, field]) =>
 				`\t\t${column}: ${TS[field.type]}${"nullable" in field ? " | null" : ""};`,
 		);
 		return `\t${name}: {\n${columns.join("\n")}\n\t};`;
 	});
-	return `// Written by \`derive-dashboards generate\`. Owned by \`derive-dashboards migrate\`; do not edit.
+	return `${HEADER}
 export interface DeriveDashboardsTables {
 ${tables.join("\n")}
 }

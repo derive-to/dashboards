@@ -77,8 +77,10 @@ class StoreReader implements DashboardReader {
 		});
 	}
 
+	/** A dashboard as viewers see it: none until its first publish. */
 	async #head(row: Row | null, tenant: Tenant): Promise<DashboardHead | null> {
 		if (row === null || !sameTenant(row["tenant"], tenant)) return null;
+		if (row["current_version"] === null) return null;
 		const version = await this.#version(String(row["id"]), Number(row["current_version"]));
 		return headOf(row, version?.["spec"]);
 	}
@@ -94,7 +96,8 @@ class StoreReader implements DashboardReader {
 		const offset = cursor === undefined ? 0 : Number(cursor);
 		const rows = await this.#adapter.findMany({
 			table: "dd_dashboard",
-			where: await this.#live(tenant),
+			// Published ones only, so a page is never short.
+			where: [...(await this.#live(tenant)), { field: "current_version", op: "notNull" }],
 			orderBy: [
 				{ field: "title", direction: "asc" },
 				{ field: "id", direction: "asc" },
