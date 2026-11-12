@@ -1,0 +1,179 @@
+import type { Issue } from "../../types/primitives";
+import type { DimensionDef, Expr, MeasureDef, Model, Numeric, SourceDef } from "../types";
+import { exprIssues, linearTerms } from "./expr";
+import { modelFilterIssues } from "./filter";
+import { issue, type Path, when } from "./issues";
+
+const MAX_EXACT_TERMS = 16;
+const MAX_COEFFICIENT = 2 ** 31;
+
+function ascending(values: readonly number[]): boolean {
+	return values.every((value, i) => i === 0 || value > (values[i - 1] ?? Number.NaN));
+}
+
+type Ref = Extract<DimensionDef, { kind: "ref" }>;
+type Bucket = Extract<DimensionDef, { kind: "bucket" }>;
+
+function refIssues(source: SourceDef, dim: Ref, path: Path): Issue[] {
+	const join = source.joins?.[dim.join];
+	if (!join) return [issue("REF_JOIN_UNKNOWN", path, `There is no join named "${dim.join}".`)];
+	const toMany = join.relationship === "one_to_many";
+	return when(toMany, "REF_JOIN_TO_MANY", path, `"${dim.join}" reaches many rows.`);
+}
+
+function bucketIssues(dim: Bucket, path: Path): Issue[] {
+	const buckets = dim.edges.length + 1;
+	return [
+		...when(
+			dim.edges.length === 0 || !ascending(dim.edges),
+			"BUCKET_EDGES",
+			[...path, "edges"],
+			"Bucket edges must be a non-empty ascending list.",
+		),
+		...when(
+			dim.labels.length !== buckets,
+			"BUCKET_LABELS",
+			[...path, "labels"],
+			`${dim.edges.length} edges make ${buckets} buckets, so ${buckets} labels are needed.`,
+		),
+	];
+}
+
+function collationIssues(collation: unknown, path: Path): Issue[] {
+	const ok = collation === "binary" || collation === "ci";
+	return when(!ok, "COLLATION_MISSING", path, 'A string dimension must declare "binary" or "ci".');
+}
+
+export function dimensionIssues(source: SourceDef, dim: DimensionDef, path: Path): Issue[] {
+	switch (dim.kind) {
+		case "string":
+			return collationIssues(dim.collation, [...path, "collation"]);
+		case "ref":
+			return refIssues(source, dim, [...path, "join"]);
+		case "bucket":
+			return bucketIssues(dim, path);
+		case "expr":
+			return exprIssues(source, dim.expr, [...path, "expr"]);
+		case "number":
+		case "boolean":
+		case "time":
+			return [];
+	}
+}
+
+type Ratio = Extract<MeasureDef, { kind: "ratio" }>;
+
+function ratioIssues(source: SourceDef, measure: Ratio, path: Path): Issue[] {
+	const sides = ["numerator", "denominator"] as const;
+	return [
+		...sides.flatMap((side) => {
+			const operand = source.measures[measure[side]];
+			const at = [...path, side];
+			if (!operand) {
+				return [
+					issue("RATIO_OPERAND_UNKNOWN", at, `There is no measure named "${measure[side]}".`),
+				];
+			}
+			const nested = operand.kind === "ratio";
+			return when(nested, "RATIO_OF_RATIO", at, "A ratio's operands must be plain aggregates.");
+		}),
+		...when(
+			measure.merge !== "none",
+			"RATIO_MERGE",
+			[...path, "merge"],
+			'A ratio cannot be merged from parts; its merge must be "none".',
+		),
+	];
+}
+
+/** An exact expression is c1*x1 + c2*x2 + ..., short, with small whole-number factors. */
+function exactExprIssues(kind: "sum" | "min" | "max" | "avg", of: Expr, path: Path): Issue[] {
+	if (kind === "min" || kind === "max") {
+		return [issue("EXACT_MIN_MAX_EXPR", path, "An exact min or max takes one column.")];
+	}
+	const terms = linearTerms(of);
+	if (terms === undefined) {
+		return [
+			issue(
+				"EXACT_EXPR_NOT_LINEAR",
+				path,
+				'An exact measure takes a column, a sum or difference of columns, or a column times a whole number. Declare it "float" for anything else.',
+			),
+		];
+	}
+	return [
+		...when(
+			terms.length > MAX_EXACT_TERMS,
+			"EXACT_EXPR_TERMS",
+			path,
+			`An exact expression may have at most ${MAX_EXACT_TERMS} terms.`,
+		),
+		...when(
+			terms.some((t) => Math.abs(t.coefficient) >= MAX_COEFFICIENT),
+			"EXACT_EXPR_COEFFICIENT",
+			path,
+			"A whole-number factor in an exact expression must be below 2^31 in size.",
+		),
+	];
+}
+
+function numericIssues(numeric: Numeric, path: Path): Issue[] {
+	if (numeric === "float") return [];
+	const ok = Number.isInteger(numeric.scale) && numeric.scale >= 0 && numeric.scale <= 38;
+	return when(
+		!ok,
+		"NUMERIC_SCALE",
+		[...path, "scale"],
+		"The scale must be a whole number, 0 to 38.",
+	);
+}
+
+type Aggregate = Exclude<MeasureDef, { kind: "ratio" | "count" }>;
+
+function partitionIssues(source: SourceDef, measure: Aggregate, path: Path): Issue[] {
+	const partition = measure.partitionBy;
+	const unknown = partition !== undefined && source.dimensions[partition] === undefined;
+	return when(unknown, "PARTITION_UNKNOWN", path, `There is no dimension named "${partition}".`);
+}
+
+function percentileIssues(measure: Aggregate, path: Path): Issue[] {
+	const bad = measure.kind === "percentile" && measure.merge !== "none";
+	const message = 'A percentile cannot be merged from parts; its merge must be "none".';
+	return when(bad, "PERCENTILE_MERGE", [...path, "merge"], message);
+}
+
+/** The checks that apply only to a measure with an exact or float number type. */
+function numberIssues(measure: Aggregate, path: Path): Issue[] {
+	if (measure.kind === "percentile") return [];
+	const exactExpr = measure.numeric !== "float" && typeof measure.of !== "string";
+	return [
+		...numericIssues(measure.numeric, [...path, "numeric"]),
+		...(exactExpr && typeof measure.of !== "string"
+			? exactExprIssues(measure.kind, measure.of, [...path, "of"])
+			: []),
+	];
+}
+
+function aggregateIssues(source: SourceDef, measure: Aggregate, path: Path): Issue[] {
+	return [
+		...partitionIssues(source, measure, [...path, "partitionBy"]),
+		...(typeof measure.of === "string" ? [] : exprIssues(source, measure.of, [...path, "of"])),
+		...percentileIssues(measure, path),
+		...numberIssues(measure, path),
+	];
+}
+
+export function measureIssues(
+	model: Model,
+	sourceName: string,
+	measure: MeasureDef,
+	path: Path,
+): Issue[] {
+	const source = model.sources[sourceName];
+	if (!source) return [];
+	if (measure.kind === "ratio") return ratioIssues(source, measure, path);
+	const where = measure.where
+		? modelFilterIssues(model, sourceName, measure.where, [...path, "where"])
+		: [];
+	return measure.kind === "count" ? where : [...where, ...aggregateIssues(source, measure, path)];
+}

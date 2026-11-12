@@ -1,5 +1,6 @@
+import type { Issue } from "../types/primitives";
 import type { Model } from "./types";
-import { validateModel } from "./validate";
+import { validateModel } from "./validate/index";
 
 /**
  * Declares a model. The literal is kept exactly, so member ids such as `"job.spend"` are
@@ -14,8 +15,8 @@ export function defineModel<const M extends Model>(model: M): M {
 }
 
 export class ModelError extends Error {
-	readonly issues: ReturnType<typeof validateModel>;
-	constructor(issues: ReturnType<typeof validateModel>) {
+	readonly issues: readonly Issue[];
+	constructor(issues: readonly Issue[]) {
 		const lines = issues.map((i) => `  ${i.path.join(".")}: ${i.message} [${i.code}]`);
 		super(`The model is not valid:\n${lines.join("\n")}`);
 		this.name = "ModelError";

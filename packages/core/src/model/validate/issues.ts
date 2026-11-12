@@ -1,0 +1,18 @@
+import type { Issue } from "../../types/primitives";
+
+export type Path = readonly (string | number)[];
+
+export function issue(code: string, path: Path, message: string): Issue {
+	return { code, path, message };
+}
+
+/** One issue when the condition holds, none otherwise. */
+export function when(condition: boolean, code: string, path: Path, message: string): Issue[] {
+	return condition ? [issue(code, path, message)] : [];
+}
+
+const IDENTIFIER = /^[a-z][a-z0-9_]*$/i;
+
+export function nameIssues(name: string, path: Path): Issue[] {
+	return when(!IDENTIFIER.test(name), "NAME_INVALID", path, `"${name}" is not a valid name.`);
+}

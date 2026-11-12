@@ -22,6 +22,20 @@ dashboards inside your app, and every query runs under your tenancy and row-acce
 - **The oracle.** The reference answer every database engine must match. Today it covers the
   filter truth table.
 
+## How correctness is checked
+
+Strongest first. [AGENTS.md](AGENTS.md) has the rules.
+
+1. **Types** make wrong states impossible to write.
+2. **Proofs** (`packages/core/proofs`): the filter operators are defined once and handed to an
+   SMT solver, which proves each rule for every possible value.
+3. **Laws** (`packages/core/laws`): equations checked on every combination of a small world
+   of values, or on generated inputs.
+4. **Example tests**: one case per validation rule.
+
+Known gap: case-insensitive comparison uses JavaScript's `toLowerCase` until the Unicode
+simple case-folding table is shipped.
+
 ## Develop
 
 ```bash
@@ -29,11 +43,7 @@ pnpm install
 ```
 
 ```bash
-pnpm test
-```
-
-```bash
-pnpm lint
+pnpm check
 ```
 
 ## License

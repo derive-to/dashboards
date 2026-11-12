@@ -2,7 +2,7 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
 	test: {
-		include: ["test/**/*.test.ts", "src/**/*.test.ts"],
+		include: ["test/**/*.test.ts", "laws/**/*.test.ts", "proofs/**/*.proof.ts"],
 		typecheck: { include: ["test/**/*.test-d.ts"] },
 	},
 });

@@ -11,6 +11,7 @@ import type {
 } from "./types";
 
 export type Alias = MeasureAlias | DimensionAlias | CalcAlias;
+type Aliases = ReadonlyMap<EntryId, Alias>;
 
 export class QueryReferenceError extends Error {
 	readonly entryId: EntryId;
@@ -21,96 +22,112 @@ export class QueryReferenceError extends Error {
 	}
 }
 
+type Defined<T> = { [K in keyof T as undefined extends T[K] ? never : K]: T[K] } & {
+	[K in keyof T as undefined extends T[K] ? K : never]?: Exclude<T[K], undefined>;
+};
+
+/** Drops keys whose value is undefined, so an absent option stays absent. */
+function defined<T extends object>(value: T): Defined<T> {
+	const kept = Object.entries(value).filter(([, v]) => v !== undefined);
+	return Object.fromEntries(kept) as Defined<T>;
+}
+
+function isValueAlias(alias: Alias | undefined): alias is MeasureAlias | CalcAlias {
+	return alias !== undefined && !alias.startsWith("d");
+}
+
+/** Aliases in stored order: m1.. for measures, d1.. for dimensions, c1.. for calcs. */
+function assignAliases(stored: StoredQuery): Aliases {
+	const pairs: (readonly [EntryId, Alias])[] = [
+		...stored.measures.map((entry, i) => [entry.id, `m${i + 1}`] as const),
+		...(stored.dimensions ?? []).map((entry, i) => [entry.id, `d${i + 1}`] as const),
+		...(stored.calc ?? []).map((entry, i) => [entry.id, `c${i + 1}`] as const),
+	];
+	const aliases = new Map(pairs);
+	const repeated = pairs.find(([id], i) => pairs.findIndex(([other]) => other === id) !== i);
+	if (repeated) throw new QueryReferenceError(repeated[0], "Two entries share an id; one");
+	return aliases;
+}
+
+/** A calc may refer to measures and to calcs before it, never to itself or a later calc. */
+function rewriteFormula(
+	node: StoredFormulaNode,
+	aliases: Aliases,
+	calcIndex: number,
+	where: string,
+): FormulaNode {
+	if ("lit" in node) return { lit: node.lit };
+	if ("op" in node) {
+		const [left, right] = node.args;
+		return {
+			op: node.op,
+			args: [
+				rewriteFormula(left, aliases, calcIndex, where),
+				rewriteFormula(right, aliases, calcIndex, where),
+			],
+		};
+	}
+	const alias = aliases.get(node.ref);
+	const later = alias?.startsWith("c") && Number(alias.slice(1)) > calcIndex;
+	if (!isValueAlias(alias) || later) throw new QueryReferenceError(node.ref, where);
+	return { ref: alias };
+}
+
+function orderOf(stored: StoredQuery, aliases: Aliases): WireQuery["order"] {
+	return stored.order?.map((entry) => {
+		const by = aliases.get(entry.by);
+		if (!by) throw new QueryReferenceError(entry.by, "The order");
+		return { by, dir: entry.dir };
+	});
+}
+
 /**
  * Turns a stored query into the query that runs.
  *
- * Aliases are assigned in stored order (m1.., d1.., c1..), every calc and order reference is
- * rewritten from an editing id to an alias, and all ids are dropped. The returned map is kept
- * outside the cache key and is used to label result columns. Renaming every editing id leaves
- * `wire` unchanged.
+ * Aliases are assigned in stored order, every calc and order reference is rewritten from an
+ * editing id to an alias, and all ids are dropped. The returned map is kept outside the
+ * cache key and is used to label result columns. Renaming every editing id leaves `wire`
+ * unchanged.
  *
- * Throws `QueryReferenceError` for a reference to an entry that does not exist, or for a calc
- * that refers to itself or to a later calc.
+ * Throws `QueryReferenceError` for a reference to an entry that does not exist, for a calc
+ * that refers to itself or to a later calc, and for two entries with one id.
  */
 export function toWire(stored: StoredQuery): {
 	wire: WireQuery;
 	aliasToId: Record<string, EntryId>;
 } {
-	const aliasToId: Record<string, EntryId> = {};
-	const idToAlias = new Map<EntryId, Alias>();
-	const bind = (id: EntryId, alias: Alias) => {
-		if (idToAlias.has(id)) {
-			throw new QueryReferenceError(id, "Two entries share an id; one");
-		}
-		idToAlias.set(id, alias);
-		aliasToId[alias] = id;
-	};
-
-	const measures = stored.measures.map((entry, i) => {
-		const as: MeasureAlias = `m${i + 1}`;
-		bind(entry.id, as);
-		return {
-			as,
-			measure: entry.measure,
-			...(entry.filter ? { filter: stripIds(entry.filter) } : {}),
-			...(entry.label !== undefined ? { label: entry.label } : {}),
-		};
-	});
-
-	const dimensions = stored.dimensions?.map((entry, i) => {
-		const as: DimensionAlias = `d${i + 1}`;
-		bind(entry.id, as);
-		return { as, member: entry.member };
-	});
-
-	// A calc may refer to measures and to calcs before it, so each is bound after it is rewritten.
-	const calc = stored.calc?.map((entry, i) => {
-		const as: CalcAlias = `c${i + 1}`;
-		const formula = rewriteFormula(entry.formula, idToAlias, `Calc "${entry.id}"`);
-		bind(entry.id, as);
-		return { as, formula, ...(entry.format ? { format: entry.format } : {}) };
-	});
-
-	const order = stored.order?.map((entry) => {
-		const by = idToAlias.get(entry.by);
-		if (!by) throw new QueryReferenceError(entry.by, "The order");
-		return { by, dir: entry.dir };
-	});
-
-	const wire: WireQuery = {
+	const aliases = assignAliases(stored);
+	const wire: WireQuery = defined({
 		kind: stored.kind,
 		source: stored.source,
-		measures,
-		...(dimensions ? { dimensions } : {}),
-		...(stored.time ? { time: stored.time } : {}),
-		...(stored.filters ? { filters: stripIds(stored.filters) } : {}),
-		...(calc ? { calc } : {}),
-		...(order ? { order } : {}),
-		...(stored.limit !== undefined ? { limit: stored.limit } : {}),
-		...(stored.other !== undefined ? { other: stored.other } : {}),
-		...(stored.total !== undefined ? { total: stored.total } : {}),
-		...(stored.fill !== undefined ? { fill: stored.fill } : {}),
-		...(stored.timezone !== undefined ? { timezone: stored.timezone } : {}),
-	};
+		measures: stored.measures.map((entry, i) =>
+			defined({
+				as: `m${i + 1}` as const,
+				measure: entry.measure,
+				filter: entry.filter && stripIds(entry.filter),
+				label: entry.label,
+			}),
+		),
+		dimensions: stored.dimensions?.map((entry, i) => ({
+			as: `d${i + 1}` as const,
+			member: entry.member,
+		})),
+		time: stored.time,
+		filters: stored.filters && stripIds(stored.filters),
+		calc: stored.calc?.map((entry, i) =>
+			defined({
+				as: `c${i + 1}` as const,
+				formula: rewriteFormula(entry.formula, aliases, i, `Calc "${entry.id}"`),
+				format: entry.format,
+			}),
+		),
+		order: orderOf(stored, aliases),
+		limit: stored.limit,
+		other: stored.other,
+		total: stored.total,
+		fill: stored.fill,
+		timezone: stored.timezone,
+	});
+	const aliasToId = Object.fromEntries([...aliases].map(([id, name]) => [name, id]));
 	return { wire, aliasToId };
-}
-
-function rewriteFormula(
-	node: StoredFormulaNode,
-	idToAlias: ReadonlyMap<EntryId, Alias>,
-	where: string,
-): FormulaNode {
-	if ("lit" in node) return { lit: node.lit };
-	if ("ref" in node) {
-		const alias = idToAlias.get(node.ref);
-		if (!alias || alias.startsWith("d")) throw new QueryReferenceError(node.ref, where);
-		return { ref: alias as MeasureAlias | CalcAlias };
-	}
-	return {
-		op: node.op,
-		args: [
-			rewriteFormula(node.args[0], idToAlias, where),
-			rewriteFormula(node.args[1], idToAlias, where),
-		],
-	};
 }

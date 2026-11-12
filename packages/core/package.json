@@ -35,5 +35,9 @@
 			"types": "./dist/oracle/index.d.mts",
 			"default": "./dist/oracle/index.mjs"
 		}
+	},
+	"devDependencies": {
+		"fast-check": "catalog:",
+		"z3-solver": "catalog:"
 	}
 }

@@ -32,7 +32,9 @@ export type {
 	ViewerMatch,
 } from "./model/types";
 export { EXPR_FUNCTIONS } from "./model/types";
-export { type LinearTerm, linearTerms, resolveDimension, validateModel } from "./model/validate";
+export { type LinearTerm, linearTerms } from "./model/validate/expr";
+export { type ResolvedDimension, resolveDimension } from "./model/validate/filter";
+export { validateModel } from "./model/validate/index";
 export {
 	type AssertionContext,
 	type BoundPolicy,

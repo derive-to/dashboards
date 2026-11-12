@@ -1,0 +1,138 @@
+import type { Issue } from "../../types/primitives";
+import type { Model, SourceDef } from "../types";
+import { modelFilterIssues } from "./filter";
+import { issue, nameIssues, type Path, when } from "./issues";
+import { dimensionIssues, measureIssues } from "./members";
+import { policyBindingIssues } from "./policy";
+import { viaJoinIssues } from "./via";
+
+export function sourceIssues(model: Model, name: string, source: SourceDef): Issue[] {
+	const path: Path = ["sources", name];
+	return [
+		...nameIssues(name, path),
+		...when(!source.table, "TABLE_MISSING", [...path, "table"], "A source needs a table."),
+		...when(!source.in, "CONNECTION_MISSING", [...path, "in"], "A source needs a connection."),
+		...when(!source.key?.length, "KEY_MISSING", [...path, "key"], "A source needs a unique key."),
+		...joinIssues(model, name, source, path),
+		...tenantIssues(model, source, [...path, "tenant"]),
+		...policyBindingIssues(model, name, source),
+		...filterIssues(model, name, source, path),
+		...memberIssues(model, name, source, path),
+		...timeIssues(source, [...path, "time"]),
+		...recordIssues(source, [...path, "records"]),
+	];
+}
+
+function joinIssues(model: Model, name: string, source: SourceDef, path: Path): Issue[] {
+	return Object.entries(source.joins ?? {}).flatMap(([joinName, join]) => {
+		const at = [...path, "joins", joinName];
+		const target = model.sources[join.to];
+		return [
+			...nameIssues(joinName, at),
+			...when(
+				!target,
+				"JOIN_TARGET_UNKNOWN",
+				[...at, "to"],
+				`There is no source named "${join.to}".`,
+			),
+			...when(
+				target !== undefined && target.in !== source.in,
+				"JOIN_ACROSS_CONNECTIONS",
+				[...at, "to"],
+				`"${name}" and "${join.to}" are on different connections and cannot be joined.`,
+			),
+			...when(!join.on?.length, "JOIN_ON_EMPTY", [...at, "on"], "A join needs a column pair."),
+		];
+	});
+}
+
+/** Every source must say how it is tied to a tenant. There is no default. */
+function tenantIssues(model: Model, source: SourceDef, path: Path): Issue[] {
+	const tenant = source.tenant;
+	if (!tenant)
+		return [issue("TENANT_MISSING", path, "Every source must say how it is tied to a tenant.")];
+	if ("via" in tenant) return viaJoinIssues(source, tenant.via, [...path, "via"]);
+	if (!("columns" in tenant)) return [];
+	const keys = model.tenant?.keys ?? [];
+	return [
+		...keys.flatMap((key) =>
+			when(
+				!tenant.columns[key],
+				"TENANT_COLUMN_MISSING",
+				[...path, "columns", key],
+				`No column is given for the tenant key "${key}".`,
+			),
+		),
+		...Object.keys(tenant.columns).flatMap((key) =>
+			when(
+				!keys.includes(key),
+				"TENANT_KEY_UNKNOWN",
+				[...path, "columns", key],
+				`"${key}" is not a tenant key of the model.`,
+			),
+		),
+	];
+}
+
+function filterIssues(model: Model, name: string, source: SourceDef, path: Path): Issue[] {
+	return [
+		...(source.where ? modelFilterIssues(model, name, source.where, [...path, "where"]) : []),
+		...Object.entries(source.segments ?? {}).flatMap(([segment, filter]) =>
+			modelFilterIssues(model, name, filter, [...path, "segments", segment]),
+		),
+	];
+}
+
+function clashIssues(name: string, taken: object | undefined, what: string, path: Path): Issue[] {
+	const clash = taken !== undefined && name in taken;
+	return when(clash, "MEMBER_NAME_CLASH", path, `"${name}" is also a ${what}.`);
+}
+
+function memberIssues(model: Model, name: string, source: SourceDef, path: Path): Issue[] {
+	const dimensions = Object.entries(source.dimensions ?? {}).flatMap(([dimName, dim]) => {
+		const at = [...path, "dimensions", dimName];
+		return [
+			...nameIssues(dimName, at),
+			...clashIssues(dimName, source.measures, "measure", at),
+			...clashIssues(dimName, source.joins, "join", at),
+			...dimensionIssues(source, dim, at),
+		];
+	});
+	const measures = Object.entries(source.measures ?? {}).flatMap(([measureName, measure]) => {
+		const at = [...path, "measures", measureName];
+		return [
+			...nameIssues(measureName, at),
+			...clashIssues(measureName, source.joins, "join", at),
+			...measureIssues(model, name, measure, at),
+		];
+	});
+	return [...dimensions, ...measures];
+}
+
+function timeIssues(source: SourceDef, path: Path): Issue[] {
+	if (source.time === undefined) return [];
+	const time = source.dimensions?.[source.time];
+	if (!time) return [issue("TIME_UNKNOWN", path, `There is no dimension named "${source.time}".`)];
+	return when(
+		time.kind !== "time",
+		"TIME_NOT_TIME",
+		path,
+		`"${source.time}" is not a time dimension.`,
+	);
+}
+
+function recordIssues(source: SourceDef, path: Path): Issue[] {
+	const records = source.records;
+	if (!records) return [];
+	const unknown = (column: string, at: Path) =>
+		when(
+			!source.dimensions?.[column],
+			"RECORD_COLUMN_UNKNOWN",
+			at,
+			`There is no dimension named "${column}".`,
+		);
+	return [
+		...records.columns.flatMap((column, i) => unknown(column, [...path, "columns", i])),
+		...records.order.flatMap(([column], i) => unknown(column, [...path, "order", i])),
+	];
+}

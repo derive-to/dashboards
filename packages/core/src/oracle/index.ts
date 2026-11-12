@@ -1,2 +1,3 @@
-export { type Collation, evaluateLeaf, fold } from "./filter";
-export { evaluateFilter, type RowReader, UnboundFilterError } from "./tree";
+export { type Collation, compare, evaluateLeaf, fold, VALUES } from "./filter";
+export { type Logic, leaf, POSITIVE } from "./logic";
+export { evaluateFilter, type RowReader } from "./tree";

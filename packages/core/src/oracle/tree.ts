@@ -12,13 +12,6 @@ export type RowReader<Row> = {
 	children(row: Row, join: JoinName): readonly Row[];
 };
 
-export class UnboundFilterError extends Error {
-	constructor(member: string) {
-		super(`The filter on "${member}" still holds a viewer value or a variable. Resolve it first.`);
-		this.name = "UnboundFilterError";
-	}
-}
-
 /**
  * Evaluates a bound filter on one row. Every node is true or false, never unknown.
  *
@@ -42,7 +35,6 @@ export function evaluateFilter<Row>(
 		const { join, where } = filter.none;
 		return !reader.children(row, join).some((child) => evaluateFilter(where, child, reader));
 	}
-	if (!("values" in filter)) throw new UnboundFilterError(filter.member);
 	return evaluateLeaf(
 		reader.value(row, filter.member),
 		filter.op,

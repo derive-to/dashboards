@@ -75,16 +75,23 @@ export type StoredFilter = { id: NodeId } & (
 );
 
 /**
- * A wire filter after resolve: no viewer leaf and no variable leaf remains. The type is the
- * same; `isBound` is the check.
+ * A filter after resolve: every leaf holds plain values. A viewer reference or a variable
+ * cannot appear anywhere in it, by type. The only way to get one from a wire filter is
+ * `isBound`, so nothing downstream needs a runtime check or an error path for it.
  */
-export type BoundFilter = WireFilter;
+export type BoundFilter =
+	| { all: readonly BoundFilter[] }
+	| { any: readonly BoundFilter[] }
+	| { not: BoundFilter }
+	| ValueLeaf
+	| { some: { join: JoinName; where: BoundFilter } }
+	| { none: { join: JoinName; where: BoundFilter } };
 
 export function isLeaf(node: WireFilter): node is Leaf {
 	return "member" in node;
 }
 
-/** True when no viewer reference and no variable is left anywhere in the tree. */
+/** Proves that no viewer reference and no variable is left anywhere in the tree. */
 export function isBound(filter: WireFilter): filter is BoundFilter {
 	if ("all" in filter) return filter.all.every(isBound);
 	if ("any" in filter) return filter.any.every(isBound);

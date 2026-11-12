@@ -1,0 +1,41 @@
+# Working in this repository
+
+Derive Dashboards is a library other teams embed. Its numbers and its access rules must be
+right. These rules are enforced by CI; this file says what they are and why.
+
+## Code shape
+
+- **Small files.** A source file stays at or under 250 lines. Split by responsibility.
+- **Small functions.** At most 50 lines, 4 parameters, 3 levels of nesting, complexity 10.
+- **Pure core.** `packages/core` has no I/O, no clock, no randomness, no dependencies, no
+  module-level mutable state and no classes other than errors. Anything that varies is an
+  argument. `pnpm lint:purity` checks this.
+- **Functions return values.** A check returns the list of issues it found. It does not push
+  into a list it was handed.
+- **No `any`, no non-null `!`, no `@ts-ignore`.** A cast needs a reason next to it.
+- **No to-do comments.** A known gap is written down as a known gap, in the code and the README.
+
+## Correctness, strongest first
+
+Use the strongest tool that fits. Reach for an example test last.
+
+1. **Types.** Make the wrong state impossible to write. A `BoundFilter` cannot hold a viewer
+   reference, so code that takes one has no error path for it.
+2. **Proofs** (`proofs/*.proof.ts`). A semantic rule is defined once, generic over a small
+   `Logic` interface. The same definition runs on real values and on symbolic values in an
+   SMT solver, which proves the rule for every input. Add a theorem when you add a rule.
+3. **Laws** (`laws/*.laws.test.ts`). A law is an equation that must hold for all inputs. Check
+   it on every combination of a small world of values, or on generated inputs. A law names the
+   rule it protects.
+4. **Example tests** (`test/`). Only for what the above cannot say: one case per validation
+   rule, in a table.
+
+When you fix a bug, first add the theorem or law that would have caught it.
+
+## Commands
+
+```bash
+pnpm check
+```
+
+runs format, lint, purity, tests, laws and proofs. Types, build and the package check run in CI.
