@@ -1,7 +1,5 @@
 import { type Grain, isMark, type ResultCell, type ResultColumn } from "@derive-dashboards/core";
-
-const NO_VALUE = "–";
-const MARK_LABELS = { other: "Other", all: "Total" } as const;
+import { type CellFormat, ENGLISH } from "./messages";
 
 function currencyOf(unit: string | undefined): string | undefined {
 	return unit !== undefined && /^[A-Z]{3}$/u.test(unit) ? unit : undefined;
@@ -18,13 +16,21 @@ export function plotValue(cell: ResultCell): number | null {
 	return Number.isFinite(value) ? value : null;
 }
 
-/** A cell as text for a person, in their locale. Exact values are formatted from their digits. */
 /** What formatting reads of a column: its type, and a time bucket's grain or a money unit. */
 type Shape = Pick<ResultColumn, "type" | "grain" | "unit" | "format">;
 
-export function formatCell(cell: ResultCell, column?: Partial<Shape>, locale?: string): string {
-	if (cell === null) return NO_VALUE;
-	if (isMark(cell)) return MARK_LABELS[cell.mark];
+/**
+ * A cell as text for a person, in their locale and words. A renderer can pass its own props as
+ * `format`: they carry both.
+ */
+export function formatCell(
+	cell: ResultCell,
+	column?: Partial<Shape>,
+	format: CellFormat = {},
+): string {
+	const { locale, messages = ENGLISH } = format;
+	if (cell === null) return messages.noValue;
+	if (isMark(cell)) return cell.mark === "all" ? messages.total : messages.other;
 	if (typeof cell === "string") return formatText(cell, column, locale);
 	if (typeof cell === "boolean") return String(cell);
 	return numberText(cell, column, locale);

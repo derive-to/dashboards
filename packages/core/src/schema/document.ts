@@ -25,7 +25,7 @@ const storedFilter: z.ZodType<StoredFilter> = z.lazy(() =>
 
 const storedFormula: z.ZodType<StoredFormulaNode> = z.lazy(() =>
 	z.union([
-		z.looseObject({ ref: name, of: z.enum(["total", "previous"]).exactOptional() }),
+		z.looseObject({ ref: name, of: z.enum(["total", "bucket", "previous"]).exactOptional() }),
 		z.looseObject({ lit: z.number() }),
 		z.looseObject({
 			op: z.enum(["+", "-", "*", "/"]),

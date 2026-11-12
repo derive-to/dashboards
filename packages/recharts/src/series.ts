@@ -5,7 +5,7 @@ import {
 	type ResultRows,
 	type TileAnswer,
 } from "@derive-dashboards/core";
-import { formatCell, plotValue } from "@derive-dashboards/react";
+import { type CellFormat, formatCell, plotValue } from "@derive-dashboards/react";
 
 /** One point of a chart: its x label and a number per series key. */
 export type Point = { x: string } & Record<string, number | string | null>;
@@ -23,12 +23,12 @@ const isAll = (cell: ResultCell) => isMark(cell) && cell.mark === "all";
  */
 export function toSeries(
 	answer: Pick<TileAnswer, "columns" | "rows">,
-	locale?: string,
+	format: CellFormat = {},
 ): { points: Point[]; series: Series[] } {
 	const keyCount = answer.columns.filter((c) => !isValue(c)).length;
 	const values = answer.columns.slice(keyCount);
 	const rows = answer.rows.filter((row) => !row.some((cell) => isAll(cell)));
-	const xOf = (row: ResultRows[number]) => formatCell(row[0] ?? null, answer.columns[0], locale);
+	const xOf = (row: ResultRows[number]) => formatCell(row[0] ?? null, answer.columns[0], format);
 	if (keyCount < 2) {
 		const series = values.map((column) => ({ key: column.as, label: column.label, column }));
 		const points = rows.map((row) => ({
@@ -44,7 +44,7 @@ export function toSeries(
 	for (const row of rows) {
 		const split = row[1] ?? null;
 		const key = isMark(split) ? split.mark : `s${JSON.stringify(split)}`;
-		names.set(key, formatCell(split, answer.columns[1], locale));
+		names.set(key, formatCell(split, answer.columns[1], format));
 		const point = byX.get(xOf(row)) ?? { x: xOf(row) };
 		point[key] = plotValue(row[keyCount] ?? null);
 		byX.set(xOf(row), point);

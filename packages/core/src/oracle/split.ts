@@ -17,7 +17,7 @@ export function perBucket(pass: Pass, rows: readonly SourceRow[], previous: bool
 		(row) => [bucketOf(input, row)],
 		(rs, key) =>
 			valueCells(ctx, rs, {
-				all: inBucket(pass, key?.[0] ?? null),
+				...totalsOf(pass, key?.[0] ?? null),
 				...(previous ? wholePrevious(pass) : {}),
 			}),
 	);
@@ -42,6 +42,11 @@ function inBucket(pass: Pass, bucket: Key[number]): SourceRow[] {
 	return rows.filter((row) => bucketOf(pass.input, row) === bucket);
 }
 
+/** The range's rows and the bucket's, for `total` and `bucket` refs. */
+function totalsOf(pass: Pass, bucket: Key[number]): Around {
+	return { total: pass.whole.rows, bucket: inBucket(pass, bucket) };
+}
+
 /** Every row of the comparison period, for a total's previous refs. */
 function wholePrevious(pass: Pass): Around {
 	const rows = pass.whole.previous;
@@ -63,7 +68,7 @@ function timeGroups(pass: Pass, keptRows: readonly SourceRow[], ranked: readonly
 	const split = levels(
 		keptRows,
 		(row) => [bucketOf(input, row), ...dimsKey(row)],
-		(rs, key) => valueCells(ctx, rs, { all: inBucket(pass, key?.[0] ?? null) }),
+		(rs, key) => valueCells(ctx, rs, totalsOf(pass, key?.[0] ?? null)),
 	);
 	const sorted = split.rows.toSorted(
 		(a, b) => compareKeys(a.key.slice(0, 1), b.key.slice(0, 1)) || byTime(a, b),
@@ -109,5 +114,9 @@ export function passOf(input: OracleInput, own: Read, whole: Read = own): Pass {
 /** A group's values over the whole range: a share is of every row, a change of its own period. */
 export function rankValues(pass: Pass): (rows: readonly SourceRow[], key?: Key) => Cell[] {
 	return (rs, key) =>
-		valueCells(pass.ctx, rs, { all: pass.whole.rows, ...previousOf(pass, key ?? []) });
+		valueCells(pass.ctx, rs, {
+			total: pass.whole.rows,
+			bucket: pass.whole.rows,
+			...previousOf(pass, key ?? []),
+		});
 }

@@ -1,25 +1,8 @@
-import type { Control, Picks, Primitive, RelativeRange } from "@derive-dashboards/core";
+import type { Control, Picks, Primitive } from "@derive-dashboards/core";
 import { useContext } from "react";
 import useSWR from "swr";
 import { useDashboards } from "./context";
 import { ScopeContext } from "./scope";
-
-const UNITS: Record<RelativeRange["unit"], string> = {
-	hour: "hour",
-	day: "day",
-	week: "week",
-	month: "month",
-	quarter: "quarter",
-	year: "year",
-};
-
-/** "Last 7 days", "This month", "Last 3 complete months". */
-export function presetLabel(range: RelativeRange): string {
-	const unit = UNITS[range.unit];
-	if (range.last === 1 && range.includeCurrent) return `This ${unit}`;
-	const plural = range.last === 1 ? unit : `${unit}s`;
-	return `Last ${range.last} ${range.includeCurrent ? "" : "complete "}${plural}`;
-}
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -34,6 +17,7 @@ function DateRangeControl({
 	picks,
 	onChange,
 }: { control: Extract<Control, { kind: "date_range" }> } & Omit<Props, "controls">) {
+	const { messages } = useDashboards();
 	return (
 		<fieldset className="dd-control">
 			<legend className="dd-control-label">{control.label}</legend>
@@ -41,7 +25,7 @@ function DateRangeControl({
 				const active = same(picks[control.id], preset);
 				return (
 					<button
-						key={presetLabel(preset)}
+						key={messages.range(preset)}
 						type="button"
 						className="dd-chip"
 						aria-pressed={active}
@@ -49,7 +33,7 @@ function DateRangeControl({
 							onChange(active ? without(picks, control.id) : { ...picks, [control.id]: preset });
 						}}
 					>
-						{presetLabel(preset)}
+						{messages.range(preset)}
 					</button>
 				);
 			})}
@@ -122,6 +106,7 @@ function FilterControl({ control, picks, onChange }: FilterProps) {
 
 /** The dashboard's controls as toggles. A viewer's choices are picks; the server checks each one. */
 export function FilterBar({ controls, picks, onChange }: Props) {
+	const { messages } = useDashboards();
 	if (controls.length === 0) return null;
 	return (
 		<div className="dd-filters">
@@ -149,7 +134,7 @@ export function FilterBar({ controls, picks, onChange }: Props) {
 						onChange({});
 					}}
 				>
-					Reset
+					{messages.reset}
 				</button>
 			)}
 		</div>

@@ -1,5 +1,5 @@
 import type { TileRendererProps } from "@derive-dashboards/react";
-import { formatCell, formatTick } from "@derive-dashboards/react";
+import { type CellFormat, formatCell, formatTick } from "@derive-dashboards/react";
 import {
 	Bar,
 	BarChart,
@@ -21,15 +21,16 @@ function axisFormat(series: readonly Series[], locale?: string) {
 	return (value: number) => formatTick(value, column, locale);
 }
 
-function tooltipFormat(series: readonly Series[], locale?: string) {
+function tooltipFormat(series: readonly Series[], format: CellFormat) {
 	const column = series[0]?.column;
 	return (value: unknown) =>
-		typeof value === "number" ? formatCell(value, column, locale) : String(value);
+		typeof value === "number" ? formatCell(value, column, format) : String(value);
 }
 
 /** A line per series over the x axis, usually time buckets. */
-export function LineTile({ answer, locale }: TileRendererProps) {
-	const { points, series } = toSeries(answer, locale);
+export function LineTile(props: TileRendererProps) {
+	const { answer, locale } = props;
+	const { points, series } = toSeries(answer, props);
 	return (
 		<div className="dd-chart">
 			<ResponsiveContainer>
@@ -49,7 +50,7 @@ export function LineTile({ answer, locale }: TileRendererProps) {
 						width={56}
 						tickFormatter={axisFormat(series, locale)}
 					/>
-					<Tooltip formatter={tooltipFormat(series, locale)} />
+					<Tooltip formatter={tooltipFormat(series, props)} />
 					{series.length > 1 ? <Legend /> : null}
 					{series.map((s, i) => (
 						<Line
@@ -69,8 +70,9 @@ export function LineTile({ answer, locale }: TileRendererProps) {
 }
 
 /** Bars per x value; several series stack side by side. */
-export function BarTile({ answer, locale }: TileRendererProps) {
-	const { points, series } = toSeries(answer, locale);
+export function BarTile(props: TileRendererProps) {
+	const { answer, locale } = props;
+	const { points, series } = toSeries(answer, props);
 	return (
 		<div className="dd-chart">
 			<ResponsiveContainer>
@@ -91,7 +93,7 @@ export function BarTile({ answer, locale }: TileRendererProps) {
 						width={56}
 						tickFormatter={axisFormat(series, locale)}
 					/>
-					<Tooltip formatter={tooltipFormat(series, locale)} />
+					<Tooltip formatter={tooltipFormat(series, props)} />
 					{series.length > 1 ? <Legend /> : null}
 					{series.map((s, i) => (
 						<Bar

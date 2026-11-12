@@ -24,8 +24,8 @@ function usePages(widgetId: string) {
 }
 
 function RowsTable({ page, rows }: { page: RecordsResponse; rows: RecordsResponse["rows"] }) {
-	const { locale } = useDashboards();
-	if (rows.length === 0) return <p className="dd-tile-state">No rows</p>;
+	const format = useDashboards();
+	if (rows.length === 0) return <p className="dd-tile-state">{format.messages.noRows}</p>;
 	return (
 		<div className="dd-records-scroll">
 			<table className="dd-table">
@@ -44,7 +44,7 @@ function RowsTable({ page, rows }: { page: RecordsResponse; rows: RecordsRespons
 						<tr key={i}>
 							{row.map((cell, j) => (
 								<td key={page.columns[j]?.member ?? j}>
-									{formatCell(cell, page.columns[j], locale)}
+									{formatCell(cell, page.columns[j], format)}
 								</td>
 							))}
 						</tr>
@@ -62,6 +62,7 @@ function RowsTable({ page, rows }: { page: RecordsResponse; rows: RecordsRespons
 export function RecordsPanel({ widgetId, widget, onClose }: Props) {
 	const dialog = useRef<HTMLDialogElement>(null);
 	const pages = usePages(widgetId);
+	const { messages } = useDashboards();
 	useEffect(() => {
 		dialog.current?.showModal();
 	}, []);
@@ -71,22 +72,22 @@ export function RecordsPanel({ widgetId, widget, onClose }: Props) {
 		<dialog
 			ref={dialog}
 			className="dd-records"
-			aria-label={`Rows behind ${widget.title}`}
+			aria-label={messages.rowsBehind(widget.title)}
 			onClose={onClose}
 		>
 			<header className="dd-records-header">
 				<h3>{widget.title}</h3>
 				<button type="button" onClick={() => dialog.current?.close()}>
-					Close
+					{messages.close}
 				</button>
 			</header>
 			{pages.error === undefined ? null : (
 				<p role="alert" className="dd-tile-error">
-					These rows could not be loaded.
+					{messages.rowsFailed}
 				</p>
 			)}
 			{first === undefined ? (
-				<p aria-busy="true">Loading</p>
+				<p aria-busy="true">{messages.loading}</p>
 			) : (
 				<RowsTable page={first} rows={(pages.data ?? []).flatMap((p) => p.rows)} />
 			)}
@@ -96,7 +97,7 @@ export function RecordsPanel({ widgetId, widget, onClose }: Props) {
 					className="dd-records-more"
 					onClick={() => void pages.setSize(pages.size + 1)}
 				>
-					Show more
+					{messages.showMore}
 				</button>
 			) : null}
 		</dialog>

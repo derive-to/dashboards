@@ -16,7 +16,7 @@ describe("toSeries", () => {
 				["2026-07-01", { t: "decimal", v: "29353.00" }],
 			],
 		};
-		expect(toSeries(answer, "en-US")).toMatchObject({
+		expect(toSeries(answer, { locale: "en-US" })).toMatchObject({
 			points: [
 				{ x: "Jun 2026", m1: 31_795 },
 				{ x: "Jul 2026", m1: 29_353 },
@@ -38,7 +38,7 @@ describe("toSeries", () => {
 				["2026-11-02", "open", { t: "int", v: "1" }],
 			],
 		};
-		const { points, series } = toSeries(answer, "en-US");
+		const { points, series } = toSeries(answer, { locale: "en-US" });
 		expect(series.map((s) => s.label)).toEqual(["open", "done"]);
 		expect(points).toEqual([
 			{ x: "Nov 1", 's"open"': 2, 's"done"': 5 },
@@ -61,7 +61,7 @@ describe("toSeries", () => {
 				[{ mark: "all" as const }, { mark: "all" as const }, { t: "int" as const, v: "11" }],
 			],
 		};
-		const { points, series } = toSeries(answer, "en-US");
+		const { points, series } = toSeries(answer, { locale: "en-US" });
 		expect(series.map((s) => s.label)).toEqual(["high", "Other"]);
 		expect(points).toEqual([
 			{ x: "Ada", 's"high"': 3, other: 2 },

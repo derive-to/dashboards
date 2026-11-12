@@ -40,11 +40,19 @@ export async function refsOf(pass: Pass, totals: readonly Decoded[]): Promise<Re
 	};
 }
 
-/** A bucket's row of Other or totals reads its bucket's total; totals also read the period's. */
-export function bucketRefs(refs: Refs, bucket: Primitive, previous: boolean): CalcRefs {
-	const total = refs.byBucket.get(bucketId(bucket));
+/** The totals a row of `bucket` reads: the range's, and its bucket's (the range's without one). */
+export function totalRefs(refs: Refs, bucket?: Primitive): CalcRefs {
+	const own = bucket === undefined ? refs.whole : refs.byBucket.get(bucketId(bucket));
 	return {
-		...(total === undefined ? {} : { total }),
+		...(refs.whole === undefined ? {} : { total: refs.whole }),
+		...(own === undefined ? {} : { bucket: own }),
+	};
+}
+
+/** A bucket's row of Other or totals reads its totals; a total also reads the period's. */
+export function bucketRefs(refs: Refs, bucket: Primitive, previous: boolean): CalcRefs {
+	return {
+		...totalRefs(refs, bucket),
 		...(previous && refs.previousWhole !== undefined ? { previous: refs.previousWhole } : {}),
 	};
 }

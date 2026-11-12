@@ -2,7 +2,7 @@ import type { Cell, WireQuery } from "../query/types";
 import type { Group, Key } from "../result/order";
 import { canonical } from "../value/canonical";
 import { levelRows, type Pass } from "./read";
-import { previousByKey, type Refs } from "./refs";
+import { previousByKey, type Refs, totalRefs } from "./refs";
 import { labelling, rank, withCalcs } from "./shape";
 import { type Fragment, keyword, sql } from "./sql";
 
@@ -88,7 +88,7 @@ export async function ranked(pass: Pass, refs: Refs): Promise<Ranked> {
 	const values = (g: (typeof groups)[number]) => {
 		const before = previous.get(canonical(g.key));
 		return withCalcs(query, g.cells, {
-			...(refs.whole === undefined ? {} : { total: refs.whole }),
+			...totalRefs(refs),
 			...(before === undefined ? {} : { previous: before }),
 		});
 	};

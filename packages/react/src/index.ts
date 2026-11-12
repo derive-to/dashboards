@@ -6,8 +6,9 @@ export {
 } from "./client";
 export { DashboardsProvider, type DashboardsProviderProps, useDashboards } from "./context";
 export { Dashboard } from "./Dashboard";
-export { FilterBar, presetLabel } from "./FilterBar";
+export { FilterBar } from "./FilterBar";
 export { formatBucket, formatCell, formatInstant, formatTick, plotValue } from "./format";
+export { type CellFormat, ENGLISH, type Messages } from "./messages";
 export { RecordsPanel } from "./Records";
 export {
 	NumberTile,

@@ -8,8 +8,8 @@ and what closed them. Newest first in each section.
 
 | Limit | Question | Why it is open | Close it by |
 | --- | --- | --- | --- |
-| `of: "total"` under a grain is the bucket's total; a share of the whole range per bucket cannot be said. | 1 | No caller yet. | A third reference row, `of: "range"`. |
-| Mark and empty labels ("Other", "Total", "None") are English in the React renderers. | 5, 6 | One locale so far. | Labels as a provider option. |
+| 2026-11-12 | `of: "total"` meant the bucket's total under a grain, so a share of the whole range per bucket could not be said, and a reader could miss the switch. | `total` is always the range; `bucket` is the group's time bucket. `shareOf(ref, "bucket")` writes the bucket share. |
+| 2026-11-12 | The React components' words were English and fixed ("Other", "Total", "None", "Loading", range presets and more). | One `messages` option on the provider covers every word; `ENGLISH` is the default. |
 | `of: "previous"` needs a query without a grain, so a per-bucket change (week over week on a line) cannot be said. | 1 | The comparison pass has its own buckets; pairing bucket to bucket is not built. | A previous ref per bucket, pairing each bucket with the one a period back. |
 | Comparisons are two names, `previous_period` and `previous_year`. | 1, 6 | Covers the common cases. | An offset form (`{ shift: n, unit }`) with the two names as presets. |
 | Formulas have `+ - * / abs` only: no min, max, conditional or default-for-null. | 1 | No caller yet. | Add operators as the editor needs them, each with a hand-worked case. |

@@ -1,9 +1,8 @@
 import type { Cell } from "../query/types";
 import { readsTotal } from "../result/calc";
-import { canonical } from "../value/canonical";
 import { type Ranked, ranked } from "./rank";
 import { levelRows, type Pass } from "./read";
-import { bucketRefs, type Refs, refsOf } from "./refs";
+import { bucketRefs, type Refs, refsOf, totalRefs } from "./refs";
 import { fill, perBucketRows, sortSplit, withCalcs } from "./shape";
 import type { Level } from "./statement";
 import { checkStorage } from "./storage";
@@ -37,13 +36,10 @@ function restriction(pass: Pass, r: Ranked, negate: boolean): Pick<Level, "restr
 async function timeRows(pass: Pass, r: Ranked, refs: Refs): Promise<Cell[][]> {
 	const { query } = pass;
 	const split = await levelRows(pass, { bucket: true, keys: true, ...restriction(pass, r, false) });
-	const groups = split.map((d) => {
-		const total = refs.byBucket.get(canonical([d.bucket]));
-		return {
-			key: [d.bucket, ...d.key],
-			value: withCalcs(query, d.cells, total === undefined ? {} : { total }),
-		};
-	});
+	const groups = split.map((d) => ({
+		key: [d.bucket, ...d.key],
+		value: withCalcs(query, d.cells, totalRefs(refs, d.bucket)),
+	}));
 	const dims = (query.dimensions ?? []).length === 0 ? [[]] : r.kept.map((g) => g.key);
 	const ctx = { model: pass.input.model, query, span: pass.span, calendar: pass.input.calendar };
 	return fill(ctx, sortSplit(query, groups), dims).map((g) => [
@@ -67,7 +63,10 @@ export async function answer(pass: Pass): Promise<Answer> {
 		const previous = refs.previousWhole === undefined ? {} : { previous: refs.previousWhole };
 		// The total is the uncut query's when there is one: Other of a dimension's own limit.
 		const total = refs.whole ?? cells;
-		return { rows: [withCalcs(query, cells, { total, ...previous })], ...totals };
+		return {
+			rows: [withCalcs(query, cells, { total, bucket: total, ...previous })],
+			...totals,
+		};
 	}
 	return { ...(await groupedRows(pass, grouped, refs)), ...totals };
 }

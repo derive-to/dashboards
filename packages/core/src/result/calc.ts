@@ -9,8 +9,8 @@ function hasDivision(node: FormulaNode): boolean {
 
 type Cells = ReadonlyMap<string, Cell>;
 
-/** The cells a formula reads: the group's own, and the rows its `total` and `previous` refs name. */
-type Rows = { own: Cells; total?: Cells | undefined; previous?: Cells | undefined };
+/** The cells a formula reads: the group's own, and the rows its `of` refs name. */
+type Rows = { own: Cells } & { [K in RefOf]?: Cells | undefined };
 
 function abs(value: Num): Num {
 	if (!value.exact) return { exact: false, x: Math.abs(value.x) };
@@ -51,7 +51,7 @@ const reads = (node: FormulaNode, of: RefOf): boolean => formulaRefs(node).some(
 
 /** Whether a formula reads another row than the group's own. */
 export const readsAround = (node: FormulaNode): boolean =>
-	reads(node, "total") || reads(node, "previous");
+	formulaRefs(node).some((r) => r.of !== undefined);
 
 /**
  * A reference row's cells by alias: its measures, then each calc that reads only its own
@@ -65,7 +65,7 @@ function referenceCells(query: WireQuery, measures: readonly Cell[]): Map<string
 }
 
 /** The rows a formula reads besides the group's own, as their measure cells. */
-export type CalcRefs = { total?: readonly Cell[]; previous?: readonly Cell[] };
+export type CalcRefs = { [K in RefOf]?: readonly Cell[] };
 
 /**
  * A row's values: its measures, then its calcs in order, each reading earlier entries of its
@@ -73,18 +73,21 @@ export type CalcRefs = { total?: readonly Cell[]; previous?: readonly Cell[] };
  */
 export function valueRow(query: WireQuery, measures: readonly Cell[], refs: CalcRefs = {}): Cell[] {
 	const own = new Map<string, Cell>(query.measures.map((m, i) => [m.as, measures[i] ?? null]));
+	const reference = (cells: readonly Cell[] | undefined) =>
+		cells === undefined ? undefined : referenceCells(query, cells);
 	const rows: Rows = {
 		own,
-		total: refs.total === undefined ? undefined : referenceCells(query, refs.total),
-		previous: refs.previous === undefined ? undefined : referenceCells(query, refs.previous),
+		total: reference(refs.total),
+		bucket: reference(refs.bucket),
+		previous: reference(refs.previous),
 	};
 	for (const c of query.calc ?? []) own.set(c.as, calcCell(c.formula, rows));
 	return [...query.measures, ...(query.calc ?? [])].map((e) => own.get(e.as) ?? null);
 }
 
-/** Whether a query has a calc that reads the total, or one that reads the comparison period. */
+/** Whether a query has a calc that reads a total (of the range or a bucket), or the comparison period. */
 export const readsTotal = (query: WireQuery) =>
-	(query.calc ?? []).some((c) => reads(c.formula, "total"));
+	(query.calc ?? []).some((c) => reads(c.formula, "total") || reads(c.formula, "bucket"));
 export const readsPrevious = (query: WireQuery) =>
 	(query.calc ?? []).some((c) => reads(c.formula, "previous"));
 

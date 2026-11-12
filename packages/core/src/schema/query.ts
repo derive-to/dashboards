@@ -43,7 +43,7 @@ const formula: z.ZodType<FormulaNode> = z.lazy(() =>
 	z.union([
 		z.strictObject({
 			ref: z.union([measureAlias, calcAlias]),
-			of: z.enum(["total", "previous"]).exactOptional(),
+			of: z.enum(["total", "bucket", "previous"]).exactOptional(),
 		}),
 		z.strictObject({ lit: z.number() }),
 		z.strictObject({

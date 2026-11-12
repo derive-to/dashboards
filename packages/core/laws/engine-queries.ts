@@ -12,7 +12,7 @@ import {
 
 /** The queries the engine law draws: every query feature, over the Derive fixture's model. */
 /** The formulas c2 reads around with; the last two read the comparison period. */
-const AROUND = ["share", "ratio", "change", "difference"] as const;
+const AROUND = ["share", "bucketShare", "ratio", "change", "difference"] as const;
 const PREVIOUS = new Set<string>(["change", "difference"]);
 
 const leaf = fc.oneof(
@@ -171,6 +171,7 @@ export const query: fc.Arbitrary<WireQuery> = fc
 
 function aroundOf(kind: (typeof AROUND)[number], ref: "m1" | "c1"): FormulaNode {
 	if (kind === "share") return shareOf(ref);
+	if (kind === "bucketShare") return shareOf(ref, "bucket");
 	if (kind === "change") return changeOf(ref);
 	if (kind === "ratio") return { op: "/", args: [{ ref }, { ref, of: "total" }] };
 	return { op: "-", args: [{ ref }, { ref, of: "previous" }] };

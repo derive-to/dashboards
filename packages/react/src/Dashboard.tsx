@@ -123,7 +123,7 @@ function Grid({
  * tiles' answers, never the dashboard.
  */
 export function Dashboard({ id }: { id: string }) {
-	const { client } = useDashboards();
+	const { client, messages } = useDashboards();
 	const [picks, setPicks] = useState<Picks>({});
 	const [tabId, setTabId] = useState<string>();
 	const dashboard = useSWR(["dd-dashboard", id], () => client.dashboard(id));
@@ -133,7 +133,7 @@ export function Dashboard({ id }: { id: string }) {
 	if (dashboard.error !== undefined) {
 		return (
 			<div className="dd-tile-error" role="alert">
-				This dashboard could not be loaded.
+				{messages.dashboardFailed}
 			</div>
 		);
 	}

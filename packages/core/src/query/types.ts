@@ -32,10 +32,11 @@ export type DimensionAlias = `d${number}`;
 export type CalcAlias = `c${number}`;
 
 /**
- * The row a formula ref reads instead of the group's own: `total`, every row of its bucket (or
- * range); `previous`, the group's row in the comparison period. A limit never changes either.
+ * The row a formula ref reads instead of the group's own: `total`, every row of the range;
+ * `bucket`, every row of the group's time bucket (the range without a grain); `previous`, the
+ * group's row in the comparison period. A limit never changes any of them.
  */
-export type RefOf = "total" | "previous";
+export type RefOf = "total" | "bucket" | "previous";
 
 /** A formula over a query's own entries, named by `R`: aliases on the wire, editing ids stored. */
 export type Formula<R extends string> =

@@ -152,6 +152,26 @@ describe("<Dashboard>", () => {
 	});
 });
 
+describe("messages", () => {
+	it("show the host's words instead of the English defaults", async () => {
+		const messages = {
+			total: "Gesamt",
+			rows: "Zeilen",
+			reset: "Zurücksetzen",
+			range: () => "Letzte 7 Tage",
+		};
+		render(
+			<DashboardsProvider client={fakeClient([])} locale="de-DE" messages={messages}>
+				<Dashboard id="default:acme" />
+			</DashboardsProvider>,
+		);
+		expect(await screen.findByText("Gesamt")).toBeTruthy();
+		expect(screen.getAllByRole("button", { name: "Zeilen" }).length).toBeGreaterThan(0);
+		fireEvent.click(screen.getByRole("button", { name: "Letzte 7 Tage" }));
+		expect(await screen.findByRole("button", { name: "Zurücksetzen" })).toBeTruthy();
+	});
+});
+
 describe("filters and rows", () => {
 	it("lists a lookup control's values from the server", async () => {
 		render(
@@ -184,7 +204,7 @@ describe("formatCell", () => {
 			formatCell(
 				{ t: "decimal", v: "12345678901234567.89" },
 				{ type: "decimal", unit: "USD" },
-				"en-US",
+				{ locale: "en-US" },
 			),
 		).toBe("$12,345,678,901,234,567.89");
 		expect(formatCell(null)).toBe("–");

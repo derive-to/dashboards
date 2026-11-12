@@ -1,7 +1,7 @@
 import { resolveMeasure } from "../model/member";
 import type { MeasureDef, SourceDef } from "../model/types";
 import type { BoundFilter, WireFilter } from "../query/filter";
-import type { Cell } from "../query/types";
+import type { Cell, RefOf } from "../query/types";
 import { readsPrevious, readsTotal, valueRow } from "../result/calc";
 import { OracleError, type OracleInput, type SourceRow } from "./data";
 import { measureCell } from "./measure";
@@ -47,17 +47,19 @@ function measureCells(ctx: ValueCtx, rows: readonly SourceRow[]): Cell[] {
 }
 
 /**
- * The rows a formula reads besides the group's own: every row of the group's
- * time bucket for `share`, and the group's rows in the comparison period for `change`.
+ * The rows a formula reads besides the group's own: every row of the range, every row of the
+ * group's time bucket, and the group's rows in the comparison period.
  */
-export type Around = { all?: readonly SourceRow[]; previous?: readonly SourceRow[] };
+export type Around = { [K in RefOf]?: readonly SourceRow[] };
 
 /** Every measure, then every calc, for one group's rows. */
 export function valueCells(ctx: ValueCtx, rows: readonly SourceRow[], around: Around = {}): Cell[] {
 	const { query } = ctx.input;
-	const { all, previous } = around;
+	const { total, bucket, previous } = around;
+	const totals = readsTotal(query);
 	return valueRow(query, measureCells(ctx, rows), {
-		...(all !== undefined && readsTotal(query) ? { total: measureCells(ctx, all) } : {}),
+		...(total !== undefined && totals ? { total: measureCells(ctx, total) } : {}),
+		...(bucket !== undefined && totals ? { bucket: measureCells(ctx, bucket) } : {}),
 		...(previous !== undefined && readsPrevious(query)
 			? { previous: measureCells(ctx, previous) }
 			: {}),

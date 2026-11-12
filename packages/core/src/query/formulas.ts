@@ -17,11 +17,14 @@ export function formulaRefs<R extends string>(node: Formula<R>): FormulaRef<R>[]
 	return "args" in node ? node.args.flatMap((arg) => formulaRefs(arg)) : [];
 }
 
-/** The value as a percent of the same value over every row: `ref / total(ref) × 100`. */
-export function shareOf<R extends string>(ref: R): Formula<R> {
+/**
+ * The value as a percent of the same value over every row: `ref / total(ref) × 100`. With
+ * `of: "bucket"`, of every row of its time bucket instead (a 100% stacked chart).
+ */
+export function shareOf<R extends string>(ref: R, of: "total" | "bucket" = "total"): Formula<R> {
 	return {
 		op: "*",
-		args: [{ op: "/", args: [{ ref }, { ref, of: "total" }] }, HUNDRED],
+		args: [{ op: "/", args: [{ ref }, { ref, of }] }, HUNDRED],
 	};
 }
 

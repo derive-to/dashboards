@@ -13,11 +13,11 @@ type Props = {
 };
 
 function Body({ widget, result, loading }: Props) {
-	const { renderers, locale } = useDashboards();
+	const { renderers, locale, messages } = useDashboards();
 	if (result === undefined)
 		return (
 			<div className="dd-tile-state" aria-busy={loading}>
-				{loading ? "Loading" : ""}
+				{loading ? messages.loading : ""}
 			</div>
 		);
 	if ("error" in result) {
@@ -27,26 +27,31 @@ function Body({ widget, result, loading }: Props) {
 			</div>
 		);
 	}
-	if (result.unreadable === true)
-		return <div className="dd-tile-state">You don't have access to this data</div>;
-	if (result.rows.length === 0) return <div className="dd-tile-state">No data for this range</div>;
+	if (result.unreadable === true) return <div className="dd-tile-state">{messages.noAccess}</div>;
+	if (result.rows.length === 0) return <div className="dd-tile-state">{messages.noData}</div>;
 	const Renderer = renderers[widget.kind] ?? renderers["table"];
 	return Renderer === undefined ? null : (
-		<Renderer answer={result} widget={widget} {...(locale === undefined ? {} : { locale })} />
+		<Renderer
+			answer={result}
+			widget={widget}
+			messages={messages}
+			{...(locale === undefined ? {} : { locale })}
+		/>
 	);
 }
 
 /** Notes under a tile: a viewer's filter that could not apply, or an answer cut at the row cap. */
 function Notes({ result, controlLabels }: Props) {
+	const { messages } = useDashboards();
 	if (result === undefined || "error" in result) return null;
 	const dropped = result.receipt.coverage.dropped.map((id) => controlLabels?.get(id) ?? id);
 	return (
 		<>
 			{dropped.length === 0 ? null : (
-				<p className="dd-tile-note">Not filtered by {dropped.join(", ")}</p>
+				<p className="dd-tile-note">{messages.notFilteredBy(dropped)}</p>
 			)}
 			{result.status === "truncated" ? (
-				<p className="dd-tile-note">Showing the first {result.rows.length} rows</p>
+				<p className="dd-tile-note">{messages.firstRows(result.rows.length)}</p>
 			) : null}
 		</>
 	);
@@ -61,6 +66,7 @@ const hasRows = (result: TileResult | undefined) =>
 
 /** One widget: its title, then its answer, a refusal, or an empty state; and the rows behind it on request. */
 export function Tile(props: Props) {
+	const { messages } = useDashboards();
 	const [open, setOpen] = useState(false);
 	return (
 		<section className="dd-tile" aria-busy={props.loading} data-kind={props.widget.kind}>
@@ -74,7 +80,7 @@ export function Tile(props: Props) {
 							setOpen(true);
 						}}
 					>
-						Rows
+						{messages.rows}
 					</button>
 				) : null}
 			</header>

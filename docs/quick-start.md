@@ -116,6 +116,10 @@ const client = createDashboardsClient(); // the handler at /api/dashboards
 </DashboardsProvider>;
 ```
 
+`locale` sets how numbers and dates read. `messages` replaces any of the words the
+components show ("Other", "Total", "Loading", the date-range presets and the rest), for
+another language or house style; `ENGLISH` holds the defaults and their keys.
+
 `examples/acme` is a complete host with fake data: `pnpm --filter example-acme serve`.
 
 ## Answer a query today, without a database

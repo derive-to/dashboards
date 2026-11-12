@@ -179,28 +179,6 @@ export const DERIVED_CASES: ConformanceCase[] = [
 		},
 	},
 	{
-		// By day, share of each day's tickets. 11-06: red t1, blue t4 (1 of 2 each = 50).
-		// 11-07: red t2 (100). 11-10: green t6, t7 (100). Days with no tickets are absent.
-		name: "with a grain, a share is of its own bucket",
-		fixture,
-		query: q("ticket", ["ticket.count"], {
-			dimensions: [team],
-			time: {
-				dimension: "ticket.createdAt",
-				grain: "day",
-				range: { from: "2026-11-06T00:00:00Z", to: "2026-11-08T00:00:00Z" },
-			},
-			calc: [{ as: "c1", formula: shareOf("m1") }],
-		}),
-		expect: {
-			rows: [
-				["2026-11-06", "blue", int(1), dec("50.000000")],
-				["2026-11-06", "red", int(1), dec("50.000000")],
-				["2026-11-07", "red", int(1), dec("100.000000")],
-			],
-		},
-	},
-	{
 		// Count now less count before, in tickets: blue 2 − 2 = 0, red 3 − 1 = 2; green had
 		// none before, so no difference. c2 doubles c1 from its own row.
 		name: "a difference in units, and a calc of it",

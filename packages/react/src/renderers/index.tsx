@@ -7,8 +7,15 @@ import {
 } from "@derive-dashboards/core";
 import type { ReactNode } from "react";
 import { formatCell } from "../format";
+import type { CellFormat, Messages } from "../messages";
 
-export type TileRendererProps = { answer: TileAnswer; widget: Widget; locale?: string };
+/** What a renderer draws, and how: pass the props as `formatCell`'s format to use both. */
+export type TileRendererProps = {
+	answer: TileAnswer;
+	widget: Widget;
+	locale?: string;
+	messages: Messages;
+};
 /** Draws one tile's answer. Register more by widget kind on the provider. */
 export type TileRenderer = (props: TileRendererProps) => ReactNode;
 
@@ -17,18 +24,23 @@ const isMeasure = (column: ResultColumn) => column.as.startsWith("m") || column.
 const isAll = (cell: ResultCell) => isMark(cell) && cell.mark === "all";
 
 /** The first value column, large: of the total row when there is one, else of the first row. */
-export function NumberTile({ answer, locale }: TileRendererProps) {
+export function NumberTile(props: TileRendererProps) {
+	const { answer } = props;
 	const index = answer.columns.findIndex(isMeasure);
 	const row = answer.rows.find((cells) => cells.some((cell) => isAll(cell))) ?? answer.rows[0];
 	const cell = row?.[index] ?? null;
 	return (
 		<div className="dd-number">
-			<span className="dd-number-value">{formatCell(cell, answer.columns[index], locale)}</span>
+			<span className="dd-number-value">{formatCell(cell, answer.columns[index], props)}</span>
 		</div>
 	);
 }
 
-type RowProps = { cells: readonly ResultCell[]; columns: readonly ResultColumn[]; locale?: string };
+type RowProps = {
+	cells: readonly ResultCell[];
+	columns: readonly ResultColumn[];
+	format: CellFormat & { messages: Messages };
+};
 
 /** Cells as table cells: a run of equal marks is one cell spanning its columns. */
 function spans(cells: readonly ResultCell[]): { cell: ResultCell; at: number; span: number }[] {
@@ -43,7 +55,7 @@ function spans(cells: readonly ResultCell[]): { cell: ResultCell; at: number; sp
 }
 
 /** One table row. A row that folds dimensions is a summary, labelled where it folds them. */
-function Row({ cells, columns, locale }: RowProps) {
+function Row({ cells, columns, format }: RowProps) {
 	const summary = cells.some((cell) => isMark(cell));
 	return (
 		<tr className={summary ? "dd-table-summary" : undefined}>
@@ -53,14 +65,14 @@ function Row({ cells, columns, locale }: RowProps) {
 				if (isMark(cell))
 					return (
 						<th key={column?.as ?? at} scope="row" colSpan={span}>
-							{formatCell(cell, column, locale)}
+							{formatCell(cell, column, format)}
 						</th>
 					);
 				return (
 					<td key={column?.as ?? at} data-numeric={numeric}>
 						{cell === null && column !== undefined && !numeric
-							? "None"
-							: formatCell(cell, column, locale)}
+							? format.messages.empty
+							: formatCell(cell, column, format)}
 					</td>
 				);
 			})}
@@ -69,9 +81,9 @@ function Row({ cells, columns, locale }: RowProps) {
 }
 
 /** Every row and column: the groups, then Other and the total under them. */
-export function TableTile({ answer, locale }: TileRendererProps) {
+export function TableTile(props: TileRendererProps) {
+	const { answer } = props;
 	const { columns } = answer;
-	const more = locale === undefined ? {} : { locale };
 	const keys = columns.filter((c) => !isMeasure(c)).length;
 	return (
 		<table className="dd-table">
@@ -90,7 +102,7 @@ export function TableTile({ answer, locale }: TileRendererProps) {
 						key={JSON.stringify(cells.slice(0, keys))}
 						cells={cells}
 						columns={columns}
-						{...more}
+						format={props}
 					/>
 				))}
 			</tbody>
