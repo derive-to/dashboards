@@ -6,6 +6,7 @@ import {
 	rankQuery,
 	segmentOtherQuery,
 	segmentOtherRow,
+	uncutQuery,
 } from "../query/segments";
 import type { Cell } from "../query/types";
 import type { ReadSession } from "../types/source";
@@ -44,8 +45,11 @@ export async function runQuery(
 ): Promise<Ran> {
 	if (!hasSegments(input.query)) return runPlain(input, session, dialect);
 	const { query } = input;
-	const run = (q: EngineInput["query"]) => runPlain({ ...input, query: q }, session, dialect);
-	const { kept, truncated } = await keptValues(query, run);
+	const rank = (q: EngineInput["query"]) => runPlain({ ...input, query: q }, session, dialect);
+	const whole = uncutQuery(query);
+	const run = (q: EngineInput["query"]) =>
+		runPlain({ ...input, query: q }, session, dialect, whole);
+	const { kept, truncated } = await keptValues(query, rank);
 	const main = await run(keptQuery(query, kept));
 	const folded = segmentOtherQuery(query, kept);
 	const rows = folded === undefined ? [] : (await run(folded)).answer.rows;

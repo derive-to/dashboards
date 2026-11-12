@@ -114,6 +114,7 @@ export const wireQuerySchema = z.strictObject({
 				as: calcAlias,
 				formula,
 				format: z.enum(["number", "percent", "currency", "duration"]).exactOptional(),
+				label: z.string().min(1).max(200).exactOptional(),
 			}),
 		)
 		.max(20)

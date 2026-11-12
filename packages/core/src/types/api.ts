@@ -1,5 +1,6 @@
 import type { Doc } from "../document/types";
-import type { Cell, Picks, RecordColumn, Result } from "../query/types";
+import type { Cell, Picks } from "../query/types";
+import type { RecordColumn, Result } from "../result/types";
 import type { Issue, Primitive } from "./primitives";
 
 /** The HTTP contract between the handler and its clients. */

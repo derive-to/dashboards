@@ -75,6 +75,7 @@ const storedQuery = z.looseObject({
 				id: name,
 				formula: storedFormula,
 				format: z.enum(["number", "percent", "currency", "duration"]).exactOptional(),
+				label: z.string().min(1).max(200).exactOptional(),
 			}),
 		)
 		.readonly()

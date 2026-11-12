@@ -125,18 +125,11 @@ export type {
 	Formula,
 	FormulaNode,
 	Grain,
-	Mark,
 	MeasureAlias,
 	Picks,
-	Receipt,
-	RecordColumn,
 	RefOf,
 	RelativeRange,
 	ResolvedRange,
-	Result,
-	ResultCell,
-	ResultColumn,
-	ResultRows,
 	ScopeCoverage,
 	StoredFormulaNode,
 	StoredQuery,
@@ -146,7 +139,8 @@ export type {
 	WireQuery,
 } from "./query/types";
 export { memberLabel, recordColumns, resultColumns } from "./result/columns";
-export { isMark, type Levels, markedRows } from "./result/marks";
+export { isMark, markedRows } from "./result/marks";
+export type * from "./result/types";
 export * from "./store/index";
 export * from "./time/index";
 export type {

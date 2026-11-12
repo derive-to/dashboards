@@ -1,6 +1,8 @@
 import { resolveDimension, resolveMeasure } from "../model/member";
 import type { DimensionDef, MeasureDef, Model } from "../model/types";
-import type { FormulaNode, RecordColumn, ResultColumn, WireQuery } from "../query/types";
+import { formulaRefs } from "../query/formulas";
+import type { FormulaNode, WireQuery } from "../query/types";
+import type { RecordColumn, ResultColumn } from "./types";
 
 type ColumnType = ResultColumn["type"];
 
@@ -50,6 +52,12 @@ function formulaType(node: FormulaNode, types: ReadonlyMap<string, ColumnType>):
 	return node.args.some((arg) => formulaType(arg, types) === "float") ? "float" : "decimal";
 }
 
+/** The one unit every ref with a unit has, for a currency calc; none when they differ. */
+function sharedUnit(node: FormulaNode, units: ReadonlyMap<string, string>): string | undefined {
+	const found = new Set(formulaRefs(node).flatMap((r) => units.get(r.ref) ?? []));
+	return found.size === 1 ? [...found][0] : undefined;
+}
+
 /**
  * The columns of a query's rows, in row order: the time bucket, the dimensions, the measures
  * and the calcs. Labels come from the model; a member reached through a join is named by the
@@ -79,10 +87,19 @@ export function resultColumns(model: Model, query: WireQuery): ResultColumn[] {
 		};
 	});
 	const types = new Map(measures.map((c) => [c.as, c.type]));
-	const calcs = (query.calc ?? []).map((c): ResultColumn => {
+	const units = new Map(measures.flatMap((c) => (c.unit === undefined ? [] : [[c.as, c.unit]])));
+	const calcs = (query.calc ?? []).map((c, i): ResultColumn => {
 		const type = formulaType(c.formula, types);
 		types.set(c.as, type);
-		return { as: c.as, label: c.as, type };
+		const unit = c.format === "currency" ? sharedUnit(c.formula, units) : undefined;
+		if (unit !== undefined) units.set(c.as, unit);
+		return {
+			as: c.as,
+			label: c.label ?? `Calc ${i + 1}`,
+			type,
+			...(c.format === undefined ? {} : { format: c.format }),
+			...(unit === undefined ? {} : { unit }),
+		};
 	});
 	return [...bucket, ...dimensions, ...measures, ...calcs];
 }

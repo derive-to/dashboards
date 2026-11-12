@@ -8,6 +8,15 @@ import type { Formula } from "./types";
 
 const HUNDRED = { lit: 100 } as const;
 
+/** A formula's reference to an entry, and which row it reads. */
+export type FormulaRef<R extends string> = Extract<Formula<R>, { ref: R }>;
+
+/** Every reference in a formula, in order. */
+export function formulaRefs<R extends string>(node: Formula<R>): FormulaRef<R>[] {
+	if ("ref" in node) return [node];
+	return "args" in node ? node.args.flatMap((arg) => formulaRefs(arg)) : [];
+}
+
 /** The value as a percent of the same value over every row: `ref / total(ref) × 100`. */
 export function shareOf<R extends string>(ref: R): Formula<R> {
 	return {

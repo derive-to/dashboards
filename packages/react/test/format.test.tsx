@@ -1,0 +1,23 @@
+import { describe, expect, it } from "vitest";
+import { formatCell } from "../src/format";
+
+describe("formatCell", () => {
+	it("reads a percent calc in percent points, exact digits without a float", () => {
+		const percent = { type: "decimal" as const, format: "percent" as const };
+		expect(formatCell({ t: "decimal", v: "42.857143" }, percent, "en-US")).toBe("42.86%");
+		expect(formatCell({ t: "decimal", v: "100.000000" }, percent, "en-US")).toBe("100%");
+		expect(formatCell(12.5, { type: "float", format: "percent" }, "en-US")).toBe("12.5%");
+	});
+
+	it("reads a duration calc in seconds, in the largest unit at one or more", () => {
+		const duration = { type: "decimal" as const, format: "duration" as const };
+		expect(formatCell({ t: "int", v: "45" }, duration, "en-US")).toBe("45 sec");
+		expect(formatCell({ t: "int", v: "90" }, duration, "en-US")).toBe("1.5 min");
+		expect(formatCell({ t: "int", v: "7200" }, duration, "en-US")).toBe("2 hr");
+	});
+
+	it("names a mark, never shows it as a value", () => {
+		expect(formatCell({ mark: "other" })).toBe("Other");
+		expect(formatCell({ mark: "all" })).toBe("Total");
+	});
+});

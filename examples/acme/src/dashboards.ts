@@ -148,7 +148,7 @@ export const OVERVIEW: CodeDashboard = {
 						measures: [{ id: "n", measure: "task.count" }],
 						dimensions: [{ id: "s", member: "task.status" }],
 						time: { dimension: "task.createdAt", range: lastDays(30) },
-						calc: [{ id: "share", formula: shareOf("n") }],
+						calc: [{ id: "share", formula: shareOf("n"), format: "percent", label: "Share" }],
 					}),
 				},
 			},

@@ -51,6 +51,12 @@ export function rankQuery(query: WireQuery, index: number): WireQuery {
 	};
 }
 
+/**
+ * The query without its dimensions' cuts: the rows its totals and `total` refs read, so a
+ * dimension's limit never changes a total or a share, as the query's own limit does not.
+ */
+export const uncutQuery = (query: WireQuery): WireQuery => keptQuery(query, new Map());
+
 /** Rows whose value of `member` is one of `values`, null included when it is one. */
 function keptFilter(member: string, values: readonly Cell[]): WireFilter {
 	const present = values.filter(
@@ -121,9 +127,14 @@ function renumber(
 	});
 }
 
+/** The row position of the dimension that keeps Other, after the bucket; -1 when none does. */
+export function foldedColumn(query: WireQuery): number {
+	const index = (query.dimensions ?? []).findIndex((d) => d.other === true);
+	return index < 0 ? -1 : (query.time?.grain === undefined ? 0 : 1) + index;
+}
+
 /** A segment-Other row in the query's own layout: the folded dimension's cell is null. */
 export function segmentOtherRow(query: WireQuery, row: readonly Cell[]): Cell[] {
-	const index = (query.dimensions ?? []).findIndex((d) => d.other === true);
-	const at = (query.time?.grain === undefined ? 0 : 1) + index;
+	const at = foldedColumn(query);
 	return [...row.slice(0, at), null, ...row.slice(at)];
 }

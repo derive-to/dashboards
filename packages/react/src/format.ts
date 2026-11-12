@@ -20,19 +20,62 @@ export function plotValue(cell: ResultCell): number | null {
 
 /** A cell as text for a person, in their locale. Exact values are formatted from their digits. */
 /** What formatting reads of a column: its type, and a time bucket's grain or a money unit. */
-type Shape = Pick<ResultColumn, "type" | "grain" | "unit">;
+type Shape = Pick<ResultColumn, "type" | "grain" | "unit" | "format">;
 
 export function formatCell(cell: ResultCell, column?: Partial<Shape>, locale?: string): string {
 	if (cell === null) return NO_VALUE;
 	if (isMark(cell)) return MARK_LABELS[cell.mark];
 	if (typeof cell === "string") return formatText(cell, column, locale);
 	if (typeof cell === "boolean") return String(cell);
+	return numberText(cell, column, locale);
+}
+
+/** A number by its column's format: a percent, a duration, money or a plain number. */
+function numberText(
+	cell: number | { v: string },
+	column: Partial<Shape> | undefined,
+	locale?: string,
+): string {
+	if (column?.format === "percent") return percentText(cell, locale);
+	if (column?.format === "duration")
+		return durationText(typeof cell === "number" ? cell : Number(cell.v), locale);
 	const currency = currencyOf(column?.unit);
 	const style = currency === undefined ? {} : { style: "currency" as const, currency };
 	if (typeof cell === "number") {
 		return new Intl.NumberFormat(locale, { maximumFractionDigits: 2, ...style }).format(cell);
 	}
 	return exactText(cell.v, currency, locale);
+}
+
+/**
+ * A value in percent points (42.5) as a percent (42.5%). Exact digits move two places as text,
+ * so Intl formats them without a float.
+ */
+function percentText(cell: number | { v: string }, locale?: string): string {
+	const style = { style: "percent" as const, maximumFractionDigits: 2 };
+	if (typeof cell === "number") return new Intl.NumberFormat(locale, style).format(cell / 100);
+	// Intl formats decimal text exactly (ES2023 NumberFormat v3); the type only lacks the brand.
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion
+	return new Intl.NumberFormat(locale, style).format(`${cell.v}E-2` as `${number}`);
+}
+
+const DURATION_UNITS = [
+	["day", 86_400],
+	["hour", 3600],
+	["minute", 60],
+	["second", 1],
+] as const;
+
+/** Seconds in the largest unit that keeps the value at one or more: 90 is "1.5 min". */
+function durationText(seconds: number, locale?: string): string {
+	const size = Math.abs(seconds);
+	const [unit, per] = DURATION_UNITS.find(([, n]) => size >= n) ?? ["second", 1];
+	return new Intl.NumberFormat(locale, {
+		style: "unit",
+		unit,
+		unitDisplay: "short",
+		maximumFractionDigits: 1,
+	}).format(seconds / per);
 }
 
 /** A text cell: a time bucket's label, an instant, or the text itself. */

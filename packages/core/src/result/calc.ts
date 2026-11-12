@@ -1,3 +1,4 @@
+import { formulaRefs } from "../query/formulas";
 import type { Cell, FormulaNode, RefOf, WireQuery } from "../query/types";
 import { cellOf, combine, divide, type Num, numOf } from "./number";
 
@@ -46,10 +47,7 @@ function calcCell(formula: FormulaNode, rows: Rows): Cell {
 	return cellOf(numberOf(formula, rows), hasDivision(formula));
 }
 
-function reads(node: FormulaNode, of: RefOf): boolean {
-	if ("ref" in node) return node.of === of;
-	return "args" in node && node.args.some((arg) => reads(arg, of));
-}
+const reads = (node: FormulaNode, of: RefOf): boolean => formulaRefs(node).some((r) => r.of === of);
 
 /** Whether a formula reads another row than the group's own. */
 export const readsAround = (node: FormulaNode): boolean =>

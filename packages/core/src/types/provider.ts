@@ -1,5 +1,6 @@
 import type { BoundPolicy, ComposedQuery } from "../query/compose";
-import type { Calendar, Cell, ResolvedRange, ResultColumn, WireQuery } from "../query/types";
+import type { Calendar, Cell, ResolvedRange, WireQuery } from "../query/types";
+import type { ResultColumn } from "../result/types";
 import type { IsoInstant, Issue } from "./primitives";
 import type { Principal } from "./viewer";
 

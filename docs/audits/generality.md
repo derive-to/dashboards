@@ -8,7 +8,8 @@ and what closed them. Newest first in each section.
 
 | Limit | Question | Why it is open | Close it by |
 | --- | --- | --- | --- |
-| A calc's `format` is accepted but no result column or renderer reads it. | 7 | Found 2026-11-12. | Carry `format` on the calc's result column and format by it in React. |
+| `of: "total"` under a grain is the bucket's total; a share of the whole range per bucket cannot be said. | 1 | No caller yet. | A third reference row, `of: "range"`. |
+| Mark and empty labels ("Other", "Total", "None") are English in the React renderers. | 5, 6 | One locale so far. | Labels as a provider option. |
 | `of: "previous"` needs a query without a grain, so a per-bucket change (week over week on a line) cannot be said. | 1 | The comparison pass has its own buckets; pairing bucket to bucket is not built. | A previous ref per bucket, pairing each bucket with the one a period back. |
 | Comparisons are two names, `previous_period` and `previous_year`. | 1, 6 | Covers the common cases. | An offset form (`{ shift: n, unit }`) with the two names as presets. |
 | Formulas have `+ - * / abs` only: no min, max, conditional or default-for-null. | 1 | No caller yet. | Add operators as the editor needs them, each with a hand-worked case. |
@@ -19,6 +20,8 @@ and what closed them. Newest first in each section.
 
 | Date | Limit | Fix |
 | --- | --- | --- |
+| 2026-11-12 | A calc's `format` was accepted and ignored, and its column was labelled by its alias ("c1"). | Calc columns carry `format`, `label` and a currency's shared unit; React formats percent and duration. |
+| 2026-11-12 | A dimension's limit narrowed totals and `total` refs to the kept values, so a segment's Other read a share of itself. | Totals and `total` refs read the uncut query; a law checks that a cut never changes a kept group's values or the totals. |
 | 2026-11-12 | Calc functions were a closed list (`fn: "share" \| "change"`). | Formula refs read the total or previous row (`{ ref, of }`) plus `abs`. `shareOf` and `changeOf` are presets that write ordinary formulas. |
 | 2026-11-12 | A limited dimension ranked by the rows' order. | `rankBy` on the dimension, defaulting to the first measure descending. |
 | 2026-11-12 | The result had a field per kind of row (`rows`, `other`, `totals`, `segmentOther`), and a segment's Other was a null that collided with a real empty value. | One row list; folded dimension cells carry `{ mark: "other" \| "all" }`. |

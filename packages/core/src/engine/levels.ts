@@ -11,15 +11,19 @@ import type { Answer } from "./types";
 
 export type { Pass };
 
-/** The per-bucket totals, read when the query returns them or a calc's share reads them. */
+/**
+ * The per-bucket totals, read when the query returns them or a formula reads them: from the
+ * uncut query's rows when the dimensions have cuts.
+ */
 async function totalsOf(pass: Pass): Promise<{ refs: Refs } & Pick<Answer, "totals">> {
 	const { query } = pass;
+	const whole = pass.whole ?? pass;
 	const wanted = query.total === true;
 	const rows =
 		wanted || readsTotal(query)
-			? await levelRows(pass, { bucket: true, keys: false, nonEmpty: true })
+			? await levelRows(whole, { bucket: true, keys: false, nonEmpty: true })
 			: [];
-	const refs = await refsOf(pass, rows);
+	const refs = await refsOf(whole, rows);
 	if (!wanted) return { refs };
 	return { refs, totals: perBucketRows(query, rows, (b) => bucketRefs(refs, b, true)) };
 }
@@ -61,7 +65,9 @@ export async function answer(pass: Pass): Promise<Answer> {
 		const [only] = await levelRows(pass, { bucket: false, keys: false });
 		const cells = only?.cells ?? [];
 		const previous = refs.previousWhole === undefined ? {} : { previous: refs.previousWhole };
-		return { rows: [withCalcs(query, cells, { total: cells, ...previous })], ...totals };
+		// The total is the uncut query's when there is one: Other of a dimension's own limit.
+		const total = refs.whole ?? cells;
+		return { rows: [withCalcs(query, cells, { total, ...previous })], ...totals };
 	}
 	return { ...(await groupedRows(pass, grouped, refs)), ...totals };
 }

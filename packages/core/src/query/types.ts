@@ -1,15 +1,14 @@
 import type { DimensionId, MeasureId, OwnDimensionId, SourceNameOf } from "../model/define";
-import type { Model, Unit } from "../model/types";
+import type { Model } from "../model/types";
 import type {
 	IanaZone,
 	IsoInstant,
-	Issue,
 	JoinName,
 	Primitive,
 	SourceName,
 	WeekStart,
 } from "../types/primitives";
-import type { BoundFilter, Leaf, NodeId, Op, StoredFilter, WireFilter } from "./filter";
+import type { Leaf, NodeId, Op, StoredFilter, WireFilter } from "./filter";
 
 export type Grain = "hour" | "day" | "week" | "month" | "quarter" | "year";
 
@@ -48,6 +47,10 @@ export type Formula<R extends string> =
 /** A formula over a query's own measure and calc aliases. */
 export type FormulaNode = Formula<MeasureAlias | CalcAlias>;
 
+/**
+ * How a calc's value reads: `percent` is in percent points (42.5 is 42.5%), `duration` in
+ * seconds, `currency` in the one unit its measures share.
+ */
 export type Format = "number" | "percent" | "currency" | "duration";
 
 /**
@@ -85,7 +88,7 @@ export type WireQuery = {
 		compare?: "previous_period" | "previous_year";
 	};
 	filters?: WireFilter;
-	calc?: readonly { as: CalcAlias; formula: FormulaNode; format?: Format }[];
+	calc?: readonly { as: CalcAlias; formula: FormulaNode; format?: Format; label?: string }[];
 	/** With a limit and no order, the default is the first measure descending, then the keys. */
 	order?: readonly { by: MeasureAlias | CalcAlias | DimensionAlias; dir: "asc" | "desc" }[];
 	/** The top N groups of the non-time dimensions, ranked over the whole range. */
@@ -146,7 +149,7 @@ export type StoredQuery = {
 	dimensions?: readonly ({ id: EntryId; member: string } & DimensionCut<EntryId>)[];
 	time?: WireQuery["time"];
 	filters?: StoredFilter;
-	calc?: readonly { id: EntryId; formula: StoredFormulaNode; format?: Format }[];
+	calc?: readonly { id: EntryId; formula: StoredFormulaNode; format?: Format; label?: string }[];
 	order?: readonly { id: EntryId; by: EntryId; dir: "asc" | "desc" }[];
 	limit?: number;
 	other?: boolean;
@@ -192,59 +195,5 @@ export type TileRef = {
 /** Exact numbers travel as strings, so they never pass through a JavaScript number. */
 export type Cell = string | number | boolean | null | { t: "int" | "decimal"; v: string };
 
-export type ResultColumn = {
-	as: string;
-	id?: EntryId;
-	label: string;
-	type: "string" | "number" | "boolean" | "time" | "int" | "decimal" | "float";
-	unit?: Unit;
-	/** On the time bucket column: the grain its labels name. */
-	grain?: Grain;
-};
-
-/** A column of a records page: the member it shows, labelled and typed from the model. */
-export type RecordColumn = { member: string; label: string; type: ResultColumn["type"] };
-
+/** Which of a dashboard's filter nodes reached a tile's query, and which did not apply. */
 export type ScopeCoverage = { applied: readonly NodeId[]; dropped: readonly NodeId[] };
-
-export type Receipt = {
-	queryHash: string;
-	provider: string;
-	trust: "builtin" | "external";
-	sources: readonly SourceName[];
-	/** "base" or "cache" today. An open set: do not switch on it exhaustively. */
-	answeredBy: string;
-	cache: "hit" | "stale" | "miss" | "off";
-	range?: ResolvedRange;
-	calendar: Calendar;
-	dataThrough: IsoInstant;
-	computedAt: IsoInstant;
-	consistency: "snapshot" | "statement" | "mixed";
-	durationMs: number;
-	rowsReturned: number;
-	filter: BoundFilter;
-	coverage: ScopeCoverage;
-	warnings: readonly Issue[];
-};
-
-/** A dimension cell for many values: `other`, those a limit left out; `all`, every one (a total). */
-export type Mark = { mark: "other" | "all" };
-
-/** A cell of a result row: a value, or in a dimension column a mark. */
-export type ResultCell = Cell | Mark;
-
-/**
- * Every row of an answer in one layout, `[bucket?, ...dimensions, ...measures, ...calcs]`. Other
- * and total rows mark the dimensions they fold. Groups come first in the query's order, then a
- * dimension's Other, then the query's Other, then totals.
- */
-export type ResultRows = readonly (readonly ResultCell[])[];
-
-export type Result = {
-	rows: ResultRows;
-	columns: readonly ResultColumn[];
-	/** The comparison period's rows, in the same layout. */
-	compare?: { rows: ResultRows; range: ResolvedRange };
-	status: "complete" | "truncated";
-	receipt: Receipt;
-};

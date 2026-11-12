@@ -1,3 +1,4 @@
+import { shareOf } from "../src/index";
 import { fixture, priority, team, thisWeek } from "./cases-derived";
 import { type ConformanceCase, dec, int, q } from "./helpers";
 
@@ -62,5 +63,48 @@ export const SEGMENT_CASES: ConformanceCase[] = [
 			order: [{ by: "m1", dir: "desc" }],
 		}),
 		expect: { rows: [["blue", int(2), dec("24.00")]] },
+	},
+	{
+		// The same cuts as above, with a share and the total. A limit never changes a total or a
+		// share: both are over all 7 tickets, green and every priority included. 1/7 × 100 =
+		// 14.285714, 2/7 × 100 = 28.571429. Other is blue t5 and red t2, t3.
+		name: "a dimension's limit never changes a total or a share",
+		fixture,
+		query: q("ticket", ["ticket.count"], {
+			dimensions: [
+				{ ...team, limit: 2 },
+				{ ...priority, limit: 1, other: true },
+			],
+			time: thisWeek,
+			calc: [{ as: "c1", formula: shareOf("m1") }],
+			total: true,
+		}),
+		expect: {
+			rows: [
+				["blue", "high", int(1), dec("14.285714")],
+				["red", "high", int(1), dec("14.285714")],
+			],
+			segmentOther: [
+				["blue", null, int(1), dec("14.285714")],
+				["red", null, int(2), dec("28.571429")],
+			],
+			totals: [[int(7), dec("100.000000")]],
+		},
+	},
+	{
+		// One dimension, so its Other has no dimension left: one row. Priorities by count: high
+		// 3 of 7 is kept; low 2, mid 1 and none 1 are Other, 4 of 7. 3/7 × 100 = 42.857143,
+		// 4/7 × 100 = 57.142857.
+		name: "a lone dimension's Other is one row, its share of every row",
+		fixture,
+		query: q("ticket", ["ticket.count"], {
+			dimensions: [{ ...priority, limit: 1, other: true }],
+			time: thisWeek,
+			calc: [{ as: "c1", formula: shareOf("m1") }],
+		}),
+		expect: {
+			rows: [["high", int(3), dec("42.857143")]],
+			segmentOther: [[null, int(4), dec("57.142857")]],
+		},
 	},
 ];

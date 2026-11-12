@@ -1,4 +1,6 @@
-import type { Cell, Mark, ResultCell, ResultRows, WireQuery } from "../query/types";
+import { foldedColumn } from "../query/segments";
+import type { Cell, WireQuery } from "../query/types";
+import type { Mark, ResultCell, ResultRows } from "./types";
 
 /**
  * An answer as an engine computes it: its groups, and its folded rows each in their own set.
@@ -28,8 +30,7 @@ function folded(query: WireQuery, row: readonly Cell[], mark: Mark): ResultCell[
 
 /** A segment Other row with its folded dimension's cell marked. */
 function segmentRow(query: WireQuery, row: readonly Cell[]): ResultCell[] {
-	const index = (query.dimensions ?? []).findIndex((d) => d.other === true);
-	const at = (query.time?.grain === undefined ? 0 : 1) + index;
+	const at = foldedColumn(query);
 	return row.map((cell, i) => (i === at ? OTHER : cell));
 }
 

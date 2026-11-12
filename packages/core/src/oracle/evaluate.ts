@@ -6,7 +6,7 @@ import type { OracleInput, SourceRow } from "./data";
 import { factRows, unreadable } from "./facts";
 import { groupLabels } from "./groups";
 import { levels } from "./levels";
-import { groupsOf, passOf, perBucket, rankValues } from "./split";
+import { groupsOf, passOf, perBucket, type Read, rankValues } from "./split";
 import { comparisonQuery } from "./time-axis";
 
 /** Rows are `[bucket?, ...dimensions, ...measures, ...calcs]`; Other and totals have one row per bucket. */
@@ -33,9 +33,9 @@ function columnsOf(input: OracleInput, grain: boolean): string[] {
 	];
 }
 
-function answer(input: OracleInput, previous?: SourceRow[]): OracleResult {
+function answer(input: OracleInput, own: Read, whole?: Read): OracleResult {
 	const { query } = input;
-	const pass = passOf(input, previous);
+	const pass = passOf(input, own, whole);
 	const { dimsKey } = pass;
 	const values = rankValues(pass);
 	const grain = query.time?.grain !== undefined;
@@ -55,7 +55,7 @@ function answer(input: OracleInput, previous?: SourceRow[]): OracleResult {
 		columns: columnsOf(input, grain),
 		rows: groups.map((g) => [...relabel(g.key), ...g.value]),
 		...(query.other === true && rest.length > 0 ? { other: perBucket(pass, rest, false) } : {}),
-		...(query.total === true ? { totals: perBucket(pass, pass.rows, true) } : {}),
+		...(query.total === true ? { totals: perBucket(pass, pass.whole.rows, true) } : {}),
 	};
 }
 
@@ -69,7 +69,24 @@ function answer(input: OracleInput, previous?: SourceRow[]): OracleResult {
  * comparison reads the comparison span with the same query and keeps only the groups the
  * main result has.
  */
-export function evaluatePlain(input: OracleInput): OracleResult {
+/** A query's fact rows, and its comparison period's when a formula reads them. */
+function readOf(input: OracleInput): Read {
+	const second = comparisonQuery(input);
+	if (second === undefined || !readsPrevious(input.query)) return { rows: factRows(input) };
+	return { rows: factRows(input), previous: factRows({ ...input, query: second.query }) };
+}
+
+/** The comparison period's fact rows of a query, with no comparison of their own. */
+function secondOf(input: OracleInput): Read | undefined {
+	const second = comparisonQuery(input);
+	return second === undefined ? undefined : { rows: factRows({ ...input, query: second.query }) };
+}
+
+/**
+ * `whole`: the query whose rows the totals and `total` refs read, when not `input.query`
+ * (the uncut query, for a query whose dimensions have cuts).
+ */
+export function evaluatePlain(input: OracleInput, whole?: OracleInput["query"]): OracleResult {
 	if (unreadable(input)) {
 		return {
 			columns: columnsOf(input, input.query.time?.grain !== undefined),
@@ -77,15 +94,25 @@ export function evaluatePlain(input: OracleInput): OracleResult {
 			unreadable: true,
 		};
 	}
+	const wholeInput = whole === undefined ? undefined : { ...input, query: whole };
+	const main = answer(input, readOf(input), wholeInput && readOf(wholeInput));
 	const second = comparisonQuery(input);
-	const main = answer(
-		input,
-		second !== undefined && readsPrevious(input.query)
-			? factRows({ ...input, query: second.query })
-			: undefined,
-	);
 	if (second === undefined) return main;
-	const previous = answer({ ...input, query: second.query });
+	const previous = answer(
+		{ ...input, query: second.query },
+		{ rows: factRows({ ...input, query: second.query }) },
+		wholeInput && secondOf(wholeInput),
+	);
+	return withCompare(input, main, previous, second.range);
+}
+
+/** The comparison period's answer beside the main one, cut to the groups the main one has. */
+function withCompare(
+	input: OracleInput,
+	main: OracleResult,
+	previous: OracleResult,
+	range: { from: string; to: string },
+): OracleResult {
 	const offset = input.query.time?.grain === undefined ? 0 : 1;
 	const width = (input.query.dimensions ?? []).length;
 	const dimsOf = (row: readonly Cell[]) => canonical(row.slice(offset, offset + width));
@@ -95,7 +122,7 @@ export function evaluatePlain(input: OracleInput): OracleResult {
 		compare: {
 			rows: previous.rows.filter((row) => keys.has(dimsOf(row))),
 			...(previous.totals === undefined ? {} : { totals: previous.totals }),
-			range: second.range,
+			range,
 		},
 	};
 }

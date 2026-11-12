@@ -3,7 +3,8 @@ import type { MeasureDef, Model } from "../model/types";
 import type { Issue, SourceName } from "../types/primitives";
 import { derivedIssues } from "./derived-rules";
 import type { WireFilter } from "./filter";
-import type { FormulaNode, WireQuery } from "./types";
+import { formulaRefs } from "./formulas";
+import type { WireQuery } from "./types";
 
 /**
  * Everything a query reads that a viewer must be allowed to read: each source and each member,
@@ -78,11 +79,6 @@ function filter(
 	else dimension(w, source, node.member, [...path, "member"]);
 }
 
-function formulaRefs(node: FormulaNode): string[] {
-	if ("ref" in node) return [node.ref];
-	return "args" in node ? node.args.flatMap(formulaRefs) : [];
-}
-
 /** A dimension's ranking names a measure or calc of the query. */
 function rankings(w: Walk, query: WireQuery, known: ReadonlySet<string>): void {
 	for (const [i, d] of (query.dimensions ?? []).entries()) {
@@ -103,7 +99,7 @@ function aliases(w: Walk, query: WireQuery): void {
 		...(query.dimensions ?? []).map((d) => d.as),
 	]);
 	for (const [i, c] of (query.calc ?? []).entries()) {
-		for (const ref of formulaRefs(c.formula))
+		for (const { ref } of formulaRefs(c.formula))
 			if (!known.has(ref))
 				issue(w, `The calc refers to "${ref}", which the query does not have.`, ["calc", i]);
 		known.add(c.as);

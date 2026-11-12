@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defineModel, resultColumns } from "../src/index";
+import { defineModel, resultColumns, shareOf } from "../src/index";
 
 const model = defineModel({
 	version: 1,
@@ -90,5 +90,30 @@ describe("result columns", () => {
 			],
 		});
 		expect(columns.slice(3).map((c) => c.type)).toEqual(["decimal", "float", "float"]);
+	});
+
+	it("label a calc, and carry its format and the one unit its measures share", () => {
+		const columns = resultColumns(model, {
+			kind: "aggregate",
+			source: "task",
+			measures: [
+				{ as: "m1", measure: "task.spend" },
+				{ as: "m2", measure: "task.count" },
+			],
+			calc: [
+				{ as: "c1", formula: shareOf("m1"), format: "percent", label: "Share of spend" },
+				{
+					as: "c2",
+					formula: { op: "/", args: [{ ref: "m1" }, { ref: "m2" }] },
+					format: "currency",
+				},
+				{ as: "c3", formula: { ref: "m2" } },
+			],
+		});
+		expect(columns.slice(2)).toEqual([
+			{ as: "c1", label: "Share of spend", type: "decimal", format: "percent" },
+			{ as: "c2", label: "Calc 2", type: "decimal", format: "currency", unit: "USD" },
+			{ as: "c3", label: "Calc 3", type: "decimal" },
+		]);
 	});
 });

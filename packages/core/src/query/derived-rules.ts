@@ -2,20 +2,14 @@ import { resolveDimension } from "../model/member";
 import type { Model } from "../model/types";
 import { readsAround } from "../result/calc";
 import type { Issue } from "../types/primitives";
-import type { FormulaNode, WireQuery } from "./types";
+import { formulaRefs } from "./formulas";
+import type { WireQuery } from "./types";
 
 const issue = (message: string, path: readonly (string | number)[]): Issue => ({
 	code: "QUERY_INVALID",
 	message,
 	path,
 });
-
-type Ref = Extract<FormulaNode, { ref: string }>;
-
-function refsOf(node: FormulaNode): Ref[] {
-	if ("ref" in node) return [node];
-	return "args" in node ? node.args.flatMap(refsOf) : [];
-}
 
 /**
  * A `total` or `previous` ref reads another row, where only measures and calcs of that row's
@@ -27,7 +21,7 @@ function refIssues(query: WireQuery): Issue[] {
 	const issues: Issue[] = [];
 	for (const [i, c] of calcs.entries()) {
 		const path = ["calc", i, "formula"];
-		const refs = refsOf(c.formula).filter((r) => r.of !== undefined);
+		const refs = formulaRefs(c.formula).filter((r) => r.of !== undefined);
 		for (const r of refs)
 			if (around.has(r.ref))
 				issues.push(issue(`"${r.ref}" reads another row, so it has no ${r.of ?? ""} value.`, path));

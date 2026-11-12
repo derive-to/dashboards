@@ -27,15 +27,37 @@ function passes(base: Base, input: EngineInput) {
 	return { first: reads ? { ...plain, previous: before } : plain, second, before };
 }
 
+/** Each pass reads its totals from the matching pass of `whole`, when there is one. */
+function withWhole(own: ReturnType<typeof passes>, whole: ReturnType<typeof passes> | undefined) {
+	if (whole === undefined) return own;
+	const { first, before } = own;
+	return {
+		...own,
+		first: { ...first, whole: whole.first },
+		before:
+			before === undefined || whole.before === undefined
+				? before
+				: { ...before, whole: whole.before },
+	};
+}
+
+/**
+ * `whole`: the query whose rows the totals and `total` refs read, when not `input.query`
+ * (the uncut query, for a query whose dimensions have cuts).
+ */
 export async function runPlain(
 	input: EngineInput,
 	session: ReadSession,
 	dialect: Dialect,
+	whole?: EngineInput["query"],
 ): Promise<Ran> {
 	const base = startBase(input, session, dialect);
 	if (!readable(base.b.plan, input.query.source))
 		return { answer: { rows: [], unreadable: true }, sources: [input.query.source] };
-	const { first, second, before } = passes(base, input);
+	const { first, second, before } = withWhole(
+		passes(base, input),
+		whole === undefined ? undefined : passes(base, { ...input, query: whole }),
+	);
 	const main = await answer(first);
 	const ran = (a: Answer): Ran => ({
 		answer: a,

@@ -19,6 +19,8 @@ export type Pass = {
 	p: Prepared;
 	/** The comparison period's pass, when a calc reads it. */
 	previous?: Pass;
+	/** The pass whose rows totals and `total` refs read, when not this one: the uncut query's. */
+	whole?: Pass;
 };
 
 /** Checks the plan for every relation the statement reads, then runs it. */

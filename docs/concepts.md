@@ -264,14 +264,19 @@ totalled by the database, so a share of a distinct count is of the true distinct
 every group is valued before the limit, so "top 10 by growth" is right. Only measures and calcs
 of a row's own values have a total or previous value. Share and change are not special to
 the engine: `shareOf` and `changeOf` write them as ordinary formulas (`ref / total × 100`
-and `(ref − previous) / |previous| × 100`), and a change in points, a difference in units or
-a share of the whole range under a grain are formulas too.
+and `(ref − previous) / |previous| × 100`), and a change in points or a difference in units
+is a formula too.
+
+A calc can have a `label` (its column's name; "Calc 2" without one) and a `format`:
+`percent` reads its value in percent points (42.5 is 42.5%), `duration` in seconds, and
+`currency` in the one unit its measures share. `number` is the default.
 
 A dimension can have a limit of its own (`dimensions[i].limit`): a chart's segments. Its
 values are ranked alone over the whole range by its `rankBy` (default: the first measure,
 descending), apart from the rows' order, and the query keeps only those. With `other: true`
 (on one dimension at most) the values it left out come back as one more row per group of the
-other dimensions. Both are defined as plain queries (`query/segments.ts`), so every engine
+other dimensions. Like the query's own limit, it changes which groups show, never their values: totals
+and `total` refs are over every row, the values it left out included. Both are defined as plain queries (`query/segments.ts`), so every engine
 and the oracle answer them the same way, exactly, for every kind of measure.
 
 An answer is one list of rows in one layout, `[bucket?, ...dimensions, ...values]`. A row
