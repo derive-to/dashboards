@@ -12,7 +12,8 @@ const row: fc.Arbitrary<Row> = fc.record({
 	user: fc.constantFrom("u1", "u2", "u3"),
 });
 const rows = fc.array(row, { maxLength: 40 });
-const limit = fc.option(fc.integer({ min: 0, max: 6 }), { nil: undefined });
+/** A limit, or no limit at all. */
+const limit = fc.oneof(fc.integer({ min: 0, max: 6 }), fc.constant(Number.POSITIVE_INFINITY));
 
 const byTeam = (r: Row) => [r.team];
 const byTeamStatus = (r: Row) => [r.team, r.status];
@@ -50,9 +51,7 @@ describe("levels", () => {
 			fc.property(rows, limit, (rs, n) => {
 				const result = levels(rs, byTeamStatus, sum, { limit: n, rankBy: descending });
 				const ids = result.rows.map((g) => canonical(g.key));
-				return (
-					result.rows.length <= (n ?? Number.POSITIVE_INFINITY) && new Set(ids).size === ids.length
-				);
+				return result.rows.length <= n && new Set(ids).size === ids.length;
 			}),
 		);
 	});
