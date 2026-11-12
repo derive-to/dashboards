@@ -1,6 +1,6 @@
 import { resolveDimension, resolveMeasure } from "../model/member";
 import type { DimensionDef, MeasureDef, Model } from "../model/types";
-import type { FormulaNode, ResultColumn, WireQuery } from "../query/types";
+import type { FormulaNode, RecordColumn, ResultColumn, WireQuery } from "../query/types";
 
 type ColumnType = ResultColumn["type"];
 
@@ -92,11 +92,11 @@ export function recordColumns(
 	model: Model,
 	source: string,
 	ids: readonly string[],
-): ResultColumn[] {
+): RecordColumn[] {
 	return ids.map((id) => {
 		const resolved = resolveDimension(model, source, id);
 		return {
-			as: id,
+			member: id,
 			label: memberLabel(id, resolved?.dimension.label),
 			type: dimensionType(resolved?.dimension),
 		};

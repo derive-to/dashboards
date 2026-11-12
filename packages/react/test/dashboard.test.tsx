@@ -115,8 +115,8 @@ function fakeClient(calls: TilesRequest[]): DashboardsClient {
 		records: (request) =>
 			Promise.resolve({
 				columns: [
-					{ as: "task.status", label: "Status", type: "string" },
-					{ as: "task.createdAt", label: "Created at", type: "time" },
+					{ member: "task.status", label: "Status", type: "string" },
+					{ member: "task.createdAt", label: "Created at", type: "time" },
 				],
 				rows: [["open", "2026-11-03T10:00:00.000000Z"]],
 				...(request.offset === 0 ? { next: 1 } : {}),
@@ -181,7 +181,7 @@ describe("formatCell", () => {
 		expect(
 			formatCell(
 				{ t: "decimal", v: "12345678901234567.89" },
-				{ as: "m1", label: "", type: "decimal", unit: "USD" },
+				{ type: "decimal", unit: "USD" },
 				"en-US",
 			),
 		).toBe("$12,345,678,901,234,567.89");

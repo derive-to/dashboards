@@ -44,13 +44,6 @@ export type DbSchema = {
 	}[];
 };
 
-export type PlanNode = {
-	label: string;
-	cost?: number;
-	rows?: number;
-	children: readonly PlanNode[];
-};
-
 /** One connection, read-only, one snapshot. Decoding is lossless: big numbers arrive as text. */
 export interface ReadSession {
 	/** Rows as arrays of the driver's values, in select order. */
@@ -72,6 +65,4 @@ export interface QuerySource {
 export interface IntrospectingSource extends QuerySource {
 	introspect(): Promise<DbSchema>;
 	/** Changes when the relevant catalog changes. */
-	catalogVersion(): Promise<string>;
-	explain(sql: Sql): Promise<PlanNode>;
 }

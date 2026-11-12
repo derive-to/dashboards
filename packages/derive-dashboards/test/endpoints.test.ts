@@ -34,8 +34,8 @@ describe("dashboards by reference", () => {
 			limit: 1,
 		});
 		const columns = [
-			{ as: "task.status", label: "Status", type: "string" },
-			{ as: "task.createdAt", label: "Created at", type: "time" },
+			{ member: "task.status", label: "Status", type: "string" },
+			{ member: "task.createdAt", label: "Created at", type: "time" },
 		];
 		expect(first.body).toEqual({
 			columns,

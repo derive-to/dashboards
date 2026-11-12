@@ -1,4 +1,11 @@
-import type { DbSchema, DimensionDef, MeasureDef, Model, SourceDef } from "@derive-dashboards/core";
+import {
+	type DbSchema,
+	type DimensionDef,
+	type MeasureDef,
+	type Model,
+	memberLabel,
+	type SourceDef,
+} from "@derive-dashboards/core";
 
 type Table = DbSchema["tables"][number];
 type Column = Table["columns"][number];
@@ -8,10 +15,6 @@ export type Proposal = { model: Model; notes: string[] };
 
 const camel = (snake: string) =>
 	snake.replaceAll(/_([a-z0-9])/gu, (_m, c: string) => c.toUpperCase());
-const words = (snake: string) => {
-	const text = snake.replaceAll("_", " ");
-	return text.charAt(0).toUpperCase() + text.slice(1);
-};
 const IDENT = /^[A-Za-z][A-Za-z0-9_]*$/u;
 
 /** The table's key: its primary key, else its first full unique key. */
@@ -85,7 +88,7 @@ function dimensionOf(column: Column, notes: string[], table: string): DimensionD
 }
 
 function measureOf(column: Column): MeasureDef | undefined {
-	const label = `Total ${words(column.name).toLowerCase()}`;
+	const label = `Total ${memberLabel(camel(column.name)).toLowerCase()}`;
 	if (column.type === "numeric" && column.precision !== undefined)
 		return {
 			kind: "sum",
@@ -100,7 +103,7 @@ function measureOf(column: Column): MeasureDef | undefined {
 			of: column.name,
 			numeric: { scale: 2, stored: "minor_units" },
 			merge: "sum",
-			label: `Total ${words(column.name.slice(0, -6)).toLowerCase()}`,
+			label: `Total ${memberLabel(camel(column.name.slice(0, -6))).toLowerCase()}`,
 		};
 	if (column.type === "float")
 		return { kind: "sum", of: column.name, numeric: "float", merge: "sum", label };
@@ -112,7 +115,7 @@ type Draft = { table: Table; key: readonly string[]; joins: Join[] };
 /** The measures and dimensions of a table's own columns: not its key, its tenant columns or its join columns. */
 function members(d: Draft, skip: ReadonlySet<string>, notes: string[]) {
 	const measures: Record<string, MeasureDef> = {
-		count: { kind: "count", merge: "sum", label: words(d.table.name) },
+		count: { kind: "count", merge: "sum", label: memberLabel(camel(d.table.name)) },
 	};
 	const dimensions: Record<string, DimensionDef> = {};
 	for (const column of d.table.columns.filter((c) => !skip.has(c.name) && IDENT.test(c.name))) {

@@ -18,7 +18,10 @@ export function plotValue(cell: Cell): number | null {
 }
 
 /** A cell as text for a person, in their locale. Exact values are formatted from their digits. */
-export function formatCell(cell: Cell, column?: ResultColumn, locale?: string): string {
+/** What formatting reads of a column: its type, and a time bucket's grain or a money unit. */
+type Shape = Pick<ResultColumn, "type" | "grain" | "unit">;
+
+export function formatCell(cell: Cell, column?: Partial<Shape>, locale?: string): string {
 	if (cell === null) return NO_VALUE;
 	if (typeof cell === "string") return formatText(cell, column, locale);
 	if (typeof cell === "boolean") return String(cell);
@@ -31,7 +34,7 @@ export function formatCell(cell: Cell, column?: ResultColumn, locale?: string): 
 }
 
 /** A text cell: a time bucket's label, an instant, or the text itself. */
-function formatText(text: string, column: ResultColumn | undefined, locale?: string): string {
+function formatText(text: string, column: Partial<Shape> | undefined, locale?: string): string {
 	if (column?.grain !== undefined) return formatBucket(text, column.grain, locale);
 	return column?.type === "time" ? formatInstant(text, locale) : text;
 }

@@ -185,6 +185,9 @@ export type ResultColumn = {
 	grain?: Grain;
 };
 
+/** A column of a records page: the member it shows, labelled and typed from the model. */
+export type RecordColumn = { member: string; label: string; type: ResultColumn["type"] };
+
 export type ScopeCoverage = { applied: readonly NodeId[]; dropped: readonly NodeId[] };
 
 export type Receipt = {

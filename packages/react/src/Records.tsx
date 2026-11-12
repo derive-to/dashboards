@@ -32,7 +32,7 @@ function RowsTable({ page, rows }: { page: RecordsResponse; rows: RecordsRespons
 				<thead>
 					<tr>
 						{page.columns.map((c) => (
-							<th key={c.as} scope="col">
+							<th key={c.member} scope="col">
 								{c.label}
 							</th>
 						))}
@@ -43,7 +43,9 @@ function RowsTable({ page, rows }: { page: RecordsResponse; rows: RecordsRespons
 						// biome-ignore lint/suspicious/noArrayIndexKey: the server orders rows by the source's key, so a row's place is its identity.
 						<tr key={i}>
 							{row.map((cell, j) => (
-								<td key={page.columns[j]?.as ?? j}>{formatCell(cell, page.columns[j], locale)}</td>
+								<td key={page.columns[j]?.member ?? j}>
+									{formatCell(cell, page.columns[j], locale)}
+								</td>
 							))}
 						</tr>
 					))}
