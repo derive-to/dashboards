@@ -11,7 +11,8 @@
 		"db:reset": "node src/reset.ts",
 		"typecheck": "tsc --project tsconfig.json",
 		"test": "vitest run",
-		"dd": "derive-dashboards"
+		"dd": "derive-dashboards",
+		"bench": "node bench/overhead.ts"
 	},
 	"dependencies": {
 		"@derive-dashboards/core": "workspace:*",

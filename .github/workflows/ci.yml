@@ -57,6 +57,8 @@ jobs:
         run: pnpm smoke:workers
       - name: The Acme sample answers its dashboard on Postgres
         run: pnpm --filter example-acme start
+      - name: Library overhead is under 1 ms per tile at p95
+        run: pnpm --filter example-acme bench
       - name: The CLI checks the sample's model against its database and migrates its store
         working-directory: examples/acme
         run: |
