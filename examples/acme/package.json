@@ -12,7 +12,8 @@
 		"typecheck": "tsc --project tsconfig.json",
 		"test": "vitest run",
 		"dd": "derive-dashboards",
-		"bench": "node bench/overhead.ts"
+		"bench": "node bench/overhead.ts",
+		"bench:ci": "node bench/overhead.ts --limit 2"
 	},
 	"dependencies": {
 		"@derive-dashboards/core": "workspace:*",

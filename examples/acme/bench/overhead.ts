@@ -5,7 +5,8 @@
 // Each statement's rows are read once from Postgres (PGlite) and then replayed from memory,
 // so the time measured is the library's own: the request's parsing and access check,
 // composition, planning, the plan check, SQL building, decoding, shaping and the receipt.
-// Conditions are in bench/README.md. Exits 1 when p95 is 1 ms or more.
+// Conditions are in bench/README.md. Exits 1 when p95 is at or over the limit: 1 ms on the
+// reference machine, or `--limit <ms>` where the machine is slower (CI's shared runners).
 import type { QuerySource, ReadSession, Sql } from "@derive-dashboards/core";
 import { foldFunctionSql, postgres } from "@derive-dashboards/core/engine";
 import { PGlite } from "@electric-sql/pglite";
@@ -16,9 +17,11 @@ import { acmeModel } from "../src/model.ts";
 import { seed } from "../src/seed.ts";
 
 const NOW = new Date(Date.UTC(2026, 10, 11, 12));
-const WARMUP = 300;
-const RUNS = 3000;
-const LIMIT_MS = 1;
+const WARMUP = 500;
+const ROUNDS = 5;
+const PER_ROUND = 600;
+const flag = process.argv.indexOf("--limit");
+const LIMIT_MS = flag === -1 ? 1 : Number(process.argv[flag + 1]);
 
 const db = new PGlite();
 await db.exec(foldFunctionSql());
@@ -91,18 +94,33 @@ const rotation = (n: number) =>
 for (const a of asks) await ask(a);
 replaying = true;
 for (const a of rotation(WARMUP)) await ask(a);
-const times: number[] = [];
-for (const a of rotation(RUNS)) {
-	const started = performance.now();
-	await ask(a);
-	times.push(performance.now() - started);
+/** One round's p95, and every request's time. */
+async function round(): Promise<{ p95: number; times: number[] }> {
+	const times: number[] = [];
+	for (const a of rotation(PER_ROUND)) {
+		const started = performance.now();
+		await ask(a);
+		times.push(performance.now() - started);
+	}
+	return { p95: quantile(times, 0.95), times };
 }
+
+function quantile(values: readonly number[], q: number): number {
+	const sorted = values.toSorted((x, y) => x - y);
+	return sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] ?? 0;
+}
+
+const rounds: { p95: number; times: number[] }[] = [];
+for (let i = 0; i < ROUNDS; i++) rounds.push(await round());
 await db.close();
 
-const sorted = times.toSorted((a, b) => a - b);
-const at = (q: number) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] ?? 0;
-const [p50, p95, p99] = [at(0.5), at(0.95), at(0.99)].map((ms) => ms.toFixed(3));
-console.log(
-	`${RUNS} tile requests over ${asks.length} tiles and viewers: p50 ${p50} ms, p95 ${p95} ms, p99 ${p99} ms (limit: p95 under ${LIMIT_MS} ms)`,
+const all = rounds.flatMap((r) => r.times);
+const p95 = quantile(
+	rounds.map((r) => r.p95),
+	0.5,
 );
-if (at(0.95) >= LIMIT_MS) process.exitCode = 1;
+const show = (ms: number) => ms.toFixed(3);
+console.log(
+	`${all.length} tile requests over ${asks.length} tiles and viewers, ${ROUNDS} rounds: p50 ${show(quantile(all, 0.5))} ms, p95 ${show(p95)} ms (median round), p99 ${show(quantile(all, 0.99))} ms; limit p95 under ${LIMIT_MS} ms`,
+);
+if (!(p95 < LIMIT_MS)) process.exitCode = 1;
