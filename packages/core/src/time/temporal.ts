@@ -31,3 +31,14 @@ export function isZone(zone: string): boolean {
 		return false;
 	}
 }
+
+/**
+ * A moment as a host has one: a `Date`, or any Temporal `Instant` (the polyfill's or a native
+ * one). Never a bare number, so milliseconds and microseconds cannot be confused.
+ */
+export type Moment = Date | { readonly epochNanoseconds: bigint };
+
+/** A moment as whole microseconds since the epoch. */
+export function momentMicros(moment: Moment): Micros {
+	return moment instanceof Date ? moment.getTime() * 1000 : microsOf(moment);
+}

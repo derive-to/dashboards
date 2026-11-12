@@ -37,7 +37,7 @@ const result = evaluate({
 	},
 	query: { kind: "aggregate", source: "order", measures: [{ as: "m1", measure: "order.revenue" }] },
 	principal: { channel: "user", viewer: { id: "u1", tenant: { org: "o1" } } },
-	now: 0,
+	now: new Date(0),
 	calendar: { timezone: "America/New_York", weekStart: 1, fiscalYearStartMonth: 1 },
 });
 

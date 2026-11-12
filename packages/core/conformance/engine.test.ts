@@ -2,14 +2,14 @@ import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, describe, expect, it } from "vitest";
 import { runQuery } from "../src/engine/run";
 import { EngineError } from "../src/error/refusal";
-import { parseTextTime } from "../src/index";
+import { Temporal } from "../src/time/temporal";
 import { deriveModel } from "../test/fixtures/derive-model";
 import { CASES, type ConformanceCase, OWNER } from "./cases";
 import { ZONE_CASES } from "./cases-zones";
 import { DERIVE_ROWS } from "./derive-rows";
 import { fixtureDatabase, session } from "./pglite";
 
-const NOW = Date.UTC(2026, 10, 11) * 1000;
+const NOW = new Date(Date.UTC(2026, 10, 11));
 const UTC = { timezone: "UTC", weekStart: 1, fiscalYearStartMonth: 1 } as const;
 
 const databases = new Map<object, Promise<PGlite>>();
@@ -47,7 +47,7 @@ async function run(c: ConformanceCase) {
 				query: c.query,
 				principal: c.principal ?? OWNER,
 				...(c.locks === undefined ? {} : { locks: c.locks }),
-				now: c.now === undefined ? NOW : (parseTextTime(c.now) ?? Number.NaN),
+				now: c.now === undefined ? NOW : Temporal.Instant.from(c.now),
 				calendar: c.calendar ?? UTC,
 			},
 			session(db),

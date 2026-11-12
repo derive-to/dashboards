@@ -11,8 +11,7 @@ import { acmeModel } from "./model.ts";
 import { seed } from "./seed.ts";
 
 const NOW_MS = Date.UTC(2026, 10, 11, 12);
-/** The engine takes `now` in microseconds since the epoch. */
-const NOW = NOW_MS * 1000;
+const NOW = new Date(NOW_MS);
 const CALENDAR = { timezone: "America/New_York", weekStart: 1, fiscalYearStartMonth: 1 } as const;
 
 const VIEWERS: Record<string, Principal> = {

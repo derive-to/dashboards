@@ -1,7 +1,7 @@
 import { type BoundFilter, isBound } from "../query/filter";
 import type { Calendar } from "../query/types";
 import { inSpan, resolveRange } from "../time/range";
-import { isZone } from "../time/temporal";
+import { isZone, momentMicros } from "../time/temporal";
 import { principalTenant } from "../types/viewer";
 import { OracleError, type OracleInput, type SourceRow, sourceOf } from "./data";
 import { readerFor, target, visible } from "./members";
@@ -39,7 +39,7 @@ function passesEntry(input: OracleInput, row: SourceRow, entry: Entry): boolean 
 function inRange(input: OracleInput, row: SourceRow): boolean {
 	const time = input.query.time;
 	if (time === undefined) return true;
-	const span = resolveRange(time.range, input.now, input.calendar);
+	const span = resolveRange(time.range, momentMicros(input.now), input.calendar);
 	if (span === undefined) throw new OracleError("RANGE_INVALID", "The date range is not valid.");
 	const instant = rowInstant(input, row);
 	return instant !== null && inSpan(instant, span);

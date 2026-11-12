@@ -1,7 +1,7 @@
 import { EngineError } from "../error/refusal";
 import type { WireQuery } from "../query/types";
 import { resolveRange, type Span } from "../time/range";
-import { isZone } from "../time/temporal";
+import { isZone, momentMicros } from "../time/temporal";
 import { principalTenant } from "../types/viewer";
 import type { EngineInput } from "./types";
 
@@ -26,7 +26,7 @@ export function check(input: EngineInput): void {
 
 export function spanOf(input: EngineInput, query: WireQuery): Span | undefined {
 	if (query.time === undefined) return undefined;
-	const span = resolveRange(query.time.range, input.now, input.calendar);
+	const span = resolveRange(query.time.range, momentMicros(input.now), input.calendar);
 	if (span === undefined) throw new EngineError("RANGE_INVALID", "The date range is not valid.");
 	return span;
 }

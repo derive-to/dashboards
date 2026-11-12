@@ -9,7 +9,7 @@ import type { BoundFilter, LockEntry, Principal, WireQuery } from "../src/index"
 import { evaluate, OracleError } from "../src/oracle/index";
 import { deriveModel } from "../test/fixtures/derive-model";
 
-const NOW = Date.UTC(2026, 10, 11) * 1000;
+const NOW = new Date(Date.UTC(2026, 10, 11));
 const UTC = { timezone: "UTC", weekStart: 1, fiscalYearStartMonth: 1 } as const;
 
 let db: PGlite;

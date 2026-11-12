@@ -86,6 +86,10 @@ export const QUERY_REFUSALS = {
 	LOCK_NOT_APPLICABLE: "A lock on the dashboard cannot be applied to this tile.",
 	MEASURE_UNKNOWN: "The query names a measure that does not exist.",
 	MEMBER_UNKNOWN: "The query names a member that does not exist.",
+	PICK_INVALID:
+		"A pick names a control the dashboard lacks, or an operator or value the control does not allow.",
+	SCOPE_UNFIT: "A dashboard filter names a member the tile's source cannot read.",
+	TILE_UNKNOWN: "The request names a widget or query the dashboard does not have.",
 	MODEL_FILTER_NOT_BOUND:
 		"A source's where holds a viewer value or a variable (the model check refuses it first).",
 	RANGE_INVALID: "The date range is not valid.",

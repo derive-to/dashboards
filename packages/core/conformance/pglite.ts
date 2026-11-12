@@ -92,7 +92,7 @@ export function session(db: PGlite): ReadSession {
 			const result = await db.query<unknown[]>(statement.text, [...statement.params], {
 				rowMode: "array",
 			});
-			return { columns: [], rows: result.rows as never };
+			return { rows: result.rows };
 		},
 	};
 }

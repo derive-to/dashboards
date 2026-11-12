@@ -3,6 +3,7 @@ import { zeroValues } from "../result/zero";
 import { bucketLabels } from "../time/bucket";
 import { comparisonQuery as compareQuery } from "../time/compare";
 import { resolveRange, type Span } from "../time/range";
+import { momentMicros } from "../time/temporal";
 import type { Primitive } from "../types/primitives";
 import { canonical } from "../value/canonical";
 import { OracleError, type OracleInput } from "./data";
@@ -11,7 +12,7 @@ type Group = { key: readonly Primitive[]; value: Cell[] };
 type Time = NonNullable<WireQuery["time"]>;
 
 function querySpan(input: OracleInput, time: Time): Span {
-	const span = resolveRange(time.range, input.now, input.calendar);
+	const span = resolveRange(time.range, momentMicros(input.now), input.calendar);
 	if (span === undefined) throw new OracleError("RANGE_INVALID", "The date range is not valid.");
 	return span;
 }

@@ -3,7 +3,7 @@ import type { Model, SourceDef } from "../model/types";
 import type { LockEntry } from "../query/compose";
 import type { BoundFilter } from "../query/filter";
 import type { Calendar, WireQuery } from "../query/types";
-import type { Micros } from "../time/instant";
+import type { Moment } from "../time/temporal";
 import type { Column, Primitive, SourceName } from "../types/primitives";
 import type { Principal } from "../types/viewer";
 
@@ -23,7 +23,8 @@ export type OracleInput = {
 	locks?: readonly LockEntry<BoundFilter>[];
 	/** The host's required filters, already bound. */
 	required?: readonly { on: SourceName; filter: BoundFilter }[];
-	now: Micros;
+	/** The request's now: a `Date` or a Temporal `Instant`. */
+	now: Moment;
 	/** The request's zone, week start and fiscal year: the dashboard's, or a viewer's lens. */
 	calendar: Calendar;
 };

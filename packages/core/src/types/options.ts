@@ -1,3 +1,4 @@
+import type { Doc } from "../document/types";
 import type { BASE_ERROR_CODES } from "../error/codes";
 import type { MemberId } from "../model/define";
 import type { Model } from "../model/types";
@@ -11,11 +12,19 @@ import type { CanFn, Viewer } from "./viewer";
 /** A connection handle. Its shape belongs to the adapter or source that reads it. */
 export type Handle = object;
 
+/** A dashboard defined in code, with a stable key and stable widget and control ids. */
+export type CodeDashboard = { key: string; document: Doc };
+
 export type DashOptions = {
 	appName?: string;
 	basePath?: string;
-	/** Where dashboards are stored. Per request where the runtime needs it. */
-	database: Handle | ((request: Request) => Handle);
+	/**
+	 * Where dashboards are stored, per request where the runtime needs it. Dashboards defined
+	 * in code need no database.
+	 */
+	database?: Handle | ((request: Request) => Handle);
+	/** Dashboards defined in code: every tenant sees them at version 0 until it customizes one. */
+	dashboards?: readonly CodeDashboard[];
 	model: Model;
 	/** The physical connections the model's sources name. */
 	sources: Record<ConnectionId, Handle | ((request: Request) => Handle)>;

@@ -11,7 +11,7 @@ export {
 	parseTextTime,
 } from "./instant";
 export { inSpan, resolveRange, type Span } from "./range";
-export { isZone } from "./temporal";
+export { isZone, type Moment, momentMicros } from "./temporal";
 export {
 	type NaiveRule,
 	type OffsetSegment,

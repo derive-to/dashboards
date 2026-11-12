@@ -1,5 +1,4 @@
 import type { Dialect } from "../engine/dialect";
-import type { Cell } from "../query/types";
 import type { RunOptions } from "./provider";
 
 /** SQL text with its parameters, built by a dialect. Never concatenated from user input. */
@@ -54,20 +53,23 @@ export type PlanNode = {
 
 /** One connection, read-only, one snapshot. Decoding is lossless: big numbers arrive as text. */
 export interface ReadSession {
-	run(
-		sql: Sql,
-	): Promise<{ columns: readonly { name: string; type: ColumnType }[]; rows: Cell[][] }>;
+	/** Rows as arrays of the driver's values, in select order. */
+	run(sql: Sql): Promise<{ rows: readonly (readonly unknown[])[] }>;
 }
 
 /** A physical connection the model's sources read from. */
 export interface QuerySource {
 	readonly id: string;
 	readonly dialect: Dialect;
-	readonly concurrency: number;
+	/** Runs `fn` in one read-only session: one snapshot where the database gives one. */
 	session<T>(
 		run: RunOptions,
 		fn: (session: ReadSession) => Promise<T>,
 	): Promise<{ value: T; consistency: "snapshot" | "statement" }>;
+}
+
+/** What `init` and `check` read from a source. */
+export interface IntrospectingSource extends QuerySource {
 	introspect(): Promise<DbSchema>;
 	/** Changes when the relevant catalog changes. */
 	catalogVersion(): Promise<string>;

@@ -2,7 +2,7 @@ import type { Model } from "../model/types";
 import type { LockEntry } from "../query/compose";
 import type { BoundFilter } from "../query/filter";
 import type { Calendar, Cell, WireQuery } from "../query/types";
-import type { Micros } from "../time/instant";
+import type { Moment } from "../time/temporal";
 import type { SourceName } from "../types/primitives";
 import type { Principal } from "../types/viewer";
 
@@ -13,7 +13,8 @@ export type EngineInput = {
 	/** Every lock entry of the dashboard and of the link, already bound. */
 	locks?: readonly LockEntry<BoundFilter>[];
 	required?: readonly { on: SourceName; filter: BoundFilter }[];
-	now: Micros;
+	/** The request's now: a `Date` or a Temporal `Instant`. */
+	now: Moment;
 	calendar: Calendar;
 };
 

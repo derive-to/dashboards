@@ -51,6 +51,9 @@ catalogs:
     publint:
       specifier: ^0.3.21
       version: 0.3.25
+    rou3:
+      specifier: 1.0.0
+      version: 1.0.0
     temporal-polyfill:
       specifier: ^1.0.8
       version: 1.0.8
@@ -153,6 +156,22 @@ importers:
       z3-solver:
         specifier: 'catalog:'
         version: 5.4.1
+
+  packages/derive-dashboards:
+    dependencies:
+      '@derive-dashboards/core':
+        specifier: workspace:*
+        version: link:../core
+      rou3:
+        specifier: 'catalog:'
+        version: 1.0.0
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@electric-sql/pglite':
+        specifier: 'catalog:'
+        version: 0.5.11
 
 packages:
 
@@ -1502,6 +1521,10 @@ packages:
     resolution: {integrity: sha512-QIiV1J9d0pzN4jeeTH4sjPy0AZ6cAy2cG0ExeoE1+U8Rvj+hR3gYkokx0YbeUNGlZqiQJJ2utcETe0oKXwzsuA==}
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
+
+  rou3@1.0.0:
+    resolution: {integrity: sha512-ySeaQkSrua+ut9g+65I7FHqOFBaY8tV0FmccXItoq0q21se32Q3u4YiW7/RqXSosWgYJaaKwRHXy3BST9PeCNQ==}
+    engines: {node: '>=20.19.0'}
 
   sade@1.8.1:
     resolution: {integrity: sha512-xal3CZX1Xlo/k4ApwCFrHVACi9fBqJ7V+mwhBsuf/1IOKbBy098Fex+Wa/5QMubw09pSZ/u8EY8PWgevJsXp1A==}
@@ -2904,6 +2927,8 @@ snapshots:
       '@rolldown/binding-wasm32-wasi': 1.2.19
       '@rolldown/binding-win32-arm64-msvc': 1.2.19
       '@rolldown/binding-win32-x64-msvc': 1.2.19
+
+  rou3@1.0.0: {}
 
   sade@1.8.1:
     dependencies:

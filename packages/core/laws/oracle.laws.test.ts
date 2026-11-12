@@ -13,7 +13,7 @@ import { deriveModel } from "../test/fixtures/derive-model";
 const base = {
 	model: deriveModel,
 	principal: OWNER,
-	now: Date.UTC(2026, 10, 11) * 1000,
+	now: new Date(Date.UTC(2026, 10, 11)),
 	calendar: { timezone: "UTC", weekStart: 1, fiscalYearStartMonth: 1 } as const,
 };
 const run = (data: OracleInput["data"], query: WireQuery, more: Partial<OracleInput> = {}) =>

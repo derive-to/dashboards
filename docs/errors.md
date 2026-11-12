@@ -79,9 +79,12 @@ A query the engines refuse. The oracle refuses the same ones with `OracleError`.
 | `MEASURE_UNKNOWN` | The query names a measure that does not exist. |
 | `MEMBER_UNKNOWN` | The query names a member that does not exist. |
 | `MODEL_FILTER_NOT_BOUND` | A source's where holds a viewer value or a variable (the model check refuses it first). |
+| `PICK_INVALID` | A pick names a control the dashboard lacks, or an operator or value the control does not allow. |
 | `RANGE_INVALID` | The date range is not valid. |
+| `SCOPE_UNFIT` | A dashboard filter names a member the tile's source cannot read. |
 | `SOURCE_UNKNOWN` | The query names a source that does not exist. |
 | `TENANT_MISSING` | The request has no value for one of the tenant keys. |
+| `TILE_UNKNOWN` | The request names a widget or query the dashboard does not have. |
 | `TIME_UNKNOWN` | The query's time names a dimension that is not a time dimension of the fact. |
 | `ZONE_UNKNOWN` | The request's zone is not in the time zone database. |
 

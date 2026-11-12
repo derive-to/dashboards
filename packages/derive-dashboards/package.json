@@ -1,0 +1,43 @@
+{
+	"name": "derive-dashboards",
+	"version": "0.0.0",
+	"description": "Embedded dashboards for your product: the request handler and its Postgres source.",
+	"type": "module",
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/derive-to/dashboards.git",
+		"directory": "packages/derive-dashboards"
+	},
+	"sideEffects": false,
+	"scripts": {
+		"build": "tsdown",
+		"lint:package": "publint run --strict --pack false",
+		"typecheck": "tsc --project tsconfig.json",
+		"test": "vitest run",
+		"lint:types-package": "attw --profile esm-only --pack ."
+	},
+	"files": [
+		"dist",
+		"src",
+		"!src/**/*.test.ts"
+	],
+	"main": "./dist/index.mjs",
+	"module": "./dist/index.mjs",
+	"types": "./dist/index.d.mts",
+	"exports": {
+		".": {
+			"dev-source": "./src/index.ts",
+			"types": "./dist/index.d.mts",
+			"default": "./dist/index.mjs"
+		}
+	},
+	"dependencies": {
+		"@derive-dashboards/core": "workspace:*",
+		"rou3": "catalog:",
+		"zod": "catalog:"
+	},
+	"devDependencies": {
+		"@electric-sql/pglite": "catalog:"
+	}
+}

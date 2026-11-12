@@ -73,6 +73,7 @@ export {
 	type RequiredEntry,
 	type StoredLockEntry,
 } from "./query/compose";
+export { type ComposedTile, composeTile, type TileInput } from "./query/compose-tile";
 export { type AccessParts, effectiveFilter } from "./query/effective";
 export {
 	type BoundFilter,
@@ -128,6 +129,7 @@ export type {
 } from "./query/types";
 export * from "./time/index";
 export type {
+	CodeDashboard,
 	CreateDash,
 	Dash,
 	DashOptions,
@@ -175,6 +177,7 @@ export type {
 export type {
 	ColumnType,
 	DbSchema,
+	IntrospectingSource,
 	Param,
 	PlanNode,
 	QuerySource,
