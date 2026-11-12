@@ -76,6 +76,18 @@ export const MODEL_ISSUES = {
 	ZONE_UNKNOWN: "A naive time column names a zone that is not in the time zone database.",
 } as const;
 
+/** Returned by `checkCatalog` (and `derive-dashboards check`): the model against the database. */
+export const CATALOG_ISSUES = {
+	COLLATION_MISMATCH:
+		"A string dimension compares by code point, but its column compares without case.",
+	COLUMN_NOT_FOUND: "The model reads a column the table does not have.",
+	COLUMN_TYPE_MISMATCH: "A column's type is not what its measure or dimension reads.",
+	JOIN_KEY_NOT_UNIQUE:
+		"A join's target columns are not a unique key, so the join could repeat rows.",
+	KEY_NOT_UNIQUE: "A source's key is not a unique key the database enforces.",
+	TABLE_NOT_FOUND: "The model reads a table the database does not have.",
+} as const;
+
 /** A query the engines refuse. The oracle refuses the same ones with `OracleError`. */
 export const QUERY_REFUSALS = {
 	CALENDAR_INVALID:
@@ -141,9 +153,15 @@ export const BASE_ERROR_CODES = defineErrorCodes({
 });
 
 export type ModelIssueCode = keyof typeof MODEL_ISSUES;
+export type CatalogIssueCode = keyof typeof CATALOG_ISSUES;
 export type QueryRefusalCode = keyof typeof QUERY_REFUSALS;
 export type DocumentRefusalCode = keyof typeof DOCUMENT_REFUSALS;
 export type ResultWarningCode = keyof typeof RESULT_WARNINGS;
 export type RuntimeErrorCode = keyof typeof BASE_ERROR_CODES;
 /** Every code the core can put in an `Issue`. */
-export type IssueCode = ModelIssueCode | DocumentRefusalCode | ResultWarningCode | "QUERY_INVALID";
+export type IssueCode =
+	| ModelIssueCode
+	| CatalogIssueCode
+	| DocumentRefusalCode
+	| ResultWarningCode
+	| "QUERY_INVALID";

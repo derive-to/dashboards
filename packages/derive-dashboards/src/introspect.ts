@@ -1,0 +1,155 @@
+import type { ColumnType, DbSchema } from "@derive-dashboards/core";
+import type { RunSql } from "./postgres-source";
+
+/** The schemas Postgres keeps for itself; nothing in them is the host's. */
+const SYSTEM =
+	"n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg_toast%'";
+const SEP = String.fromCodePoint(31);
+
+const TABLES = `
+SELECT n.nspname, c.relname, c.relkind, c.reltuples
+FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f') AND ${SYSTEM}
+ORDER BY n.nspname, c.relname`;
+
+const COLUMNS = `
+SELECT n.nspname, c.relname, a.attname, t.typname, NOT a.attnotnull,
+  CASE WHEN t.typname = 'numeric' AND a.atttypmod > 0 THEN ((a.atttypmod - 4) >> 16) & 65535 END,
+  CASE WHEN t.typname = 'numeric' AND a.atttypmod > 0 THEN (a.atttypmod - 4) & 65535 END
+FROM pg_attribute a
+JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+JOIN pg_type t ON t.oid = a.atttypid
+WHERE a.attnum > 0 AND NOT a.attisdropped AND c.relkind IN ('r', 'p', 'v', 'm', 'f') AND ${SYSTEM}
+ORDER BY n.nspname, c.relname, a.attnum`;
+
+const KEYS = `
+SELECT n.nspname, c.relname, i.indisprimary, pg_get_expr(i.indpred, i.indrelid),
+  (SELECT string_agg(a.attname, chr(31) ORDER BY k.ord) FROM unnest(i.indkey) WITH ORDINALITY k(num, ord)
+   JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = k.num)
+FROM pg_index i JOIN pg_class c ON c.oid = i.indrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE i.indisunique AND ${SYSTEM}`;
+
+const FOREIGN_KEYS = `
+SELECT n.nspname, c.relname, r.relname,
+  (SELECT string_agg(a.attname, chr(31) ORDER BY k.ord) FROM unnest(f.conkey) WITH ORDINALITY k(num, ord)
+   JOIN pg_attribute a ON a.attrelid = f.conrelid AND a.attnum = k.num),
+  (SELECT string_agg(a.attname, chr(31) ORDER BY k.ord) FROM unnest(f.confkey) WITH ORDINALITY k(num, ord)
+   JOIN pg_attribute a ON a.attrelid = f.confrelid AND a.attnum = k.num)
+FROM pg_constraint f JOIN pg_class c ON c.oid = f.conrelid JOIN pg_class r ON r.oid = f.confrelid
+JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE f.contype = 'f' AND ${SYSTEM}`;
+
+const CHECKS = `
+SELECT n.nspname, c.relname, pg_get_constraintdef(k.oid)
+FROM pg_constraint k JOIN pg_class c ON c.oid = k.conrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE k.contype = 'c' AND ${SYSTEM}`;
+
+const TYPES: Record<string, ColumnType> = {
+	text: "text",
+	varchar: "text",
+	bpchar: "text",
+	citext: "text",
+	name: "text",
+	uuid: "text",
+	int2: "integer",
+	int4: "integer",
+	int8: "bigint",
+	numeric: "numeric",
+	float4: "float",
+	float8: "float",
+	bool: "boolean",
+	timestamptz: "timestamptz",
+	timestamp: "timestamp",
+	date: "date",
+	json: "json",
+	jsonb: "json",
+	bytea: "bytes",
+};
+
+const KINDS = { r: "table", p: "table", v: "view", m: "materialized_view", f: "foreign" } as const;
+
+const str = (v: unknown): string => {
+	if (typeof v === "string") return v;
+	return typeof v === "number" || typeof v === "boolean" || typeof v === "bigint" ? String(v) : "";
+};
+const list = (v: unknown) => (v === null || v === undefined ? [] : str(v).split(SEP));
+const key = (schema: unknown, table: unknown) => `${str(schema)}.${str(table)}`;
+
+/** Groups rows by their table, so each table's parts are read in one pass. */
+function byTable(rows: readonly (readonly unknown[])[]) {
+	const groups = new Map<string, (readonly unknown[])[]>();
+	for (const row of rows)
+		groups.set(key(row[0], row[1]), [...(groups.get(key(row[0], row[1])) ?? []), row]);
+	return (schema: unknown, table: unknown) => groups.get(key(schema, table)) ?? [];
+}
+
+function column(row: readonly unknown[]): DbSchema["tables"][number]["columns"][number] {
+	const typname = str(row[3]);
+	return {
+		name: str(row[2]),
+		type: TYPES[typname] ?? "other",
+		nullable: row[4] === true,
+		...(typname === "citext" ? { collation: "citext" } : {}),
+		...(row[5] === null || row[5] === undefined ? {} : { precision: Number(row[5]) }),
+		...(row[6] === null || row[6] === undefined ? {} : { scale: Number(row[6]) }),
+	};
+}
+
+/**
+ * What a Postgres database says about its own tables: columns with types, nullability, numeric
+ * precision and scale, unique keys (partial ones with their predicate), foreign keys and checks.
+ * `init` proposes a model from it and `check` proves the model against it.
+ */
+type Rows = readonly (readonly unknown[])[];
+type Lookup = (schema: unknown, table: unknown) => Rows;
+
+const kindOf = (relkind: unknown): DbSchema["tables"][number]["kind"] => {
+	const found = Object.entries(KINDS).find(([k]) => k === str(relkind));
+	return found === undefined ? "table" : found[1];
+};
+
+const keyOf = (r: readonly unknown[]) => ({
+	primary: r[2] === true,
+	columns: list(r[4]),
+	...(r[3] === null || r[3] === undefined ? {} : { where: str(r[3]) }),
+});
+
+const foreignKeyOf = (r: readonly unknown[]) => ({
+	columns: list(r[3]),
+	references: { table: str(r[2]), columns: list(r[4]) },
+});
+
+function tableOf(
+	t: readonly unknown[],
+	parts: { col: Lookup; uk: Lookup; fk: Lookup; ck: Lookup },
+) {
+	const estimate = Number(t[3]);
+	return {
+		schema: str(t[0]),
+		name: str(t[1]),
+		kind: kindOf(t[2]),
+		columns: parts.col(t[0], t[1]).map((r) => column(r)),
+		keys: parts.uk(t[0], t[1]).map((r) => keyOf(r)),
+		foreignKeys: parts.fk(t[0], t[1]).map((r) => foreignKeyOf(r)),
+		checks: parts.ck(t[0], t[1]).map((r) => str(r[2])),
+		...(estimate >= 0 ? { rowEstimate: estimate } : {}),
+	};
+}
+
+/**
+ * What a Postgres database says about its own tables: columns with types, nullability, numeric
+ * precision and scale, unique keys (partial ones with their predicate), foreign keys and checks.
+ * `init` proposes a model from it and `check` proves the model against it.
+ */
+export async function introspectPostgres(run: RunSql): Promise<DbSchema> {
+	const [tables, columns, keys, foreign, checks] = await Promise.all(
+		[TABLES, COLUMNS, KEYS, FOREIGN_KEYS, CHECKS].map((q) => run(q, [])),
+	);
+	const parts = {
+		col: byTable(columns ?? []),
+		uk: byTable(keys ?? []),
+		fk: byTable(foreign ?? []),
+		ck: byTable(checks ?? []),
+	};
+	return { tables: (tables ?? []).map((t) => tableOf(t, parts)) };
+}

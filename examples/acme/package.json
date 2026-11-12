@@ -10,22 +10,26 @@
 		"build:web": "vite build",
 		"db:reset": "node src/reset.ts",
 		"typecheck": "tsc --project tsconfig.json",
-		"test": "vitest run"
+		"test": "vitest run",
+		"dd": "derive-dashboards"
 	},
 	"dependencies": {
 		"@derive-dashboards/core": "workspace:*",
+		"@derive-dashboards/drizzle-adapter": "workspace:*",
 		"@derive-dashboards/react": "workspace:*",
 		"@derive-dashboards/recharts": "workspace:*",
 		"@electric-sql/pglite": "catalog:",
 		"@faker-js/faker": "catalog:",
 		"@hono/node-server": "catalog:",
 		"derive-dashboards": "workspace:*",
+		"drizzle-orm": "catalog:",
 		"hono": "catalog:",
 		"react": "catalog:",
 		"react-dom": "catalog:",
 		"swr": "catalog:"
 	},
 	"devDependencies": {
+		"@derive-dashboards/cli": "workspace:*",
 		"@types/react": "catalog:",
 		"@types/react-dom": "catalog:",
 		"@vitejs/plugin-react": "catalog:",

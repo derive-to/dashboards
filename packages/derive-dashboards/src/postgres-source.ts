@@ -1,6 +1,14 @@
-import type { QuerySource, ReadSession, RunOptions } from "@derive-dashboards/core";
+import {
+	canonical,
+	type IntrospectingSource,
+	type PlanNode,
+	type ReadSession,
+	type RunOptions,
+} from "@derive-dashboards/core";
 import { postgres } from "@derive-dashboards/core/engine";
+import { sha256 } from "./cache";
 import { HttpError } from "./http";
+import { introspectPostgres } from "./introspect";
 
 /** Runs one statement with its parameters and returns its rows as arrays, in select order. */
 export type RunSql = (
@@ -55,10 +63,16 @@ function sessionOf(run: RunSql, options: RunOptions): ReadSession {
  *       run: async (text, params) => (await pool.query({ text, values: [...params], rowMode: "array" })).rows,
  *     })
  */
-export function postgresSource(options: PostgresSourceOptions): QuerySource {
+export function postgresSource(options: PostgresSourceOptions): IntrospectingSource {
 	return {
 		id: options.id ?? "main",
 		dialect: postgres,
+		introspect: () => introspectPostgres(options.run),
+		catalogVersion: async () => sha256(canonical(await introspectPostgres(options.run))),
+		async explain(statement) {
+			const [row] = await options.run(`EXPLAIN (FORMAT JSON) ${statement.text}`, statement.params);
+			return planOf(firstPlan(row?.[0]));
+		},
 		async session(runOptions, fn) {
 			const { transaction } = options;
 			if (transaction === undefined) {
@@ -72,5 +86,33 @@ export function postgresSource(options: PostgresSourceOptions): QuerySource {
 			});
 			return { value, consistency: "snapshot" };
 		},
+	};
+}
+
+type RawPlan = {
+	"Node Type"?: string;
+	"Relation Name"?: string;
+	"Total Cost"?: number;
+	"Plan Rows"?: number;
+	Plans?: RawPlan[];
+};
+
+const isPlan = (value: unknown): value is RawPlan => typeof value === "object" && value !== null;
+
+/** The top plan node of `EXPLAIN (FORMAT JSON)`: driver JSON or its text. */
+function firstPlan(raw: unknown): RawPlan {
+	const parsed: unknown = typeof raw === "string" ? JSON.parse(raw) : raw;
+	const top: unknown = Array.isArray(parsed) ? parsed[0] : parsed;
+	const plan: unknown = isPlan(top) && "Plan" in top ? top.Plan : top;
+	return isPlan(plan) ? plan : {};
+}
+
+function planOf(raw: RawPlan): PlanNode {
+	const relation = raw["Relation Name"] === undefined ? "" : ` on ${raw["Relation Name"]}`;
+	return {
+		label: `${raw["Node Type"] ?? "Plan"}${relation}`,
+		...(raw["Total Cost"] === undefined ? {} : { cost: raw["Total Cost"] }),
+		...(raw["Plan Rows"] === undefined ? {} : { rows: raw["Plan Rows"] }),
+		children: (raw.Plans ?? []).map((p) => planOf(p)),
 	};
 }

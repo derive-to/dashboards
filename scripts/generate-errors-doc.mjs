@@ -5,6 +5,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import {
 	BASE_ERROR_CODES,
+	CATALOG_ISSUES,
 	DOCUMENT_REFUSALS,
 	MODEL_ISSUES,
 	QUERY_REFUSALS,
@@ -16,6 +17,11 @@ const OUT = "docs/errors.md";
 /** @type {[string, string, Record<string, string>][]} */
 const SECTIONS = [
 	["Model checks", "Returned by `validateModel` and thrown by `defineModel`.", MODEL_ISSUES],
+	[
+		"Catalog checks",
+		"Returned by `checkCatalog` and `derive-dashboards check`: the model against the database.",
+		CATALOG_ISSUES,
+	],
 	[
 		"Query refusals",
 		"A query the engines refuse. The oracle refuses the same ones with `OracleError`.",

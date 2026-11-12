@@ -1,6 +1,8 @@
 import type { Viewer } from "@derive-dashboards/core";
+import { drizzleAdapter } from "@derive-dashboards/drizzle-adapter";
 import type { PGlite } from "@electric-sql/pglite";
 import { deriveDashboards, postgresSource } from "derive-dashboards";
+import { drizzle } from "drizzle-orm/pglite";
 import { parse } from "hono/utils/cookie";
 import { OVERVIEW } from "./dashboards.ts";
 import { acmeModel } from "./model.ts";
@@ -30,25 +32,35 @@ function viewerOf(request: Request): Viewer | null {
 	return PEOPLE[person ?? ""]?.viewer ?? null;
 }
 
+/** Acme's tables, read by the engine: one snapshot per request through a PGlite transaction. */
+export function acmeSource(db: PGlite) {
+	return postgresSource({
+		run: async (text, params) =>
+			(await db.query<unknown[]>(text, [...params], { rowMode: "array" })).rows,
+		transaction: (fn) =>
+			db.transaction((tx) =>
+				fn(
+					async (text, params) =>
+						(await tx.query<unknown[]>(text, [...params], { rowMode: "array" })).rows,
+				),
+			),
+	});
+}
+
+/** Where Acme keeps stored dashboards: the library's own dd_ tables, in the same database, through Drizzle. */
+export function acmeStore(db: PGlite) {
+	return drizzleAdapter(drizzle(db));
+}
+
 /** The dashboards handler for Acme over one database. `now` is pinned in tests. */
 export function acmeDashboards(db: PGlite, now?: () => Date) {
 	return deriveDashboards({
 		model: acmeModel,
 		viewer: viewerOf,
 		access: { can: () => true },
-		sources: {
-			main: postgresSource({
-				run: async (text, params) =>
-					(await db.query<unknown[]>(text, [...params], { rowMode: "array" })).rows,
-				transaction: (fn) =>
-					db.transaction((tx) =>
-						fn(
-							async (text, params) =>
-								(await tx.query<unknown[]>(text, [...params], { rowMode: "array" })).rows,
-						),
-					),
-			}),
-		},
+		sources: { main: acmeSource(db) },
+		database: acmeStore(db),
+		queryLog: true,
 		dashboards: [OVERVIEW],
 		time: { timezone: "America/New_York" },
 		...(now === undefined ? {} : { now }),

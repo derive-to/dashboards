@@ -65,6 +65,19 @@ Returned by `validateModel` and thrown by `defineModel`.
 | `VIA_NOT_TO_ONE` | A via goes through a join to many rows. |
 | `ZONE_UNKNOWN` | A naive time column names a zone that is not in the time zone database. |
 
+## Catalog checks
+
+Returned by `checkCatalog` and `derive-dashboards check`: the model against the database.
+
+| Code | Cause |
+| --- | --- |
+| `COLLATION_MISMATCH` | A string dimension compares by code point, but its column compares without case. |
+| `COLUMN_NOT_FOUND` | The model reads a column the table does not have. |
+| `COLUMN_TYPE_MISMATCH` | A column's type is not what its measure or dimension reads. |
+| `JOIN_KEY_NOT_UNIQUE` | A join's target columns are not a unique key, so the join could repeat rows. |
+| `KEY_NOT_UNIQUE` | A source's key is not a unique key the database enforces. |
+| `TABLE_NOT_FOUND` | The model reads a table the database does not have. |
+
 ## Query refusals
 
 A query the engines refuse. The oracle refuses the same ones with `OracleError`.

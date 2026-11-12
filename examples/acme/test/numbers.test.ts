@@ -1,8 +1,9 @@
 import type { TileAnswer } from "@derive-dashboards/core";
 import { foldFunctionSql } from "@derive-dashboards/core/engine";
 import { PGlite } from "@electric-sql/pglite";
+import { migrate } from "derive-dashboards";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { acmeDashboards } from "../src/app.ts";
+import { acmeDashboards, acmeStore } from "../src/app.ts";
 import { seed } from "../src/seed.ts";
 
 /**
@@ -27,6 +28,7 @@ const dashboards = acmeDashboards(db, () => NOW);
 beforeAll(async () => {
 	await db.exec(foldFunctionSql());
 	await seed(db, NOW.getTime());
+	await migrate(acmeStore(db));
 });
 afterAll(() => db.close());
 

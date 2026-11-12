@@ -10,6 +10,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import {
 	BASE_ERROR_CODES,
+	CATALOG_ISSUES,
 	DOCUMENT_REFUSALS,
 	MODEL_ISSUES,
 	QUERY_REFUSALS,
@@ -76,9 +77,14 @@ function count(text, pattern) {
 
 /** Codes in the registry; the type checker refuses any other, and the doc is generated from it. */
 const ERROR_CODES = new Set(
-	[BASE_ERROR_CODES, DOCUMENT_REFUSALS, MODEL_ISSUES, QUERY_REFUSALS, RESULT_WARNINGS].flatMap(
-		(family) => Object.keys(family),
-	),
+	[
+		BASE_ERROR_CODES,
+		CATALOG_ISSUES,
+		DOCUMENT_REFUSALS,
+		MODEL_ISSUES,
+		QUERY_REFUSALS,
+		RESULT_WARNINGS,
+	].flatMap((family) => Object.keys(family)),
 );
 
 function missingChecks() {

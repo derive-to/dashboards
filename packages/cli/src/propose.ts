@@ -1,0 +1,234 @@
+import type { DbSchema, DimensionDef, MeasureDef, Model, SourceDef } from "@derive-dashboards/core";
+
+type Table = DbSchema["tables"][number];
+type Column = Table["columns"][number];
+
+/** A model `init` proposes, and what a person must confirm before using it. */
+export type Proposal = { model: Model; notes: string[] };
+
+const camel = (snake: string) =>
+	snake.replaceAll(/_([a-z0-9])/gu, (_m, c: string) => c.toUpperCase());
+const words = (snake: string) => {
+	const text = snake.replaceAll("_", " ");
+	return text.charAt(0).toUpperCase() + text.slice(1);
+};
+const IDENT = /^[A-Za-z][A-Za-z0-9_]*$/u;
+
+/** The table's key: its primary key, else its first full unique key. */
+function keyOf(table: Table): readonly string[] | undefined {
+	const keys = table.keys.filter((k) => k.where === undefined);
+	return (keys.find((k) => k.primary) ?? keys[0])?.columns;
+}
+
+type Join = {
+	name: string;
+	to: string;
+	on: [string, string][];
+	required: boolean;
+	unique: boolean;
+};
+
+/** Each foreign key as a join: `project_id` is the join `project`, one row per fact row. */
+function joinsOf(table: Table, included: ReadonlySet<string>): Join[] {
+	const named = new Map<string, Join>();
+	for (const fk of table.foreignKeys) {
+		if (!included.has(fk.references.table)) continue;
+		const [only] = fk.columns;
+		const base =
+			fk.columns.length === 1 && only?.endsWith("_id") === true
+				? only.slice(0, -3)
+				: fk.references.table;
+		const name = named.has(base) ? `${base}_${named.size}` : base;
+		const required = fk.columns.every(
+			(c) => table.columns.find((col) => col.name === c)?.nullable === false,
+		);
+		const unique = table.keys.some(
+			(k) =>
+				k.where === undefined &&
+				k.columns.length === fk.columns.length &&
+				k.columns.every((c) => fk.columns.includes(c)),
+		);
+		named.set(name, {
+			name,
+			to: fk.references.table,
+			on: fk.columns.map((c, i) => [c, fk.references.columns[i] ?? c]),
+			required,
+			unique,
+		});
+	}
+	return [...named.values()];
+}
+
+function dimensionOf(column: Column, notes: string[], table: string): DimensionDef | undefined {
+	if (column.type === "text")
+		return {
+			kind: "string",
+			column: column.name,
+			collation: column.collation === "citext" ? "ci" : "binary",
+		};
+	if (column.type === "boolean") return { kind: "boolean", column: column.name };
+	if (column.type === "timestamptz" || column.type === "date")
+		return { kind: "time", column: column.name, storage: column.type };
+	if (column.type === "timestamp") {
+		notes.push(
+			`${table}.${column.name} has no time zone; it is read as UTC. Confirm the zone it was written in.`,
+		);
+		return {
+			kind: "time",
+			column: column.name,
+			storage: { timestamp: { zone: "UTC", ambiguous: "earlier", nonexistent: "shift_forward" } },
+		};
+	}
+	if (column.type === "integer" || (column.type === "bigint" && !column.name.endsWith("_cents")))
+		return { kind: "number", column: column.name };
+	return undefined;
+}
+
+function measureOf(column: Column): MeasureDef | undefined {
+	const label = `Total ${words(column.name).toLowerCase()}`;
+	if (column.type === "numeric" && column.precision !== undefined)
+		return {
+			kind: "sum",
+			of: column.name,
+			numeric: { scale: column.scale ?? 0, stored: "decimal" },
+			merge: "sum",
+			label,
+		};
+	if ((column.type === "bigint" || column.type === "integer") && column.name.endsWith("_cents"))
+		return {
+			kind: "sum",
+			of: column.name,
+			numeric: { scale: 2, stored: "minor_units" },
+			merge: "sum",
+			label: `Total ${words(column.name.slice(0, -6)).toLowerCase()}`,
+		};
+	if (column.type === "float")
+		return { kind: "sum", of: column.name, numeric: "float", merge: "sum", label };
+	return undefined;
+}
+
+type Draft = { table: Table; key: readonly string[]; joins: Join[] };
+
+/** The measures and dimensions of a table's own columns: not its key, its tenant columns or its join columns. */
+function members(d: Draft, skip: ReadonlySet<string>, notes: string[]) {
+	const measures: Record<string, MeasureDef> = {
+		count: { kind: "count", merge: "sum", label: words(d.table.name) },
+	};
+	const dimensions: Record<string, DimensionDef> = {};
+	for (const column of d.table.columns.filter((c) => !skip.has(c.name) && IDENT.test(c.name))) {
+		const measure = measureOf(column);
+		const dim = measure === undefined ? dimensionOf(column, notes, d.table.name) : undefined;
+		if (measure !== undefined) measures[camel(column.name.replace(/_cents$/u, ""))] = measure;
+		if (dim !== undefined) dimensions[camel(column.name)] = dim;
+	}
+	return { measures, dimensions };
+}
+
+function timeOf(dimensions: Record<string, DimensionDef>): string | undefined {
+	const times = Object.entries(dimensions)
+		.filter(([, d]) => d.kind === "time")
+		.map(([n]) => n);
+	return times.find((n) => n === "createdAt") ?? times[0];
+}
+
+/** How each table is tied to a tenant: its own columns, or through a required join to a table that is. */
+function tenancy(drafts: ReadonlyMap<string, Draft>, tenant: Record<string, string>) {
+	const tied = new Map<string, SourceDef["tenant"]>();
+	for (const [name, d] of drafts)
+		if (Object.values(tenant).every((c) => d.table.columns.some((col) => col.name === c)))
+			tied.set(name, { columns: tenant });
+	for (let changed = true; changed; ) {
+		changed = false;
+		for (const [name, d] of drafts) {
+			const parent = tied.has(name)
+				? undefined
+				: (d.joins.find((j) => j.required && tied.has(j.to)) ??
+					d.joins.find((j) => tied.has(j.to)));
+			if (parent !== undefined) {
+				tied.set(name, { via: parent.name });
+				changed = true;
+			}
+		}
+	}
+	return tied;
+}
+
+function sourceOf(
+	d: Draft,
+	binding: SourceDef["tenant"],
+	tenant: Record<string, string>,
+	notes: string[],
+): SourceDef {
+	const skip = new Set([
+		...d.key,
+		...Object.values(tenant),
+		...d.joins.flatMap((j) => j.on.map(([l]) => l)),
+	]);
+	const { measures, dimensions } = members(d, skip, notes);
+	const time = timeOf(dimensions);
+	const policy: SourceDef["policy"] = "via" in binding ? { via: binding.via } : "all";
+	if (policy === "all")
+		notes.push(
+			`${d.table.name}: every viewer in the tenant reads every row. Confirm, or give it a policy.`,
+		);
+	return {
+		table: d.table.name,
+		in: "main",
+		key: d.key,
+		...(d.table.kind === "table" ? {} : { unproven: true }),
+		...(time === undefined ? {} : { time }),
+		tenant: binding,
+		policy,
+		...(d.joins.length === 0
+			? {}
+			: {
+					joins: Object.fromEntries(
+						d.joins.map((j) => [
+							j.name,
+							{ to: j.to, on: j.on, relationship: j.unique ? "one_to_one" : "many_to_one" },
+						]),
+					),
+				}),
+		measures,
+		dimensions,
+	};
+}
+
+/**
+ * A first model from what the database says: one source per table with a key, each tied to the
+ * tenant by its own columns or through a required foreign key, joins from foreign keys, a count,
+ * sums of exact and float columns, and dimensions of the rest. Tables it cannot tie to a tenant
+ * or key are left out and named. Every source that lets the whole tenant read every row is
+ * listed for a person to confirm.
+ */
+export function proposeModel(schema: DbSchema, tenant: Record<string, string>): Proposal {
+	const notes: string[] = [];
+	const candidates = schema.tables.filter((t) => !t.name.startsWith("dd_") && IDENT.test(t.name));
+	const drafts = new Map<string, Draft>();
+	const names = new Set(candidates.map((t) => t.name));
+	for (const table of candidates) {
+		const key = keyOf(table);
+		if (key === undefined)
+			notes.push(
+				`${table.name} has no unique key, so it is left out. Add a primary key to read it.`,
+			);
+		else drafts.set(table.name, { table, key, joins: joinsOf(table, names) });
+	}
+	const tied = tenancy(drafts, tenant);
+	const sources: Record<string, SourceDef> = {};
+	for (const [name, d] of drafts) {
+		const binding = tied.get(name);
+		if (binding === undefined)
+			notes.push(
+				`${name} has no ${Object.values(tenant).join(", ")} and no foreign key to a table that does, so it is left out.`,
+			);
+		else
+			sources[name] = sourceOf(
+				{ ...d, joins: d.joins.filter((j) => drafts.has(j.to) && tied.has(j.to)) },
+				binding,
+				tenant,
+				notes,
+			);
+	}
+	return { model: { version: 1, tenant: { keys: Object.keys(tenant) }, sources }, notes };
+}

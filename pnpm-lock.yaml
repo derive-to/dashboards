@@ -158,6 +158,9 @@ importers:
       '@derive-dashboards/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@derive-dashboards/drizzle-adapter':
+        specifier: workspace:*
+        version: link:../../packages/drizzle-adapter
       '@derive-dashboards/react':
         specifier: workspace:*
         version: link:../../packages/react
@@ -176,6 +179,9 @@ importers:
       derive-dashboards:
         specifier: workspace:*
         version: link:../../packages/derive-dashboards
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 0.45.4(@electric-sql/pglite@0.5.11)(kysely@0.29.7)
       hono:
         specifier: 'catalog:'
         version: 4.13.14
@@ -189,6 +195,9 @@ importers:
         specifier: 'catalog:'
         version: 2.5.1(react@19.3.1)
     devDependencies:
+      '@derive-dashboards/cli':
+        specifier: workspace:*
+        version: link:../../packages/cli
       '@types/react':
         specifier: 'catalog:'
         version: 19.3.0
@@ -204,6 +213,25 @@ importers:
       vitest:
         specifier: 'catalog:'
         version: 5.1.0(@types/node@24.19.2)(happy-dom@21.0.4)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/cli:
+    dependencies:
+      '@derive-dashboards/core':
+        specifier: workspace:*
+        version: link:../core
+      derive-dashboards:
+        specifier: workspace:*
+        version: link:../derive-dashboards
+    devDependencies:
+      '@electric-sql/pglite':
+        specifier: 'catalog:'
+        version: 0.5.11
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.0(@types/node@24.19.2)(happy-dom@21.0.4)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
   packages/core:
     dependencies:

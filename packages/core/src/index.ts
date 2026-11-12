@@ -1,6 +1,7 @@
 export * from "./document/index";
 export {
 	BASE_ERROR_CODES,
+	type CatalogIssueCode,
 	type DocumentRefusalCode,
 	defineErrorCodes,
 	type IssueCode,
@@ -11,6 +12,7 @@ export {
 	type RuntimeErrorCode,
 } from "./error/codes";
 export * from "./exact/index";
+export { checkCatalog } from "./model/catalog/check";
 export {
 	type DimensionId,
 	defineModel,
