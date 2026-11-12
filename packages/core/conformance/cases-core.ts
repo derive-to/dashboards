@@ -154,16 +154,18 @@ export const CORE_CASES: readonly ConformanceCase[] = [
 		expect: { error: "LOCK_NOT_APPLICABLE" },
 	},
 	{
+		// No rule matches, so the policy is "none": no rows at all, not a count of zero.
 		name: "a public link matches no user rule",
 		query: q("artifact", ["artifact.count"]),
 		principal: LINK,
-		expect: { rows: [[int(0)]] },
+		expect: { rows: [], unreadable: true },
 	},
 	{
+		// ownerJobs has no rule for a member: no rows, not a count of zero.
 		name: "a member with no role sees no jobs",
 		query: q("job", ["job.count"]),
 		principal: MEMBER,
-		expect: { rows: [[int(0)]] },
+		expect: { rows: [], unreadable: true },
 	},
 	{
 		name: "another workspace sees only its own",

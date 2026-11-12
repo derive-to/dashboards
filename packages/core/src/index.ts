@@ -129,6 +129,16 @@ export type {
 } from "./query/types";
 export * from "./time/index";
 export type {
+	ApiError,
+	DashboardResponse,
+	MetaResponse,
+	TileAnswer,
+	TileRequest,
+	TileResult,
+	TilesRequest,
+	TilesResponse,
+} from "./types/api";
+export type {
 	CodeDashboard,
 	CreateDash,
 	Dash,

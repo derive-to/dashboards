@@ -1,0 +1,80 @@
+import type { Cell, Grain, ResultColumn } from "@derive-dashboards/core";
+
+const NO_VALUE = "–";
+
+function currencyOf(unit: string | undefined): string | undefined {
+	return unit !== undefined && /^[A-Z]{3}$/u.test(unit) ? unit : undefined;
+}
+
+/**
+ * A number for drawing. Exact values stay strings everywhere else; a chart needs a number
+ * for the pixel position only, never for a label.
+ */
+export function plotValue(cell: Cell): number | null {
+	if (cell === null || typeof cell === "boolean") return null;
+	if (typeof cell === "number") return cell;
+	const value = Number(typeof cell === "string" ? cell : cell.v);
+	return Number.isFinite(value) ? value : null;
+}
+
+/** A cell as text for a person, in their locale. Exact values are formatted from their digits. */
+export function formatCell(cell: Cell, column?: ResultColumn, locale?: string): string {
+	if (cell === null) return NO_VALUE;
+	if (typeof cell === "string" && column?.grain !== undefined)
+		return formatBucket(cell, column.grain, locale);
+	if (typeof cell === "string" || typeof cell === "boolean") return String(cell);
+	const currency = currencyOf(column?.unit);
+	const style = currency === undefined ? {} : { style: "currency" as const, currency };
+	if (typeof cell === "number") {
+		return new Intl.NumberFormat(locale, { maximumFractionDigits: 2, ...style }).format(cell);
+	}
+	return exactText(cell.v, currency, locale);
+}
+
+/** Decimal text in the viewer's locale, exactly: Intl formats the digits, never a float. */
+function exactText(text: string, currency: string | undefined, locale?: string): string {
+	const digits = text.split(".")[1]?.length ?? 0;
+	const style = currency === undefined ? {} : { style: "currency" as const, currency };
+	const places = currency === undefined ? Math.min(digits, 2) : 2;
+	const fraction = { minimumFractionDigits: places, maximumFractionDigits: places };
+	return new Intl.NumberFormat(locale, { ...fraction, ...style }).format(
+		// Intl formats decimal text exactly (ES2023 NumberFormat v3); the type only lacks the brand.
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion
+		text as `${number}`,
+	);
+}
+
+/** A short axis label: 12K, $1.2M. */
+export function formatTick(value: number, column?: ResultColumn, locale?: string): string {
+	const currency = currencyOf(column?.unit);
+	const style = currency === undefined ? {} : { style: "currency" as const, currency };
+	return new Intl.NumberFormat(locale, {
+		notation: "compact",
+		maximumFractionDigits: 1,
+		...style,
+	}).format(value);
+}
+
+const DATE_LABEL = /^\d{4}-\d{2}-\d{2}$/u;
+
+const BUCKET_FORMATS: Record<Exclude<Grain, "hour">, Intl.DateTimeFormatOptions> = {
+	day: { month: "short", day: "numeric" },
+	week: { month: "short", day: "numeric" },
+	month: { month: "short", year: "numeric" },
+	quarter: { month: "short", year: "numeric" },
+	year: { year: "numeric" },
+};
+
+/**
+ * A time bucket's label for a person: "Nov 2" for a day or week, "Jun 2026" for a month or
+ * the month a (possibly fiscal) quarter starts. The label names a calendar date, so it is formatted as that date,
+ * not as an instant in any zone. Hour labels stay as sent.
+ */
+export function formatBucket(label: string, grain: Grain, locale?: string): string {
+	if (grain === "hour" || !DATE_LABEL.test(label)) return label;
+	const [year = 0, month = 1, day = 1] = label.split("-").map(Number);
+	const date = new Date(Date.UTC(year, month - 1, day));
+	return new Intl.DateTimeFormat(locale, { ...BUCKET_FORMATS[grain], timeZone: "UTC" }).format(
+		date,
+	);
+}

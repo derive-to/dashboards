@@ -38,12 +38,15 @@ export function columnsOf(model: Model, query: WireQuery): ResultColumn[] {
 	const bucket: ResultColumn[] =
 		query.time?.grain === undefined
 			? []
-			: [{ as: "t", label: titleCase(query.time.grain), type: "time" }];
+			: [{ as: "t", label: titleCase(query.time.grain), type: "time", grain: query.time.grain }];
 	const dims = (query.dimensions ?? []).map((d): ResultColumn => {
-		const dim = resolveDimension(model, query.source, d.member)?.dimension;
+		const resolved = resolveDimension(model, query.source, d.member);
+		const dim = resolved?.dimension;
+		const joined = resolved?.join;
 		return {
 			as: d.as,
-			label: dim?.label ?? titleCase(lastPart(d.member)),
+			label:
+				joined === undefined ? (dim?.label ?? titleCase(lastPart(d.member))) : titleCase(joined),
 			type: dimensionType(dim?.kind ?? "string"),
 		};
 	});

@@ -1,0 +1,163 @@
+import type { CodeDashboard, StoredQuery } from "@derive-dashboards/core";
+
+const lastDays = (n: number) => ({ last: n, unit: "day" as const, includeCurrent: true });
+const tasks = (more: Omit<StoredQuery, "kind" | "source">): StoredQuery => ({
+	kind: "aggregate",
+	source: "task",
+	...more,
+});
+
+/** Acme's overview: the same document for everyone; what each viewer sees is up to the model. */
+export const OVERVIEW: CodeDashboard = {
+	key: "overview",
+	document: {
+		specVersion: 1,
+		meta: {
+			title: "Team overview",
+			description: "Tasks, hours and revenue across your workspace.",
+		},
+		tabs: [
+			{
+				id: "main",
+				title: "Overview",
+				layout: [
+					{ widget: "open", x: 0, y: 0, w: 3, h: 2 },
+					{ widget: "hours", x: 3, y: 0, w: 3, h: 2 },
+					{ widget: "avgHours", x: 6, y: 0, w: 3, h: 2 },
+					{ widget: "cycle", x: 9, y: 0, w: 3, h: 2 },
+					{ widget: "created", x: 0, y: 2, w: 8, h: 4 },
+					{ widget: "byStatus", x: 8, y: 2, w: 4, h: 4 },
+					{ widget: "byAssignee", x: 0, y: 6, w: 6, h: 5 },
+					{ widget: "revenue", x: 6, y: 6, w: 6, h: 5 },
+				],
+			},
+		],
+		widgets: {
+			open: {
+				kind: "number",
+				title: "Open tasks",
+				queries: {
+					main: tasks({
+						measures: [{ id: "open", measure: "task.open" }],
+						time: { dimension: "task.createdAt", range: lastDays(30) },
+					}),
+				},
+			},
+			hours: {
+				kind: "number",
+				title: "Hours logged",
+				queries: {
+					main: tasks({
+						measures: [{ id: "h", measure: "task.hours" }],
+						time: { dimension: "task.createdAt", range: lastDays(30) },
+					}),
+				},
+			},
+			avgHours: {
+				kind: "number",
+				title: "Hours per task",
+				queries: {
+					main: tasks({
+						measures: [{ id: "a", measure: "task.avgHours" }],
+						time: { dimension: "task.createdAt", range: lastDays(30) },
+					}),
+				},
+			},
+			cycle: {
+				kind: "number",
+				title: "Tasks closed",
+				queries: {
+					main: tasks({
+						measures: [
+							{
+								id: "n",
+								measure: "task.count",
+								filter: { id: "f", member: "task.status", op: "equals", values: ["done"] },
+							},
+						],
+						time: { dimension: "task.createdAt", range: lastDays(30) },
+					}),
+				},
+			},
+			created: {
+				kind: "line",
+				title: "Tasks created per week",
+				queries: {
+					main: tasks({
+						measures: [{ id: "n", measure: "task.count" }],
+						time: {
+							dimension: "task.createdAt",
+							grain: "week",
+							range: { last: 12, unit: "week", includeCurrent: true },
+						},
+						fill: "zero",
+					}),
+				},
+			},
+			byStatus: {
+				kind: "bar",
+				title: "Tasks by status",
+				queries: {
+					main: tasks({
+						measures: [{ id: "n", measure: "task.count" }],
+						dimensions: [{ id: "s", member: "task.status" }],
+						time: { dimension: "task.createdAt", range: lastDays(30) },
+					}),
+				},
+			},
+			byAssignee: {
+				kind: "table",
+				title: "Hours by assignee",
+				queries: {
+					main: tasks({
+						measures: [
+							{ id: "h", measure: "task.hours" },
+							{ id: "n", measure: "task.count" },
+						],
+						dimensions: [{ id: "who", member: "task.assignee.name" }],
+						time: { dimension: "task.createdAt", range: lastDays(30) },
+						order: [{ id: "o", by: "h", dir: "desc" }],
+						limit: 5,
+						other: true,
+						total: true,
+					}),
+				},
+			},
+			revenue: {
+				kind: "bar",
+				title: "Revenue by month",
+				queries: {
+					main: {
+						kind: "aggregate",
+						source: "invoice",
+						measures: [{ id: "r", measure: "invoice.revenue" }],
+						time: {
+							dimension: "invoice.issuedOn",
+							grain: "month",
+							range: { last: 6, unit: "month", includeCurrent: true },
+						},
+						fill: "zero",
+					},
+				},
+			},
+		},
+		controls: [
+			{
+				id: "range",
+				label: "Created",
+				kind: "date_range",
+				presets: [lastDays(7), lastDays(30), lastDays(90)],
+			},
+			{
+				id: "priority",
+				label: "Priority",
+				kind: "filter",
+				member: "task.priority",
+				ops: ["equals", "in"],
+				values: ["low", "medium", "high", "urgent"],
+				multi: true,
+			},
+		],
+		scope: { bySource: {} },
+	},
+};

@@ -11,4 +11,3 @@ export function deriveDashboards<const O extends DashOptions>(options: O) {
 
 export { HttpError } from "./http";
 export { type PostgresSourceOptions, postgresSource, type RunSql } from "./postgres-source";
-export type { TileRequest, TileResult } from "./tiles";

@@ -17,6 +17,9 @@ catalog:
   '@types/react': 19.3.0
   '@types/react-dom': 19.3.0
   recharts: 3.10.1
+  swr: 2.5.1
+  '@testing-library/react': 16.3.3
+  happy-dom: 21.0.4
   vite: 8.3.5
   '@vitejs/plugin-react': 6.1.2
   '@electric-sql/pglite': 0.5.11

@@ -18,7 +18,7 @@ import { runTiles } from "./tiles";
 const DEFAULT = "default:";
 
 /** A code-defined dashboard by id (`default:<key>`), at version 0. */
-export function codeDashboard(
+function codeDashboard(
 	options: DashOptions,
 	id: string,
 ): { id: string; version: 0; document: Doc } {

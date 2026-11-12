@@ -60,29 +60,48 @@ const ok: Member = "order.revenue";
 const typo: Member = "order.revenu";
 ```
 
-## 3. Mount the handler (next milestone)
+## 3. Mount the handler
+
+`postgresSource` works with any Postgres driver: give it a function that runs one statement
+and returns rows as arrays, and, for one snapshot per request, one that runs a transaction.
 
 ```ts
-import { deriveDashboards } from "derive-dashboards";
+import { deriveDashboards, postgresSource } from "derive-dashboards";
 
 export const dashboards = deriveDashboards({
 	model,
-	database: db,
-	sources: { main: pool },
-	viewer: async (request) => sessionViewer(request),
+	viewer: async (request) => sessionViewer(request), // null when signed out
 	access: { can: (viewer, verb, resource) => yourRules(viewer, verb, resource) },
+	sources: {
+		main: postgresSource({
+			run: async (text, params) => (await pool.query({ text, values: [...params], rowMode: "array" })).rows,
+		}),
+	},
+	dashboards: [{ key: "overview", document: overview }], // defined in code, version 0
+	time: { timezone: "America/New_York" },
 });
 
 app.all("/api/dashboards/*", (c) => dashboards.handler(c.req.raw));
 ```
 
-## 4. Show a dashboard (next milestone)
+Case-insensitive (`"ci"`) members need one function in the database: run
+`foldFunctionSql()` from `@derive-dashboards/core/engine` once.
+
+## 4. Show a dashboard
 
 ```tsx
-import { Dashboard } from "@derive-dashboards/ui";
+import "@derive-dashboards/react/theme.css";
+import { createDashboardsClient, Dashboard, DashboardsProvider } from "@derive-dashboards/react";
+import { RECHARTS_RENDERERS } from "@derive-dashboards/recharts";
 
-<Dashboard id="overview" />;
+const client = createDashboardsClient(); // the handler at /api/dashboards
+
+<DashboardsProvider client={client} renderers={RECHARTS_RENDERERS}>
+	<Dashboard id="default:overview" />
+</DashboardsProvider>;
 ```
+
+`examples/acme` is a complete host with fake data: `pnpm --filter example-acme serve`.
 
 ## Answer a query today, without a database
 
@@ -97,7 +116,7 @@ const result = evaluate({
 	data: { order: rows },
 	query: { kind: "aggregate", source: "order", measures: [{ as: "m1", measure: "order.revenue" }] },
 	principal: { channel: "user", viewer: { id: "u1", tenant: { org: "o1" }, roles: ["owner"] } },
-	now: Date.now() * 1000,
+	now: new Date(),
 	calendar: { timezone: "America/New_York", weekStart: 1, fiscalYearStartMonth: 1 },
 });
 ```

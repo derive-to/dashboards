@@ -41,6 +41,7 @@ const KEY_RULES = {
 	],
 	"grouping: top N, Other and totals add up": ["laws/levels.laws.test.ts"],
 	"input: untrusted queries are parsed": ["laws/schema.laws.test.ts"],
+	"compose: picks checked against controls, lock kept apart": ["test/compose-tile.test.ts"],
 };
 
 /**

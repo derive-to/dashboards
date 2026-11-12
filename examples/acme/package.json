@@ -6,11 +6,28 @@
 	"description": "A sample host with fake data: a project tool's dashboards on the Postgres engine.",
 	"scripts": {
 		"start": "node src/main.ts",
+		"serve": "node src/server.ts",
+		"build:web": "vite build",
+		"db:reset": "node src/reset.ts",
 		"typecheck": "tsc --project tsconfig.json"
 	},
 	"dependencies": {
 		"@derive-dashboards/core": "workspace:*",
+		"@derive-dashboards/react": "workspace:*",
+		"@derive-dashboards/recharts": "workspace:*",
 		"@electric-sql/pglite": "catalog:",
-		"@faker-js/faker": "catalog:"
+		"@faker-js/faker": "catalog:",
+		"@hono/node-server": "catalog:",
+		"derive-dashboards": "workspace:*",
+		"hono": "catalog:",
+		"react": "catalog:",
+		"react-dom": "catalog:",
+		"swr": "catalog:"
+	},
+	"devDependencies": {
+		"@types/react": "catalog:",
+		"@types/react-dom": "catalog:",
+		"@vitejs/plugin-react": "catalog:",
+		"vite": "catalog:"
 	}
 }

@@ -1,7 +1,9 @@
 {
 	"extends": "../../tsconfig.base.json",
 	"compilerOptions": {
-		"allowImportingTsExtensions": true
+		"allowImportingTsExtensions": true,
+		"jsx": "react-jsx",
+		"lib": ["esnext", "dom", "dom.iterable"]
 	},
-	"include": ["src"]
+	"include": ["src", "web", "vite.config.ts"]
 }

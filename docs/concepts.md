@@ -241,8 +241,20 @@ database with exactly the oracle's answer:
   agree on every clock change.
 - `case`-insensitive members need the fold function: `foldFunctionSql()` returns its DDL.
 
+A query on a source the viewer can read no row of (its policy binds to "none") returns no
+rows and `unreadable: true`, not zeros, and runs no SQL.
+
 Not built yet: the `NUMERIC_STORAGE` check for NaN in decimal columns, ranking in SQL for
 large group counts, and the row cap.
+
+### How a tile is composed
+
+`composeTile` turns a dashboard widget into the query that runs, by written rules: the
+dashboard's filter for the tile's source is ANDed in (one the source cannot read is refused,
+`SCOPE_UNFIT`); each viewer pick is checked against the dashboard's controls
+(`PICK_INVALID`) and applies to the tiles that can read its member, and is reported as
+dropped on the others; the date range is the first of the widget keeping its own, the
+viewer's pick, the dashboard's, and the query's; the lock travels apart from the query.
 - The **dashboard store** (`DashboardStore`) keeps dashboards, versions and drafts. Every
   write is one transaction.
 

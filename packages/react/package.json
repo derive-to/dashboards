@@ -1,0 +1,54 @@
+{
+	"name": "@derive-dashboards/react",
+	"version": "0.0.0",
+	"description": "React components for Derive Dashboards: a dashboard, its filters and tiles. Unstyled, with a theme file.",
+	"type": "module",
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/derive-to/dashboards.git",
+		"directory": "packages/react"
+	},
+	"sideEffects": [
+		"**/*.css"
+	],
+	"scripts": {
+		"build": "tsdown",
+		"lint:package": "publint run --strict --pack false",
+		"typecheck": "tsc --project tsconfig.json",
+		"test": "vitest run",
+		"lint:types-package": "attw --profile esm-only --pack ."
+	},
+	"files": [
+		"dist",
+		"src",
+		"theme.css",
+		"!src/**/*.test.tsx"
+	],
+	"main": "./dist/index.mjs",
+	"module": "./dist/index.mjs",
+	"types": "./dist/index.d.mts",
+	"exports": {
+		".": {
+			"dev-source": "./src/index.ts",
+			"types": "./dist/index.d.mts",
+			"default": "./dist/index.mjs"
+		},
+		"./theme.css": "./theme.css"
+	},
+	"dependencies": {
+		"@derive-dashboards/core": "workspace:*",
+		"swr": "catalog:"
+	},
+	"peerDependencies": {
+		"react": "^19.0.0"
+	},
+	"devDependencies": {
+		"@testing-library/react": "catalog:",
+		"@types/react": "catalog:",
+		"@types/react-dom": "catalog:",
+		"happy-dom": "catalog:",
+		"react": "catalog:",
+		"react-dom": "catalog:"
+	}
+}

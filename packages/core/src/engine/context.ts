@@ -38,3 +38,17 @@ export function passFor(base: Base, query: EngineInput["query"]): Pass {
 	const span = spanOf(base.input, query);
 	return { ...base, query, span, p: prepare(base.b, query, span) };
 }
+
+/**
+ * Whether the principal can read any row of a source: its bound policy, or every via parent's,
+ * is something other than "none". A query on a source it cannot read runs no SQL.
+ */
+export function readable(plan: Base["b"]["plan"], source: string): boolean {
+	const terms = plan.refs[source]?.terms ?? [];
+	return terms.every((t) => {
+		if (t.kind === "policy") return t.rule !== "none";
+		if (t.kind === "policy_via")
+			return t.via.parent.terms.every((p) => p.kind !== "policy" || p.rule !== "none");
+		return true;
+	});
+}

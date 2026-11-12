@@ -9,22 +9,11 @@ import {
 	type Picks,
 	type Principal,
 	type QuerySource,
-	type ResultColumn,
-	type ScopeCoverage,
+	type TileRequest,
+	type TileResult,
 } from "@derive-dashboards/core";
-import { type Answer, EngineError, runQuery } from "@derive-dashboards/core/engine";
+import { EngineError, runQuery } from "@derive-dashboards/core/engine";
 import { columnsOf } from "./columns";
-
-export type TileResult =
-	| ({
-			widgetId: string;
-			columns: ResultColumn[];
-			coverage: ScopeCoverage;
-			consistency: string;
-	  } & Answer)
-	| { widgetId: string; error: { code: string; message: string } };
-
-export type TileRequest = { widgetId: string; query?: string };
 
 type Ctx = {
 	options: DashOptions;
@@ -36,7 +25,7 @@ type Ctx = {
 };
 
 /** The request's calendar: the dashboard's zone, then the host's, then UTC. */
-export function calendarOf(options: DashOptions, doc: Doc): Calendar {
+function calendarOf(options: DashOptions, doc: Doc): Calendar {
 	return {
 		timezone: doc.scope.timezone ?? options.time?.timezone ?? "UTC",
 		weekStart: options.time?.weekStart ?? 1,

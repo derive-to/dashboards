@@ -2,7 +2,7 @@ import type { Cell } from "../query/types";
 import { comparisonQuery } from "../time/compare";
 import type { ReadSession } from "../types/source";
 import { canonical } from "../value/canonical";
-import { passFor, startBase } from "./context";
+import { passFor, readable, startBase } from "./context";
 import type { Dialect } from "./dialect";
 import { answer } from "./levels";
 import { postgres } from "./postgres";
@@ -20,6 +20,7 @@ export async function runQuery(
 	dialect: Dialect = postgres,
 ): Promise<Answer> {
 	const base = startBase(input, session, dialect);
+	if (!readable(base.b.plan, input.query.source)) return { rows: [], unreadable: true };
 	const first = passFor(base, input.query);
 	const main = await answer(first);
 	const second =

@@ -181,6 +181,8 @@ export type ResultColumn = {
 	label: string;
 	type: "string" | "number" | "boolean" | "time" | "int" | "decimal" | "float";
 	unit?: Unit;
+	/** On the time bucket column: the grain its labels name. */
+	grain?: Grain;
 };
 
 export type ScopeCoverage = { applied: readonly NodeId[]; dropped: readonly NodeId[] };

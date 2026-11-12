@@ -24,4 +24,6 @@ export type Answer = {
 	other?: Cell[][];
 	totals?: Cell[][];
 	compare?: { rows: Cell[][]; totals?: Cell[][]; range: { from: string; to: string } };
+	/** Set when the principal can read no row of the fact source: no rows, not zeros. */
+	unreadable?: true;
 };

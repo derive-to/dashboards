@@ -1,10 +1,10 @@
 import { EngineError } from "../error/refusal";
 import { resolveDimension } from "../model/member";
 import type { DimensionDef, Expr, ExprFunction, Model, TimeStorage } from "../model/types";
-import type { Primitive, SourceName } from "../types/primitives";
+import type { SourceName } from "../types/primitives";
 import { sourceDef } from "./access";
 import type { Build, Scope } from "./build";
-import { leafSql, type ValueType } from "./leaf";
+import { leafSql, typeOfValues, type ValueType } from "./leaf";
 import { type Fragment, ident, join, keyword, sql } from "./sql";
 
 /** A member's value on a row, with what it needs to be compared: its type and collation. */
@@ -49,7 +49,7 @@ function caseSql(ctx: ExprCtx, expr: Extract<Expr, { case: unknown }>): Fragment
 		const left = exprSql(ctx, branch.when.left);
 		const test = leafSql(
 			ctx.b,
-			{ sql: left, type: typeOf(branch.when.values), collation: "binary" },
+			{ sql: left, type: typeOfValues(branch.when.values), collation: "binary" },
 			branch.when.op,
 			branch.when.values,
 		);
@@ -57,11 +57,6 @@ function caseSql(ctx: ExprCtx, expr: Extract<Expr, { case: unknown }>): Fragment
 	});
 	const otherwise = expr.else === undefined ? sql`NULL` : exprSql(ctx, expr.else);
 	return sql`CASE ${join(branches, sql` `)} ELSE ${otherwise} END`;
-}
-
-function typeOf(values: readonly Primitive[]): ValueType {
-	const first = values.find((v) => v !== null);
-	return typeof first === "number" ? "number" : typeof first === "boolean" ? "boolean" : "string";
 }
 
 /** A model expression on one row. Null in, null out, as in the oracle. */

@@ -45,3 +45,19 @@ export const allowed: Visible = (input, row) => {
 	if (bound === "all" || bound === "none") return bound === "all";
 	return policyRows(bound, row.data);
 };
+
+/**
+ * Whether the principal can read any row of a source at all: its policy, or every via parent's,
+ * binds to something other than "none". A query on a source it cannot read returns no rows.
+ */
+export function readable(input: OracleInput, source: string): boolean {
+	const policy = sourceOf(input.model, source).policy;
+	if (typeof policy === "object" && "via" in policy) {
+		const joins = typeof policy.via === "string" ? [policy.via] : policy.via;
+		return joins.every((name) =>
+			readable(input, sourceOf(input.model, source).joins?.[name]?.to ?? source),
+		);
+	}
+	const rules = typeof policy === "string" ? namedPolicy(input.model, policy) : policy;
+	return bindPolicy(rules, input.principal) !== "none";
+}

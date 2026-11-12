@@ -7,6 +7,7 @@ import { OracleError, type OracleInput, type SourceRow, sourceOf } from "./data"
 import { readerFor, target, visible } from "./members";
 import { rowInstant } from "./time-value";
 import { evaluateFilter } from "./tree";
+import { readable } from "./visibility";
 
 type Entry = { on: string; through?: string; filter: BoundFilter };
 
@@ -92,4 +93,10 @@ export function factRows(input: OracleInput): SourceRow[] {
 			(filters === undefined || evaluateFilter(filters, row, reader)) &&
 			inRange(input, row),
 	);
+}
+
+/** Checks the request like `factRows`, then says whether the principal can read no row of the fact. */
+export function unreadable(input: OracleInput): boolean {
+	factRows(input);
+	return !readable(input, input.query.source);
 }

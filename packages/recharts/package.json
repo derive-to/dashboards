@@ -1,0 +1,49 @@
+{
+	"name": "@derive-dashboards/recharts",
+	"version": "0.0.0",
+	"description": "Line and bar tiles for Derive Dashboards, drawn with Recharts.",
+	"type": "module",
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/derive-to/dashboards.git",
+		"directory": "packages/recharts"
+	},
+	"sideEffects": false,
+	"scripts": {
+		"build": "tsdown",
+		"lint:package": "publint run --strict --pack false",
+		"typecheck": "tsc --project tsconfig.json",
+		"test": "vitest run",
+		"lint:types-package": "attw --profile esm-only --pack ."
+	},
+	"files": [
+		"dist",
+		"src",
+		"!src/**/*.test.tsx"
+	],
+	"main": "./dist/index.mjs",
+	"module": "./dist/index.mjs",
+	"types": "./dist/index.d.mts",
+	"exports": {
+		".": {
+			"dev-source": "./src/index.ts",
+			"types": "./dist/index.d.mts",
+			"default": "./dist/index.mjs"
+		}
+	},
+	"dependencies": {
+		"@derive-dashboards/core": "workspace:*",
+		"@derive-dashboards/react": "workspace:*",
+		"recharts": "catalog:"
+	},
+	"peerDependencies": {
+		"react": "^19.0.0"
+	},
+	"devDependencies": {
+		"@types/react": "catalog:",
+		"happy-dom": "catalog:",
+		"react": "catalog:",
+		"react-dom": "catalog:"
+	}
+}

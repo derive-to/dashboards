@@ -2,7 +2,7 @@ import type { Cell } from "../query/types";
 import { comparator, compareKeys, type Group, type Key } from "../result/order";
 import { canonical } from "../value/canonical";
 import { type OracleInput, type SourceRow, sourceOf } from "./data";
-import { factRows } from "./facts";
+import { factRows, unreadable } from "./facts";
 import { groupLabels, groupValue } from "./groups";
 import { levels } from "./levels";
 import { comparisonQuery, fillBuckets } from "./time-axis";
@@ -17,6 +17,8 @@ export type OracleResult = {
 	totals?: Cell[][];
 	/** The comparison period, restricted to the groups the main result has. */
 	compare?: { rows: Cell[][]; totals?: Cell[][]; range: { from: string; to: string } };
+	/** Set when the principal can read no row of the fact source: no rows, not zeros. */
+	unreadable?: true;
 };
 
 function perBucket(ctx: ValueCtx, rows: readonly SourceRow[], grain: boolean): Cell[][] {
@@ -109,6 +111,13 @@ function answer(input: OracleInput): OracleResult {
  * main result has.
  */
 export function evaluate(input: OracleInput): OracleResult {
+	if (unreadable(input)) {
+		return {
+			columns: columnsOf(input, input.query.time?.grain !== undefined),
+			rows: [],
+			unreadable: true,
+		};
+	}
 	const main = answer(input);
 	const second = comparisonQuery(input);
 	if (second === undefined) return main;
