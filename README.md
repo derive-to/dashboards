@@ -29,6 +29,8 @@ Strongest first. [AGENTS.md](AGENTS.md) has the rules.
 1. **Types** make wrong states impossible to write.
 2. **Proofs** (`packages/core/proofs`): the filter operators are defined once and handed to an
    SMT solver, which proves each rule for every possible value.
+   The access rules (tenancy, row policy, locks, plugins can only narrow) are also proven in
+   **Lean** (`lean/`), and the TypeScript is compared with the Lean model case by case.
 3. **Laws** (`packages/core/laws`): equations checked on every combination of a small world
    of values, or on generated inputs.
 4. **Example tests**: one case per validation rule.

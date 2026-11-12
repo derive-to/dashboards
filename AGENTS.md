@@ -24,6 +24,11 @@ Use the strongest tool that fits. Reach for an example test last.
 2. **Proofs** (`proofs/*.proof.ts`). A semantic rule is defined once, generic over a small
    `Logic` interface. The same definition runs on real values and on symbolic values in an
    SMT solver, which proves the rule for every input. Add a theorem when you add a rule.
+   The access kernel also has a **Lean model** (`lean/`): tenancy, row policy, locks and
+   "plugins can only narrow" are theorems checked by Lean. `laws/lean-model.laws.test.ts`
+   ties the model to the TypeScript by comparing every case of a small world. After changing
+   a rule in either place, run `lake build` in `lean/` and regenerate `lean/table.txt` with
+   `./.lake/build/bin/table > table.txt`.
 3. **Laws** (`laws/*.laws.test.ts`). A law is an equation that must hold for all inputs. Check
    it on every combination of a small world of values, or on generated inputs. A law names the
    rule it protects.
