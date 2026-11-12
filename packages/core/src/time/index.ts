@@ -15,7 +15,9 @@ export {
 	isLeapYear,
 	weekday,
 } from "./civil";
+export { comparisonSpan, shiftInstant } from "./compare";
 export {
+	formatTextTime,
 	MICROS_PER_DAY,
 	MICROS_PER_SECOND,
 	type Micros,

@@ -22,11 +22,8 @@ function run(c: ConformanceCase) {
 			now: NOW,
 			clock: CLOCK,
 		});
-		return {
-			rows: result.rows,
-			...(result.other ? { other: result.other } : {}),
-			...(result.totals ? { totals: result.totals } : {}),
-		};
+		const { columns: _columns, ...answer } = result;
+		return answer;
 	} catch (error) {
 		if (error instanceof OracleError) return { error: error.code };
 		throw error;

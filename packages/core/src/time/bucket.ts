@@ -14,9 +14,9 @@ const MICROS_PER_MINUTE = 60_000_000;
 const MICROS_PER_HOUR = 60 * MICROS_PER_MINUTE;
 
 /** A local wall-clock time: a day number and microseconds into that day. */
-type Local = { days: number; micros: number };
+export type Local = { days: number; micros: number };
 
-function toLocal(instant: Micros, offsetAt: OffsetAt): Local {
+export function toLocal(instant: Micros, offsetAt: OffsetAt): Local {
 	const local = instant + offsetAt(instant) * MICROS_PER_MINUTE;
 	const days = Math.floor(local / MICROS_PER_DAY);
 	return { days, micros: local - days * MICROS_PER_DAY };

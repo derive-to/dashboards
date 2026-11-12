@@ -1,4 +1,4 @@
-import { type Civil, daysFromCivil, daysInMonth } from "./civil";
+import { type Civil, civilFromDays, daysFromCivil, daysInMonth } from "./civil";
 
 /** Microseconds since 1970-01-01T00:00:00Z. Exact for every instant from year 1 to 9999. */
 export type Micros = number;
@@ -62,4 +62,15 @@ export function parseDate(text: string): number | undefined {
 	const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
 	const real = month >= 1 && month <= 12 && day >= 1 && day <= daysInMonth(year, month);
 	return real ? daysFromCivil({ year, month, day }) : undefined;
+}
+
+/** An instant as text time in UTC, with all six fraction digits: the inverse of parseTextTime. */
+export function formatTextTime(instant: Micros): string {
+	const days = Math.floor(instant / MICROS_PER_DAY);
+	const inDay = instant - days * MICROS_PER_DAY;
+	const { year, month, day } = civilFromDays(days);
+	const seconds = Math.floor(inDay / MICROS_PER_SECOND);
+	const pad = (n: number, width = 2) => String(n).padStart(width, "0");
+	const time = `${pad(Math.floor(seconds / 3600))}:${pad(Math.floor(seconds / 60) % 60)}:${pad(seconds % 60)}`;
+	return `${pad(year, 4)}-${pad(month)}-${pad(day)}T${time}.${pad(inDay % MICROS_PER_SECOND, 6)}Z`;
 }

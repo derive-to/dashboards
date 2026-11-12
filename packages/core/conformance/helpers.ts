@@ -1,0 +1,57 @@
+import type { BoundFilter, Cell, LockEntry, Principal, WireQuery } from "../src/index";
+
+/**
+ * The conformance set: queries over `DERIVE_ROWS` with answers computed by hand, not by
+ * the oracle. Every engine must give exactly these answers, and so must the oracle. Each
+ * answer's derivation is in its comment.
+ */
+export type ConformanceCase = {
+	name: string;
+	query: WireQuery;
+	principal?: Principal;
+	locks?: readonly LockEntry<BoundFilter>[];
+	expect:
+		| {
+				rows: Cell[][];
+				other?: Cell[][];
+				totals?: Cell[][];
+				compare?: { rows: Cell[][]; totals?: Cell[][]; range: { from: string; to: string } };
+		  }
+		| { error: string };
+};
+
+const tenant = { org: "o1" };
+export const OWNER: Principal = { channel: "user", viewer: { id: "u1", tenant, roles: ["owner"] } };
+export const MEMBER: Principal = { channel: "user", viewer: { id: "u2", tenant, roles: [] } };
+export const LINK: Principal = { channel: "public_link", tenant, linkId: "l1" };
+export const OTHER_ORG: Principal = {
+	channel: "user",
+	viewer: { id: "u9", tenant: { org: "o2" }, roles: ["owner"] },
+};
+export const NO_TENANT: Principal = {
+	channel: "user",
+	viewer: { id: "u1", tenant: {}, roles: ["owner"] },
+};
+
+export const int = (n: number): Cell => ({ t: "int", v: String(n) });
+export const dec = (v: string): Cell => ({ t: "decimal", v });
+export const q = (
+	source: string,
+	measures: string[],
+	more: Partial<WireQuery> = {},
+): WireQuery => ({
+	kind: "aggregate",
+	source,
+	measures: measures.map((measure, i) => ({ as: `m${i + 1}`, measure })),
+	...more,
+});
+export const by = (...members: string[]) => ({
+	dimensions: members.map((member, i) => ({ as: `d${i + 1}` as const, member })),
+});
+export const days = {
+	time: {
+		dimension: "job.createdAt",
+		grain: "day" as const,
+		range: { from: "2026-11-01T00:00:00Z", to: "2026-11-04T00:00:00Z" },
+	},
+};
