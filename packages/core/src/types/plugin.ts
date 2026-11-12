@@ -12,13 +12,18 @@ export type EndpointAccess =
 
 export type EndpointContext<Body> = { body: Body; principal: Principal | null; request: Request };
 
+/**
+ * `parse` and `handler` are method signatures on purpose: TypeScript compares methods
+ * bivariantly, so an endpoint with a specific body still fits where any endpoint is
+ * expected (a plugin's endpoint map) and keeps its exact types for inference.
+ */
 export type DashEndpoint<Path extends string = string, Body = unknown, Output = unknown> = {
 	path: Path;
 	method: "GET" | "POST";
 	access: EndpointAccess;
 	/** Checks and narrows the request body. Throws on a body it does not accept. */
-	parse: (input: unknown) => Body;
-	handler: (ctx: EndpointContext<Body>) => Awaitable<Output>;
+	parse(input: unknown): Body;
+	handler(ctx: EndpointContext<Body>): Awaitable<Output>;
 };
 
 /**

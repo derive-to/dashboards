@@ -71,8 +71,8 @@ function render({ doc, refused }: { doc: Doc; refused: number }): string {
 describe("the command reducer and the Lean model", () => {
 	it("agree after every sequence of up to three commands", () => {
 		const ours = SEQUENCES.map((sequence) => render(run(sequence)));
-		const at = ours.findIndex((line, i) => line !== table?.[i]);
-		expect({ count: ours.length, firstDifference: at }).toEqual({
+		const differs = ours.findIndex((line, i) => line !== table?.[i]);
+		expect({ count: ours.length, firstDifference: differs }).toEqual({
 			count: table?.length,
 			firstDifference: -1,
 		});
