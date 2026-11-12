@@ -3,7 +3,7 @@ import type { Issue, RuntimeErrorCode } from "@derive-dashboards/core";
 /** A refusal the handler turns into a JSON error response. */
 export class HttpError extends Error {
 	readonly status: number;
-	readonly code: RuntimeErrorCode | "NOT_FOUND" | "UNAUTHORIZED";
+	readonly code: RuntimeErrorCode;
 	readonly issues: readonly Issue[] | undefined;
 	constructor(status: number, code: HttpError["code"], message: string, issues?: readonly Issue[]) {
 		super(message);

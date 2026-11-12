@@ -10,22 +10,24 @@ dashboards inside your app, and every query runs under your tenancy and row-acce
 
 ## What is here today
 
-`@derive-dashboards/core` has no I/O and no framework. It holds:
+Embedded dashboards on Postgres, end to end, run by the Acme Tasks sample (`examples/acme`).
 
-- **The model.** `defineModel` declares sources, measures, dimensions, joins, tenancy and row
-  policies as plain data. `validateModel` checks it without a database. Every source must say
-  how it is tied to a tenant and which rows a viewer may read. There is no default.
-- **Typed member ids.** `"job.spend"` type-checks and `"job.spned"` does not, in queries,
-  filters and orders.
-- **Filters and queries.** One filter tree and one query shape, each with a stored form
-  (with editing ids) and a wire form (the one that runs).
-- **The access kernel.** `effectiveFilter` builds the filter that runs: tenant, row policy,
-  locks, required filters, the query, then plugin additions, all joined by AND.
-- **The oracle.** The reference answer every database engine must match. Today it covers the
-  filter truth table.
+| Package | Holds |
+| --- | --- |
+| `@derive-dashboards/core` | No I/O and no framework. The model (`defineModel`, `validateModel`), typed member ids, filters and queries, the access kernel (`effectiveFilter`), composition, the oracle every engine must match, the Postgres engine (`/engine`), the document and its schema (`/schema`), and the store's tables as data. |
+| `derive-dashboards` | `deriveDashboards(options)`: a fetch handler for every endpoint, a Postgres source for any driver, the result cache, the query log, `migrate`, and the adapter contract suite (`/testing`). |
+| `@derive-dashboards/react` | `Dashboard`, `FilterBar`, `Tile`, the rows panel and `theme.css`. |
+| `@derive-dashboards/recharts` | Line and bar tiles. |
+| `@derive-dashboards/kysely-adapter`, `@derive-dashboards/drizzle-adapter` | Stored dashboards through the host's own ORM. |
+| `@derive-dashboards/cli` | `init`, `check`, `migrate`, `generate`. |
 
-Start with the [quick start](docs/quick-start.md), then [concepts](docs/concepts.md). The [behaviour inventory](docs/behaviour-inventory.md)
-lists every behaviour the first release must cover.
+Every source must say how it is tied to a tenant and which rows a viewer may read; there is no
+default. A viewer who can read no row of a tile's source gets "no access", never zeros.
+
+Start with the [quick start](docs/quick-start.md), then [concepts](docs/concepts.md),
+[endpoints](docs/endpoints.md), [the store](docs/store.md) and [the CLI](docs/cli.md). The
+[behaviour inventory](docs/behaviour-inventory.md) lists every behaviour the first release
+must cover.
 
 ## How correctness is checked
 
@@ -37,8 +39,14 @@ Strongest first. [AGENTS.md](AGENTS.md) has the rules.
    The access rules (tenancy, row policy, locks, plugins can only narrow) are also proven in
    **Lean** (`lean/`), and the TypeScript is compared with the Lean model case by case.
 3. **Laws** (`packages/core/laws`): equations checked on every combination of a small world
-   of values, or on generated inputs.
-4. **Example tests**: one case per validation rule.
+   of values, or on generated inputs. Postgres must give the oracle's answer on generated
+   queries and on every clock change in the test zones.
+4. **Hand-worked cases** (`packages/core/conformance`): each answer worked out by hand in a
+   comment, run on the oracle and on Postgres.
+5. **The sample** (`examples/acme`): its tiles equal SQL written by hand, no tile, row or value
+   changes when rows a viewer cannot see change, and library overhead stays under 1 ms per
+   tile at p95.
+6. **Example tests**: one case per validation rule, endpoint and adapter.
 
 Dates and time zones use TC39 Temporal with the IANA zone database: buckets, ranges and
 comparisons are checked in nine zones chosen for their daylight-saving and offset quirks, and

@@ -57,3 +57,18 @@ export function resolveMeasure(
 	if (ref === undefined || ref.source !== sourceName || ref.join !== undefined) return undefined;
 	return model.sources[sourceName]?.measures[ref.name];
 }
+
+/**
+ * The dimensions a records view of a source shows, by name: its `records.columns`, or every
+ * dimension that is neither hidden nor sensitive.
+ */
+export function recordDimensions(model: Model, sourceName: string): string[] {
+	const def = model.sources[sourceName];
+	if (def === undefined) return [];
+	const names =
+		def.records?.columns ??
+		Object.entries(def.dimensions)
+			.filter(([, d]) => d.hidden !== true && d.sensitive !== true)
+			.map(([n]) => n);
+	return names.filter((n) => def.dimensions[n] !== undefined);
+}

@@ -1,5 +1,10 @@
 import type { Principal } from "@derive-dashboards/core";
-import { createDashEndpoint, queryClosure, type WireQuery } from "@derive-dashboards/core";
+import {
+	createDashEndpoint,
+	queryClosure,
+	recordDimensions,
+	type WireQuery,
+} from "@derive-dashboards/core";
 import { authorizeFree } from "../authorize";
 import { bodies, parseWith } from "../body";
 import { type Execution, execute, executeRecords, type Runtime } from "../execute";
@@ -55,11 +60,19 @@ export function queryEndpoints(rt: Runtime) {
 			method: "POST",
 			access: { kind: "signed_in" },
 			parse: (input) => parseWith(bodies.queryRecords, input),
-			handler: async ({ body, principal, request }) =>
-				executeRecords(await freeExecution(rt, principal, request, body.query), {
-					limit: body.limit ?? RECORDS_LIMIT,
-					offset: body.offset ?? 0,
-				}),
+			handler: async ({ body, principal, request }) => {
+				// The rows show the source's record columns, so the viewer needs view on those too.
+				const columns = recordDimensions(rt.options.model, body.query.source).map((n, i) => ({
+					as: `d${i + 1}` as const,
+					member: `${body.query.source}.${n}`,
+				}));
+				await authorizeFree(rt.options, userOf(principal).viewer, {
+					...body.query,
+					dimensions: columns,
+				});
+				const x = await freeExecution(rt, principal, request, body.query);
+				return executeRecords(x, { limit: body.limit ?? RECORDS_LIMIT, offset: body.offset ?? 0 });
+			},
 		}),
 		queryValidate: createDashEndpoint("/query/validate", {
 			method: "POST",

@@ -108,6 +108,14 @@ describe("members and free queries", () => {
 		expect(batch.body.results[1]).toMatchObject({ error: { code: "QUERY_INVALID" } });
 	});
 
+	it("refuses a free query's rows when the viewer may not read a record column", async () => {
+		const plain = { ...byStatus, dimensions: [] };
+		expect(await call("/query/records", "narrow", { query: plain })).toMatchObject({
+			status: 403,
+			body: { error: { code: "FORBIDDEN" } },
+		});
+	});
+
 	it("pages a free query's records and validates references", async () => {
 		const records = await call("/query/records", "admin", { query: byStatus, limit: 10 });
 		expect(records.body.rows).toHaveLength(3);
@@ -179,6 +187,16 @@ describe("the result cache", () => {
 		expect(fixture.statements()).toBe(ran);
 		await dash.api.cache.invalidate({ tenant: { org: "a" }, sources: ["task"] });
 		expect((await ask()).body.receipt).toMatchObject({ cache: "miss" });
+	});
+
+	it("serves a stale answer while it refreshes, then the fresh one", async () => {
+		const fixture = fixtureOptions();
+		const dash = deriveDashboards({ ...fixture.options, cache: { ttl: 0, staleTtl: 60 } });
+		const ask = () => call("/query/run", "admin", { query: byStatus }, { handler: dash.handler });
+		expect((await ask()).body.receipt).toMatchObject({ cache: "miss" });
+		const before = fixture.statements();
+		expect((await ask()).body.receipt).toMatchObject({ cache: "stale", answeredBy: "cache" });
+		await expect.poll(() => fixture.statements()).toBeGreaterThan(before);
 	});
 
 	it("never shares an answer between viewers whose policies bind differently", async () => {

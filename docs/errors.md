@@ -138,6 +138,7 @@ Returned to a client by the request handler. Plugins add their own.
 | `LOCK_NOT_APPLICABLE` | A lock on this dashboard cannot be applied to this tile. |
 | `MERGE_STALE` | The dashboard or the draft changed since this merge was computed. |
 | `MODEL_INVALID` | The model is not valid. |
+| `NOT_FOUND` | There is no such endpoint, dashboard or control. |
 | `NUMERIC_STORAGE` | A column declared as an exact number holds a value that is not one. |
 | `PLAN_ASSERTION` | The query plan is missing a required tenant, policy or lock filter. |
 | `PLUGIN_REQUIRED` | This dashboard uses a plugin that is not installed on this server. |
@@ -146,5 +147,6 @@ Returned to a client by the request handler. Plugins add their own.
 | `QUERY_TIMEOUT` | The query ran past its deadline. |
 | `RETRYABLE` | The request could not complete. Try again. |
 | `TENANT_MISSING` | The request has no value for a tenant key. |
+| `UNAUTHORIZED` | The request has no signed-in viewer. |
 | `VERSION_CONFLICT` | The dashboard changed since this draft was started. |
 | `VIEWER_REQUIRED` | This query needs a signed-in viewer. |

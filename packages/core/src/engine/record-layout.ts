@@ -1,3 +1,4 @@
+import { recordDimensions } from "../model/member";
 import type { DimensionDef, Model, SourceDef } from "../model/types";
 import type { Cell } from "../query/types";
 import { formatTextTime } from "../time/instant";
@@ -8,14 +9,9 @@ export type RecordPage = { columns: readonly string[]; rows: Cell[][]; next?: nu
 
 export type Column = { id: string; dim: DimensionDef };
 
-/** The columns a records view shows: the source's `records.columns`, or every visible dimension. */
-function columnsOf(name: string, def: SourceDef): Column[] {
-	const names =
-		def.records?.columns ??
-		Object.entries(def.dimensions)
-			.filter(([, d]) => d.hidden !== true && d.sensitive !== true)
-			.map(([n]) => n);
-	return names.flatMap((n) => {
+/** The columns a records view shows, from the model's one rule (`recordDimensions`). */
+function columnsOf(model: Model, name: string, def: SourceDef): Column[] {
+	return recordDimensions(model, name).flatMap((n) => {
 		const dim = def.dimensions[n];
 		return dim === undefined ? [] : [{ id: `${name}.${n}`, dim }];
 	});
@@ -38,5 +34,5 @@ export function decode(dim: DimensionDef, raw: unknown): Cell {
 /** What a records view of a source reads: its columns, its order, and its key, which breaks every tie. */
 export function recordLayout(model: Model, source: string) {
 	const def = sourceDef(model, source);
-	return { def, columns: columnsOf(source, def), order: orderOf(def), key: def.key };
+	return { def, columns: columnsOf(model, source, def), order: orderOf(def), key: def.key };
 }

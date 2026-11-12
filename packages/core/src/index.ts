@@ -27,6 +27,7 @@ export {
 	type MemberRef,
 	parseMemberId,
 	type ResolvedDimension,
+	recordDimensions,
 	resolveDimension,
 	resolveMeasure,
 } from "./model/member";
@@ -55,6 +56,7 @@ export type {
 export { EXPR_FUNCTIONS } from "./model/types";
 export { type LinearTerm, linearTerms } from "./model/validate/expr";
 export { validateModel } from "./model/validate/index";
+export { viaJoins } from "./model/validate/via";
 export {
 	type BoundRule,
 	bindFilter,

@@ -1,6 +1,7 @@
 import { type Primitive, parseMemberId, type WireQuery } from "@derive-dashboards/core";
 import { type Execution, execute } from "../execute";
 import { HttpError } from "../http";
+import { calendarOf } from "../request";
 
 const DEFAULT_LIMIT = 100;
 
@@ -46,7 +47,7 @@ export async function memberValues(
 	const answer = await execute({
 		...x,
 		query,
-		calendar: { timezone: "UTC", weekStart: 1, fiscalYearStartMonth: 1 },
+		calendar: calendarOf(x.rt.options),
 	});
 	const values = answer.rows.map((row) => {
 		const cell = row[0];

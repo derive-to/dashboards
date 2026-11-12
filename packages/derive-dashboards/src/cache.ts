@@ -9,6 +9,7 @@ import {
 	queryClosure,
 	type SecondaryStorage,
 	type SourceName,
+	viaJoins,
 	type WireQuery,
 } from "@derive-dashboards/core";
 import type { Answered } from "./execute";
@@ -44,16 +45,6 @@ export function memoryStorage(limit = MEMORY_ENTRIES): SecondaryStorage {
 export async function sha256(text: string): Promise<string> {
 	const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
 	return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-/** The joins a source's rows are visible through: its tenant `via` and policy `via`. */
-function viaJoins(def: Model["sources"][string]): string[] {
-	const policy = def.policy;
-	const policyVia = typeof policy === "object" && "via" in policy ? policy.via : [];
-	return [
-		...("via" in def.tenant ? [def.tenant.via] : []),
-		...(typeof policyVia === "string" ? [policyVia] : policyVia),
-	];
 }
 
 /** The parents a source's rows are visible through, all the way up. */

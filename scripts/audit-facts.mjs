@@ -45,6 +45,18 @@ const KEY_RULES = {
 	"grouping: top N, Other and totals add up": ["laws/levels.laws.test.ts"],
 	"input: untrusted queries are parsed": ["laws/schema.laws.test.ts"],
 	"compose: picks checked against controls, lock kept apart": ["test/compose-tile.test.ts"],
+	"handler: no tile, record or value crosses a tenant or policy": [
+		"../../examples/acme/test/tenancy.test.ts",
+		"../../examples/acme/test/numbers.test.ts",
+		"../derive-dashboards/test/endpoints.test.ts",
+	],
+	"cache: an answer is shared only by requests that bind alike": [
+		"../derive-dashboards/test/endpoints.test.ts",
+	],
+	"store: reads stay in their tenant; each migration applies once": [
+		"../derive-dashboards/src/testing/adapter-suite.ts",
+	],
+	"catalog: keys and joins proven against the database": ["../cli/test/cli.test.ts"],
 };
 
 /**

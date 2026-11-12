@@ -1,7 +1,7 @@
 # Quick start
 
-> **Status.** Steps 1 and 2 work today. Steps 3 and 4 show the API the first host will use;
-> the runtime behind them is the next milestone.
+> **Status.** Every step works today on Postgres: the Acme sample (`examples/acme`) runs all
+> of them. Editing dashboards in the browser, SQLite and sharing come in the next milestone.
 
 ## 1. Describe your data
 
@@ -78,11 +78,25 @@ export const dashboards = deriveDashboards({
 		}),
 	},
 	dashboards: [{ key: "overview", document: overview }], // defined in code, version 0
-	time: { timezone: "America/New_York" },
+	time: { timezone: "America/New_York" }, // a dashboard's own zone wins; UTC when neither says
 });
 
 app.all("/api/dashboards/*", (c) => dashboards.handler(c.req.raw));
 ```
+
+To keep stored dashboards as well as code-defined ones, add a store adapter and migrate once
+per deploy ([the store](store.md)):
+
+```ts
+import { kyselyAdapter } from "@derive-dashboards/kysely-adapter";
+
+const database = kyselyAdapter(db);
+await migrate(database); // from "derive-dashboards"; or `derive-dashboards migrate`
+```
+
+The [CLI](cli.md) proposes a model from your tables (`derive-dashboards init --tenant
+org=org_id`) and proves one against the database (`derive-dashboards check`). Every endpoint
+is listed in [endpoints](endpoints.md).
 
 Case-insensitive (`"ci"`) members need one function in the database: run
 `foldFunctionSql()` from `@derive-dashboards/core/engine` once.

@@ -37,20 +37,21 @@ type On = { dialect: StoreDialect; table: TableName };
 
 const quote = (name: string) => `"${name.replaceAll('"', '""')}"`;
 
-function typeOf(on: On, field: string): FieldType | undefined {
-	const fields: Record<string, { type: FieldType }> = TABLES[on.table].fields;
+function typeOf(table: TableName, field: string): FieldType | undefined {
+	const fields: Record<string, { type: FieldType }> = TABLES[table].fields;
 	return fields[field]?.type;
 }
 
 /** A column of the table, quoted; any other name is refused before it reaches SQL text. */
 function column(on: On, field: string): string {
-	if (typeOf(on, field) === undefined) throw new Error(`"${on.table}" has no field "${field}".`);
+	if (typeOf(on.table, field) === undefined)
+		throw new Error(`"${on.table}" has no field "${field}".`);
 	return quote(field);
 }
 
 /** A value as the column stores it: JSON as text, cast by the statement on Postgres. */
 function param(b: Builder, on: On, field: string, value: unknown): Builder {
-	const type = typeOf(on, field);
+	const type = typeOf(on.table, field);
 	if (value === null || value === undefined) return b.value(null);
 	if (type === "boolean") return b.value(value === true);
 	if (type !== "json") return b.value(value);
@@ -164,8 +165,7 @@ function decodeValue(type: FieldType | undefined, value: unknown): unknown {
 
 /** A row as the store reads it: integers as numbers, JSON parsed, timestamps as ISO text. */
 export function decodeRow(table: TableName, raw: Row): Row {
-	const on = { dialect: "postgres" as const, table };
 	return Object.fromEntries(
-		Object.entries(raw).map(([name, value]) => [name, decodeValue(typeOf(on, name), value)]),
+		Object.entries(raw).map(([name, value]) => [name, decodeValue(typeOf(table, name), value)]),
 	);
 }

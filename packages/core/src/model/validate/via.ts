@@ -15,7 +15,8 @@ export function viaJoinIssues(source: SourceDef, joinName: string, path: Path): 
 }
 
 /** The joins a source's tenant and policy are reached through. */
-function viaJoins(source: SourceDef): string[] {
+/** The joins a source's rows are visible through: its tenant `via` and its policy `via`. */
+export function viaJoins(source: SourceDef): string[] {
 	const tenant = source.tenant !== undefined && "via" in source.tenant ? [source.tenant.via] : [];
 	const policy = source.policy;
 	if (policy === undefined || typeof policy !== "object" || !("via" in policy)) return tenant;
