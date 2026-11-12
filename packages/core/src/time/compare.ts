@@ -1,36 +1,28 @@
-import type { Grain, WireQuery } from "../query/types";
-import { type Clock, fromLocal, shiftedStart, toLocal } from "./bucket";
-import { addMonths, civilFromDays, daysFromCivil } from "./civil";
-import { MICROS_PER_DAY, type Micros } from "./instant";
+import type { Calendar, Grain, WireQuery } from "../query/types";
+import { bucketStart, nextBucketStart } from "./bucket";
+import { MICROS_PER_HOUR, type Micros } from "./instant";
 import type { Span } from "./range";
+import { microsOf, zonedAt } from "./temporal";
 
-const MICROS_PER_HOUR = 3_600_000_000;
+const MONTHS: Partial<Record<Grain, number>> = { month: 1, quarter: 3, year: 12 };
 
 /**
- * Moves an instant by `n` units in the clock's local calendar, keeping its local time of day.
+ * Moves an instant by `n` units in the calendar's local time, keeping its wall-clock time.
  * Months clamp to the end of a shorter month (March 31 back one month is the end of February).
  */
-export function shiftInstant(instant: Micros, unit: Grain, n: number, clock: Clock): Micros {
-	const local = toLocal(instant, clock.offsetAt);
+export function shiftInstant(instant: Micros, unit: Grain, n: number, calendar: Calendar): Micros {
 	if (unit === "hour") return instant + n * MICROS_PER_HOUR;
-	if (unit === "day" || unit === "week") {
-		const days = local.days + n * (unit === "week" ? 7 : 1);
-		return fromLocal(days * MICROS_PER_DAY + local.micros, clock.offsetAt);
-	}
-	const months = n * (unit === "month" ? 1 : unit === "quarter" ? 3 : 12);
-	const days = daysFromCivil(addMonths(civilFromDays(local.days), months));
-	return fromLocal(days * MICROS_PER_DAY + local.micros, clock.offsetAt);
+	const local = zonedAt(instant, calendar.timezone);
+	const months = MONTHS[unit];
+	if (months !== undefined) return microsOf(local.add({ months: months * n }));
+	return microsOf(local.add({ days: n * (unit === "week" ? 7 : 1) }));
 }
 
 /** How many buckets of a grain a span touches, counting a partial first bucket. */
-function bucketsSpanned(span: Span, grain: Grain, clock: Clock): number {
+function bucketsSpanned(span: Span, grain: Grain, calendar: Calendar): number {
 	let count = 0;
-	for (
-		let start = shiftedStart(span.from, grain, 0, clock);
-		fromLocal(start, clock.offsetAt) < span.to;
-		count++
-	) {
-		start = shiftedStart(fromLocal(start, clock.offsetAt), grain, 1, clock);
+	for (let start = bucketStart(span.from, grain, calendar); start < span.to; count++) {
+		start = nextBucketStart(start, grain, calendar);
 	}
 	return count;
 }
@@ -45,13 +37,14 @@ type Time = NonNullable<WireQuery["time"]>;
  * - previous_period, explicit range with a grain: both ends back by the buckets it spans.
  * - previous_period, explicit range with no grain: the same length, ending where it starts.
  */
-export function comparisonSpan(time: Time, span: Span, clock: Clock): Span {
+export function comparisonSpan(time: Time, span: Span, calendar: Calendar): Span {
 	const shift = (by: Grain, n: number): Span => ({
-		from: shiftInstant(span.from, by, -n, clock),
-		to: shiftInstant(span.to, by, -n, clock),
+		from: shiftInstant(span.from, by, -n, calendar),
+		to: shiftInstant(span.to, by, -n, calendar),
 	});
 	if (time.compare === "previous_year") return shift("year", 1);
 	if ("last" in time.range) return shift(time.range.unit, time.range.last);
-	if (time.grain !== undefined) return shift(time.grain, bucketsSpanned(span, time.grain, clock));
+	if (time.grain !== undefined)
+		return shift(time.grain, bucketsSpanned(span, time.grain, calendar));
 	return { from: span.from - (span.to - span.from), to: span.from };
 }

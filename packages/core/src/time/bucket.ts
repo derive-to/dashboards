@@ -1,93 +1,84 @@
 import type { Calendar, Grain } from "../query/types";
-import { addMonths, type Civil, civilFromDays, daysFromCivil, weekday } from "./civil";
-import { MICROS_PER_DAY, type Micros } from "./instant";
+import { formatTextTime, MICROS_PER_HOUR, type Micros } from "./instant";
+import { microsOf, type Temporal, zonedAt } from "./temporal";
+import { startOfDate } from "./zone";
 
-/** Minutes east of UTC at an instant. The runtime supplies it from its zone data. */
-export type OffsetAt = (instant: Micros) => number;
+type DateGrain = Exclude<Grain, "hour">;
 
-export const UTC_OFFSET: OffsetAt = () => 0;
+const UNIT: Record<DateGrain, Temporal.DurationLike> = {
+	day: { days: 1 },
+	week: { weeks: 1 },
+	month: { months: 1 },
+	quarter: { months: 3 },
+	year: { years: 1 },
+};
 
-/** A calendar and the zone offsets it is read in. */
-export type Clock = { calendar: Calendar; offsetAt: OffsetAt };
-
-const MICROS_PER_MINUTE = 60_000_000;
-const MICROS_PER_HOUR = 60 * MICROS_PER_MINUTE;
-
-/** A local wall-clock time: a day number and microseconds into that day. */
-export type Local = { days: number; micros: number };
-
-export function toLocal(instant: Micros, offsetAt: OffsetAt): Local {
-	const local = instant + offsetAt(instant) * MICROS_PER_MINUTE;
-	const days = Math.floor(local / MICROS_PER_DAY);
-	return { days, micros: local - days * MICROS_PER_DAY };
+function times(unit: Temporal.DurationLike, n: number): Temporal.DurationLike {
+	return Object.fromEntries(Object.entries(unit).map(([k, v]) => [k, Number(v) * n]));
 }
 
-/** The instant of a local wall-clock time, using the offset in force at that time. */
-export function fromLocal(local: Micros, offsetAt: OffsetAt): Micros {
-	const guess = local - offsetAt(local) * MICROS_PER_MINUTE;
-	return local - offsetAt(guess) * MICROS_PER_MINUTE;
-}
-
-/** Months since the start of the fiscal year, for quarter and year buckets. */
-function fiscalStart(civil: Civil, grain: "quarter" | "year", startMonth: number): Civil {
-	const sinceStart = (civil.month - startMonth + 12) % 12;
-	const back = grain === "year" ? sinceStart : sinceStart % 3;
-	return addMonths({ ...civil, day: 1 }, -back);
-}
-
-/** The local day a bucket of this grain starts on, or the same day for hour and day. */
-function startDay(days: number, grain: Grain, calendar: Calendar): number {
+/** The local calendar date a day-or-longer bucket starts on, by week start and fiscal year. */
+function startDate(
+	date: Temporal.PlainDate,
+	grain: DateGrain,
+	calendar: Calendar,
+): Temporal.PlainDate {
 	switch (grain) {
-		case "hour":
 		case "day":
-			return days;
+			return date;
 		case "week":
-			return days - ((weekday(days) - calendar.weekStart + 7) % 7);
+			return date.subtract({ days: (date.dayOfWeek - calendar.weekStart + 7) % 7 });
 		case "month":
-			return daysFromCivil({ ...civilFromDays(days), day: 1 });
+			return date.with({ day: 1 });
 		case "quarter":
-		case "year":
-			return daysFromCivil(fiscalStart(civilFromDays(days), grain, calendar.fiscalYearStartMonth));
+		case "year": {
+			const sinceFiscal = (date.month - calendar.fiscalYearStartMonth + 12) % 12;
+			const back = grain === "year" ? sinceFiscal : sinceFiscal % 3;
+			return date.with({ day: 1 }).subtract({ months: back });
+		}
 	}
 }
 
-function dateText(days: number): string {
-	const { year, month, day } = civilFromDays(days);
-	const pad = (n: number, width: number) => String(n).padStart(width, "0");
-	return `${pad(year, 4)}-${pad(month, 2)}-${pad(day, 2)}`;
+function hourStart(instant: Micros, zone: string): Micros {
+	return microsOf(zonedAt(instant, zone).round({ smallestUnit: "hour", roundingMode: "floor" }));
 }
 
 /**
- * The bucket an instant falls in, named by its local start: `2026-03-01` for a day, week,
- * month, quarter or year, `2026-03-01T14:00` for an hour. Every engine labels buckets this
- * way, so results compare as text.
+ * The first instant of the bucket an instant falls in, in the calendar's zone. A day bucket
+ * starts at the day's first instant, so it lasts 23 or 25 hours across a clock change.
  */
-export function bucketLabel(
-	instant: Micros,
-	grain: Grain,
-	calendar: Calendar,
-	offsetAt: OffsetAt = UTC_OFFSET,
-): string {
-	const local = toLocal(instant, offsetAt);
-	const date = dateText(startDay(local.days, grain, calendar));
-	if (grain !== "hour") return date;
-	const hour = String(Math.floor(local.micros / MICROS_PER_HOUR)).padStart(2, "0");
-	return `${date}T${hour}:00`;
+export function bucketStart(instant: Micros, grain: Grain, calendar: Calendar): Micros {
+	const zone = calendar.timezone;
+	if (grain === "hour") return hourStart(instant, zone);
+	return startOfDate(startDate(zonedAt(instant, zone).toPlainDate(), grain, calendar), zone);
 }
 
-/** The local start, in local microseconds, of the bucket that is `shift` buckets away. */
-export function shiftedStart(instant: Micros, grain: Grain, shift: number, clock: Clock): Micros {
-	const { calendar, offsetAt } = clock;
-	const local = toLocal(instant, offsetAt);
-	const day = startDay(local.days, grain, calendar);
+/**
+ * The first instant after a bucket start that begins another bucket. An hour is a real hour,
+ * so a repeated wall-clock hour is two buckets and a skipped one is none.
+ */
+export function nextBucketStart(start: Micros, grain: Grain, calendar: Calendar): Micros {
+	return shiftBucket(start, grain, 1, calendar);
+}
+
+/** The start of the bucket `n` buckets away from the one starting at `start`. */
+export function shiftBucket(start: Micros, grain: Grain, n: number, calendar: Calendar): Micros {
+	const zone = calendar.timezone;
 	if (grain === "hour") {
-		const hourStart =
-			day * MICROS_PER_DAY + Math.floor(local.micros / MICROS_PER_HOUR) * MICROS_PER_HOUR;
-		return hourStart + shift * MICROS_PER_HOUR;
+		const moved = hourStart(start + n * MICROS_PER_HOUR, zone);
+		return n > 0 && moved <= start ? start + n * MICROS_PER_HOUR : moved;
 	}
-	if (grain === "day" || grain === "week") {
-		return (day + shift * (grain === "week" ? 7 : 1)) * MICROS_PER_DAY;
-	}
-	const months = shift * (grain === "month" ? 1 : grain === "quarter" ? 3 : 12);
-	return daysFromCivil(addMonths(civilFromDays(day), months)) * MICROS_PER_DAY;
+	const date = zonedAt(start, zone).toPlainDate().add(times(UNIT[grain], n));
+	return startOfDate(startDate(date, grain, calendar), zone);
+}
+
+/**
+ * The name of the bucket an instant falls in. Day and longer: the local date it starts on,
+ * `2026-03-01`. Hour: the UTC instant it starts at, `2026-11-01T05:00:00.000000Z`, so the
+ * repeated hour is two names. Labels sort in time order.
+ */
+export function bucketLabel(instant: Micros, grain: Grain, calendar: Calendar): string {
+	const start = bucketStart(instant, grain, calendar);
+	if (grain === "hour") return formatTextTime(start);
+	return zonedAt(start, calendar.timezone).toPlainDate().toString();
 }

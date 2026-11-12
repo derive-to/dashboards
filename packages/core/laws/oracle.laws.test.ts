@@ -2,7 +2,7 @@ import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { CASES, OWNER } from "../conformance/cases";
 import { DERIVE_ROWS } from "../conformance/derive-rows";
-import { UTC_OFFSET, type WireQuery } from "../src/index";
+import type { WireQuery } from "../src/index";
 import { type DataRow, evaluate, type OracleInput } from "../src/oracle/index";
 import { deriveModel } from "../test/fixtures/derive-model";
 
@@ -14,10 +14,7 @@ const base = {
 	model: deriveModel,
 	principal: OWNER,
 	now: Date.UTC(2026, 10, 11) * 1000,
-	clock: {
-		calendar: { timezone: "UTC", weekStart: 1, fiscalYearStartMonth: 1 } as const,
-		offsetAt: UTC_OFFSET,
-	},
+	calendar: { timezone: "UTC", weekStart: 1, fiscalYearStartMonth: 1 } as const,
 };
 const run = (data: OracleInput["data"], query: WireQuery, more: Partial<OracleInput> = {}) =>
 	evaluate({ ...base, data, query, ...more });

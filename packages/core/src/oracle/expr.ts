@@ -1,6 +1,5 @@
 import type { DatePart, Expr, ExprCondition, ExprFunction } from "../model/types";
-import { civilFromDays, weekday } from "../time/civil";
-import { MICROS_PER_DAY } from "../time/instant";
+import { zonedAt } from "../time/temporal";
 import type { Primitive } from "../types/primitives";
 import { fold } from "../value/casefold";
 import { type OracleInput, type SourceRow, sourceOf } from "./data";
@@ -39,20 +38,20 @@ const FUNCTIONS: Record<ExprFunction, (args: readonly Primitive[]) => Primitive>
 function instantOf(ctx: Ctx, dimension: string): number | null {
 	const dim = sourceOf(ctx.input.model, ctx.row.source).dimensions[dimension];
 	if (dim?.kind !== "time") return null;
-	return timeValue(dim.storage, ctx.row.data[dim.column] ?? null);
+	return timeValue(dim.storage, ctx.row.data[dim.column] ?? null, ctx.input.calendar);
 }
 
-function datePart(part: DatePart, micros: number): number {
-	const days = Math.floor(micros / MICROS_PER_DAY);
-	const civil = civilFromDays(days);
+/** A part of an instant in the request's zone. `week` is the ISO week; `dow` is 0 for Sunday. */
+function datePart(part: DatePart, micros: number, zone: string): number {
+	const local = zonedAt(micros, zone);
 	const parts: Record<DatePart, number> = {
-		year: civil.year,
-		quarter: Math.ceil(civil.month / 3),
-		month: civil.month,
-		week: Math.floor((days - weekday(days) + 3) / 7),
-		day: civil.day,
-		hour: Math.floor((micros - days * MICROS_PER_DAY) / 3_600_000_000),
-		dow: weekday(days),
+		year: local.year,
+		quarter: Math.ceil(local.month / 3),
+		month: local.month,
+		week: local.weekOfYear ?? 0,
+		day: local.day,
+		hour: local.hour,
+		dow: local.dayOfWeek % 7,
 	};
 	return parts[part];
 }
@@ -73,7 +72,7 @@ function timeExpr(
 ): Primitive {
 	if ("datePart" in expr) {
 		const micros = instantOf(ctx, expr.of);
-		return micros === null ? null : datePart(expr.datePart, micros);
+		return micros === null ? null : datePart(expr.datePart, micros, ctx.input.calendar.timezone);
 	}
 	const start = instantOf(ctx, expr.elapsed.start);
 	const end = instantOf(ctx, expr.elapsed.end);

@@ -56,6 +56,35 @@ dimensions: {
 - Every time dimension declares its storage: `timestamptz`, `date`, `epoch_ms`, `epoch_s`,
   `text_parseable` (ISO text), and others. The engine never guesses.
 
+### Time zones
+
+Every request has one zone: the viewer's own for this session if they chose it, otherwise the
+dashboard's, otherwise the workspace's, otherwise UTC. Public links and exports always use the
+dashboard's. A zone changes how time is grouped and shown, never which rows anyone can see.
+
+- **Day, week, month, quarter, year** buckets are local dates, labelled `2026-11-01`. A day
+  is 23 or 25 hours on a clock-change day.
+- **Hour** buckets are real hours, labelled by the instant they start,
+  `2026-11-01T05:00:00.000000Z`. The repeated 1 AM in autumn is two buckets; the skipped 2 AM
+  in spring is none.
+- **Ranges** are `[from, to)`. "Last 7 days" starts at local midnight. An explicit end may be
+  a date (`2026-03-01`, meaning that day's first instant in the zone) or a time with its offset.
+- **A `date` column never shifts**: 1 March is 1 March in every zone. It cannot be grouped by hour.
+- **A `timestamp` column with no zone** must name the zone it was written in, and what to do
+  with a wall-clock time that happened twice (`earlier`, `later`, `exclude`) or never
+  (`shift_forward`, as Postgres does, or `exclude`):
+
+```ts
+loggedAt: {
+	kind: "time",
+	column: "logged_at",
+	storage: { timestamp: { zone: "America/New_York", ambiguous: "earlier", nonexistent: "shift_forward" } },
+},
+```
+
+A value that does not parse for its storage is left out and counted, never guessed. An
+unknown zone name is refused.
+
 ### Joins
 
 ```ts

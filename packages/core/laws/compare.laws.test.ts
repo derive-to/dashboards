@@ -6,12 +6,10 @@ import {
 	parseTextTime,
 	resolveRange,
 	shiftInstant,
-	UTC_OFFSET,
 } from "../src/index";
 
 describe("comparison spans", () => {
 	const calendar = { timezone: "UTC", weekStart: 1, fiscalYearStartMonth: 1 } as const;
-	const clock = { calendar, offsetAt: UTC_OFFSET };
 	const at = (text: string) => parseTextTime(text) ?? Number.NaN;
 	const instant = fc.integer({ min: at("1990-01-01T00:00:00Z"), max: at("2060-01-01T00:00:00Z") });
 	const unit = fc.constantFrom("day", "week", "month", "quarter", "year" as const);
@@ -33,9 +31,9 @@ describe("comparison spans", () => {
 				};
 				const span = resolveRange(time.range, now, calendar);
 				if (span === undefined) return false;
-				const previous = comparisonSpan(time, span, clock);
+				const previous = comparisonSpan(time, span, calendar);
 				return (
-					previous.to === span.from && previous.from === shiftInstant(span.from, u, -last, clock)
+					previous.to === span.from && previous.from === shiftInstant(span.from, u, -last, calendar)
 				);
 			}),
 		);
@@ -50,17 +48,17 @@ describe("comparison spans", () => {
 					range: { from: "", to: "" },
 					compare: "previous_period" as const,
 				};
-				const previous = comparisonSpan(time, span, clock);
+				const previous = comparisonSpan(time, span, calendar);
 				return previous.to === span.from && previous.to - previous.from === length;
 			}),
 		);
 	});
 
 	it("clamp months and leap days", () => {
-		expect(formatTextTime(shiftInstant(at("2026-03-31T10:00:00Z"), "month", -1, clock))).toBe(
+		expect(formatTextTime(shiftInstant(at("2026-03-31T10:00:00Z"), "month", -1, calendar))).toBe(
 			"2026-02-28T10:00:00.000000Z",
 		);
-		expect(formatTextTime(shiftInstant(at("2024-02-29T00:00:00Z"), "year", -1, clock))).toBe(
+		expect(formatTextTime(shiftInstant(at("2024-02-29T00:00:00Z"), "year", -1, calendar))).toBe(
 			"2023-02-28T00:00:00.000000Z",
 		);
 	});
@@ -73,7 +71,7 @@ describe("comparison spans", () => {
 			range: { from: "", to: "" },
 			compare: "previous_period" as const,
 		};
-		expect(comparisonSpan(time, span, clock)).toEqual({
+		expect(comparisonSpan(time, span, calendar)).toEqual({
 			from: at("2026-10-28T00:00:00Z"),
 			to: span.from,
 		});

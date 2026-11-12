@@ -1,0 +1,54 @@
+import type { Micros } from "./instant";
+import type { Span } from "./range";
+import { microsOf, type Temporal, zonedAt } from "./temporal";
+
+/** How a naive timestamp column resolves wall-clock times that occur twice or never. */
+export type NaiveRule = {
+	zone: string;
+	ambiguous: "earlier" | "later" | "exclude";
+	nonexistent: "shift_forward" | "exclude";
+};
+
+/**
+ * The instant a naive wall-clock time means in its column's zone, or null when the column's
+ * rule excludes it. In a gap, shift_forward moves it later by the gap's length, as Postgres does.
+ */
+export function resolveNaive(time: Temporal.PlainDateTime, rule: NaiveRule): Micros | null {
+	const earlier = time.toZonedDateTime(rule.zone, { disambiguation: "earlier" });
+	const later = time.toZonedDateTime(rule.zone, { disambiguation: "later" });
+	if (earlier.epochNanoseconds === later.epochNanoseconds) return microsOf(earlier);
+	const repeated = earlier.toPlainDateTime().equals(time);
+	if (repeated)
+		return rule.ambiguous === "exclude"
+			? null
+			: microsOf(rule.ambiguous === "earlier" ? earlier : later);
+	return rule.nonexistent === "exclude" ? null : microsOf(later);
+}
+
+/** The first instant of a calendar day in a zone: usually midnight, later on a day that skips it. */
+export function startOfDate(date: Temporal.PlainDate, zone: string): Micros {
+	return microsOf(date.toZonedDateTime(zone));
+}
+
+/** One stretch of time with a single UTC offset, in minutes east of UTC. */
+export type OffsetSegment = { from: Micros; to: Micros; offsetMinutes: number };
+
+function offsetMinutes(at: Temporal.ZonedDateTime): number {
+	return at.offsetNanoseconds / 60_000_000_000;
+}
+
+/**
+ * The zone's offsets across a span, split at every transition. A dialect with no zone
+ * database (SQLite) buckets by adding the segment's offset and truncating.
+ */
+export function offsetSegments(span: Span, zone: string): OffsetSegment[] {
+	const segments: OffsetSegment[] = [];
+	let at = zonedAt(span.from, zone);
+	while (microsOf(at) < span.to) {
+		const next = at.getTimeZoneTransition("next");
+		const to = next === null ? span.to : Math.min(microsOf(next), span.to);
+		segments.push({ from: microsOf(at), to, offsetMinutes: offsetMinutes(at) });
+		at = zonedAt(to, zone);
+	}
+	return segments;
+}

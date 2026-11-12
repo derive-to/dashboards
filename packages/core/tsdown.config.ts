@@ -3,7 +3,7 @@ import { defineConfig } from "tsdown";
 export default defineConfig({
 	dts: true,
 	format: ["esm"],
-	entry: ["./src/index.ts", "./src/oracle/index.ts"],
+	entry: ["./src/index.ts", "./src/oracle/index.ts", "./src/query/schema.ts"],
 	unbundle: true,
 	treeshake: true,
 	clean: true,

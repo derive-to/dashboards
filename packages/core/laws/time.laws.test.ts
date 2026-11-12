@@ -1,86 +1,112 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
-	addMonths,
 	bucketLabel,
-	civilFromDays,
-	daysFromCivil,
+	bucketStart,
+	type Calendar,
+	formatTextTime,
+	type Grain,
+	MICROS_PER_HOUR,
+	nextBucketStart,
 	parseTextTime,
 	resolveRange,
-	shiftedStart,
-	UTC_OFFSET,
-	weekday,
 } from "../src/index";
+import { Temporal, zonedAt } from "../src/time/temporal";
+import {
+	at,
+	calendar,
+	calendarIn,
+	grain,
+	instant,
+	RUNS,
+	WHOLE_HOUR_SHIFTS,
+	ZONES,
+} from "./time-setup";
 
-/**
- * The core does its own calendar arithmetic. JavaScript's Date is an independent reference
- * for the proleptic Gregorian calendar in UTC, so every law below compares against it.
- */
-const MS_PER_DAY = 86_400_000;
-const dayNumber = fc.integer({
-	min: daysFromCivil({ year: 1, month: 1, day: 1 }),
-	max: daysFromCivil({ year: 9999, month: 12, day: 31 }),
-});
-
-describe("civil dates", () => {
-	it("match Date for every day from year 1 to 9999 tried", () => {
+describe("buckets in every zone", () => {
+	it("put each instant in exactly one bucket: one that starts at or before it and ends after it", () => {
 		fc.assert(
-			fc.property(dayNumber, (days) => {
-				const reference = new Date(days * MS_PER_DAY);
-				const civil = civilFromDays(days);
+			fc.property(instant, grain, calendar, (t, g, cal) => {
+				const start = bucketStart(t, g, cal);
+				const next = nextBucketStart(start, g, cal);
+				return start <= t && t < next;
+			}),
+			RUNS,
+		);
+	});
+
+	it("tile time: a bucket's start and the next bucket's start are both bucket starts", () => {
+		fc.assert(
+			fc.property(instant, grain, calendar, (t, g, cal) => {
+				const start = bucketStart(t, g, cal);
+				const next = nextBucketStart(start, g, cal);
+				return bucketStart(start, g, cal) === start && bucketStart(next, g, cal) === next;
+			}),
+			RUNS,
+		);
+	});
+
+	it("give every instant of a bucket its label, and the next bucket a later one", () => {
+		fc.assert(
+			fc.property(instant, grain, calendar, (t, g, cal) => {
+				const start = bucketStart(t, g, cal);
+				const next = nextBucketStart(start, g, cal);
+				const label = bucketLabel(t, g, cal);
 				return (
-					civil.year === reference.getUTCFullYear() &&
-					civil.month === reference.getUTCMonth() + 1 &&
-					civil.day === reference.getUTCDate() &&
-					weekday(days) === reference.getUTCDay()
+					bucketLabel(start, g, cal) === label &&
+					bucketLabel(next - 1, g, cal) === label &&
+					bucketLabel(next, g, cal) > label
 				);
 			}),
-			{ numRuns: 20_000 },
+			RUNS,
 		);
 	});
 
-	it("round-trip on every day of a whole 400-year cycle", () => {
-		const start = daysFromCivil({ year: 2000, month: 3, day: 1 });
-		const broken = Array.from({ length: 146_097 }, (_, i) => start + i).find(
-			(days) => daysFromCivil(civilFromDays(days)) !== days,
+	it("start each day bucket at the first instant of its local date, the next at the next date's", () => {
+		fc.assert(
+			fc.property(instant, fc.constantFrom(...ZONES), (t, zone) => {
+				const cal = calendarIn(zone);
+				const start = bucketStart(t, "day", cal);
+				const next = nextBucketStart(start, "day", cal);
+				const date = zonedAt(start, zone).toPlainDate();
+				const first = Temporal.PlainDate.compare(zonedAt(start - 1, zone).toPlainDate(), date) < 0;
+				const following = zonedAt(next, zone)
+					.toPlainDate()
+					.equals(date.add({ days: 1 }));
+				return first && (following || zone === "Pacific/Apia");
+			}),
+			RUNS,
 		);
-		expect(broken).toBeUndefined();
 	});
 
-	it("add months by clamping to the end of a shorter month", () => {
-		expect(addMonths({ year: 2024, month: 1, day: 31 }, 1)).toEqual({
-			year: 2024,
-			month: 2,
-			day: 29,
-		});
-		expect(addMonths({ year: 2023, month: 3, day: 31 }, -1)).toEqual({
-			year: 2023,
-			month: 2,
-			day: 28,
-		});
-		expect(addMonths({ year: 2024, month: 12, day: 15 }, 13)).toEqual({
-			year: 2026,
-			month: 1,
-			day: 15,
-		});
+	it("keep an hour bucket one real hour wherever clocks move by whole hours", () => {
+		fc.assert(
+			fc.property(instant, fc.constantFrom(...WHOLE_HOUR_SHIFTS), (t, zone) => {
+				const cal = calendarIn(zone);
+				const start = bucketStart(t, "hour", cal);
+				return nextBucketStart(start, "hour", cal) - start === MICROS_PER_HOUR;
+			}),
+			RUNS,
+		);
 	});
 });
 
 describe("text time", () => {
-	const instant = fc.integer({ min: -62_135_596_800_000, max: 253_402_300_799_999 });
+	const ms = fc.integer({ min: -62_135_596_800_000, max: 253_402_300_799_999 });
 
-	it("reads what Date writes, to the microsecond", () => {
+	it("reads what Date writes, to the microsecond, and writes what it reads", () => {
 		fc.assert(
-			fc.property(instant, (ms) => parseTextTime(new Date(ms).toISOString()) === ms * 1000),
+			fc.property(ms, (t) => {
+				const micros = parseTextTime(new Date(t).toISOString());
+				return micros === t * 1000 && parseTextTime(formatTextTime(micros)) === micros;
+			}),
 			{ numRuns: 10_000 },
 		);
 	});
 
 	it("applies the offset", () => {
-		expect(parseTextTime("2026-03-08T10:00:00+05:30")).toBe(parseTextTime("2026-03-08T04:30:00Z"));
-		expect(parseTextTime("2026-03-08 10:00:00.5-08:00")).toBe(
-			(parseTextTime("2026-03-08T18:00:00Z") ?? 0) + 500_000,
-		);
+		expect(parseTextTime("2026-03-08T10:00:00+05:30")).toBe(at("2026-03-08T04:30:00Z"));
+		expect(parseTextTime("2026-03-08 10:00:00.5-08:00")).toBe(at("2026-03-08T18:00:00Z") + 500_000);
 	});
 
 	it("refuses anything outside the grammar or out of range", () => {
@@ -91,7 +117,10 @@ describe("text time", () => {
 			"2026-01-01T00:00:60Z",
 			"2026-01-01T00:00:00",
 			"2026-01-01T00:00:00+15:00",
+			"2026-01-01T00:00:00+05:60",
 			"2026-01-01T00:00:00.1234567Z",
+			"2026-01-01T12:30",
+			"01/02/2026",
 			"infinity",
 			"2026-1-01T00:00:00Z",
 		];
@@ -99,85 +128,43 @@ describe("text time", () => {
 	});
 });
 
-describe("buckets and ranges", () => {
-	const calendar = { timezone: "UTC", weekStart: 1, fiscalYearStartMonth: 1 } as const;
-	const clock = { calendar, offsetAt: UTC_OFFSET };
-	const at = (text: string) => parseTextTime(text) ?? Number.NaN;
-	const instant = fc.integer({ min: at("1990-01-01T00:00:00Z"), max: at("2060-01-01T00:00:00Z") });
-	const grain = fc.constantFrom("hour", "day", "week", "month", "quarter", "year" as const);
+describe("relative ranges", () => {
+	const complete = (t: number, unit: Grain, last: number, cal: Calendar) =>
+		resolveRange({ last, unit, includeCurrent: false }, t, cal);
 
-	it("put an instant in a bucket that starts at or before it and ends after it", () => {
-		fc.assert(
-			fc.property(instant, grain, (t, g) => {
-				const start = shiftedStart(t, g, 0, clock);
-				const next = shiftedStart(t, g, 1, clock);
-				return start <= t && t < next;
-			}),
-			{ numRuns: 5000 },
-		);
-	});
-
-	it("give every instant in one bucket the same label, and the next bucket a later one", () => {
-		fc.assert(
-			fc.property(instant, grain, (t, g) => {
-				const start = shiftedStart(t, g, 0, clock);
-				const next = shiftedStart(t, g, 1, clock);
-				const label = bucketLabel(t, g, calendar);
-				return (
-					bucketLabel(start, g, calendar) === label &&
-					bucketLabel(next - 1, g, calendar) === label &&
-					bucketLabel(next, g, calendar) > label
-				);
-			}),
-			{ numRuns: 5000 },
-		);
-	});
-
-	it("start weeks on the calendar's week start and quarters on its fiscal year", () => {
-		expect(bucketLabel(at("2026-11-11T12:00:00Z"), "week", calendar)).toBe("2026-11-09");
-		expect(bucketLabel(at("2026-11-11T12:00:00Z"), "week", { ...calendar, weekStart: 0 })).toBe(
-			"2026-11-08",
-		);
-		expect(
-			bucketLabel(at("2026-11-11T12:00:00Z"), "quarter", { ...calendar, fiscalYearStartMonth: 2 }),
-		).toBe("2026-11-01");
-		expect(
-			bucketLabel(at("2026-01-15T12:00:00Z"), "year", { ...calendar, fiscalYearStartMonth: 4 }),
-		).toBe("2025-04-01");
-	});
-
-	it("label in the calendar's zone", () => {
-		const kolkata = () => 330;
-		expect(bucketLabel(at("2026-03-01T20:00:00Z"), "day", calendar, kolkata)).toBe("2026-03-02");
-		expect(bucketLabel(at("2026-03-01T20:00:00Z"), "hour", calendar, kolkata)).toBe(
-			"2026-03-02T01:00",
-		);
-	});
-
-	it("resolve last n units: complete ones, or ending now with the current one", () => {
-		const now = at("2026-11-11T15:30:00Z");
-		expect(resolveRange({ last: 7, unit: "day", includeCurrent: false }, now, calendar)).toEqual({
-			from: at("2026-11-04T00:00:00Z"),
-			to: at("2026-11-11T00:00:00Z"),
-		});
-		expect(resolveRange({ last: 3, unit: "month", includeCurrent: true }, now, calendar)).toEqual({
-			from: at("2026-09-01T00:00:00Z"),
-			to: now,
-		});
-	});
-
-	it("never end a relative range before it starts", () => {
+	it("cover exactly n complete units, the last ending where the current one starts", () => {
 		fc.assert(
 			fc.property(
 				instant,
 				grain,
-				fc.integer({ min: 1, max: 30 }),
-				fc.boolean(),
-				(now, unit, last, includeCurrent) => {
-					const span = resolveRange({ last, unit, includeCurrent }, now, calendar);
-					return span !== undefined && span.from < span.to;
+				fc.integer({ min: 1, max: 14 }),
+				calendar,
+				(now, unit, last, cal) => {
+					const span = complete(now, unit, last, cal);
+					if (span === undefined || cal.timezone === "Pacific/Apia") return true;
+					let count = 0;
+					for (let s = span.from; s < span.to; s = nextBucketStart(s, unit, cal)) count++;
+					return count === last && span.to === bucketStart(now, unit, cal);
 				},
 			),
+			{ numRuns: 1000 },
 		);
+	});
+
+	it("start the last 7 days at local midnight in the calendar's zone", () => {
+		const now = at("2026-11-11T15:30:00Z");
+		expect(complete(now, "day", 7, calendarIn("America/New_York"))).toEqual({
+			from: at("2026-11-04T05:00:00Z"),
+			to: at("2026-11-11T05:00:00Z"),
+		});
+		expect(complete(now, "day", 14, calendarIn("America/New_York"))?.from).toBe(
+			at("2026-10-28T04:00:00Z"),
+		);
+	});
+
+	it("read an explicit date end as that day's first instant in the zone", () => {
+		expect(
+			resolveRange({ from: "2026-03-01", to: "2026-04-01" }, 0, calendarIn("Europe/London")),
+		).toEqual({ from: at("2026-03-01T00:00:00Z"), to: at("2026-03-31T23:00:00Z") });
 	});
 });

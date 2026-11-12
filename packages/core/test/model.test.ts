@@ -60,6 +60,20 @@ const BROKEN: [string, (m: LooseModel) => unknown, string][] = [
 	],
 	["no row policy", (m) => delete m.sources.ticket.policy, "POLICY_MISSING"],
 	[
+		"a naive timestamp in an unknown zone",
+		(m) =>
+			Object.assign(m.sources.ticket, {
+				dimensions: {
+					closedAt: {
+						kind: "time",
+						column: "closed_at",
+						storage: { timestamp: { zone: "Mars", ambiguous: "later", nonexistent: "exclude" } },
+					},
+				},
+			}),
+		"ZONE_UNKNOWN",
+	],
+	[
 		"an unknown policy name",
 		(m) => Object.assign(m.sources.ticket, { policy: "owners" }),
 		"POLICY_UNKNOWN",

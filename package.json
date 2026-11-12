@@ -22,7 +22,7 @@
 		"lint:types-package": "pnpm -r run lint:types-package",
 		"lint:casefold": "node scripts/generate-casefold.mjs --check",
 		"smoke": "node scripts/smoke-dist.mjs",
-		"smoke:workers": "esbuild packages/core/dist/index.mjs packages/core/dist/oracle/index.mjs --bundle --platform=neutral --conditions=workerd,worker,browser --format=esm --outdir=.cache/workers --log-level=warning",
+		"smoke:workers": "esbuild packages/core/dist/index.mjs packages/core/dist/oracle/index.mjs packages/core/dist/query/schema.mjs --bundle --platform=neutral --conditions=workerd,worker,browser --format=esm --outdir=.cache/workers --log-level=warning",
 		"release": "changeset"
 	},
 	"devDependencies": {

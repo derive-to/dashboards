@@ -1,8 +1,7 @@
 import type { Model, SourceDef } from "../model/types";
 import type { LockEntry } from "../query/compose";
 import type { BoundFilter } from "../query/filter";
-import type { WireQuery } from "../query/types";
-import type { Clock } from "../time/bucket";
+import type { Calendar, WireQuery } from "../query/types";
 import type { Micros } from "../time/instant";
 import type { Column, Primitive, SourceName } from "../types/primitives";
 import type { Principal } from "../types/viewer";
@@ -24,7 +23,8 @@ export type OracleInput = {
 	/** The host's required filters, already bound. */
 	required?: readonly { on: SourceName; filter: BoundFilter }[];
 	now: Micros;
-	clock: Clock;
+	/** The request's zone, week start and fiscal year: the dashboard's, or a viewer's lens. */
+	calendar: Calendar;
 };
 
 export class OracleError extends Error {

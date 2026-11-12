@@ -1,5 +1,6 @@
 import { type BoundFilter, isBound } from "../query/filter";
 import { inSpan, resolveRange } from "../time/range";
+import { isZone } from "../time/temporal";
 import { principalTenant } from "../types/viewer";
 import { OracleError, type OracleInput, type SourceRow, sourceOf } from "./data";
 import { readerFor, target, visible } from "./members";
@@ -37,7 +38,7 @@ function passesEntry(input: OracleInput, row: SourceRow, entry: Entry): boolean 
 function inRange(input: OracleInput, row: SourceRow): boolean {
 	const time = input.query.time;
 	if (time === undefined) return true;
-	const span = resolveRange(time.range, input.now, input.clock.calendar, input.clock.offsetAt);
+	const span = resolveRange(time.range, input.now, input.calendar);
 	if (span === undefined) throw new OracleError("RANGE_INVALID", "The date range is not valid.");
 	const instant = rowInstant(input, row);
 	return instant !== null && inSpan(instant, span);
@@ -54,6 +55,9 @@ function checkTenant(input: OracleInput): void {
 /** The fact rows a query aggregates: visible, inside every lock, passing its filters and range. */
 export function factRows(input: OracleInput): SourceRow[] {
 	checkTenant(input);
+	if (!isZone(input.calendar.timezone)) {
+		throw new OracleError("ZONE_UNKNOWN", `"${input.calendar.timezone}" is not a known time zone.`);
+	}
 	const filters = input.query.filters;
 	if (filters !== undefined && !isBound(filters)) {
 		throw new OracleError(

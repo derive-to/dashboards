@@ -90,7 +90,6 @@ The oracle answers any query over plain rows. It is the reference every engine i
 against, and it is useful for checking a model:
 
 ```ts
-import { UTC_OFFSET } from "@derive-dashboards/core";
 import { evaluate } from "@derive-dashboards/core/oracle";
 
 const result = evaluate({
@@ -99,6 +98,6 @@ const result = evaluate({
 	query: { kind: "aggregate", source: "order", measures: [{ as: "m1", measure: "order.revenue" }] },
 	principal: { channel: "user", viewer: { id: "u1", tenant: { org: "o1" }, roles: ["owner"] } },
 	now: Date.now() * 1000,
-	clock: { calendar: { timezone: "UTC", weekStart: 1, fiscalYearStartMonth: 1 }, offsetAt: UTC_OFFSET },
+	calendar: { timezone: "America/New_York", weekStart: 1, fiscalYearStartMonth: 1 },
 });
 ```

@@ -6,7 +6,7 @@ export type Primitive = string | number | boolean | null;
 /** An IANA time zone name, such as "America/Los_Angeles". */
 export type IanaZone = string;
 
-/** An instant as ISO 8601 text in UTC. */
+/** An instant as text time with its offset, or, as a range end, a date meaning its first instant. */
 export type IsoInstant = string;
 
 /** First day of the week: 0 is Sunday, 1 is Monday, 6 is Saturday. */

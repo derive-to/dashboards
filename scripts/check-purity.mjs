@@ -1,12 +1,31 @@
-// The core package is pure: no I/O, no clock, no randomness, no dependencies, no shared
-// mutable state. This check fails the build when a source file breaks that.
+// The core package is pure: no I/O, no clock, no randomness, no shared mutable state.
+// It uses a few standard libraries, each from exactly one file that owns it.
+// This check fails the build when a source file breaks that.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
 const ROOT = "packages/core/src";
 
+/** Each allowed dependency and the one file that may import it. */
+const OWNERS = new Map([
+	["temporal-polyfill", "packages/core/src/time/temporal.ts"],
+	["big.js", "packages/core/src/exact/decimal.ts"],
+	["canonicalize", "packages/core/src/value/canonical.ts"],
+	["zod", "packages/core/src/query/schema.ts"],
+]);
+
+/** @param {string} path @param {string} code */
+function strayImports(path, code) {
+	const specifiers = [...code.matchAll(/\bfrom\s+["']([^."'][^"']*)["']/gu)].map((m) => m[1]);
+	return specifiers
+		.filter((name) => OWNERS.get(name ?? "") !== relative(".", path))
+		.map(
+			(name) =>
+				`${relative(".", path)}: imports "${name}"; only ${OWNERS.get(name ?? "") ?? "nothing"} may`,
+		);
+}
+
 const BANNED = [
-	{ pattern: /\bfrom\s+["'](?!\.)[^"']+["']/u, why: "imports a dependency or a Node module" },
 	{ pattern: /\bimport\s*\(/u, why: "uses a dynamic import" },
 	{ pattern: /\bDate\.now\b|\bnew Date\s*\(/u, why: "reads the clock; take `now` as an argument" },
 	{
@@ -46,9 +65,12 @@ function codeOnly(text) {
 
 const problems = files(ROOT).flatMap((path) => {
 	const code = codeOnly(readFileSync(path, "utf8"));
-	return BANNED.filter(({ pattern }) => pattern.test(code)).map(
-		({ why }) => `${relative(".", path)}: ${why}`,
-	);
+	return [
+		...strayImports(path, code),
+		...BANNED.filter(({ pattern }) => pattern.test(code)).map(
+			({ why }) => `${relative(".", path)}: ${why}`,
+		),
+	];
 });
 
 if (problems.length > 0) {

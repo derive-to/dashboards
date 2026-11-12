@@ -1,5 +1,5 @@
 import type { Cell, WireQuery } from "../query/types";
-import { bucketLabel, fromLocal, shiftedStart } from "../time/bucket";
+import { bucketLabel, bucketStart, nextBucketStart } from "../time/bucket";
 import { comparisonSpan } from "../time/compare";
 import { formatTextTime } from "../time/instant";
 import { resolveRange, type Span } from "../time/range";
@@ -12,19 +12,17 @@ type Group = { key: readonly Primitive[]; value: Cell[] };
 type Time = NonNullable<WireQuery["time"]>;
 
 function querySpan(input: OracleInput, time: Time): Span {
-	const span = resolveRange(time.range, input.now, input.clock.calendar, input.clock.offsetAt);
+	const span = resolveRange(time.range, input.now, input.calendar);
 	if (span === undefined) throw new OracleError("RANGE_INVALID", "The date range is not valid.");
 	return span;
 }
 
 /** Every bucket label a span touches, in order, including a partial first bucket. */
 function bucketLabels(input: OracleInput, span: Span, grain: NonNullable<Time["grain"]>): string[] {
-	const clock = input.clock;
 	const labels: string[] = [];
-	let at = fromLocal(shiftedStart(span.from, grain, 0, clock), clock.offsetAt);
-	while (at < span.to) {
-		labels.push(bucketLabel(Math.max(at, span.from), grain, clock.calendar, clock.offsetAt));
-		at = fromLocal(shiftedStart(at, grain, 1, clock), clock.offsetAt);
+	for (let at = bucketStart(span.from, grain, input.calendar); at < span.to; ) {
+		labels.push(bucketLabel(Math.max(at, span.from), grain, input.calendar));
+		at = nextBucketStart(at, grain, input.calendar);
 	}
 	return labels;
 }
@@ -56,7 +54,7 @@ export function comparisonQuery(
 ): { query: WireQuery; range: { from: string; to: string } } | undefined {
 	const time = input.query.time;
 	if (time?.compare === undefined) return undefined;
-	const span = comparisonSpan(time, querySpan(input, time), input.clock);
+	const span = comparisonSpan(time, querySpan(input, time), input.calendar);
 	const range = { from: formatTextTime(span.from), to: formatTextTime(span.to) };
 	const { compare: _compare, ...rest } = time;
 	const { limit: _limit, other: _other, ...query } = input.query;

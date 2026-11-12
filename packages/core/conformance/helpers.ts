@@ -1,4 +1,13 @@
-import type { BoundFilter, Cell, LockEntry, Principal, WireQuery } from "../src/index";
+import type {
+	BoundFilter,
+	Calendar,
+	Cell,
+	LockEntry,
+	Model,
+	Principal,
+	WireQuery,
+} from "../src/index";
+import type { DataRow } from "../src/oracle/index";
 
 /**
  * The conformance set: queries over `DERIVE_ROWS` with answers computed by hand, not by
@@ -10,6 +19,12 @@ export type ConformanceCase = {
 	query: WireQuery;
 	principal?: Principal;
 	locks?: readonly LockEntry<BoundFilter>[];
+	/** The request's calendar; UTC with Monday weeks when absent. */
+	calendar?: Calendar;
+	/** The request's now, as text time; 2026-11-11T00:00:00Z when absent. */
+	now?: string;
+	/** Another fixture than Derive's model and rows. */
+	fixture?: { model: Model; data: Readonly<Record<string, readonly DataRow[]>> };
 	expect:
 		| {
 				rows: Cell[][];

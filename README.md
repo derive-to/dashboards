@@ -40,6 +40,10 @@ Strongest first. [AGENTS.md](AGENTS.md) has the rules.
    of values, or on generated inputs.
 4. **Example tests**: one case per validation rule.
 
+Dates and time zones use TC39 Temporal with the IANA zone database: buckets, ranges and
+comparisons are checked in nine zones chosen for their daylight-saving and offset quirks, and
+on hand-worked New York clock-change days.
+
 Case-insensitive text uses Unicode 16 simple case folding, generated from the Unicode data
 in `data/unicode/` and checked in CI.
 

@@ -1,13 +1,15 @@
 import { resolveDimension } from "../model/member";
 import type { DimensionDef, TimeStorage } from "../model/types";
+import type { Calendar } from "../query/types";
 import { bucketLabel } from "../time/bucket";
 import {
-	MICROS_PER_DAY,
 	MICROS_PER_SECOND,
 	type Micros,
 	parseDate,
+	parseNaiveTime,
 	parseTextTime,
 } from "../time/instant";
+import { resolveNaive, startOfDate } from "../time/zone";
 import type { Primitive } from "../types/primitives";
 import { OracleError, type OracleInput, type SourceRow } from "./data";
 
@@ -19,28 +21,28 @@ function epochValue(storage: "epoch_ms" | "epoch_s", raw: Primitive): Micros | n
 function textValue(
 	storage: Exclude<TimeStorage, "epoch_ms" | "epoch_s">,
 	raw: string,
+	calendar: Calendar,
 ): Micros | null {
 	if (storage === "date") {
-		const days = parseDate(raw);
-		return days === undefined ? null : days * MICROS_PER_DAY;
+		const date = parseDate(raw);
+		return date === undefined ? null : startOfDate(date, calendar.timezone);
 	}
 	if (typeof storage === "object" && "timestamp" in storage) {
-		throw new OracleError(
-			"TIME_STORAGE_UNSUPPORTED",
-			"Naive timestamps need zone rules the oracle does not have yet.",
-		);
+		const naive = parseNaiveTime(raw);
+		return naive === undefined ? null : resolveNaive(naive, storage.timestamp);
 	}
 	return parseTextTime(raw) ?? null;
 }
 
 /**
- * The instant a stored time value means, by its declared storage. A value that does not
- * parse is null: it is excluded and counted, never guessed.
+ * The instant a stored time value means, by its declared storage. A date is its first instant
+ * in the request's zone, so it buckets as its own date in any zone. A value that does not parse,
+ * or a naive time its column's rule excludes, is null: excluded and counted, never guessed.
  */
-export function timeValue(storage: TimeStorage, raw: Primitive): Micros | null {
+export function timeValue(storage: TimeStorage, raw: Primitive, calendar: Calendar): Micros | null {
 	if (raw === null) return null;
 	if (storage === "epoch_ms" || storage === "epoch_s") return epochValue(storage, raw);
-	return typeof raw === "string" ? textValue(storage, raw) : null;
+	return typeof raw === "string" ? textValue(storage, raw, calendar) : null;
 }
 
 /** The query's time dimension: an own time dimension of the fact source, or refused. */
@@ -54,6 +56,9 @@ function queryTime(input: OracleInput): Extract<DimensionDef, { kind: "time" }> 
 			`"${time.dimension}" is not a time dimension of the fact.`,
 		);
 	}
+	if (resolved.dimension.storage === "date" && time.grain === "hour") {
+		throw new OracleError("GRAIN_INVALID", "A date has no hours; use day or longer.");
+	}
 	return resolved.dimension;
 }
 
@@ -61,7 +66,7 @@ function queryTime(input: OracleInput): Extract<DimensionDef, { kind: "time" }> 
 export function rowInstant(input: OracleInput, row: SourceRow): Micros | null {
 	const dimension = queryTime(input);
 	if (dimension === undefined) return null;
-	return timeValue(dimension.storage, row.data[dimension.column] ?? null);
+	return timeValue(dimension.storage, row.data[dimension.column] ?? null, input.calendar);
 }
 
 /** The bucket label of a fact row under the query's grain, or null without one. */
@@ -69,5 +74,5 @@ export function bucketOf(input: OracleInput, row: SourceRow): Primitive {
 	const grain = input.query.time?.grain;
 	const instant = rowInstant(input, row);
 	if (grain === undefined || instant === null) return null;
-	return bucketLabel(instant, grain, input.clock.calendar, input.clock.offsetAt);
+	return bucketLabel(instant, grain, input.calendar);
 }

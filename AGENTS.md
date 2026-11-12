@@ -7,9 +7,15 @@ right. These rules are enforced by CI; this file says what they are and why.
 
 - **Small files.** A source file stays at or under 250 lines. Split by responsibility.
 - **Small functions.** At most 50 lines, 4 parameters, 3 levels of nesting, complexity 10.
-- **Pure core.** `packages/core` has no I/O, no clock, no randomness, no dependencies, no
-  module-level mutable state and no classes other than errors. Anything that varies is an
-  argument. `pnpm lint:purity` checks this.
+- **Pure core.** `packages/core` has no I/O, no clock, no randomness, no module-level
+  mutable state and no classes other than errors. Anything that varies is an argument.
+  `pnpm lint:purity` checks this.
+- **Standard libraries, not our own.** Use the industry-standard library for anything that
+  has one: dates and zones are TC39 Temporal (`temporal-polyfill`), decimals are `big.js`,
+  canonical JSON is RFC 8785 (`canonicalize`), input checking is Zod. Each is imported from
+  exactly one file that owns it (listed in `scripts/check-purity.mjs`); everything else
+  imports that file. Write it ourselves only when no standard exists (Unicode case folding,
+  generated from Unicode's own data) or when it is the product's own rule (access, filters).
 - **Functions return values.** A check returns the list of issues it found. It does not push
   into a list it was handed.
 - **No `any`, no non-null `!`, no `@ts-ignore`.** A cast needs a reason next to it.

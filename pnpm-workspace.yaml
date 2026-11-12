@@ -2,6 +2,11 @@ packages:
   - packages/*
 
 catalog:
+  big.js: ^7.0.1
+  '@types/big.js': ^7.0.0
+  canonicalize: ^5.1.0
+  temporal-polyfill: ^1.0.8
+  zod: ^4.6.7
   '@arethetypeswrong/cli': ^0.18.5
   '@changesets/cli': ^3.0.3
   esbuild: ^0.28.2

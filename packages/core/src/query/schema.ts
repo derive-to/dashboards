@@ -1,0 +1,139 @@
+import { z } from "zod";
+import { parseDate, parseTextTime } from "../time/instant";
+import { isZone } from "../time/temporal";
+import type { Issue } from "../types/primitives";
+import { NEGATIVE_OPS, NULL_OPS, POSITIVE_OPS, type WireFilter } from "./filter";
+import type { FormulaNode, WireQuery } from "./types";
+
+/**
+ * The schema every query from outside is checked against before anything reads it. Unknown
+ * keys are refused, so a typo is an error rather than a silently ignored option.
+ */
+const name = z.string().min(1).max(200);
+const primitive = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+const op = z.enum([...POSITIVE_OPS, ...NEGATIVE_OPS, ...NULL_OPS]);
+const viewerRef = z.union([
+	z.literal("id"),
+	z.literal("roles"),
+	z.templateLiteral(["attributes.", name]),
+]);
+
+const leaf = z.union([
+	z.strictObject({ member: name, op, values: z.array(primitive).max(1000).readonly() }),
+	z.strictObject({ member: name, op, viewer: viewerRef }),
+	z.strictObject({ member: name, op, variable: name }),
+]);
+
+const filter: z.ZodType<WireFilter> = z.lazy(() =>
+	z.union([
+		z.strictObject({ all: z.array(filter).max(100).readonly() }),
+		z.strictObject({ any: z.array(filter).max(100).readonly() }),
+		z.strictObject({ not: filter }),
+		leaf,
+		z.strictObject({ some: z.strictObject({ join: name, where: filter }) }),
+		z.strictObject({ none: z.strictObject({ join: name, where: filter }) }),
+	]),
+);
+
+const measureAlias = z.templateLiteral(["m", z.number().int().nonnegative()]);
+const dimensionAlias = z.templateLiteral(["d", z.number().int().nonnegative()]);
+const calcAlias = z.templateLiteral(["c", z.number().int().nonnegative()]);
+
+const formula: z.ZodType<FormulaNode> = z.lazy(() =>
+	z.union([
+		z.strictObject({ ref: z.union([measureAlias, calcAlias]) }),
+		z.strictObject({ lit: z.number() }),
+		z.strictObject({
+			op: z.enum(["+", "-", "*", "/"]),
+			args: z.tuple([formula, formula]).readonly(),
+		}),
+	]),
+);
+
+const grain = z.enum(["hour", "day", "week", "month", "quarter", "year"]);
+const rangeEnd = z
+	.string()
+	.refine((text) => parseDate(text) !== undefined || parseTextTime(text) !== undefined, {
+		message: "A range end is a date (2026-03-01) or a time with its offset (2026-03-01T09:00:00Z).",
+	});
+const range = z.union([
+	z.strictObject({
+		last: z.number().int().min(1).max(1000),
+		unit: grain,
+		includeCurrent: z.boolean(),
+	}),
+	z.strictObject({ from: rangeEnd, to: rangeEnd }),
+]);
+
+export const wireQuerySchema = z.strictObject({
+	kind: z.literal("aggregate"),
+	source: name,
+	measures: z
+		.array(
+			z.strictObject({
+				as: measureAlias,
+				measure: name,
+				filter: filter.exactOptional(),
+				label: name.exactOptional(),
+			}),
+		)
+		.min(1)
+		.max(20)
+		.readonly(),
+	dimensions: z
+		.array(z.strictObject({ as: dimensionAlias, member: name }))
+		.max(10)
+		.readonly()
+		.exactOptional(),
+	time: z
+		.strictObject({
+			dimension: name,
+			grain: grain.exactOptional(),
+			range,
+			compare: z.enum(["previous_period", "previous_year"]).exactOptional(),
+		})
+		.exactOptional(),
+	filters: filter.exactOptional(),
+	calc: z
+		.array(
+			z.strictObject({
+				as: calcAlias,
+				formula,
+				format: z.enum(["number", "percent", "currency", "duration"]).exactOptional(),
+			}),
+		)
+		.max(20)
+		.readonly()
+		.exactOptional(),
+	order: z
+		.array(
+			z.strictObject({
+				by: z.union([measureAlias, calcAlias, dimensionAlias]),
+				dir: z.enum(["asc", "desc"]),
+			}),
+		)
+		.max(10)
+		.readonly()
+		.exactOptional(),
+	limit: z.number().int().min(0).max(10_000).exactOptional(),
+	other: z.boolean().exactOptional(),
+	total: z.boolean().exactOptional(),
+	fill: z.enum(["zero", "none"]).exactOptional(),
+	timezone: z.string().refine(isZone, { message: "Not a known time zone." }).exactOptional(),
+}) satisfies z.ZodType<WireQuery>;
+
+export type ParsedQuery = { ok: true; query: WireQuery } | { ok: false; issues: Issue[] };
+
+/** Checks an untrusted query. Every problem is reported, with the path to it. */
+export function parseWireQuery(input: unknown): ParsedQuery {
+	const result = wireQuerySchema.safeParse(input);
+	if (result.success) return { ok: true, query: result.data };
+	return {
+		ok: false,
+		issues: result.error.issues.map((problem) => ({
+			code: "QUERY_INVALID",
+			message: problem.message,
+			path: problem.path.map((key) => (typeof key === "number" ? key : String(key))),
+		})),
+	};
+}

@@ -1,3 +1,4 @@
+import { isZone } from "../../time/temporal";
 import type { Issue } from "../../types/primitives";
 import type { DimensionDef, Expr, MeasureDef, Model, Numeric, SourceDef } from "../types";
 import { exprIssues, linearTerms } from "./expr";
@@ -44,6 +45,18 @@ function collationIssues(collation: unknown, path: Path): Issue[] {
 	return when(!ok, "COLLATION_MISSING", path, 'A string dimension must declare "binary" or "ci".');
 }
 
+function timeIssues(dim: Extract<DimensionDef, { kind: "time" }>, path: Path): Issue[] {
+	const storage = dim.storage;
+	if (typeof storage !== "object" || !("timestamp" in storage)) return [];
+	const zone = storage.timestamp.zone;
+	return when(
+		!isZone(zone),
+		"ZONE_UNKNOWN",
+		[...path, "storage", "timestamp", "zone"],
+		`"${zone}" is not a known time zone.`,
+	);
+}
+
 export function dimensionIssues(source: SourceDef, dim: DimensionDef, path: Path): Issue[] {
 	switch (dim.kind) {
 		case "string":
@@ -54,9 +67,10 @@ export function dimensionIssues(source: SourceDef, dim: DimensionDef, path: Path
 			return bucketIssues(dim, path);
 		case "expr":
 			return exprIssues(source, dim.expr, [...path, "expr"]);
+		case "time":
+			return timeIssues(dim, path);
 		case "number":
 		case "boolean":
-		case "time":
 			return [];
 	}
 }
