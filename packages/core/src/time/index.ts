@@ -1,5 +1,5 @@
-export { bucketLabel, bucketStart, nextBucketStart, shiftBucket } from "./bucket";
-export { comparisonSpan, shiftInstant } from "./compare";
+export { bucketLabel, bucketLabels, bucketStart, nextBucketStart, shiftBucket } from "./bucket";
+export { comparisonQuery, comparisonSpan, shiftInstant } from "./compare";
 export {
 	formatTextTime,
 	MICROS_PER_DAY,

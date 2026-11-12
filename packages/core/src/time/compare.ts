@@ -1,6 +1,6 @@
 import type { Calendar, Grain, WireQuery } from "../query/types";
 import { bucketStart, nextBucketStart } from "./bucket";
-import { MICROS_PER_HOUR, type Micros } from "./instant";
+import { formatTextTime, MICROS_PER_HOUR, type Micros } from "./instant";
 import type { Span } from "./range";
 import { microsOf, zonedAt } from "./temporal";
 
@@ -47,4 +47,22 @@ export function comparisonSpan(time: Time, span: Span, calendar: Calendar): Span
 	if (time.grain !== undefined)
 		return shift(time.grain, bucketsSpanned(span, time.grain, calendar));
 	return { from: span.from - (span.to - span.from), to: span.from };
+}
+
+/**
+ * The query that reads the comparison span: the same shape over that span, with no limit,
+ * no Other and no comparison of its own.
+ */
+export function comparisonQuery(
+	query: WireQuery,
+	span: Span,
+	calendar: Calendar,
+): { query: WireQuery; range: { from: string; to: string } } | undefined {
+	const time = query.time;
+	if (time?.compare === undefined) return undefined;
+	const shifted = comparisonSpan(time, span, calendar);
+	const range = { from: formatTextTime(shifted.from), to: formatTextTime(shifted.to) };
+	const { compare: _compare, ...rest } = time;
+	const { limit: _limit, other: _other, ...base } = query;
+	return { query: { ...base, time: { ...rest, range } }, range };
 }

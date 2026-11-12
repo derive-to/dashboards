@@ -1,9 +1,5 @@
-import type { Primitive } from "../types/primitives";
+import { compareKeys, type Group, type Key } from "../result/order";
 import { canonical } from "../value/canonical";
-import { compare } from "./filter";
-
-export type Key = readonly Primitive[];
-export type Group<Out> = { key: Key; value: Out };
 
 export type LevelOptions<Out> = {
 	/** Keep the top `limit` groups; the rest go to Other. No limit keeps every group. */
@@ -19,20 +15,6 @@ export type Levels<Out> = {
 	/** The aggregate over every row. */
 	total: Out;
 };
-
-/** Key order: each part by value, null last, then the next part. */
-export function compareKeys(a: Key, b: Key): number {
-	for (const [i, left] of a.entries()) {
-		const right = b[i] ?? null;
-		if (left === null || right === null) {
-			if (left !== right) return left === null ? 1 : -1;
-			continue;
-		}
-		const c = compare(left, right) ?? 0;
-		if (c !== 0) return c;
-	}
-	return a.length - b.length;
-}
 
 /** Groups rows by key. Keys match null-safely: two null parts are the same group. */
 function groupRows<Row>(

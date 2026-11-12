@@ -82,3 +82,17 @@ export function bucketLabel(instant: Micros, grain: Grain, calendar: Calendar): 
 	if (grain === "hour") return formatTextTime(start);
 	return zonedAt(start, calendar.timezone).toPlainDate().toString();
 }
+
+/** Every bucket label a span touches, in order, including a partial first bucket. */
+export function bucketLabels(
+	span: { from: Micros; to: Micros },
+	grain: Grain,
+	calendar: Calendar,
+): string[] {
+	const labels: string[] = [];
+	for (let at = bucketStart(span.from, grain, calendar); at < span.to; ) {
+		labels.push(bucketLabel(Math.max(at, span.from), grain, calendar));
+		at = nextBucketStart(at, grain, calendar);
+	}
+	return labels;
+}

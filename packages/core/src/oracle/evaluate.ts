@@ -1,10 +1,10 @@
 import type { Cell } from "../query/types";
+import { comparator, compareKeys, type Group, type Key } from "../result/order";
 import { canonical } from "../value/canonical";
 import { type OracleInput, type SourceRow, sourceOf } from "./data";
 import { factRows } from "./facts";
 import { groupLabels, groupValue } from "./groups";
-import { compareKeys, type Group, type Key, levels } from "./levels";
-import { comparator } from "./order";
+import { levels } from "./levels";
 import { comparisonQuery, fillBuckets } from "./time-axis";
 import { bucketOf } from "./time-value";
 import { type ValueCtx, valueCells } from "./values";

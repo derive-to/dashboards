@@ -1,30 +1,11 @@
 import type { Op } from "../query/filter";
 import type { Primitive } from "../types/primitives";
 import { fold } from "../value/casefold";
+import { compareValues } from "../value/compare";
 import { type Logic, leaf } from "./logic";
 
 /** How text is compared. `binary` is code-point equality and order. `ci` folds case first. */
 export type Collation = "binary" | "ci";
-
-function codePoints(text: string): number[] {
-	return Array.from(text, (char) => char.codePointAt(0) ?? 0);
-}
-
-/** Code-point order, which is not the order of JavaScript's `<` on strings. */
-function compareText(a: string, b: string): number {
-	const [x, y] = [codePoints(a), codePoints(b)];
-	const at = x.findIndex((point, i) => point !== y[i]);
-	if (at === -1) return x.length - y.length;
-	return at >= y.length ? 1 : (x[at] ?? 0) - (y[at] ?? 0);
-}
-
-/** Negative, zero or positive; undefined when the two values cannot be compared. */
-export function compare(a: Primitive, b: Primitive): number | undefined {
-	if (typeof a === "string" && typeof b === "string") return compareText(a, b);
-	if (typeof a === "number" && typeof b === "number") return a - b;
-	if (typeof a === "boolean" && typeof b === "boolean") return Number(a) - Number(b);
-	return undefined;
-}
 
 /** The oracle's instance: plain JavaScript values. */
 const VALUES: Logic<boolean, Primitive> = {
@@ -34,8 +15,8 @@ const VALUES: Logic<boolean, Primitive> = {
 	or: (a, b) => a || b,
 	not: (a) => !a,
 	isNull: (v) => v === null,
-	eq: (a, b) => compare(a, b) === 0,
-	lt: (a, b) => (compare(a, b) ?? 0) < 0,
+	eq: (a, b) => compareValues(a, b) === 0,
+	lt: (a, b) => (compareValues(a, b) ?? 0) < 0,
 	contains: (text, part) =>
 		typeof text === "string" && typeof part === "string" && text.includes(part),
 	startsWith: (text, part) =>

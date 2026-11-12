@@ -1,12 +1,11 @@
 import type { Cell, WireQuery } from "../query/types";
-import { bucketLabel, bucketStart, nextBucketStart } from "../time/bucket";
-import { comparisonSpan } from "../time/compare";
-import { formatTextTime } from "../time/instant";
+import { zeroValues } from "../result/zero";
+import { bucketLabels } from "../time/bucket";
+import { comparisonQuery as compareQuery } from "../time/compare";
 import { resolveRange, type Span } from "../time/range";
 import type { Primitive } from "../types/primitives";
 import { canonical } from "../value/canonical";
 import { OracleError, type OracleInput } from "./data";
-import { zeroValues } from "./zero";
 
 type Group = { key: readonly Primitive[]; value: Cell[] };
 type Time = NonNullable<WireQuery["time"]>;
@@ -15,16 +14,6 @@ function querySpan(input: OracleInput, time: Time): Span {
 	const span = resolveRange(time.range, input.now, input.calendar);
 	if (span === undefined) throw new OracleError("RANGE_INVALID", "The date range is not valid.");
 	return span;
-}
-
-/** Every bucket label a span touches, in order, including a partial first bucket. */
-function bucketLabels(input: OracleInput, span: Span, grain: NonNullable<Time["grain"]>): string[] {
-	const labels: string[] = [];
-	for (let at = bucketStart(span.from, grain, input.calendar); at < span.to; ) {
-		labels.push(bucketLabel(Math.max(at, span.from), grain, input.calendar));
-		at = nextBucketStart(at, grain, input.calendar);
-	}
-	return labels;
 }
 
 /**
@@ -39,8 +28,8 @@ export function fillBuckets(
 	const time = input.query.time;
 	if (input.query.fill !== "zero" || time?.grain === undefined) return [...groups];
 	const byId = new Map(groups.map((g) => [canonical(g.key), g]));
-	const zero = zeroValues(input);
-	return bucketLabels(input, querySpan(input, time), time.grain).flatMap((label) =>
+	const zero = zeroValues(input.model, input.query);
+	return bucketLabels(querySpan(input, time), time.grain, input.calendar).flatMap((label) =>
 		ranked.map((dims) => {
 			const key: Primitive[] = [label, ...dims];
 			return byId.get(canonical(key)) ?? { key, value: zero };
@@ -48,15 +37,11 @@ export function fillBuckets(
 	);
 }
 
-/** The query that reads the comparison span: same shape, no limit, no comparison of its own. */
+/** The query that reads the comparison span, when the query compares. */
 export function comparisonQuery(
 	input: OracleInput,
 ): { query: WireQuery; range: { from: string; to: string } } | undefined {
 	const time = input.query.time;
 	if (time?.compare === undefined) return undefined;
-	const span = comparisonSpan(time, querySpan(input, time), input.calendar);
-	const range = { from: formatTextTime(span.from), to: formatTextTime(span.to) };
-	const { compare: _compare, ...rest } = time;
-	const { limit: _limit, other: _other, ...query } = input.query;
-	return { query: { ...query, time: { ...rest, range } }, range };
+	return compareQuery(input.query, querySpan(input, time), input.calendar);
 }

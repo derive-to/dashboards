@@ -1,6 +1,24 @@
 import type { Cell, WireQuery } from "../query/types";
+import type { Primitive } from "../types/primitives";
+import { compareValues } from "../value/compare";
 import { compareCells } from "./calc";
-import { compareKeys, type Group } from "./levels";
+
+export type Key = readonly Primitive[];
+export type Group<Out> = { key: Key; value: Out };
+
+/** Key order: each part by value, null last, then the next part. */
+export function compareKeys(a: Key, b: Key): number {
+	for (const [i, left] of a.entries()) {
+		const right = b[i] ?? null;
+		if (left === null || right === null) {
+			if (left !== right) return left === null ? 1 : -1;
+			continue;
+		}
+		const c = compareValues(left, right) ?? 0;
+		if (c !== 0) return c;
+	}
+	return a.length - b.length;
+}
 
 type Entry = NonNullable<WireQuery["order"]>[number];
 type Row = Group<Cell[]>;

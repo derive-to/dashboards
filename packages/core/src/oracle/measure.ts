@@ -3,11 +3,11 @@ import { sumLinear } from "../exact/sum";
 import type { MeasureDef, Numeric, SourceDef } from "../model/types";
 import { exprLinearTerms } from "../model/validate/expr";
 import type { Cell } from "../query/types";
+import { cellOf, divide, exactNum, numOf } from "../result/number";
 import type { Primitive } from "../types/primitives";
 import { canonical } from "../value/canonical";
 import type { OracleInput, SourceRow } from "./data";
 import { evalExpr } from "./expr";
-import { cellOf, divide, exactNum, numOf } from "./number";
 
 type Ctx = { input: OracleInput; source: SourceDef };
 type OfMeasure = Exclude<MeasureDef, { kind: "ratio" | "count" }>;

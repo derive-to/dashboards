@@ -2,7 +2,7 @@ import { resolveMeasure } from "../model/member";
 import type { MeasureDef, SourceDef } from "../model/types";
 import type { BoundFilter, WireFilter } from "../query/filter";
 import type { Cell } from "../query/types";
-import { calcCell } from "./calc";
+import { calcCell } from "../result/calc";
 import { OracleError, type OracleInput, type SourceRow } from "./data";
 import { measureCell } from "./measure";
 import { readerFor } from "./members";

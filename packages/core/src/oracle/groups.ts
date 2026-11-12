@@ -1,8 +1,8 @@
 import type { Primitive } from "../types/primitives";
 import { canonical } from "../value/canonical";
 import { fold } from "../value/casefold";
+import { compareValues } from "../value/compare";
 import type { OracleInput, SourceRow } from "./data";
-import { compare } from "./filter";
 import { collationOf, memberValue } from "./members";
 
 /** A dimension's value as a group key: folded for a case-insensitive one, so "EN" and "en" are one group. */
@@ -16,7 +16,7 @@ export function groupValue(input: OracleInput, row: SourceRow, member: string): 
 function least(a: Primitive, b: Primitive): Primitive {
 	if (a === null) return b;
 	if (b === null) return a;
-	return (compare(a, b) ?? 0) <= 0 ? a : b;
+	return (compareValues(a, b) ?? 0) <= 0 ? a : b;
 }
 
 /**
