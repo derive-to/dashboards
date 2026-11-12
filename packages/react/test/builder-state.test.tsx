@@ -43,16 +43,18 @@ describe("the builder's state", () => {
 		expect([state.title, state.kind]).toEqual(["Weekly tasks", "bar"]);
 	});
 
-	it("lets one group keep Other: a later group starts without, and Other moves when asked", () => {
+	it("keeps Other on one group: the newest, which splits the others, unless moved", () => {
 		let state = b.addGroup(META, start(), "task.status");
 		state = b.addGroup(META, state, "task.assignee.name");
-		expect(state.query?.dimensions?.map((d) => d.other)).toEqual([true, false]);
-		state = b.cutGroup(META, state, "name", { other: true });
 		expect(state.query?.dimensions?.map((d) => d.other)).toEqual([false, true]);
+		expect(state.query?.total).toBe(true);
+		state = b.cutGroup(META, state, "status", { other: true });
+		expect(state.query?.dimensions?.map((d) => d.other)).toEqual([true, false]);
 	});
 
 	it("offers only the calculations that fit, and a change brings its comparison", () => {
 		expect(b.presetsFor(start().query)).toEqual(["share", "change", "difference"]);
+		expect(b.presetsFor(b.addCalc(META, start(), "share").query)).toEqual(["change", "difference"]);
 		const weekly = b.setTime(META, start(), { grain: "week" });
 		expect(b.presetsFor(weekly.query)).toEqual(["share", "bucketShare"]);
 		expect(b.addCalc(META, weekly, "change")).toBe(weekly);
@@ -60,7 +62,7 @@ describe("the builder's state", () => {
 		expect(changed.query?.time?.compare).toBe("previous_period");
 		expect(changed.query?.calc?.[0]).toMatchObject({
 			id: "change",
-			label: "Change",
+			label: "Change in tasks",
 			format: "percent",
 		});
 	});

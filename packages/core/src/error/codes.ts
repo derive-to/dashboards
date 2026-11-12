@@ -152,6 +152,7 @@ export const BASE_ERROR_CODES = defineErrorCodes({
 	PLUGIN_REQUIRED: "This dashboard uses a plugin that is not installed on this server.",
 	QUERY_TIMEOUT: "The query ran past its deadline.",
 	RETRYABLE: "The request could not complete. Try again.",
+	INTERNAL: "Something went wrong on the server. Its cause is in the host's logs.",
 });
 
 export type ModelIssueCode = keyof typeof MODEL_ISSUES;

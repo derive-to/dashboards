@@ -65,6 +65,18 @@ export type Messages = {
 	formats: Record<"number" | "percent" | "currency" | "duration", string>;
 	name: string;
 	showsAs: string;
+	/** Another source's measures, which start a new widget when picked. */
+	startsNew: string;
+	pickerHint: string;
+	searchValues: string;
+	moreRows: (n: number) => string;
+	options: string;
+	copyJson: string;
+	copied: string;
+	/** A formula ref that reads another row, in words: "Tasks (all rows)". */
+	refOf: Record<"total" | "bucket" | "previous", string>;
+	/** Under the chart kinds: which dashboard filters the widget will follow. */
+	followsFilters: (labels: readonly string[]) => string;
 	/** The grip that reorders a group. */
 	reorder: string;
 };
@@ -107,7 +119,7 @@ export const ENGLISH: Messages = {
 	noGroups: "Nothing yet. Add a field to split it.",
 	noFilters: "Every row you can see.",
 	noCalculations: "Share, change or difference.",
-	allTime: "One total",
+	allTime: "No breakdown",
 	grains: {
 		hour: "hour",
 		day: "day",
@@ -140,6 +152,18 @@ export const ENGLISH: Messages = {
 	formats: { number: "Number", percent: "%", currency: "Money", duration: "Duration" },
 	name: "Name",
 	showsAs: "Shows as",
+	startsNew: "starts a new widget",
+	pickerHint: "↑↓ to move · Enter to add · Esc to close",
+	searchValues: "Search values",
+	moreRows: (n) => `${n} more`,
+	options: "Options",
+	copyJson: "Copy as JSON",
+	copied: "Copied",
+	refOf: { total: "all rows", bucket: "its period", previous: "previous period" },
+	followsFilters: (labels) =>
+		labels.length === 0
+			? "On the dashboard: no dashboard filter applies to it."
+			: `On the dashboard: follows its ${labels.join(", ")} ${labels.length === 1 ? "filter" : "filters"}.`,
 	reorder: "Drag, or use the arrow keys, to reorder",
 };
 

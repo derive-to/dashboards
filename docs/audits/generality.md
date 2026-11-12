@@ -8,8 +8,8 @@ and what closed them. Newest first in each section.
 
 | Limit | Question | Why it is open | Close it by |
 | --- | --- | --- | --- |
-| 2026-11-12 | `of: "total"` meant the bucket's total under a grain, so a share of the whole range per bucket could not be said, and a reader could miss the switch. | `total` is always the range; `bucket` is the group's time bucket. `shareOf(ref, "bucket")` writes the bucket share. |
-| 2026-11-12 | The React components' words were English and fixed ("Other", "Total", "None", "Loading", range presets and more). | One `messages` option on the provider covers every word; `ENGLISH` is the default. |
+| The builder's time choices are fixed: one total, day, week or month; last 7, 30 or 90 days or this year. No hour, quarter, year or custom range. | 1, 6 | The common cases first. | Grains from the time field's own list; a custom range in the same row. |
+| The builder's presets read the first measure only, and there is no free formula ("(A + B) ÷ C"), though the query takes any formula. | 1 | The presets came first. | A formula row that writes any formula over the query's entries, presets included. |
 | `of: "previous"` needs a query without a grain, so a per-bucket change (week over week on a line) cannot be said. | 1 | The comparison pass has its own buckets; pairing bucket to bucket is not built. | A previous ref per bucket, pairing each bucket with the one a period back. |
 | Comparisons are two names, `previous_period` and `previous_year`. | 1, 6 | Covers the common cases. | An offset form (`{ shift: n, unit }`) with the two names as presets. |
 | Formulas have `+ - * / abs` only: no min, max, conditional or default-for-null. | 1 | No caller yet. | Add operators as the editor needs them, each with a hand-worked case. |
@@ -20,6 +20,10 @@ and what closed them. Newest first in each section.
 
 | Date | Limit | Fix |
 | --- | --- | --- |
+| 2026-11-13 | The builder's chart kinds were a fixed list, so a host's own renderer could not be picked. | The builder offers every registered renderer, the usual four first. |
+| 2026-11-13 | The library's tables could only be created by its own `migrate`, outside the host's migrations. | `generate` writes Drizzle (Postgres or SQLite), SQL or Kysely for the host's own tool; `migrate` stays for hosts without one. |
+| 2026-11-12 | `of: "total"` meant the bucket's total under a grain, so a share of the whole range per bucket could not be said, and a reader could miss the switch. | `total` is always the range; `bucket` is the group's time bucket. `shareOf(ref, "bucket")` writes the bucket share. |
+| 2026-11-12 | The React components' words were English and fixed ("Other", "Total", "None", "Loading", range presets and more). | One `messages` option on the provider covers every word; `ENGLISH` is the default. |
 | 2026-11-12 | A calc's `format` was accepted and ignored, and its column was labelled by its alias ("c1"). | Calc columns carry `format`, `label` and a currency's shared unit; React formats percent and duration. |
 | 2026-11-12 | A dimension's limit narrowed totals and `total` refs to the kept values, so a segment's Other read a share of itself. | Totals and `total` refs read the uncut query; a law checks that a cut never changes a kept group's values or the totals. |
 | 2026-11-12 | Calc functions were a closed list (`fn: "share" \| "change"`). | Formula refs read the total or previous row (`{ ref, of }`) plus `abs`. `shareOf` and `changeOf` are presets that write ordinary formulas. |

@@ -1,5 +1,5 @@
-import { type Doc, emptyDoc } from "@derive-dashboards/core";
-import { beforeAll, describe, expect, it } from "vitest";
+import { createDashEndpoint, type Doc, emptyDoc } from "@derive-dashboards/core";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { deriveDashboards, migrate } from "../src/index";
 import { tenantHash } from "../src/store/tenant";
 import { call, db, doc, fixtureOptions } from "./fixture";
@@ -130,5 +130,32 @@ describe("dashboards from the store", () => {
 		expect(() => deriveDashboards(options)).toThrow(
 			'The dashboard "bad" is not a valid document: meta.title',
 		);
+	});
+
+	it("refuses to start when the model reads a connection that has no source", () => {
+		const { options } = fixtureOptions();
+		expect(() => deriveDashboards({ ...options, sources: {} })).toThrow(
+			'The model reads "main", which `sources` does not have.',
+		);
+	});
+
+	it("answers an unexpected error as 500 INTERNAL, and hands it to onError", async () => {
+		const onError = vi.fn<(error: unknown, request: Request) => void>();
+		const broken = createDashEndpoint("/broken", {
+			method: "GET",
+			access: { kind: "signed_in" },
+			parse: () => ({}),
+			handler: () => {
+				throw new Error("a host bug");
+			},
+		});
+		const plugin = { id: "broken", version: "1", endpoints: { broken } };
+		const options = { ...fixtureOptions().options, plugins: [plugin], onError };
+		const response = await call("/broken", "member", undefined, {
+			handler: deriveDashboards(options).handler,
+		});
+		expect(response.status).toBe(500);
+		expect(response.body).toMatchObject({ error: { code: "INTERNAL" } });
+		expect(onError.mock.calls[0]?.[0]).toEqual(new Error("a host bug"));
 	});
 });

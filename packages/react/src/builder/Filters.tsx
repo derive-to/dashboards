@@ -33,14 +33,42 @@ function ValueChips(props: {
 	);
 }
 
+/** A field's values to pick from: the ones this viewer can see, narrowed as they type. */
+function ValuePicker(props: {
+	member: string;
+	chosen: readonly Primitive[];
+	onToggle: (value: Primitive) => void;
+}) {
+	const { client, messages } = useDashboards();
+	const [search, setSearch] = useState("");
+	const values = useSWR(["dd-member-values", props.member, search], () =>
+		client.memberValues({ member: props.member, limit: 50, ...(search === "" ? {} : { search }) }),
+	);
+	return (
+		<>
+			<input
+				className="dd-search"
+				type="search"
+				placeholder={messages.searchValues}
+				value={search}
+				onChange={(event) => {
+					setSearch(event.target.value);
+				}}
+			/>
+			<ValueChips
+				values={values.data?.values ?? []}
+				chosen={props.chosen}
+				onToggle={props.onToggle}
+			/>
+		</>
+	);
+}
+
 /** A new filter: is or is not, and values from what this viewer can see of the field. */
 function FilterEditor({ b, member, onDone }: EditorProps) {
-	const { client, messages } = useDashboards();
+	const { messages } = useDashboards();
 	const [chosen, setChosen] = useState<readonly Primitive[]>([]);
 	const [negate, setNegate] = useState(false);
-	const values = useSWR(["dd-member-values", member], () =>
-		client.memberValues({ member, limit: 50 }),
-	);
 	const toggle = (v: Primitive) => {
 		setChosen((c) => (c.includes(v) ? c.filter((x) => x !== v) : [...c, v]));
 	};
@@ -67,7 +95,7 @@ function FilterEditor({ b, member, onDone }: EditorProps) {
 					}}
 				/>
 			</div>
-			<ValueChips values={values.data?.values ?? []} chosen={chosen} onToggle={toggle} />
+			<ValuePicker member={member} chosen={chosen} onToggle={toggle} />
 			<div className="dd-row">
 				<button type="button" className="dd-button" onClick={onDone}>
 					{messages.cancel}

@@ -1,4 +1,3 @@
-import type { Grain, RelativeRange } from "@derive-dashboards/core";
 import { type ReactNode, useState } from "react";
 import { useDashboards } from "../context";
 import { measureOptions } from "./options";
@@ -74,6 +73,9 @@ export function MeasureSection({ b }: SectionProps) {
 	const { messages } = useDashboards();
 	const [adding, setAdding] = useState(false);
 	const query = b.state.query;
+	const close = () => {
+		setAdding(false);
+	};
 	const add =
 		query === undefined
 			? {}
@@ -88,6 +90,7 @@ export function MeasureSection({ b }: SectionProps) {
 				<Entry
 					key={m.id}
 					label={b.labelOf(m.measure)}
+					detail={b.measureDetail(m.measure)}
 					onRemove={() => {
 						b.removeMeasure(m.id);
 					}}
@@ -95,75 +98,16 @@ export function MeasureSection({ b }: SectionProps) {
 			))}
 			{adding || query === undefined ? (
 				<Picker
-					options={measureOptions(b.meta)}
+					options={measureOptions(b.meta, query?.source, messages.startsNew)}
 					placeholder={messages.searchFields}
 					autoFocus
 					onPick={(id) => {
 						b.addMeasure(id);
-						setAdding(false);
+						close();
 					}}
-					onClose={() => {
-						setAdding(false);
-					}}
+					onClose={close}
 				/>
 			) : null}
-		</Section>
-	);
-}
-
-const RANGES: readonly RelativeRange[] = [
-	{ last: 7, unit: "day", includeCurrent: true },
-	{ last: 30, unit: "day", includeCurrent: true },
-	{ last: 90, unit: "day", includeCurrent: true },
-	{ last: 1, unit: "year", includeCurrent: true },
-];
-const GRAINS: readonly Grain[] = ["day", "week", "month"];
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-
-/** Over time: the time field, one total or a grain, and the range. */
-export function TimeSection({ b }: SectionProps) {
-	const { messages } = useDashboards();
-	const time = b.state.query?.time;
-	if (time === undefined) return null;
-	return (
-		<Section title={messages.overTime}>
-			<div>
-				{b.labelOf(time.dimension)}
-				{time.compare === undefined ? null : (
-					<span className="dd-muted"> · {messages.comparedWith(time.compare)}</span>
-				)}
-			</div>
-			<div className="dd-chips">
-				<Chip
-					on={time.grain === undefined}
-					label={messages.allTime}
-					onClick={() => {
-						b.setTime({ grain: "total" });
-					}}
-				/>
-				{GRAINS.map((g) => (
-					<Chip
-						key={g}
-						on={time.grain === g}
-						label={messages.grains[g]}
-						onClick={() => {
-							b.setTime({ grain: g, compare: "none" });
-						}}
-					/>
-				))}
-			</div>
-			<div className="dd-chips">
-				{RANGES.map((r) => (
-					<Chip
-						key={messages.range(r)}
-						on={same(time.range, r)}
-						label={messages.range(r)}
-						onClick={() => {
-							b.setTime({ range: r });
-						}}
-					/>
-				))}
-			</div>
 		</Section>
 	);
 }

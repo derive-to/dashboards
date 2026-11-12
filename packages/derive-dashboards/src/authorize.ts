@@ -49,7 +49,7 @@ export function checkSensitive(options: DashOptions, principal: Principal, query
 }
 
 /**
- * A free query (Explore, a saved query) is a different grant from viewing a dashboard: the
+ * A free query (the widget builder's preview, an agent's question) is a different grant from viewing a dashboard: the
  * viewer needs `view` on every source and every member it reads.
  */
 export async function authorizeFree(

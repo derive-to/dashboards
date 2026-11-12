@@ -11,7 +11,6 @@ import {
 import { RECHARTS_RENDERERS } from "@derive-dashboards/recharts";
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { SWRConfig } from "swr";
 
 type Person = { id: string; name: string; about: string };
 
@@ -171,11 +170,14 @@ function App() {
 				{person === null ? (
 					<p className="acme-hint">Pick a person to sign in as.</p>
 				) : (
-					<SWRConfig key={person} value={{ provider: () => new Map() }}>
-						<DashboardsProvider client={client} renderers={RECHARTS_RENDERERS} locale="en-US">
-							<Workspace />
-						</DashboardsProvider>
-					</SWRConfig>
+					<DashboardsProvider
+						client={client}
+						renderers={RECHARTS_RENDERERS}
+						locale="en-US"
+						viewerKey={person}
+					>
+						<Workspace />
+					</DashboardsProvider>
 				)}
 			</main>
 		</div>

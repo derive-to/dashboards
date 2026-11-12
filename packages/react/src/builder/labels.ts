@@ -1,4 +1,4 @@
-import type { MetaResponse, StoredQuery } from "@derive-dashboards/core";
+import type { MetaResponse, RefOf, StoredFormulaNode, StoredQuery } from "@derive-dashboards/core";
 
 export type Meta = MetaResponse;
 type Source = Meta["sources"][number];
@@ -40,4 +40,27 @@ export function fittingTitle(meta: Meta, query: StoredQuery | undefined): string
 	const by = groups.length === 0 ? "" : ` by ${groups.join(" and ")}`;
 	const grain = query.time?.grain;
 	return `${measures}${by}${grain === undefined ? "" : ` per ${grain}`}`;
+}
+
+const OPS = { "+": "+", "-": "−", "*": "×", "/": "÷" } as const;
+
+/**
+ * A formula in words, from the labels of what it reads: "(Tasks ÷ Tasks (all rows)) × 100".
+ * `labelOfRef` names an entry of the query; `refOf` names the other rows a ref can read.
+ */
+export function formulaText(
+	node: StoredFormulaNode,
+	labelOfRef: (id: string) => string,
+	refOf: Record<RefOf, string>,
+	nested = false,
+): string {
+	if ("lit" in node) return String(node.lit);
+	if ("ref" in node) {
+		const label = labelOfRef(node.ref);
+		return node.of === undefined ? label : `${label} (${refOf[node.of]})`;
+	}
+	if (node.op === "abs") return `|${formulaText(node.args[0], labelOfRef, refOf)}|`;
+	const [a, b] = node.args;
+	const text = `${formulaText(a, labelOfRef, refOf, true)} ${OPS[node.op]} ${formulaText(b, labelOfRef, refOf, true)}`;
+	return nested ? `(${text})` : text;
 }

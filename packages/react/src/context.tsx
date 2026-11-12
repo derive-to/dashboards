@@ -1,4 +1,5 @@
 import { createContext, type ReactNode, useContext, useMemo } from "react";
+import { SWRConfig } from "swr";
 import type { DashboardsClient } from "./client";
 import { ENGLISH, type Messages } from "./messages";
 import { BUILTIN_RENDERERS, type TileRenderer } from "./renderers/index";
@@ -19,11 +20,19 @@ export type DashboardsProviderProps = {
 	locale?: string;
 	/** Words to show instead of the English defaults; any subset. */
 	messages?: Partial<Messages>;
+	/**
+	 * Who is signed in, as any string that changes when the viewer does (their id). Answers are
+	 * cached per provider; a new key starts an empty cache, so one viewer never sees another's.
+	 */
+	viewerKey?: string;
 	children: ReactNode;
 };
 
+/** A cache of the provider's own, so answers never mix with the host's or another viewer's. */
+const ownCache = { provider: () => new Map() };
+
 export function DashboardsProvider(props: DashboardsProviderProps) {
-	const { client, renderers, locale, messages, children } = props;
+	const { client, renderers, locale, messages, viewerKey, children } = props;
 	const value = useMemo(
 		() => ({
 			client,
@@ -33,7 +42,11 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 		}),
 		[client, renderers, locale, messages],
 	);
-	return <Context.Provider value={value}>{children}</Context.Provider>;
+	return (
+		<SWRConfig key={viewerKey} value={ownCache}>
+			<Context.Provider value={value}>{children}</Context.Provider>
+		</SWRConfig>
+	);
 }
 
 export function useDashboards(): Value {

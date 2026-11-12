@@ -25,8 +25,7 @@
 		"derive-dashboards": "workspace:*",
 		"hono": "catalog:",
 		"react": "catalog:",
-		"react-dom": "catalog:",
-		"swr": "catalog:"
+		"react-dom": "catalog:"
 	},
 	"devDependencies": {
 		"@derive-dashboards/cli": "workspace:*",

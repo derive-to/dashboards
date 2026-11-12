@@ -1,7 +1,8 @@
 # Quick start
 
-> **Status.** Every step works today on Postgres: the Acme sample (`examples/acme`) runs all
-> of them. Editing dashboards in the browser, SQLite and sharing come in the next milestone.
+> **Status.** Not on npm yet: install from this repository. Every step below works today on
+> Postgres, and the Acme sample (`examples/acme`) runs all of them. Saving the dashboards
+> people build, sharing and SQLite come in the next milestone.
 
 ## 1. Describe your data
 
@@ -60,7 +61,36 @@ const ok: Member = "order.revenue";
 const typo: Member = "order.revenu";
 ```
 
-## 3. Mount the handler
+## 3. A dashboard in code
+
+A dashboard is a document: its widgets, each with a stored query over the model, and where
+each sits on a 12-column grid. One with a single number:
+
+```ts
+import type { CodeDashboard } from "@derive-dashboards/core";
+
+export const overview: CodeDashboard["document"] = {
+	specVersion: 1,
+	meta: { title: "Overview" },
+	tabs: [{ id: "main", title: "Overview", layout: [{ widget: "revenue", x: 0, y: 0, w: 4, h: 2 }] }],
+	widgets: {
+		revenue: {
+			kind: "number",
+			title: "Revenue",
+			queries: {
+				main: { kind: "aggregate", source: "order", measures: [{ id: "r", measure: "order.revenue" }] },
+			},
+		},
+	},
+	controls: [],
+	scope: { bySource: {} },
+};
+```
+
+A document that does not fit the schema stops the server at start, with every problem
+named; a member the model lacks is refused when its tile runs, with the member named. `examples/acme/src/dashboards.ts` has a fuller one: filters, groups, shares.
+
+## 4. Mount the handler
 
 `postgresSource` works with any Postgres driver: give it a function that runs one statement
 and returns rows as arrays, and, for one snapshot per request, one that runs a transaction.
@@ -89,6 +119,9 @@ tables go in your own migrations: `derive-dashboards generate --orm drizzle` (or
 writes them for your tool ([the store](store.md)).
 
 ```ts
+import { migrate, postgresStore } from "derive-dashboards";
+
+// The store's `run` returns rows as objects; the source's (above) returns them as arrays.
 const database = postgresStore({
 	run: async (text, params) => (await pool.query(text, [...params])).rows,
 	transaction: (fn) => inTransaction(pool, fn),
@@ -103,7 +136,7 @@ is listed in [endpoints](endpoints.md).
 Case-insensitive (`"ci"`) members need one function in the database: run
 `foldFunctionSql()` from `@derive-dashboards/core/engine` once.
 
-## 4. Show a dashboard
+## 5. Show a dashboard
 
 ```tsx
 import "@derive-dashboards/react/theme.css";
@@ -112,10 +145,13 @@ import { RECHARTS_RENDERERS } from "@derive-dashboards/recharts";
 
 const client = createDashboardsClient(); // the handler at /api/dashboards
 
-<DashboardsProvider client={client} renderers={RECHARTS_RENDERERS}>
+<DashboardsProvider client={client} renderers={RECHARTS_RENDERERS} viewerKey={user.id}>
 	<Dashboard id="default:overview" />
 </DashboardsProvider>;
 ```
+
+`viewerKey` is whoever is signed in: answers are cached per provider, and a new key starts an
+empty cache, so one person never sees another's numbers after a switch.
 
 People build their own widgets with the widget builder, one full page: search for a measure,
 group, filter, add a share or a change, and watch the chart redraw. It runs each preview as a

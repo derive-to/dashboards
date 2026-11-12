@@ -56,8 +56,9 @@ export function removeMeasure(meta: Meta, state: BuilderState, id: EntryId): Bui
 }
 
 /**
- * Groups by a field, keeping its top values. The first group shows the rest as Other; one
- * field at most can, so a later one starts without.
+ * Groups by a field, keeping its top values with the rest as Other. Other is on the newest
+ * group, which splits the ones before it (a bar's segments); one field at most keeps it. A
+ * grouped widget has a Total row.
  */
 export function addGroup(meta: Meta, state: BuilderState, member: string): BuilderState {
 	const query = state.query;
@@ -67,9 +68,10 @@ export function addGroup(meta: Meta, state: BuilderState, member: string): Build
 		id: freshId(query, lastPart(member)),
 		member,
 		limit: GROUP_LIMIT,
-		other: !(query.dimensions ?? []).some((d) => d.other === true),
+		other: true,
 	};
-	return withQuery(meta, state, { ...query, dimensions: [...(query.dimensions ?? []), dimension] });
+	const before = (query.dimensions ?? []).map((d) => ({ ...d, other: false }));
+	return withQuery(meta, state, { ...query, total: true, dimensions: [...before, dimension] });
 }
 
 /** Changes a group's top N, its ranking, or whether the rest show as Other: Other moves to it. */

@@ -1,10 +1,12 @@
-import type { Widget } from "@derive-dashboards/core";
+import type { Control, StoredQuery, Widget } from "@derive-dashboards/core";
+import { useState } from "react";
 import { useDashboards } from "../context";
 import { CalcSection } from "./Calcs";
 import { FilterSection } from "./Filters";
 import { GroupSection } from "./Groups";
 import { Preview } from "./Preview";
-import { Chip, MeasureSection, TimeSection } from "./Sections";
+import { Chip, MeasureSection } from "./Sections";
+import { TimeSection } from "./Time";
 import { type Builder, useBuilder } from "./useBuilder";
 
 export type WidgetBuilderProps = {
@@ -16,9 +18,17 @@ export type WidgetBuilderProps = {
 	backLabel?: string;
 	/** The save button's text; "Save" by default. */
 	saveLabel?: string;
+	/** The dashboard's controls, to say under the chart which of its filters the widget follows. */
+	controls?: readonly Control[];
 };
 
-const KINDS = ["number", "line", "bar", "table"] as const;
+/** The usual kinds first; any other renderer the host registered follows, by its kind. */
+const USUAL = ["number", "line", "bar", "table"];
+
+function kindsOf(renderers: Record<string, unknown>): string[] {
+	const known = Object.keys(renderers);
+	return [...USUAL.filter((k) => known.includes(k)), ...known.filter((k) => !USUAL.includes(k))];
+}
 
 /** The title, typed in place, then Cancel and Save. */
 function Header({
@@ -26,7 +36,7 @@ function Header({
 	onSave,
 	onCancel,
 	saveLabel,
-}: { b: Builder } & Omit<WidgetBuilderProps, "initial">) {
+}: { b: Builder } & Omit<WidgetBuilderProps, "initial" | "controls">) {
 	const { messages } = useDashboards();
 	const widget = b.widget;
 	return (
@@ -57,13 +67,13 @@ function Header({
 	);
 }
 
-/** The chart kinds, over the preview. */
+/** The chart kinds the provider can draw, over the preview. */
 function Kinds({ b }: { b: Builder }) {
-	const { messages } = useDashboards();
+	const { messages, renderers } = useDashboards();
 	if (b.state.query === undefined) return null;
 	return (
 		<fieldset className="dd-chips dd-kinds" aria-label="Chart">
-			{KINDS.map((k) => (
+			{kindsOf(renderers).map((k) => (
 				<Chip
 					key={k}
 					on={b.state.kind === k}
@@ -77,12 +87,49 @@ function Kinds({ b }: { b: Builder }) {
 	);
 }
 
+/** The dashboard controls a query follows: a date range when it has time, a filter on its source. */
+function followed(controls: readonly Control[], query: StoredQuery): string[] {
+	return controls.flatMap((c) => {
+		if (c.kind === "date_range") return query.time === undefined ? [] : [c.label];
+		if (c.kind === "filter") return c.member.startsWith(`${query.source}.`) ? [c.label] : [];
+		return [];
+	});
+}
+
+/** One plain line: which of the dashboard's filters this widget will follow there. */
+function DashboardNote({ b, controls }: { b: Builder; controls: readonly Control[] | undefined }) {
+	const { messages } = useDashboards();
+	const query = b.state.query;
+	if (controls === undefined || query === undefined) return null;
+	return <p className="dd-builder-note">{messages.followsFilters(followed(controls, query))}</p>;
+}
+
+/** Rare things, folded: the widget as JSON, to hand to an agent or keep in code. */
+function OptionsSection({ b }: { b: Builder }) {
+	const { messages } = useDashboards();
+	const [copied, setCopied] = useState(false);
+	const widget = b.widget;
+	if (widget === undefined) return null;
+	const copy = async () => {
+		await navigator.clipboard.writeText(JSON.stringify(widget, null, 2));
+		setCopied(true);
+	};
+	return (
+		<details className="dd-builder-section">
+			<summary>{messages.options}</summary>
+			<button type="button" className="dd-button" onClick={() => void copy()}>
+				{copied ? messages.copied : messages.copyJson}
+			</button>
+		</details>
+	);
+}
+
 /**
  * The widget builder: one full page. Pick a measure by searching, then group, filter, add a
  * calculation; the chart redraws on every change. Saving hands the widget to `onSave`, so the
  * same builder adds to a dashboard's draft or anywhere a host keeps widgets.
  */
-export function WidgetBuilder({ initial, backLabel, ...actions }: WidgetBuilderProps) {
+export function WidgetBuilder({ initial, backLabel, controls, ...actions }: WidgetBuilderProps) {
 	const b = useBuilder(initial);
 	return (
 		<div className="dd-builder">
@@ -99,9 +146,11 @@ export function WidgetBuilder({ initial, backLabel, ...actions }: WidgetBuilderP
 					<GroupSection b={b} />
 					<FilterSection b={b} />
 					<CalcSection b={b} />
+					<OptionsSection b={b} />
 				</div>
 				<div className="dd-builder-main">
 					<Kinds b={b} />
+					<DashboardNote b={b} controls={controls} />
 					<Preview b={b} data />
 				</div>
 			</div>

@@ -1,6 +1,7 @@
 import type { Format, StoredQuery } from "@derive-dashboards/core";
 import { useState } from "react";
 import { useDashboards } from "../context";
+import { formulaText } from "./labels";
 import { Chip, Entry, Section, type SectionProps } from "./Sections";
 import type { Builder } from "./useBuilder";
 
@@ -12,6 +13,7 @@ function CalcEditor({ b, calc }: { b: Builder; calc: Calc }) {
 	const { messages } = useDashboards();
 	return (
 		<div className="dd-inline">
+			<div className="dd-formula">{formulaText(calc.formula, b.entryLabel, messages.refOf)}</div>
 			<label className="dd-row">
 				{messages.name}
 				<input

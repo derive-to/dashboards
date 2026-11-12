@@ -23,6 +23,8 @@ export type ResultColumn = {
 	grain?: Grain;
 	/** On a calc's column: how its values read. */
 	format?: Format;
+	/** On a calc that reads the comparison period: a change, shown with its sign (+3.2%). */
+	signed?: true;
 };
 
 /** A column of a records page: the member it shows, labelled and typed from the model. */

@@ -135,6 +135,7 @@ Returned to a client by the request handler. Plugins add their own.
 | `DRAFT_CONFLICT` | The draft changed during publish. |
 | `DUPLICATE_COMMAND_ID` | A command id was reused with different contents. |
 | `FORBIDDEN` | You do not have access to this. |
+| `INTERNAL` | Something went wrong on the server. Its cause is in the host's logs. |
 | `LOCK_NOT_APPLICABLE` | A lock on this dashboard cannot be applied to this tile. |
 | `MERGE_STALE` | The dashboard or the draft changed since this merge was computed. |
 | `MODEL_INVALID` | The model is not valid. |

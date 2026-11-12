@@ -8,8 +8,11 @@ describe("formatCell", () => {
 	it("reads a percent calc in percent points, exact digits without a float", () => {
 		const percent = { type: "decimal" as const, format: "percent" as const };
 		expect(formatCell({ t: "decimal", v: "42.857143" }, percent, EN)).toBe("42.86%");
-		expect(formatCell({ t: "decimal", v: "100.000000" }, percent, EN)).toBe("100%");
-		expect(formatCell(12.5, { type: "float", format: "percent" }, EN)).toBe("12.5%");
+		expect(formatCell({ t: "decimal", v: "100.000000" }, percent, EN)).toBe("100.00%");
+		expect(formatCell(12.5, { type: "float", format: "percent" }, EN)).toBe("12.50%");
+		const change = { ...percent, signed: true as const };
+		expect(formatCell({ t: "decimal", v: "3.170000" }, change, EN)).toBe("+3.17%");
+		expect(formatCell({ t: "decimal", v: "-8.420000" }, change, EN)).toBe("-8.42%");
 	});
 
 	it("reads a duration calc in seconds, in the largest unit at one or more", () => {

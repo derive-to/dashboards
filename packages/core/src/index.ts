@@ -162,6 +162,7 @@ export type {
 	ValuesResponse,
 } from "./types/api";
 export type {
+	CoreApi,
 	CreateDash,
 	Dash,
 	PluginEndpoints,

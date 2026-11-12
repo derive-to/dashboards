@@ -12,9 +12,11 @@ import {
 	XAxis,
 	YAxis,
 } from "recharts";
-import { type Series, toSeries } from "./series";
+import { OTHER_KEY, type Series, toSeries } from "./series";
 
-const color = (i: number) => `var(--dd-series-${(i % 6) + 1})`;
+/** A series' colour: the palette in order, and Other always the quiet grey. */
+const color = (s: Series, i: number) =>
+	s.key === OTHER_KEY ? "var(--dd-other)" : `var(--dd-series-${(i % 6) + 1})`;
 
 function axisFormat(series: readonly Series[], locale?: string) {
 	const column = series[0]?.column;
@@ -57,7 +59,7 @@ export function LineTile(props: TileRendererProps) {
 							key={s.key}
 							dataKey={s.key}
 							name={s.label}
-							stroke={color(i)}
+							stroke={color(s, i)}
 							strokeWidth={2}
 							dot={false}
 							isAnimationActive={false}
@@ -69,10 +71,10 @@ export function LineTile(props: TileRendererProps) {
 	);
 }
 
-/** Bars per x value; several series stack side by side. */
+/** Bars per x value; when a second field splits them, its values stack, Other on top. */
 export function BarTile(props: TileRendererProps) {
 	const { answer, locale } = props;
-	const { points, series } = toSeries(answer, props);
+	const { points, series, split } = toSeries(answer, props);
 	return (
 		<div className="dd-chart">
 			<ResponsiveContainer>
@@ -100,8 +102,9 @@ export function BarTile(props: TileRendererProps) {
 							key={s.key}
 							dataKey={s.key}
 							name={s.label}
-							fill={color(i)}
-							radius={[4, 4, 0, 0]}
+							fill={color(s, i)}
+							{...(split ? { stackId: "split" } : {})}
+							radius={split && i < series.length - 1 ? 0 : [4, 4, 0, 0]}
 							isAnimationActive={false}
 						/>
 					))}

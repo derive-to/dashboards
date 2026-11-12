@@ -32,9 +32,13 @@ function Body({
 	);
 }
 
-/** The rows under the chart, as a table, so the numbers can be read exactly. */
+const DATA_ROWS = 5;
+
+/** The first rows under the chart, as a table, so the numbers can be read exactly. */
 function Data({ tile, widget }: { tile: TileAnswer; widget: Widget }) {
 	const { locale, messages } = useDashboards();
+	const more = tile.rows.length - DATA_ROWS;
+	const first = { ...tile, rows: tile.rows.slice(0, DATA_ROWS) };
 	return (
 		<div className="dd-tile dd-builder-data">
 			<div className="dd-row">
@@ -43,11 +47,12 @@ function Data({ tile, widget }: { tile: TileAnswer; widget: Widget }) {
 			</div>
 			<div className="dd-tile-body">
 				<TableTile
-					answer={tile}
+					answer={first}
 					widget={widget}
 					messages={messages}
 					{...(locale === undefined ? {} : { locale })}
 				/>
+				{more > 0 ? <p className="dd-muted">{messages.moreRows(more)}</p> : null}
 			</div>
 		</div>
 	);
@@ -74,7 +79,7 @@ export function Preview({ b, data = false }: { b: Builder; data?: boolean }) {
 					<Body b={b} tile={tile} widget={widget} />
 				</div>
 			</div>
-			{data && tile !== undefined && tile.rows.length > 0 ? (
+			{data && b.state.kind !== "table" && tile !== undefined && tile.rows.length > 0 ? (
 				<Data tile={tile} widget={widget} />
 			) : null}
 		</>

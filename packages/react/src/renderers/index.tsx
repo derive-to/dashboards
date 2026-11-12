@@ -23,15 +23,24 @@ const isMeasure = (column: ResultColumn) => column.as.startsWith("m") || column.
 
 const isAll = (cell: ResultCell) => isMark(cell) && cell.mark === "all";
 
-/** The first value column, large: of the total row when there is one, else of the first row. */
+/**
+ * The first value column, large, from the total row when there is one, else the first row;
+ * a change calc (a signed column) sits under it.
+ */
 export function NumberTile(props: TileRendererProps) {
 	const { answer } = props;
 	const index = answer.columns.findIndex(isMeasure);
+	const change = answer.columns.findIndex((c) => c.signed === true);
 	const row = answer.rows.find((cells) => cells.some((cell) => isAll(cell))) ?? answer.rows[0];
 	const cell = row?.[index] ?? null;
 	return (
 		<div className="dd-number">
 			<span className="dd-number-value">{formatCell(cell, answer.columns[index], props)}</span>
+			{change === -1 ? null : (
+				<span className="dd-number-change">
+					{formatCell(row?.[change] ?? null, answer.columns[change], props)}
+				</span>
+			)}
 		</div>
 	);
 }

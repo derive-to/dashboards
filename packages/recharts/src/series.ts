@@ -13,6 +13,9 @@ export type Series = { key: string; label: string; column: ResultColumn };
 
 const isValue = (c: ResultColumn) => c.as.startsWith("m") || c.as.startsWith("c");
 
+/** The series key a dimension's Other draws as. */
+export const OTHER_KEY = "other";
+
 const isAll = (cell: ResultCell) => isMark(cell) && cell.mark === "all";
 
 /**
@@ -24,7 +27,7 @@ const isAll = (cell: ResultCell) => isMark(cell) && cell.mark === "all";
 export function toSeries(
 	answer: Pick<TileAnswer, "columns" | "rows">,
 	format: CellFormat = {},
-): { points: Point[]; series: Series[] } {
+): { points: Point[]; series: Series[]; split: boolean } {
 	const keyCount = answer.columns.filter((c) => !isValue(c)).length;
 	const values = answer.columns.slice(keyCount);
 	const rows = answer.rows.filter((row) => !row.some((cell) => isAll(cell)));
@@ -38,10 +41,10 @@ export function toSeries(
 			x: keyCount === 0 ? "" : xOf(row),
 			...Object.fromEntries(values.map((c, i) => [c.as, plotValue(row[keyCount + i] ?? null)])),
 		}));
-		return { points, series };
+		return { points, series, split: false };
 	}
 	const first = values[0];
-	if (first === undefined) return { points: [], series: [] };
+	if (first === undefined) return { points: [], series: [], split: true };
 	const byX = new Map<string, Point>();
 	const names = new Map<string, string>();
 	for (const row of rows) {
@@ -52,6 +55,9 @@ export function toSeries(
 		point[key] = plotValue(row[keyCount] ?? null);
 		byX.set(xOf(row), point);
 	}
-	const series = [...names].map(([key, label]) => ({ key, label, column: first }));
-	return { points: [...byX.values()], series };
+	// Other is the last segment, whatever order the rows came in.
+	const series = [...names]
+		.map(([key, label]) => ({ key, label, column: first }))
+		.toSorted((a, b) => Number(a.key === OTHER_KEY) - Number(b.key === OTHER_KEY));
+	return { points: [...byX.values()], series, split: true };
 }

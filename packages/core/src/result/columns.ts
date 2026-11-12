@@ -98,6 +98,7 @@ export function resultColumns(model: Model, query: WireQuery): ResultColumn[] {
 			label: c.label ?? `Calc ${i + 1}`,
 			type,
 			...(c.format === undefined ? {} : { format: c.format }),
+			...(formulaRefs(c.formula).some((r) => r.of === "previous") ? { signed: true as const } : {}),
 			...(unit === undefined ? {} : { unit }),
 		};
 	});

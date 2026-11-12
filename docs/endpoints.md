@@ -15,7 +15,7 @@ checked against a strict schema, so an unknown key is a 400. Wire types are in
 | `/dashboards/tiles` | POST | `view` on the dashboard | NDJSON: one `TileLine` per tile as it finishes, then `{ done: true }`. |
 | `/dashboards/records` | POST | `view` on the dashboard | `RecordsResponse`: a page of the rows behind a tile, under the same access and filters. Body: a tile reference with `offset?` and `limit?`. |
 | `/dashboards/control-values` | POST | `view` on the dashboard | `ValuesResponse`: a filter control's own list, or its member's values under the dashboard's lock. |
-| `/query/run` | POST | `view` on every source and member the query reads | `QueryAnswer`: a free query (Explore, a saved query). |
+| `/query/run` | POST | `view` on every source and member the query reads | `QueryAnswer`: a free query (the widget builder's preview, an agent's question). |
 | `/query/batch` | POST | as `/query/run`, per query | NDJSON: one `QueryLine` per query, then `{ done: true }`. |
 | `/query/records` | POST | as `/query/run` | `RecordsResponse` for a free query. |
 | `/query/validate` | POST | signed in | `ValidateResponse`: every reference that does not resolve, with its path. Runs nothing. |

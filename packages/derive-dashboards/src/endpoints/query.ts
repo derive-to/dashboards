@@ -34,7 +34,7 @@ async function freeExecution(
 	};
 }
 
-/** Free queries: Explore and saved queries. A different grant from viewing a dashboard. */
+/** Free queries: the widget builder's preview, an agent's question. A different grant from viewing a dashboard. */
 export function queryEndpoints(rt: Runtime) {
 	return {
 		queryRun: createDashEndpoint("/query/run", {

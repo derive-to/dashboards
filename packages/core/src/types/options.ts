@@ -3,7 +3,6 @@ import type { Model } from "../model/types";
 import type { CompositionPolicy } from "../query/compose";
 import type { DashPlugin } from "./plugin";
 import type { Awaitable, ConnectionId, IanaZone, WeekStart } from "./primitives";
-import type { SemanticProvider } from "./provider";
 import type { DashAdapter } from "./store";
 import type { CanFn, Viewer } from "./viewer";
 
@@ -25,7 +24,6 @@ export type SecondaryStorage = {
 export type CodeDashboard = { key: string; document: Doc };
 
 export type DashOptions = {
-	appName?: string;
 	basePath?: string;
 	/**
 	 * Where dashboards are stored: a store (`postgresStore`), or a
@@ -43,7 +41,6 @@ export type DashOptions = {
 	viewer: (request: Request) => Awaitable<Viewer | null>;
 	/** `can` is required. Access is never open by default. */
 	access: { can: CanFn; sensitive?: (viewer: Viewer, member: string) => boolean };
-	provider?: SemanticProvider;
 	plugins?: readonly DashPlugin[];
 	query?: { deadlineMs?: number; maxRows?: number; maxBatch?: number };
 	/**
@@ -54,6 +51,11 @@ export type DashOptions = {
 	 */
 	cache?: { ttl?: number; staleTtl?: number; quantum?: number };
 	secondaryStorage?: SecondaryStorage;
+	/**
+	 * Called with any error the library did not expect, before it answers 500 `INTERNAL`.
+	 * Defaults to `console.error`; send it to your own logger.
+	 */
+	onError?: (error: unknown, request: Request) => void;
 	advanced?: {
 		/** Where background work (a stale result's refresh) runs: `ctx.waitUntil` on Workers. */
 		backgroundTasks?: { handler: (task: Promise<unknown>) => void };

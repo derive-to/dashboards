@@ -89,11 +89,18 @@ async function dispatch(
 	return endpoint.respond === "ndjson" ? ndjson(output) : json(200, output);
 }
 
-function errorOf(error: unknown): Response {
+/**
+ * A refusal answers with its own code. Anything else is the library's or the host's bug: it
+ * goes to `onError` (the console by default) and answers 500 `INTERNAL`, never a stack.
+ */
+function errorOf(rt: Runtime, error: unknown, request: Request): Response {
 	if (error instanceof HttpError) return errorResponse(error);
 	if (error instanceof EngineError)
 		return json(engineStatus(error), { error: { code: error.code, message: error.message } });
-	throw error;
+	// The default when the host gives no logger: an unexpected error must be seen somewhere.
+	// oxlint-disable-next-line no-console
+	(rt.options.onError ?? console.error)(error, request);
+	return json(500, { error: { code: "INTERNAL", message: BASE_ERROR_CODES.INTERNAL } });
 }
 
 /** Every endpoint, the core's and each plugin's; two at one method and path refuse to start. */
@@ -131,7 +138,7 @@ export function createHandler(rt: Runtime): (request: Request) => Promise<Respon
 		try {
 			return await dispatch(rt, hooks, match.data, request);
 		} catch (error) {
-			return errorOf(error);
+			return errorOf(rt, error, request);
 		}
 	};
 }

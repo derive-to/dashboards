@@ -1,4 +1,5 @@
 import { type KeyboardEvent, useId, useState } from "react";
+import { useDashboards } from "../context";
 
 export type PickerOption = { id: string; label: string; group: string; hint?: string };
 
@@ -105,6 +106,7 @@ function useSearch(options: readonly PickerOption[], onPick: (id: string) => voi
  * a dropdown: what was picked shows as an entry elsewhere, not inside this box.
  */
 export function Picker({ options, placeholder, onPick, autoFocus, onClose }: Props) {
+	const { messages } = useDashboards();
 	const { search, setSearch, active, setActive, found, pick } = useSearch(options, onPick);
 	const list = useId();
 	const onKey = keyHandler({
@@ -146,6 +148,7 @@ export function Picker({ options, placeholder, onPick, autoFocus, onClose }: Pro
 				onHover={setActive}
 				onPick={pick}
 			/>
+			<p className="dd-picker-hint">{messages.pickerHint}</p>
 		</div>
 	);
 }

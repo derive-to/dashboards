@@ -1,17 +1,33 @@
 import type { Meta } from "./labels";
 import type { PickerOption } from "./Picker";
 
-/** Every measure the viewer may use, grouped by source, with how it aggregates. */
-export function measureOptions(meta: Meta): PickerOption[] {
-	return meta.sources.flatMap((s) =>
-		s.measures.map((m) => ({
-			id: m.id,
-			label: m.label,
-			group: s.label,
-			...(m.aggregate === undefined
-				? {}
-				: { hint: m.unit === undefined ? m.aggregate : `${m.aggregate} · ${m.unit}` }),
-		})),
+type Measure = Meta["sources"][number]["measures"][number];
+
+/** How a measure aggregates, and its unit: "sum · USD". */
+export const measureHint = (m: Pick<Measure, "aggregate" | "unit">) =>
+	m.aggregate === undefined ? undefined : [m.aggregate, m.unit].filter(Boolean).join(" · ");
+
+/**
+ * Every measure the viewer may use, grouped by source, with how it aggregates. Once a widget
+ * has a source, its measures come first; another source's are marked as starting over, since
+ * one widget reads one source. With none yet, the source with the most measures leads.
+ */
+export function measureOptions(meta: Meta, current?: string, startsNew = ""): PickerOption[] {
+	const sources = meta.sources.toSorted((a, b) => {
+		if (current !== undefined) return Number(b.name === current) - Number(a.name === current);
+		return b.measures.length - a.measures.length;
+	});
+	return sources.flatMap((s) =>
+		s.measures.map((m) => {
+			const hint = measureHint(m);
+			const away = current !== undefined && s.name !== current;
+			return {
+				id: m.id,
+				label: m.label,
+				group: away ? `${s.label} · ${startsNew}` : s.label,
+				...(hint === undefined ? {} : { hint }),
+			};
+		}),
 	);
 }
 

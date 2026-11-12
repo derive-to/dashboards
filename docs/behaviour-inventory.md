@@ -1,7 +1,8 @@
 # Behaviour inventory
 
 Every user-visible behaviour of the dashboards, query builder ("Explore") and editor that this
-library replaces, written as one sentence and one test idea. It is a checklist for the
+library replaces, written as one sentence and one test idea. The widget builder covers what the list calls
+Explore. It is a checklist for the
 rewrite, not a specification: the engineering plan decides how each one is met, and some are
 deliberately changed. No code was carried over; this list is the only thing taken from the
 existing product.

@@ -1,4 +1,10 @@
-import type { QueryAnswer, Receipt, Widget, WireQuery } from "@derive-dashboards/core";
+import type {
+	MetaResponse,
+	QueryAnswer,
+	Receipt,
+	Widget,
+	WireQuery,
+} from "@derive-dashboards/core";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type DashboardsClient, DashboardsProvider, WidgetBuilder } from "../src/index";
@@ -67,11 +73,28 @@ function client(runs: WireQuery[]): DashboardsClient {
 
 function open(runs: WireQuery[], onSave: (w: Widget) => void) {
 	render(
-		<DashboardsProvider client={client(runs)} locale="en-US">
+		<DashboardsProvider client={client(runs)} locale="en-US" renderers={{ pie: () => null }}>
 			<WidgetBuilder backLabel="Team overview" onSave={onSave} onCancel={noop} />
 		</DashboardsProvider>,
 	);
 }
+
+describe("<DashboardsProvider>", () => {
+	it("keeps one cache per viewer: a new viewer reads the meta again", async () => {
+		const meta = vi.fn<() => Promise<MetaResponse>>(() => Promise.resolve(META));
+		const base = { ...client([]), meta };
+		const tree = (viewer: string) => (
+			<DashboardsProvider client={base} viewerKey={viewer}>
+				<WidgetBuilder onSave={noop} onCancel={noop} />
+			</DashboardsProvider>
+		);
+		const { rerender } = render(tree("ada"));
+		await screen.findByText("Hours logged");
+		rerender(tree("grace"));
+		await screen.findByText("Hours logged");
+		expect(meta).toHaveBeenCalledTimes(2);
+	});
+});
 
 describe("<WidgetBuilder>", () => {
 	it("picks a measure by search and keyboard, groups, adds a share, and saves the widget", async () => {
@@ -90,8 +113,14 @@ describe("<WidgetBuilder>", () => {
 		fireEvent.mouseDown(await screen.findByText("Status"));
 		fireEvent.click(screen.getByRole("button", { name: "Share of total" }));
 		await expect.poll(() => runs.at(-1)?.calc?.length).toBe(1);
-		expect(await screen.findAllByText("50%")).not.toHaveLength(0);
+		expect(await screen.findAllByText("50.00%")).not.toHaveLength(0);
 
+		const kinds = screen.getByRole("group", { name: "Chart" });
+		expect([...kinds.querySelectorAll("button")].map((k) => k.textContent)).toEqual([
+			"Number",
+			"Table",
+			"pie",
+		]);
 		fireEvent.click(screen.getByRole("button", { name: "Save" }));
 		const saved = onSave.mock.calls[0]?.[0];
 		expect(saved).toMatchObject({ kind: "table", title: "Hours logged by status" });
@@ -99,7 +128,8 @@ describe("<WidgetBuilder>", () => {
 			source: "task",
 			measures: [{ id: "hours", measure: "task.hours" }],
 			dimensions: [{ id: "status", member: "task.status", limit: 10, other: true }],
-			calc: [{ id: "share", label: "Share", format: "percent" }],
+			total: true,
+			calc: [{ id: "share", label: "Share of hours logged", format: "percent" }],
 		});
 	});
 

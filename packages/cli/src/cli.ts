@@ -25,7 +25,7 @@ const USAGE = `Usage: derive-dashboards <command> [options]
   migrate
       Create or update the library's own tables (dd_*), under a lock.
   generate --orm drizzle|sql|kysely [--dialect postgres|sqlite] --out <file>
-      Write the library's tables as ORM definitions, for typing.
+      Write the library's tables for your own migration tool (drizzle-kit, SQL files).
 
   --config <file>   defaults to derive-dashboards.config.ts`;
 

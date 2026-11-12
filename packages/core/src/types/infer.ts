@@ -25,10 +25,25 @@ export type PluginErrorCodes<P> = P extends readonly [infer Head extends DashPlu
 	? NonNullable<Head["$ERROR_CODES"]> & PluginErrorCodes<Rest>
 	: unknown;
 
+/** The library's own server-side calls. */
+export type CoreApi = {
+	cache: {
+		/**
+		 * Call after a write: drops the tenant's cached answers that read any of `sources`
+		 * (every source when absent). Answers already sent are not recalled.
+		 */
+		invalidate: (a: {
+			tenant: Record<string, string>;
+			sources?: readonly string[];
+		}) => Promise<void>;
+	};
+};
+
 /** What the entry function returns. Everything is inferred from the options literal. */
 export type Dash<O extends DashOptions> = {
 	handler: (request: Request) => Promise<Response>;
-	api: PluginEndpoints<O["plugins"]>;
+	/** The library's calls, and each plugin's endpoints under its id. */
+	api: CoreApi & PluginEndpoints<O["plugins"]>;
 	$Infer: { Member: MemberId<O["model"]>; Query: TypedQuery<O["model"]> };
 	$ERROR_CODES: typeof BASE_ERROR_CODES & PluginErrorCodes<O["plugins"]>;
 	options: O;

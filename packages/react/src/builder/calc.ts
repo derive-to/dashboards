@@ -7,16 +7,18 @@ import {
 	shareOf,
 } from "@derive-dashboards/core";
 import { type BuilderState, freshId, refersTo, withQuery } from "./base";
-import type { Meta } from "./labels";
+import { labelOf, type Meta } from "./labels";
 
 /** Calculations the builder offers by name; each writes an ordinary formula. */
 export type CalcPreset = "share" | "bucketShare" | "change" | "difference";
 
-const PRESETS: Record<CalcPreset, { label: string; format: Format; previous: boolean }> = {
-	share: { label: "Share", format: "percent", previous: false },
-	bucketShare: { label: "Share of period", format: "percent", previous: false },
-	change: { label: "Change", format: "percent", previous: true },
-	difference: { label: "Difference", format: "number", previous: true },
+type Preset = { label: (measure: string) => string; format: Format; previous: boolean };
+
+const PRESETS: Record<CalcPreset, Preset> = {
+	share: { label: (m) => `Share of ${m}`, format: "percent", previous: false },
+	bucketShare: { label: (m) => `Share of ${m} in its period`, format: "percent", previous: false },
+	change: { label: (m) => `Change in ${m}`, format: "percent", previous: true },
+	difference: { label: (m) => `Difference in ${m}`, format: "number", previous: true },
 };
 const ALL: readonly CalcPreset[] = ["share", "bucketShare", "change", "difference"];
 
@@ -25,10 +27,13 @@ const ALL: readonly CalcPreset[] = ["share", "bucketShare", "change", "differenc
  * whole range, so it needs a time field and no grain. What does not fit is not offered.
  */
 export function presetsFor(query: StoredQuery | undefined): CalcPreset[] {
-	if (query === undefined) return [];
+	const first = query?.measures[0];
+	if (query === undefined || first === undefined) return [];
 	const grain = query.time?.grain !== undefined;
 	const time = query.time !== undefined;
+	const added = new Set((query.calc ?? []).map((c) => JSON.stringify(c.formula)));
 	return ALL.filter((p) => {
+		if (added.has(JSON.stringify(presetFormula(p, first.id)))) return false;
 		if (p === "bucketShare") return grain;
 		return PRESETS[p].previous ? time && !grain : true;
 	});
@@ -58,7 +63,7 @@ export function addCalc(meta: Meta, state: BuilderState, preset: CalcPreset): Bu
 	const calc = {
 		id: freshId(query, preset),
 		formula: presetFormula(preset, first.id),
-		label,
+		label: label(labelOf(meta, first.measure).toLowerCase()),
 		format,
 	};
 	return withQuery(meta, state, {

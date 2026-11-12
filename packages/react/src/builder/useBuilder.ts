@@ -6,6 +6,7 @@ import type { BuilderState } from "./base";
 import * as base from "./base";
 import * as calc from "./calc";
 import { labelOf, type Meta } from "./labels";
+import { measureHint } from "./options";
 import * as ops from "./state";
 
 const NO_META: Meta = { sources: [] };
@@ -77,6 +78,18 @@ export function useBuilder(initial?: Widget) {
 			setState((s) => base.setKind(s, kind));
 		},
 		labelOf: (member: string) => labelOf(meta, member),
+		/** An entry of the query by its id: a measure's label, or a calc's name. */
+		entryLabel: (id: string) => {
+			const query = state.query;
+			const measure = query?.measures.find((m) => m.id === id);
+			if (measure !== undefined) return measure.label ?? labelOf(meta, measure.measure);
+			return query?.calc?.find((c) => c.id === id)?.label ?? id;
+		},
+		/** How a measure aggregates and its unit, as the picker showed it. */
+		measureDetail: (member: string) => {
+			const found = meta.sources.flatMap((s) => s.measures).find((m) => m.id === member);
+			return found === undefined ? undefined : measureHint(found);
+		},
 	};
 }
 
