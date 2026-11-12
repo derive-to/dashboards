@@ -90,7 +90,8 @@ The oracle answers any query over plain rows. It is the reference every engine i
 against, and it is useful for checking a model:
 
 ```ts
-import { evaluate, UTC_OFFSET } from "@derive-dashboards/core/oracle";
+import { UTC_OFFSET } from "@derive-dashboards/core";
+import { evaluate } from "@derive-dashboards/core/oracle";
 
 const result = evaluate({
 	model,
