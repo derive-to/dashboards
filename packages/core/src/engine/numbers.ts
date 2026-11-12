@@ -6,8 +6,16 @@ import type { Build, Scope } from "./build";
 import { exprSql } from "./members";
 import { type Fragment, ident, join, keyword, sql } from "./sql";
 
-/** The SQL columns one measure needs, and how they become its cell. */
-export type MeasureCols = { sql: readonly Fragment[]; decode: (raw: readonly unknown[]) => Cell };
+/**
+ * The SQL columns one measure needs, and how they become its cell. `order` is the aggregate
+ * itself, uncast, when the database can rank groups by it in the same order the shape step
+ * would (count, sum, min and max); avg, ratio and percentile rank from their operands.
+ */
+export type MeasureCols = {
+	sql: readonly Fragment[];
+	decode: (raw: readonly unknown[]) => Cell;
+	order?: Fragment;
+};
 
 type Exact = Exclude<Numeric, "float">;
 
@@ -55,8 +63,10 @@ export function exactCols(
 	};
 	if (def.kind === "min" || def.kind === "max") {
 		const value = rowExact(b, scope, def);
+		const agg = sql`${keyword(def.kind)}(${value})${where}`;
 		return {
-			sql: [asText(sql`${keyword(def.kind)}(${value})`)],
+			order: agg,
+			sql: [b.dialect.cast(agg, "text")],
 			decode: ([raw]) => {
 				const n = minor(raw);
 				return n === null ? null : cellOf(exactNum(n, scale), false);
@@ -67,6 +77,7 @@ export function exactCols(
 	const sum = asText(sql`sum(${value})`);
 	if (def.kind !== "avg") {
 		return {
+			order: sql`sum(${value})${where}`,
 			sql: [sum],
 			decode: ([raw]) => {
 				const n = minor(raw);
@@ -93,5 +104,8 @@ export function floatCols(b: Build, scope: Scope, def: OfMeasure, where: Fragmen
 		def.kind === "percentile"
 			? b.dialect.percentile(value, def.p)
 			: sql`${keyword(def.kind)}(${value})`;
-	return { sql: [sql`${agg}${where}`], decode: ([raw]) => float(raw) };
+	const cols = { sql: [sql`${agg}${where}`], decode: ([raw]: readonly unknown[]) => float(raw) };
+	return def.kind === "percentile" || def.kind === "avg"
+		? cols
+		: { ...cols, order: sql`${agg}${where}` };
 }

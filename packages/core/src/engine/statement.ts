@@ -27,6 +27,9 @@ export type Level = {
 	restrict?: { keys: readonly (readonly Primitive[])[]; negate: boolean };
 	/** One row per group present: no row at all when nothing matched. */
 	nonEmpty?: boolean;
+	/** Rank in the database: ORDER BY these, then LIMIT `take`. */
+	order?: readonly Fragment[];
+	take?: number;
 };
 
 const and = (parts: readonly Fragment[]) =>
@@ -57,9 +60,11 @@ export function prepare(b: Build, query: WireQuery, span: Span | undefined): Pre
 	];
 	const keys = dims.map((id): KeyCol => {
 		const m = memberSql(b, fact.scope, id);
-		if (m.type !== "string" || m.collation !== "ci") return { sql: m.sql, type: m.type };
+		if (m.type !== "string") return { sql: m.sql, type: m.type };
+		// Keys compare and order by code point, as the shape step does.
+		if (m.collation !== "ci") return { sql: b.dialect.binary(m.sql), type: m.type };
 		return {
-			sql: b.dialect.fold(m.sql),
+			sql: b.dialect.binary(b.dialect.fold(m.sql)),
 			type: "string",
 			label: sql`min(${b.dialect.binary(m.sql)})`,
 		};
@@ -89,6 +94,14 @@ function restrictSql(b: Build, p: Prepared, restrict: NonNullable<Level["restric
 	return restrict.negate ? sql`NOT ${exists}` : exists;
 }
 
+/** HAVING for an ungrouped level that must not invent a row, then ORDER BY and LIMIT. */
+function tail(level: Level, grouped: number): Fragment {
+	const having = level.nonEmpty === true && grouped === 0 ? sql` HAVING count(*) > 0` : sql``;
+	const order = level.order === undefined ? sql`` : sql` ORDER BY ${join(level.order)}`;
+	const take = level.take === undefined ? sql`` : sql` LIMIT ${keyword(String(level.take))}`;
+	return sql`${having}${order}${take}`;
+}
+
 /** One level as a SELECT: [bucket][keys][labels][measure columns], grouped as asked. */
 export function levelSql(b: Build, p: Prepared, level: Level): Fragment {
 	const groupBy = [
@@ -101,7 +114,5 @@ export function levelSql(b: Build, p: Prepared, level: Level): Fragment {
 		level.restrict === undefined ? p.where : and([p.where, restrictSql(b, p, level.restrict)]);
 	const positions = groupBy.map((_g, i) => keyword(String(i + 1)));
 	const group = groupBy.length === 0 ? sql`` : sql` GROUP BY ${join(positions)}`;
-	const having =
-		level.nonEmpty === true && groupBy.length === 0 ? sql` HAVING count(*) > 0` : sql``;
-	return sql`SELECT ${join(select)} FROM ${p.from} WHERE ${where}${group}${having}`;
+	return sql`SELECT ${join(select)} FROM ${p.from} WHERE ${where}${group}${tail(level, groupBy.length)}`;
 }

@@ -1,7 +1,8 @@
+import { decimalColumns } from "../model/storage";
 import type { Calendar } from "../query/types";
 import { isZone } from "../time/temporal";
 import { principalTenant } from "../types/viewer";
-import { OracleError, type OracleInput } from "./data";
+import { OracleError, type OracleInput, type SourceRow } from "./data";
 
 /** A calendar from the host is checked like any input: an unknown zone or month is refused. */
 function checkCalendar(calendar: Calendar): void {
@@ -30,4 +31,22 @@ function checkTenant(input: OracleInput): void {
 export function checkRequest(input: OracleInput): void {
 	checkTenant(input);
 	checkCalendar(input.calendar);
+}
+
+const notFinite = (value: unknown) =>
+	value === "NaN" || (typeof value === "number" && !Number.isFinite(value));
+
+/**
+ * Refuses when a `decimal` column an exact measure reads holds NaN in any row the query
+ * aggregates, whichever group it falls in. Rows the viewer cannot reach are never checked.
+ */
+export function checkStorage(input: OracleInput, rows: readonly SourceRow[]): void {
+	const columns = decimalColumns(input.model, input.query);
+	const bad = columns.find((column) => rows.some((row) => notFinite(row.data[column])));
+	if (bad !== undefined) {
+		throw new OracleError(
+			"NUMERIC_STORAGE",
+			`The column "${bad}" holds NaN, which is not an exact number.`,
+		);
+	}
 }

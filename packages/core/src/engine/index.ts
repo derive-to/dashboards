@@ -5,4 +5,4 @@ export { assertPlan, type PlanContext } from "./assert";
 export type { Dialect, SqlType } from "./dialect";
 export type { AccessPlan, AccessTerm, Guard, SourceRef } from "./plan";
 export { FOLD_FUNCTION, foldFunctionSql, postgres } from "./postgres";
-export { type Answer, type EngineInput, runQuery } from "./run";
+export { type Answer, type EngineInput, type Ran, runQuery } from "./run";

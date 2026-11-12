@@ -52,7 +52,7 @@ async function run(c: ConformanceCase) {
 			},
 			session(db),
 		);
-		return answer;
+		return answer.answer;
 	} catch (error) {
 		if (error instanceof EngineError) return { error: error.code };
 		throw error;

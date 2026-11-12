@@ -1,6 +1,7 @@
 import { PGlite } from "@electric-sql/pglite";
 import { foldFunctionSql } from "../src/engine/postgres";
 import type { Model, ReadSession, TimeStorage } from "../src/index";
+import { exprLinearTerms } from "../src/model/validate/expr";
 import type { DataRow } from "../src/oracle/index";
 import { parseDate, parseNaiveTime, parseTextTime } from "../src/time/instant";
 
@@ -27,8 +28,8 @@ function columnTypes(model: Model, source: string, rows: readonly DataRow[]): Ma
 			d.kind === "time" ? [[d.column, storageType(d.storage)] as const] : [],
 		),
 		...Object.values(def?.measures ?? {}).flatMap((m) =>
-			"numeric" in m && m.numeric !== "float" && typeof m.of === "string"
-				? [[m.of, "numeric"] as const]
+			"numeric" in m && m.numeric !== "float"
+				? exprLinearTerms(m.of).map((t) => [t.column, "numeric"] as const)
 				: [],
 		),
 	];

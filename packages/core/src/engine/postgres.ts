@@ -123,6 +123,7 @@ export const postgres: Dialect = {
 		const instant = sql`(timestamptz 'epoch' + ${value} * interval '1 microsecond')`;
 		return sql`CAST(extract(${keyword(DATE_PARTS[datePart])} FROM ${instant} AT TIME ZONE ${zone}) AS double precision)`;
 	},
+	notFinite: (value) => sql`CAST(${value} AS numeric) = CAST('NaN' AS numeric)`,
 	percentile: (value, p) =>
 		sql`percentile_cont(${keyword(String(p / 100))}) WITHIN GROUP (ORDER BY CAST(${value} AS double precision))`,
 };

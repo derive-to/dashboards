@@ -36,4 +36,6 @@ export interface Dialect {
 	bucketDay(epochDay: Fragment, grain: Exclude<Grain, "hour">, calendar: Calendar): Fragment;
 	datePart(micros: Fragment, part: DatePart, zone: string): Fragment;
 	percentile(value: Fragment, p: number): Fragment;
+	/** True when an exact column holds a value that is not a finite number (Postgres NaN). */
+	notFinite(value: Fragment): Fragment;
 }

@@ -13,7 +13,7 @@ const isValue = (c: ResultColumn) => c.as.startsWith("m") || c.as.startsWith("c"
  * value of it; otherwise every value column is its own series.
  */
 export function toSeries(
-	answer: TileAnswer,
+	answer: Pick<TileAnswer, "columns" | "rows">,
 	locale?: string,
 ): { points: Point[]; series: Series[] } {
 	const keyCount = answer.columns.filter((c) => !isValue(c)).length;

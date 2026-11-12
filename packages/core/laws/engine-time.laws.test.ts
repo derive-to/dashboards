@@ -81,7 +81,7 @@ describe("Postgres buckets time as the oracle does", () => {
 						calendar: calendarIn(zone, 0, 4),
 					};
 					const { columns: _columns, ...expected } = evaluate(input);
-					expect(await runQuery(input, session(db))).toEqual(expected);
+					expect((await runQuery(input, session(db))).answer).toEqual(expected);
 				},
 			),
 			{ numRuns: 120 },

@@ -88,6 +88,14 @@ A query the engines refuse. The oracle refuses the same ones with `OracleError`.
 | `TIME_UNKNOWN` | The query's time names a dimension that is not a time dimension of the fact. |
 | `ZONE_UNKNOWN` | The request's zone is not in the time zone database. |
 
+## Result warnings
+
+An answer that came back, with something the viewer should know. In the receipt's `warnings`.
+
+| Code | Cause |
+| --- | --- |
+| `ROW_CAP` | The answer has more groups or rows than the row cap; it is cut and marked truncated. |
+
 ## Dashboard edits
 
 An edit the document reducer refuses.
@@ -120,6 +128,7 @@ Returned to a client by the request handler. Plugins add their own.
 | `PLUGIN_REQUIRED` | This dashboard uses a plugin that is not installed on this server. |
 | `QUERY_INVALID` | The query is not valid. |
 | `QUERY_REFERENCE` | The query refers to an entry that does not exist. |
+| `QUERY_TIMEOUT` | The query ran past its deadline. |
 | `RETRYABLE` | The request could not complete. Try again. |
 | `TENANT_MISSING` | The request has no value for a tenant key. |
 | `VERSION_CONFLICT` | The dashboard changed since this draft was started. |

@@ -57,7 +57,7 @@ async function main(): Promise<void> {
 				now: NOW,
 				calendar: CALENDAR,
 			};
-			const answer = await runQuery(input, session(db));
+			const { answer } = await runQuery(input, session(db));
 			console.log(`\n${tile.title}`);
 			const table = (rows: readonly (readonly Cell[])[]) =>
 				rows.map((row) => row.map((cell) => show(cell)));

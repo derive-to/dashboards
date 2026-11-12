@@ -4,7 +4,7 @@ import { inSpan, resolveRange } from "../time/range";
 import { momentMicros } from "../time/temporal";
 import { OracleError, type OracleInput, type SourceRow, sourceOf } from "./data";
 import { readerFor, target, whereOf } from "./members";
-import { checkRequest } from "./request";
+import { checkRequest, checkStorage } from "./request";
 import { rowInstant } from "./time-value";
 import { evaluateFilter } from "./tree";
 import { allowed, inTenant, readable } from "./visibility";
@@ -51,7 +51,8 @@ type Test = (row: SourceRow) => boolean;
 /**
  * The fact rows a query aggregates. Each row is decided by `effectiveFilter`, the shape the Lean
  * kernel proves: tenant, policy, every lock, every required filter (and the source's where),
- * the query's filters and range, and plugin additions (none yet).
+ * the query's filters and range, and plugin additions (none yet). A decimal operand holding NaN
+ * in any of those rows refuses the query (NUMERIC_STORAGE).
  */
 export function factRows(input: OracleInput): SourceRow[] {
 	checkRequest(input);
@@ -84,7 +85,9 @@ export function factRows(input: OracleInput): SourceRow[] {
 	};
 	const tests = effectiveFilter(parts).all;
 	const rows = (input.data[source] ?? []).map((data) => ({ source, data }));
-	return rows.filter((row) => tests.every((test) => test(row)));
+	const facts = rows.filter((row) => tests.every((test) => test(row)));
+	checkStorage(input, facts);
+	return facts;
 }
 
 /** Checks the request like `factRows`, then says whether the principal can read no row of the fact. */

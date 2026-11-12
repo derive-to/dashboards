@@ -1,4 +1,4 @@
-import type { Doc, TilesRequest, TilesResponse } from "@derive-dashboards/core";
+import type { Doc, Receipt, TileResult, TilesRequest } from "@derive-dashboards/core";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { Dashboard, type DashboardsClient, DashboardsProvider, formatCell } from "../src/index";
@@ -42,15 +42,33 @@ const doc: Doc = {
 	scope: { bySource: {} },
 };
 
+const receipt: Receipt = {
+	queryHash: "0",
+	provider: "builtin",
+	trust: "builtin",
+	sources: ["task"],
+	answeredBy: "base",
+	cache: "off",
+	calendar: { timezone: "UTC", weekStart: 1, fiscalYearStartMonth: 1 },
+	dataThrough: "2026-11-11T00:00:00Z",
+	computedAt: "2026-11-11T00:00:00Z",
+	consistency: "snapshot",
+	durationMs: 1,
+	rowsReturned: 1,
+	filter: { all: [] },
+	coverage: { applied: [], dropped: [] },
+	warnings: [],
+};
+
 function fakeClient(calls: TilesRequest[]): DashboardsClient {
-	const response: TilesResponse = {
+	const response: { results: TileResult[] } = {
 		results: [
 			{
 				widgetId: "open",
 				columns: [{ as: "m1", label: "Open", type: "int" }],
 				rows: [[{ t: "int", v: "1234" }]],
-				coverage: { applied: [], dropped: [] },
-				consistency: "snapshot",
+				status: "complete",
+				receipt,
 			},
 			{
 				widgetId: "byStatus",
@@ -60,8 +78,8 @@ function fakeClient(calls: TilesRequest[]): DashboardsClient {
 				],
 				rows: [["open", { t: "int", v: "3" }]],
 				totals: [[{ t: "int", v: "3" }]],
-				coverage: { applied: [], dropped: [] },
-				consistency: "snapshot",
+				status: "complete",
+				receipt,
 			},
 			{
 				widgetId: "revenue",

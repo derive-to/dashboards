@@ -7,6 +7,7 @@ export {
 	type ModelIssueCode,
 	type QueryRefusalCode,
 	type RawError,
+	type ResultWarningCode,
 	type RuntimeErrorCode,
 } from "./error/codes";
 export * from "./exact/index";
@@ -138,7 +139,6 @@ export type {
 	TileRequest,
 	TileResult,
 	TilesRequest,
-	TilesResponse,
 } from "./types/api";
 export type {
 	CodeDashboard,

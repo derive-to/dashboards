@@ -18,8 +18,9 @@ const base = {
 };
 const run = (data: OracleInput["data"], query: WireQuery, more: Partial<OracleInput> = {}) =>
 	evaluate({ ...base, data, query, ...more });
-/** Cases that run in workspace o1, so rows added to o2 must not change their answers. */
+/** Cases on Derive's rows that run in workspace o1, so rows added to o2 must not change their answers. */
 const inO1 = CASES.filter((c) => {
+	if (c.fixture !== undefined) return false;
 	const principal = c.principal ?? OWNER;
 	const tenant = principal.channel === "user" ? principal.viewer.tenant : principal.tenant;
 	return !("error" in c.expect) && tenant.org === "o1";

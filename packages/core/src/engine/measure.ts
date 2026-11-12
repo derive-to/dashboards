@@ -62,6 +62,7 @@ export function measureCols(
 		const what =
 			def.distinct === undefined ? sql`*` : sql`DISTINCT ${ident(scope.alias, def.distinct)}`;
 		return {
+			order: sql`count(${what})${where}`,
 			sql: [b.dialect.cast(sql`count(${what})${where}`, "text")],
 			decode: ([raw]) => ({ t: "int", v: text(raw) ?? "0" }),
 		};

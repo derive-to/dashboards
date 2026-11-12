@@ -43,4 +43,27 @@ describe("tiles by reference", () => {
 			await call("/dashboards/tile", "member", { dashboardId: "default:tasks", widgetId: "nope" }),
 		).toMatchObject({ status: 400, body: { error: { code: "TILE_UNKNOWN" } } });
 	});
+
+	it("gives every answer a receipt of what was read and under which filter", async () => {
+		const one = await call("/dashboards/tile", "admin", {
+			dashboardId: "default:tasks",
+			widgetId: "byStatus",
+			picks: { status: { op: "equals", values: ["open"] } },
+		});
+		expect(one.body).toMatchObject({
+			status: "complete",
+			receipt: {
+				provider: "builtin",
+				trust: "builtin",
+				sources: ["task"],
+				answeredBy: "base",
+				calendar: { timezone: "UTC", weekStart: 1, fiscalYearStartMonth: 1 },
+				rowsReturned: 1,
+				filter: { all: [{ member: "task.status", op: "equals", values: ["open"] }] },
+				coverage: { applied: ["status"], dropped: [] },
+				warnings: [],
+			},
+		});
+		expect(one.body).toHaveProperty("receipt.queryHash", expect.stringMatching(/^[0-9a-f]{64}$/u));
+	});
 });

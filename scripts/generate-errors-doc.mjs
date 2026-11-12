@@ -8,6 +8,7 @@ import {
 	DOCUMENT_REFUSALS,
 	MODEL_ISSUES,
 	QUERY_REFUSALS,
+	RESULT_WARNINGS,
 } from "../packages/core/src/error/codes.ts";
 
 const OUT = "docs/errors.md";
@@ -19,6 +20,11 @@ const SECTIONS = [
 		"Query refusals",
 		"A query the engines refuse. The oracle refuses the same ones with `OracleError`.",
 		QUERY_REFUSALS,
+	],
+	[
+		"Result warnings",
+		"An answer that came back, with something the viewer should know. In the receipt's `warnings`.",
+		RESULT_WARNINGS,
 	],
 	["Dashboard edits", "An edit the document reducer refuses.", DOCUMENT_REFUSALS],
 	[

@@ -1,49 +1,12 @@
-import type { Cell, WireQuery } from "../query/types";
-import type { Group, Key } from "../result/order";
-import type { Span } from "../time/range";
-import type { ReadSession } from "../types/source";
-import { assertPlan, type PlanContext } from "./assert";
-import { type Build, withClause } from "./build";
-import {
-	type Decoded,
-	decodeRow,
-	fill,
-	labelling,
-	perBucketRows,
-	rank,
-	sortSplit,
-	withCalcs,
-} from "./shape";
-import { sql } from "./sql";
-import { type Level, levelSql, type Prepared } from "./statement";
-import type { Answer, EngineInput } from "./types";
+import type { Cell } from "../query/types";
+import { type Ranked, ranked } from "./rank";
+import { levelRows, type Pass } from "./read";
+import { fill, perBucketRows, sortSplit, withCalcs } from "./shape";
+import type { Level } from "./statement";
+import { checkStorage } from "./storage";
+import type { Answer } from "./types";
 
-/** One query being answered: its build, session, request and prepared statement parts. */
-export type Pass = {
-	b: Build;
-	session: ReadSession;
-	input: EngineInput;
-	ctx: PlanContext;
-	query: WireQuery;
-	span: Span | undefined;
-	p: Prepared;
-};
-
-/** Checks the plan for every relation the statement reads, runs it, and decodes its rows. */
-async function levelRows(pass: Pass, level: Level): Promise<Decoded[]> {
-	const { b, p } = pass;
-	const body = levelSql(b, p, level);
-	assertPlan(b.plan, pass.input.model, pass.ctx, [...b.relations.keys()]);
-	const result = await pass.session.run(b.dialect.compile(sql`${withClause(b)}${body}`));
-	const layout = {
-		...(pass.query.time?.grain === undefined ? {} : { grain: pass.query.time.grain }),
-		bucket: level.bucket && p.bucket !== undefined,
-		keys: level.keys ? p.keys.length : 0,
-		labelled: level.keys ? p.keys.map((k) => k.label !== undefined) : [],
-		measures: p.measures.map((m) => ({ width: m.sql.length, decode: m.decode })),
-	};
-	return result.rows.map((raw) => decodeRow(layout, raw));
-}
+export type { Pass };
 
 async function totalsOf(pass: Pass): Promise<Pick<Answer, "totals">> {
 	if (pass.query.total !== true) return {};
@@ -51,30 +14,9 @@ async function totalsOf(pass: Pass): Promise<Pick<Answer, "totals">> {
 	return { totals: perBucketRows(pass.query, rows) };
 }
 
-type Ranked = { kept: Group<Cell[]>[]; dropped: boolean; relabel: (key: Key) => Cell[] };
-
-/** Every group over the whole range, ranked and cut to the limit, with each group's label. */
-async function ranked(pass: Pass): Promise<Ranked> {
-	const { query } = pass;
-	const groups =
-		(query.dimensions ?? []).length === 0
-			? []
-			: await levelRows(pass, { bucket: false, keys: true });
-	const relabel = labelling(groups);
-	const all = rank(
-		query,
-		groups.map((g) => ({ key: g.key, value: withCalcs(query, g.cells) })),
-	);
-	const kept = all.slice(0, query.limit ?? all.length);
-	return {
-		kept,
-		dropped: all.length > kept.length,
-		relabel,
-	};
-}
-
 function restriction(pass: Pass, r: Ranked, negate: boolean): Pick<Level, "restrict"> {
-	const limited = pass.query.limit !== undefined && (pass.query.dimensions ?? []).length > 0;
+	const limited =
+		(pass.query.limit !== undefined || r.truncated) && (pass.query.dimensions ?? []).length > 0;
 	return limited ? { restrict: { keys: r.kept.map((g) => g.key), negate } } : {};
 }
 
@@ -94,17 +36,29 @@ async function timeRows(pass: Pass, r: Ranked): Promise<Cell[][]> {
 	]);
 }
 
+const NOT_RANKED: Ranked = { kept: [], dropped: false, truncated: false, relabel: () => [] };
+
+/** Every level of one query, each computed by the database: totals, the rows, then Other. */
 export async function answer(pass: Pass): Promise<Answer> {
 	const { query } = pass;
+	await checkStorage(pass);
 	const totals = await totalsOf(pass);
-	if (query.time?.grain === undefined && (query.dimensions ?? []).length === 0) {
+	const grouped = (query.dimensions ?? []).length > 0;
+	if (query.time?.grain === undefined && !grouped) {
 		const [only] = await levelRows(pass, { bucket: false, keys: false });
 		return { rows: [withCalcs(query, only?.cells ?? [])], ...totals };
 	}
-	const r = await ranked(pass);
+	return { ...(await groupedRows(pass, grouped)), ...totals };
+}
+
+/** The rows of a grouped or time-split query, and Other; cut at the row cap. */
+async function groupedRows(pass: Pass, grouped: boolean): Promise<Answer> {
+	const r = grouped ? await ranked(pass) : NOT_RANKED;
 	const other = await otherOf(pass, r);
-	const rows = query.time?.grain === undefined ? keptRows(r) : await timeRows(pass, r);
-	return { rows, ...other, ...totals };
+	const rows = pass.query.time?.grain === undefined ? keptRows(r) : await timeRows(pass, r);
+	const cap = pass.input.maxRows ?? Infinity;
+	const truncated = r.truncated || rows.length > cap;
+	return { rows: rows.slice(0, cap), ...other, ...(truncated ? { truncated } : {}) };
 }
 
 async function otherOf(pass: Pass, r: Ranked): Promise<Pick<Answer, "other">> {

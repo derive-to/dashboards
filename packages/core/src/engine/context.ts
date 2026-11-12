@@ -5,7 +5,7 @@ import type { Build } from "./build";
 import { check, spanOf } from "./checks";
 import type { Dialect } from "./dialect";
 import { relationBody } from "./filter";
-import type { Pass } from "./levels";
+import type { Pass } from "./read";
 import { prepare } from "./statement";
 import type { EngineInput } from "./types";
 

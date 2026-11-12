@@ -99,6 +99,11 @@ export const QUERY_REFUSALS = {
 	ZONE_UNKNOWN: "The request's zone is not in the time zone database.",
 } as const;
 
+/** A result that answered, with something the viewer should know. Carried in the receipt. */
+export const RESULT_WARNINGS = {
+	ROW_CAP: "The answer has more groups or rows than the row cap; it is cut and marked truncated.",
+} as const;
+
 /** A dashboard edit the document reducer refuses. */
 export const DOCUMENT_REFUSALS = {
 	CONTROL_EXISTS: "A control with that id already exists.",
@@ -127,12 +132,14 @@ export const BASE_ERROR_CODES = defineErrorCodes({
 	DUPLICATE_COMMAND_ID: "A command id was reused with different contents.",
 	MERGE_STALE: "The dashboard or the draft changed since this merge was computed.",
 	PLUGIN_REQUIRED: "This dashboard uses a plugin that is not installed on this server.",
+	QUERY_TIMEOUT: "The query ran past its deadline.",
 	RETRYABLE: "The request could not complete. Try again.",
 });
 
 export type ModelIssueCode = keyof typeof MODEL_ISSUES;
 export type QueryRefusalCode = keyof typeof QUERY_REFUSALS;
 export type DocumentRefusalCode = keyof typeof DOCUMENT_REFUSALS;
+export type ResultWarningCode = keyof typeof RESULT_WARNINGS;
 export type RuntimeErrorCode = keyof typeof BASE_ERROR_CODES;
 /** Every code the core can put in an `Issue`. */
-export type IssueCode = ModelIssueCode | DocumentRefusalCode | "QUERY_INVALID";
+export type IssueCode = ModelIssueCode | DocumentRefusalCode | ResultWarningCode | "QUERY_INVALID";

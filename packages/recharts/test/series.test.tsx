@@ -2,12 +2,11 @@ import type { TileAnswer } from "@derive-dashboards/core";
 import { describe, expect, it } from "vitest";
 import { toSeries } from "../src/index";
 
-const base = { widgetId: "w", coverage: { applied: [], dropped: [] }, consistency: "snapshot" };
+type Rows = Pick<TileAnswer, "columns" | "rows">;
 
 describe("toSeries", () => {
 	it("makes one series per value column over the bucket axis, with readable labels", () => {
-		const answer: TileAnswer = {
-			...base,
+		const answer: Rows = {
 			columns: [
 				{ as: "t", label: "Month", type: "time", grain: "month" },
 				{ as: "m1", label: "Revenue", type: "decimal", unit: "USD" },
@@ -27,8 +26,7 @@ describe("toSeries", () => {
 	});
 
 	it("splits the first value by a second key column, one series per value", () => {
-		const answer: TileAnswer = {
-			...base,
+		const answer: Rows = {
 			columns: [
 				{ as: "t", label: "Day", type: "time", grain: "day" },
 				{ as: "d1", label: "Status", type: "string" },

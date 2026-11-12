@@ -1,7 +1,7 @@
 import type { Model } from "../model/types";
 import type { LockEntry } from "../query/compose";
 import type { BoundFilter } from "../query/filter";
-import type { Calendar, Cell, WireQuery } from "../query/types";
+import type { Calendar, Cell, ResolvedRange, WireQuery } from "../query/types";
 import type { Moment } from "../time/temporal";
 import type { SourceName } from "../types/primitives";
 import type { Principal } from "../types/viewer";
@@ -16,6 +16,11 @@ export type EngineInput = {
 	/** The request's now: a `Date` or a Temporal `Instant`. */
 	now: Moment;
 	calendar: Calendar;
+	/**
+	 * The most groups or rows one answer returns. Past it the answer is `truncated`: cut in
+	 * rank order when the database ranks, empty when ranking needs every group.
+	 */
+	maxRows?: number;
 };
 
 /** Rows are `[bucket?, ...dimensions, ...measures, ...calcs]`, the layout the oracle uses. */
@@ -26,4 +31,9 @@ export type Answer = {
 	compare?: { rows: Cell[][]; totals?: Cell[][]; range: { from: string; to: string } };
 	/** Set when the principal can read no row of the fact source: no rows, not zeros. */
 	unreadable?: true;
+	/** Set when the answer hit `maxRows` and is not every row. */
+	truncated?: true;
 };
+
+/** An answer, and what was read to give it: every source the plan touched and the resolved range. */
+export type Ran = { answer: Answer; sources: readonly SourceName[]; range?: ResolvedRange };

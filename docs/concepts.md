@@ -244,8 +244,20 @@ database with exactly the oracle's answer:
 A query on a source the viewer can read no row of (its policy binds to "none") returns no
 rows and `unreadable: true`, not zeros, and runs no SQL.
 
-Not built yet: the `NUMERIC_STORAGE` check for NaN in decimal columns, ranking in SQL for
-large group counts, and the row cap.
+A Postgres `numeric` column can hold NaN, which is not an exact number. Before any level runs,
+the engine counts NaN in the decimal columns the measures read, over the query's filtered
+rows; any refuses the query with `NUMERIC_STORAGE`, wherever the NaN falls. A NaN in a row
+the viewer cannot reach is never seen.
+
+With a limit, groups ordered by a count, sum, min or max (or a dimension) are ranked in the
+database, so only the kept groups leave it. An avg, ratio, percentile or calc ranks from its
+operands after every group is read. Past the row cap (`query.maxRows`, default 5,000) an
+answer is `truncated` with a `ROW_CAP` warning: cut in rank order when the database ranked,
+and empty when ranking needed every group, so a cut never shows the wrong top.
+
+Every answer carries a receipt: the sources read, the resolved range and calendar, the
+filters that decided it, the consistency of its read, how long it took, and a hash of the
+bound query.
 
 ### How a tile is composed
 

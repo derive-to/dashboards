@@ -13,6 +13,7 @@ import {
 	DOCUMENT_REFUSALS,
 	MODEL_ISSUES,
 	QUERY_REFUSALS,
+	RESULT_WARNINGS,
 } from "../packages/core/src/error/codes.ts";
 
 const CORE = "packages/core";
@@ -75,8 +76,8 @@ function count(text, pattern) {
 
 /** Codes in the registry; the type checker refuses any other, and the doc is generated from it. */
 const ERROR_CODES = new Set(
-	[BASE_ERROR_CODES, DOCUMENT_REFUSALS, MODEL_ISSUES, QUERY_REFUSALS].flatMap((family) =>
-		Object.keys(family),
+	[BASE_ERROR_CODES, DOCUMENT_REFUSALS, MODEL_ISSUES, QUERY_REFUSALS, RESULT_WARNINGS].flatMap(
+		(family) => Object.keys(family),
 	),
 );
 

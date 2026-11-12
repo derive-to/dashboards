@@ -33,12 +33,20 @@ function Body({ widget, result, loading }: Props) {
 	);
 }
 
-/** A note when a viewer's filter could not apply to this tile's data. */
-function Dropped({ result, controlLabels }: Props) {
-	if (result === undefined || "error" in result || result.coverage.dropped.length === 0)
-		return null;
-	const names = result.coverage.dropped.map((id) => controlLabels?.get(id) ?? id);
-	return <p className="dd-tile-note">Not filtered by {names.join(", ")}</p>;
+/** Notes under a tile: a viewer's filter that could not apply, or an answer cut at the row cap. */
+function Notes({ result, controlLabels }: Props) {
+	if (result === undefined || "error" in result) return null;
+	const dropped = result.receipt.coverage.dropped.map((id) => controlLabels?.get(id) ?? id);
+	return (
+		<>
+			{dropped.length === 0 ? null : (
+				<p className="dd-tile-note">Not filtered by {dropped.join(", ")}</p>
+			)}
+			{result.status === "truncated" ? (
+				<p className="dd-tile-note">Showing the first {result.rows.length} rows</p>
+			) : null}
+		</>
+	);
 }
 
 /** One widget: its title, then its answer, a refusal, or an empty state. */
@@ -49,7 +57,7 @@ export function Tile(props: Props) {
 			<div className="dd-tile-body">
 				<Body {...props} />
 			</div>
-			<Dropped {...props} />
+			<Notes {...props} />
 		</section>
 	);
 }

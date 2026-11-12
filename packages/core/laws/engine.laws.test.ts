@@ -57,6 +57,25 @@ const query: fc.Arbitrary<WireQuery> = fc
 		total: fc.boolean(),
 		byDay: fc.boolean(),
 		fill: fc.constantFrom("zero" as const, "none" as const),
+		order: fc.option(
+			fc.array(
+				fc.record({
+					by: fc.constantFrom("m1", "m2", "m3", "d1", "d2", "d3"),
+					dir: fc.constantFrom("asc" as const, "desc" as const),
+				}),
+				{ minLength: 1, maxLength: 2 },
+			),
+			{ nil: undefined },
+		),
+	})
+	.map((r) => {
+		// Only entries that name a measure or dimension the query has.
+		const order = r.order?.filter((e) =>
+			e.by.startsWith("m")
+				? Number(e.by.slice(1)) <= r.measures.length
+				: Number(e.by.slice(1)) <= r.dims.length,
+		);
+		return { ...r, order: order === undefined || order.length === 0 ? undefined : order };
 	})
 	.map((r) => ({
 		kind: "aggregate" as const,
@@ -65,6 +84,9 @@ const query: fc.Arbitrary<WireQuery> = fc
 		dimensions: r.dims.map((member, i) => ({ as: `d${i + 1}` as const, member })),
 		...(r.filters === undefined ? {} : { filters: r.filters }),
 		...(r.limit === undefined ? {} : { limit: r.limit, other: r.other }),
+		...(r.order === undefined
+			? {}
+			: { order: r.order.map((e) => ({ by: e.by as `m${number}` | `d${number}`, dir: e.dir })) }),
 		total: r.total,
 		fill: r.fill,
 		...(r.byDay
@@ -106,7 +128,7 @@ function oracle(input: Parameters<typeof evaluate>[0]) {
 
 async function engine(input: Parameters<typeof evaluate>[0]) {
 	try {
-		return await runQuery(input, session(db));
+		return (await runQuery(input, session(db))).answer;
 	} catch (error) {
 		if (error instanceof EngineError) return { error: error.code };
 		throw error;

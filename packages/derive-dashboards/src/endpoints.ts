@@ -88,6 +88,7 @@ function tileContext(
 		options,
 		request: a.request,
 		principal: a.principal,
+		dashboardId: a.dashboardId,
 		doc: document,
 		picks: a.picks ?? {},
 		now,
