@@ -203,12 +203,13 @@ function readerCases(get: Get): void {
  * path with tenant isolation. A new adapter calls this from its own tests.
  */
 export function adapterSuite(name: string, open: OpenAdapter): void {
-	describe(`store adapter: ${name}`, () => {
+	// Migrations on an embedded database are slow on a shared CI runner.
+	describe(`store adapter: ${name}`, { timeout: 30_000 }, () => {
 		let adapter: DashAdapter;
 		let close: () => Promise<void>;
 		beforeAll(async () => {
 			({ adapter, close } = await open());
-		});
+		}, 30_000);
 		afterAll(() => close());
 		const get = () => adapter;
 		migrationCases(get);
