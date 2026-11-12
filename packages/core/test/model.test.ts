@@ -45,9 +45,9 @@ const sum = (of: unknown) => ({ m: { kind: "sum", of, numeric: exact, merge: "su
 const col = (name: string) => ({ col: name });
 const toMany = { to: "ticket", on: [["id", "team_id"]], relationship: "one_to_many" };
 const toOne = { to: "ticket", on: [["lead_id", "id"]], relationship: "many_to_one" };
-const manyTerms = Array.from({ length: 17 }, (_, i) => col(`c${i}`)).reduce<unknown>(
-	(acc, term) => (acc === undefined ? term : { op: "+", args: [acc, term] }),
-	undefined,
+const manyTerms = Array.from({ length: 16 }, (_, i) => col(`c${i + 1}`)).reduce<unknown>(
+	(acc, term) => ({ op: "+", args: [acc, term] }),
+	col("c0"),
 );
 
 /** [what is broken, how, the issue code it must produce] */
@@ -202,7 +202,7 @@ describe("validateModel", () => {
 		Object.assign(model.sources.team, { joins: { lead: toOne }, policy: { via: "lead" } });
 		Object.assign(model.sources.ticket, { policy: { via: "team" } });
 		const loops = issuesOf(model).filter((i) => i.code === "VIA_CYCLE");
-		expect(loops.map((i) => i.message)).toEqual([expect.stringMatching(/team -> ticket -> team/)]);
+		expect(loops.map((i) => i.message)).toEqual([expect.stringMatching(/team -> ticket -> team/u)]);
 	});
 
 	it("accepts a filter one join away and an exact linear expression", () => {

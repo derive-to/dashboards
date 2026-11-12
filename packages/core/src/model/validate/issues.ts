@@ -11,7 +11,7 @@ export function when(condition: boolean, code: string, path: Path, message: stri
 	return condition ? [issue(code, path, message)] : [];
 }
 
-const IDENTIFIER = /^[a-z][a-z0-9_]*$/i;
+const IDENTIFIER = /^[a-z][a-z0-9_]*$/iu;
 
 export function nameIssues(name: string, path: Path): Issue[] {
 	return when(!IDENTIFIER.test(name), "NAME_INVALID", path, `"${name}" is not a valid name.`);

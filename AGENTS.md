@@ -13,6 +13,9 @@ right. These rules are enforced by CI; this file says what they are and why.
 - **Functions return values.** A check returns the list of issues it found. It does not push
   into a list it was handed.
 - **No `any`, no non-null `!`, no `@ts-ignore`.** A cast needs a reason next to it.
+- **Lint.** oxlint with the correctness, suspicious, perf and pedantic categories, plus
+  type-aware rules (floating promises, unsafe `any` flows, exhaustive switches, needless
+  assertions) that run in CI as `pnpm lint:typed`.
 - **No to-do comments.** A known gap is written down as a known gap, in the code and the README.
 
 ## Correctness, strongest first

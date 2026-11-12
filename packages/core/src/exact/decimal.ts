@@ -21,7 +21,7 @@ export function formatExact(value: Exact, scale: number): string {
 	return `${value < 0n ? "-" : ""}${whole}${fraction}`;
 }
 
-const DECIMAL = /^(-?)(\d+)(?:\.(\d+))?$/;
+const DECIMAL = /^(-?)(\d+)(?:\.(\d+))?$/u;
 
 /** Decimal text as minor units. Undefined when it is not a number with at most `scale` places. */
 export function parseExact(text: string, scale: number): Exact | undefined {

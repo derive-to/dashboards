@@ -29,6 +29,8 @@ jobs:
         run: pnpm lint
       - name: Complexity, size and safety rules
         run: pnpm lint:code
+      - name: Type-aware lint
+        run: pnpm lint:typed
       - name: Core stays pure
         run: pnpm lint:purity
       - name: Types

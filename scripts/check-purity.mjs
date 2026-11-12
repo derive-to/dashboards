@@ -6,15 +6,15 @@ import { join, relative } from "node:path";
 const ROOT = "packages/core/src";
 
 const BANNED = [
-	[/\bfrom\s+["'](?!\.)[^"']+["']/, "imports a dependency or a Node module"],
-	[/\bimport\s*\(/, "uses a dynamic import"],
-	[/\bDate\.now\b|\bnew Date\s*\(/, "reads the clock; take `now` as an argument"],
-	[/\bMath\.random\b|\bcrypto\./, "uses randomness; take an id generator as an argument"],
-	[/\b(process|globalThis|window|document)\./, "touches the environment"],
-	[/\b(fetch|setTimeout|setInterval|queueMicrotask)\s*\(/, "does I/O or scheduling"],
-	[/\bconsole\./, "writes to the console"],
-	[/^(export\s+)?(let|var)\s/m, "has module-level mutable state"],
-	[/\bclass\s+\w+(?!\s+extends\s+Error)\s*\{/, "declares a class that is not an Error"],
+	[/\bfrom\s+["'](?!\.)[^"']+["']/u, "imports a dependency or a Node module"],
+	[/\bimport\s*\(/u, "uses a dynamic import"],
+	[/\bDate\.now\b|\bnew Date\s*\(/u, "reads the clock; take `now` as an argument"],
+	[/\bMath\.random\b|\bcrypto\./u, "uses randomness; take an id generator as an argument"],
+	[/\b(process|globalThis|window|document)\./u, "touches the environment"],
+	[/\b(fetch|setTimeout|setInterval|queueMicrotask)\s*\(/u, "does I/O or scheduling"],
+	[/\bconsole\./u, "writes to the console"],
+	[/^(export\s+)?(let|var)\s/mu, "has module-level mutable state"],
+	[/\bclass\s+\w+(?!\s+extends\s+Error)\s*\{/u, "declares a class that is not an Error"],
 ];
 
 function files(dir) {
@@ -28,10 +28,9 @@ function files(dir) {
 /** Comments and string contents are not code. */
 function codeOnly(text) {
 	return text
-		.replace(/\/\*[\s\S]*?\*\//g, "")
-		.replace(/\/\/.*$/gm, "")
-		.replace(/`(?:\\.|[^`\\])*`/g, "``")
-		.replace(/"(?:\\.|[^"\\])*"(?!\s*;?\s*$)/gm, (s) => (/^"\.{1,2}\//.test(s) ? s : s));
+		.replaceAll(/\/\*[\s\S]*?\*\//gu, "")
+		.replaceAll(/\/\/.*$/gmu, "")
+		.replaceAll(/`(?:\\.|[^`\\])*`/gu, "``");
 }
 
 const problems = files(ROOT).flatMap((path) => {

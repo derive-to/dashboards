@@ -3,7 +3,9 @@
 	"plugins": ["eslint", "typescript", "unicorn", "oxc", "import", "promise", "vitest"],
 	"categories": {
 		"correctness": "error",
-		"suspicious": "error"
+		"suspicious": "error",
+		"perf": "error",
+		"pedantic": "error"
 	},
 	"rules": {
 		"complexity": ["error", 10],
@@ -57,7 +59,31 @@
 			{
 				"assertFunctionNames": ["expect", "fc.assert", "equivalent", "assertType", "expectTypeOf"]
 			}
-		]
+		],
+		"typescript/no-floating-promises": "error",
+		"typescript/no-misused-promises": "error",
+		"typescript/await-thenable": "error",
+		"typescript/switch-exhaustiveness-check": "error",
+		"typescript/no-unnecessary-type-assertion": "error",
+		"typescript/restrict-template-expressions": "error",
+		"typescript/restrict-plus-operands": "error",
+		"typescript/no-base-to-string": "error",
+		"typescript/no-unsafe-argument": "error",
+		"typescript/no-unsafe-assignment": "error",
+		"typescript/no-unsafe-call": "error",
+		"typescript/no-unsafe-member-access": "error",
+		"typescript/no-unsafe-return": "error",
+		"typescript/only-throw-error": "error",
+		"typescript/return-await": "error",
+		"typescript/prefer-promise-reject-errors": "error",
+		"typescript/require-array-sort-compare": "error",
+		"typescript/no-redundant-type-constituents": "error",
+		"typescript/no-unnecessary-boolean-literal-compare": "error",
+		"typescript/no-unnecessary-template-expression": "error",
+		"typescript/no-unnecessary-type-arguments": "error",
+		"typescript/no-confusing-void-expression": "error",
+		"typescript/no-deprecated": "error",
+		"oxc/no-map-spread": "off"
 	},
 	"overrides": [
 		{
@@ -77,6 +103,18 @@
 			"files": ["**/proofs/**"],
 			"rules": {
 				"unicorn/no-array-sort": "off"
+			}
+		},
+		{
+			"files": ["**/laws/**", "**/proofs/**"],
+			"rules": {
+				"vitest/no-conditional-in-test": "off"
+			}
+		},
+		{
+			"files": ["**/proofs/**"],
+			"rules": {
+				"no-await-in-loop": "off"
 			}
 		}
 	],

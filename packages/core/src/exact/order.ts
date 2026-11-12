@@ -26,7 +26,7 @@ export function encodeOrdered(value: Exact): Uint8Array {
 	const magnitude = magnitudeBytes(negative ? -value : value);
 	const body = [magnitude.length >> 8, magnitude.length & 0xff, ...magnitude];
 	const flip = (byte: number) => (negative ? 0xff - byte : byte);
-	return Uint8Array.of(negative ? NEGATIVE : POSITIVE, ...body.map(flip));
+	return Uint8Array.of(negative ? NEGATIVE : POSITIVE, ...body.map((byte) => flip(byte)));
 }
 
 export function decodeOrdered(bytes: Uint8Array): Exact {

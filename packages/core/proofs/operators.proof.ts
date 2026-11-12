@@ -25,8 +25,8 @@ const operandLists = () => [[], [x], [x, y]];
 
 describe("the solver is not a rubber stamp", () => {
 	it("refutes a false claim with a counterexample", async () => {
-		expect(await s.prove(is("gt", v, x))).toMatch(/^sat: /);
-		expect(await s.prove(s.iff(is("gte", v, x), is("gt", v, x)))).toMatch(/^sat: /);
+		expect(await s.prove(is("gt", v, x))).toMatch(/^sat: /u);
+		expect(await s.prove(s.iff(is("gte", v, x), is("gt", v, x)))).toMatch(/^sat: /u);
 	});
 });
 

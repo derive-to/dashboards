@@ -76,7 +76,7 @@ describe("toWire", () => {
 				const { wire } = toWire(build(s, (slot) => slot));
 				for (const [i, calc] of (wire.calc ?? []).entries()) {
 					const text = JSON.stringify(calc.formula);
-					const refs = [...text.matchAll(/"ref":"c(\d+)"/g)].map((m) => Number(m[1]));
+					const refs = [...text.matchAll(/"ref":"c(\d+)"/gu)].map((m) => Number(m[1]));
 					expect(refs.every((n) => n <= i)).toBe(true);
 				}
 			}),

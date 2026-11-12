@@ -76,7 +76,13 @@ describe("the leaf truth table, on every combination", () => {
 		for (const op of ALL_OPS) {
 			expect(
 				everyCase(
-					(v, xs) => evaluateLeaf(v, op, xs, "ci") === evaluateLeaf(folded(v), op, xs.map(folded)),
+					(v, xs) =>
+						evaluateLeaf(v, op, xs, "ci") ===
+						evaluateLeaf(
+							folded(v),
+							op,
+							xs.map((x) => folded(x)),
+						),
 				),
 			).toEqual(HOLDS);
 		}
