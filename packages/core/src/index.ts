@@ -201,3 +201,4 @@ export {
 	type Viewer,
 } from "./types/viewer";
 export { canonical } from "./value/canonical";
+export { fold, foldingPairs } from "./value/casefold";

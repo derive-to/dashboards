@@ -2,8 +2,9 @@ import type { DatePart, Expr, ExprCondition, ExprFunction } from "../model/types
 import { civilFromDays, weekday } from "../time/civil";
 import { MICROS_PER_DAY } from "../time/instant";
 import type { Primitive } from "../types/primitives";
+import { fold } from "../value/casefold";
 import { type OracleInput, type SourceRow, sourceOf } from "./data";
-import { evaluateLeaf, fold } from "./filter";
+import { evaluateLeaf } from "./filter";
 import { timeValue } from "./time-value";
 
 type Ctx = { input: OracleInput; row: SourceRow };

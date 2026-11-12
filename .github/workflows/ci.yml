@@ -35,6 +35,8 @@ jobs:
         run: pnpm lint:dead
       - name: Core stays pure
         run: pnpm lint:purity
+      - name: Case folding matches the Unicode data
+        run: pnpm lint:casefold
       - name: Types
         run: pnpm typecheck
       - name: Tests, laws and proofs

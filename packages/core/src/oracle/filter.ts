@@ -1,20 +1,10 @@
 import type { Op } from "../query/filter";
 import type { Primitive } from "../types/primitives";
+import { fold } from "../value/casefold";
 import { type Logic, leaf } from "./logic";
 
 /** How text is compared. `binary` is code-point equality and order. `ci` folds case first. */
 export type Collation = "binary" | "ci";
-
-/**
- * The fold used for "ci".
- *
- * Known gap: this uses JavaScript's `toLowerCase`. The release will ship the Unicode simple
- * case-folding table instead, so the database functions built from the same table agree
- * exactly. The two differ for a small set of characters.
- */
-export function fold(text: string): string {
-	return text.toLowerCase();
-}
 
 function codePoints(text: string): number[] {
 	return Array.from(text, (char) => char.codePointAt(0) ?? 0);

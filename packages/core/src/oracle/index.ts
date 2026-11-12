@@ -1,6 +1,7 @@
+export { fold } from "../value/casefold";
 export { type DataRow, OracleError, type OracleInput, type SourceRow } from "./data";
 export { evaluate, type OracleResult } from "./evaluate";
-export { type Collation, compare, evaluateLeaf, fold, VALUES } from "./filter";
+export { type Collation, compare, evaluateLeaf, VALUES } from "./filter";
 export {
 	compareKeys,
 	type Group,

@@ -40,8 +40,8 @@ Strongest first. [AGENTS.md](AGENTS.md) has the rules.
    of values, or on generated inputs.
 4. **Example tests**: one case per validation rule.
 
-Known gap: case-insensitive comparison uses JavaScript's `toLowerCase` until the Unicode
-simple case-folding table is shipped.
+Case-insensitive text uses Unicode 16 simple case folding, generated from the Unicode data
+in `data/unicode/` and checked in CI.
 
 ## Develop
 
