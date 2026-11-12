@@ -1,10 +1,10 @@
 import { type Arith, type Bool, init } from "z3-solver";
 import type { Logic } from "../src/oracle/index";
 
-type B = Bool<"main">;
+type B = Bool;
 
 /** A cell value the solver knows nothing about: maybe null, of some type, with some rank. */
-export type Sym = { isNull: B; type: Arith<"main">; rank: Arith<"main"> };
+export type Sym = { isNull: B; type: Arith; rank: Arith };
 
 /**
  * Starts the solver and builds the symbolic instance of `Logic`. The operator definitions in
@@ -16,11 +16,12 @@ export type Sym = { isNull: B; type: Arith<"main">; rank: Arith<"main"> };
  * about `contains` and `startsWith` holds whatever text search does.
  */
 export async function startSolver() {
-	const { Context, em } = await init();
-	const Z = Context("main");
+	const z3 = await init();
+	const Z = z3.Context("main");
 	const text = (name: string) =>
 		Z.Function.declare(name, Z.Int.sort(), Z.Int.sort(), Z.Bool.sort());
-	const [contains, startsWith] = [text("contains"), text("startsWith")];
+	const contains = text("contains");
+	const startsWith = text("startsWith");
 	const comparable = (a: Sym, b: Sym) => Z.And(Z.Not(a.isNull), Z.Not(b.isNull), a.type.eq(b.type));
 
 	const logic: Logic<B, Sym> = {
@@ -32,8 +33,8 @@ export async function startSolver() {
 		isNull: (v) => v.isNull,
 		eq: (a, b) => Z.And(comparable(a, b), a.rank.eq(b.rank)),
 		lt: (a, b) => Z.And(comparable(a, b), a.rank.lt(b.rank)),
-		contains: (a, b) => Z.And(comparable(a, b), contains.call(a.rank, b.rank) as B),
-		startsWith: (a, b) => Z.And(comparable(a, b), startsWith.call(a.rank, b.rank) as B),
+		contains: (a, b) => Z.And(comparable(a, b), contains.call(a.rank, b.rank)),
+		startsWith: (a, b) => Z.And(comparable(a, b), startsWith.call(a.rank, b.rank)),
 	};
 
 	const sym = (name: string): Sym => ({
@@ -43,7 +44,8 @@ export async function startSolver() {
 	});
 
 	/** Proves `claim` for every value: asks for a counterexample and expects none to exist. */
-	const prove = async (claim: B): Promise<"proven" | string> => {
+	/** "proven", or the solver's answer and a counterexample. */
+	const prove = async (claim: B): Promise<string> => {
 		const solver = new Z.Solver();
 		solver.add(Z.Not(claim));
 		const answer = await solver.check();
@@ -55,8 +57,11 @@ export async function startSolver() {
 		sym,
 		prove,
 		implies: (a: B, b: B): B => Z.Implies(a, b),
-		iff: (a: B, b: B): B => Z.Eq(a, b) as B,
+		iff: (a: B, b: B): B => Z.Eq(a, b),
 		comparable,
-		stop: () => em.PThread.terminateAllThreads(),
+		stop: () => {
+			const threads = z3.em as { PThread: { terminateAllThreads: () => void } };
+			threads.PThread.terminateAllThreads();
+		},
 	};
 }

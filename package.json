@@ -15,7 +15,7 @@
 		"lint:code": "oxlint --deny-warnings .",
 		"lint:purity": "node scripts/check-purity.mjs",
 		"lint:package": "pnpm -r run lint:package",
-		"typecheck": "pnpm -r run typecheck",
+		"typecheck": "tsc --project tsconfig.json && pnpm -r run typecheck",
 		"test": "pnpm -r run test",
 		"lint:typed": "oxlint --type-aware --deny-warnings ."
 	},

@@ -29,6 +29,8 @@ type Defined<T> = { [K in keyof T as undefined extends T[K] ? never : K]: T[K] }
 /** Drops keys whose value is undefined, so an absent option stays absent. */
 function defined<T extends object>(value: T): Defined<T> {
 	const kept = Object.entries(value).filter(([, v]) => v !== undefined);
+	// Object.fromEntries cannot carry the key filter in its type; `kept` is exactly that filter.
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion
 	return Object.fromEntries(kept) as Defined<T>;
 }
 
@@ -68,7 +70,7 @@ function rewriteFormula(
 		};
 	}
 	const alias = aliases.get(node.ref);
-	const later = alias?.startsWith("c") && Number(alias.slice(1)) > calcIndex;
+	const later = alias?.startsWith("c") === true && Number(alias.slice(1)) > calcIndex;
 	if (!isValueAlias(alias) || later) throw new QueryReferenceError(node.ref, where);
 	return { ref: alias };
 }
@@ -76,7 +78,7 @@ function rewriteFormula(
 function orderOf(stored: StoredQuery, aliases: Aliases): WireQuery["order"] {
 	return stored.order?.map((entry) => {
 		const by = aliases.get(entry.by);
-		if (!by) throw new QueryReferenceError(entry.by, "The order");
+		if (by === undefined) throw new QueryReferenceError(entry.by, "The order");
 		return { by, dir: entry.dir };
 	});
 }

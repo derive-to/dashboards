@@ -49,7 +49,7 @@ function joinIssues(model: Model, name: string, source: SourceDef, path: Path): 
 /** Every source must say how it is tied to a tenant. There is no default. */
 function tenantIssues(model: Model, source: SourceDef, path: Path): Issue[] {
 	const tenant = source.tenant;
-	if (!tenant)
+	if (tenant === undefined)
 		return [issue("TENANT_MISSING", path, "Every source must say how it is tied to a tenant.")];
 	if ("via" in tenant) return viaJoinIssues(source, tenant.via, [...path, "via"]);
 	if (!("columns" in tenant)) return [];
@@ -57,7 +57,7 @@ function tenantIssues(model: Model, source: SourceDef, path: Path): Issue[] {
 	return [
 		...keys.flatMap((key) =>
 			when(
-				!tenant.columns[key],
+				(tenant.columns[key] ?? "") === "",
 				"TENANT_COLUMN_MISSING",
 				[...path, "columns", key],
 				`No column is given for the tenant key "${key}".`,

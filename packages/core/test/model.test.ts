@@ -51,7 +51,7 @@ const manyTerms = Array.from({ length: 16 }, (_, i) => col(`c${i + 1}`)).reduce<
 );
 
 /** [what is broken, how, the issue code it must produce] */
-const BROKEN: [string, (m: LooseModel) => void, string][] = [
+const BROKEN: [string, (m: LooseModel) => unknown, string][] = [
 	["no tenant binding", (m) => delete m.sources.ticket.tenant, "TENANT_MISSING"],
 	[
 		"a tenant key with no column",

@@ -7,11 +7,10 @@ export type RawError<Code extends string = string> = { code: Code; message: stri
 export function defineErrorCodes<const T extends Record<string, string>>(
 	codes: T,
 ): { [K in keyof T & string]: RawError<K> } {
-	const out = {} as { [K in keyof T & string]: RawError<K> };
-	for (const key of Object.keys(codes) as (keyof T & string)[]) {
-		out[key] = { code: key, message: codes[key] as string };
-	}
-	return out;
+	const entries = Object.entries(codes).map(([code, message]) => [code, { code, message }]);
+	// Object.fromEntries cannot carry a mapped type; the entries above build exactly that shape.
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion
+	return Object.fromEntries(entries) as { [K in keyof T & string]: RawError<K> };
 }
 
 export const BASE_ERROR_CODES = defineErrorCodes({

@@ -35,11 +35,15 @@ export function compareKeys(a: Key, b: Key): number {
 }
 
 /** Groups rows by key. Keys match null-safely: two null parts are the same group. */
-export function groupRows<Row>(rows: readonly Row[], keyOf: (row: Row) => Key): Map<string, Row[]> {
-	const groups = new Map<string, Row[]>();
+export function groupRows<Row>(
+	rows: readonly Row[],
+	keyOf: (row: Row) => Key,
+): Map<string, { key: Key; rows: Row[] }> {
+	const groups = new Map<string, { key: Key; rows: Row[] }>();
 	for (const row of rows) {
-		const id = canonical(keyOf(row));
-		groups.set(id, [...(groups.get(id) ?? []), row]);
+		const key = keyOf(row);
+		const id = canonical(key);
+		groups.set(id, { key, rows: [...(groups.get(id)?.rows ?? []), row] });
 	}
 	return groups;
 }
@@ -60,10 +64,10 @@ export function levels<Row, Out>(
 	aggregate: (rows: readonly Row[]) => Out,
 	options: LevelOptions<Out> = {},
 ): Levels<Out> {
-	const grouped = [...groupRows(rows, keyOf).values()].map((members) => {
-		const key = keyOf(members[0] as Row);
-		return { key, members, value: aggregate(members) };
-	});
+	const grouped = [...groupRows(rows, keyOf).values()].map((group) => ({
+		key: group.key,
+		value: aggregate(group.rows),
+	}));
 	const rankBy = options.rankBy ?? (() => 0);
 	const ranked = grouped.toSorted((a, b) => rankBy(a.value, b.value) || compareKeys(a.key, b.key));
 	const kept = ranked.slice(0, options.limit ?? ranked.length);

@@ -44,7 +44,7 @@ function openPolicyIssues(model: Model, name: string, source: SourceDef, path: P
 }
 
 export function rowPolicyIssues(policy: RowPolicy, path: Path): Issue[] {
-	if (!policy.rules)
+	if (policy.rules === undefined)
 		return [issue("POLICY_RULES_MISSING", path, "A policy needs a list of rules.")];
 	const names = policy.rules.flatMap((rule) => (rule.name === undefined ? [] : [rule.name]));
 	const duplicate = names.find((n, i) => names.indexOf(n) !== i);

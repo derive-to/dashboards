@@ -18,7 +18,9 @@ beforeAll(async () => {
 	s = await startSolver();
 	[v, x, y] = [s.sym("v"), s.sym("x"), s.sym("y")];
 });
-afterAll(() => s.stop());
+afterAll(() => {
+	s.stop();
+});
 
 const is = (op: Op, value: Sym, ...operands: Sym[]) => leaf(s.logic, op, value, operands);
 const operandLists = () => [[], [x], [x, y]];

@@ -17,7 +17,7 @@ function attributeValues(viewer: Viewer, key: string): readonly string[] {
 function viewerMatches(when: ViewerMatch | undefined, viewer: Viewer): boolean {
 	const roles = when?.roles;
 	const attribute = when?.attribute;
-	const roleOk = roles === undefined || roles.some((role) => viewer.roles?.includes(role));
+	const roleOk = roles === undefined || roles.some((role) => viewer.roles?.includes(role) === true);
 	const attributeOk =
 		attribute === undefined ||
 		attributeValues(viewer, attribute.key).some((value) => attribute.in.includes(value));

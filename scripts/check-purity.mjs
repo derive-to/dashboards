@@ -6,17 +6,27 @@ import { join, relative } from "node:path";
 const ROOT = "packages/core/src";
 
 const BANNED = [
-	[/\bfrom\s+["'](?!\.)[^"']+["']/u, "imports a dependency or a Node module"],
-	[/\bimport\s*\(/u, "uses a dynamic import"],
-	[/\bDate\.now\b|\bnew Date\s*\(/u, "reads the clock; take `now` as an argument"],
-	[/\bMath\.random\b|\bcrypto\./u, "uses randomness; take an id generator as an argument"],
-	[/\b(process|globalThis|window|document)\./u, "touches the environment"],
-	[/\b(fetch|setTimeout|setInterval|queueMicrotask)\s*\(/u, "does I/O or scheduling"],
-	[/\bconsole\./u, "writes to the console"],
-	[/^(export\s+)?(let|var)\s/mu, "has module-level mutable state"],
-	[/\bclass\s+\w+(?!\s+extends\s+Error)\s*\{/u, "declares a class that is not an Error"],
+	{ pattern: /\bfrom\s+["'](?!\.)[^"']+["']/u, why: "imports a dependency or a Node module" },
+	{ pattern: /\bimport\s*\(/u, why: "uses a dynamic import" },
+	{ pattern: /\bDate\.now\b|\bnew Date\s*\(/u, why: "reads the clock; take `now` as an argument" },
+	{
+		pattern: /\bMath\.random\b|\bcrypto\./u,
+		why: "uses randomness; take an id generator as an argument",
+	},
+	{ pattern: /\b(process|globalThis|window|document)\./u, why: "touches the environment" },
+	{
+		pattern: /\b(fetch|setTimeout|setInterval|queueMicrotask)\s*\(/u,
+		why: "does I/O or scheduling",
+	},
+	{ pattern: /\bconsole\./u, why: "writes to the console" },
+	{ pattern: /^(export\s+)?(let|var)\s/mu, why: "has module-level mutable state" },
+	{
+		pattern: /\bclass\s+\w+(?!\s+extends\s+Error)\s*\{/u,
+		why: "declares a class that is not an Error",
+	},
 ];
 
+/** @param {string} dir @returns {string[]} */
 function files(dir) {
 	return readdirSync(dir).flatMap((name) => {
 		const path = join(dir, name);
@@ -26,6 +36,7 @@ function files(dir) {
 }
 
 /** Comments and string contents are not code. */
+/** @param {string} text */
 function codeOnly(text) {
 	return text
 		.replaceAll(/\/\*[\s\S]*?\*\//gu, "")
@@ -35,8 +46,8 @@ function codeOnly(text) {
 
 const problems = files(ROOT).flatMap((path) => {
 	const code = codeOnly(readFileSync(path, "utf8"));
-	return BANNED.filter(([pattern]) => pattern.test(code)).map(
-		([, why]) => `${relative(".", path)}: ${why}`,
+	return BANNED.filter(({ pattern }) => pattern.test(code)).map(
+		({ why }) => `${relative(".", path)}: ${why}`,
 	);
 });
 

@@ -67,7 +67,7 @@ function outcome(rules: readonly PolicyRule[], principal: Principal): string {
 describe("row-policy binding and the Lean model", () => {
 	it("agree on 73 policies for 10 principals", () => {
 		const ours = POLICIES.flatMap((rules) => PRINCIPALS.map((p) => outcome(rules, p))).join("");
-		const at = [...ours].findIndex((char, i) => char !== table?.[i]);
+		const at = ours.split("").findIndex((char, i) => char !== table?.[i]);
 		expect({ length: ours.length, firstDifference: at }).toEqual({
 			length: table?.length,
 			firstDifference: -1,

@@ -39,7 +39,7 @@ export type TenantBinding =
 
 /** Which rows a principal may read. One of these is required on every source. */
 export type PolicyBinding =
-	| "all"
+	/** "all" for every row, or the name of a policy declared under `model.policies`. */
 	| PolicyName
 	| RowPolicy
 	/** Visible only if the parent row is. A list is ANDed. */

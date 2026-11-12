@@ -83,7 +83,11 @@
 		"typescript/no-unnecessary-type-arguments": "error",
 		"typescript/no-confusing-void-expression": "error",
 		"typescript/no-deprecated": "error",
-		"oxc/no-map-spread": "off"
+		"oxc/no-map-spread": "off",
+		"typescript/prefer-readonly-parameter-types": "off",
+		"typescript/consistent-return": "off",
+		"typescript/no-unsafe-type-assertion": "error",
+		"typescript/strict-boolean-expressions": "error"
 	},
 	"overrides": [
 		{
@@ -115,6 +119,12 @@
 			"files": ["**/proofs/**"],
 			"rules": {
 				"no-await-in-loop": "off"
+			}
+		},
+		{
+			"files": ["**/test/**", "**/laws/**", "**/proofs/**"],
+			"rules": {
+				"typescript/no-unsafe-type-assertion": "off"
 			}
 		}
 	],

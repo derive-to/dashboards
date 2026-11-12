@@ -37,7 +37,8 @@ describe("options and what is inferred from them", () => {
 	it("exposes a plugin's endpoints under its id, with the exact body", () => {
 		const dash = deriveDashboards({ ...base, plugins: [sharing, variables] });
 		expectTypeOf(dash.api.variables.set.path).toEqualTypeOf<"/variables/set">();
-		expectTypeOf(dash.api.variables.set.parse).returns.toEqualTypeOf<{
+		type SetEndpoint = typeof dash.api.variables.set;
+		expectTypeOf<ReturnType<SetEndpoint["parse"]>>().toEqualTypeOf<{
 			name: string;
 			values: string[];
 		}>();
