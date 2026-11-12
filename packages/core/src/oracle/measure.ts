@@ -1,10 +1,10 @@
-import { canonical } from "../document/canonical";
-import { parseExact } from "../exact/decimal";
+import { storedExact } from "../exact/decimal";
 import { sumLinear } from "../exact/sum";
 import type { MeasureDef, Numeric, SourceDef } from "../model/types";
 import { exprLinearTerms } from "../model/validate/expr";
 import type { Cell } from "../query/types";
 import type { Primitive } from "../types/primitives";
+import { canonical } from "../value/canonical";
 import type { OracleInput, SourceRow } from "./data";
 import { evalExpr } from "./expr";
 import { cellOf, divide, exactNum, numOf } from "./number";
@@ -25,14 +25,8 @@ function floats(ctx: Ctx, rows: readonly SourceRow[], of: OfMeasure): number[] {
 	});
 }
 
-/** A stored exact value as minor units: an integer, or decimal text at the scale. */
 function minorUnits(value: Primitive, numeric: Exclude<Numeric, "float">): bigint | null {
-	if (typeof value === "number" && Number.isInteger(value) && numeric.stored === "minor_units")
-		return BigInt(value);
-	if (typeof value === "string" && numeric.stored === "minor_units" && /^-?\d+$/u.test(value))
-		return BigInt(value);
-	if (value === null || numeric.stored !== "decimal") return null;
-	return parseExact(String(value), numeric.scale) ?? null;
+	return storedExact(value, numeric.stored, numeric.scale);
 }
 
 function exactSum(rows: readonly SourceRow[], measure: ExactMeasure) {

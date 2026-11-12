@@ -1,7 +1,8 @@
-import { canonical } from "../document/canonical";
+import { parseMemberId, type ResolvedDimension, resolveDimension } from "../model/member";
 import type { DimensionDef } from "../model/types";
 import { type BoundFilter, isBound } from "../query/filter";
 import type { Primitive } from "../types/primitives";
+import { canonical } from "../value/canonical";
 import { joined, OracleError, type OracleInput, type SourceRow, sourceOf } from "./data";
 import { evalExpr } from "./expr";
 import { type Collation, compare, fold } from "./filter";
@@ -59,40 +60,32 @@ function dimensionValue(input: OracleInput, row: SourceRow, dim: DimensionDef): 
 	return reached === undefined ? null : (reached.data[dim.label] ?? null);
 }
 
-/** The value of a member id (`source.dim` or `source.join.dim`) on a row of that source. */
-function memberValue(input: OracleInput, row: SourceRow, member: string): Primitive {
-	const [, second, third] = member.split(".");
-	const source = sourceOf(input.model, row.source);
-	if (third === undefined) {
-		const dim = source.dimensions[second ?? ""];
-		if (dim === undefined)
-			throw new OracleError("MEMBER_UNKNOWN", `"${member}" is not a dimension.`);
-		return dimensionValue(input, row, dim);
+function dimensionOf(input: OracleInput, source: string, member: string): ResolvedDimension {
+	const resolved = resolveDimension(input.model, source, member);
+	if (resolved === undefined) {
+		throw new OracleError("MEMBER_UNKNOWN", `"${member}" is not a dimension of "${source}".`);
 	}
-	const reached = target(input, row, second ?? "");
-	if (reached === undefined) return null;
-	const dim = sourceOf(input.model, reached.source).dimensions[third];
-	if (dim === undefined) throw new OracleError("MEMBER_UNKNOWN", `"${member}" is not a dimension.`);
-	return dimensionValue(input, reached, dim);
+	return resolved;
+}
+
+/** The value of a member id on a row of its source; a hidden or missing join target is null. */
+function memberValue(input: OracleInput, row: SourceRow, member: string): Primitive {
+	const resolved = dimensionOf(input, row.source, member);
+	const owner = resolved.join === undefined ? row : target(input, row, resolved.join);
+	return owner === undefined ? null : dimensionValue(input, owner, resolved.dimension);
 }
 
 /** The collation of a member: "ci" only for a string dimension that declares it. */
 function collationOf(input: OracleInput, source: string, member: string): Collation {
-	const [, second, third] = member.split(".");
-	const owner =
-		third === undefined ? source : sourceOf(input.model, source).joins?.[second ?? ""]?.to;
-	const dim =
-		owner === undefined
-			? undefined
-			: sourceOf(input.model, owner).dimensions[third ?? second ?? ""];
-	return dim?.kind === "string" ? dim.collation : "binary";
+	const { dimension } = dimensionOf(input, source, member);
+	return dimension.kind === "string" ? dimension.collation : "binary";
 }
 
 /** How filters read rows: member values, collations, and the visible child rows of a join. */
 export function readerFor(input: OracleInput): RowReader<SourceRow> {
 	return {
 		value: (row, member) => memberValue(input, row, member),
-		collation: (member) => collationOf(input, member.split(".")[0] ?? "", member),
+		collation: (member) => collationOf(input, parseMemberId(member)?.source ?? "", member),
 		children: (row, join) => joined(input, row, join).filter((child) => visible(input, child)),
 	};
 }

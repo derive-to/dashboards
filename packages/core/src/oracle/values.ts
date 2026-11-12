@@ -1,3 +1,4 @@
+import { resolveMeasure } from "../model/member";
 import type { MeasureDef, SourceDef } from "../model/types";
 import type { BoundFilter, WireFilter } from "../query/filter";
 import type { Cell } from "../query/types";
@@ -41,7 +42,7 @@ export function valueCells(ctx: ValueCtx, rows: readonly SourceRow[]): Cell[] {
 	const { query } = ctx.input;
 	const cells = new Map<string, Cell>();
 	for (const m of query.measures) {
-		const def = ctx.source.measures[m.measure.split(".")[1] ?? ""];
+		const def = resolveMeasure(ctx.input.model, ctx.input.query.source, m.measure);
 		if (def === undefined)
 			throw new OracleError("MEASURE_UNKNOWN", `"${m.measure}" is not a measure.`);
 		cells.set(m.as, cellFor(ctx, rows, def, m.filter));

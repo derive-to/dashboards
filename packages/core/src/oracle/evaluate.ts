@@ -1,5 +1,5 @@
-import { canonical } from "../document/canonical";
 import type { Cell } from "../query/types";
+import { canonical } from "../value/canonical";
 import { type OracleInput, type SourceRow, sourceOf } from "./data";
 import { factRows } from "./facts";
 import { compareKeys, type Key, levels } from "./levels";

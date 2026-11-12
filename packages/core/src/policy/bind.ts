@@ -1,4 +1,4 @@
-import type { PolicyFilter, RowPolicy } from "../model/types";
+import type { Model, PolicyFilter, RowPolicy } from "../model/types";
 import type { BoundPolicyFilter } from "../query/compose";
 import type { ViewerRef } from "../query/filter";
 import type { Principal, Viewer } from "../types/viewer";
@@ -65,4 +65,13 @@ export function bindPolicy(policy: RowPolicy, principal: Principal): BoundRule {
 	if (allow === "all" || allow === "none") return allow;
 	const viewer = principal.channel === "user" ? principal.viewer : undefined;
 	return bindFilter(allow, viewer) ?? "none";
+}
+
+/** `"all"` on a source means one rule that allows every row, for signed-in users only. */
+const ALL_FOR_USERS: RowPolicy = { rules: [{ allow: "all" }] };
+
+/** The row policy a source names. An unknown name has no rules, so it allows no rows. */
+export function namedPolicy(model: Model, name: string): RowPolicy {
+	if (name === "all") return ALL_FOR_USERS;
+	return model.policies?.[name] ?? { rules: [] };
 }

@@ -1,46 +1,8 @@
 import type { WireFilter } from "../../query/filter";
 import type { Issue } from "../../types/primitives";
-import type { DimensionDef, Model } from "../types";
+import { resolveDimension } from "../member";
+import type { Model } from "../types";
 import { issue, type Path, when } from "./issues";
-
-export type ResolvedDimension = { source: string; join?: string; dimension: DimensionDef };
-
-/**
- * Finds a dimension from a member id written relative to a source: `source.dim` or
- * `source.join.dim`. One hop only, and never through a join to many rows.
- */
-export function resolveDimension(
-	model: Model,
-	sourceName: string,
-	memberId: string,
-): ResolvedDimension | undefined {
-	const [head, second, third, ...rest] = memberId.split(".");
-	if (head !== sourceName || second === undefined || rest.length > 0) return undefined;
-	return third === undefined
-		? ownDimension(model, sourceName, second)
-		: joinedDimension(model, sourceName, second, third);
-}
-
-function ownDimension(
-	model: Model,
-	sourceName: string,
-	name: string,
-): ResolvedDimension | undefined {
-	const dimension = model.sources[sourceName]?.dimensions[name];
-	return dimension ? { source: sourceName, dimension } : undefined;
-}
-
-function joinedDimension(
-	model: Model,
-	sourceName: string,
-	joinName: string,
-	name: string,
-): ResolvedDimension | undefined {
-	const join = model.sources[sourceName]?.joins?.[joinName];
-	if (!join || join.relationship === "one_to_many") return undefined;
-	const dimension = model.sources[join.to]?.dimensions[name];
-	return dimension ? { source: join.to, join: joinName, dimension } : undefined;
-}
 
 /** A filter written in the model may not name a viewer value, a variable or an unknown member. */
 export function modelFilterIssues(

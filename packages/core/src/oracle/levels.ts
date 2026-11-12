@@ -1,5 +1,5 @@
-import { canonical } from "../document/canonical";
 import type { Primitive } from "../types/primitives";
+import { canonical } from "../value/canonical";
 import { compare } from "./filter";
 
 export type Key = readonly Primitive[];

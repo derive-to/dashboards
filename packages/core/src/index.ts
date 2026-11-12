@@ -11,6 +11,13 @@ export {
 	type OwnDimensionId,
 	type SourceNameOf,
 } from "./model/define";
+export {
+	type MemberRef,
+	parseMemberId,
+	type ResolvedDimension,
+	resolveDimension,
+	resolveMeasure,
+} from "./model/member";
 export type {
 	DatePart,
 	DimensionDef,
@@ -35,9 +42,14 @@ export type {
 } from "./model/types";
 export { EXPR_FUNCTIONS } from "./model/types";
 export { type LinearTerm, linearTerms } from "./model/validate/expr";
-export { type ResolvedDimension, resolveDimension } from "./model/validate/filter";
 export { validateModel } from "./model/validate/index";
-export { type BoundRule, bindFilter, bindPolicy, viewerValues } from "./policy/bind";
+export {
+	type BoundRule,
+	bindFilter,
+	bindPolicy,
+	namedPolicy,
+	viewerValues,
+} from "./policy/bind";
 export { ruleMatches, selectRule } from "./policy/match";
 export {
 	type AssertionContext,
@@ -188,3 +200,4 @@ export {
 	type Verb,
 	type Viewer,
 } from "./types/viewer";
+export { canonical } from "./value/canonical";

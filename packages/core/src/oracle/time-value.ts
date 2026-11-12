@@ -1,4 +1,5 @@
-import type { TimeStorage } from "../model/types";
+import { resolveDimension } from "../model/member";
+import type { DimensionDef, TimeStorage } from "../model/types";
 import { bucketLabel } from "../time/bucket";
 import {
 	MICROS_PER_DAY,
@@ -8,7 +9,7 @@ import {
 	parseTextTime,
 } from "../time/instant";
 import type { Primitive } from "../types/primitives";
-import { OracleError, type OracleInput, type SourceRow, sourceOf } from "./data";
+import { OracleError, type OracleInput, type SourceRow } from "./data";
 
 function epochValue(storage: "epoch_ms" | "epoch_s", raw: Primitive): Micros | null {
 	if (typeof raw !== "number" || !Number.isFinite(raw)) return null;
@@ -42,13 +43,31 @@ export function timeValue(storage: TimeStorage, raw: Primitive): Micros | null {
 	return typeof raw === "string" ? textValue(storage, raw) : null;
 }
 
+/** The query's time dimension: an own time dimension of the fact source, or refused. */
+function queryTime(input: OracleInput): Extract<DimensionDef, { kind: "time" }> | undefined {
+	const time = input.query.time;
+	if (time === undefined) return undefined;
+	const resolved = resolveDimension(input.model, input.query.source, time.dimension);
+	if (resolved?.join !== undefined || resolved?.dimension.kind !== "time") {
+		throw new OracleError(
+			"TIME_UNKNOWN",
+			`"${time.dimension}" is not a time dimension of the fact.`,
+		);
+	}
+	return resolved.dimension;
+}
+
+/** The instant a fact row is placed at by the query's time dimension, or null. */
+export function rowInstant(input: OracleInput, row: SourceRow): Micros | null {
+	const dimension = queryTime(input);
+	if (dimension === undefined) return null;
+	return timeValue(dimension.storage, row.data[dimension.column] ?? null);
+}
+
 /** The bucket label of a fact row under the query's grain, or null without one. */
 export function bucketOf(input: OracleInput, row: SourceRow): Primitive {
-	const time = input.query.time;
-	if (time?.grain === undefined) return null;
-	const dim = sourceOf(input.model, row.source).dimensions[time.dimension.split(".")[1] ?? ""];
-	if (dim?.kind !== "time") return null;
-	const instant = timeValue(dim.storage, row.data[dim.column] ?? null);
-	const { calendar, offsetAt } = input.clock;
-	return instant === null ? null : bucketLabel(instant, time.grain, calendar, offsetAt);
+	const grain = input.query.time?.grain;
+	const instant = rowInstant(input, row);
+	if (grain === undefined || instant === null) return null;
+	return bucketLabel(instant, grain, input.clock.calendar, input.clock.offsetAt);
 }

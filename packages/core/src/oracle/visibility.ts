@@ -1,12 +1,9 @@
-import type { PolicyFilter, RowPolicy } from "../model/types";
-import { bindPolicy } from "../policy/bind";
+import type { PolicyFilter } from "../model/types";
+import { bindPolicy, namedPolicy } from "../policy/bind";
 import type { BoundPolicyFilter } from "../query/compose";
 import { principalTenant } from "../types/viewer";
 import { type DataRow, joined, type OracleInput, type SourceRow, sourceOf } from "./data";
 import { evaluateLeaf } from "./filter";
-
-/** `"all"` on a source means one rule that allows every row, for signed-in users only. */
-const ALL_FOR_USERS: RowPolicy = { rules: [{ allow: "all" }] };
 
 function policyRows(filter: BoundPolicyFilter | PolicyFilter, row: DataRow): boolean {
 	if ("all" in filter) return filter.all.every((part) => policyRows(part, row));
@@ -36,11 +33,6 @@ export const inTenant: Visible = (input, row) => {
 	});
 };
 
-function resolvePolicy(input: OracleInput, name: string): RowPolicy {
-	if (name === "all") return ALL_FOR_USERS;
-	return input.model.policies?.[name] ?? { rules: [] };
-}
-
 /** The principal's row policy allows the row. No rule that applies means no rows. */
 export const allowed: Visible = (input, row) => {
 	const policy = sourceOf(input.model, row.source).policy;
@@ -48,7 +40,7 @@ export const allowed: Visible = (input, row) => {
 		const joins = typeof policy.via === "string" ? [policy.via] : policy.via;
 		return joins.every((joinName) => viaParent(input, row, joinName, allowed));
 	}
-	const rules = typeof policy === "string" ? resolvePolicy(input, policy) : policy;
+	const rules = typeof policy === "string" ? namedPolicy(input.model, policy) : policy;
 	const bound = bindPolicy(rules, input.principal);
 	if (bound === "all" || bound === "none") return bound === "all";
 	return policyRows(bound, row.data);

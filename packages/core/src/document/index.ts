@@ -1,4 +1,3 @@
-export { canonical } from "./canonical";
 export { lockChanged, type Outcome, reduce, reduceAll } from "./reduce";
 export {
 	type Command,

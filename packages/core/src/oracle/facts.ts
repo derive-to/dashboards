@@ -3,7 +3,7 @@ import { inSpan, resolveRange } from "../time/range";
 import { principalTenant } from "../types/viewer";
 import { OracleError, type OracleInput, type SourceRow, sourceOf } from "./data";
 import { readerFor, target, visible } from "./members";
-import { timeValue } from "./time-value";
+import { rowInstant } from "./time-value";
 import { evaluateFilter } from "./tree";
 
 type Entry = { on: string; through?: string; filter: BoundFilter };
@@ -39,10 +39,7 @@ function inRange(input: OracleInput, row: SourceRow): boolean {
 	if (time === undefined) return true;
 	const span = resolveRange(time.range, input.now, input.clock.calendar, input.clock.offsetAt);
 	if (span === undefined) throw new OracleError("RANGE_INVALID", "The date range is not valid.");
-	const dim = sourceOf(input.model, row.source).dimensions[time.dimension.split(".")[1] ?? ""];
-	if (dim?.kind !== "time")
-		throw new OracleError("TIME_UNKNOWN", `"${time.dimension}" is not a time dimension.`);
-	const instant = timeValue(dim.storage, row.data[dim.column] ?? null);
+	const instant = rowInstant(input, row);
 	return instant !== null && inSpan(instant, span);
 }
 

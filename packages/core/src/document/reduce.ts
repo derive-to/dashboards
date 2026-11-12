@@ -1,5 +1,5 @@
 import type { Issue } from "../types/primitives";
-import { canonical } from "./canonical";
+import { canonical } from "../value/canonical";
 import type { CommandBody, Doc, Widget, WidgetId } from "./types";
 
 export type Outcome = { ok: true; doc: Doc } | { ok: false; issue: Issue };

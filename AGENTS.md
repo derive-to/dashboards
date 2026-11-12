@@ -18,6 +18,18 @@ right. These rules are enforced by CI; this file says what they are and why.
   assertions) that run in CI as `pnpm lint:typed`.
 - **No to-do comments.** A known gap is written down as a known gap, in the code and the README.
 
+## Untangled
+
+Ask of every change: should these pieces change together?
+
+- **One owner per rule.** Member ids are parsed only in `model/member.ts`. What a policy name
+  means lives only in `policy/bind.ts`. How exact values are stored lives only in `exact/`.
+  If you are about to split a string or re-derive a rule, import the owner instead.
+- **Depend on what changes less.** The oracle and the document reducer share only `value/`
+  and `model/`; neither imports the other.
+- **No special cases.** No `?? ""` to dodge a missing id, no silent null for an unknown member:
+  resolve it, or refuse with a typed error.
+
 ## Correctness, strongest first
 
 Use the strongest tool that fits. Reach for an example test last.
