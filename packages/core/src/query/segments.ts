@@ -134,7 +134,25 @@ export function foldedColumn(query: WireQuery): number {
 }
 
 /** A segment-Other row in the query's own layout: the folded dimension's cell is null. */
-export function segmentOtherRow(query: WireQuery, row: readonly Cell[]): Cell[] {
+function segmentOtherRow(query: WireQuery, row: readonly Cell[]): Cell[] {
 	const at = foldedColumn(query);
 	return [...row.slice(0, at), null, ...row.slice(at)];
+}
+
+type Rows = readonly (readonly Cell[])[];
+
+/**
+ * The segment-Other rows of an answer and of its comparison period, in the query's layout,
+ * from the answer to `segmentOtherQuery`. Each is absent when it has no row.
+ */
+export function segmentOthers(
+	query: WireQuery,
+	folded: { rows: Rows; compare?: { rows: Rows } } | undefined,
+): { now?: Cell[][]; before?: Cell[][] } {
+	const marked = (rows: Rows | undefined) =>
+		rows === undefined || rows.length === 0
+			? undefined
+			: rows.map((r) => segmentOtherRow(query, r));
+	const [now, before] = [marked(folded?.rows), marked(folded?.compare?.rows)];
+	return { ...(now === undefined ? {} : { now }), ...(before === undefined ? {} : { before }) };
 }

@@ -5,7 +5,7 @@ import {
 	limitedDimensions,
 	rankQuery,
 	segmentOtherQuery,
-	segmentOtherRow,
+	segmentOthers,
 	uncutQuery,
 } from "../query/segments";
 import type { Cell } from "../query/types";
@@ -52,14 +52,20 @@ export async function runQuery(
 	const { kept, truncated } = await keptValues(query, rank);
 	const main = await run(keptQuery(query, kept));
 	const folded = segmentOtherQuery(query, kept);
-	const rows = folded === undefined ? [] : (await run(folded)).answer.rows;
-	const segmentOther = rows.map((row) => segmentOtherRow(query, row));
+	const { now, before } = segmentOthers(
+		query,
+		folded === undefined ? undefined : (await run(folded)).answer,
+	);
+	const { compare } = main.answer;
 	return {
 		...main,
 		answer: {
 			...main.answer,
 			...(truncated ? { truncated: true as const } : {}),
-			...(segmentOther.length === 0 ? {} : { segmentOther }),
+			...(now === undefined ? {} : { segmentOther: now }),
+			...(compare === undefined || before === undefined
+				? {}
+				: { compare: { ...compare, segmentOther: before } }),
 		},
 	};
 }

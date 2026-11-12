@@ -1,5 +1,5 @@
-import { shareOf } from "../src/index";
-import { fixture, priority, team, thisWeek } from "./cases-derived";
+import { changeOf, shareOf } from "../src/index";
+import { fixture, previousRange, priority, team, thisWeek } from "./cases-derived";
 import { type ConformanceCase, dec, int, q } from "./helpers";
 
 /**
@@ -105,6 +105,47 @@ export const SEGMENT_CASES: ConformanceCase[] = [
 		expect: {
 			rows: [["high", int(3), dec("42.857143")]],
 			segmentOther: [[null, int(4), dec("57.142857")]],
+		},
+	},
+	{
+		// A comparison under cuts. Teams by amount: blue 24.00, red 20.00, green 3.00: keep blue
+		// and red. Priorities by amount: high 32.00, low 10.00, mid 4.00, none 1.00: keep high.
+		// Now: blue high t4 20.00, red high t1 10.00; Other: blue t5 4.00, red t2 + t3 10.00.
+		// Before (10-30 to 11-05): blue high p2 10.00, blue low p3 10.00, red high p1 4.00.
+		// Change = (now − then) / |then| × 100: blue high 100, red high 150; blue Other
+		// (4 − 10) / 10 = −60; red had no Other before, so none. The total is every row, cut or
+		// not: 47.00 now, 24.00 before, (47 − 24) / 24 = 95.833333. The comparison holds the same
+		// rows a period back, its own Other included; its rows read no earlier period.
+		name: "a comparison keeps the cuts, and its totals are every row",
+		fixture,
+		query: q("ticket", ["ticket.amount"], {
+			dimensions: [
+				{ ...team, limit: 2 },
+				{ ...priority, limit: 1, other: true },
+			],
+			time: { ...thisWeek, compare: "previous_period" },
+			calc: [{ as: "c1", formula: changeOf("m1") }],
+			total: true,
+		}),
+		expect: {
+			rows: [
+				["blue", "high", dec("20.00"), dec("100.000000")],
+				["red", "high", dec("10.00"), dec("150.000000")],
+			],
+			segmentOther: [
+				["blue", null, dec("4.00"), dec("-60.000000")],
+				["red", null, dec("10.00"), null],
+			],
+			totals: [[dec("47.00"), dec("95.833333")]],
+			compare: {
+				rows: [
+					["blue", "high", dec("10.00"), null],
+					["red", "high", dec("4.00"), null],
+				],
+				segmentOther: [["blue", null, dec("10.00"), null]],
+				totals: [[dec("24.00"), null]],
+				range: previousRange,
+			},
 		},
 	},
 ];

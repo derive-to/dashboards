@@ -5,7 +5,7 @@ import {
 	limitedDimensions,
 	rankQuery,
 	segmentOtherQuery,
-	segmentOtherRow,
+	segmentOthers,
 	uncutQuery,
 } from "../query/segments";
 import type { OracleInput } from "./data";
@@ -28,9 +28,15 @@ export function evaluate(input: OracleInput): OracleResult {
 	const whole = uncutQuery(query);
 	const main = evaluatePlain({ ...input, query: keptQuery(query, kept) }, whole);
 	const folded = segmentOtherQuery(query, kept);
-	if (folded === undefined) return main;
-	const rows = evaluatePlain({ ...input, query: folded }, whole).rows;
-	return rows.length === 0
-		? main
-		: { ...main, segmentOther: rows.map((row) => segmentOtherRow(query, row)) };
+	const { now, before } = segmentOthers(
+		query,
+		folded && evaluatePlain({ ...input, query: folded }, whole),
+	);
+	return {
+		...main,
+		...(now === undefined ? {} : { segmentOther: now }),
+		...(main.compare === undefined || before === undefined
+			? {}
+			: { compare: { ...main.compare, segmentOther: before } }),
+	};
 }

@@ -31,7 +31,12 @@ export type ConformanceCase = {
 				other?: Cell[][];
 				totals?: Cell[][];
 				segmentOther?: Cell[][];
-				compare?: { rows: Cell[][]; totals?: Cell[][]; range: { from: string; to: string } };
+				compare?: {
+					rows: Cell[][];
+					totals?: Cell[][];
+					segmentOther?: Cell[][];
+					range: { from: string; to: string };
+				};
 				unreadable?: true;
 		  }
 		| { error: string };

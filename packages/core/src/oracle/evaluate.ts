@@ -18,7 +18,12 @@ export type OracleResult = {
 	/** With a dimension's `other`: the values its limit left out. */
 	segmentOther?: Cell[][];
 	/** The comparison period, restricted to the groups the main result has. */
-	compare?: { rows: Cell[][]; totals?: Cell[][]; range: { from: string; to: string } };
+	compare?: {
+		rows: Cell[][];
+		totals?: Cell[][];
+		segmentOther?: Cell[][];
+		range: { from: string; to: string };
+	};
 	/** Set when the principal can read no row of the fact source: no rows, not zeros. */
 	unreadable?: true;
 };

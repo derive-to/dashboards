@@ -74,7 +74,10 @@ export const thisWeek = {
 };
 export const team = { as: "d1" as const, member: "ticket.team" };
 export const priority = { as: "d2" as const, member: "ticket.priority" };
-const previousRange = { from: "2026-10-30T00:00:00.000000Z", to: "2026-11-05T00:00:00.000000Z" };
+export const previousRange = {
+	from: "2026-10-30T00:00:00.000000Z",
+	to: "2026-11-05T00:00:00.000000Z",
+};
 
 export const DERIVED_CASES: ConformanceCase[] = [
 	{
