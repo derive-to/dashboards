@@ -14,7 +14,8 @@
 		"build": "tsdown",
 		"lint:package": "publint run --strict --pack false",
 		"typecheck": "tsc --project tsconfig.json && vitest run --typecheck.only",
-		"test": "vitest run"
+		"test": "vitest run",
+		"lint:types-package": "attw --profile esm-only --pack ."
 	},
 	"files": [
 		"dist",

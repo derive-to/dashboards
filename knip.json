@@ -1,0 +1,21 @@
+{
+	"$schema": "https://unpkg.com/knip@6/schema.json",
+	"workspaces": {
+		".": {
+			"entry": ["scripts/*.mjs"]
+		},
+		"packages/core": {
+			"entry": ["test/**/*.test-d.ts"],
+			"project": ["src/**/*.ts", "test/**/*.ts", "laws/**/*.ts", "proofs/**/*.ts"]
+		}
+	},
+	"rules": {
+		"files": "error",
+		"dependencies": "error",
+		"devDependencies": "error",
+		"unlisted": "error",
+		"exports": "error",
+		"types": "error",
+		"duplicates": "error"
+	}
+}

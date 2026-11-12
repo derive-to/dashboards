@@ -17,7 +17,9 @@
 		"lint:package": "pnpm -r run lint:package",
 		"typecheck": "tsc --project tsconfig.json && pnpm -r run typecheck",
 		"test": "pnpm -r run test",
-		"lint:typed": "oxlint --type-aware --deny-warnings ."
+		"lint:typed": "oxlint --type-aware --deny-warnings .",
+		"lint:dead": "knip",
+		"lint:types-package": "pnpm -r run lint:types-package"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.5.15",
@@ -27,6 +29,8 @@
 		"typescript": "catalog:",
 		"vitest": "catalog:",
 		"oxlint": "catalog:",
-		"oxlint-tsgolint": "catalog:"
+		"oxlint-tsgolint": "catalog:",
+		"knip": "catalog:",
+		"@arethetypeswrong/cli": "catalog:"
 	}
 }
