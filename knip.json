@@ -15,7 +15,7 @@
 			]
 		},
 		"examples/acme": {
-			"entry": ["derive-dashboards.config.ts", "bench/overhead.ts"],
+			"entry": ["derive-dashboards.config.ts"],
 			"project": ["*.ts", "src/**/*.ts", "web/**/*.tsx", "test/**/*.ts", "bench/**/*.ts"]
 		},
 		"packages/derive-dashboards": {
@@ -28,12 +28,6 @@
 			"project": ["src/**/*.{ts,tsx}", "test/**/*.tsx"]
 		},
 		"packages/cli": {
-			"project": ["src/**/*.ts", "test/**/*.ts"]
-		},
-		"packages/kysely-adapter": {
-			"project": ["src/**/*.ts", "test/**/*.ts"]
-		},
-		"packages/drizzle-adapter": {
 			"project": ["src/**/*.ts", "test/**/*.ts"]
 		}
 	},

@@ -5,9 +5,11 @@ time from a `Request` to `/dashboards/tile` to its `Response`, with the database
 taken out. The M1 gate is **p95 under 1 ms** on the reference machine below; the script exits 1
 at or above it.
 
-CI runs the same bench as a regression guard with `--limit 2`. Its shared two-core runners
-were about three times slower than the reference machine on the same build (p50 0.37 to 0.45 ms,
-p95 1.1 to 1.7 ms on single 3,000-request runs), so the limit there is the gate scaled to the runner.
+CI runs the same bench with `--ci` as a regression guard. Its shared runners vary several
+times between runs of the same build (p50 0.37 to 0.63 ms, p95 1.1 to 2.2 ms), so a tail limit
+there fails at random. The guard is the median instead, which noise moves far less: p50 under
+1 ms, about seven times the reference machine's 0.14 ms. The p95 gate is measured here, under
+the conditions below, and recorded in the table.
 
 ## Conditions
 

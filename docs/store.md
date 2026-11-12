@@ -1,23 +1,29 @@
 # The store
 
 Dashboards defined in code need no database. To keep stored dashboards (customized copies,
-dashboards people build, versions, drafts) give the handler a store adapter:
+dashboards people build, versions, drafts) give the handler a store:
 
 ```ts
-import { deriveDashboards, migrate } from "derive-dashboards";
-import { kyselyAdapter } from "@derive-dashboards/kysely-adapter";
-// or: import { drizzleAdapter } from "@derive-dashboards/drizzle-adapter";
+import { deriveDashboards, migrate, postgresStore } from "derive-dashboards";
 
-const database = kyselyAdapter(db); // the host's own Kysely instance, on a pool
+// The host's own driver: run a statement (rows as objects), and run a transaction.
+const database = postgresStore({
+	run: async (text, params) => (await pool.query(text, [...params])).rows,
+	transaction: (fn) => inTransaction(pool, fn), // BEGIN, fn(run on that client), COMMIT or ROLLBACK
+});
 await migrate(database); // once per deploy; safe to run from every instance
 
 export const dashboards = deriveDashboards({ database, /* model, viewer, access, sources */ });
 ```
 
+Like `postgresSource`, it takes two small functions instead of a driver or an ORM, so it works
+with node-postgres, postgres.js, Neon, PGlite, Kysely or Drizzle alike, on the host's own pool
+and transactions.
+
 ## Tables
 
 The library owns its tables, all prefixed `dd_` so they never collide with a host's own. They
-are defined once, as data (`TABLES` in `@derive-dashboards/core`); migrations, the adapters
+are defined once, as data (`TABLES` in `@derive-dashboards/core`); migrations, the store
 and `generate` read that one definition.
 
 | Table | Holds |
@@ -35,7 +41,7 @@ itself as well.
 
 ## Migrations
 
-`migrate(adapter)` holds the database's one migration lock (a Postgres advisory lock, plus a
+`migrate(store)` holds the database's one migration lock (a Postgres advisory lock, plus a
 lock in the process), creates the ledger if needed, and applies each unit not yet recorded, in
 its own transaction with its ledger row. A unit already applied with different statements is
 refused (`MigrationChecksumError`): the schema grows by new units, never by editing old ones.
@@ -50,18 +56,17 @@ survive), and its layout repaired. A document a newer library wrote is refused r
 guessed at. Code-defined dashboards are checked the same way when the handler is made, so an
 invalid one stops the server with every problem named.
 
-## Writing an adapter
+## Writing a store for another database
 
-An adapter is `DashAdapter` from `@derive-dashboards/core`: generic reads and writes on the
+A store is `DashAdapter` from `@derive-dashboards/core`: generic reads and writes on the
 library's tables, an atomic `transaction`, `classifyError` (unique, serialization, other), and a
-`migration` driver. A SQL ORM only says how to run a statement: build it on `sqlAdapter` from
-`derive-dashboards/adapter`, as the Kysely and Drizzle adapters do. Then run the contract suite
-from your tests:
+`migration` driver. `postgresStore` is one; another database gets its own the same way. Run the
+contract suite from its tests:
 
 ```ts
 import { adapterSuite } from "derive-dashboards/testing";
 
-adapterSuite("my ORM on Postgres", async () => ({ adapter: myAdapter(db), close: () => db.end() }));
+adapterSuite("my store", async () => ({ adapter: myStore(db), close: () => db.end() }));
 ```
 
 It checks migrations and the lock, typed rows, every filter operator, rollback, error classes,

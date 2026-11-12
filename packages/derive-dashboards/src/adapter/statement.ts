@@ -8,9 +8,9 @@ import {
 } from "@derive-dashboards/core";
 
 /**
- * A statement in the shape every SQL builder's tag function takes: the text around the values,
- * and the values. Each adapter runs it through its own ORM's `sql` tag, so values are always
- * parameters. Table and column names come only from `TABLES` and are checked against it.
+ * A statement: the text around the values, and the values, which are always parameters. Table
+ * and column names come only from `TABLES` and are checked against it. Updates and deletes
+ * return one row per row they changed, so the count needs nothing from the driver.
  */
 export type Statement = { strings: readonly string[]; values: readonly unknown[] };
 
@@ -127,7 +127,7 @@ export function update(
 	const b = new Builder().text(`UPDATE ${quote(table)} SET `);
 	for (const [i, f] of Object.keys(set).entries())
 		param(b.text(`${i === 0 ? "" : ", "}${column(on, f)} = `), on, f, set[f]);
-	return where(b, on, conditions).build();
+	return where(b, on, conditions).text(" RETURNING 1").build();
 }
 
 export function remove(
@@ -136,7 +136,8 @@ export function remove(
 	conditions: readonly Where[],
 ): Statement {
 	const on = { dialect, table };
-	return where(new Builder().text(`DELETE FROM ${quote(table)}`), on, conditions).build();
+	const b = new Builder().text(`DELETE FROM ${quote(table)}`);
+	return where(b, on, conditions).text(" RETURNING 1").build();
 }
 
 export function count(

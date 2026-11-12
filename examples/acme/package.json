@@ -13,18 +13,16 @@
 		"test": "vitest run",
 		"dd": "derive-dashboards",
 		"bench": "node bench/overhead.ts",
-		"bench:ci": "node bench/overhead.ts --limit 2"
+		"bench:ci": "node bench/overhead.ts --ci"
 	},
 	"dependencies": {
 		"@derive-dashboards/core": "workspace:*",
-		"@derive-dashboards/drizzle-adapter": "workspace:*",
 		"@derive-dashboards/react": "workspace:*",
 		"@derive-dashboards/recharts": "workspace:*",
 		"@electric-sql/pglite": "catalog:",
 		"@faker-js/faker": "catalog:",
 		"@hono/node-server": "catalog:",
 		"derive-dashboards": "workspace:*",
-		"drizzle-orm": "catalog:",
 		"hono": "catalog:",
 		"react": "catalog:",
 		"react-dom": "catalog:",

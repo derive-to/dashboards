@@ -55,6 +55,7 @@ const KEY_RULES = {
 	],
 	"store: reads stay in their tenant; each migration applies once": [
 		"../derive-dashboards/src/testing/adapter-suite.ts",
+		"../derive-dashboards/test/postgres-store.test.ts",
 	],
 	"catalog: keys and joins proven against the database": ["../cli/test/cli.test.ts"],
 };

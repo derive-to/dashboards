@@ -5,8 +5,9 @@
 // Each statement's rows are read once from Postgres (PGlite) and then replayed from memory,
 // so the time measured is the library's own: the request's parsing and access check,
 // composition, planning, the plan check, SQL building, decoding, shaping and the receipt.
-// Conditions are in bench/README.md. Exits 1 when p95 is at or over the limit: 1 ms on the
-// reference machine, or `--limit <ms>` where the machine is slower (CI's shared runners).
+// Conditions are in bench/README.md. The gate: p95 under 1 ms on the reference machine. With
+// `--ci`, a regression guard for shared runners, whose tails vary several times between runs:
+// the median (p50) must stay under 1 ms.
 import type { QuerySource, ReadSession, Sql } from "@derive-dashboards/core";
 import { foldFunctionSql, postgres } from "@derive-dashboards/core/engine";
 import { PGlite } from "@electric-sql/pglite";
@@ -20,8 +21,8 @@ const NOW = new Date(Date.UTC(2026, 10, 11, 12));
 const WARMUP = 500;
 const ROUNDS = 5;
 const PER_ROUND = 600;
-const flag = process.argv.indexOf("--limit");
-const LIMIT_MS = flag === -1 ? 1 : Number(process.argv[flag + 1]);
+const LIMIT_MS = 1;
+const CI = process.argv.includes("--ci");
 
 const db = new PGlite();
 await db.exec(foldFunctionSql());
@@ -115,12 +116,14 @@ for (let i = 0; i < ROUNDS; i++) rounds.push(await round());
 await db.close();
 
 const all = rounds.flatMap((r) => r.times);
+const p50 = quantile(all, 0.5);
 const p95 = quantile(
 	rounds.map((r) => r.p95),
 	0.5,
 );
 const show = (ms: number) => ms.toFixed(3);
+const checked = CI ? { name: "p50", value: p50 } : { name: "p95", value: p95 };
 console.log(
-	`${all.length} tile requests over ${asks.length} tiles and viewers, ${ROUNDS} rounds: p50 ${show(quantile(all, 0.5))} ms, p95 ${show(p95)} ms (median round), p99 ${show(quantile(all, 0.99))} ms; limit p95 under ${LIMIT_MS} ms`,
+	`${all.length} tile requests over ${asks.length} tiles and viewers, ${ROUNDS} rounds: p50 ${show(p50)} ms, p95 ${show(p95)} ms (median round), p99 ${show(quantile(all, 0.99))} ms; ${checked.name} must be under ${LIMIT_MS} ms`,
 );
-if (!(p95 < LIMIT_MS)) process.exitCode = 1;
+if (!(checked.value < LIMIT_MS)) process.exitCode = 1;

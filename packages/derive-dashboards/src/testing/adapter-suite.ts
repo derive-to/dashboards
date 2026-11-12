@@ -74,6 +74,23 @@ function migrationCases(get: Get): void {
 		expect(await get().count({ table: "dd_migration" })).toBe(MIGRATIONS.length);
 	});
 
+	it("leaves nothing of a unit that fails part way, so the next run applies it whole", async () => {
+		const create = 'CREATE TABLE "dd_suite_partial" ("id" text PRIMARY KEY)';
+		const broken: MigrationUnit = {
+			unit: "test/0004-partial",
+			statements: () => [create, "SELECT * FROM dd_no_such_table"],
+		};
+		await expect(migrate(get(), { units: [broken] })).rejects.toThrow(/dd_no_such_table/u);
+		expect(
+			await get().count({
+				table: "dd_migration",
+				where: [{ field: "unit", value: "test/0004-partial" }],
+			}),
+		).toBe(0);
+		const fixed: MigrationUnit = { unit: "test/0004-partial", statements: () => [create] };
+		expect((await migrate(get(), { units: [fixed] })).applied).toEqual(["test/0004-partial"]);
+	});
+
 	it("serializes concurrent migrations under one lock", async () => {
 		const unit: MigrationUnit = {
 			unit: "test/0002-extra",

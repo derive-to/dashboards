@@ -1,0 +1,82 @@
+import type { DashAdapter, Row } from "@derive-dashboards/core";
+import { type SqlRunner, sqlAdapter } from "./adapter/sql-adapter";
+import type { Statement } from "./adapter/statement";
+
+/** Runs one statement with its parameters and returns its rows as objects keyed by column. */
+export type RunRows = (text: string, params: readonly unknown[]) => Promise<readonly Row[]>;
+
+export type PostgresStoreOptions = {
+	/** Runs a statement on any connection. */
+	run: RunRows;
+	/**
+	 * Runs `fn` inside one transaction on one connection, committing when it resolves and
+	 * rolling back when it throws. Every write of the store is one transaction.
+	 */
+	transaction: <T>(fn: (run: RunRows) => Promise<T>) => Promise<T>;
+};
+
+/** The key of the one advisory lock migrations hold, so two deploys never migrate at once. */
+const MIGRATION_LOCK = 4_206_947_141;
+
+/** A statement's text with Postgres's numbered placeholders. */
+const textOf = (s: Statement) => s.strings.reduce((all, part, i) => `${all}$${i}${part}`);
+
+function runner(options: PostgresStoreOptions, run: RunRows, depth: number): SqlRunner {
+	const self: SqlRunner = {
+		dialect: "postgres",
+		run: async (statement) => [...(await run(textOf(statement), statement.values))],
+		async execute(ddl) {
+			await run(ddl, []);
+		},
+		// Outside a transaction, a new one; inside one, a savepoint, so a step can fail alone.
+		transaction: async (fn) => {
+			if (depth === 0) return options.transaction((tx) => fn(runner(options, tx, 1)));
+			const savepoint = `dd_step_${depth}`;
+			await run(`SAVEPOINT ${savepoint}`, []);
+			try {
+				const value = await fn(runner(options, run, depth + 1));
+				await run(`RELEASE SAVEPOINT ${savepoint}`, []);
+				return value;
+			} catch (error) {
+				await run(`ROLLBACK TO SAVEPOINT ${savepoint}`, []);
+				throw error;
+			}
+		},
+		// A transaction-level advisory lock, held while every migration runs inside it.
+		lock: (fn) =>
+			options.transaction(async (tx) => {
+				await tx(`SELECT pg_advisory_xact_lock(${MIGRATION_LOCK})`, []);
+				return fn(runner(options, tx, 1));
+			}),
+	};
+	return self;
+}
+
+/**
+ * Where dashboards are stored, in the host's own Postgres database, through whatever driver it
+ * already uses: give it a function that runs a statement and returns rows as objects, and one
+ * that runs a transaction. With node-postgres:
+ *
+ *     postgresStore({
+ *       run: async (text, params) => (await pool.query(text, [...params])).rows,
+ *       transaction: async (fn) => {
+ *         const client = await pool.connect();
+ *         try {
+ *           await client.query("BEGIN");
+ *           const value = await fn(async (text, params) => (await client.query(text, [...params])).rows);
+ *           await client.query("COMMIT");
+ *           return value;
+ *         } catch (error) {
+ *           await client.query("ROLLBACK");
+ *           throw error;
+ *         } finally {
+ *           client.release();
+ *         }
+ *       },
+ *     })
+ *
+ * Run `migrate` with it once per deploy to create the library's own `dd_` tables.
+ */
+export function postgresStore(options: PostgresStoreOptions): DashAdapter {
+	return sqlAdapter("postgres", runner(options, options.run, 0));
+}

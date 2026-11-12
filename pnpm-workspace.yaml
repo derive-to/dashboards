@@ -9,7 +9,6 @@ catalog:
   temporal-polyfill: ^1.0.8
   zod: ^4.6.7
   kysely: 0.29.7
-  drizzle-orm: 0.45.4
   rou3: 1.0.0
   hono: 4.13.14
   '@hono/node-server': 2.1.5

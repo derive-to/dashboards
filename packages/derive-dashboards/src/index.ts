@@ -54,4 +54,5 @@ export function deriveDashboards<const O extends DashOptions>(options: O) {
 export { memoryStorage } from "./cache";
 export { HttpError } from "./http";
 export { type PostgresSourceOptions, postgresSource, type RunSql } from "./postgres-source";
+export { type PostgresStoreOptions, postgresStore, type RunRows } from "./postgres-store";
 export { MigrationChecksumError, type MigrationReport, migrate } from "./store/migrate";

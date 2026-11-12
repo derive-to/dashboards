@@ -84,14 +84,15 @@ export const dashboards = deriveDashboards({
 app.all("/api/dashboards/*", (c) => dashboards.handler(c.req.raw));
 ```
 
-To keep stored dashboards as well as code-defined ones, add a store adapter and migrate once
-per deploy ([the store](store.md)):
+To keep stored dashboards as well as code-defined ones, add a store in the same database and
+migrate once per deploy ([the store](store.md)):
 
 ```ts
-import { kyselyAdapter } from "@derive-dashboards/kysely-adapter";
-
-const database = kyselyAdapter(db);
-await migrate(database); // from "derive-dashboards"; or `derive-dashboards migrate`
+const database = postgresStore({
+	run: async (text, params) => (await pool.query(text, [...params])).rows,
+	transaction: (fn) => inTransaction(pool, fn),
+});
+await migrate(database); // or `derive-dashboards migrate`
 ```
 
 The [CLI](cli.md) proposes a model from your tables (`derive-dashboards init --tenant

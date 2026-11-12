@@ -28,7 +28,7 @@ export type DashOptions = {
 	appName?: string;
 	basePath?: string;
 	/**
-	 * Where dashboards are stored: a store adapter (`kyselyAdapter`, `drizzleAdapter`), or a
+	 * Where dashboards are stored: a store (`postgresStore`), or a
 	 * function giving one per request where the runtime needs it (Workers). Dashboards defined
 	 * in code need no database.
 	 */

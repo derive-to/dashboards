@@ -15,10 +15,9 @@ Embedded dashboards on Postgres, end to end, run by the Acme Tasks sample (`exam
 | Package | Holds |
 | --- | --- |
 | `@derive-dashboards/core` | No I/O and no framework. The model (`defineModel`, `validateModel`), typed member ids, filters and queries, the access kernel (`effectiveFilter`), composition, the oracle every engine must match, the Postgres engine (`/engine`), the document and its schema (`/schema`), and the store's tables as data. |
-| `derive-dashboards` | `deriveDashboards(options)`: a fetch handler for every endpoint, a Postgres source for any driver, the result cache, the query log, `migrate`, and the adapter contract suite (`/testing`). |
+| `derive-dashboards` | `deriveDashboards(options)`: a fetch handler for every endpoint, a Postgres source and store for any driver, the result cache, the query log, `migrate`, and the store contract suite (`/testing`). |
 | `@derive-dashboards/react` | `Dashboard`, `FilterBar`, `Tile`, the rows panel and `theme.css`. |
 | `@derive-dashboards/recharts` | Line and bar tiles. |
-| `@derive-dashboards/kysely-adapter`, `@derive-dashboards/drizzle-adapter` | Stored dashboards through the host's own ORM. |
 | `@derive-dashboards/cli` | `init`, `check`, `migrate`, `generate`. |
 
 Every source must say how it is tied to a tenant and which rows a viewer may read; there is no

@@ -1,10 +1,11 @@
 import type { DashAdapter, Row, StoreDialect, TableName } from "@derive-dashboards/core";
 import { count, decodeRow, insert, remove, type Statement, select, update } from "./statement";
 
-/** What an ORM adapter supplies: how to run a statement, a transaction, DDL, and the migration lock. */
+/** What a database store supplies: how to run a statement, a transaction, DDL, and the migration lock. */
 export type SqlRunner = {
 	readonly dialect: StoreDialect;
-	run(statement: Statement): Promise<{ rows: Row[]; affected: number }>;
+	/** Rows as objects keyed by column name. */
+	run(statement: Statement): Promise<Row[]>;
 	/** Runs `fn` in one transaction with rollback, on a connection nothing else uses meanwhile. */
 	transaction<T>(fn: (runner: SqlRunner) => Promise<T>): Promise<T>;
 	execute(ddl: string): Promise<void>;
@@ -23,9 +24,9 @@ function codeOf(error: unknown): string | undefined {
 }
 
 /**
- * The store adapter every SQL ORM adapter is: the library's reads and writes on its own tables
- * as parameterized statements, run by the ORM. Kysely, Drizzle and any other builder only say
- * how to run a statement and a transaction.
+ * The store adapter over any SQL database: the library's reads and writes on its own tables as
+ * parameterized statements. A database's store only says how to run a statement, a transaction,
+ * DDL, and the migration lock.
  */
 export function sqlAdapter(id: string, runner: SqlRunner): DashAdapter {
 	return adapterOver(id, runner, mutex());
@@ -48,7 +49,7 @@ function adapterOver(
 ): DashAdapter {
 	const { dialect } = runner;
 	const rows = async (table: TableName, statement: Statement) =>
-		(await runner.run(statement)).rows.map((row) => decodeRow(table, row));
+		(await runner.run(statement)).map((row) => decodeRow(table, row));
 	return {
 		id,
 		async create({ table, data }) {
@@ -60,13 +61,13 @@ function adapterOver(
 		},
 		findMany: (a) => rows(a.table, select(dialect, a)),
 		async updateMany({ table, where, set }) {
-			return (await runner.run(update(dialect, table, where, set))).affected;
+			return (await runner.run(update(dialect, table, where, set))).length;
 		},
 		async deleteMany({ table, where }) {
-			return (await runner.run(remove(dialect, table, where))).affected;
+			return (await runner.run(remove(dialect, table, where))).length;
 		},
 		async count({ table, where }) {
-			const [row] = (await runner.run(count(dialect, table, where ?? []))).rows;
+			const [row] = await runner.run(count(dialect, table, where ?? []));
 			return Number(row?.["n"] ?? 0);
 		},
 		transaction: (fn) => runner.transaction((tx) => fn(adapterOver(id, tx, exclusive))),

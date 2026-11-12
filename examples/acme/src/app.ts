@@ -1,8 +1,6 @@
 import type { Viewer } from "@derive-dashboards/core";
-import { drizzleAdapter } from "@derive-dashboards/drizzle-adapter";
 import type { PGlite } from "@electric-sql/pglite";
-import { deriveDashboards, postgresSource } from "derive-dashboards";
-import { drizzle } from "drizzle-orm/pglite";
+import { deriveDashboards, postgresSource, postgresStore } from "derive-dashboards";
 import { parse } from "hono/utils/cookie";
 import { OVERVIEW } from "./dashboards.ts";
 import { acmeModel } from "./model.ts";
@@ -47,9 +45,17 @@ export function acmeSource(db: PGlite) {
 	});
 }
 
-/** Where Acme keeps stored dashboards: the library's own dd_ tables, in the same database, through Drizzle. */
+/** Where Acme keeps stored dashboards: the library's own dd_ tables, in the same database. */
 export function acmeStore(db: PGlite) {
-	return drizzleAdapter(drizzle(db));
+	return postgresStore({
+		run: async (text, params) => (await db.query<Record<string, unknown>>(text, [...params])).rows,
+		transaction: (fn) =>
+			db.transaction((tx) =>
+				fn(
+					async (text, params) => (await tx.query<Record<string, unknown>>(text, [...params])).rows,
+				),
+			),
+	});
 }
 
 /** The dashboards handler for Acme over one database. `now` is pinned in tests. */
