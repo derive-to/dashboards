@@ -24,7 +24,7 @@ dashboards inside your app, and every query runs under your tenancy and row-acce
 - **The oracle.** The reference answer every database engine must match. Today it covers the
   filter truth table.
 
-Start with the [quick start](docs/quick-start.md). The [behaviour inventory](docs/behaviour-inventory.md)
+Start with the [quick start](docs/quick-start.md), then [concepts](docs/concepts.md). The [behaviour inventory](docs/behaviour-inventory.md)
 lists every behaviour the first release must cover.
 
 ## How correctness is checked

@@ -1,0 +1,209 @@
+# Concepts
+
+How Derive Dashboards thinks about your data, who sees what, and where you can plug in.
+Read the [quick start](quick-start.md) first.
+
+## The model
+
+A model describes your tables as **sources**. Each source has **measures** (numbers you
+aggregate) and **dimensions** (things you group and filter by). Ids are written
+`source.name`, or `source.join.name` for a dimension one join away, such as
+`job.agent.name`.
+
+### Measures
+
+```ts
+measures: {
+	count: { kind: "count", merge: "sum" },
+	users: { kind: "count", distinct: "user_id", merge: "none" },
+	revenue: { kind: "sum", of: "amount_cents", numeric: { scale: 2, stored: "minor_units" }, merge: "sum" },
+	avgPrice: { kind: "avg", of: "price", numeric: "float", merge: "none" },
+	p90: { kind: "percentile", of: "duration_ms", p: 90, merge: "none" },
+	conversion: { kind: "ratio", numerator: "orders", denominator: "visits", merge: "none" },
+}
+```
+
+- `merge` says how partial results combine: `sum`, `min`, `max`, or `none` when they cannot
+  be combined (distinct counts, averages, percentiles, ratios).
+- A measure can carry its own `where` filter, for example "failed jobs".
+
+### Exact numbers
+
+Money and other exact values are declared with `numeric: { scale, stored }`:
+
+- `stored: "minor_units"`: the column holds whole numbers of 10^-scale (cents at scale 2).
+- `stored: "decimal"`: the column is a Postgres `numeric(p, s)` with the same scale.
+
+Exact values are summed without rounding and returned as **text** in a cell like
+`{ t: "decimal", v: "1234.56" }`, so they never pass through a floating-point number. An
+exact measure's `of` may be a column, a sum or difference of columns, or a column times a
+whole number. Anything else, such as price times quantity, must be declared `"float"`.
+
+### Dimensions
+
+```ts
+dimensions: {
+	status: { kind: "string", column: "status", collation: "binary" },
+	email: { kind: "string", column: "email", collation: "ci" },
+	createdAt: { kind: "time", column: "created_at", storage: "timestamptz" },
+	team: { kind: "ref", join: "team", label: "name" },
+	size: { kind: "bucket", of: "amount", edges: [10, 100], labels: ["small", "medium", "large"] },
+}
+```
+
+- Every string dimension declares its collation: `binary` (exact code points) or `ci`
+  (case-insensitive, using Unicode simple case folding).
+- Every time dimension declares its storage: `timestamptz`, `date`, `epoch_ms`, `epoch_s`,
+  `text_parseable` (ISO text), and others. The engine never guesses.
+
+### Joins
+
+```ts
+joins: {
+	agent: { to: "agent", on: [["agent_id", "id"]], relationship: "many_to_one" },
+}
+```
+
+## Tenancy and row policies
+
+Every source must say **how it is tied to a tenant** and **which rows a person may read**.
+There is no default for either: a source without them is a model error.
+
+### Tenant
+
+```ts
+tenant: { keys: ["org"] },                         // on the model
+tenant: { columns: { org: "org_id" } },            // on a source with its own column
+tenant: { via: "artifact" },                       // through a parent row
+tenant: { shared: true },                          // reference data, no tenant
+```
+
+`via` names a join declared on the same source, which must reach exactly one parent row:
+
+```ts
+comment: {
+	table: "comment",
+	in: "main",
+	key: ["id"],
+	tenant: { via: "artifact" },
+	policy: { via: "artifact" },
+	joins: { artifact: { to: "artifact", on: [["artifact_id", "id"]], relationship: "many_to_one" } },
+	measures: { count: { kind: "count", merge: "sum" } },
+	dimensions: {},
+},
+```
+
+A comment is then visible only when its artifact is: same tenant, and allowed by the
+artifact's row policy.
+
+A request whose principal lacks a tenant value is refused (`TENANT_MISSING`).
+
+### Row policies
+
+```ts
+policies: {
+	admins: { rules: [{ when: { roles: ["admin"] }, allow: "all" }] },
+	own: { rules: [{ allow: { column: "owner_id", op: "equals", viewer: "id" } }] },
+},
+```
+
+- A source names a policy (`policy: "admins"`), writes one inline, says `policy: "all"`
+  (every row, for signed-in users only), or follows its parent with `policy: { via: "artifact" }`.
+- Rules match by **channel** first (`user`, `public_link`, `server`; a rule with no channel
+  is for signed-in users only), then roles and attributes, and the first match wins.
+- **No rule matches means no rows.** "Every row" only comes from a rule that applies and
+  says `"all"`.
+- A rule that needs a viewer value the viewer does not have allows no rows.
+- A source with `policy: "all"` that joins a restricted source must set
+  `acknowledgeOpenPolicy: true`, so an open source is never open by accident.
+
+## Locks and required filters
+
+A **lock** is a filter an editor puts on a dashboard or a public link. It is `{ on, through?,
+filter }`: `on` is the source the filter is about, and `through` names the fact's join to it
+when there are several. A lock restricts every reference to its source and, through the join,
+the facts themselves. A lock that cannot reach a widget's fact refuses that widget
+(`LOCK_NOT_APPLICABLE`). Viewers cannot remove a lock; changing one needs `manage`.
+
+For example, to show a dashboard only for the Support team's tickets, where `ticket` joins
+`team` through `team`:
+
+```ts
+{ on: "team", filter: { member: "team.name", op: "equals", values: ["Support"] } }
+```
+
+## Filters
+
+Every filter is one tree: leaves joined by `all`, `any` and `not`.
+
+```ts
+{ member: "ticket.status", op: "equals", values: ["open"] }
+{ all: [leaf, leaf] }
+{ any: [leaf, leaf] }
+{ not: leaf }
+{ some: { join: "comments", where: leaf } }   // at least one child row matches
+{ none: { join: "comments", where: leaf } }   // no child row matches
+```
+
+Operators: `equals`, `in`, `contains`, `startsWith`, `gt`, `gte`, `lt`, `lte`, `between`, and
+the negatives `notEquals`, `notIn`, `notContains`, plus `set` and `notSet`. A positive operator
+never matches null; a negative one always does, because it is exactly NOT of its positive.
+`set` and `notSet` are the only null tests.
+
+**Required** filters come from the host's composition policy and apply to every query the
+same way.
+
+The filter that runs is always:
+
+```
+tenant AND policy AND every lock AND every required filter AND the query AND plugin additions
+```
+
+## Plugins
+
+A plugin is a plain object. It can add endpoints, hooks, a slice of the dashboard document
+under `ext.<key>`, error codes, and, through `compose`, extra AND filters and variable values.
+It can **never** remove a filter: it does not hold the lock, the required filters or the row
+policy. This is proven in `lean/Kernel/Access.lean`.
+
+```ts
+import { createDashEndpoint, type DashPlugin } from "@derive-dashboards/core";
+
+export const myPlugin = {
+	id: "my-plugin",
+	version: "1.0.0",
+	endpoints: {
+		ping: createDashEndpoint("/my-plugin/ping", {
+			method: "POST",
+			access: { kind: "signed_in" },
+			parse: (input) => input as { message: string },
+			handler: ({ body }) => ({ echo: body.message }),
+		}),
+	},
+} as const satisfies DashPlugin;
+```
+
+Every endpoint must declare `access` (`public`, `signed_in`, or a verb on a resource); an
+endpoint without it does not compile. Two plugins with the same id do not compile either.
+
+## Engines, sources and the store
+
+- A **query source** (`QuerySource`) is a physical connection: it opens read-only sessions,
+  introspects tables, and runs SQL built by its **dialect**.
+- A **dialect** (`Dialect`) is everything engine-specific about SQL. A new engine implements
+  it. A method that cannot be done exactly returns `null`, and the query is refused instead
+  of approximated.
+- The **dashboard store** (`DashboardStore`) keeps dashboards, versions and drafts. Every
+  write is one transaction.
+
+## The oracle
+
+The oracle (`@derive-dashboards/core/oracle`) answers any query over plain rows in memory. It
+is the reference: every engine must give exactly its answers on the conformance set. Use it
+to check what a model returns without a database:
+
+```ts
+import { evaluate } from "@derive-dashboards/core/oracle";
+```
+
+It never runs in production.
