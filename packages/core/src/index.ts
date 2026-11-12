@@ -1,4 +1,5 @@
 export { BASE_ERROR_CODES, defineErrorCodes, type RawError } from "./error/codes";
+export * from "./exact/index";
 export {
 	type DimensionId,
 	defineModel,
@@ -35,6 +36,8 @@ export { EXPR_FUNCTIONS } from "./model/types";
 export { type LinearTerm, linearTerms } from "./model/validate/expr";
 export { type ResolvedDimension, resolveDimension } from "./model/validate/filter";
 export { validateModel } from "./model/validate/index";
+export { type BoundRule, bindFilter, bindPolicy, viewerValues } from "./policy/bind";
+export { ruleMatches, selectRule } from "./policy/match";
 export {
 	type AssertionContext,
 	type BoundPolicy,

@@ -45,6 +45,43 @@ def composed : List Composed :=
     pick.flatMap fun query => pick.map fun delta =>
       { tenant, policy, locks := [lock], required := [], query, deltas := [delta] }
 
+/-! ## Row policies -/
+
+def base : Rule := { name := none, channels := none, roles := none, attribute? := none, allow := .all }
+
+def policyRules : List Rule :=
+  [ base,
+    { base with roles := some ["owner"], allow := .filter [.id] },
+    { base with channels := some [.publicLink] },
+    { base with name := some "nightly", channels := some [.server], allow := .filter [] },
+    { base with attribute? := some ("team", ["a"]), allow := .filter [.attr "team"] },
+    { base with channels := some [.user, .publicLink], allow := .none },
+    { base with roles := some ["admin"], allow := .filter [.attr "region"] },
+    { base with channels := some [.server] } ]
+
+/-- No rules, each rule alone, and every ordered pair. -/
+def policies : List (List Rule) :=
+  [[]] ++ policyRules.map (fun r => [r])
+    ++ policyRules.flatMap fun a => policyRules.map fun b => [a, b]
+
+def principals : List Principal :=
+  [ .user { id := "u1", roles := ["owner"], attrs := [] },
+    .user { id := "", roles := ["owner"], attrs := [] },
+    .user { id := "u2", roles := [], attrs := [] },
+    .user { id := "u3", roles := ["admin"], attrs := [] },
+    .user { id := "u4", roles := ["admin"], attrs := [("region", ["eu"])] },
+    .user { id := "u5", roles := [], attrs := [("team", ["a", "b"])] },
+    .user { id := "u6", roles := [], attrs := [("team", ["c"])] },
+    .publicLink,
+    .server "nightly",
+    .server "other" ]
+
+/-- `a` every row, `n` no row, or the position of the rule whose filter applies. -/
+def outcomeChar : Outcome → Char
+  | .all => 'a'
+  | .none => 'n'
+  | .filter rule => Char.ofNat (48 + rule)
+
 def bits (answers : List Bool) : String :=
   String.ofList (answers.map fun b => if b then '1' else '0')
 
@@ -54,3 +91,4 @@ def main : IO Unit := do
   IO.println (bits leafBits)
   IO.println (bits (trees.flatMap fun f => rows.map fun row => eval row f))
   IO.println (bits (composed.flatMap fun c => rows.map fun row => eval row (effective c)))
+  IO.println (String.ofList (policies.flatMap fun rules => principals.map fun p => outcomeChar (bind rules p)))
