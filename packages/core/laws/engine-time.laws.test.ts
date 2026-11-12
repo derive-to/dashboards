@@ -26,14 +26,20 @@ const model = defineModel({
 	},
 });
 
-const changes = ZONES.flatMap((zone) => {
-	const year = Temporal.ZonedDateTime.from({ year: 2026, month: 1, day: 1, timeZone: zone });
-	const first = year.getTimeZoneTransition("next");
-	const second = first?.getTimeZoneTransition("next");
-	return [first, second].flatMap((t) =>
-		t === null || t === undefined ? [] : [Number(t.epochNanoseconds / 1000n)],
-	);
-});
+/** Changes the laws found: St John's set its clocks back two hours at 00:01 local, 30 Oct 1988. */
+const FOUND = [594_178_260_000_000];
+
+const changes = [
+	...FOUND,
+	...ZONES.flatMap((zone) => {
+		const year = Temporal.ZonedDateTime.from({ year: 2026, month: 1, day: 1, timeZone: zone });
+		const first = year.getTimeZoneTransition("next");
+		const second = first?.getTimeZoneTransition("next");
+		return [first, second].flatMap((t) =>
+			t === null || t === undefined ? [] : [Number(t.epochNanoseconds / 1000n)],
+		);
+	}),
+];
 const HOUR = 3_600_000_000;
 const instants = fc.sample(
 	fc.oneof(

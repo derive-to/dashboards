@@ -1,0 +1,72 @@
+import { EngineError } from "../error/refusal";
+import type { Grain } from "../query/types";
+import { hourStart } from "../time/bucket";
+import { MICROS_PER_DAY, MICROS_PER_HOUR } from "../time/instant";
+import type { Span } from "../time/range";
+import { lastChange, type OffsetSegment, offsetSegments } from "../time/zone";
+import type { Build } from "./build";
+import { instantSql } from "./members";
+import { type Fragment, ident, join, keyword, sql } from "./sql";
+import type { TimeDim } from "./time";
+
+/**
+ * A value of the last clock change at or before each row's instant, by segment. Before the
+ * first segment, the change before the span; with no change ever, the smallest instant.
+ */
+type ZonedSpan = Span & { zone: string };
+
+function bySegment(
+	instant: Fragment,
+	segments: readonly OffsetSegment[],
+	span: ZonedSpan,
+	value: (change: number) => number,
+): Fragment {
+	const none = Number.MIN_SAFE_INTEGER;
+	const first = lastChange(span.from, span.zone) ?? none;
+	const of = (change: number) => keyword(String(change === none ? none : value(change)));
+	const arms = segments.map(
+		(s, i) => sql`WHEN ${instant} < ${keyword(String(s.to))} THEN ${of(i === 0 ? first : s.from)}`,
+	);
+	const last = segments.length > 1 ? (segments.at(-1)?.from ?? first) : first;
+	return sql`CASE ${join(arms, sql` `)} ELSE ${of(last)} END`;
+}
+
+/**
+ * An hour bucket: the row's wall hour, unless that reaches back past the last clock change;
+ * then the bucket the change falls in, computed here by `time/bucket.ts`'s own rule, so the
+ * engine and the oracle share one definition.
+ */
+function hourSql(
+	instant: Fragment,
+	wall: Fragment,
+	segments: readonly OffsetSegment[],
+	span: ZonedSpan,
+): Fragment {
+	const change = bySegment(instant, segments, span, (c) => c);
+	const start = bySegment(instant, segments, span, (c) => hourStart(c, span.zone));
+	return sql`CASE WHEN ${wall} < ${change} THEN ${start} ELSE ${wall} END`;
+}
+
+export function bucketSql(b: Build, dim: TimeDim, grain: Grain, span: Span): Fragment {
+	const alias = "f";
+	if (dim.storage === "date") {
+		if (grain === "hour")
+			throw new EngineError("GRAIN_INVALID", "A date has no hours; use day or longer.");
+		return b.dialect.bucketDay(b.dialect.dateEpochDay(ident(alias, dim.column)), grain, b.calendar);
+	}
+	const instant = sql`CAST(${instantSql(b, alias, dim)} AS bigint)`;
+	const segments = offsetSegments(span, b.calendar.timezone);
+	const arms = segments.map(
+		(s) =>
+			sql`WHEN ${instant} < ${keyword(String(s.to))} THEN ${keyword(String(s.offsetMinutes * 60_000_000))}`,
+	);
+	const last = segments.at(-1)?.offsetMinutes ?? 0;
+	const local = sql`(${instant} + CASE ${join(arms, sql` `)} ELSE ${keyword(String(last * 60_000_000))} END)`;
+	if (grain === "hour") {
+		const h = keyword(String(MICROS_PER_HOUR));
+		const wall = sql`(${instant} - ((${local} % ${h}) + ${h}) % ${h})`;
+		return hourSql(instant, wall, segments, { ...span, zone: b.calendar.timezone });
+	}
+	const day = sql`CAST(floor(CAST(${local} AS numeric) / ${keyword(String(MICROS_PER_DAY))}) AS bigint)`;
+	return b.dialect.bucketDay(day, grain, b.calendar);
+}

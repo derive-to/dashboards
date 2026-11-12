@@ -61,6 +61,17 @@ describe("buckets in every zone", () => {
 		);
 	});
 
+	// Found by the law below on a random run: St John's set its clocks back two hours at 00:01
+	// local on 30 Oct 1988. The wall hour after the change starts where the hour before did, so
+	// the change sits inside one real hour, not a minute and then 59.
+	it("keep a whole-hour change at 00:01 inside one hour bucket", () => {
+		const stJohns = calendarIn("America/St_Johns");
+		const change = 594_178_260_000_000;
+		const start = bucketStart(change, "hour", stJohns);
+		expect(start).toBe(change - 60_000_000);
+		expect(nextBucketStart(start, "hour", stJohns) - start).toBe(MICROS_PER_HOUR);
+	});
+
 	it("give every instant of a bucket its label, and the next bucket a later one", () => {
 		fc.assert(
 			fc.property(instant, grain, calendar, (t, g, cal) => {

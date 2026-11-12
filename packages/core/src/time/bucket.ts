@@ -46,19 +46,25 @@ function wallHour(instant: Micros, zone: string): Micros {
 }
 
 /**
- * The start of an instant's hour bucket: its wall hour, but never before the last clock change.
- * A change always starts a bucket, so where clocks move by 30 minutes no hour bucket spans
- * two offsets, and a repeated hour is two buckets.
+ * The start of an instant's hour bucket: its wall hour. When that hour reaches back past the
+ * last clock change, the instant is in the part of an hour just after the change, and shares
+ * the bucket the change itself falls in: the hour before's bucket when its wall hour starts
+ * there too (clocks moved a whole hour, even at 00:01), and otherwise a bucket starting at the
+ * change (clocks moved 30 minutes), so no two buckets overlap. A repeated hour is two buckets.
  */
-function hourStart(instant: Micros, zone: string): Micros {
+export function hourStart(instant: Micros, zone: string): Micros {
 	const floored = wallHour(instant, zone);
-	return Math.max(floored, lastChange(instant, zone) ?? floored);
+	const change = lastChange(instant, zone);
+	if (change === undefined || floored >= change) return floored;
+	return floored === hourStart(change - 1, zone) ? floored : change;
 }
 
-/** The next hour bucket's start: the next wall hour, or the next clock change if it comes first. */
+/** The next hour bucket's start: the next wall hour, or a clock change before it that starts a bucket. */
 function nextHour(start: Micros, zone: string): Micros {
 	const hour = wallHour(start, zone) + MICROS_PER_HOUR;
-	return Math.min(hour, nextChange(start, zone) ?? hour);
+	const change = nextChange(start, zone);
+	if (change === undefined || hour <= change) return hour;
+	return hourStart(change, zone) === change ? change : nextHour(change, zone);
 }
 
 /**
