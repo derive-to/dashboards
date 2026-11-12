@@ -1,5 +1,5 @@
 // The core package is pure: no I/O, no clock, no randomness, no shared mutable state.
-// It uses a few standard libraries, each from exactly one file that owns it.
+// It uses a few standard libraries, each from exactly one file, or one directory, that owns it.
 // This check fails the build when a source file breaks that.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -11,15 +11,23 @@ const OWNERS = new Map([
 	["temporal-polyfill", "packages/core/src/time/temporal.ts"],
 	["big.js", "packages/core/src/exact/decimal.ts"],
 	["canonicalize", "packages/core/src/value/canonical.ts"],
-	["zod", "packages/core/src/query/schema.ts"],
+	["zod", "packages/core/src/schema/"],
 	["kysely", "packages/core/src/engine/sql.ts"],
 ]);
+
+/**
+ * An owner is a file, or a directory (ending in "/") whose files may all import it.
+ * @param {string | undefined} owner @param {string} path
+ */
+function owns(owner, path) {
+	return owner !== undefined && (owner.endsWith("/") ? path.startsWith(owner) : owner === path);
+}
 
 /** @param {string} path @param {string} code */
 function strayImports(path, code) {
 	const specifiers = [...code.matchAll(/\bfrom\s+["']([^."'][^"']*)["']/gu)].map((m) => m[1]);
 	return specifiers
-		.filter((name) => OWNERS.get(name ?? "") !== relative(".", path))
+		.filter((name) => !owns(OWNERS.get(name ?? ""), relative(".", path)))
 		.map(
 			(name) =>
 				`${relative(".", path)}: imports "${name}"; only ${OWNERS.get(name ?? "") ?? "nothing"} may`,

@@ -1,0 +1,47 @@
+{
+	"name": "@derive-dashboards/kysely-adapter",
+	"version": "0.0.0",
+	"description": "Store dashboards in your database through Kysely.",
+	"type": "module",
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/derive-to/dashboards.git",
+		"directory": "packages/kysely-adapter"
+	},
+	"sideEffects": false,
+	"scripts": {
+		"build": "tsdown",
+		"lint:package": "publint run --strict --pack false",
+		"typecheck": "tsc --project tsconfig.json",
+		"test": "vitest run",
+		"lint:types-package": "attw --profile esm-only --pack ."
+	},
+	"files": [
+		"dist",
+		"src",
+		"!src/**/*.test.ts"
+	],
+	"main": "./dist/index.mjs",
+	"module": "./dist/index.mjs",
+	"types": "./dist/index.d.mts",
+	"exports": {
+		".": {
+			"dev-source": "./src/index.ts",
+			"types": "./dist/index.d.mts",
+			"default": "./dist/index.mjs"
+		}
+	},
+	"dependencies": {
+		"derive-dashboards": "workspace:*",
+		"@derive-dashboards/core": "workspace:*"
+	},
+	"peerDependencies": {
+		"kysely": ">=0.28.0"
+	},
+	"devDependencies": {
+		"kysely": "catalog:",
+		"@electric-sql/pglite": "catalog:",
+		"vitest": "catalog:"
+	}
+}

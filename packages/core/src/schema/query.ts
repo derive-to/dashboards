@@ -1,17 +1,18 @@
 import { z } from "zod";
+import { NEGATIVE_OPS, NULL_OPS, POSITIVE_OPS, type WireFilter } from "../query/filter";
+import type { FormulaNode, WireQuery } from "../query/types";
 import { parseDate, parseTextTime } from "../time/instant";
 import type { Issue } from "../types/primitives";
-import { NEGATIVE_OPS, NULL_OPS, POSITIVE_OPS, type WireFilter } from "./filter";
-import type { FormulaNode, WireQuery } from "./types";
 
 /**
- * The schema every query from outside is checked against before anything reads it. Unknown
- * keys are refused, so a typo is an error rather than a silently ignored option.
+ * The schemas everything from outside is checked against before anything reads it: queries,
+ * strict, so a typo is an error rather than a silently ignored option; and dashboard documents,
+ * loose at every level, so a key a newer version wrote survives a round trip through this one.
  */
-const name = z.string().min(1).max(200);
-const primitive = z.union([z.string(), z.number(), z.boolean(), z.null()]);
-const op = z.enum([...POSITIVE_OPS, ...NEGATIVE_OPS, ...NULL_OPS]);
-const viewerRef = z.union([
+export const name = z.string().min(1).max(200);
+export const primitive = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+export const op = z.enum([...POSITIVE_OPS, ...NEGATIVE_OPS, ...NULL_OPS]);
+export const viewerRef = z.union([
 	z.literal("id"),
 	z.literal("roles"),
 	z.templateLiteral(["attributes.", name]),
@@ -49,13 +50,13 @@ const formula: z.ZodType<FormulaNode> = z.lazy(() =>
 	]),
 );
 
-const grain = z.enum(["hour", "day", "week", "month", "quarter", "year"]);
+export const grain = z.enum(["hour", "day", "week", "month", "quarter", "year"]);
 const rangeEnd = z
 	.string()
 	.refine((text) => parseDate(text) !== undefined || parseTextTime(text) !== undefined, {
 		message: "A range end is a date (2026-03-01) or a time with its offset (2026-03-01T09:00:00Z).",
 	});
-const range = z.union([
+export const range = z.union([
 	z.strictObject({
 		last: z.number().int().min(1).max(1000),
 		unit: grain,

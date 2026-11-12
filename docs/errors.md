@@ -104,6 +104,8 @@ An edit the document reducer refuses.
 | --- | --- |
 | `CONTROL_EXISTS` | A control with that id already exists. |
 | `CONTROL_UNKNOWN` | The edit names a control that does not exist. |
+| `DOCUMENT_INVALID` | A stored or code-defined dashboard document does not match the document schema. |
+| `DOCUMENT_TOO_NEW` | A dashboard document was written by a newer version of the library than this one. |
 | `LOCK_UNKNOWN` | The edit names a lock that does not exist. |
 | `TAB_UNKNOWN` | The edit names a tab that does not exist. |
 | `TITLE_EMPTY` | The dashboard title is empty. |

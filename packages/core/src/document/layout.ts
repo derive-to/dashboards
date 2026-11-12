@@ -1,0 +1,69 @@
+import type { Doc, LayoutItem, Tab } from "./types";
+
+/** The grid is 12 columns wide; rows are as many as the widgets need. */
+export const GRID_COLUMNS = 12;
+const MAX_HEIGHT = 48;
+const ORPHAN = { w: 6, h: 4 };
+
+const clamp = (n: number, low: number, high: number) =>
+	Math.min(Math.max(Math.trunc(n), low), high);
+
+function overlaps(a: LayoutItem, b: LayoutItem): boolean {
+	return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+
+/** An item inside the grid: whole units, at least one wide and tall, never past the right edge. */
+function fitted(item: LayoutItem): LayoutItem {
+	const w = clamp(item.w, 1, GRID_COLUMNS);
+	return {
+		...item,
+		w,
+		h: clamp(item.h, 1, MAX_HEIGHT),
+		x: clamp(item.x, 0, GRID_COLUMNS - w),
+		y: clamp(item.y, 0, Number.MAX_SAFE_INTEGER),
+	};
+}
+
+/** Places items top to bottom, left to right; one that overlaps a placed item moves down past it. */
+function packed(items: readonly LayoutItem[]): LayoutItem[] {
+	const placed: LayoutItem[] = [];
+	for (const item of items.toSorted((a, b) => a.y - b.y || a.x - b.x)) {
+		const at = { ...item };
+		let hit = placed.find((p) => overlaps(p, at));
+		while (hit !== undefined) {
+			at.y = hit.y + hit.h;
+			hit = placed.find((p) => overlaps(p, at));
+		}
+		placed.push(at);
+	}
+	return placed;
+}
+
+/**
+ * A saved layout as it can be drawn. Each widget appears once: an item for a missing widget,
+ * or a second item for one already placed, is dropped. Sizes are whole grid units inside the
+ * grid. Overlapping items move down. A widget on no tab is added under the last tab's widgets,
+ * so a repair never hides one. Nothing else changes, and a valid layout is returned as it was.
+ */
+export function repairLayout(doc: Doc): Doc {
+	const seen = new Set<string>();
+	const tabs = doc.tabs.map((tab): Tab => {
+		const kept = tab.layout.filter((item) => {
+			if (doc.widgets[item.widget] === undefined || seen.has(item.widget)) return false;
+			seen.add(item.widget);
+			return true;
+		});
+		return { ...tab, layout: packed(kept.map((item) => fitted(item))) };
+	});
+	const orphans = Object.keys(doc.widgets).filter((id) => !seen.has(id));
+	const last = tabs.at(-1);
+	if (orphans.length === 0 || last === undefined) return { ...doc, tabs };
+	const bottom = Math.max(0, ...last.layout.map((i) => i.y + i.h));
+	const added = orphans.map((widget, i) => ({
+		widget,
+		...ORPHAN,
+		x: (i % 2) * ORPHAN.w,
+		y: bottom + Math.floor(i / 2) * ORPHAN.h,
+	}));
+	return { ...doc, tabs: [...tabs.slice(0, -1), { ...last, layout: [...last.layout, ...added] }] };
+}

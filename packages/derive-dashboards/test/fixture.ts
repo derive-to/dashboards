@@ -37,7 +37,7 @@ const model = defineModel({
 	},
 });
 
-const doc: Doc = {
+export const doc: Doc = {
 	specVersion: 1,
 	meta: { title: "Tasks" },
 	tabs: [
@@ -79,7 +79,7 @@ export const VIEWERS: Record<string, Viewer> = {
 	narrow: { id: "u3", tenant: { org: "a" }, roles: ["admin"] },
 };
 
-const db = new PGlite();
+export const db = new PGlite();
 beforeAll(async () => {
 	await db.exec(foldFunctionSql());
 	await db.exec(`CREATE TABLE task (id text PRIMARY KEY, org_id text, owner text, status text, created_at timestamptz);

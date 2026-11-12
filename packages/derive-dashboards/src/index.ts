@@ -1,13 +1,35 @@
-import { BASE_ERROR_CODES, type DashOptions, type SourceName } from "@derive-dashboards/core";
+import {
+	BASE_ERROR_CODES,
+	type CodeDashboard,
+	type DashOptions,
+	type SourceName,
+} from "@derive-dashboards/core";
+import { loadDocument } from "@derive-dashboards/core/schema";
 import { createCache } from "./cache";
 import { createHandler } from "./handler";
+
+/**
+ * Code-defined dashboards are checked when the handler is made, not when a viewer opens one: an
+ * invalid document stops the server with every problem named, and a layout is repaired once.
+ */
+function checkedDashboards(options: DashOptions): CodeDashboard[] {
+	return (options.dashboards ?? []).map((d) => {
+		const loaded = loadDocument(d.document);
+		if (!loaded.ok) {
+			const problems = loaded.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
+			throw new Error(`The dashboard "${d.key}" is not a valid document: ${problems}`);
+		}
+		return { key: d.key, document: loaded.doc };
+	});
+}
 
 /**
  * Embedded dashboards for your product. Pass the model, how to read the viewer, who may see
  * what, and the connections the model reads; mount the returned handler.
  */
 export function deriveDashboards<const O extends DashOptions>(options: O) {
-	const rt = { options, cache: createCache(options) };
+	const checked = { ...options, dashboards: checkedDashboards(options) };
+	const rt = { options: checked, cache: createCache(checked) };
 	return {
 		handler: createHandler(rt),
 		api: {
@@ -32,3 +54,4 @@ export function deriveDashboards<const O extends DashOptions>(options: O) {
 export { memoryStorage } from "./cache";
 export { HttpError } from "./http";
 export { type PostgresSourceOptions, postgresSource, type RunSql } from "./postgres-source";
+export { MigrationChecksumError, type MigrationReport, migrate } from "./store/migrate";

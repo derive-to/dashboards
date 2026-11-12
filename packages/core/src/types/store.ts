@@ -1,4 +1,6 @@
 import type { Command, CommandId, Doc } from "../document/types";
+import type { StoreDialect } from "../store/ddl";
+import type { TableName } from "../store/schema";
 import type { Issue } from "./primitives";
 
 export type Tenant = Record<string, string>;
@@ -8,14 +10,56 @@ export type Author = { id: string };
 
 /** Runs DDL from the adapter's own connection, under a lock per dialect. */
 export interface MigrationDriver {
-	readonly dialect: "postgres" | "sqlite";
+	readonly dialect: StoreDialect;
 	execute(statement: string): Promise<void>;
-	lock<T>(fn: () => Promise<T>): Promise<T>;
+	/**
+	 * Runs `fn` holding the one migration lock for this database (an advisory lock on Postgres),
+	 * with an adapter bound to the session that holds it.
+	 */
+	lock<T>(fn: (locked: DashAdapter) => Promise<T>): Promise<T>;
+}
+
+/** A row as an adapter returns it: integers as numbers, JSON parsed, timestamps as ISO text. */
+export type Row = Record<string, unknown>;
+
+/** One condition on a field; an adapter ANDs a list of them. */
+export type Where = {
+	field: string;
+	op?: "eq" | "ne" | "in" | "lt" | "lte" | "gt" | "gte" | "isNull" | "notNull";
+	value?: unknown;
+};
+
+/**
+ * What the store needs from a database, the way better-auth's adapters work: generic reads and
+ * writes on the library's own tables (`TABLES`), plus three things dashboards need where auth
+ * does not. `transaction` is atomic with rollback, never a sequential fallback. `classifyError`
+ * tells a unique violation and a serialization failure from anything else, so the store can
+ * retry or answer. `migration` runs DDL on the adapter's own connection.
+ */
+export interface DashAdapter {
+	readonly id: string;
+	create(a: { table: TableName; data: Row }): Promise<void>;
+	findOne(a: { table: TableName; where: readonly Where[] }): Promise<Row | null>;
+	findMany(a: {
+		table: TableName;
+		where?: readonly Where[];
+		orderBy?: readonly { field: string; direction: "asc" | "desc" }[];
+		limit?: number;
+		offset?: number;
+	}): Promise<Row[]>;
+	updateMany(a: { table: TableName; where: readonly Where[]; set: Row }): Promise<number>;
+	deleteMany(a: { table: TableName; where: readonly Where[] }): Promise<number>;
+	count(a: { table: TableName; where?: readonly Where[] }): Promise<number>;
+	transaction<T>(fn: (tx: DashAdapter) => Promise<T>): Promise<T>;
+	classifyError(error: unknown): "unique" | "serialization" | "other";
+	readonly migration: MigrationDriver;
 }
 
 export type DashboardHead = {
 	id: string;
 	key?: string;
+	/** The code-defined dashboard this one was customized from. */
+	defaultOf?: string;
 	tenant: Tenant;
 	title: string;
 	description?: string;
@@ -70,8 +114,8 @@ export type StoredMerge = {
 type Ref = { tenant: Tenant; id: string };
 type ByAuthor = Ref & { author: Author };
 
-/** The runtime talks to this, never to tables. Every write is one transaction. */
-export interface DashboardStore {
+/** What the runtime reads: a tenant's dashboards and their versions. */
+export interface DashboardReader {
 	get(a: { tenant: Tenant; idOrKey: string }): Promise<DashboardHead | null>;
 	list(a: {
 		tenant: Tenant;
@@ -79,6 +123,10 @@ export interface DashboardStore {
 		limit: number;
 	}): Promise<{ items: DashboardHead[]; next?: string }>;
 	getVersion(a: Ref & { version: number }): Promise<StoredVersion | null>;
+}
+
+/** The runtime talks to this, never to tables. Every write is one transaction. */
+export interface DashboardStore extends DashboardReader {
 	getDraft(a: ByAuthor): Promise<Draft | null>;
 	create(a: {
 		tenant: Tenant;

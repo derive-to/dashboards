@@ -1,34 +1,88 @@
-import type { DashOptions, Doc } from "@derive-dashboards/core";
+import {
+	type DashAdapter,
+	type DashOptions,
+	type Doc,
+	type Principal,
+	principalTenant,
+} from "@derive-dashboards/core";
 import { HttpError } from "./http";
+import { createReader } from "./store/reader";
 
 /** A dashboard as the runtime serves it: its id, the version pinned for this request, its document. */
 export type Loaded = { id: string; version: number; document: Doc };
 
 const DEFAULT = "default:";
+const LIST_LIMIT = 200;
 
-/** Every dashboard a tenant sees: the code-defined ones, at version 0. */
-export function listDashboards(
-	options: DashOptions,
-): { id: string; title: string; version: number }[] {
-	return (options.dashboards ?? []).map((d) => ({
-		id: `${DEFAULT}${d.key}`,
-		title: d.document.meta.title,
-		version: 0,
-	}));
+/** The store adapter for this request, when the host gave one. */
+export function adapterFor(options: DashOptions, request: Request): DashAdapter | undefined {
+	const { database } = options;
+	return typeof database === "function" ? database(request) : database;
 }
 
 /**
- * A dashboard by id, pinned at its current version for the rest of the request. A `version`
- * the client names is an expectation: a different current version is a 409, so a client never
- * runs tiles against a dashboard that changed under it.
+ * Every dashboard a tenant sees: its stored ones at their current versions, and each code-defined
+ * one it has not customized, at version 0.
  */
-export function loadDashboard(options: DashOptions, id: string, expected?: number): Loaded {
+export async function listDashboards(options: DashOptions, request: Request, principal: Principal) {
+	const adapter = adapterFor(options, request);
+	const stored =
+		adapter === undefined
+			? []
+			: (
+					await createReader(adapter).list({
+						tenant: principalTenant(principal),
+						limit: LIST_LIMIT,
+					})
+				).items;
+	const customized = new Set(
+		stored.flatMap((d) => (d.defaultOf === undefined ? [] : [d.defaultOf])),
+	);
+	const defaults = (options.dashboards ?? [])
+		.filter((d) => !customized.has(d.key))
+		.map((d) => ({ id: `${DEFAULT}${d.key}`, title: d.document.meta.title, version: 0 }));
+	return [
+		...stored.map((d) => ({ id: d.id, title: d.title, version: d.currentVersion })),
+		...defaults,
+	];
+}
+
+async function find(
+	options: DashOptions,
+	request: Request,
+	principal: Principal,
+	id: string,
+): Promise<Loaded> {
+	const adapter = adapterFor(options, request);
 	const key = id.startsWith(DEFAULT) ? id.slice(DEFAULT.length) : undefined;
-	const found = (options.dashboards ?? []).find((d) => d.key === key);
-	if (found === undefined) throw new HttpError(404, "NOT_FOUND", `There is no dashboard "${id}".`);
-	const loaded = { id, version: 0, document: found.document };
-	if (expected !== undefined && expected !== loaded.version) {
+	const stored =
+		adapter === undefined
+			? null
+			: await createReader(adapter).get({ tenant: principalTenant(principal), idOrKey: key ?? id });
+	if (stored !== null && (key === undefined || stored.defaultOf === key))
+		return { id: stored.id, version: stored.currentVersion, document: stored.doc };
+	const code =
+		key === undefined ? undefined : (options.dashboards ?? []).find((d) => d.key === key);
+	if (code === undefined) throw new HttpError(404, "NOT_FOUND", `There is no dashboard "${id}".`);
+	return { id, version: 0, document: code.document };
+}
+
+/**
+ * A dashboard by id, pinned at its current version for the rest of the request: the tenant's
+ * stored row, or for `default:<key>` the tenant's customized copy if it has one, else the
+ * code-defined document at version 0. A `version` the client names is an expectation: a
+ * different current version is a 409, so a client never runs tiles against a dashboard that
+ * changed under it.
+ */
+export async function loadDashboard(
+	options: DashOptions,
+	request: Request,
+	principal: Principal,
+	ref: { id: string; version?: number },
+): Promise<Loaded> {
+	const loaded = await find(options, request, principal, ref.id);
+	const expected = ref.version;
+	if (expected !== undefined && expected !== loaded.version)
 		throw new HttpError(409, "VERSION_CONFLICT", "The dashboard changed. Reload it.");
-	}
 	return loaded;
 }

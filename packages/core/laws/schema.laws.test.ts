@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CASES } from "../conformance/cases";
 import { ZONE_CASES } from "../conformance/cases-zones";
-import { parseWireQuery } from "../src/query/schema";
+import { parseWireQuery } from "../src/schema/query";
 
 describe("the query schema", () => {
 	it("accepts every conformance query unchanged", () => {

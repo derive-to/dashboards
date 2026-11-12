@@ -23,6 +23,8 @@ import {
 } from "@derive-dashboards/core/engine";
 import { checkSensitive } from "./authorize";
 import { type Cache, manifest, sha256 } from "./cache";
+import { adapterFor } from "./dashboards";
+import { logQuery } from "./store/log";
 
 /** The runtime's state for one handler: its options and its result cache. */
 export type Runtime = { options: DashOptions; cache: Cache | undefined };
@@ -175,7 +177,22 @@ async function compute(x: Execution, bound: Bound): Promise<Answered> {
  * described by their columns, `complete` or `truncated`, and a receipt. With a cache, an equal
  * request (same bound query, policies, calendar and source epochs) is answered from it.
  */
-export function execute(x: Execution): Promise<Answered> {
+export async function execute(x: Execution): Promise<Answered> {
+	const answer = await answered(x);
+	record(x, answer);
+	return answer;
+}
+
+/** With `queryLog`, one row per answer, written where the host runs background work; never fails a request. */
+function record(x: Execution, answer: Answered): void {
+	const { options } = x.rt;
+	const adapter = options.queryLog === true ? adapterFor(options, x.request) : undefined;
+	if (adapter === undefined) return;
+	const task = logQuery(adapter, x.principal, x.query.source, answer).catch(() => null);
+	options.advanced?.backgroundTasks?.handler(task);
+}
+
+function answered(x: Execution): Promise<Answered> {
 	const bound = bind(x);
 	const { cache, options } = x.rt;
 	if (cache === undefined) return compute(x, bound);

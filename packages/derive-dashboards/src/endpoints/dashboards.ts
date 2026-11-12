@@ -23,15 +23,16 @@ type TileCtx = {
 };
 
 /** What every tile of one request shares: the dashboard pinned at its version, the picks, one `now`. */
-function tileContext(rt: Runtime, a: TileCtx): Ctx {
+async function tileContext(rt: Runtime, a: TileCtx): Promise<Ctx> {
 	const principal = userOf(a.principal);
-	const { document } = loadDashboard(rt.options, a.dashboardId, a.version);
+	const ref = { id: a.dashboardId, ...(a.version === undefined ? {} : { version: a.version }) };
+	const loaded = await loadDashboard(rt.options, a.request, principal, ref);
 	return {
 		rt,
 		request: a.request,
 		principal,
-		dashboardId: a.dashboardId,
-		doc: document,
+		dashboardId: loaded.id,
+		doc: loaded.document,
 		picks: a.picks ?? {},
 		now: nowOf(rt.options),
 	};
@@ -70,9 +71,10 @@ function readEndpoints(rt: Runtime) {
 			method: "GET",
 			access: { kind: "signed_in" },
 			parse: (input) => parseWith(bodies.list, input),
-			handler: async ({ principal }) => {
-				const { viewer } = userOf(principal);
-				const all = listDashboards(options);
+			handler: async ({ principal, request }) => {
+				const user = userOf(principal);
+				const { viewer } = user;
+				const all = await listDashboards(options, request, user);
 				const allowed = await Promise.all(
 					all.map((d) =>
 						Promise.resolve(options.access.can(viewer, "view", { kind: "dashboard", id: d.id })),
@@ -85,7 +87,8 @@ function readEndpoints(rt: Runtime) {
 			method: "POST",
 			access: viewDashboard,
 			parse: (input) => parseWith(bodies.dashboard, input),
-			handler: ({ body }) => loadDashboard(options, body.dashboardId),
+			handler: ({ body, principal, request }) =>
+				loadDashboard(options, request, userOf(principal), { id: body.dashboardId }),
 		}),
 	};
 }
@@ -97,23 +100,23 @@ function runEndpoints(rt: Runtime) {
 			method: "POST",
 			access: viewDashboard,
 			parse: (input) => parseWith(bodies.tile, input),
-			handler: ({ body, principal, request }) =>
-				runTile(tileContext(rt, { ...body, principal, request }), body),
+			handler: async ({ body, principal, request }) =>
+				runTile(await tileContext(rt, { ...body, principal, request }), body),
 		}),
 		tiles: createDashEndpoint("/dashboards/tiles", {
 			method: "POST",
 			access: viewDashboard,
 			respond: "ndjson",
 			parse: (input) => parseWith(bodies.tiles, input),
-			handler: ({ body, principal, request }) =>
-				streamTiles(tileContext(rt, { ...body, principal, request }), body.tiles),
+			handler: async ({ body, principal, request }) =>
+				streamTiles(await tileContext(rt, { ...body, principal, request }), body.tiles),
 		}),
 		records: createDashEndpoint("/dashboards/records", {
 			method: "POST",
 			access: viewDashboard,
 			parse: (input) => parseWith(bodies.records, input),
-			handler: ({ body, principal, request }) => {
-				const x = tileExecution(tileContext(rt, { ...body, principal, request }), body);
+			handler: async ({ body, principal, request }) => {
+				const x = tileExecution(await tileContext(rt, { ...body, principal, request }), body);
 				return executeRecords(x, { limit: body.limit ?? RECORDS_LIMIT, offset: body.offset ?? 0 });
 			},
 		}),
@@ -121,8 +124,8 @@ function runEndpoints(rt: Runtime) {
 			method: "POST",
 			access: viewDashboard,
 			parse: (input) => parseWith(bodies.controlValues, input),
-			handler: ({ body, principal, request }) =>
-				controlValues(rt, tileContext(rt, { ...body, principal, request }), body),
+			handler: async ({ body, principal, request }) =>
+				controlValues(rt, await tileContext(rt, { ...body, principal, request }), body),
 		}),
 	};
 }

@@ -30,6 +30,16 @@
 			"dev-source": "./src/index.ts",
 			"types": "./dist/index.d.mts",
 			"default": "./dist/index.mjs"
+		},
+		"./adapter": {
+			"dev-source": "./src/adapter/index.ts",
+			"types": "./dist/adapter/index.d.mts",
+			"default": "./dist/adapter/index.mjs"
+		},
+		"./testing": {
+			"dev-source": "./src/testing/index.ts",
+			"types": "./dist/testing/index.d.mts",
+			"default": "./dist/testing/index.mjs"
 		}
 	},
 	"dependencies": {
@@ -38,6 +48,15 @@
 		"zod": "catalog:"
 	},
 	"devDependencies": {
-		"@electric-sql/pglite": "catalog:"
+		"@electric-sql/pglite": "catalog:",
+		"vitest": "catalog:"
+	},
+	"peerDependencies": {
+		"vitest": "^5.0.0"
+	},
+	"peerDependenciesMeta": {
+		"vitest": {
+			"optional": true
+		}
 	}
 }

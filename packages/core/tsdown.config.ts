@@ -6,7 +6,7 @@ export default defineConfig({
 	entry: [
 		"./src/index.ts",
 		"./src/oracle/index.ts",
-		"./src/query/schema.ts",
+		"./src/schema/index.ts",
 		"./src/engine/index.ts",
 	],
 	unbundle: true,

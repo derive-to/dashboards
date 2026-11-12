@@ -26,7 +26,6 @@ const variables = {
 const sharing = { id: "sharing", version: "0.0.0" } as const satisfies DashPlugin;
 
 const base = {
-	database: {},
 	model: deriveModel,
 	sources: { main: {} },
 	viewer: () => null,

@@ -135,6 +135,7 @@ export type {
 	WireQuery,
 } from "./query/types";
 export { memberLabel, resultColumns } from "./result/columns";
+export * from "./store/index";
 export * from "./time/index";
 export type {
 	ApiError,
@@ -154,16 +155,13 @@ export type {
 	ValuesResponse,
 } from "./types/api";
 export type {
-	CodeDashboard,
 	CreateDash,
 	Dash,
-	DashOptions,
-	Handle,
 	PluginEndpoints,
 	PluginErrorCodes,
-	SecondaryStorage,
 	UniqueIds,
-} from "./types/options";
+} from "./types/infer";
+export type { CodeDashboard, DashOptions, Handle, SecondaryStorage } from "./types/options";
 export {
 	createDashEndpoint,
 	type DashEndpoint,
@@ -213,16 +211,20 @@ export type {
 export type {
 	Author,
 	Conflict,
+	DashAdapter,
 	DashboardHead,
+	DashboardReader,
 	DashboardStore,
 	Draft,
 	Dropped,
 	MergeResult,
 	MigrationDriver,
+	Row,
 	StoredMerge,
 	StoredVersion,
 	Tenant,
 	Token,
+	Where,
 } from "./types/store";
 export {
 	type CanFn,
