@@ -1,0 +1,41 @@
+import type { Awaitable, IanaZone } from "./primitives";
+
+/** The signed-in person a request runs as. The host builds it from its own session. */
+export type Viewer = {
+	id: string;
+	/** One value per tenant key of the model, for example `{ org: "org_123" }`. */
+	tenant: Record<string, string>;
+	roles?: readonly string[];
+	attributes?: Record<string, string | readonly string[]>;
+	timezone?: IanaZone;
+	locale?: string;
+};
+
+/** `manage` includes `edit`; `edit` includes `view`. */
+export type Verb = "view" | "edit" | "manage";
+
+export type Resource =
+	| { kind: "dashboard"; id: string }
+	| { kind: "saved_query"; id: string }
+	| { kind: "source"; id: string }
+	| { kind: "member"; id: string }
+	| { kind: "tenant" };
+
+/** Decides access. It must answer; there is no "undefined means allow". */
+export type CanFn = (viewer: Viewer, verb: Verb, resource: Resource) => Awaitable<boolean>;
+
+export type Channel = "user" | "public_link" | "server";
+
+/**
+ * Who a request runs as. Only the "user" channel has a viewer. Nothing invents a user id
+ * for a public link or a server job.
+ */
+export type Principal =
+	| { channel: "user"; viewer: Viewer }
+	| { channel: "public_link"; tenant: Record<string, string>; linkId: string }
+	| { channel: "server"; tenant: Record<string, string>; rule: string };
+
+/** The tenant values a principal carries, whichever channel it is on. */
+export function principalTenant(principal: Principal): Record<string, string> {
+	return principal.channel === "user" ? principal.viewer.tenant : principal.tenant;
+}

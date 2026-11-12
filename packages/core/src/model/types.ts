@@ -1,0 +1,221 @@
+import type { Op, ViewerRef, WireFilter } from "../query/filter";
+import type {
+	Column,
+	ConnectionId,
+	DimensionName,
+	IanaZone,
+	JoinName,
+	MeasureName,
+	PolicyName,
+	Primitive,
+	SourceName,
+	TenantKey,
+} from "../types/primitives";
+import type { Channel } from "../types/viewer";
+
+/**
+ * The semantic model: plain data, owned by the host as code. Tenancy and row access are part
+ * of it, so no source can be queried without them.
+ *
+ * Every array is readonly so a model written as a literal keeps its exact ids for inference.
+ */
+export type Model = {
+	version: 1;
+	/** The tenant keys every principal must carry, for example `["org"]`. */
+	tenant: { keys: readonly TenantKey[] };
+	policies?: Record<PolicyName, RowPolicy>;
+	sources: Record<SourceName, SourceDef>;
+	/** Reserved for shared dimensions across facts. Not part of the first release. */
+	dimensions?: never;
+};
+
+/** How a source is tied to a tenant. One of these is required on every source. */
+export type TenantBinding =
+	| { columns: Record<TenantKey, Column> }
+	/** The row belongs to its parent's tenant, reached through a named join. */
+	| { via: JoinName }
+	/** Reference data with no tenant, such as a currency table. */
+	| { shared: true };
+
+/** Which rows a principal may read. One of these is required on every source. */
+export type PolicyBinding =
+	| "all"
+	| PolicyName
+	| RowPolicy
+	/** Visible only if the parent row is. A list is ANDed. */
+	| { via: JoinName | readonly JoinName[] };
+
+export type RowPolicy = { rules: readonly PolicyRule[] };
+
+export type PolicyRule = {
+	/** A server principal names the rule it runs under. */
+	name?: string;
+	when?: ViewerMatch;
+	allow: "all" | "none" | PolicyFilter;
+};
+
+/**
+ * Matching order: channel, then roles and attribute, then the first matching rule wins.
+ * A rule with no channel is for "user" only. No matching rule means no rows.
+ */
+export type ViewerMatch = {
+	channel?: Channel | readonly Channel[];
+	/** Any one of these roles. */
+	roles?: readonly string[];
+	/** The viewer's value for `key` is any one of `in`. */
+	attribute?: { key: string; in: readonly string[] };
+};
+
+/** A policy speaks about physical columns, so a policy column need not be a dimension. */
+export type PolicyFilter =
+	| { all: readonly PolicyFilter[] }
+	| { any: readonly PolicyFilter[] }
+	| { not: PolicyFilter }
+	| { column: Column; op: Op; values: readonly Primitive[] }
+	| { column: Column; op: Op; viewer: ViewerRef };
+
+export type Relationship = "many_to_one" | "one_to_one" | "one_to_many";
+
+export type JoinDef = {
+	to: SourceName;
+	/** Pairs of [local column, foreign column]. */
+	on: readonly (readonly [local: Column, foreign: Column])[];
+	relationship: Relationship;
+	/** Needed only when the target's key is unproven: which row to take. */
+	pick?: readonly (readonly [Column, "asc" | "desc"])[];
+};
+
+export type SourceDef = {
+	table: string;
+	schema?: string;
+	/** The key of the physical connection in `options.sources`. */
+	in: ConnectionId;
+	/** A unique key of this relation. */
+	key: readonly Column[];
+	/** Set for a relation that cannot hold a constraint (a view, a foreign table). */
+	unproven?: true;
+	/** The default time dimension. */
+	time?: DimensionName;
+	tenant: TenantBinding;
+	policy: PolicyBinding;
+	/** Required when the policy is "all" and a joined source's policy is not. */
+	acknowledgeOpenPolicy?: true;
+	/** Always applied, for example `removed_at` is not set. Shown in the receipt. */
+	where?: WireFilter;
+	records?: {
+		order: readonly (readonly [DimensionName, "asc" | "desc"])[];
+		columns: readonly DimensionName[];
+		link?: string;
+	};
+	joins?: Record<JoinName, JoinDef>;
+	measures: Record<MeasureName, MeasureDef>;
+	dimensions: Record<DimensionName, DimensionDef>;
+	segments?: Record<string, WireFilter>;
+	limits?: { maxWindowDays?: number };
+};
+
+export type MemberMeta = {
+	label?: string;
+	description?: string;
+	/** Refused for everyone unless `access.sensitive` allows it. */
+	sensitive?: boolean;
+	hidden?: boolean;
+};
+
+export type Unit = string;
+
+/**
+ * How an exact number is stored.
+ * - `decimal`: decimal units in an exact column type (Postgres `numeric(p, s)`).
+ * - `minor_units`: integers in units of 10^-scale, such as cents.
+ */
+export type Numeric = "float" | { scale: number; stored: "decimal" | "minor_units" };
+
+/** One aggregate per measure, so each has one result type and one merge rule. */
+export type MeasureDef = MemberMeta & {
+	/** How partial results combine. `none` means they cannot be combined. */
+	merge: "sum" | "min" | "max" | "none";
+} & (
+		| { kind: "count"; distinct?: Column; where?: WireFilter }
+		| {
+				kind: "sum" | "min" | "max";
+				of: Column | Expr;
+				numeric: Numeric;
+				where?: WireFilter;
+				unit?: Unit;
+				partitionBy?: DimensionName;
+		  }
+		| {
+				kind: "avg";
+				of: Column | Expr;
+				numeric: Numeric;
+				where?: WireFilter;
+				partitionBy?: DimensionName;
+		  }
+		| {
+				kind: "percentile";
+				of: Column | Expr;
+				p: 50 | 75 | 90 | 95 | 99;
+				where?: WireFilter;
+				partitionBy?: DimensionName;
+		  }
+		| {
+				kind: "ratio";
+				numerator: MeasureName;
+				denominator: MeasureName;
+				format?: "percent" | "number";
+		  }
+	);
+
+/** How a time column is stored. The engine never guesses. */
+export type TimeStorage =
+	| "timestamptz"
+	| "date"
+	| "epoch_ms"
+	| "epoch_s"
+	| {
+			timestamp: {
+				zone: IanaZone;
+				ambiguous: "earlier" | "later" | "exclude";
+				nonexistent: "shift_forward" | "exclude";
+			};
+	  }
+	| { iso_utc_fixed: { constraint: string; fractionDigits: number } }
+	| "text_parseable";
+
+export type DimensionDef = MemberMeta &
+	(
+		| {
+				kind: "string";
+				column: Column;
+				values?: readonly string[] | "lookup";
+				search?: boolean;
+				collation: "binary" | "ci";
+		  }
+		| { kind: "number" | "boolean"; column: Column }
+		| { kind: "time"; column: Column; storage: TimeStorage }
+		/** Shorthand for the joined source's label column. */
+		| { kind: "ref"; join: JoinName; label: Column }
+		| { kind: "bucket"; of: Column; edges: readonly number[]; labels: readonly string[] }
+		| { kind: "expr"; expr: Expr; type: "string" | "number" | "boolean" }
+	);
+
+export const EXPR_FUNCTIONS = ["coalesce", "abs", "round", "length", "lower_fold"] as const;
+export type ExprFunction = (typeof EXPR_FUNCTIONS)[number];
+
+export type DatePart = "year" | "quarter" | "month" | "week" | "day" | "hour" | "dow";
+
+/**
+ * A small expression tree. There is no SQL text in a model: no FROM, no sub-select.
+ * `elapsed` is the whole microseconds between two time dimensions of the same source.
+ */
+export type Expr =
+	| { col: Column }
+	| { lit: Primitive }
+	| { op: "+" | "-" | "*"; args: readonly [Expr, Expr] }
+	| { fn: ExprFunction; args: readonly Expr[] }
+	| { case: readonly { when: ExprCondition; then: Expr }[]; else?: Expr }
+	| { datePart: DatePart; of: DimensionName }
+	| { elapsed: { start: DimensionName; end: DimensionName } };
+
+export type ExprCondition = { left: Expr; op: Op; values: readonly Primitive[] };

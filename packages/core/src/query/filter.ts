@@ -1,0 +1,111 @@
+import type { JoinName, Primitive } from "../types/primitives";
+
+export const POSITIVE_OPS = [
+	"equals",
+	"in",
+	"contains",
+	"startsWith",
+	"gt",
+	"gte",
+	"lt",
+	"lte",
+	"between",
+] as const;
+export const NEGATIVE_OPS = ["notEquals", "notIn", "notContains"] as const;
+/** The only tests that look at null. */
+export const NULL_OPS = ["set", "notSet"] as const;
+
+export type PositiveOp = (typeof POSITIVE_OPS)[number];
+export type NegativeOp = (typeof NEGATIVE_OPS)[number];
+export type NullOp = (typeof NULL_OPS)[number];
+export type Op = PositiveOp | NegativeOp | NullOp;
+
+/** Each negative operator is exactly NOT of one positive operator. */
+export const NEGATION_OF: Record<NegativeOp, PositiveOp> = {
+	notEquals: "equals",
+	notIn: "in",
+	notContains: "contains",
+};
+
+/** A value taken from the viewer at request time. Legal only on the "user" channel. */
+export type ViewerRef = "id" | "roles" | `attributes.${string}`;
+
+export type ValueLeaf<Member extends string = string> = {
+	member: Member;
+	op: Op;
+	values: readonly Primitive[];
+};
+export type ViewerLeaf<Member extends string = string> = {
+	member: Member;
+	op: Op;
+	viewer: ViewerRef;
+};
+export type VariableLeaf<Member extends string = string> = {
+	member: Member;
+	op: Op;
+	variable: string;
+};
+export type Leaf<Member extends string = string> =
+	| ValueLeaf<Member>
+	| ViewerLeaf<Member>
+	| VariableLeaf<Member>;
+
+/**
+ * One tree shape for every filter, with no ids. This is the form that runs: model filters,
+ * locks, deltas, receipts and every query. `some` and `none` speak about one child row
+ * reached through a named one-to-many join.
+ */
+export type WireFilter =
+	| { all: readonly WireFilter[] }
+	| { any: readonly WireFilter[] }
+	| { not: WireFilter }
+	| Leaf
+	| { some: { join: JoinName; where: WireFilter } }
+	| { none: { join: JoinName; where: WireFilter } };
+
+export type NodeId = string;
+/** Ids on every node. Used only inside documents, so commands and merge can address a node. */
+export type StoredFilter = { id: NodeId } & (
+	| { all: readonly StoredFilter[] }
+	| { any: readonly StoredFilter[] }
+	| { not: StoredFilter }
+	| Leaf
+	| { some: { join: JoinName; where: StoredFilter } }
+	| { none: { join: JoinName; where: StoredFilter } }
+);
+
+/**
+ * A wire filter after resolve: no viewer leaf and no variable leaf remains. The type is the
+ * same; `isBound` is the check.
+ */
+export type BoundFilter = WireFilter;
+
+export function isLeaf(node: WireFilter): node is Leaf {
+	return "member" in node;
+}
+
+/** True when no viewer reference and no variable is left anywhere in the tree. */
+export function isBound(filter: WireFilter): filter is BoundFilter {
+	if ("all" in filter) return filter.all.every(isBound);
+	if ("any" in filter) return filter.any.every(isBound);
+	if ("not" in filter) return isBound(filter.not);
+	if ("some" in filter) return isBound(filter.some.where);
+	if ("none" in filter) return isBound(filter.none.where);
+	return "values" in filter;
+}
+
+/** Drops every node id, giving the form that runs. */
+export function stripIds(filter: StoredFilter): WireFilter {
+	if ("all" in filter) return { all: filter.all.map(stripIds) };
+	if ("any" in filter) return { any: filter.any.map(stripIds) };
+	if ("not" in filter) return { not: stripIds(filter.not) };
+	if ("some" in filter) {
+		return { some: { join: filter.some.join, where: stripIds(filter.some.where) } };
+	}
+	if ("none" in filter) {
+		return { none: { join: filter.none.join, where: stripIds(filter.none.where) } };
+	}
+	if ("values" in filter) return { member: filter.member, op: filter.op, values: filter.values };
+	if ("viewer" in filter) return { member: filter.member, op: filter.op, viewer: filter.viewer };
+	return { member: filter.member, op: filter.op, variable: filter.variable };
+}

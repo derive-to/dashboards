@@ -1,0 +1,19 @@
+{
+	"compilerOptions": {
+		"strict": true,
+		"target": "esnext",
+		"module": "esnext",
+		"moduleResolution": "bundler",
+		"esModuleInterop": true,
+		"skipLibCheck": true,
+		"verbatimModuleSyntax": true,
+		"noUncheckedIndexedAccess": true,
+		"exactOptionalPropertyTypes": false,
+		"noErrorTruncation": true,
+		"noEmit": true,
+		"lib": ["esnext"],
+		"types": ["node"],
+		"customConditions": ["dev-source"]
+	},
+	"exclude": ["**/dist/**", "**/node_modules/**"]
+}
