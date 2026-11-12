@@ -29,6 +29,8 @@ jobs:
         run: pnpm lint
       - name: Complexity, size and safety rules
         run: pnpm lint:code
+      - name: Build (later steps check the built package)
+        run: pnpm build
       - name: Type-aware lint
         run: pnpm lint:typed
       - name: No dead files, exports or dependencies
@@ -41,8 +43,6 @@ jobs:
         run: pnpm typecheck
       - name: Tests, laws and proofs
         run: pnpm test
-      - name: Build
-        run: pnpm build
       - name: Package shape
         run: pnpm lint:package
       - name: Types resolve for consumers
