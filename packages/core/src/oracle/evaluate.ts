@@ -3,7 +3,7 @@ import type { Cell } from "../query/types";
 import { type OracleInput, type SourceRow, sourceOf } from "./data";
 import { factRows } from "./facts";
 import { compareKeys, type Key, levels } from "./levels";
-import { memberValue } from "./members";
+import { groupLabels, groupValue } from "./members";
 import { comparator } from "./order";
 import { bucketOf } from "./time-value";
 import { type ValueCtx, valueCells } from "./values";
@@ -48,7 +48,7 @@ export function evaluate(input: OracleInput): OracleResult {
 	const { query } = input;
 	const grain = query.time?.grain !== undefined;
 	const dimsKey = (row: SourceRow): Key =>
-		(query.dimensions ?? []).map((d) => memberValue(input, row, d.member));
+		(query.dimensions ?? []).map((d) => groupValue(input, row, d.member));
 	const values = (rs: readonly SourceRow[]) => valueCells(ctx, rs);
 	const rows = factRows(input);
 	const limit = query.limit === undefined ? {} : { limit: query.limit };
@@ -67,9 +67,15 @@ export function evaluate(input: OracleInput): OracleResult {
 				).rows.toSorted((a, b) => compareKeys(a.key.slice(0, 1), b.key.slice(0, 1)) || byTime(a, b))
 			: ranked.rows;
 	const rest = rows.filter((row) => !isKept(row));
+	const labels = groupLabels(input, rows, dimsKey);
+	const relabel = (key: Key, withTime: boolean): Key => {
+		const dims = withTime ? key.slice(1) : key;
+		const shown = labels.get(canonical(dims)) ?? dims;
+		return withTime ? [key[0] ?? null, ...shown] : shown;
+	};
 	return {
 		columns: columnsOf(input, grain),
-		rows: output.map((g) => [...g.key, ...g.value]),
+		rows: output.map((g) => [...relabel(g.key, grain), ...g.value]),
 		...(query.other === true && rest.length > 0 ? { other: perBucket(ctx, rest, grain) } : {}),
 		...(query.total === true ? { totals: perBucket(ctx, rows, grain) } : {}),
 	};

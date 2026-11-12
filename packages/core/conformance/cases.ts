@@ -211,4 +211,12 @@ export const CASES: readonly ConformanceCase[] = [
 		principal: NO_TENANT,
 		expect: { error: "TENANT_MISSING" },
 	},
+	// Agent names are case-insensitive: "builder" matches "Builder" (j1, j4).
+	{
+		name: "a case-insensitive filter folds",
+		query: q("job", ["job.count"], {
+			filters: { member: "job.agent.name", op: "equals", values: ["builder"] },
+		}),
+		expect: { rows: [[int(2)]] },
+	},
 ];
