@@ -9,13 +9,14 @@ import {
 	type Picks,
 	type Principal,
 	type QuerySource,
+	resultColumns,
+	type TileAnswer,
+	type TileLine,
 	type TileRequest,
-	type TileResult,
 } from "@derive-dashboards/core";
 import { EngineError, runQuery } from "@derive-dashboards/core/engine";
-import { columnsOf } from "./columns";
 
-type Ctx = {
+export type Ctx = {
 	options: DashOptions;
 	request: Request;
 	principal: Principal;
@@ -61,7 +62,8 @@ function bound(entries: readonly LockEntry[]): LockEntry<BoundFilter>[] {
 	});
 }
 
-async function runTile(ctx: Ctx, tile: TileRequest): Promise<TileResult> {
+/** One tile by reference: composed from the document, planned under the viewer's access, run. */
+export async function runTile(ctx: Ctx, tile: TileRequest): Promise<TileAnswer> {
 	const composed = composeTile({
 		model: ctx.options.model,
 		doc: ctx.doc,
@@ -89,23 +91,40 @@ async function runTile(ctx: Ctx, tile: TileRequest): Promise<TileResult> {
 	);
 	return {
 		widgetId: tile.widgetId,
-		columns: columnsOf(ctx.options.model, composed.query),
+		columns: resultColumns(ctx.options.model, composed.query),
 		coverage: composed.coverage,
 		consistency,
 		...value,
 	};
 }
 
-/** Runs each tile by reference; a refused tile carries its error and the others still answer. */
-export function runTiles(ctx: Ctx, tiles: readonly TileRequest[]): Promise<TileResult[]> {
-	return Promise.all(
-		tiles.map(async (tile) => {
-			try {
-				return await runTile(ctx, tile);
-			} catch (error) {
-				if (!(error instanceof EngineError)) throw error;
-				return { widgetId: tile.widgetId, error: { code: error.code, message: error.message } };
-			}
-		}),
-	);
+type Settled = { i: number; line: TileLine } | { i: number; failure: unknown };
+
+async function settle(ctx: Ctx, tile: TileRequest, i: number): Promise<Settled> {
+	try {
+		return { i, line: { i, ok: true, result: await runTile(ctx, tile) } };
+	} catch (error) {
+		if (!(error instanceof EngineError)) return { i, failure: error };
+		return { i, line: { i, ok: false, error: { code: error.code, message: error.message } } };
+	}
+}
+
+/**
+ * Runs each tile by reference, all at once, and yields each answer as it finishes. A refused
+ * tile is a line with its error and the others still answer; anything else ends the stream.
+ */
+export async function* streamTiles(
+	ctx: Ctx,
+	tiles: readonly TileRequest[],
+): AsyncGenerator<TileLine> {
+	const pending = new Map(tiles.map((tile, i) => [i, settle(ctx, tile, i)]));
+	while (pending.size > 0) {
+		// Every tile is already running; this waits for whichever finishes next.
+		// oxlint-disable-next-line eslint/no-await-in-loop
+		const settled = await Promise.race(pending.values());
+		pending.delete(settled.i);
+		if ("failure" in settled) throw settled.failure;
+		yield settled.line;
+	}
+	yield { done: true };
 }

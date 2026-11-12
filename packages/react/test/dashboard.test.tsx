@@ -72,9 +72,13 @@ function fakeClient(calls: TilesRequest[]): DashboardsClient {
 	return {
 		meta: () => Promise.resolve({ sources: [], dashboards: [] }),
 		dashboard: (id) => Promise.resolve({ id, version: 0, document: doc }),
-		tiles: (request) => {
+		async *tiles(request) {
 			calls.push(request);
-			return Promise.resolve(response);
+			await Promise.resolve();
+			for (const [i, result] of response.results.entries()) {
+				yield "error" in result ? { i, ok: false, error: result.error } : { i, ok: true, result };
+			}
+			yield { done: true };
 		},
 	};
 }

@@ -7,7 +7,7 @@ import {
 import { EngineError } from "@derive-dashboards/core/engine";
 import { addRoute, createRouter, findRoute } from "rou3";
 import { coreEndpoints } from "./endpoints";
-import { errorResponse, HttpError, json } from "./http";
+import { errorResponse, HttpError, json, ndjson } from "./http";
 
 /** Engine refusals the caller can fix are 400s; a plan that fails its own check is a 500. */
 function engineStatus(error: EngineError): number {
@@ -54,7 +54,8 @@ async function dispatch(
 	const principal = await principalOf(options, request);
 	const body = endpoint.parse(await readBody(request));
 	await authorize(options, endpoint, { body, principal });
-	return json(200, await endpoint.handler({ body, principal, request }));
+	const output = await endpoint.handler({ body, principal, request });
+	return endpoint.respond === "ndjson" ? ndjson(output) : json(200, output);
 }
 
 /**

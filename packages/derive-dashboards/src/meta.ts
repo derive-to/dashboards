@@ -1,9 +1,8 @@
-import type { DashOptions, MemberMeta } from "@derive-dashboards/core";
+import { type DashOptions, type MemberMeta, memberLabel } from "@derive-dashboards/core";
 
 type Member = { id: string; label: string };
 
 const visible = (meta: MemberMeta) => meta.hidden !== true && meta.sensitive !== true;
-const labelOf = (name: string, meta: MemberMeta) => meta.label ?? name;
 
 /** What a signed-in viewer may see of the model: member ids and labels, never tables or columns. */
 export function metaFor(options: DashOptions) {
@@ -11,10 +10,10 @@ export function metaFor(options: DashOptions) {
 		name,
 		measures: Object.entries(source.measures)
 			.filter(([, m]) => visible(m))
-			.map(([id, m]): Member => ({ id: `${name}.${id}`, label: labelOf(id, m) })),
+			.map(([id, m]): Member => ({ id: `${name}.${id}`, label: memberLabel(id, m.label) })),
 		dimensions: Object.entries(source.dimensions)
 			.filter(([, d]) => visible(d))
-			.map(([id, d]): Member => ({ id: `${name}.${id}`, label: labelOf(id, d) })),
+			.map(([id, d]): Member => ({ id: `${name}.${id}`, label: memberLabel(id, d.label) })),
 	}));
 	const dashboards = (options.dashboards ?? []).map((d) => ({
 		id: `default:${d.key}`,

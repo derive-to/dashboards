@@ -1,0 +1,88 @@
+import { resolveDimension, resolveMeasure } from "../model/member";
+import type { DimensionDef, MeasureDef, Model } from "../model/types";
+import type { FormulaNode, ResultColumn, WireQuery } from "../query/types";
+
+type ColumnType = ResultColumn["type"];
+
+/** "createdAt" reads "Created at". */
+const words = (name: string) => {
+	const spaced = name.replaceAll(
+		/([a-z0-9])([A-Z])/gu,
+		(_, a: string, b: string) => `${a} ${b.toLowerCase()}`,
+	);
+	return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+};
+
+const lastPart = (id: string) => id.split(".").at(-1) ?? id;
+
+/** A member's label: the model's, or its name in words. */
+export function memberLabel(id: string, label?: string): string {
+	return label ?? words(lastPart(id));
+}
+
+/** A measure's cell type: counts are integers, percentiles float, the rest as declared. */
+function measureType(model: Model, source: string, def: MeasureDef): ColumnType {
+	if (def.kind === "count") return "int";
+	if (def.kind === "percentile") return "float";
+	if (def.kind === "ratio") {
+		const operands = [def.numerator, def.denominator].map(
+			(name) => model.sources[source]?.measures[name],
+		);
+		const float = operands.some(
+			(m) => m === undefined || measureType(model, source, m) === "float",
+		);
+		return float ? "float" : "decimal";
+	}
+	return def.numeric === "float" ? "float" : "decimal";
+}
+
+function dimensionType(def: DimensionDef | undefined): ColumnType {
+	if (def === undefined) return "string";
+	if (def.kind === "number" || def.kind === "boolean" || def.kind === "time") return def.kind;
+	if (def.kind === "expr") return def.type;
+	return "string";
+}
+
+/** A calc is exact only when every operand is exact (any float operand makes it float). */
+function formulaType(node: FormulaNode, types: ReadonlyMap<string, ColumnType>): ColumnType {
+	if ("lit" in node) return "decimal";
+	if ("ref" in node) return types.get(node.ref) === "float" ? "float" : "decimal";
+	return node.args.some((arg) => formulaType(arg, types) === "float") ? "float" : "decimal";
+}
+
+/**
+ * The columns of a query's rows, in row order: the time bucket, the dimensions, the measures
+ * and the calcs. Labels come from the model; a member reached through a join is named by the
+ * join ("Assignee"), since the joined source's own label ("Name") would be ambiguous.
+ */
+export function resultColumns(model: Model, query: WireQuery): ResultColumn[] {
+	const grain = query.time?.grain;
+	const bucket: ResultColumn[] =
+		grain === undefined ? [] : [{ as: "t", label: words(grain), type: "time", grain }];
+	const dimensions = (query.dimensions ?? []).map((d): ResultColumn => {
+		const resolved = resolveDimension(model, query.source, d.member);
+		const label =
+			resolved?.join === undefined
+				? memberLabel(d.member, resolved?.dimension.label)
+				: words(resolved.join);
+		return { as: d.as, label, type: dimensionType(resolved?.dimension) };
+	});
+	const measures = query.measures.map((m): ResultColumn => {
+		const def = resolveMeasure(model, query.source, m.measure);
+		const unit =
+			def !== undefined && "unit" in def && def.unit !== undefined ? def.unit : undefined;
+		return {
+			as: m.as,
+			label: m.label ?? memberLabel(m.measure, def?.label),
+			type: def === undefined ? "float" : measureType(model, query.source, def),
+			...(unit === undefined ? {} : { unit }),
+		};
+	});
+	const types = new Map(measures.map((c) => [c.as, c.type]));
+	const calcs = (query.calc ?? []).map((c): ResultColumn => {
+		const type = formulaType(c.formula, types);
+		types.set(c.as, type);
+		return { as: c.as, label: c.as, type };
+	});
+	return [...bucket, ...dimensions, ...measures, ...calcs];
+}

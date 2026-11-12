@@ -21,6 +21,11 @@ export type DashEndpoint<Path extends string = string, Body = unknown, Output = 
 	path: Path;
 	method: "GET" | "POST";
 	access: EndpointAccess;
+	/**
+	 * How the output is sent: one JSON body (the default), or `ndjson`, where the handler
+	 * returns an async iterable and each value is written as one line as soon as it is ready.
+	 */
+	respond?: "json" | "ndjson";
 	/** Checks and narrows the request body. Throws on a body it does not accept. */
 	parse(input: unknown): Body;
 	handler(ctx: EndpointContext<Body>): Awaitable<Output>;

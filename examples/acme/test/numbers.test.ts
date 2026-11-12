@@ -1,4 +1,4 @@
-import type { TileResult } from "@derive-dashboards/core";
+import type { TileAnswer } from "@derive-dashboards/core";
 import { foldFunctionSql } from "@derive-dashboards/core/engine";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -30,18 +30,16 @@ beforeAll(async () => {
 });
 afterAll(() => db.close());
 
-async function tile(person: string, widgetId: string): Promise<TileResult> {
+async function tile(person: string, widgetId: string): Promise<TileAnswer> {
 	const response = await dashboards.handler(
-		new Request("http://acme.test/api/dashboards/dashboards/tiles", {
+		new Request("http://acme.test/api/dashboards/dashboards/tile", {
 			method: "POST",
 			headers: { cookie: `acme_person=${person}`, "content-type": "application/json" },
-			body: JSON.stringify({ dashboardId: "default:overview", tiles: [{ widgetId }] }),
+			body: JSON.stringify({ dashboardId: "default:overview", widgetId }),
 		}),
 	);
-	const body = (await response.json()) as { results: TileResult[] };
-	const [result] = body.results;
-	if (result === undefined || "error" in result) throw new Error(`tile ${widgetId} failed`);
-	return result;
+	if (!response.ok) throw new Error(`tile ${widgetId} failed: ${await response.text()}`);
+	return (await response.json()) as TileAnswer;
 }
 
 async function sql(text: string, params: unknown[] = []): Promise<unknown[][]> {
@@ -55,10 +53,7 @@ async function one(text: string, params: unknown[] = []): Promise<unknown[]> {
 	return row;
 }
 
-const rowsOf = async (person: string, widgetId: string) => {
-	const result = await tile(person, widgetId);
-	return "rows" in result ? result : { rows: [] };
-};
+const rowsOf = (person: string, widgetId: string) => tile(person, widgetId);
 const int = (v: unknown) => ({ t: "int", v: String(v) });
 const dec = (v: unknown) => ({ t: "decimal", v: String(v) });
 const TASKS = "task t JOIN project p ON p.id = t.project_id";

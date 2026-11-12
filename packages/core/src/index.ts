@@ -127,12 +127,14 @@ export type {
 	TypedQuery,
 	WireQuery,
 } from "./query/types";
+export { memberLabel, resultColumns } from "./result/columns";
 export * from "./time/index";
 export type {
 	ApiError,
 	DashboardResponse,
 	MetaResponse,
 	TileAnswer,
+	TileLine,
 	TileRequest,
 	TileResult,
 	TilesRequest,

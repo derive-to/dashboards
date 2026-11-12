@@ -2,8 +2,8 @@ import type {
 	ApiError,
 	DashboardResponse,
 	MetaResponse,
+	TileLine,
 	TilesRequest,
-	TilesResponse,
 } from "@derive-dashboards/core";
 
 /** A refusal from the handler, with its code. */
@@ -21,7 +21,8 @@ export class DashboardsError extends Error {
 export type DashboardsClient = {
 	meta(): Promise<MetaResponse>;
 	dashboard(id: string): Promise<DashboardResponse>;
-	tiles(request: TilesRequest): Promise<TilesResponse>;
+	/** Each tile's answer as it finishes, then `{ done: true }`. Stops when `signal` aborts. */
+	tiles(request: TilesRequest, signal?: AbortSignal): AsyncIterable<TileLine>;
 };
 
 export type ClientOptions = {
@@ -36,31 +37,63 @@ function isApiError(value: unknown): value is { error: ApiError } {
 	return typeof value === "object" && value !== null && "error" in value;
 }
 
+async function failure(response: Response): Promise<DashboardsError> {
+	const parsed: unknown = await response.json().catch(() => null);
+	const error = isApiError(parsed)
+		? parsed.error
+		: { code: "RETRYABLE", message: response.statusText };
+	return new DashboardsError(response.status, error);
+}
+
+/** Splits a response body into its JSON lines, parsing each as it arrives. */
+async function* lines(body: ReadableStream<Uint8Array>): AsyncGenerator {
+	const decoder = new TextDecoder();
+	let buffer = "";
+	for await (const chunk of body) {
+		buffer += decoder.decode(chunk, { stream: true });
+		const parts = buffer.split("\n");
+		buffer = parts.pop() ?? "";
+		for (const part of parts) if (part !== "") yield JSON.parse(part);
+	}
+	if (buffer.trim() !== "") yield JSON.parse(buffer);
+}
+
 /** The typed client for the handler's endpoints. */
 export function createDashboardsClient(options: ClientOptions = {}): DashboardsClient {
 	const base = options.baseURL ?? "/api/dashboards";
 	const doFetch = options.fetch ?? globalThis.fetch.bind(globalThis);
-	async function call<T>(path: string, body?: unknown): Promise<T> {
-		const response = await doFetch(`${base}${path}`, {
+	const request = (path: string, body: unknown, signal?: AbortSignal) =>
+		doFetch(`${base}${path}`, {
 			method: body === undefined ? "GET" : "POST",
 			credentials: "same-origin",
 			headers: { "content-type": "application/json", ...options.headers?.() },
 			...(body === undefined ? {} : { body: JSON.stringify(body) }),
+			...(signal === undefined ? {} : { signal }),
 		});
-		const parsed: unknown = await response.json();
-		if (!response.ok || isApiError(parsed)) {
-			const error = isApiError(parsed)
-				? parsed.error
-				: { code: "RETRYABLE", message: response.statusText };
-			throw new DashboardsError(response.status, error);
-		}
+	async function call<T>(path: string, body?: unknown): Promise<T> {
+		const response = await request(path, body);
+		if (!response.ok) throw await failure(response);
 		// The handler's response for this path; its shape is the shared contract in core.
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion
-		return parsed as T;
+		return (await response.json()) as T;
+	}
+	async function* tiles(body: TilesRequest, signal?: AbortSignal): AsyncGenerator<TileLine> {
+		const response = await request("/dashboards/tiles", body, signal);
+		if (!response.ok || response.body === null) throw await failure(response);
+		let done = false;
+		for await (const line of lines(response.body)) {
+			// Each line is a TileLine, the shared contract in core.
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion
+			const tile = line as TileLine;
+			done = "done" in tile;
+			yield tile;
+		}
+		if (!done)
+			throw new DashboardsError(502, { code: "RETRYABLE", message: "The answer was cut off." });
 	}
 	return {
 		meta: () => call<MetaResponse>("/meta"),
 		dashboard: (id) => call<DashboardResponse>("/dashboards/get", { dashboardId: id }),
-		tiles: (request) => call<TilesResponse>("/dashboards/tiles", request),
+		tiles,
 	};
 }

@@ -38,3 +38,13 @@ export type TileAnswer = {
 export type TileResult = TileAnswer | { widgetId: string; error: ApiError };
 
 export type TilesResponse = { results: TileResult[] };
+
+/**
+ * One line of the `/dashboards/tiles` stream. Tiles answer in the order they finish; `i` is the
+ * tile's index in the request. The last line is `{ done: true }`; a stream that ends without it
+ * was cut off.
+ */
+export type TileLine =
+	| { i: number; ok: true; result: TileAnswer }
+	| { i: number; ok: false; error: ApiError }
+	| { done: true };

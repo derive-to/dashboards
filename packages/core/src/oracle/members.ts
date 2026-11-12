@@ -9,7 +9,7 @@ import { evaluateFilter, type RowReader } from "./tree";
 import { allowed, inTenant } from "./visibility";
 
 /** A source's always-on filter. The model's validator already refuses one that is not bound. */
-function whereOf(input: OracleInput, source: string): BoundFilter[] {
+export function whereOf(input: OracleInput, source: string): BoundFilter[] {
 	const where = sourceOf(input.model, source).where;
 	if (where === undefined) return [];
 	if (!isBound(where))
@@ -30,7 +30,7 @@ function filtersOn(input: OracleInput, source: string): BoundFilter[] {
  * Whether a row may appear through any reference: tenant, policy, the source's where, and
  * every lock and required entry on its source (rule L1).
  */
-export function visible(input: OracleInput, row: SourceRow): boolean {
+function visible(input: OracleInput, row: SourceRow): boolean {
 	if (!inTenant(input, row) || !allowed(input, row)) return false;
 	const reader = readerFor(input);
 	return filtersOn(input, row.source).every((filter) => evaluateFilter(filter, row, reader));

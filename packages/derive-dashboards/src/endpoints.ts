@@ -8,12 +8,13 @@ import {
 	NULL_OPS,
 	type Picks,
 	POSITIVE_OPS,
+	type Principal,
 	type Resource,
 } from "@derive-dashboards/core";
 import { z } from "zod";
 import { HttpError } from "./http";
 import { metaFor } from "./meta";
-import { runTiles } from "./tiles";
+import { type Ctx, runTile, streamTiles } from "./tiles";
 
 const DEFAULT = "default:";
 
@@ -51,6 +52,13 @@ const tilesBody = z.strictObject({
 	picks: z.record(z.string().max(200), pick).exactOptional(),
 });
 
+const tileBody = z.strictObject({
+	dashboardId: z.string().max(200),
+	widgetId: z.string().max(200),
+	query: z.string().max(100).exactOptional(),
+	picks: z.record(z.string().max(200), pick).exactOptional(),
+});
+
 const getBody = z.strictObject({ dashboardId: z.string().max(200) });
 
 function parseWith<T>(schema: z.ZodType<T>, input: unknown): T {
@@ -68,6 +76,24 @@ const viewDashboard: EndpointAccess = {
 	}),
 };
 
+/** What every tile of one request shares: the dashboard, the picks and one `now`. */
+function tileContext(
+	options: DashOptions,
+	a: { dashboardId: string; picks?: Picks; principal: Principal | null; request: Request },
+): Ctx {
+	if (a.principal === null) throw new HttpError(401, "UNAUTHORIZED", "Sign in first.");
+	const { document } = codeDashboard(options, a.dashboardId);
+	const now = options.now?.() ?? new Date();
+	return {
+		options,
+		request: a.request,
+		principal: a.principal,
+		doc: document,
+		picks: a.picks ?? {},
+		now,
+	};
+}
+
 /** The endpoints every install has. Each declares who may call it. */
 export function coreEndpoints(options: DashOptions) {
 	return {
@@ -83,18 +109,22 @@ export function coreEndpoints(options: DashOptions) {
 			parse: (input) => parseWith(getBody, input),
 			handler: ({ body }) => codeDashboard(options, body.dashboardId),
 		}),
+		tile: createDashEndpoint("/dashboards/tile", {
+			method: "POST",
+			access: viewDashboard,
+			parse: (input) => parseWith(tileBody, input),
+			handler: ({ body, principal, request }) => {
+				const ctx = tileContext(options, { ...body, principal, request });
+				return runTile(ctx, body.query === undefined ? body : { ...body, query: body.query });
+			},
+		}),
 		tiles: createDashEndpoint("/dashboards/tiles", {
 			method: "POST",
 			access: viewDashboard,
+			respond: "ndjson",
 			parse: (input) => parseWith(tilesBody, input),
-			handler: async ({ body, principal, request }) => {
-				if (principal === null) throw new HttpError(401, "UNAUTHORIZED", "Sign in first.");
-				const { document } = codeDashboard(options, body.dashboardId);
-				const picks: Picks = body.picks ?? {};
-				const now = options.now?.() ?? new Date();
-				const ctx = { options, request, principal, doc: document, picks, now };
-				return { results: await runTiles(ctx, body.tiles) };
-			},
+			handler: ({ body, principal, request }) =>
+				streamTiles(tileContext(options, { ...body, principal, request }), body.tiles),
 		}),
 	};
 }

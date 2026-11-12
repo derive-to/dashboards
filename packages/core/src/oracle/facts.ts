@@ -1,13 +1,13 @@
+import { type AccessParts, effectiveFilter } from "../query/effective";
 import { type BoundFilter, isBound } from "../query/filter";
-import type { Calendar } from "../query/types";
 import { inSpan, resolveRange } from "../time/range";
-import { isZone, momentMicros } from "../time/temporal";
-import { principalTenant } from "../types/viewer";
+import { momentMicros } from "../time/temporal";
 import { OracleError, type OracleInput, type SourceRow, sourceOf } from "./data";
-import { readerFor, target, visible } from "./members";
+import { readerFor, target, whereOf } from "./members";
+import { checkRequest } from "./request";
 import { rowInstant } from "./time-value";
 import { evaluateFilter } from "./tree";
-import { readable } from "./visibility";
+import { allowed, inTenant, readable } from "./visibility";
 
 type Entry = { on: string; through?: string; filter: BoundFilter };
 
@@ -46,33 +46,15 @@ function inRange(input: OracleInput, row: SourceRow): boolean {
 	return instant !== null && inSpan(instant, span);
 }
 
-/** A calendar from the host is checked like any input: an unknown zone or month is refused. */
-function checkCalendar(calendar: Calendar): void {
-	if (!isZone(calendar.timezone)) {
-		throw new OracleError("ZONE_UNKNOWN", `"${calendar.timezone}" is not a known time zone.`);
-	}
-	const month = calendar.fiscalYearStartMonth;
-	const weekOk = ([0, 1, 6] as const).includes(calendar.weekStart);
-	if (!weekOk || !Number.isInteger(month) || month < 1 || month > 12) {
-		throw new OracleError(
-			"CALENDAR_INVALID",
-			"A calendar's week starts on day 0, 1 or 6 and its fiscal year on month 1 to 12.",
-		);
-	}
-}
+type Test = (row: SourceRow) => boolean;
 
-function checkTenant(input: OracleInput): void {
-	const values = principalTenant(input.principal);
-	const missing = input.model.tenant.keys.find((key) => (values[key] ?? "") === "");
-	if (missing !== undefined) {
-		throw new OracleError("TENANT_MISSING", `The request has no value for "${missing}".`);
-	}
-}
-
-/** The fact rows a query aggregates: visible, inside every lock, passing its filters and range. */
+/**
+ * The fact rows a query aggregates. Each row is decided by `effectiveFilter`, the shape the Lean
+ * kernel proves: tenant, policy, every lock, every required filter (and the source's where),
+ * the query's filters and range, and plugin additions (none yet).
+ */
 export function factRows(input: OracleInput): SourceRow[] {
-	checkTenant(input);
-	checkCalendar(input.calendar);
+	checkRequest(input);
 	const filters = input.query.filters;
 	if (filters !== undefined && !isBound(filters)) {
 		throw new OracleError(
@@ -80,19 +62,29 @@ export function factRows(input: OracleInput): SourceRow[] {
 			"Resolve viewer values and variables before asking the oracle.",
 		);
 	}
-	const entries: Entry[] = [...(input.locks ?? []), ...(input.required ?? [])];
 	const reader = readerFor(input);
-	const rows = (input.data[input.query.source] ?? []).map((data) => ({
-		source: input.query.source,
-		data,
-	}));
-	return rows.filter(
+	const source = input.query.source;
+	const entry =
+		(e: Entry): Test =>
 		(row) =>
-			visible(input, row) &&
-			entries.every((entry) => passesEntry(input, row, entry)) &&
-			(filters === undefined || evaluateFilter(filters, row, reader)) &&
-			inRange(input, row),
+			e.on === source ? evaluateFilter(e.filter, row, reader) : passesEntry(input, row, e);
+	const where = whereOf(input, source).map(
+		(f): Test =>
+			(row) =>
+				evaluateFilter(f, row, reader),
 	);
+	const parts: AccessParts<Test> = {
+		tenant: (row) => inTenant(input, row),
+		policy: (row) => allowed(input, row),
+		locks: (input.locks ?? []).map((e) => entry(e)),
+		required: [...where, ...(input.required ?? []).map((e) => entry(e))],
+		query: (row) =>
+			(filters === undefined || evaluateFilter(filters, row, reader)) && inRange(input, row),
+		deltas: [],
+	};
+	const tests = effectiveFilter(parts).all;
+	const rows = (input.data[source] ?? []).map((data) => ({ source, data }));
+	return rows.filter((row) => tests.every((test) => test(row)));
 }
 
 /** Checks the request like `factRows`, then says whether the principal can read no row of the fact. */
