@@ -1,7 +1,7 @@
 import type { WireQuery } from "../query/types";
 import type { Span } from "../time/range";
 import type { Primitive } from "../types/primitives";
-import { type Build, filterMembers, relation, scopeFrom } from "./build";
+import { type Build, filterMembers, relation, type Scope, scopeFrom } from "./build";
 import { filterSql, guardSql } from "./filter";
 import type { ValueType } from "./leaf";
 import { bound, type MeasureCols, measureCols, measureFilters, queryMeasures } from "./measure";
@@ -13,6 +13,8 @@ type KeyCol = { sql: Fragment; type: ValueType; label?: Fragment };
 
 /** What every level of one query shares: the fact scope, its WHERE, group keys and measures. */
 export type Prepared = {
+	/** The fact under its alias, with the joins the query's members need. */
+	scope: Scope;
 	from: Fragment;
 	where: Fragment;
 	keys: readonly KeyCol[];
@@ -70,6 +72,7 @@ export function prepare(b: Build, query: WireQuery, span: Span | undefined): Pre
 		};
 	});
 	return {
+		scope: fact.scope,
 		from: fact.from,
 		where: and(where),
 		keys,

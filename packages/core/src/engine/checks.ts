@@ -26,7 +26,8 @@ export function check(input: EngineInput): void {
 
 export function spanOf(input: EngineInput, query: WireQuery): Span | undefined {
 	if (query.time === undefined) return undefined;
-	const span = resolveRange(query.time.range, momentMicros(input.now), input.calendar);
+	const quantum = (input.quantumSeconds ?? 0) * 1_000_000 || 1;
+	const span = resolveRange(query.time.range, momentMicros(input.now), input.calendar, quantum);
 	if (span === undefined) throw new EngineError("RANGE_INVALID", "The date range is not valid.");
 	return span;
 }

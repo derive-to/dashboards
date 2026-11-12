@@ -1,0 +1,115 @@
+import {
+	createDashEndpoint,
+	type DimensionDef,
+	type MeasureDef,
+	type MetaMember,
+	memberLabel,
+	type Viewer,
+} from "@derive-dashboards/core";
+import { bodies, parseWith } from "../body";
+import type { Runtime } from "../execute";
+import { nowOf, userOf } from "../request";
+import { viewMember } from "./access";
+import { memberValues } from "./values";
+
+function dimensionType(def: DimensionDef): MetaMember["type"] {
+	if (def.kind === "number" || def.kind === "boolean" || def.kind === "time") return def.kind;
+	return def.kind === "expr" ? def.type : "string";
+}
+
+function measureType(def: MeasureDef): MetaMember["type"] {
+	if (def.kind === "count") return "int";
+	if (def.kind === "percentile" || def.kind === "ratio") return "number";
+	return def.numeric === "float" ? "number" : "decimal";
+}
+
+/** A dimension's own list of values, when the model gives one. */
+function staticValues(def: DimensionDef): Pick<MetaMember, "values"> {
+	if (def.kind === "string" && def.values !== undefined)
+		return { values: def.values === "lookup" ? "lookup" : def.values };
+	return def.kind === "bucket" ? { values: def.labels } : {};
+}
+
+/**
+ * What a viewer may use: every source and member `can` allows, never hidden or sensitive ones
+ * (unless the host allows the sensitive one), with labels, types and value lists. Never a
+ * table, column or expression.
+ */
+async function metaFor(rt: Runtime, viewer: Viewer) {
+	const { options } = rt;
+	const can = (kind: "source" | "member", id: string) =>
+		Promise.resolve(options.access.can(viewer, "view", { kind, id }));
+	const shown = (id: string, m: { hidden?: boolean; sensitive?: boolean }) =>
+		m.hidden !== true && (m.sensitive !== true || options.access.sensitive?.(viewer, id) === true);
+	const sources = await Promise.all(
+		Object.entries(options.model.sources).map(async ([name, source]) => {
+			if (!(await can("source", name))) return null;
+			const members = [
+				...Object.entries(source.measures).map(([n, m]) => ({
+					id: `${name}.${n}`,
+					def: m,
+					kind: "measure" as const,
+				})),
+				...Object.entries(source.dimensions).map(([n, d]) => ({
+					id: `${name}.${n}`,
+					def: d,
+					kind: "dimension" as const,
+				})),
+			].filter((m) => shown(m.id, m.def));
+			const allowed = await Promise.all(members.map((m) => can("member", m.id)));
+			const meta = members
+				.filter((_m, i) => allowed[i] === true)
+				.map((m): MetaMember & { kind: "measure" | "dimension" } =>
+					m.kind === "measure"
+						? {
+								kind: "measure",
+								id: m.id,
+								label: memberLabel(m.id, m.def.label),
+								type: measureType(m.def),
+							}
+						: {
+								kind: "dimension",
+								id: m.id,
+								label: memberLabel(m.id, m.def.label),
+								type: dimensionType(m.def),
+								...staticValues(m.def),
+							},
+				);
+			return {
+				name,
+				label: memberLabel(name),
+				measures: meta.filter((m) => m.kind === "measure").map(({ kind: _k, ...m }) => m),
+				dimensions: meta.filter((m) => m.kind === "dimension").map(({ kind: _k, ...m }) => m),
+			};
+		}),
+	);
+	return { sources: sources.filter((s) => s !== null) };
+}
+
+export function metaEndpoints(rt: Runtime) {
+	return {
+		meta: createDashEndpoint("/meta", {
+			method: "GET",
+			access: { kind: "signed_in" },
+			parse: (input) => parseWith(bodies.list, input),
+			handler: ({ principal }) => metaFor(rt, userOf(principal).viewer),
+		}),
+		memberValues: createDashEndpoint("/meta/values", {
+			method: "POST",
+			access: viewMember,
+			parse: (input) => parseWith(bodies.memberValues, input),
+			handler: ({ body, principal, request }) =>
+				memberValues(
+					{
+						rt,
+						request,
+						principal: userOf(principal),
+						now: nowOf(rt.options),
+						lock: [],
+						coverage: { applied: [], dropped: [] },
+					},
+					body,
+				),
+		}),
+	};
+}

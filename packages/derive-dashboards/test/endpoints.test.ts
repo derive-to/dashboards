@@ -1,0 +1,195 @@
+import { createDashEndpoint, type DashPlugin } from "@derive-dashboards/core";
+import { describe, expect, it } from "vitest";
+import { deriveDashboards } from "../src/index";
+import { call, fixtureOptions } from "./fixture";
+
+const dashboardId = "default:tasks";
+const byStatus = {
+	kind: "aggregate",
+	source: "task",
+	measures: [{ as: "m1", measure: "task.count" }],
+	dimensions: [{ as: "d1", member: "task.status" }],
+};
+
+describe("dashboards by reference", () => {
+	it("lists the dashboards a viewer may view", async () => {
+		expect((await call("/dashboards/list", "member")).body).toEqual({
+			dashboards: [{ id: dashboardId, title: "Tasks", version: 0 }],
+		});
+	});
+
+	it("refuses tiles against a version the dashboard is not at", async () => {
+		const stale = await call("/dashboards/tile", "admin", {
+			dashboardId,
+			widgetId: "byStatus",
+			version: 3,
+		});
+		expect(stale).toMatchObject({ status: 409, body: { error: { code: "VERSION_CONFLICT" } } });
+	});
+
+	it("pages the rows behind a tile under the viewer's policy, newest first", async () => {
+		const first = await call("/dashboards/records", "member", {
+			dashboardId,
+			widgetId: "byStatus",
+			limit: 1,
+		});
+		expect(first.body).toEqual({
+			columns: ["task.status", "task.createdAt"],
+			rows: [["open", "2026-11-03T10:00:00.000000Z"]],
+			next: 1,
+		});
+		const second = await call("/dashboards/records", "member", {
+			dashboardId,
+			widgetId: "byStatus",
+			limit: 1,
+			offset: 1,
+		});
+		expect(second.body).toEqual({
+			columns: ["task.status", "task.createdAt"],
+			rows: [["done", "2026-11-02T10:00:00.000000Z"]],
+		});
+	});
+
+	it("lists a control's values from rows the viewer can read", async () => {
+		const values = await call("/dashboards/control-values", "other", {
+			dashboardId,
+			controlId: "status",
+		});
+		expect(values.body).toEqual({ values: ["open"], more: false });
+		const searched = await call("/dashboards/control-values", "admin", {
+			dashboardId,
+			controlId: "status",
+			search: "do",
+		});
+		expect(searched.body).toEqual({ values: ["done"], more: false });
+	});
+});
+
+describe("members and free queries", () => {
+	it("lists a member's values, a page at a time", async () => {
+		const page = await call("/meta/values", "admin", { member: "task.status", limit: 1 });
+		expect(page.body).toEqual({ values: ["done"], more: true });
+	});
+
+	it("runs a free query the viewer may read, and refuses one with a member they may not", async () => {
+		const ran = await call("/query/run", "admin", { query: byStatus });
+		expect(ran.body).toMatchObject({
+			rows: [
+				["done", { t: "int", v: "2" }],
+				["open", { t: "int", v: "1" }],
+			],
+		});
+		const refused = await call("/query/run", "narrow", { query: byStatus });
+		expect(refused).toMatchObject({ status: 403, body: { error: { code: "FORBIDDEN" } } });
+	});
+
+	it("refuses a sensitive member on every path", async () => {
+		const owners = { ...byStatus, dimensions: [{ as: "d1", member: "task.owner" }] };
+		expect(await call("/query/run", "admin", { query: owners })).toMatchObject({
+			status: 403,
+			body: { error: { code: "FORBIDDEN" } },
+		});
+	});
+
+	it("streams a batch, one line per query, a refused one on its own line", async () => {
+		const batch = await call("/query/batch", "member", {
+			queries: [byStatus, { ...byStatus, source: "nope" }],
+		});
+		expect(batch.body.results[0]).toMatchObject({
+			rows: [
+				["done", { t: "int", v: "1" }],
+				["open", { t: "int", v: "1" }],
+			],
+		});
+		expect(batch.body.results[1]).toMatchObject({ error: { code: "QUERY_INVALID" } });
+	});
+
+	it("pages a free query's records and validates references", async () => {
+		const records = await call("/query/records", "admin", { query: byStatus, limit: 10 });
+		expect(records.body.rows).toHaveLength(3);
+		const bad = await call("/query/validate", "admin", {
+			query: { ...byStatus, dimensions: [{ as: "d1", member: "task.nope" }] },
+		});
+		expect(bad.body).toEqual({
+			issues: [
+				{
+					code: "QUERY_INVALID",
+					message: '"task.nope" is not a dimension of "task".',
+					path: ["dimensions", 0, "member"],
+				},
+			],
+		});
+	});
+});
+
+describe("the handler's guards", () => {
+	it("refuses a POST from an untrusted origin, and allows a trusted one", async () => {
+		const tile = { dashboardId, widgetId: "byStatus" };
+		expect(
+			(await call("/dashboards/tile", "admin", tile, { origin: "https://evil.example" })).status,
+		).toBe(403);
+		expect(
+			(await call("/dashboards/tile", "admin", tile, { origin: "https://app.example" })).status,
+		).toBe(200);
+	});
+
+	it("mounts a plugin's endpoints and runs its hooks around the core's", async () => {
+		const seen: string[] = [];
+		const plugin: DashPlugin = {
+			id: "audit",
+			version: "1.0.0",
+			endpoints: {
+				ping: createDashEndpoint("/audit/ping", {
+					method: "GET",
+					access: { kind: "signed_in" },
+					parse: () => ({}),
+					handler: () => ({ pong: true }),
+				}),
+			},
+			hooks: {
+				before: [
+					{
+						matcher: (path) => path.startsWith("/dashboards"),
+						handler: (ctx) => void seen.push(ctx.request.url),
+					},
+				],
+			},
+		};
+		const dash = deriveDashboards({ ...fixtureOptions().options, plugins: [plugin] });
+		expect((await call("/audit/ping", "admin", undefined, { handler: dash.handler })).body).toEqual(
+			{ pong: true },
+		);
+		await call("/dashboards/list", "admin", undefined, { handler: dash.handler });
+		expect(seen).toEqual(["http://app.test/api/dashboards/dashboards/list"]);
+	});
+});
+
+describe("the result cache", () => {
+	it("answers an equal request from the cache until a write invalidates its source", async () => {
+		const fixture = fixtureOptions();
+		const dash = deriveDashboards({ ...fixture.options, cache: { ttl: 60 } });
+		const ask = () => call("/query/run", "admin", { query: byStatus }, { handler: dash.handler });
+		expect((await ask()).body.receipt).toMatchObject({ cache: "miss", answeredBy: "base" });
+		const ran = fixture.statements();
+		expect((await ask()).body.receipt).toMatchObject({ cache: "hit", answeredBy: "cache" });
+		expect(fixture.statements()).toBe(ran);
+		await dash.api.cache.invalidate({ tenant: { org: "a" }, sources: ["task"] });
+		expect((await ask()).body.receipt).toMatchObject({ cache: "miss" });
+	});
+
+	it("never shares an answer between viewers whose policies bind differently", async () => {
+		const fixture = fixtureOptions();
+		const dash = deriveDashboards({ ...fixture.options, cache: { ttl: 60 } });
+		const ask = (viewer: string) =>
+			call("/query/run", viewer, { query: byStatus }, { handler: dash.handler });
+		await ask("admin");
+		const member = await ask("member");
+		expect(member.body).toMatchObject({
+			rows: [
+				["done", { t: "int", v: "1" }],
+				["open", { t: "int", v: "1" }],
+			],
+		});
+		expect(member.body.receipt).toMatchObject({ cache: "miss" });
+	});
+});

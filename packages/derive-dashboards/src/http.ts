@@ -1,14 +1,16 @@
-import type { RuntimeErrorCode } from "@derive-dashboards/core";
+import type { Issue, RuntimeErrorCode } from "@derive-dashboards/core";
 
 /** A refusal the handler turns into a JSON error response. */
 export class HttpError extends Error {
 	readonly status: number;
 	readonly code: RuntimeErrorCode | "NOT_FOUND" | "UNAUTHORIZED";
-	constructor(status: number, code: HttpError["code"], message: string) {
+	readonly issues: readonly Issue[] | undefined;
+	constructor(status: number, code: HttpError["code"], message: string, issues?: readonly Issue[]) {
 		super(message);
 		this.name = "HttpError";
 		this.status = status;
 		this.code = code;
+		this.issues = issues;
 	}
 }
 
@@ -20,7 +22,8 @@ export function json(status: number, body: unknown): Response {
 }
 
 export function errorResponse(error: HttpError): Response {
-	return json(error.status, { error: { code: error.code, message: error.message } });
+	const issues = error.issues === undefined ? {} : { issues: error.issues };
+	return json(error.status, { error: { code: error.code, message: error.message, ...issues } });
 }
 
 function isAsyncIterable(value: unknown): value is AsyncIterable<unknown> {

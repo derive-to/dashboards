@@ -12,6 +12,17 @@ import type { CanFn, Viewer } from "./viewer";
 /** A connection handle. Its shape belongs to the adapter or source that reads it. */
 export type Handle = object;
 
+/**
+ * A key-value store the host already runs (Redis, Workers KV), shared by every instance. The
+ * result cache and its epochs live here when it is given; otherwise in this process's memory.
+ */
+export type SecondaryStorage = {
+	get(key: string): Awaitable<string | null>;
+	/** `ttl` is in seconds. */
+	set(key: string, value: string, ttl?: number): Awaitable<void>;
+	delete(key: string): Awaitable<void>;
+};
+
 /** A dashboard defined in code, with a stable key and stable widget and control ids. */
 export type CodeDashboard = { key: string; document: Doc };
 
@@ -34,6 +45,18 @@ export type DashOptions = {
 	provider?: SemanticProvider;
 	plugins?: readonly DashPlugin[];
 	query?: { deadlineMs?: number; maxRows?: number; maxBatch?: number };
+	/**
+	 * The result cache: off unless given. A result is fresh for `ttl` seconds and served stale,
+	 * while it refreshes, for `staleTtl` more. A range that includes the current unit ends at
+	 * now floored to `quantum` seconds (default 60), so equal requests share one answer.
+	 * `api.cache.invalidate` drops a tenant's results for the sources that changed.
+	 */
+	cache?: { ttl?: number; staleTtl?: number; quantum?: number };
+	secondaryStorage?: SecondaryStorage;
+	advanced?: {
+		/** Where background work (a stale result's refresh) runs: `ctx.waitUntil` on Workers. */
+		backgroundTasks?: { handler: (task: Promise<unknown>) => void };
+	};
 	time?: { timezone?: IanaZone; weekStart?: WeekStart; fiscalYearStartMonth?: number };
 	/** The request's now. Defaults to the system clock; tests and samples pin it. */
 	now?: () => Date;

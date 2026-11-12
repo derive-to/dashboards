@@ -1,0 +1,56 @@
+import { type Primitive, parseMemberId, type WireQuery } from "@derive-dashboards/core";
+import { type Execution, execute } from "../execute";
+import { HttpError } from "../http";
+
+const DEFAULT_LIMIT = 100;
+
+/** A query listing a member's distinct values in code-point order, narrowed by a search. */
+function valuesQuery(
+	x: Pick<Execution, "rt">,
+	member: string,
+	search: string | undefined,
+	limit: number,
+): WireQuery {
+	const ref = parseMemberId(member);
+	const source = ref === undefined ? undefined : x.rt.options.model.sources[ref.source];
+	const measure = source === undefined ? undefined : Object.keys(source.measures)[0];
+	if (ref === undefined || measure === undefined)
+		throw new HttpError(
+			400,
+			"QUERY_INVALID",
+			`"${member}" is not a member whose values can be listed.`,
+		);
+	return {
+		kind: "aggregate",
+		source: ref.source,
+		measures: [{ as: "m1", measure: `${ref.source}.${measure}` }],
+		dimensions: [{ as: "d1", member }],
+		...(search === undefined || search === ""
+			? {}
+			: { filters: { member, op: "contains", values: [search] } }),
+		order: [{ by: "d1", dir: "asc" }],
+		limit: limit + 1,
+	};
+}
+
+/**
+ * A page of a member's distinct values that this viewer can see: run through the planner under
+ * their tenant, policy and any lock, so a value never comes from a row they cannot read.
+ */
+export async function memberValues(
+	x: Omit<Execution, "query" | "calendar">,
+	a: { member: string; search?: string; limit?: number },
+): Promise<{ values: Primitive[]; more: boolean }> {
+	const limit = a.limit ?? DEFAULT_LIMIT;
+	const query = valuesQuery(x, a.member, a.search, limit);
+	const answer = await execute({
+		...x,
+		query,
+		calendar: { timezone: "UTC", weekStart: 1, fiscalYearStartMonth: 1 },
+	});
+	const values = answer.rows.map((row) => {
+		const cell = row[0];
+		return typeof cell === "object" && cell !== null ? cell.v : (cell ?? null);
+	});
+	return { values: values.slice(0, limit), more: values.length > limit };
+}

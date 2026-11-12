@@ -1,12 +1,15 @@
 import {
 	BASE_ERROR_CODES,
 	type DashEndpoint,
+	type DashHook,
 	type DashOptions,
+	type EndpointContext,
 	type Principal,
 } from "@derive-dashboards/core";
 import { EngineError } from "@derive-dashboards/core/engine";
 import { addRoute, createRouter, findRoute } from "rou3";
-import { coreEndpoints } from "./endpoints";
+import { coreEndpoints } from "./endpoints/index";
+import type { Runtime } from "./execute";
 import { errorResponse, HttpError, json, ndjson } from "./http";
 
 /** Engine refusals the caller can fix are 400s; a plan that fails its own check is a 500. */
@@ -37,6 +40,18 @@ async function authorize(
 	if (!allowed) throw new HttpError(403, "FORBIDDEN", BASE_ERROR_CODES.FORBIDDEN.message);
 }
 
+/**
+ * A browser sends its page's origin with every POST. One that is neither this server's nor a
+ * trusted one is refused, so another site cannot drive a signed-in viewer's session.
+ */
+function checkOrigin(options: DashOptions, endpoint: DashEndpoint, request: Request): void {
+	if (request.method === "GET" || endpoint.access.kind === "public") return;
+	const origin = request.headers.get("origin");
+	if (origin === null || origin === new URL(request.url).origin) return;
+	if ((options.trustedOrigins ?? []).includes(origin)) return;
+	throw new HttpError(403, "FORBIDDEN", `Requests from ${origin} are not trusted.`);
+}
+
 async function readBody(request: Request): Promise<unknown> {
 	if (request.method === "GET") return Object.fromEntries(new URL(request.url).searchParams);
 	try {
@@ -46,39 +61,77 @@ async function readBody(request: Request): Promise<unknown> {
 	}
 }
 
+type Hooks = { before: readonly DashHook[]; after: readonly DashHook[] };
+
+async function runHooks(hooks: readonly DashHook[], path: string, ctx: EndpointContext<unknown>) {
+	for (const hook of hooks.filter((h) => h.matcher(path))) {
+		// Hooks run in plugin order, each after the one before.
+		// oxlint-disable-next-line eslint/no-await-in-loop
+		await hook.handler(ctx);
+	}
+}
+
 async function dispatch(
-	options: DashOptions,
+	rt: Runtime,
+	hooks: Hooks,
 	endpoint: DashEndpoint,
 	request: Request,
 ): Promise<Response> {
-	const principal = await principalOf(options, request);
-	const body = endpoint.parse(await readBody(request));
-	await authorize(options, endpoint, { body, principal });
-	const output = await endpoint.handler({ body, principal, request });
+	checkOrigin(rt.options, endpoint, request);
+	const principal = await principalOf(rt.options, request);
+	const raw = await readBody(request);
+	await authorize(rt.options, endpoint, { body: raw, principal });
+	const body = endpoint.parse(raw);
+	const ctx = { body, principal, request };
+	await runHooks(hooks.before, endpoint.path, ctx);
+	const output = await endpoint.handler(ctx);
+	await runHooks(hooks.after, endpoint.path, ctx);
 	return endpoint.respond === "ndjson" ? ndjson(output) : json(200, output);
+}
+
+function errorOf(error: unknown): Response {
+	if (error instanceof HttpError) return errorResponse(error);
+	if (error instanceof EngineError)
+		return json(engineStatus(error), { error: { code: error.code, message: error.message } });
+	throw error;
+}
+
+/** Every endpoint, the core's and each plugin's; two at one method and path refuse to start. */
+function routes(rt: Runtime) {
+	const base = rt.options.basePath ?? "/api/dashboards";
+	const router = createRouter<DashEndpoint>();
+	const plugins = rt.options.plugins ?? [];
+	const endpoints: DashEndpoint[] = [
+		...Object.values(coreEndpoints(rt)),
+		...plugins.flatMap((p) => Object.values(p.endpoints ?? {})),
+	];
+	for (const endpoint of endpoints) {
+		const path = `${base}${endpoint.path}`;
+		if (findRoute(router, endpoint.method, path) !== undefined)
+			throw new Error(`Two endpoints answer ${endpoint.method} ${endpoint.path}.`);
+		addRoute(router, endpoint.method, path, endpoint);
+	}
+	const hooks = {
+		before: plugins.flatMap((p) => p.hooks?.before ?? []),
+		after: plugins.flatMap((p) => p.hooks?.after ?? []),
+	};
+	return { router, hooks };
 }
 
 /**
  * The fetch handler: mount it at `basePath` (default `/api/dashboards`) in any framework
  * that speaks Request and Response.
  */
-export function createHandler(options: DashOptions): (request: Request) => Promise<Response> {
-	const base = options.basePath ?? "/api/dashboards";
-	const router = createRouter<DashEndpoint>();
-	const endpoints: DashEndpoint[] = Object.values(coreEndpoints(options));
-	for (const endpoint of endpoints)
-		addRoute(router, endpoint.method, `${base}${endpoint.path}`, endpoint);
+export function createHandler(rt: Runtime): (request: Request) => Promise<Response> {
+	const { router, hooks } = routes(rt);
 	return async (request) => {
 		const match = findRoute(router, request.method, new URL(request.url).pathname);
 		if (match === undefined)
 			return errorResponse(new HttpError(404, "NOT_FOUND", "There is no such endpoint."));
 		try {
-			return await dispatch(options, match.data, request);
+			return await dispatch(rt, hooks, match.data, request);
 		} catch (error) {
-			if (error instanceof HttpError) return errorResponse(error);
-			if (error instanceof EngineError)
-				return json(engineStatus(error), { error: { code: error.code, message: error.message } });
-			throw error;
+			return errorOf(error);
 		}
 	};
 }

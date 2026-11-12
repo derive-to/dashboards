@@ -1,20 +1,46 @@
 import type { Doc } from "../document/types";
-import type { Picks, Result } from "../query/types";
+import type { Cell, Picks, Result } from "../query/types";
+import type { Issue, Primitive } from "./primitives";
 
 /** The HTTP contract between the handler and its clients. */
 
 export type ApiError = { code: string; message: string };
 
+/** A member a viewer may use: never a table, column or expression. */
+export type MetaMember = {
+	id: string;
+	label: string;
+	type: "string" | "number" | "boolean" | "time" | "int" | "decimal";
+	/** A static list of values, or "lookup" when `/meta/values` lists them. */
+	values?: readonly Primitive[] | "lookup";
+};
+
 export type MetaResponse = {
-	sources: {
-		name: string;
-		measures: { id: string; label: string }[];
-		dimensions: { id: string; label: string }[];
-	}[];
-	dashboards: { id: string; title: string }[];
+	sources: { name: string; label: string; measures: MetaMember[]; dimensions: MetaMember[] }[];
+};
+
+export type DashboardListResponse = {
+	dashboards: { id: string; title: string; version: number }[];
 };
 
 export type DashboardResponse = { id: string; version: number; document: Doc };
+
+/** A page of a member's or control's values, in code-point order. */
+export type ValuesResponse = { values: Primitive[]; more: boolean };
+
+/** A page of the rows behind a tile or a query: member ids of the columns, the rows, the next offset. */
+export type RecordsResponse = { columns: readonly string[]; rows: Cell[][]; next?: number };
+
+/** A free query's answer. */
+export type QueryAnswer = Result & { unreadable?: true };
+
+/** One line of the `/query/batch` stream, as `/dashboards/tiles` streams tiles. */
+export type QueryLine =
+	| { i: number; ok: true; result: QueryAnswer }
+	| { i: number; ok: false; error: ApiError }
+	| { done: true };
+
+export type ValidateResponse = { issues: Issue[] };
 
 export type TileRequest = { widgetId: string; query?: string };
 

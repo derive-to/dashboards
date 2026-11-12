@@ -2,7 +2,7 @@
  * One handler over a tiny task table in PGlite, shared by the runtime's tests. Importing this
  * module opens the database for the importing test file and closes it after.
  */
-import type { Doc, Viewer } from "@derive-dashboards/core";
+import type { DashOptions, Doc, Resource, Viewer } from "@derive-dashboards/core";
 import { defineModel } from "@derive-dashboards/core";
 import { foldFunctionSql } from "@derive-dashboards/core/engine";
 import { PGlite } from "@electric-sql/pglite";
@@ -28,9 +28,11 @@ const model = defineModel({
 			},
 			measures: { count: { kind: "count", merge: "sum", label: "Tasks" } },
 			dimensions: {
-				status: { kind: "string", column: "status", collation: "binary" },
+				status: { kind: "string", column: "status", collation: "binary", values: "lookup" },
 				createdAt: { kind: "time", column: "created_at", storage: "timestamptz" },
+				owner: { kind: "string", column: "owner", collation: "binary", sensitive: true },
 			},
+			records: { order: [["createdAt", "desc"]], columns: ["status", "createdAt"] },
 		},
 	},
 });
@@ -62,6 +64,7 @@ const doc: Doc = {
 			kind: "filter",
 			member: "task.status",
 			ops: ["equals"],
+			values: "lookup",
 			multi: false,
 		},
 	],
@@ -72,6 +75,8 @@ export const VIEWERS: Record<string, Viewer> = {
 	admin: { id: "u1", tenant: { org: "a" }, roles: ["admin"] },
 	member: { id: "u2", tenant: { org: "a" }, roles: [] },
 	other: { id: "u9", tenant: { org: "b" }, roles: ["admin"] },
+	/** An admin who may not read the status member. */
+	narrow: { id: "u3", tenant: { org: "a" }, roles: ["admin"] },
 };
 
 const db = new PGlite();
@@ -84,35 +89,64 @@ beforeAll(async () => {
 });
 afterAll(() => db.close());
 
-export const dash = deriveDashboards({
-	model,
-	viewer: (request) => VIEWERS[request.headers.get("x-viewer") ?? ""] ?? null,
-	access: { can: (viewer) => viewer.id !== "blocked" },
-	sources: {
-		main: postgresSource({
-			run: async (text, params) =>
-				(await db.query<unknown[]>(text, [...params], { rowMode: "array" })).rows,
-		}),
-	},
-	dashboards: [{ key: "tasks", document: doc }],
-});
+/** The options every test handler shares; a test adds what it is about (a cache, a plugin). */
+export function fixtureOptions() {
+	let statements = 0;
+	return {
+		/** How many statements the source has run. */
+		statements: () => statements,
+		options: {
+			model,
+			viewer: (request: Request) => VIEWERS[request.headers.get("x-viewer") ?? ""] ?? null,
+			access: {
+				can: (viewer: Viewer, _verb: string, resource: Resource) =>
+					viewer.id !== "blocked" &&
+					!(viewer.id === "u3" && resource.kind === "member" && resource.id === "task.status"),
+			},
+			sources: {
+				main: postgresSource({
+					run: async (text, params) => {
+						statements++;
+						return (await db.query<unknown[]>(text, [...params], { rowMode: "array" })).rows;
+					},
+				}),
+			},
+			dashboards: [{ key: "tasks", document: doc }],
+			trustedOrigins: ["https://app.example"],
+		} satisfies DashOptions,
+	};
+}
+
+export const dash = deriveDashboards(fixtureOptions().options);
 
 export type Body = {
 	results: { rows?: unknown; columns?: unknown; error?: { code: string } }[];
 	error?: { code: string };
 	sources?: unknown;
 	dashboards?: unknown;
+	values?: unknown;
+	more?: boolean;
+	rows?: unknown;
+	columns?: unknown;
+	next?: number;
+	issues?: unknown;
+	receipt?: { cache: string; answeredBy: string };
 };
 
 export async function call(
 	path: string,
 	viewer: string | null,
 	body?: unknown,
+	more: { handler?: (r: Request) => Promise<Response>; origin?: string } = {},
 ): Promise<{ status: number; body: Body }> {
-	const response = await dash.handler(
+	const headers = {
+		...(viewer === null ? {} : { "x-viewer": viewer }),
+		...(more.origin === undefined ? {} : { origin: more.origin }),
+	};
+	const response = await (more.handler ?? dash.handler)(
 		new Request(`http://app.test/api/dashboards${path}`, {
 			method: body === undefined ? "GET" : "POST",
-			headers: viewer === null ? {} : { "x-viewer": viewer },
+			headers,
 			...(body === undefined ? {} : { body: JSON.stringify(body) }),
 		}),
 	);

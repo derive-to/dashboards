@@ -21,6 +21,8 @@ export type EngineInput = {
 	 * rank order when the database ranks, empty when ranking needs every group.
 	 */
 	maxRows?: number;
+	/** A range that includes the current unit ends at `now` floored to this many seconds. */
+	quantumSeconds?: number;
 };
 
 /** Rows are `[bucket?, ...dimensions, ...measures, ...calcs]`, the layout the oracle uses. */

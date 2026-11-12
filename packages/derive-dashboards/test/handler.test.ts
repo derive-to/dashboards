@@ -62,19 +62,23 @@ describe("the handler", () => {
 		expect((await call("/nowhere", "admin")).status).toBe(404);
 	});
 
-	it("lists the dashboards and members a viewer may use", async () => {
+	it("lists the members a viewer may use, with labels, types and value lists", async () => {
 		expect((await call("/meta", "member")).body).toEqual({
 			sources: [
 				{
 					name: "task",
-					measures: [{ id: "task.count", label: "Tasks" }],
+					label: "Task",
+					measures: [{ id: "task.count", label: "Tasks", type: "int" }],
 					dimensions: [
-						{ id: "task.status", label: "Status" },
-						{ id: "task.createdAt", label: "Created at" },
+						{ id: "task.status", label: "Status", type: "string", values: "lookup" },
+						{ id: "task.createdAt", label: "Created at", type: "time" },
 					],
 				},
 			],
-			dashboards: [{ id: "default:tasks", title: "Tasks" }],
 		});
+		const narrow = (await call("/meta", "narrow")).body.sources as {
+			dimensions: { id: string }[];
+		}[];
+		expect(narrow[0]?.dimensions.map((d) => d.id)).toEqual(["task.createdAt"]);
 	});
 });

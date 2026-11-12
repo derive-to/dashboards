@@ -1,0 +1,57 @@
+# Endpoints
+
+The handler from `deriveDashboards(options)` serves these under `basePath` (default
+`/api/dashboards`). Every endpoint declares who may call it; there is no default. Bodies are
+checked against a strict schema, so an unknown key is a 400. Wire types are in
+`@derive-dashboards/core` (`types/api.ts`).
+
+| Path | Method | Access | Returns |
+| --- | --- | --- | --- |
+| `/meta` | GET | signed in | `MetaResponse`: the sources and members `can` allows, with labels, types and value lists. Never a table, column or expression; hidden members never, sensitive ones only when `access.sensitive` allows. |
+| `/meta/values` | POST | `view` on the member | `ValuesResponse`: a page of the member's distinct values from rows the viewer can read, in code-point order. Body: `{ member, search?, limit? }`. |
+| `/dashboards/list` | GET | signed in, then `view` per dashboard | `DashboardListResponse` |
+| `/dashboards/get` | POST | `view` on the dashboard | `DashboardResponse`: the document at its current version. |
+| `/dashboards/tile` | POST | `view` on the dashboard | `TileAnswer`: one tile by reference. Body: `{ dashboardId, widgetId, query?, picks?, version? }`. |
+| `/dashboards/tiles` | POST | `view` on the dashboard | NDJSON: one `TileLine` per tile as it finishes, then `{ done: true }`. |
+| `/dashboards/records` | POST | `view` on the dashboard | `RecordsResponse`: a page of the rows behind a tile, under the same access and filters. Body: a tile reference with `offset?` and `limit?`. |
+| `/dashboards/control-values` | POST | `view` on the dashboard | `ValuesResponse`: a filter control's own list, or its member's values under the dashboard's lock. |
+| `/query/run` | POST | `view` on every source and member the query reads | `QueryAnswer`: a free query (Explore, a saved query). |
+| `/query/batch` | POST | as `/query/run`, per query | NDJSON: one `QueryLine` per query, then `{ done: true }`. |
+| `/query/records` | POST | as `/query/run` | `RecordsResponse` for a free query. |
+| `/query/validate` | POST | signed in | `ValidateResponse`: every reference that does not resolve, with its path. Runs nothing. |
+
+## Rules every endpoint follows
+
+- **By reference.** Tiles, records and control values name a dashboard and a widget; the
+  stored query is composed on the server, so the dashboard's lock never depends on the client.
+  A `version` in the body is an expectation: a dashboard at another version is a 409
+  (`VERSION_CONFLICT`).
+- **Free queries are a different grant.** `view` on a dashboard runs its stored queries; it is
+  not a grant to run any query. A free query needs `view` on each source and member it reads.
+- **Sensitive members** are refused on every path unless `access.sensitive` says yes.
+- **Origin.** A POST whose `Origin` is neither the server's nor in `trustedOrigins` is a 403,
+  so another site cannot drive a signed-in viewer's session.
+- **Deadline.** Each query runs under `query.deadlineMs` (default 15 s); past it is a 504
+  (`QUERY_TIMEOUT`).
+- **Errors** are `{ error: { code, message, issues? } }`, with codes from `docs/errors.md`. In a
+  stream, a refused tile or query is its own line and the others still answer.
+
+## Plugins and hooks
+
+A plugin's `endpoints` are mounted at their own paths beside these; two endpoints at one method
+and path refuse to start. Its `hooks.before` run after access is checked and before the
+handler; `hooks.after` run after it, in plugin order, for every path their matcher accepts.
+
+## The result cache
+
+Off unless `cache` is given. An answer is keyed by the bound query, the lock and required
+filters, every source's bound row policy for the viewer, the calendar, the row cap, and an
+epoch per source it can depend on (what it reads, what its lock is on, and their `via`
+parents). It is fresh for `cache.ttl` seconds and, with `staleTtl`, served stale while one
+refresh runs. Equal requests in flight share one computation. After a write, call
+`api.cache.invalidate({ tenant, sources })`; it bumps those epochs, so older answers are never
+read again. Entries live in `secondaryStorage` when given, otherwise in the process.
+
+A range that includes the current unit ends at now floored to `cache.quantum` seconds
+(default 60), so equal requests within it share one answer. Every answer's receipt says
+`cache: "hit" | "stale" | "miss" | "off"`.

@@ -112,17 +112,7 @@ function filterFits(model: Model, source: string, filter: WireFilter): boolean {
 	return resolveDimension(model, source, filter.member) !== undefined;
 }
 
-/**
- * Composes one tile, by the written rules:
- *
- * - The dashboard's scope filter for the tile's source is ANDed in; one the source cannot
- *   take is refused (SCOPE_UNFIT).
- * - A filter pick applies to the tiles that can read its member and is reported as dropped
- *   on the others.
- * - The date range is the first present of: the widget keeping its own, the viewer's pick,
- *   the dashboard's, the query's.
- * - The lock is returned apart from the query, so nothing that edits the query can remove it.
- */
+/** The dashboard's filter for a source, refused when it names a member the source cannot read. */
 function scopeFilters(model: Model, doc: Doc, source: string): WireFilter[] {
 	const scoped = doc.scope.bySource[source];
 	if (scoped === undefined) return [];
@@ -157,6 +147,14 @@ function tileOf(
 	return { widget, stored };
 }
 
+/** A dashboard's lock as it runs: each entry with its filter's editing ids removed. */
+export function documentLock(doc: Doc): LockEntry[] {
+	return (doc.scope.lock ?? []).map(({ id: _id, filter, ...entry }) => ({
+		...entry,
+		filter: stripIds(filter),
+	}));
+}
+
 /**
  * Composes one tile, by the written rules:
  *
@@ -181,10 +179,7 @@ export function composeTile(input: TileInput): ComposedTile {
 	];
 	const range =
 		wire.time === undefined ? undefined : rangeFor(widget, doc, picked, input.policy ?? {});
-	const lock = (doc.scope.lock ?? []).map(({ id: _id, filter, ...entry }) => ({
-		...entry,
-		filter: stripIds(filter),
-	}));
+	const lock = documentLock(doc);
 	const dropped = picked.filters.filter((p) => !fits.includes(p)).map((p) => p.id);
 	return {
 		widget,

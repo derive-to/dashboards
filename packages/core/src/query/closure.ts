@@ -1,0 +1,129 @@
+import { parseMemberId, resolveDimension, resolveMeasure } from "../model/member";
+import type { MeasureDef, Model } from "../model/types";
+import type { Issue, SourceName } from "../types/primitives";
+import type { WireFilter } from "./filter";
+import type { FormulaNode, WireQuery } from "./types";
+
+/**
+ * Everything a query reads that a viewer must be allowed to read: each source and each member,
+ * by id. A member reached through a join counts as the joined source's own member, since that
+ * is what a grant names. Members only a model's own filters read (a measure's `where`) are not
+ * listed: they are the host's, not the viewer's.
+ */
+export type Closure = { sources: SourceName[]; members: string[] };
+
+type Walk = { model: Model; sources: Set<SourceName>; members: Set<string>; issues: Issue[] };
+
+function issue(w: Walk, message: string, path: readonly (string | number)[]): void {
+	w.issues.push({ code: "QUERY_INVALID", message, path });
+}
+
+/** A dimension id seen from `source`: own or one join away, recorded as its target's own member. */
+function dimension(w: Walk, source: string, id: string, path: readonly (string | number)[]) {
+	const resolved = resolveDimension(w.model, source, id);
+	if (resolved === undefined) {
+		issue(w, `"${id}" is not a dimension of "${source}".`, path);
+		return resolved;
+	}
+	const name = parseMemberId(id)?.name ?? id;
+	w.sources.add(resolved.source);
+	w.members.add(`${resolved.source}.${name}`);
+	return resolved;
+}
+
+function measure(w: Walk, source: string, id: string, path: readonly (string | number)[]): void {
+	const def = resolveMeasure(w.model, source, id);
+	if (def === undefined) {
+		issue(w, `"${id}" is not a measure of "${source}".`, path);
+		return;
+	}
+	w.members.add(id);
+	if (def.kind === "ratio") for (const name of operands(def)) w.members.add(`${source}.${name}`);
+}
+
+function operands(def: Extract<MeasureDef, { kind: "ratio" }>): string[] {
+	return [def.numerator, def.denominator];
+}
+
+/** A `some` or `none` node reads the child source through a one-to-many join. */
+function childFilter(
+	w: Walk,
+	source: string,
+	node: { join: string; where: WireFilter },
+	path: readonly (string | number)[],
+): void {
+	const target = w.model.sources[source]?.joins?.[node.join];
+	if (target?.relationship !== "one_to_many") {
+		issue(w, `"${node.join}" is not a one-to-many join of "${source}".`, path);
+		return;
+	}
+	w.sources.add(target.to);
+	filter(w, target.to, node.where, [...path, "where"]);
+}
+
+function filter(
+	w: Walk,
+	source: string,
+	node: WireFilter,
+	path: readonly (string | number)[],
+): void {
+	if ("all" in node)
+		for (const [i, n] of node.all.entries()) filter(w, source, n, [...path, "all", i]);
+	else if ("any" in node)
+		for (const [i, n] of node.any.entries()) filter(w, source, n, [...path, "any", i]);
+	else if ("not" in node) filter(w, source, node.not, [...path, "not"]);
+	else if ("some" in node) childFilter(w, source, node.some, [...path, "some"]);
+	else if ("none" in node) childFilter(w, source, node.none, [...path, "none"]);
+	else dimension(w, source, node.member, [...path, "member"]);
+}
+
+function formulaRefs(node: FormulaNode): string[] {
+	if ("ref" in node) return [node.ref];
+	return "args" in node ? node.args.flatMap(formulaRefs) : [];
+}
+
+/** Every alias a calc or an order entry may name must be a line of the query. */
+function aliases(w: Walk, query: WireQuery): void {
+	const known = new Set<string>([
+		...query.measures.map((m) => m.as),
+		...(query.dimensions ?? []).map((d) => d.as),
+	]);
+	for (const [i, c] of (query.calc ?? []).entries()) {
+		for (const ref of formulaRefs(c.formula))
+			if (!known.has(ref))
+				issue(w, `The calc refers to "${ref}", which the query does not have.`, ["calc", i]);
+		known.add(c.as);
+	}
+	for (const [i, o] of (query.order ?? []).entries())
+		if (!known.has(o.by))
+			issue(w, `The order refers to "${o.by}", which the query does not have.`, ["order", i]);
+}
+
+/** The closure of a query, and every reference in it that does not resolve. */
+export function queryClosure(model: Model, query: WireQuery): Closure & { issues: Issue[] } {
+	const w: Walk = { model, sources: new Set(), members: new Set(), issues: [] };
+	const { source } = query;
+	if (model.sources[source] === undefined) {
+		issue(w, `There is no source "${source}".`, ["source"]);
+		return { sources: [], members: [], issues: w.issues };
+	}
+	w.sources.add(source);
+	for (const [i, m] of query.measures.entries()) {
+		measure(w, source, m.measure, ["measures", i, "measure"]);
+		if (m.filter !== undefined) filter(w, source, m.filter, ["measures", i, "filter"]);
+	}
+	for (const [i, d] of (query.dimensions ?? []).entries())
+		dimension(w, source, d.member, ["dimensions", i, "member"]);
+	if (query.filters !== undefined) filter(w, source, query.filters, ["filters"]);
+	if (query.time !== undefined) {
+		const time = dimension(w, source, query.time.dimension, ["time", "dimension"]);
+		if (time !== undefined && time.dimension.kind !== "time")
+			issue(w, `"${query.time.dimension}" is not a time dimension.`, ["time", "dimension"]);
+	}
+	aliases(w, query);
+	return {
+		sources: [...w.sources].toSorted(),
+		members: [...w.members].toSorted(),
+		issues: w.issues,
+	};
+}

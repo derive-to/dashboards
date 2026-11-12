@@ -1,0 +1,74 @@
+import { NEGATIVE_OPS, NULL_OPS, POSITIVE_OPS } from "@derive-dashboards/core";
+import { wireQuerySchema } from "@derive-dashboards/core/schema";
+import { z } from "zod";
+import { HttpError } from "./http";
+
+/** The request bodies every endpoint checks before anything reads them. Unknown keys are refused. */
+
+const id = z.string().min(1).max(200);
+const primitive = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+const grain = z.enum(["hour", "day", "week", "month", "quarter", "year"]);
+
+const pick = z.union([
+	z.strictObject({
+		op: z.enum([...POSITIVE_OPS, ...NEGATIVE_OPS, ...NULL_OPS]),
+		values: z.array(primitive).max(100),
+	}),
+	z.strictObject({ last: z.int().min(1).max(10_000), unit: grain, includeCurrent: z.boolean() }),
+	z.strictObject({ from: z.string().max(40), to: z.string().max(40) }),
+	primitive,
+]);
+const picks = z.record(id, pick);
+
+/** A page of rows: where to start and how many. */
+const page = {
+	offset: z.int().min(0).max(1_000_000).exactOptional(),
+	limit: z.int().min(1).max(1000).exactOptional(),
+};
+
+/** A tile by reference: the dashboard, the widget, which of its queries, and the viewer's picks. */
+const tileRef = {
+	dashboardId: id,
+	widgetId: id,
+	query: z.string().max(100).exactOptional(),
+	picks: picks.exactOptional(),
+	/** The version the client is showing; a different current version is a 409. */
+	version: z.int().min(0).exactOptional(),
+};
+
+export const bodies = {
+	dashboard: z.strictObject({ dashboardId: id }),
+	tile: z.strictObject(tileRef),
+	tiles: z.strictObject({
+		dashboardId: id,
+		version: z.int().min(0).exactOptional(),
+		tiles: z
+			.array(z.strictObject({ widgetId: id, query: z.string().max(100).exactOptional() }))
+			.min(1)
+			.max(50),
+		picks: picks.exactOptional(),
+	}),
+	records: z.strictObject({ ...tileRef, ...page }),
+	controlValues: z.strictObject({
+		dashboardId: id,
+		controlId: id,
+		search: z.string().max(200).exactOptional(),
+		limit: page.limit,
+	}),
+	memberValues: z.strictObject({
+		member: id,
+		search: z.string().max(200).exactOptional(),
+		limit: page.limit,
+	}),
+	query: z.strictObject({ query: wireQuerySchema }),
+	queryBatch: z.strictObject({ queries: z.array(wireQuerySchema).min(1).max(50) }),
+	queryRecords: z.strictObject({ query: wireQuerySchema, ...page }),
+	list: z.strictObject({}),
+};
+
+/** Checks a body against its schema; a body it does not accept is a 400 that says why. */
+export function parseWith<T>(schema: z.ZodType<T>, input: unknown): T {
+	const parsed = schema.safeParse(input);
+	if (!parsed.success) throw new HttpError(400, "QUERY_INVALID", z.prettifyError(parsed.error));
+	return parsed.data;
+}

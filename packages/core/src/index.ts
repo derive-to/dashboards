@@ -61,6 +61,7 @@ export {
 	viewerValues,
 } from "./policy/bind";
 export { ruleMatches, selectRule } from "./policy/match";
+export { type Closure, queryClosure } from "./query/closure";
 export {
 	type AssertionContext,
 	type BoundPolicy,
@@ -74,7 +75,12 @@ export {
 	type RequiredEntry,
 	type StoredLockEntry,
 } from "./query/compose";
-export { type ComposedTile, composeTile, type TileInput } from "./query/compose-tile";
+export {
+	type ComposedTile,
+	composeTile,
+	documentLock,
+	type TileInput,
+} from "./query/compose-tile";
 export { type AccessParts, effectiveFilter } from "./query/effective";
 export {
 	type BoundFilter,
@@ -132,13 +138,20 @@ export { memberLabel, resultColumns } from "./result/columns";
 export * from "./time/index";
 export type {
 	ApiError,
+	DashboardListResponse,
 	DashboardResponse,
+	MetaMember,
 	MetaResponse,
+	QueryAnswer,
+	QueryLine,
+	RecordsResponse,
 	TileAnswer,
 	TileLine,
 	TileRequest,
 	TileResult,
 	TilesRequest,
+	ValidateResponse,
+	ValuesResponse,
 } from "./types/api";
 export type {
 	CodeDashboard,
@@ -148,6 +161,7 @@ export type {
 	Handle,
 	PluginEndpoints,
 	PluginErrorCodes,
+	SecondaryStorage,
 	UniqueIds,
 } from "./types/options";
 export {

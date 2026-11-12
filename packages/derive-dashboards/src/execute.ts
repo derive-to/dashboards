@@ -8,17 +8,28 @@ import {
 	type LockEntry,
 	type Principal,
 	type QuerySource,
+	type ReadSession,
 	type Result,
 	resultColumns,
 	type ScopeCoverage,
 	type WireFilter,
 	type WireQuery,
 } from "@derive-dashboards/core";
-import { EngineError, runQuery } from "@derive-dashboards/core/engine";
+import {
+	EngineError,
+	type EngineInput,
+	runQuery,
+	runRecords,
+} from "@derive-dashboards/core/engine";
+import { checkSensitive } from "./authorize";
+import { type Cache, manifest, sha256 } from "./cache";
+
+/** The runtime's state for one handler: its options and its result cache. */
+export type Runtime = { options: DashOptions; cache: Cache | undefined };
 
 /** What one query needs to run: the request around it, and the query as composed. */
 export type Execution = {
-	options: DashOptions;
+	rt: Runtime;
 	request: Request;
 	principal: Principal;
 	now: Date;
@@ -32,6 +43,8 @@ export type Execution = {
 
 export type Answered = Result & { unreadable?: true };
 
+const DEFAULT_QUANTUM = 60;
+
 function isSource(handle: unknown): handle is QuerySource {
 	return (
 		typeof handle === "object" && handle !== null && "session" in handle && "dialect" in handle
@@ -40,8 +53,9 @@ function isSource(handle: unknown): handle is QuerySource {
 
 /** The connection a source reads from; per request where the host gives a function. */
 function sourceFor(x: Execution): QuerySource {
-	const connection = x.options.model.sources[x.query.source]?.in ?? "";
-	const entry = x.options.sources[connection];
+	const { options } = x.rt;
+	const connection = options.model.sources[x.query.source]?.in ?? "";
+	const entry = options.sources[connection];
 	const handle: unknown = typeof entry === "function" ? entry(x.request) : entry;
 	if (!isSource(handle))
 		throw new Error(`No query source is configured for the connection "${connection}".`);
@@ -63,39 +77,34 @@ function boundEntries<E extends { filter: WireFilter }>(
 	});
 }
 
-/** The filters that decided this answer, as the viewer may see them: the query's, every lock's and every required filter's. */
-function receiptFilter(
-	query: WireQuery,
-	lock: readonly { filter: BoundFilter }[],
-	required: readonly { filter: BoundFilter }[],
-): BoundFilter {
-	const parts = [
-		...(query.filters !== undefined && isBound(query.filters) ? [query.filters] : []),
-		...lock.map((e) => e.filter),
-		...required.map((e) => e.filter),
-	];
-	return { all: parts };
+/** The filters that decided an answer, as the viewer may see them: the query's, each lock's, each required filter's. */
+function receiptFilter(bound: Bound): BoundFilter {
+	const { query } = bound.input;
+	return {
+		all: [
+			...(query.filters !== undefined && isBound(query.filters) ? [query.filters] : []),
+			...bound.lock.map((e) => e.filter),
+			...bound.required.map((e) => e.filter),
+		],
+	};
 }
 
-async function sha256(text: string): Promise<string> {
-	const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-	return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-/** The query bound for the engine: the lock and the host's required filters, with no viewer or variable left. */
+/** The query bound for the engine: no sensitive member, and no viewer value or variable left in the lock or required filters. */
 function bind(x: Execution) {
+	const { options } = x.rt;
+	checkSensitive(options, x.principal, x.query);
 	const lock = boundEntries(x.lock, "lock");
 	const required = boundEntries(
-		x.options.compose?.required?.({
+		options.compose?.required?.({
 			principal: x.principal,
 			calendar: x.calendar,
 			...(x.dashboardId === undefined ? {} : { dashboardId: x.dashboardId }),
 		}) ?? [],
 		"required filter",
 	);
-	const maxRows = x.options.query?.maxRows ?? 5000;
-	const input = {
-		model: x.options.model,
+	const maxRows = options.query?.maxRows ?? 5000;
+	const input: EngineInput = {
+		model: options.model,
 		query: x.query,
 		principal: x.principal,
 		locks: lock,
@@ -103,39 +112,38 @@ function bind(x: Execution) {
 		now: x.now,
 		calendar: x.calendar,
 		maxRows,
+		quantumSeconds: options.cache?.quantum ?? DEFAULT_QUANTUM,
 	};
 	return { input, lock, required, maxRows };
 }
 
 type Bound = ReturnType<typeof bind>;
 
-/** Runs the engine in one read session on the query's connection, under the request's deadline. */
-function run(x: Execution, bound: Bound) {
+/** Runs `fn` in one read session on the query's connection, under the request's deadline. */
+function inSession<T>(
+	x: Execution,
+	maxRows: number,
+	fn: (session: ReadSession, source: QuerySource) => Promise<T>,
+) {
 	const source = sourceFor(x);
-	const options = {
-		signal: x.request.signal,
-		deadline: Date.now() + (x.options.query?.deadlineMs ?? 15_000),
-		maxRows: bound.maxRows,
-	};
-	return source.session(options, (session) => runQuery(bound.input, session, source.dialect));
+	const deadline = Date.now() + (x.rt.options.query?.deadlineMs ?? 15_000);
+	return source.session({ signal: x.request.signal, deadline, maxRows }, (s) => fn(s, source));
 }
 
-/**
- * Runs one composed query under the viewer's access and returns the plan's `Result`: rows
- * described by their columns, `complete` or `truncated`, and a receipt of what was read.
- */
-export async function execute(x: Execution): Promise<Answered> {
+/** Runs the engine and shapes its answer as the plan's `Result`, with a receipt of what was read. */
+async function compute(x: Execution, bound: Bound): Promise<Answered> {
 	const started = performance.now();
 	const computedAt = new Date().toISOString();
-	const bound = bind(x);
-	const { value, consistency } = await run(x, bound);
+	const { value, consistency } = await inSession(x, bound.maxRows, (s, source) =>
+		runQuery(bound.input, s, source.dialect),
+	);
 	const { truncated, unreadable, ...levels } = value.answer;
 	const warnings: Issue[] =
 		truncated === true
 			? [{ code: "ROW_CAP", message: `The answer was cut at ${bound.maxRows} rows.`, path: [] }]
 			: [];
 	return {
-		columns: resultColumns(x.options.model, x.query),
+		columns: resultColumns(x.rt.options.model, x.query),
 		...levels,
 		status: truncated === true ? "truncated" : "complete",
 		...(unreadable === true ? { unreadable } : {}),
@@ -155,9 +163,42 @@ export async function execute(x: Execution): Promise<Answered> {
 			consistency,
 			durationMs: Math.round(performance.now() - started),
 			rowsReturned: levels.rows.length,
-			filter: receiptFilter(x.query, bound.lock, bound.required),
+			filter: receiptFilter(bound),
 			coverage: x.coverage,
 			warnings,
 		},
 	};
+}
+
+/**
+ * Runs one composed query under the viewer's access and returns the plan's `Result`: rows
+ * described by their columns, `complete` or `truncated`, and a receipt. With a cache, an equal
+ * request (same bound query, policies, calendar and source epochs) is answered from it.
+ */
+export function execute(x: Execution): Promise<Answered> {
+	const bound = bind(x);
+	const { cache, options } = x.rt;
+	if (cache === undefined) return compute(x, bound);
+	const quantum = (options.cache?.quantum ?? DEFAULT_QUANTUM) * 1000;
+	const on = [...bound.lock, ...bound.required].map((e) => e.on);
+	const key = {
+		principal: x.principal,
+		query: x.query,
+		lock: bound.lock,
+		required: bound.required,
+		calendar: x.calendar,
+		maxRows: bound.maxRows,
+		now: x.now.getTime() - (x.now.getTime() % quantum),
+		sources: manifest(options.model, x.query, on),
+	};
+	return cache.answer(key, () => compute(x, bound));
+}
+
+/** A page of the rows behind a query, under the same access, filters and range as its answer. */
+export async function executeRecords(x: Execution, page: { limit: number; offset: number }) {
+	const bound = bind(x);
+	const { value } = await inSession(x, page.limit, (s, source) =>
+		runRecords(bound.input, page, s, source.dialect),
+	);
+	return value;
 }

@@ -1,7 +1,5 @@
 import {
-	type Calendar,
 	composeTile,
-	type DashOptions,
 	type Doc,
 	type Picks,
 	type Principal,
@@ -10,11 +8,13 @@ import {
 	type TileRequest,
 } from "@derive-dashboards/core";
 import { EngineError } from "@derive-dashboards/core/engine";
-import { execute } from "./execute";
+import { type Execution, execute, type Runtime } from "./execute";
 import { HttpError } from "./http";
+import { calendarOf } from "./request";
 
+/** What every tile of one request shares: the dashboard as pinned, the picks and one `now`. */
 export type Ctx = {
-	options: DashOptions;
+	rt: Runtime;
 	request: Request;
 	principal: Principal;
 	dashboardId: string;
@@ -23,66 +23,78 @@ export type Ctx = {
 	now: Date;
 };
 
-/** The request's calendar: the dashboard's zone, then the host's, then UTC. */
-function calendarOf(options: DashOptions, doc: Doc): Calendar {
+/** One tile composed from the document by the written rules, ready to run. */
+export function tileExecution(ctx: Ctx, tile: TileRequest): Execution {
+	const { options } = ctx.rt;
+	const composed = composeTile({
+		model: options.model,
+		doc: ctx.doc,
+		widgetId: tile.widgetId,
+		picks: ctx.picks,
+		...(tile.query === undefined ? {} : { queryName: tile.query }),
+		...(options.compose === undefined ? {} : { policy: options.compose }),
+	});
 	return {
-		timezone: doc.scope.timezone ?? options.time?.timezone ?? "UTC",
-		weekStart: options.time?.weekStart ?? 1,
-		fiscalYearStartMonth: options.time?.fiscalYearStartMonth ?? 1,
+		rt: ctx.rt,
+		request: ctx.request,
+		principal: ctx.principal,
+		now: ctx.now,
+		calendar: calendarOf(options, ctx.doc),
+		query: composed.query,
+		lock: composed.lock,
+		coverage: composed.coverage,
+		dashboardId: ctx.dashboardId,
 	};
 }
 
 /** One tile by reference: composed from the document, planned under the viewer's access, run. */
 export async function runTile(ctx: Ctx, tile: TileRequest): Promise<TileAnswer> {
-	const composed = composeTile({
-		model: ctx.options.model,
-		doc: ctx.doc,
-		widgetId: tile.widgetId,
-		picks: ctx.picks,
-		...(tile.query === undefined ? {} : { queryName: tile.query }),
-		...(ctx.options.compose === undefined ? {} : { policy: ctx.options.compose }),
-	});
-	const result = await execute({
-		options: ctx.options,
-		request: ctx.request,
-		principal: ctx.principal,
-		now: ctx.now,
-		calendar: calendarOf(ctx.options, ctx.doc),
-		query: composed.query,
-		lock: composed.lock,
-		coverage: composed.coverage,
-		dashboardId: ctx.dashboardId,
-	});
-	return { widgetId: tile.widgetId, ...result };
+	return { widgetId: tile.widgetId, ...(await execute(tileExecution(ctx, tile))) };
 }
 
-type Settled = { i: number; line: TileLine } | { i: number; failure: unknown };
+/** An error a client can act on, as a line; anything else ends the stream. */
+function refusal(error: unknown): { code: string; message: string } | undefined {
+	if (error instanceof EngineError || error instanceof HttpError)
+		return { code: error.code, message: error.message };
+	return undefined;
+}
 
-async function settle(ctx: Ctx, tile: TileRequest, i: number): Promise<Settled> {
+type Settled<T> =
+	| { i: number; value: T }
+	| { i: number; error: { code: string; message: string } }
+	| { i: number; failure: unknown };
+
+async function settle<T>(i: number, run: () => Promise<T>): Promise<Settled<T>> {
 	try {
-		return { i, line: { i, ok: true, result: await runTile(ctx, tile) } };
+		return { i, value: await run() };
 	} catch (error) {
-		if (!(error instanceof EngineError || error instanceof HttpError)) return { i, failure: error };
-		return { i, line: { i, ok: false, error: { code: error.code, message: error.message } } };
+		const refused = refusal(error);
+		return refused === undefined ? { i, failure: error } : { i, error: refused };
 	}
 }
 
 /**
- * Runs each tile by reference, all at once, and yields each answer as it finishes. A refused
- * tile is a line with its error and the others still answer; anything else ends the stream.
+ * Runs every job at once and yields each answer as it finishes, as an NDJSON line, then
+ * `{ done: true }`. A refused job is a line with its error and the others still answer.
  */
-export async function* streamTiles(
-	ctx: Ctx,
-	tiles: readonly TileRequest[],
-): AsyncGenerator<TileLine> {
-	const pending = new Map(tiles.map((tile, i) => [i, settle(ctx, tile, i)]));
+export async function* streamLines<T>(
+	jobs: readonly (() => Promise<T>)[],
+): AsyncGenerator<{ i: number; ok: true; result: T } | Exclude<TileLine, { ok: true }>> {
+	const pending = new Map(jobs.map((job, i) => [i, settle(i, job)]));
 	while (pending.size > 0) {
-		// Every tile is already running; this waits for whichever finishes next.
+		// Every job is already running; this waits for whichever finishes next.
 		// oxlint-disable-next-line eslint/no-await-in-loop
 		const settled = await Promise.race(pending.values());
 		pending.delete(settled.i);
 		if ("failure" in settled) throw settled.failure;
-		yield settled.line;
+		yield "error" in settled
+			? { i: settled.i, ok: false, error: settled.error }
+			: { i: settled.i, ok: true, result: settled.value };
 	}
 	yield { done: true };
+}
+
+/** Each tile by reference, streamed as it finishes. */
+export function streamTiles(ctx: Ctx, tiles: readonly TileRequest[]) {
+	return streamLines(tiles.map((tile) => () => runTile(ctx, tile)));
 }

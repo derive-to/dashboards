@@ -18,12 +18,18 @@ function rangeEnd(text: string, calendar: Calendar): Micros | undefined {
  * - Explicit: `[from, to)`; a date end means that day's first instant in the calendar's zone.
  * - Relative, `includeCurrent: false`: the last `n` complete units before the current one.
  * - Relative, `includeCurrent: true`: `n` units, the last of them the current, partial one,
- *   ending at `now`.
+ *   ending at `now` floored to the `quantum`, but never before the current unit starts. A
+ *   quantum lets equal requests within it share one cached answer.
  *
  * Units start where buckets of that grain start, in the calendar's zone, week start and
  * fiscal year. Undefined when an explicit end is not valid.
  */
-export function resolveRange(range: DateRange, now: Micros, calendar: Calendar): Span | undefined {
+export function resolveRange(
+	range: DateRange,
+	now: Micros,
+	calendar: Calendar,
+	quantum: Micros = 1,
+): Span | undefined {
 	if ("from" in range) {
 		const from = rangeEnd(range.from, calendar);
 		const to = rangeEnd(range.to, calendar);
@@ -33,7 +39,9 @@ export function resolveRange(range: DateRange, now: Micros, calendar: Calendar):
 	const back = range.includeCurrent ? range.last - 1 : range.last;
 	return {
 		from: shiftBucket(current, range.unit, -back, calendar),
-		to: range.includeCurrent ? Math.max(now, current) : current,
+		to: range.includeCurrent
+			? Math.max(now - (((now % quantum) + quantum) % quantum), current)
+			: current,
 	};
 }
 
