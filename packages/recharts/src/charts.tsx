@@ -53,7 +53,7 @@ export function LineTile(props: TileRendererProps) {
 						tickFormatter={axisFormat(series, locale)}
 					/>
 					<Tooltip formatter={tooltipFormat(series, props)} />
-					{series.length > 1 ? <Legend /> : null}
+					{series.length > 1 ? <Legend itemSorter={null} /> : null}
 					{series.map((s, i) => (
 						<Line
 							key={s.key}
@@ -96,7 +96,7 @@ export function BarTile(props: TileRendererProps) {
 						tickFormatter={axisFormat(series, locale)}
 					/>
 					<Tooltip formatter={tooltipFormat(series, props)} />
-					{series.length > 1 ? <Legend /> : null}
+					{series.length > 1 ? <Legend itemSorter={null} /> : null}
 					{series.map((s, i) => (
 						<Bar
 							key={s.key}

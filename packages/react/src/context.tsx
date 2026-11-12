@@ -23,6 +23,7 @@ export type DashboardsProviderProps = {
 	/**
 	 * Who is signed in, as any string that changes when the viewer does (their id). Answers are
 	 * cached per provider; a new key starts an empty cache, so one viewer never sees another's.
+	 * Pass it whenever the signed-in person can change without a page load.
 	 */
 	viewerKey?: string;
 	children: ReactNode;

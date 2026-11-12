@@ -8,6 +8,7 @@ and what closed them. Newest first in each section.
 
 | Limit | Question | Why it is open | Close it by |
 | --- | --- | --- | --- |
+| Builder preset names ("Share of tasks") are built in English in state, not from `messages`. | 5 | Found 2026-11-13. | Store the preset kind with the calc and name it through `messages`. |
 | The builder's time choices are fixed: one total, day, week or month; last 7, 30 or 90 days or this year. No hour, quarter, year or custom range. | 1, 6 | The common cases first. | Grains from the time field's own list; a custom range in the same row. |
 | The builder's presets read the first measure only, and there is no free formula ("(A + B) ÷ C"), though the query takes any formula. | 1 | The presets came first. | A formula row that writes any formula over the query's entries, presets included. |
 | `of: "previous"` needs a query without a grain, so a per-bucket change (week over week on a line) cannot be said. | 1 | The comparison pass has its own buckets; pairing bucket to bucket is not built. | A previous ref per bucket, pairing each bucket with the one a period back. |

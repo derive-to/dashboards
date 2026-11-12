@@ -29,17 +29,25 @@ export function toSeries(
 	format: CellFormat = {},
 ): { points: Point[]; series: Series[]; split: boolean } {
 	const keyCount = answer.columns.filter((c) => !isValue(c)).length;
-	const values = answer.columns.slice(keyCount);
+	// Charts draw measures; a calc (a share, a change) reads on another scale, so it stays in
+	// the table and the tooltip of a widget that has measures to draw.
+	const all = answer.columns.slice(keyCount);
+	const measures = all.filter((c) => c.as.startsWith("m"));
+	const values = measures.length > 0 ? measures : all;
 	const rows = answer.rows.filter((row) => !row.some((cell) => isAll(cell)));
 	// A key with no value is a group of its own, named as tables name it ("None").
 	const keyText = (cell: ResultCell, column: ResultColumn | undefined) =>
-		cell === null ? (format.messages ?? ENGLISH).empty : formatCell(cell, column, format);
+		cell === null || cell === ""
+			? (format.messages ?? ENGLISH).empty
+			: formatCell(cell, column, format);
 	const xOf = (row: ResultRows[number]) => keyText(row[0] ?? null, answer.columns[0]);
 	if (keyCount < 2) {
 		const series = values.map((column) => ({ key: column.as, label: column.label, column }));
 		const points = rows.map((row) => ({
 			x: keyCount === 0 ? "" : xOf(row),
-			...Object.fromEntries(values.map((c, i) => [c.as, plotValue(row[keyCount + i] ?? null)])),
+			...Object.fromEntries(
+				values.map((c) => [c.as, plotValue(row[answer.columns.indexOf(c)] ?? null)]),
+			),
 		}));
 		return { points, series, split: false };
 	}

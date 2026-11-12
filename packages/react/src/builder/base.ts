@@ -21,6 +21,8 @@ export type BuilderState = {
 	kindSet: boolean;
 	/** Undefined until the first measure: the measure decides the source. */
 	query: StoredQuery | undefined;
+	/** Calcs the last change removed because they no longer fit, by name; cleared by the next. */
+	removed?: readonly string[];
 };
 
 export const LAST_30_DAYS: DateRange = { last: 30, unit: "day", includeCurrent: true };
@@ -76,7 +78,8 @@ function settle(meta: Meta, state: BuilderState): BuilderState {
 }
 
 export function withQuery(meta: Meta, state: BuilderState, query: StoredQuery): BuilderState {
-	return settle(meta, { ...state, query });
+	const { removed: _last, ...rest } = state;
+	return settle(meta, { ...rest, query });
 }
 
 /** Back to no measure: the next one picks the source again. */

@@ -58,6 +58,14 @@ describe("the builder's state", () => {
 		const weekly = b.setTime(META, start(), { grain: "week" });
 		expect(b.presetsFor(weekly.query)).toEqual(["share", "bucketShare"]);
 		expect(b.addCalc(META, weekly, "change")).toBe(weekly);
+		const removed = b.setTime(META, b.addCalc(META, start(), "change"), { grain: "week" });
+		expect(removed.query?.calc).toEqual([]);
+		expect(removed.removed).toEqual(["Change in tasks"]);
+		const uncompared = b.setTime(META, b.addCalc(META, start(), "difference"), { compare: "none" });
+		expect([uncompared.query?.calc, uncompared.removed]).toEqual([[], ["Difference in tasks"]]);
+		expect(
+			b.setTime(META, removed, { range: { last: 7, unit: "day", includeCurrent: true } }).removed,
+		).toBeUndefined();
 		const changed = b.addCalc(META, start(), "change");
 		expect(changed.query?.time?.compare).toBe("previous_period");
 		expect(changed.query?.calc?.[0]).toMatchObject({

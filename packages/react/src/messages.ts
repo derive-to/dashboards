@@ -67,6 +67,9 @@ export type Messages = {
 	showsAs: string;
 	/** Another source's measures, which start a new widget when picked. */
 	startsNew: string;
+	/** Screen-reader names: the builder's title field and its chart kinds. */
+	widgetTitle: string;
+	chartKinds: string;
 	pickerHint: string;
 	searchValues: string;
 	moreRows: (n: number) => string;
@@ -75,6 +78,8 @@ export type Messages = {
 	copied: string;
 	/** A formula ref that reads another row, in words: "Tasks (all rows)". */
 	refOf: Record<"total" | "bucket" | "previous", string>;
+	/** Under Over time: calcs a change of time removed, since they no longer fit. */
+	removedCalcs: (names: readonly string[]) => string;
 	/** Under the chart kinds: which dashboard filters the widget will follow. */
 	followsFilters: (labels: readonly string[]) => string;
 	/** The grip that reorders a group. */
@@ -153,6 +158,8 @@ export const ENGLISH: Messages = {
 	name: "Name",
 	showsAs: "Shows as",
 	startsNew: "starts a new widget",
+	widgetTitle: "Widget title",
+	chartKinds: "Chart",
 	pickerHint: "↑↓ to move · Enter to add · Esc to close",
 	searchValues: "Search values",
 	moreRows: (n) => `${n} more`,
@@ -160,6 +167,8 @@ export const ENGLISH: Messages = {
 	copyJson: "Copy as JSON",
 	copied: "Copied",
 	refOf: { total: "all rows", bucket: "its period", previous: "previous period" },
+	removedCalcs: (names) =>
+		`Removed ${names.join(", ")}: a change compares the whole range with the one before, so it needs no breakdown and a comparison.`,
 	followsFilters: (labels) =>
 		labels.length === 0
 			? "On the dashboard: no dashboard filter applies to it."

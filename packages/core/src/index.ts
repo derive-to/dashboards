@@ -108,7 +108,7 @@ export {
 	type ViewerRef,
 	type WireFilter,
 } from "./query/filter";
-export { changeOf, shareOf } from "./query/formulas";
+export { changeOf, type FormulaRef, formulaRefs, shareOf } from "./query/formulas";
 export { type Alias, QueryReferenceError, toWire } from "./query/to-wire";
 export type {
 	CalcAlias,

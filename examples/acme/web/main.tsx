@@ -1,6 +1,6 @@
 import "@derive-dashboards/react/theme.css";
 import "./app.css";
-import type { Widget } from "@derive-dashboards/core";
+import type { Control, Widget } from "@derive-dashboards/core";
 import {
 	createDashboardsClient,
 	Dashboard,
@@ -92,6 +92,18 @@ function Built({ built, onEdit }: { built: readonly Widget[]; onEdit: (index: nu
 	);
 }
 
+/** The overview's controls, so the builder can say which of its filters a widget follows. */
+function useControls(): readonly Control[] | undefined {
+	const [controls, setControls] = useState<readonly Control[]>();
+	useEffect(() => {
+		const load = async () => {
+			setControls((await client.dashboard("default:overview")).document.controls);
+		};
+		void load();
+	}, []);
+	return controls;
+}
+
 /**
  * The overview, and the widget builder on its own page. Until dashboards can be edited, a
  * saved widget is kept here, in memory, and drawn from its own query.
@@ -99,6 +111,7 @@ function Built({ built, onEdit }: { built: readonly Widget[]; onEdit: (index: nu
 function Workspace() {
 	const [building, setBuilding] = useState<{ widget?: Widget; index?: number }>();
 	const [built, setBuilt] = useState<Widget[]>([]);
+	const controls = useControls();
 	const save = (widget: Widget) => {
 		const at = building?.index;
 		setBuilt((all) => (at === undefined ? [...all, widget] : all.with(at, widget)));
@@ -109,6 +122,7 @@ function Workspace() {
 			<WidgetBuilder
 				{...(building.widget === undefined ? {} : { initial: building.widget })}
 				backLabel="Team overview"
+				{...(controls === undefined ? {} : { controls })}
 				saveLabel={building.index === undefined ? "Add widget" : "Save"}
 				onCancel={() => {
 					setBuilding(undefined);

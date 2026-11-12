@@ -25,6 +25,20 @@ describe("toSeries", () => {
 		});
 	});
 
+	it("draws measures only: a calc reads on another scale and stays in the table", () => {
+		const answer: Rows = {
+			columns: [
+				{ as: "d1", label: "Status", type: "string" },
+				{ as: "m1", label: "Tasks", type: "int" },
+				{ as: "c1", label: "Share of tasks", type: "decimal", format: "percent" },
+			],
+			rows: [["done", { t: "int", v: "272" }, { t: "decimal", v: "55.620000" }]],
+		};
+		const { points, series } = toSeries(answer, { locale: "en-US" });
+		expect(series.map((x) => x.key)).toEqual(["m1"]);
+		expect(points).toEqual([{ x: "done", m1: 272 }]);
+	});
+
 	it("splits the first value by a second key column, one series per value", () => {
 		const answer: Rows = {
 			columns: [

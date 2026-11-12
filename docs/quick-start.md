@@ -114,7 +114,8 @@ export const dashboards = deriveDashboards({
 app.all("/api/dashboards/*", (c) => dashboards.handler(c.req.raw));
 ```
 
-To keep stored dashboards as well as code-defined ones, add a store in the same database. Its
+Optional until M2, when the editor saves to it: to keep stored dashboards as well as
+code-defined ones, add a store in the same database. Its
 tables go in your own migrations: `derive-dashboards generate --orm drizzle` (or `--orm sql`)
 writes them for your tool ([the store](store.md)).
 

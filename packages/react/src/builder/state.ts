@@ -7,6 +7,7 @@ import type {
 	StoredFilter,
 	StoredQuery,
 } from "@derive-dashboards/core";
+import { formulaRefs } from "@derive-dashboards/core";
 import {
 	type BuilderState,
 	cleared,
@@ -135,12 +136,29 @@ function timeOf(current: Partial<Time>, change: TimeChange): Time | undefined {
 	};
 }
 
-/** Changes the time part: its field, grain, range or comparison. */
+/** The calcs a previous value can no longer feed: with a grain, or with no comparison. */
+function stale(query: StoredQuery, time: Time): NonNullable<StoredQuery["calc"]> {
+	if (time.grain === undefined && time.compare !== undefined) return [];
+	const calcs = query.calc ?? [];
+	const out = calcs.filter((c) => formulaRefs(c.formula).some((r) => r.of === "previous"));
+	const dependents = calcs.filter((c) => out.some((o) => refersTo(c.formula, o.id)));
+	return [...out, ...dependents.filter((d) => !out.includes(d))];
+}
+
+/**
+ * Changes the time part: its field, grain, range or comparison. A change or difference reads
+ * the whole range against the previous one; a grain or a dropped comparison removes it, and
+ * the state says which, so the builder can say so in one line instead of failing.
+ */
 export function setTime(meta: Meta, state: BuilderState, change: TimeChange): BuilderState {
 	const query = state.query;
 	if (query === undefined) return state;
 	const time = timeOf(query.time ?? defaultTime(meta, query.source) ?? {}, change);
-	return time === undefined ? state : withQuery(meta, state, { ...query, time });
+	if (time === undefined) return state;
+	const gone = stale(query, time);
+	const calc = (query.calc ?? []).filter((c) => !gone.includes(c));
+	const next = withQuery(meta, state, { ...query, time, calc });
+	return gone.length === 0 ? next : { ...next, removed: gone.map((c) => c.label ?? c.id) };
 }
 
 /** The filter's leaves under its one `all`. */

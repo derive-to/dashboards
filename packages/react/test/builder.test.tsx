@@ -106,7 +106,7 @@ describe("<WidgetBuilder>", () => {
 		await screen.findByText("Hours logged");
 		fireEvent.change(search, { target: { value: "hou" } });
 		fireEvent.keyDown(search, { key: "Enter" });
-		expect(screen.getByLabelText<HTMLInputElement>("Title").value).toBe("Hours logged");
+		expect(screen.getByLabelText<HTMLInputElement>("Widget title").value).toBe("Hours logged");
 		await expect.poll(() => runs.at(-1)?.measures.map((m) => m.measure)).toEqual(["task.hours"]);
 
 		fireEvent.click(nth(screen.getAllByRole("button", { name: "+ Add" }), 1));

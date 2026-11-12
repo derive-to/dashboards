@@ -43,7 +43,7 @@ function Header({
 		<header className="dd-builder-header">
 			<input
 				className="dd-builder-title"
-				aria-label="Title"
+				aria-label={messages.widgetTitle}
 				placeholder={messages.untitledWidget}
 				value={b.state.title}
 				onChange={(event) => {
@@ -72,7 +72,7 @@ function Kinds({ b }: { b: Builder }) {
 	const { messages, renderers } = useDashboards();
 	if (b.state.query === undefined) return null;
 	return (
-		<fieldset className="dd-chips dd-kinds" aria-label="Chart">
+		<fieldset className="dd-chips dd-kinds" aria-label={messages.chartKinds}>
 			{kindsOf(renderers).map((k) => (
 				<Chip
 					key={k}

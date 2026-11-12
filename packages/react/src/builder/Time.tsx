@@ -101,6 +101,9 @@ export function TimeSection({ b }: SectionProps) {
 					b.setTime({ range });
 				}}
 			/>
+			{b.state.removed === undefined ? null : (
+				<p className="dd-muted">{messages.removedCalcs(b.state.removed)}</p>
+			)}
 			{time.compare === undefined ? null : (
 				<Entry
 					label={messages.comparedWith(time.compare)}
