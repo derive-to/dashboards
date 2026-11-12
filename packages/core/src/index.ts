@@ -1,3 +1,4 @@
+export * from "./document/index";
 export { BASE_ERROR_CODES, defineErrorCodes, type RawError } from "./error/codes";
 export * from "./exact/index";
 export {

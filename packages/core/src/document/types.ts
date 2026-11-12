@@ -1,0 +1,79 @@
+import type { StoredLockEntry } from "../query/compose";
+import type { StoredFilter } from "../query/filter";
+import type { Control, ControlId, DateRange, StoredQuery } from "../query/types";
+import type { IanaZone, SourceName } from "../types/primitives";
+
+export type WidgetId = string;
+export type TabId = string;
+
+/** Where a widget sits on its tab, in grid units. */
+export type LayoutItem = { widget: WidgetId; x: number; y: number; w: number; h: number };
+
+export type Tab = { id: TabId; title: string; layout: readonly LayoutItem[] };
+
+export type Widget = {
+	/** The renderer that draws it: "line", "bar", "table", "number", or a plugin's kind. */
+	kind: string;
+	title: string;
+	/** Named stored queries. The one a tile runs by default is "main". */
+	queries: Record<string, StoredQuery>;
+	display?: Record<string, unknown>;
+};
+
+export type Scope = {
+	/** A filter per source that every widget reading that source takes. */
+	bySource: Record<SourceName, StoredFilter>;
+	dateRange?: DateRange;
+	timezone?: IanaZone;
+	/** Core-owned. Changing it needs `manage`. */
+	lock?: readonly StoredLockEntry[];
+};
+
+/**
+ * One version of a dashboard. A published version never changes; a draft changes only
+ * through commands. Title and description live here, so editing them is a draft edit like
+ * any other.
+ */
+export type Doc = {
+	specVersion: 1;
+	meta: { title: string; description?: string };
+	tabs: readonly Tab[];
+	widgets: Record<WidgetId, Widget>;
+	controls: readonly Control[];
+	scope: Scope;
+	/** One slice per plugin, under the plugin's key. */
+	ext?: Record<string, { v: number }>;
+};
+
+export type CommandId = string;
+
+/** What a command does. Every command addresses by id, never by array position. */
+export type CommandBody =
+	| { type: "meta.set"; title?: string; description?: string }
+	| { type: "widget.add"; tab: TabId; id: WidgetId; widget: Widget; at: Omit<LayoutItem, "widget"> }
+	| { type: "widget.remove"; id: WidgetId }
+	| { type: "widget.setQuery"; id: WidgetId; name: string; query: StoredQuery }
+	| { type: "control.add"; control: Control }
+	| { type: "control.remove"; id: ControlId }
+	| { type: "lock.set"; entry: StoredLockEntry }
+	| { type: "lock.remove"; id: string };
+
+/** A command as the client sends it: what it does, plus the draft it was made against. */
+export type Command = CommandBody & {
+	id: CommandId;
+	/** The draft generation the client had when it made the command. */
+	generation: number;
+	/** The draft revision the client had when it made the command. */
+	issued: number;
+};
+
+export function emptyDoc(title: string): Doc {
+	return {
+		specVersion: 1,
+		meta: { title },
+		tabs: [{ id: "main", title: "Overview", layout: [] }],
+		widgets: {},
+		controls: [],
+		scope: { bySource: {} },
+	};
+}

@@ -82,6 +82,28 @@ def outcomeChar : Outcome → Char
   | .none => 'n'
   | .filter rule => Char.ofNat (48 + rule)
 
+/-! ## The document reducer -/
+
+def docCommands : List Document.Cmd :=
+  [.widgetAdd "a", .widgetAdd "b", .widgetRemove "a", .widgetRemove "b", .lockSet "x",
+   .lockRemove "x", .metaSet "", .metaSet "T"]
+
+/-- Every sequence of up to three commands, shortest first. -/
+def docSequences : List (List Document.Cmd) :=
+  [[]] ++ docCommands.map (fun a => [a])
+    ++ docCommands.flatMap (fun a => docCommands.map fun b => [a, b])
+    ++ docCommands.flatMap (fun a => docCommands.flatMap fun b => docCommands.map fun c => [a, b, c])
+
+def startDoc : Document.Doc := { widgets := [], layout := [], lock := [], title := "Untitled" }
+
+/-- The document after a sequence, and how many commands were refused. -/
+def runDoc (cmds : List Document.Cmd) : String :=
+  let (d, refused) := cmds.foldl (fun (d, n) c =>
+    match Document.step d c with
+    | some d' => (d', n)
+    | none => (d, n + 1)) (startDoc, 0)
+  s!"{",".intercalate d.widgets}|{",".intercalate d.layout}|{",".intercalate d.lock}|{d.title}|{refused}"
+
 def bits (answers : List Bool) : String :=
   String.ofList (answers.map fun b => if b then '1' else '0')
 
@@ -92,3 +114,4 @@ def main : IO Unit := do
   IO.println (bits (trees.flatMap fun f => rows.map fun row => eval row f))
   IO.println (bits (composed.flatMap fun c => rows.map fun row => eval row (effective c)))
   IO.println (String.ofList (policies.flatMap fun rules => principals.map fun p => outcomeChar (bind rules p)))
+  IO.println (";".intercalate (docSequences.map runDoc))
