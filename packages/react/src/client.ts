@@ -3,10 +3,12 @@ import type {
 	DashboardResponse,
 	MetaResponse,
 	Picks,
+	QueryAnswer,
 	RecordsResponse,
 	TileLine,
 	TilesRequest,
 	ValuesResponse,
+	WireQuery,
 } from "@derive-dashboards/core";
 
 /** A refusal from the handler, with its code. */
@@ -30,6 +32,14 @@ export type DashboardsClient = {
 	controlValues(request: {
 		dashboardId: string;
 		controlId: string;
+		search?: string;
+		limit?: number;
+	}): Promise<ValuesResponse>;
+	/** A query of the viewer's own, as the widget builder runs it: needs view on what it reads. */
+	run(query: WireQuery, signal?: AbortSignal): Promise<QueryAnswer>;
+	/** A page of a member's values that this viewer can see. */
+	memberValues(request: {
+		member: string;
 		search?: string;
 		limit?: number;
 	}): Promise<ValuesResponse>;
@@ -88,8 +98,8 @@ export function createDashboardsClient(options: ClientOptions = {}): DashboardsC
 			...(body === undefined ? {} : { body: JSON.stringify(body) }),
 			...(signal === undefined ? {} : { signal }),
 		});
-	async function call<T>(path: string, body?: unknown): Promise<T> {
-		const response = await request(path, body);
+	async function call<T>(path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+		const response = await request(path, body, signal);
 		if (!response.ok) throw await failure(response);
 		// The handler's response for this path; its shape is the shared contract in core.
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion
@@ -115,5 +125,7 @@ export function createDashboardsClient(options: ClientOptions = {}): DashboardsC
 		tiles,
 		controlValues: (body) => call<ValuesResponse>("/dashboards/control-values", body),
 		records: (body) => call<RecordsResponse>("/dashboards/records", body),
+		run: (query, signal) => call<QueryAnswer>("/query/run", { query }, signal),
+		memberValues: (body) => call<ValuesResponse>("/meta/values", body),
 	};
 }

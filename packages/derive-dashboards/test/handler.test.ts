@@ -68,11 +68,12 @@ describe("the handler", () => {
 				{
 					name: "task",
 					label: "Task",
-					measures: [{ id: "task.count", label: "Tasks", type: "int" }],
+					measures: [{ id: "task.count", label: "Tasks", type: "int", aggregate: "count" }],
 					dimensions: [
 						{ id: "task.status", label: "Status", type: "string", values: "lookup" },
 						{ id: "task.createdAt", label: "Created at", type: "time" },
 					],
+					joins: [],
 				},
 			],
 		});

@@ -147,6 +147,7 @@ export type {
 	ApiError,
 	DashboardListResponse,
 	DashboardResponse,
+	MetaJoin,
 	MetaMember,
 	MetaResponse,
 	QueryAnswer,

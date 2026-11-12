@@ -7,7 +7,7 @@ checked against a strict schema, so an unknown key is a 400. Wire types are in
 
 | Path | Method | Access | Returns |
 | --- | --- | --- | --- |
-| `/meta` | GET | signed in | `MetaResponse`: the sources and members `can` allows, with labels, types and value lists. Never a table, column or expression; hidden members never, sensitive ones only when `access.sensitive` allows. |
+| `/meta` | GET | signed in | `MetaResponse`: the sources and members `can` allows, with labels, types and value lists, each measure's aggregate and unit, and each source's one-row joins (so `task.assignee.name` can be offered). Never a table, column or expression; hidden members never, sensitive ones only when `access.sensitive` allows. |
 | `/meta/values` | POST | `view` on the member | `ValuesResponse`: a page of the member's distinct values from rows the viewer can read, in code-point order. Body: `{ member, search?, limit? }`. |
 | `/dashboards/list` | GET | signed in, then `view` per dashboard | `DashboardListResponse` |
 | `/dashboards/get` | POST | `view` on the dashboard | `DashboardResponse`: the document at its current version. |

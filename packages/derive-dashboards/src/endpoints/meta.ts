@@ -4,6 +4,7 @@ import {
 	type MeasureDef,
 	type MetaMember,
 	memberLabel,
+	type SourceDef,
 	type Viewer,
 } from "@derive-dashboards/core";
 import { bodies, parseWith } from "../body";
@@ -21,6 +22,35 @@ function measureType(def: MeasureDef): MetaMember["type"] {
 	if (def.kind === "count") return "int";
 	if (def.kind === "percentile" || def.kind === "ratio") return "number";
 	return def.numeric === "float" ? "number" : "decimal";
+}
+
+type Member =
+	| { id: string; kind: "measure"; def: MeasureDef }
+	| { id: string; kind: "dimension"; def: DimensionDef };
+
+/** A member as the viewer's meta lists it: label, type, and a measure's aggregate and unit. */
+function memberMeta(m: Member): MetaMember & { kind: Member["kind"] } {
+	const base = { id: m.id, label: memberLabel(m.id, m.def.label) };
+	if (m.kind === "measure")
+		return {
+			kind: "measure",
+			...base,
+			type: measureType(m.def),
+			aggregate: m.def.kind,
+			...unitOf(m.def),
+		};
+	return { kind: "dimension", ...base, type: dimensionType(m.def), ...staticValues(m.def) };
+}
+
+/** The joins a query can group by: to one row each, never to many. */
+function oneRowJoins(source: SourceDef) {
+	return Object.entries(source.joins ?? {})
+		.filter(([, j]) => j.relationship !== "one_to_many")
+		.map(([name, j]) => ({ name, label: memberLabel(name), source: j.to }));
+}
+
+function unitOf(def: MeasureDef): Pick<MetaMember, "unit"> {
+	return "unit" in def && def.unit !== undefined ? { unit: def.unit } : {};
 }
 
 /** A dimension's own list of values, when the model gives one. */
@@ -57,29 +87,13 @@ async function metaFor(rt: Runtime, viewer: Viewer) {
 				})),
 			].filter((m) => shown(m.id, m.def));
 			const allowed = await Promise.all(members.map((m) => can("member", m.id)));
-			const meta = members
-				.filter((_m, i) => allowed[i] === true)
-				.map((m): MetaMember & { kind: "measure" | "dimension" } =>
-					m.kind === "measure"
-						? {
-								kind: "measure",
-								id: m.id,
-								label: memberLabel(m.id, m.def.label),
-								type: measureType(m.def),
-							}
-						: {
-								kind: "dimension",
-								id: m.id,
-								label: memberLabel(m.id, m.def.label),
-								type: dimensionType(m.def),
-								...staticValues(m.def),
-							},
-				);
+			const meta = members.filter((_m, i) => allowed[i] === true).map((m) => memberMeta(m));
 			return {
 				name,
 				label: memberLabel(name),
 				measures: meta.filter((m) => m.kind === "measure").map(({ kind: _k, ...m }) => m),
 				dimensions: meta.filter((m) => m.kind === "dimension").map(({ kind: _k, ...m }) => m),
+				joins: oneRowJoins(source),
 			};
 		}),
 	);

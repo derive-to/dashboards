@@ -1,0 +1,82 @@
+import type { Format, StoredQuery } from "@derive-dashboards/core";
+import { useState } from "react";
+import { useDashboards } from "../context";
+import { Chip, Entry, Section, type SectionProps } from "./Sections";
+import type { Builder } from "./useBuilder";
+
+const FORMATS: readonly Format[] = ["percent", "number", "currency", "duration"];
+type Calc = NonNullable<StoredQuery["calc"]>[number];
+
+/** A calc's name and how its values read, edited in place under it. */
+function CalcEditor({ b, calc }: { b: Builder; calc: Calc }) {
+	const { messages } = useDashboards();
+	return (
+		<div className="dd-inline">
+			<label className="dd-row">
+				{messages.name}
+				<input
+					className="dd-search"
+					value={calc.label ?? ""}
+					onChange={(event) => {
+						b.updateCalc(calc.id, { label: event.target.value });
+					}}
+				/>
+			</label>
+			<div className="dd-chips">
+				{messages.showsAs}
+				{FORMATS.map((f) => (
+					<Chip
+						key={f}
+						on={(calc.format ?? "number") === f}
+						label={messages.formats[f]}
+						onClick={() => {
+							b.updateCalc(calc.id, { format: f });
+						}}
+					/>
+				))}
+			</div>
+		</div>
+	);
+}
+
+/** Calculations: the ones added, each editable in place, and the presets that fit. */
+export function CalcSection({ b }: SectionProps) {
+	const { messages } = useDashboards();
+	const [open, setOpen] = useState<string>();
+	const calcs = b.state.query?.calc ?? [];
+	if (b.state.query === undefined) return null;
+	return (
+		<Section title={messages.calculations}>
+			{calcs.length === 0 ? <p className="dd-muted">{messages.noCalculations}</p> : null}
+			{calcs.map((c) => (
+				<div key={c.id}>
+					<Entry
+						label={c.label ?? c.id}
+						detail={c.format === undefined ? undefined : messages.formats[c.format]}
+						open={open === c.id}
+						onOpen={() => {
+							setOpen(open === c.id ? undefined : c.id);
+						}}
+						onRemove={() => {
+							b.removeCalc(c.id);
+						}}
+					/>
+					{open === c.id ? <CalcEditor b={b} calc={c} /> : null}
+				</div>
+			))}
+			<div className="dd-chips">
+				{b.presets.map((p) => (
+					<Chip
+						key={p}
+						add
+						on={false}
+						label={messages.presets[p]}
+						onClick={() => {
+							b.addCalc(p);
+						}}
+					/>
+				))}
+			</div>
+		</Section>
+	);
+}

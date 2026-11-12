@@ -1,0 +1,117 @@
+import { toWire } from "@derive-dashboards/core";
+import { parseWireQuery } from "@derive-dashboards/core/schema";
+import { describe, expect, it } from "vitest";
+import * as base from "../src/builder/base";
+import * as calc from "../src/builder/calc";
+import { labelOf } from "../src/builder/labels";
+import { fieldOptions, measureOptions } from "../src/builder/options";
+import * as ops from "../src/builder/state";
+
+const b = { ...base, ...calc, ...ops, labelOf };
+
+import { META } from "./fixtures";
+
+function must<T>(value: T | undefined): T {
+	if (value === undefined) throw new Error("Expected a value.");
+	return value;
+}
+
+const start = () => b.addMeasure(META, b.emptyBuilder(), "task.count");
+
+describe("the builder's state", () => {
+	it("starts a query on the first measure's source, over its time field's last 30 days", () => {
+		const state = start();
+		expect(state.query).toEqual({
+			kind: "aggregate",
+			source: "task",
+			measures: [{ id: "count", measure: "task.count" }],
+			time: { dimension: "task.createdAt", range: { last: 30, unit: "day", includeCurrent: true } },
+		});
+		expect([state.title, state.kind]).toEqual(["Tasks", "number"]);
+	});
+
+	it("follows the query with its title and kind until the person sets them", () => {
+		let state = b.addGroup(META, start(), "task.assignee.name");
+		expect([state.title, state.kind]).toEqual(["Tasks by assignee name", "bar"]);
+		expect(state.query?.dimensions).toEqual([
+			{ id: "name", member: "task.assignee.name", limit: 10, other: true },
+		]);
+		state = b.setTime(META, b.removeGroup(META, state, "name"), { grain: "week" });
+		expect([state.title, state.kind]).toEqual(["Tasks per week", "line"]);
+		state = b.setTitle(META, b.setKind(state, "bar"), "Weekly tasks");
+		state = b.setTime(META, state, { grain: "month" });
+		expect([state.title, state.kind]).toEqual(["Weekly tasks", "bar"]);
+	});
+
+	it("lets one group keep Other: a later group starts without, and Other moves when asked", () => {
+		let state = b.addGroup(META, start(), "task.status");
+		state = b.addGroup(META, state, "task.assignee.name");
+		expect(state.query?.dimensions?.map((d) => d.other)).toEqual([true, false]);
+		state = b.cutGroup(META, state, "name", { other: true });
+		expect(state.query?.dimensions?.map((d) => d.other)).toEqual([false, true]);
+	});
+
+	it("offers only the calculations that fit, and a change brings its comparison", () => {
+		expect(b.presetsFor(start().query)).toEqual(["share", "change", "difference"]);
+		const weekly = b.setTime(META, start(), { grain: "week" });
+		expect(b.presetsFor(weekly.query)).toEqual(["share", "bucketShare"]);
+		expect(b.addCalc(META, weekly, "change")).toBe(weekly);
+		const changed = b.addCalc(META, start(), "change");
+		expect(changed.query?.time?.compare).toBe("previous_period");
+		expect(changed.query?.calc?.[0]).toMatchObject({
+			id: "change",
+			label: "Change",
+			format: "percent",
+		});
+	});
+
+	it("removes what read a measure when the measure goes, and a new source starts over", () => {
+		let state = b.addMeasure(META, start(), "task.hours");
+		state = b.addGroup(META, state, "task.status");
+		state = b.cutGroup(META, state, "status", { rankBy: { by: "hours", dir: "desc" } });
+		state = b.addCalc(META, state, "share");
+		const shareOfTasks = state.query?.calc?.[0];
+		expect(shareOfTasks?.formula).toEqual(expect.objectContaining({ op: "*" }));
+		state = b.removeMeasure(META, state, "hours");
+		expect(state.query?.dimensions?.[0]).toEqual({
+			id: "status",
+			member: "task.status",
+			limit: 10,
+			other: true,
+		});
+		state = b.removeMeasure(META, state, "count");
+		expect(state.query).toBeUndefined();
+		const other = b.addMeasure(META, start(), "invoice.revenue");
+		expect(other.query?.source).toBe("invoice");
+		expect(other.query?.measures).toEqual([{ id: "revenue", measure: "invoice.revenue" }]);
+	});
+
+	it("builds a query the server accepts, every part of it", () => {
+		let state = b.addMeasure(META, start(), "task.hours");
+		state = b.addGroup(META, state, "task.status");
+		state = b.addGroup(META, state, "task.assignee.name");
+		state = b.moveGroup(META, state, "name", 0);
+		state = b.addFilter(META, state, { member: "task.status", values: ["done"], negate: true });
+		state = b.addCalc(META, state, "share");
+		state = b.addCalc(META, state, "change");
+		const widget = b.widgetOf(state);
+		const query = widget?.queries["main"];
+		expect(query?.dimensions?.map((d) => d.member)).toEqual(["task.assignee.name", "task.status"]);
+		expect(parseWireQuery(toWire(must(query)).wire)).toMatchObject({ ok: true });
+	});
+
+	it("lists measures by source and fields one join away, time fields apart", () => {
+		expect(measureOptions(META).map((o) => [o.group, o.label, o.hint])).toEqual([
+			["Task", "Tasks", "count"],
+			["Task", "Hours logged", "sum"],
+			["Person", "People", "count"],
+			["Invoice", "Revenue", "sum · USD"],
+		]);
+		expect(fieldOptions(META, "task").map((o) => o.id)).toEqual([
+			"task.status",
+			"task.assignee.name",
+		]);
+		expect(fieldOptions(META, "task", true).map((o) => o.id)).toEqual(["task.createdAt"]);
+		expect(b.labelOf(META, "task.assignee.name")).toBe("Assignee › Name");
+	});
+});

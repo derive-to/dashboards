@@ -1,0 +1,123 @@
+import type { QueryAnswer, Receipt, Widget, WireQuery } from "@derive-dashboards/core";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { type DashboardsClient, DashboardsProvider, WidgetBuilder } from "../src/index";
+import { META } from "./fixtures";
+
+afterEach(cleanup);
+
+const noop = (): void => {};
+
+/** The nth element found, which the test expects to be there. */
+function nth(found: readonly HTMLElement[], n: number): HTMLElement {
+	const element = found[n];
+	if (element === undefined) throw new Error(`Expected at least ${n + 1} elements.`);
+	return element;
+}
+
+const receipt = {} as Receipt;
+
+/** Answers every query with one row per group, so the preview has something to draw. */
+function client(runs: WireQuery[]): DashboardsClient {
+	const answer = (query: WireQuery): QueryAnswer => {
+		const grouped = (query.dimensions ?? []).length > 0;
+		const columns = [
+			...(query.dimensions ?? []).map((d) => ({
+				as: d.as,
+				label: d.member,
+				type: "string" as const,
+			})),
+			...query.measures.map((m) => ({ as: m.as, label: m.measure, type: "int" as const })),
+			...(query.calc ?? []).map((c) => ({
+				as: c.as,
+				label: c.label ?? c.as,
+				type: "decimal" as const,
+				...(c.format === undefined ? {} : { format: c.format }),
+			})),
+		];
+		const values = [
+			...query.measures.map(() => ({ t: "int" as const, v: "7" })),
+			...(query.calc ?? []).map(() => ({ t: "decimal" as const, v: "50.000000" })),
+		];
+		const rows = grouped
+			? [
+					["done", ...values],
+					["open", ...values],
+				]
+			: [values];
+		return { columns, rows, status: "complete", receipt };
+	};
+	return {
+		meta: () => Promise.resolve(META),
+		run: (query) => {
+			runs.push(query);
+			return Promise.resolve(answer(query));
+		},
+		memberValues: () => Promise.resolve({ values: ["done", "open"], more: false }),
+		dashboard: () => Promise.reject(new Error("unused")),
+		tiles: () => ({
+			[Symbol.asyncIterator]: () => ({
+				next: () => Promise.resolve({ done: true, value: undefined }),
+			}),
+		}),
+		controlValues: () => Promise.resolve({ values: [], more: false }),
+		records: () => Promise.reject(new Error("unused")),
+	};
+}
+
+function open(runs: WireQuery[], onSave: (w: Widget) => void) {
+	render(
+		<DashboardsProvider client={client(runs)} locale="en-US">
+			<WidgetBuilder backLabel="Team overview" onSave={onSave} onCancel={noop} />
+		</DashboardsProvider>,
+	);
+}
+
+describe("<WidgetBuilder>", () => {
+	it("picks a measure by search and keyboard, groups, adds a share, and saves the widget", async () => {
+		const runs: WireQuery[] = [];
+		const onSave = vi.fn<(w: Widget) => void>();
+		open(runs, onSave);
+		expect(screen.getByText("Pick a measure to see a chart")).toBeTruthy();
+		const search = await screen.findByRole("combobox");
+		await screen.findByText("Hours logged");
+		fireEvent.change(search, { target: { value: "hou" } });
+		fireEvent.keyDown(search, { key: "Enter" });
+		expect(screen.getByLabelText<HTMLInputElement>("Title").value).toBe("Hours logged");
+		await expect.poll(() => runs.at(-1)?.measures.map((m) => m.measure)).toEqual(["task.hours"]);
+
+		fireEvent.click(nth(screen.getAllByRole("button", { name: "+ Add" }), 1));
+		fireEvent.mouseDown(await screen.findByText("Status"));
+		fireEvent.click(screen.getByRole("button", { name: "Share of total" }));
+		await expect.poll(() => runs.at(-1)?.calc?.length).toBe(1);
+		expect(await screen.findAllByText("50%")).not.toHaveLength(0);
+
+		fireEvent.click(screen.getByRole("button", { name: "Save" }));
+		const saved = onSave.mock.calls[0]?.[0];
+		expect(saved).toMatchObject({ kind: "table", title: "Hours logged by status" });
+		expect(saved?.queries["main"]).toMatchObject({
+			source: "task",
+			measures: [{ id: "hours", measure: "task.hours" }],
+			dimensions: [{ id: "status", member: "task.status", limit: 10, other: true }],
+			calc: [{ id: "share", label: "Share", format: "percent" }],
+		});
+	});
+
+	it("filters by a field's values, read from what the viewer can see", async () => {
+		const runs: WireQuery[] = [];
+		open(runs, noop);
+		const search = await screen.findByRole("combobox");
+		await screen.findByText("Tasks");
+		fireEvent.keyDown(search, { key: "Enter" });
+		fireEvent.click(nth(screen.getAllByRole("button", { name: "+ Add" }), 2));
+		fireEvent.mouseDown(await screen.findByText("Status"));
+		fireEvent.click(screen.getByRole("button", { name: "is not" }));
+		fireEvent.click(await screen.findByRole("button", { name: "done" }));
+		fireEvent.click(screen.getByRole("button", { name: "Add filter" }));
+		await expect
+			.poll(() => runs.at(-1)?.filters)
+			.toEqual({
+				all: [{ member: "task.status", op: "notIn", values: ["done"] }],
+			});
+	});
+});

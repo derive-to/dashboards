@@ -14,10 +14,23 @@ export type MetaMember = {
 	type: "string" | "number" | "boolean" | "time" | "int" | "decimal";
 	/** A static list of values, or "lookup" when `/meta/values` lists them. */
 	values?: readonly Primitive[] | "lookup";
+	/** On a measure: how it aggregates ("count", "sum", "ratio" and so on) and its unit. */
+	aggregate?: string;
+	unit?: string;
 };
 
+/** A join a query can group by: `<source>.<join>.<dimension>` names a dimension of `source`. */
+export type MetaJoin = { name: string; label: string; source: string };
+
 export type MetaResponse = {
-	sources: { name: string; label: string; measures: MetaMember[]; dimensions: MetaMember[] }[];
+	sources: {
+		name: string;
+		label: string;
+		measures: MetaMember[];
+		dimensions: MetaMember[];
+		/** Joins to one row each (many to one), whose dimensions a query can group and filter by. */
+		joins: MetaJoin[];
+	}[];
 };
 
 export type DashboardListResponse = {

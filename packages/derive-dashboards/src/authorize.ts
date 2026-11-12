@@ -22,16 +22,16 @@ function sensitiveAllowed(options: DashOptions, viewer: Viewer | undefined, id: 
 	return viewer !== undefined && options.access.sensitive?.(viewer, id) === true;
 }
 
-/** The closure of a query, refused with every problem when a reference does not resolve. */
+/**
+ * The closure of a query, refused with every problem when it is not valid. The message is the
+ * first problem itself, so a person or an agent reads the fix without opening the issues.
+ */
 function closureOf(options: DashOptions, query: WireQuery) {
 	const closure = queryClosure(options.model, query);
-	if (closure.issues.length > 0) {
-		throw new HttpError(
-			400,
-			"QUERY_INVALID",
-			"The query refers to something that does not exist.",
-			closure.issues,
-		);
+	const [first, ...rest] = closure.issues;
+	if (first !== undefined) {
+		const more = rest.length === 0 ? "" : ` (and ${rest.length} more)`;
+		throw new HttpError(400, "QUERY_INVALID", `${first.message}${more}`, closure.issues);
 	}
 	return closure;
 }

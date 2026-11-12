@@ -100,6 +100,8 @@ function fakeClient(calls: TilesRequest[]): DashboardsClient {
 	};
 	return {
 		meta: () => Promise.resolve({ sources: [], dashboards: [] }),
+		run: () => Promise.reject(new Error("Not in this test.")),
+		memberValues: () => Promise.resolve({ values: [], more: false }),
 		dashboard: (id) => Promise.resolve({ id, version: 0, document: doc }),
 		async *tiles(request) {
 			calls.push(request);

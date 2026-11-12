@@ -1,0 +1,151 @@
+import { type KeyboardEvent, useId, useState } from "react";
+
+export type PickerOption = { id: string; label: string; group: string; hint?: string };
+
+type Props = {
+	options: readonly PickerOption[];
+	placeholder: string;
+	onPick: (id: string) => void;
+	/** Open with the search focused, as when the person just asked to add. */
+	autoFocus?: boolean;
+	onClose?: () => void;
+};
+
+/** The options whose group and label hold every word typed, in their groups' order. */
+function matching(options: readonly PickerOption[], search: string): PickerOption[] {
+	const words = search.toLowerCase().split(/\s+/u).filter(Boolean);
+	return options.filter((o) => {
+		const text = `${o.group} ${o.label}`.toLowerCase();
+		return words.every((w) => text.includes(w));
+	});
+}
+
+/** A label with the typed text in bold, so the match is easy to see. */
+function Marked({ label, search }: { label: string; search: string }) {
+	const at = search === "" ? -1 : label.toLowerCase().indexOf(search.toLowerCase());
+	if (at === -1) return <>{label}</>;
+	return (
+		<>
+			{label.slice(0, at)}
+			<b>{label.slice(at, at + search.length)}</b>
+			{label.slice(at + search.length)}
+		</>
+	);
+}
+
+type ListProps = {
+	id: string;
+	found: readonly PickerOption[];
+	search: string;
+	active: number;
+	onHover: (i: number) => void;
+	onPick: (option: PickerOption) => void;
+};
+
+/** The matching options under their group headings. */
+function OptionList({ id, found, search, active, onHover, onPick }: ListProps) {
+	return (
+		<div className="dd-picker-list" id={id} role="listbox">
+			{found.map((option, i) => (
+				<div key={option.id}>
+					{found[i - 1]?.group === option.group ? null : (
+						<div className="dd-picker-group">{option.group}</div>
+					)}
+					<div
+						id={`${id}-${i}`}
+						role="option"
+						tabIndex={-1}
+						aria-selected={i === active}
+						className="dd-picker-option"
+						onMouseEnter={() => {
+							onHover(i);
+						}}
+						onMouseDown={(event) => {
+							event.preventDefault();
+							onPick(option);
+						}}
+					>
+						<span>
+							<Marked label={option.label} search={search} />
+						</span>
+						{option.hint === undefined ? null : <i>{option.hint}</i>}
+					</div>
+				</div>
+			))}
+		</div>
+	);
+}
+
+/** A key handler that runs the action for a key and swallows it, and ignores other keys. */
+function keyHandler(actions: Record<string, (() => void) | undefined>) {
+	return (event: KeyboardEvent<HTMLInputElement>) => {
+		const act = actions[event.key];
+		if (act === undefined) return;
+		event.preventDefault();
+		act();
+	};
+}
+
+/** What has been typed, the options it matches, the one under the cursor, and picking it. */
+function useSearch(options: readonly PickerOption[], onPick: (id: string) => void) {
+	const [search, setSearch] = useState("");
+	const [active, setActive] = useState(0);
+	const found = matching(options, search);
+	const pick = (option: PickerOption | undefined) => {
+		if (option === undefined) return;
+		onPick(option.id);
+		setSearch("");
+		setActive(0);
+	};
+	return { search, setSearch, active, setActive, found, pick };
+}
+
+/**
+ * Search-first picking: type to narrow, arrows to move, Enter to pick, Escape to close. Never
+ * a dropdown: what was picked shows as an entry elsewhere, not inside this box.
+ */
+export function Picker({ options, placeholder, onPick, autoFocus, onClose }: Props) {
+	const { search, setSearch, active, setActive, found, pick } = useSearch(options, onPick);
+	const list = useId();
+	const onKey = keyHandler({
+		ArrowDown: () => {
+			setActive((a) => Math.min(a + 1, found.length - 1));
+		},
+		ArrowUp: () => {
+			setActive((a) => Math.max(a - 1, 0));
+		},
+		Enter: () => {
+			pick(found[active]);
+		},
+		Escape: () => onClose?.(),
+	});
+	return (
+		<div className="dd-picker">
+			<input
+				className="dd-search"
+				type="search"
+				role="combobox"
+				aria-expanded="true"
+				aria-controls={list}
+				aria-activedescendant={found[active] === undefined ? undefined : `${list}-${active}`}
+				placeholder={placeholder}
+				value={search}
+				// biome-ignore lint/a11y/noAutofocus: the person just asked to add, so the search takes focus.
+				autoFocus={autoFocus}
+				onChange={(event) => {
+					setSearch(event.target.value);
+					setActive(0);
+				}}
+				onKeyDown={onKey}
+			/>
+			<OptionList
+				id={list}
+				found={found}
+				search={search}
+				active={active}
+				onHover={setActive}
+				onPick={pick}
+			/>
+		</div>
+	);
+}

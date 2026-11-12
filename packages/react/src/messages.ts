@@ -29,6 +29,44 @@ export type Messages = {
 	firstRows: (count: number) => string;
 	/** A date-range preset: "Last 7 days", "This month", "Last 3 complete months". */
 	range: (range: RelativeRange) => string;
+	// The widget builder.
+	untitledWidget: string;
+	save: string;
+	cancel: string;
+	measure: string;
+	add: string;
+	overTime: string;
+	groupBy: string;
+	filters: string;
+	calculations: string;
+	searchFields: string;
+	pickMeasure: string;
+	pickMeasureHint: string;
+	noGroups: string;
+	noFilters: string;
+	noCalculations: string;
+	allTime: string;
+	grains: Record<"hour" | "day" | "week" | "month" | "quarter" | "year", string>;
+	kinds: Record<string, string>;
+	topValues: (n: number) => string;
+	keepTop: string;
+	rankBy: string;
+	rankMost: string;
+	rankFewest: string;
+	groupRest: string;
+	comparedWith: (period: "previous_period" | "previous_year") => string;
+	presets: Record<"share" | "bucketShare" | "change" | "difference", string>;
+	is: string;
+	isNot: string;
+	addFilter: string;
+	data: string;
+	rowCount: (n: number) => string;
+	remove: string;
+	formats: Record<"number" | "percent" | "currency" | "duration", string>;
+	name: string;
+	showsAs: string;
+	/** The grip that reorders a group. */
+	reorder: string;
 };
 
 export const ENGLISH: Messages = {
@@ -54,6 +92,55 @@ export const ENGLISH: Messages = {
 		const plural = last === 1 ? unit : `${unit}s`;
 		return `Last ${last} ${includeCurrent ? "" : "complete "}${plural}`;
 	},
+	untitledWidget: "Untitled widget",
+	save: "Save",
+	cancel: "Cancel",
+	measure: "Measure",
+	add: "+ Add",
+	overTime: "Over time",
+	groupBy: "Group by",
+	filters: "Filters",
+	calculations: "Calculations",
+	searchFields: "Search measures and fields",
+	pickMeasure: "Pick a measure to see a chart",
+	pickMeasureHint: "Counts, sums, averages: anything listed on the left.",
+	noGroups: "Nothing yet. Add a field to split it.",
+	noFilters: "Every row you can see.",
+	noCalculations: "Share, change or difference.",
+	allTime: "One total",
+	grains: {
+		hour: "hour",
+		day: "day",
+		week: "week",
+		month: "month",
+		quarter: "quarter",
+		year: "year",
+	},
+	kinds: { number: "Number", line: "Line", bar: "Bar", table: "Table" },
+	topValues: (n) => `top ${n}`,
+	keepTop: "Keep the top",
+	rankBy: "Rank by",
+	rankMost: "most",
+	rankFewest: "fewest",
+	groupRest: "Group the rest as Other",
+	comparedWith: (period) =>
+		period === "previous_year" ? "vs the same time last year" : "vs the previous period",
+	presets: {
+		share: "Share of total",
+		bucketShare: "Share of each period",
+		change: "Change vs previous period",
+		difference: "Difference",
+	},
+	is: "is",
+	isNot: "is not",
+	addFilter: "Add filter",
+	data: "Data",
+	rowCount: (n) => `${n} ${n === 1 ? "row" : "rows"}`,
+	remove: "Remove",
+	formats: { number: "Number", percent: "%", currency: "Money", duration: "Duration" },
+	name: "Name",
+	showsAs: "Shows as",
+	reorder: "Drag, or use the arrow keys, to reorder",
 };
 
 /** What formatting reads besides a cell and its column: the locale, and the words to show. */

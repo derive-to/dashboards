@@ -1,0 +1,110 @@
+import type {
+	DateRange,
+	EntryId,
+	StoredFormulaNode,
+	StoredQuery,
+	Widget,
+} from "@derive-dashboards/core";
+import { fittingTitle, type Meta, sourceIn } from "./labels";
+
+/**
+ * What the widget builder edits: a widget's kind and title and its one stored query. Every
+ * change is a plain function from state to state, so the builder's rules are tested without a
+ * browser and an agent can drive the same functions.
+ */
+export type BuilderState = {
+	title: string;
+	/** Until the person types a title, it follows what the widget shows. */
+	titleSet: boolean;
+	kind: string;
+	/** Until the person picks a kind, it follows the query: number, line, bar or table. */
+	kindSet: boolean;
+	/** Undefined until the first measure: the measure decides the source. */
+	query: StoredQuery | undefined;
+};
+
+export const LAST_30_DAYS: DateRange = { last: 30, unit: "day", includeCurrent: true };
+
+export function emptyBuilder(widget?: Widget): BuilderState {
+	const query = widget?.queries["main"];
+	if (widget === undefined || query === undefined)
+		return { title: "", titleSet: false, kind: "number", kindSet: false, query: undefined };
+	return { title: widget.title, titleSet: true, kind: widget.kind, kindSet: true, query };
+}
+
+export const lastPart = (member: string) => member.split(".").at(-1) ?? member;
+
+/** Every entry id in the query, so a new one never repeats one. */
+function ids(query: StoredQuery | undefined): Set<string> {
+	if (query === undefined) return new Set();
+	return new Set([
+		...query.measures.map((m) => m.id),
+		...(query.dimensions ?? []).map((d) => d.id),
+		...(query.calc ?? []).map((c) => c.id),
+	]);
+}
+
+/** A readable id from a name ("hours", "hours2"), unique in the query. */
+export function freshId(query: StoredQuery | undefined, name: string): EntryId {
+	const base = name.replaceAll(/[^A-Za-z0-9]+/gu, "_").replaceAll(/^_|_$/gu, "") || "entry";
+	const taken = ids(query);
+	if (!taken.has(base)) return base;
+	let n = 2;
+	while (taken.has(`${base}${n}`)) n += 1;
+	return `${base}${n}`;
+}
+
+/** Whether a formula reads an entry, on any row. */
+export const refersTo = (node: StoredFormulaNode, id: string): boolean =>
+	"ref" in node ? node.ref === id : "args" in node && node.args.some((a) => refersTo(a, id));
+
+/** The kind that fits the query, until the person picks one. */
+function fittingKind(query: StoredQuery | undefined): string {
+	if (query === undefined) return "number";
+	if (query.time?.grain !== undefined) return "line";
+	if ((query.dimensions ?? []).length === 0) return "number";
+	return (query.calc ?? []).length > 0 ? "table" : "bar";
+}
+
+/** The state with its title and kind following the query where the person has not set them. */
+function settle(meta: Meta, state: BuilderState): BuilderState {
+	return {
+		...state,
+		...(state.titleSet ? {} : { title: fittingTitle(meta, state.query) }),
+		...(state.kindSet ? {} : { kind: fittingKind(state.query) }),
+	};
+}
+
+export function withQuery(meta: Meta, state: BuilderState, query: StoredQuery): BuilderState {
+	return settle(meta, { ...state, query });
+}
+
+/** Back to no measure: the next one picks the source again. */
+export function cleared(meta: Meta, state: BuilderState): BuilderState {
+	return settle(meta, { ...state, query: undefined });
+}
+
+/** The source's first time field over the last 30 days, the usual starting range. */
+export function defaultTime(meta: Meta, name: string): StoredQuery["time"] {
+	const time = sourceIn(meta, name)?.dimensions.find((d) => d.type === "time");
+	return time === undefined ? undefined : { dimension: time.id, range: LAST_30_DAYS };
+}
+
+export function setKind(state: BuilderState, kind: string): BuilderState {
+	return { ...state, kind, kindSet: true };
+}
+
+export function setTitle(meta: Meta, state: BuilderState, title: string): BuilderState {
+	if (title.trim() === "") return settle(meta, { ...state, title, titleSet: false });
+	return { ...state, title, titleSet: true };
+}
+
+/** The widget to save, or undefined until it has a measure. */
+export function widgetOf(state: BuilderState): Widget | undefined {
+	if (state.query === undefined) return undefined;
+	return {
+		kind: state.kind,
+		title: state.title || "Untitled widget",
+		queries: { main: state.query },
+	};
+}

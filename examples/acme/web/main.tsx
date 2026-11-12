@@ -1,6 +1,13 @@
 import "@derive-dashboards/react/theme.css";
 import "./app.css";
-import { createDashboardsClient, Dashboard, DashboardsProvider } from "@derive-dashboards/react";
+import type { Widget } from "@derive-dashboards/core";
+import {
+	createDashboardsClient,
+	Dashboard,
+	DashboardsProvider,
+	WidgetBuilder,
+	WidgetPreview,
+} from "@derive-dashboards/react";
 import { RECHARTS_RENDERERS } from "@derive-dashboards/recharts";
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -57,6 +64,83 @@ function Switcher({
 	);
 }
 
+/** Widgets built here, drawn from their own queries, each with Edit. */
+function Built({ built, onEdit }: { built: readonly Widget[]; onEdit: (index: number) => void }) {
+	if (built.length === 0) return null;
+	return (
+		<section className="acme-built">
+			<h2>Your widgets</h2>
+			<p className="acme-hint">
+				Built here and kept until you reload; adding them to a dashboard comes next.
+			</p>
+			<div className="acme-built-grid">
+				{built.map((widget, index) => (
+					<div key={`${widget.title}-${String(index)}`}>
+						<WidgetPreview widget={widget} />
+						<button
+							type="button"
+							className="acme-edit"
+							onClick={() => {
+								onEdit(index);
+							}}
+						>
+							Edit
+						</button>
+					</div>
+				))}
+			</div>
+		</section>
+	);
+}
+
+/**
+ * The overview, and the widget builder on its own page. Until dashboards can be edited, a
+ * saved widget is kept here, in memory, and drawn from its own query.
+ */
+function Workspace() {
+	const [building, setBuilding] = useState<{ widget?: Widget; index?: number }>();
+	const [built, setBuilt] = useState<Widget[]>([]);
+	const save = (widget: Widget) => {
+		const at = building?.index;
+		setBuilt((all) => (at === undefined ? [...all, widget] : all.with(at, widget)));
+		setBuilding(undefined);
+	};
+	if (building !== undefined)
+		return (
+			<WidgetBuilder
+				{...(building.widget === undefined ? {} : { initial: building.widget })}
+				backLabel="Team overview"
+				saveLabel={building.index === undefined ? "Add widget" : "Save"}
+				onCancel={() => {
+					setBuilding(undefined);
+				}}
+				onSave={save}
+			/>
+		);
+	return (
+		<>
+			<div className="acme-actions">
+				<button
+					type="button"
+					onClick={() => {
+						setBuilding({});
+					}}
+				>
+					+ New widget
+				</button>
+			</div>
+			<Dashboard id="default:overview" />
+			<Built
+				built={built}
+				onEdit={(index) => {
+					const widget = built[index];
+					if (widget !== undefined) setBuilding({ widget, index });
+				}}
+			/>
+		</>
+	);
+}
+
 function App() {
 	const [people, setPeople] = useState<Person[]>([]);
 	const [person, setPerson] = useState<string | null>(null);
@@ -89,7 +173,7 @@ function App() {
 				) : (
 					<SWRConfig key={person} value={{ provider: () => new Map() }}>
 						<DashboardsProvider client={client} renderers={RECHARTS_RENDERERS} locale="en-US">
-							<Dashboard id="default:overview" />
+							<Workspace />
 						</DashboardsProvider>
 					</SWRConfig>
 				)}

@@ -1,3 +1,6 @@
+export { WidgetPreview } from "./builder/Preview";
+export { type Builder, useBuilder } from "./builder/useBuilder";
+export { WidgetBuilder, type WidgetBuilderProps } from "./builder/WidgetBuilder";
 export {
 	type ClientOptions,
 	createDashboardsClient,

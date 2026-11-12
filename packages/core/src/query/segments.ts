@@ -12,8 +12,17 @@ import type { Cell, WireQuery } from "./types";
 
 type Dimension = NonNullable<WireQuery["dimensions"]>[number];
 
-/** The values each limited dimension keeps, by its index. */
+/**
+ * Each limited dimension's values in rank order, by its index: one more than its limit when
+ * more exist, so a query can tell that the limit left something out.
+ */
 export type Kept = ReadonlyMap<number, readonly Cell[]>;
+
+/** The values a dimension keeps: its ranked values up to its limit. */
+function keptOf(query: WireQuery, index: number, ranked: readonly Cell[]): readonly Cell[] {
+	const limit = query.dimensions?.[index]?.limit;
+	return limit === undefined ? ranked : ranked.slice(0, limit);
+}
 
 /** Whether any dimension has a limit of its own. */
 export const hasSegments = (query: WireQuery): boolean =>
@@ -47,7 +56,8 @@ export function rankQuery(query: WireQuery, index: number): WireQuery {
 		...(query.filters === undefined ? {} : { filters: query.filters }),
 		...(query.calc === undefined ? {} : { calc: query.calc }),
 		order: [dimension.rankBy ?? { by: "m1", dir: "desc" }],
-		limit: dimension.limit ?? 0,
+		// One more than kept, so the answer says whether the limit left a value out.
+		limit: (dimension.limit ?? 0) + 1,
 	};
 }
 
@@ -74,9 +84,10 @@ function withFilters(query: WireQuery, extra: readonly WireFilter[]): WireFilter
 
 function keptFilters(query: WireQuery, kept: Kept, except?: number): WireFilter[] {
 	const dims = query.dimensions ?? [];
-	return [...kept].flatMap(([i, values]) => {
+	return [...kept].flatMap(([i, ranked]) => {
 		const member = dims[i]?.member;
-		return member === undefined || i === except ? [] : [keptFilter(member, values)];
+		if (member === undefined || i === except) return [];
+		return [keptFilter(member, keptOf(query, i, ranked))];
 	});
 }
 
@@ -93,14 +104,15 @@ export function keptQuery(query: WireQuery, kept: Kept): WireQuery {
 /**
  * With a dimension's `other`: the rows of every value it left out, grouped by the other
  * dimensions, which keep their own cuts. The query's own limit, Other and totals are not
- * repeated here. Undefined when no dimension keeps Other.
+ * repeated here. Undefined when no dimension keeps Other, or its limit left nothing out.
  */
 export function segmentOtherQuery(query: WireQuery, kept: Kept): WireQuery | undefined {
 	const dims = query.dimensions ?? [];
 	const index = dims.findIndex((d) => d.other === true);
 	const dimension = dims[index];
-	if (dimension === undefined) return undefined;
-	const left = keptFilter(dimension.member, kept.get(index) ?? []);
+	const ranked = kept.get(index) ?? [];
+	if (dimension === undefined || ranked.length <= (dimension.limit ?? Infinity)) return undefined;
+	const left = keptFilter(dimension.member, keptOf(query, index, ranked));
 	const filters = withFilters(query, [...keptFilters(query, kept, index), { not: left }]);
 	const { limit: _l, other: _o, total: _t, dimensions: _dims, order, ...rest } = query;
 	const ordered = (order ?? []).filter((e) => e.by !== dimension.as);

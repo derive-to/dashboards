@@ -117,6 +117,19 @@ const client = createDashboardsClient(); // the handler at /api/dashboards
 </DashboardsProvider>;
 ```
 
+People build their own widgets with the widget builder, one full page: search for a measure,
+group, filter, add a share or a change, and watch the chart redraw. It runs each preview as a
+free query under the viewer's own access, and hands the finished widget to `onSave`:
+
+```tsx
+import { WidgetBuilder } from "@derive-dashboards/react";
+
+<WidgetBuilder backLabel="Team overview" onSave={(widget) => save(widget)} onCancel={close} />;
+```
+
+`useBuilder()` is the same builder without its look, for a host that draws its own, and
+`<WidgetPreview widget={widget} />` draws a saved widget from its own query.
+
 `locale` sets how numbers and dates read. `messages` replaces any of the words the
 components show ("Other", "Total", "Loading", the date-range presets and the rest), for
 another language or house style; `ENGLISH` holds the defaults and their keys.

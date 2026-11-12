@@ -68,3 +68,35 @@ body {
 		padding: 12px 16px;
 	}
 }
+.acme-actions {
+	display: flex;
+	justify-content: flex-end;
+	margin-bottom: -8px;
+}
+.acme-actions button,
+.acme-edit {
+	font: inherit;
+	font-size: 13px;
+	padding: 6px 12px;
+	border-radius: 8px;
+	border: 1px solid var(--dd-line);
+	background: var(--dd-surface);
+	color: var(--dd-ink);
+	cursor: pointer;
+}
+.acme-edit {
+	margin-top: 6px;
+}
+.acme-built {
+	margin-top: 32px;
+}
+.acme-built h2 {
+	font-size: 16px;
+	margin: 0 0 4px;
+}
+.acme-built-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+	gap: 16px;
+	margin-top: 12px;
+}

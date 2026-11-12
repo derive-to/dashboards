@@ -1,0 +1,43 @@
+import type { MetaResponse, StoredQuery } from "@derive-dashboards/core";
+
+export type Meta = MetaResponse;
+type Source = Meta["sources"][number];
+
+/** The source a member belongs to in the viewer's meta, by name. */
+export function sourceIn(meta: Meta, name: string): Source | undefined {
+	return meta.sources.find((s) => s.name === name);
+}
+
+function memberIn(source: Source | undefined, id: string) {
+	return [...(source?.measures ?? []), ...(source?.dimensions ?? [])].find((m) => m.id === id);
+}
+
+/** "Join › Field" for a field one join away, when the viewer's meta has both. */
+function joinedLabel(meta: Meta, own: Source | undefined, name: string, field: string) {
+	const join = own?.joins.find((j) => j.name === name);
+	const target = join && memberIn(sourceIn(meta, join.source), `${join.source}.${field}`);
+	return join === undefined || target === undefined ? undefined : `${join.label} › ${target.label}`;
+}
+
+/**
+ * A member's label for a person: its own, or "Join › Field" for a field one join away. A
+ * member the viewer's meta does not have keeps its id, so nothing is hidden.
+ */
+export function labelOf(meta: Meta, member: string): string {
+	const [from = "", join = "", field] = member.split(".");
+	const own = sourceIn(meta, from);
+	if (field === undefined) return memberIn(own, member)?.label ?? member;
+	return joinedLabel(meta, own, join, field) ?? member;
+}
+
+/** A title from what the widget shows: "Tasks by assignee name", "Hours logged per week". */
+export function fittingTitle(meta: Meta, query: StoredQuery | undefined): string {
+	if (query === undefined) return "";
+	const measures = query.measures.map((m) => labelOf(meta, m.measure)).join(", ");
+	const groups = (query.dimensions ?? []).map((d) =>
+		labelOf(meta, d.member).replace(" › ", " ").toLowerCase(),
+	);
+	const by = groups.length === 0 ? "" : ` by ${groups.join(" and ")}`;
+	const grain = query.time?.grain;
+	return `${measures}${by}${grain === undefined ? "" : ` per ${grain}`}`;
+}

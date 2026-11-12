@@ -1,0 +1,203 @@
+import type { StoredQuery } from "@derive-dashboards/core";
+import { useState } from "react";
+import { useDashboards } from "../context";
+import { fieldOptions } from "./options";
+import { Picker } from "./Picker";
+import { Chip, Entry, Section, type SectionProps } from "./Sections";
+import type { Builder } from "./useBuilder";
+
+type Group = NonNullable<StoredQuery["dimensions"]>[number];
+
+/** The keys that move a group, and by how much. */
+const STEPS: Record<string, number | undefined> = { ArrowUp: -1, ArrowDown: 1 };
+
+/** How many of a group's values to keep. */
+function LimitInput({ b, group }: { b: Builder; group: Group }) {
+	const { messages } = useDashboards();
+	return (
+		<label className="dd-row">
+			{messages.keepTop}
+			<input
+				type="number"
+				min={1}
+				max={1000}
+				value={group.limit ?? ""}
+				onChange={(event) => {
+					const n = Number(event.target.value);
+					if (Number.isInteger(n) && n >= 1) b.cutGroup(group.id, { limit: n });
+				}}
+			/>
+		</label>
+	);
+}
+
+/** A group's top N, what ranks it, and whether the rest show as Other; edited in place. */
+function CutEditor({ b, group }: { b: Builder; group: Group }) {
+	const { messages } = useDashboards();
+	const measures = b.state.query?.measures ?? [];
+	const by = group.rankBy?.by ?? measures[0]?.id ?? "";
+	const dir = group.rankBy?.dir ?? "desc";
+	return (
+		<div className="dd-inline">
+			<LimitInput b={b} group={group} />
+			<div className="dd-chips">
+				{messages.rankBy}
+				{measures.map((m) => (
+					<Chip
+						key={m.id}
+						on={by === m.id}
+						label={b.labelOf(m.measure)}
+						onClick={() => {
+							b.cutGroup(group.id, { rankBy: { by: m.id, dir } });
+						}}
+					/>
+				))}
+				<Chip
+					on={dir === "desc"}
+					label={messages.rankMost}
+					onClick={() => {
+						b.cutGroup(group.id, { rankBy: { by, dir: "desc" } });
+					}}
+				/>
+				<Chip
+					on={dir === "asc"}
+					label={messages.rankFewest}
+					onClick={() => {
+						b.cutGroup(group.id, { rankBy: { by, dir: "asc" } });
+					}}
+				/>
+			</div>
+			<label className="dd-row">
+				<input
+					type="checkbox"
+					checked={group.other === true}
+					onChange={(event) => {
+						b.cutGroup(group.id, { other: event.target.checked });
+					}}
+				/>
+				{messages.groupRest}
+			</label>
+		</div>
+	);
+}
+
+type RowProps = {
+	b: Builder;
+	group: Group;
+	index: number;
+	open: boolean;
+	onOpen: () => void;
+	onDrag: () => void;
+	onDrop: () => void;
+};
+
+/** One group, with its grip: drag it, or press the arrow keys on it, to reorder. */
+function GroupRow({ b, group, index, open, onOpen, onDrag, onDrop }: RowProps) {
+	const { messages } = useDashboards();
+	const other = group.other === true ? ` · ${messages.other}` : "";
+	const detail =
+		group.limit === undefined ? undefined : `${messages.topValues(group.limit)}${other}`;
+	const grip = (
+		<button
+			type="button"
+			className="dd-grip"
+			draggable
+			aria-label={messages.reorder}
+			onDragStart={onDrag}
+			onKeyDown={(event) => {
+				const step = STEPS[event.key];
+				if (step === undefined) return;
+				event.preventDefault();
+				b.moveGroup(group.id, index + step);
+			}}
+		>
+			⋮⋮
+		</button>
+	);
+	return (
+		// biome-ignore lint/a11y/noStaticElementInteractions: a drop target for the grip's pointer drag; the grip itself moves by arrow keys.
+		<div
+			onDragOver={(event) => {
+				event.preventDefault();
+			}}
+			onDrop={onDrop}
+		>
+			<Entry
+				label={b.labelOf(group.member)}
+				detail={detail}
+				open={open}
+				onOpen={onOpen}
+				onRemove={() => {
+					b.removeGroup(group.id);
+				}}
+				grip={grip}
+			/>
+			{open ? <CutEditor b={b} group={group} /> : null}
+		</div>
+	);
+}
+
+/** The search for a field to group by. */
+function AddField({ b, onDone }: { b: Builder; onDone: () => void }) {
+	const { messages } = useDashboards();
+	return (
+		<Picker
+			options={fieldOptions(b.meta, b.state.query?.source ?? "")}
+			placeholder={messages.searchFields}
+			autoFocus
+			onPick={(id) => {
+				b.addGroup(id);
+				onDone();
+			}}
+			onClose={onDone}
+		/>
+	);
+}
+
+/** Group by: the fields that split the measure, in order; the first is the x axis. */
+export function GroupSection({ b }: SectionProps) {
+	const { messages } = useDashboards();
+	const [adding, setAdding] = useState(false);
+	const [open, setOpen] = useState<string>();
+	const [dragged, setDragged] = useState<string>();
+	const query = b.state.query;
+	if (query === undefined) return null;
+	const groups = query.dimensions ?? [];
+	return (
+		<Section
+			title={messages.groupBy}
+			onAdd={() => {
+				setAdding(true);
+			}}
+		>
+			{groups.length === 0 && !adding ? <p className="dd-muted">{messages.noGroups}</p> : null}
+			{groups.map((g, i) => (
+				<GroupRow
+					key={g.id}
+					b={b}
+					group={g}
+					index={i}
+					open={open === g.id}
+					onOpen={() => {
+						setOpen(open === g.id ? undefined : g.id);
+					}}
+					onDrag={() => {
+						setDragged(g.id);
+					}}
+					onDrop={() => {
+						if (dragged !== undefined) b.moveGroup(dragged, i);
+						setDragged(undefined);
+					}}
+				/>
+			))}
+			{adding ? (
+				<AddField
+					b={b}
+					onDone={() => {
+						setAdding(false);
+					}}
+				/>
+			) : null}
+		</Section>
+	);
+}

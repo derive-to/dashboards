@@ -1,0 +1,174 @@
+import type {
+	DateRange,
+	DimensionCut,
+	EntryId,
+	Grain,
+	Primitive,
+	StoredFilter,
+	StoredQuery,
+} from "@derive-dashboards/core";
+import {
+	type BuilderState,
+	cleared,
+	defaultTime,
+	freshId,
+	LAST_30_DAYS,
+	lastPart,
+	refersTo,
+	withQuery,
+} from "./base";
+import type { Meta } from "./labels";
+
+/** The builder's changes to measures, groups, time and filters. Calcs are in `calc.ts`. */
+
+const GROUP_LIMIT = 10;
+const sourceOf = (member: string) => member.split(".")[0] ?? member;
+
+/** Adds a measure. One from another source starts a new query on that source. */
+export function addMeasure(meta: Meta, state: BuilderState, measure: string): BuilderState {
+	const name = sourceOf(measure);
+	const current = state.query;
+	if (current === undefined || current.source !== name) {
+		const time = defaultTime(meta, name);
+		return withQuery(meta, state, {
+			kind: "aggregate",
+			source: name,
+			measures: [{ id: freshId(undefined, lastPart(measure)), measure }],
+			...(time === undefined ? {} : { time }),
+		});
+	}
+	if (current.measures.some((m) => m.measure === measure)) return state;
+	const id = freshId(current, lastPart(measure));
+	return withQuery(meta, state, { ...current, measures: [...current.measures, { id, measure }] });
+}
+
+/** Removes a measure, and every calc and ranking that read it. The last one empties the query. */
+export function removeMeasure(meta: Meta, state: BuilderState, id: EntryId): BuilderState {
+	const query = state.query;
+	if (query === undefined) return state;
+	const measures = query.measures.filter((m) => m.id !== id);
+	if (measures.length === 0) return cleared(meta, state);
+	const calc = (query.calc ?? []).filter((c) => !refersTo(c.formula, id));
+	const dimensions = (query.dimensions ?? []).map(({ rankBy, ...d }) =>
+		rankBy === undefined || rankBy.by === id ? d : { ...d, rankBy },
+	);
+	return withQuery(meta, state, { ...query, measures, dimensions, calc });
+}
+
+/**
+ * Groups by a field, keeping its top values. The first group shows the rest as Other; one
+ * field at most can, so a later one starts without.
+ */
+export function addGroup(meta: Meta, state: BuilderState, member: string): BuilderState {
+	const query = state.query;
+	if (query === undefined || (query.dimensions ?? []).some((d) => d.member === member))
+		return state;
+	const dimension = {
+		id: freshId(query, lastPart(member)),
+		member,
+		limit: GROUP_LIMIT,
+		other: !(query.dimensions ?? []).some((d) => d.other === true),
+	};
+	return withQuery(meta, state, { ...query, dimensions: [...(query.dimensions ?? []), dimension] });
+}
+
+/** Changes a group's top N, its ranking, or whether the rest show as Other: Other moves to it. */
+export function cutGroup(
+	meta: Meta,
+	state: BuilderState,
+	id: EntryId,
+	cut: DimensionCut<EntryId>,
+): BuilderState {
+	const query = state.query;
+	if (query === undefined) return state;
+	const moved = cut.other === true;
+	const dimensions = (query.dimensions ?? []).map((d) => {
+		if (d.id === id) return { ...d, ...cut };
+		return moved ? { ...d, other: false } : d;
+	});
+	return withQuery(meta, state, { ...query, dimensions });
+}
+
+export function removeGroup(meta: Meta, state: BuilderState, id: EntryId): BuilderState {
+	const query = state.query;
+	if (query === undefined) return state;
+	const dimensions = (query.dimensions ?? []).filter((d) => d.id !== id);
+	return withQuery(meta, state, { ...query, dimensions });
+}
+
+/** Moves a group to a position: the first group is the x axis, the next one splits it. */
+export function moveGroup(meta: Meta, state: BuilderState, id: EntryId, to: number): BuilderState {
+	const query = state.query;
+	const dims = [...(query?.dimensions ?? [])];
+	const from = dims.findIndex((d) => d.id === id);
+	const [moved] = from === -1 ? [] : dims.splice(from, 1);
+	if (query === undefined || moved === undefined) return state;
+	dims.splice(Math.max(0, Math.min(to, dims.length)), 0, moved);
+	return withQuery(meta, state, { ...query, dimensions: dims });
+}
+
+type Time = NonNullable<StoredQuery["time"]>;
+
+/** A change to the time part. A grain of "total" is one total; a compare of "none" drops it. */
+export type TimeChange = {
+	dimension?: string;
+	grain?: Grain | "total";
+	range?: DateRange;
+	compare?: NonNullable<Time["compare"]> | "none";
+};
+
+const grainOf = (grain: TimeChange["grain"]) =>
+	grain === undefined || grain === "total" ? {} : { grain };
+const compareOf = (compare: TimeChange["compare"]) =>
+	compare === undefined || compare === "none" ? {} : { compare };
+
+function timeOf(current: Partial<Time>, change: TimeChange): Time | undefined {
+	const dimension = change.dimension ?? current.dimension;
+	if (dimension === undefined) return undefined;
+	return {
+		dimension,
+		range: change.range ?? current.range ?? LAST_30_DAYS,
+		...grainOf(change.grain ?? current.grain),
+		...compareOf(change.compare ?? current.compare),
+	};
+}
+
+/** Changes the time part: its field, grain, range or comparison. */
+export function setTime(meta: Meta, state: BuilderState, change: TimeChange): BuilderState {
+	const query = state.query;
+	if (query === undefined) return state;
+	const time = timeOf(query.time ?? defaultTime(meta, query.source) ?? {}, change);
+	return time === undefined ? state : withQuery(meta, state, { ...query, time });
+}
+
+/** The filter's leaves under its one `all`. */
+export function filterLeaves(filter: StoredFilter | undefined): StoredFilter[] {
+	if (filter === undefined) return [];
+	return "all" in filter ? [...filter.all] : [filter];
+}
+
+/** Keeps rows whose field is (or is not) one of the values. */
+export function addFilter(
+	meta: Meta,
+	state: BuilderState,
+	filter: { member: string; values: readonly Primitive[]; negate?: boolean },
+): BuilderState {
+	const query = state.query;
+	if (query === undefined || filter.values.length === 0) return state;
+	const current = filterLeaves(query.filters);
+	const taken = new Set(current.map((f) => f.id));
+	let n = current.length + 1;
+	while (taken.has(`f${n}`)) n += 1;
+	const op = filter.negate === true ? "notIn" : "in";
+	const leaf: StoredFilter = { id: `f${n}`, member: filter.member, op, values: [...filter.values] };
+	return withQuery(meta, state, { ...query, filters: { id: "filters", all: [...current, leaf] } });
+}
+
+export function removeFilter(meta: Meta, state: BuilderState, id: string): BuilderState {
+	const query = state.query;
+	if (query === undefined) return state;
+	const rest = filterLeaves(query.filters).filter((f) => f.id !== id);
+	const { filters: _old, ...without } = query;
+	const next = rest.length === 0 ? without : { ...without, filters: { id: "filters", all: rest } };
+	return withQuery(meta, state, next);
+}

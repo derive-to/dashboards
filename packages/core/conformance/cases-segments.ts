@@ -148,4 +148,22 @@ export const SEGMENT_CASES: ConformanceCase[] = [
 			},
 		},
 	},
+	{
+		// Four priorities this week (high 3, low 2, mid 1, none 1) and a limit of 4: nothing is
+		// left out, so there is no Other row, not one of zero.
+		name: "a limit that keeps every value has no Other",
+		fixture,
+		query: q("ticket", ["ticket.count"], {
+			dimensions: [{ ...priority, limit: 4, other: true }],
+			time: thisWeek,
+		}),
+		expect: {
+			rows: [
+				["high", int(3)],
+				["low", int(2)],
+				["mid", int(1)],
+				[null, int(1)],
+			],
+		},
+	},
 ];
