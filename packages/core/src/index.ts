@@ -151,6 +151,34 @@ export type {
 	RunOptions,
 	SemanticProvider,
 } from "./types/provider";
+export type {
+	ColumnType,
+	DbSchema,
+	Dialect,
+	MeasureKind,
+	NumericKind,
+	OffsetSegment,
+	Param,
+	ParamType,
+	PlanNode,
+	QuerySource,
+	ReadSession,
+	Sql,
+} from "./types/source";
+export type {
+	Author,
+	Conflict,
+	DashboardHead,
+	DashboardStore,
+	Draft,
+	Dropped,
+	MergeResult,
+	MigrationDriver,
+	StoredMerge,
+	StoredVersion,
+	Tenant,
+	Token,
+} from "./types/store";
 export {
 	type CanFn,
 	type Channel,
