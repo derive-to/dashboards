@@ -35,7 +35,7 @@ export function compareKeys(a: Key, b: Key): number {
 }
 
 /** Groups rows by key. Keys match null-safely: two null parts are the same group. */
-export function groupRows<Row>(
+function groupRows<Row>(
 	rows: readonly Row[],
 	keyOf: (row: Row) => Key,
 ): Map<string, { key: Key; rows: Row[] }> {

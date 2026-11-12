@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { BoundFilter } from "../src/index";
-import { evaluateFilter, type RowReader } from "../src/oracle/index";
+import { evaluateFilter, type RowReader } from "../src/oracle/tree";
 
 /**
  * Laws of filter trees, checked on generated trees and rows. Each law is an equation

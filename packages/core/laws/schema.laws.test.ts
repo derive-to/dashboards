@@ -28,7 +28,6 @@ describe("the query schema", () => {
 				},
 				["time", "range", "from"],
 			],
-			[{ ...base, timezone: "Mars/Olympus" }, ["timezone"]],
 			[{ ...base, limit: -1 }, ["limit"]],
 		];
 		for (const [input, path] of refused) {

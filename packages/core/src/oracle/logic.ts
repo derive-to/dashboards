@@ -33,7 +33,7 @@ const gte: Operator = (L, v, xs) => withOperand(L, xs, 0, (x) => L.or(L.lt(x, v)
 const lte: Operator = (L, v, xs) => withOperand(L, xs, 0, (x) => L.or(L.lt(v, x), L.eq(v, x)));
 
 /** Every positive operator, defined once. */
-export const POSITIVE: { readonly [K in PositiveOp]: Operator } = {
+const POSITIVE: { readonly [K in PositiveOp]: Operator } = {
 	equals: (L, v, xs) => withOperand(L, xs, 0, (x) => L.eq(v, x)),
 	in: (L, v, xs) => xs.reduce((found, x) => L.or(found, L.eq(v, x)), L.no),
 	contains: (L, v, xs) => withOperand(L, xs, 0, (x) => L.contains(v, x)),

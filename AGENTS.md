@@ -58,6 +58,15 @@ Use the strongest tool that fits. Reach for an example test last.
 
 When you fix a bug, first add the theorem or law that would have caught it.
 
+## Audit
+
+`.agents/skills/eng-audit` grades the code out of 100, plus up to 10 bonus points for
+formal proofs. Run it on a change before pushing to main, and on the whole codebase at the
+end of each milestone; reports go in `docs/audits/`. Proofs are a bonus: the base grade asks
+that the key rules (access, filters, exact numbers, time, grouping, input) are checked by
+laws or hand-worked cases. CI enforces the facts it can: `pnpm audit:facts --check` and
+`pnpm lint:errors`.
+
 ## Commands
 
 ```bash

@@ -80,11 +80,18 @@ export function collationOf(input: OracleInput, source: string, member: string):
 	return dimension.kind === "string" ? dimension.collation : "binary";
 }
 
+function sourceOfMember(member: string): string {
+	const parsed = parseMemberId(member);
+	if (parsed === undefined)
+		throw new OracleError("MEMBER_UNKNOWN", `"${member}" is not a member id.`);
+	return parsed.source;
+}
+
 /** How filters read rows: member values, collations, and the visible child rows of a join. */
 export function readerFor(input: OracleInput): RowReader<SourceRow> {
 	return {
 		value: (row, member) => memberValue(input, row, member),
-		collation: (member) => collationOf(input, parseMemberId(member)?.source ?? "", member),
+		collation: (member) => collationOf(input, sourceOfMember(member), member),
 		children: (row, join) => joined(input, row, join).filter((child) => visible(input, child)),
 	};
 }

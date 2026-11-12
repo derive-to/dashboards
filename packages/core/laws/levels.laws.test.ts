@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { canonical, type Primitive } from "../src/index";
-import { levels } from "../src/oracle/index";
+import { levels } from "../src/oracle/levels";
 
 type Row = { team: Primitive; status: Primitive; amount: bigint; user: string };
 

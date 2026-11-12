@@ -39,6 +39,10 @@ jobs:
         run: pnpm lint:purity
       - name: Case folding matches the Unicode data
         run: pnpm lint:casefold
+      - name: Error codes doc is current
+        run: pnpm lint:errors
+      - name: Key rules keep their checks
+        run: pnpm audit:facts --check
       - name: Types
         run: pnpm typecheck
       - name: Tests, laws and proofs

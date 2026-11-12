@@ -1,4 +1,5 @@
 import { type BoundFilter, isBound } from "../query/filter";
+import type { Calendar } from "../query/types";
 import { inSpan, resolveRange } from "../time/range";
 import { isZone } from "../time/temporal";
 import { principalTenant } from "../types/viewer";
@@ -44,6 +45,21 @@ function inRange(input: OracleInput, row: SourceRow): boolean {
 	return instant !== null && inSpan(instant, span);
 }
 
+/** A calendar from the host is checked like any input: an unknown zone or month is refused. */
+function checkCalendar(calendar: Calendar): void {
+	if (!isZone(calendar.timezone)) {
+		throw new OracleError("ZONE_UNKNOWN", `"${calendar.timezone}" is not a known time zone.`);
+	}
+	const month = calendar.fiscalYearStartMonth;
+	const weekOk = ([0, 1, 6] as const).includes(calendar.weekStart);
+	if (!weekOk || !Number.isInteger(month) || month < 1 || month > 12) {
+		throw new OracleError(
+			"CALENDAR_INVALID",
+			"A calendar's week starts on day 0, 1 or 6 and its fiscal year on month 1 to 12.",
+		);
+	}
+}
+
 function checkTenant(input: OracleInput): void {
 	const values = principalTenant(input.principal);
 	const missing = input.model.tenant.keys.find((key) => (values[key] ?? "") === "");
@@ -55,9 +71,7 @@ function checkTenant(input: OracleInput): void {
 /** The fact rows a query aggregates: visible, inside every lock, passing its filters and range. */
 export function factRows(input: OracleInput): SourceRow[] {
 	checkTenant(input);
-	if (!isZone(input.calendar.timezone)) {
-		throw new OracleError("ZONE_UNKNOWN", `"${input.calendar.timezone}" is not a known time zone.`);
-	}
+	checkCalendar(input.calendar);
 	const filters = input.query.filters;
 	if (filters !== undefined && !isBound(filters)) {
 		throw new OracleError(

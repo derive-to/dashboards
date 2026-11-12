@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { parseDate, parseTextTime } from "../time/instant";
-import { isZone } from "../time/temporal";
 import type { Issue } from "../types/primitives";
 import { NEGATIVE_OPS, NULL_OPS, POSITIVE_OPS, type WireFilter } from "./filter";
 import type { FormulaNode, WireQuery } from "./types";
@@ -119,7 +118,6 @@ export const wireQuerySchema = z.strictObject({
 	other: z.boolean().exactOptional(),
 	total: z.boolean().exactOptional(),
 	fill: z.enum(["zero", "none"]).exactOptional(),
-	timezone: z.string().refine(isZone, { message: "Not a known time zone." }).exactOptional(),
 }) satisfies z.ZodType<WireQuery>;
 
 export type ParsedQuery = { ok: true; query: WireQuery } | { ok: false; issues: Issue[] };

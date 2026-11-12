@@ -7,7 +7,8 @@ import {
 	POSITIVE_OPS,
 	type Primitive,
 } from "../src/index";
-import { compare, evaluateLeaf, fold } from "../src/oracle/index";
+import { compare, evaluateLeaf } from "../src/oracle/filter";
+import { fold } from "../src/value/casefold";
 import { forAll, OPERAND_LISTS, VALUES_DOMAIN } from "./domain";
 
 /**

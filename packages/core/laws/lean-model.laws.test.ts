@@ -9,7 +9,8 @@ import {
 	type Op,
 	POSITIVE_OPS,
 } from "../src/index";
-import { evaluateFilter, evaluateLeaf, type RowReader } from "../src/oracle/index";
+import { evaluateLeaf } from "../src/oracle/filter";
+import { evaluateFilter, type RowReader } from "../src/oracle/tree";
 import { OPERAND_LISTS, VALUES_DOMAIN } from "./domain";
 
 /**

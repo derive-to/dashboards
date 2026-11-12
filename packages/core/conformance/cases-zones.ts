@@ -216,4 +216,11 @@ export const ZONE_CASES: readonly ConformanceCase[] = [
 		query: count({ time: time("at", "day", "2026-11-01T00:00:00Z", "2026-11-03T00:00:00Z") }),
 		expect: { error: "ZONE_UNKNOWN" },
 	},
+	{
+		name: "a fiscal year cannot start in month 13",
+		fixture,
+		calendar: { timezone: "UTC", weekStart: 1, fiscalYearStartMonth: 13 },
+		query: count({ time: time("at", "day", "2026-11-01", "2026-11-03") }),
+		expect: { error: "CALENDAR_INVALID" },
+	},
 ];

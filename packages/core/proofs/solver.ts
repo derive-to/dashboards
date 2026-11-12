@@ -1,5 +1,5 @@
 import { type Arith, type Bool, init } from "z3-solver";
-import type { Logic } from "../src/oracle/index";
+import type { Logic } from "../src/oracle/logic";
 
 type B = Bool;
 

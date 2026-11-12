@@ -73,7 +73,6 @@ export type WireQuery = {
 	other?: boolean;
 	total?: boolean;
 	fill?: "zero" | "none";
-	timezone?: IanaZone;
 };
 
 /** A filter whose leaves may only name dimensions that `S` can reach. */
@@ -133,7 +132,6 @@ export type StoredQuery = {
 	other?: boolean;
 	total?: boolean;
 	fill?: "zero" | "none";
-	timezone?: IanaZone;
 };
 
 export type StoredFormulaNode =

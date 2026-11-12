@@ -128,7 +128,6 @@ export function toWire(stored: StoredQuery): {
 		other: stored.other,
 		total: stored.total,
 		fill: stored.fill,
-		timezone: stored.timezone,
 	});
 	const aliasToId = Object.fromEntries([...aliases].map(([id, name]) => [name, id]));
 	return { wire, aliasToId };

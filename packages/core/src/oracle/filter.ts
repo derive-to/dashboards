@@ -27,7 +27,7 @@ export function compare(a: Primitive, b: Primitive): number | undefined {
 }
 
 /** The oracle's instance: plain JavaScript values. */
-export const VALUES: Logic<boolean, Primitive> = {
+const VALUES: Logic<boolean, Primitive> = {
 	yes: true,
 	no: false,
 	and: (a, b) => a && b,

@@ -9,7 +9,7 @@
 	},
 	"scripts": {
 		"build": "pnpm -r run build",
-		"check": "pnpm lint && pnpm lint:code && pnpm lint:purity && pnpm lint:casefold && pnpm test",
+		"check": "pnpm lint && pnpm lint:code && pnpm lint:purity && pnpm lint:casefold && pnpm lint:errors && pnpm audit:facts --check && pnpm test",
 		"lint": "biome check .",
 		"lint:fix": "biome check --write .",
 		"lint:code": "oxlint --deny-warnings .",
@@ -21,6 +21,8 @@
 		"lint:dead": "knip",
 		"lint:types-package": "pnpm -r run lint:types-package",
 		"lint:casefold": "node scripts/generate-casefold.mjs --check",
+		"audit:facts": "node scripts/audit-facts.mjs",
+		"lint:errors": "node scripts/generate-errors-doc.mjs --check",
 		"smoke": "node scripts/smoke-dist.mjs",
 		"smoke:workers": "esbuild packages/core/dist/index.mjs packages/core/dist/oracle/index.mjs packages/core/dist/query/schema.mjs --bundle --platform=neutral --conditions=workerd,worker,browser --format=esm --outdir=.cache/workers --log-level=warning",
 		"release": "changeset"
