@@ -1,8 +1,15 @@
+/* The sample's page uses the dashboard theme's variables, so it follows data-theme too. */
+:root {
+	--acme-page: #fafafa;
+}
+:root[data-theme="dark"] {
+	--acme-page: #09090b;
+}
 body {
 	margin: 0;
-	background: #fafafa;
-	font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-	color: #18181b;
+	background: var(--acme-page);
+	font-family: var(--dd-font);
+	color: var(--dd-ink);
 }
 .acme-bar {
 	display: flex;
@@ -11,8 +18,8 @@ body {
 	align-items: center;
 	justify-content: space-between;
 	padding: 12px 24px;
-	background: #fff;
-	border-bottom: 1px solid #e4e4e7;
+	background: var(--dd-surface);
+	border-bottom: 1px solid var(--dd-line);
 }
 .acme-logo {
 	font-weight: 700;
@@ -31,18 +38,19 @@ body {
 	font-size: 13px;
 	padding: 6px 12px;
 	border-radius: 8px;
-	border: 1px solid #e4e4e7;
-	background: #fff;
+	border: 1px solid var(--dd-line);
+	background: var(--dd-surface);
+	color: var(--dd-ink);
 	cursor: pointer;
 	text-align: left;
 }
 .acme-people button span {
-	color: #71717a;
+	color: var(--dd-muted);
 	font-size: 12px;
 }
 .acme-people button[aria-pressed="true"] {
-	border-color: #2563eb;
-	background: #eff6ff;
+	border-color: var(--dd-accent);
+	background: var(--dd-accent-soft);
 }
 .acme-main {
 	max-width: 1200px;
@@ -50,7 +58,7 @@ body {
 	padding: 24px;
 }
 .acme-hint {
-	color: #71717a;
+	color: var(--dd-muted);
 }
 @media (max-width: 720px) {
 	.acme-main {

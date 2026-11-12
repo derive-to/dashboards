@@ -5,5 +5,13 @@
 		"jsx": "react-jsx",
 		"lib": ["esnext", "dom", "dom.iterable"]
 	},
-	"include": ["src", "web", "test", "bench", "derive-dashboards.config.ts", "vite.config.ts", "vitest.config.ts"]
+	"include": [
+		"src",
+		"web",
+		"test",
+		"bench",
+		"derive-dashboards.config.ts",
+		"vite.config.ts",
+		"vitest.config.ts"
+	]
 }
