@@ -208,9 +208,9 @@ describe("validateModel", () => {
 	});
 
 	it("refuses shared dimensions until they are designed", () => {
-		const model = base() as Model & { dimensions?: unknown };
-		model.dimensions = {};
-		expect(codes(model as Model)).toContain("SHARED_DIMENSIONS_RESERVED");
+		const model = base();
+		(model as { dimensions?: unknown }).dimensions = {};
+		expect(codes(model)).toContain("SHARED_DIMENSIONS_RESERVED");
 	});
 });
 

@@ -46,12 +46,10 @@ describe("member ids are inferred from the model literal", () => {
 		};
 		assertType<TypedQuery<M>>(ok);
 
-		assertType<TypedQuery<M>>({
-			kind: "aggregate",
-			source: "job",
-			// @ts-expect-error a measure of another source
-			measures: [{ as: "m1", measure: "artifact.count" }],
-		});
+		type JobQuery = Extract<TypedQuery<M>, { source: "job" }>;
+		assertType<JobQuery["measures"][number]["measure"]>("job.count");
+		// @ts-expect-error a measure of another source
+		assertType<JobQuery["measures"][number]["measure"]>("artifact.count");
 		assertType<TypedQuery<M>>({
 			kind: "aggregate",
 			source: "job",

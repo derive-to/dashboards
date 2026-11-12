@@ -34,6 +34,19 @@ export type {
 export { EXPR_FUNCTIONS } from "./model/types";
 export { type LinearTerm, linearTerms, resolveDimension, validateModel } from "./model/validate";
 export {
+	type AssertionContext,
+	type BoundPolicy,
+	type BoundPolicyFilter,
+	type ComposeCtx,
+	type ComposeDelta,
+	type ComposedQuery,
+	type CompositionPolicy,
+	DEFAULT_COMPOSITION_POLICY,
+	type LockEntry,
+	type RequiredEntry,
+	type StoredLockEntry,
+} from "./query/compose";
+export {
 	type BoundFilter,
 	isBound,
 	isLeaf,
