@@ -105,6 +105,7 @@ export type {
 	TypedQuery,
 	WireQuery,
 } from "./query/types";
+export * from "./time/index";
 export type {
 	CreateDash,
 	Dash,
