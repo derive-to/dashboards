@@ -52,7 +52,7 @@ const manyTerms = Array.from({ length: 16 }, (_, i) => col(`c${i + 1}`)).reduce<
 
 /** [what is broken, how, the issue code it must produce] */
 const BROKEN: [string, (m: LooseModel) => unknown, string][] = [
-	["no tenant binding", (m) => delete m.sources.ticket.tenant, "TENANT_MISSING"],
+	["no tenant binding", (m) => delete m.sources.ticket.tenant, "TENANT_BINDING_MISSING"],
 	[
 		"a tenant key with no column",
 		(m) => Object.assign(m.tenant, { keys: ["org", "region"] }),
@@ -243,7 +243,7 @@ describe("defineModel", () => {
 		})();
 		expect(error).toBeInstanceOf(ModelError);
 		expect((error as ModelError).issues.map((i) => i.code)).toEqual(
-			expect.arrayContaining(["TENANT_MISSING", "POLICY_MISSING"]),
+			expect.arrayContaining(["TENANT_BINDING_MISSING", "POLICY_MISSING"]),
 		);
 		expect((error as ModelError).message).toContain("sources.ticket.tenant");
 	});

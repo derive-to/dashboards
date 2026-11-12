@@ -1,94 +1,115 @@
 # Error codes
 
-Every code the core raises, with the message it carries (… marks a value filled in at
-the time). Generated from the source by `scripts/generate-errors-doc.mjs`; do not edit.
+Every code the core raises and what causes it. The message a code carries names the value
+at fault. Generated from `packages/core/src/error/codes.ts` by
+`scripts/generate-errors-doc.mjs`; do not edit.
 
 ## Model checks
 
 Returned by `validateModel` and thrown by `defineModel`.
 
-| Code | Message |
+| Code | Cause |
 | --- | --- |
-| `BUCKET_EDGES` | Bucket edges must be a non-empty ascending list. |
-| `BUCKET_LABELS` | … edges make … buckets, so … labels are needed. |
-| `COLLATION_MISSING` | A string dimension must declare "binary" or "ci". |
-| `CONNECTION_MISSING` | A source needs a connection. |
-| `EXACT_EXPR_COEFFICIENT` | A whole-number factor in an exact expression must be below 2^31 in size. |
-| `EXACT_EXPR_NOT_LINEAR` | An exact measure takes a column, a sum or difference of columns, or a column times a whole number. Declare it "float" for anything else. |
-| `EXACT_EXPR_TERMS` | An exact expression may have at most … terms. |
-| `EXACT_MIN_MAX_EXPR` | An exact min or max takes one column. |
-| `EXPR_DIMENSION_NOT_TIME` | "…" is not a time dimension. |
-| `EXPR_DIMENSION_UNKNOWN` | There is no dimension named "…". |
-| `FILTER_JOIN_NOT_TO_MANY` | "…" does not reach many rows, so some and none do not apply to it. |
-| `FILTER_JOIN_UNKNOWN` | There is no join named "…". |
-| `FILTER_MEMBER_UNKNOWN` | "…" is not a dimension of "…". |
-| `JOIN_ACROSS_CONNECTIONS` | "…" and "…" are on different connections and cannot be joined. |
-| `JOIN_ON_EMPTY` | A join needs a column pair. |
-| `JOIN_TARGET_UNKNOWN` | There is no source named "…". |
-| `KEY_MISSING` | A source needs a unique key. |
-| `MEMBER_NAME_CLASH` | "…" is also a …. |
-| `MODEL_FILTER_NOT_BOUND` | A filter in the model cannot use a viewer value or a variable.<br>The where of "…" is not bound. |
-| `MODEL_VERSION` | The model version must be 1. |
-| `NAME_INVALID` | "…" is not a valid name. |
-| `NUMERIC_SCALE` | The scale must be a whole number, 0 to 38. |
-| `OPEN_POLICY_UNACKNOWLEDGED` | "…" allows every row but joins "…" (through "…"), which does not. Give "…" a policy, or set acknowledgeOpenPolicy. |
-| `PARTITION_UNKNOWN` | There is no dimension named "…". |
-| `PERCENTILE_MERGE` | A percentile cannot be merged from parts; its merge must be "none". |
-| `POLICY_COLUMN_MISSING` | A policy leaf needs a column. |
-| `POLICY_EXISTS_RESERVED` | Grant-table policies (exists) are reserved. |
-| `POLICY_MISSING` | Every source needs a row policy. Use "all" for every row. |
-| `POLICY_RULE_NAME_DUPLICATE` | Two rules are named "…". |
-| `POLICY_RULES_MISSING` | A policy needs a list of rules. |
-| `POLICY_SERVER_RULE_UNNAMED` | A rule for the server channel needs a name. |
-| `POLICY_UNKNOWN` | There is no policy named "…". |
-| `POLICY_VIEWER_OFF_USER` | This rule applies to a channel with no viewer, so it cannot use a viewer value. |
-| `RATIO_MERGE` | A ratio cannot be merged from parts; its merge must be "none". |
-| `RATIO_OF_RATIO` | A ratio's operands must be plain aggregates. |
-| `RATIO_OPERAND_UNKNOWN` | There is no measure named "…". |
-| `RECORD_COLUMN_UNKNOWN` | There is no dimension named "…". |
-| `REF_JOIN_TO_MANY` | "…" reaches many rows. |
-| `REF_JOIN_UNKNOWN` | There is no join named "…". |
-| `SHARED_DIMENSIONS_RESERVED` | Shared dimensions are reserved and cannot be declared yet. |
-| `SOURCES_EMPTY` | A model needs a source. |
-| `TABLE_MISSING` | A source needs a table. |
-| `TENANT_COLUMN_MISSING` | No column is given for the tenant key "…". |
-| `TENANT_KEY_UNKNOWN` | "…" is not a tenant key of the model. |
-| `TENANT_KEYS_DUPLICATE` | Tenant keys must be unique. |
-| `TENANT_KEYS_EMPTY` | A model needs a tenant key. |
-| `TIME_NOT_TIME` | "…" is not a time dimension. |
-| `TIME_UNKNOWN` | There is no dimension named "…".<br>"…" is not a time dimension of the fact. |
-| `VIA_CYCLE` | Sources reach each other through via in a loop: …. |
-| `VIA_EMPTY` | A via needs at least one join. |
-| `VIA_JOIN_UNKNOWN` | There is no join named "…". |
-| `VIA_NOT_TO_ONE` | "…" reaches many rows. A via needs a join to one parent. |
-| `ZONE_UNKNOWN` | "…" is not a known time zone. |
+| `BUCKET_EDGES` | Bucket edges are empty or not ascending. |
+| `BUCKET_LABELS` | A bucket dimension has a different number of labels than buckets. |
+| `COLLATION_MISSING` | A string dimension does not declare "binary" or "ci". |
+| `CONNECTION_MISSING` | A source has no connection. |
+| `EXACT_EXPR_COEFFICIENT` | A whole-number factor in an exact expression is 2^31 or more. |
+| `EXACT_EXPR_NOT_LINEAR` | An exact measure is not a linear sum of columns. |
+| `EXACT_EXPR_TERMS` | An exact expression has too many terms. |
+| `EXACT_MIN_MAX_EXPR` | An exact min or max takes more than one column. |
+| `EXPR_DIMENSION_NOT_TIME` | An expression uses a time function on a dimension that is not time. |
+| `EXPR_DIMENSION_UNKNOWN` | An expression names a dimension that does not exist. |
+| `FILTER_JOIN_NOT_TO_MANY` | A some or none filter goes through a join to one row. |
+| `FILTER_JOIN_UNKNOWN` | A filter names a join that does not exist. |
+| `FILTER_MEMBER_UNKNOWN` | A filter names a dimension the source does not have. |
+| `JOIN_ACROSS_CONNECTIONS` | A join links sources on two connections. |
+| `JOIN_ON_EMPTY` | A join has no column pair. |
+| `JOIN_TARGET_UNKNOWN` | A join targets a source that does not exist. |
+| `KEY_MISSING` | A source has no unique key. |
+| `MEMBER_NAME_CLASH` | Two members of a source share a name. |
+| `MODEL_FILTER_NOT_BOUND` | A filter in the model uses a viewer value or a variable. |
+| `MODEL_VERSION` | The model version is not 1. |
+| `NAME_INVALID` | A name is not a letter followed by letters, digits or underscores. |
+| `NUMERIC_SCALE` | An exact number's scale is not a whole number from 0 to 38. |
+| `OPEN_POLICY_UNACKNOWLEDGED` | A source that allows every row joins a guarded one without acknowledgeOpenPolicy. |
+| `PARTITION_UNKNOWN` | A partition names a dimension that does not exist. |
+| `PERCENTILE_MERGE` | A percentile has a merge other than "none". |
+| `POLICY_COLUMN_MISSING` | A policy leaf has no column. |
+| `POLICY_EXISTS_RESERVED` | A policy uses a grant table (exists), which is reserved. |
+| `POLICY_MISSING` | A source has no row policy. |
+| `POLICY_RULE_NAME_DUPLICATE` | Two rules of a policy share a name. |
+| `POLICY_RULES_MISSING` | A policy has no list of rules. |
+| `POLICY_SERVER_RULE_UNNAMED` | A rule for the server channel has no name. |
+| `POLICY_UNKNOWN` | A source names a policy that does not exist. |
+| `POLICY_VIEWER_OFF_USER` | A rule for a channel with no viewer uses a viewer value. |
+| `RATIO_MERGE` | A ratio has a merge other than "none". |
+| `RATIO_OF_RATIO` | A ratio's operand is itself a ratio. |
+| `RATIO_OPERAND_UNKNOWN` | A ratio names a measure that does not exist. |
+| `RECORD_COLUMN_UNKNOWN` | A record column names a dimension that does not exist. |
+| `REF_JOIN_TO_MANY` | A dimension reference goes through a join to many rows. |
+| `REF_JOIN_UNKNOWN` | A dimension reference names a join that does not exist. |
+| `SHARED_DIMENSIONS_RESERVED` | The model declares shared dimensions, which are reserved. |
+| `SOURCES_EMPTY` | The model has no source. |
+| `TABLE_MISSING` | A source has no table. |
+| `TENANT_BINDING_MISSING` | A source does not say how it is tied to a tenant. |
+| `TENANT_COLUMN_MISSING` | A source gives no column for one of the tenant keys. |
+| `TENANT_KEY_UNKNOWN` | A source binds a tenant key the model does not declare. |
+| `TENANT_KEYS_DUPLICATE` | The model lists a tenant key twice. |
+| `TENANT_KEYS_EMPTY` | The model has no tenant key. |
+| `TIME_NOT_TIME` | A source's time names a dimension that is not time. |
+| `TIME_UNKNOWN` | A source's time names a dimension that does not exist. |
+| `VIA_CYCLE` | Sources reach each other through via in a loop. |
+| `VIA_EMPTY` | A via has no join. |
+| `VIA_JOIN_UNKNOWN` | A via names a join that does not exist. |
+| `VIA_NOT_TO_ONE` | A via goes through a join to many rows. |
+| `ZONE_UNKNOWN` | A naive time column names a zone that is not in the time zone database. |
 
 ## Query refusals
 
-A query the engine refuses. The oracle refuses the same ones.
+A query the engines refuse. The oracle refuses the same ones with `OracleError`.
 
-| Code | Message |
+| Code | Cause |
 | --- | --- |
-| `CALENDAR_INVALID` | A calendar's week starts on day 0, 1 or 6 and its fiscal year on month 1 to 12. |
-| `FILTER_UNBOUND` | Resolve viewer values and variables before asking the oracle. |
-| `GRAIN_INVALID` | A date has no hours; use day or longer. |
-| `JOIN_UNKNOWN` | There is no join "…". |
-| `MEASURE_UNKNOWN` | There is no measure "…".<br>"…" is not a measure. |
-| `MEMBER_UNKNOWN` | "…" is not a dimension of "…".<br>"…" is not a member id. |
+| `CALENDAR_INVALID` | The week does not start on day 0, 1 or 6, or the fiscal year on month 1 to 12. |
+| `FILTER_UNBOUND` | A filter still holds a viewer value or a variable. |
+| `GRAIN_INVALID` | An hour grain was asked of a date column. |
+| `JOIN_UNKNOWN` | A filter names a join that does not exist. |
+| `LOCK_NOT_APPLICABLE` | A lock on the dashboard cannot be applied to this tile. |
+| `MEASURE_UNKNOWN` | The query names a measure that does not exist. |
+| `MEMBER_UNKNOWN` | The query names a member that does not exist. |
+| `MODEL_FILTER_NOT_BOUND` | A source's where holds a viewer value or a variable (the model check refuses it first). |
 | `RANGE_INVALID` | The date range is not valid. |
-| `SOURCE_UNKNOWN` | There is no source "…". |
+| `SOURCE_UNKNOWN` | The query names a source that does not exist. |
+| `TENANT_MISSING` | The request has no value for one of the tenant keys. |
+| `TIME_UNKNOWN` | The query's time names a dimension that is not a time dimension of the fact. |
+| `ZONE_UNKNOWN` | The request's zone is not in the time zone database. |
+
+## Dashboard edits
+
+An edit the document reducer refuses.
+
+| Code | Cause |
+| --- | --- |
+| `CONTROL_EXISTS` | A control with that id already exists. |
+| `CONTROL_UNKNOWN` | The edit names a control that does not exist. |
+| `LOCK_UNKNOWN` | The edit names a lock that does not exist. |
+| `TAB_UNKNOWN` | The edit names a tab that does not exist. |
+| `TITLE_EMPTY` | The dashboard title is empty. |
+| `WIDGET_EXISTS` | A widget with that id already exists. |
+| `WIDGET_UNKNOWN` | The edit names a widget that does not exist. |
 
 ## Runtime errors
 
-Returned to a client by the request handler.
+Returned to a client by the request handler. Plugins add their own.
 
-| Code | Message |
+| Code | Cause |
 | --- | --- |
 | `DRAFT_CLOSED` | The draft was published or discarded. Start a new edit. |
 | `DRAFT_CONFLICT` | The draft changed during publish. |
 | `DUPLICATE_COMMAND_ID` | A command id was reused with different contents. |
 | `FORBIDDEN` | You do not have access to this. |
-| `LOCK_NOT_APPLICABLE` | A lock on this dashboard cannot be applied to this tile.<br>A lock on "…" cannot be applied to "…". |
+| `LOCK_NOT_APPLICABLE` | A lock on this dashboard cannot be applied to this tile. |
 | `MERGE_STALE` | The dashboard or the draft changed since this merge was computed. |
 | `MODEL_INVALID` | The model is not valid. |
 | `NUMERIC_STORAGE` | A column declared as an exact number holds a value that is not one. |
@@ -97,6 +118,6 @@ Returned to a client by the request handler.
 | `QUERY_INVALID` | The query is not valid. |
 | `QUERY_REFERENCE` | The query refers to an entry that does not exist. |
 | `RETRYABLE` | The request could not complete. Try again. |
-| `TENANT_MISSING` | The request has no value for a tenant key.<br>Every source must say how it is tied to a tenant.<br>The request has no value for "…". |
+| `TENANT_MISSING` | The request has no value for a tenant key. |
 | `VERSION_CONFLICT` | The dashboard changed since this draft was started. |
 | `VIEWER_REQUIRED` | This query needs a signed-in viewer. |

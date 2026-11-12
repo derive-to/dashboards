@@ -90,7 +90,8 @@ helper with no law of its own.
 - **Types carry the contract.** No `any`, no unexplained cast, no non-null `!`. A
   discriminated union beats optional fields that must agree. Types are inferred from the
   source of truth where one exists.
-- **Every error code is typed and documented** in `docs/errors.md` with what causes it.
+- **Every error code is typed and documented**: it is a key of the one registry,
+  `src/error/codes.ts`, with its cause; `docs/errors.md` is generated from it.
 - **Docs match behaviour.** `docs/concepts.md`, the quick start and the behaviour inventory
   describe what the code does today. A changed rule updates them in the same change.
 - **The package works where it says it does**: publint, attw, and the smoke run in Node,

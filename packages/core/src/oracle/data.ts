@@ -1,3 +1,4 @@
+import type { QueryRefusalCode } from "../error/codes";
 import type { Model, SourceDef } from "../model/types";
 import type { LockEntry } from "../query/compose";
 import type { BoundFilter } from "../query/filter";
@@ -28,8 +29,8 @@ export type OracleInput = {
 };
 
 export class OracleError extends Error {
-	readonly code: string;
-	constructor(code: string, message: string) {
+	readonly code: QueryRefusalCode;
+	constructor(code: QueryRefusalCode, message: string) {
 		super(message);
 		this.name = "OracleError";
 		this.code = code;

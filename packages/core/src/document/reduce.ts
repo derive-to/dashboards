@@ -1,3 +1,4 @@
+import type { DocumentRefusalCode } from "../error/codes";
 import type { Issue } from "../types/primitives";
 import { canonical } from "../value/canonical";
 import type { CommandBody, Doc, Widget, WidgetId } from "./types";
@@ -5,7 +6,7 @@ import type { CommandBody, Doc, Widget, WidgetId } from "./types";
 export type Outcome = { ok: true; doc: Doc } | { ok: false; issue: Issue };
 
 const ok = (doc: Doc): Outcome => ({ ok: true, doc });
-const refuse = (code: string, message: string): Outcome => ({
+const refuse = (code: DocumentRefusalCode, message: string): Outcome => ({
 	ok: false,
 	issue: { code, message, path: [] },
 });

@@ -41,8 +41,8 @@ The bar is [the rubric](references/rubric.md). Habits to cut and the fast scan a
    Local typecheck is allowed in this repository only. If `lean/` changed, also run
    `lake build` in `lean/`, regenerate `table.txt` and confirm `git diff --exit-code lean/table.txt`.
 2. **Read the facts**: `pnpm audit:facts` prints counts of laws, conformance cases and
-   bonus proofs, the key rules and what checks them, and error codes missing from
-   `docs/errors.md`. Each is a lead, not yet a deduction.
+   bonus proofs, the key rules and what checks them, and the size of the error-code
+   registry. Each is a lead, not yet a deduction.
 3. **Run the fast scan** in [scan.md](references/scan.md) over the scope.
 4. **Walk the five categories** of the rubric against the code at `HEAD`. Search for an
    existing owner before judging reuse. Read every changed rule together with the proof,

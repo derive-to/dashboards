@@ -5,13 +5,17 @@
 //
 // Invariants:
 //   key rules   each key rule keeps the laws or cases that check it
-//   errors      every error code the core can raise is in docs/errors.md
 //   lean        no `sorry` in the Lean kernel (proofs are a bonus, but must be sound)
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import {
+	BASE_ERROR_CODES,
+	DOCUMENT_REFUSALS,
+	MODEL_ISSUES,
+	QUERY_REFUSALS,
+} from "../packages/core/src/error/codes.ts";
 
 const CORE = "packages/core";
-const ERRORS_DOC = "docs/errors.md";
 
 /** The rules a wrong answer or a leaked row would come from, and what checks each. */
 const KEY_RULES = {
@@ -62,33 +66,12 @@ function count(text, pattern) {
 	return [...text.matchAll(pattern)].length;
 }
 
-/** @param {string} a @param {string} b */
-function byText(a, b) {
-	return a.localeCompare(b);
-}
-
-const CODE_PATTERNS = [
-	/new OracleError\(\s*"([A-Z_]+)"/gu,
-	/\bissue\(\s*"([A-Z_]+)"/gu,
-	/\bwhen\([^;]*?"([A-Z][A-Z_]+)",/gu,
-	/\bcode: "([A-Z_]+)"/gu,
-	/^\t([A-Z][A-Z_]+): "/gmu,
-];
-
-/** Codes the core raises: oracle errors, model issues and error-code tables. */
-function raisedCodes() {
-	const code = readAll(files(join(CORE, "src"), (p) => p.endsWith(".ts")));
-	const found = CODE_PATTERNS.flatMap((pattern) =>
-		[...code.matchAll(pattern)].map((match) => match[1] ?? ""),
-	);
-	return [...new Set(found)].toSorted(byText);
-}
-
-/** @param {string[]} codes */
-function undocumented(codes) {
-	const doc = existsSync(ERRORS_DOC) ? read(ERRORS_DOC) : "";
-	return codes.filter((code) => !new RegExp(`\\b${code}\\b`, "u").test(doc));
-}
+/** Codes in the registry; the type checker refuses any other, and the doc is generated from it. */
+const ERROR_CODES = new Set(
+	[BASE_ERROR_CODES, DOCUMENT_REFUSALS, MODEL_ISSUES, QUERY_REFUSALS].flatMap((family) =>
+		Object.keys(family),
+	),
+);
 
 function missingChecks() {
 	return Object.entries(KEY_RULES).flatMap(([rule, checks]) =>
@@ -106,7 +89,6 @@ function facts() {
 	const laws = files(join(CORE, "laws"), (p) => p.endsWith(".test.ts"));
 	const cases = readAll(files(join(CORE, "conformance"), (p) => /cases.*\.ts$/u.test(p)));
 	const proofs = readAll(files(join(CORE, "proofs"), (p) => p.endsWith(".ts")));
-	const codes = raisedCodes();
 	return {
 		source: {
 			files: sizes.length,
@@ -126,8 +108,7 @@ function facts() {
 		},
 		keyRules: Object.keys(KEY_RULES),
 		missingChecks: missingChecks(),
-		errorCodes: codes.length,
-		undocumentedCodes: undocumented(codes),
+		errorCodes: ERROR_CODES.size,
 	};
 }
 
@@ -138,7 +119,6 @@ if (!process.argv.includes("--check")) {
 }
 const problems = [
 	...result.missingChecks.map((missing) => `key rule lost its check: ${missing}`),
-	...result.undocumentedCodes.map((code) => `${code} is raised, but ${ERRORS_DOC} omits it`),
 	...(result.bonusProofs.leanSorry > 0 ? [`lean/ has ${result.bonusProofs.leanSorry} sorry`] : []),
 ];
 if (problems.length > 0) {
@@ -146,5 +126,5 @@ if (problems.length > 0) {
 	process.exit(1);
 }
 console.log(
-	`Audit invariants hold: ${result.keyRules.length} key rules checked, ${result.errorCodes} error codes documented.`,
+	`Audit invariants hold: ${result.keyRules.length} key rules checked, ${result.errorCodes} error codes in the registry.`,
 );

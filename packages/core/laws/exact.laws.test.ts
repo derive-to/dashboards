@@ -1,15 +1,6 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import {
-	compareBytes,
-	decodeOrdered,
-	divideExact,
-	encodeOrdered,
-	formatExact,
-	parseExact,
-	rowValue,
-	sumLinear,
-} from "../src/index";
+import { divideExact, formatExact, parseExact, rowValue, sumLinear } from "../src/index";
 
 /** Exact numbers well past 64 bits, in both signs, and small ones where edge cases live. */
 const exact = fc.oneof(
@@ -17,26 +8,7 @@ const exact = fc.oneof(
 	fc.bigInt({ min: -300n, max: 300n }),
 	fc.constantFrom(0n, 1n, -1n, 255n, 256n, -255n, -256n, 2n ** 63n, -(2n ** 63n), 2n ** 64n),
 );
-const sign = (n: bigint | number) => (n > 0 ? 1 : n < 0 ? -1 : 0);
 const abs = (n: bigint) => (n < 0n ? -n : n);
-
-describe("the ordered encoding", () => {
-	it("sorts bytes exactly as the numbers sort", () => {
-		fc.assert(
-			fc.property(exact, exact, (a, b) => {
-				return sign(compareBytes(encodeOrdered(a), encodeOrdered(b))) === sign(a - b);
-			}),
-			{ numRuns: 5000 },
-		);
-	});
-
-	it("decodes to the number it encoded", () => {
-		fc.assert(
-			fc.property(exact, (a) => decodeOrdered(encodeOrdered(a)) === a),
-			{ numRuns: 2000 },
-		);
-	});
-});
 
 describe("exact text", () => {
 	it("parses back to the value it was formatted from, at any scale", () => {

@@ -1,5 +1,14 @@
 export * from "./document/index";
-export { BASE_ERROR_CODES, defineErrorCodes, type RawError } from "./error/codes";
+export {
+	BASE_ERROR_CODES,
+	type DocumentRefusalCode,
+	defineErrorCodes,
+	type IssueCode,
+	type ModelIssueCode,
+	type QueryRefusalCode,
+	type RawError,
+	type RuntimeErrorCode,
+} from "./error/codes";
 export * from "./exact/index";
 export {
 	type DimensionId,

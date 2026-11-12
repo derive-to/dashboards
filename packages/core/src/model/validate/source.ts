@@ -50,7 +50,9 @@ function joinIssues(model: Model, name: string, source: SourceDef, path: Path): 
 function tenantIssues(model: Model, source: SourceDef, path: Path): Issue[] {
 	const tenant = source.tenant;
 	if (tenant === undefined)
-		return [issue("TENANT_MISSING", path, "Every source must say how it is tied to a tenant.")];
+		return [
+			issue("TENANT_BINDING_MISSING", path, "Every source must say how it is tied to a tenant."),
+		];
 	if ("via" in tenant) return viaJoinIssues(source, tenant.via, [...path, "via"]);
 	if (!("columns" in tenant)) return [];
 	const keys = model.tenant?.keys ?? [];

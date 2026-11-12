@@ -1,3 +1,7 @@
+// The one registry of error codes. Every code the core raises is a key here, with what
+// causes it; the type checker refuses any other code, and docs/errors.md is generated from
+// this file. Keep it free of imports so the generator can load it directly.
+
 export type RawError<Code extends string = string> = { code: Code; message: string };
 
 /**
@@ -13,6 +17,96 @@ export function defineErrorCodes<const T extends Record<string, string>>(
 	return Object.fromEntries(entries) as { [K in keyof T & string]: RawError<K> };
 }
 
+/** Returned by `validateModel` and thrown by `defineModel`. */
+export const MODEL_ISSUES = {
+	BUCKET_EDGES: "Bucket edges are empty or not ascending.",
+	BUCKET_LABELS: "A bucket dimension has a different number of labels than buckets.",
+	COLLATION_MISSING: 'A string dimension does not declare "binary" or "ci".',
+	CONNECTION_MISSING: "A source has no connection.",
+	EXACT_EXPR_COEFFICIENT: "A whole-number factor in an exact expression is 2^31 or more.",
+	EXACT_EXPR_NOT_LINEAR: "An exact measure is not a linear sum of columns.",
+	EXACT_EXPR_TERMS: "An exact expression has too many terms.",
+	EXACT_MIN_MAX_EXPR: "An exact min or max takes more than one column.",
+	EXPR_DIMENSION_NOT_TIME: "An expression uses a time function on a dimension that is not time.",
+	EXPR_DIMENSION_UNKNOWN: "An expression names a dimension that does not exist.",
+	FILTER_JOIN_NOT_TO_MANY: "A some or none filter goes through a join to one row.",
+	FILTER_JOIN_UNKNOWN: "A filter names a join that does not exist.",
+	FILTER_MEMBER_UNKNOWN: "A filter names a dimension the source does not have.",
+	JOIN_ACROSS_CONNECTIONS: "A join links sources on two connections.",
+	JOIN_ON_EMPTY: "A join has no column pair.",
+	JOIN_TARGET_UNKNOWN: "A join targets a source that does not exist.",
+	KEY_MISSING: "A source has no unique key.",
+	MEMBER_NAME_CLASH: "Two members of a source share a name.",
+	MODEL_FILTER_NOT_BOUND: "A filter in the model uses a viewer value or a variable.",
+	MODEL_VERSION: "The model version is not 1.",
+	NAME_INVALID: "A name is not a letter followed by letters, digits or underscores.",
+	NUMERIC_SCALE: "An exact number's scale is not a whole number from 0 to 38.",
+	OPEN_POLICY_UNACKNOWLEDGED:
+		"A source that allows every row joins a guarded one without acknowledgeOpenPolicy.",
+	PARTITION_UNKNOWN: "A partition names a dimension that does not exist.",
+	PERCENTILE_MERGE: 'A percentile has a merge other than "none".',
+	POLICY_COLUMN_MISSING: "A policy leaf has no column.",
+	POLICY_EXISTS_RESERVED: "A policy uses a grant table (exists), which is reserved.",
+	POLICY_MISSING: "A source has no row policy.",
+	POLICY_RULE_NAME_DUPLICATE: "Two rules of a policy share a name.",
+	POLICY_RULES_MISSING: "A policy has no list of rules.",
+	POLICY_SERVER_RULE_UNNAMED: "A rule for the server channel has no name.",
+	POLICY_UNKNOWN: "A source names a policy that does not exist.",
+	POLICY_VIEWER_OFF_USER: "A rule for a channel with no viewer uses a viewer value.",
+	RATIO_MERGE: 'A ratio has a merge other than "none".',
+	RATIO_OF_RATIO: "A ratio's operand is itself a ratio.",
+	RATIO_OPERAND_UNKNOWN: "A ratio names a measure that does not exist.",
+	RECORD_COLUMN_UNKNOWN: "A record column names a dimension that does not exist.",
+	REF_JOIN_TO_MANY: "A dimension reference goes through a join to many rows.",
+	REF_JOIN_UNKNOWN: "A dimension reference names a join that does not exist.",
+	SHARED_DIMENSIONS_RESERVED: "The model declares shared dimensions, which are reserved.",
+	SOURCES_EMPTY: "The model has no source.",
+	TABLE_MISSING: "A source has no table.",
+	TENANT_BINDING_MISSING: "A source does not say how it is tied to a tenant.",
+	TENANT_COLUMN_MISSING: "A source gives no column for one of the tenant keys.",
+	TENANT_KEY_UNKNOWN: "A source binds a tenant key the model does not declare.",
+	TENANT_KEYS_DUPLICATE: "The model lists a tenant key twice.",
+	TENANT_KEYS_EMPTY: "The model has no tenant key.",
+	TIME_NOT_TIME: "A source's time names a dimension that is not time.",
+	TIME_UNKNOWN: "A source's time names a dimension that does not exist.",
+	VIA_CYCLE: "Sources reach each other through via in a loop.",
+	VIA_EMPTY: "A via has no join.",
+	VIA_JOIN_UNKNOWN: "A via names a join that does not exist.",
+	VIA_NOT_TO_ONE: "A via goes through a join to many rows.",
+	ZONE_UNKNOWN: "A naive time column names a zone that is not in the time zone database.",
+} as const;
+
+/** A query the engines refuse. The oracle refuses the same ones with `OracleError`. */
+export const QUERY_REFUSALS = {
+	CALENDAR_INVALID:
+		"The week does not start on day 0, 1 or 6, or the fiscal year on month 1 to 12.",
+	FILTER_UNBOUND: "A filter still holds a viewer value or a variable.",
+	GRAIN_INVALID: "An hour grain was asked of a date column.",
+	JOIN_UNKNOWN: "A filter names a join that does not exist.",
+	LOCK_NOT_APPLICABLE: "A lock on the dashboard cannot be applied to this tile.",
+	MEASURE_UNKNOWN: "The query names a measure that does not exist.",
+	MEMBER_UNKNOWN: "The query names a member that does not exist.",
+	MODEL_FILTER_NOT_BOUND:
+		"A source's where holds a viewer value or a variable (the model check refuses it first).",
+	RANGE_INVALID: "The date range is not valid.",
+	SOURCE_UNKNOWN: "The query names a source that does not exist.",
+	TENANT_MISSING: "The request has no value for one of the tenant keys.",
+	TIME_UNKNOWN: "The query's time names a dimension that is not a time dimension of the fact.",
+	ZONE_UNKNOWN: "The request's zone is not in the time zone database.",
+} as const;
+
+/** A dashboard edit the document reducer refuses. */
+export const DOCUMENT_REFUSALS = {
+	CONTROL_EXISTS: "A control with that id already exists.",
+	CONTROL_UNKNOWN: "The edit names a control that does not exist.",
+	LOCK_UNKNOWN: "The edit names a lock that does not exist.",
+	TAB_UNKNOWN: "The edit names a tab that does not exist.",
+	TITLE_EMPTY: "The dashboard title is empty.",
+	WIDGET_EXISTS: "A widget with that id already exists.",
+	WIDGET_UNKNOWN: "The edit names a widget that does not exist.",
+} as const;
+
+/** Returned to a client by the request handler. Plugins add their own with `defineErrorCodes`. */
 export const BASE_ERROR_CODES = defineErrorCodes({
 	MODEL_INVALID: "The model is not valid.",
 	QUERY_INVALID: "The query is not valid.",
@@ -31,3 +125,10 @@ export const BASE_ERROR_CODES = defineErrorCodes({
 	PLUGIN_REQUIRED: "This dashboard uses a plugin that is not installed on this server.",
 	RETRYABLE: "The request could not complete. Try again.",
 });
+
+export type ModelIssueCode = keyof typeof MODEL_ISSUES;
+export type QueryRefusalCode = keyof typeof QUERY_REFUSALS;
+export type DocumentRefusalCode = keyof typeof DOCUMENT_REFUSALS;
+export type RuntimeErrorCode = keyof typeof BASE_ERROR_CODES;
+/** Every code the core can put in an `Issue`. */
+export type IssueCode = ModelIssueCode | DocumentRefusalCode | "QUERY_INVALID";

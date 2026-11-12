@@ -1,3 +1,5 @@
+import type { IssueCode } from "../error/codes";
+
 export type Awaitable<T> = T | Promise<T>;
 
 /** A value a filter can compare against or a cell can hold before exact-number encoding. */
@@ -25,7 +27,7 @@ export type TenantKey = string;
 
 /** A problem found by a check. Checks return every issue they find; they do not stop at the first. */
 export type Issue = {
-	code: string;
+	code: IssueCode;
 	message: string;
 	/** Where the problem is, as a path of keys from the root of the checked value. */
 	path: readonly (string | number)[];

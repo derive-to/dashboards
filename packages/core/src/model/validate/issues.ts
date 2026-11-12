@@ -1,13 +1,19 @@
+import type { ModelIssueCode } from "../../error/codes";
 import type { Issue } from "../../types/primitives";
 
 export type Path = readonly (string | number)[];
 
-export function issue(code: string, path: Path, message: string): Issue {
+export function issue(code: ModelIssueCode, path: Path, message: string): Issue {
 	return { code, path, message };
 }
 
 /** One issue when the condition holds, none otherwise. */
-export function when(condition: boolean, code: string, path: Path, message: string): Issue[] {
+export function when(
+	condition: boolean,
+	code: ModelIssueCode,
+	path: Path,
+	message: string,
+): Issue[] {
 	return condition ? [issue(code, path, message)] : [];
 }
 
