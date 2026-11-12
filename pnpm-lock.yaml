@@ -15,6 +15,9 @@ catalogs:
     '@electric-sql/pglite':
       specifier: 0.5.11
       version: 0.5.11
+    '@faker-js/faker':
+      specifier: 10.6.0
+      version: 10.6.0
     '@types/big.js':
       specifier: ^7.0.0
       version: 7.0.0
@@ -107,6 +110,18 @@ importers:
       vitest:
         specifier: 'catalog:'
         version: 5.1.0(@types/node@24.19.2)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  examples/acme:
+    dependencies:
+      '@derive-dashboards/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@electric-sql/pglite':
+        specifier: 'catalog:'
+        version: 0.5.11
+      '@faker-js/faker':
+        specifier: 'catalog:'
+        version: 10.6.0
 
   packages/core:
     dependencies:
@@ -458,6 +473,10 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
+
+  '@faker-js/faker@10.6.0':
+    resolution: {integrity: sha512-3RQHgEtvL1Frl/d1cSreo7qhJ3Gk1OdNUai/CtZ8G+wYeRQnJih3s9xJ9/kgYekPQRdwgh0HXRPqMlzWGwivIQ==}
+    engines: {node: ^20.19.0 || ^22.13.0 || ^23.5.0 || >=24.0.0, npm: '>=10'}
 
   '@jridgewell/resolve-uri@3.1.2':
     resolution: {integrity: sha512-bRISgCIjP20/tbWSPWMEi54QVPRZExkuD9lJL+UIxUKtwVJA8wW1Trb1jMs1RFXo1CBTNZ/5hpC9QvmKWdopKw==}
@@ -2067,6 +2086,8 @@ snapshots:
 
   '@esbuild/win32-x64@0.28.2':
     optional: true
+
+  '@faker-js/faker@10.6.0': {}
 
   '@jridgewell/resolve-uri@3.1.2': {}
 

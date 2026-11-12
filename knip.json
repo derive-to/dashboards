@@ -13,6 +13,9 @@
 				"proofs/**/*.ts",
 				"conformance/**/*.ts"
 			]
+		},
+		"examples/acme": {
+			"project": ["src/**/*.ts"]
 		}
 	},
 	"rules": {

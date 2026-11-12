@@ -1,0 +1,117 @@
+import { defineModel } from "@derive-dashboards/core";
+
+/**
+ * Acme Tasks, a made-up project tool. Each workspace is a tenant. Admins see everything in
+ * their workspace; everyone else sees the projects of their own team, and the tasks in them.
+ * Invoices are for admins only.
+ */
+export const acmeModel = defineModel({
+	version: 1,
+	tenant: { keys: ["org"] },
+	policies: {
+		teamProjects: {
+			rules: [
+				{ when: { roles: ["admin"] }, allow: "all" },
+				{ allow: { column: "team", op: "equals", viewer: "attributes.team" } },
+			],
+		},
+		adminsOnly: { rules: [{ when: { roles: ["admin"] }, allow: "all" }] },
+	},
+	sources: {
+		person: {
+			table: "person",
+			in: "main",
+			key: ["id"],
+			tenant: { columns: { org: "org_id" } },
+			policy: "all",
+			measures: { count: { kind: "count", merge: "sum", label: "People" } },
+			dimensions: {
+				name: { kind: "string", column: "name", collation: "ci" },
+				team: { kind: "string", column: "team", collation: "binary" },
+			},
+		},
+		project: {
+			table: "project",
+			in: "main",
+			key: ["id"],
+			tenant: { columns: { org: "org_id" } },
+			policy: "teamProjects",
+			measures: { count: { kind: "count", merge: "sum", label: "Projects" } },
+			dimensions: {
+				name: { kind: "string", column: "name", collation: "binary" },
+				team: { kind: "string", column: "team", collation: "binary" },
+			},
+		},
+		task: {
+			table: "task",
+			in: "main",
+			key: ["id"],
+			time: "createdAt",
+			tenant: { via: "project" },
+			policy: { via: "project" },
+			joins: {
+				project: { to: "project", on: [["project_id", "id"]], relationship: "many_to_one" },
+				assignee: { to: "person", on: [["assignee_id", "id"]], relationship: "many_to_one" },
+			},
+			measures: {
+				count: { kind: "count", merge: "sum", label: "Tasks" },
+				open: {
+					kind: "count",
+					where: { member: "task.status", op: "notEquals", values: ["done"] },
+					merge: "sum",
+					label: "Open tasks",
+				},
+				hours: {
+					kind: "sum",
+					of: "hours",
+					numeric: { scale: 2, stored: "decimal" },
+					merge: "sum",
+					label: "Hours logged",
+				},
+				avgHours: {
+					kind: "avg",
+					of: "hours",
+					numeric: { scale: 2, stored: "decimal" },
+					merge: "none",
+					label: "Hours per task",
+				},
+				cycleP90: {
+					kind: "percentile",
+					of: { elapsed: { start: "createdAt", end: "closedAt" } },
+					p: 90,
+					merge: "none",
+					label: "Cycle time, 90th percentile",
+				},
+			},
+			dimensions: {
+				status: { kind: "string", column: "status", collation: "binary" },
+				priority: { kind: "string", column: "priority", collation: "binary" },
+				createdAt: { kind: "time", column: "created_at", storage: "timestamptz" },
+				closedAt: { kind: "time", column: "closed_at", storage: "timestamptz" },
+			},
+		},
+		invoice: {
+			table: "invoice",
+			in: "main",
+			key: ["id"],
+			time: "issuedOn",
+			tenant: { columns: { org: "org_id" } },
+			policy: "adminsOnly",
+			measures: {
+				count: { kind: "count", merge: "sum", label: "Invoices" },
+				revenue: {
+					kind: "sum",
+					of: "amount_cents",
+					numeric: { scale: 2, stored: "minor_units" },
+					unit: "USD",
+					merge: "sum",
+					label: "Revenue",
+				},
+			},
+			dimensions: {
+				plan: { kind: "string", column: "plan", collation: "binary" },
+				issuedOn: { kind: "time", column: "issued_on", storage: "date" },
+			},
+		},
+	},
+});

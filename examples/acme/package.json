@@ -1,0 +1,16 @@
+{
+	"name": "example-acme",
+	"private": true,
+	"version": "0.0.0",
+	"type": "module",
+	"description": "A sample host with fake data: a project tool's dashboards on the Postgres engine.",
+	"scripts": {
+		"start": "node src/main.ts",
+		"typecheck": "tsc --project tsconfig.json"
+	},
+	"dependencies": {
+		"@derive-dashboards/core": "workspace:*",
+		"@electric-sql/pglite": "catalog:",
+		"@faker-js/faker": "catalog:"
+	}
+}

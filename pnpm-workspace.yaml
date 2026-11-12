@@ -1,5 +1,6 @@
 packages:
   - packages/*
+  - examples/*
 
 catalog:
   big.js: ^7.0.1
@@ -9,6 +10,7 @@ catalog:
   zod: ^4.6.7
   kysely: 0.29.7
   '@electric-sql/pglite': 0.5.11
+  '@faker-js/faker': 10.6.0
   '@arethetypeswrong/cli': ^0.18.5
   '@changesets/cli': ^3.0.3
   esbuild: ^0.28.2
