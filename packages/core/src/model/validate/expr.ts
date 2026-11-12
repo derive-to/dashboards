@@ -61,3 +61,9 @@ export function exprIssues(source: SourceDef, expr: Expr, path: Path): Issue[] {
 	const names = "datePart" in expr ? [expr.of] : [expr.elapsed.start, expr.elapsed.end];
 	return names.flatMap((name) => timeDimensionIssues(source, name, path));
 }
+
+/** The linear terms of an exact measure's `of`: one column is the single term `1 * column`. */
+export function exprLinearTerms(of: string | Expr): LinearTerm[] {
+	if (typeof of === "string") return [{ coefficient: 1, column: of }];
+	return linearTerms(of) ?? [];
+}

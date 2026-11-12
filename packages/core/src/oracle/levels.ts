@@ -9,7 +9,7 @@ export type LevelOptions<Out> = {
 	/** Keep the top `limit` groups; the rest go to Other. No limit keeps every group. */
 	limit?: number;
 	/** Negative when `a` ranks before `b`. Ties are broken by the key. */
-	rankBy?: (a: Out, b: Out) => number;
+	rankBy?: (a: Group<Out>, b: Group<Out>) => number;
 };
 
 export type Levels<Out> = {
@@ -69,7 +69,7 @@ export function levels<Row, Out>(
 		value: aggregate(group.rows),
 	}));
 	const rankBy = options.rankBy ?? (() => 0);
-	const ranked = grouped.toSorted((a, b) => rankBy(a.value, b.value) || compareKeys(a.key, b.key));
+	const ranked = grouped.toSorted((a, b) => rankBy(a, b) || compareKeys(a.key, b.key));
 	const kept = ranked.slice(0, options.limit ?? ranked.length);
 	const keptIds = new Set(kept.map((group) => canonical(group.key)));
 	const rest = rows.filter((row) => !keptIds.has(canonical(keyOf(row))));

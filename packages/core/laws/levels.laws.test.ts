@@ -19,7 +19,8 @@ const byTeam = (r: Row) => [r.team];
 const byTeamStatus = (r: Row) => [r.team, r.status];
 const sum = (rs: readonly Row[]) => rs.reduce((total, r) => total + r.amount, 0n);
 const distinctUsers = (rs: readonly Row[]) => new Set(rs.map((r) => r.user)).size;
-const descending = (a: bigint, b: bigint) => (a > b ? -1 : a < b ? 1 : 0);
+const descending = (a: { value: bigint }, b: { value: bigint }) =>
+	a.value > b.value ? -1 : a.value < b.value ? 1 : 0;
 
 describe("levels", () => {
 	it("rows plus Other add up to the total, for an additive measure", () => {
