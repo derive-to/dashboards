@@ -1,0 +1,73 @@
+import { assertType, describe, expectTypeOf, it } from "vitest";
+import {
+	type CreateDash,
+	createDashEndpoint,
+	type DashPlugin,
+	defineErrorCodes,
+} from "../src/index";
+import { deriveModel } from "./fixtures/derive-model";
+
+declare const deriveDashboards: CreateDash;
+
+const variables = {
+	id: "variables",
+	version: "0.0.0",
+	endpoints: {
+		set: createDashEndpoint("/variables/set", {
+			method: "POST",
+			access: { kind: "signed_in" },
+			parse: (input) => input as { name: string; values: string[] },
+			handler: ({ body }) => ({ saved: body.name }),
+		}),
+	},
+	$ERROR_CODES: defineErrorCodes({ VARIABLE_UNKNOWN: "There is no variable with that name." }),
+} as const satisfies DashPlugin;
+
+const sharing = { id: "sharing", version: "0.0.0" } as const satisfies DashPlugin;
+
+const base = {
+	database: {},
+	model: deriveModel,
+	sources: { main: {} },
+	viewer: () => null,
+	access: { can: () => true },
+};
+
+describe("options and what is inferred from them", () => {
+	it("exposes a plugin's endpoints under its id, with the exact body", () => {
+		const dash = deriveDashboards({ ...base, plugins: [sharing, variables] });
+		expectTypeOf(dash.api.variables.set.path).toEqualTypeOf<"/variables/set">();
+		expectTypeOf(dash.api.variables.set.parse).returns.toEqualTypeOf<{
+			name: string;
+			values: string[];
+		}>();
+		assertType<"VARIABLE_UNKNOWN">(dash.$ERROR_CODES.VARIABLE_UNKNOWN.code);
+		assertType<"MODEL_INVALID">(dash.$ERROR_CODES.MODEL_INVALID.code);
+	});
+
+	it("has no endpoints for a plugin that is not installed", () => {
+		const dash = deriveDashboards({ ...base, plugins: [sharing] });
+		// @ts-expect-error variables() is not in the tuple
+		assertType<unknown>(dash.api.variables);
+	});
+
+	it("infers member ids from the model in the options", () => {
+		const dash = deriveDashboards({ ...base, plugins: [] });
+		assertType<typeof dash.$Infer.Member>("job.spend");
+		// @ts-expect-error not a member of the model
+		assertType<typeof dash.$Infer.Member>("job.spned");
+	});
+
+	it("does not compile when two plugins share an id", () => {
+		// @ts-expect-error two plugins with the id "sharing"
+		assertType<unknown>(deriveDashboards({ ...base, plugins: [sharing, sharing] }));
+	});
+
+	it("requires an access rule on every endpoint and a can function in the options", () => {
+		// @ts-expect-error an endpoint must declare its access
+		const open = createDashEndpoint("/x", { method: "GET", parse: (i) => i, handler: () => 1 });
+		assertType<unknown>(open);
+		// @ts-expect-error access.can is required
+		assertType<unknown>(deriveDashboards({ ...base, access: {} }));
+	});
+});

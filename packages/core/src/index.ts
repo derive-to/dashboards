@@ -105,6 +105,24 @@ export type {
 	WireQuery,
 } from "./query/types";
 export type {
+	CreateDash,
+	Dash,
+	DashOptions,
+	Handle,
+	PluginEndpoints,
+	PluginErrorCodes,
+	UniqueIds,
+} from "./types/options";
+export {
+	createDashEndpoint,
+	type DashEndpoint,
+	type DashHook,
+	type DashPlugin,
+	type DocumentSlice,
+	type EndpointAccess,
+	type EndpointContext,
+} from "./types/plugin";
+export type {
 	Awaitable,
 	Column,
 	ConnectionId,
@@ -120,6 +138,17 @@ export type {
 	TenantKey,
 	WeekStart,
 } from "./types/primitives";
+export type {
+	Catalog,
+	Explanation,
+	PageRequest,
+	QueryCtx,
+	RawLevels,
+	RawResult,
+	RecordPage,
+	RunOptions,
+	SemanticProvider,
+} from "./types/provider";
 export {
 	type CanFn,
 	type Channel,

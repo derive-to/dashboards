@@ -1,0 +1,62 @@
+import type { RawError } from "../error/codes";
+import type { ComposeCtx, ComposeDelta } from "../query/compose";
+import type { WireQuery } from "../query/types";
+import type { Awaitable } from "./primitives";
+import type { Principal, Resource, Verb } from "./viewer";
+
+/** What an endpoint requires of the caller. Every endpoint must say; there is no default. */
+export type EndpointAccess =
+	| { kind: "public" }
+	| { kind: "signed_in" }
+	| { kind: "can"; verb: Verb; resource: (body: unknown) => Resource };
+
+export type EndpointContext<Body> = { body: Body; principal: Principal | null; request: Request };
+
+export type DashEndpoint<Path extends string = string, Body = unknown, Output = unknown> = {
+	path: Path;
+	method: "GET" | "POST";
+	access: EndpointAccess;
+	/** Checks and narrows the request body. Throws on a body it does not accept. */
+	parse: (input: unknown) => Body;
+	handler: (ctx: EndpointContext<Body>) => Awaitable<Output>;
+};
+
+/**
+ * Declares an endpoint. `access` is required by type, so an endpoint with no access rule
+ * does not compile.
+ */
+export function createDashEndpoint<const Path extends string, Body, Output>(
+	path: Path,
+	options: Omit<DashEndpoint<Path, Body, Output>, "path">,
+): DashEndpoint<Path, Body, Output> {
+	return { path, ...options };
+}
+
+export type DashHook = {
+	matcher: (path: string) => boolean;
+	handler: (ctx: EndpointContext<unknown>) => Awaitable<void>;
+};
+
+/** A plugin's own slice of the dashboard document, under `ext.<key>`. */
+export type DocumentSlice = {
+	key: string;
+	version: number;
+	/** Checks and narrows the slice. Throws on a slice it does not accept. */
+	parse: (input: unknown) => unknown;
+};
+
+/**
+ * A plugin is a plain object. It can add tables, endpoints, hooks, AND filters, variable
+ * bindings and a slice of the document. It never holds a lock, a required filter or a row
+ * policy, so it cannot remove one.
+ */
+export type DashPlugin = {
+	id: string;
+	version: string;
+	endpoints?: Record<string, DashEndpoint>;
+	hooks?: { before?: readonly DashHook[]; after?: readonly DashHook[] };
+	/** May only return additions. The query it receives is read-only. */
+	compose?: (query: Readonly<WireQuery>, ctx: ComposeCtx) => ComposeDelta | undefined;
+	document?: DocumentSlice;
+	$ERROR_CODES?: Record<string, RawError>;
+};
