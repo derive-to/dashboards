@@ -1,5 +1,5 @@
 import type { Doc, Receipt, TileResult, TilesRequest } from "@derive-dashboards/core";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { Dashboard, type DashboardsClient, DashboardsProvider, formatCell } from "../src/index";
 
@@ -37,6 +37,15 @@ const doc: Doc = {
 			ops: ["equals", "in"],
 			values: ["open", "done"],
 			multi: true,
+		},
+		{
+			id: "priority",
+			label: "Priority",
+			kind: "filter",
+			member: "task.priority",
+			ops: ["equals"],
+			values: "lookup",
+			multi: false,
 		},
 	],
 	scope: { bySource: {} },
@@ -98,6 +107,20 @@ function fakeClient(calls: TilesRequest[]): DashboardsClient {
 			}
 			yield { done: true };
 		},
+		controlValues: (request) =>
+			Promise.resolve({
+				values: request.controlId === "priority" ? ["high", "low"] : [],
+				more: false,
+			}),
+		records: (request) =>
+			Promise.resolve({
+				columns: [
+					{ as: "task.status", label: "Status", type: "string" },
+					{ as: "task.createdAt", label: "Created at", type: "time" },
+				],
+				rows: [["open", "2026-11-03T10:00:00.000000Z"]],
+				...(request.offset === 0 ? { next: 1 } : {}),
+			}),
 	};
 }
 
@@ -124,6 +147,32 @@ describe("<Dashboard>", () => {
 				status: { op: "equals", values: ["done"] },
 				range: { last: 7, unit: "day", includeCurrent: true },
 			});
+	});
+});
+
+describe("filters and rows", () => {
+	it("lists a lookup control's values from the server", async () => {
+		render(
+			<DashboardsProvider client={fakeClient([])} locale="en-US">
+				<Dashboard id="default:acme" />
+			</DashboardsProvider>,
+		);
+		expect(await screen.findByRole("button", { name: "high" })).toBeTruthy();
+		expect(screen.getByRole("group", { name: "Priority" })).toBeTruthy();
+	});
+
+	it("opens the rows behind a tile, a page at a time", async () => {
+		render(
+			<DashboardsProvider client={fakeClient([])} locale="en-US">
+				<Dashboard id="default:acme" />
+			</DashboardsProvider>,
+		);
+		const [rows] = await screen.findAllByRole("button", { name: "Rows" });
+		fireEvent.click(rows as HTMLElement);
+		const dialog = await screen.findByRole("dialog", { name: "Rows behind Open tasks" });
+		expect(await within(dialog).findByText(/^Nov 3, 2026, /u)).toBeTruthy();
+		fireEvent.click(within(dialog).getByRole("button", { name: "Show more" }));
+		await expect.poll(() => within(dialog).getAllByText("open").length).toBe(2);
 	});
 });
 

@@ -33,8 +33,12 @@ describe("dashboards by reference", () => {
 			widgetId: "byStatus",
 			limit: 1,
 		});
+		const columns = [
+			{ as: "task.status", label: "Status", type: "string" },
+			{ as: "task.createdAt", label: "Created at", type: "time" },
+		];
 		expect(first.body).toEqual({
-			columns: ["task.status", "task.createdAt"],
+			columns,
 			rows: [["open", "2026-11-03T10:00:00.000000Z"]],
 			next: 1,
 		});
@@ -45,7 +49,7 @@ describe("dashboards by reference", () => {
 			offset: 1,
 		});
 		expect(second.body).toEqual({
-			columns: ["task.status", "task.createdAt"],
+			columns,
 			rows: [["done", "2026-11-02T10:00:00.000000Z"]],
 		});
 	});

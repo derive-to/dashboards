@@ -47,6 +47,10 @@ export const acmeModel = defineModel({
 			in: "main",
 			key: ["id"],
 			time: "createdAt",
+			records: {
+				order: [["createdAt", "desc"]],
+				columns: ["status", "priority", "createdAt", "closedAt"],
+			},
 			tenant: { via: "project" },
 			policy: { via: "project" },
 			joins: {

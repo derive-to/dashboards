@@ -4,6 +4,7 @@ import useSWR from "swr";
 import useSWRSubscription from "swr/subscription";
 import { useDashboards } from "./context";
 import { FilterBar } from "./FilterBar";
+import { ScopeContext } from "./scope";
 import { Tile } from "./Tile";
 
 type TileAnswers = { results: ReadonlyMap<string, TileResult>; done: boolean };
@@ -104,6 +105,7 @@ function Grid({
 				return (
 					<div key={item.widget} className="dd-cell" data-kind={widget.kind} style={place}>
 						<Tile
+							widgetId={item.widget}
 							widget={widget}
 							result={results.get(item.widget)}
 							loading={pending.has(item.widget)}
@@ -138,16 +140,18 @@ export function Dashboard({ id }: { id: string }) {
 	if (doc === undefined || tab === undefined)
 		return <div className="dd-dashboard" aria-busy="true" />;
 	return (
-		<div className="dd-dashboard">
-			<header className="dd-header">
-				<h2 className="dd-title">{doc.meta.title}</h2>
-				{doc.meta.description === undefined ? null : (
-					<p className="dd-description">{doc.meta.description}</p>
-				)}
-			</header>
-			<Tabs doc={doc} current={tab} onSelect={setTabId} />
-			<FilterBar controls={doc.controls} picks={picks} onChange={setPicks} />
-			<Grid doc={doc} tab={tab} results={results} pending={pending} />
-		</div>
+		<ScopeContext.Provider value={{ dashboardId: id, picks }}>
+			<div className="dd-dashboard">
+				<header className="dd-header">
+					<h2 className="dd-title">{doc.meta.title}</h2>
+					{doc.meta.description === undefined ? null : (
+						<p className="dd-description">{doc.meta.description}</p>
+					)}
+				</header>
+				<Tabs doc={doc} current={tab} onSelect={setTabId} />
+				<FilterBar controls={doc.controls} picks={picks} onChange={setPicks} />
+				<Grid doc={doc} tab={tab} results={results} pending={pending} />
+			</div>
+		</ScopeContext.Provider>
 	);
 }

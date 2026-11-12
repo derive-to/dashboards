@@ -1,4 +1,8 @@
 import type { Control, Picks, Primitive, RelativeRange } from "@derive-dashboards/core";
+import { useContext } from "react";
+import useSWR from "swr";
+import { useDashboards } from "./context";
+import { ScopeContext } from "./scope";
 
 const UNITS: Record<RelativeRange["unit"], string> = {
 	hour: "hour",
@@ -58,13 +62,30 @@ function selected(picks: Picks, id: string): readonly Primitive[] {
 	return typeof pick === "object" && pick !== null && "values" in pick ? pick.values : [];
 }
 
-function FilterControl({
-	control,
-	picks,
-	onChange,
-}: { control: Extract<Control, { kind: "filter" }> } & Omit<Props, "controls">) {
-	const values = control.values;
-	if (values === undefined || values === "lookup") return null;
+type FilterProps = { control: Extract<Control, { kind: "filter" }> } & Omit<Props, "controls">;
+
+const LOOKUP_LIMIT = 24;
+
+/** A control's own values, or for "lookup" the values its member has that this viewer can see. */
+function useValues(control: FilterProps["control"]): readonly Primitive[] {
+	const { client } = useDashboards();
+	const scope = useContext(ScopeContext);
+	const own = control.values;
+	const lookup =
+		typeof own === "object" || scope === null ? null : ["dd-values", scope.dashboardId, control.id];
+	const fetched = useSWR(lookup, () =>
+		client.controlValues({
+			dashboardId: scope?.dashboardId ?? "",
+			controlId: control.id,
+			limit: LOOKUP_LIMIT,
+		}),
+	);
+	return typeof own === "object" ? own : (fetched.data?.values ?? []);
+}
+
+function FilterControl({ control, picks, onChange }: FilterProps) {
+	const values = useValues(control);
+	if (values.length === 0) return null;
 	const chosen = selected(picks, control.id);
 	const toggle = (value: Primitive) => {
 		const next = chosen.includes(value)

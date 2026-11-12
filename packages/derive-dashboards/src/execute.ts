@@ -9,7 +9,9 @@ import {
 	type Principal,
 	type QuerySource,
 	type ReadSession,
+	type RecordsResponse,
 	type Result,
+	recordColumns,
 	resultColumns,
 	type ScopeCoverage,
 	type WireFilter,
@@ -212,10 +214,13 @@ function answered(x: Execution): Promise<Answered> {
 }
 
 /** A page of the rows behind a query, under the same access, filters and range as its answer. */
-export async function executeRecords(x: Execution, page: { limit: number; offset: number }) {
+export async function executeRecords(
+	x: Execution,
+	page: { limit: number; offset: number },
+): Promise<RecordsResponse> {
 	const bound = bind(x);
 	const { value } = await inSession(x, page.limit, (s, source) =>
 		runRecords(bound.input, page, s, source.dialect),
 	);
-	return value;
+	return { ...value, columns: recordColumns(x.rt.options.model, x.query.source, value.columns) };
 }

@@ -86,3 +86,19 @@ export function resultColumns(model: Model, query: WireQuery): ResultColumn[] {
 	});
 	return [...bucket, ...dimensions, ...measures, ...calcs];
 }
+
+/** The columns of a records page, by member id: each labelled and typed from the model. */
+export function recordColumns(
+	model: Model,
+	source: string,
+	ids: readonly string[],
+): ResultColumn[] {
+	return ids.map((id) => {
+		const resolved = resolveDimension(model, source, id);
+		return {
+			as: id,
+			label: memberLabel(id, resolved?.dimension.label),
+			type: dimensionType(resolved?.dimension),
+		};
+	});
+}

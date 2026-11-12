@@ -1,5 +1,5 @@
 import type { Doc } from "../document/types";
-import type { Cell, Picks, Result } from "../query/types";
+import type { Cell, Picks, Result, ResultColumn } from "../query/types";
 import type { Issue, Primitive } from "./primitives";
 
 /** The HTTP contract between the handler and its clients. */
@@ -28,8 +28,8 @@ export type DashboardResponse = { id: string; version: number; document: Doc };
 /** A page of a member's or control's values, in code-point order. */
 export type ValuesResponse = { values: Primitive[]; more: boolean };
 
-/** A page of the rows behind a tile or a query: member ids of the columns, the rows, the next offset. */
-export type RecordsResponse = { columns: readonly string[]; rows: Cell[][]; next?: number };
+/** A page of the rows behind a tile or a query: its columns (`as` is the member id), the rows, the next offset. */
+export type RecordsResponse = { columns: ResultColumn[]; rows: Cell[][]; next?: number };
 
 /** A free query's answer. */
 export type QueryAnswer = Result & { unreadable?: true };

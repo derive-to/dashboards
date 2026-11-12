@@ -2,8 +2,11 @@ import type {
 	ApiError,
 	DashboardResponse,
 	MetaResponse,
+	Picks,
+	RecordsResponse,
 	TileLine,
 	TilesRequest,
+	ValuesResponse,
 } from "@derive-dashboards/core";
 
 /** A refusal from the handler, with its code. */
@@ -23,6 +26,21 @@ export type DashboardsClient = {
 	dashboard(id: string): Promise<DashboardResponse>;
 	/** Each tile's answer as it finishes, then `{ done: true }`. Stops when `signal` aborts. */
 	tiles(request: TilesRequest, signal?: AbortSignal): AsyncIterable<TileLine>;
+	/** A filter control's values: its own list, or the values its member has under the dashboard. */
+	controlValues(request: {
+		dashboardId: string;
+		controlId: string;
+		search?: string;
+		limit?: number;
+	}): Promise<ValuesResponse>;
+	/** A page of the rows behind a tile, under the same filters as its answer. */
+	records(request: {
+		dashboardId: string;
+		widgetId: string;
+		picks?: Picks;
+		offset?: number;
+		limit?: number;
+	}): Promise<RecordsResponse>;
 };
 
 export type ClientOptions = {
@@ -95,5 +113,7 @@ export function createDashboardsClient(options: ClientOptions = {}): DashboardsC
 		meta: () => call<MetaResponse>("/meta"),
 		dashboard: (id) => call<DashboardResponse>("/dashboards/get", { dashboardId: id }),
 		tiles,
+		controlValues: (body) => call<ValuesResponse>("/dashboards/control-values", body),
+		records: (body) => call<RecordsResponse>("/dashboards/records", body),
 	};
 }

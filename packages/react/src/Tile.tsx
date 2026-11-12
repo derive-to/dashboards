@@ -1,7 +1,10 @@
 import type { TileResult, Widget } from "@derive-dashboards/core";
+import { useState } from "react";
 import { useDashboards } from "./context";
+import { RecordsPanel } from "./Records";
 
 type Props = {
+	widgetId: string;
 	widget: Widget;
 	result: TileResult | undefined;
 	loading: boolean;
@@ -49,11 +52,41 @@ function Notes({ result, controlLabels }: Props) {
 	);
 }
 
-/** One widget: its title, then its answer, a refusal, or an empty state. */
+/** Whether a tile has rows behind it to show: an answer the viewer can read. */
+const hasRows = (result: TileResult | undefined) =>
+	result !== undefined &&
+	!("error" in result) &&
+	result.unreadable !== true &&
+	result.rows.length > 0;
+
+/** One widget: its title, then its answer, a refusal, or an empty state; and the rows behind it on request. */
 export function Tile(props: Props) {
+	const [open, setOpen] = useState(false);
 	return (
 		<section className="dd-tile" aria-busy={props.loading} data-kind={props.widget.kind}>
-			<h3 className="dd-tile-title">{props.widget.title}</h3>
+			<header className="dd-tile-header">
+				<h3 className="dd-tile-title">{props.widget.title}</h3>
+				{hasRows(props.result) ? (
+					<button
+						type="button"
+						className="dd-tile-rows"
+						onClick={() => {
+							setOpen(true);
+						}}
+					>
+						Rows
+					</button>
+				) : null}
+			</header>
+			{open ? (
+				<RecordsPanel
+					widgetId={props.widgetId}
+					widget={props.widget}
+					onClose={() => {
+						setOpen(false);
+					}}
+				/>
+			) : null}
 			<div className="dd-tile-body">
 				<Body {...props} />
 			</div>

@@ -130,6 +130,61 @@
 	opacity: 0.6;
 	transition: opacity 120ms;
 }
+.dd-tile-header {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 8px;
+}
+.dd-tile-rows,
+.dd-records-header button,
+.dd-records-more {
+	font: inherit;
+	font-size: 12px;
+	color: var(--dd-muted);
+	background: none;
+	border: 1px solid var(--dd-line);
+	border-radius: 6px;
+	padding: 2px 8px;
+	cursor: pointer;
+}
+.dd-tile-rows:hover,
+.dd-records-header button:hover,
+.dd-records-more:hover {
+	color: var(--dd-ink);
+	border-color: var(--dd-muted);
+}
+.dd-records {
+	font-family: var(--dd-font);
+	color: var(--dd-ink);
+	background: var(--dd-surface);
+	border: 1px solid var(--dd-line);
+	border-radius: var(--dd-radius);
+	padding: 16px;
+	width: min(880px, calc(100vw - 32px));
+	max-height: calc(100vh - 64px);
+}
+.dd-records::backdrop {
+	background: rgb(0 0 0 / 35%);
+}
+.dd-records-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: 12px;
+}
+.dd-records-header h3 {
+	margin: 0;
+	font-size: 15px;
+	font-weight: 600;
+}
+.dd-records-scroll {
+	overflow: auto;
+	max-height: calc(100vh - 200px);
+}
+.dd-records-more {
+	margin-top: 12px;
+}
 .dd-tile-title {
 	font-size: 13px;
 	font-weight: 600;

@@ -136,7 +136,7 @@ export type {
 	TypedQuery,
 	WireQuery,
 } from "./query/types";
-export { memberLabel, resultColumns } from "./result/columns";
+export { memberLabel, recordColumns, resultColumns } from "./result/columns";
 export * from "./store/index";
 export * from "./time/index";
 export type {

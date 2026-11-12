@@ -1,0 +1,102 @@
+import type { RecordsResponse, Widget } from "@derive-dashboards/core";
+import { useEffect, useRef } from "react";
+import useSWRInfinite from "swr/infinite";
+import { useDashboards } from "./context";
+import { formatCell } from "./format";
+import { useDashboardScope } from "./scope";
+
+const PAGE = 50;
+
+type Props = { widgetId: string; widget: Widget; onClose: () => void };
+
+/** Pages of the rows behind a tile, fetched as the viewer asks for more. */
+function usePages(widgetId: string) {
+	const { client } = useDashboards();
+	const { dashboardId, picks } = useDashboardScope();
+	return useSWRInfinite<RecordsResponse>(
+		(index, previous: RecordsResponse | null) =>
+			index > 0 && previous?.next === undefined
+				? null
+				: ["dd-records", dashboardId, widgetId, picks, index * PAGE],
+		([, , , , offset]: readonly [string, string, string, unknown, number]) =>
+			client.records({ dashboardId, widgetId, picks, offset, limit: PAGE }),
+	);
+}
+
+function RowsTable({ page, rows }: { page: RecordsResponse; rows: RecordsResponse["rows"] }) {
+	const { locale } = useDashboards();
+	if (rows.length === 0) return <p className="dd-tile-state">No rows</p>;
+	return (
+		<div className="dd-records-scroll">
+			<table className="dd-table">
+				<thead>
+					<tr>
+						{page.columns.map((c) => (
+							<th key={c.as} scope="col">
+								{c.label}
+							</th>
+						))}
+					</tr>
+				</thead>
+				<tbody>
+					{rows.map((row, i) => (
+						// biome-ignore lint/suspicious/noArrayIndexKey: the server orders rows by the source's key, so a row's place is its identity.
+						<tr key={i}>
+							{row.map((cell, j) => (
+								<td key={page.columns[j]?.as ?? j}>{formatCell(cell, page.columns[j], locale)}</td>
+							))}
+						</tr>
+					))}
+				</tbody>
+			</table>
+		</div>
+	);
+}
+
+/**
+ * The rows behind a tile, in a modal dialog: the same tenant, policy, lock and filters as the
+ * tile, a page at a time. Escape or Close closes it.
+ */
+export function RecordsPanel({ widgetId, widget, onClose }: Props) {
+	const dialog = useRef<HTMLDialogElement>(null);
+	const pages = usePages(widgetId);
+	useEffect(() => {
+		dialog.current?.showModal();
+	}, []);
+	const first = pages.data?.[0];
+	const more = pages.data?.at(-1)?.next !== undefined;
+	return (
+		<dialog
+			ref={dialog}
+			className="dd-records"
+			aria-label={`Rows behind ${widget.title}`}
+			onClose={onClose}
+		>
+			<header className="dd-records-header">
+				<h3>{widget.title}</h3>
+				<button type="button" onClick={() => dialog.current?.close()}>
+					Close
+				</button>
+			</header>
+			{pages.error === undefined ? null : (
+				<p role="alert" className="dd-tile-error">
+					These rows could not be loaded.
+				</p>
+			)}
+			{first === undefined ? (
+				<p aria-busy="true">Loading</p>
+			) : (
+				<RowsTable page={first} rows={(pages.data ?? []).flatMap((p) => p.rows)} />
+			)}
+			{more ? (
+				<button
+					type="button"
+					className="dd-records-more"
+					onClick={() => void pages.setSize(pages.size + 1)}
+				>
+					Show more
+				</button>
+			) : null}
+		</dialog>
+	);
+}

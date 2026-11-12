@@ -20,15 +20,20 @@ export function plotValue(cell: Cell): number | null {
 /** A cell as text for a person, in their locale. Exact values are formatted from their digits. */
 export function formatCell(cell: Cell, column?: ResultColumn, locale?: string): string {
 	if (cell === null) return NO_VALUE;
-	if (typeof cell === "string" && column?.grain !== undefined)
-		return formatBucket(cell, column.grain, locale);
-	if (typeof cell === "string" || typeof cell === "boolean") return String(cell);
+	if (typeof cell === "string") return formatText(cell, column, locale);
+	if (typeof cell === "boolean") return String(cell);
 	const currency = currencyOf(column?.unit);
 	const style = currency === undefined ? {} : { style: "currency" as const, currency };
 	if (typeof cell === "number") {
 		return new Intl.NumberFormat(locale, { maximumFractionDigits: 2, ...style }).format(cell);
 	}
 	return exactText(cell.v, currency, locale);
+}
+
+/** A text cell: a time bucket's label, an instant, or the text itself. */
+function formatText(text: string, column: ResultColumn | undefined, locale?: string): string {
+	if (column?.grain !== undefined) return formatBucket(text, column.grain, locale);
+	return column?.type === "time" ? formatInstant(text, locale) : text;
 }
 
 /** Decimal text in the viewer's locale, exactly: Intl formats the digits, never a float. */
@@ -77,4 +82,11 @@ export function formatBucket(label: string, grain: Grain, locale?: string): stri
 	return new Intl.DateTimeFormat(locale, { ...BUCKET_FORMATS[grain], timeZone: "UTC" }).format(
 		date,
 	);
+}
+
+/** An instant (text time to the microsecond) as a date and time in the viewer's own zone. */
+export function formatInstant(text: string, locale?: string): string {
+	const date = new Date(text.replace(/(\.\d{3})\d+/u, "$1"));
+	if (Number.isNaN(date.getTime())) return text;
+	return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(date);
 }
