@@ -85,8 +85,10 @@ function fakeClient(calls: TilesRequest[]): DashboardsClient {
 					{ as: "d1", label: "Status", type: "string" },
 					{ as: "m1", label: "Tasks", type: "int" },
 				],
-				rows: [["open", { t: "int", v: "3" }]],
-				totals: [[{ t: "int", v: "3" }]],
+				rows: [
+					["open", { t: "int", v: "3" }],
+					[{ mark: "all" }, { t: "int", v: "3" }],
+				],
 				status: "complete",
 				receipt,
 			},

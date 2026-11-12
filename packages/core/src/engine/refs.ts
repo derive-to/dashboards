@@ -7,7 +7,7 @@ import { levelRows, type Pass } from "./read";
 import type { Decoded } from "./shape";
 
 /**
- * What a calc with a function reads besides a group's own row, as measure cells: every row of
+ * What a formula reads besides a group's own row, as measure cells: every row of
  * each time bucket, every row of the range, and every row of the comparison period. Each is
  * computed by the database from rows, so a share of a distinct count is of the true total.
  */

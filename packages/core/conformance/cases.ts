@@ -2,6 +2,7 @@ import { CORE_CASES } from "./cases-core";
 import { DERIVED_CASES } from "./cases-derived";
 import { FILTER_CASES } from "./cases-filters";
 import { NUMBER_CASES } from "./cases-numbers";
+import { SEGMENT_CASES } from "./cases-segments";
 import { TIME_CASES } from "./cases-time";
 
 export type { ConformanceCase } from "./helpers";
@@ -13,4 +14,5 @@ export const CASES = [
 	...FILTER_CASES,
 	...NUMBER_CASES,
 	...DERIVED_CASES,
+	...SEGMENT_CASES,
 ];

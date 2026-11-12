@@ -108,6 +108,7 @@ export {
 	type ViewerRef,
 	type WireFilter,
 } from "./query/filter";
+export { changeOf, shareOf } from "./query/formulas";
 export { type Alias, QueryReferenceError, toWire } from "./query/to-wire";
 export type {
 	CalcAlias,
@@ -121,18 +122,21 @@ export type {
 	EntryId,
 	ExplicitRange,
 	Format,
-	FormulaFn,
+	Formula,
 	FormulaNode,
 	Grain,
+	Mark,
 	MeasureAlias,
 	Picks,
 	Receipt,
 	RecordColumn,
+	RefOf,
 	RelativeRange,
 	ResolvedRange,
 	Result,
+	ResultCell,
 	ResultColumn,
-	ResultLevels,
+	ResultRows,
 	ScopeCoverage,
 	StoredFormulaNode,
 	StoredQuery,
@@ -142,6 +146,7 @@ export type {
 	WireQuery,
 } from "./query/types";
 export { memberLabel, recordColumns, resultColumns } from "./result/columns";
+export { isMark, type Levels, markedRows } from "./result/marks";
 export * from "./store/index";
 export * from "./time/index";
 export type {

@@ -59,6 +59,17 @@ const rowsOf = (person: string, widgetId: string) => tile(person, widgetId);
 const int = (v: unknown) => ({ t: "int", v: String(v) });
 const dec = (v: unknown) => ({ t: "decimal", v: String(v) });
 const TASKS = "task t JOIN project p ON p.id = t.project_id";
+const OTHER = { mark: "other" };
+
+/** part × 100 / whole, rounded half to even to six places, worked in integers. */
+function sharePercent(part: bigint, whole: bigint): string {
+	const scaled = part * 100n * 1_000_000n;
+	const [q, r] = [scaled / whole, scaled % whole];
+	const up = 2n * r > whole || (2n * r === whole && q % 2n === 1n);
+	const v = (up ? q + 1n : q).toString().padStart(7, "0");
+	return `${v.slice(0, -6)}.${v.slice(-6)}`;
+}
+const ALL = { mark: "all" };
 
 describe("Acme's dashboard equals hand-written SQL", () => {
 	it("open tasks, hours and hours per task for Ada, last 30 days", async () => {
@@ -99,11 +110,11 @@ describe("Acme's dashboard equals hand-written SQL", () => {
 			`SELECT sum(t.hours)::text, count(*) FROM ${TASKS} WHERE ${ADA} AND ${IN_RANGE}`,
 		);
 		const got = await rowsOf("ada", "byAssignee");
-		expect(got.rows).toEqual(groups.slice(0, 5).map(([name, h, n]) => [name, dec(h), int(n)]));
-		expect(got).toMatchObject({
-			other: [[dec(otherHours), int(otherCount)]],
-			totals: [[dec(totalHours), int(totalCount)]],
-		});
+		expect(got.rows).toEqual([
+			...groups.slice(0, 5).map(([name, h, n]) => [name, dec(h), int(n)]),
+			[OTHER, dec(otherHours), int(otherCount)],
+			[ALL, dec(totalHours), int(totalCount)],
+		]);
 	});
 
 	it("tasks by assignee and priority for Ada: each dimension's own top, and Other", async () => {
@@ -135,8 +146,10 @@ describe("Acme's dashboard equals hand-written SQL", () => {
 		);
 		const got = await rowsOf("ada", "workload");
 		expect(other.length).toBeGreaterThan(0);
-		expect(got.rows).toEqual(rows.map(([name, p, n]) => [name, p, int(n)]));
-		expect(got.segmentOther ?? []).toEqual(other.map(([name, n]) => [name, null, int(n)]));
+		expect(got.rows).toEqual([
+			...rows.map(([name, p, n]) => [name, p, int(n)]),
+			...other.map(([name, n]) => [name, OTHER, int(n)]),
+		]);
 	});
 
 	it("share of tasks by status for Grace: each status of all her tasks", async () => {
@@ -145,16 +158,10 @@ describe("Acme's dashboard equals hand-written SQL", () => {
 			 GROUP BY t.status ORDER BY t.status COLLATE "C"`,
 		);
 		const total = groups.reduce((sum, [, n]) => sum + BigInt(String(n)), 0n);
-		// count x 100 / total, rounded half to even to six places.
-		const share = (n: unknown) => {
-			const scaled = BigInt(String(n)) * 100n * 1_000_000n;
-			const [q, r] = [scaled / total, scaled % total];
-			const up = 2n * r > total || (2n * r === total && q % 2n === 1n);
-			const v = (up ? q + 1n : q).toString().padStart(7, "0");
-			return `${v.slice(0, -6)}.${v.slice(-6)}`;
-		};
 		const got = (await rowsOf("grace", "statusShare")).rows;
-		expect(got).toEqual(groups.map(([status, n]) => [status, int(n), dec(share(n))]));
+		expect(got).toEqual(
+			groups.map(([status, n]) => [status, int(n), dec(sharePercent(BigInt(String(n)), total))]),
+		);
 	});
 
 	it("revenue by month for Ada, last 6 months with zero fill; Grace has no access", async () => {

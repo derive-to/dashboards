@@ -1,4 +1,4 @@
-import { type Primitive, parseMemberId, type WireQuery } from "@derive-dashboards/core";
+import { isMark, type Primitive, parseMemberId, type WireQuery } from "@derive-dashboards/core";
 import { type Execution, execute } from "../execute";
 import { HttpError } from "../http";
 import { calendarOf } from "../request";
@@ -49,9 +49,11 @@ export async function memberValues(
 		query,
 		calendar: calendarOf(x.rt.options),
 	});
-	const values = answer.rows.map((row) => {
-		const cell = row[0];
-		return typeof cell === "object" && cell !== null ? cell.v : (cell ?? null);
+	// The values query has no Other or total, so no row is marked.
+	const values = answer.rows.flatMap((row) => {
+		const cell = row[0] ?? null;
+		if (cell === null || typeof cell !== "object") return [cell];
+		return isMark(cell) ? [] : [cell.v];
 	});
 	return { values: values.slice(0, limit), more: values.length > limit };
 }

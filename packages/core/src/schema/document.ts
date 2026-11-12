@@ -25,12 +25,13 @@ const storedFilter: z.ZodType<StoredFilter> = z.lazy(() =>
 
 const storedFormula: z.ZodType<StoredFormulaNode> = z.lazy(() =>
 	z.union([
-		z.looseObject({ ref: name }),
+		z.looseObject({ ref: name, of: z.enum(["total", "previous"]).exactOptional() }),
 		z.looseObject({ lit: z.number() }),
 		z.looseObject({
 			op: z.enum(["+", "-", "*", "/"]),
 			args: z.tuple([storedFormula, storedFormula]).readonly(),
 		}),
+		z.looseObject({ op: z.literal("abs"), args: z.tuple([storedFormula]).readonly() }),
 	]),
 );
 
@@ -54,6 +55,7 @@ const storedQuery = z.looseObject({
 				member: name,
 				limit: z.number().int().min(1).max(1000).exactOptional(),
 				other: z.boolean().exactOptional(),
+				rankBy: z.looseObject({ by: name, dir: z.enum(["asc", "desc"]) }).exactOptional(),
 			}),
 		)
 		.readonly()
@@ -72,7 +74,6 @@ const storedQuery = z.looseObject({
 			z.looseObject({
 				id: name,
 				formula: storedFormula,
-				fn: z.enum(["share", "change"]).exactOptional(),
 				format: z.enum(["number", "percent", "currency", "duration"]).exactOptional(),
 			}),
 		)

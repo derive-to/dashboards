@@ -32,27 +32,33 @@ export type MeasureAlias = `m${number}`;
 export type DimensionAlias = `d${number}`;
 export type CalcAlias = `c${number}`;
 
-/** A formula over a query's own measure and calc aliases. */
-export type FormulaNode =
-	| { ref: MeasureAlias | CalcAlias }
+/**
+ * The row a formula ref reads instead of the group's own: `total`, every row of its bucket (or
+ * range); `previous`, the group's row in the comparison period. A limit never changes either.
+ */
+export type RefOf = "total" | "previous";
+
+/** A formula over a query's own entries, named by `R`: aliases on the wire, editing ids stored. */
+export type Formula<R extends string> =
+	| { ref: R; of?: RefOf }
 	| { lit: number }
-	| { op: "+" | "-" | "*" | "/"; args: readonly [FormulaNode, FormulaNode] };
+	| { op: "+" | "-" | "*" | "/"; args: readonly [Formula<R>, Formula<R>] }
+	| { op: "abs"; args: readonly [Formula<R>] };
+
+/** A formula over a query's own measure and calc aliases. */
+export type FormulaNode = Formula<MeasureAlias | CalcAlias>;
 
 export type Format = "number" | "percent" | "currency" | "duration";
 
 /**
- * A function over a whole calc, read after the groups are known. `share`: the calc as a
- * percent of the same calc over every row (of its time bucket, with a grain), so a limit never
- * changes it. `change`: the percent change from the comparison period; for a calc formatted as
- * a percent, the change in points.
+ * A dimension's own top N (a chart's segments), ranked alone over the whole range by `rankBy`
+ * (default: the first measure, descending); with `other`, the rest return marked Other.
  */
-export type FormulaFn = "share" | "change";
-
-/**
- * A dimension's own top N: its values ranked alone over the whole range by the query's order,
- * the rest left out, or with `other` returned as `segmentOther`. A chart's segments.
- */
-export type DimensionCut = { limit?: number; other?: boolean };
+export type DimensionCut<R extends string = MeasureAlias | CalcAlias> = {
+	limit?: number;
+	other?: boolean;
+	rankBy?: { by: R; dir: "asc" | "desc" };
+};
 
 /**
  * The query that runs. A stored query is this plus editing ids.
@@ -79,7 +85,7 @@ export type WireQuery = {
 		compare?: "previous_period" | "previous_year";
 	};
 	filters?: WireFilter;
-	calc?: readonly { as: CalcAlias; formula: FormulaNode; fn?: FormulaFn; format?: Format }[];
+	calc?: readonly { as: CalcAlias; formula: FormulaNode; format?: Format }[];
 	/** With a limit and no order, the default is the first measure descending, then the keys. */
 	order?: readonly { by: MeasureAlias | CalcAlias | DimensionAlias; dir: "asc" | "desc" }[];
 	/** The top N groups of the non-time dimensions, ranked over the whole range. */
@@ -137,10 +143,10 @@ export type StoredQuery = {
 		filter?: StoredFilter;
 		label?: string;
 	}[];
-	dimensions?: readonly ({ id: EntryId; member: string } & DimensionCut)[];
+	dimensions?: readonly ({ id: EntryId; member: string } & DimensionCut<EntryId>)[];
 	time?: WireQuery["time"];
 	filters?: StoredFilter;
-	calc?: readonly { id: EntryId; formula: StoredFormulaNode; fn?: FormulaFn; format?: Format }[];
+	calc?: readonly { id: EntryId; formula: StoredFormulaNode; format?: Format }[];
 	order?: readonly { id: EntryId; by: EntryId; dir: "asc" | "desc" }[];
 	limit?: number;
 	other?: boolean;
@@ -148,10 +154,7 @@ export type StoredQuery = {
 	fill?: "zero" | "none";
 };
 
-export type StoredFormulaNode =
-	| { ref: EntryId }
-	| { lit: number }
-	| { op: "+" | "-" | "*" | "/"; args: readonly [StoredFormulaNode, StoredFormulaNode] };
+export type StoredFormulaNode = Formula<EntryId>;
 
 export type ControlId = string;
 
@@ -224,21 +227,24 @@ export type Receipt = {
 	warnings: readonly Issue[];
 };
 
-/** Row sets: one row per group, per time bucket and per partition value. */
-export type ResultLevels = {
-	rows: readonly (readonly Cell[])[];
-	totals?: readonly (readonly Cell[])[];
-	other?: readonly (readonly Cell[])[];
-	/**
-	 * With a dimension's `other`: the values its limit left out, as one group per remaining key,
-	 * in the rows' layout with that dimension's cell null.
-	 */
-	segmentOther?: readonly (readonly Cell[])[];
-};
+/** A dimension cell for many values: `other`, those a limit left out; `all`, every one (a total). */
+export type Mark = { mark: "other" | "all" };
 
-export type Result = ResultLevels & {
+/** A cell of a result row: a value, or in a dimension column a mark. */
+export type ResultCell = Cell | Mark;
+
+/**
+ * Every row of an answer in one layout, `[bucket?, ...dimensions, ...measures, ...calcs]`. Other
+ * and total rows mark the dimensions they fold. Groups come first in the query's order, then a
+ * dimension's Other, then the query's Other, then totals.
+ */
+export type ResultRows = readonly (readonly ResultCell[])[];
+
+export type Result = {
+	rows: ResultRows;
 	columns: readonly ResultColumn[];
-	compare?: ResultLevels & { range: ResolvedRange };
+	/** The comparison period's rows, in the same layout. */
+	compare?: { rows: ResultRows; range: ResolvedRange };
 	status: "complete" | "truncated";
 	receipt: Receipt;
 };

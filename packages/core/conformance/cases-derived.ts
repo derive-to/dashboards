@@ -1,9 +1,10 @@
-import { defineModel } from "../src/index";
+import { changeOf, defineModel, shareOf } from "../src/index";
 import type { DataRow } from "../src/oracle/index";
 import { type ConformanceCase, dec, int, q } from "./helpers";
 
 /**
- * Calcs with a function (share, change) and dimensions with a limit of their own (segments).
+ * Formulas that read the total or the comparison period, and dimensions with a limit of
+ * their own (segments).
  *
  * The current period is 2026-11-05 to 2026-11-11 (now). Its seven tickets:
  *
@@ -65,14 +66,14 @@ const rows: DataRow[] = [
 	t("p3", "blue", "low", "10.00", "11-03"),
 	t("x1", "red", "high", "99.00", "11-06"),
 ];
-const fixture = { model, data: { ticket: rows } };
+export const fixture = { model, data: { ticket: rows } };
 
-const thisWeek = {
+export const thisWeek = {
 	dimension: "ticket.createdAt",
 	range: { from: "2026-11-05T00:00:00Z", to: "2026-11-11T00:00:00Z" },
 };
-const team = { as: "d1" as const, member: "ticket.team" };
-const priority = { as: "d2" as const, member: "ticket.priority" };
+export const team = { as: "d1" as const, member: "ticket.team" };
+export const priority = { as: "d2" as const, member: "ticket.priority" };
 const previousRange = { from: "2026-10-30T00:00:00.000000Z", to: "2026-11-05T00:00:00.000000Z" };
 
 export const DERIVED_CASES: ConformanceCase[] = [
@@ -85,7 +86,7 @@ export const DERIVED_CASES: ConformanceCase[] = [
 		query: q("ticket", ["ticket.count"], {
 			dimensions: [team],
 			time: thisWeek,
-			calc: [{ as: "c1", formula: { ref: "m1" }, fn: "share" }],
+			calc: [{ as: "c1", formula: shareOf("m1") }],
 			order: [{ by: "c1", dir: "desc" }],
 			limit: 2,
 			other: true,
@@ -109,7 +110,7 @@ export const DERIVED_CASES: ConformanceCase[] = [
 		query: q("ticket", ["ticket.amount"], {
 			dimensions: [team],
 			time: { ...thisWeek, compare: "previous_period" },
-			calc: [{ as: "c1", formula: { ref: "m1" }, fn: "change" }],
+			calc: [{ as: "c1", formula: changeOf("m1") }],
 			order: [{ by: "c1", dir: "desc" }],
 		}),
 		expect: {
@@ -134,7 +135,7 @@ export const DERIVED_CASES: ConformanceCase[] = [
 		query: q("ticket", ["ticket.amount"], {
 			dimensions: [team],
 			time: { ...thisWeek, compare: "previous_period" },
-			calc: [{ as: "c1", formula: { ref: "m1" }, fn: "change" }],
+			calc: [{ as: "c1", formula: changeOf("m1") }],
 			order: [{ by: "c1", dir: "desc" }],
 			limit: 1,
 		}),
@@ -144,70 +145,34 @@ export const DERIVED_CASES: ConformanceCase[] = [
 		},
 	},
 	{
-		// A percent changes in points. Amount per ticket: now 47.00 / 7, before 24.00 / 3 = 8.
-		// 47/7 − 8 = −9/7 = −1.285714 points.
-		name: "a percent changes in points",
+		// A change in points is a formula of its own. Amount per ticket: now 47.00 / 7, before
+		// 24.00 / 3 = 8. 47/7 − 8 = −9/7 = −1.285714, rounded once.
+		name: "a change in points is a formula of its own",
 		fixture,
 		query: q("ticket", ["ticket.count", "ticket.amount"], {
 			time: { ...thisWeek, compare: "previous_period" },
 			calc: [
 				{
 					as: "c1",
-					formula: { op: "/", args: [{ ref: "m2" }, { ref: "m1" }] },
-					fn: "change",
-					format: "percent",
+					formula: {
+						op: "-",
+						args: [
+							{ op: "/", args: [{ ref: "m2" }, { ref: "m1" }] },
+							{
+								op: "/",
+								args: [
+									{ ref: "m2", of: "previous" },
+									{ ref: "m1", of: "previous" },
+								],
+							},
+						],
+					},
 				},
 			],
 		}),
 		expect: {
 			rows: [[int(7), dec("47.00"), dec("-1.285714")]],
 			compare: { rows: [[int(3), dec("24.00"), null]], range: previousRange },
-		},
-	},
-	{
-		// Teams ranked alone by count: red 3, blue 2, green 2, so the top 2 are red and blue.
-		// Priorities alone: high 3, low 2, mid 1, none 1, so the top 1 is high. The rows are
-		// red and blue tickets that are high: t1, t4. Every other priority of red and blue is
-		// Other: red t2, t3; blue t5. Green is in neither.
-		name: "segments keep each dimension's own top values, and the rest as Other",
-		fixture,
-		query: q("ticket", ["ticket.count"], {
-			dimensions: [
-				{ ...team, limit: 2 },
-				{ ...priority, limit: 1, other: true },
-			],
-			time: thisWeek,
-		}),
-		expect: {
-			rows: [
-				["blue", "high", int(1)],
-				["red", "high", int(1)],
-			],
-			segmentOther: [
-				["blue", null, int(1)],
-				["red", null, int(2)],
-			],
-		},
-	},
-	{
-		// Low counts first. Priorities: mid 1 and none 1 tie, mid's key first: the top 2 are mid
-		// and none. Teams: blue 2, green 2, red 3: the top 2 are blue and green. Rows: blue mid
-		// (t5) and green with no priority (t7). A kept null is kept.
-		name: "a segment can keep the empty value",
-		fixture,
-		query: q("ticket", ["ticket.count"], {
-			dimensions: [
-				{ ...team, limit: 2 },
-				{ ...priority, limit: 2 },
-			],
-			time: thisWeek,
-			order: [{ by: "m1", dir: "asc" }],
-		}),
-		expect: {
-			rows: [
-				["blue", "mid", int(1)],
-				["green", null, int(1)],
-			],
 		},
 	},
 	{
@@ -222,7 +187,7 @@ export const DERIVED_CASES: ConformanceCase[] = [
 				grain: "day",
 				range: { from: "2026-11-06T00:00:00Z", to: "2026-11-08T00:00:00Z" },
 			},
-			calc: [{ as: "c1", formula: { ref: "m1" }, fn: "share" }],
+			calc: [{ as: "c1", formula: shareOf("m1") }],
 		}),
 		expect: {
 			rows: [
@@ -230,6 +195,34 @@ export const DERIVED_CASES: ConformanceCase[] = [
 				["2026-11-06", "red", int(1), dec("50.000000")],
 				["2026-11-07", "red", int(1), dec("100.000000")],
 			],
+		},
+	},
+	{
+		// Count now less count before, in tickets: blue 2 − 2 = 0, red 3 − 1 = 2; green had
+		// none before, so no difference. c2 doubles c1 from its own row.
+		name: "a difference in units, and a calc of it",
+		fixture,
+		query: q("ticket", ["ticket.count"], {
+			dimensions: [team],
+			time: { ...thisWeek, compare: "previous_period" },
+			calc: [
+				{ as: "c1", formula: { op: "-", args: [{ ref: "m1" }, { ref: "m1", of: "previous" }] } },
+				{ as: "c2", formula: { op: "*", args: [{ ref: "c1" }, { lit: 2 }] } },
+			],
+		}),
+		expect: {
+			rows: [
+				["blue", int(2), int(0), int(0)],
+				["green", int(2), null, null],
+				["red", int(3), int(2), int(4)],
+			],
+			compare: {
+				rows: [
+					["blue", int(2), null, null],
+					["red", int(1), null, null],
+				],
+				range: previousRange,
+			},
 		},
 	},
 ];

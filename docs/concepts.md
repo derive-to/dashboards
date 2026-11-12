@@ -255,22 +255,32 @@ operands after every group is read. Past the row cap (`query.maxRows`, default 5
 answer is `truncated` with a `ROW_CAP` warning: cut in rank order when the database ranked,
 and empty when ranking needed every group, so a cut never shows the wrong top.
 
-A calc can wrap its formula in a function. `fn: "share"` is the formula as a percent (0 to
-100) of the same formula over every row: of the whole range when ranking, and of its own
-time bucket with a grain. It never depends on the limit: a top 3 still shows each group's
-share of all of them. `fn: "change"` is the percent change from the comparison period
-(`time.compare`, over the whole range, no grain); for a calc formatted as a percent it is the
-change in points. A group with no rows in that period has no change. Both are read from rows
-the database totals, so a share of a distinct count is of the true distinct total, and both
-rank every group before the limit, so "top 10 by growth" is right. No other calc may read a
-calc with a function.
+A formula reference can read another row than the group's own. `{ ref: "m1", of: "total" }`
+is m1 over every row: of the whole range, or of the group's time bucket with a grain. It
+never depends on the limit, so a top 3 still shows each group's share of all of them.
+`{ ref: "m1", of: "previous" }` is the group's m1 in the comparison period (`time.compare`,
+over the whole range, no grain); a group with no rows there reads null. These rows are
+totalled by the database, so a share of a distinct count is of the true distinct total, and
+every group is valued before the limit, so "top 10 by growth" is right. Only measures and calcs
+of a row's own values have a total or previous value. Share and change are not special to
+the engine: `shareOf` and `changeOf` write them as ordinary formulas (`ref / total × 100`
+and `(ref − previous) / |previous| × 100`), and a change in points, a difference in units or
+a share of the whole range under a grain are formulas too.
 
 A dimension can have a limit of its own (`dimensions[i].limit`): a chart's segments. Its
-values are ranked alone over the whole range by the query's order, and the query keeps only
-those. With `other: true` (on one dimension at most) the values it left out come back as
-`segmentOther`: one row per group of the other dimensions, in the rows' layout with that
-dimension's cell null. Both are defined as plain queries (`query/segments.ts`), so every
-engine and the oracle answer them the same way, exactly, for every kind of measure.
+values are ranked alone over the whole range by its `rankBy` (default: the first measure,
+descending), apart from the rows' order, and the query keeps only those. With `other: true`
+(on one dimension at most) the values it left out come back as one more row per group of the
+other dimensions. Both are defined as plain queries (`query/segments.ts`), so every engine
+and the oracle answer them the same way, exactly, for every kind of measure.
+
+An answer is one list of rows in one layout, `[bucket?, ...dimensions, ...values]`. A row
+that stands for many values of a dimension says so in that cell with a mark, never a null
+(a null is a real empty value): `{ mark: "other" }` for the values a limit left out, and
+`{ mark: "all" }` for every value, which makes the row a total. Groups come first in the
+query's order, then a dimension's Other, then the query's Other, then totals. A chart or table
+reads one list and draws a mark as "Other" or "Total"; `compare` holds the comparison
+period's rows in the same layout.
 
 Every answer carries a receipt: the sources read, the resolved range and calendar, the
 filters that decided it, the consistency of its read, how long it took, and a hash of the

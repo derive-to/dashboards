@@ -4,7 +4,8 @@ description: >
   Grade Derive Dashboards' engineering out of 100, plus up to 10 bonus points for formal
   proofs, and fix it until it is rock solid: key rules checked (laws, hand-worked cases),
   untangled (one owner per rule), safe by construction (access only narrows, refuse rather
-  than guess), standard libraries over hand-rolled code, and a legible public contract. Use for "eng audit",
+  than guess), standard libraries over hand-rolled code, and a legible public contract,
+  with a generality review that keeps it a general-purpose system any app can plug into. Use for "eng audit",
   "grade the codebase", "grade this change", "is this rock solid", or before pushing to main
   or cutting a release.
 metadata:
@@ -18,7 +19,9 @@ worst bug it can have, and agents write most of its code. The audit keeps both f
 happening: read the bar, gather evidence, grade, fix, regrade.
 
 The bar is [the rubric](references/rubric.md). Habits to cut and the fast scan are in
-[scan.md](references/scan.md). Repo rules in `AGENTS.md` win over anything here.
+[scan.md](references/scan.md). It is also a general-purpose system that any app plugs into,
+so every audit runs [the generality review](references/generality.md) and keeps its ledger,
+`docs/audits/generality.md`. Repo rules in `AGENTS.md` win over anything here.
 
 ## Scope
 
@@ -47,7 +50,9 @@ The bar is [the rubric](references/rubric.md). Habits to cut and the fast scan a
 4. **Walk the five categories** of the rubric against the code at `HEAD`. Search for an
    existing owner before judging reuse. Read every changed rule together with the proof,
    law or case that pins it.
-5. **Write the grade card** and the JSON block from the rubric. Every deduction has a file,
+5. **Run the generality review** in [generality.md](references/generality.md) over the
+   contracts the scope touches, and update the ledger.
+6. **Write the grade card** and the JSON block from the rubric. Every deduction has a file,
    a line and the fix. Every category names the evidence checked and the strongest
    deduction candidate weighed.
 
@@ -69,7 +74,8 @@ Base 90 or more with no blocker; the proof bonus is reported beside it. A pass i
 
 ## Handoff
 
-Lead with the total, the band, pass or fail, and blockers. Then the card, the fixes made,
+Lead with the total, the band, pass or fail, and blockers. Then the card, the Generality
+line, the fixes made,
 and lines added and deleted (source separate from proofs, laws and tests). For `codebase`,
 write the report to `docs/audits/<YYYY-MM-DD>.md` with the commit SHA it graded, so later
 audits show the trend.

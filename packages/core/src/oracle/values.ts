@@ -47,7 +47,7 @@ function measureCells(ctx: ValueCtx, rows: readonly SourceRow[]): Cell[] {
 }
 
 /**
- * The rows a calc with a function reads besides the group's own: every row of the group's
+ * The rows a formula reads besides the group's own: every row of the group's
  * time bucket for `share`, and the group's rows in the comparison period for `change`.
  */
 export type Around = { all?: readonly SourceRow[]; previous?: readonly SourceRow[] };

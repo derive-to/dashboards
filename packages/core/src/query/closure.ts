@@ -83,7 +83,20 @@ function formulaRefs(node: FormulaNode): string[] {
 	return "args" in node ? node.args.flatMap(formulaRefs) : [];
 }
 
-/** Every alias a calc or an order entry may name must be a line of the query. */
+/** A dimension's ranking names a measure or calc of the query. */
+function rankings(w: Walk, query: WireQuery, known: ReadonlySet<string>): void {
+	for (const [i, d] of (query.dimensions ?? []).entries()) {
+		const by = d.rankBy?.by;
+		if (by !== undefined && !known.has(by))
+			issue(w, `The ranking refers to "${by}", which the query does not have.`, [
+				"dimensions",
+				i,
+				"rankBy",
+			]);
+	}
+}
+
+/** Every alias a calc, an order entry or a ranking may name must be a line of the query. */
 function aliases(w: Walk, query: WireQuery): void {
 	const known = new Set<string>([
 		...query.measures.map((m) => m.as),
@@ -98,6 +111,7 @@ function aliases(w: Walk, query: WireQuery): void {
 	for (const [i, o] of (query.order ?? []).entries())
 		if (!known.has(o.by))
 			issue(w, `The order refers to "${o.by}", which the query does not have.`, ["order", i]);
+	rankings(w, query, known);
 }
 
 /** The closure of a query, and every reference in it that does not resolve. */

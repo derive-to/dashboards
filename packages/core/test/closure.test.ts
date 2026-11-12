@@ -35,29 +35,31 @@ describe("a query's closure", () => {
 		]);
 	});
 
-	it("refuses a calc that reads a function, a change without a comparison, and bad cuts", () => {
+	it("refuses a total of a calc that reads around, a previous value without a comparison, and bad cuts", () => {
 		const week = { last: 7, unit: "day" as const, includeCurrent: true };
 		const closure = queryClosure(deriveModel, {
 			kind: "aggregate",
 			source: "job",
 			measures: [{ as: "m1", measure: "job.count" }],
 			dimensions: [
-				{ as: "d1", member: "job.status", other: true },
-				{ as: "d2", member: "job.kind", limit: 2, other: true },
+				{ as: "d1", member: "job.status", other: true, rankBy: { by: "m1", dir: "asc" } },
+				{ as: "d2", member: "job.kind", limit: 2, other: true, rankBy: { by: "m9", dir: "asc" } },
 				{ as: "d3", member: "job.createdAt", limit: 2 },
 			],
 			time: { dimension: "job.createdAt", grain: "day", range: week },
 			calc: [
-				{ as: "c1", formula: { ref: "m1" }, fn: "share" },
-				{ as: "c2", formula: { ref: "c1" } },
-				{ as: "c3", formula: { ref: "m1" }, fn: "change" },
+				{ as: "c1", formula: { op: "/", args: [{ ref: "m1" }, { ref: "m1", of: "total" }] } },
+				{ as: "c2", formula: { ref: "c1", of: "total" } },
+				{ as: "c3", formula: { ref: "m1", of: "previous" } },
 			],
 		});
 		expect(closure.issues.map((i) => i.path)).toEqual([
-			["calc", 1],
-			["calc", 2, "fn"],
-			["calc", 2, "fn"],
+			["dimensions", 1, "rankBy"],
+			["calc", 1, "formula"],
+			["calc", 2, "formula"],
+			["calc", 2, "formula"],
 			["dimensions", 0, "other"],
+			["dimensions", 0, "rankBy"],
 			["dimensions", 2, "limit"],
 			["dimensions"],
 		]);

@@ -1,6 +1,7 @@
-import type { Cell, Grain, ResultColumn } from "@derive-dashboards/core";
+import { type Grain, isMark, type ResultCell, type ResultColumn } from "@derive-dashboards/core";
 
 const NO_VALUE = "–";
+const MARK_LABELS = { other: "Other", all: "Total" } as const;
 
 function currencyOf(unit: string | undefined): string | undefined {
 	return unit !== undefined && /^[A-Z]{3}$/u.test(unit) ? unit : undefined;
@@ -10,8 +11,8 @@ function currencyOf(unit: string | undefined): string | undefined {
  * A number for drawing. Exact values stay strings everywhere else; a chart needs a number
  * for the pixel position only, never for a label.
  */
-export function plotValue(cell: Cell): number | null {
-	if (cell === null || typeof cell === "boolean") return null;
+export function plotValue(cell: ResultCell): number | null {
+	if (cell === null || typeof cell === "boolean" || isMark(cell)) return null;
 	if (typeof cell === "number") return cell;
 	const value = Number(typeof cell === "string" ? cell : cell.v);
 	return Number.isFinite(value) ? value : null;
@@ -21,8 +22,9 @@ export function plotValue(cell: Cell): number | null {
 /** What formatting reads of a column: its type, and a time bucket's grain or a money unit. */
 type Shape = Pick<ResultColumn, "type" | "grain" | "unit">;
 
-export function formatCell(cell: Cell, column?: Partial<Shape>, locale?: string): string {
+export function formatCell(cell: ResultCell, column?: Partial<Shape>, locale?: string): string {
 	if (cell === null) return NO_VALUE;
+	if (isMark(cell)) return MARK_LABELS[cell.mark];
 	if (typeof cell === "string") return formatText(cell, column, locale);
 	if (typeof cell === "boolean") return String(cell);
 	const currency = currencyOf(column?.unit);

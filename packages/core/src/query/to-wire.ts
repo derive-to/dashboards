@@ -59,6 +59,8 @@ function rewriteFormula(
 	where: string,
 ): FormulaNode {
 	if ("lit" in node) return { lit: node.lit };
+	if ("op" in node && node.op === "abs")
+		return { op: "abs", args: [rewriteFormula(node.args[0], aliases, calcIndex, where)] };
 	if ("op" in node) {
 		const [left, right] = node.args;
 		return {
@@ -72,7 +74,17 @@ function rewriteFormula(
 	const alias = aliases.get(node.ref);
 	const later = alias?.startsWith("c") === true && Number(alias.slice(1)) > calcIndex;
 	if (!isValueAlias(alias) || later) throw new QueryReferenceError(node.ref, where);
-	return { ref: alias };
+	return node.of === undefined ? { ref: alias } : { ref: alias, of: node.of };
+}
+
+/** A dimension's ranking names a measure or a calc. */
+function rankOf(
+	rank: { by: EntryId; dir: "asc" | "desc" },
+	aliases: Aliases,
+): { by: MeasureAlias | CalcAlias; dir: "asc" | "desc" } {
+	const by = aliases.get(rank.by);
+	if (!isValueAlias(by)) throw new QueryReferenceError(rank.by, "The ranking");
+	return { by, dir: rank.dir };
 }
 
 function orderOf(stored: StoredQuery, aliases: Aliases): WireQuery["order"] {
@@ -116,6 +128,7 @@ export function toWire(stored: StoredQuery): {
 				member: entry.member,
 				limit: entry.limit,
 				other: entry.other,
+				rankBy: entry.rankBy && rankOf(entry.rankBy, aliases),
 			}),
 		),
 		time: stored.time,
@@ -124,7 +137,6 @@ export function toWire(stored: StoredQuery): {
 			defined({
 				as: `c${i + 1}` as const,
 				formula: rewriteFormula(entry.formula, aliases, i, `Calc "${entry.id}"`),
-				fn: entry.fn,
 				format: entry.format,
 			}),
 		),

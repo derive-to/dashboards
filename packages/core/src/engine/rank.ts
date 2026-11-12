@@ -63,7 +63,7 @@ function isCut(query: WireQuery, ordered: boolean, cap: number | undefined, read
 
 /**
  * Every group over the whole range, ranked and cut to the limit, with each group's label. A
- * calc's share is of the whole range and its change from the group's comparison period.
+ * calc's total is of the whole range and its previous row is the group's in the comparison period.
  * More groups than the cap is `truncated`: cut in rank order when the database ranked, and
  * no groups at all when ranking needs every group, so a cut never shows the wrong top.
  */

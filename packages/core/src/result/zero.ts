@@ -11,7 +11,7 @@ function zeroOf(model: Model, query: WireQuery, measure: string): Cell {
 	return def.numeric === "float" ? 0 : cellOf(exactNum(0n, def.numeric.scale), false);
 }
 
-/** What an empty bucket holds: 0 for counts and sums, null for everything else; calcs follow, and a calc with a function is null. */
+/** What an empty bucket holds: 0 for counts and sums, null for everything else; calcs follow, and one that reads another row is null. */
 export function zeroValues(model: Model, query: WireQuery): Cell[] {
 	return valueRow(
 		query,

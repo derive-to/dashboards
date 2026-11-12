@@ -41,12 +41,16 @@ const calcAlias = z.templateLiteral(["c", z.number().int().nonnegative()]);
 
 const formula: z.ZodType<FormulaNode> = z.lazy(() =>
 	z.union([
-		z.strictObject({ ref: z.union([measureAlias, calcAlias]) }),
+		z.strictObject({
+			ref: z.union([measureAlias, calcAlias]),
+			of: z.enum(["total", "previous"]).exactOptional(),
+		}),
 		z.strictObject({ lit: z.number() }),
 		z.strictObject({
 			op: z.enum(["+", "-", "*", "/"]),
 			args: z.tuple([formula, formula]).readonly(),
 		}),
+		z.strictObject({ op: z.literal("abs"), args: z.tuple([formula]).readonly() }),
 	]),
 );
 
@@ -87,6 +91,9 @@ export const wireQuerySchema = z.strictObject({
 				member: name,
 				limit: z.number().int().min(1).max(1000).exactOptional(),
 				other: z.boolean().exactOptional(),
+				rankBy: z
+					.strictObject({ by: z.union([measureAlias, calcAlias]), dir: z.enum(["asc", "desc"]) })
+					.exactOptional(),
 			}),
 		)
 		.max(10)
@@ -106,7 +113,6 @@ export const wireQuerySchema = z.strictObject({
 			z.strictObject({
 				as: calcAlias,
 				formula,
-				fn: z.enum(["share", "change"]).exactOptional(),
 				format: z.enum(["number", "percent", "currency", "duration"]).exactOptional(),
 			}),
 		)

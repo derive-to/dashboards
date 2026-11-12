@@ -4,7 +4,7 @@ import type { Cell, WireQuery } from "./types";
 
 /**
  * A dimension's own limit, as queries every engine already answers. Its values are ranked
- * alone, over the whole range, by the query's order (`rankQuery`); the query then runs with
+ * alone, over the whole range, by its own ranking (`rankQuery`); the query then runs with
  * a filter keeping those values (`keptQuery`); and with `other`, the values left out run as
  * one more query without that dimension (`segmentOtherQuery`). So a cut is exact for every
  * measure, distinct counts and percentiles included, and needs nothing new from an engine.
@@ -30,14 +30,13 @@ function withoutGrain(time: NonNullable<WireQuery["time"]>): NonNullable<WireQue
 	return rest;
 }
 
-/** The query that ranks one dimension's values alone: no grain, the query's other order kept. */
+/**
+ * The query that ranks one dimension's values alone, over the whole range, by its `rankBy`:
+ * by default the first measure descending. Ties go by the value, as in every ranking.
+ */
 export function rankQuery(query: WireQuery, index: number): WireQuery {
 	const dimension = query.dimensions?.[index];
 	if (dimension === undefined) throw new RangeError(`There is no dimension ${index}.`);
-	const order = (query.order ?? []).flatMap((entry) => {
-		if (!entry.by.startsWith("d")) return [entry];
-		return entry.by === dimension.as ? [{ by: "d1" as const, dir: entry.dir }] : [];
-	});
 	const time = query.time === undefined ? undefined : withoutGrain(query.time);
 	return {
 		kind: query.kind,
@@ -47,7 +46,7 @@ export function rankQuery(query: WireQuery, index: number): WireQuery {
 		...(time === undefined ? {} : { time }),
 		...(query.filters === undefined ? {} : { filters: query.filters }),
 		...(query.calc === undefined ? {} : { calc: query.calc }),
-		...(order.length === 0 ? {} : { order }),
+		order: [dimension.rankBy ?? { by: "m1", dir: "desc" }],
 		limit: dimension.limit ?? 0,
 	};
 }

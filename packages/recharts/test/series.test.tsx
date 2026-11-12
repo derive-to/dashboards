@@ -56,14 +56,17 @@ describe("toSeries", () => {
 			rows: [
 				["Ada", "high", { t: "int" as const, v: "3" }],
 				["Hal", "high", { t: "int" as const, v: "1" }],
+				["Ada", { mark: "other" as const }, { t: "int" as const, v: "2" }],
+				[{ mark: "other" as const }, { mark: "other" as const }, { t: "int" as const, v: "5" }],
+				[{ mark: "all" as const }, { mark: "all" as const }, { t: "int" as const, v: "11" }],
 			],
-			segmentOther: [["Ada", null, { t: "int" as const, v: "2" }]],
 		};
 		const { points, series } = toSeries(answer, "en-US");
 		expect(series.map((s) => s.label)).toEqual(["high", "Other"]);
 		expect(points).toEqual([
 			{ x: "Ada", 's"high"': 3, other: 2 },
 			{ x: "Hal", 's"high"': 1 },
+			{ x: "Other", other: 5 },
 		]);
 	});
 });

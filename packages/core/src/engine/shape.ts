@@ -100,7 +100,7 @@ export function fill(
 
 /**
  * Per-bucket rows of Other or totals, sorted by bucket; without a grain, one row. `refsOf`
- * gives each bucket's reference rows for its calcs with a function.
+ * gives each bucket's reference rows for formulas that read them.
  */
 export function perBucketRows(
 	query: WireQuery,

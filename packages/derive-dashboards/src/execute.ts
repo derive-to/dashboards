@@ -6,6 +6,7 @@ import {
 	type Issue,
 	isBound,
 	type LockEntry,
+	markedRows,
 	type Principal,
 	type QuerySource,
 	type ReadSession,
@@ -141,14 +142,17 @@ async function compute(x: Execution, bound: Bound): Promise<Answered> {
 	const { value, consistency } = await inSession(x, bound.maxRows, (s, source) =>
 		runQuery(bound.input, s, source.dialect),
 	);
-	const { truncated, unreadable, ...levels } = value.answer;
+	const { truncated, unreadable, compare, ...levels } = value.answer;
 	const warnings: Issue[] =
 		truncated === true
 			? [{ code: "ROW_CAP", message: `The answer was cut at ${bound.maxRows} rows.`, path: [] }]
 			: [];
 	return {
 		columns: resultColumns(x.rt.options.model, x.query),
-		...levels,
+		rows: markedRows(x.query, levels),
+		...(compare === undefined
+			? {}
+			: { compare: { rows: markedRows(x.query, compare), range: compare.range } }),
 		status: truncated === true ? "truncated" : "complete",
 		...(unreadable === true ? { unreadable } : {}),
 		receipt: {

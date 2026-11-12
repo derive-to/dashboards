@@ -1,4 +1,4 @@
-import type { CodeDashboard, StoredQuery } from "@derive-dashboards/core";
+import { type CodeDashboard, type StoredQuery, shareOf } from "@derive-dashboards/core";
 
 const lastDays = (n: number) => ({ last: n, unit: "day" as const, includeCurrent: true });
 const tasks = (more: Omit<StoredQuery, "kind" | "source">): StoredQuery => ({
@@ -148,7 +148,7 @@ export const OVERVIEW: CodeDashboard = {
 						measures: [{ id: "n", measure: "task.count" }],
 						dimensions: [{ id: "s", member: "task.status" }],
 						time: { dimension: "task.createdAt", range: lastDays(30) },
-						calc: [{ id: "share", formula: { ref: "n" }, fn: "share" }],
+						calc: [{ id: "share", formula: shareOf("n") }],
 					}),
 				},
 			},
