@@ -55,7 +55,23 @@ const query: fc.Arbitrary<WireQuery> = fc
 		limit: fc.option(fc.integer({ min: 1, max: 3 }), { nil: undefined }),
 		other: fc.boolean(),
 		total: fc.boolean(),
-		byDay: fc.boolean(),
+		time: fc.option(
+			fc.record({
+				grain: fc.constantFrom("day" as const, "week" as const, "month" as const),
+				range: fc.constantFrom(
+					{ from: "2026-11-01T00:00:00Z", to: "2026-11-05T00:00:00Z" },
+					{ last: 2, unit: "week" as const, includeCurrent: true },
+					{ last: 1, unit: "month" as const, includeCurrent: true },
+				),
+				compare: fc.option(fc.constantFrom("previous_period" as const, "previous_year" as const), {
+					nil: undefined,
+				}),
+			}),
+			{ nil: undefined },
+		),
+		calc: fc.option(fc.constantFrom("+" as const, "-" as const, "*" as const, "/" as const), {
+			nil: undefined,
+		}),
 		fill: fc.constantFrom("zero" as const, "none" as const),
 		order: fc.option(
 			fc.array(
@@ -89,16 +105,38 @@ const query: fc.Arbitrary<WireQuery> = fc
 			: { order: r.order.map((e) => ({ by: e.by as `m${number}` | `d${number}`, dir: e.dir })) }),
 		total: r.total,
 		fill: r.fill,
-		...(r.byDay
-			? {
+		...(r.time === undefined
+			? {}
+			: {
 					time: {
 						dimension: "job.createdAt",
-						grain: "day" as const,
-						range: { from: "2026-11-01T00:00:00Z", to: "2026-11-05T00:00:00Z" },
+						grain: r.time.grain,
+						range: r.time.range,
+						...(r.time.compare === undefined ? {} : { compare: r.time.compare }),
 					},
-				}
-			: {}),
+				}),
+		// A calc over the first two measures, exact unless one of them is a float.
+		...(r.calc === undefined || r.measures.length < 2
+			? {}
+			: {
+					calc: [
+						{
+							as: "c1" as const,
+							formula: {
+								op: r.calc,
+								args: [{ ref: "m1" as const }, { ref: "m2" as const }] as const,
+							},
+						},
+					],
+				}),
 	}));
+
+/** The calendars the law runs in: UTC with Monday weeks, and New York with Sunday weeks. */
+const calendar = fc.constantFrom(UTC, {
+	timezone: "America/New_York",
+	weekStart: 0 as const,
+	fiscalYearStartMonth: 1,
+});
 
 const principal = fc.constantFrom<Principal>(OWNER, MEMBER, LINK, OTHER_ORG);
 const locks = fc.constantFrom<readonly LockEntry<BoundFilter>[]>(
@@ -136,9 +174,9 @@ async function engine(input: Parameters<typeof evaluate>[0]) {
 }
 
 describe("Postgres equals the oracle", () => {
-	it("on generated queries, principals and locks", async () => {
+	it("on generated queries, principals, locks and calendars", async () => {
 		await fc.assert(
-			fc.asyncProperty(query, principal, locks, async (q, p, l) => {
+			fc.asyncProperty(query, principal, locks, calendar, async (q, p, l, c) => {
 				const input = {
 					model: deriveModel,
 					data: DERIVE_ROWS,
@@ -146,7 +184,7 @@ describe("Postgres equals the oracle", () => {
 					principal: p,
 					locks: l,
 					now: NOW,
-					calendar: UTC,
+					calendar: c,
 				};
 				expect(rounded(await engine(input))).toEqual(rounded(oracle(input)));
 			}),
