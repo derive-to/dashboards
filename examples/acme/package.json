@@ -9,7 +9,8 @@
 		"serve": "node src/server.ts",
 		"build:web": "vite build",
 		"db:reset": "node src/reset.ts",
-		"typecheck": "tsc --project tsconfig.json"
+		"typecheck": "tsc --project tsconfig.json",
+		"test": "vitest run"
 	},
 	"dependencies": {
 		"@derive-dashboards/core": "workspace:*",
@@ -28,6 +29,7 @@
 		"@types/react": "catalog:",
 		"@types/react-dom": "catalog:",
 		"@vitejs/plugin-react": "catalog:",
-		"vite": "catalog:"
+		"vite": "catalog:",
+		"vitest": "catalog:"
 	}
 }

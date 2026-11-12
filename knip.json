@@ -15,7 +15,7 @@
 			]
 		},
 		"examples/acme": {
-			"project": ["src/**/*.ts", "web/**/*.tsx"]
+			"project": ["src/**/*.ts", "web/**/*.tsx", "test/**/*.ts"]
 		},
 		"packages/derive-dashboards": {
 			"project": ["src/**/*.ts", "test/**/*.ts"]

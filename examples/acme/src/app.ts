@@ -1,0 +1,56 @@
+import type { Viewer } from "@derive-dashboards/core";
+import type { PGlite } from "@electric-sql/pglite";
+import { deriveDashboards, postgresSource } from "derive-dashboards";
+import { parse } from "hono/utils/cookie";
+import { OVERVIEW } from "./dashboards.ts";
+import { acmeModel } from "./model.ts";
+
+/** Pretend accounts. A real host builds the viewer from its own session. */
+export const PEOPLE: Record<string, { name: string; about: string; viewer: Viewer }> = {
+	ada: {
+		name: "Ada",
+		about: "Admin at Acme",
+		viewer: { id: "acme-u0", tenant: { org: "acme" }, roles: ["admin"] },
+	},
+	grace: {
+		name: "Grace",
+		about: "Design team at Acme",
+		viewer: { id: "acme-u3", tenant: { org: "acme" }, roles: [], attributes: { team: "design" } },
+	},
+	hal: {
+		name: "Hal",
+		about: "Admin at Globex",
+		viewer: { id: "globex-u0", tenant: { org: "globex" }, roles: ["admin"] },
+	},
+};
+
+/** Who a request is: the pretend sign-in cookie, read with Hono's cookie parser. */
+function viewerOf(request: Request): Viewer | null {
+	const person = parse(request.headers.get("cookie") ?? "", "acme_person")["acme_person"];
+	return PEOPLE[person ?? ""]?.viewer ?? null;
+}
+
+/** The dashboards handler for Acme over one database. `now` is pinned in tests. */
+export function acmeDashboards(db: PGlite, now?: () => Date) {
+	return deriveDashboards({
+		model: acmeModel,
+		viewer: viewerOf,
+		access: { can: () => true },
+		sources: {
+			main: postgresSource({
+				run: async (text, params) =>
+					(await db.query<unknown[]>(text, [...params], { rowMode: "array" })).rows,
+				transaction: (fn) =>
+					db.transaction((tx) =>
+						fn(
+							async (text, params) =>
+								(await tx.query<unknown[]>(text, [...params], { rowMode: "array" })).rows,
+						),
+					),
+			}),
+		},
+		dashboards: [OVERVIEW],
+		time: { timezone: "America/New_York" },
+		...(now === undefined ? {} : { now }),
+	});
+}

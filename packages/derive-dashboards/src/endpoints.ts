@@ -91,7 +91,8 @@ export function coreEndpoints(options: DashOptions) {
 				if (principal === null) throw new HttpError(401, "UNAUTHORIZED", "Sign in first.");
 				const { document } = codeDashboard(options, body.dashboardId);
 				const picks: Picks = body.picks ?? {};
-				const ctx = { options, request, principal, doc: document, picks, now: new Date() };
+				const now = options.now?.() ?? new Date();
+				const ctx = { options, request, principal, doc: document, picks, now };
 				return { results: await runTiles(ctx, body.tiles) };
 			},
 		}),

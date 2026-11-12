@@ -3,60 +3,15 @@
 //
 //   pnpm --filter example-acme build:web && pnpm --filter example-acme serve
 import { join } from "node:path";
-import type { Viewer } from "@derive-dashboards/core";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
-import { deriveDashboards, postgresSource } from "derive-dashboards";
 import { Hono } from "hono";
 import { getCookie, setCookie } from "hono/cookie";
-import { OVERVIEW } from "./dashboards.ts";
+import { acmeDashboards, PEOPLE } from "./app.ts";
 import { openDatabase } from "./db.ts";
-import { acmeModel } from "./model.ts";
-
-/** Pretend accounts. A real host builds the viewer from its own session. */
-export const PEOPLE: Record<string, { name: string; about: string; viewer: Viewer }> = {
-	ada: {
-		name: "Ada",
-		about: "Admin at Acme",
-		viewer: { id: "acme-u0", tenant: { org: "acme" }, roles: ["admin"] },
-	},
-	grace: {
-		name: "Grace",
-		about: "Design team at Acme",
-		viewer: { id: "acme-u3", tenant: { org: "acme" }, roles: [], attributes: { team: "design" } },
-	},
-	hal: {
-		name: "Hal",
-		about: "Admin at Globex",
-		viewer: { id: "globex-u0", tenant: { org: "globex" }, roles: ["admin"] },
-	},
-};
 
 const db = await openDatabase();
-
-const dashboards = deriveDashboards({
-	model: acmeModel,
-	viewer: (request) => {
-		const who = /acme_person=(\w+)/u.exec(request.headers.get("cookie") ?? "")?.[1];
-		return who === undefined ? null : (PEOPLE[who]?.viewer ?? null);
-	},
-	access: { can: () => true },
-	sources: {
-		main: postgresSource({
-			run: async (text, params) =>
-				(await db.query<unknown[]>(text, [...params], { rowMode: "array" })).rows,
-			transaction: (fn) =>
-				db.transaction((tx) =>
-					fn(
-						async (text, params) =>
-							(await tx.query<unknown[]>(text, [...params], { rowMode: "array" })).rows,
-					),
-				),
-		}),
-	},
-	dashboards: [OVERVIEW],
-	time: { timezone: "America/New_York" },
-});
+const dashboards = acmeDashboards(db);
 
 const app = new Hono();
 app.all("/api/dashboards/*", (c) => dashboards.handler(c.req.raw));

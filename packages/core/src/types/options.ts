@@ -35,6 +35,8 @@ export type DashOptions = {
 	plugins?: readonly DashPlugin[];
 	query?: { deadlineMs?: number; maxRows?: number; maxBatch?: number };
 	time?: { timezone?: IanaZone; weekStart?: WeekStart; fiscalYearStartMonth?: number };
+	/** The request's now. Defaults to the system clock; tests and samples pin it. */
+	now?: () => Date;
 	compose?: CompositionPolicy;
 	trustedOrigins?: readonly string[];
 };
