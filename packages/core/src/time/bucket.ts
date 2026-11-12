@@ -1,7 +1,7 @@
 import type { Calendar, Grain } from "../query/types";
 import { formatTextTime, MICROS_PER_HOUR, type Micros } from "./instant";
-import { microsOf, Temporal, zonedAt } from "./temporal";
-import { startOfDate } from "./zone";
+import { Temporal, zonedAt } from "./temporal";
+import { lastChange, nextChange, startOfDate } from "./zone";
 
 type DateGrain = Exclude<Grain, "hour">;
 
@@ -39,8 +39,26 @@ function startDate(
 	}
 }
 
+/** An instant's local wall time floored to the hour, at the instant's own offset. */
+function wallHour(instant: Micros, zone: string): Micros {
+	const local = instant + zonedAt(instant, zone).offsetNanoseconds / 1000;
+	return instant - (((local % MICROS_PER_HOUR) + MICROS_PER_HOUR) % MICROS_PER_HOUR);
+}
+
+/**
+ * The start of an instant's hour bucket: its wall hour, but never before the last clock change.
+ * A change always starts a bucket, so where clocks move by 30 minutes no hour bucket spans
+ * two offsets, and a repeated hour is two buckets.
+ */
 function hourStart(instant: Micros, zone: string): Micros {
-	return microsOf(zonedAt(instant, zone).round({ smallestUnit: "hour", roundingMode: "floor" }));
+	const floored = wallHour(instant, zone);
+	return Math.max(floored, lastChange(instant, zone) ?? floored);
+}
+
+/** The next hour bucket's start: the next wall hour, or the next clock change if it comes first. */
+function nextHour(start: Micros, zone: string): Micros {
+	const hour = wallHour(start, zone) + MICROS_PER_HOUR;
+	return Math.min(hour, nextChange(start, zone) ?? hour);
 }
 
 /**
@@ -65,8 +83,9 @@ export function nextBucketStart(start: Micros, grain: Grain, calendar: Calendar)
 export function shiftBucket(start: Micros, grain: Grain, n: number, calendar: Calendar): Micros {
 	const zone = calendar.timezone;
 	if (grain === "hour") {
-		const moved = hourStart(start + n * MICROS_PER_HOUR, zone);
-		return n > 0 && moved <= start ? start + n * MICROS_PER_HOUR : moved;
+		let at = hourStart(start, zone);
+		for (let i = 0; i < Math.abs(n); i++) at = n > 0 ? nextHour(at, zone) : hourStart(at - 1, zone);
+		return at;
 	}
 	const date = zonedAt(start, zone).toPlainDate().add(times(UNIT[grain], n));
 	return startOfDate(startDate(date, grain, calendar), zone);

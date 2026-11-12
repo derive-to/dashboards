@@ -58,3 +58,15 @@ export function firstDateFrom(instant: Micros, zone: string): string {
 	const date = zonedAt(instant, zone).toPlainDate();
 	return (startOfDate(date, zone) < instant ? date.add({ days: 1 }) : date).toString();
 }
+
+/** The latest clock change at or before an instant, or undefined when the zone has none. */
+export function lastChange(instant: Micros, zone: string): Micros | undefined {
+	const change = zonedAt(instant + 1, zone).getTimeZoneTransition("previous");
+	return change === null ? undefined : microsOf(change);
+}
+
+/** The first clock change after an instant, or undefined. */
+export function nextChange(instant: Micros, zone: string): Micros | undefined {
+	const change = zonedAt(instant, zone).getTimeZoneTransition("next");
+	return change === null ? undefined : microsOf(change);
+}

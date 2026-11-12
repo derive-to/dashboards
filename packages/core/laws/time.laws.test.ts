@@ -46,6 +46,21 @@ describe("buckets in every zone", () => {
 		);
 	});
 
+	// Found by the law above on CI: Lord Howe's clocks fall back 30 minutes at 2051-04-01T15:00Z.
+	// A clock change starts a bucket, so 15:00Z to 15:30Z is its own hour.
+	it("start a new hour bucket at a 30-minute clock change", () => {
+		const lordHowe = calendarIn("Australia/Lord_Howe");
+		expect(bucketStart(at("2051-04-01T15:10:00Z"), "hour", lordHowe)).toBe(
+			at("2051-04-01T15:00:00Z"),
+		);
+		expect(nextBucketStart(at("2051-04-01T14:00:00Z"), "hour", lordHowe)).toBe(
+			at("2051-04-01T15:00:00Z"),
+		);
+		expect(nextBucketStart(at("2051-04-01T15:00:00Z"), "hour", lordHowe)).toBe(
+			at("2051-04-01T15:30:00Z"),
+		);
+	});
+
 	it("give every instant of a bucket its label, and the next bucket a later one", () => {
 		fc.assert(
 			fc.property(instant, grain, calendar, (t, g, cal) => {

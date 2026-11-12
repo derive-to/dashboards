@@ -38,6 +38,7 @@ const KEY_RULES = {
 		"laws/zones.laws.test.ts",
 		"laws/compare.laws.test.ts",
 		"conformance/cases-zones.ts",
+		"laws/engine-time.laws.test.ts",
 	],
 	"grouping: top N, Other and totals add up": ["laws/levels.laws.test.ts"],
 	"input: untrusted queries are parsed": ["laws/schema.laws.test.ts"],
