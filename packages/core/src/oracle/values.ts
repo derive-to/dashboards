@@ -2,7 +2,7 @@ import { resolveMeasure } from "../model/member";
 import type { MeasureDef, SourceDef } from "../model/types";
 import type { BoundFilter, WireFilter } from "../query/filter";
 import type { Cell } from "../query/types";
-import { calcCell } from "../result/calc";
+import { readsPrevious, readsTotal, valueRow } from "../result/calc";
 import { OracleError, type OracleInput, type SourceRow } from "./data";
 import { measureCell } from "./measure";
 import { readerFor } from "./members";
@@ -37,16 +37,29 @@ function cellFor(
 	return measureCell(ctx, own, def, byName);
 }
 
-/** Every measure, then every calc, for one group's rows. */
-export function valueCells(ctx: ValueCtx, rows: readonly SourceRow[]): Cell[] {
-	const { query } = ctx.input;
-	const cells = new Map<string, Cell>();
-	for (const m of query.measures) {
+function measureCells(ctx: ValueCtx, rows: readonly SourceRow[]): Cell[] {
+	return ctx.input.query.measures.map((m) => {
 		const def = resolveMeasure(ctx.input.model, ctx.input.query.source, m.measure);
 		if (def === undefined)
 			throw new OracleError("MEASURE_UNKNOWN", `"${m.measure}" is not a measure.`);
-		cells.set(m.as, cellFor(ctx, rows, def, m.filter));
-	}
-	for (const c of query.calc ?? []) cells.set(c.as, calcCell(c.formula, cells));
-	return [...query.measures, ...(query.calc ?? [])].map((entry) => cells.get(entry.as) ?? null);
+		return cellFor(ctx, rows, def, m.filter);
+	});
+}
+
+/**
+ * The rows a calc with a function reads besides the group's own: every row of the group's
+ * time bucket for `share`, and the group's rows in the comparison period for `change`.
+ */
+export type Around = { all?: readonly SourceRow[]; previous?: readonly SourceRow[] };
+
+/** Every measure, then every calc, for one group's rows. */
+export function valueCells(ctx: ValueCtx, rows: readonly SourceRow[], around: Around = {}): Cell[] {
+	const { query } = ctx.input;
+	const { all, previous } = around;
+	return valueRow(query, measureCells(ctx, rows), {
+		...(all !== undefined && readsTotal(query) ? { total: measureCells(ctx, all) } : {}),
+		...(previous !== undefined && readsPrevious(query)
+			? { previous: measureCells(ctx, previous) }
+			: {}),
+	});
 }

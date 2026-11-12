@@ -1,0 +1,130 @@
+import type { Primitive } from "../types/primitives";
+import type { WireFilter } from "./filter";
+import type { Cell, WireQuery } from "./types";
+
+/**
+ * A dimension's own limit, as queries every engine already answers. Its values are ranked
+ * alone, over the whole range, by the query's order (`rankQuery`); the query then runs with
+ * a filter keeping those values (`keptQuery`); and with `other`, the values left out run as
+ * one more query without that dimension (`segmentOtherQuery`). So a cut is exact for every
+ * measure, distinct counts and percentiles included, and needs nothing new from an engine.
+ */
+
+type Dimension = NonNullable<WireQuery["dimensions"]>[number];
+
+/** The values each limited dimension keeps, by its index. */
+export type Kept = ReadonlyMap<number, readonly Cell[]>;
+
+/** Whether any dimension has a limit of its own. */
+export const hasSegments = (query: WireQuery): boolean =>
+	(query.dimensions ?? []).some((d) => d.limit !== undefined);
+
+/** The indexes of the dimensions with a limit of their own. */
+export const limitedDimensions = (query: WireQuery): number[] =>
+	(query.dimensions ?? []).flatMap((d, i) => (d.limit === undefined ? [] : [i]));
+
+const plain = ({ as, member }: Dimension) => ({ as, member });
+
+function withoutGrain(time: NonNullable<WireQuery["time"]>): NonNullable<WireQuery["time"]> {
+	const { grain: _grain, ...rest } = time;
+	return rest;
+}
+
+/** The query that ranks one dimension's values alone: no grain, the query's other order kept. */
+export function rankQuery(query: WireQuery, index: number): WireQuery {
+	const dimension = query.dimensions?.[index];
+	if (dimension === undefined) throw new RangeError(`There is no dimension ${index}.`);
+	const order = (query.order ?? []).flatMap((entry) => {
+		if (!entry.by.startsWith("d")) return [entry];
+		return entry.by === dimension.as ? [{ by: "d1" as const, dir: entry.dir }] : [];
+	});
+	const time = query.time === undefined ? undefined : withoutGrain(query.time);
+	return {
+		kind: query.kind,
+		source: query.source,
+		measures: query.measures,
+		dimensions: [{ as: "d1", member: dimension.member }],
+		...(time === undefined ? {} : { time }),
+		...(query.filters === undefined ? {} : { filters: query.filters }),
+		...(query.calc === undefined ? {} : { calc: query.calc }),
+		...(order.length === 0 ? {} : { order }),
+		limit: dimension.limit ?? 0,
+	};
+}
+
+/** Rows whose value of `member` is one of `values`, null included when it is one. */
+function keptFilter(member: string, values: readonly Cell[]): WireFilter {
+	const present = values.filter(
+		(v): v is Exclude<Primitive, null> => v !== null && typeof v !== "object",
+	);
+	const leaves: WireFilter[] = [{ member, op: "in", values: present }];
+	if (values.includes(null)) leaves.push({ member, op: "notSet", values: [] });
+	return { any: leaves };
+}
+
+function withFilters(query: WireQuery, extra: readonly WireFilter[]): WireFilter | undefined {
+	const all = [...(query.filters === undefined ? [] : [query.filters]), ...extra];
+	return all.length === 0 ? undefined : { all };
+}
+
+function keptFilters(query: WireQuery, kept: Kept, except?: number): WireFilter[] {
+	const dims = query.dimensions ?? [];
+	return [...kept].flatMap(([i, values]) => {
+		const member = dims[i]?.member;
+		return member === undefined || i === except ? [] : [keptFilter(member, values)];
+	});
+}
+
+/** The query itself, its limited dimensions filtered to the values they keep. */
+export function keptQuery(query: WireQuery, kept: Kept): WireQuery {
+	const filters = withFilters(query, keptFilters(query, kept));
+	return {
+		...query,
+		dimensions: (query.dimensions ?? []).map((d) => plain(d)),
+		...(filters === undefined ? {} : { filters }),
+	};
+}
+
+/**
+ * With a dimension's `other`: the rows of every value it left out, grouped by the other
+ * dimensions, which keep their own cuts. The query's own limit, Other and totals are not
+ * repeated here. Undefined when no dimension keeps Other.
+ */
+export function segmentOtherQuery(query: WireQuery, kept: Kept): WireQuery | undefined {
+	const dims = query.dimensions ?? [];
+	const index = dims.findIndex((d) => d.other === true);
+	const dimension = dims[index];
+	if (dimension === undefined) return undefined;
+	const left = keptFilter(dimension.member, kept.get(index) ?? []);
+	const filters = withFilters(query, [...keptFilters(query, kept, index), { not: left }]);
+	const { limit: _l, other: _o, total: _t, dimensions: _dims, order, ...rest } = query;
+	const ordered = (order ?? []).filter((e) => e.by !== dimension.as);
+	const remaining = dims
+		.filter((_d, i) => i !== index)
+		.map((d, i) => ({ ...plain(d), as: `d${i + 1}` as const }));
+	return {
+		...rest,
+		...(remaining.length === 0 ? {} : { dimensions: remaining }),
+		...(filters === undefined ? {} : { filters }),
+		...(ordered.length === 0 ? {} : { order: renumber(ordered, index) }),
+	};
+}
+
+/** Order entries after a dimension is removed: later dimension aliases move down by one. */
+function renumber(
+	order: NonNullable<WireQuery["order"]>,
+	removed: number,
+): NonNullable<WireQuery["order"]> {
+	return order.map((entry) => {
+		if (!entry.by.startsWith("d")) return entry;
+		const n = Number(entry.by.slice(1));
+		return n > removed + 1 ? { ...entry, by: `d${n - 1}` as const } : entry;
+	});
+}
+
+/** A segment-Other row in the query's own layout: the folded dimension's cell is null. */
+export function segmentOtherRow(query: WireQuery, row: readonly Cell[]): Cell[] {
+	const index = (query.dimensions ?? []).findIndex((d) => d.other === true);
+	const at = (query.time?.grain === undefined ? 0 : 1) + index;
+	return [...row.slice(0, at), null, ...row.slice(at)];
+}

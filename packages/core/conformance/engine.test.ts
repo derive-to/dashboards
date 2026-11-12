@@ -1,6 +1,6 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, describe, expect, it } from "vitest";
-import { runQuery } from "../src/engine/run";
+import { runQuery } from "../src/engine/index";
 import { EngineError } from "../src/error/refusal";
 import { Temporal } from "../src/time/temporal";
 import { deriveModel } from "../test/fixtures/derive-model";

@@ -31,6 +31,8 @@ export type Answer = {
 	other?: Cell[][];
 	totals?: Cell[][];
 	compare?: { rows: Cell[][]; totals?: Cell[][]; range: { from: string; to: string } };
+	/** With a dimension's `other`: the values its limit left out. */
+	segmentOther?: Cell[][];
 	/** Set when the principal can read no row of the fact source: no rows, not zeros. */
 	unreadable?: true;
 	/** Set when the answer hit `maxRows` and is not every row. */

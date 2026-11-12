@@ -1,6 +1,9 @@
 import type { Cell } from "../query/types";
+import { readsTotal } from "../result/calc";
+import { canonical } from "../value/canonical";
 import { type Ranked, ranked } from "./rank";
 import { levelRows, type Pass } from "./read";
+import { bucketRefs, type Refs, refsOf } from "./refs";
 import { fill, perBucketRows, sortSplit, withCalcs } from "./shape";
 import type { Level } from "./statement";
 import { checkStorage } from "./storage";
@@ -8,10 +11,17 @@ import type { Answer } from "./types";
 
 export type { Pass };
 
-async function totalsOf(pass: Pass): Promise<Pick<Answer, "totals">> {
-	if (pass.query.total !== true) return {};
-	const rows = await levelRows(pass, { bucket: true, keys: false, nonEmpty: true });
-	return { totals: perBucketRows(pass.query, rows) };
+/** The per-bucket totals, read when the query returns them or a calc's share reads them. */
+async function totalsOf(pass: Pass): Promise<{ refs: Refs } & Pick<Answer, "totals">> {
+	const { query } = pass;
+	const wanted = query.total === true;
+	const rows =
+		wanted || readsTotal(query)
+			? await levelRows(pass, { bucket: true, keys: false, nonEmpty: true })
+			: [];
+	const refs = await refsOf(pass, rows);
+	if (!wanted) return { refs };
+	return { refs, totals: perBucketRows(query, rows, (b) => bucketRefs(refs, b, true)) };
 }
 
 function restriction(pass: Pass, r: Ranked, negate: boolean): Pick<Level, "restrict"> {
@@ -20,13 +30,16 @@ function restriction(pass: Pass, r: Ranked, negate: boolean): Pick<Level, "restr
 	return limited ? { restrict: { keys: r.kept.map((g) => g.key), negate } } : {};
 }
 
-async function timeRows(pass: Pass, r: Ranked): Promise<Cell[][]> {
+async function timeRows(pass: Pass, r: Ranked, refs: Refs): Promise<Cell[][]> {
 	const { query } = pass;
 	const split = await levelRows(pass, { bucket: true, keys: true, ...restriction(pass, r, false) });
-	const groups = split.map((d) => ({
-		key: [d.bucket, ...d.key],
-		value: withCalcs(query, d.cells),
-	}));
+	const groups = split.map((d) => {
+		const total = refs.byBucket.get(canonical([d.bucket]));
+		return {
+			key: [d.bucket, ...d.key],
+			value: withCalcs(query, d.cells, total === undefined ? {} : { total }),
+		};
+	});
 	const dims = (query.dimensions ?? []).length === 0 ? [[]] : r.kept.map((g) => g.key);
 	const ctx = { model: pass.input.model, query, span: pass.span, calendar: pass.input.calendar };
 	return fill(ctx, sortSplit(query, groups), dims).map((g) => [
@@ -42,29 +55,32 @@ const NOT_RANKED: Ranked = { kept: [], dropped: false, truncated: false, relabel
 export async function answer(pass: Pass): Promise<Answer> {
 	const { query } = pass;
 	await checkStorage(pass);
-	const totals = await totalsOf(pass);
+	const { refs, ...totals } = await totalsOf(pass);
 	const grouped = (query.dimensions ?? []).length > 0;
 	if (query.time?.grain === undefined && !grouped) {
 		const [only] = await levelRows(pass, { bucket: false, keys: false });
-		return { rows: [withCalcs(query, only?.cells ?? [])], ...totals };
+		const cells = only?.cells ?? [];
+		const previous = refs.previousWhole === undefined ? {} : { previous: refs.previousWhole };
+		return { rows: [withCalcs(query, cells, { total: cells, ...previous })], ...totals };
 	}
-	return { ...(await groupedRows(pass, grouped)), ...totals };
+	return { ...(await groupedRows(pass, grouped, refs)), ...totals };
 }
 
 /** The rows of a grouped or time-split query, and Other; cut at the row cap. */
-async function groupedRows(pass: Pass, grouped: boolean): Promise<Answer> {
-	const r = grouped ? await ranked(pass) : NOT_RANKED;
-	const other = await otherOf(pass, r);
-	const rows = pass.query.time?.grain === undefined ? keptRows(r) : await timeRows(pass, r);
+async function groupedRows(pass: Pass, grouped: boolean, refs: Refs): Promise<Answer> {
+	const r = grouped ? await ranked(pass, refs) : NOT_RANKED;
+	const other = await otherOf(pass, r, refs);
+	const rows = pass.query.time?.grain === undefined ? keptRows(r) : await timeRows(pass, r, refs);
 	const cap = pass.input.maxRows ?? Infinity;
 	const truncated = r.truncated || rows.length > cap;
 	return { rows: rows.slice(0, cap), ...other, ...(truncated ? { truncated } : {}) };
 }
 
-async function otherOf(pass: Pass, r: Ranked): Promise<Pick<Answer, "other">> {
+async function otherOf(pass: Pass, r: Ranked, refs: Refs): Promise<Pick<Answer, "other">> {
 	if (pass.query.other !== true || !r.dropped) return {};
 	const level = { bucket: true, keys: false, ...restriction(pass, r, true) };
-	return { other: perBucketRows(pass.query, await levelRows(pass, level)) };
+	const rows = await levelRows(pass, level);
+	return { other: perBucketRows(pass.query, rows, (b) => bucketRefs(refs, b, false)) };
 }
 
 const keptRows = (r: Ranked): Cell[][] => r.kept.map((g) => [...r.relabel(g.key), ...g.value]);

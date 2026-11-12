@@ -17,6 +17,8 @@ export type Pass = {
 	query: WireQuery;
 	span: Span | undefined;
 	p: Prepared;
+	/** The comparison period's pass, when a calc reads it. */
+	previous?: Pass;
 };
 
 /** Checks the plan for every relation the statement reads, then runs it. */

@@ -34,4 +34,32 @@ describe("a query's closure", () => {
 			["order", 0],
 		]);
 	});
+
+	it("refuses a calc that reads a function, a change without a comparison, and bad cuts", () => {
+		const week = { last: 7, unit: "day" as const, includeCurrent: true };
+		const closure = queryClosure(deriveModel, {
+			kind: "aggregate",
+			source: "job",
+			measures: [{ as: "m1", measure: "job.count" }],
+			dimensions: [
+				{ as: "d1", member: "job.status", other: true },
+				{ as: "d2", member: "job.kind", limit: 2, other: true },
+				{ as: "d3", member: "job.createdAt", limit: 2 },
+			],
+			time: { dimension: "job.createdAt", grain: "day", range: week },
+			calc: [
+				{ as: "c1", formula: { ref: "m1" }, fn: "share" },
+				{ as: "c2", formula: { ref: "c1" } },
+				{ as: "c3", formula: { ref: "m1" }, fn: "change" },
+			],
+		});
+		expect(closure.issues.map((i) => i.path)).toEqual([
+			["calc", 1],
+			["calc", 2, "fn"],
+			["calc", 2, "fn"],
+			["dimensions", 0, "other"],
+			["dimensions", 2, "limit"],
+			["dimensions"],
+		]);
+	});
 });

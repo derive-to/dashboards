@@ -6,4 +6,5 @@ export type { Dialect, SqlType } from "./dialect";
 export type { AccessPlan, AccessTerm, Guard, SourceRef } from "./plan";
 export { FOLD_FUNCTION, foldFunctionSql, postgres } from "./postgres";
 export { type RecordPage, runRecords } from "./records";
-export { type Answer, type EngineInput, type Ran, runQuery } from "./run";
+export type { Answer, EngineInput, Ran } from "./run";
+export { runQuery } from "./segmented";

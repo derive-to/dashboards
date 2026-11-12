@@ -37,18 +37,18 @@ function groupRows<Row>(
  * - Other: the aggregate over the rows of every group that did not make the cut;
  * - total: the aggregate over all rows.
  *
- * Other and total are aggregated from rows, never added up from groups, so they are right
+ * Each group's aggregate is told its key. Other and total are aggregated from rows, never added up from groups, so they are right
  * for distinct counts and percentiles too.
  */
 export function levels<Row, Out>(
 	rows: readonly Row[],
 	keyOf: (row: Row) => Key,
-	aggregate: (rows: readonly Row[]) => Out,
+	aggregate: (rows: readonly Row[], key?: Key) => Out,
 	options: LevelOptions<Out> = {},
 ): Levels<Out> {
 	const grouped = [...groupRows(rows, keyOf).values()].map((group) => ({
 		key: group.key,
-		value: aggregate(group.rows),
+		value: aggregate(group.rows, group.key),
 	}));
 	const rankBy = options.rankBy ?? (() => 0);
 	const ranked = grouped.toSorted((a, b) => rankBy(a, b) || compareKeys(a.key, b.key));

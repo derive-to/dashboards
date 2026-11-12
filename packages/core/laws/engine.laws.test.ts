@@ -73,10 +73,17 @@ const query: fc.Arbitrary<WireQuery> = fc
 			nil: undefined,
 		}),
 		fill: fc.constantFrom("zero" as const, "none" as const),
+		fn: fc.option(fc.constantFrom("share" as const, "change" as const), { nil: undefined }),
+		cuts: fc.array(
+			fc.option(fc.record({ limit: fc.integer({ min: 1, max: 3 }), other: fc.boolean() }), {
+				nil: undefined,
+			}),
+			{ minLength: 3, maxLength: 3 },
+		),
 		order: fc.option(
 			fc.array(
 				fc.record({
-					by: fc.constantFrom("m1", "m2", "m3", "d1", "d2", "d3"),
+					by: fc.constantFrom("m1", "m2", "m3", "d1", "d2", "d3", "c2"),
 					dir: fc.constantFrom("asc" as const, "desc" as const),
 				}),
 				{ minLength: 1, maxLength: 2 },
@@ -87,22 +94,50 @@ const query: fc.Arbitrary<WireQuery> = fc
 	.map((r) => {
 		// Only entries that name a measure or dimension the query has.
 		const order = r.order?.filter((e) =>
-			e.by.startsWith("m")
-				? Number(e.by.slice(1)) <= r.measures.length
-				: Number(e.by.slice(1)) <= r.dims.length,
+			e.by.startsWith("c")
+				? r.fn !== undefined
+				: e.by.startsWith("m")
+					? Number(e.by.slice(1)) <= r.measures.length
+					: Number(e.by.slice(1)) <= r.dims.length,
 		);
-		return { ...r, order: order === undefined || order.length === 0 ? undefined : order };
+		// A change needs a comparison and no grain; without a comparison it is a share.
+		const fn = r.fn === "change" && r.time?.compare === undefined ? "share" : r.fn;
+		const time = r.time === undefined || fn !== "change" ? r.time : { ...r.time, grain: undefined };
+		// One dimension at most keeps Other.
+		const firstOther = r.cuts.findIndex((c) => c?.other === true);
+		const cuts = r.cuts.map((c, i) =>
+			c === undefined ? undefined : { limit: c.limit, other: c.other && i === firstOther },
+		);
+		return {
+			...r,
+			fn,
+			time,
+			cuts,
+			order: order === undefined || order.length === 0 ? undefined : order,
+		};
 	})
 	.map((r) => ({
 		kind: "aggregate" as const,
 		source: "job",
 		measures: r.measures.map((measure, i) => ({ as: `m${i + 1}` as const, measure })),
-		dimensions: r.dims.map((member, i) => ({ as: `d${i + 1}` as const, member })),
+		dimensions: r.dims.map((member, i) => {
+			const cut = r.cuts[i];
+			return {
+				as: `d${i + 1}` as const,
+				member,
+				...(cut === undefined ? {} : { limit: cut.limit, ...(cut.other ? { other: true } : {}) }),
+			};
+		}),
 		...(r.filters === undefined ? {} : { filters: r.filters }),
 		...(r.limit === undefined ? {} : { limit: r.limit, other: r.other }),
 		...(r.order === undefined
 			? {}
-			: { order: r.order.map((e) => ({ by: e.by as `m${number}` | `d${number}`, dir: e.dir })) }),
+			: {
+					order: r.order.map((e) => ({
+						by: e.by as `m${number}` | `d${number}` | `c${number}`,
+						dir: e.dir,
+					})),
+				}),
 		total: r.total,
 		fill: r.fill,
 		...(r.time === undefined
@@ -110,26 +145,37 @@ const query: fc.Arbitrary<WireQuery> = fc
 			: {
 					time: {
 						dimension: "job.createdAt",
-						grain: r.time.grain,
+						...(r.time.grain === undefined ? {} : { grain: r.time.grain }),
 						range: r.time.range,
 						...(r.time.compare === undefined ? {} : { compare: r.time.compare }),
 					},
 				}),
-		// A calc over the first two measures, exact unless one of them is a float.
-		...(r.calc === undefined || r.measures.length < 2
-			? {}
-			: {
-					calc: [
-						{
-							as: "c1" as const,
-							formula: {
-								op: r.calc,
-								args: [{ ref: "m1" as const }, { ref: "m2" as const }] as const,
-							},
-						},
-					],
-				}),
+		// c1: a calc over the first two measures, exact unless one of them is a float.
+		// c2: the first measure (or c1) with a function.
+		...calcsOf(r.calc, r.measures.length, r.fn),
 	}));
+
+function calcsOf(
+	op: "+" | "-" | "*" | "/" | undefined,
+	measures: number,
+	fn: "share" | "change" | undefined,
+): Pick<WireQuery, "calc"> {
+	const c1 =
+		op === undefined || measures < 2
+			? undefined
+			: {
+					as: "c1" as const,
+					formula: { op, args: [{ ref: "m1" as const }, { ref: "m2" as const }] as const },
+				};
+	// c2 is always the second calc, so an order entry on "c2" names it.
+	const c2 = {
+		as: "c2" as const,
+		formula: { ref: c1 === undefined ? ("m1" as const) : ("c1" as const) },
+	};
+	const filler = { as: "c1" as const, formula: { ref: "m1" as const } };
+	if (fn === undefined) return c1 === undefined ? {} : { calc: [c1] };
+	return { calc: [c1 ?? filler, { ...c2, fn }] };
+}
 
 /** The calendars the law runs in: UTC with Monday weeks, and New York with Sunday weeks. */
 const calendar = fc.constantFrom(UTC, {

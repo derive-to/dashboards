@@ -1,6 +1,8 @@
 import type { Cell, WireQuery } from "../query/types";
 import type { Group, Key } from "../result/order";
+import { canonical } from "../value/canonical";
 import { levelRows, type Pass } from "./read";
+import { previousByKey, type Refs } from "./refs";
 import { labelling, rank, withCalcs } from "./shape";
 import { type Fragment, keyword, sql } from "./sql";
 
@@ -60,11 +62,12 @@ function isCut(query: WireQuery, ordered: boolean, cap: number | undefined, read
 }
 
 /**
- * Every group over the whole range, ranked and cut to the limit, with each group's label.
+ * Every group over the whole range, ranked and cut to the limit, with each group's label. A
+ * calc's share is of the whole range and its change from the group's comparison period.
  * More groups than the cap is `truncated`: cut in rank order when the database ranked, and
  * no groups at all when ranking needs every group, so a cut never shows the wrong top.
  */
-export async function ranked(pass: Pass): Promise<Ranked> {
+export async function ranked(pass: Pass, refs: Refs): Promise<Ranked> {
 	const { query } = pass;
 	const cap = pass.input.maxRows;
 	const order = rankOrder(pass);
@@ -78,9 +81,20 @@ export async function ranked(pass: Pass): Promise<Ranked> {
 	const relabel = labelling(groups);
 	const truncated = isCut(query, order !== undefined, cap, groups.length);
 	if (truncated && order === undefined) return { kept: [], dropped: false, truncated, relabel };
+	const previous = await previousByKey(
+		pass,
+		groups.map((g) => g.key),
+	);
+	const values = (g: (typeof groups)[number]) => {
+		const before = previous.get(canonical(g.key));
+		return withCalcs(query, g.cells, {
+			...(refs.whole === undefined ? {} : { total: refs.whole }),
+			...(before === undefined ? {} : { previous: before }),
+		});
+	};
 	const all = rank(
 		query,
-		groups.map((g) => ({ key: g.key, value: withCalcs(query, g.cells) })),
+		groups.map((g) => ({ key: g.key, value: values(g) })),
 	);
 	const kept = all.slice(0, want);
 	return { kept, dropped: !truncated && all.length > kept.length, truncated, relabel };

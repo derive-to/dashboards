@@ -1,4 +1,5 @@
 import { CORE_CASES } from "./cases-core";
+import { DERIVED_CASES } from "./cases-derived";
 import { FILTER_CASES } from "./cases-filters";
 import { NUMBER_CASES } from "./cases-numbers";
 import { TIME_CASES } from "./cases-time";
@@ -6,4 +7,10 @@ import { TIME_CASES } from "./cases-time";
 export type { ConformanceCase } from "./helpers";
 export { OWNER } from "./helpers";
 
-export const CASES = [...CORE_CASES, ...TIME_CASES, ...FILTER_CASES, ...NUMBER_CASES];
+export const CASES = [
+	...CORE_CASES,
+	...TIME_CASES,
+	...FILTER_CASES,
+	...NUMBER_CASES,
+	...DERIVED_CASES,
+];

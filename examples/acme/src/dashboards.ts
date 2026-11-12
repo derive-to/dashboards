@@ -29,6 +29,8 @@ export const OVERVIEW: CodeDashboard = {
 					{ widget: "byStatus", x: 8, y: 2, w: 4, h: 4 },
 					{ widget: "byAssignee", x: 0, y: 6, w: 6, h: 5 },
 					{ widget: "revenue", x: 6, y: 6, w: 6, h: 5 },
+					{ widget: "workload", x: 0, y: 11, w: 6, h: 5 },
+					{ widget: "statusShare", x: 6, y: 11, w: 6, h: 5 },
 				],
 			},
 		],
@@ -120,6 +122,33 @@ export const OVERVIEW: CodeDashboard = {
 						limit: 5,
 						other: true,
 						total: true,
+					}),
+				},
+			},
+			// The top 5 assignees, each bar split into the top 2 priorities and Other.
+			workload: {
+				kind: "bar",
+				title: "Tasks by assignee and priority",
+				queries: {
+					main: tasks({
+						measures: [{ id: "n", measure: "task.count" }],
+						dimensions: [
+							{ id: "who", member: "task.assignee.name", limit: 5 },
+							{ id: "p", member: "task.priority", limit: 2, other: true },
+						],
+						time: { dimension: "task.createdAt", range: lastDays(30) },
+					}),
+				},
+			},
+			statusShare: {
+				kind: "table",
+				title: "Share of tasks by status",
+				queries: {
+					main: tasks({
+						measures: [{ id: "n", measure: "task.count" }],
+						dimensions: [{ id: "s", member: "task.status" }],
+						time: { dimension: "task.createdAt", range: lastDays(30) },
+						calc: [{ id: "share", formula: { ref: "n" }, fn: "share" }],
 					}),
 				},
 			},

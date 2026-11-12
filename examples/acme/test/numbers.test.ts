@@ -106,6 +106,57 @@ describe("Acme's dashboard equals hand-written SQL", () => {
 		});
 	});
 
+	it("tasks by assignee and priority for Ada: each dimension's own top, and Other", async () => {
+		const assignees = (
+			await sql(
+				`SELECT a.name FROM ${TASKS} LEFT JOIN person a ON a.id = t.assignee_id
+				 WHERE ${ADA} AND ${IN_RANGE} GROUP BY a.name
+				 ORDER BY count(*) DESC, a.name COLLATE "C" NULLS LAST LIMIT 5`,
+			)
+		).map(([name]) => name);
+		const priorities = (
+			await sql(
+				`SELECT t.priority FROM ${TASKS} WHERE ${ADA} AND ${IN_RANGE} GROUP BY t.priority
+				 ORDER BY count(*) DESC, t.priority COLLATE "C" NULLS LAST LIMIT 2`,
+			)
+		).map(([p]) => p);
+		const kept = (column: string, n: number) =>
+			`EXISTS (SELECT 1 FROM unnest($${n}::text[]) AS k(v) WHERE k.v IS NOT DISTINCT FROM ${column})`;
+		const from = `${TASKS} LEFT JOIN person a ON a.id = t.assignee_id WHERE ${ADA} AND ${IN_RANGE} AND ${kept("a.name", 1)}`;
+		const rows = await sql(
+			`SELECT a.name, t.priority, count(*) FROM ${from} AND ${kept("t.priority", 2)}
+			 GROUP BY 1, 2 ORDER BY a.name COLLATE "C" NULLS LAST, t.priority COLLATE "C" NULLS LAST`,
+			[assignees, priorities],
+		);
+		const other = await sql(
+			`SELECT a.name, count(*) FROM ${from} AND NOT ${kept("t.priority", 2)}
+			 GROUP BY 1 ORDER BY a.name COLLATE "C" NULLS LAST`,
+			[assignees, priorities],
+		);
+		const got = await rowsOf("ada", "workload");
+		expect(other.length).toBeGreaterThan(0);
+		expect(got.rows).toEqual(rows.map(([name, p, n]) => [name, p, int(n)]));
+		expect(got.segmentOther ?? []).toEqual(other.map(([name, n]) => [name, null, int(n)]));
+	});
+
+	it("share of tasks by status for Grace: each status of all her tasks", async () => {
+		const groups = await sql(
+			`SELECT t.status, count(*) FROM ${TASKS} WHERE ${GRACE} AND ${IN_RANGE}
+			 GROUP BY t.status ORDER BY t.status COLLATE "C"`,
+		);
+		const total = groups.reduce((sum, [, n]) => sum + BigInt(String(n)), 0n);
+		// count x 100 / total, rounded half to even to six places.
+		const share = (n: unknown) => {
+			const scaled = BigInt(String(n)) * 100n * 1_000_000n;
+			const [q, r] = [scaled / total, scaled % total];
+			const up = 2n * r > total || (2n * r === total && q % 2n === 1n);
+			const v = (up ? q + 1n : q).toString().padStart(7, "0");
+			return `${v.slice(0, -6)}.${v.slice(-6)}`;
+		};
+		const got = (await rowsOf("grace", "statusShare")).rows;
+		expect(got).toEqual(groups.map(([status, n]) => [status, int(n), dec(share(n))]));
+	});
+
 	it("revenue by month for Ada, last 6 months with zero fill; Grace has no access", async () => {
 		const months = await sql(
 			`SELECT to_char(m, 'YYYY-MM-DD'), coalesce((SELECT sum(amount_cents) FROM invoice

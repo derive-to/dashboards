@@ -41,6 +41,20 @@ export type FormulaNode =
 export type Format = "number" | "percent" | "currency" | "duration";
 
 /**
+ * A function over a whole calc, read after the groups are known. `share`: the calc as a
+ * percent of the same calc over every row (of its time bucket, with a grain), so a limit never
+ * changes it. `change`: the percent change from the comparison period; for a calc formatted as
+ * a percent, the change in points.
+ */
+export type FormulaFn = "share" | "change";
+
+/**
+ * A dimension's own top N: its values ranked alone over the whole range by the query's order,
+ * the rest left out, or with `other` returned as `segmentOther`. A chart's segments.
+ */
+export type DimensionCut = { limit?: number; other?: boolean };
+
+/**
  * The query that runs. A stored query is this plus editing ids.
  *
  * `kind` is the query's type. The first release has one: group and aggregate the rows of one
@@ -57,7 +71,7 @@ export type WireQuery = {
 		label?: string;
 	}[];
 	/** 0 to 10: own (`source.dim`) or one hop away (`source.join.dim`). */
-	dimensions?: readonly { as: DimensionAlias; member: string }[];
+	dimensions?: readonly ({ as: DimensionAlias; member: string } & DimensionCut)[];
 	time?: {
 		dimension: string;
 		grain?: Grain;
@@ -65,7 +79,7 @@ export type WireQuery = {
 		compare?: "previous_period" | "previous_year";
 	};
 	filters?: WireFilter;
-	calc?: readonly { as: CalcAlias; formula: FormulaNode; format?: Format }[];
+	calc?: readonly { as: CalcAlias; formula: FormulaNode; fn?: FormulaFn; format?: Format }[];
 	/** With a limit and no order, the default is the first measure descending, then the keys. */
 	order?: readonly { by: MeasureAlias | CalcAlias | DimensionAlias; dir: "asc" | "desc" }[];
 	/** The top N groups of the non-time dimensions, ranked over the whole range. */
@@ -97,7 +111,7 @@ export type TypedQuery<M extends Model> = {
 			filter?: TypedFilter<M, S>;
 			label?: string;
 		}[];
-		dimensions?: readonly { as: DimensionAlias; member: DimensionId<M, S> }[];
+		dimensions?: readonly ({ as: DimensionAlias; member: DimensionId<M, S> } & DimensionCut)[];
 		time?: {
 			dimension: OwnDimensionId<M, S>;
 			grain?: Grain;
@@ -123,10 +137,10 @@ export type StoredQuery = {
 		filter?: StoredFilter;
 		label?: string;
 	}[];
-	dimensions?: readonly { id: EntryId; member: string }[];
+	dimensions?: readonly ({ id: EntryId; member: string } & DimensionCut)[];
 	time?: WireQuery["time"];
 	filters?: StoredFilter;
-	calc?: readonly { id: EntryId; formula: StoredFormulaNode; format?: Format }[];
+	calc?: readonly { id: EntryId; formula: StoredFormulaNode; fn?: FormulaFn; format?: Format }[];
 	order?: readonly { id: EntryId; by: EntryId; dir: "asc" | "desc" }[];
 	limit?: number;
 	other?: boolean;
@@ -215,6 +229,11 @@ export type ResultLevels = {
 	rows: readonly (readonly Cell[])[];
 	totals?: readonly (readonly Cell[])[];
 	other?: readonly (readonly Cell[])[];
+	/**
+	 * With a dimension's `other`: the values its limit left out, as one group per remaining key,
+	 * in the rows' layout with that dimension's cell null.
+	 */
+	segmentOther?: readonly (readonly Cell[])[];
 };
 
 export type Result = ResultLevels & {

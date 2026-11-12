@@ -1,13 +1,13 @@
 import type { Cell } from "../query/types";
-import { comparator, compareKeys, type Group, type Key } from "../result/order";
+import { readsPrevious } from "../result/calc";
+import { comparator, type Key } from "../result/order";
 import { canonical } from "../value/canonical";
-import { type OracleInput, type SourceRow, sourceOf } from "./data";
+import type { OracleInput, SourceRow } from "./data";
 import { factRows, unreadable } from "./facts";
-import { groupLabels, groupValue } from "./groups";
+import { groupLabels } from "./groups";
 import { levels } from "./levels";
-import { comparisonQuery, fillBuckets } from "./time-axis";
-import { bucketOf } from "./time-value";
-import { type ValueCtx, valueCells } from "./values";
+import { groupsOf, passOf, perBucket, rankValues } from "./split";
+import { comparisonQuery } from "./time-axis";
 
 /** Rows are `[bucket?, ...dimensions, ...measures, ...calcs]`; Other and totals have one row per bucket. */
 export type OracleResult = {
@@ -15,20 +15,13 @@ export type OracleResult = {
 	rows: Cell[][];
 	other?: Cell[][];
 	totals?: Cell[][];
+	/** With a dimension's `other`: the values its limit left out. */
+	segmentOther?: Cell[][];
 	/** The comparison period, restricted to the groups the main result has. */
 	compare?: { rows: Cell[][]; totals?: Cell[][]; range: { from: string; to: string } };
 	/** Set when the principal can read no row of the fact source: no rows, not zeros. */
 	unreadable?: true;
 };
-
-function perBucket(ctx: ValueCtx, rows: readonly SourceRow[], grain: boolean): Cell[][] {
-	const groups = levels(
-		rows,
-		(row) => [bucketOf(ctx.input, row)],
-		(rs) => valueCells(ctx, rs),
-	);
-	return groups.rows.map((g) => [...(grain ? g.key : []), ...g.value]);
-}
 
 function columnsOf(input: OracleInput, grain: boolean): string[] {
 	const { query } = input;
@@ -40,51 +33,17 @@ function columnsOf(input: OracleInput, grain: boolean): string[] {
 	];
 }
 
-type Pass = {
-	input: OracleInput;
-	ctx: ValueCtx;
-	rows: SourceRow[];
-	dimsKey: (row: SourceRow) => Key;
-};
-
-/** The kept groups split by bucket, in bucket order then rank, with empty buckets filled. */
-function timeGroups(pass: Pass, keptRows: readonly SourceRow[], ranked: readonly Group<Cell[]>[]) {
-	const { input, ctx, dimsKey } = pass;
-	const byTime = comparator(input.query, 1);
-	const split = levels(
-		keptRows,
-		(row) => [bucketOf(input, row), ...dimsKey(row)],
-		(rs) => valueCells(ctx, rs),
-	);
-	const sorted = split.rows.toSorted(
-		(a, b) => compareKeys(a.key.slice(0, 1), b.key.slice(0, 1)) || byTime(a, b),
-	);
-	const dims = (input.query.dimensions ?? []).length === 0 ? [[]] : ranked.map((g) => g.key);
-	return fillBuckets(input, sorted, dims);
-}
-
-function answer(input: OracleInput): OracleResult {
+function answer(input: OracleInput, previous?: SourceRow[]): OracleResult {
 	const { query } = input;
-	const ctx: ValueCtx = { input, source: sourceOf(input.model, query.source) };
-	const dimsKey = (row: SourceRow): Key =>
-		(query.dimensions ?? []).map((d) => groupValue(input, row, d.member));
-	const pass: Pass = { input, ctx, rows: factRows(input), dimsKey };
-	const values = (rs: readonly SourceRow[]) => valueCells(ctx, rs);
+	const pass = passOf(input, previous);
+	const { dimsKey } = pass;
+	const values = rankValues(pass);
 	const grain = query.time?.grain !== undefined;
 	const limit = query.limit === undefined ? {} : { limit: query.limit };
 	const ranked = levels(pass.rows, dimsKey, values, { ...limit, rankBy: comparator(query, 0) });
 	const kept = new Set(ranked.rows.map((g) => canonical(g.key)));
 	const isKept = (row: SourceRow) => kept.has(canonical(dimsKey(row)));
-	const ungrouped = !grain && (query.dimensions ?? []).length === 0;
-	const groups: readonly Group<Cell[]>[] = ungrouped
-		? [{ key: [], value: values(pass.rows) }]
-		: grain
-			? timeGroups(
-					pass,
-					pass.rows.filter((row) => isKept(row)),
-					ranked.rows,
-				)
-			: ranked.rows;
+	const groups = groupsOf(pass, ranked.rows, isKept, values);
 	const rest = pass.rows.filter((row) => !isKept(row));
 	const labels = groupLabels(input, pass.rows, dimsKey);
 	const relabel = (key: Key): Key => {
@@ -95,8 +54,8 @@ function answer(input: OracleInput): OracleResult {
 	return {
 		columns: columnsOf(input, grain),
 		rows: groups.map((g) => [...relabel(g.key), ...g.value]),
-		...(query.other === true && rest.length > 0 ? { other: perBucket(ctx, rest, grain) } : {}),
-		...(query.total === true ? { totals: perBucket(ctx, pass.rows, grain) } : {}),
+		...(query.other === true && rest.length > 0 ? { other: perBucket(pass, rest, false) } : {}),
+		...(query.total === true ? { totals: perBucket(pass, pass.rows, true) } : {}),
 	};
 }
 
@@ -110,7 +69,7 @@ function answer(input: OracleInput): OracleResult {
  * comparison reads the comparison span with the same query and keeps only the groups the
  * main result has.
  */
-export function evaluate(input: OracleInput): OracleResult {
+export function evaluatePlain(input: OracleInput): OracleResult {
 	if (unreadable(input)) {
 		return {
 			columns: columnsOf(input, input.query.time?.grain !== undefined),
@@ -118,8 +77,13 @@ export function evaluate(input: OracleInput): OracleResult {
 			unreadable: true,
 		};
 	}
-	const main = answer(input);
 	const second = comparisonQuery(input);
+	const main = answer(
+		input,
+		second !== undefined && readsPrevious(input.query)
+			? factRows({ ...input, query: second.query })
+			: undefined,
+	);
 	if (second === undefined) return main;
 	const previous = answer({ ...input, query: second.query });
 	const offset = input.query.time?.grain === undefined ? 0 : 1;

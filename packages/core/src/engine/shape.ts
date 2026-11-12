@@ -1,6 +1,6 @@
 import type { Model } from "../model/types";
 import type { Calendar, Cell, Grain, WireQuery } from "../query/types";
-import { calcCell } from "../result/calc";
+import { type CalcRefs, valueRow } from "../result/calc";
 import { comparator, compareKeys, type Group, type Key } from "../result/order";
 import { zeroValues } from "../result/zero";
 import { bucketLabels, epochDayLabel } from "../time/bucket";
@@ -51,10 +51,8 @@ export function decodeRow(layout: Layout, raw: readonly unknown[]): Decoded {
 }
 
 /** Measures, then calcs from them, in the query's column order. */
-export function withCalcs(query: WireQuery, cells: readonly Cell[]): Cell[] {
-	const byAlias = new Map<string, Cell>(query.measures.map((m, i) => [m.as, cells[i] ?? null]));
-	for (const c of query.calc ?? []) byAlias.set(c.as, calcCell(c.formula, byAlias));
-	return [...query.measures, ...(query.calc ?? [])].map((e) => byAlias.get(e.as) ?? null);
+export function withCalcs(query: WireQuery, cells: readonly Cell[], refs: CalcRefs = {}): Cell[] {
+	return valueRow(query, cells, refs);
 }
 
 /** Groups ranked by the query's order, ties by key: the oracle's rule, from its one owner. */
@@ -100,11 +98,18 @@ export function fill(
 	);
 }
 
-/** Per-bucket rows of Other or totals, sorted by bucket; without a grain, one row. */
-export function perBucketRows(query: WireQuery, rows: readonly Decoded[]): Cell[][] {
+/**
+ * Per-bucket rows of Other or totals, sorted by bucket; without a grain, one row. `refsOf`
+ * gives each bucket's reference rows for its calcs with a function.
+ */
+export function perBucketRows(
+	query: WireQuery,
+	rows: readonly Decoded[],
+	refsOf: (bucket: Primitive) => CalcRefs = () => ({}),
+): Cell[][] {
 	const grain = query.time?.grain !== undefined;
 	return rows
-		.map((r) => ({ key: [r.bucket], value: withCalcs(query, r.cells) }))
+		.map((r) => ({ key: [r.bucket], value: withCalcs(query, r.cells, refsOf(r.bucket)) }))
 		.toSorted((a, b) => compareKeys(a.key, b.key))
 		.map((g) => [...(grain ? g.key : []), ...g.value]);
 }

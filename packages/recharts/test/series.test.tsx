@@ -45,4 +45,25 @@ describe("toSeries", () => {
 			{ x: "Nov 2", 's"open"': 1 },
 		]);
 	});
+
+	it("draws a segment's left-out values as one more series, Other", () => {
+		const answer = {
+			columns: [
+				{ as: "d1", label: "Assignee", type: "string" as const },
+				{ as: "d2", label: "Priority", type: "string" as const },
+				{ as: "m1", label: "Tasks", type: "int" as const },
+			],
+			rows: [
+				["Ada", "high", { t: "int" as const, v: "3" }],
+				["Hal", "high", { t: "int" as const, v: "1" }],
+			],
+			segmentOther: [["Ada", null, { t: "int" as const, v: "2" }]],
+		};
+		const { points, series } = toSeries(answer, "en-US");
+		expect(series.map((s) => s.label)).toEqual(["high", "Other"]);
+		expect(points).toEqual([
+			{ x: "Ada", 's"high"': 3, other: 2 },
+			{ x: "Hal", 's"high"': 1 },
+		]);
+	});
 });

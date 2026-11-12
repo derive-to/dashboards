@@ -1,6 +1,7 @@
 import { parseMemberId, resolveDimension, resolveMeasure } from "../model/member";
 import type { MeasureDef, Model } from "../model/types";
 import type { Issue, SourceName } from "../types/primitives";
+import { derivedIssues } from "./derived-rules";
 import type { WireFilter } from "./filter";
 import type { FormulaNode, WireQuery } from "./types";
 
@@ -121,6 +122,7 @@ export function queryClosure(model: Model, query: WireQuery): Closure & { issues
 			issue(w, `"${query.time.dimension}" is not a time dimension.`, ["time", "dimension"]);
 	}
 	aliases(w, query);
+	w.issues.push(...derivedIssues(model, query));
 	return {
 		sources: [...w.sources].toSorted(),
 		members: [...w.members].toSorted(),

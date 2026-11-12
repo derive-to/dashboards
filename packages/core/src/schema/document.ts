@@ -48,7 +48,14 @@ const storedQuery = z.looseObject({
 		)
 		.readonly(),
 	dimensions: z
-		.array(z.looseObject({ id: name, member: name }))
+		.array(
+			z.looseObject({
+				id: name,
+				member: name,
+				limit: z.number().int().min(1).max(1000).exactOptional(),
+				other: z.boolean().exactOptional(),
+			}),
+		)
 		.readonly()
 		.exactOptional(),
 	time: z
@@ -65,6 +72,7 @@ const storedQuery = z.looseObject({
 			z.looseObject({
 				id: name,
 				formula: storedFormula,
+				fn: z.enum(["share", "change"]).exactOptional(),
 				format: z.enum(["number", "percent", "currency", "duration"]).exactOptional(),
 			}),
 		)
