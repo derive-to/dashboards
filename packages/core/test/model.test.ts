@@ -3,10 +3,13 @@ import { defineModel, type Model, ModelError, validateModel } from "../src/index
 import { deriveModel } from "./fixtures/derive-model";
 
 type Loose = Record<string, unknown>;
-type Sources = { team: Loose; ticket: Loose };
+/** The model as loose data, so a case can delete or replace any part of it. */
+type LooseModel = { version: 1; tenant: Loose; sources: { team: Loose; ticket: Loose } };
+
+const issuesOf = (model: LooseModel) => validateModel(model as unknown as Model);
 
 /** A small valid model. Each case below breaks it in exactly one way. */
-function base(): Model & { sources: Sources } {
+function base(): LooseModel {
 	return {
 		version: 1,
 		tenant: { keys: ["org"] },
@@ -34,7 +37,7 @@ function base(): Model & { sources: Sources } {
 				},
 			},
 		},
-	} as Model & { sources: Sources };
+	};
 }
 
 const exact = { scale: 2, stored: "minor_units" };
@@ -48,7 +51,7 @@ const manyTerms = Array.from({ length: 17 }, (_, i) => col(`c${i}`)).reduce<unkn
 );
 
 /** [what is broken, how, the issue code it must produce] */
-const BROKEN: [string, (m: ReturnType<typeof base>) => void, string][] = [
+const BROKEN: [string, (m: LooseModel) => void, string][] = [
 	["no tenant binding", (m) => delete m.sources.ticket.tenant, "TENANT_MISSING"],
 	[
 		"a tenant key with no column",
@@ -184,21 +187,21 @@ const BROKEN: [string, (m: ReturnType<typeof base>) => void, string][] = [
 
 describe("validateModel", () => {
 	it("accepts the base model and the Derive fixture", () => {
-		expect(validateModel(base())).toEqual([]);
+		expect(issuesOf(base())).toEqual([]);
 		expect(validateModel(deriveModel)).toEqual([]);
 	});
 
 	it.each(BROKEN)("refuses %s", (_what, breakIt, code) => {
 		const model = base();
 		breakIt(model);
-		expect(validateModel(model).map((i) => i.code)).toContain(code);
+		expect(issuesOf(model).map((i) => i.code)).toContain(code);
 	});
 
 	it("reports a via loop once, with its path", () => {
 		const model = base();
 		Object.assign(model.sources.team, { joins: { lead: toOne }, policy: { via: "lead" } });
 		Object.assign(model.sources.ticket, { policy: { via: "team" } });
-		const loops = validateModel(model).filter((i) => i.code === "VIA_CYCLE");
+		const loops = issuesOf(model).filter((i) => i.code === "VIA_CYCLE");
 		expect(loops.map((i) => i.message)).toEqual([expect.stringMatching(/team -> ticket -> team/)]);
 	});
 
@@ -208,7 +211,7 @@ describe("validateModel", () => {
 			where: { member: "ticket.team.name", op: "equals", values: ["Core"] },
 			measures: sum({ op: "-", args: [{ op: "*", args: [{ lit: 2 }, col("a")] }, col("b")] }),
 		});
-		expect(validateModel(model)).toEqual([]);
+		expect(issuesOf(model)).toEqual([]);
 	});
 });
 
@@ -219,7 +222,7 @@ describe("defineModel", () => {
 		delete model.sources.ticket.policy;
 		const error = (() => {
 			try {
-				return defineModel(model);
+				return defineModel(model as unknown as Model);
 			} catch (thrown) {
 				return thrown;
 			}
