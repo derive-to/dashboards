@@ -19,6 +19,8 @@ dashboards inside your app, and every query runs under your tenancy and row-acce
   filters and orders.
 - **Filters and queries.** One filter tree and one query shape, each with a stored form
   (with editing ids) and a wire form (the one that runs).
+- **The access kernel.** `effectiveFilter` builds the filter that runs: tenant, row policy,
+  locks, required filters, the query, then plugin additions, all joined by AND.
 - **The oracle.** The reference answer every database engine must match. Today it covers the
   filter truth table.
 

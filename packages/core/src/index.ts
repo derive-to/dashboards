@@ -48,6 +48,7 @@ export {
 	type RequiredEntry,
 	type StoredLockEntry,
 } from "./query/compose";
+export { type AccessParts, effectiveFilter } from "./query/effective";
 export {
 	type BoundFilter,
 	isBound,
