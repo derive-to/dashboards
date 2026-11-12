@@ -47,6 +47,29 @@ jobs:
         run: pnpm lint:package
       - name: Types resolve for consumers
         run: pnpm lint:types-package
+      - name: The built package loads and answers in Node
+        run: pnpm smoke
+      - name: The built package bundles for Workers with no Node built-ins
+        run: pnpm smoke:workers
+
+  runtimes:
+    name: Bun and Deno load the built package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - uses: oven-sh/setup-bun@v2
+      - name: Bun
+        run: bun scripts/smoke-dist.mjs
+      - uses: denoland/setup-deno@v2
+      - name: Deno
+        run: deno run --allow-read scripts/smoke-dist.mjs
 
   security:
     name: Secrets and dependency audit
