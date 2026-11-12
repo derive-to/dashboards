@@ -1,0 +1,149 @@
+import { EngineError } from "../error/refusal";
+import { resolveDimension } from "../model/member";
+import type { DimensionDef, Expr, ExprFunction, Model, TimeStorage } from "../model/types";
+import type { Primitive, SourceName } from "../types/primitives";
+import { sourceDef } from "./access";
+import type { Build, Scope } from "./build";
+import { leafSql, type ValueType } from "./leaf";
+import { type Fragment, ident, join, keyword, sql } from "./sql";
+
+/** A member's value on a row, with what it needs to be compared: its type and collation. */
+export type MemberSql = { sql: Fragment; type: ValueType; collation: "binary" | "ci" };
+
+type TimeDim = Extract<DimensionDef, { kind: "time" }>;
+
+/** A time column as whole microseconds since the epoch, or null when it does not parse. */
+export function instantSql(b: Build, alias: string, dim: TimeDim): Fragment {
+	const column = ident(alias, dim.column);
+	const storage: TimeStorage = dim.storage;
+	const d = b.dialect;
+	if (storage === "timestamptz") return d.timestamptzMicros(column);
+	if (storage === "date") return d.dateMicros(column, b.calendar.timezone);
+	if (storage === "epoch_ms") return sql`round(${d.cast(column, "numeric")} * 1000)`;
+	if (storage === "epoch_s") return sql`round(${d.cast(column, "numeric")} * 1000000)`;
+	if (typeof storage === "object" && "timestamp" in storage) {
+		return d.naiveMicros(d.cast(column, "text"), storage.timestamp);
+	}
+	return d.textMicros(column);
+}
+
+function timeDimension(model: Model, source: SourceName, name: string): TimeDim {
+	const dim = sourceDef(model, source).dimensions[name];
+	if (dim?.kind !== "time")
+		throw new EngineError("TIME_UNKNOWN", `"${name}" is not a time dimension.`);
+	return dim;
+}
+
+const FUNCTIONS: Record<ExprFunction, (b: Build, args: readonly Fragment[]) => Fragment> = {
+	coalesce: (_b, args) => sql`coalesce(${join(args)})`,
+	abs: (b, [x = sql`NULL`]) => sql`abs(${b.dialect.cast(x, "float")})`,
+	round: (b, [x = sql`NULL`]) => sql`floor(${b.dialect.cast(x, "float")} + 0.5)`,
+	length: (b, [x = sql`NULL`]) => sql`char_length(${b.dialect.cast(x, "text")})`,
+	lower_fold: (b, [x = sql`NULL`]) => b.dialect.fold(b.dialect.cast(x, "text")),
+};
+
+type ExprCtx = { b: Build; alias: string; source: SourceName };
+
+function caseSql(ctx: ExprCtx, expr: Extract<Expr, { case: unknown }>): Fragment {
+	const branches = expr.case.map((branch) => {
+		const left = exprSql(ctx, branch.when.left);
+		const test = leafSql(
+			ctx.b,
+			{ sql: left, type: typeOf(branch.when.values), collation: "binary" },
+			branch.when.op,
+			branch.when.values,
+		);
+		return sql`WHEN ${test} THEN ${exprSql(ctx, branch.then)}`;
+	});
+	const otherwise = expr.else === undefined ? sql`NULL` : exprSql(ctx, expr.else);
+	return sql`CASE ${join(branches, sql` `)} ELSE ${otherwise} END`;
+}
+
+function typeOf(values: readonly Primitive[]): ValueType {
+	const first = values.find((v) => v !== null);
+	return typeof first === "number" ? "number" : typeof first === "boolean" ? "boolean" : "string";
+}
+
+/** A model expression on one row. Null in, null out, as in the oracle. */
+export function exprSql(ctx: ExprCtx, expr: Expr): Fragment {
+	const { b } = ctx;
+	if ("col" in expr) return ident(ctx.alias, expr.col);
+	if ("lit" in expr) return sql`${expr.lit}`;
+	if ("op" in expr) {
+		const [x, y] = expr.args.map((arg) => b.dialect.cast(exprSql(ctx, arg), "float"));
+		return sql`(${x} ${keyword(expr.op)} ${y})`;
+	}
+	if ("fn" in expr)
+		return FUNCTIONS[expr.fn](
+			b,
+			expr.args.map((arg) => exprSql(ctx, arg)),
+		);
+	if ("case" in expr) return caseSql(ctx, expr);
+	const instant = (name: string) =>
+		instantSql(b, ctx.alias, timeDimension(b.model, ctx.source, name));
+	if ("datePart" in expr)
+		return b.dialect.datePart(instant(expr.of), expr.datePart, b.calendar.timezone);
+	return b.dialect.cast(
+		sql`(${instant(expr.elapsed.end)} - ${instant(expr.elapsed.start)})`,
+		"float",
+	);
+}
+
+function bucketSql(
+	b: Build,
+	alias: string,
+	dim: Extract<DimensionDef, { kind: "bucket" }>,
+): Fragment {
+	const value = b.dialect.cast(ident(alias, dim.of), "float");
+	const arms = dim.edges.map(
+		(edge, i) => sql`WHEN ${value} < ${edge} THEN ${dim.labels[i] ?? null}`,
+	);
+	const last = dim.labels[dim.edges.length] ?? null;
+	return sql`CASE WHEN ${value} IS NULL THEN NULL ${join(arms, sql` `)} ELSE ${last} END`;
+}
+
+/** A dimension's value on a row of its source under `alias`. */
+function dimensionSql(
+	b: Build,
+	at: { scope: Scope; alias: string; source: SourceName },
+	dim: DimensionDef,
+): MemberSql {
+	const { scope, alias, source } = at;
+	const binary = { collation: "binary" as const };
+	switch (dim.kind) {
+		case "string":
+			return { sql: ident(alias, dim.column), type: "string", collation: dim.collation };
+		case "number":
+			return { sql: b.dialect.cast(ident(alias, dim.column), "float"), type: "number", ...binary };
+		case "boolean":
+			return { sql: ident(alias, dim.column), type: "boolean", ...binary };
+		case "time":
+			return { sql: b.dialect.cast(ident(alias, dim.column), "text"), type: "string", ...binary };
+		case "ref": {
+			const target = scope.joins.get(dim.join);
+			if (target === undefined || alias !== scope.alias) {
+				throw new EngineError(
+					"MEMBER_UNKNOWN",
+					`A reference through "${dim.join}" is one join too far.`,
+				);
+			}
+			return { sql: ident(target, dim.label), type: "string", ...binary };
+		}
+		case "bucket":
+			return { sql: bucketSql(b, alias, dim), type: "string", ...binary };
+		case "expr":
+			return { sql: exprSql({ b, alias, source }, dim.expr), type: dim.type, ...binary };
+	}
+}
+
+/** A member id's value in a scope: an own dimension, or one hop through a to-one join. */
+export function memberSql(b: Build, scope: Scope, id: string): MemberSql {
+	const resolved = resolveDimension(b.model, scope.source, id);
+	if (resolved === undefined) {
+		throw new EngineError("MEMBER_UNKNOWN", `"${id}" is not a dimension of "${scope.source}".`);
+	}
+	const alias = resolved.join === undefined ? scope.alias : scope.joins.get(resolved.join);
+	if (alias === undefined)
+		throw new EngineError("JOIN_UNKNOWN", `There is no join "${resolved.join ?? ""}".`);
+	return dimensionSql(b, { scope, alias, source: resolved.source }, resolved.dimension);
+}

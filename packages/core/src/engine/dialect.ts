@@ -1,0 +1,39 @@
+import type { DatePart } from "../model/types";
+import type { Calendar, Grain } from "../query/types";
+import type { NaiveRule } from "../time/zone";
+import type { Sql } from "../types/source";
+import type { Fragment } from "./sql";
+
+/** The SQL types the engine casts to. */
+export type SqlType = "text" | "float" | "boolean" | "numeric" | "bigint";
+
+/**
+ * Everything engine-specific about SQL. The planner builds every statement through this
+ * interface, so SQLite in M2 is another implementation of it. Time values are whole
+ * microseconds since the epoch; a value that does not fit its storage's grammar is null.
+ */
+export interface Dialect {
+	readonly id: "postgres" | "sqlite";
+	compile(fragment: Fragment): Sql;
+	cast(value: Fragment, type: SqlType): Fragment;
+	/** Unicode simple case folding, from core's table. */
+	fold(text: Fragment): Fragment;
+	/** Text compared and ordered by code point, whatever the column's collation. */
+	binary(text: Fragment): Fragment;
+	/** Literal substring and prefix tests: no wildcard in `part` has meaning. */
+	contains(text: Fragment, part: Fragment): Fragment;
+	startsWith(text: Fragment, part: Fragment): Fragment;
+	/** Text time in the one grammar, with its offset. */
+	textMicros(text: Fragment): Fragment;
+	/** A naive wall-clock time in its column's zone, by the column's rules. */
+	naiveMicros(text: Fragment, rule: NaiveRule): Fragment;
+	timestamptzMicros(value: Fragment): Fragment;
+	/** The first instant of a `date` value's day in a zone. */
+	dateMicros(value: Fragment, zone: string): Fragment;
+	/** Days since 1970-01-01 of a `date` value. */
+	dateEpochDay(value: Fragment): Fragment;
+	/** The epoch day a day-or-longer bucket starts on, from the epoch day of a local date. */
+	bucketDay(epochDay: Fragment, grain: Exclude<Grain, "hour">, calendar: Calendar): Fragment;
+	datePart(micros: Fragment, part: DatePart, zone: string): Fragment;
+	percentile(value: Fragment, p: number): Fragment;
+}

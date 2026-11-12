@@ -24,7 +24,7 @@
 		"audit:facts": "node scripts/audit-facts.mjs",
 		"lint:errors": "node scripts/generate-errors-doc.mjs --check",
 		"smoke": "node scripts/smoke-dist.mjs",
-		"smoke:workers": "esbuild packages/core/dist/index.mjs packages/core/dist/oracle/index.mjs packages/core/dist/query/schema.mjs --bundle --platform=neutral --conditions=workerd,worker,browser --format=esm --outdir=.cache/workers --log-level=warning",
+		"smoke:workers": "esbuild packages/core/dist/index.mjs packages/core/dist/oracle/index.mjs packages/core/dist/query/schema.mjs packages/core/dist/engine/index.mjs --bundle --platform=neutral --conditions=workerd,worker,browser --format=esm --outdir=.cache/workers --log-level=warning",
 		"release": "changeset"
 	},
 	"devDependencies": {

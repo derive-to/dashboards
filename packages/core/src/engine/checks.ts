@@ -1,0 +1,32 @@
+import { EngineError } from "../error/refusal";
+import type { WireQuery } from "../query/types";
+import { resolveRange, type Span } from "../time/range";
+import { isZone } from "../time/temporal";
+import { principalTenant } from "../types/viewer";
+import type { EngineInput } from "./types";
+
+/** A request is refused before any SQL when its tenant or calendar is not valid. */
+export function check(input: EngineInput): void {
+	const values = principalTenant(input.principal);
+	const missing = input.model.tenant.keys.find((key) => (values[key] ?? "") === "");
+	if (missing !== undefined) {
+		throw new EngineError("TENANT_MISSING", `The request has no value for "${missing}".`);
+	}
+	const { timezone, weekStart, fiscalYearStartMonth: month } = input.calendar;
+	if (!isZone(timezone)) {
+		throw new EngineError("ZONE_UNKNOWN", `"${timezone}" is not a known time zone.`);
+	}
+	if (![0, 1, 6].includes(weekStart) || !Number.isInteger(month) || month < 1 || month > 12) {
+		throw new EngineError(
+			"CALENDAR_INVALID",
+			"A calendar's week starts on day 0, 1 or 6 and its fiscal year on month 1 to 12.",
+		);
+	}
+}
+
+export function spanOf(input: EngineInput, query: WireQuery): Span | undefined {
+	if (query.time === undefined) return undefined;
+	const span = resolveRange(query.time.range, input.now, input.calendar);
+	if (span === undefined) throw new EngineError("RANGE_INVALID", "The date range is not valid.");
+	return span;
+}

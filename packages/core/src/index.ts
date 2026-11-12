@@ -175,12 +175,7 @@ export type {
 export type {
 	ColumnType,
 	DbSchema,
-	Dialect,
-	MeasureKind,
-	NumericKind,
-	OffsetSegment,
 	Param,
-	ParamType,
 	PlanNode,
 	QuerySource,
 	ReadSession,

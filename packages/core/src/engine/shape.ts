@@ -1,0 +1,116 @@
+import type { Model } from "../model/types";
+import type { Calendar, Cell, Grain, WireQuery } from "../query/types";
+import { calcCell } from "../result/calc";
+import { comparator, compareKeys, type Group, type Key } from "../result/order";
+import { zeroValues } from "../result/zero";
+import { bucketLabels, epochDayLabel } from "../time/bucket";
+import { formatTextTime } from "../time/instant";
+import type { Span } from "../time/range";
+import type { Primitive } from "../types/primitives";
+import { canonical } from "../value/canonical";
+
+/** A value from the driver as a plain primitive; big integers arrive as text. */
+function primitive(raw: unknown): Primitive {
+	if (raw === null || raw === undefined) return null;
+	if (typeof raw === "string" || typeof raw === "number" || typeof raw === "boolean") return raw;
+	if (typeof raw === "bigint") return raw.toString();
+	throw new TypeError(`The driver returned a ${typeof raw} where a plain value was expected.`);
+}
+
+/** How a row of a level is laid out: [bucket][keys][labels of ci keys][measure columns]. */
+export type Layout = {
+	grain?: Grain;
+	bucket: boolean;
+	keys: number;
+	/** For each key: whether a label column follows the keys for it. */
+	labelled: readonly boolean[];
+	measures: readonly { width: number; decode: (raw: readonly unknown[]) => Cell }[];
+};
+
+export type Decoded = { bucket: Primitive; key: Key; shown: Primitive[]; cells: Cell[] };
+
+function bucketLabel(raw: unknown, grain: Grain | undefined): Primitive {
+	const value = primitive(raw);
+	if (value === null || grain === undefined) return null;
+	return grain === "hour" ? formatTextTime(Number(value)) : epochDayLabel(Number(value));
+}
+
+export function decodeRow(layout: Layout, raw: readonly unknown[]): Decoded {
+	let rest = raw;
+	const next = (n: number) => {
+		const part = rest.slice(0, n);
+		rest = rest.slice(n);
+		return part;
+	};
+	const bucket = layout.bucket ? bucketLabel(next(1)[0], layout.grain) : null;
+	const key = next(layout.keys).map((v) => primitive(v));
+	const labels = next(layout.labelled.filter(Boolean).length).map((v) => primitive(v));
+	const shown = key.map((k, i) => (layout.labelled[i] === true ? (labels.shift() ?? null) : k));
+	const cells = layout.measures.map((m) => m.decode(next(m.width)));
+	return { bucket, key, shown, cells };
+}
+
+/** Measures, then calcs from them, in the query's column order. */
+export function withCalcs(query: WireQuery, cells: readonly Cell[]): Cell[] {
+	const byAlias = new Map<string, Cell>(query.measures.map((m, i) => [m.as, cells[i] ?? null]));
+	for (const c of query.calc ?? []) byAlias.set(c.as, calcCell(c.formula, byAlias));
+	return [...query.measures, ...(query.calc ?? [])].map((e) => byAlias.get(e.as) ?? null);
+}
+
+/** Groups ranked by the query's order, ties by key: the oracle's rule, from its one owner. */
+export function rank(query: WireQuery, groups: readonly Group<Cell[]>[]): Group<Cell[]>[] {
+	const byOrder = comparator(query, 0);
+	return groups.toSorted((a, b) => byOrder(a, b) || compareKeys(a.key, b.key));
+}
+
+/** Rows split by bucket: bucket order, then the query's order within it, then the key. */
+export function sortSplit(query: WireQuery, groups: readonly Group<Cell[]>[]): Group<Cell[]>[] {
+	const byTime = comparator(query, 1);
+	return groups.toSorted(
+		(a, b) =>
+			compareKeys(a.key.slice(0, 1), b.key.slice(0, 1)) ||
+			byTime(a, b) ||
+			compareKeys(a.key, b.key),
+	);
+}
+
+export type FillCtx = {
+	model: Model;
+	query: WireQuery;
+	span: Span | undefined;
+	calendar: Calendar;
+};
+
+/** With `fill: "zero"`, every bucket of the range for every kept group, in bucket then rank order. */
+export function fill(
+	ctx: FillCtx,
+	groups: readonly Group<Cell[]>[],
+	ranked: readonly Key[],
+): Group<Cell[]>[] {
+	const grain = ctx.query.time?.grain;
+	if (ctx.query.fill !== "zero" || grain === undefined || ctx.span === undefined)
+		return [...groups];
+	const byId = new Map(groups.map((g) => [canonical(g.key), g]));
+	const zero = zeroValues(ctx.model, ctx.query);
+	return bucketLabels(ctx.span, grain, ctx.calendar).flatMap((label) =>
+		ranked.map((dims) => {
+			const key: Key = [label, ...dims];
+			return byId.get(canonical(key)) ?? { key, value: zero };
+		}),
+	);
+}
+
+/** Per-bucket rows of Other or totals, sorted by bucket; without a grain, one row. */
+export function perBucketRows(query: WireQuery, rows: readonly Decoded[]): Cell[][] {
+	const grain = query.time?.grain !== undefined;
+	return rows
+		.map((r) => ({ key: [r.bucket], value: withCalcs(query, r.cells) }))
+		.toSorted((a, b) => compareKeys(a.key, b.key))
+		.map((g) => [...(grain ? g.key : []), ...g.value]);
+}
+
+/** What each group shows: its ci labels where it has them, else its key. */
+export function labelling(groups: readonly Decoded[]): (key: Key) => Cell[] {
+	const labels = new Map(groups.map((g) => [canonical(g.key), g.shown]));
+	return (key) => [...(labels.get(canonical(key)) ?? key)];
+}

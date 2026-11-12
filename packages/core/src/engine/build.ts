@@ -1,0 +1,110 @@
+import { EngineError } from "../error/refusal";
+import { parseMemberId } from "../model/member";
+import type { Model } from "../model/types";
+import type { BoundFilter } from "../query/filter";
+import type { Calendar } from "../query/types";
+import type { JoinName, SourceName } from "../types/primitives";
+import { sourceDef } from "./access";
+import type { Dialect } from "./dialect";
+import type { AccessPlan } from "./plan";
+import { type Fragment, ident, join, sql } from "./sql";
+
+/**
+ * One statement being built. Each source is read only through its visibility relation, a
+ * CTE built from the plan's terms; `relations` keeps them in the order they depend on each other.
+ */
+export type Build = {
+	model: Model;
+	dialect: Dialect;
+	calendar: Calendar;
+	plan: AccessPlan;
+	relations: Map<SourceName, Fragment>;
+	building: Set<SourceName>;
+	/** Renders a source's access terms; set by the statement module to break the import cycle. */
+	terms: (b: Build, source: SourceName, alias: string) => Fragment;
+};
+
+/** Where member ids are read: a source under an alias, with the to-one joins it needs. */
+export type Scope = { source: SourceName; alias: string; joins: ReadonlyMap<JoinName, string> };
+
+/** The joins a list of member ids needs from `source`: every `source.join.name`, and own refs. */
+function joinsFor(model: Model, source: SourceName, members: readonly string[]): Set<JoinName> {
+	const joins = new Set<JoinName>();
+	for (const id of members) {
+		const ref = parseMemberId(id);
+		if (ref === undefined || ref.source !== source) {
+			throw new EngineError("MEMBER_UNKNOWN", `"${id}" is not a dimension of "${source}".`);
+		}
+		if (ref.join !== undefined) joins.add(ref.join);
+		const own = sourceDef(model, source).dimensions[ref.name];
+		if (ref.join === undefined && own?.kind === "ref") joins.add(own.join);
+	}
+	return joins;
+}
+
+/** The member ids a filter reads on its own row; some and none read child rows, in their own scope. */
+export function filterMembers(filter: BoundFilter | undefined): string[] {
+	if (filter === undefined) return [];
+	if ("all" in filter) return filter.all.flatMap(filterMembers);
+	if ("any" in filter) return filter.any.flatMap(filterMembers);
+	if ("not" in filter) return filterMembers(filter.not);
+	if ("some" in filter || "none" in filter) return [];
+	return [filter.member];
+}
+
+/** The visibility relation of a source, built on first use. */
+export function relation(b: Build, source: SourceName): Fragment {
+	const name = ident(`v_${source}`);
+	if (b.relations.has(source)) return name;
+	if (b.building.has(source)) {
+		throw new EngineError(
+			"PLAN_ASSERTION",
+			`Sources reach each other in a loop through "${source}".`,
+		);
+	}
+	b.building.add(source);
+	const body = b.terms(b, source, "s");
+	b.building.delete(source);
+	b.relations.set(source, body);
+	return name;
+}
+
+/** `FROM relation alias` plus a LEFT JOIN to each needed target's visibility relation. */
+export function scopeFrom(
+	b: Build,
+	from: { source: SourceName; alias: string; relation: Fragment },
+	members: readonly string[],
+): { scope: Scope; from: Fragment } {
+	const def = sourceDef(b.model, from.source);
+	const joins = new Map<JoinName, string>();
+	const parts: Fragment[] = [sql`${from.relation} AS ${ident(from.alias)}`];
+	for (const name of joinsFor(b.model, from.source, members)) {
+		const target = def.joins?.[name];
+		if (target === undefined || target.relationship === "one_to_many") {
+			throw new EngineError("JOIN_UNKNOWN", `There is no join "${name}" to one row.`);
+		}
+		const alias = `${from.alias}_${name}`;
+		const on = target.on.map(
+			([local, foreign]) => sql`${ident(alias, foreign)} = ${ident(from.alias, local)}`,
+		);
+		parts.push(
+			sql`LEFT JOIN ${relation(b, target.to)} AS ${ident(alias)} ON ${join(on, sql` AND `)}`,
+		);
+		joins.set(name, alias);
+	}
+	return { scope: { source: from.source, alias: from.alias, joins }, from: join(parts, sql` `) };
+}
+
+/** The physical table of a source. */
+export function table(b: Build, source: SourceName): Fragment {
+	const def = sourceDef(b.model, source);
+	return def.schema === undefined ? ident(def.table) : ident(def.schema, def.table);
+}
+
+/** `WITH` and every relation the statement used, in dependency order. */
+export function withClause(b: Build): Fragment {
+	const ctes = [...b.relations.entries()].map(
+		([source, body]) => sql`${ident(`v_${source}`)} AS NOT MATERIALIZED (${body})`,
+	);
+	return ctes.length === 0 ? sql`` : sql`WITH ${join(ctes)} `;
+}

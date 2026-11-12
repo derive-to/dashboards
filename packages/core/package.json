@@ -40,15 +40,22 @@
 			"dev-source": "./src/oracle/index.ts",
 			"types": "./dist/oracle/index.d.mts",
 			"default": "./dist/oracle/index.mjs"
+		},
+		"./engine": {
+			"dev-source": "./src/engine/index.ts",
+			"types": "./dist/engine/index.d.mts",
+			"default": "./dist/engine/index.mjs"
 		}
 	},
 	"dependencies": {
 		"big.js": "catalog:",
 		"canonicalize": "catalog:",
+		"kysely": "catalog:",
 		"temporal-polyfill": "catalog:",
 		"zod": "catalog:"
 	},
 	"devDependencies": {
+		"@electric-sql/pglite": "catalog:",
 		"@types/big.js": "catalog:",
 		"fast-check": "catalog:",
 		"z3-solver": "catalog:"

@@ -22,6 +22,11 @@ const KEY_RULES = {
 	"access: tenant, policy and locks only narrow": [
 		"laws/oracle.laws.test.ts",
 		"conformance/cases-core.ts",
+		"test/assert-plan.test.ts",
+	],
+	"engines: Postgres gives the oracle's answers": [
+		"conformance/engine.test.ts",
+		"laws/engine.laws.test.ts",
 	],
 	"filters: one truth table, nulls included": [
 		"laws/filter.laws.test.ts",

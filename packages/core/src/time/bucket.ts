@@ -1,6 +1,6 @@
 import type { Calendar, Grain } from "../query/types";
 import { formatTextTime, MICROS_PER_HOUR, type Micros } from "./instant";
-import { microsOf, type Temporal, zonedAt } from "./temporal";
+import { microsOf, Temporal, zonedAt } from "./temporal";
 import { startOfDate } from "./zone";
 
 type DateGrain = Exclude<Grain, "hour">;
@@ -95,4 +95,9 @@ export function bucketLabels(
 		at = nextBucketStart(at, grain, calendar);
 	}
 	return labels;
+}
+
+/** The label of a day-or-longer bucket from the epoch day it starts on. */
+export function epochDayLabel(epochDay: number): string {
+	return new Temporal.PlainDate(1970, 1, 1).add({ days: epochDay }).toString();
 }

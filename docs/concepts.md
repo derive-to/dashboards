@@ -219,9 +219,30 @@ endpoint without it does not compile. Two plugins with the same id do not compil
 
 - A **query source** (`QuerySource`) is a physical connection: it opens read-only sessions,
   introspects tables, and runs SQL built by its **dialect**.
-- A **dialect** (`Dialect`) is everything engine-specific about SQL. A new engine implements
-  it. A method that cannot be done exactly returns `null`, and the query is refused instead
-  of approximated.
+- A **dialect** (`Dialect`) is everything engine-specific about SQL: casts, case folding,
+  the text-time grammar, naive timestamps, date parts and percentiles. Postgres ships today
+  (`postgres` in `@derive-dashboards/core/engine`); SQLite is another implementation of it.
+
+### How the engine runs a query
+
+`runQuery(input, session)` from `@derive-dashboards/core/engine` answers a query on a
+database with exactly the oracle's answer:
+
+- Every source is read through one relation that carries its tenant, its row policy as
+  bound for the principal, its `where`, and every lock and required filter on it. No
+  statement names a table any other way, so a join, a `some` or a `via` parent cannot skip them.
+- A lock or required filter on another source than the fact is checked on each fact row: the
+  row it reaches through its join exists, is visible, and passes the filter.
+- Before each statement runs, `assertPlan` binds tenant and policy again with its own code and
+  refuses the plan (`PLAN_ASSERTION`) if any term is missing or changed.
+- Totals, Other and the top N are each computed by the database from rows. Ranking, calcs,
+  exact division and zero fill run afterwards in the same code the oracle uses.
+- Time buckets use the zone's offsets from the runtime's zone data, so Postgres and the oracle
+  agree on every clock change.
+- `case`-insensitive members need the fold function: `foldFunctionSql()` returns its DDL.
+
+Not built yet: the `NUMERIC_STORAGE` check for NaN in decimal columns, ranking in SQL for
+large group counts, and the row cap.
 - The **dashboard store** (`DashboardStore`) keeps dashboards, versions and drafts. Every
   write is one transaction.
 

@@ -12,6 +12,7 @@ const OWNERS = new Map([
 	["big.js", "packages/core/src/exact/decimal.ts"],
 	["canonicalize", "packages/core/src/value/canonical.ts"],
 	["zod", "packages/core/src/query/schema.ts"],
+	["kysely", "packages/core/src/engine/sql.ts"],
 ]);
 
 /** @param {string} path @param {string} code */

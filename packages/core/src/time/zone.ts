@@ -52,3 +52,9 @@ export function offsetSegments(span: Span, zone: string): OffsetSegment[] {
 	}
 	return segments;
 }
+
+/** The first date whose first instant in `zone` is at or after `instant`, as `YYYY-MM-DD`. */
+export function firstDateFrom(instant: Micros, zone: string): string {
+	const date = zonedAt(instant, zone).toPlainDate();
+	return (startOfDate(date, zone) < instant ? date.add({ days: 1 }) : date).toString();
+}
