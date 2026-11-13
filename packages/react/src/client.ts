@@ -154,7 +154,7 @@ export function createDashboardsClient<S extends DashboardsServer = DashboardsSe
 			...(body === undefined ? {} : { body: JSON.stringify(body) }),
 			...(signal === undefined ? {} : { signal }),
 		});
-		checkContract(response);
+		checkContract(response, options.schemas);
 		return response;
 	};
 	async function fetchJson(path: string, body?: unknown, signal?: AbortSignal): Promise<unknown> {

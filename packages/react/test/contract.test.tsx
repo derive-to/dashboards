@@ -19,11 +19,18 @@ describe("reading the server's answers", () => {
 		await expect(client.listDashboards()).rejects.toMatchObject({ code: "CONTRACT_MISMATCH" });
 	});
 
-	it("reads an answer that fits, with schemas, and with none", async () => {
+	it("reads an answer that fits, with schemas and without", async () => {
 		const checked = createDashboardsClient({ fetch: server(listed), schemas });
 		await expect(checked.listDashboards()).resolves.toEqual(listed);
-		const plain = createDashboardsClient({ fetch: server(listed, null) });
+		const plain = createDashboardsClient({ fetch: server(listed) });
 		await expect(plain.listDashboards()).resolves.toEqual(listed);
+	});
+
+	it("refuses an answer with no fingerprint unless schemas check it, saying how to fix it", async () => {
+		const plain = createDashboardsClient({ fetch: server(listed, null) });
+		await expect(plain.listDashboards()).rejects.toThrow(/Access-Control-Expose-Headers/u);
+		const checked = createDashboardsClient({ fetch: server(listed, null), schemas });
+		await expect(checked.listDashboards()).resolves.toEqual(listed);
 	});
 
 	it("refuses, with schemas, an answer of the wrong shape, naming the endpoint", async () => {

@@ -91,8 +91,10 @@ from it.
 
 Every answer carries `dd-contract`, the fingerprint of the contract's answers
 (`CONTRACT_VERSION`). A client from another release refuses an answer that carries a different
-one (`CONTRACT_MISMATCH`, "reload the page") instead of reading a shape it does not know; a
-cross-origin host exposes the header (`Access-Control-Expose-Headers: dd-contract`).
+one (`CONTRACT_MISMATCH`, "reload the page") instead of reading a shape it does not know. An
+answer with no fingerprint is refused the same way unless the client checks answers with
+schemas (below), so a proxy that strips the header, or a cross-origin server that does not
+expose it (`Access-Control-Expose-Headers: dd-contract`), cannot turn the check off silently.
 
 To also check every answer's shape, give the client the schemas:
 

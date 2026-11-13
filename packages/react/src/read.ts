@@ -12,9 +12,20 @@ export type ClientSchemas = {
 	tileLine: { parse(input: unknown): TileLine };
 };
 
-/** A server from another release: its answers are not read, whatever they hold. */
-export function checkContract(response: Response): void {
+/**
+ * A server from another release: its answers are not read, whatever they hold. An answer with
+ * no fingerprint is refused too when nothing else checks it (no schemas), so a proxy that strips
+ * the header, or a cross-origin server that does not expose it, cannot turn the check off
+ * silently.
+ */
+export function checkContract(response: Response, schemas: ClientSchemas | undefined): void {
 	const sent = response.headers.get("dd-contract");
+	if (sent === null && schemas === undefined)
+		throw new DashboardsError(502, {
+			code: "CONTRACT_MISMATCH",
+			message:
+				"The server's answer has no dd-contract header, so this page cannot tell it is the same release. A proxy may be removing it; a server on another origin must expose it (Access-Control-Expose-Headers: dd-contract).",
+		});
 	if (sent !== null && sent !== CONTRACT_VERSION)
 		throw new DashboardsError(409, {
 			code: "CONTRACT_MISMATCH",
