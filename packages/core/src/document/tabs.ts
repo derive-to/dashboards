@@ -1,0 +1,56 @@
+import { type Outcome, ok, refuse } from "./outcome";
+import type { CommandBody, Doc } from "./types";
+
+type TabCommand = Extract<CommandBody, { type: `tab.${string}` }>;
+
+const clampIndex = (n: number, length: number) => Math.min(Math.max(Math.trunc(n), 0), length);
+
+function addTab(doc: Doc, c: Extract<TabCommand, { type: "tab.add" }>): Outcome {
+	if (doc.tabs.some((t) => t.id === c.id))
+		return refuse("TAB_EXISTS", `There is already a tab "${c.id}".`);
+	if (c.title.trim() === "") return refuse("TITLE_EMPTY", "A tab needs a title.");
+	const at = clampIndex(c.at ?? doc.tabs.length, doc.tabs.length);
+	const tab = { id: c.id, title: c.title, layout: [] };
+	return ok({ ...doc, tabs: [...doc.tabs.slice(0, at), tab, ...doc.tabs.slice(at)] });
+}
+
+function updateTab(doc: Doc, c: Extract<TabCommand, { type: "tab.update" }>): Outcome {
+	if (!doc.tabs.some((t) => t.id === c.id))
+		return refuse("TAB_UNKNOWN", `There is no tab "${c.id}".`);
+	if (c.title.trim() === "") return refuse("TITLE_EMPTY", "A tab needs a title.");
+	return ok({ ...doc, tabs: doc.tabs.map((t) => (t.id === c.id ? { ...t, title: c.title } : t)) });
+}
+
+function moveTab(doc: Doc, c: Extract<TabCommand, { type: "tab.move" }>): Outcome {
+	const tab = doc.tabs.find((t) => t.id === c.id);
+	if (tab === undefined) return refuse("TAB_UNKNOWN", `There is no tab "${c.id}".`);
+	const rest = doc.tabs.filter((t) => t.id !== c.id);
+	const to = clampIndex(c.to, rest.length);
+	return ok({ ...doc, tabs: [...rest.slice(0, to), tab, ...rest.slice(to)] });
+}
+
+/** Removing a tab removes the widgets on it, so none is left on no tab. */
+function removeTab(doc: Doc, id: string): Outcome {
+	const tab = doc.tabs.find((t) => t.id === id);
+	if (tab === undefined) return refuse("TAB_UNKNOWN", `There is no tab "${id}".`);
+	if (doc.tabs.length === 1) return refuse("TAB_LAST", "A dashboard needs at least one tab.");
+	const gone = new Set(tab.layout.map((i) => i.widget));
+	const widgets = Object.fromEntries(Object.entries(doc.widgets).filter(([w]) => !gone.has(w)));
+	return ok({ ...doc, tabs: doc.tabs.filter((t) => t.id !== id), widgets });
+}
+
+/** Applies one tab command. Pure, like every command. */
+export function reduceTab(doc: Doc, command: TabCommand): Outcome {
+	switch (command.type) {
+		case "tab.add":
+			return addTab(doc, command);
+		case "tab.update":
+			return updateTab(doc, command);
+		case "tab.move":
+			return moveTab(doc, command);
+		case "tab.remove":
+			return removeTab(doc, command.id);
+	}
+}
+
+export const isTabCommand = (c: CommandBody): c is TabCommand => c.type.startsWith("tab.");

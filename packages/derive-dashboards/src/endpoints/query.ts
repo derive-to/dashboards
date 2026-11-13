@@ -40,7 +40,7 @@ export function queryEndpoints(rt: Runtime) {
 		queryRun: createDashEndpoint("/query/run", {
 			method: "POST",
 			access: { kind: "signed_in" },
-			parse: (input) => parseWith(bodies.query, input),
+			parse: (input) => parseWith(bodies.query, input, "QUERY_INVALID"),
 			handler: async ({ body, principal, request }) =>
 				execute(await freeExecution(rt, principal, request, body.query)),
 		}),
@@ -48,7 +48,7 @@ export function queryEndpoints(rt: Runtime) {
 			method: "POST",
 			access: { kind: "signed_in" },
 			respond: "ndjson",
-			parse: (input) => parseWith(bodies.queryBatch, input),
+			parse: (input) => parseWith(bodies.queryBatch, input, "QUERY_INVALID"),
 			handler: ({ body, principal, request }) =>
 				streamLines(
 					body.queries.map(
@@ -59,7 +59,7 @@ export function queryEndpoints(rt: Runtime) {
 		queryRecords: createDashEndpoint("/query/records", {
 			method: "POST",
 			access: { kind: "signed_in" },
-			parse: (input) => parseWith(bodies.queryRecords, input),
+			parse: (input) => parseWith(bodies.queryRecords, input, "QUERY_INVALID"),
 			handler: async ({ body, principal, request }) => {
 				// The rows show the source's record columns, so the viewer needs view on those too.
 				const columns = recordDimensions(rt.options.model, body.query.source).map((n, i) => ({
@@ -77,7 +77,7 @@ export function queryEndpoints(rt: Runtime) {
 		queryValidate: createDashEndpoint("/query/validate", {
 			method: "POST",
 			access: { kind: "signed_in" },
-			parse: (input) => parseWith(bodies.query, input),
+			parse: (input) => parseWith(bodies.query, input, "QUERY_INVALID"),
 			handler: ({ body }) => ({ issues: queryClosure(rt.options.model, body.query).issues }),
 		}),
 	};

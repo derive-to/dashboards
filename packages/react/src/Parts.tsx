@@ -43,6 +43,7 @@ export function Bars({ board, props }: { board: Board; props: DashboardProps }) 
 				<EditBar
 					edit={edit}
 					doc={board.shown?.doc ?? edit.draft.doc}
+					firstPublish={board.version === 0}
 					onReview={panels.openReview}
 				/>
 			)}

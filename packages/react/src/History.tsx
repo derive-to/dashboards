@@ -1,7 +1,8 @@
 import type { VersionEntry } from "@derive-dashboards/core";
 import { useState } from "react";
-import useSWR from "swr";
+import useSWR, { useSWRConfig } from "swr";
 import { useDashboards } from "./context";
+import { LIST_KEY } from "./DashboardList";
 import { formatInstant } from "./format";
 import { Panel } from "./ReviewPanel";
 
@@ -73,6 +74,7 @@ export function HistoryPanel(props: {
 /** Restoring and copying a version: one request at a time, its failure kept to show. */
 function useVersionActions(dashboardId: string) {
 	const { client } = useDashboards();
+	const { mutate } = useSWRConfig();
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string>();
 	const run = async (work: () => Promise<void>) => {
@@ -97,6 +99,7 @@ function useVersionActions(dashboardId: string) {
 		copy: (version: number, title: string, done: (id: string) => void) =>
 			run(async () => {
 				const made = await client.newDashboard({ title, from: { dashboardId, version } });
+				await mutate(LIST_KEY);
 				done(made.dashboardId);
 			}),
 	};

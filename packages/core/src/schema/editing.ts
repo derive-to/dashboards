@@ -47,6 +47,11 @@ const change = z.union([
 		control: z.string(),
 		label: z.string(),
 	}),
+	z.looseObject({
+		kind: z.enum(["tab.added", "tab.removed", "tab.renamed", "tab.moved"]),
+		tab: z.string(),
+		title: z.string(),
+	}),
 	z.looseObject({ kind: z.literal("lock") }),
 ]) satisfies z.ZodType<Change>;
 const changes = z.array(change).readonly();

@@ -98,9 +98,26 @@ export const bodies = {
 	discardDraft: z.strictObject({ dashboardId: id, expectedRevision: z.int().min(0) }),
 };
 
-/** Checks a body against its schema; a body it does not accept is a 400 that says why. */
-export function parseWith<T>(schema: z.ZodType<T>, input: unknown): T {
+/** Each problem with a body, as one line a person can act on: where it is, and what is wrong. */
+function described(error: z.ZodError): string {
+	return error.issues
+		.map((issue) => {
+			const where = issue.path.map(String).join(".");
+			return where === "" ? issue.message : `${where}: ${issue.message}`;
+		})
+		.join("; ");
+}
+
+/**
+ * Checks a body against its schema; a body it does not accept is a 400 that says where and why.
+ * A free query's body is refused as `QUERY_INVALID`, any other as `BODY_INVALID`.
+ */
+export function parseWith<T>(
+	schema: z.ZodType<T>,
+	input: unknown,
+	code: "BODY_INVALID" | "QUERY_INVALID" = "BODY_INVALID",
+): T {
 	const parsed = schema.safeParse(input);
-	if (!parsed.success) throw new HttpError(400, "QUERY_INVALID", z.prettifyError(parsed.error));
+	if (!parsed.success) throw new HttpError(400, code, described(parsed.error));
 	return parsed.data;
 }

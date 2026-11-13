@@ -99,12 +99,12 @@ export function preview(db: DashAdapter, a: ByAuthor): Promise<Preview> {
 
 /** Refuses a review made on another version than the current one: the person reviews again. */
 export function expectHead(head: number, expected: number): void {
-	if (head !== expected)
-		throw new HttpError(
-			409,
-			"HEAD_MOVED",
-			`Someone published version ${String(head)} while you were reviewing. Review the result on top of it.`,
-		);
+	if (head === expected) return;
+	const why =
+		expected > head
+			? `There is no version ${String(expected)}; the current version is ${String(head)}.`
+			: `Someone published version ${String(head)} while you were reviewing.`;
+	throw new HttpError(409, "HEAD_MOVED", `${why} Review the result on top of it.`);
 }
 
 /**

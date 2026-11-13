@@ -1,5 +1,5 @@
 import type { CommandBody, DraftResponse, PublishResponse } from "@derive-dashboards/core";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { DashboardsError } from "./client";
 import { useDashboards } from "./context";
 import type { Messages } from "./messages";
@@ -21,13 +21,30 @@ export type DraftStatus = { busy: boolean; saved: boolean; error?: string };
 export type Attempt = { ok: true } | { ok: false; failure: unknown };
 
 /**
- * Runs one draft request at a time and keeps its failure to show. A refusal because the draft
- * moved on (another tab of the same person) reloads it.
+ * State that requests read when they run, not when they were asked for: a value for drawing,
+ * and `current()` for the request that runs after the one before it finished.
+ */
+function useLatest<T>(initial: T) {
+	const [value, setValue] = useState(initial);
+	const ref = useRef(value);
+	const set = (next: T) => {
+		ref.current = next;
+		setValue(next);
+	};
+	return { value, set, current: () => ref.current };
+}
+
+/**
+ * Runs draft requests one after another, in the order they were asked for, and keeps the last
+ * failure to show. An Undo pressed while a save is on its way runs after it, against the draft
+ * the save returned, so quick edits never collide with each other. A refusal because the draft
+ * moved on elsewhere (another tab of the same person) reloads it.
  */
 function useRun(dashboardId: string, setDraft: (draft: DraftResponse) => void) {
 	const { client, messages } = useDashboards();
 	const [status, setStatus] = useState<DraftStatus>({ busy: false, saved: false });
-	const attempt = async (work: () => Promise<void>): Promise<Attempt> => {
+	const queue = useRef<Promise<unknown>>(Promise.resolve());
+	const perform = async (work: () => Promise<void>): Promise<Attempt> => {
 		setStatus({ busy: true, saved: false });
 		try {
 			await work();
@@ -40,6 +57,11 @@ function useRun(dashboardId: string, setDraft: (draft: DraftResponse) => void) {
 			return { ok: false, failure };
 		}
 	};
+	const attempt = (work: () => Promise<void>): Promise<Attempt> => {
+		const next = queue.current.then(() => perform(work));
+		queue.current = next;
+		return next;
+	};
 	/** Resolves to whether the request worked. */
 	const run = async (work: () => Promise<void>) => (await attempt(work)).ok;
 	return { status, attempt, run };
@@ -50,46 +72,50 @@ export type DraftClosed =
 	| { published: PublishResponse; removed: false; changes: number }
 	| { published?: undefined; removed: boolean };
 
+type Latest<T> = { value: T; set: (next: T) => void; current: () => T };
+
 /**
  * Undo and redo over the whole draft. Undo asks the server to step back the last edit, which
  * hands its commands back; Redo applies them again. A new edit clears what Redo could bring back.
  */
 function useSteps(
 	dashboardId: string,
-	draft: DraftResponse | undefined,
-	set: (draft: DraftResponse) => void,
+	draft: Latest<DraftResponse | undefined>,
 	run: (work: () => Promise<void>) => Promise<boolean>,
 ) {
 	const { client } = useDashboards();
-	const [redo, setRedo] = useState<(readonly CommandBody[])[]>([]);
+	const redo = useLatest<(readonly CommandBody[])[]>([]);
 	const [last, setLast] = useState<{ undone: readonly CommandBody[] }>();
-	const send = async (bodies: readonly CommandBody[], base: DraftResponse) => {
+	const send = async (bodies: readonly CommandBody[]) => {
+		const base = draft.current();
+		if (base === undefined) return;
 		const commands = bodies.map((body) => ({ ...body, commandId: crypto.randomUUID() }));
 		const applied = await client.applyDraft({ dashboardId, baseRevision: base.revision, commands });
-		set(applied.draft);
+		draft.set(applied.draft);
 	};
 	return {
 		send,
-		canRedo: draft !== undefined && redo.length > 0,
-		lastUndone: draft === undefined ? undefined : last?.undone,
+		canRedo: draft.value !== undefined && redo.value.length > 0,
+		lastUndone: draft.value === undefined ? undefined : last?.undone,
 		forget: () => {
-			setRedo([]);
+			redo.set([]);
 			setLast(undefined);
 		},
 		undo: () =>
 			run(async () => {
-				if (draft === undefined || draft.steps === 0) return;
-				const back = await client.undoDraft({ dashboardId, expectedRevision: draft.revision });
-				set(back.draft);
-				setRedo([...redo, back.undone]);
+				const now = draft.current();
+				if (now === undefined || now.steps === 0) return;
+				const back = await client.undoDraft({ dashboardId, expectedRevision: now.revision });
+				draft.set(back.draft);
+				redo.set([...redo.current(), back.undone]);
 				setLast({ undone: back.undone });
 			}),
 		redo: () =>
 			run(async () => {
-				const next = redo.at(-1);
-				if (draft === undefined || next === undefined) return;
-				await send(next, draft);
-				setRedo(redo.slice(0, -1));
+				const next = redo.current().at(-1);
+				if (next === undefined) return;
+				await send(next);
+				redo.set(redo.current().slice(0, -1));
 				setLast(undefined);
 			}),
 	};
@@ -98,7 +124,7 @@ function useSteps(
 /** Publishing or discarding the draft, which closes it. */
 function useClose(
 	dashboardId: string,
-	draft: DraftResponse | undefined,
+	draft: Latest<DraftResponse | undefined>,
 	work: {
 		attempt: (w: () => Promise<void>) => Promise<Attempt>;
 		close: (closed: DraftClosed) => void;
@@ -112,22 +138,24 @@ function useClose(
 		 */
 		publish: (head: number) =>
 			work.attempt(async () => {
-				if (draft === undefined) return;
+				const now = draft.current();
+				if (now === undefined) return;
 				const published = await client.publishDraft({
 					dashboardId,
-					expectedRevision: draft.revision,
-					requestId: `${draft.authorId}:${String(draft.generation)}:${String(draft.revision)}`,
+					expectedRevision: now.revision,
+					requestId: `${now.authorId}:${String(now.generation)}:${String(now.revision)}`,
 					head,
 				});
-				work.close({ published, removed: false, changes: draft.changes.length });
+				work.close({ published, removed: false, changes: now.changes.length });
 			}),
 		discard: async () =>
 			(
 				await work.attempt(async () => {
-					if (draft === undefined) return;
+					const now = draft.current();
+					if (now === undefined) return;
 					const { removed } = await client.discardDraft({
 						dashboardId,
-						expectedRevision: draft.revision,
+						expectedRevision: now.revision,
 					});
 					work.close({ removed });
 				})
@@ -137,48 +165,52 @@ function useClose(
 
 /**
  * The viewer's draft of one dashboard: start it, apply edits, step back and forward through
- * them, publish on top of the version a review showed, or discard. Edits apply against the
- * draft's revision; if the draft moved on, it is reloaded and the edit is reported, never
- * silently applied to a different draft.
+ * them, publish on top of the version a review showed, or discard. Requests run one after
+ * another, each against the draft the one before returned; if the draft moved on elsewhere, it
+ * is reloaded and the edit is reported, never silently applied to a different draft.
  */
+/** Before Edit, and after a publish or discard: no draft. */
+const NO_DRAFT: DraftResponse | undefined = undefined;
+
 export function useDraft(dashboardId: string, onClosed: (closed: DraftClosed) => void) {
 	const { client } = useDashboards();
-	const [draft, setDraft] = useState<DraftResponse>();
-	const { status, attempt, run } = useRun(dashboardId, setDraft);
-	const steps = useSteps(dashboardId, draft, setDraft, run);
+	const draft = useLatest<DraftResponse | undefined>(NO_DRAFT);
+	const { status, attempt, run } = useRun(dashboardId, draft.set);
+	const steps = useSteps(dashboardId, draft, run);
 	const close = (closed: DraftClosed) => {
-		setDraft(undefined);
+		draft.set(undefined);
 		steps.forget();
 		onClosed(closed);
 	};
 	const closing = useClose(dashboardId, draft, { attempt, close });
 	return {
 		...closing,
-		draft,
-		/** Replaces the draft with one the server returned (after a review decision or an adoption). */
+		draft: draft.value,
+		/** The draft as the latest answer left it, for a request that runs after others. */
+		current: draft.current,
+		/** Replaces the draft with one the server returned (after a review decision). */
 		replace: (next: DraftResponse) => {
-			setDraft(next);
+			draft.set(next);
 			steps.forget();
 		},
-		/** Runs a draft request of the caller's own, one at a time, its failure shown like any other. */
+		/** Runs a draft request of the caller's own, in turn, its failure shown like any other. */
 		run,
 		status,
 		busy: status.busy,
 		error: status.error,
 		apply: (bodies: readonly CommandBody[]) =>
 			run(async () => {
-				if (draft === undefined) return;
-				await steps.send(bodies, draft);
+				await steps.send(bodies);
 				steps.forget();
 			}),
 		undo: steps.undo,
 		redo: steps.redo,
-		canUndo: draft !== undefined && draft.steps > 0,
+		canUndo: draft.value !== undefined && draft.value.steps > 0,
 		canRedo: steps.canRedo,
 		lastUndone: steps.lastUndone,
 		start: () =>
 			run(async () => {
-				setDraft(await client.startDraft(dashboardId));
+				draft.set(await client.startDraft(dashboardId));
 			}),
 	};
 }

@@ -72,8 +72,23 @@ function applyEndpoint(rt: Runtime) {
 		handler: async ({ body, principal, request }) => {
 			const user = userOf(principal);
 			const parsed = parseCommands(body.commands);
-			if (!parsed.ok)
-				throw new HttpError(400, "EDIT_REFUSED", "An edit is not well formed.", parsed.issues);
+			if (!parsed.ok) {
+				const why = parsed.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
+				throw new HttpError(
+					400,
+					"EDIT_REFUSED",
+					`An edit is not well formed: ${why}`,
+					parsed.issues,
+				);
+			}
+			const ids = parsed.commands.map((c) => c.commandId);
+			const repeated = ids.find((cid, i) => ids.indexOf(cid) !== i);
+			if (repeated !== undefined)
+				throw new HttpError(
+					400,
+					"DUPLICATE_COMMAND_ID",
+					`The command id "${repeated}" is used twice in one batch; give each command its own.`,
+				);
 			const resource = await dashboardResource(rt.options, request, user, body.dashboardId);
 			await checkCommands(rt, user.viewer, resource, parsed.commands);
 			return storeFor(rt, request).applyDraft({

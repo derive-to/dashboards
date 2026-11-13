@@ -22,6 +22,7 @@ function Title({ doc, edit }: { doc: Doc; edit: DraftEditor }) {
 		<input
 			className="dd-title dd-title-input"
 			aria-label={messages.dashboardTitle}
+			maxLength={500}
 			value={typed ?? doc.meta.title}
 			onChange={(event) => {
 				setTyped(event.target.value);

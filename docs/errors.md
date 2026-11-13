@@ -120,6 +120,8 @@ An edit the document reducer refuses.
 | `DOCUMENT_INVALID` | A stored or code-defined dashboard document does not match the document schema. |
 | `DOCUMENT_TOO_NEW` | A dashboard document was written by a newer version of the library than this one. |
 | `LOCK_UNKNOWN` | The edit names a lock that does not exist. |
+| `TAB_EXISTS` | A tab with that id already exists. |
+| `TAB_LAST` | The edit would remove the dashboard's last tab. |
 | `TAB_UNKNOWN` | The edit names a tab that does not exist. |
 | `TITLE_EMPTY` | The dashboard title is empty. |
 | `WIDGET_EXISTS` | A widget with that id already exists. |
@@ -131,6 +133,7 @@ Returned to a client by the request handler. Plugins add their own.
 
 | Code | Cause |
 | --- | --- |
+| `BODY_INVALID` | The request body is not well formed; the message says where and why. |
 | `CONTRACT_MISMATCH` | This page and the dashboards server are from different releases. Reload the page. |
 | `DRAFT_CLOSED` | The draft was published or discarded. Start a new edit. |
 | `DRAFT_CONFLICT` | The draft changed since this edit was made. Reload the draft and try again. |
@@ -150,6 +153,7 @@ Returned to a client by the request handler. Plugins add their own.
 | `QUERY_REFERENCE` | The query refers to an entry that does not exist. |
 | `QUERY_TIMEOUT` | The query ran past its deadline. |
 | `REPLAY_REFUSED` | Some of the draft's changes no longer apply to the newer version. Drop them or put their widgets back, then publish. |
+| `REQUEST_REUSED` | A request id already made something else; a new request needs a new id. |
 | `RETRYABLE` | The request could not complete. Try again. |
 | `STORE_REQUIRED` | Editing dashboards needs a store: pass `database` to deriveDashboards. |
 | `TENANT_MISSING` | The request has no value for a tenant key. |

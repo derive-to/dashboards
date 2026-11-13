@@ -52,9 +52,16 @@ export function createDashEndpoint<
 	return { path, ...options };
 }
 
+/**
+ * What a hook sees: the request as the endpoint saw it, and, in an `after` hook, the answer it
+ * gave (`result`), so a host can act on what happened: log who published which version, tell
+ * a channel an agent changed a dashboard. A streamed answer (`ndjson`) has no `result`.
+ */
+export type HookContext = EndpointContext<unknown> & { result?: unknown };
+
 export type DashHook = {
 	matcher: (path: string) => boolean;
-	handler: (ctx: EndpointContext<unknown>) => Awaitable<void>;
+	handler: (ctx: HookContext) => Awaitable<void>;
 };
 
 /** A plugin's own slice of the dashboard document, under `ext.<key>`. */

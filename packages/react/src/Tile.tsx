@@ -12,6 +12,8 @@ type Props = {
 	controlLabels?: ReadonlyMap<string, string>;
 	/** Buttons beside the title, such as Edit and Remove while the dashboard is a draft. */
 	actions?: ReactNode;
+	/** What changed about it, beside its title: New, Edited, Moved, or a preview's mark. */
+	badge?: ReactNode;
 };
 
 function Body({ widget, result, loading }: Props) {
@@ -76,6 +78,7 @@ export function Tile(props: Props) {
 				<h3 className="dd-tile-title" title={props.widget.title}>
 					{props.widget.title}
 				</h3>
+				{props.badge}
 				<span className="dd-tile-actions">
 					{hasRows(props.result) ? (
 						<button

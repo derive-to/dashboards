@@ -29,11 +29,12 @@ export function toSeries(
 	format: CellFormat = {},
 ): { points: Point[]; series: Series[]; split: boolean } {
 	const keyCount = answer.columns.filter((c) => !isValue(c)).length;
-	// Charts draw measures; a calc (a share, a change) reads on another scale, so it stays in
-	// the table and the tooltip of a widget that has measures to draw.
+	// A calc (a share, a change) is what the person added the widget to see, so a chart draws
+	// its calcs when it has any; the measures they read stay in the table and the tooltip. The
+	// two never share an axis, since they read on different scales.
 	const all = answer.columns.slice(keyCount);
-	const measures = all.filter((c) => c.id.startsWith("m"));
-	const values = measures.length > 0 ? measures : all;
+	const calcs = all.filter((c) => c.id.startsWith("c"));
+	const values = calcs.length > 0 ? calcs : all;
 	const rows = answer.rows.filter((row) => !row.some((cell) => isAll(cell)));
 	// A key with no value is a group of its own, named as tables name it ("None").
 	const keyText = (cell: ResultCell, column: ResultColumn | undefined) =>

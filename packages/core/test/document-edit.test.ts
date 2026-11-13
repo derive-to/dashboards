@@ -11,7 +11,7 @@ import {
 } from "../src/index";
 
 /**
- * `widget.update` and `widget.move` are not in the Lean model yet, so this checks the same
+ * `widget.update`, `widget.move` and the tab commands are not in the Lean model yet, so this checks the same
  * invariants by brute force: after every sequence of up to three commands, every placed widget
  * exists, each widget is placed once, no two places on a tab overlap, and the lock is untouched.
  */
@@ -35,6 +35,11 @@ const COMMANDS: readonly CommandBody[] = [
 	{ type: "widget.move", id: "b", tab: "main", at: { x: 2, y: 0, w: 6, h: 3 } },
 	{ type: "widget.move", id: "a", tab: "gone", at: { x: 0, y: 0, w: 4, h: 2 } },
 	{ type: "widget.move", id: "a", tab: "main", at: { x: 0, y: 5, w: 6, h: 3 } },
+	{ type: "tab.add", id: "third", title: "Third", at: 0 },
+	{ type: "tab.update", id: "more", title: "" },
+	{ type: "tab.move", id: "main", to: 5 },
+	{ type: "tab.remove", id: "more" },
+	{ type: "tab.remove", id: "main" },
 ];
 
 const SEQUENCES = [

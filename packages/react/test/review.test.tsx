@@ -62,6 +62,33 @@ const withGone: Doc = {
 	widgets: { ...without.widgets, gone: { kind: "number", title: "Tasks done", queries: {} } },
 };
 
+describe("quick edits", () => {
+	it("runs an Undo pressed while a save is on its way after it, against the saved draft", async () => {
+		const undos: number[] = [];
+		const client = editable({
+			applyDraft: async () => {
+				await new Promise((done) => {
+					setTimeout(done, 30);
+				});
+				return { draft: draftOf(1, without, [removed], 1), acknowledged: [] };
+			},
+			undoDraft: (request) => {
+				undos.push(request.expectedRevision);
+				return Promise.resolve({
+					draft: draftOf(2, doc, [], 0),
+					undone: [{ type: "widget.remove", id: "open" }],
+				});
+			},
+		});
+		show(client);
+		fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+		fireEvent.click(await screen.findByRole("button", { name: "Remove Open tasks" }));
+		fireEvent.keyDown(globalThis.window, { key: "z", metaKey: true });
+		await expect.poll(() => undos).toEqual([1]);
+		expect(screen.queryByText(/changed in another tab/u)).toBeNull();
+	});
+});
+
 describe("publishing over a newer version", () => {
 	const merged = preview({
 		head: 3,
@@ -129,7 +156,7 @@ describe("publishing over a newer version", () => {
 		fireEvent.click(await screen.findByRole("button", { name: "Review and publish" }));
 		const panel = await screen.findByRole("complementary", { name: "Review changes" });
 		fireEvent.click(await within(panel).findByRole("button", { name: "Publish version 3" }));
-		expect(await within(panel).findByText(/Version 4 was published just now/u)).toBeTruthy();
+		expect(await within(panel).findByText(/published version 4 just now/u)).toBeTruthy();
 		expect(within(panel).getByRole("button", { name: "Publish version 5" })).toBeTruthy();
 	});
 });

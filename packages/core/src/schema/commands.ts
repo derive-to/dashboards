@@ -9,14 +9,26 @@ import {
 	storedQuerySchema,
 	widgetSchema,
 } from "./document";
+import { idSchema } from "./query";
 
 const commandId = nameSchema;
+
+/** A widget a client adds: it runs a query named "main", and has at most 20 queries. */
+const newWidget = widgetSchema
+	.refine((w) => "main" in w.queries, {
+		error: 'A widget needs a query named "main"; its tile runs that one.',
+		path: ["queries"],
+	})
+	.refine((w) => Object.keys(w.queries).length <= 20, {
+		error: "A widget has at most 20 queries.",
+		path: ["queries"],
+	});
 
 /**
  * A command from a client, checked at the boundary: each kind with exactly its fields, so an
  * unknown kind or key is refused with its path before any draft is touched.
  */
-const command = z.discriminatedUnion("type", [
+export const commandSchema = z.discriminatedUnion("type", [
 	z.strictObject({
 		commandId,
 		type: z.literal("meta.set"),
@@ -27,8 +39,8 @@ const command = z.discriminatedUnion("type", [
 		commandId,
 		type: z.literal("widget.add"),
 		tab: nameSchema,
-		id: nameSchema,
-		widget: widgetSchema,
+		id: idSchema,
+		widget: newWidget,
 		at: placeSchema,
 	}),
 	z.strictObject({ commandId, type: z.literal("widget.remove"), id: nameSchema }),
@@ -54,7 +66,34 @@ const command = z.discriminatedUnion("type", [
 		tab: nameSchema,
 		at: placeSchema,
 	}),
-	z.strictObject({ commandId, type: z.literal("control.add"), control: controlSchema }),
+	z.strictObject({
+		commandId,
+		type: z.literal("tab.add"),
+		id: idSchema,
+		title: z.string().max(500),
+		at: z.int().min(0).max(100).exactOptional(),
+	}),
+	z.strictObject({
+		commandId,
+		type: z.literal("tab.update"),
+		id: nameSchema,
+		title: z.string().max(500),
+	}),
+	z.strictObject({
+		commandId,
+		type: z.literal("tab.move"),
+		id: nameSchema,
+		to: z.int().min(0).max(100),
+	}),
+	z.strictObject({ commandId, type: z.literal("tab.remove"), id: nameSchema }),
+	z.strictObject({
+		commandId,
+		type: z.literal("control.add"),
+		control: controlSchema.refine((c) => idSchema.safeParse(c.id).success, {
+			error: "A filter's id is 1 to 128 letters, digits, _ . : or -, and not a reserved name.",
+			path: ["id"],
+		}),
+	}),
 	z.strictObject({ commandId, type: z.literal("control.remove"), id: nameSchema }),
 	z.strictObject({ commandId, type: z.literal("lock.set"), entry: lockEntrySchema }),
 	z.strictObject({ commandId, type: z.literal("lock.remove"), id: nameSchema }),
@@ -66,14 +105,14 @@ export const commandBodySchema = z.custom<CommandBody>(
 		typeof v === "object" &&
 		v !== null &&
 		!("commandId" in v) &&
-		command.safeParse({ ...v, commandId: "body" }).success,
+		commandSchema.safeParse({ ...v, commandId: "body" }).success,
 );
 
 export type ParsedCommands = { ok: true; commands: Command[] } | { ok: false; issues: Issue[] };
 
 /** Checks a batch of commands from a client: 1 to 100, each exactly one known kind. */
 export function parseCommands(input: unknown): ParsedCommands {
-	const result = z.array(command).min(1).max(100).safeParse(input);
+	const result = z.array(commandSchema).min(1).max(100).safeParse(input);
 	if (result.success) return { ok: true, commands: result.data };
 	return {
 		ok: false,

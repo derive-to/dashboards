@@ -30,6 +30,35 @@ import {
 } from "./rows";
 import { tenantHash } from "./tenant";
 
+/**
+ * The new dashboard a retried create already made, by the maker's request id; the same id
+ * sent for a different dashboard is refused rather than answered with the first one.
+ */
+async function madeBefore(
+	db: DashAdapter,
+	a: { tenant: Tenant; author: Author; target: { create: Doc; requestId?: string } },
+): Promise<Row | null> {
+	const { requestId } = a.target;
+	if (requestId === undefined) return null;
+	const made = await db.findOne({
+		table: "dd_dashboard",
+		where: [
+			{ field: "tenant_hash", value: await tenantHash(a.tenant) },
+			{ field: "owner_kind", value: a.author.kind ?? "user" },
+			{ field: "owner_id", value: a.author.id },
+			{ field: "request_id", value: requestId },
+			{ field: "archived_at", op: "isNull" },
+		],
+	});
+	if (made !== null && made["title"] !== a.target.create.meta.title)
+		throw new HttpError(
+			409,
+			"REQUEST_REUSED",
+			`The request id "${requestId}" already made "${String(made["title"])}". Send a new one for another dashboard.`,
+		);
+	return made;
+}
+
 /** The dashboard row a draft edits, made for a built-in or a new dashboard the first time. */
 async function targetRow(
 	db: DashAdapter,
@@ -48,19 +77,7 @@ async function targetRow(
 			found ?? (await insertDashboard(db, { ...a, doc: target.doc, key: target.builtIn }));
 		return { row, base: target.doc };
 	}
-	const made =
-		target.requestId === undefined
-			? null
-			: await db.findOne({
-					table: "dd_dashboard",
-					where: [
-						{ field: "tenant_hash", value: await tenantHash(a.tenant) },
-						{ field: "owner_kind", value: a.author.kind ?? "user" },
-						{ field: "owner_id", value: a.author.id },
-						{ field: "request_id", value: target.requestId },
-						{ field: "archived_at", op: "isNull" },
-					],
-				});
+	const made = await madeBefore(db, { ...a, target });
 	const row =
 		made ??
 		(await insertDashboard(db, {
@@ -172,10 +189,12 @@ export function applyDraft(
 ): Promise<{ draft: Draft; acknowledged: readonly CommandId[] }> {
 	return inTransaction(db, async (tx) => {
 		const { row } = await openDraft(tx, a);
-		expectRevision(row, a.baseRevision);
 		const { fresh, acknowledged } = await newCommands(tx, row["id"], a.commands);
 		const current = await loadDraft(tx, row);
+		// A retry of a batch already applied is acknowledged whatever revision it names: the
+		// client that lost the answer still holds the revision it sent the batch against.
 		if (fresh.length === 0) return { draft: current, acknowledged };
+		expectRevision(row, a.baseRevision);
 		const outcome = reduceAll(
 			current.doc,
 			fresh.map((c) => bodyOf(c)),

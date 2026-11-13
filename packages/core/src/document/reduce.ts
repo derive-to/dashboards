@@ -1,16 +1,10 @@
-import type { DocumentRefusalCode } from "../error/codes";
-import type { Issue } from "../types/primitives";
 import { canonical } from "../value/canonical";
 import { compact, packInto, placeItem } from "./layout";
+import { type Outcome, ok, refuse } from "./outcome";
+import { isTabCommand, reduceTab } from "./tabs";
 import type { CommandBody, Doc, Widget, WidgetId } from "./types";
 
-export type Outcome = { ok: true; doc: Doc } | { ok: false; issue: Issue };
-
-const ok = (doc: Doc): Outcome => ({ ok: true, doc });
-const refuse = (code: DocumentRefusalCode, message: string): Outcome => ({
-	ok: false,
-	issue: { code, message, path: [] },
-});
+export type { Outcome } from "./outcome";
 
 function without<T>(record: Record<string, T>, key: string): Record<string, T> {
 	return Object.fromEntries(Object.entries(record).filter(([k]) => k !== key));
@@ -122,6 +116,7 @@ function removeLock(doc: Doc, id: string): Outcome {
  */
 export function reduce(doc: Doc, command: CommandBody): Outcome {
 	if (isWidgetCommand(command)) return reduceWidget(doc, command);
+	if (isTabCommand(command)) return reduceTab(doc, command);
 	switch (command.type) {
 		case "meta.set":
 			return setMeta(doc, command);

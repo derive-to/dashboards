@@ -156,6 +156,7 @@ export {
 	type DocumentSlice,
 	type EndpointAccess,
 	type EndpointContext,
+	type HookContext,
 } from "./types/plugin";
 export type {
 	Awaitable,

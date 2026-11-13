@@ -121,6 +121,15 @@ export type TileLine =
  */
 export type CoreContract = {
 	"/meta": { body: undefined; answer: MetaResponse };
+	/** JSON Schemas of an edit command, a free query and filter picks, for an agent's tools. */
+	"/meta/schemas": {
+		body: undefined;
+		answer: {
+			command: Record<string, unknown>;
+			query: Record<string, unknown>;
+			picks: Record<string, unknown>;
+		};
+	};
 	"/meta/values": {
 		body: { member: string; search?: string; limit?: number };
 		answer: ValuesResponse;
@@ -194,4 +203,4 @@ export type CoreContract = {
  * than reading a shape it does not know. A test recomputes it from the answer schemas, so a
  * change to an answer fails until this is updated.
  */
-export const CONTRACT_VERSION = "da30b172b3cb2940";
+export const CONTRACT_VERSION = "5e96e4747b874c98";

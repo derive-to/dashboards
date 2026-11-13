@@ -23,6 +23,7 @@ export type Change =
 			control: string;
 			label: string;
 	  }
+	| { kind: "tab.added" | "tab.removed" | "tab.renamed" | "tab.moved"; tab: string; title: string }
 	| { kind: "lock" };
 
 const same = (a: unknown, b: unknown) => canonical(a ?? null) === canonical(b ?? null);
@@ -112,14 +113,40 @@ function controlChanges(before: Doc, after: Doc): Change[] {
 	];
 }
 
+/** Tabs added, removed, renamed or moved to another position. */
+function tabChanges(before: Doc, after: Doc): Change[] {
+	const had = new Map(before.tabs.map((t, i) => [t.id, { tab: t, i }]));
+	const has = new Set(after.tabs.map((t) => t.id));
+	const order = (doc: Doc) =>
+		doc.tabs.filter((t) => had.has(t.id) && has.has(t.id)).map((t) => t.id);
+	const reordered = canonical(order(before)) !== canonical(order(after));
+	return [
+		...after.tabs.flatMap((t): Change[] => {
+			const old = had.get(t.id)?.tab;
+			if (old === undefined) return [{ kind: "tab.added", tab: t.id, title: t.title }];
+			const moved = reordered && order(before).indexOf(t.id) !== order(after).indexOf(t.id);
+			return [
+				...(old.title === t.title
+					? []
+					: [{ kind: "tab.renamed" as const, tab: t.id, title: t.title }]),
+				...(moved ? [{ kind: "tab.moved" as const, tab: t.id, title: t.title }] : []),
+			];
+		}),
+		...before.tabs
+			.filter((t) => !has.has(t.id))
+			.map((t): Change => ({ kind: "tab.removed", tab: t.id, title: t.title })),
+	];
+}
+
 /**
  * What changed from `before` to `after`, as a list a person can review: empty exactly when the
- * two agree on everything a command can change (title, description, widgets, layout, filter
- * controls, lock). Pure; the order is stable (title, widgets, filters, lock).
+ * two agree on everything a command can change (title, description, tabs, widgets, layout,
+ * filter controls, lock). Pure; the order is stable (title, tabs, widgets, filters, lock).
  */
 export function diffDocs(before: Doc, after: Doc): Change[] {
 	return [
 		...metaChange(before, after),
+		...tabChanges(before, after),
 		...widgetChanges(before, after),
 		...controlChanges(before, after),
 		...(same(before.scope.lock ?? [], after.scope.lock ?? []) ? [] : [{ kind: "lock" as const }]),

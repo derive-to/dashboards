@@ -77,7 +77,7 @@ function Refused(props: { refusal: Refusal; review: Review; busy: boolean; canPu
 		<li className="dd-refused">
 			<p>
 				{widget === undefined ? null : <strong>{`“${widget.title}” `}</strong>}
-				{refusal.issue.message}
+				{refusal.issue.code === "WIDGET_UNKNOWN" ? messages.widgetGone : refusal.issue.message}
 			</p>
 			<div className="dd-row">
 				<button
@@ -120,7 +120,7 @@ function Merged({ review, onPoint }: { review: Review } & Pointing) {
 							author === undefined ? undefined : authorName?.(author),
 							preview.head,
 						)
-					: messages.headMoved(moved.to)}
+					: messages.headMoved(moved.to, author === undefined ? undefined : authorName?.(author))}
 			</p>
 			{preview.since.length === 0 ? null : (
 				<>
@@ -178,11 +178,18 @@ function GapsLine({ doc, edit, busy }: { doc: Doc | undefined; edit: DraftEditor
 }
 
 /** Publish, which sends the version reviewed; held while a change waits to be decided. */
+/**
+ * Whether a review has something to publish. A dashboard's first publish always has, even a
+ * copy left as it is.
+ */
+const hasNothing = (preview: Review["preview"]) =>
+	preview === undefined || (preview.changes.length === 0 && preview.head > 0);
+
 function PublishFoot({ review, busy }: { review: Review; busy: boolean }) {
 	const { messages } = useDashboards();
 	const { preview } = review;
 	const waiting = (preview?.refused.length ?? 0) > 0;
-	const nothing = preview === undefined || preview.changes.length === 0;
+	const nothing = hasNothing(preview);
 	return (
 		<footer className="dd-panel-foot">
 			{review.error === undefined ? null : (

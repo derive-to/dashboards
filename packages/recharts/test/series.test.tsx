@@ -25,7 +25,7 @@ describe("toSeries", () => {
 		});
 	});
 
-	it("draws measures only: a calc reads on another scale and stays in the table", () => {
+	it("draws the calcs when there are any: a share is what the widget is for", () => {
 		const answer: Rows = {
 			columns: [
 				{ id: "d1", label: "Status", type: "string" },
@@ -35,8 +35,8 @@ describe("toSeries", () => {
 			rows: [["done", { t: "int", v: "272" }, { t: "decimal", v: "55.620000" }]],
 		};
 		const { points, series } = toSeries(answer, { locale: "en-US" });
-		expect(series.map((x) => x.key)).toEqual(["m1"]);
-		expect(points).toEqual([{ x: "done", m1: 272 }]);
+		expect(series.map((x) => x.key)).toEqual(["c1"]);
+		expect(points).toEqual([{ x: "done", c1: 55.62 }]);
 	});
 
 	it("splits the first value by a second key column, one series per value", () => {

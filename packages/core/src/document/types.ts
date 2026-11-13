@@ -63,6 +63,13 @@ export type CommandBody =
 	  }
 	/** A widget's place and size on its tab; others it would overlap move down. */
 	| { type: "widget.move"; id: WidgetId; tab: TabId; at: Omit<LayoutItem, "widget"> }
+	/** A new, empty tab, at a position (the end when absent). */
+	| { type: "tab.add"; id: TabId; title: string; at?: number }
+	| { type: "tab.update"; id: TabId; title: string }
+	/** A tab to another position, counting from 0; the others keep their order. */
+	| { type: "tab.move"; id: TabId; to: number }
+	/** A tab and the widgets on it. The last tab cannot be removed. */
+	| { type: "tab.remove"; id: TabId }
 	| { type: "control.add"; control: Control }
 	| { type: "control.remove"; id: ControlId }
 	| { type: "lock.set"; entry: StoredLockEntry }

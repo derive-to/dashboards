@@ -120,8 +120,10 @@ function Cell({ item, arrange, ...grid }: GridProps & { item: LayoutItem; arrang
 				loading={grid.pending.has(item.widget)}
 				controlLabels={new Map(grid.doc.controls.map((c) => [c.id, c.label]))}
 				actions={actions}
+				badge={
+					mark === undefined ? undefined : <span className="dd-mark">{messages.marks[mark]}</span>
+				}
 			/>
-			{mark === undefined ? null : <span className="dd-mark">{messages.marks[mark]}</span>}
 		</div>
 	);
 }

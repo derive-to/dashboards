@@ -42,7 +42,7 @@ type Body = Partial<
 			draft: Draft;
 			acknowledged: string[];
 			rows: unknown;
-			error: { code: string };
+			error: { code: string; message: string };
 			dashboards: DashboardListResponse["dashboards"];
 			can: DashboardResponse["can"] & DashboardListResponse["can"];
 			versions: VersionEntry[];
@@ -62,7 +62,7 @@ export const ask = async (path: string, viewer: string, body?: unknown) => {
 	const response = await call(path, viewer, body, { handler: dash.handler });
 	// Each test reads the fields of the response it expects.
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion
-	return response as { status: number; body: Body };
+	return response as unknown as { status: number; body: Body };
 };
 
 export const widgetIds = (body: Body) => Object.keys(body.document?.widgets ?? {}).toSorted();

@@ -3,6 +3,7 @@ import { versionDoc } from "./checks";
 import { loadDashboard } from "./dashboards";
 import { draftDoc, editorOf, rowId, storeFor } from "./editing";
 import type { Runtime } from "./execute";
+import { HttpError } from "./http";
 import type { userOf } from "./request";
 
 /** Which document a tile request runs against, and who may ask for each. */
@@ -24,6 +25,13 @@ export type TileCtx = {
  * need `edit`.
  */
 export async function docFor(rt: Runtime, a: TileCtx, principal: ReturnType<typeof userOf>) {
+	const sources = [a.draft, a.merged, a.at].filter((s) => s !== undefined).length;
+	if (sources > 1)
+		throw new HttpError(
+			400,
+			"BODY_INVALID",
+			"A tile runs against one document: send at most one of draft, merged and at.",
+		);
 	if (a.draft === true || a.merged === true) {
 		const draft = await draftDoc(rt, a.request, principal, a.dashboardId);
 		if (a.draft === true) return { id: a.dashboardId, document: draft.doc };

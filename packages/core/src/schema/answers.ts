@@ -179,6 +179,11 @@ export const tileLineSchema = z.union([
 /** Every answer of `CoreContract`, by path. */
 export const answerSchemas = {
 	"/meta": meta,
+	"/meta/schemas": z.looseObject({
+		command: z.record(z.string(), z.unknown()),
+		query: z.record(z.string(), z.unknown()),
+		picks: z.record(z.string(), z.unknown()),
+	}),
 	"/meta/values": values,
 	"/dashboards/list": list,
 	"/dashboards/get": dashboard,

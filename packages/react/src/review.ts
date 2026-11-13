@@ -42,9 +42,10 @@ export function useReview(dashboardId: string, edit: DraftEditor) {
 	const { preview, setPreview, loading, failed, load } = usePreview(dashboardId);
 	const [moved, setMoved] = useState<Moved>();
 	const decide = async (decision: { drop?: string[]; restore?: string[] }) => {
-		const { draft } = edit;
-		if (draft === undefined || preview === undefined) return;
+		if (preview === undefined) return;
 		const ok = await edit.run(async () => {
+			const draft = edit.current();
+			if (draft === undefined) return;
 			const rebased = await client.rebaseDraft({
 				dashboardId,
 				expectedRevision: draft.revision,

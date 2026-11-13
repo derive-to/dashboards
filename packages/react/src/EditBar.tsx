@@ -69,7 +69,13 @@ function Steps({ edit }: { edit: DraftEditor }) {
  * the review), Undo and Redo across the whole draft, Discard, and Review and publish. Every
  * action has a keyboard shortcut.
  */
-export function EditBar(props: { edit: DraftEditor; doc: Doc; onReview: () => void }) {
+export function EditBar(props: {
+	edit: DraftEditor;
+	doc: Doc;
+	/** Nothing is published yet: publishing makes the first version, changed or not. */
+	firstPublish: boolean;
+	onReview: () => void;
+}) {
 	const { messages } = useDashboards();
 	const { edit, onReview } = props;
 	const count = edit.draft?.changes.length ?? 0;
@@ -87,22 +93,21 @@ export function EditBar(props: { edit: DraftEditor; doc: Doc; onReview: () => vo
 				</span>
 			)}
 			<DiscardButton edit={edit} />
-			<ReviewButton count={count} busy={edit.busy} onReview={onReview} />
+			<ReviewButton ready={count > 0 || props.firstPublish} busy={edit.busy} onReview={onReview} />
 		</div>
 	);
 }
 
 /** Review and publish, which opens the review; nothing to review keeps it disabled. */
-function ReviewButton(props: { count: number; busy: boolean; onReview: () => void }) {
+function ReviewButton(props: { ready: boolean; busy: boolean; onReview: () => void }) {
 	const { messages } = useDashboards();
-	const { count } = props;
 	return (
 		<button
 			type="button"
 			className="dd-button dd-primary"
 			aria-keyshortcuts="Meta+Enter Control+Enter"
-			disabled={props.busy || count === 0}
-			title={count === 0 ? messages.nothingToPublish : undefined}
+			disabled={props.busy || !props.ready}
+			title={props.ready ? undefined : messages.nothingToPublish}
 			onClick={props.onReview}
 		>
 			{messages.reviewAndPublish}

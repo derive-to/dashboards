@@ -45,6 +45,8 @@ describe("editing", () => {
 		const idle = () =>
 			!screen.getByRole("button", { name: "Edit Revenue" }).hasAttribute("disabled");
 		await expect.poll(idle).toBe(true);
+		// The move's preview lets go once the draft has it; the next key starts from there.
+		await expect.poll(() => document.querySelector('[data-moving="true"]')).toBeNull();
 		const corner = screen.getByRole("button", { name: "Resize Revenue" });
 		fireEvent.keyDown(corner, { key: "ArrowDown", shiftKey: true });
 		await expect.poll(() => sent.length).toBe(2);

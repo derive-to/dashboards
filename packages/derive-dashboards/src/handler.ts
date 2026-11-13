@@ -4,8 +4,8 @@ import {
 	type DashEndpoint,
 	type DashHook,
 	type DashOptions,
-	type EndpointContext,
 	type HeadersLike,
+	type HookContext,
 	type Principal,
 } from "@derive-dashboards/core";
 import { EngineError } from "@derive-dashboards/core/engine";
@@ -67,7 +67,7 @@ async function readBody(request: Request): Promise<unknown> {
 
 type Hooks = { before: readonly DashHook[]; after: readonly DashHook[] };
 
-async function runHooks(hooks: readonly DashHook[], path: string, ctx: EndpointContext<unknown>) {
+async function runHooks(hooks: readonly DashHook[], path: string, ctx: HookContext) {
 	for (const hook of hooks.filter((h) => h.matcher(path))) {
 		// Hooks run in plugin order, each after the one before.
 		// oxlint-disable-next-line eslint/no-await-in-loop
@@ -84,7 +84,8 @@ async function run(rt: Runtime, hooks: Hooks, endpoint: DashEndpoint, request: R
 	const ctx = { body, principal, request };
 	await runHooks(hooks.before, endpoint.path, ctx);
 	const output = await endpoint.handler(ctx);
-	await runHooks(hooks.after, endpoint.path, ctx);
+	const answered = endpoint.respond === "ndjson" ? ctx : { ...ctx, result: output };
+	await runHooks(hooks.after, endpoint.path, answered);
 	return output;
 }
 

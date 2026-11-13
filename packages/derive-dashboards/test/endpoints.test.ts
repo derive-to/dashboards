@@ -146,8 +146,9 @@ describe("the handler's guards", () => {
 		).toBe(200);
 	});
 
-	it("mounts a plugin's endpoints and runs its hooks around the core's", async () => {
+	it("mounts a plugin's endpoints and runs its hooks around the core's, after ones with the answer", async () => {
 		const seen: string[] = [];
+		const answers: unknown[] = [];
 		const plugin: DashPlugin = {
 			id: "audit",
 			version: "1.0.0",
@@ -166,6 +167,12 @@ describe("the handler's guards", () => {
 						handler: (ctx) => void seen.push(ctx.request.url),
 					},
 				],
+				after: [
+					{
+						matcher: (path) => path === "/dashboards/list",
+						handler: (ctx) => void answers.push(ctx.result),
+					},
+				],
 			},
 		};
 		const dash = deriveDashboards({ ...fixtureOptions().options, plugins: [plugin] });
@@ -174,6 +181,8 @@ describe("the handler's guards", () => {
 		);
 		await call("/dashboards/list", "admin", undefined, { handler: dash.handler });
 		expect(seen).toEqual(["http://app.test/api/dashboards/dashboards/list"]);
+		expect(answers).toHaveLength(1);
+		expect(answers[0]).toHaveProperty("dashboards");
 	});
 });
 

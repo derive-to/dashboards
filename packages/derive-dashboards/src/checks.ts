@@ -3,8 +3,10 @@ import {
 	type Doc,
 	lockChanged,
 	type Principal,
+	parseMemberId,
 	QueryReferenceError,
 	type Resource,
+	resolveDimension,
 	toWire,
 	type Viewer,
 	type Widget,
@@ -49,9 +51,34 @@ export async function checkCommands(
 	);
 	// oxlint-disable-next-line no-await-in-loop -- one check per query, in order
 	for (const query of queries) await authorizeFree(rt.options, viewer, wireOf(query));
+	await checkFilters(rt, viewer, commands);
 	if (commands.some((c) => c.type === "lock.set" || c.type === "lock.remove")) {
 		const can = await rt.options.access.can(viewer, "manage", dashboard);
 		if (!can) throw new HttpError(403, "FORBIDDEN", "Changing a dashboard's lock needs manage.");
+	}
+}
+
+/**
+ * Every filter a batch adds narrows a field the model has and the editor may read: a filter on
+ * a field that does not exist would never apply, and one on a hidden field would show its values.
+ */
+async function checkFilters(rt: Runtime, viewer: Viewer, commands: readonly Command[]) {
+	const members = commands.flatMap((c) =>
+		c.type === "control.add" && c.control.kind === "filter" ? [c.control.member] : [],
+	);
+	for (const member of members) {
+		const ref = parseMemberId(member);
+		const known =
+			ref !== undefined && resolveDimension(rt.options.model, ref.source, member) !== undefined;
+		if (!known)
+			throw new HttpError(
+				400,
+				"QUERY_REFERENCE",
+				`A filter names "${member}", which is not a field of the model.`,
+			);
+		// oxlint-disable-next-line no-await-in-loop -- one check per filter, in order
+		const can = await rt.options.access.can(viewer, "view", { kind: "member", id: member });
+		if (!can) throw new HttpError(403, "FORBIDDEN", `A filter on "${member}" needs view on it.`);
 	}
 }
 
@@ -119,8 +146,14 @@ export async function versionDoc(
 	const store = storeFor(rt, request);
 	const { tenant } = editorOf(user);
 	const old = id === null ? null : await store.getVersion({ tenant, id, version: ref.version });
-	if (id === null || old === null)
-		throw new HttpError(404, "NOT_FOUND", `There is no version ${String(ref.version)}.`);
+	if (id === null)
+		throw new HttpError(404, "NOT_FOUND", `"${ref.dashboardId}" has no published versions.`);
+	if (old === null)
+		throw new HttpError(
+			404,
+			"NOT_FOUND",
+			`There is no version ${String(ref.version)} of "${ref.dashboardId}".`,
+		);
 	const current = await store.get({ tenant, idOrKey: id });
 	const lockDiffers = current !== null && lockChanged(current.doc, old.doc);
 	if (lockDiffers && !(await rt.options.access.can(user.viewer, "manage", resource)))

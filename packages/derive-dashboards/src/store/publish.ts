@@ -128,6 +128,27 @@ async function closedQuietly(
 }
 
 /**
+ * The version a retried publish already made, by its request id. A retry finds the draft it
+ * published closed; an open draft means new edits sent with an old request id, which would
+ * otherwise publish nothing and say it worked, so that is refused.
+ */
+async function retried(
+	tx: DashAdapter,
+	a: { id: string; author: Author; requestId: string },
+): Promise<number | null> {
+	const done = await earlier(tx, a.id, a.requestId);
+	if (done === null) return null;
+	const open = await draftRow(tx, a.id, a.author);
+	if (open?.["state"] === "open")
+		throw new HttpError(
+			409,
+			"REQUEST_REUSED",
+			`The request id "${a.requestId}" already published version ${String(done["n"])}. Send a new one for this publish.`,
+		);
+	return Number(done["n"]);
+}
+
+/**
  * Publishes the author's open draft as the dashboard's next version, in one transaction, and
  * closes the draft. A retry with the same request id returns the version it already made.
  */
@@ -145,8 +166,8 @@ export function publish(
 	return inTransaction(db, async (tx) => {
 		if ((await dashboardRow(tx, a.tenant, { id: a.id })) === null)
 			throw new HttpError(404, "NOT_FOUND", `There is no dashboard "${a.id}".`);
-		const done = await earlier(tx, a.id, a.requestId);
-		if (done !== null) return { dashboardId: a.id, version: Number(done["n"]) };
+		const done = await retried(tx, a);
+		if (done !== null) return { dashboardId: a.id, version: done };
 		const quiet = await closedQuietly(tx, a);
 		if (quiet !== null) return { dashboardId: a.id, version: quiet };
 		const { row, dashboard } = await openDraft(tx, a);

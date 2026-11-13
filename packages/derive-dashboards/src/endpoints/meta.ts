@@ -7,6 +7,7 @@ import {
 	type SourceDef,
 	type Viewer,
 } from "@derive-dashboards/core";
+import { toolSchemas } from "@derive-dashboards/core/schema";
 import { bodies, parseWith } from "../body";
 import type { Runtime } from "../execute";
 import { nowOf, userOf } from "../request";
@@ -107,6 +108,13 @@ export function metaEndpoints(rt: Runtime) {
 			access: { kind: "signed_in" },
 			parse: (input) => parseWith(bodies.list, input),
 			handler: ({ principal }) => metaFor(rt, userOf(principal).viewer),
+		}),
+		/** The shapes an agent sends, as JSON Schema, to build its tools from. The same for everyone. */
+		schemas: createDashEndpoint("/meta/schemas", {
+			method: "GET",
+			access: { kind: "signed_in" },
+			parse: (input) => parseWith(bodies.list, input),
+			handler: () => toolSchemas(),
 		}),
 		memberValues: createDashEndpoint("/meta/values", {
 			method: "POST",

@@ -8,6 +8,7 @@ checked against a strict schema, so an unknown key is a 400. Wire types are in
 | Path | Method | Access | Returns |
 | --- | --- | --- | --- |
 | `/meta` | GET | signed in | `MetaResponse`: the sources and members `can` allows, with labels, types and value lists, each measure's aggregate and unit, and each source's one-row joins (so `task.assignee.name` can be offered). Never a table, column or expression; hidden members never, sensitive ones only when `access.sensitive` allows. |
+| `/meta/schemas` | GET | signed in | JSON Schemas (draft 2020-12) of one edit command, a free query and filter picks, from the same schemas the server checks with, so an agent framework builds its tool definitions from them. |
 | `/meta/values` | POST | `view` on the member | `ValuesResponse`: a page of the member's distinct values from rows the viewer can read, in code-point order. Body: `{ member, search?, limit? }`. |
 | `/dashboards/list` | GET | signed in, then `view` per dashboard | `DashboardListResponse`: the dashboards, the caller's own unpublished ones marked `unpublished`, and `can: { create }` (`edit` on the tenant, with a store). |
 | `/dashboards/get` | POST | `view` on the dashboard | `DashboardResponse`: the document at its current version, and `can: { edit, manage }` so a client shows Edit only to those who may (edit needs a store). The caller's own dashboard that was never published comes from their draft, marked `unpublished`; to anyone else it is a 404. `hasDraft` says the caller left a draft open, so a client offers to resume it. |
@@ -17,11 +18,11 @@ checked against a strict schema, so an unknown key is a 400. Wire types are in
 | `/dashboards/control-values` | POST | `view` on the dashboard | `ValuesResponse`: a filter control's own list, or its member's values under the dashboard's lock. |
 | `/dashboards/draft/start` | POST | `edit` on the dashboard | `DraftResponse`: the caller's open draft, or a new one from the current version (a built-in's code document when none is published). Body: `{ dashboardId }`. |
 | `/dashboards/new` | POST | `edit` on the tenant | `DraftResponse` of a new, unpublished dashboard. Body: `{ title, requestId?, from? }`; a retried `requestId` returns the same dashboard. `from: { dashboardId, version }` starts it as a copy of that published version, read by the rule for earlier versions (`edit`, and `manage` when its lock differs) and with every query in it one the caller may read. Only its maker sees it until its first publish. |
-| `/dashboards/draft/apply` | POST | `edit`, plus `view` on what each new query reads, plus `manage` for a lock change | `{ draft, acknowledged }`. Body: `{ dashboardId, baseRevision, commands }`, 1 to 100 commands, all or nothing. A retried `commandId` with the same body is acknowledged, not applied twice. |
+| `/dashboards/draft/apply` | POST | `edit`, plus `view` on what each new query reads, plus `manage` for a lock change | `{ draft, acknowledged }`. Body: `{ dashboardId, baseRevision, commands }`, 1 to 100 commands, all or nothing. A retried `commandId` with the same body is acknowledged, not applied twice, even when it names the revision it was first sent against; a `commandId` used twice in one batch is `DUPLICATE_COMMAND_ID`. Ids a command adds (widgets, tabs, filters) are 1 to 128 letters, digits, `_ . : -`; a new widget needs a query named `main`; a filter must name a field the model has and the caller may read. |
 | `/dashboards/draft/undo` | POST | `edit` on the dashboard | `{ draft, undone }`. Body: `{ dashboardId, expectedRevision }`. Steps back the draft's last edit (one apply); `undone` holds its commands, so Redo applies them again. `NOTHING_TO_UNDO` when none is left. |
 | `/dashboards/draft/preview` | POST | `edit` on the dashboard | `Preview`: what publishing would do now, writing nothing. `head` (the current version), `base` (where the draft started), `doc` (the result), `changes` (from the current version), `since` (what others published since the draft started), `refused` (each change that no longer applies, with its reason and widget) and `publishedBy`. Body: `{ dashboardId }`. |
 | `/dashboards/draft/rebase` | POST | `edit`, plus `view` on every query of each widget put back | `DraftResponse`. Body: `{ dashboardId, expectedRevision, head, drop?, restore? }`. Moves the draft onto version `head`: the `drop` command ids are left out, the `restore` widgets are put back as the caller's draft has them (a widget it no longer has cannot be put back; drop the change instead), the rest replay. All must apply, or nothing changes. Refused before anything is published. |
-| `/dashboards/draft/publish` | POST | `edit` on the dashboard | `PublishResponse`: `{ dashboardId, version, replayedOn? }`. Body: `{ dashboardId, expectedRevision, requestId, head }`. `head` is the version the preview was on: if another was published since, nothing is published and the answer is 409 `HEAD_MOVED`, so the caller reviews again. If the draft started before `head`, its commands replay on it as the preview showed; a change that no longer applies is 409 `REPLAY_REFUSED` until it is dropped or put back. A retried `requestId` returns the version it made. A draft with no edits closes without making a version. |
+| `/dashboards/draft/publish` | POST | `edit` on the dashboard | `PublishResponse`: `{ dashboardId, version, replayedOn? }`. Body: `{ dashboardId, expectedRevision, requestId, head }`. `head` is the version the preview was on: if another was published since, nothing is published and the answer is 409 `HEAD_MOVED`, so the caller reviews again. If the draft started before `head`, its commands replay on it as the preview showed; a change that no longer applies is 409 `REPLAY_REFUSED` until it is dropped or put back. A retried `requestId` returns the version it made; the same id sent with new edits is `REQUEST_REUSED`. A draft with no edits closes without making a version. |
 | `/dashboards/draft/discard` | POST | `edit` on the dashboard | `{ discarded: true, removed }`. Body: `{ dashboardId, expectedRevision }`. A dashboard never published goes with its draft (`removed: true`), unless another editor has it open. |
 | `/dashboards/versions` | POST | `view` on the dashboard | `{ versions }`: the published versions, newest first, each with its time, `basedOn` and `restoredFrom`, and its author (a person or an agent) for those who may edit (who published is the host's people, not every viewer's business). Body: `{ dashboardId }`. |
 | `/dashboards/version` | POST | `edit` on the dashboard; `manage` when its lock differs from the current one (the one rule for an earlier version, which tiles `at` and a copy share) | `{ version, document }`: an earlier version's document, for a preview of it in place. Body: `{ dashboardId, version }`. |
@@ -44,6 +45,10 @@ string; a retry with the same id and body is acknowledged, not applied twice):
 | `widget.setQuery` | `id`, `name`, `query` | Replaces one of a widget's queries. |
 | `widget.move` | `id`, `tab`, `at` | Moves or resizes a widget; what it lands on moves down, and everything floats up into the space left. |
 | `widget.remove` | `id` | Removes a widget from every tab; the rest float up. |
+| `tab.add` | `id`, `title`, `at?` | Adds an empty tab at a position (the end by default). |
+| `tab.update` | `id`, `title` | Renames a tab. |
+| `tab.move` | `id`, `to` | Moves a tab to a position, counting from 0. |
+| `tab.remove` | `id` | Removes a tab and the widgets on it; the last tab cannot be removed (`TAB_LAST`). |
 | `control.add`, `control.remove` | `control` or `id` | Adds or removes a filter control. |
 | `lock.set`, `lock.remove` | `entry` or `id` | Changes the lock; needs `manage`. |
 
@@ -141,6 +146,8 @@ schemas.
 A plugin's `endpoints` are mounted at their own paths beside these; two endpoints at one method
 and path refuse to start. Its `hooks.before` run after access is checked and before the
 handler; `hooks.after` run after it, in plugin order, for every path their matcher accepts.
+An `after` hook also gets the answer as `ctx.result` (not for streamed answers), so a host can
+act on what happened: log which version an agent published, tell a channel.
 
 ## The result cache
 

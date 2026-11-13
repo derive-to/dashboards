@@ -99,6 +99,7 @@ export function fakeClient(calls: TilesRequest[]): DashboardsClient {
 	};
 	return {
 		meta: () => Promise.resolve({ sources: [], dashboards: [] }),
+		schemas: () => Promise.reject(new Error("Not in this test.")),
 		queryRun: () => Promise.reject(new Error("Not in this test.")),
 		memberValues: () => Promise.resolve({ values: [], more: false }),
 		getDashboard: (id) =>

@@ -23,7 +23,9 @@ export type ReviewMessages = {
 	dropChange: string;
 	putBack: string;
 	decideFirst: string;
-	headMoved: (n: number) => string;
+	headMoved: (n: number, who: string | undefined) => string;
+	/** Why a change to a widget no longer applies: the newer version removed it. */
+	widgetGone: string;
 	layoutGaps: string;
 	closeGaps: string;
 	pullLeft: string;
@@ -83,9 +85,28 @@ function widgetInEnglish(c: WidgetChange): string {
 	}
 }
 
+type TabChange = Extract<Change, { tab: string }>;
+
+const isTabChange = (change: Change): change is TabChange => "tab" in change;
+
+/** A change to a tab, in words. */
+function tabInEnglish(c: TabChange): string {
+	switch (c.kind) {
+		case "tab.added":
+			return `Added the tab “${c.title}”`;
+		case "tab.removed":
+			return `Removed the tab “${c.title}”`;
+		case "tab.renamed":
+			return `Renamed a tab to “${c.title}”`;
+		case "tab.moved":
+			return `Moved the tab “${c.title}”`;
+	}
+}
+
 /** One change in words. */
 function changeInEnglish(change: Change): string {
 	if (isWidgetChange(change)) return widgetInEnglish(change);
+	if (isTabChange(change)) return tabInEnglish(change);
 	switch (change.kind) {
 		case "meta":
 			return change.title === undefined
@@ -125,6 +146,10 @@ export const ENGLISH_REVIEW: ReviewMessages = {
 			"control.remove": "removed a filter",
 			"lock.set": "changed the lock",
 			"lock.remove": "changed the lock",
+			"tab.add": "added a tab",
+			"tab.update": "renamed a tab",
+			"tab.move": "moved a tab",
+			"tab.remove": "removed a tab",
 		};
 		return words[type];
 	},
@@ -139,10 +164,11 @@ export const ENGLISH_REVIEW: ReviewMessages = {
 	dropChange: "Drop this change",
 	putBack: "Put the widget back",
 	decideFirst: "Decide each change that no longer applies, then publish.",
-	headMoved: (n) =>
-		`Version ${String(n)} was published just now. Showing your changes on top of it.`,
+	headMoved: (n, who) =>
+		`${who ?? "Someone"} published version ${String(n)} just now. Showing your changes on top of it.`,
+	widgetGone: "was removed in the version you are publishing over.",
 	layoutGaps: "The layout has gaps where widgets were removed.",
-	closeGaps: "Close all gaps",
+	closeGaps: "Pull tiles left",
 	pullLeft: "Pull tiles left",
 	change: changeInEnglish,
 	marks: {

@@ -44,6 +44,10 @@ const COMMANDS: readonly CommandBody[] = [
 	{ type: "widget.update", id: "c", title: "Renamed" },
 	{ type: "widget.move", id: "c", tab: "more", at: { x: 0, y: 0, w: 4, h: 2 } },
 	{ type: "meta.set", title: "Other" },
+	{ type: "tab.add", id: "new", title: "New", at: 0 },
+	{ type: "tab.update", id: "more", title: "Renamed" },
+	{ type: "tab.move", id: "main", to: 1 },
+	{ type: "tab.remove", id: "more" },
 	{ type: "control.remove", id: "p" },
 	// The same id with another definition: the change list must say the filter changed.
 	{

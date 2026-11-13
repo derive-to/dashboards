@@ -60,6 +60,7 @@ function client(runs: WireQuery[]): DashboardsClient {
 	};
 	return {
 		meta: () => Promise.resolve(META),
+		schemas: () => Promise.reject(new Error("Not in this test.")),
 		queryRun: (query) => {
 			runs.push(query);
 			return Promise.resolve(answer(query));

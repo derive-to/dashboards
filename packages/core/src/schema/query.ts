@@ -10,6 +10,19 @@ import type { Issue } from "../types/primitives";
  * loose at every level, so a key a newer version wrote survives a round trip through this one.
  */
 export const name = z.string().min(1).max(200);
+
+const RESERVED = new Set(["__proto__", "constructor", "prototype"]);
+
+/**
+ * The id a client gives a widget, tab or filter it adds: short, plain characters, and never a
+ * name JavaScript objects reserve, so it is safe as a key anywhere it is kept.
+ */
+export const idSchema = z
+	.string()
+	.regex(/^[A-Za-z0-9][\w.:-]{0,127}$/u, {
+		error: "An id is 1 to 128 letters, digits, _ . : or -, starting with a letter or digit.",
+	})
+	.refine((id) => !RESERVED.has(id), { error: "That id is reserved; pick another." });
 export const primitive = z.union([z.string(), z.number(), z.boolean(), z.null()]);
 export const op = z.enum([...POSITIVE_OPS, ...NEGATIVE_OPS, ...NULL_OPS]);
 export const viewerRef = z.union([
@@ -35,9 +48,15 @@ const filter: z.ZodType<WireFilter> = z.lazy(() =>
 	]),
 );
 
-const measureAlias = z.templateLiteral(["m", z.number().int().nonnegative()]);
-const dimensionAlias = z.templateLiteral(["d", z.number().int().nonnegative()]);
-const calcAlias = z.templateLiteral(["c", z.number().int().nonnegative()]);
+const measureAlias = z.templateLiteral(["m", z.number().int().nonnegative()], {
+	error: "A measure's id in a query is m and a number: m0, m1.",
+});
+const dimensionAlias = z.templateLiteral(["d", z.number().int().nonnegative()], {
+	error: "A dimension's id in a query is d and a number: d0, d1.",
+});
+const calcAlias = z.templateLiteral(["c", z.number().int().nonnegative()], {
+	error: "A calculation's id in a query is c and a number: c0, c1.",
+});
 
 const formula: z.ZodType<FormulaNode> = z.lazy(() =>
 	z.union([

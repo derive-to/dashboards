@@ -126,6 +126,8 @@ export const DOCUMENT_REFUSALS = {
 	CONTROL_UNKNOWN: "The edit names a control that does not exist.",
 	LOCK_UNKNOWN: "The edit names a lock that does not exist.",
 	TAB_UNKNOWN: "The edit names a tab that does not exist.",
+	TAB_EXISTS: "A tab with that id already exists.",
+	TAB_LAST: "The edit would remove the dashboard's last tab.",
 	TITLE_EMPTY: "The dashboard title is empty.",
 	WIDGET_EXISTS: "A widget with that id already exists.",
 	WIDGET_UNKNOWN: "The edit names a widget that does not exist.",
@@ -148,6 +150,8 @@ export const BASE_ERROR_CODES = defineErrorCodes({
 	DRAFT_CONFLICT: "The draft changed since this edit was made. Reload the draft and try again.",
 	DRAFT_CLOSED: "The draft was published or discarded. Start a new edit.",
 	DUPLICATE_COMMAND_ID: "A command id was reused with different contents.",
+	REQUEST_REUSED: "A request id already made something else; a new request needs a new id.",
+	BODY_INVALID: "The request body is not well formed; the message says where and why.",
 	STORE_REQUIRED: "Editing dashboards needs a store: pass `database` to deriveDashboards.",
 	EDIT_REFUSED: "The edit does not apply to the draft; its issue says why.",
 	REPLAY_REFUSED:

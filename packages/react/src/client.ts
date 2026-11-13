@@ -19,6 +19,8 @@ type BodyOf<P extends keyof CoreContract> = CoreContract[P]["body"];
 /** The library's endpoints as methods, each typed from `CoreContract`: what the components use. */
 export type DashboardsClient = {
 	meta(): Answer<"/meta">;
+	/** JSON Schemas of an edit command, a free query and filter picks, for an agent's tools. */
+	schemas(): Answer<"/meta/schemas">;
 	getDashboard(id: string): Answer<"/dashboards/get">;
 	/** Each tile's answer as it finishes, then `{ done: true }`. Stops when `signal` aborts. */
 	tiles(request: TilesRequest, signal?: AbortSignal): AsyncIterable<TileLine>;
@@ -195,6 +197,7 @@ type Core = <P extends keyof CoreContract>(
 function methods(core: Core): Omit<DashboardsClient, "tiles"> {
 	return {
 		meta: () => core("/meta"),
+		schemas: () => core("/meta/schemas"),
 		getDashboard: (dashboardId) => core("/dashboards/get", { dashboardId }),
 		controlValues: (body) => core("/dashboards/control-values", body),
 		records: (body) => core("/dashboards/records", body),
