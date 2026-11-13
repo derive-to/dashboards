@@ -13,7 +13,8 @@ import { adapterFor } from "./dashboards";
 import type { Runtime } from "./execute";
 import { HttpError } from "./http";
 import { dashboardResource } from "./owner";
-import { dashboardRow, draftClosed } from "./store/rows";
+import { requestDashboardRow } from "./request-rows";
+import { draftClosed } from "./store/rows";
 import { createStore } from "./store/writer";
 
 /** What the draft endpoints share: the store, how a client's id maps to a row, and who edits. */
@@ -78,7 +79,9 @@ export async function storedId(rt: Runtime, request: Request, user: User, id: st
 	const ref = parseDashboardId(id);
 	const adapter = adapterFor(rt.options, request);
 	const row =
-		adapter === undefined ? null : await dashboardRow(adapter, principalTenant(user), ref);
+		adapter === undefined
+			? null
+			: await requestDashboardRow(request, adapter, principalTenant(user), ref);
 	expectServedAs(row, ref, id);
 	if ("id" in ref) return id;
 	return row === null ? null : String(row["id"]);

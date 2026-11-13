@@ -7,7 +7,7 @@ import {
 } from "@derive-dashboards/core";
 import { parseDashboardId } from "./dashboard-id";
 import { adapterFor } from "./dashboards";
-import { dashboardRow } from "./store/rows";
+import { requestDashboardRow } from "./request-rows";
 
 /** Who made a stored dashboard, as `can` receives it. */
 const ownerOf = (row: Row): { id: string; kind: "user" | "agent" } => ({
@@ -29,7 +29,7 @@ export async function dashboardResource(
 	const adapter = adapterFor(options, request);
 	if (adapter === undefined || id === "") return { kind: "dashboard", id };
 	const tenant = principalTenant(principal);
-	const row = await dashboardRow(adapter, tenant, parseDashboardId(id));
+	const row = await requestDashboardRow(request, adapter, tenant, parseDashboardId(id));
 	// A built-in's stored copy belongs to nobody: it was made by whoever first pressed Edit.
 	if (row === null || row["default_of"] !== null) return { kind: "dashboard", id };
 	return { kind: "dashboard", id, owner: ownerOf(row) };

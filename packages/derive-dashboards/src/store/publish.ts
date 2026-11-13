@@ -13,13 +13,13 @@ import { expectHead } from "./review";
 import {
 	advanceDraft,
 	dashboardRow,
+	draftClosed,
 	draftDoc,
 	draftRow,
 	expectRevision,
 	headDoc,
 	inTransaction,
 	now,
-	openDraft,
 } from "./rows";
 import { tenantHash } from "./tenant";
 
@@ -120,38 +120,31 @@ export async function advanceHead(tx: DashAdapter, dashboardId: unknown, head: n
 		throw new HttpError(503, "RETRYABLE", "Someone published at the same moment. Try again.");
 }
 
-/** The current version, when this request already closed the author's draft without edits. */
-async function closedQuietly(
-	tx: DashAdapter,
-	a: { tenant: Tenant; id: string; author: Author; requestId: string },
-): Promise<number | null> {
-	const row = await draftRow(tx, a.id, a.author);
-	if (row?.["state"] !== "closed" || row["closed_by"] !== a.requestId) return null;
-	const dashboard = await dashboardRow(tx, a.tenant, { id: a.id });
-	return dashboard?.["current_version"] === null || dashboard === null
-		? null
-		: Number(dashboard["current_version"]);
-}
-
 /**
- * The version a retried publish already made, by its request id. A retry finds the draft it
- * published closed; an open draft means new edits sent with an old request id, which would
- * otherwise publish nothing and say it worked, so that is refused.
+ * What a publish already did, by the rows read once: the version a retry made (refusing new
+ * edits sent with an old request id, which would otherwise publish nothing and say it worked),
+ * or the current version when this request closed the draft without edits. Null for a new one.
  */
-async function retried(
+async function answeredBefore(
 	tx: DashAdapter,
 	a: { id: string; author: Author; requestId: string },
+	rows: { draft: Row | null; dashboard: Row },
 ): Promise<number | null> {
 	const done = await earlier(tx, a.id, a.requestId, a.author);
-	if (done === null) return null;
-	const open = await draftRow(tx, a.id, a.author);
-	if (open?.["state"] === "open")
-		throw new HttpError(
-			409,
-			"REQUEST_REUSED",
-			`The request id "${a.requestId}" already published version ${String(done["n"])}. Send a new one for this publish.`,
-		);
-	return Number(done["n"]);
+	const { draft, dashboard } = rows;
+	if (done !== null) {
+		if (draft?.["state"] === "open")
+			throw new HttpError(
+				409,
+				"REQUEST_REUSED",
+				`The request id "${a.requestId}" already published version ${String(done["n"])}. Send a new one for this publish.`,
+			);
+		return Number(done["n"]);
+	}
+	const quiet = draft?.["state"] === "closed" && draft["closed_by"] === a.requestId;
+	return quiet && dashboard["current_version"] !== null
+		? Number(dashboard["current_version"])
+		: null;
 }
 
 /**
@@ -170,13 +163,15 @@ export function publish(
 	},
 ): Promise<Published> {
 	return inTransaction(db, async (tx) => {
-		if ((await dashboardRow(tx, a.tenant, { id: a.id })) === null)
+		// Each row read once: the dashboard, then the author's draft.
+		const dashboard = await dashboardRow(tx, a.tenant, { id: a.id });
+		if (dashboard === null)
 			throw new HttpError(404, "NOT_FOUND", `There is no dashboard "${a.id}".`);
-		const done = await retried(tx, a);
-		if (done !== null) return { dashboardId: a.id, version: done };
-		const quiet = await closedQuietly(tx, a);
-		if (quiet !== null) return { dashboardId: a.id, version: quiet };
-		const { row, dashboard } = await openDraft(tx, a);
+		const draft = await draftRow(tx, a.id, a.author);
+		const before = await answeredBefore(tx, a, { draft, dashboard });
+		if (before !== null) return { dashboardId: a.id, version: before };
+		if (draft?.["state"] !== "open") throw draftClosed();
+		const row = draft;
 		expectRevision(row, a.expectedRevision);
 		const current = dashboard["current_version"];
 		// A draft with no edits changes nothing: it closes, and no empty version is made.

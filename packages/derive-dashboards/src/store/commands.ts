@@ -34,6 +34,29 @@ export function loadDraft(row: Row): Draft {
 	return draftOf(row);
 }
 
+/** A draft's commands as rows, numbered from `first`; written in one statement where the store can. */
+export async function writeCommands(
+	tx: DashAdapter,
+	a: { draftId: unknown; commands: readonly Kept[]; first: number; at: string },
+): Promise<void> {
+	const rows = a.commands.map((k, i) => ({
+		draft_id: a.draftId,
+		command_id: k.commandId,
+		digest: k.digest,
+		body: k.body,
+		revision: k.revision,
+		seq: a.first + i,
+		created_at: a.at,
+	}));
+	if (rows.length === 0) return;
+	if (tx.createMany !== undefined) {
+		await tx.createMany({ table: "dd_dashboard_draft_command", rows });
+		return;
+	}
+	// oxlint-disable-next-line no-await-in-loop -- a store without createMany, one row at a time
+	for (const data of rows) await tx.create({ table: "dd_dashboard_draft_command", data });
+}
+
 /** Replaces a draft's kept commands with these, in order. */
 export async function rewriteCommands(
 	tx: DashAdapter,
@@ -44,22 +67,7 @@ export async function rewriteCommands(
 		table: "dd_dashboard_draft_command",
 		where: [{ field: "draft_id", value: draftId }],
 	});
-	const at = now();
-	for (const [seq, k] of kept.entries()) {
-		// oxlint-disable-next-line no-await-in-loop -- one transaction, one statement at a time
-		await tx.create({
-			table: "dd_dashboard_draft_command",
-			data: {
-				draft_id: draftId,
-				command_id: k.commandId,
-				digest: k.digest,
-				body: k.body,
-				revision: k.revision,
-				seq,
-				created_at: at,
-			},
-		});
-	}
+	await writeCommands(tx, { draftId, commands: kept, first: 0, at: now() });
 }
 
 /** How many edits Undo can step back through: one per revision that applied commands. */

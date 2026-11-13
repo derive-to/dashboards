@@ -13,7 +13,7 @@ import {
 } from "@derive-dashboards/core";
 import { sha256 } from "../cache";
 import { HttpError } from "../http";
-import type { Kept } from "./commands";
+import { writeCommands } from "./commands";
 import {
 	advanceDraft,
 	draftOf,
@@ -75,29 +75,6 @@ function summed(row: Row, current: Draft, fresh: readonly Command[]) {
 	};
 }
 
-/** Keeps a batch's commands after the draft's, in order. */
-async function keep(
-	tx: DashAdapter,
-	a: { draftId: unknown; added: readonly Kept[]; first: number; at: string },
-) {
-	const { draftId, added, first, at } = a;
-	for (const [i, k] of added.entries()) {
-		// oxlint-disable-next-line no-await-in-loop -- one transaction, one statement at a time
-		await tx.create({
-			table: "dd_dashboard_draft_command",
-			data: {
-				draft_id: draftId,
-				command_id: k.commandId,
-				digest: k.digest,
-				body: k.body,
-				revision: k.revision,
-				seq: first + i,
-				created_at: at,
-			},
-		});
-	}
-}
-
 /**
  * Applies a batch of commands to the author's open draft, made against `expectedRevision`: all or
  * nothing, a refused command refuses the batch with its reason. The commands are kept, in
@@ -142,7 +119,7 @@ export function applyDraft(
 				digest: await digestOf(c),
 			})),
 		);
-		await keep(tx, { draftId: row["id"], added, first, at });
+		await writeCommands(tx, { draftId: row["id"], commands: added, first, at });
 		const draft = draftOf({ ...row, ...set });
 		return { draft, acknowledged };
 	});

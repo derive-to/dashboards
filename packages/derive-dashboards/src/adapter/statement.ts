@@ -88,13 +88,26 @@ function where(b: Builder, on: On, conditions: readonly Where[]): Builder {
 }
 
 export function insert(dialect: StoreDialect, table: TableName, data: Row): Statement {
+	return insertAll(dialect, table, [data]);
+}
+
+/** One INSERT of every row, each with the first row's fields: one round trip for a batch. */
+export function insertAll(
+	dialect: StoreDialect,
+	table: TableName,
+	rows: readonly Row[],
+): Statement {
 	const on = { dialect, table };
-	const fields = Object.keys(data);
+	const fields = Object.keys(rows[0] ?? {});
 	const b = new Builder().text(
-		`INSERT INTO ${quote(table)} (${fields.map((f) => column(on, f)).join(", ")}) VALUES (`,
+		`INSERT INTO ${quote(table)} (${fields.map((f) => column(on, f)).join(", ")}) VALUES `,
 	);
-	for (const [i, f] of fields.entries()) param(i === 0 ? b : b.text(", "), on, f, data[f]);
-	return b.text(")").build();
+	for (const [r, data] of rows.entries()) {
+		b.text(r === 0 ? "(" : ", (");
+		for (const [i, f] of fields.entries()) param(i === 0 ? b : b.text(", "), on, f, data[f]);
+		b.text(")");
+	}
+	return b.build();
 }
 
 export type Select = {

@@ -5,7 +5,16 @@ import {
 	type StoreDialect,
 	type TableName,
 } from "@derive-dashboards/core";
-import { count, decodeRow, insert, remove, type Statement, select, update } from "./statement";
+import {
+	count,
+	decodeRow,
+	insert,
+	insertAll,
+	remove,
+	type Statement,
+	select,
+	update,
+} from "./statement";
 
 /** What a database store supplies: how to run a statement, a transaction and DDL. */
 export type SqlRunner = {
@@ -45,6 +54,9 @@ function adapterOver(id: string, runner: SqlRunner): DashAdapter {
 		(await runner.run(statement)).map((row) => decodeRow(table, row));
 	return {
 		id,
+		async createMany({ table, rows: data }) {
+			if (data.length > 0) await runner.run(insertAll(dialect, table, data));
+		},
 		async create({ table, data }) {
 			await runner.run(insert(dialect, table, data));
 		},

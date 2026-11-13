@@ -1,4 +1,10 @@
-import { type DashAdapter, emptyDoc, TABLES } from "@derive-dashboards/core";
+import {
+	type DashAdapter,
+	emptyDoc,
+	type Row,
+	TABLES,
+	type TableName,
+} from "@derive-dashboards/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTables } from "../store/create-tables";
 import { createReader } from "../store/reader";
@@ -131,6 +137,39 @@ function rowCases(get: Get): void {
 }
 
 /** Transactions roll back whole, and a unique violation is told apart from anything else. */
+/** An adapter's createMany, or create row by row where it has none: either writes the same rows. */
+const createAll =
+	(adapter: DashAdapter) =>
+	async (a: { table: TableName; rows: readonly Row[] }): Promise<void> => {
+		if (adapter.createMany !== undefined) return adapter.createMany(a);
+		// oxlint-disable-next-line no-await-in-loop -- one row at a time, as create writes
+		for (const data of a.rows) await adapter.create({ table: a.table, data });
+	};
+
+function batchCases(get: Get): void {
+	it("writes many rows in one call, when it can, each as create would", async () => {
+		const rows = [1, 2, 3].map((n) => ({
+			draft_id: "dr",
+			command_id: `c${String(n)}`,
+			digest: "x",
+			body: { type: "meta.set", title: `T${String(n)}` },
+			revision: 1,
+			seq: n,
+			created_at: NOW,
+		}));
+		const adapter = get();
+		await createAll(adapter)({ table: "dd_dashboard_draft_command", rows });
+		const read = await adapter.findMany({
+			table: "dd_dashboard_draft_command",
+			where: [{ field: "draft_id", value: "dr" }],
+			orderBy: [{ field: "seq", direction: "asc" }],
+		});
+		expect(read.map((r) => [r["command_id"], r["body"], r["seq"]])).toEqual(
+			rows.map((r) => [r.command_id, r.body, r.seq]),
+		);
+	});
+}
+
 function transactionCases(get: Get): void {
 	it("rolls a transaction back whole and tells a unique violation apart", async () => {
 		const failing = get().transaction(async (tx) => {
@@ -193,6 +232,7 @@ export function adapterSuite(name: string, open: OpenAdapter): void {
 		const get = () => adapter;
 		schemaCases(get);
 		rowCases(get);
+		batchCases(get);
 		transactionCases(get);
 		readerCases(get);
 	});

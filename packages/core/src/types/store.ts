@@ -40,6 +40,11 @@ export type Where = {
 export interface DashAdapter {
 	readonly id: string;
 	create(a: { table: TableName; data: Row }): Promise<void>;
+	/**
+	 * Every row in one write, each with the same fields: a draft's batch of commands is one
+	 * round trip. Optional: without it, the rows are created one at a time.
+	 */
+	createMany?(a: { table: TableName; rows: readonly Row[] }): Promise<void>;
 	findOne(a: { table: TableName; where: readonly Where[] }): Promise<Row | null>;
 	findMany(a: {
 		table: TableName;
