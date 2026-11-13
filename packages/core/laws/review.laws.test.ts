@@ -164,6 +164,43 @@ describe("closing gaps", () => {
 		}
 	});
 
+	it("keeps every tile on its row, after any set of removals from a two-row board", () => {
+		const ids = ["a", "b", "c", "d", "e", "f"];
+		const board = ids.map((id, i) => ({
+			widget: id,
+			x: (i % 3) * 4,
+			y: i < 3 ? 0 : 3,
+			w: 4,
+			h: 3,
+		}));
+		const full: Doc = {
+			...start,
+			widgets: Object.fromEntries(ids.map((id) => [id, widget])),
+			tabs: [{ id: "main", title: "Overview", layout: board }],
+		};
+		const row = (l: readonly { widget: string; y: number }[], id: string) =>
+			l.find((i) => i.widget === id)?.y ?? -1;
+		for (let mask = 0; mask < 64; mask += 1) {
+			const gone = ids.filter((_, i) => (mask & (1 << i)) !== 0);
+			const doc = run(
+				gone.map((id) => ({ type: "widget.remove", id }) as const),
+				full,
+			);
+			const layout = doc.tabs[0]?.layout ?? [];
+			const kept = ids.filter((id) => !gone.includes(id));
+			// A removal never slides a tile sideways, nor moves one row past another.
+			for (const id of kept) {
+				expect(layout.find((i) => i.widget === id)?.x).toBe(board.find((i) => i.widget === id)?.x);
+				for (const other of kept)
+					expect(Math.sign(row(layout, id) - row(layout, other))).toBe(
+						Math.sign(row(board, id) - row(board, other)),
+					);
+			}
+			const closed = closeGaps(layout).layout;
+			for (const id of kept) expect(row(closed, id)).toBe(row(layout, id));
+		}
+	});
+
 	it("finds the gap a widget removed from the middle of a row leaves", () => {
 		const doc = run(
 			[COMMANDS[0], COMMANDS[1], COMMANDS[2], COMMANDS[4]].flatMap((c) => (c ? [c] : [])),

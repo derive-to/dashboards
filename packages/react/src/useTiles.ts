@@ -1,70 +1,96 @@
-import type { Picks, Tab, TileResult } from "@derive-dashboards/core";
-import { useRef } from "react";
-import useSWRSubscription from "swr/subscription";
+import {
+	canonical,
+	type Doc,
+	type Picks,
+	type Tab,
+	type TileResult,
+} from "@derive-dashboards/core";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useDashboards } from "./context";
+import { type TileSource, tileKeys } from "./tile-keys";
+import { createTileStore, type Flight, launch } from "./tile-store";
 
-type TileAnswers = { results: ReadonlyMap<string, TileResult>; done: boolean };
+export type { TileSource } from "./tile-keys";
 
-/**
- * Which document the tiles run against, with what changes when it does: the viewer's draft (at
- * its revision), what publishing it would make (at the draft's revision), or an earlier version.
- * Absent: the live dashboard.
- */
-export type TileSource = { draft: number } | { merged: number } | { at: number } | undefined;
-
-const sourceBody = (source: TileSource) =>
-	source === undefined
-		? {}
-		: "draft" in source
-			? { draft: true as const }
-			: "merged" in source
-				? { merged: true as const }
-				: { at: source.at };
+const NO_KEYS: ReadonlyMap<string, string> = new Map();
 
 /**
- * The answers for one tab's tiles under the current picks, filled in as each tile finishes.
- * While new answers load, a tile keeps its last complete answer.
+ * Stops the requests whose tiles no one wants any more, and asks, in one request, for the
+ * wanted tiles that have no answer and none on its way. A request still answering a wanted
+ * tile keeps going.
  */
-export function useTiles(id: string, tab: Tab | undefined, picks: Picks, source: TileSource) {
+function refresh(a: {
+	keys: ReadonlyMap<string, string>;
+	flights: Set<Flight>;
+	store: ReturnType<typeof createTileStore>;
+	start: (wanted: readonly (readonly [string, string])[]) => Flight;
+}) {
+	const wanted = new Set(a.keys.values());
+	a.store.keepOnly(wanted);
+	for (const flight of a.flights)
+		if (![...flight.keys].some((key) => wanted.has(key))) {
+			flight.controller.abort();
+			a.flights.delete(flight);
+		}
+	const flying = new Set([...a.flights].flatMap((flight) => [...flight.keys]));
+	const missing = [...a.keys].filter(([, key]) => !a.store.has(key) && !flying.has(key));
+	if (missing.length > 0) a.flights.add(a.start(missing));
+}
+
+/**
+ * The answers for one tab's tiles under the current picks, filled in as each tile finishes and
+ * drawn at most once a frame. Each tile is asked for again only when what its answer depends on
+ * changes (`tileKeys`): moving, resizing or renaming a tile, or editing another, asks for
+ * nothing. While a tile's new answer loads, it keeps its last one.
+ */
+export function useTiles(a: {
+	dashboardId: string;
+	doc: Doc | undefined;
+	tab: Tab | undefined;
+	picks: Picks;
+	source: TileSource;
+}) {
 	const { client } = useDashboards();
-	const widgetIds = tab?.layout.map((item) => item.widget) ?? [];
-	const key = widgetIds.length === 0 ? null : ["dd-tiles", id, tab?.id, widgetIds, picks, source];
-	const live = useSWRSubscription<TileAnswers, Error, typeof key>(key, (_key, { next }) => {
-		const controller = new AbortController();
-		const results = new Map<string, TileResult>();
-		const request = {
-			dashboardId: id,
-			tiles: widgetIds.map((widgetId) => ({ widgetId })),
-			picks,
-			...sourceBody(source),
+	const { dashboardId, doc, tab, picks } = a;
+	const sourceText = canonical(a.source ?? null);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: the source is read by its text, so an equal one made again is the same.
+	const keys = useMemo(
+		() =>
+			doc === undefined || tab === undefined
+				? NO_KEYS
+				: tileKeys({ dashboardId, doc, tab, picks, source: a.source }),
+		[dashboardId, doc, tab, picks, sourceText],
+	);
+	const [, redraw] = useReducer((n: number) => n + 1, 0);
+	const [store] = useState(() => createTileStore(redraw));
+	const flights = useRef(new Set<Flight>());
+	const latest = useRef({ keys, body: { dashboardId, picks, ...a.source } });
+	latest.current = { keys, body: { dashboardId, picks, ...a.source } };
+	const signature = [...keys.values()].toSorted().join("\u0000");
+	// biome-ignore lint/correctness/useExhaustiveDependencies: runs when the set of wanted answers changes, and reads the rest as it is then.
+	useEffect(() => {
+		const { keys: now, body } = latest.current;
+		const onEnd = (flight: Flight) => {
+			flights.current.delete(flight);
 		};
-		const read = async () => {
-			try {
-				for await (const line of client.tiles(request, controller.signal)) {
-					if ("done" in line) {
-						next(null, { results, done: true });
-						continue;
-					}
-					const widgetId = widgetIds[line.i] ?? "";
-					results.set(widgetId, line.ok ? line.result : { widgetId, error: line.error });
-					next(null, { results: new Map(results), done: false });
-				}
-			} catch (error) {
-				if (!controller.signal.aborted)
-					next(error instanceof Error ? error : new Error(String(error)));
-			}
-		};
-		void read();
-		// SWR calls the returned function to unsubscribe, though its types say the callback returns void.
-		// oxlint-disable-next-line typescript/strict-void-return
+		const start = (wanted: readonly (readonly [string, string])[]) =>
+			launch({ client, body, wanted, store, onEnd });
+		refresh({ keys: now, flights: flights.current, store, start });
+	}, [signature, client, store]);
+	useEffect(() => {
+		const current = flights.current;
 		return () => {
-			controller.abort();
+			for (const flight of current) flight.controller.abort();
+			current.clear();
+			store.stop();
 		};
-	});
-	const settled = useRef<ReadonlyMap<string, TileResult>>(new Map());
-	if (live.data?.done === true) settled.current = live.data.results;
-	const current = live.data?.results ?? new Map<string, TileResult>();
-	const results = new Map([...settled.current, ...current]);
-	const pending = new Set(widgetIds.filter((w) => !current.has(w)));
-	return { results, pending: live.error === undefined ? pending : new Set<string>() };
+	}, [store]);
+	const results = new Map<string, TileResult>();
+	const pending = new Set<string>();
+	for (const [widgetId, key] of keys) {
+		const shown = store.shown(widgetId, key);
+		if (shown !== undefined) results.set(widgetId, shown);
+		if (!store.answered(key)) pending.add(widgetId);
+	}
+	return { results, pending };
 }

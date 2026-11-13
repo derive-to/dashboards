@@ -1,0 +1,127 @@
+import type { Doc, Picks, StoredQuery, TileResult } from "@derive-dashboards/core";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { Dashboard, DashboardsProvider, type TileRendererProps } from "../src/index";
+import { type TileSource, useTiles } from "../src/useTiles";
+import { doc } from "./fake";
+import { draftClient } from "./fake-draft";
+
+afterEach(cleanup);
+
+const query = (measure: string): StoredQuery => ({
+	kind: "aggregate",
+	source: "task",
+	measures: [{ id: "m1", measure }],
+});
+
+const withQueries: Doc = {
+	...doc,
+	widgets: Object.fromEntries(
+		Object.entries(doc.widgets).map(([id, w]) => [id, { ...w, queries: { main: query("count") } }]),
+	),
+};
+
+/** Every tile moved, one renamed, and the dashboard renamed: nothing a tile's answer depends on. */
+const moved: Doc = {
+	...withQueries,
+	meta: { title: "Renamed board" },
+	tabs: doc.tabs.map((t) => ({ ...t, layout: t.layout.map((i) => ({ ...i, x: 0, y: i.y + 4 })) })),
+	widgets: {
+		...withQueries.widgets,
+		open: { kind: "number", title: "Renamed", queries: { main: query("count") } },
+	},
+};
+
+/** One tile's data changed. */
+const edited: Doc = {
+	...moved,
+	widgets: {
+		...moved.widgets,
+		revenue: { kind: "number", title: "Revenue", queries: { main: query("sum") } },
+	},
+};
+
+const NO_PICKS: Picks = {};
+
+/** Lets a frame or two pass, so anything that would be asked for or drawn has been. */
+const settle = () =>
+	act(async () => {
+		await new Promise<void>((resolve) => {
+			setTimeout(resolve, 40);
+		});
+	});
+
+/** Draws nothing; reports every answer map it was given, so a test can see what it drew. */
+function Probe(props: { doc: Doc; source: TileSource; seen: ReadonlyMap<string, TileResult>[] }) {
+	const { results } = useTiles({
+		dashboardId: "default:acme",
+		doc: props.doc,
+		tab: props.doc.tabs[0],
+		picks: NO_PICKS,
+		source: props.source,
+	});
+	props.seen.push(results);
+	return null;
+}
+
+describe("tile answers", () => {
+	it("are asked for again only for the tile whose queries changed", async () => {
+		const { client, tiles } = draftClient(withQueries);
+		const seen: ReadonlyMap<string, TileResult>[] = [];
+		const draw = (d: Doc) => (
+			<DashboardsProvider client={client}>
+				<Probe doc={d} source={{ draft: true }} seen={seen} />
+			</DashboardsProvider>
+		);
+		const view = render(draw(withQueries));
+		await expect.poll(() => seen.at(-1)?.size).toBe(3);
+		expect(tiles).toHaveLength(1);
+		view.rerender(draw(moved));
+		await settle();
+		expect(tiles).toHaveLength(1);
+		view.rerender(draw(edited));
+		await expect.poll(() => tiles.length).toBe(2);
+		expect(tiles[1]).toMatchObject({ draft: true, tiles: [{ widgetId: "revenue" }] });
+	});
+
+	it("are drawn together once a frame, not once a line", async () => {
+		const { client } = draftClient(withQueries);
+		const seen: ReadonlyMap<string, TileResult>[] = [];
+		render(
+			<DashboardsProvider client={client}>
+				<Probe doc={withQueries} source={undefined} seen={seen} />
+			</DashboardsProvider>,
+		);
+		await expect.poll(() => seen.at(-1)?.size).toBe(3);
+		expect(new Set(seen.map((m) => m.size))).toEqual(new Set([0, 3]));
+	});
+
+	it("keep every tile and its drawing when another tile is moved or the move undone", async () => {
+		const { client, tiles, applied } = draftClient();
+		const drawn: string[] = [];
+		const number = ({ widget }: TileRendererProps) => {
+			drawn.push(widget.title);
+			return <span>{widget.title}</span>;
+		};
+		render(
+			<DashboardsProvider client={client} locale="en-US" renderers={{ number }}>
+				<Dashboard id="default:acme" />
+			</DashboardsProvider>,
+		);
+		fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+		const grip = await screen.findByRole("button", { name: "Move Revenue" });
+		await expect.poll(() => tiles.at(-1)?.draft).toBe(true);
+		await expect.poll(() => document.querySelector('.dd-tile[aria-busy="true"]')).toBeNull();
+		const asked = tiles.length;
+		const openDrawn = drawn.filter((t) => t === "Open tasks").length;
+		fireEvent.keyDown(grip, { key: "ArrowRight" });
+		await expect.poll(() => applied.length).toBe(1);
+		const undo = screen.getByRole("button", { name: "Undo" });
+		await expect.poll(() => undo.hasAttribute("disabled")).toBe(false);
+		fireEvent.click(undo);
+		await expect.poll(() => applied.length).toBe(0);
+		await settle();
+		expect(tiles).toHaveLength(asked);
+		expect(drawn.filter((t) => t === "Open tasks")).toHaveLength(openDrawn);
+	});
+});

@@ -1,0 +1,104 @@
+import type { TileResult, TilesRequest } from "@derive-dashboards/core";
+import type { DashboardsClient } from "./client";
+
+/** Runs `run` on the next animation frame (or soon, where there are none); returns its cancel. */
+function nextFrame(run: () => void): () => void {
+	if (typeof globalThis.requestAnimationFrame === "function") {
+		const id = globalThis.requestAnimationFrame(run);
+		return () => {
+			globalThis.cancelAnimationFrame(id);
+		};
+	}
+	const id = setTimeout(run, 16);
+	return () => {
+		clearTimeout(id);
+	};
+}
+
+/**
+ * Tile answers by key, and each widget's last answer. Answers that arrive are held and drawn
+ * together at most once per animation frame, however many lines the stream sends in it.
+ */
+export function createTileStore(onDraw: () => void) {
+	const answers = new Map<string, TileResult>();
+	const last = new Map<string, TileResult>();
+	const queued = new Map<string, { widgetId: string; result: TileResult }>();
+	let cancel: (() => void) | undefined;
+	const draw = () => {
+		cancel = undefined;
+		for (const [key, { widgetId, result }] of queued) {
+			answers.set(key, result);
+			last.set(widgetId, result);
+		}
+		queued.clear();
+		onDraw();
+	};
+	return {
+		/** The answer for a key, or else the last one the widget had, while its new one loads. */
+		shown: (widgetId: string, key: string) => answers.get(key) ?? last.get(widgetId),
+		answered: (key: string) => answers.has(key),
+		put: (widgetId: string, key: string, result: TileResult) => {
+			queued.set(key, { widgetId, result });
+			cancel ??= nextFrame(draw);
+		},
+		has: (key: string) => answers.has(key) || queued.has(key),
+		/** Forgets answers no tile wants any more; each widget's last answer stays to show. */
+		keepOnly: (wanted: ReadonlySet<string>) => {
+			for (const key of answers.keys()) if (!wanted.has(key)) answers.delete(key);
+		},
+		stop: () => {
+			cancel?.();
+			cancel = undefined;
+			queued.clear();
+		},
+	};
+}
+
+export type TileStore = ReturnType<typeof createTileStore>;
+
+/** One request for some tiles: the keys it answers, and how to stop it. */
+export type Flight = { keys: ReadonlySet<string>; controller: AbortController };
+
+const failed = (widgetId: string, error: unknown): TileResult => ({
+	widgetId,
+	error: {
+		code: "TILES_FAILED",
+		message: error instanceof Error ? error.message : String(error),
+	},
+});
+
+/**
+ * Asks for the tiles in `wanted` (widget id and key) in one streamed request, and puts each
+ * answer in the store under its key as it comes. A failed stream answers each tile it had not
+ * yet answered with the failure; a stopped one answers nothing.
+ */
+export function launch(a: {
+	client: DashboardsClient;
+	body: Omit<TilesRequest, "tiles">;
+	wanted: readonly (readonly [string, string])[];
+	store: TileStore;
+	onEnd: (flight: Flight) => void;
+}): Flight {
+	const controller = new AbortController();
+	const flight: Flight = { keys: new Set(a.wanted.map(([, key]) => key)), controller };
+	const request = { ...a.body, tiles: a.wanted.map(([widgetId]) => ({ widgetId })) };
+	const read = async () => {
+		try {
+			for await (const line of a.client.tiles(request, controller.signal)) {
+				const entry = "done" in line ? undefined : a.wanted[line.i];
+				if (entry === undefined || "done" in line) continue;
+				const [widgetId, key] = entry;
+				a.store.put(widgetId, key, line.ok ? line.result : { widgetId, error: line.error });
+			}
+		} catch (error) {
+			const unanswered = controller.signal.aborted
+				? []
+				: a.wanted.filter(([, key]) => !a.store.has(key));
+			for (const [widgetId, key] of unanswered) a.store.put(widgetId, key, failed(widgetId, error));
+		} finally {
+			a.onEnd(flight);
+		}
+	};
+	void read();
+	return flight;
+}

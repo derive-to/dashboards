@@ -23,7 +23,13 @@ export function useBoard(props: DashboardProps) {
 		loaded.doc === undefined
 			? undefined
 			: showing({ live: loaded.doc, tabId: view.tab, edit, review, panels });
-	const tiles = useTiles(id, shown?.tab, view.picks, shown?.source);
+	const tiles = useTiles({
+		dashboardId: id,
+		doc: shown?.doc,
+		tab: shown?.tab,
+		picks: view.picks,
+		source: shown?.source,
+	});
 	useShortcuts({
 		edit,
 		onReview: panels.openReview,

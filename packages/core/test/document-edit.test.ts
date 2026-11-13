@@ -121,7 +121,7 @@ describe("updating and moving widgets", () => {
 		expect(codes).toEqual(["TITLE_EMPTY", "WIDGET_UNKNOWN", "TAB_UNKNOWN"]);
 	});
 
-	it("place a new widget beside the last row's widgets, else under them", () => {
+	it("place a new widget in the first free spot that fits, from the top", () => {
 		const layout = [
 			{ widget: "a", x: 0, y: 0, w: 12, h: 2 },
 			{ widget: "b", x: 0, y: 2, w: 6, h: 4 },
@@ -129,6 +129,13 @@ describe("updating and moving widgets", () => {
 		expect(freeSpot(layout, { w: 6, h: 4 })).toEqual({ x: 6, y: 2, w: 6, h: 4 });
 		expect(freeSpot(layout, { w: 8, h: 2 })).toEqual({ x: 0, y: 6, w: 8, h: 2 });
 		expect(freeSpot([], { w: 20, h: 1 })).toEqual({ x: 0, y: 0, w: 12, h: 1 });
+		// A narrow tile fills the empty right half of row one, not a new row at the bottom.
+		const halfEmpty = [
+			{ widget: "a", x: 0, y: 0, w: 6, h: 2 },
+			{ widget: "b", x: 0, y: 2, w: 12, h: 4 },
+		];
+		expect(freeSpot(halfEmpty, { w: 3, h: 2 })).toEqual({ x: 6, y: 0, w: 3, h: 2 });
+		expect(freeSpot(halfEmpty, { w: 6, h: 4 })).toEqual({ x: 0, y: 6, w: 6, h: 4 });
 	});
 
 	it("float widgets up into the space a move or a removal leaves", () => {

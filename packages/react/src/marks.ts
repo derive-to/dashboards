@@ -1,7 +1,21 @@
 import type { Change, Placement, Tab } from "@derive-dashboards/core";
 
-/** What a tile shows it is: new, edited or moved in this draft; or, previewing, different from current. */
-export type Mark = "new" | "edited" | "moved" | "notInCurrent" | "changedSince";
+/** What a change of place did to a tile: moved it, resized it, or both. */
+export type Arranged = "moved" | "resized" | "movedAndResized";
+
+/**
+ * Whether a tile went from one place to another by a move, a resize, or both: a move changes
+ * its tab or its top left, a resize its width or height. This is the one place that rule lives.
+ */
+export function arranged(from: Placement | undefined, to: Placement | undefined): Arranged {
+	if (from === undefined || to === undefined) return "moved";
+	const moved = from.tab !== to.tab || from.at.x !== to.at.x || from.at.y !== to.at.y;
+	const resized = from.at.w !== to.at.w || from.at.h !== to.at.h;
+	return moved && resized ? "movedAndResized" : resized ? "resized" : "moved";
+}
+
+/** What a tile shows it is: new, edited, moved or resized in this draft; or, previewing, different from current. */
+export type Mark = "new" | "edited" | Arranged | "notInCurrent" | "changedSince";
 
 /** A widget the draft removed, drawn where it was until publish, so the person sees what goes. */
 export type Ghost = { widget: string; title: string; place: Placement };
@@ -18,7 +32,7 @@ export function marksOf(
 		else if (change.kind === "widget.edited" && marks.get(change.widget) !== "new")
 			marks.set(change.widget, "edited");
 		else if (change.kind === "widget.moved" && !marks.has(change.widget))
-			marks.set(change.widget, "moved");
+			marks.set(change.widget, arranged(change.from, change.to));
 		else if (change.kind === "widget.removed" && change.place?.tab === tab.id)
 			ghosts.push({ widget: change.widget, title: change.title, place: change.place });
 	}

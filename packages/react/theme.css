@@ -122,23 +122,15 @@
 .dd-dashboard[data-editing="true"] .dd-tile {
 	border-style: dashed;
 }
-/* While editing, a tile's Edit and Remove show on hover or focus, so the page stays calm. */
-/* Edit and Remove float over the tile's top right on hover or focus, so titles keep their width. */
-@media (hover: hover) {
-	.dd-dashboard[data-editing="true"] .dd-tile {
-		position: relative;
-	}
-	.dd-dashboard[data-editing="true"] .dd-tile-actions {
-		position: absolute;
-		top: 12px;
-		right: 12px;
-		/* A fade, so a long title runs under the buttons instead of stopping at a hard edge. */
-		padding-left: 24px;
-		background: linear-gradient(to right, transparent, var(--dd-surface) 20px);
-	}
+/*
+ * While editing, a tile's Edit and Remove show on hover or focus, so the page stays calm. They
+ * keep their place beside the title, so the title ends in an ellipsis before them, and they
+ * are only faded out: screen readers and the keyboard still reach them. Without hover, or at
+ * phone width, they always show.
+ */
+@media (hover: hover) and (min-width: 721px) {
 	.dd-dashboard[data-editing="true"] .dd-tile:not(:hover):not(:focus-within) .dd-tile-actions {
 		opacity: 0;
-		pointer-events: none;
 	}
 }
 .dd-tile-remove:hover {
@@ -171,10 +163,16 @@
 	border-color: var(--dd-danger);
 	color: #fff;
 }
+/* The dashboard's title ends in an ellipsis before the header's buttons, and keeps a few words. */
 .dd-title {
 	font-size: 20px;
 	font-weight: 600;
 	margin: 0;
+	flex: 1 1 12ch;
+	min-width: min(12ch, 100%);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 .dd-description {
 	color: var(--dd-muted);
@@ -302,7 +300,14 @@
 	outline-offset: 2px;
 }
 .dd-cell[data-moving="true"] {
-	z-index: 1;
+	z-index: 3;
+}
+/* Where a dragged tile will land, snapped to the grid. */
+.dd-drop {
+	border: 2px dashed var(--dd-accent);
+	border-radius: var(--dd-radius);
+	background: color-mix(in srgb, var(--dd-accent) 8%, transparent);
+	pointer-events: none;
 }
 .dd-cell[data-moving="true"] .dd-tile {
 	border-color: var(--dd-accent);
@@ -326,10 +331,16 @@
 	opacity: 0.6;
 	transition: opacity 120ms;
 }
+/*
+ * A tile's title ends in an ellipsis before its badge and buttons. It keeps at least a few
+ * letters: when the tile is too narrow for that, the buttons go to the next line instead.
+ */
 .dd-tile-header {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: baseline;
-	gap: 8px;
+	gap: 4px 8px;
+	margin-bottom: 8px;
 }
 .dd-tile-rows,
 .dd-records-header button,
@@ -390,9 +401,9 @@
 	font-size: 13px;
 	font-weight: 600;
 	color: var(--dd-muted);
-	margin: 0 0 8px;
-	flex: 1 1 auto;
-	min-width: 0;
+	margin: 0;
+	flex: 1 1 8ch;
+	min-width: min(8ch, 100%);
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -835,6 +846,12 @@ details.dd-builder-section > button {
 	padding: 6px 10px;
 	cursor: pointer;
 }
+.dd-list-name {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
 .dd-list li button:hover {
 	background: var(--dd-accent-soft);
 }
@@ -1020,7 +1037,9 @@ details.dd-builder-section > button {
 .dd-cell[data-mark="changedSince"] .dd-tile {
 	border-color: var(--dd-accent);
 }
-.dd-cell[data-mark="moved"] .dd-mark {
+.dd-cell[data-mark="moved"] .dd-mark,
+.dd-cell[data-mark="resized"] .dd-mark,
+.dd-cell[data-mark="movedAndResized"] .dd-mark {
 	background: var(--dd-surface);
 	color: var(--dd-muted);
 	border: 1px dashed var(--dd-muted);
@@ -1165,19 +1184,52 @@ details.dd-builder-section > button {
 		max-height: none;
 	}
 }
+/*
+ * At phone width the edit bar is one compact row pinned to the bottom of the screen, and a
+ * tile's Edit and Remove are always there, small, with no hover needed.
+ */
 @media (max-width: 720px) {
 	.dd-draft-bar {
-		flex-wrap: wrap;
+		position: fixed;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		z-index: 10;
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		gap: 6px;
+		padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+		border-width: 1px 0 0;
+		border-radius: 0;
+		background: var(--dd-surface);
+		box-shadow: 0 -4px 16px rgb(0 0 0 / 0.08);
+	}
+	.dd-draft-who,
+	.dd-save-state:empty {
+		display: none;
 	}
 	.dd-save-state {
-		flex-basis: 100%;
-		order: 9;
+		font-size: 12px;
+		color: var(--dd-muted);
+		white-space: nowrap;
+	}
+	.dd-draft-bar .dd-button {
+		padding: 4px 10px;
+		white-space: nowrap;
+	}
+	.dd-dashboard[data-editing="true"] {
+		padding-bottom: 72px;
+	}
+	.dd-tile-actions .dd-tile-rows {
+		padding: 1px 6px;
+		font-size: 11px;
 	}
 }
 .dd-list li {
 	position: relative;
 }
 .dd-list-copy {
+	white-space: nowrap;
 	position: absolute;
 	right: 6px;
 	top: 50%;

@@ -5,7 +5,7 @@ import { useDashboards } from "./context";
 import type { DraftEditor } from "./draft";
 import { type Ghost, type Mark, marksOf, versionMarks } from "./marks";
 import type { Review } from "./review";
-import type { TileSource } from "./useTiles";
+import type { TileSource } from "./tile-keys";
 
 /** Which side panel is open: the review, or the history timeline. */
 export type PanelName = "review" | "history" | undefined;
@@ -105,9 +105,8 @@ const mergedOf = (review: Review) => {
 
 /** What the tiles run against: the merged result while it is shown, else the draft. */
 function sourceOf(edit: DraftEditor, merged: boolean): TileSource {
-	const revision = edit.draft?.revision;
-	if (revision === undefined) return undefined;
-	return merged ? { merged: revision } : { draft: revision };
+	if (edit.draft === undefined) return undefined;
+	return merged ? { merged: true } : { draft: true };
 }
 
 /** The draft, or the merged result a review shows over a newer version, its changes marked. */

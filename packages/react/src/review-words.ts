@@ -1,4 +1,5 @@
 import type { Change, CommandBody, WidgetPart } from "@derive-dashboards/core";
+import { type Arranged, arranged } from "./marks";
 
 /** The words of reviewing, publishing, history and links. Part of `Messages`. */
 export type ReviewMessages = {
@@ -10,8 +11,11 @@ export type ReviewMessages = {
 	redo: string;
 	reviewAndPublish: string;
 	undid: (what: string) => string;
-	/** What an undone edit was, from its first command and the widget's title: "moved “Hours”". */
-	undone: (type: CommandBody["type"], title: string | undefined) => string;
+	/**
+	 * What an undone edit was, from its first command and the widget's title: "moved “Hours”".
+	 * For a `widget.move`, `how` says whether it moved the widget, resized it, or both.
+	 */
+	undone: (type: CommandBody["type"], title: string | undefined, how?: Arranged) => string;
 	/** The review panel. */
 	reviewTitle: string;
 	nothingToPublish: string;
@@ -32,7 +36,7 @@ export type ReviewMessages = {
 	/** One change, in words. */
 	change: (change: Change) => string;
 	/** The mark a changed tile carries. */
-	marks: Record<"new" | "edited" | "moved" | "removed" | "notInCurrent" | "changedSince", string>;
+	marks: Record<"new" | "edited" | Arranged | "removed" | "notInCurrent" | "changedSince", string>;
 	/** After a publish. */
 	published: (version: number, changes: number) => string;
 	viewInHistory: string;
@@ -52,6 +56,8 @@ export type ReviewMessages = {
 	droppedFromLink: (names: readonly string[]) => string;
 	searchDashboards: string;
 	copyLink: string;
+	/** Copy link's name to a screen reader, which says which dashboard it links. */
+	copyLinkTo: (title: string) => string;
 	noMatches: string;
 };
 
@@ -60,6 +66,12 @@ const PARTS: Record<WidgetPart, string> = {
 	kind: "chart type",
 	display: "display",
 	query: "data",
+};
+
+const ARRANGED: Record<Arranged, string> = {
+	moved: "Moved",
+	resized: "Resized",
+	movedAndResized: "Moved and resized",
 };
 
 const list = (items: readonly string[]) =>
@@ -80,7 +92,7 @@ function widgetInEnglish(c: WidgetChange): string {
 			return `Changed the ${list(c.parts.map((p) => PARTS[p]))} of “${c.title}”`;
 		case "widget.moved":
 			return c.from?.tab === c.to?.tab
-				? `Moved or resized “${c.title}”`
+				? `${ARRANGED[arranged(c.from, c.to)]} “${c.title}”`
 				: `Moved “${c.title}” to another tab`;
 	}
 }
@@ -133,7 +145,7 @@ export const ENGLISH_REVIEW: ReviewMessages = {
 	redo: "Redo",
 	reviewAndPublish: "Review and publish",
 	undid: (what) => `Undid: ${what}`,
-	undone: (type, title) => {
+	undone: (type, title, how = "moved") => {
 		const named = title === undefined ? "a widget" : `“${title}”`;
 		const words: Record<CommandBody["type"], string> = {
 			"meta.set": "renamed the dashboard",
@@ -141,7 +153,7 @@ export const ENGLISH_REVIEW: ReviewMessages = {
 			"widget.remove": `removed ${named}`,
 			"widget.setQuery": `changed the data of ${named}`,
 			"widget.update": `edited ${named}`,
-			"widget.move": `moved ${named}`,
+			"widget.move": `${ARRANGED[how].toLowerCase()} ${named}`,
 			"control.add": "added a filter",
 			"control.remove": "removed a filter",
 			"lock.set": "changed the lock",
@@ -174,7 +186,7 @@ export const ENGLISH_REVIEW: ReviewMessages = {
 	marks: {
 		new: "New",
 		edited: "Edited",
-		moved: "Moved",
+		...ARRANGED,
 		removed: "Removed",
 		notInCurrent: "Not in current",
 		changedSince: "Changed since",
@@ -197,5 +209,6 @@ export const ENGLISH_REVIEW: ReviewMessages = {
 		`This link asked for ${list(names.map((n) => `“${n}”`))}, which this dashboard does not have or cannot use, so it is shown without ${names.length === 1 ? "it" : "them"}.`,
 	searchDashboards: "Search dashboards",
 	copyLink: "Copy link",
+	copyLinkTo: (title) => `Copy link to ${title}`,
 	noMatches: "No dashboards match.",
 };
