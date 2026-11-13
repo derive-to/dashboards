@@ -97,9 +97,11 @@ describe("the change list", () => {
 	});
 
 	it("names every widget that was added, removed or edited, once each", () => {
-		for (const base of SEQUENCES.slice(0, 30)) {
+		// Every document up to two edits away, against every sequence of up to two edits from it.
+		const short = SEQUENCES.filter((s) => s.length <= 2);
+		for (const base of short) {
 			const before = run(base);
-			for (const sequence of SEQUENCES.slice(0, 200)) {
+			for (const sequence of short) {
 				const after = run(sequence, before);
 				const changes = diffDocs(before, after);
 				const named = (kinds: readonly string[]) =>

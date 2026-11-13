@@ -95,6 +95,8 @@ describe("an agent's proposal", () => {
 		const id = await published("TwoPeople", 1);
 		await edit("agent", id, [add("tp-1", "forAda")]);
 		await edit("agentForNarrow", id, [add("tp-2", "forNarrow")]);
+		const own = (await ask("/dashboards/draft/start", "agentForNarrow", { dashboardId: id })).body;
+		expect(own.authorId).toBe("research-bot");
 		const ada = (await ask("/dashboards/proposals", "admin", { dashboardId: id })).body;
 		const narrow = (await ask("/dashboards/proposals", "narrow", { dashboardId: id })).body;
 		expect(ada.proposals?.[0]?.changes).toEqual([expect.objectContaining({ widget: "forAda" })]);

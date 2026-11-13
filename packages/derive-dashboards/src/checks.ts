@@ -122,8 +122,8 @@ export async function versionDoc(
 	if (id === null || old === null)
 		throw new HttpError(404, "NOT_FOUND", `There is no version ${String(ref.version)}.`);
 	const current = await store.get({ tenant, idOrKey: id });
-	const looser = current !== null && lockChanged(current.doc, old.doc);
-	if (looser && !(await rt.options.access.can(user.viewer, "manage", resource)))
+	const lockDiffers = current !== null && lockChanged(current.doc, old.doc);
+	if (lockDiffers && !(await rt.options.access.can(user.viewer, "manage", resource)))
 		throw new HttpError(
 			403,
 			"FORBIDDEN",

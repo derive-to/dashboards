@@ -89,21 +89,27 @@ export async function insertDashboard(
 
 /**
  * The id a draft row is kept under. An agent keeps one draft per dashboard for each person it
- * acts for, so its work for one person never shows in another's proposal.
+ * acts for, so its work for one person never shows in another's proposal. The draft's unique
+ * key is (dashboard, author kind, author id), so an agent's id carries the person, length
+ * first, which no two pairs of ids share. The person is also kept in `for_id`.
  */
 export function draftAuthorId(author: Author): string {
 	return author.kind === "agent" && author.for !== undefined
-		? `${author.id}@for:${author.for}`
+		? `${String(author.for.length)}:${author.for}:${author.id}`
 		: author.id;
+}
+
+/** The id an author is known by, from the id their draft row is kept under. */
+function authorIdOf(row: Row): string {
+	const key = String(row["author_id"]);
+	const person = row["for_id"];
+	if (row["author_kind"] !== "agent" || typeof person !== "string") return key;
+	return key.slice(`${String(person.length)}:${person}:`.length);
 }
 
 /** The agent behind an agent's draft row, with the person it acts for. */
 export function agentOfDraft(row: Row): Author {
-	const person = String(row["for_id"]);
-	const key = String(row["author_id"]);
-	const suffix = `@for:${person}`;
-	const id = key.endsWith(suffix) ? key.slice(0, -suffix.length) : key;
-	return { id, kind: "agent", for: person };
+	return { id: authorIdOf(row), kind: "agent", for: String(row["for_id"]) };
 }
 
 /** The author's draft row of a dashboard, open or closed; null when there has never been one. */
@@ -151,7 +157,7 @@ export function draftOf(row: Row, steps: number): Draft {
 	const proposedBy = authorIn(row, "proposed_by");
 	return {
 		dashboardId: String(row["dashboard_id"]),
-		authorId: String(row["author_id"]),
+		authorId: authorIdOf(row),
 		generation: Number(row["generation"]),
 		revision: Number(row["revision"]),
 		baseVersion: Number(row["base_version"]),
@@ -180,7 +186,12 @@ export async function openDraft(
 
 /** Refuses an edit made against another revision of the draft than the current one. */
 export function expectRevision(row: Row, expected: number): void {
-	if (Number(row["revision"]) !== expected)
+	expectDraftRevision(Number(row["revision"]), expected);
+}
+
+/** Refuses an edit made against another revision than `current`, with the one message for it. */
+export function expectDraftRevision(current: number | undefined, expected: number): void {
+	if (current !== expected)
 		throw new HttpError(
 			409,
 			"DRAFT_CONFLICT",

@@ -3,9 +3,9 @@ import { bodies, parseWith } from "../body";
 import { checkWidgets } from "../checks";
 import { editorOf, rowId, storeFor } from "../editing";
 import type { Runtime } from "../execute";
-import { HttpError } from "../http";
 import { dashboardResource } from "../owner";
 import { userOf } from "../request";
+import { expectDraftRevision } from "../store/rows";
 import { editDashboard } from "./access";
 
 /** Stepping back an edit, and seeing what publishing would do now. */
@@ -56,15 +56,10 @@ function rebaseEndpoint(rt: Runtime) {
 					// read. The store puts back only the draft's own widgets, at the revision named,
 					// so this checks exactly what comes back.
 					const draft = await store.getDraft({ ...editorOf(user), id });
-					if (draft?.revision !== body.expectedRevision)
-						throw new HttpError(
-							409,
-							"DRAFT_CONFLICT",
-							"The draft changed since this edit was made. Reload the draft and try again.",
-						);
+					expectDraftRevision(draft?.revision, body.expectedRevision);
 					const resource = await dashboardResource(rt.options, request, user, body.dashboardId);
 					const widgets = restore.flatMap((w) => {
-						const widget = draft.doc.widgets[w];
+						const widget = draft?.doc.widgets[w];
 						return widget === undefined ? [] : [widget];
 					});
 					await checkWidgets(rt, user.viewer, resource, widgets);
