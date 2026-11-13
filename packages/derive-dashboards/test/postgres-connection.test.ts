@@ -1,3 +1,4 @@
+import { PGlite } from "@electric-sql/pglite";
 import { describe, expect, it } from "vitest";
 import { postgresConnection } from "../src/index";
 
@@ -24,6 +25,51 @@ describe("postgresConnection", () => {
 		expect(ran[0]).toBe("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY");
 		expect(ran[1]).toMatch(/^SET LOCAL statement_timeout = \d+$/u);
 		expect(ran[2]).toBe("SELECT 1");
+	});
+
+	it("hands the transaction its begin, snapshot and timeout in one statement to send", async () => {
+		const ran: string[] = [];
+		const source = postgresConnection({
+			run: () => Promise.reject(new Error("not used with a transaction")),
+			sendsBegin: true,
+			transaction: (fn, begin) => {
+				ran.push(begin);
+				return fn((text) => {
+					ran.push(text);
+					return Promise.resolve([[1]]);
+				});
+			},
+		});
+		const out = await source.session(options(Date.now() + 5000), (s) => s.run(statement));
+		expect(out).toEqual({ value: { rows: [[1]] }, consistency: "snapshot" });
+		expect(ran).toHaveLength(2);
+		expect(ran[0]).toMatch(
+			/^BEGIN ISOLATION LEVEL REPEATABLE READ, READ ONLY; SET LOCAL statement_timeout = \d+$/u,
+		);
+		expect(ran[1]).toBe("SELECT 1");
+	});
+
+	it("begins a transaction Postgres keeps open, read-only, at repeatable read, with the timeout", async () => {
+		const db = new PGlite();
+		const source = postgresConnection({
+			run: () => Promise.reject(new Error("not used with a transaction")),
+			sendsBegin: true,
+			transaction: async (fn, begin) => {
+				await db.exec(begin);
+				const value = await fn(
+					async (text) => (await db.query<unknown[]>(text, [], { rowMode: "array" })).rows,
+				);
+				await db.exec("COMMIT");
+				return value;
+			},
+		});
+		const show = {
+			text: "SELECT current_setting('transaction_isolation'), current_setting('transaction_read_only'), current_setting('statement_timeout') <> '0'",
+			params: [],
+		};
+		const out = await source.session(options(Date.now() + 5000), (s) => s.run(show));
+		expect(out.value.rows).toEqual([["repeatable read", "on", true]]);
+		await db.close();
 	});
 
 	it("refuses a statement past the deadline, and maps Postgres's cancel to the same code", async () => {

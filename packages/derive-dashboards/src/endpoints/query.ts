@@ -9,7 +9,7 @@ import { authorizeFree } from "../authorize";
 import { bodies, parseWith } from "../body";
 import { type Execution, execute, executeRecords, type Runtime } from "../execute";
 import { calendarOf, nowOf, userOf } from "../request";
-import { streamLines } from "../tiles";
+import { concurrencyOf, streamLines } from "../tiles";
 
 const RECORDS_LIMIT = 50;
 
@@ -54,6 +54,7 @@ export function queryEndpoints(rt: Runtime) {
 					body.queries.map(
 						(q) => async () => execute(await freeExecution(rt, principal, request, q)),
 					),
+					concurrencyOf(rt),
 				),
 		}),
 		queryRecords: createDashEndpoint("/query/records", {

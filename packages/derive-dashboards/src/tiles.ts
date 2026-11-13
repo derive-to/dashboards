@@ -73,19 +73,36 @@ async function settle<T>(i: number, run: () => Promise<T>): Promise<Settled<T>> 
 	}
 }
 
+/** How many jobs of one request run at once: `query.concurrency`, default 6. */
+export function concurrencyOf(rt: Runtime): number {
+	const wanted = rt.options.query?.concurrency ?? 6;
+	return Number.isInteger(wanted) && wanted >= 1 ? wanted : 6;
+}
+
 /**
- * Runs every job at once and yields each answer as it finishes, as an NDJSON line, then
- * `{ done: true }`. A refused job is a line with its error and the others still answer.
+ * Runs the jobs, at most `width` at once (each next one starts as one finishes), and yields
+ * each answer as it finishes, as an NDJSON line, then `{ done: true }`. A refused job is a line
+ * with its error and the others still answer. A reader that stops reading starts no more jobs.
  */
 export async function* streamLines<T>(
 	jobs: readonly (() => Promise<T>)[],
+	width: number,
 ): AsyncGenerator<{ i: number; ok: true; result: T } | Exclude<TileLine, { ok: true }>> {
-	const pending = new Map(jobs.map((job, i) => [i, settle(i, job)]));
-	while (pending.size > 0) {
-		// Every job is already running; this waits for whichever finishes next.
+	const running = new Map<number, Promise<Settled<T>>>();
+	let started = 0;
+	const fill = () => {
+		for (; started < jobs.length && running.size < width; started++) {
+			const job = jobs[started];
+			if (job !== undefined) running.set(started, settle(started, job));
+		}
+	};
+	fill();
+	while (running.size > 0) {
+		// The running jobs are already running; this waits for whichever finishes next.
 		// oxlint-disable-next-line eslint/no-await-in-loop
-		const settled = await Promise.race(pending.values());
-		pending.delete(settled.i);
+		const settled = await Promise.race(running.values());
+		running.delete(settled.i);
+		fill();
 		if ("failure" in settled) throw settled.failure;
 		yield "error" in settled
 			? { i: settled.i, ok: false, error: settled.error }
@@ -96,5 +113,8 @@ export async function* streamLines<T>(
 
 /** Each tile by reference, streamed as it finishes. */
 export function streamTiles(ctx: Ctx, tiles: readonly TileRequest[]) {
-	return streamLines(tiles.map((tile) => () => runTile(ctx, tile)));
+	return streamLines(
+		tiles.map((tile) => () => runTile(ctx, tile)),
+		concurrencyOf(ctx.rt),
+	);
 }

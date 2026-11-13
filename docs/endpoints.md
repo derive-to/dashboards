@@ -115,6 +115,9 @@ History records it as the author with `kind: "agent"`.
   so another site cannot drive a signed-in viewer's session.
 - **Deadline.** Each query runs under `query.deadlineMs` (default 15 s); past it is a 504
   (`QUERY_TIMEOUT`).
+- **Concurrency.** A stream runs at most `query.concurrency` tiles or queries at once (default
+  6), each on its own connection when the source runs transactions; the rest start as those
+  finish, and each answer is a line as soon as it is ready.
 - **Errors** are `{ error: { code, message, issues? } }`, with codes from `docs/errors.md`. In a
   stream, a refused tile or query is its own line and the others still answer.
 

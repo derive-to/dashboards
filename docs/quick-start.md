@@ -94,6 +94,9 @@ named; a member the model lacks is refused when its tile runs, with the member n
 
 `postgresConnection` works with any Postgres driver: give it a function that runs one statement
 and returns rows as arrays, and, for one snapshot per request, one that runs a transaction.
+That function is handed `begin`, which starts the transaction with its snapshot and timeout
+in one round trip; send it in place of your own BEGIN and set `sendsBegin: true` (the
+docstring of `postgresConnection` has the node-postgres version).
 
 ```ts
 import { deriveDashboards, postgresConnection } from "derive-dashboards";

@@ -42,7 +42,12 @@ export type DashOptions = {
 	/** `can` is required. Access is never open by default. */
 	access: { can: CanFn; sensitive?: (viewer: Viewer, member: string) => boolean };
 	plugins?: readonly DashPlugin[];
-	query?: { deadlineMs?: number; maxRows?: number; maxBatch?: number };
+	/**
+	 * `concurrency`: how many tiles (or batch queries) of one request run at once, each on its
+	 * own connection when the connection runs transactions; default 6. The rest start as those
+	 * finish, and every answer still streams as soon as it is ready.
+	 */
+	query?: { deadlineMs?: number; maxRows?: number; maxBatch?: number; concurrency?: number };
 	/**
 	 * The result cache: off unless given. A result is fresh for `ttl` seconds and served stale,
 	 * while it refreshes, for `staleTtl` more. A range that includes the current unit ends at

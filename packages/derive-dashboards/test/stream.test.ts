@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { streamLines } from "../src/tiles";
 import { call, dash } from "./fixture";
 
 describe("tiles by reference", () => {
@@ -65,5 +66,54 @@ describe("tiles by reference", () => {
 			},
 		});
 		expect(one.body).toHaveProperty("receipt.queryHash", expect.stringMatching(/^[0-9a-f]{64}$/u));
+	});
+});
+
+describe("streaming lines", () => {
+	/** Ten jobs that each finish when told to, counting how many run at once. */
+	function jobs() {
+		const state = { running: 0, most: 0, started: 0 };
+		const finish: (() => void)[] = [];
+		const list = Array.from({ length: 10 }, (_, i) => async () => {
+			state.started++;
+			state.running++;
+			state.most = Math.max(state.most, state.running);
+			await new Promise<void>((resolve) => {
+				finish.push(resolve);
+			});
+			state.running--;
+			return i;
+		});
+		return { state, finish, list };
+	}
+
+	it("runs at most the width at once and yields each answer as it finishes", async () => {
+		const { state, finish, list } = jobs();
+		const lines = streamLines(list, 3);
+		const got: unknown[] = [];
+		const drained = (async () => {
+			for await (const line of lines) got.push(line);
+		})();
+		// Finish the oldest running job, one at a time, until all ten are done.
+		for (let round = 0; round < 10; round++) {
+			// oxlint-disable-next-line no-await-in-loop -- each round waits for the stream to move
+			await vi.waitFor(() => expect(finish.length).toBeGreaterThan(round));
+			finish[round]?.();
+		}
+		await drained;
+		expect(state.most).toBe(3);
+		const answers = Array.from({ length: 10 }, (_, i) => ({ i, ok: true, result: i }));
+		expect(got).toEqual([...answers, { done: true }]);
+	});
+
+	it("starts no more jobs once the reader stops", async () => {
+		const { state, finish, list } = jobs();
+		const lines = streamLines(list, 2);
+		const first = lines.next();
+		await vi.waitFor(() => expect(finish).toHaveLength(2));
+		finish[0]?.();
+		expect(await first).toMatchObject({ value: { i: 0, ok: true, result: 0 } });
+		await lines.return(null);
+		expect(state.started).toBe(3);
 	});
 });
