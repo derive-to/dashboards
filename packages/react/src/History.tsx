@@ -2,6 +2,7 @@ import type { VersionEntry } from "@derive-dashboards/core";
 import { useState } from "react";
 import { useSWRConfig } from "swr";
 import useSWRInfinite from "swr/infinite";
+import { CancelRestore } from "./CancelRestore";
 import { useDashboards } from "./context";
 import { LIST_KEY } from "./DashboardList";
 import { formatInstant } from "./format";
@@ -179,11 +180,16 @@ function VersionActions(
 	);
 	return (
 		<>
-			{asking
-				? quiet(messages.cancel, () => {
+			{asking ? (
+				<CancelRestore
+					busy={actions.busy}
+					onCancel={() => {
 						props.setAsking(false);
-					})
-				: quiet(messages.backToCurrent, props.onBack)}
+					}}
+				/>
+			) : (
+				quiet(messages.backToCurrent, props.onBack)
+			)}
 			{asking || onCopied === undefined
 				? null
 				: quiet(

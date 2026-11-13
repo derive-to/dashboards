@@ -28,7 +28,9 @@ export function useBoard(props: DashboardProps) {
 		doc: shown?.doc,
 		tab: shown?.tab,
 		picks: view.picks,
-		source: shown?.source,
+		source: shown?.source ?? { version: loaded.version },
+		// A newer version on the server than the one shown: read it, and its tiles follow.
+		onStale: loaded.refresh,
 	});
 	useShortcuts({
 		edit,

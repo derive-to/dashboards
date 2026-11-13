@@ -110,6 +110,9 @@ export type Messages = ReviewMessages & {
 	emptyTab: string;
 	/** The button that confirms a discard, so it never reads the same as the one that asked. */
 	discardConfirm: string;
+	/** Discard on a dashboard never published, which goes with its draft. */
+	deleteNewAsk: string;
+	deleteNewConfirm: string;
 	keepEditing: string;
 	/** Draft refusals, in words that say what to do. */
 	draftChanged: string;

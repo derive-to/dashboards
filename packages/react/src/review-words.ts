@@ -35,6 +35,8 @@ export type ReviewMessages = {
 	keepTheirs: (removed: boolean) => string;
 	putBack: string;
 	decideFirst: string;
+	/** Under Publish, for a new dashboard with no widgets. */
+	addWidgetFirst: string;
 	headMoved: (n: number, who: string | undefined) => string;
 	/** Why a change to a widget no longer applies: the newer version removed it. */
 	widgetGone: string;
@@ -201,6 +203,7 @@ export const ENGLISH_REVIEW: ReviewMessages = {
 	keepTheirs: (removed) => (removed ? "Keep it" : "Keep theirs"),
 	putBack: "Put the widget back",
 	decideFirst: "Decide each change that no longer applies, then publish.",
+	addWidgetFirst: "Add a widget to publish this dashboard.",
 	headMoved: (n, who) =>
 		`${who ?? "Someone"} published version ${String(n)} just now. Showing your changes on top of it.`,
 	widgetGone: "was removed in the version you are publishing over.",

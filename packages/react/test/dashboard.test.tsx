@@ -30,6 +30,48 @@ describe("<Dashboard>", () => {
 	});
 });
 
+/** A client whose first read of the dashboard is behind the server, which is at `current`. */
+function behindOnce(calls: TilesRequest[], asked: (number | undefined)[], current: number) {
+	const base = fakeClient(calls);
+	let reads = 0;
+	const stale = async function* (request: TilesRequest) {
+		await Promise.resolve();
+		for (const [i] of request.tiles.entries())
+			yield { i, ok: false as const, error: { code: "VERSION_CONFLICT", message: "Behind." } };
+		yield { done: true as const };
+	};
+	return {
+		reads: () => reads,
+		client: {
+			...base,
+			getDashboard: async (id: string) => {
+				reads += 1;
+				return { ...(await base.getDashboard(id)), version: Math.min(reads, current) };
+			},
+			tiles: (request: TilesRequest, signal?: AbortSignal) => {
+				asked.push(request.version);
+				return request.version === current ? base.tiles(request, signal) : stale(request);
+			},
+		},
+	};
+}
+
+describe("a newer version on the server", () => {
+	it("asks for tiles at the version shown, and on a conflict reads the dashboard again", async () => {
+		const calls: TilesRequest[] = [];
+		const asked: (number | undefined)[] = [];
+		const { client, reads } = behindOnce(calls, asked, 2);
+		render(
+			<DashboardsProvider client={client} locale="en-US">
+				<Dashboard id="default:acme" />
+			</DashboardsProvider>,
+		);
+		await expect.poll(() => reads()).toBeGreaterThan(1);
+		await expect.poll(() => calls.at(-1)).toMatchObject({ version: 2 });
+		expect(asked[0]).toBe(1);
+	});
+});
+
 describe("messages", () => {
 	it("show the host's words instead of the English defaults", async () => {
 		const messages = {

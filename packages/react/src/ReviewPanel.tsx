@@ -103,7 +103,18 @@ function RefusedList({ review, edit, busy }: { review: Review; edit: DraftEditor
 }
 
 /** Gaps in the layout, closed in one action. */
-function GapsLine({ doc, edit, busy }: { doc: Doc | undefined; edit: DraftEditor; busy: boolean }) {
+function GapsLine({
+	doc,
+	edit,
+	busy,
+	onDone,
+}: {
+	doc: Doc | undefined;
+	edit: DraftEditor;
+	busy: boolean;
+	/** After the gaps close: the review reads what publishing would do now. */
+	onDone: () => void;
+}) {
 	const { messages } = useDashboards();
 	const gaps = doc === undefined ? [] : gapCommands(doc);
 	if (gaps.length === 0) return null;
@@ -114,7 +125,12 @@ function GapsLine({ doc, edit, busy }: { doc: Doc | undefined; edit: DraftEditor
 				type="button"
 				className="dd-button"
 				disabled={busy}
-				onClick={() => void edit.apply(gaps)}
+				onClick={() => {
+					const close = async () => {
+						if (await edit.apply(gaps)) onDone();
+					};
+					void close();
+				}}
 			>
 				{messages.closeGaps}
 			</button>
@@ -126,11 +142,23 @@ function GapsLine({ doc, edit, busy }: { doc: Doc | undefined; edit: DraftEditor
  * Whether a review has something to publish. A dashboard's first publish has, even a copy left
  * as it is, unless it has no widgets.
  */
+/** A new dashboard with nothing on it yet: not worth a version. */
+const isEmptyFirst = (preview: NonNullable<Review["preview"]>) =>
+	preview.head === 0 && Object.keys(preview.doc.widgets).length === 0;
+
 const hasNothing = (preview: Review["preview"]) =>
 	preview === undefined ||
 	(preview.changes.length === 0 && preview.head > 0) ||
-	// A new dashboard with nothing on it yet is not worth a version.
-	(preview.head === 0 && Object.keys(preview.doc.widgets).length === 0);
+	isEmptyFirst(preview);
+
+/** Why Publish waits, when it does: a change to decide, or a new dashboard with nothing on it. */
+function WhyHeld({ waiting, preview }: { waiting: boolean; preview: Review["preview"] }) {
+	const { messages } = useDashboards();
+	if (waiting) return <p className="dd-tile-note">{messages.decideFirst}</p>;
+	if (preview !== undefined && isEmptyFirst(preview))
+		return <p className="dd-tile-note">{messages.addWidgetFirst}</p>;
+	return null;
+}
 
 function PublishFoot({ review, busy }: { review: Review; busy: boolean }) {
 	const { messages } = useDashboards();
@@ -144,7 +172,7 @@ function PublishFoot({ review, busy }: { review: Review; busy: boolean }) {
 					{review.error}
 				</p>
 			)}
-			{waiting ? <p className="dd-tile-note">{messages.decideFirst}</p> : null}
+			<WhyHeld waiting={waiting} preview={preview} />
 			<button
 				type="button"
 				className="dd-button dd-primary"
@@ -179,12 +207,12 @@ export function ReviewPanel(
 			<OverlapList review={review} busy={busy} />
 			<section>
 				<h4>{messages.yourChanges}</h4>
-				{preview !== undefined && preview.changes.length === 0 ? (
+				{preview !== undefined && preview.changes.length === 0 && hasNothing(preview) ? (
 					<p className="dd-tile-note">{messages.nothingToPublish}</p>
 				) : null}
 				<ChangeList changes={preview?.changes ?? []} onPoint={onPoint} />
 			</section>
-			<GapsLine doc={preview?.doc} edit={edit} busy={busy} />
+			<GapsLine doc={preview?.doc} edit={edit} busy={busy} onDone={() => void review.open()} />
 			<PublishFoot review={review} busy={busy} />
 		</Panel>
 	);

@@ -76,6 +76,8 @@ function ShareButton({ link }: { link: () => string }) {
 type HeaderProps = {
 	doc: Doc;
 	version: number;
+	/** Made by this viewer and never published: the title is selected to name it. */
+	unpublished?: boolean;
 	canEdit: boolean;
 	waiting: boolean;
 	edit: DraftEditor;

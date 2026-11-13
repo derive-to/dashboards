@@ -157,10 +157,11 @@ describe("review before publish", () => {
 			head: 2,
 		});
 		const preview = await ask("/dashboards/draft/preview", "narrow", { dashboardId: id });
+		// Named as it was when the draft started, as "Since you started" names its removal.
 		expect(preview.body.refused).toEqual([
 			expect.objectContaining({
 				commandId: "d-r",
-				widget: { id: "w2", title: "Renamed" },
+				widget: { id: "w2", title: "Tasks" },
 			}),
 		]);
 		expect(preview.body.refused?.[0]?.issue.code).toBe("WIDGET_UNKNOWN");

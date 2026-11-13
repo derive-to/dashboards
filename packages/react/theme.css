@@ -479,7 +479,8 @@
 		grid-row: auto !important;
 		order: 1;
 	}
-	.dd-gap {
+	/* More specific than the gap's own rule further down, which would otherwise win. */
+	.dd-grid > .dd-gap {
 		display: none;
 	}
 	/* One column on a narrow screen: tiles stack, so there is nothing to drag. */
@@ -1289,6 +1290,11 @@ details.dd-builder-section > button {
 	.dd-list li:not(:hover):not(:focus-within) .dd-list-copy {
 		opacity: 0;
 	}
+}
+/* Where Copy link shows, the name ends before it rather than under it. */
+.dd-list li:hover > button,
+.dd-list li:focus-within > button {
+	padding-right: 84px;
 }
 .dd-list-search {
 	width: 100%;

@@ -16,6 +16,40 @@ type Props = {
 	badge?: ReactNode;
 };
 
+/** Refusals that last only until the dashboard is read again, never shown as errors. */
+const PASSING: ReadonlySet<string> = new Set(["VERSION_CONFLICT", "TILE_UNKNOWN"]);
+
+/** The answer's state when there is nothing to draw yet or instead: waiting, refused, unreadable, empty. */
+function TileState({ result, loading }: Pick<Props, "result" | "loading">) {
+	const { messages } = useDashboards();
+	// No answer yet, or a refusal that passes once the dashboard is read again: it is on its way.
+	if (result === undefined || ("error" in result && PASSING.has(result.error.code))) {
+		const busy = result !== undefined || loading;
+		return (
+			<div className="dd-tile-state" aria-busy={busy}>
+				{busy ? messages.loading : ""}
+			</div>
+		);
+	}
+	if ("error" in result)
+		return (
+			<div className="dd-tile-state dd-tile-error" role="alert">
+				{result.error.message}
+			</div>
+		);
+	if (result.unreadable === true) return <div className="dd-tile-state">{messages.noAccess}</div>;
+	return <div className="dd-tile-state">{messages.noData}</div>;
+}
+
+/** Whether an answer has rows to draw. */
+const drawable = (
+	result: TileResult | undefined,
+): result is Extract<TileResult, { rows: unknown }> =>
+	result !== undefined &&
+	!("error" in result) &&
+	result.unreadable !== true &&
+	result.rows.length > 0;
+
 /** The answer drawn: a memo of its own, so a change to the tile's buttons or badge never draws the chart again. */
 const Body = memo(function Body({
 	widget,
@@ -23,21 +57,7 @@ const Body = memo(function Body({
 	loading,
 }: Pick<Props, "widget" | "result" | "loading">) {
 	const { renderers, locale, messages } = useDashboards();
-	if (result === undefined)
-		return (
-			<div className="dd-tile-state" aria-busy={loading}>
-				{loading ? messages.loading : ""}
-			</div>
-		);
-	if ("error" in result) {
-		return (
-			<div className="dd-tile-state dd-tile-error" role="alert">
-				{result.error.message}
-			</div>
-		);
-	}
-	if (result.unreadable === true) return <div className="dd-tile-state">{messages.noAccess}</div>;
-	if (result.rows.length === 0) return <div className="dd-tile-state">{messages.noData}</div>;
+	if (!drawable(result)) return <TileState result={result} loading={loading} />;
 	const Renderer = renderers[widget.kind] ?? renderers["table"];
 	return Renderer === undefined ? null : (
 		<Renderer

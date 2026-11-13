@@ -1,5 +1,5 @@
 import type { LayoutItem, TileResult, Widget } from "@derive-dashboards/core";
-import { memo, useMemo } from "react";
+import { memo, useEffect, useMemo } from "react";
 import type { Arranger } from "./arrange";
 import { useDashboards } from "./context";
 import { TileActions } from "./Editing";
@@ -94,6 +94,10 @@ export const Cell = memo(function Cell(props: CellProps) {
 	const { messages } = useDashboards();
 	const { item, widget, mark, editing } = props;
 	const ref = useBringIntoView(props.fresh || props.lit);
+	// Just saved from the builder: focus comes back to the tile it made or changed.
+	useEffect(() => {
+		if (props.fresh && editing) ref.current?.querySelector<HTMLElement>(".dd-tile-edit")?.focus();
+	}, [props.fresh, editing, ref]);
 	const actions = useActions(props);
 	const badge = useMemo(
 		() =>
@@ -104,6 +108,7 @@ export const Cell = memo(function Cell(props: CellProps) {
 		<div
 			ref={ref}
 			className="dd-cell"
+			data-widget={item.widget}
 			data-kind={widget.kind}
 			data-fresh={props.fresh}
 			data-lit={props.lit}

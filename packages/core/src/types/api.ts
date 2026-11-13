@@ -80,6 +80,8 @@ export type TileRequest = { widgetId: string; query?: string };
 
 export type TilesRequest = {
 	dashboardId: string;
+	/** The version the client is showing: a newer current version refuses each tile with VERSION_CONFLICT. */
+	version?: number;
 	tiles: readonly TileRequest[];
 	picks?: Picks;
 	/** Run the caller's open draft instead of the published version; needs `edit`. */

@@ -5,7 +5,17 @@ import { canonical, type Doc, type Picks, type Tab, tileInputs } from "@derive-d
  * an earlier version. Absent: the live dashboard. No revision: a tile's answer changes with
  * what its key holds, not with every edit to the draft.
  */
-export type TileSource = { draft: true } | { merged: true } | { at: number } | undefined;
+/**
+ * What a tile runs against: the viewer's draft, the merged result, an earlier version, or the
+ * live dashboard at the version the client is showing (a newer one on the server is a 409, so
+ * a tile never answers for a document the client does not have).
+ */
+export type TileSource =
+	| { draft: true }
+	| { merged: true }
+	| { at: number }
+	| { version: number }
+	| undefined;
 
 /**
  * What a tile's answer depends on, as one key per widget on the tab: core's `tileInputs` (what

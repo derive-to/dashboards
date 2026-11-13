@@ -2,6 +2,7 @@ import type { CommandBody, DraftResponse, PublishResponse } from "@derive-dashbo
 import { useRef, useState } from "react";
 import { DashboardsError } from "./client";
 import { useDashboards } from "./context";
+import { isShifted } from "./marks";
 import type { Messages } from "./messages";
 
 /** What to tell the editor when a draft request is refused: the common cases in their words. */
@@ -162,7 +163,9 @@ function useClose(
 					requestId: `${now.authorId}:${String(now.generation)}:${String(reviewed.revision)}`,
 					head: reviewed.head,
 				});
-				work.close({ published, removed: false, changes: now.changes.length });
+				// Room made for a change is part of that change, as the bar counts it.
+				const changes = now.changes.filter((c) => !isShifted(c)).length;
+				work.close({ published, removed: false, changes });
 			}),
 		discard: async () =>
 			(

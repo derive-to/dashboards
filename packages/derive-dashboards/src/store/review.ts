@@ -83,7 +83,8 @@ async function previewOf(tx: DashAdapter, row: Row, dashboard: Row): Promise<Pre
 		doc: merged.doc,
 		changes: markShifted(diffDocs(head.doc, merged.doc), named),
 		since,
-		refused: refusalsOf(kept, merged, [doc, base]),
+		// Named as it was when the draft started: the name both sides last agreed on.
+		refused: refusalsOf(kept, merged, [base, doc]),
 		overlaps: overlapsOf(kept, merged, since, head.doc),
 		...(by === null ? {} : { publishedBy: by }),
 	};

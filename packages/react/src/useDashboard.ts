@@ -41,6 +41,8 @@ function rights(data: DashboardResponse | undefined, editable: boolean) {
 		version: data?.version ?? 0,
 		canEdit: editable && data?.can.edit === true,
 		waiting: editable && data?.hasDraft === true,
+		/** Made by this viewer and never published: discarding its draft deletes it. */
+		unpublished: data?.unpublished === true,
 	};
 }
 

@@ -37,6 +37,35 @@ function refresh(a: {
 	if (missing.length > 0) a.flights.add(a.start(missing));
 }
 
+/** Each widget's answer to show, and which are still on their way. */
+function collect(keys: ReadonlyMap<string, string>, store: ReturnType<typeof createTileStore>) {
+	const results = new Map<string, TileResult>();
+	const pending = new Set<string>();
+	for (const [widgetId, key] of keys) {
+		const shown = store.shown(widgetId, key);
+		if (shown !== undefined) results.set(widgetId, shown);
+		if (!store.answered(key)) pending.add(widgetId);
+	}
+	return { results, pending };
+}
+
+/** Once per set of wanted answers: a version conflict means the document shown is behind. */
+function useStaleCheck(
+	results: ReadonlyMap<string, TileResult>,
+	signature: string,
+	onStale: (() => void) | undefined,
+) {
+	const stale = [...results.values()].some(
+		(r) => "error" in r && r.error.code === "VERSION_CONFLICT",
+	);
+	const told = useRef<string>(undefined);
+	useEffect(() => {
+		if (!stale || told.current === signature) return;
+		told.current = signature;
+		onStale?.();
+	}, [stale, signature, onStale]);
+}
+
 /**
  * The answers for one tab's tiles under the current picks, filled in as each tile finishes and
  * drawn at most once a frame. Each tile is asked for again only when what its answer depends on
@@ -49,6 +78,8 @@ export function useTiles(a: {
 	tab: Tab | undefined;
 	picks: Picks;
 	source: TileSource;
+	/** Called when a tile was refused because the dashboard moved on to a newer version. */
+	onStale?: () => void;
 }) {
 	const { client } = useDashboards();
 	const { dashboardId, doc, tab, picks } = a;
@@ -85,12 +116,7 @@ export function useTiles(a: {
 			store.stop();
 		};
 	}, [store]);
-	const results = new Map<string, TileResult>();
-	const pending = new Set<string>();
-	for (const [widgetId, key] of keys) {
-		const shown = store.shown(widgetId, key);
-		if (shown !== undefined) results.set(widgetId, shown);
-		if (!store.answered(key)) pending.add(widgetId);
-	}
+	const { results, pending } = collect(keys, store);
+	useStaleCheck(results, signature, a.onStale);
 	return { results, pending };
 }

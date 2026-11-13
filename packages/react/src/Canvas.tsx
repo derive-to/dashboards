@@ -82,6 +82,7 @@ export function Canvas(props: {
 			<Header
 				doc={shown.doc}
 				version={board.version}
+				unpublished={board.unpublished}
 				canEdit={board.canEdit && panels.previewing === undefined}
 				waiting={board.waiting}
 				edit={edit}

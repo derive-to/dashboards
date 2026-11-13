@@ -55,13 +55,19 @@ function useValues(control: FilterProps["control"]): readonly Primitive[] {
 	const { client } = useDashboards();
 	const scope = useContext(ScopeContext);
 	const own = control.values;
+	// While editing, the values are the draft's: a control added there, or on a dashboard never
+	// published, has none in a published version.
+	const draft = scope?.draft === true;
 	const lookup =
-		typeof own === "object" || scope === null ? null : ["dd-values", scope.dashboardId, control.id];
+		typeof own === "object" || scope === null
+			? null
+			: ["dd-values", scope.dashboardId, control.id, draft];
 	const fetched = useSWR(lookup, () =>
 		client.controlValues({
 			dashboardId: scope?.dashboardId ?? "",
 			controlId: control.id,
 			limit: LOOKUP_LIMIT,
+			...(draft ? { draft: true as const } : {}),
 		}),
 	);
 	return typeof own === "object" ? own : (fetched.data?.values ?? []);

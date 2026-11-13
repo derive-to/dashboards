@@ -36,8 +36,14 @@ function useFocusOnOpen() {
 export function Panel(props: { title: string; onClose: () => void; children: ReactNode }) {
 	const { messages } = useDashboards();
 	const heading = useFocusOnOpen();
+	// A decision takes its own button away: focus comes back to the panel, not the page.
+	const onBlur = () => {
+		requestAnimationFrame(() => {
+			if (document.activeElement === document.body) heading.current?.focus();
+		});
+	};
 	return (
-		<aside className="dd-panel" aria-label={props.title}>
+		<aside className="dd-panel" aria-label={props.title} onBlur={onBlur}>
 			<header className="dd-panel-head">
 				<h3 ref={heading} tabIndex={-1}>
 					{props.title}

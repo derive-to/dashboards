@@ -109,6 +109,8 @@ export const ENGLISH: Messages = {
 	discardAsk: (n) => (n === 1 ? "Discard 1 change?" : `Discard all ${String(n)} changes?`),
 	emptyTab: "Nothing here yet. Add a widget to start.",
 	discardConfirm: "Discard changes",
+	deleteNewAsk: "Delete this new dashboard? It was never published.",
+	deleteNewConfirm: "Delete dashboard",
 	keepEditing: "Keep editing",
 	draftChanged: "Your draft changed in another tab. It has been reloaded; make that change again.",
 	draftClosed: "This draft was closed. Start editing again.",

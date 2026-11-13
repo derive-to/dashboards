@@ -81,6 +81,8 @@ export function EditBar(props: {
 	doc: Doc;
 	/** Nothing is published yet: publishing makes the first version, changed or not. */
 	firstPublish: boolean;
+	/** Never published: Discard deletes the dashboard, and says so. */
+	unpublished?: boolean;
 	onReview: () => void;
 }) {
 	const { messages } = useDashboards();
@@ -99,7 +101,7 @@ export function EditBar(props: {
 					{edit.error}
 				</span>
 			)}
-			<DiscardButton edit={edit} />
+			<DiscardButton edit={edit} isNew={props.unpublished === true} />
 			<ReviewButton ready={count > 0 || props.firstPublish} busy={edit.busy} onReview={onReview} />
 		</div>
 	);

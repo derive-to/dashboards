@@ -33,16 +33,24 @@ export function EditButton({
 			className="dd-button"
 			// Where focus goes when a panel closes with the button that opened it gone.
 			data-focus-after=""
-			disabled={edit.busy}
-			onClick={adding ? onAdd : () => void edit.start()}
+			// Busy, it says so but keeps focus: Edit turns into Add widget under the keyboard.
+			aria-disabled={edit.busy}
+			onClick={() => {
+				if (edit.busy) return;
+				if (adding) onAdd();
+				else void edit.start();
+			}}
 		>
 			{adding ? messages.addWidget : waiting ? messages.resumeEditing : messages.edit}
 		</button>
 	);
 }
 
-/** Discard, asked once in the bar itself: the draft cannot be recovered. */
-export function DiscardButton({ edit }: { edit: DraftEditor }) {
+/**
+ * Discard, asked once in the bar itself: the draft cannot be recovered. A dashboard never
+ * published goes with its draft, and the question says so.
+ */
+export function DiscardButton({ edit, isNew = false }: { edit: DraftEditor; isNew?: boolean }) {
 	const { messages } = useDashboards();
 	const [asking, setAsking] = useState(false);
 	if (!asking)
@@ -61,7 +69,9 @@ export function DiscardButton({ edit }: { edit: DraftEditor }) {
 	return (
 		<>
 			<span>
-				{messages.discardAsk(edit.draft?.changes.filter((c) => !isShifted(c)).length ?? 0)}
+				{isNew
+					? messages.deleteNewAsk
+					: messages.discardAsk(edit.draft?.changes.filter((c) => !isShifted(c)).length ?? 0)}
 			</span>
 			<button
 				type="button"
@@ -78,8 +88,42 @@ export function DiscardButton({ edit }: { edit: DraftEditor }) {
 				disabled={edit.busy}
 				onClick={() => void edit.discard()}
 			>
-				{messages.discardConfirm}
+				{isNew ? messages.deleteNewConfirm : messages.discardConfirm}
 			</button>
+		</>
+	);
+}
+
+/** Move up and Move down, shown only where tiles stack; at an end, that one is off. */
+function StepButtons(props: {
+	busy: boolean;
+	title: string;
+	onUp: (() => void) | undefined;
+	onDown: (() => void) | undefined;
+}) {
+	const { messages } = useDashboards();
+	const step = (
+		dir: "up" | "down",
+		label: string,
+		run: (() => void) | undefined,
+		arrow: string,
+	) => (
+		<button
+			type="button"
+			className="dd-tile-rows dd-phone-only"
+			data-step={dir}
+			aria-label={label}
+			disabled={run === undefined}
+			aria-disabled={props.busy}
+			onClick={props.busy ? undefined : run}
+		>
+			{arrow}
+		</button>
+	);
+	return (
+		<>
+			{step("up", messages.moveUp(props.title), props.onUp, "↑")}
+			{step("down", messages.moveDown(props.title), props.onDown, "↓")}
 		</>
 	);
 }
@@ -100,30 +144,13 @@ export function TileActions(props: {
 	const { messages } = useDashboards();
 	return (
 		<>
+			<StepButtons {...props} />
 			<button
 				type="button"
-				className="dd-tile-rows dd-phone-only"
-				aria-label={messages.moveUp(props.title)}
-				disabled={props.busy || props.onUp === undefined}
-				onClick={props.onUp}
-			>
-				↑
-			</button>
-			<button
-				type="button"
-				className="dd-tile-rows dd-phone-only"
-				aria-label={messages.moveDown(props.title)}
-				disabled={props.busy || props.onDown === undefined}
-				onClick={props.onDown}
-			>
-				↓
-			</button>
-			<button
-				type="button"
-				className="dd-tile-rows"
+				className="dd-tile-rows dd-tile-edit"
 				aria-label={messages.editWidget(props.title)}
-				disabled={props.busy}
-				onClick={props.onEdit}
+				aria-disabled={props.busy}
+				onClick={props.busy ? undefined : props.onEdit}
 			>
 				{messages.edit}
 			</button>
@@ -131,8 +158,8 @@ export function TileActions(props: {
 				type="button"
 				className="dd-tile-rows dd-tile-remove"
 				aria-label={messages.removeWidget(props.title)}
-				disabled={props.busy}
-				onClick={props.onRemove}
+				aria-disabled={props.busy}
+				onClick={props.busy ? undefined : props.onRemove}
 			>
 				{messages.remove}
 			</button>
