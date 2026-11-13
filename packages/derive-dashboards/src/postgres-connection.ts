@@ -1,5 +1,6 @@
 import type { IntrospectingConnection, ReadSession, RunOptions } from "@derive-dashboards/core";
 import { postgres } from "@derive-dashboards/core/engine";
+import { bounded, pastDeadline } from "./bounded";
 import { HttpError } from "./http";
 import { introspectPostgres } from "./introspect";
 
@@ -61,33 +62,6 @@ function badValue(error: unknown): string | undefined {
 	if (typeof error !== "object" || error === null || !("code" in error)) return undefined;
 	if (typeof error.code !== "string" || !BAD_VALUE.has(error.code)) return undefined;
 	return "message" in error && typeof error.message === "string" ? error.message : error.code;
-}
-
-const pastDeadline = () => new HttpError(504, "QUERY_TIMEOUT", "The query ran past its deadline.");
-
-/** A statement's rows, or QUERY_TIMEOUT at the deadline and the abort's reason on abort. */
-async function bounded<T>(work: Promise<T>, options: RunOptions): Promise<T> {
-	let timer: ReturnType<typeof setTimeout> | undefined;
-	let onAbort: (() => void) | undefined;
-	const stop = new Promise<never>((_, reject) => {
-		timer = setTimeout(
-			() => {
-				reject(pastDeadline());
-			},
-			Math.max(0, options.deadline - Date.now()),
-		);
-		onAbort = () => {
-			const reason: unknown = options.signal.reason;
-			reject(reason instanceof Error ? reason : new Error("The request was aborted."));
-		};
-		options.signal.addEventListener("abort", onAbort, { once: true });
-	});
-	try {
-		return await Promise.race([work, stop]);
-	} finally {
-		clearTimeout(timer);
-		if (onAbort !== undefined) options.signal.removeEventListener("abort", onAbort);
-	}
 }
 
 /** The engine reads columns by position; rows as objects mean `rowMode: "array"` was left out. */

@@ -1,4 +1,14 @@
 export * from "./document/index";
+export type {
+	CustomSource,
+	GroupedRead,
+	HostCell,
+	ReadContext,
+	ReadField,
+	ReadFilter,
+	ReadMeasure,
+	RecordsRead,
+} from "./engine/custom/request";
 export {
 	BASE_ERROR_CODES,
 	type CatalogIssueCode,

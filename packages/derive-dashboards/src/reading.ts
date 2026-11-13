@@ -1,0 +1,56 @@
+import type { CustomSource, DashOptions, QueryConnection } from "@derive-dashboards/core";
+import { customReader, type Reader, sqlReader } from "@derive-dashboards/core/engine";
+import { boundedSource, isCustomSource } from "./custom-source";
+
+/** Whether a value is a connection the engine can read through. */
+export function isConnection(handle: unknown): handle is QueryConnection {
+	return (
+		typeof handle === "object" && handle !== null && "session" in handle && "dialect" in handle
+	);
+}
+
+/** Whether a value is anything `connections` may hold: a database or a host's data layer. */
+export const isSource = (handle: unknown): handle is QueryConnection | CustomSource =>
+	isConnection(handle) || isCustomSource(handle);
+
+/** What one read needs from its request: the options, the request, the source and the cap. */
+export type ReadAt = { options: DashOptions; request: Request; source: string; maxRows: number };
+
+/** The connection a source reads from; per request where the host gives a function. */
+function connectionOf(at: ReadAt): QueryConnection | CustomSource {
+	const connection = at.options.model.sources[at.source]?.in ?? "";
+	const entry = at.options.connections[connection];
+	const handle: unknown = typeof entry === "function" ? entry(at.request) : entry;
+	if (!isSource(handle))
+		throw new Error(
+			`\`connections.${connection}\` gave no connection for this request. It must return postgresConnection({ run, transaction }) or customSource({ answer }).`,
+		);
+	return handle;
+}
+
+export type Reading<T> = {
+	value: T;
+	consistency: "snapshot" | "statement";
+	/** Whether the host's own data layer answered, not the library's SQL. */
+	custom: boolean;
+};
+
+/**
+ * Runs `fn` with a reader for the source's connection, under the request's deadline and abort:
+ * in one read-only session of a database, or through the host's custom source, each of its
+ * calls bounded by the same deadline.
+ */
+export async function withReader<T>(
+	at: ReadAt,
+	fn: (reader: Reader) => Promise<T>,
+): Promise<Reading<T>> {
+	const source = connectionOf(at);
+	const deadline = Date.now() + (at.options.query?.deadlineMs ?? 15_000);
+	const run = { signal: at.request.signal, deadline, maxRows: at.maxRows };
+	if (isCustomSource(source)) {
+		const value = await fn(customReader(boundedSource(source), run));
+		return { value, consistency: "statement", custom: true };
+	}
+	const { value, consistency } = await source.session(run, (s) => fn(sqlReader(s, source.dialect)));
+	return { value, consistency, custom: false };
+}

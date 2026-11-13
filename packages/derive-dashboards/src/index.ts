@@ -12,8 +12,8 @@ import {
 import { loadDocument } from "@derive-dashboards/core/schema";
 import { createCache } from "./cache";
 import { coreEndpoints } from "./endpoints/index";
-import { isConnection } from "./execute";
 import { createHandler, serverCall } from "./handler";
+import { isSource } from "./reading";
 
 /**
  * Code-defined dashboards are checked when the handler is made, not when a viewer opens one: an
@@ -43,11 +43,11 @@ function checkConnections(options: DashOptions): void {
 			`The model reads ${missing.map((m) => `"${m}"`).join(", ")}, which \`connections\` does not have. Add each as a key of \`connections\`.`,
 		);
 	const wrong = Object.entries(options.connections).find(
-		([, c]) => typeof c !== "function" && !isConnection(c),
+		([, c]) => typeof c !== "function" && !isSource(c),
 	);
 	if (wrong !== undefined)
 		throw new Error(
-			`\`connections.${wrong[0]}\` is not a connection. Wrap your database client: postgresConnection({ run, transaction }).`,
+			`\`connections.${wrong[0]}\` is not a connection. Wrap your database client, postgresConnection({ run, transaction }), or your own data layer, customSource({ answer, records }).`,
 		);
 }
 
@@ -108,6 +108,7 @@ export function deriveDashboards<const O extends DashOptions>(
 	/* oxlint-enable typescript/no-unsafe-type-assertion */
 }
 
+export { type CustomSourceOptions, customSource } from "./custom-source";
 export { HttpError } from "./http";
 export {
 	type PostgresConnectionOptions,

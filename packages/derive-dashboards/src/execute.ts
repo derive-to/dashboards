@@ -8,8 +8,6 @@ import {
 	type LockEntry,
 	markedRows,
 	type Principal,
-	type QueryConnection,
-	type ReadSession,
 	type RecordsResponse,
 	type Result,
 	recordColumns,
@@ -21,12 +19,14 @@ import {
 import {
 	EngineError,
 	type EngineInput,
-	runQuery,
-	runRecords,
+	type Reader,
+	readQuery,
+	readRecords,
 } from "@derive-dashboards/core/engine";
 import { checkSensitive } from "./authorize";
 import { type Cache, manifest, sha256 } from "./cache";
 import { adapterFor } from "./dashboards";
+import { withReader } from "./reading";
 import { logQuery } from "./store/log";
 
 /** The runtime's state for one handler: its options and its result cache. */
@@ -49,26 +49,6 @@ export type Execution = {
 export type Answered = Result & { unreadable?: true };
 
 const DEFAULT_QUANTUM = 60;
-
-/** Whether a value is a connection the engine can read through. */
-export function isConnection(handle: unknown): handle is QueryConnection {
-	return (
-		typeof handle === "object" && handle !== null && "session" in handle && "dialect" in handle
-	);
-}
-
-/** The connection a source reads from; per request where the host gives a function. */
-function sourceFor(x: Execution): QueryConnection {
-	const { options } = x.rt;
-	const connection = options.model.sources[x.query.source]?.in ?? "";
-	const entry = options.connections[connection];
-	const handle: unknown = typeof entry === "function" ? entry(x.request) : entry;
-	if (!isConnection(handle))
-		throw new Error(
-			`\`connections.${connection}\` gave no connection for this request. It must return postgresConnection({ run, transaction }).`,
-		);
-	return handle;
-}
 
 function boundEntries<E extends { filter: WireFilter }>(
 	entries: readonly E[],
@@ -127,23 +107,16 @@ function bind(x: Execution) {
 
 type Bound = ReturnType<typeof bind>;
 
-/** Runs `fn` in one read session on the query's connection, under the request's deadline. */
-function inSession<T>(
-	x: Execution,
-	maxRows: number,
-	fn: (session: ReadSession, source: QueryConnection) => Promise<T>,
-) {
-	const source = sourceFor(x);
-	const deadline = Date.now() + (x.rt.options.query?.deadlineMs ?? 15_000);
-	return source.session({ signal: x.request.signal, deadline, maxRows }, (s) => fn(s, source));
-}
+/** Reads through the query's connection, under the request's deadline and abort. */
+const reading = <T>(x: Execution, maxRows: number, fn: (reader: Reader) => Promise<T>) =>
+	withReader({ options: x.rt.options, request: x.request, source: x.query.source, maxRows }, fn);
 
 /** Runs the engine and shapes its answer as the plan's `Result`, with a receipt of what was read. */
 async function compute(x: Execution, bound: Bound): Promise<Answered> {
 	const started = performance.now();
 	const computedAt = new Date().toISOString();
-	const { value, consistency } = await inSession(x, bound.maxRows, (s, source) =>
-		runQuery(bound.input, s, source.dialect),
+	const { value, consistency, custom } = await reading(x, bound.maxRows, (reader) =>
+		readQuery(bound.input, reader),
 	);
 	const { truncated, unreadable, compare, ...levels } = value.answer;
 	const warnings: Issue[] =
@@ -162,8 +135,9 @@ async function compute(x: Execution, bound: Bound): Promise<Answered> {
 			queryHash: await sha256(
 				canonical({ query: x.query, lock: bound.lock, required: bound.required }),
 			),
-			provider: "builtin",
-			trust: "builtin",
+			// A custom source's rows come from the host's own code, not the library's SQL.
+			provider: custom ? "custom" : "builtin",
+			trust: custom ? "external" : "builtin",
 			sources: value.sources,
 			answeredBy: "base",
 			cache: "off",
@@ -226,8 +200,8 @@ export async function executeRecords(
 	page: { limit: number; offset: number },
 ): Promise<RecordsResponse> {
 	const bound = bind(x);
-	const { value } = await inSession(x, page.limit, (s, source) =>
-		runRecords(bound.input, page, s, source.dialect),
+	const { value } = await reading(x, page.limit, (reader) =>
+		readRecords(bound.input, page, reader),
 	);
 	return { ...value, columns: recordColumns(x.rt.options.model, x.query.source, value.columns) };
 }
