@@ -26,7 +26,7 @@ export async function runRecords(
 	if (!readable(base.b.plan, query.source)) return { columns: columns.map((c) => c.id), rows: [] };
 	const shaped: WireQuery = {
 		...query,
-		dimensions: columns.map((c, i) => ({ as: `d${i + 1}` as const, member: c.id })),
+		dimensions: columns.map((c, i) => ({ id: `d${i + 1}` as const, member: c.id })),
 	};
 	const pass = passFor(base, shaped);
 	const { b, p } = pass;

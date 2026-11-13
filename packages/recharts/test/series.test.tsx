@@ -8,8 +8,8 @@ describe("toSeries", () => {
 	it("makes one series per value column over the bucket axis, with readable labels", () => {
 		const answer: Rows = {
 			columns: [
-				{ as: "t", label: "Month", type: "time", grain: "month" },
-				{ as: "m1", label: "Revenue", type: "decimal", unit: "USD" },
+				{ id: "t", label: "Month", type: "time", grain: "month" },
+				{ id: "m1", label: "Revenue", type: "decimal", unit: "USD" },
 			],
 			rows: [
 				["2026-06-01", { t: "decimal", v: "31795.00" }],
@@ -28,9 +28,9 @@ describe("toSeries", () => {
 	it("draws measures only: a calc reads on another scale and stays in the table", () => {
 		const answer: Rows = {
 			columns: [
-				{ as: "d1", label: "Status", type: "string" },
-				{ as: "m1", label: "Tasks", type: "int" },
-				{ as: "c1", label: "Share of tasks", type: "decimal", format: "percent" },
+				{ id: "d1", label: "Status", type: "string" },
+				{ id: "m1", label: "Tasks", type: "int" },
+				{ id: "c1", label: "Share of tasks", type: "decimal", format: "percent" },
 			],
 			rows: [["done", { t: "int", v: "272" }, { t: "decimal", v: "55.620000" }]],
 		};
@@ -42,9 +42,9 @@ describe("toSeries", () => {
 	it("splits the first value by a second key column, one series per value", () => {
 		const answer: Rows = {
 			columns: [
-				{ as: "t", label: "Day", type: "time", grain: "day" },
-				{ as: "d1", label: "Status", type: "string" },
-				{ as: "m1", label: "Tasks", type: "int" },
+				{ id: "t", label: "Day", type: "time", grain: "day" },
+				{ id: "d1", label: "Status", type: "string" },
+				{ id: "m1", label: "Tasks", type: "int" },
 			],
 			rows: [
 				["2026-11-01", "open", { t: "int", v: "2" }],
@@ -63,9 +63,9 @@ describe("toSeries", () => {
 	it("draws a segment's left-out values as one more series, Other", () => {
 		const answer = {
 			columns: [
-				{ as: "d1", label: "Assignee", type: "string" as const },
-				{ as: "d2", label: "Priority", type: "string" as const },
-				{ as: "m1", label: "Tasks", type: "int" as const },
+				{ id: "d1", label: "Assignee", type: "string" as const },
+				{ id: "d2", label: "Priority", type: "string" as const },
+				{ id: "m1", label: "Tasks", type: "int" as const },
 			],
 			rows: [
 				["Ada", "high", { t: "int" as const, v: "3" }],

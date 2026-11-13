@@ -76,7 +76,7 @@ export const SEGMENT_CASES: ConformanceCase[] = [
 				{ ...priority, limit: 1, other: true },
 			],
 			time: thisWeek,
-			calc: [{ as: "c1", formula: shareOf("m1") }],
+			calc: [{ id: "c1", formula: shareOf("m1") }],
 			total: true,
 		}),
 		expect: {
@@ -100,7 +100,7 @@ export const SEGMENT_CASES: ConformanceCase[] = [
 		query: q("ticket", ["ticket.count"], {
 			dimensions: [{ ...priority, limit: 1, other: true }],
 			time: thisWeek,
-			calc: [{ as: "c1", formula: shareOf("m1") }],
+			calc: [{ id: "c1", formula: shareOf("m1") }],
 		}),
 		expect: {
 			rows: [["high", int(3), dec("42.857143")]],
@@ -124,7 +124,7 @@ export const SEGMENT_CASES: ConformanceCase[] = [
 				{ ...priority, limit: 1, other: true },
 			],
 			time: { ...thisWeek, compare: "previous_period" },
-			calc: [{ as: "c1", formula: changeOf("m1") }],
+			calc: [{ id: "c1", formula: changeOf("m1") }],
 			total: true,
 		}),
 		expect: {

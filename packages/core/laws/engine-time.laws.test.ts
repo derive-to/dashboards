@@ -74,7 +74,7 @@ describe("Postgres buckets time as the oracle does", () => {
 					const query: WireQuery = {
 						kind: "aggregate",
 						source: "ev",
-						measures: [{ as: "m1", measure: "ev.count" }],
+						measures: [{ id: "m1", measure: "ev.count" }],
 						time: { dimension: "ev.at", grain, range },
 						fill: "zero",
 					};

@@ -50,13 +50,13 @@ describe("result columns", () => {
 			kind: "aggregate",
 			source: "task",
 			measures: [
-				{ as: "m1", measure: "task.count" },
-				{ as: "m2", measure: "task.spend" },
-				{ as: "m3", measure: "task.hours", label: "Logged" },
+				{ id: "m1", measure: "task.count" },
+				{ id: "m2", measure: "task.spend" },
+				{ id: "m3", measure: "task.hours", label: "Logged" },
 			],
 			dimensions: [
-				{ as: "d1", member: "task.assignee.name" },
-				{ as: "d2", member: "task.done" },
+				{ id: "d1", member: "task.assignee.name" },
+				{ id: "d2", member: "task.done" },
 			],
 			time: {
 				dimension: "task.createdAt",
@@ -65,12 +65,12 @@ describe("result columns", () => {
 			},
 		});
 		expect(columns).toEqual([
-			{ as: "t", label: "Month", type: "time", grain: "month" },
-			{ as: "d1", label: "Assignee", type: "string" },
-			{ as: "d2", label: "Done", type: "boolean" },
-			{ as: "m1", label: "Count", type: "int" },
-			{ as: "m2", label: "Spend", type: "decimal", unit: "USD" },
-			{ as: "m3", label: "Logged", type: "decimal" },
+			{ id: "t", label: "Month", type: "time", grain: "month" },
+			{ id: "d1", label: "Assignee", type: "string" },
+			{ id: "d2", label: "Done", type: "boolean" },
+			{ id: "m1", label: "Count", type: "int" },
+			{ id: "m2", label: "Spend", type: "decimal", unit: "USD" },
+			{ id: "m3", label: "Logged", type: "decimal" },
 		]);
 	});
 
@@ -79,14 +79,14 @@ describe("result columns", () => {
 			kind: "aggregate",
 			source: "task",
 			measures: [
-				{ as: "m1", measure: "task.hours" },
-				{ as: "m2", measure: "task.count" },
-				{ as: "m3", measure: "task.p90" },
+				{ id: "m1", measure: "task.hours" },
+				{ id: "m2", measure: "task.count" },
+				{ id: "m3", measure: "task.p90" },
 			],
 			calc: [
-				{ as: "c1", formula: { op: "/", args: [{ ref: "m1" }, { ref: "m2" }] } },
-				{ as: "c2", formula: { op: "-", args: [{ ref: "m3" }, { lit: 1 }] } },
-				{ as: "c3", formula: { op: "*", args: [{ ref: "c1" }, { ref: "c2" }] } },
+				{ id: "c1", formula: { op: "/", args: [{ ref: "m1" }, { ref: "m2" }] } },
+				{ id: "c2", formula: { op: "-", args: [{ ref: "m3" }, { lit: 1 }] } },
+				{ id: "c3", formula: { op: "*", args: [{ ref: "c1" }, { ref: "c2" }] } },
 			],
 		});
 		expect(columns.slice(3).map((c) => c.type)).toEqual(["decimal", "float", "float"]);
@@ -97,23 +97,23 @@ describe("result columns", () => {
 			kind: "aggregate",
 			source: "task",
 			measures: [
-				{ as: "m1", measure: "task.spend" },
-				{ as: "m2", measure: "task.count" },
+				{ id: "m1", measure: "task.spend" },
+				{ id: "m2", measure: "task.count" },
 			],
 			calc: [
-				{ as: "c1", formula: shareOf("m1"), format: "percent", label: "Share of spend" },
+				{ id: "c1", formula: shareOf("m1"), format: "percent", label: "Share of spend" },
 				{
-					as: "c2",
+					id: "c2",
 					formula: { op: "/", args: [{ ref: "m1" }, { ref: "m2" }] },
 					format: "currency",
 				},
-				{ as: "c3", formula: { ref: "m2" } },
+				{ id: "c3", formula: { ref: "m2" } },
 			],
 		});
 		expect(columns.slice(2)).toEqual([
-			{ as: "c1", label: "Share of spend", type: "decimal", format: "percent" },
-			{ as: "c2", label: "Calc 2", type: "decimal", format: "currency", unit: "USD" },
-			{ as: "c3", label: "Calc 3", type: "decimal" },
+			{ id: "c1", label: "Share of spend", type: "decimal", format: "percent" },
+			{ id: "c2", label: "Calc 2", type: "decimal", format: "currency", unit: "USD" },
+			{ id: "c3", label: "Calc 3", type: "decimal" },
 		]);
 	});
 });

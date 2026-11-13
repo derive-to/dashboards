@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { postgresSource } from "../src/index";
+import { postgresConnection } from "../src/index";
 
 const statement = { text: "SELECT 1", params: [] };
 const options = (deadline: number, signal = new AbortController().signal) => ({
@@ -8,10 +8,10 @@ const options = (deadline: number, signal = new AbortController().signal) => ({
 	maxRows: 10,
 });
 
-describe("postgresSource", () => {
+describe("postgresConnection", () => {
 	it("reads one snapshot with the deadline as the statement timeout", async () => {
 		const ran: string[] = [];
-		const source = postgresSource({
+		const source = postgresConnection({
 			run: () => Promise.reject(new Error("not used with a transaction")),
 			transaction: (fn) =>
 				fn((text) => {
@@ -27,14 +27,14 @@ describe("postgresSource", () => {
 	});
 
 	it("refuses a statement past the deadline, and maps Postgres's cancel to the same code", async () => {
-		const late = postgresSource({ run: () => Promise.resolve([]) });
+		const late = postgresConnection({ run: () => Promise.resolve([]) });
 		await expect(
 			late.session(options(Date.now() - 1), (s) => s.run(statement)),
 		).rejects.toMatchObject({
 			status: 504,
 			code: "QUERY_TIMEOUT",
 		});
-		const cancelled = postgresSource({
+		const cancelled = postgresConnection({
 			run: () => Promise.reject(Object.assign(new Error("canceling statement"), { code: "57014" })),
 		});
 		await expect(
@@ -44,7 +44,7 @@ describe("postgresSource", () => {
 
 	it("runs nothing once the request is aborted", async () => {
 		let calls = 0;
-		const source = postgresSource({
+		const source = postgresConnection({
 			run: () => {
 				calls++;
 				return Promise.resolve([]);

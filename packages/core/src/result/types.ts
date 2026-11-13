@@ -1,21 +1,13 @@
 import type { Unit } from "../model/types";
 import type { BoundFilter } from "../query/filter";
-import type {
-	Calendar,
-	Cell,
-	EntryId,
-	Format,
-	Grain,
-	ResolvedRange,
-	ScopeCoverage,
-} from "../query/types";
+import type { Calendar, Cell, Format, Grain, ResolvedRange, ScopeCoverage } from "../query/types";
 import type { IsoInstant, Issue, SourceName } from "../types/primitives";
 
 /** The answer's shape: its columns, its rows in one layout, and the receipt of what was read. */
 
 export type ResultColumn = {
-	as: string;
-	id?: EntryId;
+	/** The query's id for this column: `m1`, `d1`, `c1`, or `t` for the time bucket. */
+	id: string;
 	label: string;
 	type: "string" | "number" | "boolean" | "time" | "int" | "decimal" | "float";
 	unit?: Unit;

@@ -66,35 +66,35 @@ function sharedUnit(node: FormulaNode, units: ReadonlyMap<string, string>): stri
 export function resultColumns(model: Model, query: WireQuery): ResultColumn[] {
 	const grain = query.time?.grain;
 	const bucket: ResultColumn[] =
-		grain === undefined ? [] : [{ as: "t", label: words(grain), type: "time", grain }];
+		grain === undefined ? [] : [{ id: "t", label: words(grain), type: "time", grain }];
 	const dimensions = (query.dimensions ?? []).map((d): ResultColumn => {
 		const resolved = resolveDimension(model, query.source, d.member);
 		const label =
 			resolved?.join === undefined
 				? memberLabel(d.member, resolved?.dimension.label)
 				: words(resolved.join);
-		return { as: d.as, label, type: dimensionType(resolved?.dimension) };
+		return { id: d.id, label, type: dimensionType(resolved?.dimension) };
 	});
 	const measures = query.measures.map((m): ResultColumn => {
 		const def = resolveMeasure(model, query.source, m.measure);
 		const unit =
 			def !== undefined && "unit" in def && def.unit !== undefined ? def.unit : undefined;
 		return {
-			as: m.as,
+			id: m.id,
 			label: m.label ?? memberLabel(m.measure, def?.label),
 			type: def === undefined ? "float" : measureType(model, query.source, def),
 			...(unit === undefined ? {} : { unit }),
 		};
 	});
-	const types = new Map(measures.map((c) => [c.as, c.type]));
-	const units = new Map(measures.flatMap((c) => (c.unit === undefined ? [] : [[c.as, c.unit]])));
+	const types = new Map(measures.map((c) => [c.id, c.type]));
+	const units = new Map(measures.flatMap((c) => (c.unit === undefined ? [] : [[c.id, c.unit]])));
 	const calcs = (query.calc ?? []).map((c, i): ResultColumn => {
 		const type = formulaType(c.formula, types);
-		types.set(c.as, type);
+		types.set(c.id, type);
 		const unit = c.format === "currency" ? sharedUnit(c.formula, units) : undefined;
-		if (unit !== undefined) units.set(c.as, unit);
+		if (unit !== undefined) units.set(c.id, unit);
 		return {
-			as: c.as,
+			id: c.id,
 			label: c.label ?? `Calc ${i + 1}`,
 			type,
 			...(c.format === undefined ? {} : { format: c.format }),

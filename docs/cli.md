@@ -7,7 +7,7 @@
 import { defineConfig } from "@derive-dashboards/cli";
 
 export default defineConfig({
-	source, // the postgresSource the model reads: init and check introspect it
+	connection, // the postgresConnection the model reads: init and check introspect it
 	database, // the store adapter: create-tables makes its tables
 	model, // check proves it against the database
 	close: () => pool.end(),

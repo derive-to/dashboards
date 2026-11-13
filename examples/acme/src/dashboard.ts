@@ -14,9 +14,9 @@ export const DASHBOARD: readonly { title: string; query: WireQuery }[] = [
 			kind: "aggregate",
 			source: "task",
 			measures: [
-				{ as: "m1", measure: "task.open" },
-				{ as: "m2", measure: "task.hours" },
-				{ as: "m3", measure: "task.avgHours" },
+				{ id: "m1", measure: "task.open" },
+				{ id: "m2", measure: "task.hours" },
+				{ id: "m3", measure: "task.avgHours" },
 			],
 			time: { dimension: "task.createdAt", range: last(30, "day") },
 		},
@@ -26,10 +26,10 @@ export const DASHBOARD: readonly { title: string; query: WireQuery }[] = [
 		query: {
 			kind: "aggregate",
 			source: "task",
-			measures: [{ as: "m1", measure: "task.count" }],
+			measures: [{ id: "m1", measure: "task.count" }],
 			dimensions: [
-				{ as: "d1", member: "task.status" },
-				{ as: "d2", member: "task.priority" },
+				{ id: "d1", member: "task.status" },
+				{ id: "d2", member: "task.priority" },
 			],
 			limit: 5,
 			other: true,
@@ -41,7 +41,7 @@ export const DASHBOARD: readonly { title: string; query: WireQuery }[] = [
 		query: {
 			kind: "aggregate",
 			source: "task",
-			measures: [{ as: "m1", measure: "task.count" }],
+			measures: [{ id: "m1", measure: "task.count" }],
 			time: { dimension: "task.createdAt", grain: "week", range: last(6, "week") },
 			fill: "zero",
 		},
@@ -52,10 +52,10 @@ export const DASHBOARD: readonly { title: string; query: WireQuery }[] = [
 			kind: "aggregate",
 			source: "task",
 			measures: [
-				{ as: "m1", measure: "task.hours" },
-				{ as: "m2", measure: "task.cycleP90" },
+				{ id: "m1", measure: "task.hours" },
+				{ id: "m2", measure: "task.cycleP90" },
 			],
-			dimensions: [{ as: "d1", member: "task.assignee.name" }],
+			dimensions: [{ id: "d1", member: "task.assignee.name" }],
 			filters: { member: "task.status", op: "equals", values: ["done"] },
 			limit: 3,
 		},
@@ -65,7 +65,7 @@ export const DASHBOARD: readonly { title: string; query: WireQuery }[] = [
 		query: {
 			kind: "aggregate",
 			source: "invoice",
-			measures: [{ as: "m1", measure: "invoice.revenue" }],
+			measures: [{ id: "m1", measure: "invoice.revenue" }],
 			time: { dimension: "invoice.issuedOn", grain: "month", range: last(6, "month") },
 			fill: "zero",
 		},

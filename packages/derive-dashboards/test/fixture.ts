@@ -7,7 +7,7 @@ import { defineModel } from "@derive-dashboards/core";
 import { foldFunctionSql } from "@derive-dashboards/core/engine";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, expect } from "vitest";
-import { deriveDashboards, postgresSource } from "../src/index";
+import { deriveDashboards, postgresConnection } from "../src/index";
 
 const model = defineModel({
 	version: 1,
@@ -103,8 +103,8 @@ export function fixtureOptions() {
 					viewer.id !== "blocked" &&
 					!(viewer.id === "u3" && resource.kind === "member" && resource.id === "task.status"),
 			},
-			sources: {
-				main: postgresSource({
+			connections: {
+				main: postgresConnection({
 					run: async (text, params) => {
 						statements++;
 						return (await db.query<unknown[]>(text, [...params], { rowMode: "array" })).rows;

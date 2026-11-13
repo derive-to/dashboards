@@ -75,13 +75,13 @@ export type WireQuery = {
 	source: SourceName;
 	/** 1 to 20, all own measures of `source`, as `source.measure`. */
 	measures: readonly {
-		as: MeasureAlias;
+		id: MeasureAlias;
 		measure: string;
 		filter?: WireFilter;
 		label?: string;
 	}[];
 	/** 0 to 10: own (`source.dim`) or one hop away (`source.join.dim`). */
-	dimensions?: readonly ({ as: DimensionAlias; member: string } & DimensionCut)[];
+	dimensions?: readonly ({ id: DimensionAlias; member: string } & DimensionCut)[];
 	time?: {
 		dimension: string;
 		grain?: Grain;
@@ -89,7 +89,7 @@ export type WireQuery = {
 		compare?: "previous_period" | "previous_year";
 	};
 	filters?: WireFilter;
-	calc?: readonly { as: CalcAlias; formula: FormulaNode; format?: Format; label?: string }[];
+	calc?: readonly { id: CalcAlias; formula: FormulaNode; format?: Format; label?: string }[];
 	/** With a limit and no order, the default is the first measure descending, then the keys. */
 	order?: readonly { by: MeasureAlias | CalcAlias | DimensionAlias; dir: "asc" | "desc" }[];
 	/** The top N groups of the non-time dimensions, ranked over the whole range. */
@@ -116,12 +116,12 @@ export type TypedQuery<M extends Model> = {
 	> & {
 		source: S;
 		measures: readonly {
-			as: MeasureAlias;
+			id: MeasureAlias;
 			measure: MeasureId<M, S>;
 			filter?: TypedFilter<M, S>;
 			label?: string;
 		}[];
-		dimensions?: readonly ({ as: DimensionAlias; member: DimensionId<M, S> } & DimensionCut)[];
+		dimensions?: readonly ({ id: DimensionAlias; member: DimensionId<M, S> } & DimensionCut)[];
 		time?: {
 			dimension: OwnDimensionId<M, S>;
 			grain?: Grain;

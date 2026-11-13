@@ -29,14 +29,14 @@ function client(runs: WireQuery[]): DashboardsClient {
 		const grouped = (query.dimensions ?? []).length > 0;
 		const columns = [
 			...(query.dimensions ?? []).map((d) => ({
-				as: d.as,
+				id: d.id,
 				label: d.member,
 				type: "string" as const,
 			})),
-			...query.measures.map((m) => ({ as: m.as, label: m.measure, type: "int" as const })),
+			...query.measures.map((m) => ({ id: m.id, label: m.measure, type: "int" as const })),
 			...(query.calc ?? []).map((c) => ({
-				as: c.as,
-				label: c.label ?? c.as,
+				id: c.id,
+				label: c.label ?? c.id,
 				type: "decimal" as const,
 				...(c.format === undefined ? {} : { format: c.format }),
 			})),

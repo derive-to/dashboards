@@ -129,14 +129,14 @@ export const CORE_CASES: readonly ConformanceCase[] = [
 		query: {
 			...q("job", ["job.count", "job.count"]),
 			measures: [
-				{ as: "m1", measure: "job.count" },
+				{ id: "m1", measure: "job.count" },
 				{
-					as: "m2",
+					id: "m2",
 					measure: "job.count",
 					filter: { member: "job.status", op: "equals", values: ["failed"] },
 				},
 			],
-			calc: [{ as: "c1", formula: { op: "/", args: [{ ref: "m2" }, { ref: "m1" }] } }],
+			calc: [{ id: "c1", formula: { op: "/", args: [{ ref: "m2" }, { ref: "m1" }] } }],
 		},
 		expect: { rows: [[int(4), int(1), dec("0.250000")]] },
 	},

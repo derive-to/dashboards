@@ -8,7 +8,7 @@ import {
 	type LockEntry,
 	markedRows,
 	type Principal,
-	type QuerySource,
+	type QueryConnection,
 	type ReadSession,
 	type RecordsResponse,
 	type Result,
@@ -50,17 +50,17 @@ export type Answered = Result & { unreadable?: true };
 
 const DEFAULT_QUANTUM = 60;
 
-function isSource(handle: unknown): handle is QuerySource {
+function isSource(handle: unknown): handle is QueryConnection {
 	return (
 		typeof handle === "object" && handle !== null && "session" in handle && "dialect" in handle
 	);
 }
 
 /** The connection a source reads from; per request where the host gives a function. */
-function sourceFor(x: Execution): QuerySource {
+function sourceFor(x: Execution): QueryConnection {
 	const { options } = x.rt;
 	const connection = options.model.sources[x.query.source]?.in ?? "";
-	const entry = options.sources[connection];
+	const entry = options.connections[connection];
 	const handle: unknown = typeof entry === "function" ? entry(x.request) : entry;
 	if (!isSource(handle))
 		throw new Error(`No query source is configured for the connection "${connection}".`);
@@ -128,7 +128,7 @@ type Bound = ReturnType<typeof bind>;
 function inSession<T>(
 	x: Execution,
 	maxRows: number,
-	fn: (session: ReadSession, source: QuerySource) => Promise<T>,
+	fn: (session: ReadSession, source: QueryConnection) => Promise<T>,
 ) {
 	const source = sourceFor(x);
 	const deadline = Date.now() + (x.rt.options.query?.deadlineMs ?? 15_000);

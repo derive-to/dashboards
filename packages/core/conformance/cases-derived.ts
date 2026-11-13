@@ -72,8 +72,8 @@ export const thisWeek = {
 	dimension: "ticket.createdAt",
 	range: { from: "2026-11-05T00:00:00Z", to: "2026-11-11T00:00:00Z" },
 };
-export const team = { as: "d1" as const, member: "ticket.team" };
-export const priority = { as: "d2" as const, member: "ticket.priority" };
+export const team = { id: "d1" as const, member: "ticket.team" };
+export const priority = { id: "d2" as const, member: "ticket.priority" };
 export const previousRange = {
 	from: "2026-10-30T00:00:00.000000Z",
 	to: "2026-11-05T00:00:00.000000Z",
@@ -89,7 +89,7 @@ export const DERIVED_CASES: ConformanceCase[] = [
 		query: q("ticket", ["ticket.count"], {
 			dimensions: [team],
 			time: thisWeek,
-			calc: [{ as: "c1", formula: shareOf("m1") }],
+			calc: [{ id: "c1", formula: shareOf("m1") }],
 			order: [{ by: "c1", dir: "desc" }],
 			limit: 2,
 			other: true,
@@ -113,7 +113,7 @@ export const DERIVED_CASES: ConformanceCase[] = [
 		query: q("ticket", ["ticket.amount"], {
 			dimensions: [team],
 			time: { ...thisWeek, compare: "previous_period" },
-			calc: [{ as: "c1", formula: changeOf("m1") }],
+			calc: [{ id: "c1", formula: changeOf("m1") }],
 			order: [{ by: "c1", dir: "desc" }],
 		}),
 		expect: {
@@ -138,7 +138,7 @@ export const DERIVED_CASES: ConformanceCase[] = [
 		query: q("ticket", ["ticket.amount"], {
 			dimensions: [team],
 			time: { ...thisWeek, compare: "previous_period" },
-			calc: [{ as: "c1", formula: changeOf("m1") }],
+			calc: [{ id: "c1", formula: changeOf("m1") }],
 			order: [{ by: "c1", dir: "desc" }],
 			limit: 1,
 		}),
@@ -156,7 +156,7 @@ export const DERIVED_CASES: ConformanceCase[] = [
 			time: { ...thisWeek, compare: "previous_period" },
 			calc: [
 				{
-					as: "c1",
+					id: "c1",
 					formula: {
 						op: "-",
 						args: [
@@ -187,8 +187,8 @@ export const DERIVED_CASES: ConformanceCase[] = [
 			dimensions: [team],
 			time: { ...thisWeek, compare: "previous_period" },
 			calc: [
-				{ as: "c1", formula: { op: "-", args: [{ ref: "m1" }, { ref: "m1", of: "previous" }] } },
-				{ as: "c2", formula: { op: "*", args: [{ ref: "c1" }, { lit: 2 }] } },
+				{ id: "c1", formula: { op: "-", args: [{ ref: "m1" }, { ref: "m1", of: "previous" }] } },
+				{ id: "c2", formula: { op: "*", args: [{ ref: "c1" }, { lit: 2 }] } },
 			],
 		}),
 		expect: {

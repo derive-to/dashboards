@@ -19,7 +19,7 @@ export const BUCKET_CASES: ConformanceCase[] = [
 				grain: "day",
 				range: { from: "2026-11-06T00:00:00Z", to: "2026-11-08T00:00:00Z" },
 			},
-			calc: [{ as: "c1", formula: shareOf("m1", "bucket") }],
+			calc: [{ id: "c1", formula: shareOf("m1", "bucket") }],
 		}),
 		expect: {
 			rows: [
@@ -41,7 +41,7 @@ export const BUCKET_CASES: ConformanceCase[] = [
 				grain: "day",
 				range: { from: "2026-11-06T00:00:00Z", to: "2026-11-08T00:00:00Z" },
 			},
-			calc: [{ as: "c1", formula: shareOf("m1") }],
+			calc: [{ id: "c1", formula: shareOf("m1") }],
 			total: true,
 		}),
 		expect: {

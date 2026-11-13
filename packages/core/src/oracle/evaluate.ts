@@ -32,9 +32,9 @@ function columnsOf(input: OracleInput, grain: boolean): string[] {
 	const { query } = input;
 	return [
 		...(grain ? ["t"] : []),
-		...(query.dimensions ?? []).map((d) => d.as),
-		...query.measures.map((m) => m.as),
-		...(query.calc ?? []).map((c) => c.as),
+		...(query.dimensions ?? []).map((d) => d.id),
+		...query.measures.map((m) => m.id),
+		...(query.calc ?? []).map((c) => c.id),
 	];
 }
 

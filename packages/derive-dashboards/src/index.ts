@@ -9,6 +9,7 @@ import {
 } from "@derive-dashboards/core";
 import { loadDocument } from "@derive-dashboards/core/schema";
 import { createCache } from "./cache";
+import type { coreEndpoints } from "./endpoints/index";
 import { createHandler } from "./handler";
 
 /**
@@ -26,14 +27,14 @@ function checkedDashboards(options: DashOptions): CodeDashboard[] {
 	});
 }
 
-/** Every connection the model's sources read has a source, or the server does not start. */
+/** Every connection the model's sources read is given, or the server does not start. */
 function checkConnections(options: DashOptions): void {
 	const missing = [...new Set(Object.values(options.model.sources).map((s) => s.in))].filter(
-		(id) => !Object.hasOwn(options.sources, id),
+		(id) => !Object.hasOwn(options.connections, id),
 	);
 	if (missing.length > 0)
 		throw new Error(
-			`The model reads ${missing.map((m) => `"${m}"`).join(", ")}, which \`sources\` does not have. Add each as a key of \`sources\`.`,
+			`The model reads ${missing.map((m) => `"${m}"`).join(", ")}, which \`connections\` does not have. Add each as a key of \`connections\`.`,
 		);
 }
 
@@ -44,6 +45,12 @@ function checkPluginIds(options: DashOptions): void {
 	if (twice !== undefined) throw new Error(`Two plugins have the id "${twice}".`);
 }
 
+/** The library's own endpoints, each with its path, body and answer. */
+type CoreEndpoint = ReturnType<typeof coreEndpoints>[keyof ReturnType<typeof coreEndpoints>];
+
+/** What `deriveDashboards` returns: `$Infer.Endpoints` types a client from this server. */
+export type DashServer<O extends DashOptions> = Dash<O, CoreEndpoint>;
+
 /**
  * Embedded dashboards for your product. Pass the model, how to read the viewer, who may see
  * what, and the connections the model reads; mount the returned handler. Everything it
@@ -52,7 +59,7 @@ function checkPluginIds(options: DashOptions): void {
  */
 export function deriveDashboards<const O extends DashOptions>(
 	options: O & { plugins?: UniqueIds<O["plugins"]> },
-): Dash<O> {
+): DashServer<O> {
 	checkConnections(options);
 	checkPluginIds(options);
 	const checked = { ...options, dashboards: checkedDashboards(options) };
@@ -71,9 +78,9 @@ export function deriveDashboards<const O extends DashOptions>(
 	/* oxlint-disable typescript/no-unsafe-type-assertion */
 	return {
 		handler: createHandler(rt),
-		api: { cache: { invalidate }, ...endpoints } as Dash<O>["api"],
-		$ERROR_CODES: codes as Dash<O>["$ERROR_CODES"],
-		$Infer: {} as Dash<O>["$Infer"],
+		api: { cache: { invalidate }, ...endpoints } as DashServer<O>["api"],
+		$ERROR_CODES: codes as DashServer<O>["$ERROR_CODES"],
+		$Infer: {} as DashServer<O>["$Infer"],
 		options,
 	};
 	/* oxlint-enable typescript/no-unsafe-type-assertion */
@@ -81,6 +88,10 @@ export function deriveDashboards<const O extends DashOptions>(
 
 export { memoryStorage } from "./cache";
 export { HttpError } from "./http";
-export { type PostgresSourceOptions, postgresSource, type RunSql } from "./postgres-source";
+export {
+	type PostgresConnectionOptions,
+	postgresConnection,
+	type RunSql,
+} from "./postgres-connection";
 export { type PostgresStoreOptions, postgresStore, type RunRows } from "./postgres-store";
 export { createTables, SchemaMismatchError } from "./store/create-tables";

@@ -126,11 +126,11 @@ export const query: fc.Arbitrary<WireQuery> = fc
 	.map((r) => ({
 		kind: "aggregate" as const,
 		source: "job",
-		measures: r.measures.map((measure, i) => ({ as: `m${i + 1}` as const, measure })),
+		measures: r.measures.map((measure, i) => ({ id: `m${i + 1}` as const, measure })),
 		dimensions: r.dims.map((member, i) => {
 			const cut = r.cuts[i];
 			return {
-				as: `d${i + 1}` as const,
+				id: `d${i + 1}` as const,
 				member,
 				...(cut === undefined
 					? {}
@@ -187,15 +187,15 @@ function calcsOf(
 		op === undefined || measures < 2
 			? undefined
 			: {
-					as: "c1" as const,
+					id: "c1" as const,
 					formula: { op, args: [{ ref: "m1" as const }, { ref: "m2" as const }] as const },
 				};
 	// c2 is always the second calc, so an order entry on "c2" names it.
-	const filler = { as: "c1" as const, formula: { ref: "m1" as const } };
+	const filler = { id: "c1" as const, formula: { ref: "m1" as const } };
 	if (around === undefined) return c1 === undefined ? {} : { calc: [c1] };
-	const c2 = { as: "c2" as const, formula: aroundOf(around, c1 === undefined ? "m1" : "c1") };
+	const c2 = { id: "c2" as const, formula: aroundOf(around, c1 === undefined ? "m1" : "c1") };
 	const c3 = {
-		as: "c3" as const,
+		id: "c3" as const,
 		formula: { op: "*" as const, args: [{ ref: "c2" as const }, { lit: 2 }] as const },
 	};
 	return { calc: [c1 ?? filler, c2, ...(chained ? [c3] : [])] };

@@ -99,7 +99,7 @@ describe("the oracle, on any data", () => {
 	const counted: WireQuery = {
 		kind: "aggregate",
 		source: "job",
-		measures: [{ as: "m1", measure: "job.count" }],
+		measures: [{ id: "m1", measure: "job.count" }],
 	};
 
 	it("never adds a row when a filter is added", () => {
@@ -130,7 +130,7 @@ describe("the oracle, on any data", () => {
 				fc.constantFrom("job.status", "job.kind", "job.agent.name"),
 				(extra, member) => {
 					const data = withRows(extra, []);
-					const grouped = run(data, { ...counted, dimensions: [{ as: "d1", member }] });
+					const grouped = run(data, { ...counted, dimensions: [{ id: "d1", member }] });
 					const sum = grouped.rows.reduce(
 						(total, row) => total + Number((row[1] as { v: string }).v),
 						0,
@@ -146,7 +146,7 @@ describe("the oracle, on any data", () => {
 			fc.property(jobs, (extra) => {
 				const data = withRows(extra, []);
 				const reversed = { ...data, job: [...data.job].toReversed() };
-				const query = { ...counted, dimensions: [{ as: "d1" as const, member: "job.status" }] };
+				const query = { ...counted, dimensions: [{ id: "d1" as const, member: "job.status" }] };
 				expect(run(reversed, query)).toEqual(run(data, query));
 			}),
 		);

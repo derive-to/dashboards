@@ -6,6 +6,8 @@ export {
 	createDashboardsClient,
 	type DashboardsClient,
 	DashboardsError,
+	type DashboardsServer,
+	type TypedCall,
 } from "./client";
 export { DashboardsProvider, type DashboardsProviderProps, useDashboards } from "./context";
 export { Dashboard } from "./Dashboard";

@@ -58,9 +58,9 @@ export const readsAround = (node: FormulaNode): boolean =>
  * row. A calc that reads around is not defined there, so no reference names it.
  */
 function referenceCells(query: WireQuery, measures: readonly Cell[]): Map<string, Cell> {
-	const cells = new Map<string, Cell>(query.measures.map((m, i) => [m.as, measures[i] ?? null]));
+	const cells = new Map<string, Cell>(query.measures.map((m, i) => [m.id, measures[i] ?? null]));
 	for (const c of query.calc ?? [])
-		cells.set(c.as, readsAround(c.formula) ? null : calcCell(c.formula, { own: cells }));
+		cells.set(c.id, readsAround(c.formula) ? null : calcCell(c.formula, { own: cells }));
 	return cells;
 }
 
@@ -72,7 +72,7 @@ export type CalcRefs = { [K in RefOf]?: readonly Cell[] };
  * own row and, through `total` and `previous` refs, the reference rows in `refs`.
  */
 export function valueRow(query: WireQuery, measures: readonly Cell[], refs: CalcRefs = {}): Cell[] {
-	const own = new Map<string, Cell>(query.measures.map((m, i) => [m.as, measures[i] ?? null]));
+	const own = new Map<string, Cell>(query.measures.map((m, i) => [m.id, measures[i] ?? null]));
 	const reference = (cells: readonly Cell[] | undefined) =>
 		cells === undefined ? undefined : referenceCells(query, cells);
 	const rows: Rows = {
@@ -81,8 +81,8 @@ export function valueRow(query: WireQuery, measures: readonly Cell[], refs: Calc
 		bucket: reference(refs.bucket),
 		previous: reference(refs.previous),
 	};
-	for (const c of query.calc ?? []) own.set(c.as, calcCell(c.formula, rows));
-	return [...query.measures, ...(query.calc ?? [])].map((e) => own.get(e.as) ?? null);
+	for (const c of query.calc ?? []) own.set(c.id, calcCell(c.formula, rows));
+	return [...query.measures, ...(query.calc ?? [])].map((e) => own.get(e.id) ?? null);
 }
 
 /** Whether a query has a calc that reads a total (of the range or a bucket), or the comparison period. */

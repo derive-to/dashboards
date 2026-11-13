@@ -59,8 +59,8 @@ describe("toWire", () => {
 			fc.property(shape, (s) => {
 				const stored = build(s, (slot) => `id-${slot}`);
 				const { wire, aliasToId } = toWire(stored);
-				expect(wire.measures.map((m) => m.as)).toEqual(stored.measures.map((_, i) => `m${i + 1}`));
-				expect(wire.calc?.map((c) => c.as)).toEqual(stored.calc?.map((_, i) => `c${i + 1}`));
+				expect(wire.measures.map((m) => m.id)).toEqual(stored.measures.map((_, i) => `m${i + 1}`));
+				expect(wire.calc?.map((c) => c.id)).toEqual(stored.calc?.map((_, i) => `c${i + 1}`));
 				expect(Object.values(aliasToId).toSorted()).toEqual(
 					[...stored.measures, ...(stored.dimensions ?? []), ...(stored.calc ?? [])]
 						.map((entry) => entry.id)

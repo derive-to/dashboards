@@ -113,7 +113,7 @@ describe("dashboards from the store", () => {
 
 	it("logs each answered query when the query log is on", async () => {
 		await ask("/query/run", "member", {
-			query: { kind: "aggregate", source: "task", measures: [{ as: "m1", measure: "task.count" }] },
+			query: { kind: "aggregate", source: "task", measures: [{ id: "m1", measure: "task.count" }] },
 		});
 		const mine = [{ field: "viewer_id", value: "u2" }];
 		await expect.poll(() => adapter.count({ table: "dd_query_log", where: mine })).toBe(1);
@@ -136,8 +136,8 @@ describe("dashboards from the store", () => {
 
 	it("refuses to start when the model reads a connection that has no source", () => {
 		const { options } = fixtureOptions();
-		expect(() => deriveDashboards({ ...options, sources: {} })).toThrow(
-			'The model reads "main", which `sources` does not have.',
+		expect(() => deriveDashboards({ ...options, connections: {} })).toThrow(
+			'The model reads "main", which `connections` does not have.',
 		);
 	});
 

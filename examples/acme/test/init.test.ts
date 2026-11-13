@@ -3,7 +3,7 @@ import { checkCatalog, validateModel } from "@derive-dashboards/core";
 import { foldFunctionSql } from "@derive-dashboards/core/engine";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { acmeSource } from "../src/app.ts";
+import { acmeConnection } from "../src/app.ts";
 import { acmeModel } from "../src/model.ts";
 import { seed } from "../src/seed.ts";
 
@@ -13,7 +13,7 @@ import { seed } from "../src/seed.ts";
  * `check` against the database.
  */
 const db = new PGlite();
-const source = acmeSource(db);
+const source = acmeConnection(db);
 
 beforeAll(async () => {
 	await db.exec(foldFunctionSql());

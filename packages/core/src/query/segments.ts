@@ -32,7 +32,7 @@ export const hasSegments = (query: WireQuery): boolean =>
 export const limitedDimensions = (query: WireQuery): number[] =>
 	(query.dimensions ?? []).flatMap((d, i) => (d.limit === undefined ? [] : [i]));
 
-const plain = ({ as, member }: Dimension) => ({ as, member });
+const plain = ({ id, member }: Dimension) => ({ id, member });
 
 function withoutGrain(time: NonNullable<WireQuery["time"]>): NonNullable<WireQuery["time"]> {
 	const { grain: _grain, ...rest } = time;
@@ -51,7 +51,7 @@ export function rankQuery(query: WireQuery, index: number): WireQuery {
 		kind: query.kind,
 		source: query.source,
 		measures: query.measures,
-		dimensions: [{ as: "d1", member: dimension.member }],
+		dimensions: [{ id: "d1", member: dimension.member }],
 		...(time === undefined ? {} : { time }),
 		...(query.filters === undefined ? {} : { filters: query.filters }),
 		...(query.calc === undefined ? {} : { calc: query.calc }),
@@ -115,10 +115,10 @@ export function segmentOtherQuery(query: WireQuery, kept: Kept): WireQuery | und
 	const left = keptFilter(dimension.member, keptOf(query, index, ranked));
 	const filters = withFilters(query, [...keptFilters(query, kept, index), { not: left }]);
 	const { limit: _l, other: _o, total: _t, dimensions: _dims, order, ...rest } = query;
-	const ordered = (order ?? []).filter((e) => e.by !== dimension.as);
+	const ordered = (order ?? []).filter((e) => e.by !== dimension.id);
 	const remaining = dims
 		.filter((_d, i) => i !== index)
-		.map((d, i) => ({ ...plain(d), as: `d${i + 1}` as const }));
+		.map((d, i) => ({ ...plain(d), id: `d${i + 1}` as const }));
 	return {
 		...rest,
 		...(remaining.length === 0 ? {} : { dimensions: remaining }),

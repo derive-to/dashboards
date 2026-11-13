@@ -75,7 +75,7 @@ export const wireQuerySchema = z.strictObject({
 	measures: z
 		.array(
 			z.strictObject({
-				as: measureAlias,
+				id: measureAlias,
 				measure: name,
 				filter: filter.exactOptional(),
 				label: name.exactOptional(),
@@ -87,7 +87,7 @@ export const wireQuerySchema = z.strictObject({
 	dimensions: z
 		.array(
 			z.strictObject({
-				as: dimensionAlias,
+				id: dimensionAlias,
 				member: name,
 				limit: z.number().int().min(1).max(1000).exactOptional(),
 				other: z.boolean().exactOptional(),
@@ -111,7 +111,7 @@ export const wireQuerySchema = z.strictObject({
 	calc: z
 		.array(
 			z.strictObject({
-				as: calcAlias,
+				id: calcAlias,
 				formula,
 				format: z.enum(["number", "percent", "currency", "duration"]).exactOptional(),
 				label: z.string().min(1).max(200).exactOptional(),

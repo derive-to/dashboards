@@ -14,12 +14,12 @@ describe("the query schema", () => {
 		const base = {
 			kind: "aggregate",
 			source: "job",
-			measures: [{ as: "m1", measure: "job.count" }],
+			measures: [{ id: "m1", measure: "job.count" }],
 		};
 		const refused: [unknown, (string | number)[]][] = [
 			[{ ...base, measures: [] }, ["measures"]],
 			[{ ...base, limt: 5 }, []],
-			[{ ...base, measures: [{ as: "x1", measure: "job.count" }] }, ["measures", 0, "as"]],
+			[{ ...base, measures: [{ id: "x1", measure: "job.count" }] }, ["measures", 0, "id"]],
 			[{ ...base, filters: { member: "job.status", op: "like", values: ["a"] } }, ["filters"]],
 			[
 				{

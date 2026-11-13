@@ -17,9 +17,14 @@ export type EndpointContext<Body> = { body: Body; principal: Principal | null; r
  * bivariantly, so an endpoint with a specific body still fits where any endpoint is
  * expected (a plugin's endpoint map) and keeps its exact types for inference.
  */
-export type DashEndpoint<Path extends string = string, Body = unknown, Output = unknown> = {
+export type DashEndpoint<
+	Path extends string = string,
+	Body = unknown,
+	Output = unknown,
+	Method extends "GET" | "POST" = "GET" | "POST",
+> = {
 	path: Path;
-	method: "GET" | "POST";
+	method: Method;
 	access: EndpointAccess;
 	/**
 	 * How the output is sent: one JSON body (the default), or `ndjson`, where the handler
@@ -35,10 +40,15 @@ export type DashEndpoint<Path extends string = string, Body = unknown, Output = 
  * Declares an endpoint. `access` is required by type, so an endpoint with no access rule
  * does not compile.
  */
-export function createDashEndpoint<const Path extends string, Body, Output>(
+export function createDashEndpoint<
+	const Path extends string,
+	Body,
+	Output,
+	const Method extends "GET" | "POST",
+>(
 	path: Path,
-	options: Omit<DashEndpoint<Path, Body, Output>, "path">,
-): DashEndpoint<Path, Body, Output> {
+	options: Omit<DashEndpoint<Path, Body, Output, Method>, "path">,
+): DashEndpoint<Path, Body, Output, Method> {
 	return { path, ...options };
 }
 

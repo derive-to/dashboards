@@ -51,7 +51,7 @@ export interface ReadSession {
 }
 
 /** A physical connection the model's sources read from. */
-export interface QuerySource {
+export interface QueryConnection {
 	readonly id: string;
 	readonly dialect: Dialect;
 	/** Runs `fn` in one read-only session: one snapshot where the database gives one. */
@@ -62,7 +62,7 @@ export interface QuerySource {
 }
 
 /** What `init` and `check` read from a source. */
-export interface IntrospectingSource extends QuerySource {
+export interface IntrospectingConnection extends QueryConnection {
 	introspect(): Promise<DbSchema>;
 	/** Changes when the relevant catalog changes. */
 }

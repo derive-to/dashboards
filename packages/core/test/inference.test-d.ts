@@ -34,8 +34,8 @@ describe("member ids are inferred from the model literal", () => {
 		const ok: TypedQuery<M> = {
 			kind: "aggregate",
 			source: "job",
-			measures: [{ as: "m1", measure: "job.spend" }],
-			dimensions: [{ as: "d1", member: "job.agent.name" }],
+			measures: [{ id: "m1", measure: "job.spend" }],
+			dimensions: [{ id: "d1", member: "job.agent.name" }],
 			time: {
 				dimension: "job.createdAt",
 				grain: "month",
@@ -53,7 +53,7 @@ describe("member ids are inferred from the model literal", () => {
 		assertType<TypedQuery<M>>({
 			kind: "aggregate",
 			source: "job",
-			measures: [{ as: "m1", measure: "job.count" }],
+			measures: [{ id: "m1", measure: "job.count" }],
 			// @ts-expect-error not a dimension job can reach
 			filters: { member: "job.state", op: "equals", values: ["done"] },
 		});

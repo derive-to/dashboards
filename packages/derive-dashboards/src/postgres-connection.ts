@@ -1,4 +1,4 @@
-import type { IntrospectingSource, ReadSession, RunOptions } from "@derive-dashboards/core";
+import type { IntrospectingConnection, ReadSession, RunOptions } from "@derive-dashboards/core";
 import { postgres } from "@derive-dashboards/core/engine";
 import { HttpError } from "./http";
 import { introspectPostgres } from "./introspect";
@@ -9,7 +9,7 @@ export type RunSql = (
 	params: readonly unknown[],
 ) => Promise<readonly (readonly unknown[])[]>;
 
-export type PostgresSourceOptions = {
+export type PostgresConnectionOptions = {
 	/** Defaults to "main". */
 	id?: string;
 	/** Runs a statement on any connection. */
@@ -52,11 +52,11 @@ function sessionOf(run: RunSql, options: RunOptions): ReadSession {
  * A Postgres connection for the engine, from two small functions the host writes for its
  * driver. With node-postgres:
  *
- *     postgresSource({
+ *     postgresConnection({
  *       run: async (text, params) => (await pool.query({ text, values: [...params], rowMode: "array" })).rows,
  *     })
  */
-export function postgresSource(options: PostgresSourceOptions): IntrospectingSource {
+export function postgresConnection(options: PostgresConnectionOptions): IntrospectingConnection {
 	return {
 		id: options.id ?? "main",
 		dialect: postgres,

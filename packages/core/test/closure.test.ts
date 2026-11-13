@@ -7,8 +7,8 @@ describe("a query's closure", () => {
 		const closure = queryClosure(deriveModel, {
 			kind: "aggregate",
 			source: "job",
-			measures: [{ as: "m1", measure: "job.spend" }],
-			dimensions: [{ as: "d1", member: "job.agent.name" }],
+			measures: [{ id: "m1", measure: "job.spend" }],
+			dimensions: [{ id: "d1", member: "job.agent.name" }],
 			filters: { member: "job.status", op: "equals", values: ["done"] },
 			time: { dimension: "job.createdAt", range: { last: 7, unit: "day", includeCurrent: true } },
 		});
@@ -23,8 +23,8 @@ describe("a query's closure", () => {
 		const closure = queryClosure(deriveModel, {
 			kind: "aggregate",
 			source: "job",
-			measures: [{ as: "m1", measure: "job.nope" }],
-			dimensions: [{ as: "d1", member: "job.status" }],
+			measures: [{ id: "m1", measure: "job.nope" }],
+			dimensions: [{ id: "d1", member: "job.status" }],
 			order: [{ by: "m2", dir: "desc" }],
 			time: { dimension: "job.status", range: { last: 7, unit: "day", includeCurrent: true } },
 		});
@@ -40,17 +40,17 @@ describe("a query's closure", () => {
 		const closure = queryClosure(deriveModel, {
 			kind: "aggregate",
 			source: "job",
-			measures: [{ as: "m1", measure: "job.count" }],
+			measures: [{ id: "m1", measure: "job.count" }],
 			dimensions: [
-				{ as: "d1", member: "job.status", other: true, rankBy: { by: "m1", dir: "asc" } },
-				{ as: "d2", member: "job.kind", limit: 2, other: true, rankBy: { by: "m9", dir: "asc" } },
-				{ as: "d3", member: "job.createdAt", limit: 2 },
+				{ id: "d1", member: "job.status", other: true, rankBy: { by: "m1", dir: "asc" } },
+				{ id: "d2", member: "job.kind", limit: 2, other: true, rankBy: { by: "m9", dir: "asc" } },
+				{ id: "d3", member: "job.createdAt", limit: 2 },
 			],
 			time: { dimension: "job.createdAt", grain: "day", range: week },
 			calc: [
-				{ as: "c1", formula: { op: "/", args: [{ ref: "m1" }, { ref: "m1", of: "total" }] } },
-				{ as: "c2", formula: { ref: "c1", of: "total" } },
-				{ as: "c3", formula: { ref: "m1", of: "previous" } },
+				{ id: "c1", formula: { op: "/", args: [{ ref: "m1" }, { ref: "m1", of: "total" }] } },
+				{ id: "c2", formula: { ref: "c1", of: "total" } },
+				{ id: "c3", formula: { ref: "m1", of: "previous" } },
 			],
 		});
 		expect(closure.issues.map((i) => i.path)).toEqual([

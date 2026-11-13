@@ -1,5 +1,5 @@
 import type { ColumnType, DbSchema } from "@derive-dashboards/core";
-import type { RunSql } from "./postgres-source";
+import type { RunSql } from "./postgres-connection";
 
 /** The schemas Postgres keeps for itself; nothing in them is the host's. */
 const SYSTEM =

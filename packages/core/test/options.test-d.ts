@@ -27,7 +27,7 @@ const sharing = { id: "sharing", version: "0.0.0" } as const satisfies DashPlugi
 
 const base = {
 	model: deriveModel,
-	sources: { main: {} },
+	connections: { main: {} },
 	viewer: () => null,
 	access: { can: () => true },
 };

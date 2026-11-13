@@ -46,8 +46,8 @@ describe("the handler", () => {
 	it("labels columns from the model", async () => {
 		const result = await call("/dashboards/tiles", "admin", tiles());
 		expect(result.body.results[0]?.columns).toEqual([
-			{ as: "d1", label: "Status", type: "string" },
-			{ as: "m1", label: "Tasks", type: "int" },
+			{ id: "d1", label: "Status", type: "string" },
+			{ id: "m1", label: "Tasks", type: "int" },
 		]);
 	});
 

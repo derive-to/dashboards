@@ -167,6 +167,7 @@ export type {
 	CoreApi,
 	CreateDash,
 	Dash,
+	EndpointsByPath,
 	PluginEndpoints,
 	PluginErrorCodes,
 	UniqueIds,
@@ -211,9 +212,9 @@ export type {
 export type {
 	ColumnType,
 	DbSchema,
-	IntrospectingSource,
+	IntrospectingConnection,
 	Param,
-	QuerySource,
+	QueryConnection,
 	ReadSession,
 	Sql,
 } from "./types/source";

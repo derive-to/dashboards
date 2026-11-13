@@ -64,11 +64,11 @@ export const q = (
 ): WireQuery => ({
 	kind: "aggregate",
 	source,
-	measures: measures.map((measure, i) => ({ as: `m${i + 1}`, measure })),
+	measures: measures.map((measure, i) => ({ id: `m${i + 1}`, measure })),
 	...more,
 });
 export const by = (...members: string[]) => ({
-	dimensions: members.map((member, i) => ({ as: `d${i + 1}` as const, member })),
+	dimensions: members.map((member, i) => ({ id: `d${i + 1}` as const, member })),
 });
 export const days = {
 	time: {

@@ -36,8 +36,8 @@ export type DashOptions = {
 	/** Dashboards defined in code: every tenant sees them at version 0 until it customizes one. */
 	dashboards?: readonly CodeDashboard[];
 	model: Model;
-	/** The physical connections the model's sources name. */
-	sources: Record<ConnectionId, Handle | ((request: Request) => Handle)>;
+	/** The database connections the model's sources read, by the name each source gives (`in`). */
+	connections: Record<ConnectionId, Handle | ((request: Request) => Handle)>;
 	viewer: (request: Request) => Awaitable<Viewer | null>;
 	/** `can` is required. Access is never open by default. */
 	access: { can: CanFn; sensitive?: (viewer: Viewer, member: string) => boolean };

@@ -10,10 +10,10 @@ describe("marked rows", () => {
 		const query: WireQuery = {
 			kind: "aggregate",
 			source: "task",
-			measures: [{ as: "m1", measure: "task.count" }],
+			measures: [{ id: "m1", measure: "task.count" }],
 			dimensions: [
-				{ as: "d1", member: "task.team" },
-				{ as: "d2", member: "task.priority", limit: 1, other: true },
+				{ id: "d1", member: "task.team" },
+				{ id: "d2", member: "task.priority", limit: 1, other: true },
 			],
 			time: {
 				dimension: "task.createdAt",
@@ -40,9 +40,9 @@ describe("marked rows", () => {
 		const base: WireQuery = {
 			kind: "aggregate",
 			source: "task",
-			measures: [{ as: "m1", measure: "task.count" }],
+			measures: [{ id: "m1", measure: "task.count" }],
 		};
-		const grouped = { ...base, dimensions: [{ as: "d1" as const, member: "task.team" }] };
+		const grouped = { ...base, dimensions: [{ id: "d1" as const, member: "task.team" }] };
 		expect(markedRows(grouped, { rows: [[null, n("3")]], totals: [[n("3")]] })).toEqual([
 			[null, n("3")],
 			[ALL, n("3")],

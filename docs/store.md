@@ -14,7 +14,7 @@ const database = postgresStore({
 export const dashboards = deriveDashboards({ database, /* model, viewer, access, sources */ });
 ```
 
-Like `postgresSource`, it takes two small functions instead of a driver or an ORM, so it works
+Like `postgresConnection`, it takes two small functions instead of a driver or an ORM, so it works
 with node-postgres, postgres.js, Neon, PGlite, Kysely or Drizzle alike, on the host's own pool
 and transactions.
 

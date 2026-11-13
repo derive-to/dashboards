@@ -75,7 +75,7 @@ async function writeNew(io: Io, file: string, text: string, force: boolean): Pro
 
 const COMMANDS: Record<string, (config: CliConfig, flags: Flags, io: Io) => Promise<number>> = {
 	async init(config, flags, io) {
-		const schema = await need(config.source, "source").introspect();
+		const schema = await need(config.connection, "connection").introspect();
 		const { model, notes } = proposeModel(schema, tenantOf(flags.tenant ?? []));
 		await writeNew(
 			io,
@@ -92,7 +92,7 @@ const COMMANDS: Record<string, (config: CliConfig, flags: Flags, io: Io) => Prom
 		const model = need(config.model, "model");
 		const issues = [
 			...validateModel(model),
-			...checkCatalog(model, await need(config.source, "source").introspect()),
+			...checkCatalog(model, await need(config.connection, "connection").introspect()),
 		];
 		for (const issue of issues) io.err(describe(issue));
 		io.out(issues.length === 0 ? "The model matches the database." : `${issues.length} problems.`);

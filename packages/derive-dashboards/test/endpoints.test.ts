@@ -7,8 +7,8 @@ const dashboardId = "default:tasks";
 const byStatus = {
 	kind: "aggregate",
 	source: "task",
-	measures: [{ as: "m1", measure: "task.count" }],
-	dimensions: [{ as: "d1", member: "task.status" }],
+	measures: [{ id: "m1", measure: "task.count" }],
+	dimensions: [{ id: "d1", member: "task.status" }],
 };
 
 describe("dashboards by reference", () => {
@@ -89,7 +89,7 @@ describe("members and free queries", () => {
 	});
 
 	it("refuses a sensitive member on every path", async () => {
-		const owners = { ...byStatus, dimensions: [{ as: "d1", member: "task.owner" }] };
+		const owners = { ...byStatus, dimensions: [{ id: "d1", member: "task.owner" }] };
 		expect(await call("/query/run", "admin", { query: owners })).toMatchObject({
 			status: 403,
 			body: { error: { code: "FORBIDDEN" } },
@@ -121,7 +121,7 @@ describe("members and free queries", () => {
 		const records = await call("/query/records", "admin", { query: byStatus, limit: 10 });
 		expect(records.body.rows).toHaveLength(3);
 		const bad = await call("/query/validate", "admin", {
-			query: { ...byStatus, dimensions: [{ as: "d1", member: "task.nope" }] },
+			query: { ...byStatus, dimensions: [{ id: "d1", member: "task.nope" }] },
 		});
 		expect(bad.body).toEqual({
 			issues: [

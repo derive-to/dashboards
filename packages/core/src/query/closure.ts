@@ -95,14 +95,14 @@ function rankings(w: Walk, query: WireQuery, known: ReadonlySet<string>): void {
 /** Every alias a calc, an order entry or a ranking may name must be a line of the query. */
 function aliases(w: Walk, query: WireQuery): void {
 	const known = new Set<string>([
-		...query.measures.map((m) => m.as),
-		...(query.dimensions ?? []).map((d) => d.as),
+		...query.measures.map((m) => m.id),
+		...(query.dimensions ?? []).map((d) => d.id),
 	]);
 	for (const [i, c] of (query.calc ?? []).entries()) {
 		for (const { ref } of formulaRefs(c.formula))
 			if (!known.has(ref))
 				issue(w, `The calc refers to "${ref}", which the query does not have.`, ["calc", i]);
-		known.add(c.as);
+		known.add(c.id);
 	}
 	for (const [i, o] of (query.order ?? []).entries())
 		if (!known.has(o.by))

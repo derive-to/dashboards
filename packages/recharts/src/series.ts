@@ -11,7 +11,7 @@ import { type CellFormat, ENGLISH, formatCell, plotValue } from "@derive-dashboa
 export type Point = { x: string } & Record<string, number | string | null>;
 export type Series = { key: string; label: string; column: ResultColumn };
 
-const isValue = (c: ResultColumn) => c.as.startsWith("m") || c.as.startsWith("c");
+const isValue = (c: ResultColumn) => c.id.startsWith("m") || c.id.startsWith("c");
 
 /** The series key a dimension's Other draws as. */
 export const OTHER_KEY = "other";
@@ -32,7 +32,7 @@ export function toSeries(
 	// Charts draw measures; a calc (a share, a change) reads on another scale, so it stays in
 	// the table and the tooltip of a widget that has measures to draw.
 	const all = answer.columns.slice(keyCount);
-	const measures = all.filter((c) => c.as.startsWith("m"));
+	const measures = all.filter((c) => c.id.startsWith("m"));
 	const values = measures.length > 0 ? measures : all;
 	const rows = answer.rows.filter((row) => !row.some((cell) => isAll(cell)));
 	// A key with no value is a group of its own, named as tables name it ("None").
@@ -42,11 +42,11 @@ export function toSeries(
 			: formatCell(cell, column, format);
 	const xOf = (row: ResultRows[number]) => keyText(row[0] ?? null, answer.columns[0]);
 	if (keyCount < 2) {
-		const series = values.map((column) => ({ key: column.as, label: column.label, column }));
+		const series = values.map((column) => ({ key: column.id, label: column.label, column }));
 		const points = rows.map((row) => ({
 			x: keyCount === 0 ? "" : xOf(row),
 			...Object.fromEntries(
-				values.map((c) => [c.as, plotValue(row[answer.columns.indexOf(c)] ?? null)]),
+				values.map((c) => [c.id, plotValue(row[answer.columns.indexOf(c)] ?? null)]),
 			),
 		}));
 		return { points, series, split: false };

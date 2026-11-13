@@ -63,7 +63,7 @@ export function queryEndpoints(rt: Runtime) {
 			handler: async ({ body, principal, request }) => {
 				// The rows show the source's record columns, so the viewer needs view on those too.
 				const columns = recordDimensions(rt.options.model, body.query.source).map((n, i) => ({
-					as: `d${i + 1}` as const,
+					id: `d${i + 1}` as const,
 					member: `${body.query.source}.${n}`,
 				}));
 				await authorizeFree(rt.options, userOf(principal).viewer, {

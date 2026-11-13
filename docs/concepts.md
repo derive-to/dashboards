@@ -245,9 +245,9 @@ export const myPlugin = {
 Every endpoint must declare `access` (`public`, `signed_in`, or a verb on a resource); an
 endpoint without it does not compile. Two plugins with the same id do not compile either.
 
-## Engines, sources and the store
+## Engines, connections and the store
 
-- A **query source** (`QuerySource`) is a physical connection: it opens read-only sessions,
+- A **connection** (`QueryConnection`, from `postgresConnection`) is a physical database connection: it opens read-only sessions,
   introspects tables, and runs SQL built by its **dialect**.
 - A **dialect** (`Dialect`) is everything engine-specific about SQL: casts, case folding,
   the text-time grammar, naive timestamps, date parts and percentiles. Postgres ships today

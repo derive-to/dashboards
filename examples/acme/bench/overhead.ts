@@ -8,11 +8,11 @@
 // Conditions are in bench/README.md. The gate: p95 under 1 ms on the reference machine. With
 // `--ci`, a regression guard for shared runners, whose tails vary several times between runs:
 // the median (p50) must stay under 1 ms.
-import type { QuerySource, ReadSession, Sql } from "@derive-dashboards/core";
+import type { QueryConnection, ReadSession, Sql } from "@derive-dashboards/core";
 import { foldFunctionSql, postgres } from "@derive-dashboards/core/engine";
 import { PGlite } from "@electric-sql/pglite";
 import { deriveDashboards } from "derive-dashboards";
-import { acmeSource, PEOPLE } from "../src/app.ts";
+import { acmeConnection, PEOPLE } from "../src/app.ts";
 import { OVERVIEW } from "../src/dashboards.ts";
 import { acmeModel } from "../src/model.ts";
 import { seed } from "../src/seed.ts";
@@ -31,7 +31,7 @@ await seed(db, NOW.getTime());
 /** Rows by statement, recorded from the real database on first sight, replayed after. */
 const recorded = new Map<string, readonly (readonly unknown[])[]>();
 let replaying = false;
-const real = acmeSource(db);
+const real = acmeConnection(db);
 const keyOf = (s: Sql) => `${s.text}\u0000${JSON.stringify(s.params)}`;
 /** Replays recorded rows; nothing reaches the database once every statement is recorded. */
 const fromMemory: ReadSession = {
@@ -52,7 +52,7 @@ function recording(live: ReadSession): ReadSession {
 	};
 }
 
-const replay: QuerySource = {
+const replay: QueryConnection = {
 	id: "main",
 	dialect: postgres,
 	session: async (run, fn) =>
@@ -66,7 +66,7 @@ const dash = deriveDashboards({
 	model: acmeModel,
 	viewer: (request) => viewers[request.headers.get("x-person") ?? ""] ?? null,
 	access: { can: () => true },
-	sources: { main: replay },
+	connections: { main: replay },
 	dashboards: [OVERVIEW],
 	time: { timezone: "America/New_York" },
 	now: () => NOW,

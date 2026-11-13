@@ -78,9 +78,9 @@ export const FILTER_CASES: readonly ConformanceCase[] = [
 		query: {
 			...q("job", []),
 			measures: [
-				{ as: "m1", measure: "job.count" },
+				{ id: "m1", measure: "job.count" },
 				{
-					as: "m2",
+					id: "m2",
 					measure: "job.count",
 					filter: { member: "job.kind", op: "equals", values: ["ask"] },
 				},

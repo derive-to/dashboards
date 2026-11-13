@@ -2,7 +2,7 @@ import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
-import { postgresSource } from "derive-dashboards";
+import { postgresConnection } from "derive-dashboards";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type CliConfig, proposeModel, run } from "../src/index";
 
@@ -24,7 +24,7 @@ CREATE TABLE audit (id text PRIMARY KEY, note text);
 CREATE TABLE log_line (msg text);`;
 
 const db = new PGlite();
-const source = postgresSource({
+const source = postgresConnection({
 	run: async (text, params) =>
 		(await db.query<unknown[]>(text, [...params], { rowMode: "array" })).rows,
 });
@@ -92,7 +92,7 @@ describe("init", () => {
 	it("writes the proposal as a module and refuses to overwrite one without --force", async () => {
 		const cwd = await mkdtemp(join(tmpdir(), "dd-cli-"));
 		const first = io();
-		const config: CliConfig = { source };
+		const config: CliConfig = { connection: source };
 		expect(await run(["init", "--tenant", "org=org_id"], { ...first.io, cwd }, config)).toBe(0);
 		const text = await readFile(join(cwd, "dashboards.model.ts"), "utf8");
 		expect(text).toContain("export const model = defineModel({");
@@ -107,7 +107,7 @@ describe("check", () => {
 	it("passes a proposed model and names every problem in a wrong one", async () => {
 		const { model } = proposeModel(await source.introspect(), { org: "org_id" });
 		const ok = io();
-		expect(await run(["check"], ok.io, { source, model })).toBe(0);
+		expect(await run(["check"], ok.io, { connection: source, model })).toBe(0);
 		const team = must(model.sources["team"]);
 		const wrong = {
 			...model,
@@ -124,7 +124,7 @@ describe("check", () => {
 			},
 		};
 		const bad = io();
-		expect(await run(["check"], bad.io, { source, model: wrong })).toBe(1);
+		expect(await run(["check"], bad.io, { connection: source, model: wrong })).toBe(1);
 		expect(bad.err).toEqual([
 			'  COLUMN_NOT_FOUND  sources.team: "team" has no column "gone".',
 			'  KEY_NOT_UNIQUE  sources.team.key: (name) is not a unique key of "team". Add one, or mark a view unproven.',
@@ -145,7 +145,7 @@ describe("check", () => {
 		const bad = io();
 		expect(
 			await run(["check"], bad.io, {
-				source,
+				connection: source,
 				model: { ...model, sources: { ...model.sources, ticket: { ...ticket, joins } } },
 			}),
 		).toBe(1);

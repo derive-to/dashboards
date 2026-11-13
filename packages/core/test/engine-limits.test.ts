@@ -77,8 +77,8 @@ const calendar = { timezone: "UTC", weekStart: 1, fiscalYearStartMonth: 1 } as c
 const byTeam = (measure: string, more: Partial<WireQuery> = {}): WireQuery => ({
 	kind: "aggregate",
 	source: "task",
-	measures: [{ as: "m1", measure }],
-	dimensions: [{ as: "d1", member: "task.team" }],
+	measures: [{ id: "m1", measure }],
+	dimensions: [{ id: "d1", member: "task.team" }],
 	...more,
 });
 const run = async (query: WireQuery, maxRows?: number, s: ReadSession = session(db)) =>

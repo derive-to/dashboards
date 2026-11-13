@@ -1,6 +1,6 @@
 import type { Viewer } from "@derive-dashboards/core";
 import type { PGlite } from "@electric-sql/pglite";
-import { deriveDashboards, postgresSource, postgresStore } from "derive-dashboards";
+import { deriveDashboards, postgresConnection, postgresStore } from "derive-dashboards";
 import { parse } from "hono/utils/cookie";
 import { OVERVIEW } from "./dashboards.ts";
 import { acmeModel } from "./model.ts";
@@ -31,8 +31,8 @@ function viewerOf(request: Request): Viewer | null {
 }
 
 /** Acme's tables, read by the engine: one snapshot per request through a PGlite transaction. */
-export function acmeSource(db: PGlite) {
-	return postgresSource({
+export function acmeConnection(db: PGlite) {
+	return postgresConnection({
 		run: async (text, params) =>
 			(await db.query<unknown[]>(text, [...params], { rowMode: "array" })).rows,
 		transaction: (fn) =>
@@ -70,7 +70,7 @@ export function acmeDashboards(db: PGlite, now?: () => Date) {
 					? verb === "view"
 					: viewer.roles?.includes("admin") === true,
 		},
-		sources: { main: acmeSource(db) },
+		connections: { main: acmeConnection(db) },
 		database: acmeStore(db),
 		queryLog: true,
 		dashboards: [OVERVIEW],

@@ -17,7 +17,7 @@ const issue = (message: string, path: readonly (string | number)[]): Issue => ({
  */
 function refIssues(query: WireQuery): Issue[] {
 	const calcs = query.calc ?? [];
-	const around = new Set<string>(calcs.filter((c) => readsAround(c.formula)).map((c) => c.as));
+	const around = new Set<string>(calcs.filter((c) => readsAround(c.formula)).map((c) => c.id));
 	const issues: Issue[] = [];
 	for (const [i, c] of calcs.entries()) {
 		const path = ["calc", i, "formula"];

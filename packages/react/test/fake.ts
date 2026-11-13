@@ -73,7 +73,7 @@ export function fakeClient(calls: TilesRequest[]): DashboardsClient {
 		results: [
 			{
 				widgetId: "open",
-				columns: [{ as: "m1", label: "Open", type: "int" }],
+				columns: [{ id: "m1", label: "Open", type: "int" }],
 				rows: [[{ t: "int", v: "1234" }]],
 				status: "complete",
 				receipt,
@@ -81,8 +81,8 @@ export function fakeClient(calls: TilesRequest[]): DashboardsClient {
 			{
 				widgetId: "byStatus",
 				columns: [
-					{ as: "d1", label: "Status", type: "string" },
-					{ as: "m1", label: "Tasks", type: "int" },
+					{ id: "d1", label: "Status", type: "string" },
+					{ id: "m1", label: "Tasks", type: "int" },
 				],
 				rows: [
 					["open", { t: "int", v: "3" }],

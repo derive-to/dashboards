@@ -3,6 +3,7 @@ import type {
 	Command,
 	DashboardListResponse,
 	DashboardResponse,
+	DashEndpoint,
 	DraftResponse,
 	MetaResponse,
 	Picks,
@@ -124,8 +125,60 @@ async function* lines(body: ReadableStream<Uint8Array>): AsyncGenerator {
 	if (buffer.trim() !== "") yield JSON.parse(buffer);
 }
 
-/** The typed client for the handler's endpoints. */
-export function createDashboardsClient(options: ClientOptions = {}): DashboardsClient {
+/** A tiles request's answers, one line per tile as it finishes; a stream cut short is refused. */
+async function* tileLines(
+	request: (path: string, body: unknown, signal?: AbortSignal) => Promise<Response>,
+	body: TilesRequest,
+	signal?: AbortSignal,
+): AsyncGenerator<TileLine> {
+	const response = await request("/dashboards/tiles", body, signal);
+	if (!response.ok || response.body === null) throw await failure(response);
+	let done = false;
+	for await (const line of lines(response.body)) {
+		// Each line is a TileLine, the shared contract in core.
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion
+		const tile = line as TileLine;
+		done = "done" in tile;
+		yield tile;
+	}
+	if (!done)
+		throw new DashboardsError(502, { code: "RETRYABLE", message: "The answer was cut off." });
+}
+
+/** What a typed client reads from the server: pass `typeof dashboards` (what `deriveDashboards` returned). */
+export type DashboardsServer = { $Infer: { Endpoints: object } };
+
+/** The endpoint's body, answer and method, read from its definition. */
+type Parts<X> =
+	X extends DashEndpoint<string, infer Body, infer Output, infer Method>
+		? { body: Body; answer: Awaited<Output>; method: Method }
+		: never;
+
+/** Endpoints that answer with one JSON body: streamed ones have their own methods (`tiles`). */
+type JsonPaths<E> = {
+	[P in keyof E & string]: Parts<E[P]>["answer"] extends AsyncIterable<unknown> ? never : P;
+}[keyof E & string];
+
+/**
+ * Any endpoint of the server by its path, the library's and each plugin's, with the body it
+ * takes and the answer it gives, inferred from the server's type. A GET takes no body.
+ */
+export type TypedCall<E> = <P extends JsonPaths<E>>(
+	path: P,
+	...args: Parts<E[P]>["method"] extends "GET"
+		? []
+		: [body: Parts<E[P]>["body"], signal?: AbortSignal]
+) => Promise<Parts<E[P]>["answer"]>;
+
+/**
+ * The client for the handler's endpoints. Its named methods are what the components use;
+ * `call` reaches any endpoint by path. Give it the server's type,
+ * `createDashboardsClient<typeof dashboards>()`, and `call` is typed from the server, plugin
+ * endpoints included, the way better-auth's client is typed from `auth`.
+ */
+export function createDashboardsClient<S extends DashboardsServer = DashboardsServer>(
+	options: ClientOptions = {},
+): DashboardsClient & { call: TypedCall<S["$Infer"]["Endpoints"]> } {
 	const base = options.baseURL ?? "/api/dashboards";
 	const doFetch = options.fetch ?? globalThis.fetch.bind(globalThis);
 	const request = (path: string, body: unknown, signal?: AbortSignal) =>
@@ -136,44 +189,35 @@ export function createDashboardsClient(options: ClientOptions = {}): DashboardsC
 			...(body === undefined ? {} : { body: JSON.stringify(body) }),
 			...(signal === undefined ? {} : { signal }),
 		});
-	async function call<T>(path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+	async function fetchJson<T>(path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
 		const response = await request(path, body, signal);
 		if (!response.ok) throw await failure(response);
 		// The handler's response for this path; its shape is the shared contract in core.
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion
 		return (await response.json()) as T;
 	}
-	async function* tiles(body: TilesRequest, signal?: AbortSignal): AsyncGenerator<TileLine> {
-		const response = await request("/dashboards/tiles", body, signal);
-		if (!response.ok || response.body === null) throw await failure(response);
-		let done = false;
-		for await (const line of lines(response.body)) {
-			// Each line is a TileLine, the shared contract in core.
-			// oxlint-disable-next-line typescript/no-unsafe-type-assertion
-			const tile = line as TileLine;
-			done = "done" in tile;
-			yield tile;
-		}
-		if (!done)
-			throw new DashboardsError(502, { code: "RETRYABLE", message: "The answer was cut off." });
-	}
+	const typed = (path: string, body?: unknown, signal?: AbortSignal) =>
+		fetchJson(path, body, signal);
 	return {
-		meta: () => call<MetaResponse>("/meta"),
-		dashboard: (id) => call<DashboardResponse>("/dashboards/get", { dashboardId: id }),
-		tiles,
-		controlValues: (body) => call<ValuesResponse>("/dashboards/control-values", body),
-		records: (body) => call<RecordsResponse>("/dashboards/records", body),
-		run: (query, signal) => call<QueryAnswer>("/query/run", { query }, signal),
-		memberValues: (body) => call<ValuesResponse>("/meta/values", body),
-		startDraft: (dashboardId) => call<DraftResponse>("/dashboards/edit", { dashboardId }),
-		newDashboard: (body) => call<DraftResponse>("/dashboards/new", body),
-		applyDraft: (body) => call("/dashboards/draft/apply", body),
-		publishDraft: (body) => call<PublishResponse>("/dashboards/draft/publish", body),
+		// The answer is the server's, typed by TypedCall from the server's own endpoint.
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion
+		call: typed as TypedCall<S["$Infer"]["Endpoints"]>,
+		meta: () => fetchJson<MetaResponse>("/meta"),
+		dashboard: (id) => fetchJson<DashboardResponse>("/dashboards/get", { dashboardId: id }),
+		tiles: (body, signal) => tileLines(request, body, signal),
+		controlValues: (body) => fetchJson<ValuesResponse>("/dashboards/control-values", body),
+		records: (body) => fetchJson<RecordsResponse>("/dashboards/records", body),
+		run: (query, signal) => fetchJson<QueryAnswer>("/query/run", { query }, signal),
+		memberValues: (body) => fetchJson<ValuesResponse>("/meta/values", body),
+		startDraft: (dashboardId) => fetchJson<DraftResponse>("/dashboards/edit", { dashboardId }),
+		newDashboard: (body) => fetchJson<DraftResponse>("/dashboards/new", body),
+		applyDraft: (body) => fetchJson("/dashboards/draft/apply", body),
+		publishDraft: (body) => fetchJson<PublishResponse>("/dashboards/draft/publish", body),
 		discardDraft: (body) =>
-			call<{ discarded: true; removed: boolean }>("/dashboards/draft/discard", body),
-		list: () => call<DashboardListResponse>("/dashboards/list"),
+			fetchJson<{ discarded: true; removed: boolean }>("/dashboards/draft/discard", body),
+		list: () => fetchJson<DashboardListResponse>("/dashboards/list"),
 		versions: (dashboardId) =>
-			call<{ versions: VersionEntry[] }>("/dashboards/versions", { dashboardId }),
-		restore: (body) => call<PublishResponse>("/dashboards/restore", body),
+			fetchJson<{ versions: VersionEntry[] }>("/dashboards/versions", { dashboardId }),
+		restore: (body) => fetchJson<PublishResponse>("/dashboards/restore", body),
 	};
 }

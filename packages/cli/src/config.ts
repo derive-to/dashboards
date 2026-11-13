@@ -1,13 +1,13 @@
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import type { DashAdapter, IntrospectingSource, Model } from "@derive-dashboards/core";
+import type { DashAdapter, IntrospectingConnection, Model } from "@derive-dashboards/core";
 
 /**
  * What the CLI reads from `derive-dashboards.config.ts`: the connection `init` and `check`
  * introspect, the store `create-tables` makes tables in, and the model `check` proves.
  */
 export type CliConfig = {
-	source?: IntrospectingSource;
+	connection?: IntrospectingConnection;
 	database?: DashAdapter;
 	model?: Model;
 	/** Closes connections when a command is done. */

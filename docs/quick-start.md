@@ -92,18 +92,18 @@ named; a member the model lacks is refused when its tile runs, with the member n
 
 ## 4. Mount the handler
 
-`postgresSource` works with any Postgres driver: give it a function that runs one statement
+`postgresConnection` works with any Postgres driver: give it a function that runs one statement
 and returns rows as arrays, and, for one snapshot per request, one that runs a transaction.
 
 ```ts
-import { deriveDashboards, postgresSource } from "derive-dashboards";
+import { deriveDashboards, postgresConnection } from "derive-dashboards";
 
 export const dashboards = deriveDashboards({
 	model,
 	viewer: async (request) => sessionViewer(request), // null when signed out
 	access: { can: (viewer, verb, resource) => yourRules(viewer, verb, resource) },
-	sources: {
-		main: postgresSource({
+	connections: {
+		main: postgresConnection({
 			run: async (text, params) => (await pool.query({ text, values: [...params], rowMode: "array" })).rows,
 		}),
 	},
@@ -192,7 +192,7 @@ import { evaluate } from "@derive-dashboards/core/oracle";
 const result = evaluate({
 	model,
 	data: { order: rows },
-	query: { kind: "aggregate", source: "order", measures: [{ as: "m1", measure: "order.revenue" }] },
+	query: { kind: "aggregate", source: "order", measures: [{ id: "m1", measure: "order.revenue" }] },
 	principal: { channel: "user", viewer: { id: "u1", tenant: { org: "o1" }, roles: ["owner"] } },
 	now: new Date(),
 	calendar: { timezone: "America/New_York", weekStart: 1, fiscalYearStartMonth: 1 },

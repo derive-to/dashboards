@@ -24,8 +24,8 @@ function valuesQuery(
 	return {
 		kind: "aggregate",
 		source: ref.source,
-		measures: [{ as: "m1", measure: `${ref.source}.${measure}` }],
-		dimensions: [{ as: "d1", member }],
+		measures: [{ id: "m1", measure: `${ref.source}.${measure}` }],
+		dimensions: [{ id: "d1", member }],
 		...(search === undefined || search === ""
 			? {}
 			: { filters: { member, op: "contains", values: [search] } }),

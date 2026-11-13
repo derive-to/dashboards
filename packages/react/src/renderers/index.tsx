@@ -19,7 +19,7 @@ export type TileRendererProps = {
 /** Draws one tile's answer. Register more by widget kind on the provider. */
 export type TileRenderer = (props: TileRendererProps) => ReactNode;
 
-const isMeasure = (column: ResultColumn) => column.as.startsWith("m") || column.as.startsWith("c");
+const isMeasure = (column: ResultColumn) => column.id.startsWith("m") || column.id.startsWith("c");
 
 const isAll = (cell: ResultCell) => isMark(cell) && cell.mark === "all";
 
@@ -73,12 +73,12 @@ function Row({ cells, columns, format }: RowProps) {
 				const numeric = column !== undefined && isMeasure(column);
 				if (isMark(cell))
 					return (
-						<th key={column?.as ?? at} scope="row" colSpan={span}>
+						<th key={column?.id ?? at} scope="row" colSpan={span}>
 							{formatCell(cell, column, format)}
 						</th>
 					);
 				return (
-					<td key={column?.as ?? at} data-numeric={numeric}>
+					<td key={column?.id ?? at} data-numeric={numeric}>
 						{cell === null && column !== undefined && !numeric
 							? format.messages.empty
 							: formatCell(cell, column, format)}
@@ -99,7 +99,7 @@ export function TableTile(props: TileRendererProps) {
 			<thead>
 				<tr>
 					{columns.map((c) => (
-						<th key={c.as} scope="col" data-numeric={isMeasure(c)}>
+						<th key={c.id} scope="col" data-numeric={isMeasure(c)}>
 							{c.label}
 						</th>
 					))}

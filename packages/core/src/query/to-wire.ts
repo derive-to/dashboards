@@ -116,7 +116,7 @@ export function toWire(stored: StoredQuery): {
 		source: stored.source,
 		measures: stored.measures.map((entry, i) =>
 			defined({
-				as: `m${i + 1}` as const,
+				id: `m${i + 1}` as const,
 				measure: entry.measure,
 				filter: entry.filter && stripIds(entry.filter),
 				label: entry.label,
@@ -124,7 +124,7 @@ export function toWire(stored: StoredQuery): {
 		),
 		dimensions: stored.dimensions?.map((entry, i) =>
 			defined({
-				as: `d${i + 1}` as const,
+				id: `d${i + 1}` as const,
 				member: entry.member,
 				limit: entry.limit,
 				other: entry.other,
@@ -135,7 +135,7 @@ export function toWire(stored: StoredQuery): {
 		filters: stored.filters && stripIds(stored.filters),
 		calc: stored.calc?.map((entry, i) =>
 			defined({
-				as: `c${i + 1}` as const,
+				id: `c${i + 1}` as const,
 				formula: rewriteFormula(entry.formula, aliases, i, `Calc "${entry.id}"`),
 				format: entry.format,
 				label: entry.label,
