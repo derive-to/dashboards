@@ -49,6 +49,18 @@ export function packInto(fixed: readonly LayoutItem[], items: readonly LayoutIte
 }
 
 /**
+ * A tab's layout with one item put at a place and size: it is fitted inside the grid, keeps
+ * the place it was dropped on, and whatever it would overlap moves down. The reducer's
+ * `widget.move` and an editor's live preview of a drag both use it, so they agree.
+ */
+export function placeItem(layout: readonly LayoutItem[], item: LayoutItem): LayoutItem[] {
+	return packInto(
+		[item],
+		layout.filter((i) => i.widget !== item.widget),
+	);
+}
+
+/**
  * Where a new item of a size goes: the first free spot from the top of the tab's last row,
  * left to right, so it sits beside the last item when there is room and below it when not.
  */

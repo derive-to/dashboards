@@ -87,6 +87,17 @@ export type StoredVersion = {
 export type Published = { dashboardId: string; version: number; replayedOn?: number };
 
 type Ref = { tenant: Tenant; id: string };
+
+/** One published version in a dashboard's history. */
+export type VersionEntry = {
+	version: number;
+	author: Author;
+	createdAt: string;
+	/** The version its draft started from; absent for the first. */
+	basedOn?: number;
+	/** The version it brought back, when it was a restore. */
+	restoredFrom?: number;
+};
 type ByAuthor = Ref & { author: Author };
 
 /** What the runtime reads: a tenant's dashboards and their versions. */
@@ -102,9 +113,15 @@ export interface DashboardReader {
 
 /**
  * Where a draft starts: a stored dashboard by id, a built-in (its key and code document), or
- * a new one (its first document).
+ * a new one (its first document, and the request id that makes a retry create it once).
  */
-export type DraftTarget = { id: string } | { builtIn: string; doc: Doc } | { create: Doc };
+export type DraftTarget =
+	| { id: string }
+	| { builtIn: string; doc: Doc }
+	| { create: Doc; requestId?: string };
+
+/** A dashboard only its author can see yet: made, not yet published. */
+export type UnpublishedDraft = { dashboardId: string; title: string };
 
 /** The runtime talks to this, never to tables. Every write is one transaction. */
 export interface DashboardStore extends DashboardReader {
@@ -114,6 +131,16 @@ export interface DashboardStore extends DashboardReader {
 	applyDraft(
 		a: ByAuthor & { baseRevision: number; commands: readonly Command[] },
 	): Promise<{ draft: Draft; acknowledged: readonly CommandId[] }>;
-	discardDraft(a: ByAuthor & { expectedRevision: number }): Promise<void>;
+	/** Closes the draft; `removed` when the dashboard, never published, went with it. */
+	discardDraft(a: ByAuthor & { expectedRevision: number }): Promise<{ removed: boolean }>;
+	/** The author's open drafts of dashboards nobody has published yet. */
+	unpublished(a: { tenant: Tenant; author: Author }): Promise<UnpublishedDraft[]>;
 	publish(a: ByAuthor & { expectedRevision: number; requestId: string }): Promise<Published>;
+	/** The dashboard's published versions, newest first. */
+	versions(a: Ref): Promise<VersionEntry[]>;
+	/**
+	 * Publishes an old version's document as the next version, for everyone. Nothing is lost:
+	 * the versions between stay in the history. A retry with the same `requestId` returns it.
+	 */
+	restore(a: ByAuthor & { version: number; requestId: string }): Promise<Published>;
 }

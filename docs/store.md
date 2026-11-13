@@ -26,7 +26,7 @@ are defined once, as data (`TABLES` in `@derive-dashboards/core`): one schema th
 
 | Table | Holds |
 | --- | --- |
-| `dd_dashboard` | One row per dashboard: tenant, key, owner and whether a person or an agent, current version (empty until the first publish), the code dashboard it was customized from. Title and description are projections of the current version's document. |
+| `dd_dashboard` | One row per dashboard: tenant, key, owner and whether a person or an agent, current version (empty until the first publish), the code dashboard it was customized from, and the request that made it (so a retried create makes one). Title and description are projections of the current version's document. |
 | `dd_dashboard_version` | Every published version, immutable: its document, its author, the version its draft started from (`based_on`) and, once restore exists, the version it restored (`restored_from`). |
 | `dd_dashboard_draft` | One per dashboard and author: the draft document, its revision, the version it started from, and whether it is open. |
 | `dd_dashboard_draft_command` | The commands an open draft applied, with their bodies, so a publish on a newer version can replay them. Deleted on publish. |

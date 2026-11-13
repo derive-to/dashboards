@@ -68,7 +68,11 @@ export const bodies = {
 	queryBatch: z.strictObject({ queries: z.array(wireQuerySchema).min(1).max(50) }),
 	queryRecords: z.strictObject({ query: wireQuerySchema, ...page }),
 	list: z.strictObject({}),
-	newDashboard: z.strictObject({ title: z.string().min(1).max(500) }),
+	newDashboard: z.strictObject({
+		title: z.string().min(1).max(500),
+		/** The client's id for this create, so a retry makes one dashboard. */
+		requestId: z.string().min(1).max(200).exactOptional(),
+	}),
 	applyDraft: z.strictObject({
 		dashboardId: id,
 		baseRevision: z.int().min(0),
@@ -78,6 +82,12 @@ export const bodies = {
 		dashboardId: id,
 		expectedRevision: z.int().min(0),
 		requestId: id,
+	}),
+	versions: z.strictObject({ dashboardId: id }),
+	restore: z.strictObject({
+		dashboardId: id,
+		version: z.number().int().min(1),
+		requestId: z.string().min(1).max(200),
 	}),
 	discardDraft: z.strictObject({ dashboardId: id, expectedRevision: z.int().min(0) }),
 };

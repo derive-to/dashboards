@@ -70,6 +70,7 @@ describe("dashboards from the store", () => {
 		});
 		expect((await ask("/dashboards/list", "admin")).body).toEqual({
 			dashboards: [{ id: "s1", title: "Our tasks", version: 2 }],
+			can: { create: true },
 		});
 	});
 
@@ -99,6 +100,7 @@ describe("dashboards from the store", () => {
 		expect((await ask("/dashboards/get", "other", { dashboardId: "b1" })).status).toBe(404);
 		expect((await ask("/dashboards/list", "other")).body).toEqual({
 			dashboards: [{ id: "default:tasks", title: "Tasks", version: 0 }],
+			can: { create: true },
 		});
 	});
 

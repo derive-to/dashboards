@@ -1,0 +1,99 @@
+import { beforeAll, describe, expect, it } from "vitest";
+import { add, ask, idOf, ready, widgetIds } from "./draft-fixture";
+
+beforeAll(() => ready);
+
+/** Makes a dashboard and publishes `widgets` versions of it, one widget more each time. */
+async function published(title: string, widgets: number) {
+	const id = idOf((await ask("/dashboards/new", "admin", { title })).body);
+	for (let n = 1; n <= widgets; n += 1) {
+		// oxlint-disable-next-line no-await-in-loop -- each version builds on the one before
+		await ask("/dashboards/edit", "admin", { dashboardId: id });
+		// oxlint-disable-next-line no-await-in-loop -- in order
+		await ask("/dashboards/draft/apply", "admin", {
+			dashboardId: id,
+			baseRevision: 0,
+			commands: [add(`${title}-${n}`, `w${n}`)],
+		});
+		// oxlint-disable-next-line no-await-in-loop -- in order
+		await ask("/dashboards/draft/publish", "admin", {
+			dashboardId: id,
+			expectedRevision: 1,
+			requestId: `${title}-p${n}`,
+		});
+	}
+	return id;
+}
+
+describe("a new dashboard before its first publish", () => {
+	it("is made once per request id, and only its maker sees, lists and opens it", async () => {
+		const first = await ask("/dashboards/new", "admin", { title: "Mine", requestId: "n1" });
+		const again = await ask("/dashboards/new", "admin", { title: "Mine", requestId: "n1" });
+		const id = idOf(first.body);
+		expect(idOf(again.body)).toBe(id);
+		const listed = (await ask("/dashboards/list", "admin")).body.dashboards;
+		expect(listed).toContainEqual({ id, title: "Mine", version: 0, unpublished: true });
+		const others = (await ask("/dashboards/list", "member")).body;
+		expect(others.dashboards).not.toContainEqual(expect.objectContaining({ id }));
+		expect(others.can).toEqual({ create: false });
+		expect((await ask("/dashboards/get", "admin", { dashboardId: id })).body).toMatchObject({
+			id,
+			version: 0,
+			unpublished: true,
+		});
+		expect((await ask("/dashboards/get", "narrow", { dashboardId: id })).status).toBe(404);
+		const gone = await ask("/dashboards/draft/discard", "admin", {
+			dashboardId: id,
+			expectedRevision: 0,
+		});
+		expect(gone.body).toEqual({ discarded: true, removed: true });
+	});
+});
+
+describe("a dashboard's history", () => {
+	it("lists versions newest first, and a restore publishes an old one as the next version", async () => {
+		const id = await published("Hist", 2);
+		const listed = (await ask("/dashboards/versions", "member", { dashboardId: id })).body;
+		expect(listed.versions).toMatchObject([
+			{ version: 2, basedOn: 1, author: { id: "u1", kind: "user" } },
+			{ version: 1, author: { id: "u1" } },
+		]);
+		const restore = { dashboardId: id, version: 1, requestId: "back-1" };
+		expect((await ask("/dashboards/restore", "admin", restore)).body).toEqual({
+			dashboardId: id,
+			version: 3,
+		});
+		expect((await ask("/dashboards/restore", "admin", restore)).body).toMatchObject({ version: 3 });
+		const now = await ask("/dashboards/get", "member", { dashboardId: id });
+		expect([now.body.version, widgetIds(now.body)]).toEqual([3, ["w1"]]);
+		const history = (await ask("/dashboards/versions", "member", { dashboardId: id })).body;
+		expect(history.versions?.[0]).toMatchObject({ version: 3, basedOn: 2, restoredFrom: 1 });
+	});
+
+	it("refuses restoring the current version, one that does not exist, or without edit", async () => {
+		const id = await published("Refuse", 1);
+		const current = await ask("/dashboards/restore", "admin", {
+			dashboardId: id,
+			version: 1,
+			requestId: "r-cur",
+		});
+		expect([current.status, current.body.error?.code]).toEqual([409, "VERSION_CONFLICT"]);
+		const missing = await ask("/dashboards/restore", "admin", {
+			dashboardId: id,
+			version: 9,
+			requestId: "r-miss",
+		});
+		expect(missing.status).toBe(404);
+		const member = await ask("/dashboards/restore", "member", {
+			dashboardId: id,
+			version: 1,
+			requestId: "r-mem",
+		});
+		expect(member.status).toBe(403);
+	});
+
+	it("has no history for a built-in nobody has published over", async () => {
+		const fresh = await ask("/dashboards/versions", "member", { dashboardId: "default:tasks" });
+		expect(fresh.body).toEqual({ versions: [] });
+	});
+});

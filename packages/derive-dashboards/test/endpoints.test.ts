@@ -15,6 +15,7 @@ describe("dashboards by reference", () => {
 	it("lists the dashboards a viewer may view", async () => {
 		expect((await call("/dashboards/list", "member")).body).toEqual({
 			dashboards: [{ id: dashboardId, title: "Tasks", version: 0 }],
+			can: { create: false },
 		});
 	});
 

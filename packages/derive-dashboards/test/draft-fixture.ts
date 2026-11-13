@@ -1,9 +1,11 @@
 /** One store and one handler that the draft tests share, with readers for their answers. */
 import type {
+	DashboardListResponse,
 	DashboardResponse,
 	Draft,
 	PublishResponse,
 	Resource,
+	VersionEntry,
 	Viewer,
 	Widget,
 } from "@derive-dashboards/core";
@@ -40,6 +42,11 @@ type Body = Partial<
 			acknowledged: string[];
 			rows: unknown;
 			error: { code: string };
+			dashboards: DashboardListResponse["dashboards"];
+			can: DashboardResponse["can"] & DashboardListResponse["can"];
+			versions: VersionEntry[];
+			removed: boolean;
+			discarded: true;
 		}
 >;
 export const ask = async (path: string, viewer: string, body?: unknown) => {

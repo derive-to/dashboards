@@ -1,7 +1,7 @@
 import type { DocumentRefusalCode } from "../error/codes";
 import type { Issue } from "../types/primitives";
 import { canonical } from "../value/canonical";
-import { packInto } from "./layout";
+import { packInto, placeItem } from "./layout";
 import type { CommandBody, Doc, Widget, WidgetId } from "./types";
 
 export type Outcome = { ok: true; doc: Doc } | { ok: false; issue: Issue };
@@ -72,10 +72,11 @@ function moveWidget(doc: Doc, c: Extract<CommandBody, { type: "widget.move" }>):
 	if (!doc.tabs.some((tab) => tab.id === c.tab))
 		return refuse("TAB_UNKNOWN", `There is no tab "${c.tab}".`);
 	const item = { widget: c.id, ...c.at };
-	const tabs = doc.tabs.map((tab) => {
-		const rest = tab.layout.filter((i) => i.widget !== c.id);
-		return { ...tab, layout: tab.id === c.tab ? packInto([item], rest) : rest };
-	});
+	const tabs = doc.tabs.map((tab) => ({
+		...tab,
+		layout:
+			tab.id === c.tab ? placeItem(tab.layout, item) : tab.layout.filter((i) => i.widget !== c.id),
+	}));
 	return ok({ ...doc, tabs });
 }
 

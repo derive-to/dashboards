@@ -1,6 +1,7 @@
 import type {
 	ApiError,
 	Command,
+	DashboardListResponse,
 	DashboardResponse,
 	DraftResponse,
 	MetaResponse,
@@ -11,6 +12,7 @@ import type {
 	TileLine,
 	TilesRequest,
 	ValuesResponse,
+	VersionEntry,
 	WireQuery,
 } from "@derive-dashboards/core";
 
@@ -58,7 +60,8 @@ export type DashboardsClient = {
 	/** The caller's open draft of a dashboard, or a new one from its current version. */
 	startDraft(dashboardId: string): Promise<DraftResponse>;
 	/** A draft of a new dashboard; it serves nothing until its first publish. */
-	newDashboard(title: string): Promise<DraftResponse>;
+	/** A draft of a new dashboard, which only its maker sees until they publish it; `requestId` makes a retry create it once. */
+	newDashboard(request: { title: string; requestId?: string }): Promise<DraftResponse>;
 	/** Applies edits to the draft, all or nothing, against the revision they were made on. */
 	applyDraft(request: {
 		dashboardId: string;
@@ -75,7 +78,17 @@ export type DashboardsClient = {
 	discardDraft(request: {
 		dashboardId: string;
 		expectedRevision: number;
-	}): Promise<{ discarded: true }>;
+	}): Promise<{ discarded: true; removed: boolean }>;
+	/** Every dashboard the viewer can open, and their own unpublished ones. */
+	list(): Promise<DashboardListResponse>;
+	/** A dashboard's published versions, newest first. */
+	versions(dashboardId: string): Promise<{ versions: VersionEntry[] }>;
+	/** Publishes an old version as the next one, for everyone. */
+	restore(request: {
+		dashboardId: string;
+		version: number;
+		requestId: string;
+	}): Promise<PublishResponse>;
 };
 
 export type ClientOptions = {
@@ -153,9 +166,14 @@ export function createDashboardsClient(options: ClientOptions = {}): DashboardsC
 		run: (query, signal) => call<QueryAnswer>("/query/run", { query }, signal),
 		memberValues: (body) => call<ValuesResponse>("/meta/values", body),
 		startDraft: (dashboardId) => call<DraftResponse>("/dashboards/edit", { dashboardId }),
-		newDashboard: (title) => call<DraftResponse>("/dashboards/new", { title }),
+		newDashboard: (body) => call<DraftResponse>("/dashboards/new", body),
 		applyDraft: (body) => call("/dashboards/draft/apply", body),
 		publishDraft: (body) => call<PublishResponse>("/dashboards/draft/publish", body),
-		discardDraft: (body) => call<{ discarded: true }>("/dashboards/draft/discard", body),
+		discardDraft: (body) =>
+			call<{ discarded: true; removed: boolean }>("/dashboards/draft/discard", body),
+		list: () => call<DashboardListResponse>("/dashboards/list"),
+		versions: (dashboardId) =>
+			call<{ versions: VersionEntry[] }>("/dashboards/versions", { dashboardId }),
+		restore: (body) => call<PublishResponse>("/dashboards/restore", body),
 	};
 }

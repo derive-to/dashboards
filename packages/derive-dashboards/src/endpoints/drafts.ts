@@ -27,7 +27,10 @@ function startEndpoints(rt: Runtime) {
 			handler: ({ body, principal, request }) =>
 				storeFor(rt, request).startDraft({
 					...editorOf(userOf(principal)),
-					target: { create: emptyDoc(body.title) },
+					target: {
+						create: emptyDoc(body.title),
+						...(body.requestId === undefined ? {} : { requestId: body.requestId }),
+					},
 				}),
 		}),
 	};
@@ -81,12 +84,12 @@ function closeEndpoints(rt: Runtime) {
 			parse: (input) => parseWith(bodies.discardDraft, input),
 			handler: async ({ body, principal, request }) => {
 				const user = userOf(principal);
-				await storeFor(rt, request).discardDraft({
+				const { removed } = await storeFor(rt, request).discardDraft({
 					...editorOf(user),
 					id: await rowId(rt, request, user, body.dashboardId),
 					expectedRevision: body.expectedRevision,
 				});
-				return { discarded: true as const };
+				return { discarded: true as const, removed };
 			},
 		}),
 	};

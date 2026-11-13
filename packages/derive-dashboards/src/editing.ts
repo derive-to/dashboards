@@ -49,6 +49,18 @@ export function editorOf(user: User) {
 
 /** The stored row id behind the id a client uses: a built-in's copy is found by its key. */
 export async function rowId(rt: Runtime, request: Request, user: User, id: string) {
+	const stored = await storedId(rt, request, user, id);
+	if (stored === null)
+		throw new HttpError(
+			409,
+			"DRAFT_CLOSED",
+			"There is no open draft of this dashboard. Start editing again.",
+		);
+	return stored;
+}
+
+/** The stored row id behind a client's id, or null for a built-in nobody has customized. */
+export async function storedId(rt: Runtime, request: Request, user: User, id: string) {
 	if (!id.startsWith(DEFAULT)) return id;
 	const adapter = adapterFor(rt.options, request);
 	const tenant = principalTenant(user);
@@ -56,13 +68,7 @@ export async function rowId(rt: Runtime, request: Request, user: User, id: strin
 		adapter === undefined
 			? null
 			: await dashboardRow(adapter, tenant, { key: id.slice(DEFAULT.length) });
-	if (row === null)
-		throw new HttpError(
-			409,
-			"DRAFT_CLOSED",
-			"There is no open draft of this dashboard. Start editing again.",
-		);
-	return String(row["id"]);
+	return row === null ? null : String(row["id"]);
 }
 
 /** A stored query as the engine reads it; one that names a missing formula part is refused. */
@@ -124,4 +130,32 @@ export async function draftDoc(
 			"There is no open draft of this dashboard. Start editing again.",
 		);
 	return draft;
+}
+
+/**
+ * A dashboard the caller made and has not published: served to them alone, from their draft.
+ * Null when there is none, so the caller's refusal stands.
+ */
+export function unpublishedFor(
+	rt: Runtime,
+	request: Request,
+	user: User,
+	id: string,
+): Promise<Draft | null> {
+	const adapter = adapterFor(rt.options, request);
+	if (adapter === undefined || id.startsWith(DEFAULT)) return Promise.resolve(null);
+	return createStore(adapter).getDraft({ ...editorOf(user), id });
+}
+
+/** The caller's own new dashboards, for the list: only they see them until they publish. */
+export async function ownUnpublished(rt: Runtime, request: Request, user: User) {
+	const adapter = adapterFor(rt.options, request);
+	if (adapter === undefined) return [];
+	const drafts = await createStore(adapter).unpublished(editorOf(user));
+	return drafts.map((d) => ({
+		id: d.dashboardId,
+		title: d.title,
+		version: 0,
+		unpublished: true as const,
+	}));
 }

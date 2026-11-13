@@ -1,4 +1,4 @@
-export { freeSpot, GRID_COLUMNS, repairLayout } from "./layout";
+export { freeSpot, GRID_COLUMNS, placeItem, repairLayout } from "./layout";
 export { lockChanged, type Outcome, reduce, reduceAll } from "./reduce";
 export {
 	type Command,

@@ -73,6 +73,9 @@ function client(runs: WireQuery[]): DashboardsClient {
 		applyDraft: () => Promise.reject(new Error("unused")),
 		publishDraft: () => Promise.reject(new Error("unused")),
 		discardDraft: () => Promise.reject(new Error("unused")),
+		list: () => Promise.resolve({ dashboards: [], can: { create: false } }),
+		versions: () => Promise.resolve({ versions: [] }),
+		restore: () => Promise.reject(new Error("Not in this test.")),
 	};
 }
 

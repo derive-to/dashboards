@@ -231,6 +231,8 @@ export type {
 	StoredVersion,
 	Tenant,
 	Token,
+	UnpublishedDraft,
+	VersionEntry,
 	Where,
 } from "./types/store";
 export {

@@ -21,7 +21,12 @@ app.get("/api/session", (c) => {
 	const who = getCookie(c, "acme_person");
 	return c.json({
 		person: who ?? null,
-		people: Object.entries(PEOPLE).map(([id, p]) => ({ id, name: p.name, about: p.about })),
+		people: Object.entries(PEOPLE).map(([id, p]) => ({
+			id,
+			name: p.name,
+			about: p.about,
+			viewerId: p.viewer.id,
+		})),
 	});
 });
 app.post("/api/session", async (c) => {

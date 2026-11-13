@@ -3,6 +3,7 @@ import { dashboardEndpoints } from "./dashboards";
 import { draftEndpoints } from "./drafts";
 import { metaEndpoints } from "./meta";
 import { queryEndpoints } from "./query";
+import { versionEndpoints } from "./versions";
 
 /** The endpoints every install has, by name. Each declares who may call it. */
 export function coreEndpoints(rt: Runtime) {
@@ -10,8 +11,9 @@ export function coreEndpoints(rt: Runtime) {
 	const dashboards = dashboardEndpoints(rt);
 	const drafts = draftEndpoints(rt);
 	const query = queryEndpoints(rt);
-	const names = [meta, dashboards, drafts, query].flatMap((g) => Object.keys(g));
+	const history = versionEndpoints(rt);
+	const names = [meta, dashboards, drafts, query, history].flatMap((g) => Object.keys(g));
 	const repeated = names.find((name, i) => names.indexOf(name) !== i);
 	if (repeated !== undefined) throw new Error(`Two core endpoints are named "${repeated}".`);
-	return { ...meta, ...dashboards, ...drafts, ...query };
+	return { ...meta, ...dashboards, ...drafts, ...query, ...history };
 }

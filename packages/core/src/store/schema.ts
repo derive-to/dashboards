@@ -38,6 +38,8 @@ export const TABLES = {
 			owner_kind: text,
 			current_version: { type: "integer", nullable: true },
 			default_of: optionalText,
+			/** The client's id for the request that made a new dashboard, so a retry makes it once. */
+			request_id: optionalText,
 			archived_at: { type: "timestamp", nullable: true },
 			created_at: at,
 			updated_at: at,
@@ -45,6 +47,7 @@ export const TABLES = {
 		primaryKey: ["id"],
 		unique: [
 			{ name: "dd_dashboard_key", fields: ["tenant_hash", "key"], whereNull: "archived_at" },
+			{ name: "dd_dashboard_request", fields: ["tenant_hash", "request_id"] },
 		],
 		indexes: [{ name: "dd_dashboard_tenant", fields: ["tenant_hash"] }],
 	},

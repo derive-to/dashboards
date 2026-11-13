@@ -1,3 +1,4 @@
+import type { Author } from "@derive-dashboards/core";
 import { createContext, type ReactNode, useContext, useMemo } from "react";
 import { SWRConfig } from "swr";
 import type { DashboardsClient } from "./client";
@@ -9,6 +10,7 @@ type Value = {
 	renderers: Record<string, TileRenderer>;
 	locale?: string;
 	messages: Messages;
+	authorName?: (author: Author) => string | undefined;
 };
 
 const Context = createContext<Value | null>(null);
@@ -26,6 +28,8 @@ export type DashboardsProviderProps = {
 	 * Pass it whenever the signed-in person can change without a page load.
 	 */
 	viewerKey?: string;
+	/** A person's or agent's name, for the history; without it, versions show only when. */
+	authorName?: (author: Author) => string | undefined;
 	children: ReactNode;
 };
 
@@ -33,15 +37,16 @@ export type DashboardsProviderProps = {
 const ownCache = { provider: () => new Map() };
 
 export function DashboardsProvider(props: DashboardsProviderProps) {
-	const { client, renderers, locale, messages, viewerKey, children } = props;
+	const { client, renderers, locale, messages, viewerKey, authorName, children } = props;
 	const value = useMemo(
 		() => ({
 			client,
 			renderers: { ...BUILTIN_RENDERERS, ...renderers },
 			...(locale === undefined ? {} : { locale }),
 			messages: { ...ENGLISH, ...messages },
+			...(authorName === undefined ? {} : { authorName }),
 		}),
-		[client, renderers, locale, messages],
+		[client, renderers, locale, messages, authorName],
 	);
 	return (
 		<SWRConfig key={viewerKey} value={ownCache}>

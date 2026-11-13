@@ -72,13 +72,13 @@ function useRemoval(
  * against the draft's revision; if the draft moved on, it is reloaded and the edit is
  * reported, never silently applied to a different draft. Removing a widget can be undone.
  */
-export function useDraft(dashboardId: string, onClosed: () => void) {
+export function useDraft(dashboardId: string, onClosed: (closed: { removed: boolean }) => void) {
 	const { client } = useDashboards();
 	const [draft, setDraft] = useState<DraftResponse>();
 	const { busy, error, run } = useRun(dashboardId, setDraft);
-	const close = () => {
+	const close = (removed: boolean) => {
 		setDraft(undefined);
-		onClosed();
+		onClosed({ removed });
 	};
 	const apply = (bodies: readonly CommandBody[]) =>
 		run(async () => {
@@ -110,13 +110,16 @@ export function useDraft(dashboardId: string, onClosed: () => void) {
 					expectedRevision: draft.revision,
 					requestId: `${draft.authorId}:${String(draft.generation)}:${String(draft.revision)}`,
 				});
-				close();
+				close(false);
 			}),
 		discard: () =>
 			run(async () => {
 				if (draft === undefined) return;
-				await client.discardDraft({ dashboardId, expectedRevision: draft.revision });
-				close();
+				const { removed } = await client.discardDraft({
+					dashboardId,
+					expectedRevision: draft.revision,
+				});
+				close(removed);
 			}),
 	};
 }

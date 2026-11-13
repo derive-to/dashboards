@@ -122,6 +122,11 @@ dashboard see Edit in `<Dashboard>`, change their own draft, and publish it for 
 same database. Its tables go in your own schema: `derive-dashboards generate --orm drizzle` (or `--orm sql`)
 writes them for your tool ([the store](store.md)).
 
+In the app, `<DashboardList onOpen={setOpen} />` lists the dashboards and offers
++ New dashboard to those who may make one; `<Dashboard id={open} />` opens one. Editors drag
+a tile by its grip and resize it by its corner (or use the arrow keys), and History lists
+the published versions with Restore. Pass `authorName` to the provider to show who made each.
+
 ```ts
 import { createTables, postgresStore } from "derive-dashboards";
 

@@ -1,11 +1,16 @@
 import "@derive-dashboards/react/theme.css";
 import "./app.css";
-import { createDashboardsClient, Dashboard, DashboardsProvider } from "@derive-dashboards/react";
+import {
+	createDashboardsClient,
+	Dashboard,
+	DashboardList,
+	DashboardsProvider,
+} from "@derive-dashboards/react";
 import { RECHARTS_RENDERERS } from "@derive-dashboards/recharts";
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 
-type Person = { id: string; name: string; about: string };
+type Person = { id: string; name: string; about: string; viewerId: string };
 
 const client = createDashboardsClient();
 
@@ -56,12 +61,27 @@ function Switcher({
 	);
 }
 
+const HOME = "default:overview";
+
 /**
- * The overview. Anyone signed in may edit it here: Edit opens their own draft, + Add widget
- * opens the widget builder, and Publish makes the draft what everyone sees.
+ * The dashboards beside the one open. Admins edit: Edit opens their own draft, + Add widget
+ * opens the widget builder, a tile's grip and corner move and resize it, and Publish makes the
+ * draft what everyone sees. + New dashboard makes one only its maker sees until published.
  */
 function Workspace() {
-	return <Dashboard id="default:overview" />;
+	const [open, setOpen] = useState(HOME);
+	return (
+		<div className="acme-workspace">
+			<DashboardList current={open} onOpen={setOpen} />
+			<Dashboard
+				key={open}
+				id={open}
+				onRemoved={() => {
+					setOpen(HOME);
+				}}
+			/>
+		</div>
+	);
 }
 
 function App() {
@@ -99,6 +119,7 @@ function App() {
 						renderers={RECHARTS_RENDERERS}
 						locale="en-US"
 						viewerKey={person}
+						authorName={(author) => people.find((p) => p.viewerId === author.id)?.name}
 					>
 						<Workspace />
 					</DashboardsProvider>

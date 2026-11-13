@@ -56,7 +56,7 @@ export async function headDoc(db: DashAdapter, row: Row): Promise<{ version: num
 /** A new dashboard row, unpublished: it serves nothing until its first publish. */
 export async function insertDashboard(
 	db: DashAdapter,
-	a: { tenant: Tenant; author: Author; doc: Doc; key?: string },
+	a: { tenant: Tenant; author: Author; doc: Doc; key?: string; requestId?: string },
 ): Promise<Row> {
 	const at = now();
 	const data: Row = {
@@ -70,6 +70,7 @@ export async function insertDashboard(
 		owner_kind: a.author.kind ?? "user",
 		current_version: null,
 		default_of: a.key ?? null,
+		request_id: a.requestId ?? null,
 		archived_at: null,
 		created_at: at,
 		updated_at: at,

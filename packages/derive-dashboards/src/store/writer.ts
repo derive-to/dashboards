@@ -3,6 +3,8 @@ import { applyDraft, discardDraft, startDraft } from "./drafts";
 import { publish } from "./publish";
 import { createReader } from "./reader";
 import { dashboardRow, draftOf, draftRow } from "./rows";
+import { unpublished } from "./unpublished";
+import { restore, versions } from "./versions";
 
 /**
  * The store over any adapter: the read path, and drafts and publishing. Every write is one
@@ -22,6 +24,9 @@ export function createStore(db: DashAdapter): DashboardStore {
 		startDraft: (a) => startDraft(db, a),
 		applyDraft: (a) => applyDraft(db, a),
 		discardDraft: (a) => discardDraft(db, a),
+		unpublished: (a) => unpublished(db, a),
 		publish: (a) => publish(db, a),
+		versions: (a) => versions(db, a),
+		restore: (a) => restore(db, a),
 	};
 }

@@ -35,7 +35,10 @@ export type MetaResponse = {
 };
 
 export type DashboardListResponse = {
-	dashboards: { id: string; title: string; version: number }[];
+	/** `unpublished`: the caller's own new dashboard, which only they see until they publish it. */
+	dashboards: { id: string; title: string; version: number; unpublished?: true }[];
+	/** Whether this viewer may make a new dashboard: `edit` on the tenant, and a store. */
+	can: { create: boolean };
 };
 
 export type DashboardResponse = {
@@ -44,6 +47,8 @@ export type DashboardResponse = {
 	document: Doc;
 	/** What this viewer may do: edit opens a draft (only with a store); manage changes the lock. */
 	can: { edit: boolean; manage: boolean };
+	/** The caller's own new dashboard, served from their draft until its first publish. */
+	unpublished?: true;
 };
 
 /** The viewer's open draft of a dashboard. */

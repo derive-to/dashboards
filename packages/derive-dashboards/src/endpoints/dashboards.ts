@@ -7,7 +7,7 @@ import {
 } from "@derive-dashboards/core";
 import { bodies, parseWith } from "../body";
 import { listDashboards, loadDashboard } from "../dashboards";
-import { draftDoc } from "../editing";
+import { draftDoc, ownUnpublished, unpublishedFor } from "../editing";
 import { executeRecords, type Runtime } from "../execute";
 import { HttpError } from "../http";
 import { nowOf, userOf } from "../request";
@@ -74,6 +74,23 @@ function controlValues(
 	return memberValues(x, { ...a, member: control.member });
 }
 
+/** A dashboard as its viewer sees it, or the caller's own unpublished one from their draft. */
+async function loadOrDraft(
+	rt: Runtime,
+	request: Request,
+	user: ReturnType<typeof userOf>,
+	id: string,
+) {
+	try {
+		return await loadDashboard(rt.options, request, user, { id });
+	} catch (error) {
+		if (!(error instanceof HttpError) || error.code !== "NOT_FOUND") throw error;
+		const draft = await unpublishedFor(rt, request, user, id);
+		if (draft === null) throw error;
+		return { id, version: 0, document: draft.doc, unpublished: true as const };
+	}
+}
+
 /** Listing and reading dashboards. */
 function readEndpoints(rt: Runtime) {
 	const { options } = rt;
@@ -91,7 +108,14 @@ function readEndpoints(rt: Runtime) {
 						Promise.resolve(options.access.can(viewer, "view", { kind: "dashboard", id: d.id })),
 					),
 				);
-				return { dashboards: all.filter((_d, i) => allowed[i] === true) };
+				const own = await ownUnpublished(rt, request, user);
+				const create =
+					options.database !== undefined &&
+					(await options.access.can(viewer, "edit", { kind: "tenant" }));
+				return {
+					dashboards: [...all.filter((_d, i) => allowed[i] === true), ...own],
+					can: { create },
+				};
 			},
 		}),
 		getDashboard: createDashEndpoint("/dashboards/get", {
@@ -100,7 +124,7 @@ function readEndpoints(rt: Runtime) {
 			parse: (input) => parseWith(bodies.dashboard, input),
 			handler: async ({ body, principal, request }) => {
 				const user = userOf(principal);
-				const loaded = await loadDashboard(options, request, user, { id: body.dashboardId });
+				const loaded = await loadOrDraft(rt, request, user, body.dashboardId);
 				const resource = { kind: "dashboard" as const, id: body.dashboardId };
 				const [edit, manage] = await Promise.all([
 					options.access.can(user.viewer, "edit", resource),

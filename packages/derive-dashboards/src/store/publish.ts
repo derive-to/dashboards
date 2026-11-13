@@ -56,7 +56,7 @@ async function publishedDoc(tx: DashAdapter, draft: Row, dashboard: Row) {
 }
 
 /** The version a retried publish already made, found by its request id. */
-function earlier(tx: DashAdapter, dashboardId: unknown, requestId: string) {
+export function earlier(tx: DashAdapter, dashboardId: unknown, requestId: string) {
 	return tx.findOne({
 		table: "dd_dashboard_version",
 		where: [
@@ -66,7 +66,7 @@ function earlier(tx: DashAdapter, dashboardId: unknown, requestId: string) {
 	});
 }
 
-async function insertVersion(
+export async function insertVersion(
 	tx: DashAdapter,
 	a: {
 		tenant: Tenant;
@@ -76,6 +76,7 @@ async function insertVersion(
 		n: number;
 		doc: Doc;
 		basedOn: number;
+		restoredFrom?: number;
 	},
 ) {
 	await tx.create({
@@ -91,11 +92,35 @@ async function insertVersion(
 			author_kind: a.author.kind ?? "user",
 			request_id: a.requestId,
 			based_on: a.basedOn === 0 ? null : a.basedOn,
-			restored_from: null,
+			restored_from: a.restoredFrom ?? null,
 			message: null,
 			created_at: now(),
 		},
 	});
+}
+
+/**
+ * Makes `head + 1` the dashboard's current version, only if `head` still is: the unique version
+ * number already stops two publishes, and this keeps the head from ever moving backwards.
+ */
+export async function advanceHead(tx: DashAdapter, dashboardId: unknown, head: number, doc: Doc) {
+	const moved = await tx.updateMany({
+		table: "dd_dashboard",
+		where: [
+			{ field: "id", value: dashboardId },
+			head === 0
+				? { field: "current_version", op: "isNull" }
+				: { field: "current_version", value: head },
+		],
+		set: {
+			current_version: head + 1,
+			title: doc.meta.title,
+			description: doc.meta.description ?? null,
+			updated_at: now(),
+		},
+	});
+	if (moved !== 1)
+		throw new HttpError(503, "RETRYABLE", "Someone published at the same moment. Try again.");
 }
 
 /**
@@ -122,21 +147,7 @@ export function publish(
 			doc,
 			basedOn: Number(row["base_version"]),
 		});
-		await tx.updateMany({
-			table: "dd_dashboard",
-			where: [
-				{ field: "id", value: dashboard["id"] },
-				head === 0
-					? { field: "current_version", op: "isNull" }
-					: { field: "current_version", value: head },
-			],
-			set: {
-				current_version: n,
-				title: doc.meta.title,
-				description: doc.meta.description ?? null,
-				updated_at: now(),
-			},
-		});
+		await advanceHead(tx, dashboard["id"], head, doc);
 		await tx.deleteMany({
 			table: "dd_dashboard_draft_command",
 			where: [{ field: "draft_id", value: row["id"] }],

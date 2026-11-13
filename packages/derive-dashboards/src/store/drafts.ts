@@ -46,7 +46,24 @@ async function targetRow(
 			found ?? (await insertDashboard(db, { ...a, doc: target.doc, key: target.builtIn }));
 		return { row, base: target.doc };
 	}
-	return { row: await insertDashboard(db, { ...a, doc: target.create }), base: target.create };
+	const made =
+		target.requestId === undefined
+			? null
+			: await db.findOne({
+					table: "dd_dashboard",
+					where: [
+						{ field: "tenant_hash", value: await tenantHash(a.tenant) },
+						{ field: "request_id", value: target.requestId },
+					],
+				});
+	const row =
+		made ??
+		(await insertDashboard(db, {
+			...a,
+			doc: target.create,
+			...(target.requestId === undefined ? {} : { requestId: target.requestId }),
+		}));
+	return { row, base: target.create };
 }
 
 /**
@@ -191,7 +208,7 @@ export function applyDraft(
 export function discardDraft(
 	db: DashAdapter,
 	a: { tenant: Tenant; id: string; author: Author; expectedRevision: number },
-): Promise<void> {
+): Promise<{ removed: boolean }> {
 	return inTransaction(db, async (tx) => {
 		const { row, dashboard } = await openDraft(tx, a);
 		expectRevision(row, a.expectedRevision);
@@ -216,8 +233,9 @@ export function discardDraft(
 				table: "dd_dashboard",
 				where: [{ field: "id", value: dashboard["id"] }],
 			});
-			return;
+			return { removed: true };
 		}
 		await advanceDraft(tx, row, { state: "closed", updated_at: now() });
+		return { removed: false };
 	});
 }
