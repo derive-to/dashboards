@@ -1,3 +1,4 @@
+import type { WireFilter } from "../query/filter";
 import type { Kept } from "../query/segments";
 import type { WireQuery } from "../query/types";
 import type { Span } from "../time/range";
@@ -62,8 +63,29 @@ export type Store = {
 	keptBySets?(query: WireQuery): Promise<{ kept: Kept; truncated: boolean } | undefined>;
 };
 
+/**
+ * A segmented query's kept rows (`main`) and Other's (`other`), both of `rows`: main's are the
+ * ones `kept` holds for, Other's the ones it does not, `index` the dimension Other folds.
+ */
+export type Split = {
+	main: WireQuery;
+	other: WireQuery;
+	rows: WireQuery;
+	index: number;
+	kept: WireFilter;
+};
+
 /** How the engine reads: a SQL database through a session, or a host's own data layer. */
-export type Reader = { open(input: EngineInput, plan: AccessPlan): Store };
+export type Reader = {
+	open(input: EngineInput, plan: AccessPlan): Store;
+	/**
+	 * A reader that reads each level of `split.main` and the matching level of `split.other` in
+	 * one read of their rows, when the store can; every other read as this reader does.
+	 */
+	split?(split: Split): Reader;
+	/** Whether independent reads may run at once: a SQL session runs one statement at a time. */
+	concurrent?: boolean;
+};
 
 /** One query being answered: its request, plan, range and reads. */
 export type Pass = {

@@ -132,8 +132,8 @@ describe("the statements a query runs", () => {
 		const input = { model, data: { line: rows }, query, principal, now: NOW, calendar };
 		const { columns: _columns, ...expected } = evaluate(input);
 		expect(answer).toEqual(expected);
-		// Both rankings, then the kept rows, then the rows Other folds.
-		expect(reads).toEqual([1, 1, 1]);
+		// Both rankings, then the kept rows and the rows Other folds, in one read of the fact.
+		expect(reads).toEqual([1, 1]);
 	});
 
 	it("compares a member without case by an expression an index can hold", async () => {
