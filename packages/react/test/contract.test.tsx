@@ -1,0 +1,35 @@
+import { CONTRACT_VERSION } from "@derive-dashboards/core";
+import { answerSchemas, tileLineSchema } from "@derive-dashboards/core/schema";
+import { describe, expect, it } from "vitest";
+import { createDashboardsClient } from "../src/index";
+
+/** A server that answers every request with `body`, stamped with `contract`. */
+const server = (body: unknown, contract: string | null = CONTRACT_VERSION): typeof fetch => {
+	const headers = new Headers({ "content-type": "application/json" });
+	if (contract !== null) headers.set("dd-contract", contract);
+	return () => Promise.resolve(new Response(JSON.stringify(body), { headers }));
+};
+
+const schemas = { answers: answerSchemas, tileLine: tileLineSchema };
+const listed = { dashboards: [{ id: "d1", title: "Ops", version: 1 }], can: { create: false } };
+
+describe("reading the server's answers", () => {
+	it("refuses a server from another release, whatever its answer holds", async () => {
+		const client = createDashboardsClient({ fetch: server(listed, "0123456789abcdef") });
+		await expect(client.listDashboards()).rejects.toMatchObject({ code: "CONTRACT_MISMATCH" });
+	});
+
+	it("reads an answer that fits, with schemas, and with none", async () => {
+		const checked = createDashboardsClient({ fetch: server(listed), schemas });
+		await expect(checked.listDashboards()).resolves.toEqual(listed);
+		const plain = createDashboardsClient({ fetch: server(listed, null) });
+		await expect(plain.listDashboards()).resolves.toEqual(listed);
+	});
+
+	it("refuses, with schemas, an answer of the wrong shape, naming the endpoint", async () => {
+		const client = createDashboardsClient({ fetch: server({ dashboards: "none" }), schemas });
+		const read = client.listDashboards();
+		await expect(read).rejects.toMatchObject({ code: "CONTRACT_MISMATCH" });
+		await expect(read).rejects.toThrow(/\/dashboards\/list/u);
+	});
+});

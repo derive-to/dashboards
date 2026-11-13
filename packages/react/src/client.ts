@@ -1,3 +1,7 @@
+import { DashboardsError } from "./errors";
+
+export { DashboardsError };
+
 import type {
 	ApiError,
 	CoreContract,
@@ -6,18 +10,7 @@ import type {
 	TilesRequest,
 	WireQuery,
 } from "@derive-dashboards/core";
-
-/** A refusal from the handler, with its code. */
-export class DashboardsError extends Error {
-	readonly code: string;
-	readonly status: number;
-	constructor(status: number, error: ApiError) {
-		super(error.message);
-		this.name = "DashboardsError";
-		this.code = error.code;
-		this.status = status;
-	}
-}
+import { type ClientSchemas, checkContract, type Reader, readerOf } from "./read";
 
 /** The answer and body of one of the library's endpoints, from the one contract in core. */
 type Answer<P extends keyof CoreContract> = Promise<CoreContract[P]["answer"]>;
@@ -63,6 +56,13 @@ export type ClientOptions = {
 	fetch?: typeof fetch;
 	/** Sent with every request, for hosts that authenticate by header. */
 	headers?: () => Record<string, string>;
+	/**
+	 * Check every answer against the contract's schemas before reading it:
+	 * `{ answers: answerSchemas, tileLine: tileLineSchema }` from `@derive-dashboards/core/schema`.
+	 * Off by default, so the schema library is not in the bundle; the contract fingerprint is
+	 * checked either way.
+	 */
+	schemas?: ClientSchemas;
 };
 
 function isApiError(value: unknown): value is { error: ApiError } {
@@ -93,6 +93,7 @@ async function* lines(body: ReadableStream<Uint8Array>): AsyncGenerator {
 /** A tiles request's answers, one line per tile as it finishes; a stream cut short is refused. */
 async function* tileLines(
 	request: (path: string, body: unknown, signal?: AbortSignal) => Promise<Response>,
+	reader: Reader,
 	body: TilesRequest,
 	signal?: AbortSignal,
 ): AsyncGenerator<TileLine> {
@@ -100,9 +101,7 @@ async function* tileLines(
 	if (!response.ok || response.body === null) throw await failure(response);
 	let done = false;
 	for await (const line of lines(response.body)) {
-		// Each line is a TileLine, the shared contract in core.
-		// oxlint-disable-next-line typescript/no-unsafe-type-assertion
-		const tile = line as TileLine;
+		const tile = reader.line(line);
 		done = "done" in tile;
 		yield tile;
 	}
@@ -146,33 +145,36 @@ export function createDashboardsClient<S extends DashboardsServer = DashboardsSe
 ): DashboardsClient & { call: TypedCall<S["$Infer"]["Endpoints"]> } {
 	const base = options.baseURL ?? "/api/dashboards";
 	const doFetch = options.fetch ?? globalThis.fetch.bind(globalThis);
-	const request = (path: string, body: unknown, signal?: AbortSignal) =>
-		doFetch(`${base}${path}`, {
+	const reader = readerOf(options.schemas);
+	const request = async (path: string, body: unknown, signal?: AbortSignal) => {
+		const response = await doFetch(`${base}${path}`, {
 			method: body === undefined ? "GET" : "POST",
 			credentials: "same-origin",
 			headers: { "content-type": "application/json", ...options.headers?.() },
 			...(body === undefined ? {} : { body: JSON.stringify(body) }),
 			...(signal === undefined ? {} : { signal }),
 		});
-	async function fetchJson<T>(path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+		checkContract(response);
+		return response;
+	};
+	async function fetchJson(path: string, body?: unknown, signal?: AbortSignal): Promise<unknown> {
 		const response = await request(path, body, signal);
 		if (!response.ok) throw await failure(response);
-		// The handler's response for this path; its shape is the shared contract in core.
-		// oxlint-disable-next-line typescript/no-unsafe-type-assertion
-		return (await response.json()) as T;
+		return response.json();
 	}
+	// A plugin's answer is typed by TypedCall from the server's own endpoint, not checked here.
 	const typed = (path: string, body?: unknown, signal?: AbortSignal) =>
 		fetchJson(path, body, signal);
-	/** One of the library's endpoints, its body and answer from the contract. */
-	const core = <P extends keyof CoreContract>(
+	/** One of the library's endpoints, its body from the contract, its answer read by `reader`. */
+	const core = async <P extends keyof CoreContract>(
 		path: P,
 		...args: BodyOf<P> extends undefined ? [] : [body: BodyOf<P>, signal?: AbortSignal]
-	) => fetchJson<CoreContract[P]["answer"]>(path, ...args);
+	) => reader.answer(path, await fetchJson(path, ...args));
 	return {
 		call: typed,
 		meta: () => core("/meta"),
 		getDashboard: (dashboardId) => core("/dashboards/get", { dashboardId }),
-		tiles: (body, signal) => tileLines(request, body, signal),
+		tiles: (body, signal) => tileLines(request, reader, body, signal),
 		controlValues: (body) => core("/dashboards/control-values", body),
 		records: (body) => core("/dashboards/records", body),
 		queryRun: (query, signal) => core("/query/run", { query }, signal),

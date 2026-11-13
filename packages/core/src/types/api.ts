@@ -159,3 +159,11 @@ export type CoreContract = {
 		answer: PublishResponse;
 	};
 };
+
+/**
+ * The fingerprint of `CoreContract`'s answers. The server sends it with every answer
+ * (`dd-contract`), and a client from another release refuses to read one that differs, rather
+ * than reading a shape it does not know. A test recomputes it from the answer schemas, so a
+ * change to an answer fails until this is updated.
+ */
+export const CONTRACT_VERSION = "fb5c49a66ade210d";

@@ -1,5 +1,6 @@
 import {
 	BASE_ERROR_CODES,
+	CONTRACT_VERSION,
 	type DashEndpoint,
 	type DashHook,
 	type DashOptions,
@@ -166,6 +167,12 @@ function routes(rt: Runtime) {
 	return { router, hooks: hooksOf(rt) };
 }
 
+/** Every answer says which contract it keeps, so a client from another release can tell. */
+function stamped(response: Response): Response {
+	response.headers.set("dd-contract", CONTRACT_VERSION);
+	return response;
+}
+
 /**
  * The fetch handler: mount it at `basePath` (default `/api/dashboards`) in any framework
  * that speaks Request and Response.
@@ -175,11 +182,11 @@ export function createHandler(rt: Runtime): (request: Request) => Promise<Respon
 	return async (request) => {
 		const match = findRoute(router, request.method, new URL(request.url).pathname);
 		if (match === undefined)
-			return errorResponse(new HttpError(404, "NOT_FOUND", "There is no such endpoint."));
+			return stamped(errorResponse(new HttpError(404, "NOT_FOUND", "There is no such endpoint.")));
 		try {
-			return await dispatch(rt, hooks, match.data, request);
+			return stamped(await dispatch(rt, hooks, match.data, request));
 		} catch (error) {
-			return errorOf(rt, error, request);
+			return stamped(errorOf(rt, error, request));
 		}
 	};
 }

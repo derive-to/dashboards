@@ -145,6 +145,7 @@ export * from "./store/index";
 export * from "./time/index";
 // Every wire type, and everything the entry function infers.
 export type * from "./types/api";
+export { CONTRACT_VERSION } from "./types/api";
 export type * from "./types/infer";
 export type { CodeDashboard, DashOptions, Handle, SecondaryStorage } from "./types/options";
 export {

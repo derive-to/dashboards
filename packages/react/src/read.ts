@@ -1,0 +1,65 @@
+import { CONTRACT_VERSION, type CoreContract, type TileLine } from "@derive-dashboards/core";
+import { DashboardsError } from "./errors";
+
+/**
+ * Schemas the client checks answers with: `{ answers: answerSchemas, tileLine: tileLineSchema }`
+ * from `@derive-dashboards/core/schema`. Anything with a `parse` that returns the answer or
+ * throws fits, so the client itself never imports a schema library: a host that wants answers
+ * checked pays for it, one that does not pays nothing.
+ */
+export type ClientSchemas = {
+	answers: { [P in keyof CoreContract]: { parse(input: unknown): CoreContract[P]["answer"] } };
+	tileLine: { parse(input: unknown): TileLine };
+};
+
+/** A server from another release: its answers are not read, whatever they hold. */
+export function checkContract(response: Response): void {
+	const sent = response.headers.get("dd-contract");
+	if (sent !== null && sent !== CONTRACT_VERSION)
+		throw new DashboardsError(409, {
+			code: "CONTRACT_MISMATCH",
+			message: `This page and the dashboards server are from different releases (${CONTRACT_VERSION}, ${sent}). Reload the page.`,
+		});
+}
+
+/**
+ * The one place an answer is taken as the contract says without a check: no schemas were
+ * given, and the server's contract fingerprint matched this client's.
+ */
+function trusted<P extends keyof CoreContract | "/dashboards/tiles">(
+	_path: P,
+	json: unknown,
+): P extends keyof CoreContract ? CoreContract[P]["answer"] : TileLine {
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see above: fingerprint-checked
+	return json as P extends keyof CoreContract ? CoreContract[P]["answer"] : TileLine;
+}
+
+/** A schema's refusal, as the client's error: which answer did not match, and where. */
+function checked<T>(what: string, parse: () => T): T {
+	try {
+		return parse();
+	} catch (error) {
+		throw new DashboardsError(502, {
+			code: "CONTRACT_MISMATCH",
+			message: `The server's answer to ${what} is not the shape this page expects: ${error instanceof Error ? error.message : "it did not parse"}`,
+		});
+	}
+}
+
+/** How answers are read: checked by the schemas when the host gave them, else on trust. */
+export function readerOf(schemas: ClientSchemas | undefined) {
+	return {
+		answer<P extends keyof CoreContract>(path: P, json: unknown): CoreContract[P]["answer"] {
+			return schemas === undefined
+				? trusted(path, json)
+				: checked(path, () => schemas.answers[path].parse(json));
+		},
+		line(json: unknown): TileLine {
+			return schemas === undefined
+				? trusted("/dashboards/tiles", json)
+				: checked("/dashboards/tiles", () => schemas.tileLine.parse(json));
+		},
+	};
+}
+
+export type Reader = ReturnType<typeof readerOf>;

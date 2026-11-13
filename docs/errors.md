@@ -131,6 +131,7 @@ Returned to a client by the request handler. Plugins add their own.
 
 | Code | Cause |
 | --- | --- |
+| `CONTRACT_MISMATCH` | This page and the dashboards server are from different releases. Reload the page. |
 | `DRAFT_CLOSED` | The draft was published or discarded. Start a new edit. |
 | `DRAFT_CONFLICT` | The draft changed since this edit was made. Reload the draft and try again. |
 | `DUPLICATE_COMMAND_ID` | A command id was reused with different contents. |

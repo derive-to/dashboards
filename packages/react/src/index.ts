@@ -17,6 +17,7 @@ export { FilterBar } from "./FilterBar";
 export { formatBucket, formatCell, formatInstant, formatTick, plotValue } from "./format";
 export { type CellFormat, ENGLISH, type Messages } from "./messages";
 export { RecordsPanel } from "./Records";
+export type { ClientSchemas } from "./read";
 export {
 	NumberTile,
 	TableTile,

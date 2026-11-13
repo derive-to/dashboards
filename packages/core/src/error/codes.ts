@@ -156,6 +156,8 @@ export const BASE_ERROR_CODES = defineErrorCodes({
 	QUERY_TIMEOUT: "The query ran past its deadline.",
 	RETRYABLE: "The request could not complete. Try again.",
 	INTERNAL: "Something went wrong on the server. Its cause is in the host's logs.",
+	CONTRACT_MISMATCH:
+		"This page and the dashboards server are from different releases. Reload the page.",
 });
 
 export type ModelIssueCode = keyof typeof MODEL_ISSUES;

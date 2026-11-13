@@ -87,6 +87,28 @@ The paths, bodies and answers of the library's endpoints are one type, `CoreCont
 `@derive-dashboards/core`: the server is checked against it, and the React client is written
 from it.
 
+## Answers a client can trust
+
+Every answer carries `dd-contract`, the fingerprint of the contract's answers
+(`CONTRACT_VERSION`). A client from another release refuses an answer that carries a different
+one (`CONTRACT_MISMATCH`, "reload the page") instead of reading a shape it does not know; a
+cross-origin host exposes the header (`Access-Control-Expose-Headers: dd-contract`).
+
+To also check every answer's shape, give the client the schemas:
+
+```ts
+import { answerSchemas, tileLineSchema } from "@derive-dashboards/core/schema";
+
+const client = createDashboardsClient<typeof dashboards>({
+	schemas: { answers: answerSchemas, tileLine: tileLineSchema },
+});
+```
+
+It is off by default, as in better-auth's and tRPC's clients, so the schema library stays out of
+the bundle; with it on, an answer of the wrong shape is refused, naming the endpoint, and
+nothing the client reads is assumed. The server's real answers are tested against the same
+schemas.
+
 ## Plugins and hooks
 
 A plugin's `endpoints` are mounted at their own paths beside these; two endpoints at one method

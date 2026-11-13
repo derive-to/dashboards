@@ -8,6 +8,7 @@ export {
 	SPEC_VERSION,
 	type Upgrade,
 } from "../document/upgrade";
+export { type AnswerSchemas, answerSchemas, tileLineSchema } from "./answers";
 export { type ParsedCommands, parseCommands } from "./commands";
 export { documentSchema, type ParsedDocument, parseDocument } from "./document";
 export { type ParsedQuery, parseWireQuery, wireQuerySchema } from "./query";

@@ -98,3 +98,6 @@ export async function published(title: string, widgets: number) {
 	}
 	return id;
 }
+
+/** The shared handler, for tests that read a raw response. */
+export const handler = (request: Request) => dash.handler(request);
