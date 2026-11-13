@@ -1,4 +1,5 @@
-import { picksSchema, wireQuerySchema } from "@derive-dashboards/core/schema";
+import type { Command } from "@derive-dashboards/core";
+import { commandSchema, picksSchema, wireQuerySchema } from "@derive-dashboards/core/schema";
 import { z } from "zod";
 import { HttpError } from "./http";
 
@@ -6,6 +7,9 @@ import { HttpError } from "./http";
 
 const id = z.string().min(1).max(200);
 const picks = picksSchema;
+
+/** One edit command, typed as the contract's `Command`, which the schema satisfies. */
+const commands: z.ZodType<Command> = commandSchema;
 
 /** A page of rows: where to start and how many. */
 const page = {
@@ -70,8 +74,8 @@ export const bodies = {
 	}),
 	applyDraft: z.strictObject({
 		dashboardId: id,
-		baseRevision: z.int().min(0),
-		commands: z.array(z.unknown()).min(1).max(100).readonly(),
+		expectedRevision: z.int().min(0),
+		commands: z.array(commands).min(1).max(100).readonly(),
 	}),
 	publishDraft: z.strictObject({
 		dashboardId: id,

@@ -18,7 +18,11 @@ describe("retries and reuse", () => {
 	it("acknowledges a batch sent again with the revision it was first sent against", async () => {
 		const id = await published("Retry", 1);
 		const draft = await draftOf(id);
-		const batch = { dashboardId: id, baseRevision: draft.revision, commands: [add("rt-1", "r1")] };
+		const batch = {
+			dashboardId: id,
+			expectedRevision: draft.revision,
+			commands: [add("rt-1", "r1")],
+		};
 		await ask("/dashboards/draft/apply", "admin", batch);
 		const again = await ask("/dashboards/draft/apply", "admin", batch);
 		expect(again.body).toMatchObject({ acknowledged: ["rt-1"], draft: { revision: 1 } });
@@ -29,7 +33,7 @@ describe("retries and reuse", () => {
 		await draftOf(id);
 		await ask("/dashboards/draft/apply", "admin", {
 			dashboardId: id,
-			baseRevision: 0,
+			expectedRevision: 0,
 			commands: [add("ru-1", "ru")],
 		});
 		const reused = await ask("/dashboards/draft/publish", "admin", {
@@ -49,7 +53,7 @@ describe("retries and reuse", () => {
 		const id = await published("Twice", 1);
 		const twice = await ask("/dashboards/draft/apply", "admin", {
 			dashboardId: id,
-			baseRevision: (await draftOf(id)).revision,
+			expectedRevision: (await draftOf(id)).revision,
 			commands: [add("tw", "a"), add("tw", "b")],
 		});
 		expect(codeOf(twice)).toEqual([400, "DUPLICATE_COMMAND_ID"]);
@@ -67,7 +71,7 @@ describe("what an edit may add", () => {
 		const apply = (who: string, member: string) =>
 			ask("/dashboards/draft/apply", who, {
 				dashboardId: id,
-				baseRevision: 0,
+				expectedRevision: 0,
 				commands: [filter(member)],
 			});
 		await draftOf(id);
@@ -81,17 +85,17 @@ describe("what an edit may add", () => {
 		const apply = (command: unknown) =>
 			ask("/dashboards/draft/apply", "admin", {
 				dashboardId: id,
-				baseRevision: 0,
+				expectedRevision: 0,
 				commands: [command],
 			});
 		await draftOf(id);
 		const proto = await apply({ ...add("i-1", "x"), id: "__proto__" });
-		expect(codeOf(proto)).toEqual([400, "EDIT_REFUSED"]);
+		expect(codeOf(proto)).toEqual([400, "BODY_INVALID"]);
 		const noMain = await apply({
 			...add("i-2", "y"),
 			widget: { ...count, queries: { other: count.queries["main"] } },
 		});
-		expect(codeOf(noMain)).toEqual([400, "EDIT_REFUSED"]);
+		expect(codeOf(noMain)).toEqual([400, "BODY_INVALID"]);
 		expect(noMain.body.error?.message).toContain('"main"');
 	});
 });
@@ -121,7 +125,7 @@ describe("plain answers to odd requests", () => {
 		await draftOf(id);
 		await ask("/dashboards/draft/apply", "admin", {
 			dashboardId: id,
-			baseRevision: 0,
+			expectedRevision: 0,
 			commands: [add("od-1", "od")],
 		});
 		const ahead = await ask("/dashboards/draft/publish", "admin", {

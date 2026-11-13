@@ -93,7 +93,7 @@ export async function published(title: string, widgets: number) {
 		// oxlint-disable-next-line no-await-in-loop -- in order
 		await ask("/dashboards/draft/apply", "admin", {
 			dashboardId: id,
-			baseRevision: 0,
+			expectedRevision: 0,
 			commands: [add(`${title}-${n}`, `w${n}`)],
 		});
 		// oxlint-disable-next-line no-await-in-loop -- in order

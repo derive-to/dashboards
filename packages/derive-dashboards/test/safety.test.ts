@@ -39,7 +39,7 @@ async function edit(who: string, id: string, commands: unknown[]) {
 	const draft = (await ask("/dashboards/draft/start", who, { dashboardId: id })).body;
 	return ask("/dashboards/draft/apply", who, {
 		dashboardId: id,
-		baseRevision: draft.revision,
+		expectedRevision: draft.revision,
 		commands,
 	});
 }

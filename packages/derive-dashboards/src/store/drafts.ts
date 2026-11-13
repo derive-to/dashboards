@@ -173,7 +173,7 @@ async function newCommands(
 }
 
 /**
- * Applies a batch of commands to the author's open draft, made against `baseRevision`: all or
+ * Applies a batch of commands to the author's open draft, made against `expectedRevision`: all or
  * nothing, a refused command refuses the batch with its reason. The commands are kept, in
  * order, so a publish on top of someone else's version can replay them.
  */
@@ -183,7 +183,7 @@ export function applyDraft(
 		tenant: Tenant;
 		id: string;
 		author: Author;
-		baseRevision: number;
+		expectedRevision: number;
 		commands: readonly Command[];
 	},
 ): Promise<{ draft: Draft; acknowledged: readonly CommandId[] }> {
@@ -194,7 +194,7 @@ export function applyDraft(
 		// A retry of a batch already applied is acknowledged whatever revision it names: the
 		// client that lost the answer still holds the revision it sent the batch against.
 		if (fresh.length === 0) return { draft: current, acknowledged };
-		expectRevision(row, a.baseRevision);
+		expectRevision(row, a.expectedRevision);
 		const outcome = reduceAll(
 			current.doc,
 			fresh.map((c) => bodyOf(c)),

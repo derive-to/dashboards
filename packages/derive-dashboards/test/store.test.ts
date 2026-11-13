@@ -157,7 +157,9 @@ describe("dashboards from the store", () => {
 			handler: deriveDashboards(options).handler,
 		});
 		expect(response.status).toBe(500);
-		expect(response.body).toMatchObject({ error: { code: "INTERNAL" } });
+		expect(response.body).toMatchObject({
+			error: { code: "INTERNAL", message: expect.stringContaining("Something went wrong") },
+		});
 		expect(onError.mock.calls[0]?.[0]).toEqual(new Error("a host bug"));
 	});
 });

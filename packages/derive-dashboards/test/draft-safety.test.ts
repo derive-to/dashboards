@@ -13,12 +13,12 @@ describe("editing safely when others edit too", () => {
 		const [one, two] = await Promise.all([
 			ask("/dashboards/draft/apply", "admin", {
 				dashboardId: id,
-				baseRevision: 0,
+				expectedRevision: 0,
 				commands: [add("x1", "x")],
 			}),
 			ask("/dashboards/draft/apply", "admin", {
 				dashboardId: id,
-				baseRevision: 0,
+				expectedRevision: 0,
 				commands: [add("y1", "y")],
 			}),
 		]);
@@ -34,12 +34,12 @@ describe("editing safely when others edit too", () => {
 		// Each makes a change; a draft with none publishes nothing.
 		await ask("/dashboards/draft/apply", "admin", {
 			dashboardId: id,
-			baseRevision: 0,
+			expectedRevision: 0,
 			commands: [add("ax", "ax")],
 		});
 		await ask("/dashboards/draft/apply", "narrow", {
 			dashboardId: id,
-			baseRevision: 0,
+			expectedRevision: 0,
 			commands: [add("nx", "nx")],
 		});
 		const published = await Promise.all([
@@ -76,7 +76,7 @@ describe("editing safely when others edit too", () => {
 		await at("/dashboards/draft/discard", "admin", { dashboardId: id, expectedRevision: 0 });
 		const still = await at("/dashboards/draft/apply", "narrow", {
 			dashboardId: id,
-			baseRevision: 0,
+			expectedRevision: 0,
 			commands: [add("n1", "n")],
 		});
 		expect(still.status).toBe(200);
@@ -93,7 +93,7 @@ describe("editing safely when others edit too", () => {
 		};
 		const refused = await ask("/dashboards/draft/apply", "narrow", {
 			dashboardId: id,
-			baseRevision: 0,
+			expectedRevision: 0,
 			commands: [
 				{ ...add("q1", "q"), widget: { ...count, queries: { ...count.queries, side: hidden } } },
 			],

@@ -61,7 +61,7 @@ async function readBody(request: Request): Promise<unknown> {
 	try {
 		return await request.json();
 	} catch {
-		throw new HttpError(400, "QUERY_INVALID", "The body is not JSON.");
+		throw new HttpError(400, "BODY_INVALID", "The body is not JSON. Send a JSON object.");
 	}
 }
 
@@ -82,9 +82,12 @@ async function run(rt: Runtime, hooks: Hooks, endpoint: DashEndpoint, request: R
 	await authorize(rt.options, endpoint, { body: raw, principal, request });
 	const body = endpoint.parse(raw);
 	const ctx = { body, principal, request };
-	await runHooks(hooks.before, endpoint.path, ctx);
+	await runHooks(hooks.before, endpoint.path, { ...ctx, path: endpoint.path });
 	const output = await endpoint.handler(ctx);
-	const answered = endpoint.respond === "ndjson" ? ctx : { ...ctx, result: output };
+	const answered =
+		endpoint.respond === "ndjson"
+			? { ...ctx, path: endpoint.path }
+			: { ...ctx, path: endpoint.path, result: output };
 	await runHooks(hooks.after, endpoint.path, answered);
 	return output;
 }
@@ -138,7 +141,7 @@ function errorOf(rt: Runtime, error: unknown, request: Request): Response {
 	// The default when the host gives no logger: an unexpected error must be seen somewhere.
 	// oxlint-disable-next-line no-console
 	(rt.options.onError ?? console.error)(error, request);
-	return json(500, { error: { code: "INTERNAL", message: BASE_ERROR_CODES.INTERNAL } });
+	return json(500, { error: { code: "INTERNAL", message: BASE_ERROR_CODES.INTERNAL.message } });
 }
 
 /** Each plugin's hooks, in plugin order. */
@@ -168,6 +171,18 @@ function routes(rt: Runtime) {
 	return { router, hooks: hooksOf(rt) };
 }
 
+/**
+ * No endpoint answers this: say the method and path, and where the handler is mounted, since
+ * the usual cause is mounting it somewhere other than `basePath`.
+ */
+function notFound(rt: Runtime, method: string, path: string): HttpError {
+	const base = rt.options.basePath ?? "/api/dashboards";
+	const where = path.startsWith(base)
+		? `No endpoint answers ${method} ${path}.`
+		: `${method} ${path} is outside basePath "${base}". Mount the handler there, or set basePath to where it is mounted.`;
+	return new HttpError(404, "NOT_FOUND", where);
+}
+
 /** Every answer says which contract it keeps, so a client from another release can tell. */
 function stamped(response: Response): Response {
 	response.headers.set("dd-contract", CONTRACT_VERSION);
@@ -181,9 +196,9 @@ function stamped(response: Response): Response {
 export function createHandler(rt: Runtime): (request: Request) => Promise<Response> {
 	const { router, hooks } = routes(rt);
 	return async (request) => {
-		const match = findRoute(router, request.method, new URL(request.url).pathname);
-		if (match === undefined)
-			return stamped(errorResponse(new HttpError(404, "NOT_FOUND", "There is no such endpoint.")));
+		const { pathname } = new URL(request.url);
+		const match = findRoute(router, request.method, pathname);
+		if (match === undefined) return stamped(errorResponse(notFound(rt, request.method, pathname)));
 		try {
 			return stamped(await dispatch(rt, hooks, match.data, request));
 		} catch (error) {

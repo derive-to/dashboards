@@ -34,7 +34,7 @@ describe("a restore", () => {
 		await ask("/dashboards/draft/start", "admin", { dashboardId: id });
 		await ask("/dashboards/draft/apply", "admin", {
 			dashboardId: id,
-			baseRevision: 0,
+			expectedRevision: 0,
 			commands: [statusWidget, lock],
 		});
 		await ask("/dashboards/draft/publish", "admin", {
@@ -53,7 +53,7 @@ describe("a restore", () => {
 		await ask("/dashboards/draft/start", "admin", { dashboardId: id });
 		await ask("/dashboards/draft/apply", "admin", {
 			dashboardId: id,
-			baseRevision: 0,
+			expectedRevision: 0,
 			commands: [{ commandId: "g-rm", type: "widget.remove", id: "s" }],
 		});
 		await ask("/dashboards/draft/publish", "admin", {

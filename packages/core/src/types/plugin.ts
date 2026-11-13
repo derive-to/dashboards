@@ -57,7 +57,11 @@ export function createDashEndpoint<
  * gave (`result`), so a host can act on what happened: log who published which version, tell
  * a channel an agent changed a dashboard. A streamed answer (`ndjson`) has no `result`.
  */
-export type HookContext = EndpointContext<unknown> & { result?: unknown };
+export type HookContext = EndpointContext<unknown> & {
+	/** The endpoint's path, as the plugin and core declare it: "/dashboards/draft/publish". */
+	path: string;
+	result?: unknown;
+};
 
 export type DashHook = {
 	matcher: (path: string) => boolean;

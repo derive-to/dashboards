@@ -15,7 +15,7 @@ describe("agents", () => {
 		expect(draft.authorId).toBe("research-bot");
 		await ask("/dashboards/draft/apply", "agent", {
 			dashboardId: id,
-			baseRevision: 0,
+			expectedRevision: 0,
 			commands: [add("g-a", "added")],
 		});
 		const done = await ask("/dashboards/draft/publish", "agent", {
@@ -47,7 +47,7 @@ describe("agents", () => {
 		await ask("/dashboards/draft/start", "agent", { dashboardId: id });
 		await ask("/dashboards/draft/apply", "agent", {
 			dashboardId: id,
-			baseRevision: 0,
+			expectedRevision: 0,
 			commands: [add("tp-1", "forAda")],
 		});
 		const other = (await ask("/dashboards/draft/start", "agentForNarrow", { dashboardId: id }))

@@ -12,5 +12,5 @@ export { type AnswerSchemas, answerSchemas, tileLineSchema } from "./answers";
 export { commandSchema, type ParsedCommands, parseCommands } from "./commands";
 export { documentSchema, type ParsedDocument, parseDocument } from "./document";
 export { type ParsedQuery, parseWireQuery, wireQuerySchema } from "./query";
-export { type JsonSchema, toolSchemas } from "./tools";
+export { type JsonSchema, jsonSchema, toolSchemas } from "./tools";
 export { decodeView, picksSchema } from "./view";

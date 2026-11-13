@@ -14,8 +14,47 @@ export type JsonSchema = Record<string, unknown>;
  * which still checks it and says why.
  */
 export function toolSchemas(): { command: JsonSchema; query: JsonSchema; picks: JsonSchema } {
-	const json = (schema: z.ZodType): JsonSchema => ({
-		...z.toJSONSchema(schema, { unrepresentable: "any", io: "input" }),
+	return {
+		command: described(jsonSchema(commandSchema)),
+		query: jsonSchema(wireQuerySchema),
+		picks: jsonSchema(picksSchema),
+	};
+}
+
+/** A Zod schema as JSON Schema, as an agent sends it (the input side). */
+export function jsonSchema(schema: z.ZodType): JsonSchema {
+	return { ...z.toJSONSchema(schema, { unrepresentable: "any", io: "input" }) };
+}
+
+/** What each command does, for the model reading the tool definition. */
+const COMMAND_HELP: Record<string, string> = {
+	"meta.set": "Rename the dashboard or change its description.",
+	"widget.add":
+		'Add a widget to a tab at a place (x, y, w, h on a 12-column grid). It needs a query named "main".',
+	"widget.remove": "Remove a widget from the dashboard.",
+	"widget.setQuery": "Replace one of a widget's named queries.",
+	"widget.update": "Change a widget's title, chart kind or display options.",
+	"widget.move":
+		"Move or resize a widget, on its tab or onto another; what it lands on moves down.",
+	"tab.add": "Add an empty tab, at a position (the end by default).",
+	"tab.update": "Rename a tab.",
+	"tab.move": "Move a tab to a position, counting from 0.",
+	"tab.remove": "Remove a tab and the widgets on it. The last tab cannot be removed.",
+	"control.add": "Add a filter control viewers set, on a field of the model.",
+	"control.remove": "Remove a filter control.",
+	"lock.set": "Add or replace a lock entry: a filter every viewer gets. Needs manage.",
+	"lock.remove": "Remove a lock entry. Needs manage.",
+};
+
+/** The command schema with each kind described, found by its `type` constant. */
+function described(schema: JsonSchema): JsonSchema {
+	const kinds = schema["oneOf"] ?? schema["anyOf"];
+	if (!Array.isArray(kinds)) return schema;
+	const withHelp = kinds.map((kind: unknown) => {
+		if (typeof kind !== "object" || kind === null) return kind;
+		const type = JSON.stringify(kind).match(/"type":\{"type":"string","const":"([^"]+)"\}/u)?.[1];
+		const help = type === undefined ? undefined : COMMAND_HELP[type];
+		return help === undefined ? kind : { ...kind, description: help };
 	});
-	return { command: json(commandSchema), query: json(wireQuerySchema), picks: json(picksSchema) };
+	return { ...schema, ...("oneOf" in schema ? { oneOf: withHelp } : { anyOf: withHelp }) };
 }

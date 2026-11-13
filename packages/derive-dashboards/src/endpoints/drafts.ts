@@ -1,5 +1,4 @@
 import { createDashEndpoint, type Doc, emptyDoc } from "@derive-dashboards/core";
-import { parseCommands } from "@derive-dashboards/core/schema";
 import { bodies, parseWith } from "../body";
 import { checkCommands, checkDocument, versionDoc } from "../checks";
 import { editorOf, rowId, storeFor, targetOf } from "../editing";
@@ -71,17 +70,7 @@ function applyEndpoint(rt: Runtime) {
 		parse: (input) => parseWith(bodies.applyDraft, input),
 		handler: async ({ body, principal, request }) => {
 			const user = userOf(principal);
-			const parsed = parseCommands(body.commands);
-			if (!parsed.ok) {
-				const why = parsed.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
-				throw new HttpError(
-					400,
-					"EDIT_REFUSED",
-					`An edit is not well formed: ${why}`,
-					parsed.issues,
-				);
-			}
-			const ids = parsed.commands.map((c) => c.commandId);
+			const ids = body.commands.map((c) => c.commandId);
 			const repeated = ids.find((cid, i) => ids.indexOf(cid) !== i);
 			if (repeated !== undefined)
 				throw new HttpError(
@@ -90,12 +79,12 @@ function applyEndpoint(rt: Runtime) {
 					`The command id "${repeated}" is used twice in one batch; give each command its own.`,
 				);
 			const resource = await dashboardResource(rt.options, request, user, body.dashboardId);
-			await checkCommands(rt, user.viewer, resource, parsed.commands);
+			await checkCommands(rt, user.viewer, resource, body.commands);
 			return storeFor(rt, request).applyDraft({
 				...editorOf(user),
 				id: await rowId(rt, request, user, body.dashboardId),
-				baseRevision: body.baseRevision,
-				commands: parsed.commands,
+				expectedRevision: body.expectedRevision,
+				commands: body.commands,
 			});
 		},
 	});

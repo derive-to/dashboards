@@ -9,7 +9,7 @@ describe("editing a dashboard as a draft", () => {
 		expect(start.body).toMatchObject({ revision: 0, baseVersion: 0, generation: 1 });
 		const applied = await ask("/dashboards/draft/apply", "admin", {
 			dashboardId: "default:tasks",
-			baseRevision: 0,
+			expectedRevision: 0,
 			commands: [add("c1", "total")],
 		});
 		expect(applied.body.draft?.doc.widgets).toHaveProperty("total");
@@ -43,12 +43,12 @@ describe("editing a dashboard as a draft", () => {
 		await ask("/dashboards/draft/start", "narrow", { dashboardId: id });
 		await ask("/dashboards/draft/apply", "admin", {
 			dashboardId: id,
-			baseRevision: 0,
+			expectedRevision: 0,
 			commands: [add("a1", "a")],
 		});
 		await ask("/dashboards/draft/apply", "narrow", {
 			dashboardId: id,
-			baseRevision: 0,
+			expectedRevision: 0,
 			commands: [add("b1", "b")],
 		});
 		expect(
@@ -75,12 +75,12 @@ describe("editing a dashboard as a draft", () => {
 		await ask("/dashboards/draft/start", "narrow", { dashboardId: id });
 		await ask("/dashboards/draft/apply", "admin", {
 			dashboardId: id,
-			baseRevision: 0,
+			expectedRevision: 0,
 			commands: [{ commandId: "r1", type: "widget.remove", id: "a" }],
 		});
 		await ask("/dashboards/draft/apply", "narrow", {
 			dashboardId: id,
-			baseRevision: 0,
+			expectedRevision: 0,
 			commands: [{ commandId: "u1", type: "widget.update", id: "a", title: "Renamed" }],
 		});
 		await ask("/dashboards/draft/publish", "admin", {
@@ -101,19 +101,19 @@ describe("editing a dashboard as a draft", () => {
 	it("applies a retried command once, refuses a reused id, and returns the same version for a retried publish", async () => {
 		const made = await ask("/dashboards/new", "admin", { title: "Weekly" });
 		const id = idOf(made.body);
-		const once = { dashboardId: id, baseRevision: 0, commands: [add("k1", "k")] };
+		const once = { dashboardId: id, expectedRevision: 0, commands: [add("k1", "k")] };
 		expect((await ask("/dashboards/draft/apply", "admin", once)).body.draft?.revision).toBe(1);
-		const again = await ask("/dashboards/draft/apply", "admin", { ...once, baseRevision: 1 });
+		const again = await ask("/dashboards/draft/apply", "admin", { ...once, expectedRevision: 1 });
 		expect(again.body).toMatchObject({ acknowledged: ["k1"], draft: { revision: 1 } });
 		const reused = await ask("/dashboards/draft/apply", "admin", {
 			dashboardId: id,
-			baseRevision: 1,
+			expectedRevision: 1,
 			commands: [add("k1", "other")],
 		});
 		expect(reused.body.error?.code).toBe("DUPLICATE_COMMAND_ID");
 		const stale = await ask("/dashboards/draft/apply", "admin", {
 			dashboardId: id,
-			baseRevision: 0,
+			expectedRevision: 0,
 			commands: [add("k2", "z")],
 		});
 		expect(stale.body.error?.code).toBe("DRAFT_CONFLICT");
@@ -144,22 +144,22 @@ describe("editing a dashboard as a draft", () => {
 		};
 		const hidden = await ask("/dashboards/draft/apply", "narrow", {
 			dashboardId: id,
-			baseRevision: 0,
+			expectedRevision: 0,
 			commands: [{ ...add("h1", "h"), widget: byStatus }],
 		});
 		expect([hidden.status, hidden.body.error?.code]).toEqual([403, "FORBIDDEN"]);
 		const lock = await ask("/dashboards/draft/apply", "narrow", {
 			dashboardId: id,
-			baseRevision: 0,
+			expectedRevision: 0,
 			commands: [{ commandId: "l1", type: "lock.remove", id: "x" }],
 		});
 		expect([lock.status, lock.body.error?.code]).toEqual([403, "FORBIDDEN"]);
 		const odd = await ask("/dashboards/draft/apply", "narrow", {
 			dashboardId: id,
-			baseRevision: 0,
+			expectedRevision: 0,
 			commands: [{ commandId: "o1", type: "widget.explode" }],
 		});
-		expect([odd.status, odd.body.error?.code]).toEqual([400, "EDIT_REFUSED"]);
+		expect([odd.status, odd.body.error?.code]).toEqual([400, "BODY_INVALID"]);
 		const draftTile = await ask("/dashboards/tile", "member", {
 			dashboardId: id,
 			widgetId: "byStatus",

@@ -21,7 +21,7 @@ describe("an agent, through the API alone", () => {
 			(
 				await ask("/dashboards/draft/apply", "agent", {
 					dashboardId: id,
-					baseRevision: revision,
+					expectedRevision: revision,
 					commands,
 				})
 			).body.draft;

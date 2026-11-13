@@ -90,7 +90,11 @@ function useSteps(
 		const base = draft.current();
 		if (base === undefined) return;
 		const commands = bodies.map((body) => ({ ...body, commandId: crypto.randomUUID() }));
-		const applied = await client.applyDraft({ dashboardId, baseRevision: base.revision, commands });
+		const applied = await client.applyDraft({
+			dashboardId,
+			expectedRevision: base.revision,
+			commands,
+		});
 		draft.set(applied.draft);
 	};
 	return {

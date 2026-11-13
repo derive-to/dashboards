@@ -44,7 +44,7 @@ describe("the server's answers, at run time", () => {
 		await fits("/dashboards/draft/start", "admin", tasks);
 		await fits("/dashboards/draft/apply", "admin", {
 			...tasks,
-			baseRevision: 0,
+			expectedRevision: 0,
 			commands: [add("fit-1", "fit")],
 		});
 		await fits("/dashboards/draft/publish", "admin", {

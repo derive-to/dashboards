@@ -20,7 +20,7 @@ describe("undo", () => {
 		await ask("/dashboards/draft/start", "admin", { dashboardId: id });
 		const one = await ask("/dashboards/draft/apply", "admin", {
 			dashboardId: id,
-			baseRevision: 0,
+			expectedRevision: 0,
 			commands: [add("u-a", "ua")],
 		});
 		expect(one.body.draft).toMatchObject({ steps: 1 });
@@ -29,7 +29,7 @@ describe("undo", () => {
 		]);
 		await ask("/dashboards/draft/apply", "admin", {
 			dashboardId: id,
-			baseRevision: 1,
+			expectedRevision: 1,
 			commands: [rename("u-r", "w1", "Renamed"), rename("u-r2", "ua", "Also")],
 		});
 		const back = await ask("/dashboards/draft/undo", "admin", {
@@ -63,12 +63,12 @@ describe("review before publish", () => {
 		await ask("/dashboards/draft/start", "narrow", { dashboardId: id });
 		await ask("/dashboards/draft/apply", "narrow", {
 			dashboardId: id,
-			baseRevision: 0,
+			expectedRevision: 0,
 			commands: [add("m-n", "mine")],
 		});
 		await ask("/dashboards/draft/apply", "admin", {
 			dashboardId: id,
-			baseRevision: 0,
+			expectedRevision: 0,
 			commands: [add("m-a", "theirs")],
 		});
 		await ask("/dashboards/draft/publish", "admin", {
@@ -108,7 +108,7 @@ describe("review before publish", () => {
 		await ask("/dashboards/draft/start", "narrow", { dashboardId: id });
 		await ask("/dashboards/draft/apply", "narrow", {
 			dashboardId: id,
-			baseRevision: 0,
+			expectedRevision: 0,
 			commands: [add("h-n", "n")],
 		});
 		const reviewed = await ask("/dashboards/draft/preview", "narrow", { dashboardId: id });
@@ -116,7 +116,7 @@ describe("review before publish", () => {
 		await ask("/dashboards/draft/start", "admin", { dashboardId: id });
 		await ask("/dashboards/draft/apply", "admin", {
 			dashboardId: id,
-			baseRevision: 0,
+			expectedRevision: 0,
 			commands: [add("h-a", "a")],
 		});
 		await ask("/dashboards/draft/publish", "admin", {
@@ -144,7 +144,7 @@ describe("review before publish", () => {
 			const draft = (await ask("/dashboards/draft/start", who, { dashboardId: id })).body;
 			return ask("/dashboards/draft/apply", who, {
 				dashboardId: id,
-				baseRevision: draft.revision,
+				expectedRevision: draft.revision,
 				commands,
 			});
 		};
@@ -187,7 +187,7 @@ describe("review before publish", () => {
 		expect(back.body.draft?.changes).toEqual([]);
 		await ask("/dashboards/draft/apply", "narrow", {
 			dashboardId: id,
-			baseRevision: 3,
+			expectedRevision: 3,
 			commands: [rename("d-r2", "w1", "Kept")],
 		});
 		const dropped = await ask("/dashboards/draft/rebase", "narrow", {
