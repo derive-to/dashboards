@@ -1,4 +1,4 @@
-import { canonical, type Doc, type Picks, type Tab } from "@derive-dashboards/core";
+import { canonical, type Doc, type Picks, type Tab, tileInputs } from "@derive-dashboards/core";
 
 /**
  * Which document the tiles run against: the viewer's draft, what publishing it would make, or
@@ -8,11 +8,10 @@ import { canonical, type Doc, type Picks, type Tab } from "@derive-dashboards/co
 export type TileSource = { draft: true } | { merged: true } | { at: number } | undefined;
 
 /**
- * What a tile's answer depends on, as one key per widget on the tab: the widget's queries, and
- * for every tile the picks, the source, and the document's scope, lock (in the scope), filter
- * controls and plugin slices. A title, a display, a place or another widget is not in it, so a
- * rename, a move, a resize, or an edit to another tile keeps the answer it has.
- * This is the one place that rule lives.
+ * What a tile's answer depends on, as one key per widget on the tab: core's `tileInputs` (what
+ * composing the tile reads), the picks, the source, and the plugin slices a host's hooks may
+ * read. A title, a place or another widget is not in it, so a rename, a move, a resize, or an
+ * edit to another tile keeps the answer it has.
  */
 export function tileKeys(a: {
 	dashboardId: string;
@@ -25,14 +24,12 @@ export function tileKeys(a: {
 		dashboard: a.dashboardId,
 		picks: a.picks,
 		source: a.source ?? null,
-		scope: a.doc.scope,
-		controls: a.doc.controls,
 		ext: a.doc.ext ?? null,
 	});
 	return new Map(
 		a.tab.layout.map((item) => {
-			const queries = canonical(a.doc.widgets[item.widget]?.queries ?? null);
-			return [item.widget, `${item.widget}\n${queries}\n${shared}`];
+			const inputs = canonical(tileInputs(a.doc, item.widget));
+			return [item.widget, `${item.widget}\n${inputs}\n${shared}`];
 		}),
 	);
 }

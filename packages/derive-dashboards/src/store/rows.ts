@@ -1,5 +1,6 @@
 import {
 	type Author,
+	canonical,
 	type DashAdapter,
 	type Doc,
 	type Draft,
@@ -8,6 +9,7 @@ import {
 	type Tenant,
 } from "@derive-dashboards/core";
 import { loadDocument } from "@derive-dashboards/core/schema";
+import { sha256 } from "../cache";
 import { HttpError } from "../http";
 import { sameTenant, tenantHash } from "./tenant";
 
@@ -63,10 +65,14 @@ export async function headDoc(db: DashAdapter, row: Row): Promise<{ version: num
 }
 
 /** A new dashboard row, unpublished: it serves nothing until its first publish. */
+/** A document's hash, by its canonical JSON. */
+export const docDigest = (doc: Doc) => sha256(canonical(doc));
+
 export async function insertDashboard(
 	db: DashAdapter,
 	a: { tenant: Tenant; author: Author; doc: Doc; key?: string; requestId?: string },
 ): Promise<Row> {
+	const digest = a.requestId === undefined ? null : await docDigest(a.doc);
 	const at = now();
 	const data: Row = {
 		id: crypto.randomUUID(),
@@ -80,6 +86,7 @@ export async function insertDashboard(
 		current_version: null,
 		default_of: a.key ?? null,
 		request_id: a.requestId ?? null,
+		request_digest: digest,
 		archived_at: null,
 		created_at: at,
 		updated_at: at,

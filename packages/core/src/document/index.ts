@@ -22,6 +22,7 @@ export {
 	type Command,
 	type CommandBody,
 	type CommandId,
+	type Display,
 	type Doc,
 	emptyDoc,
 	type LayoutItem,

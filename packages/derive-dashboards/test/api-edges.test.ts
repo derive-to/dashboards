@@ -49,6 +49,20 @@ describe("retries and reuse", () => {
 		expect(codeOf(other)).toEqual([409, "REQUEST_REUSED"]);
 	});
 
+	it("tells a retry from another dashboard by its whole document, not its title", async () => {
+		const id = await published("Source", 1);
+		const blank = { title: "Same", requestId: "nr-2" };
+		const first = await ask("/dashboards/new", "admin", blank);
+		const retry = await ask("/dashboards/new", "admin", blank);
+		expect(first.body.dashboardId).toEqual(expect.any(String));
+		expect(retry.body.dashboardId).toBe(first.body.dashboardId);
+		const copy = await ask("/dashboards/new", "admin", {
+			...blank,
+			from: { dashboardId: id, version: 1 },
+		});
+		expect(codeOf(copy)).toEqual([409, "REQUEST_REUSED"]);
+	});
+
 	it("refuses one command id used twice in a batch as the client's mistake, not a busy server", async () => {
 		const id = await published("Twice", 1);
 		const twice = await ask("/dashboards/draft/apply", "admin", {

@@ -17,8 +17,15 @@ export type Widget = {
 	title: string;
 	/** Named stored queries. The one a tile runs by default is "main". */
 	queries: Record<string, StoredQuery>;
-	display?: Record<string, unknown>;
+	display?: Display;
 };
+
+/**
+ * How a widget is drawn: the renderer's own options, plus the one option that changes its
+ * answer, `keepDateRange` (the widget keeps its query's range over the viewer's and the
+ * dashboard's).
+ */
+export type Display = { keepDateRange?: boolean } & Record<string, unknown>;
 
 export type Scope = {
 	/** A filter per source that every widget reading that source takes. */
@@ -59,7 +66,7 @@ export type CommandBody =
 			id: WidgetId;
 			title?: string;
 			kind?: string;
-			display?: Record<string, unknown>;
+			display?: Display;
 	  }
 	/** A widget's place and size on its tab; others it would overlap move down. */
 	| { type: "widget.move"; id: WidgetId; tab: TabId; at: Omit<LayoutItem, "widget"> }

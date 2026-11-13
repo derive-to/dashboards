@@ -12,10 +12,9 @@ import {
 	viaJoins,
 	type WireQuery,
 } from "@derive-dashboards/core";
+import { ENGINE_VERSION } from "@derive-dashboards/core/engine";
 import type { Answered } from "./execute";
 
-/** Bumped when a change to the engine can change an answer, so old entries are never read. */
-const ENGINE_VERSION = 1;
 const MEMORY_ENTRIES = 1000;
 
 /** The process's own storage when the host gives none: a bounded map, oldest entry out first. */

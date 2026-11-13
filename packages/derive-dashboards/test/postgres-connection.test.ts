@@ -72,6 +72,25 @@ describe("postgresConnection", () => {
 		await db.close();
 	});
 
+	it("answers QUERY_TIMEOUT at the deadline without a transaction, however long the statement runs", async () => {
+		const never = postgresConnection({ run: () => new Promise<never>(() => {}) });
+		const started = Date.now();
+		await expect(
+			never.session(options(Date.now() + 50), (s) => s.run(statement)),
+		).rejects.toMatchObject({ status: 504, code: "QUERY_TIMEOUT" });
+		expect(Date.now() - started).toBeLessThan(1000);
+	});
+
+	it("stops waiting on a statement when the request is aborted", async () => {
+		const abort = new AbortController();
+		const never = postgresConnection({ run: () => new Promise<never>(() => {}) });
+		const waiting = never.session(options(Date.now() + 60_000, abort.signal), (s) =>
+			s.run(statement),
+		);
+		abort.abort(new Error("gone"));
+		await expect(waiting).rejects.toThrow("gone");
+	});
+
 	it("refuses a statement past the deadline, and maps Postgres's cancel to the same code", async () => {
 		const late = postgresConnection({ run: () => Promise.resolve([]) });
 		await expect(

@@ -1,4 +1,5 @@
 import type { Primitive } from "../types/primitives";
+import { aliasPart } from "./alias";
 import type { WireFilter } from "./filter";
 import type { Cell, WireQuery } from "./types";
 
@@ -133,9 +134,9 @@ function renumber(
 	removed: number,
 ): NonNullable<WireQuery["order"]> {
 	return order.map((entry) => {
-		if (!entry.by.startsWith("d")) return entry;
-		const n = Number(entry.by.slice(1));
-		return n > removed + 1 ? { ...entry, by: `d${n - 1}` as const } : entry;
+		const { kind, index } = aliasPart(entry.by);
+		if (kind !== "dimension") return entry;
+		return index > removed ? { ...entry, by: `d${index}` as const } : entry;
 	});
 }
 

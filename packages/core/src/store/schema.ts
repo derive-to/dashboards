@@ -48,6 +48,8 @@ export const TABLES = {
 			default_of: optionalText,
 			/** The client's id for the request that made a new dashboard, so a retry makes it once. */
 			request_id: optionalText,
+			/** A hash of the document that request made, so the same id sent for another is refused. */
+			request_digest: optionalText,
 			archived_at: { type: "timestamp", nullable: true },
 			created_at: at,
 			updated_at: at,

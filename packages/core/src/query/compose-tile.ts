@@ -76,7 +76,7 @@ function rangeFor(
 ): DateRange | undefined {
 	const order = policy.datePrecedence ?? DEFAULT_COMPOSITION_POLICY.datePrecedence;
 	const candidates = {
-		widget_keep: widget.display?.["keepDateRange"] === true ? null : undefined,
+		widget_keep: widget.display?.keepDateRange === true ? null : undefined,
 		viewer: picked.range,
 		scope: doc.scope.dateRange,
 		query: null,
@@ -126,6 +126,23 @@ function tileOf(
 	const stored =
 		widget.queries[queryName] ?? refuse("TILE_UNKNOWN", `The widget has no query "${queryName}".`);
 	return { widget, stored };
+}
+
+/**
+ * Everything composing a widget's tiles reads from the document: its queries, whether it keeps
+ * its own date range, and the dashboard's scope (its filters, range and lock) and controls.
+ * Two documents that agree here compose the same tiles for the same picks, so a client can key
+ * a tile's answer by this and skip asking again when only a title, a place or another widget
+ * changed.
+ */
+export function tileInputs(doc: Doc, widgetId: string) {
+	const widget = doc.widgets[widgetId];
+	return {
+		queries: widget?.queries ?? null,
+		keepDateRange: widget?.display?.keepDateRange === true,
+		scope: doc.scope,
+		controls: doc.controls,
+	};
 }
 
 /** A dashboard's lock as it runs: each entry with its filter's editing ids removed. */

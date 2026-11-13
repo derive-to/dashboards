@@ -8,3 +8,4 @@ export { FOLD_FUNCTION, foldFunctionSql, postgres } from "./postgres";
 export { type RecordPage, runRecords } from "./records";
 export type { Answer, EngineInput, Ran } from "./run";
 export { runQuery } from "./segmented";
+export { ENGINE_VERSION } from "./version";

@@ -124,11 +124,14 @@ const gridUnit = z.number().int().min(0).max(10_000);
 /** A widget's place on its tab, in grid units. */
 export const placeSchema = z.strictObject({ x: gridUnit, y: gridUnit, w: gridUnit, h: gridUnit });
 
+/** A renderer's options, with the one that changes the answer typed. */
+export const displaySchema = z.looseObject({ keepDateRange: z.boolean().exactOptional() });
+
 export const widgetSchema = z.looseObject({
 	kind: name,
 	title: z.string(),
 	queries: z.record(name, storedQuery),
-	display: z.record(z.string(), z.unknown()).exactOptional(),
+	display: displaySchema.exactOptional(),
 });
 
 export const lockEntrySchema = z.looseObject({

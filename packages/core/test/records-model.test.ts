@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 import { type Model, validateModel } from "../src/index";
 
 /** The rows behind a tile are shown to everyone who sees the tile, so a records column never hides. */
-const model = (dimension: Record<string, unknown>) =>
+const OWNER_SHOWN = { columns: ["owner"], order: [] };
+const model = (
+	dimension: Record<string, unknown>,
+	records: Record<string, unknown> = OWNER_SHOWN,
+) =>
 	({
 		version: 1,
 		tenant: { keys: ["org"] },
@@ -16,8 +20,9 @@ const model = (dimension: Record<string, unknown>) =>
 				measures: { count: { kind: "count", merge: "sum" } },
 				dimensions: {
 					owner: { kind: "string", column: "owner", collation: "binary", ...dimension },
+					status: { kind: "string", column: "status", collation: "binary" },
 				},
-				records: { columns: ["owner"], order: [] },
+				records,
 			},
 		},
 	}) as unknown as Model;
@@ -28,6 +33,16 @@ describe("a records column", () => {
 		["hidden", { hidden: true }],
 	])("is never %s", (_what, flag) => {
 		expect(validateModel(model(flag)).map((i) => i.code)).toEqual(["RECORD_COLUMN_SENSITIVE"]);
+	});
+
+	it.each([
+		["sensitive", { sensitive: true }],
+		["hidden", { hidden: true }],
+	])("never orders the records when %s, as the order would show its ranking", (_what, flag) => {
+		const byOwner = { columns: ["status"], order: [["owner", "desc"]] };
+		expect(validateModel(model(flag, byOwner)).map((i) => i.code)).toEqual([
+			"RECORD_COLUMN_SENSITIVE",
+		]);
 	});
 
 	it("is any other dimension", () => {

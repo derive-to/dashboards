@@ -1,3 +1,4 @@
+import { aliasPart } from "./alias";
 import { stripIds } from "./filter";
 import type {
 	CalcAlias,
@@ -38,6 +39,12 @@ function isValueAlias(alias: Alias | undefined): alias is MeasureAlias | CalcAli
 	return alias !== undefined && !alias.startsWith("d");
 }
 
+/** A calc that comes after the one reading it, which a formula cannot read. */
+function laterCalc(alias: Alias, calcIndex: number): boolean {
+	const { kind, index } = aliasPart(alias);
+	return kind === "calc" && index + 1 > calcIndex;
+}
+
 /** Aliases in stored order: m1.. for measures, d1.. for dimensions, c1.. for calcs. */
 function assignAliases(stored: StoredQuery): Aliases {
 	const pairs: (readonly [EntryId, Alias])[] = [
@@ -72,8 +79,8 @@ function rewriteFormula(
 		};
 	}
 	const alias = aliases.get(node.ref);
-	const later = alias?.startsWith("c") === true && Number(alias.slice(1)) > calcIndex;
-	if (!isValueAlias(alias) || later) throw new QueryReferenceError(node.ref, where);
+	if (!isValueAlias(alias) || laterCalc(alias, calcIndex))
+		throw new QueryReferenceError(node.ref, where);
 	return node.of === undefined ? { ref: alias } : { ref: alias, of: node.of };
 }
 

@@ -1,3 +1,4 @@
+import { aliasPart } from "../query/alias";
 import type { Cell, WireQuery } from "../query/types";
 import type { Group, Key } from "../result/order";
 import { canonical } from "../value/canonical";
@@ -23,10 +24,10 @@ const DESC = keyword("DESC NULLS LAST");
 type Entry = NonNullable<WireQuery["order"]>[number];
 
 function entryOrder(pass: Pass, entry: Entry): Fragment | undefined {
-	const index = Number(entry.by.slice(1)) - 1;
+	const { kind, index } = aliasPart(entry.by);
 	const dir = entry.dir === "asc" ? ASC : DESC;
-	if (entry.by.startsWith("d")) return sql`${keyword(String(index + 1))} ${dir}`;
-	const order = entry.by.startsWith("m") ? pass.p.measures[index]?.order : undefined;
+	if (kind === "dimension") return sql`${keyword(String(index + 1))} ${dir}`;
+	const order = kind === "measure" ? pass.p.measures[index]?.order : undefined;
 	return order === undefined ? undefined : sql`${order} ${dir}`;
 }
 

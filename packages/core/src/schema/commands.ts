@@ -3,6 +3,7 @@ import type { Command, CommandBody } from "../document/types";
 import type { Issue } from "../types/primitives";
 import {
 	controlSchema,
+	displaySchema,
 	lockEntrySchema,
 	nameSchema,
 	placeSchema,
@@ -57,7 +58,7 @@ export const commandSchema = z.discriminatedUnion("type", [
 		id: nameSchema,
 		title: z.string().max(500).exactOptional(),
 		kind: nameSchema.exactOptional(),
-		display: z.record(z.string(), z.unknown()).exactOptional(),
+		display: displaySchema.exactOptional(),
 	}),
 	z.strictObject({
 		commandId,

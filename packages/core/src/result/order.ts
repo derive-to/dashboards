@@ -1,3 +1,4 @@
+import { aliasPart } from "../query/alias";
 import type { Cell, WireQuery } from "../query/types";
 import type { Primitive } from "../types/primitives";
 import { compareValues } from "../value/compare";
@@ -35,13 +36,13 @@ function compareEntry(
 	b: Row,
 	layout: { keyOffset: number; measures: number },
 ): number {
-	const index = Number(entry.by.slice(1)) - 1;
+	const { kind, index } = aliasPart(entry.by);
 	const direction = entry.dir === "asc" ? 1 : -1;
-	if (entry.by.startsWith("d")) {
+	if (kind === "dimension") {
 		const [x, y] = [a.key[layout.keyOffset + index], b.key[layout.keyOffset + index]];
 		return nullsLast(x, y) ?? direction * compareKeys([x ?? null], [y ?? null]);
 	}
-	const at = entry.by.startsWith("m") ? index : layout.measures + index;
+	const at = kind === "measure" ? index : layout.measures + index;
 	const [x, y] = [a.value[at] ?? null, b.value[at] ?? null];
 	return nullsLast(x, y) ?? direction * compareCells(x, y);
 }

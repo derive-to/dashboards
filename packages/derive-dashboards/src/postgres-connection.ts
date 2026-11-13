@@ -12,7 +12,11 @@ export type RunSql = (
 export type PostgresConnectionOptions = {
 	/** Defaults to "main". */
 	id?: string;
-	/** Runs a statement on any connection. */
+	/**
+	 * Runs a statement on any connection. Without `transaction`, a statement past the request's
+	 * deadline is answered with QUERY_TIMEOUT on time, but keeps running in the database until
+	 * it ends: only `transaction` sets a statement timeout that stops it there.
+	 */
 	run: RunSql;
 	/**
 	 * Runs `fn` inside one transaction on one connection. With it, every statement of a request
@@ -50,18 +54,46 @@ function timedOut(error: unknown): boolean {
 	);
 }
 
-/** Each statement checks the request is still wanted and inside its deadline before it runs. */
+const pastDeadline = () => new HttpError(504, "QUERY_TIMEOUT", "The query ran past its deadline.");
+
+/** A statement's rows, or QUERY_TIMEOUT at the deadline and the abort's reason on abort. */
+async function bounded<T>(work: Promise<T>, options: RunOptions): Promise<T> {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	let onAbort: (() => void) | undefined;
+	const stop = new Promise<never>((_, reject) => {
+		timer = setTimeout(
+			() => {
+				reject(pastDeadline());
+			},
+			Math.max(0, options.deadline - Date.now()),
+		);
+		onAbort = () => {
+			const reason: unknown = options.signal.reason;
+			reject(reason instanceof Error ? reason : new Error("The request was aborted."));
+		};
+		options.signal.addEventListener("abort", onAbort, { once: true });
+	});
+	try {
+		return await Promise.race([work, stop]);
+	} finally {
+		clearTimeout(timer);
+		if (onAbort !== undefined) options.signal.removeEventListener("abort", onAbort);
+	}
+}
+
+/**
+ * Each statement checks the request is still wanted and inside its deadline before it runs,
+ * and is answered no later than the deadline, whether or not the database stops it.
+ */
 function sessionOf(run: RunSql, options: RunOptions): ReadSession {
 	return {
 		run: async (sql) => {
 			options.signal.throwIfAborted();
-			if (Date.now() >= options.deadline)
-				throw new HttpError(504, "QUERY_TIMEOUT", "The query ran past its deadline.");
+			if (Date.now() >= options.deadline) throw pastDeadline();
 			try {
-				return { rows: await run(sql.text, sql.params) };
+				return { rows: await bounded(run(sql.text, sql.params), options) };
 			} catch (error) {
-				if (timedOut(error))
-					throw new HttpError(504, "QUERY_TIMEOUT", "The query ran past its deadline.");
+				if (timedOut(error)) throw pastDeadline();
 				throw error;
 			}
 		},

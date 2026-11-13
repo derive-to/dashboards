@@ -84,6 +84,7 @@ export {
 	composeTile,
 	documentLock,
 	type TileInput,
+	tileInputs,
 } from "./query/compose-tile";
 export { type AccessParts, effectiveFilter } from "./query/effective";
 export {
