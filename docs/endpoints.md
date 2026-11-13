@@ -70,14 +70,16 @@ Give a publish a `requestId` that names the draft at its revision (the React cli
 
 Every endpoint is also a call on `dashboards.api`, the way better-auth's are on `auth.api`: the
 library's by name (`api.getDashboard`, `api.listDashboards`, `api.queryRun`, …) and each
-plugin's under its id (`api.notes.add`). A call runs as the viewer its `headers` name (pass the
-incoming request's), through the same access check, body schema and hooks as over HTTP, and
-answers with the value; a refusal throws `HttpError` with its code.
+plugin's under its id (`api.notes.add`). Pass the incoming `request`: the call runs on its URL
+and headers, so your `viewer`, `database(request)` and `connections` see what they would over
+HTTP, and goes through the same access check, body schema and hooks; it answers with the value,
+and a refusal throws `HttpError` with its code. With only `headers`, the call runs on a
+placeholder URL (`http://server.call`), so do not read the tenant from the URL then.
 
 ```ts
 const dashboard = await dashboards.api.getDashboard({
 	body: { dashboardId: "default:overview" },
-	headers: request.headers,
+	request,
 });
 ```
 

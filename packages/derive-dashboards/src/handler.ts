@@ -100,18 +100,23 @@ async function dispatch(
 
 /**
  * Calls an endpoint from the host's own server, as better-auth's `auth.api` does: through the
- * same viewer, access check, body schema and hooks as over HTTP, as the viewer the `headers`
- * name (pass the incoming request's), and answers with the value itself. A refusal throws
- * `HttpError` with its code. There is no browser, so no origin to check.
+ * same viewer, access check, body schema and hooks as over HTTP, and answers with the value
+ * itself. Pass the incoming `request`: the call runs on its URL and headers, so a host that
+ * reads the viewer or tenant from the cookie, a header or the host name gets the same answer as
+ * over HTTP. `headers` alone works too, on a placeholder URL. A refusal throws `HttpError` with
+ * its code. There is no browser, so no origin to check.
  */
 export function serverCall(rt: Runtime, endpoint: DashEndpoint) {
 	const hooks = hooksOf(rt);
 	const base = rt.options.basePath ?? "/api/dashboards";
-	return (input: { body?: unknown; headers?: HeadersLike } = {}) => {
-		const headers = new Headers(input.headers);
+	return (input: { body?: unknown; headers?: HeadersLike; request?: Request } = {}) => {
+		const headers = new Headers(input.request?.headers);
+		for (const [name, value] of new Headers(input.headers)) headers.set(name, value);
 		headers.set("content-type", "application/json");
 		const get = endpoint.method === "GET";
-		const request = new Request(`http://server.call${base}${endpoint.path}`, {
+		const origin =
+			input.request === undefined ? "http://server.call" : new URL(input.request.url).origin;
+		const request = new Request(`${origin}${base}${endpoint.path}`, {
 			method: endpoint.method,
 			headers,
 			...(get ? {} : { body: JSON.stringify(input.body ?? {}) }),

@@ -79,4 +79,21 @@ describe("server-side calls", () => {
 			/"meta" is a name the library uses/u,
 		);
 	});
+
+	it("runs on the incoming request: its URL and headers reach the host's own functions", async () => {
+		const urls: string[] = [];
+		const options = fixtureOptions().options;
+		const byUrl = deriveDashboards({
+			...options,
+			viewer: (request: Request) => {
+				urls.push(new URL(request.url).host);
+				return options.viewer(request);
+			},
+		});
+		const incoming = new Request("https://acme.example.com/app", {
+			headers: { "x-viewer": "member" },
+		});
+		await byUrl.api.listDashboards({ request: incoming });
+		expect(urls).toEqual(["acme.example.com"]);
+	});
 });

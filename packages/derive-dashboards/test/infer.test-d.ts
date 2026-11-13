@@ -33,6 +33,7 @@ describe("deriveDashboards is typed from its options", () => {
 		expectTypeOf(dash.api.variables.set).parameter(0).toEqualTypeOf<{
 			body: { name: string };
 			headers?: HeadersLike;
+			request?: Request;
 		}>();
 		expectTypeOf(dash.api.variables.set).returns.resolves.toEqualTypeOf<{ saved: string }>();
 		expectTypeOf(dash.api.getDashboard).returns.resolves.toHaveProperty("can");

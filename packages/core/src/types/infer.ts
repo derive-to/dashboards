@@ -20,15 +20,15 @@ export type UniqueIds<P> = HasDuplicateId<P> extends true ? never : P;
 export type HeadersLike = Headers | Record<string, string>;
 
 /**
- * An endpoint called from the host's server: its body in (none for a GET) and the viewer the
- * headers name, its answer out.
+ * An endpoint called from the host's server: its body in (none for a GET), run on the incoming
+ * `request` (its URL and headers) or on `headers` alone, its answer out.
  */
 export type ServerCall<X> =
 	X extends DashEndpoint<string, infer Body, infer Output, infer Method>
 		? (
 				input: Method extends "GET"
-					? { headers?: HeadersLike } | undefined
-					: { body: Body; headers?: HeadersLike },
+					? { headers?: HeadersLike; request?: Request } | undefined
+					: { body: Body; headers?: HeadersLike; request?: Request },
 			) => Promise<Awaited<Output>>
 		: never;
 
