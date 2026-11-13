@@ -34,6 +34,7 @@ export function useDashboard(id: string, onRemoved: (() => void) | undefined) {
 		doc: edit.draft?.doc ?? loaded.data?.document,
 		version: loaded.data?.version ?? 0,
 		canEdit: loaded.data?.can.edit === true,
+		waiting: loaded.data?.hasDraft === true,
 		edit,
 		refresh,
 	};

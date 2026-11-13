@@ -46,6 +46,8 @@ type Body = Partial<
 			can: DashboardResponse["can"] & DashboardListResponse["can"];
 			versions: VersionEntry[];
 			removed: boolean;
+			hasDraft: true;
+			unpublished: true;
 			discarded: true;
 		}
 >;

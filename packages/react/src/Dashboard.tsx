@@ -42,6 +42,7 @@ type BoardProps = Omit<GridProps, "onEdit"> & {
 	id: string;
 	version: number;
 	canEdit: boolean;
+	waiting: boolean;
 	picks: Picks;
 	setPicks: (picks: Picks) => void;
 	setTabId: (id: string) => void;
@@ -51,7 +52,18 @@ type BoardProps = Omit<GridProps, "onEdit"> & {
 
 /** The dashboard itself: the draft bar while editing, the header, tabs, filters and grid. */
 function Board(props: BoardProps) {
-	const { id, version, canEdit, picks, setPicks, setTabId, setBuilding, refresh, ...grid } = props;
+	const {
+		id,
+		version,
+		canEdit,
+		waiting,
+		picks,
+		setPicks,
+		setTabId,
+		setBuilding,
+		refresh,
+		...grid
+	} = props;
 	const { doc, tab, edit } = grid;
 	const editing = edit.draft !== undefined;
 	return (
@@ -63,6 +75,7 @@ function Board(props: BoardProps) {
 					doc={doc}
 					version={version}
 					canEdit={canEdit}
+					waiting={waiting}
 					edit={edit}
 					onAdd={() => {
 						setBuilding({});
@@ -96,7 +109,7 @@ export function Dashboard({ id, onRemoved }: { id: string; onRemoved?: () => voi
 	const [tabId, setTabId] = useState<string>();
 	const [building, setBuilding] = useState<{ widgetId?: string }>();
 	const [fresh, setFresh] = useState<string>();
-	const { error, doc, version, canEdit, edit, refresh } = useDashboard(id, onRemoved);
+	const { error, doc, version, canEdit, waiting, edit, refresh } = useDashboard(id, onRemoved);
 	const tab = doc?.tabs.find((t) => t.id === tabId) ?? doc?.tabs[0];
 	const { results, pending } = useTiles(id, tab, picks, edit.draft?.revision);
 	if (error)
@@ -128,6 +141,7 @@ export function Dashboard({ id, onRemoved }: { id: string; onRemoved?: () => voi
 			doc={doc}
 			tab={tab}
 			canEdit={canEdit}
+			waiting={waiting}
 			edit={edit}
 			picks={picks}
 			setPicks={setPicks}

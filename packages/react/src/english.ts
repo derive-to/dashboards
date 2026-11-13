@@ -90,6 +90,7 @@ export const ENGLISH: Messages = {
 			: `On the dashboard: follows its ${labels.join(", ")} ${labels.length === 1 ? "filter" : "filters"}.`,
 	reorder: "Drag, or use the arrow keys, to reorder",
 	edit: "Edit",
+	resumeEditing: "Resume editing",
 	editing: "Editing. Only you see these changes until you publish.",
 	publish: "Publish",
 	discard: "Discard",

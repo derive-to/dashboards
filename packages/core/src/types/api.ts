@@ -49,6 +49,8 @@ export type DashboardResponse = {
 	can: { edit: boolean; manage: boolean };
 	/** The caller's own new dashboard, served from their draft until its first publish. */
 	unpublished?: true;
+	/** The caller has an open draft of it, waiting to be resumed. */
+	hasDraft?: true;
 };
 
 /** The viewer's open draft of a dashboard. */

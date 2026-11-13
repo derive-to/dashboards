@@ -96,4 +96,25 @@ describe("a dashboard's history", () => {
 		const fresh = await ask("/dashboards/versions", "member", { dashboardId: "default:tasks" });
 		expect(fresh.body).toEqual({ versions: [] });
 	});
+
+	it("closes a draft with no edits without making a version, and offers a waiting draft", async () => {
+		const id = await published("Quiet", 1);
+		await ask("/dashboards/edit", "admin", { dashboardId: id });
+		expect((await ask("/dashboards/get", "admin", { dashboardId: id })).body.hasDraft).toBe(true);
+		expect(
+			(await ask("/dashboards/get", "member", { dashboardId: id })).body.hasDraft,
+		).toBeUndefined();
+		const quiet = await ask("/dashboards/draft/publish", "admin", {
+			dashboardId: id,
+			expectedRevision: 0,
+			requestId: "quiet-1",
+		});
+		expect(quiet.body).toEqual({ dashboardId: id, version: 1 });
+		expect(
+			(await ask("/dashboards/versions", "admin", { dashboardId: id })).body.versions,
+		).toHaveLength(1);
+		expect(
+			(await ask("/dashboards/get", "admin", { dashboardId: id })).body.hasDraft,
+		).toBeUndefined();
+	});
 });

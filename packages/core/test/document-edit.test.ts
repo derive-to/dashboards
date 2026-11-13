@@ -123,4 +123,22 @@ describe("updating and moving widgets", () => {
 		expect(freeSpot(layout, { w: 8, h: 2 })).toEqual({ x: 0, y: 6, w: 8, h: 2 });
 		expect(freeSpot([], { w: 20, h: 1 })).toEqual({ x: 0, y: 0, w: 12, h: 1 });
 	});
+
+	it("float widgets up into the space a move or a removal leaves", () => {
+		const doc = run(
+			[COMMANDS[0], COMMANDS[1], COMMANDS[6], COMMANDS[2]].filter((c) => c !== undefined),
+		);
+		expect(doc.tabs[0]?.layout).toEqual([{ widget: "b", x: 2, y: 0, w: 6, h: 3 }]);
+		const low: CommandBody = {
+			type: "widget.move",
+			id: "a",
+			tab: "main",
+			at: { x: 0, y: 9, w: 6, h: 3 },
+		};
+		const moved = run([COMMANDS[0], COMMANDS[1], low].filter((c) => c !== undefined));
+		expect(moved.tabs[0]?.layout.map((i) => [i.widget, i.y])).toEqual([
+			["a", 3],
+			["b", 0],
+		]);
+	});
 });

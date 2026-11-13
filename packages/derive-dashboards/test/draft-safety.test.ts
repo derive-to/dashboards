@@ -30,15 +30,26 @@ describe("editing safely when others edit too", () => {
 		});
 		await ask("/dashboards/edit", "admin", { dashboardId: id });
 		await ask("/dashboards/edit", "narrow", { dashboardId: id });
+		// Each makes a change; a draft with none publishes nothing.
+		await ask("/dashboards/draft/apply", "admin", {
+			dashboardId: id,
+			baseRevision: 0,
+			commands: [add("ax", "ax")],
+		});
+		await ask("/dashboards/draft/apply", "narrow", {
+			dashboardId: id,
+			baseRevision: 0,
+			commands: [add("nx", "nx")],
+		});
 		const published = await Promise.all([
 			ask("/dashboards/draft/publish", "admin", {
 				dashboardId: id,
-				expectedRevision: 0,
+				expectedRevision: 1,
 				requestId: "r1",
 			}),
 			ask("/dashboards/draft/publish", "narrow", {
 				dashboardId: id,
-				expectedRevision: 0,
+				expectedRevision: 1,
 				requestId: "r2",
 			}),
 		]);

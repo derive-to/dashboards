@@ -49,14 +49,36 @@ export function packInto(fixed: readonly LayoutItem[], items: readonly LayoutIte
 }
 
 /**
- * A tab's layout with one item put at a place and size: it is fitted inside the grid, keeps
- * the place it was dropped on, and whatever it would overlap moves down. The reducer's
- * `widget.move` and an editor's live preview of a drag both use it, so they agree.
+ * Every item floated up as far as it goes without overlapping one above it, top to bottom, so
+ * a layout has no empty rows between widgets. The order of the list is kept.
+ */
+export function compact(layout: readonly LayoutItem[]): LayoutItem[] {
+	const settled: LayoutItem[] = [];
+	const order = layout
+		.map((item, i) => ({ item, i }))
+		.toSorted((a, b) => a.item.y - b.item.y || a.item.x - b.item.x);
+	const out = [...layout];
+	for (const { item, i } of order) {
+		const at = { ...item };
+		while (at.y > 0 && !settled.some((s) => overlaps(s, { ...at, y: at.y - 1 }))) at.y -= 1;
+		settled.push(at);
+		out[i] = at;
+	}
+	return out;
+}
+
+/**
+ * A tab's layout with one item put at a place and size: it is fitted inside the grid, takes
+ * the place it was dropped on, whatever it would overlap moves down, and then everything
+ * floats up into the space left. The reducer's `widget.move` and an editor's live preview of
+ * a drag both use it, so they agree.
  */
 export function placeItem(layout: readonly LayoutItem[], item: LayoutItem): LayoutItem[] {
-	return packInto(
-		[item],
-		layout.filter((i) => i.widget !== item.widget),
+	return compact(
+		packInto(
+			[item],
+			layout.filter((i) => i.widget !== item.widget),
+		),
 	);
 }
 

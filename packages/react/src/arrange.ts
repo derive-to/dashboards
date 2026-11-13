@@ -1,4 +1,4 @@
-import { type LayoutItem, placeItem, type Tab } from "@derive-dashboards/core";
+import { GRID_COLUMNS, type LayoutItem, placeItem, type Tab } from "@derive-dashboards/core";
 import { type KeyboardEvent, type PointerEvent, useRef, useState } from "react";
 import type { DraftEditor } from "./draft";
 
@@ -35,11 +35,15 @@ function stepOf(grid: HTMLElement | null): { x: number; y: number } {
 	return { x: column + columnGap, y: row + rowGap };
 }
 
-/** The item moved or resized by whole cells: a move keeps the size, a resize keeps the corner. */
+/** The item moved or resized by whole cells: a move keeps the size; a resize keeps the top left and stops at the grid's edge. */
 function shifted(item: LayoutItem, mode: Mode, dx: number, dy: number): LayoutItem {
 	return mode === "move"
 		? { ...item, x: Math.max(0, item.x + dx), y: Math.max(0, item.y + dy) }
-		: { ...item, w: Math.max(1, item.w + dx), h: Math.max(1, item.h + dy) };
+		: {
+				...item,
+				w: Math.min(Math.max(1, item.w + dx), GRID_COLUMNS - item.x),
+				h: Math.max(1, item.h + dy),
+			};
 }
 
 const same = (a: LayoutItem | undefined, b: LayoutItem) =>

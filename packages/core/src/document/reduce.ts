@@ -1,7 +1,7 @@
 import type { DocumentRefusalCode } from "../error/codes";
 import type { Issue } from "../types/primitives";
 import { canonical } from "../value/canonical";
-import { packInto, placeItem } from "./layout";
+import { compact, packInto, placeItem } from "./layout";
 import type { CommandBody, Doc, Widget, WidgetId } from "./types";
 
 export type Outcome = { ok: true; doc: Doc } | { ok: false; issue: Issue };
@@ -41,7 +41,7 @@ function removeWidget(doc: Doc, id: WidgetId): Outcome {
 	if (!(id in doc.widgets)) return refuse("WIDGET_UNKNOWN", `There is no widget "${id}".`);
 	const tabs = doc.tabs.map((tab) => ({
 		...tab,
-		layout: tab.layout.filter((item) => item.widget !== id),
+		layout: compact(tab.layout.filter((item) => item.widget !== id)),
 	}));
 	return ok({ ...doc, tabs, widgets: without(doc.widgets, id) });
 }
@@ -75,7 +75,9 @@ function moveWidget(doc: Doc, c: Extract<CommandBody, { type: "widget.move" }>):
 	const tabs = doc.tabs.map((tab) => ({
 		...tab,
 		layout:
-			tab.id === c.tab ? placeItem(tab.layout, item) : tab.layout.filter((i) => i.widget !== c.id),
+			tab.id === c.tab
+				? placeItem(tab.layout, item)
+				: compact(tab.layout.filter((i) => i.widget !== c.id)),
 	}));
 	return ok({ ...doc, tabs });
 }

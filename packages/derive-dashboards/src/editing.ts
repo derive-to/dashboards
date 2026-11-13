@@ -159,3 +159,11 @@ export async function ownUnpublished(rt: Runtime, request: Request, user: User) 
 		unpublished: true as const,
 	}));
 }
+
+/** Whether the caller has an open draft of this dashboard, so a client offers to resume it. */
+export async function hasOpenDraft(rt: Runtime, request: Request, user: User, id: string) {
+	const adapter = adapterFor(rt.options, request);
+	const stored = adapter === undefined ? null : await storedId(rt, request, user, id);
+	if (adapter === undefined || stored === null) return false;
+	return (await createStore(adapter).getDraft({ ...editorOf(user), id: stored })) !== null;
+}

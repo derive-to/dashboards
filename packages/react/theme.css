@@ -49,6 +49,12 @@
 	justify-content: space-between;
 	gap: 12px;
 }
+.dd-header-actions {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-shrink: 0;
+}
 .dd-draft-bar {
 	display: flex;
 	align-items: center;

@@ -14,10 +14,13 @@ import type { DraftEditor } from "./draft";
 export function EditButton({
 	edit,
 	canEdit,
+	waiting,
 	onAdd,
 }: {
 	edit: DraftEditor;
 	canEdit: boolean;
+	/** The viewer left a draft open: Edit says it resumes. */
+	waiting: boolean;
 	onAdd: () => void;
 }) {
 	const { messages } = useDashboards();
@@ -30,7 +33,7 @@ export function EditButton({
 			disabled={edit.busy}
 			onClick={adding ? onAdd : () => void edit.start()}
 		>
-			{adding ? messages.addWidget : messages.edit}
+			{adding ? messages.addWidget : waiting ? messages.resumeEditing : messages.edit}
 		</button>
 	);
 }

@@ -7,7 +7,7 @@ import {
 } from "@derive-dashboards/core";
 import { bodies, parseWith } from "../body";
 import { listDashboards, loadDashboard } from "../dashboards";
-import { draftDoc, ownUnpublished, unpublishedFor } from "../editing";
+import { draftDoc, hasOpenDraft, ownUnpublished, unpublishedFor } from "../editing";
 import { executeRecords, type Runtime } from "../execute";
 import { HttpError } from "../http";
 import { nowOf, userOf } from "../request";
@@ -130,7 +130,13 @@ function readEndpoints(rt: Runtime) {
 					options.access.can(user.viewer, "edit", resource),
 					options.access.can(user.viewer, "manage", resource),
 				]);
-				return { ...loaded, can: { edit: edit && options.database !== undefined, manage } };
+				const canEdit = edit && options.database !== undefined;
+				const waiting = canEdit && (await hasOpenDraft(rt, request, user, body.dashboardId));
+				return {
+					...loaded,
+					can: { edit: canEdit, manage },
+					...(waiting ? { hasDraft: true as const } : {}),
+				};
 			},
 		}),
 	};

@@ -138,6 +138,12 @@ export function publish(
 		if (done !== null) return { dashboardId: a.id, version: Number(done["n"]) };
 		const { row, dashboard } = await openDraft(tx, a);
 		expectRevision(row, a.expectedRevision);
+		const current = dashboard["current_version"];
+		// A draft with no edits changes nothing: it closes, and no empty version is made.
+		if (Number(row["revision"]) === 0 && current !== null) {
+			await advanceDraft(tx, row, { state: "closed", updated_at: now() });
+			return { dashboardId: a.id, version: Number(current) };
+		}
 		const { doc, head, replayedOn } = await publishedDoc(tx, row, dashboard);
 		const n = head + 1;
 		await insertVersion(tx, {
