@@ -1,8 +1,8 @@
 # Quick start
 
 > **Status.** Not on npm yet: install from this repository. Every step below works today on
-> Postgres, and the Acme sample (`examples/acme`) runs all of them. Version history, links
-> and SQLite come next.
+> Postgres, and the Acme sample (`examples/acme`) runs all of them, with editing, review,
+> history, links and agents. Archiving and SQLite come next.
 
 ## 1. Describe your data
 
@@ -133,9 +133,26 @@ import { createTables, postgresStore } from "derive-dashboards";
 // The store's `run` returns rows as objects; the source's (above) returns them as arrays.
 const database = postgresStore({
 	run: async (text, params) => (await pool.query(text, [...params])).rows,
-	transaction: (fn) => inTransaction(pool, fn),
+	// One client for the whole transaction, so the store's writes commit or roll back together.
+	transaction: async (fn) => {
+		const client = await pool.connect();
+		try {
+			await client.query("BEGIN");
+			const out = await fn(async (text, params) => (await client.query(text, [...params])).rows);
+			await client.query("COMMIT");
+			return out;
+		} catch (error) {
+			await client.query("ROLLBACK");
+			throw error;
+		} finally {
+			client.release();
+		}
+	},
 });
 // No schema tool? `await createTables(database)` makes them itself.
+
+// Then give it to the server, beside the options above:
+export const dashboards = deriveDashboards({ /* model, viewer, access, connections, … */ database });
 ```
 
 The [CLI](cli.md) proposes a model from your tables (`derive-dashboards init --tenant
@@ -159,6 +176,11 @@ const client = createDashboardsClient<typeof dashboards>(); // the handler at /a
 	<Dashboard id="default:overview" />
 </DashboardsProvider>;
 ```
+
+A dashboard defined in code is opened by `default:<key>` (here `default:overview`): the key
+you gave it in `dashboards`. Once someone customizes it, the stored copy keeps that id, so
+links never change. A dashboard people made has its own id, from the list or from
+`/dashboards/new`.
 
 `createDashboardsClient<typeof dashboards>()` is typed from your server, the way better-auth's
 client is typed from `auth`: `client.call("/dashboards/get", { dashboardId })` takes each
@@ -188,7 +210,17 @@ import { WidgetBuilder } from "@derive-dashboards/react";
 components show ("Other", "Total", "Loading", the date-range presets and the rest), for
 another language or house style; `ENGLISH` holds the defaults and their keys.
 
-`examples/acme` is a complete host with fake data: `pnpm --filter example-acme serve`.
+`examples/acme` is a complete host with fake data. Build it and serve it:
+
+```bash
+pnpm -r build && pnpm --filter example-acme build:web && pnpm --filter example-acme serve
+```
+
+Then open http://localhost:4317 and sign in as Ada (who edits), Grace (who views), the
+Research agent (which edits and publishes as itself) or Hal (another company).
+
+Building your own edit UI, keeping the tab and filters in your URL, and wiring an agent are in
+[React](react.md) and [endpoints](endpoints.md).
 
 ## Answer a query today, without a database
 

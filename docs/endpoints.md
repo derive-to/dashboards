@@ -71,6 +71,28 @@ A client publishes in three steps, and so can a script or an agent:
 
 ## Agents
 
+The whole loop, as an agent runs it (each answer gives the revision the next call names):
+
+```ts
+const call = (path: string, body: unknown) => client.call(path, body); // or fetch with the agent's credentials
+
+const { bodies } = await client.schemas(); // JSON Schema per endpoint, for tool definitions
+const made = await call("/dashboards/new", { title: "Weekly ops", requestId: crypto.randomUUID() });
+let draft = made;
+draft = (await call("/dashboards/draft/apply", {
+	dashboardId: made.dashboardId,
+	expectedRevision: draft.revision,
+	commands: [{ commandId: crypto.randomUUID(), type: "tab.add", id: "detail", title: "Detail" }],
+})).draft;
+const preview = await call("/dashboards/draft/preview", { dashboardId: made.dashboardId });
+await call("/dashboards/draft/publish", {
+	dashboardId: made.dashboardId,
+	expectedRevision: preview.revision,
+	requestId: crypto.randomUUID(),
+	head: preview.head,
+});
+```
+
 A host marks an agent in its viewer: `agent: { for: "<person's id>" }`. The agent edits and
 publishes like anyone else, with whatever the host's `can` grants it, and every query it adds
 is checked against that access. It keeps one draft per dashboard for each person it acts for.
@@ -147,7 +169,26 @@ A plugin's `endpoints` are mounted at their own paths beside these; two endpoint
 and path refuse to start. Its `hooks.before` run after access is checked and before the
 handler; `hooks.after` run after it, in plugin order, for every path their matcher accepts.
 An `after` hook also gets the answer as `ctx.result` (not for streamed answers), so a host can
-act on what happened: log which version an agent published, tell a channel.
+act on what happened: log which version an agent published, tell a channel. `ctx.path` is
+the endpoint's path.
+
+```ts
+const audit: DashPlugin = {
+	id: "audit",
+	version: "1.0.0",
+	hooks: {
+		after: [
+			{
+				matcher: (path) => path === "/dashboards/draft/publish",
+				handler: ({ principal, result }) => {
+					const who = principal?.channel === "user" ? principal.viewer : undefined;
+					if (who?.agent !== undefined) notify(`${who.id} published`, result);
+				},
+			},
+		],
+	},
+};
+```
 
 ## The result cache
 

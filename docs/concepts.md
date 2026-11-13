@@ -58,9 +58,9 @@ dimensions: {
 
 ### Time zones
 
-Every request has one zone: the viewer's own for this session if they chose it, otherwise the
-dashboard's, otherwise the workspace's, otherwise UTC. Public links and exports always use the
-dashboard's. A zone changes how time is grouped and shown, never which rows anyone can see.
+Every request has one zone: the dashboard's, otherwise the workspace's (`time.timezone`),
+otherwise UTC. (`Viewer.timezone` is accepted but not read yet; a viewer's own zone is a known
+gap.) A zone changes how time is grouped and shown, never which rows anyone can see.
 
 - **Day, week, month, quarter, year** buckets are local dates, labelled `2026-11-01`. A day
   is 23 or 25 hours on a clock-change day.
@@ -223,6 +223,46 @@ The filter that runs is always:
 tenant AND policy AND every lock AND every required filter AND the query AND plugin additions
 ```
 
+## Drafts, review and history
+
+A dashboard is a document, and every change to it is a **command** (`widget.add`,
+`widget.move`, `tab.add`, `control.add`, `lock.set` and the rest; [the full list](endpoints.md#draft-commands)).
+Nobody edits the live dashboard:
+
+- **A draft per person.** Edit opens the caller's own draft, which only they see. It keeps
+  the document it started from and the commands applied to it, in order, so each answer can
+  list what changed (`changes`) and **undo** steps back one edit at a time by replaying the
+  rest. Commands carry their own ids, so a retried edit applies once.
+- **Review, then publish.** A **preview** shows what publishing would do on the current
+  version. If someone published since the draft started, the draft's commands replay on
+  their version: most apply as they are, and each that no longer applies (its widget was
+  removed) is named, to **drop** or to **put its widget back** (`rebase`). Publish sends the
+  version and the draft revision the review showed, so nothing goes live that was not seen;
+  another publish in between is `HEAD_MOVED`, and the person reviews again.
+- **History never loses anything.** Every publish is a new version. An earlier version can be
+  previewed in place (its tiles run on its own document), copied into a new dashboard, or
+  **restored**, which publishes it again as the next version.
+- **A dashboard answers to one id.** A built-in is `default:<key>`, and so is its tenant's
+  stored copy once customized; anything else is a stored dashboard's own id. The host's `can`
+  is always asked about the dashboard that is served.
+
+### Agents
+
+An agent is a viewer the host marks with `agent: { for: "<person's id>" }`. It does what a
+person does through the same endpoints, with whatever `can` grants it: it drafts, reviews and
+publishes, and history records it as the author with `kind: "agent"`. It keeps one draft per
+dashboard for each person it acts for. `/meta/schemas` gives the JSON Schemas of every command,
+query and endpoint body, for its tool definitions; a host hears what it did through `after`
+hooks, which receive each answer as `ctx.result`.
+
+### Links
+
+A link carries a view: the tab open and the filters set, as URL parameters under `dd.`
+(`encodeView`, and `decodeView` from `@derive-dashboards/core/schema` to read them back). It
+never carries who is looking or what they may see: the person who opens it gets their own
+access. A tab or filter the dashboard does not have, or a pick its filter does not take, is
+left out and named (`viewFor`, using `pickProblem`, the rule the tiles apply).
+
 ## Plugins
 
 A plugin is a plain object. It can add endpoints, hooks, a slice of the dashboard document
@@ -257,6 +297,8 @@ endpoint without it does not compile. Two plugins with the same id do not compil
 - A **dialect** (`Dialect`) is everything engine-specific about SQL: casts, case folding,
   the text-time grammar, naive timestamps, date parts and percentiles. Postgres ships today
   (`postgres` in `@derive-dashboards/core/engine`); SQLite is another implementation of it.
+- The **dashboard store** (`DashboardStore`) keeps dashboards, versions and drafts. Every
+  write is one transaction.
 
 ### How the engine runs a query
 
@@ -336,8 +378,7 @@ dashboard's filter for the tile's source is ANDed in (one the source cannot read
 (`PICK_INVALID`) and applies to the tiles that can read its member, and is reported as
 dropped on the others; the date range is the first of the widget keeping its own, the
 viewer's pick, the dashboard's, and the query's; the lock travels apart from the query.
-- The **dashboard store** (`DashboardStore`) keeps dashboards, versions and drafts. Every
-  write is one transaction.
+
 
 ## The oracle
 

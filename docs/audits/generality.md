@@ -8,8 +8,9 @@ and what closed them. Newest first in each section.
 
 | Limit | Question | Why it is open | Close it by |
 | --- | --- | --- | --- |
-| A dashboard resource passed to `can` has only its id: an owner rule ("creators edit their own") means reading `dd_dashboard` yourself. | 4 | Found 2026-11-12. | Add `owner?: { id, kind }` to the dashboard resource. |
-| Draft commands cover widgets, controls, the lock and meta; there is no command to add, rename or reorder tabs. | 1 | Not needed for one-tab dashboards yet. | `tab.add`, `tab.update`, `tab.move`, `tab.remove`, each with the layout invariants test. |
+| A dashboard an agent made is owned by the agent (`owner: { id, kind: "agent" }`), with no `for`: a rule "people edit what their agents made" cannot be written from the resource. | 4 | Found 2026-11-13. | Add `for` to the dashboard owner, from the agent's `viewer.agent.for`. |
+| `Viewer.timezone` and `Viewer.locale` are accepted but not read: a viewer cannot see time in their own zone. | 6 | Found 2026-11-13. | Read `viewer.timezone` after the dashboard's zone, and key the cache by it. |
+| The dashboard list and history stop at 200 rows with no cursor. | 3 | Found 2026-11-13. | Page both with a cursor, and check `can` before the page is cut. |
 | Builder preset names ("Share of tasks") are built in English in state, not from `messages`. | 5 | Found 2026-11-13. | Store the preset kind with the calc and name it through `messages`. |
 | The builder's time choices are fixed: one total, day, week or month; last 7, 30 or 90 days or this year. No hour, quarter, year or custom range. | 1, 6 | The common cases first. | Grains from the time field's own list; a custom range in the same row. |
 | The builder's presets read the first measure only, and there is no free formula ("(A + B) ÷ C"), though the query takes any formula. | 1 | The presets came first. | A formula row that writes any formula over the query's entries, presets included. |
@@ -23,6 +24,8 @@ and what closed them. Newest first in each section.
 
 | Date | Limit | Fix |
 | --- | --- | --- |
+| 2026-11-13 | There was no command to add, rename, reorder or remove tabs. | `tab.add`, `tab.update`, `tab.move`, `tab.remove`, in the layout invariants test and the review laws. |
+| 2026-11-13 | The dashboard resource passed to `can` had only its id. | It carries `owner: { id, kind }` for a stored dashboard. |
 | 2026-11-12 | Layout was set only where a widget was added. | A grip and a corner move and resize a tile (keyboard too), previewed with the same rule the server applies (`placeItem`, with upward `compact`). |
 | 2026-11-13 | The builder's chart kinds were a fixed list, so a host's own renderer could not be picked. | The builder offers every registered renderer, the usual four first. |
 | 2026-11-13 | The library's tables could only be created by its own `migrate`, outside the host's migrations. | `generate` writes Drizzle (Postgres or SQLite), SQL or Kysely for the host's own tool; `migrate` stays for hosts without one. |
