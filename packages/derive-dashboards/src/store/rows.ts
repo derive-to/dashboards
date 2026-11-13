@@ -64,10 +64,10 @@ export async function headDoc(db: DashAdapter, row: Row): Promise<{ version: num
 	return { version, doc: documentOf(stored?.["spec"], `dashboard "${String(row["id"])}"`) };
 }
 
-/** A new dashboard row, unpublished: it serves nothing until its first publish. */
 /** A document's hash, by its canonical JSON. */
 export const docDigest = (doc: Doc) => sha256(canonical(doc));
 
+/** A new dashboard row, unpublished: it serves nothing until its first publish. */
 export async function insertDashboard(
 	db: DashAdapter,
 	a: { tenant: Tenant; author: Author; doc: Doc; key?: string; requestId?: string },
