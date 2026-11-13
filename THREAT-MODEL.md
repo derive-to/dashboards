@@ -35,6 +35,10 @@ part of it. This file lists what it defends against, how, and what it leaves to 
 - Deciding the verbs (`access.can`), unless it uses the sharing plugin.
 - Database credentials, network isolation and the database's own row security.
 - Rate limits in front of the public endpoints.
+- On a custom source (`customSource`), applying each request's filters exactly: the library
+  binds tenant, policy, locks and required filters into them and checks its plan before each
+  call, but the host's code reads the rows. `derive-dashboards check --conformance` proves it
+  against the oracle, tenant isolation and row policy included.
 
 ## Not yet covered
 

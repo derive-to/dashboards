@@ -29,7 +29,9 @@ Every source must say how it is tied to a tenant and which rows a viewer may rea
 default. A viewer who can read no row of a tile's source gets "no access", never zeros.
 
 Start with the [quick start](docs/quick-start.md), then [concepts](docs/concepts.md),
-[endpoints](docs/endpoints.md), [the store](docs/store.md) and [the CLI](docs/cli.md). The
+[endpoints](docs/endpoints.md), [the store](docs/store.md) and [the CLI](docs/cli.md). To run
+your own data layer (ClickHouse, an API, your own SQL), see
+[a custom data layer](docs/custom-data-layer.md). The
 [behaviour inventory](docs/behaviour-inventory.md) lists every behaviour the first release
 must cover.
 

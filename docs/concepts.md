@@ -300,6 +300,9 @@ endpoint without it does not compile. Two plugins with the same id do not compil
 
 - A **connection** (`QueryConnection`, from `postgresConnection`) is a physical database connection: it opens read-only sessions,
   introspects tables, and runs SQL built by its **dialect**.
+- A **custom source** (`customSource({ answer, records })`) is a connection that is your own
+  data layer: the library asks it grouped reads with every access rule bound into their
+  filters, and composes everything else. See [A custom data layer](custom-data-layer.md).
 - A **dialect** (`Dialect`) is everything engine-specific about SQL: casts, case folding,
   the text-time grammar, naive timestamps, date parts and percentiles. Postgres ships today
   (`postgres` in `@derive-dashboards/core/engine`); SQLite is another implementation of it.
