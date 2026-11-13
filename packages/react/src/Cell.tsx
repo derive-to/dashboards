@@ -57,8 +57,9 @@ const samePlace = (a: LayoutItem, b: LayoutItem) =>
 /** A cell draws again only when something it shows changed; a new layout list with its place unchanged is not that. */
 const sameCell = (a: CellProps, b: CellProps) =>
 	samePlace(a.item, b.item) &&
-	// Object.keys gives string[]; these are CellProps' own keys, as both objects are CellProps.
-	(Object.keys(a) as (keyof CellProps)[]).every((key) => key === "item" || a[key] === b[key]);
+	Object.entries(a).every(
+		([key, value]) => key === "item" || Object.is(value, Reflect.get(b, key)),
+	);
 
 /** One widget in its place on the grid; while editing, with its grip, corner, Edit and Remove. */
 export const Cell = memo(function Cell(props: CellProps) {
