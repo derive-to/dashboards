@@ -97,7 +97,9 @@ describe("streaming lines", () => {
 		// Finish the oldest running job, one at a time, until all ten are done.
 		for (let round = 0; round < 10; round++) {
 			// oxlint-disable-next-line no-await-in-loop -- each round waits for the stream to move
-			await vi.waitFor(() => expect(finish.length).toBeGreaterThan(round));
+			await vi.waitFor(() => {
+				expect(finish.length).toBeGreaterThan(round);
+			});
 			finish[round]?.();
 		}
 		await drained;
@@ -110,7 +112,9 @@ describe("streaming lines", () => {
 		const { state, finish, list } = jobs();
 		const lines = streamLines(list, 2);
 		const first = lines.next();
-		await vi.waitFor(() => expect(finish).toHaveLength(2));
+		await vi.waitFor(() => {
+			expect(finish).toHaveLength(2);
+		});
 		finish[0]?.();
 		expect(await first).toMatchObject({ value: { i: 0, ok: true, result: 0 } });
 		await lines.return(null);

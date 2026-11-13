@@ -7,7 +7,7 @@ import { labelling, rank, withCalcs } from "./shape";
 import { type Fragment, keyword, sql } from "./sql";
 
 /** A kept group, with the measure columns it was read with. */
-export type Kept = Group<Cell[]> & { raw: readonly unknown[] };
+type Kept = Group<Cell[]> & { raw: readonly unknown[] };
 
 /** The groups a query keeps, whether any were left out for Other, and whether the cap cut it. */
 export type Ranked = {

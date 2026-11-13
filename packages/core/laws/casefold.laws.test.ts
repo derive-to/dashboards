@@ -40,7 +40,9 @@ describe("Unicode simple case folding", () => {
 				return String.fromCodePoint(map.get(point) ?? point);
 			}).join("");
 		};
-		const tricky = fc.constantFrom(..."aAkKKsSſßẞσςΣǄǅǆİiI東\u{1F600}\u{10400}\u{10428}");
+		const tricky = fc.constantFrom(
+			...Array.from("aAkKKsSſßẞσςΣǄǅǆİiI東\u{1F600}\u{10400}\u{10428}"),
+		);
 		const text = fc.string({ unit: tricky, maxLength: 4 });
 		fc.assert(
 			fc.property(text, text, text, (value, literal, other) => {

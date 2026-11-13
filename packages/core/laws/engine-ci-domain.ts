@@ -7,7 +7,7 @@ import type { BoundFilter, WireQuery } from "../src/index";
  * by accent (precomposed and combining), and text a pattern would misread: `%`, `_`, a
  * backslash, both quotes, an emoji, a lone combining mark.
  */
-export const TEXT = [
+const TEXT = [
 	"Alpha",
 	"alpha",
 	"ALPHA",
@@ -41,7 +41,7 @@ export const TEXT = [
 /** Filter literals: the text itself, its case and accent variants, and pattern characters alone. */
 const LITERALS = [...TEXT, "KELVIN", "ss", "Σ", "a", "é", "e", "%", "_", "\\", "'", '"', "é"];
 
-export const STATUS = ["open", "Open", "ópen", "ópen", "o%", "o_en", "o\\pen", null] as const;
+const STATUS = ["open", "Open", "ópen", "ópen", "o%", "o_en", "o\\pen", null] as const;
 const STATUS_LITERALS = ["open", "OPEN", "Op", "ópen", "ó", "o%", "o_", "%", "_", "\\"];
 
 export const AGENTS = TEXT.map((name, i) => ({ id: `a${i}`, org_id: "o1", name }));
@@ -59,7 +59,7 @@ export type Task = {
 };
 
 /** A hand-picked case: rows and the query that once could have told them apart. */
-export type Example = { rows: Task[]; query: WireQuery };
+type Example = { rows: Task[]; query: WireQuery };
 
 export const SOME_TASK: Task = {
 	org_id: "o1",

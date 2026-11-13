@@ -1,4 +1,4 @@
-import type { Doc, Viewer } from "@derive-dashboards/core";
+import type { Doc, StoredQuery, Viewer, Widget } from "@derive-dashboards/core";
 import { defineModel } from "@derive-dashboards/core";
 import { foldFunctionSql } from "@derive-dashboards/core/engine";
 import { PGlite } from "@electric-sql/pglite";
@@ -15,11 +15,11 @@ import { deriveDashboards, postgresConnection, type RunSql } from "../src/index"
  */
 const STATUSES = ["open", "Open", "ópen", "ópen", "50%", "5_0", "a\\b", "it's", '"q"', "😀"];
 const LITERALS = ["open", "ó", "ó", "%", "_", "\\", "'", '"', "😀", "5"];
-const OPS = {
-	equals: (s: string, l: string) => s === l,
-	contains: (s: string, l: string) => s.includes(l),
-	startsWith: (s: string, l: string) => s.startsWith(l),
-};
+const OPS = [
+	["equals", (s: string, l: string) => s === l],
+	["contains", (s: string, l: string) => s.includes(l)],
+	["startsWith", (s: string, l: string) => s.startsWith(l)],
+] as const;
 
 const ROWS = STATUSES.flatMap((status, i) => [
 	{ id: `a${i}`, org: "a", status },
@@ -48,27 +48,24 @@ const count = {
 	source: "task",
 	measures: [{ id: "n" as const, measure: "task.count" }],
 };
-const WIDGETS = Object.entries(OPS).flatMap(([op, test]) =>
+const WIDGETS = OPS.flatMap(([op, test]) =>
 	LITERALS.map((literal, i) => ({
 		id: `${op}${i}`,
 		query: { ...count, filters: { id: "f", member: "task.status", op, values: [literal] } },
 		expected: ROWS.filter((r) => r.org === "a" && test(r.status, literal)).length,
 	})),
 );
+const bar = (id: string, query: StoredQuery): [string, Widget] => [
+	id,
+	{ kind: "bar", title: id, queries: { main: query } },
+];
 const doc: Doc = {
 	specVersion: 1,
 	meta: { title: "Tiles" },
 	tabs: [{ id: "main", title: "Main", layout: [] }],
 	widgets: Object.fromEntries([
-		...WIDGETS.map((w) => [w.id, { kind: "bar", title: w.id, queries: { main: w.query } }]),
-		[
-			"byStatus",
-			{
-				kind: "bar",
-				title: "By status",
-				queries: { main: { ...count, dimensions: [{ id: "s", member: "task.status" }] } },
-			},
-		],
+		...WIDGETS.map((w) => bar(w.id, w.query)),
+		bar("byStatus", { ...count, dimensions: [{ id: "s", member: "task.status" }] }),
 	]),
 	controls: [],
 	scope: { bySource: {} },
@@ -156,6 +153,8 @@ async function answers(concurrency: number, sendsBegin: boolean): Promise<unknow
 	const lines = (await response.text())
 		.trim()
 		.split("\n")
+		// The stream is this library's own output: one answer line per tile.
+		// oxlint-disable-next-line typescript/no-unsafe-return -- JSON.parse is untyped
 		.map((l): { i?: number; result?: { rows?: unknown } } => JSON.parse(l));
 	return lines
 		.flatMap((l) => (l.i === undefined ? [] : [[l.i, l.result?.rows]]))
