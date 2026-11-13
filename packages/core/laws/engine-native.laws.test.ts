@@ -3,7 +3,7 @@ import * as fc from "fast-check";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { session } from "../conformance/pglite";
 import { EngineError, foldFunctionSql, runQuery } from "../src/engine/index";
-import { type BoundFilter, defineModel, type WireQuery } from "../src/index";
+import { type BoundFilter, defineModel, type Sql, type WireQuery } from "../src/index";
 import { evaluate, OracleError, type OracleInput } from "../src/oracle/index";
 
 /**
@@ -124,9 +124,9 @@ afterAll(() => db.close());
 
 /** The plans of every statement a query runs, as one text. */
 async function plansOf(query: WireQuery): Promise<string> {
-	const statements: { text: string; params: readonly unknown[] }[] = [];
+	const statements: Sql[] = [];
 	const recording = {
-		run: (statement: { text: string; params: readonly unknown[] }) => {
+		run: (statement: Sql) => {
 			statements.push(statement);
 			return session(db).run(statement);
 		},

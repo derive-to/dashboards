@@ -125,7 +125,7 @@ describe("the statements a query runs", () => {
 		const query = q(["line.count"], {
 			dimensions: [
 				{ id: "d1", member: "line.team", limit: 1, other: true },
-				{ id: "d2", member: "line.status", limit: 1, rankBy: { by: "d1", dir: "asc" } },
+				{ id: "d2", member: "line.status", limit: 1, rankBy: { by: "m1", dir: "asc" } },
 			],
 		});
 		const { answer, reads } = await statements(query);

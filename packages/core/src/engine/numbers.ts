@@ -56,7 +56,8 @@ export function merged(m: MeasureCols, values: readonly Fragment[]): MeasureCols
 	const parts = m.parts;
 	if (parts === undefined) throw new TypeError("A measure without parts cannot be merged.");
 	const aggs = parts.aggs.map((a, i) => ({ ...a, agg: mergeOf(a, values[i] ?? sql`NULL`) }));
-	return fromParts(aggs, parts.finish, { decode: m.decode, additive: m.additive });
+	const additive = m.additive === undefined ? {} : { additive: m.additive };
+	return fromParts(aggs, parts.finish, { decode: m.decode, ...additive });
 }
 
 /** A measure's columns over every group of a grouped statement, as windows: its total. */
