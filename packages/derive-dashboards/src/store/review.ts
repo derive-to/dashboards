@@ -66,9 +66,20 @@ function refusalsOf(kept: readonly Kept[], merged: ReturnType<typeof replay>, ti
 	});
 }
 
+/** What changes touched, per widget: each part of it edited, its place, or all of it. */
+const touchedBy = (changes: readonly Change[]) =>
+	changes.flatMap((c) => {
+		if (c.kind === "widget.edited") return c.parts.map((part) => `${c.widget} ${part}`);
+		if (c.kind === "widget.moved") return [`${c.widget} place`];
+		return c.kind === "widget.removed" ? [`${c.widget} *`] : [];
+	});
+
 /**
- * The person's applied changes to widgets someone else changed since the draft started:
- * nothing refuses them, so without this the other person's edit would go quietly.
+ * The person's applied changes to a part of a widget (its title, kind, display, query or
+ * place) that someone else changed since the draft started, or that removes a widget they
+ * changed: nothing refuses them, so without this the other person's edit would go quietly.
+ * Each change is read by what it did on top of the newer version, so a change to another part
+ * of the same widget does not count.
  */
 function overlapsOf(
 	kept: readonly Kept[],
@@ -76,18 +87,24 @@ function overlapsOf(
 	since: readonly Change[],
 	head: Doc,
 ) {
-	const touched = new Map(
-		since.flatMap((c) => ("widget" in c ? [[c.widget, c.title] as const] : [])),
-	);
+	const theirs = new Set(touchedBy(since));
+	if (theirs.size === 0) return [];
+	let current = head;
 	return kept.flatMap((k, i) => {
 		const widget = commandWidget(k.body);
-		const title = widget === undefined ? undefined : touched.get(widget);
-		if (merged.outcomes[i]?.applied !== true || widget === undefined || title === undefined)
-			return [];
+		const step = merged.outcomes[i]?.applied === true ? reduceAll(current, [k.body]) : undefined;
+		if (step === undefined || !step.ok) return [];
+		const mine = touchedBy(diffDocs(current, step.doc)).filter((t) =>
+			t.startsWith(`${widget ?? ""} `),
+		);
+		current = step.doc;
+		const hit = (t: string) =>
+			t.endsWith(" *") ? [...theirs].some((x) => x.startsWith(t.slice(0, -1))) : theirs.has(t);
+		if (widget === undefined || !mine.some((t) => hit(t))) return [];
 		return [
 			{
 				commandId: k.commandId,
-				widget: { id: widget, title: head.widgets[widget]?.title ?? title },
+				widget: { id: widget, title: head.widgets[widget]?.title ?? widget },
 			},
 		];
 	});

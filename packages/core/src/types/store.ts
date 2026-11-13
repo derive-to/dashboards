@@ -135,8 +135,9 @@ export type Preview = {
 	/** The changes that no longer apply, each with why; a publish waits until each is decided. */
 	refused: readonly Refusal[];
 	/**
-	 * The person's changes that touch a widget someone else changed since the draft started.
-	 * They still apply, and publishing keeps the person's; a client asks before it does.
+	 * The person's changes to a part of a widget (title, kind, display, query, place) that
+	 * someone else changed since the draft started, or that remove a widget they changed. They
+	 * still apply on top; a client warns and offers to drop them.
 	 */
 	overlaps: readonly { commandId: CommandId; widget: { id: string; title: string } }[];
 	/** Who published the current version and when, when it is not the draft's own base. */

@@ -25,6 +25,10 @@ export type ReviewMessages = {
 	yourChanges: string;
 	cannotApply: string;
 	dropChange: string;
+	/** Widgets the person and the newer version both changed; the person's change applies on top. */
+	bothChanged: string;
+	alsoChanged: (who: string | undefined, n: number) => string;
+	dropMine: (n: number) => string;
 	putBack: string;
 	decideFirst: string;
 	headMoved: (n: number, who: string | undefined) => string;
@@ -176,6 +180,10 @@ export const ENGLISH_REVIEW: ReviewMessages = {
 	yourChanges: "Your changes",
 	cannotApply: "No longer applies",
 	dropChange: "Drop this change",
+	bothChanged: "Changed by both of you",
+	alsoChanged: (who, n) =>
+		`was also changed by ${who ?? "someone"} in version ${String(n)}. Yours applies on top.`,
+	dropMine: (n) => (n === 1 ? "Drop my change" : `Drop my ${String(n)} changes`),
 	putBack: "Put the widget back",
 	decideFirst: "Decide each change that no longer applies, then publish.",
 	headMoved: (n, who) =>

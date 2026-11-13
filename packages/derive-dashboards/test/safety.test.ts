@@ -104,6 +104,22 @@ describe("a change over someone else's", () => {
 		]);
 		expect(preview.body.refused).toEqual([]);
 	});
+
+	it("is named only for the part both changed: a title over a title, not a display over a title", async () => {
+		const id = await published("Parts", 1);
+		await edit("narrow", id, [
+			{ commandId: "pa-t", type: "widget.update", id: "w1", title: "Mine" },
+			{ commandId: "pa-d", type: "widget.update", id: "w1", display: { colour: "red" } },
+		]);
+		await edit("agent", id, [
+			{ commandId: "pa-r", type: "widget.update", id: "w1", title: "Agent's" },
+		]);
+		await publishAs("agent", id, "pa-p");
+		const preview = await ask("/dashboards/draft/preview", "narrow", { dashboardId: id });
+		expect(preview.body.overlaps).toEqual([
+			{ commandId: "pa-t", widget: { id: "w1", title: "Agent's" } },
+		]);
+	});
 });
 
 describe("an earlier version", () => {

@@ -2,6 +2,7 @@ import {
 	type CommandBody,
 	closeGapsCommands,
 	type Doc,
+	type Preview,
 	type Refusal,
 } from "@derive-dashboards/core";
 import { useDashboards } from "./context";
@@ -72,6 +73,49 @@ function Merged({ review, onPoint }: { review: Review } & Pointing) {
 					<ChangeList changes={preview.since} onPoint={onPoint} />
 				</>
 			)}
+		</section>
+	);
+}
+
+type Overlap = Preview["overlaps"][number];
+
+/** The person's changes to widgets someone also changed since, by widget, to keep or drop. */
+function OverlapList({ review, busy }: { review: Review; busy: boolean }) {
+	const { messages, authorName } = useDashboards();
+	const { preview } = review;
+	const byWidget = new Map<string, Overlap[]>();
+	for (const o of preview?.overlaps ?? [])
+		byWidget.set(o.widget.id, [...(byWidget.get(o.widget.id) ?? []), o]);
+	if (preview === undefined || byWidget.size === 0) return null;
+	const author = preview.publishedBy?.author;
+	const who = author === undefined ? undefined : authorName?.(author);
+	return (
+		<section>
+			<h4>{messages.bothChanged}</h4>
+			<ul className="dd-changes">
+				{[...byWidget.values()].map((overlaps) => {
+					const [first] = overlaps;
+					if (first === undefined) return null;
+					return (
+						<li key={first.widget.id} className="dd-refused">
+							<p>
+								<strong>{`“${first.widget.title}” `}</strong>
+								{messages.alsoChanged(who, preview.head)}
+							</p>
+							<div className="dd-row">
+								<button
+									type="button"
+									className="dd-button"
+									disabled={busy}
+									onClick={() => void review.drop(...overlaps.map((o) => o.commandId))}
+								>
+									{messages.dropMine(overlaps.length)}
+								</button>
+							</div>
+						</li>
+					);
+				})}
+			</ul>
 		</section>
 	);
 }
@@ -157,8 +201,9 @@ function PublishFoot({ review, busy }: { review: Review; busy: boolean }) {
 
 /**
  * The review before publishing: every change in the draft, each pointing at its tile; on top
- * of a newer version, who published it and what changed since, and each change of the
- * person's that no longer applies, to drop or to put its widget back; gaps the layout has,
+ * of a newer version, who published it and what changed since, each change of the
+ * person's that no longer applies, to drop or to put its widget back, and each widget both
+ * changed, where the person's change applies on top unless they drop it; gaps the layout has,
  * closed in one action; and Publish, which sends the version reviewed.
  */
 export function ReviewPanel(
@@ -172,6 +217,7 @@ export function ReviewPanel(
 		<Panel title={messages.reviewTitle} onClose={props.onClose}>
 			<Merged review={review} onPoint={onPoint} />
 			<RefusedList review={review} edit={edit} busy={busy} />
+			<OverlapList review={review} busy={busy} />
 			<section>
 				<h4>{messages.yourChanges}</h4>
 				{preview !== undefined && preview.changes.length === 0 ? (

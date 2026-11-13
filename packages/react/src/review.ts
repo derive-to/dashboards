@@ -33,7 +33,7 @@ function usePreview(dashboardId: string) {
 /**
  * The review of a draft before it goes live, for the review panel or a host's own: what
  * publishing would change, what others published since the draft started, and each change
- * that no longer applies. `drop` and `putBack` decide those; `publish` sends the version the
+ * that no longer applies or changes a widget someone also changed. `drop` and `putBack` decide those; `publish` sends the version the
  * review was on top of, so nothing goes live that was not shown. If another version came in
  * the meantime, the review refreshes in place instead of publishing (`moved` says so).
  */
@@ -74,7 +74,7 @@ export function useReview(dashboardId: string, edit: DraftEditor) {
 			setPreview(undefined);
 			setMoved(undefined);
 		},
-		drop: (commandId: string) => decide({ drop: [commandId] }),
+		drop: (...commandIds: string[]) => decide({ drop: commandIds }),
 		putBack: (widgetId: string) => decide({ restore: [widgetId] }),
 		publish,
 	};

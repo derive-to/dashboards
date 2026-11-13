@@ -141,6 +141,52 @@ describe("publishing over a newer version", () => {
 			.toBe(false);
 	});
 
+	it("warns of a widget both changed, lets Publish go ahead, and drops all of the person's changes to it at once", async () => {
+		const rebased: unknown[] = [];
+		const both = (commandId: string) => ({
+			commandId,
+			widget: { id: "open", title: "Open tasks" },
+		});
+		let current = preview({
+			head: 3,
+			base: 2,
+			since: [{ kind: "widget.edited", widget: "open", title: "Open tasks", parts: ["title"] }],
+			overlaps: [both("c1"), both("c2")],
+			publishedBy: { author: { id: "u2", kind: "user" }, at: "2026-11-12T10:00:00Z" },
+		});
+		const client = editable({
+			startDraft: () => Promise.resolve(draftOf(1, without, [removed], 1)),
+			previewDraft: () => Promise.resolve(current),
+			rebaseDraft: (request) => {
+				rebased.push(request);
+				current = { ...current, base: 3, since: [], overlaps: [] };
+				return Promise.resolve({ ...draftOf(2, without, [removed], 1), baseVersion: 3 });
+			},
+		});
+		render(
+			<DashboardsProvider client={client} locale="en-US" authorName={() => "Grace"}>
+				<Dashboard id="default:acme" />
+			</DashboardsProvider>,
+		);
+		fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+		fireEvent.click(await screen.findByRole("button", { name: "Review and publish" }));
+		const panel = await screen.findByRole("complementary", { name: "Review changes" });
+		expect(
+			await within(panel).findByText(
+				/also changed by Grace in version 3\. Yours applies on top\./u,
+			),
+		).toBeTruthy();
+		// A warning, not a hold: Publish stays available.
+		expect(
+			within(panel).getByRole("button", { name: "Publish version 4" }).hasAttribute("disabled"),
+		).toBe(false);
+		fireEvent.click(within(panel).getByRole("button", { name: "Drop my 2 changes" }));
+		await expect
+			.poll(() => rebased)
+			.toEqual([{ dashboardId: "default:acme", expectedRevision: 1, head: 3, drop: ["c1", "c2"] }]);
+		await expect.poll(() => within(panel).queryByText(/also changed by/u)).toBeNull();
+	});
+
 	it("refreshes in place, without publishing, when another version came during the review", async () => {
 		let head = 2;
 		const client = editable({
