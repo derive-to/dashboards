@@ -7,8 +7,8 @@ dashboards inside your app, and every query runs under your tenancy and row-acce
 
 > **Status: early, not on npm yet.** It runs from this repository. On Postgres, dashboards
 > defined in code, filters, the rows behind a tile, the widget builder and editing a
-> dashboard (a draft per person, then Publish) work end to end in the Acme sample. Version
-> history, links and SQLite come next.
+> dashboard (a draft per person, drag and resize, Publish), new dashboards and version history
+> with Restore work end to end in the Acme sample. Links, archiving and SQLite come next.
 
 ## What is here today
 

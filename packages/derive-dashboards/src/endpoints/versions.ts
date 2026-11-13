@@ -1,10 +1,50 @@
 import { createDashEndpoint } from "@derive-dashboards/core";
 import { bodies, parseWith } from "../body";
-import { editorOf, storedId, storeFor } from "../editing";
+import { checkDocument, editorOf, storedId, storeFor } from "../editing";
 import type { Runtime } from "../execute";
 import { HttpError } from "../http";
 import { userOf } from "../request";
 import { editDashboard, viewDashboard } from "./access";
+
+/**
+ * Bringing an old version back as the next one: checked as an edit would be, every query in
+ * it readable and a different lock only with `manage`.
+ */
+function restoreEndpoint(rt: Runtime) {
+	return createDashEndpoint("/dashboards/restore", {
+		method: "POST",
+		access: editDashboard,
+		parse: (input) => parseWith(bodies.restore, input),
+		handler: async ({ body, principal, request }) => {
+			const user = userOf(principal);
+			const editor = editorOf(user);
+			const id = await storedId(rt, request, user, body.dashboardId);
+			if (id === null)
+				throw new HttpError(
+					404,
+					"NOT_FOUND",
+					"This dashboard has no published versions to restore.",
+				);
+			const store = storeFor(rt, request);
+			const old = await store.getVersion({ tenant: editor.tenant, id, version: body.version });
+			if (old === null)
+				throw new HttpError(404, "NOT_FOUND", `There is no version ${body.version} to restore.`);
+			const current = await store.get({ tenant: editor.tenant, idOrKey: id });
+			await checkDocument(rt, user.viewer, body.dashboardId, {
+				restored: old.doc,
+				current: current?.doc,
+			});
+			const published = await store.restore({
+				...editor,
+				id,
+				version: body.version,
+				requestId: body.requestId,
+			});
+			await rt.cache?.invalidate(editor.tenant);
+			return published;
+		},
+	});
+}
 
 /** A dashboard's history: its published versions, and bringing an old one back. */
 export function versionEndpoints(rt: Runtime) {
@@ -28,29 +68,6 @@ export function versionEndpoints(rt: Runtime) {
 				return { versions: editor ? versions : versions.map(({ author: _a, ...v }) => v) };
 			},
 		}),
-		restore: createDashEndpoint("/dashboards/restore", {
-			method: "POST",
-			access: editDashboard,
-			parse: (input) => parseWith(bodies.restore, input),
-			handler: async ({ body, principal, request }) => {
-				const user = userOf(principal);
-				const editor = editorOf(user);
-				const id = await storedId(rt, request, user, body.dashboardId);
-				if (id === null)
-					throw new HttpError(
-						404,
-						"NOT_FOUND",
-						"This dashboard has no published versions to restore.",
-					);
-				const published = await storeFor(rt, request).restore({
-					...editor,
-					id,
-					version: body.version,
-					requestId: body.requestId,
-				});
-				await rt.cache?.invalidate(editor.tenant);
-				return published;
-			},
-		}),
+		restore: restoreEndpoint(rt),
 	};
 }

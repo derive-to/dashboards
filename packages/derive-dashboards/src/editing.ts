@@ -1,8 +1,10 @@
 import {
 	type Command,
 	type DashboardStore,
+	type Doc,
 	type Draft,
 	type DraftTarget,
+	lockChanged,
 	type Principal,
 	principalTenant,
 	QueryReferenceError,
@@ -166,4 +168,33 @@ export async function hasOpenDraft(rt: Runtime, request: Request, user: User, id
 	const stored = adapter === undefined ? null : await storedId(rt, request, user, id);
 	if (adapter === undefined || stored === null) return false;
 	return (await createStore(adapter).getDraft({ ...editorOf(user), id: stored })) !== null;
+}
+
+/**
+ * A whole document an editor brings back, as a restore does: every query in it must be one they
+ * may read, and if its lock differs from the current one, they need `manage`, exactly as if
+ * they had made those changes by hand.
+ */
+export async function checkDocument(
+	rt: Runtime,
+	viewer: Viewer,
+	dashboardId: string,
+	docs: { restored: Doc; current: Doc | undefined },
+) {
+	const { restored: doc, current } = docs;
+	const queries = Object.values(doc.widgets).flatMap((w) => Object.values(w.queries));
+	// oxlint-disable-next-line no-await-in-loop -- one check per query, in order
+	for (const query of queries) await authorizeFree(rt.options, viewer, wireOf(query));
+	if (current !== undefined && lockChanged(current, doc)) {
+		const can = await rt.options.access.can(viewer, "manage", {
+			kind: "dashboard",
+			id: dashboardId,
+		});
+		if (!can)
+			throw new HttpError(
+				403,
+				"FORBIDDEN",
+				"That version has a different lock; restoring it needs manage.",
+			);
+	}
 }

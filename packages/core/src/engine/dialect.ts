@@ -9,7 +9,7 @@ export type SqlType = "text" | "float" | "boolean" | "numeric" | "bigint";
 
 /**
  * Everything engine-specific about SQL. The planner builds every statement through this
- * interface, so SQLite in M2 is another implementation of it. Time values are whole
+ * interface, so a SQLite engine is another implementation of it. Time values are whole
  * microseconds since the epoch; a value that does not fit its storage's grammar is null.
  */
 export interface Dialect {

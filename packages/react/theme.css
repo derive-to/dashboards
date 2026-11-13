@@ -204,11 +204,11 @@
 	display: grid;
 	place-items: center;
 	position: absolute;
-	top: 10px;
-	left: -1px;
+	top: 13px;
+	left: 6px;
 	z-index: 2;
 	width: 16px;
-	height: 24px;
+	height: 20px;
 	padding: 0;
 	font-size: 14px;
 	line-height: 1;
@@ -242,6 +242,10 @@
 	border: 0;
 	cursor: nwse-resize;
 	touch-action: none;
+}
+/* Room for the grip beside the title while editing. */
+.dd-dashboard[data-editing="true"] .dd-tile-header {
+	padding-left: 14px;
 }
 .dd-move:focus-visible,
 .dd-resize:focus-visible {

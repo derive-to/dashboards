@@ -27,7 +27,7 @@ are defined once, as data (`TABLES` in `@derive-dashboards/core`): one schema th
 | Table | Holds |
 | --- | --- |
 | `dd_dashboard` | One row per dashboard: tenant, key, owner and whether a person or an agent, current version (empty until the first publish), the code dashboard it was customized from, and the request that made it (so a retried create makes one). Title and description are projections of the current version's document. |
-| `dd_dashboard_version` | Every published version, immutable: its document, its author, the version its draft started from (`based_on`) and, once restore exists, the version it restored (`restored_from`). |
+| `dd_dashboard_version` | Every published version, immutable: its document, its author, the version its draft started from (`based_on`) and, for a restore, the version it brought back (`restored_from`). |
 | `dd_dashboard_draft` | One per dashboard and author: the draft document, its revision, the version it started from, and whether it is open. |
 | `dd_dashboard_draft_command` | The commands an open draft applied, with their bodies, so a publish on a newer version can replay them. Deleted on publish. |
 | `dd_query_log` | Off by default: one row per answered query (`queryLog: true`). |
@@ -39,7 +39,11 @@ itself as well.
 ## Making the tables
 
 There is one schema and no migration history: before the first release the tables can still
-change, and a change means making them again on a fresh database. Put them in your own
+change, and a change means making them again on a fresh database.
+
+> **Before the first release, upgrading can mean dropping the `dd_` tables, and with them every
+> saved dashboard, version and draft.** Do not keep dashboards you need in a pre-release.
+> Built-in dashboards defined in code are not stored, so they come back as they were. Put them in your own
 schema, as better-auth's go. Generate them for your tool and commit the file:
 
 ```sh

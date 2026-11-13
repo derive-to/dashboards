@@ -69,7 +69,7 @@ describe("dashboards from the store", () => {
 			version: 0,
 		});
 		expect((await ask("/dashboards/list", "admin")).body).toEqual({
-			dashboards: [{ id: "s1", title: "Our tasks", version: 2 }],
+			dashboards: [{ id: "default:tasks", title: "Our tasks", version: 2 }],
 			can: { create: true },
 		});
 	});

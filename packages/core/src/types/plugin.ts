@@ -57,8 +57,8 @@ export type DocumentSlice = {
 
 /**
  * A plugin is a plain object. It can add endpoints, hooks, AND filters (through `compose`),
- * error codes and a slice of the document; tables of its own come with the sharing plugin
- * (M2). It never holds a lock, a required filter or a row policy, so it cannot remove one.
+ * error codes and a slice of the document; tables of its own are not supported yet.
+ * It never holds a lock, a required filter or a row policy, so it cannot remove one.
  */
 export type DashPlugin = {
 	id: string;

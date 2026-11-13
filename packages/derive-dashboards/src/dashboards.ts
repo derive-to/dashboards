@@ -42,7 +42,12 @@ export async function listDashboards(options: DashOptions, request: Request, pri
 		.filter((d) => !customized.has(d.key))
 		.map((d) => ({ id: `${DEFAULT}${d.key}`, title: d.document.meta.title, version: 0 }));
 	return [
-		...stored.map((d) => ({ id: d.id, title: d.title, version: d.currentVersion })),
+		// A customized built-in keeps the id clients know it by.
+		...stored.map((d) => ({
+			id: d.defaultOf === undefined ? d.id : `${DEFAULT}${d.defaultOf}`,
+			title: d.title,
+			version: d.currentVersion,
+		})),
 		...defaults,
 	];
 }
