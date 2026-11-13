@@ -18,7 +18,7 @@ export function useBoard(props: DashboardProps) {
 	const { edit } = loaded;
 	const review = useReview(id, edit);
 	const panels = usePanels(id, edit, review);
-	const view = useView(loaded.doc, props.view, props.onViewChange);
+	const view = useView(loaded.doc, props.view, props.onViewChange, props.linkDropped);
 	const shown =
 		loaded.doc === undefined
 			? undefined

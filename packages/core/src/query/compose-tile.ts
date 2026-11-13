@@ -2,9 +2,9 @@ import type { Doc, Widget } from "../document/types";
 import { EngineError } from "../error/refusal";
 import { resolveDimension } from "../model/member";
 import type { Model } from "../model/types";
-import type { Primitive } from "../types/primitives";
 import { type CompositionPolicy, DEFAULT_COMPOSITION_POLICY, type LockEntry } from "./compose";
 import { stripIds, type WireFilter } from "./filter";
+import { isDateRange, pickProblem } from "./picks";
 import { toWire } from "./to-wire";
 import type {
 	Control,
@@ -40,28 +40,14 @@ const refuse = (code: "TILE_UNKNOWN" | "PICK_INVALID" | "SCOPE_UNFIT", message: 
 	throw new EngineError(code, message);
 };
 
-function isDateRange(pick: Picks[string]): pick is DateRange {
-	return typeof pick === "object" && pick !== null && ("last" in pick || "from" in pick);
-}
-
+/** A filter control's pick as the filter it adds; one that does not fit the control is refused. */
 function filterPick(
 	control: Extract<Control, { kind: "filter" }>,
 	pick: Picks[string],
 ): WireFilter {
-	if (typeof pick !== "object" || pick === null || !("op" in pick)) {
-		return refuse("PICK_INVALID", `The pick for "${control.id}" is not a filter.`);
-	}
-	const allowed = Array.isArray(control.values) ? control.values : undefined;
-	const badValue = pick.values.find(
-		(v: Primitive) => allowed !== undefined && !allowed.includes(v),
-	);
-	if (
-		!control.ops.includes(pick.op) ||
-		badValue !== undefined ||
-		(!control.multi && pick.values.length > 1)
-	) {
-		return refuse("PICK_INVALID", `The pick for "${control.id}" is not one the control allows.`);
-	}
+	const problem = pickProblem(control, pick);
+	if (problem !== undefined || typeof pick !== "object" || pick === null || !("op" in pick))
+		return refuse("PICK_INVALID", problem ?? `The pick for "${control.id}" is not a filter.`);
 	return { member: control.member, op: pick.op, values: pick.values };
 }
 
@@ -74,15 +60,10 @@ function readPicks(doc: Doc, picks: Picks): Picked {
 		const control =
 			doc.controls.find((c) => c.id === id) ??
 			refuse("PICK_INVALID", `There is no control "${id}".`);
-		if (control.kind === "date_range") {
-			out.range = isDateRange(pick)
-				? pick
-				: refuse("PICK_INVALID", `The pick for "${id}" is not a date range.`);
-		} else if (control.kind === "filter") {
-			out.filters.push({ id, filter: filterPick(control, pick) });
-		} else {
-			refuse("PICK_INVALID", `The control "${id}" takes no pick yet.`);
-		}
+		const problem = pickProblem(control, pick);
+		if (problem !== undefined) refuse("PICK_INVALID", problem);
+		if (control.kind === "date_range" && isDateRange(pick)) out.range = pick;
+		else if (control.kind === "filter") out.filters.push({ id, filter: filterPick(control, pick) });
 	}
 	return out;
 }

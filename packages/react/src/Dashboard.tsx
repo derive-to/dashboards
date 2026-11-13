@@ -27,6 +27,8 @@ export type DashboardProps = {
 	/** The tab and filters to show, when the host keeps them (from a link, say). */
 	view?: ViewState;
 	onViewChange?: (view: ViewState) => void;
+	/** What the host's `decodeView` could not read from a link, so the page says it was left out. */
+	linkDropped?: readonly string[];
 	/** The link Share copies for a view; by default, this page's address with the view in it. */
 	linkFor?: (view: ViewState) => string;
 } & DashboardEvents;

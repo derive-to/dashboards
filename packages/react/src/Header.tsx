@@ -87,7 +87,7 @@ export function Header(props: HeaderProps) {
 			<div className="dd-header-row">
 				<Title doc={doc} edit={edit} />
 				<div className="dd-header-actions">
-					{version === 0 ? null : <ShareButton link={props.link} />}
+					<ShareButton link={props.link} />
 					{editing || version === 0 ? null : (
 						<button
 							type="button"

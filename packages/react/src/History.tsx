@@ -4,31 +4,41 @@ import useSWR, { useSWRConfig } from "swr";
 import { useDashboards } from "./context";
 import { LIST_KEY } from "./DashboardList";
 import { formatInstant } from "./format";
-import { Panel } from "./ReviewPanel";
+import { Panel } from "./Panel";
 
 /** One version in the timeline: when, by whom (for editors, when the host names people), what it restored. */
 function Entry(props: {
 	entry: VersionEntry;
 	current: boolean;
 	selected: boolean;
-	onSelect: () => void;
+	/** Absent for a viewer who cannot open an earlier version: the row is a line to read. */
+	onSelect?: (() => void) | undefined;
 }) {
 	const { messages, locale, authorName } = useDashboards();
 	const { entry } = props;
 	const name = entry.author === undefined ? undefined : authorName?.(entry.author);
 	const agent = entry.author?.kind === "agent";
 	const when = formatInstant(entry.createdAt, locale);
+	const body = (
+		<>
+			<strong>{messages.version(entry.version)}</strong>
+			{props.current ? <em>{messages.current}</em> : null}
+			<span>{[when, name].filter((part) => part !== undefined).join(" · ")}</span>
+			{agent ? <span className="dd-history-note">{messages.byAgent}</span> : null}
+			{entry.restoredFrom === undefined ? null : (
+				<span className="dd-history-note">{messages.restoredFrom(entry.restoredFrom)}</span>
+			)}
+		</>
+	);
 	return (
 		<li data-current={props.current}>
-			<button type="button" aria-pressed={props.selected} onClick={props.onSelect}>
-				<strong>{messages.version(entry.version)}</strong>
-				{props.current ? <em>{messages.current}</em> : null}
-				<span>{[when, name].filter((part) => part !== undefined).join(" · ")}</span>
-				{agent ? <span className="dd-history-note">{messages.byAgent}</span> : null}
-				{entry.restoredFrom === undefined ? null : (
-					<span className="dd-history-note">{messages.restoredFrom(entry.restoredFrom)}</span>
-				)}
-			</button>
+			{props.onSelect === undefined ? (
+				<div className="dd-timeline-row">{body}</div>
+			) : (
+				<button type="button" aria-pressed={props.selected} onClick={props.onSelect}>
+					{body}
+				</button>
+			)}
 		</li>
 	);
 }
@@ -42,7 +52,8 @@ export function HistoryPanel(props: {
 	dashboardId: string;
 	current: number;
 	selected: number | undefined;
-	onSelect: (version: number | undefined) => void;
+	/** Absent for a viewer who may not open earlier versions (that needs edit). */
+	onSelect?: ((version: number | undefined) => void) | undefined;
 	onClose: () => void;
 }) {
 	const { client, messages } = useDashboards();
@@ -61,9 +72,11 @@ export function HistoryPanel(props: {
 						entry={entry}
 						current={entry.version === current}
 						selected={entry.version === (props.selected ?? current)}
-						onSelect={() => {
-							props.onSelect(entry.version === current ? undefined : entry.version);
-						}}
+						onSelect={
+							props.onSelect === undefined
+								? undefined
+								: () => props.onSelect?.(entry.version === current ? undefined : entry.version)
+						}
 					/>
 				))}
 			</ol>

@@ -68,9 +68,9 @@ function Switcher({
 const HOME = "default:overview";
 
 /** The page's address: which dashboard is open (`d`), and its tab and filters (`dd.*`). */
-function readAddress(): { open: string; view: ViewState } {
+function readAddress(): { open: string; view: ViewState; dropped: string[] } {
 	const params = new URLSearchParams(globalThis.location.search);
-	return { open: params.get("d") ?? HOME, view: decodeView(params).view };
+	return { open: params.get("d") ?? HOME, ...decodeView(params) };
 }
 
 /** Writes the open dashboard and its view into the address, so Share and reload keep them. */
@@ -106,6 +106,7 @@ function Workspace() {
 				key={open}
 				id={open}
 				view={view}
+				{...(open === start.open ? { linkDropped: start.dropped } : {})}
 				onViewChange={(next) => {
 					setView(next);
 					writeAddress(open, next);

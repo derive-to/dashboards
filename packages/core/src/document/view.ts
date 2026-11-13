@@ -1,4 +1,5 @@
-import type { Picks } from "../query/types";
+import { pickProblem } from "../query/picks";
+import type { Control, Picks } from "../query/types";
 import type { TabId } from "./types";
 
 /** What a link carries: the tab open and the filters set. Never who is looking or what they may see. */
@@ -27,25 +28,33 @@ export function encodeView(view: ViewState, prefix = VIEW_PREFIX): [string, stri
 	];
 }
 
+/** The picks that fit the dashboard's filters, and the names of those that do not. */
+function keptPicks(controls: readonly Control[], picks: Picks): { kept: Picks; dropped: string[] } {
+	const kept: Picks = {};
+	const dropped: string[] = [];
+	for (const [id, pick] of Object.entries(picks)) {
+		const control = controls.find((c) => c.id === id);
+		if (control !== undefined && pickProblem(control, pick) === undefined) kept[id] = pick;
+		else dropped.push(control?.label ?? id);
+	}
+	return { kept, dropped };
+}
+
 /**
- * A view kept to what a dashboard has: a tab or filter it does not have is left out and named,
- * so the viewer is told rather than shown something else.
+ * A view kept to what a dashboard can show: a tab it does not have, or a pick for a filter it
+ * does not have or that does not fit that filter (`pickProblem`, the rule the tiles apply), is
+ * left out and named in `dropped` (the tab's id, or the filter's label), so the viewer is told
+ * rather than shown an error on every tile.
  */
 export function viewFor(
-	doc: { tabs: readonly { id: TabId }[]; controls: readonly { id: string }[] },
+	doc: { tabs: readonly { id: TabId }[]; controls: readonly Control[] },
 	view: ViewState,
 ): { view: ViewState; dropped: string[] } {
-	const tabKnown = view.tab === undefined || doc.tabs.some((t) => t.id === view.tab);
-	const known = Object.entries(view.picks).filter(([id]) => doc.controls.some((c) => c.id === id));
-	const dropped = [
-		...(tabKnown || view.tab === undefined ? [] : [view.tab]),
-		...Object.keys(view.picks).filter((id) => !doc.controls.some((c) => c.id === id)),
-	];
+	const tab = doc.tabs.find((t) => t.id === view.tab)?.id;
+	const picks = keptPicks(doc.controls, view.picks);
+	const lostTab = view.tab === undefined || tab !== undefined ? [] : [view.tab];
 	return {
-		view: {
-			...(tabKnown && view.tab !== undefined ? { tab: view.tab } : {}),
-			picks: Object.fromEntries(known),
-		},
-		dropped,
+		view: { ...(tab === undefined ? {} : { tab }), picks: picks.kept },
+		dropped: [...lostTab, ...picks.dropped],
 	};
 }

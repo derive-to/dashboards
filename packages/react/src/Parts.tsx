@@ -81,7 +81,7 @@ export function Side({ board, props }: { board: Board; props: DashboardProps }) 
 				dashboardId={props.id}
 				current={board.version}
 				selected={panels.previewing}
-				onSelect={panels.setPreviewing}
+				onSelect={board.canEdit ? panels.setPreviewing : undefined}
 				onClose={panels.close}
 			/>
 		);

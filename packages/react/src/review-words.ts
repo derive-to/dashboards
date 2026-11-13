@@ -194,7 +194,7 @@ export const ENGLISH_REVIEW: ReviewMessages = {
 	share: "Share",
 	linkCopied: "Link copied. It opens with this tab and these filters.",
 	droppedFromLink: (names) =>
-		`The link named ${list(names.map((n) => `“${n}”`))}, which this dashboard does not have.`,
+		`This link asked for ${list(names.map((n) => `“${n}”`))}, which this dashboard does not have or cannot use, so it is shown without ${names.length === 1 ? "it" : "them"}.`,
 	searchDashboards: "Search dashboards",
 	copyLink: "Copy link",
 	noMatches: "No dashboards match.",

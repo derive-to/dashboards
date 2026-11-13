@@ -40,6 +40,28 @@ describe("history", () => {
 	});
 });
 
+describe("history for a viewer", () => {
+	it("lists the versions to read, with nothing to open, since earlier versions need edit", async () => {
+		const client = {
+			...editable({}),
+			getDashboard: (id: string) =>
+				Promise.resolve({ id, version: 2, document: without, can: { edit: false, manage: false } }),
+			versions: () =>
+				Promise.resolve({
+					versions: [
+						{ version: 2, createdAt: "2026-11-12T10:00:00Z" },
+						{ version: 1, createdAt: "2026-11-11T10:00:00Z" },
+					],
+				}),
+		};
+		show(client);
+		fireEvent.click(await screen.findByRole("button", { name: "History" }));
+		const panel = await screen.findByRole("complementary", { name: "History" });
+		expect(await within(panel).findByText("Version 1")).toBeTruthy();
+		expect(within(panel).queryByRole("button", { name: /Version 1/u })).toBeNull();
+	});
+});
+
 describe("a shared link", () => {
 	it("opens with its tab and filters, says what it could not keep, and Share copies it", async () => {
 		const copied: string[] = [];
@@ -55,14 +77,18 @@ describe("a shared link", () => {
 			>
 				<Dashboard
 					id="default:acme"
-					view={{ picks: { priority: "high", gone: 1 } }}
+					view={{ picks: { priority: { op: "equals", values: ["high"] }, gone: 1 } }}
 					linkFor={(view) => `https://host/d?view=${JSON.stringify(view)}`}
 				/>
 			</DashboardsProvider>,
 		);
 		expect(await screen.findByText(/which this dashboard does not have/u)).toBeTruthy();
-		await expect.poll(() => tiles.at(-1)).toMatchObject({ picks: { priority: "high" } });
+		await expect
+			.poll(() => tiles.at(-1))
+			.toMatchObject({ picks: { priority: { op: "equals", values: ["high"] } } });
 		fireEvent.click(screen.getByRole("button", { name: "Share" }));
-		await expect.poll(() => copied).toEqual(['https://host/d?view={"picks":{"priority":"high"}}']);
+		await expect
+			.poll(() => copied)
+			.toEqual(['https://host/d?view={"picks":{"priority":{"op":"equals","values":["high"]}}}']);
 	});
 });

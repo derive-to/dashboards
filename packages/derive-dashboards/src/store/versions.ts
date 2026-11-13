@@ -21,6 +21,10 @@ export async function versions(
 	a: { tenant: Tenant; id: string },
 ): Promise<VersionEntry[]> {
 	const row = await existing(db, a.tenant, a.id);
+	// A dashboard nobody has published has no history, and is only its maker's: to anyone
+	// asking for its history it does not exist, as it does not to /dashboards/get.
+	if (row["current_version"] === null)
+		throw new HttpError(404, "NOT_FOUND", `There is no dashboard "${a.id}".`);
 	const rows = await db.findMany({
 		table: "dd_dashboard_version",
 		where: [{ field: "dashboard_id", value: row["id"] }],

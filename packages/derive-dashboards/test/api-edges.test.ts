@@ -96,6 +96,16 @@ describe("what an edit may add", () => {
 	});
 });
 
+describe("a dashboard nobody has published", () => {
+	it("has no history to anyone, so its id gives nothing away", async () => {
+		const made = await ask("/dashboards/new", "admin", { title: "Secret", requestId: "sec-1" });
+		const asked = await ask("/dashboards/versions", "member", {
+			dashboardId: made.body.dashboardId,
+		});
+		expect(codeOf(asked)).toEqual([404, "NOT_FOUND"]);
+	});
+});
+
 describe("plain answers to odd requests", () => {
 	it("names the body problem, refuses two documents for one tile, and a head that does not exist", async () => {
 		const id = await published("Odd", 1);

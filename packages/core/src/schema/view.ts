@@ -36,7 +36,7 @@ function readParam(rest: string, text: string) {
 /**
  * A view read back from URL search parameters (`encodeView` wrote them): each pick checked as
  * the tile endpoints check one, and a parameter that is not a view's left out and named in
- * `dropped`. Parameters without the prefix are the host's and are ignored. The dashboard then
+ * `dropped` (by its filter id), so the host can pass them to `<Dashboard linkDropped>`. Parameters without the prefix are the host's and are ignored. The dashboard then
  * keeps only the tab and filters it has (`viewFor`), and the server applies the viewer's own
  * access as always: a link never widens what anyone sees.
  */
@@ -49,8 +49,11 @@ export function decodeView(
 	let tab: string | undefined;
 	for (const [key, text] of params) {
 		if (!key.startsWith(prefix)) continue;
-		const read = readParam(key.slice(prefix.length), text);
-		if (read === null) dropped.push(key);
+		const rest = key.slice(prefix.length);
+		const read = readParam(rest, text);
+		// Named as a person reads it: the filter's id, or the parameter when it is not one.
+		if (read === null)
+			dropped.push(rest.startsWith(VIEW_KEYS.filter) ? rest.slice(VIEW_KEYS.filter.length) : rest);
 		else if ("tab" in read) tab = read.tab;
 		else picks[read.pick.id] = read.pick.value;
 	}

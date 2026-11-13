@@ -17,6 +17,7 @@ export function useView(
 	doc: Doc | undefined,
 	view: ViewState | undefined,
 	onViewChange: ((view: ViewState) => void) | undefined,
+	linkDropped: readonly string[] = [],
 ) {
 	const [own, setOwn] = useState<ViewState>({ picks: {} });
 	const wanted = view ?? own;
@@ -28,7 +29,7 @@ export function useView(
 	return {
 		tab: kept.view.tab,
 		picks: kept.view.picks,
-		dropped: kept.dropped,
+		dropped: [...linkDropped, ...kept.dropped],
 		setTab: (tab: string) => {
 			set({ ...kept.view, tab });
 		},

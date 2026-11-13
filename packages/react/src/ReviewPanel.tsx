@@ -1,69 +1,13 @@
 import {
-	type Change,
 	type CommandBody,
-	changedWidget,
 	closeGapsCommands,
 	type Doc,
 	type Refusal,
 } from "@derive-dashboards/core";
-import type { ReactNode } from "react";
 import { useDashboards } from "./context";
 import type { DraftEditor } from "./draft";
+import { ChangeList, Panel, type Pointing } from "./Panel";
 import type { Review } from "./review";
-
-/** Where a row of the review points: the tile it is about, lit up on hover and scrolled to on click. */
-export type Pointing = { onPoint: (widget?: string) => void };
-
-/** The side panel every review, history and proposal opens in: a title, a close button, its body. */
-export function Panel(props: { title: string; onClose: () => void; children: ReactNode }) {
-	const { messages } = useDashboards();
-	return (
-		<aside className="dd-panel" aria-label={props.title}>
-			<header className="dd-panel-head">
-				<h3>{props.title}</h3>
-				<button
-					type="button"
-					className="dd-button dd-quiet"
-					aria-keyshortcuts="Escape"
-					onClick={props.onClose}
-				>
-					{messages.close}
-				</button>
-			</header>
-			{props.children}
-		</aside>
-	);
-}
-
-/** Changes as a list, each pointing at its tile. */
-export function ChangeList({ changes, onPoint }: { changes: readonly Change[] } & Pointing) {
-	const { messages } = useDashboards();
-	return (
-		<ul className="dd-changes">
-			{changes.map((change, i) => {
-				const widget = changedWidget(change);
-				return (
-					<li key={`${change.kind}-${widget ?? String(i)}`} data-kind={change.kind}>
-						<button
-							type="button"
-							onMouseEnter={() => {
-								onPoint(widget);
-							}}
-							onFocus={() => {
-								onPoint(widget);
-							}}
-							onMouseLeave={() => {
-								onPoint();
-							}}
-						>
-							{messages.change(change)}
-						</button>
-					</li>
-				);
-			})}
-		</ul>
-	);
-}
 
 /**
  * One change that no longer applies: what it was, why, and the ways out. Put the widget back
