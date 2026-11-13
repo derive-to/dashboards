@@ -45,7 +45,7 @@ function rights(data: DashboardResponse | undefined, editable: boolean) {
 export function useDashboard(id: string, events: DashboardEvents, editable: boolean) {
 	const { client } = useDashboards();
 	const { mutate } = useSWRConfig();
-	const loaded = useSWR(["dd-dashboard", id], () => client.dashboard(id));
+	const loaded = useSWR(["dd-dashboard", id], () => client.getDashboard(id));
 	const refresh = () => {
 		void loaded.mutate();
 		void mutate(LIST_KEY);

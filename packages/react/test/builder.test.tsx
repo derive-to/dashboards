@@ -60,12 +60,12 @@ function client(runs: WireQuery[]): DashboardsClient {
 	};
 	return {
 		meta: () => Promise.resolve(META),
-		run: (query) => {
+		queryRun: (query) => {
 			runs.push(query);
 			return Promise.resolve(answer(query));
 		},
 		memberValues: () => Promise.resolve({ values: ["done", "open"], more: false }),
-		dashboard: () => Promise.reject(new Error("unused")),
+		getDashboard: () => Promise.reject(new Error("unused")),
 		tiles: () => ({
 			[Symbol.asyncIterator]: () => ({
 				next: () => Promise.resolve({ done: true, value: undefined }),
@@ -78,7 +78,7 @@ function client(runs: WireQuery[]): DashboardsClient {
 		applyDraft: () => Promise.reject(new Error("unused")),
 		publishDraft: () => Promise.reject(new Error("unused")),
 		discardDraft: () => Promise.reject(new Error("unused")),
-		list: () => Promise.resolve({ dashboards: [], can: { create: false } }),
+		listDashboards: () => Promise.resolve({ dashboards: [], can: { create: false } }),
 		versions: () => Promise.resolve({ versions: [] }),
 		restore: () => Promise.reject(new Error("Not in this test.")),
 	};
@@ -167,7 +167,7 @@ describe("<WidgetBuilder>", () => {
 	it("says what to do when the server refuses the chart, not the server's sentence", async () => {
 		const refusing = {
 			...client([]),
-			run: () =>
+			queryRun: () =>
 				Promise.reject(new DashboardsError(403, { code: "FORBIDDEN", message: "Forbidden." })),
 		};
 		render(

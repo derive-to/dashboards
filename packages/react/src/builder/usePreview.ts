@@ -35,7 +35,7 @@ export function usePreview(state: BuilderState) {
 	const { query } = wire;
 	const answer = useSWR<QueryAnswer>(
 		query === undefined ? null : ["dd-preview", JSON.stringify(query)],
-		() => (query === undefined ? Promise.reject(new Error("No query.")) : client.run(query)),
+		() => (query === undefined ? Promise.reject(new Error("No query.")) : client.queryRun(query)),
 		{ keepPreviousData: true },
 	);
 	return {

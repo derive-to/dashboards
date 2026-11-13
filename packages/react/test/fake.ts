@@ -99,9 +99,9 @@ export function fakeClient(calls: TilesRequest[]): DashboardsClient {
 	};
 	return {
 		meta: () => Promise.resolve({ sources: [], dashboards: [] }),
-		run: () => Promise.reject(new Error("Not in this test.")),
+		queryRun: () => Promise.reject(new Error("Not in this test.")),
 		memberValues: () => Promise.resolve({ values: [], more: false }),
-		dashboard: (id) =>
+		getDashboard: (id) =>
 			Promise.resolve({
 				id,
 				version: 0,
@@ -126,7 +126,7 @@ export function fakeClient(calls: TilesRequest[]): DashboardsClient {
 		applyDraft: () => Promise.reject(new Error("Not in this test.")),
 		publishDraft: () => Promise.reject(new Error("Not in this test.")),
 		discardDraft: () => Promise.reject(new Error("Not in this test.")),
-		list: () => Promise.resolve({ dashboards: [], can: { create: false } }),
+		listDashboards: () => Promise.resolve({ dashboards: [], can: { create: false } }),
 		versions: () => Promise.resolve({ versions: [] }),
 		restore: () => Promise.reject(new Error("Not in this test.")),
 		records: (request) =>

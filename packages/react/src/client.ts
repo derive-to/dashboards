@@ -26,7 +26,7 @@ type BodyOf<P extends keyof CoreContract> = CoreContract[P]["body"];
 /** The library's endpoints as methods, each typed from `CoreContract`: what the components use. */
 export type DashboardsClient = {
 	meta(): Answer<"/meta">;
-	dashboard(id: string): Answer<"/dashboards/get">;
+	getDashboard(id: string): Answer<"/dashboards/get">;
 	/** Each tile's answer as it finishes, then `{ done: true }`. Stops when `signal` aborts. */
 	tiles(request: TilesRequest, signal?: AbortSignal): AsyncIterable<TileLine>;
 	/** A filter control's values: its own list, or the values its member has under the dashboard. */
@@ -34,7 +34,7 @@ export type DashboardsClient = {
 		request: BodyOf<"/dashboards/control-values">,
 	): Answer<"/dashboards/control-values">;
 	/** A query of the viewer's own, as the widget builder runs it: needs view on what it reads. */
-	run(query: WireQuery, signal?: AbortSignal): Answer<"/query/run">;
+	queryRun(query: WireQuery, signal?: AbortSignal): Answer<"/query/run">;
 	/** A page of a member's values that this viewer can see. */
 	memberValues(request: BodyOf<"/meta/values">): Answer<"/meta/values">;
 	/** A page of the rows behind a tile, under the same filters as its answer. */
@@ -50,7 +50,7 @@ export type DashboardsClient = {
 	/** Drops the draft; a dashboard never published goes with it, unless another editor has it open. */
 	discardDraft(request: BodyOf<"/dashboards/draft/discard">): Answer<"/dashboards/draft/discard">;
 	/** Every dashboard the viewer can open, and their own unpublished ones. */
-	list(): Answer<"/dashboards/list">;
+	listDashboards(): Answer<"/dashboards/list">;
 	/** A dashboard's published versions, newest first. */
 	versions(dashboardId: string): Answer<"/dashboards/versions">;
 	/** Publishes an old version as the next one, for everyone. */
@@ -171,18 +171,18 @@ export function createDashboardsClient<S extends DashboardsServer = DashboardsSe
 	return {
 		call: typed,
 		meta: () => core("/meta"),
-		dashboard: (dashboardId) => core("/dashboards/get", { dashboardId }),
+		getDashboard: (dashboardId) => core("/dashboards/get", { dashboardId }),
 		tiles: (body, signal) => tileLines(request, body, signal),
 		controlValues: (body) => core("/dashboards/control-values", body),
 		records: (body) => core("/dashboards/records", body),
-		run: (query, signal) => core("/query/run", { query }, signal),
+		queryRun: (query, signal) => core("/query/run", { query }, signal),
 		memberValues: (body) => core("/meta/values", body),
 		startDraft: (dashboardId) => core("/dashboards/draft/start", { dashboardId }),
 		newDashboard: (body) => core("/dashboards/new", body),
 		applyDraft: (body) => core("/dashboards/draft/apply", body),
 		publishDraft: (body) => core("/dashboards/draft/publish", body),
 		discardDraft: (body) => core("/dashboards/draft/discard", body),
-		list: () => core("/dashboards/list"),
+		listDashboards: () => core("/dashboards/list"),
 		versions: (dashboardId) => core("/dashboards/versions", { dashboardId }),
 		restore: (body) => core("/dashboards/restore", body),
 	};

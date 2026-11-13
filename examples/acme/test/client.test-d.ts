@@ -31,8 +31,14 @@ describe("a client typed from the server", () => {
 	});
 
 	it("keeps the named methods to the server's answers", () => {
-		type Named = Awaited<ReturnType<typeof client.dashboard>>;
+		type Named = Awaited<ReturnType<typeof client.getDashboard>>;
 		type Served = Awaited<ReturnType<typeof client.call<"/dashboards/get">>>;
 		expectTypeOf<Served>().toExtend<Named>();
+	});
+
+	it("names every method as the server names it: one name per endpoint", () => {
+		type Server = ReturnType<typeof acmeDashboards>;
+		type Named = Exclude<keyof typeof client, "call">;
+		expectTypeOf<Named>().toExtend<keyof Server["api"]>();
 	});
 });

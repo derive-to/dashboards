@@ -20,7 +20,7 @@ describe("a dashboard's life", () => {
 		const opened: string[] = [];
 		const client: DashboardsClient = {
 			...fakeClient([]),
-			list: () =>
+			listDashboards: () =>
 				Promise.resolve({
 					dashboards: [{ id: "d1", title: "Ops", version: 2 }],
 					can: { create: true },
@@ -51,7 +51,7 @@ describe("a dashboard's life", () => {
 		let started = 0;
 		const client: DashboardsClient = {
 			...fakeClient([]),
-			dashboard: (id) =>
+			getDashboard: (id) =>
 				Promise.resolve({
 					id,
 					version: 0,
@@ -78,7 +78,7 @@ describe("a dashboard's life", () => {
 		const restored: unknown[] = [];
 		const client: DashboardsClient = {
 			...fakeClient([]),
-			dashboard: (id) =>
+			getDashboard: (id) =>
 				Promise.resolve({ id, version: 2, document: doc, can: { edit: true, manage: false } }),
 			versions: () =>
 				Promise.resolve({
@@ -111,7 +111,7 @@ describe("a dashboard's life", () => {
 		const published: unknown[] = [];
 		const client: DashboardsClient = {
 			...fakeClient([]),
-			dashboard: (id) =>
+			getDashboard: (id) =>
 				Promise.resolve({ id, version: 1, document: doc, can: { edit: true, manage: false } }),
 			startDraft: (id) => Promise.resolve({ ...draftOf(id), revision: 1 }),
 			publishDraft: () => Promise.resolve({ dashboardId: "d1", version: 2 }),

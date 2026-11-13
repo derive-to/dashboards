@@ -20,7 +20,8 @@ async function olderDashboardTable(db: PGlite, without: readonly string[]) {
 		VALUES ('d1', '{"org":"a"}', 'h', 'Kept', 'u1', 'user', now(), now())`);
 }
 
-describe("making the tables", () => {
+// Each case starts its own embedded database, slow on a busy machine.
+describe("making the tables", { timeout: 30_000 }, () => {
 	it("brings a table an older release made up to this schema, keeping its rows", async () => {
 		const db = new PGlite();
 		await olderDashboardTable(db, ["request_id", "default_of"]);

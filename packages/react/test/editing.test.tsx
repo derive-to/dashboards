@@ -26,7 +26,7 @@ describe("editing", () => {
 		};
 		const client: DashboardsClient = {
 			...base,
-			dashboard: (id) =>
+			getDashboard: (id) =>
 				Promise.resolve({ id, version: 0, document: doc, can: { edit: true, manage: false } }),
 			startDraft: () => Promise.resolve(draft(0, doc)),
 			applyDraft: (request) => {
@@ -74,7 +74,7 @@ describe("editing", () => {
 		});
 		const client: DashboardsClient = {
 			...fakeClient([]),
-			dashboard: (id) =>
+			getDashboard: (id) =>
 				Promise.resolve({ id, version: 0, document: doc, can: { edit: true, manage: false } }),
 			startDraft: () => Promise.resolve(draft(0)),
 			applyDraft: (request) => {

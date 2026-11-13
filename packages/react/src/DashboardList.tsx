@@ -74,7 +74,7 @@ export function DashboardList({
 	onOpen: (id: string) => void;
 }) {
 	const { client, messages } = useDashboards();
-	const list = useSWR(LIST_KEY, () => client.list());
+	const list = useSWR(LIST_KEY, () => client.listDashboards());
 	const { making, error, create } = useCreate(onOpen, async () => {
 		await list.mutate();
 	});
