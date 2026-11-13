@@ -12,7 +12,7 @@ const grain = z.enum(["hour", "day", "week", "month", "quarter", "year"]);
 const pick = z.union([
 	z.strictObject({
 		op: z.enum([...POSITIVE_OPS, ...NEGATIVE_OPS, ...NULL_OPS]),
-		values: z.array(primitive).max(100),
+		values: z.array(primitive).max(100).readonly(),
 	}),
 	z.strictObject({ last: z.int().min(1).max(10_000), unit: grain, includeCurrent: z.boolean() }),
 	z.strictObject({ from: z.string().max(40), to: z.string().max(40) }),
@@ -76,7 +76,7 @@ export const bodies = {
 	applyDraft: z.strictObject({
 		dashboardId: id,
 		baseRevision: z.int().min(0),
-		commands: z.array(z.unknown()).min(1).max(100),
+		commands: z.array(z.unknown()).min(1).max(100).readonly(),
 	}),
 	publishDraft: z.strictObject({
 		dashboardId: id,

@@ -4,6 +4,7 @@ import {
 	type DashHook,
 	type DashOptions,
 	type EndpointContext,
+	type HeadersLike,
 	type Principal,
 } from "@derive-dashboards/core";
 import { EngineError } from "@derive-dashboards/core/engine";
@@ -73,13 +74,8 @@ async function runHooks(hooks: readonly DashHook[], path: string, ctx: EndpointC
 	}
 }
 
-async function dispatch(
-	rt: Runtime,
-	hooks: Hooks,
-	endpoint: DashEndpoint,
-	request: Request,
-): Promise<Response> {
-	checkOrigin(rt.options, endpoint, request);
+/** One endpoint for one request: the viewer, access, the body, hooks, then the handler's answer. */
+async function run(rt: Runtime, hooks: Hooks, endpoint: DashEndpoint, request: Request) {
 	const principal = await principalOf(rt.options, request);
 	const raw = await readBody(request);
 	await authorize(rt.options, endpoint, { body: raw, principal, request });
@@ -88,7 +84,40 @@ async function dispatch(
 	await runHooks(hooks.before, endpoint.path, ctx);
 	const output = await endpoint.handler(ctx);
 	await runHooks(hooks.after, endpoint.path, ctx);
+	return output;
+}
+
+async function dispatch(
+	rt: Runtime,
+	hooks: Hooks,
+	endpoint: DashEndpoint,
+	request: Request,
+): Promise<Response> {
+	checkOrigin(rt.options, endpoint, request);
+	const output = await run(rt, hooks, endpoint, request);
 	return endpoint.respond === "ndjson" ? ndjson(output) : json(200, output);
+}
+
+/**
+ * Calls an endpoint from the host's own server, as better-auth's `auth.api` does: through the
+ * same viewer, access check, body schema and hooks as over HTTP, as the viewer the `headers`
+ * name (pass the incoming request's), and answers with the value itself. A refusal throws
+ * `HttpError` with its code. There is no browser, so no origin to check.
+ */
+export function serverCall(rt: Runtime, endpoint: DashEndpoint) {
+	const hooks = hooksOf(rt);
+	const base = rt.options.basePath ?? "/api/dashboards";
+	return (input: { body?: unknown; headers?: HeadersLike } = {}) => {
+		const headers = new Headers(input.headers);
+		headers.set("content-type", "application/json");
+		const get = endpoint.method === "GET";
+		const request = new Request(`http://server.call${base}${endpoint.path}`, {
+			method: endpoint.method,
+			headers,
+			...(get ? {} : { body: JSON.stringify(input.body ?? {}) }),
+		});
+		return run(rt, hooks, endpoint, request);
+	};
 }
 
 /**
@@ -103,6 +132,15 @@ function errorOf(rt: Runtime, error: unknown, request: Request): Response {
 	// oxlint-disable-next-line no-console
 	(rt.options.onError ?? console.error)(error, request);
 	return json(500, { error: { code: "INTERNAL", message: BASE_ERROR_CODES.INTERNAL } });
+}
+
+/** Each plugin's hooks, in plugin order. */
+function hooksOf(rt: Runtime): Hooks {
+	const plugins = rt.options.plugins ?? [];
+	return {
+		before: plugins.flatMap((p) => p.hooks?.before ?? []),
+		after: plugins.flatMap((p) => p.hooks?.after ?? []),
+	};
 }
 
 /** Every endpoint, the core's and each plugin's; two at one method and path refuse to start. */
@@ -120,11 +158,7 @@ function routes(rt: Runtime) {
 			throw new Error(`Two endpoints answer ${endpoint.method} ${endpoint.path}.`);
 		addRoute(router, endpoint.method, path, endpoint);
 	}
-	const hooks = {
-		before: plugins.flatMap((p) => p.hooks?.before ?? []),
-		after: plugins.flatMap((p) => p.hooks?.after ?? []),
-	};
-	return { router, hooks };
+	return { router, hooks: hooksOf(rt) };
 }
 
 /**

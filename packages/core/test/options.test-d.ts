@@ -35,12 +35,12 @@ const base = {
 describe("options and what is inferred from them", () => {
 	it("exposes a plugin's endpoints under its id, with the exact body", () => {
 		const dash = deriveDashboards({ ...base, plugins: [sharing, variables] });
-		expectTypeOf(dash.api.variables.set.path).toEqualTypeOf<"/variables/set">();
-		type SetEndpoint = typeof dash.api.variables.set;
-		expectTypeOf<ReturnType<SetEndpoint["parse"]>>().toEqualTypeOf<{
+		// A plugin's endpoint is a server-side call under its id, its body exactly the endpoint's.
+		expectTypeOf(dash.api.variables.set).parameter(0).toHaveProperty("body").toEqualTypeOf<{
 			name: string;
 			values: string[];
 		}>();
+		expectTypeOf<keyof typeof dash.$Infer.Endpoints>().toEqualTypeOf<"/variables/set">();
 		assertType<"VARIABLE_UNKNOWN">(dash.$ERROR_CODES.VARIABLE_UNKNOWN.code);
 		assertType<"MODEL_INVALID">(dash.$ERROR_CODES.MODEL_INVALID.code);
 	});

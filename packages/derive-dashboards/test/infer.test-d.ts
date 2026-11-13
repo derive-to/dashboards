@@ -1,4 +1,11 @@
-import { createDashEndpoint, type DashPlugin, defineErrorCodes } from "@derive-dashboards/core";
+import {
+	type CoreContract,
+	createDashEndpoint,
+	type DashEndpoint,
+	type DashPlugin,
+	defineErrorCodes,
+	type HeadersLike,
+} from "@derive-dashboards/core";
 import { assertType, describe, expectTypeOf, it } from "vitest";
 import { deriveDashboards } from "../src/index";
 import { fixtureOptions } from "./fixture";
@@ -22,7 +29,13 @@ const { options } = fixtureOptions();
 describe("deriveDashboards is typed from its options", () => {
 	it("types a plugin's endpoints and error codes, and the model's members", () => {
 		const dash = deriveDashboards({ ...options, plugins: [variables] });
-		expectTypeOf(dash.api.variables.set.path).toEqualTypeOf<"/variables/set">();
+		// A plugin's endpoint, and the library's own, are server-side calls, typed from the endpoint.
+		expectTypeOf(dash.api.variables.set).parameter(0).toEqualTypeOf<{
+			body: { name: string };
+			headers?: HeadersLike;
+		}>();
+		expectTypeOf(dash.api.variables.set).returns.resolves.toEqualTypeOf<{ saved: string }>();
+		expectTypeOf(dash.api.getDashboard).returns.resolves.toHaveProperty("can");
 		// A typed client reaches the plugin's endpoint, and the library's own, by path.
 		expectTypeOf<keyof typeof dash.$Infer.Endpoints>().toExtend<string>();
 		expectTypeOf<
@@ -40,5 +53,30 @@ describe("deriveDashboards is typed from its options", () => {
 	it("does not compile with two plugins of one id", () => {
 		// @ts-expect-error two plugins with the id "variables"
 		assertType<unknown>(deriveDashboards({ ...options, plugins: [variables, variables] }));
+	});
+});
+
+/** The server's own endpoints, as a typed client sees them. */
+const served = deriveDashboards(options);
+type Served = (typeof served)["$Infer"]["Endpoints"];
+type AnswerOf<X> = X extends DashEndpoint<string, unknown, infer O> ? Awaited<O> : never;
+type BodyIn<X> = X extends DashEndpoint<string, infer B> ? B : never;
+
+/** Each contract path the server does not serve, or serves with another body or answer. */
+type Drift = {
+	[P in keyof CoreContract]: P extends keyof Served
+		? AnswerOf<Served[P]> extends CoreContract[P]["answer"]
+			? CoreContract[P]["body"] extends undefined
+				? never
+				: CoreContract[P]["body"] extends BodyIn<Served[P]>
+					? never
+					: `${P}: body`
+			: `${P}: answer`
+		: `${P}: missing`;
+}[keyof CoreContract];
+
+describe("the core contract", () => {
+	it("is what the server serves: every path, body and answer the client is written from", () => {
+		expectTypeOf<Drift>().toBeNever();
 	});
 });

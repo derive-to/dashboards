@@ -1,4 +1,4 @@
-import { type QueryAnswer, toWire, type Widget, type WireQuery } from "@derive-dashboards/core";
+import type { Widget } from "@derive-dashboards/core";
 import { useState } from "react";
 import useSWR from "swr";
 import { useDashboards } from "../context";
@@ -8,36 +8,9 @@ import * as calc from "./calc";
 import { labelOf, type Meta } from "./labels";
 import { measureHint } from "./options";
 import * as ops from "./state";
+import { usePreview } from "./usePreview";
 
 const NO_META: Meta = { sources: [] };
-
-/** The wire query the preview runs, or why the stored one cannot run yet. */
-function wireOf(state: BuilderState): { query?: WireQuery; problem?: string } {
-	if (state.query === undefined) return {};
-	try {
-		return { query: toWire(state.query).wire };
-	} catch (error) {
-		return { problem: error instanceof Error ? error.message : String(error) };
-	}
-}
-
-/** The live answer to the query being built; the last one stays while the next loads. */
-function usePreview(state: BuilderState) {
-	const { client } = useDashboards();
-	const wire = wireOf(state);
-	const { query } = wire;
-	const answer = useSWR<QueryAnswer>(
-		query === undefined ? null : ["dd-preview", JSON.stringify(query)],
-		() => (query === undefined ? Promise.reject(new Error("No query.")) : client.run(query)),
-		{ keepPreviousData: true },
-	);
-	const failed = answer.error instanceof Error ? answer.error.message : undefined;
-	return {
-		answer: answer.data,
-		error: wire.problem ?? failed,
-		loading: answer.isLoading || answer.isValidating,
-	};
-}
 
 type Change<A extends unknown[]> = (meta: Meta, state: BuilderState, ...args: A) => BuilderState;
 

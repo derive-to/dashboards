@@ -2,6 +2,7 @@ import {
 	BASE_ERROR_CODES,
 	type CodeDashboard,
 	type Dash,
+	type DashEndpoint,
 	type DashOptions,
 	type DashPlugin,
 	type SourceName,
@@ -9,8 +10,8 @@ import {
 } from "@derive-dashboards/core";
 import { loadDocument } from "@derive-dashboards/core/schema";
 import { createCache } from "./cache";
-import type { coreEndpoints } from "./endpoints/index";
-import { createHandler } from "./handler";
+import { coreEndpoints } from "./endpoints/index";
+import { createHandler, serverCall } from "./handler";
 
 /**
  * Code-defined dashboards are checked when the handler is made, not when a viewer opens one: an
@@ -38,32 +39,37 @@ function checkConnections(options: DashOptions): void {
 		);
 }
 
-/** Two plugins with one id would answer each other's paths: refuse to start. */
-function checkPluginIds(options: DashOptions): void {
+/**
+ * Two plugins with one id would answer each other's paths, and a plugin named like one of the
+ * library's calls would hide it under `api`: refuse to start.
+ */
+function checkPluginIds(options: DashOptions, taken: readonly string[]): void {
 	const ids = (options.plugins ?? []).map((p) => p.id);
 	const twice = ids.find((id, i) => ids.indexOf(id) !== i);
 	if (twice !== undefined) throw new Error(`Two plugins have the id "${twice}".`);
+	const clash = ids.find((id) => taken.includes(id));
+	if (clash !== undefined)
+		throw new Error(`A plugin's id "${clash}" is a name the library uses under \`api\`.`);
 }
 
-/** The library's own endpoints, each with its path, body and answer. */
-type CoreEndpoint = ReturnType<typeof coreEndpoints>[keyof ReturnType<typeof coreEndpoints>];
-
-/** What `deriveDashboards` returns: `$Infer.Endpoints` types a client from this server. */
-export type DashServer<O extends DashOptions> = Dash<O, CoreEndpoint>;
+/** What `deriveDashboards` returns: `api` calls every endpoint; `$Infer.Endpoints` types a client. */
+export type DashServer<O extends DashOptions> = Dash<O, ReturnType<typeof coreEndpoints>>;
 
 /**
  * Embedded dashboards for your product. Pass the model, how to read the viewer, who may see
  * what, and the connections the model reads; mount the returned handler. Everything it
  * returns is typed from the options: `$Infer.Member` and `$Infer.Query` from the model,
- * `api` and `$ERROR_CODES` from the plugins.
+ * `$ERROR_CODES` from the plugins, and `api`: every endpoint, the library's by name and each
+ * plugin's under its id, as a server-side call.
  */
 export function deriveDashboards<const O extends DashOptions>(
 	options: O & { plugins?: UniqueIds<O["plugins"]> },
 ): DashServer<O> {
 	checkConnections(options);
-	checkPluginIds(options);
 	const checked = { ...options, dashboards: checkedDashboards(options) };
 	const rt = { options: checked, cache: createCache(checked) };
+	const library = coreEndpoints(rt);
+	checkPluginIds(options, ["cache", ...Object.keys(library)]);
 	const plugins: readonly DashPlugin[] = options.plugins ?? [];
 	const invalidate = async (a: {
 		tenant: Record<string, string>;
@@ -71,14 +77,17 @@ export function deriveDashboards<const O extends DashOptions>(
 	}) => {
 		await rt.cache?.invalidate(a.tenant, a.sources);
 	};
-	const endpoints = Object.fromEntries(plugins.map((p) => [p.id, p.endpoints ?? {}]));
+	const calls = (record: Record<string, DashEndpoint>) =>
+		Object.fromEntries(Object.entries(record).map(([name, e]) => [name, serverCall(rt, e)]));
+	const core = calls(library);
+	const endpoints = Object.fromEntries(plugins.map((p) => [p.id, calls(p.endpoints ?? {})]));
 	const codes: Record<string, unknown> = { ...BASE_ERROR_CODES };
 	for (const p of plugins) Object.assign(codes, p.$ERROR_CODES);
 	// Built from the same plugin tuple the types read; `$Infer` carries types only.
 	/* oxlint-disable typescript/no-unsafe-type-assertion */
 	return {
 		handler: createHandler(rt),
-		api: { cache: { invalidate }, ...endpoints } as DashServer<O>["api"],
+		api: { cache: { invalidate }, ...core, ...endpoints } as DashServer<O>["api"],
 		$ERROR_CODES: codes as DashServer<O>["$ERROR_CODES"],
 		$Infer: {} as DashServer<O>["$Infer"],
 		options,

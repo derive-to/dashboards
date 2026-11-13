@@ -122,4 +122,9 @@ export const ENGLISH: Messages = {
 	restoreAsk: (n) =>
 		`Make version ${n} current for everyone? The versions after it stay in the history.`,
 	listFailed: "The dashboards could not be loaded.",
+	previewForbidden:
+		"You can't read one of the fields this chart uses. Remove it, or ask an admin for access.",
+	previewSlow: "This chart took too long. Try a shorter range or fewer groups.",
+	previewInvalid: (reason) => `This chart can't be drawn yet: ${reason}`,
+	previewFailed: "The chart could not load. Try again.",
 };

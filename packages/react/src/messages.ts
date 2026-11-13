@@ -126,6 +126,11 @@ export type Messages = {
 	restore: string;
 	restoreAsk: (n: number) => string;
 	listFailed: string;
+	/** Why the builder's chart did not draw, each saying what to do. */
+	previewForbidden: string;
+	previewSlow: string;
+	previewInvalid: (reason: string) => string;
+	previewFailed: string;
 };
 
 export { ENGLISH } from "./english";

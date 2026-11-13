@@ -66,6 +66,25 @@ Give a publish a `requestId` that names the draft at its revision (the React cli
 - **Errors** are `{ error: { code, message, issues? } }`, with codes from `docs/errors.md`. In a
   stream, a refused tile or query is its own line and the others still answer.
 
+## Calling from your server
+
+Every endpoint is also a call on `dashboards.api`, the way better-auth's are on `auth.api`: the
+library's by name (`api.getDashboard`, `api.listDashboards`, `api.queryRun`, …) and each
+plugin's under its id (`api.notes.add`). A call runs as the viewer its `headers` name (pass the
+incoming request's), through the same access check, body schema and hooks as over HTTP, and
+answers with the value; a refusal throws `HttpError` with its code.
+
+```ts
+const dashboard = await dashboards.api.getDashboard({
+	body: { dashboardId: "default:overview" },
+	headers: request.headers,
+});
+```
+
+The paths, bodies and answers of the library's endpoints are one type, `CoreContract` in
+`@derive-dashboards/core`: the server is checked against it, and the React client is written
+from it.
+
 ## Plugins and hooks
 
 A plugin's `endpoints` are mounted at their own paths beside these; two endpoints at one method

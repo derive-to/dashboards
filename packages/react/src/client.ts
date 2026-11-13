@@ -1,19 +1,9 @@
 import type {
 	ApiError,
-	Command,
-	DashboardListResponse,
-	DashboardResponse,
+	CoreContract,
 	DashEndpoint,
-	DraftResponse,
-	MetaResponse,
-	Picks,
-	PublishResponse,
-	QueryAnswer,
-	RecordsResponse,
 	TileLine,
 	TilesRequest,
-	ValuesResponse,
-	VersionEntry,
 	WireQuery,
 } from "@derive-dashboards/core";
 
@@ -29,67 +19,42 @@ export class DashboardsError extends Error {
 	}
 }
 
+/** The answer and body of one of the library's endpoints, from the one contract in core. */
+type Answer<P extends keyof CoreContract> = Promise<CoreContract[P]["answer"]>;
+type BodyOf<P extends keyof CoreContract> = CoreContract[P]["body"];
+
+/** The library's endpoints as methods, each typed from `CoreContract`: what the components use. */
 export type DashboardsClient = {
-	meta(): Promise<MetaResponse>;
-	dashboard(id: string): Promise<DashboardResponse>;
+	meta(): Answer<"/meta">;
+	dashboard(id: string): Answer<"/dashboards/get">;
 	/** Each tile's answer as it finishes, then `{ done: true }`. Stops when `signal` aborts. */
 	tiles(request: TilesRequest, signal?: AbortSignal): AsyncIterable<TileLine>;
 	/** A filter control's values: its own list, or the values its member has under the dashboard. */
-	controlValues(request: {
-		dashboardId: string;
-		controlId: string;
-		search?: string;
-		limit?: number;
-	}): Promise<ValuesResponse>;
+	controlValues(
+		request: BodyOf<"/dashboards/control-values">,
+	): Answer<"/dashboards/control-values">;
 	/** A query of the viewer's own, as the widget builder runs it: needs view on what it reads. */
-	run(query: WireQuery, signal?: AbortSignal): Promise<QueryAnswer>;
+	run(query: WireQuery, signal?: AbortSignal): Answer<"/query/run">;
 	/** A page of a member's values that this viewer can see. */
-	memberValues(request: {
-		member: string;
-		search?: string;
-		limit?: number;
-	}): Promise<ValuesResponse>;
+	memberValues(request: BodyOf<"/meta/values">): Answer<"/meta/values">;
 	/** A page of the rows behind a tile, under the same filters as its answer. */
-	records(request: {
-		dashboardId: string;
-		widgetId: string;
-		picks?: Picks;
-		offset?: number;
-		limit?: number;
-		draft?: true;
-	}): Promise<RecordsResponse>;
+	records(request: BodyOf<"/dashboards/records">): Answer<"/dashboards/records">;
 	/** The caller's open draft of a dashboard, or a new one from its current version. */
-	startDraft(dashboardId: string): Promise<DraftResponse>;
-	/** A draft of a new dashboard; it serves nothing until its first publish. */
+	startDraft(dashboardId: string): Answer<"/dashboards/draft/start">;
 	/** A draft of a new dashboard, which only its maker sees until they publish it; `requestId` makes a retry create it once. */
-	newDashboard(request: { title: string; requestId?: string }): Promise<DraftResponse>;
+	newDashboard(request: BodyOf<"/dashboards/new">): Answer<"/dashboards/new">;
 	/** Applies edits to the draft, all or nothing, against the revision they were made on. */
-	applyDraft(request: {
-		dashboardId: string;
-		baseRevision: number;
-		commands: readonly Command[];
-	}): Promise<{ draft: DraftResponse; acknowledged: readonly string[] }>;
+	applyDraft(request: BodyOf<"/dashboards/draft/apply">): Answer<"/dashboards/draft/apply">;
 	/** Publishes the draft as the next version. A retry with the same `requestId` returns it again. */
-	publishDraft(request: {
-		dashboardId: string;
-		expectedRevision: number;
-		requestId: string;
-	}): Promise<PublishResponse>;
+	publishDraft(request: BodyOf<"/dashboards/draft/publish">): Answer<"/dashboards/draft/publish">;
 	/** Drops the draft; a dashboard never published goes with it, unless another editor has it open. */
-	discardDraft(request: {
-		dashboardId: string;
-		expectedRevision: number;
-	}): Promise<{ discarded: true; removed: boolean }>;
+	discardDraft(request: BodyOf<"/dashboards/draft/discard">): Answer<"/dashboards/draft/discard">;
 	/** Every dashboard the viewer can open, and their own unpublished ones. */
-	list(): Promise<DashboardListResponse>;
+	list(): Answer<"/dashboards/list">;
 	/** A dashboard's published versions, newest first. */
-	versions(dashboardId: string): Promise<{ versions: VersionEntry[] }>;
+	versions(dashboardId: string): Answer<"/dashboards/versions">;
 	/** Publishes an old version as the next one, for everyone. */
-	restore(request: {
-		dashboardId: string;
-		version: number;
-		requestId: string;
-	}): Promise<PublishResponse>;
+	restore(request: BodyOf<"/dashboards/restore">): Answer<"/dashboards/restore">;
 };
 
 export type ClientOptions = {
@@ -198,25 +163,27 @@ export function createDashboardsClient<S extends DashboardsServer = DashboardsSe
 	}
 	const typed = (path: string, body?: unknown, signal?: AbortSignal) =>
 		fetchJson(path, body, signal);
+	/** One of the library's endpoints, its body and answer from the contract. */
+	const core = <P extends keyof CoreContract>(
+		path: P,
+		...args: BodyOf<P> extends undefined ? [] : [body: BodyOf<P>, signal?: AbortSignal]
+	) => fetchJson<CoreContract[P]["answer"]>(path, ...args);
 	return {
 		call: typed,
-		meta: () => fetchJson<MetaResponse>("/meta"),
-		dashboard: (id) => fetchJson<DashboardResponse>("/dashboards/get", { dashboardId: id }),
+		meta: () => core("/meta"),
+		dashboard: (dashboardId) => core("/dashboards/get", { dashboardId }),
 		tiles: (body, signal) => tileLines(request, body, signal),
-		controlValues: (body) => fetchJson<ValuesResponse>("/dashboards/control-values", body),
-		records: (body) => fetchJson<RecordsResponse>("/dashboards/records", body),
-		run: (query, signal) => fetchJson<QueryAnswer>("/query/run", { query }, signal),
-		memberValues: (body) => fetchJson<ValuesResponse>("/meta/values", body),
-		startDraft: (dashboardId) =>
-			fetchJson<DraftResponse>("/dashboards/draft/start", { dashboardId }),
-		newDashboard: (body) => fetchJson<DraftResponse>("/dashboards/new", body),
-		applyDraft: (body) => fetchJson("/dashboards/draft/apply", body),
-		publishDraft: (body) => fetchJson<PublishResponse>("/dashboards/draft/publish", body),
-		discardDraft: (body) =>
-			fetchJson<{ discarded: true; removed: boolean }>("/dashboards/draft/discard", body),
-		list: () => fetchJson<DashboardListResponse>("/dashboards/list"),
-		versions: (dashboardId) =>
-			fetchJson<{ versions: VersionEntry[] }>("/dashboards/versions", { dashboardId }),
-		restore: (body) => fetchJson<PublishResponse>("/dashboards/restore", body),
+		controlValues: (body) => core("/dashboards/control-values", body),
+		records: (body) => core("/dashboards/records", body),
+		run: (query, signal) => core("/query/run", { query }, signal),
+		memberValues: (body) => core("/meta/values", body),
+		startDraft: (dashboardId) => core("/dashboards/draft/start", { dashboardId }),
+		newDashboard: (body) => core("/dashboards/new", body),
+		applyDraft: (body) => core("/dashboards/draft/apply", body),
+		publishDraft: (body) => core("/dashboards/draft/publish", body),
+		discardDraft: (body) => core("/dashboards/draft/discard", body),
+		list: () => core("/dashboards/list"),
+		versions: (dashboardId) => core("/dashboards/versions", { dashboardId }),
+		restore: (body) => core("/dashboards/restore", body),
 	};
 }

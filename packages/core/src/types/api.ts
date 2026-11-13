@@ -1,8 +1,8 @@
-import type { Doc } from "../document/types";
-import type { Cell, Picks } from "../query/types";
+import type { Command, Doc } from "../document/types";
+import type { Cell, Picks, WireQuery } from "../query/types";
 import type { RecordColumn, Result } from "../result/types";
 import type { Issue, Primitive } from "./primitives";
-import type { Draft, Published } from "./store";
+import type { Draft, Published, VersionEntry } from "./store";
 
 /** The HTTP contract between the handler and its clients. */
 
@@ -108,3 +108,54 @@ export type TileLine =
 	| { i: number; ok: true; result: TileAnswer }
 	| { i: number; ok: false; error: ApiError }
 	| { done: true };
+
+/**
+ * The library's own endpoints a client calls with one JSON answer, by path: the body each takes
+ * (`undefined` for a GET) and the answer it gives. The one statement of the wire: the server's
+ * endpoints are checked against it by a type test, and the React client's methods are written
+ * from it, so the two cannot drift. A plugin's endpoints are typed from the server instead.
+ */
+export type CoreContract = {
+	"/meta": { body: undefined; answer: MetaResponse };
+	"/meta/values": {
+		body: { member: string; search?: string; limit?: number };
+		answer: ValuesResponse;
+	};
+	"/dashboards/list": { body: undefined; answer: DashboardListResponse };
+	"/dashboards/get": { body: { dashboardId: string }; answer: DashboardResponse };
+	"/dashboards/control-values": {
+		body: { dashboardId: string; controlId: string; search?: string; limit?: number };
+		answer: ValuesResponse;
+	};
+	"/dashboards/records": {
+		body: {
+			dashboardId: string;
+			widgetId: string;
+			picks?: Picks;
+			offset?: number;
+			limit?: number;
+			draft?: true;
+		};
+		answer: RecordsResponse;
+	};
+	"/query/run": { body: { query: WireQuery }; answer: QueryAnswer };
+	"/dashboards/draft/start": { body: { dashboardId: string }; answer: DraftResponse };
+	"/dashboards/new": { body: { title: string; requestId?: string }; answer: DraftResponse };
+	"/dashboards/draft/apply": {
+		body: { dashboardId: string; baseRevision: number; commands: readonly Command[] };
+		answer: { draft: DraftResponse; acknowledged: readonly string[] };
+	};
+	"/dashboards/draft/publish": {
+		body: { dashboardId: string; expectedRevision: number; requestId: string };
+		answer: PublishResponse;
+	};
+	"/dashboards/draft/discard": {
+		body: { dashboardId: string; expectedRevision: number };
+		answer: { discarded: true; removed: boolean };
+	};
+	"/dashboards/versions": { body: { dashboardId: string }; answer: { versions: VersionEntry[] } };
+	"/dashboards/restore": {
+		body: { dashboardId: string; version: number; requestId: string };
+		answer: PublishResponse;
+	};
+};

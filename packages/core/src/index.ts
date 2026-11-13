@@ -143,35 +143,9 @@ export { isMark, markedRows } from "./result/marks";
 export type * from "./result/types";
 export * from "./store/index";
 export * from "./time/index";
-export type {
-	ApiError,
-	DashboardListResponse,
-	DashboardResponse,
-	DraftResponse,
-	MetaJoin,
-	MetaMember,
-	MetaResponse,
-	PublishResponse,
-	QueryAnswer,
-	QueryLine,
-	RecordsResponse,
-	TileAnswer,
-	TileLine,
-	TileRequest,
-	TileResult,
-	TilesRequest,
-	ValidateResponse,
-	ValuesResponse,
-} from "./types/api";
-export type {
-	CoreApi,
-	CreateDash,
-	Dash,
-	EndpointsByPath,
-	PluginEndpoints,
-	PluginErrorCodes,
-	UniqueIds,
-} from "./types/infer";
+// Every wire type, and everything the entry function infers.
+export type * from "./types/api";
+export type * from "./types/infer";
 export type { CodeDashboard, DashOptions, Handle, SecondaryStorage } from "./types/options";
 export {
 	createDashEndpoint,

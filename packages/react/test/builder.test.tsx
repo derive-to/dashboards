@@ -7,7 +7,12 @@ import type {
 } from "@derive-dashboards/core";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { type DashboardsClient, DashboardsProvider, WidgetBuilder } from "../src/index";
+import {
+	type DashboardsClient,
+	DashboardsError,
+	DashboardsProvider,
+	WidgetBuilder,
+} from "../src/index";
 import { META } from "./fixtures";
 
 afterEach(cleanup);
@@ -157,5 +162,25 @@ describe("<WidgetBuilder>", () => {
 			.toEqual({
 				all: [{ member: "task.status", op: "notIn", values: ["done"] }],
 			});
+	});
+
+	it("says what to do when the server refuses the chart, not the server's sentence", async () => {
+		const refusing = {
+			...client([]),
+			run: () =>
+				Promise.reject(new DashboardsError(403, { code: "FORBIDDEN", message: "Forbidden." })),
+		};
+		render(
+			<DashboardsProvider client={refusing} locale="en-US">
+				<WidgetBuilder onSave={noop} onCancel={noop} />
+			</DashboardsProvider>,
+		);
+		const search = await screen.findByRole("combobox");
+		await screen.findByText("Hours logged");
+		fireEvent.change(search, { target: { value: "hou" } });
+		fireEvent.keyDown(search, { key: "Enter" });
+		expect(
+			await screen.findByText(/You can't read one of the fields this chart uses/u),
+		).toBeTruthy();
 	});
 });
