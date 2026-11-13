@@ -1,9 +1,10 @@
 import type { TenantKey } from "../types/primitives";
-import type { PolicyBinding, SourceDef, TenantBinding } from "./types";
+import type { Model, PolicyBinding, SourceDef, TenantBinding } from "./types";
 
 // Tenancy and row policy are opt-in. A model with no tenant keys is one tenant: its sources
 // are shared. A source with no policy shows every row. Once a model has tenant keys, each
-// source must say how it is tied to them (validation refuses one that does not).
+// source must say how it is tied to them: validation refuses one that does not, the engine and
+// the oracle refuse a request on such a model, and the plan check restates the rule itself.
 
 /** The model's tenant keys; none for a model of one tenant. */
 export function tenantKeys(model: {
@@ -12,9 +13,22 @@ export function tenantKeys(model: {
 	return model.tenant?.keys ?? [];
 }
 
-/** How a source is tied to a tenant: as declared, else shared. */
-export function tenantBinding(def: SourceDef): TenantBinding {
-	return def.tenant ?? { shared: true };
+/** The first source a model with tenant keys leaves untied to them; none when the model is sound. */
+export function untiedSource(model: Model): string | undefined {
+	if (tenantKeys(model).length === 0) return undefined;
+	return Object.entries(model.sources).find(([, def]) => def.tenant === undefined)?.[0];
+}
+
+/**
+ * How a source is tied to a tenant: as declared, else shared in a model of one tenant. A model
+ * with tenant keys and a source tied to none is never read: it throws.
+ */
+export function tenantBinding(model: Model, def: SourceDef): TenantBinding {
+	if (def.tenant !== undefined) return def.tenant;
+	if (tenantKeys(model).length === 0) return { shared: true };
+	throw new TypeError(
+		"The model has tenant keys and a source tied to none of them. Check it with defineModel.",
+	);
 }
 
 /** A source's row policy: as declared, else every row. */

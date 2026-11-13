@@ -23,6 +23,7 @@ Returned by `validateModel` and thrown by `defineModel`.
 | `FILTER_JOIN_NOT_TO_MANY` | A some or none filter goes through a join to one row. |
 | `FILTER_JOIN_UNKNOWN` | A filter names a join that does not exist. |
 | `FILTER_MEMBER_UNKNOWN` | A filter names a dimension the source does not have. |
+| `FILTER_OP_UNKNOWN` | A filter in the model or a row rule uses an operator that does not exist. |
 | `JOIN_ACROSS_CONNECTIONS` | A join links sources on two connections. |
 | `JOIN_ON_EMPTY` | A join has no column pair. |
 | `JOIN_TARGET_UNKNOWN` | A join targets a source that does not exist. |
@@ -42,6 +43,7 @@ Returned by `validateModel` and thrown by `defineModel`.
 | `POLICY_SERVER_RULE_UNNAMED` | A rule for the server channel has no name. |
 | `POLICY_UNKNOWN` | A source names a policy that does not exist. |
 | `POLICY_VIEWER_OFF_USER` | A rule for a channel with no viewer uses a viewer value. |
+| `POLICY_VIEWER_REF_INVALID` | A rule compares with a viewer value that does not exist. |
 | `RATIO_MERGE` | A ratio has a merge other than "none". |
 | `RATIO_OF_RATIO` | A ratio's operand is itself a ratio. |
 | `RATIO_OPERAND_UNKNOWN` | A ratio names a measure that does not exist. |

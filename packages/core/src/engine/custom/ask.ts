@@ -18,7 +18,8 @@ export function checked(ask: Asking): void {
 	assertPlan(ask.at.plan, ask.input.model, ask.ctx, [...ask.at.touched]);
 }
 
-/** The viewer's tenant, as every request carries it. */
+/** The viewer's tenant by the model's tenant keys, as every request carries it; `{}` with none. */
 export function tenantOf(ask: Asking): Readonly<Record<string, string>> {
-	return principalTenant(ask.input.principal);
+	const values = principalTenant(ask.input.principal);
+	return Object.fromEntries((ask.input.model.tenant?.keys ?? []).map((k) => [k, values[k] ?? ""]));
 }

@@ -41,9 +41,11 @@ const USAGE = `Usage: derive-dashboards <command> [options]
   generate --orm sql --diff --out <file>
       Write only what the config's database lacks: new tables, columns, keys, indexes.
 
-  --config <file>   defaults to derive-dashboards.config.ts`;
+  --config <file>   defaults to derive-dashboards.config.ts
+  -h, --help        this text`;
 
 type Flags = {
+	help?: boolean;
 	config?: string;
 	tenant?: string[];
 	out?: string;
@@ -106,7 +108,10 @@ async function partIssues(part: ReturnType<typeof byConnection>[number]): Promis
 }
 
 function need<T>(value: T | undefined, what: string): T {
-	if (value === undefined) throw new Error(`The config has no ${what}.`);
+	if (value === undefined)
+		throw new Error(
+			`The config has no ${what}. Add \`${what}\` to defineConfig in derive-dashboards.config.ts${what === "model" ? " (`derive-dashboards init` writes one)" : ""}.`,
+		);
 	return value;
 }
 
@@ -143,7 +148,9 @@ const COMMANDS: Record<string, (config: CliConfig, flags: Flags, io: Io) => Prom
 			flags.force === true,
 		);
 		const sources = Object.keys(model.sources);
-		io.out(`Proposed ${sources.length} sources: ${sources.join(", ")}.`);
+		io.out(
+			`Proposed ${sources.length} ${sources.length === 1 ? "source" : "sources"}: ${sources.join(", ")}.`,
+		);
 		for (const note of notes) io.out(`  confirm: ${note}`);
 		return 0;
 	},
@@ -192,25 +199,41 @@ const COMMANDS: Record<string, (config: CliConfig, flags: Flags, io: Io) => Prom
 const needsConfig = (command: string | undefined, flags: Flags) =>
 	!(command === "generate" && flags.diff !== true) && flags.conformance === undefined;
 
+const OPTIONS = {
+	config: { type: "string" },
+	tenant: { type: "string", multiple: true },
+	out: { type: "string" },
+	force: { type: "boolean" },
+	orm: { type: "string" },
+	dialect: { type: "string" },
+	diff: { type: "boolean" },
+	conformance: { type: "string" },
+	help: { type: "boolean", short: "h" },
+} as const;
+
+/** The command line, or an exit code: help prints the usage (0), a flag it does not know says so (2). */
+function parsedArgs(argv: readonly string[], io: Io) {
+	try {
+		const parsed = parseArgs({ args: [...argv], allowPositionals: true, options: OPTIONS });
+		if (parsed.values.help === true || parsed.positionals[0] === "help" || argv.length === 0) {
+			(argv.length === 0 ? io.err : io.out)(USAGE);
+			return argv.length === 0 ? 2 : 0;
+		}
+		return parsed;
+	} catch (error) {
+		io.err(`${error instanceof Error ? error.message : String(error)}\n\n${USAGE}`);
+		return 2;
+	}
+}
+
 /** Runs one command; the exit code is 0 on success, 1 when a check finds problems, 2 on a usage or setup error. */
 export async function run(argv: readonly string[], io: Io, given?: CliConfig): Promise<number> {
-	const { positionals, values } = parseArgs({
-		args: [...argv],
-		allowPositionals: true,
-		options: {
-			config: { type: "string" },
-			tenant: { type: "string", multiple: true },
-			out: { type: "string" },
-			force: { type: "boolean" },
-			orm: { type: "string" },
-			dialect: { type: "string" },
-			diff: { type: "boolean" },
-			conformance: { type: "string" },
-		},
-	});
+	const parsed = parsedArgs(argv, io);
+	if (typeof parsed === "number") return parsed;
+	const { positionals, values } = parsed;
 	const command = COMMANDS[positionals[0] ?? ""];
 	if (command === undefined) {
-		io.err(USAGE);
+		io.err(`Unknown command "${positionals[0]}".\n\n${USAGE}`);
 		return 2;
 	}
 	let config: CliConfig = {};

@@ -54,6 +54,14 @@ function timeTypes(storage: TimeStorage): readonly ColumnType[] {
 	return "timestamp" in storage ? ["timestamp"] : ["text"];
 }
 
+/** What a number dimension compares in the column's own type, so an index on it answers. */
+const NUMBER_TYPES: Readonly<Partial<Record<ColumnType, true>>> = {
+	integer: true,
+	bigint: true,
+	numeric: true,
+	float: true,
+};
+
 function dimensionType(dim: DimensionDef, column: Column, path: Path): Issue[] {
 	if (dim.kind === "time" && !timeTypes(dim.storage).includes(column.type))
 		return [
@@ -61,6 +69,14 @@ function dimensionType(dim: DimensionDef, column: Column, path: Path): Issue[] {
 				"COLUMN_TYPE_MISMATCH",
 				path,
 				`"${column.name}" is ${column.type}; time storage ${JSON.stringify(dim.storage)} reads ${timeTypes(dim.storage).join(" or ")}.`,
+			),
+		];
+	if (dim.kind === "number" && NUMBER_TYPES[column.type] !== true)
+		return [
+			issue(
+				"COLUMN_TYPE_MISMATCH",
+				path,
+				`"${column.name}" is ${column.type}; a number dimension reads integer, bigint, numeric or float. Cast it in the source's sql, or make it a string dimension.`,
 			),
 		];
 	if (dim.kind === "string" && dim.collation === "binary" && column.collation === "citext")

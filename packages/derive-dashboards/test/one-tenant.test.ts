@@ -2,7 +2,7 @@ import { defineModel } from "@derive-dashboards/core";
 import { memorySource } from "@derive-dashboards/core/conformance";
 import { describe, expect, it } from "vitest";
 import { customSource, deriveDashboards } from "../src/index";
-import { call } from "./fixture";
+import { call, fixtureOptions } from "./fixture";
 
 /**
  * An app of one tenant: no tenant keys in the model, no tenant or policy on its source, and a
@@ -50,5 +50,36 @@ describe("an app of one tenant", () => {
 		]);
 		const listed = await call("/dashboards/list", "u1", undefined, { handler: dash.handler });
 		expect(listed.status).toBe(200);
+	});
+
+	it("names the method a path answers, and joins a body's problems as sentences", async () => {
+		const wrong = await call("/dashboards/list", "u1", {}, { handler: dash.handler });
+		expect(wrong.status).toBe(404);
+		expect(JSON.stringify(wrong.body)).toContain(
+			"/api/dashboards/dashboards/list answers GET, not POST.",
+		);
+		const query = {
+			kind: "aggregate",
+			source: "task",
+			measures: [{ id: "r", measure: "task.count" }],
+		};
+		const bad = await call("/query/run", "u1", { query }, { handler: dash.handler });
+		expect(bad.status).toBe(400);
+		expect(JSON.stringify(bad.body)).not.toContain(".;");
+	});
+});
+
+describe("a model with tenant keys", () => {
+	it("refuses a viewer with no tenant value on every endpoint, stored dashboards included", async () => {
+		const keyed = deriveDashboards({
+			...fixtureOptions().options,
+			viewer: () => ({ id: "u1", roles: ["admin"] }),
+		});
+		for (const path of ["/dashboards/list", "/meta"]) {
+			// oxlint-disable-next-line no-await-in-loop -- one path at a time
+			const refused = await call(path, "u1", undefined, { handler: keyed.handler });
+			expect(refused.status).toBe(403);
+			expect(JSON.stringify(refused.body)).toContain("TENANT_MISSING");
+		}
 	});
 });

@@ -97,3 +97,19 @@ describe("what editing costs the store", () => {
 		expect(await measure(60)).toEqual(expected);
 	});
 });
+
+describe("what reading costs the store", () => {
+	it("opens a published dashboard in 3 statements, its row read once for access and load", async () => {
+		const id = await drafted(1);
+		await ask("/dashboards/draft/publish", {
+			dashboardId: id,
+			expectedRevision: 1,
+			requestId: "read",
+			head: 0,
+		});
+		const get = await cost("/dashboards/get", { dashboardId: id });
+		expect(get.answer.body["version"]).toBe(1);
+		expect(get.statements.filter((s) => s.includes('FROM "dd_dashboard"')).length).toBe(1);
+		expect(get.n).toBe(3);
+	});
+});

@@ -30,7 +30,7 @@ export type OracleInput = {
 };
 
 export class OracleError extends Error {
-	readonly code: QueryRefusalCode | "NUMERIC_STORAGE";
+	readonly code: QueryRefusalCode | "NUMERIC_STORAGE" | "PLAN_ASSERTION";
 	constructor(code: OracleError["code"], message: string) {
 		super(message);
 		this.name = "OracleError";

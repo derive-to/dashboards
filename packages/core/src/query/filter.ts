@@ -30,6 +30,20 @@ export const NEGATION_OF: Record<NegativeOp, PositiveOp> = {
 /** A value taken from the viewer at request time. Legal only on the "user" channel. */
 export type ViewerRef = "id" | "roles" | `attributes.${string}`;
 
+/** Whether a value read from outside the types (JSON, JavaScript) is an operator. */
+export function isOp(op: unknown): op is Op {
+	return [POSITIVE_OPS, NEGATIVE_OPS, NULL_OPS].some((ops) => ops.some((known) => known === op));
+}
+
+/** Whether a value read from outside the types is a viewer value a rule may use. */
+export function isViewerRef(ref: unknown): ref is ViewerRef {
+	return (
+		ref === "id" ||
+		ref === "roles" ||
+		(typeof ref === "string" && ref.startsWith("attributes.") && ref.length > "attributes.".length)
+	);
+}
+
 export type ValueLeaf<Member extends string = string> = {
 	member: Member;
 	op: Op;

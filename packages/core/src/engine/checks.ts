@@ -1,5 +1,5 @@
 import { EngineError } from "../error/refusal";
-import { tenantKeys } from "../model/defaults";
+import { tenantKeys, untiedSource } from "../model/defaults";
 import type { WireQuery } from "../query/types";
 import { resolveRange, type Span } from "../time/range";
 import { isZone, momentMicros } from "../time/temporal";
@@ -8,6 +8,12 @@ import type { EngineInput } from "./types";
 
 /** A request is refused before any SQL when its tenant or calendar is not valid. */
 export function check(input: EngineInput): void {
+	const untied = untiedSource(input.model);
+	if (untied !== undefined)
+		throw new EngineError(
+			"PLAN_ASSERTION",
+			`"${untied}" is not tied to the model's tenant keys, so no query reads the model. Check it with defineModel.`,
+		);
 	const values = principalTenant(input.principal);
 	const missing = tenantKeys(input.model).find((key) => (values[key] ?? "") === "");
 	if (missing !== undefined) {

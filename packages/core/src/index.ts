@@ -25,7 +25,7 @@ export {
 export * from "./exact/index";
 export { checkCatalog } from "./model/catalog/check";
 export { describeQueries } from "./model/catalog/queries";
-export { policyBinding, tenantBinding, tenantKeys } from "./model/defaults";
+export { policyBinding } from "./model/defaults";
 export {
 	type DimensionId,
 	defineModel,

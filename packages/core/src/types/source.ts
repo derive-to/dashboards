@@ -49,6 +49,11 @@ export type DbSchema = {
 export interface ReadSession {
 	/** Rows as arrays of the driver's values, in select order. */
 	run(sql: Sql): Promise<{ rows: readonly (readonly unknown[])[] }>;
+	/**
+	 * True when statements may run at once: each is its own (no shared transaction or client),
+	 * so a tile's independent statements go out together.
+	 */
+	readonly concurrent?: boolean;
 }
 
 /** A physical connection the model's sources read from. */

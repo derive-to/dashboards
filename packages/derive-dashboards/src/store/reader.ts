@@ -69,11 +69,8 @@ class StoreReader implements DashboardReader {
 	}
 
 	/** A dashboard as viewers see it: none until its first publish. */
-	async #head(row: Row | null, tenant: Tenant): Promise<DashboardHead | null> {
-		if (row === null || !sameTenant(row["tenant"], tenant)) return null;
-		if (row["current_version"] === null) return null;
-		const version = await this.#version(String(row["id"]), Number(row["current_version"]));
-		return headOf(row, version?.["spec"]);
+	#head(row: Row | null, tenant: Tenant): Promise<DashboardHead | null> {
+		return storedHead(this.#adapter, row, tenant);
 	}
 
 	async get({ tenant, ref }: { tenant: Tenant; ref: { id: string } | { key: string } }) {
@@ -117,6 +114,24 @@ class StoreReader implements DashboardReader {
 		};
 		return stored;
 	}
+}
+
+/** A stored dashboard row as viewers see it, its current version read: none until its first publish. */
+export async function storedHead(
+	adapter: DashAdapter,
+	row: Row | null,
+	tenant: Tenant,
+): Promise<DashboardHead | null> {
+	if (row === null || !sameTenant(row["tenant"], tenant)) return null;
+	if (row["current_version"] === null) return null;
+	const version = await adapter.findOne({
+		table: "dd_dashboard_version",
+		where: [
+			{ field: "dashboard_id", value: String(row["id"]) },
+			{ field: "n", value: Number(row["current_version"]) },
+		],
+	});
+	return headOf(row, version?.["spec"]);
 }
 
 export function createReader(adapter: DashAdapter): DashboardReader {

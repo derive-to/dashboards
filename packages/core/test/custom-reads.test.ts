@@ -132,6 +132,30 @@ describe("the reads a query asks of a custom source", () => {
 	});
 });
 
+describe("the tenant a custom read carries", () => {
+	it("is the viewer's values of the model's keys only, never others the viewer carries", async () => {
+		const memory = memorySource(tablesOf(model, { line: rows }));
+		const seen: unknown[] = [];
+		const source: CustomSource = {
+			kind: "custom",
+			answer: (request, ctx) => {
+				seen.push(request.tenant);
+				return memory.answer(request, ctx);
+			},
+		};
+		const viewer = { id: "u1", tenant: { org: "o1", region: "eu" } };
+		const input = {
+			model,
+			query: q(["line.count"]),
+			principal: { channel: "user" as const, viewer },
+			now: NOW,
+			calendar,
+		};
+		await readQuery(input, customReader(source, context));
+		expect(seen).toEqual([{ org: "o1" }]);
+	});
+});
+
 describe("a malformed answer from a host", () => {
 	it("names the source and the read it came from", async () => {
 		const wrong: CustomSource = {

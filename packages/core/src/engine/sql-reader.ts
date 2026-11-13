@@ -19,6 +19,7 @@ const keyOf = (s: Sql): string =>
 function once(session: ReadSession): ReadSession {
 	const ran = new Map<string, ReturnType<ReadSession["run"]>>();
 	return {
+		...(session.concurrent === true ? { concurrent: true } : {}),
 		run: (s: Sql) => {
 			const key = keyOf(s);
 			const rows = ran.get(key) ?? session.run(s);
@@ -31,6 +32,7 @@ function once(session: ReadSession): ReadSession {
 /** The reader on a session that already runs each statement once: a split's is its parent's. */
 function readerOn(session: ReadSession, dialect: Dialect, split?: SplitState): Reader {
 	return {
+		...(session.concurrent === true ? { concurrent: true } : {}),
 		open(input, plan) {
 			const base = sqlBase(input, plan, session, dialect);
 			return {

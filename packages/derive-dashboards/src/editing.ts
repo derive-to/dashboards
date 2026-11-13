@@ -14,7 +14,7 @@ import type { Runtime } from "./execute";
 import { HttpError } from "./http";
 import { dashboardResource } from "./owner";
 import { requestDashboardRow } from "./request-rows";
-import { draftClosed } from "./store/rows";
+import { draftClosed, draftRow } from "./store/rows";
 import { createStore } from "./store/writer";
 
 /** What the draft endpoints share: the store, how a client's id maps to a row, and who edits. */
@@ -142,5 +142,7 @@ export async function hasOpenDraft(rt: Runtime, request: Request, user: User, id
 	const adapter = adapterFor(rt.options, request);
 	const stored = adapter === undefined ? null : await storedId(rt, request, user, id);
 	if (adapter === undefined || stored === null) return false;
-	return (await createStore(adapter).getDraft({ ...editorOf(user), id: stored })) !== null;
+	// `storedId` found the row in the viewer's tenant (read once per request): only the draft is left.
+	const row = await draftRow(adapter, stored, editorOf(user).author);
+	return row !== null && row["state"] === "open";
 }

@@ -148,9 +148,10 @@ function described(error: z.ZodError): string {
 	return error.issues
 		.map((issue) => {
 			const where = issue.path.map(String).join(".");
-			return where === "" ? issue.message : `${where}: ${issue.message}`;
+			const message = /[.!?]$/u.test(issue.message) ? issue.message : `${issue.message}.`;
+			return where === "" ? message : `${where}: ${message}`;
 		})
-		.join("; ");
+		.join(" ");
 }
 
 /**

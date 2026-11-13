@@ -6,27 +6,20 @@
 
 ## 1. Describe your data
 
-A model lists your tables as sources, with their measures and dimensions. This one has
-tenants (`org`), so every source says how it is tied to one; an app of one tenant leaves out
-`tenant` everywhere. `policy` says which rows a person may read; left out, every row.
+A model lists your tables as sources, with their measures and dimensions. This is all an app
+with one tenant needs (`derive-dashboards init` writes one like it from your tables):
 
 ```ts
 import { defineModel } from "@derive-dashboards/core";
 
 export const model = defineModel({
 	version: 1,
-	tenant: { keys: ["org"] },
-	policies: {
-		owners: { rules: [{ when: { roles: ["owner"] }, allow: "all" }] },
-	},
 	sources: {
 		order: {
 			table: "orders",
 			in: "main",
 			key: ["id"],
 			time: "createdAt",
-			tenant: { columns: { org: "org_id" } },
-			policy: "owners",
 			measures: {
 				count: { kind: "count", merge: "sum" },
 				revenue: {
@@ -46,7 +39,35 @@ export const model = defineModel({
 ```
 
 `defineModel` checks the model when it runs and throws one error that lists every problem
-with its path, for example `sources.order.policy: Every source needs a row policy.`
+with its path and code, for example `sources.order.policy: There is no policy named "owners". [POLICY_UNKNOWN]`
+
+### Many tenants, and who reads which rows
+
+Both are opt-in. For an app of many tenants, name the tenant keys on the model and say on each
+source how its rows are tied to one; once the model has tenant keys, a source that does not say
+is a model error, and a viewer without a tenant value is refused. A `policy` says which rows a
+person may read; left out, every signed-in person reads every row.
+
+```ts
+export const model = defineModel({
+	version: 1,
+	tenant: { keys: ["org"] }, // every viewer then carries { org: "..." }
+	policies: {
+		owners: { rules: [{ when: { roles: ["owner"] }, allow: "all" }] },
+		mine: { rules: [{ allow: { column: "rep_id", op: "equals", viewer: "id" } }] },
+	},
+	sources: {
+		order: {
+			// ...as above, plus:
+			tenant: { columns: { org: "org_id" } },
+			policy: "owners",
+		},
+	},
+});
+```
+
+[Concepts](concepts.md#tenancy-and-row-policies) has the rest: a tenant through a parent row,
+shared reference data, and rules by role or attribute.
 
 ## 2. Get typed ids
 
@@ -87,8 +108,9 @@ export const overview: CodeDashboard["document"] = {
 };
 ```
 
-A document that does not fit the schema stops the server at start, with every problem
-named; a member the model lacks is refused when its tile runs, with the member named. `examples/acme/src/dashboards.ts` has a fuller one: filters, groups, shares.
+A query in a dashboard names its measures and dimensions with any ids (`"r"` here); a free
+query from the builder or `/query/run` uses `m0`, `m1`… and `d0`, `d1`…. A document that does
+not fit the schema stops the server at start, with every problem named; a member the model lacks is refused when its tile runs, with the member named. `examples/acme/src/dashboards.ts` has a fuller one: filters, groups, shares.
 
 ## 4. Mount the handler
 
@@ -96,8 +118,28 @@ With node-postgres, hand the library your `Pool`: `nodePostgres(pool)` gives the
 connection and the store, set up the safe way (one snapshot per request on one pooled client,
 the request's timeout stopping a slow query in the database, every store write one
 transaction). It works the same behind PgBouncer in transaction mode. Another driver, or a
-wrapper of your own, plugs into `postgresConnection` and `postgresStore` directly ([the
-store](store.md) and the docstring of `postgresConnection` show how).
+wrapper of your own, plugs into `postgresConnection` and `postgresStore`: each takes a `run`
+(rows as arrays for the connection, as objects for the store) and, for one snapshot per request
+and a transaction per write, a `transaction`. With PGlite, say:
+
+```ts
+import { postgresConnection, postgresStore } from "derive-dashboards";
+
+const connection = postgresConnection({
+	run: async (text, params) => (await db.query<unknown[]>(text, [...params], { rowMode: "array" })).rows,
+	transaction: (fn) =>
+		db.transaction((tx) =>
+			fn(async (text, params) => (await tx.query<unknown[]>(text, [...params], { rowMode: "array" })).rows),
+		),
+});
+const store = postgresStore({
+	run: async (text, params) => (await db.query<Record<string, unknown>>(text, [...params])).rows,
+	transaction: (fn) =>
+		db.transaction((tx) =>
+			fn(async (text, params) => (await tx.query<Record<string, unknown>>(text, [...params])).rows),
+		),
+});
+```
 
 ```ts
 import { deriveDashboards, nodePostgres } from "derive-dashboards";
@@ -216,7 +258,7 @@ const result = evaluate({
 	model,
 	data: { order: rows },
 	query: { kind: "aggregate", source: "order", measures: [{ id: "m1", measure: "order.revenue" }] },
-	principal: { channel: "user", viewer: { id: "u1", tenant: { org: "o1" }, roles: ["owner"] } },
+	principal: { channel: "user", viewer: { id: "u1" } }, // with tenants: tenant: { org: "o1" }
 	now: new Date(),
 	calendar: { timezone: "America/New_York", weekStart: 1, fiscalYearStartMonth: 1 },
 });

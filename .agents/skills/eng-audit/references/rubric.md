@@ -65,8 +65,11 @@ helper with no law of its own.
   AND query AND plugin additions. Nothing a plugin, a viewer or a query sends can remove a
   term. The Lean theorems in `Kernel/Access.lean` and `Kernel/Policy.lean` still hold for
   the code as written.
-- **No default access.** A source with no tenant or policy is a model error; no matching
-  rule means no rows.
+- **Opt-in access, closed once declared.** A model with no tenant keys is one tenant; a source
+  with no policy is `"all"` (every row for a signed-in viewer, none for a public link). Once a
+  model has tenant keys, a source tied to none is refused by `defineModel`, the engine, the
+  oracle and `assertPlan` (which restates the rule itself), and a viewer missing a key reads
+  and writes nothing. No matching rule means no rows.
 - **Refuse, never guess.** An unknown member, zone, grain or storage is a typed error. A
   value that does not parse is excluded and counted.
 - **Exact numbers never pass through a float**, and stay inside the proven bound.

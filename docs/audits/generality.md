@@ -23,6 +23,7 @@ and what closed them. Newest first in each section.
 
 | Date | Limit | Fix |
 | --- | --- | --- |
+| 2026-11-13 | Core assumed every host has many tenants and row rules: a model needed tenant keys, every source a tenant binding and a policy, and every viewer a tenant. | Both are opt-in: a model of one tenant leaves them out, `init` runs without `--tenant`. Once a model has keys, every source must still be tied to them (refused by validation, engine, oracle and plan check; law `untied-tenant`). |
 | 2026-11-13 | A widget's `display` was an untyped bag, yet `keepDateRange` in it changed the answer, and clients guessed what a tile depends on. | `display.keepDateRange` is typed (`Display`); core's `tileInputs` names everything composing a tile reads, and a law checks that equal inputs compose equal tiles. |
 | 2026-11-13 | The dashboard list and history stopped at 200 rows. | The list pages through every dashboard and checks `can` on all; history comes 50 at a time with a cursor. |
 | 2026-11-13 | There was no command to add, rename, reorder or remove tabs. | `tab.add`, `tab.update`, `tab.move`, `tab.remove`, in the layout invariants test and the review laws. |

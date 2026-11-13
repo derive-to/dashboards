@@ -198,7 +198,7 @@ no default. The library asks each verb on its own, so answer them nested: whoeve
 | Resource | `view` | `edit` | `manage` |
 | --- | --- | --- | --- |
 | `{ kind: "dashboard", id, owner? }` | See it, run its tiles, see its history | Open a draft, change it, publish or discard it, run tiles against the draft; restore an old version | Change its lock |
-| `{ kind: "tenant" }` | | Create a new dashboard | |
+| `{ kind: "tenant" }` (the viewer's tenant; in an app of one tenant, the whole app) | | Create a new dashboard | |
 | `{ kind: "source", id }` | Read the source in a free query (the builder, an agent) | | |
 | `{ kind: "member", id }` | Read that field in a free query or a new widget | | |
 

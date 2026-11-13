@@ -41,7 +41,7 @@ function via(input: AccessInput, name: SourceName, join: string, terms: TermsOf)
 type TermsOf = (input: AccessInput, name: SourceName) => AccessTerm[];
 
 const tenantTerms: TermsOf = (input, name) => {
-	const tenant = tenantBinding(sourceDef(input.model, name));
+	const tenant = tenantBinding(input.model, sourceDef(input.model, name));
 	if ("shared" in tenant) return [{ kind: "shared" }];
 	if ("via" in tenant)
 		return [{ kind: "tenant_via", via: via(input, name, tenant.via, tenantTerms) }];

@@ -3,7 +3,8 @@
 Open-source embedded dashboards for your product. Built by [Derive](https://derive.to).
 
 You describe your data once, as a model in code. Your users then build, filter and share
-dashboards inside your app, and every query runs under your tenancy and row-access rules.
+dashboards inside your app, and every query runs under your access rules: your tenants and
+row rules when you have them, nothing extra when you do not.
 
 > **Status: early, not on npm yet.** It runs from this repository. On Postgres, dashboards
 > defined in code, filters, the rows behind a tile, the widget builder and editing a

@@ -29,6 +29,7 @@ export type Resource =
 	  }
 	| { kind: "source"; id: string }
 	| { kind: "member"; id: string }
+	/** The viewer's tenant as a whole, asked to create a dashboard; in an app of one tenant, the app. */
 	| { kind: "tenant" };
 
 /** Decides access. It must answer; there is no "undefined means allow". */

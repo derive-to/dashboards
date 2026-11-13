@@ -1,4 +1,4 @@
-import { tenantKeys } from "../model/defaults";
+import { tenantKeys, untiedSource } from "../model/defaults";
 import { decimalColumns } from "../model/storage";
 import type { Calendar } from "../query/types";
 import { isZone } from "../time/temporal";
@@ -21,6 +21,12 @@ function checkCalendar(calendar: Calendar): void {
 }
 
 function checkTenant(input: OracleInput): void {
+	const untied = untiedSource(input.model);
+	if (untied !== undefined)
+		throw new OracleError(
+			"PLAN_ASSERTION",
+			`"${untied}" is not tied to the model's tenant keys, so no query reads the model. Check it with defineModel.`,
+		);
 	const values = principalTenant(input.principal);
 	const missing = tenantKeys(input.model).find((key) => (values[key] ?? "") === "");
 	if (missing !== undefined) {

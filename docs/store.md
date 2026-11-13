@@ -47,7 +47,7 @@ are defined once, as data (`TABLES` in `@derive-dashboards/core`): one schema th
 
 A composite tenant is stored as JSON plus a hash over its sorted keys and length-prefixed
 values, so every lookup and unique index uses one column. Every read checks the stored tenant
-itself as well.
+itself as well. In an app of one tenant the tenant is `{}`, so every row has the same one.
 
 ## Making the tables
 

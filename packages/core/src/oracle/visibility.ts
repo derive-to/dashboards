@@ -24,7 +24,7 @@ type Visible = (input: OracleInput, row: SourceRow) => boolean;
 
 /** The row belongs to the principal's tenant. */
 export const inTenant: Visible = (input, row) => {
-	const tenant = tenantBinding(sourceOf(input.model, row.source));
+	const tenant = tenantBinding(input.model, sourceOf(input.model, row.source));
 	if ("shared" in tenant) return true;
 	if ("via" in tenant) return viaParent(input, row, tenant.via, inTenant);
 	const values = principalTenant(input.principal);

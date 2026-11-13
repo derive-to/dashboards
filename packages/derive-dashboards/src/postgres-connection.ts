@@ -81,8 +81,9 @@ function arrayRows<R>(rows: readonly R[]): readonly R[] {
  * Each statement checks the request is still wanted and inside its deadline before it runs,
  * and is answered no later than the deadline, whether or not the database stops it.
  */
-function sessionOf(run: RunSql, options: RunOptions): ReadSession {
+function sessionOf(run: RunSql, options: RunOptions, concurrent: boolean): ReadSession {
 	return {
+		...(concurrent ? { concurrent: true } : {}),
 		run: async (sql) => {
 			options.signal.throwIfAborted();
 			if (Date.now() >= options.deadline) throw pastDeadline();
@@ -122,7 +123,11 @@ export function postgresConnection(options: PostgresConnectionOptions): Introspe
 		async session(runOptions, fn) {
 			const { transaction } = options;
 			if (transaction === undefined) {
-				return { value: await fn(sessionOf(options.run, runOptions)), consistency: "statement" };
+				// No transaction: every statement is its own, so a tile's independent ones go out at once.
+				return {
+					value: await fn(sessionOf(options.run, runOptions, true)),
+					consistency: "statement",
+				};
 			}
 			const { begin, snapshot, timeout } = settings(runOptions.deadline);
 			const value = await transaction(async (run) => {
@@ -130,7 +135,7 @@ export function postgresConnection(options: PostgresConnectionOptions): Introspe
 					await run(snapshot, []);
 					await run(timeout, []);
 				}
-				return fn(sessionOf(run, runOptions));
+				return fn(sessionOf(run, runOptions, false));
 			}, begin);
 			return { value, consistency: "snapshot" };
 		},

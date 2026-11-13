@@ -1,6 +1,8 @@
+import { isViewerRef } from "../../query/filter";
 import type { Issue } from "../../types/primitives";
 import { policyBinding } from "../defaults";
 import type { Model, PolicyFilter, PolicyRule, RowPolicy, SourceDef } from "../types";
+import { opIssues } from "./filter";
 import { issue, type Path, when } from "./issues";
 import { viaJoinIssues } from "./via";
 
@@ -89,6 +91,13 @@ function policyFilterIssues(filter: PolicyFilter, path: Path, offUser: boolean):
 	if ("not" in filter) return policyFilterIssues(filter.not, [...path, "not"], offUser);
 	return [
 		...when(!filter.column, "POLICY_COLUMN_MISSING", path, "A policy leaf needs a column."),
+		...opIssues(filter.op, [...path, "op"]),
+		...when(
+			"viewer" in filter && !isViewerRef(filter.viewer),
+			"POLICY_VIEWER_REF_INVALID",
+			[...path, "viewer"],
+			`"${"viewer" in filter ? filter.viewer : ""}" is not a viewer value. Use "id", "roles" or "attributes.<name>".`,
+		),
 		...when(
 			"viewer" in filter && offUser,
 			"POLICY_VIEWER_OFF_USER",

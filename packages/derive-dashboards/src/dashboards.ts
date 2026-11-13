@@ -8,7 +8,8 @@ import {
 } from "@derive-dashboards/core";
 import { builtInId, parseDashboardId } from "./dashboard-id";
 import { HttpError } from "./http";
-import { createReader } from "./store/reader";
+import { requestDashboardRow } from "./request-rows";
+import { createReader, storedHead } from "./store/reader";
 
 /** A dashboard as the runtime serves it: its id, the version pinned for this request, its document. */
 export type Loaded = { id: string; version: number; document: Doc };
@@ -89,10 +90,12 @@ async function find(
 ): Promise<Loaded> {
 	const adapter = adapterFor(options, request);
 	const ref = parseDashboardId(id);
+	// The row the request's access check already read, then its current version.
+	const tenant = principalTenant(principal);
 	const stored =
 		adapter === undefined
 			? null
-			: await createReader(adapter).get({ tenant: principalTenant(principal), ref });
+			: await storedHead(adapter, await requestDashboardRow(request, adapter, tenant, ref), tenant);
 	// A built-in's copy answers only to its built-in id, never to its stored one.
 	if (stored !== null && ("key" in ref || stored.defaultOf === undefined))
 		return { id, version: stored.currentVersion, document: stored.doc };

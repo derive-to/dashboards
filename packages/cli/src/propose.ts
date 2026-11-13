@@ -156,18 +156,19 @@ function tenancy(drafts: ReadonlyMap<string, Draft>, tenant: Record<string, stri
 	return tied;
 }
 
+const ONE_TENANT_NOTE =
+	"No --tenant given: an app of one tenant, where every viewer reads every row of every table. For many tenants, pass --tenant key=column (for example --tenant org=org_id).";
+
 /** A source's tenant and policy; neither in a model of one tenant, where every viewer reads every row. */
 function access(d: Draft, binding: SourceDef["tenant"], notes: string[]) {
 	if (binding === undefined) return {};
-	const policy: SourceDef["policy"] = "via" in binding ? { via: binding.via } : "all";
-	if (policy === "all")
-		notes.push(
-			`${d.table.name}: every viewer in the tenant reads every row. Confirm, or give it a policy.`,
-		);
-	return { tenant: binding, policy };
+	if ("via" in binding) return { tenant: binding, policy: { via: binding.via } };
+	notes.push(
+		`${d.table.name}: every viewer in the tenant reads every row. Confirm, or give it a policy.`,
+	);
+	return { tenant: binding, policy: "all" as const };
 }
 
-/** A source of the draft: tied to the tenant by `binding`, or with neither tenant nor policy in a model of one tenant. */
 function sourceOf(
 	d: Draft,
 	binding: SourceDef["tenant"],
@@ -204,11 +205,10 @@ function sourceOf(
 }
 
 /**
- * A first model from what the database says: one source per table with a key, each tied to the
- * tenant (when one is given) by its own columns or through a required foreign key, joins from foreign keys, a count,
- * sums of exact and float columns, and dimensions of the rest. Tables it cannot tie to a tenant
- * or key are left out and named. Every source that lets the whole tenant read every row is
- * listed for a person to confirm.
+ * A first model from what the database says: a source per keyed table, tied to the tenant (when
+ * given) by its own columns or a required foreign key; joins from foreign keys; a count, sums of
+ * exact and float columns, dimensions of the rest. What it leaves out, and every source open to
+ * the whole tenant, is named for a person to confirm.
  */
 export function proposeModel(schema: DbSchema, tenant: Record<string, string>): Proposal {
 	const notes: string[] = [];
@@ -226,9 +226,9 @@ export function proposeModel(schema: DbSchema, tenant: Record<string, string>): 
 	const keys = Object.keys(tenant);
 	if (keys.length === 0) {
 		const sources = Object.fromEntries(
-			[...drafts].map(([name, d]) => [name, sourceOf(d, undefined, tenant, notes)]),
+			[...drafts].map(([n, d]) => [n, sourceOf(d, undefined, {}, notes)]),
 		);
-		return { model: { version: 1, sources }, notes };
+		return { model: { version: 1, sources }, notes: [...notes, ONE_TENANT_NOTE] };
 	}
 	const tied = tenancy(drafts, tenant);
 	const sources: Record<string, SourceDef> = {};

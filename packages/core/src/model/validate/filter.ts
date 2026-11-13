@@ -1,4 +1,4 @@
-import type { WireFilter } from "../../query/filter";
+import { isOp, type WireFilter } from "../../query/filter";
 import type { Issue } from "../../types/primitives";
 import { resolveDimension } from "../member";
 import type { Model } from "../types";
@@ -19,6 +19,7 @@ export function modelFilterIssues(
 	if ("some" in filter) return childFilterIssues(model, sourceName, filter.some, [...path, "some"]);
 	if ("none" in filter) return childFilterIssues(model, sourceName, filter.none, [...path, "none"]);
 	return [
+		...opIssues(filter.op, [...path, "op"]),
 		...when(
 			!("values" in filter),
 			"MODEL_FILTER_NOT_BOUND",
@@ -32,6 +33,16 @@ export function modelFilterIssues(
 			`"${filter.member}" is not a dimension of "${sourceName}".`,
 		),
 	];
+}
+
+/** An operator, which the types hold but a model read from JSON or JavaScript may not. */
+export function opIssues(op: unknown, path: Path): Issue[] {
+	return when(
+		!isOp(op),
+		"FILTER_OP_UNKNOWN",
+		path,
+		`"${String(op)}" is not an operator. Use one of equals, notEquals, in, notIn, contains, notContains, startsWith, gt, gte, lt, lte, between, set, notSet.`,
+	);
 }
 
 function childFilterIssues(
