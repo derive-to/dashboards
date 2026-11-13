@@ -147,7 +147,9 @@ export function columnsRead(model: Model, def: SourceDef): string[] {
 	return [
 		...new Set([
 			...def.key,
-			...("columns" in def.tenant ? Object.values(def.tenant.columns) : []),
+			...(def.tenant !== undefined && "columns" in def.tenant
+				? Object.values(def.tenant.columns)
+				: []),
 			...policyColumnsOf(model, def),
 			...Object.values(def.dimensions).flatMap((d) => dimensionColumns(d)),
 			...Object.values(def.measures).flatMap((m) => measureColumns(m)),

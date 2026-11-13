@@ -15,21 +15,24 @@ import type { Channel } from "../types/viewer";
 
 /**
  * The semantic model: plain data, owned by the host as code. Tenancy and row access are part
- * of it, so no source can be queried without them.
+ * of it, and both are opt-in: with tenant keys, no source can be queried outside its tenant.
  *
  * Every array is readonly so a model written as a literal keeps its exact ids for inference.
  */
 export type Model = {
 	version: 1;
-	/** The tenant keys every principal must carry, for example `["org"]`. */
-	tenant: { keys: readonly TenantKey[] };
+	/**
+	 * The tenant keys every principal must carry, for example `["org"]`. Leave it out for an
+	 * app of one tenant: every source is then shared.
+	 */
+	tenant?: { keys: readonly TenantKey[] };
 	policies?: Record<PolicyName, RowPolicy>;
 	sources: Record<SourceName, SourceDef>;
 	/** Reserved for shared dimensions across facts. Not part of the first release. */
 	dimensions?: never;
 };
 
-/** How a source is tied to a tenant. One of these is required on every source. */
+/** How a source is tied to a tenant. Required once the model has tenant keys; else shared. */
 export type TenantBinding =
 	| { columns: Record<TenantKey, Column> }
 	/** The row belongs to its parent's tenant, reached through a named join. */
@@ -37,7 +40,7 @@ export type TenantBinding =
 	/** Reference data with no tenant, such as a currency table. */
 	| { shared: true };
 
-/** Which rows a principal may read. One of these is required on every source. */
+/** Which rows a principal may read. Left out, every row (`"all"`). */
 export type PolicyBinding =
 	/** "all" for every row, or the name of a policy declared under `model.policies`. */
 	| PolicyName
@@ -118,8 +121,8 @@ export type SourceDef = SourceRelation & {
 	unproven?: true;
 	/** The default time dimension. */
 	time?: DimensionName;
-	tenant: TenantBinding;
-	policy: PolicyBinding;
+	tenant?: TenantBinding;
+	policy?: PolicyBinding;
 	/** Required when the policy is "all" and a joined source's policy is not. */
 	acknowledgeOpenPolicy?: true;
 	/** Always applied, for example `removed_at` is not set. Shown in the receipt. */

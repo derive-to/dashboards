@@ -1,4 +1,5 @@
 import { EngineError } from "../error/refusal";
+import { policyBinding, tenantBinding, tenantKeys } from "../model/defaults";
 import type { Model, SourceDef } from "../model/types";
 import { bindPolicy, namedPolicy } from "../policy/bind";
 import type { LockEntry } from "../query/compose";
@@ -40,12 +41,12 @@ function via(input: AccessInput, name: SourceName, join: string, terms: TermsOf)
 type TermsOf = (input: AccessInput, name: SourceName) => AccessTerm[];
 
 const tenantTerms: TermsOf = (input, name) => {
-	const tenant = sourceDef(input.model, name).tenant;
+	const tenant = tenantBinding(sourceDef(input.model, name));
 	if ("shared" in tenant) return [{ kind: "shared" }];
 	if ("via" in tenant)
 		return [{ kind: "tenant_via", via: via(input, name, tenant.via, tenantTerms) }];
 	const values = principalTenant(input.principal);
-	return input.model.tenant.keys.map((key) => ({
+	return tenantKeys(input.model).map((key) => ({
 		kind: "tenant",
 		key,
 		column: tenant.columns[key] ?? "",
@@ -54,7 +55,7 @@ const tenantTerms: TermsOf = (input, name) => {
 };
 
 const policyTerms: TermsOf = (input, name) => {
-	const policy = sourceDef(input.model, name).policy;
+	const policy = policyBinding(sourceDef(input.model, name));
 	if (typeof policy === "object" && "via" in policy) {
 		const joins = typeof policy.via === "string" ? [policy.via] : policy.via;
 		return joins.map((join) => ({ kind: "policy_via", via: via(input, name, join, policyTerms) }));

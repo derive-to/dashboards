@@ -1,17 +1,13 @@
 import type { Issue } from "../../types/primitives";
+import { policyBinding } from "../defaults";
 import type { Model, PolicyFilter, PolicyRule, RowPolicy, SourceDef } from "../types";
 import { issue, type Path, when } from "./issues";
 import { viaJoinIssues } from "./via";
 
-/** Every source needs a row policy. There is no default. */
+/** A source's row policy; left out, it is "all". */
 export function policyBindingIssues(model: Model, name: string, source: SourceDef): Issue[] {
 	const path: Path = ["sources", name, "policy"];
-	const policy = source.policy;
-	if (policy === undefined) {
-		return [
-			issue("POLICY_MISSING", path, 'Every source needs a row policy. Use "all" for every row.'),
-		];
-	}
+	const policy = policyBinding(source);
 	if (policy === "all") return openPolicyIssues(model, name, source, path);
 	if (typeof policy === "string") {
 		const known = model.policies?.[policy] !== undefined;
@@ -30,7 +26,7 @@ function openPolicyIssues(model: Model, name: string, source: SourceDef, path: P
 	if (source.acknowledgeOpenPolicy) return [];
 	const restricted = Object.entries(source.joins ?? {}).find(([, join]) => {
 		const target = model.sources[join.to];
-		return target !== undefined && target.policy !== "all";
+		return target !== undefined && policyBinding(target) !== "all";
 	});
 	if (!restricted) return [];
 	const [joinName, join] = restricted;

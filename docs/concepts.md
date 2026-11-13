@@ -129,8 +129,10 @@ joins: {
 
 ## Tenancy and row policies
 
-Every source must say **how it is tied to a tenant** and **which rows a person may read**.
-There is no default for either: a source without them is a model error.
+Both are opt-in. A model with no `tenant` is an app of one tenant: its viewers carry no
+tenant, and every source is shared. A source with no `policy` lets every signed-in person read
+every row (`"all"`). Once a model has tenant keys, every source must say **how it is tied to a
+tenant**; one that does not is a model error, so adding tenancy never leaves a source open.
 
 ### Tenant
 
@@ -159,7 +161,8 @@ comment: {
 A comment is then visible only when its artifact is: same tenant, and allowed by the
 artifact's row policy.
 
-A request whose principal lacks a tenant value is refused (`TENANT_MISSING`).
+In a model with tenant keys, a request whose principal lacks a tenant value is refused
+(`TENANT_MISSING`).
 
 A tenant column of any type (text, uuid, integer) matches the principal's value when its text
 form is that value, code point for code point: `O1` never reads `o1`'s rows, nor `007` the rows

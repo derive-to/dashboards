@@ -1,3 +1,4 @@
+import { tenantKeys } from "../model/defaults";
 import { decimalColumns } from "../model/storage";
 import type { Calendar } from "../query/types";
 import { isZone } from "../time/temporal";
@@ -21,7 +22,7 @@ function checkCalendar(calendar: Calendar): void {
 
 function checkTenant(input: OracleInput): void {
 	const values = principalTenant(input.principal);
-	const missing = input.model.tenant.keys.find((key) => (values[key] ?? "") === "");
+	const missing = tenantKeys(input.model).find((key) => (values[key] ?? "") === "");
 	if (missing !== undefined) {
 		throw new OracleError(
 			"TENANT_MISSING",

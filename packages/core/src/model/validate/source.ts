@@ -1,4 +1,5 @@
 import type { Issue } from "../../types/primitives";
+import { tenantKeys } from "../defaults";
 import type { Model, SourceDef } from "../types";
 import { modelFilterIssues } from "./filter";
 import { issue, nameIssues, type Path, when } from "./issues";
@@ -84,16 +85,19 @@ function joinIssues(model: Model, name: string, source: SourceDef, path: Path): 
 	});
 }
 
-/** Every source must say how it is tied to a tenant. There is no default. */
+/** Once the model has tenant keys, every source must say how it is tied to them. */
 function tenantIssues(model: Model, source: SourceDef, path: Path): Issue[] {
 	const tenant = source.tenant;
+	const keys = tenantKeys(model);
 	if (tenant === undefined)
-		return [
-			issue("TENANT_BINDING_MISSING", path, "Every source must say how it is tied to a tenant."),
-		];
+		return when(
+			keys.length > 0,
+			"TENANT_BINDING_MISSING",
+			path,
+			"The model has tenant keys, so every source must say how it is tied to them (or that it is shared).",
+		);
 	if ("via" in tenant) return viaJoinIssues(source, tenant.via, [...path, "via"]);
 	if (!("columns" in tenant)) return [];
-	const keys = model.tenant?.keys ?? [];
 	return [
 		...keys.flatMap((key) =>
 			when(

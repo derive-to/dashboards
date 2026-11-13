@@ -5,6 +5,7 @@ import {
 	type Model,
 	namedPolicy,
 	type Principal,
+	policyBinding,
 	principalTenant,
 	queryClosure,
 	type SecondaryStorage,
@@ -54,7 +55,7 @@ function boundPolicies(
 		sources.flatMap((name): [string, unknown][] => {
 			const def = model.sources[name];
 			if (def === undefined) return [];
-			const policy = def.policy;
+			const policy = policyBinding(def);
 			if (typeof policy === "object" && "via" in policy) return [[name, "via"]];
 			const rules = typeof policy === "string" ? namedPolicy(model, policy) : policy;
 			return [[name, bindPolicy(rules, principal)]];

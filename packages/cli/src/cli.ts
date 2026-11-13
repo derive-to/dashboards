@@ -27,7 +27,7 @@ export type Io = { cwd: string; out: (line: string) => void; err: (line: string)
 
 const USAGE = `Usage: derive-dashboards <command> [options]
 
-  init --tenant org=org_id [--out dashboards.model.ts] [--force]
+  init [--tenant org=org_id] [--out dashboards.model.ts] [--force]
       Propose a model from the database's tables and foreign keys.
   check
       Prove the config's model against the database: tables, columns, keys, types.
@@ -110,9 +110,8 @@ function need<T>(value: T | undefined, what: string): T {
 	return value;
 }
 
+/** The tenant keys and their columns; none for an app of one tenant. */
 function tenantOf(pairs: readonly string[]): Record<string, string> {
-	if (pairs.length === 0)
-		throw new Error("init needs --tenant key=column, for example --tenant org=org_id.");
 	return Object.fromEntries(
 		pairs.map((pair) => {
 			const [key, column] = pair.split("=");

@@ -58,7 +58,6 @@ const BROKEN: [string, (m: LooseModel) => unknown, string][] = [
 		(m) => Object.assign(m.tenant, { keys: ["org", "region"] }),
 		"TENANT_COLUMN_MISSING",
 	],
-	["no row policy", (m) => delete m.sources.ticket.policy, "POLICY_MISSING"],
 	[
 		"a naive timestamp in an unknown zone",
 		(m) =>
@@ -243,7 +242,7 @@ describe("defineModel", () => {
 		})();
 		expect(error).toBeInstanceOf(ModelError);
 		expect((error as ModelError).issues.map((i) => i.code)).toEqual(
-			expect.arrayContaining(["TENANT_BINDING_MISSING", "POLICY_MISSING"]),
+			expect.arrayContaining(["TENANT_BINDING_MISSING"]),
 		);
 		expect((error as ModelError).message).toContain("sources.ticket.tenant");
 	});

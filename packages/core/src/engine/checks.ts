@@ -1,4 +1,5 @@
 import { EngineError } from "../error/refusal";
+import { tenantKeys } from "../model/defaults";
 import type { WireQuery } from "../query/types";
 import { resolveRange, type Span } from "../time/range";
 import { isZone, momentMicros } from "../time/temporal";
@@ -8,7 +9,7 @@ import type { EngineInput } from "./types";
 /** A request is refused before any SQL when its tenant or calendar is not valid. */
 export function check(input: EngineInput): void {
 	const values = principalTenant(input.principal);
-	const missing = input.model.tenant.keys.find((key) => (values[key] ?? "") === "");
+	const missing = tenantKeys(input.model).find((key) => (values[key] ?? "") === "");
 	if (missing !== undefined) {
 		throw new EngineError(
 			"TENANT_MISSING",

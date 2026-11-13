@@ -33,7 +33,7 @@ export const dashboards = deriveDashboards({
 | Field | What it says |
 | --- | --- |
 | `source` | The model's source name, and its `table` (with `schema`) or, for a source of its own SQL, its `sql`. A layer of its own may read by name. |
-| `tenant` | The viewer's tenant by the model's tenant keys (`{ org: "o1" }`). Use it to pick a tenant's own database or schema, or to check your own scoping. It is already in `where`, which stays the rule. |
+| `tenant` | The viewer's tenant by the model's tenant keys (`{ org: "o1" }`; `{}` in an app of one tenant). Use it to pick a tenant's own database or schema, or to check your own scoping. It is already in `where`, which stays the rule. |
 | `calendar` | The request's zone, week start and fiscal year. A `date` column's day starts at midnight in its zone; date parts and buckets are read in it. |
 | `where` | Which rows to read. **Every constraint is already in it, bound to values**: the tenant, the row policy for this viewer, every lock and required filter, the source's own `where`, the query's filters and its time range. |
 | `dimensions` | What to group by: each a member of the model and how to read it (its column, a case-insensitive string, a bucket, an expression, or a value read through a join). |

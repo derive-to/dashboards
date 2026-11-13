@@ -6,9 +6,9 @@
 
 ## 1. Describe your data
 
-A model lists your tables as sources, with their measures and dimensions. Every source must
-say how it is tied to a tenant and which rows a person may read. There is no default for
-either.
+A model lists your tables as sources, with their measures and dimensions. This one has
+tenants (`org`), so every source says how it is tied to one; an app of one tenant leaves out
+`tenant` everywhere. `policy` says which rows a person may read; left out, every row.
 
 ```ts
 import { defineModel } from "@derive-dashboards/core";
@@ -137,8 +137,8 @@ the published versions with Restore. Pass `authorName` to the provider to show w
 export const dashboards = deriveDashboards({ /* model, viewer, access, connections, … */ database: store });
 ```
 
-The [CLI](cli.md) proposes a model from your tables (`derive-dashboards init --tenant
-org=org_id`) and proves one against the database (`derive-dashboards check`). Every endpoint
+The [CLI](cli.md) proposes a model from your tables (`derive-dashboards init`, with
+`--tenant org=org_id` for an app of many tenants) and proves one against the database (`derive-dashboards check`). Every endpoint
 is listed in [endpoints](endpoints.md).
 
 Case-insensitive (`"ci"`) members need one function in the database: run

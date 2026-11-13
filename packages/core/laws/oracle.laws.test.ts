@@ -2,7 +2,7 @@ import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { CASES, OWNER } from "../conformance/cases";
 import { DERIVE_ROWS } from "../conformance/derive-rows";
-import type { WireQuery } from "../src/index";
+import { principalTenant, type WireQuery } from "../src/index";
 import { type DataRow, evaluate, type OracleInput } from "../src/oracle/index";
 import { deriveModel } from "../test/fixtures/derive-model";
 
@@ -22,8 +22,7 @@ const run = (data: OracleInput["data"], query: WireQuery, more: Partial<OracleIn
 const inO1 = CASES.filter((c) => {
 	if (c.fixture !== undefined) return false;
 	const principal = c.principal ?? OWNER;
-	const tenant = principal.channel === "user" ? principal.viewer.tenant : principal.tenant;
-	return !("error" in c.expect) && tenant.org === "o1";
+	return !("error" in c.expect) && principalTenant(principal)["org"] === "o1";
 });
 
 const job = (org: fc.Arbitrary<string>): fc.Arbitrary<DataRow> =>

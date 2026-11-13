@@ -25,8 +25,9 @@ Embedded dashboards on Postgres, end to end, run by the Acme Tasks sample (`exam
 | `@derive-dashboards/recharts` | Line and bar tiles. |
 | `@derive-dashboards/cli` | `init`, `check`, `generate`, `create-tables`. |
 
-Every source must say how it is tied to a tenant and which rows a viewer may read; there is no
-default. A viewer who can read no row of a tile's source gets "no access", never zeros.
+Tenancy and row policy are opt-in. An app of one tenant leaves them out; once the model has
+tenant keys, every source must say how it is tied to them. A viewer who can read no row of a
+tile's source gets "no access", never zeros.
 
 Start with the [quick start](docs/quick-start.md), then [concepts](docs/concepts.md),
 [endpoints](docs/endpoints.md), [the store](docs/store.md) and [the CLI](docs/cli.md). To run

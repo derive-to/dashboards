@@ -1,4 +1,5 @@
 import { namedPolicy } from "../../policy/bind";
+import { policyBinding } from "../defaults";
 import type { DimensionDef, Expr, MeasureDef, Model, PolicyFilter, SourceDef } from "../types";
 
 /** Every physical column an expression reads. */
@@ -22,7 +23,7 @@ function policyColumns(filter: PolicyFilter): string[] {
 
 /** The columns a source's own row policy reads; a via policy reads its parent's instead. */
 export function policyColumnsOf(model: Model, def: SourceDef): string[] {
-	const policy = def.policy;
+	const policy = policyBinding(def);
 	if (typeof policy === "object" && "via" in policy) return [];
 	const rules = typeof policy === "string" ? namedPolicy(model, policy) : policy;
 	return rules.rules.flatMap((r) => (typeof r.allow === "string" ? [] : policyColumns(r.allow)));

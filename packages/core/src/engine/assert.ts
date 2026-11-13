@@ -2,11 +2,12 @@
 // binding (policy/bind, policy/match, engine/access): if one of them is wrong, the two disagree
 // and the query fails before it reaches the database.
 import { EngineError } from "../error/refusal";
+import { policyBinding, tenantBinding, tenantKeys } from "../model/defaults";
 import type { Model, PolicyFilter, PolicyRule, RowPolicy } from "../model/types";
 import type { LockEntry } from "../query/compose";
 import type { BoundFilter } from "../query/filter";
 import type { SourceName } from "../types/primitives";
-import type { Principal, Viewer } from "../types/viewer";
+import { type Principal, principalTenant, type Viewer } from "../types/viewer";
 import { canonical } from "../value/canonical";
 import type { AccessPlan, AccessTerm } from "./plan";
 
@@ -79,10 +80,6 @@ function expectedRule(model: Model, policy: string | RowPolicy, p: Principal): u
 	return bound(rule.allow, p) ?? "none";
 }
 
-function tenantOf(p: Principal): Record<string, string> {
-	return p.channel === "user" ? p.viewer.tenant : p.tenant;
-}
-
 /** Tenant terms of one reference: its own keys, its via parent's, or the shared marker. */
 function checkTenant(
 	model: Model,
@@ -90,7 +87,7 @@ function checkTenant(
 	terms: readonly AccessTerm[],
 	ctx: PlanContext,
 ): void {
-	const tenant = (model.sources[name] ?? fail(`the source "${name}"`)).tenant;
+	const tenant = tenantBinding(model.sources[name] ?? fail(`the source "${name}"`));
 	if ("shared" in tenant) {
 		if (!terms.some((t) => t.kind === "shared")) fail(`the shared marker on "${name}"`);
 		return;
@@ -102,7 +99,7 @@ function checkTenant(
 		else fail(`the tenant via of "${name}"`);
 		return;
 	}
-	for (const key of model.tenant.keys) {
+	for (const key of tenantKeys(model)) {
 		if (!hasTenantKey(terms, { key, column: tenant.columns[key], principal: ctx.principal })) {
 			fail(`the tenant "${key}" on "${name}"`);
 		}
@@ -113,7 +110,7 @@ function hasTenantKey(
 	terms: readonly AccessTerm[],
 	want: { key: string; column: string | undefined; principal: Principal },
 ): boolean {
-	const value = tenantOf(want.principal)[want.key] ?? "";
+	const value = principalTenant(want.principal)[want.key] ?? "";
 	return (
 		value !== "" &&
 		terms.some(
@@ -129,7 +126,7 @@ function checkPolicy(
 	terms: readonly AccessTerm[],
 	ctx: PlanContext,
 ): void {
-	const policy = model.sources[name]?.policy ?? fail(`the policy of "${name}"`);
+	const policy = policyBinding(model.sources[name] ?? fail(`the source "${name}"`));
 	if (typeof policy === "object" && "via" in policy) {
 		for (const join of listOf(policy.via, [])) {
 			const link = terms.find((t) => t.kind === "policy_via" && t.via.join === join);

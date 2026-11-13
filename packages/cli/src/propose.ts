@@ -156,6 +156,18 @@ function tenancy(drafts: ReadonlyMap<string, Draft>, tenant: Record<string, stri
 	return tied;
 }
 
+/** A source's tenant and policy; neither in a model of one tenant, where every viewer reads every row. */
+function access(d: Draft, binding: SourceDef["tenant"], notes: string[]) {
+	if (binding === undefined) return {};
+	const policy: SourceDef["policy"] = "via" in binding ? { via: binding.via } : "all";
+	if (policy === "all")
+		notes.push(
+			`${d.table.name}: every viewer in the tenant reads every row. Confirm, or give it a policy.`,
+		);
+	return { tenant: binding, policy };
+}
+
+/** A source of the draft: tied to the tenant by `binding`, or with neither tenant nor policy in a model of one tenant. */
 function sourceOf(
 	d: Draft,
 	binding: SourceDef["tenant"],
@@ -169,19 +181,13 @@ function sourceOf(
 	]);
 	const { measures, dimensions } = members(d, skip, notes);
 	const time = timeOf(dimensions);
-	const policy: SourceDef["policy"] = "via" in binding ? { via: binding.via } : "all";
-	if (policy === "all")
-		notes.push(
-			`${d.table.name}: every viewer in the tenant reads every row. Confirm, or give it a policy.`,
-		);
 	return {
 		table: d.table.name,
 		in: "main",
 		key: d.key,
 		...(d.table.kind === "table" ? {} : { unproven: true }),
 		...(time === undefined ? {} : { time }),
-		tenant: binding,
-		policy,
+		...access(d, binding, notes),
 		...(d.joins.length === 0
 			? {}
 			: {
@@ -199,7 +205,7 @@ function sourceOf(
 
 /**
  * A first model from what the database says: one source per table with a key, each tied to the
- * tenant by its own columns or through a required foreign key, joins from foreign keys, a count,
+ * tenant (when one is given) by its own columns or through a required foreign key, joins from foreign keys, a count,
  * sums of exact and float columns, and dimensions of the rest. Tables it cannot tie to a tenant
  * or key are left out and named. Every source that lets the whole tenant read every row is
  * listed for a person to confirm.
@@ -217,6 +223,13 @@ export function proposeModel(schema: DbSchema, tenant: Record<string, string>): 
 			);
 		else drafts.set(table.name, { table, key, joins: joinsOf(table, names) });
 	}
+	const keys = Object.keys(tenant);
+	if (keys.length === 0) {
+		const sources = Object.fromEntries(
+			[...drafts].map(([name, d]) => [name, sourceOf(d, undefined, tenant, notes)]),
+		);
+		return { model: { version: 1, sources }, notes };
+	}
 	const tied = tenancy(drafts, tenant);
 	const sources: Record<string, SourceDef> = {};
 	for (const [name, d] of drafts) {
@@ -233,5 +246,5 @@ export function proposeModel(schema: DbSchema, tenant: Record<string, string>): 
 				notes,
 			);
 	}
-	return { model: { version: 1, tenant: { keys: Object.keys(tenant) }, sources }, notes };
+	return { model: { version: 1, tenant: { keys }, sources }, notes };
 }

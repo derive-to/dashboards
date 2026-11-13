@@ -30,12 +30,6 @@ function headerIssues(model: Model): Issue[] {
 	const keys = model.tenant?.keys ?? [];
 	return [
 		...when(model.version !== 1, "MODEL_VERSION", ["version"], "The model version must be 1."),
-		...when(
-			keys.length === 0,
-			"TENANT_KEYS_EMPTY",
-			["tenant", "keys"],
-			"A model needs a tenant key.",
-		),
 		...keys.flatMap((key, i) => nameIssues(key, ["tenant", "keys", i])),
 		...when(
 			new Set(keys).size !== keys.length,

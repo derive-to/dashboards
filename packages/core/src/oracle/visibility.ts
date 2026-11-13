@@ -1,3 +1,4 @@
+import { policyBinding, tenantBinding, tenantKeys } from "../model/defaults";
 import type { PolicyFilter } from "../model/types";
 import { bindPolicy, namedPolicy } from "../policy/bind";
 import type { BoundPolicyFilter } from "../query/compose";
@@ -23,11 +24,11 @@ type Visible = (input: OracleInput, row: SourceRow) => boolean;
 
 /** The row belongs to the principal's tenant. */
 export const inTenant: Visible = (input, row) => {
-	const tenant = sourceOf(input.model, row.source).tenant;
+	const tenant = tenantBinding(sourceOf(input.model, row.source));
 	if ("shared" in tenant) return true;
 	if ("via" in tenant) return viaParent(input, row, tenant.via, inTenant);
 	const values = principalTenant(input.principal);
-	return input.model.tenant.keys.every((key) => {
+	return tenantKeys(input.model).every((key) => {
 		const column = tenant.columns[key];
 		return column !== undefined && values[key] !== undefined && row.data[column] === values[key];
 	});
@@ -35,7 +36,7 @@ export const inTenant: Visible = (input, row) => {
 
 /** The principal's row policy allows the row. No rule that applies means no rows. */
 export const allowed: Visible = (input, row) => {
-	const policy = sourceOf(input.model, row.source).policy;
+	const policy = policyBinding(sourceOf(input.model, row.source));
 	if (typeof policy === "object" && "via" in policy) {
 		const joins = typeof policy.via === "string" ? [policy.via] : policy.via;
 		return joins.every((joinName) => viaParent(input, row, joinName, allowed));
@@ -51,7 +52,7 @@ export const allowed: Visible = (input, row) => {
  * binds to something other than "none". A query on a source it cannot read returns no rows.
  */
 export function readable(input: OracleInput, source: string): boolean {
-	const policy = sourceOf(input.model, source).policy;
+	const policy = policyBinding(sourceOf(input.model, source));
 	if (typeof policy === "object" && "via" in policy) {
 		const joins = typeof policy.via === "string" ? [policy.via] : policy.via;
 		return joins.every((name) =>

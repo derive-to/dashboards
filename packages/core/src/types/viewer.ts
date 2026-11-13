@@ -3,8 +3,8 @@ import type { Awaitable, IanaZone } from "./primitives";
 /** The signed-in person a request runs as. The host builds it from its own session. */
 export type Viewer = {
 	id: string;
-	/** One value per tenant key of the model, for example `{ org: "org_123" }`. */
-	tenant: Record<string, string>;
+	/** One value per tenant key of the model, for example `{ org: "org_123" }`. None without keys. */
+	tenant?: Record<string, string>;
 	roles?: readonly string[];
 	attributes?: Record<string, string | readonly string[]>;
 	timezone?: IanaZone;
@@ -42,10 +42,10 @@ export type Channel = "user" | "public_link" | "server";
  */
 export type Principal =
 	| { channel: "user"; viewer: Viewer }
-	| { channel: "public_link"; tenant: Record<string, string>; linkId: string }
-	| { channel: "server"; tenant: Record<string, string>; rule: string };
+	| { channel: "public_link"; tenant?: Record<string, string>; linkId: string }
+	| { channel: "server"; tenant?: Record<string, string>; rule: string };
 
 /** The tenant values a principal carries, whichever channel it is on. */
 export function principalTenant(principal: Principal): Record<string, string> {
-	return principal.channel === "user" ? principal.viewer.tenant : principal.tenant;
+	return (principal.channel === "user" ? principal.viewer.tenant : principal.tenant) ?? {};
 }
