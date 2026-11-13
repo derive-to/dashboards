@@ -14,7 +14,7 @@ export type TimeDim = Extract<DimensionDef, { kind: "time" }>;
 export { bucketSql } from "./bucket";
 export type { Span };
 
-export function queryTime(b: Build, query: WireQuery): TimeDim | undefined {
+export function queryTime(b: Pick<Build, "model">, query: WireQuery): TimeDim | undefined {
 	const time = query.time;
 	if (time === undefined) return undefined;
 	const resolved = resolveDimension(b.model, query.source, time.dimension);

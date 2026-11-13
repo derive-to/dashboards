@@ -1,0 +1,109 @@
+import { EngineError } from "../../error/refusal";
+import { fold } from "../../value/casefold";
+import type { Level, LevelRead } from "../reader";
+import type { Decoded } from "../shape";
+import { type Asking, checked } from "./ask";
+import { intOf, plainOf } from "./cells";
+import { emptyCell, type Planned } from "./measures";
+import type { Query } from "./query";
+import type { GroupedRead, HostCell, ReadOrder } from "./request";
+
+type Shape = { bucket: boolean; keys: number };
+
+/** Where each measure's aggregates start among the request's measures. */
+const startsOf = (measures: readonly Planned[]) =>
+	measures.map((_m, i) => measures.slice(0, i).reduce((n, m) => n + m.aggregates.length, 0));
+
+/** A row of the host's answer as a decoded level row: a "ci" key is its label's fold. */
+function decodeRow(q: Query, shape: Shape, row: readonly HostCell[]): Decoded {
+	const at = shape.bucket ? 1 : 0;
+	const shown = Array.from({ length: shape.keys }, (_v, i) => plainOf(row[at + i]));
+	const key = shown.map((v, i) => (typeof v === "string" && q.ci[i] === true ? fold(v) : v));
+	const starts = startsOf(q.measures).map((s) => s + at + shape.keys);
+	const cells = q.measures.map((m, i) => {
+		const start = starts[i] ?? 0;
+		return m.decode(row.slice(start, start + m.aggregates.length));
+	});
+	return { bucket: shape.bucket ? plainOf(row[0]) : null, key, shown, cells, raw: [] };
+}
+
+/** The order a level ranks by, each measure at its one aggregate. */
+function orderOf(q: Query, level: Level): { order?: ReadOrder[] } {
+	if (level.order === undefined) return {};
+	const starts = startsOf(q.measures);
+	const order = level.order.map(
+		(o): ReadOrder =>
+			"dimension" in o.by ? o : { by: { measure: starts[o.by.measure] ?? 0 }, dir: o.dir },
+	);
+	return { order };
+}
+
+/** The grouped read of one level. Ungrouped and `nonEmpty`, it also counts the rows. */
+function requestOf(q: Query, level: Level, shape: Shape): GroupedRead {
+	if (level.totals === true) throw new TypeError("A custom source reads totals as a level.");
+	const counted = level.nonEmpty === true && !shape.bucket && shape.keys === 0;
+	const restrict =
+		level.restrict === undefined ? {} : { restrict: { fields: q.dims, ...level.restrict } };
+	const { bucket, ...base } = q.base;
+	return {
+		...base,
+		dimensions: q.dims.slice(0, shape.keys),
+		...(shape.bucket && bucket !== undefined ? { bucket } : {}),
+		measures: [...q.aggregates, ...(counted ? [{ kind: "count" as const }] : [])],
+		...restrict,
+		...orderOf(q, level),
+		...(level.take === undefined ? {} : { limit: level.take }),
+	};
+}
+
+/** The one row of an ungrouped read: the aggregate over no rows when none matched, unless `nonEmpty`. */
+function onlyRow(
+	q: Query,
+	level: Level,
+	request: GroupedRead,
+	rows: readonly (readonly HostCell[])[],
+) {
+	if (rows.length > 1) throw new TypeError("The custom source answered two rows for no group.");
+	const [only] = rows;
+	// Ungrouped and nonEmpty, the request ends with the rows counted: none is no row.
+	if (level.nonEmpty === true && (only === undefined || intOf(only.at(-1)) === 0n)) return [];
+	const shape = { bucket: false, keys: 0 };
+	return [decodeRow(q, shape, only ?? request.measures.map((m) => emptyCell(m)))];
+}
+
+/** One level, one grouped read: the host's rows, checked for width and decoded. */
+export async function levelOf(ask: Asking, q: Query, level: Level): Promise<LevelRead> {
+	const shape = {
+		bucket: level.bucket && q.base.bucket !== undefined,
+		keys: level.keys ? q.dims.length : 0,
+	};
+	const request = requestOf(q, level, shape);
+	checked(ask);
+	const rows = await ask.source.answer(request, ask.context);
+	const width = (shape.bucket ? 1 : 0) + shape.keys + request.measures.length;
+	if (rows.some((row) => row.length !== width))
+		throw new TypeError(`The custom source answered a row that does not have ${width} cells.`);
+	if (!shape.bucket && shape.keys === 0) return { rows: onlyRow(q, level, request, rows) };
+	return { rows: rows.map((row) => decodeRow(q, shape, row)) };
+}
+
+/**
+ * Refuses when a decimal column the measures read holds NaN in any row the query reads,
+ * whichever group it falls in: one read of those rows, counted, before the first level.
+ */
+export async function refuseNaN(ask: Asking, q: Query, columns: readonly string[]): Promise<void> {
+	const nan = {
+		any: columns.map((column) => ({ column, op: "equals" as const, values: ["NaN"] })),
+	};
+	const { bucket: _bucket, ...base } = q.base;
+	checked(ask);
+	const [row] = await ask.source.answer(
+		{ ...base, dimensions: [], measures: [{ kind: "count", where: nan }] },
+		ask.context,
+	);
+	if (row !== undefined && intOf(row[0]) > 0n)
+		throw new EngineError(
+			"NUMERIC_STORAGE",
+			"A decimal column this query reads holds NaN, which is not an exact number.",
+		);
+}

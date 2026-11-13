@@ -8,6 +8,7 @@ export default defineConfig({
 		"./src/oracle/index.ts",
 		"./src/schema/index.ts",
 		"./src/engine/index.ts",
+		"./src/conformance/index.ts",
 	],
 	unbundle: true,
 	treeshake: true,

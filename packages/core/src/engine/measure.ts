@@ -95,7 +95,7 @@ export function measureFilters(
 
 /** The query's measure lines with their definitions; an unknown one is refused. */
 export function queryMeasures(
-	b: Build,
+	b: Pick<Build, "model">,
 	query: WireQuery,
 ): { def: MeasureDef; line: WireFilter | undefined }[] {
 	return query.measures.map((m) => {

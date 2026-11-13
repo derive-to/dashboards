@@ -2,7 +2,7 @@ import type { Cell } from "../query/types";
 import { readsTotal } from "../result/calc";
 import { otherOf, restriction } from "./other";
 import { type Groups, type Ranked, ranked, readGroups } from "./rank";
-import { levelRows, type Pass } from "./read";
+import { levelRows, type Pass } from "./reader";
 import { bucketRefs, type Refs, refsOf, totalRefs } from "./refs";
 import { type Decoded, fill, perBucketRows, sortSplit, withCalcs } from "./shape";
 import type { Answer } from "./types";
@@ -45,7 +45,7 @@ async function totalsOf(pass: Pass): Promise<Totals> {
 const totalsInGroups = (pass: Pass): boolean =>
 	pass.whole === undefined &&
 	pass.query.time?.grain === undefined &&
-	pass.p.measures.every((m) => m.parts !== undefined) &&
+	pass.reads.windowTotals &&
 	(pass.query.total === true || readsTotal(pass.query));
 
 async function timeRows(pass: Pass, r: Ranked, refs: Refs): Promise<Cell[][]> {

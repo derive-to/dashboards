@@ -1,10 +1,10 @@
 import type { DatePart, Expr, ExprCondition, ExprFunction } from "../model/types";
+import { timeValue } from "../time/stored";
 import { zonedAt } from "../time/temporal";
 import type { Primitive } from "../types/primitives";
 import { fold } from "../value/casefold";
 import { type OracleInput, type SourceRow, sourceOf } from "./data";
 import { evaluateLeaf } from "./filter";
-import { timeValue } from "./time-value";
 
 type Ctx = { input: OracleInput; row: SourceRow };
 
@@ -42,7 +42,7 @@ function instantOf(ctx: Ctx, dimension: string): number | null {
 }
 
 /** A part of an instant in the request's zone. `week` is the ISO week; `dow` is 0 for Sunday. */
-function datePart(part: DatePart, micros: number, zone: string): number {
+export function datePart(part: DatePart, micros: number, zone: string): number {
 	const local = zonedAt(micros, zone);
 	const parts: Record<DatePart, number> = {
 		year: local.year,

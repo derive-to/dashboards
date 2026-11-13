@@ -1,0 +1,18 @@
+// The custom data layer's conformance kit: a host runs it against its own `answer` and
+// `records` to prove they keep the contract, including tenant isolation and row policy. Also the
+// reference custom source (`memorySource`) and the helpers a host in TypeScript can build on.
+
+export { evaluateLeaf as leafHolds } from "../oracle/filter";
+export { bucketLabel } from "../time/bucket";
+export { timeValue } from "../time/stored";
+export { fold as foldCase } from "../value/casefold";
+export { compareValues } from "../value/compare";
+export type { KitCase } from "./cases";
+export {
+	type ConformanceHost,
+	type ConformanceReport,
+	checkConformance,
+	type Mismatch,
+} from "./check";
+export { DATASET, datasetSql, tablesOf } from "./dataset";
+export { answerFrom, memorySource, recordsFrom } from "./memory/source";

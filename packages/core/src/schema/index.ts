@@ -10,6 +10,7 @@ export {
 } from "../document/upgrade";
 export { type AnswerSchemas, answerSchemas, tileLineSchema } from "./answers";
 export { commandSchema, type ParsedCommands, parseCommands } from "./commands";
+export { customReadSchemas, groupedReadSchema, recordsReadSchema } from "./custom";
 export { documentSchema, type ParsedDocument, parseDocument } from "./document";
 export { type ParsedQuery, parseWireQuery, wireQuerySchema } from "./query";
 export { type JsonSchema, jsonSchema, toolSchemas } from "./tools";

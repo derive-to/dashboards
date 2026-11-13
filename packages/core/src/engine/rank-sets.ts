@@ -1,13 +1,16 @@
 import { aliasPart } from "../query/alias";
 import { type Kept, limitedDimensions, rankQuery } from "../query/segments";
 import type { WireQuery } from "../query/types";
-import { type Base, passFor, readable } from "./context";
+import { readable } from "./context";
 import { prepareTwoStep } from "./prepare";
 import { read, refuseNaN } from "./read";
 import { primitive } from "./shape";
 import { type Fragment, keyword, sql } from "./sql";
-import type { Prepared } from "./statement";
+import type { SqlBase } from "./sql-pass";
 import { rankSetsSql, type SetRank, setOf } from "./two-step";
+
+/** A statement's parts that rank several dimensions at once. */
+type Prepared = NonNullable<ReturnType<typeof prepareTwoStep>>;
 
 /** How one limited dimension ranks, as `rankQuery` ranks it alone: by a measure, either way. */
 type Plan = { index: number; limit: number; dir: "asc" | "desc"; measure: number };
@@ -63,8 +66,9 @@ function counts(limit: number, cap: number | undefined) {
  * each is ranked alone.
  */
 export async function keptBySets(
-	base: Base,
+	base: SqlBase,
 	query: WireQuery,
+	span: Parameters<typeof prepareTwoStep>[2],
 ): Promise<{ kept: Kept; truncated: boolean } | undefined> {
 	const ranks = plans(query);
 	if (ranks === undefined || ranks.length < 2 || query.time?.compare !== undefined)
@@ -72,11 +76,10 @@ export async function keptBySets(
 	if (!readable(base.b.plan, query.source))
 		return { kept: new Map(ranks.map((r) => [r.index, []])), truncated: false };
 	const shape = ranksQuery(query, ranks);
-	const pass = passFor(base, shape);
-	const p = prepareTwoStep(base.b, shape, pass.span, rankQuery(query, ranks[0]?.index ?? 0));
+	const p = prepareTwoStep(base.b, shape, span, rankQuery(query, ranks[0]?.index ?? 0));
 	const statement = p === undefined ? undefined : rankStatement(p, ranks, base.input.maxRows);
 	if (statement === undefined) return undefined;
-	const rows = await read({ ...pass, p: statement.p }, statement.body);
+	const rows = await read(base, statement.body);
 	return keptOf(rows, ranks, statement.p.nan !== undefined, base.input.maxRows);
 }
 

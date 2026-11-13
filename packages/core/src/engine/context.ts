@@ -1,49 +1,32 @@
-import type { ReadSession } from "../types/source";
 import { planAccess } from "./access";
-import type { PlanContext } from "./assert";
-import type { Build } from "./build";
 import { check, spanOf } from "./checks";
-import type { Dialect } from "./dialect";
-import { relationBody } from "./filter";
-import { prepare } from "./prepare";
-import type { Pass } from "./read";
+import type { AccessPlan } from "./plan";
+import type { Pass, Reader, Store } from "./reader";
 import type { EngineInput } from "./types";
 
-export type Base = Omit<Pass, "query" | "span" | "p">;
+/** One request: checked, its access bound for every source, and its store opened. */
+export type Base = { input: EngineInput; plan: AccessPlan; store: Store };
 
-/** Checks the request, binds access for every source, and starts an empty statement build. */
-export function startBase(input: EngineInput, session: ReadSession, dialect: Dialect): Base {
+/** Checks the request, binds access for every source, and opens the reader's store. */
+export function startBase(input: EngineInput, reader: Reader): Base {
 	check(input);
 	const locks = input.locks ?? [];
 	const required = input.required ?? [];
 	const access = { model: input.model, principal: input.principal, locks, required };
-	const b: Build = {
-		model: input.model,
-		dialect,
-		calendar: input.calendar,
-		plan: planAccess(access, input.query.source),
-		relations: new Map(),
-		building: new Set(),
-		terms: relationBody,
-	};
-	const ctx: PlanContext = {
-		principal: input.principal,
-		expectedLocks: locks,
-		expectedRequired: required,
-	};
-	return { b, session, input, ctx };
+	const plan = planAccess(access, input.query.source);
+	return { input, plan, store: reader.open(input, plan) };
 }
 
 export function passFor(base: Base, query: EngineInput["query"]): Pass {
 	const span = spanOf(base.input, query);
-	return { ...base, query, span, p: prepare(base.b, query, span) };
+	return { input: base.input, plan: base.plan, query, span, reads: base.store.reads(query, span) };
 }
 
 /**
  * Whether the principal can read any row of a source: its bound policy, or every via parent's,
- * is something other than "none". A query on a source it cannot read runs no SQL.
+ * is something other than "none". A query on a source it cannot read reads nothing.
  */
-export function readable(plan: Base["b"]["plan"], source: string): boolean {
+export function readable(plan: AccessPlan, source: string): boolean {
 	const terms = plan.refs[source]?.terms ?? [];
 	return terms.every((t) => {
 		if (t.kind === "policy") return t.rule !== "none";

@@ -1,31 +1,17 @@
 import { EngineError } from "../error/refusal";
-import type { WireQuery } from "../query/types";
-import type { Span } from "../time/range";
-import type { ReadSession } from "../types/source";
-import { assertPlan, type PlanContext } from "./assert";
-import { type Build, withClause } from "./build";
-import { type Decoded, decodeCells, decodeRow, type Layout } from "./shape";
+import { assertPlan } from "./assert";
+import { withClause } from "./build";
+import type { Level, LevelRead } from "./reader";
+import { decodeCells, decodeRow, type Layout } from "./shape";
 import { type Fragment, sql } from "./sql";
-import { type Level, levelSql, type Prepared } from "./statement";
-import type { EngineInput } from "./types";
-
-/** One query being answered: its build, session, request and prepared statement parts. */
-export type Pass = {
-	b: Build;
-	session: ReadSession;
-	input: EngineInput;
-	ctx: PlanContext;
-	query: WireQuery;
-	span: Span | undefined;
-	p: Prepared;
-	/** The comparison period's pass, when a calc reads it. */
-	previous?: Pass;
-	/** The pass whose rows totals and `total` refs read, when not this one: the uncut query's. */
-	whole?: Pass;
-};
+import type { SqlBase, SqlPass } from "./sql-pass";
+import { levelSql, type Prepared } from "./statement";
 
 /** Checks the plan for every relation the statement reads, then runs it. */
-export async function read(pass: Pass, body: Fragment): Promise<readonly (readonly unknown[])[]> {
+export async function read(
+	pass: SqlBase,
+	body: Fragment,
+): Promise<readonly (readonly unknown[])[]> {
 	const { b } = pass;
 	assertPlan(b.plan, pass.input.model, pass.ctx, [...b.relations.keys()]);
 	return (await pass.session.run(b.dialect.compile(sql`${withClause(b)}${body}`))).rows;
@@ -48,7 +34,7 @@ export function refuseNaN(count: unknown): void {
 	}
 }
 
-function layoutOf(pass: Pass, level: Level): Layout {
+function layoutOf(pass: SqlPass, level: Level): Layout {
 	const { p } = pass;
 	return {
 		...(pass.query.time?.grain === undefined ? {} : { grain: pass.query.time.grain }),
@@ -60,10 +46,7 @@ function layoutOf(pass: Pass, level: Level): Layout {
 }
 
 /** One level's rows, decoded, and with `totals`, the measures over every group. */
-export async function readLevel(
-	pass: Pass,
-	level: Level,
-): Promise<{ rows: Decoded[]; total?: Decoded }> {
+export async function readLevel(pass: SqlPass, level: Level): Promise<LevelRead> {
 	const rows = await read(pass, levelSql(pass.b, pass.p, level));
 	const layout = layoutOf(pass, level);
 	const width = layout.measures.reduce((sum, m) => sum + m.width, 0);
@@ -77,9 +60,4 @@ export async function readLevel(
 	const raw = first.slice(first.length - extra, first.length - nan);
 	const cells = decodeCells(layout.measures, raw);
 	return { rows: decoded, total: { bucket: null, key: [], shown: [], cells, raw } };
-}
-
-/** One level's rows, decoded. */
-export async function levelRows(pass: Pass, level: Level): Promise<Decoded[]> {
-	return (await readLevel(pass, level)).rows;
 }
