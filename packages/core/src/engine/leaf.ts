@@ -51,7 +51,15 @@ type Ctx = { b: Build; operand: Operand; side: Side; values: readonly Primitive[
 
 function eq(c: Ctx, x: Fragment, y: Fragment, value?: Primitive): Fragment {
 	if (c.operand.type !== "string") return sql`${x} = ${y}`;
-	const text = c.side.plain ? c.b.dialect.equals(x, y) : sql`${c.b.dialect.binary(x)} = ${y}`;
+	if (!c.side.plain) {
+		const part = sql`${c.b.dialect.binary(x)} = ${y}`;
+		if (value === undefined) return part;
+		// Folding only onto the literal's code points decides equality as the whole fold does
+		// (the casefold law), so the whole fold equal to the literal's adds no condition; it is
+		// the one expression an index can hold: `derive_dashboards_fold(column)`.
+		return sql`(${part} AND ${c.b.dialect.fold(c.operand.sql)} = ${param(c.b, value, c.operand)})`;
+	}
+	const text = c.b.dialect.equals(x, y);
 	const native = c.operand.native;
 	if (native === undefined || typeof value !== "string" || !readsAs(native.type, value))
 		return text;

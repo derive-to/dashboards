@@ -136,6 +136,28 @@ describe("the statements a query runs", () => {
 		expect(reads).toEqual([1, 1, 1]);
 	});
 
+	it("compares a member without case by an expression an index can hold", async () => {
+		await db.exec("CREATE INDEX line_team_fold ON line (derive_dashboards_fold(team))");
+		const filters = { member: "line.team", op: "in" as const, values: ["RED", "blue"] };
+		const texts: { text: string; params: readonly unknown[] }[] = [];
+		const input = { model, query: q(["line.count"], { filters }), principal, now: NOW, calendar };
+		const inner = session(db);
+		const { answer } = await runQuery(input, {
+			run: (statement) => {
+				texts.push(statement);
+				return inner.run(statement);
+			},
+		});
+		expect(answer.rows).toEqual([[{ t: "int", v: "3" }]]);
+		await db.exec("SET enable_seqscan = off");
+		const plans = await Promise.all(
+			texts.map((s) => db.query<{ "QUERY PLAN": string }>(`EXPLAIN ${s.text}`, [...s.params])),
+		);
+		await db.exec("RESET enable_seqscan; DROP INDEX line_team_fold");
+		const plan = plans.flatMap((p) => p.rows.map((r) => r["QUERY PLAN"])).join("\n");
+		expect(plan).toContain("line_team_fold");
+	});
+
 	it("reads a share's total beside the groups", async () => {
 		const query = q(["line.count"], {
 			...byTeam,
