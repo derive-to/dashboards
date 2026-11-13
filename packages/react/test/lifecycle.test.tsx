@@ -12,6 +12,8 @@ const draftOf = (dashboardId: string) => ({
 	revision: 0,
 	baseVersion: 0,
 	doc,
+	changes: [],
+	steps: 0,
 });
 
 describe("a dashboard's life", () => {
@@ -74,7 +76,7 @@ describe("a dashboard's life", () => {
 		expect(started).toBe(1);
 	});
 
-	it("lists versions under History and restores one after asking", async () => {
+	it("lists versions in the History panel, and restores one after asking", async () => {
 		const restored: unknown[] = [];
 		const client: DashboardsClient = {
 			...fakeClient([]),
@@ -87,6 +89,7 @@ describe("a dashboard's life", () => {
 						{ version: 1, author: { id: "u1" }, createdAt: "2026-11-11T10:00:00Z" },
 					],
 				}),
+			version: () => Promise.resolve({ version: 1, document: doc }),
 			restore: (request) => {
 				restored.push(request);
 				return Promise.resolve({ dashboardId: "d1", version: 3 });
@@ -101,9 +104,10 @@ describe("a dashboard's life", () => {
 		expect(await screen.findByText("Version 1")).toBeTruthy();
 		expect(screen.getByText("Current")).toBeTruthy();
 		expect(screen.getAllByText(/· Ada$/u)).toHaveLength(2);
-		fireEvent.click(screen.getByRole("button", { name: "Restore" }));
-		expect(screen.getByText(/Make version 1 current for everyone\?/u)).toBeTruthy();
-		fireEvent.click(screen.getAllByRole("button", { name: "Restore" }).at(-1) as HTMLElement);
+		fireEvent.click(screen.getByText("Version 1"));
+		fireEvent.click(await screen.findByRole("button", { name: "Restore" }));
+		expect(screen.getByText(/Restore version 1\? It becomes version 3/u)).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: "Restore as version 3" }));
 		await expect.poll(() => restored).toMatchObject([{ dashboardId: "d1", version: 1 }]);
 	});
 
@@ -113,7 +117,21 @@ describe("a dashboard's life", () => {
 			...fakeClient([]),
 			getDashboard: (id) =>
 				Promise.resolve({ id, version: 1, document: doc, can: { edit: true, manage: false } }),
-			startDraft: (id) => Promise.resolve({ ...draftOf(id), revision: 1 }),
+			startDraft: (id) =>
+				Promise.resolve({
+					...draftOf(id),
+					revision: 1,
+					changes: [{ kind: "meta", title: { from: "Acme", to: "Ops" } }],
+				}),
+			previewDraft: () =>
+				Promise.resolve({
+					head: 1,
+					base: 1,
+					doc,
+					changes: [{ kind: "meta", title: { from: "Acme", to: "Ops" } }],
+					since: [],
+					refused: [],
+				}),
 			publishDraft: () => Promise.resolve({ dashboardId: "d1", version: 2 }),
 		};
 		const { unmount } = render(
@@ -135,7 +153,8 @@ describe("a dashboard's life", () => {
 			</DashboardsProvider>,
 		);
 		fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
-		fireEvent.click(await screen.findByRole("button", { name: "Publish" }));
+		fireEvent.click(await screen.findByRole("button", { name: "Review and publish" }));
+		fireEvent.click(await screen.findByRole("button", { name: "Publish version 2" }));
 		await expect.poll(() => published).toEqual([{ dashboardId: "d1", version: 2 }]);
 	});
 });

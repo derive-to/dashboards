@@ -1,7 +1,9 @@
 import type { Messages } from "./messages";
+import { ENGLISH_REVIEW } from "./review-words";
 
 /** Every word the built-in components show, in English: the default `messages`. */
 export const ENGLISH: Messages = {
+	...ENGLISH_REVIEW,
 	other: "Other",
 	total: "Total",
 	empty: "None",
@@ -101,13 +103,12 @@ export const ENGLISH: Messages = {
 	moveWidget: (title) => `Move ${title}`,
 	resizeWidget: (title) => `Resize ${title}`,
 	arrangeHint: "Drag, or use the arrow keys; Shift and the arrows resize",
-	removedWidget: (title) => `Removed ${title}.`,
 	undo: "Undo",
 	discardAsk: "Discard your changes? They can't be recovered.",
 	keepEditing: "Keep editing",
 	draftChanged: "Your draft changed in another tab. It has been reloaded; make that change again.",
 	draftClosed: "This draft was closed. Start editing again.",
-	replayRefused: (reason) => `${reason} Discard your draft and make the change again.`,
+	replayRefused: (reason) => `${reason} Review to decide each one.`,
 	dashboards: "Dashboards",
 	newDashboard: "+ New dashboard",
 	untitledDashboard: "Untitled dashboard",

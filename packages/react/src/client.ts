@@ -38,7 +38,16 @@ export type DashboardsClient = {
 	newDashboard(request: BodyOf<"/dashboards/new">): Answer<"/dashboards/new">;
 	/** Applies edits to the draft, all or nothing, against the revision they were made on. */
 	applyDraft(request: BodyOf<"/dashboards/draft/apply">): Answer<"/dashboards/draft/apply">;
-	/** Publishes the draft as the next version. A retry with the same `requestId` returns it again. */
+	/** Steps back the draft's last edit; its commands come back, so Redo can apply them again. */
+	undoDraft(request: BodyOf<"/dashboards/draft/undo">): Answer<"/dashboards/draft/undo">;
+	/** What publishing the draft would do now, on the current version, without writing anything. */
+	previewDraft(dashboardId: string): Answer<"/dashboards/draft/preview">;
+	/** Moves the draft onto the current version, dropping or putting back the changes that no longer apply. */
+	rebaseDraft(request: BodyOf<"/dashboards/draft/rebase">): Answer<"/dashboards/draft/rebase">;
+	/**
+	 * Publishes the draft as the next version on top of `head`, the version its review showed.
+	 * A retry with the same `requestId` returns it again.
+	 */
 	publishDraft(request: BodyOf<"/dashboards/draft/publish">): Answer<"/dashboards/draft/publish">;
 	/** Drops the draft; a dashboard never published goes with it, unless another editor has it open. */
 	discardDraft(request: BodyOf<"/dashboards/draft/discard">): Answer<"/dashboards/draft/discard">;
@@ -46,8 +55,20 @@ export type DashboardsClient = {
 	listDashboards(): Answer<"/dashboards/list">;
 	/** A dashboard's published versions, newest first. */
 	versions(dashboardId: string): Answer<"/dashboards/versions">;
+	/** An earlier version's document, to preview it in place. */
+	version(request: BodyOf<"/dashboards/version">): Answer<"/dashboards/version">;
 	/** Publishes an old version as the next one, for everyone. */
 	restore(request: BodyOf<"/dashboards/restore">): Answer<"/dashboards/restore">;
+	/** Agents' proposals waiting for the viewer, optionally on one dashboard. */
+	proposals(request: BodyOf<"/dashboards/proposals">): Answer<"/dashboards/proposals">;
+	/** Makes an agent's proposal the viewer's own draft, to review and publish. */
+	adoptProposal(
+		request: BodyOf<"/dashboards/proposals/adopt">,
+	): Answer<"/dashboards/proposals/adopt">;
+	/** Closes an agent's proposal without publishing it. */
+	declineProposal(
+		request: BodyOf<"/dashboards/proposals/decline">,
+	): Answer<"/dashboards/proposals/decline">;
 };
 
 export type ClientOptions = {
@@ -166,15 +187,25 @@ export function createDashboardsClient<S extends DashboardsServer = DashboardsSe
 	const typed = (path: string, body?: unknown, signal?: AbortSignal) =>
 		fetchJson(path, body, signal);
 	/** One of the library's endpoints, its body from the contract, its answer read by `reader`. */
-	const core = async <P extends keyof CoreContract>(
-		path: P,
-		...args: BodyOf<P> extends undefined ? [] : [body: BodyOf<P>, signal?: AbortSignal]
-	) => reader.answer(path, await fetchJson(path, ...args));
+	const core: Core = async (path, ...args) => reader.answer(path, await fetchJson(path, ...args));
 	return {
 		call: typed,
+		tiles: (body, signal) => tileLines(request, reader, body, signal),
+		...methods(core),
+	};
+}
+
+/** One of the library's endpoints, by path, with its body from the contract. */
+type Core = <P extends keyof CoreContract>(
+	path: P,
+	...args: BodyOf<P> extends undefined ? [] : [body: BodyOf<P>, signal?: AbortSignal]
+) => Promise<CoreContract[P]["answer"]>;
+
+/** The named methods, each one endpoint of the contract. */
+function methods(core: Core): Omit<DashboardsClient, "tiles"> {
+	return {
 		meta: () => core("/meta"),
 		getDashboard: (dashboardId) => core("/dashboards/get", { dashboardId }),
-		tiles: (body, signal) => tileLines(request, reader, body, signal),
 		controlValues: (body) => core("/dashboards/control-values", body),
 		records: (body) => core("/dashboards/records", body),
 		queryRun: (query, signal) => core("/query/run", { query }, signal),
@@ -182,10 +213,17 @@ export function createDashboardsClient<S extends DashboardsServer = DashboardsSe
 		startDraft: (dashboardId) => core("/dashboards/draft/start", { dashboardId }),
 		newDashboard: (body) => core("/dashboards/new", body),
 		applyDraft: (body) => core("/dashboards/draft/apply", body),
+		undoDraft: (body) => core("/dashboards/draft/undo", body),
+		previewDraft: (dashboardId) => core("/dashboards/draft/preview", { dashboardId }),
+		rebaseDraft: (body) => core("/dashboards/draft/rebase", body),
 		publishDraft: (body) => core("/dashboards/draft/publish", body),
 		discardDraft: (body) => core("/dashboards/draft/discard", body),
 		listDashboards: () => core("/dashboards/list"),
 		versions: (dashboardId) => core("/dashboards/versions", { dashboardId }),
+		version: (body) => core("/dashboards/version", body),
 		restore: (body) => core("/dashboards/restore", body),
+		proposals: (body) => core("/dashboards/proposals", body),
+		adoptProposal: (body) => core("/dashboards/proposals/adopt", body),
+		declineProposal: (body) => core("/dashboards/proposals/decline", body),
 	};
 }

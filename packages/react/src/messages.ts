@@ -1,10 +1,11 @@
 import type { RelativeRange } from "@derive-dashboards/core";
+import type { ReviewMessages } from "./review-words";
 
 /**
  * Every word the built-in components show. English by default; pass `messages` to the
  * provider to change any of them, for another language or another house style.
  */
-export type Messages = {
+export type Messages = ReviewMessages & {
 	/** A dimension cell for the values a limit left out. */
 	other: string;
 	/** A dimension cell for every value: a total row. */
@@ -101,8 +102,6 @@ export type Messages = {
 	moveWidget: (title: string) => string;
 	resizeWidget: (title: string) => string;
 	arrangeHint: string;
-	/** After Remove, in the draft bar, beside Undo. */
-	removedWidget: (title: string) => string;
 	undo: string;
 	discardAsk: string;
 	keepEditing: string;

@@ -15,6 +15,8 @@ export type DashboardEvents = {
 	onPublish?: ((published: PublishResponse) => void) | undefined;
 	/** A dashboard never published was discarded with its draft, so the host can open another. */
 	onRemoved?: (() => void) | undefined;
+	/** A version was copied into a new dashboard, which the host can open by its id. */
+	onCopied?: ((dashboardId: string) => void) | undefined;
 };
 
 /** Starts the draft once, when `should` first holds: the viewer's own unpublished dashboard. */
@@ -42,7 +44,12 @@ function rights(data: DashboardResponse | undefined, editable: boolean) {
 	};
 }
 
-export function useDashboard(id: string, events: DashboardEvents, editable: boolean) {
+export function useDashboard(
+	id: string,
+	events: DashboardEvents,
+	editable: boolean,
+	onClosed?: (closed: DraftClosed) => void,
+) {
 	const { client } = useDashboards();
 	const { mutate } = useSWRConfig();
 	const loaded = useSWR(["dd-dashboard", id], () => client.getDashboard(id));
@@ -52,6 +59,7 @@ export function useDashboard(id: string, events: DashboardEvents, editable: bool
 	};
 	const edit = useDraft(id, (closed) => {
 		refresh();
+		onClosed?.(closed);
 		tell(events, closed);
 	});
 	useOpenOnce(editable && loaded.data?.unpublished === true, edit.start);

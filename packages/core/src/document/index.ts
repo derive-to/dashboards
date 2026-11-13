@@ -30,3 +30,4 @@ export {
 	type Widget,
 	type WidgetId,
 } from "./types";
+export { encodeView, VIEW_KEYS, type ViewState, viewFor } from "./view";

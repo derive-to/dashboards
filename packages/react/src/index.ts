@@ -12,11 +12,21 @@ export {
 export { DashboardsProvider, type DashboardsProviderProps, useDashboards } from "./context";
 export { Dashboard, type DashboardProps } from "./Dashboard";
 export { DashboardList } from "./DashboardList";
-export { type DraftClosed, type DraftEditor, useDraft } from "./draft";
+export {
+	type Attempt,
+	type DraftClosed,
+	type DraftEditor,
+	type DraftStatus,
+	useDraft,
+} from "./draft";
+export { EditBar } from "./EditBar";
 export { FilterBar } from "./FilterBar";
 export { formatBucket, formatCell, formatInstant, formatTick, plotValue } from "./format";
+export { HistoryPanel, VersionBar } from "./History";
 export { type CellFormat, ENGLISH, type Messages } from "./messages";
+export { ProposalBar } from "./Proposals";
 export { RecordsPanel } from "./Records";
+export { ChangeList, Panel, ReviewPanel } from "./ReviewPanel";
 export type { ClientSchemas } from "./read";
 export {
 	NumberTile,
@@ -24,4 +34,6 @@ export {
 	type TileRenderer,
 	type TileRendererProps,
 } from "./renderers/index";
+export { type Moved, type Review, useReview } from "./review";
+export { ENGLISH_REVIEW, type ReviewMessages } from "./review-words";
 export { Tile } from "./Tile";

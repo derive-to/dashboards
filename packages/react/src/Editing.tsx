@@ -39,7 +39,7 @@ export function EditButton({
 }
 
 /** Discard, asked once in the bar itself: the draft cannot be recovered. */
-function DiscardButton({ edit }: { edit: DraftEditor }) {
+export function DiscardButton({ edit }: { edit: DraftEditor }) {
 	const { messages } = useDashboards();
 	const [asking, setAsking] = useState(false);
 	if (!asking)
@@ -79,43 +79,6 @@ function DiscardButton({ edit }: { edit: DraftEditor }) {
 	);
 }
 
-/** The bar over a dashboard being edited: who sees the changes, Undo after a removal, Discard and Publish. */
-export function DraftBar({ edit }: { edit: DraftEditor }) {
-	const { messages } = useDashboards();
-	return (
-		<div className="dd-draft-bar">
-			<span>{messages.editing}</span>
-			<span role="status">
-				{edit.removed === undefined ? "" : messages.removedWidget(edit.removed.title)}
-			</span>
-			{edit.removed === undefined ? null : (
-				<button
-					type="button"
-					className="dd-button dd-quiet"
-					disabled={edit.busy}
-					onClick={() => void edit.undo()}
-				>
-					{messages.undo}
-				</button>
-			)}
-			{edit.error === undefined ? null : (
-				<span className="dd-draft-error" role="alert">
-					{edit.error}
-				</span>
-			)}
-			<DiscardButton edit={edit} />
-			<button
-				type="button"
-				className="dd-button dd-primary"
-				disabled={edit.busy}
-				onClick={() => void edit.publish()}
-			>
-				{messages.publish}
-			</button>
-		</div>
-	);
-}
-
 /** A tile's own Edit and Remove while the dashboard is a draft, named for the tile. */
 export function TileActions({
 	edit,
@@ -145,7 +108,7 @@ export function TileActions({
 				className="dd-tile-rows dd-tile-remove"
 				aria-label={messages.removeWidget(title)}
 				disabled={edit.busy}
-				onClick={() => void edit.remove(widgetId)}
+				onClick={() => void edit.apply([{ type: "widget.remove", id: widgetId }])}
 			>
 				{messages.remove}
 			</button>

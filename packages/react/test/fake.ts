@@ -129,6 +129,13 @@ export function fakeClient(calls: TilesRequest[]): DashboardsClient {
 		listDashboards: () => Promise.resolve({ dashboards: [], can: { create: false } }),
 		versions: () => Promise.resolve({ versions: [] }),
 		restore: () => Promise.reject(new Error("Not in this test.")),
+		undoDraft: () => Promise.reject(new Error("Not in this test.")),
+		previewDraft: () => Promise.reject(new Error("Not in this test.")),
+		rebaseDraft: () => Promise.reject(new Error("Not in this test.")),
+		version: () => Promise.reject(new Error("Not in this test.")),
+		proposals: () => Promise.resolve({ proposals: [] }),
+		adoptProposal: () => Promise.reject(new Error("Not in this test.")),
+		declineProposal: () => Promise.reject(new Error("Not in this test.")),
 		records: (request) =>
 			Promise.resolve({
 				columns: [

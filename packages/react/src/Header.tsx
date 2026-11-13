@@ -5,7 +5,6 @@ import { useDashboards } from "./context";
 import { LIST_KEY } from "./DashboardList";
 import type { DraftEditor } from "./draft";
 import { EditButton } from "./Editing";
-import { History } from "./History";
 
 /** The title: words to read, or while editing a field to rename the dashboard in place. */
 function Title({ doc, edit }: { doc: Doc; edit: DraftEditor }) {
@@ -36,52 +35,74 @@ function Title({ doc, edit }: { doc: Doc; edit: DraftEditor }) {
 	);
 }
 
+/** Share: copies a link to this dashboard with its tab and filters, and says so. */
+function ShareButton({ link }: { link: () => string }) {
+	const { messages } = useDashboards();
+	const [said, setSaid] = useState<string>();
+	const share = async () => {
+		const url = link();
+		try {
+			await navigator.clipboard.writeText(url);
+			setSaid(messages.linkCopied);
+		} catch {
+			// Without clipboard access, the link is shown to copy by hand.
+			setSaid(url);
+		}
+	};
+	return (
+		<>
+			<button type="button" className="dd-button dd-quiet" onClick={() => void share()}>
+				{messages.share}
+			</button>
+			<span className="dd-share-said" role="status">
+				{said ?? ""}
+			</span>
+		</>
+	);
+}
+
 /**
- * The dashboard's header: its title, Edit (or, while editing, + Add widget), and History,
- * which lists the published versions in place, each one restorable by those who may edit.
+ * The dashboard's header: its title (a field while editing), Share, History (which opens the
+ * timeline in the side panel) and Edit (or, while editing, + Add widget).
  */
 type HeaderProps = {
-	id: string;
 	doc: Doc;
 	version: number;
 	canEdit: boolean;
 	waiting: boolean;
 	edit: DraftEditor;
+	historyOpen: boolean;
 	onAdd: () => void;
-	onRestored: () => void;
+	onHistory: () => void;
+	link: () => string;
 };
 
 export function Header(props: HeaderProps) {
-	const { id, doc, version, canEdit, waiting, edit, onAdd, onRestored } = props;
+	const { doc, version, canEdit, waiting, edit } = props;
 	const { messages } = useDashboards();
-	const [history, setHistory] = useState(false);
 	const editing = edit.draft !== undefined;
 	return (
 		<header className="dd-header">
 			<div className="dd-header-row">
 				<Title doc={doc} edit={edit} />
 				<div className="dd-header-actions">
+					{version === 0 ? null : <ShareButton link={props.link} />}
 					{editing || version === 0 ? null : (
 						<button
 							type="button"
 							className="dd-button dd-quiet"
-							aria-expanded={history}
-							onClick={() => {
-								setHistory(!history);
-							}}
+							aria-expanded={props.historyOpen}
+							onClick={props.onHistory}
 						>
 							{messages.history}
 						</button>
 					)}
-					<EditButton edit={edit} canEdit={canEdit} waiting={waiting} onAdd={onAdd} />
+					<EditButton edit={edit} canEdit={canEdit} waiting={waiting} onAdd={props.onAdd} />
 				</div>
 			</div>
 			{doc.meta.description === undefined ? null : (
 				<p className="dd-description">{doc.meta.description}</p>
 			)}
-			{history && !editing ? (
-				<History dashboardId={id} current={version} canRestore={canEdit} onRestored={onRestored} />
-			) : null}
 		</header>
 	);
 }

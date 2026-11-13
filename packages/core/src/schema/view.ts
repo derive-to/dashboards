@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Doc, TabId } from "../document/types";
+import { VIEW_KEYS, type ViewState } from "../document/view";
 import type { Picks } from "../query/types";
 import { grain, name, op, primitive } from "./query";
 
@@ -14,27 +14,6 @@ const pick = z.union([
 /** A viewer's picks by control id, as the tile endpoints and a shared link accept them. */
 export const picksSchema = z.record(name, pick);
 
-/** What a link carries: the tab open and the filters set. Never who is looking or what they may see. */
-export type ViewState = { tab?: TabId; picks: Picks };
-
-const TAB = "tab";
-const FILTER = "f.";
-
-/**
- * A view as URL search parameters under a prefix (default `dd.`), so a host puts them in its
- * own URL beside its own parameters. Each pick is JSON, so any value round-trips.
- */
-export function encodeView(view: ViewState, prefix = "dd."): [string, string][] {
-	const tab: [string, string][] = view.tab === undefined ? [] : [[`${prefix}${TAB}`, view.tab]];
-	return [
-		...tab,
-		...Object.entries(view.picks).map(([id, value]): [string, string] => [
-			`${prefix}${FILTER}${id}`,
-			JSON.stringify(value),
-		]),
-	];
-}
-
 /** A pick from its JSON, or null when it is not JSON or not a pick. */
 function readPick(text: string) {
 	try {
@@ -45,32 +24,32 @@ function readPick(text: string) {
 	}
 }
 
-/** One parameter of a view, read against the dashboard: a tab, a pick, or nothing it has. */
-function readParam(doc: Doc, rest: string, text: string) {
-	if (rest === TAB) return doc.tabs.some((t) => t.id === text) ? { tab: text } : null;
-	const id = rest.startsWith(FILTER) ? rest.slice(FILTER.length) : null;
+/** One parameter of a view: a tab, a pick, or something that is neither. */
+function readParam(rest: string, text: string) {
+	if (rest === VIEW_KEYS.tab) return { tab: text };
+	const id = rest.startsWith(VIEW_KEYS.filter) ? rest.slice(VIEW_KEYS.filter.length) : "";
 	const read = readPick(text);
-	if (id === null || read === null || !doc.controls.some((c) => c.id === id)) return null;
+	if (!name.safeParse(id).success || read === null) return null;
 	return { pick: { id, value: read.value } };
 }
 
 /**
- * A view read back from URL search parameters, against the dashboard it opens: a tab or filter
- * the dashboard does not have, or a value that is not a pick, is left out and named in
- * `dropped`, so the viewer is told rather than shown something else. A link never widens
- * access: the picks only narrow, and the server applies the viewer's own access as always.
+ * A view read back from URL search parameters (`encodeView` wrote them): each pick checked as
+ * the tile endpoints check one, and a parameter that is not a view's left out and named in
+ * `dropped`. Parameters without the prefix are the host's and are ignored. The dashboard then
+ * keeps only the tab and filters it has (`viewFor`), and the server applies the viewer's own
+ * access as always: a link never widens what anyone sees.
  */
 export function decodeView(
-	doc: Doc,
 	params: Iterable<readonly [string, string]>,
 	prefix = "dd.",
 ): { view: ViewState; dropped: string[] } {
 	const picks: Picks = {};
 	const dropped: string[] = [];
-	let tab: TabId | undefined;
+	let tab: string | undefined;
 	for (const [key, text] of params) {
 		if (!key.startsWith(prefix)) continue;
-		const read = readParam(doc, key.slice(prefix.length), text);
+		const read = readParam(key.slice(prefix.length), text);
 		if (read === null) dropped.push(key);
 		else if ("tab" in read) tab = read.tab;
 		else picks[read.pick.id] = read.pick.value;

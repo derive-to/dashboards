@@ -6,13 +6,15 @@ import {
 	type Doc,
 	diffDocs,
 	emptyDoc,
+	encodeView,
 	layoutGaps,
 	reduce,
 	reduceAll,
 	replay,
+	viewFor,
 	type Widget,
 } from "../src/index";
-import { decodeView, encodeView } from "../src/schema/index";
+import { decodeView } from "../src/schema/index";
 
 /**
  * The rules review and publish rest on, checked on every sequence of up to three edits from a
@@ -150,23 +152,24 @@ describe("a shared link", () => {
 			tab: "more",
 			picks: { p: { op: "equals" as const, values: ["high", 2, null] } },
 		};
-		expect(decodeView(start, encodeView(view))).toEqual({ view, dropped: [] });
-		expect(decodeView(start, encodeView({ picks: {} }))).toEqual({
-			view: { picks: {} },
-			dropped: [],
-		});
+		expect(decodeView(encodeView(view))).toEqual({ view, dropped: [] });
+		expect(viewFor(start, view)).toEqual({ view, dropped: [] });
+		expect(decodeView(encodeView({ picks: {} }))).toEqual({ view: { picks: {} }, dropped: [] });
 	});
 
-	it("leaves out a tab, filter or value the dashboard does not have, and says which", () => {
+	it("leaves out what is not a pick, and what the dashboard does not have, and says which", () => {
 		const params: [string, string][] = [
 			["dd.tab", "gone"],
 			["dd.f.nope", "1"],
 			["dd.f.p", "{not json"],
+			["dd.f.q", '{"op":"nope","values":[]}'],
 			["other", "kept by the host"],
 		];
-		expect(decodeView(start, params)).toEqual({
-			view: { picks: {} },
-			dropped: ["dd.tab", "dd.f.nope", "dd.f.p"],
+		const read = decodeView(params);
+		expect(read).toEqual({
+			view: { tab: "gone", picks: { nope: 1 } },
+			dropped: ["dd.f.p", "dd.f.q"],
 		});
+		expect(viewFor(start, read.view)).toEqual({ view: { picks: {} }, dropped: ["gone", "nope"] });
 	});
 });
