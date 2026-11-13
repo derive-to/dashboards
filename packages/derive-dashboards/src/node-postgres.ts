@@ -1,4 +1,4 @@
-import type { IntrospectingConnection } from "@derive/dashboards-core";
+import type { IntrospectingConnection } from "@derive-to/dashboards-core";
 import { postgresConnection, type RunSql } from "./postgres-connection";
 import { postgresStore, type RunRows } from "./postgres-store";
 

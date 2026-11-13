@@ -1,5 +1,5 @@
-import type { DashAdapter, IntrospectingConnection, Model } from "@derive/dashboards-core";
-import type { CustomSource } from "@derive/dashboards-core/engine";
+import type { DashAdapter, IntrospectingConnection, Model } from "@derive-to/dashboards-core";
+import type { CustomSource } from "@derive-to/dashboards-core/engine";
 import { loadModule } from "./load";
 
 /**

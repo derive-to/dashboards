@@ -7,7 +7,7 @@ import {
 	type Principal,
 	principalTenant,
 	type Viewer,
-} from "@derive/dashboards-core";
+} from "@derive-to/dashboards-core";
 import { expectServedAs, parseDashboardId } from "./dashboard-id";
 import { adapterFor } from "./dashboards";
 import type { Runtime } from "./execute";

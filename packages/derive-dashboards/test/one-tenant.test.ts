@@ -1,5 +1,5 @@
-import { defineModel } from "@derive/dashboards-core";
-import { memorySource } from "@derive/dashboards-core/conformance";
+import { defineModel } from "@derive-to/dashboards-core";
+import { memorySource } from "@derive-to/dashboards-core/conformance";
 import { describe, expect, it } from "vitest";
 import { customSource, deriveDashboards } from "../src/index";
 import { call, fixtureOptions } from "./fixture";

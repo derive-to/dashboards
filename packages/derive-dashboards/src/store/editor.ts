@@ -1,4 +1,4 @@
-import type { DashAdapter, DashboardStore } from "@derive/dashboards-core";
+import type { DashAdapter, DashboardStore } from "@derive-to/dashboards-core";
 import { applyDraft } from "./apply";
 import { discardDraft } from "./discard";
 import { startDraft } from "./drafts";

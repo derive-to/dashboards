@@ -1,4 +1,4 @@
-import type { TileResult, TilesRequest } from "@derive/dashboards-core";
+import type { TileResult, TilesRequest } from "@derive-to/dashboards-core";
 import type { DashboardsClient } from "./client";
 
 /** Runs `run` on the next animation frame (or soon, where there are none); returns its cancel. */

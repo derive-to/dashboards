@@ -1,5 +1,5 @@
-import type { DashAdapter, Principal } from "@derive/dashboards-core";
-import { principalTenant } from "@derive/dashboards-core";
+import type { DashAdapter, Principal } from "@derive-to/dashboards-core";
+import { principalTenant } from "@derive-to/dashboards-core";
 import type { Answered } from "../execute";
 import { tenantHash } from "./tenant";
 

@@ -1,4 +1,4 @@
-import type { Control, StoredQuery, Widget } from "@derive/dashboards-core";
+import type { Control, StoredQuery, Widget } from "@derive-to/dashboards-core";
 import { useEffect, useRef, useState } from "react";
 import { useDashboards } from "../context";
 import { CalcSection } from "./Calcs";

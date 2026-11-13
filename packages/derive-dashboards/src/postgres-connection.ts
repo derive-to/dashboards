@@ -1,5 +1,5 @@
-import type { IntrospectingConnection, ReadSession, RunOptions } from "@derive/dashboards-core";
-import { postgres } from "@derive/dashboards-core/engine";
+import type { IntrospectingConnection, ReadSession, RunOptions } from "@derive-to/dashboards-core";
+import { postgres } from "@derive-to/dashboards-core/engine";
 import { bounded, pastDeadline } from "./bounded";
 import { HttpError } from "./http";
 import { describePostgres, introspectPostgres } from "./introspect";

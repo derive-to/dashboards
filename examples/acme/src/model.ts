@@ -1,4 +1,4 @@
-import { defineModel } from "@derive/dashboards-core";
+import { defineModel } from "@derive-to/dashboards-core";
 
 /**
  * Acme Tasks, a made-up project tool. Each workspace is a tenant. Admins see everything in

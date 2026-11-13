@@ -9,7 +9,7 @@ import type {
 	TileLine,
 	TilesRequest,
 	WireQuery,
-} from "@derive/dashboards-core";
+} from "@derive-to/dashboards-core";
 import { type ClientSchemas, checkContract, type Reader, readerOf } from "./read";
 
 /** The answer and body of one of the library's endpoints, from the one contract in core. */
@@ -71,7 +71,7 @@ export type ClientOptions = {
 	headers?: () => Record<string, string>;
 	/**
 	 * Check every answer against the contract's schemas before reading it:
-	 * `{ answers: answerSchemas, tileLine: tileLineSchema }` from `@derive/dashboards-core/schema`.
+	 * `{ answers: answerSchemas, tileLine: tileLineSchema }` from `@derive-to/dashboards-core/schema`.
 	 * Off by default, so the schema library is not in the bundle; the contract fingerprint is
 	 * checked either way.
 	 */

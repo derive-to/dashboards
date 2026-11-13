@@ -4,7 +4,7 @@ import type {
 	StoredFormulaNode,
 	StoredQuery,
 	Widget,
-} from "@derive/dashboards-core";
+} from "@derive-to/dashboards-core";
 import { fittingTitle, type Meta, sourceIn } from "./labels";
 
 /**

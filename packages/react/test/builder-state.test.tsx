@@ -1,5 +1,5 @@
-import { toWire } from "@derive/dashboards-core";
-import { parseWireQuery } from "@derive/dashboards-core/schema";
+import { toWire } from "@derive-to/dashboards-core";
+import { parseWireQuery } from "@derive-to/dashboards-core/schema";
 import { describe, expect, it } from "vitest";
 import * as base from "../src/builder/base";
 import * as calc from "../src/builder/calc";

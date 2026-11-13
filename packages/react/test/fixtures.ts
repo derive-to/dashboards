@@ -1,4 +1,4 @@
-import type { MetaResponse } from "@derive/dashboards-core";
+import type { MetaResponse } from "@derive-to/dashboards-core";
 
 /** A viewer's meta for a small task tracker: tasks with a time, a status and an assignee. */
 export const META: MetaResponse = {

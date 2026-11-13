@@ -1,11 +1,11 @@
-import type { Command } from "@derive/dashboards-core";
+import type { Command } from "@derive-to/dashboards-core";
 import {
 	commandSchema,
 	type JsonSchema,
 	jsonSchema,
 	picksSchema,
 	wireQuerySchema,
-} from "@derive/dashboards-core/schema";
+} from "@derive-to/dashboards-core/schema";
 import { z } from "zod";
 import { HttpError } from "./http";
 

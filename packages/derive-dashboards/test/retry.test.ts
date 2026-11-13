@@ -1,4 +1,4 @@
-import type { DashAdapter } from "@derive/dashboards-core";
+import type { DashAdapter } from "@derive-to/dashboards-core";
 import { describe, expect, it } from "vitest";
 import { inTransaction } from "../src/store/rows";
 

@@ -1,4 +1,4 @@
-import type { Change, Placement, Tab } from "@derive/dashboards-core";
+import type { Change, Placement, Tab } from "@derive-to/dashboards-core";
 
 /** What a change of place did to a tile: moved it, resized it, or both. */
 export type Arranged = "moved" | "resized" | "movedAndResized";

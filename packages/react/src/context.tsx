@@ -1,4 +1,4 @@
-import type { Author } from "@derive/dashboards-core";
+import type { Author } from "@derive-to/dashboards-core";
 import { createContext, type ReactNode, useContext, useMemo } from "react";
 import { SWRConfig } from "swr";
 import type { DashboardsClient } from "./client";

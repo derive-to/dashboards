@@ -1,4 +1,4 @@
-import { type Change, changedWidget } from "@derive/dashboards-core";
+import { type Change, changedWidget } from "@derive-to/dashboards-core";
 import { type ReactNode, useEffect, useRef } from "react";
 import { useDashboards } from "./context";
 import { isShifted } from "./marks";

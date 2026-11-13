@@ -1,4 +1,4 @@
-import type { DashAdapter, DashboardStore } from "@derive/dashboards-core";
+import type { DashAdapter, DashboardStore } from "@derive-to/dashboards-core";
 import { publish } from "./publish";
 import { draftDocument, preview, rebase } from "./review";
 import { restore, versions } from "./versions";

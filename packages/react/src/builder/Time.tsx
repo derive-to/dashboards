@@ -1,4 +1,4 @@
-import type { Grain, RelativeRange } from "@derive/dashboards-core";
+import type { Grain, RelativeRange } from "@derive-to/dashboards-core";
 import { useState } from "react";
 import { useDashboards } from "../context";
 import { fieldOptions } from "./options";

@@ -1,4 +1,4 @@
-import type { Doc } from "@derive/dashboards-core";
+import type { Doc } from "@derive-to/dashboards-core";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { Dashboard, DashboardsError, DashboardsProvider } from "../src/index";

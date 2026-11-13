@@ -6,8 +6,8 @@ import {
 	memberLabel,
 	type SourceDef,
 	type Viewer,
-} from "@derive/dashboards-core";
-import { toolSchemas } from "@derive/dashboards-core/schema";
+} from "@derive-to/dashboards-core";
+import { toolSchemas } from "@derive-to/dashboards-core/schema";
 import { bodies, bodySchemas, parseWith } from "../body";
 import type { Runtime } from "../execute";
 import { nowOf, userOf } from "../request";

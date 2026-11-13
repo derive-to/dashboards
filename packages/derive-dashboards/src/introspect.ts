@@ -1,4 +1,4 @@
-import type { ColumnType, DbSchema } from "@derive/dashboards-core";
+import type { ColumnType, DbSchema } from "@derive-to/dashboards-core";
 import type { RunSql } from "./postgres-connection";
 
 /** The schemas Postgres keeps for itself; nothing in them is the host's. */

@@ -1,12 +1,12 @@
 # The CLI
 
-`@derive/dashboards-cli` installs a `derive-dashboards` command. It reads
+`@derive-to/dashboards-cli` installs a `derive-dashboards` command. It reads
 `derive-dashboards.config.ts` from the current folder, loaded the way your app is: imports
 without an extension, enums and your tsconfig's path aliases all work, so it can import the
 model and the pool your server uses.
 
 ```ts
-import { defineConfig } from "@derive/dashboards-cli";
+import { defineConfig } from "@derive-to/dashboards-cli";
 import { nodePostgres } from "derive-dashboards";
 
 const { connection, store } = nodePostgres(pool);

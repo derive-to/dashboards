@@ -1,4 +1,4 @@
-import type { SourceDef } from "@derive/dashboards-core";
+import type { SourceDef } from "@derive-to/dashboards-core";
 import { PGlite } from "@electric-sql/pglite";
 import { postgresConnection } from "derive-dashboards";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

@@ -1,4 +1,4 @@
-import type { Control, Picks, Primitive } from "@derive/dashboards-core";
+import type { Control, Picks, Primitive } from "@derive-to/dashboards-core";
 import { useContext } from "react";
 import useSWR from "swr";
 import { useDashboards } from "./context";

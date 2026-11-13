@@ -1,4 +1,4 @@
-# @derive/dashboards-core
+# @derive-to/dashboards-core
 
 The model, queries, access kernel, the oracle and the Postgres engine of Derive Dashboards. No I/O and no framework.
 

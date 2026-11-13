@@ -4,7 +4,7 @@ import {
 	type LayoutItem,
 	layoutGaps,
 	type Tab,
-} from "@derive/dashboards-core";
+} from "@derive-to/dashboards-core";
 import { useDashboards } from "./context";
 import type { DraftEditor } from "./draft";
 import type { Ghost } from "./marks";

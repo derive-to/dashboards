@@ -1,5 +1,5 @@
 {
-	"name": "@derive/dashboards-cli",
+	"name": "@derive-to/dashboards-cli",
 	"version": "0.0.0",
 	"description": "init, check, migrate and generate for Derive Dashboards.",
 	"type": "module",
@@ -39,7 +39,7 @@
 		"node": ">=22.18"
 	},
 	"dependencies": {
-		"@derive/dashboards-core": "workspace:*",
+		"@derive-to/dashboards-core": "workspace:*",
 		"derive-dashboards": "workspace:*",
 		"jiti": "catalog:"
 	},

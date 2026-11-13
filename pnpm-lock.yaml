@@ -158,13 +158,13 @@ importers:
 
   examples/acme:
     dependencies:
-      '@derive/dashboards-core':
+      '@derive-to/dashboards-core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@derive/dashboards-react':
+      '@derive-to/dashboards-react':
         specifier: workspace:*
         version: link:../../packages/react
-      '@derive/dashboards-recharts':
+      '@derive-to/dashboards-recharts':
         specifier: workspace:*
         version: link:../../packages/recharts
       '@electric-sql/pglite':
@@ -189,7 +189,7 @@ importers:
         specifier: 'catalog:'
         version: 19.3.1(react@19.3.1)
     devDependencies:
-      '@derive/dashboards-cli':
+      '@derive-to/dashboards-cli':
         specifier: workspace:*
         version: link:../../packages/cli
       '@types/react':
@@ -210,7 +210,7 @@ importers:
 
   packages/cli:
     dependencies:
-      '@derive/dashboards-core':
+      '@derive-to/dashboards-core':
         specifier: workspace:*
         version: link:../core
       derive-dashboards:
@@ -266,7 +266,7 @@ importers:
 
   packages/derive-dashboards:
     dependencies:
-      '@derive/dashboards-core':
+      '@derive-to/dashboards-core':
         specifier: workspace:*
         version: link:../core
       rou3:
@@ -285,7 +285,7 @@ importers:
 
   packages/react:
     dependencies:
-      '@derive/dashboards-core':
+      '@derive-to/dashboards-core':
         specifier: workspace:*
         version: link:../core
       swr:
@@ -313,10 +313,10 @@ importers:
 
   packages/recharts:
     dependencies:
-      '@derive/dashboards-core':
+      '@derive-to/dashboards-core':
         specifier: workspace:*
         version: link:../core
-      '@derive/dashboards-react':
+      '@derive-to/dashboards-react':
         specifier: workspace:*
         version: link:../react
       recharts:

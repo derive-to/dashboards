@@ -1,4 +1,4 @@
-import { type CommandBody, commandWidget, type Doc, placementOf } from "@derive/dashboards-core";
+import { type CommandBody, commandWidget, type Doc, placementOf } from "@derive-to/dashboards-core";
 import { useDashboards } from "./context";
 import { DiscardButton } from "./Discard";
 import type { DraftEditor } from "./draft";

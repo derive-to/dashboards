@@ -1,4 +1,4 @@
-import type { Calendar, DashOptions, Doc, Principal, Viewer } from "@derive/dashboards-core";
+import type { Calendar, DashOptions, Doc, Principal, Viewer } from "@derive-to/dashboards-core";
 import { HttpError } from "./http";
 
 /** The signed-in viewer a request runs as; anything else is a 401. */

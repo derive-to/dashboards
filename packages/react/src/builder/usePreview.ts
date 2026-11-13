@@ -1,4 +1,4 @@
-import { type QueryAnswer, toWire, type WireQuery } from "@derive/dashboards-core";
+import { type QueryAnswer, toWire, type WireQuery } from "@derive-to/dashboards-core";
 import { useRef } from "react";
 import useSWR from "swr";
 import { DashboardsError } from "../client";

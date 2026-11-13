@@ -1,4 +1,4 @@
-# @derive/dashboards-recharts
+# @derive-to/dashboards-recharts
 
 Line and bar tiles for Derive Dashboards, drawn with Recharts.
 

@@ -5,7 +5,7 @@ import {
 	VIEW_PREFIX,
 	type ViewState,
 	viewFor,
-} from "@derive/dashboards-core";
+} from "@derive-to/dashboards-core";
 import { useState } from "react";
 
 /**

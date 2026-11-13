@@ -1,4 +1,4 @@
-import { canonical, type Doc, type Picks, type Tab, tileInputs } from "@derive/dashboards-core";
+import { canonical, type Doc, type Picks, type Tab, tileInputs } from "@derive-to/dashboards-core";
 
 /**
  * Which document the tiles run against: the viewer's draft, what publishing it would make, or

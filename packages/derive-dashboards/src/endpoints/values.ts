@@ -1,4 +1,4 @@
-import { isMark, type Primitive, parseMemberId, type WireQuery } from "@derive/dashboards-core";
+import { isMark, type Primitive, parseMemberId, type WireQuery } from "@derive-to/dashboards-core";
 import { type Execution, execute } from "../execute";
 import { HttpError } from "../http";
 import { calendarOf } from "../request";

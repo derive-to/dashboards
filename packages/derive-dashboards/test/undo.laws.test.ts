@@ -1,4 +1,4 @@
-import { type CommandBody, canonical } from "@derive/dashboards-core";
+import { type CommandBody, canonical } from "@derive-to/dashboards-core";
 import { beforeAll, describe, expect, it } from "vitest";
 import { adapter, add, ask, published, ready } from "./draft-fixture";
 

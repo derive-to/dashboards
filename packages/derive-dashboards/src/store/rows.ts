@@ -8,8 +8,8 @@ import {
 	markShifted,
 	type Row,
 	type Tenant,
-} from "@derive/dashboards-core";
-import { loadDocument } from "@derive/dashboards-core/schema";
+} from "@derive-to/dashboards-core";
+import { loadDocument } from "@derive-to/dashboards-core/schema";
 import { sha256 } from "../cache";
 import { HttpError } from "../http";
 import { sameTenant, tenantHash } from "./tenant";

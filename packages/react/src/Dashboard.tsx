@@ -1,4 +1,4 @@
-import type { ViewState } from "@derive/dashboards-core";
+import type { ViewState } from "@derive-to/dashboards-core";
 import { useState } from "react";
 import { Canvas } from "./Canvas";
 import { useDashboards } from "./context";

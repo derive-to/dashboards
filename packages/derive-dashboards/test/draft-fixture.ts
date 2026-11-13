@@ -9,7 +9,7 @@ import type {
 	VersionEntry,
 	Viewer,
 	Widget,
-} from "@derive/dashboards-core";
+} from "@derive-to/dashboards-core";
 import { PGlite } from "@electric-sql/pglite";
 import { createTables, deriveDashboards } from "../src/index";
 import { call, fixtureOptions } from "./fixture";

@@ -1,4 +1,4 @@
-import type { TileAnswer } from "@derive/dashboards-core";
+import type { TileAnswer } from "@derive-to/dashboards-core";
 import { describe, expect, it } from "vitest";
 import { toSeries } from "../src/index";
 

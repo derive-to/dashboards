@@ -1,4 +1,4 @@
-import type { EndpointAccess, Resource } from "@derive/dashboards-core";
+import type { EndpointAccess, Resource } from "@derive-to/dashboards-core";
 import { HttpError } from "../http";
 
 /**

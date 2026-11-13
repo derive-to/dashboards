@@ -1,4 +1,4 @@
-import { createDashEndpoint, type DashPlugin } from "@derive/dashboards-core";
+import { createDashEndpoint, type DashPlugin } from "@derive-to/dashboards-core";
 import { describe, expect, it } from "vitest";
 import { deriveDashboards } from "../src/index";
 import { call, fixtureOptions } from "./fixture";

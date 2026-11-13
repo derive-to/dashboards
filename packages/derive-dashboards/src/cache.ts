@@ -12,8 +12,8 @@ import {
 	type SourceName,
 	viaJoins,
 	type WireQuery,
-} from "@derive/dashboards-core";
-import { ENGINE_VERSION } from "@derive/dashboards-core/engine";
+} from "@derive-to/dashboards-core";
+import { ENGINE_VERSION } from "@derive-to/dashboards-core/engine";
 import type { Answered } from "./execute";
 import { type Entries, entriesIn, memoryStorage } from "./storage";
 

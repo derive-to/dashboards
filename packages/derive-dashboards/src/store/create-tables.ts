@@ -1,4 +1,4 @@
-import { type DashAdapter, schemaChecks } from "@derive/dashboards-core";
+import { type DashAdapter, schemaChecks } from "@derive-to/dashboards-core";
 import { inTransaction } from "./rows";
 
 /** Thrown when a `dd_` table lacks a required column with no default: rows there would have no value. */

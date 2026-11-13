@@ -1,4 +1,4 @@
-import { GRID_COLUMNS, type LayoutItem, placeItem, type Tab } from "@derive/dashboards-core";
+import { GRID_COLUMNS, type LayoutItem, placeItem, type Tab } from "@derive-to/dashboards-core";
 import type { DraftEditor } from "./draft";
 
 export type Mode = "move" | "resize";

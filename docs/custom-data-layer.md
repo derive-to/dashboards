@@ -28,7 +28,7 @@ export const dashboards = deriveDashboards({
 ## The one request: a grouped read
 
 `answer` gets one kind of request, a `GroupedRead` (the type, and its JSON Schema from
-`customReadSchemas()` in `@derive/dashboards-core/schema` for a layer in another language):
+`customReadSchemas()` in `@derive-to/dashboards-core/schema` for a layer in another language):
 
 | Field | What it says |
 | --- | --- |
@@ -102,7 +102,7 @@ derive-dashboards check --conformance ./dashboards.conformance.ts
 
 ```ts
 // dashboards.conformance.ts
-import type { DATASET } from "@derive/dashboards-core/conformance";
+import type { DATASET } from "@derive-to/dashboards-core/conformance";
 import { source } from "./dashboards";
 
 export { source };
@@ -113,7 +113,7 @@ export async function load(dataset: typeof DATASET) {
 }
 ```
 
-The kit (`checkConformance` in `@derive/dashboards-core/conformance`) asks about 380 cases of
+The kit (`checkConformance` in `@derive-to/dashboards-core/conformance`) asks about 380 cases of
 its dataset (two workspaces of Derive's own schema) through your source: every query shape
 above, every kind of measure, members through joins, by five principals (two owners whose
 row policy differs, a member and a public link with no rule, and an owner of the other
@@ -122,7 +122,7 @@ compared with the oracle's on the same rows; a mismatch names the case and both 
 
 ## Starting points
 
-`memorySource(tables)` in `@derive/dashboards-core/conformance` is the reference grouped read:
+`memorySource(tables)` in `@derive-to/dashboards-core/conformance` is the reference grouped read:
 plain group-by and filter over rows in memory, a few hundred lines that pass the kit.
 Read it as a specification, or wrap it for a small dataset. A layer in TypeScript can use the
 same helpers it does: `leafHolds` (the filter operators' truth table), `timeValue` (a stored

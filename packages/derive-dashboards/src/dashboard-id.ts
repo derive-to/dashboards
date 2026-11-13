@@ -1,4 +1,4 @@
-import type { Row } from "@derive/dashboards-core";
+import type { Row } from "@derive-to/dashboards-core";
 import { HttpError } from "./http";
 
 /**

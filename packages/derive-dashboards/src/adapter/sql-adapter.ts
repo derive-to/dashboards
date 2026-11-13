@@ -4,7 +4,7 @@ import {
 	type Row,
 	type StoreDialect,
 	type TableName,
-} from "@derive/dashboards-core";
+} from "@derive-to/dashboards-core";
 import {
 	count,
 	decodeRow,

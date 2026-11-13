@@ -1,4 +1,4 @@
-import type { Doc } from "@derive/dashboards-core";
+import type { Doc } from "@derive-to/dashboards-core";
 import { useEffect, useRef, useState } from "react";
 import { useSWRConfig } from "swr";
 import { useDashboards } from "./context";

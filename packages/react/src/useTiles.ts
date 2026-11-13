@@ -4,7 +4,7 @@ import {
 	type Picks,
 	type Tab,
 	type TileResult,
-} from "@derive/dashboards-core";
+} from "@derive-to/dashboards-core";
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useDashboards } from "./context";
 import { type TileSource, tileKeys } from "./tile-keys";

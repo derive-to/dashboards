@@ -1,4 +1,4 @@
-import type { Preview } from "@derive/dashboards-core";
+import type { Preview } from "@derive-to/dashboards-core";
 import { ConfirmButton } from "./ConfirmButton";
 import { useDashboards } from "./context";
 import type { Review } from "./review";

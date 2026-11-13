@@ -34,7 +34,7 @@ publish each take a fixed handful of statements however long the draft is.
 ## Tables
 
 The library owns its tables, all prefixed `dd_` so they never collide with a host's own. They
-are defined once, as data (`TABLES` in `@derive/dashboards-core`): one schema that the store,
+are defined once, as data (`TABLES` in `@derive-to/dashboards-core`): one schema that the store,
 `createTables` and `generate` all read.
 
 | Table | Holds |
@@ -107,7 +107,7 @@ invalid one stops the server with every problem named.
 
 ## Writing a store for another database
 
-A store is `DashAdapter` from `@derive/dashboards-core`: generic reads and writes on the
+A store is `DashAdapter` from `@derive-to/dashboards-core`: generic reads and writes on the
 library's tables, an atomic `transaction`, `classifyError` (unique, serialization, other), and a
 `schema` driver that runs DDL and lists the `dd_` tables' columns from the catalog (`CATALOG`
 in core holds the query for Postgres and SQLite). `postgresStore` is one; another database gets its own the same way. Run the

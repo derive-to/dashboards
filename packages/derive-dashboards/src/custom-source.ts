@@ -4,7 +4,7 @@ import type {
 	HostRows,
 	ReadContext,
 	RecordsRead,
-} from "@derive/dashboards-core";
+} from "@derive-to/dashboards-core";
 import { boundedCall } from "./bounded";
 
 type Rows = Promise<HostRows>;

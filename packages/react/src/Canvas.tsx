@@ -1,4 +1,4 @@
-import type { Doc, Tab } from "@derive/dashboards-core";
+import type { Doc, Tab } from "@derive-to/dashboards-core";
 import type { Showing } from "./board";
 import { useDashboards } from "./context";
 import type { DashboardProps } from "./Dashboard";

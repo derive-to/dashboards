@@ -1,4 +1,4 @@
-import type { Preview } from "@derive/dashboards-core";
+import type { Preview } from "@derive-to/dashboards-core";
 import { useState } from "react";
 import { DashboardsError } from "./client";
 import { useDashboards } from "./context";

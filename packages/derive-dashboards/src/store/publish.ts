@@ -6,7 +6,7 @@ import {
 	type Row,
 	replay,
 	type Tenant,
-} from "@derive/dashboards-core";
+} from "@derive-to/dashboards-core";
 import { HttpError } from "../http";
 import { keptCommands } from "./commands";
 import { expectHead } from "./review";

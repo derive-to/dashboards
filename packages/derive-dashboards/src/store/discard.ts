@@ -1,4 +1,4 @@
-import type { Author, DashAdapter, Tenant } from "@derive/dashboards-core";
+import type { Author, DashAdapter, Tenant } from "@derive-to/dashboards-core";
 import { advanceDraft, expectRevision, inTransaction, now, openDraft } from "./rows";
 
 /**

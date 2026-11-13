@@ -1,4 +1,4 @@
-import type { Resource, Viewer } from "@derive/dashboards-core";
+import type { Resource, Viewer } from "@derive-to/dashboards-core";
 import { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createTables, deriveDashboards } from "../src/index";

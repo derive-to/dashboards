@@ -5,7 +5,7 @@ import {
 	TABLES,
 	type TableName,
 	type Where,
-} from "@derive/dashboards-core";
+} from "@derive-to/dashboards-core";
 
 /**
  * A statement: the text around the values, and the values, which are always parameters. Table

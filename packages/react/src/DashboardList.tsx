@@ -1,4 +1,4 @@
-import type { DashboardListResponse } from "@derive/dashboards-core";
+import type { DashboardListResponse } from "@derive-to/dashboards-core";
 import { useId, useState } from "react";
 import useSWR from "swr";
 import { useDashboards } from "./context";

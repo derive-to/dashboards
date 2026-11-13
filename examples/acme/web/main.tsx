@@ -1,14 +1,14 @@
-import "@derive/dashboards-react/theme.css";
+import "@derive-to/dashboards-react/theme.css";
 import "./app.css";
-import { encodeView, type ViewState } from "@derive/dashboards-core";
-import { decodeView } from "@derive/dashboards-core/schema";
+import { encodeView, type ViewState } from "@derive-to/dashboards-core";
+import { decodeView } from "@derive-to/dashboards-core/schema";
 import {
 	createDashboardsClient,
 	Dashboard,
 	DashboardList,
 	DashboardsProvider,
-} from "@derive/dashboards-react";
-import { RECHARTS_RENDERERS } from "@derive/dashboards-recharts";
+} from "@derive-to/dashboards-react";
+import { RECHARTS_RENDERERS } from "@derive-to/dashboards-recharts";
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { acmeDashboards } from "../src/app.ts";

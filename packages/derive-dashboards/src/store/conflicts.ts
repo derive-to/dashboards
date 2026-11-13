@@ -8,7 +8,7 @@ import {
 	reduceAll,
 	type replay,
 	widgetDiff,
-} from "@derive/dashboards-core";
+} from "@derive-to/dashboards-core";
 import type { Kept } from "./commands";
 
 /** What a review says about a draft replayed on a newer version: what no longer applies, and what both changed. */

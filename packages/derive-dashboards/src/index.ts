@@ -8,8 +8,8 @@ import {
 	defineModel,
 	type SourceName,
 	type UniqueIds,
-} from "@derive/dashboards-core";
-import { loadDocument } from "@derive/dashboards-core/schema";
+} from "@derive-to/dashboards-core";
+import { loadDocument } from "@derive-to/dashboards-core/schema";
 import { createCache } from "./cache";
 import { coreEndpoints } from "./endpoints/index";
 import { createHandler, serverCall } from "./handler";

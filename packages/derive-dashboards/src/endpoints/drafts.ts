@@ -1,4 +1,4 @@
-import { createDashEndpoint, type Doc, emptyDoc } from "@derive/dashboards-core";
+import { createDashEndpoint, type Doc, emptyDoc } from "@derive-to/dashboards-core";
 import { bodies, parseWith } from "../body";
 import { checkCommands, checkDocument, versionDoc } from "../checks";
 import { servedAs } from "../dashboard-id";

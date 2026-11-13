@@ -1,9 +1,9 @@
 ---
-"@derive/dashboards-core": minor
+"@derive-to/dashboards-core": minor
 "derive-dashboards": minor
-"@derive/dashboards-react": minor
-"@derive/dashboards-recharts": minor
-"@derive/dashboards-cli": minor
+"@derive-to/dashboards-react": minor
+"@derive-to/dashboards-recharts": minor
+"@derive-to/dashboards-cli": minor
 ---
 
-The packages publish under the `@derive` scope: `@derive/dashboards-core`, `@derive/dashboards-react`, `@derive/dashboards-recharts` and `@derive/dashboards-cli` (formerly `@derive-dashboards/*`); the server stays `derive-dashboards`. Each package has its own README and license.
+The packages publish under the `@derive-to` scope: `@derive-to/dashboards-core`, `@derive-to/dashboards-react`, `@derive-to/dashboards-recharts` and `@derive-to/dashboards-cli` (formerly `@derive-dashboards/*`); the server stays `derive-dashboards`. Each package has its own README and license.

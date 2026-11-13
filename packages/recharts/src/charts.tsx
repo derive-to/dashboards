@@ -1,5 +1,5 @@
-import type { TileRendererProps } from "@derive/dashboards-react";
-import { type CellFormat, formatCell, formatTick } from "@derive/dashboards-react";
+import type { TileRendererProps } from "@derive-to/dashboards-react";
+import { type CellFormat, formatCell, formatTick } from "@derive-to/dashboards-react";
 import {
 	Bar,
 	BarChart,

@@ -1,6 +1,6 @@
 // A host module that keeps no tenant or row policy: it answers from every workspace's rows.
-import type { ReadFilter } from "@derive/dashboards-core";
-import { DATASET, memorySource } from "@derive/dashboards-core/conformance";
+import type { ReadFilter } from "@derive-to/dashboards-core";
+import { DATASET, memorySource } from "@derive-to/dashboards-core/conformance";
 import { customSource } from "derive-dashboards";
 
 const memory = memorySource(DATASET.tables);

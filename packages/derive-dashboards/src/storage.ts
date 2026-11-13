@@ -1,4 +1,4 @@
-import type { SecondaryStorage } from "@derive/dashboards-core";
+import type { SecondaryStorage } from "@derive-to/dashboards-core";
 
 const MEMORY_ENTRIES = 1000;
 

@@ -5,7 +5,7 @@ import {
 	type Model,
 	memberLabel,
 	type SourceDef,
-} from "@derive/dashboards-core";
+} from "@derive-to/dashboards-core";
 
 type Table = DbSchema["tables"][number];
 type Column = Table["columns"][number];

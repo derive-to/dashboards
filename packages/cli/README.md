@@ -1,4 +1,4 @@
-# @derive/dashboards-cli
+# @derive-to/dashboards-cli
 
 The Derive Dashboards CLI: `init` proposes a model from your tables, `check` proves it against the database, `generate` writes the library's tables for your schema tool.
 

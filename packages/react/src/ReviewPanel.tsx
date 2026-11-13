@@ -3,7 +3,7 @@ import {
 	closeGapsCommands,
 	type Doc,
 	type Refusal,
-} from "@derive/dashboards-core";
+} from "@derive-to/dashboards-core";
 import { ConfirmButton } from "./ConfirmButton";
 import { useDashboards } from "./context";
 import type { DraftEditor } from "./draft";

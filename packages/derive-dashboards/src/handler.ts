@@ -7,8 +7,8 @@ import {
 	type HeadersLike,
 	type HookContext,
 	type Principal,
-} from "@derive/dashboards-core";
-import { EngineError } from "@derive/dashboards-core/engine";
+} from "@derive-to/dashboards-core";
+import { EngineError } from "@derive-to/dashboards-core/engine";
 import { addRoute, createRouter, findRoute } from "rou3";
 import { coreEndpoints } from "./endpoints/index";
 import type { Runtime } from "./execute";

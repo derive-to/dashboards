@@ -1,4 +1,4 @@
-import type { DashAdapter, Row } from "@derive/dashboards-core";
+import type { DashAdapter, Row } from "@derive-to/dashboards-core";
 import { type SqlRunner, sqlAdapter } from "./adapter/sql-adapter";
 import type { Statement } from "./adapter/statement";
 
