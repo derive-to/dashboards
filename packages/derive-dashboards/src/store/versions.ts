@@ -3,7 +3,7 @@ import { HttpError } from "../http";
 import { advanceHead, earlier, insertVersion } from "./publish";
 import { dashboardRow, documentOf, headDoc, inTransaction } from "./rows";
 
-const HISTORY = 200;
+const PAGE = 50;
 
 /** A tenant's dashboard row, or a refusal that names it. */
 async function existing(db: DashAdapter, tenant: Tenant, id: string) {
@@ -15,10 +15,13 @@ async function existing(db: DashAdapter, tenant: Tenant, id: string) {
 const optional = (value: unknown) =>
 	value === null || value === undefined ? undefined : Number(value);
 
-/** The dashboard's published versions, newest first: who made each, when, and from what. */
+/**
+ * A page of the dashboard's published versions, newest first, before a version when given:
+ * who made each, when, and from what.
+ */
 export async function versions(
 	db: DashAdapter,
-	a: { tenant: Tenant; id: string },
+	a: { tenant: Tenant; id: string; before?: number; limit?: number },
 ): Promise<VersionEntry[]> {
 	const row = await existing(db, a.tenant, a.id);
 	// A dashboard nobody has published has no history, and is only its maker's: to anyone
@@ -27,9 +30,12 @@ export async function versions(
 		throw new HttpError(404, "NOT_FOUND", `There is no dashboard "${a.id}".`);
 	const rows = await db.findMany({
 		table: "dd_dashboard_version",
-		where: [{ field: "dashboard_id", value: row["id"] }],
+		where: [
+			{ field: "dashboard_id", value: row["id"] },
+			...(a.before === undefined ? [] : [{ field: "n", op: "lt" as const, value: a.before }]),
+		],
 		orderBy: [{ field: "n", direction: "desc" }],
-		limit: HISTORY,
+		limit: Math.min(a.limit ?? PAGE, PAGE),
 	});
 	return rows.map((v) => {
 		const basedOn = optional(v["based_on"]);

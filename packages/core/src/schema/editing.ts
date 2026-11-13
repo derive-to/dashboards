@@ -131,7 +131,10 @@ export const editingAnswers = {
 	"/dashboards/draft/rebase": draft,
 	"/dashboards/draft/publish": published,
 	"/dashboards/draft/discard": z.looseObject({ discarded: z.literal(true), removed: z.boolean() }),
-	"/dashboards/versions": z.looseObject({ versions: z.array(versionEntry) }),
+	"/dashboards/versions": z.looseObject({
+		versions: z.array(versionEntry),
+		next: z.number().exactOptional(),
+	}),
 	"/dashboards/version": z.looseObject({ version: z.number(), document: documentSchema }),
 	"/dashboards/restore": published,
 } satisfies { [P in Editing]: z.ZodType<CoreContract[P]["answer"]> };

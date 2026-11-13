@@ -1,6 +1,7 @@
 import type { VersionEntry } from "@derive-dashboards/core";
 import { useState } from "react";
-import useSWR, { useSWRConfig } from "swr";
+import { useSWRConfig } from "swr";
+import useSWRInfinite from "swr/infinite";
 import { useDashboards } from "./context";
 import { LIST_KEY } from "./DashboardList";
 import { formatInstant } from "./format";
@@ -43,6 +44,30 @@ function Entry(props: {
 	);
 }
 
+/** The history a page at a time, newest first; each page names the version the next starts before. */
+function useHistory(dashboardId: string, current: number) {
+	const { client } = useDashboards();
+	const history = useSWRInfinite(
+		(index, last: { next?: number } | null) =>
+			index === 0
+				? ["dd-history", dashboardId, current]
+				: last?.next === undefined
+					? null
+					: ["dd-history", dashboardId, current, last.next],
+		(key: readonly unknown[]) => {
+			const before = key[3];
+			return client.versions(dashboardId, typeof before === "number" ? before : undefined);
+		},
+	);
+	const pages = history.data ?? [];
+	return {
+		entries: pages.flatMap((p) => p.versions),
+		more: pages.at(-1)?.next !== undefined,
+		history,
+		loaded: pages.length > 0,
+	};
+}
+
 /**
  * A dashboard's published versions as a timeline in the side panel, newest first. Picking one
  * shows it in place of the live dashboard, compared with the current version; picking the
@@ -56,15 +81,12 @@ export function HistoryPanel(props: {
 	onSelect?: ((version: number | undefined) => void) | undefined;
 	onClose: () => void;
 }) {
-	const { client, messages } = useDashboards();
-	const { dashboardId, current } = props;
-	const history = useSWR(["dd-history", dashboardId, current], () => client.versions(dashboardId));
-	const entries = history.data?.versions ?? [];
+	const { messages } = useDashboards();
+	const { current } = props;
+	const { entries, more, history, loaded } = useHistory(props.dashboardId, current);
 	return (
 		<Panel title={messages.history} onClose={props.onClose}>
-			{history.data !== undefined && entries.length === 0 ? (
-				<p className="dd-tile-note">{messages.noHistory}</p>
-			) : null}
+			{loaded && entries.length === 0 ? <p className="dd-tile-note">{messages.noHistory}</p> : null}
 			<ol className="dd-timeline">
 				{entries.map((entry) => (
 					<Entry
@@ -80,6 +102,15 @@ export function HistoryPanel(props: {
 					/>
 				))}
 			</ol>
+			{more ? (
+				<button
+					type="button"
+					className="dd-button dd-quiet"
+					onClick={() => void history.setSize(history.size + 1)}
+				>
+					{messages.showEarlier}
+				</button>
+			) : null}
 		</Panel>
 	);
 }

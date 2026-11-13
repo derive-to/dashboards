@@ -188,7 +188,11 @@ export type CoreContract = {
 		body: { dashboardId: string; expectedRevision: number };
 		answer: { discarded: true; removed: boolean };
 	};
-	"/dashboards/versions": { body: { dashboardId: string }; answer: { versions: VersionEntry[] } };
+	"/dashboards/versions": {
+		body: { dashboardId: string; before?: number };
+		/** A page, newest first; `next` is the `before` that asks for the page after it. */
+		answer: { versions: VersionEntry[]; next?: number };
+	};
 	"/dashboards/version": {
 		body: { dashboardId: string; version: number };
 		answer: { version: number; document: Doc };
@@ -205,4 +209,4 @@ export type CoreContract = {
  * than reading a shape it does not know. A test recomputes it from the answer schemas, so a
  * change to an answer fails until this is updated.
  */
-export const CONTRACT_VERSION = "aaee8401f500dfb9";
+export const CONTRACT_VERSION = "c9a7c2852896a7ef";

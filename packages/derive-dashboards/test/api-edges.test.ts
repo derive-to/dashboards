@@ -100,6 +100,19 @@ describe("what an edit may add", () => {
 	});
 });
 
+describe("history", () => {
+	it("comes a page of fifty at a time, newest first, each naming where the next starts", async () => {
+		const id = await published("Long", 52);
+		const first = await ask("/dashboards/versions", "admin", { dashboardId: id });
+		expect(first.body.versions?.map((v) => v.version).slice(0, 2)).toEqual([52, 51]);
+		expect(first.body.versions).toHaveLength(50);
+		expect(first.body).toMatchObject({ next: 3 });
+		const rest = await ask("/dashboards/versions", "admin", { dashboardId: id, before: 3 });
+		expect(rest.body.versions?.map((v) => v.version)).toEqual([2, 1]);
+		expect(rest.body).not.toHaveProperty("next");
+	}, 60_000);
+});
+
 describe("a dashboard nobody has published", () => {
 	it("has no history to anyone, so its id gives nothing away", async () => {
 		const made = await ask("/dashboards/new", "admin", { title: "Secret", requestId: "sec-1" });

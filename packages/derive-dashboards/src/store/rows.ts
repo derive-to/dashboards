@@ -162,6 +162,22 @@ export function draftOf(row: Row, steps: number): Draft {
 	};
 }
 
+/** The refusal for an edit made against another revision of the draft: the one wording of it. */
+const draftConflict = () =>
+	new HttpError(
+		409,
+		"DRAFT_CONFLICT",
+		"The draft changed since this edit was made. Reload the draft and try again.",
+	);
+
+/** The refusal for an edit to a draft that is no longer open: the one wording of it. */
+export const draftClosed = () =>
+	new HttpError(
+		409,
+		"DRAFT_CLOSED",
+		"There is no open draft of this dashboard. Start editing again.",
+	);
+
 /** The author's open draft, or a refusal that says the edit is over. */
 export async function openDraft(
 	db: DashAdapter,
@@ -169,12 +185,7 @@ export async function openDraft(
 ): Promise<{ row: Row; dashboard: Row }> {
 	const dashboard = await dashboardRow(db, a.tenant, { id: a.id });
 	const row = dashboard === null ? null : await draftRow(db, a.id, a.author);
-	if (dashboard === null || row === null || row["state"] !== "open")
-		throw new HttpError(
-			409,
-			"DRAFT_CLOSED",
-			"There is no open draft of this dashboard. Start editing again.",
-		);
+	if (dashboard === null || row === null || row["state"] !== "open") throw draftClosed();
 	return { row, dashboard };
 }
 
@@ -185,12 +196,7 @@ export function expectRevision(row: Row, expected: number): void {
 
 /** Refuses an edit made against another revision than `current`, with the one message for it. */
 export function expectDraftRevision(current: number | undefined, expected: number): void {
-	if (current !== expected)
-		throw new HttpError(
-			409,
-			"DRAFT_CONFLICT",
-			"The draft changed since this edit was made. Reload the draft and try again.",
-		);
+	if (current !== expected) throw draftConflict();
 }
 
 const ATTEMPTS = 3;
@@ -227,10 +233,5 @@ export async function advanceDraft(tx: DashAdapter, row: Row, set: Row): Promise
 		],
 		set,
 	});
-	if (moved !== 1)
-		throw new HttpError(
-			409,
-			"DRAFT_CONFLICT",
-			"The draft changed since this edit was made. Reload the draft and try again.",
-		);
+	if (moved !== 1) throw draftConflict();
 }

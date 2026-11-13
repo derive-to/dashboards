@@ -80,12 +80,21 @@ export function versionEndpoints(rt: Runtime) {
 				// A built-in nobody has published over has no history yet.
 				if (id === null) return { versions: [] };
 				const { tenant } = editorOf(user);
-				const versions = await storeFor(rt, request).versions({ tenant, id });
+				const page = 50;
+				const versions = await storeFor(rt, request).versions({
+					tenant,
+					id,
+					limit: page,
+					...(body.before === undefined ? {} : { before: body.before }),
+				});
+				const last = versions.at(-1);
+				const next = versions.length === page && last !== undefined ? { next: last.version } : {};
 				// Who published is the host's people: shown to those who may edit, not to every viewer.
 				const resource = await dashboardResource(rt.options, request, user, body.dashboardId);
 				const editor = await rt.options.access.can(user.viewer, "edit", resource);
 				return {
 					versions: editor ? versions : versions.map(({ author: _a, ...v }) => v),
+					...next,
 				};
 			},
 		}),

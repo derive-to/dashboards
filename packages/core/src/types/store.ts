@@ -217,7 +217,8 @@ export interface DashboardStore extends DashboardReader {
 		a: ByAuthor & { expectedRevision: number; requestId: string; head: number },
 	): Promise<Published>;
 	/** The dashboard's published versions, newest first. */
-	versions(a: Ref): Promise<VersionEntry[]>;
+	/** A page of the dashboard's published versions, newest first, before a version when given (at most 50). */
+	versions(a: Ref & { before?: number; limit?: number }): Promise<VersionEntry[]>;
 	/**
 	 * Publishes an old version's document as the next version, for everyone. Nothing is lost:
 	 * the versions between stay in the history. A retry with the same `requestId` returns it.

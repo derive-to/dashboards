@@ -10,7 +10,6 @@ and what closed them. Newest first in each section.
 | --- | --- | --- | --- |
 | A dashboard an agent made is owned by the agent (`owner: { id, kind: "agent" }`), with no `for`: a rule "people edit what their agents made" cannot be written from the resource. | 4 | Found 2026-11-13. | Add `for` to the dashboard owner, from the agent's `viewer.agent.for`. |
 | `Viewer.timezone` and `Viewer.locale` are accepted but not read: a viewer cannot see time in their own zone. | 6 | Found 2026-11-13. | Read `viewer.timezone` after the dashboard's zone, and key the cache by it. |
-| The dashboard list and history stop at 200 rows with no cursor. | 3 | Found 2026-11-13. | Page both with a cursor, and check `can` before the page is cut. |
 | Builder preset names ("Share of tasks") are built in English in state, not from `messages`. | 5 | Found 2026-11-13. | Store the preset kind with the calc and name it through `messages`. |
 | The builder's time choices are fixed: one total, day, week or month; last 7, 30 or 90 days or this year. No hour, quarter, year or custom range. | 1, 6 | The common cases first. | Grains from the time field's own list; a custom range in the same row. |
 | The builder's presets read the first measure only, and there is no free formula ("(A + B) ÷ C"), though the query takes any formula. | 1 | The presets came first. | A formula row that writes any formula over the query's entries, presets included. |
@@ -24,6 +23,7 @@ and what closed them. Newest first in each section.
 
 | Date | Limit | Fix |
 | --- | --- | --- |
+| 2026-11-13 | The dashboard list and history stopped at 200 rows. | The list pages through every dashboard and checks `can` on all; history comes 50 at a time with a cursor. |
 | 2026-11-13 | There was no command to add, rename, reorder or remove tabs. | `tab.add`, `tab.update`, `tab.move`, `tab.remove`, in the layout invariants test and the review laws. |
 | 2026-11-13 | The dashboard resource passed to `can` had only its id. | It carries `owner: { id, kind }` for a stored dashboard. |
 | 2026-11-12 | Layout was set only where a widget was added. | A grip and a corner move and resize a tile (keyboard too), previewed with the same rule the server applies (`placeItem`, with upward `compact`). |

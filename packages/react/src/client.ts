@@ -56,7 +56,7 @@ export type DashboardsClient = {
 	/** Every dashboard the viewer can open, and their own unpublished ones. */
 	listDashboards(): Answer<"/dashboards/list">;
 	/** A dashboard's published versions, newest first. */
-	versions(dashboardId: string): Answer<"/dashboards/versions">;
+	versions(dashboardId: string, before?: number): Answer<"/dashboards/versions">;
 	/** An earlier version's document, to preview it in place. */
 	version(request: BodyOf<"/dashboards/version">): Answer<"/dashboards/version">;
 	/** Publishes an old version as the next one, for everyone. */
@@ -212,7 +212,8 @@ function methods(core: Core): Omit<DashboardsClient, "tiles"> {
 		publishDraft: (body) => core("/dashboards/draft/publish", body),
 		discardDraft: (body) => core("/dashboards/draft/discard", body),
 		listDashboards: () => core("/dashboards/list"),
-		versions: (dashboardId) => core("/dashboards/versions", { dashboardId }),
+		versions: (dashboardId, before) =>
+			core("/dashboards/versions", { dashboardId, ...(before === undefined ? {} : { before }) }),
 		version: (body) => core("/dashboards/version", body),
 		restore: (body) => core("/dashboards/restore", body),
 	};

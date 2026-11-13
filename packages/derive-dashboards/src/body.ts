@@ -99,7 +99,7 @@ export const bodies = {
 		restore: z.array(id).max(100).readonly().exactOptional(),
 	}),
 	version: z.strictObject({ dashboardId: id, version: z.int().min(1) }),
-	versions: z.strictObject({ dashboardId: id }),
+	versions: z.strictObject({ dashboardId: id, before: z.int().min(1).exactOptional() }),
 	restore: z.strictObject({
 		dashboardId: id,
 		version: z.number().int().min(1),

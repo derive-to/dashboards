@@ -1,18 +1,13 @@
+import { canonical } from "@derive-dashboards/core";
 import { sha256 } from "../cache";
 
 /**
- * One column for a composite tenant: SHA-256 over the keys sorted by name, each key and value
- * length-prefixed, so no two tenants share a hash by how their parts happen to concatenate.
- * Lookups compare the stored tenant JSON as well, so a collision could never cross tenants.
+ * One column for a composite tenant: SHA-256 over its canonical JSON (RFC 8785, keys sorted),
+ * so no two tenants share a hash by how their parts happen to concatenate. Lookups compare
+ * the stored tenant JSON as well, so a collision could never cross tenants.
  */
 export function tenantHash(tenant: Record<string, string>): Promise<string> {
-	const parts = Object.keys(tenant)
-		.toSorted()
-		.map((key) => {
-			const value = tenant[key] ?? "";
-			return `${key.length}:${key}${value.length}:${value}`;
-		});
-	return sha256(parts.join(""));
+	return sha256(canonical(tenant));
 }
 
 /** Whether a stored tenant column is exactly this tenant: the same keys, the same values. */

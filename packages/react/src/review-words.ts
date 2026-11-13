@@ -44,6 +44,8 @@ export type ReviewMessages = {
 	copyOf: (title: string) => string;
 	restoreAs: (n: number) => string;
 	restoreVersionAsk: (n: number, next: number) => string;
+	/** Under the history, when there are earlier versions to load. */
+	showEarlier: string;
 	/** Beside a version an agent published. */
 	byAgent: string;
 	/** Links and the list. */
@@ -191,6 +193,7 @@ export const ENGLISH_REVIEW: ReviewMessages = {
 	restoreVersionAsk: (n, next) =>
 		`Restore version ${String(n)}? It becomes version ${String(next)} for everyone. The versions between stay in history.`,
 	byAgent: "published by an agent",
+	showEarlier: "Show earlier versions",
 	share: "Share",
 	linkCopied: "Link copied. It opens with this tab and these filters.",
 	droppedFromLink: (names) =>

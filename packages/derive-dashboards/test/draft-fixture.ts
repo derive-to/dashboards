@@ -46,6 +46,7 @@ type Body = Partial<
 			dashboards: DashboardListResponse["dashboards"];
 			can: DashboardResponse["can"] & DashboardListResponse["can"];
 			versions: VersionEntry[];
+			next: number;
 			removed: boolean;
 			hasDraft: true;
 			unpublished: true;

@@ -12,7 +12,7 @@ import { adapterFor } from "./dashboards";
 import type { Runtime } from "./execute";
 import { HttpError } from "./http";
 import { dashboardResource } from "./owner";
-import { dashboardRow } from "./store/rows";
+import { dashboardRow, draftClosed } from "./store/rows";
 import { createStore } from "./store/writer";
 
 /** What the draft endpoints share: the store, how a client's id maps to a row, and who edits. */
@@ -65,12 +65,7 @@ export function editorOf(user: User): { tenant: Record<string, string>; author: 
 /** The stored row id behind the id a client uses: a built-in's copy is found by its key. */
 export async function rowId(rt: Runtime, request: Request, user: User, id: string) {
 	const stored = await storedId(rt, request, user, id);
-	if (stored === null)
-		throw new HttpError(
-			409,
-			"DRAFT_CLOSED",
-			"There is no open draft of this dashboard. Start editing again.",
-		);
+	if (stored === null) throw draftClosed();
 	return stored;
 }
 
@@ -102,12 +97,7 @@ export async function draftDoc(
 		...editorOf(user),
 		id: await rowId(rt, request, user, id),
 	});
-	if (draft === null)
-		throw new HttpError(
-			409,
-			"DRAFT_CLOSED",
-			"There is no open draft of this dashboard. Start editing again.",
-		);
+	if (draft === null) throw draftClosed();
 	return draft;
 }
 
