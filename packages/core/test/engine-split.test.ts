@@ -115,9 +115,9 @@ describe("a split read of the kept rows and Other's", () => {
 		["a count, keys without case in two steps", query("line.count", 2), 1],
 		["a distinct count, through the fold join", query("line.people", 3), 1],
 		[
-			"by day: the groups, then the rows by day",
+			"by day: the rows by day with their groups",
 			query("line.count", 2, { ...DAYS, fill: "zero" }),
-			2,
+			1,
 		],
 	])(
 		"reads them in one statement per level and equals the oracle: %s",

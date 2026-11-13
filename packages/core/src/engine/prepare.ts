@@ -6,7 +6,7 @@ import { type MemberSql, memberSql } from "./members";
 import { nanPart } from "./numbers";
 import { type Fragment, ident, join, sql } from "./sql";
 import type { KeyCol, Prepared } from "./statement";
-import { bucketSql, instantOnce, queryTime, rangeSql, type Span } from "./time";
+import { bucketSql, type InstantOnce, instantOnce, queryTime, rangeSql, type Span } from "./time";
 import { isCi, type Parts, twoStep } from "./two-step";
 
 type Rows = Pick<Prepared, "scope" | "from" | "where" | "bucketJoin"> & { at?: Fragment };
@@ -59,15 +59,14 @@ function factRows(b: Build, query: WireQuery, span: Span | undefined): Rows {
 		...b.plan.guards.map((g) => guardSql(b, fact.scope, g)),
 		...(time === undefined || span === undefined ? [] : [rangeSql(b, time, span, once?.at)]),
 	];
-	// Only the levels that read the bucket join an instant no range reads.
-	const joined = once !== undefined && !once.bucketOnly;
-	return {
-		scope: fact.scope,
-		from: joined ? sql`${fact.from} ${once.join}` : fact.from,
-		where: and(where),
-		...(once === undefined ? {} : { at: once.at }),
-		...(once?.bucketOnly === true ? { bucketJoin: once.join } : {}),
-	};
+	return { scope: fact.scope, where: and(where), ...instantJoin(fact.from, once) };
+}
+
+/** The row's instant joined to every level's rows, or, when no range reads it, to the bucket's. */
+function instantJoin(from: Fragment, once: InstantOnce | undefined) {
+	if (once === undefined) return { from };
+	if (once.bucketOnly) return { from, at: once.at, bucketJoin: once.join };
+	return { from: sql`${from} ${once.join}`, at: once.at };
 }
 
 function bucketOf(

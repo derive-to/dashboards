@@ -1,7 +1,8 @@
 import type { Build, Scope } from "./build";
 import type { ValueType } from "./leaf";
-import { type MeasureCols, mergeOf, type Part, totalOf } from "./numbers";
+import { type MeasureCols, mergeOf, type Part, windowOf } from "./numbers";
 import type { Level, OrderBy } from "./reader";
+import { seriesCols, seriesKeys, seriesSql } from "./series";
 import { type Fragment, ident, join, keyword, sql } from "./sql";
 import { firstStep, positions, type Staged } from "./two-step";
 
@@ -71,12 +72,13 @@ function tail(p: Prepared, level: Level, grouped: number): Fragment {
 }
 
 /**
- * Columns after the measures: with `totals`, the measures over every group (windows, so before
- * any LIMIT); then the NaN count over every group.
+ * Columns after the measures: a series' groups (`seriesCols`); with `totals`, the measures over
+ * every group (windows, so before any LIMIT); then the NaN count over every group.
  */
 function extras(p: Prepared, level: Level): Fragment[] {
 	return [
-		...(level.totals === true ? p.measures.flatMap((m) => totalOf(m)) : []),
+		...(level.series === undefined ? [] : seriesCols(p)),
+		...(level.totals === true ? p.measures.flatMap((m) => windowOf(m).sql) : []),
 		...(p.nan === undefined ? [] : [mergeOf(p.nan, p.nan.agg, sql` OVER ()`)]),
 	];
 }
@@ -85,14 +87,23 @@ function extras(p: Prepared, level: Level): Fragment[] {
 const fromOf = (p: Prepared, level: Level, from: Fragment): Fragment =>
 	level.bucket && p.bucketJoin !== undefined ? sql`${from} ${p.bucketJoin}` : from;
 
-/** One level as a SELECT: [bucket][keys][labels][measure columns][totals][NaN], grouped as asked. */
+/**
+ * One level as a SELECT: [bucket][keys][labels][measure columns][series][totals][NaN], grouped
+ * as asked; a series' rows are led by their group's rank and cut to its first groups.
+ */
 export function levelSql(b: Build, p: Prepared, level: Level): Fragment {
+	const body = groupedSql(b, p, level);
+	return level.series === undefined ? body : seriesSql(p, level.series, body);
+}
+
+function groupedSql(b: Build, p: Prepared, level: Level): Fragment {
 	const groupBy = [
 		...(level.bucket && p.bucket !== undefined ? [p.bucket] : []),
 		...(level.keys ? p.keys.map((k) => k.sql) : []),
 	];
 	const labels = level.keys ? p.keys.flatMap((k) => (k.label === undefined ? [] : [k.label])) : [];
-	const select = [...groupBy, ...labels, ...p.measures.flatMap((m) => m.sql), ...extras(p, level)];
+	const grouping = level.series === undefined ? groupBy : seriesKeys(groupBy, p.keys.length);
+	const select = [...grouping, ...labels, ...p.measures.flatMap((m) => m.sql), ...extras(p, level)];
 	const restrict = level.restrict === undefined ? [] : [restrictSql(b, p, level.restrict)];
 	const rest = sql`${positions(groupBy.length)}${tail(p, level, groupBy.length)}`;
 	if (p.staged !== undefined) {

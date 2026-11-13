@@ -30,20 +30,34 @@ function marked(pass: SqlPass, split: Split): Prepared {
 	return { ...p, where, keys, staged };
 }
 
+/** An order over the marked rows: marked rows first, then `order` past the mark's key. */
+const markedOrder = (order: readonly OrderBy[] | undefined): OrderBy[] => [
+	{ by: { dimension: 0 }, dir: "desc" },
+	...(order ?? []).map((o) =>
+		"dimension" in o.by ? { by: { dimension: o.by.dimension + 1 }, dir: o.dir } : o,
+	),
+];
+
+/** A series' groups over the marked rows: marked groups first, each query's `take` read for both. */
+function markedSeries(series: NonNullable<Level["series"]>): NonNullable<Level["series"]> {
+	const take = series.take === undefined ? {} : { take: series.take * 2 };
+	return { order: markedOrder(series.order), ...take };
+}
+
 /** The statement's level: marked rows first, each query's `take` read for both. */
 function markedLevel(l: Level): Level {
-	if (l.take === undefined) return l;
-	const order: OrderBy[] = [
-		{ by: { dimension: 0 }, dir: "desc" },
-		...(l.order ?? []).map((o) =>
-			"dimension" in o.by ? { by: { dimension: o.by.dimension + 1 }, dir: o.dir } : o,
-		),
-	];
-	return { ...l, order, take: l.take * 2 };
+	const series = l.series === undefined ? {} : { series: markedSeries(l.series) };
+	if (l.take === undefined) return { ...l, ...series };
+	return { ...l, ...series, order: markedOrder(l.order), take: l.take * 2 };
 }
 
 /** The statement that reads level `l` of the kept query and Other's matching level at once. */
-export function markedSql(pass: SqlPass, split: Split, l: Level): { p: Prepared; body: Fragment } {
+export function markedSql(
+	pass: SqlPass,
+	split: Split,
+	l: Level,
+): { p: Prepared; body: Fragment; level: Level } {
 	const p = marked(pass, split);
-	return { p, body: levelSql(pass.b, p, markedLevel(l)) };
+	const level = markedLevel(l);
+	return { p, body: levelSql(pass.b, p, level), level };
 }

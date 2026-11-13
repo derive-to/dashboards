@@ -87,6 +87,23 @@ export async function readGroups(pass: Pass, totals: boolean): Promise<Groups> {
 }
 
 /**
+ * A time series' rows with its groups, in one read (`Level.series`): the groups `readGroups`
+ * would read, each over every bucket, and the rows by bucket of those groups alone.
+ */
+export async function readSeries(pass: Pass): Promise<{ read: Groups; rows: Decoded[] }> {
+	const order = rankOrder(pass);
+	const { take } = groupsToRead(pass.query, order !== undefined, pass.input.maxRows);
+	const { within } = pass;
+	const read = await pass.reads.level({
+		bucket: true,
+		keys: true,
+		...(within === undefined ? {} : { restrict: { keys: within, negate: false } }),
+		series: { ...(order === undefined ? {} : { order }), ...(take === undefined ? {} : { take }) },
+	});
+	return { read: { groups: read.groups ?? [], order }, rows: read.rows };
+}
+
+/**
  * Every group over the whole range, ranked and cut to the limit, with each group's label. A
  * calc's total is of the whole range and its previous row is the group's in the comparison period.
  * More groups than the cap is `truncated`: cut in rank order when the database ranked, and

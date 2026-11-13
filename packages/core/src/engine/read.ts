@@ -2,6 +2,7 @@ import { assertPlan } from "./assert";
 import { withClause } from "./build";
 import { refuseNaN } from "./nan";
 import type { Level, LevelRead } from "./reader";
+import { seriesGroups, seriesRows } from "./series";
 import { decodeCells, decodeRow, type Layout } from "./shape";
 import { type Fragment, sql } from "./sql";
 import type { SqlBase, SqlPass } from "./sql-pass";
@@ -51,6 +52,11 @@ export async function readLevel(pass: SqlPass, level: Level): Promise<LevelRead>
 	const nan = pass.p.nan === undefined ? 0 : 1;
 	const rows = await readCounted(pass, levelSql(pass.b, pass.p, level), nan > 0);
 	const layout = layoutOf(pass, pass.p, level);
+	if (level.series !== undefined) {
+		const shape = { p: pass.p, layout, series: level.series, extra: nan };
+		const series = seriesRows(shape, rows);
+		return { rows: series.map((r) => r.row), groups: seriesGroups(layout, series) };
+	}
 	const width = layout.measures.reduce((sum, m) => sum + m.width, 0);
 	// Each row ends [totals][NaN count]: the measures' columns over every group, then the count.
 	const extra = (level.totals === true ? width : 0) + nan;
