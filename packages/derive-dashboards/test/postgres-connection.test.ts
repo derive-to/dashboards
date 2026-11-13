@@ -124,6 +124,21 @@ describe("postgresConnection", () => {
 	});
 });
 
+describe("a value the column's type cannot read", () => {
+	it("is refused with a reason that points at the tenant values, not as a server error", async () => {
+		const db = new PGlite();
+		const source = postgresConnection({
+			run: async (text, params) =>
+				(await db.query<unknown[]>(text, [...params], { rowMode: "array" })).rows,
+		});
+		const bad = { text: "SELECT 1 WHERE 1 = $1::int", params: ["acme"] };
+		await expect(
+			source.session(options(Date.now() + 5000), (s) => s.run(bad)),
+		).rejects.toMatchObject({ status: 400, code: "QUERY_INVALID" });
+		await db.close();
+	});
+});
+
 describe("a driver set up the wrong way", () => {
 	it("is named when rows come back as objects, not arrays", async () => {
 		const source = postgresConnection({

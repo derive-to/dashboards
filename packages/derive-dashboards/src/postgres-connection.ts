@@ -54,6 +54,15 @@ function timedOut(error: unknown): boolean {
 	);
 }
 
+/** Postgres could not read a value as its column's type: a malformed number, uuid or time. */
+const BAD_VALUE = new Set(["22P02", "22007", "22008", "22003"]);
+
+function badValue(error: unknown): string | undefined {
+	if (typeof error !== "object" || error === null || !("code" in error)) return undefined;
+	if (typeof error.code !== "string" || !BAD_VALUE.has(error.code)) return undefined;
+	return "message" in error && typeof error.message === "string" ? error.message : error.code;
+}
+
 const pastDeadline = () => new HttpError(504, "QUERY_TIMEOUT", "The query ran past its deadline.");
 
 /** A statement's rows, or QUERY_TIMEOUT at the deadline and the abort's reason on abort. */
@@ -103,6 +112,15 @@ function sessionOf(run: RunSql, options: RunOptions): ReadSession {
 				return { rows: arrayRows(await bounded(run(sql.text, sql.params), options)) };
 			} catch (error) {
 				if (timedOut(error)) throw pastDeadline();
+				const bad = badValue(error);
+				// Fails closed with a reason, never as a server error: most often the viewer's
+				// tenant value does not fit the tenant column's type (an id "acme" on an integer column).
+				if (bad !== undefined)
+					throw new HttpError(
+						400,
+						"QUERY_INVALID",
+						`A value does not fit its column's type in the database: ${bad}. Check the viewer's tenant values against the tenant columns, and the query's filter values.`,
+					);
 				throw error;
 			}
 		},
