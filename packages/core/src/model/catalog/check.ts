@@ -13,20 +13,28 @@ type CatalogCode =
 	| "KEY_NOT_UNIQUE"
 	| "JOIN_KEY_NOT_UNIQUE"
 	| "COLUMN_TYPE_MISMATCH"
-	| "COLLATION_MISMATCH";
+	| "COLLATION_MISMATCH"
+	| "SQL_NOT_RUNNABLE";
 
 const issue = (code: CatalogCode, path: Path, message: string): Issue => ({ code, path, message });
 
-function tableOf(schema: DbSchema, def: SourceDef): Table | undefined {
+/** The name a source's own sql is described under in a schema: `describeQueries` adds it. */
+export const queryTableName = (source: string) => `sql:${source}`;
+
+function tableOf(schema: DbSchema, name: string, def: SourceDef): Table | undefined {
+	const wanted = def.sql === undefined ? def.table : queryTableName(name);
 	return schema.tables.find(
 		(t) =>
-			t.name === def.table &&
+			t.name === wanted &&
 			(def.schema === undefined || t.schema === undefined || t.schema === def.schema),
 	);
 }
 
 const sameSet = (a: readonly string[], b: readonly string[]) =>
 	a.length === b.length && a.every((c) => b.includes(c));
+
+/** A key the host vouches for: an unproven view's, or a query's, which holds no constraint. */
+const takenOnWord = (def: SourceDef) => def.unproven === true || def.sql !== undefined;
 
 /** A unique key the database enforces on exactly these columns, partial keys aside. */
 function isUnique(table: Table, columns: readonly string[]): boolean {
@@ -104,12 +112,12 @@ function measureType(
 function joinIssues(model: Model, schema: DbSchema, def: SourceDef, path: Path): Issue[] {
 	return Object.entries(def.joins ?? {}).flatMap(([name, join]) => {
 		const target = model.sources[join.to];
-		const table = target === undefined ? undefined : tableOf(schema, target);
+		const table = target === undefined ? undefined : tableOf(schema, join.to, target);
 		if (
 			table === undefined ||
 			target === undefined ||
 			join.relationship === "one_to_many" ||
-			target.unproven === true
+			takenOnWord(target)
 		)
 			return [];
 		const foreign = join.on.map(([, f]) => f);
@@ -134,31 +142,46 @@ function joinIssues(model: Model, schema: DbSchema, def: SourceDef, path: Path):
 	});
 }
 
+/** Every column a source reads: its key, tenant, policy, members and join keys. */
+export function columnsRead(model: Model, def: SourceDef): string[] {
+	return [
+		...new Set([
+			...def.key,
+			...("columns" in def.tenant ? Object.values(def.tenant.columns) : []),
+			...policyColumnsOf(model, def),
+			...Object.values(def.dimensions).flatMap((d) => dimensionColumns(d)),
+			...Object.values(def.measures).flatMap((m) => measureColumns(m)),
+			...Object.values(def.joins ?? {}).flatMap((j) => j.on.map(([local]) => local)),
+		]),
+	];
+}
+
 function sourceIssues(model: Model, schema: DbSchema, name: string, def: SourceDef): Issue[] {
 	const path = ["sources", name];
-	const table = tableOf(schema, def);
+	const table = tableOf(schema, name, def);
+	const label = def.sql === undefined ? `"${def.table ?? name}"` : `The sql of "${name}"`;
 	if (table === undefined)
-		return [issue("TABLE_NOT_FOUND", path, `There is no table "${def.table}".`)];
+		return [
+			issue(
+				"TABLE_NOT_FOUND",
+				path,
+				def.sql === undefined
+					? `There is no table ${label}.`
+					: `${label} was not described: the connection cannot describe a query.`,
+			),
+		];
 	const columns = (c: string) => table.columns.find((col) => col.name === c);
-	const read = [
-		...def.key,
-		...("columns" in def.tenant ? Object.values(def.tenant.columns) : []),
-		...policyColumnsOf(model, def),
-		...Object.values(def.dimensions).flatMap((d) => dimensionColumns(d)),
-		...Object.values(def.measures).flatMap((m) => measureColumns(m)),
-		...Object.values(def.joins ?? {}).flatMap((j) => j.on.map(([local]) => local)),
-	];
-	const missing = [...new Set(read)].filter((c) => columns(c) === undefined);
-	const proven = def.unproven === true || isUnique(table, def.key);
+	const missing = columnsRead(model, def).filter((c) => columns(c) === undefined);
+	const proven = takenOnWord(def) || isUnique(table, def.key);
 	return [
-		...missing.map((c) => issue("COLUMN_NOT_FOUND", path, `"${def.table}" has no column "${c}".`)),
+		...missing.map((c) => issue("COLUMN_NOT_FOUND", path, `${label} has no column "${c}".`)),
 		...(proven
 			? []
 			: [
 					issue(
 						"KEY_NOT_UNIQUE",
 						[...path, "key"],
-						`(${def.key.join(", ")}) is not a unique key of "${def.table}". Add one, or mark a view unproven.`,
+						`(${def.key.join(", ")}) is not a unique key of ${label}. Add one, or mark a view unproven.`,
 					),
 				]),
 		...Object.entries(def.dimensions).flatMap(([d, dim]) => {

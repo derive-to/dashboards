@@ -13,6 +13,7 @@ export {
 } from "./error/codes";
 export * from "./exact/index";
 export { checkCatalog } from "./model/catalog/check";
+export { describeQueries } from "./model/catalog/queries";
 export {
 	type DimensionId,
 	defineModel,

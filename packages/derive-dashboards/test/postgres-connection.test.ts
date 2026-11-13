@@ -150,3 +150,30 @@ describe("a driver set up the wrong way", () => {
 		).rejects.toThrow(/rowMode: "array"/u);
 	});
 });
+
+describe("describing a source's own sql", () => {
+	it("names each column's type without reading a row, and fails with Postgres's message on a missing one", async () => {
+		const db = new PGlite();
+		await db.exec(
+			"CREATE TABLE job (id text, org_id integer, cost numeric(12,2), at timestamptz); INSERT INTO job VALUES ('a', 1, 2.5, now())",
+		);
+		const source = postgresConnection({
+			run: async (text, params) =>
+				(await db.query<unknown[]>(text, [...params], { rowMode: "array" })).rows,
+		});
+		const columns = await source.describe?.("SELECT id, org_id, cost, at FROM job;", [
+			"id",
+			"org_id",
+			"cost",
+			"at",
+		]);
+		expect(columns?.map((c) => [c.name, c.type])).toEqual([
+			["id", "text"],
+			["org_id", "integer"],
+			["cost", "numeric"],
+			["at", "timestamptz"],
+		]);
+		await expect(source.describe?.("SELECT id FROM job", ["missing"])).rejects.toThrow(/missing/u);
+		await db.close();
+	});
+});

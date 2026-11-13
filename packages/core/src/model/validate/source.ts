@@ -10,7 +10,7 @@ export function sourceIssues(model: Model, name: string, source: SourceDef): Iss
 	const path: Path = ["sources", name];
 	return [
 		...nameIssues(name, path),
-		...when(!source.table, "TABLE_MISSING", [...path, "table"], "A source needs a table."),
+		...readsIssues(source, path),
 		...when(!source.in, "CONNECTION_MISSING", [...path, "in"], "A source needs a connection."),
 		...when(!source.key?.length, "KEY_MISSING", [...path, "key"], "A source needs a unique key."),
 		...joinIssues(model, name, source, path),
@@ -20,6 +20,41 @@ export function sourceIssues(model: Model, name: string, source: SourceDef): Iss
 		...memberIssues(model, name, source, path),
 		...timeIssues(source, [...path, "time"]),
 		...recordIssues(source, [...path, "records"]),
+	];
+}
+
+/** One SELECT, optionally behind WITH; a trailing semicolon is allowed, none inside. */
+const QUERY = /^\s*(?:select|with)\b[^;]*;?\s*$/iu;
+
+/** What a source reads: a table, or one query of the host's own; never both. */
+function readsIssues(source: SourceDef, path: Path): Issue[] {
+	const { table, sql } = source;
+	if (sql === undefined)
+		return when(
+			table === undefined || table === "",
+			"TABLE_MISSING",
+			[...path, "table"],
+			"A source needs a table or sql.",
+		);
+	return [
+		...when(
+			table !== undefined,
+			"TABLE_AND_SQL",
+			[...path, "sql"],
+			"Give a table or sql, not both.",
+		),
+		...when(
+			source.schema !== undefined,
+			"TABLE_AND_SQL",
+			[...path, "schema"],
+			"A source's sql names its own schemas; drop schema.",
+		),
+		...when(
+			!QUERY.test(sql),
+			"SQL_NOT_A_QUERY",
+			[...path, "sql"],
+			"Give one SELECT (or WITH ... SELECT) statement, with no semicolon inside it.",
+		),
 	];
 }
 

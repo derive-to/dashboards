@@ -24,7 +24,8 @@ export type DbSchema = {
 	tables: readonly {
 		schema?: string;
 		name: string;
-		kind: "table" | "view" | "materialized_view" | "foreign";
+		/** `query`: a source's own sql, described by its connection under `sql:<source>`. */
+		kind: "table" | "view" | "materialized_view" | "foreign" | "query";
 		columns: readonly {
 			name: string;
 			type: ColumnType;
@@ -64,5 +65,14 @@ export interface QueryConnection {
 /** What `init` and `check` read from a source. */
 export interface IntrospectingConnection extends QueryConnection {
 	introspect(): Promise<DbSchema>;
+	/**
+	 * The type of each of `columns` in the result of `sql`, a source's own query, read without
+	 * running it over any row. Throws with the database's message when the query does not run
+	 * or a column is not in its result.
+	 */
+	describe?(
+		sql: string,
+		columns: readonly string[],
+	): Promise<DbSchema["tables"][number]["columns"]>;
 	/** Changes when the relevant catalog changes. */
 }

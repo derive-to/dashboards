@@ -7,7 +7,7 @@ import type { JoinName, SourceName } from "../types/primitives";
 import { sourceDef } from "./access";
 import type { Dialect } from "./dialect";
 import type { AccessPlan } from "./plan";
-import { type Fragment, ident, join, sql } from "./sql";
+import { type Fragment, ident, join, keyword, sql } from "./sql";
 
 /**
  * One statement being built. Each source is read only through its visibility relation, a
@@ -98,7 +98,11 @@ export function scopeFrom(
 /** The physical table of a source. */
 export function table(b: Build, source: SourceName): Fragment {
 	const def = sourceDef(b.model, source);
-	return def.schema === undefined ? ident(def.table) : ident(def.schema, def.table);
+	// A source of the host's own sql is read as a subquery, its text as written: model code, never input.
+	if (def.sql !== undefined) return sql`(${keyword(def.sql.trim().replace(/;$/u, ""))})`;
+	return def.schema === undefined
+		? ident(def.table ?? source)
+		: ident(def.schema, def.table ?? source);
 }
 
 /** `WITH` and every relation the statement used, in dependency order. */

@@ -1,7 +1,7 @@
 import type { IntrospectingConnection, ReadSession, RunOptions } from "@derive-dashboards/core";
 import { postgres } from "@derive-dashboards/core/engine";
 import { HttpError } from "./http";
-import { introspectPostgres } from "./introspect";
+import { describePostgres, introspectPostgres } from "./introspect";
 
 /** Runs one statement with its parameters and returns its rows as arrays, in select order. */
 export type RunSql = (
@@ -158,6 +158,7 @@ export function postgresConnection(options: PostgresConnectionOptions): Introspe
 		id: options.id ?? "main",
 		dialect: postgres,
 		introspect: () => introspectPostgres(options.run),
+		describe: (query, columns) => describePostgres(options.run, query, columns),
 
 		async session(runOptions, fn) {
 			const { transaction } = options;

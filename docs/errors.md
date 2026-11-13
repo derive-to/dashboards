@@ -52,7 +52,9 @@ Returned by `validateModel` and thrown by `defineModel`.
 | `REF_JOIN_UNKNOWN` | A dimension reference names a join that does not exist. |
 | `SHARED_DIMENSIONS_RESERVED` | The model declares shared dimensions, which are reserved. |
 | `SOURCES_EMPTY` | The model has no source. |
-| `TABLE_MISSING` | A source has no table. |
+| `SQL_NOT_A_QUERY` | A source's sql is not one SELECT (or WITH ... SELECT) statement without a semicolon inside. |
+| `TABLE_AND_SQL` | A source gives both a table and sql; it reads one of them. |
+| `TABLE_MISSING` | A source has neither a table nor sql. |
 | `TENANT_BINDING_MISSING` | A source does not say how it is tied to a tenant. |
 | `TENANT_COLUMN_MISSING` | A source gives no column for one of the tenant keys. |
 | `TENANT_KEY_UNKNOWN` | A source binds a tenant key the model does not declare. |
@@ -77,6 +79,7 @@ Returned by `checkCatalog` and `derive-dashboards check`: the model against the 
 | `COLUMN_TYPE_MISMATCH` | A column's type is not what its measure or dimension reads. |
 | `JOIN_KEY_NOT_UNIQUE` | A join's target columns are not a unique key, so the join could repeat rows. |
 | `KEY_NOT_UNIQUE` | A source's key is not a unique key the database enforces. |
+| `SQL_NOT_RUNNABLE` | A source's sql does not run, or lacks a column the source reads; the message is the database's. |
 | `TABLE_NOT_FOUND` | The model reads a table the database does not have. |
 
 ## Query refusals

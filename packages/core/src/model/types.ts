@@ -86,7 +86,16 @@ export type JoinDef = {
 };
 
 export type SourceDef = {
-	table: string;
+	/** The table or view a source reads. Give this or `sql`. */
+	table?: string;
+	/**
+	 * The host's own query, in place of a table: one SELECT (or WITH ... SELECT), no
+	 * parameters. It is read as a subquery, and everything the source declares still applies
+	 * on top of it: its tenant, policy, where, locks, filters, joins and members. Its key is
+	 * taken as unproven, since a query holds no constraint.
+	 */
+	sql?: string;
+	/** The table's schema; not with `sql`, which names its own. */
 	schema?: string;
 	/** The key of the physical connection in `options.sources`. */
 	in: ConnectionId;

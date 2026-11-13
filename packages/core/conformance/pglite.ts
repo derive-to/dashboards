@@ -73,11 +73,13 @@ async function load(db: PGlite, t: Table): Promise<void> {
 export async function fixtureDatabase(model: Model, data: Rows): Promise<PGlite> {
 	const db = new PGlite();
 	await db.exec(foldFunctionSql());
-	const tables = Object.entries(model.sources).map(([name, source]): Table => {
+	// A source of its own sql reads the other sources' tables; it has none to make.
+	const tabled = Object.entries(model.sources).filter(([, source]) => source.sql === undefined);
+	const tables = tabled.map(([name, source]): Table => {
 		const rows = data[name] ?? [];
 		const columns = [...columnTypes(model, name, rows).entries()];
 		return {
-			table: source.table,
+			table: source.table ?? name,
 			columns: columns.length === 0 ? [["id", "text"]] : columns,
 			rows,
 		};

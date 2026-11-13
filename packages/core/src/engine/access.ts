@@ -25,7 +25,7 @@ function bareRef(model: Model, name: SourceName, terms: readonly AccessTerm[]): 
 	const def = sourceDef(model, name);
 	return {
 		source: name,
-		table: def.table,
+		table: def.table ?? `sql:${name}`,
 		...(def.schema === undefined ? {} : { schema: def.schema }),
 		terms,
 	};

@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { checkCatalog, type Issue, validateModel } from "@derive-dashboards/core";
+import { checkCatalog, describeQueries, type Issue, validateModel } from "@derive-dashboards/core";
 import { createTables, schemaDiff } from "derive-dashboards";
 import { type CliConfig, loadConfig } from "./config";
 import { proposeModel } from "./propose";
@@ -94,9 +94,13 @@ const COMMANDS: Record<string, (config: CliConfig, flags: Flags, io: Io) => Prom
 	},
 	async check(config, _flags, io) {
 		const model = need(config.model, "model");
+		const connection = need(config.connection, "connection");
+		// A source's own sql is described by the connection, then checked like a table.
+		const described = await describeQueries(model, connection, await connection.introspect());
 		const issues = [
 			...validateModel(model),
-			...checkCatalog(model, await need(config.connection, "connection").introspect()),
+			...described.issues,
+			...checkCatalog(model, described.schema),
 		];
 		for (const issue of issues) io.err(describe(issue));
 		io.out(issues.length === 0 ? "The model matches the database." : `${issues.length} problems.`);

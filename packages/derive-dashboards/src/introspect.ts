@@ -153,3 +153,53 @@ export async function introspectPostgres(run: RunSql): Promise<DbSchema> {
 	};
 	return { tables: (tables ?? []).map((t) => tableOf(t, parts)) };
 }
+
+/** `pg_typeof`'s names for the types `TYPES` reads by their catalog names. */
+const TYPE_NAMES: Record<string, ColumnType> = {
+	text: "text",
+	"character varying": "text",
+	character: "text",
+	citext: "text",
+	name: "text",
+	uuid: "text",
+	smallint: "integer",
+	integer: "integer",
+	bigint: "bigint",
+	numeric: "numeric",
+	real: "float",
+	"double precision": "float",
+	boolean: "boolean",
+	"timestamp with time zone": "timestamptz",
+	"timestamp without time zone": "timestamp",
+	date: "date",
+	json: "json",
+	jsonb: "json",
+	bytea: "bytes",
+};
+
+const quoted = (name: string) => `"${name.replaceAll('"', '""')}"`;
+
+/**
+ * The types of `columns` in the result of a source's own query, without reading a row: the
+ * query cut to no rows is joined on to one row, so each column is a null of its own type for
+ * `pg_typeof` to name. A column the query does not give fails with Postgres's own message.
+ */
+export async function describePostgres(
+	run: RunSql,
+	query: string,
+	columns: readonly string[],
+): Promise<DbSchema["tables"][number]["columns"]> {
+	const body = query.trim().replace(/;$/u, "");
+	const types = columns.map((c) => `pg_typeof(q.${quoted(c)})::text`).join(", ");
+	const text = `SELECT ${types} FROM (SELECT 1) AS one LEFT JOIN (SELECT * FROM (${body}) AS s LIMIT 0) AS q ON true`;
+	const [row] = await run(text, []);
+	return columns.map((name, i) => {
+		const pgType = str(row?.[i]);
+		return {
+			name,
+			type: TYPE_NAMES[pgType] ?? "other",
+			nullable: true,
+			...(pgType === "citext" ? { collation: "citext" } : {}),
+		};
+	});
+}

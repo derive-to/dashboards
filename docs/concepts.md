@@ -10,6 +10,40 @@ aggregate) and **dimensions** (things you group and filter by). Ids are written
 `source.name`, or `source.join.name` for a dimension one join away, such as
 `job.agent.name`.
 
+### A source of your own SQL
+
+A source reads a `table`, or, when the data takes a join, a CTE or a function to shape,
+your own `sql`:
+
+```ts
+openOrders: {
+	in: "main",
+	sql: `
+		SELECT o.id, o.org_id, o.total_cents, o.created_at, c.region
+		FROM orders o JOIN customers c ON c.id = o.customer_id
+		WHERE o.status <> 'cancelled'`,
+	key: ["id"],
+	tenant: { columns: { org: "org_id" } },
+	policy: { rules: [{ allow: "all" }] },
+	measures: { revenue: { kind: "sum", of: "total_cents", numeric: { scale: 2, stored: "minor_units" }, merge: "sum" } },
+	dimensions: { region: { kind: "string", column: "region", collation: "binary" } },
+}
+```
+
+- The SQL is one `SELECT` (or `WITH ... SELECT`), with no parameters and no semicolon inside.
+  It is model code, written by you, never built from a request.
+- It is read as a subquery. Everything the source declares still applies on top: the tenant
+  filter, the row policy, locks, required filters, the query's filters, joins and members.
+  So the SQL never needs to filter by tenant or viewer, and should not try to.
+- Its key is taken on your word, as an unproven view's is: a query holds no constraint.
+- `derive-dashboards check` describes the query without reading a row, checks every column the
+  source reads is in its result with the type its members expect, and names a query that does
+  not run (`SQL_NOT_RUNNABLE`, with Postgres's message).
+- An index on the tables underneath is what makes it fast; Postgres plans through the subquery.
+
+For a data layer that is entirely your own (another database, an API, your own SQL for every
+read), see [Your own data layer](custom-data-layer.md).
+
 ### Measures
 
 ```ts
