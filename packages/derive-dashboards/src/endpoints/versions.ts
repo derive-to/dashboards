@@ -39,6 +39,7 @@ function restoreEndpoint(rt: Runtime) {
 				id,
 				version: body.version,
 				requestId: body.requestId,
+				expectedHead: current?.currentVersion ?? 0,
 			});
 			await rt.cache?.invalidate(editor.tenant);
 			return published;

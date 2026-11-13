@@ -84,8 +84,9 @@
 		position: absolute;
 		top: 12px;
 		right: 12px;
-		padding-left: 8px;
-		background: var(--dd-surface);
+		/* A fade, so a long title runs under the buttons instead of stopping at a hard edge. */
+		padding-left: 24px;
+		background: linear-gradient(to right, transparent, var(--dd-surface) 20px);
 	}
 	.dd-dashboard[data-editing="true"] .dd-tile:not(:hover):not(:focus-within) .dd-tile-actions {
 		opacity: 0;

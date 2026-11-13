@@ -73,7 +73,9 @@ export function Tile(props: Props) {
 	return (
 		<section className="dd-tile" aria-busy={props.loading} data-kind={props.widget.kind}>
 			<header className="dd-tile-header">
-				<h3 className="dd-tile-title">{props.widget.title}</h3>
+				<h3 className="dd-tile-title" title={props.widget.title}>
+					{props.widget.title}
+				</h3>
 				<span className="dd-tile-actions">
 					{hasRows(props.result) ? (
 						<button

@@ -15,7 +15,7 @@ import { call, fixtureOptions } from "./fixture";
 import { pgliteAdapter } from "./pglite-adapter";
 
 const store = new PGlite();
-const adapter = pgliteAdapter(store);
+export const adapter = pgliteAdapter(store);
 
 /** Resolves once the store's tables exist; each test file awaits it in `beforeAll`. */
 export const ready = createTables(adapter);
@@ -76,3 +76,25 @@ export const add = (commandId: string, id: string) => ({
 	widget: count,
 	at: { x: 0, y: 4, w: 3, h: 2 },
 });
+
+/** Makes a dashboard and publishes `widgets` versions of it, one widget more each time. */
+export async function published(title: string, widgets: number) {
+	const id = idOf((await ask("/dashboards/new", "admin", { title })).body);
+	for (let n = 1; n <= widgets; n += 1) {
+		// oxlint-disable-next-line no-await-in-loop -- each version builds on the one before
+		await ask("/dashboards/edit", "admin", { dashboardId: id });
+		// oxlint-disable-next-line no-await-in-loop -- in order
+		await ask("/dashboards/draft/apply", "admin", {
+			dashboardId: id,
+			baseRevision: 0,
+			commands: [add(`${title}-${n}`, `w${n}`)],
+		});
+		// oxlint-disable-next-line no-await-in-loop -- in order
+		await ask("/dashboards/draft/publish", "admin", {
+			dashboardId: id,
+			expectedRevision: 1,
+			requestId: `${title}-p${n}`,
+		});
+	}
+	return id;
+}

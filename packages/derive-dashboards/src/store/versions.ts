@@ -47,7 +47,15 @@ export async function versions(
  */
 export function restore(
 	db: DashAdapter,
-	a: { tenant: Tenant; id: string; author: Author; version: number; requestId: string },
+	a: {
+		tenant: Tenant;
+		id: string;
+		author: Author;
+		version: number;
+		requestId: string;
+		/** The current version the caller checked the restore against; another one refuses it. */
+		expectedHead: number;
+	},
 ): Promise<Published> {
 	return inTransaction(db, async (tx) => {
 		const row = await existing(tx, a.tenant, a.id);
@@ -63,6 +71,8 @@ export function restore(
 		if (old === null)
 			throw new HttpError(404, "NOT_FOUND", `There is no version ${a.version} of "${a.id}".`);
 		const head = await headDoc(tx, row);
+		if (head.version !== a.expectedHead)
+			throw new HttpError(409, "VERSION_CONFLICT", "The dashboard changed. Reload its history.");
 		if (head.version === a.version)
 			throw new HttpError(409, "VERSION_CONFLICT", `Version ${a.version} is already current.`);
 		const doc = documentOf(old["spec"], `version ${a.version} of "${a.id}"`);

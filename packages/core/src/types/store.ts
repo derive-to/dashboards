@@ -143,5 +143,7 @@ export interface DashboardStore extends DashboardReader {
 	 * Publishes an old version's document as the next version, for everyone. Nothing is lost:
 	 * the versions between stay in the history. A retry with the same `requestId` returns it.
 	 */
-	restore(a: ByAuthor & { version: number; requestId: string }): Promise<Published>;
+	restore(
+		a: ByAuthor & { version: number; requestId: string; expectedHead: number },
+	): Promise<Published>;
 }

@@ -65,6 +65,8 @@ const KEY_RULES = {
 		"../derive-dashboards/test/drafts.test.ts",
 		"../derive-dashboards/test/draft-safety.test.ts",
 		"../derive-dashboards/test/retry.test.ts",
+		"../derive-dashboards/test/history.test.ts",
+		"../derive-dashboards/test/restore.test.ts",
 		"test/document-edit.test.ts",
 	],
 };
