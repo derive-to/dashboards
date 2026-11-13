@@ -63,7 +63,7 @@ export const MODEL_ISSUES = {
 	REF_JOIN_UNKNOWN: "A dimension reference names a join that does not exist.",
 	SHARED_DIMENSIONS_RESERVED: "The model declares shared dimensions, which are reserved.",
 	SOURCES_EMPTY: "The model has no source.",
-	TABLE_MISSING: "A source names an empty table.",
+	TABLE_EMPTY: "A source's table name is empty.",
 	TABLE_AND_SQL: "A source gives both a table and sql; it reads one of them.",
 	SQL_NOT_A_QUERY:
 		"A source's sql is not one SELECT (or WITH ... SELECT) statement, without a semicolon inside or parameters.",
