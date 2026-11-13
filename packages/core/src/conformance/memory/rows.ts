@@ -26,7 +26,7 @@ export type Row = Readonly<Record<string, Primitive>>;
 export type Store = { tables: Readonly<Record<string, readonly Row[]>>; calendar: Calendar };
 
 /** The stored rows a join reaches from `row`: every `on` pair equal and not null. */
-export function reached(store: Store, row: Row, join: ReadJoin): readonly Row[] {
+function reached(store: Store, row: Row, join: ReadJoin): readonly Row[] {
 	return (store.tables[join.table] ?? []).filter((target) =>
 		join.on.every(([local, foreign]) => {
 			const value = row[local] ?? null;

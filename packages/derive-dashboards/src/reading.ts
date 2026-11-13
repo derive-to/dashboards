@@ -3,7 +3,7 @@ import { customReader, type Reader, sqlReader } from "@derive-dashboards/core/en
 import { boundedSource, isCustomSource } from "./custom-source";
 
 /** Whether a value is a connection the engine can read through. */
-export function isConnection(handle: unknown): handle is QueryConnection {
+function isConnection(handle: unknown): handle is QueryConnection {
 	return (
 		typeof handle === "object" && handle !== null && "session" in handle && "dialect" in handle
 	);

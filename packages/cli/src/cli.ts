@@ -5,6 +5,7 @@ import { parseArgs } from "node:util";
 import { checkCatalog, type Issue, validateModel } from "@derive-dashboards/core";
 import { createTables, schemaDiff } from "derive-dashboards";
 import { type CliConfig, loadConfig } from "./config";
+import { checkHost } from "./conformance";
 import { proposeModel } from "./propose";
 import {
 	type GenerateDialect,
@@ -23,6 +24,9 @@ const USAGE = `Usage: derive-dashboards <command> [options]
       Propose a model from the database's tables and foreign keys.
   check
       Prove the config's model against the database: tables, columns, keys, types.
+  check --conformance <module>
+      Run the conformance kit against a custom data layer: the module exports \`source\`
+      (customSource({ answer, records })) and \`load(dataset)\`, which fills its store.
   create-tables
       Make the library's own tables (dd_*) in the config's database; safe to run again.
   generate --orm drizzle|sql|kysely [--dialect postgres|sqlite] --out <file>
@@ -40,6 +44,7 @@ type Flags = {
 	orm?: string;
 	dialect?: string;
 	diff?: boolean;
+	conformance?: string;
 };
 
 /** The schema file for a host's own tool. */
@@ -92,7 +97,8 @@ const COMMANDS: Record<string, (config: CliConfig, flags: Flags, io: Io) => Prom
 		for (const note of notes) io.out(`  confirm: ${note}`);
 		return 0;
 	},
-	async check(config, _flags, io) {
+	async check(config, flags, io) {
+		if (flags.conformance !== undefined) return checkHost(io, flags.conformance);
 		const model = need(config.model, "model");
 		const issues = [
 			...validateModel(model),
@@ -128,6 +134,10 @@ const COMMANDS: Record<string, (config: CliConfig, flags: Flags, io: Io) => Prom
 	},
 };
 
+/** Whether a command reads the config: every one but generating files and checking a custom source. */
+const needsConfig = (command: string | undefined, flags: Flags) =>
+	!(command === "generate" && flags.diff !== true) && flags.conformance === undefined;
+
 /** Runs one command; the exit code is 0 on success, 1 when a check finds problems, 2 on a usage or setup error. */
 export async function run(argv: readonly string[], io: Io, given?: CliConfig): Promise<number> {
 	const { positionals, values } = parseArgs({
@@ -141,6 +151,7 @@ export async function run(argv: readonly string[], io: Io, given?: CliConfig): P
 			orm: { type: "string" },
 			dialect: { type: "string" },
 			diff: { type: "boolean" },
+			conformance: { type: "string" },
 		},
 	});
 	const command = COMMANDS[positionals[0] ?? ""];
@@ -151,10 +162,7 @@ export async function run(argv: readonly string[], io: Io, given?: CliConfig): P
 	let config: CliConfig = {};
 	try {
 		config =
-			given ??
-			(positionals[0] === "generate" && values.diff !== true
-				? {}
-				: await loadConfig(io.cwd, values.config));
+			given ?? (needsConfig(positionals[0], values) ? await loadConfig(io.cwd, values.config) : {});
 		return await command(config, values, io);
 	} catch (error) {
 		io.err(error instanceof Error ? error.message : String(error));
