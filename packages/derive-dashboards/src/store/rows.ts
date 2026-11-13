@@ -135,16 +135,9 @@ export function draftRow(
 export const draftDoc = (row: Row): Doc =>
 	documentOf(row["spec"], `the draft of "${String(row["dashboard_id"])}"`);
 
-/**
- * The document a draft started from. A draft opened before drafts kept it has none, and
- * shows no changes and nothing to undo; publishing it works as before.
- */
-export function baseDoc(row: Row): Doc | undefined {
-	const spec = row["base_spec"];
-	return spec === null || spec === undefined
-		? undefined
-		: documentOf(spec, `the start of the draft of "${String(row["dashboard_id"])}"`);
-}
+/** The document a draft started from: the draft is this with its commands applied. */
+export const baseDoc = (row: Row): Doc =>
+	documentOf(row["base_spec"], `the start of the draft of "${String(row["dashboard_id"])}"`);
 
 /** Who a draft row names in a column pair, if anyone. */
 export function authorIn(row: Row, prefix: string): Author | undefined {
@@ -156,7 +149,6 @@ export function authorIn(row: Row, prefix: string): Author | undefined {
 /** A draft row as the client reads it; `steps` is how many edits Undo can step back through. */
 export function draftOf(row: Row, steps: number): Draft {
 	const doc = draftDoc(row);
-	const base = baseDoc(row);
 	return {
 		dashboardId: String(row["dashboard_id"]),
 		authorId: authorIdOf(row),
@@ -164,8 +156,8 @@ export function draftOf(row: Row, steps: number): Draft {
 		revision: Number(row["revision"]),
 		baseVersion: Number(row["base_version"]),
 		doc,
-		changes: base === undefined ? [] : diffDocs(base, doc),
-		steps: base === undefined ? 0 : steps,
+		changes: diffDocs(baseDoc(row), doc),
+		steps,
 	};
 }
 

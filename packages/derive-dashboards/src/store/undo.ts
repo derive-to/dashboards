@@ -25,7 +25,7 @@ export function undo(
 		expectRevision(row, a.expectedRevision);
 		const base = baseDoc(row);
 		const kept = await keptCommands(tx, row["id"]);
-		if (base === undefined || kept.length === 0)
+		if (kept.length === 0)
 			throw new HttpError(409, "NOTHING_TO_UNDO", "The draft has no edits left to undo.");
 		const last = Math.max(...kept.map((k) => k.revision));
 		const remaining = kept.filter((k) => k.revision !== last);

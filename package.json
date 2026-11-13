@@ -27,7 +27,7 @@
 		"smoke:workers": "esbuild packages/core/dist/index.mjs packages/core/dist/oracle/index.mjs packages/core/dist/schema/index.mjs packages/core/dist/engine/index.mjs --bundle --platform=neutral --conditions=workerd,worker,browser --format=esm --outdir=.cache/workers --log-level=warning",
 		"release": "changeset",
 		"version-packages": "changeset version && pnpm schema:baseline",
-		"schema:baseline": "node scripts/schema-baseline.ts"
+		"schema:baseline": "node scripts/schema-baseline.ts && biome format --write packages/core/test/fixtures/schema-baseline.json"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.5.15",

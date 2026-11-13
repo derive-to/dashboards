@@ -51,13 +51,7 @@ async function madeBefore(
 			{ field: "archived_at", op: "isNull" },
 		],
 	});
-	// A row made before digests were kept has none; its title is all there is to compare.
-	const digest = made?.["request_digest"];
-	const same =
-		typeof digest === "string"
-			? digest === (await docDigest(a.target.create))
-			: made?.["title"] === a.target.create.meta.title;
-	if (made !== null && !same)
+	if (made !== null && made["request_digest"] !== (await docDigest(a.target.create)))
 		throw new HttpError(
 			409,
 			"REQUEST_REUSED",

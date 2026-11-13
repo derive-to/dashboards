@@ -41,6 +41,10 @@
 					"type": "string",
 					"nullable": true
 				},
+				"request_digest": {
+					"type": "string",
+					"nullable": true
+				},
 				"archived_at": {
 					"type": "timestamp",
 					"nullable": true
@@ -161,6 +165,13 @@
 					"type": "json"
 				},
 				"closed_by": {
+					"type": "string",
+					"nullable": true
+				},
+				"base_spec": {
+					"type": "json"
+				},
+				"for_id": {
 					"type": "string",
 					"nullable": true
 				},

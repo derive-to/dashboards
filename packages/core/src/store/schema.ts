@@ -106,7 +106,7 @@ export const TABLES = {
 			/** The publish that closed it without changes, so a retry of that publish is answered. */
 			closed_by: optionalText,
 			/** The document it started from; the draft is this with its commands applied, so Undo replays them. */
-			base_spec: { type: "json", nullable: true },
+			base_spec: json,
 			/** An agent's draft: the person it acts for. An agent keeps one draft per person. */
 			for_id: optionalText,
 			updated_at: at,
