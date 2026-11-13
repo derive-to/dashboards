@@ -2,11 +2,9 @@ import {
 	type CommandBody,
 	commandWidget,
 	type DashAdapter,
-	type Draft,
 	type Recorded,
-	type Row,
 } from "@derive-dashboards/core";
-import { draftOf, now } from "./rows";
+import { now } from "./rows";
 
 /** A draft's commands as it keeps them: each with the edit (revision) it came in. */
 
@@ -27,11 +25,6 @@ export async function keptCommands(tx: DashAdapter, draftId: unknown): Promise<K
 		revision: Number(r["revision"]),
 		digest: String(r["digest"]),
 	}));
-}
-
-/** A draft row as the client reads it; the row carries its undo steps. */
-export function loadDraft(row: Row): Draft {
-	return draftOf(row);
 }
 
 /** A draft's commands as rows, numbered from `first`; written in one statement where the store can. */

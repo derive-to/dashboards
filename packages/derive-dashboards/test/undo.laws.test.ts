@@ -1,6 +1,6 @@
-import { canonical } from "@derive-dashboards/core";
+import { type CommandBody, canonical, commandWidget } from "@derive-dashboards/core";
 import { beforeAll, describe, expect, it } from "vitest";
-import { add, ask, published, ready } from "./draft-fixture";
+import { adapter, add, ask, published, ready } from "./draft-fixture";
 
 beforeAll(() => ready);
 
@@ -42,6 +42,34 @@ const SEQUENCES = EDITS.flatMap((a, i) =>
 const fresh = (edit: readonly Edit[], k: string) =>
 	edit.map((c) => ({ ...c, commandId: `${c.commandId}-${k}` }));
 
+/**
+ * Whether the open draft's row sums up its stored commands: its undo steps are their edits,
+ * the widgets it names are theirs, and its next sequence number is past every one of them.
+ * An edit reads only the row, so a summary that drifted would show wrong steps and marks.
+ */
+async function summaryHolds(id: string): Promise<boolean> {
+	const row = await adapter.findOne({
+		table: "dd_dashboard_draft",
+		where: [
+			{ field: "dashboard_id", value: id },
+			{ field: "state", value: "open" },
+		],
+	});
+	if (row === null) return true;
+	const commands = await adapter.findMany({
+		table: "dd_dashboard_draft_command",
+		where: [{ field: "draft_id", value: row["id"] }],
+	});
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- bodies were checked when applied
+	const named = commands.flatMap((c) => commandWidget(c["body"] as CommandBody) ?? []);
+	const seqs = commands.map((c) => Number(c["seq"]));
+	return (
+		Number(row["steps"]) === new Set(commands.map((c) => c["revision"])).size &&
+		canonical(row["named"]) === canonical([...new Set(named)].toSorted()) &&
+		Number(row["next_seq"]) > Math.max(-1, ...seqs)
+	);
+}
+
 /** Applies a sequence to the draft and keeps each document it passes through; a refused edit is skipped. */
 async function applyAll(id: string, sequence: (typeof SEQUENCES)[number]) {
 	const start = (await ask("/dashboards/draft/start", "admin", { dashboardId: id })).body;
@@ -59,6 +87,8 @@ async function applyAll(id: string, sequence: (typeof SEQUENCES)[number]) {
 			docs.push(draft.doc);
 			revision = draft.revision;
 		}
+		// oxlint-disable-next-line no-await-in-loop -- the row is read after each edit
+		if (!(await summaryHolds(id))) drifted.push(`after ${k}`);
 	}
 	return { docs, revision };
 }
@@ -77,10 +107,15 @@ async function undoAll(id: string, applied: Awaited<ReturnType<typeof applyAll>>
 		// Compared as canonical JSON: the store keeps documents as jsonb, which orders keys its own way.
 		if (canonical(back.body.draft?.doc ?? null) !== canonical(applied.docs[at] ?? null))
 			failures.push(`${name} at ${String(at)}`);
+		// oxlint-disable-next-line no-await-in-loop -- and after each undo
+		if (!(await summaryHolds(id))) failures.push(`${name}: summary at ${String(at)}`);
 	}
 	await ask("/dashboards/draft/discard", "admin", { dashboardId: id, expectedRevision: revision });
 	return failures;
 }
+
+/** Every edit after which the draft row's summary did not match its commands. */
+const drifted: string[] = [];
 
 describe("undo", () => {
 	it("steps back through any sequence of edits to exactly each earlier document", async () => {
@@ -93,5 +128,6 @@ describe("undo", () => {
 			failures.push(...(await undoAll(id, applied, sequence.map((s) => s.k).join(","))));
 		}
 		expect(failures).toEqual([]);
+		expect(drifted).toEqual([]);
 	}, 120_000);
 });

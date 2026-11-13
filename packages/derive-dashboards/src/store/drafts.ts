@@ -8,7 +8,6 @@ import type {
 	Tenant,
 } from "@derive-dashboards/core";
 import { HttpError } from "../http";
-import { loadDraft } from "./commands";
 import {
 	dashboardRow,
 	docDigest,
@@ -92,7 +91,7 @@ export function startDraft(
 		const { row, base } = await targetRow(tx, a);
 		const id = String(row["id"]);
 		const existing = await draftRow(tx, id, a.author);
-		if (existing?.["state"] === "open") return loadDraft(existing);
+		if (existing?.["state"] === "open") return draftOf(existing);
 		const head = await headDoc(tx, row);
 		const doc = head.doc ?? base;
 		if (doc === undefined)
