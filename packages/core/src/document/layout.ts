@@ -66,16 +66,46 @@ export function compact(layout: readonly LayoutItem[]): LayoutItem[] {
 	return layout.map((item) => ({ ...item, y: item.y - emptyAbove(item.y) }));
 }
 
+const shared = (a: LayoutItem, b: LayoutItem) =>
+	Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) *
+	Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+
+/**
+ * A move (same size) dropped onto other items, as a swap: it takes the place of the item it
+ * covers most, and that item takes the place it came from. None when it is not a move, covers
+ * nothing, or the two would not both fit without touching anything else.
+ */
+function swapped(layout: readonly LayoutItem[], at: LayoutItem): LayoutItem[] | undefined {
+	const from = layout.find((i) => i.widget === at.widget);
+	if (from === undefined || from.w !== at.w || from.h !== at.h) return undefined;
+	const others = layout.filter((i) => i.widget !== at.widget);
+	const target = others
+		.filter((i) => overlaps(i, at))
+		.toSorted((a, b) => shared(b, at) - shared(a, at))[0];
+	if (target === undefined) return undefined;
+	const mine = fitted({ ...at, x: target.x, y: target.y });
+	const theirs = fitted({ ...target, x: from.x, y: from.y });
+	const rest = others.filter((i) => i.widget !== target.widget);
+	if (overlaps(mine, theirs) || rest.some((i) => overlaps(i, mine) || overlaps(i, theirs)))
+		return undefined;
+	return layout.map((i) =>
+		i.widget === at.widget ? mine : i.widget === target.widget ? theirs : i,
+	);
+}
+
 /**
  * A tab's layout with one item put at a place and size, the way a grid editor drags: it is
- * fitted inside the grid and takes the place it was dropped on. An item it lands on that
- * starts above it moves up to sit just above it, so dragging a tile down past another swaps
- * them; anything else it lands on moves down. Then the rows left empty close up. Nothing it
- * does not land on moves sideways or changes rows with its neighbours.
+ * fitted inside the grid. A move dropped onto other tiles swaps places with the one it covers
+ * most, when both fit, and nothing else moves. Otherwise it takes the place it was dropped on:
+ * an item it lands on that starts above it moves up to sit just above it, and anything else it
+ * lands on moves down. Then the rows left empty close up. Nothing it does not land on moves
+ * sideways or changes rows with its neighbours.
  * The reducer's `widget.move` and an editor's live preview of a drag both use it, so they agree.
  */
 export function placeItem(layout: readonly LayoutItem[], item: LayoutItem): LayoutItem[] {
 	const at = fitted(item);
+	const swap = swapped(layout, at);
+	if (swap !== undefined) return compact(swap);
 	const rest = layout
 		.filter((i) => i.widget !== item.widget)
 		.map((i) => (overlaps(i, at) && i.y < at.y ? { ...i, y: Math.max(0, at.y - i.h) } : i));

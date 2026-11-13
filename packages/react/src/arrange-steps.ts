@@ -10,6 +10,8 @@ export type Drag = {
 	step: { x: number; y: number };
 	/** The tile being dragged, which follows the pointer while the drop outline snaps. */
 	cell: HTMLElement | null;
+	/** Where the pointer last was, for a drop the browser ends without a pointer up. */
+	last: { clientX: number; clientY: number };
 };
 
 export const KEYS: Record<string, { dx: number; dy: number }> = {

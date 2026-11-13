@@ -40,28 +40,38 @@ function handlers(
 	show: (item?: LayoutItem, from?: LayoutItem) => void,
 ) {
 	const send = (wanted: LayoutItem) => commit(a.edit(), a.tab(), wanted, show);
+	// The drop is read from the pointer itself, never from a preview that may not be drawn yet.
+	const drop = (at?: { clientX: number; clientY: number }) => {
+		const d = drag.current;
+		drag.current = undefined;
+		if (d === undefined) return;
+		follow(d);
+		void send(dragged(d, at ?? d.last));
+	};
 	return (item: LayoutItem, mode: Mode) => ({
 		onPointerDown: (event: PointerEvent<HTMLElement>) => {
 			if (a.edit().busy || event.button !== 0) return;
 			event.currentTarget.setPointerCapture(event.pointerId);
 			const step = stepOf(a.grid());
 			const cell = event.currentTarget.closest<HTMLElement>(".dd-cell");
-			drag.current = { mode, x0: event.clientX, y0: event.clientY, start: item, step, cell };
+			const { clientX: x0, clientY: y0 } = event;
+			const last = { clientX: x0, clientY: y0 };
+			drag.current = { mode, x0, y0, start: item, step, cell, last };
 			show(item, mode === "move" ? item : undefined);
 		},
 		onPointerMove: (event: PointerEvent<HTMLElement>) => {
 			const d = drag.current;
 			if (d === undefined) return;
+			d.last = { clientX: event.clientX, clientY: event.clientY };
 			follow(d, event);
 			show(dragged(d, event), d.mode === "move" ? d.start : undefined);
 		},
-		// The drop is read from the pointer itself, never from a preview that may not be drawn yet.
 		onPointerUp: (event: PointerEvent<HTMLElement>) => {
-			const d = drag.current;
-			drag.current = undefined;
-			if (d === undefined) return;
-			follow(d);
-			void send(dragged(d, event));
+			drop(event);
+		},
+		// A browser that lets go of the pointer without a pointer up still drops the tile where it was.
+		onLostPointerCapture: () => {
+			drop();
 		},
 		onPointerCancel: () => {
 			if (drag.current !== undefined) follow(drag.current);

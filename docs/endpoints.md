@@ -43,7 +43,7 @@ string; a retry with the same id and body is acknowledged, not applied twice):
 | `widget.add` | `tab`, `id`, `widget`, `at: { x, y, w, h }` | Adds a widget; if the place is taken, it goes below. |
 | `widget.update` | `id`, `title?`, `kind?`, `display?` | Changes how a widget looks. |
 | `widget.setQuery` | `id`, `name`, `query` | Replaces one of a widget's queries. |
-| `widget.move` | `id`, `tab`, `at` | Moves or resizes a widget; what it lands on moves down, and rows left empty close up. No other tile changes rows. |
+| `widget.move` | `id`, `tab`, `at` | Moves or resizes a widget. A move dropped onto a tile swaps places with it when both fit; otherwise what it lands on moves down. Rows left empty close up; no other tile changes rows. |
 | `widget.remove` | `id` | Removes a widget from every tab; rows left empty close up, and a gap in a row stays until closed. |
 | `tab.add` | `id`, `title`, `at?` | Adds an empty tab at a position (the end by default). |
 | `tab.update` | `id`, `title` | Renames a tab. |

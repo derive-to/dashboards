@@ -68,6 +68,18 @@ describe("dragging a tile", () => {
 	});
 });
 
+describe("a drag the browser lets go of", () => {
+	it("drops the tile where the pointer last was", async () => {
+		const { applied } = await editing();
+		const grip = screen.getByRole("button", { name: "Move Revenue" });
+		fireEvent.pointerDown(grip, { button: 0, pointerId: 1, clientX: 0, clientY: 0 });
+		fireEvent.pointerMove(grip, { pointerId: 1, clientX: 110, clientY: 0 });
+		fireEvent.lostPointerCapture(grip, { pointerId: 1 });
+		await expect.poll(() => applied.length).toBe(1);
+		expect(applied[0]).toMatchObject([{ id: "revenue", at: { x: 1, y: 2 } }]);
+	});
+});
+
 describe("a moved or resized tile", () => {
 	it("says Moved, Resized, or Moved and resized, on the tile and when undone", async () => {
 		await editing();
