@@ -6,3 +6,6 @@ dist
 coverage
 .cache
 .generated
+
+# Agents' isolated copies of the repository.
+.claude/worktrees/

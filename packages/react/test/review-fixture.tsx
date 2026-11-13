@@ -29,6 +29,7 @@ export const draftOf = (revision: number, d: Doc, changes: Change[], steps: numb
 });
 export const preview = (over: Partial<Preview> = {}): Preview => ({
 	head: 0,
+	revision: 1,
 	base: 0,
 	doc: without,
 	changes: [removed],

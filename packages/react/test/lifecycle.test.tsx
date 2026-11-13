@@ -136,6 +136,7 @@ describe("a dashboard's life", () => {
 			previewDraft: () =>
 				Promise.resolve({
 					head: 1,
+					revision: 1,
 					base: 1,
 					doc,
 					changes: [{ kind: "meta", title: { from: "Acme", to: "Ops" } }],

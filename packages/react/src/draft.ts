@@ -34,6 +34,11 @@ function useLatest<T>(initial: T) {
 	return { value, set, current: () => ref.current };
 }
 
+/** A failure already shown elsewhere (the status line), so nothing more to do with it here. */
+const ignore = (): void => {
+	// Intentionally empty.
+};
+
 /**
  * Runs draft requests one after another, in the order they were asked for, and keeps the last
  * failure to show. An Undo pressed while a save is on its way runs after it, against the draft
@@ -52,14 +57,15 @@ function useRun(dashboardId: string, setDraft: (draft: DraftResponse) => void) {
 			return { ok: true };
 		} catch (failure) {
 			if (failure instanceof DashboardsError && failure.code === "DRAFT_CONFLICT")
-				setDraft(await client.startDraft(dashboardId));
+				await client.startDraft(dashboardId).then(setDraft, ignore);
 			setStatus({ busy: false, saved: false, error: failureText(failure, messages) });
 			return { ok: false, failure };
 		}
 	};
 	const attempt = (work: () => Promise<void>): Promise<Attempt> => {
 		const next = queue.current.then(() => perform(work));
-		queue.current = next;
+		// The queue goes on whatever one request does, so a later edit is never stranded.
+		queue.current = next.catch(ignore);
 		return next;
 	};
 	/** Resolves to whether the request worked. */
@@ -137,18 +143,19 @@ function useClose(
 	const { client } = useDashboards();
 	return {
 		/**
-		 * Publishes on top of `head`, the version the review showed. The request id names this
-		 * draft at this revision, so a retried publish makes one version.
+		 * Publishes exactly what a review showed: the draft at its revision, on top of its head.
+		 * The request id names this draft at that revision, so a retried publish makes one version.
 		 */
-		publish: (head: number) =>
+		publish: (reviewed: { head: number; revision: number }) =>
 			work.attempt(async () => {
 				const now = draft.current();
 				if (now === undefined) return;
+				// The revision the review showed: an edit made after it refuses the publish, so it is reviewed too.
 				const published = await client.publishDraft({
 					dashboardId,
-					expectedRevision: now.revision,
-					requestId: `${now.authorId}:${String(now.generation)}:${String(now.revision)}`,
-					head,
+					expectedRevision: reviewed.revision,
+					requestId: `${now.authorId}:${String(now.generation)}:${String(reviewed.revision)}`,
+					head: reviewed.head,
 				});
 				work.close({ published, removed: false, changes: now.changes.length });
 			}),

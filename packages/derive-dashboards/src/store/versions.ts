@@ -63,7 +63,7 @@ export function restore(
 ): Promise<Published> {
 	return inTransaction(db, async (tx) => {
 		const row = await existing(tx, a.tenant, a.id);
-		const done = await earlier(tx, row["id"], a.requestId);
+		const done = await earlier(tx, row["id"], a.requestId, a.author);
 		if (done !== null) return { dashboardId: a.id, version: Number(done["n"]) };
 		const old = await tx.findOne({
 			table: "dd_dashboard_version",

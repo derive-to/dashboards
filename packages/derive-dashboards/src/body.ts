@@ -1,5 +1,11 @@
 import type { Command } from "@derive-dashboards/core";
-import { commandSchema, picksSchema, wireQuerySchema } from "@derive-dashboards/core/schema";
+import {
+	commandSchema,
+	type JsonSchema,
+	jsonSchema,
+	picksSchema,
+	wireQuerySchema,
+} from "@derive-dashboards/core/schema";
 import { z } from "zod";
 import { HttpError } from "./http";
 
@@ -101,6 +107,37 @@ export const bodies = {
 	}),
 	discardDraft: z.strictObject({ dashboardId: id, expectedRevision: z.int().min(0) }),
 };
+
+/** The endpoints an agent calls, by path, and the body each takes. */
+const BODIES_BY_PATH = {
+	"/dashboards/get": bodies.dashboard,
+	"/dashboards/tile": bodies.tile,
+	"/dashboards/tiles": bodies.tiles,
+	"/dashboards/records": bodies.records,
+	"/dashboards/new": bodies.newDashboard,
+	"/dashboards/draft/start": bodies.dashboard,
+	"/dashboards/draft/apply": bodies.applyDraft,
+	"/dashboards/draft/undo": bodies.undo,
+	"/dashboards/draft/preview": bodies.dashboard,
+	"/dashboards/draft/rebase": bodies.rebase,
+	"/dashboards/draft/publish": bodies.publishDraft,
+	"/dashboards/draft/discard": bodies.discardDraft,
+	"/dashboards/versions": bodies.versions,
+	"/dashboards/version": bodies.version,
+	"/dashboards/restore": bodies.restore,
+	"/query/run": bodies.query,
+	"/meta/values": bodies.memberValues,
+} as const;
+
+/** Each endpoint's body as JSON Schema, from the same schemas the endpoints check with. */
+export function bodySchemas(): Record<string, JsonSchema> {
+	return Object.fromEntries(
+		Object.entries(BODIES_BY_PATH).map(([path, schema]): [string, JsonSchema] => [
+			path,
+			jsonSchema(schema),
+		]),
+	);
+}
 
 /** Each problem with a body, as one line a person can act on: where it is, and what is wrong. */
 function described(error: z.ZodError): string {

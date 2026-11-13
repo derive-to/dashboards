@@ -1,6 +1,7 @@
 import { createDashEndpoint } from "@derive-dashboards/core";
 import { bodies, parseWith } from "../body";
 import { checkDocument, versionDoc } from "../checks";
+import { servedAs } from "../dashboard-id";
 import { editorOf, storedId, storeFor } from "../editing";
 import type { Runtime } from "../execute";
 import { HttpError } from "../http";
@@ -31,7 +32,7 @@ function restoreEndpoint(rt: Runtime) {
 			const old = await store.getVersion({ tenant: editor.tenant, id, version: body.version });
 			if (old === null)
 				throw new HttpError(404, "NOT_FOUND", `There is no version ${body.version} to restore.`);
-			const current = await store.get({ tenant: editor.tenant, idOrKey: id });
+			const current = await store.get({ tenant: editor.tenant, ref: { id } });
 			const resource = await dashboardResource(rt.options, request, user, body.dashboardId);
 			await checkDocument(rt, user.viewer, resource, {
 				restored: old.doc,
@@ -45,7 +46,7 @@ function restoreEndpoint(rt: Runtime) {
 				expectedHead: current?.currentVersion ?? 0,
 			});
 			await rt.cache?.invalidate(editor.tenant);
-			return published;
+			return servedAs(published, body.dashboardId);
 		},
 	});
 }

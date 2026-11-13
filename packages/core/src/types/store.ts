@@ -119,6 +119,8 @@ export type VersionEntry = {
 export type Preview = {
 	/** The current version the preview is on top of; a publish sends it back as `head`. */
 	head: number;
+	/** The draft's revision it shows; a publish sends it as `expectedRevision`, so an edit made after the review is never published unseen. */
+	revision: number;
 	/** The version the draft started from. */
 	base: number;
 	/** The document a publish makes; a change that no longer applies is left out. */
@@ -146,7 +148,8 @@ type ByAuthor = Ref & { author: Author };
 
 /** What the runtime reads: a tenant's dashboards and their versions. */
 export interface DashboardReader {
-	get(a: { tenant: Tenant; idOrKey: string }): Promise<DashboardHead | null>;
+	/** A dashboard by its stored id, or a built-in's copy by its key. */
+	get(a: { tenant: Tenant; ref: { id: string } | { key: string } }): Promise<DashboardHead | null>;
 	list(a: {
 		tenant: Tenant;
 		cursor?: string;

@@ -46,6 +46,7 @@ Returned by `validateModel` and thrown by `defineModel`.
 | `RATIO_MERGE` | A ratio has a merge other than "none". |
 | `RATIO_OF_RATIO` | A ratio's operand is itself a ratio. |
 | `RATIO_OPERAND_UNKNOWN` | A ratio names a measure that does not exist. |
+| `RECORD_COLUMN_SENSITIVE` | A records column is a sensitive or hidden dimension; the rows are shown to every viewer of the tile. |
 | `RECORD_COLUMN_UNKNOWN` | A record column names a dimension that does not exist. |
 | `REF_JOIN_TO_MANY` | A dimension reference goes through a join to many rows. |
 | `REF_JOIN_UNKNOWN` | A dimension reference names a join that does not exist. |

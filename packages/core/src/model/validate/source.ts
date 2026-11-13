@@ -133,8 +133,22 @@ function recordIssues(source: SourceDef, path: Path): Issue[] {
 			at,
 			`There is no dimension named "${column}".`,
 		);
+	// The rows behind a tile are shown to everyone who sees the tile, so a records column is
+	// never one the model keeps from some viewers.
+	const shown = (column: string, at: Path) => {
+		const def = source.dimensions?.[column];
+		return when(
+			def?.sensitive === true || def?.hidden === true,
+			"RECORD_COLUMN_SENSITIVE",
+			at,
+			`"${column}" is ${def?.sensitive === true ? "sensitive" : "hidden"}, so it cannot be a records column: the rows are shown to everyone who sees the tile.`,
+		);
+	};
 	return [
-		...records.columns.flatMap((column, i) => unknown(column, [...path, "columns", i])),
+		...records.columns.flatMap((column, i) => [
+			...unknown(column, [...path, "columns", i]),
+			...shown(column, [...path, "columns", i]),
+		]),
 		...records.order.flatMap(([column], i) => unknown(column, [...path, "order", i])),
 	];
 }

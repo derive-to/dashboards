@@ -128,6 +128,8 @@ export type CoreContract = {
 			command: Record<string, unknown>;
 			query: Record<string, unknown>;
 			picks: Record<string, unknown>;
+			/** Each endpoint's body, by path, so an agent makes one tool per endpoint. */
+			bodies: Record<string, Record<string, unknown>>;
 		};
 	};
 	"/meta/values": {
@@ -203,4 +205,4 @@ export type CoreContract = {
  * than reading a shape it does not know. A test recomputes it from the answer schemas, so a
  * change to an answer fails until this is updated.
  */
-export const CONTRACT_VERSION = "5e96e4747b874c98";
+export const CONTRACT_VERSION = "1ff3e3cb4ed420c1";

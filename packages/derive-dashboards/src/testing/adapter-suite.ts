@@ -152,13 +152,13 @@ function readerCases(get: Get): void {
 	it("reads a tenant's dashboards and versions, and never another tenant's", async () => {
 		await seedDashboard(get(), "g1", GLOBEX, { key: "ops" });
 		const reader = createReader(get());
-		expect(await reader.get({ tenant: ACME, idOrKey: "ops" })).toMatchObject({
+		expect(await reader.get({ tenant: ACME, ref: { key: "ops" } })).toMatchObject({
 			id: "d1",
 			title: "Ops",
 			currentVersion: 1,
 		});
-		expect(await reader.get({ tenant: GLOBEX, idOrKey: "d1" })).toBeNull();
-		expect(await reader.get({ tenant: GLOBEX, idOrKey: "ops" })).toMatchObject({ id: "g1" });
+		expect(await reader.get({ tenant: GLOBEX, ref: { id: "d1" } })).toBeNull();
+		expect(await reader.get({ tenant: GLOBEX, ref: { key: "ops" } })).toMatchObject({ id: "g1" });
 		const page = await reader.list({ tenant: ACME, limit: 1 });
 		expect(page.items.map((d) => d.id)).toEqual(["d1"]);
 		expect(page.next).toBe("1");

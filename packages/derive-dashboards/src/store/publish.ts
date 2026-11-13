@@ -47,12 +47,18 @@ async function publishedDoc(tx: DashAdapter, draft: Row, dashboard: Row, expecte
 }
 
 /** The version a retried publish already made, found by its request id. */
-export function earlier(tx: DashAdapter, dashboardId: unknown, requestId: string) {
+/**
+ * The version a retried publish or restore already made, by its author's request id: a request
+ * id is the author's own, so another author's same id is never taken for theirs.
+ */
+export function earlier(tx: DashAdapter, dashboardId: unknown, requestId: string, author: Author) {
 	return tx.findOne({
 		table: "dd_dashboard_version",
 		where: [
 			{ field: "dashboard_id", value: dashboardId },
 			{ field: "request_id", value: requestId },
+			{ field: "author_kind", value: author.kind ?? "user" },
+			{ field: "author_id", value: author.id },
 		],
 	});
 }
@@ -136,7 +142,7 @@ async function retried(
 	tx: DashAdapter,
 	a: { id: string; author: Author; requestId: string },
 ): Promise<number | null> {
-	const done = await earlier(tx, a.id, a.requestId);
+	const done = await earlier(tx, a.id, a.requestId, a.author);
 	if (done === null) return null;
 	const open = await draftRow(tx, a.id, a.author);
 	if (open?.["state"] === "open")

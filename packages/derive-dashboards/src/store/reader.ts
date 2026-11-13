@@ -71,11 +71,11 @@ class StoreReader implements DashboardReader {
 		return headOf(row, version?.["spec"]);
 	}
 
-	async get({ tenant, idOrKey }: { tenant: Tenant; idOrKey: string }) {
+	async get({ tenant, ref }: { tenant: Tenant; ref: { id: string } | { key: string } }) {
 		const live = await this.#live(tenant);
-		const find = (field: string) =>
-			this.#adapter.findOne({ table: "dd_dashboard", where: [...live, { field, value: idOrKey }] });
-		return this.#head((await find("id")) ?? (await find("key")), tenant);
+		const where = "id" in ref ? { field: "id", value: ref.id } : { field: "key", value: ref.key };
+		const row = await this.#adapter.findOne({ table: "dd_dashboard", where: [...live, where] });
+		return this.#head(row, tenant);
 	}
 
 	async list({ tenant, cursor, limit }: { tenant: Tenant; cursor?: string; limit: number }) {
@@ -99,7 +99,7 @@ class StoreReader implements DashboardReader {
 	}
 
 	async getVersion({ tenant, id, version }: { tenant: Tenant; id: string; version: number }) {
-		const owner = await this.get({ tenant, idOrKey: id });
+		const owner = await this.get({ tenant, ref: { id } });
 		const row = owner === null ? null : await this.#version(owner.id, version);
 		if (owner === null || row === null) return null;
 		const stored: StoredVersion = {

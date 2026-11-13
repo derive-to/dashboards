@@ -8,7 +8,7 @@ import {
 	type Viewer,
 } from "@derive-dashboards/core";
 import { toolSchemas } from "@derive-dashboards/core/schema";
-import { bodies, parseWith } from "../body";
+import { bodies, bodySchemas, parseWith } from "../body";
 import type { Runtime } from "../execute";
 import { nowOf, userOf } from "../request";
 import { viewMember } from "./access";
@@ -114,7 +114,7 @@ export function metaEndpoints(rt: Runtime) {
 			method: "GET",
 			access: { kind: "signed_in" },
 			parse: (input) => parseWith(bodies.list, input),
-			handler: () => toolSchemas(),
+			handler: () => ({ ...toolSchemas(), bodies: bodySchemas() }),
 		}),
 		memberValues: createDashEndpoint("/meta/values", {
 			method: "POST",

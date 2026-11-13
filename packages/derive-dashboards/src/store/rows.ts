@@ -20,9 +20,10 @@ export function documentOf(spec: unknown, where: string): Doc {
 	const loaded = loadDocument(spec);
 	if (!loaded.ok) {
 		const reason = loaded.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
+		// Not retryable: the same stored document fails the same way until someone repairs it.
 		throw new HttpError(
 			500,
-			"RETRYABLE",
+			"INTERNAL",
 			`The stored document of ${where} cannot be read: ${reason}`,
 		);
 	}

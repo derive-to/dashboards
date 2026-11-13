@@ -69,17 +69,27 @@ async function previewOf(tx: DashAdapter, row: Row, dashboard: Row): Promise<Pre
 	const doc = draftDoc(row);
 	const base = baseDoc(row);
 	const baseVersion = Number(row["base_version"]);
+	const revision = Number(row["revision"]);
 	const head = await headDoc(tx, dashboard);
 	if (head.version === baseVersion || head.doc === undefined) {
 		const current = head.doc ?? base ?? doc;
 		const changes = diffDocs(current, doc);
-		return { head: head.version, base: baseVersion, doc, changes, since: [], refused: [] };
+		return {
+			head: head.version,
+			revision,
+			base: baseVersion,
+			doc,
+			changes,
+			since: [],
+			refused: [],
+		};
 	}
 	const kept = await keptCommands(tx, row["id"]);
 	const merged = replay(head.doc, kept);
 	const by = await publisher(tx, dashboard["id"], head.version);
 	return {
 		head: head.version,
+		revision,
 		base: baseVersion,
 		doc: merged.doc,
 		changes: diffDocs(head.doc, merged.doc),

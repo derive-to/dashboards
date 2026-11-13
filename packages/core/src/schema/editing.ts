@@ -83,6 +83,7 @@ const versionEntry = z.looseObject({
 
 const preview = z.looseObject({
 	head: z.number(),
+	revision: z.number(),
 	base: z.number(),
 	doc: documentSchema,
 	changes,

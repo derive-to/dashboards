@@ -58,7 +58,7 @@ export function useReview(dashboardId: string, edit: DraftEditor) {
 	};
 	const publish = async () => {
 		if (preview === undefined) return;
-		const done = await edit.publish(preview.head);
+		const done = await edit.publish(preview);
 		const refusal = !done.ok && done.failure instanceof DashboardsError ? done.failure : null;
 		if (refusal?.code !== "HEAD_MOVED") return;
 		const fresh = await load();

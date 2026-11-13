@@ -25,7 +25,7 @@ describe("editing, step by step", () => {
 					undone: [{ type: "widget.remove", id: "open" }],
 				});
 			},
-			previewDraft: () => Promise.resolve(preview({ head: 2, base: 2 })),
+			previewDraft: () => Promise.resolve(preview({ head: 2, base: 2, revision: 3 })),
 			publishDraft: (request) => {
 				sent.push(request);
 				return Promise.resolve({ dashboardId: "default:acme", version: 3 });

@@ -58,7 +58,7 @@ describe("dashboards from the store", () => {
 		expect(
 			(await ask("/dashboards/get", "admin", { dashboardId: "default:tasks" })).body,
 		).toMatchObject({
-			id: "s1",
+			id: "default:tasks",
 			version: 2,
 			document: { meta: { title: "Our tasks" } },
 		});
@@ -104,8 +104,20 @@ describe("dashboards from the store", () => {
 		});
 	});
 
+	it("answers a built-in's copy only by its built-in id, so can is asked about what is served", async () => {
+		const asks = [
+			ask("/dashboards/get", "admin", { dashboardId: "s1" }),
+			ask("/dashboards/get", "admin", { dashboardId: "tasks" }),
+			ask("/dashboards/tile", "admin", { dashboardId: "s1", widgetId: "byStatus" }),
+			ask("/dashboards/tile", "admin", { dashboardId: "tasks", widgetId: "byStatus" }),
+			ask("/dashboards/versions", "admin", { dashboardId: "s1" }),
+			ask("/dashboards/draft/start", "admin", { dashboardId: "s1" }),
+		];
+		expect((await Promise.all(asks)).map((r) => r.status)).toEqual([404, 404, 404, 404, 404, 404]);
+	});
+
 	it("runs a stored dashboard's tiles at its pinned version, for its own tenant only", async () => {
-		const tile = { dashboardId: "s1", widgetId: "byStatus" };
+		const tile = { dashboardId: "default:tasks", widgetId: "byStatus" };
 		expect((await ask("/dashboards/tile", "admin", { ...tile, version: 1 })).status).toBe(409);
 		expect((await ask("/dashboards/tile", "admin", { ...tile, version: 2 })).status).toBe(200);
 		expect((await ask("/dashboards/get", "other", { dashboardId: "s1" })).status).toBe(404);
@@ -157,9 +169,9 @@ describe("dashboards from the store", () => {
 			handler: deriveDashboards(options).handler,
 		});
 		expect(response.status).toBe(500);
-		expect(response.body).toMatchObject({
-			error: { code: "INTERNAL", message: expect.stringContaining("Something went wrong") },
-		});
+		expect(response.body).toMatchObject({ error: { code: "INTERNAL" } });
+		// The message is words to read, never an object turned into "[object Object]".
+		expect(JSON.stringify(response.body)).toContain("Something went wrong");
 		expect(onError.mock.calls[0]?.[0]).toEqual(new Error("a host bug"));
 	});
 });

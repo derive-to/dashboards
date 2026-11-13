@@ -154,7 +154,7 @@ export async function versionDoc(
 			"NOT_FOUND",
 			`There is no version ${String(ref.version)} of "${ref.dashboardId}".`,
 		);
-	const current = await store.get({ tenant, idOrKey: id });
+	const current = await store.get({ tenant, ref: { id } });
 	const lockDiffers = current !== null && lockChanged(current.doc, old.doc);
 	if (lockDiffers && !(await rt.options.access.can(user.viewer, "manage", resource)))
 		throw new HttpError(

@@ -7,6 +7,7 @@ import {
 	principalTenant,
 	type Viewer,
 } from "@derive-dashboards/core";
+import { expectServedAs, parseDashboardId } from "./dashboard-id";
 import { adapterFor } from "./dashboards";
 import type { Runtime } from "./execute";
 import { HttpError } from "./http";
@@ -16,7 +17,6 @@ import { createStore } from "./store/writer";
 
 /** What the draft endpoints share: the store, how a client's id maps to a row, and who edits. */
 
-const DEFAULT = "default:";
 type User = Principal & { viewer: Viewer };
 
 /** The store for this request; editing without one is refused with what to configure. */
@@ -31,10 +31,22 @@ export function storeFor(rt: Runtime, request: Request): DashboardStore {
 	return createStore(adapter);
 }
 
-/** What a draft of `id` starts from: a built-in by its key, or a stored dashboard. */
-export function targetOf(rt: Runtime, id: string): DraftTarget {
-	if (!id.startsWith(DEFAULT)) return { id };
-	const key = id.slice(DEFAULT.length);
+/**
+ * What a draft of `id` starts from: a built-in by its key, or a stored dashboard by the one id
+ * it answers to (a built-in's copy is reached only by its built-in id).
+ */
+export async function targetOf(
+	rt: Runtime,
+	request: Request,
+	user: User,
+	id: string,
+): Promise<DraftTarget> {
+	const ref = parseDashboardId(id);
+	if ("id" in ref) {
+		await storedId(rt, request, user, id);
+		return ref;
+	}
+	const { key } = ref;
 	const code = (rt.options.dashboards ?? []).find((d) => d.key === key);
 	if (code === undefined) throw new HttpError(404, "NOT_FOUND", `There is no dashboard "${id}".`);
 	return { builtIn: key, doc: code.document };
@@ -62,15 +74,17 @@ export async function rowId(rt: Runtime, request: Request, user: User, id: strin
 	return stored;
 }
 
-/** The stored row id behind a client's id, or null for a built-in nobody has customized. */
+/**
+ * The stored row id behind a client's id, or null for a built-in nobody has customized. A
+ * built-in's copy named by its stored id is refused: it answers only to its built-in id.
+ */
 export async function storedId(rt: Runtime, request: Request, user: User, id: string) {
-	if (!id.startsWith(DEFAULT)) return id;
+	const ref = parseDashboardId(id);
 	const adapter = adapterFor(rt.options, request);
-	const tenant = principalTenant(user);
 	const row =
-		adapter === undefined
-			? null
-			: await dashboardRow(adapter, tenant, { key: id.slice(DEFAULT.length) });
+		adapter === undefined ? null : await dashboardRow(adapter, principalTenant(user), ref);
+	expectServedAs(row, ref, id);
+	if ("id" in ref) return id;
 	return row === null ? null : String(row["id"]);
 }
 
@@ -108,7 +122,7 @@ export function unpublishedFor(
 	id: string,
 ): Promise<Draft | null> {
 	const adapter = adapterFor(rt.options, request);
-	if (adapter === undefined || id.startsWith(DEFAULT)) return Promise.resolve(null);
+	if (adapter === undefined || "key" in parseDashboardId(id)) return Promise.resolve(null);
 	return createStore(adapter).getDraft({ ...editorOf(user), id });
 }
 

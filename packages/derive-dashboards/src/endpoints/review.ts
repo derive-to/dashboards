@@ -1,6 +1,7 @@
 import { createDashEndpoint } from "@derive-dashboards/core";
 import { bodies, parseWith } from "../body";
 import { checkWidgets } from "../checks";
+import { servedAs } from "../dashboard-id";
 import { editorOf, rowId, storeFor } from "../editing";
 import type { Runtime } from "../execute";
 import { dashboardResource } from "../owner";
@@ -17,11 +18,12 @@ function stepEndpoints(rt: Runtime) {
 			parse: (input) => parseWith(bodies.undo, input),
 			handler: async ({ body, principal, request }) => {
 				const user = userOf(principal);
-				return storeFor(rt, request).undo({
+				const back = await storeFor(rt, request).undo({
 					...editorOf(user),
 					id: await rowId(rt, request, user, body.dashboardId),
 					expectedRevision: body.expectedRevision,
 				});
+				return { ...back, draft: servedAs(back.draft, body.dashboardId) };
 			},
 		}),
 		previewDraft: createDashEndpoint("/dashboards/draft/preview", {
@@ -64,7 +66,7 @@ function rebaseEndpoint(rt: Runtime) {
 					});
 					await checkWidgets(rt, user.viewer, resource, widgets);
 				}
-				return store.rebase({
+				const rebased = await store.rebase({
 					...editorOf(user),
 					id,
 					expectedRevision: body.expectedRevision,
@@ -72,6 +74,7 @@ function rebaseEndpoint(rt: Runtime) {
 					drop: body.drop ?? [],
 					restore,
 				});
+				return servedAs(rebased, body.dashboardId);
 			},
 		}),
 	};

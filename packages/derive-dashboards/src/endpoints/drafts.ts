@@ -1,6 +1,7 @@
 import { createDashEndpoint, type Doc, emptyDoc } from "@derive-dashboards/core";
 import { bodies, parseWith } from "../body";
 import { checkCommands, checkDocument, versionDoc } from "../checks";
+import { servedAs } from "../dashboard-id";
 import { editorOf, rowId, storeFor, targetOf } from "../editing";
 import type { Runtime } from "../execute";
 import { HttpError } from "../http";
@@ -37,11 +38,14 @@ function startEndpoints(rt: Runtime) {
 			method: "POST",
 			access: editDashboard,
 			parse: (input) => parseWith(bodies.dashboard, input),
-			handler: ({ body, principal, request }) =>
-				storeFor(rt, request).startDraft({
-					...editorOf(userOf(principal)),
-					target: targetOf(rt, body.dashboardId),
-				}),
+			handler: async ({ body, principal, request }) => {
+				const user = userOf(principal);
+				const draft = await storeFor(rt, request).startDraft({
+					...editorOf(user),
+					target: await targetOf(rt, request, user, body.dashboardId),
+				});
+				return servedAs(draft, body.dashboardId);
+			},
 		}),
 		newDashboard: createDashEndpoint("/dashboards/new", {
 			method: "POST",
@@ -80,12 +84,13 @@ function applyEndpoint(rt: Runtime) {
 				);
 			const resource = await dashboardResource(rt.options, request, user, body.dashboardId);
 			await checkCommands(rt, user.viewer, resource, body.commands);
-			return storeFor(rt, request).applyDraft({
+			const applied = await storeFor(rt, request).applyDraft({
 				...editorOf(user),
 				id: await rowId(rt, request, user, body.dashboardId),
 				expectedRevision: body.expectedRevision,
 				commands: body.commands,
 			});
+			return { ...applied, draft: servedAs(applied.draft, body.dashboardId) };
 		},
 	});
 }
@@ -108,7 +113,7 @@ function closeEndpoints(rt: Runtime) {
 					head: body.head,
 				});
 				await rt.cache?.invalidate(editor.tenant);
-				return published;
+				return servedAs(published, body.dashboardId);
 			},
 		}),
 		discardDraft: createDashEndpoint("/dashboards/draft/discard", {

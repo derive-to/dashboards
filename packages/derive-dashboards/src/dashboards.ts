@@ -5,13 +5,13 @@ import {
 	type Principal,
 	principalTenant,
 } from "@derive-dashboards/core";
+import { builtInId, parseDashboardId } from "./dashboard-id";
 import { HttpError } from "./http";
 import { createReader } from "./store/reader";
 
 /** A dashboard as the runtime serves it: its id, the version pinned for this request, its document. */
 export type Loaded = { id: string; version: number; document: Doc };
 
-const DEFAULT = "default:";
 const LIST_LIMIT = 200;
 
 /** The store adapter for this request, when the host gave one. */
@@ -52,11 +52,11 @@ export async function listDashboards(
 	);
 	const defaults = (options.dashboards ?? [])
 		.filter((d) => !customized.has(d.key))
-		.map((d) => ({ id: `${DEFAULT}${d.key}`, title: d.document.meta.title, version: 0 }));
+		.map((d) => ({ id: builtInId(d.key), title: d.document.meta.title, version: 0 }));
 	return [
 		// A customized built-in keeps the id clients know it by.
 		...stored.map((d) => ({
-			id: d.defaultOf === undefined ? d.id : `${DEFAULT}${d.defaultOf}`,
+			id: d.defaultOf === undefined ? d.id : builtInId(d.defaultOf),
 			title: d.title,
 			version: d.currentVersion,
 			// A built-in's copy belongs to nobody, whoever first pressed Edit.
@@ -73,13 +73,15 @@ async function find(
 	id: string,
 ): Promise<Loaded> {
 	const adapter = adapterFor(options, request);
-	const key = id.startsWith(DEFAULT) ? id.slice(DEFAULT.length) : undefined;
+	const ref = parseDashboardId(id);
 	const stored =
 		adapter === undefined
 			? null
-			: await createReader(adapter).get({ tenant: principalTenant(principal), idOrKey: key ?? id });
-	if (stored !== null && (key === undefined || stored.defaultOf === key))
-		return { id: stored.id, version: stored.currentVersion, document: stored.doc };
+			: await createReader(adapter).get({ tenant: principalTenant(principal), ref });
+	// A built-in's copy answers only to its built-in id, never to its stored one.
+	if (stored !== null && ("key" in ref || stored.defaultOf === undefined))
+		return { id, version: stored.currentVersion, document: stored.doc };
+	const key = "key" in ref ? ref.key : undefined;
 	const code =
 		key === undefined ? undefined : (options.dashboards ?? []).find((d) => d.key === key);
 	if (code === undefined) throw new HttpError(404, "NOT_FOUND", `There is no dashboard "${id}".`);
