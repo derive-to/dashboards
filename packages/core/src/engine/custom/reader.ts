@@ -1,7 +1,7 @@
 import { decimalColumns } from "../../model/storage";
 import type { Level, Reader, Reads, Store } from "../reader";
 import type { Asking } from "./ask";
-import { levelOf, refuseNaN } from "./level";
+import { checkNaN, levelOf } from "./level";
 import { queryOf } from "./query";
 import { customRecords } from "./records";
 import type { CustomSource, ReadContext } from "./request";
@@ -14,7 +14,7 @@ function customReads(ask: Asking, ...[query, span]: Parameters<Store["reads"]>):
 	let checking: Promise<void> | undefined;
 	const level = async (l: Level) => {
 		if (decimals.length > 0) {
-			checking ??= refuseNaN(ask, q, decimals);
+			checking ??= checkNaN(ask, q, decimals);
 			await checking;
 		}
 		return levelOf(ask, q, l);

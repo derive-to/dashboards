@@ -1,10 +1,9 @@
-import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 import {
 	type ConformanceHost,
 	checkConformance,
 	type Mismatch,
 } from "@derive-dashboards/core/conformance";
+import { loadModule } from "./load";
 
 type Io = { cwd: string; out: (line: string) => void; err: (line: string) => void };
 
@@ -41,7 +40,11 @@ function describe(m: Mismatch): string[] {
  * case, compared with the oracle. 0 when every case matches, 1 when one does not.
  */
 export async function checkHost(io: Io, path: string): Promise<number> {
-	const module: unknown = await import(pathToFileURL(resolve(io.cwd, path)).href);
+	const module = await loadModule(
+		io.cwd,
+		path,
+		"Give a module that exports the custom source to check.",
+	);
 	const report = await checkConformance(hostOf(module, path));
 	for (const line of report.mismatches.slice(0, 20).flatMap((m) => describe(m))) io.err(line);
 	const more = report.mismatches.length - 20;

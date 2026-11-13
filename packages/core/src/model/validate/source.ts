@@ -25,17 +25,14 @@ export function sourceIssues(model: Model, name: string, source: SourceDef): Iss
 
 /** One SELECT, optionally behind WITH; a trailing semicolon is allowed, none inside. */
 const QUERY = /^\s*(?:select|with)\b[^;]*;?\s*$/iu;
+/** A placeholder: it would bind to one of the engine's own parameters. */
+const PLACEHOLDER = /\$\d/u;
 
-/** What a source reads: a table, or one query of the host's own; never both. */
+/** What a source reads: a table (its own name unless it says), or one query of the host's own; never both. */
 function readsIssues(source: SourceDef, path: Path): Issue[] {
 	const { table, sql } = source;
 	if (sql === undefined)
-		return when(
-			table === undefined || table === "",
-			"TABLE_MISSING",
-			[...path, "table"],
-			"A source needs a table or sql.",
-		);
+		return when(table === "", "TABLE_MISSING", [...path, "table"], "A table name is not empty.");
 	return [
 		...when(
 			table !== undefined,
@@ -54,6 +51,12 @@ function readsIssues(source: SourceDef, path: Path): Issue[] {
 			"SQL_NOT_A_QUERY",
 			[...path, "sql"],
 			"Give one SELECT (or WITH ... SELECT) statement, with no semicolon inside it.",
+		),
+		...when(
+			PLACEHOLDER.test(sql),
+			"SQL_NOT_A_QUERY",
+			[...path, "sql"],
+			"A source's sql takes no parameters ($1, $2, ...): it is the same for every request, and the tenant and viewer are applied on top of it.",
 		),
 	];
 }

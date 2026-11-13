@@ -60,6 +60,9 @@ catalogs:
     hono:
       specifier: 4.13.14
       version: 4.13.14
+    jiti:
+      specifier: 2.7.0
+      version: 2.7.0
     knip:
       specifier: ^6.45.1
       version: 6.45.1
@@ -213,6 +216,9 @@ importers:
       derive-dashboards:
         specifier: workspace:*
         version: link:../derive-dashboards
+      jiti:
+        specifier: 'catalog:'
+        version: 2.7.0
     devDependencies:
       '@electric-sql/pglite':
         specifier: 'catalog:'

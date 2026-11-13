@@ -1,13 +1,19 @@
-import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 import type { DashAdapter, IntrospectingConnection, Model } from "@derive-dashboards/core";
+import { loadModule } from "./load";
 
 /**
  * What the CLI reads from `derive-dashboards.config.ts`: the connection `init` and `check`
  * introspect, the store `create-tables` makes tables in, and the model `check` proves.
  */
 export type CliConfig = {
+	/** The database every source of the model reads, when there is one. */
 	connection?: IntrospectingConnection;
+	/**
+	 * Each connection by the id sources name in `in`, when the model reads more than one. A
+	 * custom source (one that cannot be introspected) is skipped by `check`; `check
+	 * --conformance` checks it.
+	 */
+	connections?: Readonly<Record<string, IntrospectingConnection | object>>;
 	database?: DashAdapter;
 	model?: Model;
 	/** Closes connections when a command is done. */
@@ -21,13 +27,16 @@ export function defineConfig(config: CliConfig): CliConfig {
 const isConfig = (value: unknown): value is CliConfig =>
 	typeof value === "object" && value !== null;
 
-/** Loads the config module (TypeScript runs on Node 22.18 and later); its default export is the config. */
+/** Loads the config module; its default export is the config. */
 export async function loadConfig(
 	cwd: string,
 	path = "derive-dashboards.config.ts",
 ): Promise<CliConfig> {
-	const url = pathToFileURL(resolve(cwd, path)).href;
-	const module: unknown = await import(url);
+	const module = await loadModule(
+		cwd,
+		path,
+		"Make one that default-exports defineConfig({ ... }); see docs/cli.md.",
+	);
 	const config = isConfig(module) && "default" in module ? module.default : undefined;
 	if (!isConfig(config)) throw new Error(`${path} must export its config as the default export.`);
 	return config;

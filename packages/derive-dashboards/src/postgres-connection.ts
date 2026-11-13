@@ -55,14 +55,18 @@ function timedOut(error: unknown): boolean {
 	);
 }
 
-/** Postgres could not read a value as its column's type: a malformed number, uuid or time. */
-const BAD_VALUE = new Set(["22P02", "22007", "22008", "22003"]);
+/**
+ * Postgres could not read a given value as its column's type: invalid text for a number or a
+ * uuid (22P02), or for a time (22007). The engine's own arithmetic raises neither.
+ */
+const BAD_VALUE = new Set(["22P02", "22007"]);
 
-function badValue(error: unknown): string | undefined {
-	if (typeof error !== "object" || error === null || !("code" in error)) return undefined;
-	if (typeof error.code !== "string" || !BAD_VALUE.has(error.code)) return undefined;
-	return "message" in error && typeof error.message === "string" ? error.message : error.code;
-}
+const badValue = (error: unknown): boolean =>
+	typeof error === "object" &&
+	error !== null &&
+	"code" in error &&
+	typeof error.code === "string" &&
+	BAD_VALUE.has(error.code);
 
 /** The engine reads columns by position; rows as objects mean `rowMode: "array"` was left out. */
 function arrayRows<R>(rows: readonly R[]): readonly R[] {
@@ -86,14 +90,15 @@ function sessionOf(run: RunSql, options: RunOptions): ReadSession {
 				return { rows: arrayRows(await bounded(run(sql.text, sql.params), options)) };
 			} catch (error) {
 				if (timedOut(error)) throw pastDeadline();
-				const bad = badValue(error);
-				// Fails closed with a reason, never as a server error: most often the viewer's
-				// tenant value does not fit the tenant column's type (an id "acme" on an integer column).
-				if (bad !== undefined)
+				// Fails closed with a reason, never as a server error: most often the viewer's tenant
+				// value does not fit the tenant column's type (an id "acme" on an integer column).
+				// Postgres's own message can echo stored values, so it goes to the host only.
+				if (badValue(error))
 					throw new HttpError(
 						400,
 						"QUERY_INVALID",
-						`A value does not fit its column's type in the database: ${bad}. Check the viewer's tenant values against the tenant columns, and the query's filter values.`,
+						"A value does not fit its column's type in the database. Check the viewer's tenant values against the tenant columns, and the query's filter values.",
+						{ cause: error },
 					);
 				throw error;
 			}

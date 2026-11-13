@@ -35,7 +35,9 @@ export function undo(
 			remaining.map((k) => k.body),
 		);
 		if (!outcome.ok)
-			throw new HttpError(409, "EDIT_REFUSED", outcome.issue.message, [outcome.issue]);
+			throw new HttpError(409, "EDIT_REFUSED", outcome.issue.message, {
+				issues: [outcome.issue],
+			});
 		const revision = Number(row["revision"]) + 1;
 		await advanceDraft(tx, row, { spec: outcome.doc, revision, updated_at: now() });
 		await tx.deleteMany({

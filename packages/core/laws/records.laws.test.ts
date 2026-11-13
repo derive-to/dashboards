@@ -3,7 +3,7 @@ import * as fc from "fast-check";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DERIVE_ROWS } from "../conformance/derive-rows";
 import { fixtureDatabase, session } from "../conformance/pglite";
-import { postgres, runRecords } from "../src/engine/index";
+import { postgres, readRecords, sqlReader } from "../src/engine/index";
 import type { WireQuery } from "../src/index";
 import { evaluate } from "../src/oracle/index";
 import { deriveModel } from "../test/fixtures/derive-model";
@@ -62,7 +62,7 @@ function oracleCounts(input: Input): Map<unknown, number> {
 
 /** The records' count per status, read from the status column. */
 async function recordCounts(input: Input): Promise<Map<unknown, number>> {
-	const page = await runRecords(input, ALL, session(db), postgres);
+	const page = await readRecords(input, ALL, sqlReader(session(db), postgres));
 	const at = page.columns.indexOf("job.status");
 	const counts = new Map<unknown, number>();
 	for (const row of page.rows) counts.set(row[at], (counts.get(row[at]) ?? 0) + 1);
@@ -75,7 +75,11 @@ async function paged(input: Input, size: number) {
 	let offset: number | undefined = 0;
 	while (offset !== undefined) {
 		// oxlint-disable-next-line no-await-in-loop -- each page starts where the last one ended
-		const page = await runRecords(input, { limit: size, offset }, session(db), postgres);
+		const page = await readRecords(
+			input,
+			{ limit: size, offset },
+			sqlReader(session(db), postgres),
+		);
 		rows.push(...page.rows);
 		offset = page.next;
 	}
@@ -106,7 +110,7 @@ describe("records", () => {
 						weekStart: 1,
 						fiscalYearStartMonth: 1,
 					});
-					const whole = await runRecords(input, ALL, session(db), postgres);
+					const whole = await readRecords(input, ALL, sqlReader(session(db), postgres));
 					expect(await paged(input, size)).toEqual(whole.rows);
 				},
 			),

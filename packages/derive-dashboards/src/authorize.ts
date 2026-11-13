@@ -31,7 +31,9 @@ function closureOf(options: DashOptions, query: WireQuery) {
 	const [first, ...rest] = closure.issues;
 	if (first !== undefined) {
 		const more = rest.length === 0 ? "" : ` (and ${rest.length} more)`;
-		throw new HttpError(400, "QUERY_INVALID", `${first.message}${more}`, closure.issues);
+		throw new HttpError(400, "QUERY_INVALID", `${first.message}${more}`, {
+			issues: closure.issues,
+		});
 	}
 	return closure;
 }

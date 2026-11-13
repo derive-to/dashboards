@@ -46,6 +46,18 @@ const KEY_RULES = {
 		"laws/levels.laws.test.ts",
 		"laws/segments.laws.test.ts",
 	],
+	"custom sources: every access term reaches the host bound; the reference source gives the oracle's answers":
+		[
+			"laws/custom.laws.test.ts",
+			"laws/custom-seam.laws.test.ts",
+			"laws/custom-records.laws.test.ts",
+			"conformance/custom.test.ts",
+			"test/conformance-kit.test.ts",
+		],
+	"sql sources: a source's own query answers as the rows it selects, under the same access": [
+		"laws/sql-source.laws.test.ts",
+		"laws/engine-tenant.laws.test.ts",
+	],
 	"input: untrusted queries are parsed": ["laws/schema.laws.test.ts"],
 	"compose: picks checked against controls, lock kept apart": ["test/compose-tile.test.ts"],
 	"handler: no tile, record or value crosses a tenant or policy": [

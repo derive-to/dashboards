@@ -134,7 +134,7 @@ describe("check", () => {
 
 	it("checks a source of its own sql by the columns its query gives, and names one it lacks", async () => {
 		const { model } = proposeModel(await source.introspect(), { org: "org_id" });
-		const { table: _table, ...team } = must(model.sources["team"]);
+		const { table: _table, schema: _schema, ...team } = must(model.sources["team"]);
 		const open = { ...team, sql: "SELECT id, org_id, name FROM team WHERE name <> ''" };
 		const ok = output();
 		const good = { ...model, sources: { ...model.sources, team: open } };
@@ -144,6 +144,19 @@ describe("check", () => {
 		const wrong = { ...model, sources: { ...model.sources, team: lacking } };
 		expect(await run(["check"], bad.io, { connection: source, model: wrong })).toBe(1);
 		expect(bad.err.join("\n")).toMatch(/SQL_NOT_RUNNABLE {2}sources\.team\.sql: .*name/u);
+	});
+
+	it("checks each connection's sources against it, and leaves a custom source to --conformance", async () => {
+		const { model } = proposeModel(await source.introspect(), { org: "org_id" });
+		// A source no other joins, read through a custom source of its own.
+		const people = { ...must(model.sources["person"]), in: "api" };
+		const split = { ...model, sources: { ...model.sources, people } };
+		const io = output();
+		const config = { model: split, connections: { main: source, api: { answer: () => [] } } };
+		expect(await run(["check"], io.io, config)).toBe(0);
+		expect(io.out.join("\n")).toMatch(
+			/people: read through a custom source; check it with --conformance/u,
+		);
 	});
 
 	it("refuses a join whose target columns are not a unique key", async () => {

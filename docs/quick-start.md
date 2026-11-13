@@ -92,24 +92,25 @@ named; a member the model lacks is refused when its tile runs, with the member n
 
 ## 4. Mount the handler
 
-`postgresConnection` works with any Postgres driver: give it a function that runs one statement
-and returns rows as arrays, and, for one snapshot per request, one that runs a transaction.
-That function is handed `begin`, which starts the transaction with its snapshot and timeout
-in one round trip; send it in place of your own BEGIN and set `sendsBegin: true` (the
-docstring of `postgresConnection` has the node-postgres version).
+With node-postgres, hand the library your `Pool`: `nodePostgres(pool)` gives the query
+connection and the store, set up the safe way (one snapshot per request on one pooled client,
+the request's timeout stopping a slow query in the database, every store write one
+transaction). It works the same behind PgBouncer in transaction mode. Another driver, or a
+wrapper of your own, plugs into `postgresConnection` and `postgresStore` directly ([the
+store](store.md) and the docstring of `postgresConnection` show how).
 
 ```ts
-import { deriveDashboards, postgresConnection } from "derive-dashboards";
+import { deriveDashboards, nodePostgres } from "derive-dashboards";
+import { Pool } from "pg";
+
+const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+const { connection, store } = nodePostgres(pool);
 
 export const dashboards = deriveDashboards({
 	model,
 	viewer: async (request) => sessionViewer(request), // null when signed out
 	access: { can: (viewer, verb, resource) => yourRules(viewer, verb, resource) },
-	connections: {
-		main: postgresConnection({
-			run: async (text, params) => (await pool.query({ text, values: [...params], rowMode: "array" })).rows,
-		}),
-	},
+	connections: { main: connection },
 	dashboards: [{ key: "overview", document: overview }], // defined in code, version 0
 	time: { timezone: "America/New_York" }, // a dashboard's own zone wins; UTC when neither says
 });
@@ -131,31 +132,9 @@ a tile by its grip and resize it by its corner (or use the arrow keys), and Hist
 the published versions with Restore. Pass `authorName` to the provider to show who made each.
 
 ```ts
-import { createTables, postgresStore } from "derive-dashboards";
-
-// The store's `run` returns rows as objects; the source's (above) returns them as arrays.
-const database = postgresStore({
-	run: async (text, params) => (await pool.query(text, [...params])).rows,
-	// One client for the whole transaction, so the store's writes commit or roll back together.
-	transaction: async (fn) => {
-		const client = await pool.connect();
-		try {
-			await client.query("BEGIN");
-			const out = await fn(async (text, params) => (await client.query(text, [...params])).rows);
-			await client.query("COMMIT");
-			return out;
-		} catch (error) {
-			await client.query("ROLLBACK");
-			throw error;
-		} finally {
-			client.release();
-		}
-	},
-});
-// No schema tool? `await createTables(database)` makes them itself.
-
-// Then give it to the server, beside the options above:
-export const dashboards = deriveDashboards({ /* model, viewer, access, connections, … */ database });
+// The store from `nodePostgres(pool)` above. No schema tool? `await createTables(store)`
+// makes its tables itself.
+export const dashboards = deriveDashboards({ /* model, viewer, access, connections, … */ database: store });
 ```
 
 The [CLI](cli.md) proposes a model from your tables (`derive-dashboards init --tenant

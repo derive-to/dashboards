@@ -61,25 +61,32 @@ function groupsOf(store: Store, rows: readonly Row[], request: GroupedRead): Gro
 	return [...groups.values()];
 }
 
-/** A cell as a number to rank by: counts and exact text by value. */
-function rankValue(cell: HostCell): Primitive {
-	if (cell === null || typeof cell !== "object")
-		return typeof cell === "bigint" ? Number(cell) : cell;
-	const scale = cell.v.split(".")[1]?.length ?? 0;
-	return Number(parseExact(cell.v, scale) ?? 0n) / 10 ** scale;
+/** The scale every exact value is ranked at: more digits than any declared measure keeps. */
+const RANK_SCALE = 30;
+
+/** A cell to rank by: a count or an exact value as whole units at one scale, never a float. */
+function rankValue(cell: HostCell): Primitive | bigint {
+	if (cell === null || typeof cell !== "object") return cell;
+	return parseExact(cell.v, RANK_SCALE) ?? null;
 }
 
 type Ranked = Group & { cells: HostCell[] };
 
+/** Two values to rank by: exact units as whole numbers, anything else as the oracle compares it. */
+function compared(x: Primitive | bigint, y: Primitive | bigint): number {
+	if (typeof x === "bigint" && typeof y === "bigint") return Number(x > y) - Number(x < y);
+	const plain = (v: Primitive | bigint) => (typeof v === "bigint" ? Number(v) : v);
+	return compareValues(plain(x), plain(y)) ?? 0;
+}
+
 /** Two values in a direction, nulls last either way. */
-function ordered(x: Primitive, y: Primitive, dir: "asc" | "desc"): number {
+function ordered(x: Primitive | bigint, y: Primitive | bigint, dir: "asc" | "desc"): number {
 	if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
-	const c = compareValues(x, y) ?? 0;
-	return dir === "asc" ? c : -c;
+	return dir === "asc" ? compared(x, y) : -compared(x, y);
 }
 
 /** What a group ranks by for one order entry: its key's part, or a measure's value. */
-const rankedBy = (g: Ranked, order: ReadOrder): Primitive =>
+const rankedBy = (g: Ranked, order: ReadOrder): Primitive | bigint =>
 	"dimension" in order.by
 		? (g.key[order.by.dimension] ?? null)
 		: rankValue(g.cells[order.by.measure] ?? null);
@@ -94,7 +101,7 @@ function restricted(store: Store, row: Row, request: GroupedRead): boolean {
 }
 
 /** The grouped read over every table's rows. */
-export function answerFrom(tables: Store["tables"], request: GroupedRead): HostCell[][] {
+function answerFrom(tables: Store["tables"], request: GroupedRead): HostCell[][] {
 	const store: Store = { tables, calendar: request.calendar };
 	const rows = (tables[request.source.table ?? request.source.name] ?? []).filter(
 		(row) => holds(store, row, request.where) && restricted(store, row, request),
@@ -113,7 +120,7 @@ export function answerFrom(tables: Store["tables"], request: GroupedRead): HostC
 }
 
 /** Records over every table's rows: ordered, then by key, then paged. */
-export function recordsFrom(tables: Store["tables"], request: RecordsRead): HostCell[][] {
+function recordsFrom(tables: Store["tables"], request: RecordsRead): HostCell[][] {
 	const store: Store = { tables, calendar: request.calendar };
 	const value = (row: Row, field: ReadField): Primitive => {
 		if (field.value.kind !== "time") return fieldValue(store, row, field);

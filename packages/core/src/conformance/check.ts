@@ -1,6 +1,5 @@
 import { customReader } from "../engine/custom/reader";
 import type { CustomSource, ReadContext } from "../engine/custom/request";
-import { readRecords } from "../engine/records";
 import { readQuery } from "../engine/segmented";
 import type { EngineInput } from "../engine/types";
 import { evaluate } from "../oracle/segmented";
@@ -8,6 +7,7 @@ import type { Moment } from "../time/temporal";
 import { canonical } from "../value/canonical";
 import { type KitCase, kitCases } from "./cases";
 import { DATASET } from "./dataset";
+import { pagingCase, recordsCase } from "./records-cases";
 
 /** What a host hands the kit: its custom source, and how to load the kit's dataset into its store. */
 export type ConformanceHost = {
@@ -36,7 +36,7 @@ export function rounded(value: unknown): unknown {
 }
 
 /** An answer, or what was thrown instead, as plain data to compare. */
-async function settled(run: () => unknown): Promise<unknown> {
+export async function settled(run: () => unknown): Promise<unknown> {
 	try {
 		return rounded(await run());
 	} catch (error) {
@@ -45,11 +45,11 @@ async function settled(run: () => unknown): Promise<unknown> {
 	}
 }
 
-const same = (a: unknown, b: unknown) => canonical(a) === canonical(b);
+export const same = (a: unknown, b: unknown) => canonical(a) === canonical(b);
 
-type Run = { now: Moment; context: ReadContext; source: CustomSource };
+export type Run = { now: Moment; context: ReadContext; source: CustomSource };
 
-const inputOf = (c: KitCase, now: Moment): EngineInput => ({
+export const inputOf = (c: KitCase, now: Moment): EngineInput => ({
 	model: DATASET.model,
 	query: c.query,
 	principal: c.principal,
@@ -70,30 +70,6 @@ async function answerCase(c: KitCase, run: Run): Promise<Mismatch | undefined> {
 	);
 	const { name, ...shape } = c;
 	return same(expected, got) ? undefined : { name, case: shape, expected, got };
-}
-
-/** The records behind a count by status: each status's records, counted, are the oracle's count. */
-async function recordsCase(c: KitCase, run: Run): Promise<Mismatch | undefined> {
-	const input = inputOf(c, run.now);
-	const expected = await settled(() =>
-		Object.fromEntries(
-			evaluate({ ...input, data: DATASET.rows }).rows.map((row) => [canonical(row[0]), row[1]]),
-		),
-	);
-	const got = await settled(async () => {
-		const page = await readRecords(
-			input,
-			{ limit: 1000, offset: 0 },
-			customReader(run.source, run.context),
-		);
-		const at = page.columns.indexOf(`${c.query.source}.status`);
-		const counts = new Map<string, number>();
-		for (const row of page.rows)
-			counts.set(canonical(row[at]), (counts.get(canonical(row[at])) ?? 0) + 1);
-		return Object.fromEntries([...counts].map(([k, n]) => [k, { t: "int", v: String(n) }]));
-	});
-	const { name, ...shape } = c;
-	return same(expected, got) ? undefined : { name: `records: ${name}`, case: shape, expected, got };
 }
 
 /**
@@ -127,7 +103,7 @@ export async function checkConformance(
 	}
 	for (const c of records) {
 		// oxlint-disable-next-line no-await-in-loop -- one case at a time
-		results.push(await recordsCase(c, run));
+		results.push(await recordsCase(c, run), await pagingCase(c, run));
 	}
 	const mismatches = results.filter((m) => m !== undefined);
 	return { cases: results.length, passed: results.length - mismatches.length, mismatches };

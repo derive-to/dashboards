@@ -39,19 +39,14 @@ const calendar = z.strictObject({
 	weekStart: z.union([z.literal(0), z.literal(1), z.literal(6)]),
 	fiscalYearStartMonth: z.number().int(),
 });
-/** A table and its schema, or the model's own sql for a source. */
-const relation = {
-	table: text.exactOptional(),
-	schema: text.exactOptional(),
-	sql: text.exactOptional(),
-};
-const join = z.strictObject({
-	name: text,
-	to: text,
-	...relation,
-	on: list(z.tuple([text, text]).readonly()),
-});
-const source = z.strictObject({ name: text, ...relation });
+/** A source's table and its schema, or else the model's own sql for it. */
+const relation = <S extends z.ZodRawShape>(shape: S) =>
+	z.union([
+		z.strictObject({ ...shape, table: text, schema: text.exactOptional() }),
+		z.strictObject({ ...shape, sql: text }),
+	]);
+const join = relation({ name: text, to: text, on: list(z.tuple([text, text]).readonly()) });
+const source = relation({ name: text });
 
 /* oxlint-disable unicorn/no-thenable -- the model's case branch names its result "then" */
 const expr: z.ZodType<ReadExpr> = z.lazy(() =>

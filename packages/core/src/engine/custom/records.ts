@@ -43,5 +43,9 @@ export async function customRecords(ask: Asking, records: RecordsAsk): Promise<C
 	};
 	checked(ask);
 	const rows = await read(request, ask.context);
+	if (rows.some((row) => row.length !== columns.length))
+		throw new TypeError(
+			`The custom source answered a records read of "${request.source.name}" with a row that does not have ${columns.length} cells, one per column asked for.`,
+		);
 	return rows.map((row) => columns.map((c, i) => cellOf(c, row[i])));
 }

@@ -106,7 +106,9 @@ export type ReadBucket = { time: ReadTime; grain: Grain };
  * own sql for it; one of the two. A host that runs its own data layer may ignore both and read
  * by the source's name.
  */
-export type ReadRelation = { table?: string; schema?: string; sql?: string };
+export type ReadRelation =
+	| { table: string; schema?: string; sql?: never }
+	| { sql: string; table?: never; schema?: never };
 
 /** The source a request reads: its name in the model, and its table or sql. */
 export type ReadSource = ReadRelation & { name: SourceName };

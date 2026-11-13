@@ -60,10 +60,7 @@ function literal(value: Primitive): string {
 }
 
 /** Postgres DDL and INSERTs that hold a model's rows: one table per source, columns typed. */
-export function datasetSql(
-	model: Model,
-	data: Readonly<Record<string, readonly DataRow[]>>,
-): string {
+function datasetSql(model: Model, data: Readonly<Record<string, readonly DataRow[]>>): string {
 	return Object.entries(model.sources)
 		.flatMap(([name, source]) => {
 			const rows = data[name] ?? [];

@@ -85,18 +85,31 @@ export type JoinDef = {
 	pick?: readonly (readonly [Column, "asc" | "desc"])[];
 };
 
-export type SourceDef = {
-	/** The table or view a source reads. Give this or `sql`. */
-	table?: string;
-	/**
-	 * The host's own query, in place of a table: one SELECT (or WITH ... SELECT), no
-	 * parameters. It is read as a subquery, and everything the source declares still applies
-	 * on top of it: its tenant, policy, where, locks, filters, joins and members. Its key is
-	 * taken as unproven, since a query holds no constraint.
-	 */
-	sql?: string;
-	/** The table's schema; not with `sql`, which names its own. */
-	schema?: string;
+/**
+ * What a source reads: a table or view (its own name when not given, with its schema), or the
+ * host's own query in place of one. Never both.
+ */
+type SourceRelation =
+	| {
+			/** The table or view a source reads; the source's name when not given. */
+			table?: string;
+			/** The table's schema. */
+			schema?: string;
+			sql?: never;
+	  }
+	| {
+			/**
+			 * The host's own query, in place of a table: one SELECT (or WITH ... SELECT), no
+			 * parameters. It is read as a subquery, and everything the source declares still
+			 * applies on top of it: its tenant, policy, where, locks, filters, joins and members.
+			 * Its key is taken as unproven, since a query holds no constraint.
+			 */
+			sql: string;
+			table?: never;
+			schema?: never;
+	  };
+
+export type SourceDef = SourceRelation & {
 	/** The key of the physical connection in `options.sources`. */
 	in: ConnectionId;
 	/** A unique key of this relation. */

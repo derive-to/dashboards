@@ -21,7 +21,7 @@ const KEPT = (row: Record<string, unknown>) => row["status"] !== "failed";
 
 /** The job source read through sql instead of its table: a plain SELECT, and one behind WITH. */
 function throughSql(sql: string): Model {
-	const { table: _table, ...job } = deriveModel.sources["job"] as SourceDef;
+	const { table: _table, schema: _schema, ...job } = deriveModel.sources["job"] as SourceDef;
 	return { ...deriveModel, sources: { ...deriveModel.sources, job: { ...job, sql } } };
 }
 const MODELS = [
@@ -97,12 +97,16 @@ describe("a source of the host's own sql", () => {
 
 	it("is refused when it is not one query, or comes with a table", () => {
 		const codes = (sql: string, extra: { table?: string } = {}) => {
-			const { table: _table, ...job } = deriveModel.sources["job"] as SourceDef;
-			const sources = { ...deriveModel.sources, job: { ...job, sql, ...extra } };
+			const { table: _table, schema: _schema, ...job } = deriveModel.sources["job"] as SourceDef;
+			// A source that gives both is what the types refuse; the check must refuse it too.
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- an invalid source on purpose
+			const both = { ...job, sql, ...extra } as SourceDef;
+			const sources = { ...deriveModel.sources, job: both };
 			return validateModel({ ...deriveModel, sources }).map((i) => i.code);
 		};
 		expect(codes("DELETE FROM job")).toContain("SQL_NOT_A_QUERY");
 		expect(codes("SELECT 1; DROP TABLE job")).toContain("SQL_NOT_A_QUERY");
+		expect(codes("SELECT * FROM job WHERE org_id = $1")).toContain("SQL_NOT_A_QUERY");
 		expect(codes("SELECT * FROM job", { table: "job" })).toContain("TABLE_AND_SQL");
 	});
 });

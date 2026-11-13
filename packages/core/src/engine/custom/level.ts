@@ -1,5 +1,5 @@
-import { EngineError } from "../../error/refusal";
 import { fold } from "../../value/casefold";
+import { refuseNaN } from "../nan";
 import type { Level, LevelRead } from "../reader";
 import type { Decoded } from "../shape";
 import { type Asking, checked } from "./ask";
@@ -82,7 +82,9 @@ export async function levelOf(ask: Asking, q: Query, level: Level): Promise<Leve
 	const rows = await ask.source.answer(request, ask.context);
 	const width = (shape.bucket ? 1 : 0) + shape.keys + request.measures.length;
 	if (rows.some((row) => row.length !== width))
-		throw new TypeError(`The custom source answered a row that does not have ${width} cells.`);
+		throw new TypeError(
+			`The custom source answered a read of "${request.source.name}" with a row that does not have ${width} cells: [bucket?, ...dimensions, ...measures].`,
+		);
 	if (!shape.bucket && shape.keys === 0) return { rows: onlyRow(q, level, request, rows) };
 	return { rows: rows.map((row) => decodeRow(q, shape, row)) };
 }
@@ -91,7 +93,7 @@ export async function levelOf(ask: Asking, q: Query, level: Level): Promise<Leve
  * Refuses when a decimal column the measures read holds NaN in any row the query reads,
  * whichever group it falls in: one read of those rows, counted, before the first level.
  */
-export async function refuseNaN(ask: Asking, q: Query, columns: readonly string[]): Promise<void> {
+export async function checkNaN(ask: Asking, q: Query, columns: readonly string[]): Promise<void> {
 	const nan = {
 		any: columns.map((column) => ({ column, op: "equals" as const, values: ["NaN"] })),
 	};
@@ -101,9 +103,5 @@ export async function refuseNaN(ask: Asking, q: Query, columns: readonly string[
 		{ ...base, dimensions: [], measures: [{ kind: "count", where: nan }] },
 		ask.context,
 	);
-	if (row !== undefined && intOf(row[0]) > 0n)
-		throw new EngineError(
-			"NUMERIC_STORAGE",
-			"A decimal column this query reads holds NaN, which is not an exact number.",
-		);
+	refuseNaN(row === undefined ? 0 : intOf(row[0]));
 }

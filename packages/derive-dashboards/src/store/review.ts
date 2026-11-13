@@ -89,6 +89,17 @@ async function previewOf(tx: DashAdapter, row: Row, dashboard: Row): Promise<Pre
 	};
 }
 
+/** Refuses to drop a change the draft does not have, so a typo is not silently ignored. */
+function refuseUnknownDrops(drop: readonly string[], kept: readonly Kept[]): void {
+	const unknown = drop.filter((id) => !kept.some((k) => k.commandId === id));
+	if (unknown.length > 0)
+		throw new HttpError(
+			400,
+			"EDIT_REFUSED",
+			`The draft has no change ${unknown.map((id) => `"${id}"`).join(", ")} to drop. The preview names each change by its commandId.`,
+		);
+}
+
 /** The draft's document, or what publishing it would make now; null without an open draft. */
 export function draftDocument(
 	db: DashAdapter,
@@ -177,13 +188,7 @@ export function rebase(
 				"EDIT_REFUSED",
 				"Nothing has been published yet, so there is nothing to move the draft onto.",
 			);
-		const unknown = a.drop.filter((id) => !kept.some((k) => k.commandId === id));
-		if (unknown.length > 0)
-			throw new HttpError(
-				400,
-				"EDIT_REFUSED",
-				`The draft has no change ${unknown.map((id) => `"${id}"`).join(", ")} to drop. The preview names each change by its commandId.`,
-			);
+		refuseUnknownDrops(a.drop, kept);
 		// Put-backs join the draft's first edit, so undoing every edit takes them away too.
 		const first = Math.min(Number(row["revision"]) + 1, ...kept.map((k) => k.revision));
 		const restored = await Promise.all(a.restore.map((w) => putBack(row, onto, w, first)));
@@ -193,7 +198,9 @@ export function rebase(
 			next.map((k) => k.body),
 		);
 		if (!outcome.ok)
-			throw new HttpError(409, "REPLAY_REFUSED", outcome.issue.message, [outcome.issue]);
+			throw new HttpError(409, "REPLAY_REFUSED", outcome.issue.message, {
+				issues: [outcome.issue],
+			});
 		const set = {
 			spec: outcome.doc,
 			base_spec: onto,

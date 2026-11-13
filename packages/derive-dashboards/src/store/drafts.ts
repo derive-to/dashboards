@@ -221,7 +221,9 @@ export function applyDraft(
 			fresh.map((c) => bodyOf(c)),
 		);
 		if (!outcome.ok)
-			throw new HttpError(400, "EDIT_REFUSED", outcome.issue.message, [outcome.issue]);
+			throw new HttpError(400, "EDIT_REFUSED", outcome.issue.message, {
+				issues: [outcome.issue],
+			});
 		const revision = current.revision + 1;
 		const at = now();
 		await advanceDraft(tx, row, { spec: outcome.doc, revision, updated_at: at });

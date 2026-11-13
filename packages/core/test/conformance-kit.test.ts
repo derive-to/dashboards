@@ -32,6 +32,13 @@ function schemaChecked(real: CustomSource, issues: unknown[]): CustomSource {
 	};
 }
 
+/** A source whose records read always starts at the first row, whatever the offset. */
+function withoutOffset(real: CustomSource): CustomSource {
+	const { records } = real;
+	if (records === undefined) throw new Error("The reference source reads records.");
+	return { ...real, records: (request, context) => records({ ...request, offset: 0 }, context) };
+}
+
 describe("the conformance kit", () => {
 	it("passes the reference source on every case, records included, after loading the dataset", async () => {
 		const loaded: unknown[] = [];
@@ -61,6 +68,14 @@ describe("the conformance kit", () => {
 		expect(names.some((n) => n.includes("an owner of o2"))).toBe(true);
 		expect(names.some((n) => n.includes("another owner of o1 (u2)"))).toBe(true);
 		expect(report.passed).toBeLessThan(report.cases);
+	}, 60_000);
+
+	it("reports a source whose records ignore the offset, page by page, and nothing else", async () => {
+		const noOffset = withoutOffset(memorySource(DATASET.tables));
+		const report = await checkConformance({ source: noOffset });
+		const names = report.mismatches.map((m) => m.name);
+		expect(names.length).toBeGreaterThan(0);
+		expect(names.every((n) => n.startsWith("records pages: "))).toBe(true);
 	}, 60_000);
 
 	it("sends only requests its published JSON Schemas accept", async () => {

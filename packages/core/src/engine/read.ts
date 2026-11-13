@@ -1,6 +1,6 @@
-import { EngineError } from "../error/refusal";
 import { assertPlan } from "./assert";
 import { withClause } from "./build";
+import { refuseNaN } from "./nan";
 import type { Level, LevelRead } from "./reader";
 import { decodeCells, decodeRow, type Layout } from "./shape";
 import { type Fragment, sql } from "./sql";
@@ -25,14 +25,7 @@ export const measureLayout = (p: Prepared): Layout["measures"] =>
  * Refuses when a decimal column the measures read holds NaN in any row the level aggregates,
  * whichever group it falls in: the count is a window over every group, before any LIMIT.
  */
-export function refuseNaN(count: unknown): void {
-	if (Number(count ?? 0) > 0) {
-		throw new EngineError(
-			"NUMERIC_STORAGE",
-			"A decimal column this query reads holds NaN, which is not an exact number.",
-		);
-	}
-}
+export { refuseNaN } from "./nan";
 
 function layoutOf(pass: SqlPass, level: Level): Layout {
 	const { p } = pass;

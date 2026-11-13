@@ -5,8 +5,19 @@ export class HttpError extends Error {
 	readonly status: number;
 	readonly code: RuntimeErrorCode;
 	readonly issues: readonly Issue[] | undefined;
-	constructor(status: number, code: HttpError["code"], message: string, issues?: readonly Issue[]) {
-		super(message);
+	/**
+	 * `issues`: what was wrong, item by item. `cause`: what only the host should see (a
+	 * database's own message, which can echo stored values); it goes to `onError`, never into
+	 * the answer.
+	 */
+	constructor(
+		status: number,
+		code: HttpError["code"],
+		message: string,
+		more: { issues?: readonly Issue[]; cause?: unknown } = {},
+	) {
+		const { issues, cause } = more;
+		super(message, cause === undefined ? undefined : { cause });
 		this.name = "HttpError";
 		this.status = status;
 		this.code = code;

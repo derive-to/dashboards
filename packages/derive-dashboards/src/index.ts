@@ -110,6 +110,7 @@ export function deriveDashboards<const O extends DashOptions>(
 
 export { type CustomSourceOptions, customSource } from "./custom-source";
 export { HttpError } from "./http";
+export { nodePostgres, type PgPool, type PgQueryable } from "./node-postgres";
 export {
 	type PostgresConnectionOptions,
 	postgresConnection,

@@ -6,6 +6,7 @@ export {
 	createDashboardsClient,
 	type DashboardsClient,
 	DashboardsError,
+	type DashboardsErrorCode,
 	type DashboardsServer,
 	type TypedCall,
 } from "./client";
@@ -37,3 +38,8 @@ export {
 export { type Moved, type Review, useReview } from "./review";
 export { ENGLISH_REVIEW, type ReviewMessages } from "./review-words";
 export { Tile } from "./Tile";
+// The layers <Dashboard> is made of, for a view of a host's own: the dashboard and its
+// current version, its tiles as they stream in, and the whole board (view, draft, review, panels).
+export { useBoard } from "./useBoard";
+export { useDashboard } from "./useDashboard";
+export { useTiles } from "./useTiles";

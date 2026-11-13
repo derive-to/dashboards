@@ -1,11 +1,8 @@
 import type { WireQuery } from "../query/types";
-import type { ReadSession } from "../types/source";
 import { spanOf } from "./checks";
 import { readable, startBase } from "./context";
-import type { Dialect } from "./dialect";
 import type { Reader } from "./reader";
 import { type RecordPage, recordLayout } from "./record-layout";
-import { sqlReader } from "./sql-reader";
 import type { EngineInput } from "./types";
 
 /**
@@ -34,16 +31,6 @@ export async function readRecords(
 		rows: raw.slice(0, page.limit),
 		...(raw.length > page.limit ? { next: page.offset + page.limit } : {}),
 	};
-}
-
-/** A page of records from a SQL database through one session: `readRecords` with the SQL reader. */
-export function runRecords(
-	input: EngineInput,
-	page: { limit: number; offset: number },
-	session: ReadSession,
-	dialect: Dialect,
-): Promise<RecordPage> {
-	return readRecords(input, page, sqlReader(session, dialect));
 }
 
 export type { RecordPage };

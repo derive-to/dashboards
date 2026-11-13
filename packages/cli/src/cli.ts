@@ -2,7 +2,14 @@ import { existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { checkCatalog, describeQueries, type Issue, validateModel } from "@derive-dashboards/core";
+import {
+	checkCatalog,
+	describeQueries,
+	type IntrospectingConnection,
+	type Issue,
+	type Model,
+	validateModel,
+} from "@derive-dashboards/core";
 import { createTables, schemaDiff } from "derive-dashboards";
 import { type CliConfig, loadConfig } from "./config";
 import { checkHost } from "./conformance";
@@ -55,6 +62,37 @@ function generated(orm: string | undefined, dialect: GenerateDialect): string {
 	throw new Error("generate needs --orm drizzle, sql or kysely.");
 }
 
+const introspects = (c: object): c is IntrospectingConnection => "introspect" in c;
+
+/**
+ * The model's sources by the connection they read, each as a model of its own: every source
+ * reads the one `connection` when the config gives that; with `connections`, each its own.
+ */
+function byConnection(config: CliConfig, model: Model) {
+	const ids = [...new Set(Object.values(model.sources).map((s) => s.in))];
+	return ids.map((id) => {
+		const found = config.connections?.[id] ?? config.connection;
+		if (found === undefined) throw new Error(`The config has no connection "${id}".`);
+		const sources = Object.entries(model.sources).filter(([, s]) => s.in === id);
+		return {
+			sources: sources.map(([name]) => name),
+			model: { ...model, sources: Object.fromEntries(sources) },
+			connection: introspects(found) ? found : undefined,
+		};
+	});
+}
+
+/** One connection's sources against its database: a source's own sql described, then checked like a table. */
+async function partIssues(part: ReturnType<typeof byConnection>[number]): Promise<Issue[]> {
+	if (part.connection === undefined) return [];
+	const described = await describeQueries(
+		part.model,
+		part.connection,
+		await part.connection.introspect(),
+	);
+	return [...described.issues, ...checkCatalog(part.model, described.schema)];
+}
+
 function need<T>(value: T | undefined, what: string): T {
 	if (value === undefined) throw new Error(`The config has no ${what}.`);
 	return value;
@@ -100,14 +138,14 @@ const COMMANDS: Record<string, (config: CliConfig, flags: Flags, io: Io) => Prom
 	async check(config, flags, io) {
 		if (flags.conformance !== undefined) return checkHost(io, flags.conformance);
 		const model = need(config.model, "model");
-		const connection = need(config.connection, "connection");
-		// A source's own sql is described by the connection, then checked like a table.
-		const described = await describeQueries(model, connection, await connection.introspect());
-		const issues = [
-			...validateModel(model),
-			...described.issues,
-			...checkCatalog(model, described.schema),
-		];
+		const parts = byConnection(config, model);
+		for (const part of parts)
+			if (part.connection === undefined)
+				io.out(
+					`${part.sources.join(", ")}: read through a custom source; check it with --conformance.`,
+				);
+		const checked = await Promise.all(parts.map((part) => partIssues(part)));
+		const issues = [...validateModel(model), ...checked.flat()];
 		for (const issue of issues) io.err(describe(issue));
 		io.out(issues.length === 0 ? "The model matches the database." : `${issues.length} problems.`);
 		return issues.length === 0 ? 0 : 1;

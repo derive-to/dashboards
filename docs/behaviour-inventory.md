@@ -253,6 +253,16 @@ existing product.
 - If the previous window of a change column fails, its cells say why they are empty. Test: fail only the comparison.
 - When copying a link fails, the link is shown to copy by hand. Test: deny clipboard access.
 
+## Your own data
+
+- A source can be a query of the host's own instead of a table, and still answers only the viewer's tenant and rows. Test: `laws/sql-source.laws.test.ts`.
+- `check` names a source's query that does not run, or that lacks a column the source reads, without reading a row. Test: `packages/cli/test/cli.test.ts`.
+- A source's query that is not one SELECT, or that takes parameters, is refused when the model is checked. Test: `laws/sql-source.laws.test.ts`.
+- A host can answer every read itself; totals, top N, Other, comparisons and formulas still come out as the oracle's. Test: `laws/custom.laws.test.ts`.
+- The host is handed every tenant, row policy and lock filter already bound; leaving one out shows in the conformance kit. Tests: `laws/custom-seam.laws.test.ts`, `test/conformance-kit.test.ts`.
+- The records behind a tile come from the host's own records read, in order, page by page. Tests: `laws/custom-records.laws.test.ts`, `test/conformance-kit.test.ts`.
+- A host that never answers is cut off at the request's deadline; an answer is cached like any other. Test: `packages/derive-dashboards/test/custom-source.test.ts`.
+
 ## Not carried over
 
 Behaviours specific to the product this replaces, which a generic library should not have:

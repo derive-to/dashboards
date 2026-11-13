@@ -41,7 +41,7 @@ async function publishedDoc(tx: DashAdapter, draft: Row, dashboard: Row, expecte
 			409,
 			"REPLAY_REFUSED",
 			`${String(refused.length)} of your changes no longer apply to version ${String(head.version)}: ${issue.message}`,
-			refused,
+			{ issues: refused },
 		);
 	return { doc: merged.doc, head: head.version, replayedOn: head.version };
 }

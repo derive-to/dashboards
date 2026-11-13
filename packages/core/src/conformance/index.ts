@@ -14,5 +14,5 @@ export {
 	checkConformance,
 	type Mismatch,
 } from "./check";
-export { DATASET, datasetSql, tablesOf } from "./dataset";
-export { answerFrom, memorySource, recordsFrom } from "./memory/source";
+export { DATASET, tablesOf } from "./dataset";
+export { memorySource } from "./memory/source";

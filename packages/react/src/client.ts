@@ -1,6 +1,6 @@
 import { DashboardsError } from "./errors";
 
-export { DashboardsError };
+export { DashboardsError, type DashboardsErrorCode } from "./errors";
 
 import type {
 	ApiError,

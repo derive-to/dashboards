@@ -1,6 +1,6 @@
-import { EngineError } from "../../error/refusal";
 import { parseExact } from "../../exact/decimal";
 import type { Primitive } from "../../types/primitives";
+import { nanRefusal } from "../nan";
 import type { HostCell } from "./request";
 
 /** A host's answer that does not keep the contract: a bug in the host, not a refusal. */
@@ -25,11 +25,7 @@ export function intOf(cell: HostCell | undefined): bigint {
 export function exactOf(cell: HostCell | undefined, scale: number): bigint | null {
 	const v = inner(cell);
 	if (v === null || v === undefined) return null;
-	if (v === "NaN")
-		throw new EngineError(
-			"NUMERIC_STORAGE",
-			"A decimal column this query reads holds NaN, which is not an exact number.",
-		);
+	if (v === "NaN") throw nanRefusal();
 	if (typeof v === "bigint") return v * 10n ** BigInt(scale);
 	const text = typeof v === "number" && Number.isSafeInteger(v) ? String(v) : v;
 	const minor = typeof text === "string" ? parseExact(text, scale) : undefined;
