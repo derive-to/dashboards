@@ -98,6 +98,14 @@ const preview = z.looseObject({
 			}),
 		)
 		.readonly(),
+	overlaps: z
+		.array(
+			z.looseObject({
+				commandId: z.string(),
+				widget: z.looseObject({ id: z.string(), title: z.string() }),
+			}),
+		)
+		.readonly(),
 	publishedBy: z.looseObject({ author: author.exactOptional(), at: z.string() }).exactOptional(),
 }) satisfies z.ZodType<Preview>;
 

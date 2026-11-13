@@ -1,5 +1,6 @@
 import {
 	type Command,
+	type Control,
 	type Doc,
 	lockChanged,
 	type Principal,
@@ -51,7 +52,11 @@ export async function checkCommands(
 	);
 	// oxlint-disable-next-line no-await-in-loop -- one check per query, in order
 	for (const query of queries) await authorizeFree(rt.options, viewer, wireOf(query));
-	await checkFilters(rt, viewer, commands);
+	await checkFilters(
+		rt,
+		viewer,
+		commands.flatMap((c) => (c.type === "control.add" ? [c.control] : [])),
+	);
 	if (commands.some((c) => c.type === "lock.set" || c.type === "lock.remove")) {
 		const can = await rt.options.access.can(viewer, "manage", dashboard);
 		if (!can) throw new HttpError(403, "FORBIDDEN", "Changing a dashboard's lock needs manage.");
@@ -62,10 +67,8 @@ export async function checkCommands(
  * Every filter a batch adds narrows a field the model has and the editor may read: a filter on
  * a field that does not exist would never apply, and one on a hidden field would show its values.
  */
-async function checkFilters(rt: Runtime, viewer: Viewer, commands: readonly Command[]) {
-	const members = commands.flatMap((c) =>
-		c.type === "control.add" && c.control.kind === "filter" ? [c.control.member] : [],
-	);
+async function checkFilters(rt: Runtime, viewer: Viewer, controls: readonly Control[]) {
+	const members = controls.flatMap((c) => (c.kind === "filter" ? [c.member] : []));
 	for (const member of members) {
 		const ref = parseMemberId(member);
 		const known =
@@ -117,6 +120,7 @@ export async function checkDocument(
 	const queries = Object.values(doc.widgets).flatMap((w) => Object.values(w.queries));
 	// oxlint-disable-next-line no-await-in-loop -- one check per query, in order
 	for (const query of queries) await authorizeFree(rt.options, viewer, wireOf(query));
+	await checkFilters(rt, viewer, doc.controls);
 	if (current !== undefined && lockChanged(current, doc)) {
 		const can = await rt.options.access.can(viewer, "manage", dashboard);
 		if (!can)

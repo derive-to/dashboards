@@ -55,6 +55,7 @@ type Body = Partial<
 			head: number;
 			since: Preview["since"];
 			refused: Preview["refused"];
+			overlaps: Preview["overlaps"];
 			publishedBy: Preview["publishedBy"];
 		}
 >;

@@ -2,6 +2,7 @@ import type {
 	DashAdapter,
 	DashboardHead,
 	DashboardReader,
+	DashboardSummary,
 	Row,
 	StoredVersion,
 	Tenant,
@@ -12,7 +13,7 @@ import { sameTenant, tenantHash, tenantOf } from "./tenant";
 
 const text = (value: unknown) => (typeof value === "string" ? value : undefined);
 
-function headOf(row: Row, spec: unknown): DashboardHead {
+function summaryOf(row: Row): DashboardSummary {
 	const id = String(row["id"]);
 	const optional = (key: string, value: unknown) => {
 		const t = text(value);
@@ -29,9 +30,13 @@ function headOf(row: Row, spec: unknown): DashboardHead {
 		ownerKind: row["owner_kind"] === "agent" ? "agent" : "user",
 		currentVersion: Number(row["current_version"]),
 		token: `${id}@${String(row["current_version"])}`,
-		doc: documentOf(spec, `dashboard "${id}"`),
 		...optional("archivedAt", row["archived_at"]),
 	};
+}
+
+/** A dashboard with its document at its current version. */
+function headOf(row: Row, spec: unknown): DashboardHead {
+	return { ...summaryOf(row), doc: documentOf(spec, `dashboard "${String(row["id"])}"`) };
 }
 
 /**
@@ -91,9 +96,10 @@ class StoreReader implements DashboardReader {
 			limit: limit + 1,
 			offset,
 		});
-		const heads = await Promise.all(rows.slice(0, limit).map((row) => this.#head(row, tenant)));
+		// A list reads rows, never documents: the title and version are on the row.
+		const items = rows.slice(0, limit).filter((row) => sameTenant(row["tenant"], tenant));
 		return {
-			items: heads.filter((h) => h !== null),
+			items: items.map((row) => summaryOf(row)),
 			...(rows.length > limit ? { next: String(offset + limit) } : {}),
 		};
 	}

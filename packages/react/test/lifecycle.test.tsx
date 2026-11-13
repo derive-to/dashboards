@@ -142,6 +142,7 @@ describe("a dashboard's life", () => {
 					changes: [{ kind: "meta", title: { from: "Acme", to: "Ops" } }],
 					since: [],
 					refused: [],
+					overlaps: [],
 				}),
 			publishDraft: () => Promise.resolve({ dashboardId: "d1", version: 2 }),
 		};

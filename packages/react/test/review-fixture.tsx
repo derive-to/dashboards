@@ -35,6 +35,7 @@ export const preview = (over: Partial<Preview> = {}): Preview => ({
 	changes: [removed],
 	since: [],
 	refused: [],
+	overlaps: [],
 	...over,
 });
 export const editable = (client: Partial<DashboardsClient>): DashboardsClient => ({

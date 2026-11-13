@@ -1,7 +1,9 @@
 import {
 	type Author,
+	type Change,
 	type CommandBody,
 	canonical,
+	commandWidget,
 	type DashAdapter,
 	type Doc,
 	type Draft,
@@ -64,6 +66,32 @@ function refusalsOf(kept: readonly Kept[], merged: ReturnType<typeof replay>, ti
 	});
 }
 
+/**
+ * The person's applied changes to widgets someone else changed since the draft started:
+ * nothing refuses them, so without this the other person's edit would go quietly.
+ */
+function overlapsOf(
+	kept: readonly Kept[],
+	merged: ReturnType<typeof replay>,
+	since: readonly Change[],
+	head: Doc,
+) {
+	const touched = new Map(
+		since.flatMap((c) => ("widget" in c ? [[c.widget, c.title] as const] : [])),
+	);
+	return kept.flatMap((k, i) => {
+		const widget = commandWidget(k.body);
+		const title = widget === undefined ? undefined : touched.get(widget);
+		if (merged.outcomes[i]?.applied !== true || widget === undefined || title === undefined) return [];
+		return [
+			{
+				commandId: k.commandId,
+				widget: { id: widget, title: head.widgets[widget]?.title ?? title },
+			},
+		];
+	});
+}
+
 /** What publishing this draft row now would do, on the dashboard's current version. */
 async function previewOf(tx: DashAdapter, row: Row, dashboard: Row): Promise<Preview> {
 	const doc = draftDoc(row);
@@ -82,10 +110,12 @@ async function previewOf(tx: DashAdapter, row: Row, dashboard: Row): Promise<Pre
 			changes,
 			since: [],
 			refused: [],
+			overlaps: [],
 		};
 	}
 	const kept = await keptCommands(tx, row["id"]);
 	const merged = replay(head.doc, kept);
+	const since = base === undefined ? [] : diffDocs(base, head.doc);
 	const by = await publisher(tx, dashboard["id"], head.version);
 	return {
 		head: head.version,
@@ -93,8 +123,9 @@ async function previewOf(tx: DashAdapter, row: Row, dashboard: Row): Promise<Pre
 		base: baseVersion,
 		doc: merged.doc,
 		changes: diffDocs(head.doc, merged.doc),
-		since: base === undefined ? [] : diffDocs(base, head.doc),
+		since,
 		refused: refusalsOf(kept, merged, [doc, ...(base === undefined ? [] : [base])]),
+		overlaps: overlapsOf(kept, merged, since, head.doc),
 		...(by === null ? {} : { publishedBy: by }),
 	};
 }

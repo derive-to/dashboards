@@ -141,27 +141,31 @@ export function startDraft(
 const bodyOf = ({ commandId: _id, ...body }: Command): CommandBody => body;
 const digestOf = (command: Command) => sha256(canonical(bodyOf(command)));
 
-/** Commands this draft already applied: by id, a retry with the same body is acknowledged; a different one is refused. */
+/**
+ * Commands this draft already applied, found in one read: by id, a retry with the same body is
+ * acknowledged; the same id with another body is refused.
+ */
 async function newCommands(
 	tx: DashAdapter,
 	draftId: unknown,
 	commands: readonly Command[],
 ): Promise<{ fresh: Command[]; acknowledged: CommandId[] }> {
+	const seen = await tx.findMany({
+		table: "dd_dashboard_draft_command",
+		where: [
+			{ field: "draft_id", value: draftId },
+			{ field: "command_id", op: "in", value: commands.map((c) => c.commandId) },
+		],
+	});
+	const digests = new Map(seen.map((r) => [String(r["command_id"]), String(r["digest"])]));
 	const fresh: Command[] = [];
 	const acknowledged: CommandId[] = [];
 	for (const command of commands) {
-		// oxlint-disable-next-line no-await-in-loop -- one transaction, one statement at a time
-		const seen = await tx.findOne({
-			table: "dd_dashboard_draft_command",
-			where: [
-				{ field: "draft_id", value: draftId },
-				{ field: "command_id", value: command.commandId },
-			],
-		});
-		// oxlint-disable-next-line no-await-in-loop -- the digest is part of the same check
-		const digest = await digestOf(command);
-		if (seen === null) fresh.push(command);
-		else if (seen["digest"] === digest) acknowledged.push(command.commandId);
+		const stored = digests.get(command.commandId);
+		// oxlint-disable-next-line no-await-in-loop -- a digest is a hash of this one command
+		const same = stored !== undefined && stored === (await digestOf(command));
+		if (stored === undefined) fresh.push(command);
+		else if (same) acknowledged.push(command.commandId);
 		else
 			throw new HttpError(
 				409,

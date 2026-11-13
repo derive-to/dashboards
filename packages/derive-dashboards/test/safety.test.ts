@@ -90,6 +90,22 @@ describe("putting a widget back", () => {
 	});
 });
 
+describe("a change over someone else's", () => {
+	it("is named when the person's edit touches a widget another changed since they started", async () => {
+		const id = await published("Overlap", 1);
+		await edit("narrow", id, [{ commandId: "ov-x", type: "widget.remove", id: "w1" }]);
+		await edit("agent", id, [
+			{ commandId: "ov-r", type: "widget.update", id: "w1", title: "Agent's" },
+		]);
+		await publishAs("agent", id, "ov-p");
+		const preview = await ask("/dashboards/draft/preview", "narrow", { dashboardId: id });
+		expect(preview.body.overlaps).toEqual([
+			{ commandId: "ov-x", widget: { id: "w1", title: "Agent's" } },
+		]);
+		expect(preview.body.refused).toEqual([]);
+	});
+});
+
 describe("an earlier version", () => {
 	it("is read by one rule: edit, and manage when its lock differs, for a preview, its tiles or a copy", async () => {
 		const id = await published("Looser", 1);

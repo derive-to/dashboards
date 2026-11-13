@@ -198,7 +198,9 @@ epoch per source it can depend on (what it reads, what its lock is on, and their
 parents). It is fresh for `cache.ttl` seconds and, with `staleTtl`, served stale while one
 refresh runs. Equal requests in flight share one computation. After a write, call
 `api.cache.invalidate({ tenant, sources })`; it bumps those epochs, so older answers are never
-read again. Entries live in `secondaryStorage` when given, otherwise in the process.
+read again. Publishing or restoring a dashboard never clears it: an answer is keyed by the
+question itself, so a changed widget asks a new one. Entries live in `secondaryStorage` when
+given, otherwise in the process.
 
 A range that includes the current unit ends at now floored to `cache.quantum` seconds
 (default 60), so equal requests within it share one answer. Every answer's receipt says

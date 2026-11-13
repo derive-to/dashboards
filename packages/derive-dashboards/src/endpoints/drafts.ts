@@ -112,7 +112,6 @@ function closeEndpoints(rt: Runtime) {
 					requestId: body.requestId,
 					head: body.head,
 				});
-				await rt.cache?.invalidate(editor.tenant);
 				return servedAs(published, body.dashboardId);
 			},
 		}),

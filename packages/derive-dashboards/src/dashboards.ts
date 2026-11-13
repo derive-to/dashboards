@@ -1,5 +1,6 @@
 import {
 	type DashAdapter,
+	type DashboardSummary,
 	type DashOptions,
 	type Doc,
 	type Principal,
@@ -12,7 +13,29 @@ import { createReader } from "./store/reader";
 /** A dashboard as the runtime serves it: its id, the version pinned for this request, its document. */
 export type Loaded = { id: string; version: number; document: Doc };
 
-const LIST_LIMIT = 200;
+const PAGE = 500;
+const MOST = 5000;
+
+/**
+ * A tenant's published dashboards, every page of them up to a bound, so access is checked on
+ * all of them rather than on the first page only. The list reads rows, never documents.
+ */
+async function allStored(adapter: DashAdapter, tenant: Record<string, string>) {
+	const reader = createReader(adapter);
+	const items: DashboardSummary[] = [];
+	let cursor: string | undefined;
+	do {
+		// oxlint-disable-next-line no-await-in-loop -- each page starts where the last ended
+		const page = await reader.list({
+			tenant,
+			limit: PAGE,
+			...(cursor === undefined ? {} : { cursor }),
+		});
+		items.push(...page.items);
+		cursor = page.next;
+	} while (cursor !== undefined && items.length < MOST);
+	return items;
+}
 
 /** The store adapter for this request, when the host gave one. */
 export function adapterFor(options: DashOptions, request: Request): DashAdapter | undefined {
@@ -38,15 +61,7 @@ export async function listDashboards(
 	principal: Principal,
 ): Promise<Listed[]> {
 	const adapter = adapterFor(options, request);
-	const stored =
-		adapter === undefined
-			? []
-			: (
-					await createReader(adapter).list({
-						tenant: principalTenant(principal),
-						limit: LIST_LIMIT,
-					})
-				).items;
+	const stored = adapter === undefined ? [] : await allStored(adapter, principalTenant(principal));
 	const customized = new Set(
 		stored.flatMap((d) => (d.defaultOf === undefined ? [] : [d.defaultOf])),
 	);

@@ -201,6 +201,7 @@ export type {
 	DashboardHead,
 	DashboardReader,
 	DashboardStore,
+	DashboardSummary,
 	Draft,
 	DraftTarget,
 	Preview,

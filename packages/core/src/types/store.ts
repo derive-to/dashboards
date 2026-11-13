@@ -72,6 +72,9 @@ export type DashboardHead = {
 	archivedAt?: string;
 };
 
+/** A dashboard as a list shows it: everything but its document, which a list never reads. */
+export type DashboardSummary = Omit<DashboardHead, "doc">;
+
 export type Draft = {
 	dashboardId: string;
 	authorId: string;
@@ -131,6 +134,11 @@ export type Preview = {
 	since: readonly Change[];
 	/** The changes that no longer apply, each with why; a publish waits until each is decided. */
 	refused: readonly Refusal[];
+	/**
+	 * The person's changes that touch a widget someone else changed since the draft started.
+	 * They still apply, and publishing keeps the person's; a client asks before it does.
+	 */
+	overlaps: readonly { commandId: CommandId; widget: { id: string; title: string } }[];
 	/** Who published the current version and when, when it is not the draft's own base. */
 	publishedBy?: { author?: Author; at: string };
 };
@@ -154,7 +162,7 @@ export interface DashboardReader {
 		tenant: Tenant;
 		cursor?: string;
 		limit: number;
-	}): Promise<{ items: DashboardHead[]; next?: string }>;
+	}): Promise<{ items: DashboardSummary[]; next?: string }>;
 	getVersion(a: Ref & { version: number }): Promise<StoredVersion | null>;
 }
 
