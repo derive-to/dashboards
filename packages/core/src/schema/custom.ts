@@ -138,6 +138,7 @@ const order = z.strictObject({
 
 export const groupedReadSchema: z.ZodType<GroupedRead> = z.strictObject({
 	source,
+	tenant: z.record(z.string(), z.string()),
 	calendar,
 	where: filter,
 	dimensions: list(field),
@@ -152,6 +153,7 @@ export const groupedReadSchema: z.ZodType<GroupedRead> = z.strictObject({
 
 export const recordsReadSchema: z.ZodType<RecordsRead> = z.strictObject({
 	source,
+	tenant: z.record(z.string(), z.string()),
 	calendar,
 	where: filter,
 	columns: list(field),

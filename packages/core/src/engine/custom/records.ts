@@ -2,7 +2,7 @@ import { EngineError } from "../../error/refusal";
 import type { Cell } from "../../query/types";
 import { formatTextTime, parseTextTime } from "../../time/instant";
 import type { RecordsAsk } from "../reader";
-import { type Asking, checked } from "./ask";
+import { type Asking, checked, tenantOf } from "./ask";
 import { decodedFrom, plainOf } from "./cells";
 import { fieldOf, sourceOf } from "./fields";
 import type { HostCell, ReadField, RecordsRead } from "./request";
@@ -33,6 +33,7 @@ export async function customRecords(ask: Asking, records: RecordsAsk): Promise<C
 	const columns = (query.dimensions ?? []).map((d) => field(d.member));
 	const request: RecordsRead = {
 		source: sourceOf(at.model, query.source),
+		tenant: tenantOf(ask),
 		calendar: ask.input.calendar,
 		where: factWhere(at, query, span),
 		columns,

@@ -1,7 +1,7 @@
 import type { WireQuery } from "../../query/types";
 import type { Span } from "../../time/range";
 import { queryTime } from "../time";
-import type { Asking } from "./ask";
+import { type Asking, tenantOf } from "./ask";
 import { fieldOf, sourceOf } from "./fields";
 import { type Planned, planMeasures } from "./measures";
 import type { GroupedRead, ReadField, ReadMeasure } from "./request";
@@ -10,7 +10,7 @@ import { factWhere } from "./where";
 
 /** What every level of one query asks: its rows, its fields, its bucket and its measures. */
 export type Query = {
-	base: Pick<GroupedRead, "source" | "calendar" | "where" | "bucket">;
+	base: Pick<GroupedRead, "source" | "tenant" | "calendar" | "where" | "bucket">;
 	dims: readonly ReadField[];
 	/** For each dimension: whether it compares without case, so its key is its fold. */
 	ci: readonly boolean[];
@@ -33,6 +33,7 @@ export function queryOf(ask: Asking, query: WireQuery, span: Span | undefined): 
 			: { bucket: { time: { column: time.column, storage: time.storage }, grain } };
 	const base = {
 		source: sourceOf(at.model, query.source),
+		tenant: tenantOf(ask),
 		calendar: ask.input.calendar,
 		where: factWhere(at, query, span),
 	};

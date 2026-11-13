@@ -1,3 +1,4 @@
+import { principalTenant } from "../../types/viewer";
 import { assertPlan, type PlanContext } from "../assert";
 import type { EngineInput } from "../types";
 import type { CustomSource, ReadContext } from "./request";
@@ -15,4 +16,9 @@ export type Asking = {
 /** Checks the plan for every source the request reaches, as a SQL statement's relations. */
 export function checked(ask: Asking): void {
 	assertPlan(ask.at.plan, ask.input.model, ask.ctx, [...ask.at.touched]);
+}
+
+/** The viewer's tenant, as every request carries it. */
+export function tenantOf(ask: Asking): Readonly<Record<string, string>> {
+	return principalTenant(ask.input.principal);
 }

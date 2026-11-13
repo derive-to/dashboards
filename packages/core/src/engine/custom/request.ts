@@ -128,6 +128,11 @@ export type ReadOrder = { by: { dimension: number } | { measure: number }; dir: 
 export type GroupedRead = {
 	source: ReadSource;
 	/**
+	 * The viewer's tenant, by the model's tenant keys: for routing to a tenant's own database
+	 * or schema, or a check of the host's own. Already in `where`, which stays the rule.
+	 */
+	tenant: Readonly<Record<string, string>>;
+	/**
 	 * The request's zone, week start and fiscal year: a date column's day starts at midnight
 	 * in its zone, and date parts and buckets are read in it.
 	 */
@@ -158,6 +163,11 @@ export type GroupedRead = {
  */
 export type RecordsRead = {
 	source: ReadSource;
+	/**
+	 * The viewer's tenant, by the model's tenant keys: for routing to a tenant's own database
+	 * or schema, or a check of the host's own. Already in `where`, which stays the rule.
+	 */
+	tenant: Readonly<Record<string, string>>;
 	calendar: Calendar;
 	where: ReadFilter;
 	columns: readonly ReadField[];
