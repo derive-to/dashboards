@@ -6,6 +6,7 @@ import { EngineError, runQuery } from "../src/engine/index";
 import { type DataRow, evaluate, OracleError, type OracleInput } from "../src/oracle/index";
 import { AGENTS, EXAMPLES, query, SOME_TASK, tasks } from "./engine-ci-domain";
 import { ciModel as model } from "./engine-ci-model";
+import { splitting } from "./split-queries";
 
 /**
  * The engine equals the oracle on generated rows whose text differs by case, by accent and by
@@ -94,6 +95,20 @@ describe.each([
 				expect(rounded(await engine(db, input))).toEqual(rounded(oracle(input)));
 			}),
 			{ numRuns: 300, examples: EXAMPLES },
+		);
+	}, 120_000);
+
+	it("cut with Other, its kept rows and Other's in one read (`engine-split.laws`)", async () => {
+		const split = query.map((q) => splitting(q)).filter((q) => q !== undefined);
+		await fc.assert(
+			fc.asyncProperty(tasks, split, async (rows, q) => {
+				const withIds = rows.map((r, i) => ({ id: `t${i}`, ...r }));
+				await load(db, withIds);
+				const data = { task: withIds, agent: AGENTS };
+				const input = { model, data, query: q, principal, now: NOW, calendar };
+				expect(rounded(await engine(db, input))).toEqual(rounded(oracle(input)));
+			}),
+			{ numRuns: 150 },
 		);
 	}, 120_000);
 });

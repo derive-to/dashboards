@@ -5,7 +5,7 @@ import { formatTextTime } from "../time/instant";
 import { canonical } from "../value/canonical";
 import { type Base, passFor, readable, startBase } from "./context";
 import { answer } from "./levels";
-import type { Reader } from "./reader";
+import { both, type Reader } from "./reader";
 import type { Answer, EngineInput, Ran } from "./types";
 
 export type { Answer, EngineInput, Ran };
@@ -56,7 +56,11 @@ export async function runPlain(
 		passes(base, input),
 		whole === undefined ? undefined : passes(base, { ...input, query: whole }),
 	);
-	const main = await answer(first);
+	const [main, previous] = await both(
+		base.concurrent,
+		() => answer(first),
+		() => (before === undefined ? undefined : answer(before)),
+	);
 	const ran = (a: Answer): Ran => ({
 		answer: a,
 		sources: base.store.sources(),
@@ -64,8 +68,7 @@ export async function runPlain(
 			? {}
 			: { range: { from: formatTextTime(first.span.from), to: formatTextTime(first.span.to) } }),
 	});
-	if (second === undefined || before === undefined) return ran(main);
-	const previous = await answer(before);
+	if (second === undefined || previous === undefined) return ran(main);
 	const offset = input.query.time?.grain === undefined ? 0 : 1;
 	const width = (input.query.dimensions ?? []).length;
 	const dimsOf = (row: readonly Cell[]) => canonical(row.slice(offset, offset + width));

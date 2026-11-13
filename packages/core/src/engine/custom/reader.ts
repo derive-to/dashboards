@@ -1,5 +1,6 @@
 import { decimalColumns } from "../../model/storage";
-import type { Level, Reader, Reads, Store } from "../reader";
+import { refuseNaN } from "../nan";
+import type { Level, LevelRead, Reader, Reads, Store } from "../reader";
 import type { Asking } from "./ask";
 import { checkNaN, levelOf } from "./level";
 import { queryOf } from "./query";
@@ -7,17 +8,34 @@ import { customRecords } from "./records";
 import type { CustomSource, ReadContext } from "./request";
 import { binding } from "./seen";
 
-/** One query's reads: a decimal column's NaN refused before the first level, then each level. */
+/** Whether a level reads every row the query reads: no group left out, none cut. */
+const everyRow = (l: Level) => l.restrict === undefined && l.take === undefined;
+
+/**
+ * One query's reads. A decimal column's NaN in any row the query reads is refused by every
+ * level: counted by the first level when it reads every row, else by a read of its own.
+ */
 function customReads(ask: Asking, ...[query, span]: Parameters<Store["reads"]>): Reads {
 	const q = queryOf(ask, query, span);
 	const decimals = decimalColumns(ask.input.model, query);
 	let checking: Promise<void> | undefined;
-	const level = async (l: Level) => {
-		if (decimals.length > 0) {
-			checking ??= checkNaN(ask, q, decimals);
-			await checking;
+	const level = async (l: Level): Promise<LevelRead> => {
+		if (decimals.length === 0) return levelOf(ask, q, l);
+		if (checking === undefined && everyRow(l)) {
+			const read = levelOf(ask, q, l, decimals);
+			const check = (async () => {
+				refuseNaN((await read).nan);
+			})();
+			// Every later level awaits it; this one throws what it throws.
+			check.catch(() => null);
+			checking = check;
+			const { nan: _nan, ...rows } = await read;
+			await check;
+			return rows;
 		}
-		return levelOf(ask, q, l);
+		checking ??= checkNaN(ask, q, decimals);
+		const [, read] = await Promise.all([checking, levelOf(ask, q, l)]);
+		return read;
 	};
 	return { level, ranks: (index) => q.measures[index]?.ranks === true, windowTotals: false };
 }
@@ -41,5 +59,7 @@ export function customReader(source: CustomSource, context: ReadContext): Reader
 				records: (records) => customRecords(ask, records),
 			};
 		},
+		// A host's reads are independent requests: the engine sends those it can at once.
+		concurrent: true,
 	};
 }

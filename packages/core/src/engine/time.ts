@@ -30,7 +30,37 @@ export function queryTime(b: Pick<Build, "model">, query: WireQuery): TimeDim | 
 	return resolved.dimension;
 }
 
-export function rangeSql(b: Build, alias: string, dim: TimeDim, span: Span): Fragment {
+/** Whether a storage's range compares the column itself, in its own type. */
+const nativeRange = (dim: TimeDim) => dim.storage === "timestamptz" || dim.storage === "date";
+
+/**
+ * The row's instant, computed once per row when the query's bucket or range reads it: a
+ * fenced lateral subquery, so neither repeats its parse or arithmetic (a bucket reads the
+ * instant once per clock-change segment, a text range twice). A range of a `timestamptz` or
+ * `date` column compares the column, and a date's bucket reads its day, so neither needs it.
+ */
+export function instantOnce(
+	b: Build,
+	query: WireQuery,
+	...[dim, span]: [TimeDim | undefined, Span | undefined]
+): { join: Fragment; at: Fragment } | undefined {
+	if (dim === undefined || span === undefined) return undefined;
+	const bucket = query.time?.grain !== undefined && dim.storage !== "date";
+	if (!bucket && nativeRange(dim)) return undefined;
+	const value = sql`SELECT ${instantSql(b, "f", dim)} AS ${ident("v")} OFFSET 0`;
+	return {
+		join: sql`CROSS JOIN LATERAL (${value}) AS ${ident("instant")}`,
+		at: ident("instant", "v"),
+	};
+}
+
+/** The rows in the span. `at`: the row's instant, when it is computed once already. */
+export function rangeSql(
+	b: Build,
+	dim: TimeDim,
+	...[span, at]: [Span, Fragment | undefined]
+): Fragment {
+	const alias = "f";
 	const column = ident(alias, dim.column);
 	if (dim.storage === "date") {
 		const zone = b.calendar.timezone;
@@ -41,6 +71,6 @@ export function rangeSql(b: Build, alias: string, dim: TimeDim, span: Span): Fra
 		const [from, to] = [formatTextTime(span.from), formatTextTime(span.to)];
 		return sql`${column} >= CAST(${from} AS timestamptz) AND ${column} < CAST(${to} AS timestamptz)`;
 	}
-	const instant = instantSql(b, alias, dim);
+	const instant = at ?? instantSql(b, alias, dim);
 	return sql`${instant} >= ${span.from} AND ${instant} < ${span.to}`;
 }

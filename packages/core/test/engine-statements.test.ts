@@ -33,19 +33,32 @@ const model = defineModel({
 			dimensions: {
 				team: { kind: "string", column: "team", collation: "ci" },
 				status: { kind: "string", column: "status", collation: "binary" },
+				at: { kind: "time", column: "at", storage: "text_parseable" },
 			},
 		},
 	},
 });
 
-const rows: DataRow[] = [
-	{ id: "a", org_id: "o1", team: "Red", status: "open", amount: "1.50", score: 1, person: "u1" },
-	{ id: "b", org_id: "o1", team: "red", status: "done", amount: "2.00", score: 2, person: "u2" },
-	{ id: "c", org_id: "o1", team: "Blue", status: "open", amount: "4.25", score: 4, person: "u1" },
-	{ id: "d", org_id: "o2", team: "Blue", status: "open", amount: "NaN", score: 8, person: "u3" },
-	{ id: "e", org_id: "o2", team: "Blue", status: "done", amount: "1.00", score: 8, person: "u3" },
-	{ id: "f", org_id: "o2", team: "Blue", status: "late", amount: "2.00", score: 8, person: "u3" },
-];
+// [id, org, team, status, amount, score, person, at]: a text time, one of them not a time.
+const rows: DataRow[] = (
+	[
+		["a", "o1", "Red", "open", "1.50", 1, "u1", "2026-11-01T03:30:00Z"],
+		["b", "o1", "red", "done", "2.00", 2, "u2", "2026-11-01T06:30:00Z"],
+		["c", "o1", "Blue", "open", "4.25", 4, "u1", "2026-11-03T12:00:00+01:00"],
+		["d", "o2", "Blue", "open", "NaN", 8, "u3", "2026-11-02T00:00:00Z"],
+		["e", "o2", "Blue", "done", "1.00", 8, "u3", "nonsense"],
+		["f", "o2", "Blue", "late", "2.00", 8, "u3", "2026-11-04T00:00:00Z"],
+	] as const
+).map(([id, org_id, team, status, amount, score, person, at]) => ({
+	id,
+	org_id,
+	team,
+	status,
+	amount,
+	score,
+	person,
+	at,
+}));
 
 let db: PGlite;
 beforeAll(async () => {
@@ -86,6 +99,10 @@ const q = (measures: string[], more: Partial<WireQuery> = {}): WireQuery => ({
 	...more,
 });
 const byTeam = { dimensions: [{ id: "d1" as const, member: "line.team" }] };
+const AT = {
+	dimension: "line.at",
+	range: { from: "2026-10-31T00:00:00Z", to: "2026-11-05T00:00:00Z" },
+};
 
 describe("the statements a query runs", () => {
 	it("counts NaN in the statement that reads the rows, not one of its own", async () => {
@@ -132,8 +149,35 @@ describe("the statements a query runs", () => {
 		const input = { model, data: { line: rows }, query, principal, now: NOW, calendar };
 		const { columns: _columns, ...expected } = evaluate(input);
 		expect(answer).toEqual(expected);
-		// Both rankings, then the kept rows, then the rows Other folds.
-		expect(reads).toEqual([1, 1, 1]);
+		// Both rankings, then the kept rows and the rows Other folds, in one read of the fact.
+		expect(reads).toEqual([1, 1]);
+	});
+
+	it("reads a text time once per row for its range and its buckets", async () => {
+		const query = q(["line.count"], { ...byTeam, time: { ...AT, grain: "hour" } });
+		const texts: string[] = [];
+		const inner = session(db);
+		const zoned = { ...calendar, timezone: "America/New_York" };
+		const input = { model, query, principal, now: NOW, calendar: zoned };
+		const { answer } = await runQuery(input, {
+			run: (statement) => {
+				texts.push(statement.text);
+				return inner.run(statement);
+			},
+		});
+		const { columns: _columns, ...expected } = evaluate({ ...input, data: { line: rows } });
+		expect(answer).toEqual(expected);
+		// The groups, then their rows by hour: each parses the text once, in a lateral subquery
+		// whose value the range and every clock-change arm read.
+		expect(texts.map((t) => t.split('"f"."at" ~').length - 1)).toEqual([1, 1]);
+	});
+
+	it("runs a statement once when two levels are the same statement", async () => {
+		// With no dimension, the totals by day and the rows by day are one statement.
+		const time = { ...AT, grain: "day" as const };
+		const { answer, reads } = await statements(q(["line.count"], { time, total: true }));
+		expect(answer.totals).toEqual(answer.rows);
+		expect(reads).toEqual([1]);
 	});
 
 	it("compares a member without case by an expression an index can hold", async () => {

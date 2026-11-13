@@ -379,7 +379,9 @@ A filter on a time dimension compares its text form. For a `date`, `timestamptz`
 `2026-11-05 10:00:00+00`) is also asked of the column in its own type, so a plain index on the
 column answers it. Number dimensions compare as `double precision`, which no index on an
 integer or numeric column answers; the model does not say the column's type, so the engine
-does not guess it.
+does not guess it. Records ordered by a `timestamptz` or `date` column are ordered by the
+column itself (an instant's order), so an index such as `(created_at DESC NULLS LAST, id)`
+serves a page; text, epoch and wall-clock storage order by the instant they are read as.
 
 A key that compares without case is folded once per distinct raw value, not once per row:
 when every measure merges over groups (counts, sums, averages, min, max and ratios of them),

@@ -1,0 +1,133 @@
+import { describe, expect, it } from "vitest";
+import { tablesOf } from "../src/conformance/dataset";
+import { memorySource } from "../src/conformance/memory/source";
+import { type CustomSource, customReader, EngineError, readQuery } from "../src/engine/index";
+import { defineModel, type WireQuery } from "../src/index";
+import { type DataRow, evaluate } from "../src/oracle/index";
+
+/**
+ * How many reads a query asks of a custom source, and how many it has in flight at once: the
+ * NaN count rides on the first level that reads every row, and independent levels (totals and
+ * groups, the kept rows and Other's) are asked together. Answers are checked by the laws.
+ */
+const model = defineModel({
+	version: 1,
+	tenant: { keys: ["org"] },
+	sources: {
+		line: {
+			table: "line",
+			in: "main",
+			key: ["id"],
+			tenant: { columns: { org: "org_id" } },
+			policy: "all",
+			measures: {
+				count: { kind: "count", merge: "sum" },
+				amount: {
+					kind: "sum",
+					of: "amount",
+					numeric: { scale: 2, stored: "decimal" },
+					merge: "sum",
+				},
+			},
+			dimensions: {
+				team: { kind: "string", column: "team", collation: "ci" },
+				status: { kind: "string", column: "status", collation: "binary" },
+			},
+		},
+	},
+});
+
+const rows: DataRow[] = [
+	{ id: "a", org_id: "o1", team: "Red", status: "open", amount: "1.50" },
+	{ id: "b", org_id: "o1", team: "red", status: "done", amount: "2.00" },
+	{ id: "c", org_id: "o1", team: "Blue", status: "open", amount: "4.25" },
+	{ id: "g", org_id: "o1", team: "Gold", status: "late", amount: "0.25" },
+	{ id: "d", org_id: "o2", team: "Blue", status: "open", amount: "NaN" },
+	{ id: "e", org_id: "o2", team: "Blue", status: "done", amount: "1.00" },
+	{ id: "f", org_id: "o2", team: "Blue", status: "late", amount: "2.00" },
+];
+
+const calendar = { timezone: "UTC", weekStart: 1, fiscalYearStartMonth: 1 } as const;
+const NOW = new Date("2026-11-11T00:00:00Z");
+const context = { signal: new AbortController().signal, deadline: Number.POSITIVE_INFINITY };
+
+/** The memory source, each read answered on a later turn, its reads counted. */
+function counting(): { source: CustomSource; reads: number; most: number } {
+	const memory = memorySource(tablesOf(model, { line: rows }));
+	const seen = { reads: 0, most: 0, open: 0 };
+	const source: CustomSource = {
+		kind: "custom",
+		answer: async (request, ctx) => {
+			seen.reads++;
+			seen.open++;
+			seen.most = Math.max(seen.most, seen.open);
+			await new Promise((resolve) => {
+				setTimeout(resolve, 1);
+			});
+			seen.open--;
+			return memory.answer(request, ctx);
+		},
+	};
+	return Object.assign(seen, { source });
+}
+
+async function reads(query: WireQuery, org = "o1") {
+	const seen = counting();
+	const principal = { channel: "user" as const, viewer: { id: "u1", tenant: { org } } };
+	const input = { model, query, principal, now: NOW, calendar };
+	const { answer } = await readQuery(input, customReader(seen.source, context));
+	const { columns: _columns, ...expected } = evaluate({ ...input, data: { line: rows } });
+	expect(answer).toEqual(expected);
+	return { reads: seen.reads, most: seen.most };
+}
+
+const q = (measures: string[], more: Partial<WireQuery> = {}): WireQuery => ({
+	kind: "aggregate",
+	source: "line",
+	measures: measures.map((measure, i) => ({ id: `m${i + 1}` as const, measure })),
+	...more,
+});
+
+describe("the reads a query asks of a custom source", () => {
+	it("counts NaN in the first level that reads every row, not a read of its own", async () => {
+		expect(await reads(q(["line.amount"]))).toEqual({ reads: 1, most: 1 });
+	});
+
+	it("still refuses a NaN that read counts", async () => {
+		await expect(reads(q(["line.amount"]), "o2")).rejects.toMatchObject({
+			code: "NUMERIC_STORAGE",
+		});
+		await expect(reads(q(["line.amount"]), "o2")).rejects.toThrow(EngineError);
+	});
+
+	it("still refuses a NaN in a group a limit leaves out", async () => {
+		const query = q(["line.amount"], {
+			dimensions: [{ id: "d1", member: "line.status" }],
+			limit: 1,
+			order: [{ by: "d1", dir: "asc" }],
+		});
+		await expect(reads(query, "o2")).rejects.toMatchObject({ code: "NUMERIC_STORAGE" });
+	});
+
+	it("asks for the totals and the groups at once", async () => {
+		const query = q(["line.amount"], {
+			dimensions: [{ id: "d1", member: "line.team" }],
+			limit: 1,
+			other: true,
+			total: true,
+		});
+		// The totals (counting NaN), the groups beside them, then Other of the groups left out.
+		expect(await reads(query)).toEqual({ reads: 3, most: 2 });
+	});
+
+	it("asks for a cut's kept rows and Other's at once", async () => {
+		const query = q(["line.count"], {
+			dimensions: [
+				{ id: "d1", member: "line.team", limit: 1, other: true },
+				{ id: "d2", member: "line.status" },
+			],
+		});
+		// The ranking, then the kept rows and Other's together.
+		expect(await reads(query)).toEqual({ reads: 3, most: 2 });
+	});
+});

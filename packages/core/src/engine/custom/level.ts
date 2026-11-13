@@ -6,7 +6,7 @@ import { type Asking, checked } from "./ask";
 import { intOf, plainOf } from "./cells";
 import { emptyCell, type Planned } from "./measures";
 import type { Query } from "./query";
-import type { GroupedRead, HostCell, ReadOrder } from "./request";
+import type { GroupedRead, HostCell, ReadFilter, ReadMeasure, ReadOrder } from "./request";
 
 type Shape = { bucket: boolean; keys: number };
 
@@ -71,36 +71,55 @@ function onlyRow(
 	return [decodeRow(q, shape, only ?? request.measures.map((m) => emptyCell(m)))];
 }
 
-/** One level, one grouped read: the host's rows, checked for width and decoded. */
-export async function levelOf(ask: Asking, q: Query, level: Level): Promise<LevelRead> {
+/** The rows holding NaN in any of these decimal columns. */
+const nanWhere = (columns: readonly string[]): ReadFilter => ({
+	any: columns.map((column) => ({ column, op: "equals" as const, values: ["NaN"] })),
+});
+
+/**
+ * One level, one grouped read: the host's rows, checked for width and decoded. With `nan`,
+ * the read also counts the rows holding NaN in those decimal columns, in every group: `nan`
+ * of the answer is the count over every row the level reads.
+ */
+export async function levelOf(
+	ask: Asking,
+	q: Query,
+	level: Level,
+	nan?: readonly string[],
+): Promise<LevelRead & { nan?: bigint }> {
 	const shape = {
 		bucket: level.bucket && q.base.bucket !== undefined,
 		keys: level.keys ? q.dims.length : 0,
 	};
 	const request = requestOf(q, level, shape);
+	const counts: ReadMeasure[] = nan === undefined ? [] : [{ kind: "count", where: nanWhere(nan) }];
 	checked(ask);
-	const rows = await ask.source.answer(request, ask.context);
-	const width = (shape.bucket ? 1 : 0) + shape.keys + request.measures.length;
-	if (rows.some((row) => row.length !== width))
+	const answered = await ask.source.answer(
+		{ ...request, measures: [...request.measures, ...counts] },
+		ask.context,
+	);
+	const width = (shape.bucket ? 1 : 0) + shape.keys + request.measures.length + counts.length;
+	if (answered.some((row) => row.length !== width))
 		throw new TypeError(
 			`The custom source answered a read of "${request.source.name}" with a row that does not have ${width} cells: [bucket?, ...dimensions, ...measures].`,
 		);
-	if (!shape.bucket && shape.keys === 0) return { rows: onlyRow(q, level, request, rows) };
-	return { rows: rows.map((row) => decodeRow(q, shape, row)) };
+	const rows = answered.map((row) => row.slice(0, width - counts.length));
+	const counted =
+		nan === undefined ? {} : { nan: answered.reduce((n, row) => n + intOf(row.at(-1)), 0n) };
+	if (!shape.bucket && shape.keys === 0)
+		return { rows: onlyRow(q, level, request, rows), ...counted };
+	return { rows: rows.map((row) => decodeRow(q, shape, row)), ...counted };
 }
 
 /**
  * Refuses when a decimal column the measures read holds NaN in any row the query reads,
- * whichever group it falls in: one read of those rows, counted, before the first level.
+ * whichever group it falls in: one read of those rows, counted, when no level counts them.
  */
 export async function checkNaN(ask: Asking, q: Query, columns: readonly string[]): Promise<void> {
-	const nan = {
-		any: columns.map((column) => ({ column, op: "equals" as const, values: ["NaN"] })),
-	};
 	const { bucket: _bucket, ...base } = q.base;
 	checked(ask);
 	const [row] = await ask.source.answer(
-		{ ...base, dimensions: [], measures: [{ kind: "count", where: nan }] },
+		{ ...base, dimensions: [], measures: [{ kind: "count", where: nanWhere(columns) }] },
 		ask.context,
 	);
 	refuseNaN(row === undefined ? 0 : intOf(row[0]));

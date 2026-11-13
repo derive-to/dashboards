@@ -128,6 +128,30 @@ export function segmentOtherQuery(query: WireQuery, kept: Kept): WireQuery | und
 	};
 }
 
+/**
+ * The rows `keptQuery` and `segmentOtherQuery` both read, as one query: the query with every
+ * cut but the one that keeps Other (`rows`), and that dimension's kept filter (`kept`). The
+ * kept query's rows are the ones `kept` is true for; Other's, the ones it is false for.
+ * Undefined when `segmentOtherQuery` is.
+ */
+export function segmentSplit(
+	query: WireQuery,
+	kept: Kept,
+): { index: number; kept: WireFilter; rows: WireQuery } | undefined {
+	const dims = query.dimensions ?? [];
+	const index = dims.findIndex((d) => d.other === true);
+	const dimension = dims[index];
+	const ranked = kept.get(index) ?? [];
+	if (dimension === undefined || ranked.length <= (dimension.limit ?? Infinity)) return undefined;
+	const filters = withFilters(query, keptFilters(query, kept, index));
+	const rows: WireQuery = {
+		...query,
+		dimensions: dims.map((d) => plain(d)),
+		...(filters === undefined ? {} : { filters }),
+	};
+	return { index, kept: keptFilter(dimension.member, keptOf(query, index, ranked)), rows };
+}
+
 /** Order entries after a dimension is removed: later dimension aliases move down by one. */
 function renumber(
 	order: NonNullable<WireQuery["order"]>,

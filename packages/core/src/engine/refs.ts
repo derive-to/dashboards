@@ -3,7 +3,7 @@ import { type CalcRefs, readsTotal } from "../result/calc";
 import type { Key } from "../result/order";
 import type { Primitive } from "../types/primitives";
 import { canonical } from "../value/canonical";
-import { levelRows, type Pass } from "./reader";
+import { both, levelRows, type Pass } from "./reader";
 import type { Decoded } from "./shape";
 
 /**
@@ -19,20 +19,26 @@ export type Refs = {
 
 const bucketId = (bucket: Primitive) => canonical([bucket]);
 
-/** Every row of the range: the one total without a grain, else one more read. */
-async function wholeOf(pass: Pass, totals: readonly Decoded[]) {
-	if (pass.query.time?.grain === undefined) return totals[0]?.cells;
+/** The measures over every row a pass reads, read as one level. */
+async function wholeRow(pass: Pass) {
 	return (await levelRows(pass, { bucket: false, keys: false, nonEmpty: true }))[0]?.cells;
+}
+
+/** Every row of the range: the one total without a grain, else one more read. */
+function wholeOf(pass: Pass, totals: readonly Decoded[]) {
+	if (pass.query.time?.grain === undefined) return totals[0]?.cells;
+	return wholeRow(pass);
 }
 
 /** The reference rows of one query, from its per-bucket totals. */
 export async function refsOf(pass: Pass, totals: readonly Decoded[]): Promise<Refs> {
 	const byBucket = new Map(totals.map((t) => [bucketId(t.bucket), t.cells]));
-	const whole = readsTotal(pass.query) ? await wholeOf(pass, totals) : undefined;
-	const previousWhole =
-		pass.previous === undefined
-			? undefined
-			: (await levelRows(pass.previous, { bucket: false, keys: false, nonEmpty: true }))[0]?.cells;
+	const { previous } = pass;
+	const [whole, previousWhole] = await both(
+		pass.concurrent,
+		() => (readsTotal(pass.query) ? wholeOf(pass, totals) : undefined),
+		() => (previous === undefined ? undefined : wholeRow(previous)),
+	);
 	return {
 		byBucket,
 		...(whole === undefined ? {} : { whole }),

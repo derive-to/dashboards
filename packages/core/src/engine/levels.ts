@@ -2,7 +2,7 @@ import type { Cell } from "../query/types";
 import { readsTotal } from "../result/calc";
 import { otherOf, restriction } from "./other";
 import { type Groups, type Ranked, ranked, readGroups } from "./rank";
-import { levelRows, type Pass } from "./reader";
+import { both, levelRows, type Pass } from "./reader";
 import { bucketRefs, type Refs, refsOf, totalRefs } from "./refs";
 import { type Decoded, fill, perBucketRows, sortSplit, withCalcs } from "./shape";
 import type { Answer } from "./types";
@@ -81,16 +81,27 @@ export async function answer(pass: Pass): Promise<Answer> {
 		);
 		return { ...(await groupedRows(pass, read, refs, own)), ...totals };
 	}
-	const { refs, own, ...totals } = await totalsOf(pass);
-	if (query.time?.grain === undefined && !grouped)
-		return { rows: [await onlyRow(pass, refs)], ...totals };
-	const read = grouped ? await readGroups(pass, false) : undefined;
-	return { ...(await groupedRows(pass, read, refs, own)), ...totals };
+	const [{ refs, own, ...totals }, read] = await both(
+		pass.concurrent,
+		() => totalsOf(pass),
+		() => rowsRead(pass, grouped),
+	);
+	if (read.only !== undefined) return { rows: [onlyRow(pass, refs, read.only)], ...totals };
+	return { ...(await groupedRows(pass, read.groups, refs, own)), ...totals };
+}
+
+/** The read besides the totals: the groups, the one row of a query with neither, or nothing yet. */
+async function rowsRead(
+	pass: Pass,
+	grouped: boolean,
+): Promise<{ groups?: Groups; only?: Decoded[] }> {
+	if (grouped) return { groups: await readGroups(pass, false) };
+	if (pass.query.time?.grain !== undefined) return {};
+	return { only: await levelRows(pass, { bucket: false, keys: false }) };
 }
 
 /** The one row of a query with no dimension and no grain. */
-async function onlyRow(pass: Pass, refs: Refs): Promise<Cell[]> {
-	const [only] = await levelRows(pass, { bucket: false, keys: false });
+function onlyRow(pass: Pass, refs: Refs, [only]: readonly Decoded[]): Cell[] {
 	const cells = only?.cells ?? [];
 	const previous = refs.previousWhole === undefined ? {} : { previous: refs.previousWhole };
 	// The total is the uncut query's when there is one: Other of a dimension's own limit.
@@ -106,8 +117,11 @@ async function groupedRows(
 	own: Decoded | undefined,
 ): Promise<Answer> {
 	const r = read === undefined ? NOT_RANKED : await ranked(pass, refs, read);
-	const other = await otherOf(pass, r, refs, own);
-	const rows = pass.query.time?.grain === undefined ? keptRows(r) : await timeRows(pass, r, refs);
+	const [other, rows] = await both(
+		pass.concurrent,
+		() => otherOf(pass, r, refs, own),
+		() => (pass.query.time?.grain === undefined ? keptRows(r) : timeRows(pass, r, refs)),
+	);
 	const cap = pass.input.maxRows ?? Infinity;
 	const truncated = r.truncated || rows.length > cap;
 	return { rows: rows.slice(0, cap), ...other, ...(truncated ? { truncated } : {}) };
