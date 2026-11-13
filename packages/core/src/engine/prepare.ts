@@ -6,10 +6,10 @@ import { type MemberSql, memberSql } from "./members";
 import { nanPart } from "./numbers";
 import { type Fragment, ident, join, sql } from "./sql";
 import type { KeyCol, Prepared } from "./statement";
-import { bucketSql, queryTime, rangeSql, type Span } from "./time";
+import { bucketSql, instantOnce, queryTime, rangeSql, type Span } from "./time";
 import { isCi, type Parts, twoStep } from "./two-step";
 
-type Rows = Pick<Prepared, "scope" | "from" | "where">;
+type Rows = Pick<Prepared, "scope" | "from" | "where"> & { at?: Fragment };
 
 const and = (parts: readonly Fragment[]) =>
 	parts.length === 0 ? sql`TRUE` : join(parts, sql` AND `);
@@ -53,19 +53,30 @@ function factRows(b: Build, query: WireQuery, span: Span | undefined): Rows {
 		members,
 	);
 	const time = queryTime(b, query);
+	const once = instantOnce(b, query, time, span);
 	const where = [
 		...(filter === undefined ? [] : [filterSql(b, fact.scope, filter)]),
 		...b.plan.guards.map((g) => guardSql(b, fact.scope, g)),
-		...(time === undefined || span === undefined ? [] : [rangeSql(b, "f", time, span)]),
+		...(time === undefined || span === undefined ? [] : [rangeSql(b, time, span, once?.at)]),
 	];
-	return { scope: fact.scope, from: fact.from, where: and(where) };
+	const from = once === undefined ? fact.from : sql`${fact.from} ${once.join}`;
+	return {
+		scope: fact.scope,
+		from,
+		where: and(where),
+		...(once === undefined ? {} : { at: once.at }),
+	};
 }
 
-function bucketOf(b: Build, query: WireQuery, span: Span | undefined): Fragment | undefined {
+function bucketOf(
+	b: Build,
+	query: WireQuery,
+	...[rows, span]: [Rows, Span | undefined]
+): Fragment | undefined {
 	const time = queryTime(b, query);
 	const grain = query.time?.grain;
 	if (time === undefined || grain === undefined || span === undefined) return undefined;
-	return bucketSql(b, time, grain, span);
+	return bucketSql(b, time, grain, span, rows.at);
 }
 
 /** Every level in one step: a key that compares without case joins its folds. */
@@ -112,7 +123,7 @@ export function prepare(b: Build, query: WireQuery, span: Span | undefined): Pre
 	const parts: Parts = {
 		measures: queryMeasures(b, query).map((m) => measureCols(b, rows.scope, m.def, m.line)),
 		nan: nanPart(b, query, rows.scope.alias),
-		bucket: bucketOf(b, query, span),
+		bucket: bucketOf(b, query, rows, span),
 	};
 	const staged = dims.some((m) => isCi(m)) && parts.measures.every((m) => m.parts !== undefined);
 	return staged ? twoStep(b, rows, dims, parts) : oneStep(b, rows, dims, parts);

@@ -33,18 +33,73 @@ const model = defineModel({
 			dimensions: {
 				team: { kind: "string", column: "team", collation: "ci" },
 				status: { kind: "string", column: "status", collation: "binary" },
+				at: { kind: "time", column: "at", storage: "text_parseable" },
 			},
 		},
 	},
 });
 
 const rows: DataRow[] = [
-	{ id: "a", org_id: "o1", team: "Red", status: "open", amount: "1.50", score: 1, person: "u1" },
-	{ id: "b", org_id: "o1", team: "red", status: "done", amount: "2.00", score: 2, person: "u2" },
-	{ id: "c", org_id: "o1", team: "Blue", status: "open", amount: "4.25", score: 4, person: "u1" },
-	{ id: "d", org_id: "o2", team: "Blue", status: "open", amount: "NaN", score: 8, person: "u3" },
-	{ id: "e", org_id: "o2", team: "Blue", status: "done", amount: "1.00", score: 8, person: "u3" },
-	{ id: "f", org_id: "o2", team: "Blue", status: "late", amount: "2.00", score: 8, person: "u3" },
+	{
+		id: "a",
+		at: "2026-11-01T03:30:00Z",
+		org_id: "o1",
+		team: "Red",
+		status: "open",
+		amount: "1.50",
+		score: 1,
+		person: "u1",
+	},
+	{
+		id: "b",
+		at: "2026-11-01T06:30:00Z",
+		org_id: "o1",
+		team: "red",
+		status: "done",
+		amount: "2.00",
+		score: 2,
+		person: "u2",
+	},
+	{
+		id: "c",
+		at: "2026-11-03T12:00:00+01:00",
+		org_id: "o1",
+		team: "Blue",
+		status: "open",
+		amount: "4.25",
+		score: 4,
+		person: "u1",
+	},
+	{
+		id: "d",
+		at: "2026-11-02T00:00:00Z",
+		org_id: "o2",
+		team: "Blue",
+		status: "open",
+		amount: "NaN",
+		score: 8,
+		person: "u3",
+	},
+	{
+		id: "e",
+		at: "nonsense",
+		org_id: "o2",
+		team: "Blue",
+		status: "done",
+		amount: "1.00",
+		score: 8,
+		person: "u3",
+	},
+	{
+		id: "f",
+		at: "2026-11-04T00:00:00Z",
+		org_id: "o2",
+		team: "Blue",
+		status: "late",
+		amount: "2.00",
+		score: 8,
+		person: "u3",
+	},
 ];
 
 let db: PGlite;
@@ -134,6 +189,30 @@ describe("the statements a query runs", () => {
 		expect(answer).toEqual(expected);
 		// Both rankings, then the kept rows and the rows Other folds, in one read of the fact.
 		expect(reads).toEqual([1, 1]);
+	});
+
+	it("reads a text time once per row for its range and its buckets", async () => {
+		const time = {
+			dimension: "line.at",
+			grain: "hour" as const,
+			range: { from: "2026-10-31T00:00:00Z", to: "2026-11-05T00:00:00Z" },
+		};
+		const query = q(["line.count"], { ...byTeam, time });
+		const texts: string[] = [];
+		const inner = session(db);
+		const zoned = { ...calendar, timezone: "America/New_York" };
+		const input = { model, query, principal, now: NOW, calendar: zoned };
+		const { answer } = await runQuery(input, {
+			run: (statement) => {
+				texts.push(statement.text);
+				return inner.run(statement);
+			},
+		});
+		const { columns: _columns, ...expected } = evaluate({ ...input, data: { line: rows } });
+		expect(answer).toEqual(expected);
+		// The groups, then their rows by hour: each parses the text once, in a lateral subquery
+		// whose value the range and every clock-change arm read.
+		expect(texts.map((t) => t.split('"f"."at" ~').length - 1)).toEqual([1, 1]);
 	});
 
 	it("compares a member without case by an expression an index can hold", async () => {

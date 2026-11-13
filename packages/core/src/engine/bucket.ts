@@ -47,14 +47,20 @@ function hourSql(
 	return sql`CASE WHEN ${wall} < ${change} THEN ${start} ELSE ${wall} END`;
 }
 
-export function bucketSql(b: Build, dim: TimeDim, grain: Grain, span: Span): Fragment {
+/** A row's bucket. `at`: the row's instant, when it is computed once already (`instantOnce`). */
+export function bucketSql(
+	b: Build,
+	dim: TimeDim,
+	grain: Grain,
+	...[span, at]: [Span, Fragment | undefined]
+): Fragment {
 	const alias = "f";
 	if (dim.storage === "date") {
 		if (grain === "hour")
 			throw new EngineError("GRAIN_INVALID", "A date has no hours; use day or longer.");
 		return b.dialect.bucketDay(b.dialect.dateEpochDay(ident(alias, dim.column)), grain, b.calendar);
 	}
-	const instant = sql`CAST(${instantSql(b, alias, dim)} AS bigint)`;
+	const instant = sql`CAST(${at ?? instantSql(b, alias, dim)} AS bigint)`;
 	const segments = offsetSegments(span, b.calendar.timezone);
 	const arms = segments.map(
 		(s) =>
