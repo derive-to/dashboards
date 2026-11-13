@@ -54,8 +54,8 @@ async function engine(input: OracleInput & { maxRows?: number }, reader: Reader)
 
 /** The SQL reader without the split: every query's levels read apart. */
 const apart = (db: PGlite): Reader => {
-	const { split: _split, ...reader } = sqlReader(session(db));
-	return reader;
+	const reader = sqlReader(session(db));
+	return { open: (input, plan) => reader.open(input, plan) };
 };
 
 describe("a split read of the kept rows and Other's", () => {

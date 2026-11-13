@@ -72,8 +72,8 @@ function counted(): { reader: Reader; texts: string[] } {
 }
 
 const apart = (): Reader => {
-	const { split: _split, ...reader } = sqlReader(session(db));
-	return reader;
+	const reader = sqlReader(session(db));
+	return { open: (input, plan) => reader.open(input, plan) };
 };
 
 const query = (measure: string, limit: number, more: Partial<WireQuery> = {}): WireQuery => ({

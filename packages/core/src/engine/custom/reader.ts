@@ -23,7 +23,9 @@ function customReads(ask: Asking, ...[query, span]: Parameters<Store["reads"]>):
 		if (decimals.length === 0) return levelOf(ask, q, l);
 		if (checking === undefined && everyRow(l)) {
 			const read = levelOf(ask, q, l, decimals);
-			const check = read.then((r) => refuseNaN(r.nan));
+			const check = (async () => {
+				refuseNaN((await read).nan);
+			})();
 			// Every later level awaits it; this one throws what it throws.
 			check.catch(() => null);
 			checking = check;
