@@ -31,6 +31,27 @@ function usePreview(dashboardId: string) {
 }
 
 /**
+ * The preview to show: once a decision has moved the draft onto the version the review was
+ * over, that version's news and the changes both made still show, until the review closes.
+ */
+type Over = { preview: Preview; dropped: readonly string[] };
+
+function overThen(loaded: Preview | undefined, over: Over | undefined): Preview | undefined {
+	if (loaded === undefined || over === undefined || loaded.head !== over.preview.head)
+		return loaded;
+	const overlaps = over.preview.overlaps.filter((o) => !over.dropped.includes(o.commandId));
+	if (loaded.head !== loaded.base) return { ...loaded, overlaps };
+	const { base, since, publishedBy } = over.preview;
+	return {
+		...loaded,
+		base,
+		since,
+		overlaps,
+		...(publishedBy === undefined ? {} : { publishedBy }),
+	};
+}
+
+/**
  * The review of a draft before it goes live, for the review panel or a host's own: what
  * publishing would change, what others published since the draft started, and each change
  * that no longer applies or changes a widget someone also changed. `drop` and `putBack` decide those; `publish` sends the version the
@@ -39,8 +60,14 @@ function usePreview(dashboardId: string) {
  */
 export function useReview(dashboardId: string, edit: DraftEditor) {
 	const { client } = useDashboards();
-	const { preview, setPreview, loading, failed, load } = usePreview(dashboardId);
+	const { preview: loaded, setPreview, loading, failed, load } = usePreview(dashboardId);
 	const [moved, setMoved] = useState<Moved>();
+	const [over, setOver] = useState<Over>();
+	// Who published and what, and the changes both made, as the review first showed them over
+	// that version: deciding one change moves the draft onto it, and the rest stay in view.
+	if (loaded !== undefined && loaded.head !== loaded.base && over?.preview !== loaded)
+		setOver({ preview: loaded, dropped: [] });
+	const preview = overThen(loaded, over);
 	const decide = async (decision: { drop?: string[]; restore?: string[] }) => {
 		if (preview === undefined) return;
 		const ok = await edit.run(async () => {
@@ -54,7 +81,10 @@ export function useReview(dashboardId: string, edit: DraftEditor) {
 			});
 			edit.replace(rebased);
 		});
-		if (ok) await load();
+		if (!ok) return;
+		if (over !== undefined)
+			setOver({ ...over, dropped: [...over.dropped, ...(decision.drop ?? [])] });
+		await load();
 	};
 	const publish = async () => {
 		if (preview === undefined) return;

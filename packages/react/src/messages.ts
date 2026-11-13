@@ -98,12 +98,16 @@ export type Messages = ReviewMessages & {
 	/** Screen-reader names of a tile's Edit and Remove, which say which tile. */
 	editWidget: (title: string) => string;
 	removeWidget: (title: string) => string;
+	moveUp: (title: string) => string;
+	moveDown: (title: string) => string;
 	/** Screen-reader names of a tile's grip and corner while editing, and the hint they share. */
 	moveWidget: (title: string) => string;
 	resizeWidget: (title: string) => string;
 	arrangeHint: string;
 	undo: string;
-	discardAsk: string;
+	discardAsk: (changes: number) => string;
+	/** A tab with no widgets yet, while editing. */
+	emptyTab: string;
 	/** The button that confirms a discard, so it never reads the same as the one that asked. */
 	discardConfirm: string;
 	keepEditing: string;

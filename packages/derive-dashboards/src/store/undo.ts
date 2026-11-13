@@ -1,6 +1,6 @@
 import { type Author, type DashAdapter, reduceAll, type Tenant } from "@derive-dashboards/core";
 import { HttpError } from "../http";
-import { keptCommands, stepsIn } from "./commands";
+import { keptCommands } from "./commands";
 import {
 	advanceDraft,
 	baseDoc,
@@ -46,7 +46,7 @@ export function undo(
 			],
 		});
 		return {
-			draft: draftOf({ ...row, spec: outcome.doc, revision }, stepsIn(remaining)),
+			draft: draftOf({ ...row, spec: outcome.doc, revision }, remaining),
 			undone: kept.filter((k) => k.revision === last).map((k) => k.body),
 		};
 	});

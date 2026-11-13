@@ -14,7 +14,7 @@ import {
 } from "@derive-dashboards/core";
 import { sha256 } from "../cache";
 import { HttpError } from "../http";
-import { loadDraft } from "./commands";
+import { type Kept, keptCommands, loadDraft } from "./commands";
 import {
 	advanceDraft,
 	dashboardRow,
@@ -127,7 +127,7 @@ export function startDraft(
 				...fresh,
 			};
 			await tx.create({ table: "dd_dashboard_draft", data });
-			return draftOf(data, 0);
+			return draftOf(data, []);
 		}
 		const generation = Number(existing["generation"]) + 1;
 		await tx.updateMany({
@@ -135,7 +135,7 @@ export function startDraft(
 			where: [{ field: "id", value: existing["id"] }],
 			set: { ...fresh, generation },
 		});
-		return draftOf({ ...existing, ...fresh, generation }, 0);
+		return draftOf({ ...existing, ...fresh, generation }, []);
 	});
 }
 
@@ -147,18 +147,10 @@ const digestOf = (command: Command) => sha256(canonical(bodyOf(command)));
  * acknowledged; the same id with another body is refused.
  */
 async function newCommands(
-	tx: DashAdapter,
-	draftId: unknown,
+	kept: readonly Kept[],
 	commands: readonly Command[],
 ): Promise<{ fresh: Command[]; acknowledged: CommandId[] }> {
-	const seen = await tx.findMany({
-		table: "dd_dashboard_draft_command",
-		where: [
-			{ field: "draft_id", value: draftId },
-			{ field: "command_id", op: "in", value: commands.map((c) => c.commandId) },
-		],
-	});
-	const digests = new Map(seen.map((r) => [String(r["command_id"]), String(r["digest"])]));
+	const digests = new Map(kept.map((k) => [k.commandId, k.digest]));
 	const fresh: Command[] = [];
 	const acknowledged: CommandId[] = [];
 	for (const command of commands) {
@@ -175,6 +167,29 @@ async function newCommands(
 			);
 	}
 	return { fresh, acknowledged };
+}
+
+/** Keeps a batch's commands after the draft's, in order. */
+async function keep(
+	tx: DashAdapter,
+	a: { draftId: unknown; added: readonly Kept[]; first: number; at: string },
+) {
+	const { draftId, added, first, at } = a;
+	for (const [i, k] of added.entries()) {
+		// oxlint-disable-next-line no-await-in-loop -- one transaction, one statement at a time
+		await tx.create({
+			table: "dd_dashboard_draft_command",
+			data: {
+				draft_id: draftId,
+				command_id: k.commandId,
+				digest: k.digest,
+				body: k.body,
+				revision: k.revision,
+				seq: first + i,
+				created_at: at,
+			},
+		});
+	}
 }
 
 /**
@@ -194,8 +209,9 @@ export function applyDraft(
 ): Promise<{ draft: Draft; acknowledged: readonly CommandId[] }> {
 	return inTransaction(db, async (tx) => {
 		const { row } = await openDraft(tx, a);
-		const { fresh, acknowledged } = await newCommands(tx, row["id"], a.commands);
-		const current = await loadDraft(tx, row);
+		const kept = await keptCommands(tx, row["id"]);
+		const { fresh, acknowledged } = await newCommands(kept, a.commands);
+		const current = draftOf(row, kept);
 		// A retry of a batch already applied is acknowledged whatever revision it names: the
 		// client that lost the answer still holds the revision it sent the batch against.
 		if (fresh.length === 0) return { draft: current, acknowledged };
@@ -209,27 +225,16 @@ export function applyDraft(
 		const revision = current.revision + 1;
 		const at = now();
 		await advanceDraft(tx, row, { spec: outcome.doc, revision, updated_at: at });
-		const digests = await Promise.all(fresh.map((c) => digestOf(c)));
-		const first = await tx.count({
-			table: "dd_dashboard_draft_command",
-			where: [{ field: "draft_id", value: row["id"] }],
-		});
-		for (const [i, command] of fresh.entries()) {
-			// oxlint-disable-next-line no-await-in-loop -- one transaction, one statement at a time
-			await tx.create({
-				table: "dd_dashboard_draft_command",
-				data: {
-					draft_id: row["id"],
-					command_id: command.commandId,
-					digest: digests[i],
-					body: bodyOf(command),
-					revision,
-					seq: first + i,
-					created_at: at,
-				},
-			});
-		}
-		const draft = draftOf({ ...row, spec: outcome.doc, revision }, current.steps + 1);
+		const added = await Promise.all(
+			fresh.map(async (c) => ({
+				commandId: c.commandId,
+				body: bodyOf(c),
+				revision,
+				digest: await digestOf(c),
+			})),
+		);
+		await keep(tx, { draftId: row["id"], added, first: kept.length, at });
+		const draft = draftOf({ ...row, spec: outcome.doc, revision }, [...kept, ...added]);
 		return { draft, acknowledged };
 	});
 }

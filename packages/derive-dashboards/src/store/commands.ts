@@ -22,12 +22,9 @@ export async function keptCommands(tx: DashAdapter, draftId: unknown): Promise<K
 	}));
 }
 
-/** How many edits Undo can step back through: one per revision that applied commands. */
-export const stepsIn = (kept: readonly Kept[]) => new Set(kept.map((k) => k.revision)).size;
-
 /** A draft row with its undo steps counted. */
 export async function loadDraft(tx: DashAdapter, row: Row): Promise<Draft> {
-	return draftOf(row, stepsIn(await keptCommands(tx, row["id"])));
+	return draftOf(row, await keptCommands(tx, row["id"]));
 }
 
 /** Replaces a draft's kept commands with these, in order. */

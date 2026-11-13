@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useDashboards } from "./context";
 import type { DashboardProps } from "./Dashboard";
 import { EditBar } from "./EditBar";
@@ -9,21 +10,29 @@ import type { Board } from "./useBoard";
 /** The notice after a publish; its Undo restores the version before as the next one. */
 function Published({ board, props }: { board: Board; props: DashboardProps }) {
 	const { client } = useDashboards();
+	const [failed, setFailed] = useState<string>();
 	const { notice } = board;
 	if (notice === undefined) return null;
 	const undo = async () => {
-		await client.restore({
-			dashboardId: props.id,
-			version: notice.version - 1,
-			requestId: crypto.randomUUID(),
-		});
-		board.setNotice(undefined);
-		board.refresh();
+		const restored = notice.version - 1;
+		try {
+			const made = await client.restore({
+				dashboardId: props.id,
+				version: restored,
+				requestId: crypto.randomUUID(),
+			});
+			setFailed(undefined);
+			board.setNotice({ version: made.version, restored });
+			board.refresh();
+		} catch (failure) {
+			setFailed(failure instanceof Error ? failure.message : String(failure));
+		}
 	};
 	return (
 		<PublishedNotice
 			published={notice}
-			canUndo={board.canEdit && notice.version > 1}
+			error={failed}
+			canUndo={board.canEdit && notice.version > 1 && !("restored" in notice)}
 			onUndo={() => void undo()}
 			onHistory={board.panels.openHistory}
 			onDismiss={() => {
@@ -57,7 +66,8 @@ export function Bars({ board, props }: { board: Board; props: DashboardProps }) 
 					onBack={() => {
 						panels.setPreviewing(undefined);
 					}}
-					onRestored={() => {
+					onRestored={(made) => {
+						board.setNotice({ version: made, restored: panels.previewing ?? made - 1 });
 						panels.close();
 						board.refresh();
 					}}

@@ -135,10 +135,10 @@ function useVersionActions(dashboardId: string) {
 	return {
 		busy,
 		error,
-		restore: (version: number, done: () => void) =>
+		restore: (version: number, done: (made: number) => void) =>
 			run(async () => {
-				await client.restore({ dashboardId, version, requestId: crypto.randomUUID() });
-				done();
+				const made = await client.restore({ dashboardId, version, requestId: crypto.randomUUID() });
+				done(made.version);
 			}),
 		copy: (version: number, title: string, done: (id: string) => void) =>
 			run(async () => {
@@ -156,7 +156,8 @@ type VersionBarProps = {
 	title: string;
 	canRestore: boolean;
 	onBack: () => void;
-	onRestored: () => void;
+	/** With the version the restore made. */
+	onRestored: (made: number) => void;
 	onCopied?: ((dashboardId: string) => void) | undefined;
 };
 

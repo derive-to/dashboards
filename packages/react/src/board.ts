@@ -144,6 +144,11 @@ export function showing(a: {
 	return draftShown({ ...a, reviewing: a.panels.panel === "review" });
 }
 
+/** Whether a key went to a field the person is typing in. */
+const isTyping = (event: KeyboardEvent) =>
+	event.target instanceof HTMLElement &&
+	event.target.closest("input, textarea, select, [contenteditable]") !== null;
+
 /** The keys a draft listens for: Undo, Redo, Review and publish, and Escape to close a panel. */
 export function useShortcuts(a: { edit: DraftEditor; onReview: () => void; onEscape: () => void }) {
 	const latest = useRef(a);
@@ -151,10 +156,9 @@ export function useShortcuts(a: { edit: DraftEditor; onReview: () => void; onEsc
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
 			const { edit, onReview, onEscape } = latest.current;
-			if (event.key === "Escape") onEscape();
-			const typing =
-				event.target instanceof HTMLElement &&
-				event.target.closest("input, textarea, select, [contenteditable]") !== null;
+			const typing = isTyping(event);
+			// Escape in a field is the field's own: it puts back what was there, nothing else.
+			if (event.key === "Escape" && !typing) onEscape();
 			if (edit.draft === undefined || typing || !(event.metaKey || event.ctrlKey)) return;
 			if (event.key.toLowerCase() === "z") {
 				event.preventDefault();

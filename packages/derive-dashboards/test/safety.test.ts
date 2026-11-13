@@ -100,7 +100,7 @@ describe("a change over someone else's", () => {
 		await publishAs("agent", id, "ov-p");
 		const preview = await ask("/dashboards/draft/preview", "narrow", { dashboardId: id });
 		expect(preview.body.overlaps).toEqual([
-			{ commandId: "ov-x", widget: { id: "w1", title: "Agent's" } },
+			{ commandId: "ov-x", widget: { id: "w1", title: "Agent's" }, parts: ["removed"] },
 		]);
 		expect(preview.body.refused).toEqual([]);
 	});
@@ -136,7 +136,7 @@ describe("a change over someone else's", () => {
 		await publishAs("agent", id, "pa-p");
 		const preview = await ask("/dashboards/draft/preview", "narrow", { dashboardId: id });
 		expect(preview.body.overlaps).toEqual([
-			{ commandId: "pa-t", widget: { id: "w1", title: "Agent's" } },
+			{ commandId: "pa-t", widget: { id: "w1", title: "Agent's" }, parts: ["title"] },
 		]);
 	});
 });

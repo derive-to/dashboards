@@ -44,7 +44,7 @@ describe("messages", () => {
 			</DashboardsProvider>,
 		);
 		expect(await screen.findByText("Gesamt")).toBeTruthy();
-		expect(screen.getAllByRole("button", { name: "Zeilen" }).length).toBeGreaterThan(0);
+		expect(screen.getAllByText("Zeilen").length).toBeGreaterThan(0);
 		fireEvent.click(screen.getByRole("button", { name: "Letzte 7 Tage" }));
 		expect(await screen.findByRole("button", { name: "Zurücksetzen" })).toBeTruthy();
 	});
@@ -67,8 +67,8 @@ describe("filters and rows", () => {
 				<Dashboard id="default:acme" />
 			</DashboardsProvider>,
 		);
-		const [rows] = await screen.findAllByRole("button", { name: "Rows" });
-		fireEvent.click(rows as HTMLElement);
+		const rows = await screen.findByRole("button", { name: "Rows behind Open tasks" });
+		fireEvent.click(rows);
 		const dialog = await screen.findByRole("dialog", { name: "Rows behind Open tasks" });
 		expect(await within(dialog).findByText(/^Nov 3, 2026, /u)).toBeTruthy();
 		fireEvent.click(within(dialog).getByRole("button", { name: "Show more" }));

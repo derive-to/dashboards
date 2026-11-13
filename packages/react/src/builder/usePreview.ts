@@ -1,7 +1,9 @@
 import { type QueryAnswer, toWire, type WireQuery } from "@derive-dashboards/core";
+import { useRef } from "react";
 import useSWR from "swr";
 import { DashboardsError } from "../client";
 import { useDashboards } from "../context";
+import { useDebounced } from "../debounce";
 import type { Messages } from "../messages";
 import type { BuilderState } from "./base";
 
@@ -28,13 +30,29 @@ function previewProblem(error: unknown, messages: Messages): string | undefined 
 	return error.message;
 }
 
+/**
+ * The query once typing pauses, with the text that names it: typing a label or a formula runs
+ * the query when the typing stops, not on every key.
+ */
+function useSettled(current: WireQuery | undefined) {
+	const text = current === undefined ? undefined : JSON.stringify(current);
+	const sent = useDebounced(text, 300);
+	const queries = useRef(new Map<string, WireQuery>());
+	if (text !== undefined && current !== undefined && !queries.current.has(text)) {
+		// Only the query on screen and the one last sent are ever asked for.
+		for (const key of queries.current.keys()) if (key !== sent) queries.current.delete(key);
+		queries.current.set(text, current);
+	}
+	return { sent, query: sent === undefined ? undefined : queries.current.get(sent) };
+}
+
 /** The live answer to the query being built; the last one stays while the next loads. */
 export function usePreview(state: BuilderState) {
 	const { client, messages } = useDashboards();
 	const wire = wireOf(state);
-	const { query } = wire;
+	const { query, sent } = useSettled(wire.query);
 	const answer = useSWR<QueryAnswer>(
-		query === undefined ? null : ["dd-preview", JSON.stringify(query)],
+		query === undefined ? null : ["dd-preview", sent],
 		() => (query === undefined ? Promise.reject(new Error("No query.")) : client.queryRun(query)),
 		{ keepPreviousData: true },
 	);

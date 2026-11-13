@@ -2,6 +2,7 @@ import type { Primitive, StoredFilter } from "@derive-dashboards/core";
 import { useState } from "react";
 import useSWR from "swr";
 import { useDashboards } from "../context";
+import { useDebounced } from "../debounce";
 import { fieldOptions } from "./options";
 import { Picker } from "./Picker";
 import { Chip, Entry, Section, type SectionProps } from "./Sections";
@@ -41,8 +42,13 @@ function ValuePicker(props: {
 }) {
 	const { client, messages } = useDashboards();
 	const [search, setSearch] = useState("");
-	const values = useSWR(["dd-member-values", props.member, search], () =>
-		client.memberValues({ member: props.member, limit: 50, ...(search === "" ? {} : { search }) }),
+	const sent = useDebounced(search, 250);
+	const values = useSWR(["dd-member-values", props.member, sent], () =>
+		client.memberValues({
+			member: props.member,
+			limit: 50,
+			...(sent === "" ? {} : { search: sent }),
+		}),
 	);
 	return (
 		<>

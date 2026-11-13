@@ -37,6 +37,33 @@ function Tabs({
 	);
 }
 
+/** The filters a link carried that this dashboard does not have, named once. */
+function Dropped({ names }: { names: readonly string[] }) {
+	const { messages } = useDashboards();
+	return names.length === 0 ? null : (
+		<p className="dd-tile-note" role="status">
+			{messages.droppedFromLink(names)}
+		</p>
+	);
+}
+
+/** Whether the tab shown has nothing on it, not even a removed tile. */
+const emptyTab = (shown: Showing & { tab: Tab }) =>
+	shown.tab.layout.length === 0 && (shown.ghosts ?? []).length === 0;
+
+/** A tab with nothing on it while editing: what to do first. */
+function EmptyTab({ onAdd }: { onAdd: () => void }) {
+	const { messages } = useDashboards();
+	return (
+		<div className="dd-empty">
+			<p>{messages.emptyTab}</p>
+			<button type="button" className="dd-button dd-primary" onClick={onAdd}>
+				{messages.addWidget}
+			</button>
+		</div>
+	);
+}
+
 /** The canvas: header, tabs, filters, and the grid with its marks. */
 export function Canvas(props: {
 	board: Board;
@@ -45,9 +72,11 @@ export function Canvas(props: {
 	onBuild: (b: { widgetId?: string }) => void;
 	dashboard: DashboardProps;
 }) {
-	const { messages } = useDashboards();
 	const { board, shown } = props;
 	const { edit, panels, view } = board;
+	const add = () => {
+		props.onBuild({});
+	};
 	return (
 		<>
 			<Header
@@ -57,19 +86,14 @@ export function Canvas(props: {
 				waiting={board.waiting}
 				edit={edit}
 				historyOpen={panels.panel === "history"}
-				onAdd={() => {
-					props.onBuild({});
-				}}
+				onAdd={add}
 				onHistory={panels.toggleHistory}
 				link={() => linkTo(view.current, props.dashboard.linkFor)}
 			/>
-			{view.dropped.length === 0 ? null : (
-				<p className="dd-tile-note" role="status">
-					{messages.droppedFromLink(view.dropped)}
-				</p>
-			)}
+			<Dropped names={view.dropped} />
 			<Tabs doc={shown.doc} current={shown.tab} onSelect={view.setTab} />
 			<FilterBar controls={shown.doc.controls} picks={view.picks} onChange={view.setPicks} />
+			{edit.draft === undefined || !emptyTab(shown) ? null : <EmptyTab onAdd={add} />}
 			<Grid
 				doc={shown.doc}
 				tab={shown.tab}

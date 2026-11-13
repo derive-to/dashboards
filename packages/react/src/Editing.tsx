@@ -9,6 +9,7 @@ import { useState } from "react";
 import { WidgetBuilder } from "./builder/WidgetBuilder";
 import { useDashboards } from "./context";
 import type { DraftEditor } from "./draft";
+import { isShifted } from "./marks";
 
 /** Edit for those who may change the dashboard; while editing, + Add widget instead. */
 export function EditButton({
@@ -30,6 +31,8 @@ export function EditButton({
 		<button
 			type="button"
 			className="dd-button"
+			// Where focus goes when a panel closes with the button that opened it gone.
+			data-focus-after=""
 			disabled={edit.busy}
 			onClick={adding ? onAdd : () => void edit.start()}
 		>
@@ -57,7 +60,9 @@ export function DiscardButton({ edit }: { edit: DraftEditor }) {
 		);
 	return (
 		<>
-			<span>{messages.discardAsk}</span>
+			<span>
+				{messages.discardAsk(edit.draft?.changes.filter((c) => !isShifted(c)).length ?? 0)}
+			</span>
 			<button
 				type="button"
 				className="dd-button dd-quiet"
@@ -79,16 +84,40 @@ export function DiscardButton({ edit }: { edit: DraftEditor }) {
 	);
 }
 
-/** A tile's own Edit and Remove while the dashboard is a draft, named for the tile. */
+/**
+ * A tile's own Edit and Remove while the dashboard is a draft, named for the tile; at phone
+ * width, where tiles stack and there is no grip to drag, Move up and Move down too.
+ */
 export function TileActions(props: {
 	busy: boolean;
 	title: string;
 	onEdit: () => void;
 	onRemove: () => void;
+	/** Moves the tile one place in the stacked order; absent at that end. */
+	onUp: (() => void) | undefined;
+	onDown: (() => void) | undefined;
 }) {
 	const { messages } = useDashboards();
 	return (
 		<>
+			<button
+				type="button"
+				className="dd-tile-rows dd-phone-only"
+				aria-label={messages.moveUp(props.title)}
+				disabled={props.busy || props.onUp === undefined}
+				onClick={props.onUp}
+			>
+				↑
+			</button>
+			<button
+				type="button"
+				className="dd-tile-rows dd-phone-only"
+				aria-label={messages.moveDown(props.title)}
+				disabled={props.busy || props.onDown === undefined}
+				onClick={props.onDown}
+			>
+				↓
+			</button>
 			<button
 				type="button"
 				className="dd-tile-rows"

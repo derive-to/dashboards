@@ -20,6 +20,20 @@ export type Mark = "new" | "edited" | Arranged | "notInCurrent" | "changedSince"
 /** A widget the draft removed, drawn where it was until publish, so the person sees what goes. */
 export type Ghost = { widget: string; title: string; place: Placement };
 
+/** A move no edit named: room made for another change, counted and marked with that change. */
+export const isShifted = (change: Change) =>
+	change.kind === "widget.moved" && change.shifted === true;
+
+/** The mark one change gives its widget, over any it already has; none for room made. */
+function markOf(change: Change, marks: ReadonlyMap<string, Mark>): Mark | undefined {
+	if (change.kind === "widget.added") return "new";
+	if (change.kind === "widget.edited")
+		return marks.get(change.widget) === "new" ? undefined : "edited";
+	if (change.kind !== "widget.moved" || isShifted(change) || marks.has(change.widget))
+		return undefined;
+	return arranged(change.from, change.to);
+}
+
 /** The mark each changed widget carries, and the removed ones on this tab. */
 export function marksOf(
 	changes: readonly Change[],
@@ -28,13 +42,13 @@ export function marksOf(
 	const marks = new Map<string, Mark>();
 	const ghosts: Ghost[] = [];
 	for (const change of changes) {
-		if (change.kind === "widget.added") marks.set(change.widget, "new");
-		else if (change.kind === "widget.edited" && marks.get(change.widget) !== "new")
-			marks.set(change.widget, "edited");
-		else if (change.kind === "widget.moved" && !marks.has(change.widget))
-			marks.set(change.widget, arranged(change.from, change.to));
-		else if (change.kind === "widget.removed" && change.place?.tab === tab.id)
-			ghosts.push({ widget: change.widget, title: change.title, place: change.place });
+		if (change.kind === "widget.removed") {
+			if (change.place?.tab === tab.id)
+				ghosts.push({ widget: change.widget, title: change.title, place: change.place });
+			continue;
+		}
+		const mark = markOf(change, marks);
+		if (mark !== undefined && "widget" in change) marks.set(change.widget, mark);
 	}
 	return { marks, ghosts };
 }

@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, describe, expect, it } from "vitest";
 import { Dashboard, DashboardsError, DashboardsProvider } from "../src/index";
 import { doc } from "./fake";
-import { draftOf, editable, preview, removed, show, without } from "./review-fixture";
+import { draftOf, editable, preview, removed, renamed, show, without } from "./review-fixture";
 
 afterEach(cleanup);
 
@@ -141,26 +141,31 @@ describe("publishing over a newer version", () => {
 			.toBe(false);
 	});
 
-	it("warns of a widget both changed, lets Publish go ahead, and drops all of the person's changes to it at once", async () => {
+	it("warns of a widget both changed with both titles, keeps the warning through another decision, and keeps theirs in one action", async () => {
 		const rebased: unknown[] = [];
-		const both = (commandId: string) => ({
-			commandId,
-			widget: { id: "open", title: "Open tasks" },
-		});
+		const mine = renamed(doc, "open", "Mine");
 		let current = preview({
 			head: 3,
 			base: 2,
+			doc: mine,
 			since: [{ kind: "widget.edited", widget: "open", title: "Open tasks", parts: ["title"] }],
-			overlaps: [both("c1"), both("c2")],
+			overlaps: [
+				{ commandId: "c2", widget: { id: "open", title: "Open tasks" }, parts: ["title"] },
+			],
+			refused: merged.refused,
 			publishedBy: { author: { id: "u2", kind: "user" }, at: "2026-11-12T10:00:00Z" },
 		});
 		const client = editable({
-			startDraft: () => Promise.resolve(draftOf(1, without, [removed], 1)),
+			startDraft: () => Promise.resolve(draftOf(1, mine, [removed], 1)),
 			previewDraft: () => Promise.resolve(current),
 			rebaseDraft: (request) => {
 				rebased.push(request);
-				current = { ...current, base: 3, since: [], overlaps: [] };
-				return Promise.resolve({ ...draftOf(2, without, [removed], 1), baseVersion: 3 });
+				// Moved onto version 3: the server has nothing left to say about version 3's changes.
+				current = { ...current, base: 3, since: [], overlaps: [], refused: [] };
+				return Promise.resolve({
+					...draftOf(rebased.length + 1, mine, [removed], 1),
+					baseVersion: 3,
+				});
 			},
 		});
 		render(
@@ -171,20 +176,25 @@ describe("publishing over a newer version", () => {
 		fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
 		fireEvent.click(await screen.findByRole("button", { name: "Review and publish" }));
 		const panel = await screen.findByRole("complementary", { name: "Review changes" });
-		expect(
-			await within(panel).findByText(
-				/also changed by Grace in version 3\. Yours applies on top\./u,
-			),
-		).toBeTruthy();
-		// A warning, not a hold: Publish stays available.
+		const warning =
+			/Grace changed its title in version 3, and so did you\. Yours applies on top\./u;
+		expect(await within(panel).findByText(warning)).toBeTruthy();
+		expect(within(panel).getByText("Theirs: “Open tasks”. Yours: “Mine”.")).toBeTruthy();
+		// Deciding the change that no longer applies leaves the warning and the news in view.
+		fireEvent.click(within(panel).getByRole("button", { name: "Drop this change" }));
+		await expect.poll(() => rebased.length).toBe(1);
+		await expect.poll(() => within(panel).queryByText("Drop this change")).toBeNull();
+		expect(within(panel).getByText(warning)).toBeTruthy();
+		expect(within(panel).getByText(/Grace published version 3/u)).toBeTruthy();
+		// A warning, not a hold: Publish is available.
 		expect(
 			within(panel).getByRole("button", { name: "Publish version 4" }).hasAttribute("disabled"),
 		).toBe(false);
-		fireEvent.click(within(panel).getByRole("button", { name: "Drop my 2 changes" }));
+		fireEvent.click(within(panel).getByRole("button", { name: "Keep theirs" }));
 		await expect
-			.poll(() => rebased)
-			.toEqual([{ dashboardId: "default:acme", expectedRevision: 1, head: 3, drop: ["c1", "c2"] }]);
-		await expect.poll(() => within(panel).queryByText(/also changed by/u)).toBeNull();
+			.poll(() => rebased.at(-1))
+			.toEqual({ dashboardId: "default:acme", expectedRevision: 2, head: 3, drop: ["c2"] });
+		await expect.poll(() => within(panel).queryByText(warning)).toBeNull();
 	});
 
 	it("refreshes in place, without publishing, when another version came during the review", async () => {

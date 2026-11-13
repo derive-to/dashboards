@@ -92,6 +92,7 @@ export const Tile = memo(function Tile(props: Props) {
 						<button
 							type="button"
 							className="dd-tile-rows"
+							aria-label={messages.rowsBehind(props.widget.title)}
 							onClick={() => {
 								setOpen(true);
 							}}

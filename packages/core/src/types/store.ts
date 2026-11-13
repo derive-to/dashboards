@@ -1,4 +1,4 @@
-import type { Change } from "../document/diff";
+import type { Change, WidgetPart } from "../document/diff";
 import type { Command, CommandBody, CommandId, Doc } from "../document/types";
 import type { StoreDialect } from "../store/ddl";
 import type { TableName } from "../store/schema";
@@ -119,6 +119,9 @@ export type VersionEntry = {
  * replayed on the current version. When nobody published since the draft started, that is the
  * draft itself.
  */
+/** What a change of the person's and one published since both touched on a widget. */
+export type OverlapPart = WidgetPart | "place" | "removed";
+
 export type Preview = {
 	/** The current version the preview is on top of; a publish sends it back as `head`. */
 	head: number;
@@ -137,9 +140,14 @@ export type Preview = {
 	/**
 	 * The person's changes to a part of a widget (title, kind, display, query, place) that
 	 * someone else changed since the draft started, or that remove a widget they changed. They
-	 * still apply on top; a client warns and offers to drop them.
+	 * still apply on top; a client warns and offers to drop them. `parts` is what both changed,
+	 * or "removed" when the person's change removes it; `widget.title` is the newer version's.
 	 */
-	overlaps: readonly { commandId: CommandId; widget: { id: string; title: string } }[];
+	overlaps: readonly {
+		commandId: CommandId;
+		widget: { id: string; title: string };
+		parts: readonly OverlapPart[];
+	}[];
 	/** Who published the current version and when, when it is not the draft's own base. */
 	publishedBy?: { author?: Author; at: string };
 };
@@ -182,6 +190,13 @@ export type UnpublishedDraft = { dashboardId: string; title: string };
 /** The runtime talks to this, never to tables. Every write is one transaction. */
 export interface DashboardStore extends DashboardReader {
 	getDraft(a: ByAuthor): Promise<Draft | null>;
+	/**
+	 * The document tiles run against for a draft, read without its changes or undo steps:
+	 * `"draft"` is the draft as it is, `"merged"` what publishing it would make now (the
+	 * draft's commands replayed on the current version, those that no longer apply left out).
+	 * Null when the author has no open draft.
+	 */
+	draftDocument(a: ByAuthor & { as: "draft" | "merged" }): Promise<Doc | null>;
 	/** The author's open draft of the target, or a new one from its current document. */
 	startDraft(a: { tenant: Tenant; author: Author; target: DraftTarget }): Promise<Draft>;
 	applyDraft(

@@ -2,9 +2,11 @@ export {
 	type Change,
 	changedWidget,
 	diffDocs,
+	markShifted,
 	type Placement,
 	placementOf,
 	type WidgetPart,
+	widgetDiff,
 } from "./diff";
 export {
 	closeGaps,

@@ -17,6 +17,12 @@ export const removed: Change = {
 	title: "Open tasks",
 	place: { tab: "main", at: { x: 0, y: 0, w: 4, h: 2 } },
 };
+/** The document with one widget renamed. */
+export function renamed(d: Doc, id: string, title: string): Doc {
+	const copy = structuredClone(d);
+	Object.assign(copy.widgets[id] ?? {}, { title });
+	return copy;
+}
 export const draftOf = (revision: number, d: Doc, changes: Change[], steps: number): Draft => ({
 	dashboardId: "default:acme",
 	authorId: "u1",

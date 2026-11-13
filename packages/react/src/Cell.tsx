@@ -49,6 +49,10 @@ export type CellProps = {
 	handle: Arranger["handle"];
 	onEdit: (widgetId: string) => void;
 	onRemove: (widgetId: string) => void;
+	/** Moves the tile one place up (-1) or down (1) in reading order, where there is a tile to pass. */
+	onStep: (widgetId: string, by: -1 | 1) => void;
+	first: boolean;
+	last: boolean;
 };
 
 const samePlace = (a: LayoutItem, b: LayoutItem) =>
@@ -61,27 +65,36 @@ const sameCell = (a: CellProps, b: CellProps) =>
 		([key, value]) => key === "item" || Object.is(value, Reflect.get(b, key)),
 	);
 
+/** A tile's own buttons while editing: Edit, Remove, and on a phone Move up and Move down. */
+function useActions(props: CellProps) {
+	const { item, widget, editing, busy, onEdit, onRemove, onStep, first, last } = props;
+	return useMemo(() => {
+		const step = (by: -1 | 1) => () => {
+			onStep(item.widget, by);
+		};
+		return editing ? (
+			<TileActions
+				busy={busy}
+				title={widget.title}
+				onEdit={() => {
+					onEdit(item.widget);
+				}}
+				onRemove={() => {
+					onRemove(item.widget);
+				}}
+				onUp={first ? undefined : step(-1)}
+				onDown={last ? undefined : step(1)}
+			/>
+		) : null;
+	}, [editing, busy, widget.title, item.widget, onEdit, onRemove, onStep, first, last]);
+}
+
 /** One widget in its place on the grid; while editing, with its grip, corner, Edit and Remove. */
 export const Cell = memo(function Cell(props: CellProps) {
 	const { messages } = useDashboards();
-	const { item, widget, mark, editing, busy, onEdit, onRemove } = props;
+	const { item, widget, mark, editing } = props;
 	const ref = useBringIntoView(props.fresh || props.lit);
-	const actions = useMemo(
-		() =>
-			editing ? (
-				<TileActions
-					busy={busy}
-					title={widget.title}
-					onEdit={() => {
-						onEdit(item.widget);
-					}}
-					onRemove={() => {
-						onRemove(item.widget);
-					}}
-				/>
-			) : null,
-		[editing, busy, widget.title, item.widget, onEdit, onRemove],
-	);
+	const actions = useActions(props);
 	const badge = useMemo(
 		() =>
 			mark === undefined ? undefined : <span className="dd-mark">{messages.marks[mark]}</span>,

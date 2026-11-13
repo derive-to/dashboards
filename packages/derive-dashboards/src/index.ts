@@ -108,7 +108,6 @@ export function deriveDashboards<const O extends DashOptions>(
 	/* oxlint-enable typescript/no-unsafe-type-assertion */
 }
 
-export { memoryStorage } from "./cache";
 export { HttpError } from "./http";
 export {
 	type PostgresConnectionOptions,
@@ -116,6 +115,7 @@ export {
 	type RunSql,
 } from "./postgres-connection";
 export { type PostgresStoreOptions, postgresStore, type RunRows } from "./postgres-store";
+export { memoryStorage } from "./storage";
 export {
 	createTables,
 	type SchemaDiff,

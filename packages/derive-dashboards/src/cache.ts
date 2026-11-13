@@ -14,32 +14,7 @@ import {
 } from "@derive-dashboards/core";
 import { ENGINE_VERSION } from "@derive-dashboards/core/engine";
 import type { Answered } from "./execute";
-
-const MEMORY_ENTRIES = 1000;
-
-/** The process's own storage when the host gives none: a bounded map, oldest entry out first. */
-export function memoryStorage(limit = MEMORY_ENTRIES): SecondaryStorage {
-	const entries = new Map<string, { value: string; expires: number }>();
-	return {
-		get(key) {
-			const entry = entries.get(key);
-			if (entry === undefined || entry.expires <= Date.now()) {
-				entries.delete(key);
-				return null;
-			}
-			return entry.value;
-		},
-		set(key, value, ttl) {
-			entries.delete(key);
-			entries.set(key, { value, expires: ttl === undefined ? Infinity : Date.now() + ttl * 1000 });
-			const oldest = entries.keys().next();
-			if (entries.size > limit && oldest.done !== true) entries.delete(oldest.value);
-		},
-		delete(key) {
-			entries.delete(key);
-		},
-	};
-}
+import { type Entries, entriesIn, memoryStorage } from "./storage";
 
 export async function sha256(text: string): Promise<string> {
 	const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
@@ -65,14 +40,24 @@ export function manifest(model: Model, query: WireQuery, on: readonly SourceName
 	return [...seen].toSorted();
 }
 
-/** Each source's bound row policy for this principal: two viewers share an entry only when every policy binds alike. */
-function boundPolicies(model: Model, principal: Principal): Record<string, unknown> {
+/**
+ * The bound row policy of each source the answer reads (its manifest: the query's sources, the
+ * lock's, and every parent they are visible through): two viewers share an entry when those
+ * bind alike, whatever the policies of sources it does not read.
+ */
+function boundPolicies(
+	model: Model,
+	principal: Principal,
+	sources: readonly SourceName[],
+): Record<string, unknown> {
 	return Object.fromEntries(
-		Object.entries(model.sources).map(([name, def]): [string, unknown] => {
+		sources.flatMap((name): [string, unknown][] => {
+			const def = model.sources[name];
+			if (def === undefined) return [];
 			const policy = def.policy;
-			if (typeof policy === "object" && "via" in policy) return [name, "via"];
+			if (typeof policy === "object" && "via" in policy) return [[name, "via"]];
 			const rules = typeof policy === "string" ? namedPolicy(model, policy) : policy;
-			return [name, bindPolicy(rules, principal)];
+			return [[name, bindPolicy(rules, principal)]];
 		}),
 	);
 }
@@ -117,6 +102,7 @@ class ResultCache implements Cache {
 	readonly #ttl: number;
 	readonly #stale: number;
 	readonly #storage: SecondaryStorage;
+	readonly #entries: Entries<Entry>;
 	readonly #inFlight = new Map<string, Promise<Answered>>();
 	readonly #modelHash: Promise<string>;
 
@@ -125,6 +111,7 @@ class ResultCache implements Cache {
 		this.#ttl = cache.ttl ?? 60;
 		this.#stale = cache.staleTtl ?? 0;
 		this.#storage = options.secondaryStorage ?? memoryStorage();
+		this.#entries = entriesIn<Entry>(options.secondaryStorage);
 		this.#modelHash = sha256(canonical(options.model));
 	}
 
@@ -138,7 +125,7 @@ class ResultCache implements Cache {
 			v: ENGINE_VERSION,
 			model: await this.#modelHash,
 			tenant,
-			policy: boundPolicies(this.#options.model, k.principal),
+			policy: boundPolicies(this.#options.model, k.principal, k.sources),
 			query: k.query,
 			lock: k.lock,
 			required: k.required,
@@ -157,8 +144,7 @@ class ResultCache implements Cache {
 		const task = (async () => {
 			try {
 				const value = await compute();
-				const entry: Entry = { at: Date.now(), value };
-				await this.#storage.set(key, JSON.stringify(entry), this.#ttl + this.#stale);
+				await this.#entries.set(key, { at: Date.now(), value }, this.#ttl + this.#stale);
 				return value;
 			} finally {
 				this.#inFlight.delete(key);
@@ -176,11 +162,8 @@ class ResultCache implements Cache {
 
 	async answer(k: CacheKey, compute: () => Promise<Answered>): Promise<Answered> {
 		const key = await this.#keyOf(k);
-		const stored = await this.#storage.get(key);
-		if (stored !== null) {
-			// The cache holds only what this class wrote.
-			// oxlint-disable-next-line typescript/no-unsafe-type-assertion
-			const entry = JSON.parse(stored) as Entry;
+		const entry = await this.#entries.get(key);
+		if (entry !== null) {
 			const age = (Date.now() - entry.at) / 1000;
 			if (age < this.#ttl) return marked(entry.value, "hit");
 			if (age < this.#ttl + this.#stale) {

@@ -461,10 +461,26 @@
 .dd-table-summary {
 	font-weight: 600;
 }
+/* Move up and Move down stand in for the grip where tiles stack. */
+.dd-phone-only {
+	display: none;
+}
 @media (max-width: 720px) {
 	.dd-grid {
 		grid-template-columns: minmax(0, 1fr);
 		grid-auto-rows: auto;
+	}
+	.dd-phone-only {
+		display: inline-flex;
+	}
+	/* A removed tile stacks under the rest; a gap has no place in one column. */
+	.dd-ghost {
+		grid-column: 1 / -1 !important;
+		grid-row: auto !important;
+		order: 1;
+	}
+	.dd-gap {
+		display: none;
 	}
 	/* One column on a narrow screen: tiles stack, so there is nothing to drag. */
 	.dd-dashboard[data-editing="true"] .dd-move,
@@ -1081,6 +1097,20 @@ details.dd-builder-section > button {
 .dd-cell[data-lit="true"] .dd-tile {
 	box-shadow: 0 0 0 3px var(--dd-accent);
 }
+/* A tab with nothing on it yet, while editing: what to do first. */
+.dd-empty {
+	display: grid;
+	justify-items: center;
+	gap: 12px;
+	padding: 48px 16px;
+	border: 1px dashed var(--dd-line);
+	border-radius: var(--dd-radius);
+	color: var(--dd-muted);
+	text-align: center;
+}
+.dd-empty p {
+	margin: 0;
+}
 /* Space a removal left in the middle of a row. */
 .dd-gap {
 	display: grid;
@@ -1174,7 +1204,7 @@ details.dd-builder-section > button {
 	max-width: 22ch;
 	overflow-wrap: anywhere;
 }
-/* At phone width the panel goes under the canvas. */
+/* At phone width the panel goes over the canvas, where it opened; a row it points at scrolls its tile into view. */
 @media (max-width: 900px) {
 	.dd-dashboard[data-panel="true"] {
 		grid-template-columns: minmax(0, 1fr);
@@ -1182,6 +1212,7 @@ details.dd-builder-section > button {
 	.dd-panel {
 		position: static;
 		max-height: none;
+		order: -1;
 	}
 }
 /*
@@ -1228,9 +1259,12 @@ details.dd-builder-section > button {
 	.dd-dashboard[data-editing="true"] {
 		padding-bottom: 72px;
 	}
+	/* Big enough to tap. */
 	.dd-tile-actions .dd-tile-rows {
-		padding: 1px 6px;
-		font-size: 11px;
+		min-height: 36px;
+		min-width: 36px;
+		padding: 4px 10px;
+		font-size: 13px;
 	}
 }
 .dd-list li {

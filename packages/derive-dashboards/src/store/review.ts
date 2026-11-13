@@ -1,16 +1,14 @@
 import {
 	type Author,
-	type Change,
 	type CommandBody,
 	canonical,
-	commandWidget,
 	type DashAdapter,
 	type Doc,
 	type Draft,
 	diffDocs,
+	markShifted,
 	type Preview,
 	placementOf,
-	type Refusal,
 	type Row,
 	reduceAll,
 	replay,
@@ -18,16 +16,20 @@ import {
 } from "@derive-dashboards/core";
 import { sha256 } from "../cache";
 import { HttpError } from "../http";
-import { type Kept, keptCommands, rewriteCommands, stepsIn } from "./commands";
+import { type Kept, keptCommands, rewriteCommands } from "./commands";
+import { overlapsOf, refusalsOf } from "./conflicts";
 import {
 	advanceDraft,
 	authorIn,
 	baseDoc,
+	dashboardRow,
 	draftDoc,
 	draftOf,
+	draftRow,
 	expectRevision,
 	headDoc,
 	inTransaction,
+	namedBy,
 	now,
 	openDraft,
 } from "./rows";
@@ -49,67 +51,6 @@ async function publisher(tx: DashAdapter, dashboardId: unknown, n: number) {
 		: { ...(author === undefined ? {} : { author }), at: String(v["created_at"]) };
 }
 
-/** The changes that no longer apply, each with its reason and the widget it needs by its title. */
-function refusalsOf(kept: readonly Kept[], merged: ReturnType<typeof replay>, titles: Doc[]) {
-	return merged.outcomes.flatMap((o, i): Refusal[] => {
-		const k = kept[i];
-		if (o.applied || k === undefined) return [];
-		const title = titles.map((d) => d.widgets[o.widget ?? ""]?.title).find((t) => t !== undefined);
-		return [
-			{
-				commandId: o.commandId,
-				body: k.body,
-				issue: { code: o.issue.code, message: o.issue.message },
-				...(o.widget === undefined ? {} : { widget: { id: o.widget, title: title ?? o.widget } }),
-			},
-		];
-	});
-}
-
-/** What changes touched, per widget: each part of it edited, its place, or all of it. */
-const touchedBy = (changes: readonly Change[]) =>
-	changes.flatMap((c) => {
-		if (c.kind === "widget.edited") return c.parts.map((part) => `${c.widget} ${part}`);
-		if (c.kind === "widget.moved") return [`${c.widget} place`];
-		return c.kind === "widget.removed" ? [`${c.widget} *`] : [];
-	});
-
-/**
- * The person's applied changes to a part of a widget (its title, kind, display, query or
- * place) that someone else changed since the draft started, or that removes a widget they
- * changed: nothing refuses them, so without this the other person's edit would go quietly.
- * Each change is read by what it did on top of the newer version, so a change to another part
- * of the same widget does not count.
- */
-function overlapsOf(
-	kept: readonly Kept[],
-	merged: ReturnType<typeof replay>,
-	since: readonly Change[],
-	head: Doc,
-) {
-	const theirs = new Set(touchedBy(since));
-	if (theirs.size === 0) return [];
-	let current = head;
-	return kept.flatMap((k, i) => {
-		const widget = commandWidget(k.body);
-		const step = merged.outcomes[i]?.applied === true ? reduceAll(current, [k.body]) : undefined;
-		if (step === undefined || !step.ok) return [];
-		const mine = touchedBy(diffDocs(current, step.doc)).filter((t) =>
-			t.startsWith(`${widget ?? ""} `),
-		);
-		current = step.doc;
-		const hit = (t: string) =>
-			t.endsWith(" *") ? [...theirs].some((x) => x.startsWith(t.slice(0, -1))) : theirs.has(t);
-		if (widget === undefined || !mine.some((t) => hit(t))) return [];
-		return [
-			{
-				commandId: k.commandId,
-				widget: { id: widget, title: head.widgets[widget]?.title ?? widget },
-			},
-		];
-	});
-}
-
 /** What publishing this draft row now would do, on the dashboard's current version. */
 async function previewOf(tx: DashAdapter, row: Row, dashboard: Row): Promise<Preview> {
 	const doc = draftDoc(row);
@@ -117,9 +58,10 @@ async function previewOf(tx: DashAdapter, row: Row, dashboard: Row): Promise<Pre
 	const baseVersion = Number(row["base_version"]);
 	const revision = Number(row["revision"]);
 	const head = await headDoc(tx, dashboard);
+	const kept = await keptCommands(tx, row["id"]);
+	const named = namedBy(kept);
 	if (head.version === baseVersion || head.doc === undefined) {
-		const current = head.doc ?? base;
-		const changes = diffDocs(current, doc);
+		const changes = markShifted(diffDocs(head.doc ?? base, doc), named);
 		return {
 			head: head.version,
 			revision,
@@ -131,7 +73,6 @@ async function previewOf(tx: DashAdapter, row: Row, dashboard: Row): Promise<Pre
 			overlaps: [],
 		};
 	}
-	const kept = await keptCommands(tx, row["id"]);
 	const merged = replay(head.doc, kept);
 	const since = diffDocs(base, head.doc);
 	const by = await publisher(tx, dashboard["id"], head.version);
@@ -140,12 +81,29 @@ async function previewOf(tx: DashAdapter, row: Row, dashboard: Row): Promise<Pre
 		revision,
 		base: baseVersion,
 		doc: merged.doc,
-		changes: diffDocs(head.doc, merged.doc),
+		changes: markShifted(diffDocs(head.doc, merged.doc), named),
 		since,
 		refused: refusalsOf(kept, merged, [doc, base]),
 		overlaps: overlapsOf(kept, merged, since, head.doc),
 		...(by === null ? {} : { publishedBy: by }),
 	};
+}
+
+/** The draft's document, or what publishing it would make now; null without an open draft. */
+export function draftDocument(
+	db: DashAdapter,
+	a: ByAuthor & { as: "draft" | "merged" },
+): Promise<Doc | null> {
+	return inTransaction(db, async (tx) => {
+		const dashboard = await dashboardRow(tx, a.tenant, { id: a.id });
+		const row = dashboard === null ? null : await draftRow(tx, a.id, a.author);
+		if (dashboard === null || row === null || row["state"] !== "open") return null;
+		const doc = draftDoc(row);
+		if (a.as === "draft") return doc;
+		const head = await headDoc(tx, dashboard);
+		if (head.version === Number(row["base_version"]) || head.doc === undefined) return doc;
+		return replay(head.doc, await keptCommands(tx, row["id"])).doc;
+	});
 }
 
 /** What publishing the author's draft would do now, without writing anything. */
@@ -245,6 +203,6 @@ export function rebase(
 		};
 		await advanceDraft(tx, row, set);
 		await rewriteCommands(tx, row["id"], next);
-		return draftOf({ ...row, ...set }, stepsIn(next));
+		return draftOf({ ...row, ...set }, next);
 	});
 }

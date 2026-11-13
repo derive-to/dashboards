@@ -1,16 +1,20 @@
 import {
 	type Author,
 	canonical,
+	commandWidget,
 	type DashAdapter,
 	type Doc,
 	type Draft,
 	diffDocs,
+	markShifted,
+	type Recorded,
 	type Row,
 	type Tenant,
 } from "@derive-dashboards/core";
 import { loadDocument } from "@derive-dashboards/core/schema";
 import { sha256 } from "../cache";
 import { HttpError } from "../http";
+import type { Kept } from "./commands";
 import { sameTenant, tenantHash } from "./tenant";
 
 /** The store's own reads and writes of single rows, shared by drafts and publishing. */
@@ -146,8 +150,15 @@ export function authorIn(row: Row, prefix: string): Author | undefined {
 	return { id, kind: row[`${prefix}_kind`] === "agent" ? "agent" : "user" };
 }
 
-/** A draft row as the client reads it; `steps` is how many edits Undo can step back through. */
-export function draftOf(row: Row, steps: number): Draft {
+/** How many edits Undo can step back through: one per revision that applied commands. */
+const stepsIn = (kept: readonly Kept[]) => new Set(kept.map((k) => k.revision)).size;
+
+/** The widgets a draft's commands name, so a move of any other is read as room made. */
+export const namedBy = (kept: readonly Recorded[]) =>
+	new Set(kept.flatMap((k) => commandWidget(k.body) ?? []));
+
+/** A draft row as the client reads it, from its kept commands. */
+export function draftOf(row: Row, kept: readonly Kept[]): Draft {
 	const doc = draftDoc(row);
 	return {
 		dashboardId: String(row["dashboard_id"]),
@@ -156,8 +167,8 @@ export function draftOf(row: Row, steps: number): Draft {
 		revision: Number(row["revision"]),
 		baseVersion: Number(row["base_version"]),
 		doc,
-		changes: diffDocs(baseDoc(row), doc),
-		steps,
+		changes: markShifted(diffDocs(baseDoc(row), doc), namedBy(kept)),
+		steps: stepsIn(kept),
 	};
 }
 

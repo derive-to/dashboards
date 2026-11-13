@@ -1,5 +1,5 @@
 import type { Doc } from "@derive-dashboards/core";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSWRConfig } from "swr";
 import { useDashboards } from "./context";
 import { LIST_KEY } from "./DashboardList";
@@ -7,11 +7,17 @@ import type { DraftEditor } from "./draft";
 import { EditButton } from "./Editing";
 
 /** The title: words to read, or while editing a field to rename the dashboard in place. */
-function Title({ doc, edit }: { doc: Doc; edit: DraftEditor }) {
+function Title({ doc, edit, isNew }: { doc: Doc; edit: DraftEditor; isNew: boolean }) {
 	const { messages } = useDashboards();
 	const { mutate } = useSWRConfig();
 	const [typed, setTyped] = useState<string>();
-	if (edit.draft === undefined) return <h2 className="dd-title">{doc.meta.title}</h2>;
+	const field = useRef<HTMLInputElement>(null);
+	const editing = edit.draft !== undefined;
+	// A new dashboard starts with its name: the field has focus with "Untitled" selected to type over.
+	useEffect(() => {
+		if (isNew && editing) field.current?.select();
+	}, [isNew, editing]);
+	if (!editing) return <h2 className="dd-title">{doc.meta.title}</h2>;
 	const save = () => {
 		const title = typed?.trim();
 		setTyped(undefined);
@@ -20,6 +26,7 @@ function Title({ doc, edit }: { doc: Doc; edit: DraftEditor }) {
 	};
 	return (
 		<input
+			ref={field}
 			className="dd-title dd-title-input"
 			aria-label={messages.dashboardTitle}
 			maxLength={500}
@@ -85,7 +92,11 @@ export function Header(props: HeaderProps) {
 	return (
 		<header className="dd-header">
 			<div className="dd-header-row">
-				<Title doc={doc} edit={edit} />
+				<Title
+					doc={doc}
+					edit={edit}
+					isNew={version === 0 && Object.keys(doc.widgets).length === 0}
+				/>
 				<div className="dd-header-actions">
 					<ShareButton link={props.link} />
 					{editing || version === 0 ? null : (

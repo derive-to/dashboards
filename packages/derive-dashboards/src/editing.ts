@@ -1,6 +1,7 @@
 import {
 	type Author,
 	type DashboardStore,
+	type Doc,
 	type Draft,
 	type DraftTarget,
 	type Principal,
@@ -83,22 +84,26 @@ export async function storedId(rt: Runtime, request: Request, user: User, id: st
 	return row === null ? null : String(row["id"]);
 }
 
-/** The viewer's open draft of a dashboard, for tiles run against it; refused without `edit`. */
+/**
+ * The document tiles run against for the viewer's open draft: the draft, or what publishing it
+ * would make now. Refused without `edit`.
+ */
 export async function draftDoc(
 	rt: Runtime,
 	request: Request,
 	user: User,
-	id: string,
-): Promise<Draft> {
-	const resource = await dashboardResource(rt.options, request, user, id);
+	a: { id: string; as: "draft" | "merged" },
+): Promise<Doc> {
+	const resource = await dashboardResource(rt.options, request, user, a.id);
 	const can = await rt.options.access.can(user.viewer, "edit", resource);
 	if (!can) throw new HttpError(403, "FORBIDDEN", "Running a draft needs edit on its dashboard.");
-	const draft = await storeFor(rt, request).getDraft({
+	const doc = await storeFor(rt, request).draftDocument({
 		...editorOf(user),
-		id: await rowId(rt, request, user, id),
+		id: await rowId(rt, request, user, a.id),
+		as: a.as,
 	});
-	if (draft === null) throw draftClosed();
-	return draft;
+	if (doc === null) throw draftClosed();
+	return doc;
 }
 
 /**

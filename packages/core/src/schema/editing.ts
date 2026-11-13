@@ -36,6 +36,7 @@ const change = z.union([
 		...widgetChange,
 		from: place.exactOptional(),
 		to: place.exactOptional(),
+		shifted: z.literal(true).exactOptional(),
 	}),
 	z.looseObject({
 		kind: z.literal("meta"),
@@ -103,6 +104,9 @@ const preview = z.looseObject({
 			z.looseObject({
 				commandId: z.string(),
 				widget: z.looseObject({ id: z.string(), title: z.string() }),
+				parts: z
+					.array(z.enum(["title", "kind", "display", "query", "place", "removed"]))
+					.readonly(),
 			}),
 		)
 		.readonly(),

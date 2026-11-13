@@ -205,6 +205,7 @@ export type {
 	DashboardSummary,
 	Draft,
 	DraftTarget,
+	OverlapPart,
 	Preview,
 	Published,
 	Refusal,

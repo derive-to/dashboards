@@ -1,8 +1,10 @@
 import { useEffect } from "react";
 import { useDashboards } from "./context";
 
-/** What just went live: the new version and how many changes, for the notice after a publish. */
-export type JustPublished = { version: number; changes: number };
+/** What just went live: the new version and how many changes, or the version it restored. */
+export type JustPublished =
+	| { version: number; changes: number }
+	| { version: number; restored: number };
 
 const SHOWN_MS = 10_000;
 
@@ -16,6 +18,8 @@ export function PublishedNotice(props: {
 	onUndo: () => void;
 	onHistory: () => void;
 	onDismiss: () => void;
+	/** Why Undo did not work, when it did not. */
+	error?: string | undefined;
 }) {
 	const { messages } = useDashboards();
 	const { onDismiss } = props;
@@ -27,7 +31,16 @@ export function PublishedNotice(props: {
 	}, [onDismiss]);
 	return (
 		<div className="dd-notice" role="status">
-			<span>{messages.published(props.published.version, props.published.changes)}</span>
+			<span>
+				{"restored" in props.published
+					? messages.restoredAs(props.published.restored, props.published.version)
+					: messages.published(props.published.version, props.published.changes)}
+			</span>
+			{props.error === undefined ? null : (
+				<span className="dd-draft-error" role="alert">
+					{props.error}
+				</span>
+			)}
 			{props.canUndo ? (
 				<button type="button" className="dd-button dd-quiet" onClick={props.onUndo}>
 					{messages.undo}

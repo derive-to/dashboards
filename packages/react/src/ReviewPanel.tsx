@@ -2,11 +2,11 @@ import {
 	type CommandBody,
 	closeGapsCommands,
 	type Doc,
-	type Preview,
 	type Refusal,
 } from "@derive-dashboards/core";
 import { useDashboards } from "./context";
 import type { DraftEditor } from "./draft";
+import { OverlapList } from "./Overlaps";
 import { ChangeList, Panel, type Pointing } from "./Panel";
 import type { Review } from "./review";
 
@@ -77,49 +77,6 @@ function Merged({ review, onPoint }: { review: Review } & Pointing) {
 	);
 }
 
-type Overlap = Preview["overlaps"][number];
-
-/** The person's changes to widgets someone also changed since, by widget, to keep or drop. */
-function OverlapList({ review, busy }: { review: Review; busy: boolean }) {
-	const { messages, authorName } = useDashboards();
-	const { preview } = review;
-	const byWidget = new Map<string, Overlap[]>();
-	for (const o of preview?.overlaps ?? [])
-		byWidget.set(o.widget.id, [...(byWidget.get(o.widget.id) ?? []), o]);
-	if (preview === undefined || byWidget.size === 0) return null;
-	const author = preview.publishedBy?.author;
-	const who = author === undefined ? undefined : authorName?.(author);
-	return (
-		<section>
-			<h4>{messages.bothChanged}</h4>
-			<ul className="dd-changes">
-				{[...byWidget.values()].map((overlaps) => {
-					const [first] = overlaps;
-					if (first === undefined) return null;
-					return (
-						<li key={first.widget.id} className="dd-refused">
-							<p>
-								<strong>{`“${first.widget.title}” `}</strong>
-								{messages.alsoChanged(who, preview.head)}
-							</p>
-							<div className="dd-row">
-								<button
-									type="button"
-									className="dd-button"
-									disabled={busy}
-									onClick={() => void review.drop(...overlaps.map((o) => o.commandId))}
-								>
-									{messages.dropMine(overlaps.length)}
-								</button>
-							</div>
-						</li>
-					);
-				})}
-			</ul>
-		</section>
-	);
-}
-
 /** The changes that no longer apply, each with its two ways out. */
 function RefusedList({ review, edit, busy }: { review: Review; edit: DraftEditor; busy: boolean }) {
 	const { messages } = useDashboards();
@@ -165,13 +122,15 @@ function GapsLine({ doc, edit, busy }: { doc: Doc | undefined; edit: DraftEditor
 	);
 }
 
-/** Publish, which sends the version reviewed; held while a change waits to be decided. */
 /**
- * Whether a review has something to publish. A dashboard's first publish always has, even a
- * copy left as it is.
+ * Whether a review has something to publish. A dashboard's first publish has, even a copy left
+ * as it is, unless it has no widgets.
  */
 const hasNothing = (preview: Review["preview"]) =>
-	preview === undefined || (preview.changes.length === 0 && preview.head > 0);
+	preview === undefined ||
+	(preview.changes.length === 0 && preview.head > 0) ||
+	// A new dashboard with nothing on it yet is not worth a version.
+	(preview.head === 0 && Object.keys(preview.doc.widgets).length === 0);
 
 function PublishFoot({ review, busy }: { review: Review; busy: boolean }) {
 	const { messages } = useDashboards();

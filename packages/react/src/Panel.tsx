@@ -1,8 +1,9 @@
 import { type Change, changedWidget } from "@derive-dashboards/core";
 import { type ReactNode, useEffect, useRef } from "react";
 import { useDashboards } from "./context";
+import { isShifted } from "./marks";
 
-/** Where a row of the review points: the tile it is about, lit up on hover and scrolled to on click. */
+/** Where a row of the review points: the tile it is about, lit up on hover or focus and on click. */
 export type Pointing = { onPoint: (widget?: string) => void };
 
 /**
@@ -13,10 +14,19 @@ function useFocusOnOpen() {
 	const heading = useRef<HTMLHeadingElement>(null);
 	useEffect(() => {
 		const before = document.activeElement;
+		const root = heading.current?.closest(".dd-dashboard");
 		heading.current?.focus();
 		heading.current?.scrollIntoView?.({ block: "nearest" });
 		return () => {
-			if (before instanceof HTMLElement && before.isConnected) before.focus();
+			if (before instanceof HTMLElement && before.isConnected) {
+				before.focus();
+				return;
+			}
+			// The button that opened it went with what it did (Publish, Discard): focus goes to what
+			// came in its place once it is drawn, the notice or the Edit button.
+			requestAnimationFrame(() => {
+				root?.querySelector<HTMLElement>("[data-focus-after]")?.focus();
+			});
 		};
 	}, []);
 	return heading;
@@ -49,29 +59,40 @@ export function Panel(props: { title: string; onClose: () => void; children: Rea
 /** Changes as a list, each pointing at its tile. */
 export function ChangeList({ changes, onPoint }: { changes: readonly Change[] } & Pointing) {
 	const { messages } = useDashboards();
+	const shifted = changes.filter((c) => isShifted(c)).length;
 	return (
 		<ul className="dd-changes">
-			{changes.map((change, i) => {
-				const widget = changedWidget(change);
-				return (
-					<li key={`${change.kind}-${widget ?? String(i)}`} data-kind={change.kind}>
-						<button
-							type="button"
-							onMouseEnter={() => {
-								onPoint(widget);
-							}}
-							onFocus={() => {
-								onPoint(widget);
-							}}
-							onMouseLeave={() => {
-								onPoint();
-							}}
-						>
-							{messages.change(change)}
-						</button>
-					</li>
-				);
-			})}
+			{changes
+				.filter((c) => !isShifted(c))
+				.map((change, i) => {
+					const widget = changedWidget(change);
+					return (
+						<li key={`${change.kind}-${widget ?? String(i)}`} data-kind={change.kind}>
+							<button
+								type="button"
+								onMouseEnter={() => {
+									onPoint(widget);
+								}}
+								onFocus={() => {
+									onPoint(widget);
+								}}
+								onMouseLeave={() => {
+									onPoint();
+								}}
+								onClick={() => {
+									onPoint(widget);
+								}}
+							>
+								{messages.change(change)}
+							</button>
+						</li>
+					);
+				})}
+			{shifted === 0 ? null : (
+				<li className="dd-tile-note" data-kind="shifted">
+					{messages.shifted(shifted)}
+				</li>
+			)}
 		</ul>
 	);
 }

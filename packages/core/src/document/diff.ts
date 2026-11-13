@@ -16,7 +16,15 @@ export type Change =
 	| { kind: "widget.added"; widget: WidgetId; title: string; place?: Placement }
 	| { kind: "widget.removed"; widget: WidgetId; title: string; place?: Placement }
 	| { kind: "widget.edited"; widget: WidgetId; title: string; parts: readonly WidgetPart[] }
-	| { kind: "widget.moved"; widget: WidgetId; title: string; from?: Placement; to?: Placement }
+	| {
+			kind: "widget.moved";
+			widget: WidgetId;
+			title: string;
+			from?: Placement;
+			to?: Placement;
+			/** Moved only to make room: no edit named it, another one's move or removal pushed it. */
+			shifted?: true;
+	  }
 	| { kind: "meta"; title?: { from: string; to: string }; description?: true }
 	| {
 			kind: "control.added" | "control.removed" | "control.changed";
@@ -51,38 +59,54 @@ function partsChanged(before: Widget, after: Widget): WidgetPart[] {
 
 const withPlace = (place: Placement | undefined) => (place === undefined ? {} : { place });
 
+/** Marks each move of a widget no edit named as `shifted`: room made for another change. */
+export function markShifted(changes: readonly Change[], named: ReadonlySet<WidgetId>): Change[] {
+	return changes.map((c) =>
+		c.kind === "widget.moved" && !named.has(c.widget) ? { ...c, shifted: true as const } : c,
+	);
+}
+
+/** How one widget differs between two documents: added, removed, edited, moved; none when the same. */
+export function widgetDiff(before: Doc, after: Doc, id: WidgetId): Change[] {
+	const [old, widget] = [before.widgets[id], after.widgets[id]];
+	if (widget === undefined)
+		return old === undefined
+			? []
+			: [
+					{
+						kind: "widget.removed",
+						widget: id,
+						title: old.title,
+						...withPlace(placementOf(before, id)),
+					},
+				];
+	const place = placementOf(after, id);
+	if (old === undefined)
+		return [{ kind: "widget.added", widget: id, title: widget.title, ...withPlace(place) }];
+	const changes: Change[] = [];
+	const parts = partsChanged(old, widget);
+	if (parts.length > 0)
+		changes.push({ kind: "widget.edited", widget: id, title: widget.title, parts });
+	const from = placementOf(before, id);
+	if (!same(from, place))
+		changes.push({
+			kind: "widget.moved",
+			widget: id,
+			title: widget.title,
+			...(from === undefined ? {} : { from }),
+			...(place === undefined ? {} : { to: place }),
+		});
+	return changes;
+}
+
 /** The widget changes, in the newer document's reading order, then the removed ones. */
 function widgetChanges(before: Doc, after: Doc): Change[] {
-	const changes: Change[] = [];
-	for (const [id, widget] of Object.entries(after.widgets)) {
-		const old = before.widgets[id];
-		const place = placementOf(after, id);
-		if (old === undefined) {
-			changes.push({ kind: "widget.added", widget: id, title: widget.title, ...withPlace(place) });
-			continue;
-		}
-		const parts = partsChanged(old, widget);
-		if (parts.length > 0)
-			changes.push({ kind: "widget.edited", widget: id, title: widget.title, parts });
-		const from = placementOf(before, id);
-		if (!same(from, place))
-			changes.push({
-				kind: "widget.moved",
-				widget: id,
-				title: widget.title,
-				...(from === undefined ? {} : { from }),
-				...(place === undefined ? {} : { to: place }),
-			});
-	}
-	for (const [id, widget] of Object.entries(before.widgets))
-		if (!(id in after.widgets))
-			changes.push({
-				kind: "widget.removed",
-				widget: id,
-				title: widget.title,
-				...withPlace(placementOf(before, id)),
-			});
-	return changes;
+	return [
+		...Object.keys(after.widgets).flatMap((id) => widgetDiff(before, after, id)),
+		...Object.keys(before.widgets)
+			.filter((id) => !(id in after.widgets))
+			.flatMap((id) => widgetDiff(before, after, id)),
+	];
 }
 
 function metaChange(before: Doc, after: Doc): Change[] {

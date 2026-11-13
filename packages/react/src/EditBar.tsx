@@ -2,7 +2,7 @@ import { type CommandBody, commandWidget, type Doc, placementOf } from "@derive-
 import { useDashboards } from "./context";
 import type { DraftEditor } from "./draft";
 import { DiscardButton } from "./Editing";
-import { arranged } from "./marks";
+import { arranged, isShifted } from "./marks";
 
 /** Whether an undone move had moved its widget, resized it, or both: from where Undo put it back. */
 const howMoved = (first: CommandBody, doc: Doc) =>
@@ -33,7 +33,7 @@ function SaveState({ edit, doc }: { edit: DraftEditor; doc: Doc }) {
 	const text = edit.busy
 		? messages.saving
 		: edit.lastUndone === undefined
-			? edit.status.saved
+			? edit.status.saved && (edit.draft?.steps ?? 0) > 0
 				? messages.draftSaved
 				: ""
 			: undoneText(edit.lastUndone, doc, messages);
@@ -85,7 +85,7 @@ export function EditBar(props: {
 }) {
 	const { messages } = useDashboards();
 	const { edit, onReview } = props;
-	const count = edit.draft?.changes.length ?? 0;
+	const count = edit.draft?.changes.filter((c) => !isShifted(c)).length ?? 0;
 	return (
 		<div className="dd-draft-bar" role="toolbar" aria-label={messages.editing}>
 			<span className="dd-draft-who">{messages.editing}</span>

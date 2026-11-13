@@ -1,5 +1,13 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { add, ask, count, idOf, ready, widgetIds } from "./draft-fixture";
+import {
+	add,
+	ask,
+	count,
+	idOf,
+	published as publishedWith,
+	ready,
+	widgetIds,
+} from "./draft-fixture";
 
 beforeAll(() => ready);
 
@@ -166,5 +174,41 @@ describe("editing a dashboard as a draft", () => {
 			draft: true,
 		});
 		expect(draftTile.status).toBe(403);
+	});
+});
+
+describe("a draft's changes", () => {
+	it("marks a tile that moved only to make room as shifted, and one an edit moved as not", async () => {
+		const id = await publishedWith("Shift", 2);
+		await ask("/dashboards/draft/start", "admin", { dashboardId: id });
+		const removed = await ask("/dashboards/draft/apply", "admin", {
+			dashboardId: id,
+			expectedRevision: 0,
+			commands: [{ commandId: "sh-r", type: "widget.remove", id: "w1" }],
+		});
+		// Changes list the widgets in reading order, then the removed ones.
+		expect(removed.body.draft?.changes).toEqual([
+			expect.objectContaining({ kind: "widget.moved", widget: "w2", shifted: true }),
+			expect.objectContaining({ kind: "widget.removed", widget: "w1" }),
+		]);
+		const moved = await ask("/dashboards/draft/apply", "admin", {
+			dashboardId: id,
+			expectedRevision: 1,
+			commands: [
+				{
+					commandId: "sh-m",
+					type: "widget.move",
+					id: "w2",
+					tab: "main",
+					at: { x: 6, y: 0, w: 3, h: 2 },
+				},
+			],
+		});
+		expect(moved.body.draft?.changes).toContainEqual(
+			expect.not.objectContaining({ shifted: true }),
+		);
+		expect(moved.body.draft?.changes).not.toContainEqual(
+			expect.objectContaining({ widget: "w2", shifted: true }),
+		);
 	});
 });

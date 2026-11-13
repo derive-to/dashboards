@@ -1,7 +1,7 @@
 import type { Picks, Principal } from "@derive-dashboards/core";
 import { versionDoc } from "./checks";
 import { loadDashboard } from "./dashboards";
-import { draftDoc, editorOf, rowId, storeFor } from "./editing";
+import { draftDoc } from "./editing";
 import type { Runtime } from "./execute";
 import { HttpError } from "./http";
 import type { userOf } from "./request";
@@ -33,13 +33,9 @@ export async function docFor(rt: Runtime, a: TileCtx, principal: ReturnType<type
 			"A tile runs against one document: send at most one of draft, merged and at.",
 		);
 	if (a.draft === true || a.merged === true) {
-		const draft = await draftDoc(rt, a.request, principal, a.dashboardId);
-		if (a.draft === true) return { id: a.dashboardId, document: draft.doc };
-		const merged = await storeFor(rt, a.request).preview({
-			...editorOf(principal),
-			id: await rowId(rt, a.request, principal, a.dashboardId),
-		});
-		return { id: a.dashboardId, document: merged.doc };
+		const as = a.draft === true ? "draft" : "merged";
+		const document = await draftDoc(rt, a.request, principal, { id: a.dashboardId, as });
+		return { id: a.dashboardId, document };
 	}
 	if (a.at !== undefined) {
 		const old = await versionDoc(rt, a.request, principal, { ...a, version: a.at });

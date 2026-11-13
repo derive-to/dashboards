@@ -14,7 +14,10 @@ function valuesQuery(
 ): WireQuery {
 	const ref = parseMemberId(member);
 	const source = ref === undefined ? undefined : x.rt.options.model.sources[ref.source];
-	const measure = source === undefined ? undefined : Object.keys(source.measures)[0];
+	// Any measure groups the values; a plain count is the cheapest to compute alongside.
+	const measures = source === undefined ? [] : Object.entries(source.measures);
+	const measure = (measures.find(([, m]) => m.kind === "count" && !("distinct" in m)) ??
+		measures[0])?.[0];
 	if (ref === undefined || measure === undefined)
 		throw new HttpError(
 			400,

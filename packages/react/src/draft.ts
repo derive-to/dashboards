@@ -56,9 +56,14 @@ function useRun(dashboardId: string, setDraft: (draft: DraftResponse) => void) {
 			setStatus({ busy: false, saved: true });
 			return { ok: true };
 		} catch (failure) {
-			if (failure instanceof DashboardsError && failure.code === "DRAFT_CONFLICT")
-				await client.startDraft(dashboardId).then(setDraft, ignore);
-			setStatus({ busy: false, saved: false, error: failureText(failure, messages) });
+			const code = failure instanceof DashboardsError ? failure.code : undefined;
+			if (code === "DRAFT_CONFLICT") await client.startDraft(dashboardId).then(setDraft, ignore);
+			// A newer version during a review is news, not a failure: the review shows it in place.
+			setStatus(
+				code === "HEAD_MOVED"
+					? { busy: false, saved: false }
+					: { busy: false, saved: false, error: failureText(failure, messages) },
+			);
 			return { ok: false, failure };
 		}
 	};

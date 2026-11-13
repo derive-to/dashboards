@@ -1,4 +1,4 @@
-import type { Change, CommandBody, WidgetPart } from "@derive-dashboards/core";
+import type { Change, CommandBody, OverlapPart, WidgetPart } from "@derive-dashboards/core";
 import { type Arranged, arranged } from "./marks";
 
 /** The words of reviewing, publishing, history and links. Part of `Messages`. */
@@ -27,8 +27,12 @@ export type ReviewMessages = {
 	dropChange: string;
 	/** Widgets the person and the newer version both changed; the person's change applies on top. */
 	bothChanged: string;
-	alsoChanged: (who: string | undefined, n: number) => string;
-	dropMine: (n: number) => string;
+	/** What both changed on a widget, and that the person's change applies on top. */
+	alsoChanged: (who: string | undefined, n: number, parts: readonly OverlapPart[]) => string;
+	/** Both titles, when both renamed it. */
+	bothTitles: (theirs: string, yours: string) => string;
+	/** Drops the person's changes to the widget, so the newer version's stand. */
+	keepTheirs: (removed: boolean) => string;
 	putBack: string;
 	decideFirst: string;
 	headMoved: (n: number, who: string | undefined) => string;
@@ -39,10 +43,14 @@ export type ReviewMessages = {
 	pullLeft: string;
 	/** One change, in words. */
 	change: (change: Change) => string;
+	/** Under the changes: tiles that moved only to make room for them. */
+	shifted: (n: number) => string;
 	/** The mark a changed tile carries. */
 	marks: Record<"new" | "edited" | Arranged | "removed" | "notInCurrent" | "changedSince", string>;
 	/** After a publish. */
 	published: (version: number, changes: number) => string;
+	/** After a restore, or Undo of a publish: which version came back, as which. */
+	restoredAs: (restored: number, version: number) => string;
 	viewInHistory: string;
 	dismiss: string;
 	/** History. */
@@ -181,18 +189,27 @@ export const ENGLISH_REVIEW: ReviewMessages = {
 	cannotApply: "No longer applies",
 	dropChange: "Drop this change",
 	bothChanged: "Changed by both of you",
-	alsoChanged: (who, n) =>
-		`was also changed by ${who ?? "someone"} in version ${String(n)}. Yours applies on top.`,
-	dropMine: (n) => (n === 1 ? "Drop my change" : `Drop my ${String(n)} changes`),
+	alsoChanged: (who, n, parts) => {
+		const by = `${who ?? "Someone"} changed it in version ${String(n)}`;
+		if (parts.includes("removed")) return `${by}, and you removed it.`;
+		const what = list(
+			parts.flatMap((p) => (p === "removed" ? [] : [p === "place" ? "place" : PARTS[p]])),
+		);
+		return `${who ?? "Someone"} changed its ${what} in version ${String(n)}, and so did you. Yours applies on top.`;
+	},
+	bothTitles: (theirs, yours) => `Theirs: “${theirs}”. Yours: “${yours}”.`,
+	keepTheirs: (removed) => (removed ? "Keep it" : "Keep theirs"),
 	putBack: "Put the widget back",
 	decideFirst: "Decide each change that no longer applies, then publish.",
 	headMoved: (n, who) =>
 		`${who ?? "Someone"} published version ${String(n)} just now. Showing your changes on top of it.`,
 	widgetGone: "was removed in the version you are publishing over.",
-	layoutGaps: "The layout has gaps where widgets were removed.",
+	layoutGaps: "The layout has gaps.",
 	closeGaps: "Pull tiles left",
 	pullLeft: "Pull tiles left",
 	change: changeInEnglish,
+	shifted: (n) =>
+		n === 1 ? "1 tile shifted to make room" : `${String(n)} tiles shifted to make room`,
 	marks: {
 		new: "New",
 		edited: "Edited",
@@ -201,6 +218,8 @@ export const ENGLISH_REVIEW: ReviewMessages = {
 		notInCurrent: "Not in current",
 		changedSince: "Changed since",
 	},
+	restoredAs: (restored, version) =>
+		`Restored version ${String(restored)} as version ${String(version)}`,
 	published: (version, changes) =>
 		`Published version ${String(version)} · ${plural(changes, "change")}`,
 	viewInHistory: "View in history",
