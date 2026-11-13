@@ -67,10 +67,35 @@ function viaSql(b: Build, alias: string, via: ViaLink): Fragment {
 	const on = via.on.map(
 		([local, foreign]) => sql`${ident(parent, foreign)} = ${ident(alias, local)}`,
 	);
-	const terms = via.parent.terms.map((t) =>
+	const terms = written(via.parent.terms).map((t) =>
 		termSql(b, { source: via.parent.source, alias: parent }, t),
 	);
 	return sql`EXISTS (SELECT 1 FROM ${table(b, via.parent.source)} AS ${ident(parent)} WHERE ${and([...on, ...terms])})`;
+}
+
+type Via = Extract<AccessTerm, { via: ViaLink }>;
+const isVia = (t: AccessTerm): t is Via => t.kind === "tenant_via" || t.kind === "policy_via";
+const alwaysTrue = (t: AccessTerm) =>
+	t.kind === "shared" || (t.kind === "policy" && t.rule === "all");
+
+/**
+ * A plan's terms as SQL writes them: none for a term that is always true (reference data with
+ * no tenant, a policy of every row), and one test of the parent per via join. A via reaches at
+ * most one parent row (the model's validation and `check` require a join to one row), so the
+ * parent passing the tenant and the parent passing the policy are the same row: one EXISTS
+ * carries both. The plan itself, which `assertPlan` checks, keeps every term.
+ */
+function written(terms: readonly AccessTerm[]): AccessTerm[] {
+	const kept = terms.filter((t) => !alwaysTrue(t));
+	const vias = kept.filter((t): t is Via => isVia(t));
+	return kept.flatMap((t): AccessTerm[] => {
+		if (!isVia(t)) return [t];
+		const same = vias.filter((v) => v.via.join === t.via.join);
+		// The first via through a join carries every via's terms through it; the rest are gone.
+		if (same[0] !== t) return [];
+		const parent = { ...t.via.parent, terms: same.flatMap((v) => v.via.parent.terms) };
+		return [{ ...t, via: { ...t.via, parent } }];
+	});
 }
 
 type Row = { source: SourceName; alias: string };
@@ -102,7 +127,7 @@ export function relationBody(b: Build, source: SourceName, alias: string): Fragm
 		throw new EngineError("PLAN_ASSERTION", `The plan has no reference to "${source}".`);
 	const members = ref.terms.flatMap((t) => (t.kind === "filter" ? filterMembers(t.filter) : []));
 	const own = scopeFrom(b, { source, alias, relation: table(b, source) }, members);
-	const terms = ref.terms.map((t) =>
+	const terms = written(ref.terms).map((t) =>
 		t.kind === "filter" ? filterSql(b, own.scope, t.filter) : termSql(b, { source, alias }, t),
 	);
 	return sql`SELECT ${ident(alias)}.* FROM ${own.from} WHERE ${and(terms)}`;

@@ -212,6 +212,25 @@ describe.each(Object.entries(COLUMNS))("A %s tenant column", (_name, column) => 
 	}, 60_000);
 });
 
+describe("A child whose tenant and policy are both its parent's", () => {
+	it("tests the parent once, for both", async () => {
+		const db = new PGlite();
+		await db.exec(`CREATE TABLE line (id text PRIMARY KEY, org text, owner text, team text);
+			CREATE TABLE item (id text PRIMARY KEY, line_id text, kind text);`);
+		const texts: string[] = [];
+		const principal: Principal = { channel: "user", viewer: { id: "u1", tenant: { org: "o1" } } };
+		const input = { model, query: QUERIES[1] as WireQuery, principal, now: NOW, calendar };
+		await runQuery(input, {
+			run: (statement) => {
+				texts.push(statement.text);
+				return session(db).run(statement);
+			},
+		});
+		await db.close();
+		for (const text of texts) expect(text.split("EXISTS").length - 1).toBe(1);
+	});
+});
+
 describe("A viewer's tenant the column's type cannot read", () => {
 	it("is refused by the database, not read as no rows", async () => {
 		const db = new PGlite();
