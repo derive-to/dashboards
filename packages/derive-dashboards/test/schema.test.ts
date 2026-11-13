@@ -121,6 +121,31 @@ describe("making the tables beside other instances", { timeout: 30_000 }, () => 
 		expect([...diff.tables, ...diff.columns]).toEqual([]);
 	});
 
+	it("throws both failures when the second try fails too", async () => {
+		const adapter = pgliteAdapter(new PGlite());
+		const denied = new Error("permission denied for schema public");
+		const failing: DashAdapter = {
+			...adapter,
+			schema: { ...adapter.schema, execute: () => Promise.reject(denied) },
+			transaction: (fn) => fn(failing),
+		};
+		const made = createTables(failing);
+		await expect(made).rejects.toBeInstanceOf(AggregateError);
+		await expect(made).rejects.toMatchObject({ errors: [denied, denied] });
+	});
+
+	it("finds tables in a later schema of the search path, and makes no copies", async () => {
+		const db = new PGlite();
+		const adapter = pgliteAdapter(db);
+		await createTables(adapter);
+		await db.exec("CREATE SCHEMA app; SET search_path = app, public");
+		const diff = await schemaDiff(adapter);
+		expect([...diff.tables, ...diff.columns]).toEqual([]);
+		await createTables(adapter);
+		const copies = await db.query("SELECT 1 FROM pg_tables WHERE schemaname = 'app'");
+		expect(copies.rows).toEqual([]);
+	});
+
 	it("adds a column that another instance already added (IF NOT EXISTS)", async () => {
 		const db = new PGlite();
 		await olderDashboardTable(db, ["default_of"]);

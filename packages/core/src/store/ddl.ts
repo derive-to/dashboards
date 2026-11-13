@@ -57,12 +57,14 @@ export function schemaStatements(dialect: StoreDialect): string[] {
 }
 
 /**
- * Reads the `dd_` columns a database has, from its own catalog, as rows of `{ table, column }`:
+ * Reads the `dd_` columns a database has, from its own catalog, as rows of `{ table, column }`,
+ * each table where the store's queries find it (on Postgres, through the whole search path):
  * the way better-auth reads a schema before it migrates. Nothing is inferred from an error, so a
  * dropped connection or a missing grant is that error, never "the column is missing".
  */
 export const CATALOG: Record<StoreDialect, string> = {
-	postgres: `SELECT table_name AS "table", column_name AS "column" FROM information_schema.columns WHERE table_schema = current_schema() AND table_name LIKE 'dd!_%' ESCAPE '!'`,
+	// Each table as an unqualified name finds it: in the first schema of the search path that has it.
+	postgres: `SELECT c.table_name AS "table", c.column_name AS "column" FROM information_schema.columns AS c WHERE c.table_name LIKE 'dd!_%' ESCAPE '!' AND c.table_schema = (SELECT p.name FROM unnest(current_schemas(false)) WITH ORDINALITY AS p(name, n) WHERE EXISTS (SELECT 1 FROM information_schema.tables AS t WHERE t.table_schema = p.name AND t.table_name = c.table_name) ORDER BY p.n LIMIT 1)`,
 	sqlite: `SELECT m.name AS "table", p.name AS "column" FROM sqlite_master AS m JOIN pragma_table_info(m.name) AS p WHERE m.type = 'table' AND m.name LIKE 'dd!_%' ESCAPE '!'`,
 };
 

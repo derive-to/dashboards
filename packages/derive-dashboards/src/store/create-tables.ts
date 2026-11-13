@@ -79,9 +79,17 @@ export async function createTables(adapter: DashAdapter): Promise<void> {
 	const diff = await schemaDiff(adapter);
 	try {
 		await apply(adapter, diff);
-	} catch {
+	} catch (first) {
 		// Another instance may have made a table or index between the read and the write; read
-		// again. A failure that is not that one fails again here, and is thrown as it is.
-		await apply(adapter, await schemaDiff(adapter));
+		// again. A failure that is not that one fails again here, and is thrown with the first.
+		try {
+			await apply(adapter, await schemaDiff(adapter));
+		} catch (second) {
+			throw new AggregateError(
+				[first, second],
+				`createTables failed, and again after reading the database once more: ${second instanceof Error ? second.message : String(second)}`,
+				{ cause: second },
+			);
+		}
 	}
 }
