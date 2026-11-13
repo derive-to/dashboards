@@ -2,6 +2,7 @@ import type { Doc } from "../document/types";
 import type { Cell, Picks } from "../query/types";
 import type { RecordColumn, Result } from "../result/types";
 import type { Issue, Primitive } from "./primitives";
+import type { Draft, Published } from "./store";
 
 /** The HTTP contract between the handler and its clients. */
 
@@ -37,7 +38,19 @@ export type DashboardListResponse = {
 	dashboards: { id: string; title: string; version: number }[];
 };
 
-export type DashboardResponse = { id: string; version: number; document: Doc };
+export type DashboardResponse = {
+	id: string;
+	version: number;
+	document: Doc;
+	/** What this viewer may do: edit opens a draft (only with a store); manage changes the lock. */
+	can: { edit: boolean; manage: boolean };
+};
+
+/** The viewer's open draft of a dashboard. */
+export type DraftResponse = Draft;
+
+/** A publish: the new version, and the newer version it was replayed on, if any. */
+export type PublishResponse = Published;
 
 /** A page of a member's or control's values, in code-point order. */
 export type ValuesResponse = { values: Primitive[]; more: boolean };

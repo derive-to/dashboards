@@ -1,6 +1,7 @@
 import type { DocumentRefusalCode } from "../error/codes";
 import type { Issue } from "../types/primitives";
 import { canonical } from "../value/canonical";
+import { packInto } from "./layout";
 import type { CommandBody, Doc, Widget, WidgetId } from "./types";
 
 export type Outcome = { ok: true; doc: Doc } | { ok: false; issue: Issue };
@@ -22,6 +23,7 @@ function setMeta(doc: Doc, c: Extract<CommandBody, { type: "meta.set" }>): Outco
 	return ok({ ...doc, meta: description === undefined ? { title } : { title, description } });
 }
 
+/** Adds a widget at a place on a tab; if that place is taken, it goes below what is there. */
 function addWidget(doc: Doc, c: Extract<CommandBody, { type: "widget.add" }>): Outcome {
 	if (c.id in doc.widgets) return refuse("WIDGET_EXISTS", `There is already a widget "${c.id}".`);
 	if (!doc.tabs.some((tab) => tab.id === c.tab)) {
@@ -29,7 +31,7 @@ function addWidget(doc: Doc, c: Extract<CommandBody, { type: "widget.add" }>): O
 	}
 	const item = { widget: c.id, ...c.at };
 	const tabs = doc.tabs.map((tab) =>
-		tab.id === c.tab ? { ...tab, layout: [...tab.layout, item] } : tab,
+		tab.id === c.tab ? { ...tab, layout: packInto(tab.layout, [item]) } : tab,
 	);
 	return ok({ ...doc, tabs, widgets: { ...doc.widgets, [c.id]: c.widget } });
 }
@@ -49,6 +51,32 @@ function setQuery(doc: Doc, c: Extract<CommandBody, { type: "widget.setQuery" }>
 	if (!widget) return refuse("WIDGET_UNKNOWN", `There is no widget "${c.id}".`);
 	const updated = { ...widget, queries: { ...widget.queries, [c.name]: c.query } };
 	return ok({ ...doc, widgets: { ...doc.widgets, [c.id]: updated } });
+}
+
+function updateWidget(doc: Doc, c: Extract<CommandBody, { type: "widget.update" }>): Outcome {
+	const widget = doc.widgets[c.id];
+	if (widget === undefined) return refuse("WIDGET_UNKNOWN", `There is no widget "${c.id}".`);
+	if (c.title === "") return refuse("TITLE_EMPTY", "A widget needs a title.");
+	const updated: Widget = {
+		...widget,
+		...(c.title === undefined ? {} : { title: c.title }),
+		...(c.kind === undefined ? {} : { kind: c.kind }),
+		...(c.display === undefined ? {} : { display: c.display }),
+	};
+	return ok({ ...doc, widgets: { ...doc.widgets, [c.id]: updated } });
+}
+
+/** Moves a widget onto a tab at a place and size; the widgets it would overlap move down. */
+function moveWidget(doc: Doc, c: Extract<CommandBody, { type: "widget.move" }>): Outcome {
+	if (!(c.id in doc.widgets)) return refuse("WIDGET_UNKNOWN", `There is no widget "${c.id}".`);
+	if (!doc.tabs.some((tab) => tab.id === c.tab))
+		return refuse("TAB_UNKNOWN", `There is no tab "${c.tab}".`);
+	const item = { widget: c.id, ...c.at };
+	const tabs = doc.tabs.map((tab) => {
+		const rest = tab.layout.filter((i) => i.widget !== c.id);
+		return { ...tab, layout: tab.id === c.tab ? packInto([item], rest) : rest };
+	});
+	return ok({ ...doc, tabs });
 }
 
 function addControl(doc: Doc, c: Extract<CommandBody, { type: "control.add" }>): Outcome {
@@ -89,15 +117,10 @@ function removeLock(doc: Doc, id: string): Outcome {
  * invariants this keeps, and the laws compare the two case by case.
  */
 export function reduce(doc: Doc, command: CommandBody): Outcome {
+	if (isWidgetCommand(command)) return reduceWidget(doc, command);
 	switch (command.type) {
 		case "meta.set":
 			return setMeta(doc, command);
-		case "widget.add":
-			return addWidget(doc, command);
-		case "widget.remove":
-			return removeWidget(doc, command.id);
-		case "widget.setQuery":
-			return setQuery(doc, command);
 		case "control.add":
 			return addControl(doc, command);
 		case "control.remove":
@@ -106,6 +129,24 @@ export function reduce(doc: Doc, command: CommandBody): Outcome {
 			return setLock(doc, command);
 		case "lock.remove":
 			return removeLock(doc, command.id);
+	}
+}
+
+type WidgetCommand = Extract<CommandBody, { type: `widget.${string}` }>;
+const isWidgetCommand = (c: CommandBody): c is WidgetCommand => c.type.startsWith("widget.");
+
+function reduceWidget(doc: Doc, command: WidgetCommand): Outcome {
+	switch (command.type) {
+		case "widget.add":
+			return addWidget(doc, command);
+		case "widget.remove":
+			return removeWidget(doc, command.id);
+		case "widget.setQuery":
+			return setQuery(doc, command);
+		case "widget.update":
+			return updateWidget(doc, command);
+		case "widget.move":
+			return moveWidget(doc, command);
 	}
 }
 

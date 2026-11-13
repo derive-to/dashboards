@@ -53,19 +53,23 @@ export type CommandBody =
 	| { type: "widget.add"; tab: TabId; id: WidgetId; widget: Widget; at: Omit<LayoutItem, "widget"> }
 	| { type: "widget.remove"; id: WidgetId }
 	| { type: "widget.setQuery"; id: WidgetId; name: string; query: StoredQuery }
+	/** A widget's title, kind or display; its queries change with `widget.setQuery`. */
+	| {
+			type: "widget.update";
+			id: WidgetId;
+			title?: string;
+			kind?: string;
+			display?: Record<string, unknown>;
+	  }
+	/** A widget's place and size on its tab; others it would overlap move down. */
+	| { type: "widget.move"; id: WidgetId; tab: TabId; at: Omit<LayoutItem, "widget"> }
 	| { type: "control.add"; control: Control }
 	| { type: "control.remove"; id: ControlId }
 	| { type: "lock.set"; entry: StoredLockEntry }
 	| { type: "lock.remove"; id: string };
 
-/** A command as the client sends it: what it does, plus the draft it was made against. */
-export type Command = CommandBody & {
-	id: CommandId;
-	/** The draft generation the client had when it made the command. */
-	generation: number;
-	/** The draft revision the client had when it made the command. */
-	issued: number;
-};
+/** A command as the client sends it: what it does, and its own id, so a retry is applied once. */
+export type Command = CommandBody & { commandId: CommandId };
 
 export function emptyDoc(title: string): Doc {
 	return {

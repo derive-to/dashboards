@@ -121,6 +121,25 @@ const control: z.ZodType<Control> = z.union([
 
 const gridUnit = z.number().int().min(0).max(10_000);
 
+/** A widget's place on its tab, in grid units. */
+export const placeSchema = z.strictObject({ x: gridUnit, y: gridUnit, w: gridUnit, h: gridUnit });
+
+export const widgetSchema = z.looseObject({
+	kind: name,
+	title: z.string(),
+	queries: z.record(name, storedQuery),
+	display: z.record(z.string(), z.unknown()).exactOptional(),
+});
+
+export const lockEntrySchema = z.looseObject({
+	id: name,
+	on: name,
+	through: name.exactOptional(),
+	filter: storedFilter,
+});
+
+export { control as controlSchema, name as nameSchema, storedQuery as storedQuerySchema };
+
 export const documentSchema = z.looseObject({
 	specVersion: z.literal(1),
 	meta: z.looseObject({ title: z.string().min(1), description: z.string().exactOptional() }),
@@ -138,26 +157,13 @@ export const documentSchema = z.looseObject({
 		)
 		.min(1)
 		.readonly(),
-	widgets: z.record(
-		name,
-		z.looseObject({
-			kind: name,
-			title: z.string(),
-			queries: z.record(name, storedQuery),
-			display: z.record(z.string(), z.unknown()).exactOptional(),
-		}),
-	),
+	widgets: z.record(name, widgetSchema),
 	controls: z.array(control).readonly(),
 	scope: z.looseObject({
 		bySource: z.record(name, storedFilter),
 		dateRange: range.exactOptional(),
 		timezone: name.exactOptional(),
-		lock: z
-			.array(
-				z.looseObject({ id: name, on: name, through: name.exactOptional(), filter: storedFilter }),
-			)
-			.readonly()
-			.exactOptional(),
+		lock: z.array(lockEntrySchema).readonly().exactOptional(),
 	}),
 	ext: z.record(name, z.looseObject({ v: z.number() })).exactOptional(),
 }) satisfies z.ZodType<Doc>;

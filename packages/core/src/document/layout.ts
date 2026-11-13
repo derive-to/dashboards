@@ -26,9 +26,18 @@ function fitted(item: LayoutItem): LayoutItem {
 
 /** Places items top to bottom, left to right; one that overlaps a placed item moves down past it. */
 function packed(items: readonly LayoutItem[]): LayoutItem[] {
-	const placed: LayoutItem[] = [];
+	return packInto([], items);
+}
+
+/**
+ * Places `items` around `fixed` ones, which keep their places: each item, top to bottom, is
+ * fitted inside the grid and moves down past anything it would overlap. A moved widget keeps
+ * the place it was dropped on and the rest make room; an added one goes below what is there.
+ */
+export function packInto(fixed: readonly LayoutItem[], items: readonly LayoutItem[]): LayoutItem[] {
+	const placed: LayoutItem[] = fixed.map((item) => fitted(item));
 	for (const item of items.toSorted((a, b) => a.y - b.y || a.x - b.x)) {
-		const at = { ...item };
+		const at = fitted(item);
 		let hit = placed.find((p) => overlaps(p, at));
 		while (hit !== undefined) {
 			at.y = hit.y + hit.h;

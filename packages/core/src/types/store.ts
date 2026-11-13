@@ -1,12 +1,12 @@
 import type { Command, CommandId, Doc } from "../document/types";
 import type { StoreDialect } from "../store/ddl";
 import type { TableName } from "../store/schema";
-import type { Issue } from "./primitives";
 
 export type Tenant = Record<string, string>;
 /** An opaque concurrency token for the dashboard head. */
 export type Token = string;
-export type Author = { id: string };
+/** Who made a change: a person, or an agent acting for one. */
+export type Author = { id: string; kind?: "user" | "agent" };
 
 /** Runs DDL from the adapter's own connection, under a lock per dialect. */
 export interface MigrationDriver {
@@ -74,8 +74,8 @@ export type Draft = {
 	dashboardId: string;
 	authorId: string;
 	generation: number;
-	state: "open" | "closed";
 	revision: number;
+	/** The published version the draft started from; 0 for a built-in or a new dashboard. */
 	baseVersion: number;
 	doc: Doc;
 };
@@ -88,28 +88,8 @@ export type StoredVersion = {
 	createdAt: string;
 };
 
-export type Conflict = {
-	path: readonly (string | number)[];
-	base: unknown;
-	head: unknown;
-	draft: unknown;
-};
-export type Dropped = { path: readonly (string | number)[]; reason: string };
-export type MergeResult = {
-	doc: Doc;
-	conflicts: readonly Conflict[];
-	dropped: readonly Dropped[];
-	issues: readonly Issue[];
-};
-
-export type StoredMerge = {
-	id: string;
-	baseVersion: number;
-	headVersion: number;
-	draftGeneration: number;
-	draftRevision: number;
-	result: MergeResult;
-};
+/** A publish: the new version, and the version it was replayed on when someone else's came first. */
+export type Published = { dashboardId: string; version: number; replayedOn?: number };
 
 type Ref = { tenant: Tenant; id: string };
 type ByAuthor = Ref & { author: Author };
@@ -125,28 +105,20 @@ export interface DashboardReader {
 	getVersion(a: Ref & { version: number }): Promise<StoredVersion | null>;
 }
 
+/**
+ * Where a draft starts: a stored dashboard by id, a built-in (its key and code document), or
+ * a new one (its first document).
+ */
+export type DraftTarget = { id: string } | { builtIn: string; doc: Doc } | { create: Doc };
+
 /** The runtime talks to this, never to tables. Every write is one transaction. */
 export interface DashboardStore extends DashboardReader {
 	getDraft(a: ByAuthor): Promise<Draft | null>;
-	create(a: {
-		tenant: Tenant;
-		author: Author;
-		doc: Doc;
-		key?: string;
-		requestId: string;
-	}): Promise<DashboardHead>;
-	archive(a: Ref & { expected: Token }): Promise<void>;
+	/** The author's open draft of the target, or a new one from its current document. */
+	startDraft(a: { tenant: Tenant; author: Author; target: DraftTarget }): Promise<Draft>;
 	applyDraft(
 		a: ByAuthor & { baseRevision: number; commands: readonly Command[] },
 	): Promise<{ draft: Draft; acknowledged: readonly CommandId[] }>;
-	saveMerge(a: ByAuthor & Omit<StoredMerge, "id">): Promise<{ mergeId: string }>;
-	getMerge(a: ByAuthor & { mergeId: string }): Promise<StoredMerge | null>;
-	rebaseDraft(a: ByAuthor & { mergeId: string }): Promise<Draft>;
-	discardDraft(a: ByAuthor & { expectedDraftRevision: number }): Promise<void>;
-	publish(
-		a: ByAuthor & { expected: Token; expectedDraftRevision: number; requestId: string; doc: Doc },
-	): Promise<StoredVersion>;
-	restore(
-		a: ByAuthor & { expected: Token; requestId: string; fromVersion: number },
-	): Promise<StoredVersion>;
+	discardDraft(a: ByAuthor & { expectedRevision: number }): Promise<void>;
+	publish(a: ByAuthor & { expectedRevision: number; requestId: string }): Promise<Published>;
 }

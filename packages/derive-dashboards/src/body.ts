@@ -34,6 +34,8 @@ const tileRef = {
 	picks: picks.exactOptional(),
 	/** The version the client is showing; a different current version is a 409. */
 	version: z.int().min(0).exactOptional(),
+	/** Run against the viewer's own open draft instead: needs `edit`. */
+	draft: z.literal(true).exactOptional(),
 };
 
 export const bodies = {
@@ -47,6 +49,7 @@ export const bodies = {
 			.min(1)
 			.max(50),
 		picks: picks.exactOptional(),
+		draft: z.literal(true).exactOptional(),
 	}),
 	records: z.strictObject({ ...tileRef, ...page }),
 	controlValues: z.strictObject({
@@ -54,6 +57,7 @@ export const bodies = {
 		controlId: id,
 		search: z.string().max(200).exactOptional(),
 		limit: page.limit,
+		draft: z.literal(true).exactOptional(),
 	}),
 	memberValues: z.strictObject({
 		member: id,
@@ -64,6 +68,18 @@ export const bodies = {
 	queryBatch: z.strictObject({ queries: z.array(wireQuerySchema).min(1).max(50) }),
 	queryRecords: z.strictObject({ query: wireQuerySchema, ...page }),
 	list: z.strictObject({}),
+	newDashboard: z.strictObject({ title: z.string().min(1).max(500) }),
+	applyDraft: z.strictObject({
+		dashboardId: id,
+		baseRevision: z.int().min(0),
+		commands: z.array(z.unknown()).min(1).max(100),
+	}),
+	publishDraft: z.strictObject({
+		dashboardId: id,
+		expectedRevision: z.int().min(0),
+		requestId: id,
+	}),
+	discardDraft: z.strictObject({ dashboardId: id, expectedRevision: z.int().min(0) }),
 };
 
 /** Checks a body against its schema; a body it does not accept is a 400 that says why. */

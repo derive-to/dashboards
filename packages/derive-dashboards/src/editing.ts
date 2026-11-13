@@ -1,0 +1,128 @@
+import {
+	type Command,
+	type DashboardStore,
+	type Draft,
+	type DraftTarget,
+	type Principal,
+	principalTenant,
+	QueryReferenceError,
+	toWire,
+	type Viewer,
+} from "@derive-dashboards/core";
+import { authorizeFree } from "./authorize";
+import { adapterFor } from "./dashboards";
+import type { Runtime } from "./execute";
+import { HttpError } from "./http";
+import { dashboardRow } from "./store/rows";
+import { createStore } from "./store/writer";
+
+/** What the draft endpoints share: the store, how a client's id maps to a row, and the edit checks. */
+
+const DEFAULT = "default:";
+type User = Principal & { viewer: Viewer };
+
+/** The store for this request; editing without one is refused with what to configure. */
+export function storeFor(rt: Runtime, request: Request): DashboardStore {
+	const adapter = adapterFor(rt.options, request);
+	if (adapter === undefined)
+		throw new HttpError(
+			400,
+			"STORE_REQUIRED",
+			"Editing dashboards needs a store: pass `database` to deriveDashboards.",
+		);
+	return createStore(adapter);
+}
+
+/** What a draft of `id` starts from: a built-in by its key, or a stored dashboard. */
+export function targetOf(rt: Runtime, id: string): DraftTarget {
+	if (!id.startsWith(DEFAULT)) return { id };
+	const key = id.slice(DEFAULT.length);
+	const code = (rt.options.dashboards ?? []).find((d) => d.key === key);
+	if (code === undefined) throw new HttpError(404, "NOT_FOUND", `There is no dashboard "${id}".`);
+	return { builtIn: key, doc: code.document };
+}
+
+/** Who edits, and in which tenant, from the request's principal. */
+export function editorOf(user: User) {
+	return { tenant: principalTenant(user), author: { id: user.viewer.id } };
+}
+
+/** The stored row id behind the id a client uses: a built-in's copy is found by its key. */
+export async function rowId(rt: Runtime, request: Request, user: User, id: string) {
+	if (!id.startsWith(DEFAULT)) return id;
+	const adapter = adapterFor(rt.options, request);
+	const tenant = principalTenant(user);
+	const row =
+		adapter === undefined
+			? null
+			: await dashboardRow(adapter, tenant, { key: id.slice(DEFAULT.length) });
+	if (row === null)
+		throw new HttpError(
+			409,
+			"DRAFT_CLOSED",
+			"There is no open draft of this dashboard. Start editing again.",
+		);
+	return String(row["id"]);
+}
+
+/** A stored query as the engine reads it; one that names a missing formula part is refused. */
+function wireOf(query: Parameters<typeof toWire>[0]) {
+	try {
+		return toWire(query).wire;
+	} catch (error) {
+		if (error instanceof QueryReferenceError)
+			throw new HttpError(400, "QUERY_REFERENCE", error.message);
+		throw error;
+	}
+}
+
+/**
+ * Each widget query a batch adds or changes must resolve against the model and be one the
+ * editor may read: nobody builds a widget over data they cannot see. A lock needs `manage`.
+ */
+export async function checkCommands(
+	rt: Runtime,
+	viewer: Viewer,
+	dashboardId: string,
+	commands: readonly Command[],
+) {
+	for (const c of commands) {
+		const query =
+			c.type === "widget.setQuery"
+				? c.query
+				: c.type === "widget.add"
+					? c.widget.queries["main"]
+					: undefined;
+		// oxlint-disable-next-line no-await-in-loop -- one check per command, in order
+		if (query !== undefined) await authorizeFree(rt.options, viewer, wireOf(query));
+	}
+	if (commands.some((c) => c.type === "lock.set" || c.type === "lock.remove")) {
+		const can = await rt.options.access.can(viewer, "manage", {
+			kind: "dashboard",
+			id: dashboardId,
+		});
+		if (!can) throw new HttpError(403, "FORBIDDEN", "Changing a dashboard's lock needs manage.");
+	}
+}
+
+/** The viewer's open draft of a dashboard, for tiles run against it; refused without `edit`. */
+export async function draftDoc(
+	rt: Runtime,
+	request: Request,
+	user: User,
+	id: string,
+): Promise<Draft> {
+	const can = await rt.options.access.can(user.viewer, "edit", { kind: "dashboard", id });
+	if (!can) throw new HttpError(403, "FORBIDDEN", "Running a draft needs edit on its dashboard.");
+	const draft = await storeFor(rt, request).getDraft({
+		...editorOf(user),
+		id: await rowId(rt, request, user, id),
+	});
+	if (draft === null)
+		throw new HttpError(
+			409,
+			"DRAFT_CLOSED",
+			"There is no open draft of this dashboard. Start editing again.",
+		);
+	return draft;
+}

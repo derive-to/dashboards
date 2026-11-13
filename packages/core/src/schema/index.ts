@@ -8,5 +8,6 @@ export {
 	SPEC_VERSION,
 	type Upgrade,
 } from "../document/upgrade";
+export { type ParsedCommands, parseCommands } from "./commands";
 export { documentSchema, type ParsedDocument, parseDocument } from "./document";
 export { type ParsedQuery, parseWireQuery, wireQuerySchema } from "./query";

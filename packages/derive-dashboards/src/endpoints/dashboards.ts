@@ -7,6 +7,7 @@ import {
 } from "@derive-dashboards/core";
 import { bodies, parseWith } from "../body";
 import { listDashboards, loadDashboard } from "../dashboards";
+import { draftDoc } from "../editing";
 import { executeRecords, type Runtime } from "../execute";
 import { HttpError } from "../http";
 import { nowOf, userOf } from "../request";
@@ -18,15 +19,25 @@ type TileCtx = {
 	dashboardId: string;
 	version?: number;
 	picks?: Picks;
+	draft?: true;
 	principal: Principal | null;
 	request: Request;
 };
 
-/** What every tile of one request shares: the dashboard pinned at its version, the picks, one `now`. */
+/** The document tiles run against: the viewer's open draft when asked, else the pinned version. */
+async function docFor(rt: Runtime, a: TileCtx, principal: ReturnType<typeof userOf>) {
+	if (a.draft === true) {
+		const draft = await draftDoc(rt, a.request, principal, a.dashboardId);
+		return { id: a.dashboardId, document: draft.doc };
+	}
+	const ref = { id: a.dashboardId, ...(a.version === undefined ? {} : { version: a.version }) };
+	return loadDashboard(rt.options, a.request, principal, ref);
+}
+
+/** What every tile of one request shares: the dashboard pinned at its version (or the viewer's draft), the picks, one `now`. */
 async function tileContext(rt: Runtime, a: TileCtx): Promise<Ctx> {
 	const principal = userOf(a.principal);
-	const ref = { id: a.dashboardId, ...(a.version === undefined ? {} : { version: a.version }) };
-	const loaded = await loadDashboard(rt.options, a.request, principal, ref);
+	const loaded = await docFor(rt, a, principal);
 	return {
 		rt,
 		request: a.request,
@@ -87,8 +98,16 @@ function readEndpoints(rt: Runtime) {
 			method: "POST",
 			access: viewDashboard,
 			parse: (input) => parseWith(bodies.dashboard, input),
-			handler: ({ body, principal, request }) =>
-				loadDashboard(options, request, userOf(principal), { id: body.dashboardId }),
+			handler: async ({ body, principal, request }) => {
+				const user = userOf(principal);
+				const loaded = await loadDashboard(options, request, user, { id: body.dashboardId });
+				const resource = { kind: "dashboard" as const, id: body.dashboardId };
+				const [edit, manage] = await Promise.all([
+					options.access.can(user.viewer, "edit", resource),
+					options.access.can(user.viewer, "manage", resource),
+				]);
+				return { ...loaded, can: { edit: edit && options.database !== undefined, manage } };
+			},
 		}),
 	};
 }

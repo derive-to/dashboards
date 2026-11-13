@@ -69,7 +69,10 @@ export const TABLES = {
 			{ name: "dd_dashboard_version_request", fields: ["dashboard_id", "request_id"] },
 		],
 	},
-	/** One draft per dashboard and author, kept across publishes. */
+	/**
+	 * One draft per dashboard and author, reused across publishes: `state` is open while it
+	 * is being edited; `generation` counts its edits, so a client holding an old one is told.
+	 */
 	dd_dashboard_draft: {
 		fields: {
 			id: text,
@@ -80,33 +83,26 @@ export const TABLES = {
 			state: text,
 			revision: integer,
 			base_version: integer,
-			base_spec: json,
 			spec: json,
 			updated_at: at,
 		},
 		primaryKey: ["id"],
 		unique: [{ name: "dd_dashboard_draft_author", fields: ["dashboard_id", "author_id"] }],
 	},
-	/** Commands a draft has applied, by id and digest, so a retry is acknowledged and never applied twice. */
+	/**
+	 * The commands a draft applied, in order, with their bodies: a retry is acknowledged and
+	 * never applied twice, and a publish on top of a newer version replays them.
+	 */
 	dd_dashboard_draft_command: {
-		fields: { draft_id: text, command_id: text, digest: text, revision: integer, created_at: at },
-		primaryKey: ["draft_id", "command_id"],
-	},
-	/** A stored three-way merge, fenced to the versions and draft revision that produced it. */
-	dd_dashboard_merge: {
 		fields: {
-			id: text,
-			dashboard_id: text,
-			tenant_hash: text,
-			author_id: text,
-			base_version: integer,
-			head_version: integer,
-			draft_generation: integer,
-			draft_revision: integer,
-			result: json,
+			draft_id: text,
+			command_id: text,
+			digest: text,
+			body: json,
+			revision: integer,
 			created_at: at,
 		},
-		primaryKey: ["id"],
+		primaryKey: ["draft_id", "command_id"],
 	},
 	/** Off by default: one row per answered query, for `check --perf`. */
 	dd_query_log: {

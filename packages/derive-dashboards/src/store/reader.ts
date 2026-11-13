@@ -7,25 +7,10 @@ import type {
 	Tenant,
 	Where,
 } from "@derive-dashboards/core";
-import { loadDocument } from "@derive-dashboards/core/schema";
-import { HttpError } from "../http";
+import { documentOf } from "./rows";
 import { sameTenant, tenantHash, tenantOf } from "./tenant";
 
 const text = (value: unknown) => (typeof value === "string" ? value : undefined);
-
-/** A stored document as this version reads it; one that cannot be read is a server error that names why. */
-function documentOf(spec: unknown, where: string) {
-	const loaded = loadDocument(spec);
-	if (!loaded.ok) {
-		const reason = loaded.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
-		throw new HttpError(
-			500,
-			"RETRYABLE",
-			`The stored document of ${where} cannot be read: ${reason}`,
-		);
-	}
-	return loaded.doc;
-}
 
 function headOf(row: Row, spec: unknown): DashboardHead {
 	const id = String(row["id"]);

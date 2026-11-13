@@ -132,12 +132,12 @@ Returned to a client by the request handler. Plugins add their own.
 | Code | Cause |
 | --- | --- |
 | `DRAFT_CLOSED` | The draft was published or discarded. Start a new edit. |
-| `DRAFT_CONFLICT` | The draft changed during publish. |
+| `DRAFT_CONFLICT` | The draft changed since this edit was made. Reload the draft and try again. |
 | `DUPLICATE_COMMAND_ID` | A command id was reused with different contents. |
+| `EDIT_REFUSED` | The edit does not apply to the draft; its issue says why. |
 | `FORBIDDEN` | You do not have access to this. |
 | `INTERNAL` | Something went wrong on the server. Its cause is in the host's logs. |
 | `LOCK_NOT_APPLICABLE` | A lock on this dashboard cannot be applied to this tile. |
-| `MERGE_STALE` | The dashboard or the draft changed since this merge was computed. |
 | `MODEL_INVALID` | The model is not valid. |
 | `NOT_FOUND` | There is no such endpoint, dashboard or control. |
 | `NUMERIC_STORAGE` | A column declared as an exact number holds a value that is not one. |
@@ -146,7 +146,9 @@ Returned to a client by the request handler. Plugins add their own.
 | `QUERY_INVALID` | The query is not valid. |
 | `QUERY_REFERENCE` | The query refers to an entry that does not exist. |
 | `QUERY_TIMEOUT` | The query ran past its deadline. |
+| `REPLAY_REFUSED` | Someone published a version your draft's changes no longer apply to. Discard the draft and redo them. |
 | `RETRYABLE` | The request could not complete. Try again. |
+| `STORE_REQUIRED` | Editing dashboards needs a store: pass `database` to deriveDashboards. |
 | `TENANT_MISSING` | The request has no value for a tenant key. |
 | `UNAUTHORIZED` | The request has no signed-in viewer. |
 | `VERSION_CONFLICT` | The dashboard changed since this draft was started. |

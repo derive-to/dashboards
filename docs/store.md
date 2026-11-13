@@ -28,7 +28,8 @@ and `generate` read that one definition.
 | --- | --- |
 | `dd_dashboard` | One row per dashboard: tenant, key, owner and whether a person or an agent, current version (empty until the first publish), the code dashboard it was customized from. Title and description are projections of the current version's document. |
 | `dd_dashboard_version` | Every published version, immutable. |
-| `dd_dashboard_draft`, `dd_dashboard_draft_command`, `dd_dashboard_merge` | Drafts, their applied commands and stored merges (the editor, M2). |
+| `dd_dashboard_draft` | One per dashboard and author: the draft document, its revision, the version it started from, and whether it is open. |
+| `dd_dashboard_draft_command` | The commands an open draft applied, with their bodies, so a publish on a newer version can replay them. Deleted on publish. |
 | `dd_query_log` | Off by default: one row per answered query (`queryLog: true`). |
 | `dd_migration` | The ledger of `migrate`, when the library migrates its own tables. |
 

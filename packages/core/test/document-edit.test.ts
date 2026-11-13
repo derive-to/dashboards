@@ -1,0 +1,115 @@
+import { describe, expect, it } from "vitest";
+import {
+	type CommandBody,
+	type Doc,
+	emptyDoc,
+	lockChanged,
+	reduce,
+	type Widget,
+} from "../src/index";
+
+/**
+ * `widget.update` and `widget.move` are not in the Lean model yet, so this checks the same
+ * invariants by brute force: after every sequence of up to three commands, every placed widget
+ * exists, each widget is placed once, no two places on a tab overlap, and the lock is untouched.
+ */
+
+const widget: Widget = { kind: "number", title: "Jobs", queries: {} };
+const start: Doc = {
+	...emptyDoc("Two tabs"),
+	tabs: [
+		{ id: "main", title: "Overview", layout: [] },
+		{ id: "more", title: "More", layout: [] },
+	],
+};
+
+const COMMANDS: readonly CommandBody[] = [
+	{ type: "widget.add", tab: "main", id: "a", widget, at: { x: 0, y: 0, w: 6, h: 3 } },
+	{ type: "widget.add", tab: "main", id: "b", widget, at: { x: 0, y: 0, w: 6, h: 3 } },
+	{ type: "widget.remove", id: "a" },
+	{ type: "widget.update", id: "a", title: "Renamed", kind: "bar" },
+	{ type: "widget.update", id: "b", title: "" },
+	{ type: "widget.move", id: "a", tab: "more", at: { x: 0, y: 0, w: 4, h: 2 } },
+	{ type: "widget.move", id: "b", tab: "main", at: { x: 2, y: 0, w: 6, h: 3 } },
+	{ type: "widget.move", id: "a", tab: "gone", at: { x: 0, y: 0, w: 4, h: 2 } },
+];
+
+const SEQUENCES = [
+	...COMMANDS.map((a) => [a]),
+	...COMMANDS.flatMap((a) => COMMANDS.map((b) => [a, b])),
+	...COMMANDS.flatMap((a) => COMMANDS.flatMap((b) => COMMANDS.map((c) => [a, b, c]))),
+];
+
+function run(commands: readonly CommandBody[]): Doc {
+	return commands.reduce((doc, command) => {
+		const outcome = reduce(doc, command);
+		return outcome.ok ? outcome.doc : doc;
+	}, start);
+}
+
+const overlaps = (
+	p: { x: number; y: number; w: number; h: number },
+	q: { x: number; y: number; w: number; h: number },
+) => p.x < q.x + q.w && q.x < p.x + p.w && p.y < q.y + q.h && q.y < p.y + p.h;
+
+function broken(doc: Doc): string | null {
+	const placed = doc.tabs.flatMap((tab) => tab.layout.map((item) => item.widget));
+	if (placed.some((id) => !(id in doc.widgets))) return "a placed widget does not exist";
+	if (new Set(placed).size !== placed.length) return "a widget is placed twice";
+	if (Object.keys(doc.widgets).some((id) => !placed.includes(id))) return "a widget is not placed";
+	for (const tab of doc.tabs)
+		for (const [i, p] of tab.layout.entries())
+			if (tab.layout.slice(i + 1).some((q) => overlaps(p, q))) return `places overlap on ${tab.id}`;
+	return null;
+}
+
+/** Whether any command, applied after the sequence, changes the lock. */
+const touchesLock = (before: Doc) =>
+	COMMANDS.some((command) => {
+		const outcome = reduce(before, command);
+		return outcome.ok && lockChanged(before, outcome.doc);
+	});
+
+const codeOf = (doc: Doc, command: CommandBody) => {
+	const outcome = reduce(doc, command);
+	return outcome.ok ? "ok" : outcome.issue.code;
+};
+
+describe("updating and moving widgets", () => {
+	it("keep every layout invariant after every sequence of up to three commands", () => {
+		const failures = SEQUENCES.map((sequence) => ({ sequence, why: broken(run(sequence)) })).filter(
+			(f) => f.why !== null,
+		);
+		expect(failures).toEqual([]);
+	});
+
+	it("never touch the lock or the document they were given", () => {
+		for (const sequence of SEQUENCES) {
+			const before = run(sequence);
+			const copy = structuredClone(before);
+			expect(touchesLock(before)).toBe(false);
+			expect(before).toEqual(copy);
+		}
+	});
+
+	it("move a widget between tabs and push what it lands on down", () => {
+		const doc = run([COMMANDS[0], COMMANDS[1], COMMANDS[6]].filter((c) => c !== undefined));
+		expect(doc.tabs[0]?.layout).toEqual([
+			{ widget: "b", x: 2, y: 0, w: 6, h: 3 },
+			{ widget: "a", x: 0, y: 3, w: 6, h: 3 },
+		]);
+		const moved = run([COMMANDS[0], COMMANDS[5]].filter((c) => c !== undefined));
+		expect(moved.tabs.map((tab) => tab.layout.map((item) => item.widget))).toEqual([[], ["a"]]);
+	});
+
+	it("refuse an empty title, an unknown widget and an unknown tab with their reasons", () => {
+		const doc = run([COMMANDS[0]].filter((c) => c !== undefined));
+		const refused: CommandBody[] = [
+			{ type: "widget.update", id: "a", title: "" },
+			{ type: "widget.update", id: "z", title: "Z" },
+			{ type: "widget.move", id: "a", tab: "gone", at: { x: 0, y: 0, w: 1, h: 1 } },
+		];
+		const codes = refused.map((command) => codeOf(doc, command));
+		expect(codes).toEqual(["TITLE_EMPTY", "WIDGET_UNKNOWN", "TAB_UNKNOWN"]);
+	});
+});
