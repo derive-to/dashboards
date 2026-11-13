@@ -4,7 +4,6 @@ import {
 	type CommandBody,
 	type CommandId,
 	canonical,
-	commandWidget,
 	type DashAdapter,
 	type Draft,
 	type Row,
@@ -67,7 +66,11 @@ async function newCommands(
 
 /** The draft row's summary after one more edit: a step more, the widgets it names, the next sequence. */
 function summed(row: Row, current: Draft, fresh: readonly Command[]) {
-	const named = new Set([...namedOf(row), ...fresh.flatMap((c) => commandWidget(bodyOf(c)) ?? [])]);
+	const moved = fresh.flatMap((c) => {
+		const body = bodyOf(c);
+		return body.type === "widget.move" ? [body.id] : [];
+	});
+	const named = new Set([...namedOf(row), ...moved]);
 	return {
 		steps: current.steps + 1,
 		named: [...named].toSorted(),

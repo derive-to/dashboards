@@ -1,4 +1,4 @@
-import { type CommandBody, canonical, commandWidget } from "@derive-dashboards/core";
+import { type CommandBody, canonical } from "@derive-dashboards/core";
 import { beforeAll, describe, expect, it } from "vitest";
 import { adapter, add, ask, published, ready } from "./draft-fixture";
 
@@ -61,7 +61,11 @@ async function summaryHolds(id: string): Promise<boolean> {
 		where: [{ field: "draft_id", value: row["id"] }],
 	});
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- bodies were checked when applied
-	const named = commands.flatMap((c) => commandWidget(c["body"] as CommandBody) ?? []);
+	// The widgets the kept commands move: a push from another tile's change is not one.
+	const named = commands.flatMap((c) => {
+		const body = c["body"] as CommandBody;
+		return body.type === "widget.move" ? [body.id] : [];
+	});
 	const seqs = commands.map((c) => Number(c["seq"]));
 	return (
 		Number(row["steps"]) === new Set(commands.map((c) => c["revision"])).size &&

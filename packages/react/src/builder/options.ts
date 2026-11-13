@@ -3,9 +3,16 @@ import type { PickerOption } from "./Picker";
 
 type Measure = Meta["sources"][number]["measures"][number];
 
-/** How a measure aggregates, and its unit: "sum · USD". */
-export const measureHint = (m: Pick<Measure, "aggregate" | "unit">) =>
-	m.aggregate === undefined ? undefined : [m.aggregate, m.unit].filter(Boolean).join(" · ");
+/**
+ * How a measure aggregates, and its unit: "sum · USD". A label that already says how ("Cycle
+ * time, 90th percentile") is not told again.
+ */
+export const measureHint = (m: Pick<Measure, "aggregate" | "unit"> & { label?: string }) => {
+	if (m.aggregate === undefined) return;
+	const said = m.label?.toLowerCase().includes(m.aggregate.toLowerCase()) === true;
+	const hint = [said ? "" : m.aggregate, m.unit].filter(Boolean).join(" · ");
+	return hint === "" ? undefined : hint;
+};
 
 /**
  * Every measure the viewer may use, grouped by source, with how it aggregates. Once a widget

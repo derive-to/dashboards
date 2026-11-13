@@ -12,12 +12,20 @@ import { ChangeList, Panel, type Pointing } from "./Panel";
 import type { Review } from "./review";
 
 /**
- * One change that no longer applies: what it was, why, and the ways out. Put the widget back
- * is offered only when the person's draft still has the widget to put back.
+ * The changes to one widget that no longer apply, for one reason: what they were, why, and the
+ * ways out. Drop drops them all, since dropping one alone leaves the others still refused. Put
+ * the widget back is offered only when the person's draft still has the widget to put back.
  */
-function Refused(props: { refusal: Refusal; review: Review; busy: boolean; canPutBack: boolean }) {
-	const { refusal, review, busy } = props;
+function Refused(props: {
+	refusals: readonly Refusal[];
+	review: Review;
+	busy: boolean;
+	canPutBack: boolean;
+}) {
+	const { refusals, review, busy } = props;
 	const { messages } = useDashboards();
+	const [refusal] = refusals;
+	if (refusal === undefined) return null;
 	const { widget } = refusal;
 	return (
 		<li className="dd-refused">
@@ -30,7 +38,7 @@ function Refused(props: { refusal: Refusal; review: Review; busy: boolean; canPu
 					label={messages.dropChange}
 					confirm={messages.dropForGood}
 					busy={busy}
-					onConfirm={() => void review.drop(refusal.commandId)}
+					onConfirm={() => void review.drop(...refusals.map((r) => r.commandId))}
 				/>
 				{widget === undefined || !props.canPutBack ? null : (
 					<button
@@ -76,26 +84,35 @@ function Merged({ review, onPoint }: { review: Review } & Pointing) {
 	);
 }
 
-/** The changes that no longer apply, each with its two ways out. */
+/** Refusals grouped by widget and reason, in the order they first appear. */
+function byWidget(refused: readonly Refusal[]): Refusal[][] {
+	const groups = Map.groupBy(refused, (r) =>
+		r.widget === undefined ? `command:${r.commandId}` : `${r.widget.id}:${r.issue.code}`,
+	);
+	return [...groups.values()];
+}
+
+/** The changes that no longer apply, one card per widget, each with its two ways out. */
 function RefusedList({ review, edit, busy }: { review: Review; edit: DraftEditor; busy: boolean }) {
 	const { messages } = useDashboards();
-	const refused = review.preview?.refused ?? [];
+	const refused = byWidget(review.preview?.refused ?? []);
 	if (refused.length === 0) return null;
 	return (
 		<section>
 			<h4>{messages.cannotApply}</h4>
 			<ul className="dd-changes">
-				{refused.map((r) => (
-					<Refused
-						key={r.commandId}
-						refusal={r}
-						review={review}
-						busy={busy}
-						canPutBack={
-							r.widget !== undefined && edit.draft?.doc.widgets[r.widget.id] !== undefined
-						}
-					/>
-				))}
+				{refused.map((group) => {
+					const widget = group[0]?.widget;
+					return (
+						<Refused
+							key={group[0]?.commandId}
+							refusals={group}
+							review={review}
+							busy={busy}
+							canPutBack={widget !== undefined && edit.draft?.doc.widgets[widget.id] !== undefined}
+						/>
+					);
+				})}
 			</ul>
 		</section>
 	);
@@ -176,6 +193,7 @@ function PublishFoot({ review, busy }: { review: Review; busy: boolean }) {
 				type="button"
 				className="dd-button dd-primary"
 				aria-keyshortcuts="Meta+Enter Control+Enter"
+				data-publish=""
 				disabled={busy || nothing || waiting}
 				onClick={() => void review.publish()}
 			>

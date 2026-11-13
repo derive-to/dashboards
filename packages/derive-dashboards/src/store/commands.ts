@@ -1,9 +1,4 @@
-import {
-	type CommandBody,
-	commandWidget,
-	type DashAdapter,
-	type Recorded,
-} from "@derive-dashboards/core";
+import type { CommandBody, DashAdapter, Recorded } from "@derive-dashboards/core";
 import { now } from "./rows";
 
 /** A draft's commands as it keeps them: each with the edit (revision) it came in. */
@@ -66,9 +61,12 @@ export async function rewriteCommands(
 /** How many edits Undo can step back through: one per revision that applied commands. */
 const stepsIn = (kept: readonly Kept[]) => new Set(kept.map((k) => k.revision)).size;
 
-/** The widgets a draft's commands name, so a move of any other is read as room made. */
+/**
+ * The widgets a draft's commands move, so a move of any other is read as room made: a title
+ * edit names a widget, but a push from another tile's resize is still not its own move.
+ */
 const namedBy = (kept: readonly Recorded[]) =>
-	new Set(kept.flatMap((k) => commandWidget(k.body) ?? []));
+	new Set(kept.flatMap((k) => (k.body.type === "widget.move" ? [k.body.id] : [])));
 
 /** The draft row's columns that sum up its kept commands, for a write that has them all. */
 export const keptColumns = (kept: readonly Kept[]) => ({

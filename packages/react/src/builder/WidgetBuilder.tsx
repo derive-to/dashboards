@@ -61,7 +61,12 @@ function Header({
 					b.setTitle(event.target.value);
 				}}
 			/>
-			<button type="button" className="dd-button dd-quiet" onClick={onCancel}>
+			<button
+				type="button"
+				className="dd-button dd-quiet"
+				data-builder-cancel=""
+				onClick={onCancel}
+			>
 				{messages.cancel}
 			</button>
 			<button
@@ -135,6 +140,34 @@ function OptionsSection({ b }: { b: Builder }) {
 	);
 }
 
+/** Whether a key went to a field the person is typing in, where Escape is theirs. */
+const isTyping = (event: KeyboardEvent) =>
+	event.target instanceof HTMLElement &&
+	event.target.closest("input, textarea, select, [contenteditable]") !== null;
+
+/**
+ * Escape leaves an untouched builder as Cancel does, unless a picker already took it. With
+ * unsaved work it never throws it away: outside a field it moves focus to Cancel, so leaving
+ * is one more deliberate key; in a field it is the field's.
+ */
+function useEscapeToLeave(widget: string, onCancel: () => void) {
+	const start = useRef(widget);
+	const latest = useRef({ widget, onCancel });
+	latest.current = { widget, onCancel };
+	useEffect(() => {
+		const onKey = (event: KeyboardEvent) => {
+			if (event.key !== "Escape" || event.defaultPrevented) return;
+			if (latest.current.widget === start.current) latest.current.onCancel();
+			else if (!isTyping(event))
+				document.querySelector<HTMLElement>("[data-builder-cancel]")?.focus();
+		};
+		globalThis.addEventListener("keydown", onKey);
+		return () => {
+			globalThis.removeEventListener("keydown", onKey);
+		};
+	}, []);
+}
+
 /**
  * The widget builder: one full page. Pick a measure by searching, then group, filter, add a
  * calculation; the chart redraws on every change. Saving hands the widget to `onSave`, so the
@@ -148,18 +181,7 @@ export function WidgetBuilder({
 	...actions
 }: WidgetBuilderProps) {
 	const b = useBuilder(initial);
-	// Escape leaves the builder as Cancel does, from anywhere in it.
-	const cancel = useRef(actions.onCancel);
-	cancel.current = actions.onCancel;
-	useEffect(() => {
-		const onKey = (event: KeyboardEvent) => {
-			if (event.key === "Escape") cancel.current();
-		};
-		globalThis.addEventListener("keydown", onKey);
-		return () => {
-			globalThis.removeEventListener("keydown", onKey);
-		};
-	}, []);
+	useEscapeToLeave(JSON.stringify(b.widget), actions.onCancel);
 	return (
 		<div className="dd-builder">
 			{backLabel === undefined ? null : (

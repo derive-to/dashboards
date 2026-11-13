@@ -118,6 +118,12 @@ export type Messages = ReviewMessages & {
 	deleteNewAsk: string;
 	deleteNewConfirm: string;
 	keepEditing: string;
+	/** An edit that never reached the server: offline, or the server is down. */
+	unreachable: string;
+	/** A tile whose request failed before any answer came. */
+	tileUnreachable: string;
+	/** Said once a draft is discarded, as focus returns to Edit. */
+	changesDiscarded: string;
 	/** Draft refusals, in words that say what to do. */
 	draftChanged: string;
 	draftClosed: string;

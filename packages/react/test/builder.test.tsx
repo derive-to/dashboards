@@ -115,6 +115,25 @@ describe("<DashboardsProvider>", () => {
 });
 
 describe("<WidgetBuilder>", () => {
+	it("never throws away unsaved work on Escape: a picker takes it, then focus goes to Cancel", async () => {
+		const onCancel = vi.fn<() => void>();
+		render(
+			<DashboardsProvider client={client([])} locale="en-US">
+				<WidgetBuilder onSave={noop} onCancel={onCancel} />
+			</DashboardsProvider>,
+		);
+		const search = await screen.findByRole("combobox");
+		await screen.findByText("Hours logged");
+		fireEvent.change(search, { target: { value: "hou" } });
+		fireEvent.keyDown(search, { key: "Enter" });
+		fireEvent.click(nth(screen.getAllByRole("button", { name: "+ Add" }), 1));
+		fireEvent.keyDown(await screen.findByRole("combobox"), { key: "Escape" });
+		expect(screen.queryByRole("combobox")).toBeNull();
+		fireEvent.keyDown(document.body, { key: "Escape" });
+		expect(onCancel).not.toHaveBeenCalled();
+		expect(document.activeElement?.textContent).toBe("Cancel");
+	});
+
 	it("picks a measure by search and keyboard, groups, adds a share, and saves the widget", async () => {
 		const runs: WireQuery[] = [];
 		const onSave = vi.fn<(w: Widget) => void>();

@@ -38,14 +38,21 @@ export function stepOf(grid: HTMLElement | null): { x: number; y: number } {
 	return { x: column + columnGap, y: row + rowGap };
 }
 
-/** The item moved or resized by whole cells: a move keeps the size; a resize keeps the top left and stops at the grid's edge. */
+/** The smallest a person can resize a tile to: room for its title, its buttons and a number. */
+const SMALLEST = { w: 2, h: 2 };
+
+/**
+ * The item moved or resized by whole cells: a move keeps the size; a resize keeps the top left,
+ * stops at the grid's edge, and never makes a tile smaller than it can be read (one already
+ * smaller stays as it is).
+ */
 function shifted(item: LayoutItem, mode: Mode, dx: number, dy: number): LayoutItem {
 	return mode === "move"
 		? { ...item, x: Math.max(0, item.x + dx), y: Math.max(0, item.y + dy) }
 		: {
 				...item,
-				w: Math.min(Math.max(1, item.w + dx), GRID_COLUMNS - item.x),
-				h: Math.max(1, item.h + dy),
+				w: Math.min(Math.max(Math.min(SMALLEST.w, item.w), item.w + dx), GRID_COLUMNS - item.x),
+				h: Math.max(Math.min(SMALLEST.h, item.h), item.h + dy),
 			};
 }
 

@@ -44,26 +44,55 @@ function SaveState({ edit, doc }: { edit: DraftEditor; doc: Doc }) {
 	);
 }
 
-/** Undo and Redo across the whole draft, by button and keyboard. */
+/**
+ * After a step, focus stays on the button pressed; when that one has nothing left to step
+ * (the last change undone), it moves to the other, never to the page.
+ */
+function keepFocus(pressed: "undo" | "redo") {
+	requestAnimationFrame(() => {
+		const button = document.querySelector<HTMLButtonElement>(`[data-step-draft="${pressed}"]`);
+		if (button?.disabled !== true) return;
+		const other = pressed === "undo" ? "redo" : "undo";
+		document.querySelector<HTMLElement>(`[data-step-draft="${other}"]:not(:disabled)`)?.focus();
+	});
+}
+
+/** Undo and Redo across the whole draft, by button and keyboard; busy, they keep focus. */
 function Steps({ edit }: { edit: DraftEditor }) {
 	const { messages } = useDashboards();
+	const step = (which: "undo" | "redo") => {
+		if (edit.busy) return;
+		const run = async () => {
+			await (which === "undo" ? edit.undo() : edit.redo());
+			keepFocus(which);
+		};
+		void run();
+	};
 	return (
 		<span className="dd-steps">
 			<button
 				type="button"
 				className="dd-button dd-quiet"
+				data-step-draft="undo"
 				aria-keyshortcuts="Meta+Z Control+Z"
-				disabled={edit.busy || !edit.canUndo}
-				onClick={() => void edit.undo()}
+				disabled={!edit.canUndo}
+				aria-disabled={edit.busy}
+				onClick={() => {
+					step("undo");
+				}}
 			>
 				{messages.undo}
 			</button>
 			<button
 				type="button"
 				className="dd-button dd-quiet"
+				data-step-draft="redo"
 				aria-keyshortcuts="Meta+Shift+Z Control+Shift+Z"
-				disabled={edit.busy || !edit.canRedo}
-				onClick={() => void edit.redo()}
+				disabled={!edit.canRedo}
+				aria-disabled={edit.busy}
+				onClick={() => {
+					step("redo");
+				}}
 			>
 				{messages.redo}
 			</button>
@@ -102,7 +131,12 @@ export function EditBar(props: {
 				</span>
 			)}
 			<DiscardButton edit={edit} isNew={props.unpublished === true} />
-			<ReviewButton ready={count > 0 || props.firstPublish} busy={edit.busy} onReview={onReview} />
+			<ReviewButton
+				// A first publish needs something to show: an empty new dashboard waits for a widget.
+				ready={count > 0 || (props.firstPublish && Object.keys(props.doc.widgets).length > 0)}
+				busy={edit.busy}
+				onReview={onReview}
+			/>
 		</div>
 	);
 }
@@ -115,9 +149,10 @@ function ReviewButton(props: { ready: boolean; busy: boolean; onReview: () => vo
 			type="button"
 			className="dd-button dd-primary"
 			aria-keyshortcuts="Meta+Enter Control+Enter"
-			disabled={props.busy || !props.ready}
+			disabled={!props.ready}
+			aria-disabled={props.busy}
 			title={props.ready ? undefined : messages.nothingToPublish}
-			onClick={props.onReview}
+			onClick={props.busy ? undefined : props.onReview}
 		>
 			{messages.reviewAndPublish}
 		</button>

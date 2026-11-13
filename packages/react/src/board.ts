@@ -149,6 +149,13 @@ const isTyping = (event: KeyboardEvent) =>
 	event.target instanceof HTMLElement &&
 	event.target.closest("input, textarea, select, [contenteditable]") !== null;
 
+/** With the review open, the review keys publish, as its button says; else they open it. */
+function reviewOrPublish(onReview: () => void) {
+	const publish = document.querySelector<HTMLButtonElement>("[data-publish]:not(:disabled)");
+	if (publish === null) onReview();
+	else publish.click();
+}
+
 /** The keys a draft listens for: Undo, Redo, Review and publish, and Escape to close a panel. */
 export function useShortcuts(a: { edit: DraftEditor; onReview: () => void; onEscape: () => void }) {
 	const latest = useRef(a);
@@ -165,7 +172,7 @@ export function useShortcuts(a: { edit: DraftEditor; onReview: () => void; onEsc
 				void (event.shiftKey ? edit.redo() : edit.undo());
 			} else if (event.key === "Enter") {
 				event.preventDefault();
-				onReview();
+				reviewOrPublish(onReview);
 			}
 		};
 		globalThis.addEventListener("keydown", onKey);

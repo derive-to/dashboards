@@ -54,6 +54,24 @@ export function marksOf(
 }
 
 /**
+ * A move that only made room: marked so, or the same size on the same tab, only lower or
+ * higher. Between two versions there are no edits to say which tile a person moved, and a
+ * push is what a resize or removal does to the tiles below it.
+ */
+function pushed(change: Change & { kind: "widget.moved" }): boolean {
+	if (isShifted(change)) return true;
+	const { from, to } = change;
+	return (
+		from !== undefined &&
+		to !== undefined &&
+		from.tab === to.tab &&
+		from.at.x === to.at.x &&
+		from.at.w === to.at.w &&
+		from.at.h === to.at.h
+	);
+}
+
+/**
  * The marks of an earlier version being previewed, against the current one: a widget the
  * current version does not have, or has differently.
  */
@@ -61,7 +79,7 @@ export function versionMarks(changes: readonly Change[]): ReadonlyMap<string, Ma
 	const marks = new Map<string, Mark>();
 	for (const change of changes) {
 		if (change.kind === "widget.added") marks.set(change.widget, "notInCurrent");
-		else if (change.kind === "widget.edited" || change.kind === "widget.moved")
+		else if (change.kind === "widget.edited" || (change.kind === "widget.moved" && !pushed(change)))
 			marks.set(change.widget, "changedSince");
 	}
 	return marks;

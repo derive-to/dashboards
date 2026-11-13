@@ -121,7 +121,10 @@ function Items({
 							<em id={`${base}-${String(i)}`}>{messages.unpublished}</em>
 						) : null}
 					</button>
-					{linkFor === undefined ? null : <CopyLink id={d.id} title={d.title} linkFor={linkFor} />}
+					{/* A never-published draft is only its maker's: there is nothing to link others to. */}
+					{linkFor === undefined || d.unpublished === true ? null : (
+						<CopyLink id={d.id} title={d.title} linkFor={linkFor} />
+					)}
 				</li>
 			))}
 		</ul>

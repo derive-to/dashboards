@@ -51,11 +51,14 @@ const onKey =
 		event.preventDefault();
 		const wanted = nextStep(a.tab(), item, event.shiftKey ? "resize" : mode, key);
 		// A screen reader hears where the tile is now, and its size, not only "saved".
+		// Read once the saved layout is drawn: right after the save, the tab is still the old one.
 		const said = async () => {
 			await send(wanted);
-			const placed = a.tab().layout.find((i) => i.widget === item.widget) ?? wanted;
-			const status = a.grid()?.querySelector(".dd-placed");
-			if (status) status.textContent = a.placedAt(placed);
+			requestAnimationFrame(() => {
+				const placed = a.tab().layout.find((i) => i.widget === item.widget) ?? wanted;
+				const status = a.grid()?.querySelector(".dd-placed");
+				if (status) status.textContent = a.placedAt(placed);
+			});
 		};
 		void said();
 	};

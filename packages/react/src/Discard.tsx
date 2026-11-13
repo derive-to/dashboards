@@ -48,6 +48,15 @@ export function DiscardButton({ edit, isNew = false }: { edit: DraftEditor; isNe
 	);
 }
 
+/** After a discard the bar is gone: say so, and put focus back on Edit. */
+function saidAndBack(text: string) {
+	requestAnimationFrame(() => {
+		const said = document.querySelector(".dd-placed");
+		if (said !== null) said.textContent = text;
+		document.querySelector<HTMLElement>("[data-focus-after]")?.focus();
+	});
+}
+
 /** Escape answers "keep": the question goes, and nothing else Escape does happens with it. */
 function useEscape(onEscape: () => void) {
 	const latest = useRef(onEscape);
@@ -89,7 +98,13 @@ function DiscardAsk(props: {
 				type="button"
 				className="dd-button dd-danger"
 				disabled={edit.busy}
-				onClick={() => void edit.discard()}
+				onClick={() => {
+					const discard = async () => {
+						await edit.discard();
+						if (!isNew) saidAndBack(messages.changesDiscarded);
+					};
+					void discard();
+				}}
 			>
 				{isNew ? messages.deleteNewConfirm : messages.discardConfirm}
 			</button>

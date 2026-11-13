@@ -7,6 +7,9 @@ import type { Messages } from "./messages";
 
 /** What to tell the editor when a draft request is refused: the common cases in their words. */
 function failureText(failure: unknown, messages: Messages): string {
+	// fetch itself failed (offline, server down): the request never arrived, and the draft is as
+	// the server last saved it.
+	if (failure instanceof TypeError) return messages.unreachable;
 	if (!(failure instanceof DashboardsError))
 		return failure instanceof Error ? failure.message : String(failure);
 	if (failure.code === "DRAFT_CONFLICT") return messages.draftChanged;

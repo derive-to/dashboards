@@ -31,6 +31,10 @@ function TileState({ result, loading }: Pick<Props, "result" | "loading">) {
 			</div>
 		);
 	}
+	// The request for every tile failed at once (offline, say): each says so quietly, not as
+	// one alert per tile.
+	if ("error" in result && result.error.code === "TILES_FAILED")
+		return <div className="dd-tile-state dd-tile-error">{messages.tileUnreachable}</div>;
 	if ("error" in result)
 		return (
 			<div className="dd-tile-state dd-tile-error" role="alert">

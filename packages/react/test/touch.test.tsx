@@ -84,12 +84,15 @@ describe("on a phone or by keyboard", () => {
 });
 
 describe("the dashboard list", () => {
-	it("names each row for its dashboard, with Copy link after it and named apart", async () => {
+	it("names each row for its dashboard, with Copy link after a published one only", async () => {
 		const client = {
 			...fakeClient([]),
 			listDashboards: () =>
 				Promise.resolve({
-					dashboards: [{ id: "d1", title: "Ops", version: 0, unpublished: true as const }],
+					dashboards: [
+						{ id: "d1", title: "Ops", version: 1 },
+						{ id: "d2", title: "Plans", version: 0, unpublished: true as const },
+					],
 					can: { create: false },
 				}),
 		};
@@ -99,7 +102,11 @@ describe("the dashboard list", () => {
 			</DashboardsProvider>,
 		);
 		const row = await screen.findByRole("button", { name: "Ops" });
-		expect(row).toHaveProperty("textContent", "OpsDraft");
+		expect(screen.getByRole("button", { name: "Plans" })).toHaveProperty(
+			"textContent",
+			"PlansDraft",
+		);
+		expect(screen.queryByRole("button", { name: "Copy link to Plans" })).toBeNull();
 		const copy = screen.getByRole("button", { name: "Copy link to Ops" });
 		expect(row.compareDocumentPosition(copy) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 		expect(rule(".dd-list-copy")).toContain("white-space: nowrap");
