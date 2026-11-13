@@ -127,6 +127,12 @@ artifact's row policy.
 
 A request whose principal lacks a tenant value is refused (`TENANT_MISSING`).
 
+A tenant column of any type (text, uuid, integer) matches the principal's value when its text
+form is that value, code point for code point: `O1` never reads `o1`'s rows, nor `007` the rows
+of 7. The value is also compared in the column's own type, so a plain index on the tenant
+column answers the test. A value the column's type cannot read (`acme` for an integer column)
+is refused by the database rather than read as no rows.
+
 ### Row policies
 
 ```ts

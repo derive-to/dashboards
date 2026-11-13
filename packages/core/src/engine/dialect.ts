@@ -24,6 +24,11 @@ export interface Dialect {
 	binary(text: Fragment): Fragment;
 	/** Text equal by code point, written so an index on `text` can answer it. */
 	equals(text: Fragment, value: Fragment): Fragment;
+	/**
+	 * A column of any type whose text form is `value`, code point for code point, written so an
+	 * index on the column answers it: the value is compared in the column's own type too.
+	 */
+	textIs(column: Fragment, value: string): Fragment;
 	/** Literal substring and prefix tests: no wildcard in `part` has meaning. */
 	contains(text: Fragment, part: Fragment): Fragment;
 	startsWith(text: Fragment, part: Fragment): Fragment;
