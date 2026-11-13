@@ -4,7 +4,7 @@ import {
 	type ResultColumn,
 	type TileAnswer,
 	type Widget,
-} from "@derive-dashboards/core";
+} from "@derive/dashboards-core";
 import type { ReactNode } from "react";
 import { formatCell } from "../format";
 import type { CellFormat, Messages } from "../messages";

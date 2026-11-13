@@ -1,5 +1,5 @@
 {
-	"name": "@derive-dashboards/react",
+	"name": "@derive/dashboards-react",
 	"version": "0.0.0",
 	"description": "React components for Derive Dashboards: a dashboard, its filters and tiles. Unstyled, with a theme file.",
 	"type": "module",
@@ -37,7 +37,7 @@
 		"./theme.css": "./theme.css"
 	},
 	"dependencies": {
-		"@derive-dashboards/core": "workspace:*",
+		"@derive/dashboards-core": "workspace:*",
 		"swr": "catalog:"
 	},
 	"peerDependencies": {

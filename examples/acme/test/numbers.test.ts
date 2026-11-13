@@ -1,5 +1,5 @@
-import type { TileAnswer } from "@derive-dashboards/core";
-import { foldFunctionSql } from "@derive-dashboards/core/engine";
+import type { TileAnswer } from "@derive/dashboards-core";
+import { foldFunctionSql } from "@derive/dashboards-core/engine";
 import { PGlite } from "@electric-sql/pglite";
 import { createTables } from "derive-dashboards";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

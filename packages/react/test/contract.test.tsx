@@ -1,5 +1,5 @@
-import { CONTRACT_VERSION } from "@derive-dashboards/core";
-import { answerSchemas, tileLineSchema } from "@derive-dashboards/core/schema";
+import { CONTRACT_VERSION } from "@derive/dashboards-core";
+import { answerSchemas, tileLineSchema } from "@derive/dashboards-core/schema";
 import { describe, expect, it } from "vitest";
 import { createDashboardsClient } from "../src/index";
 

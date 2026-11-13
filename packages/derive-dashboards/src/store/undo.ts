@@ -1,4 +1,4 @@
-import { type Author, type DashAdapter, reduceAll, type Tenant } from "@derive-dashboards/core";
+import { type Author, type DashAdapter, reduceAll, type Tenant } from "@derive/dashboards-core";
 import { HttpError } from "../http";
 import { keptColumns, keptCommands } from "./commands";
 import {

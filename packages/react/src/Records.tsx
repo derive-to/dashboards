@@ -1,4 +1,4 @@
-import type { RecordsResponse, Widget } from "@derive-dashboards/core";
+import type { RecordsResponse, Widget } from "@derive/dashboards-core";
 import { useEffect, useRef } from "react";
 import useSWRInfinite from "swr/infinite";
 import { useDashboards } from "./context";

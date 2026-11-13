@@ -5,7 +5,7 @@ import {
 	type StoreDialect,
 	TABLES,
 	type TableDef,
-} from "@derive-dashboards/core";
+} from "@derive/dashboards-core";
 
 const IDENT = /"([A-Za-z_$][A-Za-z0-9_$]*)":/gu;
 
@@ -20,7 +20,7 @@ export function renderModel(model: Model, notes: readonly string[]): string {
 		notes.length === 0
 			? ""
 			: `\n *\n * Confirm before use:\n${notes.map((n) => ` * - ${n}`).join("\n")}`;
-	return `import { defineModel } from "@derive-dashboards/core";
+	return `import { defineModel } from "@derive/dashboards-core";
 
 /**
  * Proposed by \`derive-dashboards init\` from the database's own tables and foreign keys.

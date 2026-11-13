@@ -1,6 +1,6 @@
 // The custom data layer's contract: what the library asks a host's own data layer, and what
 // the host answers. Plain data both ways, so a host in any language can serve it (the same
-// shapes as JSON Schema: `customReadSchemas` in `@derive-dashboards/core/schema`).
+// shapes as JSON Schema: `customReadSchemas` in `@derive/dashboards-core/schema`).
 
 import type { DatePart, ExprFunction, Numeric, TimeStorage } from "../../model/types";
 import type { Op } from "../../query/filter";

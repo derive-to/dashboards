@@ -1,4 +1,4 @@
-import type { Picks, Principal } from "@derive-dashboards/core";
+import type { Picks, Principal } from "@derive/dashboards-core";
 import { versionDoc } from "./checks";
 import { loadDashboard } from "./dashboards";
 import { draftDoc } from "./editing";

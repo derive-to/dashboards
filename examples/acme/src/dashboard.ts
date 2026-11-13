@@ -1,4 +1,4 @@
-import type { WireQuery } from "@derive-dashboards/core";
+import type { WireQuery } from "@derive/dashboards-core";
 
 const last = (n: number, unit: "day" | "week" | "month") => ({
 	last: n,

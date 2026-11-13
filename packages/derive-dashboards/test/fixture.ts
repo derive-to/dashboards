@@ -2,9 +2,9 @@
  * One handler over a tiny task table in PGlite, shared by the runtime's tests. Importing this
  * module opens the database for the importing test file and closes it after.
  */
-import type { DashOptions, Doc, Resource, Viewer } from "@derive-dashboards/core";
-import { defineModel } from "@derive-dashboards/core";
-import { foldFunctionSql } from "@derive-dashboards/core/engine";
+import type { DashOptions, Doc, Resource, Viewer } from "@derive/dashboards-core";
+import { defineModel } from "@derive/dashboards-core";
+import { foldFunctionSql } from "@derive/dashboards-core/engine";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, expect } from "vitest";
 import { deriveDashboards, postgresConnection } from "../src/index";

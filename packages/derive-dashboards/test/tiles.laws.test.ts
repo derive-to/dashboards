@@ -1,6 +1,6 @@
-import type { Doc, StoredQuery, Viewer, Widget } from "@derive-dashboards/core";
-import { defineModel } from "@derive-dashboards/core";
-import { foldFunctionSql } from "@derive-dashboards/core/engine";
+import type { Doc, StoredQuery, Viewer, Widget } from "@derive/dashboards-core";
+import { defineModel } from "@derive/dashboards-core";
+import { foldFunctionSql } from "@derive/dashboards-core/engine";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { deriveDashboards, postgresConnection, type RunSql } from "../src/index";

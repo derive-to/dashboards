@@ -1,4 +1,4 @@
-import type { Picks } from "@derive-dashboards/core";
+import type { Picks } from "@derive/dashboards-core";
 import { createContext, useContext } from "react";
 
 /** What every part of one dashboard shares: which dashboard it is, the viewer's picks, and whether it is the viewer's draft. */

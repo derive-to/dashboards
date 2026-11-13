@@ -1,6 +1,6 @@
-import { proposeModel } from "@derive-dashboards/cli";
-import { checkCatalog, validateModel } from "@derive-dashboards/core";
-import { foldFunctionSql } from "@derive-dashboards/core/engine";
+import { proposeModel } from "@derive/dashboards-cli";
+import { checkCatalog, validateModel } from "@derive/dashboards-core";
+import { foldFunctionSql } from "@derive/dashboards-core/engine";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { acmeConnection } from "../src/app.ts";

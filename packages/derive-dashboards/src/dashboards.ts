@@ -5,7 +5,7 @@ import {
 	type Doc,
 	type Principal,
 	principalTenant,
-} from "@derive-dashboards/core";
+} from "@derive/dashboards-core";
 import { builtInId, parseDashboardId } from "./dashboard-id";
 import { HttpError } from "./http";
 import { requestDashboardRow } from "./request-rows";

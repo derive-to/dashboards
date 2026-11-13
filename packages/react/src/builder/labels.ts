@@ -1,4 +1,4 @@
-import type { MetaResponse, RefOf, StoredFormulaNode, StoredQuery } from "@derive-dashboards/core";
+import type { MetaResponse, RefOf, StoredFormulaNode, StoredQuery } from "@derive/dashboards-core";
 
 export type Meta = MetaResponse;
 type Source = Meta["sources"][number];

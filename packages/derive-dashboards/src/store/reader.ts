@@ -7,7 +7,7 @@ import type {
 	StoredVersion,
 	Tenant,
 	Where,
-} from "@derive-dashboards/core";
+} from "@derive/dashboards-core";
 import { documentOf } from "./rows";
 import { sameTenant, tenantHash, tenantOf } from "./tenant";
 

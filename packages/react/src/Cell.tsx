@@ -1,4 +1,4 @@
-import type { LayoutItem, TileResult, Widget } from "@derive-dashboards/core";
+import type { LayoutItem, TileResult, Widget } from "@derive/dashboards-core";
 import { memo, useEffect, useMemo } from "react";
 import type { Arranger } from "./arrange";
 import { useDashboards } from "./context";

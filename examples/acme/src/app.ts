@@ -1,4 +1,4 @@
-import type { Viewer } from "@derive-dashboards/core";
+import type { Viewer } from "@derive/dashboards-core";
 import type { PGlite } from "@electric-sql/pglite";
 import { deriveDashboards, postgresConnection, postgresStore } from "derive-dashboards";
 import { parse } from "hono/utils/cookie";

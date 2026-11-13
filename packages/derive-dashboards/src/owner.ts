@@ -4,7 +4,7 @@ import {
 	principalTenant,
 	type Resource,
 	type Row,
-} from "@derive-dashboards/core";
+} from "@derive/dashboards-core";
 import { parseDashboardId } from "./dashboard-id";
 import { adapterFor } from "./dashboards";
 import { requestDashboardRow } from "./request-rows";

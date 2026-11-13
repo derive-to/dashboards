@@ -1,5 +1,5 @@
-import type { CustomSource, DashOptions, QueryConnection } from "@derive-dashboards/core";
-import { customReader, type Reader, sqlReader } from "@derive-dashboards/core/engine";
+import type { CustomSource, DashOptions, QueryConnection } from "@derive/dashboards-core";
+import { customReader, type Reader, sqlReader } from "@derive/dashboards-core/engine";
 import { boundedSource, isCustomSource } from "./custom-source";
 
 /** Whether a value is a connection the engine can read through. */

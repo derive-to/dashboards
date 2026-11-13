@@ -9,7 +9,7 @@ import {
 	type Row,
 	reduceAll,
 	type Tenant,
-} from "@derive-dashboards/core";
+} from "@derive/dashboards-core";
 import { sha256 } from "../cache";
 import { HttpError } from "../http";
 import { writeCommands } from "./commands";

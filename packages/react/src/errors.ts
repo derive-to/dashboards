@@ -1,4 +1,4 @@
-import type { ApiError, RuntimeErrorCode } from "@derive-dashboards/core";
+import type { ApiError, RuntimeErrorCode } from "@derive/dashboards-core";
 
 /**
  * A refusal's code: one of the library's, named so a `switch` over it is checked, or a

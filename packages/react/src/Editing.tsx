@@ -4,7 +4,7 @@ import {
 	freeSpot,
 	type Tab,
 	type Widget,
-} from "@derive-dashboards/core";
+} from "@derive/dashboards-core";
 import { useState } from "react";
 import { WidgetBuilder } from "./builder/WidgetBuilder";
 import { useDashboards } from "./context";

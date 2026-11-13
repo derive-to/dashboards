@@ -6,7 +6,7 @@ import type {
 	DraftTarget,
 	Row,
 	Tenant,
-} from "@derive-dashboards/core";
+} from "@derive/dashboards-core";
 import { HttpError } from "../http";
 import {
 	dashboardRow,

@@ -9,7 +9,7 @@ import {
 	type Issue,
 	type Model,
 	validateModel,
-} from "@derive-dashboards/core";
+} from "@derive/dashboards-core";
 import { createTables, schemaDiff } from "derive-dashboards";
 import { type CliConfig, loadConfig } from "./config";
 import { checkHost } from "./conformance";

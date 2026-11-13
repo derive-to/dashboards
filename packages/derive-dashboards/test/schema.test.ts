@@ -1,4 +1,4 @@
-import { createTable, type DashAdapter, TABLES } from "@derive-dashboards/core";
+import { createTable, type DashAdapter, TABLES } from "@derive/dashboards-core";
 import { PGlite } from "@electric-sql/pglite";
 import { describe, expect, it } from "vitest";
 import { createTables, SchemaMismatchError, schemaDiff } from "../src/index";

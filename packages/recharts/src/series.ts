@@ -4,8 +4,8 @@ import {
 	type ResultColumn,
 	type ResultRows,
 	type TileAnswer,
-} from "@derive-dashboards/core";
-import { type CellFormat, ENGLISH, formatCell, plotValue } from "@derive-dashboards/react";
+} from "@derive/dashboards-core";
+import { type CellFormat, ENGLISH, formatCell, plotValue } from "@derive/dashboards-react";
 
 /** One point of a chart: its x label and a number per series key. */
 export type Point = { x: string } & Record<string, number | string | null>;

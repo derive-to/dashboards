@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Change } from "@derive-dashboards/core";
+import type { Change } from "@derive/dashboards-core";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { DashboardList, DashboardsProvider, ENGLISH } from "../src/index";

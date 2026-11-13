@@ -1,4 +1,4 @@
-import type { CommandBody, DraftResponse, PublishResponse } from "@derive-dashboards/core";
+import type { CommandBody, DraftResponse, PublishResponse } from "@derive/dashboards-core";
 import { useRef, useState } from "react";
 import { DashboardsError } from "./client";
 import { useDashboards } from "./context";

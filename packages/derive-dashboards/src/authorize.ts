@@ -5,7 +5,7 @@ import {
 	queryClosure,
 	type Viewer,
 	type WireQuery,
-} from "@derive-dashboards/core";
+} from "@derive/dashboards-core";
 import { HttpError } from "./http";
 
 /** Whether the model marks a closure member (`source.name`) sensitive. */

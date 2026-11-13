@@ -1,4 +1,4 @@
-import type { DashboardResponse, PublishResponse } from "@derive-dashboards/core";
+import type { DashboardResponse, PublishResponse } from "@derive/dashboards-core";
 import { useEffect, useRef } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import { useDashboards } from "./context";

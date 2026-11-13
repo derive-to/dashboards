@@ -1,4 +1,4 @@
-import type { CommandBody, DashAdapter, Recorded } from "@derive-dashboards/core";
+import type { CommandBody, DashAdapter, Recorded } from "@derive/dashboards-core";
 import { now } from "./rows";
 
 /** A draft's commands as it keeps them: each with the edit (revision) it came in. */

@@ -11,7 +11,7 @@ import {
 	toWire,
 	type Viewer,
 	type Widget,
-} from "@derive-dashboards/core";
+} from "@derive/dashboards-core";
 import { authorizeFree } from "./authorize";
 import { editorOf, storedId, storeFor } from "./editing";
 import type { Runtime } from "./execute";

@@ -1,8 +1,13 @@
 # Quick start
 
-> **Status.** Not on npm yet: install from this repository. Every step below works today on
-> Postgres, and the Acme sample (`examples/acme`) runs all of them, with editing, review,
-> history, links and agents. Archiving and SQLite come next.
+> **Status: early (0.x).** Every step below works today on Postgres, and the Acme sample
+> (`examples/acme`) runs all of them, with editing, review, history, links and agents.
+> Archiving and SQLite come next.
+
+```bash
+npm install derive-dashboards @derive/dashboards-core @derive/dashboards-react @derive/dashboards-recharts
+npm install -D @derive/dashboards-cli   # init, check, generate
+```
 
 ## 1. Describe your data
 
@@ -10,7 +15,7 @@ A model lists your tables as sources, with their measures and dimensions. This i
 with one tenant needs (`derive-dashboards init` writes one like it from your tables):
 
 ```ts
-import { defineModel } from "@derive-dashboards/core";
+import { defineModel } from "@derive/dashboards-core";
 
 export const model = defineModel({
 	version: 1,
@@ -74,7 +79,7 @@ shared reference data, and rules by role or attribute.
 Member ids come from the model, so a typo does not compile:
 
 ```ts
-import type { MemberId } from "@derive-dashboards/core";
+import type { MemberId } from "@derive/dashboards-core";
 
 type Member = MemberId<typeof model>;
 const ok: Member = "order.revenue";
@@ -88,7 +93,7 @@ A dashboard is a document: its widgets, each with a stored query over the model,
 each sits on a 12-column grid. One with a single number:
 
 ```ts
-import type { CodeDashboard } from "@derive-dashboards/core";
+import type { CodeDashboard } from "@derive/dashboards-core";
 
 export const overview: CodeDashboard["document"] = {
 	specVersion: 1,
@@ -184,14 +189,14 @@ The [CLI](cli.md) proposes a model from your tables (`derive-dashboards init`, w
 is listed in [endpoints](endpoints.md).
 
 Case-insensitive (`"ci"`) members need one function in the database: run
-`foldFunctionSql()` from `@derive-dashboards/core/engine` once.
+`foldFunctionSql()` from `@derive/dashboards-core/engine` once.
 
 ## 5. Show a dashboard
 
 ```tsx
-import "@derive-dashboards/react/theme.css";
-import { createDashboardsClient, Dashboard, DashboardsProvider } from "@derive-dashboards/react";
-import { RECHARTS_RENDERERS } from "@derive-dashboards/recharts";
+import "@derive/dashboards-react/theme.css";
+import { createDashboardsClient, Dashboard, DashboardsProvider } from "@derive/dashboards-react";
+import { RECHARTS_RENDERERS } from "@derive/dashboards-recharts";
 import type { dashboards } from "./server"; // the type only: no server code in the bundle
 
 const client = createDashboardsClient<typeof dashboards>(); // the handler at /api/dashboards
@@ -222,7 +227,7 @@ group, filter, add a share or a change, and watch the chart redraw. It runs each
 free query under the viewer's own access, and hands the finished widget to `onSave`:
 
 ```tsx
-import { WidgetBuilder } from "@derive-dashboards/react";
+import { WidgetBuilder } from "@derive/dashboards-react";
 
 <WidgetBuilder backLabel="Team overview" onSave={(widget) => save(widget)} onCancel={close} />;
 ```
@@ -252,7 +257,7 @@ The oracle answers any query over plain rows. It is the reference every engine i
 against, and it is useful for checking a model:
 
 ```ts
-import { evaluate } from "@derive-dashboards/core/oracle";
+import { evaluate } from "@derive/dashboards-core/oracle";
 
 const result = evaluate({
 	model,

@@ -6,7 +6,7 @@ import {
 	reduceAll,
 	type TileLine,
 	type TilesRequest,
-} from "@derive-dashboards/core";
+} from "@derive/dashboards-core";
 import type { DashboardsClient } from "../src/index";
 import { doc as base, fakeClient, receipt } from "./fake";
 

@@ -1,5 +1,5 @@
 {
-	"name": "@derive-dashboards/core",
+	"name": "@derive/dashboards-core",
 	"version": "0.0.0",
 	"description": "Contracts and pure logic for Derive Dashboards: the model, queries, filters and the oracle.",
 	"type": "module",

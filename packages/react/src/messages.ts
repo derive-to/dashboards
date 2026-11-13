@@ -1,4 +1,4 @@
-import type { RelativeRange } from "@derive-dashboards/core";
+import type { RelativeRange } from "@derive/dashboards-core";
 import type { ReviewMessages } from "./review-words";
 
 /**

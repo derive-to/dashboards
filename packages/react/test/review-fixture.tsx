@@ -1,4 +1,4 @@
-import type { Change, Doc, Draft, Preview } from "@derive-dashboards/core";
+import type { Change, Doc, Draft, Preview } from "@derive/dashboards-core";
 import { render } from "@testing-library/react";
 import { Dashboard, type DashboardsClient, DashboardsProvider } from "../src/index";
 import { doc, fakeClient } from "./fake";

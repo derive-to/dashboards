@@ -1,4 +1,4 @@
-import type { TileResult, Widget } from "@derive-dashboards/core";
+import type { TileResult, Widget } from "@derive/dashboards-core";
 import { memo, type ReactNode, useState } from "react";
 import { useDashboards } from "./context";
 import { RecordsPanel } from "./Records";

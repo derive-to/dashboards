@@ -1,4 +1,4 @@
-import { canonical, type Widget } from "@derive-dashboards/core";
+import { canonical, type Widget } from "@derive/dashboards-core";
 import { useCallback, useMemo, useRef } from "react";
 
 /**

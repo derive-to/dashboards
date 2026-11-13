@@ -1,4 +1,4 @@
-import { canonical, type DashAdapter, type Row, type Tenant } from "@derive-dashboards/core";
+import { canonical, type DashAdapter, type Row, type Tenant } from "@derive/dashboards-core";
 import { dashboardRow } from "./store/rows";
 
 /**

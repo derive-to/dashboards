@@ -16,9 +16,9 @@
 		"bench:ci": "node bench/overhead.ts --ci"
 	},
 	"dependencies": {
-		"@derive-dashboards/core": "workspace:*",
-		"@derive-dashboards/react": "workspace:*",
-		"@derive-dashboards/recharts": "workspace:*",
+		"@derive/dashboards-core": "workspace:*",
+		"@derive/dashboards-react": "workspace:*",
+		"@derive/dashboards-recharts": "workspace:*",
 		"@electric-sql/pglite": "catalog:",
 		"@faker-js/faker": "catalog:",
 		"@hono/node-server": "catalog:",
@@ -28,7 +28,7 @@
 		"react-dom": "catalog:"
 	},
 	"devDependencies": {
-		"@derive-dashboards/cli": "workspace:*",
+		"@derive/dashboards-cli": "workspace:*",
 		"@types/react": "catalog:",
 		"@types/react-dom": "catalog:",
 		"@vitejs/plugin-react": "catalog:",

@@ -13,7 +13,7 @@ import {
 	reduceAll,
 	replay,
 	type Tenant,
-} from "@derive-dashboards/core";
+} from "@derive/dashboards-core";
 import { sha256 } from "../cache";
 import { HttpError } from "../http";
 import { type Kept, keptColumns, keptCommands, rewriteCommands } from "./commands";

@@ -1,4 +1,4 @@
-import { createDashEndpoint } from "@derive-dashboards/core";
+import { createDashEndpoint } from "@derive/dashboards-core";
 import { bodies, parseWith } from "../body";
 import { listDashboards, loadDashboard } from "../dashboards";
 import { hasOpenDraft, ownUnpublished, unpublishedFor } from "../editing";

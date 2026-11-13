@@ -1,4 +1,4 @@
-import type { Doc, Picks, StoredQuery, TileResult } from "@derive-dashboards/core";
+import type { Doc, Picks, StoredQuery, TileResult } from "@derive/dashboards-core";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { Dashboard, DashboardsProvider, type TileRendererProps } from "../src/index";

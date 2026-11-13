@@ -1,4 +1,4 @@
-import { createDashEndpoint, documentLock, type ValuesResponse } from "@derive-dashboards/core";
+import { createDashEndpoint, documentLock, type ValuesResponse } from "@derive/dashboards-core";
 import { bodies, parseWith } from "../body";
 import { executeRecords, type Runtime } from "../execute";
 import { HttpError } from "../http";

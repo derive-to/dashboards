@@ -1,10 +1,10 @@
-import type { Principal } from "@derive-dashboards/core";
+import type { Principal } from "@derive/dashboards-core";
 import {
 	createDashEndpoint,
 	queryClosure,
 	recordDimensions,
 	type WireQuery,
-} from "@derive-dashboards/core";
+} from "@derive/dashboards-core";
 import { authorizeFree } from "../authorize";
 import { bodies, parseWith } from "../body";
 import { type Execution, execute, executeRecords, type Runtime } from "../execute";

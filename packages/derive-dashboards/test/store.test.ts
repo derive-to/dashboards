@@ -1,4 +1,4 @@
-import { createDashEndpoint, type Doc, emptyDoc } from "@derive-dashboards/core";
+import { createDashEndpoint, type Doc, emptyDoc } from "@derive/dashboards-core";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { createTables, deriveDashboards } from "../src/index";
 import { tenantHash } from "../src/store/tenant";

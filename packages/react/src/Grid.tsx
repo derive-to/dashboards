@@ -5,7 +5,7 @@ import {
 	stepCommands,
 	type Tab,
 	type TileResult,
-} from "@derive-dashboards/core";
+} from "@derive/dashboards-core";
 import { useMemo, useRef } from "react";
 import { useArrange } from "./arrange";
 import { Cell } from "./Cell";

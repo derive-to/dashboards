@@ -2,7 +2,7 @@ import {
 	type ConformanceHost,
 	checkConformance,
 	type Mismatch,
-} from "@derive-dashboards/core/conformance";
+} from "@derive/dashboards-core/conformance";
 import { loadModule } from "./load";
 
 type Io = { cwd: string; out: (line: string) => void; err: (line: string) => void };

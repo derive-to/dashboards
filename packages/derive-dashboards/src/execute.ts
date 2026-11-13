@@ -15,14 +15,14 @@ import {
 	type ScopeCoverage,
 	type WireFilter,
 	type WireQuery,
-} from "@derive-dashboards/core";
+} from "@derive/dashboards-core";
 import {
 	EngineError,
 	type EngineInput,
 	type Reader,
 	readQuery,
 	readRecords,
-} from "@derive-dashboards/core/engine";
+} from "@derive/dashboards-core/engine";
 import { checkSensitive } from "./authorize";
 import { type Cache, manifest, sha256 } from "./cache";
 import { adapterFor } from "./dashboards";

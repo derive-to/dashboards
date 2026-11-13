@@ -301,7 +301,7 @@ hooks, which receive each answer as `ctx.result`.
 ### Links
 
 A link carries a view: the tab open and the filters set, as URL parameters under `dd.`
-(`encodeView`, and `decodeView` from `@derive-dashboards/core/schema` to read them back). It
+(`encodeView`, and `decodeView` from `@derive/dashboards-core/schema` to read them back). It
 never carries who is looking or what they may see: the person who opens it gets their own
 access. A tab or filter the dashboard does not have, or a pick its filter does not take, is
 left out and named (`viewFor`, using `pickProblem`, the rule the tiles apply).
@@ -314,7 +314,7 @@ It can **never** remove a filter: it does not hold the lock, the required filter
 policy. This is proven in `lean/Kernel/Access.lean`.
 
 ```ts
-import { createDashEndpoint, type DashPlugin } from "@derive-dashboards/core";
+import { createDashEndpoint, type DashPlugin } from "@derive/dashboards-core";
 
 export const myPlugin = {
 	id: "my-plugin",
@@ -342,13 +342,13 @@ endpoint without it does not compile. Two plugins with the same id do not compil
   filters, and composes everything else. See [A custom data layer](custom-data-layer.md).
 - A **dialect** (`Dialect`) is everything engine-specific about SQL: casts, case folding,
   the text-time grammar, naive timestamps, date parts and percentiles. Postgres ships today
-  (`postgres` in `@derive-dashboards/core/engine`); SQLite is another implementation of it.
+  (`postgres` in `@derive/dashboards-core/engine`); SQLite is another implementation of it.
 - The **dashboard store** (`DashboardStore`) keeps dashboards, versions and drafts. Every
   write is one transaction.
 
 ### How the engine runs a query
 
-`runQuery(input, session)` from `@derive-dashboards/core/engine` answers a query on a
+`runQuery(input, session)` from `@derive/dashboards-core/engine` answers a query on a
 database with exactly the oracle's answer:
 
 - Every source is read through one relation that carries its tenant, its row policy as
@@ -466,12 +466,12 @@ viewer's pick, the dashboard's, and the query's; the lock travels apart from the
 
 ## The oracle
 
-The oracle (`@derive-dashboards/core/oracle`) answers any query over plain rows in memory. It
+The oracle (`@derive/dashboards-core/oracle`) answers any query over plain rows in memory. It
 is the reference: every engine must give exactly its answers on the conformance set. Use it
 to check what a model returns without a database:
 
 ```ts
-import { evaluate } from "@derive-dashboards/core/oracle";
+import { evaluate } from "@derive/dashboards-core/oracle";
 ```
 
 It never runs in production.

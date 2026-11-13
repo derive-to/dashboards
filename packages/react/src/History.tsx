@@ -1,4 +1,4 @@
-import type { VersionEntry } from "@derive-dashboards/core";
+import type { VersionEntry } from "@derive/dashboards-core";
 import { useState } from "react";
 import { useSWRConfig } from "swr";
 import useSWRInfinite from "swr/infinite";

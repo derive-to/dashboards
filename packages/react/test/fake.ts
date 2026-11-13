@@ -1,4 +1,4 @@
-import type { Doc, Receipt, TileResult, TilesRequest } from "@derive-dashboards/core";
+import type { Doc, Receipt, TileResult, TilesRequest } from "@derive/dashboards-core";
 import type { DashboardsClient } from "../src/index";
 
 /** The dashboard the component tests draw, and a client that answers for it. */

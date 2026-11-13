@@ -1,4 +1,4 @@
-import type { Format, StoredQuery } from "@derive-dashboards/core";
+import type { Format, StoredQuery } from "@derive/dashboards-core";
 import { useState } from "react";
 import { useDashboards } from "../context";
 import { formulaText } from "./labels";

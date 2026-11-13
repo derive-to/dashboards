@@ -1,4 +1,4 @@
-import type { Author, DashAdapter, Tenant, UnpublishedDraft } from "@derive-dashboards/core";
+import type { Author, DashAdapter, Tenant, UnpublishedDraft } from "@derive/dashboards-core";
 import { dashboardRow, draftAuthorId, draftDoc } from "./rows";
 import { tenantHash } from "./tenant";
 

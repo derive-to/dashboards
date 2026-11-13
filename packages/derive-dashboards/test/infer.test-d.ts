@@ -5,7 +5,7 @@ import {
 	type DashPlugin,
 	defineErrorCodes,
 	type HeadersLike,
-} from "@derive-dashboards/core";
+} from "@derive/dashboards-core";
 import { assertType, describe, expectTypeOf, it } from "vitest";
 import { deriveDashboards } from "../src/index";
 import { fixtureOptions } from "./fixture";

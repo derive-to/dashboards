@@ -4,7 +4,7 @@ import type {
 	Receipt,
 	Widget,
 	WireQuery,
-} from "@derive-dashboards/core";
+} from "@derive/dashboards-core";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {

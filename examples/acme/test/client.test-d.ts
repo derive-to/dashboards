@@ -1,5 +1,5 @@
-import type { DashboardListResponse, DashboardResponse } from "@derive-dashboards/core";
-import { createDashboardsClient } from "@derive-dashboards/react";
+import type { DashboardListResponse, DashboardResponse } from "@derive/dashboards-core";
+import { createDashboardsClient } from "@derive/dashboards-react";
 import { describe, expectTypeOf, it } from "vitest";
 import type { acmeDashboards } from "../src/app.ts";
 

@@ -1,4 +1,4 @@
-import type { RunOptions } from "@derive-dashboards/core";
+import type { RunOptions } from "@derive/dashboards-core";
 import { HttpError } from "./http";
 
 export const pastDeadline = () =>

@@ -1,5 +1,5 @@
 ---
-"@derive-dashboards/react": patch
+"@derive/dashboards-react": patch
 "derive-dashboards": patch
 ---
 

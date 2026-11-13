@@ -1,4 +1,4 @@
-import { type Grain, isMark, type ResultCell, type ResultColumn } from "@derive-dashboards/core";
+import { type Grain, isMark, type ResultCell, type ResultColumn } from "@derive/dashboards-core";
 import { type CellFormat, ENGLISH } from "./messages";
 
 function currencyOf(unit: string | undefined): string | undefined {

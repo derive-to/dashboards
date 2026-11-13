@@ -6,8 +6,8 @@ import {
 	type TileAnswer,
 	type TileLine,
 	type TileRequest,
-} from "@derive-dashboards/core";
-import { EngineError } from "@derive-dashboards/core/engine";
+} from "@derive/dashboards-core";
+import { EngineError } from "@derive/dashboards-core/engine";
 import { type Execution, execute, type Runtime } from "./execute";
 import { HttpError } from "./http";
 import { calendarOf } from "./request";

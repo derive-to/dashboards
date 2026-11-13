@@ -1,4 +1,4 @@
-import { canonical } from "@derive-dashboards/core";
+import { canonical } from "@derive/dashboards-core";
 import { sha256 } from "../cache";
 
 /**

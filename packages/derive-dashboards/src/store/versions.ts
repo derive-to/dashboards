@@ -1,4 +1,4 @@
-import type { Author, DashAdapter, Published, Tenant, VersionEntry } from "@derive-dashboards/core";
+import type { Author, DashAdapter, Published, Tenant, VersionEntry } from "@derive/dashboards-core";
 import { HttpError } from "../http";
 import { advanceHead, earlier, insertVersion } from "./publish";
 import { dashboardRow, documentOf, headDoc, inTransaction } from "./rows";

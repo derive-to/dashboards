@@ -1,4 +1,4 @@
-import { type LayoutItem, placeItem, type Tab } from "@derive-dashboards/core";
+import { type LayoutItem, placeItem, type Tab } from "@derive/dashboards-core";
 import { type KeyboardEvent, type PointerEvent, useMemo, useRef, useState } from "react";
 import {
 	commit,

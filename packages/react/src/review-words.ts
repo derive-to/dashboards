@@ -1,4 +1,4 @@
-import type { Change, CommandBody, OverlapPart, WidgetPart } from "@derive-dashboards/core";
+import type { Change, CommandBody, OverlapPart, WidgetPart } from "@derive/dashboards-core";
 import { type Arranged, arranged } from "./marks";
 
 /** The words of reviewing, publishing, history and links. Part of `Messages`. */

@@ -1,6 +1,6 @@
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { TABLES, type TableDef } from "@derive-dashboards/core";
+import { TABLES, type TableDef } from "@derive/dashboards-core";
 import { PGlite } from "@electric-sql/pglite";
 import { type DrizzleEntityClass, is } from "drizzle-orm";
 import { PgTable, getTableConfig as pgConfig } from "drizzle-orm/pg-core";

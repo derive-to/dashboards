@@ -1,5 +1,5 @@
-import type { DashOptions, GroupedRead, ReadContext } from "@derive-dashboards/core";
-import { memorySource } from "@derive-dashboards/core/conformance";
+import type { DashOptions, GroupedRead, ReadContext } from "@derive/dashboards-core";
+import { memorySource } from "@derive/dashboards-core/conformance";
 import { describe, expect, it } from "vitest";
 import { customSource, deriveDashboards } from "../src/index";
 import { call, fixtureOptions } from "./fixture";

@@ -1,4 +1,4 @@
-import type { TilesRequest } from "@derive-dashboards/core";
+import type { TilesRequest } from "@derive/dashboards-core";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { Dashboard, DashboardsProvider } from "../src/index";

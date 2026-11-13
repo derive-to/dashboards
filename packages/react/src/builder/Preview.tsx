@@ -1,4 +1,4 @@
-import type { TileAnswer, Widget } from "@derive-dashboards/core";
+import type { TileAnswer, Widget } from "@derive/dashboards-core";
 import type { ReactNode } from "react";
 import { useDashboards } from "../context";
 import { TableTile } from "../renderers/index";

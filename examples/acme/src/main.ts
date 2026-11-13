@@ -3,8 +3,8 @@
 //
 //   pnpm --filter example-acme start
 
-import type { Cell, Principal, ReadSession } from "@derive-dashboards/core";
-import { foldFunctionSql, runQuery } from "@derive-dashboards/core/engine";
+import type { Cell, Principal, ReadSession } from "@derive/dashboards-core";
+import { foldFunctionSql, runQuery } from "@derive/dashboards-core/engine";
 import { PGlite } from "@electric-sql/pglite";
 import { DASHBOARD } from "./dashboard.ts";
 import { acmeModel } from "./model.ts";

@@ -6,7 +6,7 @@ You describe your data once, as a model in code. Your users then build, filter a
 dashboards inside your app, and every query runs under your access rules: your tenants and
 row rules when you have them, nothing extra when you do not.
 
-> **Status: early, not on npm yet.** It runs from this repository. On Postgres, dashboards
+> **Status: early (0.x).** On Postgres, dashboards
 > defined in code, filters, the rows behind a tile, the widget builder and editing a
 > dashboard (a draft per person, drag and resize, undo and redo, review before publish, merging
 > over someone else's version), new dashboards, version history with in-place preview and
@@ -14,17 +14,26 @@ row rules when you have them, nothing extra when you do not.
 > end in the Acme sample, with a client typed from the server. The UI is optional: every flow
 > is an endpoint first. Archiving and SQLite come next.
 
+## Install
+
+```bash
+npm install derive-dashboards @derive/dashboards-core @derive/dashboards-react @derive/dashboards-recharts
+npm install -D @derive/dashboards-cli
+```
+
+Then follow the [quick start](docs/quick-start.md).
+
 ## What is here today
 
 Embedded dashboards on Postgres, end to end, run by the Acme Tasks sample (`examples/acme`).
 
 | Package | Holds |
 | --- | --- |
-| `@derive-dashboards/core` | No I/O and no framework. The model (`defineModel`, `validateModel`), typed member ids, filters and queries, the access kernel (`effectiveFilter`), composition, the oracle every engine must match, the Postgres engine (`/engine`), the document and its schema (`/schema`), and the store's tables as data. |
+| `@derive/dashboards-core` | No I/O and no framework. The model (`defineModel`, `validateModel`), typed member ids, filters and queries, the access kernel (`effectiveFilter`), composition, the oracle every engine must match, the Postgres engine (`/engine`), the document and its schema (`/schema`), and the store's tables as data. |
 | `derive-dashboards` | `deriveDashboards(options)`: a fetch handler for every endpoint, a Postgres source and store for any driver, the result cache, the query log, `createTables`, and the store contract suite (`/testing`). |
-| `@derive-dashboards/react` | `Dashboard` with edit mode (Edit, + Add widget, drag and resize, a change count with undo and redo, review before publish, History with in-place preview, Share), `DashboardList` with + New dashboard, `useDraft` and `useReview` for your own edit and review UI, `FilterBar`, `Tile`, the rows panel, the widget builder (`WidgetBuilder`, `useBuilder`) and `theme.css`. |
-| `@derive-dashboards/recharts` | Line and bar tiles. |
-| `@derive-dashboards/cli` | `init`, `check`, `generate`, `create-tables`. |
+| `@derive/dashboards-react` | `Dashboard` with edit mode (Edit, + Add widget, drag and resize, a change count with undo and redo, review before publish, History with in-place preview, Share), `DashboardList` with + New dashboard, `useDraft` and `useReview` for your own edit and review UI, `FilterBar`, `Tile`, the rows panel, the widget builder (`WidgetBuilder`, `useBuilder`) and `theme.css`. |
+| `@derive/dashboards-recharts` | Line and bar tiles. |
+| `@derive/dashboards-cli` | `init`, `check`, `generate`, `create-tables`. |
 
 Tenancy and row policy are opt-in. An app of one tenant leaves them out; once the model has
 tenant keys, every source must say how it is tied to them. A viewer who can read no row of a

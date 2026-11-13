@@ -1,4 +1,4 @@
-import type { Widget } from "@derive-dashboards/core";
+import type { Widget } from "@derive/dashboards-core";
 import { useState } from "react";
 import useSWR from "swr";
 import { useDashboards } from "../context";

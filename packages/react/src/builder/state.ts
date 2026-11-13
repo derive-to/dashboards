@@ -6,8 +6,8 @@ import type {
 	Primitive,
 	StoredFilter,
 	StoredQuery,
-} from "@derive-dashboards/core";
-import { formulaRefs } from "@derive-dashboards/core";
+} from "@derive/dashboards-core";
+import { formulaRefs } from "@derive/dashboards-core";
 import {
 	type BuilderState,
 	cleared,

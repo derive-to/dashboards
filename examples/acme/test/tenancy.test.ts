@@ -1,4 +1,4 @@
-import { foldFunctionSql } from "@derive-dashboards/core/engine";
+import { foldFunctionSql } from "@derive/dashboards-core/engine";
 import { PGlite } from "@electric-sql/pglite";
 import { createTables } from "derive-dashboards";
 import { afterAll, describe, expect, it } from "vitest";

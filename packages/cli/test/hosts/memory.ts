@@ -1,6 +1,6 @@
 // A host module for `check --conformance`: the reference custom source over rows in memory,
 // filled by `load` with the kit's dataset, as a host fills its own store.
-import { type DATASET, memorySource } from "@derive-dashboards/core/conformance";
+import { type DATASET, memorySource } from "@derive/dashboards-core/conformance";
 import { customSource } from "derive-dashboards";
 
 const tables: Record<string, (typeof DATASET.tables)[string]> = {};

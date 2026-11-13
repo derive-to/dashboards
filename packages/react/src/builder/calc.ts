@@ -5,7 +5,7 @@ import {
 	type StoredFormulaNode,
 	type StoredQuery,
 	shareOf,
-} from "@derive-dashboards/core";
+} from "@derive/dashboards-core";
 import { type BuilderState, freshId, refersTo, withQuery } from "./base";
 import { labelOf, type Meta } from "./labels";
 

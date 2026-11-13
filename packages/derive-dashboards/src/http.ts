@@ -1,4 +1,4 @@
-import type { Issue, RuntimeErrorCode } from "@derive-dashboards/core";
+import type { Issue, RuntimeErrorCode } from "@derive/dashboards-core";
 
 /** A refusal the handler turns into a JSON error response. */
 export class HttpError extends Error {

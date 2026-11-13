@@ -38,7 +38,7 @@
 		}
 	},
 	"dependencies": {
-		"@derive-dashboards/core": "workspace:*",
+		"@derive/dashboards-core": "workspace:*",
 		"rou3": "catalog:",
 		"zod": "catalog:"
 	},

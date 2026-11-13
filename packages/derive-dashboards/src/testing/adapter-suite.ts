@@ -4,7 +4,7 @@ import {
 	type Row,
 	TABLES,
 	type TableName,
-} from "@derive-dashboards/core";
+} from "@derive/dashboards-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTables } from "../store/create-tables";
 import { createReader } from "../store/reader";
