@@ -79,3 +79,10 @@ line, the fixes made,
 and lines added and deleted (source separate from proofs, laws and tests). For `codebase`,
 write the report to `docs/audits/<YYYY-MM-DD>.md` with the commit SHA it graded, so later
 audits show the trend.
+
+Every audit, of any scope, also updates the Derive page **Derive Dashboards audits**
+(`0hk33gg4`, https://derive.to/artifacts/derive-dashboards-audits-0hk33gg4), and so does every
+independent regrade (developer experience, UX, M2 direction): read it with `format: "html"`,
+then publish `edits` with `base_version` that add a row to the audit log, set the latest
+scores and the `scores` fact, extend the trend, and update the open gaps. Note the commit
+graded. No em dashes; at most five tabs.

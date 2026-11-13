@@ -67,6 +67,11 @@ that the key rules (access, filters, exact numbers, time, grouping, input) are c
 laws or hand-worked cases. CI enforces the facts it can: `pnpm audit:facts --check` and
 `pnpm lint:errors`.
 
+Every audit and every independent regrade (engineering, developer experience, UX, M2
+direction) also updates the Derive page Derive Dashboards audits
+(https://derive.to/artifacts/derive-dashboards-audits-0hk33gg4): latest scores, trend, audit
+log and open gaps. The eng-audit skill's handoff says how.
+
 ## Commands
 
 ```bash
