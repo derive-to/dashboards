@@ -104,6 +104,8 @@ export type Messages = ReviewMessages & {
 	arrangeHint: string;
 	undo: string;
 	discardAsk: string;
+	/** The button that confirms a discard, so it never reads the same as the one that asked. */
+	discardConfirm: string;
 	keepEditing: string;
 	/** Draft refusals, in words that say what to do. */
 	draftChanged: string;

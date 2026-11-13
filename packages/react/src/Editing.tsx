@@ -73,7 +73,7 @@ export function DiscardButton({ edit }: { edit: DraftEditor }) {
 				disabled={edit.busy}
 				onClick={() => void edit.discard()}
 			>
-				{messages.discard}
+				{messages.discardConfirm}
 			</button>
 		</>
 	);
