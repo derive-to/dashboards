@@ -34,7 +34,8 @@ export const model = defineModel(${literal(model)});
 const HOST_TABLES = Object.entries(TABLES);
 
 const HEADER = `// Written by \`derive-dashboards generate\`: the library's one schema, for your own tool.
-// Before the first release the schema can change; regenerate after upgrading.`;
+// A release only adds tables, and columns that are nullable or have a default; regenerate after
+// upgrading. For a SQL migration, \`generate --orm sql --diff\` writes only what your database lacks.`;
 
 export type GenerateDialect = StoreDialect;
 

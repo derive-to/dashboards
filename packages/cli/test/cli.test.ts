@@ -190,7 +190,7 @@ describe("generate --diff", { timeout: 30_000 }, () => {
 		await dd.exec('ALTER TABLE "dd_dashboard" DROP COLUMN "default_of" CASCADE');
 		const older = await diff();
 		expect(older).not.toMatch(/CREATE TABLE/u);
-		expect(older).toContain('ALTER TABLE "dd_dashboard" ADD COLUMN "default_of"');
+		expect(older).toContain('ALTER TABLE "dd_dashboard" ADD COLUMN IF NOT EXISTS "default_of"');
 		await dd.exec(older);
 		expect(await diff()).not.toMatch(/ALTER TABLE/u);
 	});

@@ -1,4 +1,10 @@
-import type { DashAdapter, Row, StoreDialect, TableName } from "@derive-dashboards/core";
+import {
+	CATALOG,
+	type DashAdapter,
+	type Row,
+	type StoreDialect,
+	type TableName,
+} from "@derive-dashboards/core";
 import { count, decodeRow, insert, remove, type Statement, select, update } from "./statement";
 
 /** What a database store supplies: how to run a statement, a transaction and DDL. */
@@ -14,6 +20,9 @@ export type SqlRunner = {
 /** Postgres's codes for a unique violation and a failed serializable or deadlocked transaction. */
 const UNIQUE = new Set(["23505", "SQLITE_CONSTRAINT_UNIQUE", "SQLITE_CONSTRAINT_PRIMARYKEY"]);
 const SERIALIZATION = new Set(["40001", "40P01", "SQLITE_BUSY"]);
+
+/** A catalog name, which a driver returns as text. */
+const text = (value: unknown): string => (typeof value === "string" ? value : "");
 
 function codeOf(error: unknown): string | undefined {
 	if (typeof error !== "object" || error === null) return undefined;
@@ -60,6 +69,14 @@ function adapterOver(id: string, runner: SqlRunner): DashAdapter {
 			if (UNIQUE.has(code)) return "unique";
 			return SERIALIZATION.has(code) ? "serialization" : "other";
 		},
-		schema: { dialect, execute: (ddl) => runner.execute(ddl) },
+		schema: {
+			dialect,
+			execute: (ddl) => runner.execute(ddl),
+			columns: async () =>
+				(await runner.run({ strings: [CATALOG[dialect]], values: [] })).map((row) => ({
+					table: text(row["table"]),
+					column: text(row["column"]),
+				})),
+		},
 	};
 }

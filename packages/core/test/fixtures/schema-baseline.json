@@ -1,242 +1,245 @@
 {
-	"dd_dashboard": {
-		"fields": {
-			"id": {
-				"type": "string"
+	"release": "0.0.0",
+	"tables": {
+		"dd_dashboard": {
+			"fields": {
+				"id": {
+					"type": "string"
+				},
+				"tenant": {
+					"type": "json"
+				},
+				"tenant_hash": {
+					"type": "string"
+				},
+				"key": {
+					"type": "string",
+					"nullable": true
+				},
+				"title": {
+					"type": "string"
+				},
+				"description": {
+					"type": "string",
+					"nullable": true
+				},
+				"owner_id": {
+					"type": "string"
+				},
+				"owner_kind": {
+					"type": "string"
+				},
+				"current_version": {
+					"type": "integer",
+					"nullable": true
+				},
+				"default_of": {
+					"type": "string",
+					"nullable": true
+				},
+				"request_id": {
+					"type": "string",
+					"nullable": true
+				},
+				"archived_at": {
+					"type": "timestamp",
+					"nullable": true
+				},
+				"created_at": {
+					"type": "timestamp"
+				},
+				"updated_at": {
+					"type": "timestamp"
+				}
 			},
-			"tenant": {
-				"type": "json"
-			},
-			"tenant_hash": {
-				"type": "string"
-			},
-			"key": {
-				"type": "string",
-				"nullable": true
-			},
-			"title": {
-				"type": "string"
-			},
-			"description": {
-				"type": "string",
-				"nullable": true
-			},
-			"owner_id": {
-				"type": "string"
-			},
-			"owner_kind": {
-				"type": "string"
-			},
-			"current_version": {
-				"type": "integer",
-				"nullable": true
-			},
-			"default_of": {
-				"type": "string",
-				"nullable": true
-			},
-			"request_id": {
-				"type": "string",
-				"nullable": true
-			},
-			"archived_at": {
-				"type": "timestamp",
-				"nullable": true
-			},
-			"created_at": {
-				"type": "timestamp"
-			},
-			"updated_at": {
-				"type": "timestamp"
-			}
+			"primaryKey": ["id"],
+			"unique": [
+				{
+					"name": "dd_dashboard_key",
+					"fields": ["tenant_hash", "key"],
+					"whereNull": "archived_at"
+				},
+				{
+					"name": "dd_dashboard_request",
+					"fields": ["tenant_hash", "owner_kind", "owner_id", "request_id"]
+				}
+			],
+			"indexes": [
+				{
+					"name": "dd_dashboard_tenant",
+					"fields": ["tenant_hash"]
+				}
+			]
 		},
-		"primaryKey": ["id"],
-		"unique": [
-			{
-				"name": "dd_dashboard_key",
-				"fields": ["tenant_hash", "key"],
-				"whereNull": "archived_at"
+		"dd_dashboard_version": {
+			"fields": {
+				"id": {
+					"type": "string"
+				},
+				"dashboard_id": {
+					"type": "string"
+				},
+				"tenant_hash": {
+					"type": "string"
+				},
+				"n": {
+					"type": "integer"
+				},
+				"spec": {
+					"type": "json"
+				},
+				"spec_version": {
+					"type": "integer"
+				},
+				"author_id": {
+					"type": "string"
+				},
+				"author_kind": {
+					"type": "string"
+				},
+				"request_id": {
+					"type": "string"
+				},
+				"based_on": {
+					"type": "integer",
+					"nullable": true
+				},
+				"restored_from": {
+					"type": "integer",
+					"nullable": true
+				},
+				"message": {
+					"type": "string",
+					"nullable": true
+				},
+				"created_at": {
+					"type": "timestamp"
+				}
 			},
-			{
-				"name": "dd_dashboard_request",
-				"fields": ["tenant_hash", "owner_kind", "owner_id", "request_id"]
-			}
-		],
-		"indexes": [
-			{
-				"name": "dd_dashboard_tenant",
-				"fields": ["tenant_hash"]
-			}
-		]
-	},
-	"dd_dashboard_version": {
-		"fields": {
-			"id": {
-				"type": "string"
-			},
-			"dashboard_id": {
-				"type": "string"
-			},
-			"tenant_hash": {
-				"type": "string"
-			},
-			"n": {
-				"type": "integer"
-			},
-			"spec": {
-				"type": "json"
-			},
-			"spec_version": {
-				"type": "integer"
-			},
-			"author_id": {
-				"type": "string"
-			},
-			"author_kind": {
-				"type": "string"
-			},
-			"request_id": {
-				"type": "string"
-			},
-			"based_on": {
-				"type": "integer",
-				"nullable": true
-			},
-			"restored_from": {
-				"type": "integer",
-				"nullable": true
-			},
-			"message": {
-				"type": "string",
-				"nullable": true
-			},
-			"created_at": {
-				"type": "timestamp"
-			}
+			"primaryKey": ["id"],
+			"unique": [
+				{
+					"name": "dd_dashboard_version_n",
+					"fields": ["dashboard_id", "n"]
+				},
+				{
+					"name": "dd_dashboard_version_request",
+					"fields": ["dashboard_id", "request_id"]
+				}
+			]
 		},
-		"primaryKey": ["id"],
-		"unique": [
-			{
-				"name": "dd_dashboard_version_n",
-				"fields": ["dashboard_id", "n"]
+		"dd_dashboard_draft": {
+			"fields": {
+				"id": {
+					"type": "string"
+				},
+				"dashboard_id": {
+					"type": "string"
+				},
+				"tenant_hash": {
+					"type": "string"
+				},
+				"author_id": {
+					"type": "string"
+				},
+				"author_kind": {
+					"type": "string"
+				},
+				"generation": {
+					"type": "integer"
+				},
+				"state": {
+					"type": "string"
+				},
+				"revision": {
+					"type": "integer"
+				},
+				"base_version": {
+					"type": "integer"
+				},
+				"spec": {
+					"type": "json"
+				},
+				"closed_by": {
+					"type": "string",
+					"nullable": true
+				},
+				"updated_at": {
+					"type": "timestamp"
+				}
 			},
-			{
-				"name": "dd_dashboard_version_request",
-				"fields": ["dashboard_id", "request_id"]
-			}
-		]
-	},
-	"dd_dashboard_draft": {
-		"fields": {
-			"id": {
-				"type": "string"
-			},
-			"dashboard_id": {
-				"type": "string"
-			},
-			"tenant_hash": {
-				"type": "string"
-			},
-			"author_id": {
-				"type": "string"
-			},
-			"author_kind": {
-				"type": "string"
-			},
-			"generation": {
-				"type": "integer"
-			},
-			"state": {
-				"type": "string"
-			},
-			"revision": {
-				"type": "integer"
-			},
-			"base_version": {
-				"type": "integer"
-			},
-			"spec": {
-				"type": "json"
-			},
-			"closed_by": {
-				"type": "string",
-				"nullable": true
-			},
-			"updated_at": {
-				"type": "timestamp"
-			}
+			"primaryKey": ["id"],
+			"unique": [
+				{
+					"name": "dd_dashboard_draft_author",
+					"fields": ["dashboard_id", "author_kind", "author_id"]
+				}
+			]
 		},
-		"primaryKey": ["id"],
-		"unique": [
-			{
-				"name": "dd_dashboard_draft_author",
-				"fields": ["dashboard_id", "author_kind", "author_id"]
-			}
-		]
-	},
-	"dd_dashboard_draft_command": {
-		"fields": {
-			"draft_id": {
-				"type": "string"
+		"dd_dashboard_draft_command": {
+			"fields": {
+				"draft_id": {
+					"type": "string"
+				},
+				"command_id": {
+					"type": "string"
+				},
+				"digest": {
+					"type": "string"
+				},
+				"body": {
+					"type": "json"
+				},
+				"revision": {
+					"type": "integer"
+				},
+				"seq": {
+					"type": "integer"
+				},
+				"created_at": {
+					"type": "timestamp"
+				}
 			},
-			"command_id": {
-				"type": "string"
-			},
-			"digest": {
-				"type": "string"
-			},
-			"body": {
-				"type": "json"
-			},
-			"revision": {
-				"type": "integer"
-			},
-			"seq": {
-				"type": "integer"
-			},
-			"created_at": {
-				"type": "timestamp"
-			}
+			"primaryKey": ["draft_id", "command_id"]
 		},
-		"primaryKey": ["draft_id", "command_id"]
-	},
-	"dd_query_log": {
-		"fields": {
-			"id": {
-				"type": "string"
+		"dd_query_log": {
+			"fields": {
+				"id": {
+					"type": "string"
+				},
+				"tenant_hash": {
+					"type": "string"
+				},
+				"viewer_id": {
+					"type": "string",
+					"nullable": true
+				},
+				"query_hash": {
+					"type": "string"
+				},
+				"source": {
+					"type": "string"
+				},
+				"duration_ms": {
+					"type": "integer"
+				},
+				"rows": {
+					"type": "integer"
+				},
+				"cache": {
+					"type": "string"
+				},
+				"at": {
+					"type": "timestamp"
+				}
 			},
-			"tenant_hash": {
-				"type": "string"
-			},
-			"viewer_id": {
-				"type": "string",
-				"nullable": true
-			},
-			"query_hash": {
-				"type": "string"
-			},
-			"source": {
-				"type": "string"
-			},
-			"duration_ms": {
-				"type": "integer"
-			},
-			"rows": {
-				"type": "integer"
-			},
-			"cache": {
-				"type": "string"
-			},
-			"at": {
-				"type": "timestamp"
-			}
-		},
-		"primaryKey": ["id"],
-		"indexes": [
-			{
-				"name": "dd_query_log_at",
-				"fields": ["tenant_hash", "at"]
-			}
-		]
+			"primaryKey": ["id"],
+			"indexes": [
+				{
+					"name": "dd_query_log_at",
+					"fields": ["tenant_hash", "at"]
+				}
+			]
+		}
 	}
 }

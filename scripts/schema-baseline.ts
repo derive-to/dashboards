@@ -1,12 +1,16 @@
-// Writes packages/core/test/fixtures/schema-baseline.json: the tables as this release has them.
-// Run it only when a release means to change the schema; the schema test then holds every later
-// change to the rule a release follows (add tables, and columns that are nullable or have a
-// default; never change or remove one).
+// Writes packages/core/test/fixtures/schema-baseline.json: the tables as this release has them,
+// stamped with the release. `pnpm version-packages` runs it after `changeset version`, so every release
+// is the baseline the next one is checked against; the schema test fails when the stamp and the
+// package's version differ. Before 1.0, a release that means to break the schema runs it by hand.
 //
 //   pnpm schema:baseline
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { TABLES } from "../packages/core/src/store/schema.ts";
 
+const core = new URL("../packages/core/package.json", import.meta.url);
+const parsed: unknown = JSON.parse(readFileSync(core, "utf8"));
+const version =
+	typeof parsed === "object" && parsed !== null ? String(Reflect.get(parsed, "version")) : "";
 const out = new URL("../packages/core/test/fixtures/schema-baseline.json", import.meta.url);
-writeFileSync(out, `${JSON.stringify(TABLES, null, "\t")}\n`);
-console.log(`Wrote ${out.pathname}`);
+writeFileSync(out, `${JSON.stringify({ release: version, tables: TABLES }, null, "\t")}\n`);
+console.log(`Wrote ${out.pathname} for ${version}`);

@@ -1,4 +1,5 @@
 export {
+	CATALOG,
 	createTable,
 	type StoreDialect,
 	schemaChecks,

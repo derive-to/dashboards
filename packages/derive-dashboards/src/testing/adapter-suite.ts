@@ -67,6 +67,14 @@ function schemaCases(get: Get): void {
 		const counts = await Promise.all(names.map((table) => get().count({ table })));
 		expect(counts.every((n) => n === 0)).toBe(true);
 	});
+
+	it("reads every column of the dd_ tables from the catalog", async () => {
+		const read = await get().schema.columns();
+		const want = Object.entries(TABLES).flatMap(([table, def]) =>
+			Object.keys(def.fields).map((column) => `${table}.${column}`),
+		);
+		expect(read.map((c) => `${c.table}.${c.column}`).toSorted()).toEqual(want.toSorted());
+	});
 }
 
 /** Rows: typed reads and writes, and every operator. */

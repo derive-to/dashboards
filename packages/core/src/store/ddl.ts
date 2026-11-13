@@ -57,36 +57,38 @@ export function schemaStatements(dialect: StoreDialect): string[] {
 }
 
 /**
- * How to bring one table up to the schema, column by column: a statement that reads each
- * column, and for one that is nullable or has a default the statement that adds it. A release
- * only adds tables and such columns, so an older table is brought up without touching its rows;
- * a required column with no default has no `add` and is refused.
+ * Reads the `dd_` columns a database has, from its own catalog, as rows of `{ table, column }`:
+ * the way better-auth reads a schema before it migrates. Nothing is inferred from an error, so a
+ * dropped connection or a missing grant is that error, never "the column is missing".
+ */
+export const CATALOG: Record<StoreDialect, string> = {
+	postgres: `SELECT table_name AS "table", column_name AS "column" FROM information_schema.columns WHERE table_schema = current_schema() AND table_name LIKE 'dd!_%' ESCAPE '!'`,
+	sqlite: `SELECT m.name AS "table", p.name AS "column" FROM sqlite_master AS m JOIN pragma_table_info(m.name) AS p WHERE m.type = 'table' AND m.name LIKE 'dd!_%' ESCAPE '!'`,
+};
+
+/**
+ * How to bring one table up to the schema: the statements that make it, and for each column
+ * that is nullable or has a default the statement that adds it to an older table. A release only
+ * adds tables and such columns, so rows are kept; a required column with no default has no
+ * `add` and is refused. On Postgres the add is `IF NOT EXISTS`, so two instances can run it.
  */
 export type TableCheck = {
 	table: string;
 	/** Makes the table, then its keys and indexes, each only if missing. */
 	create: string[];
-	/** Runs only when the table is there. */
-	exists: string;
-	/** Reads every column at once: fails only when one is missing. */
-	statement: string;
-	columns: { name: string; read: string; add?: string }[];
+	columns: { name: string; add?: string }[];
 };
 
-/** Every table's check, for `createTables` to bring an older database up to this schema. */
+/** Every table's check, for `createTables` and `generate --diff`. */
 export function schemaChecks(dialect: StoreDialect): TableCheck[] {
+	const adds = dialect === "postgres" ? "ADD COLUMN IF NOT EXISTS" : "ADD COLUMN";
 	return Object.entries(TABLES).map(([table, def]) => ({
 		table,
 		create: createTable(dialect, table, def),
-		exists: `SELECT 1 FROM ${q(table)} WHERE 1 = 0`,
-		statement: `SELECT ${Object.keys(def.fields)
-			.map((f) => q(f))
-			.join(", ")} FROM ${q(table)} WHERE 1 = 0`,
 		columns: Object.entries(def.fields).map(([name, field]: [string, Field]) => ({
 			name,
-			read: `SELECT ${q(name)} FROM ${q(table)} WHERE 1 = 0`,
 			...(field.nullable === true || field.default !== undefined
-				? { add: `ALTER TABLE ${q(table)} ADD COLUMN ${column(dialect, name, field)}` }
+				? { add: `ALTER TABLE ${q(table)} ${adds} ${column(dialect, name, field)}` }
 				: {}),
 		})),
 	}));

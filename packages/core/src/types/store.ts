@@ -8,10 +8,12 @@ export type Token = string;
 /** Who made a change: a person, or an agent acting for one. */
 export type Author = { id: string; kind?: "user" | "agent" };
 
-/** Runs the schema's DDL on the adapter's own connection. */
+/** Reads and changes the schema on the adapter's own connection. */
 export interface SchemaDriver {
 	readonly dialect: StoreDialect;
 	execute(statement: string): Promise<void>;
+	/** The `dd_` tables' columns, from the database's catalog (`CATALOG` holds the SQL for each dialect). */
+	columns(): Promise<readonly { table: string; column: string }[]>;
 }
 
 /** A row as an adapter returns it: integers as numbers, JSON parsed, timestamps as ISO text. */

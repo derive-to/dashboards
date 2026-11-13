@@ -1,7 +1,7 @@
-import { createTable, TABLES } from "@derive-dashboards/core";
+import { createTable, type DashAdapter, TABLES } from "@derive-dashboards/core";
 import { PGlite } from "@electric-sql/pglite";
 import { describe, expect, it } from "vitest";
-import { createTables, SchemaMismatchError } from "../src/index";
+import { createTables, SchemaMismatchError, schemaDiff } from "../src/index";
 import { pgliteAdapter } from "./pglite-adapter";
 
 /** A dd_dashboard made by an older release: everything but the given nullable columns. */
@@ -76,5 +76,59 @@ describe("a column with a default", () => {
 		await db.exec(`ALTER TABLE "t" ADD COLUMN ${String(kind)}`);
 		expect((await db.query("SELECT kind FROM t")).rows).toEqual([{ kind: "user" }]);
 		await db.close();
+	});
+});
+
+/**
+ * An adapter that loses a race: another instance makes every table after this one reads the
+ * catalog, then this one's first statement fails the way Postgres fails a CREATE that lost.
+ */
+function racedBy(adapter: DashAdapter) {
+	let raced = false;
+	const lost = async () => {
+		raced = true;
+		await createTables(adapter);
+		throw Object.assign(new Error("duplicate key value"), { code: "23505" });
+	};
+	const racing: DashAdapter = {
+		...adapter,
+		schema: {
+			...adapter.schema,
+			execute: (statement) => (raced ? adapter.schema.execute(statement) : lost()),
+		},
+		transaction: (fn) => fn(racing),
+	};
+	return { racing, raced: () => raced };
+}
+
+describe("making the tables beside other instances", { timeout: 30_000 }, () => {
+	it("reads the catalog, so a failed read is that failure and never a missing column", async () => {
+		const adapter = pgliteAdapter(new PGlite());
+		const denied = new Error("permission denied for schema public");
+		const broken = {
+			...adapter,
+			schema: { ...adapter.schema, columns: () => Promise.reject(denied) },
+		};
+		await expect(createTables(broken)).rejects.toBe(denied);
+	});
+
+	it("reads again when another instance made a table first, and finishes", async () => {
+		const adapter = pgliteAdapter(new PGlite());
+		const { racing, raced } = racedBy(adapter);
+		await createTables(racing);
+		expect(raced()).toBe(true);
+		const diff = await schemaDiff(adapter);
+		expect([...diff.tables, ...diff.columns]).toEqual([]);
+	});
+
+	it("adds a column that another instance already added (IF NOT EXISTS)", async () => {
+		const db = new PGlite();
+		await olderDashboardTable(db, ["default_of"]);
+		const { columns } = await schemaDiff(pgliteAdapter(db));
+		expect(columns).toEqual([
+			'ALTER TABLE "dd_dashboard" ADD COLUMN IF NOT EXISTS "default_of" text',
+		]);
+		await db.exec(columns.join(";"));
+		await db.exec(columns.join(";"));
 	});
 });

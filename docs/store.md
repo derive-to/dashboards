@@ -38,23 +38,25 @@ itself as well.
 
 ## Making the tables
 
-There is one schema and no migration history. A release only ever adds tables, keys, indexes
-and columns that are nullable or have a default, so an older database comes up to date without
-touching its rows. A test holds every release to this: it compares the schema with the last
-release's (`packages/core/test/fixtures/schema-baseline.json`) and fails on anything removed or
-changed, or a required column with no default. Put the tables in
-your own schema, as better-auth's go: generate them for your tool, commit the file, and
-regenerate after upgrading so your tool adds what is new.
+There is one schema and no migration history. A release only adds tables, plain indexes, and
+columns that are nullable or have a default, so an older database comes up to date without
+touching its rows. It never removes or changes a column or key, and never adds a unique key to a
+table that already has rows. A test holds every release to this: it compares the schema with
+the last release's (`packages/core/test/fixtures/schema-baseline.json`, rewritten by
+`pnpm version-packages` at each release).
+
+Put the tables in your own schema, as better-auth's go: generate them for your tool, commit the
+file, and regenerate after upgrading so your tool adds what is new.
 
 ```sh
 derive-dashboards generate --orm drizzle --out src/db/dashboards.schema.ts   # drizzle-kit
 derive-dashboards generate --orm sql --dialect postgres --out db/dashboards.sql
 ```
 
-For a host that runs plain SQL migrations, `--diff` reads your database (the config's
-`database`) and writes only what it lacks: the missing tables, the `ALTER TABLE ... ADD COLUMN`
-for columns a newer release added, and the keys and indexes (`IF NOT EXISTS`). Commit it as your
-next migration.
+For a host that runs plain SQL migrations, `--diff` reads your database's catalog and writes
+only what it lacks: the missing tables, an `ALTER TABLE ... ADD COLUMN` for each column a newer
+release added, and the keys and indexes (`IF NOT EXISTS`). It writes SQL only (`--orm sql`), and
+reads the database the config's `database` names. Commit the file as your next migration.
 
 ```sh
 derive-dashboards generate --orm sql --diff --out db/migrations/0042_dashboards.sql
@@ -67,12 +69,15 @@ import { createTables } from "derive-dashboards";
 await createTables(database);
 ```
 
-`createTables` makes the tables that are missing, adds to an older table the columns a newer
-release added (a required one comes with its default, which rows already there get), then any
-keys and indexes it lacks. `schemaDiff(database)` returns the same statements without running
-them. A table that lacks a required
-column (only an early pre-release made those) is refused by name (`SchemaMismatchError`):
-it cannot be added to rows already there.
+`createTables` reads the database's catalog, makes the tables that are missing, adds to an older
+table the columns a newer release added (a required one comes with its default, which rows
+already there get), then any keys and indexes it lacks. When another instance makes the same
+thing first, it reads the catalog again and runs only what is still missing. A failure it
+cannot read past, such as a missing grant, is thrown as it is. `schemaDiff(database)` returns
+the statements without running them.
+
+A table that lacks a required column with no default (only an early pre-release made those) is
+refused by name (`SchemaMismatchError`): there is no value to give the rows already there.
 
 ## Reading
 
@@ -88,7 +93,8 @@ invalid one stops the server with every problem named.
 
 A store is `DashAdapter` from `@derive-dashboards/core`: generic reads and writes on the
 library's tables, an atomic `transaction`, `classifyError` (unique, serialization, other), and a
-`schema` driver that runs DDL. `postgresStore` is one; another database gets its own the same way. Run the
+`schema` driver that runs DDL and lists the `dd_` tables' columns from the catalog (`CATALOG`
+in core holds the query for Postgres and SQLite). `postgresStore` is one; another database gets its own the same way. Run the
 contract suite from its tests:
 
 ```ts
