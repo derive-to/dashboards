@@ -1,17 +1,17 @@
-import type { WireQuery } from "../query/types";
-import type { Span } from "../time/range";
 import type { Primitive } from "../types/primitives";
-import { type Build, filterMembers, relation, type Scope, scopeFrom } from "./build";
-import { filterSql, guardSql } from "./filter";
+import type { Build, Scope } from "./build";
 import type { ValueType } from "./leaf";
-import { bound, type MeasureCols, measureCols, measureFilters, queryMeasures } from "./measure";
-import { type MemberSql, memberSql } from "./members";
+import { type MeasureCols, mergeOf, type Part, totalOf } from "./numbers";
 import { type Fragment, ident, join, keyword, sql } from "./sql";
-import { bucketSql, queryTime, rangeSql } from "./time";
+import { firstStep, positions, type Staged } from "./two-step";
 
-type KeyCol = { sql: Fragment; type: ValueType; label?: Fragment; join?: Fragment };
+export type KeyCol = { sql: Fragment; type: ValueType; label?: Fragment; join?: Fragment };
 
-/** What every level of one query shares: the fact scope, its WHERE, group keys and measures. */
+/**
+ * What every level of one query shares (`prepare.ts`): the fact scope, its WHERE, group keys
+ * and measures. With `staged`, every level aggregates in two steps (`two-step.ts`), and keys,
+ * bucket, measures, count and NaN count are written over the first step's columns.
+ */
 export type Prepared = {
 	/** The fact under its alias, with the joins the query's members need. */
 	scope: Scope;
@@ -20,8 +20,13 @@ export type Prepared = {
 	keyed: Fragment;
 	where: Fragment;
 	keys: readonly KeyCol[];
-	bucket?: Fragment;
+	bucket: Fragment | undefined;
 	measures: readonly MeasureCols[];
+	/** The rows of a group. */
+	count: Fragment;
+	/** NaN in any decimal column the measures read, counted, when they read one. */
+	nan: Part | undefined;
+	staged: Staged | undefined;
 };
 
 export type Level = {
@@ -34,71 +39,12 @@ export type Level = {
 	/** Rank in the database: ORDER BY these, then LIMIT `take`. */
 	order?: readonly Fragment[];
 	take?: number;
+	/** Each row also carries the measures over every group, before any LIMIT: the total. */
+	totals?: boolean;
 };
 
 const and = (parts: readonly Fragment[]) =>
 	parts.length === 0 ? sql`TRUE` : join(parts, sql` AND `);
-
-type Rows = { from: Fragment; where: Fragment };
-
-/**
- * A key that compares without case is folded once per distinct value of the query's rows, not
- * once per row: the rows join those values and their folds. The values are grouped, so Postgres
- * cannot pull the fold up to every joined row, and fenced by OFFSET 0, so it cannot push a test
- * on the fold down below the grouping either.
- */
-function keyCol(b: Build, m: MemberSql, rows: Rows, i: number): KeyCol {
-	if (m.type !== "string") return { sql: m.sql, type: m.type };
-	// Keys compare and order by code point, as the shape step does.
-	const raw = b.dialect.binary(m.sql);
-	if (m.collation !== "ci") return { sql: raw, type: m.type };
-	const alias = `fold_k${i}`;
-	const values = sql`SELECT ${raw} AS raw, ${b.dialect.fold(raw)} AS folded FROM ${rows.from} WHERE ${rows.where} GROUP BY 1 OFFSET 0`;
-	return {
-		sql: b.dialect.binary(ident(alias, "folded")),
-		type: "string",
-		label: sql`min(${raw})`,
-		join: sql`LEFT JOIN (${values}) AS ${ident(alias)} ON ${ident(alias, "raw")} = ${raw}`,
-	};
-}
-
-export function prepare(b: Build, query: WireQuery, span: Span | undefined): Prepared {
-	const measures = queryMeasures(b, query);
-	const filter = bound(query.filters);
-	const dims = (query.dimensions ?? []).map((d) => d.member);
-	const members = [
-		...dims,
-		...filterMembers(filter),
-		...measures.flatMap((m) =>
-			measureFilters(b, query.source, m.def, m.line).flatMap((f) => filterMembers(f)),
-		),
-	];
-	const fact = scopeFrom(
-		b,
-		{ source: query.source, alias: "f", relation: relation(b, query.source) },
-		members,
-	);
-	const time = queryTime(b, query);
-	const grain = query.time?.grain;
-	const where = [
-		...(filter === undefined ? [] : [filterSql(b, fact.scope, filter)]),
-		...b.plan.guards.map((g) => guardSql(b, fact.scope, g)),
-		...(time === undefined || span === undefined ? [] : [rangeSql(b, "f", time, span)]),
-	];
-	const rows = { from: fact.from, where: and(where) };
-	const keys = dims.map((id, i) => keyCol(b, memberSql(b, fact.scope, id), rows, i));
-	const folds = keys.flatMap((k) => (k.join === undefined ? [] : [k.join]));
-	return {
-		scope: fact.scope,
-		...rows,
-		keyed: folds.length === 0 ? fact.from : sql`${fact.from} ${join(folds, sql` `)}`,
-		keys,
-		...(time === undefined || grain === undefined || span === undefined
-			? {}
-			: { bucket: bucketSql(b, time, grain, span) }),
-		measures: measures.map((m) => measureCols(b, fact.scope, m.def, m.line)),
-	};
-}
 
 const TYPES = { string: "text", number: "float", boolean: "boolean" } as const;
 
@@ -115,25 +61,38 @@ function restrictSql(b: Build, p: Prepared, restrict: NonNullable<Level["restric
 }
 
 /** HAVING for an ungrouped level that must not invent a row, then ORDER BY and LIMIT. */
-function tail(level: Level, grouped: number): Fragment {
-	const having = level.nonEmpty === true && grouped === 0 ? sql` HAVING count(*) > 0` : sql``;
+function tail(p: Prepared, level: Level, grouped: number): Fragment {
+	const having = level.nonEmpty === true && grouped === 0 ? sql` HAVING ${p.count} > 0` : sql``;
 	const order = level.order === undefined ? sql`` : sql` ORDER BY ${join(level.order)}`;
 	const take = level.take === undefined ? sql`` : sql` LIMIT ${keyword(String(level.take))}`;
 	return sql`${having}${order}${take}`;
 }
 
-/** One level as a SELECT: [bucket][keys][labels][measure columns], grouped as asked. */
+/**
+ * Columns after the measures: with `totals`, the measures over every group (windows, so before
+ * any LIMIT); then the NaN count over every group.
+ */
+function extras(p: Prepared, level: Level): Fragment[] {
+	return [
+		...(level.totals === true ? p.measures.flatMap((m) => totalOf(m)) : []),
+		...(p.nan === undefined ? [] : [mergeOf(p.nan, p.nan.agg, sql` OVER ()`)]),
+	];
+}
+
+/** One level as a SELECT: [bucket][keys][labels][measure columns][totals][NaN], grouped as asked. */
 export function levelSql(b: Build, p: Prepared, level: Level): Fragment {
 	const groupBy = [
-		...(level.bucket && p.bucket ? [p.bucket] : []),
+		...(level.bucket && p.bucket !== undefined ? [p.bucket] : []),
 		...(level.keys ? p.keys.map((k) => k.sql) : []),
 	];
 	const labels = level.keys ? p.keys.flatMap((k) => (k.label === undefined ? [] : [k.label])) : [];
-	const select = [...groupBy, ...labels, ...p.measures.flatMap((m) => m.sql)];
-	const where =
-		level.restrict === undefined ? p.where : and([p.where, restrictSql(b, p, level.restrict)]);
-	const positions = groupBy.map((_g, i) => keyword(String(i + 1)));
-	const group = groupBy.length === 0 ? sql`` : sql` GROUP BY ${join(positions)}`;
+	const select = [...groupBy, ...labels, ...p.measures.flatMap((m) => m.sql), ...extras(p, level)];
+	const restrict = level.restrict === undefined ? [] : [restrictSql(b, p, level.restrict)];
+	const rest = sql`${positions(groupBy.length)}${tail(p, level, groupBy.length)}`;
+	if (p.staged !== undefined) {
+		const first = firstStep(p, p.staged, level);
+		return sql`SELECT ${join(select)} FROM (${first}) AS ${ident("g")} WHERE ${and(restrict)}${rest}`;
+	}
 	const from = level.keys || level.restrict !== undefined ? p.keyed : p.from;
-	return sql`SELECT ${join(select)} FROM ${from} WHERE ${where}${group}${tail(level, groupBy.length)}`;
+	return sql`SELECT ${join(select)} FROM ${from} WHERE ${and([p.where, ...restrict])}${rest}`;
 }

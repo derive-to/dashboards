@@ -115,8 +115,9 @@ describe("ranking in the database", () => {
 		);
 		expect(answer.other).toEqual([[{ t: "int", v: "140" }]]);
 		expect(answer.totals).toEqual([[{ t: "int", v: "385" }]]);
-		// The total, then the top groups; Other is their difference.
-		expect(returned).toEqual([1, 4]);
+		// One statement: the top groups, each row with the total over every group beside it
+		// (windows, before the LIMIT); Other is their difference.
+		expect(returned).toEqual([4]);
 	});
 
 	it("ranks by an average in the shape step, from every group", async () => {

@@ -28,6 +28,9 @@ const TYPES: Record<SqlType, string> = {
 	boolean: "boolean",
 	numeric: "numeric",
 	bigint: "bigint",
+	date: "date",
+	timestamp: "timestamp",
+	timestamptz: "timestamptz",
 };
 
 const SHAPE_WITH_OFFSET =
@@ -105,6 +108,13 @@ export const postgres: Dialect = {
 	// it is code-point equality already; under a nondeterministic one it holds for more values,
 	// and the second test, by code point, keeps exactly the equal ones.
 	equals: (text, value) => sql`(${text} = ${value} AND (${text}) COLLATE "C" = ${value})`,
+	// The first test leaves its parameter untyped, so Postgres reads it as the column's type
+	// (uuid, integer, text) and an index on the column answers it. The second keeps the column's
+	// text form equal by code point: a value the type reads more loosely (an upper-case uuid,
+	// "007" for 7) or a collation that ignores case matches nothing more than before. A value
+	// the column's type cannot read at all is refused by the database.
+	textIs: (column, value) =>
+		sql`(${column} = ${value} AND (CAST(${column} AS text)) COLLATE "C" = ${value})`,
 	contains: (text, part) => sql`strpos(${text}, ${part}) > 0`,
 	startsWith: (text, part) => sql`starts_with(${text}, ${part})`,
 	textMicros: (text) =>

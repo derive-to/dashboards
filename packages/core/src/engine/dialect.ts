@@ -5,7 +5,15 @@ import type { Sql } from "../types/source";
 import type { Fragment } from "./sql";
 
 /** The SQL types the engine casts to. */
-export type SqlType = "text" | "float" | "boolean" | "numeric" | "bigint";
+export type SqlType =
+	| "text"
+	| "float"
+	| "boolean"
+	| "numeric"
+	| "bigint"
+	| "date"
+	| "timestamp"
+	| "timestamptz";
 
 /**
  * Everything engine-specific about SQL. The planner builds every statement through this
@@ -24,6 +32,11 @@ export interface Dialect {
 	binary(text: Fragment): Fragment;
 	/** Text equal by code point, written so an index on `text` can answer it. */
 	equals(text: Fragment, value: Fragment): Fragment;
+	/**
+	 * A column of any type whose text form is `value`, code point for code point, written so an
+	 * index on the column answers it: the value is compared in the column's own type too.
+	 */
+	textIs(column: Fragment, value: string): Fragment;
 	/** Literal substring and prefix tests: no wildcard in `part` has meaning. */
 	contains(text: Fragment, part: Fragment): Fragment;
 	startsWith(text: Fragment, part: Fragment): Fragment;

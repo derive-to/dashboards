@@ -127,6 +127,12 @@ artifact's row policy.
 
 A request whose principal lacks a tenant value is refused (`TENANT_MISSING`).
 
+A tenant column of any type (text, uuid, integer) matches the principal's value when its text
+form is that value, code point for code point: `O1` never reads `o1`'s rows, nor `007` the rows
+of 7. The value is also compared in the column's own type, so a plain index on the tenant
+column answers the test. A value the column's type cannot read (`acme` for an integer column)
+is refused by the database rather than read as no rows.
+
 ### Row policies
 
 ```ts
@@ -317,14 +323,33 @@ database with exactly the oracle's answer:
 - Time buckets use the zone's offsets from the runtime's zone data, so Postgres and the oracle
   agree on every clock change.
 - `case`-insensitive members need the fold function: `foldFunctionSql()` returns its DDL.
+  `equals` and `in` on such a member also compare `derive_dashboards_fold(column)` with the
+  folded literal, so an index on that expression answers them:
+  `CREATE INDEX ON task (derive_dashboards_fold(team))`. Without one, each row folds only the
+  code points that fold onto the literal's, and the whole fold runs only on rows that match.
 
 A query on a source the viewer can read no row of (its policy binds to "none") returns no
 rows and `unreadable: true`, not zeros, and runs no SQL.
 
-A Postgres `numeric` column can hold NaN, which is not an exact number. Before any level runs,
-the engine counts NaN in the decimal columns the measures read, over the query's filtered
-rows; any refuses the query with `NUMERIC_STORAGE`, wherever the NaN falls. A NaN in a row
-the viewer cannot reach is never seen.
+A Postgres `numeric` column can hold NaN, which is not an exact number. Every statement that
+aggregates the query's filtered rows also counts NaN in the decimal columns the measures read,
+as a window over every group (before any LIMIT), so no statement of its own is needed; any
+refuses the query with `NUMERIC_STORAGE`, wherever the NaN falls. A NaN in a row the viewer
+cannot reach is never seen.
+
+A filter on a time dimension compares its text form. For a `date`, `timestamptz` or naive
+`timestamp` column, equality with a literal in the form Postgres writes that type (`2026-11-05`,
+`2026-11-05 10:00:00+00`) is also asked of the column in its own type, so a plain index on the
+column answers it. Number dimensions compare as `double precision`, which no index on an
+integer or numeric column answers; the model does not say the column's type, so the engine
+does not guess it.
+
+A key that compares without case is folded once per distinct raw value, not once per row:
+when every measure merges over groups (counts, sums, averages, min, max and ratios of them),
+the statement groups by raw value first and folds and merges in an outer step, reading the
+fact once; a distinct count or a percentile joins the folds of the distinct values instead. A
+query that returns its total or reads it (a share), with no grain, reads the total beside the
+groups, as windows over them, in the same statement.
 
 With a limit, groups ordered by a count, sum, min or max (or a dimension) are ranked in the
 database, so only the kept groups leave it. An avg, ratio, percentile or calc ranks from its

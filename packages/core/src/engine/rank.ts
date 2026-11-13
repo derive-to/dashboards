@@ -2,9 +2,9 @@ import { aliasPart } from "../query/alias";
 import type { Cell, WireQuery } from "../query/types";
 import type { Group, Key } from "../result/order";
 import { canonical } from "../value/canonical";
-import { levelRows, type Pass } from "./read";
+import { type Pass, readLevel } from "./read";
 import { previousByKey, type Refs, totalRefs } from "./refs";
-import { labelling, rank, withCalcs } from "./shape";
+import { type Decoded, labelling, rank, withCalcs } from "./shape";
 import { type Fragment, keyword, sql } from "./sql";
 
 /** A kept group, with the measure columns it was read with. */
@@ -65,23 +65,37 @@ function isCut(query: WireQuery, ordered: boolean, cap: number | undefined, read
 	return !ordered || query.limit === undefined || query.limit > cap;
 }
 
+/** The groups of a query as the database ranked them (or not), and with `totals`, their total. */
+export type Groups = { groups: Decoded[]; order: Fragment[] | undefined; total?: Decoded };
+
+/**
+ * Every group over the whole range: ranked and cut in the database when it can rank them, and
+ * with `totals`, the measures over every group read beside them, before the cut.
+ */
+export async function readGroups(pass: Pass, totals: boolean): Promise<Groups> {
+	const order = rankOrder(pass);
+	const { take } = groupsToRead(pass.query, order !== undefined, pass.input.maxRows);
+	const read = await readLevel(pass, {
+		bucket: false,
+		keys: true,
+		...(order === undefined ? {} : { order }),
+		...(take === undefined ? {} : { take }),
+		...(totals ? { totals } : {}),
+	});
+	return { groups: read.rows, order, ...(read.total === undefined ? {} : { total: read.total }) };
+}
+
 /**
  * Every group over the whole range, ranked and cut to the limit, with each group's label. A
  * calc's total is of the whole range and its previous row is the group's in the comparison period.
  * More groups than the cap is `truncated`: cut in rank order when the database ranked, and
  * no groups at all when ranking needs every group, so a cut never shows the wrong top.
  */
-export async function ranked(pass: Pass, refs: Refs): Promise<Ranked> {
+export async function ranked(pass: Pass, refs: Refs, read: Groups): Promise<Ranked> {
 	const { query } = pass;
 	const cap = pass.input.maxRows;
-	const order = rankOrder(pass);
-	const { want, take } = groupsToRead(query, order !== undefined, cap);
-	const groups = await levelRows(pass, {
-		bucket: false,
-		keys: true,
-		...(order === undefined ? {} : { order }),
-		...(take === undefined ? {} : { take }),
-	});
+	const { groups, order } = read;
+	const { want } = groupsToRead(query, order !== undefined, cap);
 	const relabel = labelling(groups);
 	const truncated = isCut(query, order !== undefined, cap, groups.length);
 	if (truncated && order === undefined) return { kept: [], dropped: false, truncated, relabel };

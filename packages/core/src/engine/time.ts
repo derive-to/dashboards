@@ -12,6 +12,7 @@ import { type Fragment, ident, sql } from "./sql";
 export type TimeDim = Extract<DimensionDef, { kind: "time" }>;
 
 export { bucketSql } from "./bucket";
+export type { Span };
 
 export function queryTime(b: Build, query: WireQuery): TimeDim | undefined {
 	const time = query.time;
