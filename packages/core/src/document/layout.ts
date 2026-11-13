@@ -49,36 +49,63 @@ export function packInto(fixed: readonly LayoutItem[], items: readonly LayoutIte
 }
 
 /**
- * Every item floated up as far as it goes without overlapping one above it, top to bottom, so
- * a layout has no empty rows between widgets. The order of the list is kept.
+ * The layout with its empty rows taken out: every item moves up by the number of rows above it
+ * that no item covers, so a layout has no empty rows between widgets. Items never move into a
+ * row another item shares, so each tile stays on its row beside the ones it was beside, and a
+ * space a removal left in the middle of a row stays a gap. The order of the list is kept.
  */
 export function compact(layout: readonly LayoutItem[]): LayoutItem[] {
-	const settled: LayoutItem[] = [];
-	const order = layout
-		.map((item, i) => ({ item, i }))
-		.toSorted((a, b) => a.item.y - b.item.y || a.item.x - b.item.x);
-	const out = [...layout];
-	for (const { item, i } of order) {
-		// Straight up to the lowest bottom above it in its columns: one step, whatever the gap.
-		const floor = settled
-			.filter((s) => s.x < item.x + item.w && item.x < s.x + s.w && s.y + s.h <= item.y)
-			.reduce((top, s) => Math.max(top, s.y + s.h), 0);
-		const at = { ...item, y: floor };
-		settled.push(at);
-		out[i] = at;
-	}
-	return out;
+	const covered = new Set(
+		layout.flatMap((item) => Array.from({ length: item.h }, (_, i) => item.y + i)),
+	);
+	const emptyAbove = (y: number) => {
+		let n = 0;
+		for (let row = 0; row < y; row += 1) if (!covered.has(row)) n += 1;
+		return n;
+	};
+	return layout.map((item) => ({ ...item, y: item.y - emptyAbove(item.y) }));
+}
+
+const shared = (a: LayoutItem, b: LayoutItem) =>
+	Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) *
+	Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+
+/**
+ * A move (same size) dropped onto other items, as a swap: it takes the place of the item it
+ * covers most, and that item takes the place it came from. None when it is not a move, covers
+ * nothing, or the two would not both fit without touching anything else.
+ */
+function swapped(layout: readonly LayoutItem[], at: LayoutItem): LayoutItem[] | undefined {
+	const from = layout.find((i) => i.widget === at.widget);
+	if (from === undefined || from.w !== at.w || from.h !== at.h) return undefined;
+	const others = layout.filter((i) => i.widget !== at.widget);
+	const target = others
+		.filter((i) => overlaps(i, at))
+		.toSorted((a, b) => shared(b, at) - shared(a, at))[0];
+	if (target === undefined) return undefined;
+	const mine = fitted({ ...at, x: target.x, y: target.y });
+	const theirs = fitted({ ...target, x: from.x, y: from.y });
+	const rest = others.filter((i) => i.widget !== target.widget);
+	if (overlaps(mine, theirs) || rest.some((i) => overlaps(i, mine) || overlaps(i, theirs)))
+		return undefined;
+	return layout.map((i) =>
+		i.widget === at.widget ? mine : i.widget === target.widget ? theirs : i,
+	);
 }
 
 /**
  * A tab's layout with one item put at a place and size, the way a grid editor drags: it is
- * fitted inside the grid and takes the place it was dropped on. An item it lands on that
- * starts above it moves up to sit just above it, so dragging a tile down past another swaps
- * them; anything else it lands on moves down. Then everything floats up into the space left.
+ * fitted inside the grid. A move dropped onto other tiles swaps places with the one it covers
+ * most, when both fit, and nothing else moves. Otherwise it takes the place it was dropped on:
+ * an item it lands on that starts above it moves up to sit just above it, and anything else it
+ * lands on moves down. Then the rows left empty close up. Nothing it does not land on moves
+ * sideways or changes rows with its neighbours.
  * The reducer's `widget.move` and an editor's live preview of a drag both use it, so they agree.
  */
 export function placeItem(layout: readonly LayoutItem[], item: LayoutItem): LayoutItem[] {
 	const at = fitted(item);
+	const swap = swapped(layout, at);
+	if (swap !== undefined) return compact(swap);
 	const rest = layout
 		.filter((i) => i.widget !== item.widget)
 		.map((i) => (overlaps(i, at) && i.y < at.y ? { ...i, y: Math.max(0, at.y - i.h) } : i));
@@ -138,16 +165,15 @@ export function closeGapsCommands(tab: Tab): Extract<CommandBody, { type: "widge
 }
 
 /**
- * Where a new item of a size goes: the first free spot from the top of the tab's last row,
- * left to right, so it sits beside the last item when there is room and below it when not.
+ * Where a new item of a size goes: the first free spot it fits, from the top of the tab, left
+ * to right, so a narrow tile fills the empty end of an early row before starting a new one.
  */
 export function freeSpot(
 	layout: readonly LayoutItem[],
 	size: { w: number; h: number },
 ): Omit<LayoutItem, "widget"> {
 	const w = clamp(size.w, 1, GRID_COLUMNS);
-	const from = Math.max(0, ...layout.map((item) => item.y));
-	for (let y = from; ; y += 1)
+	for (let y = 0; ; y += 1)
 		for (let x = 0; x + w <= GRID_COLUMNS; x += 1) {
 			const at = { widget: "", x, y, w, h: size.h };
 			if (!layout.some((item) => overlaps(item, at))) return { x, y, w, h: size.h };

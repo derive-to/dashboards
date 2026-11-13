@@ -80,16 +80,11 @@ export function DiscardButton({ edit }: { edit: DraftEditor }) {
 }
 
 /** A tile's own Edit and Remove while the dashboard is a draft, named for the tile. */
-export function TileActions({
-	edit,
-	widgetId,
-	title,
-	onEdit,
-}: {
-	edit: DraftEditor;
-	widgetId: string;
+export function TileActions(props: {
+	busy: boolean;
 	title: string;
 	onEdit: () => void;
+	onRemove: () => void;
 }) {
 	const { messages } = useDashboards();
 	return (
@@ -97,18 +92,18 @@ export function TileActions({
 			<button
 				type="button"
 				className="dd-tile-rows"
-				aria-label={messages.editWidget(title)}
-				disabled={edit.busy}
-				onClick={onEdit}
+				aria-label={messages.editWidget(props.title)}
+				disabled={props.busy}
+				onClick={props.onEdit}
 			>
 				{messages.edit}
 			</button>
 			<button
 				type="button"
 				className="dd-tile-rows dd-tile-remove"
-				aria-label={messages.removeWidget(title)}
-				disabled={edit.busy}
-				onClick={() => void edit.apply([{ type: "widget.remove", id: widgetId }])}
+				aria-label={messages.removeWidget(props.title)}
+				disabled={props.busy}
+				onClick={props.onRemove}
 			>
 				{messages.remove}
 			</button>

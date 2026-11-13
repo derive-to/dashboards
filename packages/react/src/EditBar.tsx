@@ -1,7 +1,14 @@
-import { type CommandBody, commandWidget, type Doc } from "@derive-dashboards/core";
+import { type CommandBody, commandWidget, type Doc, placementOf } from "@derive-dashboards/core";
 import { useDashboards } from "./context";
 import type { DraftEditor } from "./draft";
 import { DiscardButton } from "./Editing";
+import { arranged } from "./marks";
+
+/** Whether an undone move had moved its widget, resized it, or both: from where Undo put it back. */
+const howMoved = (first: CommandBody, doc: Doc) =>
+	first.type === "widget.move"
+		? arranged(placementOf(doc, first.id), { tab: first.tab, at: first.at })
+		: undefined;
 
 /** What the last Undo stepped back, in words, from its first command. */
 function undoneText(
@@ -17,7 +24,7 @@ function undoneText(
 			? undefined
 			: (doc.widgets[widget]?.title ??
 				(first.type === "widget.add" ? first.widget.title : undefined));
-	return words.undid(words.undone(first.type, title));
+	return words.undid(words.undone(first.type, title, howMoved(first, doc)));
 }
 
 /** The draft's state in a word or two: saving, saved, or what Undo just stepped back. */

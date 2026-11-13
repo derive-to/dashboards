@@ -50,7 +50,7 @@ export const doc: Doc = {
 	scope: { bySource: {} },
 };
 
-const receipt: Receipt = {
+export const receipt: Receipt = {
 	queryHash: "0",
 	provider: "builtin",
 	trust: "builtin",

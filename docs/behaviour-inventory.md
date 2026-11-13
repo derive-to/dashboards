@@ -167,7 +167,7 @@ existing product.
 - Arrow keys step a widget through slots and rows, reaching every row. Test: press up repeatedly.
 - Blocks of rows can be moved above or below another row. Test: move two rows to the end.
 - A saved layout with overlaps, bad sizes or missing ids is repaired on load. Test: load an overlapping layout.
-- A new widget goes on the last row if it fits, else a new row, or where the author chose. Test: add one to a row with space.
+- A new widget goes in the first free spot that fits, from the top, or where the author chose. Test: add a narrow one beside a half-empty first row.
 - New widgets get default sizes for their chart type. Test: compare a metric card and a line chart.
 - A generated dashboard has the gaps closed; a person's layout is kept. Test: create one each way.
 - A dashboard is one canvas or tabs; the first tab is the default. Test: reorder tabs and reopen.

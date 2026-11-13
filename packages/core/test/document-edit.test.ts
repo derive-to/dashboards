@@ -100,10 +100,21 @@ describe("updating and moving widgets", () => {
 		}
 	});
 
-	it("move a widget between tabs and push what it lands on down", () => {
+	it("move a widget between tabs, swap a moved one, and push down what a resized one lands on", () => {
 		const doc = run([COMMANDS[0], COMMANDS[1], COMMANDS[6]].filter((c) => c !== undefined));
 		expect(doc.tabs[0]?.layout).toEqual([
-			{ widget: "b", x: 2, y: 0, w: 6, h: 3 },
+			{ widget: "a", x: 0, y: 3, w: 6, h: 3 },
+			{ widget: "b", x: 0, y: 0, w: 6, h: 3 },
+		]);
+		const wider: CommandBody = {
+			type: "widget.move",
+			id: "b",
+			tab: "main",
+			at: { x: 2, y: 0, w: 8, h: 3 },
+		};
+		const pushed = run([COMMANDS[0], COMMANDS[1], wider].filter((c) => c !== undefined));
+		expect(pushed.tabs[0]?.layout).toEqual([
+			{ widget: "b", x: 2, y: 0, w: 8, h: 3 },
 			{ widget: "a", x: 0, y: 3, w: 6, h: 3 },
 		]);
 		const moved = run([COMMANDS[0], COMMANDS[5]].filter((c) => c !== undefined));
@@ -121,7 +132,7 @@ describe("updating and moving widgets", () => {
 		expect(codes).toEqual(["TITLE_EMPTY", "WIDGET_UNKNOWN", "TAB_UNKNOWN"]);
 	});
 
-	it("place a new widget beside the last row's widgets, else under them", () => {
+	it("place a new widget in the first free spot that fits, from the top", () => {
 		const layout = [
 			{ widget: "a", x: 0, y: 0, w: 12, h: 2 },
 			{ widget: "b", x: 0, y: 2, w: 6, h: 4 },
@@ -129,13 +140,20 @@ describe("updating and moving widgets", () => {
 		expect(freeSpot(layout, { w: 6, h: 4 })).toEqual({ x: 6, y: 2, w: 6, h: 4 });
 		expect(freeSpot(layout, { w: 8, h: 2 })).toEqual({ x: 0, y: 6, w: 8, h: 2 });
 		expect(freeSpot([], { w: 20, h: 1 })).toEqual({ x: 0, y: 0, w: 12, h: 1 });
+		// A narrow tile fills the empty right half of row one, not a new row at the bottom.
+		const halfEmpty = [
+			{ widget: "a", x: 0, y: 0, w: 6, h: 2 },
+			{ widget: "b", x: 0, y: 2, w: 12, h: 4 },
+		];
+		expect(freeSpot(halfEmpty, { w: 3, h: 2 })).toEqual({ x: 6, y: 0, w: 3, h: 2 });
+		expect(freeSpot(halfEmpty, { w: 6, h: 4 })).toEqual({ x: 0, y: 6, w: 6, h: 4 });
 	});
 
-	it("float widgets up into the space a move or a removal leaves", () => {
+	it("close the rows a move or a removal leaves empty", () => {
 		const doc = run(
 			[COMMANDS[0], COMMANDS[1], COMMANDS[6], COMMANDS[2]].filter((c) => c !== undefined),
 		);
-		expect(doc.tabs[0]?.layout).toEqual([{ widget: "b", x: 2, y: 0, w: 6, h: 3 }]);
+		expect(doc.tabs[0]?.layout).toEqual([{ widget: "b", x: 0, y: 0, w: 6, h: 3 }]);
 		const low: CommandBody = {
 			type: "widget.move",
 			id: "a",
@@ -157,6 +175,22 @@ describe("updating and moving widgets", () => {
 		expect(placeItem(column, { widget: "a", x: 0, y: 3, w: 6, h: 2 })).toEqual([
 			{ widget: "a", x: 0, y: 2, w: 6, h: 2 },
 			{ widget: "b", x: 0, y: 0, w: 6, h: 2 },
+		]);
+	});
+
+	it("swap a dropped tile with the one it mostly lands on, moving nothing else", () => {
+		const board = [
+			{ widget: "a", x: 0, y: 0, w: 3, h: 3 },
+			{ widget: "b", x: 3, y: 0, w: 3, h: 3 },
+			{ widget: "c", x: 6, y: 0, w: 3, h: 3 },
+			{ widget: "d", x: 0, y: 3, w: 8, h: 6 },
+		];
+		// Dropped across b and the top of d: it takes b's place, and b takes its own.
+		expect(placeItem(board, { widget: "a", x: 2, y: 1, w: 3, h: 3 })).toEqual([
+			{ widget: "a", x: 3, y: 0, w: 3, h: 3 },
+			{ widget: "b", x: 0, y: 0, w: 3, h: 3 },
+			{ widget: "c", x: 6, y: 0, w: 3, h: 3 },
+			{ widget: "d", x: 0, y: 3, w: 8, h: 6 },
 		]);
 	});
 

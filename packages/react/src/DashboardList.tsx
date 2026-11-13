@@ -1,5 +1,5 @@
 import type { DashboardListResponse } from "@derive-dashboards/core";
-import { useState } from "react";
+import { useId, useState } from "react";
 import useSWR from "swr";
 import { useDashboards } from "./context";
 
@@ -30,15 +30,19 @@ function useCreate(onOpen: (id: string) => void, refresh: () => Promise<void>) {
 	return { making, error, create };
 }
 
-/** Copy link on a row, shown on hover or focus, when the host says how to link a dashboard. */
-function CopyLink({ id, linkFor }: { id: string; linkFor: (id: string) => string }) {
+/**
+ * Copy link on a row, shown on hover or focus, when the host says how to link a dashboard. It
+ * comes after the row's own button and says which dashboard it links, so it never names the row.
+ */
+function CopyLink(props: { id: string; title: string; linkFor: (id: string) => string }) {
+	const { id, linkFor } = props;
 	const { messages } = useDashboards();
 	const [copied, setCopied] = useState(false);
 	return (
 		<button
 			type="button"
 			className="dd-list-copy"
-			aria-label={messages.copyLink}
+			aria-label={messages.copyLinkTo(props.title)}
 			onClick={() => {
 				const copy = async () => {
 					await navigator.clipboard.writeText(linkFor(id));
@@ -82,7 +86,10 @@ function Search(props: {
 	);
 }
 
-/** The dashboards, each a button that opens it; the viewer's unpublished ones say so. */
+/**
+ * The dashboards, each a button named for the dashboard that opens it; the viewer's unpublished
+ * ones say so, as the button's description rather than its name.
+ */
 function Items({
 	items,
 	current,
@@ -95,21 +102,26 @@ function Items({
 	linkFor?: ((id: string) => string) | undefined;
 }) {
 	const { messages } = useDashboards();
+	const base = useId();
 	return (
 		<ul>
-			{items.map((d) => (
+			{items.map((d, i) => (
 				<li key={d.id}>
-					{linkFor === undefined ? null : <CopyLink id={d.id} linkFor={linkFor} />}
 					<button
 						type="button"
+						aria-label={d.title}
+						aria-describedby={d.unpublished === true ? `${base}-${String(i)}` : undefined}
 						aria-current={d.id === current ? "page" : undefined}
 						onClick={() => {
 							onOpen(d.id);
 						}}
 					>
-						<span>{d.title}</span>
-						{d.unpublished === true ? <em>{messages.unpublished}</em> : null}
+						<span className="dd-list-name">{d.title}</span>
+						{d.unpublished === true ? (
+							<em id={`${base}-${String(i)}`}>{messages.unpublished}</em>
+						) : null}
 					</button>
+					{linkFor === undefined ? null : <CopyLink id={d.id} title={d.title} linkFor={linkFor} />}
 				</li>
 			))}
 		</ul>

@@ -1,5 +1,5 @@
 import type { TileResult, Widget } from "@derive-dashboards/core";
-import { type ReactNode, useState } from "react";
+import { memo, type ReactNode, useState } from "react";
 import { useDashboards } from "./context";
 import { RecordsPanel } from "./Records";
 
@@ -16,7 +16,12 @@ type Props = {
 	badge?: ReactNode;
 };
 
-function Body({ widget, result, loading }: Props) {
+/** The answer drawn: a memo of its own, so a change to the tile's buttons or badge never draws the chart again. */
+const Body = memo(function Body({
+	widget,
+	result,
+	loading,
+}: Pick<Props, "widget" | "result" | "loading">) {
 	const { renderers, locale, messages } = useDashboards();
 	if (result === undefined)
 		return (
@@ -42,7 +47,7 @@ function Body({ widget, result, loading }: Props) {
 			{...(locale === undefined ? {} : { locale })}
 		/>
 	);
-}
+});
 
 /** Notes under a tile: a viewer's filter that could not apply, or an answer cut at the row cap. */
 function Notes({ result, controlLabels }: Props) {
@@ -68,8 +73,11 @@ const hasRows = (result: TileResult | undefined) =>
 	result.unreadable !== true &&
 	result.rows.length > 0;
 
-/** One widget: its title, then its answer, a refusal, or an empty state; and the rows behind it on request. */
-export function Tile(props: Props) {
+/**
+ * One widget: its title, then its answer, a refusal, or an empty state; and the rows behind it
+ * on request. It draws again only when one of its props changes.
+ */
+export const Tile = memo(function Tile(props: Props) {
 	const { messages } = useDashboards();
 	const [open, setOpen] = useState(false);
 	return (
@@ -104,9 +112,13 @@ export function Tile(props: Props) {
 				/>
 			) : null}
 			<div className="dd-tile-body">
-				<Body {...props} />
+				<Body
+					widget={props.widget}
+					result={props.result}
+					loading={props.result === undefined && props.loading}
+				/>
 			</div>
 			<Notes {...props} />
 		</section>
 	);
-}
+});
