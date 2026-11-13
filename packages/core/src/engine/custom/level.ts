@@ -3,7 +3,7 @@ import { refuseNaN } from "../nan";
 import type { Level, LevelRead } from "../reader";
 import type { Decoded } from "../shape";
 import { type Asking, checked } from "./ask";
-import { intOf, plainOf } from "./cells";
+import { decodedFrom, intOf, plainOf } from "./cells";
 import { emptyCell, type Planned } from "./measures";
 import type { Query } from "./query";
 import type { GroupedRead, HostCell, ReadFilter, ReadMeasure, ReadOrder } from "./request";
@@ -107,8 +107,16 @@ export async function levelOf(
 	const counted =
 		nan === undefined ? {} : { nan: answered.reduce((n, row) => n + intOf(row.at(-1)), 0n) };
 	if (!shape.bucket && shape.keys === 0)
-		return { rows: onlyRow(q, level, request, rows), ...counted };
-	return { rows: rows.map((row) => decodeRow(q, shape, row)), ...counted };
+		return {
+			rows: decodedFrom(request.source.name, "grouped read", () =>
+				onlyRow(q, level, request, rows),
+			),
+			...counted,
+		};
+	const decoded = decodedFrom(request.source.name, "grouped read", () =>
+		rows.map((row) => decodeRow(q, shape, row)),
+	);
+	return { rows: decoded, ...counted };
 }
 
 /**

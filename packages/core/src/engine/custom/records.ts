@@ -3,7 +3,7 @@ import type { Cell } from "../../query/types";
 import { formatTextTime, parseTextTime } from "../../time/instant";
 import type { RecordsAsk } from "../reader";
 import { type Asking, checked } from "./ask";
-import { plainOf } from "./cells";
+import { decodedFrom, plainOf } from "./cells";
 import { fieldOf, sourceOf } from "./fields";
 import type { HostCell, ReadField, RecordsRead } from "./request";
 import { seen } from "./seen";
@@ -47,5 +47,7 @@ export async function customRecords(ask: Asking, records: RecordsAsk): Promise<C
 		throw new TypeError(
 			`The custom source answered a records read of "${request.source.name}" with a row that does not have ${columns.length} cells, one per column asked for.`,
 		);
-	return rows.map((row) => columns.map((c, i) => cellOf(c, row[i])));
+	return decodedFrom(request.source.name, "records read", () =>
+		rows.map((row) => columns.map((c, i) => cellOf(c, row[i]))),
+	);
 }

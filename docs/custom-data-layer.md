@@ -17,7 +17,8 @@ export const dashboards = deriveDashboards({
 	connections: {
 		// Every source of the model whose `in` is "main" reads through this.
 		main: customSource({
-			answer: (request, { signal, deadline }) => myLayer.groupedRead(request, signal),
+			// Stop work when `signal` aborts; the library answers QUERY_TIMEOUT at `deadline` anyway.
+			answer: (request, { signal }) => myLayer.groupedRead(request, signal),
 			records: (request, { signal }) => myLayer.records(request, signal),
 		}),
 	},

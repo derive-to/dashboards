@@ -131,3 +131,23 @@ describe("the reads a query asks of a custom source", () => {
 		expect(await reads(query)).toEqual({ reads: 3, most: 2 });
 	});
 });
+
+describe("a malformed answer from a host", () => {
+	it("names the source and the read it came from", async () => {
+		const wrong: CustomSource = {
+			kind: "custom",
+			// One cell, as wide as asked, but not a count.
+			answer: () => Promise.resolve([["not a number"]]),
+		};
+		const principal = { channel: "user" as const, viewer: { id: "u1", tenant: { org: "o1" } } };
+		const query: WireQuery = {
+			kind: "aggregate",
+			source: "line",
+			measures: [{ id: "m1", measure: "line.count" }],
+		};
+		const input = { model, query, principal, now: NOW, calendar };
+		await expect(readQuery(input, customReader(wrong, context))).rejects.toThrow(
+			/In its answer to a grouped read of "line": /u,
+		);
+	});
+});

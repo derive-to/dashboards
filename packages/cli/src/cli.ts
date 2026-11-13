@@ -65,6 +65,18 @@ function generated(orm: string | undefined, dialect: GenerateDialect): string {
 const introspects = (c: object): c is IntrospectingConnection => "introspect" in c;
 
 /**
+ * What a connection of the config is: one `check` reads the catalog of, or a custom source it
+ * leaves to `--conformance`. Anything else (a raw pool, a function) is refused by name.
+ */
+function connectionOf(id: string, found: object): IntrospectingConnection | undefined {
+	if (introspects(found)) return found;
+	if ("kind" in found && found.kind === "custom") return undefined;
+	throw new Error(
+		`The config's connection "${id}" is neither a connection (nodePostgres(pool).connection, postgresConnection(...)) nor a customSource(...).`,
+	);
+}
+
+/**
  * The model's sources by the connection they read, each as a model of its own: every source
  * reads the one `connection` when the config gives that; with `connections`, each its own.
  */
@@ -77,7 +89,7 @@ function byConnection(config: CliConfig, model: Model) {
 		return {
 			sources: sources.map(([name]) => name),
 			model: { ...model, sources: Object.fromEntries(sources) },
-			connection: introspects(found) ? found : undefined,
+			connection: connectionOf(id, found),
 		};
 	});
 }
@@ -122,7 +134,8 @@ async function writeNew(io: Io, file: string, text: string, force: boolean): Pro
 
 const COMMANDS: Record<string, (config: CliConfig, flags: Flags, io: Io) => Promise<number>> = {
 	async init(config, flags, io) {
-		const schema = await need(config.connection, "connection").introspect();
+		const only = Object.values(config.connections ?? {}).find((c) => introspects(c));
+		const schema = await need(config.connection ?? only, "connection").introspect();
 		const { model, notes } = proposeModel(schema, tenantOf(flags.tenant ?? []));
 		await writeNew(
 			io,

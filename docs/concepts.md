@@ -332,7 +332,7 @@ endpoint without it does not compile. Two plugins with the same id do not compil
 
 ## Engines, connections and the store
 
-- A **connection** (`QueryConnection`, from `postgresConnection`) is a physical database connection: it opens read-only sessions,
+- A **connection** (`QueryConnection`, from `nodePostgres(pool)` or `postgresConnection`) is a physical database connection, given in `connections` by the name sources use in `in`: it opens read-only sessions,
   introspects tables, and runs SQL built by its **dialect**.
 - A **custom source** (`customSource({ answer, records })`) is a connection that is your own
   data layer: the library asks it grouped reads with every access rule bound into their

@@ -152,11 +152,26 @@ describe("check", () => {
 		const people = { ...must(model.sources["person"]), in: "api" };
 		const split = { ...model, sources: { ...model.sources, people } };
 		const io = output();
-		const config = { model: split, connections: { main: source, api: { answer: () => [] } } };
+		const config = {
+			model: split,
+			connections: {
+				main: source,
+				api: { kind: "custom" as const, answer: () => Promise.resolve([]) },
+			},
+		};
 		expect(await run(["check"], io.io, config)).toBe(0);
 		expect(io.out.join("\n")).toMatch(
 			/people: read through a custom source; check it with --conformance/u,
 		);
+	});
+
+	it("refuses a connection that is neither a connection nor a custom source, naming it", async () => {
+		const { model } = proposeModel(await source.introspect(), { org: "org_id" });
+		const io = output();
+		// A raw pool, passed by mistake where nodePostgres(pool).connection belongs.
+		const config = { model, connections: { main: { query: () => null } } as never };
+		expect(await run(["check"], io.io, config)).toBe(2);
+		expect(io.err.join("\n")).toMatch(/connection "main" is neither/u);
 	});
 
 	it("refuses a join whose target columns are not a unique key", async () => {

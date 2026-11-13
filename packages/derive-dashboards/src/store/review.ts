@@ -16,7 +16,7 @@ import {
 } from "@derive-dashboards/core";
 import { sha256 } from "../cache";
 import { HttpError } from "../http";
-import { type Kept, keptColumns, keptCommands, namedBy, rewriteCommands } from "./commands";
+import { type Kept, keptColumns, keptCommands, rewriteCommands } from "./commands";
 import { overlapsOf, refusalsOf } from "./conflicts";
 import {
 	advanceDraft,
@@ -29,6 +29,7 @@ import {
 	expectRevision,
 	headDoc,
 	inTransaction,
+	namedOf,
 	now,
 	openDraft,
 } from "./rows";
@@ -57,8 +58,8 @@ async function previewOf(tx: DashAdapter, row: Row, dashboard: Row): Promise<Pre
 	const baseVersion = Number(row["base_version"]);
 	const revision = Number(row["revision"]);
 	const head = await headDoc(tx, dashboard);
-	const kept = await keptCommands(tx, row["id"]);
-	const named = namedBy(kept);
+	// The widgets the draft names are on its row: with nothing published since, no command is read.
+	const named = namedOf(row);
 	if (head.version === baseVersion || head.doc === undefined) {
 		const changes = markShifted(diffDocs(head.doc ?? base, doc), named);
 		return {
@@ -72,6 +73,7 @@ async function previewOf(tx: DashAdapter, row: Row, dashboard: Row): Promise<Pre
 			overlaps: [],
 		};
 	}
+	const kept = await keptCommands(tx, row["id"]);
 	const merged = replay(head.doc, kept);
 	const since = diffDocs(base, head.doc);
 	const by = await publisher(tx, dashboard["id"], head.version);

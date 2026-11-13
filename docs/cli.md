@@ -1,18 +1,28 @@
 # The CLI
 
 `@derive-dashboards/cli` installs a `derive-dashboards` command. It reads
-`derive-dashboards.config.ts` from the current folder (Node 22.18 or later runs it as is):
+`derive-dashboards.config.ts` from the current folder, loaded the way your app is: imports
+without an extension, enums and your tsconfig's path aliases all work, so it can import the
+model and the pool your server uses.
 
 ```ts
 import { defineConfig } from "@derive-dashboards/cli";
+import { nodePostgres } from "derive-dashboards";
+
+const { connection, store } = nodePostgres(pool);
 
 export default defineConfig({
-	connection, // the postgresConnection the model reads: init and check introspect it
-	database, // the store adapter: create-tables makes its tables
+	connection, // the connection the model reads: init and check introspect it
+	database: store, // the store: create-tables makes its tables
 	model, // check proves it against the database
 	close: () => pool.end(),
 });
 ```
+
+A model that reads more than one connection gives them by the name its sources use in `in`:
+`connections: { main: connection, warehouse: customSource({ ... }) }`. `check` checks each
+connection's sources against it, and leaves a custom source to `check --conformance`; a value
+that is neither (a raw pool, say) is refused by name.
 
 | Command | Does |
 | --- | --- |

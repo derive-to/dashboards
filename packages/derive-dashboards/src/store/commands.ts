@@ -74,7 +74,7 @@ export async function rewriteCommands(
 const stepsIn = (kept: readonly Kept[]) => new Set(kept.map((k) => k.revision)).size;
 
 /** The widgets a draft's commands name, so a move of any other is read as room made. */
-export const namedBy = (kept: readonly Recorded[]) =>
+const namedBy = (kept: readonly Recorded[]) =>
 	new Set(kept.flatMap((k) => commandWidget(k.body) ?? []));
 
 /** The draft row's columns that sum up its kept commands, for a write that has them all. */

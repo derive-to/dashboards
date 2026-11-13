@@ -108,29 +108,9 @@ function sessionOf(run: RunSql, options: RunOptions): ReadSession {
 
 /**
  * A Postgres connection for the engine, from two small functions the host writes for its
- * driver. With node-postgres:
- *
- *     const rows = (client: pg.ClientBase | pg.Pool) => async (text: string, params: readonly unknown[]) =>
- *       (await client.query({ text, values: [...params], rowMode: "array" })).rows;
- *     postgresConnection({
- *       run: rows(pool),
- *       // One snapshot per request, begun in one round trip:
- *       sendsBegin: true,
- *       transaction: async (fn, begin) => {
- *         const client = await pool.connect();
- *         try {
- *           await client.query(begin);
- *           const value = await fn(rows(client));
- *           await client.query("COMMIT");
- *           return value;
- *         } catch (error) {
- *           await client.query("ROLLBACK");
- *           throw error;
- *         } finally {
- *           client.release();
- *         }
- *       },
- *     })
+ * driver: one that runs a statement (rows as arrays, in select order), and one that runs a
+ * function inside a transaction on one client, sending `begin` as its BEGIN (`sendsBegin`).
+ * With node-postgres, `nodePostgres(pool)` writes both, and the store's, the safe way.
  */
 export function postgresConnection(options: PostgresConnectionOptions): IntrospectingConnection {
 	return {

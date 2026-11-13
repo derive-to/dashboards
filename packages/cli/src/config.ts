@@ -1,4 +1,5 @@
 import type { DashAdapter, IntrospectingConnection, Model } from "@derive-dashboards/core";
+import type { CustomSource } from "@derive-dashboards/core/engine";
 import { loadModule } from "./load";
 
 /**
@@ -13,7 +14,7 @@ export type CliConfig = {
 	 * custom source (one that cannot be introspected) is skipped by `check`; `check
 	 * --conformance` checks it.
 	 */
-	connections?: Readonly<Record<string, IntrospectingConnection | object>>;
+	connections?: Readonly<Record<string, IntrospectingConnection | CustomSource>>;
 	database?: DashAdapter;
 	model?: Model;
 	/** Closes connections when a command is done. */

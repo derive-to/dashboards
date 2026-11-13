@@ -4,19 +4,32 @@ Dashboards defined in code need no database. To keep stored dashboards (customiz
 dashboards people build, versions, drafts) give the handler a store:
 
 ```ts
-import { deriveDashboards, postgresStore } from "derive-dashboards";
+import { deriveDashboards, nodePostgres } from "derive-dashboards";
 
-// The host's own driver: run a statement (rows as objects), and run a transaction.
-const database = postgresStore({
-	run: async (text, params) => (await pool.query(text, [...params])).rows,
-	transaction: (fn) => inTransaction(pool, fn), // BEGIN, fn(run on that client), COMMIT or ROLLBACK
+// node-postgres: the pool gives the query connection and the store, each write one transaction.
+const { connection, store } = nodePostgres(pool);
+export const dashboards = deriveDashboards({
+	database: store,
+	connections: { main: connection },
+	/* model, viewer, access */
 });
-export const dashboards = deriveDashboards({ database, /* model, viewer, access, sources */ });
 ```
 
-Like `postgresConnection`, it takes two small functions instead of a driver or an ORM, so it works
-with node-postgres, postgres.js, Neon, PGlite, Kysely or Drizzle alike, on the host's own pool
-and transactions.
+Another driver (postgres.js, Neon, PGlite, Kysely, Drizzle) plugs into `postgresStore`, which
+takes two small functions instead of a driver or an ORM: one that runs a statement and returns
+rows as objects, and one that runs a function inside a transaction on one client.
+
+```ts
+import { postgresStore } from "derive-dashboards";
+
+const database = postgresStore({
+	run: async (text, params) => (await sql.unsafe(text, [...params])) as Record<string, unknown>[],
+	transaction: (fn) => sql.begin((tx) => fn(async (text, params) => await tx.unsafe(text, [...params]))),
+});
+```
+
+A batch of a draft's commands is one multi-row INSERT; an edit, an undo, a preview and a
+publish each take a fixed handful of statements however long the draft is.
 
 ## Tables
 

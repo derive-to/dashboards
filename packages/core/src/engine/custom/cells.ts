@@ -9,6 +9,21 @@ function wrong(what: string, cell: HostCell | undefined): never {
 	throw new TypeError(`The custom source answered ${shown} where ${what} was expected.`);
 }
 
+/**
+ * Decodes a host's answer, naming the source a malformed cell came from: which read of which
+ * source the host answered wrongly is what its author needs to find the bug.
+ */
+export function decodedFrom<T>(source: string, what: string, decode: () => T): T {
+	try {
+		return decode();
+	} catch (error) {
+		if (!(error instanceof TypeError)) throw error;
+		throw new TypeError(`In its answer to a ${what} of "${source}": ${error.message}`, {
+			cause: error,
+		});
+	}
+}
+
 const inner = (cell: HostCell | undefined) =>
 	typeof cell === "object" && cell !== null ? cell.v : cell;
 

@@ -92,7 +92,7 @@ describe("what editing costs the store", () => {
 			};
 		};
 		// One read of the dashboard for the request's checks, one in the write's own transaction.
-		const expected = { apply: 6, undo: 6, preview: 4, publish: 8, inserts: 1 };
+		const expected = { apply: 6, undo: 6, preview: 3, publish: 8, inserts: 1 };
 		expect(await measure(2)).toEqual(expected);
 		expect(await measure(60)).toEqual(expected);
 	});

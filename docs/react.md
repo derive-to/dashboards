@@ -100,6 +100,28 @@ function MyEditor({ id }: { id: string }) {
 The pieces `<Dashboard>` uses are exported too: `EditBar`, `ReviewPanel`, `HistoryPanel`,
 `VersionBar`, `Panel`, `ChangeList`, `FilterBar`, `Tile`, `WidgetBuilder`.
 
+## Your own view
+
+`<Dashboard>` is made of hooks a view of your own can use as they are:
+
+| Hook | Gives |
+| --- | --- |
+| `useDashboard(id, events, editable)` | The dashboard's current document and version, what the viewer may do, its draft editor, and `refresh`. |
+| `useTiles({ dashboardId, doc, tab, picks, source, onStale })` | Each tile's answer as it streams in, and which are still on their way; a tile is asked for again only when what its answer depends on changes. |
+| `useBoard(props)` | Everything `<Dashboard>` shows at once: the view in the URL, the draft, the review, the panels and the tiles. |
+
+A refusal from the server is a `DashboardsError` with the handler's `code`
+(`DashboardsErrorCode`, a union of the library's codes, so a `switch` over it is checked)
+and `status`:
+
+```ts
+try {
+	await client.publishDraft(request);
+} catch (error) {
+	if (error instanceof DashboardsError && error.code === "HEAD_MOVED") reviewAgain();
+}
+```
+
 ## Words and look
 
 `messages` on the provider replaces any word the components show (`ENGLISH` holds the
