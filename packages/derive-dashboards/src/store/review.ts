@@ -82,7 +82,8 @@ function overlapsOf(
 	return kept.flatMap((k, i) => {
 		const widget = commandWidget(k.body);
 		const title = widget === undefined ? undefined : touched.get(widget);
-		if (merged.outcomes[i]?.applied !== true || widget === undefined || title === undefined) return [];
+		if (merged.outcomes[i]?.applied !== true || widget === undefined || title === undefined)
+			return [];
 		return [
 			{
 				commandId: k.commandId,
