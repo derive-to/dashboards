@@ -377,11 +377,20 @@ cannot reach is never seen.
 A filter on a time dimension compares its text form. For a `date`, `timestamptz` or naive
 `timestamp` column, equality with a literal in the form Postgres writes that type (`2026-11-05`,
 `2026-11-05 10:00:00+00`) is also asked of the column in its own type, so a plain index on the
-column answers it. Number dimensions compare as `double precision`, which no index on an
-integer or numeric column answers; the model does not say the column's type, so the engine
-does not guess it. Records ordered by a `timestamptz` or `date` column are ordered by the
-column itself (an instant's order), so an index such as `(created_at DESC NULLS LAST, id)`
-serves a page; text, epoch and wall-clock storage order by the instant they are read as.
+column answers it. Number dimensions compare as `double precision`, as the oracle compares
+numbers. The model does not say whether the column is an integer, numeric or float, so for an
+integer literal (below 2^53) the filter also bounds the column as stored against a `bigint`:
+`n = 7` adds `n > 6 AND n < 8`, `n >= 7` adds `n > 6`. The double test implies the bound for
+every such type, so the answer is unchanged, and a plain index on the column answers it. The
+column must hold a number type; a number dimension over text is refused by the database.
+
+Records ordered by a `timestamptz` or `date` column are ordered by the column itself (an
+instant's order); text, epoch and wall-clock storage order by the instant they are read as. A
+page is `ORDER BY column DESC NULLS LAST, key ASC` (or `ASC NULLS LAST`), and Postgres serves
+it from an index only when the index matches it exactly, nulls placement included, even for a
+`NOT NULL` column: create `(created_at DESC NULLS LAST, id)` for newest first, and
+`(created_at, id)` for oldest first. Pages are offsets, so a deep page still walks the index
+past the rows before it.
 
 A key that compares without case is folded once per distinct raw value, not once per row:
 when every measure merges over groups (counts, sums, averages, min, max and ratios of them),
@@ -420,7 +429,15 @@ descending), apart from the rows' order, and the query keeps only those. With `o
 (on one dimension at most) the values it left out come back as one more row per group of the
 other dimensions. Like the query's own limit, it changes which groups show, never their values: totals
 and `total` refs are over every row, the values it left out included. Both are defined as plain queries (`query/segments.ts`), so every engine
-and the oracle answer them the same way, exactly, for every kind of measure.
+and the oracle answer them the same way, exactly, for every kind of measure. A ranking reads
+the period asked only, unless a formula reads the earlier one. On Postgres, the dimensions
+ranked by a measure are ranked in one statement (grouping sets), and the kept rows and
+Other's are read together, one statement per level in each period: a segmented bar that
+compares periods runs three statements, the rankings and then one per period.
+
+The comparison period of a grouped query keeps only the groups the period asked has. Where no
+decimal column is checked for NaN (so a narrower read hides nothing), it reads only those
+groups, after the period asked; otherwise it reads every group and the rest are dropped.
 
 An answer is one list of rows in one layout, `[bucket?, ...dimensions, ...values]`. A row
 that stands for many values of a dimension says so in that cell with a mark, never a null

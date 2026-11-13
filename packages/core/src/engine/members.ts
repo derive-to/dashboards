@@ -17,6 +17,8 @@ export type MemberSql = {
 	type: ValueType;
 	collation: "binary" | "ci";
 	native?: Native;
+	/** A number column as stored, which `sql` casts to a double. */
+	stored?: Fragment;
 };
 
 /** The column type a time storage is held in, when it is a time type of its own. */
@@ -132,8 +134,10 @@ function dimensionSql(
 	switch (dim.kind) {
 		case "string":
 			return { sql: ident(alias, dim.column), type: "string", collation: dim.collation };
-		case "number":
-			return { sql: b.dialect.cast(ident(alias, dim.column), "float"), type: "number", ...binary };
+		case "number": {
+			const stored = ident(alias, dim.column);
+			return { sql: b.dialect.cast(stored, "float"), type: "number", stored, ...binary };
+		}
 		case "boolean":
 			return { sql: ident(alias, dim.column), type: "boolean", ...binary };
 		case "time":

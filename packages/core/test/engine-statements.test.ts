@@ -89,7 +89,7 @@ async function statements(query: WireQuery, org = "o1") {
 	const answer = (await runQuery(input, s)).answer;
 	// Each statement's reads of the fact's relation, past its definition in WITH.
 	const reads = texts.map((t) => t.split('FROM "v_line"').length - 1);
-	return { answer, reads };
+	return { answer, reads, texts };
 }
 
 const q = (measures: string[], more: Partial<WireQuery> = {}): WireQuery => ({
@@ -151,6 +151,41 @@ describe("the statements a query runs", () => {
 		expect(answer).toEqual(expected);
 		// Both rankings, then the kept rows and the rows Other folds, in one read of the fact.
 		expect(reads).toEqual([1, 1]);
+	});
+
+	it("ranks and splits a cut that compares periods in one statement per period", async () => {
+		const query = q(["line.count"], {
+			dimensions: [
+				{ id: "d1", member: "line.status", limit: 1 },
+				{ id: "d2", member: "line.team", limit: 1, other: true },
+			],
+			time: { ...AT, compare: "previous_period" },
+		});
+		const { answer, reads } = await statements(query);
+		const input = { model, data: { line: rows }, query, principal, now: NOW, calendar };
+		const { columns: _columns, ...expected } = evaluate(input);
+		expect(answer).toEqual(expected);
+		// Both rankings (the period asked only), then the kept rows and Other's in each period.
+		expect(reads).toEqual([1, 1, 1]);
+	});
+
+	it("reads only the groups of the period asked in the comparison period", async () => {
+		const query = q(["line.count"], {
+			dimensions: [{ id: "d1", member: "line.status" }],
+			// Open in November 3 and 4; open and done the two days before.
+			time: {
+				dimension: "line.at",
+				range: { from: "2026-11-03T00:00:00Z", to: "2026-11-05T00:00:00Z" },
+				compare: "previous_period",
+			},
+		});
+		const { answer, texts } = await statements(query);
+		const input = { model, data: { line: rows }, query, principal, now: NOW, calendar };
+		const { columns: _columns, ...expected } = evaluate(input);
+		expect(answer).toEqual(expected);
+		expect(answer.compare?.rows).toEqual([["open", { t: "int", v: "1" }]]);
+		// The groups, then the earlier period's rows of those groups alone.
+		expect(texts.map((t) => t.includes("AS kept("))).toEqual([false, true]);
 	});
 
 	it("reads a text time once per row for its range and its buckets", async () => {

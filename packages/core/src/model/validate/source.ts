@@ -32,7 +32,7 @@ const PLACEHOLDER = /\$\d/u;
 function readsIssues(source: SourceDef, path: Path): Issue[] {
 	const { table, sql } = source;
 	if (sql === undefined)
-		return when(table === "", "TABLE_MISSING", [...path, "table"], "A table name is not empty.");
+		return when(table === "", "TABLE_EMPTY", [...path, "table"], "The table name is empty.");
 	return [
 		...when(
 			table !== undefined,

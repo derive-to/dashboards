@@ -6,7 +6,7 @@ import { EngineError, runQuery } from "../src/engine/index";
 import { type DataRow, evaluate, OracleError, type OracleInput } from "../src/oracle/index";
 import { AGENTS, EXAMPLES, query, SOME_TASK, tasks } from "./engine-ci-domain";
 import { ciModel as model } from "./engine-ci-model";
-import { splitting } from "./split-queries";
+import { splitQueries } from "./split-queries";
 
 /**
  * The engine equals the oracle on generated rows whose text differs by case, by accent and by
@@ -99,7 +99,7 @@ describe.each([
 	}, 120_000);
 
 	it("cut with Other, its kept rows and Other's in one read (`engine-split.laws`)", async () => {
-		const split = query.map((q) => splitting(q)).filter((q) => q !== undefined);
+		const split = splitQueries(query);
 		await fc.assert(
 			fc.asyncProperty(tasks, split, async (rows, q) => {
 				const withIds = rows.map((r, i) => ({ id: `t${i}`, ...r }));

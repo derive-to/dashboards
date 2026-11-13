@@ -1,6 +1,7 @@
 import type { Primitive } from "../types/primitives";
 import { aliasPart } from "./alias";
 import type { WireFilter } from "./filter";
+import { formulaRefs } from "./formulas";
 import type { Cell, WireQuery } from "./types";
 
 /**
@@ -35,9 +36,17 @@ export const limitedDimensions = (query: WireQuery): number[] =>
 
 const plain = ({ id, member }: Dimension) => ({ id, member });
 
-function withoutGrain(time: NonNullable<WireQuery["time"]>): NonNullable<WireQuery["time"]> {
-	const { grain: _grain, ...rest } = time;
-	return rest;
+/**
+ * The range a ranking reads: no grain, and no comparison unless a formula reads the earlier
+ * period (`previous`), which a ranking by it needs and which needs the comparison.
+ */
+function rankTime(query: WireQuery): WireQuery["time"] {
+	if (query.time === undefined) return undefined;
+	const { grain: _grain, compare, ...rest } = query.time;
+	const previous = (query.calc ?? []).some((c) =>
+		formulaRefs(c.formula).some((r) => r.of === "previous"),
+	);
+	return previous && compare !== undefined ? { ...rest, compare } : rest;
 }
 
 /**
@@ -47,7 +56,7 @@ function withoutGrain(time: NonNullable<WireQuery["time"]>): NonNullable<WireQue
 export function rankQuery(query: WireQuery, index: number): WireQuery {
 	const dimension = query.dimensions?.[index];
 	if (dimension === undefined) throw new RangeError(`There is no dimension ${index}.`);
-	const time = query.time === undefined ? undefined : withoutGrain(query.time);
+	const time = rankTime(query);
 	return {
 		kind: query.kind,
 		source: query.source,

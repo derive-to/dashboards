@@ -19,6 +19,7 @@ export function sqlReads(pass: SqlPass): Reads {
 		level: (level) => readLevel(pass, level),
 		ranks: (index) => p.measures[index]?.order !== undefined,
 		windowTotals: p.measures.every((m) => m.parts !== undefined),
+		narrows: p.nan === undefined,
 		...(p.measures.every((m) => m.additive === true) ? { lessKept } : {}),
 	};
 }

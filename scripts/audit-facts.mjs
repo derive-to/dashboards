@@ -33,6 +33,7 @@ const KEY_RULES = {
 	"filters: one truth table, nulls included": [
 		"laws/filter.laws.test.ts",
 		"laws/tree.laws.test.ts",
+		"laws/engine-number.laws.test.ts",
 	],
 	"exact numbers: no float, half-even, bounded": ["laws/exact.laws.test.ts"],
 	"time: zones, buckets, ranges, comparisons": [
@@ -45,6 +46,7 @@ const KEY_RULES = {
 	"grouping: top N, Other and totals add up": [
 		"laws/levels.laws.test.ts",
 		"laws/segments.laws.test.ts",
+		"laws/engine-split.laws.test.ts",
 	],
 	"custom sources: every access term reaches the host bound; the reference source gives the oracle's answers":
 		[

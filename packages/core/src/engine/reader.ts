@@ -40,6 +40,11 @@ export type Reads = {
 	windowTotals: boolean;
 	/** Other as the total less the kept groups, column by column, when every measure adds up. */
 	lessKept?: (total: Decoded, kept: readonly (readonly unknown[])[]) => Decoded;
+	/**
+	 * Whether a level restricted to some groups still sees every NaN the query would refuse
+	 * (here, none is counted): then a comparison period reads only the groups of the period asked.
+	 */
+	narrows?: boolean;
 };
 
 /** What a records page reads, decided before the store: the shaped query and the page. */
@@ -100,6 +105,11 @@ export type Pass = {
 	whole?: Pass;
 	/** Whether its independent reads may run at once (`Reader.concurrent`). */
 	concurrent?: boolean;
+	/**
+	 * Only these groups' rows are wanted: the comparison period of a grouped query keeps only the
+	 * groups the period asked has, so it reads no others. It reads no Other of its own.
+	 */
+	within?: readonly (readonly Primitive[])[];
 };
 
 /** Both reads, at once when they may run so, else the first and then the second. */

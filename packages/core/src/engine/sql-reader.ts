@@ -6,13 +6,10 @@ import { keptBySets } from "./rank-sets";
 import type { Reader } from "./reader";
 import { sqlBase } from "./sql-pass";
 import { sqlRecords } from "./sql-records";
-import { readsOf, type SplitState } from "./sql-split";
+import { readsOf, type SplitState, splitState } from "./sql-split";
 
 const keyOf = (s: Sql): string =>
 	JSON.stringify([s.text, s.params.map((p) => (p instanceof Uint8Array ? { bytes: [...p] } : p))]);
-
-/** The sessions `once` made, so a split's reader shares its parent's. */
-const ONCE = new WeakSet<ReadSession>();
 
 /**
  * A session that runs each distinct statement once and answers a repeat with its rows: two
@@ -20,9 +17,8 @@ const ONCE = new WeakSet<ReadSession>();
  * with no dimension; the uncut totals a cut's kept rows and its Other both read).
  */
 function once(session: ReadSession): ReadSession {
-	if (ONCE.has(session)) return session;
 	const ran = new Map<string, ReturnType<ReadSession["run"]>>();
-	const memo: ReadSession = {
+	return {
 		run: (s: Sql) => {
 			const key = keyOf(s);
 			const rows = ran.get(key) ?? session.run(s);
@@ -30,22 +26,10 @@ function once(session: ReadSession): ReadSession {
 			return rows;
 		},
 	};
-	ONCE.add(memo);
-	return memo;
 }
 
-/**
- * Reads through one SQL session in a dialect: every source through its visibility relation,
- * the relations of one request built once and named in its receipt, each distinct statement
- * run once. Under a split, a segmented query's kept rows and Other's are read by one
- * statement per level.
- */
-export function sqlReader(
-	given: ReadSession,
-	dialect: Dialect = postgres,
-	split?: SplitState,
-): Reader {
-	const session = once(given);
+/** The reader on a session that already runs each statement once: a split's is its parent's. */
+function readerOn(session: ReadSession, dialect: Dialect, split?: SplitState): Reader {
 	return {
 		open(input, plan) {
 			const base = sqlBase(input, plan, session, dialect);
@@ -57,6 +41,16 @@ export function sqlReader(
 				keptBySets: (query) => keptBySets(base, query, spanOf(input, query)),
 			};
 		},
-		split: (s) => sqlReader(session, dialect, { ...s, stash: new Map() }),
+		split: (s) => readerOn(session, dialect, splitState(s)),
 	};
+}
+
+/**
+ * Reads through one SQL session in a dialect: every source through its visibility relation,
+ * the relations of one request built once and named in its receipt, each distinct statement
+ * run once. Under a split, a segmented query's kept rows and Other's are read by one
+ * statement per level, in the period asked and in its comparison period.
+ */
+export function sqlReader(given: ReadSession, dialect: Dialect = postgres): Reader {
+	return readerOn(once(given), dialect);
 }

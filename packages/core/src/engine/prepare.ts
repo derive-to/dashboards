@@ -71,12 +71,13 @@ function factRows(b: Build, query: WireQuery, span: Span | undefined): Rows {
 function bucketOf(
 	b: Build,
 	query: WireQuery,
-	...[rows, span]: [Rows, Span | undefined]
+	rows: Rows,
+	span: Span | undefined,
 ): Fragment | undefined {
 	const time = queryTime(b, query);
 	const grain = query.time?.grain;
 	if (time === undefined || grain === undefined || span === undefined) return undefined;
-	return bucketSql(b, time, grain, span, rows.at);
+	return bucketSql(b, time, { grain, span, at: rows.at });
 }
 
 /** Every level in one step: a key that compares without case joins its folds. */

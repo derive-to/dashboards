@@ -66,15 +66,19 @@ function isCut(query: WireQuery, ordered: boolean, cap: number | undefined, read
 export type Groups = { groups: Decoded[]; order: OrderBy[] | undefined; total?: Decoded };
 
 /**
- * Every group over the whole range: ranked and cut in the database when it can rank them, and
- * with `totals`, the measures over every group read beside them, before the cut.
+ * Every group over the whole range (only those `within`, without totals): ranked and cut in
+ * the database when it can rank them, and with `totals`, the measures over every group read
+ * beside them, before the cut.
  */
 export async function readGroups(pass: Pass, totals: boolean): Promise<Groups> {
 	const order = rankOrder(pass);
 	const { take } = groupsToRead(pass.query, order !== undefined, pass.input.maxRows);
+	// Totals read every group; only without them may a comparison period read its own few.
+	const within = pass.within === undefined || totals ? undefined : pass.within;
 	const read = await pass.reads.level({
 		bucket: false,
 		keys: true,
+		...(within === undefined ? {} : { restrict: { keys: within, negate: false } }),
 		...(order === undefined ? {} : { order }),
 		...(take === undefined ? {} : { take }),
 		...(totals ? { totals } : {}),

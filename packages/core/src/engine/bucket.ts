@@ -47,13 +47,17 @@ function hourSql(
 	return sql`CASE WHEN ${wall} < ${change} THEN ${start} ELSE ${wall} END`;
 }
 
-/** A row's bucket. `at`: the row's instant, when it is computed once already (`instantOnce`). */
-export function bucketSql(
-	b: Build,
-	dim: TimeDim,
-	grain: Grain,
-	...[span, at]: [Span, Fragment | undefined]
-): Fragment {
+/** `a` divided by `d` (above zero), rounded down, in bigint: `/` alone rounds toward zero. */
+function floorDiv(a: Fragment, d: number): Fragment {
+	const by = keyword(String(d));
+	return sql`(${a} / ${by} - CAST(${a} % ${by} < 0 AS int))`;
+}
+
+/** A bucket of `grain` in `span`. `at`: the row's instant, when computed once (`instantOnce`). */
+export type BucketOf = { grain: Grain; span: Span; at: Fragment | undefined };
+
+/** A row's bucket. */
+export function bucketSql(b: Build, dim: TimeDim, { grain, span, at }: BucketOf): Fragment {
 	const alias = "f";
 	if (dim.storage === "date") {
 		if (grain === "hour")
@@ -73,6 +77,5 @@ export function bucketSql(
 		const wall = sql`(${instant} - ((${local} % ${h}) + ${h}) % ${h})`;
 		return hourSql(instant, wall, segments, { ...span, zone: b.calendar.timezone });
 	}
-	const day = sql`CAST(floor(CAST(${local} AS numeric) / ${keyword(String(MICROS_PER_DAY))}) AS bigint)`;
-	return b.dialect.bucketDay(day, grain, b.calendar);
+	return b.dialect.bucketDay(floorDiv(local, MICROS_PER_DAY), grain, b.calendar);
 }

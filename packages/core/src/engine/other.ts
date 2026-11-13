@@ -4,10 +4,13 @@ import { bucketRefs, type Refs } from "./refs";
 import { type Decoded, perBucketRows } from "./shape";
 import type { Answer } from "./types";
 
-/** Only the kept groups' rows, or, negated, only the others', when a limit or the cap cut the groups. */
+/**
+ * Only the kept groups' rows, or, negated, only the others', when a limit or the cap cut the
+ * groups, or only some were read (`Pass.within`).
+ */
 export function restriction(pass: Pass, r: Ranked, negate: boolean): Pick<Level, "restrict"> {
-	const limited =
-		(pass.query.limit !== undefined || r.truncated) && (pass.query.dimensions ?? []).length > 0;
+	const cut = pass.query.limit !== undefined || r.truncated || pass.within !== undefined;
+	const limited = cut && (pass.query.dimensions ?? []).length > 0;
 	return limited ? { restrict: { keys: r.kept.map((g) => g.key), negate } } : {};
 }
 

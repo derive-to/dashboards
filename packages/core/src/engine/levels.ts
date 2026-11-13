@@ -1,5 +1,6 @@
 import type { Cell } from "../query/types";
 import { readsTotal } from "../result/calc";
+import type { Key } from "../result/order";
 import { otherOf, restriction } from "./other";
 import { type Groups, type Ranked, ranked, readGroups } from "./rank";
 import { both, levelRows, type Pass } from "./reader";
@@ -66,11 +67,14 @@ async function timeRows(pass: Pass, r: Ranked, refs: Refs): Promise<Cell[][]> {
 
 const NOT_RANKED: Ranked = { kept: [], dropped: false, truncated: false, relabel: () => [] };
 
+/** An answer, and for a grouped query, the key of each group it keeps (`Pass.within`). */
+export type Answered = { answer: Answer; groups?: readonly Key[] };
+
 /**
  * Every level of one query, each computed by the database: totals, the rows, then Other. A
  * decimal column holding NaN in any row is refused by the first level that reads every row.
  */
-export async function answer(pass: Pass): Promise<Answer> {
+export async function answered(pass: Pass): Promise<Answered> {
 	const { query } = pass;
 	const grouped = (query.dimensions ?? []).length > 0;
 	if (grouped && totalsInGroups(pass)) {
@@ -79,15 +83,18 @@ export async function answer(pass: Pass): Promise<Answer> {
 			pass,
 			read.total === undefined ? [] : [read.total],
 		);
-		return { ...(await groupedRows(pass, read, refs, own)), ...totals };
+		const { answer, groups } = await groupedRows(pass, read, refs, own);
+		return { answer: { ...answer, ...totals }, groups };
 	}
 	const [{ refs, own, ...totals }, read] = await both(
 		pass.concurrent,
 		() => totalsOf(pass),
 		() => rowsRead(pass, grouped),
 	);
-	if (read.only !== undefined) return { rows: [onlyRow(pass, refs, read.only)], ...totals };
-	return { ...(await groupedRows(pass, read.groups, refs, own)), ...totals };
+	if (read.only !== undefined)
+		return { answer: { rows: [onlyRow(pass, refs, read.only)], ...totals } };
+	const { answer, groups } = await groupedRows(pass, read.groups, refs, own);
+	return { answer: { ...answer, ...totals }, ...(grouped ? { groups } : {}) };
 }
 
 /** The read besides the totals: the groups, the one row of a query with neither, or nothing yet. */
@@ -115,7 +122,7 @@ async function groupedRows(
 	read: Groups | undefined,
 	refs: Refs,
 	own: Decoded | undefined,
-): Promise<Answer> {
+): Promise<Answered & { groups: readonly Key[] }> {
 	const r = read === undefined ? NOT_RANKED : await ranked(pass, refs, read);
 	const [other, rows] = await both(
 		pass.concurrent,
@@ -124,7 +131,8 @@ async function groupedRows(
 	);
 	const cap = pass.input.maxRows ?? Infinity;
 	const truncated = r.truncated || rows.length > cap;
-	return { rows: rows.slice(0, cap), ...other, ...(truncated ? { truncated } : {}) };
+	const answer = { rows: rows.slice(0, cap), ...other, ...(truncated ? { truncated } : {}) };
+	return { answer, groups: r.kept.map((g) => g.key) };
 }
 
 const keptRows = (r: Ranked): Cell[][] => r.kept.map((g) => [...r.relabel(g.key), ...g.value]);

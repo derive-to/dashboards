@@ -109,4 +109,11 @@ describe("a source of the host's own sql", () => {
 		expect(codes("SELECT * FROM job WHERE org_id = $1")).toContain("SQL_NOT_A_QUERY");
 		expect(codes("SELECT * FROM job", { table: "job" })).toContain("TABLE_AND_SQL");
 	});
+
+	it("is refused when a source with no query names an empty table", () => {
+		const job = { ...deriveModel.sources.job, table: "" };
+		const sources = { ...deriveModel.sources, job };
+		const issues = validateModel({ ...deriveModel, sources });
+		expect(issues).toContainEqual(expect.objectContaining({ code: "TABLE_EMPTY" }));
+	});
 });

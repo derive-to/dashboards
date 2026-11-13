@@ -54,7 +54,7 @@ Returned by `validateModel` and thrown by `defineModel`.
 | `SOURCES_EMPTY` | The model has no source. |
 | `SQL_NOT_A_QUERY` | A source's sql is not one SELECT (or WITH ... SELECT) statement, without a semicolon inside or parameters. |
 | `TABLE_AND_SQL` | A source gives both a table and sql; it reads one of them. |
-| `TABLE_MISSING` | A source names an empty table. |
+| `TABLE_EMPTY` | A source's table name is empty. |
 | `TENANT_BINDING_MISSING` | A source does not say how it is tied to a tenant. |
 | `TENANT_COLUMN_MISSING` | A source gives no column for one of the tenant keys. |
 | `TENANT_KEY_UNKNOWN` | A source binds a tenant key the model does not declare. |

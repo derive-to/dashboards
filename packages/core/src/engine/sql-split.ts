@@ -1,33 +1,48 @@
-import { filterSql } from "./filter";
-import { bound } from "./measure";
+import type { Span } from "../time/range";
+import { canonical } from "../value/canonical";
 import { prepare } from "./prepare";
-import { measureLayout, read, refuseNaN } from "./read";
-import type { Level, LevelRead, OrderBy, Reads, Split, Store } from "./reader";
-import { type Decoded, decodeRow, type Layout } from "./shape";
-import { ident, sql } from "./sql";
+import { layoutOf, readCounted } from "./read";
+import type { Level, LevelRead, OrderBy, Reads, Split } from "./reader";
+import { type Decoded, decodeRow } from "./shape";
+import { markedSql } from "./sql-marked";
 import type { SqlBase, SqlPass } from "./sql-pass";
 import { sqlReads } from "./sql-reads";
-import { levelSql, type Prepared } from "./statement";
 
 /**
  * A segmented query's kept rows and Other's in one statement (`split`): the rows both read,
- * grouped first by whether the folded dimension keeps the row's value (1) or not (0), with
- * that dimension's key null where it does not. So the fact is read once for both, and each
- * level of Other is the matching level of the kept query's rows marked 0, the folded key left out.
+ * grouped first by whether the folded dimension keeps the row's value (`sql-marked.ts`). So
+ * the fact is read once for both, in the period asked and again in the comparison period,
+ * and each level of Other is the matching level of the kept query's rows marked 0, the folded
+ * key left out.
  */
-export type SplitState = Split & { stash: Map<string, LevelRead> };
+export type SplitState = Split & {
+	/** The kept query's and Other's shapes, whatever period they read (`shapeOf`). */
+	shapes: { main: string; other: string };
+	/** Other's levels, read by the kept query's, by period and level (`levelKey`). */
+	stash: Map<string, LevelRead>;
+};
 
-/** A level as a key: what the kept query's level predicts Other will read. */
-const levelKey = (l: Level): string =>
-	JSON.stringify([
-		l.bucket,
-		l.keys,
-		l.restrict ?? null,
-		l.nonEmpty === true,
-		l.totals === true,
-		l.take ?? null,
-		l.order?.map((o) => ["dimension" in o.by ? o.by.dimension : `m${o.by.measure}`, o.dir]) ?? null,
-	]);
+type Query = Split["main"];
+
+/**
+ * A query whatever period it reads: without its range and comparison, and without the limit
+ * and Other a comparison period's query drops (a split query has neither).
+ */
+function shapeOf(query: Query): string {
+	const { limit: _limit, other: _other, time, ...rest } = query;
+	if (time === undefined) return canonical(rest);
+	const { range: _range, compare: _compare, ...shape } = time;
+	return canonical({ ...rest, time: shape });
+}
+
+export const splitState = (split: Split): SplitState => ({
+	...split,
+	shapes: { main: shapeOf(split.main), other: shapeOf(split.other) },
+	stash: new Map(),
+});
+
+/** A level of one period as a key: the whole level, in its canonical form. */
+const levelKey = (span: Span | undefined, l: Level): string => canonical([span ?? null, l]);
 
 /** A grouped level of every row, ranked or not: one the split reads for both queries. */
 const splits = (l: Level): boolean =>
@@ -53,38 +68,6 @@ const otherLevel = (l: Level, index: number): Level => ({
 	...(l.order === undefined ? {} : { order: otherOrder(l.order, index) }),
 });
 
-/** The rows' statement parts with the mark as the first key and the folded key null where 0. */
-function marked(pass: SqlPass, split: Split): Prepared {
-	const p = prepare(pass.b, split.rows, pass.span);
-	const test = filterSql(pass.b, p.scope, bound(split.kept) ?? { all: [] });
-	// A row the test is unknown for is in neither query's rows.
-	const where = sql`${p.where} AND (${test}) IS NOT NULL`;
-	const mark = sql`CASE WHEN ${test} THEN 1 ELSE 0 END`;
-	const staged =
-		p.staged === undefined ? undefined : { ...p.staged, keys: [...p.staged.keys, mark] };
-	const flag = staged === undefined ? mark : ident("g", `k${staged.keys.length - 1}`);
-	const keep = staged === undefined ? test : sql`${flag} = 1`;
-	const keys = [
-		{ sql: flag, type: "number" as const },
-		...p.keys.map((k, i) =>
-			i === split.index ? { ...k, sql: sql`CASE WHEN ${keep} THEN ${k.sql} END` } : k,
-		),
-	];
-	return { ...p, where, keys, staged };
-}
-
-/** The statement's level: marked rows first, each query's `take` read for both. */
-function markedLevel(l: Level): Level {
-	if (l.take === undefined) return l;
-	const order: OrderBy[] = [
-		{ by: { dimension: 0 }, dir: "desc" },
-		...(l.order ?? []).map((o) =>
-			"dimension" in o.by ? { by: { dimension: o.by.dimension + 1 }, dir: o.dir } : o,
-		),
-	];
-	return { ...l, order, take: l.take * 2 };
-}
-
 const without = <T>(values: readonly T[], drop: readonly number[]): T[] =>
 	values.filter((_v, j) => !drop.includes(j));
 
@@ -93,10 +76,9 @@ const without = <T>(values: readonly T[], drop: readonly number[]): T[] =>
  * kept query's rows and stashes Other's, when the statement read every row Other's `take` asks.
  */
 async function splitLevel(pass: SqlPass, state: SplitState, l: Level): Promise<LevelRead> {
-	const p = marked(pass, state);
-	const rows = await read(pass, levelSql(pass.b, p, markedLevel(l)));
+	const { p, body } = markedSql(pass, state, l);
 	const nan = p.nan === undefined ? 0 : 1;
-	if (nan > 0) refuseNaN(rows[0]?.at(-1));
+	const rows = await readCounted(pass, body, nan > 0);
 	const layout = layoutOf(pass, p, l);
 	const decoded = rows.map((raw) => decodeRow(layout, raw.slice(0, raw.length - nan)));
 	// Each query's rows, its mark's key and label left out, cut to `take` as its own read is.
@@ -109,39 +91,37 @@ async function splitLevel(pass: SqlPass, state: SplitState, l: Level): Promise<L
 	const other = part(0, [0, state.index + 1]);
 	// Past `take` rows in all, the kept rows may have crowded Other's out: it reads its own.
 	const whole = l.take === undefined || rows.length < l.take * 2 || other.length >= l.take;
-	if (whole) state.stash.set(levelKey(otherLevel(l, state.index)), { rows: other });
+	if (whole) state.stash.set(levelKey(pass.span, otherLevel(l, state.index)), { rows: other });
 	return { rows: kept };
 }
 
-function layoutOf(pass: SqlPass, p: Prepared, l: Level): Layout {
-	const grain = pass.query.time?.grain;
-	return {
-		...(grain === undefined ? {} : { grain }),
-		bucket: l.bucket && p.bucket !== undefined,
-		keys: p.keys.length,
-		labelled: p.keys.map((k) => k.label !== undefined),
-		measures: measureLayout(p),
-	};
-}
-
 /**
- * The reads of a query: under a split, the kept query's levels read Other's with them, Other's
- * levels come from what they stashed, and anything else reads as `sqlReads` does.
+ * The reads of a query: under a split, the kept query's levels read Other's with them, in
+ * either period, Other's levels come from what they stashed, and anything else reads as
+ * `sqlReads` does. Neither narrows its comparison period: the split reads it whole.
  */
 export function readsOf(
 	base: SqlBase,
-	...[query, span, state]: [...Parameters<Store["reads"]>, SplitState | undefined]
+	query: Query,
+	span: Span | undefined,
+	state: SplitState | undefined,
 ): Reads {
 	const pass: SqlPass = { ...base, query, span, p: prepare(base.b, query, span) };
 	const reads = sqlReads(pass);
 	if (state === undefined) return reads;
-	if (pass.query === state.main)
-		return { ...reads, level: (l) => (splits(l) ? splitLevel(pass, state, l) : reads.level(l)) };
-	if (pass.query === state.other)
+	const shape = shapeOf(query);
+	if (shape === state.shapes.main)
 		return {
 			...reads,
+			narrows: false,
+			level: (l) => (splits(l) ? splitLevel(pass, state, l) : reads.level(l)),
+		};
+	if (shape === state.shapes.other)
+		return {
+			...reads,
+			narrows: false,
 			level: (l) => {
-				const stashed = state.stash.get(levelKey(l));
+				const stashed = state.stash.get(levelKey(span, l));
 				return stashed === undefined ? reads.level(l) : Promise.resolve(stashed);
 			},
 		};

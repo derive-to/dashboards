@@ -4,8 +4,8 @@ import { comparisonQuery } from "../time/compare";
 import { formatTextTime } from "../time/instant";
 import { canonical } from "../value/canonical";
 import { type Base, passFor, readable, startBase } from "./context";
-import { answer } from "./levels";
-import { both, type Reader } from "./reader";
+import { type Answered, answered } from "./levels";
+import { both, type Pass, type Reader } from "./reader";
 import type { Answer, EngineInput, Ran } from "./types";
 
 export type { Answer, EngineInput, Ran };
@@ -41,6 +41,27 @@ function withWhole(own: ReturnType<typeof passes>, whole: ReturnType<typeof pass
 }
 
 /**
+ * The answer of the period asked and of its comparison period. Where the store narrows, the
+ * comparison period of a grouped query reads only the groups the first answer keeps: the rest
+ * are dropped from it anyway. Else both read every group, at once when they may.
+ */
+async function periods(
+	first: Pass,
+	before: Pass | undefined,
+): Promise<[Answered, Answered | undefined]> {
+	if (before === undefined) return [await answered(first), undefined];
+	if (before.reads.narrows !== true)
+		return both(
+			first.concurrent,
+			() => answered(first),
+			() => answered(before),
+		);
+	const main = await answered(first);
+	const within = main.groups === undefined ? {} : { within: main.groups };
+	return [main, await answered({ ...before, ...within })];
+}
+
+/**
  * `whole`: the query whose rows the totals and `total` refs read, when not `input.query`
  * (the uncut query, for a query whose dimensions have cuts).
  */
@@ -56,11 +77,8 @@ export async function runPlain(
 		passes(base, input),
 		whole === undefined ? undefined : passes(base, { ...input, query: whole }),
 	);
-	const [main, previous] = await both(
-		base.concurrent,
-		() => answer(first),
-		() => (before === undefined ? undefined : answer(before)),
-	);
+	const [{ answer: main }, earlier] = await periods(first, before);
+	const previous = earlier?.answer;
 	const ran = (a: Answer): Ran => ({
 		answer: a,
 		sources: base.store.sources(),

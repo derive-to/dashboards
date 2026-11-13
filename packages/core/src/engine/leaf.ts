@@ -7,7 +7,14 @@ import { type Native, readsAs } from "./native";
 import { type Fragment, join, sql } from "./sql";
 
 export type ValueType = "string" | "number" | "boolean";
-type Operand = { sql: Fragment; type: ValueType; collation: "binary" | "ci"; native?: Native };
+type Operand = {
+	sql: Fragment;
+	type: ValueType;
+	collation: "binary" | "ci";
+	native?: Native;
+	/** A number column as stored, which `sql` casts to a double. */
+	stored?: Fragment;
+};
 
 const SQL_TYPE: Record<ValueType, SqlType> = {
 	string: "text",
@@ -28,7 +35,12 @@ function param(b: Build, value: Primitive, operand: Operand): Fragment {
 }
 
 /** Tests that compare position by position against the literals. */
-const POSITIONAL: ReadonlySet<Op> = new Set<Op>(["equals", "in", "contains", "startsWith"]);
+const POSITIONAL: Readonly<Partial<Record<Op, true>>> = {
+	equals: true,
+	in: true,
+	contains: true,
+	startsWith: true,
+};
 
 /** The column side of a test, and whether it is the column itself (so an index can answer it). */
 type Side = { v: Fragment; plain: boolean };
@@ -39,7 +51,7 @@ type Side = { v: Fragment; plain: boolean };
  */
 function columnSide(b: Build, operand: Operand, op: Op, values: readonly Primitive[]): Side {
 	if (!ci(operand)) return { v: operand.sql, plain: true };
-	if (!POSITIONAL.has(op)) return { v: b.dialect.fold(operand.sql), plain: false };
+	if (POSITIONAL[op] !== true) return { v: b.dialect.fold(operand.sql), plain: false };
 	const targets = values.flatMap((value) => (typeof value === "string" ? [fold(value)] : []));
 	const pairs = foldingOnto(targets.join(""));
 	if (pairs.length === 0) return { v: operand.sql, plain: true };
@@ -49,8 +61,32 @@ function columnSide(b: Build, operand: Operand, op: Op, values: readonly Primiti
 type Test = (v: Fragment, x: Fragment, value?: Primitive) => Fragment;
 type Ctx = { b: Build; operand: Operand; side: Side; values: readonly Primitive[] };
 
+/** Every part, as one test. */
+const all = (parts: readonly Fragment[]): Fragment =>
+	parts.length === 1 ? (parts[0] ?? sql`TRUE`) : sql`(${join(parts, sql` AND `)})`;
+
+/**
+ * A bound on a number column as stored, for an integer literal `v` below 2^53 in size. Its
+ * cast to a double rounds to nearest and keeps order, and `v - 1` and `v + 1` are doubles,
+ * so the double test implies the column is above `v - 1` when it holds it is at least `v`
+ * (`over`), and below `v + 1` when it holds it is at most `v` (`under`). Beside the double
+ * test the bound changes no answer, whatever the column's type (integer, numeric or float); and
+ * against a bigint, an index on the column answers it, where the cast hides the column.
+ */
+function bound(c: Ctx, value: Primitive | undefined, side: "over" | "under"): Fragment[] {
+	const column = c.operand.stored;
+	if (column === undefined || typeof value !== "number") return [];
+	const edge = side === "over" ? value - 1 : value + 1;
+	if (!Number.isSafeInteger(value) || !Number.isSafeInteger(edge)) return [];
+	const literal = c.b.dialect.cast(sql`${edge}`, "bigint");
+	return [side === "over" ? sql`${column} > ${literal}` : sql`${column} < ${literal}`];
+}
+
 function eq(c: Ctx, x: Fragment, y: Fragment, value?: Primitive): Fragment {
-	if (c.operand.type !== "string") return sql`${x} = ${y}`;
+	if (c.operand.type !== "string") {
+		const near = [...bound(c, value, "over"), ...bound(c, value, "under")];
+		return all([...near, sql`${x} = ${y}`]);
+	}
 	if (!c.side.plain) {
 		const part = sql`${c.b.dialect.binary(x)} = ${y}`;
 		if (value === undefined) return part;
@@ -84,20 +120,25 @@ const isEq =
 		eq(c, x, y, value);
 const isLt =
 	(c: Ctx): Test =>
-	(x, y) =>
-		lt(c, x, y);
+	(x, y, value) =>
+		all([...bound(c, value, "under"), lt(c, x, y)]);
 const isGt =
 	(c: Ctx): Test =>
-	(x, y) =>
-		lt(c, y, x);
+	(x, y, value) =>
+		all([...bound(c, value, "over"), lt(c, y, x)]);
+/** Text orders by code point, so it is less or equal by code point; any other type, plainly. */
 const atLeast =
 	(c: Ctx): Test =>
-	(x, y) =>
-		sql`(${isGt(c)(x, y)} OR ${isEq(c)(x, y)})`;
+	(x, y, value) =>
+		c.operand.type === "string"
+			? sql`(${lt(c, y, x)} OR ${eq(c, x, y)})`
+			: all([...bound(c, value, "over"), sql`${x} >= ${y}`]);
 const atMost =
 	(c: Ctx): Test =>
-	(x, y) =>
-		sql`(${isLt(c)(x, y)} OR ${isEq(c)(x, y)})`;
+	(x, y, value) =>
+		c.operand.type === "string"
+			? sql`(${lt(c, x, y)} OR ${eq(c, x, y)})`
+			: all([...bound(c, value, "under"), sql`${x} <= ${y}`]);
 /** A substring test, by code point whatever the column's collation; no index answers one. */
 const onText =
 	(c: Ctx, test: Test): Test =>

@@ -84,6 +84,19 @@ function monthsBack(date: Fragment, grain: "quarter" | "year", calendar: Calenda
 	return grain === "year" ? since : sql`(${since} % 3)`;
 }
 
+/** Days past every date Postgres holds (4713 BC is day -2,440,588), so `/` rounds down. */
+const SHIFT = 7_000_000;
+
+/**
+ * The epoch day of the week a day falls in, reading the day once: 1970-01-01 is a Thursday
+ * (ISO day 4), so a day is `(d + 4 - weekStart) mod 7` days past its week's first, and that
+ * first is `7 * floor((d + k) / 7) - k`, with `k` that offset taken in 0..6.
+ */
+function weekDay(epochDay: Fragment, weekStart: number): Fragment {
+	const k = keyword(String(((((4 - weekStart) % 7) + 7) % 7) + SHIFT));
+	return sql`(7 * ((CAST(${epochDay} AS bigint) + ${k}) / 7) - ${k})`;
+}
+
 const DATE_PARTS: Record<DatePart, string> = {
 	year: "year",
 	quarter: "quarter",
@@ -129,9 +142,7 @@ export const postgres: Dialect = {
 	bucketDay: (epochDay, grain: Exclude<Grain, "hour">, calendar) => {
 		const date = sql`(${EPOCH_DATE} + CAST(${epochDay} AS int))`;
 		if (grain === "day") return epochDay;
-		if (grain === "week") {
-			return sql`(${epochDay} - ((extract(isodow FROM ${date})::int - ${calendar.weekStart}::int + 7) % 7))`;
-		}
+		if (grain === "week") return weekDay(epochDay, calendar.weekStart);
 		const first = sql`date_trunc('month', ${date})`;
 		if (grain === "month") return sql`(CAST(${first} AS date) - ${EPOCH_DATE})`;
 		const back = monthsBack(date, grain, calendar);
