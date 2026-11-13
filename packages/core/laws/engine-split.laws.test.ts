@@ -7,23 +7,21 @@ import { EngineError, type Reader, readQuery, sqlReader } from "../src/engine/in
 import { evaluate, OracleError, type OracleInput } from "../src/oracle/index";
 import { deriveModel } from "../test/fixtures/derive-model";
 import { calendar, locks, principal, query } from "./engine-queries";
-import { splitting } from "./split-queries";
+import { counting, splitQueries } from "./split-queries";
 
 /**
  * A segmented query whose dimension keeps Other reads its kept rows and Other's in one
- * statement per level (`engine/sql-split.ts`). These draw queries that always split (two
- * dimensions, the first cut with Other, no limit of the query's own): the answer equals the
- * oracle's, and under a row cap, which the oracle has none of, the answer of the reads made
- * apart. `engine-ci.laws` draws them on text that differs by case.
+ * statement per level (`engine/sql-split.ts`), in the period asked and in its comparison
+ * period. These draw queries that always split (two or three dimensions, any one of them cut
+ * with Other, no limit of the query's own): the answer equals the oracle's, and under a row
+ * cap, which the oracle has none of, the answer of the reads made apart. `engine-ci.laws`
+ * draws them on text that differs by case.
  */
 const NOW = new Date(Date.UTC(2026, 10, 11));
 
-const split = query.map((q) => splitting(q)).filter((q) => q !== undefined);
+const split = splitQueries(query);
 /** Wider cuts and small caps, so the kept rows can crowd Other's out of the rows read. */
-const capped = fc
-	.tuple(query, fc.integer({ min: 1, max: 3 }))
-	.map(([q, limit]) => splitting(q, limit))
-	.filter((q) => q !== undefined);
+const capped = splitQueries(query, 3);
 
 function rounded(value: unknown): unknown {
 	if (typeof value === "number" && !Number.isInteger(value)) return Number(value.toPrecision(9));
@@ -53,8 +51,8 @@ async function engine(input: OracleInput & { maxRows?: number }, reader: Reader)
 }
 
 /** The SQL reader without the split: every query's levels read apart. */
-const apart = (db: PGlite): Reader => {
-	const reader = sqlReader(session(db));
+const apart = (db: PGlite, s = session(db)): Reader => {
+	const reader = sqlReader(s);
 	return { open: (input, plan) => reader.open(input, plan) };
 };
 
@@ -71,6 +69,27 @@ describe("a split read of the kept rows and Other's", () => {
 				const input = { model: deriveModel, data: DERIVE_ROWS, query: q, principal: p };
 				const full = { ...input, locks: l, now: NOW, calendar: c };
 				expect(await engine(full, sqlReader(session(db)))).toEqual(rounded(oracle(full)));
+			}),
+			{ numRuns: 200 },
+		);
+	}, 60_000);
+
+	it("serves Other's levels from the kept query's statements, in either period", async () => {
+		await fc.assert(
+			fc.asyncProperty(split, principal, calendar, async (q, p, c) => {
+				const input = { model: deriveModel, data: DERIVE_ROWS, query: q, principal: p };
+				const full = { ...input, now: NOW, calendar: c };
+				const together = counting(db);
+				const separate = counting(db);
+				const answer = await engine(full, sqlReader(together.session));
+				await engine(full, apart(db, separate.session));
+				// Each statement of the kept rows reads Other's too: with Other's rows, fewer run. A
+				// formula of the earlier period reads its groups by key, and read apart, the narrowed
+				// earlier period can be that same statement again, which runs once.
+				const folded = answer !== null && typeof answer === "object" && "segmentOther" in answer;
+				const previous = JSON.stringify(q.calc ?? []).includes('"of":"previous"');
+				const fewer = folded && !previous ? 1 : 0;
+				expect(together.count() + fewer).toBeLessThanOrEqual(separate.count());
 			}),
 			{ numRuns: 200 },
 		);

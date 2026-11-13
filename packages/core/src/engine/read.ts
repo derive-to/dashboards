@@ -17,18 +17,26 @@ export async function read(
 	return (await pass.session.run(b.dialect.compile(sql`${withClause(b)}${body}`))).rows;
 }
 
+/**
+ * Runs a statement whose rows end with a NaN count when `counted` (a window over every group,
+ * before any LIMIT), and refuses when a decimal column the measures read holds NaN in any row.
+ */
+export async function readCounted(
+	pass: SqlBase,
+	body: Fragment,
+	counted: boolean,
+): Promise<readonly (readonly unknown[])[]> {
+	const rows = await read(pass, body);
+	if (counted) refuseNaN(rows[0]?.at(-1));
+	return rows;
+}
+
 /** How a level's measure columns become cells. */
 export const measureLayout = (p: Prepared): Layout["measures"] =>
 	p.measures.map((m) => ({ width: m.sql.length, decode: m.decode }));
 
-/**
- * Refuses when a decimal column the measures read holds NaN in any row the level aggregates,
- * whichever group it falls in: the count is a window over every group, before any LIMIT.
- */
-export { refuseNaN } from "./nan";
-
-function layoutOf(pass: SqlPass, level: Level): Layout {
-	const { p } = pass;
+/** How a level's row becomes cells, its statement written from `p`. */
+export function layoutOf(pass: SqlPass, p: Prepared, level: Level): Layout {
 	return {
 		...(pass.query.time?.grain === undefined ? {} : { grain: pass.query.time.grain }),
 		bucket: level.bucket && p.bucket !== undefined,
@@ -40,13 +48,12 @@ function layoutOf(pass: SqlPass, level: Level): Layout {
 
 /** One level's rows, decoded, and with `totals`, the measures over every group. */
 export async function readLevel(pass: SqlPass, level: Level): Promise<LevelRead> {
-	const rows = await read(pass, levelSql(pass.b, pass.p, level));
-	const layout = layoutOf(pass, level);
+	const nan = pass.p.nan === undefined ? 0 : 1;
+	const rows = await readCounted(pass, levelSql(pass.b, pass.p, level), nan > 0);
+	const layout = layoutOf(pass, pass.p, level);
 	const width = layout.measures.reduce((sum, m) => sum + m.width, 0);
 	// Each row ends [totals][NaN count]: the measures' columns over every group, then the count.
-	const nan = pass.p.nan === undefined ? 0 : 1;
 	const extra = (level.totals === true ? width : 0) + nan;
-	if (nan > 0) refuseNaN(rows[0]?.at(-1));
 	const decoded = rows.map((raw) => decodeRow(layout, raw.slice(0, raw.length - extra)));
 	const [first] = rows;
 	if (level.totals !== true || first === undefined) return { rows: decoded };

@@ -3,7 +3,7 @@ import { type Kept, limitedDimensions, rankQuery } from "../query/segments";
 import type { WireQuery } from "../query/types";
 import { readable } from "./context";
 import { prepareTwoStep } from "./prepare";
-import { read, refuseNaN } from "./read";
+import { readCounted } from "./read";
 import { primitive } from "./shape";
 import { type Fragment, keyword, sql } from "./sql";
 import type { SqlBase } from "./sql-pass";
@@ -35,8 +35,7 @@ function plans(query: WireQuery): Plan[] | undefined {
  * The query the ranks read: the limited dimensions and the measure each ranks by, in order,
  * over the whole range, with the query's filters.
  */
-function ranksQuery(query: WireQuery, ranks: readonly Plan[]): WireQuery {
-	const one = rankQuery(query, ranks[0]?.index ?? 0);
+function ranksQuery(one: WireQuery, query: WireQuery, ranks: readonly Plan[]): WireQuery {
 	const measures = ranks.flatMap((r) => {
 		const m = query.measures[r.measure];
 		return m === undefined ? [] : [m];
@@ -62,8 +61,8 @@ function counts(limit: number, cap: number | undefined) {
  * its own ranking, over the whole range, one more than its limit), with grouping sets: one read
  * of the fact for all of them, not one statement each. Undefined when one ranks by a calc or by
  * a measure the database cannot rank by (an average, ratio, distinct count or percentile), or
- * the query compares periods (each ranking would also read the earlier period's rows): then
- * each is ranked alone.
+ * a formula reads the earlier period (each ranking then reads its rows too, as `rankQuery`
+ * keeps the comparison): then each is ranked alone.
  */
 export async function keptBySets(
 	base: SqlBase,
@@ -71,16 +70,16 @@ export async function keptBySets(
 	span: Parameters<typeof prepareTwoStep>[2],
 ): Promise<{ kept: Kept; truncated: boolean } | undefined> {
 	const ranks = plans(query);
-	if (ranks === undefined || ranks.length < 2 || query.time?.compare !== undefined)
-		return undefined;
+	if (ranks === undefined || ranks.length < 2) return undefined;
+	const one = rankQuery(query, ranks[0]?.index ?? 0);
+	if (one.time?.compare !== undefined) return undefined;
 	if (!readable(base.b.plan, query.source))
 		return { kept: new Map(ranks.map((r) => [r.index, []])), truncated: false };
-	const shape = ranksQuery(query, ranks);
-	const p = prepareTwoStep(base.b, shape, span, rankQuery(query, ranks[0]?.index ?? 0));
+	const p = prepareTwoStep(base.b, ranksQuery(one, query, ranks), span, one);
 	const statement = p === undefined ? undefined : rankStatement(p, ranks, base.input.maxRows);
 	if (statement === undefined) return undefined;
-	const rows = await read(base, statement.body);
-	return keptOf(rows, ranks, statement.p.nan !== undefined, base.input.maxRows);
+	const rows = await readCounted(base, statement.body, statement.p.nan !== undefined);
+	return keptOf(rows, ranks, base.input.maxRows);
 }
 
 /** The ranking statement, when every dimension's ranking can be written in it. */
@@ -114,10 +113,8 @@ function setRanks(
 function keptOf(
 	rows: readonly (readonly unknown[])[],
 	ranks: readonly Plan[],
-	nan: boolean,
 	cap: number | undefined,
 ): { kept: Kept; truncated: boolean } {
-	if (nan) refuseNaN(rows[0]?.at(-1));
 	const n = ranks.length;
 	let truncated = false;
 	const kept = new Map(
