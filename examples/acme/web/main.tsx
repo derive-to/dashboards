@@ -9,10 +9,12 @@ import {
 import { RECHARTS_RENDERERS } from "@derive-dashboards/recharts";
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
+import type { acmeDashboards } from "../src/app.ts";
 
 type Person = { id: string; name: string; about: string; viewerId: string };
 
-const client = createDashboardsClient();
+/** Typed from Acme's server: `client.call` knows every endpoint's body and answer. */
+const client = createDashboardsClient<ReturnType<typeof acmeDashboards>>();
 
 function isSession(value: unknown): value is { person: string | null; people?: Person[] } {
 	return typeof value === "object" && value !== null && "person" in value;

@@ -26,6 +26,7 @@ function headOf(row: Row, spec: unknown): DashboardHead {
 		title: String(row["title"]),
 		...optional("description", row["description"]),
 		ownerId: String(row["owner_id"]),
+		ownerKind: row["owner_kind"] === "agent" ? "agent" : "user",
 		currentVersion: Number(row["current_version"]),
 		token: `${id}@${String(row["current_version"])}`,
 		doc: documentOf(spec, `dashboard "${id}"`),

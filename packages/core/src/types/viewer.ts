@@ -15,7 +15,12 @@ export type Viewer = {
 export type Verb = "view" | "edit" | "manage";
 
 export type Resource =
-	| { kind: "dashboard"; id: string }
+	| {
+			kind: "dashboard";
+			id: string;
+			/** Who made it, when it is stored; a built-in nobody has customized has none. */
+			owner?: { id: string; kind: "user" | "agent" };
+	  }
 	| { kind: "source"; id: string }
 	| { kind: "member"; id: string }
 	| { kind: "tenant" };

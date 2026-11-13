@@ -8,6 +8,7 @@ import {
 	type Principal,
 	principalTenant,
 	QueryReferenceError,
+	type Resource,
 	toWire,
 	type Viewer,
 } from "@derive-dashboards/core";
@@ -15,6 +16,7 @@ import { authorizeFree } from "./authorize";
 import { adapterFor } from "./dashboards";
 import type { Runtime } from "./execute";
 import { HttpError } from "./http";
+import { dashboardResource } from "./owner";
 import { dashboardRow } from "./store/rows";
 import { createStore } from "./store/writer";
 
@@ -91,7 +93,7 @@ function wireOf(query: Parameters<typeof toWire>[0]) {
 export async function checkCommands(
 	rt: Runtime,
 	viewer: Viewer,
-	dashboardId: string,
+	dashboard: Resource,
 	commands: readonly Command[],
 ) {
 	const queries = commands.flatMap((c) =>
@@ -104,10 +106,7 @@ export async function checkCommands(
 	// oxlint-disable-next-line no-await-in-loop -- one check per query, in order
 	for (const query of queries) await authorizeFree(rt.options, viewer, wireOf(query));
 	if (commands.some((c) => c.type === "lock.set" || c.type === "lock.remove")) {
-		const can = await rt.options.access.can(viewer, "manage", {
-			kind: "dashboard",
-			id: dashboardId,
-		});
+		const can = await rt.options.access.can(viewer, "manage", dashboard);
 		if (!can) throw new HttpError(403, "FORBIDDEN", "Changing a dashboard's lock needs manage.");
 	}
 }
@@ -119,7 +118,8 @@ export async function draftDoc(
 	user: User,
 	id: string,
 ): Promise<Draft> {
-	const can = await rt.options.access.can(user.viewer, "edit", { kind: "dashboard", id });
+	const resource = await dashboardResource(rt.options, request, user, id);
+	const can = await rt.options.access.can(user.viewer, "edit", resource);
 	if (!can) throw new HttpError(403, "FORBIDDEN", "Running a draft needs edit on its dashboard.");
 	const draft = await storeFor(rt, request).getDraft({
 		...editorOf(user),
@@ -178,7 +178,7 @@ export async function hasOpenDraft(rt: Runtime, request: Request, user: User, id
 export async function checkDocument(
 	rt: Runtime,
 	viewer: Viewer,
-	dashboardId: string,
+	dashboard: Resource,
 	docs: { restored: Doc; current: Doc | undefined },
 ) {
 	const { restored: doc, current } = docs;
@@ -186,10 +186,7 @@ export async function checkDocument(
 	// oxlint-disable-next-line no-await-in-loop -- one check per query, in order
 	for (const query of queries) await authorizeFree(rt.options, viewer, wireOf(query));
 	if (current !== undefined && lockChanged(current, doc)) {
-		const can = await rt.options.access.can(viewer, "manage", {
-			kind: "dashboard",
-			id: dashboardId,
-		});
+		const can = await rt.options.access.can(viewer, "manage", dashboard);
 		if (!can)
 			throw new HttpError(
 				403,

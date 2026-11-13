@@ -59,6 +59,7 @@ export type DashboardHead = {
 	title: string;
 	description?: string;
 	ownerId: string;
+	ownerKind: "user" | "agent";
 	currentVersion: number;
 	token: Token;
 	doc: Doc;

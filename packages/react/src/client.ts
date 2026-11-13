@@ -199,9 +199,7 @@ export function createDashboardsClient<S extends DashboardsServer = DashboardsSe
 	const typed = (path: string, body?: unknown, signal?: AbortSignal) =>
 		fetchJson(path, body, signal);
 	return {
-		// The answer is the server's, typed by TypedCall from the server's own endpoint.
-		// oxlint-disable-next-line typescript/no-unsafe-type-assertion
-		call: typed as TypedCall<S["$Infer"]["Endpoints"]>,
+		call: typed,
 		meta: () => fetchJson<MetaResponse>("/meta"),
 		dashboard: (id) => fetchJson<DashboardResponse>("/dashboards/get", { dashboardId: id }),
 		tiles: (body, signal) => tileLines(request, body, signal),

@@ -4,6 +4,7 @@ import { bodies, parseWith } from "../body";
 import { checkCommands, editorOf, rowId, storeFor, targetOf } from "../editing";
 import type { Runtime } from "../execute";
 import { HttpError } from "../http";
+import { dashboardResource } from "../owner";
 import { userOf } from "../request";
 import { editDashboard, editTenant } from "./access";
 
@@ -47,7 +48,8 @@ function applyEndpoint(rt: Runtime) {
 			const parsed = parseCommands(body.commands);
 			if (!parsed.ok)
 				throw new HttpError(400, "EDIT_REFUSED", "An edit is not well formed.", parsed.issues);
-			await checkCommands(rt, user.viewer, body.dashboardId, parsed.commands);
+			const resource = await dashboardResource(rt.options, request, user, body.dashboardId);
+			await checkCommands(rt, user.viewer, resource, parsed.commands);
 			return storeFor(rt, request).applyDraft({
 				...editorOf(user),
 				id: await rowId(rt, request, user, body.dashboardId),

@@ -24,7 +24,19 @@ export function adapterFor(options: DashOptions, request: Request): DashAdapter 
  * Every dashboard a tenant sees: its stored ones at their current versions, and each code-defined
  * one it has not customized, at version 0.
  */
-export async function listDashboards(options: DashOptions, request: Request, principal: Principal) {
+/** A dashboard in the list, with who made it when it is stored, for `can` to read. */
+type Listed = {
+	id: string;
+	title: string;
+	version: number;
+	owner?: { id: string; kind: "user" | "agent" };
+};
+
+export async function listDashboards(
+	options: DashOptions,
+	request: Request,
+	principal: Principal,
+): Promise<Listed[]> {
 	const adapter = adapterFor(options, request);
 	const stored =
 		adapter === undefined
@@ -47,6 +59,7 @@ export async function listDashboards(options: DashOptions, request: Request, pri
 			id: d.defaultOf === undefined ? d.id : `${DEFAULT}${d.defaultOf}`,
 			title: d.title,
 			version: d.currentVersion,
+			owner: { id: d.ownerId, kind: d.ownerKind },
 		})),
 		...defaults,
 	];

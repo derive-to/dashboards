@@ -1,15 +1,48 @@
+import type { DashboardResponse, PublishResponse } from "@derive-dashboards/core";
 import { useEffect, useRef } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import { useDashboards } from "./context";
 import { LIST_KEY } from "./DashboardList";
-import { useDraft } from "./draft";
+import { type DraftClosed, useDraft } from "./draft";
 
 /**
  * The dashboard as stored, and the viewer's draft of it once they start editing. The viewer's
  * own new dashboard has nothing published, so it opens straight into its draft. Publishing,
  * discarding or restoring refreshes the dashboard and the list.
  */
-export function useDashboard(id: string, onRemoved: (() => void) | undefined) {
+export type DashboardEvents = {
+	/** A draft was published: the new version, for the host to log or announce. */
+	onPublish?: ((published: PublishResponse) => void) | undefined;
+	/** A dashboard never published was discarded with its draft, so the host can open another. */
+	onRemoved?: (() => void) | undefined;
+};
+
+/** Starts the draft once, when `should` first holds: the viewer's own unpublished dashboard. */
+function useOpenOnce(should: boolean, start: () => Promise<boolean>) {
+	const opened = useRef(false);
+	useEffect(() => {
+		if (!should || opened.current) return;
+		opened.current = true;
+		void start();
+	}, [should, start]);
+}
+
+/** Tells the host how a draft closed. */
+function tell(events: DashboardEvents, closed: DraftClosed) {
+	if (closed.published !== undefined) events.onPublish?.(closed.published);
+	if (closed.removed) events.onRemoved?.();
+}
+
+/** The version shown, and what this viewer may do here, which `editable={false}` turns off. */
+function rights(data: DashboardResponse | undefined, editable: boolean) {
+	return {
+		version: data?.version ?? 0,
+		canEdit: editable && data?.can.edit === true,
+		waiting: editable && data?.hasDraft === true,
+	};
+}
+
+export function useDashboard(id: string, events: DashboardEvents, editable: boolean) {
 	const { client } = useDashboards();
 	const { mutate } = useSWRConfig();
 	const loaded = useSWR(["dd-dashboard", id], () => client.dashboard(id));
@@ -17,24 +50,15 @@ export function useDashboard(id: string, onRemoved: (() => void) | undefined) {
 		void loaded.mutate();
 		void mutate(LIST_KEY);
 	};
-	const edit = useDraft(id, ({ removed }) => {
+	const edit = useDraft(id, (closed) => {
 		refresh();
-		if (removed) onRemoved?.();
+		tell(events, closed);
 	});
-	const unpublished = loaded.data?.unpublished === true;
-	const opened = useRef(false);
-	const { start } = edit;
-	useEffect(() => {
-		if (!unpublished || opened.current) return;
-		opened.current = true;
-		void start();
-	}, [unpublished, start]);
+	useOpenOnce(editable && loaded.data?.unpublished === true, edit.start);
 	return {
 		error: loaded.error !== undefined,
 		doc: edit.draft?.doc ?? loaded.data?.document,
-		version: loaded.data?.version ?? 0,
-		canEdit: loaded.data?.can.edit === true,
-		waiting: loaded.data?.hasDraft === true,
+		...rights(loaded.data, editable),
 		edit,
 		refresh,
 	};

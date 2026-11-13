@@ -47,12 +47,32 @@ export function schemaStatements(dialect: StoreDialect): string[] {
 	return Object.entries(TABLES).flatMap(([name, def]) => createTable(dialect, name, def));
 }
 
-/** One statement per table that reads every column the schema has, and so fails on an older table. */
-export function schemaChecks(): { table: string; statement: string }[] {
-	return Object.entries(TABLES).map(([name, def]) => ({
-		table: name,
+/**
+ * How to bring one table up to the schema, column by column: a statement that reads each
+ * column, and for a nullable one the statement that adds it. A release only adds tables and
+ * nullable columns, so an older table is brought up without touching its rows; a required
+ * column it lacks has no `add` and is refused.
+ */
+export type TableCheck = {
+	table: string;
+	/** Reads every column at once: fails only when one is missing. */
+	statement: string;
+	columns: { name: string; read: string; add?: string }[];
+};
+
+/** Every table's check, for `createTables` to bring an older database up to this schema. */
+export function schemaChecks(dialect: StoreDialect): TableCheck[] {
+	return Object.entries(TABLES).map(([table, def]) => ({
+		table,
 		statement: `SELECT ${Object.keys(def.fields)
 			.map((f) => q(f))
-			.join(", ")} FROM ${q(name)} WHERE 1 = 0`,
+			.join(", ")} FROM ${q(table)} WHERE 1 = 0`,
+		columns: Object.entries(def.fields).map(([name, field]: [string, Field]) => ({
+			name,
+			read: `SELECT ${q(name)} FROM ${q(table)} WHERE 1 = 0`,
+			...(field.nullable === true
+				? { add: `ALTER TABLE ${q(table)} ADD COLUMN ${column(dialect, name, field)}` }
+				: {}),
+		})),
 	}));
 }

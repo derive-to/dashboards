@@ -3,6 +3,7 @@ import { bodies, parseWith } from "../body";
 import { checkDocument, editorOf, storedId, storeFor } from "../editing";
 import type { Runtime } from "../execute";
 import { HttpError } from "../http";
+import { dashboardResource } from "../owner";
 import { userOf } from "../request";
 import { editDashboard, viewDashboard } from "./access";
 
@@ -30,7 +31,8 @@ function restoreEndpoint(rt: Runtime) {
 			if (old === null)
 				throw new HttpError(404, "NOT_FOUND", `There is no version ${body.version} to restore.`);
 			const current = await store.get({ tenant: editor.tenant, idOrKey: id });
-			await checkDocument(rt, user.viewer, body.dashboardId, {
+			const resource = await dashboardResource(rt.options, request, user, body.dashboardId);
+			await checkDocument(rt, user.viewer, resource, {
 				restored: old.doc,
 				current: current?.doc,
 			});
@@ -62,10 +64,8 @@ export function versionEndpoints(rt: Runtime) {
 				const { tenant } = editorOf(user);
 				const versions = await storeFor(rt, request).versions({ tenant, id });
 				// Who published is the host's people: shown to those who may edit, not to every viewer.
-				const editor = await rt.options.access.can(user.viewer, "edit", {
-					kind: "dashboard",
-					id: body.dashboardId,
-				});
+				const resource = await dashboardResource(rt.options, request, user, body.dashboardId);
+				const editor = await rt.options.access.can(user.viewer, "edit", resource);
 				return { versions: editor ? versions : versions.map(({ author: _a, ...v }) => v) };
 			},
 		}),

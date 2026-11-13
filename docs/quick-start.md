@@ -151,13 +151,22 @@ Case-insensitive (`"ci"`) members need one function in the database: run
 import "@derive-dashboards/react/theme.css";
 import { createDashboardsClient, Dashboard, DashboardsProvider } from "@derive-dashboards/react";
 import { RECHARTS_RENDERERS } from "@derive-dashboards/recharts";
+import type { dashboards } from "./server"; // the type only: no server code in the bundle
 
-const client = createDashboardsClient(); // the handler at /api/dashboards
+const client = createDashboardsClient<typeof dashboards>(); // the handler at /api/dashboards
 
 <DashboardsProvider client={client} renderers={RECHARTS_RENDERERS} viewerKey={user.id}>
 	<Dashboard id="default:overview" />
 </DashboardsProvider>;
 ```
+
+`createDashboardsClient<typeof dashboards>()` is typed from your server, the way better-auth's
+client is typed from `auth`: `client.call("/dashboards/get", { dashboardId })` takes each
+endpoint's body and gives its answer, your plugins' endpoints included, and a wrong path or
+body does not compile. Import the server's type only (`import type`), never its code.
+
+`<Dashboard>` takes `editable={false}` to show a dashboard read-only whatever the viewer may
+do, and `onPublish` to hear each publish (to log it or say so).
 
 `viewerKey` is whoever is signed in: answers are cached per provider, and a new key starts an
 empty cache, so one person never sees another's numbers after a switch.

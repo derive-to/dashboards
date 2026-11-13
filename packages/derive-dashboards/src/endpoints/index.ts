@@ -3,12 +3,13 @@ import { dashboardEndpoints } from "./dashboards";
 import { draftEndpoints } from "./drafts";
 import { metaEndpoints } from "./meta";
 import { queryEndpoints } from "./query";
+import { readEndpoints } from "./read";
 import { versionEndpoints } from "./versions";
 
 /** The endpoints every install has, by name. Each declares who may call it. */
 export function coreEndpoints(rt: Runtime) {
 	const meta = metaEndpoints(rt);
-	const dashboards = dashboardEndpoints(rt);
+	const dashboards = { ...readEndpoints(rt), ...dashboardEndpoints(rt) };
 	const drafts = draftEndpoints(rt);
 	const query = queryEndpoints(rt);
 	const history = versionEndpoints(rt);

@@ -38,27 +38,27 @@ itself as well.
 
 ## Making the tables
 
-There is one schema and no migration history: before the first release the tables can still
-change, and a change means making them again on a fresh database.
-
-> **Before the first release, upgrading can mean dropping the `dd_` tables, and with them every
-> saved dashboard, version and draft.** Do not keep dashboards you need in a pre-release.
-> Built-in dashboards defined in code are not stored, so they come back as they were. Put them in your own
-schema, as better-auth's go. Generate them for your tool and commit the file:
+There is one schema and no migration history. A release only ever adds tables and nullable
+columns, so an older database comes up to date without touching its rows. Put the tables in
+your own schema, as better-auth's go: generate them for your tool, commit the file, and
+regenerate after upgrading so your tool adds what is new.
 
 ```sh
 derive-dashboards generate --orm drizzle --out src/db/dashboards.schema.ts   # drizzle-kit
 derive-dashboards generate --orm sql --dialect postgres --out db/dashboards.sql
 ```
 
-Or let the library make them, in one transaction, skipping any that are there:
+Or let the library do it, on every start, from every instance:
 
 ```ts
 import { createTables } from "derive-dashboards";
-await createTables(database); // safe to run from every instance
+await createTables(database);
 ```
 
-`createTables` then reads every column of each table: tables an older version made are refused by name (`SchemaMismatchError`), since there are no migrations to bring them up; drop the `dd_` tables and run it again. From the first release on, a release will only add tables and nullable columns.
+`createTables` makes the tables that are missing, adds to an older table the nullable columns
+a newer release added, then any keys and indexes it lacks. A table that lacks a required
+column (only an early pre-release made those) is refused by name (`SchemaMismatchError`):
+it cannot be added to rows already there.
 
 ## Reading
 

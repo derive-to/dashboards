@@ -154,7 +154,7 @@ no default. The library asks each verb on its own, so answer them nested: whoeve
 
 | Resource | `view` | `edit` | `manage` |
 | --- | --- | --- | --- |
-| `{ kind: "dashboard", id }` | See it, run its tiles, see its history | Open a draft, change it, publish or discard it, run tiles against the draft; restore an old version | Change its lock |
+| `{ kind: "dashboard", id, owner? }` | See it, run its tiles, see its history | Open a draft, change it, publish or discard it, run tiles against the draft; restore an old version | Change its lock |
 | `{ kind: "tenant" }` | | Create a new dashboard | |
 | `{ kind: "source", id }` | Read the source in a free query (the builder, an agent) | | |
 | `{ kind: "member", id }` | Read that field in a free query or a new widget | | |
@@ -162,6 +162,10 @@ no default. The library asks each verb on its own, so answer them nested: whoeve
 A dashboard's own tiles run under `view` on the dashboard; a widget someone adds or changes
 needs `view` on every source and field each of its queries reads, so nobody builds a widget
 over data they cannot see. Row policies still apply to every answer.
+
+A stored dashboard comes with its `owner` (`{ id, kind }`, who made it), so a rule such as
+"people edit what they made" reads it directly: `resource.owner?.id === viewer.id`. A built-in
+nobody has customized has no owner.
 
 A typical `can`: everyone signed in views; editors edit; admins manage.
 

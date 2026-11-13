@@ -6,8 +6,8 @@ import {
 	type ValuesResponse,
 } from "@derive-dashboards/core";
 import { bodies, parseWith } from "../body";
-import { listDashboards, loadDashboard } from "../dashboards";
-import { draftDoc, hasOpenDraft, ownUnpublished, unpublishedFor } from "../editing";
+import { loadDashboard } from "../dashboards";
+import { draftDoc } from "../editing";
 import { executeRecords, type Runtime } from "../execute";
 import { HttpError } from "../http";
 import { nowOf, userOf } from "../request";
@@ -74,74 +74,6 @@ function controlValues(
 	return memberValues(x, { ...a, member: control.member });
 }
 
-/** A dashboard as its viewer sees it, or the caller's own unpublished one from their draft. */
-async function loadOrDraft(
-	rt: Runtime,
-	request: Request,
-	user: ReturnType<typeof userOf>,
-	id: string,
-) {
-	try {
-		return await loadDashboard(rt.options, request, user, { id });
-	} catch (error) {
-		if (!(error instanceof HttpError) || error.code !== "NOT_FOUND") throw error;
-		const draft = await unpublishedFor(rt, request, user, id);
-		if (draft === null) throw error;
-		return { id, version: 0, document: draft.doc, unpublished: true as const };
-	}
-}
-
-/** Listing and reading dashboards. */
-function readEndpoints(rt: Runtime) {
-	const { options } = rt;
-	return {
-		listDashboards: createDashEndpoint("/dashboards/list", {
-			method: "GET",
-			access: { kind: "signed_in" },
-			parse: (input) => parseWith(bodies.list, input),
-			handler: async ({ principal, request }) => {
-				const user = userOf(principal);
-				const { viewer } = user;
-				const all = await listDashboards(options, request, user);
-				const allowed = await Promise.all(
-					all.map((d) =>
-						Promise.resolve(options.access.can(viewer, "view", { kind: "dashboard", id: d.id })),
-					),
-				);
-				const own = await ownUnpublished(rt, request, user);
-				const create =
-					options.database !== undefined &&
-					(await options.access.can(viewer, "edit", { kind: "tenant" }));
-				return {
-					dashboards: [...all.filter((_d, i) => allowed[i] === true), ...own],
-					can: { create },
-				};
-			},
-		}),
-		getDashboard: createDashEndpoint("/dashboards/get", {
-			method: "POST",
-			access: viewDashboard,
-			parse: (input) => parseWith(bodies.dashboard, input),
-			handler: async ({ body, principal, request }) => {
-				const user = userOf(principal);
-				const loaded = await loadOrDraft(rt, request, user, body.dashboardId);
-				const resource = { kind: "dashboard" as const, id: body.dashboardId };
-				const [edit, manage] = await Promise.all([
-					options.access.can(user.viewer, "edit", resource),
-					options.access.can(user.viewer, "manage", resource),
-				]);
-				const canEdit = edit && options.database !== undefined;
-				const waiting = canEdit && (await hasOpenDraft(rt, request, user, body.dashboardId));
-				return {
-					...loaded,
-					can: { edit: canEdit, manage },
-					...(waiting ? { hasDraft: true as const } : {}),
-				};
-			},
-		}),
-	};
-}
-
 /** Running a dashboard's tiles, records and control values by reference. */
 function runEndpoints(rt: Runtime) {
 	return {
@@ -181,5 +113,5 @@ function runEndpoints(rt: Runtime) {
 
 /** Dashboards by reference: listed, read, and their tiles, records and control values run. */
 export function dashboardEndpoints(rt: Runtime) {
-	return { ...readEndpoints(rt), ...runEndpoints(rt) };
+	return runEndpoints(rt);
 }

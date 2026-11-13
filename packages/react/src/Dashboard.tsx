@@ -6,7 +6,7 @@ import { FilterBar } from "./FilterBar";
 import { Grid, type GridProps } from "./Grid";
 import { Header } from "./Header";
 import { ScopeContext } from "./scope";
-import { useDashboard } from "./useDashboard";
+import { type DashboardEvents, useDashboard } from "./useDashboard";
 import { useTiles } from "./useTiles";
 
 function Tabs({
@@ -100,16 +100,24 @@ function Board(props: BoardProps) {
  * tiles' answers, never the dashboard. Those who may edit it get Edit: changes go to their own
  * draft, which only they see, until they publish it; tiles move and resize by their grip and
  * corner. Adding or editing a widget opens the widget builder in the dashboard's place.
- * History lists the published versions. `onRemoved` runs when its maker discards a dashboard
- * that was never published, so the host can open another.
+ * History lists the published versions. `editable={false}` shows it read-only; `onPublish`
+ * hears each publish; `onRemoved` runs when its maker discards a dashboard that was never
+ * published, so the host can open another.
  */
-export function Dashboard({ id, onRemoved }: { id: string; onRemoved?: () => void }) {
+export type DashboardProps = {
+	id: string;
+	/** False shows it read-only, whatever the viewer may do: no Edit, no Restore. */
+	editable?: boolean;
+} & DashboardEvents;
+
+export function Dashboard({ id, editable = true, ...events }: DashboardProps) {
 	const { messages } = useDashboards();
 	const [picks, setPicks] = useState<Picks>({});
 	const [tabId, setTabId] = useState<string>();
 	const [building, setBuilding] = useState<{ widgetId?: string }>();
 	const [fresh, setFresh] = useState<string>();
-	const { error, doc, version, canEdit, waiting, edit, refresh } = useDashboard(id, onRemoved);
+	const loaded = useDashboard(id, events, editable);
+	const { error, doc, edit } = loaded;
 	const tab = doc?.tabs.find((t) => t.id === tabId) ?? doc?.tabs[0];
 	const { results, pending } = useTiles(id, tab, picks, edit.draft?.revision);
 	if (error)
@@ -135,19 +143,15 @@ export function Dashboard({ id, onRemoved }: { id: string; onRemoved?: () => voi
 		);
 	return (
 		<Board
+			{...loaded}
 			fresh={fresh}
 			id={id}
-			version={version}
 			doc={doc}
 			tab={tab}
-			canEdit={canEdit}
-			waiting={waiting}
-			edit={edit}
 			picks={picks}
 			setPicks={setPicks}
 			setTabId={setTabId}
 			setBuilding={setBuilding}
-			refresh={refresh}
 			results={results}
 			pending={pending}
 		/>

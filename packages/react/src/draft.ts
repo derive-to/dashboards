@@ -1,4 +1,4 @@
-import type { CommandBody, DraftResponse } from "@derive-dashboards/core";
+import type { CommandBody, DraftResponse, PublishResponse } from "@derive-dashboards/core";
 import { useState } from "react";
 import { DashboardsError } from "./client";
 import { useDashboards } from "./context";
@@ -72,13 +72,18 @@ function useRemoval(
  * against the draft's revision; if the draft moved on, it is reloaded and the edit is
  * reported, never silently applied to a different draft. Removing a widget can be undone.
  */
-export function useDraft(dashboardId: string, onClosed: (closed: { removed: boolean }) => void) {
+/** How a draft closed: published (with the new version), or discarded (and whether the dashboard went with it). */
+export type DraftClosed =
+	| { published: PublishResponse; removed: false }
+	| { published?: undefined; removed: boolean };
+
+export function useDraft(dashboardId: string, onClosed: (closed: DraftClosed) => void) {
 	const { client } = useDashboards();
 	const [draft, setDraft] = useState<DraftResponse>();
 	const { busy, error, run } = useRun(dashboardId, setDraft);
-	const close = (removed: boolean) => {
+	const close = (closed: DraftClosed) => {
 		setDraft(undefined);
-		onClosed({ removed });
+		onClosed(closed);
 	};
 	const apply = (bodies: readonly CommandBody[]) =>
 		run(async () => {
@@ -105,12 +110,12 @@ export function useDraft(dashboardId: string, onClosed: (closed: { removed: bool
 		publish: () =>
 			run(async () => {
 				if (draft === undefined) return;
-				await client.publishDraft({
+				const published = await client.publishDraft({
 					dashboardId,
 					expectedRevision: draft.revision,
 					requestId: `${draft.authorId}:${String(draft.generation)}:${String(draft.revision)}`,
 				});
-				close(false);
+				close({ published, removed: false });
 			}),
 		discard: () =>
 			run(async () => {
@@ -119,7 +124,7 @@ export function useDraft(dashboardId: string, onClosed: (closed: { removed: bool
 					dashboardId,
 					expectedRevision: draft.revision,
 				});
-				close(removed);
+				close({ removed });
 			}),
 	};
 }

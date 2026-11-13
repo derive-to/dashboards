@@ -40,10 +40,7 @@ export type CoreApi = {
 };
 
 /** Every endpoint each plugin in the tuple adds. */
-export type PluginEndpointList<P> = P extends readonly [
-	infer Head extends DashPlugin,
-	...infer Rest,
-]
+type PluginEndpointList<P> = P extends readonly [infer Head extends DashPlugin, ...infer Rest]
 	? NonNullable<Head["endpoints"]>[keyof NonNullable<Head["endpoints"]>] | PluginEndpointList<Rest>
 	: never;
 

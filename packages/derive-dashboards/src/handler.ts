@@ -11,6 +11,7 @@ import { addRoute, createRouter, findRoute } from "rou3";
 import { coreEndpoints } from "./endpoints/index";
 import type { Runtime } from "./execute";
 import { errorResponse, HttpError, json, ndjson } from "./http";
+import { dashboardResource } from "./owner";
 
 /** Engine refusals the caller can fix are 400s; a plan that fails its own check is a 500. */
 function engineStatus(error: EngineError): number {
@@ -26,17 +27,18 @@ async function principalOf(options: DashOptions, request: Request): Promise<Prin
 async function authorize(
 	options: DashOptions,
 	endpoint: DashEndpoint,
-	ctx: { body: unknown; principal: Principal | null },
+	ctx: { body: unknown; principal: Principal | null; request: Request },
 ) {
 	const { access } = endpoint;
 	if (access.kind === "public") return;
 	if (ctx.principal?.channel !== "user") throw new HttpError(401, "UNAUTHORIZED", "Sign in first.");
 	if (access.kind === "signed_in") return;
-	const allowed = await options.access.can(
-		ctx.principal.viewer,
-		access.verb,
-		access.resource(ctx.body),
-	);
+	const named = access.resource(ctx.body);
+	const resource =
+		named.kind === "dashboard"
+			? await dashboardResource(options, ctx.request, ctx.principal, named.id)
+			: named;
+	const allowed = await options.access.can(ctx.principal.viewer, access.verb, resource);
 	if (!allowed) throw new HttpError(403, "FORBIDDEN", BASE_ERROR_CODES.FORBIDDEN.message);
 }
 
@@ -80,7 +82,7 @@ async function dispatch(
 	checkOrigin(rt.options, endpoint, request);
 	const principal = await principalOf(rt.options, request);
 	const raw = await readBody(request);
-	await authorize(rt.options, endpoint, { body: raw, principal });
+	await authorize(rt.options, endpoint, { body: raw, principal, request });
 	const body = endpoint.parse(raw);
 	const ctx = { body, principal, request };
 	await runHooks(hooks.before, endpoint.path, ctx);

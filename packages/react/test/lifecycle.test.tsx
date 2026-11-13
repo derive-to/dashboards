@@ -106,4 +106,36 @@ describe("a dashboard's life", () => {
 		fireEvent.click(screen.getAllByRole("button", { name: "Restore" }).at(-1) as HTMLElement);
 		await expect.poll(() => restored).toMatchObject([{ dashboardId: "d1", version: 1 }]);
 	});
+
+	it("shows no Edit when the host says it is not editable, and tells the host about a publish", async () => {
+		const published: unknown[] = [];
+		const client: DashboardsClient = {
+			...fakeClient([]),
+			dashboard: (id) =>
+				Promise.resolve({ id, version: 1, document: doc, can: { edit: true, manage: false } }),
+			startDraft: (id) => Promise.resolve({ ...draftOf(id), revision: 1 }),
+			publishDraft: () => Promise.resolve({ dashboardId: "d1", version: 2 }),
+		};
+		const { unmount } = render(
+			<DashboardsProvider client={client} locale="en-US">
+				<Dashboard id="d1" editable={false} />
+			</DashboardsProvider>,
+		);
+		expect(await screen.findByText("Acme overview")).toBeTruthy();
+		expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+		unmount();
+		render(
+			<DashboardsProvider client={client} locale="en-US">
+				<Dashboard
+					id="d1"
+					onPublish={(p) => {
+						published.push(p);
+					}}
+				/>
+			</DashboardsProvider>,
+		);
+		fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+		fireEvent.click(await screen.findByRole("button", { name: "Publish" }));
+		await expect.poll(() => published).toEqual([{ dashboardId: "d1", version: 2 }]);
+	});
 });

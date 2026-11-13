@@ -10,9 +10,9 @@ export {
 	type TypedCall,
 } from "./client";
 export { DashboardsProvider, type DashboardsProviderProps, useDashboards } from "./context";
-export { Dashboard } from "./Dashboard";
+export { Dashboard, type DashboardProps } from "./Dashboard";
 export { DashboardList } from "./DashboardList";
-export { type DraftEditor, useDraft } from "./draft";
+export { type DraftClosed, type DraftEditor, useDraft } from "./draft";
 export { FilterBar } from "./FilterBar";
 export { formatBucket, formatCell, formatInstant, formatTick, plotValue } from "./format";
 export { type CellFormat, ENGLISH, type Messages } from "./messages";
