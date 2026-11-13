@@ -387,6 +387,13 @@ integer literal (below 2^53) the filter also bounds the column as stored against
 every such type, so the answer is unchanged, and a plain index on the column answers it. The
 column must hold a number type; a number dimension over text is refused by the database.
 
+Each test an index answers that is not exact by itself (the tenant column in its own type, text
+under the column's collation, a number's bounds) is followed by the exact test as a recheck,
+`(nullif(test, FALSE) IS NOT NULL)`: true exactly where the test is, and estimated by the planner
+to keep 99.5% of rows, so the estimate is the indexed test's alone and not its square. Written
+plainly, both were counted: a tenant of 11,111 rows in 100,000 was estimated at 1,196, `n = 7`
+at 1 row of 222; with the recheck, 10,965 and 223.
+
 Records ordered by a `timestamptz` or `date` column are ordered by the column itself (an
 instant's order); text, epoch and wall-clock storage order by the instant they are read as. A
 page is `ORDER BY column DESC NULLS LAST, key ASC` (or `ASC NULLS LAST`), and Postgres serves
@@ -400,7 +407,23 @@ when every measure merges over groups (counts, sums, averages, min, max and rati
 the statement groups by raw value first and folds and merges in an outer step, reading the
 fact once; a distinct count or a percentile joins the folds of the distinct values instead. A
 query that returns its total or reads it (a share), with no grain, reads the total beside the
-groups, as windows over them, in the same statement.
+groups, as windows over them, in the same statement; so does a query with a limit and Other
+whose measures all add up (counts and exact sums), whose Other is that total less the kept
+groups: a top 5 + Other bar is one statement.
+
+A time series with dimensions reads its groups with its rows by bucket, in one statement, when
+every measure merges over groups: each row also carries its group's measures over every bucket
+(windows partitioned by the keys), and the groups are ranked by `dense_rank()` over those, so
+with a limit only the rows of the kept groups (and one more) leave the database. A weekly top 3
++ Other is two statements, the series and Other's rows by bucket; a per-dimension top N + Other
+is two, the ranking and the kept rows and Other's together. With a distinct count or a
+percentile the groups are read in a statement of their own first. The row's instant, computed
+once in a lateral subquery, is joined only to the levels that read the bucket when the range
+compares the column itself (`timestamptz`, `date`).
+
+A custom source has no windows, so Other of a limit without a grain, when every measure adds up,
+is the total less the kept groups, the total asked at the same time as the groups: an exact sum
+then also asks the count of its values, so Other of only null values is null, not zero.
 
 With a limit, groups ordered by a count, sum, min or max (or a dimension) are ranked in the
 database, so only the kept groups leave it. An avg, ratio, percentile or calc ranks from its

@@ -26,7 +26,9 @@ export function queryOf(ask: Asking, query: WireQuery, span: Span | undefined): 
 	const dims = (query.dimensions ?? []).map((d) =>
 		fieldOf(at.model, (s) => seen(at, s), query.source, d.member),
 	);
-	const measures = planMeasures(at, query);
+	// Other of a limit without a grain is the total less the kept groups, when it can be.
+	const counted = query.other === true && query.limit !== undefined && grain === undefined;
+	const measures = planMeasures(at, query, counted);
 	const bucket =
 		time === undefined || grain === undefined || span === undefined
 			? {}

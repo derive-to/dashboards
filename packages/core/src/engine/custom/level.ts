@@ -1,9 +1,9 @@
 import { fold } from "../../value/casefold";
 import { refuseNaN } from "../nan";
-import type { Level, LevelRead } from "../reader";
+import type { Level, LevelRead, Reads } from "../reader";
 import type { Decoded } from "../shape";
 import { type Asking, checked } from "./ask";
-import { decodedFrom, intOf, plainOf } from "./cells";
+import { decodedFrom, intOf, keptCells, plainOf } from "./cells";
 import { emptyCell, type Planned } from "./measures";
 import type { Query } from "./query";
 import type { GroupedRead, HostCell, ReadFilter, ReadMeasure, ReadOrder } from "./request";
@@ -24,7 +24,30 @@ function decodeRow(q: Query, shape: Shape, row: readonly HostCell[]): Decoded {
 		const start = starts[i] ?? 0;
 		return m.decode(row.slice(start, start + m.aggregates.length));
 	});
-	return { bucket: shape.bucket ? plainOf(row[0]) : null, key, shown, cells, raw: [] };
+	const raw = row.slice(at + shape.keys);
+	return { bucket: shape.bucket ? plainOf(row[0]) : null, key, shown, cells, raw };
+}
+
+/**
+ * Other as the total less the kept groups, measure by measure from their aggregate cells,
+ * when every measure can be subtracted (`Planned.less`); else undefined.
+ */
+export function lessKept(q: Query): Reads["lessKept"] {
+	const less = q.measures.map((m) => m.less);
+	if (!less.every((l) => l !== undefined)) return undefined;
+	const starts = startsOf(q.measures);
+	// A custom level's `raw` is the host's cells of its measures (`decodeRow` above).
+	const of = (raw: readonly unknown[], i: number) =>
+		keptCells(raw, starts[i] ?? 0, q.measures[i]?.aggregates.length ?? 0);
+	return (total, kept) => ({
+		...total,
+		cells: less.map((l, i) =>
+			l(
+				of(total.raw, i),
+				kept.map((k) => of(k, i)),
+			),
+		),
+	});
 }
 
 /** The order a level ranks by, each measure at its one aggregate. */

@@ -4,7 +4,7 @@ import { exprLinearTerms } from "../../model/validate/expr";
 import type { Cell, WireQuery } from "../../query/types";
 import { cellOf, divide, exactNum, numOf } from "../../result/number";
 import { bound, queryMeasures } from "../measure";
-import { exactOf, floatOf, intOf } from "./cells";
+import { countLess, exactOf, floatOf, intOf, type Less, sumLess } from "./cells";
 import { exprOf } from "./fields";
 import type { HostCell, ReadFilter, ReadMeasure, ReadOperand } from "./request";
 import { type Binding, boundFilter } from "./seen";
@@ -15,12 +15,15 @@ type WireFilter = NonNullable<WireQuery["filters"]>;
 export type Planned = {
 	aggregates: ReadMeasure[];
 	decode: (cells: readonly HostCell[]) => Cell;
-	/** Whether the store can rank by it: it is one aggregate, the measure itself. */
+	/** Whether the store can rank by it: its first aggregate is the measure itself. */
 	ranks: boolean;
+	/** Its cell over the rows some groups leave out, from its cells over all and theirs. */
+	less?: Less;
 };
 
 type OfMeasure = Extract<MeasureDef, { of: unknown }>;
-type Ctx = { at: Binding; source: string; line: WireFilter | undefined };
+/** `counted`: an exact sum also counts its values, so it can be subtracted (`sumLess`). */
+type Ctx = { at: Binding; source: string; line: WireFilter | undefined; counted: boolean };
 
 /** What a measure aggregates: an exact number's linear terms, else its column or expression. */
 function operandOf(ctx: Ctx, def: OfMeasure, numeric: Numeric): ReadOperand {
@@ -85,7 +88,13 @@ function ofPlan(ctx: Ctx, def: Exclude<OfMeasure, { kind: "ratio" }>): Planned {
 		return { aggregates, decode: average(numeric), ranks: false };
 	}
 	const decode = numeric === "float" ? float : exact(numeric.scale);
-	return { aggregates: [{ kind: def.kind, of, numeric, ...where }], decode, ranks: true };
+	const aggregate: ReadMeasure = { kind: def.kind, of, numeric, ...where };
+	if (def.kind !== "sum" || numeric === "float" || !ctx.counted)
+		return { aggregates: [aggregate], decode, ranks: true };
+	const aggregates: ReadMeasure[] = [aggregate, { kind: "count", of, numeric, ...where }];
+	const counted = ([s, c]: readonly HostCell[]) =>
+		intOf(c ?? 0) === 0n ? null : decode([s ?? null]);
+	return { aggregates, decode: counted, ranks: true, less: sumLess(numeric.scale) };
 }
 
 function planOf(ctx: Ctx, def: MeasureDef): Planned {
@@ -96,6 +105,8 @@ function planOf(ctx: Ctx, def: MeasureDef): Planned {
 		aggregates: [{ kind: "count", ...distinct, ...whereOf(ctx, def) }],
 		decode: count,
 		ranks: true,
+		// A distinct count of the rows left out is not the difference of distinct counts.
+		...(def.distinct === undefined ? { less: countLess } : {}),
 	};
 }
 
@@ -116,10 +127,13 @@ function ratio(ctx: Ctx, def: Extract<MeasureDef, { kind: "ratio" }>): Planned {
 	return { aggregates: [...n.aggregates, ...d.aggregates], decode, ranks: false };
 }
 
-/** Every measure of a query, planned: each line's filter narrows its rows with the measure's own. */
-export function planMeasures(at: Binding, query: WireQuery): Planned[] {
+/**
+ * Every measure of a query, planned: each line's filter narrows its rows with the measure's own.
+ * `counted`: exact sums count their values too, so Other can be the total less the kept groups.
+ */
+export function planMeasures(at: Binding, query: WireQuery, counted = false): Planned[] {
 	return queryMeasures(at, query).map((m) =>
-		planOf({ at, source: query.source, line: m.line }, m.def),
+		planOf({ at, source: query.source, line: m.line, counted }, m.def),
 	);
 }
 
