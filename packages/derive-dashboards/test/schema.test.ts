@@ -146,6 +146,22 @@ describe("making the tables beside other instances", { timeout: 30_000 }, () => 
 		expect(copies.rows).toEqual([]);
 	});
 
+	it("makes a table a newer release adds in the schema the others are in", async () => {
+		const db = new PGlite();
+		const adapter = pgliteAdapter(db);
+		await createTables(adapter);
+		await db.exec("DROP TABLE dd_query_log; CREATE SCHEMA app; SET search_path = app, public");
+		const { tables } = await schemaDiff(adapter);
+		expect(tables).toEqual([
+			expect.stringContaining('CREATE TABLE IF NOT EXISTS "public"."dd_query_log"'),
+		]);
+		await createTables(adapter);
+		const made = await db.query<{ schemaname: string }>(
+			"SELECT schemaname FROM pg_tables WHERE tablename LIKE 'dd!_%' ESCAPE '!' GROUP BY schemaname",
+		);
+		expect(made.rows).toEqual([{ schemaname: "public" }]);
+	});
+
 	it("adds a column that another instance already added (IF NOT EXISTS)", async () => {
 		const db = new PGlite();
 		await olderDashboardTable(db, ["default_of"]);

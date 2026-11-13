@@ -70,7 +70,9 @@ await createTables(database);
 ```
 
 `createTables` reads the database's catalog (on Postgres, each table where the connection's
-`search_path` finds it, so tables kept in a later schema are found, not copied), makes the tables that are missing, adds to an older
+`search_path` finds it, so tables kept in a later schema are found, not copied), makes the
+tables that are missing (beside the others, in their schema, when they all share one, so your
+grants and backups on it cover them), adds to an older
 table the columns a newer release added (a required one comes with its default, which rows
 already there get), then any keys and indexes it lacks. When another instance makes the same
 thing first, it reads the catalog again and runs only what is still missing. A failure it

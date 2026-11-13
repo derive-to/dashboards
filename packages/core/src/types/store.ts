@@ -12,8 +12,11 @@ export type Author = { id: string; kind?: "user" | "agent" };
 export interface SchemaDriver {
 	readonly dialect: StoreDialect;
 	execute(statement: string): Promise<void>;
-	/** The `dd_` tables' columns, from the database's catalog (`CATALOG` holds the SQL for each dialect). */
-	columns(): Promise<readonly { table: string; column: string }[]>;
+	/**
+	 * The `dd_` tables' columns, from the database's catalog (`CATALOG` holds the SQL for each
+	 * dialect), with the schema each table is in where the database has schemas.
+	 */
+	columns(): Promise<readonly { table: string; column: string; schema?: string }[]>;
 }
 
 /** A row as an adapter returns it: integers as numbers, JSON parsed, timestamps as ISO text. */

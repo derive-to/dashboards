@@ -15,15 +15,24 @@ export class SchemaMismatchError extends Error {
 /** What it takes to bring a database to this schema, in the order to run it. */
 export type SchemaDiff = { tables: string[]; columns: string[]; indexes: string[] };
 
-/** The columns each `dd_` table has, read from the database's catalog. */
-async function present(adapter: DashAdapter): Promise<Map<string, Set<string>>> {
+/**
+ * The columns each `dd_` table has, read from the database's catalog, and the schema they are
+ * all in, if they share one: a table a newer release adds is made beside them, so a host's grants
+ * and backups on that schema cover it.
+ */
+async function present(
+	adapter: DashAdapter,
+): Promise<{ have: Map<string, Set<string>>; home?: string }> {
 	const have = new Map<string, Set<string>>();
-	for (const { table, column } of await adapter.schema.columns()) {
+	const schemas = new Set<string | undefined>();
+	for (const { table, column, schema } of await adapter.schema.columns()) {
 		const columns = have.get(table) ?? new Set<string>();
 		columns.add(column);
 		have.set(table, columns);
+		schemas.add(schema);
 	}
-	return have;
+	const [home] = schemas;
+	return schemas.size === 1 && home !== undefined ? { have, home } : { have };
 }
 
 /**
@@ -33,9 +42,9 @@ async function present(adapter: DashAdapter): Promise<Map<string, Set<string>>> 
  * `generate --diff` writes it for a host's own migration tool.
  */
 export async function schemaDiff(adapter: DashAdapter): Promise<SchemaDiff> {
-	const have = await present(adapter);
+	const { have, home } = await present(adapter);
 	const diff: SchemaDiff = { tables: [], columns: [], indexes: [] };
-	for (const check of schemaChecks(adapter.schema.dialect)) {
+	for (const check of schemaChecks(adapter.schema.dialect, home)) {
 		const [table = "", ...keys] = check.create;
 		diff.indexes.push(...keys);
 		const columns = have.get(check.table);
