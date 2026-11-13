@@ -93,7 +93,7 @@ describe.each([
 				const input = { model, data, query: q, principal, now: NOW, calendar };
 				expect(rounded(await engine(db, input))).toEqual(rounded(oracle(input)));
 			}),
-			{ numRuns: 300, examples: EXAMPLES.map((e) => [e.rows, e.query]) },
+			{ numRuns: 300, examples: EXAMPLES },
 		);
 	}, 120_000);
 });

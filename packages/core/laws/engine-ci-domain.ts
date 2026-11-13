@@ -46,7 +46,22 @@ const STATUS_LITERALS = ["open", "OPEN", "Op", "ópen", "ó", "o%", "o_", "%", 
 
 export const AGENTS = TEXT.map((name, i) => ({ id: `a${i}`, org_id: "o1", name }));
 
-export const SOME_TASK = {
+/** A generated task row, before its id. */
+export type Task = {
+	org_id: string;
+	team: string | null;
+	status: string | null;
+	agent_id: string;
+	hours: number | null;
+	score: number | null;
+	person: string;
+	at: string;
+};
+
+/** A hand-picked case: rows and the query that once could have told them apart. */
+export type Example = { rows: Task[]; query: WireQuery };
+
+export const SOME_TASK: Task = {
 	org_id: "o1",
 	team: "a",
 	status: "open",
@@ -57,7 +72,7 @@ export const SOME_TASK = {
 	at: "2026-11-02T10:00:00Z",
 };
 
-export const tasks = fc.array(
+export const tasks: fc.Arbitrary<Task[]> = fc.array(
 	fc.record({
 		// "O1" differs from the viewer's tenant only by case.
 		org_id: fc.constantFrom("o1", "o1", "O1", "o2"),
@@ -136,7 +151,7 @@ export const query: fc.Arbitrary<WireQuery> = fc
 	}));
 
 /** Hand-picked: the group a limit leaves out has no hours, so Other's hours are no value, not 0. */
-const NO_HOURS_LEFT_OUT = {
+const NO_HOURS_LEFT_OUT: Example = {
 	rows: [
 		{ ...SOME_TASK, team: "Alpha", hours: 3 },
 		{ ...SOME_TASK, team: "東京", hours: null },
@@ -152,7 +167,7 @@ const NO_HOURS_LEFT_OUT = {
 };
 
 /** Hand-picked: one person in the kept group and Other, so Other's distinct count is 1, not 1 - 1. */
-const SAME_PERSON_LEFT_OUT = {
+const SAME_PERSON_LEFT_OUT: Example = {
 	rows: [
 		{ ...SOME_TASK, team: "Alpha" },
 		{ ...SOME_TASK, team: "東京" },
@@ -161,7 +176,7 @@ const SAME_PERSON_LEFT_OUT = {
 };
 
 /** Hand-picked: "é" precomposed and "e" with a combining accent are different text. */
-const ACCENTS_APART = {
+const ACCENTS_APART: Example = {
 	rows: [
 		{ ...SOME_TASK, team: "Équipe", status: "ópen" },
 		{ ...SOME_TASK, team: "équipe", status: "ópen" },
@@ -175,4 +190,8 @@ const ACCENTS_APART = {
 	} satisfies WireQuery,
 };
 
-export const EXAMPLES = [NO_HOURS_LEFT_OUT, SAME_PERSON_LEFT_OUT, ACCENTS_APART];
+export const EXAMPLES: [Task[], WireQuery][] = [
+	NO_HOURS_LEFT_OUT,
+	SAME_PERSON_LEFT_OUT,
+	ACCENTS_APART,
+].map((e: Example): [Task[], WireQuery] => [e.rows, e.query]);
