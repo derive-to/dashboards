@@ -16,6 +16,8 @@ export type Prepared = {
 	/** The fact under its alias, with the joins the query's members need. */
 	scope: Scope;
 	from: Fragment;
+	/** What a level that reads the bucket joins to `from`: the instant only its bucket reads. */
+	bucketJoin?: Fragment;
 	/** `from` and what the keys read: the fold of each value of a key that compares without case. */
 	keyed: Fragment;
 	where: Fragment;
@@ -79,6 +81,10 @@ function extras(p: Prepared, level: Level): Fragment[] {
 	];
 }
 
+/** `from`, and the instant the bucket reads when the level reads the bucket. */
+const fromOf = (p: Prepared, level: Level, from: Fragment): Fragment =>
+	level.bucket && p.bucketJoin !== undefined ? sql`${from} ${p.bucketJoin}` : from;
+
 /** One level as a SELECT: [bucket][keys][labels][measure columns][totals][NaN], grouped as asked. */
 export function levelSql(b: Build, p: Prepared, level: Level): Fragment {
 	const groupBy = [
@@ -93,6 +99,6 @@ export function levelSql(b: Build, p: Prepared, level: Level): Fragment {
 		const first = firstStep(p, p.staged, level);
 		return sql`SELECT ${join(select)} FROM (${first}) AS ${ident("g")} WHERE ${and(restrict)}${rest}`;
 	}
-	const from = level.keys || level.restrict !== undefined ? p.keyed : p.from;
+	const from = fromOf(p, level, level.keys || level.restrict !== undefined ? p.keyed : p.from);
 	return sql`SELECT ${join(select)} FROM ${from} WHERE ${and([p.where, ...restrict])}${rest}`;
 }

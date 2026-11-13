@@ -9,7 +9,7 @@ import type { KeyCol, Prepared } from "./statement";
 import { bucketSql, instantOnce, queryTime, rangeSql, type Span } from "./time";
 import { isCi, type Parts, twoStep } from "./two-step";
 
-type Rows = Pick<Prepared, "scope" | "from" | "where"> & { at?: Fragment };
+type Rows = Pick<Prepared, "scope" | "from" | "where" | "bucketJoin"> & { at?: Fragment };
 
 const and = (parts: readonly Fragment[]) =>
 	parts.length === 0 ? sql`TRUE` : join(parts, sql` AND `);
@@ -59,12 +59,14 @@ function factRows(b: Build, query: WireQuery, span: Span | undefined): Rows {
 		...b.plan.guards.map((g) => guardSql(b, fact.scope, g)),
 		...(time === undefined || span === undefined ? [] : [rangeSql(b, time, span, once?.at)]),
 	];
-	const from = once === undefined ? fact.from : sql`${fact.from} ${once.join}`;
+	// Only the levels that read the bucket join an instant no range reads.
+	const joined = once !== undefined && !once.bucketOnly;
 	return {
 		scope: fact.scope,
-		from,
+		from: joined ? sql`${fact.from} ${once.join}` : fact.from,
 		where: and(where),
 		...(once === undefined ? {} : { at: once.at }),
+		...(once?.bucketOnly === true ? { bucketJoin: once.join } : {}),
 	};
 }
 
