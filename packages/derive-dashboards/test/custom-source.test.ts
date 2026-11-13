@@ -1,4 +1,4 @@
-import type { GroupedRead, ReadContext } from "@derive-dashboards/core";
+import type { DashOptions, GroupedRead, ReadContext } from "@derive-dashboards/core";
 import { memorySource } from "@derive-dashboards/core/conformance";
 import { describe, expect, it } from "vitest";
 import { customSource, deriveDashboards } from "../src/index";
@@ -28,7 +28,7 @@ const byStatus = {
 /** A handler whose one connection is a custom source; each request it was asked is kept. */
 function customDash(
 	answer = memorySource({ task: TASKS }).answer,
-	more: Partial<ReturnType<typeof fixtureOptions>["options"]> & { records?: false } = {},
+	more: Pick<DashOptions, "cache" | "query"> & { records?: false } = {},
 ) {
 	const asked: { request: GroupedRead; context: ReadContext }[] = [];
 	const { records: withRecords, ...rest } = more;

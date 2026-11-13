@@ -3,6 +3,7 @@ export type {
 	CustomSource,
 	GroupedRead,
 	HostCell,
+	HostRows,
 	ReadContext,
 	ReadField,
 	ReadFilter,

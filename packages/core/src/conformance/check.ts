@@ -77,7 +77,7 @@ async function recordsCase(c: KitCase, run: Run): Promise<Mismatch | undefined> 
 	const input = inputOf(c, run.now);
 	const expected = await settled(() =>
 		Object.fromEntries(
-			evaluate({ ...input, data: DATASET.rows }).rows.map((row) => [String(row[0]), row[1]]),
+			evaluate({ ...input, data: DATASET.rows }).rows.map((row) => [canonical(row[0]), row[1]]),
 		),
 	);
 	const got = await settled(async () => {
@@ -89,7 +89,7 @@ async function recordsCase(c: KitCase, run: Run): Promise<Mismatch | undefined> 
 		const at = page.columns.indexOf(`${c.query.source}.status`);
 		const counts = new Map<string, number>();
 		for (const row of page.rows)
-			counts.set(String(row[at]), (counts.get(String(row[at])) ?? 0) + 1);
+			counts.set(canonical(row[at]), (counts.get(canonical(row[at])) ?? 0) + 1);
 		return Object.fromEntries([...counts].map(([k, n]) => [k, { t: "int", v: String(n) }]));
 	});
 	const { name, ...shape } = c;

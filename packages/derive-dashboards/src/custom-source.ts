@@ -1,13 +1,13 @@
 import type {
 	CustomSource,
 	GroupedRead,
-	HostCell,
+	HostRows,
 	ReadContext,
 	RecordsRead,
 } from "@derive-dashboards/core";
 import { boundedCall } from "./bounded";
 
-type Rows = Promise<readonly (readonly HostCell[])[]>;
+type Rows = Promise<HostRows>;
 
 /** What a host writes for its own data layer: the grouped read and, optionally, records. */
 export type CustomSourceOptions = {
@@ -16,9 +16,9 @@ export type CustomSourceOptions = {
 	 * bucket and dimensions, each measure aggregated. Every access rule is already in `where`:
 	 * apply it exactly, or the viewer reads rows they may not.
 	 */
-	answer(request: GroupedRead, context: ReadContext): Rows;
+	answer: (request: GroupedRead, context: ReadContext) => Rows;
 	/** The rows behind a tile. Without it, records of these sources are refused with a reason. */
-	records?(request: RecordsRead, context: ReadContext): Rows;
+	records?: (request: RecordsRead, context: ReadContext) => Rows;
 };
 
 /**
@@ -28,14 +28,8 @@ export type CustomSourceOptions = {
  * on this path: run `derive-dashboards check --conformance` against it.
  */
 export function customSource(options: CustomSourceOptions): CustomSource {
-	const { records } = options;
-	return {
-		kind: "custom",
-		answer: (request, context) => options.answer(request, context),
-		...(records === undefined
-			? {}
-			: { records: (request, context) => records.call(options, request, context) }),
-	};
+	const { answer, records } = options;
+	return { kind: "custom", answer, ...(records === undefined ? {} : { records }) };
 }
 
 /** Whether a value is a custom source. */
@@ -59,8 +53,7 @@ export function boundedSource(source: CustomSource): CustomSource {
 		...(records === undefined
 			? {}
 			: {
-					records: (request, context) =>
-						boundedCall(context, () => records.call(source, request, context)),
+					records: (request, context) => boundedCall(context, () => records(request, context)),
 				}),
 	};
 }

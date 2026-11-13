@@ -170,9 +170,12 @@ export type ReadContext = { signal: AbortSignal; deadline: number };
  */
 export type HostCell = Cell | bigint;
 
+/** The rows a host answers, each a list of cells. */
+export type HostRows = readonly (readonly HostCell[])[];
+
 /** A host's own data layer for the sources on one connection. */
 export type CustomSource = {
 	readonly kind: "custom";
-	answer(request: GroupedRead, context: ReadContext): Promise<readonly (readonly HostCell[])[]>;
-	records?(request: RecordsRead, context: ReadContext): Promise<readonly (readonly HostCell[])[]>;
+	readonly answer: (request: GroupedRead, context: ReadContext) => Promise<HostRows>;
+	readonly records?: (request: RecordsRead, context: ReadContext) => Promise<HostRows>;
 };

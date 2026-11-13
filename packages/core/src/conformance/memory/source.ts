@@ -117,8 +117,7 @@ export function recordsFrom(tables: Store["tables"], request: RecordsRead): Host
 	const store: Store = { tables, calendar: request.calendar };
 	const value = (row: Row, field: ReadField): Primitive => {
 		if (field.value.kind !== "time") return fieldValue(store, row, field);
-		const at = instant(store, row, { column: field.value.column, storage: field.value.storage });
-		return at === null ? null : at;
+		return instant(store, row, { column: field.value.column, storage: field.value.storage });
 	};
 	const rows = (tables[request.source.table] ?? []).filter((row) =>
 		holds(store, row, request.where),

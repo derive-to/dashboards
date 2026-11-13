@@ -7,6 +7,7 @@ export type {
 	CustomSource,
 	GroupedRead,
 	HostCell,
+	HostRows,
 	ReadBucket,
 	ReadContext,
 	ReadExpr,
