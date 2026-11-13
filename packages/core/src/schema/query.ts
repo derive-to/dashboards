@@ -11,7 +11,7 @@ import type { Issue } from "../types/primitives";
  */
 export const name = z.string().min(1).max(200);
 
-const RESERVED = new Set(["__proto__", "constructor", "prototype"]);
+const RESERVED = /^(?:__proto__|constructor|prototype)$/u;
 
 /**
  * The id a client gives a widget, tab or filter it adds: short, plain characters, and never a
@@ -22,7 +22,7 @@ export const idSchema = z
 	.regex(/^[A-Za-z0-9][\w.:-]{0,127}$/u, {
 		error: "An id is 1 to 128 letters, digits, _ . : or -, starting with a letter or digit.",
 	})
-	.refine((id) => !RESERVED.has(id), { error: "That id is reserved; pick another." });
+	.refine((id) => !RESERVED.test(id), { error: "That id is reserved; pick another." });
 export const primitive = z.union([z.string(), z.number(), z.boolean(), z.null()]);
 export const op = z.enum([...POSITIVE_OPS, ...NEGATIVE_OPS, ...NULL_OPS]);
 export const viewerRef = z.union([

@@ -49,6 +49,10 @@ const BANNED = [
 	{ pattern: /\bconsole\./u, why: "writes to the console" },
 	{ pattern: /^(export\s+)?(let|var)\s/mu, why: "has module-level mutable state" },
 	{
+		pattern: /^(export\s+)?const\s+[\w$]+[^=\n]*=\s*new\s+(Weak)?(Map|Set)\b/mu,
+		why: "has a module-level Map or Set (mutable state); use a frozen value or build it per call",
+	},
+	{
 		pattern: /\bclass\s+\w+(?!\s+extends\s+Error)\s*\{/u,
 		why: "declares a class that is not an Error",
 	},

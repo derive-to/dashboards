@@ -5,12 +5,15 @@ function parsePair(pair: string): [number, number] {
 	return [Number.parseInt(from, 16), Number.parseInt(to, 16)];
 }
 
-/** Code point to its simple case folding. Code points not listed fold to themselves. */
-const FOLDING: ReadonlyMap<number, number> = new Map(
+/** Every code point the table changes, and what it folds to, in the table's order. */
+const PAIRS: readonly (readonly [number, number])[] = Object.freeze(
 	SIMPLE_FOLDING.split(" ")
 		.filter((pair) => pair !== "")
 		.map((pair) => parsePair(pair)),
 );
+
+/** Code point to its simple case folding. Code points not listed fold to themselves. */
+const FOLDING: Readonly<Record<number, number>> = Object.freeze(Object.fromEntries(PAIRS));
 
 /**
  * Unicode simple case folding (Unicode 16, statuses C and S): the fold every "ci" comparison
@@ -20,13 +23,13 @@ const FOLDING: ReadonlyMap<number, number> = new Map(
 export function fold(text: string): string {
 	return Array.from(text, (char) => {
 		const point = char.codePointAt(0) ?? 0;
-		return String.fromCodePoint(FOLDING.get(point) ?? point);
+		return String.fromCodePoint(FOLDING[point] ?? point);
 	}).join("");
 }
 
 /** Every code point the table changes, for the database functions built from it. */
 export function foldingPairs(): readonly (readonly [number, number])[] {
-	return [...FOLDING.entries()];
+	return PAIRS;
 }
 
 /**
@@ -37,5 +40,5 @@ export function foldingPairs(): readonly (readonly [number, number])[] {
  */
 export function foldingOnto(targets: string): readonly (readonly [number, number])[] {
 	const wanted = new Set(Array.from(targets, (char) => char.codePointAt(0) ?? 0));
-	return [...FOLDING.entries()].filter(([, to]) => wanted.has(to));
+	return PAIRS.filter(([, to]) => wanted.has(to));
 }
