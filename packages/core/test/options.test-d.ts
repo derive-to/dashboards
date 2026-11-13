@@ -27,7 +27,13 @@ const sharing = { id: "sharing", version: "0.0.0" } as const satisfies DashPlugi
 
 const base = {
 	model: deriveModel,
-	connections: { main: {} },
+	connections: {
+		main: {
+			id: "main",
+			dialect: { name: "postgres" },
+			session: () => Promise.reject(new Error("unused")),
+		} as never,
+	},
 	viewer: () => null,
 	access: { can: () => true },
 };
@@ -42,7 +48,7 @@ describe("options and what is inferred from them", () => {
 		}>();
 		expectTypeOf<keyof typeof dash.$Infer.Endpoints>().toEqualTypeOf<"/variables/set">();
 		assertType<"VARIABLE_UNKNOWN">(dash.$ERROR_CODES.VARIABLE_UNKNOWN.code);
-		assertType<"MODEL_INVALID">(dash.$ERROR_CODES.MODEL_INVALID.code);
+		assertType<"QUERY_INVALID">(dash.$ERROR_CODES.QUERY_INVALID.code);
 	});
 
 	it("has no endpoints for a plugin that is not installed", () => {

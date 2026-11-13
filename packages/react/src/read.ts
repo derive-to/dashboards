@@ -20,6 +20,13 @@ export type ClientSchemas = {
  */
 export function checkContract(response: Response, schemas: ClientSchemas | undefined): void {
 	const sent = response.headers.get("dd-contract");
+	// The handler sends its fingerprint on every answer, refusals too: a failure without one is
+	// from something else at that path, most often the host's own "not found".
+	if (sent === null && !response.ok)
+		throw new DashboardsError(response.status, {
+			code: "NO_HANDLER",
+			message: `No dashboards handler answered ${new URL(response.url || "http://x/").pathname} (${String(response.status)}). Mount the handler at that path, or set the client's baseURL to where it is mounted. A server on another origin must also expose the dd-contract header.`,
+		});
 	if (sent === null && schemas === undefined)
 		throw new DashboardsError(502, {
 			code: "CONTRACT_MISMATCH",

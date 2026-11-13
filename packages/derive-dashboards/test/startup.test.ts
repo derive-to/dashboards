@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest";
+import { z } from "zod";
+import { coreEndpoints } from "../src/endpoints/index";
+import { deriveDashboards } from "../src/index";
+import { call, fixtureOptions } from "./fixture";
+
+/** What a host gets wrong first, named when the server starts; and what an agent builds its tools from. */
+
+describe("starting the server", () => {
+	it("refuses a connection that is not one, naming the key and how to make one", () => {
+		const { options } = fixtureOptions();
+		const [key = "main"] = Object.keys(options.connections);
+		const connections = { [key]: { query: () => null } };
+		expect(() => deriveDashboards({ ...options, connections } as never)).toThrow(
+			new RegExp(`connections\\.${key}\` is not a connection.*postgresConnection`, "u"),
+		);
+	});
+
+	it("checks a model given without defineModel", () => {
+		const { options } = fixtureOptions();
+		const sources = { ...options.model.sources, bad: { in: "nowhere" } };
+		expect(() =>
+			deriveDashboards({ ...options, model: { ...options.model, sources } } as never),
+		).toThrow(/The model is not valid/u);
+	});
+});
+
+describe("the agent's schemas", () => {
+	it("cover every endpoint that takes a body", async () => {
+		const answer = await call("/meta/schemas", "member");
+		const listed = Object.keys(
+			z.object({ bodies: z.record(z.string(), z.unknown()) }).parse(answer.body).bodies,
+		);
+		const { options } = fixtureOptions();
+		const posts = Object.values(coreEndpoints({ options } as never))
+			.filter((e) => e.method === "POST")
+			.map((e) => e.path);
+		expect(posts.length).toBeGreaterThan(10);
+		expect(listed).toEqual(expect.arrayContaining(posts));
+	});
+});

@@ -105,6 +105,25 @@ describe("a change over someone else's", () => {
 		expect(preview.body.refused).toEqual([]);
 	});
 
+	it("refuses to drop a change the draft does not have, so a typo is not ignored", async () => {
+		const id = await published("Typo", 1);
+		await edit("narrow", id, [
+			{ commandId: "ty-x", type: "widget.update", id: "w1", title: "Mine" },
+		]);
+		await edit("agent", id, [
+			{ commandId: "ty-r", type: "widget.update", id: "w1", title: "Agent's" },
+		]);
+		await publishAs("agent", id, "ty-p");
+		const draft = (await ask("/dashboards/draft/start", "narrow", { dashboardId: id })).body;
+		const typo = await ask("/dashboards/draft/rebase", "narrow", {
+			dashboardId: id,
+			expectedRevision: draft.revision,
+			head: 2,
+			drop: ["ty-y"],
+		});
+		expect(codeOf(typo)).toEqual([400, "EDIT_REFUSED"]);
+	});
+
 	it("is named only for the part both changed: a title over a title, not a display over a title", async () => {
 		const id = await published("Parts", 1);
 		await edit("narrow", id, [

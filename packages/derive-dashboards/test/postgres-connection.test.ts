@@ -123,3 +123,15 @@ describe("postgresConnection", () => {
 		expect(calls).toBe(0);
 	});
 });
+
+describe("a driver set up the wrong way", () => {
+	it("is named when rows come back as objects, not arrays", async () => {
+		const source = postgresConnection({
+			// pg's rows are `any[]`, so this compiles for a host too.
+			run: () => Promise.resolve([{ n: 1 }] as never),
+		});
+		await expect(
+			source.session(options(Date.now() + 5000), (s) => s.run(statement)),
+		).rejects.toThrow(/rowMode: "array"/u);
+	});
+});

@@ -137,11 +137,9 @@ export const DOCUMENT_REFUSALS = {
 
 /** Returned to a client by the request handler. Plugins add their own with `defineErrorCodes`. */
 export const BASE_ERROR_CODES = defineErrorCodes({
-	MODEL_INVALID: "The model is not valid.",
 	QUERY_INVALID: "The query is not valid.",
 	QUERY_REFERENCE: "The query refers to an entry that does not exist.",
 	TENANT_MISSING: "The request has no value for a tenant key.",
-	VIEWER_REQUIRED: "This query needs a signed-in viewer.",
 	UNAUTHORIZED: "The request has no signed-in viewer.",
 	FORBIDDEN: "You do not have access to this.",
 	NOT_FOUND: "There is no such endpoint, dashboard or control.",
@@ -161,10 +159,11 @@ export const BASE_ERROR_CODES = defineErrorCodes({
 	HEAD_MOVED:
 		"Someone published while you were reviewing. Review the result on top of their version, then publish.",
 	NOTHING_TO_UNDO: "The draft has no edits left to undo.",
-	PLUGIN_REQUIRED: "This dashboard uses a plugin that is not installed on this server.",
 	QUERY_TIMEOUT: "The query ran past its deadline.",
 	RETRYABLE: "The request could not complete. Try again.",
 	INTERNAL: "Something went wrong on the server. Its cause is in the host's logs.",
+	NO_HANDLER:
+		"No dashboards handler answered at the client's path: mount the handler there or set baseURL.",
 	CONTRACT_MISMATCH:
 		"This page and the dashboards server are from different releases. Reload the page.",
 });

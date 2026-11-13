@@ -144,12 +144,11 @@ Returned to a client by the request handler. Plugins add their own.
 | `HEAD_MOVED` | Someone published while you were reviewing. Review the result on top of their version, then publish. |
 | `INTERNAL` | Something went wrong on the server. Its cause is in the host's logs. |
 | `LOCK_NOT_APPLICABLE` | A lock on this dashboard cannot be applied to this tile. |
-| `MODEL_INVALID` | The model is not valid. |
+| `NO_HANDLER` | No dashboards handler answered at the client's path: mount the handler there or set baseURL. |
 | `NOT_FOUND` | There is no such endpoint, dashboard or control. |
 | `NOTHING_TO_UNDO` | The draft has no edits left to undo. |
 | `NUMERIC_STORAGE` | A column declared as an exact number holds a value that is not one. |
 | `PLAN_ASSERTION` | The query plan is missing a required tenant, policy or lock filter. |
-| `PLUGIN_REQUIRED` | This dashboard uses a plugin that is not installed on this server. |
 | `QUERY_INVALID` | The query is not valid. |
 | `QUERY_REFERENCE` | The query refers to an entry that does not exist. |
 | `QUERY_TIMEOUT` | The query ran past its deadline. |
@@ -160,4 +159,3 @@ Returned to a client by the request handler. Plugins add their own.
 | `TENANT_MISSING` | The request has no value for a tenant key. |
 | `UNAUTHORIZED` | The request has no signed-in viewer. |
 | `VERSION_CONFLICT` | The dashboard changed since this draft was started. |
-| `VIEWER_REQUIRED` | This query needs a signed-in viewer. |

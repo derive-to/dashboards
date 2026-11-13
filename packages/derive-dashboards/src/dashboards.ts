@@ -99,7 +99,12 @@ async function find(
 	const key = "key" in ref ? ref.key : undefined;
 	const code =
 		key === undefined ? undefined : (options.dashboards ?? []).find((d) => d.key === key);
-	if (code === undefined) throw new HttpError(404, "NOT_FOUND", `There is no dashboard "${id}".`);
+	if (code === undefined)
+		throw new HttpError(
+			404,
+			"NOT_FOUND",
+			`There is no dashboard "${id}". A built-in one's id is "default:" and its key; /dashboards/list gives every id.`,
+		);
 	return { id, version: 0, document: code.document };
 }
 

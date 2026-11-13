@@ -5,12 +5,14 @@ import {
 	type DashEndpoint,
 	type DashOptions,
 	type DashPlugin,
+	defineModel,
 	type SourceName,
 	type UniqueIds,
 } from "@derive-dashboards/core";
 import { loadDocument } from "@derive-dashboards/core/schema";
 import { createCache } from "./cache";
 import { coreEndpoints } from "./endpoints/index";
+import { isConnection } from "./execute";
 import { createHandler, serverCall } from "./handler";
 
 /**
@@ -28,7 +30,10 @@ function checkedDashboards(options: DashOptions): CodeDashboard[] {
 	});
 }
 
-/** Every connection the model's sources read is given, or the server does not start. */
+/**
+ * Every connection the model's sources read is given, and each one given as it is (not per
+ * request) is a connection, or the server does not start.
+ */
 function checkConnections(options: DashOptions): void {
 	const missing = [...new Set(Object.values(options.model.sources).map((s) => s.in))].filter(
 		(id) => !Object.hasOwn(options.connections, id),
@@ -36,6 +41,13 @@ function checkConnections(options: DashOptions): void {
 	if (missing.length > 0)
 		throw new Error(
 			`The model reads ${missing.map((m) => `"${m}"`).join(", ")}, which \`connections\` does not have. Add each as a key of \`connections\`.`,
+		);
+	const wrong = Object.entries(options.connections).find(
+		([, c]) => typeof c !== "function" && !isConnection(c),
+	);
+	if (wrong !== undefined)
+		throw new Error(
+			`\`connections.${wrong[0]}\` is not a connection. Wrap your database client: postgresConnection({ run, transaction }).`,
 		);
 }
 
@@ -65,6 +77,7 @@ export type DashServer<O extends DashOptions> = Dash<O, ReturnType<typeof coreEn
 export function deriveDashboards<const O extends DashOptions>(
 	options: O & { plugins?: UniqueIds<O["plugins"]> },
 ): DashServer<O> {
+	defineModel(options.model);
 	checkConnections(options);
 	const checked = { ...options, dashboards: checkedDashboards(options) };
 	const rt = { options: checked, cache: createCache(checked) };

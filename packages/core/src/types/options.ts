@@ -3,11 +3,9 @@ import type { Model } from "../model/types";
 import type { CompositionPolicy } from "../query/compose";
 import type { DashPlugin } from "./plugin";
 import type { Awaitable, ConnectionId, IanaZone, WeekStart } from "./primitives";
+import type { QueryConnection } from "./source";
 import type { DashAdapter } from "./store";
 import type { CanFn, Viewer } from "./viewer";
-
-/** A connection handle. Its shape belongs to the adapter or source that reads it. */
-export type Handle = object;
 
 /**
  * A key-value store the host already runs (Redis, Workers KV), shared by every instance. The
@@ -36,8 +34,11 @@ export type DashOptions = {
 	/** Dashboards defined in code: every tenant sees them at version 0 until it customizes one. */
 	dashboards?: readonly CodeDashboard[];
 	model: Model;
-	/** The database connections the model's sources read, by the name each source gives (`in`). */
-	connections: Record<ConnectionId, Handle | ((request: Request) => Handle)>;
+	/**
+	 * The database connections the model's sources read, by the name each source gives (`in`):
+	 * `postgresConnection(...)`, or a function giving one per request.
+	 */
+	connections: Record<ConnectionId, QueryConnection | ((request: Request) => QueryConnection)>;
 	viewer: (request: Request) => Awaitable<Viewer | null>;
 	/** `can` is required. Access is never open by default. */
 	access: { can: CanFn; sensitive?: (viewer: Viewer, member: string) => boolean };

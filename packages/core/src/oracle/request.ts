@@ -23,7 +23,10 @@ function checkTenant(input: OracleInput): void {
 	const values = principalTenant(input.principal);
 	const missing = input.model.tenant.keys.find((key) => (values[key] ?? "") === "");
 	if (missing !== undefined) {
-		throw new OracleError("TENANT_MISSING", `The request has no value for "${missing}".`);
+		throw new OracleError(
+			"TENANT_MISSING",
+			`The request has no value for the tenant key "${missing}": viewer() must return it in the viewer's tenant.`,
+		);
 	}
 }
 

@@ -81,6 +81,15 @@ async function bounded<T>(work: Promise<T>, options: RunOptions): Promise<T> {
 	}
 }
 
+/** The engine reads columns by position; rows as objects mean `rowMode: "array"` was left out. */
+function arrayRows<R>(rows: readonly R[]): readonly R[] {
+	if (rows.length > 0 && !Array.isArray(rows[0]))
+		throw new Error(
+			'postgresConnection\'s run must return rows as arrays, in select order (node-postgres: rowMode: "array").',
+		);
+	return rows;
+}
+
 /**
  * Each statement checks the request is still wanted and inside its deadline before it runs,
  * and is answered no later than the deadline, whether or not the database stops it.
@@ -91,7 +100,7 @@ function sessionOf(run: RunSql, options: RunOptions): ReadSession {
 			options.signal.throwIfAborted();
 			if (Date.now() >= options.deadline) throw pastDeadline();
 			try {
-				return { rows: await bounded(run(sql.text, sql.params), options) };
+				return { rows: arrayRows(await bounded(run(sql.text, sql.params), options)) };
 			} catch (error) {
 				if (timedOut(error)) throw pastDeadline();
 				throw error;

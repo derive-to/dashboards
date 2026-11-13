@@ -19,6 +19,14 @@ describe("reading the server's answers", () => {
 		await expect(client.listDashboards()).rejects.toMatchObject({ code: "CONTRACT_MISMATCH" });
 	});
 
+	it("says no handler answered when the path is the host's own not-found, not a release mismatch", async () => {
+		const notFound = () => Promise.resolve(new Response("<h1>Not found</h1>", { status: 404 }));
+		const client = createDashboardsClient({ baseURL: "/api/dash", fetch: notFound });
+		const failure: unknown = await client.listDashboards().catch((error: unknown) => error);
+		expect(failure).toMatchObject({ code: "NO_HANDLER" });
+		expect(String(failure)).toMatch(/Mount the handler at that path, or set the client's baseURL/u);
+	});
+
 	it("reads an answer that fits, with schemas and without", async () => {
 		const checked = createDashboardsClient({ fetch: server(listed), schemas });
 		await expect(checked.listDashboards()).resolves.toEqual(listed);

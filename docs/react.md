@@ -93,8 +93,8 @@ function MyEditor({ id }: { id: string }) {
 
 | `useReview(id, edit)` | |
 | --- | --- |
-| `open()`, `close()`, `preview` | What publishing would do now: `changes`, and over a newer version `since` (what others published), `refused` (what no longer applies) and `publishedBy`. |
-| `drop(commandId)`, `putBack(widgetId)` | Decide a change that no longer applies. |
+| `open()`, `close()`, `preview` | What publishing would do now: `changes`, and over a newer version `since` (what others published), `refused` (what no longer applies), `overlaps` (the caller's changes to a part of a widget the newer version also changed) and `publishedBy`. |
+| `drop(...commandIds)`, `putBack(widgetId)` | Drop changes that no longer apply or overlap, or put a removed widget back. |
 | `publish()` | Publish exactly what the preview showed. If someone published in between, the preview refreshes in place and `moved` says so. |
 
 The pieces `<Dashboard>` uses are exported too: `EditBar`, `ReviewPanel`, `HistoryPanel`,

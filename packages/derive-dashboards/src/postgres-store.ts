@@ -18,10 +18,19 @@ export type PostgresStoreOptions = {
 /** A statement's text with Postgres's numbered placeholders. */
 const textOf = (s: Statement) => s.strings.reduce((all, part, i) => `${all}$${i}${part}`);
 
+/** The store reads rows by column name; rows as arrays mean the driver was set up for queries. */
+function objectRows(rows: readonly Row[]): Row[] {
+	if (rows.length > 0 && Array.isArray(rows[0]))
+		throw new Error(
+			'postgresStore\'s run must return rows as objects by column name, not arrays: give it a run without rowMode: "array".',
+		);
+	return [...rows];
+}
+
 function runner(options: PostgresStoreOptions, run: RunRows, depth: number): SqlRunner {
 	const self: SqlRunner = {
 		dialect: "postgres",
-		run: async (statement) => [...(await run(textOf(statement), statement.values))],
+		run: async (statement) => objectRows(await run(textOf(statement), statement.values)),
 		async execute(ddl) {
 			await run(ddl, []);
 		},

@@ -50,7 +50,8 @@ export type Answered = Result & { unreadable?: true };
 
 const DEFAULT_QUANTUM = 60;
 
-function isSource(handle: unknown): handle is QueryConnection {
+/** Whether a value is a connection the engine can read through. */
+export function isConnection(handle: unknown): handle is QueryConnection {
 	return (
 		typeof handle === "object" && handle !== null && "session" in handle && "dialect" in handle
 	);
@@ -62,8 +63,10 @@ function sourceFor(x: Execution): QueryConnection {
 	const connection = options.model.sources[x.query.source]?.in ?? "";
 	const entry = options.connections[connection];
 	const handle: unknown = typeof entry === "function" ? entry(x.request) : entry;
-	if (!isSource(handle))
-		throw new Error(`No query source is configured for the connection "${connection}".`);
+	if (!isConnection(handle))
+		throw new Error(
+			`\`connections.${connection}\` gave no connection for this request. It must return postgresConnection({ run, transaction }).`,
+		);
 	return handle;
 }
 

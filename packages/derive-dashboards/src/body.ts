@@ -108,12 +108,13 @@ export const bodies = {
 	discardDraft: z.strictObject({ dashboardId: id, expectedRevision: z.int().min(0) }),
 };
 
-/** The endpoints an agent calls, by path, and the body each takes. */
+/** Every endpoint that takes a body, by path, and the body it takes; a test holds it complete. */
 const BODIES_BY_PATH = {
 	"/dashboards/get": bodies.dashboard,
 	"/dashboards/tile": bodies.tile,
 	"/dashboards/tiles": bodies.tiles,
 	"/dashboards/records": bodies.records,
+	"/dashboards/control-values": bodies.controlValues,
 	"/dashboards/new": bodies.newDashboard,
 	"/dashboards/draft/start": bodies.dashboard,
 	"/dashboards/draft/apply": bodies.applyDraft,
@@ -126,6 +127,9 @@ const BODIES_BY_PATH = {
 	"/dashboards/version": bodies.version,
 	"/dashboards/restore": bodies.restore,
 	"/query/run": bodies.query,
+	"/query/validate": bodies.query,
+	"/query/batch": bodies.queryBatch,
+	"/query/records": bodies.queryRecords,
 	"/meta/values": bodies.memberValues,
 } as const;
 

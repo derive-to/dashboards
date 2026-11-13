@@ -219,6 +219,13 @@ export function rebase(
 				"EDIT_REFUSED",
 				"Nothing has been published yet, so there is nothing to move the draft onto.",
 			);
+		const unknown = a.drop.filter((id) => !kept.some((k) => k.commandId === id));
+		if (unknown.length > 0)
+			throw new HttpError(
+				400,
+				"EDIT_REFUSED",
+				`The draft has no change ${unknown.map((id) => `"${id}"`).join(", ")} to drop. The preview names each change by its commandId.`,
+			);
 		// Put-backs join the draft's first edit, so undoing every edit takes them away too.
 		const first = Math.min(Number(row["revision"]) + 1, ...kept.map((k) => k.revision));
 		const restored = await Promise.all(a.restore.map((w) => putBack(row, onto, w, first)));

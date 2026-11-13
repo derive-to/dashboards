@@ -10,7 +10,10 @@ export function check(input: EngineInput): void {
 	const values = principalTenant(input.principal);
 	const missing = input.model.tenant.keys.find((key) => (values[key] ?? "") === "");
 	if (missing !== undefined) {
-		throw new EngineError("TENANT_MISSING", `The request has no value for "${missing}".`);
+		throw new EngineError(
+			"TENANT_MISSING",
+			`The request has no value for the tenant key "${missing}": viewer() must return it in the viewer's tenant.`,
+		);
 	}
 	const { timezone, weekStart, fiscalYearStartMonth: month } = input.calendar;
 	if (!isZone(timezone)) {

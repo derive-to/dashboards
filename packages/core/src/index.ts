@@ -149,7 +149,7 @@ export * from "./time/index";
 export type * from "./types/api";
 export { CONTRACT_VERSION } from "./types/api";
 export type * from "./types/infer";
-export type { CodeDashboard, DashOptions, Handle, SecondaryStorage } from "./types/options";
+export type { CodeDashboard, DashOptions, SecondaryStorage } from "./types/options";
 export {
 	createDashEndpoint,
 	type DashEndpoint,
