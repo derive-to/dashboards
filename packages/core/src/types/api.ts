@@ -71,7 +71,13 @@ export type ValidateResponse = { issues: Issue[] };
 
 export type TileRequest = { widgetId: string; query?: string };
 
-export type TilesRequest = { dashboardId: string; tiles: readonly TileRequest[]; picks?: Picks };
+export type TilesRequest = {
+	dashboardId: string;
+	tiles: readonly TileRequest[];
+	picks?: Picks;
+	/** Run the caller's open draft instead of the published version; needs `edit`. */
+	draft?: true;
+};
 
 /**
  * One tile's answer. Rows are `[bucket?, ...dimensions, ...measures, ...calcs]`, described by

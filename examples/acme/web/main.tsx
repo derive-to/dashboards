@@ -1,13 +1,6 @@
 import "@derive-dashboards/react/theme.css";
 import "./app.css";
-import type { Control, Widget } from "@derive-dashboards/core";
-import {
-	createDashboardsClient,
-	Dashboard,
-	DashboardsProvider,
-	WidgetBuilder,
-	WidgetPreview,
-} from "@derive-dashboards/react";
+import { createDashboardsClient, Dashboard, DashboardsProvider } from "@derive-dashboards/react";
 import { RECHARTS_RENDERERS } from "@derive-dashboards/recharts";
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -63,95 +56,12 @@ function Switcher({
 	);
 }
 
-/** Widgets built here, drawn from their own queries, each with Edit. */
-function Built({ built, onEdit }: { built: readonly Widget[]; onEdit: (index: number) => void }) {
-	if (built.length === 0) return null;
-	return (
-		<section className="acme-built">
-			<h2>Your widgets</h2>
-			<p className="acme-hint">
-				Built here and kept until you reload; adding them to a dashboard comes next.
-			</p>
-			<div className="acme-built-grid">
-				{built.map((widget, index) => (
-					<div key={`${widget.title}-${String(index)}`}>
-						<WidgetPreview widget={widget} />
-						<button
-							type="button"
-							className="acme-edit"
-							onClick={() => {
-								onEdit(index);
-							}}
-						>
-							Edit
-						</button>
-					</div>
-				))}
-			</div>
-		</section>
-	);
-}
-
-/** The overview's controls, so the builder can say which of its filters a widget follows. */
-function useControls(): readonly Control[] | undefined {
-	const [controls, setControls] = useState<readonly Control[]>();
-	useEffect(() => {
-		const load = async () => {
-			setControls((await client.dashboard("default:overview")).document.controls);
-		};
-		void load();
-	}, []);
-	return controls;
-}
-
 /**
- * The overview, and the widget builder on its own page. Until dashboards can be edited, a
- * saved widget is kept here, in memory, and drawn from its own query.
+ * The overview. Anyone signed in may edit it here: Edit opens their own draft, + Add widget
+ * opens the widget builder, and Publish makes the draft what everyone sees.
  */
 function Workspace() {
-	const [building, setBuilding] = useState<{ widget?: Widget; index?: number }>();
-	const [built, setBuilt] = useState<Widget[]>([]);
-	const controls = useControls();
-	const save = (widget: Widget) => {
-		const at = building?.index;
-		setBuilt((all) => (at === undefined ? [...all, widget] : all.with(at, widget)));
-		setBuilding(undefined);
-	};
-	if (building !== undefined)
-		return (
-			<WidgetBuilder
-				{...(building.widget === undefined ? {} : { initial: building.widget })}
-				backLabel="Team overview"
-				{...(controls === undefined ? {} : { controls })}
-				saveLabel={building.index === undefined ? "Add widget" : "Save"}
-				onCancel={() => {
-					setBuilding(undefined);
-				}}
-				onSave={save}
-			/>
-		);
-	return (
-		<>
-			<div className="acme-actions">
-				<button
-					type="button"
-					onClick={() => {
-						setBuilding({});
-					}}
-				>
-					+ New widget
-				</button>
-			</div>
-			<Dashboard id="default:overview" />
-			<Built
-				built={built}
-				onEdit={(index) => {
-					const widget = built[index];
-					if (widget !== undefined) setBuilding({ widget, index });
-				}}
-			/>
-		</>
-	);
+	return <Dashboard id="default:overview" />;
 }
 
 function App() {

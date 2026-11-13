@@ -1,8 +1,11 @@
 import type {
 	ApiError,
+	Command,
 	DashboardResponse,
+	DraftResponse,
 	MetaResponse,
 	Picks,
+	PublishResponse,
 	QueryAnswer,
 	RecordsResponse,
 	TileLine,
@@ -50,7 +53,25 @@ export type DashboardsClient = {
 		picks?: Picks;
 		offset?: number;
 		limit?: number;
+		draft?: true;
 	}): Promise<RecordsResponse>;
+	/** The caller's open draft of a dashboard, or a new one from its current version. */
+	startDraft(dashboardId: string): Promise<DraftResponse>;
+	/** A draft of a new dashboard; it serves nothing until its first publish. */
+	newDashboard(title: string): Promise<DraftResponse>;
+	/** Applies edits to the draft, all or nothing, against the revision they were made on. */
+	applyDraft(request: {
+		dashboardId: string;
+		baseRevision: number;
+		commands: readonly Command[];
+	}): Promise<{ draft: DraftResponse; acknowledged: readonly string[] }>;
+	/** Publishes the draft as the next version. A retry with the same `requestId` returns it again. */
+	publishDraft(request: {
+		dashboardId: string;
+		expectedRevision: number;
+		requestId: string;
+	}): Promise<PublishResponse>;
+	discardDraft(request: { dashboardId: string; expectedRevision: number }): Promise<unknown>;
 };
 
 export type ClientOptions = {
@@ -127,5 +148,10 @@ export function createDashboardsClient(options: ClientOptions = {}): DashboardsC
 		records: (body) => call<RecordsResponse>("/dashboards/records", body),
 		run: (query, signal) => call<QueryAnswer>("/query/run", { query }, signal),
 		memberValues: (body) => call<ValuesResponse>("/meta/values", body),
+		startDraft: (dashboardId) => call<DraftResponse>("/dashboards/edit", { dashboardId }),
+		newDashboard: (title) => call<DraftResponse>("/dashboards/new", { title }),
+		applyDraft: (body) => call("/dashboards/draft/apply", body),
+		publishDraft: (body) => call<PublishResponse>("/dashboards/draft/publish", body),
+		discardDraft: (body) => call("/dashboards/draft/discard", body),
 	};
 }

@@ -84,6 +84,14 @@ export type Messages = {
 	followsFilters: (labels: readonly string[]) => string;
 	/** The grip that reorders a group. */
 	reorder: string;
+	// Editing a dashboard.
+	edit: string;
+	/** Over a dashboard being edited: who sees the changes. */
+	editing: string;
+	publish: string;
+	discard: string;
+	addWidget: string;
+	addToDashboard: string;
 };
 
 export const ENGLISH: Messages = {
@@ -174,6 +182,12 @@ export const ENGLISH: Messages = {
 			? "On the dashboard: no dashboard filter applies to it."
 			: `On the dashboard: follows its ${labels.join(", ")} ${labels.length === 1 ? "filter" : "filters"}.`,
 	reorder: "Drag, or use the arrow keys, to reorder",
+	edit: "Edit",
+	editing: "Editing. Only you see these changes until you publish.",
+	publish: "Publish",
+	discard: "Discard",
+	addWidget: "+ Add widget",
+	addToDashboard: "Add to dashboard",
 };
 
 /** What formatting reads besides a cell and its column: the locale, and the words to show. */

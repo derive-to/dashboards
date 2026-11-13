@@ -12,14 +12,21 @@ type Props = { widgetId: string; widget: Widget; onClose: () => void };
 /** Pages of the rows behind a tile, fetched as the viewer asks for more. */
 function usePages(widgetId: string) {
 	const { client } = useDashboards();
-	const { dashboardId, picks } = useDashboardScope();
+	const { dashboardId, picks, draft } = useDashboardScope();
 	return useSWRInfinite<RecordsResponse>(
 		(index, previous: RecordsResponse | null) =>
 			index > 0 && previous?.next === undefined
 				? null
-				: ["dd-records", dashboardId, widgetId, picks, index * PAGE],
-		([, , , , offset]: readonly [string, string, string, unknown, number]) =>
-			client.records({ dashboardId, widgetId, picks, offset, limit: PAGE }),
+				: ["dd-records", dashboardId, widgetId, picks, index * PAGE, draft],
+		([, , , , offset]: readonly [string, string, string, unknown, number, unknown]) =>
+			client.records({
+				dashboardId,
+				widgetId,
+				picks,
+				offset,
+				limit: PAGE,
+				...(draft === undefined ? {} : { draft }),
+			}),
 	);
 }
 

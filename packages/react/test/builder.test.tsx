@@ -68,6 +68,11 @@ function client(runs: WireQuery[]): DashboardsClient {
 		}),
 		controlValues: () => Promise.resolve({ values: [], more: false }),
 		records: () => Promise.reject(new Error("unused")),
+		startDraft: () => Promise.reject(new Error("unused")),
+		newDashboard: () => Promise.reject(new Error("unused")),
+		applyDraft: () => Promise.reject(new Error("unused")),
+		publishDraft: () => Promise.reject(new Error("unused")),
+		discardDraft: () => Promise.reject(new Error("unused")),
 	};
 }
 

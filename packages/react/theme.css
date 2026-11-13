@@ -43,6 +43,31 @@
 	flex-direction: column;
 	gap: var(--dd-gap);
 }
+.dd-header-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+}
+.dd-draft-bar {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 12px;
+	border: 1px solid var(--dd-accent);
+	border-radius: var(--dd-radius);
+	background: var(--dd-accent-soft);
+	font-size: 13px;
+}
+.dd-draft-bar > span:first-child {
+	margin-right: auto;
+}
+.dd-draft-error {
+	color: var(--dd-danger);
+}
+.dd-dashboard[data-editing="true"] .dd-tile {
+	border-style: dashed;
+}
 .dd-title {
 	font-size: 20px;
 	font-weight: 600;
@@ -132,8 +157,8 @@
 }
 .dd-tile-header {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: baseline;
-	justify-content: space-between;
 	gap: 8px;
 }
 .dd-tile-rows,
@@ -185,11 +210,19 @@
 .dd-records-more {
 	margin-top: 12px;
 }
+.dd-tile-actions {
+	display: flex;
+	gap: 6px;
+	margin-left: auto;
+}
 .dd-tile-title {
 	font-size: 13px;
 	font-weight: 600;
 	color: var(--dd-muted);
 	margin: 0 0 8px;
+	margin-right: auto;
+	flex: 1 0 auto;
+	max-width: 100%;
 }
 .dd-tile-body {
 	flex: 1;

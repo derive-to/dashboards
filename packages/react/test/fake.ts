@@ -1,0 +1,139 @@
+import type { Doc, Receipt, TileResult, TilesRequest } from "@derive-dashboards/core";
+import type { DashboardsClient } from "../src/index";
+
+/** The dashboard the component tests draw, and a client that answers for it. */
+export const doc: Doc = {
+	specVersion: 1,
+	meta: { title: "Acme overview" },
+	tabs: [
+		{
+			id: "main",
+			title: "Overview",
+			layout: [
+				{ widget: "open", x: 0, y: 0, w: 4, h: 2 },
+				{ widget: "byStatus", x: 4, y: 0, w: 8, h: 2 },
+				{ widget: "revenue", x: 0, y: 2, w: 4, h: 2 },
+			],
+		},
+	],
+	widgets: {
+		open: { kind: "number", title: "Open tasks", queries: {} },
+		byStatus: { kind: "table", title: "By status", queries: {} },
+		revenue: { kind: "number", title: "Revenue", queries: {} },
+	},
+	controls: [
+		{
+			id: "range",
+			label: "Created",
+			kind: "date_range",
+			presets: [{ last: 7, unit: "day", includeCurrent: true }],
+		},
+		{
+			id: "status",
+			label: "Status",
+			kind: "filter",
+			member: "task.status",
+			ops: ["equals", "in"],
+			values: ["open", "done"],
+			multi: true,
+		},
+		{
+			id: "priority",
+			label: "Priority",
+			kind: "filter",
+			member: "task.priority",
+			ops: ["equals"],
+			values: "lookup",
+			multi: false,
+		},
+	],
+	scope: { bySource: {} },
+};
+
+const receipt: Receipt = {
+	queryHash: "0",
+	provider: "builtin",
+	trust: "builtin",
+	sources: ["task"],
+	answeredBy: "base",
+	cache: "off",
+	calendar: { timezone: "UTC", weekStart: 1, fiscalYearStartMonth: 1 },
+	dataThrough: "2026-11-11T00:00:00Z",
+	computedAt: "2026-11-11T00:00:00Z",
+	consistency: "snapshot",
+	durationMs: 1,
+	rowsReturned: 1,
+	filter: { all: [] },
+	coverage: { applied: [], dropped: [] },
+	warnings: [],
+};
+
+export function fakeClient(calls: TilesRequest[]): DashboardsClient {
+	const response: { results: TileResult[] } = {
+		results: [
+			{
+				widgetId: "open",
+				columns: [{ as: "m1", label: "Open", type: "int" }],
+				rows: [[{ t: "int", v: "1234" }]],
+				status: "complete",
+				receipt,
+			},
+			{
+				widgetId: "byStatus",
+				columns: [
+					{ as: "d1", label: "Status", type: "string" },
+					{ as: "m1", label: "Tasks", type: "int" },
+				],
+				rows: [
+					["open", { t: "int", v: "3" }],
+					[{ mark: "all" }, { t: "int", v: "3" }],
+				],
+				status: "complete",
+				receipt,
+			},
+			{
+				widgetId: "revenue",
+				error: { code: "FORBIDDEN", message: "Only admins can see revenue." },
+			},
+		],
+	};
+	return {
+		meta: () => Promise.resolve({ sources: [], dashboards: [] }),
+		run: () => Promise.reject(new Error("Not in this test.")),
+		memberValues: () => Promise.resolve({ values: [], more: false }),
+		dashboard: (id) =>
+			Promise.resolve({
+				id,
+				version: 0,
+				document: doc,
+				can: { edit: false, manage: false },
+			}),
+		async *tiles(request) {
+			calls.push(request);
+			await Promise.resolve();
+			for (const [i, result] of response.results.entries()) {
+				yield "error" in result ? { i, ok: false, error: result.error } : { i, ok: true, result };
+			}
+			yield { done: true };
+		},
+		controlValues: (request) =>
+			Promise.resolve({
+				values: request.controlId === "priority" ? ["high", "low"] : [],
+				more: false,
+			}),
+		startDraft: () => Promise.reject(new Error("Not in this test.")),
+		newDashboard: () => Promise.reject(new Error("Not in this test.")),
+		applyDraft: () => Promise.reject(new Error("Not in this test.")),
+		publishDraft: () => Promise.reject(new Error("Not in this test.")),
+		discardDraft: () => Promise.reject(new Error("Not in this test.")),
+		records: (request) =>
+			Promise.resolve({
+				columns: [
+					{ member: "task.status", label: "Status", type: "string" },
+					{ member: "task.createdAt", label: "Created at", type: "time" },
+				],
+				rows: [["open", "2026-11-03T10:00:00.000000Z"]],
+				...(request.offset === 0 ? { next: 1 } : {}),
+			}),
+	};
+}

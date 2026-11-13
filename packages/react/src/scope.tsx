@@ -1,8 +1,8 @@
 import type { Picks } from "@derive-dashboards/core";
 import { createContext, useContext } from "react";
 
-/** What every part of one dashboard shares: which dashboard it is, and the viewer's picks. */
-export type DashboardScope = { dashboardId: string; picks: Picks };
+/** What every part of one dashboard shares: which dashboard it is, the viewer's picks, and whether it is the viewer's draft. */
+export type DashboardScope = { dashboardId: string; picks: Picks; draft?: true };
 
 export const ScopeContext = createContext<DashboardScope | null>(null);
 

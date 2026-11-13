@@ -1,5 +1,5 @@
 import type { TileResult, Widget } from "@derive-dashboards/core";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useDashboards } from "./context";
 import { RecordsPanel } from "./Records";
 
@@ -10,6 +10,8 @@ type Props = {
 	loading: boolean;
 	/** Control labels by id, to say which filters do not apply to this tile. */
 	controlLabels?: ReadonlyMap<string, string>;
+	/** Buttons beside the title, such as Edit and Remove while the dashboard is a draft. */
+	actions?: ReactNode;
 };
 
 function Body({ widget, result, loading }: Props) {
@@ -72,17 +74,20 @@ export function Tile(props: Props) {
 		<section className="dd-tile" aria-busy={props.loading} data-kind={props.widget.kind}>
 			<header className="dd-tile-header">
 				<h3 className="dd-tile-title">{props.widget.title}</h3>
-				{hasRows(props.result) ? (
-					<button
-						type="button"
-						className="dd-tile-rows"
-						onClick={() => {
-							setOpen(true);
-						}}
-					>
-						{messages.rows}
-					</button>
-				) : null}
+				<span className="dd-tile-actions">
+					{hasRows(props.result) ? (
+						<button
+							type="button"
+							className="dd-tile-rows"
+							onClick={() => {
+								setOpen(true);
+							}}
+						>
+							{messages.rows}
+						</button>
+					) : null}
+					{props.actions}
+				</span>
 			</header>
 			{open ? (
 				<RecordsPanel
