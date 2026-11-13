@@ -1,7 +1,7 @@
 import { createDashEndpoint } from "@derive-dashboards/core";
 import { bodies, parseWith } from "../body";
 import { checkDocument, versionDoc } from "../checks";
-import { editorOf, refuseAgent, storedId, storeFor } from "../editing";
+import { editorOf, storedId, storeFor } from "../editing";
 import type { Runtime } from "../execute";
 import { HttpError } from "../http";
 import { dashboardResource } from "../owner";
@@ -19,7 +19,6 @@ function restoreEndpoint(rt: Runtime) {
 		parse: (input) => parseWith(bodies.restore, input),
 		handler: async ({ body, principal, request }) => {
 			const user = userOf(principal);
-			refuseAgent(user, "restore a version");
 			const editor = editorOf(user);
 			const id = await storedId(rt, request, user, body.dashboardId);
 			if (id === null)
@@ -86,7 +85,7 @@ export function versionEndpoints(rt: Runtime) {
 				const resource = await dashboardResource(rt.options, request, user, body.dashboardId);
 				const editor = await rt.options.access.can(user.viewer, "edit", resource);
 				return {
-					versions: editor ? versions : versions.map(({ author: _a, proposedBy: _p, ...v }) => v),
+					versions: editor ? versions : versions.map(({ author: _a, ...v }) => v),
 				};
 			},
 		}),

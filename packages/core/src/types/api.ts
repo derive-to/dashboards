@@ -2,7 +2,7 @@ import type { Command, CommandBody, Doc } from "../document/types";
 import type { Cell, Picks, WireQuery } from "../query/types";
 import type { RecordColumn, Result } from "../result/types";
 import type { Issue, Primitive } from "./primitives";
-import type { Draft, Preview, Proposal, Published, VersionEntry } from "./store";
+import type { Draft, Preview, Published, VersionEntry } from "./store";
 
 /** The HTTP contract between the handler and its clients. */
 
@@ -45,12 +45,8 @@ export type DashboardResponse = {
 	id: string;
 	version: number;
 	document: Doc;
-	/**
-	 * What this viewer may do: edit opens a draft (only with a store); manage changes the lock;
-	 * publish makes a draft live. An agent edits but never publishes: its draft waits as a
-	 * proposal for the person it acts for.
-	 */
-	can: { edit: boolean; manage: boolean; publish: boolean };
+	/** What this viewer may do: edit opens a draft (only with a store); manage changes the lock. */
+	can: { edit: boolean; manage: boolean };
 	/** The caller's own new dashboard, served from their draft until its first publish. */
 	unpublished?: true;
 	/** The caller has an open draft of it, waiting to be resumed. */
@@ -186,18 +182,6 @@ export type CoreContract = {
 		body: { dashboardId: string; version: number };
 		answer: { version: number; document: Doc };
 	};
-	"/dashboards/proposals": {
-		body: { dashboardId?: string };
-		answer: { proposals: Proposal[] };
-	};
-	"/dashboards/proposals/adopt": {
-		body: { dashboardId: string; agentId: string; revision: number };
-		answer: DraftResponse;
-	};
-	"/dashboards/proposals/decline": {
-		body: { dashboardId: string; agentId: string };
-		answer: { declined: true };
-	};
 	"/dashboards/restore": {
 		body: { dashboardId: string; version: number; requestId: string };
 		answer: PublishResponse;
@@ -210,4 +194,4 @@ export type CoreContract = {
  * than reading a shape it does not know. A test recomputes it from the answer schemas, so a
  * change to an answer fails until this is updated.
  */
-export const CONTRACT_VERSION = "dbc71e3ea5697458";
+export const CONTRACT_VERSION = "da30b172b3cb2940";

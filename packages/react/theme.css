@@ -12,8 +12,6 @@
 	--dd-good-soft: #dcfce7;
 	--dd-warn: #b45309;
 	--dd-warn-soft: #fef3c7;
-	--dd-agent: #6d28d9;
-	--dd-agent-soft: #ede9fe;
 	--dd-panel: 320px;
 	--dd-radius: 10px;
 	--dd-gap: 16px;
@@ -35,8 +33,6 @@
 		--dd-good-soft: #14321f;
 		--dd-warn: #fbbf24;
 		--dd-warn-soft: #3a2a0a;
-		--dd-agent: #a78bfa;
-		--dd-agent-soft: #2a1f4a;
 	}
 }
 :root[data-theme="dark"] {
@@ -52,8 +48,6 @@
 	--dd-good-soft: #14321f;
 	--dd-warn: #fbbf24;
 	--dd-warn-soft: #3a2a0a;
-	--dd-agent: #a78bfa;
-	--dd-agent-soft: #2a1f4a;
 }
 .dd-dashboard {
 	font-family: var(--dd-font);
@@ -91,10 +85,6 @@
 .dd-draft-bar button {
 	white-space: nowrap;
 	flex-shrink: 0;
-}
-.dd-draft-bar[data-proposal="true"] {
-	border-color: var(--dd-agent);
-	background: var(--dd-agent-soft);
 }
 .dd-count {
 	font: inherit;
@@ -875,7 +865,7 @@ details.dd-builder-section > button {
 	border-color: transparent;
 }
 
-/* The side panel: review, history and an agent's proposal open beside the canvas, never over it. */
+/* The side panel: review and history open beside the canvas, never over it. */
 .dd-dashboard[data-panel="true"] {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) var(--dd-panel);
@@ -1078,7 +1068,6 @@ details.dd-builder-section > button {
 	border-radius: var(--dd-radius);
 }
 .dd-notice,
-.dd-proposal-bar,
 .dd-version-bar {
 	display: flex;
 	flex-wrap: wrap;
@@ -1089,21 +1078,12 @@ details.dd-builder-section > button {
 	font-size: 13px;
 }
 .dd-notice > span:first-child,
-.dd-proposal-bar > span:first-child,
 .dd-version-bar > span:first-child {
 	margin-right: auto;
 }
 .dd-notice {
 	border: 1px solid var(--dd-good);
 	background: var(--dd-good-soft);
-}
-.dd-proposal-bar {
-	border: 1px solid var(--dd-agent);
-	background: var(--dd-agent-soft);
-}
-.dd-proposal-bar .dd-primary {
-	background: var(--dd-agent);
-	border-color: var(--dd-agent);
 }
 .dd-version-bar {
 	border: 1px solid var(--dd-line);

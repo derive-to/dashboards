@@ -3,7 +3,6 @@ import type { DashboardProps } from "./Dashboard";
 import { EditBar } from "./EditBar";
 import { HistoryPanel, VersionBar } from "./History";
 import { PublishedNotice } from "./Notice";
-import { ProposalBar } from "./Proposals";
 import { ReviewPanel } from "./ReviewPanel";
 import type { Board } from "./useBoard";
 
@@ -34,26 +33,16 @@ function Published({ board, props }: { board: Board; props: DashboardProps }) {
 	);
 }
 
-/** The bars over the canvas: the publish notice, the edit bar or a proposal, an earlier version's bar. */
+/** The bars over the canvas: the publish notice, the edit bar, an earlier version's bar. */
 export function Bars({ board, props }: { board: Board; props: DashboardProps }) {
 	const { edit, panels } = board;
 	return (
 		<>
 			<Published board={board} props={props} />
-			{edit.draft === undefined ? (
-				<ProposalBar
-					dashboardId={props.id}
-					enabled={board.canEdit}
-					onAdopted={(draft) => {
-						edit.replace(draft);
-						panels.openReview();
-					}}
-				/>
-			) : (
+			{edit.draft === undefined ? null : (
 				<EditBar
 					edit={edit}
 					doc={board.shown?.doc ?? edit.draft.doc}
-					canPublish={board.canPublish}
 					onReview={panels.openReview}
 				/>
 			)}

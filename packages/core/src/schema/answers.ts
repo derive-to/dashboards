@@ -131,7 +131,7 @@ const dashboard = z.looseObject({
 	id: z.string(),
 	version: z.number(),
 	document: documentSchema,
-	can: z.looseObject({ edit: z.boolean(), manage: z.boolean(), publish: z.boolean() }),
+	can: z.looseObject({ edit: z.boolean(), manage: z.boolean() }),
 	unpublished: z.literal(true).exactOptional(),
 	hasDraft: z.literal(true).exactOptional(),
 }) satisfies z.ZodType<DashboardResponse>;

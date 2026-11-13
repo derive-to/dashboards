@@ -2,7 +2,7 @@ import { createDashEndpoint, type Doc, emptyDoc } from "@derive-dashboards/core"
 import { parseCommands } from "@derive-dashboards/core/schema";
 import { bodies, parseWith } from "../body";
 import { checkCommands, checkDocument, versionDoc } from "../checks";
-import { editorOf, refuseAgent, rowId, storeFor, targetOf } from "../editing";
+import { editorOf, rowId, storeFor, targetOf } from "../editing";
 import type { Runtime } from "../execute";
 import { HttpError } from "../http";
 import { dashboardResource } from "../owner";
@@ -95,7 +95,6 @@ function closeEndpoints(rt: Runtime) {
 			parse: (input) => parseWith(bodies.publishDraft, input),
 			handler: async ({ body, principal, request }) => {
 				const user = userOf(principal);
-				refuseAgent(user, "publish");
 				const editor = editorOf(user);
 				const published = await storeFor(rt, request).publish({
 					...editor,

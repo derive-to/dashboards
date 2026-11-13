@@ -106,7 +106,7 @@ export function fakeClient(calls: TilesRequest[]): DashboardsClient {
 				id,
 				version: 0,
 				document: doc,
-				can: { edit: false, manage: false, publish: false },
+				can: { edit: false, manage: false },
 			}),
 		async *tiles(request) {
 			calls.push(request);
@@ -133,9 +133,6 @@ export function fakeClient(calls: TilesRequest[]): DashboardsClient {
 		previewDraft: () => Promise.reject(new Error("Not in this test.")),
 		rebaseDraft: () => Promise.reject(new Error("Not in this test.")),
 		version: () => Promise.reject(new Error("Not in this test.")),
-		proposals: () => Promise.resolve({ proposals: [] }),
-		adoptProposal: () => Promise.reject(new Error("Not in this test.")),
-		declineProposal: () => Promise.reject(new Error("Not in this test.")),
 		records: (request) =>
 			Promise.resolve({
 				columns: [

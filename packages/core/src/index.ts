@@ -202,7 +202,6 @@ export type {
 	Draft,
 	DraftTarget,
 	Preview,
-	Proposal,
 	Published,
 	Refusal,
 	Row,

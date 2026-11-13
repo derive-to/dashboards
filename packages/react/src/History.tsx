@@ -15,10 +15,7 @@ function Entry(props: {
 	const { messages, locale, authorName } = useDashboards();
 	const { entry } = props;
 	const name = entry.author === undefined ? undefined : authorName?.(entry.author);
-	const agent =
-		entry.proposedBy === undefined
-			? undefined
-			: (authorName?.(entry.proposedBy) ?? entry.proposedBy.id);
+	const agent = entry.author?.kind === "agent";
 	const when = formatInstant(entry.createdAt, locale);
 	return (
 		<li data-current={props.current}>
@@ -26,9 +23,7 @@ function Entry(props: {
 				<strong>{messages.version(entry.version)}</strong>
 				{props.current ? <em>{messages.current}</em> : null}
 				<span>{[when, name].filter((part) => part !== undefined).join(" · ")}</span>
-				{agent === undefined ? null : (
-					<span className="dd-history-note">{messages.proposedBy(agent)}</span>
-				)}
+				{agent ? <span className="dd-history-note">{messages.byAgent}</span> : null}
 				{entry.restoredFrom === undefined ? null : (
 					<span className="dd-history-note">{messages.restoredFrom(entry.restoredFrom)}</span>
 				)}

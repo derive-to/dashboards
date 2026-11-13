@@ -83,7 +83,7 @@ export function readEndpoints(rt: Runtime) {
 				const waiting = canEdit && (await hasOpenDraft(rt, request, user, body.dashboardId));
 				return {
 					...loaded,
-					can: { edit: canEdit, manage, publish: canEdit && user.viewer.agent === undefined },
+					can: { edit: canEdit, manage },
 					...(waiting ? { hasDraft: true as const } : {}),
 				};
 			},

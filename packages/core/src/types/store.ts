@@ -84,8 +84,6 @@ export type Draft = {
 	changes: readonly Change[];
 	/** How many edits Undo can step back through. */
 	steps: number;
-	/** The agent whose proposal this draft was adopted from, so the version names both. */
-	proposedBy?: Author;
 };
 
 export type StoredVersion = {
@@ -111,8 +109,6 @@ export type VersionEntry = {
 	basedOn?: number;
 	/** The version it brought back, when it was a restore. */
 	restoredFrom?: number;
-	/** The agent that proposed it, when a person published an agent's proposal. */
-	proposedBy?: Author;
 };
 
 /**
@@ -146,17 +142,6 @@ export type Refusal = {
 	widget?: { id: string; title: string };
 };
 
-/** An agent's open draft of a dashboard, waiting for the person it acts for. */
-export type Proposal = {
-	dashboardId: string;
-	title: string;
-	agent: Author;
-	baseVersion: number;
-	/** The proposal's revision: adopting names it, so what goes in is what was checked. */
-	revision: number;
-	changes: readonly Change[];
-	updatedAt: string;
-};
 type ByAuthor = Ref & { author: Author };
 
 /** What the runtime reads: a tenant's dashboards and their versions. */
@@ -220,12 +205,6 @@ export interface DashboardStore extends DashboardReader {
 	publish(
 		a: ByAuthor & { expectedRevision: number; requestId: string; head: number },
 	): Promise<Published>;
-	/** The open drafts agents made for a person, optionally of one dashboard. */
-	proposals(a: { tenant: Tenant; for: string; id?: string }): Promise<Proposal[]>;
-	/** Makes an agent's proposal the person's own draft, which names the agent, and closes the proposal. */
-	adopt(a: ByAuthor & { agent: Author; expectedRevision: number }): Promise<Draft>;
-	/** Closes an agent's proposal to this person unpublished. */
-	decline(a: ByAuthor & { agent: Author }): Promise<void>;
 	/** The dashboard's published versions, newest first. */
 	versions(a: Ref): Promise<VersionEntry[]>;
 	/**

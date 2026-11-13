@@ -24,7 +24,6 @@ export { FilterBar } from "./FilterBar";
 export { formatBucket, formatCell, formatInstant, formatTick, plotValue } from "./format";
 export { HistoryPanel, VersionBar } from "./History";
 export { type CellFormat, ENGLISH, type Messages } from "./messages";
-export { ProposalBar } from "./Proposals";
 export { RecordsPanel } from "./Records";
 export { ChangeList, Panel, ReviewPanel } from "./ReviewPanel";
 export type { ClientSchemas } from "./read";

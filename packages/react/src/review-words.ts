@@ -1,6 +1,6 @@
 import type { Change, CommandBody, WidgetPart } from "@derive-dashboards/core";
 
-/** The words of reviewing, publishing, history, links and proposals. Part of `Messages`. */
+/** The words of reviewing, publishing, history and links. Part of `Messages`. */
 export type ReviewMessages = {
 	/** The edit bar. */
 	noChangesYet: string;
@@ -9,10 +9,6 @@ export type ReviewMessages = {
 	draftSaved: string;
 	redo: string;
 	reviewAndPublish: string;
-	fromProposal: (agent: string) => string;
-	/** An agent's own bar: its changes wait for the person it acts for. */
-	proposing: string;
-	proposedChanges: string;
 	undid: (what: string) => string;
 	/** What an undone edit was, from its first command and the widget's title: "moved “Hours”". */
 	undone: (type: CommandBody["type"], title: string | undefined) => string;
@@ -46,11 +42,8 @@ export type ReviewMessages = {
 	copyOf: (title: string) => string;
 	restoreAs: (n: number) => string;
 	restoreVersionAsk: (n: number, next: number) => string;
-	proposedBy: (agent: string) => string;
-	/** Proposals. */
-	proposes: (agent: string, changes: number) => string;
-	reviewProposal: string;
-	decline: string;
+	/** Beside a version an agent published. */
+	byAgent: string;
 	/** Links and the list. */
 	share: string;
 	linkCopied: string;
@@ -118,9 +111,6 @@ export const ENGLISH_REVIEW: ReviewMessages = {
 	draftSaved: "Draft saved",
 	redo: "Redo",
 	reviewAndPublish: "Review and publish",
-	fromProposal: (agent) => `From ${agent}'s proposal`,
-	proposing: "Proposing changes. The person you act for reviews and publishes them.",
-	proposedChanges: "Proposed changes",
 	undid: (what) => `Undid: ${what}`,
 	undone: (type, title) => {
 		const named = title === undefined ? "a widget" : `“${title}”`;
@@ -174,10 +164,7 @@ export const ENGLISH_REVIEW: ReviewMessages = {
 	restoreAs: (n) => `Restore as version ${String(n)}`,
 	restoreVersionAsk: (n, next) =>
 		`Restore version ${String(n)}? It becomes version ${String(next)} for everyone. The versions between stay in history.`,
-	proposedBy: (agent) => `from ${agent}'s proposal`,
-	proposes: (agent, changes) => `${agent} proposes ${plural(changes, "change")}`,
-	reviewProposal: "Review",
-	decline: "Decline",
+	byAgent: "published by an agent",
 	share: "Share",
 	linkCopied: "Link copied. It opens with this tab and these filters.",
 	droppedFromLink: (names) =>

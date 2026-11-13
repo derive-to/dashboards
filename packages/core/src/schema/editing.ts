@@ -1,11 +1,11 @@
 import { z } from "zod";
 import type { Change } from "../document/diff";
 import type { CoreContract } from "../types/api";
-import type { Draft, Preview, Proposal, Published, VersionEntry } from "../types/store";
+import type { Draft, Preview, Published, VersionEntry } from "../types/store";
 import { commandBodySchema } from "./commands";
 import { documentSchema } from "./document";
 
-/** The answers of the editing endpoints: drafts, review, publish, history and proposals. */
+/** The answers of the editing endpoints: drafts, review, publish and history. */
 
 const author = z.looseObject({
 	id: z.string(),
@@ -60,7 +60,6 @@ const draft = z.looseObject({
 	doc: documentSchema,
 	changes,
 	steps: z.number(),
-	proposedBy: author.exactOptional(),
 }) satisfies z.ZodType<Draft>;
 
 const published = z.looseObject({
@@ -75,7 +74,6 @@ const versionEntry = z.looseObject({
 	createdAt: z.string(),
 	basedOn: z.number().exactOptional(),
 	restoredFrom: z.number().exactOptional(),
-	proposedBy: author.exactOptional(),
 }) satisfies z.ZodType<VersionEntry>;
 
 const preview = z.looseObject({
@@ -97,16 +95,6 @@ const preview = z.looseObject({
 	publishedBy: z.looseObject({ author: author.exactOptional(), at: z.string() }).exactOptional(),
 }) satisfies z.ZodType<Preview>;
 
-const proposal = z.looseObject({
-	dashboardId: z.string(),
-	title: z.string(),
-	agent: author,
-	baseVersion: z.number(),
-	revision: z.number(),
-	changes,
-	updatedAt: z.string(),
-}) satisfies z.ZodType<Proposal>;
-
 type Editing =
 	| "/dashboards/draft/start"
 	| "/dashboards/new"
@@ -118,10 +106,7 @@ type Editing =
 	| "/dashboards/draft/discard"
 	| "/dashboards/versions"
 	| "/dashboards/version"
-	| "/dashboards/restore"
-	| "/dashboards/proposals"
-	| "/dashboards/proposals/adopt"
-	| "/dashboards/proposals/decline";
+	| "/dashboards/restore";
 
 export const editingAnswers = {
 	"/dashboards/draft/start": draft,
@@ -135,7 +120,4 @@ export const editingAnswers = {
 	"/dashboards/versions": z.looseObject({ versions: z.array(versionEntry) }),
 	"/dashboards/version": z.looseObject({ version: z.number(), document: documentSchema }),
 	"/dashboards/restore": published,
-	"/dashboards/proposals": z.looseObject({ proposals: z.array(proposal) }),
-	"/dashboards/proposals/adopt": draft,
-	"/dashboards/proposals/decline": z.looseObject({ declined: z.literal(true) }),
 } satisfies { [P in Editing]: z.ZodType<CoreContract[P]["answer"]> };

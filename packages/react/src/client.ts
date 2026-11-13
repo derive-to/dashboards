@@ -59,16 +59,6 @@ export type DashboardsClient = {
 	version(request: BodyOf<"/dashboards/version">): Answer<"/dashboards/version">;
 	/** Publishes an old version as the next one, for everyone. */
 	restore(request: BodyOf<"/dashboards/restore">): Answer<"/dashboards/restore">;
-	/** Agents' proposals waiting for the viewer, optionally on one dashboard. */
-	proposals(request: BodyOf<"/dashboards/proposals">): Answer<"/dashboards/proposals">;
-	/** Makes an agent's proposal the viewer's own draft, to review and publish. */
-	adoptProposal(
-		request: BodyOf<"/dashboards/proposals/adopt">,
-	): Answer<"/dashboards/proposals/adopt">;
-	/** Closes an agent's proposal without publishing it. */
-	declineProposal(
-		request: BodyOf<"/dashboards/proposals/decline">,
-	): Answer<"/dashboards/proposals/decline">;
 };
 
 export type ClientOptions = {
@@ -222,8 +212,5 @@ function methods(core: Core): Omit<DashboardsClient, "tiles"> {
 		versions: (dashboardId) => core("/dashboards/versions", { dashboardId }),
 		version: (body) => core("/dashboards/version", body),
 		restore: (body) => core("/dashboards/restore", body),
-		proposals: (body) => core("/dashboards/proposals", body),
-		adoptProposal: (body) => core("/dashboards/proposals/adopt", body),
-		declineProposal: (body) => core("/dashboards/proposals/decline", body),
 	};
 }

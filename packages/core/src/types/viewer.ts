@@ -11,7 +11,8 @@ export type Viewer = {
 	locale?: string;
 	/**
 	 * Set when the caller is an agent rather than a person: the id of the person it acts for.
-	 * An agent's edits are drafted as the agent, and only that person publishes them.
+	 * It edits and publishes as itself, with whatever the host's `can` grants it, and history
+	 * shows it as an agent.
 	 */
 	agent?: { for: string };
 };

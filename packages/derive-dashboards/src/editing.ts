@@ -50,19 +50,6 @@ export function editorOf(user: User): { tenant: Record<string, string>; author: 
 	return { tenant: principalTenant(user), author };
 }
 
-/**
- * Publishing and restoring are a person's: an agent drafts, and the person it acts for
- * reviews its draft as a proposal and publishes it.
- */
-export function refuseAgent(user: User, what: string): void {
-	if (user.viewer.agent !== undefined)
-		throw new HttpError(
-			403,
-			"FORBIDDEN",
-			`An agent cannot ${what}. Its changes wait as a proposal for the person it acts for.`,
-		);
-}
-
 /** The stored row id behind the id a client uses: a built-in's copy is found by its key. */
 export async function rowId(rt: Runtime, request: Request, user: User, id: string) {
 	const stored = await storedId(rt, request, user, id);

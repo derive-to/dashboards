@@ -9,79 +9,50 @@ const codeOf = (r: { status: number; body: { error?: { code: string } } }) => [
 ];
 
 describe("agents", () => {
-	it("draft as themselves, never publish, and wait for the person they act for", async () => {
+	it("edit and publish as themselves, and history names them as agents", async () => {
 		const id = await published("Agent", 1);
-		await ask("/dashboards/draft/start", "agent", { dashboardId: id });
+		const draft = (await ask("/dashboards/draft/start", "agent", { dashboardId: id })).body;
+		expect(draft.authorId).toBe("research-bot");
 		await ask("/dashboards/draft/apply", "agent", {
 			dashboardId: id,
 			baseRevision: 0,
-			commands: [add("g-a", "proposed")],
+			commands: [add("g-a", "added")],
 		});
-		const own = await ask("/dashboards/draft/publish", "agent", {
+		const done = await ask("/dashboards/draft/publish", "agent", {
 			dashboardId: id,
 			expectedRevision: 1,
-			requestId: "g-p0",
+			requestId: "g-p",
 			head: 1,
 		});
-		expect(codeOf(own)).toEqual([403, "FORBIDDEN"]);
-		expect((await ask("/dashboards/proposals", "narrow", {})).body.proposals).toEqual([]);
-		const listed = await ask("/dashboards/proposals", "admin", { dashboardId: id });
-		expect(listed.body.proposals).toEqual([
-			expect.objectContaining({
-				dashboardId: id,
-				agent: { id: "research-bot", kind: "agent", for: "u1" },
-				changes: [expect.objectContaining({ kind: "widget.added", widget: "proposed" })],
-			}),
+		expect(done.body).toMatchObject({ version: 2 });
+		expect(widgetIds((await ask("/dashboards/get", "member", { dashboardId: id })).body)).toEqual([
+			"added",
+			"w1",
 		]);
-		const adopted = await ask("/dashboards/proposals/adopt", "admin", {
-			dashboardId: id,
-			agentId: "research-bot",
-			revision: 1,
-		});
-		expect(adopted.body).toMatchObject({
-			proposedBy: { id: "research-bot", kind: "agent" },
-			steps: 1,
-		});
-		expect((await ask("/dashboards/proposals", "admin", {})).body.proposals).toEqual([]);
-		await ask("/dashboards/draft/publish", "admin", {
-			dashboardId: id,
-			expectedRevision: adopted.body.revision,
-			requestId: "g-p1",
-			head: 1,
-		});
 		const history = await ask("/dashboards/versions", "admin", { dashboardId: id });
 		expect(history.body.versions?.[0]).toMatchObject({
 			version: 2,
-			author: { id: "u1", kind: "user" },
-			proposedBy: { id: "research-bot", kind: "agent" },
+			author: { id: "research-bot", kind: "agent" },
 		});
-		expect(
-			(await ask("/dashboards/versions", "member", { dashboardId: id })).body.versions?.[0],
-		).not.toHaveProperty("proposedBy");
 	});
 
-	it("can have a proposal declined, and cannot restore", async () => {
-		const id = await published("Declined", 2);
-		await ask("/dashboards/draft/start", "agent", { dashboardId: id });
-		await ask("/dashboards/draft/apply", "agent", {
-			dashboardId: id,
-			baseRevision: 0,
-			commands: [add("x-a", "nope")],
-		});
-		const restore = await ask("/dashboards/restore", "agent", {
+	it("restore, and keep their work for each person they act for apart", async () => {
+		const id = await published("AgentRestore", 2);
+		const back = await ask("/dashboards/restore", "agent", {
 			dashboardId: id,
 			version: 1,
 			requestId: "x-r",
 		});
-		expect(codeOf(restore)).toEqual([403, "FORBIDDEN"]);
-		const declined = await ask("/dashboards/proposals/decline", "admin", {
+		expect(back.body).toMatchObject({ version: 3 });
+		await ask("/dashboards/draft/start", "agent", { dashboardId: id });
+		await ask("/dashboards/draft/apply", "agent", {
 			dashboardId: id,
-			agentId: "research-bot",
+			baseRevision: 0,
+			commands: [add("tp-1", "forAda")],
 		});
-		expect(declined.body).toEqual({ declined: true });
-		expect(
-			(await ask("/dashboards/proposals", "admin", { dashboardId: id })).body.proposals,
-		).toEqual([]);
+		const other = (await ask("/dashboards/draft/start", "agentForNarrow", { dashboardId: id }))
+			.body;
+		expect(other.changes).toEqual([]);
 	});
 });
 

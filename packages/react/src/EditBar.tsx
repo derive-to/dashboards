@@ -64,45 +64,19 @@ function Steps({ edit }: { edit: DraftEditor }) {
 	);
 }
 
-/** Who sees the changes, or whose proposal they came from. */
-function Who({ edit, canPublish }: { edit: DraftEditor; canPublish: boolean }) {
-	const { messages, authorName } = useDashboards();
-	const agent = edit.draft?.proposedBy;
-	const ownWords =
-		agent === undefined ? messages.editing : messages.fromProposal(authorName?.(agent) ?? agent.id);
-	const words = canPublish ? ownWords : messages.proposing;
-	return <span className="dd-draft-who">{words}</span>;
-}
-
 /**
- * The bar over a dashboard being edited: who sees the changes (or whose proposal they came
- * from), how many there are (which opens the review), Undo and Redo across the whole draft,
- * Discard, and Review and publish. Every action has a keyboard shortcut.
+ * The bar over a dashboard being edited: who sees the changes, how many there are (which opens
+ * the review), Undo and Redo across the whole draft, Discard, and Review and publish. Every
+ * action has a keyboard shortcut.
  */
-export function EditBar(props: {
-	edit: DraftEditor;
-	doc: Doc;
-	/** False for an agent: no Publish, and the bar says who will. */
-	canPublish: boolean;
-	onReview: () => void;
-}) {
+export function EditBar(props: { edit: DraftEditor; doc: Doc; onReview: () => void }) {
 	const { messages } = useDashboards();
 	const { edit, onReview } = props;
 	const count = edit.draft?.changes.length ?? 0;
 	return (
-		<div
-			className="dd-draft-bar"
-			role="toolbar"
-			aria-label={messages.editing}
-			data-proposal={edit.draft?.proposedBy !== undefined || !props.canPublish}
-		>
-			<Who edit={edit} canPublish={props.canPublish} />
-			<button
-				type="button"
-				className="dd-count"
-				disabled={count === 0 || !props.canPublish}
-				onClick={onReview}
-			>
+		<div className="dd-draft-bar" role="toolbar" aria-label={messages.editing}>
+			<span className="dd-draft-who">{messages.editing}</span>
+			<button type="button" className="dd-count" disabled={count === 0} onClick={onReview}>
 				{count === 0 ? messages.noChangesYet : messages.changeCount(count)}
 			</button>
 			<SaveState edit={edit} doc={props.doc} />
@@ -113,9 +87,7 @@ export function EditBar(props: {
 				</span>
 			)}
 			<DiscardButton edit={edit} />
-			{props.canPublish ? (
-				<ReviewButton count={count} busy={edit.busy} onReview={onReview} />
-			) : null}
+			<ReviewButton count={count} busy={edit.busy} onReview={onReview} />
 		</div>
 	);
 }

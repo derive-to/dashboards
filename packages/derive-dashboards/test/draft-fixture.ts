@@ -4,7 +4,6 @@ import type {
 	DashboardResponse,
 	Draft,
 	Preview,
-	Proposal,
 	PublishResponse,
 	Resource,
 	VersionEntry,
@@ -53,7 +52,6 @@ type Body = Partial<
 			discarded: true;
 			changes: Draft["changes"];
 			undone: unknown[];
-			proposals: Proposal[];
 			head: number;
 			since: Preview["since"];
 			refused: Preview["refused"];

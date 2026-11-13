@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, describe, expect, it } from "vitest";
 import { Dashboard, DashboardsProvider } from "../src/index";
 import { fakeClient } from "./fake";
-import { draftOf, editable, preview, removed, show, without } from "./review-fixture";
+import { editable, show, without } from "./review-fixture";
 
 afterEach(cleanup);
 
@@ -37,42 +37,6 @@ describe("history", () => {
 		expect(screen.getByText(/It becomes version 3 for everyone/u)).toBeTruthy();
 		fireEvent.click(screen.getByRole("button", { name: "Restore as version 3" }));
 		await expect.poll(() => restored).toMatchObject([{ version: 1 }]);
-	});
-});
-
-describe("an agent's proposal", () => {
-	it("waits in its own bar, and Review makes it the person's draft and opens the review", async () => {
-		const proposed = {
-			...draftOf(1, without, [removed], 1),
-			proposedBy: { id: "bot", kind: "agent" as const },
-		};
-		const client = editable({
-			proposals: () =>
-				Promise.resolve({
-					proposals: [
-						{
-							dashboardId: "default:acme",
-							title: "Acme",
-							agent: { id: "bot", kind: "agent", for: "u1" },
-							baseVersion: 2,
-							revision: 1,
-							changes: [removed],
-							updatedAt: "2026-11-12T10:00:00Z",
-						},
-					],
-				}),
-			adoptProposal: () => Promise.resolve(proposed),
-			previewDraft: () => Promise.resolve(preview({ head: 2, base: 2 })),
-		});
-		render(
-			<DashboardsProvider client={client} locale="en-US" authorName={() => "Research agent"}>
-				<Dashboard id="default:acme" />
-			</DashboardsProvider>,
-		);
-		expect(await screen.findByText("Research agent proposes 1 change")).toBeTruthy();
-		fireEvent.click(screen.getByRole("button", { name: "Review" }));
-		expect(await screen.findByText("From Research agent's proposal")).toBeTruthy();
-		expect(await screen.findByRole("complementary", { name: "Review changes" })).toBeTruthy();
 	});
 });
 

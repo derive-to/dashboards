@@ -89,7 +89,7 @@ export async function insertDashboard(
 
 /**
  * The id a draft row is kept under. An agent keeps one draft per dashboard for each person it
- * acts for, so its work for one person never shows in another's proposal. The draft's unique
+ * acts for, so its work for one person never mixes with its work for another. The draft's unique
  * key is (dashboard, author kind, author id), so an agent's id carries the person, length
  * first, which no two pairs of ids share. The person is also kept in `for_id`.
  */
@@ -105,11 +105,6 @@ function authorIdOf(row: Row): string {
 	const person = row["for_id"];
 	if (row["author_kind"] !== "agent" || typeof person !== "string") return key;
 	return key.slice(`${String(person.length)}:${person}:`.length);
-}
-
-/** The agent behind an agent's draft row, with the person it acts for. */
-export function agentOfDraft(row: Row): Author {
-	return { id: authorIdOf(row), kind: "agent", for: String(row["for_id"]) };
 }
 
 /** The author's draft row of a dashboard, open or closed; null when there has never been one. */
@@ -154,7 +149,6 @@ export function authorIn(row: Row, prefix: string): Author | undefined {
 export function draftOf(row: Row, steps: number): Draft {
 	const doc = draftDoc(row);
 	const base = baseDoc(row);
-	const proposedBy = authorIn(row, "proposed_by");
 	return {
 		dashboardId: String(row["dashboard_id"]),
 		authorId: authorIdOf(row),
@@ -164,7 +158,6 @@ export function draftOf(row: Row, steps: number): Draft {
 		doc,
 		changes: base === undefined ? [] : diffDocs(base, doc),
 		steps: base === undefined ? 0 : steps,
-		...(proposedBy === undefined ? {} : { proposedBy }),
 	};
 }
 

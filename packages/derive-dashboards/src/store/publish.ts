@@ -12,7 +12,6 @@ import { keptCommands } from "./commands";
 import { expectHead } from "./review";
 import {
 	advanceDraft,
-	authorIn,
 	dashboardRow,
 	draftDoc,
 	draftRow,
@@ -69,7 +68,6 @@ export async function insertVersion(
 		doc: Doc;
 		basedOn: number;
 		restoredFrom?: number;
-		proposedBy?: Author;
 	},
 ) {
 	await tx.create({
@@ -87,8 +85,6 @@ export async function insertVersion(
 			based_on: a.basedOn === 0 ? null : a.basedOn,
 			restored_from: a.restoredFrom ?? null,
 			message: null,
-			proposed_by_id: a.proposedBy?.id ?? null,
-			proposed_by_kind: a.proposedBy?.kind ?? null,
 			created_at: now(),
 		},
 	});
@@ -163,14 +159,12 @@ export function publish(
 		}
 		const { doc, head, replayedOn } = await publishedDoc(tx, row, dashboard, a.head);
 		const n = head + 1;
-		const proposedBy = authorIn(row, "proposed_by");
 		await insertVersion(tx, {
 			...a,
 			dashboardId: dashboard["id"],
 			n,
 			doc,
 			basedOn: Number(row["base_version"]),
-			...(proposedBy === undefined ? {} : { proposedBy }),
 		});
 		await advanceHead(tx, dashboard["id"], head, doc);
 		await tx.deleteMany({

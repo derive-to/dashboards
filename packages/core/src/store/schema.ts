@@ -77,9 +77,6 @@ export const TABLES = {
 			based_on: { type: "integer", nullable: true },
 			restored_from: { type: "integer", nullable: true },
 			message: optionalText,
-			/** The agent whose proposal a person published, so history names both. */
-			proposed_by_id: optionalText,
-			proposed_by_kind: optionalText,
 			created_at: at,
 		},
 		primaryKey: ["id"],
@@ -108,11 +105,8 @@ export const TABLES = {
 			closed_by: optionalText,
 			/** The document it started from; the draft is this with its commands applied, so Undo replays them. */
 			base_spec: { type: "json", nullable: true },
-			/** An agent's draft: the person it acts for, who sees it as a proposal. */
+			/** An agent's draft: the person it acts for. An agent keeps one draft per person. */
 			for_id: optionalText,
-			/** A person's draft adopted from an agent's proposal: that agent. */
-			proposed_by_id: optionalText,
-			proposed_by_kind: optionalText,
 			updated_at: at,
 		},
 		primaryKey: ["id"],

@@ -2,7 +2,6 @@ import type { Runtime } from "../execute";
 import { dashboardEndpoints } from "./dashboards";
 import { draftEndpoints } from "./drafts";
 import { metaEndpoints } from "./meta";
-import { proposalEndpoints } from "./proposals";
 import { queryEndpoints } from "./query";
 import { readEndpoints } from "./read";
 import { reviewEndpoints } from "./review";
@@ -12,7 +11,7 @@ import { versionEndpoints } from "./versions";
 export function coreEndpoints(rt: Runtime) {
 	const meta = metaEndpoints(rt);
 	const dashboards = { ...readEndpoints(rt), ...dashboardEndpoints(rt) };
-	const drafts = { ...draftEndpoints(rt), ...reviewEndpoints(rt), ...proposalEndpoints(rt) };
+	const drafts = { ...draftEndpoints(rt), ...reviewEndpoints(rt) };
 	const query = queryEndpoints(rt);
 	const history = versionEndpoints(rt);
 	const names = [meta, dashboards, drafts, query, history].flatMap((g) => Object.keys(g));

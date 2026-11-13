@@ -222,9 +222,7 @@ export function ReviewPanel(
 			<Merged review={review} onPoint={onPoint} />
 			<RefusedList review={review} edit={edit} busy={busy} />
 			<section>
-				<h4>
-					{edit.draft?.proposedBy === undefined ? messages.yourChanges : messages.proposedChanges}
-				</h4>
+				<h4>{messages.yourChanges}</h4>
 				{preview !== undefined && preview.changes.length === 0 ? (
 					<p className="dd-tile-note">{messages.nothingToPublish}</p>
 				) : null}

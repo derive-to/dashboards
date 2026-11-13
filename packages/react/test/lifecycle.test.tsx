@@ -58,7 +58,7 @@ describe("a dashboard's life", () => {
 					id,
 					version: 0,
 					document: doc,
-					can: { edit: true, manage: false, publish: true },
+					can: { edit: true, manage: false },
 					unpublished: true,
 				}),
 			startDraft: (id) => {
@@ -85,7 +85,7 @@ describe("a dashboard's life", () => {
 					id,
 					version: 2,
 					document: doc,
-					can: { edit: true, manage: false, publish: true },
+					can: { edit: true, manage: false },
 				}),
 			versions: () =>
 				Promise.resolve({
@@ -125,7 +125,7 @@ describe("a dashboard's life", () => {
 					id,
 					version: 1,
 					document: doc,
-					can: { edit: true, manage: false, publish: true },
+					can: { edit: true, manage: false },
 				}),
 			startDraft: (id) =>
 				Promise.resolve({

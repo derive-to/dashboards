@@ -25,7 +25,7 @@ describe("editing", () => {
 					id,
 					version: 0,
 					document: doc,
-					can: { edit: true, manage: false, publish: true },
+					can: { edit: true, manage: false },
 				}),
 			startDraft: () => Promise.resolve(draft(0)),
 			applyDraft: (request) => {

@@ -43,7 +43,7 @@ export const editable = (client: Partial<DashboardsClient>): DashboardsClient =>
 			id,
 			version: 2,
 			document: doc,
-			can: { edit: true, manage: false, publish: true },
+			can: { edit: true, manage: false },
 		}),
 	startDraft: () => Promise.resolve(draftOf(0, doc, [], 0)),
 	...client,

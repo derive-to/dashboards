@@ -96,8 +96,6 @@ export function startDraft(
 			spec: doc,
 			base_spec: doc,
 			for_id: a.author.kind === "agent" ? (a.author.for ?? null) : null,
-			proposed_by_id: null,
-			proposed_by_kind: null,
 			updated_at: now(),
 		};
 		if (existing === null) {
