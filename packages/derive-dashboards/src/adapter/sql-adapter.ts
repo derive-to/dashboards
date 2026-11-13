@@ -1,7 +1,7 @@
 import type { DashAdapter, Row, StoreDialect, TableName } from "@derive-dashboards/core";
 import { count, decodeRow, insert, remove, type Statement, select, update } from "./statement";
 
-/** What a database store supplies: how to run a statement, a transaction, DDL, and the migration lock. */
+/** What a database store supplies: how to run a statement, a transaction and DDL. */
 export type SqlRunner = {
 	readonly dialect: StoreDialect;
 	/** Rows as objects keyed by column name. */
@@ -9,8 +9,6 @@ export type SqlRunner = {
 	/** Runs `fn` in one transaction with rollback, on a connection nothing else uses meanwhile. */
 	transaction<T>(fn: (runner: SqlRunner) => Promise<T>): Promise<T>;
 	execute(ddl: string): Promise<void>;
-	/** Runs `fn` holding the migration lock, with a runner on the session that holds it. */
-	lock<T>(fn: (locked: SqlRunner) => Promise<T>): Promise<T>;
 };
 
 /** Postgres's codes for a unique violation and a failed serializable or deadlocked transaction. */
@@ -26,27 +24,13 @@ function codeOf(error: unknown): string | undefined {
 /**
  * The store adapter over any SQL database: the library's reads and writes on its own tables as
  * parameterized statements. A database's store only says how to run a statement, a transaction,
- * DDL, and the migration lock.
+ * and DDL.
  */
 export function sqlAdapter(id: string, runner: SqlRunner): DashAdapter {
-	return adapterOver(id, runner, mutex());
+	return adapterOver(id, runner);
 }
 
-/** One at a time in this process, whatever the database's lock does for its own sessions. */
-function mutex(): <T>(fn: () => Promise<T>) => Promise<T> {
-	let tail: Promise<unknown> = Promise.resolve();
-	return (fn) => {
-		const run = tail.then(fn, fn);
-		tail = run.catch(() => null);
-		return run;
-	};
-}
-
-function adapterOver(
-	id: string,
-	runner: SqlRunner,
-	exclusive: <T>(fn: () => Promise<T>) => Promise<T>,
-): DashAdapter {
+function adapterOver(id: string, runner: SqlRunner): DashAdapter {
 	const { dialect } = runner;
 	const rows = async (table: TableName, statement: Statement) =>
 		(await runner.run(statement)).map((row) => decodeRow(table, row));
@@ -70,17 +54,12 @@ function adapterOver(
 			const [row] = await runner.run(count(dialect, table, where ?? []));
 			return Number(row?.["n"] ?? 0);
 		},
-		transaction: (fn) => runner.transaction((tx) => fn(adapterOver(id, tx, exclusive))),
+		transaction: (fn) => runner.transaction((tx) => fn(adapterOver(id, tx))),
 		classifyError(error) {
 			const code = codeOf(error) ?? "";
 			if (UNIQUE.has(code)) return "unique";
 			return SERIALIZATION.has(code) ? "serialization" : "other";
 		},
-		migration: {
-			dialect,
-			execute: (ddl) => runner.execute(ddl),
-			lock: (fn) =>
-				exclusive(() => runner.lock((locked) => fn(adapterOver(id, locked, exclusive)))),
-		},
+		schema: { dialect, execute: (ddl) => runner.execute(ddl) },
 	};
 }

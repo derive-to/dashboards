@@ -1,7 +1,6 @@
 import {
 	createTable,
 	type Field,
-	LEDGER,
 	type Model,
 	type StoreDialect,
 	TABLES,
@@ -31,11 +30,11 @@ export const model = defineModel(${literal(model)});
 `;
 }
 
-/** The tables a host migrates: every table but `migrate`'s own ledger. */
-const HOST_TABLES = Object.entries(TABLES).filter(([name]) => name !== LEDGER);
+/** The library's tables: one schema, all of it the host's. */
+const HOST_TABLES = Object.entries(TABLES);
 
-const HEADER = `// Written by \`derive-dashboards generate\`. Migrate it with your own tool; regenerate after
-// upgrading derive-dashboards. Each release only adds tables and nullable columns.`;
+const HEADER = `// Written by \`derive-dashboards generate\`: the library's one schema, for your own tool.
+// Before the first release the schema can change; regenerate after upgrading.`;
 
 export type GenerateDialect = StoreDialect;
 
@@ -105,7 +104,7 @@ ${tables.join("\n\n")}
 `;
 }
 
-/** The library's tables as SQL, the statements \`migrate\` runs, for a host's own migration files. */
+/** The library's tables as SQL, the statements \`createTables\` runs, for a host's own files. */
 export function renderSql(dialect: GenerateDialect = "postgres"): string {
 	const statements = HOST_TABLES.flatMap(([name, def]) => createTable(dialect, name, def));
 	return `${HEADER.replaceAll("//", "--")}\n${statements.map((s) => `${s};`).join("\n")}\n`;
@@ -119,7 +118,7 @@ const TS = {
 	timestamp: "string",
 } as const;
 
-/** The library's tables as a Kysely database interface; migrate them with \`--orm sql\`. */
+/** The library's tables as a Kysely database interface; make them with \`--orm sql\`. */
 export function renderKysely(): string {
 	const tables = HOST_TABLES.map(([name, def]) => {
 		const columns = Object.entries(def.fields).map(

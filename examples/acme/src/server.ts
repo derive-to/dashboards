@@ -5,14 +5,14 @@
 import { join } from "node:path";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
-import { migrate } from "derive-dashboards";
+import { createTables } from "derive-dashboards";
 import { Hono } from "hono";
 import { getCookie, setCookie } from "hono/cookie";
 import { acmeDashboards, acmeStore, PEOPLE } from "./app.ts";
 import { openDatabase } from "./db.ts";
 
 const db = await openDatabase();
-await migrate(acmeStore(db));
+await createTables(acmeStore(db));
 const dashboards = acmeDashboards(db);
 
 const app = new Hono();

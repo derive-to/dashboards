@@ -1,4 +1,4 @@
-import type { Field, FieldType, TableDef } from "./schema";
+import { type Field, type FieldType, TABLES, type TableDef } from "./schema";
 
 export type StoreDialect = "postgres" | "sqlite";
 
@@ -25,25 +25,24 @@ function column(dialect: StoreDialect, name: string, field: Field): string {
 	return `${q(name)} ${TYPES[dialect][field.type]}${field.nullable === true ? "" : " NOT NULL"}`;
 }
 
-/** The statements that create one table, its unique keys and its indexes. */
-export function createTable(
-	dialect: StoreDialect,
-	name: string,
-	def: TableDef,
-	ifNotExists = false,
-): string[] {
+/** The statements that create one table, its unique keys and its indexes, if they are not there. */
+export function createTable(dialect: StoreDialect, name: string, def: TableDef): string[] {
 	const columns = Object.entries(def.fields).map(([n, f]) => column(dialect, n, f));
 	const key = `PRIMARY KEY (${def.primaryKey.map(q).join(", ")})`;
-	const create = ifNotExists ? "CREATE TABLE IF NOT EXISTS" : "CREATE TABLE";
-	const table = `${create} ${q(name)} (${[...columns, key].join(", ")})`;
+	const table = `CREATE TABLE IF NOT EXISTS ${q(name)} (${[...columns, key].join(", ")})`;
 	const unique = (def.unique ?? []).map(
 		(u) =>
-			`CREATE UNIQUE INDEX ${q(u.name)} ON ${q(name)} (${u.fields.map(q).join(", ")})${
+			`CREATE UNIQUE INDEX IF NOT EXISTS ${q(u.name)} ON ${q(name)} (${u.fields.map(q).join(", ")})${
 				u.whereNull === undefined ? "" : ` WHERE ${q(u.whereNull)} IS NULL`
 			}`,
 	);
 	const indexes = (def.indexes ?? []).map(
-		(i) => `CREATE INDEX ${q(i.name)} ON ${q(name)} (${i.fields.map(q).join(", ")})`,
+		(i) => `CREATE INDEX IF NOT EXISTS ${q(i.name)} ON ${q(name)} (${i.fields.map(q).join(", ")})`,
 	);
 	return [table, ...unique, ...indexes];
+}
+
+/** Every statement of the library's schema, in order: what `createTables` runs and `generate` writes. */
+export function schemaStatements(dialect: StoreDialect): string[] {
+	return Object.entries(TABLES).flatMap(([name, def]) => createTable(dialect, name, def));
 }

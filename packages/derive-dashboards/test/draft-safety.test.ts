@@ -1,6 +1,6 @@
 import { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
-import { deriveDashboards, migrate } from "../src/index";
+import { createTables, deriveDashboards } from "../src/index";
 import { add, ask, count, idOf, options, ready } from "./draft-fixture";
 import { call } from "./fixture";
 import { pgliteAdapter } from "./pglite-adapter";
@@ -47,7 +47,7 @@ describe("editing safely when others edit too", () => {
 
 	it("keeps an unpublished built-in copy another editor still has open when one discards", async () => {
 		const own = pgliteAdapter(new PGlite());
-		await migrate(own);
+		await createTables(own);
 		const solo = deriveDashboards({ ...options, database: own, access: { can: () => true } });
 		const at = (path: string, viewer: string, body: unknown) =>
 			call(path, viewer, body, { handler: solo.handler });

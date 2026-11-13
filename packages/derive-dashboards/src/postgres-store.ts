@@ -15,9 +15,6 @@ export type PostgresStoreOptions = {
 	transaction: <T>(fn: (run: RunRows) => Promise<T>) => Promise<T>;
 };
 
-/** The key of the one advisory lock migrations hold, so two deploys never migrate at once. */
-const MIGRATION_LOCK = 4_206_947_141;
-
 /** A statement's text with Postgres's numbered placeholders. */
 const textOf = (s: Statement) => s.strings.reduce((all, part, i) => `${all}$${i}${part}`);
 
@@ -42,12 +39,6 @@ function runner(options: PostgresStoreOptions, run: RunRows, depth: number): Sql
 				throw error;
 			}
 		},
-		// A transaction-level advisory lock, held while every migration runs inside it.
-		lock: (fn) =>
-			options.transaction(async (tx) => {
-				await tx(`SELECT pg_advisory_xact_lock(${MIGRATION_LOCK})`, []);
-				return fn(runner(options, tx, 1));
-			}),
 	};
 	return self;
 }
@@ -75,7 +66,7 @@ function runner(options: PostgresStoreOptions, run: RunRows, depth: number): Sql
  *       },
  *     })
  *
- * Run `migrate` with it once per deploy to create the library's own `dd_` tables.
+ * Its `dd_` tables come from `generate` in your own schema, or from `createTables`.
  */
 export function postgresStore(options: PostgresStoreOptions): DashAdapter {
 	return sqlAdapter("postgres", runner(options, options.run, 0));

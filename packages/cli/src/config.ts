@@ -4,7 +4,7 @@ import type { DashAdapter, IntrospectingSource, Model } from "@derive-dashboards
 
 /**
  * What the CLI reads from `derive-dashboards.config.ts`: the connection `init` and `check`
- * introspect, the store `migrate` writes to, and the model `check` proves.
+ * introspect, the store `create-tables` makes tables in, and the model `check` proves.
  */
 export type CliConfig = {
 	source?: IntrospectingSource;

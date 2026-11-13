@@ -8,7 +8,7 @@ import type {
 	Widget,
 } from "@derive-dashboards/core";
 import { PGlite } from "@electric-sql/pglite";
-import { deriveDashboards, migrate } from "../src/index";
+import { createTables, deriveDashboards } from "../src/index";
 import { call, fixtureOptions } from "./fixture";
 import { pgliteAdapter } from "./pglite-adapter";
 
@@ -16,7 +16,7 @@ const store = new PGlite();
 const adapter = pgliteAdapter(store);
 
 /** Resolves once the store's tables exist; each test file awaits it in `beforeAll`. */
-export const ready = migrate(adapter);
+export const ready = createTables(adapter);
 
 /** Admins (u1) manage; members (u2) only view; the narrow admin (u3) edits but cannot read status. */
 export const { options } = fixtureOptions();

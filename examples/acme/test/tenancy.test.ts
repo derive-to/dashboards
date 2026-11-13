@@ -1,6 +1,6 @@
 import { foldFunctionSql } from "@derive-dashboards/core/engine";
 import { PGlite } from "@electric-sql/pglite";
-import { migrate } from "derive-dashboards";
+import { createTables } from "derive-dashboards";
 import { afterAll, describe, expect, it } from "vitest";
 import { acmeDashboards, acmeStore } from "../src/app.ts";
 import { OVERVIEW } from "../src/dashboards.ts";
@@ -46,7 +46,7 @@ async function database(extra?: string) {
 	await db.exec(foldFunctionSql());
 	await seed(db, NOW.getTime());
 	if (extra !== undefined) await db.exec(extra);
-	await migrate(acmeStore(db));
+	await createTables(acmeStore(db));
 	return acmeDashboards(db, () => NOW);
 }
 

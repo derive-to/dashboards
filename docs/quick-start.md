@@ -119,18 +119,18 @@ app.all("/api/dashboards/*", (c) => dashboards.handler(c.req.raw));
 Viewing needs no store. Editing does: with a store, those your `can` allows to `edit` a
 dashboard see Edit in `<Dashboard>`, change their own draft, and publish it for everyone
 ([Access](concepts.md#access) says which verb each action asks for). Add the store in the
-same database. Its tables go in your own migrations: `derive-dashboards generate --orm drizzle` (or `--orm sql`)
+same database. Its tables go in your own schema: `derive-dashboards generate --orm drizzle` (or `--orm sql`)
 writes them for your tool ([the store](store.md)).
 
 ```ts
-import { migrate, postgresStore } from "derive-dashboards";
+import { createTables, postgresStore } from "derive-dashboards";
 
 // The store's `run` returns rows as objects; the source's (above) returns them as arrays.
 const database = postgresStore({
 	run: async (text, params) => (await pool.query(text, [...params])).rows,
 	transaction: (fn) => inTransaction(pool, fn),
 });
-// No migration tool? `await migrate(database)` creates the tables itself.
+// No schema tool? `await createTables(database)` makes them itself.
 ```
 
 The [CLI](cli.md) proposes a model from your tables (`derive-dashboards init --tenant

@@ -5,7 +5,7 @@ import { foldingPairs } from "../value/casefold";
 import type { Dialect, SqlType } from "./dialect";
 import { compilePostgres, type Fragment, keyword, sql } from "./sql";
 
-/** The function `check` requires and `migrate --source` installs: core's fold table in SQL. */
+/** The function `check` requires, installed from `foldFunctionSql()`: core's fold table in SQL. */
 export const FOLD_FUNCTION = "derive_dashboards_fold";
 
 const quote = (text: string) => `'${text.replaceAll("'", "''")}'`;

@@ -8,15 +8,10 @@ export type Token = string;
 /** Who made a change: a person, or an agent acting for one. */
 export type Author = { id: string; kind?: "user" | "agent" };
 
-/** Runs DDL from the adapter's own connection, under a lock per dialect. */
-export interface MigrationDriver {
+/** Runs the schema's DDL on the adapter's own connection. */
+export interface SchemaDriver {
 	readonly dialect: StoreDialect;
 	execute(statement: string): Promise<void>;
-	/**
-	 * Runs `fn` holding the one migration lock for this database (an advisory lock on Postgres),
-	 * with an adapter bound to the session that holds it.
-	 */
-	lock<T>(fn: (locked: DashAdapter) => Promise<T>): Promise<T>;
 }
 
 /** A row as an adapter returns it: integers as numbers, JSON parsed, timestamps as ISO text. */
@@ -34,7 +29,7 @@ export type Where = {
  * writes on the library's own tables (`TABLES`), plus three things dashboards need where auth
  * does not. `transaction` is atomic with rollback, never a sequential fallback. `classifyError`
  * tells a unique violation and a serialization failure from anything else, so the store can
- * retry or answer. `migration` runs DDL on the adapter's own connection.
+ * retry or answer. `schema` runs DDL on the adapter's own connection.
  */
 export interface DashAdapter {
 	readonly id: string;
@@ -52,7 +47,7 @@ export interface DashAdapter {
 	count(a: { table: TableName; where?: readonly Where[] }): Promise<number>;
 	transaction<T>(fn: (tx: DashAdapter) => Promise<T>): Promise<T>;
 	classifyError(error: unknown): "unique" | "serialization" | "other";
-	readonly migration: MigrationDriver;
+	readonly schema: SchemaDriver;
 }
 
 export type DashboardHead = {

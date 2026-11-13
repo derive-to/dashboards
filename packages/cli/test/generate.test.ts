@@ -1,6 +1,6 @@
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { LEDGER, TABLES, type TableDef } from "@derive-dashboards/core";
+import { TABLES, type TableDef } from "@derive-dashboards/core";
 import { PGlite } from "@electric-sql/pglite";
 import { type DrizzleEntityClass, is } from "drizzle-orm";
 import { PgTable, getTableConfig as pgConfig } from "drizzle-orm/pg-core";
@@ -11,7 +11,7 @@ import { run } from "../src/index";
 const ignore = (_line: string): void => {};
 const quiet = { out: ignore, err: ignore };
 
-const HOST_TABLES = Object.entries(TABLES).filter(([name]) => name !== LEDGER);
+const HOST_TABLES = Object.entries(TABLES);
 
 /** What a table definition promises: its columns' nullability, its key, its indexes in order. */
 function shapeOf(name: string, def: TableDef) {
@@ -60,13 +60,12 @@ describe("generate", () => {
 	const write = (args: string[], out: string) =>
 		run(["generate", ...args, "--out", out], { ...quiet, cwd: here });
 
-	it("writes Drizzle tables with every key and index, for drizzle-kit to migrate", async () => {
+	it("writes Drizzle tables with every key and index, for drizzle-kit", async () => {
 		await mkdir(here, { recursive: true });
 		expect(await write(["--orm", "drizzle"], "pg.ts")).toBe(0);
 		expect(await write(["--orm", "drizzle", "--dialect", "sqlite"], "lite.ts")).toBe(0);
 		const pg: unknown = await import(join(here, "pg.ts"));
 		const lite: unknown = await import(join(here, "lite.ts"));
-		expect(exported(pg, LEDGER)).toBeUndefined();
 		for (const [name, def] of HOST_TABLES) {
 			expect(drizzleShape(pgConfig(tableIn(pg, name, PgTable)))).toEqual(shapeOf(name, def));
 			expect(drizzleShape(liteConfig(tableIn(lite, name, SQLiteTable)))).toEqual(
@@ -75,7 +74,7 @@ describe("generate", () => {
 		}
 	});
 
-	it("writes the SQL migrate runs, which a database accepts, and Kysely types", async () => {
+	it("writes the SQL createTables runs, which a database accepts, and Kysely types", async () => {
 		expect(await write(["--orm", "sql"], "dd.sql")).toBe(0);
 		const fresh = new PGlite();
 		await fresh.exec(await readFile(join(here, "dd.sql"), "utf8"));

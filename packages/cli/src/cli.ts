@@ -3,7 +3,7 @@ import { writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { checkCatalog, type Issue, validateModel } from "@derive-dashboards/core";
-import { migrate } from "derive-dashboards";
+import { createTables } from "derive-dashboards";
 import { type CliConfig, loadConfig } from "./config";
 import { proposeModel } from "./propose";
 import {
@@ -22,10 +22,10 @@ const USAGE = `Usage: derive-dashboards <command> [options]
       Propose a model from the database's tables and foreign keys.
   check
       Prove the config's model against the database: tables, columns, keys, types.
-  migrate
-      Create or update the library's own tables (dd_*), under a lock.
+  create-tables
+      Make the library's own tables (dd_*) in the config's database; safe to run again.
   generate --orm drizzle|sql|kysely [--dialect postgres|sqlite] --out <file>
-      Write the library's tables for your own migration tool (drizzle-kit, SQL files).
+      Write the library's tables for your own tool (drizzle-kit, SQL files).
 
   --config <file>   defaults to derive-dashboards.config.ts`;
 
@@ -38,7 +38,7 @@ type Flags = {
 	dialect?: string;
 };
 
-/** The schema file for a host's own migration tool. */
+/** The schema file for a host's own tool. */
 function generated(orm: string | undefined, dialect: GenerateDialect): string {
 	if (orm === "drizzle") return renderDrizzle(dialect);
 	if (orm === "sql") return renderSql(dialect);
@@ -98,11 +98,9 @@ const COMMANDS: Record<string, (config: CliConfig, flags: Flags, io: Io) => Prom
 		io.out(issues.length === 0 ? "The model matches the database." : `${issues.length} problems.`);
 		return issues.length === 0 ? 0 : 1;
 	},
-	async migrate(config, _flags, io) {
-		const report = await migrate(need(config.database, "database"), {
-			by: "derive-dashboards migrate",
-		});
-		io.out(report.applied.length === 0 ? "Up to date." : `Applied ${report.applied.join(", ")}.`);
+	async "create-tables"(config, _flags, io) {
+		await createTables(need(config.database, "database"));
+		io.out("The dd_ tables are there.");
 		return 0;
 	},
 	async generate(_config, flags, io) {

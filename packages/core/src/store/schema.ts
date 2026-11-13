@@ -1,6 +1,6 @@
 /**
- * The library's own tables, as data. Migrations, the adapters and `generate` all read this one
- * definition, so the tables an adapter writes and the tables `migrate` creates cannot drift.
+ * The library's own tables, as data: one schema. The adapters, `createTables` and `generate`
+ * all read this one definition, so the tables an adapter writes and the tables made cannot drift.
  * Every table is prefixed `dd_`, so it never collides with a host's own `dashboard` table.
  */
 
@@ -129,13 +129,6 @@ export const TABLES = {
 		primaryKey: ["id"],
 		indexes: [{ name: "dd_query_log_at", fields: ["tenant_hash", "at"] }],
 	},
-	/** The migration ledger: one row per schema step applied. `migrate` creates it before anything else. */
-	dd_migration: {
-		fields: { unit: text, checksum: text, applied_at: at, applied_by: text },
-		primaryKey: ["unit"],
-	},
 } as const satisfies Record<string, TableDef>;
 
 export type TableName = keyof typeof TABLES;
-
-export const LEDGER = "dd_migration" satisfies TableName;

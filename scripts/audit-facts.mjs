@@ -56,7 +56,7 @@ const KEY_RULES = {
 	"cache: an answer is shared only by requests that bind alike": [
 		"../derive-dashboards/test/endpoints.test.ts",
 	],
-	"store: reads stay in their tenant; each migration applies once": [
+	"store: reads stay in their tenant; one schema, made from one definition": [
 		"../derive-dashboards/src/testing/adapter-suite.ts",
 		"../derive-dashboards/test/postgres-store.test.ts",
 	],

@@ -1,11 +1,6 @@
-import {
-	type DashAdapter,
-	emptyDoc,
-	MIGRATIONS,
-	type MigrationUnit,
-} from "@derive-dashboards/core";
+import { type DashAdapter, emptyDoc, TABLES } from "@derive-dashboards/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { migrate } from "../store/migrate";
+import { createTables } from "../store/create-tables";
 import { createReader } from "../store/reader";
 import { tenantHash } from "../store/tenant";
 
@@ -62,46 +57,15 @@ async function seedDashboard(
 
 type Get = () => DashAdapter;
 
-/** Migrations: applied once, recorded, refused when edited, serialized under the lock. */
-function migrationCases(get: Get): void {
-	it("migrates once, records each unit, and refuses an applied unit that changed", async () => {
-		const first = await migrate(get());
-		expect(first.applied).toEqual(MIGRATIONS.map((u) => u.unit));
-		expect((await migrate(get())).applied).toEqual([]);
-		const edited: MigrationUnit[] = [{ unit: "core/0001-tables", statements: () => ["SELECT 1"] }];
-		await expect(migrate(get(), { units: edited })).rejects.toThrow(
-			/changed after it was applied/u,
-		);
-		expect(await get().count({ table: "dd_migration" })).toBe(MIGRATIONS.length);
-	});
-
-	it("leaves nothing of a unit that fails part way, so the next run applies it whole", async () => {
-		const create = 'CREATE TABLE "dd_suite_partial" ("id" text PRIMARY KEY)';
-		const broken: MigrationUnit = {
-			unit: "test/0004-partial",
-			statements: () => [create, "SELECT * FROM dd_no_such_table"],
-		};
-		await expect(migrate(get(), { units: [broken] })).rejects.toThrow(/dd_no_such_table/u);
-		expect(
-			await get().count({
-				table: "dd_migration",
-				where: [{ field: "unit", value: "test/0004-partial" }],
-			}),
-		).toBe(0);
-		const fixed: MigrationUnit = { unit: "test/0004-partial", statements: () => [create] };
-		expect((await migrate(get(), { units: [fixed] })).applied).toEqual(["test/0004-partial"]);
-	});
-
-	it("serializes concurrent migrations under one lock", async () => {
-		const unit: MigrationUnit = {
-			unit: "test/0002-extra",
-			statements: () => ['CREATE TABLE "dd_suite_extra" ("id" text PRIMARY KEY)'],
-		};
-		const runs = await Promise.all([
-			migrate(get(), { units: [unit] }),
-			migrate(get(), { units: [unit] }),
-		]);
-		expect(runs.map((r) => r.applied.length).toSorted((a, b) => a - b)).toEqual([0, 1]);
+/** The schema: every table made, and making it again changes nothing. */
+function schemaCases(get: Get): void {
+	it("makes every table, and is safe to run twice at once", async () => {
+		await Promise.all([createTables(get()), createTables(get())]);
+		// The table names are the keys of TABLES.
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion
+		const names = Object.keys(TABLES) as (keyof typeof TABLES)[];
+		const counts = await Promise.all(names.map((table) => get().count({ table })));
+		expect(counts.every((n) => n === 0)).toBe(true);
 	});
 }
 
@@ -197,31 +161,20 @@ function readerCases(get: Get): void {
 		expect(await reader.getVersion({ tenant: GLOBEX, id: "d1", version: 1 })).toBeNull();
 	});
 
-	it("upgrades a populated database with a later unit, keeping every row", async () => {
+	it("keeps every row when the tables are made again", async () => {
 		const before = await get().count({ table: "dd_dashboard" });
-		const later: MigrationUnit = {
-			unit: "test/0003-column",
-			statements: () => ['ALTER TABLE "dd_dashboard" ADD COLUMN "suite_note" text'],
-		};
-		const run = await migrate(get(), { units: [...MIGRATIONS, later] });
-		expect(run).toEqual({
-			applied: ["test/0003-column"],
-			current: MIGRATIONS.map((u) => u.unit),
-		});
+		await createTables(get());
 		expect(await get().count({ table: "dd_dashboard" })).toBe(before);
-		expect(await createReader(get()).get({ tenant: ACME, idOrKey: "d1" })).toMatchObject({
-			title: "Ops",
-		});
 	});
 }
 
 /**
- * The contract every store adapter must meet, run against a real database: migrations with a
- * ledger, typed reads and writes, atomic transactions, error classes, and the dashboard read
+ * The contract every store adapter must meet, run against a real database: the schema made
+ * from one definition, typed reads and writes, atomic transactions, error classes, and the dashboard read
  * path with tenant isolation. A new adapter calls this from its own tests.
  */
 export function adapterSuite(name: string, open: OpenAdapter): void {
-	// Migrations on an embedded database are slow on a shared CI runner.
+	// DDL on an embedded database is slow on a shared CI runner.
 	describe(`store adapter: ${name}`, { timeout: 30_000 }, () => {
 		let adapter: DashAdapter;
 		let close: () => Promise<void>;
@@ -230,7 +183,7 @@ export function adapterSuite(name: string, open: OpenAdapter): void {
 		}, 30_000);
 		afterAll(() => close());
 		const get = () => adapter;
-		migrationCases(get);
+		schemaCases(get);
 		rowCases(get);
 		transactionCases(get);
 		readerCases(get);

@@ -1,6 +1,6 @@
 import { createDashEndpoint, type Doc, emptyDoc } from "@derive-dashboards/core";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { deriveDashboards, migrate } from "../src/index";
+import { createTables, deriveDashboards } from "../src/index";
 import { tenantHash } from "../src/store/tenant";
 import { call, db, doc, fixtureOptions } from "./fixture";
 import { pgliteAdapter } from "./pglite-adapter";
@@ -10,7 +10,7 @@ const adapter = pgliteAdapter(db);
 
 /** Tenant a has customized the code-defined "tasks" dashboard: its own copy, at version 2. */
 beforeAll(async () => {
-	await migrate(adapter);
+	await createTables(adapter);
 	const hash = await tenantHash({ org: "a" });
 	const custom: Doc = { ...doc, meta: { title: "Our tasks" } };
 	await adapter.create({

@@ -21,8 +21,8 @@ and transactions.
 ## Tables
 
 The library owns its tables, all prefixed `dd_` so they never collide with a host's own. They
-are defined once, as data (`TABLES` in `@derive-dashboards/core`); migrations, the store
-and `generate` read that one definition.
+are defined once, as data (`TABLES` in `@derive-dashboards/core`): one schema that the store,
+`createTables` and `generate` all read.
 
 | Table | Holds |
 | --- | --- |
@@ -31,36 +31,30 @@ and `generate` read that one definition.
 | `dd_dashboard_draft` | One per dashboard and author: the draft document, its revision, the version it started from, and whether it is open. |
 | `dd_dashboard_draft_command` | The commands an open draft applied, with their bodies, so a publish on a newer version can replay them. Deleted on publish. |
 | `dd_query_log` | Off by default: one row per answered query (`queryLog: true`). |
-| `dd_migration` | The ledger of `migrate`, when the library migrates its own tables. |
 
 A composite tenant is stored as JSON plus a hash over its sorted keys and length-prefixed
 values, so every lookup and unique index uses one column. Every read checks the stored tenant
 itself as well.
 
-## Migrations
+## Making the tables
 
-The tables belong in your own migrations, as better-auth's do. Generate them for your tool and
-commit the file:
+There is one schema and no migration history: before the first release the tables can still
+change, and a change means making them again on a fresh database. Put them in your own
+schema, as better-auth's go. Generate them for your tool and commit the file:
 
 ```sh
 derive-dashboards generate --orm drizzle --out src/db/dashboards.schema.ts   # drizzle-kit
-derive-dashboards generate --orm sql --dialect postgres --out migrations/0042_dashboards.sql
+derive-dashboards generate --orm sql --dialect postgres --out db/dashboards.sql
 ```
 
-After upgrading the library, generate again and migrate the difference. A release only adds
-tables and nullable columns; it never renames, retypes or drops one.
-
-With no migration tool, let the library do it instead, once per deploy:
+Or let the library make them, in one transaction, skipping any that are there:
 
 ```ts
-import { migrate } from "derive-dashboards";
-await migrate(database); // safe to run from every instance
+import { createTables } from "derive-dashboards";
+await createTables(database); // safe to run from every instance
 ```
 
-`migrate(store)` holds the database's one migration lock (a Postgres advisory lock, plus a
-lock in the process), creates the ledger if needed, and applies each unit not yet recorded, in
-its own transaction with its ledger row. A unit already applied with different statements is
-refused (`MigrationChecksumError`): the schema grows by new units, never by editing old ones.
+From the first release on, a release will only add tables and nullable columns.
 
 ## Reading
 
@@ -76,7 +70,7 @@ invalid one stops the server with every problem named.
 
 A store is `DashAdapter` from `@derive-dashboards/core`: generic reads and writes on the
 library's tables, an atomic `transaction`, `classifyError` (unique, serialization, other), and a
-`migration` driver. `postgresStore` is one; another database gets its own the same way. Run the
+`schema` driver that runs DDL. `postgresStore` is one; another database gets its own the same way. Run the
 contract suite from its tests:
 
 ```ts
@@ -85,5 +79,5 @@ import { adapterSuite } from "derive-dashboards/testing";
 adapterSuite("my store", async () => ({ adapter: myStore(db), close: () => db.end() }));
 ```
 
-It checks migrations and the lock, typed rows, every filter operator, rollback, error classes,
-the read path with tenant isolation, and an upgrade of a populated database.
+It checks that the schema is made (twice at once, safely), typed rows, every filter operator,
+rollback, error classes, and the read path with tenant isolation.
