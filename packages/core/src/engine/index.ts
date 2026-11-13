@@ -2,10 +2,31 @@
 
 export { EngineError, type EngineErrorCode } from "../error/refusal";
 export { assertPlan, type PlanContext } from "./assert";
+export { customReader } from "./custom/reader";
+export type {
+	CustomSource,
+	GroupedRead,
+	HostCell,
+	HostRows,
+	ReadBucket,
+	ReadContext,
+	ReadExpr,
+	ReadField,
+	ReadFilter,
+	ReadJoin,
+	ReadMeasure,
+	ReadOperand,
+	ReadOrder,
+	ReadTime,
+	ReadValue,
+	RecordsRead,
+} from "./custom/request";
 export type { Dialect, SqlType } from "./dialect";
 export type { AccessPlan, AccessTerm, Guard, SourceRef } from "./plan";
 export { FOLD_FUNCTION, foldFunctionSql, postgres } from "./postgres";
-export { type RecordPage, runRecords } from "./records";
+export type { Reader } from "./reader";
+export { type RecordPage, readRecords, runRecords } from "./records";
 export type { Answer, EngineInput, Ran } from "./run";
-export { runQuery } from "./segmented";
+export { readQuery, runQuery } from "./segmented";
+export { sqlReader } from "./sql-reader";
 export { ENGINE_VERSION } from "./version";

@@ -1,0 +1,84 @@
+import type { Kept } from "../query/segments";
+import type { WireQuery } from "../query/types";
+import type { Span } from "../time/range";
+import type { Primitive, SourceName } from "../types/primitives";
+import type { AccessPlan } from "./plan";
+import type { RecordPage } from "./record-layout";
+import type { Decoded } from "./shape";
+import type { EngineInput } from "./types";
+
+/** A level's rows ranked by a dimension's key or a measure's value, nulls last. */
+export type OrderBy = { by: { dimension: number } | { measure: number }; dir: "asc" | "desc" };
+
+/** One read of a query's rows: grouped by the bucket and keys asked, restricted, ranked, cut. */
+export type Level = {
+	bucket: boolean;
+	keys: boolean;
+	/** Only the rows whose key is (or, negated, is not) one of these. */
+	restrict?: { keys: readonly (readonly Primitive[])[]; negate: boolean };
+	/** One row per group present: no row at all when nothing matched. */
+	nonEmpty?: boolean;
+	/** Ranked by the store: in this order, then cut to `take` groups. */
+	order?: readonly OrderBy[];
+	take?: number;
+	/** Each row also carries the measures over every group, before any cut: the total. */
+	totals?: boolean;
+};
+
+export type LevelRead = { rows: Decoded[]; total?: Decoded };
+
+/**
+ * How one query's levels are read. Every reader reads plain levels; the SQL reader also has
+ * shapes no other store gives, each a flag or an optional function, never a different answer.
+ */
+export type Reads = {
+	level(level: Level): Promise<LevelRead>;
+	/** Whether the store ranks groups by measure `index` exactly as the shape step would. */
+	ranks(index: number): boolean;
+	/** Whether a grouped level can carry its total (`Level.totals`), as windows over the groups. */
+	windowTotals: boolean;
+	/** Other as the total less the kept groups, column by column, when every measure adds up. */
+	lessKept?: (total: Decoded, kept: readonly (readonly unknown[])[]) => Decoded;
+};
+
+/** What a records page reads, decided before the store: the shaped query and the page. */
+export type RecordsAsk = {
+	/** The query, its dimensions the records columns in order. */
+	query: WireQuery;
+	span: Span | undefined;
+	order: readonly (readonly [string, "asc" | "desc"])[];
+	key: readonly string[];
+	page: { limit: number; offset: number };
+};
+
+/** One request's reads from one store. */
+export type Store = {
+	reads(query: WireQuery, span: Span | undefined): Reads;
+	/** Every source read so far, sorted: what the receipt names. */
+	sources(): SourceName[];
+	/** The rows of a records page, `limit` and one more, as cells by column. */
+	records(ask: RecordsAsk): Promise<RecordPage["rows"]>;
+	/** Every limited dimension's kept values in one read, when the store can rank them so. */
+	keptBySets?(query: WireQuery): Promise<{ kept: Kept; truncated: boolean } | undefined>;
+};
+
+/** How the engine reads: a SQL database through a session, or a host's own data layer. */
+export type Reader = { open(input: EngineInput, plan: AccessPlan): Store };
+
+/** One query being answered: its request, plan, range and reads. */
+export type Pass = {
+	input: EngineInput;
+	plan: AccessPlan;
+	query: WireQuery;
+	span: Span | undefined;
+	reads: Reads;
+	/** The comparison period's pass, when a calc reads it. */
+	previous?: Pass;
+	/** The pass whose rows totals and `total` refs read, when not this one: the uncut query's. */
+	whole?: Pass;
+};
+
+/** One level's rows, decoded. */
+export async function levelRows(pass: Pass, level: Level): Promise<Decoded[]> {
+	return (await pass.reads.level(level)).rows;
+}

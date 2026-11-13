@@ -1,0 +1,123 @@
+# A custom data layer
+
+By default the library reads your database itself: it writes every statement, with your
+tenant, row policy and locks in each one. When your data does not live in one Postgres
+database the library can reach (it is in ClickHouse, behind an API, in a cache, or you want
+your own SQL), make the connection a **custom source**. You run the data layer; the library
+still does the dashboards, editing, the result cache, the UI, agents, and every query feature
+that takes more than one step.
+
+```ts
+import { customSource, deriveDashboards } from "derive-dashboards";
+
+export const dashboards = deriveDashboards({
+	model,
+	viewer,
+	access,
+	connections: {
+		// Every source of the model whose `in` is "main" reads through this.
+		main: customSource({
+			answer: (request, { signal, deadline }) => myLayer.groupedRead(request, signal),
+			records: (request, { signal }) => myLayer.records(request, signal),
+		}),
+	},
+});
+```
+
+## The one request: a grouped read
+
+`answer` gets one kind of request, a `GroupedRead` (the type, and its JSON Schema from
+`customReadSchemas()` in `@derive-dashboards/core/schema` for a layer in another language):
+
+| Field | What it says |
+| --- | --- |
+| `source` | The model's source name and its table. |
+| `calendar` | The request's zone, week start and fiscal year. A `date` column's day starts at midnight in its zone; date parts and buckets are read in it. |
+| `where` | Which rows to read. **Every constraint is already in it, bound to values**: the tenant, the row policy for this viewer, every lock and required filter, the source's own `where`, the query's filters and its time range. |
+| `dimensions` | What to group by: each a member of the model and how to read it (its column, a case-insensitive string, a bucket, an expression, or a value read through a join). |
+| `bucket` | When present, also group by the time bucket of `grain` of the time column's instant. |
+| `measures` | What to aggregate per group: `count` (rows; `distinct` values of a column; rows whose `of` has a value), `sum`, `min`, `max` (of a column, an expression, or an exact number's `terms`), `percentile` (`p`, continuous). Each may have its own `where`. |
+| `restrict` | When present, only the rows whose values of `fields` form (or, with `negate`, do not form) one of `keys`. |
+| `order`, `limit` | When present, the groups in this order (a dimension's key or a measure's value, nulls last, ties to the next entry), and at most `limit` of them. |
+
+The filter tree has seven kinds of node. `{ all: [] }` is true and `{ any: [] }` is false.
+
+| Node | True when |
+| --- | --- |
+| `all`, `any`, `not` | As in logic. |
+| `{ field, op, values }` | The dimension's value passes `op` (`equals`, `in`, `contains`, `startsWith`, `gt`, `set`, ...). A `"ci"` string compares after Unicode case folding. |
+| `{ column, op, values }` | The stored column passes `op`, compared as stored (tenant and row policy). |
+| `{ range: { time, from, to } }` | The time column's instant is at or after `from` and before `to`. |
+| `{ exists: { join, where } }` | Some stored row the join reaches (its `on` columns equal and not null) passes `where`. A row's tenant and policy through a parent, a lock on another source, and `some`/`none` filters are all this. |
+
+A field with `through` is read from the one row its join reaches that passes `through.seen`
+(the joined source's own tenant, policy and locks); no such row is no value.
+
+### What `answer` returns
+
+One row per group that has at least one row: `[bucket?, ...dimensions, ...measures]`.
+
+- A bucket is its label: the bucket's first day as `2026-11-02`, or an hour as text time.
+- A dimension is its plain value. A `"ci"` dimension groups by its case fold and shows the
+  least original value of its group, by code point (`"Builder"`, not `"builder"`).
+- A count is a whole number (a number, digit text, a bigint, or `{ t: "int", v }`).
+- An exact `sum`, `min` or `max` is decimal text at most at its scale (`"12.50"`), no value
+  when no row has one. A stored NaN is the text `"NaN"`, and the query is refused.
+- A float is a number; no value is `null`.
+- With no dimensions and no bucket, return the one aggregate row, or no row when nothing
+  matched.
+
+`records` gets a `RecordsRead`: the same `where`, the record columns, the order (then the
+source's key, ascending), `limit` and `offset`. Return the rows as cells, a time column as
+text time. Without `records`, the rows behind a tile answer `RECORDS_UNAVAILABLE`.
+
+## What the library does from grouped reads
+
+Totals, ranking and the cap, Other, comparisons with an earlier period, a dimension's own
+top N (segments) and its Other, formulas and shares, and filling empty buckets are all
+composed from plain grouped reads; your layer never implements them. Other is a read
+restricted away from the kept groups; a total is a read with no dimensions. The SQL engine
+has faster shapes for some of these (windows, grouping sets); they stay inside it.
+
+Every call is told the request's abort `signal` and its `deadline` (milliseconds since the
+epoch), and is cut off with `QUERY_TIMEOUT` at the deadline. Answers are cached like any
+other; a receipt says `provider: "custom"` and `trust: "external"`.
+
+## Safety: on this path you own it
+
+The library binds every rule into `where` and checks its plan before each call, but **your
+code applies `where`**. A layer that drops a node, reads a joined row without its `seen`
+filter, or groups before filtering shows a viewer rows they may not see. Prove it before
+you ship, and in CI after every change to the layer:
+
+```bash
+derive-dashboards check --conformance ./dashboards.conformance.ts
+```
+
+```ts
+// dashboards.conformance.ts
+import type { DATASET } from "@derive-dashboards/core/conformance";
+import { source } from "./dashboards";
+
+export { source };
+
+/** Fill a scratch copy of your store with the kit's rows before the cases run. */
+export async function load(dataset: typeof DATASET) {
+	await scratch.exec(dataset.sql); // Postgres DDL and INSERTs; or use dataset.tables (rows by table)
+}
+```
+
+The kit (`checkConformance` in `@derive-dashboards/core/conformance`) asks about 380 cases of
+its dataset (two workspaces of Derive's own schema) through your source: every query shape
+above, every kind of measure, members through joins, by five principals (two owners whose
+row policy differs, a member and a public link with no rule, and an owner of the other
+workspace), under locks on the fact and on a joined source, in two calendars. Each answer is
+compared with the oracle's on the same rows; a mismatch names the case and both answers.
+
+## Starting points
+
+`memorySource(tables)` in `@derive-dashboards/core/conformance` is the reference grouped read:
+plain group-by and filter over rows in memory, a few hundred lines that pass the kit.
+Read it as a specification, or wrap it for a small dataset. A layer in TypeScript can use the
+same helpers it does: `leafHolds` (the filter operators' truth table), `timeValue` (a stored
+time as an instant), `bucketLabel`, `foldCase` and `compareValues` (code-point order).

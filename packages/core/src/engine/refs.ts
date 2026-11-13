@@ -3,7 +3,7 @@ import { type CalcRefs, readsTotal } from "../result/calc";
 import type { Key } from "../result/order";
 import type { Primitive } from "../types/primitives";
 import { canonical } from "../value/canonical";
-import { levelRows, type Pass } from "./read";
+import { levelRows, type Pass } from "./reader";
 import type { Decoded } from "./shape";
 
 /**

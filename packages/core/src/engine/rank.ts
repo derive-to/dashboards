@@ -2,10 +2,9 @@ import { aliasPart } from "../query/alias";
 import type { Cell, WireQuery } from "../query/types";
 import type { Group, Key } from "../result/order";
 import { canonical } from "../value/canonical";
-import { type Pass, readLevel } from "./read";
+import type { OrderBy, Pass } from "./reader";
 import { previousByKey, type Refs, totalRefs } from "./refs";
 import { type Decoded, labelling, rank, withCalcs } from "./shape";
-import { type Fragment, keyword, sql } from "./sql";
 
 /** A kept group, with the measure columns it was read with. */
 type Kept = Group<Cell[]> & { raw: readonly unknown[] };
@@ -18,31 +17,29 @@ export type Ranked = {
 	relabel: (key: Key) => Cell[];
 };
 
-const ASC = keyword("ASC NULLS LAST");
-const DESC = keyword("DESC NULLS LAST");
-
 type Entry = NonNullable<WireQuery["order"]>[number];
 
-function entryOrder(pass: Pass, entry: Entry): Fragment | undefined {
+function entryOrder(pass: Pass, entry: Entry): OrderBy | undefined {
 	const { kind, index } = aliasPart(entry.by);
-	const dir = entry.dir === "asc" ? ASC : DESC;
-	if (kind === "dimension") return sql`${keyword(String(index + 1))} ${dir}`;
-	const order = kind === "measure" ? pass.p.measures[index]?.order : undefined;
-	return order === undefined ? undefined : sql`${order} ${dir}`;
+	if (kind === "dimension") return { by: { dimension: index }, dir: entry.dir };
+	const ranks = kind === "measure" && pass.reads.ranks(index);
+	return ranks ? { by: { measure: index }, dir: entry.dir } : undefined;
 }
 
 /**
- * The ORDER BY that ranks groups in the database exactly as the shape step would: each order
+ * The order that ranks groups in the store exactly as the shape step would: each order
  * entry, nulls last, then the keys. Undefined when an entry is an avg, ratio, percentile or
  * calc, which rank from their operands in the shape step.
  */
-function rankOrder(pass: Pass): Fragment[] | undefined {
-	const { query, p } = pass;
+function rankOrder(pass: Pass): OrderBy[] | undefined {
+	const { query } = pass;
 	const entries: readonly Entry[] =
 		query.order ?? (query.limit === undefined ? [] : [{ by: "m1", dir: "desc" }]);
 	const parts = entries.map((entry) => entryOrder(pass, entry));
 	if (parts.some((part) => part === undefined)) return undefined;
-	const keys = p.keys.map((_k, i) => sql`${keyword(String(i + 1))} ${ASC}`);
+	const keys = (query.dimensions ?? []).map(
+		(_d, i): OrderBy => ({ by: { dimension: i }, dir: "asc" }),
+	);
 	return [...parts.filter((part) => part !== undefined), ...keys];
 }
 
@@ -66,7 +63,7 @@ function isCut(query: WireQuery, ordered: boolean, cap: number | undefined, read
 }
 
 /** The groups of a query as the database ranked them (or not), and with `totals`, their total. */
-export type Groups = { groups: Decoded[]; order: Fragment[] | undefined; total?: Decoded };
+export type Groups = { groups: Decoded[]; order: OrderBy[] | undefined; total?: Decoded };
 
 /**
  * Every group over the whole range: ranked and cut in the database when it can rank them, and
@@ -75,7 +72,7 @@ export type Groups = { groups: Decoded[]; order: Fragment[] | undefined; total?:
 export async function readGroups(pass: Pass, totals: boolean): Promise<Groups> {
 	const order = rankOrder(pass);
 	const { take } = groupsToRead(pass.query, order !== undefined, pass.input.maxRows);
-	const read = await readLevel(pass, {
+	const read = await pass.reads.level({
 		bucket: false,
 		keys: true,
 		...(order === undefined ? {} : { order }),

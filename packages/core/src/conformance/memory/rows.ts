@@ -1,0 +1,139 @@
+// The reference custom source, part one: one stored row, read as the custom contract says.
+// It knows nothing of the engine or the oracle's access rules; it reads only the request.
+
+import type {
+	ReadExpr,
+	ReadField,
+	ReadFilter,
+	ReadJoin,
+	ReadTime,
+	ReadValue,
+} from "../../engine/custom/request";
+import type { ExprFunction } from "../../model/types";
+import { datePart } from "../../oracle/expr";
+import { evaluateLeaf } from "../../oracle/filter";
+import type { Calendar } from "../../query/types";
+import type { Micros } from "../../time/instant";
+import { parseTextTime } from "../../time/instant";
+import { timeValue } from "../../time/stored";
+import type { Primitive } from "../../types/primitives";
+import { fold } from "../../value/casefold";
+
+/** A stored row: its columns, by name. */
+export type Row = Readonly<Record<string, Primitive>>;
+
+/** What reading a row needs: every table's rows, and the request's calendar. */
+export type Store = { tables: Readonly<Record<string, readonly Row[]>>; calendar: Calendar };
+
+/** The stored rows a join reaches from `row`: every `on` pair equal and not null. */
+function reached(store: Store, row: Row, join: ReadJoin): readonly Row[] {
+	return (store.tables[join.table ?? join.to] ?? []).filter((target) =>
+		join.on.every(([local, foreign]) => {
+			const value = row[local] ?? null;
+			return value !== null && value === (target[foreign] ?? null);
+		}),
+	);
+}
+
+/** A time column's instant on a row, or null when it does not parse. */
+export const instant = (store: Store, row: Row, time: ReadTime): Micros | null =>
+	timeValue(time.storage, row[time.column] ?? null, store.calendar);
+
+const num = (v: Primitive) => (typeof v === "number" ? v : null);
+
+const FUNCTIONS: Record<ExprFunction, (args: readonly Primitive[]) => Primitive> = {
+	coalesce: (args) => args.find((a) => a !== null) ?? null,
+	abs: ([x = null]) => (typeof x === "number" ? Math.abs(x) : null),
+	round: ([x = null]) => (typeof x === "number" ? Math.round(x) : null),
+	length: ([x = null]) => (typeof x === "string" ? Array.from(x).length : null),
+	lower_fold: ([x = null]) => (typeof x === "string" ? fold(x) : null),
+};
+
+function arithmetic(op: "+" | "-" | "*", a: Primitive, b: Primitive): Primitive {
+	const [x, y] = [num(a), num(b)];
+	if (x === null || y === null) return null;
+	return op === "+" ? x + y : op === "-" ? x - y : x * y;
+}
+
+type TimeExpr = Extract<ReadExpr, { datePart: unknown } | { elapsed: unknown }>;
+
+/** A date part of an instant in the request's zone, or the microseconds between two. */
+function timeExpr(store: Store, row: Row, expr: TimeExpr): Primitive {
+	if ("datePart" in expr) {
+		const at = instant(store, row, expr.of);
+		return at === null ? null : datePart(expr.datePart, at, store.calendar.timezone);
+	}
+	const start = instant(store, row, expr.elapsed.start);
+	const end = instant(store, row, expr.elapsed.end);
+	return start === null || end === null ? null : end - start;
+}
+
+/** The first branch whose condition holds, else the expression's `else`. */
+function caseValue(store: Store, row: Row, expr: Extract<ReadExpr, { case: unknown }>): Primitive {
+	const of = (e: ReadExpr) => evalExpr(store, row, e);
+	const hit = expr.case.find((c) => evaluateLeaf(of(c.when.left), c.when.op, c.when.values));
+	if (hit !== undefined) return of(hit.then);
+	return expr.else === undefined ? null : of(expr.else);
+}
+
+/** An expression on one row; null in, null out. */
+export function evalExpr(store: Store, row: Row, expr: ReadExpr): Primitive {
+	const of = (e: ReadExpr) => evalExpr(store, row, e);
+	if ("col" in expr) return row[expr.col] ?? null;
+	if ("lit" in expr) return expr.lit;
+	if ("op" in expr) return arithmetic(expr.op, of(expr.args[0]), of(expr.args[1]));
+	if ("fn" in expr) return FUNCTIONS[expr.fn](expr.args.map((arg) => of(arg)));
+	if ("case" in expr) return caseValue(store, row, expr);
+	return timeExpr(store, row, expr);
+}
+
+function bucketValue(value: Extract<ReadValue, { kind: "bucket" }>, raw: Primitive): Primitive {
+	if (typeof raw !== "number") return null;
+	const index = value.edges.findIndex((edge) => raw < edge);
+	return value.labels[index === -1 ? value.edges.length : index] ?? null;
+}
+
+/** A value read from a row of its own source. */
+function ownValue(store: Store, row: Row, value: ReadValue): Primitive {
+	if (value.kind === "bucket") return bucketValue(value, row[value.of] ?? null);
+	if (value.kind === "expr") return evalExpr(store, row, value.expr);
+	return row[value.column] ?? null;
+}
+
+/** A field's value on a row: through its join, the one seen row it reaches, or null. */
+export function fieldValue(store: Store, row: Row, field: ReadField): Primitive {
+	const { through } = field;
+	if (through === undefined) return ownValue(store, row, field.value);
+	const target = reached(store, row, through.join).find((r) => holds(store, r, through.seen));
+	return target === undefined ? null : ownValue(store, target, field.value);
+}
+
+export const isCi = (field: ReadField) =>
+	field.value.kind === "string" && field.value.collation === "ci";
+
+type Leaf = Extract<ReadFilter, { op: unknown } | { range: unknown }>;
+
+/** Whether a row passes one leaf: a field, a stored column, or a time range. */
+function leaf(store: Store, row: Row, filter: Leaf): boolean {
+	if ("range" in filter) {
+		const { time, from, to } = filter.range;
+		const at = instant(store, row, time);
+		const [start, end] = [parseTextTime(from) ?? Infinity, parseTextTime(to) ?? -Infinity];
+		return at !== null && at >= start && at < end;
+	}
+	if ("column" in filter) return evaluateLeaf(row[filter.column] ?? null, filter.op, filter.values);
+	const collation = isCi(filter.field) ? "ci" : "binary";
+	return evaluateLeaf(fieldValue(store, row, filter.field), filter.op, filter.values, collation);
+}
+
+/** Whether a row passes a filter. Every node is true or false. */
+export function holds(store: Store, row: Row, filter: ReadFilter): boolean {
+	if ("all" in filter) return filter.all.every((f) => holds(store, row, f));
+	if ("any" in filter) return filter.any.some((f) => holds(store, row, f));
+	if ("not" in filter) return !holds(store, row, filter.not);
+	if ("exists" in filter) {
+		const { join, where } = filter.exists;
+		return reached(store, row, join).some((r) => holds(store, r, where));
+	}
+	return leaf(store, row, filter);
+}

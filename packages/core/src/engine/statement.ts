@@ -1,7 +1,7 @@
-import type { Primitive } from "../types/primitives";
 import type { Build, Scope } from "./build";
 import type { ValueType } from "./leaf";
 import { type MeasureCols, mergeOf, type Part, totalOf } from "./numbers";
+import type { Level, OrderBy } from "./reader";
 import { type Fragment, ident, join, keyword, sql } from "./sql";
 import { firstStep, positions, type Staged } from "./two-step";
 
@@ -29,20 +29,6 @@ export type Prepared = {
 	staged: Staged | undefined;
 };
 
-export type Level = {
-	bucket: boolean;
-	keys: boolean;
-	/** Only the rows whose key is (or, negated, is not) one of these. */
-	restrict?: { keys: readonly (readonly Primitive[])[]; negate: boolean };
-	/** One row per group present: no row at all when nothing matched. */
-	nonEmpty?: boolean;
-	/** Rank in the database: ORDER BY these, then LIMIT `take`. */
-	order?: readonly Fragment[];
-	take?: number;
-	/** Each row also carries the measures over every group, before any LIMIT: the total. */
-	totals?: boolean;
-};
-
 const and = (parts: readonly Fragment[]) =>
 	parts.length === 0 ? sql`TRUE` : join(parts, sql` AND `);
 
@@ -60,10 +46,24 @@ function restrictSql(b: Build, p: Prepared, restrict: NonNullable<Level["restric
 	return restrict.negate ? sql`NOT ${exists}` : exists;
 }
 
+export type { Level };
+
+const DIR = { asc: keyword("ASC NULLS LAST"), desc: keyword("DESC NULLS LAST") } as const;
+
+/** An order entry as SQL: a group key by its position, a measure by the aggregate it ranks by. */
+function orderSql(p: Prepared, entry: OrderBy): Fragment {
+	if ("dimension" in entry.by)
+		return sql`${keyword(String(entry.by.dimension + 1))} ${DIR[entry.dir]}`;
+	const order = p.measures[entry.by.measure]?.order;
+	if (order === undefined) throw new TypeError("The database cannot rank by this measure.");
+	return sql`${order} ${DIR[entry.dir]}`;
+}
+
 /** HAVING for an ungrouped level that must not invent a row, then ORDER BY and LIMIT. */
 function tail(p: Prepared, level: Level, grouped: number): Fragment {
 	const having = level.nonEmpty === true && grouped === 0 ? sql` HAVING ${p.count} > 0` : sql``;
-	const order = level.order === undefined ? sql`` : sql` ORDER BY ${join(level.order)}`;
+	const entries = level.order?.map((entry) => orderSql(p, entry));
+	const order = entries === undefined ? sql`` : sql` ORDER BY ${join(entries)}`;
 	const take = level.take === undefined ? sql`` : sql` LIMIT ${keyword(String(level.take))}`;
 	return sql`${having}${order}${take}`;
 }

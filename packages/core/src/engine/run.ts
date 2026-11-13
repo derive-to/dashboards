@@ -2,11 +2,10 @@ import type { Cell } from "../query/types";
 import { readsPrevious } from "../result/calc";
 import { comparisonQuery } from "../time/compare";
 import { formatTextTime } from "../time/instant";
-import type { ReadSession } from "../types/source";
 import { canonical } from "../value/canonical";
 import { type Base, passFor, readable, startBase } from "./context";
-import type { Dialect } from "./dialect";
 import { answer } from "./levels";
+import type { Reader } from "./reader";
 import type { Answer, EngineInput, Ran } from "./types";
 
 export type { Answer, EngineInput, Ran };
@@ -47,12 +46,11 @@ function withWhole(own: ReturnType<typeof passes>, whole: ReturnType<typeof pass
  */
 export async function runPlain(
 	input: EngineInput,
-	session: ReadSession,
-	dialect: Dialect,
+	reader: Reader,
 	whole?: EngineInput["query"],
 ): Promise<Ran> {
-	const base = startBase(input, session, dialect);
-	if (!readable(base.b.plan, input.query.source))
+	const base = startBase(input, reader);
+	if (!readable(base.plan, input.query.source))
 		return { answer: { rows: [], unreadable: true }, sources: [input.query.source] };
 	const { first, second, before } = withWhole(
 		passes(base, input),
@@ -61,7 +59,7 @@ export async function runPlain(
 	const main = await answer(first);
 	const ran = (a: Answer): Ran => ({
 		answer: a,
-		sources: [...base.b.relations.keys()].toSorted(),
+		sources: base.store.sources(),
 		...(first.span === undefined
 			? {}
 			: { range: { from: formatTextTime(first.span.from), to: formatTextTime(first.span.to) } }),

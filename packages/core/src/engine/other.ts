@@ -1,9 +1,7 @@
-import { columnsLess } from "./numbers";
 import type { Ranked } from "./rank";
-import { levelRows, measureLayout, type Pass } from "./read";
+import { type Level, levelRows, type Pass } from "./reader";
 import { bucketRefs, type Refs } from "./refs";
-import { type Decoded, decodeCells, perBucketRows } from "./shape";
-import type { Level } from "./statement";
+import { type Decoded, perBucketRows } from "./shape";
 import type { Answer } from "./types";
 
 /** Only the kept groups' rows, or, negated, only the others', when a limit or the cap cut the groups. */
@@ -13,24 +11,26 @@ export function restriction(pass: Pass, r: Ranked, negate: boolean): Pick<Level,
 	return limited ? { restrict: { keys: r.kept.map((g) => g.key), negate } } : {};
 }
 
-/** Whether Other is the total less the kept groups: every measure adds up, and one bucket. */
-const subtracts = (pass: Pass) =>
-	pass.query.time?.grain === undefined && pass.p.measures.every((m) => m.additive === true);
-
-/** The rows the kept groups leave out, from the query's total row. */
-function lessKept(pass: Pass, total: Decoded, r: Ranked): Decoded {
-	const raw = columnsLess(
-		total.raw,
-		r.kept.map((g) => g.raw),
-	);
-	return { ...total, raw, cells: decodeCells(measureLayout(pass.p), raw) };
-}
+/**
+ * Other as the total less the kept groups, when the reader can subtract (every measure adds
+ * up) and there is one bucket; otherwise undefined.
+ */
+const subtracting = (pass: Pass) =>
+	pass.query.time?.grain === undefined ? pass.reads.lessKept : undefined;
 
 async function otherRows(pass: Pass, r: Ranked, total: Decoded | undefined): Promise<Decoded[]> {
-	const whole = subtracts(pass)
-		? (total ?? (await levelRows(pass, { bucket: false, keys: false, nonEmpty: true }))[0])
-		: undefined;
-	if (whole !== undefined) return [lessKept(pass, whole, r)];
+	const less = subtracting(pass);
+	const whole =
+		less === undefined
+			? undefined
+			: (total ?? (await levelRows(pass, { bucket: false, keys: false, nonEmpty: true }))[0]);
+	if (less !== undefined && whole !== undefined)
+		return [
+			less(
+				whole,
+				r.kept.map((g) => g.raw),
+			),
+		];
 	return levelRows(pass, { bucket: true, keys: false, ...restriction(pass, r, true) });
 }
 

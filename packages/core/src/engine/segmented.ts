@@ -13,8 +13,9 @@ import type { ReadSession } from "../types/source";
 import { startBase } from "./context";
 import type { Dialect } from "./dialect";
 import { postgres } from "./postgres";
-import { keptBySets } from "./rank-sets";
+import type { Reader } from "./reader";
 import { runPlain } from "./run";
+import { sqlReader } from "./sql-reader";
 import type { EngineInput, Ran } from "./types";
 
 /** Each limited dimension's kept values, ranked in turn: a session runs one statement at a time. */
@@ -36,22 +37,26 @@ async function keptValues(
 	return { kept, truncated };
 }
 
-/**
- * Answers a query on a database with the answer the oracle gives on the same rows. A
- * dimension with a limit of its own runs as the queries `query/segments` defines.
- */
-export async function runQuery(
+/** Answers a query on a SQL database through one session: `readQuery` with the SQL reader. */
+export function runQuery(
 	input: EngineInput,
 	session: ReadSession,
 	dialect: Dialect = postgres,
 ): Promise<Ran> {
-	if (!hasSegments(input.query)) return runPlain(input, session, dialect);
+	return readQuery(input, sqlReader(session, dialect));
+}
+
+/**
+ * Answers a query through a reader with the answer the oracle gives on the same rows. A
+ * dimension with a limit of its own runs as the queries `query/segments` defines.
+ */
+export async function readQuery(input: EngineInput, reader: Reader): Promise<Ran> {
+	if (!hasSegments(input.query)) return runPlain(input, reader);
 	const { query } = input;
-	const rank = (q: EngineInput["query"]) => runPlain({ ...input, query: q }, session, dialect);
+	const rank = (q: EngineInput["query"]) => runPlain({ ...input, query: q }, reader);
 	const whole = uncutQuery(query);
-	const run = (q: EngineInput["query"]) =>
-		runPlain({ ...input, query: q }, session, dialect, whole);
-	const sets = await keptBySets(startBase(input, session, dialect), query);
+	const run = (q: EngineInput["query"]) => runPlain({ ...input, query: q }, reader, whole);
+	const sets = await startBase(input, reader).store.keptBySets?.(query);
 	const { kept, truncated } = sets ?? (await keptValues(query, rank));
 	const main = await run(keptQuery(query, kept));
 	const folded = segmentOtherQuery(query, kept);

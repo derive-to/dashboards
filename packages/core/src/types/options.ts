@@ -1,4 +1,5 @@
 import type { Doc } from "../document/types";
+import type { CustomSource } from "../engine/custom/request";
 import type { Model } from "../model/types";
 import type { CompositionPolicy } from "../query/compose";
 import type { DashPlugin } from "./plugin";
@@ -35,10 +36,14 @@ export type DashOptions = {
 	dashboards?: readonly CodeDashboard[];
 	model: Model;
 	/**
-	 * The database connections the model's sources read, by the name each source gives (`in`):
-	 * `postgresConnection(...)`, or a function giving one per request.
+	 * The connections the model's sources read, by the name each source gives (`in`): a
+	 * database (`postgresConnection(...)`), a host's own data layer (`customSource(...)`), or a
+	 * function giving one per request.
 	 */
-	connections: Record<ConnectionId, QueryConnection | ((request: Request) => QueryConnection)>;
+	connections: Record<
+		ConnectionId,
+		QueryConnection | CustomSource | ((request: Request) => QueryConnection | CustomSource)
+	>;
 	viewer: (request: Request) => Awaitable<Viewer | null>;
 	/** `can` is required. Access is never open by default. */
 	access: { can: CanFn; sensitive?: (viewer: Viewer, member: string) => boolean };
