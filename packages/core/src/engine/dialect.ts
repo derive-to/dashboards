@@ -5,7 +5,15 @@ import type { Sql } from "../types/source";
 import type { Fragment } from "./sql";
 
 /** The SQL types the engine casts to. */
-export type SqlType = "text" | "float" | "boolean" | "numeric" | "bigint";
+export type SqlType =
+	| "text"
+	| "float"
+	| "boolean"
+	| "numeric"
+	| "bigint"
+	| "date"
+	| "timestamp"
+	| "timestamptz";
 
 /**
  * Everything engine-specific about SQL. The planner builds every statement through this

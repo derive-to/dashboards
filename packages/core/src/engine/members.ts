@@ -5,10 +5,34 @@ import type { SourceName } from "../types/primitives";
 import { sourceDef } from "./access";
 import type { Build, Scope } from "./build";
 import { leafSql, typeOfValues, type ValueType } from "./leaf";
+import type { Native } from "./native";
 import { type Fragment, ident, join, keyword, sql } from "./sql";
 
-/** A member's value on a row, with what it needs to be compared: its type and collation. */
-export type MemberSql = { sql: Fragment; type: ValueType; collation: "binary" | "ci" };
+/**
+ * A member's value on a row, with what it needs to be compared: its type and collation, and
+ * for a time column of a type of its own, the column itself.
+ */
+export type MemberSql = {
+	sql: Fragment;
+	type: ValueType;
+	collation: "binary" | "ci";
+	native?: Native;
+};
+
+/** The column type a time storage is held in, when it is a time type of its own. */
+function nativeType(storage: TimeStorage): Native["type"] | undefined {
+	if (storage === "date" || storage === "timestamptz") return storage;
+	return typeof storage === "object" && "timestamp" in storage ? "timestamp" : undefined;
+}
+
+/** A time dimension as a member: its column's text form, and the column when it has a time type. */
+function timeText(b: Build, alias: string, dim: TimeDim): MemberSql {
+	const column = ident(alias, dim.column);
+	const type = nativeType(dim.storage);
+	const text = { sql: b.dialect.cast(column, "text"), type: "string" as const };
+	const member = { ...text, collation: "binary" as const };
+	return type === undefined ? member : { ...member, native: { column, type } };
+}
 
 type TimeDim = Extract<DimensionDef, { kind: "time" }>;
 
@@ -113,7 +137,7 @@ function dimensionSql(
 		case "boolean":
 			return { sql: ident(alias, dim.column), type: "boolean", ...binary };
 		case "time":
-			return { sql: b.dialect.cast(ident(alias, dim.column), "text"), type: "string", ...binary };
+			return timeText(b, alias, dim);
 		case "ref": {
 			const target = scope.joins.get(dim.join);
 			if (target === undefined || alias !== scope.alias) {

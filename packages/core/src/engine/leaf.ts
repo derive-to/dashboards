@@ -3,10 +3,11 @@ import type { Primitive } from "../types/primitives";
 import { fold, foldingOnto } from "../value/casefold";
 import type { Build } from "./build";
 import type { SqlType } from "./dialect";
+import { type Native, readsAs } from "./native";
 import { type Fragment, join, sql } from "./sql";
 
 export type ValueType = "string" | "number" | "boolean";
-type Operand = { sql: Fragment; type: ValueType; collation: "binary" | "ci" };
+type Operand = { sql: Fragment; type: ValueType; collation: "binary" | "ci"; native?: Native };
 
 const SQL_TYPE: Record<ValueType, SqlType> = {
 	string: "text",
@@ -45,12 +46,17 @@ function columnSide(b: Build, operand: Operand, op: Op, values: readonly Primiti
 	return { v: b.dialect.foldOnto(operand.sql, pairs), plain: false };
 }
 
-type Test = (v: Fragment, x: Fragment) => Fragment;
+type Test = (v: Fragment, x: Fragment, value?: Primitive) => Fragment;
 type Ctx = { b: Build; operand: Operand; side: Side; values: readonly Primitive[] };
 
-function eq(c: Ctx, x: Fragment, y: Fragment): Fragment {
+function eq(c: Ctx, x: Fragment, y: Fragment, value?: Primitive): Fragment {
 	if (c.operand.type !== "string") return sql`${x} = ${y}`;
-	return c.side.plain ? c.b.dialect.equals(x, y) : sql`${c.b.dialect.binary(x)} = ${y}`;
+	const text = c.side.plain ? c.b.dialect.equals(x, y) : sql`${c.b.dialect.binary(x)} = ${y}`;
+	const native = c.operand.native;
+	if (native === undefined || typeof value !== "string" || !readsAs(native.type, value))
+		return text;
+	// The same test of the column in its own type, which an index on it answers (`native.ts`).
+	return sql`(${native.column} = ${c.b.dialect.cast(sql`${value}`, native.type)} AND ${text})`;
 }
 const lt = (c: Ctx, x: Fragment, y: Fragment) =>
 	c.operand.type === "string"
@@ -61,13 +67,13 @@ const lt = (c: Ctx, x: Fragment, y: Fragment) =>
 function at(ctx: Ctx, i: number, test: Test): Fragment {
 	const value = ctx.values[i];
 	if (value === undefined || !fits(value, ctx.operand.type)) return sql`FALSE`;
-	return test(ctx.side.v, param(ctx.b, value, ctx.operand));
+	return test(ctx.side.v, param(ctx.b, value, ctx.operand), value);
 }
 
 const isEq =
 	(c: Ctx): Test =>
-	(x, y) =>
-		eq(c, x, y);
+	(x, y, value) =>
+		eq(c, x, y, value);
 const isLt =
 	(c: Ctx): Test =>
 	(x, y) =>

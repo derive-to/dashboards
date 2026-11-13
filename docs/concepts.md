@@ -333,6 +333,13 @@ as a window over every group (before any LIMIT), so no statement of its own is n
 refuses the query with `NUMERIC_STORAGE`, wherever the NaN falls. A NaN in a row the viewer
 cannot reach is never seen.
 
+A filter on a time dimension compares its text form. For a `date`, `timestamptz` or naive
+`timestamp` column, equality with a literal in the form Postgres writes that type (`2026-11-05`,
+`2026-11-05 10:00:00+00`) is also asked of the column in its own type, so a plain index on the
+column answers it. Number dimensions compare as `double precision`, which no index on an
+integer or numeric column answers; the model does not say the column's type, so the engine
+does not guess it.
+
 A key that compares without case is folded once per distinct raw value, not once per row:
 when every measure merges over groups (counts, sums, averages, min, max and ratios of them),
 the statement groups by raw value first and folds and merges in an outer step, reading the

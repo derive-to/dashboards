@@ -28,6 +28,9 @@ const TYPES: Record<SqlType, string> = {
 	boolean: "boolean",
 	numeric: "numeric",
 	bigint: "bigint",
+	date: "date",
+	timestamp: "timestamp",
+	timestamptz: "timestamptz",
 };
 
 const SHAPE_WITH_OFFSET =
