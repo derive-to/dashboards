@@ -70,6 +70,43 @@ export function twoStep(b: Build, rows: Rows, dims: readonly MemberSql[], parts:
 	};
 }
 
+/** One dimension among several ranked at once: the order of its groups, and how many to keep. */
+export type SetRank = { order: Fragment; take: number };
+
+/** The value GROUPING(k0, ..., kn-1) has in the set that groups by key `i` alone. */
+export const setOf = (i: number, n: number): number => 2 ** n - 1 - 2 ** (n - 1 - i);
+
+/**
+ * Several dimensions ranked in one statement, each alone over the same rows: the first step
+ * groups by every key's raw value, the second by one grouping set per key, and each set numbers
+ * its groups in its own order (then by key) and keeps its first `take`. Rows are
+ * [set][each key's shown value][each rank][NaN count over every group of every set].
+ */
+export function rankSetsSql(p: Prepared, staged: Staged, ranks: readonly SetRank[]): Fragment {
+	const first = firstStep(p, staged, { bucket: false, keys: true });
+	const keys = p.keys.map((k) => k.sql);
+	const set = sql`GROUPING(${join(keys)})`;
+	const byKeys = join(keys.map((k) => sql`${k} ASC NULLS LAST`));
+	const numbered = ranks.map(
+		(r, i) =>
+			sql`row_number() OVER (PARTITION BY ${set} ORDER BY ${r.order}, ${byKeys}) AS ${ident(`r${i}`)}`,
+	);
+	const nan = p.nan === undefined ? [] : [mergeOf(p.nan, p.nan.agg, sql` OVER ()`)];
+	const select = [
+		sql`${set} AS ${ident("s")}`,
+		...p.keys.map((k) => k.label ?? k.sql),
+		...numbered,
+		...nan,
+	];
+	const sets = join(keys.map((k) => sql`(${k})`));
+	const grouped = sql`SELECT ${join(select)} FROM (${first}) AS ${ident("g")} GROUP BY GROUPING SETS (${sets})`;
+	const keep = ranks.map(
+		(r, i) =>
+			sql`(${ident("s")} = ${keyword(String(setOf(i, keys.length)))} AND ${ident(`r${i}`)} <= ${keyword(String(r.take))})`,
+	);
+	return sql`SELECT * FROM (${grouped}) AS ${ident("r")} WHERE ${join(keep, sql` OR `)}`;
+}
+
 /** `GROUP BY 1, ..., n`, or nothing. */
 export const positions = (n: number): Fragment =>
 	n === 0

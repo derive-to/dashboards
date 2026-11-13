@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fixtureDatabase, session } from "../conformance/pglite";
 import { EngineError, runQuery } from "../src/engine/index";
 import { defineModel, type ReadSession, shareOf, type WireQuery } from "../src/index";
-import type { DataRow } from "../src/oracle/index";
+import { type DataRow, evaluate } from "../src/oracle/index";
 
 /**
  * How many statements a query runs, and how often each reads the fact: what the engine's
@@ -55,6 +55,7 @@ afterAll(() => db.close());
 
 const principal = { channel: "user" as const, viewer: { id: "u1", tenant: { org: "o1" } } };
 const calendar = { timezone: "UTC", weekStart: 1, fiscalYearStartMonth: 1 } as const;
+const NOW = new Date("2026-11-11T00:00:00Z");
 
 async function statements(query: WireQuery, org = "o1") {
 	const texts: string[] = [];
@@ -69,7 +70,7 @@ async function statements(query: WireQuery, org = "o1") {
 		model,
 		query,
 		principal: { ...principal, viewer: { ...principal.viewer, tenant: { org } } },
-		now: new Date("2026-11-11T00:00:00Z"),
+		now: NOW,
 		calendar,
 	};
 	const answer = (await runQuery(input, s)).answer;
@@ -118,6 +119,21 @@ describe("the statements a query runs", () => {
 	it("keeps the fold join for a distinct count, which does not merge", async () => {
 		const { reads } = await statements(q(["line.people"], byTeam));
 		expect(reads).toEqual([2]);
+	});
+
+	it("ranks two dimensions with their own limits in one statement", async () => {
+		const query = q(["line.count"], {
+			dimensions: [
+				{ id: "d1", member: "line.team", limit: 1, other: true },
+				{ id: "d2", member: "line.status", limit: 1, rankBy: { by: "d1", dir: "asc" } },
+			],
+		});
+		const { answer, reads } = await statements(query);
+		const input = { model, data: { line: rows }, query, principal, now: NOW, calendar };
+		const { columns: _columns, ...expected } = evaluate(input);
+		expect(answer).toEqual(expected);
+		// Both rankings, then the kept rows, then the rows Other folds.
+		expect(reads).toEqual([1, 1, 1]);
 	});
 
 	it("reads a share's total beside the groups", async () => {

@@ -39,7 +39,7 @@ export const measureLayout = (p: Prepared): Layout["measures"] =>
  * Refuses when a decimal column the measures read holds NaN in any row the level aggregates,
  * whichever group it falls in: the count is a window over every group, before any LIMIT.
  */
-function refuseNaN(count: unknown): void {
+export function refuseNaN(count: unknown): void {
 	if (Number(count ?? 0) > 0) {
 		throw new EngineError(
 			"NUMERIC_STORAGE",

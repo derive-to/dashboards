@@ -83,6 +83,25 @@ function oneStep(b: Build, rows: Rows, dims: readonly MemberSql[], parts: Parts)
 }
 
 /**
+ * The parts of a statement that ranks several dimensions at once (`rank-sets.ts`): always two
+ * steps, so the second step's grouping sets name the first step's columns, never a parameter.
+ * Undefined when a measure has no parts. The NaN count is of every measure `nanOf` reads.
+ */
+export function prepareTwoStep(
+	b: Build,
+	query: WireQuery,
+	span: Span | undefined,
+	nanOf: WireQuery,
+): Prepared | undefined {
+	const rows = factRows(b, query, span);
+	const dims = (query.dimensions ?? []).map((d) => memberSql(b, rows.scope, d.member));
+	const measures = queryMeasures(b, query).map((m) => measureCols(b, rows.scope, m.def, m.line));
+	if (!measures.every((m) => m.parts !== undefined)) return undefined;
+	const nan = nanPart(b, nanOf, rows.scope.alias);
+	return twoStep(b, rows, dims, { measures, nan, bucket: undefined });
+}
+
+/**
  * What every level of a query shares. Keys that compare without case aggregate in two steps
  * when every measure merges over groups; with a distinct count or a percentile, in one step
  * through a fold join.

@@ -10,8 +10,10 @@ import {
 } from "../query/segments";
 import type { Cell } from "../query/types";
 import type { ReadSession } from "../types/source";
+import { startBase } from "./context";
 import type { Dialect } from "./dialect";
 import { postgres } from "./postgres";
+import { keptBySets } from "./rank-sets";
 import { runPlain } from "./run";
 import type { EngineInput, Ran } from "./types";
 
@@ -49,7 +51,8 @@ export async function runQuery(
 	const whole = uncutQuery(query);
 	const run = (q: EngineInput["query"]) =>
 		runPlain({ ...input, query: q }, session, dialect, whole);
-	const { kept, truncated } = await keptValues(query, rank);
+	const sets = await keptBySets(startBase(input, session, dialect), query);
+	const { kept, truncated } = sets ?? (await keptValues(query, rank));
 	const main = await run(keptQuery(query, kept));
 	const folded = segmentOtherQuery(query, kept);
 	const { now, before } = segmentOthers(
