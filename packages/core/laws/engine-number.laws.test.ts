@@ -1,0 +1,197 @@
+import { PGlite } from "@electric-sql/pglite";
+import * as fc from "fast-check";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { session } from "../conformance/pglite";
+import { EngineError, foldFunctionSql, runQuery } from "../src/engine/index";
+import { type BoundFilter, defineModel, type Sql, type WireQuery } from "../src/index";
+import { evaluate, OracleError, type OracleInput } from "../src/oracle/index";
+
+/**
+ * A filter on a number dimension compares the column as a double, as the oracle compares
+ * numbers. For an integer literal it also bounds the column in its own type (`engine/leaf.ts`),
+ * so an index on it answers; the model does not say whether the column is an integer, a
+ * decimal or a float, so the bound must hold for each. These draw rows of every such column,
+ * values a double holds only roughly among them, and literals integer or not, small or huge.
+ */
+const model = defineModel({
+	version: 1,
+	tenant: { keys: ["org"] },
+	sources: {
+		num: {
+			table: "num",
+			in: "main",
+			key: ["id"],
+			tenant: { columns: { org: "org_id" } },
+			policy: "all",
+			measures: { count: { kind: "count", merge: "sum" } },
+			dimensions: {
+				kind: { kind: "string", column: "kind", collation: "binary" },
+				i: { kind: "number", column: "i" },
+				b: { kind: "number", column: "b" },
+				n: { kind: "number", column: "n" },
+				f: { kind: "number", column: "f" },
+			},
+		},
+	},
+});
+
+/** A stored value as the database is given it, and the double the oracle reads for it. */
+type Stored = readonly [string, number] | null;
+
+/** Each column's values: exact, at the edges of a double, and past them. */
+const STORED: Record<"i" | "b" | "n" | "f", readonly Stored[]> = {
+	i: [["7", 7], ["8", 8], ["6", 6], ["-7", -7], ["0", 0], ["2147483647", 2147483647], null],
+	b: [
+		["7", 7],
+		["-1", -1],
+		["9007199254740991", 9007199254740991],
+		["9007199254740993", 9007199254740992],
+		["9223372036854775807", 2 ** 63],
+		null,
+	],
+	n: [
+		["7", 7],
+		["7.5", 7.5],
+		["7.00000000000000000001", 7],
+		["6.99999999999999999999", 7],
+		["-0.5", -0.5],
+		["123456789.123", 123456789.123],
+		null,
+	],
+	f: [["7", 7], ["7.5", 7.5], ["-0", -0], ["1e20", 1e20], ["0.1", 0.1], ["-7", -7], null],
+};
+
+const LITERALS = [
+	7, 7.0, 7.5, 1e20, -0, 6, 8, -7, 0, -1, 0.1, 2147483647, 9007199254740991, 9007199254740992,
+	123456789.123,
+];
+
+const leaf: fc.Arbitrary<BoundFilter> = fc.record({
+	member: fc.constantFrom("num.i", "num.b", "num.n", "num.f"),
+	op: fc.constantFrom("equals", "notEquals", "in", "notIn", "gt", "gte", "lt", "lte", "between"),
+	values: fc.array(fc.constantFrom(...LITERALS), { minLength: 1, maxLength: 3 }),
+});
+
+const rowsOf = fc.array(
+	fc.record({
+		kind: fc.constantFrom("a", "b"),
+		i: fc.constantFrom(...STORED.i),
+		b: fc.constantFrom(...STORED.b),
+		n: fc.constantFrom(...STORED.n),
+		f: fc.constantFrom(...STORED.f),
+	}),
+	{ maxLength: 10 },
+);
+
+const queryOf = (filters: BoundFilter): WireQuery => ({
+	kind: "aggregate",
+	source: "num",
+	measures: [{ id: "m1", measure: "num.count" }],
+	dimensions: [{ id: "d1", member: "num.kind" }],
+	filters,
+});
+
+const NOW = new Date(Date.UTC(2026, 10, 11));
+const calendar = { timezone: "UTC", weekStart: 1, fiscalYearStartMonth: 1 } as const;
+const principal = { channel: "user" as const, viewer: { id: "u1", tenant: { org: "o1" } } };
+
+function oracle(input: OracleInput) {
+	try {
+		const { columns: _columns, ...answer } = evaluate(input);
+		return answer;
+	} catch (error) {
+		if (error instanceof OracleError) return { error: error.code };
+		throw error;
+	}
+}
+
+async function engine(db: PGlite, input: OracleInput) {
+	try {
+		return (await runQuery(input, session(db))).answer;
+	} catch (error) {
+		if (error instanceof EngineError) return { error: error.code };
+		throw error;
+	}
+}
+
+let db: PGlite;
+beforeAll(async () => {
+	db = new PGlite();
+	await db.exec(foldFunctionSql());
+	await db.exec(`CREATE TABLE num (id text PRIMARY KEY, org_id text, kind text,
+			i int, b bigint, n numeric(40, 20), f double precision);
+		CREATE INDEX num_i ON num (i); CREATE INDEX num_b ON num (b);
+		CREATE INDEX num_n ON num (n); CREATE INDEX num_f ON num (f);`);
+});
+afterAll(() => db.close());
+
+/** The plans of every statement a query runs, as one text. */
+async function plansOf(query: WireQuery): Promise<string> {
+	const statements: Sql[] = [];
+	const recording = {
+		run: (statement: Sql) => {
+			statements.push(statement);
+			return session(db).run(statement);
+		},
+	};
+	await runQuery({ model, query, principal, now: NOW, calendar }, recording);
+	const plans = await Promise.all(
+		statements.map((s) => db.query<{ "QUERY PLAN": string }>(`EXPLAIN ${s.text}`, [...s.params])),
+	);
+	return plans.flatMap((p) => p.rows.map((r) => r["QUERY PLAN"])).join("\n");
+}
+
+describe("A filter on a number dimension", () => {
+	it("is answered by an index on the column, for an integer literal", async () => {
+		await db.exec("SET enable_seqscan = off");
+		for (const member of ["num.i", "num.b", "num.n", "num.f"]) {
+			for (const filter of [
+				{ member, op: "equals" as const, values: [7] },
+				{ member, op: "between" as const, values: [6, 8] },
+				{ member, op: "gte" as const, values: [-7] },
+			]) {
+				// oxlint-disable-next-line no-await-in-loop -- one filter at a time
+				expect(await plansOf(queryOf(filter))).toContain(`num_${member.slice(4)}`);
+			}
+		}
+		await db.exec("RESET enable_seqscan");
+	});
+
+	it("matches the rows the oracle reads, whatever the column's type and the literal", async () => {
+		await fc.assert(
+			fc.asyncProperty(rowsOf, leaf, async (rows, filter) => {
+				await db.exec("DELETE FROM num");
+				const data = rows.map((r, i) => ({
+					id: `r${i}`,
+					org_id: "o1",
+					kind: r.kind,
+					i: r.i?.[1] ?? null,
+					b: r.b?.[1] ?? null,
+					n: r.n?.[1] ?? null,
+					f: r.f?.[1] ?? null,
+				}));
+				for (const [i, r] of rows.entries()) {
+					// oxlint-disable-next-line no-await-in-loop -- rows are few
+					await db.query("INSERT INTO num VALUES ($1, 'o1', $2, $3, $4, $5, $6)", [
+						`r${i}`,
+						r.kind,
+						r.i?.[0] ?? null,
+						r.b?.[0] ?? null,
+						r.n?.[0] ?? null,
+						r.f?.[0] ?? null,
+					]);
+				}
+				const input = {
+					model,
+					data: { num: data },
+					query: queryOf(filter),
+					principal,
+					now: NOW,
+					calendar,
+				};
+				expect(await engine(db, input)).toEqual(oracle(input));
+			}),
+			{ numRuns: 300 },
+		);
+	}, 60_000);
+});
