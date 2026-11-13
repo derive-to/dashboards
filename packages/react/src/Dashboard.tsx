@@ -33,12 +33,26 @@ export type DashboardProps = {
 	linkFor?: (view: ViewState) => string;
 } & DashboardEvents;
 
+/** Focuses what opened the builder once the dashboard is back: the tile's Edit, or Add widget. */
+function focusOpener(widgetId: string | undefined) {
+	requestAnimationFrame(() => {
+		const tile =
+			widgetId === undefined
+				? null
+				: document.querySelector<HTMLElement>(
+						`.dd-cell[data-widget="${CSS.escape(widgetId)}"] .dd-tile-edit`,
+					);
+		(tile ?? document.querySelector<HTMLElement>("[data-focus-after]"))?.focus();
+	});
+}
+
 export function Dashboard(props: DashboardProps) {
 	const { messages } = useDashboards();
 	const board = useBoard(props);
 	const [building, setBuilding] = useState<{ widgetId?: string }>();
 	const [fresh, setFresh] = useState<string>();
 	const { error, edit, shown, panels, view } = board;
+	if (board.missing) return <div className="dd-tile-state">{messages.dashboardMissing}</div>;
 	if (error)
 		return (
 			<div className="dd-tile-error" role="alert">
@@ -57,6 +71,8 @@ export function Dashboard(props: DashboardProps) {
 				onDone={(saved) => {
 					setBuilding(undefined);
 					setFresh(saved);
+					// Cancelled: back to the button that opened it. Saved, the tile takes focus itself.
+					if (saved === undefined) focusOpener(building.widgetId);
 				}}
 			/>
 		);

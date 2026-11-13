@@ -4,6 +4,7 @@ import useSWR, { useSWRConfig } from "swr";
 import { useDashboards } from "./context";
 import { LIST_KEY } from "./DashboardList";
 import { type DraftClosed, useDraft } from "./draft";
+import { DashboardsError } from "./errors";
 
 /**
  * The dashboard as stored, and the viewer's draft of it once they start editing. The viewer's
@@ -67,6 +68,8 @@ export function useDashboard(
 	useOpenOnce(editable && loaded.data?.unpublished === true, edit.start);
 	return {
 		error: loaded.error !== undefined,
+		/** The dashboard is not there for this viewer: not published yet, removed, or not theirs. */
+		missing: loaded.error instanceof DashboardsError && loaded.error.code === "NOT_FOUND",
 		doc: edit.draft?.doc ?? loaded.data?.document,
 		...rights(loaded.data, editable),
 		edit,

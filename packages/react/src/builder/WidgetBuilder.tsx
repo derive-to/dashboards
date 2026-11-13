@@ -1,5 +1,5 @@
 import type { Control, StoredQuery, Widget } from "@derive-dashboards/core";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useDashboards } from "../context";
 import { CalcSection } from "./Calcs";
 import { FilterSection } from "./Filters";
@@ -44,9 +44,15 @@ function Header({
 }: { b: Builder } & Omit<WidgetBuilderProps, "initial" | "controls">) {
 	const { messages } = useDashboards();
 	const widget = b.widget;
+	// The builder replaces the page: focus starts on the widget's name.
+	const title = useRef<HTMLInputElement>(null);
+	useEffect(() => {
+		title.current?.focus();
+	}, []);
 	return (
 		<header className="dd-builder-header">
 			<input
+				ref={title}
 				className="dd-builder-title"
 				aria-label={messages.widgetTitle}
 				placeholder={messages.untitledWidget}
@@ -142,6 +148,18 @@ export function WidgetBuilder({
 	...actions
 }: WidgetBuilderProps) {
 	const b = useBuilder(initial);
+	// Escape leaves the builder as Cancel does, from anywhere in it.
+	const cancel = useRef(actions.onCancel);
+	cancel.current = actions.onCancel;
+	useEffect(() => {
+		const onKey = (event: KeyboardEvent) => {
+			if (event.key === "Escape") cancel.current();
+		};
+		globalThis.addEventListener("keydown", onKey);
+		return () => {
+			globalThis.removeEventListener("keydown", onKey);
+		};
+	}, []);
 	return (
 		<div className="dd-builder">
 			{backLabel === undefined ? null : (

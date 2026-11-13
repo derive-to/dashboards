@@ -1,4 +1,5 @@
 import type { Preview } from "@derive-dashboards/core";
+import { ConfirmButton } from "./ConfirmButton";
 import { useDashboards } from "./context";
 import type { Review } from "./review";
 
@@ -29,14 +30,12 @@ function Overlapped(props: {
 				<p className="dd-tile-note">{messages.bothTitles(first.widget.title, yours)}</p>
 			) : null}
 			<div className="dd-row">
-				<button
-					type="button"
-					className="dd-button"
-					disabled={props.busy}
-					onClick={() => void props.review.drop(...overlaps.map((o) => o.commandId))}
-				>
-					{messages.keepTheirs(removed)}
-				</button>
+				<ConfirmButton
+					label={messages.keepTheirs(removed)}
+					confirm={messages.dropForGood}
+					busy={props.busy}
+					onConfirm={() => void props.review.drop(...overlaps.map((o) => o.commandId))}
+				/>
 			</div>
 		</li>
 	);

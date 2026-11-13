@@ -4,6 +4,7 @@ import {
 	type Doc,
 	type Refusal,
 } from "@derive-dashboards/core";
+import { ConfirmButton } from "./ConfirmButton";
 import { useDashboards } from "./context";
 import type { DraftEditor } from "./draft";
 import { OverlapList } from "./Overlaps";
@@ -25,14 +26,12 @@ function Refused(props: { refusal: Refusal; review: Review; busy: boolean; canPu
 				{refusal.issue.code === "WIDGET_UNKNOWN" ? messages.widgetGone : refusal.issue.message}
 			</p>
 			<div className="dd-row">
-				<button
-					type="button"
-					className="dd-button"
-					disabled={busy}
-					onClick={() => void review.drop(refusal.commandId)}
-				>
-					{messages.dropChange}
-				</button>
+				<ConfirmButton
+					label={messages.dropChange}
+					confirm={messages.dropForGood}
+					busy={busy}
+					onConfirm={() => void review.drop(refusal.commandId)}
+				/>
 				{widget === undefined || !props.canPutBack ? null : (
 					<button
 						type="button"

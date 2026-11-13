@@ -19,6 +19,8 @@ export type Messages = ReviewMessages & {
 	noData: string;
 	noRows: string;
 	dashboardFailed: string;
+	/** A dashboard this viewer cannot find: never published, removed, or not shared with them. */
+	dashboardMissing: string;
 	rowsFailed: string;
 	/** The tile button that opens the rows behind it. */
 	rows: string;
@@ -99,6 +101,8 @@ export type Messages = ReviewMessages & {
 	editWidget: (title: string) => string;
 	removeWidget: (title: string) => string;
 	moveUp: (title: string) => string;
+	/** Where a tile is after a keyboard move or resize, for a screen reader. */
+	placedAt: (at: { x: number; y: number; w: number; h: number }) => string;
 	moveDown: (title: string) => string;
 	/** Screen-reader names of a tile's grip and corner while editing, and the hint they share. */
 	moveWidget: (title: string) => string;

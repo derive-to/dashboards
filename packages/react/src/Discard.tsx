@@ -1,0 +1,98 @@
+import { type RefObject, useEffect, useRef, useState } from "react";
+import { useDashboards } from "./context";
+import type { DraftEditor } from "./draft";
+import { isShifted } from "./marks";
+
+/**
+ * Discard, asked once in the bar itself: the draft cannot be recovered. A dashboard never
+ * published goes with its draft, and the question says so.
+ */
+export function DiscardButton({ edit, isNew = false }: { edit: DraftEditor; isNew?: boolean }) {
+	const { messages } = useDashboards();
+	const [asking, setAsking] = useState(false);
+	// Asking, focus goes to Keep editing; answered, back to Discard. Escape keeps editing.
+	const discard = useRef<HTMLButtonElement>(null);
+	const keep = useRef<HTMLButtonElement>(null);
+	const answered = useRef(false);
+	useEffect(() => {
+		if (asking) keep.current?.focus();
+		else if (answered.current) discard.current?.focus();
+	}, [asking]);
+	const ask = (on: boolean) => {
+		answered.current = !on;
+		setAsking(on);
+	};
+	if (!asking)
+		return (
+			<button
+				ref={discard}
+				type="button"
+				className="dd-button dd-quiet"
+				aria-disabled={edit.busy}
+				onClick={() => {
+					if (!edit.busy) ask(true);
+				}}
+			>
+				{messages.discard}
+			</button>
+		);
+	return (
+		<DiscardAsk
+			edit={edit}
+			isNew={isNew}
+			keep={keep}
+			onKeep={() => {
+				ask(false);
+			}}
+		/>
+	);
+}
+
+/** Escape answers "keep": the question goes, and nothing else Escape does happens with it. */
+function useEscape(onEscape: () => void) {
+	const latest = useRef(onEscape);
+	latest.current = onEscape;
+	useEffect(() => {
+		const onKey = (event: KeyboardEvent) => {
+			if (event.key !== "Escape") return;
+			event.stopImmediatePropagation();
+			latest.current();
+		};
+		globalThis.addEventListener("keydown", onKey, { capture: true });
+		return () => {
+			globalThis.removeEventListener("keydown", onKey, { capture: true });
+		};
+	}, []);
+}
+
+/** The question Discard asks in the bar: how many changes go, Keep editing, and the step itself. */
+function DiscardAsk(props: {
+	edit: DraftEditor;
+	isNew: boolean;
+	keep: RefObject<HTMLButtonElement | null>;
+	onKeep: () => void;
+}) {
+	const { messages } = useDashboards();
+	const { edit, isNew, onKeep } = props;
+	useEscape(onKeep);
+	return (
+		<span className="dd-row">
+			<span>
+				{isNew
+					? messages.deleteNewAsk
+					: messages.discardAsk(edit.draft?.changes.filter((c) => !isShifted(c)).length ?? 0)}
+			</span>
+			<button ref={props.keep} type="button" className="dd-button dd-quiet" onClick={props.onKeep}>
+				{messages.keepEditing}
+			</button>
+			<button
+				type="button"
+				className="dd-button dd-danger"
+				disabled={edit.busy}
+				onClick={() => void edit.discard()}
+			>
+				{isNew ? messages.deleteNewConfirm : messages.discardConfirm}
+			</button>
+		</span>
+	);
+}

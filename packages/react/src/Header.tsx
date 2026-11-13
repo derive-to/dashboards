@@ -94,13 +94,10 @@ export function Header(props: HeaderProps) {
 	return (
 		<header className="dd-header">
 			<div className="dd-header-row">
-				<Title
-					doc={doc}
-					edit={edit}
-					isNew={version === 0 && Object.keys(doc.widgets).length === 0}
-				/>
+				<Title doc={doc} edit={edit} isNew={props.unpublished === true} />
 				<div className="dd-header-actions">
-					<ShareButton link={props.link} />
+					{/* Never published, a link opens for no one else: there is nothing to share yet. */}
+					{props.unpublished === true ? null : <ShareButton link={props.link} />}
 					{editing || version === 0 ? null : (
 						<button
 							type="button"

@@ -1,7 +1,13 @@
-import type { Doc, LayoutItem, Tab, TileResult } from "@derive-dashboards/core";
+import {
+	type Doc,
+	type LayoutItem,
+	readingOrder,
+	stepCommands,
+	type Tab,
+	type TileResult,
+} from "@derive-dashboards/core";
 import { useMemo, useRef } from "react";
 import { useArrange } from "./arrange";
-import { commit } from "./arrange-steps";
 import { Cell } from "./Cell";
 import type { DraftEditor } from "./draft";
 import type { Ghost, Mark } from "./marks";
@@ -32,6 +38,19 @@ function useControlLabels(controls: Doc["controls"]) {
 	return useMemo(() => new Map(controls.map((c) => [c.id, c.label])), [controls]);
 }
 
+/**
+ * The outline where a dragged tile will land, and where one moved by the keyboard is now, said
+ * to a screen reader (`arrange` writes it).
+ */
+function Drop({ at }: { at: LayoutItem | undefined }) {
+	return (
+		<>
+			<span className="dd-placed dd-sr" role="status" />
+			{at === undefined ? null : <div className="dd-drop" aria-hidden="true" style={placeOf(at)} />}
+		</>
+	);
+}
+
 /** Focuses the first of `selectors` that matches in a widget's cell, once it is drawn. */
 function focusIn(widget: string, ...selectors: readonly string[]) {
 	requestAnimationFrame(() => {
@@ -43,26 +62,16 @@ function focusIn(widget: string, ...selectors: readonly string[]) {
 	});
 }
 
-/** Top to bottom, then left to right: the order tiles stack in on a phone. */
-const readingOrder = (layout: readonly LayoutItem[]) =>
-	layout.toSorted((a, b) => a.y - b.y || a.x - b.x);
-
-/**
- * Stacked on a phone, a tile passes its neighbour in reading order. Up, it takes the place of
- * the tile above, which makes room below it; down is the tile below moving up the same way. One
- * move, by the rule a drag follows, so the two trade turns and nothing else jumps ahead.
- */
+/** Stacked on a phone, a tile passes its neighbour in reading order (core's `stepCommands`), in one edit. */
 function useStep(edit: DraftEditor, current: Tab) {
 	const tab = useRef(current);
 	tab.current = current;
 	return useStable((id: string, by: -1 | 1) => {
-		const order = readingOrder(tab.current.layout);
-		const at = order.findIndex((i) => i.widget === id);
-		const [upper, lower] = by < 0 ? [order[at - 1], order[at]] : [order[at], order[at + 1]];
-		if (upper === undefined || lower === undefined) return;
+		const moves = stepCommands(tab.current, id, by);
+		if (moves.length === 0) return;
 		// The tile moves in the page; focus stays on the button that moved it, or its other one at an end.
 		const step = async () => {
-			await commit(edit, tab.current, { ...lower, x: upper.x, y: upper.y }, keep);
+			await edit.apply(moves);
 			focusIn(
 				id,
 				`[data-step="${by < 0 ? "up" : "down"}"]:not(:disabled)`,
@@ -72,10 +81,6 @@ function useStep(edit: DraftEditor, current: Tab) {
 		void step();
 	});
 }
-
-const keep = () => {
-	// The tile is drawn where the draft puts it; there is no outline to show.
-};
 
 /** What a tile's own buttons call, each keeping one identity so tiles do not draw again. */
 function useTileCalls(edit: DraftEditor, props: Pick<GridProps, "tab" | "onEdit">) {
@@ -132,9 +137,7 @@ export function Grid(props: GridProps) {
 					arrangeable={arrangeable}
 				/>
 			)}
-			{arrange.drop === undefined ? null : (
-				<div className="dd-drop" aria-hidden="true" style={placeOf(arrange.drop)} />
-			)}
+			<Drop at={arrange.drop} />
 			{cells.map((item) => {
 				const widget = widgets[item.widget];
 				return widget === undefined ? null : (

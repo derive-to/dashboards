@@ -11,6 +11,7 @@ import {
 	same,
 	stepOf,
 } from "./arrange-steps";
+import { useDashboards } from "./context";
 import type { DraftEditor } from "./draft";
 import { useStable } from "./stable";
 
@@ -34,8 +35,33 @@ function usePreview() {
 }
 
 /** The pointer and key handlers of one tile's grip or corner, reading the draft as it is when they run. */
+type Arranging = {
+	edit: () => DraftEditor;
+	tab: () => Tab;
+	grid: () => HTMLElement | null;
+	placedAt: (item: LayoutItem) => string;
+};
+
+/** An arrow key on a handle: a cell's move (or with Shift, a resize), then where the tile is now. */
+const onKey =
+	(a: Arranging, send: (wanted: LayoutItem) => Promise<void>, item: LayoutItem, mode: Mode) =>
+	(event: KeyboardEvent<HTMLElement>) => {
+		const key = KEYS[event.key];
+		if (key === undefined || a.edit().busy) return;
+		event.preventDefault();
+		const wanted = nextStep(a.tab(), item, event.shiftKey ? "resize" : mode, key);
+		// A screen reader hears where the tile is now, and its size, not only "saved".
+		const said = async () => {
+			await send(wanted);
+			const placed = a.tab().layout.find((i) => i.widget === item.widget) ?? wanted;
+			const status = a.grid()?.querySelector(".dd-placed");
+			if (status) status.textContent = a.placedAt(placed);
+		};
+		void said();
+	};
+
 function handlers(
-	a: { edit: () => DraftEditor; tab: () => Tab; grid: () => HTMLElement | null },
+	a: Arranging,
 	drag: { current: Drag | undefined },
 	show: (item?: LayoutItem, from?: LayoutItem) => void,
 ) {
@@ -78,12 +104,7 @@ function handlers(
 			drag.current = undefined;
 			show();
 		},
-		onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
-			const key = KEYS[event.key];
-			if (key === undefined || a.edit().busy) return;
-			event.preventDefault();
-			void send(nextStep(a.tab(), item, event.shiftKey ? "resize" : mode, key));
-		},
+		onKeyDown: onKey(a, send, item, mode),
 	});
 }
 
@@ -96,6 +117,7 @@ function handlers(
  * that did not move are not drawn again.
  */
 export function useArrange(edit: DraftEditor, tab: Tab) {
+	const { messages } = useDashboards();
 	const gridRef = useRef<HTMLDivElement>(null);
 	const drag = useRef<Drag>(undefined);
 	const { preview, show } = usePreview();
@@ -117,6 +139,7 @@ export function useArrange(edit: DraftEditor, tab: Tab) {
 				edit: () => latest.current.edit,
 				tab: () => latest.current.tab,
 				grid: () => gridRef.current,
+				placedAt: (item) => messages.placedAt(item),
 			},
 			drag,
 			show,

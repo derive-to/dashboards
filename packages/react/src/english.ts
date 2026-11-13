@@ -13,6 +13,7 @@ export const ENGLISH: Messages = {
 	noData: "No data for this range",
 	noRows: "No rows",
 	dashboardFailed: "This dashboard could not be loaded.",
+	dashboardMissing: "This dashboard isn't here. It may not be published yet, or it was removed.",
 	rowsFailed: "These rows could not be loaded.",
 	rows: "Rows",
 	close: "Close",
@@ -101,6 +102,8 @@ export const ENGLISH: Messages = {
 	editWidget: (title) => `Edit ${title}`,
 	removeWidget: (title) => `Remove ${title}`,
 	moveUp: (title) => `Move ${title} up`,
+	placedAt: (at) =>
+		`Now at row ${String(at.y + 1)}, column ${String(at.x + 1)}, ${String(at.w)} columns wide and ${String(at.h)} rows tall.`,
 	moveDown: (title) => `Move ${title} down`,
 	moveWidget: (title) => `Move ${title}`,
 	resizeWidget: (title) => `Resize ${title}`,

@@ -181,7 +181,10 @@ describe("publishing over a newer version", () => {
 		expect(await within(panel).findByText(warning)).toBeTruthy();
 		expect(within(panel).getByText("Theirs: “Open tasks”. Yours: “Mine”.")).toBeTruthy();
 		// Deciding the change that no longer applies leaves the warning and the news in view.
+		// It asks once more, in the button: a drop cannot be undone.
 		fireEvent.click(within(panel).getByRole("button", { name: "Drop this change" }));
+		expect(rebased).toEqual([]);
+		fireEvent.click(within(panel).getByRole("button", { name: /Drop it for good/u }));
 		await expect.poll(() => rebased.length).toBe(1);
 		await expect.poll(() => within(panel).queryByText("Drop this change")).toBeNull();
 		expect(within(panel).getByText(warning)).toBeTruthy();
@@ -191,6 +194,7 @@ describe("publishing over a newer version", () => {
 			within(panel).getByRole("button", { name: "Publish version 4" }).hasAttribute("disabled"),
 		).toBe(false);
 		fireEvent.click(within(panel).getByRole("button", { name: "Keep theirs" }));
+		fireEvent.click(within(panel).getByRole("button", { name: /Drop it for good/u }));
 		await expect
 			.poll(() => rebased.at(-1))
 			.toEqual({ dashboardId: "default:acme", expectedRevision: 2, head: 3, drop: ["c2"] });

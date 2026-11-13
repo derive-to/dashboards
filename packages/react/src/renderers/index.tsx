@@ -35,7 +35,10 @@ export function NumberTile(props: TileRendererProps) {
 	const cell = row?.[index] ?? null;
 	return (
 		<div className="dd-number">
-			<span className="dd-number-value">{formatCell(cell, answer.columns[index], props)}</span>
+			{/* The full value on hover, should the tile ever be too narrow for it. */}
+			<span className="dd-number-value" title={formatCell(cell, answer.columns[index], props)}>
+				{formatCell(cell, answer.columns[index], props)}
+			</span>
 			{change === -1 ? null : (
 				<span className="dd-number-change">
 					{formatCell(row?.[change] ?? null, answer.columns[change], props)}

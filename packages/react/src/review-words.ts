@@ -25,6 +25,8 @@ export type ReviewMessages = {
 	yourChanges: string;
 	cannotApply: string;
 	dropChange: string;
+	/** A drop asking to be pressed again: it cannot be undone. */
+	dropForGood: string;
 	/** Widgets the person and the newer version both changed; the person's change applies on top. */
 	bothChanged: string;
 	/** What both changed on a widget, and that the person's change applies on top. */
@@ -190,6 +192,7 @@ export const ENGLISH_REVIEW: ReviewMessages = {
 	yourChanges: "Your changes",
 	cannotApply: "No longer applies",
 	dropChange: "Drop this change",
+	dropForGood: "Drop it for good: Undo can't bring it back",
 	bothChanged: "Changed by both of you",
 	alsoChanged: (who, n, parts) => {
 		const by = `${who ?? "Someone"} changed it in version ${String(n)}`;

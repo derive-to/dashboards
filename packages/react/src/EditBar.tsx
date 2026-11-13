@@ -1,7 +1,7 @@
 import { type CommandBody, commandWidget, type Doc, placementOf } from "@derive-dashboards/core";
 import { useDashboards } from "./context";
+import { DiscardButton } from "./Discard";
 import type { DraftEditor } from "./draft";
-import { DiscardButton } from "./Editing";
 import { arranged, isShifted } from "./marks";
 
 /** Whether an undone move had moved its widget, resized it, or both: from where Undo put it back. */

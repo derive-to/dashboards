@@ -20,6 +20,7 @@ export {
 } from "./layout";
 export { lockChanged, type Outcome, reduce, reduceAll } from "./reduce";
 export { commandWidget, type Recorded, type Replayed, replay } from "./replay";
+export { readingOrder, stepCommands, stepMoves } from "./stacked";
 export {
 	type Command,
 	type CommandBody,

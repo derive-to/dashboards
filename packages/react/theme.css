@@ -429,10 +429,26 @@
 	flex-direction: column;
 	gap: 2px;
 }
+/* Visible to a screen reader only. */
+.dd-sr {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+/* A big number shrinks with its tile rather than losing digits; past that, it ends in "…". */
+.dd-number {
+	container-type: inline-size;
+}
 .dd-number-value {
-	font-size: 32px;
+	font-size: clamp(18px, 14cqi, 32px);
 	font-weight: 600;
 	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 .dd-number-label {
 	color: var(--dd-muted);

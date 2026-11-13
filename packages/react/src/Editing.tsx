@@ -9,7 +9,6 @@ import { useState } from "react";
 import { WidgetBuilder } from "./builder/WidgetBuilder";
 import { useDashboards } from "./context";
 import type { DraftEditor } from "./draft";
-import { isShifted } from "./marks";
 
 /** Edit for those who may change the dashboard; while editing, + Add widget instead. */
 export function EditButton({
@@ -43,54 +42,6 @@ export function EditButton({
 		>
 			{adding ? messages.addWidget : waiting ? messages.resumeEditing : messages.edit}
 		</button>
-	);
-}
-
-/**
- * Discard, asked once in the bar itself: the draft cannot be recovered. A dashboard never
- * published goes with its draft, and the question says so.
- */
-export function DiscardButton({ edit, isNew = false }: { edit: DraftEditor; isNew?: boolean }) {
-	const { messages } = useDashboards();
-	const [asking, setAsking] = useState(false);
-	if (!asking)
-		return (
-			<button
-				type="button"
-				className="dd-button dd-quiet"
-				disabled={edit.busy}
-				onClick={() => {
-					setAsking(true);
-				}}
-			>
-				{messages.discard}
-			</button>
-		);
-	return (
-		<>
-			<span>
-				{isNew
-					? messages.deleteNewAsk
-					: messages.discardAsk(edit.draft?.changes.filter((c) => !isShifted(c)).length ?? 0)}
-			</span>
-			<button
-				type="button"
-				className="dd-button dd-quiet"
-				onClick={() => {
-					setAsking(false);
-				}}
-			>
-				{messages.keepEditing}
-			</button>
-			<button
-				type="button"
-				className="dd-button dd-danger"
-				disabled={edit.busy}
-				onClick={() => void edit.discard()}
-			>
-				{isNew ? messages.deleteNewConfirm : messages.discardConfirm}
-			</button>
-		</>
 	);
 }
 
