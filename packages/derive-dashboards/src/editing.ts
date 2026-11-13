@@ -44,7 +44,7 @@ export function targetOf(rt: Runtime, id: string): DraftTarget {
 
 /** Who edits, and in which tenant, from the request's principal. */
 export function editorOf(user: User) {
-	return { tenant: principalTenant(user), author: { id: user.viewer.id } };
+	return { tenant: principalTenant(user), author: { id: user.viewer.id, kind: "user" as const } };
 }
 
 /** The stored row id behind the id a client uses: a built-in's copy is found by its key. */
@@ -77,7 +77,7 @@ function wireOf(query: Parameters<typeof toWire>[0]) {
 }
 
 /**
- * Each widget query a batch adds or changes must resolve against the model and be one the
+ * Every query a batch adds or changes, each named query of a new widget included, must resolve against the model and be one the
  * editor may read: nobody builds a widget over data they cannot see. A lock needs `manage`.
  */
 export async function checkCommands(
@@ -86,16 +86,15 @@ export async function checkCommands(
 	dashboardId: string,
 	commands: readonly Command[],
 ) {
-	for (const c of commands) {
-		const query =
-			c.type === "widget.setQuery"
-				? c.query
-				: c.type === "widget.add"
-					? c.widget.queries["main"]
-					: undefined;
-		// oxlint-disable-next-line no-await-in-loop -- one check per command, in order
-		if (query !== undefined) await authorizeFree(rt.options, viewer, wireOf(query));
-	}
+	const queries = commands.flatMap((c) =>
+		c.type === "widget.setQuery"
+			? [c.query]
+			: c.type === "widget.add"
+				? Object.values(c.widget.queries)
+				: [],
+	);
+	// oxlint-disable-next-line no-await-in-loop -- one check per query, in order
+	for (const query of queries) await authorizeFree(rt.options, viewer, wireOf(query));
 	if (commands.some((c) => c.type === "lock.set" || c.type === "lock.remove")) {
 		const can = await rt.options.access.can(viewer, "manage", {
 			kind: "dashboard",

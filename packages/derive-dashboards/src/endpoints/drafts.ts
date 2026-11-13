@@ -86,7 +86,7 @@ function closeEndpoints(rt: Runtime) {
 					id: await rowId(rt, request, user, body.dashboardId),
 					expectedRevision: body.expectedRevision,
 				});
-				return { discarded: true };
+				return { discarded: true as const };
 			},
 		}),
 	};

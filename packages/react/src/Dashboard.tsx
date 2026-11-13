@@ -1,5 +1,5 @@
 import type { Doc, LayoutItem, Picks, Tab, TileResult } from "@derive-dashboards/core";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import useSWR from "swr";
 import { useDashboards } from "./context";
 import { type DraftEditor, useDraft } from "./draft";
@@ -45,11 +45,18 @@ type GridProps = {
 	pending: ReadonlySet<string>;
 	edit: DraftEditor;
 	onEdit: (widgetId: string) => void;
+	/** The widget just added or changed: brought into view and marked for a moment. */
+	fresh?: string | undefined;
 };
 
 /** One widget in its place on the grid; while editing, with its Edit and Remove. */
 function Cell({ item, ...grid }: GridProps & { item: LayoutItem }) {
 	const widget = grid.doc.widgets[item.widget];
+	const fresh = grid.fresh === item.widget;
+	const ref = useRef<HTMLDivElement>(null);
+	useEffect(() => {
+		if (fresh) ref.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+	}, [fresh]);
 	if (widget === undefined) return null;
 	const place = {
 		gridColumn: `${item.x + 1} / span ${item.w}`,
@@ -60,13 +67,14 @@ function Cell({ item, ...grid }: GridProps & { item: LayoutItem }) {
 			<TileActions
 				edit={grid.edit}
 				widgetId={item.widget}
+				title={widget.title}
 				onEdit={() => {
 					grid.onEdit(item.widget);
 				}}
 			/>
 		);
 	return (
-		<div className="dd-cell" data-kind={widget.kind} style={place}>
+		<div ref={ref} className="dd-cell" data-kind={widget.kind} data-fresh={fresh} style={place}>
 			<Tile
 				widgetId={item.widget}
 				widget={widget}
@@ -166,6 +174,7 @@ export function Dashboard({ id }: { id: string }) {
 	const [picks, setPicks] = useState<Picks>({});
 	const [tabId, setTabId] = useState<string>();
 	const [building, setBuilding] = useState<{ widgetId?: string }>();
+	const [fresh, setFresh] = useState<string>();
 	const { error, doc, canEdit, edit } = useDashboard(id);
 	const tab = doc?.tabs.find((t) => t.id === tabId) ?? doc?.tabs[0];
 	const { results, pending } = useTiles(id, tab, picks, edit.draft?.revision);
@@ -184,13 +193,15 @@ export function Dashboard({ id }: { id: string }) {
 				tab={tab}
 				edit={edit}
 				{...building}
-				onDone={() => {
+				onDone={(saved) => {
 					setBuilding(undefined);
+					setFresh(saved);
 				}}
 			/>
 		);
 	return (
 		<Board
+			fresh={fresh}
 			id={id}
 			doc={doc}
 			tab={tab}

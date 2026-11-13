@@ -8,6 +8,9 @@ and what closed them. Newest first in each section.
 
 | Limit | Question | Why it is open | Close it by |
 | --- | --- | --- | --- |
+| A dashboard resource passed to `can` has only its id: an owner rule ("creators edit their own") means reading `dd_dashboard` yourself. | 4 | Found 2026-11-12. | Add `owner?: { id, kind }` to the dashboard resource. |
+| Draft commands cover widgets, controls, the lock and meta; there is no command to add, rename or reorder tabs. | 1 | Not needed for one-tab dashboards yet. | `tab.add`, `tab.update`, `tab.move`, `tab.remove`, each with the layout invariants test. |
+| Layout is set only by where a widget is added; nothing in the UI moves or resizes a tile, though `widget.move` exists. | 1 | The command came first. | Drag handles and resize grips that send `widget.move`. |
 | Builder preset names ("Share of tasks") are built in English in state, not from `messages`. | 5 | Found 2026-11-13. | Store the preset kind with the calc and name it through `messages`. |
 | The builder's time choices are fixed: one total, day, week or month; last 7, 30 or 90 days or this year. No hour, quarter, year or custom range. | 1, 6 | The common cases first. | Grains from the time field's own list; a custom range in the same row. |
 | The builder's presets read the first measure only, and there is no free formula ("(A + B) ÷ C"), though the query takes any formula. | 1 | The presets came first. | A formula row that writes any formula over the query's entries, presets included. |

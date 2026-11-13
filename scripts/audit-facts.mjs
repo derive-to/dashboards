@@ -61,6 +61,12 @@ const KEY_RULES = {
 		"../derive-dashboards/test/postgres-store.test.ts",
 	],
 	"catalog: keys and joins proven against the database": ["../cli/test/cli.test.ts"],
+	"drafts: an edit applies once, on the revision it names; a lost race is answered, never lost": [
+		"../derive-dashboards/test/drafts.test.ts",
+		"../derive-dashboards/test/draft-safety.test.ts",
+		"../derive-dashboards/test/retry.test.ts",
+		"test/document-edit.test.ts",
+	],
 };
 
 /**

@@ -9,6 +9,7 @@ export {
 } from "./client";
 export { DashboardsProvider, type DashboardsProviderProps, useDashboards } from "./context";
 export { Dashboard } from "./Dashboard";
+export { type DraftEditor, useDraft } from "./draft";
 export { FilterBar } from "./FilterBar";
 export { formatBucket, formatCell, formatInstant, formatTick, plotValue } from "./format";
 export { type CellFormat, ENGLISH, type Messages } from "./messages";

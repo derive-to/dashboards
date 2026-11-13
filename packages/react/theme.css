@@ -68,6 +68,48 @@
 .dd-dashboard[data-editing="true"] .dd-tile {
 	border-style: dashed;
 }
+/* While editing, a tile's Edit and Remove show on hover or focus, so the page stays calm. */
+/* Edit and Remove float over the tile's top right on hover or focus, so titles keep their width. */
+@media (hover: hover) {
+	.dd-dashboard[data-editing="true"] .dd-tile {
+		position: relative;
+	}
+	.dd-dashboard[data-editing="true"] .dd-tile-actions {
+		position: absolute;
+		top: 12px;
+		right: 12px;
+		padding-left: 8px;
+		background: var(--dd-surface);
+	}
+	.dd-dashboard[data-editing="true"] .dd-tile:not(:hover):not(:focus-within) .dd-tile-actions {
+		opacity: 0;
+		pointer-events: none;
+	}
+}
+.dd-tile-remove:hover {
+	color: var(--dd-danger);
+	border-color: var(--dd-danger);
+}
+.dd-cell[data-fresh="true"] .dd-tile {
+	animation: dd-fresh 2s ease-out;
+}
+@keyframes dd-fresh {
+	from {
+		box-shadow: 0 0 0 3px var(--dd-accent);
+	}
+	to {
+		box-shadow: 0 0 0 3px transparent;
+	}
+}
+.dd-builder-error {
+	color: var(--dd-danger);
+	margin: 0;
+}
+.dd-button.dd-danger {
+	background: var(--dd-danger);
+	border-color: var(--dd-danger);
+	color: #fff;
+}
 .dd-title {
 	font-size: 20px;
 	font-weight: 600;
@@ -157,7 +199,6 @@
 }
 .dd-tile-header {
 	display: flex;
-	flex-wrap: wrap;
 	align-items: baseline;
 	gap: 8px;
 }
@@ -212,6 +253,7 @@
 }
 .dd-tile-actions {
 	display: flex;
+	flex-shrink: 0;
 	gap: 6px;
 	margin-left: auto;
 }
@@ -220,9 +262,11 @@
 	font-weight: 600;
 	color: var(--dd-muted);
 	margin: 0 0 8px;
-	margin-right: auto;
-	flex: 1 0 auto;
-	max-width: 100%;
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 .dd-tile-body {
 	flex: 1;

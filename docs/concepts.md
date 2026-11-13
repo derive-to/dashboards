@@ -146,6 +146,35 @@ policies: {
 - A source with `policy: "all"` that joins a restricted source must set
   `acknowledgeOpenPolicy: true`, so an open source is never open by accident.
 
+## Access
+
+Your `access.can(viewer, verb, resource)` decides every action; it must answer, and there is
+no default. Verbs nest: `manage` includes `edit`, and `edit` includes `view`.
+
+| Resource | `view` | `edit` | `manage` |
+| --- | --- | --- | --- |
+| `{ kind: "dashboard", id }` | See it and run its tiles | Open a draft, change it, publish or discard it; run tiles against the draft | Change its lock |
+| `{ kind: "tenant" }` | | Create a new dashboard | |
+| `{ kind: "source", id }` | Read the source in a free query (the builder, an agent) | | |
+| `{ kind: "member", id }` | Read that field in a free query or a new widget | | |
+
+A dashboard's own tiles run under `view` on the dashboard; a widget someone adds or changes
+needs `view` on every source and field each of its queries reads, so nobody builds a widget
+over data they cannot see. Row policies still apply to every answer.
+
+A typical `can`: everyone signed in views; editors edit; admins manage.
+
+```ts
+access: {
+	can: (viewer, verb, resource) => {
+		if (resource.kind === "member" || resource.kind === "source") return verb === "view";
+		if (verb === "view") return true;
+		if (verb === "edit") return viewer.roles?.includes("editor") === true || viewer.roles?.includes("admin") === true;
+		return viewer.roles?.includes("admin") === true;
+	},
+},
+```
+
 ## Locks and required filters
 
 A **lock** is a filter an editor puts on a dashboard or a public link. It is `{ on, through?,

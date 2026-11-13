@@ -1,8 +1,8 @@
 # Quick start
 
 > **Status.** Not on npm yet: install from this repository. Every step below works today on
-> Postgres, and the Acme sample (`examples/acme`) runs all of them. Saving the dashboards
-> people build, sharing and SQLite come in the next milestone.
+> Postgres, and the Acme sample (`examples/acme`) runs all of them. Version history, links
+> and SQLite come next.
 
 ## 1. Describe your data
 
@@ -114,9 +114,12 @@ export const dashboards = deriveDashboards({
 app.all("/api/dashboards/*", (c) => dashboards.handler(c.req.raw));
 ```
 
-Optional until M2, when the editor saves to it: to keep stored dashboards as well as
-code-defined ones, add a store in the same database. Its
-tables go in your own migrations: `derive-dashboards generate --orm drizzle` (or `--orm sql`)
+### Let people edit
+
+Viewing needs no store. Editing does: with a store, those your `can` allows to `edit` a
+dashboard see Edit in `<Dashboard>`, change their own draft, and publish it for everyone
+([Access](concepts.md#access) says which verb each action asks for). Add the store in the
+same database. Its tables go in your own migrations: `derive-dashboards generate --orm drizzle` (or `--orm sql`)
 writes them for your tool ([the store](store.md)).
 
 ```ts

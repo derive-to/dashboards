@@ -88,6 +88,7 @@ export function draftRow(
 		table: "dd_dashboard_draft",
 		where: [
 			{ field: "dashboard_id", value: dashboardId },
+			{ field: "author_kind", value: author.kind ?? "user" },
 			{ field: "author_id", value: author.id },
 		],
 	});
@@ -123,6 +124,48 @@ export async function openDraft(
 /** Refuses an edit made against another revision of the draft than the current one. */
 export function expectRevision(row: Row, expected: number): void {
 	if (Number(row["revision"]) !== expected)
+		throw new HttpError(
+			409,
+			"DRAFT_CONFLICT",
+			"The draft changed since this edit was made. Reload the draft and try again.",
+		);
+}
+
+const ATTEMPTS = 3;
+
+/**
+ * Runs a write as one transaction, again when it lost a race: another writer took the same
+ * unique key (a version number, a draft, a command id) or the database could not serialize
+ * the two. The next attempt reads what the winner wrote, so it acknowledges, replays or
+ * refuses with a reason. Past the attempts, the request is answered as retryable.
+ */
+export async function inTransaction<T>(
+	db: DashAdapter,
+	work: (tx: DashAdapter) => Promise<T>,
+): Promise<T> {
+	for (let attempt = 1; ; attempt += 1) {
+		try {
+			// oxlint-disable-next-line no-await-in-loop -- each attempt waits for the one before
+			return await db.transaction(work);
+		} catch (error) {
+			if (db.classifyError(error) === "other") throw error;
+			if (attempt === ATTEMPTS)
+				throw new HttpError(503, "RETRYABLE", "Others were editing at the same moment. Try again.");
+		}
+	}
+}
+
+/** Moves the draft to its next revision only if no other edit got there first. */
+export async function advanceDraft(tx: DashAdapter, row: Row, set: Row): Promise<void> {
+	const moved = await tx.updateMany({
+		table: "dd_dashboard_draft",
+		where: [
+			{ field: "id", value: row["id"] },
+			{ field: "revision", value: row["revision"] },
+		],
+		set,
+	});
+	if (moved !== 1)
 		throw new HttpError(
 			409,
 			"DRAFT_CONFLICT",

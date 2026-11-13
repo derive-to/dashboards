@@ -60,6 +60,7 @@ export const TABLES = {
 			author_id: text,
 			author_kind: text,
 			request_id: text,
+			based_on: { type: "integer", nullable: true },
 			message: optionalText,
 			created_at: at,
 		},
@@ -79,6 +80,7 @@ export const TABLES = {
 			dashboard_id: text,
 			tenant_hash: text,
 			author_id: text,
+			author_kind: text,
 			generation: integer,
 			state: text,
 			revision: integer,
@@ -87,7 +89,12 @@ export const TABLES = {
 			updated_at: at,
 		},
 		primaryKey: ["id"],
-		unique: [{ name: "dd_dashboard_draft_author", fields: ["dashboard_id", "author_id"] }],
+		unique: [
+			{
+				name: "dd_dashboard_draft_author",
+				fields: ["dashboard_id", "author_kind", "author_id"],
+			},
+		],
 	},
 	/**
 	 * The commands a draft applied, in order, with their bodies: a retry is acknowledged and
@@ -100,6 +107,7 @@ export const TABLES = {
 			digest: text,
 			body: json,
 			revision: integer,
+			seq: integer,
 			created_at: at,
 		},
 		primaryKey: ["draft_id", "command_id"],

@@ -5,6 +5,7 @@ import {
 	type Tab,
 	type Widget,
 } from "@derive-dashboards/core";
+import { useState } from "react";
 import { WidgetBuilder } from "./builder/WidgetBuilder";
 import { useDashboards } from "./context";
 import type { DraftEditor } from "./draft";
@@ -34,25 +35,71 @@ export function EditButton({
 	);
 }
 
-/** The bar over a dashboard being edited: who sees the changes, Discard and Publish. */
-export function DraftBar({ edit }: { edit: DraftEditor }) {
+/** Discard, asked once in the bar itself: the draft cannot be recovered. */
+function DiscardButton({ edit }: { edit: DraftEditor }) {
 	const { messages } = useDashboards();
-	return (
-		<div className="dd-draft-bar" role="status">
-			<span>{messages.editing}</span>
-			{edit.error === undefined ? null : (
-				<span className="dd-draft-error" role="alert">
-					{edit.error}
-				</span>
-			)}
+	const [asking, setAsking] = useState(false);
+	if (!asking)
+		return (
 			<button
 				type="button"
 				className="dd-button dd-quiet"
+				disabled={edit.busy}
+				onClick={() => {
+					setAsking(true);
+				}}
+			>
+				{messages.discard}
+			</button>
+		);
+	return (
+		<>
+			<span>{messages.discardAsk}</span>
+			<button
+				type="button"
+				className="dd-button dd-quiet"
+				onClick={() => {
+					setAsking(false);
+				}}
+			>
+				{messages.keepEditing}
+			</button>
+			<button
+				type="button"
+				className="dd-button dd-danger"
 				disabled={edit.busy}
 				onClick={() => void edit.discard()}
 			>
 				{messages.discard}
 			</button>
+		</>
+	);
+}
+
+/** The bar over a dashboard being edited: who sees the changes, Undo after a removal, Discard and Publish. */
+export function DraftBar({ edit }: { edit: DraftEditor }) {
+	const { messages } = useDashboards();
+	return (
+		<div className="dd-draft-bar">
+			<span role="status">
+				{edit.removed === undefined ? messages.editing : messages.removedWidget(edit.removed.title)}
+			</span>
+			{edit.removed === undefined ? null : (
+				<button
+					type="button"
+					className="dd-button dd-quiet"
+					disabled={edit.busy}
+					onClick={() => void edit.undo()}
+				>
+					{messages.undo}
+				</button>
+			)}
+			{edit.error === undefined ? null : (
+				<span className="dd-draft-error" role="alert">
+					{edit.error}
+				</span>
+			)}
+			<DiscardButton edit={edit} />
 			<button
 				type="button"
 				className="dd-button dd-primary"
@@ -65,27 +112,36 @@ export function DraftBar({ edit }: { edit: DraftEditor }) {
 	);
 }
 
-/** A tile's own Edit and Remove, shown while the dashboard is a draft. */
+/** A tile's own Edit and Remove while the dashboard is a draft, named for the tile. */
 export function TileActions({
 	edit,
 	widgetId,
+	title,
 	onEdit,
 }: {
 	edit: DraftEditor;
 	widgetId: string;
+	title: string;
 	onEdit: () => void;
 }) {
 	const { messages } = useDashboards();
 	return (
 		<>
-			<button type="button" className="dd-tile-rows" disabled={edit.busy} onClick={onEdit}>
+			<button
+				type="button"
+				className="dd-tile-rows"
+				aria-label={messages.editWidget(title)}
+				disabled={edit.busy}
+				onClick={onEdit}
+			>
 				{messages.edit}
 			</button>
 			<button
 				type="button"
-				className="dd-tile-rows"
+				className="dd-tile-rows dd-tile-remove"
+				aria-label={messages.removeWidget(title)}
 				disabled={edit.busy}
-				onClick={() => void edit.apply([{ type: "widget.remove", id: widgetId }])}
+				onClick={() => void edit.remove(widgetId)}
 			>
 				{messages.remove}
 			</button>
@@ -114,22 +170,9 @@ function placeFor(tab: Tab, widget: Widget) {
 }
 
 /** The edits that save a built widget: add it to the tab, or change the one being edited. */
-function saveCommands(
-	doc: Doc,
-	tab: Tab,
-	widget: Widget,
-	widgetId: string | undefined,
-): CommandBody[] {
-	if (widgetId === undefined)
-		return [
-			{
-				type: "widget.add",
-				tab: tab.id,
-				id: `w${crypto.randomUUID().slice(0, 8)}`,
-				widget,
-				at: placeFor(tab, widget),
-			},
-		];
+function saveCommands(doc: Doc, tab: Tab, widget: Widget, widgetId: string): CommandBody[] {
+	if (!(widgetId in doc.widgets))
+		return [{ type: "widget.add", tab: tab.id, id: widgetId, widget, at: placeFor(tab, widget) }];
 	const before = doc.widgets[widgetId];
 	const query = widget.queries["main"];
 	return [
@@ -146,7 +189,10 @@ function saveCommands(
 	];
 }
 
-/** The widget builder in the dashboard's place: a new widget, or one of the draft's. */
+/**
+ * The widget builder in the dashboard's place: a new widget, or one of the draft's. It stays
+ * open until the draft has the widget, so a refused save keeps what was built and says why.
+ */
 export function BuildPage({
 	doc,
 	tab,
@@ -158,9 +204,11 @@ export function BuildPage({
 	tab: Tab;
 	edit: DraftEditor;
 	widgetId?: string;
-	onDone: () => void;
+	/** With the saved widget's id, or none when cancelled. */
+	onDone: (saved?: string) => void;
 }) {
 	const { messages } = useDashboards();
+	const [id] = useState(() => widgetId ?? `w${crypto.randomUUID().slice(0, 8)}`);
 	const initial = widgetId === undefined ? undefined : doc.widgets[widgetId];
 	return (
 		<WidgetBuilder
@@ -168,10 +216,16 @@ export function BuildPage({
 			backLabel={doc.meta.title}
 			controls={doc.controls}
 			saveLabel={widgetId === undefined ? messages.addToDashboard : messages.save}
-			onCancel={onDone}
-			onSave={(widget) => {
-				void edit.apply(saveCommands(doc, tab, widget, widgetId));
+			saving={edit.busy}
+			{...(edit.error === undefined ? {} : { error: edit.error })}
+			onCancel={() => {
 				onDone();
+			}}
+			onSave={(widget) => {
+				const save = async () => {
+					if (await edit.apply(saveCommands(doc, tab, widget, id))) onDone(id);
+				};
+				void save();
 			}}
 		/>
 	);

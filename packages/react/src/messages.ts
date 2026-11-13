@@ -92,6 +92,18 @@ export type Messages = {
 	discard: string;
 	addWidget: string;
 	addToDashboard: string;
+	/** Screen-reader names of a tile's Edit and Remove, which say which tile. */
+	editWidget: (title: string) => string;
+	removeWidget: (title: string) => string;
+	/** After Remove, in the draft bar, beside Undo. */
+	removedWidget: (title: string) => string;
+	undo: string;
+	discardAsk: string;
+	keepEditing: string;
+	/** Draft refusals, in words that say what to do. */
+	draftChanged: string;
+	draftClosed: string;
+	replayRefused: (reason: string) => string;
 };
 
 export const ENGLISH: Messages = {
@@ -188,6 +200,15 @@ export const ENGLISH: Messages = {
 	discard: "Discard",
 	addWidget: "+ Add widget",
 	addToDashboard: "Add to dashboard",
+	editWidget: (title) => `Edit ${title}`,
+	removeWidget: (title) => `Remove ${title}`,
+	removedWidget: (title) => `Removed ${title}.`,
+	undo: "Undo",
+	discardAsk: "Discard your changes? They can't be recovered.",
+	keepEditing: "Keep editing",
+	draftChanged: "Your draft changed in another tab. It has been reloaded; make that change again.",
+	draftClosed: "This draft was closed. Start editing again.",
+	replayRefused: (reason) => `${reason} Discard your draft and make the change again.`,
 };
 
 /** What formatting reads besides a cell and its column: the locale, and the words to show. */

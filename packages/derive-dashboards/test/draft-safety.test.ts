@@ -1,0 +1,85 @@
+import { PGlite } from "@electric-sql/pglite";
+import { beforeAll, describe, expect, it } from "vitest";
+import { deriveDashboards, migrate } from "../src/index";
+import { add, ask, count, idOf, options, ready } from "./draft-fixture";
+import { call } from "./fixture";
+import { pgliteAdapter } from "./pglite-adapter";
+
+beforeAll(() => ready);
+
+describe("editing safely when others edit too", () => {
+	it("lets one of two simultaneous edits or publishes win, and answers the other", async () => {
+		const id = idOf((await ask("/dashboards/new", "admin", { title: "Race" })).body);
+		const [one, two] = await Promise.all([
+			ask("/dashboards/draft/apply", "admin", {
+				dashboardId: id,
+				baseRevision: 0,
+				commands: [add("x1", "x")],
+			}),
+			ask("/dashboards/draft/apply", "admin", {
+				dashboardId: id,
+				baseRevision: 0,
+				commands: [add("y1", "y")],
+			}),
+		]);
+		expect([one.status, two.status].toSorted((a, b) => a - b)).toEqual([200, 409]);
+		await ask("/dashboards/draft/publish", "admin", {
+			dashboardId: id,
+			expectedRevision: 1,
+			requestId: "r0",
+		});
+		await ask("/dashboards/edit", "admin", { dashboardId: id });
+		await ask("/dashboards/edit", "narrow", { dashboardId: id });
+		const published = await Promise.all([
+			ask("/dashboards/draft/publish", "admin", {
+				dashboardId: id,
+				expectedRevision: 0,
+				requestId: "r1",
+			}),
+			ask("/dashboards/draft/publish", "narrow", {
+				dashboardId: id,
+				expectedRevision: 0,
+				requestId: "r2",
+			}),
+		]);
+		expect(published.map((p) => Number(p.body.version)).toSorted((a, b) => a - b)).toEqual([2, 3]);
+	});
+
+	it("keeps an unpublished built-in copy another editor still has open when one discards", async () => {
+		const own = pgliteAdapter(new PGlite());
+		await migrate(own);
+		const solo = deriveDashboards({ ...options, database: own, access: { can: () => true } });
+		const at = (path: string, viewer: string, body: unknown) =>
+			call(path, viewer, body, { handler: solo.handler });
+		const id = "default:tasks";
+		await at("/dashboards/edit", "admin", { dashboardId: id });
+		await at("/dashboards/edit", "narrow", { dashboardId: id });
+		await at("/dashboards/draft/discard", "admin", { dashboardId: id, expectedRevision: 0 });
+		const still = await at("/dashboards/draft/apply", "narrow", {
+			dashboardId: id,
+			baseRevision: 0,
+			commands: [add("n1", "n")],
+		});
+		expect(still.status).toBe(200);
+	});
+
+	it("checks access on every named query of a new widget, not only the main one", async () => {
+		const id = "default:tasks";
+		await ask("/dashboards/edit", "narrow", { dashboardId: id });
+		const hidden = {
+			kind: "aggregate",
+			source: "task",
+			measures: [{ id: "n", measure: "task.count" }],
+			dimensions: [{ id: "s", member: "task.status" }],
+		};
+		const refused = await ask("/dashboards/draft/apply", "narrow", {
+			dashboardId: id,
+			baseRevision: 0,
+			commands: [
+				{ ...add("q1", "q"), widget: { ...count, queries: { ...count.queries, side: hidden } } },
+			],
+		});
+		expect([refused.status, refused.body.error?.code]).toEqual([403, "FORBIDDEN"]);
+		await ask("/dashboards/draft/discard", "narrow", { dashboardId: id, expectedRevision: 0 });
+	});
+});

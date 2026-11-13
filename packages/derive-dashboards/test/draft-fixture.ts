@@ -1,0 +1,69 @@
+/** One store and one handler that the draft tests share, with readers for their answers. */
+import type {
+	DashboardResponse,
+	Draft,
+	PublishResponse,
+	Resource,
+	Viewer,
+	Widget,
+} from "@derive-dashboards/core";
+import { PGlite } from "@electric-sql/pglite";
+import { deriveDashboards, migrate } from "../src/index";
+import { call, fixtureOptions } from "./fixture";
+import { pgliteAdapter } from "./pglite-adapter";
+
+const store = new PGlite();
+const adapter = pgliteAdapter(store);
+
+/** Resolves once the store's tables exist; each test file awaits it in `beforeAll`. */
+export const ready = migrate(adapter);
+
+/** Admins (u1) manage; members (u2) only view; the narrow admin (u3) edits but cannot read status. */
+export const { options } = fixtureOptions();
+const dash = deriveDashboards({
+	...options,
+	database: adapter,
+	access: {
+		can: (viewer: Viewer, verb: string, resource: Resource) => {
+			if (viewer.id === "u2") return verb === "view";
+			if (verb === "manage") return viewer.id === "u1";
+			return !(viewer.id === "u3" && resource.kind === "member" && resource.id === "task.status");
+		},
+	},
+});
+/** Any of the answers these endpoints give, read field by field. */
+type Body = Partial<
+	Draft &
+		DashboardResponse &
+		PublishResponse & {
+			draft: Draft;
+			acknowledged: string[];
+			rows: unknown;
+			error: { code: string };
+		}
+>;
+export const ask = async (path: string, viewer: string, body?: unknown) => {
+	const response = await call(path, viewer, body, { handler: dash.handler });
+	// Each test reads the fields of the response it expects.
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion
+	return response as { status: number; body: Body };
+};
+
+export const widgetIds = (body: Body) => Object.keys(body.document?.widgets ?? {}).toSorted();
+export const idOf = (body: Body) => body.dashboardId ?? "";
+
+export const count: Widget = {
+	kind: "number",
+	title: "Tasks",
+	queries: {
+		main: { kind: "aggregate", source: "task", measures: [{ id: "n", measure: "task.count" }] },
+	},
+};
+export const add = (commandId: string, id: string) => ({
+	commandId,
+	type: "widget.add",
+	tab: "main",
+	id,
+	widget: count,
+	at: { x: 0, y: 4, w: 3, h: 2 },
+});

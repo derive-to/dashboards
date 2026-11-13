@@ -63,7 +63,13 @@ export function acmeDashboards(db: PGlite, now?: () => Date) {
 	return deriveDashboards({
 		model: acmeModel,
 		viewer: viewerOf,
-		access: { can: () => true },
+		// Everyone views and reads the model's fields; admins edit and manage dashboards.
+		access: {
+			can: (viewer, verb, resource) =>
+				verb === "view" || resource.kind === "source" || resource.kind === "member"
+					? verb === "view"
+					: viewer.roles?.includes("admin") === true,
+		},
 		sources: { main: acmeSource(db) },
 		database: acmeStore(db),
 		queryLog: true,

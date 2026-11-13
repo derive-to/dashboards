@@ -20,6 +20,10 @@ export type WidgetBuilderProps = {
 	saveLabel?: string;
 	/** The dashboard's controls, to say under the chart which of its filters the widget follows. */
 	controls?: readonly Control[];
+	/** While the host saves: Save waits. */
+	saving?: boolean;
+	/** Why the last save was refused, shown under the title; what was built is kept. */
+	error?: string;
 };
 
 /** The usual kinds first; any other renderer the host registered follows, by its kind. */
@@ -36,6 +40,7 @@ function Header({
 	onSave,
 	onCancel,
 	saveLabel,
+	saving,
 }: { b: Builder } & Omit<WidgetBuilderProps, "initial" | "controls">) {
 	const { messages } = useDashboards();
 	const widget = b.widget;
@@ -56,7 +61,7 @@ function Header({
 			<button
 				type="button"
 				className="dd-button dd-primary"
-				disabled={widget === undefined || b.preview.error !== undefined}
+				disabled={widget === undefined || b.preview.error !== undefined || saving === true}
 				onClick={() => {
 					if (widget !== undefined) onSave(widget);
 				}}
@@ -129,7 +134,13 @@ function OptionsSection({ b }: { b: Builder }) {
  * calculation; the chart redraws on every change. Saving hands the widget to `onSave`, so the
  * same builder adds to a dashboard's draft or anywhere a host keeps widgets.
  */
-export function WidgetBuilder({ initial, backLabel, controls, ...actions }: WidgetBuilderProps) {
+export function WidgetBuilder({
+	initial,
+	backLabel,
+	controls,
+	error,
+	...actions
+}: WidgetBuilderProps) {
 	const b = useBuilder(initial);
 	return (
 		<div className="dd-builder">
@@ -139,6 +150,11 @@ export function WidgetBuilder({ initial, backLabel, controls, ...actions }: Widg
 				</button>
 			)}
 			<Header b={b} {...actions} />
+			{error === undefined ? null : (
+				<p className="dd-builder-error" role="alert">
+					{error}
+				</p>
+			)}
 			<div className="dd-builder-body">
 				<div className="dd-builder-panel">
 					<MeasureSection b={b} />

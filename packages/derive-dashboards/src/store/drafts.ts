@@ -15,12 +15,14 @@ import {
 import { sha256 } from "../cache";
 import { HttpError } from "../http";
 import {
+	advanceDraft,
 	dashboardRow,
 	draftOf,
 	draftRow,
 	expectRevision,
 	headDoc,
 	insertDashboard,
+	inTransaction,
 	now,
 	openDraft,
 } from "./rows";
@@ -55,7 +57,7 @@ export function startDraft(
 	db: DashAdapter,
 	a: { tenant: Tenant; author: Author; target: DraftTarget },
 ): Promise<Draft> {
-	return db.transaction(async (tx) => {
+	return inTransaction(db, async (tx) => {
 		const { row, base } = await targetRow(tx, a);
 		const id = String(row["id"]);
 		const existing = await draftRow(tx, id, a.author);
@@ -77,6 +79,7 @@ export function startDraft(
 				dashboard_id: id,
 				tenant_hash: await tenantHash(a.tenant),
 				author_id: a.author.id,
+				author_kind: a.author.kind ?? "user",
 				generation: 1,
 				...fresh,
 			};
@@ -142,7 +145,7 @@ export function applyDraft(
 		commands: readonly Command[];
 	},
 ): Promise<{ draft: Draft; acknowledged: readonly CommandId[] }> {
-	return db.transaction(async (tx) => {
+	return inTransaction(db, async (tx) => {
 		const { row } = await openDraft(tx, a);
 		expectRevision(row, a.baseRevision);
 		const { fresh, acknowledged } = await newCommands(tx, row["id"], a.commands);
@@ -156,12 +159,12 @@ export function applyDraft(
 			throw new HttpError(400, "EDIT_REFUSED", outcome.issue.message, [outcome.issue]);
 		const revision = current.revision + 1;
 		const at = now();
-		await tx.updateMany({
-			table: "dd_dashboard_draft",
-			where: [{ field: "id", value: row["id"] }],
-			set: { spec: outcome.doc, revision, updated_at: at },
-		});
+		await advanceDraft(tx, row, { spec: outcome.doc, revision, updated_at: at });
 		const digests = await Promise.all(fresh.map((c) => digestOf(c)));
+		const first = await tx.count({
+			table: "dd_dashboard_draft_command",
+			where: [{ field: "draft_id", value: row["id"] }],
+		});
 		for (const [i, command] of fresh.entries()) {
 			// oxlint-disable-next-line no-await-in-loop -- one transaction, one statement at a time
 			await tx.create({
@@ -172,6 +175,7 @@ export function applyDraft(
 					digest: digests[i],
 					body: bodyOf(command),
 					revision,
+					seq: first + i,
 					created_at: at,
 				},
 			});
@@ -181,21 +185,29 @@ export function applyDraft(
 }
 
 /**
- * Drops the author's open draft. A dashboard that was never published goes with it: a new
- * one disappears, and a built-in goes back to serving its code document.
+ * Drops the author's open draft. A dashboard that was never published, and that nobody else
+ * is editing, goes with it: a new one disappears, and a built-in serves its code document.
  */
 export function discardDraft(
 	db: DashAdapter,
 	a: { tenant: Tenant; id: string; author: Author; expectedRevision: number },
 ): Promise<void> {
-	return db.transaction(async (tx) => {
+	return inTransaction(db, async (tx) => {
 		const { row, dashboard } = await openDraft(tx, a);
 		expectRevision(row, a.expectedRevision);
 		await tx.deleteMany({
 			table: "dd_dashboard_draft_command",
 			where: [{ field: "draft_id", value: row["id"] }],
 		});
-		if (dashboard["current_version"] === null) {
+		const others = await tx.count({
+			table: "dd_dashboard_draft",
+			where: [
+				{ field: "dashboard_id", value: dashboard["id"] },
+				{ field: "state", value: "open" },
+				{ field: "id", op: "ne", value: row["id"] },
+			],
+		});
+		if (dashboard["current_version"] === null && others === 0) {
 			await tx.deleteMany({
 				table: "dd_dashboard_draft",
 				where: [{ field: "dashboard_id", value: dashboard["id"] }],
@@ -206,10 +218,6 @@ export function discardDraft(
 			});
 			return;
 		}
-		await tx.updateMany({
-			table: "dd_dashboard_draft",
-			where: [{ field: "id", value: row["id"] }],
-			set: { state: "closed", updated_at: now() },
-		});
+		await advanceDraft(tx, row, { state: "closed", updated_at: now() });
 	});
 }

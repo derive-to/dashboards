@@ -46,12 +46,18 @@ describe("editing", () => {
 		fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
 		expect(await screen.findByText(/Only you see these changes/u)).toBeTruthy();
 		const tile = screen.getByText("Open tasks").closest("section");
-		fireEvent.click(within(tile as HTMLElement).getByRole("button", { name: "Remove" }));
+		fireEvent.click(within(tile as HTMLElement).getByRole("button", { name: "Remove Open tasks" }));
 		await expect.poll(() => screen.queryByText("Open tasks")).toBeNull();
+		expect(await screen.findByText("Removed Open tasks.")).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+		await expect.poll(() => screen.queryByText("Removed Open tasks.")).toBeNull();
 		fireEvent.click(screen.getByRole("button", { name: "Publish" }));
 		await expect.poll(() => screen.queryByText(/Only you see these changes/u)).toBeNull();
 		expect(sent).toMatchObject([
 			{ baseRevision: 0, commands: [{ type: "widget.remove", id: "open" }] },
+			{
+				commands: [{ type: "widget.add", id: "open", tab: "main", at: { x: 0, y: 0, w: 4, h: 2 } }],
+			},
 			{ expectedRevision: 1, requestId: "u1:1:1" },
 		]);
 	});

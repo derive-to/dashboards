@@ -6,8 +6,9 @@ You describe your data once, as a model in code. Your users then build, filter a
 dashboards inside your app, and every query runs under your tenancy and row-access rules.
 
 > **Status: early, not on npm yet.** It runs from this repository. On Postgres, dashboards
-> defined in code, filters, the rows behind a tile and the widget builder work end to end in
-> the Acme sample. Saving the dashboards people build, sharing and SQLite come next (M2).
+> defined in code, filters, the rows behind a tile, the widget builder and editing a
+> dashboard (a draft per person, then Publish) work end to end in the Acme sample. Version
+> history, links and SQLite come next.
 
 ## What is here today
 
@@ -17,7 +18,7 @@ Embedded dashboards on Postgres, end to end, run by the Acme Tasks sample (`exam
 | --- | --- |
 | `@derive-dashboards/core` | No I/O and no framework. The model (`defineModel`, `validateModel`), typed member ids, filters and queries, the access kernel (`effectiveFilter`), composition, the oracle every engine must match, the Postgres engine (`/engine`), the document and its schema (`/schema`), and the store's tables as data. |
 | `derive-dashboards` | `deriveDashboards(options)`: a fetch handler for every endpoint, a Postgres source and store for any driver, the result cache, the query log, `migrate`, and the store contract suite (`/testing`). |
-| `@derive-dashboards/react` | `Dashboard`, `FilterBar`, `Tile`, the rows panel, the widget builder (`WidgetBuilder`, `useBuilder`) and `theme.css`. |
+| `@derive-dashboards/react` | `Dashboard` with edit mode (Edit, + Add widget, Publish), `useDraft` for your own edit UI, `FilterBar`, `Tile`, the rows panel, the widget builder (`WidgetBuilder`, `useBuilder`) and `theme.css`. |
 | `@derive-dashboards/recharts` | Line and bar tiles. |
 | `@derive-dashboards/cli` | `init`, `check`, `migrate`, `generate`. |
 

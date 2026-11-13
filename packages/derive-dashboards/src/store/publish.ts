@@ -9,7 +9,16 @@ import {
 	type Tenant,
 } from "@derive-dashboards/core";
 import { HttpError } from "../http";
-import { draftOf, expectRevision, headDoc, now, openDraft } from "./rows";
+import {
+	advanceDraft,
+	dashboardRow,
+	draftOf,
+	expectRevision,
+	headDoc,
+	inTransaction,
+	now,
+	openDraft,
+} from "./rows";
 import { tenantHash } from "./tenant";
 
 /** The draft's commands in the order they were applied. */
@@ -17,10 +26,7 @@ async function commandsOf(tx: DashAdapter, draftId: unknown): Promise<CommandBod
 	const rows = await tx.findMany({
 		table: "dd_dashboard_draft_command",
 		where: [{ field: "draft_id", value: draftId }],
-		orderBy: [
-			{ field: "revision", direction: "asc" },
-			{ field: "created_at", direction: "asc" },
-		],
+		orderBy: [{ field: "seq", direction: "asc" }],
 	});
 	// The bodies were checked by the command schema when they were applied.
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion
@@ -69,6 +75,7 @@ async function insertVersion(
 		dashboardId: unknown;
 		n: number;
 		doc: Doc;
+		basedOn: number;
 	},
 ) {
 	await tx.create({
@@ -83,6 +90,7 @@ async function insertVersion(
 			author_id: a.author.id,
 			author_kind: a.author.kind ?? "user",
 			request_id: a.requestId,
+			based_on: a.basedOn === 0 ? null : a.basedOn,
 			message: null,
 			created_at: now(),
 		},
@@ -97,17 +105,30 @@ export function publish(
 	db: DashAdapter,
 	a: { tenant: Tenant; id: string; author: Author; expectedRevision: number; requestId: string },
 ): Promise<Published> {
-	return db.transaction(async (tx) => {
+	return inTransaction(db, async (tx) => {
+		if ((await dashboardRow(tx, a.tenant, { id: a.id })) === null)
+			throw new HttpError(404, "NOT_FOUND", `There is no dashboard "${a.id}".`);
 		const done = await earlier(tx, a.id, a.requestId);
 		if (done !== null) return { dashboardId: a.id, version: Number(done["n"]) };
 		const { row, dashboard } = await openDraft(tx, a);
 		expectRevision(row, a.expectedRevision);
 		const { doc, head, replayedOn } = await publishedDoc(tx, row, dashboard);
 		const n = head + 1;
-		await insertVersion(tx, { ...a, dashboardId: dashboard["id"], n, doc });
+		await insertVersion(tx, {
+			...a,
+			dashboardId: dashboard["id"],
+			n,
+			doc,
+			basedOn: Number(row["base_version"]),
+		});
 		await tx.updateMany({
 			table: "dd_dashboard",
-			where: [{ field: "id", value: dashboard["id"] }],
+			where: [
+				{ field: "id", value: dashboard["id"] },
+				head === 0
+					? { field: "current_version", op: "isNull" }
+					: { field: "current_version", value: head },
+			],
 			set: {
 				current_version: n,
 				title: doc.meta.title,
@@ -119,11 +140,7 @@ export function publish(
 			table: "dd_dashboard_draft_command",
 			where: [{ field: "draft_id", value: row["id"] }],
 		});
-		await tx.updateMany({
-			table: "dd_dashboard_draft",
-			where: [{ field: "id", value: row["id"] }],
-			set: { state: "closed", updated_at: now() },
-		});
+		await advanceDraft(tx, row, { state: "closed", updated_at: now() });
 		return { dashboardId: a.id, version: n, ...(replayedOn === undefined ? {} : { replayedOn }) };
 	});
 }

@@ -25,6 +25,25 @@ checked against a strict schema, so an unknown key is a 400. Wire types are in
 | `/query/records` | POST | as `/query/run` | `RecordsResponse` for a free query. |
 | `/query/validate` | POST | signed in | `ValidateResponse`: every reference that does not resolve, with its path. Runs nothing. |
 
+## Draft commands
+
+`/dashboards/draft/apply` takes 1 to 100 commands, each with its own `commandId` (any unique
+string; a retry with the same id and body is acknowledged, not applied twice):
+
+| `type` | Fields | Does |
+| --- | --- | --- |
+| `meta.set` | `title?`, `description?` | Renames or describes the dashboard. |
+| `widget.add` | `tab`, `id`, `widget`, `at: { x, y, w, h }` | Adds a widget; if the place is taken, it goes below. |
+| `widget.update` | `id`, `title?`, `kind?`, `display?` | Changes how a widget looks. |
+| `widget.setQuery` | `id`, `name`, `query` | Replaces one of a widget's queries. |
+| `widget.move` | `id`, `tab`, `at` | Moves or resizes a widget; what it lands on moves down. |
+| `widget.remove` | `id` | Removes a widget from every tab. |
+| `control.add`, `control.remove` | `control` or `id` | Adds or removes a filter control. |
+| `lock.set`, `lock.remove` | `entry` or `id` | Changes the lock; needs `manage`. |
+
+Give a publish a `requestId` that names the draft at its revision (the React client uses
+`author:generation:revision`), so a retried publish returns the version it made.
+
 ## Rules every endpoint follows
 
 - **Drafts are per person.** Each editor has one draft per dashboard. Viewers see the

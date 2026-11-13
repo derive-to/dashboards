@@ -71,7 +71,11 @@ export type DashboardsClient = {
 		expectedRevision: number;
 		requestId: string;
 	}): Promise<PublishResponse>;
-	discardDraft(request: { dashboardId: string; expectedRevision: number }): Promise<unknown>;
+	/** Drops the draft; a dashboard never published goes with it, unless another editor has it open. */
+	discardDraft(request: {
+		dashboardId: string;
+		expectedRevision: number;
+	}): Promise<{ discarded: true }>;
 };
 
 export type ClientOptions = {
@@ -152,6 +156,6 @@ export function createDashboardsClient(options: ClientOptions = {}): DashboardsC
 		newDashboard: (title) => call<DraftResponse>("/dashboards/new", { title }),
 		applyDraft: (body) => call("/dashboards/draft/apply", body),
 		publishDraft: (body) => call<PublishResponse>("/dashboards/draft/publish", body),
-		discardDraft: (body) => call("/dashboards/draft/discard", body),
+		discardDraft: (body) => call<{ discarded: true }>("/dashboards/draft/discard", body),
 	};
 }
