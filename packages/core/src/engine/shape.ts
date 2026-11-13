@@ -10,7 +10,7 @@ import type { Primitive } from "../types/primitives";
 import { canonical } from "../value/canonical";
 
 /** A value from the driver as a plain primitive; big integers arrive as text. */
-function primitive(raw: unknown): Primitive {
+export function primitive(raw: unknown): Primitive {
 	if (raw === null || raw === undefined) return null;
 	if (typeof raw === "string" || typeof raw === "number" || typeof raw === "boolean") return raw;
 	if (typeof raw === "bigint") return raw.toString();

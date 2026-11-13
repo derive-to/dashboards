@@ -1,43 +1,41 @@
 import { aliasPart } from "../query/alias";
 import { type Kept, limitedDimensions, rankQuery } from "../query/segments";
-import type { Cell, WireQuery } from "../query/types";
+import type { WireQuery } from "../query/types";
 import { type Base, passFor, readable } from "./context";
 import { prepareTwoStep } from "./prepare";
 import { read, refuseNaN } from "./read";
+import { primitive } from "./shape";
 import { type Fragment, keyword, sql } from "./sql";
 import type { Prepared } from "./statement";
 import { rankSetsSql, type SetRank, setOf } from "./two-step";
 
-type Dimension = NonNullable<WireQuery["dimensions"]>[number];
-type Entry = NonNullable<WireQuery["order"]>[number];
-
-/** How one limited dimension ranks, as `rankQuery` ranks it alone: by a measure or by itself. */
-type Plan = { index: number; limit: number; entry: Entry; measure?: number };
+/** How one limited dimension ranks, as `rankQuery` ranks it alone: by a measure, either way. */
+type Plan = { index: number; limit: number; dir: "asc" | "desc"; measure: number };
 
 const DIR = { asc: keyword("ASC NULLS LAST"), desc: keyword("DESC NULLS LAST") } as const;
 
-/** Each limited dimension's ranking, when every one is by a measure or by its own value. */
+/** Each limited dimension's ranking, when every one is by a measure (not a calc). */
 function plans(query: WireQuery): Plan[] | undefined {
 	const dims = query.dimensions ?? [];
 	const out = limitedDimensions(query).map((index): Plan | undefined => {
-		const dim = dims[index] as Dimension;
-		const entry = dim.rankBy ?? { by: "m1", dir: "desc" };
-		const { kind, index: at } = aliasPart(entry.by);
-		const limit = dim.limit ?? 0;
-		if (kind === "measure") return { index, limit, entry, measure: at };
-		return kind === "dimension" && at === 0 ? { index, limit, entry } : undefined;
+		const dim = dims[index];
+		const entry = dim?.rankBy ?? { by: "m1", dir: "desc" };
+		const { kind, index: measure } = aliasPart(entry.by);
+		const limit = dim?.limit ?? 0;
+		const known = kind === "measure" && query.measures[measure] !== undefined;
+		return known ? { index, limit, dir: entry.dir, measure } : undefined;
 	});
 	return out.every((p) => p !== undefined) ? out : undefined;
 }
 
 /**
- * The query the ranks read: the limited dimensions, the measures they rank by (one per
- * dimension that ranks by a measure, in order), over the whole range, with the query's filters.
+ * The query the ranks read: the limited dimensions and the measure each ranks by, in order,
+ * over the whole range, with the query's filters.
  */
 function ranksQuery(query: WireQuery, ranks: readonly Plan[]): WireQuery {
 	const one = rankQuery(query, ranks[0]?.index ?? 0);
 	const measures = ranks.flatMap((r) => {
-		const m = r.measure === undefined ? undefined : query.measures[r.measure];
+		const m = query.measures[r.measure];
 		return m === undefined ? [] : [m];
 	});
 	return {
@@ -100,14 +98,11 @@ function setRanks(
 	ranks: readonly Plan[],
 	cap: number | undefined,
 ): SetRank[] | undefined {
-	let next = 0;
+	// Measure i of the ranks' query is the one dimension i ranks by.
 	const orders = ranks.map((r, i): SetRank | undefined => {
+		const order = p.measures[i]?.order;
 		const { take } = counts(r.limit, cap);
-		const dir = DIR[r.entry.dir];
-		if (r.measure === undefined) return { order: sql`${p.keys[i]?.sql ?? sql`NULL`} ${dir}`, take };
-		const order = p.measures[next]?.order;
-		next += 1;
-		return order === undefined ? undefined : { order: sql`${order} ${dir}`, take };
+		return order === undefined ? undefined : { order: sql`${order} ${DIR[r.dir]}`, take };
 	});
 	return orders.every((o) => o !== undefined) ? orders : undefined;
 }
@@ -130,7 +125,7 @@ function keptOf(
 			const { want } = counts(r.limit, cap);
 			// As `rankQuery` is cut: past the cap only when its limit and one more is past it too.
 			truncated ||= cap !== undefined && own.length > cap && r.limit + 1 > cap;
-			return [r.index, own.slice(0, want).map((row) => (row[1 + i] ?? null) as Cell)];
+			return [r.index, own.slice(0, want).map((row) => primitive(row[1 + i]))];
 		}),
 	);
 	return { kept, truncated };
