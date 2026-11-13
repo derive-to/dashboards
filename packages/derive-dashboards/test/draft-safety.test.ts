@@ -28,8 +28,8 @@ describe("editing safely when others edit too", () => {
 			expectedRevision: 1,
 			requestId: "r0",
 		});
-		await ask("/dashboards/edit", "admin", { dashboardId: id });
-		await ask("/dashboards/edit", "narrow", { dashboardId: id });
+		await ask("/dashboards/draft/start", "admin", { dashboardId: id });
+		await ask("/dashboards/draft/start", "narrow", { dashboardId: id });
 		// Each makes a change; a draft with none publishes nothing.
 		await ask("/dashboards/draft/apply", "admin", {
 			dashboardId: id,
@@ -63,8 +63,8 @@ describe("editing safely when others edit too", () => {
 		const at = (path: string, viewer: string, body: unknown) =>
 			call(path, viewer, body, { handler: solo.handler });
 		const id = "default:tasks";
-		await at("/dashboards/edit", "admin", { dashboardId: id });
-		await at("/dashboards/edit", "narrow", { dashboardId: id });
+		await at("/dashboards/draft/start", "admin", { dashboardId: id });
+		await at("/dashboards/draft/start", "narrow", { dashboardId: id });
 		await at("/dashboards/draft/discard", "admin", { dashboardId: id, expectedRevision: 0 });
 		const still = await at("/dashboards/draft/apply", "narrow", {
 			dashboardId: id,
@@ -76,7 +76,7 @@ describe("editing safely when others edit too", () => {
 
 	it("checks access on every named query of a new widget, not only the main one", async () => {
 		const id = "default:tasks";
-		await ask("/dashboards/edit", "narrow", { dashboardId: id });
+		await ask("/dashboards/draft/start", "narrow", { dashboardId: id });
 		const hidden = {
 			kind: "aggregate",
 			source: "task",

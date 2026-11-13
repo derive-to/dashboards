@@ -11,7 +11,7 @@ import { editDashboard, editTenant } from "./access";
 /** Opening a draft of a dashboard, or of a new one. */
 function startEndpoints(rt: Runtime) {
 	return {
-		startDraft: createDashEndpoint("/dashboards/edit", {
+		startDraft: createDashEndpoint("/dashboards/draft/start", {
 			method: "POST",
 			access: editDashboard,
 			parse: (input) => parseWith(bodies.dashboard, input),

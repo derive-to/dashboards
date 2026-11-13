@@ -207,7 +207,8 @@ export function createDashboardsClient<S extends DashboardsServer = DashboardsSe
 		records: (body) => fetchJson<RecordsResponse>("/dashboards/records", body),
 		run: (query, signal) => fetchJson<QueryAnswer>("/query/run", { query }, signal),
 		memberValues: (body) => fetchJson<ValuesResponse>("/meta/values", body),
-		startDraft: (dashboardId) => fetchJson<DraftResponse>("/dashboards/edit", { dashboardId }),
+		startDraft: (dashboardId) =>
+			fetchJson<DraftResponse>("/dashboards/draft/start", { dashboardId }),
 		newDashboard: (body) => fetchJson<DraftResponse>("/dashboards/new", body),
 		applyDraft: (body) => fetchJson("/dashboards/draft/apply", body),
 		publishDraft: (body) => fetchJson<PublishResponse>("/dashboards/draft/publish", body),

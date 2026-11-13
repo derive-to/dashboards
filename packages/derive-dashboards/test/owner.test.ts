@@ -35,13 +35,17 @@ describe("the owner, as can receives it", () => {
 			requestId: "o1-p",
 		});
 		expect(seen.at(-1)).toEqual({ kind: "dashboard", id, owner: { id: "u1", kind: "user" } });
-		expect((await ask("/dashboards/edit", "admin", { dashboardId: id })).status).toBe(200);
-		expect((await ask("/dashboards/edit", "narrow", { dashboardId: id })).status).toBe(403);
+		expect((await ask("/dashboards/draft/start", "admin", { dashboardId: id })).status).toBe(200);
+		expect((await ask("/dashboards/draft/start", "narrow", { dashboardId: id })).status).toBe(403);
 		const asOther = await ask("/dashboards/get", "narrow", { dashboardId: id });
 		expect(asOther.body).toMatchObject({ can: { edit: false } });
 	});
 
-	it("gives a built-in nobody has customized no owner", async () => {
+	it("gives a built-in no owner, even once someone's Edit made a stored copy of it", async () => {
+		seen.length = 0;
+		await ask("/dashboards/get", "member", { dashboardId: "default:tasks" });
+		expect(seen[0]).toEqual({ kind: "dashboard", id: "default:tasks" });
+		await ask("/dashboards/draft/start", "admin", { dashboardId: "default:tasks" });
 		seen.length = 0;
 		await ask("/dashboards/get", "member", { dashboardId: "default:tasks" });
 		expect(seen[0]).toEqual({ kind: "dashboard", id: "default:tasks" });

@@ -5,7 +5,7 @@ beforeAll(() => ready);
 
 describe("editing a dashboard as a draft", () => {
 	it("edits a built-in: viewers see the built-in until the draft is published", async () => {
-		const start = await ask("/dashboards/edit", "admin", { dashboardId: "default:tasks" });
+		const start = await ask("/dashboards/draft/start", "admin", { dashboardId: "default:tasks" });
 		expect(start.body).toMatchObject({ revision: 0, baseVersion: 0, generation: 1 });
 		const applied = await ask("/dashboards/draft/apply", "admin", {
 			dashboardId: "default:tasks",
@@ -35,8 +35,8 @@ describe("editing a dashboard as a draft", () => {
 
 	it("replays a second editor's changes on a newer version, and refuses one that no longer applies", async () => {
 		const id = "default:tasks";
-		await ask("/dashboards/edit", "admin", { dashboardId: id });
-		await ask("/dashboards/edit", "narrow", { dashboardId: id });
+		await ask("/dashboards/draft/start", "admin", { dashboardId: id });
+		await ask("/dashboards/draft/start", "narrow", { dashboardId: id });
 		await ask("/dashboards/draft/apply", "admin", {
 			dashboardId: id,
 			baseRevision: 0,
@@ -65,8 +65,8 @@ describe("editing a dashboard as a draft", () => {
 		const final = await ask("/dashboards/get", "member", { dashboardId: id });
 		expect(widgetIds(final.body)).toEqual(["a", "b", "byStatus", "total"]);
 
-		await ask("/dashboards/edit", "admin", { dashboardId: id });
-		await ask("/dashboards/edit", "narrow", { dashboardId: id });
+		await ask("/dashboards/draft/start", "admin", { dashboardId: id });
+		await ask("/dashboards/draft/start", "narrow", { dashboardId: id });
 		await ask("/dashboards/draft/apply", "admin", {
 			dashboardId: id,
 			baseRevision: 0,
@@ -126,8 +126,8 @@ describe("editing a dashboard as a draft", () => {
 
 	it("refuses edits a viewer may not make: no edit, a widget over data they cannot read, a lock without manage, a malformed command", async () => {
 		const id = "default:tasks";
-		expect((await ask("/dashboards/edit", "member", { dashboardId: id })).status).toBe(403);
-		await ask("/dashboards/edit", "narrow", { dashboardId: id });
+		expect((await ask("/dashboards/draft/start", "member", { dashboardId: id })).status).toBe(403);
+		await ask("/dashboards/draft/start", "narrow", { dashboardId: id });
 		const byStatus = {
 			...count,
 			queries: {

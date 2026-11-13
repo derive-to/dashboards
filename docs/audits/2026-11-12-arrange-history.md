@@ -59,3 +59,20 @@ schema before the first release) cost 3.
 7. **Naming**: `sources` to `connections`; one key for measures.
 8. **An upgrade path before the first release** (decided: none yet; one schema).
 9. **Not on npm.**
+
+## Developer experience round
+
+Regraded by the same independent reviewer at fd3dab7: **76 → 89**.
+
+- A client typed from the server: `createDashboardsClient<typeof dashboards>()` types
+  `call(path, body)` from every endpoint, plugins included; checked by a type test.
+- One meaning per word: the options' `connections` (was `sources`), `postgresConnection`,
+  `QueryConnection`; query entries keyed `id` everywhere (the wire used `as`); the draft start
+  path is `/dashboards/draft/start`.
+- `can` gets a stored dashboard's `owner`; a built-in's copy has none (it is made by whoever
+  first presses Edit). `<Dashboard editable={false} onPublish>`.
+- An upgrade path within one schema: `createTables` adds missing tables, nullable columns and
+  indexes, keeping rows; a missing required column is refused by name.
+
+Still costing points: the named client methods are declared beside `call`, not derived from
+it; plugin endpoints under `api` are definitions, not server-side calls; not on npm.

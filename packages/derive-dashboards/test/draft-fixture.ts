@@ -82,7 +82,7 @@ export async function published(title: string, widgets: number) {
 	const id = idOf((await ask("/dashboards/new", "admin", { title })).body);
 	for (let n = 1; n <= widgets; n += 1) {
 		// oxlint-disable-next-line no-await-in-loop -- each version builds on the one before
-		await ask("/dashboards/edit", "admin", { dashboardId: id });
+		await ask("/dashboards/draft/start", "admin", { dashboardId: id });
 		// oxlint-disable-next-line no-await-in-loop -- in order
 		await ask("/dashboards/draft/apply", "admin", {
 			dashboardId: id,

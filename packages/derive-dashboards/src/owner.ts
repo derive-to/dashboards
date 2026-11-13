@@ -18,8 +18,8 @@ const ownerOf = (row: Row): { id: string; kind: "user" | "agent" } => ({
 
 /**
  * A dashboard as `can` sees it: its id, and who made it when it is stored, so a host's rule
- * such as "people edit what they made" needs no table of its own. A built-in nobody has
- * customized has no owner.
+ * such as "people edit what they made" needs no table of its own. A built-in has no owner,
+ * customized or not.
  */
 export async function dashboardResource(
 	options: DashOptions,
@@ -32,5 +32,7 @@ export async function dashboardResource(
 	const tenant = principalTenant(principal);
 	const by = id.startsWith(DEFAULT) ? { key: id.slice(DEFAULT.length) } : { id };
 	const row = await dashboardRow(adapter, tenant, by);
-	return row === null ? { kind: "dashboard", id } : { kind: "dashboard", id, owner: ownerOf(row) };
+	// A built-in's stored copy belongs to nobody: it was made by whoever first pressed Edit.
+	if (row === null || row["default_of"] !== null) return { kind: "dashboard", id };
+	return { kind: "dashboard", id, owner: ownerOf(row) };
 }

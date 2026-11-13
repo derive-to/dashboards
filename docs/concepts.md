@@ -165,7 +165,8 @@ over data they cannot see. Row policies still apply to every answer.
 
 A stored dashboard comes with its `owner` (`{ id, kind }`, who made it), so a rule such as
 "people edit what they made" reads it directly: `resource.owner?.id === viewer.id`. A built-in
-nobody has customized has no owner.
+has no owner, customized or not: its stored copy was made by whoever first pressed Edit, which
+says nothing about who should change it.
 
 A typical `can`: everyone signed in views; editors edit; admins manage.
 

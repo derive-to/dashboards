@@ -35,7 +35,7 @@ const result = evaluate({
 			{ id: 3, org_id: "o2", cents: 99 },
 		],
 	},
-	query: { kind: "aggregate", source: "order", measures: [{ as: "m1", measure: "order.revenue" }] },
+	query: { kind: "aggregate", source: "order", measures: [{ id: "m1", measure: "order.revenue" }] },
 	principal: { channel: "user", viewer: { id: "u1", tenant: { org: "o1" } } },
 	now: new Date(0),
 	calendar: { timezone: "America/New_York", weekStart: 1, fiscalYearStartMonth: 1 },

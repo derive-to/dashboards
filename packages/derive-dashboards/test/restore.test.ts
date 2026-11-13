@@ -31,7 +31,7 @@ describe("a restore", () => {
 				filter: { id: "f", member: "task.status", op: "equals", values: ["open"] },
 			},
 		};
-		await ask("/dashboards/edit", "admin", { dashboardId: id });
+		await ask("/dashboards/draft/start", "admin", { dashboardId: id });
 		await ask("/dashboards/draft/apply", "admin", {
 			dashboardId: id,
 			baseRevision: 0,
@@ -49,7 +49,7 @@ describe("a restore", () => {
 			requestId: "g-r1",
 		});
 		expect([looser.status, looser.body.error?.code]).toEqual([403, "FORBIDDEN"]);
-		await ask("/dashboards/edit", "admin", { dashboardId: id });
+		await ask("/dashboards/draft/start", "admin", { dashboardId: id });
 		await ask("/dashboards/draft/apply", "admin", {
 			dashboardId: id,
 			baseRevision: 0,

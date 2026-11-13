@@ -77,7 +77,7 @@ describe("a dashboard's history", () => {
 
 	it("closes a draft with no edits without making a version, and offers a waiting draft", async () => {
 		const id = await published("Quiet", 1);
-		await ask("/dashboards/edit", "admin", { dashboardId: id });
+		await ask("/dashboards/draft/start", "admin", { dashboardId: id });
 		expect((await ask("/dashboards/get", "admin", { dashboardId: id })).body.hasDraft).toBe(true);
 		expect(
 			(await ask("/dashboards/get", "member", { dashboardId: id })).body.hasDraft,
@@ -98,7 +98,7 @@ describe("a dashboard's history", () => {
 
 	it("answers a retried quiet publish with the version, not a closed draft", async () => {
 		const id = await published("Retry", 1);
-		await ask("/dashboards/edit", "admin", { dashboardId: id });
+		await ask("/dashboards/draft/start", "admin", { dashboardId: id });
 		const quiet = { dashboardId: id, expectedRevision: 0, requestId: "quiet-retry" };
 		expect((await ask("/dashboards/draft/publish", "admin", quiet)).body).toMatchObject({
 			version: 1,
@@ -134,7 +134,7 @@ describe("a request id for a new dashboard", () => {
 	});
 
 	it("keeps a built-in in the list when its maker discards an unpublished copy", async () => {
-		await ask("/dashboards/edit", "narrow", { dashboardId: "default:tasks" });
+		await ask("/dashboards/draft/start", "narrow", { dashboardId: "default:tasks" });
 		const gone = await ask("/dashboards/draft/discard", "narrow", {
 			dashboardId: "default:tasks",
 			expectedRevision: 0,

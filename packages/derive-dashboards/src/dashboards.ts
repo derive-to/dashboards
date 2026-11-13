@@ -59,7 +59,8 @@ export async function listDashboards(
 			id: d.defaultOf === undefined ? d.id : `${DEFAULT}${d.defaultOf}`,
 			title: d.title,
 			version: d.currentVersion,
-			owner: { id: d.ownerId, kind: d.ownerKind },
+			// A built-in's copy belongs to nobody, whoever first pressed Edit.
+			...(d.defaultOf === undefined ? { owner: { id: d.ownerId, kind: d.ownerKind } } : {}),
 		})),
 		...defaults,
 	];
