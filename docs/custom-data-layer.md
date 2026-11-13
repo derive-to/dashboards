@@ -76,7 +76,10 @@ text time. Without `records`, the rows behind a tile answer `RECORDS_UNAVAILABLE
 Totals, ranking and the cap, Other, comparisons with an earlier period, a dimension's own
 top N (segments) and its Other, formulas and shares, and filling empty buckets are all
 composed from plain grouped reads; your layer never implements them. Other is a read
-restricted away from the kept groups; a total is a read with no dimensions. The SQL engine
+restricted away from the kept groups; a total is a read with no dimensions. Reads that do
+not depend on each other (a query's totals and its groups, a dimension's kept rows and its
+Other) are asked at once, and a stored NaN is counted by an extra `count` measure (its
+`where` the decimal columns equal to `"NaN"`) on the first read of every row. The SQL engine
 has faster shapes for some of these (windows, grouping sets); they stay inside it.
 
 Every call is told the request's abort `signal` and its `deadline` (milliseconds since the

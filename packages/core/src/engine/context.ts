@@ -5,7 +5,7 @@ import type { Pass, Reader, Store } from "./reader";
 import type { EngineInput } from "./types";
 
 /** One request: checked, its access bound for every source, and its store opened. */
-export type Base = { input: EngineInput; plan: AccessPlan; store: Store };
+export type Base = { input: EngineInput; plan: AccessPlan; store: Store; concurrent: boolean };
 
 /** Checks the request, binds access for every source, and opens the reader's store. */
 export function startBase(input: EngineInput, reader: Reader): Base {
@@ -14,12 +14,13 @@ export function startBase(input: EngineInput, reader: Reader): Base {
 	const required = input.required ?? [];
 	const access = { model: input.model, principal: input.principal, locks, required };
 	const plan = planAccess(access, input.query.source);
-	return { input, plan, store: reader.open(input, plan) };
+	return { input, plan, store: reader.open(input, plan), concurrent: reader.concurrent === true };
 }
 
 export function passFor(base: Base, query: EngineInput["query"]): Pass {
 	const span = spanOf(base.input, query);
-	return { input: base.input, plan: base.plan, query, span, reads: base.store.reads(query, span) };
+	const reads = base.store.reads(query, span);
+	return { input: base.input, plan: base.plan, query, span, reads, concurrent: base.concurrent };
 }
 
 /**

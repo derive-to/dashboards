@@ -14,25 +14,12 @@ import type { ReadSession } from "../types/source";
 import { startBase } from "./context";
 import type { Dialect } from "./dialect";
 import { postgres } from "./postgres";
-import type { Reader } from "./reader";
+import { each, type Reader } from "./reader";
 import { runPlain } from "./run";
 import { sqlReader } from "./sql-reader";
 import type { EngineInput, Ran } from "./types";
 
 type Query = EngineInput["query"];
-
-/** Every item's result, at once when the reader allows it, else one after another. */
-export async function each<T, R>(
-	reader: Reader,
-	items: readonly T[],
-	f: (item: T) => Promise<R>,
-): Promise<R[]> {
-	if (reader.concurrent === true) return Promise.all(items.map((item) => f(item)));
-	const out: R[] = [];
-	// oxlint-disable-next-line no-await-in-loop -- one session, one statement at a time
-	for (const item of items) out.push(await f(item));
-	return out;
-}
 
 /** Each limited dimension's kept values, each ranked alone. */
 async function keptValues(
@@ -41,7 +28,7 @@ async function keptValues(
 	run: (q: Query) => Promise<Ran>,
 ): Promise<{ kept: Kept; truncated: boolean }> {
 	const indexes = limitedDimensions(query);
-	const ranked = await each(reader, indexes, (i) => run(rankQuery(query, i)));
+	const ranked = await each(reader.concurrent, indexes, (i) => run(rankQuery(query, i)));
 	const kept = new Map<number, readonly Cell[]>(
 		indexes.map((i, j) => [i, ranked[j]?.answer.rows.map((row) => row[0] ?? null) ?? []]),
 	);
@@ -89,7 +76,11 @@ export async function readQuery(input: EngineInput, reader: Reader): Promise<Ran
 	const r = splitting(query, kept, reader, { main, other });
 	const whole = uncutQuery(query);
 	const run = (q: Query) => runPlain({ ...input, query: q }, r, whole);
-	const [ran, folded] = await each(r, [main, ...(other === undefined ? [] : [other])], run);
+	const [ran, folded] = await each(
+		r.concurrent,
+		[main, ...(other === undefined ? [] : [other])],
+		run,
+	);
 	if (ran === undefined) throw new TypeError("The kept query has no answer.");
 	return withSegmentOther(query, ran, folded, truncated);
 }

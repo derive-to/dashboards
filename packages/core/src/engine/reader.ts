@@ -98,7 +98,33 @@ export type Pass = {
 	previous?: Pass;
 	/** The pass whose rows totals and `total` refs read, when not this one: the uncut query's. */
 	whole?: Pass;
+	/** Whether its independent reads may run at once (`Reader.concurrent`). */
+	concurrent?: boolean;
 };
+
+/** Both reads, at once when they may run so, else the first and then the second. */
+export async function both<A, B>(
+	concurrent: boolean | undefined,
+	a: () => Promise<A> | A,
+	b: () => Promise<B> | B,
+): Promise<[A, B]> {
+	if (concurrent === true) return Promise.all([a(), b()]);
+	const first = await a();
+	return [first, await b()];
+}
+
+/** Every item's read, at once when they may run so, else one after another. */
+export async function each<T, R>(
+	concurrent: boolean | undefined,
+	items: readonly T[],
+	f: (item: T) => Promise<R>,
+): Promise<R[]> {
+	if (concurrent === true) return Promise.all(items.map((item) => f(item)));
+	const out: R[] = [];
+	// oxlint-disable-next-line no-await-in-loop -- one session, one statement at a time
+	for (const item of items) out.push(await f(item));
+	return out;
+}
 
 /** One level's rows, decoded. */
 export async function levelRows(pass: Pass, level: Level): Promise<Decoded[]> {
