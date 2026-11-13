@@ -33,6 +33,7 @@ describe("the owner, as can receives it", () => {
 			dashboardId: id,
 			expectedRevision: 0,
 			requestId: "o1-p",
+			head: 0,
 		});
 		expect(seen.at(-1)).toEqual({ kind: "dashboard", id, owner: { id: "u1", kind: "user" } });
 		expect((await ask("/dashboards/draft/start", "admin", { dashboardId: id })).status).toBe(200);

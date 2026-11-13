@@ -1,0 +1,174 @@
+import {
+	type Author,
+	type CommandBody,
+	canonical,
+	type DashAdapter,
+	type Doc,
+	type Draft,
+	diffDocs,
+	type Preview,
+	placementOf,
+	type Refusal,
+	type Row,
+	reduceAll,
+	replay,
+	type Tenant,
+} from "@derive-dashboards/core";
+import { sha256 } from "../cache";
+import { HttpError } from "../http";
+import { type Kept, keptCommands, rewriteCommands, stepsIn } from "./commands";
+import {
+	advanceDraft,
+	authorIn,
+	baseDoc,
+	draftDoc,
+	draftOf,
+	expectRevision,
+	headDoc,
+	inTransaction,
+	now,
+	openDraft,
+} from "./rows";
+
+type ByAuthor = { tenant: Tenant; id: string; author: Author };
+
+/** Who published a version and when. */
+async function publisher(tx: DashAdapter, dashboardId: unknown, n: number) {
+	const v = await tx.findOne({
+		table: "dd_dashboard_version",
+		where: [
+			{ field: "dashboard_id", value: dashboardId },
+			{ field: "n", value: n },
+		],
+	});
+	const author = v === null ? undefined : authorIn(v, "author");
+	return v === null
+		? null
+		: { ...(author === undefined ? {} : { author }), at: String(v["created_at"]) };
+}
+
+/** The changes that no longer apply, each with its reason and the widget it needs by its title. */
+function refusalsOf(kept: readonly Kept[], merged: ReturnType<typeof replay>, titles: Doc[]) {
+	return merged.outcomes.flatMap((o, i): Refusal[] => {
+		const k = kept[i];
+		if (o.applied || k === undefined) return [];
+		const title = titles.map((d) => d.widgets[o.widget ?? ""]?.title).find((t) => t !== undefined);
+		return [
+			{
+				commandId: o.commandId,
+				body: k.body,
+				issue: { code: o.issue.code, message: o.issue.message },
+				...(o.widget === undefined ? {} : { widget: { id: o.widget, title: title ?? o.widget } }),
+			},
+		];
+	});
+}
+
+/** What publishing this draft row now would do, on the dashboard's current version. */
+export async function previewOf(tx: DashAdapter, row: Row, dashboard: Row): Promise<Preview> {
+	const doc = draftDoc(row);
+	const base = baseDoc(row);
+	const baseVersion = Number(row["base_version"]);
+	const head = await headDoc(tx, dashboard);
+	if (head.version === baseVersion || head.doc === undefined) {
+		const current = head.doc ?? base ?? doc;
+		const changes = diffDocs(current, doc);
+		return { head: head.version, base: baseVersion, doc, changes, since: [], refused: [] };
+	}
+	const kept = await keptCommands(tx, row["id"]);
+	const merged = replay(head.doc, kept);
+	const by = await publisher(tx, dashboard["id"], head.version);
+	return {
+		head: head.version,
+		base: baseVersion,
+		doc: merged.doc,
+		changes: diffDocs(head.doc, merged.doc),
+		since: base === undefined ? [] : diffDocs(base, head.doc),
+		refused: refusalsOf(kept, merged, [doc, ...(base === undefined ? [] : [base])]),
+		...(by === null ? {} : { publishedBy: by }),
+	};
+}
+
+/** What publishing the author's draft would do now, without writing anything. */
+export function preview(db: DashAdapter, a: ByAuthor): Promise<Preview> {
+	return inTransaction(db, async (tx) => {
+		const { row, dashboard } = await openDraft(tx, a);
+		return previewOf(tx, row, dashboard);
+	});
+}
+
+/** Refuses a review made on another version than the current one: the person reviews again. */
+export function expectHead(head: number, expected: number): void {
+	if (head !== expected)
+		throw new HttpError(
+			409,
+			"HEAD_MOVED",
+			`Someone published version ${String(head)} while you were reviewing. Review the result on top of it.`,
+		);
+}
+
+/**
+ * A widget put back as the draft has it, before the draft's own edits replay: those edits are
+ * already in it, so replaying them changes nothing more.
+ */
+async function putBack(row: Row, head: Doc, widgetId: string, revision: number): Promise<Kept> {
+	const source = [draftDoc(row), baseDoc(row)].find((d) => d?.widgets[widgetId] !== undefined);
+	const widget = source?.widgets[widgetId];
+	const place = source === undefined ? undefined : placementOf(source, widgetId);
+	const firstTab = head.tabs[0];
+	if (widget === undefined || firstTab === undefined)
+		throw new HttpError(400, "EDIT_REFUSED", `There is no widget "${widgetId}" to put back.`);
+	const tab = head.tabs.some((t) => t.id === place?.tab)
+		? (place?.tab ?? firstTab.id)
+		: firstTab.id;
+	const at = place?.at ?? { x: 0, y: 0, w: 6, h: 4 };
+	const body: CommandBody = { type: "widget.add", tab, id: widgetId, widget, at };
+	const commandId = `put-back:${widgetId}:${String(revision)}`;
+	return { commandId, body, revision, digest: await sha256(canonical(body)) };
+}
+
+/**
+ * Moves the author's draft onto the current version `head`, deciding each change that no
+ * longer applies: the `drop` commands are left out, the `restore` widgets are put back as the
+ * draft has them, and every other command replays on `head`. All must apply, or nothing changes. After
+ * it, the draft starts from `head`, so its review and its publish show the same thing.
+ */
+export function rebase(
+	db: DashAdapter,
+	a: ByAuthor & {
+		expectedRevision: number;
+		head: number;
+		drop: readonly string[];
+		restore: readonly string[];
+	},
+): Promise<Draft> {
+	return inTransaction(db, async (tx) => {
+		const { row, dashboard } = await openDraft(tx, a);
+		expectRevision(row, a.expectedRevision);
+		const head = await headDoc(tx, dashboard);
+		expectHead(head.version, a.head);
+		const kept = await keptCommands(tx, row["id"]);
+		const onto = head.doc;
+		if (onto === undefined) return draftOf(row, stepsIn(kept));
+		// Put-backs join the draft's first edit, so undoing every edit takes them away too.
+		const first = Math.min(Number(row["revision"]) + 1, ...kept.map((k) => k.revision));
+		const restored = await Promise.all(a.restore.map((w) => putBack(row, onto, w, first)));
+		const next = [...restored, ...kept.filter((k) => !a.drop.includes(k.commandId))];
+		const outcome = reduceAll(
+			onto,
+			next.map((k) => k.body),
+		);
+		if (!outcome.ok)
+			throw new HttpError(409, "REPLAY_REFUSED", outcome.issue.message, [outcome.issue]);
+		const set = {
+			spec: outcome.doc,
+			base_spec: onto,
+			base_version: head.version,
+			revision: Number(row["revision"]) + 1,
+			updated_at: now(),
+		};
+		await advanceDraft(tx, row, set);
+		await rewriteCommands(tx, row["id"], next);
+		return draftOf({ ...row, ...set }, stepsIn(next));
+	});
+}

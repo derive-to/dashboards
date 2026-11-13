@@ -1,0 +1,172 @@
+import { describe, expect, it } from "vitest";
+import {
+	type CommandBody,
+	canonical,
+	closeGaps,
+	type Doc,
+	diffDocs,
+	emptyDoc,
+	layoutGaps,
+	reduce,
+	reduceAll,
+	replay,
+	type Widget,
+} from "../src/index";
+import { decodeView, encodeView } from "../src/schema/index";
+
+/**
+ * The rules review and publish rest on, checked on every sequence of up to three edits from a
+ * small world of commands: the change list is empty exactly when nothing an edit can change
+ * changed; a replay applies what applies and reports the rest, and is a plain reduce when all
+ * apply; closing gaps is moves the reducer agrees with, never resizes, and leaves no gap.
+ */
+
+const widget: Widget = { kind: "number", title: "Jobs", queries: {} };
+const start: Doc = {
+	...emptyDoc("Board"),
+	tabs: [
+		{ id: "main", title: "Overview", layout: [] },
+		{ id: "more", title: "More", layout: [] },
+	],
+	controls: [
+		{ id: "p", label: "Priority", kind: "filter", member: "t.p", ops: ["equals"], multi: true },
+	],
+};
+
+const COMMANDS: readonly CommandBody[] = [
+	{ type: "widget.add", tab: "main", id: "a", widget, at: { x: 0, y: 0, w: 4, h: 3 } },
+	{ type: "widget.add", tab: "main", id: "b", widget, at: { x: 4, y: 0, w: 4, h: 3 } },
+	{ type: "widget.add", tab: "main", id: "c", widget, at: { x: 8, y: 0, w: 4, h: 3 } },
+	{ type: "widget.remove", id: "a" },
+	{ type: "widget.remove", id: "b" },
+	{ type: "widget.update", id: "c", title: "Renamed" },
+	{ type: "widget.move", id: "c", tab: "more", at: { x: 0, y: 0, w: 4, h: 2 } },
+	{ type: "meta.set", title: "Other" },
+	{ type: "control.remove", id: "p" },
+	{
+		type: "lock.set",
+		entry: { id: "l", on: "t", filter: { id: "f", member: "t.p", op: "equals", values: ["x"] } },
+	},
+];
+
+const SEQUENCES: readonly (readonly CommandBody[])[] = [
+	[],
+	...COMMANDS.map((a) => [a]),
+	...COMMANDS.flatMap((a) => COMMANDS.map((b) => [a, b])),
+	...COMMANDS.flatMap((a) => COMMANDS.flatMap((b) => COMMANDS.map((c) => [a, b, c]))),
+];
+
+/** Applies what applies, skipping refusals, as an editor's session would. */
+const run = (commands: readonly CommandBody[], from: Doc = start): Doc =>
+	commands.reduce((doc, c) => {
+		const outcome = reduce(doc, c);
+		return outcome.ok ? outcome.doc : doc;
+	}, from);
+
+/** Everything a command can change, for comparing two documents. */
+const editable = (d: Doc) =>
+	canonical({
+		meta: { title: d.meta.title, description: d.meta.description ?? "" },
+		tabs: d.tabs,
+		widgets: d.widgets,
+		controls: d.controls,
+		lock: d.scope.lock ?? [],
+	});
+
+describe("the change list", () => {
+	it("is empty exactly when nothing an edit can change changed", () => {
+		for (const sequence of SEQUENCES) {
+			const after = run(sequence);
+			expect(diffDocs(start, after).length === 0).toBe(editable(start) === editable(after));
+			expect(diffDocs(after, after)).toEqual([]);
+		}
+	});
+
+	it("names every widget that was added, removed or edited, once each", () => {
+		for (const sequence of SEQUENCES) {
+			const after = run(sequence);
+			const named = diffDocs(start, after).flatMap((c) =>
+				c.kind === "widget.added" || c.kind === "widget.removed" ? [c.widget] : [],
+			);
+			const changed = [
+				...Object.keys(after.widgets).filter((w) => !(w in start.widgets)),
+				...Object.keys(start.widgets).filter((w) => !(w in after.widgets)),
+			];
+			expect(named.toSorted()).toEqual(changed.toSorted());
+		}
+	});
+});
+
+describe("a replay on a newer version", () => {
+	it("is a plain reduce when every command applies, and reports each one that does not", () => {
+		for (const base of SEQUENCES.slice(0, 40)) {
+			const head = run(base);
+			for (const sequence of SEQUENCES.slice(0, 120)) {
+				const recorded = sequence.map((body, i) => ({ commandId: String(i), body }));
+				const merged = replay(head, recorded);
+				// A batch refuses at the first command a replay reports, so the two agree on when all apply.
+				expect(merged.refused === 0).toBe(reduceAll(head, sequence).ok);
+				expect(merged.doc).toEqual(run(sequence, head));
+				expect(merged.outcomes.map((o) => o.commandId)).toEqual(recorded.map((r) => r.commandId));
+			}
+		}
+	});
+});
+
+describe("closing gaps", () => {
+	it("is moves the reducer agrees with, keeps every size, and leaves no gap", () => {
+		for (const sequence of SEQUENCES) {
+			const doc = run(sequence);
+			for (const tab of doc.tabs) {
+				const closed = closeGaps(tab.layout);
+				const moved = closed.moves.reduce<Doc>((d, m) => {
+					const { widget: id, ...at } = m;
+					const outcome = reduce(d, { type: "widget.move", id, tab: tab.id, at });
+					return outcome.ok ? outcome.doc : d;
+				}, doc);
+				expect(moved.tabs.find((t) => t.id === tab.id)?.layout).toEqual(closed.layout);
+				const size = (l: typeof tab.layout) =>
+					Object.fromEntries(l.map((i) => [i.widget, [i.w, i.h]]));
+				expect(size(closed.layout)).toEqual(size(tab.layout));
+				expect(layoutGaps(closed.layout)).toEqual([]);
+				expect(closeGaps(closed.layout).moves).toEqual([]);
+			}
+		}
+	});
+
+	it("finds the gap a widget removed from the middle of a row leaves", () => {
+		const doc = run(
+			[COMMANDS[0], COMMANDS[1], COMMANDS[2], COMMANDS[4]].flatMap((c) => (c ? [c] : [])),
+		);
+		const layout = doc.tabs[0]?.layout ?? [];
+		expect(layoutGaps(layout)).toEqual([{ x: 4, y: 0, w: 4, h: 3, widget: "c" }]);
+		expect(closeGaps(layout).layout.find((i) => i.widget === "c")).toMatchObject({ x: 4 });
+	});
+});
+
+describe("a shared link", () => {
+	it("brings back the tab and filters it was made with", () => {
+		const view = {
+			tab: "more",
+			picks: { p: { op: "equals" as const, values: ["high", 2, null] } },
+		};
+		expect(decodeView(start, encodeView(view))).toEqual({ view, dropped: [] });
+		expect(decodeView(start, encodeView({ picks: {} }))).toEqual({
+			view: { picks: {} },
+			dropped: [],
+		});
+	});
+
+	it("leaves out a tab, filter or value the dashboard does not have, and says which", () => {
+		const params: [string, string][] = [
+			["dd.tab", "gone"],
+			["dd.f.nope", "1"],
+			["dd.f.p", "{not json"],
+			["other", "kept by the host"],
+		];
+		expect(decodeView(start, params)).toEqual({
+			view: { picks: {} },
+			dropped: ["dd.tab", "dd.f.nope", "dd.f.p"],
+		});
+	});
+});

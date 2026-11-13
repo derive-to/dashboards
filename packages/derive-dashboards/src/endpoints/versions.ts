@@ -1,6 +1,7 @@
 import { createDashEndpoint } from "@derive-dashboards/core";
 import { bodies, parseWith } from "../body";
-import { checkDocument, editorOf, storedId, storeFor } from "../editing";
+import { checkDocument, versionDoc } from "../checks";
+import { editorOf, refuseAgent, storedId, storeFor } from "../editing";
 import type { Runtime } from "../execute";
 import { HttpError } from "../http";
 import { dashboardResource } from "../owner";
@@ -18,6 +19,7 @@ function restoreEndpoint(rt: Runtime) {
 		parse: (input) => parseWith(bodies.restore, input),
 		handler: async ({ body, principal, request }) => {
 			const user = userOf(principal);
+			refuseAgent(user, "restore a version");
 			const editor = editorOf(user);
 			const id = await storedId(rt, request, user, body.dashboardId);
 			if (id === null)
@@ -49,6 +51,23 @@ function restoreEndpoint(rt: Runtime) {
 	});
 }
 
+/**
+ * An earlier version's document, for a preview of it in place. It needs `edit`, as running its
+ * tiles does: an old version can carry a looser lock than the current one.
+ */
+function versionEndpoint(rt: Runtime) {
+	return createDashEndpoint("/dashboards/version", {
+		method: "POST",
+		access: editDashboard,
+		parse: (input) => parseWith(bodies.version, input),
+		handler: async ({ body, principal, request }) => {
+			const user = userOf(principal);
+			const old = await versionDoc(rt, request, user, body);
+			return { version: old.version, document: old.doc };
+		},
+	});
+}
+
 /** A dashboard's history: its published versions, and bringing an old one back. */
 export function versionEndpoints(rt: Runtime) {
 	return {
@@ -66,9 +85,12 @@ export function versionEndpoints(rt: Runtime) {
 				// Who published is the host's people: shown to those who may edit, not to every viewer.
 				const resource = await dashboardResource(rt.options, request, user, body.dashboardId);
 				const editor = await rt.options.access.can(user.viewer, "edit", resource);
-				return { versions: editor ? versions : versions.map(({ author: _a, ...v }) => v) };
+				return {
+					versions: editor ? versions : versions.map(({ author: _a, proposedBy: _p, ...v }) => v),
+				};
 			},
 		}),
+		version: versionEndpoint(rt),
 		restore: restoreEndpoint(rt),
 	};
 }

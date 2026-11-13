@@ -151,7 +151,10 @@ export const BASE_ERROR_CODES = defineErrorCodes({
 	STORE_REQUIRED: "Editing dashboards needs a store: pass `database` to deriveDashboards.",
 	EDIT_REFUSED: "The edit does not apply to the draft; its issue says why.",
 	REPLAY_REFUSED:
-		"Someone published a version your draft's changes no longer apply to. Discard the draft and redo them.",
+		"Some of the draft's changes no longer apply to the newer version. Drop them or put their widgets back, then publish.",
+	HEAD_MOVED:
+		"Someone published while you were reviewing. Review the result on top of their version, then publish.",
+	NOTHING_TO_UNDO: "The draft has no edits left to undo.",
 	PLUGIN_REQUIRED: "This dashboard uses a plugin that is not installed on this server.",
 	QUERY_TIMEOUT: "The query ran past its deadline.",
 	RETRYABLE: "The request could not complete. Try again.",

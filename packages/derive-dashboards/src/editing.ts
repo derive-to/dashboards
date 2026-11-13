@@ -1,18 +1,12 @@
 import {
-	type Command,
+	type Author,
 	type DashboardStore,
-	type Doc,
 	type Draft,
 	type DraftTarget,
-	lockChanged,
 	type Principal,
 	principalTenant,
-	QueryReferenceError,
-	type Resource,
-	toWire,
 	type Viewer,
 } from "@derive-dashboards/core";
-import { authorizeFree } from "./authorize";
 import { adapterFor } from "./dashboards";
 import type { Runtime } from "./execute";
 import { HttpError } from "./http";
@@ -20,7 +14,7 @@ import { dashboardResource } from "./owner";
 import { dashboardRow } from "./store/rows";
 import { createStore } from "./store/writer";
 
-/** What the draft endpoints share: the store, how a client's id maps to a row, and the edit checks. */
+/** What the draft endpoints share: the store, how a client's id maps to a row, and who edits. */
 
 const DEFAULT = "default:";
 type User = Principal & { viewer: Viewer };
@@ -46,9 +40,27 @@ export function targetOf(rt: Runtime, id: string): DraftTarget {
 	return { builtIn: key, doc: code.document };
 }
 
-/** Who edits, and in which tenant, from the request's principal. */
-export function editorOf(user: User) {
-	return { tenant: principalTenant(user), author: { id: user.viewer.id, kind: "user" as const } };
+/** Who edits, and in which tenant, from the request's principal: a person, or an agent and whom it acts for. */
+export function editorOf(user: User): { tenant: Record<string, string>; author: Author } {
+	const { agent } = user.viewer;
+	const author: Author =
+		agent === undefined
+			? { id: user.viewer.id, kind: "user" }
+			: { id: user.viewer.id, kind: "agent", for: agent.for };
+	return { tenant: principalTenant(user), author };
+}
+
+/**
+ * Publishing and restoring are a person's: an agent drafts, and the person it acts for
+ * reviews its draft as a proposal and publishes it.
+ */
+export function refuseAgent(user: User, what: string): void {
+	if (user.viewer.agent !== undefined)
+		throw new HttpError(
+			403,
+			"FORBIDDEN",
+			`An agent cannot ${what}. Its changes wait as a proposal for the person it acts for.`,
+		);
 }
 
 /** The stored row id behind the id a client uses: a built-in's copy is found by its key. */
@@ -73,42 +85,6 @@ export async function storedId(rt: Runtime, request: Request, user: User, id: st
 			? null
 			: await dashboardRow(adapter, tenant, { key: id.slice(DEFAULT.length) });
 	return row === null ? null : String(row["id"]);
-}
-
-/** A stored query as the engine reads it; one that names a missing formula part is refused. */
-function wireOf(query: Parameters<typeof toWire>[0]) {
-	try {
-		return toWire(query).wire;
-	} catch (error) {
-		if (error instanceof QueryReferenceError)
-			throw new HttpError(400, "QUERY_REFERENCE", error.message);
-		throw error;
-	}
-}
-
-/**
- * Every query a batch adds or changes, each named query of a new widget included, must resolve against the model and be one the
- * editor may read: nobody builds a widget over data they cannot see. A lock needs `manage`.
- */
-export async function checkCommands(
-	rt: Runtime,
-	viewer: Viewer,
-	dashboard: Resource,
-	commands: readonly Command[],
-) {
-	const queries = commands.flatMap((c) =>
-		c.type === "widget.setQuery"
-			? [c.query]
-			: c.type === "widget.add"
-				? Object.values(c.widget.queries)
-				: [],
-	);
-	// oxlint-disable-next-line no-await-in-loop -- one check per query, in order
-	for (const query of queries) await authorizeFree(rt.options, viewer, wireOf(query));
-	if (commands.some((c) => c.type === "lock.set" || c.type === "lock.remove")) {
-		const can = await rt.options.access.can(viewer, "manage", dashboard);
-		if (!can) throw new HttpError(403, "FORBIDDEN", "Changing a dashboard's lock needs manage.");
-	}
 }
 
 /** The viewer's open draft of a dashboard, for tiles run against it; refused without `edit`. */
@@ -168,30 +144,4 @@ export async function hasOpenDraft(rt: Runtime, request: Request, user: User, id
 	const stored = adapter === undefined ? null : await storedId(rt, request, user, id);
 	if (adapter === undefined || stored === null) return false;
 	return (await createStore(adapter).getDraft({ ...editorOf(user), id: stored })) !== null;
-}
-
-/**
- * A whole document an editor brings back, as a restore does: every query in it must be one they
- * may read, and if its lock differs from the current one, they need `manage`, exactly as if
- * they had made those changes by hand.
- */
-export async function checkDocument(
-	rt: Runtime,
-	viewer: Viewer,
-	dashboard: Resource,
-	docs: { restored: Doc; current: Doc | undefined },
-) {
-	const { restored: doc, current } = docs;
-	const queries = Object.values(doc.widgets).flatMap((w) => Object.values(w.queries));
-	// oxlint-disable-next-line no-await-in-loop -- one check per query, in order
-	for (const query of queries) await authorizeFree(rt.options, viewer, wireOf(query));
-	if (current !== undefined && lockChanged(current, doc)) {
-		const can = await rt.options.access.can(viewer, "manage", dashboard);
-		if (!can)
-			throw new HttpError(
-				403,
-				"FORBIDDEN",
-				"That version has a different lock; restoring it needs manage.",
-			);
-	}
 }

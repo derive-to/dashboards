@@ -1,5 +1,5 @@
 import type { Author, DashAdapter, Tenant, UnpublishedDraft } from "@derive-dashboards/core";
-import { dashboardRow, draftOf } from "./rows";
+import { dashboardRow, draftDoc } from "./rows";
 import { tenantHash } from "./tenant";
 
 /** The author's open drafts of dashboards nobody has published yet, newest first. */
@@ -28,6 +28,6 @@ export async function unpublished(
 		if (row === null || row === undefined || row["current_version"] !== null) return [];
 		// A built-in's copy keeps serving the built-in until published; it is listed as that.
 		if (row["default_of"] !== null) return [];
-		return [{ dashboardId: String(row["id"]), title: draftOf(d).doc.meta.title }];
+		return [{ dashboardId: String(row["id"]), title: draftDoc(d).meta.title }];
 	});
 }

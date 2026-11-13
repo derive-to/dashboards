@@ -1,12 +1,13 @@
-import type { Command, CommandId, Doc } from "../document/types";
+import type { Change } from "../document/diff";
+import type { Command, CommandBody, CommandId, Doc } from "../document/types";
 import type { StoreDialect } from "../store/ddl";
 import type { TableName } from "../store/schema";
 
 export type Tenant = Record<string, string>;
 /** An opaque concurrency token for the dashboard head. */
 export type Token = string;
-/** Who made a change: a person, or an agent acting for one. */
-export type Author = { id: string; kind?: "user" | "agent" };
+/** Who made a change: a person, or an agent acting for one (`for` names that person). */
+export type Author = { id: string; kind?: "user" | "agent"; for?: string };
 
 /** Reads and changes the schema on the adapter's own connection. */
 export interface SchemaDriver {
@@ -79,6 +80,12 @@ export type Draft = {
 	/** The published version the draft started from; 0 for a built-in or a new dashboard. */
 	baseVersion: number;
 	doc: Doc;
+	/** What the draft changes from the document it started from, as a person reviews it. */
+	changes: readonly Change[];
+	/** How many edits Undo can step back through. */
+	steps: number;
+	/** The agent whose proposal this draft was adopted from, so the version names both. */
+	proposedBy?: Author;
 };
 
 export type StoredVersion = {
@@ -104,6 +111,49 @@ export type VersionEntry = {
 	basedOn?: number;
 	/** The version it brought back, when it was a restore. */
 	restoredFrom?: number;
+	/** The agent that proposed it, when a person published an agent's proposal. */
+	proposedBy?: Author;
+};
+
+/**
+ * What publishing the draft now would do, computed without writing: the draft's commands
+ * replayed on the current version. When nobody published since the draft started, that is the
+ * draft itself.
+ */
+export type Preview = {
+	/** The current version the preview is on top of; a publish sends it back as `head`. */
+	head: number;
+	/** The version the draft started from. */
+	base: number;
+	/** The document a publish makes; a change that no longer applies is left out. */
+	doc: Doc;
+	/** What the publish changes from the current version. */
+	changes: readonly Change[];
+	/** What others published since the draft started; empty when nobody did. */
+	since: readonly Change[];
+	/** The changes that no longer apply, each with why; a publish waits until each is decided. */
+	refused: readonly Refusal[];
+	/** Who published the current version and when, when it is not the draft's own base. */
+	publishedBy?: { author?: Author; at: string };
+};
+
+/** A recorded change that no longer applies on the current version, and the widget it needs. */
+export type Refusal = {
+	commandId: CommandId;
+	body: CommandBody;
+	issue: { code: string; message: string };
+	/** The widget it touched, and its title in the draft, so a person can put it back. */
+	widget?: { id: string; title: string };
+};
+
+/** An agent's open draft of a dashboard, waiting for the person it acts for. */
+export type Proposal = {
+	dashboardId: string;
+	title: string;
+	agent: Author;
+	baseVersion: number;
+	changes: readonly Change[];
+	updatedAt: string;
 };
 type ByAuthor = Ref & { author: Author };
 
@@ -142,7 +192,38 @@ export interface DashboardStore extends DashboardReader {
 	discardDraft(a: ByAuthor & { expectedRevision: number }): Promise<{ removed: boolean }>;
 	/** The author's open drafts of dashboards nobody has published yet. */
 	unpublished(a: { tenant: Tenant; author: Author }): Promise<UnpublishedDraft[]>;
-	publish(a: ByAuthor & { expectedRevision: number; requestId: string }): Promise<Published>;
+	/** Steps back the draft's last edit; the edit's commands come back so Redo can apply them again. */
+	undo(
+		a: ByAuthor & { expectedRevision: number },
+	): Promise<{ draft: Draft; undone: readonly CommandBody[] }>;
+	/** What publishing would do now, without writing anything. */
+	preview(a: ByAuthor): Promise<Preview>;
+	/**
+	 * Moves the draft onto the current version `head`: the listed commands dropped, the listed
+	 * widgets put back as they were when the draft started, every other command replayed. All
+	 * must then apply, or nothing changes.
+	 */
+	rebase(
+		a: ByAuthor & {
+			expectedRevision: number;
+			head: number;
+			drop: readonly CommandId[];
+			restore: readonly string[];
+		},
+	): Promise<Draft>;
+	/**
+	 * Publishes the draft as the next version on top of `head`, the version its preview showed.
+	 * If another version was published since, nothing is published (`HEAD_MOVED`).
+	 */
+	publish(
+		a: ByAuthor & { expectedRevision: number; requestId: string; head: number },
+	): Promise<Published>;
+	/** The open drafts agents made for a person, optionally of one dashboard. */
+	proposals(a: { tenant: Tenant; for: string; id?: string }): Promise<Proposal[]>;
+	/** Makes an agent's proposal the person's own draft, which names the agent, and closes the proposal. */
+	adopt(a: ByAuthor & { agent: Author }): Promise<Draft>;
+	/** Closes an agent's proposal to this person unpublished. */
+	decline(a: ByAuthor & { agent: Author }): Promise<void>;
 	/** The dashboard's published versions, newest first. */
 	versions(a: Ref): Promise<VersionEntry[]>;
 	/**

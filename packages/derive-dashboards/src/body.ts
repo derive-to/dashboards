@@ -1,24 +1,11 @@
-import { NEGATIVE_OPS, NULL_OPS, POSITIVE_OPS } from "@derive-dashboards/core";
-import { wireQuerySchema } from "@derive-dashboards/core/schema";
+import { picksSchema, wireQuerySchema } from "@derive-dashboards/core/schema";
 import { z } from "zod";
 import { HttpError } from "./http";
 
 /** The request bodies every endpoint checks before anything reads them. Unknown keys are refused. */
 
 const id = z.string().min(1).max(200);
-const primitive = z.union([z.string(), z.number(), z.boolean(), z.null()]);
-const grain = z.enum(["hour", "day", "week", "month", "quarter", "year"]);
-
-const pick = z.union([
-	z.strictObject({
-		op: z.enum([...POSITIVE_OPS, ...NEGATIVE_OPS, ...NULL_OPS]),
-		values: z.array(primitive).max(100).readonly(),
-	}),
-	z.strictObject({ last: z.int().min(1).max(10_000), unit: grain, includeCurrent: z.boolean() }),
-	z.strictObject({ from: z.string().max(40), to: z.string().max(40) }),
-	primitive,
-]);
-const picks = z.record(id, pick);
+const picks = picksSchema;
 
 /** A page of rows: where to start and how many. */
 const page = {
@@ -36,6 +23,10 @@ const tileRef = {
 	version: z.int().min(0).exactOptional(),
 	/** Run against the viewer's own open draft instead: needs `edit`. */
 	draft: z.literal(true).exactOptional(),
+	/** Run against what publishing the viewer's draft would make now: needs `edit`. */
+	merged: z.literal(true).exactOptional(),
+	/** Run against an earlier published version, to preview it: needs `edit`. */
+	at: z.int().min(1).exactOptional(),
 };
 
 export const bodies = {
@@ -50,6 +41,8 @@ export const bodies = {
 			.max(50),
 		picks: picks.exactOptional(),
 		draft: z.literal(true).exactOptional(),
+		merged: z.literal(true).exactOptional(),
+		at: z.int().min(1).exactOptional(),
 	}),
 	records: z.strictObject({ ...tileRef, ...page }),
 	controlValues: z.strictObject({
@@ -72,6 +65,8 @@ export const bodies = {
 		title: z.string().min(1).max(500),
 		/** The client's id for this create, so a retry makes one dashboard. */
 		requestId: z.string().min(1).max(200).exactOptional(),
+		/** Start from a published version of another dashboard, as a copy. */
+		from: z.strictObject({ dashboardId: id, version: z.int().min(1) }).exactOptional(),
 	}),
 	applyDraft: z.strictObject({
 		dashboardId: id,
@@ -82,7 +77,20 @@ export const bodies = {
 		dashboardId: id,
 		expectedRevision: z.int().min(0),
 		requestId: id,
+		/** The version the review was on top of: another one published since refuses it. */
+		head: z.int().min(0),
 	}),
+	undo: z.strictObject({ dashboardId: id, expectedRevision: z.int().min(0) }),
+	rebase: z.strictObject({
+		dashboardId: id,
+		expectedRevision: z.int().min(0),
+		head: z.int().min(0),
+		drop: z.array(id).max(100).readonly().exactOptional(),
+		restore: z.array(id).max(100).readonly().exactOptional(),
+	}),
+	version: z.strictObject({ dashboardId: id, version: z.int().min(1) }),
+	proposals: z.strictObject({ dashboardId: id.exactOptional() }),
+	proposal: z.strictObject({ dashboardId: id, agentId: id }),
 	versions: z.strictObject({ dashboardId: id }),
 	restore: z.strictObject({
 		dashboardId: id,

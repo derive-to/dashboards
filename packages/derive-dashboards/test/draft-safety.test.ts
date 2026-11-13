@@ -27,6 +27,7 @@ describe("editing safely when others edit too", () => {
 			dashboardId: id,
 			expectedRevision: 1,
 			requestId: "r0",
+			head: 0,
 		});
 		await ask("/dashboards/draft/start", "admin", { dashboardId: id });
 		await ask("/dashboards/draft/start", "narrow", { dashboardId: id });
@@ -46,14 +47,21 @@ describe("editing safely when others edit too", () => {
 				dashboardId: id,
 				expectedRevision: 1,
 				requestId: "r1",
+				head: 1,
 			}),
 			ask("/dashboards/draft/publish", "narrow", {
 				dashboardId: id,
 				expectedRevision: 1,
 				requestId: "r2",
+				head: 1,
 			}),
 		]);
-		expect(published.map((p) => Number(p.body.version)).toSorted((a, b) => a - b)).toEqual([2, 3]);
+		// One publishes version 2; the other reviewed version 1, so it is told to review again.
+		const outcomes = published.map((p) => [p.status, p.body.version, p.body.error?.code]);
+		expect(outcomes.toSorted((a, b) => Number(a[0]) - Number(b[0]))).toEqual([
+			[200, 2, undefined],
+			[409, undefined, "HEAD_MOVED"],
+		]);
 	});
 
 	it("keeps an unpublished built-in copy another editor still has open when one discards", async () => {

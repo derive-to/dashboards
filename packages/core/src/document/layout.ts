@@ -85,6 +85,48 @@ export function placeItem(layout: readonly LayoutItem[], item: LayoutItem): Layo
 	return compact(packInto([at], rest));
 }
 
+/** How far left an item slides on its rows without passing over another item. */
+function slideLeft(layout: readonly LayoutItem[], item: LayoutItem): number {
+	const others = layout.filter((i) => i.widget !== item.widget);
+	let x = item.x;
+	while (x > 0 && !others.some((o) => overlaps(o, { ...item, x: x - 1 }))) x -= 1;
+	return x;
+}
+
+/** Empty space to the left of an item that it could slide into: where a widget was removed from the middle of a row. */
+export type Gap = { x: number; y: number; w: number; h: number; widget: string };
+
+/** The side gaps in a layout, each beside the item that would slide into it. */
+export function layoutGaps(layout: readonly LayoutItem[]): Gap[] {
+	return layout.flatMap((item) => {
+		const x = slideLeft(layout, item);
+		return x < item.x ? [{ x, y: item.y, w: item.x - x, h: item.h, widget: item.widget }] : [];
+	});
+}
+
+/**
+ * The moves that close a layout's side gaps: in reading order, each item slides left as far as
+ * it goes without passing another, by the same `placeItem` rule `widget.move` applies, so
+ * these moves replayed by the reducer give exactly `layout` after them. Sizes never change.
+ */
+export function closeGaps(layout: readonly LayoutItem[]): {
+	layout: LayoutItem[];
+	moves: LayoutItem[];
+} {
+	const order = layout.toSorted((a, b) => a.y - b.y || a.x - b.x).map((i) => i.widget);
+	let current = [...layout];
+	const moves: LayoutItem[] = [];
+	for (const widget of order) {
+		const item = current.find((i) => i.widget === widget);
+		const x = item === undefined ? undefined : slideLeft(current, item);
+		if (item === undefined || x === undefined || x === item.x) continue;
+		const moved = { ...item, x };
+		current = placeItem(current, moved);
+		moves.push(moved);
+	}
+	return { layout: current, moves };
+}
+
 /**
  * Where a new item of a size goes: the first free spot from the top of the tab's last row,
  * left to right, so it sits beside the last item when there is room and below it when not.

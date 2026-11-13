@@ -3,6 +3,8 @@ import type {
 	DashboardListResponse,
 	DashboardResponse,
 	Draft,
+	Preview,
+	Proposal,
 	PublishResponse,
 	Resource,
 	VersionEntry,
@@ -49,6 +51,13 @@ type Body = Partial<
 			hasDraft: true;
 			unpublished: true;
 			discarded: true;
+			changes: Draft["changes"];
+			undone: unknown[];
+			proposals: Proposal[];
+			head: number;
+			since: Preview["since"];
+			refused: Preview["refused"];
+			publishedBy: Preview["publishedBy"];
 		}
 >;
 export const ask = async (path: string, viewer: string, body?: unknown) => {
@@ -94,6 +103,7 @@ export async function published(title: string, widgets: number) {
 			dashboardId: id,
 			expectedRevision: 1,
 			requestId: `${title}-p${n}`,
+			head: n - 1,
 		});
 	}
 	return id;

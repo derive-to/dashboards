@@ -1,0 +1,126 @@
+import { canonical } from "../value/canonical";
+import type { Doc, LayoutItem, TabId, Widget, WidgetId } from "./types";
+
+/** Where a widget sits: its tab and its place on it. */
+export type Placement = { tab: TabId; at: Omit<LayoutItem, "widget"> };
+
+/** What a widget edit touched. */
+export type WidgetPart = "title" | "kind" | "display" | "query";
+
+/**
+ * One difference between two versions of a dashboard, as a person reads it: per widget (added,
+ * removed, edited, moved), the title and description, a filter control, the lock. A widget's
+ * title is the newer one, or the last one it had when it was removed.
+ */
+export type Change =
+	| { kind: "widget.added"; widget: WidgetId; title: string; place?: Placement }
+	| { kind: "widget.removed"; widget: WidgetId; title: string; place?: Placement }
+	| { kind: "widget.edited"; widget: WidgetId; title: string; parts: readonly WidgetPart[] }
+	| { kind: "widget.moved"; widget: WidgetId; title: string; from?: Placement; to?: Placement }
+	| { kind: "meta"; title?: { from: string; to: string }; description?: true }
+	| { kind: "control.added" | "control.removed"; control: string; label: string }
+	| { kind: "lock" };
+
+const same = (a: unknown, b: unknown) => canonical(a ?? null) === canonical(b ?? null);
+
+/** Where a widget is on a document's tabs, if anywhere. */
+export function placementOf(doc: Doc, widget: WidgetId): Placement | undefined {
+	for (const tab of doc.tabs) {
+		const item = tab.layout.find((i) => i.widget === widget);
+		if (item !== undefined) {
+			const { widget: _w, ...at } = item;
+			return { tab: tab.id, at };
+		}
+	}
+	return undefined;
+}
+
+function partsChanged(before: Widget, after: Widget): WidgetPart[] {
+	const parts: WidgetPart[] = [];
+	if (before.title !== after.title) parts.push("title");
+	if (before.kind !== after.kind) parts.push("kind");
+	if (!same(before.display, after.display)) parts.push("display");
+	if (!same(before.queries, after.queries)) parts.push("query");
+	return parts;
+}
+
+const withPlace = (place: Placement | undefined) => (place === undefined ? {} : { place });
+
+/** The widget changes, in the newer document's reading order, then the removed ones. */
+function widgetChanges(before: Doc, after: Doc): Change[] {
+	const changes: Change[] = [];
+	for (const [id, widget] of Object.entries(after.widgets)) {
+		const old = before.widgets[id];
+		const place = placementOf(after, id);
+		if (old === undefined) {
+			changes.push({ kind: "widget.added", widget: id, title: widget.title, ...withPlace(place) });
+			continue;
+		}
+		const parts = partsChanged(old, widget);
+		if (parts.length > 0)
+			changes.push({ kind: "widget.edited", widget: id, title: widget.title, parts });
+		const from = placementOf(before, id);
+		if (!same(from, place))
+			changes.push({
+				kind: "widget.moved",
+				widget: id,
+				title: widget.title,
+				...(from === undefined ? {} : { from }),
+				...(place === undefined ? {} : { to: place }),
+			});
+	}
+	for (const [id, widget] of Object.entries(before.widgets))
+		if (!(id in after.widgets))
+			changes.push({
+				kind: "widget.removed",
+				widget: id,
+				title: widget.title,
+				...withPlace(placementOf(before, id)),
+			});
+	return changes;
+}
+
+function metaChange(before: Doc, after: Doc): Change[] {
+	const title = before.meta.title === after.meta.title;
+	const description = (before.meta.description ?? "") === (after.meta.description ?? "");
+	if (title && description) return [];
+	return [
+		{
+			kind: "meta",
+			...(title ? {} : { title: { from: before.meta.title, to: after.meta.title } }),
+			...(description ? {} : { description: true as const }),
+		},
+	];
+}
+
+function controlChanges(before: Doc, after: Doc): Change[] {
+	const had = new Set(before.controls.map((c) => c.id));
+	const has = new Set(after.controls.map((c) => c.id));
+	return [
+		...after.controls
+			.filter((c) => !had.has(c.id))
+			.map((c): Change => ({ kind: "control.added", control: c.id, label: c.label })),
+		...before.controls
+			.filter((c) => !has.has(c.id))
+			.map((c): Change => ({ kind: "control.removed", control: c.id, label: c.label })),
+	];
+}
+
+/**
+ * What changed from `before` to `after`, as a list a person can review: empty exactly when the
+ * two agree on everything a command can change (title, description, widgets, layout, filter
+ * controls, lock). Pure; the order is stable (title, widgets, filters, lock).
+ */
+export function diffDocs(before: Doc, after: Doc): Change[] {
+	return [
+		...metaChange(before, after),
+		...widgetChanges(before, after),
+		...controlChanges(before, after),
+		...(same(before.scope.lock ?? [], after.scope.lock ?? []) ? [] : [{ kind: "lock" as const }]),
+	];
+}
+
+/** The widget a change is about, when it is about one, so a list and a canvas can point at each other. */
+export function changedWidget(change: Change): WidgetId | undefined {
+	return "widget" in change ? change.widget : undefined;
+}

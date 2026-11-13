@@ -1,5 +1,22 @@
-export { freeSpot, GRID_COLUMNS, placeItem, repairLayout } from "./layout";
+export {
+	type Change,
+	changedWidget,
+	diffDocs,
+	type Placement,
+	placementOf,
+	type WidgetPart,
+} from "./diff";
+export {
+	closeGaps,
+	freeSpot,
+	type Gap,
+	GRID_COLUMNS,
+	layoutGaps,
+	placeItem,
+	repairLayout,
+} from "./layout";
 export { lockChanged, type Outcome, reduce, reduceAll } from "./reduce";
+export { commandWidget, type Recorded, type Replayed, replay } from "./replay";
 export {
 	type Command,
 	type CommandBody,

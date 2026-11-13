@@ -1,11 +1,4 @@
 import { z } from "zod";
-import {
-	CATALOG_ISSUES,
-	DOCUMENT_REFUSALS,
-	type IssueCode,
-	MODEL_ISSUES,
-	RESULT_WARNINGS,
-} from "../error/codes";
 import type { BoundFilter } from "../query/filter";
 import type { Cell } from "../query/types";
 import type { RecordColumn, Result, ResultCell, ResultColumn } from "../result/types";
@@ -15,15 +8,14 @@ import type {
 	DashboardResponse,
 	MetaMember,
 	MetaResponse,
-	PublishResponse,
 	QueryAnswer,
 	RecordsResponse,
 	TileLine,
 	ValuesResponse,
 } from "../types/api";
-import type { Issue } from "../types/primitives";
-import type { Draft, VersionEntry } from "../types/store";
 import { documentSchema } from "./document";
+import { editingAnswers } from "./editing";
+import { issue } from "./issue";
 import { grain, op, primitive } from "./query";
 
 /**
@@ -32,22 +24,6 @@ import { grain, op, primitive } from "./query";
  * loose, so a field a newer server adds is kept rather than refused; a server from another
  * release is caught first by the contract fingerprint.
  */
-
-/** Every code an `Issue` can carry, checked by membership: an unknown code is refused. */
-const knownCodes = new Set<string>([
-	...Object.keys(MODEL_ISSUES),
-	...Object.keys(CATALOG_ISSUES),
-	...Object.keys(DOCUMENT_REFUSALS),
-	...Object.keys(RESULT_WARNINGS),
-	"QUERY_INVALID",
-]);
-const issueCode = z.custom<IssueCode>((v) => typeof v === "string" && knownCodes.has(v));
-
-const issue = z.looseObject({
-	code: issueCode,
-	message: z.string(),
-	path: z.array(z.union([z.string(), z.number()])).readonly(),
-}) satisfies z.ZodType<Issue>;
 
 const cell = z.union([
 	z.string(),
@@ -151,21 +127,6 @@ const meta = z.looseObject({
 	),
 }) satisfies z.ZodType<MetaResponse>;
 
-const draft = z.looseObject({
-	dashboardId: z.string(),
-	authorId: z.string(),
-	generation: z.number(),
-	revision: z.number(),
-	baseVersion: z.number(),
-	doc: documentSchema,
-}) satisfies z.ZodType<Draft>;
-
-const published = z.looseObject({
-	dashboardId: z.string(),
-	version: z.number(),
-	replayedOn: z.number().exactOptional(),
-}) satisfies z.ZodType<PublishResponse>;
-
 const dashboard = z.looseObject({
 	id: z.string(),
 	version: z.number(),
@@ -199,16 +160,6 @@ const records = z.looseObject({
 	next: z.number().exactOptional(),
 }) satisfies z.ZodType<RecordsResponse>;
 
-const versionEntry = z.looseObject({
-	version: z.number(),
-	author: z
-		.looseObject({ id: z.string(), kind: z.enum(["user", "agent"]).exactOptional() })
-		.exactOptional(),
-	createdAt: z.string(),
-	basedOn: z.number().exactOptional(),
-	restoredFrom: z.number().exactOptional(),
-}) satisfies z.ZodType<VersionEntry>;
-
 const apiError = z.looseObject({ code: z.string(), message: z.string() });
 
 /** One line of a tiles stream: a tile's answer or refusal, by its place in the request; then done. */
@@ -234,16 +185,7 @@ export const answerSchemas = {
 	"/dashboards/control-values": values,
 	"/dashboards/records": records,
 	"/query/run": queryAnswer,
-	"/dashboards/draft/start": draft,
-	"/dashboards/new": draft,
-	"/dashboards/draft/apply": z.looseObject({
-		draft,
-		acknowledged: z.array(z.string()).readonly(),
-	}),
-	"/dashboards/draft/publish": published,
-	"/dashboards/draft/discard": z.looseObject({ discarded: z.literal(true), removed: z.boolean() }),
-	"/dashboards/versions": z.looseObject({ versions: z.array(versionEntry) }),
-	"/dashboards/restore": published,
+	...editingAnswers,
 } satisfies { [P in keyof CoreContract]: z.ZodType<CoreContract[P]["answer"]> };
 
 export type AnswerSchemas = typeof answerSchemas;

@@ -51,6 +51,7 @@ describe("the server's answers, at run time", () => {
 			...tasks,
 			expectedRevision: 1,
 			requestId: "fit-p",
+			head: 0,
 		});
 		await fits("/dashboards/versions", "admin", tasks);
 		const made = await fits("/dashboards/new", "admin", { title: "Fit", requestId: "fit-n" });

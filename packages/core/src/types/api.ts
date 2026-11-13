@@ -1,8 +1,8 @@
-import type { Command, Doc } from "../document/types";
+import type { Command, CommandBody, Doc } from "../document/types";
 import type { Cell, Picks, WireQuery } from "../query/types";
 import type { RecordColumn, Result } from "../result/types";
 import type { Issue, Primitive } from "./primitives";
-import type { Draft, Published, VersionEntry } from "./store";
+import type { Draft, Preview, Proposal, Published, VersionEntry } from "./store";
 
 /** The HTTP contract between the handler and its clients. */
 
@@ -84,6 +84,10 @@ export type TilesRequest = {
 	picks?: Picks;
 	/** Run the caller's open draft instead of the published version; needs `edit`. */
 	draft?: true;
+	/** Run against what publishing the viewer's draft would make now (`/dashboards/draft/preview`). */
+	merged?: true;
+	/** Run against an earlier published version, for a preview of it: needs `edit`. */
+	at?: number;
 };
 
 /**
@@ -135,18 +139,38 @@ export type CoreContract = {
 			offset?: number;
 			limit?: number;
 			draft?: true;
+			merged?: true;
+			at?: number;
 		};
 		answer: RecordsResponse;
 	};
 	"/query/run": { body: { query: WireQuery }; answer: QueryAnswer };
 	"/dashboards/draft/start": { body: { dashboardId: string }; answer: DraftResponse };
-	"/dashboards/new": { body: { title: string; requestId?: string }; answer: DraftResponse };
+	"/dashboards/new": {
+		body: { title: string; requestId?: string; from?: { dashboardId: string; version: number } };
+		answer: DraftResponse;
+	};
 	"/dashboards/draft/apply": {
 		body: { dashboardId: string; baseRevision: number; commands: readonly Command[] };
 		answer: { draft: DraftResponse; acknowledged: readonly string[] };
 	};
+	"/dashboards/draft/undo": {
+		body: { dashboardId: string; expectedRevision: number };
+		answer: { draft: DraftResponse; undone: readonly CommandBody[] };
+	};
+	"/dashboards/draft/preview": { body: { dashboardId: string }; answer: Preview };
+	"/dashboards/draft/rebase": {
+		body: {
+			dashboardId: string;
+			expectedRevision: number;
+			head: number;
+			drop?: readonly string[];
+			restore?: readonly string[];
+		};
+		answer: DraftResponse;
+	};
 	"/dashboards/draft/publish": {
-		body: { dashboardId: string; expectedRevision: number; requestId: string };
+		body: { dashboardId: string; expectedRevision: number; requestId: string; head: number };
 		answer: PublishResponse;
 	};
 	"/dashboards/draft/discard": {
@@ -154,6 +178,22 @@ export type CoreContract = {
 		answer: { discarded: true; removed: boolean };
 	};
 	"/dashboards/versions": { body: { dashboardId: string }; answer: { versions: VersionEntry[] } };
+	"/dashboards/version": {
+		body: { dashboardId: string; version: number };
+		answer: { version: number; document: Doc };
+	};
+	"/dashboards/proposals": {
+		body: { dashboardId?: string };
+		answer: { proposals: Proposal[] };
+	};
+	"/dashboards/proposals/adopt": {
+		body: { dashboardId: string; agentId: string };
+		answer: DraftResponse;
+	};
+	"/dashboards/proposals/decline": {
+		body: { dashboardId: string; agentId: string };
+		answer: { declined: true };
+	};
 	"/dashboards/restore": {
 		body: { dashboardId: string; version: number; requestId: string };
 		answer: PublishResponse;
@@ -166,4 +206,4 @@ export type CoreContract = {
  * than reading a shape it does not know. A test recomputes it from the answer schemas, so a
  * change to an answer fails until this is updated.
  */
-export const CONTRACT_VERSION = "fb5c49a66ade210d";
+export const CONTRACT_VERSION = "f5815ca5f46330da";

@@ -86,6 +86,7 @@ describe("a dashboard's history", () => {
 			dashboardId: id,
 			expectedRevision: 0,
 			requestId: "quiet-1",
+			head: 1,
 		});
 		expect(quiet.body).toEqual({ dashboardId: id, version: 1 });
 		expect(
@@ -99,7 +100,7 @@ describe("a dashboard's history", () => {
 	it("answers a retried quiet publish with the version, not a closed draft", async () => {
 		const id = await published("Retry", 1);
 		await ask("/dashboards/draft/start", "admin", { dashboardId: id });
-		const quiet = { dashboardId: id, expectedRevision: 0, requestId: "quiet-retry" };
+		const quiet = { dashboardId: id, expectedRevision: 0, requestId: "quiet-retry", head: 1 };
 		expect((await ask("/dashboards/draft/publish", "admin", quiet)).body).toMatchObject({
 			version: 1,
 		});

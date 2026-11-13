@@ -77,6 +77,8 @@ export const VIEWERS: Record<string, Viewer> = {
 	other: { id: "u9", tenant: { org: "b" }, roles: ["admin"] },
 	/** An admin who may not read the status member. */
 	narrow: { id: "u3", tenant: { org: "a" }, roles: ["admin"] },
+	/** An agent acting for the admin: it drafts, and the admin reviews and publishes. */
+	agent: { id: "research-bot", tenant: { org: "a" }, roles: ["admin"], agent: { for: "u1" } },
 };
 
 export const db = new PGlite();

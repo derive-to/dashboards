@@ -137,17 +137,19 @@ Returned to a client by the request handler. Plugins add their own.
 | `DUPLICATE_COMMAND_ID` | A command id was reused with different contents. |
 | `EDIT_REFUSED` | The edit does not apply to the draft; its issue says why. |
 | `FORBIDDEN` | You do not have access to this. |
+| `HEAD_MOVED` | Someone published while you were reviewing. Review the result on top of their version, then publish. |
 | `INTERNAL` | Something went wrong on the server. Its cause is in the host's logs. |
 | `LOCK_NOT_APPLICABLE` | A lock on this dashboard cannot be applied to this tile. |
 | `MODEL_INVALID` | The model is not valid. |
 | `NOT_FOUND` | There is no such endpoint, dashboard or control. |
+| `NOTHING_TO_UNDO` | The draft has no edits left to undo. |
 | `NUMERIC_STORAGE` | A column declared as an exact number holds a value that is not one. |
 | `PLAN_ASSERTION` | The query plan is missing a required tenant, policy or lock filter. |
 | `PLUGIN_REQUIRED` | This dashboard uses a plugin that is not installed on this server. |
 | `QUERY_INVALID` | The query is not valid. |
 | `QUERY_REFERENCE` | The query refers to an entry that does not exist. |
 | `QUERY_TIMEOUT` | The query ran past its deadline. |
-| `REPLAY_REFUSED` | Someone published a version your draft's changes no longer apply to. Discard the draft and redo them. |
+| `REPLAY_REFUSED` | Some of the draft's changes no longer apply to the newer version. Drop them or put their widgets back, then publish. |
 | `RETRYABLE` | The request could not complete. Try again. |
 | `STORE_REQUIRED` | Editing dashboards needs a store: pass `database` to deriveDashboards. |
 | `TENANT_MISSING` | The request has no value for a tenant key. |

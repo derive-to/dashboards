@@ -1,0 +1,53 @@
+import { type Author, type DashAdapter, reduceAll, type Tenant } from "@derive-dashboards/core";
+import { HttpError } from "../http";
+import { keptCommands, stepsIn } from "./commands";
+import {
+	advanceDraft,
+	baseDoc,
+	draftOf,
+	expectRevision,
+	inTransaction,
+	now,
+	openDraft,
+} from "./rows";
+
+/**
+ * Steps the author's draft back by its last edit: the draft is the document it started from
+ * with its commands applied, so it is rebuilt without that edit's commands. They come back,
+ * so a client can apply them again as Redo. The draft's revision moves on, as for any edit.
+ */
+export function undo(
+	db: DashAdapter,
+	a: { tenant: Tenant; id: string; author: Author; expectedRevision: number },
+) {
+	return inTransaction(db, async (tx) => {
+		const { row } = await openDraft(tx, a);
+		expectRevision(row, a.expectedRevision);
+		const base = baseDoc(row);
+		const kept = await keptCommands(tx, row["id"]);
+		if (base === undefined || kept.length === 0)
+			throw new HttpError(409, "NOTHING_TO_UNDO", "The draft has no edits left to undo.");
+		const last = Math.max(...kept.map((k) => k.revision));
+		const remaining = kept.filter((k) => k.revision !== last);
+		// The same commands on the same document applied before, in this order, so they apply again.
+		const outcome = reduceAll(
+			base,
+			remaining.map((k) => k.body),
+		);
+		if (!outcome.ok)
+			throw new HttpError(409, "EDIT_REFUSED", outcome.issue.message, [outcome.issue]);
+		const revision = Number(row["revision"]) + 1;
+		await advanceDraft(tx, row, { spec: outcome.doc, revision, updated_at: now() });
+		await tx.deleteMany({
+			table: "dd_dashboard_draft_command",
+			where: [
+				{ field: "draft_id", value: row["id"] },
+				{ field: "revision", value: last },
+			],
+		});
+		return {
+			draft: draftOf({ ...row, spec: outcome.doc, revision }, stepsIn(remaining)),
+			undone: kept.filter((k) => k.revision === last).map((k) => k.body),
+		};
+	});
+}

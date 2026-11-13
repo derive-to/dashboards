@@ -9,6 +9,11 @@ export type Viewer = {
 	attributes?: Record<string, string | readonly string[]>;
 	timezone?: IanaZone;
 	locale?: string;
+	/**
+	 * Set when the caller is an agent rather than a person: the id of the person it acts for.
+	 * An agent's edits are drafted as the agent, and only that person publishes them.
+	 */
+	agent?: { for: string };
 };
 
 /** `manage` includes `edit`; `edit` includes `view`. */

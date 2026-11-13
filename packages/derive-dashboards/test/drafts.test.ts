@@ -26,6 +26,7 @@ describe("editing a dashboard as a draft", () => {
 			dashboardId: "default:tasks",
 			expectedRevision: 1,
 			requestId: "p1",
+			head: 0,
 		});
 		expect(published.body).toMatchObject({ version: 1 });
 		const after = await ask("/dashboards/get", "member", { dashboardId: "default:tasks" });
@@ -53,6 +54,7 @@ describe("editing a dashboard as a draft", () => {
 					dashboardId: id,
 					expectedRevision: 1,
 					requestId: "p2",
+					head: 1,
 				})
 			).body,
 		).toMatchObject({ version: 2 });
@@ -60,6 +62,7 @@ describe("editing a dashboard as a draft", () => {
 			dashboardId: id,
 			expectedRevision: 1,
 			requestId: "p3",
+			head: 2,
 		});
 		expect(second.body).toMatchObject({ version: 3, replayedOn: 2 });
 		const final = await ask("/dashboards/get", "member", { dashboardId: id });
@@ -81,11 +84,13 @@ describe("editing a dashboard as a draft", () => {
 			dashboardId: id,
 			expectedRevision: 1,
 			requestId: "p4",
+			head: 3,
 		});
 		const refused = await ask("/dashboards/draft/publish", "narrow", {
 			dashboardId: id,
 			expectedRevision: 1,
 			requestId: "p5",
+			head: 4,
 		});
 		expect([refused.status, refused.body.error?.code]).toEqual([409, "REPLAY_REFUSED"]);
 	});
@@ -109,7 +114,7 @@ describe("editing a dashboard as a draft", () => {
 			commands: [add("k2", "z")],
 		});
 		expect(stale.body.error?.code).toBe("DRAFT_CONFLICT");
-		const publish = { dashboardId: id, expectedRevision: 1, requestId: "w1" };
+		const publish = { dashboardId: id, expectedRevision: 1, requestId: "w1", head: 0 };
 		expect((await ask("/dashboards/draft/publish", "admin", publish)).body).toMatchObject({
 			version: 1,
 		});

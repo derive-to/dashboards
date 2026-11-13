@@ -1,38 +1,12 @@
-import {
-	createDashEndpoint,
-	documentLock,
-	type Picks,
-	type Principal,
-	type ValuesResponse,
-} from "@derive-dashboards/core";
+import { createDashEndpoint, documentLock, type ValuesResponse } from "@derive-dashboards/core";
 import { bodies, parseWith } from "../body";
-import { loadDashboard } from "../dashboards";
-import { draftDoc } from "../editing";
 import { executeRecords, type Runtime } from "../execute";
 import { HttpError } from "../http";
 import { nowOf, userOf } from "../request";
+import { docFor, type TileCtx } from "../tile-doc";
 import { type Ctx, runTile, streamTiles, tileExecution } from "../tiles";
 import { viewDashboard } from "./access";
 import { memberValues } from "./values";
-
-type TileCtx = {
-	dashboardId: string;
-	version?: number;
-	picks?: Picks;
-	draft?: true;
-	principal: Principal | null;
-	request: Request;
-};
-
-/** The document tiles run against: the viewer's open draft when asked, else the pinned version. */
-async function docFor(rt: Runtime, a: TileCtx, principal: ReturnType<typeof userOf>) {
-	if (a.draft === true) {
-		const draft = await draftDoc(rt, a.request, principal, a.dashboardId);
-		return { id: a.dashboardId, document: draft.doc };
-	}
-	const ref = { id: a.dashboardId, ...(a.version === undefined ? {} : { version: a.version }) };
-	return loadDashboard(rt.options, a.request, principal, ref);
-}
 
 /** What every tile of one request shares: the dashboard pinned at its version (or the viewer's draft), the picks, one `now`. */
 async function tileContext(rt: Runtime, a: TileCtx): Promise<Ctx> {

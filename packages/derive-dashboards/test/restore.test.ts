@@ -41,6 +41,7 @@ describe("a restore", () => {
 			dashboardId: id,
 			expectedRevision: 1,
 			requestId: "g-p2",
+			head: 1,
 		});
 		// Version 1 has no lock: bringing it back loosens the lock, which needs manage.
 		const looser = await ask("/dashboards/restore", "narrow", {
@@ -59,6 +60,7 @@ describe("a restore", () => {
 			dashboardId: id,
 			expectedRevision: 1,
 			requestId: "g-p3",
+			head: 2,
 		});
 		// Version 2 reads status, which the narrow editor may not: they cannot bring it back.
 		const unreadable = await ask("/dashboards/restore", "narrow", {

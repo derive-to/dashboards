@@ -1,7 +1,7 @@
 import type { Author, DashAdapter, Published, Tenant, VersionEntry } from "@derive-dashboards/core";
 import { HttpError } from "../http";
 import { advanceHead, earlier, insertVersion } from "./publish";
-import { dashboardRow, documentOf, headDoc, inTransaction } from "./rows";
+import { authorIn, dashboardRow, documentOf, headDoc, inTransaction } from "./rows";
 
 const HISTORY = 200;
 
@@ -31,12 +31,14 @@ export async function versions(
 		const basedOn = optional(v["based_on"]);
 		const restoredFrom = optional(v["restored_from"]);
 		const kind = v["author_kind"] === "agent" ? "agent" : "user";
+		const proposedBy = authorIn(v, "proposed_by");
 		return {
 			version: Number(v["n"]),
 			author: { id: String(v["author_id"]), kind },
 			createdAt: String(v["created_at"]),
 			...(basedOn === undefined ? {} : { basedOn }),
 			...(restoredFrom === undefined ? {} : { restoredFrom }),
+			...(proposedBy === undefined ? {} : { proposedBy }),
 		};
 	});
 }

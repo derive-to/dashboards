@@ -1,4 +1,12 @@
-import type { Author, DashAdapter, Doc, Draft, Row, Tenant } from "@derive-dashboards/core";
+import {
+	type Author,
+	type DashAdapter,
+	type Doc,
+	type Draft,
+	diffDocs,
+	type Row,
+	type Tenant,
+} from "@derive-dashboards/core";
 import { loadDocument } from "@derive-dashboards/core/schema";
 import { HttpError } from "../http";
 import { sameTenant, tenantHash } from "./tenant";
@@ -95,14 +103,43 @@ export function draftRow(
 	});
 }
 
-export function draftOf(row: Row): Draft {
+/** The document a draft holds now. */
+export const draftDoc = (row: Row): Doc =>
+	documentOf(row["spec"], `the draft of "${String(row["dashboard_id"])}"`);
+
+/**
+ * The document a draft started from. A draft opened before drafts kept it has none, and
+ * shows no changes and nothing to undo; publishing it works as before.
+ */
+export function baseDoc(row: Row): Doc | undefined {
+	const spec = row["base_spec"];
+	return spec === null || spec === undefined
+		? undefined
+		: documentOf(spec, `the start of the draft of "${String(row["dashboard_id"])}"`);
+}
+
+/** Who a draft row names in a column pair, if anyone. */
+export function authorIn(row: Row, prefix: string): Author | undefined {
+	const id = row[`${prefix}_id`];
+	if (id === null || id === undefined) return undefined;
+	return { id: String(id), kind: row[`${prefix}_kind`] === "agent" ? "agent" : "user" };
+}
+
+/** A draft row as the client reads it; `steps` is how many edits Undo can step back through. */
+export function draftOf(row: Row, steps: number): Draft {
+	const doc = draftDoc(row);
+	const base = baseDoc(row);
+	const proposedBy = authorIn(row, "proposed_by");
 	return {
 		dashboardId: String(row["dashboard_id"]),
 		authorId: String(row["author_id"]),
 		generation: Number(row["generation"]),
 		revision: Number(row["revision"]),
 		baseVersion: Number(row["base_version"]),
-		doc: documentOf(row["spec"], `the draft of "${String(row["dashboard_id"])}"`),
+		doc,
+		changes: base === undefined ? [] : diffDocs(base, doc),
+		steps: base === undefined ? 0 : steps,
+		...(proposedBy === undefined ? {} : { proposedBy }),
 	};
 }
 

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Command } from "../document/types";
+import type { Command, CommandBody } from "../document/types";
 import type { Issue } from "../types/primitives";
 import {
 	controlSchema,
@@ -59,6 +59,15 @@ const command = z.discriminatedUnion("type", [
 	z.strictObject({ commandId, type: z.literal("lock.set"), entry: lockEntrySchema }),
 	z.strictObject({ commandId, type: z.literal("lock.remove"), id: nameSchema }),
 ]) satisfies z.ZodType<Command>;
+
+/** A command's body without its id, as an answer carries one back (an undone edit, a refused one). */
+export const commandBodySchema = z.custom<CommandBody>(
+	(v) =>
+		typeof v === "object" &&
+		v !== null &&
+		!("commandId" in v) &&
+		command.safeParse({ ...v, commandId: "body" }).success,
+);
 
 export type ParsedCommands = { ok: true; commands: Command[] } | { ok: false; issues: Issue[] };
 

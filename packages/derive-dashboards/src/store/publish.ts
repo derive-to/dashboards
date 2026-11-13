@@ -1,18 +1,20 @@
 import {
 	type Author,
-	type CommandBody,
 	type DashAdapter,
 	type Doc,
 	type Published,
 	type Row,
-	reduceAll,
+	replay,
 	type Tenant,
 } from "@derive-dashboards/core";
 import { HttpError } from "../http";
+import { keptCommands } from "./commands";
+import { expectHead } from "./review";
 import {
 	advanceDraft,
+	authorIn,
 	dashboardRow,
-	draftOf,
+	draftDoc,
 	draftRow,
 	expectRevision,
 	headDoc,
@@ -22,38 +24,27 @@ import {
 } from "./rows";
 import { tenantHash } from "./tenant";
 
-/** The draft's commands in the order they were applied. */
-async function commandsOf(tx: DashAdapter, draftId: unknown): Promise<CommandBody[]> {
-	const rows = await tx.findMany({
-		table: "dd_dashboard_draft_command",
-		where: [{ field: "draft_id", value: draftId }],
-		orderBy: [{ field: "seq", direction: "asc" }],
-	});
-	// The bodies were checked by the command schema when they were applied.
-	// oxlint-disable-next-line typescript/no-unsafe-type-assertion
-	return rows.map((r) => r["body"] as CommandBody);
-}
-
 /**
- * The document to publish. When nobody published since the draft started, the draft itself.
- * Otherwise its commands replay on the newer version: they address widgets and controls by
- * id, so most edits apply as they are, and the latest edit of one widget wins. A command that
- * no longer applies (its widget was removed) refuses the publish with its reason.
+ * The document to publish: what the person reviewed. When nobody published since the draft
+ * started, the draft itself; otherwise its commands replayed on the newer version, which the
+ * review showed. A change that no longer applies refuses the publish until it is decided.
  */
-async function publishedDoc(tx: DashAdapter, draft: Row, dashboard: Row) {
-	const current = draftOf(draft);
+async function publishedDoc(tx: DashAdapter, draft: Row, dashboard: Row, expected: number) {
 	const head = await headDoc(tx, dashboard);
-	if (head.version === current.baseVersion || head.doc === undefined)
-		return { doc: current.doc, head: head.version };
-	const outcome = reduceAll(head.doc, await commandsOf(tx, draft["id"]));
-	if (!outcome.ok)
+	expectHead(head.version, expected);
+	if (head.version === Number(draft["base_version"]) || head.doc === undefined)
+		return { doc: draftDoc(draft), head: head.version };
+	const merged = replay(head.doc, await keptCommands(tx, draft["id"]));
+	const refused = merged.outcomes.flatMap((o) => (o.applied ? [] : [o.issue]));
+	const [issue] = refused;
+	if (issue !== undefined)
 		throw new HttpError(
 			409,
 			"REPLAY_REFUSED",
-			`A newer version was published, and ${outcome.issue.message}`,
-			[outcome.issue],
+			`${String(refused.length)} of your changes no longer apply to version ${String(head.version)}: ${issue.message}`,
+			refused,
 		);
-	return { doc: outcome.doc, head: head.version, replayedOn: head.version };
+	return { doc: merged.doc, head: head.version, replayedOn: head.version };
 }
 
 /** The version a retried publish already made, found by its request id. */
@@ -78,6 +69,7 @@ export async function insertVersion(
 		doc: Doc;
 		basedOn: number;
 		restoredFrom?: number;
+		proposedBy?: Author;
 	},
 ) {
 	await tx.create({
@@ -95,6 +87,8 @@ export async function insertVersion(
 			based_on: a.basedOn === 0 ? null : a.basedOn,
 			restored_from: a.restoredFrom ?? null,
 			message: null,
+			proposed_by_id: a.proposedBy?.id ?? null,
+			proposed_by_kind: a.proposedBy?.kind ?? null,
 			created_at: now(),
 		},
 	});
@@ -143,7 +137,14 @@ async function closedQuietly(
  */
 export function publish(
 	db: DashAdapter,
-	a: { tenant: Tenant; id: string; author: Author; expectedRevision: number; requestId: string },
+	a: {
+		tenant: Tenant;
+		id: string;
+		author: Author;
+		expectedRevision: number;
+		requestId: string;
+		head: number;
+	},
 ): Promise<Published> {
 	return inTransaction(db, async (tx) => {
 		if ((await dashboardRow(tx, a.tenant, { id: a.id })) === null)
@@ -160,14 +161,16 @@ export function publish(
 			await advanceDraft(tx, row, { state: "closed", closed_by: a.requestId, updated_at: now() });
 			return { dashboardId: a.id, version: Number(current) };
 		}
-		const { doc, head, replayedOn } = await publishedDoc(tx, row, dashboard);
+		const { doc, head, replayedOn } = await publishedDoc(tx, row, dashboard, a.head);
 		const n = head + 1;
+		const proposedBy = authorIn(row, "proposed_by");
 		await insertVersion(tx, {
 			...a,
 			dashboardId: dashboard["id"],
 			n,
 			doc,
 			basedOn: Number(row["base_version"]),
+			...(proposedBy === undefined ? {} : { proposedBy }),
 		});
 		await advanceHead(tx, dashboard["id"], head, doc);
 		await tx.deleteMany({
