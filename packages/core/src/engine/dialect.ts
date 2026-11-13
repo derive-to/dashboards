@@ -30,6 +30,12 @@ export interface Dialect {
 	foldOnto(text: Fragment, pairs: readonly (readonly [number, number])[]): Fragment;
 	/** Text compared and ordered by code point, whatever the column's collation. */
 	binary(text: Fragment): Fragment;
+	/**
+	 * `test`, as a recheck of a test beside it that an index answers and that holds wherever
+	 * `test` does: written so the planner does not count it as a filter of its own, which would
+	 * multiply the estimate of the rows that pass by its selectivity a second time.
+	 */
+	recheck(test: Fragment): Fragment;
 	/** Text equal by code point, written so an index on `text` can answer it. */
 	equals(text: Fragment, value: Fragment): Fragment;
 	/**
