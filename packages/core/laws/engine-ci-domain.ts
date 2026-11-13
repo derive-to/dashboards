@@ -1,5 +1,5 @@
 import * as fc from "fast-check";
-import type { BoundFilter, WireQuery } from "../src/index";
+import { type BoundFilter, shareOf, type WireQuery } from "../src/index";
 
 /**
  * Text that differs by case in every way Unicode folds (the Kelvin sign, long s, sharp s, final
@@ -116,9 +116,23 @@ const leaf: fc.Arbitrary<BoundFilter> = fc.oneof(
 const filter = fc.oneof(leaf, fc.record({ any: fc.array(leaf, { minLength: 1, maxLength: 2 }) }));
 
 const ADDITIVE = ["task.count", "task.hours", "task.avgHours", "task.perTask"];
+// Measures that merge over groups (so keys without case aggregate in two steps), and then
+// measures that do not (a distinct count and a percentile keep one step and the fold join).
+const MERGING = [...ADDITIVE, "task.score", "task.avgScore", "task.minScore", "task.maxHours"];
 const measures = fc.oneof(
 	fc.subarray(ADDITIVE, { minLength: 1 }),
-	fc.subarray([...ADDITIVE, "task.people", "task.score"], { minLength: 1 }),
+	fc.subarray(MERGING, { minLength: 1, maxLength: 4 }),
+	fc.subarray([...MERGING, "task.people", "task.p50"], { minLength: 1, maxLength: 4 }),
+);
+
+/** A dimension's own limit, ranked by the first measure, either way. */
+const cut = fc.option(
+	fc.record({
+		limit: fc.integer({ min: 1, max: 2 }),
+		other: fc.boolean(),
+		dir: fc.option(fc.constantFrom("asc" as const, "desc" as const), { nil: undefined }),
+	}),
+	{ nil: undefined, freq: 3 },
 );
 
 export const query: fc.Arbitrary<WireQuery> = fc
@@ -129,15 +143,30 @@ export const query: fc.Arbitrary<WireQuery> = fc
 		limit: fc.option(fc.integer({ min: 0, max: 3 }), { nil: undefined }),
 		other: fc.boolean(),
 		total: fc.boolean(),
+		share: fc.boolean(),
+		cuts: fc.tuple(cut, cut),
 		grain: fc.option(fc.constant("day" as const), { nil: undefined }),
 	})
 	.map((r) => ({
 		kind: "aggregate" as const,
 		source: "task",
 		measures: r.measures.map((measure, i) => ({ id: `m${i + 1}` as const, measure })),
-		dimensions: r.dims.map((member, i) => ({ id: `d${i + 1}` as const, member })),
+		dimensions: r.dims.map((member, i) => {
+			const c = r.cuts[i];
+			// Only the first dimension keeps Other, so at most one does.
+			const own =
+				c === undefined
+					? {}
+					: {
+							limit: c.limit,
+							...(c.other && i === 0 ? { other: true } : {}),
+							...(c.dir === undefined ? {} : { rankBy: { by: "m1" as const, dir: c.dir } }),
+						};
+			return { id: `d${i + 1}` as const, member, ...own };
+		}),
 		...(r.filter === undefined ? {} : { filters: r.filter }),
 		...(r.limit === undefined ? {} : { limit: r.limit, other: r.other }),
+		...(r.share ? { calc: [{ id: "c1" as const, formula: shareOf("m1") }] } : {}),
 		total: r.total,
 		...(r.grain === undefined
 			? {}

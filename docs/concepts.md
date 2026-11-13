@@ -327,10 +327,18 @@ database with exactly the oracle's answer:
 A query on a source the viewer can read no row of (its policy binds to "none") returns no
 rows and `unreadable: true`, not zeros, and runs no SQL.
 
-A Postgres `numeric` column can hold NaN, which is not an exact number. Before any level runs,
-the engine counts NaN in the decimal columns the measures read, over the query's filtered
-rows; any refuses the query with `NUMERIC_STORAGE`, wherever the NaN falls. A NaN in a row
-the viewer cannot reach is never seen.
+A Postgres `numeric` column can hold NaN, which is not an exact number. Every statement that
+aggregates the query's filtered rows also counts NaN in the decimal columns the measures read,
+as a window over every group (before any LIMIT), so no statement of its own is needed; any
+refuses the query with `NUMERIC_STORAGE`, wherever the NaN falls. A NaN in a row the viewer
+cannot reach is never seen.
+
+A key that compares without case is folded once per distinct raw value, not once per row:
+when every measure merges over groups (counts, sums, averages, min, max and ratios of them),
+the statement groups by raw value first and folds and merges in an outer step, reading the
+fact once; a distinct count or a percentile joins the folds of the distinct values instead. A
+query that returns its total or reads it (a share), with no grain, reads the total beside the
+groups, as windows over them, in the same statement.
 
 With a limit, groups ordered by a count, sum, min or max (or a dimension) are ranked in the
 database, so only the kept groups leave it. An avg, ratio, percentile or calc ranks from its

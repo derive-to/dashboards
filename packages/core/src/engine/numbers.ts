@@ -1,6 +1,7 @@
+import { decimalColumns } from "../model/storage";
 import type { MeasureDef, Numeric } from "../model/types";
 import { exprLinearTerms } from "../model/validate/expr";
-import type { Cell } from "../query/types";
+import type { Cell, WireQuery } from "../query/types";
 import { cellOf, divide, exactNum } from "../result/number";
 import type { Build, Scope } from "./build";
 import { exprSql } from "./members";
@@ -11,17 +12,101 @@ import { type Fragment, ident, join, keyword, sql } from "./sql";
  * itself, uncast, when the database can rank groups by it in the same order the shape step
  * would (count, sum, min and max); avg, ratio and percentile rank from their operands.
  */
-export type MeasureCols = {
-	sql: readonly Fragment[];
+export type MeasureCols = Finished & {
 	decode: (raw: readonly unknown[]) => Cell;
-	order?: Fragment;
 	/**
 	 * Every column is a whole number (a count, or a sum of minor units) that adds up over
 	 * disjoint sets of rows, a null column being zero: the measure of the rows a set of groups
 	 * leaves out is the column-wise difference. Exact counts and sums, not float sums.
 	 */
 	additive?: boolean;
+	/**
+	 * Set when the columns are a function (`finish`) of aggregates that merge over disjoint
+	 * sets of rows: a count or sum is the sum of the parts' counts or sums, a min the min of
+	 * their mins. Then groups can be aggregated in two steps, and the total of every group read
+	 * beside them. Absent for a distinct count and a percentile.
+	 */
+	parts?: { aggs: readonly Part[]; finish: (aggs: readonly Fragment[]) => Finished };
 };
+
+/** The columns of a measure over some aggregates, and the aggregate the database ranks by. */
+type Finished = { sql: readonly Fragment[]; order?: Fragment };
+
+/** An aggregate over rows, and how its values over disjoint sets of rows merge into one. */
+export type Part = { agg: Fragment; merge: "sum" | "min" | "max" };
+
+/** A measure whose columns are `finish` of `aggs`. */
+function fromParts(
+	aggs: readonly Part[],
+	finish: (aggs: readonly Fragment[]) => Finished,
+	rest: Pick<MeasureCols, "decode" | "additive">,
+): MeasureCols {
+	return { ...rest, ...finish(aggs.map((a) => a.agg)), parts: { aggs, finish } };
+}
+
+/** `merge` of an aggregate's values, as a SQL aggregate (with `over`, a window). */
+export const mergeOf = (part: Part, value: Fragment, over: Fragment = sql``): Fragment =>
+	sql`${keyword(part.merge)}(${value})${over}`;
+
+/**
+ * The same measure over aggregates that are each the merge of `values` (one per part, in
+ * order): the outer step of a two-step aggregate, whose inner step selected the parts.
+ */
+export function merged(m: MeasureCols, values: readonly Fragment[]): MeasureCols {
+	const parts = m.parts;
+	if (parts === undefined) throw new TypeError("A measure without parts cannot be merged.");
+	const aggs = parts.aggs.map((a, i) => ({ ...a, agg: mergeOf(a, values[i] ?? sql`NULL`) }));
+	return fromParts(aggs, parts.finish, { decode: m.decode, additive: m.additive });
+}
+
+/** A measure's columns over every group of a grouped statement, as windows: its total. */
+export function totalOf(m: MeasureCols): readonly Fragment[] {
+	const parts = m.parts;
+	if (parts === undefined) throw new TypeError("A measure without parts has no total of groups.");
+	return parts.finish(parts.aggs.map((a) => mergeOf(a, a.agg, sql` OVER ()`))).sql;
+}
+
+/** A ratio of two measures with parts has the parts of both. */
+export function ratioParts(
+	n: MeasureCols,
+	d: MeasureCols,
+	rest: Pick<MeasureCols, "decode" | "additive">,
+): MeasureCols {
+	const [np, dp] = [n.parts, d.parts];
+	if (np === undefined || dp === undefined) return { ...rest, sql: [...n.sql, ...d.sql] };
+	const width = np.aggs.length;
+	return fromParts(
+		[...np.aggs, ...dp.aggs],
+		(aggs) => ({
+			sql: [...np.finish(aggs.slice(0, width)).sql, ...dp.finish(aggs.slice(width)).sql],
+		}),
+		rest,
+	);
+}
+
+/**
+ * NaN in a decimal column the query's measures read, counted over a group's rows. A level
+ * reads it as a window over every group, so a NaN in any row is refused, whichever group it
+ * falls in and whatever a LIMIT keeps, with no statement of its own.
+ */
+export function nanPart(b: Build, query: WireQuery, alias: string): Part | undefined {
+	const columns = decimalColumns(b.model, query);
+	if (columns.length === 0) return undefined;
+	const any = join(
+		columns.map((c) => b.dialect.notFinite(ident(alias, c))),
+		sql` OR `,
+	);
+	return { agg: sql`count(*) FILTER (WHERE ${any})`, merge: "sum" };
+}
+
+/** A count of rows: the sum of the parts' counts. */
+export function countCols(b: Build, agg: Fragment): MeasureCols {
+	return fromParts(
+		[{ agg, merge: "sum" }],
+		([n = agg]) => ({ order: n, sql: [b.dialect.cast(n, "text")] }),
+		{ additive: true, decode: ([raw]) => ({ t: "int", v: text(raw) ?? "0" }) },
+	);
+}
 
 /** Each column of `whole` less the same column of every part: the rows the parts leave out. */
 export function columnsLess(
@@ -71,62 +156,70 @@ export function exactCols(
 	where: Fragment,
 ): MeasureCols {
 	const { scale } = def.numeric;
-	const asText = (agg: Fragment) => b.dialect.cast(sql`${agg}${where}`, "text");
+	const asText = (agg: Fragment) => b.dialect.cast(agg, "text");
 	const minor = (raw: unknown) => {
 		const t = text(raw);
 		return t === null ? null : BigInt(t);
 	};
+	const value = rowExact(b, scope, def);
 	if (def.kind === "min" || def.kind === "max") {
-		const value = rowExact(b, scope, def);
-		const agg = sql`${keyword(def.kind)}(${value})${where}`;
-		return {
-			order: agg,
-			sql: [b.dialect.cast(agg, "text")],
+		const part: Part = { agg: sql`${keyword(def.kind)}(${value})${where}`, merge: def.kind };
+		return fromParts([part], ([agg = part.agg]) => ({ order: agg, sql: [asText(agg)] }), {
 			decode: ([raw]) => {
 				const n = minor(raw);
 				return n === null ? null : cellOf(exactNum(n, scale), false);
 			},
-		};
+		});
 	}
-	const value = rowExact(b, scope, def);
 	// The count of values says whether there are any: the sum of none is no value, also when
 	// the sum and the count are differences (Other as the total less the kept groups).
-	const cols = [asText(sql`sum(${value})`), asText(sql`count(${value})`)];
+	const parts: Part[] = [
+		{ agg: sql`sum(${value})${where}`, merge: "sum" },
+		{ agg: sql`count(${value})${where}`, merge: "sum" },
+	];
 	const sumOf = (s: unknown, c: unknown) => ((minor(c) ?? 0n) === 0n ? null : minor(s));
-	if (def.kind !== "avg") {
-		return {
-			order: sql`sum(${value})${where}`,
-			sql: cols,
+	const average = def.kind === "avg";
+	return fromParts(
+		parts,
+		([s = sql`NULL`, c = sql`NULL`]) => ({
+			sql: [asText(s), asText(c)],
+			...(average ? {} : { order: s }),
+		}),
+		{
 			additive: true,
 			decode: ([s, c]) => {
 				const n = sumOf(s, c);
-				return n === null ? null : cellOf(exactNum(n, scale), false);
+				if (n === null) return null;
+				if (!average) return cellOf(exactNum(n, scale), false);
+				return cellOf(divide(exactNum(n, scale), exactNum(minor(c) ?? 0n, 0)), true);
 			},
-		};
-	}
-	return {
-		sql: cols,
-		additive: true,
-		decode: ([s, c]) => {
-			const n = sumOf(s, c);
-			const count = minor(c) ?? 0n;
-			return n === null ? null : cellOf(divide(exactNum(n, scale), exactNum(count, 0)), true);
 		},
-	};
+	);
 }
 
+/**
+ * A float measure. An average is the sum of values over their count, as Postgres's avg
+ * computes it, in two parts that merge; a percentile has no parts.
+ */
 export function floatCols(b: Build, scope: Scope, def: OfMeasure, where: Fragment): MeasureCols {
 	const ctx = { b, alias: scope.alias, source: scope.source };
 	const value = b.dialect.cast(
 		typeof def.of === "string" ? ident(scope.alias, def.of) : exprSql(ctx, def.of),
 		"float",
 	);
-	const agg =
-		def.kind === "percentile"
-			? b.dialect.percentile(value, def.p)
-			: sql`${keyword(def.kind)}(${value})`;
-	const cols = { sql: [sql`${agg}${where}`], decode: ([raw]: readonly unknown[]) => float(raw) };
-	return def.kind === "percentile" || def.kind === "avg"
-		? cols
-		: { ...cols, order: sql`${agg}${where}` };
+	const decode = ([raw]: readonly unknown[]) => float(raw);
+	if (def.kind === "percentile")
+		return { sql: [sql`${b.dialect.percentile(value, def.p)}${where}`], decode };
+	if (def.kind === "avg") {
+		const parts: Part[] = [
+			{ agg: sql`sum(${value})${where}`, merge: "sum" },
+			{ agg: sql`count(${value})${where}`, merge: "sum" },
+		];
+		const over = ([s = sql`NULL`, c = sql`NULL`]: readonly Fragment[]) => ({
+			sql: [sql`${b.dialect.cast(s, "float")} / ${b.dialect.cast(sql`nullif(${c}, 0)`, "float")}`],
+		});
+		return fromParts(parts, over, { decode });
+	}
+	const part: Part = { agg: sql`${keyword(def.kind)}(${value})${where}`, merge: def.kind };
+	return fromParts([part], ([agg = part.agg]) => ({ order: agg, sql: [agg] }), { decode });
 }

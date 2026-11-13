@@ -6,7 +6,7 @@ import type { WireQuery } from "../query/types";
 import { cellOf, divide, numOf } from "../result/number";
 import type { Build, Scope } from "./build";
 import { filterSql } from "./filter";
-import { exactCols, floatCols, type MeasureCols, text } from "./numbers";
+import { countCols, exactCols, floatCols, type MeasureCols, ratioParts, text } from "./numbers";
 import { type Fragment, ident, join, sql } from "./sql";
 
 export type { MeasureCols };
@@ -46,9 +46,8 @@ export function measureCols(
 			return measureCols(b, scope, found, line);
 		};
 		const [n, d] = [operand(def.numerator), operand(def.denominator)];
-		return {
+		return ratioParts(n, d, {
 			additive: n.additive === true && d.additive === true,
-			sql: [...n.sql, ...d.sql],
 			decode: (raw) => {
 				const [x, y] = [
 					numOf(n.decode(raw.slice(0, n.sql.length))),
@@ -56,17 +55,17 @@ export function measureCols(
 				];
 				return x === null || y === null ? null : cellOf(divide(x, y), true);
 			},
-		};
+		});
 	}
 	const where = filterClause(b, scope, [def.where, line]);
 	if (def.kind === "count") {
-		const what =
-			def.distinct === undefined ? sql`*` : sql`DISTINCT ${ident(scope.alias, def.distinct)}`;
+		if (def.distinct === undefined) return countCols(b, sql`count(*)${where}`);
+		// A distinct count of the rows left out is not the difference of distinct counts, nor
+		// is a distinct count of rows the sum of its parts'.
+		const agg = sql`count(DISTINCT ${ident(scope.alias, def.distinct)})${where}`;
 		return {
-			// A distinct count of the rows left out is not the difference of distinct counts.
-			additive: def.distinct === undefined,
-			order: sql`count(${what})${where}`,
-			sql: [b.dialect.cast(sql`count(${what})${where}`, "text")],
+			order: agg,
+			sql: [b.dialect.cast(agg, "text")],
 			decode: ([raw]) => ({ t: "int", v: text(raw) ?? "0" }),
 		};
 	}

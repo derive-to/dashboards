@@ -1,37 +1,52 @@
 import type { Cell } from "../query/types";
 import { readsTotal } from "../result/calc";
 import { otherOf, restriction } from "./other";
-import { type Ranked, ranked } from "./rank";
+import { type Groups, type Ranked, ranked, readGroups } from "./rank";
 import { levelRows, type Pass } from "./read";
 import { bucketRefs, type Refs, refsOf, totalRefs } from "./refs";
 import { type Decoded, fill, perBucketRows, sortSplit, withCalcs } from "./shape";
-import { checkStorage } from "./storage";
 import type { Answer } from "./types";
 
 export type { Pass };
 
-/**
- * The per-bucket totals, read when the query returns them or a formula reads them: from the
- * uncut query's rows when the dimensions have cuts.
- */
-async function totalsOf(
-	pass: Pass,
-): Promise<{ refs: Refs; own?: Decoded } & Pick<Answer, "totals">> {
+type Totals = { refs: Refs; own?: Decoded } & Pick<Answer, "totals">;
+
+/** The refs and, when the query returns them, the totals, from the per-bucket total rows. */
+async function totalsFrom(pass: Pass, rows: readonly Decoded[]): Promise<Totals> {
 	const { query } = pass;
 	const whole = pass.whole ?? pass;
-	const wanted = query.total === true;
-	const rows =
-		wanted || readsTotal(query)
-			? await levelRows(whole, { bucket: true, keys: false, nonEmpty: true })
-			: [];
 	const refs = await refsOf(whole, rows);
 	// This query's own total, when the rows read are it: one row, without a grain.
 	const [first] = rows;
 	const own = pass.whole === undefined && query.time?.grain === undefined ? first : undefined;
 	const mine = own === undefined ? {} : { own };
-	if (!wanted) return { refs, ...mine };
+	if (query.total !== true) return { refs, ...mine };
 	return { refs, ...mine, totals: perBucketRows(query, rows, (b) => bucketRefs(refs, b, true)) };
 }
+
+/**
+ * The per-bucket totals, read when the query returns them or a formula reads them: from the
+ * uncut query's rows when the dimensions have cuts.
+ */
+async function totalsOf(pass: Pass): Promise<Totals> {
+	const whole = pass.whole ?? pass;
+	const rows =
+		pass.query.total === true || readsTotal(pass.query)
+			? await levelRows(whole, { bucket: true, keys: false, nonEmpty: true })
+			: [];
+	return totalsFrom(pass, rows);
+}
+
+/**
+ * Whether the total is read beside the groups, as windows over them: a grouped query without a
+ * grain or cuts whose measures all merge over groups (no distinct count or percentile), and
+ * which returns its total or has a formula that reads it. One statement then reads both.
+ */
+const totalsInGroups = (pass: Pass): boolean =>
+	pass.whole === undefined &&
+	pass.query.time?.grain === undefined &&
+	pass.p.measures.every((m) => m.parts !== undefined) &&
+	(pass.query.total === true || readsTotal(pass.query));
 
 async function timeRows(pass: Pass, r: Ranked, refs: Refs): Promise<Cell[][]> {
 	const { query } = pass;
@@ -51,34 +66,46 @@ async function timeRows(pass: Pass, r: Ranked, refs: Refs): Promise<Cell[][]> {
 
 const NOT_RANKED: Ranked = { kept: [], dropped: false, truncated: false, relabel: () => [] };
 
-/** Every level of one query, each computed by the database: totals, the rows, then Other. */
+/**
+ * Every level of one query, each computed by the database: totals, the rows, then Other. A
+ * decimal column holding NaN in any row is refused by the first level that reads every row.
+ */
 export async function answer(pass: Pass): Promise<Answer> {
 	const { query } = pass;
-	await checkStorage(pass);
-	const { refs, own, ...totals } = await totalsOf(pass);
 	const grouped = (query.dimensions ?? []).length > 0;
-	if (query.time?.grain === undefined && !grouped) {
-		const [only] = await levelRows(pass, { bucket: false, keys: false });
-		const cells = only?.cells ?? [];
-		const previous = refs.previousWhole === undefined ? {} : { previous: refs.previousWhole };
-		// The total is the uncut query's when there is one: Other of a dimension's own limit.
-		const total = refs.whole ?? cells;
-		return {
-			rows: [withCalcs(query, cells, { total, bucket: total, ...previous })],
-			...totals,
-		};
+	if (grouped && totalsInGroups(pass)) {
+		const read = await readGroups(pass, true);
+		const { refs, own, ...totals } = await totalsFrom(
+			pass,
+			read.total === undefined ? [] : [read.total],
+		);
+		return { ...(await groupedRows(pass, read, refs, own)), ...totals };
 	}
-	return { ...(await groupedRows(pass, grouped, refs, own)), ...totals };
+	const { refs, own, ...totals } = await totalsOf(pass);
+	if (query.time?.grain === undefined && !grouped)
+		return { rows: [await onlyRow(pass, refs)], ...totals };
+	const read = grouped ? await readGroups(pass, false) : undefined;
+	return { ...(await groupedRows(pass, read, refs, own)), ...totals };
+}
+
+/** The one row of a query with no dimension and no grain. */
+async function onlyRow(pass: Pass, refs: Refs): Promise<Cell[]> {
+	const [only] = await levelRows(pass, { bucket: false, keys: false });
+	const cells = only?.cells ?? [];
+	const previous = refs.previousWhole === undefined ? {} : { previous: refs.previousWhole };
+	// The total is the uncut query's when there is one: Other of a dimension's own limit.
+	const total = refs.whole ?? cells;
+	return withCalcs(pass.query, cells, { total, bucket: total, ...previous });
 }
 
 /** The rows of a grouped or time-split query, and Other; cut at the row cap. */
 async function groupedRows(
 	pass: Pass,
-	grouped: boolean,
+	read: Groups | undefined,
 	refs: Refs,
 	own: Decoded | undefined,
 ): Promise<Answer> {
-	const r = grouped ? await ranked(pass, refs) : NOT_RANKED;
+	const r = read === undefined ? NOT_RANKED : await ranked(pass, refs, read);
 	const other = await otherOf(pass, r, refs, own);
 	const rows = pass.query.time?.grain === undefined ? keptRows(r) : await timeRows(pass, r, refs);
 	const cap = pass.input.maxRows ?? Infinity;

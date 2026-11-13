@@ -5,8 +5,8 @@ import type { Build } from "./build";
 import { check, spanOf } from "./checks";
 import type { Dialect } from "./dialect";
 import { relationBody } from "./filter";
+import { prepare } from "./prepare";
 import type { Pass } from "./read";
-import { prepare } from "./statement";
 import type { EngineInput } from "./types";
 
 export type Base = Omit<Pass, "query" | "span" | "p">;
