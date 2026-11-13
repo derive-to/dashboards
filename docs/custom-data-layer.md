@@ -31,7 +31,7 @@ export const dashboards = deriveDashboards({
 
 | Field | What it says |
 | --- | --- |
-| `source` | The model's source name and its table. |
+| `source` | The model's source name, and its `table` (with `schema`) or, for a source of its own SQL, its `sql`. A layer of its own may read by name. |
 | `calendar` | The request's zone, week start and fiscal year. A `date` column's day starts at midnight in its zone; date parts and buckets are read in it. |
 | `where` | Which rows to read. **Every constraint is already in it, bound to values**: the tenant, the row policy for this viewer, every lock and required filter, the source's own `where`, the query's filters and its time range. |
 | `dimensions` | What to group by: each a member of the model and how to read it (its column, a case-insensitive string, a bucket, an expression, or a value read through a join). |
