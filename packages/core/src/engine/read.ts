@@ -3,7 +3,7 @@ import type { Span } from "../time/range";
 import type { ReadSession } from "../types/source";
 import { assertPlan, type PlanContext } from "./assert";
 import { type Build, withClause } from "./build";
-import { type Decoded, decodeRow } from "./shape";
+import { type Decoded, decodeRow, type Layout } from "./shape";
 import { type Fragment, sql } from "./sql";
 import { type Level, levelSql, type Prepared } from "./statement";
 import type { EngineInput } from "./types";
@@ -30,6 +30,10 @@ export async function read(pass: Pass, body: Fragment): Promise<readonly (readon
 	return (await pass.session.run(b.dialect.compile(sql`${withClause(b)}${body}`))).rows;
 }
 
+/** How a level's measure columns become cells. */
+export const measureLayout = (p: Prepared): Layout["measures"] =>
+	p.measures.map((m) => ({ width: m.sql.length, decode: m.decode }));
+
 /** One level's rows, decoded. */
 export async function levelRows(pass: Pass, level: Level): Promise<Decoded[]> {
 	const { p } = pass;
@@ -39,7 +43,7 @@ export async function levelRows(pass: Pass, level: Level): Promise<Decoded[]> {
 		bucket: level.bucket && p.bucket !== undefined,
 		keys: level.keys ? p.keys.length : 0,
 		labelled: level.keys ? p.keys.map((k) => k.label !== undefined) : [],
-		measures: p.measures.map((m) => ({ width: m.sql.length, decode: m.decode })),
+		measures: measureLayout(p),
 	};
 	return rows.map((raw) => decodeRow(layout, raw));
 }

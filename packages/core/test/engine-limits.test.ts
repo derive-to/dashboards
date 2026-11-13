@@ -106,6 +106,19 @@ describe("ranking in the database", () => {
 		expect(returned[0]).toBe(4);
 	});
 
+	it("takes Other of measures that add up from the total, with no statement for the rest", async () => {
+		const { session: s, returned } = counting();
+		const answer = await run(
+			byTeam("task.hours", { limit: 3, other: true, total: true }),
+			undefined,
+			s,
+		);
+		expect(answer.other).toEqual([[{ t: "int", v: "140" }]]);
+		expect(answer.totals).toEqual([[{ t: "int", v: "385" }]]);
+		// The total, then the top groups; Other is their difference.
+		expect(returned).toEqual([1, 4]);
+	});
+
 	it("ranks by an average in the shape step, from every group", async () => {
 		const { session: s, returned } = counting();
 		const answer = await run(byTeam("task.avgHours", { limit: 2 }), undefined, s);

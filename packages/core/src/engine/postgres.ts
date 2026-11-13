@@ -96,7 +96,15 @@ export const postgres: Dialect = {
 	compile: compilePostgres,
 	cast: (value, type) => sql`CAST(${value} AS ${keyword(TYPES[type])})`,
 	fold: (text) => sql`${keyword(FOLD_FUNCTION)}(${text})`,
+	foldOnto: (text, pairs) => {
+		const side = (i: 0 | 1) => pairs.map((pair) => String.fromCodePoint(pair[i])).join("");
+		return sql`translate((${text}) COLLATE "C", ${side(0)}, ${side(1)})`;
+	},
 	binary: (text) => sql`(${text}) COLLATE "C"`,
+	// The plain test is the one an index on the column answers. Under a deterministic collation
+	// it is code-point equality already; under a nondeterministic one it holds for more values,
+	// and the second test, by code point, keeps exactly the equal ones.
+	equals: (text, value) => sql`(${text} = ${value} AND (${text}) COLLATE "C" = ${value})`,
 	contains: (text, part) => sql`strpos(${text}, ${part}) > 0`,
 	startsWith: (text, part) => sql`starts_with(${text}, ${part})`,
 	textMicros: (text) =>

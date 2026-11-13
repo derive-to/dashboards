@@ -18,8 +18,12 @@ export interface Dialect {
 	cast(value: Fragment, type: SqlType): Fragment;
 	/** Unicode simple case folding, from core's table. */
 	fold(text: Fragment): Fragment;
+	/** Folds only these code points (from `foldingOnto`), as text compared by code point. */
+	foldOnto(text: Fragment, pairs: readonly (readonly [number, number])[]): Fragment;
 	/** Text compared and ordered by code point, whatever the column's collation. */
 	binary(text: Fragment): Fragment;
+	/** Text equal by code point, written so an index on `text` can answer it. */
+	equals(text: Fragment, value: Fragment): Fragment;
 	/** Literal substring and prefix tests: no wildcard in `part` has meaning. */
 	contains(text: Fragment, part: Fragment): Fragment;
 	startsWith(text: Fragment, part: Fragment): Fragment;

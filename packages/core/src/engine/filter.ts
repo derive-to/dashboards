@@ -78,7 +78,10 @@ type Row = { source: SourceName; alias: string };
 function termSql(b: Build, row: Row, term: AccessTerm): Fragment {
 	switch (term.kind) {
 		case "tenant":
-			return sql`${b.dialect.cast(ident(row.alias, term.column), "text")} = ${term.value}`;
+			return b.dialect.equals(
+				b.dialect.cast(ident(row.alias, term.column), "text"),
+				sql`${term.value}`,
+			);
 		case "tenant_via":
 		case "policy_via":
 			return viaSql(b, row.alias, term.via);

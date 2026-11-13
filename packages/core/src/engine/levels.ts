@@ -1,10 +1,10 @@
 import type { Cell } from "../query/types";
 import { readsTotal } from "../result/calc";
+import { otherOf, restriction } from "./other";
 import { type Ranked, ranked } from "./rank";
 import { levelRows, type Pass } from "./read";
 import { bucketRefs, type Refs, refsOf, totalRefs } from "./refs";
-import { fill, perBucketRows, sortSplit, withCalcs } from "./shape";
-import type { Level } from "./statement";
+import { type Decoded, fill, perBucketRows, sortSplit, withCalcs } from "./shape";
 import { checkStorage } from "./storage";
 import type { Answer } from "./types";
 
@@ -14,7 +14,9 @@ export type { Pass };
  * The per-bucket totals, read when the query returns them or a formula reads them: from the
  * uncut query's rows when the dimensions have cuts.
  */
-async function totalsOf(pass: Pass): Promise<{ refs: Refs } & Pick<Answer, "totals">> {
+async function totalsOf(
+	pass: Pass,
+): Promise<{ refs: Refs; own?: Decoded } & Pick<Answer, "totals">> {
 	const { query } = pass;
 	const whole = pass.whole ?? pass;
 	const wanted = query.total === true;
@@ -23,14 +25,12 @@ async function totalsOf(pass: Pass): Promise<{ refs: Refs } & Pick<Answer, "tota
 			? await levelRows(whole, { bucket: true, keys: false, nonEmpty: true })
 			: [];
 	const refs = await refsOf(whole, rows);
-	if (!wanted) return { refs };
-	return { refs, totals: perBucketRows(query, rows, (b) => bucketRefs(refs, b, true)) };
-}
-
-function restriction(pass: Pass, r: Ranked, negate: boolean): Pick<Level, "restrict"> {
-	const limited =
-		(pass.query.limit !== undefined || r.truncated) && (pass.query.dimensions ?? []).length > 0;
-	return limited ? { restrict: { keys: r.kept.map((g) => g.key), negate } } : {};
+	// This query's own total, when the rows read are it: one row, without a grain.
+	const [first] = rows;
+	const own = pass.whole === undefined && query.time?.grain === undefined ? first : undefined;
+	const mine = own === undefined ? {} : { own };
+	if (!wanted) return { refs, ...mine };
+	return { refs, ...mine, totals: perBucketRows(query, rows, (b) => bucketRefs(refs, b, true)) };
 }
 
 async function timeRows(pass: Pass, r: Ranked, refs: Refs): Promise<Cell[][]> {
@@ -55,7 +55,7 @@ const NOT_RANKED: Ranked = { kept: [], dropped: false, truncated: false, relabel
 export async function answer(pass: Pass): Promise<Answer> {
 	const { query } = pass;
 	await checkStorage(pass);
-	const { refs, ...totals } = await totalsOf(pass);
+	const { refs, own, ...totals } = await totalsOf(pass);
 	const grouped = (query.dimensions ?? []).length > 0;
 	if (query.time?.grain === undefined && !grouped) {
 		const [only] = await levelRows(pass, { bucket: false, keys: false });
@@ -68,24 +68,22 @@ export async function answer(pass: Pass): Promise<Answer> {
 			...totals,
 		};
 	}
-	return { ...(await groupedRows(pass, grouped, refs)), ...totals };
+	return { ...(await groupedRows(pass, grouped, refs, own)), ...totals };
 }
 
 /** The rows of a grouped or time-split query, and Other; cut at the row cap. */
-async function groupedRows(pass: Pass, grouped: boolean, refs: Refs): Promise<Answer> {
+async function groupedRows(
+	pass: Pass,
+	grouped: boolean,
+	refs: Refs,
+	own: Decoded | undefined,
+): Promise<Answer> {
 	const r = grouped ? await ranked(pass, refs) : NOT_RANKED;
-	const other = await otherOf(pass, r, refs);
+	const other = await otherOf(pass, r, refs, own);
 	const rows = pass.query.time?.grain === undefined ? keptRows(r) : await timeRows(pass, r, refs);
 	const cap = pass.input.maxRows ?? Infinity;
 	const truncated = r.truncated || rows.length > cap;
 	return { rows: rows.slice(0, cap), ...other, ...(truncated ? { truncated } : {}) };
-}
-
-async function otherOf(pass: Pass, r: Ranked, refs: Refs): Promise<Pick<Answer, "other">> {
-	if (pass.query.other !== true || !r.dropped) return {};
-	const level = { bucket: true, keys: false, ...restriction(pass, r, true) };
-	const rows = await levelRows(pass, level);
-	return { other: perBucketRows(pass.query, rows, (b) => bucketRefs(refs, b, false)) };
 }
 
 const keptRows = (r: Ranked): Cell[][] => r.kept.map((g) => [...r.relabel(g.key), ...g.value]);

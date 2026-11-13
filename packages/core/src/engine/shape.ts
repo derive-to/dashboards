@@ -27,7 +27,14 @@ export type Layout = {
 	measures: readonly { width: number; decode: (raw: readonly unknown[]) => Cell }[];
 };
 
-export type Decoded = { bucket: Primitive; key: Key; shown: Primitive[]; cells: Cell[] };
+/** A row of a level: its bucket, key and labels, its measure cells, and the columns they came from. */
+export type Decoded = {
+	bucket: Primitive;
+	key: Key;
+	shown: Primitive[];
+	cells: Cell[];
+	raw: readonly unknown[];
+};
 
 function bucketLabel(raw: unknown, grain: Grain | undefined): Primitive {
 	const value = primitive(raw);
@@ -46,8 +53,18 @@ export function decodeRow(layout: Layout, raw: readonly unknown[]): Decoded {
 	const key = next(layout.keys).map((v) => primitive(v));
 	const labels = next(layout.labelled.filter(Boolean).length).map((v) => primitive(v));
 	const shown = key.map((k, i) => (layout.labelled[i] === true ? (labels.shift() ?? null) : k));
-	const cells = layout.measures.map((m) => m.decode(next(m.width)));
-	return { bucket, key, shown, cells };
+	return { bucket, key, shown, cells: decodeCells(layout.measures, rest), raw: rest };
+}
+
+/** The measure cells of a row's measure columns. */
+export function decodeCells(measures: Layout["measures"], raw: readonly unknown[]): Cell[] {
+	return measures.reduce<{ at: number; cells: Cell[] }>(
+		(done, m) => ({
+			at: done.at + m.width,
+			cells: [...done.cells, m.decode(raw.slice(done.at, done.at + m.width))],
+		}),
+		{ at: 0, cells: [] },
+	).cells;
 }
 
 /** Measures, then calcs from them, in the query's column order. */
@@ -56,7 +73,7 @@ export function withCalcs(query: WireQuery, cells: readonly Cell[], refs: CalcRe
 }
 
 /** Groups ranked by the query's order, ties by key: the oracle's rule, from its one owner. */
-export function rank(query: WireQuery, groups: readonly Group<Cell[]>[]): Group<Cell[]>[] {
+export function rank<G extends Group<Cell[]>>(query: WireQuery, groups: readonly G[]): G[] {
 	const byOrder = comparator(query, 0);
 	return groups.toSorted((a, b) => byOrder(a, b) || compareKeys(a.key, b.key));
 }

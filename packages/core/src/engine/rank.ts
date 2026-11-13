@@ -6,9 +6,12 @@ import { previousByKey, type Refs, totalRefs } from "./refs";
 import { labelling, rank, withCalcs } from "./shape";
 import { type Fragment, keyword, sql } from "./sql";
 
+/** A kept group, with the measure columns it was read with. */
+export type Kept = Group<Cell[]> & { raw: readonly unknown[] };
+
 /** The groups a query keeps, whether any were left out for Other, and whether the cap cut it. */
 export type Ranked = {
-	kept: Group<Cell[]>[];
+	kept: Kept[];
 	dropped: boolean;
 	truncated: boolean;
 	relabel: (key: Key) => Cell[];
@@ -94,7 +97,7 @@ export async function ranked(pass: Pass, refs: Refs): Promise<Ranked> {
 	};
 	const all = rank(
 		query,
-		groups.map((g) => ({ key: g.key, value: values(g) })),
+		groups.map((g) => ({ key: g.key, value: values(g), raw: g.raw })),
 	);
 	const kept = all.slice(0, want);
 	return { kept, dropped: !truncated && all.length > kept.length, truncated, relabel };

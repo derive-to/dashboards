@@ -28,3 +28,14 @@ export function fold(text: string): string {
 export function foldingPairs(): readonly (readonly [number, number])[] {
 	return [...FOLDING.entries()];
 }
+
+/**
+ * The pairs of the table that fold onto a code point of `targets`, which is folded text. A
+ * test that compares position by position against text made of `targets` (equals, contains,
+ * starts with) answers the same on text folded by these pairs alone as on text folded whole,
+ * so a database folds a column with a table a few pairs long, built from the literal side.
+ */
+export function foldingOnto(targets: string): readonly (readonly [number, number])[] {
+	const wanted = new Set(Array.from(targets, (char) => char.codePointAt(0) ?? 0));
+	return [...FOLDING.entries()].filter(([, to]) => wanted.has(to));
+}

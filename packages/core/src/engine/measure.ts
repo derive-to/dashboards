@@ -47,6 +47,7 @@ export function measureCols(
 		};
 		const [n, d] = [operand(def.numerator), operand(def.denominator)];
 		return {
+			additive: n.additive === true && d.additive === true,
 			sql: [...n.sql, ...d.sql],
 			decode: (raw) => {
 				const [x, y] = [
@@ -62,6 +63,8 @@ export function measureCols(
 		const what =
 			def.distinct === undefined ? sql`*` : sql`DISTINCT ${ident(scope.alias, def.distinct)}`;
 		return {
+			// A distinct count of the rows left out is not the difference of distinct counts.
+			additive: def.distinct === undefined,
 			order: sql`count(${what})${where}`,
 			sql: [b.dialect.cast(sql`count(${what})${where}`, "text")],
 			decode: ([raw]) => ({ t: "int", v: text(raw) ?? "0" }),

@@ -15,7 +15,22 @@ export type MeasureCols = {
 	sql: readonly Fragment[];
 	decode: (raw: readonly unknown[]) => Cell;
 	order?: Fragment;
+	/**
+	 * Every column is a whole number (a count, or a sum of minor units) that adds up over
+	 * disjoint sets of rows, a null column being zero: the measure of the rows a set of groups
+	 * leaves out is the column-wise difference. Exact counts and sums, not float sums.
+	 */
+	additive?: boolean;
 };
+
+/** Each column of `whole` less the same column of every part: the rows the parts leave out. */
+export function columnsLess(
+	whole: readonly unknown[],
+	parts: readonly (readonly unknown[])[],
+): string[] {
+	const int = (raw: unknown) => BigInt(text(raw) ?? "0");
+	return whole.map((w, i) => parts.reduce((rest, part) => rest - int(part[i]), int(w)).toString());
+}
 
 type Exact = Exclude<Numeric, "float">;
 
@@ -74,21 +89,27 @@ export function exactCols(
 		};
 	}
 	const value = rowExact(b, scope, def);
-	const sum = asText(sql`sum(${value})`);
+	// The count of values says whether there are any: the sum of none is no value, also when
+	// the sum and the count are differences (Other as the total less the kept groups).
+	const cols = [asText(sql`sum(${value})`), asText(sql`count(${value})`)];
+	const sumOf = (s: unknown, c: unknown) => ((minor(c) ?? 0n) === 0n ? null : minor(s));
 	if (def.kind !== "avg") {
 		return {
 			order: sql`sum(${value})${where}`,
-			sql: [sum],
-			decode: ([raw]) => {
-				const n = minor(raw);
+			sql: cols,
+			additive: true,
+			decode: ([s, c]) => {
+				const n = sumOf(s, c);
 				return n === null ? null : cellOf(exactNum(n, scale), false);
 			},
 		};
 	}
 	return {
-		sql: [sum, asText(sql`count(${value})`)],
+		sql: cols,
+		additive: true,
 		decode: ([s, c]) => {
-			const [n, count] = [minor(s), minor(c) ?? 0n];
+			const n = sumOf(s, c);
+			const count = minor(c) ?? 0n;
 			return n === null ? null : cellOf(divide(exactNum(n, scale), exactNum(count, 0)), true);
 		},
 	};

@@ -5,17 +5,19 @@ import { type Build, filterMembers, relation, type Scope, scopeFrom } from "./bu
 import { filterSql, guardSql } from "./filter";
 import type { ValueType } from "./leaf";
 import { bound, type MeasureCols, measureCols, measureFilters, queryMeasures } from "./measure";
-import { memberSql } from "./members";
+import { type MemberSql, memberSql } from "./members";
 import { type Fragment, ident, join, keyword, sql } from "./sql";
 import { bucketSql, queryTime, rangeSql } from "./time";
 
-type KeyCol = { sql: Fragment; type: ValueType; label?: Fragment };
+type KeyCol = { sql: Fragment; type: ValueType; label?: Fragment; join?: Fragment };
 
 /** What every level of one query shares: the fact scope, its WHERE, group keys and measures. */
 export type Prepared = {
 	/** The fact under its alias, with the joins the query's members need. */
 	scope: Scope;
 	from: Fragment;
+	/** `from` and what the keys read: the fold of each value of a key that compares without case. */
+	keyed: Fragment;
 	where: Fragment;
 	keys: readonly KeyCol[];
 	bucket?: Fragment;
@@ -36,6 +38,29 @@ export type Level = {
 
 const and = (parts: readonly Fragment[]) =>
 	parts.length === 0 ? sql`TRUE` : join(parts, sql` AND `);
+
+type Rows = { from: Fragment; where: Fragment };
+
+/**
+ * A key that compares without case is folded once per distinct value of the query's rows, not
+ * once per row: the rows join those values and their folds. The values are grouped, so Postgres
+ * cannot pull the fold up to every joined row, and fenced by OFFSET 0, so it cannot push a test
+ * on the fold down below the grouping either.
+ */
+function keyCol(b: Build, m: MemberSql, rows: Rows, i: number): KeyCol {
+	if (m.type !== "string") return { sql: m.sql, type: m.type };
+	// Keys compare and order by code point, as the shape step does.
+	const raw = b.dialect.binary(m.sql);
+	if (m.collation !== "ci") return { sql: raw, type: m.type };
+	const alias = `fold_k${i}`;
+	const values = sql`SELECT ${raw} AS raw, ${b.dialect.fold(raw)} AS folded FROM ${rows.from} WHERE ${rows.where} GROUP BY 1 OFFSET 0`;
+	return {
+		sql: b.dialect.binary(ident(alias, "folded")),
+		type: "string",
+		label: sql`min(${raw})`,
+		join: sql`LEFT JOIN (${values}) AS ${ident(alias)} ON ${ident(alias, "raw")} = ${raw}`,
+	};
+}
 
 export function prepare(b: Build, query: WireQuery, span: Span | undefined): Prepared {
 	const measures = queryMeasures(b, query);
@@ -60,21 +85,13 @@ export function prepare(b: Build, query: WireQuery, span: Span | undefined): Pre
 		...b.plan.guards.map((g) => guardSql(b, fact.scope, g)),
 		...(time === undefined || span === undefined ? [] : [rangeSql(b, "f", time, span)]),
 	];
-	const keys = dims.map((id): KeyCol => {
-		const m = memberSql(b, fact.scope, id);
-		if (m.type !== "string") return { sql: m.sql, type: m.type };
-		// Keys compare and order by code point, as the shape step does.
-		if (m.collation !== "ci") return { sql: b.dialect.binary(m.sql), type: m.type };
-		return {
-			sql: b.dialect.binary(b.dialect.fold(m.sql)),
-			type: "string",
-			label: sql`min(${b.dialect.binary(m.sql)})`,
-		};
-	});
+	const rows = { from: fact.from, where: and(where) };
+	const keys = dims.map((id, i) => keyCol(b, memberSql(b, fact.scope, id), rows, i));
+	const folds = keys.flatMap((k) => (k.join === undefined ? [] : [k.join]));
 	return {
 		scope: fact.scope,
-		from: fact.from,
-		where: and(where),
+		...rows,
+		keyed: folds.length === 0 ? fact.from : sql`${fact.from} ${join(folds, sql` `)}`,
 		keys,
 		...(time === undefined || grain === undefined || span === undefined
 			? {}
@@ -117,5 +134,6 @@ export function levelSql(b: Build, p: Prepared, level: Level): Fragment {
 		level.restrict === undefined ? p.where : and([p.where, restrictSql(b, p, level.restrict)]);
 	const positions = groupBy.map((_g, i) => keyword(String(i + 1)));
 	const group = groupBy.length === 0 ? sql`` : sql` GROUP BY ${join(positions)}`;
-	return sql`SELECT ${join(select)} FROM ${p.from} WHERE ${where}${group}${tail(level, groupBy.length)}`;
+	const from = level.keys || level.restrict !== undefined ? p.keyed : p.from;
+	return sql`SELECT ${join(select)} FROM ${from} WHERE ${where}${group}${tail(level, groupBy.length)}`;
 }

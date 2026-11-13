@@ -1,5 +1,6 @@
 import { NEGATION_OF, type NegativeOp, type Op, type PositiveOp } from "../query/filter";
 import type { Primitive } from "../types/primitives";
+import { fold, foldingOnto } from "../value/casefold";
 import type { Build } from "./build";
 import type { SqlType } from "./dialect";
 import { type Fragment, join, sql } from "./sql";
@@ -17,41 +18,64 @@ const SQL_TYPE: Record<ValueType, SqlType> = {
 const fits = (value: Primitive, type: ValueType): boolean =>
 	value !== null && typeof value === type;
 
-function key(b: Build, value: Fragment, operand: Operand): Fragment {
-	return operand.type === "string" && operand.collation === "ci" ? b.dialect.fold(value) : value;
-}
+const ci = (operand: Operand) => operand.type === "string" && operand.collation === "ci";
 
+/** A literal, folded here for a member that compares without case, so SQL never folds it. */
 function param(b: Build, value: Primitive, operand: Operand): Fragment {
-	return key(b, b.dialect.cast(sql`${value}`, SQL_TYPE[operand.type]), operand);
+	const key = ci(operand) && typeof value === "string" ? fold(value) : value;
+	return b.dialect.cast(sql`${key}`, SQL_TYPE[operand.type]);
 }
 
-const eq = (b: Build, x: Fragment, y: Fragment, type: ValueType) =>
-	type === "string" ? sql`${b.dialect.binary(x)} = ${y}` : sql`${x} = ${y}`;
-const lt = (b: Build, x: Fragment, y: Fragment, type: ValueType) =>
-	type === "string" ? sql`${b.dialect.binary(x)} < ${b.dialect.binary(y)}` : sql`${x} < ${y}`;
+/** Tests that compare position by position against the literals. */
+const POSITIONAL: ReadonlySet<Op> = new Set<Op>(["equals", "in", "contains", "startsWith"]);
+
+/** The column side of a test, and whether it is the column itself (so an index can answer it). */
+type Side = { v: Fragment; plain: boolean };
+
+/**
+ * Without case, a positional test folds only the code points that fold onto its literals'
+ * (`foldingOnto`), none at all for caseless literals; an ordering test folds the whole value.
+ */
+function columnSide(b: Build, operand: Operand, op: Op, values: readonly Primitive[]): Side {
+	if (!ci(operand)) return { v: operand.sql, plain: true };
+	if (!POSITIONAL.has(op)) return { v: b.dialect.fold(operand.sql), plain: false };
+	const targets = values.flatMap((value) => (typeof value === "string" ? [fold(value)] : []));
+	const pairs = foldingOnto(targets.join(""));
+	if (pairs.length === 0) return { v: operand.sql, plain: true };
+	return { v: b.dialect.foldOnto(operand.sql, pairs), plain: false };
+}
 
 type Test = (v: Fragment, x: Fragment) => Fragment;
-type Ctx = { b: Build; operand: Operand; v: Fragment; values: readonly Primitive[] };
+type Ctx = { b: Build; operand: Operand; side: Side; values: readonly Primitive[] };
+
+function eq(c: Ctx, x: Fragment, y: Fragment): Fragment {
+	if (c.operand.type !== "string") return sql`${x} = ${y}`;
+	return c.side.plain ? c.b.dialect.equals(x, y) : sql`${c.b.dialect.binary(x)} = ${y}`;
+}
+const lt = (c: Ctx, x: Fragment, y: Fragment) =>
+	c.operand.type === "string"
+		? sql`${c.b.dialect.binary(x)} < ${c.b.dialect.binary(y)}`
+		: sql`${x} < ${y}`;
 
 /** The test against operand `i`; a missing operand or one of another type is no match. */
 function at(ctx: Ctx, i: number, test: Test): Fragment {
 	const value = ctx.values[i];
 	if (value === undefined || !fits(value, ctx.operand.type)) return sql`FALSE`;
-	return test(ctx.v, param(ctx.b, value, ctx.operand));
+	return test(ctx.side.v, param(ctx.b, value, ctx.operand));
 }
 
 const isEq =
 	(c: Ctx): Test =>
 	(x, y) =>
-		eq(c.b, x, y, c.operand.type);
+		eq(c, x, y);
 const isLt =
 	(c: Ctx): Test =>
 	(x, y) =>
-		lt(c.b, x, y, c.operand.type);
+		lt(c, x, y);
 const isGt =
 	(c: Ctx): Test =>
 	(x, y) =>
-		lt(c.b, y, x, c.operand.type);
+		lt(c, y, x);
 const atLeast =
 	(c: Ctx): Test =>
 	(x, y) =>
@@ -60,10 +84,11 @@ const atMost =
 	(c: Ctx): Test =>
 	(x, y) =>
 		sql`(${isLt(c)(x, y)} OR ${isEq(c)(x, y)})`;
+/** A substring test, by code point whatever the column's collation; no index answers one. */
 const onText =
 	(c: Ctx, test: Test): Test =>
 	(x, y) =>
-		c.operand.type === "string" ? test(x, y) : sql`FALSE`;
+		c.operand.type === "string" ? test(c.b.dialect.binary(x), y) : sql`FALSE`;
 
 /** Every positive operator, defined once, as in the oracle's logic table. */
 const POSITIVE: Record<PositiveOp, (c: Ctx) => Fragment> = {
@@ -98,6 +123,9 @@ const isNegative = (op: Op): op is NegativeOp => op in NEGATION_OF;
 /**
  * One filter leaf, two-valued like the oracle's truth table: `set` and `notSet` are the only
  * tests that see null; a positive operator on null is false; a negative one is NOT of its positive.
+ * Past `IS NOT NULL`, every test compares two values that are not null (a literal that is null
+ * or of another type is FALSE before any SQL), so it is never unknown; it stands bare, where
+ * an index on the column can answer it.
  */
 export function leafSql(
 	b: Build,
@@ -108,8 +136,9 @@ export function leafSql(
 	if (op === "set") return sql`(${operand.sql} IS NOT NULL)`;
 	if (op === "notSet") return sql`(${operand.sql} IS NULL)`;
 	if (isNegative(op)) return sql`NOT ${leafSql(b, operand, NEGATION_OF[op], values)}`;
-	const test = POSITIVE[op]({ b, operand, v: key(b, operand.sql, operand), values });
-	return sql`(${operand.sql} IS NOT NULL AND COALESCE(${test}, FALSE))`;
+	const side = columnSide(b, operand, op, values);
+	const test = POSITIVE[op]({ b, operand, side, values });
+	return sql`(${operand.sql} IS NOT NULL AND ${test})`;
 }
 
 /** The JS type of a list of literal values, for a leaf on a column with no declared type. */
