@@ -38,14 +38,26 @@ itself as well.
 
 ## Making the tables
 
-There is one schema and no migration history. A release only ever adds tables and nullable
-columns, so an older database comes up to date without touching its rows. Put the tables in
+There is one schema and no migration history. A release only ever adds tables, keys, indexes
+and columns that are nullable or have a default, so an older database comes up to date without
+touching its rows. A test holds every release to this: it compares the schema with the last
+release's (`packages/core/test/fixtures/schema-baseline.json`) and fails on anything removed or
+changed, or a required column with no default. Put the tables in
 your own schema, as better-auth's go: generate them for your tool, commit the file, and
 regenerate after upgrading so your tool adds what is new.
 
 ```sh
 derive-dashboards generate --orm drizzle --out src/db/dashboards.schema.ts   # drizzle-kit
 derive-dashboards generate --orm sql --dialect postgres --out db/dashboards.sql
+```
+
+For a host that runs plain SQL migrations, `--diff` reads your database (the config's
+`database`) and writes only what it lacks: the missing tables, the `ALTER TABLE ... ADD COLUMN`
+for columns a newer release added, and the keys and indexes (`IF NOT EXISTS`). Commit it as your
+next migration.
+
+```sh
+derive-dashboards generate --orm sql --diff --out db/migrations/0042_dashboards.sql
 ```
 
 Or let the library do it, on every start, from every instance:
@@ -55,8 +67,10 @@ import { createTables } from "derive-dashboards";
 await createTables(database);
 ```
 
-`createTables` makes the tables that are missing, adds to an older table the nullable columns
-a newer release added, then any keys and indexes it lacks. A table that lacks a required
+`createTables` makes the tables that are missing, adds to an older table the columns a newer
+release added (a required one comes with its default, which rows already there get), then any
+keys and indexes it lacks. `schemaDiff(database)` returns the same statements without running
+them. A table that lacks a required
 column (only an early pre-release made those) is refused by name (`SchemaMismatchError`):
 it cannot be added to rows already there.
 

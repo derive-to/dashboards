@@ -21,8 +21,17 @@ const TYPES: Record<StoreDialect, Record<FieldType, string>> = {
 
 const q = (name: string) => `"${name.replaceAll('"', '""')}"`;
 
+/** A default as a SQL literal: text quoted, a boolean as the dialect stores it. */
+function literal(dialect: StoreDialect, value: string | number | boolean): string {
+	if (typeof value === "string") return `'${value.replaceAll("'", "''")}'`;
+	if (typeof value === "boolean") return dialect === "postgres" ? String(value) : value ? "1" : "0";
+	return String(value);
+}
+
 function column(dialect: StoreDialect, name: string, field: Field): string {
-	return `${q(name)} ${TYPES[dialect][field.type]}${field.nullable === true ? "" : " NOT NULL"}`;
+	const required = field.nullable === true ? "" : " NOT NULL";
+	const fallback = field.default === undefined ? "" : ` DEFAULT ${literal(dialect, field.default)}`;
+	return `${q(name)} ${TYPES[dialect][field.type]}${required}${fallback}`;
 }
 
 /** The statements that create one table, its unique keys and its indexes, if they are not there. */
@@ -49,12 +58,16 @@ export function schemaStatements(dialect: StoreDialect): string[] {
 
 /**
  * How to bring one table up to the schema, column by column: a statement that reads each
- * column, and for a nullable one the statement that adds it. A release only adds tables and
- * nullable columns, so an older table is brought up without touching its rows; a required
- * column it lacks has no `add` and is refused.
+ * column, and for one that is nullable or has a default the statement that adds it. A release
+ * only adds tables and such columns, so an older table is brought up without touching its rows;
+ * a required column with no default has no `add` and is refused.
  */
 export type TableCheck = {
 	table: string;
+	/** Makes the table, then its keys and indexes, each only if missing. */
+	create: string[];
+	/** Runs only when the table is there. */
+	exists: string;
 	/** Reads every column at once: fails only when one is missing. */
 	statement: string;
 	columns: { name: string; read: string; add?: string }[];
@@ -64,13 +77,15 @@ export type TableCheck = {
 export function schemaChecks(dialect: StoreDialect): TableCheck[] {
 	return Object.entries(TABLES).map(([table, def]) => ({
 		table,
+		create: createTable(dialect, table, def),
+		exists: `SELECT 1 FROM ${q(table)} WHERE 1 = 0`,
 		statement: `SELECT ${Object.keys(def.fields)
 			.map((f) => q(f))
 			.join(", ")} FROM ${q(table)} WHERE 1 = 0`,
 		columns: Object.entries(def.fields).map(([name, field]: [string, Field]) => ({
 			name,
 			read: `SELECT ${q(name)} FROM ${q(table)} WHERE 1 = 0`,
-			...(field.nullable === true
+			...(field.nullable === true || field.default !== undefined
 				? { add: `ALTER TABLE ${q(table)} ADD COLUMN ${column(dialect, name, field)}` }
 				: {}),
 		})),

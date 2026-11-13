@@ -5,7 +5,15 @@
  */
 
 export type FieldType = "string" | "integer" | "boolean" | "json" | "timestamp";
-export type Field = { type: FieldType; nullable?: true };
+export type Field = {
+	type: FieldType;
+	nullable?: true;
+	/**
+	 * The value rows already there get when the column is added to an older table. A required
+	 * column added after the first release must have one; a test holds every release to it.
+	 */
+	default?: string | number | boolean;
+};
 export type TableDef = {
 	fields: Record<string, Field>;
 	primaryKey: readonly string[];

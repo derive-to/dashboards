@@ -103,4 +103,9 @@ export {
 	type RunSql,
 } from "./postgres-connection";
 export { type PostgresStoreOptions, postgresStore, type RunRows } from "./postgres-store";
-export { createTables, SchemaMismatchError } from "./store/create-tables";
+export {
+	createTables,
+	type SchemaDiff,
+	SchemaMismatchError,
+	schemaDiff,
+} from "./store/create-tables";

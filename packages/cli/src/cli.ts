@@ -3,7 +3,7 @@ import { writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { checkCatalog, type Issue, validateModel } from "@derive-dashboards/core";
-import { createTables } from "derive-dashboards";
+import { createTables, schemaDiff } from "derive-dashboards";
 import { type CliConfig, loadConfig } from "./config";
 import { proposeModel } from "./propose";
 import {
@@ -12,6 +12,7 @@ import {
 	renderKysely,
 	renderModel,
 	renderSql,
+	renderStatements,
 } from "./render";
 
 export type Io = { cwd: string; out: (line: string) => void; err: (line: string) => void };
@@ -26,6 +27,8 @@ const USAGE = `Usage: derive-dashboards <command> [options]
       Make the library's own tables (dd_*) in the config's database; safe to run again.
   generate --orm drizzle|sql|kysely [--dialect postgres|sqlite] --out <file>
       Write the library's tables for your own tool (drizzle-kit, SQL files).
+  generate --orm sql --diff --out <file>
+      Write only what the config's database lacks: new tables, columns, keys, indexes.
 
   --config <file>   defaults to derive-dashboards.config.ts`;
 
@@ -36,6 +39,7 @@ type Flags = {
 	force?: boolean;
 	orm?: string;
 	dialect?: string;
+	diff?: boolean;
 };
 
 /** The schema file for a host's own tool. */
@@ -103,7 +107,19 @@ const COMMANDS: Record<string, (config: CliConfig, flags: Flags, io: Io) => Prom
 		io.out("The dd_ tables are there.");
 		return 0;
 	},
-	async generate(_config, flags, io) {
+	async generate(config, flags, io) {
+		if (flags.diff === true) {
+			if (flags.orm !== "sql") throw new Error("--diff writes SQL: use it with --orm sql.");
+			const diff = await schemaDiff(need(config.database, "database"));
+			const statements = [...diff.tables, ...diff.columns, ...diff.indexes];
+			await writeNew(io, need(flags.out, "--out"), renderStatements(statements), true);
+			io.out(
+				diff.tables.length + diff.columns.length === 0
+					? "The database has every table and column; only keys and indexes (IF NOT EXISTS) are written."
+					: `Wrote ${diff.tables.length} tables and ${diff.columns.length} columns to add.`,
+			);
+			return 0;
+		}
 		const dialect = flags.dialect ?? "postgres";
 		if (dialect !== "postgres" && dialect !== "sqlite")
 			throw new Error("--dialect is postgres or sqlite.");
@@ -124,6 +140,7 @@ export async function run(argv: readonly string[], io: Io, given?: CliConfig): P
 			force: { type: "boolean" },
 			orm: { type: "string" },
 			dialect: { type: "string" },
+			diff: { type: "boolean" },
 		},
 	});
 	const command = COMMANDS[positionals[0] ?? ""];
@@ -134,7 +151,10 @@ export async function run(argv: readonly string[], io: Io, given?: CliConfig): P
 	let config: CliConfig = {};
 	try {
 		config =
-			given ?? (positionals[0] === "generate" ? {} : await loadConfig(io.cwd, values.config));
+			given ??
+			(positionals[0] === "generate" && values.diff !== true
+				? {}
+				: await loadConfig(io.cwd, values.config));
 		return await command(config, values, io);
 	} catch (error) {
 		io.err(error instanceof Error ? error.message : String(error));

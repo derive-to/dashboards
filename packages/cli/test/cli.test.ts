@@ -1,8 +1,9 @@
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { TABLES } from "@derive-dashboards/core";
 import { PGlite } from "@electric-sql/pglite";
-import { postgresConnection } from "derive-dashboards";
+import { postgresConnection, postgresStore } from "derive-dashboards";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type CliConfig, proposeModel, run } from "../src/index";
 
@@ -41,7 +42,7 @@ function must<T>(value: T | undefined): T {
 	return value;
 }
 
-function io() {
+function output() {
 	const out: string[] = [];
 	const err: string[] = [];
 	return {
@@ -91,13 +92,13 @@ describe("init", () => {
 
 	it("writes the proposal as a module and refuses to overwrite one without --force", async () => {
 		const cwd = await mkdtemp(join(tmpdir(), "dd-cli-"));
-		const first = io();
+		const first = output();
 		const config: CliConfig = { connection: source };
 		expect(await run(["init", "--tenant", "org=org_id"], { ...first.io, cwd }, config)).toBe(0);
 		const text = await readFile(join(cwd, "dashboards.model.ts"), "utf8");
 		expect(text).toContain("export const model = defineModel({");
 		expect(text).toContain('tenant: {\n\t\t\t\tvia: "team"\n\t\t\t}');
-		const again = io();
+		const again = output();
 		expect(await run(["init", "--tenant", "org=org_id"], { ...again.io, cwd }, config)).toBe(2);
 		expect(again.err).toEqual(["dashboards.model.ts exists. Pass --force to overwrite it."]);
 	});
@@ -106,7 +107,7 @@ describe("init", () => {
 describe("check", () => {
 	it("passes a proposed model and names every problem in a wrong one", async () => {
 		const { model } = proposeModel(await source.introspect(), { org: "org_id" });
-		const ok = io();
+		const ok = output();
 		expect(await run(["check"], ok.io, { connection: source, model })).toBe(0);
 		const team = must(model.sources["team"]);
 		const wrong = {
@@ -123,7 +124,7 @@ describe("check", () => {
 				},
 			},
 		};
-		const bad = io();
+		const bad = output();
 		expect(await run(["check"], bad.io, { connection: source, model: wrong })).toBe(1);
 		expect(bad.err).toEqual([
 			'  COLUMN_NOT_FOUND  sources.team: "team" has no column "gone".',
@@ -142,7 +143,7 @@ describe("check", () => {
 				relationship: "many_to_one" as const,
 			},
 		};
-		const bad = io();
+		const bad = output();
 		expect(
 			await run(["check"], bad.io, {
 				connection: source,
@@ -152,5 +153,52 @@ describe("check", () => {
 		expect(bad.err).toEqual([
 			'  JOIN_KEY_NOT_UNIQUE  sources.ticket.joins.team: (name) is not a unique key of "team", so the join could repeat rows.',
 		]);
+	});
+});
+
+describe("generate --diff", { timeout: 30_000 }, () => {
+	const dd = new PGlite();
+	const database = postgresStore({
+		run: async (text, params) => (await dd.query<Record<string, unknown>>(text, [...params])).rows,
+		transaction: (fn) =>
+			dd.transaction((tx) =>
+				fn(
+					async (text, params) => (await tx.query<Record<string, unknown>>(text, [...params])).rows,
+				),
+			),
+	});
+	afterAll(() => dd.close());
+
+	/** Runs `generate --diff` and reads the SQL it wrote. */
+	async function diff(): Promise<string> {
+		const cwd = await mkdtemp(join(tmpdir(), "dd-diff-"));
+		const { io } = output();
+		expect(
+			await run(
+				["generate", "--orm", "sql", "--diff", "--out", "d.sql"],
+				{ ...io, cwd },
+				{ database },
+			),
+		).toBe(0);
+		return readFile(join(cwd, "d.sql"), "utf8");
+	}
+
+	it("writes every table for an empty database, and only the missing column for an older one", async () => {
+		const fresh = await diff();
+		expect(fresh.match(/CREATE TABLE/gu)).toHaveLength(Object.keys(TABLES).length);
+		await dd.exec(fresh);
+		await dd.exec('ALTER TABLE "dd_dashboard" DROP COLUMN "default_of" CASCADE');
+		const older = await diff();
+		expect(older).not.toMatch(/CREATE TABLE/u);
+		expect(older).toContain('ALTER TABLE "dd_dashboard" ADD COLUMN "default_of"');
+		await dd.exec(older);
+		expect(await diff()).not.toMatch(/ALTER TABLE/u);
+	});
+
+	it("is refused without --orm sql", async () => {
+		const { io } = output();
+		expect(
+			await run(["generate", "--orm", "drizzle", "--diff", "--out", "x.ts"], io, { database }),
+		).toBe(2);
 	});
 });

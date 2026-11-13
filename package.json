@@ -25,7 +25,8 @@
 		"lint:errors": "node scripts/generate-errors-doc.mjs --check",
 		"smoke": "node scripts/smoke-dist.mjs",
 		"smoke:workers": "esbuild packages/core/dist/index.mjs packages/core/dist/oracle/index.mjs packages/core/dist/schema/index.mjs packages/core/dist/engine/index.mjs --bundle --platform=neutral --conditions=workerd,worker,browser --format=esm --outdir=.cache/workers --log-level=warning",
-		"release": "changeset"
+		"release": "changeset",
+		"schema:baseline": "node scripts/schema-baseline.ts"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.5.15",

@@ -87,7 +87,8 @@ export function renderDrizzle(dialect: GenerateDialect = "postgres"): string {
 	const tables = HOST_TABLES.map(([name, def]) => {
 		const columns = Object.entries(def.fields).map(([column, field]) => {
 			const base = pg ? pgColumn(column, field) : sqliteColumn(column, field);
-			return `\t\t${column}: ${base}${"nullable" in field ? "" : ".notNull()"},`;
+			const fallback = "default" in field ? `.default(${JSON.stringify(field.default)})` : "";
+			return `\t\t${column}: ${base}${"nullable" in field ? "" : ".notNull()"}${fallback},`;
 		});
 		const keys = drizzleKeys(def).map((k) => `\t\t${k},`);
 		const table = pg ? "pgTable" : "sqliteTable";
@@ -106,7 +107,11 @@ ${tables.join("\n\n")}
 
 /** The library's tables as SQL, the statements \`createTables\` runs, for a host's own files. */
 export function renderSql(dialect: GenerateDialect = "postgres"): string {
-	const statements = HOST_TABLES.flatMap(([name, def]) => createTable(dialect, name, def));
+	return renderStatements(HOST_TABLES.flatMap(([name, def]) => createTable(dialect, name, def)));
+}
+
+/** SQL statements as a migration file. */
+export function renderStatements(statements: readonly string[]): string {
 	return `${HEADER.replaceAll("//", "--")}\n${statements.map((s) => `${s};`).join("\n")}\n`;
 }
 
