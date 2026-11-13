@@ -10,7 +10,7 @@ checked against a strict schema, so an unknown key is a 400. Wire types are in
 | `/meta` | GET | signed in | `MetaResponse`: the sources and members `can` allows, with labels, types and value lists, each measure's aggregate and unit, and each source's one-row joins (so `task.assignee.name` can be offered). Never a table, column or expression; hidden members never, sensitive ones only when `access.sensitive` allows. |
 | `/meta/values` | POST | `view` on the member | `ValuesResponse`: a page of the member's distinct values from rows the viewer can read, in code-point order. Body: `{ member, search?, limit? }`. |
 | `/dashboards/list` | GET | signed in, then `view` per dashboard | `DashboardListResponse`: the dashboards, the caller's own unpublished ones marked `unpublished`, and `can: { create }` (`edit` on the tenant, with a store). |
-| `/dashboards/get` | POST | `view` on the dashboard | `DashboardResponse`: the document at its current version, and `can: { edit, manage }` so a client shows Edit only to those who may (edit needs a store). The caller's own dashboard that was never published comes from their draft, marked `unpublished`; to anyone else it is a 404. |
+| `/dashboards/get` | POST | `view` on the dashboard | `DashboardResponse`: the document at its current version, and `can: { edit, manage }` so a client shows Edit only to those who may (edit needs a store). The caller's own dashboard that was never published comes from their draft, marked `unpublished`; to anyone else it is a 404. `hasDraft` says the caller left a draft open, so a client offers to resume it. |
 | `/dashboards/tile` | POST | `view` on the dashboard | `TileAnswer`: one tile by reference. Body: `{ dashboardId, widgetId, query?, picks?, version?, draft? }`. With `draft: true` it runs the caller's open draft, which needs `edit`. |
 | `/dashboards/tiles` | POST | `view` on the dashboard | NDJSON: one `TileLine` per tile as it finishes, then `{ done: true }`. |
 | `/dashboards/records` | POST | `view` on the dashboard | `RecordsResponse`: a page of the rows behind a tile, under the same access and filters. Body: a tile reference with `offset?` and `limit?`. |
@@ -18,9 +18,9 @@ checked against a strict schema, so an unknown key is a 400. Wire types are in
 | `/dashboards/edit` | POST | `edit` on the dashboard | `DraftResponse`: the caller's open draft, or a new one from the current version (a built-in's code document when none is published). Body: `{ dashboardId }`. |
 | `/dashboards/new` | POST | `edit` on the tenant | `DraftResponse` of a new, unpublished dashboard. Body: `{ title, requestId? }`; a retried `requestId` returns the same dashboard. Only its maker sees it until its first publish. |
 | `/dashboards/draft/apply` | POST | `edit`, plus `view` on what each new query reads, plus `manage` for a lock change | `{ draft, acknowledged }`. Body: `{ dashboardId, baseRevision, commands }`, 1 to 100 commands, all or nothing. A retried `commandId` with the same body is acknowledged, not applied twice. |
-| `/dashboards/draft/publish` | POST | `edit` on the dashboard | `PublishResponse`: `{ dashboardId, version, replayedOn? }`. Body: `{ dashboardId, expectedRevision, requestId }`. If someone published since the draft began, its commands replay on their version (latest edit wins); one that no longer applies is a 409 `REPLAY_REFUSED`. A retried `requestId` returns the version it made. |
+| `/dashboards/draft/publish` | POST | `edit` on the dashboard | `PublishResponse`: `{ dashboardId, version, replayedOn? }`. Body: `{ dashboardId, expectedRevision, requestId }`. If someone published since the draft began, its commands replay on their version (latest edit wins); one that no longer applies is a 409 `REPLAY_REFUSED`. A retried `requestId` returns the version it made. A draft with no edits closes without making a version. |
 | `/dashboards/draft/discard` | POST | `edit` on the dashboard | `{ discarded: true, removed }`. Body: `{ dashboardId, expectedRevision }`. A dashboard never published goes with its draft (`removed: true`), unless another editor has it open. |
-| `/dashboards/versions` | POST | `view` on the dashboard | `{ versions }`: the published versions, newest first, each with its author, time, `basedOn` and `restoredFrom`. Body: `{ dashboardId }`. |
+| `/dashboards/versions` | POST | `view` on the dashboard | `{ versions }`: the published versions, newest first, each with its time, `basedOn` and `restoredFrom`, and its author for those who may edit (who published is the host's people, not every viewer's business). Body: `{ dashboardId }`. |
 | `/dashboards/restore` | POST | `edit` on the dashboard | `PublishResponse`. Body: `{ dashboardId, version, requestId }`. Publishes an old version as the next one; the versions between stay in the history, and open drafts replay onto it when they publish. |
 | `/query/run` | POST | `view` on every source and member the query reads | `QueryAnswer`: a free query (the widget builder's preview, an agent's question). |
 | `/query/batch` | POST | as `/query/run`, per query | NDJSON: one `QueryLine` per query, then `{ done: true }`. |
@@ -38,8 +38,8 @@ string; a retry with the same id and body is acknowledged, not applied twice):
 | `widget.add` | `tab`, `id`, `widget`, `at: { x, y, w, h }` | Adds a widget; if the place is taken, it goes below. |
 | `widget.update` | `id`, `title?`, `kind?`, `display?` | Changes how a widget looks. |
 | `widget.setQuery` | `id`, `name`, `query` | Replaces one of a widget's queries. |
-| `widget.move` | `id`, `tab`, `at` | Moves or resizes a widget; what it lands on moves down. |
-| `widget.remove` | `id` | Removes a widget from every tab. |
+| `widget.move` | `id`, `tab`, `at` | Moves or resizes a widget; what it lands on moves down, and everything floats up into the space left. |
+| `widget.remove` | `id` | Removes a widget from every tab; the rest float up. |
 | `control.add`, `control.remove` | `control` or `id` | Adds or removes a filter control. |
 | `lock.set`, `lock.remove` | `entry` or `id` | Changes the lock; needs `manage`. |
 

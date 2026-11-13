@@ -13,6 +13,7 @@ import {
 	advanceDraft,
 	dashboardRow,
 	draftOf,
+	draftRow,
 	expectRevision,
 	headDoc,
 	inTransaction,
@@ -123,6 +124,19 @@ export async function advanceHead(tx: DashAdapter, dashboardId: unknown, head: n
 		throw new HttpError(503, "RETRYABLE", "Someone published at the same moment. Try again.");
 }
 
+/** The current version, when this request already closed the author's draft without edits. */
+async function closedQuietly(
+	tx: DashAdapter,
+	a: { tenant: Tenant; id: string; author: Author; requestId: string },
+): Promise<number | null> {
+	const row = await draftRow(tx, a.id, a.author);
+	if (row?.["state"] !== "closed" || row["closed_by"] !== a.requestId) return null;
+	const dashboard = await dashboardRow(tx, a.tenant, { id: a.id });
+	return dashboard?.["current_version"] === null || dashboard === null
+		? null
+		: Number(dashboard["current_version"]);
+}
+
 /**
  * Publishes the author's open draft as the dashboard's next version, in one transaction, and
  * closes the draft. A retry with the same request id returns the version it already made.
@@ -136,12 +150,14 @@ export function publish(
 			throw new HttpError(404, "NOT_FOUND", `There is no dashboard "${a.id}".`);
 		const done = await earlier(tx, a.id, a.requestId);
 		if (done !== null) return { dashboardId: a.id, version: Number(done["n"]) };
+		const quiet = await closedQuietly(tx, a);
+		if (quiet !== null) return { dashboardId: a.id, version: quiet };
 		const { row, dashboard } = await openDraft(tx, a);
 		expectRevision(row, a.expectedRevision);
 		const current = dashboard["current_version"];
 		// A draft with no edits changes nothing: it closes, and no empty version is made.
 		if (Number(row["revision"]) === 0 && current !== null) {
-			await advanceDraft(tx, row, { state: "closed", updated_at: now() });
+			await advanceDraft(tx, row, { state: "closed", closed_by: a.requestId, updated_at: now() });
 			return { dashboardId: a.id, version: Number(current) };
 		}
 		const { doc, head, replayedOn } = await publishedDoc(tx, row, dashboard);

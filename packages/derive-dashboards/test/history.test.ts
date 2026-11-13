@@ -53,7 +53,7 @@ describe("a new dashboard before its first publish", () => {
 describe("a dashboard's history", () => {
 	it("lists versions newest first, and a restore publishes an old one as the next version", async () => {
 		const id = await published("Hist", 2);
-		const listed = (await ask("/dashboards/versions", "member", { dashboardId: id })).body;
+		const listed = (await ask("/dashboards/versions", "admin", { dashboardId: id })).body;
 		expect(listed.versions).toMatchObject([
 			{ version: 2, basedOn: 1, author: { id: "u1", kind: "user" } },
 			{ version: 1, author: { id: "u1" } },
@@ -116,5 +116,51 @@ describe("a dashboard's history", () => {
 		expect(
 			(await ask("/dashboards/get", "admin", { dashboardId: id })).body.hasDraft,
 		).toBeUndefined();
+	});
+
+	it("answers a retried quiet publish with the version, not a closed draft", async () => {
+		const id = await published("Retry", 1);
+		await ask("/dashboards/edit", "admin", { dashboardId: id });
+		const quiet = { dashboardId: id, expectedRevision: 0, requestId: "quiet-retry" };
+		expect((await ask("/dashboards/draft/publish", "admin", quiet)).body).toMatchObject({
+			version: 1,
+		});
+		expect((await ask("/dashboards/draft/publish", "admin", quiet)).body).toMatchObject({
+			version: 1,
+		});
+	});
+
+	it("shows who published only to editors, and refuses restoring a built-in with no versions", async () => {
+		const id = await published("Who", 1);
+		const seen = (await ask("/dashboards/versions", "member", { dashboardId: id })).body.versions;
+		expect(seen?.[0]).not.toHaveProperty("author");
+		const builtIn = await ask("/dashboards/restore", "admin", {
+			dashboardId: "default:tasks",
+			version: 1,
+			requestId: "no-versions",
+		});
+		expect([builtIn.status, builtIn.body.error?.code]).toEqual([404, "NOT_FOUND"]);
+	});
+});
+
+describe("a request id for a new dashboard", () => {
+	it("belongs to the person who sent it: another's same id makes their own dashboard", async () => {
+		const mine = idOf(
+			(await ask("/dashboards/new", "admin", { title: "A", requestId: "same" })).body,
+		);
+		const theirs = idOf(
+			(await ask("/dashboards/new", "narrow", { title: "B", requestId: "same" })).body,
+		);
+		expect(theirs).not.toBe(mine);
+		expect((await ask("/dashboards/get", "narrow", { dashboardId: mine })).status).toBe(404);
+	});
+
+	it("keeps a built-in in the list when its maker discards an unpublished copy", async () => {
+		await ask("/dashboards/edit", "narrow", { dashboardId: "default:tasks" });
+		const gone = await ask("/dashboards/draft/discard", "narrow", {
+			dashboardId: "default:tasks",
+			expectedRevision: 0,
+		});
+		expect(gone.body).toEqual({ discarded: true, removed: false });
 	});
 });

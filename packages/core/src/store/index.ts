@@ -1,4 +1,4 @@
-export { createTable, type StoreDialect, schemaStatements } from "./ddl";
+export { createTable, type StoreDialect, schemaChecks, schemaStatements } from "./ddl";
 export {
 	type Field,
 	type FieldType,

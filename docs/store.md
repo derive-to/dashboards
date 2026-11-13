@@ -54,7 +54,7 @@ import { createTables } from "derive-dashboards";
 await createTables(database); // safe to run from every instance
 ```
 
-From the first release on, a release will only add tables and nullable columns.
+`createTables` then reads every column of each table: tables an older version made are refused by name (`SchemaMismatchError`), since there are no migrations to bring them up; drop the `dd_` tables and run it again. From the first release on, a release will only add tables and nullable columns.
 
 ## Reading
 

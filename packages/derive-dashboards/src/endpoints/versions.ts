@@ -1,7 +1,8 @@
 import { createDashEndpoint } from "@derive-dashboards/core";
 import { bodies, parseWith } from "../body";
-import { editorOf, rowId, storedId, storeFor } from "../editing";
+import { editorOf, storedId, storeFor } from "../editing";
 import type { Runtime } from "../execute";
+import { HttpError } from "../http";
 import { userOf } from "../request";
 import { editDashboard, viewDashboard } from "./access";
 
@@ -18,7 +19,13 @@ export function versionEndpoints(rt: Runtime) {
 				// A built-in nobody has published over has no history yet.
 				if (id === null) return { versions: [] };
 				const { tenant } = editorOf(user);
-				return { versions: await storeFor(rt, request).versions({ tenant, id }) };
+				const versions = await storeFor(rt, request).versions({ tenant, id });
+				// Who published is the host's people: shown to those who may edit, not to every viewer.
+				const editor = await rt.options.access.can(user.viewer, "edit", {
+					kind: "dashboard",
+					id: body.dashboardId,
+				});
+				return { versions: editor ? versions : versions.map(({ author: _a, ...v }) => v) };
 			},
 		}),
 		restore: createDashEndpoint("/dashboards/restore", {
@@ -28,9 +35,16 @@ export function versionEndpoints(rt: Runtime) {
 			handler: async ({ body, principal, request }) => {
 				const user = userOf(principal);
 				const editor = editorOf(user);
+				const id = await storedId(rt, request, user, body.dashboardId);
+				if (id === null)
+					throw new HttpError(
+						404,
+						"NOT_FOUND",
+						"This dashboard has no published versions to restore.",
+					);
 				const published = await storeFor(rt, request).restore({
 					...editor,
-					id: await rowId(rt, request, user, body.dashboardId),
+					id,
 					version: body.version,
 					requestId: body.requestId,
 				});

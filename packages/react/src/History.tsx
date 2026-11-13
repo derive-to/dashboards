@@ -62,7 +62,7 @@ function Entry({
 	onRestore: () => void;
 }) {
 	const { messages, locale, authorName } = useDashboards();
-	const name = authorName?.(entry.author);
+	const name = entry.author === undefined ? undefined : authorName?.(entry.author);
 	const when = formatInstant(entry.createdAt, locale);
 	return (
 		<li>

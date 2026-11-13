@@ -47,7 +47,10 @@ export const TABLES = {
 		primaryKey: ["id"],
 		unique: [
 			{ name: "dd_dashboard_key", fields: ["tenant_hash", "key"], whereNull: "archived_at" },
-			{ name: "dd_dashboard_request", fields: ["tenant_hash", "request_id"] },
+			{
+				name: "dd_dashboard_request",
+				fields: ["tenant_hash", "owner_kind", "owner_id", "request_id"],
+			},
 		],
 		indexes: [{ name: "dd_dashboard_tenant", fields: ["tenant_hash"] }],
 	},
@@ -90,6 +93,8 @@ export const TABLES = {
 			revision: integer,
 			base_version: integer,
 			spec: json,
+			/** The publish that closed it without changes, so a retry of that publish is answered. */
+			closed_by: optionalText,
 			updated_at: at,
 		},
 		primaryKey: ["id"],

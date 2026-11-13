@@ -91,7 +91,8 @@ type Ref = { tenant: Tenant; id: string };
 /** One published version in a dashboard's history. */
 export type VersionEntry = {
 	version: number;
-	author: Author;
+	/** Who published it; shown only to those who may edit the dashboard. */
+	author?: Author;
 	createdAt: string;
 	/** The version its draft started from; absent for the first. */
 	basedOn?: number;

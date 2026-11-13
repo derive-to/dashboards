@@ -5,6 +5,7 @@ import {
 	emptyDoc,
 	freeSpot,
 	lockChanged,
+	placeItem,
 	reduce,
 	type Widget,
 } from "../src/index";
@@ -33,6 +34,7 @@ const COMMANDS: readonly CommandBody[] = [
 	{ type: "widget.move", id: "a", tab: "more", at: { x: 0, y: 0, w: 4, h: 2 } },
 	{ type: "widget.move", id: "b", tab: "main", at: { x: 2, y: 0, w: 6, h: 3 } },
 	{ type: "widget.move", id: "a", tab: "gone", at: { x: 0, y: 0, w: 4, h: 2 } },
+	{ type: "widget.move", id: "a", tab: "main", at: { x: 0, y: 5, w: 6, h: 3 } },
 ];
 
 const SEQUENCES = [
@@ -41,11 +43,11 @@ const SEQUENCES = [
 	...COMMANDS.flatMap((a) => COMMANDS.flatMap((b) => COMMANDS.map((c) => [a, b, c]))),
 ];
 
-function run(commands: readonly CommandBody[]): Doc {
+function run(commands: readonly CommandBody[], from: Doc = start): Doc {
 	return commands.reduce((doc, command) => {
 		const outcome = reduce(doc, command);
 		return outcome.ok ? outcome.doc : doc;
-	}, start);
+	}, from);
 }
 
 const overlaps = (
@@ -140,5 +142,34 @@ describe("updating and moving widgets", () => {
 			["a", 3],
 			["b", 0],
 		]);
+	});
+
+	it("swap two stacked widgets when the top one is dragged below the other", () => {
+		const column = [
+			{ widget: "a", x: 0, y: 0, w: 6, h: 2 },
+			{ widget: "b", x: 0, y: 2, w: 6, h: 2 },
+		];
+		expect(placeItem(column, { widget: "a", x: 0, y: 3, w: 6, h: 2 })).toEqual([
+			{ widget: "a", x: 0, y: 2, w: 6, h: 2 },
+			{ widget: "b", x: 0, y: 0, w: 6, h: 2 },
+		]);
+	});
+
+	it("leave other tabs' spacing alone, and settle a drop far down in one step", () => {
+		const spaced: Doc = {
+			...start,
+			widgets: { a: widget, b: widget },
+			tabs: [
+				{ id: "main", title: "Overview", layout: [{ widget: "a", x: 0, y: 0, w: 6, h: 3 }] },
+				{ id: "more", title: "More", layout: [{ widget: "b", x: 0, y: 7, w: 6, h: 3 }] },
+			],
+		};
+		const far: CommandBody = {
+			type: "widget.move",
+			id: "a",
+			tab: "main",
+			at: { x: 0, y: 9999, w: 6, h: 3 },
+		};
+		expect(run([far], spaced).tabs.map((t) => t.layout.map((i) => i.y))).toEqual([[0], [7]]);
 	});
 });

@@ -53,7 +53,10 @@ async function targetRow(
 					table: "dd_dashboard",
 					where: [
 						{ field: "tenant_hash", value: await tenantHash(a.tenant) },
+						{ field: "owner_kind", value: a.author.kind ?? "user" },
+						{ field: "owner_id", value: a.author.id },
 						{ field: "request_id", value: target.requestId },
+						{ field: "archived_at", op: "isNull" },
 					],
 				});
 	const row =
@@ -85,6 +88,7 @@ export function startDraft(
 			throw new HttpError(404, "NOT_FOUND", `The dashboard "${id}" has no document to edit.`);
 		const fresh = {
 			state: "open",
+			closed_by: null,
 			revision: 0,
 			base_version: head.version,
 			spec: doc,
@@ -233,7 +237,8 @@ export function discardDraft(
 				table: "dd_dashboard",
 				where: [{ field: "id", value: dashboard["id"] }],
 			});
-			return { removed: true };
+			// A built-in still serves its code document: only a new dashboard is gone.
+			return { removed: dashboard["default_of"] === null };
 		}
 		await advanceDraft(tx, row, { state: "closed", updated_at: now() });
 		return { removed: false };

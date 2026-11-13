@@ -46,6 +46,26 @@ function shifted(item: LayoutItem, mode: Mode, dx: number, dy: number): LayoutIt
 			};
 }
 
+/** Where a drag puts the item: whole cells from where the pointer went down. */
+function dragged(d: Drag, event: { clientX: number; clientY: number }): LayoutItem {
+	const dx = Math.round((event.clientX - d.x0) / d.step.x);
+	const dy = Math.round((event.clientY - d.y0) / d.step.y);
+	return shifted(d.start, d.mode, dx, dy);
+}
+
+/**
+ * One arrow key's move: the nearest place in that direction where the layout really changes,
+ * so moving down past a tile takes one press, not as many as it is tall.
+ */
+function nextStep(tab: Tab, item: LayoutItem, mode: Mode, key: { dx: number; dy: number }) {
+	const before = JSON.stringify(placeItem(tab.layout, item));
+	for (let n = 1; n <= 48; n += 1) {
+		const next = shifted(item, mode, key.dx * n, key.dy * n);
+		if (JSON.stringify(placeItem(tab.layout, next)) !== before) return next;
+	}
+	return item;
+}
+
 const same = (a: LayoutItem | undefined, b: LayoutItem) =>
 	a !== undefined && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
 
@@ -92,15 +112,13 @@ export function useArrange(edit: DraftEditor, tab: Tab) {
 		},
 		onPointerMove: (event: PointerEvent<HTMLElement>) => {
 			const d = drag.current;
-			if (d === undefined) return;
-			const dx = Math.round((event.clientX - d.x0) / d.step.x);
-			const dy = Math.round((event.clientY - d.y0) / d.step.y);
-			setPreview(shifted(d.start, d.mode, dx, dy));
+			if (d !== undefined) setPreview(dragged(d, event));
 		},
-		onPointerUp: () => {
+		// The drop is read from the pointer itself, never from a preview that may not be drawn yet.
+		onPointerUp: (event: PointerEvent<HTMLElement>) => {
 			const d = drag.current;
 			drag.current = undefined;
-			if (d !== undefined && preview !== undefined) void commit(preview);
+			if (d !== undefined) void commit(dragged(d, event));
 		},
 		onPointerCancel: () => {
 			drag.current = undefined;
@@ -110,7 +128,7 @@ export function useArrange(edit: DraftEditor, tab: Tab) {
 			const key = KEYS[event.key];
 			if (key === undefined || edit.busy) return;
 			event.preventDefault();
-			void commit(shifted(item, event.shiftKey ? "resize" : mode, key.dx, key.dy));
+			void commit(nextStep(tab, item, event.shiftKey ? "resize" : mode, key));
 		},
 	});
 

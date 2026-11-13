@@ -59,8 +59,11 @@ export function compact(layout: readonly LayoutItem[]): LayoutItem[] {
 		.toSorted((a, b) => a.item.y - b.item.y || a.item.x - b.item.x);
 	const out = [...layout];
 	for (const { item, i } of order) {
-		const at = { ...item };
-		while (at.y > 0 && !settled.some((s) => overlaps(s, { ...at, y: at.y - 1 }))) at.y -= 1;
+		// Straight up to the lowest bottom above it in its columns: one step, whatever the gap.
+		const floor = settled
+			.filter((s) => s.x < item.x + item.w && item.x < s.x + s.w && s.y + s.h <= item.y)
+			.reduce((top, s) => Math.max(top, s.y + s.h), 0);
+		const at = { ...item, y: floor };
 		settled.push(at);
 		out[i] = at;
 	}
@@ -68,18 +71,18 @@ export function compact(layout: readonly LayoutItem[]): LayoutItem[] {
 }
 
 /**
- * A tab's layout with one item put at a place and size: it is fitted inside the grid, takes
- * the place it was dropped on, whatever it would overlap moves down, and then everything
- * floats up into the space left. The reducer's `widget.move` and an editor's live preview of
- * a drag both use it, so they agree.
+ * A tab's layout with one item put at a place and size, the way a grid editor drags: it is
+ * fitted inside the grid and takes the place it was dropped on. An item it lands on that
+ * starts above it moves up to sit just above it, so dragging a tile down past another swaps
+ * them; anything else it lands on moves down. Then everything floats up into the space left.
+ * The reducer's `widget.move` and an editor's live preview of a drag both use it, so they agree.
  */
 export function placeItem(layout: readonly LayoutItem[], item: LayoutItem): LayoutItem[] {
-	return compact(
-		packInto(
-			[item],
-			layout.filter((i) => i.widget !== item.widget),
-		),
-	);
+	const at = fitted(item);
+	const rest = layout
+		.filter((i) => i.widget !== item.widget)
+		.map((i) => (overlaps(i, at) && i.y < at.y ? { ...i, y: Math.max(0, at.y - i.h) } : i));
+	return compact(packInto([at], rest));
 }
 
 /**

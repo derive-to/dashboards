@@ -46,3 +46,13 @@ export function createTable(dialect: StoreDialect, name: string, def: TableDef):
 export function schemaStatements(dialect: StoreDialect): string[] {
 	return Object.entries(TABLES).flatMap(([name, def]) => createTable(dialect, name, def));
 }
+
+/** One statement per table that reads every column the schema has, and so fails on an older table. */
+export function schemaChecks(): { table: string; statement: string }[] {
+	return Object.entries(TABLES).map(([name, def]) => ({
+		table: name,
+		statement: `SELECT ${Object.keys(def.fields)
+			.map((f) => q(f))
+			.join(", ")} FROM ${q(name)} WHERE 1 = 0`,
+	}));
+}

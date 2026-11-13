@@ -41,7 +41,9 @@ function removeWidget(doc: Doc, id: WidgetId): Outcome {
 	if (!(id in doc.widgets)) return refuse("WIDGET_UNKNOWN", `There is no widget "${id}".`);
 	const tabs = doc.tabs.map((tab) => ({
 		...tab,
-		layout: compact(tab.layout.filter((item) => item.widget !== id)),
+		layout: tab.layout.some((item) => item.widget === id)
+			? compact(tab.layout.filter((item) => item.widget !== id))
+			: tab.layout,
 	}));
 	return ok({ ...doc, tabs, widgets: without(doc.widgets, id) });
 }
@@ -72,13 +74,12 @@ function moveWidget(doc: Doc, c: Extract<CommandBody, { type: "widget.move" }>):
 	if (!doc.tabs.some((tab) => tab.id === c.tab))
 		return refuse("TAB_UNKNOWN", `There is no tab "${c.tab}".`);
 	const item = { widget: c.id, ...c.at };
-	const tabs = doc.tabs.map((tab) => ({
-		...tab,
-		layout:
-			tab.id === c.tab
-				? placeItem(tab.layout, item)
-				: compact(tab.layout.filter((i) => i.widget !== c.id)),
-	}));
+	const tabs = doc.tabs.map((tab) => {
+		if (tab.id === c.tab) return { ...tab, layout: placeItem(tab.layout, item) };
+		// Only the tab it left closes up; every other tab keeps its own spacing.
+		if (!tab.layout.some((i) => i.widget === c.id)) return tab;
+		return { ...tab, layout: compact(tab.layout.filter((i) => i.widget !== c.id)) };
+	});
 	return ok({ ...doc, tabs });
 }
 

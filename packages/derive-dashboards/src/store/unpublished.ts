@@ -14,6 +14,8 @@ export async function unpublished(
 			{ field: "author_kind", value: a.author.kind ?? "user" },
 			{ field: "author_id", value: a.author.id },
 			{ field: "state", value: "open" },
+			// A draft of a published dashboard started from a version; a new one's from none.
+			{ field: "base_version", value: 0 },
 		],
 		orderBy: [{ field: "updated_at", direction: "desc" }],
 		limit: 100,
