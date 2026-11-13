@@ -149,7 +149,8 @@ policies: {
 ## Access
 
 Your `access.can(viewer, verb, resource)` decides every action; it must answer, and there is
-no default. Verbs nest: `manage` includes `edit`, and `edit` includes `view`.
+no default. The library asks each verb on its own, so answer them nested: whoever may
+`manage` may also `edit`, and whoever may `edit` may also `view`.
 
 | Resource | `view` | `edit` | `manage` |
 | --- | --- | --- | --- |

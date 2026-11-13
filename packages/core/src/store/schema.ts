@@ -61,6 +61,7 @@ export const TABLES = {
 			author_kind: text,
 			request_id: text,
 			based_on: { type: "integer", nullable: true },
+			restored_from: { type: "integer", nullable: true },
 			message: optionalText,
 			created_at: at,
 		},

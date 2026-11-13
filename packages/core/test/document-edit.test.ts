@@ -3,6 +3,7 @@ import {
 	type CommandBody,
 	type Doc,
 	emptyDoc,
+	freeSpot,
 	lockChanged,
 	reduce,
 	type Widget,
@@ -111,5 +112,15 @@ describe("updating and moving widgets", () => {
 		];
 		const codes = refused.map((command) => codeOf(doc, command));
 		expect(codes).toEqual(["TITLE_EMPTY", "WIDGET_UNKNOWN", "TAB_UNKNOWN"]);
+	});
+
+	it("place a new widget beside the last row's widgets, else under them", () => {
+		const layout = [
+			{ widget: "a", x: 0, y: 0, w: 12, h: 2 },
+			{ widget: "b", x: 0, y: 2, w: 6, h: 4 },
+		];
+		expect(freeSpot(layout, { w: 6, h: 4 })).toEqual({ x: 6, y: 2, w: 6, h: 4 });
+		expect(freeSpot(layout, { w: 8, h: 2 })).toEqual({ x: 0, y: 6, w: 8, h: 2 });
+		expect(freeSpot([], { w: 20, h: 1 })).toEqual({ x: 0, y: 0, w: 12, h: 1 });
 	});
 });

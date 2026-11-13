@@ -49,6 +49,23 @@ export function packInto(fixed: readonly LayoutItem[], items: readonly LayoutIte
 }
 
 /**
+ * Where a new item of a size goes: the first free spot from the top of the tab's last row,
+ * left to right, so it sits beside the last item when there is room and below it when not.
+ */
+export function freeSpot(
+	layout: readonly LayoutItem[],
+	size: { w: number; h: number },
+): Omit<LayoutItem, "widget"> {
+	const w = clamp(size.w, 1, GRID_COLUMNS);
+	const from = Math.max(0, ...layout.map((item) => item.y));
+	for (let y = from; ; y += 1)
+		for (let x = 0; x + w <= GRID_COLUMNS; x += 1) {
+			const at = { widget: "", x, y, w, h: size.h };
+			if (!layout.some((item) => overlaps(item, at))) return { x, y, w, h: size.h };
+		}
+}
+
+/**
  * A saved layout as it can be drawn. Each widget appears once: an item for a missing widget,
  * or a second item for one already placed, is dropped. Sizes are whole grid units inside the
  * grid. Overlapping items move down. A widget on no tab is added under the last tab's widgets,

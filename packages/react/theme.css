@@ -93,6 +93,12 @@
 .dd-cell[data-fresh="true"] .dd-tile {
 	animation: dd-fresh 2s ease-out;
 }
+@media (prefers-reduced-motion: reduce) {
+	.dd-cell[data-fresh="true"] .dd-tile {
+		animation: none;
+		outline: 2px solid var(--dd-accent);
+	}
+}
 @keyframes dd-fresh {
 	from {
 		box-shadow: 0 0 0 3px var(--dd-accent);

@@ -55,7 +55,11 @@ function Cell({ item, ...grid }: GridProps & { item: LayoutItem }) {
 	const fresh = grid.fresh === item.widget;
 	const ref = useRef<HTMLDivElement>(null);
 	useEffect(() => {
-		if (fresh) ref.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+		const still =
+			typeof globalThis.matchMedia === "function" &&
+			globalThis.matchMedia("(prefers-reduced-motion: reduce)").matches;
+		if (fresh)
+			ref.current?.scrollIntoView?.({ block: "nearest", behavior: still ? "auto" : "smooth" });
 	}, [fresh]);
 	if (widget === undefined) return null;
 	const place = {

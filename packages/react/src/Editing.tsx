@@ -1,7 +1,7 @@
 import {
 	type CommandBody,
 	type Doc,
-	GRID_COLUMNS,
+	freeSpot,
 	type Tab,
 	type Widget,
 } from "@derive-dashboards/core";
@@ -81,8 +81,9 @@ export function DraftBar({ edit }: { edit: DraftEditor }) {
 	const { messages } = useDashboards();
 	return (
 		<div className="dd-draft-bar">
+			<span>{messages.editing}</span>
 			<span role="status">
-				{edit.removed === undefined ? messages.editing : messages.removedWidget(edit.removed.title)}
+				{edit.removed === undefined ? "" : messages.removedWidget(edit.removed.title)}
 			</span>
 			{edit.removed === undefined ? null : (
 				<button
@@ -149,25 +150,9 @@ export function TileActions({
 	);
 }
 
-const overlaps = (
-	a: { x: number; y: number; w: number; h: number },
-	b: { x: number; y: number; w: number; h: number },
-) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-
-/**
- * Where a new widget goes: the first free spot from the top of the tab's last row, left to
- * right, so it sits beside the last widget when there is room and below it when not. A number
- * is small; a chart is half the grid.
- */
-function placeFor(tab: Tab, widget: Widget) {
-	const size = widget.kind === "number" ? { w: 3, h: 2 } : { w: 6, h: 4 };
-	const from = Math.max(0, ...tab.layout.map((item) => item.y));
-	for (let y = from; ; y += 1)
-		for (let x = 0; x + size.w <= GRID_COLUMNS; x += 1) {
-			const at = { x, y, ...size };
-			if (!tab.layout.some((item) => overlaps(item, at))) return at;
-		}
-}
+/** A new widget's size: a number is small; a chart is half the grid. It goes in the first free spot. */
+const placeFor = (tab: Tab, widget: Widget) =>
+	freeSpot(tab.layout, widget.kind === "number" ? { w: 3, h: 2 } : { w: 6, h: 4 });
 
 /** The edits that save a built widget: add it to the tab, or change the one being edited. */
 function saveCommands(doc: Doc, tab: Tab, widget: Widget, widgetId: string): CommandBody[] {

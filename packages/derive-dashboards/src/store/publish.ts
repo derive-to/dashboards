@@ -91,6 +91,7 @@ async function insertVersion(
 			author_kind: a.author.kind ?? "user",
 			request_id: a.requestId,
 			based_on: a.basedOn === 0 ? null : a.basedOn,
+			restored_from: null,
 			message: null,
 			created_at: now(),
 		},
