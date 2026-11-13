@@ -1,4 +1,11 @@
-import type { CommandBody, DashAdapter, Draft, Recorded, Row } from "@derive-dashboards/core";
+import {
+	type CommandBody,
+	commandWidget,
+	type DashAdapter,
+	type Draft,
+	type Recorded,
+	type Row,
+} from "@derive-dashboards/core";
 import { draftOf, now } from "./rows";
 
 /** A draft's commands as it keeps them: each with the edit (revision) it came in. */
@@ -22,9 +29,9 @@ export async function keptCommands(tx: DashAdapter, draftId: unknown): Promise<K
 	}));
 }
 
-/** A draft row with its undo steps counted. */
-export async function loadDraft(tx: DashAdapter, row: Row): Promise<Draft> {
-	return draftOf(row, await keptCommands(tx, row["id"]));
+/** A draft row as the client reads it; the row carries its undo steps. */
+export function loadDraft(row: Row): Draft {
+	return draftOf(row);
 }
 
 /** Replaces a draft's kept commands with these, in order. */
@@ -54,3 +61,16 @@ export async function rewriteCommands(
 		});
 	}
 }
+
+/** How many edits Undo can step back through: one per revision that applied commands. */
+const stepsIn = (kept: readonly Kept[]) => new Set(kept.map((k) => k.revision)).size;
+
+/** The widgets a draft's commands name, so a move of any other is read as room made. */
+export const namedBy = (kept: readonly Recorded[]) =>
+	new Set(kept.flatMap((k) => commandWidget(k.body) ?? []));
+
+/** The draft row's columns that sum up its kept commands, for a write that has them all. */
+export const keptColumns = (kept: readonly Kept[]) => ({
+	steps: stepsIn(kept),
+	named: [...namedBy(kept)].toSorted(),
+});

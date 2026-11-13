@@ -175,6 +175,15 @@
 					"type": "string",
 					"nullable": true
 				},
+				"steps": {
+					"type": "integer"
+				},
+				"named": {
+					"type": "json"
+				},
+				"next_seq": {
+					"type": "integer"
+				},
 				"updated_at": {
 					"type": "timestamp"
 				}

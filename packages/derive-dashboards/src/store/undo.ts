@@ -1,6 +1,6 @@
 import { type Author, type DashAdapter, reduceAll, type Tenant } from "@derive-dashboards/core";
 import { HttpError } from "../http";
-import { keptCommands } from "./commands";
+import { keptColumns, keptCommands } from "./commands";
 import {
 	advanceDraft,
 	baseDoc,
@@ -39,7 +39,8 @@ export function undo(
 				issues: [outcome.issue],
 			});
 		const revision = Number(row["revision"]) + 1;
-		await advanceDraft(tx, row, { spec: outcome.doc, revision, updated_at: now() });
+		const set = { spec: outcome.doc, revision, ...keptColumns(remaining), updated_at: now() };
+		await advanceDraft(tx, row, set);
 		await tx.deleteMany({
 			table: "dd_dashboard_draft_command",
 			where: [
@@ -48,7 +49,7 @@ export function undo(
 			],
 		});
 		return {
-			draft: draftOf({ ...row, spec: outcome.doc, revision }, remaining),
+			draft: draftOf({ ...row, ...set }),
 			undone: kept.filter((k) => k.revision === last).map((k) => k.body),
 		};
 	});

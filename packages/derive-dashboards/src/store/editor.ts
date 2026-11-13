@@ -1,7 +1,8 @@
 import type { DashAdapter, DashboardStore } from "@derive-dashboards/core";
+import { applyDraft } from "./apply";
 import { loadDraft } from "./commands";
 import { discardDraft } from "./discard";
-import { applyDraft, startDraft } from "./drafts";
+import { startDraft } from "./drafts";
 import { dashboardRow, draftRow } from "./rows";
 import { undo } from "./undo";
 import { unpublished } from "./unpublished";
@@ -17,7 +18,7 @@ export function draftMethods(db: DashAdapter): Editing {
 		getDraft: async (a) => {
 			const dashboard = await dashboardRow(db, a.tenant, { id: a.id });
 			const row = dashboard === null ? null : await draftRow(db, a.id, a.author);
-			return row === null || row["state"] !== "open" ? null : loadDraft(db, row);
+			return row === null || row["state"] !== "open" ? null : loadDraft(row);
 		},
 		startDraft: (a) => startDraft(db, a),
 		applyDraft: (a) => applyDraft(db, a),

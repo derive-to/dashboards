@@ -16,7 +16,7 @@ import {
 } from "@derive-dashboards/core";
 import { sha256 } from "../cache";
 import { HttpError } from "../http";
-import { type Kept, keptCommands, rewriteCommands } from "./commands";
+import { type Kept, keptColumns, keptCommands, namedBy, rewriteCommands } from "./commands";
 import { overlapsOf, refusalsOf } from "./conflicts";
 import {
 	advanceDraft,
@@ -29,7 +29,6 @@ import {
 	expectRevision,
 	headDoc,
 	inTransaction,
-	namedBy,
 	now,
 	openDraft,
 } from "./rows";
@@ -207,10 +206,13 @@ export function rebase(
 			base_spec: onto,
 			base_version: head.version,
 			revision: Number(row["revision"]) + 1,
+			...keptColumns(next),
+			// The commands are written again from the first sequence number.
+			next_seq: next.length,
 			updated_at: now(),
 		};
 		await advanceDraft(tx, row, set);
 		await rewriteCommands(tx, row["id"], next);
-		return draftOf({ ...row, ...set }, next);
+		return draftOf({ ...row, ...set });
 	});
 }

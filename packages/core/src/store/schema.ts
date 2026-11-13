@@ -109,6 +109,12 @@ export const TABLES = {
 			base_spec: json,
 			/** An agent's draft: the person it acts for. An agent keeps one draft per person. */
 			for_id: optionalText,
+			/** How many edits Undo can step back through: kept here so an edit reads no history. */
+			steps: integer,
+			/** The widgets the draft's commands name; a move of any other is room made for them. */
+			named: json,
+			/** The sequence number the draft's next command takes. */
+			next_seq: integer,
 			updated_at: at,
 		},
 		primaryKey: ["id"],
