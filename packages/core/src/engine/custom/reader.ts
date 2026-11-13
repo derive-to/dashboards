@@ -15,7 +15,9 @@ const everyRow = (l: Level) => l.restrict === undefined && l.take === undefined;
  * One query's reads. A decimal column's NaN in any row the query reads is refused by every
  * level: counted by the first level when it reads every row, else by a read of its own.
  */
-function customReads(ask: Asking, ...[query, span]: Parameters<Store["reads"]>): Reads {
+type ReadsOf = Parameters<Store["reads"]>;
+
+function customReads(ask: Asking, query: ReadsOf[0], span: ReadsOf[1]): Reads {
 	const q = queryOf(ask, query, span);
 	const decimals = decimalColumns(ask.input.model, query);
 	let checking: Promise<void> | undefined;

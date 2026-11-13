@@ -42,7 +42,8 @@ const nativeRange = (dim: TimeDim) => dim.storage === "timestamptz" || dim.stora
 export function instantOnce(
 	b: Build,
 	query: WireQuery,
-	...[dim, span]: [TimeDim | undefined, Span | undefined]
+	dim: TimeDim | undefined,
+	span: Span | undefined,
 ): { join: Fragment; at: Fragment } | undefined {
 	if (dim === undefined || span === undefined) return undefined;
 	const bucket = query.time?.grain !== undefined && dim.storage !== "date";
@@ -55,11 +56,7 @@ export function instantOnce(
 }
 
 /** The rows in the span. `at`: the row's instant, when it is computed once already. */
-export function rangeSql(
-	b: Build,
-	dim: TimeDim,
-	...[span, at]: [Span, Fragment | undefined]
-): Fragment {
+export function rangeSql(b: Build, dim: TimeDim, span: Span, at: Fragment | undefined): Fragment {
 	const alias = "f";
 	const column = ident(alias, dim.column);
 	if (dim.storage === "date") {
