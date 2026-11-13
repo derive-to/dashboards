@@ -16,18 +16,18 @@ checked against a strict schema, so an unknown key is a 400. Wire types are in
 | `/dashboards/records` | POST | `view` on the dashboard | `RecordsResponse`: a page of the rows behind a tile, under the same access and filters. Body: a tile reference with `offset?` and `limit?`. |
 | `/dashboards/control-values` | POST | `view` on the dashboard | `ValuesResponse`: a filter control's own list, or its member's values under the dashboard's lock. |
 | `/dashboards/draft/start` | POST | `edit` on the dashboard | `DraftResponse`: the caller's open draft, or a new one from the current version (a built-in's code document when none is published). Body: `{ dashboardId }`. |
-| `/dashboards/new` | POST | `edit` on the tenant | `DraftResponse` of a new, unpublished dashboard. Body: `{ title, requestId?, from? }`; a retried `requestId` returns the same dashboard. `from: { dashboardId, version }` starts it as a copy of that published version (needs `view` on it, and every query in it must be one the caller may read). Only its maker sees it until its first publish. |
+| `/dashboards/new` | POST | `edit` on the tenant | `DraftResponse` of a new, unpublished dashboard. Body: `{ title, requestId?, from? }`; a retried `requestId` returns the same dashboard. `from: { dashboardId, version }` starts it as a copy of that published version, read by the rule for earlier versions (`edit`, and `manage` when its lock differs) and with every query in it one the caller may read. Only its maker sees it until its first publish. |
 | `/dashboards/draft/apply` | POST | `edit`, plus `view` on what each new query reads, plus `manage` for a lock change | `{ draft, acknowledged }`. Body: `{ dashboardId, baseRevision, commands }`, 1 to 100 commands, all or nothing. A retried `commandId` with the same body is acknowledged, not applied twice. |
 | `/dashboards/draft/undo` | POST | `edit` on the dashboard | `{ draft, undone }`. Body: `{ dashboardId, expectedRevision }`. Steps back the draft's last edit (one apply); `undone` holds its commands, so Redo applies them again. `NOTHING_TO_UNDO` when none is left. |
 | `/dashboards/draft/preview` | POST | `edit` on the dashboard | `Preview`: what publishing would do now, writing nothing. `head` (the current version), `base` (where the draft started), `doc` (the result), `changes` (from the current version), `since` (what others published since the draft started), `refused` (each change that no longer applies, with its reason and widget) and `publishedBy`. Body: `{ dashboardId }`. |
-| `/dashboards/draft/rebase` | POST | `edit`, plus `view` on what a put-back widget reads | `DraftResponse`. Body: `{ dashboardId, expectedRevision, head, drop?, restore? }`. Moves the draft onto version `head`: the `drop` command ids are left out, the `restore` widgets are put back as the draft has them, the rest replay. All must apply, or nothing changes. |
+| `/dashboards/draft/rebase` | POST | `edit`, plus `view` on every query of each widget put back | `DraftResponse`. Body: `{ dashboardId, expectedRevision, head, drop?, restore? }`. Moves the draft onto version `head`: the `drop` command ids are left out, the `restore` widgets are put back as the caller's draft has them (a widget it no longer has cannot be put back; drop the change instead), the rest replay. All must apply, or nothing changes. Refused before anything is published. |
 | `/dashboards/draft/publish` | POST | `edit` on the dashboard; never an agent | `PublishResponse`: `{ dashboardId, version, replayedOn? }`. Body: `{ dashboardId, expectedRevision, requestId, head }`. `head` is the version the preview was on: if another was published since, nothing is published and the answer is 409 `HEAD_MOVED`, so the person reviews again. If the draft started before `head`, its commands replay on it as the preview showed; a change that no longer applies is 409 `REPLAY_REFUSED` until it is dropped or put back. A retried `requestId` returns the version it made. A draft with no edits closes without making a version. |
 | `/dashboards/draft/discard` | POST | `edit` on the dashboard | `{ discarded: true, removed }`. Body: `{ dashboardId, expectedRevision }`. A dashboard never published goes with its draft (`removed: true`), unless another editor has it open. |
 | `/dashboards/versions` | POST | `view` on the dashboard | `{ versions }`: the published versions, newest first, each with its time, `basedOn` and `restoredFrom`, and its author and `proposedBy` (the agent whose proposal it was) for those who may edit (who published is the host's people, not every viewer's business). Body: `{ dashboardId }`. |
-| `/dashboards/version` | POST | `edit` on the dashboard; `manage` when its lock differs from the current one | `{ version, document }`: an earlier version's document, for a preview of it in place. Body: `{ dashboardId, version }`. |
+| `/dashboards/version` | POST | `edit` on the dashboard; `manage` when its lock differs from the current one (the one rule for an earlier version, which tiles `at` and a copy share) | `{ version, document }`: an earlier version's document, for a preview of it in place. Body: `{ dashboardId, version }`. |
 | `/dashboards/restore` | POST | `edit` on the dashboard; never an agent | `PublishResponse`. Body: `{ dashboardId, version, requestId }`. Publishes an old version as the next one; the versions between stay in the history, and open drafts replay onto it when they publish. |
 | `/dashboards/proposals` | POST | signed in, then `edit` per dashboard | `{ proposals }`: the open drafts agents made for the caller, each with its agent, start version and changes. Body: `{ dashboardId? }`. |
-| `/dashboards/proposals/adopt` | POST | `edit`, plus every query and lock checked against the caller | `DraftResponse`: the agent's proposal as the caller's own draft, naming the agent (`proposedBy`); the proposal closes. Body: `{ dashboardId, agentId }`. Refused while the caller has edits of their own open. |
+| `/dashboards/proposals/adopt` | POST | `edit`, plus every query and lock checked against the caller | `DraftResponse`: the agent's proposal as the caller's own draft, naming the agent (`proposedBy`); the proposal closes. Body: `{ dashboardId, agentId, revision }`, the revision listed: if the agent changed it since, the answer is 409 `DRAFT_CONFLICT`. Refused while the caller has edits of their own open. |
 | `/dashboards/proposals/decline` | POST | `edit` on the dashboard | `{ declined: true }`: closes the proposal unpublished. Body: `{ dashboardId, agentId }`. |
 | `/query/run` | POST | `view` on every source and member the query reads | `QueryAnswer`: a free query (the widget builder's preview, an agent's question). |
 | `/query/batch` | POST | as `/query/run`, per query | NDJSON: one `QueryLine` per query, then `{ done: true }`. |
@@ -59,7 +59,7 @@ reads it: widgets added, removed, edited or moved; the title; a filter; the lock
 
 ## Review before publish
 
-A client publishes in three steps, and an agent or a script can do the same:
+A person's client publishes in three steps, and so can a script acting as that person (an agent stops after its edits: its draft waits as a proposal):
 
 1. `POST /dashboards/draft/preview` shows what would go live, on the current version.
 2. When `refused` is not empty, `POST /dashboards/draft/rebase` drops each of those changes or
@@ -70,7 +70,7 @@ A client publishes in three steps, and an agent or a script can do the same:
 ## Agents
 
 A host marks an agent in its viewer: `agent: { for: "<person's id>" }`. The agent drafts as
-itself, with every edit checked against its own access, and cannot publish or restore. Its
+itself, one draft per dashboard for each person it acts for, with every edit checked against its own access, and cannot publish or restore. Its
 draft is a proposal for that person, who lists it, adopts it as their own draft (every query
 and the lock checked again against them) and publishes it, or declines it. The version names
 both: `author` is the person, `proposedBy` the agent.

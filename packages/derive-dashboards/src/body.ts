@@ -91,6 +91,7 @@ export const bodies = {
 	version: z.strictObject({ dashboardId: id, version: z.int().min(1) }),
 	proposals: z.strictObject({ dashboardId: id.exactOptional() }),
 	proposal: z.strictObject({ dashboardId: id, agentId: id }),
+	adopt: z.strictObject({ dashboardId: id, agentId: id, revision: z.int().min(0) }),
 	versions: z.strictObject({ dashboardId: id }),
 	restore: z.strictObject({
 		dashboardId: id,

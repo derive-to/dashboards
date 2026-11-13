@@ -1,5 +1,5 @@
 import type { Author, DashAdapter, Tenant, UnpublishedDraft } from "@derive-dashboards/core";
-import { dashboardRow, draftDoc } from "./rows";
+import { dashboardRow, draftAuthorId, draftDoc } from "./rows";
 import { tenantHash } from "./tenant";
 
 /** The author's open drafts of dashboards nobody has published yet, newest first. */
@@ -12,7 +12,7 @@ export async function unpublished(
 		where: [
 			{ field: "tenant_hash", value: await tenantHash(a.tenant) },
 			{ field: "author_kind", value: a.author.kind ?? "user" },
-			{ field: "author_id", value: a.author.id },
+			{ field: "author_id", value: draftAuthorId(a.author) },
 			{ field: "state", value: "open" },
 			// A draft of a published dashboard started from a version; a new one's from none.
 			{ field: "base_version", value: 0 },

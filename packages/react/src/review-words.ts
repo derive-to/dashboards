@@ -102,6 +102,8 @@ function changeInEnglish(change: Change): string {
 			return `Added the filter “${change.label}”`;
 		case "control.removed":
 			return `Removed the filter “${change.label}”`;
+		case "control.changed":
+			return `Changed the filter “${change.label}”`;
 		case "lock":
 			return "Changed what this dashboard is locked to";
 	}

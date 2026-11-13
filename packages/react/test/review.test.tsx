@@ -1,3 +1,4 @@
+import type { Doc } from "@derive-dashboards/core";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { Dashboard, DashboardsError, DashboardsProvider } from "../src/index";
@@ -55,6 +56,12 @@ describe("editing, step by step", () => {
 	});
 });
 
+/** The draft as Ada left it: her renamed "Tasks done", which Grace has since removed. */
+const withGone: Doc = {
+	...without,
+	widgets: { ...without.widgets, gone: { kind: "number", title: "Tasks done", queries: {} } },
+};
+
 describe("publishing over a newer version", () => {
 	const merged = preview({
 		head: 3,
@@ -75,7 +82,8 @@ describe("publishing over a newer version", () => {
 		const rebased: unknown[] = [];
 		let current = merged;
 		const client = editable({
-			startDraft: () => Promise.resolve(draftOf(1, without, [removed], 1)),
+			// The draft still has the widget Grace removed, so it can be put back.
+			startDraft: () => Promise.resolve(draftOf(1, withGone, [removed], 1)),
 			previewDraft: () => Promise.resolve(current),
 			rebaseDraft: (request) => {
 				rebased.push(request);

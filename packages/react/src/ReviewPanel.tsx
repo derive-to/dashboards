@@ -2,9 +2,8 @@ import {
 	type Change,
 	type CommandBody,
 	changedWidget,
-	closeGaps,
+	closeGapsCommands,
 	type Doc,
-	layoutGaps,
 	type Refusal,
 } from "@derive-dashboards/core";
 import type { ReactNode } from "react";
@@ -66,8 +65,12 @@ export function ChangeList({ changes, onPoint }: { changes: readonly Change[] } 
 	);
 }
 
-/** One change that no longer applies: what it was, why, and the two ways out. */
-function Refused({ refusal, review, busy }: { refusal: Refusal; review: Review; busy: boolean }) {
+/**
+ * One change that no longer applies: what it was, why, and the ways out. Put the widget back
+ * is offered only when the person's draft still has the widget to put back.
+ */
+function Refused(props: { refusal: Refusal; review: Review; busy: boolean; canPutBack: boolean }) {
+	const { refusal, review, busy } = props;
 	const { messages } = useDashboards();
 	const { widget } = refusal;
 	return (
@@ -85,7 +88,7 @@ function Refused({ refusal, review, busy }: { refusal: Refusal; review: Review; 
 				>
 					{messages.dropChange}
 				</button>
-				{widget === undefined ? null : (
+				{widget === undefined || !props.canPutBack ? null : (
 					<button
 						type="button"
 						className="dd-button"
@@ -101,18 +104,7 @@ function Refused({ refusal, review, busy }: { refusal: Refusal; review: Review; 
 }
 
 /** The moves that close every side gap, on every tab, as one edit; empty when there are none. */
-function gapCommands(doc: Doc): CommandBody[] {
-	return doc.tabs.flatMap((tab) =>
-		layoutGaps(tab.layout).length === 0
-			? []
-			: closeGaps(tab.layout).moves.map(({ widget: id, ...at }) => ({
-					type: "widget.move" as const,
-					id,
-					tab: tab.id,
-					at,
-				})),
-	);
-}
+const gapCommands = (doc: Doc): CommandBody[] => doc.tabs.flatMap((tab) => closeGapsCommands(tab));
 
 /** Who published the version a merge is on top of, and what they changed since the draft started. */
 function Merged({ review, onPoint }: { review: Review } & Pointing) {
@@ -141,7 +133,7 @@ function Merged({ review, onPoint }: { review: Review } & Pointing) {
 }
 
 /** The changes that no longer apply, each with its two ways out. */
-function RefusedList({ review, busy }: { review: Review; busy: boolean }) {
+function RefusedList({ review, edit, busy }: { review: Review; edit: DraftEditor; busy: boolean }) {
 	const { messages } = useDashboards();
 	const refused = review.preview?.refused ?? [];
 	if (refused.length === 0) return null;
@@ -150,7 +142,15 @@ function RefusedList({ review, busy }: { review: Review; busy: boolean }) {
 			<h4>{messages.cannotApply}</h4>
 			<ul className="dd-changes">
 				{refused.map((r) => (
-					<Refused key={r.commandId} refusal={r} review={review} busy={busy} />
+					<Refused
+						key={r.commandId}
+						refusal={r}
+						review={review}
+						busy={busy}
+						canPutBack={
+							r.widget !== undefined && edit.draft?.doc.widgets[r.widget.id] !== undefined
+						}
+					/>
 				))}
 			</ul>
 		</section>
@@ -220,7 +220,7 @@ export function ReviewPanel(
 	return (
 		<Panel title={messages.reviewTitle} onClose={props.onClose}>
 			<Merged review={review} onPoint={onPoint} />
-			<RefusedList review={review} busy={busy} />
+			<RefusedList review={review} edit={edit} busy={busy} />
 			<section>
 				<h4>
 					{edit.draft?.proposedBy === undefined ? messages.yourChanges : messages.proposedChanges}

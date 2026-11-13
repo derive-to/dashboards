@@ -43,7 +43,7 @@ const change = z.union([
 		description: z.literal(true).exactOptional(),
 	}),
 	z.looseObject({
-		kind: z.enum(["control.added", "control.removed"]),
+		kind: z.enum(["control.added", "control.removed", "control.changed"]),
 		control: z.string(),
 		label: z.string(),
 	}),
@@ -102,6 +102,7 @@ const proposal = z.looseObject({
 	title: z.string(),
 	agent: author,
 	baseVersion: z.number(),
+	revision: z.number(),
 	changes,
 	updatedAt: z.string(),
 }) satisfies z.ZodType<Proposal>;

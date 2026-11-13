@@ -108,22 +108,27 @@ export function expectHead(head: number, expected: number): void {
 }
 
 /**
- * A widget put back as the draft has it, before the draft's own edits replay: those edits are
- * already in it, so replaying them changes nothing more.
+ * A widget put back as the person's draft has it, before the draft's own edits replay: those
+ * edits are already in it, so replaying them changes nothing more. Only the draft's own
+ * widgets come back, so the endpoint's check of them is a check of everything restored.
  */
 async function putBack(row: Row, head: Doc, widgetId: string, revision: number): Promise<Kept> {
-	const source = [draftDoc(row), baseDoc(row)].find((d) => d?.widgets[widgetId] !== undefined);
-	const widget = source?.widgets[widgetId];
-	const place = source === undefined ? undefined : placementOf(source, widgetId);
+	const source = draftDoc(row);
+	const widget = source.widgets[widgetId];
+	const place = placementOf(source, widgetId);
 	const firstTab = head.tabs[0];
 	if (widget === undefined || firstTab === undefined)
-		throw new HttpError(400, "EDIT_REFUSED", `There is no widget "${widgetId}" to put back.`);
+		throw new HttpError(
+			400,
+			"EDIT_REFUSED",
+			`Your draft has no widget "${widgetId}" to put back; drop the change instead.`,
+		);
 	const tab = head.tabs.some((t) => t.id === place?.tab)
 		? (place?.tab ?? firstTab.id)
 		: firstTab.id;
 	const at = place?.at ?? { x: 0, y: 0, w: 6, h: 4 };
 	const body: CommandBody = { type: "widget.add", tab, id: widgetId, widget, at };
-	const commandId = `put-back:${widgetId}:${String(revision)}`;
+	const commandId = crypto.randomUUID();
 	return { commandId, body, revision, digest: await sha256(canonical(body)) };
 }
 
@@ -149,7 +154,12 @@ export function rebase(
 		expectHead(head.version, a.head);
 		const kept = await keptCommands(tx, row["id"]);
 		const onto = head.doc;
-		if (onto === undefined) return draftOf(row, stepsIn(kept));
+		if (onto === undefined)
+			throw new HttpError(
+				400,
+				"EDIT_REFUSED",
+				"Nothing has been published yet, so there is nothing to move the draft onto.",
+			);
 		// Put-backs join the draft's first edit, so undoing every edit takes them away too.
 		const first = Math.min(Number(row["revision"]) + 1, ...kept.map((k) => k.revision));
 		const restored = await Promise.all(a.restore.map((w) => putBack(row, onto, w, first)));

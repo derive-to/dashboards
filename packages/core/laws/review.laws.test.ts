@@ -45,6 +45,18 @@ const COMMANDS: readonly CommandBody[] = [
 	{ type: "widget.move", id: "c", tab: "more", at: { x: 0, y: 0, w: 4, h: 2 } },
 	{ type: "meta.set", title: "Other" },
 	{ type: "control.remove", id: "p" },
+	// The same id with another definition: the change list must say the filter changed.
+	{
+		type: "control.add",
+		control: {
+			id: "p",
+			label: "Priority",
+			kind: "filter",
+			member: "t.p",
+			ops: ["in"],
+			multi: true,
+		},
+	},
 	{
 		type: "lock.set",
 		entry: { id: "l", on: "t", filter: { id: "f", member: "t.p", op: "equals", values: ["x"] } },
@@ -85,16 +97,25 @@ describe("the change list", () => {
 	});
 
 	it("names every widget that was added, removed or edited, once each", () => {
-		for (const sequence of SEQUENCES) {
-			const after = run(sequence);
-			const named = diffDocs(start, after).flatMap((c) =>
-				c.kind === "widget.added" || c.kind === "widget.removed" ? [c.widget] : [],
-			);
-			const changed = [
-				...Object.keys(after.widgets).filter((w) => !(w in start.widgets)),
-				...Object.keys(start.widgets).filter((w) => !(w in after.widgets)),
-			];
-			expect(named.toSorted()).toEqual(changed.toSorted());
+		for (const base of SEQUENCES.slice(0, 30)) {
+			const before = run(base);
+			for (const sequence of SEQUENCES.slice(0, 200)) {
+				const after = run(sequence, before);
+				const changes = diffDocs(before, after);
+				const named = (kinds: readonly string[]) =>
+					changes.flatMap((c) => (kinds.includes(c.kind) && "widget" in c ? [c.widget] : []));
+				const added = Object.keys(after.widgets).filter((w) => !(w in before.widgets));
+				const removed = Object.keys(before.widgets).filter((w) => !(w in after.widgets));
+				const edited = Object.keys(after.widgets).filter(
+					(w) =>
+						w in before.widgets &&
+						canonical(before.widgets[w] ?? null) !== canonical(after.widgets[w] ?? null),
+				);
+				expect(named(["widget.added", "widget.removed"]).toSorted()).toEqual(
+					[...added, ...removed].toSorted(),
+				);
+				expect(named(["widget.edited"]).toSorted()).toEqual(edited.toSorted());
+			}
 		}
 	});
 });
@@ -107,7 +128,8 @@ describe("a replay on a newer version", () => {
 				const recorded = sequence.map((body, i) => ({ commandId: String(i), body }));
 				const merged = replay(head, recorded);
 				// A batch refuses at the first command a replay reports, so the two agree on when all apply.
-				expect(merged.refused === 0).toBe(reduceAll(head, sequence).ok);
+				const refused = merged.outcomes.filter((o) => !o.applied).length;
+				expect(refused === 0).toBe(reduceAll(head, sequence).ok);
 				expect(merged.doc).toEqual(run(sequence, head));
 				expect(merged.outcomes.map((o) => o.commandId)).toEqual(recorded.map((r) => r.commandId));
 			}

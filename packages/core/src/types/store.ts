@@ -152,6 +152,8 @@ export type Proposal = {
 	title: string;
 	agent: Author;
 	baseVersion: number;
+	/** The proposal's revision: adopting names it, so what goes in is what was checked. */
+	revision: number;
 	changes: readonly Change[];
 	updatedAt: string;
 };
@@ -221,7 +223,7 @@ export interface DashboardStore extends DashboardReader {
 	/** The open drafts agents made for a person, optionally of one dashboard. */
 	proposals(a: { tenant: Tenant; for: string; id?: string }): Promise<Proposal[]>;
 	/** Makes an agent's proposal the person's own draft, which names the agent, and closes the proposal. */
-	adopt(a: ByAuthor & { agent: Author }): Promise<Draft>;
+	adopt(a: ByAuthor & { agent: Author; expectedRevision: number }): Promise<Draft>;
 	/** Closes an agent's proposal to this person unpublished. */
 	decline(a: ByAuthor & { agent: Author }): Promise<void>;
 	/** The dashboard's published versions, newest first. */

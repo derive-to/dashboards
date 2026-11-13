@@ -87,6 +87,25 @@ export async function insertDashboard(
 	return data;
 }
 
+/**
+ * The id a draft row is kept under. An agent keeps one draft per dashboard for each person it
+ * acts for, so its work for one person never shows in another's proposal.
+ */
+export function draftAuthorId(author: Author): string {
+	return author.kind === "agent" && author.for !== undefined
+		? `${author.id}@for:${author.for}`
+		: author.id;
+}
+
+/** The agent behind an agent's draft row, with the person it acts for. */
+export function agentOfDraft(row: Row): Author {
+	const person = String(row["for_id"]);
+	const key = String(row["author_id"]);
+	const suffix = `@for:${person}`;
+	const id = key.endsWith(suffix) ? key.slice(0, -suffix.length) : key;
+	return { id, kind: "agent", for: person };
+}
+
 /** The author's draft row of a dashboard, open or closed; null when there has never been one. */
 export function draftRow(
 	db: DashAdapter,
@@ -98,7 +117,7 @@ export function draftRow(
 		where: [
 			{ field: "dashboard_id", value: dashboardId },
 			{ field: "author_kind", value: author.kind ?? "user" },
-			{ field: "author_id", value: author.id },
+			{ field: "author_id", value: draftAuthorId(author) },
 		],
 	});
 }

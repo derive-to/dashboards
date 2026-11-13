@@ -1,5 +1,5 @@
 import {
-	closeGaps,
+	closeGapsCommands,
 	type Doc,
 	type LayoutItem,
 	layoutGaps,
@@ -130,13 +130,7 @@ function Cell({ item, arrange, ...grid }: GridProps & { item: LayoutItem; arrang
 function PullLeft({ tab, edit }: { tab: Tab; edit: DraftEditor }) {
 	const { messages } = useDashboards();
 	const close = () => {
-		const commands = closeGaps(tab.layout).moves.map(({ widget: id, ...at }) => ({
-			type: "widget.move" as const,
-			id,
-			tab: tab.id,
-			at,
-		}));
-		void edit.apply(commands);
+		void edit.apply(closeGapsCommands(tab));
 	};
 	return (
 		<button type="button" className="dd-button dd-quiet" disabled={edit.busy} onClick={close}>

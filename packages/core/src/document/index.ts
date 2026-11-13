@@ -8,6 +8,7 @@ export {
 } from "./diff";
 export {
 	closeGaps,
+	closeGapsCommands,
 	freeSpot,
 	type Gap,
 	GRID_COLUMNS,
@@ -30,4 +31,4 @@ export {
 	type Widget,
 	type WidgetId,
 } from "./types";
-export { encodeView, VIEW_KEYS, type ViewState, viewFor } from "./view";
+export { encodeView, VIEW_PREFIX, type ViewState, viewFor } from "./view";

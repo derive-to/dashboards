@@ -18,6 +18,7 @@ import { loadDraft } from "./commands";
 import {
 	advanceDraft,
 	dashboardRow,
+	draftAuthorId,
 	draftOf,
 	draftRow,
 	expectRevision,
@@ -104,7 +105,7 @@ export function startDraft(
 				id: crypto.randomUUID(),
 				dashboard_id: id,
 				tenant_hash: await tenantHash(a.tenant),
-				author_id: a.author.id,
+				author_id: draftAuthorId(a.author),
 				author_kind: a.author.kind ?? "user",
 				generation: 1,
 				...fresh,

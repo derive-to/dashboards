@@ -95,12 +95,6 @@ function useSteps(
 	};
 }
 
-/**
- * The viewer's draft of one dashboard: start it, apply edits, step back and forward through
- * them, publish on top of the version a review showed, or discard. Edits apply against the
- * draft's revision; if the draft moved on, it is reloaded and the edit is reported, never
- * silently applied to a different draft.
- */
 /** Publishing or discarding the draft, which closes it. */
 function useClose(
 	dashboardId: string,
@@ -141,6 +135,12 @@ function useClose(
 	};
 }
 
+/**
+ * The viewer's draft of one dashboard: start it, apply edits, step back and forward through
+ * them, publish on top of the version a review showed, or discard. Edits apply against the
+ * draft's revision; if the draft moved on, it is reloaded and the edit is reported, never
+ * silently applied to a different draft.
+ */
 export function useDraft(dashboardId: string, onClosed: (closed: DraftClosed) => void) {
 	const { client } = useDashboards();
 	const [draft, setDraft] = useState<DraftResponse>();

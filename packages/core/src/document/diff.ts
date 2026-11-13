@@ -18,7 +18,11 @@ export type Change =
 	| { kind: "widget.edited"; widget: WidgetId; title: string; parts: readonly WidgetPart[] }
 	| { kind: "widget.moved"; widget: WidgetId; title: string; from?: Placement; to?: Placement }
 	| { kind: "meta"; title?: { from: string; to: string }; description?: true }
-	| { kind: "control.added" | "control.removed"; control: string; label: string }
+	| {
+			kind: "control.added" | "control.removed" | "control.changed";
+			control: string;
+			label: string;
+	  }
 	| { kind: "lock" };
 
 const same = (a: unknown, b: unknown) => canonical(a ?? null) === canonical(b ?? null);
@@ -94,12 +98,14 @@ function metaChange(before: Doc, after: Doc): Change[] {
 }
 
 function controlChanges(before: Doc, after: Doc): Change[] {
-	const had = new Set(before.controls.map((c) => c.id));
+	const had = new Map(before.controls.map((c) => [c.id, c]));
 	const has = new Set(after.controls.map((c) => c.id));
 	return [
-		...after.controls
-			.filter((c) => !had.has(c.id))
-			.map((c): Change => ({ kind: "control.added", control: c.id, label: c.label })),
+		...after.controls.flatMap((c): Change[] => {
+			const old = had.get(c.id);
+			if (old === undefined) return [{ kind: "control.added", control: c.id, label: c.label }];
+			return same(old, c) ? [] : [{ kind: "control.changed", control: c.id, label: c.label }];
+		}),
 		...before.controls
 			.filter((c) => !has.has(c.id))
 			.map((c): Change => ({ kind: "control.removed", control: c.id, label: c.label })),

@@ -55,6 +55,7 @@ describe("an agent's proposal", () => {
 							title: "Acme",
 							agent: { id: "bot", kind: "agent", for: "u1" },
 							baseVersion: 2,
+							revision: 1,
 							changes: [removed],
 							updatedAt: "2026-11-12T10:00:00Z",
 						},

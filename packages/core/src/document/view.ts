@@ -4,7 +4,10 @@ import type { TabId } from "./types";
 /** What a link carries: the tab open and the filters set. Never who is looking or what they may see. */
 export type ViewState = { tab?: TabId; picks: Picks };
 
-/** The parameter names a view uses, under a prefix (default `dd.`). */
+/** The prefix a view's parameters go under by default, beside the host's own. */
+export const VIEW_PREFIX = "dd.";
+
+/** The parameter names a view uses, under the prefix. */
 export const VIEW_KEYS = { tab: "tab", filter: "f." } as const;
 
 /**
@@ -12,7 +15,7 @@ export const VIEW_KEYS = { tab: "tab", filter: "f." } as const;
  * own URL beside its own parameters. Each pick is JSON, so any value round-trips;
  * `decodeView` (from `@derive-dashboards/core/schema`) reads them back.
  */
-export function encodeView(view: ViewState, prefix = "dd."): [string, string][] {
+export function encodeView(view: ViewState, prefix = VIEW_PREFIX): [string, string][] {
 	const tab: [string, string][] =
 		view.tab === undefined ? [] : [[`${prefix}${VIEW_KEYS.tab}`, view.tab]];
 	return [

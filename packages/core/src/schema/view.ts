@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { VIEW_KEYS, type ViewState } from "../document/view";
+import { VIEW_KEYS, VIEW_PREFIX, type ViewState } from "../document/view";
 import type { Picks } from "../query/types";
 import { grain, name, op, primitive } from "./query";
 
@@ -42,7 +42,7 @@ function readParam(rest: string, text: string) {
  */
 export function decodeView(
 	params: Iterable<readonly [string, string]>,
-	prefix = "dd.",
+	prefix = VIEW_PREFIX,
 ): { view: ViewState; dropped: string[] } {
 	const picks: Picks = {};
 	const dropped: string[] = [];

@@ -1,16 +1,19 @@
 import type { Author, DashAdapter, Draft, Proposal, Row, Tenant } from "@derive-dashboards/core";
 import { HttpError } from "../http";
 import { keptCommands, loadDraft, rewriteCommands } from "./commands";
-import { advanceDraft, dashboardRow, draftOf, draftRow, inTransaction, now } from "./rows";
+import {
+	advanceDraft,
+	agentOfDraft,
+	dashboardRow,
+	draftOf,
+	draftRow,
+	expectRevision,
+	inTransaction,
+	now,
+} from "./rows";
 import { tenantHash } from "./tenant";
 
 /** An agent's drafts are proposals to the person it acts for: listed, adopted or declined by them. */
-
-const agentOf = (row: Row): Author => ({
-	id: String(row["author_id"]),
-	kind: "agent",
-	for: String(row["for_id"]),
-});
 
 /** The open drafts agents made for a person, with changes, newest first. */
 export async function proposals(
@@ -39,8 +42,9 @@ export async function proposals(
 			{
 				dashboardId: draft.dashboardId,
 				title: draft.doc.meta.title,
-				agent: agentOf(row),
+				agent: agentOfDraft(row),
 				baseVersion: draft.baseVersion,
+				revision: draft.revision,
 				changes: draft.changes,
 				updatedAt: String(row["updated_at"]),
 			},
@@ -54,7 +58,8 @@ async function proposalRow(
 	a: { tenant: Tenant; id: string; agent: Author; for: string },
 ) {
 	const dashboard = await dashboardRow(tx, a.tenant, { id: a.id });
-	const row = dashboard === null ? null : await draftRow(tx, a.id, { ...a.agent, kind: "agent" });
+	const agent: Author = { id: a.agent.id, kind: "agent", for: a.for };
+	const row = dashboard === null ? null : await draftRow(tx, a.id, agent);
 	if (row?.["state"] !== "open" || row["for_id"] !== a.for)
 		throw new HttpError(404, "NOT_FOUND", "There is no open proposal from that agent for you.");
 	return row;
@@ -82,11 +87,13 @@ async function takeOver(
 			"DRAFT_CONFLICT",
 			"You have your own changes open on this dashboard. Publish or discard them first.",
 		);
-	const agent = agentOf(agentRow);
+	const agent = agentOfDraft(agentRow);
+	// The person's draft goes on from the agent's revision, so their own next edit is a step
+	// of its own and Undo takes it back first.
 	const fresh = {
 		state: "open",
 		closed_by: null,
-		revision: 1,
+		revision: Number(agentRow["revision"]),
 		base_version: agentRow["base_version"],
 		spec: agentRow["spec"],
 		base_spec: agentRow["base_spec"],
@@ -124,10 +131,12 @@ async function takeOver(
  */
 export function adopt(
 	db: DashAdapter,
-	a: { tenant: Tenant; id: string; author: Author; agent: Author },
+	a: { tenant: Tenant; id: string; author: Author; agent: Author; expectedRevision: number },
 ): Promise<Draft> {
 	return inTransaction(db, async (tx) => {
 		const agentRow = await proposalRow(tx, { ...a, for: a.author.id });
+		// Adopt exactly the proposal that was checked against the person, never a later one.
+		expectRevision(agentRow, a.expectedRevision);
 		const row = await takeOver(tx, agentRow, a);
 		await rewriteCommands(tx, row["id"], await keptCommands(tx, agentRow["id"]));
 		await close(tx, agentRow);

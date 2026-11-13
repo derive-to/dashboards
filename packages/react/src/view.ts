@@ -1,4 +1,11 @@
-import { type Doc, encodeView, type Picks, type ViewState, viewFor } from "@derive-dashboards/core";
+import {
+	type Doc,
+	encodeView,
+	type Picks,
+	VIEW_PREFIX,
+	type ViewState,
+	viewFor,
+} from "@derive-dashboards/core";
 import { useState } from "react";
 
 /**
@@ -41,7 +48,7 @@ export function linkTo(view: ViewState, linkFor?: (view: ViewState) => string): 
 	if (linkFor !== undefined) return linkFor(view);
 	const url = new URL(globalThis.location.href);
 	const keys = Array.from(url.searchParams.keys());
-	for (const key of keys) if (key.startsWith("dd.")) url.searchParams.delete(key);
+	for (const key of keys) if (key.startsWith(VIEW_PREFIX)) url.searchParams.delete(key);
 	for (const [key, value] of encodeView(view)) url.searchParams.set(key, value);
 	return url.toString();
 }

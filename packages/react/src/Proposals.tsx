@@ -41,6 +41,8 @@ export function ProposalBar(props: {
 	if (proposal === undefined) return null;
 	const agentId = proposal.agent.id;
 	const body = { dashboardId: props.dashboardId, agentId };
+	// Adopt exactly the proposal shown: if the agent changed it since, the server says so.
+	const adopt = { ...body, revision: proposal.revision };
 	return (
 		<div className="dd-proposal-bar" role="status">
 			<span>
@@ -65,7 +67,7 @@ export function ProposalBar(props: {
 				disabled={busy}
 				onClick={() =>
 					void act(async () => {
-						props.onAdopted(await client.adoptProposal(body));
+						props.onAdopted(await client.adoptProposal(adopt));
 					})
 				}
 			>

@@ -54,24 +54,31 @@ function decideEndpoints(rt: Runtime) {
 		adoptProposal: createDashEndpoint("/dashboards/proposals/adopt", {
 			method: "POST",
 			access: editDashboard,
-			parse: (input) => parseWith(bodies.proposal, input),
+			parse: (input) => parseWith(bodies.adopt, input),
 			handler: async ({ body, principal, request }) => {
 				const user = userOf(principal);
 				refuseAgent(user, "adopt a proposal");
 				const editor = editorOf(user);
 				const id = await rowId(rt, request, user, body.dashboardId);
 				const store = storeFor(rt, request);
-				const agent = agentAuthor(body.agentId);
+				// The agent's draft for this person only: nobody can check another's proposal.
+				const agent = { ...agentAuthor(body.agentId), for: user.viewer.id };
 				const proposal = await store.getDraft({ tenant: editor.tenant, id, author: agent });
 				if (proposal === null)
 					throw new HttpError(404, "NOT_FOUND", "There is no open proposal from that agent.");
+				if (proposal.revision !== body.revision)
+					throw new HttpError(
+						409,
+						"DRAFT_CONFLICT",
+						"The agent changed its proposal since you reviewed it. Review it again.",
+					);
 				const current = await store.get({ tenant: editor.tenant, idOrKey: id });
 				const resource = await dashboardResource(rt.options, request, user, body.dashboardId);
 				await checkDocument(rt, user.viewer, resource, {
 					restored: proposal.doc,
 					current: current?.doc,
 				});
-				return store.adopt({ ...editor, id, agent });
+				return store.adopt({ ...editor, id, agent, expectedRevision: body.revision });
 			},
 		}),
 		declineProposal: createDashEndpoint("/dashboards/proposals/decline", {
@@ -84,7 +91,7 @@ function decideEndpoints(rt: Runtime) {
 				await storeFor(rt, request).decline({
 					...editorOf(user),
 					id: await rowId(rt, request, user, body.dashboardId),
-					agent: agentAuthor(body.agentId),
+					agent: { ...agentAuthor(body.agentId), for: user.viewer.id },
 				});
 				return { declined: true as const };
 			},

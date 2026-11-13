@@ -23,7 +23,7 @@ export function commandWidget(body: CommandBody): WidgetId | undefined {
 export function replay(
 	doc: Doc,
 	commands: readonly Recorded[],
-): { doc: Doc; outcomes: Replayed[]; refused: number } {
+): { doc: Doc; outcomes: Replayed[] } {
 	let current = doc;
 	const outcomes: Replayed[] = [];
 	for (const { commandId, body } of commands) {
@@ -41,5 +41,5 @@ export function replay(
 			...(widget === undefined ? {} : { widget }),
 		});
 	}
-	return { doc: current, outcomes, refused: outcomes.filter((o) => !o.applied).length };
+	return { doc: current, outcomes };
 }

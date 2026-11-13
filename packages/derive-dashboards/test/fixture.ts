@@ -79,6 +79,13 @@ export const VIEWERS: Record<string, Viewer> = {
 	narrow: { id: "u3", tenant: { org: "a" }, roles: ["admin"] },
 	/** An agent acting for the admin: it drafts, and the admin reviews and publishes. */
 	agent: { id: "research-bot", tenant: { org: "a" }, roles: ["admin"], agent: { for: "u1" } },
+	/** The same agent acting for the narrow admin: its work for each person stays apart. */
+	agentForNarrow: {
+		id: "research-bot",
+		tenant: { org: "a" },
+		roles: ["admin"],
+		agent: { for: "u3" },
+	},
 };
 
 export const db = new PGlite();

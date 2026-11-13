@@ -3,8 +3,6 @@ import { versionDoc } from "./checks";
 import { loadDashboard } from "./dashboards";
 import { draftDoc, editorOf, rowId, storeFor } from "./editing";
 import type { Runtime } from "./execute";
-import { HttpError } from "./http";
-import { dashboardResource } from "./owner";
 import type { userOf } from "./request";
 
 /** Which document a tile request runs against, and who may ask for each. */
@@ -36,9 +34,6 @@ export async function docFor(rt: Runtime, a: TileCtx, principal: ReturnType<type
 		return { id: a.dashboardId, document: merged.doc };
 	}
 	if (a.at !== undefined) {
-		const resource = await dashboardResource(rt.options, a.request, principal, a.dashboardId);
-		if (!(await rt.options.access.can(principal.viewer, "edit", resource)))
-			throw new HttpError(403, "FORBIDDEN", "Previewing an earlier version needs edit.");
 		const old = await versionDoc(rt, a.request, principal, { ...a, version: a.at });
 		return { id: a.dashboardId, document: old.doc };
 	}

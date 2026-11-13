@@ -191,7 +191,7 @@ export type CoreContract = {
 		answer: { proposals: Proposal[] };
 	};
 	"/dashboards/proposals/adopt": {
-		body: { dashboardId: string; agentId: string };
+		body: { dashboardId: string; agentId: string; revision: number };
 		answer: DraftResponse;
 	};
 	"/dashboards/proposals/decline": {
@@ -210,4 +210,4 @@ export type CoreContract = {
  * than reading a shape it does not know. A test recomputes it from the answer schemas, so a
  * change to an answer fails until this is updated.
  */
-export const CONTRACT_VERSION = "e2634ec8f2c9baa8";
+export const CONTRACT_VERSION = "dbc71e3ea5697458";

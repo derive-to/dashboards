@@ -102,9 +102,9 @@ export async function checkDocument(
 }
 
 /**
- * An earlier published version of a dashboard, for a preview: refused when it is not there,
- * and, when its lock differs from the current one, without `manage`, so a preview never shows
- * more than the person could see by restoring it.
+ * An earlier published version of a dashboard: the one rule for reading one, whether to
+ * preview it, run its tiles or copy it. It needs `edit`, and `manage` when its lock differs
+ * from the current one, so it never shows more than the person could see by restoring it.
  */
 export async function versionDoc(
 	rt: Runtime,
@@ -112,6 +112,9 @@ export async function versionDoc(
 	user: User,
 	ref: { dashboardId: string; version: number },
 ) {
+	const resource = await dashboardResource(rt.options, request, user, ref.dashboardId);
+	if (!(await rt.options.access.can(user.viewer, "edit", resource)))
+		throw new HttpError(403, "FORBIDDEN", "Reading an earlier version needs edit.");
 	const id = await storedId(rt, request, user, ref.dashboardId);
 	const store = storeFor(rt, request);
 	const { tenant } = editorOf(user);
@@ -119,14 +122,12 @@ export async function versionDoc(
 	if (id === null || old === null)
 		throw new HttpError(404, "NOT_FOUND", `There is no version ${String(ref.version)}.`);
 	const current = await store.get({ tenant, idOrKey: id });
-	if (current !== null && lockChanged(current.doc, old.doc)) {
-		const resource = await dashboardResource(rt.options, request, user, ref.dashboardId);
-		if (!(await rt.options.access.can(user.viewer, "manage", resource)))
-			throw new HttpError(
-				403,
-				"FORBIDDEN",
-				"That version has a different lock; seeing it needs manage.",
-			);
-	}
+	const looser = current !== null && lockChanged(current.doc, old.doc);
+	if (looser && !(await rt.options.access.can(user.viewer, "manage", resource)))
+		throw new HttpError(
+			403,
+			"FORBIDDEN",
+			"That version has a different lock; seeing it needs manage.",
+		);
 	return old;
 }

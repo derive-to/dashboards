@@ -36,6 +36,7 @@ describe("agents", () => {
 		const adopted = await ask("/dashboards/proposals/adopt", "admin", {
 			dashboardId: id,
 			agentId: "research-bot",
+			revision: 1,
 		});
 		expect(adopted.body).toMatchObject({
 			proposedBy: { id: "research-bot", kind: "agent" },

@@ -7,13 +7,6 @@ import type { DraftEditor } from "./draft";
 /** Why the review is showing a fresh result: someone published while the person was reviewing. */
 export type Moved = { from: number; to: number };
 
-/**
- * The review of a draft before it goes live, for the review panel or a host's own: what
- * publishing would change, what others published since the draft started, and each change
- * that no longer applies. `drop` and `putBack` decide those; `publish` sends the version the
- * review was on top of, so nothing goes live that was not shown. If another version came in
- * the meantime, the review refreshes in place instead of publishing (`moved` says so).
- */
 /** The preview of what publishing would do, loaded on request, with its failure kept to show. */
 function usePreview(dashboardId: string) {
 	const { client } = useDashboards();
@@ -37,6 +30,13 @@ function usePreview(dashboardId: string) {
 	return { preview, setPreview, loading, failed, load };
 }
 
+/**
+ * The review of a draft before it goes live, for the review panel or a host's own: what
+ * publishing would change, what others published since the draft started, and each change
+ * that no longer applies. `drop` and `putBack` decide those; `publish` sends the version the
+ * review was on top of, so nothing goes live that was not shown. If another version came in
+ * the meantime, the review refreshes in place instead of publishing (`moved` says so).
+ */
 export function useReview(dashboardId: string, edit: DraftEditor) {
 	const { client } = useDashboards();
 	const { preview, setPreview, loading, failed, load } = usePreview(dashboardId);

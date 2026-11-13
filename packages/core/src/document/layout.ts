@@ -1,4 +1,4 @@
-import type { Doc, LayoutItem, Tab } from "./types";
+import type { CommandBody, Doc, LayoutItem, Tab } from "./types";
 
 /** The grid is 12 columns wide; rows are as many as the widgets need. */
 export const GRID_COLUMNS = 12;
@@ -125,6 +125,16 @@ export function closeGaps(layout: readonly LayoutItem[]): {
 		moves.push(moved);
 	}
 	return { layout: current, moves };
+}
+
+/** The `widget.move` commands that close a tab's side gaps, as one edit; none when it has none. */
+export function closeGapsCommands(tab: Tab): Extract<CommandBody, { type: "widget.move" }>[] {
+	return closeGaps(tab.layout).moves.map(({ widget: id, ...at }) => ({
+		type: "widget.move",
+		id,
+		tab: tab.id,
+		at,
+	}));
 }
 
 /**
