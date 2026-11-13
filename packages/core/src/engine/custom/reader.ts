@@ -2,7 +2,7 @@ import { decimalColumns } from "../../model/storage";
 import { refuseNaN } from "../nan";
 import type { Level, LevelRead, Reader, Reads, Store } from "../reader";
 import type { Asking } from "./ask";
-import { checkNaN, levelOf } from "./level";
+import { checkNaN, lessKept, levelOf } from "./level";
 import { queryOf } from "./query";
 import { customRecords } from "./records";
 import type { CustomSource, ReadContext } from "./request";
@@ -39,7 +39,13 @@ function customReads(ask: Asking, query: ReadsOf[0], span: ReadsOf[1]): Reads {
 		const [, read] = await Promise.all([checking, levelOf(ask, q, l)]);
 		return read;
 	};
-	return { level, ranks: (index) => q.measures[index]?.ranks === true, windowTotals: false };
+	const less = lessKept(q);
+	return {
+		level,
+		ranks: (index) => q.measures[index]?.ranks === true,
+		windowTotals: false,
+		...(less === undefined ? {} : { lessKept: less }),
+	};
 }
 
 /**

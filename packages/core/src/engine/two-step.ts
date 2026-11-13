@@ -19,7 +19,7 @@ export type Parts = {
 	bucket: Fragment | undefined;
 };
 
-type Rows = Pick<Prepared, "scope" | "from" | "where">;
+type Rows = Pick<Prepared, "scope" | "from" | "where" | "bucketJoin">;
 
 export const isCi = (m: MemberSql) => m.type === "string" && m.collation === "ci";
 
@@ -126,5 +126,6 @@ export function firstStep(p: Prepared, staged: Staged, level: Level): Fragment {
 		...staged.parts.map((part, j) => sql`${part} AS ${ident(`p${j}`)}`),
 		sql`count(*) AS ${ident("n")}`,
 	];
-	return sql`SELECT ${join(select)} FROM ${p.from} WHERE ${p.where}${positions(named.length)}`;
+	const from = bucket === undefined ? p.from : sql`${p.from} ${p.bucketJoin ?? sql``}`;
+	return sql`SELECT ${join(select)} FROM ${from} WHERE ${p.where}${positions(named.length)}`;
 }

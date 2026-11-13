@@ -60,11 +60,14 @@ export function merged(m: MeasureCols, values: readonly Fragment[]): MeasureCols
 	return fromParts(aggs, parts.finish, { decode: m.decode, ...additive });
 }
 
-/** A measure's columns over every group of a grouped statement, as windows: its total. */
-export function totalOf(m: MeasureCols): readonly Fragment[] {
+/**
+ * A measure's columns over the groups of a grouped statement in each window `over`: with
+ * `OVER ()` its total, partitioned by the keys a group's over every bucket.
+ */
+export function windowOf(m: MeasureCols, over: Fragment = sql` OVER ()`): Finished {
 	const parts = m.parts;
 	if (parts === undefined) throw new TypeError("A measure without parts has no total of groups.");
-	return parts.finish(parts.aggs.map((a) => mergeOf(a, a.agg, sql` OVER ()`))).sql;
+	return parts.finish(parts.aggs.map((a) => mergeOf(a, a.agg, over)));
 }
 
 /** A ratio of two measures with parts has the parts of both. */

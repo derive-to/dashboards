@@ -1,8 +1,9 @@
 import type { Cell } from "../query/types";
 import { readsTotal } from "../result/calc";
 import type { Key } from "../result/order";
+import { canonical } from "../value/canonical";
 import { otherOf, restriction } from "./other";
-import { type Groups, type Ranked, ranked, readGroups } from "./rank";
+import { type Groups, type Ranked, ranked, readGroups, readSeries } from "./rank";
 import { both, levelRows, type Pass } from "./reader";
 import { bucketRefs, type Refs, refsOf, totalRefs } from "./refs";
 import { type Decoded, fill, perBucketRows, sortSplit, withCalcs } from "./shape";
@@ -25,33 +26,64 @@ async function totalsFrom(pass: Pass, rows: readonly Decoded[]): Promise<Totals>
 	return { refs, ...mine, totals: perBucketRows(query, rows, (b) => bucketRefs(refs, b, true)) };
 }
 
+/** Whether Other is the query's total less the kept groups (`otherOf`): no grain, every measure adds up. */
+const otherByLess = ({ query, reads }: Pass): boolean =>
+	query.other === true &&
+	query.limit !== undefined &&
+	query.time?.grain === undefined &&
+	reads.lessKept !== undefined;
+
+const TOTAL = { bucket: true, keys: false, nonEmpty: true } as const;
+
 /**
  * The per-bucket totals, read when the query returns them or a formula reads them: from the
- * uncut query's rows when the dimensions have cuts.
+ * uncut query's rows when the dimensions have cuts. When Other is the total less the kept
+ * groups, this query's own total too, so it is read beside the groups, not after them.
  */
 async function totalsOf(pass: Pass): Promise<Totals> {
 	const whole = pass.whole ?? pass;
-	const rows =
-		pass.query.total === true || readsTotal(pass.query)
-			? await levelRows(whole, { bucket: true, keys: false, nonEmpty: true })
-			: [];
-	return totalsFrom(pass, rows);
+	const wanted = pass.query.total === true || readsTotal(pass.query);
+	// Asked first, so it is the read that counts NaN in every row (`customReader`).
+	const alone =
+		otherByLess(pass) && !(wanted && pass.whole === undefined) ? levelRows(pass, TOTAL) : undefined;
+	const rows = wanted ? await levelRows(whole, TOTAL) : [];
+	const totals = await totalsFrom(pass, rows);
+	const [own] = (await alone) ?? [];
+	return own === undefined ? totals : { ...totals, own };
 }
 
 /**
  * Whether the total is read beside the groups, as windows over them: a grouped query without a
  * grain or cuts whose measures all merge over groups (no distinct count or percentile), and
- * which returns its total or has a formula that reads it. One statement then reads both.
+ * which returns its total, has a formula that reads it, or has an Other that is the total less
+ * the kept groups (`otherOf`). One statement then reads both.
  */
-const totalsInGroups = (pass: Pass): boolean =>
-	pass.whole === undefined &&
-	pass.query.time?.grain === undefined &&
-	pass.reads.windowTotals &&
-	(pass.query.total === true || readsTotal(pass.query));
-
-async function timeRows(pass: Pass, r: Ranked, refs: Refs): Promise<Cell[][]> {
+const totalsInGroups = (pass: Pass): boolean => {
 	const { query } = pass;
-	const split = await levelRows(pass, { bucket: true, keys: true, ...restriction(pass, r, false) });
+	return (
+		pass.whole === undefined &&
+		query.time?.grain === undefined &&
+		pass.reads.windowTotals &&
+		(query.total === true || readsTotal(query) || otherByLess(pass))
+	);
+};
+
+/** The rows by bucket of the kept groups: of those read with the groups, or read now. */
+function keptByBucket(pass: Pass, r: Ranked, series: Decoded[] | undefined): Promise<Decoded[]> {
+	if (series === undefined)
+		return levelRows(pass, { bucket: true, keys: true, ...restriction(pass, r, false) });
+	const kept = new Set(r.kept.map((g) => canonical(g.key)));
+	return Promise.resolve(series.filter((d) => kept.has(canonical(d.key))));
+}
+
+async function timeRows(
+	pass: Pass,
+	r: Ranked,
+	refs: Refs,
+	series: Decoded[] | undefined,
+): Promise<Cell[][]> {
+	const { query } = pass;
+	const split = await keptByBucket(pass, r, series);
 	const groups = split.map((d) => ({
 		key: [d.bucket, ...d.key],
 		value: withCalcs(query, d.cells, totalRefs(refs, d.bucket)),
@@ -83,7 +115,7 @@ export async function answered(pass: Pass): Promise<Answered> {
 			pass,
 			read.total === undefined ? [] : [read.total],
 		);
-		const { answer, groups } = await groupedRows(pass, read, refs, own);
+		const { answer, groups } = await groupedRows(pass, { groups: read }, refs, own);
 		return { answer: { ...answer, ...totals }, groups };
 	}
 	const [{ refs, own, ...totals }, read] = await both(
@@ -93,15 +125,22 @@ export async function answered(pass: Pass): Promise<Answered> {
 	);
 	if (read.only !== undefined)
 		return { answer: { rows: [onlyRow(pass, refs, read.only)], ...totals } };
-	const { answer, groups } = await groupedRows(pass, read.groups, refs, own);
+	const { answer, groups } = await groupedRows(pass, read, refs, own);
 	return { answer: { ...answer, ...totals }, ...(grouped ? { groups } : {}) };
 }
 
-/** The read besides the totals: the groups, the one row of a query with neither, or nothing yet. */
-async function rowsRead(
-	pass: Pass,
-	grouped: boolean,
-): Promise<{ groups?: Groups; only?: Decoded[] }> {
+type RowsRead = { groups?: Groups; series?: Decoded[]; only?: Decoded[] };
+
+/**
+ * The read besides the totals: the groups (of a time series, with its rows by bucket, when
+ * every measure merges), the one row of a query with neither, or nothing yet.
+ */
+async function rowsRead(pass: Pass, grouped: boolean): Promise<RowsRead> {
+	const grain = pass.query.time?.grain !== undefined;
+	if (grouped && grain && pass.reads.windowTotals) {
+		const { read, rows } = await readSeries(pass);
+		return { groups: read, series: rows };
+	}
 	if (grouped) return { groups: await readGroups(pass, false) };
 	if (pass.query.time?.grain !== undefined) return {};
 	return { only: await levelRows(pass, { bucket: false, keys: false }) };
@@ -119,15 +158,16 @@ function onlyRow(pass: Pass, refs: Refs, [only]: readonly Decoded[]): Cell[] {
 /** The rows of a grouped or time-split query, and Other; cut at the row cap. */
 async function groupedRows(
 	pass: Pass,
-	read: Groups | undefined,
+	read: Pick<RowsRead, "groups" | "series">,
 	refs: Refs,
 	own: Decoded | undefined,
 ): Promise<Answered & { groups: readonly Key[] }> {
-	const r = read === undefined ? NOT_RANKED : await ranked(pass, refs, read);
+	const r = read.groups === undefined ? NOT_RANKED : await ranked(pass, refs, read.groups);
 	const [other, rows] = await both(
 		pass.concurrent,
 		() => otherOf(pass, r, refs, own),
-		() => (pass.query.time?.grain === undefined ? keptRows(r) : timeRows(pass, r, refs)),
+		() =>
+			pass.query.time?.grain === undefined ? keptRows(r) : timeRows(pass, r, refs, read.series),
 	);
 	const cap = pass.input.maxRows ?? Infinity;
 	const truncated = r.truncated || rows.length > cap;

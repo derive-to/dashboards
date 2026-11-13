@@ -42,6 +42,7 @@ const rows: DataRow[] = [
 	{ id: "b", org_id: "o1", team: "red", status: "done", amount: "2.00" },
 	{ id: "c", org_id: "o1", team: "Blue", status: "open", amount: "4.25" },
 	{ id: "g", org_id: "o1", team: "Gold", status: "late", amount: "0.25" },
+	{ id: "h", org_id: "o1", team: "Gold", status: "void", amount: null },
 	{ id: "d", org_id: "o2", team: "Blue", status: "open", amount: "NaN" },
 	{ id: "e", org_id: "o2", team: "Blue", status: "done", amount: "1.00" },
 	{ id: "f", org_id: "o2", team: "Blue", status: "late", amount: "2.00" },
@@ -116,8 +117,18 @@ describe("the reads a query asks of a custom source", () => {
 			other: true,
 			total: true,
 		});
-		// The totals (counting NaN), the groups beside them, then Other of the groups left out.
-		expect(await reads(query)).toEqual({ reads: 3, most: 2 });
+		// The totals (counting NaN) and the groups beside them; Other is the total less the kept.
+		expect(await reads(query)).toEqual({ reads: 2, most: 2 });
+	});
+
+	it("asks for the total beside the groups when Other is the total less the kept groups", async () => {
+		const query = q(["line.amount", "line.count"], {
+			dimensions: [{ id: "d1", member: "line.status" }],
+			limit: 3,
+			other: true,
+		});
+		// Other is void alone, whose amount is no value: its sum is null, not zero.
+		expect(await reads(query)).toEqual({ reads: 2, most: 2 });
 	});
 
 	it("asks for a cut's kept rows and Other's at once", async () => {

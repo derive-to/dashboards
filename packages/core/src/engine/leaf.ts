@@ -82,11 +82,16 @@ function bound(c: Ctx, value: Primitive | undefined, side: "over" | "under"): Fr
 	return [side === "over" ? sql`${column} > ${literal}` : sql`${column} < ${literal}`];
 }
 
+/**
+ * `test` beside the bounds an index answers: there it only rechecks them, so it is written so
+ * the planner estimates the rows from the bounds alone.
+ */
+const beside = (c: Ctx, near: readonly Fragment[], test: Fragment): Fragment =>
+	near.length === 0 ? test : all([...near, c.b.dialect.recheck(test)]);
+
 function eq(c: Ctx, x: Fragment, y: Fragment, value?: Primitive): Fragment {
-	if (c.operand.type !== "string") {
-		const near = [...bound(c, value, "over"), ...bound(c, value, "under")];
-		return all([...near, sql`${x} = ${y}`]);
-	}
+	if (c.operand.type !== "string")
+		return beside(c, [...bound(c, value, "over"), ...bound(c, value, "under")], sql`${x} = ${y}`);
 	if (!c.side.plain) {
 		const part = sql`${c.b.dialect.binary(x)} = ${y}`;
 		if (value === undefined) return part;
@@ -95,12 +100,13 @@ function eq(c: Ctx, x: Fragment, y: Fragment, value?: Primitive): Fragment {
 		// the one expression an index can hold: `derive_dashboards_fold(column)`.
 		return sql`(${part} AND ${c.b.dialect.fold(c.operand.sql)} = ${param(c.b, value, c.operand)})`;
 	}
-	const text = c.b.dialect.equals(x, y);
 	const native = c.operand.native;
 	if (native === undefined || typeof value !== "string" || !readsAs(native.type, value))
-		return text;
-	// The same test of the column in its own type, which an index on it answers (`native.ts`).
-	return sql`(${native.column} = ${c.b.dialect.cast(sql`${value}`, native.type)} AND ${text})`;
+		return c.b.dialect.equals(x, y);
+	// The same test of the column in its own type, which an index on it answers (`native.ts`);
+	// the text form's equality by code point rechecks it.
+	const own = sql`${native.column} = ${c.b.dialect.cast(sql`${value}`, native.type)}`;
+	return beside(c, [own], sql`${c.b.dialect.binary(x)} = ${y}`);
 }
 const lt = (c: Ctx, x: Fragment, y: Fragment) =>
 	c.operand.type === "string"
@@ -121,24 +127,24 @@ const isEq =
 const isLt =
 	(c: Ctx): Test =>
 	(x, y, value) =>
-		all([...bound(c, value, "under"), lt(c, x, y)]);
+		beside(c, bound(c, value, "under"), lt(c, x, y));
 const isGt =
 	(c: Ctx): Test =>
 	(x, y, value) =>
-		all([...bound(c, value, "over"), lt(c, y, x)]);
+		beside(c, bound(c, value, "over"), lt(c, y, x));
 /** Text orders by code point, so it is less or equal by code point; any other type, plainly. */
 const atLeast =
 	(c: Ctx): Test =>
 	(x, y, value) =>
 		c.operand.type === "string"
 			? sql`(${lt(c, y, x)} OR ${eq(c, x, y)})`
-			: all([...bound(c, value, "over"), sql`${x} >= ${y}`]);
+			: beside(c, bound(c, value, "over"), sql`${x} >= ${y}`);
 const atMost =
 	(c: Ctx): Test =>
 	(x, y, value) =>
 		c.operand.type === "string"
 			? sql`(${lt(c, x, y)} OR ${eq(c, x, y)})`
-			: all([...bound(c, value, "under"), sql`${x} <= ${y}`]);
+			: beside(c, bound(c, value, "under"), sql`${x} <= ${y}`);
 /** A substring test, by code point whatever the column's collation; no index answers one. */
 const onText =
 	(c: Ctx, test: Test): Test =>

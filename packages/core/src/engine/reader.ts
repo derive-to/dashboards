@@ -24,9 +24,16 @@ export type Level = {
 	take?: number;
 	/** Each row also carries the measures over every group, before any cut: the total. */
 	totals?: boolean;
+	/**
+	 * A time series (`bucket` and `keys`) read with its groups, when every measure merges
+	 * (`Reads.windowTotals`): each row also carries its group's measures over every bucket, and
+	 * only the rows of the first `take` groups, in `order` then by key, are read.
+	 */
+	series?: { order?: readonly OrderBy[]; take?: number };
 };
 
-export type LevelRead = { rows: Decoded[]; total?: Decoded };
+/** `groups`: with `Level.series`, each group read, over every bucket, in rank order. */
+export type LevelRead = { rows: Decoded[]; total?: Decoded; groups?: Decoded[] };
 
 /**
  * How one query's levels are read. Every reader reads plain levels; the SQL reader also has
@@ -36,7 +43,10 @@ export type Reads = {
 	level(level: Level): Promise<LevelRead>;
 	/** Whether the store ranks groups by measure `index` exactly as the shape step would. */
 	ranks(index: number): boolean;
-	/** Whether a grouped level can carry its total (`Level.totals`), as windows over the groups. */
+	/**
+	 * Whether a grouped level can carry its total (`Level.totals`), as windows over the groups,
+	 * and a time series its groups (`Level.series`).
+	 */
 	windowTotals: boolean;
 	/** Other as the total less the kept groups, column by column, when every measure adds up. */
 	lessKept?: (total: Decoded, kept: readonly (readonly unknown[])[]) => Decoded;
