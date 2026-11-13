@@ -40,6 +40,8 @@ function rights(data: DashboardResponse | undefined, editable: boolean) {
 	return {
 		version: data?.version ?? 0,
 		canEdit: editable && data?.can.edit === true,
+		/** False for an agent: its draft waits as a proposal for the person it acts for. */
+		canPublish: data?.can.publish === true,
 		waiting: editable && data?.hasDraft === true,
 	};
 }

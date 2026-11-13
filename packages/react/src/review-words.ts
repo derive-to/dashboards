@@ -10,6 +10,9 @@ export type ReviewMessages = {
 	redo: string;
 	reviewAndPublish: string;
 	fromProposal: (agent: string) => string;
+	/** An agent's own bar: its changes wait for the person it acts for. */
+	proposing: string;
+	proposedChanges: string;
 	undid: (what: string) => string;
 	/** What an undone edit was, from its first command and the widget's title: "moved “Hours”". */
 	undone: (type: CommandBody["type"], title: string | undefined) => string;
@@ -67,29 +70,41 @@ const PARTS: Record<WidgetPart, string> = {
 const list = (items: readonly string[]) =>
 	items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1) ?? ""}`;
 
-type Of<K extends Change["kind"]> = Change & { kind: K };
+type WidgetChange = Extract<Change, { widget: string }>;
 
-/** Each kind of change in words. */
-const CHANGES: { [K in Change["kind"]]: (change: Of<K>) => string } = {
-	"widget.added": (c) => `Added “${c.title}”`,
-	"widget.removed": (c) => `Removed “${c.title}”`,
-	"widget.edited": (c) => `Changed the ${list(c.parts.map((p) => PARTS[p]))} of “${c.title}”`,
-	"widget.moved": (c) =>
-		c.from?.tab === c.to?.tab
-			? `Moved or resized “${c.title}”`
-			: `Moved “${c.title}” to another tab`,
-	meta: (c) =>
-		c.title === undefined ? "Changed the description" : `Renamed the dashboard to “${c.title.to}”`,
-	"control.added": (c) => `Added the filter “${c.label}”`,
-	"control.removed": (c) => `Removed the filter “${c.label}”`,
-	lock: () => "Changed what this dashboard is locked to",
-};
+const isWidgetChange = (change: Change): change is WidgetChange => "widget" in change;
+
+/** A change to one widget, in words. */
+function widgetInEnglish(c: WidgetChange): string {
+	switch (c.kind) {
+		case "widget.added":
+			return `Added “${c.title}”`;
+		case "widget.removed":
+			return `Removed “${c.title}”`;
+		case "widget.edited":
+			return `Changed the ${list(c.parts.map((p) => PARTS[p]))} of “${c.title}”`;
+		case "widget.moved":
+			return c.from?.tab === c.to?.tab
+				? `Moved or resized “${c.title}”`
+				: `Moved “${c.title}” to another tab`;
+	}
+}
 
 /** One change in words. */
 function changeInEnglish(change: Change): string {
-	// The change's own kind picked the entry, so the entry takes this change.
-	const say = CHANGES[change.kind] as (change: Change) => string;
-	return say(change);
+	if (isWidgetChange(change)) return widgetInEnglish(change);
+	switch (change.kind) {
+		case "meta":
+			return change.title === undefined
+				? "Changed the description"
+				: `Renamed the dashboard to “${change.title.to}”`;
+		case "control.added":
+			return `Added the filter “${change.label}”`;
+		case "control.removed":
+			return `Removed the filter “${change.label}”`;
+		case "lock":
+			return "Changed what this dashboard is locked to";
+	}
 }
 
 const plural = (n: number, one: string) => `${String(n)} ${one}${n === 1 ? "" : "s"}`;
@@ -102,6 +117,8 @@ export const ENGLISH_REVIEW: ReviewMessages = {
 	redo: "Redo",
 	reviewAndPublish: "Review and publish",
 	fromProposal: (agent) => `From ${agent}'s proposal`,
+	proposing: "Proposing changes. The person you act for reviews and publishes them.",
+	proposedChanges: "Proposed changes",
 	undid: (what) => `Undid: ${what}`,
 	undone: (type, title) => {
 		const named = title === undefined ? "a widget" : `“${title}”`;

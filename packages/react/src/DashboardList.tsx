@@ -30,21 +30,76 @@ function useCreate(onOpen: (id: string) => void, refresh: () => Promise<void>) {
 	return { making, error, create };
 }
 
+/** Copy link on a row, shown on hover or focus, when the host says how to link a dashboard. */
+function CopyLink({ id, linkFor }: { id: string; linkFor: (id: string) => string }) {
+	const { messages } = useDashboards();
+	const [copied, setCopied] = useState(false);
+	return (
+		<button
+			type="button"
+			className="dd-list-copy"
+			aria-label={messages.copyLink}
+			onClick={() => {
+				const copy = async () => {
+					await navigator.clipboard.writeText(linkFor(id));
+					setCopied(true);
+				};
+				void copy();
+			}}
+		>
+			{copied ? messages.copied : messages.copyLink}
+		</button>
+	);
+}
+
+/** A search box once the list is long, and a line when nothing matches. */
+function Search(props: {
+	all: DashboardListResponse["dashboards"];
+	search: string;
+	setSearch: (search: string) => void;
+	shown: number;
+}) {
+	const { messages } = useDashboards();
+	const { all, search, setSearch } = props;
+	return (
+		<>
+			{all.length > 6 ? (
+				<input
+					type="search"
+					className="dd-list-search"
+					aria-label={messages.searchDashboards}
+					placeholder={messages.searchDashboards}
+					value={search}
+					onChange={(event) => {
+						setSearch(event.target.value);
+					}}
+				/>
+			) : null}
+			{props.shown === 0 && all.length > 0 ? (
+				<p className="dd-tile-note">{messages.noMatches}</p>
+			) : null}
+		</>
+	);
+}
+
 /** The dashboards, each a button that opens it; the viewer's unpublished ones say so. */
 function Items({
 	items,
 	current,
 	onOpen,
+	linkFor,
 }: {
 	items: DashboardListResponse["dashboards"];
 	current: string | undefined;
 	onOpen: (id: string) => void;
+	linkFor?: ((id: string) => string) | undefined;
 }) {
 	const { messages } = useDashboards();
 	return (
 		<ul>
 			{items.map((d) => (
 				<li key={d.id}>
+					{linkFor === undefined ? null : <CopyLink id={d.id} linkFor={linkFor} />}
 					<button
 						type="button"
 						aria-current={d.id === current ? "page" : undefined}
@@ -63,18 +118,26 @@ function Items({
 
 /**
  * Every dashboard the viewer can open, theirs not yet published marked as drafts, and
- * "+ New dashboard" for those who may make one, which opens it straight into editing. The host decides
- * where a dashboard opens: `onOpen` gets its id.
+ * "+ New dashboard" for those who may make one, which opens it straight into editing. A long
+ * list gets a search box. The host decides where a dashboard opens (`onOpen` gets its id) and,
+ * with `linkFor`, how to link to one: each row then has Copy link.
  */
 export function DashboardList({
 	current,
 	onOpen,
+	linkFor,
 }: {
 	current?: string;
 	onOpen: (id: string) => void;
+	/** A link to a dashboard by id: each row gets Copy link. */
+	linkFor?: (id: string) => string;
 }) {
 	const { client, messages } = useDashboards();
 	const list = useSWR(LIST_KEY, () => client.listDashboards());
+	const [search, setSearch] = useState("");
+	const all = list.data?.dashboards ?? [];
+	const words = search.trim().toLocaleLowerCase();
+	const shown = words === "" ? all : all.filter((d) => d.title.toLocaleLowerCase().includes(words));
 	const { making, error, create } = useCreate(onOpen, async () => {
 		await list.mutate();
 	});
@@ -100,7 +163,8 @@ export function DashboardList({
 					{messages.listFailed}
 				</p>
 			)}
-			<Items items={list.data?.dashboards ?? []} current={current} onOpen={onOpen} />
+			<Search all={all} search={search} setSearch={setSearch} shown={shown.length} />
+			<Items items={shown} current={current} onOpen={onOpen} linkFor={linkFor} />
 		</nav>
 	);
 }

@@ -121,8 +121,8 @@ export function baseDoc(row: Row): Doc | undefined {
 /** Who a draft row names in a column pair, if anyone. */
 export function authorIn(row: Row, prefix: string): Author | undefined {
 	const id = row[`${prefix}_id`];
-	if (id === null || id === undefined) return undefined;
-	return { id: String(id), kind: row[`${prefix}_kind`] === "agent" ? "agent" : "user" };
+	if (typeof id !== "string") return undefined;
+	return { id, kind: row[`${prefix}_kind`] === "agent" ? "agent" : "user" };
 }
 
 /** A draft row as the client reads it; `steps` is how many edits Undo can step back through. */

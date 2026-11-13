@@ -39,7 +39,12 @@ export const preview = (over: Partial<Preview> = {}): Preview => ({
 export const editable = (client: Partial<DashboardsClient>): DashboardsClient => ({
 	...fakeClient([]),
 	getDashboard: (id) =>
-		Promise.resolve({ id, version: 2, document: doc, can: { edit: true, manage: false } }),
+		Promise.resolve({
+			id,
+			version: 2,
+			document: doc,
+			can: { edit: true, manage: false, publish: true },
+		}),
 	startDraft: () => Promise.resolve(draftOf(0, doc, [], 0)),
 	...client,
 });

@@ -101,7 +101,8 @@ describe("earlier versions", () => {
 			from: { dashboardId: id, version: 1 },
 		});
 		expect(copy.body.doc?.meta.title).toBe("Copy of Old");
-		expect(copy.body.doc?.widgets).toEqual({ w1: expect.anything() });
+		const made = await ask("/dashboards/get", "admin", { dashboardId: idOf(copy.body) });
+		expect(widgetIds(made.body)).toEqual(["w1"]);
 		expect(idOf(copy.body)).not.toBe(id);
 	});
 });

@@ -14,7 +14,10 @@ describe("editing a dashboard as a draft", () => {
 		});
 		expect(applied.body.draft?.doc.widgets).toHaveProperty("total");
 		const seen = await ask("/dashboards/get", "member", { dashboardId: "default:tasks" });
-		expect(seen.body).toMatchObject({ version: 0, can: { edit: false, manage: false } });
+		expect(seen.body).toMatchObject({
+			version: 0,
+			can: { edit: false, manage: false, publish: false },
+		});
 		expect(seen.body.document?.widgets).not.toHaveProperty("total");
 		const tile = await ask("/dashboards/tile", "admin", {
 			dashboardId: "default:tasks",

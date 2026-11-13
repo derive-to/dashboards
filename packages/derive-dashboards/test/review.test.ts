@@ -160,10 +160,10 @@ describe("review before publish", () => {
 		expect(preview.body.refused).toEqual([
 			expect.objectContaining({
 				commandId: "d-r",
-				issue: expect.objectContaining({ code: "WIDGET_UNKNOWN" }),
 				widget: { id: "w2", title: "Renamed" },
 			}),
 		]);
+		expect(preview.body.refused?.[0]?.issue.code).toBe("WIDGET_UNKNOWN");
 		const refused = await ask("/dashboards/draft/publish", "narrow", {
 			dashboardId: id,
 			expectedRevision: 1,

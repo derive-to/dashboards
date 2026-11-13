@@ -45,8 +45,12 @@ export type DashboardResponse = {
 	id: string;
 	version: number;
 	document: Doc;
-	/** What this viewer may do: edit opens a draft (only with a store); manage changes the lock. */
-	can: { edit: boolean; manage: boolean };
+	/**
+	 * What this viewer may do: edit opens a draft (only with a store); manage changes the lock;
+	 * publish makes a draft live. An agent edits but never publishes: its draft waits as a
+	 * proposal for the person it acts for.
+	 */
+	can: { edit: boolean; manage: boolean; publish: boolean };
 	/** The caller's own new dashboard, served from their draft until its first publish. */
 	unpublished?: true;
 	/** The caller has an open draft of it, waiting to be resumed. */
@@ -206,4 +210,4 @@ export type CoreContract = {
  * than reading a shape it does not know. A test recomputes it from the answer schemas, so a
  * change to an answer fails until this is updated.
  */
-export const CONTRACT_VERSION = "f5815ca5f46330da";
+export const CONTRACT_VERSION = "e2634ec8f2c9baa8";

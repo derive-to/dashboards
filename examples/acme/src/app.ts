@@ -17,6 +17,16 @@ export const PEOPLE: Record<string, { name: string; about: string; viewer: Viewe
 		about: "Design team at Acme",
 		viewer: { id: "acme-u3", tenant: { org: "acme" }, roles: [], attributes: { team: "design" } },
 	},
+	agent: {
+		name: "Research agent",
+		about: "An agent acting for Ada",
+		viewer: {
+			id: "acme-agent",
+			tenant: { org: "acme" },
+			roles: ["admin"],
+			agent: { for: "acme-u0" },
+		},
+	},
 	hal: {
 		name: "Hal",
 		about: "Admin at Globex",

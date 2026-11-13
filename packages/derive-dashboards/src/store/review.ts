@@ -65,7 +65,7 @@ function refusalsOf(kept: readonly Kept[], merged: ReturnType<typeof replay>, ti
 }
 
 /** What publishing this draft row now would do, on the dashboard's current version. */
-export async function previewOf(tx: DashAdapter, row: Row, dashboard: Row): Promise<Preview> {
+async function previewOf(tx: DashAdapter, row: Row, dashboard: Row): Promise<Preview> {
 	const doc = draftDoc(row);
 	const base = baseDoc(row);
 	const baseVersion = Number(row["base_version"]);

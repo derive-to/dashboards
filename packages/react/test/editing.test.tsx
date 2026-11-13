@@ -21,7 +21,12 @@ describe("editing", () => {
 		const client: DashboardsClient = {
 			...fakeClient([]),
 			getDashboard: (id) =>
-				Promise.resolve({ id, version: 0, document: doc, can: { edit: true, manage: false } }),
+				Promise.resolve({
+					id,
+					version: 0,
+					document: doc,
+					can: { edit: true, manage: false, publish: true },
+				}),
 			startDraft: () => Promise.resolve(draft(0)),
 			applyDraft: (request) => {
 				sent.push({ commands: [...request.commands] });

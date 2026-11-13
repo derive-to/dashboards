@@ -106,7 +106,7 @@ export function fakeClient(calls: TilesRequest[]): DashboardsClient {
 				id,
 				version: 0,
 				document: doc,
-				can: { edit: false, manage: false },
+				can: { edit: false, manage: false, publish: false },
 			}),
 		async *tiles(request) {
 			calls.push(request);

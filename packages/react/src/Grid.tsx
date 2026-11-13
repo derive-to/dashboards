@@ -153,6 +153,7 @@ function GhostCell(props: {
 	ghost: Ghost;
 	lit: boolean;
 	gap: boolean;
+	arrangeable: boolean;
 	tab: Tab;
 	edit: DraftEditor;
 }) {
@@ -162,13 +163,16 @@ function GhostCell(props: {
 		<div className="dd-ghost" data-lit={props.lit} style={placeOf(ghost.place.at)}>
 			<span className="dd-ghost-title">{ghost.title}</span>
 			<span className="dd-mark">{messages.marks.removed}</span>
-			{props.gap ? <PullLeft tab={props.tab} edit={props.edit} /> : null}
+			{props.gap && props.arrangeable ? <PullLeft tab={props.tab} edit={props.edit} /> : null}
 		</div>
 	);
 }
 
-/** The removed widgets with room to be drawn, and the side gaps that no removed widget covers. */
-function Spaces({ tab, edit, ghosts, highlight }: GridProps) {
+/**
+ * The removed widgets with room to be drawn, and the side gaps that no removed widget covers.
+ * While the canvas cannot be arranged (a review is open), the gaps show without their action.
+ */
+function Spaces({ tab, edit, ghosts, highlight, arrangeable = true }: GridProps) {
 	const gaps = layoutGaps(tab.layout);
 	const free = (ghosts ?? []).filter((g) => !tab.layout.some((i) => overlaps(i, g.place.at)));
 	return (
@@ -179,6 +183,7 @@ function Spaces({ tab, edit, ghosts, highlight }: GridProps) {
 					ghost={ghost}
 					lit={highlight === ghost.widget}
 					gap={gaps.some((g) => overlaps(g, ghost.place.at))}
+					arrangeable={arrangeable}
 					tab={tab}
 					edit={edit}
 				/>
@@ -187,7 +192,7 @@ function Spaces({ tab, edit, ghosts, highlight }: GridProps) {
 				.filter((g) => !free.some((ghost) => overlaps(g, ghost.place.at)))
 				.map((gap) => (
 					<div key={`${gap.widget}-gap`} className="dd-gap" style={placeOf(gap)}>
-						<PullLeft tab={tab} edit={edit} />
+						{arrangeable ? <PullLeft tab={tab} edit={edit} /> : null}
 					</div>
 				))}
 		</>
@@ -201,10 +206,9 @@ function Spaces({ tab, edit, ghosts, highlight }: GridProps) {
  */
 export function Grid(props: GridProps) {
 	const arrange = useArrange(props.edit, props.tab);
-	const editing = props.edit.draft !== undefined && props.arrangeable !== false;
 	return (
 		<div ref={arrange.gridRef} className="dd-grid">
-			{editing ? <Spaces {...props} /> : null}
+			{props.edit.draft === undefined ? null : <Spaces {...props} />}
 			{arrange.layout.map((item) => (
 				<Cell key={item.widget} item={item} arrange={arrange} {...props} />
 			))}

@@ -63,7 +63,11 @@ export function ProposalBar(props: {
 				type="button"
 				className="dd-button dd-primary"
 				disabled={busy}
-				onClick={() => void act(async () => props.onAdopted(await client.adoptProposal(body)))}
+				onClick={() =>
+					void act(async () => {
+						props.onAdopted(await client.adoptProposal(body));
+					})
+				}
 			>
 				{messages.reviewProposal}
 			</button>

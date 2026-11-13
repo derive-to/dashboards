@@ -1,5 +1,7 @@
 import "@derive-dashboards/react/theme.css";
 import "./app.css";
+import { encodeView, type ViewState } from "@derive-dashboards/core";
+import { decodeView } from "@derive-dashboards/core/schema";
 import {
 	createDashboardsClient,
 	Dashboard,
@@ -65,22 +67,53 @@ function Switcher({
 
 const HOME = "default:overview";
 
+/** The page's address: which dashboard is open (`d`), and its tab and filters (`dd.*`). */
+function readAddress(): { open: string; view: ViewState } {
+	const params = new URLSearchParams(globalThis.location.search);
+	return { open: params.get("d") ?? HOME, view: decodeView(params).view };
+}
+
+/** Writes the open dashboard and its view into the address, so Share and reload keep them. */
+function writeAddress(open: string, view: ViewState) {
+	const params = new URLSearchParams([["d", open], ...encodeView(view)]);
+	globalThis.history.replaceState(null, "", `?${params.toString()}`);
+}
+
 /**
  * The dashboards beside the one open. Admins edit: Edit opens their own draft, + Add widget
- * opens the widget builder, a tile's grip and corner move and resize it, and Publish makes the
- * draft what everyone sees. + New dashboard makes one only its maker sees until published.
+ * opens the widget builder, a tile's grip and corner move and resize it, and Review and
+ * publish shows every change before it goes live. + New dashboard makes one only its maker
+ * sees until published. The address keeps the dashboard, tab and filters, so a copied link
+ * opens the same view for anyone who may see it.
  */
 function Workspace() {
-	const [open, setOpen] = useState(HOME);
+	const [start] = useState(readAddress);
+	const [open, setOpen] = useState(start.open);
+	const [view, setView] = useState<ViewState>(start.view);
+	const go = (id: string) => {
+		setOpen(id);
+		setView({ picks: {} });
+		writeAddress(id, { picks: {} });
+	};
 	return (
 		<div className="acme-workspace">
-			<DashboardList current={open} onOpen={setOpen} />
+			<DashboardList
+				current={open}
+				onOpen={go}
+				linkFor={(id) => `${globalThis.location.origin}/?d=${encodeURIComponent(id)}`}
+			/>
 			<Dashboard
 				key={open}
 				id={open}
-				onRemoved={() => {
-					setOpen(HOME);
+				view={view}
+				onViewChange={(next) => {
+					setView(next);
+					writeAddress(open, next);
 				}}
+				onRemoved={() => {
+					go(HOME);
+				}}
+				onCopied={go}
 			/>
 		</div>
 	);

@@ -86,6 +86,11 @@
 }
 .dd-draft-who {
 	font-weight: 550;
+	min-width: 0;
+}
+.dd-draft-bar button {
+	white-space: nowrap;
+	flex-shrink: 0;
 }
 .dd-draft-bar[data-proposal="true"] {
 	border-color: var(--dd-agent);
@@ -93,6 +98,7 @@
 }
 .dd-count {
 	font: inherit;
+	white-space: nowrap;
 	padding: 2px 10px;
 	border: 1px solid var(--dd-line);
 	border-radius: 999px;
@@ -108,9 +114,13 @@
 	margin-right: auto;
 	color: var(--dd-muted);
 	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	min-width: 0;
+}
+/* With the side panel open the bar is narrower: the saved state goes, the rest stays on one line. */
+.dd-dashboard[data-panel="true"] .dd-save-state:not(:empty) {
+	display: none;
+}
+.dd-dashboard[data-panel="true"] .dd-draft-who {
+	margin-right: auto;
 }
 .dd-steps {
 	display: inline-flex;
@@ -995,8 +1005,8 @@ details.dd-builder-section > button {
 /* A tile's change, at its bottom corner so the title keeps its width. */
 .dd-mark {
 	position: absolute;
-	right: 10px;
-	bottom: 8px;
+	top: 12px;
+	right: 12px;
 	z-index: 1;
 	padding: 1px 8px;
 	border-radius: 999px;
@@ -1180,5 +1190,45 @@ details.dd-builder-section > button {
 	.dd-save-state {
 		flex-basis: 100%;
 		order: 9;
+	}
+}
+.dd-list li {
+	position: relative;
+}
+.dd-list-copy {
+	position: absolute;
+	right: 6px;
+	top: 50%;
+	transform: translateY(-50%);
+	padding: 2px 8px;
+	border: 1px solid var(--dd-line);
+	border-radius: 6px;
+	background: var(--dd-surface);
+	color: var(--dd-muted);
+	font: inherit;
+	font-size: 12px;
+	cursor: pointer;
+}
+@media (hover: hover) {
+	.dd-list li:not(:hover):not(:focus-within) .dd-list-copy {
+		opacity: 0;
+	}
+}
+.dd-list-search {
+	width: 100%;
+	box-sizing: border-box;
+	padding: 6px 10px;
+	border: 1px solid var(--dd-line);
+	border-radius: 8px;
+	background: var(--dd-surface);
+	color: var(--dd-ink);
+	font: inherit;
+}
+@media (max-width: 720px) {
+	.dd-header-row {
+		flex-wrap: wrap;
+	}
+	.dd-header-actions {
+		flex-wrap: wrap;
 	}
 }

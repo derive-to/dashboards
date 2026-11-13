@@ -13,7 +13,7 @@ describe("history", () => {
 		const restored: unknown[] = [];
 		const base = fakeClient(tiles);
 		const client = editable({
-			tiles: base.tiles,
+			tiles: (request, signal) => base.tiles(request, signal),
 			versions: () =>
 				Promise.resolve({
 					versions: [
@@ -85,7 +85,7 @@ describe("a shared link", () => {
 		const tiles: TilesRequest[] = [];
 		render(
 			<DashboardsProvider
-				client={{ ...editable({}), tiles: fakeClient(tiles).tiles }}
+				client={{ ...editable({}), tiles: (request) => fakeClient(tiles).tiles(request) }}
 				locale="en-US"
 			>
 				<Dashboard

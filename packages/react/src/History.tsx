@@ -1,12 +1,9 @@
-import type { Doc, VersionEntry } from "@derive-dashboards/core";
+import type { VersionEntry } from "@derive-dashboards/core";
 import { useState } from "react";
 import useSWR from "swr";
 import { useDashboards } from "./context";
 import { formatInstant } from "./format";
 import { Panel } from "./ReviewPanel";
-
-/** The version being looked at in place of the live dashboard, and its document once loaded. */
-export type Previewing = { version: number; doc?: Doc };
 
 /** One version in the timeline: when, by whom (for editors, when the host names people), what it restored. */
 function Entry(props: {
@@ -140,7 +137,9 @@ function VersionActions(
 	return (
 		<>
 			{asking
-				? quiet(messages.cancel, () => props.setAsking(false))
+				? quiet(messages.cancel, () => {
+						props.setAsking(false);
+					})
 				: quiet(messages.backToCurrent, props.onBack)}
 			{asking || onCopied === undefined
 				? null

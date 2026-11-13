@@ -26,7 +26,9 @@ export function useBoard(props: DashboardProps) {
 	const tiles = useTiles(id, shown?.tab, view.picks, shown?.source);
 	useShortcuts({
 		edit,
-		onReview: panels.openReview,
+		onReview: () => {
+			if (loaded.canPublish) panels.openReview();
+		},
 		onEscape: panels.close,
 	});
 	return { ...loaded, review, panels, view, shown, tiles, notice, setNotice };

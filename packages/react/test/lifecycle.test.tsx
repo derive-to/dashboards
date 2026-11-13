@@ -58,7 +58,7 @@ describe("a dashboard's life", () => {
 					id,
 					version: 0,
 					document: doc,
-					can: { edit: true, manage: false },
+					can: { edit: true, manage: false, publish: true },
 					unpublished: true,
 				}),
 			startDraft: (id) => {
@@ -81,7 +81,12 @@ describe("a dashboard's life", () => {
 		const client: DashboardsClient = {
 			...fakeClient([]),
 			getDashboard: (id) =>
-				Promise.resolve({ id, version: 2, document: doc, can: { edit: true, manage: false } }),
+				Promise.resolve({
+					id,
+					version: 2,
+					document: doc,
+					can: { edit: true, manage: false, publish: true },
+				}),
 			versions: () =>
 				Promise.resolve({
 					versions: [
@@ -116,7 +121,12 @@ describe("a dashboard's life", () => {
 		const client: DashboardsClient = {
 			...fakeClient([]),
 			getDashboard: (id) =>
-				Promise.resolve({ id, version: 1, document: doc, can: { edit: true, manage: false } }),
+				Promise.resolve({
+					id,
+					version: 1,
+					document: doc,
+					can: { edit: true, manage: false, publish: true },
+				}),
 			startDraft: (id) =>
 				Promise.resolve({
 					...draftOf(id),
