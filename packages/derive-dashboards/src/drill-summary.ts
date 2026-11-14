@@ -74,15 +74,22 @@ async function trendCan(o: Opened): Promise<DrillCan> {
 }
 
 /** Which views a drill can show, and why not; no statement runs. */
+/** Whether the drilled line is a formula that reads the whole chart, its bucket or the period before. */
+const aroundRow = (o: Opened) =>
+	o.drill.measure !== undefined && lineScopes(o.x.query, o.drill.measure).size > 0;
+
 export async function abilities(
 	o: Opened,
 	line: LineSemantics,
 	offered: readonly DrillField[],
 ): Promise<DrillAbilities> {
 	const [items, trend] = await Promise.all([itemsCan(o, line), trendCan(o)]);
+	// A formula that reads around its row (a share of the whole, a change on the period before)
+	// has no value per group of another field: it is explained, not split.
+	const scoped = line.semantics === "expression" && aroundRow(o);
 	return {
-		breakdown: offered.length > 0 ? ON : off("NO_FIELD"),
-		trend,
+		breakdown: scoped ? off("FORMULA_SCOPED") : offered.length > 0 ? ON : off("NO_FIELD"),
+		trend: scoped ? off("FORMULA_SCOPED") : trend,
 		items,
 		explanation: line.semantics === "expression" ? ON : off("NOT_FORMULA"),
 	};

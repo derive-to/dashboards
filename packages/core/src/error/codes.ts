@@ -145,6 +145,8 @@ export const DRILL_REASONS = {
 	NO_FIELD: "There is no field to break this down by.",
 	NO_TIME: "This source has no time field the viewer may read.",
 	FORMULA_ITEMS: "A formula is computed from other lines: see Explanation.",
+	FORMULA_SCOPED:
+		"This formula reads the whole chart or the period before, so it does not split by a field: see Explanation.",
 	NOT_FORMULA: "Only a formula has an explanation.",
 	SNAPSHOT: "A snapshot measure lists no rows yet.",
 	RECORDS_DENIED: "The rows of this source are not shown to this viewer.",

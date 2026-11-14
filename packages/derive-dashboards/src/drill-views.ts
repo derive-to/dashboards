@@ -38,10 +38,12 @@ type Choice = Pick<DrillSummary, "can" | "itemCount" | "offered">;
 
 /**
  * The view a drill opens on when it names none (Breakdown with no field), Rules, section 5:
- * Items for a small group, else Breakdown by the first offered field (`first` lets a Breakdown
+ * a formula's Explanation, else Items for a small group, else Breakdown by the first offered field (`first` lets a Breakdown
  * that finds one value try the next), else Over time, else Items.
  */
 function firstView(summary: Choice): DrillView & { first?: true } {
+	// A formula opens on what it is made of.
+	if (summary.can.explanation.ok) return { by: "explanation" };
 	const count = summary.itemCount === undefined ? undefined : numberOf(summary.itemCount);
 	if (summary.can.items.ok && count !== undefined && count <= SMALL_GROUP) return { by: "items" };
 	const [field] = summary.offered;

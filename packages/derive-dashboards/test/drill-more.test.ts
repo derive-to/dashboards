@@ -81,3 +81,15 @@ describe("fields with many values", () => {
 		expect(t.drill?.answer.length).toBeLessThan(1000 * 80);
 	});
 });
+
+describe("a formula that reads the whole chart", () => {
+	it("opens on its Explanation, and says why it does not split by a field", async () => {
+		const opened = await open("share", "north", { entry: "c1", view: { by: "breakdown" } });
+		expect(opened.view?.["by"]).toBe("explanation");
+		expect(opened.summary?.["can"]).toMatchObject({
+			breakdown: { ok: false, code: "FORMULA_SCOPED" },
+			trend: { ok: false, code: "FORMULA_SCOPED" },
+			explanation: { ok: true },
+		});
+	});
+});

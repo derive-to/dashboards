@@ -1,5 +1,5 @@
 import type { Doc, Viewer } from "@derive-to/dashboards-core";
-import { defineModel } from "@derive-to/dashboards-core";
+import { defineModel, shareOf } from "@derive-to/dashboards-core";
 import { foldFunctionSql } from "@derive-to/dashboards-core/engine";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll } from "vitest";
@@ -70,6 +70,13 @@ const doc: Doc = {
 		revenue: { kind: "bar", title: "Revenue", queries: { main: sale("revenue") } },
 		buyers: { kind: "bar", title: "Buyers", queries: { main: sale("buyers") } },
 		winRate: { kind: "bar", title: "Win rate", queries: { main: sale("winRate") } },
+		share: {
+			kind: "table",
+			title: "Share of deals",
+			queries: {
+				main: sale("deals", { calc: [{ id: "c1", formula: shareOf("m"), format: "percent" }] }),
+			},
+		},
 		weekly: {
 			kind: "bar",
 			title: "Revenue against the week before",
@@ -176,7 +183,7 @@ function rowsOf(t: Awaited<ReturnType<typeof tile>>, previous: boolean) {
 export async function open(
 	widgetId: string,
 	first: unknown,
-	more: { view?: object; previous?: true } = {},
+	more: { view?: object; previous?: true; entry?: string } = {},
 ) {
 	const t = await tile(widgetId);
 	const { rows, sealed } = rowsOf(t, more.previous === true);
@@ -184,6 +191,7 @@ export async function open(
 	const state = {
 		origin: { kind: "dashboard", dashboardId: "default:sales", widgetId, picks: {} },
 		execution: t.drill?.execution,
+		...(more.entry === undefined ? {} : { entry: more.entry }),
 		path: [ref(sealed, at, more.previous === true)],
 		view: more.view ?? { by: "items" },
 	};
