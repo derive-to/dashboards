@@ -78,8 +78,10 @@ function operandFilter(model: Model, source: string, name: string): WireFilter |
 /** A ratio's numerator `where`, for the Only filter. */
 function numeratorWhere(model: Model, source: string, def: MeasureDef) {
 	if (def.kind !== "ratio") return;
+	// The numerator's rows: its condition, and its counted field set (as the flag reads them).
 	const top = model.sources[source]?.measures[def.numerator];
-	return top !== undefined && "where" in top ? top.where : undefined;
+	const where = top !== undefined && "where" in top ? top.where : undefined;
+	return andAll([where, operandFilter(model, source, def.numerator)]);
 }
 
 /** The row count over a filter, as one more measure of a query. */

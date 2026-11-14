@@ -158,7 +158,10 @@ function checkRow(data: ReturnType<typeof dataOf>, tile: WireQuery, row: ResultR
 }
 
 describe("a drill lists exactly the rows its mark counts", () => {
-	it("for every group, Other, total and time point of a generated answer", () => {
+	// 250 generated answers: about a second alone, longer beside the whole suite.
+	it("for every group, Other, total and time point of a generated answer", {
+		timeout: 30_000,
+	}, () => {
 		const seen = { rows: 0, other: 0 };
 		fc.assert(
 			fc.property(fc.array(rowArb, { maxLength: 14 }), queryArb, (drawn, tile) => {

@@ -23,7 +23,9 @@ import {
 import { checkLines, drawnOf, setOf } from "./drill-semantics-checks";
 
 describe("each kind of number lists the rows behind it", () => {
-	it("for averages, percentiles, a line's own filter, distinct counts, a ci flag, the period before, and a DST zone", () => {
+	it("for averages, percentiles, a line's own filter, distinct counts, a ci flag, the period before, and a DST zone", {
+		timeout: 30_000,
+	}, () => {
 		let seen = 0;
 		fc.assert(
 			fc.property(fc.array(rowArb, { maxLength: 16 }), tileArb, (drawn, { tile, zone }) => {

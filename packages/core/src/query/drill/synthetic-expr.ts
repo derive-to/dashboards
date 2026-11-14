@@ -76,6 +76,20 @@ function joined(
 /** A ratio's numerator's `where`, as a true-or-false expression, when it has one that can be. */
 export function numeratorExpr(def: SourceDef, source: string, numerator: string): Expr | undefined {
 	const top = def.measures[numerator];
-	const where = top !== undefined && "where" in top ? top.where : undefined;
-	return where === undefined ? undefined : filterExpr(def, source, where);
+	if (top === undefined) return undefined;
+	// A row is the numerator's when its condition holds (every row, with none) and, for a
+	// measure of a field (a sum, a distinct count), that field is set: what the numerator counts.
+	const where = "where" in top ? top.where : undefined;
+	const holds = where === undefined ? TRUE : filterExpr(def, source, where);
+	if (holds === undefined) return undefined;
+	const operand = operandOf(top);
+	if (operand === undefined) return holds;
+	const set = branch({ left: { col: operand }, op: "set", values: [] }, TRUE, FALSE);
+	return branch(isTrue(holds), set, FALSE);
+}
+
+/** The column a measure reads, when it reads one: a sum's or average's, a distinct count's. */
+function operandOf(m: SourceDef["measures"][string]): string | undefined {
+	if ("of" in m && typeof m.of === "string") return m.of;
+	return m.kind === "count" ? m.distinct : undefined;
 }
