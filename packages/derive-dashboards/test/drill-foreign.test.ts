@@ -160,9 +160,8 @@ async function customers(viewer: string, after?: string) {
 
 describe("a distinct list's cursor", () => {
 	it("continues only the list of the viewer it was given to", async () => {
-		const first = await customers("admin");
-		const next = first.view?.next ?? "";
-		expect(next).not.toBe("");
+		const next = String((await customers("admin")).view?.next);
+		expect(next).toMatch(/^[\w-]+\.[\w-]+$/u);
 		expect((await customers("admin", next)).error).toBeUndefined();
 		expect((await customers("member", next)).error?.code).toBe("CURSOR_INVALID");
 	});
