@@ -91,9 +91,10 @@ export type DashOptions = {
 	 */
 	itemLinks?: ItemLinks;
 	/**
-	 * Drill-in: answers carry what a click drills, and the drill endpoints answer. Off unless
-	 * `true` in this release, while its fixes land; with it off, the drill endpoints refuse
-	 * (`DRILL_DENIED`) and the React UI shows no drill and no Rows.
+	 * Drill-in: answers carry what a click drills, and the drill endpoints answer. On by default;
+	 * `false` turns it off for the whole server: answers carry nothing to drill, the drill
+	 * endpoints refuse (`DRILL_DENIED`, naming this option) and the React UI shows no drill and no
+	 * Rows. A source or field with `drill: false` in the model is kept out on its own.
 	 */
 	drill?: boolean;
 };

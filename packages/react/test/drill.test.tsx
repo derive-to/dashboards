@@ -182,4 +182,23 @@ describe("placing the parts", () => {
 		);
 		expect(await screen.findByText("1 of tasks")).toBeTruthy();
 	});
+
+	it("draws a DrillPanel over a controller the host holds, with no state of its own", async () => {
+		const state: DrillState = {
+			origin: { kind: "dashboard", dashboardId: "default:acme", widgetId: "byStatus", picks: {} },
+			execution: "exec",
+			path: ["status#0"],
+			view: { by: "items" },
+		};
+		function Mine() {
+			const d = useDrill({ state, onStateChange: ignore });
+			return <DrillPanel controller={d} title="Mine" />;
+		}
+		render(
+			<DashboardsProvider client={fakeClient([])} locale="en-US">
+				<Mine />
+			</DashboardsProvider>,
+		);
+		expect(await screen.findByRole("complementary", { name: "Mine" })).toBeTruthy();
+	});
 });

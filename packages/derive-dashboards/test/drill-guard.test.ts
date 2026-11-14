@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
+import { deriveDashboards } from "../src/index";
 import { deeperPath, drill, executionOf, post, ref, rowAt, stateFor, tile } from "./drill-fixture";
+import { fixtureOptions } from "./fixture";
 
 /**
  * What a drill never gives away (Rules, section 4), one case per rule: a link opened by another
@@ -17,6 +19,16 @@ describe("a server with no secret", () => {
 		const warn = vi.spyOn(console, "warn").mockReturnValue();
 		await tile("a", "byStatus");
 		await tile("a", "byStatus");
+		expect(warn.mock.calls.filter((c) => String(c[0]).includes("no `secret`"))).toHaveLength(1);
+		warn.mockRestore();
+	});
+
+	it("warns when it starts in production, before any drill", () => {
+		const warn = vi.spyOn(console, "warn").mockReturnValue();
+		vi.stubEnv("NODE_ENV", "production");
+		const { secret: _s, ...options } = fixtureOptions().options;
+		deriveDashboards(options);
+		vi.unstubAllEnvs();
 		expect(warn.mock.calls.filter((c) => String(c[0]).includes("no `secret`"))).toHaveLength(1);
 		warn.mockRestore();
 	});

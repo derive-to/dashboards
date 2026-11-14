@@ -5,7 +5,7 @@ import { formatCell } from "../format";
 import type { Messages } from "../messages";
 import { Bars } from "./Bars";
 import { FieldPicker, OnlyToggle, Operands } from "./Controls";
-import type { DrillPanelProps } from "./DrillPanel";
+import type { PanelOptions } from "./DrillPanel";
 import { Items } from "./Items";
 import type { DrillController } from "./useDrill";
 
@@ -65,7 +65,7 @@ function More({ d }: { d: DrillController }) {
 }
 
 /** What the view shows: bars or columns, items, or a formula's parts. */
-function Body({ d, props }: { d: DrillController; props: DrillPanelProps }) {
+function Body({ d, props }: { d: DrillController; props: PanelOptions }) {
 	const shown = d.shown;
 	if (shown === undefined) return null;
 	if (shown.by === "items") return <ItemsBody d={d} view={shown} props={props} />;
@@ -80,7 +80,7 @@ function Body({ d, props }: { d: DrillController; props: DrillPanelProps }) {
 }
 
 /** Items: the Only filter, a percentile's marker row, then the rows. */
-function ItemsBody(a: { d: DrillController; view: DrillItemsView; props: DrillPanelProps }) {
+function ItemsBody(a: { d: DrillController; view: DrillItemsView; props: PanelOptions }) {
 	const format = useDashboards();
 	const { d, view, props } = a;
 	const p = view.percentile;
@@ -129,7 +129,7 @@ export function Main({
 	close,
 }: {
 	d: DrillController;
-	props: DrillPanelProps;
+	props: PanelOptions;
 	close: () => void;
 }) {
 	if (d.status === "error") return <Failed d={d} close={close} />;

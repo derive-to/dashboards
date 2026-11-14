@@ -15,8 +15,12 @@ function dashboardOf(body: unknown): Resource {
 
 /** Refused before anything else while the server has drill-in off. */
 function drillOn(rt: Runtime): void {
-	if (rt.options.drill !== true)
-		throw new HttpError(403, "DRILL_DENIED", "Drilling is off on this server.");
+	if (rt.options.drill === false)
+		throw new HttpError(
+			403,
+			"DRILL_DENIED",
+			"Drilling is off on this server (its drill option is false).",
+		);
 }
 
 /** `view` on the dashboard a drill starts from, as for its tile. */

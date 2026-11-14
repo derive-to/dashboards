@@ -157,8 +157,12 @@ function resealed(scope: DrillScope, kept: readonly Selection[], entries: readon
  */
 export async function openDrill(a: Asked): Promise<Opened> {
 	// Also here, so no path in (an agent's tool, a server call) drills while it is off.
-	if (a.rt.options.drill !== true)
-		throw new HttpError(403, "DRILL_DENIED", "Drilling is off on this server.");
+	if (a.rt.options.drill === false)
+		throw new HttpError(
+			403,
+			"DRILL_DENIED",
+			"Drilling is off on this server (its drill option is false).",
+		);
 	const principal = a.principal;
 	if (principal?.channel !== "user")
 		throw new HttpError(

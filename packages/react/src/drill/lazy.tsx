@@ -9,7 +9,8 @@ const Loaded = lazy(async () => ({ default: (await import("./DrillPanel")).Drill
  * React entry reaches the panel through here, so no bundler pulls it in with the dashboard.
  */
 export function DrillPanel(props: DrillPanelProps) {
-	if (props.state === undefined) return null;
+	// Nothing to draw until there is a drill: its own state, or the state of the host's controller.
+	if ((props.controller?.state ?? props.state) === undefined) return null;
 	return (
 		<Suspense fallback={null}>
 			<Loaded {...props} />

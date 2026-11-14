@@ -15,6 +15,7 @@ import { type Drawn, EngineError, rowSelection } from "@derive-to/dashboards-cor
 import { pinnedSchema, selectionSchema } from "@derive-to/dashboards-core/schema";
 import { base64url, seal, unseal } from "./cursor-seal";
 import { fingerprint, pathDigest, revisionOf } from "./drill-identity";
+import { warnSecret } from "./drill-secret";
 import type { Answered, Runtime } from "./execute";
 
 // A drill's parts are made by the server from the answer it drew and sealed to the viewer's
@@ -112,20 +113,12 @@ export function drawnOf(
 }
 
 /** Warns once that drill links, executions and cursors break across instances and restarts without a `secret`. */
-function warnSecret(rt: Runtime): void {
-	if (rt.options.secret !== undefined || rt.warned.secret) return;
-	rt.warned.secret = true;
-	// oxlint-disable-next-line no-console -- a setup warning for the developer, once per server
-	console.warn(
-		"derive-dashboards: no `secret` is set, so drill links and records cursors open only on this process until it restarts. Set one shared secret when more than one instance serves the app.",
-	);
-}
 
 const randomId = () => base64url(crypto.getRandomValues(new Uint8Array(12)));
 
 /** Whether an answer drills: drilling is on, a person asks, and its source is not kept out. */
 const drillsHere = (scope: DrillScope, query: WireQuery) =>
-	scope.rt.options.drill === true &&
+	scope.rt.options.drill !== false &&
 	scope.principal.channel === "user" &&
 	scope.rt.options.model.sources[query.source]?.drill !== false;
 

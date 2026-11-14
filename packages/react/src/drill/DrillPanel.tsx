@@ -9,11 +9,7 @@ import { useFocusReturn, usePeek } from "./panel-focus";
 import type { DrillChange } from "./state";
 import { type DrillController, useDrill } from "./useDrill";
 
-export type DrillPanelProps = ItemOptions & {
-	state: DrillState | undefined;
-	onStateChange: DrillChange;
-	/** A controller the host already owns (`useDrill`), so the panel does not make its own. */
-	controller?: DrillController;
+export type PanelOptions = ItemOptions & {
 	/** The panel's title: the tile's. */
 	title?: string;
 	/** Close; by default, the state goes to undefined. */
@@ -24,8 +20,20 @@ export type DrillPanelProps = ItemOptions & {
 	components?: { Loading?: ComponentType; Empty?: ComponentType };
 };
 
+/**
+ * The panel over a drill state the host keeps (`state`, `onStateChange`), or over a controller it
+ * already holds (`controller`, from `useDrill`), which carries the state itself.
+ */
+export type DrillPanelProps = PanelOptions &
+	(
+		| { state: DrillState | undefined; onStateChange: DrillChange; controller?: undefined }
+		| { controller: DrillController; state?: undefined; onStateChange?: undefined }
+	);
+
 /** The panel over its own controller. */
-function OwnController(props: DrillPanelProps) {
+function OwnController(
+	props: PanelOptions & { state: DrillState | undefined; onStateChange: DrillChange },
+) {
 	const d = useDrill({ state: props.state, onStateChange: props.onStateChange });
 	return <Panel {...props} d={d} />;
 }
@@ -51,12 +59,12 @@ function parentText(
 const widgetOf = (state: DrillState | undefined) =>
 	state?.origin.kind === "dashboard" ? state.origin.widgetId : undefined;
 
-function Panel({ d, ...props }: DrillPanelProps & { d: DrillController }) {
+function Panel({ d, ...props }: PanelOptions & { d: DrillController }) {
 	const format = useDashboards();
 	const panel = useRef<HTMLElement>(null);
-	useFocusReturn(panel, widgetOf(props.state));
+	useFocusReturn(panel, widgetOf(d.state));
 	const [peek, expand] = usePeek();
-	if (props.state === undefined) return null;
+	if (d.state === undefined) return null;
 	const title = props.title ?? format.messages.drillTitle;
 	const close = props.onClose ?? d.close;
 	const zone = d.summary?.receipt.calendar.timezone;
@@ -73,7 +81,7 @@ function Panel({ d, ...props }: DrillPanelProps & { d: DrillController }) {
 		>
 			<DrillHead
 				title={title}
-				step={JSON.stringify(props.state.path)}
+				step={JSON.stringify(d.state.path)}
 				onBack={d.back}
 				onClose={close}
 			/>

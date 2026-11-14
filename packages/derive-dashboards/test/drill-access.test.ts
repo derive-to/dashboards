@@ -69,21 +69,24 @@ const BY_STATUS = {
 	dimensions: [{ id: "d1", member: "task.status" }],
 };
 
-describe("drill-in, off by default", () => {
-	it("answers with nothing to drill, and refuses a drill, unless the server turns it on", async () => {
+describe("drill-in, on by default", () => {
+	it("drills with no option set, and is off for the whole server with drill: false", async () => {
 		const { drill: _on, ...options } = fixtureOptions().options;
-		const dash = deriveDashboards(options);
-		const answer = await call(
-			"/query/run",
-			"admin",
-			{ query: BY_STATUS },
-			{ handler: dash.handler },
-		);
-		expect(answer.status).toBe(200);
-		expect(answer.body.drill).toBeUndefined();
-		const state = { origin: { kind: "query", query: BY_STATUS }, path: [] };
-		const refused = await call("/query/drill", "admin", { state }, { handler: dash.handler });
-		expect(refused.status).toBe(403);
-		expect(refused.body.error).toMatchObject({ code: "DRILL_DENIED" });
+		const ask = async (dash: ReturnType<typeof deriveDashboards>) => ({
+			answer: await call("/query/run", "admin", { query: BY_STATUS }, { handler: dash.handler }),
+			refused: await call(
+				"/query/drill",
+				"admin",
+				{ state: { origin: { kind: "query", query: BY_STATUS }, path: [] } },
+				{ handler: dash.handler },
+			),
+		});
+		const on = await ask(deriveDashboards(options));
+		expect(on.answer.body.drill).toBeDefined();
+		const off = await ask(deriveDashboards({ ...options, drill: false }));
+		expect(off.answer.status).toBe(200);
+		expect(off.answer.body.drill).toBeUndefined();
+		expect(off.refused.status).toBe(403);
+		expect(off.refused.body.error).toMatchObject({ code: "DRILL_DENIED" });
 	});
 });

@@ -18,6 +18,7 @@ import { drillModel } from "@derive-to/dashboards-core/engine";
 import { loadDocument } from "@derive-to/dashboards-core/schema";
 import { createCache } from "./cache";
 import { cursorKey, macKey } from "./cursor-seal";
+import { warnSecretAtStart } from "./drill-secret";
 import { coreEndpoints } from "./endpoints/index";
 import { createHandler, serverCall } from "./handler";
 import { HttpError } from "./http";
@@ -148,6 +149,7 @@ export function deriveDashboards<const O extends DashOptions>(
 		drillModel: drillModel(checked.model),
 		warned: { secret: false },
 	};
+	warnSecretAtStart(rt);
 	const library = coreEndpoints(rt);
 	checkPluginIds(options, ["cache", ...Object.keys(library)]);
 	const plugins: readonly DashPlugin[] = options.plugins ?? [];
