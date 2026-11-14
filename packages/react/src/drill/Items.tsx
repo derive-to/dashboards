@@ -80,23 +80,34 @@ function Opener(props: {
 	);
 }
 
-/** Every column of the items as a plain table, each row opening its item as a list row does. */
+/** A noun as a column heading: "task" reads "Task". */
+const headOf = (noun: string | undefined) =>
+	noun === undefined ? undefined : `${noun.charAt(0).toLocaleUpperCase()}${noun.slice(1)}`;
+
+/**
+ * Every column of the items as a plain table. Its first column names each row as the list does
+ * (its title, or "Task 12" when no field names it) and opens the item; the title's own column is
+ * not repeated.
+ */
 function Table(props: {
 	view: DrillItemsView;
 	items: readonly DrillItem[];
 	options: ItemOptions;
+	noun?: string | undefined;
 	timeZone?: string | undefined;
 }) {
 	const format = useDashboards();
 	const { view } = props;
 	const cell = { ...format, timeZone: props.timeZone };
-	const [first] = view.columns;
+	const rest = view.columns.filter((c) => c.member !== view.title);
+	const named = view.columns.find((c) => c.member === view.title);
 	return (
 		<div className="dd-records-scroll">
 			<table className="dd-table">
 				<thead>
 					<tr>
-						{view.columns.map((c) => (
+						<th scope="col">{named?.label ?? headOf(props.noun) ?? format.messages.drillItem}</th>
+						{rest.map((c) => (
 							<th key={c.member} scope="col">
 								{c.label}
 							</th>
@@ -104,22 +115,18 @@ function Table(props: {
 					</tr>
 				</thead>
 				<tbody>
-					{props.items.map((item) => (
+					{props.items.map((item, i) => (
 						<tr key={item.id}>
-							{view.columns.map((c) => {
-								const text = formatCell(item.values[c.member] ?? null, columnShape(c), cell);
-								return (
-									<td key={c.member}>
-										{c === first ? (
-											<Opener item={item} options={props.options} className="dd-item-cell">
-												{text}
-											</Opener>
-										) : (
-											text
-										)}
-									</td>
-								);
-							})}
+							<th scope="row">
+								<Opener item={item} options={props.options} className="dd-item-cell">
+									{itemParts(view, item, { n: i + 1, noun: props.noun }, cell).title}
+								</Opener>
+							</th>
+							{rest.map((c) => (
+								<td key={c.member}>
+									{formatCell(item.values[c.member] ?? null, columnShape(c), cell)}
+								</td>
+							))}
 						</tr>
 					))}
 				</tbody>

@@ -15,7 +15,8 @@ export const ENGLISH: Messages = {
 	noData: "No data for this range",
 	noRows: "No rows",
 	dashboardFailed: "This dashboard could not be loaded.",
-	dashboardUnreachable: "Can't reach the server. Showing what was last loaded; it updates when the connection is back.",
+	dashboardUnreachable:
+		"Can't reach the server. Showing what was last loaded; it updates when the connection is back.",
 	dashboardMissing: "This dashboard isn't here. It may not be published yet, or it was removed.",
 	rowsFailed: "These rows could not be loaded.",
 	rows: "Rows",
