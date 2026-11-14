@@ -3,6 +3,7 @@ import type { ComponentType, ReactNode } from "react";
 import { useDashboards } from "../context";
 import { formatCell } from "../format";
 import { Bars } from "./Bars";
+import { FieldPicker, OnlyToggle, Operands } from "./Controls";
 import { Crumbs, DrillHead, Value } from "./Header";
 import { type ItemOptions, Items } from "./Items";
 import type { DrillChange } from "./state";
@@ -55,39 +56,14 @@ function Tabs({ d }: { d: DrillController }) {
 	);
 }
 
-/** Breakdown's field picker: the fields offered, the one shown chosen. */
-function FieldPicker({ d }: { d: DrillController }) {
-	const { messages } = useDashboards();
-	const shown = d.shown;
-	if (shown?.by !== "breakdown") return null;
-	return (
-		<label className="dd-drill-by">
-			{messages.drillBy}{" "}
-			<select
-				value={shown.member ?? ""}
-				onChange={(e) => {
-					d.setView({ by: "breakdown", member: e.target.value });
-				}}
-			>
-				{shown.offered.map((f) => (
-					<option key={f.id} value={f.id}>
-						{f.label}
-					</option>
-				))}
-			</select>
-		</label>
-	);
-}
-
 /** Items' count and sort, then Show more while there are more. */
 function ItemsFoot({ d }: { d: DrillController }) {
 	const format = useDashboards();
 	const view = d.items.view;
 	if (view === undefined || d.summary === undefined) return null;
-	const total =
-		d.summary.itemCount === undefined
-			? undefined
-			: formatCell(d.summary.itemCount, { type: "int" }, format);
+	// Under "Only <numerator>", the list is the numerator's rows, so its count is theirs.
+	const count = view.numerator?.only === true ? view.numerator.count : d.summary.itemCount;
+	const total = count === undefined ? undefined : formatCell(count, { type: "int" }, format);
 	return (
 		<>
 			<p className="dd-records-count" aria-live="polite">
@@ -110,26 +86,16 @@ function ItemsFoot({ d }: { d: DrillController }) {
 
 /** What the view shows: bars, items, or a formula's parts. */
 function Body({ d, options }: { d: DrillController; options: ItemOptions }) {
-	const format = useDashboards();
 	const shown = d.shown;
 	if (shown === undefined) return null;
 	if (shown.by === "items")
 		return (
-			<Items view={shown} items={d.items.items} options={options} noun={d.summary?.noun?.one} />
+			<>
+				<OnlyToggle d={d} />
+				<Items view={shown} items={d.items.items} options={options} noun={d.summary?.noun?.one} />
+			</>
 		);
-	if (shown.by === "explanation")
-		return (
-			<section>
-				<h4>{format.messages.drillOperands}</h4>
-				<ul className="dd-drill-operands">
-					{shown.operands.map((o) => (
-						<li key={o.entry}>
-							<span>{o.label}</span> <strong>{formatCell(o.value, {}, format)}</strong>
-						</li>
-					))}
-				</ul>
-			</section>
-		);
+	if (shown.by === "explanation") return <Operands d={d} />;
 	return (
 		<Bars
 			view={shown}

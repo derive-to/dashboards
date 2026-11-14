@@ -37,16 +37,31 @@ export function itemParts(
 		(titled === undefined ? undefined : text(titled)) ??
 		format.messages.drillUntitled(row.n, row.noun);
 	const badgeColumn = view.columns.find((c) => c.member === view.badge?.member);
-	const badgeValue = badgeColumn === undefined ? undefined : item.values[badgeColumn.member];
 	// The line's own value (a sum's, an average's) always shows, before the other fields.
 	const meta = view.columns
-		.filter((c) => c !== titled && c !== badgeColumn)
+		.filter((c) => c !== titled && c !== badgeColumn && c.member !== view.numerator?.flag)
 		.toSorted((a, b) => Number(b.member === view.value) - Number(a.member === view.value))
 		.flatMap((c) => text(c) ?? [])
 		.slice(0, 3);
-	if (typeof badgeValue !== "string" || badgeValue === "") return { title, meta };
-	const tone = view.badge?.tones?.[badgeValue];
-	return { title, meta, badge: { text: badgeValue, ...(tone === undefined ? {} : { tone }) } };
+	const badge = badgeOf(view, item, badgeColumn);
+	return badge === undefined ? { title, meta } : { title, meta, badge };
+}
+
+/** A ratio's numerator name, on a row its numerator counts. */
+function numeratorBadge(view: DrillItemsView, item: DrillItem) {
+	const { numerator } = view;
+	if (numerator?.flag === undefined || item.values[numerator.flag] !== true) return;
+	return { text: numerator.label, tone: "positive" };
+}
+
+/** An item's badge: a ratio's numerator name on a row it counts, else its badge field's value. */
+function badgeOf(view: DrillItemsView, item: DrillItem, column: RecordColumn | undefined) {
+	const counted = numeratorBadge(view, item);
+	if (counted !== undefined) return counted;
+	const value = item.values[column?.member ?? ""];
+	if (typeof value !== "string" || value === "") return;
+	const tone = view.badge?.tones?.[value];
+	return { text: value, ...(tone === undefined ? {} : { tone }) };
 }
 
 const MODE_KEY = "dd-items-mode:";

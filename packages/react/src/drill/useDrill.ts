@@ -8,7 +8,7 @@ import type {
 import { useEffect, useRef, useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import { useDashboards } from "../context";
-import { type DrillChange, type DrillHistory, deeper, drillKey, upTo } from "./state";
+import { type DrillChange, type DrillHistory, deeper, drillKey, onEntry, upTo } from "./state";
 
 /** The pages of Items read past the first, for one drill. */
 function useMorePages(state: DrillState | undefined, first: DrillItemsView | undefined) {
@@ -72,6 +72,10 @@ function movesOf(state: DrillState | undefined, move: DrillChange) {
 		},
 		goTo: (steps: number) => {
 			at((s) => upTo(s, steps), "push");
+		},
+		/** Another line of the tile: a formula's part, drilled on its own. */
+		openEntry: (entry: string) => {
+			at((s) => onEntry(s, entry), "push");
 		},
 		/** One step up; at the first step, Back closes the drill. */
 		back: () => {

@@ -23,41 +23,83 @@ const lineAt = (view: DrillGroupedView, entry: string | undefined) => {
 	return named >= 0 ? named : view.answer.columns.findIndex((c) => c.id.startsWith("m"));
 };
 
+type Bar = { name: string; width: number; negative: boolean; text: string };
+
 /** One bar: its name, its bar to scale, its value; a button when it goes deeper. */
 function BarRow(props: {
-	view: DrillGroupedView;
-	row: readonly ResultCell[];
-	at: number;
-	scale: { max: number; selection: string | null; onOpen: (selection: string) => void };
+	bar: Bar;
+	selection: string | null;
+	onOpen: (selection: string) => void;
 }) {
-	const format = useDashboards();
-	const { view, row, at, scale } = props;
-	const value = plotValue(row[at] ?? null) ?? 0;
-	const width = scale.max === 0 ? 0 : (Math.abs(value) / scale.max) * 100;
+	const { bar, selection } = props;
 	const body = (
 		<>
-			<span className="dd-drill-bar-name">{rowName(view, row, format)}</span>
+			<span className="dd-drill-bar-name">{bar.name}</span>
 			<span className="dd-drill-bar-track" aria-hidden="true">
-				<span className="dd-drill-bar" style={{ inlineSize: `${width}%` }} />
+				<span
+					className="dd-drill-bar"
+					data-negative={bar.negative}
+					style={{ inlineSize: `${bar.width}%` }}
+				/>
 			</span>
-			<span className="dd-drill-bar-value">
-				{formatCell(row[at] ?? null, view.answer.columns[at], format)}
-			</span>
+			<span className="dd-drill-bar-value">{bar.text}</span>
 		</>
 	);
-	const { selection } = scale;
 	if (selection === null) return <div className="dd-drill-bar-row">{body}</div>;
 	return (
 		<button
 			type="button"
 			className="dd-drill-bar-row"
 			onClick={() => {
-				scale.onOpen(selection);
+				props.onOpen(selection);
 			}}
 		>
 			{body}
 		</button>
 	);
+}
+
+/** A change with its sign: "+6" when it went up. */
+const signed = (text: string, size: number) =>
+	size > 0 && !text.startsWith("+") ? `+${text}` : text;
+
+/**
+ * Each row as a bar: sized by its value, or for a Breakdown of the change by its change, and
+ * read as the value, or as now, before and the change.
+ */
+function barsOf(
+	view: DrillGroupedView,
+	entry: string | undefined,
+	format: ReturnType<typeof useDashboards>,
+) {
+	const { columns } = view.answer;
+	const at = lineAt(view, entry);
+	const sized = view.change === true ? columns.findIndex((c) => c.id === "c2") : at;
+	const before = columns.findIndex((c) => c.id === "c1");
+	const rows = view.answer.rows
+		.map((row, i) => ({ row, selection: view.selections[i] ?? null }))
+		.filter(({ row }) => !row.some((c) => isMark(c) && c.mark === "all"));
+	const max = Math.max(0, ...rows.map(({ row }) => Math.abs(plotValue(row[sized] ?? null) ?? 0)));
+	const text = (row: readonly ResultCell[], i: number) =>
+		formatCell(row[i] ?? null, columns[i], format);
+	return rows.map(({ row, selection }) => {
+		const size = plotValue(row[sized] ?? null) ?? 0;
+		const bar: Bar = {
+			name: rowName(view, row, format),
+			width: max === 0 ? 0 : (Math.abs(size) / max) * 100,
+			negative: size < 0,
+			// A row with no value before (Other, whose groups the period before need not share) reads as its value.
+			text:
+				view.change === true && (row[before] ?? null) !== null
+					? format.messages.drillChange(
+							text(row, at),
+							formatCell(row[before] ?? null, columns[at], format),
+							signed(text(row, sized), size),
+						)
+					: text(row, at),
+		};
+		return { bar, selection };
+	});
 }
 
 /**
@@ -70,19 +112,14 @@ export function Bars(props: {
 	onOpen: (selection: string) => void;
 }) {
 	const format = useDashboards();
-	const { view } = props;
-	const at = lineAt(view, props.entry);
-	const rows = view.answer.rows
-		.map((row, i) => ({ row, selection: view.selections[i] ?? null }))
-		.filter(({ row }) => !row.some((c) => isMark(c) && c.mark === "all"));
-	const max = Math.max(0, ...rows.map(({ row }) => Math.abs(plotValue(row[at] ?? null) ?? 0)));
-	if (rows.length === 0) return <p className="dd-tile-state">{format.messages.drillNoItems}</p>;
+	const bars = barsOf(props.view, props.entry, format);
+	if (bars.length === 0) return <p className="dd-tile-state">{format.messages.drillNoItems}</p>;
 	return (
-		<ul className="dd-drill-bars" data-by={view.by}>
-			{rows.map(({ row, selection }, i) => (
+		<ul className="dd-drill-bars" data-by={props.view.by} data-change={props.view.change === true}>
+			{bars.map(({ bar, selection }, i) => (
 				// biome-ignore lint/suspicious/noArrayIndexKey: an answer's rows are in its own order; a row's place is its identity.
 				<li key={i}>
-					<BarRow view={view} row={row} at={at} scale={{ max, selection, onOpen: props.onOpen }} />
+					<BarRow bar={bar} selection={selection} onOpen={props.onOpen} />
 				</li>
 			))}
 		</ul>

@@ -46,7 +46,7 @@ describe("<Dashboard> drills as is", () => {
 		expect(drills[0]?.state.path).toEqual(["sel-root"]);
 	});
 
-	it("goes a step deeper from a Breakdown bar, and Back walks up one step, then closes", async () => {
+	it("goes a step deeper from a Breakdown bar; Back walks up to the view it left, then closes", async () => {
 		const changes: string[] = [];
 		show({
 			onViewChange: (view, { history }) => {
@@ -64,9 +64,15 @@ describe("<Dashboard> drills as is", () => {
 			"push:2",
 			"replace:2",
 			"push:1",
-			"replace:1",
 			"push:undefined",
 		]);
+	});
+
+	it("opens a number's period before in that period, and says when some marks do not open", async () => {
+		const drills = show();
+		fireEvent.click(await screen.findByRole("button", { name: /^1,000\. Open/u }));
+		await expect.poll(() => drills.at(-1)?.state.path).toEqual(["sel-before"]);
+		expect(screen.getByText(/Only the first rows of this answer open/u)).toBeTruthy();
 	});
 
 	it("is off with drill={false}: no mark opens and no Rows button", async () => {

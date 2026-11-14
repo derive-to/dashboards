@@ -89,6 +89,9 @@ function Notes({ result, controlLabels }: Props) {
 			{result.status === "truncated" ? (
 				<p className="dd-tile-note">{messages.firstRows(result.rows.length)}</p>
 			) : null}
+			{result.drill?.reason === undefined ? null : (
+				<p className="dd-tile-note">{messages.drillCut}</p>
+			)}
 		</>
 	);
 }

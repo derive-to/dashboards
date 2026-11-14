@@ -7,7 +7,9 @@ import {
 import { type MouseEvent, type ReactNode, useState } from "react";
 import { useDashboards } from "../context";
 import { formatCell } from "../format";
+import type { Item } from "../index";
 import { type ItemParts, itemParts, readMode, writeMode } from "./item-parts";
+import { asItem } from "./item-type";
 
 /** What a host's own item row is given: the item's link and parts, and how to open it. */
 export type ItemHelpers = ItemParts & { href?: string; open?: () => void; view: DrillItemsView };
@@ -15,10 +17,10 @@ export type ItemHelpers = ItemParts & { href?: string; open?: () => void; view: 
 /** Where an item goes and what a click on it does: the host's, by prop. */
 export type ItemOptions = {
 	itemLinks?: ItemLinks;
-	itemHref?: (item: DrillItem) => string | undefined;
+	itemHref?: (item: Item) => string | undefined;
 	/** A plain left click; Cmd, Ctrl, Shift or a middle click still open the link. */
-	onItem?: (item: DrillItem, context: { event?: MouseEvent }) => void;
-	renderItem?: (item: DrillItem, helpers: ItemHelpers) => ReactNode;
+	onItem?: (item: Item, context: { event?: MouseEvent }) => void;
+	renderItem?: (item: Item, helpers: ItemHelpers) => ReactNode;
 };
 
 const plainClick = (event: MouseEvent) =>
@@ -26,7 +28,7 @@ const plainClick = (event: MouseEvent) =>
 
 /** An item's link: the host's `itemHref`, else its source's `itemLinks` template. */
 const hrefOf = (options: ItemOptions, item: DrillItem) =>
-	options.itemHref?.(item) ?? itemLink(options.itemLinks, item);
+	options.itemHref?.(asItem(item)) ?? itemLink(options.itemLinks, item);
 
 /** What a row shows: its title and meta line, its badge, and a chevron when it opens. */
 function RowBody({ parts, opens }: { parts: ItemParts; opens: boolean }) {
@@ -62,14 +64,18 @@ function Row(props: { item: DrillItem; parts: ItemParts; options: ItemOptions })
 	if (href === undefined && onItem === undefined) return <div className="dd-item">{body}</div>;
 	if (href === undefined)
 		return (
-			<button type="button" className="dd-item" onClick={(event) => onItem?.(item, { event })}>
+			<button
+				type="button"
+				className="dd-item"
+				onClick={(event) => onItem?.(asItem(item), { event })}
+			>
 				{body}
 			</button>
 		);
 	const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
 		if (onItem === undefined || !plainClick(event)) return;
 		event.preventDefault();
-		onItem(item, { event });
+		onItem(asItem(item), { event });
 	};
 	return (
 		<Link href={href} className="dd-item" onClick={onClick}>
@@ -120,7 +126,7 @@ function helpersOf(options: ItemOptions, item: DrillItem, base: ItemHelpers): It
 			? {}
 			: {
 					open: () => {
-						onItem(item, {});
+						onItem(asItem(item), {});
 					},
 				}),
 	};
@@ -145,7 +151,7 @@ function List(props: {
 						{render === undefined ? (
 							<Row item={item} parts={parts} options={options} />
 						) : (
-							render(item, helpersOf(options, item, { ...parts, view }))
+							render(asItem(item), helpersOf(options, item, { ...parts, view }))
 						)}
 					</li>
 				);

@@ -1,26 +1,43 @@
-/* Derive Dashboards: an optional theme. Every class is dd-*, every value a variable you can override. */
-:root {
-	--dd-bg: #ffffff;
-	--dd-surface: #ffffff;
-	--dd-ink: #18181b;
-	--dd-muted: #71717a;
-	--dd-line: #e4e4e7;
-	--dd-accent: #2563eb;
-	--dd-accent-soft: #dbeafe;
-	--dd-danger: #b91c1c;
-	--dd-good: #15803d;
-	--dd-good-soft: #dcfce7;
-	--dd-warn: #b45309;
-	--dd-warn-soft: #fef3c7;
-	--dd-panel: 320px;
-	--dd-radius: 10px;
-	--dd-gap: 16px;
-	--dd-row: 72px;
-	--dd-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-}
-/* Dark follows the system unless the host sets data-theme on <html>; "dark" forces it. */
-@media (prefers-color-scheme: dark) {
-	:root:not([data-theme="light"]) {
+/* Every rule of the theme is in one layer, so any rule of the host's own wins over it. */
+@layer derive-dashboards {
+	/* Derive Dashboards: an optional theme. Every class is dd-*, every value a variable you can override. */
+	:root {
+		--dd-bg: #ffffff;
+		--dd-surface: #ffffff;
+		--dd-ink: #18181b;
+		--dd-muted: #71717a;
+		--dd-line: #e4e4e7;
+		--dd-accent: #2563eb;
+		--dd-accent-soft: #dbeafe;
+		--dd-danger: #b91c1c;
+		--dd-good: #15803d;
+		--dd-good-soft: #dcfce7;
+		--dd-warn: #b45309;
+		--dd-warn-soft: #fef3c7;
+		--dd-panel: 320px;
+		--dd-radius: 10px;
+		--dd-gap: 16px;
+		--dd-row: 72px;
+		--dd-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+	}
+	/* Dark follows the system unless the host sets data-theme on <html>; "dark" forces it. */
+	@media (prefers-color-scheme: dark) {
+		:root:not([data-theme="light"]) {
+			--dd-bg: #09090b;
+			--dd-surface: #18181b;
+			--dd-ink: #fafafa;
+			--dd-muted: #a1a1aa;
+			--dd-line: #27272a;
+			--dd-accent: #60a5fa;
+			--dd-accent-soft: #1e3a5f;
+			--dd-danger: #f87171;
+			--dd-good: #4ade80;
+			--dd-good-soft: #14321f;
+			--dd-warn: #fbbf24;
+			--dd-warn-soft: #3a2a0a;
+		}
+	}
+	:root[data-theme="dark"] {
 		--dd-bg: #09090b;
 		--dd-surface: #18181b;
 		--dd-ink: #fafafa;
@@ -34,1205 +51,366 @@
 		--dd-warn: #fbbf24;
 		--dd-warn-soft: #3a2a0a;
 	}
-}
-:root[data-theme="dark"] {
-	--dd-bg: #09090b;
-	--dd-surface: #18181b;
-	--dd-ink: #fafafa;
-	--dd-muted: #a1a1aa;
-	--dd-line: #27272a;
-	--dd-accent: #60a5fa;
-	--dd-accent-soft: #1e3a5f;
-	--dd-danger: #f87171;
-	--dd-good: #4ade80;
-	--dd-good-soft: #14321f;
-	--dd-warn: #fbbf24;
-	--dd-warn-soft: #3a2a0a;
-}
-.dd-dashboard {
-	font-family: var(--dd-font);
-	color: var(--dd-ink);
-	display: flex;
-	flex-direction: column;
-	gap: var(--dd-gap);
-}
-.dd-header-row {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 12px;
-}
-.dd-header-actions {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	flex-shrink: 0;
-}
-.dd-draft-bar {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	padding: 8px 12px;
-	border: 1px solid var(--dd-accent);
-	border-radius: var(--dd-radius);
-	background: var(--dd-accent-soft);
-	font-size: 13px;
-	/* Stays in view while the page scrolls to a tile just added (on a phone it is pinned below). */
-	position: sticky;
-	top: 0;
-	z-index: 5;
-}
-.dd-draft-who {
-	font-weight: 550;
-	min-width: 0;
-}
-.dd-draft-bar button {
-	white-space: nowrap;
-	flex-shrink: 0;
-}
-.dd-count {
-	font: inherit;
-	white-space: nowrap;
-	padding: 2px 10px;
-	border: 1px solid var(--dd-line);
-	border-radius: 999px;
-	background: var(--dd-surface);
-	color: var(--dd-ink);
-	cursor: pointer;
-}
-.dd-count:disabled {
-	color: var(--dd-muted);
-	cursor: default;
-}
-.dd-save-state {
-	margin-right: auto;
-	color: var(--dd-muted);
-	white-space: nowrap;
-}
-/* With the side panel open the bar is narrower: the saved state goes, the rest stays on one line. */
-.dd-dashboard[data-panel="true"] .dd-save-state:not(:empty) {
-	display: none;
-}
-.dd-dashboard[data-panel="true"] .dd-draft-who {
-	margin-right: auto;
-}
-.dd-steps {
-	display: inline-flex;
-	gap: 2px;
-}
-.dd-draft-error {
-	color: var(--dd-danger);
-}
-.dd-dashboard[data-editing="true"] .dd-tile {
-	border-style: dashed;
-}
-/*
- * While editing, a tile's Edit and Remove show on hover or focus, so the page stays calm. They
- * keep their place beside the title, so the title ends in an ellipsis before them, and they
- * are only faded out: screen readers and the keyboard still reach them. Without hover, or at
- * phone width, they always show.
- */
-@media (hover: hover) and (min-width: 721px) {
-	.dd-dashboard[data-editing="true"] .dd-tile:not(:hover):not(:focus-within) .dd-tile-actions {
-		opacity: 0;
+	.dd-dashboard {
+		font-family: var(--dd-font);
+		color: var(--dd-ink);
+		display: flex;
+		flex-direction: column;
+		gap: var(--dd-gap);
 	}
-}
-.dd-tile-remove:hover {
-	color: var(--dd-danger);
-	border-color: var(--dd-danger);
-}
-.dd-cell[data-fresh="true"] .dd-tile {
-	animation: dd-fresh 2s ease-out;
-}
-@media (prefers-reduced-motion: reduce) {
-	.dd-cell[data-fresh="true"] .dd-tile {
-		animation: none;
-		outline: 2px solid var(--dd-accent);
+	.dd-header-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
 	}
-}
-@keyframes dd-fresh {
-	from {
-		box-shadow: 0 0 0 3px var(--dd-accent);
+	.dd-header-actions {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		flex-shrink: 0;
 	}
-	to {
-		box-shadow: 0 0 0 3px transparent;
+	.dd-draft-bar {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 8px 12px;
+		border: 1px solid var(--dd-accent);
+		border-radius: var(--dd-radius);
+		background: var(--dd-accent-soft);
+		font-size: 13px;
+		/* Stays in view while the page scrolls to a tile just added (on a phone it is pinned below). */
+		position: sticky;
+		top: 0;
+		z-index: 5;
 	}
-}
-.dd-builder-error {
-	color: var(--dd-danger);
-	margin: 0;
-}
-.dd-button.dd-danger {
-	background: var(--dd-danger);
-	border-color: var(--dd-danger);
-	color: #fff;
-}
-/* The dashboard's title ends in an ellipsis before the header's buttons, and keeps a few words. */
-.dd-title {
-	font-size: 20px;
-	font-weight: 600;
-	margin: 0;
-	flex: 1 1 12ch;
-	min-width: min(12ch, 100%);
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-.dd-description {
-	color: var(--dd-muted);
-	margin: 4px 0 0;
-}
-.dd-tabs {
-	display: flex;
-	gap: 4px;
-	border-bottom: 1px solid var(--dd-line);
-}
-.dd-tabs button {
-	background: none;
-	border: 0;
-	padding: 8px 12px;
-	color: var(--dd-muted);
-	font: inherit;
-	cursor: pointer;
-	border-bottom: 2px solid transparent;
-}
-.dd-tabs button[aria-selected="true"] {
-	color: var(--dd-ink);
-	border-bottom-color: var(--dd-ink);
-}
-.dd-filters {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 12px 20px;
-	align-items: center;
-}
-.dd-control {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 6px;
-	align-items: center;
-}
-.dd-control-label {
-	color: var(--dd-muted);
-	font-size: 13px;
-	margin-right: 2px;
-}
-.dd-chip,
-.dd-reset {
-	font: inherit;
-	font-size: 13px;
-	padding: 4px 10px;
-	border-radius: 999px;
-	border: 1px solid var(--dd-line);
-	background: var(--dd-surface);
-	color: var(--dd-ink);
-	cursor: pointer;
-}
-.dd-chip[aria-pressed="true"] {
-	background: var(--dd-accent-soft);
-	border-color: var(--dd-accent);
-	color: var(--dd-accent);
-}
-.dd-reset {
-	border-style: dashed;
-	color: var(--dd-muted);
-}
-.dd-grid {
-	display: grid;
-	grid-template-columns: repeat(12, minmax(0, 1fr));
-	grid-auto-rows: var(--dd-row);
-	gap: var(--dd-gap);
-}
-.dd-cell {
-	min-width: 0;
-	position: relative;
-}
-.dd-move,
-.dd-resize {
-	display: none;
-}
-.dd-dashboard[data-editing="true"] .dd-move {
-	display: grid;
-	place-items: center;
-	position: absolute;
-	top: 13px;
-	left: 6px;
-	z-index: 2;
-	width: 16px;
-	height: 20px;
-	padding: 0;
-	font-size: 14px;
-	line-height: 1;
-	color: var(--dd-muted);
-	background: var(--dd-surface);
-	border: 1px solid var(--dd-line);
-	border-radius: 4px;
-	cursor: grab;
-	touch-action: none;
-}
-.dd-dashboard[data-editing="true"] .dd-resize {
-	display: block;
-	position: absolute;
-	right: 2px;
-	bottom: 2px;
-	z-index: 2;
-	width: 14px;
-	height: 14px;
-	padding: 0;
-	background: linear-gradient(
-		135deg,
-		transparent 50%,
-		var(--dd-muted) 50%,
-		var(--dd-muted) 60%,
-		transparent 60%,
-		transparent 75%,
-		var(--dd-muted) 75%,
-		var(--dd-muted) 85%,
-		transparent 85%
-	);
-	border: 0;
-	cursor: nwse-resize;
-	touch-action: none;
-}
-/* Room for the grip beside the title while editing. */
-.dd-dashboard[data-editing="true"] .dd-tile-header {
-	padding-left: 14px;
-}
-.dd-move:focus-visible,
-.dd-resize:focus-visible {
-	outline: 2px solid var(--dd-accent);
-	outline-offset: 2px;
-}
-.dd-cell[data-moving="true"] {
-	z-index: 3;
-}
-/* Where a dragged tile will land, snapped to the grid. */
-.dd-drop {
-	border: 2px dashed var(--dd-accent);
-	border-radius: var(--dd-radius);
-	background: color-mix(in srgb, var(--dd-accent) 8%, transparent);
-	pointer-events: none;
-}
-.dd-cell[data-moving="true"] .dd-tile {
-	border-color: var(--dd-accent);
-	border-style: solid;
-	box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
-}
-.dd-move:active {
-	cursor: grabbing;
-}
-.dd-tile {
-	height: 100%;
-	box-sizing: border-box;
-	display: flex;
-	flex-direction: column;
-	background: var(--dd-surface);
-	border: 1px solid var(--dd-line);
-	border-radius: var(--dd-radius);
-	padding: 14px 16px;
-}
-.dd-tile[aria-busy="true"] .dd-tile-body {
-	opacity: 0.6;
-	transition: opacity 120ms;
-}
-/*
- * A tile's title ends in an ellipsis before its badge and buttons. It keeps at least a few
- * letters: when the tile is too narrow for that, the buttons go to the next line instead.
- */
-.dd-tile-header {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: baseline;
-	gap: 4px 8px;
-	margin-bottom: 8px;
-}
-.dd-tile-rows,
-.dd-records-more {
-	font: inherit;
-	font-size: 12px;
-	color: var(--dd-muted);
-	background: none;
-	border: 1px solid var(--dd-line);
-	border-radius: 6px;
-	padding: 2px 8px;
-	cursor: pointer;
-}
-.dd-tile-rows:hover,
-.dd-records-more:hover {
-	color: var(--dd-ink);
-	border-color: var(--dd-muted);
-}
-.dd-records-scroll {
-	overflow: auto;
-	max-height: calc(100vh - 200px);
-}
-.dd-records-more {
-	margin-top: 12px;
-}
-.dd-tile-actions {
-	display: flex;
-	flex-shrink: 0;
-	gap: 6px;
-	margin-left: auto;
-}
-.dd-tile-title {
-	font-size: 13px;
-	font-weight: 600;
-	color: var(--dd-muted);
-	margin: 0;
-	flex: 1 1 8ch;
-	min-width: min(8ch, 100%);
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-.dd-tile-body {
-	flex: 1;
-	min-height: 0;
-	overflow: auto;
-}
-.dd-tile-state {
-	height: 100%;
-	display: grid;
-	place-items: center;
-	color: var(--dd-muted);
-	font-size: 13px;
-	text-align: center;
-}
-.dd-tile-error {
-	color: var(--dd-danger);
-}
-.dd-number {
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-}
-/* Visible to a screen reader only. */
-.dd-sr {
-	position: absolute;
-	width: 1px;
-	height: 1px;
-	overflow: hidden;
-	clip-path: inset(50%);
-	white-space: nowrap;
-}
-/* A big number shrinks with its tile rather than losing digits; past that, it ends in "…". */
-.dd-number {
-	container-type: inline-size;
-}
-.dd-number-value {
-	font-size: clamp(18px, 14cqi, 32px);
-	font-weight: 600;
-	font-variant-numeric: tabular-nums;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-.dd-number-label {
-	color: var(--dd-muted);
-	font-size: 13px;
-}
-.dd-table {
-	width: 100%;
-	border-collapse: collapse;
-	font-size: 13px;
-	font-variant-numeric: tabular-nums;
-}
-.dd-table th,
-.dd-table td {
-	text-align: left;
-	padding: 6px 8px;
-	border-bottom: 1px solid var(--dd-line);
-	white-space: nowrap;
-}
-.dd-table th {
-	color: var(--dd-muted);
-	font-weight: 500;
-}
-.dd-table [data-numeric="true"] {
-	text-align: right;
-}
-.dd-table-summary {
-	font-weight: 600;
-}
-/* Move up and Move down stand in for the grip where tiles stack. */
-.dd-phone-only {
-	display: none;
-}
-@media (max-width: 720px) {
-	.dd-grid {
-		grid-template-columns: minmax(0, 1fr);
-		grid-auto-rows: auto;
+	.dd-draft-who {
+		font-weight: 550;
+		min-width: 0;
 	}
-	.dd-phone-only {
+	.dd-draft-bar button {
+		white-space: nowrap;
+		flex-shrink: 0;
+	}
+	.dd-count {
+		font: inherit;
+		white-space: nowrap;
+		padding: 2px 10px;
+		border: 1px solid var(--dd-line);
+		border-radius: 999px;
+		background: var(--dd-surface);
+		color: var(--dd-ink);
+		cursor: pointer;
+	}
+	.dd-count:disabled {
+		color: var(--dd-muted);
+		cursor: default;
+	}
+	.dd-save-state {
+		margin-inline-end: auto;
+		color: var(--dd-muted);
+		white-space: nowrap;
+	}
+	/* With the side panel open the bar is narrower: the saved state goes, the rest stays on one line. */
+	.dd-dashboard[data-panel="true"] .dd-save-state:not(:empty) {
+		display: none;
+	}
+	.dd-dashboard[data-panel="true"] .dd-draft-who {
+		margin-inline-end: auto;
+	}
+	.dd-steps {
 		display: inline-flex;
+		gap: 2px;
 	}
-	/* A removed tile stacks under the rest; a gap has no place in one column. */
-	.dd-ghost {
-		grid-column: 1 / -1 !important;
-		grid-row: auto !important;
-		order: 1;
+	.dd-draft-error {
+		color: var(--dd-danger);
 	}
-	/* More specific than the gap's own rule further down, which would otherwise win. */
-	.dd-grid > .dd-gap {
-		display: none;
+	.dd-dashboard[data-editing="true"] .dd-tile {
+		border-style: dashed;
 	}
-	/* One column on a narrow screen: tiles stack, so there is nothing to drag. */
-	.dd-dashboard[data-editing="true"] .dd-move,
-	.dd-dashboard[data-editing="true"] .dd-resize {
-		display: none;
+	/*
+	 * While editing, a tile's Edit and Remove show on hover or focus, so the page stays calm. They
+	 * keep their place beside the title, so the title ends in an ellipsis before them, and they
+	 * are only faded out: screen readers and the keyboard still reach them. Without hover, or at
+	 * phone width, they always show.
+	 */
+	@media (hover: hover) and (min-width: 721px) {
+		.dd-dashboard[data-editing="true"] .dd-tile:not(:hover):not(:focus-within) .dd-tile-actions {
+			opacity: 0;
+		}
+	}
+	.dd-tile-remove:hover {
+		color: var(--dd-danger);
+		border-color: var(--dd-danger);
+	}
+	.dd-cell[data-fresh="true"] .dd-tile {
+		animation: dd-fresh 2s ease-out;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.dd-cell[data-fresh="true"] .dd-tile {
+			animation: none;
+			outline: 2px solid var(--dd-accent);
+		}
+	}
+	@keyframes dd-fresh {
+		from {
+			box-shadow: 0 0 0 3px var(--dd-accent);
+		}
+		to {
+			box-shadow: 0 0 0 3px transparent;
+		}
+	}
+	.dd-builder-error {
+		color: var(--dd-danger);
+		margin: 0;
+	}
+	.dd-button.dd-danger {
+		background: var(--dd-danger);
+		border-color: var(--dd-danger);
+		color: #fff;
+	}
+	/* The dashboard's title ends in an ellipsis before the header's buttons, and keeps a few words. */
+	.dd-title {
+		font-size: 20px;
+		font-weight: 600;
+		margin: 0;
+		flex: 1 1 12ch;
+		min-width: min(12ch, 100%);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.dd-description {
+		color: var(--dd-muted);
+		margin: 4px 0 0;
+	}
+	.dd-tabs {
+		display: flex;
+		gap: 4px;
+		border-bottom: 1px solid var(--dd-line);
+	}
+	.dd-tabs button {
+		background: none;
+		border: 0;
+		padding: 8px 12px;
+		color: var(--dd-muted);
+		font: inherit;
+		cursor: pointer;
+		border-bottom: 2px solid transparent;
+	}
+	.dd-tabs button[aria-selected="true"] {
+		color: var(--dd-ink);
+		border-bottom-color: var(--dd-ink);
+	}
+	.dd-filters {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 12px 20px;
+		align-items: center;
+	}
+	.dd-control {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		align-items: center;
+	}
+	.dd-control-label {
+		color: var(--dd-muted);
+		font-size: 13px;
+		margin-inline-end: 2px;
+	}
+	.dd-chip,
+	.dd-reset {
+		font: inherit;
+		font-size: 13px;
+		padding: 4px 10px;
+		border-radius: 999px;
+		border: 1px solid var(--dd-line);
+		background: var(--dd-surface);
+		color: var(--dd-ink);
+		cursor: pointer;
+	}
+	.dd-chip[aria-pressed="true"] {
+		background: var(--dd-accent-soft);
+		border-color: var(--dd-accent);
+		color: var(--dd-accent);
+	}
+	.dd-reset {
+		border-style: dashed;
+		color: var(--dd-muted);
+	}
+	.dd-grid {
+		display: grid;
+		grid-template-columns: repeat(12, minmax(0, 1fr));
+		grid-auto-rows: var(--dd-row);
+		gap: var(--dd-gap);
 	}
 	.dd-cell {
-		grid-column: 1 / -1 !important;
-		grid-row: auto !important;
-		min-height: calc(var(--dd-row) * 3);
+		min-width: 0;
+		position: relative;
 	}
-	.dd-cell[data-kind="number"] {
-		min-height: 0;
+	.dd-move,
+	.dd-resize {
+		display: none;
 	}
-}
-fieldset.dd-control {
-	border: 0;
-	padding: 0;
-	margin: 0;
-	min-width: 0;
-}
-fieldset.dd-control > legend {
-	float: left;
-	padding: 0;
-	margin-right: 6px;
-}
-.dd-chart {
-	width: 100%;
-	height: 100%;
-	font-size: 12px;
-}
-:root {
-	--dd-series-1: #2563eb;
-	--dd-series-2: #16a34a;
-	--dd-series-3: #ea580c;
-	--dd-series-4: #9333ea;
-	--dd-series-5: #0891b2;
-	--dd-series-6: #db2777;
-}
-.dd-tile-note {
-	margin: 6px 0 0;
-	font-size: 12px;
-	color: var(--dd-muted);
-}
-/* The widget builder: one full page, the query on the left, the live chart on the right. */
-.dd-builder {
-	font-family: var(--dd-font);
-	color: var(--dd-ink);
-	display: flex;
-	flex-direction: column;
-	gap: 12px;
-}
-.dd-back,
-.dd-link {
-	font: inherit;
-	font-size: 13px;
-	background: none;
-	border: 0;
-	padding: 0;
-	cursor: pointer;
-	align-self: flex-start;
-}
-.dd-back {
-	color: var(--dd-muted);
-}
-.dd-link {
-	color: var(--dd-accent);
-}
-.dd-builder-header,
-.dd-row {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-}
-.dd-builder-title {
-	flex: 1;
-	font: inherit;
-	font-size: 20px;
-	font-weight: 600;
-	border: 0;
-	border-bottom: 1px dashed transparent;
-	background: none;
-	color: var(--dd-ink);
-	padding: 2px 0;
-}
-.dd-builder-title:hover,
-.dd-builder-title:focus {
-	border-bottom-color: var(--dd-line);
-	outline: none;
-}
-.dd-button {
-	font: inherit;
-	font-size: 13px;
-	padding: 6px 12px;
-	border-radius: 8px;
-	border: 1px solid var(--dd-line);
-	background: var(--dd-surface);
-	color: var(--dd-ink);
-	cursor: pointer;
-	white-space: nowrap;
-}
-.dd-button.dd-primary {
-	background: var(--dd-ink);
-	border-color: var(--dd-ink);
-	color: var(--dd-bg);
-}
-.dd-button.dd-quiet {
-	border-color: transparent;
-	color: var(--dd-muted);
-}
-.dd-button:disabled {
-	opacity: 0.4;
-	cursor: default;
-}
-.dd-builder-body {
-	display: grid;
-	grid-template-columns: 340px minmax(0, 1fr);
-	gap: var(--dd-gap);
-	align-items: start;
-}
-.dd-builder-panel {
-	background: var(--dd-surface);
-	border: 1px solid var(--dd-line);
-	border-radius: var(--dd-radius);
-}
-.dd-builder-section {
-	padding: 10px 14px;
-	border-bottom: 1px solid var(--dd-line);
-	display: flex;
-	flex-direction: column;
-	gap: 6px;
-	font-size: 13px;
-}
-.dd-builder-section:last-child {
-	border-bottom: 0;
-}
-.dd-builder-section > header {
-	display: flex;
-	justify-content: space-between;
-	align-items: baseline;
-}
-.dd-builder-section h4 {
-	margin: 0;
-	font-size: 11px;
-	font-weight: 700;
-	letter-spacing: 0.05em;
-	text-transform: uppercase;
-	color: var(--dd-muted);
-}
-.dd-builder-section p {
-	margin: 0;
-}
-.dd-muted {
-	color: var(--dd-muted);
-}
-.dd-chips {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 6px;
-	align-items: center;
-}
-.dd-chip-add {
-	border-style: dashed;
-}
-.dd-entry {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-	border: 1px solid var(--dd-line);
-	border-radius: 8px;
-	padding: 5px 8px;
-}
-.dd-entry[data-open="true"] {
-	border-color: var(--dd-accent);
-	box-shadow: 0 0 0 3px var(--dd-accent-soft);
-}
-.dd-entry-label {
-	flex: 1;
-	min-width: 0;
-	display: flex;
-	gap: 6px;
-	align-items: baseline;
-	font: inherit;
-	background: none;
-	border: 0;
-	padding: 0;
-	color: var(--dd-ink);
-	text-align: left;
-	cursor: pointer;
-	overflow: hidden;
-	white-space: nowrap;
-	text-overflow: ellipsis;
-}
-.dd-entry-label span {
-	color: var(--dd-muted);
-	font-size: 12px;
-}
-.dd-entry-remove {
-	font: inherit;
-	background: none;
-	border: 0;
-	color: var(--dd-muted);
-	cursor: pointer;
-	padding: 0 2px;
-}
-.dd-grip {
-	color: var(--dd-muted);
-	cursor: grab;
-	letter-spacing: -2px;
-	user-select: none;
-}
-.dd-inline {
-	margin: 0 0 4px 8px;
-	padding: 8px 10px;
-	border-left: 2px solid var(--dd-accent-soft);
-	display: flex;
-	flex-direction: column;
-	gap: 8px;
-}
-.dd-inline input[type="number"] {
-	width: 64px;
-	font: inherit;
-	padding: 2px 6px;
-	border: 1px solid var(--dd-line);
-	border-radius: 6px;
-	background: var(--dd-surface);
-	color: var(--dd-ink);
-}
-.dd-search {
-	width: 100%;
-	box-sizing: border-box;
-	font: inherit;
-	font-size: 13px;
-	padding: 6px 9px;
-	border: 1px solid var(--dd-line);
-	border-radius: 8px;
-	background: var(--dd-surface);
-	color: var(--dd-ink);
-}
-.dd-search:focus {
-	outline: none;
-	border-color: var(--dd-accent);
-	box-shadow: 0 0 0 3px var(--dd-accent-soft);
-}
-.dd-picker-list {
-	border: 1px solid var(--dd-line);
-	border-radius: 8px;
-	margin-top: 6px;
-	max-height: 320px;
-	overflow: auto;
-}
-.dd-picker-group {
-	font-size: 11px;
-	font-weight: 600;
-	color: var(--dd-muted);
-	padding: 6px 10px 2px;
-}
-.dd-picker-option {
-	display: flex;
-	justify-content: space-between;
-	gap: 8px;
-	padding: 6px 10px;
-	cursor: pointer;
-}
-.dd-picker-option[aria-selected="true"] {
-	background: var(--dd-accent-soft);
-}
-.dd-picker-option i {
-	font-style: normal;
-	color: var(--dd-muted);
-	font-size: 12px;
-}
-.dd-builder-main {
-	display: flex;
-	flex-direction: column;
-	gap: 12px;
-	min-width: 0;
-}
-.dd-builder-empty {
-	min-height: 360px;
-	display: grid;
-	place-content: center;
-	gap: 4px;
-	text-align: center;
-	color: var(--dd-muted);
-	border: 1px dashed var(--dd-line);
-	border-radius: var(--dd-radius);
-	background: var(--dd-surface);
-}
-.dd-builder-empty b {
-	color: var(--dd-ink);
-}
-.dd-builder-preview {
-	height: 340px;
-}
-.dd-builder-data .dd-tile-body {
-	max-height: 280px;
-}
-@media (max-width: 720px) {
-	.dd-builder-body {
-		grid-template-columns: minmax(0, 1fr);
-	}
-}
-fieldset.dd-kinds {
-	border: 0;
-	padding: 0;
-	margin: 0;
-	min-width: 0;
-}
-button.dd-grip {
-	font: inherit;
-	background: none;
-	border: 0;
-	padding: 0 2px;
-}
-.dd-formula {
-	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-	font-size: 12px;
-	color: var(--dd-muted);
-}
-.dd-picker-hint {
-	font-size: 12px;
-	color: var(--dd-muted);
-	margin-top: 6px;
-}
-.dd-builder-note {
-	font-size: 12px;
-	color: var(--dd-muted);
-}
-.dd-number-change {
-	font-size: 13px;
-	font-weight: 600;
-	color: var(--dd-muted);
-}
-details.dd-builder-section > summary {
-	cursor: pointer;
-	font-size: 11px;
-	font-weight: 700;
-	letter-spacing: 0.05em;
-	text-transform: uppercase;
-	color: var(--dd-muted);
-}
-details.dd-builder-section > button {
-	align-self: flex-start;
-}
-:root {
-	--dd-other: #a1a1aa;
-}
-
-/* The dashboard list: one column the host places, a sidebar or a page. */
-.dd-list {
-	font-family: var(--dd-font);
-	color: var(--dd-ink);
-	display: flex;
-	flex-direction: column;
-	gap: 8px;
-}
-.dd-list ul {
-	list-style: none;
-	margin: 0;
-	padding: 0;
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-}
-.dd-list li button {
-	width: 100%;
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 8px;
-	font: inherit;
-	font-size: 14px;
-	text-align: left;
-	color: var(--dd-ink);
-	background: none;
-	border: 0;
-	border-radius: 6px;
-	padding: 6px 10px;
-	cursor: pointer;
-}
-.dd-list-name {
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-.dd-list li button:hover {
-	background: var(--dd-accent-soft);
-}
-.dd-list li button[aria-current="page"] {
-	background: var(--dd-accent-soft);
-	font-weight: 600;
-}
-.dd-list em {
-	font-style: normal;
-	font-size: 12px;
-	color: var(--dd-muted);
-}
-.dd-title-input {
-	font: inherit;
-	font-size: 20px;
-	font-weight: 600;
-	color: var(--dd-ink);
-	background: transparent;
-	border: 1px dashed var(--dd-line);
-	border-radius: 6px;
-	padding: 2px 6px;
-	margin: -3px -7px;
-	flex: 1;
-	min-width: 0;
-}
-.dd-title-input:focus {
-	outline: 2px solid var(--dd-accent);
-	border-color: transparent;
-}
-
-/* The side panel: review and history open beside the canvas, never over it. */
-.dd-dashboard[data-panel="true"] {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) var(--dd-panel);
-	align-items: start;
-}
-.dd-board {
-	display: flex;
-	flex-direction: column;
-	gap: var(--dd-gap);
-	min-width: 0;
-}
-.dd-panel {
-	position: sticky;
-	top: 12px;
-	display: flex;
-	flex-direction: column;
-	gap: 14px;
-	max-height: calc(100vh - 24px);
-	overflow: auto;
-	padding: 14px;
-	border: 1px solid var(--dd-line);
-	border-radius: var(--dd-radius);
-	background: var(--dd-surface);
-	font-size: 13px;
-}
-.dd-panel-head {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-}
-.dd-panel h3 {
-	margin: 0;
-	font-size: 15px;
-}
-.dd-panel h4 {
-	margin: 0 0 6px;
-	font-size: 11px;
-	font-weight: 600;
-	letter-spacing: 0.04em;
-	text-transform: uppercase;
-	color: var(--dd-muted);
-}
-.dd-panel section {
-	display: flex;
-	flex-direction: column;
-	gap: 4px;
-}
-.dd-panel-foot {
-	display: flex;
-	flex-direction: column;
-	gap: 8px;
-	padding-top: 12px;
-	border-top: 1px solid var(--dd-line);
-}
-.dd-panel-foot .dd-button {
-	width: 100%;
-}
-.dd-row {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 8px;
-	margin: 0;
-}
-.dd-changes {
-	list-style: none;
-	margin: 0;
-	padding: 0;
-}
-.dd-changes li > button {
-	display: block;
-	width: 100%;
-	padding: 6px 8px 6px 18px;
-	border: 0;
-	border-radius: 6px;
-	background: transparent;
-	color: var(--dd-ink);
-	font: inherit;
-	text-align: left;
-	position: relative;
-	cursor: pointer;
-}
-.dd-changes li > button::before {
-	content: "";
-	position: absolute;
-	left: 6px;
-	top: 12px;
-	width: 6px;
-	height: 6px;
-	border-radius: 50%;
-	background: var(--dd-accent);
-}
-.dd-changes li[data-kind="widget.added"] > button::before {
-	background: var(--dd-good);
-}
-.dd-changes li[data-kind="widget.removed"] > button::before {
-	background: var(--dd-danger);
-}
-.dd-changes li[data-kind="widget.moved"] > button::before {
-	background: var(--dd-muted);
-}
-.dd-changes li > button:hover,
-.dd-changes li > button:focus-visible {
-	background: var(--dd-accent-soft);
-	outline: none;
-}
-.dd-merge {
-	padding: 10px 12px;
-	border: 1px solid var(--dd-warn);
-	border-radius: 8px;
-	background: var(--dd-warn-soft);
-}
-.dd-merge p {
-	margin: 0 0 6px;
-}
-.dd-refused {
-	display: flex;
-	flex-direction: column;
-	gap: 8px;
-	padding: 10px 12px;
-	border: 1px solid var(--dd-warn);
-	border-radius: 8px;
-}
-.dd-refused p {
-	margin: 0;
-}
-/* A tile's change, beside its title in the header; the title gives way, never the badge. */
-.dd-mark {
-	flex-shrink: 0;
-	padding: 1px 8px;
-	border-radius: 999px;
-	font-size: 11px;
-	font-weight: 600;
-	background: var(--dd-accent-soft);
-	color: var(--dd-accent);
-	white-space: nowrap;
-	pointer-events: none;
-}
-.dd-ghost .dd-mark {
-	position: absolute;
-	top: 12px;
-	right: 12px;
-}
-.dd-cell[data-mark="new"] .dd-tile {
-	border-color: var(--dd-good);
-}
-.dd-cell[data-mark="new"] .dd-mark {
-	background: var(--dd-good-soft);
-	color: var(--dd-good);
-}
-.dd-cell[data-mark="edited"] .dd-tile,
-.dd-cell[data-mark="changedSince"] .dd-tile {
-	border-color: var(--dd-accent);
-}
-.dd-cell[data-mark="moved"] .dd-mark,
-.dd-cell[data-mark="resized"] .dd-mark,
-.dd-cell[data-mark="movedAndResized"] .dd-mark {
-	background: var(--dd-surface);
-	color: var(--dd-muted);
-	border: 1px dashed var(--dd-muted);
-}
-.dd-cell[data-mark="notInCurrent"] .dd-tile {
-	border-color: var(--dd-warn);
-}
-.dd-cell[data-mark="notInCurrent"] .dd-mark {
-	background: var(--dd-warn-soft);
-	color: var(--dd-warn);
-}
-/* A removed tile, hatched where it was until publish. */
-.dd-ghost {
-	position: relative;
-	display: flex;
-	flex-direction: column;
-	align-items: flex-start;
-	justify-content: space-between;
-	gap: 8px;
-	padding: 12px 14px;
-	border: 1px dashed var(--dd-danger);
-	border-radius: var(--dd-radius);
-	background: repeating-linear-gradient(
-		135deg,
-		transparent 0 8px,
-		color-mix(in srgb, var(--dd-danger) 8%, transparent) 8px 16px
-	);
-	color: var(--dd-muted);
-	font-size: 13px;
-}
-.dd-ghost-title {
-	text-decoration: line-through;
-}
-.dd-ghost .dd-mark {
-	background: var(--dd-surface);
-	color: var(--dd-danger);
-}
-.dd-ghost[data-lit="true"],
-.dd-cell[data-lit="true"] .dd-tile {
-	box-shadow: 0 0 0 3px var(--dd-accent);
-}
-/* A tab with nothing on it yet, while editing: what to do first. */
-.dd-empty {
-	display: grid;
-	justify-items: center;
-	gap: 12px;
-	padding: 48px 16px;
-	border: 1px dashed var(--dd-line);
-	border-radius: var(--dd-radius);
-	color: var(--dd-muted);
-	text-align: center;
-}
-.dd-empty p {
-	margin: 0;
-}
-/* Space a removal left in the middle of a row. */
-.dd-gap {
-	display: grid;
-	place-items: center;
-	border: 1px dashed var(--dd-line);
-	border-radius: var(--dd-radius);
-}
-.dd-notice,
-.dd-version-bar {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 8px;
-	padding: 8px 12px;
-	border-radius: var(--dd-radius);
-	font-size: 13px;
-}
-.dd-notice > span:first-child,
-.dd-version-bar > span:first-child {
-	margin-right: auto;
-}
-.dd-notice {
-	border: 1px solid var(--dd-good);
-	background: var(--dd-good-soft);
-}
-.dd-version-bar {
-	border: 1px solid var(--dd-line);
-	background: color-mix(in srgb, var(--dd-muted) 12%, var(--dd-surface));
-}
-.dd-timeline {
-	list-style: none;
-	margin: 0;
-	padding: 0 0 0 10px;
-	border-left: 2px solid var(--dd-line);
-}
-.dd-timeline li > button {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: baseline;
-	gap: 2px 8px;
-	width: 100%;
-	padding: 8px 10px;
-	border: 0;
-	border-radius: 6px;
-	background: transparent;
-	color: var(--dd-ink);
-	font: inherit;
-	text-align: left;
-	cursor: pointer;
-	position: relative;
-}
-.dd-timeline li > button::before {
-	content: "";
-	position: absolute;
-	left: -16px;
-	top: 13px;
-	width: 8px;
-	height: 8px;
-	border-radius: 50%;
-	background: var(--dd-line);
-	box-shadow: 0 0 0 2px var(--dd-surface);
-}
-.dd-timeline li[data-current="true"] > button::before {
-	background: var(--dd-accent);
-}
-.dd-timeline li > button[aria-pressed="true"] {
-	background: var(--dd-accent-soft);
-}
-.dd-timeline li > button:hover {
-	background: color-mix(in srgb, var(--dd-accent-soft) 60%, transparent);
-}
-.dd-timeline em {
-	font-style: normal;
-	font-size: 11px;
-	font-weight: 600;
-	color: var(--dd-accent);
-}
-.dd-timeline span {
-	flex-basis: 100%;
-	color: var(--dd-muted);
-}
-.dd-history-note {
-	font-size: 12px;
-}
-.dd-share-said:empty {
-	display: none;
-}
-.dd-share-said {
-	color: var(--dd-muted);
-	font-size: 12px;
-	max-width: 22ch;
-	overflow-wrap: anywhere;
-}
-/* At phone width the panel goes over the canvas, where it opened; a row it points at scrolls its tile into view. */
-@media (max-width: 900px) {
-	.dd-dashboard[data-panel="true"] {
-		grid-template-columns: minmax(0, 1fr);
-	}
-	.dd-panel {
-		position: static;
-		max-height: none;
-		order: -1;
-	}
-}
-/*
- * At phone width the edit bar is one compact row pinned to the bottom of the screen, and a
- * tile's Edit and Remove are always there, small, with no hover needed.
- */
-@media (max-width: 720px) {
-	.dd-draft-bar {
-		position: fixed;
-		left: 0;
-		right: 0;
-		bottom: 0;
-		z-index: 10;
-		flex-wrap: nowrap;
-		overflow-x: auto;
-		gap: 4px;
-		padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px));
-		border-width: 1px 0 0;
-		border-radius: 0;
+	.dd-dashboard[data-editing="true"] .dd-move {
+		display: grid;
+		place-items: center;
+		position: absolute;
+		top: 13px;
+		inset-inline-start: 6px;
+		z-index: 2;
+		width: 16px;
+		height: 20px;
+		padding: 0;
+		font-size: 14px;
+		line-height: 1;
+		color: var(--dd-muted);
 		background: var(--dd-surface);
-		box-shadow: 0 -4px 16px rgb(0 0 0 / 0.08);
+		border: 1px solid var(--dd-line);
+		border-radius: 4px;
+		cursor: grab;
+		touch-action: none;
 	}
-	.dd-draft-who,
-	/* Saving and Undid are still read out, but take no room in the one row. */
-	.dd-save-state {
+	.dd-dashboard[data-editing="true"] .dd-resize {
+		display: block;
+		position: absolute;
+		inset-inline-end: 2px;
+		bottom: 2px;
+		z-index: 2;
+		width: 14px;
+		height: 14px;
+		padding: 0;
+		background: linear-gradient(
+			135deg,
+			transparent 50%,
+			var(--dd-muted) 50%,
+			var(--dd-muted) 60%,
+			transparent 60%,
+			transparent 75%,
+			var(--dd-muted) 75%,
+			var(--dd-muted) 85%,
+			transparent 85%
+		);
+		border: 0;
+		cursor: nwse-resize;
+		touch-action: none;
+	}
+	/* Room for the grip beside the title while editing. */
+	.dd-dashboard[data-editing="true"] .dd-tile-header {
+		padding-inline-start: 14px;
+	}
+	.dd-move:focus-visible,
+	.dd-resize:focus-visible {
+		outline: 2px solid var(--dd-accent);
+		outline-offset: 2px;
+	}
+	.dd-cell[data-moving="true"] {
+		z-index: 3;
+	}
+	/* Where a dragged tile will land, snapped to the grid. */
+	.dd-drop {
+		border: 2px dashed var(--dd-accent);
+		border-radius: var(--dd-radius);
+		background: color-mix(in srgb, var(--dd-accent) 8%, transparent);
+		pointer-events: none;
+	}
+	.dd-cell[data-moving="true"] .dd-tile {
+		border-color: var(--dd-accent);
+		border-style: solid;
+		box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+	}
+	.dd-move:active {
+		cursor: grabbing;
+	}
+	.dd-tile {
+		height: 100%;
+		box-sizing: border-box;
+		display: flex;
+		flex-direction: column;
+		background: var(--dd-surface);
+		border: 1px solid var(--dd-line);
+		border-radius: var(--dd-radius);
+		padding: 14px 16px;
+	}
+	.dd-tile[aria-busy="true"] .dd-tile-body {
+		opacity: 0.6;
+		transition: opacity 120ms;
+	}
+	/*
+	 * A tile's title ends in an ellipsis before its badge and buttons. It keeps at least a few
+	 * letters: when the tile is too narrow for that, the buttons go to the next line instead.
+	 */
+	.dd-tile-header {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 4px 8px;
+		margin-bottom: 8px;
+	}
+	.dd-tile-rows,
+	.dd-records-more {
+		font: inherit;
+		font-size: 12px;
+		color: var(--dd-muted);
+		background: none;
+		border: 1px solid var(--dd-line);
+		border-radius: 6px;
+		padding: 2px 8px;
+		cursor: pointer;
+	}
+	.dd-tile-rows:hover,
+	.dd-records-more:hover {
+		color: var(--dd-ink);
+		border-color: var(--dd-muted);
+	}
+	.dd-records-scroll {
+		overflow: auto;
+		max-height: calc(100vh - 200px);
+	}
+	.dd-records-more {
+		margin-top: 12px;
+	}
+	.dd-tile-actions {
+		display: flex;
+		flex-shrink: 0;
+		gap: 6px;
+		margin-inline-start: auto;
+	}
+	.dd-tile-title {
+		font-size: 13px;
+		font-weight: 600;
+		color: var(--dd-muted);
+		margin: 0;
+		flex: 1 1 8ch;
+		min-width: min(8ch, 100%);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.dd-tile-body {
+		flex: 1;
+		min-height: 0;
+		overflow: auto;
+	}
+	.dd-tile-state {
+		height: 100%;
+		display: grid;
+		place-items: center;
+		color: var(--dd-muted);
+		font-size: 13px;
+		text-align: center;
+	}
+	.dd-tile-error {
+		color: var(--dd-danger);
+	}
+	.dd-number {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+	/* Visible to a screen reader only. */
+	.dd-sr {
 		position: absolute;
 		width: 1px;
 		height: 1px;
@@ -1240,343 +418,1244 @@ details.dd-builder-section > button {
 		clip-path: inset(50%);
 		white-space: nowrap;
 	}
-	/* What cannot be used yet makes room: no count before the first change, no Redo before an Undo. */
-	.dd-draft-bar .dd-count:disabled,
-	.dd-steps .dd-button:last-child:disabled {
-		display: none;
+	/* A big number shrinks with its tile rather than losing digits; past that, it ends in "…". */
+	.dd-number {
+		container-type: inline-size;
 	}
-	.dd-draft-bar .dd-count,
-	.dd-draft-bar .dd-button {
-		padding: 4px 7px;
+	.dd-number-value {
+		font-size: clamp(18px, 14cqi, 32px);
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.dd-number-label {
+		color: var(--dd-muted);
 		font-size: 13px;
+	}
+	.dd-table {
+		width: 100%;
+		border-collapse: collapse;
+		font-size: 13px;
+		font-variant-numeric: tabular-nums;
+	}
+	.dd-table th,
+	.dd-table td {
+		text-align: start;
+		padding: 6px 8px;
+		border-bottom: 1px solid var(--dd-line);
 		white-space: nowrap;
 	}
-	.dd-dashboard[data-editing="true"] {
-		padding-bottom: 72px;
+	.dd-table th {
+		color: var(--dd-muted);
+		font-weight: 500;
 	}
-	/* Big enough to tap. */
-	.dd-tile-actions .dd-tile-rows {
-		min-height: 36px;
-		min-width: 36px;
-		padding: 4px 10px;
-		font-size: 13px;
+	.dd-table [data-numeric="true"] {
+		text-align: end;
 	}
-}
-.dd-list li {
-	position: relative;
-}
-.dd-list-copy {
-	white-space: nowrap;
-	position: absolute;
-	right: 6px;
-	top: 50%;
-	transform: translateY(-50%);
-	padding: 2px 8px;
-	border: 1px solid var(--dd-line);
-	border-radius: 6px;
-	background: var(--dd-surface);
-	color: var(--dd-muted);
-	font: inherit;
-	font-size: 12px;
-	cursor: pointer;
-}
-@media (hover: hover) {
-	.dd-list li:not(:hover):not(:focus-within) .dd-list-copy {
-		opacity: 0;
+	.dd-table-summary {
+		font-weight: 600;
 	}
-}
-/* Where Copy link shows, the name ends before it rather than under it. */
-.dd-list li:hover > button,
-.dd-list li:focus-within > button {
-	padding-right: 84px;
-}
-.dd-list-search {
-	width: 100%;
-	box-sizing: border-box;
-	padding: 6px 10px;
-	border: 1px solid var(--dd-line);
-	border-radius: 8px;
-	background: var(--dd-surface);
-	color: var(--dd-ink);
-	font: inherit;
-}
-@media (max-width: 720px) {
-	.dd-header-row {
-		flex-wrap: wrap;
-	}
-	.dd-header-actions {
-		flex-wrap: wrap;
-	}
-}
-
-/*
- * Drill-in: the rows behind a mark, in the side panel review and history use, wider for its
- * lists. A mark that opens shows a pointer and a focus ring; on a phone the panel is the page.
- */
-@media (min-width: 901px) {
-	.dd-dashboard[data-drill="true"] {
-		grid-template-columns: minmax(0, 1fr) var(--dd-drill-panel, 400px);
-	}
-}
-[data-drill]:is(tr, div, rect, path, g) {
-	cursor: pointer;
-}
-tr[data-drill]:hover,
-tr[data-drill]:focus-visible {
-	background: var(--dd-accent-soft);
-}
-[data-drill]:focus-visible {
-	outline: 2px solid var(--dd-accent);
-	outline-offset: 2px;
-}
-.dd-drill-head {
-	gap: 8px;
-}
-.dd-drill-head h3 {
-	flex: 1;
-	min-inline-size: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-.dd-drill-crumbs ol {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 4px;
-	margin: 0;
-	padding: 0;
-	list-style: none;
-	color: var(--dd-muted);
-}
-.dd-drill-crumbs li + li::before {
-	content: "›";
-	margin-inline-end: 4px;
-}
-.dd-drill-crumbs button {
-	font: inherit;
-	color: var(--dd-accent);
-	background: none;
-	border: 0;
-	padding: 0;
-	cursor: pointer;
-}
-.dd-drill-crumbs [aria-current] {
-	color: var(--dd-ink);
-	font-weight: 600;
-}
-.dd-drill-value p {
-	margin: 0;
-	color: var(--dd-muted);
-}
-.dd-drill-value strong {
-	font-size: 22px;
-	color: var(--dd-ink);
-}
-.dd-drill-tabs,
-.dd-drill-modes {
-	display: flex;
-	gap: 4px;
-	border-block-end: 1px solid var(--dd-line);
-}
-.dd-drill-tabs button,
-.dd-drill-modes button {
-	font: inherit;
-	padding: 6px 8px;
-	color: var(--dd-muted);
-	background: none;
-	border: 0;
-	border-block-end: 2px solid transparent;
-	cursor: pointer;
-}
-.dd-drill-tabs [aria-selected="true"],
-.dd-drill-modes [aria-pressed="true"] {
-	color: var(--dd-ink);
-	border-block-end-color: var(--dd-ink);
-}
-.dd-drill-tabs button:disabled {
-	cursor: not-allowed;
-	opacity: 0.5;
-}
-.dd-drill-modes {
-	border: 0;
-	margin: 0;
-	padding: 0;
-	min-inline-size: 0;
-	justify-content: flex-end;
-}
-.dd-drill-by select {
-	font: inherit;
-	padding: 2px 6px;
-	border: 1px solid var(--dd-line);
-	border-radius: 6px;
-	background: var(--dd-surface);
-	color: var(--dd-ink);
-}
-.dd-drill-bars,
-.dd-items,
-.dd-drill-operands,
-.dd-drill-skeleton {
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-	margin: 0;
-	padding: 0;
-	list-style: none;
-}
-.dd-drill-bar-row {
-	display: grid;
-	box-sizing: border-box;
-	grid-template-columns: minmax(0, 9em) minmax(0, 1fr) auto;
-	align-items: center;
-	gap: 8px;
-	inline-size: 100%;
-	padding: 6px;
-	font: inherit;
-	text-align: start;
-	color: var(--dd-ink);
-	background: none;
-	border: 0;
-	border-radius: 6px;
-}
-button.dd-drill-bar-row {
-	cursor: pointer;
-}
-button.dd-drill-bar-row:hover,
-button.dd-drill-bar-row:focus-visible {
-	background: var(--dd-accent-soft);
-}
-.dd-drill-bar-name {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-.dd-drill-bar-track {
-	block-size: 10px;
-	background: var(--dd-line);
-	border-radius: 5px;
-	overflow: hidden;
-}
-.dd-drill-bar {
-	display: block;
-	block-size: 100%;
-	background: var(--dd-series-1, var(--dd-accent));
-}
-.dd-drill-bar-value {
-	font-variant-numeric: tabular-nums;
-}
-.dd-item {
-	display: flex;
-	box-sizing: border-box;
-	align-items: center;
-	gap: 8px;
-	inline-size: 100%;
-	padding: 8px 6px;
-	font: inherit;
-	text-align: start;
-	color: inherit;
-	text-decoration: none;
-	background: none;
-	border: 0;
-	border-block-end: 1px solid var(--dd-line);
-}
-a.dd-item,
-button.dd-item {
-	cursor: pointer;
-}
-a.dd-item:hover,
-button.dd-item:hover,
-.dd-item:focus-visible {
-	background: var(--dd-accent-soft);
-}
-.dd-item-text {
-	display: flex;
-	flex: 1;
-	flex-direction: column;
-	min-inline-size: 0;
-}
-.dd-item-title,
-.dd-item-meta {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-.dd-item-meta {
-	color: var(--dd-muted);
-	font-size: 12px;
-}
-.dd-item-badge {
-	padding: 1px 8px;
-	border-radius: 999px;
-	font-size: 12px;
-	background: var(--dd-line);
-}
-.dd-item-badge[data-tone="positive"] {
-	background: var(--dd-good-soft);
-	color: var(--dd-good);
-}
-.dd-item-badge[data-tone="warning"],
-.dd-item-badge[data-tone="negative"] {
-	background: var(--dd-warn-soft);
-	color: var(--dd-warn);
-}
-.dd-item-go {
-	color: var(--dd-muted);
-}
-.dd-drill-skeleton li {
-	block-size: 28px;
-	border-radius: 6px;
-	background: var(--dd-line);
-}
-.dd-drill .dd-records-scroll table thead th {
-	position: sticky;
-	inset-block-start: 0;
-	background: var(--dd-surface);
-}
-/* On a phone the drill is a full page with Back, and the dashboard waits behind it. */
-@media (max-width: 720px) {
-	.dd-dashboard[data-drill="true"] .dd-board {
+	/* Move up and Move down stand in for the grip where tiles stack. */
+	.dd-phone-only {
 		display: none;
 	}
-	.dd-dashboard[data-drill="true"] .dd-drill {
-		position: static;
-		max-block-size: none;
+	@media (max-width: 720px) {
+		.dd-grid {
+			grid-template-columns: minmax(0, 1fr);
+			grid-auto-rows: auto;
+		}
+		.dd-phone-only {
+			display: inline-flex;
+		}
+		/* A removed tile stacks under the rest; a gap has no place in one column. */
+		.dd-ghost {
+			grid-column: 1 / -1 !important;
+			grid-row: auto !important;
+			order: 1;
+		}
+		/* More specific than the gap's own rule further down, which would otherwise win. */
+		.dd-grid > .dd-gap {
+			display: none;
+		}
+		/* One column on a narrow screen: tiles stack, so there is nothing to drag. */
+		.dd-dashboard[data-editing="true"] .dd-move,
+		.dd-dashboard[data-editing="true"] .dd-resize {
+			display: none;
+		}
+		.dd-cell {
+			grid-column: 1 / -1 !important;
+			grid-row: auto !important;
+			min-height: calc(var(--dd-row) * 3);
+		}
+		.dd-cell[data-kind="number"] {
+			min-height: 0;
+		}
+	}
+	fieldset.dd-control {
 		border: 0;
-		padding-inline: 0;
+		padding: 0;
+		margin: 0;
+		min-width: 0;
 	}
-	.dd-item,
+	fieldset.dd-control > legend {
+		float: left;
+		padding: 0;
+		margin-inline-end: 6px;
+	}
+	.dd-chart {
+		width: 100%;
+		height: 100%;
+		font-size: 12px;
+	}
+	:root {
+		--dd-series-1: #2563eb;
+		--dd-series-2: #16a34a;
+		--dd-series-3: #ea580c;
+		--dd-series-4: #9333ea;
+		--dd-series-5: #0891b2;
+		--dd-series-6: #db2777;
+	}
+	.dd-tile-note {
+		margin: 6px 0 0;
+		font-size: 12px;
+		color: var(--dd-muted);
+	}
+	/* The widget builder: one full page, the query on the left, the live chart on the right. */
+	.dd-builder {
+		font-family: var(--dd-font);
+		color: var(--dd-ink);
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+	}
+	.dd-back,
+	.dd-link {
+		font: inherit;
+		font-size: 13px;
+		background: none;
+		border: 0;
+		padding: 0;
+		cursor: pointer;
+		align-self: flex-start;
+	}
+	.dd-back {
+		color: var(--dd-muted);
+	}
+	.dd-link {
+		color: var(--dd-accent);
+	}
+	.dd-builder-header,
+	.dd-row {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+	.dd-builder-title {
+		flex: 1;
+		font: inherit;
+		font-size: 20px;
+		font-weight: 600;
+		border: 0;
+		border-bottom: 1px dashed transparent;
+		background: none;
+		color: var(--dd-ink);
+		padding: 2px 0;
+	}
+	.dd-builder-title:hover,
+	.dd-builder-title:focus {
+		border-bottom-color: var(--dd-line);
+		outline: none;
+	}
+	.dd-button {
+		font: inherit;
+		font-size: 13px;
+		padding: 6px 12px;
+		border-radius: 8px;
+		border: 1px solid var(--dd-line);
+		background: var(--dd-surface);
+		color: var(--dd-ink);
+		cursor: pointer;
+		white-space: nowrap;
+	}
+	.dd-button.dd-primary {
+		background: var(--dd-ink);
+		border-color: var(--dd-ink);
+		color: var(--dd-bg);
+	}
+	.dd-button.dd-quiet {
+		border-color: transparent;
+		color: var(--dd-muted);
+	}
+	.dd-button:disabled {
+		opacity: 0.4;
+		cursor: default;
+	}
+	.dd-builder-body {
+		display: grid;
+		grid-template-columns: 340px minmax(0, 1fr);
+		gap: var(--dd-gap);
+		align-items: start;
+	}
+	.dd-builder-panel {
+		background: var(--dd-surface);
+		border: 1px solid var(--dd-line);
+		border-radius: var(--dd-radius);
+	}
+	.dd-builder-section {
+		padding: 10px 14px;
+		border-bottom: 1px solid var(--dd-line);
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		font-size: 13px;
+	}
+	.dd-builder-section:last-child {
+		border-bottom: 0;
+	}
+	.dd-builder-section > header {
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+	}
+	.dd-builder-section h4 {
+		margin: 0;
+		font-size: 11px;
+		font-weight: 700;
+		letter-spacing: 0.05em;
+		text-transform: uppercase;
+		color: var(--dd-muted);
+	}
+	.dd-builder-section p {
+		margin: 0;
+	}
+	.dd-muted {
+		color: var(--dd-muted);
+	}
+	.dd-chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		align-items: center;
+	}
+	.dd-chip-add {
+		border-style: dashed;
+	}
+	.dd-entry {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		border: 1px solid var(--dd-line);
+		border-radius: 8px;
+		padding: 5px 8px;
+	}
+	.dd-entry[data-open="true"] {
+		border-color: var(--dd-accent);
+		box-shadow: 0 0 0 3px var(--dd-accent-soft);
+	}
+	.dd-entry-label {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		gap: 6px;
+		align-items: baseline;
+		font: inherit;
+		background: none;
+		border: 0;
+		padding: 0;
+		color: var(--dd-ink);
+		text-align: start;
+		cursor: pointer;
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+	.dd-entry-label span {
+		color: var(--dd-muted);
+		font-size: 12px;
+	}
+	.dd-entry-remove {
+		font: inherit;
+		background: none;
+		border: 0;
+		color: var(--dd-muted);
+		cursor: pointer;
+		padding: 0 2px;
+	}
+	.dd-grip {
+		color: var(--dd-muted);
+		cursor: grab;
+		letter-spacing: -2px;
+		user-select: none;
+	}
+	.dd-inline {
+		margin: 0 0 4px 8px;
+		padding: 8px 10px;
+		border-inline-start: 2px solid var(--dd-accent-soft);
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+	.dd-inline input[type="number"] {
+		width: 64px;
+		font: inherit;
+		padding: 2px 6px;
+		border: 1px solid var(--dd-line);
+		border-radius: 6px;
+		background: var(--dd-surface);
+		color: var(--dd-ink);
+	}
+	.dd-search {
+		width: 100%;
+		box-sizing: border-box;
+		font: inherit;
+		font-size: 13px;
+		padding: 6px 9px;
+		border: 1px solid var(--dd-line);
+		border-radius: 8px;
+		background: var(--dd-surface);
+		color: var(--dd-ink);
+	}
+	.dd-search:focus {
+		outline: none;
+		border-color: var(--dd-accent);
+		box-shadow: 0 0 0 3px var(--dd-accent-soft);
+	}
+	.dd-picker-list {
+		border: 1px solid var(--dd-line);
+		border-radius: 8px;
+		margin-top: 6px;
+		max-height: 320px;
+		overflow: auto;
+	}
+	.dd-picker-group {
+		font-size: 11px;
+		font-weight: 600;
+		color: var(--dd-muted);
+		padding: 6px 10px 2px;
+	}
+	.dd-picker-option {
+		display: flex;
+		justify-content: space-between;
+		gap: 8px;
+		padding: 6px 10px;
+		cursor: pointer;
+	}
+	.dd-picker-option[aria-selected="true"] {
+		background: var(--dd-accent-soft);
+	}
+	.dd-picker-option i {
+		font-style: normal;
+		color: var(--dd-muted);
+		font-size: 12px;
+	}
+	.dd-builder-main {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		min-width: 0;
+	}
+	.dd-builder-empty {
+		min-height: 360px;
+		display: grid;
+		place-content: center;
+		gap: 4px;
+		text-align: center;
+		color: var(--dd-muted);
+		border: 1px dashed var(--dd-line);
+		border-radius: var(--dd-radius);
+		background: var(--dd-surface);
+	}
+	.dd-builder-empty b {
+		color: var(--dd-ink);
+	}
+	.dd-builder-preview {
+		height: 340px;
+	}
+	.dd-builder-data .dd-tile-body {
+		max-height: 280px;
+	}
+	@media (max-width: 720px) {
+		.dd-builder-body {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+	fieldset.dd-kinds {
+		border: 0;
+		padding: 0;
+		margin: 0;
+		min-width: 0;
+	}
+	button.dd-grip {
+		font: inherit;
+		background: none;
+		border: 0;
+		padding: 0 2px;
+	}
+	.dd-formula {
+		font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+		font-size: 12px;
+		color: var(--dd-muted);
+	}
+	.dd-picker-hint {
+		font-size: 12px;
+		color: var(--dd-muted);
+		margin-top: 6px;
+	}
+	.dd-builder-note {
+		font-size: 12px;
+		color: var(--dd-muted);
+	}
+	.dd-number-change {
+		font-size: 13px;
+		font-weight: 600;
+		color: var(--dd-muted);
+	}
+	details.dd-builder-section > summary {
+		cursor: pointer;
+		font-size: 11px;
+		font-weight: 700;
+		letter-spacing: 0.05em;
+		text-transform: uppercase;
+		color: var(--dd-muted);
+	}
+	details.dd-builder-section > button {
+		align-self: flex-start;
+	}
+	:root {
+		--dd-other: #a1a1aa;
+	}
+
+	/* The dashboard list: one column the host places, a sidebar or a page. */
+	.dd-list {
+		font-family: var(--dd-font);
+		color: var(--dd-ink);
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+	.dd-list ul {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+	.dd-list li button {
+		width: 100%;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		font: inherit;
+		font-size: 14px;
+		text-align: start;
+		color: var(--dd-ink);
+		background: none;
+		border: 0;
+		border-radius: 6px;
+		padding: 6px 10px;
+		cursor: pointer;
+	}
+	.dd-list-name {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.dd-list li button:hover {
+		background: var(--dd-accent-soft);
+	}
+	.dd-list li button[aria-current="page"] {
+		background: var(--dd-accent-soft);
+		font-weight: 600;
+	}
+	.dd-list em {
+		font-style: normal;
+		font-size: 12px;
+		color: var(--dd-muted);
+	}
+	.dd-title-input {
+		font: inherit;
+		font-size: 20px;
+		font-weight: 600;
+		color: var(--dd-ink);
+		background: transparent;
+		border: 1px dashed var(--dd-line);
+		border-radius: 6px;
+		padding: 2px 6px;
+		margin: -3px -7px;
+		flex: 1;
+		min-width: 0;
+	}
+	.dd-title-input:focus {
+		outline: 2px solid var(--dd-accent);
+		border-color: transparent;
+	}
+
+	/* The side panel: review and history open beside the canvas, never over it. */
+	.dd-dashboard[data-panel="true"] {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) var(--dd-panel);
+		align-items: start;
+	}
+	.dd-board {
+		display: flex;
+		flex-direction: column;
+		gap: var(--dd-gap);
+		min-width: 0;
+	}
+	.dd-panel {
+		position: sticky;
+		top: 12px;
+		display: flex;
+		flex-direction: column;
+		gap: 14px;
+		max-height: calc(100vh - 24px);
+		overflow: auto;
+		padding: 14px;
+		border: 1px solid var(--dd-line);
+		border-radius: var(--dd-radius);
+		background: var(--dd-surface);
+		font-size: 13px;
+	}
+	.dd-panel-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+	}
+	.dd-panel h3 {
+		margin: 0;
+		font-size: 15px;
+	}
+	.dd-panel h4 {
+		margin: 0 0 6px;
+		font-size: 11px;
+		font-weight: 600;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+		color: var(--dd-muted);
+	}
+	.dd-panel section {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
+	.dd-panel-foot {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		padding-top: 12px;
+		border-top: 1px solid var(--dd-line);
+	}
+	.dd-panel-foot .dd-button {
+		width: 100%;
+	}
+	.dd-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+		margin: 0;
+	}
+	.dd-changes {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+	}
+	.dd-changes li > button {
+		display: block;
+		width: 100%;
+		padding: 6px 8px 6px 18px;
+		border: 0;
+		border-radius: 6px;
+		background: transparent;
+		color: var(--dd-ink);
+		font: inherit;
+		text-align: start;
+		position: relative;
+		cursor: pointer;
+	}
+	.dd-changes li > button::before {
+		content: "";
+		position: absolute;
+		inset-inline-start: 6px;
+		top: 12px;
+		width: 6px;
+		height: 6px;
+		border-radius: 50%;
+		background: var(--dd-accent);
+	}
+	.dd-changes li[data-kind="widget.added"] > button::before {
+		background: var(--dd-good);
+	}
+	.dd-changes li[data-kind="widget.removed"] > button::before {
+		background: var(--dd-danger);
+	}
+	.dd-changes li[data-kind="widget.moved"] > button::before {
+		background: var(--dd-muted);
+	}
+	.dd-changes li > button:hover,
+	.dd-changes li > button:focus-visible {
+		background: var(--dd-accent-soft);
+		outline: none;
+	}
+	.dd-merge {
+		padding: 10px 12px;
+		border: 1px solid var(--dd-warn);
+		border-radius: 8px;
+		background: var(--dd-warn-soft);
+	}
+	.dd-merge p {
+		margin: 0 0 6px;
+	}
+	.dd-refused {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		padding: 10px 12px;
+		border: 1px solid var(--dd-warn);
+		border-radius: 8px;
+	}
+	.dd-refused p {
+		margin: 0;
+	}
+	/* A tile's change, beside its title in the header; the title gives way, never the badge. */
+	.dd-mark {
+		flex-shrink: 0;
+		padding: 1px 8px;
+		border-radius: 999px;
+		font-size: 11px;
+		font-weight: 600;
+		background: var(--dd-accent-soft);
+		color: var(--dd-accent);
+		white-space: nowrap;
+		pointer-events: none;
+	}
+	.dd-ghost .dd-mark {
+		position: absolute;
+		top: 12px;
+		inset-inline-end: 12px;
+	}
+	.dd-cell[data-mark="new"] .dd-tile {
+		border-color: var(--dd-good);
+	}
+	.dd-cell[data-mark="new"] .dd-mark {
+		background: var(--dd-good-soft);
+		color: var(--dd-good);
+	}
+	.dd-cell[data-mark="edited"] .dd-tile,
+	.dd-cell[data-mark="changedSince"] .dd-tile {
+		border-color: var(--dd-accent);
+	}
+	.dd-cell[data-mark="moved"] .dd-mark,
+	.dd-cell[data-mark="resized"] .dd-mark,
+	.dd-cell[data-mark="movedAndResized"] .dd-mark {
+		background: var(--dd-surface);
+		color: var(--dd-muted);
+		border: 1px dashed var(--dd-muted);
+	}
+	.dd-cell[data-mark="notInCurrent"] .dd-tile {
+		border-color: var(--dd-warn);
+	}
+	.dd-cell[data-mark="notInCurrent"] .dd-mark {
+		background: var(--dd-warn-soft);
+		color: var(--dd-warn);
+	}
+	/* A removed tile, hatched where it was until publish. */
+	.dd-ghost {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 8px;
+		padding: 12px 14px;
+		border: 1px dashed var(--dd-danger);
+		border-radius: var(--dd-radius);
+		background: repeating-linear-gradient(
+			135deg,
+			transparent 0 8px,
+			color-mix(in srgb, var(--dd-danger) 8%, transparent) 8px 16px
+		);
+		color: var(--dd-muted);
+		font-size: 13px;
+	}
+	.dd-ghost-title {
+		text-decoration: line-through;
+	}
+	.dd-ghost .dd-mark {
+		background: var(--dd-surface);
+		color: var(--dd-danger);
+	}
+	.dd-ghost[data-lit="true"],
+	.dd-cell[data-lit="true"] .dd-tile {
+		box-shadow: 0 0 0 3px var(--dd-accent);
+	}
+	/* A tab with nothing on it yet, while editing: what to do first. */
+	.dd-empty {
+		display: grid;
+		justify-items: center;
+		gap: 12px;
+		padding: 48px 16px;
+		border: 1px dashed var(--dd-line);
+		border-radius: var(--dd-radius);
+		color: var(--dd-muted);
+		text-align: center;
+	}
+	.dd-empty p {
+		margin: 0;
+	}
+	/* Space a removal left in the middle of a row. */
+	.dd-gap {
+		display: grid;
+		place-items: center;
+		border: 1px dashed var(--dd-line);
+		border-radius: var(--dd-radius);
+	}
+	.dd-notice,
+	.dd-version-bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+		padding: 8px 12px;
+		border-radius: var(--dd-radius);
+		font-size: 13px;
+	}
+	.dd-notice > span:first-child,
+	.dd-version-bar > span:first-child {
+		margin-inline-end: auto;
+	}
+	.dd-notice {
+		border: 1px solid var(--dd-good);
+		background: var(--dd-good-soft);
+	}
+	.dd-version-bar {
+		border: 1px solid var(--dd-line);
+		background: color-mix(in srgb, var(--dd-muted) 12%, var(--dd-surface));
+	}
+	.dd-timeline {
+		list-style: none;
+		margin: 0;
+		padding: 0 0 0 10px;
+		border-inline-start: 2px solid var(--dd-line);
+	}
+	.dd-timeline li > button {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 2px 8px;
+		width: 100%;
+		padding: 8px 10px;
+		border: 0;
+		border-radius: 6px;
+		background: transparent;
+		color: var(--dd-ink);
+		font: inherit;
+		text-align: start;
+		cursor: pointer;
+		position: relative;
+	}
+	.dd-timeline li > button::before {
+		content: "";
+		position: absolute;
+		inset-inline-start: -16px;
+		top: 13px;
+		width: 8px;
+		height: 8px;
+		border-radius: 50%;
+		background: var(--dd-line);
+		box-shadow: 0 0 0 2px var(--dd-surface);
+	}
+	.dd-timeline li[data-current="true"] > button::before {
+		background: var(--dd-accent);
+	}
+	.dd-timeline li > button[aria-pressed="true"] {
+		background: var(--dd-accent-soft);
+	}
+	.dd-timeline li > button:hover {
+		background: color-mix(in srgb, var(--dd-accent-soft) 60%, transparent);
+	}
+	.dd-timeline em {
+		font-style: normal;
+		font-size: 11px;
+		font-weight: 600;
+		color: var(--dd-accent);
+	}
+	.dd-timeline span {
+		flex-basis: 100%;
+		color: var(--dd-muted);
+	}
+	.dd-history-note {
+		font-size: 12px;
+	}
+	.dd-share-said:empty {
+		display: none;
+	}
+	.dd-share-said {
+		color: var(--dd-muted);
+		font-size: 12px;
+		max-width: 22ch;
+		overflow-wrap: anywhere;
+	}
+	/* At phone width the panel goes over the canvas, where it opened; a row it points at scrolls its tile into view. */
+	@media (max-width: 900px) {
+		.dd-dashboard[data-panel="true"] {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.dd-panel {
+			position: static;
+			max-height: none;
+			order: -1;
+		}
+	}
+	/*
+	 * At phone width the edit bar is one compact row pinned to the bottom of the screen, and a
+	 * tile's Edit and Remove are always there, small, with no hover needed.
+	 */
+	@media (max-width: 720px) {
+		.dd-draft-bar {
+			position: fixed;
+			inset-inline-start: 0;
+			inset-inline-end: 0;
+			bottom: 0;
+			z-index: 10;
+			flex-wrap: nowrap;
+			overflow-x: auto;
+			gap: 4px;
+			padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+			border-width: 1px 0 0;
+			border-radius: 0;
+			background: var(--dd-surface);
+			box-shadow: 0 -4px 16px rgb(0 0 0 / 0.08);
+		}
+		.dd-draft-who,
+		/* Saving and Undid are still read out, but take no room in the one row. */
+			.dd-save-state {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
+		}
+		/* What cannot be used yet makes room: no count before the first change, no Redo before an Undo. */
+		.dd-draft-bar .dd-count:disabled,
+		.dd-steps .dd-button:last-child:disabled {
+			display: none;
+		}
+		.dd-draft-bar .dd-count,
+		.dd-draft-bar .dd-button {
+			padding: 4px 7px;
+			font-size: 13px;
+			white-space: nowrap;
+		}
+		.dd-dashboard[data-editing="true"] {
+			padding-bottom: 72px;
+		}
+		/* Big enough to tap. */
+		.dd-tile-actions .dd-tile-rows {
+			min-height: 36px;
+			min-width: 36px;
+			padding: 4px 10px;
+			font-size: 13px;
+		}
+	}
+	.dd-list li {
+		position: relative;
+	}
+	.dd-list-copy {
+		white-space: nowrap;
+		position: absolute;
+		inset-inline-end: 6px;
+		top: 50%;
+		transform: translateY(-50%);
+		padding: 2px 8px;
+		border: 1px solid var(--dd-line);
+		border-radius: 6px;
+		background: var(--dd-surface);
+		color: var(--dd-muted);
+		font: inherit;
+		font-size: 12px;
+		cursor: pointer;
+	}
+	@media (hover: hover) {
+		.dd-list li:not(:hover):not(:focus-within) .dd-list-copy {
+			opacity: 0;
+		}
+	}
+	/* Where Copy link shows, the name ends before it rather than under it. */
+	.dd-list li:hover > button,
+	.dd-list li:focus-within > button {
+		padding-inline-end: 84px;
+	}
+	.dd-list-search {
+		width: 100%;
+		box-sizing: border-box;
+		padding: 6px 10px;
+		border: 1px solid var(--dd-line);
+		border-radius: 8px;
+		background: var(--dd-surface);
+		color: var(--dd-ink);
+		font: inherit;
+	}
+	@media (max-width: 720px) {
+		.dd-header-row {
+			flex-wrap: wrap;
+		}
+		.dd-header-actions {
+			flex-wrap: wrap;
+		}
+	}
+
+	/*
+	 * Drill-in: the rows behind a mark, in the side panel review and history use, wider for its
+	 * lists. A mark that opens shows a pointer and a focus ring; on a phone the panel is the page.
+	 */
+	@media (min-width: 901px) {
+		.dd-dashboard[data-drill="true"] {
+			grid-template-columns: minmax(0, 1fr) var(--dd-drill-panel, 400px);
+		}
+	}
+	[data-drill]:is(tr, div, rect, path, g) {
+		cursor: pointer;
+	}
+	tr[data-drill]:hover,
+	tr[data-drill]:focus-visible {
+		background: var(--dd-accent-soft);
+	}
+	[data-drill]:focus-visible {
+		outline: 2px solid var(--dd-accent);
+		outline-offset: 2px;
+	}
+	.dd-drill {
+		container: dd-drill / inline-size;
+	}
+	.dd-drill-head {
+		gap: 8px;
+	}
+	.dd-drill-controls {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+	}
+	.dd-drill-search {
+		flex: 1;
+		min-inline-size: 8em;
+		padding-block: 4px;
+		padding-inline: 8px;
+		border: 1px solid var(--dd-line);
+		border-radius: 6px;
+		background: var(--dd-surface);
+		color: var(--dd-ink);
+		font: inherit;
+	}
+	.dd-drill-only {
+		align-self: flex-start;
+		padding-block: 2px;
+		padding-inline: 10px;
+		border: 1px solid var(--dd-line);
+		border-radius: 999px;
+		background: var(--dd-surface);
+		color: var(--dd-ink);
+		font: inherit;
+		font-size: 12px;
+		cursor: pointer;
+	}
+	.dd-drill-only[aria-pressed="true"] {
+		background: var(--dd-good-soft);
+		border-color: var(--dd-good);
+		color: var(--dd-good);
+	}
+	.dd-drill-bar[data-negative="true"] {
+		background: var(--dd-warn);
+	}
+	.dd-number-before {
+		color: var(--dd-muted);
+		font-size: 12px;
+	}
+	.dd-number-value[data-drill],
+	.dd-number-before[data-drill] {
+		cursor: pointer;
+	}
+	.dd-drill-head h3 {
+		flex: 1;
+		min-inline-size: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.dd-drill-crumbs ol {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		color: var(--dd-muted);
+	}
+	.dd-drill-crumbs li + li::before {
+		content: "›";
+		margin-inline-end: 4px;
+	}
+	.dd-drill-crumbs button {
+		font: inherit;
+		color: var(--dd-accent);
+		background: none;
+		border: 0;
+		padding: 0;
+		cursor: pointer;
+	}
+	.dd-drill-crumbs [aria-current] {
+		color: var(--dd-ink);
+		font-weight: 600;
+	}
+	.dd-drill-value p {
+		margin: 0;
+		color: var(--dd-muted);
+	}
+	.dd-drill-value strong {
+		font-size: 22px;
+		color: var(--dd-ink);
+	}
+	.dd-drill-tabs,
+	.dd-drill-modes {
+		display: flex;
+		gap: 4px;
+		border-block-end: 1px solid var(--dd-line);
+	}
+	.dd-drill-tabs button,
+	.dd-drill-modes button {
+		font: inherit;
+		padding: 6px 8px;
+		color: var(--dd-muted);
+		background: none;
+		border: 0;
+		border-block-end: 2px solid transparent;
+		cursor: pointer;
+	}
+	.dd-drill-tabs [aria-selected="true"],
+	.dd-drill-modes [aria-pressed="true"] {
+		color: var(--dd-ink);
+		border-block-end-color: var(--dd-ink);
+	}
+	.dd-drill-tabs button:disabled {
+		cursor: not-allowed;
+		opacity: 0.5;
+	}
+	.dd-drill-modes {
+		border: 0;
+		margin: 0;
+		padding: 0;
+		min-inline-size: 0;
+		justify-content: flex-end;
+	}
+	.dd-drill-by select {
+		font: inherit;
+		padding: 2px 6px;
+		border: 1px solid var(--dd-line);
+		border-radius: 6px;
+		background: var(--dd-surface);
+		color: var(--dd-ink);
+	}
+	.dd-drill-bars,
+	.dd-items,
+	.dd-drill-operands,
+	.dd-drill-skeleton {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
 	.dd-drill-bar-row {
-		min-block-size: 44px;
+		display: grid;
+		box-sizing: border-box;
+		grid-template-columns: minmax(0, 9em) minmax(0, 1fr) auto;
+		align-items: center;
+		gap: 8px;
+		inline-size: 100%;
+		padding: 6px;
+		font: inherit;
+		text-align: start;
+		color: var(--dd-ink);
+		background: none;
+		border: 0;
+		border-radius: 6px;
 	}
-}
-/* A chart's marks as buttons for the keyboard: out of sight until one has focus. */
-.dd-chart-marks {
-	position: absolute;
-	inline-size: 1px;
-	block-size: 1px;
-	overflow: hidden;
-	clip-path: inset(50%);
-	margin: 0;
-	padding: 0;
-	list-style: none;
-}
-.dd-chart-marks:focus-within {
-	position: static;
-	inline-size: auto;
-	block-size: auto;
-	clip-path: none;
-	display: flex;
-	flex-wrap: wrap;
-	gap: 4px;
-}
-.dd-chart-marks button {
-	font: inherit;
-	font-size: 12px;
-	padding: 2px 6px;
-	border: 1px solid var(--dd-line);
-	border-radius: 6px;
-	background: var(--dd-surface);
-	color: var(--dd-ink);
-}
-.dd-chart[data-drillable="true"] :is(.recharts-bar-rectangle, .recharts-line-dot) {
-	cursor: pointer;
+	button.dd-drill-bar-row {
+		cursor: pointer;
+	}
+	button.dd-drill-bar-row:hover,
+	button.dd-drill-bar-row:focus-visible {
+		background: var(--dd-accent-soft);
+	}
+	.dd-drill-bar-name {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.dd-drill-bar-track {
+		block-size: 10px;
+		background: var(--dd-line);
+		border-radius: 5px;
+		overflow: hidden;
+	}
+	.dd-drill-bar {
+		display: block;
+		block-size: 100%;
+		background: var(--dd-series-1, var(--dd-accent));
+	}
+	.dd-drill-bar-value {
+		font-variant-numeric: tabular-nums;
+	}
+	.dd-item {
+		display: flex;
+		box-sizing: border-box;
+		align-items: center;
+		gap: 8px;
+		inline-size: 100%;
+		padding: 8px 6px;
+		font: inherit;
+		text-align: start;
+		color: inherit;
+		text-decoration: none;
+		background: none;
+		border: 0;
+		border-block-end: 1px solid var(--dd-line);
+	}
+	a.dd-item,
+	button.dd-item {
+		cursor: pointer;
+	}
+	a.dd-item:hover,
+	button.dd-item:hover,
+	.dd-item:focus-visible {
+		background: var(--dd-accent-soft);
+	}
+	.dd-item-text {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		min-inline-size: 0;
+	}
+	.dd-item-title,
+	.dd-item-meta {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.dd-item-meta {
+		color: var(--dd-muted);
+		font-size: 12px;
+	}
+	.dd-item-badge {
+		padding: 1px 8px;
+		border-radius: 999px;
+		font-size: 12px;
+		background: var(--dd-line);
+	}
+	.dd-item-badge[data-tone="positive"] {
+		background: var(--dd-good-soft);
+		color: var(--dd-good);
+	}
+	.dd-item-badge[data-tone="warning"],
+	.dd-item-badge[data-tone="negative"] {
+		background: var(--dd-warn-soft);
+		color: var(--dd-warn);
+	}
+	.dd-item-go {
+		color: var(--dd-muted);
+	}
+	.dd-drill-skeleton li {
+		block-size: 28px;
+		border-radius: 6px;
+		background: var(--dd-line);
+	}
+	.dd-drill .dd-records-scroll table thead th {
+		position: sticky;
+		inset-block-start: 0;
+		background: var(--dd-surface);
+	}
+	/* On a phone the drill is a full page with Back, and the dashboard waits behind it. */
+	@media (max-width: 720px) {
+		.dd-dashboard[data-drill="true"] .dd-board {
+			display: none;
+		}
+		.dd-dashboard[data-drill="true"] .dd-drill {
+			position: static;
+			max-block-size: none;
+			border: 0;
+			padding-inline: 0;
+		}
+		.dd-item,
+		.dd-drill-bar-row {
+			min-block-size: 44px;
+		}
+	}
+	/* A chart's marks as buttons for the keyboard: out of sight until one has focus. */
+	.dd-chart-marks {
+		position: absolute;
+		inline-size: 1px;
+		block-size: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.dd-chart-marks:focus-within {
+		position: static;
+		inline-size: auto;
+		block-size: auto;
+		clip-path: none;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px;
+	}
+	.dd-chart-marks button {
+		font: inherit;
+		font-size: 12px;
+		padding: 2px 6px;
+		border: 1px solid var(--dd-line);
+		border-radius: 6px;
+		background: var(--dd-surface);
+		color: var(--dd-ink);
+	}
+	.dd-chart[data-drillable="true"] :is(.recharts-bar-rectangle, .recharts-line-dot) {
+		cursor: pointer;
+	}
+	.dd-drill-operands {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.dd-drill-operands button {
+		padding-block: 2px;
+		padding-inline: 8px;
+		border: 1px solid var(--dd-line);
+		border-radius: 6px;
+		background: var(--dd-surface);
+		color: var(--dd-accent);
+		font: inherit;
+		cursor: pointer;
+	}
+	/* A narrow panel (a drawer, a phone): a bar's track goes under its name and value. */
+	@container dd-drill (max-width: 420px) {
+		.dd-drill-bar-row {
+			grid-template-columns: minmax(0, 1fr) auto;
+		}
+		.dd-drill-bar-track {
+			grid-column: 1 / -1;
+			grid-row: 2;
+		}
+	}
 }

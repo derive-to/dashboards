@@ -34,6 +34,16 @@ export type DrillMessages = {
 	drillOperands: string;
 	/** A row, or rows, when the source names none: "rows". */
 	drillNoun: (n: number) => string;
+	/** A group in a Breakdown of the change: "36, was 30, +6". */
+	drillChange: (now: string, before: string, change: string) => string;
+	/** The search in a Breakdown's field. */
+	drillSearch: string;
+	/** A ratio's Items: only the rows its numerator counts, "Only Won (12)". */
+	drillOnly: (numerator: string, count: string) => string;
+	/** Why a chart's later marks do not open. */
+	drillCut: string;
+	/** A number's value in the period before: "Before: 30". */
+	drillBefore: (value: string) => string;
 };
 
 export const ENGLISH_DRILL: DrillMessages = {
@@ -64,4 +74,9 @@ export const ENGLISH_DRILL: DrillMessages = {
 		`${noun === undefined ? "Row" : noun.charAt(0).toUpperCase() + noun.slice(1)} ${String(n)}`,
 	drillOperands: "Made of",
 	drillNoun: (n) => (n === 1 ? "row" : "rows"),
+	drillChange: (now, before, change) => `${now}, was ${before}, ${change}`,
+	drillSearch: "Search",
+	drillOnly: (numerator, count) => `Only ${numerator} (${count})`,
+	drillBefore: (value) => `Before: ${value}`,
+	drillCut: "Only the first rows of this answer open; narrow the filters to open the rest.",
 };

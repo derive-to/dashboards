@@ -29,7 +29,7 @@ export type DrillMarkProps = {
  */
 export type TileDrill = {
 	props: (row: number | readonly ResultCell[], entry?: string) => DrillMarkProps | undefined;
-	open: (row: number | readonly ResultCell[], entry?: string) => void;
+	open: (row: number | readonly ResultCell[] | undefined, entry?: string) => void;
 	/** The whole tile, as its Rows button opens it. */
 	openAll: (entry?: string) => void;
 };
@@ -37,6 +37,7 @@ export type TileDrill = {
 type Answer = {
 	columns: readonly ResultColumn[];
 	rows: readonly (readonly ResultCell[])[];
+	compare?: { rows: readonly (readonly ResultCell[])[] };
 	drill?: AnswerDrill;
 };
 
@@ -57,6 +58,13 @@ function markLabel(
 	return format.messages.drillMark(text);
 }
 
+/** A row of the answer by its place, or a row of the comparison period, read in that period. */
+function at(answer: Answer, row: number | readonly ResultCell[]): number | { previous: number } {
+	if (typeof row === "number") return row;
+	const own = answer.rows.indexOf(row);
+	return own >= 0 ? own : { previous: answer.compare?.rows.indexOf(row) ?? -1 };
+}
+
 /**
  * A renderer's drill for one answer: each row's sealed selection, opened as a drill state the
  * host receives. Undefined when the answer carries nothing to drill with.
@@ -70,24 +78,21 @@ export function tileDrill(a: {
 	const { answer } = a;
 	if (answer.drill === undefined) return undefined;
 	const single = answer.columns.filter(isLine).length <= 1;
-	const at = (row: number | readonly ResultCell[]) =>
-		typeof row === "number" ? row : answer.rows.indexOf(row);
-	const stateOf = (row: number | readonly ResultCell[], entry?: string) =>
-		drillFrom(a.origin, answer.drill, at(row), entry ?? (single ? undefined : "m1"));
-	const open = (row: number | readonly ResultCell[], entry?: string) => {
+	const stateOf = (row: number | readonly ResultCell[] | undefined, entry?: string) =>
+		drillFrom(
+			a.origin,
+			answer.drill,
+			row === undefined ? undefined : at(answer, row),
+			entry ?? (single ? undefined : "m1"),
+		);
+	const open = (row: number | readonly ResultCell[] | undefined, entry?: string) => {
 		const state = stateOf(row, entry);
 		if (state !== undefined) a.onDrill(state);
 	};
 	return {
 		open,
 		openAll: (entry) => {
-			const state = drillFrom(
-				a.origin,
-				answer.drill,
-				undefined,
-				entry ?? (single ? undefined : "m1"),
-			);
-			if (state !== undefined) a.onDrill(state);
+			open(undefined, entry);
 		},
 		props: (row, entry) => {
 			const cells = typeof row === "number" ? answer.rows[row] : row;

@@ -41,9 +41,13 @@ export function NumberTile(props: TileRendererProps) {
 	const entry = answer.columns[index]?.id;
 	const marks = row === undefined ? undefined : props.drill?.props(row, entry);
 	return (
-		<div className="dd-number" {...marks}>
+		<div className="dd-number">
 			{/* The full value on hover, should the tile ever be too narrow for it. */}
-			<span className="dd-number-value" title={formatCell(cell, answer.columns[index], props)}>
+			<span
+				className="dd-number-value"
+				title={formatCell(cell, answer.columns[index], props)}
+				{...marks}
+			>
 				{formatCell(cell, answer.columns[index], props)}
 			</span>
 			{change === -1 ? null : (
@@ -51,7 +55,22 @@ export function NumberTile(props: TileRendererProps) {
 					{formatCell(row?.[change] ?? null, answer.columns[change], props)}
 				</span>
 			)}
+			<Before {...props} index={index} />
 		</div>
+	);
+}
+
+/** The value of the period before, when the answer compares: it opens that period's rows. */
+function Before(props: TileRendererProps & { index: number }) {
+	const { answer, index } = props;
+	const before = answer.compare?.rows[0];
+	const column = answer.columns[index];
+	if (before === undefined || column === undefined) return null;
+	const marks = props.drill?.props(before, column.id);
+	return (
+		<span className="dd-number-before" {...marks}>
+			{props.messages.drillBefore(formatCell(before[index] ?? null, column, props))}
+		</span>
 	);
 }
 

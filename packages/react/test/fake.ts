@@ -76,9 +76,18 @@ export function fakeClient(calls: TilesRequest[], drills: DrillBody[] = []): Das
 				widgetId: "open",
 				columns: [{ id: "m1", label: "Open", type: "int" }],
 				rows: [[{ t: "int", v: "1234" }]],
+				compare: {
+					rows: [[{ t: "int", v: "1000" }]],
+					range: { from: "2026-10-01T00:00:00Z", to: "2026-11-01T00:00:00Z" },
+				},
 				status: "complete",
 				receipt,
-				drill: { execution: "exec", selections: ["sel-root"] },
+				drill: {
+					execution: "exec",
+					selections: ["sel-root"],
+					previous: ["sel-before"],
+					reason: "Only the first rows open.",
+				},
 			},
 			{
 				widgetId: "byStatus",

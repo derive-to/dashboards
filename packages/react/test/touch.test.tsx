@@ -14,7 +14,8 @@ const theme = readFileSync(join(process.cwd(), "theme.css"), "utf8");
 
 /** The first top-level rule whose selector is exactly `selector`, with its declarations. */
 function rule(selector: string): string {
-	const at = theme.indexOf(`\n${selector} {`);
+	// Every rule sits one tab in, inside `@layer derive-dashboards`.
+	const at = theme.indexOf(`\n\t${selector} {`);
 	return at === -1 ? "" : theme.slice(at, theme.indexOf("}", at));
 }
 
@@ -54,6 +55,15 @@ describe("a removed tile whose place was taken", () => {
 			{ ghost, at: { x: 0, y: 3, w: 4, h: 2 }, inPlace: false },
 		]);
 		expect(ghostPlaces([], [ghost])).toEqual([{ ghost, at: ghost.place.at, inPlace: true }]);
+	});
+});
+
+describe("the theme", () => {
+	it("is one cascade layer, sized by the drill panel's own width, with no left or right", () => {
+		expect(theme).toMatch(/^\/\*[^\n]*\*\/\n@layer derive-dashboards \{\n/u);
+		expect(theme.trimEnd().endsWith("}")).toBe(true);
+		expect(theme).toContain("@container dd-drill (max-width: 420px)");
+		expect(theme).not.toMatch(/^\s+(margin|padding|border)-(left|right)\b|^\s+(left|right):/mu);
 	});
 });
 

@@ -1,0 +1,148 @@
+import type { DrillAnswer, DrillBody, DrillState } from "@derive-to/dashboards-core";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
+import { afterEach, describe, expect, it } from "vitest";
+import { DashboardsProvider, DrillPanel } from "../src/index";
+import { fakeClient, receipt } from "./fake";
+
+afterEach(cleanup);
+
+const ON = { ok: true } as const;
+const summary: DrillAnswer["summary"] = {
+	value: 7,
+	itemCount: 7,
+	semantics: "ratio",
+	can: { breakdown: ON, trend: ON, items: ON, explanation: ON },
+	receipt,
+};
+
+/** What the fake server answers, by the view asked. */
+function answer(body: DrillBody): DrillAnswer {
+	const { view } = body.state;
+	const base = { summary, path: [], state: body.state };
+	if (view.by === "explanation")
+		return {
+			...base,
+			view: { by: "explanation", operands: [{ entry: "m2", label: "Won", value: 3 }] },
+		};
+	if (view.by === "items")
+		return {
+			...base,
+			view: {
+				by: "items",
+				source: "deal",
+				columns: [
+					{ member: "deal.name", label: "Name", type: "string" },
+					{ member: "deal.dd_flag_rate", label: "Won", type: "boolean" },
+				],
+				items: [
+					{
+						source: "deal",
+						id: "d1",
+						values: { "deal.name": "Acme renewal", "deal.dd_flag_rate": true },
+					},
+					{
+						source: "deal",
+						id: "d2",
+						values: { "deal.name": "Globex pilot", "deal.dd_flag_rate": false },
+					},
+				],
+				sort: "records",
+				title: "deal.name",
+				numerator: {
+					label: "Won",
+					count: 1,
+					flag: "deal.dd_flag_rate",
+					...(view.numerator === true ? { only: true } : {}),
+				},
+			},
+		};
+	return {
+		...base,
+		view: {
+			by: "breakdown",
+			member: "deal.owner",
+			offered: [{ id: "deal.owner", label: "Owner" }],
+			selections: [null],
+			searchable: true,
+			change: true,
+			answer: {
+				columns: [
+					{ id: "d1", label: "Owner", type: "string", member: "deal.owner" },
+					{ id: "m1", label: "Deals", type: "int" },
+					{ id: "c1", label: "Before", type: "int", signed: true },
+					{ id: "c2", label: "Change", type: "int", signed: true },
+				],
+				rows: [["Ada", 9, 3, 6]],
+				status: "complete",
+				receipt,
+			},
+		},
+	};
+}
+
+/** The panel over a fake server, its state kept as a host would; `asked` collects each request. */
+function Host({ start }: { start: DrillState }) {
+	const [state, setState] = useState<DrillState | undefined>(start);
+	return (
+		<DrillPanel
+			state={state}
+			title="Win rate"
+			onStateChange={(next) => {
+				setState(next);
+			}}
+		/>
+	);
+}
+
+function show(view: DrillState["view"], entry = "m1") {
+	const asked: DrillBody[] = [];
+	const client = {
+		...fakeClient([]),
+		drill: (body: DrillBody) => {
+			asked.push(body);
+			return Promise.resolve(answer(body));
+		},
+	};
+	const start: DrillState = {
+		origin: { kind: "dashboard", dashboardId: "d", widgetId: "w", picks: {} },
+		entry,
+		execution: "e",
+		path: [],
+		view,
+	};
+	render(
+		<DashboardsProvider client={client} locale="en-US">
+			<Host start={start} />
+		</DashboardsProvider>,
+	);
+	return asked;
+}
+
+describe("the panel's controls", () => {
+	it("draws a Breakdown of the change, and searches a field with more values than it draws", async () => {
+		const asked = show({ by: "breakdown", member: "deal.owner" });
+		expect(await screen.findByText("9, was 3, +6")).toBeTruthy();
+		fireEvent.change(screen.getByRole("searchbox", { name: "Search" }), {
+			target: { value: "ad" },
+		});
+		await expect
+			.poll(() => asked.at(-1)?.state.view)
+			.toEqual({ by: "breakdown", member: "deal.owner", search: "ad" });
+	});
+
+	it("marks a ratio's rows its numerator counts, and lists only those on request", async () => {
+		const asked = show({ by: "items" });
+		expect(await screen.findByText("Won")).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: "Only Won (1)" }));
+		await expect.poll(() => asked.at(-1)?.state.view).toEqual({ by: "items", numerator: true });
+		// The list is now the numerator's rows, so its count is theirs.
+		expect(await screen.findByText(/Showing 2 of 1 ·/u)).toBeTruthy();
+	});
+
+	it("opens each part of a formula as its own drill", async () => {
+		const asked = show({ by: "explanation" }, "c1");
+		fireEvent.click(await screen.findByRole("button", { name: /Won/u }));
+		await expect.poll(() => asked.at(-1)?.state.entry).toBe("m2");
+	});
+});

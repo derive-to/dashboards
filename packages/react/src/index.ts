@@ -1,5 +1,8 @@
 "use client";
 
+import type { DrillItem } from "@derive-to/dashboards-core";
+import type { ItemFor as ItemsOf } from "./drill/item-type";
+
 export { WidgetPreview } from "./builder/Preview";
 export { type Builder, useBuilder } from "./builder/useBuilder";
 export { WidgetBuilder, type WidgetBuilderProps } from "./builder/WidgetBuilder";
@@ -32,6 +35,7 @@ export type { DashboardDrillProps, DrillEvent } from "./drill/board";
 export { DashboardTile, type DashboardTileProps } from "./drill/DashboardTile";
 export { DrillPanel, type DrillPanelProps } from "./drill/DrillPanel";
 export type { ItemHelpers, ItemOptions } from "./drill/Items";
+export type { ItemFor } from "./drill/item-type";
 export type { DrillMarkProps, TileDrill } from "./drill/props";
 export { type DrillChange, type DrillHistory, drillFrom } from "./drill/state";
 export { type DrillController, type DrillOptions, useDrill } from "./drill/useDrill";
@@ -59,3 +63,15 @@ export { useBoard } from "./useBoard";
 export { useDashboard } from "./useDashboard";
 export { useTiles } from "./useTiles";
 export type { ViewChange } from "./view";
+
+/**
+ * Register your server to type drill items by source:
+ * `declare module "derive-dashboards/react" { interface Register { server: typeof dashboards } }`.
+ * Then `item.source === "order"` narrows `item.key` to the order key's columns.
+ */
+// oxlint-disable-next-line typescript/no-empty-interface, typescript/no-empty-object-type
+// biome-ignore lint/suspicious/noEmptyInterface: a host fills it in by module augmentation.
+export interface Register {}
+
+/** A drill item, typed from the registered server's model, or a plain `DrillItem` without one. */
+export type Item = Register extends { server: infer S } ? ItemsOf<S> : DrillItem;
