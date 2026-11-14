@@ -86,6 +86,13 @@ you push on `history: "push"`. The library never writes history itself. Rows on 
 drill on Items. `<DashboardsProvider link={Link}>` makes every link the library draws use your
 router's link component.
 
+The panel loads the first time a drill opens, so a dashboard no one drills never loads it. In
+the panel, a Breakdown of a field with many values has a search box; a ratio's Items have an
+"Only <numerator>" filter and a badge on each row in the numerator; a formula's Explanation opens
+each measure it reads; and on a tile with a comparison, the Breakdown shows now, before and the
+change. A number tile with a comparison shows the value before, and a click on it drills the
+period before.
+
 ### 2. Place the parts
 
 ```tsx
@@ -122,11 +129,24 @@ kit's point back to its row, and `drill.open(row, entry)` opens it from that kit
 const d = useDrill({ state, onStateChange: (next, history) => setDrill(next) });
 // d.summary (value, clicked value, item count, share, what it can show), d.path (breadcrumbs),
 // d.view, d.setView(view), d.open(selection), d.back(), d.goTo(step), d.close(),
-// d.shown (the view's answer), d.items { items, more(), hasMore, loadingMore }, d.status, d.retry()
+// d.shown (the view's answer), d.items { items, more(), hasMore, loadingMore }, d.status, d.retry(),
+// d.openEntry(entry) (a formula's measure, as its own drill)
 ```
 
 No markup or styles of ours. Items are `{ source, id, key?, values }`: `id` is stable and opaque;
 `key` is the source's key, for links, unless the model hides it (`records.key: "hide"`).
+
+Register your server once to type items by source:
+
+```ts
+declare module "derive-dashboards/react" {
+	interface Register {
+		server: typeof dashboards; // what deriveDashboards(...) returned
+	}
+}
+// itemHref, onItem and renderItem then get `Item`: item.source === "order" narrows item.key
+// to the order key's columns. ItemFor<typeof dashboards> is the same type, without registering.
+```
 
 What a drill shows, and what it never does, is in [Concepts](concepts.md#drill-in).
 
@@ -198,5 +218,7 @@ try {
 ## Words and look
 
 `messages` on the provider replaces any word the components show (`ENGLISH` holds the
-defaults). `theme.css` is optional: every class is `dd-*` and every value a `--dd-*` variable,
+defaults). `theme.css` is in one cascade layer, `@layer derive-dashboards`, so any rule of yours wins
+over it without `!important`. It uses logical properties (right to left works) and sizes the
+drill panel by its own width (container queries), not the window's. `theme.css` is optional: every class is `dd-*` and every value a `--dd-*` variable,
 light and dark.

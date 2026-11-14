@@ -31,6 +31,7 @@ export const OVERVIEW: CodeDashboard = {
 					{ widget: "revenue", x: 6, y: 6, w: 6, h: 5 },
 					{ widget: "workload", x: 0, y: 11, w: 6, h: 5 },
 					{ widget: "statusShare", x: 6, y: 11, w: 6, h: 5 },
+					{ widget: "doneRate", x: 0, y: 16, w: 3, h: 2 },
 				],
 			},
 		],
@@ -41,6 +42,21 @@ export const OVERVIEW: CodeDashboard = {
 				queries: {
 					main: tasks({
 						measures: [{ id: "open", measure: "task.open" }],
+						// Against the 30 days before: the tile shows both, and each drills.
+						time: {
+							dimension: "task.createdAt",
+							range: lastDays(30),
+							compare: "previous_period",
+						},
+					}),
+				},
+			},
+			doneRate: {
+				kind: "number",
+				title: "Done rate",
+				queries: {
+					main: tasks({
+						measures: [{ id: "r", measure: "task.doneRate" }],
 						time: { dimension: "task.createdAt", range: lastDays(30) },
 					}),
 				},

@@ -4,6 +4,7 @@ import {
 	type IntrospectingConnection,
 	type Issue,
 	type Model,
+	recordDimensions,
 	validateModel,
 } from "@derive-to/dashboards-core";
 import type { CliConfig } from "./config";
@@ -52,6 +53,18 @@ async function partIssues(part: ReturnType<typeof byConnection>[number]): Promis
 	return [...described.issues, ...checkCatalog(part.model, described.schema)];
 }
 
+/**
+ * The columns a drill's Items list shows for each source: the model's `records.columns`, or the
+ * default the library picks (the key, then up to four shown fields), so a host sees it before a user does.
+ */
+function itemsColumns(model: Model): string[] {
+	return Object.entries(model.sources).map(([name, def]) => {
+		const columns = recordDimensions(model, name);
+		const from = def.records === undefined ? "default" : "records.columns";
+		return `  ${name}: ${columns.length === 0 ? "(none)" : columns.join(", ")} (${from})`;
+	});
+}
+
 export const describeIssue = (i: Issue) => `  ${i.code}  ${i.path.join(".")}: ${i.message}`;
 
 /**
@@ -68,6 +81,8 @@ export async function checkModel(config: CliConfig, model: Model, io: Io): Promi
 	const checked = await Promise.all(parts.map((part) => partIssues(part)));
 	const issues = [...validateModel(model), ...checked.flat()];
 	for (const issue of issues) io.err(describeIssue(issue));
+	io.out("Items columns:");
+	for (const line of itemsColumns(model)) io.out(line);
 	io.out(issues.length === 0 ? "The model matches the database." : `${issues.length} problems.`);
 	return issues.length === 0 ? 0 : 1;
 }

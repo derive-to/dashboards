@@ -319,9 +319,13 @@ under (its resolved range, calendar and version) and, for each row, a selection.
 selection holds the row's exact group values (nulls kept, a case-insensitive group by its
 fold), a time point's exact window from the engine's calendar, cut to the tile's range, and for
 Other the exact groups its limit kept (at most 50; past that Other does not drill). A total
-selects its row, its column or the whole tile; a number, the whole tile. A comparison value has
-no selection. A client never sends a value, a window or a filter, so a tampered selection does
+selects its row, its column or the whole tile; a number, the whole tile. A comparison's
+previous value has its own selection (`drill.previous`, beside `compare.rows`): its window is the
+comparison's, inside the comparison's query, so it drills the rows of the period before. A client never sends a value, a window or a filter, so a tampered selection does
 not open, and a link keeps meaning what was seen.
+
+**Large answers.** Only the first 1,000 rows of an answer carry selections. Past that the
+answer says why (`drill.reason`), and the React tile shows it under the chart.
 
 **A drill opened is pinned.** It reads the range, calendar and version the answer was drawn
 under, so a "last 30 days" drill opened at 23:59 does not move at midnight. Rows are read live;
@@ -341,12 +345,21 @@ and the drill law checks it against the oracle for every row of a generated answ
 | Sum | Its rows, with the summed field; the field adds up to the value exactly | `rows` |
 | Average, min, max, percentile | Its rows with a value, highest first | `non-null` |
 | Distinct count | Its distinct values, each with its row count | `distinct` |
-| Ratio | Its denominator's rows | `ratio` |
+| Ratio | Its denominator's rows, each flagged when it is in the numerator, with "Only <numerator>" | `ratio` |
 | Formula (a calc) | None: an Explanation lists each measure it reads, with its value | `expression` |
 | Snapshot (`partitionBy`) | None yet, with the reason | |
 
-The summary keeps three numbers apart: the line's value, the item count (by the drill's own
-count, never the mark), and the list. A share of the step before is given only for a line that
+The summary keeps three numbers apart: the line's value, the item count, and the list. The item
+count is the population's rows, counted by the drill itself for any measure, so a source needs no
+count measure.
+
+**Fields a drill adds itself.** A drill reads a widened copy of the model (`drillModel`). Per
+source it adds hidden `dd_` fields: a row count; for a sum, average, percentile or distinct
+count of a column that no field names, an exact text field of that column (shown as a decimal,
+formatted like the measure, minor units shifted by their scale); for a ratio, a flag of its
+numerator's `where`; and for a number field with a `buckets` hint, its buckets. A `dd_` field is
+added only when no hidden or sensitive field reads the same column, and is never a default
+column or a field a viewer can pick. A share of the step before is given only for a line that
 adds up and has no negatives.
 
 **Who may see what.** A drill on a tile needs `view` on the dashboard, as the tile does. A step
@@ -357,10 +370,20 @@ to keep them on. Item columns are never sensitive or hidden, for anyone. A publi
 drill (`DRILL_DENIED`). Every request re-runs every check for the person asking: a selection is
 never a grant.
 
+**Breakdown.** A Breakdown shows the top values and Other. When a field has more values than
+it shows and is text, it takes a search (`view.search`, matched with `contains`). A number field
+with `buckets: [10, 100]` breaks down by "< 10", "10 to 100" and "100 or more". On a tile with a
+comparison, a Breakdown shows each value now, before and its change, sorted by the size of its
+change, so the values that moved the number most come first.
+
+**Formulas.** A formula's Explanation lists each measure it reads. Each one opens its own drill
+(`openEntry`), on the same selection.
+
 **Which view opens first.** A group of 20 rows or fewer opens on Items; otherwise Breakdown by
 the first field offered (`drill.prefer` first, then the model's order); with none, Over time; with
 no time field, Items. A path is at most 8 selections; a click on a field the path already fixes
-replaces that step and drops the ones after it (under Other, the same field narrows).
+replaces that step and drops the ones after it (under Other, the same field narrows). Each step
+keeps the view it had (`state.views`), so a breadcrumb or Back returns to it as it was.
 
 **Items with no setup.** A source with no `records` lists up to four safe fields: its text fields,
 then its time field, then numbers and booleans, newest first, less the fields the path fixes, with

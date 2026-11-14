@@ -68,6 +68,20 @@ export const acmeModel = defineModel({
 					merge: "sum",
 					label: "Open tasks",
 				},
+				done: {
+					kind: "count",
+					where: { member: "task.status", op: "equals", values: ["done"] },
+					merge: "sum",
+					label: "Done",
+				},
+				// A ratio: its drill lists every task, each done one marked, with "Only Done".
+				doneRate: {
+					kind: "ratio",
+					numerator: "done",
+					denominator: "count",
+					merge: "none",
+					label: "Done rate",
+				},
 				hours: {
 					kind: "sum",
 					of: "hours",
@@ -105,7 +119,8 @@ export const acmeModel = defineModel({
 					values: ["low", "medium", "high", "urgent"],
 					tones: { urgent: "negative", high: "warning" },
 				},
-				hoursLogged: { kind: "number", column: "hours", label: "Hours" },
+				// A drill breaks hours down by these edges: "< 2", "2 to 8", "8 or more".
+				hoursLogged: { kind: "number", column: "hours", label: "Hours", buckets: [2, 8] },
 				createdAt: { kind: "time", column: "created_at", storage: "timestamptz" },
 				closedAt: { kind: "time", column: "closed_at", storage: "timestamptz" },
 			},
