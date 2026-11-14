@@ -117,6 +117,7 @@ afterAll(() => db.close());
 
 const viewer: Viewer = { id: "p1" };
 const dash = deriveDashboards({
+	drill: true,
 	model,
 	viewer: () => viewer,
 	access: { can: () => true },

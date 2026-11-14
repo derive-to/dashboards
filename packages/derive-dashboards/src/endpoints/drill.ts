@@ -13,6 +13,12 @@ function dashboardOf(body: unknown): Resource {
 	return { kind: "dashboard", id: origin.dashboardId };
 }
 
+/** Refused before anything else while the server has drill-in off. */
+function drillOn(rt: Runtime): void {
+	if (rt.options.drill !== true)
+		throw new HttpError(403, "DRILL_DENIED", "Drilling is off on this server.");
+}
+
 /** `view` on the dashboard a drill starts from, as for its tile. */
 const viewOrigin: EndpointAccess = { kind: "can", verb: "view", resource: dashboardOf };
 
@@ -26,13 +32,17 @@ export function drillEndpoints(rt: Runtime) {
 		drill: createDashEndpoint("/dashboards/drill", {
 			method: "POST",
 			access: viewOrigin,
-			parse: (input) => parseWith(bodies.drill, input),
+			parse: (input) => {
+				drillOn(rt);
+				return parseWith(bodies.drill, input);
+			},
 			handler: ({ body, principal, request }) => runDrill(rt, principal, request, body),
 		}),
 		queryDrill: createDashEndpoint("/query/drill", {
 			method: "POST",
 			access: { kind: "signed_in" },
 			parse: (input) => {
+				drillOn(rt);
 				const body = parseWith(bodies.drill, input);
 				if (body.state.origin.kind !== "query")
 					throw new HttpError(400, "BODY_INVALID", "state.origin: a free query is required here.");

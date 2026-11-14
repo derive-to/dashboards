@@ -80,7 +80,7 @@ export async function issueDrill(
 	result: Result,
 	version?: number,
 ): Promise<AnswerDrill | undefined> {
-	if (scope.principal.channel !== "user") return undefined;
+	if (scope.rt.options.drill !== true || scope.principal.channel !== "user") return undefined;
 	const compare = result.compare;
 	const pinned: PinnedExecution = {
 		...(result.receipt.range === undefined ? {} : { range: result.receipt.range }),

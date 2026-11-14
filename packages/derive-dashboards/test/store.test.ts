@@ -49,7 +49,11 @@ beforeAll(async () => {
 	});
 });
 
-const dash = deriveDashboards({ ...fixtureOptions().options, database: adapter, queryLog: true });
+const dash = deriveDashboards({
+	...fixtureOptions().options,
+	database: adapter,
+	queryLog: true,
+});
 const ask = (path: string, viewer: string, body?: unknown) =>
 	call(path, viewer, body, { handler: dash.handler });
 
@@ -148,9 +152,13 @@ describe("dashboards from the store", () => {
 
 	it("refuses to start when the model reads a connection that has no source", () => {
 		const { options } = fixtureOptions();
-		expect(() => deriveDashboards({ ...options, connections: {} })).toThrow(
-			'The model reads "main", which `connections` does not have.',
-		);
+		expect(() =>
+			deriveDashboards({
+				drill: true,
+				...options,
+				connections: {},
+			}),
+		).toThrow('The model reads "main", which `connections` does not have.');
 	});
 
 	it("answers an unexpected error as 500 INTERNAL, and hands it to onError", async () => {

@@ -27,6 +27,7 @@ const tasks = [
 ];
 
 const dash = deriveDashboards({
+	drill: true,
 	model,
 	viewer: () => ({ id: "u1" }),
 	access: { can: () => true },

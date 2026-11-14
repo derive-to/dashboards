@@ -25,7 +25,12 @@ const store = postgresStore({
 		),
 });
 const { options } = fixtureOptions();
-const dash = deriveDashboards({ ...options, database: store, access: { can: () => true } });
+const dash = deriveDashboards({
+	drill: true,
+	...options,
+	database: store,
+	access: { can: () => true },
+});
 const ask = async (path: string, body?: unknown) =>
 	(await call(path, "admin", body, { handler: dash.handler })) as { body: Record<string, unknown> };
 

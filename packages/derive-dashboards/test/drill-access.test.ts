@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { deriveDashboards } from "../src/index";
 import { drill, stateFor } from "./drill-fixture";
+import { call, fixtureOptions } from "./fixture";
 
 /**
  * A drill can only narrow, and is never a grant: a selection opens only for the tenant and
@@ -57,5 +59,31 @@ describe("a drill can only narrow", () => {
 		expect(forged.body.error?.code).toBe("CURSOR_INVALID");
 		const next = await drill("a", open, { limit: 1, after: first.body.view?.next });
 		expect(next.body.view?.items?.map((i) => i.key?.["id"])).toEqual(["t1"]);
+	});
+});
+
+const BY_STATUS = {
+	kind: "aggregate",
+	source: "task",
+	measures: [{ id: "m1", measure: "task.count" }],
+	dimensions: [{ id: "d1", member: "task.status" }],
+};
+
+describe("drill-in, off by default", () => {
+	it("answers with nothing to drill, and refuses a drill, unless the server turns it on", async () => {
+		const { drill: _on, ...options } = fixtureOptions().options;
+		const dash = deriveDashboards(options);
+		const answer = await call(
+			"/query/run",
+			"admin",
+			{ query: BY_STATUS },
+			{ handler: dash.handler },
+		);
+		expect(answer.status).toBe(200);
+		expect(answer.body.drill).toBeUndefined();
+		const state = { origin: { kind: "query", query: BY_STATUS }, path: [] };
+		const refused = await call("/query/drill", "admin", { state }, { handler: dash.handler });
+		expect(refused.status).toBe(403);
+		expect(refused.body.error).toMatchObject({ code: "DRILL_DENIED" });
 	});
 });

@@ -67,8 +67,12 @@ plus defaults.
 
 ### 1. As is
 
+Drill-in is off on the server in this release, while its last fixes land: pass `drill: true`
+to `deriveDashboards` to turn it on. With it off, answers carry nothing to drill, the drill
+endpoints refuse (`DRILL_DENIED`), and a tile shows no drill and no Rows.
+
 ```tsx
-<Dashboard id="sales" />                                    // drill is on; items link where the server's itemLinks say
+<Dashboard id="sales" />                                    // drill is on when the server has drill: true
 <Dashboard
 	id="sales"
 	itemLinks={{ order: "/orders/{id}" }}                     // rows become links, by source

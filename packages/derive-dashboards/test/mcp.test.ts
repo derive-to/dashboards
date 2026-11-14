@@ -20,7 +20,10 @@ const store = postgresStore({
 	run: rowsOf(storeDb),
 	transaction: (fn) => storeDb.transaction((tx) => fn(rowsOf(tx))),
 });
-const dash = deriveDashboards({ ...fixtureOptions().options, database: store });
+const dash = deriveDashboards({
+	...fixtureOptions().options,
+	database: store,
+});
 /** The admin of the fixture's org a, who sees every task there. */
 const admin = { id: "u1", tenant: { org: "a" }, roles: ["admin"] } satisfies Viewer;
 let signedIn: { id: string; tenant: { org: string }; roles: string[] } | null = admin;

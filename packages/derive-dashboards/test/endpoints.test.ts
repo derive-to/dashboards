@@ -184,7 +184,10 @@ describe("the handler's guards", () => {
 				],
 			},
 		};
-		const dash = deriveDashboards({ ...fixtureOptions().options, plugins: [plugin] });
+		const dash = deriveDashboards({
+			...fixtureOptions().options,
+			plugins: [plugin],
+		});
 		expect((await call("/audit/ping", "admin", undefined, { handler: dash.handler })).body).toEqual(
 			{ pong: true },
 		);
@@ -198,7 +201,10 @@ describe("the handler's guards", () => {
 describe("the result cache", () => {
 	it("answers an equal request from the cache until a write invalidates its source", async () => {
 		const fixture = fixtureOptions();
-		const dash = deriveDashboards({ ...fixture.options, cache: { ttl: 60 } });
+		const dash = deriveDashboards({
+			...fixture.options,
+			cache: { ttl: 60 },
+		});
 		const ask = () => call("/query/run", "admin", { query: byStatus }, { handler: dash.handler });
 		expect((await ask()).body.receipt).toMatchObject({ cache: "miss", answeredBy: "base" });
 		const ran = fixture.statements();
@@ -210,7 +216,10 @@ describe("the result cache", () => {
 
 	it("serves a stale answer while it refreshes, then the fresh one", async () => {
 		const fixture = fixtureOptions();
-		const dash = deriveDashboards({ ...fixture.options, cache: { ttl: 0, staleTtl: 60 } });
+		const dash = deriveDashboards({
+			...fixture.options,
+			cache: { ttl: 0, staleTtl: 60 },
+		});
 		const ask = () => call("/query/run", "admin", { query: byStatus }, { handler: dash.handler });
 		expect((await ask()).body.receipt).toMatchObject({ cache: "miss" });
 		const before = fixture.statements();
@@ -220,7 +229,10 @@ describe("the result cache", () => {
 
 	it("never shares an answer between viewers whose policies bind differently", async () => {
 		const fixture = fixtureOptions();
-		const dash = deriveDashboards({ ...fixture.options, cache: { ttl: 60 } });
+		const dash = deriveDashboards({
+			...fixture.options,
+			cache: { ttl: 60 },
+		});
 		const ask = (viewer: string) =>
 			call("/query/run", viewer, { query: byStatus }, { handler: dash.handler });
 		await ask("admin");

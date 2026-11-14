@@ -31,7 +31,10 @@ const notes = {
 	},
 } as const satisfies DashPlugin;
 
-const dash = deriveDashboards({ ...fixtureOptions().options, plugins: [notes] });
+const dash = deriveDashboards({
+	...fixtureOptions().options,
+	plugins: [notes],
+});
 
 describe("server-side calls", () => {
 	it("run the library's endpoint as the viewer the headers name, and answer with the value", async () => {
@@ -75,15 +78,19 @@ describe("server-side calls", () => {
 
 	it("refuse to start a plugin named like one of the library's calls", () => {
 		const meta = { id: "meta", version: "0.0.0" } as const satisfies DashPlugin;
-		expect(() => deriveDashboards({ ...fixtureOptions().options, plugins: [meta] })).toThrow(
-			/"meta" is a name the library uses/u,
-		);
+		expect(() =>
+			deriveDashboards({
+				...fixtureOptions().options,
+				plugins: [meta],
+			}),
+		).toThrow(/"meta" is a name the library uses/u);
 	});
 
 	it("runs on the incoming request: its URL and headers reach the host's own functions", async () => {
 		const urls: string[] = [];
 		const options = fixtureOptions().options;
 		const byUrl = deriveDashboards({
+			drill: true,
 			...options,
 			viewer: (request: Request) => {
 				urls.push(new URL(request.url).host);

@@ -121,6 +121,7 @@ function ownBegin<T>(fn: (run: RunSql) => Promise<T>, begin: string): Promise<T>
 const viewer = { id: "u1", tenant: { org: "a" }, roles: [] } satisfies Viewer;
 function handler(concurrency: number, sendsBegin: boolean) {
 	return deriveDashboards({
+		drill: true,
 		model,
 		viewer: () => viewer,
 		access: { can: () => true },

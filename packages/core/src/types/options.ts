@@ -88,4 +88,10 @@ export type DashOptions = {
 	 * drill answers carry (`dashboards_query` rows). The React UI takes the same map as a prop.
 	 */
 	itemLinks?: ItemLinks;
+	/**
+	 * Drill-in: answers carry what a click drills, and the drill endpoints answer. Off unless
+	 * `true` in this release, while its fixes land; with it off, the drill endpoints refuse
+	 * (`DRILL_DENIED`) and the React UI shows no drill and no Rows.
+	 */
+	drill?: boolean;
 };

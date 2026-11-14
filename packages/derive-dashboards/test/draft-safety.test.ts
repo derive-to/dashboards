@@ -67,7 +67,12 @@ describe("editing safely when others edit too", () => {
 	it("keeps an unpublished built-in copy another editor still has open when one discards", async () => {
 		const own = pgliteAdapter(new PGlite());
 		await createTables(own);
-		const solo = deriveDashboards({ ...options, database: own, access: { can: () => true } });
+		const solo = deriveDashboards({
+			drill: true,
+			...options,
+			database: own,
+			access: { can: () => true },
+		});
 		const at = (path: string, viewer: string, body: unknown) =>
 			call(path, viewer, body, { handler: solo.handler });
 		const id = "default:tasks";

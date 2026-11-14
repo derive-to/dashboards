@@ -4,6 +4,7 @@
 
 ### Changes
 
+- Drill-in ships off: a server turns it on with `drill: true`. Off, answers carry nothing to drill and the drill endpoints refuse with `DRILL_DENIED`. It turns on by default once its open fixes land.
 - 52c9a10: Drill-in: a click on a bar, a point, a table row or a number opens what is behind it (broken down by another field, over time, or as its items, each a link into the host app), in the side panel, for people and through `dashboards_query` for agents. See React → Drill-in and Concepts → Drill-in.
   
   A `list` widget: each row an avatar, a title, a subtitle and one number, linked into the host app by `display.href`. Any widget's `display.empty` names its own empty state. `DashboardList` puts the built-in (`default:`) dashboards under "Built in", above the ones made in the app. The optional `vitest` peer accepts 4 as well as 5.

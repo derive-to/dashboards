@@ -11,16 +11,24 @@ describe("starting the server", () => {
 		const { options } = fixtureOptions();
 		const [key = "main"] = Object.keys(options.connections);
 		const connections = { [key]: { query: () => null } };
-		expect(() => deriveDashboards({ ...options, connections } as never)).toThrow(
-			new RegExp(`connections\\.${key}\` is not a connection.*postgresConnection`, "u"),
-		);
+		expect(() =>
+			deriveDashboards({
+				drill: true,
+				...options,
+				connections,
+			} as never),
+		).toThrow(new RegExp(`connections\\.${key}\` is not a connection.*postgresConnection`, "u"));
 	});
 
 	it("checks a model given without defineModel", () => {
 		const { options } = fixtureOptions();
 		const sources = { ...options.model.sources, bad: { in: "nowhere" } };
 		expect(() =>
-			deriveDashboards({ ...options, model: { ...options.model, sources } } as never),
+			deriveDashboards({
+				drill: true,
+				...options,
+				model: { ...options.model, sources },
+			} as never),
 		).toThrow(/The model is not valid/u);
 	});
 });

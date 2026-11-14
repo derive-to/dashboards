@@ -24,6 +24,7 @@ export const ready = createTables(adapter);
 /** Admins (u1) manage; members (u2) only view; the narrow admin (u3) edits but cannot read status. */
 export const { options } = fixtureOptions();
 const dash = deriveDashboards({
+	drill: true,
 	...options,
 	database: adapter,
 	access: {

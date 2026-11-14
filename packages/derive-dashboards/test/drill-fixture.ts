@@ -128,6 +128,7 @@ const VIEWERS: Record<string, Viewer & { tenant: { org: string } }> = {
 };
 
 const dash = deriveDashboards({
+	drill: true,
 	model,
 	itemLinks: { task: "/tasks/{key.id}" },
 	viewer: (request: Request) => VIEWERS[request.headers.get("x-viewer") ?? ""] ?? null,

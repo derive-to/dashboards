@@ -106,6 +106,7 @@ export function fixtureOptions() {
 		statements: () => statements,
 		options: {
 			model,
+			drill: true,
 			viewer: (request: Request) => VIEWERS[request.headers.get("x-viewer") ?? ""] ?? null,
 			access: {
 				can: (viewer: Viewer, _verb: string, resource: Resource) =>

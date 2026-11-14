@@ -88,6 +88,7 @@ afterAll(() => db.close());
 
 const viewer: Viewer & { tenant: { workspace: string } } = { id: "p1", tenant: { workspace: "w" } };
 const dash = deriveDashboards({
+	drill: true,
 	model,
 	viewer: () => viewer,
 	access: { can: () => true },
