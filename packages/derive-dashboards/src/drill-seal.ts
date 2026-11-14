@@ -124,6 +124,12 @@ function warnSecret(rt: Runtime): void {
 
 const randomId = () => base64url(crypto.getRandomValues(new Uint8Array(12)));
 
+/** Whether an answer drills: drilling is on, a person asks, and its source is not kept out. */
+const drillsHere = (scope: DrillScope, query: WireQuery) =>
+	scope.rt.options.drill === true &&
+	scope.principal.channel === "user" &&
+	scope.rt.options.model.sources[query.source]?.drill !== false;
+
 /** What the drill pins when the answer is drawn: its range, calendar, version, totals and who drew it. */
 async function pinnedFor(
 	scope: DrillScope,
@@ -154,7 +160,7 @@ export async function issueDrill(
 	answer: Answered,
 	at: { query: WireQuery; version?: number },
 ): Promise<AnswerDrill | undefined> {
-	if (scope.rt.options.drill !== true || scope.principal.channel !== "user") return undefined;
+	if (!drillsHere(scope, at.query)) return undefined;
 	warnSecret(scope.rt);
 	const { compare } = answer;
 	const pinned = await pinnedFor(scope, answer, at);

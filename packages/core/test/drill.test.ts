@@ -18,6 +18,15 @@ import {
 
 import { model } from "./drill-model";
 
+/** The bucket fields a drill makes for `task.hours` declared as given. */
+function bucketFields(hours: object): string[] {
+	const task = model.sources.task;
+	const dimensions = { ...task.dimensions, hours };
+	const sources = { ...model.sources, task: { ...task, dimensions } };
+	const made = drillModel({ ...model, sources } as typeof model).sources.task?.dimensions ?? {};
+	return Object.keys(made).filter((n) => n.startsWith("dd_bucket_"));
+}
+
 describe("which fields a drill offers", () => {
 	it("puts the preferred first, then fields with a small set of values; never free text, time, hidden, sensitive or drill: false", () => {
 		const readable = () => true;
@@ -26,6 +35,15 @@ describe("which fields a drill offers", () => {
 			"task.priority",
 			"task.status",
 		]);
+	});
+
+	it("never breaks down by the buckets of a number the model keeps out of drills", () => {
+		expect(bucketFields({ kind: "number", column: "hours", buckets: [2, 8] })).toEqual([
+			"dd_bucket_hours",
+		]);
+		expect(
+			bucketFields({ kind: "number", column: "hours", buckets: [2, 8], drill: false }),
+		).toEqual([]);
 	});
 
 	it("refuses a hint that does not resolve", () => {

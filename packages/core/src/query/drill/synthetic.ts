@@ -93,7 +93,8 @@ function bucketFields(def: SourceDef): [string, DimensionDef][] {
 		d.buckets !== undefined &&
 		d.buckets.length > 0 &&
 		d.sensitive !== true &&
-		d.hidden !== true
+		d.hidden !== true &&
+		d.drill !== false
 			? [
 					[
 						bucketName(name),

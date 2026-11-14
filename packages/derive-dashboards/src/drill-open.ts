@@ -158,12 +158,13 @@ export async function openDrill(a: Asked): Promise<Opened> {
 			"Drilling needs a signed-in viewer; a public link does not drill.",
 		);
 	const scope: DrillScope = { rt: a.rt, principal, origin: a.state.origin };
-	const [x, at, by] = await Promise.all([
-		originExecution(a, principal),
+	// The origin first: a source the model keeps from drilling is refused whatever was sent.
+	const x = await originExecution(a, principal);
+	checkDrillable(a, x);
+	const [at, by] = await Promise.all([
 		openExecution(scope, a.state.execution),
 		fingerprint(a.rt, principal),
 	]);
-	checkDrillable(a, x);
 	if (at.revision !== undefined && at.revision !== (await revisionOf(x.query))) throw stale();
 	const all = await openPath(scope, a.state.path, at.id);
 	const foreign = at.by !== by;

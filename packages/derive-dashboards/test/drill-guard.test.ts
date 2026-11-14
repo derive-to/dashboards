@@ -52,6 +52,8 @@ describe("a link opened by another viewer", () => {
 describe("what a drill reads", () => {
 	it("gives no rows of a source the model keeps from drilling, whatever the client asks", async () => {
 		const notes = await tile("a", "notes");
+		// Its answers carry nothing to drill with, so its marks do not open.
+		expect(notes.drill).toBeUndefined();
 		const state = {
 			origin: { kind: "dashboard", dashboardId: "default:tasks", widgetId: "notes", picks: {} },
 			execution: executionOf(notes),
