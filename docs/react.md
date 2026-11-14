@@ -1,14 +1,14 @@
 # React
 
-`@derive-to/dashboards-react` draws dashboards and the editing around them. Everything it draws
+`derive-dashboards/react` draws dashboards and the editing around them. Everything it draws
 sits on hooks you can use on their own, and every hook sits on the endpoints, so you can
 replace any layer: keep `<Dashboard>`, draw your own edit bar, or skip React entirely.
 
 ## The whole thing
 
 ```tsx
-import "@derive-to/dashboards-react/theme.css";
-import { createDashboardsClient, Dashboard, DashboardsProvider } from "@derive-to/dashboards-react";
+import "derive-dashboards/react/theme.css";
+import { createDashboardsClient, Dashboard, DashboardsProvider } from "derive-dashboards/react";
 
 const client = createDashboardsClient<typeof dashboards>();
 
@@ -36,8 +36,8 @@ A link carries the tab and the filters, never who is looking: the person who ope
 what their own access allows.
 
 ```tsx
-import { encodeView, type ViewState } from "@derive-to/dashboards-core";
-import { decodeView } from "@derive-to/dashboards-core/schema";
+import { encodeView, type ViewState } from "derive-dashboards/core";
+import { decodeView } from "derive-dashboards/core/schema";
 
 const read = decodeView(new URLSearchParams(location.search)); // { view, dropped }
 const [view, setView] = useState<ViewState>(read.view);
@@ -63,7 +63,7 @@ names the rest.
 against the draft the one before returned, so quick edits never collide.
 
 ```tsx
-import { useDraft, useReview } from "@derive-to/dashboards-react";
+import { useDraft, useReview } from "derive-dashboards/react";
 
 function MyEditor({ id }: { id: string }) {
 	const edit = useDraft(id, (closed) => closed.published && toast("Published"));

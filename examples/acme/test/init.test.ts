@@ -1,7 +1,7 @@
-import { proposeModel } from "@derive-to/dashboards-cli";
-import { checkCatalog, validateModel } from "@derive-to/dashboards-core";
-import { foldFunctionSql } from "@derive-to/dashboards-core/engine";
 import { PGlite } from "@electric-sql/pglite";
+import { proposeModel } from "derive-dashboards/cli";
+import { checkCatalog, validateModel } from "derive-dashboards/core";
+import { foldFunctionSql } from "derive-dashboards/core/engine";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { acmeConnection } from "../src/app.ts";
 import { acmeModel } from "../src/model.ts";

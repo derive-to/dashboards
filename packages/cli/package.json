@@ -48,5 +48,6 @@
 		"@types/node": "catalog:",
 		"drizzle-orm": "catalog:",
 		"vitest": "catalog:"
-	}
+	},
+	"private": true
 }

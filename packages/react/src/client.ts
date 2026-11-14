@@ -71,7 +71,7 @@ export type ClientOptions = {
 	headers?: () => Record<string, string>;
 	/**
 	 * Check every answer against the contract's schemas before reading it:
-	 * `{ answers: answerSchemas, tileLine: tileLineSchema }` from `@derive-to/dashboards-core/schema`.
+	 * `{ answers: answerSchemas, tileLine: tileLineSchema }` from `derive-dashboards/core/schema`.
 	 * Off by default, so the schema library is not in the bundle; the contract fingerprint is
 	 * checked either way.
 	 */

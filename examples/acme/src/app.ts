@@ -1,6 +1,6 @@
-import type { Viewer } from "@derive-to/dashboards-core";
 import type { PGlite } from "@electric-sql/pglite";
 import { deriveDashboards, postgresConnection, postgresStore } from "derive-dashboards";
+import type { Viewer } from "derive-dashboards/core";
 import { parse } from "hono/utils/cookie";
 import { OVERVIEW } from "./dashboards.ts";
 import { acmeModel } from "./model.ts";

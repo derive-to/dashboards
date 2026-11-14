@@ -1,5 +1,4 @@
 ---
-"@derive-to/dashboards-core": patch
 "derive-dashboards": patch
 ---
 

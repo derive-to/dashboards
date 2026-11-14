@@ -1,6 +1,6 @@
-import { foldFunctionSql } from "@derive-to/dashboards-core/engine";
 import { PGlite } from "@electric-sql/pglite";
 import { createTables } from "derive-dashboards";
+import { foldFunctionSql } from "derive-dashboards/core/engine";
 import { afterAll, describe, expect, it } from "vitest";
 import { acmeDashboards, acmeStore } from "../src/app.ts";
 import { OVERVIEW } from "../src/dashboards.ts";

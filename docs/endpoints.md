@@ -3,7 +3,7 @@
 The handler from `deriveDashboards(options)` serves these under `basePath` (default
 `/api/dashboards`). Every endpoint declares who may call it; there is no default. Bodies are
 checked against a strict schema, so an unknown key is a 400. Wire types are in
-`@derive-to/dashboards-core` (`types/api.ts`).
+`derive-dashboards/core` (`types/api.ts`).
 
 | Path | Method | Access | Returns |
 | --- | --- | --- | --- |
@@ -140,7 +140,7 @@ const dashboard = await dashboards.api.getDashboard({
 ```
 
 The paths, bodies and answers of the library's endpoints are one type, `CoreContract` in
-`@derive-to/dashboards-core`: the server is checked against it, and the React client is written
+`derive-dashboards/core`: the server is checked against it, and the React client is written
 from it.
 
 ## Answers a client can trust
@@ -155,7 +155,7 @@ expose it (`Access-Control-Expose-Headers: dd-contract`), cannot turn the check 
 To also check every answer's shape, give the client the schemas:
 
 ```ts
-import { answerSchemas, tileLineSchema } from "@derive-to/dashboards-core/schema";
+import { answerSchemas, tileLineSchema } from "derive-dashboards/core/schema";
 
 const client = createDashboardsClient<typeof dashboards>({
 	schemas: { answers: answerSchemas, tileLine: tileLineSchema },

@@ -8,7 +8,7 @@
 		"node": ">=22.18"
 	},
 	"scripts": {
-		"build": "pnpm -r run build",
+		"build": "pnpm -r run build && node scripts/assemble.mjs",
 		"check": "pnpm lint && pnpm lint:code && pnpm lint:purity && pnpm lint:casefold && pnpm lint:errors && pnpm audit:facts --check && pnpm test",
 		"lint": "biome check .",
 		"lint:fix": "biome check --write .",
@@ -24,7 +24,7 @@
 		"audit:facts": "node scripts/audit-facts.mjs",
 		"lint:errors": "node scripts/generate-errors-doc.mjs --check",
 		"smoke": "node scripts/smoke-dist.mjs",
-		"smoke:workers": "esbuild packages/core/dist/index.mjs packages/core/dist/oracle/index.mjs packages/core/dist/schema/index.mjs packages/core/dist/engine/index.mjs --bundle --platform=neutral --conditions=workerd,worker,browser --format=esm --outdir=.cache/workers --log-level=warning",
+		"smoke:workers": "esbuild packages/derive-dashboards/dist/core/index.mjs packages/derive-dashboards/dist/core/oracle/index.mjs packages/derive-dashboards/dist/core/schema/index.mjs packages/derive-dashboards/dist/core/engine/index.mjs --bundle --platform=neutral --conditions=workerd,worker,browser --format=esm --outdir=.cache/workers --log-level=warning",
 		"release": "changeset",
 		"version-packages": "changeset version && pnpm schema:baseline",
 		"schema:baseline": "node scripts/schema-baseline.ts && biome format --write packages/core/test/fixtures/schema-baseline.json"

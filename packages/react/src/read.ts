@@ -3,7 +3,7 @@ import { DashboardsError } from "./errors";
 
 /**
  * Schemas the client checks answers with: `{ answers: answerSchemas, tileLine: tileLineSchema }`
- * from `@derive-to/dashboards-core/schema`. Anything with a `parse` that returns the answer or
+ * from `derive-dashboards/core/schema`. Anything with a `parse` that returns the answer or
  * throws fits, so the client itself never imports a schema library: a host that wants answers
  * checked pays for it, one that does not pays nothing.
  */

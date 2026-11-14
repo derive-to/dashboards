@@ -1,7 +1,11 @@
 // Imports the BUILT package the way a consumer would and runs it once. Works in Node, Bun and
 // Deno, so CI can prove the published files load and answer in each runtime.
-import { bucketLabel, defineModel, parseTextTime } from "../packages/core/dist/index.mjs";
-import { evaluate } from "../packages/core/dist/oracle/index.mjs";
+import {
+	bucketLabel,
+	defineModel,
+	parseTextTime,
+} from "../packages/derive-dashboards/dist/core/index.mjs";
+import { evaluate } from "../packages/derive-dashboards/dist/core/oracle/index.mjs";
 
 const model = defineModel({
 	version: 1,
@@ -47,7 +51,7 @@ if (typeof cell !== "object" || cell === null || cell.v !== "12.35") {
 }
 console.log("The built package loads and answers: 12.35.");
 
-/** @type {import("../packages/core/dist/index.mjs").Calendar} */
+/** @type {import("../packages/derive-dashboards/dist/core/index.mjs").Calendar} */
 const newYork = { timezone: "America/New_York", weekStart: 1, fiscalYearStartMonth: 1 };
 const secondOneAm = bucketLabel(parseTextTime("2026-11-01T06:30:00Z") ?? 0, "hour", newYork);
 if (secondOneAm !== "2026-11-01T06:00:00.000000Z") {

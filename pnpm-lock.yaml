@@ -266,16 +266,40 @@ importers:
 
   packages/derive-dashboards:
     dependencies:
-      '@derive-to/dashboards-core':
-        specifier: workspace:*
-        version: link:../core
+      big.js:
+        specifier: 'catalog:'
+        version: 7.0.1
+      canonicalize:
+        specifier: 'catalog:'
+        version: 5.1.0
+      jiti:
+        specifier: 'catalog:'
+        version: 2.7.0
+      kysely:
+        specifier: 'catalog:'
+        version: 0.29.7
+      react:
+        specifier: ^19.0.0
+        version: 19.3.1
+      recharts:
+        specifier: ^3.0.0
+        version: 3.10.1(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react-is@17.0.2)(react@19.3.1)(redux@5.0.1)
       rou3:
         specifier: 'catalog:'
         version: 1.0.0
+      swr:
+        specifier: 'catalog:'
+        version: 2.5.1(react@19.3.1)
+      temporal-polyfill:
+        specifier: 'catalog:'
+        version: 1.0.8
       zod:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
+      '@derive-to/dashboards-core':
+        specifier: workspace:*
+        version: link:../core
       '@electric-sql/pglite':
         specifier: 'catalog:'
         version: 0.5.11

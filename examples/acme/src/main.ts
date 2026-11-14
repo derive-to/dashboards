@@ -3,9 +3,9 @@
 //
 //   pnpm --filter example-acme start
 
-import type { Cell, Principal, ReadSession } from "@derive-to/dashboards-core";
-import { foldFunctionSql, runQuery } from "@derive-to/dashboards-core/engine";
 import { PGlite } from "@electric-sql/pglite";
+import type { Cell, Principal, ReadSession } from "derive-dashboards/core";
+import { foldFunctionSql, runQuery } from "derive-dashboards/core/engine";
 import { DASHBOARD } from "./dashboard.ts";
 import { acmeModel } from "./model.ts";
 import { seed } from "./seed.ts";

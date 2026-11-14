@@ -9,3 +9,4 @@ coverage
 
 # Agents' isolated copies of the repository.
 .claude/worktrees/
+packages/derive-dashboards/README.md

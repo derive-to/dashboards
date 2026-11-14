@@ -1,0 +1,59 @@
+// Assembles the one published package. Core, React, Recharts and the CLI are built as private
+// workspace packages; this copies each one's dist into derive-dashboards/dist/<part> and rewrites
+// their imports of each other to the published subpaths (`derive-dashboards/core`, ...). Each
+// subpath resolves to the package's own files, so no code is copied twice and a browser bundle
+// of `derive-dashboards/react` reaches core, never the server. (A package importing its own
+// subpaths needs `exports`, which node10 resolution lacks; attw is told so, since this package is
+// ESM only and every resolution a host uses, node16 and bundler, resolves it.)
+import { cp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+
+const root = new URL("..", import.meta.url).pathname;
+const target = join(root, "packages/derive-dashboards/dist");
+const PARTS = ["core", "react", "recharts", "cli"];
+const INTERNAL = /(["'])@derive-to\/dashboards-(core|react|recharts|cli)((?:\/[a-z]+)?)\1/gu;
+
+/**
+ * Every built module and declaration under a folder.
+ * @param {string} dir
+ */
+async function builtFiles(dir) {
+	const entries = await readdir(dir, { withFileTypes: true, recursive: true });
+	return entries
+		.filter((e) => e.isFile() && /\.(?:mjs|d\.mts)$/u.test(e.name))
+		.map((e) => join(e.parentPath, e.name));
+}
+
+/**
+ * Points each internal import at the published subpath; says whether any internal name is left.
+ * @param {string} file
+ */
+async function rewrite(file) {
+	const text = await readFile(file, "utf8");
+	const next = text.replaceAll(
+		INTERNAL,
+		(_m, q, part, sub) => `${q}derive-dashboards/${part}${sub}${q}`,
+	);
+	if (next !== text) await writeFile(file, next);
+	return next.includes("@derive-to/dashboards-") ? [file] : [];
+}
+
+await Promise.all(
+	PARTS.map(async (part) => {
+		await rm(join(target, part), { recursive: true, force: true });
+		await cp(join(root, "packages", part, "dist"), join(target, part), { recursive: true });
+	}),
+);
+await cp(join(root, "packages/react/theme.css"), join(target, "react/theme.css"));
+// The npm page shows the package's README: the repository's, with its links made absolute.
+const readme = await readFile(join(root, "README.md"), "utf8");
+await writeFile(
+	join(root, "packages/derive-dashboards/README.md"),
+	readme.replaceAll(
+		/\]\((?!https?:|#)([^)]+)\)/gu,
+		"](https://github.com/derive-to/dashboards/blob/main/$1)",
+	),
+);
+const left = (await Promise.all((await builtFiles(target)).map((f) => rewrite(f)))).flat();
+if (left.length > 0) throw new Error(`Internal package names left in:\n${left.join("\n")}`);
+console.log(`Assembled derive-dashboards with ${PARTS.join(", ")}.`);

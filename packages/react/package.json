@@ -50,5 +50,6 @@
 		"happy-dom": "catalog:",
 		"react": "catalog:",
 		"react-dom": "catalog:"
-	}
+	},
+	"private": true
 }

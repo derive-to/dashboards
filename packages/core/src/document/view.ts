@@ -14,7 +14,7 @@ export const VIEW_KEYS = { tab: "tab", filter: "f." } as const;
 /**
  * A view as URL search parameters under a prefix (default `dd.`), so a host puts them in its
  * own URL beside its own parameters. Each pick is JSON, so any value round-trips;
- * `decodeView` (from `@derive-to/dashboards-core/schema`) reads them back.
+ * `decodeView` (from `derive-dashboards/core/schema`) reads them back.
  */
 export function encodeView(view: ViewState, prefix = VIEW_PREFIX): [string, string][] {
 	const tab: [string, string][] =

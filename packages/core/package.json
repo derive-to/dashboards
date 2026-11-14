@@ -64,5 +64,6 @@
 		"@types/big.js": "catalog:",
 		"fast-check": "catalog:",
 		"z3-solver": "catalog:"
-	}
+	},
+	"private": true
 }

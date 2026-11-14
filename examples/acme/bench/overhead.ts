@@ -8,10 +8,11 @@
 // Conditions are in bench/README.md. The gate: p95 under 1 ms on the reference machine. With
 // `--ci`, a regression guard for shared runners, whose tails vary several times between runs:
 // the median (p50) must stay under 1 ms.
-import type { QueryConnection, ReadSession, Sql } from "@derive-to/dashboards-core";
-import { foldFunctionSql, postgres } from "@derive-to/dashboards-core/engine";
+
 import { PGlite } from "@electric-sql/pglite";
 import { deriveDashboards } from "derive-dashboards";
+import type { QueryConnection, ReadSession, Sql } from "derive-dashboards/core";
+import { foldFunctionSql, postgres } from "derive-dashboards/core/engine";
 import { acmeConnection, PEOPLE } from "../src/app.ts";
 import { OVERVIEW } from "../src/dashboards.ts";
 import { acmeModel } from "../src/model.ts";

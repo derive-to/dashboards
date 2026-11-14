@@ -62,8 +62,8 @@ jobs:
       - name: The CLI checks the sample's model against its database and migrates its store
         working-directory: examples/acme
         run: |
-          node ../../packages/cli/dist/bin.mjs check
-          node ../../packages/cli/dist/bin.mjs migrate
+          node ../../packages/derive-dashboards/dist/cli/bin.mjs check
+          node ../../packages/derive-dashboards/dist/cli/bin.mjs migrate
 
   runtimes:
     name: Bun and Deno load the built package

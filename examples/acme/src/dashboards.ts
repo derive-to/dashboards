@@ -1,4 +1,4 @@
-import { type CodeDashboard, type StoredQuery, shareOf } from "@derive-to/dashboards-core";
+import { type CodeDashboard, type StoredQuery, shareOf } from "derive-dashboards/core";
 
 const lastDays = (n: number) => ({ last: n, unit: "day" as const, includeCurrent: true });
 const tasks = (more: Omit<StoredQuery, "kind" | "source">): StoredQuery => ({

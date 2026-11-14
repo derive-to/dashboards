@@ -17,9 +17,12 @@ row rules when you have them, nothing extra when you do not.
 ## Install
 
 ```bash
-npm install derive-dashboards @derive-to/dashboards-core @derive-to/dashboards-react @derive-to/dashboards-recharts
-npm install -D @derive-to/dashboards-cli
+npm install derive-dashboards
 ```
+
+One package. The React UI needs `react`, and the line and bar charts need `recharts`: install
+them only if you use those parts. The `derive-dashboards` command (`npx derive-dashboards init`)
+comes with it.
 
 Then follow the [quick start](docs/quick-start.md).
 
@@ -27,13 +30,13 @@ Then follow the [quick start](docs/quick-start.md).
 
 Embedded dashboards on Postgres, end to end, run by the Acme Tasks sample (`examples/acme`).
 
-| Package | Holds |
+| Import | Holds |
 | --- | --- |
-| `@derive-to/dashboards-core` | No I/O and no framework. The model (`defineModel`, `validateModel`), typed member ids, filters and queries, the access kernel (`effectiveFilter`), composition, the oracle every engine must match, the Postgres engine (`/engine`), the document and its schema (`/schema`), and the store's tables as data. |
+| `derive-dashboards/core` | No I/O and no framework. The model (`defineModel`, `validateModel`), typed member ids, filters and queries, the access kernel (`effectiveFilter`), composition, the oracle every engine must match, the Postgres engine (`/engine`), the document and its schema (`/schema`), and the store's tables as data. |
 | `derive-dashboards` | `deriveDashboards(options)`: a fetch handler for every endpoint, a Postgres source and store for any driver, the result cache, the query log, `createTables`, and the store contract suite (`/testing`). |
-| `@derive-to/dashboards-react` | `Dashboard` with edit mode (Edit, + Add widget, drag and resize, a change count with undo and redo, review before publish, History with in-place preview, Share), `DashboardList` with + New dashboard, `useDraft` and `useReview` for your own edit and review UI, `FilterBar`, `Tile`, the rows panel, the widget builder (`WidgetBuilder`, `useBuilder`) and `theme.css`. |
-| `@derive-to/dashboards-recharts` | Line and bar tiles. |
-| `@derive-to/dashboards-cli` | `init`, `check`, `generate`, `create-tables`. |
+| `derive-dashboards/react` | `Dashboard` with edit mode (Edit, + Add widget, drag and resize, a change count with undo and redo, review before publish, History with in-place preview, Share), `DashboardList` with + New dashboard, `useDraft` and `useReview` for your own edit and review UI, `FilterBar`, `Tile`, the rows panel, the widget builder (`WidgetBuilder`, `useBuilder`) and `theme.css`. |
+| `derive-dashboards/recharts` | Line and bar tiles, drawn with Recharts (install `recharts` to use them; any other chart library plugs into `renderers`). |
+| `derive-dashboards/cli` | `defineConfig` for `derive-dashboards.config.ts`; the `derive-dashboards` command runs `init`, `check`, `generate`, `create-tables`. |
 
 Tenancy and row policy are opt-in. An app of one tenant leaves them out; once the model has
 tenant keys, every source must say how it is tied to them. A viewer who can read no row of a
