@@ -6,6 +6,7 @@ import {
 	linkTemplateIssues,
 	validateModel,
 	viewFor,
+	withView,
 } from "../src/index";
 import { decodeView } from "../src/schema/index";
 import { model } from "./drill-model";
@@ -60,5 +61,15 @@ describe("a link template", () => {
 		expect(linkTemplateIssues("orders/{id}", ["id"])).toHaveLength(1);
 		expect(linkTemplateIssues("/orders/{nope}", ["id"])).toHaveLength(1);
 		expect(linkTemplateIssues("/orders/{key.slug}", ["id"])).toHaveLength(1);
+	});
+});
+
+describe("an address with the view in it", () => {
+	it("keeps the host's own parameters and replaces only the view's", () => {
+		const picks = { status: { op: "equals" as const, values: ["open"] } };
+		const next = withView("?team=core&dd.tab=old&dd.f.status=%5B%5D", { tab: "main", picks });
+		expect(next.get("team")).toBe("core");
+		expect(next.get("dd.tab")).toBe("main");
+		expect(next.getAll("dd.f.status")).toHaveLength(1);
 	});
 });

@@ -40,7 +40,7 @@ writes history itself: push or replace as it says, and show the address's view a
 browser goes Back or Forward.
 
 ```tsx
-import { encodeView, type ViewState } from "derive-dashboards/core";
+import { type ViewState, withView } from "derive-dashboards/core";
 import { decodeView } from "derive-dashboards/core/schema";
 
 const readView = () => decodeView(new URLSearchParams(location.search)); // { view, dropped }
@@ -61,7 +61,7 @@ function SalesPage() {
 			linkDropped={start.dropped}
 			onViewChange={(next, { history: step }) => {
 				setView(next);
-				const url = `?${new URLSearchParams(encodeView(next))}`;
+				const url = `?${withView(location.search, next)}`; // your own parameters stay
 				if (step === "push") history.pushState(null, "", url);
 				else history.replaceState(null, "", url);
 			}}
@@ -70,8 +70,8 @@ function SalesPage() {
 }
 ```
 
-Parameters go under `dd.` (`VIEW_PREFIX`) beside your own: add yours to the same
-`URLSearchParams`. `decodeView` checks each value's shape; `<Dashboard>` then keeps only the
+Parameters go under `dd.` (`VIEW_PREFIX`) beside your own: `withView` replaces only those and
+keeps the rest of the address's query. `decodeView` checks each value's shape; `<Dashboard>` then keeps only the
 tab, the filters and the drill the dashboard has and takes, and names the rest
 (`linkDropped`). `examples/acme/web/main.tsx` is this recipe in a running app.
 
@@ -110,7 +110,7 @@ function SalesPage() {
 			linkDropped={start.dropped}
 			onViewChange={(next, { history }) => {
 				setView(next);
-				written.current = new URLSearchParams(encodeView(next)).toString();
+				written.current = withView(params.toString(), next).toString();
 				const url = `${pathname}?${written.current}`;
 				if (history === "push") router.push(url, { scroll: false });
 				else router.replace(url, { scroll: false });
@@ -148,7 +148,7 @@ function SalesPage() {
 			linkDropped={start.dropped}
 			onViewChange={(next, { history }) => {
 				setView(next);
-				written.current = new URLSearchParams(encodeView(next)).toString();
+				written.current = withView(search, next).toString();
 				navigate({ search: `?${written.current}` }, { replace: history !== "push", preventScrollReset: true });
 			}}
 		/>

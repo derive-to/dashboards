@@ -50,6 +50,20 @@ export function encodeView(
 	];
 }
 
+/**
+ * An address's query with the view in it: the host's own parameters kept as they are, the view's
+ * (under `prefix`, `dd.` by default) replaced. `withView(location.search, next).toString()`.
+ */
+export function withView(
+	search: string | URLSearchParams,
+	view: ViewState,
+	options: string | EncodeOptions = {},
+): URLSearchParams {
+	const prefix = (typeof options === "string" ? options : options.prefix) ?? VIEW_PREFIX;
+	const own = [...new URLSearchParams(search)].filter(([key]) => !key.startsWith(prefix));
+	return new URLSearchParams([...own, ...encodeView(view, options)]);
+}
+
 /** The picks that fit the dashboard's filters, and the names of those that do not. */
 function keptPicks(controls: readonly Control[], picks: Picks): { kept: Picks; dropped: string[] } {
 	const kept: Picks = {};
