@@ -106,6 +106,7 @@ export const pinnedSchema = z.strictObject({
 	totals: z.record(z.string(), z.number()).exactOptional(),
 	range: z.strictObject({ from: z.string(), to: z.string() }).exactOptional(),
 	compare: z.strictObject({ from: z.string(), to: z.string() }).exactOptional(),
+	now: z.string().max(40).exactOptional(),
 	calendar: z.strictObject({
 		timezone: z.string(),
 		weekStart: z.union([z.literal(0), z.literal(1), z.literal(6)]),

@@ -53,6 +53,11 @@ export type PinnedExecution = {
 	 */
 	totals?: Readonly<Record<string, number>>;
 	range?: ResolvedRange;
+	/**
+	 * The instant the answer was drawn at: a relative range ("last 30 days") is read again at
+	 * it, so the drill reads the same span and the same period before as the tile.
+	 */
+	now?: string;
 	/** The comparison period's range, for a mark of the period before. */
 	compare?: ResolvedRange;
 	calendar: Calendar;

@@ -134,7 +134,7 @@ const drillsHere = (scope: DrillScope, query: WireQuery) =>
 async function pinnedFor(
 	scope: DrillScope,
 	answer: Answered,
-	at: { query: WireQuery; version?: number },
+	at: { query: WireQuery; version?: number; now?: Date },
 ): Promise<PinnedExecution> {
 	const { compare } = answer;
 	const totals = additiveTotals(scope.rt.options.model, at.query, answer);
@@ -147,6 +147,7 @@ async function pinnedFor(
 		...(compare === undefined ? {} : { compare: compare.range }),
 		calendar: answer.receipt.calendar,
 		...(at.version === undefined ? {} : { version: at.version }),
+		...(at.now === undefined ? {} : { now: at.now.toISOString() }),
 	};
 }
 
@@ -158,7 +159,7 @@ async function pinnedFor(
 export async function issueDrill(
 	scope: DrillScope,
 	answer: Answered,
-	at: { query: WireQuery; version?: number },
+	at: { query: WireQuery; version?: number; now?: Date },
 ): Promise<AnswerDrill | undefined> {
 	if (!drillsHere(scope, at.query)) return undefined;
 	warnSecret(scope.rt);

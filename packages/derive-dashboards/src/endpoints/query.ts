@@ -48,7 +48,7 @@ async function runFree(
 	const drill = await issueDrill(
 		{ rt, principal: x.principal, origin: { kind: "query", query } },
 		answer,
-		{ query },
+		{ query, now: x.now },
 	);
 	return drill === undefined ? wire(answer) : { ...wire(answer), drill };
 }

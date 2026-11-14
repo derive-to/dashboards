@@ -69,23 +69,31 @@ async function originExecution(a: Asked, principal: Principal): Promise<Executio
  * move; for a mark of the period before, that period's range. It reads the drill's model: the
  * source's own fields and a drill's (`drillModel`).
  */
+/** Whether a query's range is relative to now ("last 30 days"). */
+const isRelative = (time: Execution["query"]["time"]) => time !== undefined && "last" in time.range;
+
 function pinnedTo(x: Execution, at: PinnedExecution, previous: boolean): Execution {
-	const time = x.query.time;
-	const range = previous ? at.compare : at.range;
-	const query =
-		time === undefined || range === undefined
-			? x.query
-			: {
-					...x.query,
-					time: {
-						dimension: time.dimension,
-						range,
-						...(time.grain === undefined ? {} : { grain: time.grain }),
-						...(previous || time.compare === undefined ? {} : { compare: time.compare }),
-					},
-				};
 	const options = { ...x.rt.options, model: x.rt.drillModel };
-	return { ...x, rt: { ...x.rt, options }, calendar: at.calendar, query };
+	const pinned = { ...x, rt: { ...x.rt, options }, calendar: at.calendar };
+	const time = x.query.time;
+	// A relative range read again at the instant the tile was drawn gives its span, and its
+	// period before steps back as the tile's did (by calendar units, across a DST change too).
+	if (!previous && at.now !== undefined && isRelative(time))
+		return { ...pinned, now: new Date(at.now) };
+	const range = previous ? at.compare : at.range;
+	if (time === undefined || range === undefined) return pinned;
+	return {
+		...pinned,
+		query: {
+			...x.query,
+			time: {
+				dimension: time.dimension,
+				range,
+				...(time.grain === undefined ? {} : { grain: time.grain }),
+				...(previous || time.compare === undefined ? {} : { compare: time.compare }),
+			},
+		},
+	};
 }
 
 /** Refused unless a signed-in viewer drills a source the model lets drill. */
