@@ -123,7 +123,8 @@ export const postgres: Dialect = {
 		const side = (i: 0 | 1) => pairs.map((pair) => String.fromCodePoint(pair[i])).join("");
 		return sql`translate((${text}) COLLATE "C", ${side(0)}, ${side(1)})`;
 	},
-	binary: (text) => sql`(${text}) COLLATE "C"`,
+	// Cast first: a drill's own text field may read a number column, which has no collation.
+	binary: (text) => sql`(CAST(${text} AS text)) COLLATE "C"`,
 	recheck,
 	// The plain test is the one an index on the column answers. Under a deterministic collation
 	// it is code-point equality already; under a nondeterministic one it holds for more values,
