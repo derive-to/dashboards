@@ -18,15 +18,13 @@ import {
 	storedCell,
 } from "@derive-to/dashboards-core/engine";
 import { drillRead, readableColumns, running } from "./drill-access";
-import { distinctItems } from "./drill-distinct";
+import { distinctItems, ITEMS_LIMIT } from "./drill-distinct";
 import { fingerprint } from "./drill-identity";
 import { itemId, keyHidden, linked } from "./drill-item-id";
 import type { Opened } from "./drill-open";
 import { lineValue } from "./drill-summary";
 import type { Execution } from "./execute";
 import { type Page, readPage } from "./records-read";
-
-const ITEMS_LIMIT = 50;
 
 /** How the line's own fields read: the value as the measure reads, the numerator flag by its name. */
 type Reading = { line: LineSemantics; column: ResultColumn | undefined };

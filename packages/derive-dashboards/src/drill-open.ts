@@ -1,9 +1,10 @@
-import type {
-	Drill,
-	DrillState,
-	PinnedExecution,
-	Principal,
-	Selection,
+import {
+	DRILL_REASONS,
+	type Drill,
+	type DrillState,
+	type PinnedExecution,
+	type Principal,
+	type Selection,
 } from "@derive-to/dashboards-core";
 import { EngineError, keptPath } from "@derive-to/dashboards-core/engine";
 import { fingerprint, pathDigest, revisionOf } from "./drill-identity";
@@ -90,7 +91,7 @@ function pinnedTo(x: Execution, at: PinnedExecution, previous: boolean): Executi
 /** Refused unless a signed-in viewer drills a source the model lets drill. */
 function checkDrillable(a: Asked, x: Execution): void {
 	if (a.rt.options.model.sources[x.query.source]?.drill === false)
-		throw new HttpError(403, "DRILL_DENIED", "The model turns drilling off for this source.");
+		throw new HttpError(403, "DRILL_DENIED", DRILL_REASONS.SOURCE_OFF);
 }
 
 const stale = () =>

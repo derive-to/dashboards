@@ -47,9 +47,11 @@ export type DashOptions = {
 	>;
 	viewer: (request: Request) => Awaitable<Viewer | null>;
 	/**
-	 * Seals the records cursors the server hands out (which hold row values the model may not
-	 * show). Optional: without it, each process makes its own key, so a cursor works only on the
-	 * process that gave it. Set one shared secret when several instances serve the same app.
+	 * The key for everything the server seals or signs: records and Items cursors, a drill's
+	 * execution, its sealed answers and selections, and hidden item ids. Optional: without it,
+	 * each process makes its own key, so a drill link or cursor opens only on the process that
+	 * gave it and stops working after a restart. Set one shared secret in production, and
+	 * whenever several instances serve the same app; the server warns at startup without one.
 	 */
 	secret?: string;
 	/** `can` is required. Access is never open by default. */

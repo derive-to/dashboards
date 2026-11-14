@@ -5,6 +5,7 @@ import {
 	type DrillView,
 	type Grain,
 	isMark,
+	parseTextTime,
 	resolveDimension,
 	type WireQuery,
 } from "@derive-to/dashboards-core";
@@ -68,7 +69,10 @@ export function chosenView(view: DrillView, summary: Choice): DrillView & { firs
 /** The grains Over time may draw a span at: those that give between 2 and 400 points. */
 function grainsFor(range: { from: string; to: string } | undefined): Grain[] {
 	if (range === undefined) return ["month", "quarter"];
-	const days = (Date.parse(range.to) - Date.parse(range.from)) / 86_400_000;
+	const from = parseTextTime(range.from);
+	const to = parseTextTime(range.to);
+	if (from === undefined || to === undefined) return ["month", "quarter"];
+	const days = (to - from) / 86_400_000_000;
 	const sizes: [Grain, number][] = [
 		["hour", 1 / 24],
 		["day", 1],

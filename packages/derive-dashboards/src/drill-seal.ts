@@ -185,7 +185,7 @@ export async function issueDrill(
 		execution,
 		...sealed,
 		...(previous === undefined ? {} : { previous }),
-		...(cut ? { reason: DRILL_REASONS.ROW_CAP } : {}),
+		...(cut ? { code: "ROW_CAP" as const, reason: DRILL_REASONS.ROW_CAP } : {}),
 	};
 }
 

@@ -2,16 +2,14 @@
 // engine entry only, so it is not part of the public surface a host builds on.
 export { composeDrill, type DrillInput } from "./compose";
 export {
-	drillableMembers,
 	drillMembers,
 	offeredMembers,
 	type Readable,
 	trendDimension,
 } from "./fields";
 export { type ItemsOrder, itemsShape } from "./items";
-export { drillMeasure, type LineSemantics, lineMeasure, lineSemantics } from "./line";
+export { drillMeasure, type LineSemantics, lineSemantics } from "./line";
 export {
-	aroundCalcs,
 	formulaParts,
 	lineScopes,
 	measuresOnly,

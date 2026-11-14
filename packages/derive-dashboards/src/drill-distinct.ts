@@ -17,7 +17,8 @@ import { itemId, keyHidden, linked } from "./drill-item-id";
 import type { Opened } from "./drill-open";
 import { bind } from "./execute";
 
-const ITEMS_LIMIT = 50;
+/** A page of Items, distinct values or rows. */
+export const ITEMS_LIMIT = 50;
 
 /** A result cell as a value: a mark has none. */
 const cellOf = (cell: ResultCell | undefined): Cell =>

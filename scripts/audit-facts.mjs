@@ -60,6 +60,15 @@ const KEY_RULES = {
 		"laws/sql-source.laws.test.ts",
 		"laws/engine-tenant.laws.test.ts",
 	],
+	"drill: a drill only narrows its tile, lists the rows its number counts, and opens only for the viewer it was given to":
+		[
+			"laws/drill.laws.test.ts",
+			"laws/drill-semantics.laws.test.ts",
+			"laws/drill-engine.laws.test.ts",
+			"conformance/cases-drill.ts",
+			"../derive-dashboards/test/drill-guard.test.ts",
+			"../derive-dashboards/test/drill-foreign.test.ts",
+		],
 	"input: untrusted queries are parsed": ["laws/schema.laws.test.ts"],
 	"compose: picks checked against controls, lock kept apart": ["test/compose-tile.test.ts"],
 	"handler: no tile, record or value crosses a tenant or policy": [

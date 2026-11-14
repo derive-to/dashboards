@@ -158,7 +158,7 @@ export async function runDrill(
 	const can = r.summed?.summary.can ?? (await abilities(r.o, r.line, r.offered));
 	const choice = r.summed?.summary ?? { can, offered: r.offered };
 	const { shown, view } = await shownView(r, chosenView(body.state.view, choice), body.page);
-	const { first: _first, ...plain } = view as DrillView & { first?: true };
+	const { first: _first, ...plain }: DrillView & { first?: true } = view;
 	const views = body.state.views?.slice(0, Math.max(0, r.o.path.length - 1));
 	const { views: _v, ...rest } = body.state;
 	const state: DrillState = {

@@ -27,7 +27,8 @@ export type AnswerDrill = SealedAnswer & {
 	execution: string;
 	/** The comparison period's rows (`compare.rows`), when there is one. */
 	previous?: SealedAnswer;
-	/** Why some rows do not open: the answer is larger than a drill reads row by row. */
+	/** Why some rows do not open (`code` for a client to word it, `reason` in English). */
+	code?: DrillReason;
 	reason?: string;
 };
 

@@ -9,10 +9,9 @@ import type { Answered } from "./execute";
 
 /** A cell's number as whole units of 10^-scale, or undefined for anything else. */
 function units(cell: ResultCell | undefined, scale: number): bigint | undefined {
+	// A float's shortest decimal text is exact (1.15 is "1.15"); multiplying it is not (114.99999).
 	if (typeof cell === "number")
-		return Number.isInteger(cell * 10 ** scale)
-			? BigInt(Math.round(cell * 10 ** scale))
-			: undefined;
+		return Number.isFinite(cell) ? parseExact(String(cell), scale) : undefined;
 	if (typeof cell === "object" && cell !== null && "v" in cell) return parseExact(cell.v, scale);
 	return undefined;
 }
