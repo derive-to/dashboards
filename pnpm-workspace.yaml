@@ -8,9 +8,9 @@ catalog:
   canonicalize: ^5.1.0
   temporal-polyfill: ^1.0.8
   zod: ^4.6.7
-  kysely: 0.29.7
+  kysely: ^0.29.7
   drizzle-orm: 0.45.4
-  rou3: 1.0.0
+  rou3: ^1.0.0
   hono: 4.13.14
   '@hono/node-server': 2.1.5
   react: 19.3.1
@@ -18,7 +18,7 @@ catalog:
   '@types/react': 19.3.0
   '@types/react-dom': 19.3.0
   recharts: 3.10.1
-  swr: 2.5.1
+  swr: ^2.5.1
   '@testing-library/react': 16.3.3
   happy-dom: 21.0.4
   vite: 8.3.5
@@ -28,7 +28,7 @@ catalog:
   '@arethetypeswrong/cli': ^0.18.5
   '@changesets/cli': ^3.0.3
   esbuild: ^0.28.2
-  jiti: 2.7.0
+  jiti: ^2.7.0
   '@types/node': ^24.0.0
   knip: ^6.45.1
   fast-check: ^4.10.2
