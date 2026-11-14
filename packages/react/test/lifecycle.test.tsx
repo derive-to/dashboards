@@ -63,7 +63,7 @@ describe("a dashboard's life", () => {
 		};
 		render(
 			<DashboardsProvider client={client} locale="en-US">
-				<DashboardList onOpen={() => null} />
+				<DashboardList onOpen={() => {}} />
 			</DashboardsProvider>,
 		);
 		await screen.findByRole("button", { name: "Publishing" });

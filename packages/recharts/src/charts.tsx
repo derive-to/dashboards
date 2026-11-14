@@ -20,13 +20,15 @@ import { OTHER_KEY, type Series, toSeries } from "./series";
 const legendText = (value: string) => <span className="dd-chart-legend">{value}</span>;
 
 /** A widget's own colors by series label (`display.colors`), else the palette in order. */
-const colorsOf = (props: TileRendererProps): Readonly<Record<string, unknown>> => {
-	const colors = props.widget.display?.["colors"];
-	return typeof colors === "object" && colors !== null ? (colors as Record<string, unknown>) : {};
+const colorsOf = (props: TileRendererProps): ReadonlyMap<string, unknown> => {
+	const colors: unknown = props.widget.display?.["colors"];
+	return typeof colors === "object" && colors !== null
+		? new Map(Object.entries(colors))
+		: new Map();
 };
 
 const color = (props: TileRendererProps, s: Series, i: number) => {
-	const own = colorsOf(props)[s.label];
+	const own = colorsOf(props).get(s.label);
 	if (typeof own === "string") return own;
 	return s.key === OTHER_KEY ? "var(--dd-other)" : `var(--dd-series-${(i % 6) + 1})`;
 };

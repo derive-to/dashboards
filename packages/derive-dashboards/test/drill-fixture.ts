@@ -154,7 +154,12 @@ type Body = Record<string, unknown> & {
 	path?: { label: string; value: unknown }[];
 	view?: Record<string, unknown> & {
 		by: string;
-		items?: { id: string; key?: Record<string, unknown>; values: Record<string, unknown> }[];
+		items?: {
+			id: string;
+			key?: Record<string, unknown>;
+			values: Record<string, unknown>;
+			link?: string;
+		}[];
 		columns?: { member: string }[];
 		offered?: { id: string }[];
 		selections?: (string | null)[];
