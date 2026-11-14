@@ -1,3 +1,4 @@
+import { ref } from "./drill-fixture";
 import type { Viewer } from "@derive-to/dashboards-core";
 import { describe, expect, it } from "vitest";
 import { dashboardTools } from "../src/mcp/index";
@@ -12,7 +13,7 @@ const [query] = dashboardTools(dash, { itemLinks: { task: "https://app.test/task
 
 type Structured = {
 	rows: unknown[][];
-	drill?: { execution: string; selections: (string | null)[] };
+	drill?: { execution: string; answer: string; closed?: { row: number }[] };
 };
 
 describe("rows behind a mark, for an agent", () => {
@@ -28,7 +29,7 @@ describe("rows behind a mark, for an agent", () => {
 		const drill = {
 			origin: { kind: "query", query: { kind: "aggregate", ...q } },
 			execution: answer.drill?.execution,
-			path: [answer.drill?.selections[at]],
+			path: [ref(answer.drill, at)],
 			view: { by: "items" },
 		};
 		const rows = await query?.run({ op: "rows", drill }, admin);

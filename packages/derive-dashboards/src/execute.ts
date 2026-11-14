@@ -1,11 +1,13 @@
 import {
 	type BoundFilter,
 	type Calendar,
+	type Cuts,
 	canonical,
 	type DashOptions,
 	type Issue,
 	isBound,
 	type LockEntry,
+	type Model,
 	markedRows,
 	type Principal,
 	type RecordsResponse,
@@ -26,7 +28,7 @@ import {
 } from "@derive-to/dashboards-core/engine";
 import { checkSensitive } from "./authorize";
 import { type Cache, manifest, sha256 } from "./cache";
-import { type cursorKey, openCursor, sealCursor } from "./cursor-seal";
+import { type cursorKey, type macKey, openCursor, sealCursor } from "./cursor-seal";
 import { adapterFor } from "./dashboards";
 import { withReader } from "./reading";
 import { logQuery } from "./store/log";
@@ -35,8 +37,14 @@ import { logQuery } from "./store/log";
 export type Runtime = {
 	options: DashOptions;
 	cache: Cache | undefined;
-	/** Seals records cursors (`cursor-seal`). */
+	/** Seals records cursors and a drill's parts (`cursor-seal`). */
 	cursorKey: ReturnType<typeof cursorKey>;
+	/** Signs what must be stable and unreadable: a hidden item id, a viewer's access fingerprint. */
+	macKey: ReturnType<typeof macKey>;
+	/** The model a drill reads (`drillModel`), built once. */
+	drillModel: Model;
+	/** Whether the missing-`secret` warning was given, so it is given once. */
+	warned: { secret: boolean };
 };
 
 /** What one query needs to run: the request around it, and the query as composed. */
@@ -53,9 +61,20 @@ export type Execution = {
 	dashboardId?: string;
 };
 
-export type Answered = Result & { unreadable?: true };
+/**
+ * An answer as the server keeps it: with what each dimension's own limit kept (`cuts`), which a
+ * drill reads its Other from. `cuts` never leaves the server (`wire`).
+ */
+export type Answered = Result & { unreadable?: true; cuts?: Cuts };
 
-const DEFAULT_QUANTUM = 60;
+/** An answer as a client reads it: without what only the server reads. */
+export function wire<A extends Answered>(answer: A): Omit<A, "cuts"> {
+	const { cuts: _cuts, ...rest } = answer;
+	return rest;
+}
+
+/** A range that includes the current unit ends at now floored to this many seconds, by default. */
+export const DEFAULT_QUANTUM = 60;
 
 function boundEntries<E extends { filter: WireFilter }>(
 	entries: readonly E[],
@@ -125,6 +144,7 @@ async function compute(x: Execution, bound: Bound): Promise<Answered> {
 	const { value, consistency, custom } = await reading(x, bound.maxRows, (reader) =>
 		readQuery(bound.input, reader),
 	);
+	const cuts = value.cuts === undefined ? {} : { cuts: value.cuts };
 	const { truncated, unreadable, compare, ...levels } = value.answer;
 	const warnings: Issue[] =
 		truncated === true
@@ -138,6 +158,7 @@ async function compute(x: Execution, bound: Bound): Promise<Answered> {
 			: { compare: { rows: markedRows(x.query, compare), range: compare.range } }),
 		status: truncated === true ? "truncated" : "complete",
 		...(unreadable === true ? { unreadable } : {}),
+		...cuts,
 		receipt: {
 			queryHash: await sha256(
 				canonical({ query: x.query, lock: bound.lock, required: bound.required }),
@@ -203,11 +224,22 @@ function answered(x: Execution): Promise<Answered> {
 
 export type Page = { limit: number; after?: string; shape?: RecordShape };
 
-/** A page of rows, its cursor sealed to the viewer's tenant and the query (a drill's filters in it). */
-export async function readPage(x: Execution, page: Page) {
+/**
+ * A page of rows, its cursor sealed to the viewer's tenant and to everything that decides which
+ * rows come next: the query (a drill's filters in it), the columns and order read, the lock and
+ * required filters, and who asks (`by`), so a cursor never continues another population.
+ */
+export async function readPage(x: Execution, page: Page & { by?: string }) {
 	const bound = bind(x);
 	const key = await x.rt.cursorKey;
-	const at = { principal: x.principal, query: x.query };
+	const on = {
+		query: x.query,
+		shape: page.shape ?? null,
+		lock: bound.lock,
+		required: bound.required,
+		by: page.by ?? null,
+	};
+	const at = { principal: x.principal, on };
 	const after = page.after === undefined ? {} : { after: await openCursor(key, page.after, at) };
 	const shape = page.shape === undefined ? {} : { shape: page.shape };
 	const { value } = await reading(x, page.limit, (reader) =>

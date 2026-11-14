@@ -61,6 +61,7 @@ export const bodies = {
 		page: z
 			.strictObject({ after: page.after, limit: z.int().min(1).max(200).exactOptional() })
 			.exactOptional(),
+		summary: z.literal(false).exactOptional(),
 	}),
 	controlValues: z.strictObject({
 		dashboardId: id,

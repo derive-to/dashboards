@@ -1,37 +1,49 @@
 import {
-	breakdownQuery,
-	type Drill,
-	type DrillExplanationView,
 	type DrillField,
 	type DrillGroupedView,
 	type DrillSummary,
 	type DrillView,
-	formulaRefs,
-	isMark,
-	population,
-	trendQuery,
+	type Grain,
+	resolveDimension,
 	type WireQuery,
 } from "@derive-to/dashboards-core";
-import { EngineError } from "@derive-to/dashboards-core/engine";
-import { clockOf, running } from "./drill-context";
+import {
+	breakdownQuery,
+	EngineError,
+	type LineSemantics,
+	population,
+	trendQuery,
+} from "@derive-to/dashboards-core/engine";
+import { clockOf, drillRead } from "./drill-access";
+import { otherChange } from "./drill-change";
 import type { Opened } from "./drill-open";
-import { sealSelections } from "./drill-seal";
-import { lineValue, numberOf } from "./drill-summary";
-import { execute } from "./execute";
+import { drawnOf, pathDigest, sealAnswer } from "./drill-seal";
+import { numberOf } from "./drill-totals";
+import type { Answered } from "./execute";
 
 /** A group of this many rows or fewer opens on its items. */
 const SMALL_GROUP = 20;
+
+/** How many fields a first Breakdown tries past those with one value at this step. */
+const FIRST_TRIES = 3;
 
 const unsupported = (reason: string): never => {
 	throw new EngineError("DRILL_UNSUPPORTED", reason);
 };
 
-/** The view a drill opens on when it names none (Breakdown with no field): Rules, section 5. */
-function firstView(summary: DrillSummary, offered: readonly DrillField[]): DrillView {
+/** What decides the view a drill opens on: what it can show, how many rows, the fields offered. */
+type Choice = Pick<DrillSummary, "can" | "itemCount" | "offered">;
+
+/**
+ * The view a drill opens on when it names none (Breakdown with no field), Rules, section 5:
+ * Items for a small group, else Breakdown by the first offered field (`first` lets a Breakdown
+ * that finds one value try the next), else Over time, else Items.
+ */
+function firstView(summary: Choice): DrillView & { first?: true } {
 	const count = summary.itemCount === undefined ? undefined : numberOf(summary.itemCount);
 	if (summary.can.items.ok && count !== undefined && count <= SMALL_GROUP) return { by: "items" };
-	const [first] = offered;
-	if (first !== undefined) return { by: "breakdown", member: first.id };
+	const [field] = summary.offered;
+	if (field !== undefined) return { by: "breakdown", member: field.id, first: true };
 	if (summary.can.trend.ok) return { by: "trend" };
 	return summary.can.explanation.ok ? { by: "explanation" } : { by: "items" };
 }
@@ -40,93 +52,153 @@ function firstView(summary: DrillSummary, offered: readonly DrillField[]): Drill
  * The view a drill shows, normalized: Breakdown with no field picks the first view by the rules;
  * a view the drill cannot show is refused with its reason.
  */
-export function chosenView(
-	view: DrillView,
-	summary: DrillSummary,
-	offered: readonly DrillField[],
-): DrillView {
-	const chosen =
-		view.by === "breakdown" && view.member === undefined ? firstView(summary, offered) : view;
+export function chosenView(view: DrillView, summary: Choice): DrillView & { first?: true } {
+	const chosen = view.by === "breakdown" && view.member === undefined ? firstView(summary) : view;
 	const can = summary.can[chosen.by];
 	if (!can.ok) unsupported(can.reason);
-	if (chosen.by === "breakdown" && !offered.some((f) => f.id === chosen.member))
+	if (chosen.by === "breakdown" && !summary.offered.some((f) => f.id === chosen.member))
 		unsupported(`"${chosen.member ?? ""}" is not a field this drill can be broken down by.`);
 	return chosen;
 }
 
-/** A Breakdown or Over time of the line's population, a sealed selection per row. */
-export async function groupedView(
+/** The grains Over time may draw a span at: those that give between 2 and 400 points. */
+function grainsFor(range: { from: string; to: string } | undefined): Grain[] {
+	if (range === undefined) return ["month", "quarter"];
+	const days = (Date.parse(range.to) - Date.parse(range.from)) / 86_400_000;
+	const sizes: [Grain, number][] = [
+		["hour", 1 / 24],
+		["day", 1],
+		["week", 7],
+		["month", 30],
+		["quarter", 91],
+		["year", 365],
+	];
+	return sizes.filter(([, d]) => days / d >= 2 && days / d <= 400).map(([g]) => g);
+}
+
+/** An answer of a view sealed once, under this drill's execution and path. */
+async function sealedView(
 	o: Opened,
-	set: WireQuery,
-	view: Extract<DrillView, { by: "breakdown" | "trend" }>,
+	answer: Answered,
+	extra: { limited?: boolean; search?: { member: string; text: string } },
+) {
+	const parent = await pathDigest(o.drill.steps);
+	const range = answer.receipt.range;
+	return sealAnswer(o.scope, drawnOf(answer, answer.rows, range, extra), {
+		exec: o.pinned.id,
+		parent,
+	});
+}
+
+/** Over time: the line's population by its time field, at a grain that fits, its range and grains. */
+async function trendView(
+	o: Opened,
+	rows: WireQuery,
+	view: Extract<DrillView, { by: "trend" }>,
 	offered: DrillField[],
 ): Promise<DrillGroupedView> {
-	const { model } = o.x.rt.options;
-	const rows = population(model, set, o.drill);
-	if (view.by === "trend") {
-		const query = trendQuery(model, rows, clockOf(o.x), view.grain);
-		const answer = await execute(running(o.x, query));
-		const grain = query.time?.grain;
-		const selections = await sealSelections(o.scope, answer);
-		return { by: "trend", answer, selections, offered, ...(grain === undefined ? {} : { grain }) };
-	}
-	return breakdownView(o, { rows, view, offered });
-}
-
-/** The fields whose values a person can search: text, not a bucket of a number. */
-function searchableField(o: Opened, member: string): boolean {
-	const name = member.split(".").at(-1) ?? "";
-	const def = o.x.rt.options.model.sources[o.x.query.source]?.dimensions[name];
-	return member.split(".").length === 3 || def?.kind === "string" || def?.kind === "ref";
-}
-
-/**
- * A Breakdown: the top groups of a field, then Other; of the change against the tile's
- * comparison when it has one; narrowed by a search in a field with more values than it draws.
- */
-async function breakdownView(
-	o: Opened,
-	ask: { rows: WireQuery; view: Extract<DrillView, { by: "breakdown" }>; offered: DrillField[] },
-): Promise<DrillGroupedView> {
-	const { view } = ask;
-	const member = view.member ?? "";
-	const compare = o.x.query.time?.compare;
-	const search = view.search === undefined || view.search === "" ? {} : { search: view.search };
-	const query = breakdownQuery(ask.rows, member, o.drill, {
-		...(compare === undefined ? {} : { compare }),
-		...search,
-	});
-	const answer = await execute(running(o.x, query));
-	const more = answer.rows.some((r) => r.some((c) => isMark(c) && c.mark === "other"));
+	const query = trendQuery(o.x.rt.options.model, rows, clockOf(o.x), view.grain);
+	const time = query.time;
+	const answer = await drillRead(o, query, time === undefined ? [] : [time.dimension]);
+	const range = answer.receipt.range;
 	return {
-		by: "breakdown",
+		by: "trend",
 		answer,
-		selections: await sealSelections(o.scope, answer),
-		offered: ask.offered,
-		member,
-		...(compare === undefined ? {} : { change: true as const }),
-		...((more || view.search !== undefined) && searchableField(o, member)
-			? { searchable: true as const }
-			: {}),
-		...search,
+		drill: await sealedView(o, answer, {}),
+		offered,
+		...(time?.grain === undefined ? {} : { grain: time.grain }),
+		...(range === undefined ? {} : { range }),
+		grains: grainsFor(range),
 	};
 }
 
-/** A formula's parts: each measure it reads, with its own value; each drills as its own line. */
-export async function explanationView(
+/** A Breakdown or Over time of the line's population, its answer sealed once for its clicks. */
+export async function groupedView(
 	o: Opened,
-	set: WireQuery,
-	drill: Drill,
-): Promise<DrillExplanationView> {
-	const calc = set.calc?.find((c) => c.id === drill.measure);
-	const refs = [
-		...new Set((calc === undefined ? [] : formulaRefs(calc.formula)).map((r) => r.ref)),
-	];
-	const own = await execute(running(o.x, set));
-	const operands = refs.map((entry) => ({
-		entry,
-		label: own.columns.find((c) => c.id === entry)?.label ?? entry,
-		value: lineValue(own, entry),
-	}));
-	return { by: "explanation", operands };
+	ask: {
+		set: WireQuery;
+		line: LineSemantics;
+		view: Extract<DrillView, { by: "breakdown" | "trend" }> & { first?: true };
+		offered: DrillField[];
+	},
+): Promise<{ shown: DrillGroupedView; view: DrillView }> {
+	const rows = population(o.x.rt.options.model, ask.set, o.drill);
+	const { view } = ask;
+	if (view.by === "trend") return { shown: await trendView(o, rows, view, ask.offered), view };
+	const fields =
+		view.first === true ? ask.offered.map((f) => f.id).slice(0, FIRST_TRIES) : [view.member ?? ""];
+	for (const member of fields) {
+		const shown = await breakdownView(o, {
+			line: ask.line,
+			offered: ask.offered,
+			view,
+			rows,
+			member,
+		});
+		const groups = shown.answer.rows.filter((r) =>
+			r.every((c) => typeof c !== "object" || c === null || !("mark" in c)),
+		);
+		if (groups.length !== 1 || member === fields.at(-1))
+			return { shown, view: { by: "breakdown", member } };
+	}
+	return unsupported("There is no field to break this down by.");
+}
+
+/** Whether a field's values are text a person can search: a string or a ref, never a number's bucket. */
+function searchable(o: Opened, member: string): boolean {
+	const def = resolveDimension(o.x.rt.options.model, o.x.query.source, member)?.dimension;
+	return (
+		def?.kind === "string" || def?.kind === "ref" || (def?.kind === "expr" && def.type === "string")
+	);
+}
+
+/**
+ * A Breakdown: the top groups of a field, then Other, ranked by the line when it adds up, else
+ * by their rows; of the change against the tile's comparison when it has one (Other with its own
+ * change); narrowed by a search in a text field with more values than it draws.
+ */
+async function breakdownView(
+	o: Opened,
+	ask: {
+		rows: WireQuery;
+		line: LineSemantics;
+		view: Extract<DrillView, { by: "breakdown" }>;
+		offered: DrillField[];
+		member: string;
+	},
+): Promise<DrillGroupedView> {
+	const { view, member, line } = ask;
+	const compare = o.x.query.time?.compare;
+	const text =
+		view.search === undefined || view.search === "" || view.member !== member
+			? undefined
+			: view.search;
+	const query = breakdownQuery(ask.rows, member, o.drill, {
+		...(compare === undefined ? {} : { compare }),
+		...(text === undefined ? {} : { search: text }),
+		rankByRows: !line.additive,
+	});
+	const read = await drillRead(o, compare === undefined ? query : { ...query, total: true }, [
+		member,
+	]);
+	const answer = compare === undefined ? read : otherChange(read);
+	const more = answer.rows.some((r) =>
+		r.some((c) => typeof c === "object" && c !== null && "mark" in c && c.mark === "other"),
+	);
+	const search = text === undefined ? undefined : { member, text };
+	const rankedBy = line.additive ? undefined : query.measures.at(-1)?.id;
+	return {
+		by: "breakdown",
+		answer,
+		drill: await sealedView(o, answer, {
+			limited: true,
+			...(search === undefined ? {} : { search }),
+		}),
+		offered: ask.offered,
+		member,
+		...(compare === undefined ? {} : { change: true as const }),
+		...((more || text !== undefined) && searchable(o, member) ? { searchable: true as const } : {}),
+		...(text === undefined ? {} : { search: text }),
+		...(rankedBy === undefined || compare !== undefined ? {} : { rankedBy }),
+	};
 }

@@ -20,6 +20,29 @@ const model = defineModel({
 			measures: { count: { kind: "count", merge: "sum" } },
 			dimensions: { name: { kind: "string", column: "name", collation: "binary" } },
 		},
+		note: {
+			table: "note",
+			in: "main",
+			key: ["id"],
+			tenant: { columns: { org: "org_id" } },
+			policy: "all",
+			drill: false,
+			measures: { count: { kind: "count", merge: "sum" } },
+			dimensions: { kind: { kind: "string", column: "kind", collation: "binary" } },
+		},
+		/** Its key's column is read by a sensitive field: items never carry the key. */
+		badge: {
+			table: "badge",
+			in: "main",
+			key: ["id"],
+			tenant: { columns: { org: "org_id" } },
+			policy: "all",
+			measures: { count: { kind: "count", merge: "sum" } },
+			dimensions: {
+				kind: { kind: "string", column: "kind", collation: "binary" },
+				code: { kind: "string", column: "id", collation: "binary", sensitive: true },
+			},
+		},
 		task: {
 			table: "task",
 			in: "main",
@@ -87,6 +110,30 @@ const doc: Doc = {
 				},
 			},
 		},
+		notes: {
+			kind: "bar",
+			title: "Notes",
+			queries: {
+				main: {
+					kind: "aggregate",
+					source: "note",
+					measures: [{ id: "n", measure: "note.count" }],
+					dimensions: [{ id: "k", member: "note.kind" }],
+				},
+			},
+		},
+		badges: {
+			kind: "bar",
+			title: "Badges",
+			queries: {
+				main: {
+					kind: "aggregate",
+					source: "badge",
+					measures: [{ id: "n", measure: "badge.count" }],
+					dimensions: [{ id: "k", member: "badge.kind" }],
+				},
+			},
+		},
 		perDay: {
 			kind: "line",
 			title: "Per day",
@@ -109,6 +156,10 @@ const db = new PGlite();
 beforeAll(async () => {
 	await db.exec(foldFunctionSql());
 	await db.exec(`CREATE TABLE team (id text PRIMARY KEY, org_id text, name text);
+		CREATE TABLE note (id text PRIMARY KEY, org_id text, kind text);
+		INSERT INTO note VALUES ('n1', 'a', 'call');
+		CREATE TABLE badge (id text PRIMARY KEY, org_id text, kind text);
+		INSERT INTO badge VALUES ('b1', 'a', 'gold'), ('b2', 'a', 'gold');
 		CREATE TABLE task (id text PRIMARY KEY, org_id text, team_id text, status text, priority text, title text, owner text, body text, created_at timestamptz);
 		INSERT INTO team VALUES ('k1', 'a', 'Core'), ('k2', 'a', 'Web'), ('k9', 'b', 'Theirs');
 		INSERT INTO task VALUES
@@ -125,6 +176,10 @@ const VIEWERS: Record<string, Viewer & { tenant: { org: string } }> = {
 	b: { id: "u9", tenant: { org: "b" }, roles: [] },
 	/** May not read the priority field on its own. */
 	n: { id: "u3", tenant: { org: "a" }, roles: [] },
+	/** Another person of tenant a, with the same access as `a`: a link `a` shares opens for them. */
+	a2: { id: "u2", tenant: { org: "a" }, roles: [] },
+	/** May not read the time field or a task's title on their own. */
+	t: { id: "u4", tenant: { org: "a" }, roles: [] },
 };
 
 const dash = deriveDashboards({
@@ -135,7 +190,8 @@ const dash = deriveDashboards({
 	access: {
 		can: (v: Viewer, _verb: string, r: Resource) =>
 			!(v.id === "u3" && r.kind === "member" && r.id === "task.priority") &&
-			!(v.id === "u3" && r.kind === "records"),
+			!(v.id === "u3" && r.kind === "records") &&
+			!(v.id === "u4" && r.kind === "member" && ["task.createdAt", "task.title"].includes(r.id)),
 	},
 	connections: {
 		main: postgresConnection({
@@ -148,7 +204,7 @@ const dash = deriveDashboards({
 
 type Body = Record<string, unknown> & {
 	error?: { code: string };
-	drill?: { execution: string; selections: (string | null)[] };
+	drill?: { execution: string; answer: string; closed?: { row: number; code: string }[] };
 	rows?: unknown[][];
 	summary?: Record<string, unknown> & { can?: Record<string, { ok: boolean }> };
 	state?: Record<string, unknown>;
@@ -163,7 +219,7 @@ type Body = Record<string, unknown> & {
 		}[];
 		columns?: { member: string }[];
 		offered?: { id: string }[];
-		selections?: (string | null)[];
+		drill?: { answer: string; closed?: { row: number; code: string }[] };
 		answer?: { rows: unknown[][] };
 		next?: string;
 	};
@@ -189,6 +245,16 @@ export async function tile(viewer: string, widgetId: string) {
 	return body;
 }
 
+/** What a click on one row of a sealed answer sends: the answer and the row's place; none for a row that does not open. */
+export const ref = (
+	d: { answer: string; closed?: { row: number }[] } | undefined,
+	at: number,
+	previous = false,
+): string | undefined =>
+	d === undefined || at < 0 || d.closed?.some((c) => c.row === at) === true
+		? undefined
+		: `${d.answer}#${previous ? "p" : ""}${String(at)}`;
+
 /** The place of the row whose first cell is `first`. */
 export const rowAt = (answer: Body, first: unknown) =>
 	(answer.rows ?? []).findIndex((r) => JSON.stringify(r[0]) === JSON.stringify(first));
@@ -201,7 +267,7 @@ export async function stateFor(
 	more: object = {},
 ) {
 	const answer = await tile(viewer, widgetId);
-	const selection = answer.drill?.selections[rowAt(answer, first)];
+	const selection = ref(answer.drill, rowAt(answer, first));
 	return {
 		origin: { kind: "dashboard", dashboardId: "default:tasks", widgetId, picks: {} },
 		execution: answer.drill?.execution ?? "",

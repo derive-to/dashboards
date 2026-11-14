@@ -1,3 +1,4 @@
+import { ref } from "./drill-fixture";
 import type { Doc, Viewer } from "@derive-to/dashboards-core";
 import { defineModel } from "@derive-to/dashboards-core";
 import { foldFunctionSql } from "@derive-to/dashboards-core/engine";
@@ -137,8 +138,9 @@ export type Body = Record<string, unknown> & {
 	compare?: { rows: unknown[][] };
 	drill?: {
 		execution: string;
-		selections: (string | null)[];
-		previous?: (string | null)[];
+		answer: string;
+		closed?: { row: number; code: string }[];
+		previous?: { answer: string; closed?: { row: number; code: string }[] };
 		reason?: string;
 	};
 	summary?: Record<string, unknown>;
@@ -164,10 +166,10 @@ async function post(path: string, body: unknown): Promise<Body> {
 export const tile = (widgetId: string) =>
 	post("/dashboards/tile", { dashboardId: "default:sales", widgetId });
 
-/** A tile's rows and their selections: its own, or its comparison's. */
+/** A tile's rows and their sealed answer: its own, or its comparison's. */
 function rowsOf(t: Awaited<ReturnType<typeof tile>>, previous: boolean) {
 	if (previous) return { rows: t.compare?.rows ?? [], sealed: t.drill?.previous };
-	return { rows: t.rows ?? [], sealed: t.drill?.selections };
+	return { rows: t.rows ?? [], sealed: t.drill };
 }
 
 /** A drill's state from a widget's row whose first cell is `first`; `previous` takes it from the comparison. */
@@ -182,7 +184,7 @@ export async function open(
 	const state = {
 		origin: { kind: "dashboard", dashboardId: "default:sales", widgetId, picks: {} },
 		execution: t.drill?.execution,
-		path: [sealed?.[at]],
+		path: [ref(sealed, at, more.previous === true)],
 		view: more.view ?? { by: "items" },
 	};
 	return post("/dashboards/drill", { state });

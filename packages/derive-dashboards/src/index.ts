@@ -12,9 +12,10 @@ import {
 	type UniqueIds,
 	type ViewerFor,
 } from "@derive-to/dashboards-core";
+import { drillModel } from "@derive-to/dashboards-core/engine";
 import { loadDocument } from "@derive-to/dashboards-core/schema";
 import { createCache } from "./cache";
-import { cursorKey } from "./cursor-seal";
+import { cursorKey, macKey } from "./cursor-seal";
 import { coreEndpoints } from "./endpoints/index";
 import { createHandler, serverCall } from "./handler";
 import { HttpError } from "./http";
@@ -118,6 +119,9 @@ export function deriveDashboards<const O extends DashOptions>(
 		options: checked,
 		cache: createCache(checked),
 		cursorKey: cursorKey(options.secret),
+		macKey: macKey(options.secret),
+		drillModel: drillModel(checked.model),
+		warned: { secret: false },
 	};
 	const library = coreEndpoints(rt);
 	checkPluginIds(options, ["cache", ...Object.keys(library)]);

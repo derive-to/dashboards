@@ -1,3 +1,4 @@
+import { ref } from "./drill-fixture";
 import type { Doc, Viewer } from "@derive-to/dashboards-core";
 import { defineModel } from "@derive-to/dashboards-core";
 import { foldFunctionSql } from "@derive-to/dashboards-core/engine";
@@ -105,7 +106,7 @@ const dash = deriveDashboards({
 
 type Body = {
 	rows: unknown[][];
-	drill: { execution: string; selections: (string | null)[] };
+	drill: { execution: string; answer: string; closed?: { row: number }[] };
 	summary: Record<string, unknown>;
 	view: {
 		items: { id: string; key?: unknown; values: Record<string, unknown> }[];
@@ -135,7 +136,7 @@ async function itemsOf(first: unknown) {
 	const state = {
 		origin: { kind: "dashboard", dashboardId: "default:orders", widgetId: "byRegion", picks: {} },
 		execution: tile.drill.execution,
-		path: [tile.drill.selections[at]],
+		path: [ref(tile.drill, at)],
 		view: { by: "items" },
 	};
 	return post("/dashboards/drill", { state });
@@ -168,6 +169,6 @@ describe("drilling an app of one tenant", () => {
 		});
 		const [item] = b.view.items;
 		expect(item?.key).toBeUndefined();
-		expect(item?.id).toMatch(/^[0-9a-f]{32}$/u);
+		expect(item?.id).toMatch(/^[\w-]{22}$/u);
 	});
 });

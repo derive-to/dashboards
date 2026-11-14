@@ -1,39 +1,55 @@
-import {
-	type Drill,
-	type DrillState,
-	drillModel,
-	keptPath,
-	type PinnedExecution,
-	type Principal,
-	type Selection,
+import type {
+	Drill,
+	DrillState,
+	PinnedExecution,
+	Principal,
+	Selection,
 } from "@derive-to/dashboards-core";
-import { type DrillScope, openExecution, openSelection } from "./drill-seal";
+import { EngineError, keptPath } from "@derive-to/dashboards-core/engine";
+import {
+	type DrillScope,
+	fingerprint,
+	isRowRef,
+	openExecution,
+	openRow,
+	openSelection,
+	pathDigest,
+	revisionOf,
+	sealSelection,
+} from "./drill-seal";
 import { tileContext } from "./endpoints/dashboards";
 import { freeExecution } from "./endpoints/query";
 import type { Execution, Runtime } from "./execute";
 import { HttpError } from "./http";
 import { tileExecution } from "./tiles";
 
-/** A drill opened: its execution, its scope, its path's selections kept, and the drill they make. */
+/**
+ * A drill opened: its execution, its scope, its path's selections kept, and the drill they
+ * make. `foreign` when another viewer drew it: nothing they saw is used (no clicked value), and
+ * `omitted` when a step this viewer may not open was left out.
+ */
 export type Opened = {
 	x: Execution;
 	scope: DrillScope;
+	pinned: PinnedExecution;
+	/** The execution as it came, sealed: what a drill of one of its parts opens under. */
+	execution: string;
 	drill: Drill;
-	/** The path, normalized: the selections that stay, sealed as they came. */
+	/** The path, normalized: one sealed selection per step that stays. */
 	path: string[];
 	selections: Selection[];
+	foreign: boolean;
+	omitted: boolean;
+	/** Member reads already asked of the host this request, so each is asked once. */
+	reads: Map<string, Promise<boolean>>;
 };
 
 type Asked = { rt: Runtime; principal: Principal | null; request: Request; state: DrillState };
 
 /** The tile or query a drill starts from, composed as its answer was. */
-async function originExecution(
-	a: Asked,
-	principal: Principal,
-): Promise<{ x: Execution; version?: number }> {
+async function originExecution(a: Asked, principal: Principal): Promise<Execution> {
 	const { origin } = a.state;
-	if (origin.kind === "query")
-		return { x: await freeExecution(a.rt, principal, a.request, origin.query) };
+	if (origin.kind === "query") return freeExecution(a.rt, principal, a.request, origin.query);
 	const document = origin.document;
 	const ctx = await tileContext(a.rt, {
 		dashboardId: origin.dashboardId,
@@ -43,14 +59,10 @@ async function originExecution(
 		principal,
 		request: a.request,
 	});
-	const tile = {
+	return tileExecution(ctx, {
 		widgetId: origin.widgetId,
 		...(origin.query === undefined ? {} : { query: origin.query }),
-	};
-	return {
-		x: tileExecution(ctx, tile),
-		...(ctx.version === undefined ? {} : { version: ctx.version }),
-	};
+	});
 }
 
 /**
@@ -58,7 +70,7 @@ async function originExecution(
  * move; for a mark of the period before, that period's range. It reads the drill's model: the
  * source's own fields and a drill's (`drillModel`).
  */
-function pinned(x: Execution, at: PinnedExecution, previous: boolean): Execution {
+function pinnedTo(x: Execution, at: PinnedExecution, previous: boolean): Execution {
 	const time = x.query.time;
 	const range = previous ? at.compare : at.range;
 	const query =
@@ -73,15 +85,68 @@ function pinned(x: Execution, at: PinnedExecution, previous: boolean): Execution
 						...(previous || time.compare === undefined ? {} : { compare: time.compare }),
 					},
 				};
-	const options = { ...x.rt.options, model: drillModel(x.rt.options.model) };
+	const options = { ...x.rt.options, model: x.rt.drillModel };
 	return { ...x, rt: { ...x.rt, options }, calendar: at.calendar, query };
 }
 
+/** Refused unless a signed-in viewer drills a source the model lets drill. */
+function checkDrillable(a: Asked, x: Execution): void {
+	if (a.rt.options.model.sources[x.query.source]?.drill === false)
+		throw new HttpError(403, "DRILL_DENIED", "The model turns drilling off for this source.");
+}
+
+const stale = () =>
+	new HttpError(
+		409,
+		"DRILL_STALE",
+		"The dashboard changed since this drill was opened: open it again from the chart.",
+	);
+
+const notThisView = () =>
+	new EngineError(
+		"SELECTION_INVALID",
+		"This link's drill is out of date: open it again from the chart.",
+	);
+
 /**
- * A drill opened for the person asking: refused on a public link; its origin composed under
- * their access; its execution and path opened (each sealed for this tenant and origin); its
- * path normalized so it never fixes a field twice. A dashboard that changed since the drill
- * was opened is DRILL_STALE.
+ * Each step of the path opened: a sealed selection, or a row of a sealed answer (a click not yet
+ * normalized). Each must be drawn under this execution, after the very steps before it.
+ */
+async function openPath(scope: DrillScope, entries: readonly string[], exec: string) {
+	const opened = await Promise.all(
+		entries.map((e) => (isRowRef(e) ? openRow(scope, e) : openSelection(scope, e))),
+	);
+	const digests = await Promise.all(
+		opened.map((_s, i) => pathDigest(opened.slice(0, i).flatMap((s) => s.steps))),
+	);
+	opened.forEach((s, i) => {
+		if (s.exec !== exec || s.parent !== digests[i]) throw notThisView();
+	});
+	return opened;
+}
+
+/**
+ * The path normalized and sealed again where it changed: each kept selection bound to the steps
+ * now before it, so the next request opens it as it stands.
+ */
+async function resealed(scope: DrillScope, kept: readonly Selection[], entries: readonly string[]) {
+	return Promise.all(
+		kept.map(async (s, i) => {
+			const parent = await pathDigest(kept.slice(0, i).flatMap((k) => k.steps));
+			const entry = entries[i];
+			if (entry !== undefined && !isRowRef(entry) && parent === s.parent) return entry;
+			return sealSelection(scope, { ...s, parent });
+		}),
+	);
+}
+
+/**
+ * A drill opened for the person asking: refused on a public link and on a source the model
+ * keeps from drilling; its origin composed under their access; its execution and path opened
+ * (each sealed for this tenant and origin, each step bound to the execution and the steps
+ * before it); its path normalized so it never fixes a field twice. A dashboard whose tile
+ * changed since the drill was drawn (another version, an edited draft) is DRILL_STALE. A link
+ * drawn by another viewer opens without anything they saw.
  */
 export async function openDrill(a: Asked): Promise<Opened> {
 	// Also here, so no path in (an agent's tool, a server call) drills while it is off.
@@ -95,25 +160,48 @@ export async function openDrill(a: Asked): Promise<Opened> {
 			"Drilling needs a signed-in viewer; a public link does not drill.",
 		);
 	const scope: DrillScope = { rt: a.rt, principal, origin: a.state.origin };
-	const [origin, at, all] = await Promise.all([
+	const [x, at, by] = await Promise.all([
 		originExecution(a, principal),
 		openExecution(scope, a.state.execution),
-		Promise.all(a.state.path.map((s) => openSelection(scope, s))),
+		fingerprint(a.rt, principal),
 	]);
-	if (at.version !== undefined && origin.version !== undefined && at.version !== origin.version)
-		throw new HttpError(
-			409,
-			"DRILL_STALE",
-			"The dashboard changed since this drill was opened: open it again from the chart.",
-		);
-	const kept = keptPath(all);
-	const selections = kept.flatMap((i) => all[i] ?? []);
-	const steps = selections.flatMap((s) => s.steps);
-	const drill: Drill = {
-		steps,
-		...(a.state.entry === undefined ? {} : { measure: a.state.entry }),
+	checkDrillable(a, x);
+	if (at.revision !== undefined && at.revision !== (await revisionOf(x.query))) throw stale();
+	const all = await openPath(scope, a.state.path, at.id);
+	const foreign = at.by !== by;
+	const mine = foreign ? all.map(({ clicked: _c, ...s }) => s) : all;
+	const indexes = keptPath(mine);
+	const kept = indexes.flatMap((i) => mine[i] ?? []);
+	const entries = indexes.flatMap((i) => a.state.path[i] ?? []);
+	return {
+		x: pinnedTo(
+			x,
+			at,
+			kept.some((s) => s.previous === true),
+		),
+		scope,
+		pinned: at,
+		execution: a.state.execution,
+		drill: {
+			steps: kept.flatMap((s) => s.steps),
+			...(a.state.entry === undefined ? {} : { measure: a.state.entry }),
+		},
+		path: await resealed(scope, kept, entries),
+		selections: kept,
+		foreign,
+		omitted: false,
+		reads: new Map(),
 	};
-	const path = kept.flatMap((i) => a.state.path[i] ?? []);
-	const previous = selections.some((s) => s.previous === true);
-	return { x: pinned(origin.x, at, previous), scope, drill, path, selections };
+}
+
+/** The drill cut back to its first `steps` selections, the rest left out: what a viewer with less access opens. */
+export async function cutTo(o: Opened, steps: number): Promise<Opened> {
+	const kept = o.selections.slice(0, steps);
+	return {
+		...o,
+		drill: { ...o.drill, steps: kept.flatMap((s) => s.steps) },
+		selections: kept,
+		path: o.path.slice(0, steps),
+		omitted: true,
+	};
 }

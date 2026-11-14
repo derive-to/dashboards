@@ -1,80 +1,145 @@
 import {
-	composeDrill,
 	type DrillAnswer,
 	type DrillBody,
-	type DrillCrumb,
+	type DrillField,
 	type DrillState,
-	type DrillStep,
-	lineSemantics,
+	type DrillView,
 	type Principal,
 	resultColumns,
-	type Selection,
 	type WireQuery,
 } from "@derive-to/dashboards-core";
-import { checkSteps, clockOf, offeredFields, readableFor } from "./drill-context";
+import {
+	composeDrill,
+	drillMeasure,
+	lineFilter,
+	lineSemantics,
+	offeredMembers,
+	pathFields,
+	stepMembers,
+} from "@derive-to/dashboards-core/engine";
+import { clockOf, mayRead, readableFor } from "./drill-access";
+import { crumbs } from "./drill-crumbs";
+import { explanationView } from "./drill-explain";
 import { drillItems } from "./drill-items";
-import { type Opened, openDrill } from "./drill-open";
-import { summarize } from "./drill-summary";
-import { chosenView, explanationView, groupedView } from "./drill-views";
-import type { Runtime } from "./execute";
+import { cutTo, type Opened, openDrill } from "./drill-open";
+import { abilities, type Summed, summarize } from "./drill-summary";
+import { chosenView, groupedView } from "./drill-views";
+import { type Runtime, wire } from "./execute";
 
 // A drill is more `where` on the tile's own query, composed by core's written rules: each
 // selection's values (sealed by the server when it drew the answer) become filters ANDed onto
 // the composed query (picks, pinned range, lock, required filters, tenancy and row rules all
 // still apply), so a drill can only narrow what the tile reads.
 
-/** A field's label as a column of the tile would read it. */
-function fieldLabel(query: WireQuery, member: string, o: Opened): string {
-	const [column] = resultColumns(o.x.rt.options.model, {
-		...query,
-		dimensions: [{ id: "d1", member }],
+/** The drill's query and its line, for the path as it stands. */
+function composed(o: Opened) {
+	const { model } = o.x.rt.options;
+	const set = composeDrill({
+		model,
+		query: o.x.query,
+		drill: o.drill,
+		readable: readableFor(o.x),
+		clock: clockOf(o.x),
 	});
-	return column?.label ?? member;
+	return { set, line: lineSemantics(model, set, o.drill) };
 }
 
-/** One step as a breadcrumb: its fields and its values. */
-function crumbOf(o: Opened, step: DrillStep): DrillCrumb {
-	const q = o.x.query;
-	if ("bucket" in step)
-		return { label: fieldLabel(q, step.bucket.member, o), value: step.bucket.from, kind: "time" };
-	if ("other" in step)
+/**
+ * The fields Breakdown offers this viewer at this step, each labelled as a column of the tile
+ * would read it: the model's preferred and small-valued fields the tile, the path and the line's
+ * own measure do not fix, the field an Other was cut on first, each one the viewer may read.
+ */
+async function offeredFields(o: Opened, set: WireQuery): Promise<DrillField[]> {
+	const { model } = o.x.rt.options;
+	const where = lineFilter(model, set, o.drill, false, false);
+	const path = { ...pathFields(o.drill.steps), where };
+	const ids = offeredMembers(model, o.x.query, path, readableFor(o.x));
+	const allowed = await Promise.all(ids.map((id) => mayRead(o, id)));
+	const kept = ids.filter((_id, i) => allowed[i] === true);
+	// Labelled together, so two fields through one join read apart ("Assignee name", "Assignee team").
+	const dimensions = kept.map((member, i) => ({ id: `d${i + 1}` as const, member }));
+	const columns = resultColumns(model, { ...o.x.query, dimensions });
+	return kept.map((id, i) => ({
+		id,
+		label: columns.find((c) => c.id === `d${i + 1}`)?.label ?? id,
+	}));
+}
+
+/**
+ * The path cut at its first step on a field this viewer may not read: a link opened with less
+ * access opens at the deepest step it can, and says part of it was left out.
+ */
+async function permitted(o: Opened): Promise<Opened> {
+	const fields = o.selections.map((s) => [
+		...new Set(s.steps.flatMap((step) => stepMembers(step))),
+	]);
+	const answers = await Promise.all(
+		fields.map(async (f) => (await Promise.all(f.map((m) => mayRead(o, m)))).every(Boolean)),
+	);
+	const first = answers.indexOf(false);
+	return first < 0 ? o : cutTo(o, first);
+}
+
+/** Whether the summary must be read for this request: asked for, or needed to pick or explain the view. */
+const needsSummary = (body: DrillBody) =>
+	body.summary !== false ||
+	(body.state.view.by === "breakdown" && body.state.view.member === undefined) ||
+	body.state.view.by === "explanation";
+
+type Ready = {
+	o: Opened;
+	set: WireQuery;
+	line: ReturnType<typeof lineSemantics>;
+	offered: DrillField[];
+	summed?: Summed;
+};
+
+/**
+ * The drill with its summary: for a link drawn by another viewer, cut back while its last step
+ * holds no row this viewer can see, so nothing about rows they cannot see is shown, not even
+ * that there are some.
+ */
+async function ready(start: Opened, body: DrillBody): Promise<Ready> {
+	let o = start;
+	for (;;) {
+		const { set, line } = composed(o);
+		const offered = await offeredFields(o, set);
+		const summed = needsSummary(body) ? await summarize(o, set, line, offered) : undefined;
+		const empty = summed?.summary.itemCount === 0 || summed?.summary.itemCount === null;
+		if (!(o.foreign && empty && o.selections.length > 0))
+			return { o, set, line, offered, ...(summed === undefined ? {} : { summed }) };
+		o = await cutTo(o, o.selections.length - 1);
+	}
+}
+
+/** The view as the drill shows it, and what it shows. */
+async function shownView(r: Ready, view: DrillView & { first?: true }, page: DrillBody["page"]) {
+	const { o, set, line } = r;
+	if (view.by === "items") {
+		const entry = drillMeasure(set, o.drill) ?? "m1";
+		const column =
+			r.summed?.summary.column ??
+			resultColumns(o.x.rt.options.model, o.x.query).find((c) => c.id === entry);
+		const shown = await drillItems(
+			o,
+			{ set, line, column, only: view.numerator === true },
+			page ?? {},
+		);
 		return {
-			label: step.other.members.map((m) => fieldLabel(q, m, o)).join(" · "),
-			value: null,
-			kind: "other",
+			shown,
+			view:
+				view.numerator === true
+					? { by: "items" as const, numerator: true as const }
+					: { by: "items" as const },
 		};
-	const [only] = step.group;
-	const value =
-		step.group.length === 1 && only !== undefined
-			? only.value
-			: step.group.map((g) => String(g.value)).join(" · ");
-	return {
-		label: step.group.map((g) => fieldLabel(q, g.member, o)).join(" · "),
-		value,
-		kind: "group",
-	};
+	}
+	if (view.by === "explanation") {
+		const summed = r.summed ?? (await summarize(o, set, line, r.offered));
+		return { shown: await explanationView(o, summed, drillMeasure(set, o.drill) ?? "m1"), view };
+	}
+	const grouped = await groupedView(o, { set, line, view, offered: r.offered });
+	return { shown: { ...grouped.shown, answer: wire(grouped.shown.answer) }, view: grouped.view };
 }
-
-/** A crumb's value as text: a plain value as itself, an exact number by its digits. */
-const cellText = (cell: DrillCrumb["value"]): string =>
-	typeof cell === "object" && cell !== null ? cell.v : String(cell ?? "");
-
-/** One selection as a breadcrumb: its one step, its steps joined, or a total. */
-function selectionCrumb(o: Opened, selection: Selection): DrillCrumb {
-	const parts = selection.steps.map((step) => crumbOf(o, step));
-	const [only] = parts;
-	if (only === undefined) return { label: "", value: null, kind: "total" };
-	if (parts.length === 1) return only;
-	return {
-		label: parts.map((p) => p.label).join(" · "),
-		value: parts.map((p) => cellText(p.value)).join(" · "),
-		kind: "group",
-	};
-}
-
-/** The path as breadcrumbs, one per selection, in order. */
-const crumbs = (o: Opened, selections: readonly Selection[]): DrillCrumb[] =>
-	selections.map((s) => selectionCrumb(o, s));
 
 /**
  * The rows behind a mark: the drill opened for the person asking (every check runs again), its
@@ -86,37 +151,26 @@ export async function runDrill(
 	request: Request,
 	body: DrillBody,
 ): Promise<DrillAnswer> {
-	const o = await openDrill({ rt, principal, request, state: body.state });
-	// The drill's model: the host's, with a drill's own fields (`dd_...`).
-	const { model } = o.x.rt.options;
-	const set = composeDrill({
-		model,
-		query: o.x.query,
-		drill: o.drill,
-		readable: readableFor(o.x),
-		clock: clockOf(o.x),
-	});
-	await checkSteps(o.x, o.drill);
-	const line = lineSemantics(model, set, o.drill);
-	const offered = await offeredFields(o.x, o.drill);
-	const summary = await summarize(o, set, line, offered);
-	const view = chosenView(body.state.view, summary, offered);
-	const views = body.state.views?.slice(0, Math.max(0, o.path.length - 1));
+	const r = await ready(
+		await permitted(await openDrill({ rt, principal, request, state: body.state })),
+		body,
+	);
+	const can = r.summed?.summary.can ?? (await abilities(r.o, r.line, r.offered));
+	const choice = r.summed?.summary ?? { can, offered: r.offered };
+	const { shown, view } = await shownView(r, chosenView(body.state.view, choice), body.page);
+	const { first: _first, ...plain } = view as DrillView & { first?: true };
+	const views = body.state.views?.slice(0, Math.max(0, r.o.path.length - 1));
+	const { views: _v, ...rest } = body.state;
 	const state: DrillState = {
-		...body.state,
-		path: o.path,
-		view,
-		...(views === undefined ? {} : { views }),
+		...rest,
+		path: r.o.path,
+		view: plain,
+		...(views === undefined || views.length === 0 ? {} : { views }),
 	};
-	const shown =
-		view.by === "items"
-			? await drillItems(
-					o,
-					{ set, line, column: summary.column, only: view.numerator === true },
-					body.page ?? {},
-				)
-			: view.by === "explanation"
-				? await explanationView(o, set, o.drill)
-				: await groupedView(o, set, view, offered);
-	return { summary, path: crumbs(o, o.selections), state, view: shown };
+	return {
+		...(r.summed === undefined ? {} : { summary: r.summed.summary }),
+		path: crumbs(r.o),
+		state,
+		view: shown,
+	};
 }

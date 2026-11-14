@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { drill, post, rowAt, stateFor, tile } from "./drill-fixture";
+import { drill, post, ref, rowAt, stateFor, tile } from "./drill-fixture";
 
 /**
  * A click sends back a selection the server sealed from the answer it drew; the drill reads the
@@ -11,10 +11,13 @@ const keys = (body: Awaited<ReturnType<typeof drill>>["body"]) =>
 	body.view?.items?.map((i) => i.key?.["id"]);
 
 describe("a tile's answer", () => {
-	it("carries its execution and a sealed selection per row, never a value in the clear", async () => {
+	it("carries its execution and the answer sealed once, never a value in the clear", async () => {
 		const answer = await tile("a", "byStatus");
-		expect(answer.drill?.selections.length).toBe(answer.rows?.length);
-		expect(answer.drill?.selections.join("")).not.toMatch(/open|done|status/u);
+		expect(answer.drill?.answer).toMatch(/^[\w-]+\.[\w-]+$/u);
+		expect(answer.drill?.closed).toBeUndefined();
+		expect(`${answer.drill?.answer ?? ""}${answer.drill?.execution ?? ""}`).not.toMatch(
+			/open|done|status/u,
+		);
 	});
 });
 
@@ -27,7 +30,8 @@ describe("a drill into a bar", () => {
 			value: { t: "int", v: "2" },
 			itemCount: { t: "int", v: "2" },
 			semantics: "rows",
-			share: { value: 0.5, of: "parent" },
+			// Of the chart's own total, read from the answer it drew: no statement reads it again.
+			share: { value: 0.5, of: "tile" },
 		});
 		expect(keys(body)).toEqual(["t2", "t1"]);
 		// The server's itemLinks: a browser opens each item with no copy of the templates.
@@ -35,14 +39,17 @@ describe("a drill into a bar", () => {
 		expect(body.path).toEqual([{ label: "Status", value: "open", kind: "group" }]);
 	});
 
-	it("lists safe default columns, less the field the path fixes", async () => {
+	it("lists safe default columns, and names the field the path fixes so a list leaves it out", async () => {
 		const { body } = await drill("a", await stateFor("a", "byStatus", "open"));
 		expect(body.view?.columns?.map((c) => c.member)).toEqual([
+			"task.status",
 			"task.priority",
 			"task.title",
 			"task.createdAt",
 		]);
+		expect(body.view?.["fixed"]).toEqual(["task.status"]);
 		expect(body.view?.items?.[0]?.values).toEqual({
+			"task.status": "open",
 			"task.priority": "low",
 			"task.title": "Ship export",
 			"task.createdAt": "2026-11-02T10:00:00.000000Z",
@@ -53,13 +60,10 @@ describe("a drill into a bar", () => {
 		const view = { by: "breakdown", member: "task.team.name" };
 		const state = await stateFor("a", "byStatus", "open", { view });
 		const { body } = await drill("a", state);
-		expect(body.view?.offered?.map((f) => f.id)).toEqual([
-			"task.team.name",
-			"task.priority",
-			"task.title",
-		]);
+		// Free text (a title) is not offered unless the model prefers it.
+		expect(body.view?.offered?.map((f) => f.id)).toEqual(["task.team.name", "task.priority"]);
 		expect(body.view?.answer?.rows).toEqual([["Core", { t: "int", v: "2" }]]);
-		const path = [...state.path, body.view?.selections?.[0]];
+		const path = [...(body.state?.["path"] as string[]), ref(body.view?.drill, 0)];
 		expect(keys((await drill("a", { ...state, path, view: { by: "items" } })).body)).toEqual([
 			"t2",
 			"t1",
@@ -96,7 +100,7 @@ describe("a drill into a bar", () => {
 		const state = {
 			origin: { kind: "query", query },
 			execution: answer.drill?.execution,
-			path: [answer.drill?.selections[at]],
+			path: [ref(answer.drill, at)],
 			view: { by: "items" },
 		};
 		expect(keys((await post("/query/drill", "a", { state })).body)).toEqual(["t2", "t1"]);

@@ -8,7 +8,7 @@ import {
 import { authorizeFree } from "../authorize";
 import { bodies, parseWith } from "../body";
 import { issueDrill } from "../drill-seal";
-import { type Execution, execute, executeRecords, type Runtime } from "../execute";
+import { type Execution, execute, executeRecords, type Runtime, wire } from "../execute";
 import { calendarOf, nowOf, userOf } from "../request";
 import { concurrencyOf, streamLines } from "../tiles";
 
@@ -47,8 +47,9 @@ async function runFree(
 	const drill = await issueDrill(
 		{ rt, principal: x.principal, origin: { kind: "query", query } },
 		answer,
+		{ query },
 	);
-	return drill === undefined ? answer : { ...answer, drill };
+	return drill === undefined ? wire(answer) : { ...wire(answer), drill };
 }
 
 /** Free queries: the widget builder's preview, an agent's question. A different grant from viewing a dashboard. */
@@ -68,7 +69,7 @@ export function queryEndpoints(rt: Runtime) {
 			handler: ({ body, principal, request }) =>
 				streamLines(
 					body.queries.map(
-						(q) => async () => execute(await freeExecution(rt, principal, request, q)),
+						(q) => async () => wire(await execute(await freeExecution(rt, principal, request, q))),
 					),
 					concurrencyOf(rt),
 				),

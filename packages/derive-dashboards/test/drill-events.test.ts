@@ -1,3 +1,4 @@
+import { ref } from "./drill-fixture";
 import type { Doc, Viewer } from "@derive-to/dashboards-core";
 import { defineModel } from "@derive-to/dashboards-core";
 import { foldFunctionSql } from "@derive-to/dashboards-core/engine";
@@ -104,7 +105,7 @@ const dash = deriveDashboards({
 type Item = { id: string; values: Record<string, unknown> };
 type Body = {
 	rows: unknown[][];
-	drill: { execution: string; selections: (string | null)[] };
+	drill: { execution: string; answer: string; closed?: { row: number }[] };
 	summary: Record<string, unknown>;
 	view: { items: Item[]; value?: string; sort: string };
 };
@@ -126,7 +127,7 @@ async function searchItems(widgetId: string) {
 	const state = {
 		origin: { kind: "dashboard", dashboardId: "default:usage", widgetId, picks: {} },
 		execution: tile.drill.execution,
-		path: [tile.drill.selections[at]],
+		path: [ref(tile.drill, at)],
 		view: { by: "items" },
 	};
 	return post("/dashboards/drill", { state });

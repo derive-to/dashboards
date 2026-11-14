@@ -1,0 +1,115 @@
+import { type DimensionDef, queryClosure, type WireQuery } from "@derive-to/dashboards-core";
+import {
+	type DrillClock,
+	drillOwner,
+	type Readable,
+	stepMembers,
+} from "@derive-to/dashboards-core/engine";
+import type { Opened } from "./drill-open";
+import { type Answered, DEFAULT_QUANTUM, type Execution, execute } from "./execute";
+import { HttpError } from "./http";
+
+// Who may read what in a drill (Rules, section 4). A drill reads more than its tile showed: a
+// field to break down by, a time field to draw over, the columns of its items. Every member a
+// drill's query reads that its tile did not already show needs `view` on that member, as a free
+// query's members do; a drill of a free query checks every member it reads. A drill's own
+// fields (`dd_...`) are checked as the host's member they stand for (`drillOwner`).
+
+/** Which fields this viewer may see in a drill: never a sensitive one (Rules, section 6). */
+export const readableFor =
+	(_x: Execution): Readable =>
+	(_member: string, def: DimensionDef) =>
+		def.sensitive !== true;
+
+/** The clock the engine resolves ranges by, so a drill's window matches the tile's. */
+export const clockOf = (x: Execution): DrillClock => ({
+	now: x.now,
+	calendar: x.calendar,
+	quantumSeconds: x.rt.options.cache?.quantum ?? DEFAULT_QUANTUM,
+});
+
+/** The same execution, running another query. */
+export const running = (x: Execution, query: WireQuery): Execution => ({ ...x, query });
+
+/** The members a tile showed, which its drill reads freely: its groups, its time when it draws by it, its measures. */
+function disclosed(o: Opened): Set<string> {
+	if (o.scope.origin.kind === "query") return new Set();
+	const q = o.x.query;
+	return new Set([
+		...(q.dimensions ?? []).map((d) => d.member),
+		...(q.time?.grain === undefined ? [] : [q.time.dimension]),
+		...q.measures.map((m) => m.measure),
+	]);
+}
+
+/** Whether the viewer may read a member on its own: `view` on it, asked once per request. */
+export function mayRead(o: Opened, member: string): Promise<boolean> {
+	if (disclosed(o).has(member)) return Promise.resolve(true);
+	const asked = o.reads.get(member);
+	if (asked !== undefined) return asked;
+	const { principal } = o.scope;
+	const answer =
+		principal.channel !== "user"
+			? Promise.resolve(false)
+			: Promise.resolve(
+					o.x.rt.options.access.can(principal.viewer, "view", { kind: "member", id: member }),
+				);
+	o.reads.set(member, answer);
+	return answer;
+}
+
+/** The host's members a query reads, as the host names them. */
+function membersOf(o: Opened, query: WireQuery): Set<string> {
+	const closure = queryClosure(o.x.rt.options.model, query);
+	return new Set(closure.members.flatMap((m) => drillOwner(m) ?? []));
+}
+
+/**
+ * The members a drill's query reads that its tile's own query did not, with the members the
+ * drill uses on purpose (its steps, the field it breaks down or draws by, the columns it lists)
+ * even when the tile filtered on them: a filter is not a field the tile showed.
+ */
+function addedMembers(o: Opened, query: WireQuery, used: readonly string[]): string[] {
+	const tile = membersOf(o, o.x.query);
+	const steps = o.drill.steps.flatMap((s) => stepMembers(s));
+	const read = [...membersOf(o, query)].filter((m) => !tile.has(m));
+	return [...new Set([...read, ...steps, ...used])];
+}
+
+/** The first member a drill's query adds that this viewer may not read, if any. */
+export async function refusedMember(
+	o: Opened,
+	query: WireQuery,
+	used: readonly string[] = [],
+): Promise<string | undefined> {
+	const members = addedMembers(o, query, used);
+	const answers = await Promise.all(members.map((m) => mayRead(o, m)));
+	return members.find((_m, i) => answers[i] !== true);
+}
+
+/** Refused unless the viewer may read every member the drill adds to what the tile showed. */
+export async function authorize(
+	o: Opened,
+	query: WireQuery,
+	used: readonly string[] = [],
+): Promise<void> {
+	const refused = await refusedMember(o, query, used);
+	if (refused !== undefined)
+		throw new HttpError(403, "FORBIDDEN", `You cannot read the member "${refused}".`);
+}
+
+/** A drill's query, authorized for this viewer and run under the drill's execution. */
+export async function drillRead(
+	o: Opened,
+	query: WireQuery,
+	used: readonly string[] = [],
+): Promise<Answered> {
+	await authorize(o, query, used);
+	return execute(running(o.x, query));
+}
+
+/** The columns of a records read this viewer may see: each a member the tile showed or one they may read. */
+export async function readableColumns(o: Opened, source: string, names: readonly string[]) {
+	const answers = await Promise.all(names.map((n) => mayRead(o, `${source}.${n}`)));
+	return names.filter((_n, i) => answers[i] === true);
+}

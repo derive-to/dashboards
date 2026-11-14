@@ -75,7 +75,9 @@ describe("fields with many values", () => {
 
 	it("seals the first rows of a large answer and says why the rest do not open", async () => {
 		const t = await tile("paths");
-		expect(t.drill?.reason).toMatch(/first 1000 rows/u);
-		expect(t.drill?.selections.filter((s) => s !== null)).toHaveLength(1000);
+		expect(t.drill?.reason).toMatch(/Only the first rows/u);
+		// The answer is sealed once, compact: far smaller than a selection sealed per row.
+		expect(t.rows?.length ?? 0).toBeGreaterThan(1000);
+		expect(t.drill?.answer.length ?? 0).toBeLessThan(1000 * 80);
 	});
 });

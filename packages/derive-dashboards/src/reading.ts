@@ -28,6 +28,12 @@ function connectionOf(at: ReadAt): QueryConnection | CustomSource {
 	return handle;
 }
 
+/** Whether a source's connection serves the rows behind an answer: a database does, a host's data layer when it gives `records`. */
+export function servesRecords(at: Omit<ReadAt, "maxRows">): boolean {
+	const handle = connectionOf({ ...at, maxRows: 0 });
+	return !isCustomSource(handle) || handle.records !== undefined;
+}
+
 export type Reading<T> = {
 	value: T;
 	consistency: "snapshot" | "statement";

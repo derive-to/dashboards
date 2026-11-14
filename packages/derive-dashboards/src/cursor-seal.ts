@@ -1,9 +1,4 @@
-import {
-	canonical,
-	type Principal,
-	principalTenant,
-	type WireQuery,
-} from "@derive-to/dashboards-core";
+import { canonical, type Principal, principalTenant } from "@derive-to/dashboards-core";
 import { EngineError } from "@derive-to/dashboards-core/engine";
 
 /** The AES key WebCrypto gives, under any runtime's types. */
@@ -15,16 +10,26 @@ type SealKey = Awaited<ReturnType<typeof crypto.subtle.importKey>>;
 // its purpose, the viewer's tenant and the query or origin. A client can neither read one nor
 // forge one, nor use one made for one thing as another; one that does not open is refused.
 
+/** 32 bytes from the secret for one use, or random ones for this process when there is none. */
+async function keyBytes(secret: string | undefined, use: string): Promise<Uint8Array<ArrayBuffer>> {
+	if (secret === undefined) return crypto.getRandomValues(new Uint8Array(32));
+	const text = use === "" ? secret : `${use}\u0000${secret}`;
+	return new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+}
+
 /** The key that seals: from `options.secret`, or one made for this process. */
 export async function cursorKey(secret: string | undefined): Promise<SealKey> {
-	const raw =
-		secret === undefined
-			? crypto.getRandomValues(new Uint8Array(32))
-			: new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret)));
+	const raw = await keyBytes(secret, "");
 	return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
 }
 
-const base64url = (bytes: Uint8Array) =>
+/** The key that signs (HMAC-SHA-256): from `options.secret` for its own use, or one for this process. */
+export async function macKey(secret: string | undefined): Promise<SealKey> {
+	const raw = await keyBytes(secret, "derive-dashboards mac");
+	return crypto.subtle.importKey("raw", raw, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+}
+
+export const base64url = (bytes: Uint8Array) =>
 	btoa(Array.from(bytes, (b) => String.fromCodePoint(b)).join(""))
 		.replaceAll("+", "-")
 		.replaceAll("/", "_")
@@ -36,9 +41,15 @@ const fromBase64url = (text: string) =>
 		(c) => c.codePointAt(0) ?? 0,
 	);
 
+/** A text's HMAC under the key, as 22 URL-safe characters (128 bits): stable, and not reversible without the key. */
+export async function mac(key: SealKey, text: string): Promise<string> {
+	const signed = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(text));
+	return base64url(new Uint8Array(signed).slice(0, 16));
+}
+
 /** What a sealed text is bound to: its purpose, the viewer's tenant, and what it was made for. */
 export type Binding = {
-	purpose: "cursor" | "selection" | "execution";
+	purpose: "cursor" | "selection" | "execution" | "answer";
 	principal: Principal;
 	on: unknown;
 };
@@ -78,17 +89,18 @@ export async function unseal(
 	}
 }
 
-type At = { principal: Principal; query: WireQuery };
+/** What a cursor is bound to: the viewer's tenant, and what decides which rows come next. */
+type At = { principal: Principal; on: unknown };
 
 export function sealCursor(key: SealKey, cursor: string, at: At): Promise<string> {
-	return seal(key, cursor, { purpose: "cursor", principal: at.principal, on: at.query });
+	return seal(key, cursor, { purpose: "cursor", principal: at.principal, on: at.on });
 }
 
 export async function openCursor(key: SealKey, sealed: string, at: At): Promise<string> {
 	const opened = await unseal(key, sealed, {
 		purpose: "cursor",
 		principal: at.principal,
-		on: at.query,
+		on: at.on,
 	});
 	if (opened !== undefined) return opened;
 	throw new EngineError(

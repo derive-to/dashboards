@@ -10,7 +10,7 @@ import {
 } from "@derive-to/dashboards-core";
 import { EngineError } from "@derive-to/dashboards-core/engine";
 import { issueDrill } from "./drill-seal";
-import { type Execution, execute, type Runtime } from "./execute";
+import { type Execution, execute, type Runtime, wire } from "./execute";
 import { HttpError } from "./http";
 import { calendarOf } from "./request";
 
@@ -74,13 +74,17 @@ function originOf(
  * with what a click on each of its rows drills into.
  */
 export async function runTile(ctx: Ctx, tile: TileRequest): Promise<TileAnswer> {
-	const answer = await execute(tileExecution(ctx, tile));
+	const x = tileExecution(ctx, tile);
+	const answer = await execute(x);
 	const { document } = ctx;
-	if (document === "merged") return { widgetId: tile.widgetId, ...answer };
+	if (document === "merged") return { widgetId: tile.widgetId, ...wire(answer) };
 	const scope = { rt: ctx.rt, principal: ctx.principal, origin: originOf(ctx, tile, document) };
 	const version = document !== undefined && "version" in document ? document.version : ctx.version;
-	const drill = await issueDrill(scope, answer, version);
-	return { widgetId: tile.widgetId, ...answer, ...(drill === undefined ? {} : { drill }) };
+	const drill = await issueDrill(scope, answer, {
+		query: x.query,
+		...(version === undefined ? {} : { version }),
+	});
+	return { widgetId: tile.widgetId, ...wire(answer), ...(drill === undefined ? {} : { drill }) };
 }
 
 /** An error a client can act on, as a line; anything else ends the stream. */

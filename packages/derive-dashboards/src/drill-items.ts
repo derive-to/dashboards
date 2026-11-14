@@ -1,55 +1,60 @@
 import {
 	type Cell,
-	canonical,
-	countQuery,
+	type DrillItem,
 	type DrillItemsView,
-	distinctQuery,
-	flagCell,
-	isMark,
-	itemLink,
-	itemsShape,
-	type LineSemantics,
-	type Primitive,
-	population,
+	type ItemColumn,
+	type Model,
 	type RecordColumn,
 	type ResultColumn,
-	recordColumns,
-	storedCell,
+	resolveDimension,
 	type WireQuery,
 } from "@derive-to/dashboards-core";
-import { sha256 } from "./cache";
-import { running } from "./drill-context";
+import {
+	countQuery,
+	flagCell,
+	itemsShape,
+	type LineSemantics,
+	population,
+	storedCell,
+} from "@derive-to/dashboards-core/engine";
+import { drillRead, readableColumns, running } from "./drill-access";
+import { distinctItems } from "./drill-distinct";
+import { itemId, keyHidden, linked } from "./drill-item-id";
 import type { Opened } from "./drill-open";
+import { fingerprint } from "./drill-seal";
 import { lineValue } from "./drill-summary";
-import { type Execution, execute, type Page, readPage } from "./execute";
+import { type Execution, type Page, readPage } from "./execute";
 
 const ITEMS_LIMIT = 50;
-
-/** An item's stable id: its key's value (its values, for a key of more than one column), or, when the model hides keys, a digest of it. */
-async function itemId(source: string, key: readonly Primitive[], hide: boolean): Promise<string> {
-	if (hide) return (await sha256(canonical({ source, key }))).slice(0, 32);
-	return key.length === 1 ? String(key[0]) : JSON.stringify(key);
-}
 
 /** How the line's own fields read: the value as the measure reads, the numerator flag by its name. */
 type Reading = { line: LineSemantics; column: ResultColumn | undefined };
 
-/** A column as a list shows it: the line's value labelled and typed as the line, the flag as its numerator. */
-function columnOf(c: RecordColumn, r: Reading): RecordColumn {
-	if (c.member === r.line.value && r.line.stored !== undefined && r.column !== undefined)
-		return { member: c.member, label: r.column.label, type: r.column.type };
+/** A column as Items show it: the line's value labelled, typed and formatted as the line, the flag as its numerator, a number with its model format. */
+function columnOf(model: Model, source: string, c: RecordColumn, r: Reading): ItemColumn {
+	if (c.member === r.line.value && r.line.stored !== undefined && r.column !== undefined) {
+		const unit = r.column.unit;
+		return {
+			member: c.member,
+			label: r.column.label,
+			type: r.column.type,
+			...(unit === undefined ? {} : { unit }),
+		};
+	}
 	if (c.member === r.line.numerator?.flag)
 		return { member: c.member, label: r.line.numerator.label, type: "boolean" };
-	return c;
+	const format = resolveDimension(model, source, c.member)?.dimension.format;
+	return format === undefined ? c : { ...c, format };
 }
 
-/** A page of records as items: each with its source, id, key (unless hidden) and values. */
-async function itemsOf(x: Execution, page: Page, r: Reading) {
-	const read = await readPage(x, page);
+/** A page of records as items: each with its source, id, key (unless hidden), values and link. */
+async function itemsOf(o: Opened, x: Execution, page: Page, r: Reading) {
+	const by = await fingerprint(o.x.rt, o.scope.principal);
+	const read = await readPage(x, { ...page, by });
 	const { source } = x.query;
-	const def = x.rt.options.model.sources[source];
-	const hide = def?.records?.key === "hide";
-	const names = def?.key ?? [];
+	const { model } = x.rt.options;
+	const hide = keyHidden(model, source);
+	const names = model.sources[source]?.key ?? [];
 	const keys = read.keys ?? [];
 	const stored = r.line.stored;
 	const cell = (member: string, v: Cell) => {
@@ -59,52 +64,37 @@ async function itemsOf(x: Execution, page: Page, r: Reading) {
 	const items = await Promise.all(
 		read.rows.map(async (row, n) => {
 			const key = keys[n] ?? [];
-			const item = {
+			const item: DrillItem = {
 				source,
-				id: await itemId(source, key, hide),
+				id: await itemId(o, source, key, hide),
 				...(hide ? {} : { key: Object.fromEntries(names.map((k, i) => [k, key[i] ?? null])) }),
 				values: Object.fromEntries(
 					read.columns.map((c, i) => [c.member, cell(c.member, row[i] ?? null)]),
 				),
 			};
-			// The server's `itemLinks` answer where it opens, so a browser needs no copy of them.
-			const link = itemLink(x.rt.options.itemLinks, item);
-			return link === undefined ? item : { ...item, link };
+			return linked(o, item);
 		}),
 	);
-	const columns = read.columns.map((c) => columnOf(c, r));
+	const columns = read.columns.map((c) => columnOf(model, source, c, r));
 	return { source, columns, items, ...(read.next === undefined ? {} : { next: read.next }) };
 }
 
-/** A distinct count's items: its distinct values, one each with its row count. */
-async function distinctItems(o: Opened, rows: WireQuery, field: string): Promise<DrillItemsView> {
-	const { model } = o.x.rt.options;
-	const source = rows.source;
-	const answer = await execute(running(o.x, distinctQuery(rows, field)));
-	const [column] = recordColumns(model, source, [field]);
-	const columns: RecordColumn[] = [
-		...(column === undefined ? [] : [column]),
-		{ member: "count", label: "Rows", type: "int" },
-	];
-	const items = answer.rows.flatMap((row) => {
-		const [value = null, count = null] = row;
-		if (isMark(value) || isMark(count)) return [];
-		return [{ source, id: JSON.stringify(value), values: { [field]: value, count } }];
-	});
-	return { by: "items", source, columns, items, value: field, sort: "count" };
-}
+/** Why a ratio's rows carry no mark: its numerator's condition is not one a row can be tested by. */
+const UNMARKED =
+	"Rows are not marked: the numerator's condition reads a joined field or a viewer value. The Only filter still lists its rows.";
 
 /** A ratio's numerator: its label and flag, how many rows it counts, and whether the list shows only those. */
 async function numeratorOf(o: Opened, set: WireQuery, line: LineSemantics, only: boolean) {
 	const numerator = line.numerator;
 	if (numerator === undefined) return {};
 	const { model } = o.x.rt.options;
-	const counted = await execute(running(o.x, countQuery(population(model, set, o.drill, true))));
+	const counted = await drillRead(o, countQuery(population(model, set, o.drill, true)));
 	return {
 		numerator: {
 			...numerator,
 			count: lineValue(counted, "m1"),
 			...(only ? { only: true as const } : {}),
+			...(numerator.flag === undefined ? { unmarked: UNMARKED } : {}),
 		},
 	};
 }
@@ -113,7 +103,8 @@ async function numeratorOf(o: Opened, set: WireQuery, line: LineSemantics, only:
  * A page of a drill's Items, as its line's kind reads them (Rules, section 2): the rows of its
  * population (a count's own rows, a sum's with the summed field, an average's or percentile's
  * rows with a value sorted by it, a ratio's denominator rows, each marked when its numerator
- * counts it, or only those), or a distinct count's values.
+ * counts it, or only those), or a distinct count's values. Only columns the viewer may read
+ * are listed.
  */
 export async function drillItems(
 	o: Opened,
@@ -124,20 +115,26 @@ export async function drillItems(
 	const { set, line } = ask;
 	const rows = population(model, set, o.drill, ask.only && line.numerator !== undefined);
 	if (line.semantics === "distinct" && line.value !== undefined)
-		return distinctItems(o, rows, line.value);
-	const { title, badge, ...readShape } = itemsShape(model, set, o.drill, line);
+		return distinctItems(o, rows, line.value, page);
+	const { title, badge, sorted, fixed, ...shape } = itemsShape(model, set, o.drill, line);
+	const columns = await readableColumns(o, set.source, shape.columns);
 	const after = page.after === undefined ? {} : { after: page.after };
-	const page1 = { limit: page.limit ?? ITEMS_LIMIT, shape: readShape, ...after };
-	const [read, numerator] = await Promise.all([
-		itemsOf(running(o.x, rows), page1, { line, column: ask.column }),
-		numeratorOf(o, set, line, ask.only),
+	const read = { limit: page.limit ?? ITEMS_LIMIT, shape: { ...shape, columns }, ...after };
+	const [listed, numerator] = await Promise.all([
+		itemsOf(o, running(o.x, rows), read, { line, column: ask.column }),
+		page.after === undefined ? numeratorOf(o, set, line, ask.only) : Promise.resolve({}),
 	]);
+	const shown = (member: string | undefined) =>
+		member !== undefined && listed.columns.some((c) => c.member === member);
 	return {
 		by: "items",
-		...read,
-		...(title === undefined ? {} : { title }),
-		...(badge === undefined ? {} : { badge }),
+		...listed,
+		...(shown(title) ? { title } : {}),
+		...(badge !== undefined && shown(badge.member) ? { badge } : {}),
 		...(line.value === undefined ? {} : { value: line.value }),
+		...(sorted === undefined ? {} : { sorted }),
+		...(fixed.length === 0 ? {} : { fixed }),
+		...(line.percentile === undefined ? {} : { percentile: line.percentile }),
 		...numerator,
 		sort: line.ranked === true ? "value" : "records",
 	};
