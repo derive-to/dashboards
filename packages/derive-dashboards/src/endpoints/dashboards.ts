@@ -1,7 +1,8 @@
 import { createDashEndpoint, documentLock, type ValuesResponse } from "@derive-to/dashboards-core";
 import { bodies, parseWith } from "../body";
-import { executeRecords, type Runtime } from "../execute";
+import type { Runtime } from "../execute";
 import { HttpError } from "../http";
+import { executeRecords } from "../records-read";
 import { nowOf, userOf } from "../request";
 import { docFor, type TileCtx } from "../tile-doc";
 import { type Ctx, runTile, streamTiles, tileExecution } from "../tiles";

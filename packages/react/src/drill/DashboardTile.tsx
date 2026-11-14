@@ -5,14 +5,19 @@ import { Tile } from "../Tile";
 import { useDashboard } from "../useDashboard";
 import { useTiles } from "../useTiles";
 import type { DashboardDrillProps } from "./board";
-import { DrillPanel } from "./DrillPanel";
 import { type DrillHost, DrillHostContext } from "./host";
+import { DrillPanel } from "./lazy";
+import type { DrillChange } from "./state";
 
 export type DashboardTileProps = DashboardDrillProps & {
 	dashboardId: string;
 	widgetId: string;
 	/** The dashboard's filters, set by the host (a record page's own id, say). */
 	picks?: Picks;
+	/** The drill open under the tile, when the host keeps it (in its URL, say); its own otherwise. */
+	state?: DrillState | undefined;
+	/** The drill changed: with `state`, the host keeps the next one. */
+	onStateChange?: DrillChange;
 };
 
 const NO_EVENTS = {};
@@ -70,8 +75,16 @@ export function DashboardTile(props: DashboardTileProps) {
 		source: { version: loaded.version },
 		onStale: loaded.refresh,
 	});
-	const [drill, setDrill] = useState<DrillState>();
-	const host = useTileHost(props, picks, setDrill);
+	const [own, setOwn] = useState<DrillState>();
+	const controlled = "state" in props;
+	const drill = controlled ? props.state : own;
+	const change: DrillChange = (next, history) => {
+		if (!controlled) setOwn(next);
+		props.onStateChange?.(next, history);
+	};
+	const host = useTileHost(props, picks, (state) => {
+		change(state, "push");
+	});
 	if (widget === undefined)
 		return (
 			<div className="dd-tile-state" aria-busy={loaded.error ? undefined : true}>
@@ -87,14 +100,7 @@ export function DashboardTile(props: DashboardTileProps) {
 					result={tiles.results.get(widgetId)}
 					loading={tiles.pending.has(widgetId)}
 				/>
-				<DrillPanel
-					{...props}
-					state={drill}
-					title={widget.title}
-					onStateChange={(next) => {
-						setDrill(next);
-					}}
-				/>
+				<DrillPanel {...props} state={drill} title={widget.title} onStateChange={change} />
 			</div>
 		</DrillHostContext.Provider>
 	);

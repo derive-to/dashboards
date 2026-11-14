@@ -10,9 +10,7 @@ import {
 	type Model,
 	markedRows,
 	type Principal,
-	type RecordsResponse,
 	type Result,
-	recordColumns,
 	resultColumns,
 	type ScopeCoverage,
 	type WireFilter,
@@ -22,13 +20,11 @@ import {
 	EngineError,
 	type EngineInput,
 	type Reader,
-	type RecordShape,
 	readQuery,
-	readRecords,
 } from "@derive-to/dashboards-core/engine";
 import { checkSensitive } from "./authorize";
 import { type Cache, manifest, sha256 } from "./cache";
-import { type cursorKey, type macKey, openCursor, sealCursor } from "./cursor-seal";
+import type { cursorKey, macKey } from "./cursor-seal";
 import { adapterFor } from "./dashboards";
 import { withReader } from "./reading";
 import { logQuery } from "./store/log";
@@ -104,7 +100,7 @@ function receiptFilter(bound: Bound): BoundFilter {
 }
 
 /** The query bound for the engine: no sensitive member, and no viewer value or variable left in the lock or required filters. */
-function bind(x: Execution) {
+export function bind(x: Execution) {
 	const { options } = x.rt;
 	checkSensitive(options, x.principal, x.query);
 	const lock = boundEntries(x.lock, "lock");
@@ -134,7 +130,7 @@ function bind(x: Execution) {
 type Bound = ReturnType<typeof bind>;
 
 /** Reads through the query's connection, under the request's deadline and abort. */
-const reading = <T>(x: Execution, maxRows: number, fn: (reader: Reader) => Promise<T>) =>
+export const reading = <T>(x: Execution, maxRows: number, fn: (reader: Reader) => Promise<T>) =>
 	withReader({ options: x.rt.options, request: x.request, source: x.query.source, maxRows }, fn);
 
 /** Runs the engine and shapes its answer as the plan's `Result`, with a receipt of what was read. */
@@ -220,41 +216,4 @@ function answered(x: Execution): Promise<Answered> {
 		sources: manifest(options.model, x.query, on),
 	};
 	return cache.answer(key, () => compute(x, bound));
-}
-
-export type Page = { limit: number; after?: string; shape?: RecordShape };
-
-/**
- * A page of rows, its cursor sealed to the viewer's tenant and to everything that decides which
- * rows come next: the query (a drill's filters in it), the columns and order read, the lock and
- * required filters, and who asks (`by`), so a cursor never continues another population.
- */
-export async function readPage(x: Execution, page: Page & { by?: string }) {
-	const bound = bind(x);
-	const key = await x.rt.cursorKey;
-	const on = {
-		query: x.query,
-		shape: page.shape ?? null,
-		lock: bound.lock,
-		required: bound.required,
-		by: page.by ?? null,
-	};
-	const at = { principal: x.principal, on };
-	const after = page.after === undefined ? {} : { after: await openCursor(key, page.after, at) };
-	const shape = page.shape === undefined ? {} : { shape: page.shape };
-	const { value } = await reading(x, page.limit, (reader) =>
-		readRecords(bound.input, { limit: page.limit, ...after, ...shape }, reader),
-	);
-	const next = value.next === undefined ? {} : { next: await sealCursor(key, value.next, at) };
-	return {
-		...value,
-		...next,
-		columns: recordColumns(x.rt.options.model, x.query.source, value.columns),
-	};
-}
-
-/** A page of the rows behind a query, under the same access, filters and range as its answer. */
-export async function executeRecords(x: Execution, page: Page): Promise<RecordsResponse> {
-	const { keys: _keys, ...records } = await readPage(x, page);
-	return records;
 }

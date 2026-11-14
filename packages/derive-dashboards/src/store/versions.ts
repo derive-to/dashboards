@@ -32,25 +32,25 @@ export async function versions(
 	const row = await existing(db, a.tenant, a.id);
 	// A dashboard nobody has published has no history, and is only its maker's: to anyone
 	// asking for its history it does not exist, as it does not to /dashboards/get.
-	if (row["current_version"] === null)
+	if (row.current_version === null)
 		throw new HttpError(404, "NOT_FOUND", `There is no dashboard "${a.id}".`);
 	const rows = await db.findMany({
 		table: "dd_dashboard_version",
 		where: [
-			{ field: "dashboard_id", value: row["id"] },
+			{ field: "dashboard_id", value: row.id },
 			...(a.before === undefined ? [] : [{ field: "n", op: "lt" as const, value: a.before }]),
 		],
 		orderBy: [{ field: "n", direction: "desc" }],
 		limit: Math.min(a.limit ?? PAGE, PAGE),
 	});
 	return rows.map((v) => {
-		const basedOn = optional(v["based_on"]);
-		const restoredFrom = optional(v["restored_from"]);
-		const kind = v["author_kind"] === "agent" ? "agent" : "user";
+		const basedOn = optional(v.based_on);
+		const restoredFrom = optional(v.restored_from);
+		const kind = v.author_kind === "agent" ? "agent" : "user";
 		return {
-			version: Number(v["n"]),
-			author: { id: String(v["author_id"]), kind },
-			createdAt: String(v["created_at"]),
+			version: Number(v.n),
+			author: { id: String(v.author_id), kind },
+			createdAt: String(v.created_at),
 			...(basedOn === undefined ? {} : { basedOn }),
 			...(restoredFrom === undefined ? {} : { restoredFrom }),
 		};
@@ -75,12 +75,12 @@ export function restore(
 ): Promise<Published> {
 	return inTransaction(db, async (tx) => {
 		const row = await existing(tx, a.tenant, a.id);
-		const done = await earlier(tx, row["id"], a.requestId, a.author);
-		if (done !== null) return { dashboardId: a.id, version: Number(done["n"]) };
+		const done = await earlier(tx, row.id, a.requestId, a.author);
+		if (done !== null) return { dashboardId: a.id, version: Number(done.n) };
 		const old = await tx.findOne({
 			table: "dd_dashboard_version",
 			where: [
-				{ field: "dashboard_id", value: row["id"] },
+				{ field: "dashboard_id", value: row.id },
 				{ field: "n", value: a.version },
 			],
 		});
@@ -91,16 +91,16 @@ export function restore(
 			throw new HttpError(409, "VERSION_CONFLICT", "The dashboard changed. Reload its history.");
 		if (head.version === a.version)
 			throw new HttpError(409, "VERSION_CONFLICT", `Version ${a.version} is already current.`);
-		const doc = documentOf(old["spec"], `version ${a.version} of "${a.id}"`);
+		const doc = documentOf(old.spec, `version ${a.version} of "${a.id}"`);
 		await insertVersion(tx, {
 			...a,
-			dashboardId: row["id"],
+			dashboardId: row.id,
 			n: head.version + 1,
 			doc,
 			basedOn: head.version,
 			restoredFrom: a.version,
 		});
-		await advanceHead(tx, row["id"], head.version, doc);
+		await advanceHead(tx, row.id, head.version, doc);
 		return { dashboardId: a.id, version: head.version + 1 };
 	});
 }

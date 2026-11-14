@@ -90,7 +90,6 @@ describe("server-side calls", () => {
 		const urls: string[] = [];
 		const options = fixtureOptions().options;
 		const byUrl = deriveDashboards({
-			drill: true,
 			...options,
 			viewer: (request: Request) => {
 				urls.push(new URL(request.url).host);

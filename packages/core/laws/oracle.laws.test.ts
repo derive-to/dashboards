@@ -22,7 +22,7 @@ const run = (data: OracleInput["data"], query: WireQuery, more: Partial<OracleIn
 const inO1 = CASES.filter((c) => {
 	if (c.fixture !== undefined) return false;
 	const principal = c.principal ?? OWNER;
-	return !("error" in c.expect) && principalTenant(principal)["org"] === "o1";
+	return !("error" in c.expect) && principalTenant(principal).org === "o1";
 });
 
 const job = (org: fc.Arbitrary<string>): fc.Arbitrary<DataRow> =>

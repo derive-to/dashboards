@@ -18,7 +18,8 @@ export type ViewChange = { history: DrillHistory };
 
 /**
  * The tab open, the filters set and the drill open: the host's, when it passes `view` and
- * `onViewChange` (to keep them in its URL), else the dashboard's own. A view naming a tab,
+ * `onViewChange` (to keep them in its URL), else the dashboard's own. A host view without a
+ * `drill` key keeps the dashboard's own drill. A view naming a tab,
  * filter or widget the dashboard does not have keeps the rest, and `dropped` names what was left out.
  */
 export function useView(
@@ -28,7 +29,14 @@ export function useView(
 	linkDropped: readonly string[] = [],
 ) {
 	const [own, setOwn] = useState<ViewState>({ picks: {} });
-	const wanted = view ?? own;
+	// A host view with no `drill` key (one rebuilt as { tab, picks }) leaves the drill to the
+	// dashboard, so drilling still works; one that says `drill: undefined` closes it.
+	const wanted =
+		view === undefined
+			? own
+			: "drill" in view || own.drill === undefined
+				? view
+				: { ...view, drill: own.drill };
 	const kept = doc === undefined ? { view: wanted, dropped: [] } : viewFor(doc, wanted);
 	const set = (next: ViewState, history: DrillHistory = "replace") => {
 		setOwn(next);

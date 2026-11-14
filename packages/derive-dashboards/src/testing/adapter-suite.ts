@@ -123,7 +123,7 @@ function rowCases(get: Get): void {
 			limit: 1,
 			offset: 1,
 		});
-		expect(ids.map((r) => r["id"])).toEqual(["d1"]);
+		expect(ids.map((r) => r.id)).toEqual(["d1"]);
 		expect(
 			await get().count({
 				table: "dd_dashboard",
@@ -164,7 +164,7 @@ function batchCases(get: Get): void {
 			where: [{ field: "draft_id", value: "dr" }],
 			orderBy: [{ field: "seq", direction: "asc" }],
 		});
-		expect(read.map((r) => [r["command_id"], r["body"], r["seq"]])).toEqual(
+		expect(read.map((r) => [r.command_id, r.body, r.seq])).toEqual(
 			rows.map((r) => [r.command_id, r.body, r.seq]),
 		);
 	});

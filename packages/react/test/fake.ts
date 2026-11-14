@@ -84,8 +84,8 @@ export function fakeClient(calls: TilesRequest[], drills: DrillBody[] = []): Das
 				receipt,
 				drill: {
 					execution: "exec",
-					selections: ["sel-root"],
-					previous: ["sel-before"],
+					answer: "num",
+					previous: { answer: "before" },
 					reason: "Only the first rows open.",
 				},
 			},
@@ -101,7 +101,7 @@ export function fakeClient(calls: TilesRequest[], drills: DrillBody[] = []): Das
 				],
 				status: "complete",
 				receipt,
-				drill: { execution: "exec", selections: ["sel-open", "sel-all"] },
+				drill: { execution: "exec", answer: "status" },
 			},
 			{
 				widgetId: "revenue",

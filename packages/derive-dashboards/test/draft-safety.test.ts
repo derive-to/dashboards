@@ -68,7 +68,6 @@ describe("editing safely when others edit too", () => {
 		const own = pgliteAdapter(new PGlite());
 		await createTables(own);
 		const solo = deriveDashboards({
-			drill: true,
 			...options,
 			database: own,
 			access: { can: () => true },

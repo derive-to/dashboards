@@ -1,4 +1,10 @@
-import type { AnswerDrill, DrillOrigin, DrillState, DrillView } from "@derive-to/dashboards-core";
+import type {
+	AnswerDrill,
+	DrillOrigin,
+	DrillState,
+	DrillView,
+	SealedAnswer,
+} from "@derive-to/dashboards-core";
 
 /** Whether a change to the drill is a step a Back button should undo (`push`) or not (`replace`). */
 export type DrillHistory = "push" | "replace";
@@ -11,33 +17,38 @@ const FIRST: DrillView = { by: "breakdown" };
 
 /**
  * A drill's state from a click on an answer: its origin, the line clicked, the execution the
- * answer ran under, and the clicked row's sealed selection (none for the whole tile; a row of
- * the comparison period by `{ previous: i }`). Undefined when the answer does not drill, or the
- * row does not.
+ * answer ran under, and the clicked row of the sealed answer (none for the whole tile; a row of
+ * the comparison period by `{ previous: i }`), which the server answers with a sealed path.
+ * Undefined when the answer does not drill, or the row does not.
  */
 export function drillFrom(
 	origin: DrillOrigin,
 	drill: AnswerDrill | undefined,
-	row?: number | { previous: number },
-	entry?: string,
+	at: { row?: number | { previous: number }; entry?: string; view?: DrillView } = {},
 ): DrillState | undefined {
-	if (drill === undefined) return undefined;
-	const path = row === undefined ? [] : selectionOf(drill, row);
-	if (path === undefined) return undefined;
+	const path = drill === undefined || at.row === undefined ? [] : pick(drill, at.row);
+	if (drill === undefined || path === undefined) return undefined;
 	return {
 		origin,
-		...(entry === undefined ? {} : { entry }),
+		...(at.entry === undefined ? {} : { entry: at.entry }),
 		execution: drill.execution,
 		path,
-		view: FIRST,
+		view: at.view ?? FIRST,
 	};
 }
 
-/** A row's selection as a path of one, or undefined when the row does not drill. */
-function selectionOf(drill: AnswerDrill, row: number | { previous: number }) {
-	const selection =
-		typeof row === "number" ? drill.selections[row] : drill.previous?.[row.previous];
-	return selection === undefined || selection === null ? undefined : [selection];
+/** A row of a sealed answer as a path entry, or undefined when the row does not open. */
+export function rowEntry(sealed: SealedAnswer | undefined, row: number, previous = false) {
+	const closed =
+		sealed === undefined || row < 0 || sealed.closed?.some((c) => c.row === row) === true;
+	return closed ? undefined : `${sealed.answer}#${previous ? "p" : ""}${String(row)}`;
+}
+
+/** A row's place in the sealed answer as a path of one, or undefined when the row does not open. */
+function pick(drill: AnswerDrill, row: number | { previous: number }) {
+	const entry =
+		typeof row === "number" ? rowEntry(drill, row) : rowEntry(drill.previous, row.previous, true);
+	return entry === undefined ? undefined : [entry];
 }
 
 /** One step deeper: a row of a Breakdown or Over time clicked; the view it left is kept for Back. */
@@ -70,3 +81,7 @@ export function onEntry(state: DrillState, entry: string): DrillState {
 
 /** A key that names a drill's state exactly, for caching its answer. */
 export const drillKey = (state: DrillState) => JSON.stringify(state);
+
+/** A key that names a drill's path, whatever its view: one summary serves every view of it. */
+export const pathKey = (state: DrillState) =>
+	JSON.stringify([state.origin, state.execution, state.path, state.entry ?? null]);

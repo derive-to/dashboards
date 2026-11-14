@@ -30,7 +30,20 @@ type Value = {
 	locale?: string;
 	messages: Messages;
 	authorName?: (author: Author) => string | undefined;
+	/** Who answers and for whom: the viewer's key and the client, so no cache serves another viewer. */
+	cacheScope: string;
 };
+
+/** A stable number per client, so a new client starts its own caches. */
+const clientIds = new WeakMap<DashboardsClient, number>();
+const counted = { clients: 0 };
+function clientId(client: DashboardsClient): number {
+	const known = clientIds.get(client);
+	if (known !== undefined) return known;
+	counted.clients += 1;
+	clientIds.set(client, counted.clients);
+	return counted.clients;
+}
 
 const Context = createContext<Value | null>(null);
 
@@ -59,19 +72,21 @@ const ownCache = { provider: () => new Map() };
 
 export function DashboardsProvider(props: DashboardsProviderProps) {
 	const { client, renderers, locale, messages, viewerKey, authorName, link, children } = props;
+	const cacheScope = `${viewerKey ?? ""}:${String(clientId(client))}`;
 	const value = useMemo(
 		() => ({
 			client,
+			cacheScope,
 			renderers: { ...BUILTIN_RENDERERS, ...renderers },
 			...(locale === undefined ? {} : { locale }),
 			messages: { ...ENGLISH, ...messages },
 			...(authorName === undefined ? {} : { authorName }),
 			...(link === undefined ? {} : { link }),
 		}),
-		[client, renderers, locale, messages, authorName, link],
+		[client, cacheScope, renderers, locale, messages, authorName, link],
 	);
 	return (
-		<SWRConfig key={viewerKey} value={ownCache}>
+		<SWRConfig key={cacheScope} value={ownCache}>
 			<Context.Provider value={value}>{children}</Context.Provider>
 		</SWRConfig>
 	);

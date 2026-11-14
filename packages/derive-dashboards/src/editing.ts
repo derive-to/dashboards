@@ -84,7 +84,7 @@ export async function storedId(rt: Runtime, request: Request, user: User, id: st
 			: await requestDashboardRow(request, adapter, principalTenant(user), ref);
 	expectServedAs(row, ref, id);
 	if ("id" in ref) return id;
-	return row === null ? null : String(row["id"]);
+	return row === null ? null : String(row.id);
 }
 
 /**
@@ -144,5 +144,5 @@ export async function hasOpenDraft(rt: Runtime, request: Request, user: User, id
 	if (adapter === undefined || stored === null) return false;
 	// `storedId` found the row in the viewer's tenant (read once per request): only the draft is left.
 	const row = await draftRow(adapter, stored, editorOf(user).author);
-	return row !== null && row["state"] === "open";
+	return row !== null && row.state === "open";
 }

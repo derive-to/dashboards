@@ -24,7 +24,7 @@ export function undo(
 		const { row } = await openDraft(tx, a);
 		expectRevision(row, a.expectedRevision);
 		const base = baseDoc(row);
-		const kept = await keptCommands(tx, row["id"]);
+		const kept = await keptCommands(tx, row.id);
 		if (kept.length === 0)
 			throw new HttpError(409, "NOTHING_TO_UNDO", "The draft has no edits left to undo.");
 		const last = Math.max(...kept.map((k) => k.revision));
@@ -38,13 +38,13 @@ export function undo(
 			throw new HttpError(409, "EDIT_REFUSED", outcome.issue.message, {
 				issues: [outcome.issue],
 			});
-		const revision = Number(row["revision"]) + 1;
+		const revision = Number(row.revision) + 1;
 		const set = { spec: outcome.doc, revision, ...keptColumns(remaining), updated_at: now() };
 		await advanceDraft(tx, row, set);
 		await tx.deleteMany({
 			table: "dd_dashboard_draft_command",
 			where: [
-				{ field: "draft_id", value: row["id"] },
+				{ field: "draft_id", value: row.id },
 				{ field: "revision", value: last },
 			],
 		});

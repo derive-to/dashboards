@@ -26,7 +26,7 @@ export const builtInId = (key: string) => `${BUILT_IN}${key}`;
  */
 export function expectServedAs(row: Row | null, ref: DashboardRef, id: string): void {
 	if (row === null || "key" in ref) return;
-	if (row["default_of"] !== null && row["default_of"] !== undefined)
+	if (row.default_of !== null && row.default_of !== undefined)
 		throw new HttpError(404, "NOT_FOUND", `There is no dashboard "${id}".`);
 }
 

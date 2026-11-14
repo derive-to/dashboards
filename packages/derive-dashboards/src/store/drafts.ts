@@ -41,11 +41,11 @@ async function madeBefore(
 			{ field: "archived_at", op: "isNull" },
 		],
 	});
-	if (made !== null && made["request_digest"] !== (await docDigest(a.target.create)))
+	if (made !== null && made.request_digest !== (await docDigest(a.target.create)))
 		throw new HttpError(
 			409,
 			"REQUEST_REUSED",
-			`The request id "${requestId}" already made "${String(made["title"])}". Send a new one for another dashboard.`,
+			`The request id "${requestId}" already made "${String(made.title)}". Send a new one for another dashboard.`,
 		);
 	return made;
 }
@@ -89,9 +89,9 @@ export function startDraft(
 ): Promise<Draft> {
 	return inTransaction(db, async (tx) => {
 		const { row, base } = await targetRow(tx, a);
-		const id = String(row["id"]);
+		const id = String(row.id);
 		const existing = await draftRow(tx, id, a.author);
-		if (existing?.["state"] === "open") return draftOf(existing);
+		if (existing?.state === "open") return draftOf(existing);
 		const head = await headDoc(tx, row);
 		const doc = head.doc ?? base;
 		if (doc === undefined)
@@ -122,10 +122,10 @@ export function startDraft(
 			await tx.create({ table: "dd_dashboard_draft", data });
 			return draftOf(data);
 		}
-		const generation = Number(existing["generation"]) + 1;
+		const generation = Number(existing.generation) + 1;
 		await tx.updateMany({
 			table: "dd_dashboard_draft",
-			where: [{ field: "id", value: existing["id"] }],
+			where: [{ field: "id", value: existing.id }],
 			set: { ...fresh, generation },
 		});
 		return draftOf({ ...existing, ...fresh, generation });

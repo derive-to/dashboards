@@ -1,14 +1,11 @@
 import {
 	type AnswerDrill,
 	type ClosedRow,
-	canonical,
 	DRILL_REASONS,
 	type DrillOrigin,
-	type DrillStep,
 	type PinnedExecution,
 	type Principal,
 	parseTextTime,
-	principalTenant,
 	type ResultColumn,
 	type SealedAnswer,
 	type Selection,
@@ -16,8 +13,8 @@ import {
 } from "@derive-to/dashboards-core";
 import { type Drawn, EngineError, rowSelection } from "@derive-to/dashboards-core/engine";
 import { pinnedSchema, selectionSchema } from "@derive-to/dashboards-core/schema";
-import { sha256 } from "./cache";
-import { base64url, mac, seal, unseal } from "./cursor-seal";
+import { base64url, seal, unseal } from "./cursor-seal";
+import { fingerprint, pathDigest, revisionOf } from "./drill-identity";
 import { additiveTotals } from "./drill-totals";
 import type { Answered, Runtime } from "./execute";
 
@@ -40,32 +37,6 @@ const bindingOf = (scope: DrillScope, purpose: Purpose) => ({
 	principal: scope.principal,
 	on: scope.origin,
 });
-
-/**
- * The fingerprint of a viewer's access: an HMAC under the server's key of who they are and
- * what decides what they may see (tenant, id, roles, attributes, the person an agent acts for).
- * Two requests with the same fingerprint see the same rows; it reveals nothing about either.
- */
-export async function fingerprint(rt: Runtime, principal: Principal): Promise<string> {
-	const viewer = principal.channel === "user" ? principal.viewer : undefined;
-	const who = {
-		tenant: principalTenant(principal),
-		channel: principal.channel,
-		id: viewer?.id ?? null,
-		agent: viewer?.agent?.for ?? null,
-		roles: [...(viewer?.roles ?? [])].toSorted(),
-		attributes: viewer?.attributes ?? {},
-	};
-	return mac(await rt.macKey, canonical(who));
-}
-
-/** The tile's composed query as drawn, as a digest: a draft or a version that changed it is stale. */
-export const revisionOf = async (query: WireQuery): Promise<string> =>
-	(await sha256(canonical(query))).slice(0, 32);
-
-/** A path's steps as a digest: what a selection drawn under them is bound to. */
-export const pathDigest = async (steps: readonly DrillStep[]): Promise<string> =>
-	(await sha256(canonical(steps))).slice(0, 32);
 
 /** The instants of a resolved range, to cut a time point's window to it. */
 function spanOf(range: { from: string; to: string } | undefined) {
@@ -153,6 +124,26 @@ function warnSecret(rt: Runtime): void {
 
 const randomId = () => base64url(crypto.getRandomValues(new Uint8Array(12)));
 
+/** What the drill pins when the answer is drawn: its range, calendar, version, totals and who drew it. */
+async function pinnedFor(
+	scope: DrillScope,
+	answer: Answered,
+	at: { query: WireQuery; version?: number },
+): Promise<PinnedExecution> {
+	const { compare } = answer;
+	const totals = additiveTotals(scope.rt.options.model, at.query, answer);
+	return {
+		id: randomId(),
+		by: await fingerprint(scope.rt, scope.principal),
+		revision: await revisionOf(at.query),
+		...(Object.keys(totals).length === 0 ? {} : { totals }),
+		...(answer.receipt.range === undefined ? {} : { range: answer.receipt.range }),
+		...(compare === undefined ? {} : { compare: compare.range }),
+		calendar: answer.receipt.calendar,
+		...(at.version === undefined ? {} : { version: at.version }),
+	};
+}
+
 /**
  * What a client drills an answer with: its execution (range, comparison range, calendar,
  * version, the tile's totals, who drew it) and the answer sealed once (and the comparison
@@ -166,17 +157,7 @@ export async function issueDrill(
 	if (scope.rt.options.drill !== true || scope.principal.channel !== "user") return undefined;
 	warnSecret(scope.rt);
 	const { compare } = answer;
-	const totals = additiveTotals(scope.rt.options.model, at.query, answer);
-	const pinned: PinnedExecution = {
-		id: randomId(),
-		by: await fingerprint(scope.rt, scope.principal),
-		revision: await revisionOf(at.query),
-		...(Object.keys(totals).length === 0 ? {} : { totals }),
-		...(answer.receipt.range === undefined ? {} : { range: answer.receipt.range }),
-		...(compare === undefined ? {} : { compare: compare.range }),
-		calendar: answer.receipt.calendar,
-		...(at.version === undefined ? {} : { version: at.version }),
-	};
+	const pinned = await pinnedFor(scope, answer, at);
 	const root = await pathDigest([]);
 	const own = { limited: at.query.limit !== undefined && at.query.other === true };
 	const [execution, sealed, previous] = await Promise.all([

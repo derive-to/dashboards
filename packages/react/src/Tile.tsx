@@ -125,9 +125,14 @@ export const Tile = memo(function Tile(props: Props) {
 	const { messages } = useDashboards();
 	const drill = useTileDrill(props.widgetId, props.result);
 	return (
-		<section className="dd-tile" aria-busy={props.loading} data-kind={props.widget.kind}>
+		<section
+			className="dd-tile"
+			aria-busy={props.loading}
+			data-kind={props.widget.kind}
+			data-widget={props.widgetId}
+		>
 			<header className="dd-tile-header">
-				<h3 className="dd-tile-title" title={props.widget.title}>
+				<h3 className="dd-tile-title" title={props.widget.title} tabIndex={-1}>
 					{props.widget.title}
 				</h3>
 				{props.badge}

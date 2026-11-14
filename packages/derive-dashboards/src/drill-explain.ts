@@ -7,8 +7,9 @@ import {
 	type Selection,
 } from "@derive-to/dashboards-core";
 import { formulaParts, type Scope, scopeSteps } from "@derive-to/dashboards-core/engine";
+import { pathDigest } from "./drill-identity";
 import type { Opened } from "./drill-open";
-import { pathDigest, sealSelection } from "./drill-seal";
+import { sealSelection } from "./drill-seal";
 import type { Summed } from "./drill-summary";
 
 /** A path of one sealed selection for a scope's steps, bound to this execution at the root. */

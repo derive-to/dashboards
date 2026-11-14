@@ -88,6 +88,9 @@ export function acmeDashboards(db: PGlite, now?: () => Date) {
 		database: acmeStore(db),
 		queryLog: true,
 		dashboards: [OVERVIEW],
+		// Seals drill links and records cursors, so a link still opens after a restart and on
+		// another instance. A real app reads its own from the environment; this one is a sample's.
+		secret: process.env["ACME_SECRET"] ?? "acme-sample-secret-not-for-production",
 		time: { timezone: "America/New_York" },
 		...(now === undefined ? {} : { now }),
 	});

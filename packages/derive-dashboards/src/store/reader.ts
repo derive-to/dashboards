@@ -14,29 +14,29 @@ import { sameTenant, tenantHash, tenantOf } from "./tenant";
 const text = (value: unknown) => (typeof value === "string" ? value : undefined);
 
 function summaryOf(row: Row): DashboardSummary {
-	const id = String(row["id"]);
+	const id = String(row.id);
 	const optional = (key: string, value: unknown) => {
 		const t = text(value);
 		return t === undefined ? {} : { [key]: t };
 	};
 	return {
 		id,
-		...optional("key", row["key"]),
-		...optional("defaultOf", row["default_of"]),
-		tenant: tenantOf(row["tenant"]),
-		title: String(row["title"]),
-		...optional("description", row["description"]),
-		ownerId: String(row["owner_id"]),
-		ownerKind: row["owner_kind"] === "agent" ? "agent" : "user",
-		currentVersion: Number(row["current_version"]),
-		token: `${id}@${String(row["current_version"])}`,
-		...optional("archivedAt", row["archived_at"]),
+		...optional("key", row.key),
+		...optional("defaultOf", row.default_of),
+		tenant: tenantOf(row.tenant),
+		title: String(row.title),
+		...optional("description", row.description),
+		ownerId: String(row.owner_id),
+		ownerKind: row.owner_kind === "agent" ? "agent" : "user",
+		currentVersion: Number(row.current_version),
+		token: `${id}@${String(row.current_version)}`,
+		...optional("archivedAt", row.archived_at),
 	};
 }
 
 /** A dashboard with its document at its current version. */
 function headOf(row: Row, spec: unknown): DashboardHead {
-	return { ...summaryOf(row), doc: documentOf(spec, `dashboard "${String(row["id"])}"`) };
+	return { ...summaryOf(row), doc: documentOf(spec, `dashboard "${String(row.id)}"`) };
 }
 
 /**
@@ -94,7 +94,7 @@ class StoreReader implements DashboardReader {
 			offset,
 		});
 		// A list reads rows, never documents: the title and version are on the row.
-		const items = rows.slice(0, limit).filter((row) => sameTenant(row["tenant"], tenant));
+		const items = rows.slice(0, limit).filter((row) => sameTenant(row.tenant, tenant));
 		return {
 			items: items.map((row) => summaryOf(row)),
 			...(rows.length > limit ? { next: String(offset + limit) } : {}),
@@ -108,9 +108,9 @@ class StoreReader implements DashboardReader {
 		const stored: StoredVersion = {
 			dashboardId: owner.id,
 			version,
-			doc: documentOf(row["spec"], `version ${version} of "${owner.id}"`),
-			author: { id: String(row["author_id"]) },
-			createdAt: String(row["created_at"]),
+			doc: documentOf(row.spec, `version ${version} of "${owner.id}"`),
+			author: { id: String(row.author_id) },
+			createdAt: String(row.created_at),
 		};
 		return stored;
 	}
@@ -122,9 +122,9 @@ export async function storedHead(
 	row: Row | null,
 	tenant: Tenant,
 ): Promise<DashboardHead | null> {
-	if (row === null || !sameTenant(row["tenant"], tenant)) return null;
-	if (row["current_version"] === null) return null;
-	return headOf(row, await versionSpec(adapter, String(row["id"]), Number(row["current_version"])));
+	if (row === null || !sameTenant(row.tenant, tenant)) return null;
+	if (row.current_version === null) return null;
+	return headOf(row, await versionSpec(adapter, String(row.id), Number(row.current_version)));
 }
 
 /**
@@ -149,7 +149,7 @@ function versionSpec(adapter: DashAdapter, dashboardId: string, n: number): Prom
 				{ field: "n", value: n },
 			],
 		})
-		.then((version) => version?.["spec"]);
+		.then((version) => version?.spec);
 	// A failed read is not kept: the next request reads again.
 	read.catch(() => kept.delete(key));
 	kept.set(key, read);

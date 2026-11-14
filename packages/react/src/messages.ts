@@ -164,4 +164,9 @@ export type Messages = ReviewMessages &
 export { ENGLISH } from "./english";
 
 /** What formatting reads besides a cell and its column: the locale, and the words to show. */
-export type CellFormat = { locale?: string | undefined; messages?: Messages };
+/** What formatting a cell reads besides its column: the locale, the words, and the zone times show in. */
+export type CellFormat = {
+	locale?: string | undefined;
+	messages?: Messages;
+	timeZone?: string | undefined;
+};

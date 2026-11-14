@@ -1,18 +1,9 @@
 import { formatExact, storedExact } from "../../exact/decimal";
 import { parseMemberId } from "../../model/member";
-import type {
-	DimensionDef,
-	Expr,
-	ExprCondition,
-	MeasureDef,
-	Model,
-	Numeric,
-	SourceDef,
-} from "../../model/types";
+import type { DimensionDef, MeasureDef, Model, Numeric, SourceDef } from "../../model/types";
 import { memberLabel } from "../../result/columns";
-import { fold } from "../../value/casefold";
-import type { WireFilter } from "../filter";
 import type { Cell } from "../types";
+import { branch, FALSE, numeratorExpr, TRUE } from "./synthetic-expr";
 
 // A drill reads a few fields a model need not declare: the rows of any source counted, a
 // measure's own column per row (a sum's, an average's), a distinct count's values, whether a
@@ -23,7 +14,7 @@ import type { Cell } from "../types";
 /** The row count every source has in a drill. */
 export const ROW_COUNT = "dd_rows";
 export const valueName = (measure: string) => `dd_value_${measure}`;
-export const distinctName = (measure: string) => `dd_distinct_${measure}`;
+const distinctName = (measure: string) => `dd_distinct_${measure}`;
 export const flagName = (measure: string) => `dd_flag_${measure}`;
 export const setName = (measure: string) => `dd_set_${measure}`;
 /** A sum's least row value: a share of it is only a share when no row is negative. */
@@ -44,66 +35,6 @@ const textField = (column: string): DimensionDef => ({
 	collation: "binary",
 	hidden: true,
 });
-
-/**
- * An own dimension's leaf as a condition on its column. A field that compares without case
- * compares folded, its column and its values both, as a filter on it does.
- */
-function leafCondition(def: SourceDef, source: string, f: WireFilter): ExprCondition | undefined {
-	if (!("member" in f) || !("values" in f) || !("op" in f)) return undefined;
-	const ref = parseMemberId(f.member);
-	const dim =
-		ref?.source === source && ref.join === undefined ? def.dimensions[ref.name] : undefined;
-	if (dim === undefined || !("column" in dim) || dim.kind === "time") return undefined;
-	if (dim.kind !== "string" || dim.collation !== "ci")
-		return { left: { col: dim.column }, op: f.op, values: f.values };
-	const values = f.values.map((v) => (typeof v === "string" ? fold(v) : v));
-	return { left: { fn: "lower_fold", args: [{ col: dim.column }] }, op: f.op, values };
-}
-
-const TRUE: Expr = { lit: true };
-const FALSE: Expr = { lit: false };
-
-/** `case when <test> then <yes> else <no> end`. */
-/* oxlint-disable unicorn/no-thenable -- the model's case branch names its result "then" */
-const branch = (when: ExprCondition, yes: Expr, no: Expr): Expr => ({
-	// biome-ignore lint/suspicious/noThenProperty: the model's case branch names its result "then"
-	case: [{ when, then: yes }],
-	else: no,
-});
-/* oxlint-enable unicorn/no-thenable */
-
-/**
- * A filter as a true-or-false expression, when it is leaves on own fields joined by all, any and
- * not; undefined for anything else (a join, `some`, a viewer value).
- */
-function filterExpr(def: SourceDef, source: string, f: WireFilter): Expr | undefined {
-	if ("not" in f) {
-		const inner = filterExpr(def, source, f.not);
-		return inner === undefined ? undefined : branch(isTrue(inner), FALSE, TRUE);
-	}
-	if ("all" in f) return joined(def, source, f.all, true);
-	if ("any" in f) return joined(def, source, f.any, false);
-	const condition = leafCondition(def, source, f);
-	return condition === undefined ? undefined : branch(condition, TRUE, FALSE);
-}
-
-const isTrue = (left: Expr): ExprCondition => ({ left, op: "equals", values: [true] });
-
-/** Filters joined by all (`all`) or any, as one expression; undefined when one cannot be. */
-function joined(
-	def: SourceDef,
-	source: string,
-	list: readonly WireFilter[],
-	all: boolean,
-): Expr | undefined {
-	const parts = list.flatMap((p) => filterExpr(def, source, p) ?? []);
-	if (parts.length !== list.length) return;
-	return parts.reduceRight<Expr>(
-		(rest, part) => branch(isTrue(part), all ? rest : TRUE, all ? FALSE : rest),
-		all ? TRUE : FALSE,
-	);
-}
 
 /** The labels of a number's buckets from its edges: "< 10", "10 to 100", "100 or more". */
 const bucketLabels = (edges: readonly number[]) => [
@@ -131,25 +62,28 @@ function measureFields(
 	name: string,
 	m: MeasureDef,
 ): [string, DimensionDef][] {
-	const out: [string, DimensionDef][] = [];
-	const operand =
-		"of" in m && typeof m.of === "string" ? m.of : m.kind === "count" ? m.distinct : undefined;
-	if (operand !== undefined) out.push([setName(name), setField(operand)]);
-	if ("of" in m && typeof m.of === "string" && openColumn(def, m.of))
-		out.push([valueName(name), textField(m.of)]);
-	if (m.kind === "count" && m.distinct !== undefined && openColumn(def, m.distinct))
-		out.push([distinctName(name), textField(m.distinct)]);
+	const of = "of" in m && typeof m.of === "string" ? m.of : undefined;
+	const distinct = m.kind === "count" ? m.distinct : undefined;
+	const operand = of ?? distinct;
 	const expr = m.kind === "ratio" ? numeratorExpr(def, source, m.numerator) : undefined;
-	if (expr !== undefined)
-		out.push([flagName(name), { kind: "expr", expr, type: "boolean", hidden: true }]);
-	return out;
-}
-
-/** A ratio's numerator's `where`, as a true-or-false expression, when it has one that can be. */
-function numeratorExpr(def: SourceDef, source: string, numerator: string): Expr | undefined {
-	const top = def.measures[numerator];
-	const where = top !== undefined && "where" in top ? top.where : undefined;
-	return where === undefined ? undefined : filterExpr(def, source, where);
+	const field = (on: boolean, entry: [string, DimensionDef]) => (on ? [entry] : []);
+	return [
+		...(operand === undefined
+			? []
+			: [[setName(name), setField(operand)] as [string, DimensionDef]]),
+		...(of === undefined ? [] : field(openColumn(def, of), [valueName(name), textField(of)])),
+		...(distinct === undefined
+			? []
+			: field(openColumn(def, distinct), [distinctName(name), textField(distinct)])),
+		...(expr === undefined
+			? []
+			: [
+					[flagName(name), { kind: "expr", expr, type: "boolean", hidden: true }] as [
+						string,
+						DimensionDef,
+					],
+				]),
+	];
 }
 
 /** A number's declared buckets as a bucket field, offered in Breakdown in its place. */

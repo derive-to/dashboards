@@ -33,9 +33,10 @@ export {
 } from "./draft";
 export type { DashboardDrillProps, DrillEvent } from "./drill/board";
 export { DashboardTile, type DashboardTileProps } from "./drill/DashboardTile";
-export { DrillPanel, type DrillPanelProps } from "./drill/DrillPanel";
+export type { DrillPanelProps } from "./drill/DrillPanel";
 export type { ItemHelpers, ItemOptions } from "./drill/Items";
 export type { ItemFor } from "./drill/item-type";
+export { DrillPanel } from "./drill/lazy";
 export type { DrillMarkProps, TileDrill } from "./drill/props";
 export { type DrillChange, type DrillHistory, drillFrom } from "./drill/state";
 export { type DrillController, type DrillOptions, useDrill } from "./drill/useDrill";
@@ -57,6 +58,7 @@ export {
 export { type ListDisplay, ListTile } from "./renderers/list";
 export { type Moved, type Review, useReview } from "./review";
 export { ENGLISH_REVIEW, type ReviewMessages } from "./review-words";
+export { type Drawn, OTHER_KEY, type Point, rowAt, type Series, toSeries } from "./series";
 export { Tile } from "./Tile";
 // The layers <Dashboard> is made of, for a view of a host's own: the dashboard and its
 // current version, its tiles as they stream in, and the whole board (view, draft, review, panels).

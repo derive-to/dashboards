@@ -11,8 +11,8 @@ import { requestDashboardRow } from "./request-rows";
 
 /** Who made a stored dashboard, as `can` receives it. */
 const ownerOf = (row: Row): { id: string; kind: "user" | "agent" } => ({
-	id: String(row["owner_id"]),
-	kind: row["owner_kind"] === "agent" ? "agent" : "user",
+	id: String(row.owner_id),
+	kind: row.owner_kind === "agent" ? "agent" : "user",
 });
 
 /**
@@ -31,6 +31,6 @@ export async function dashboardResource(
 	const tenant = principalTenant(principal);
 	const row = await requestDashboardRow(request, adapter, tenant, parseDashboardId(id));
 	// A built-in's stored copy belongs to nobody: it was made by whoever first pressed Edit.
-	if (row === null || row["default_of"] !== null) return { kind: "dashboard", id };
+	if (row === null || row.default_of !== null) return { kind: "dashboard", id };
 	return { kind: "dashboard", id, owner: ownerOf(row) };
 }

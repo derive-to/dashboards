@@ -91,8 +91,9 @@ async function everything(dash: Dashboards, person: string) {
 	// are compared by being there, not by text.
 	const { next, ...page } = rows as { next?: unknown };
 	const answers = tiles.map((tile) => {
-		const { drill, ...answer } = tile as { drill?: { selections: unknown[] } };
-		return { ...answer, drills: drill?.selections.length };
+		const { drill, ...answer } = tile as { drill?: { closed?: readonly unknown[] } };
+		// Sealed parts differ on every read; whether the tile drills, and which rows do not, stay.
+		return { ...answer, drills: drill === undefined ? undefined : (drill.closed ?? []).length };
 	});
 	return { tiles: answers, rows: { ...page, more: next !== undefined }, values };
 }

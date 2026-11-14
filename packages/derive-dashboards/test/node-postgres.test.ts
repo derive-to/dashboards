@@ -63,38 +63,47 @@ describe("nodePostgres", () => {
 	});
 });
 
+/** A pool whose `pg_sleep` never ends until a cancel arrives; the cancels are recorded. */
+function sleepingPool(cancels: unknown[]): PgPool {
+	let finish: (v: { rows: unknown[] }) => void = () => {
+		// Replaced once the sleep starts.
+	};
+	const sleeps = (text: string) => text === "SELECT pg_sleep(60)";
+	return {
+		query: (config) => {
+			cancels.push(config.values);
+			finish({ rows: [] });
+			return Promise.resolve({ rows: [] });
+		},
+		connect: () =>
+			Promise.resolve({
+				processID: 4242,
+				query: (config) =>
+					sleeps(config.text)
+						? new Promise<{ rows: unknown[] }>((resolve) => {
+								finish = resolve;
+							})
+						: Promise.resolve({ rows: [] }),
+				release() {
+					// Nothing pooled to give back.
+				},
+			}),
+	};
+}
+
 describe("nodePostgres when the request stops waiting", () => {
 	it("cancels the running statement in the database, by its backend's id", async () => {
 		const cancels: unknown[] = [];
-		let finish: (v: { rows: unknown[] }) => void = () => undefined;
-		const slow: PgPool = {
-			query: (config) => {
-				cancels.push(config.values);
-				finish({ rows: [] });
-				return Promise.resolve({ rows: [] });
-			},
-			connect: () =>
-				Promise.resolve({
-					processID: 4242,
-					query: (config) =>
-						config.text === "SELECT pg_sleep(60)"
-							? new Promise<{ rows: unknown[] }>((resolve) => {
-									finish = resolve;
-								})
-							: Promise.resolve({ rows: [] }),
-					release() {
-						// Nothing pooled to give back.
-					},
-				}),
-		};
 		const stop = new AbortController();
-		const { connection } = nodePostgres(slow);
+		const { connection } = nodePostgres(sleepingPool(cancels));
 		const read = connection.session({ ...options, signal: stop.signal }, (s) =>
 			s.run({ text: "SELECT pg_sleep(60)", params: [] }),
 		);
-		await new Promise((r) => setTimeout(r, 5));
+		await new Promise((r) => {
+			setTimeout(r, 5);
+		});
 		stop.abort();
-		await expect(read).rejects.toThrow();
+		await expect(read).rejects.toThrow(/abort/iu);
 		expect(cancels).toEqual([[4242]]);
 	});
 });

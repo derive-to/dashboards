@@ -18,7 +18,6 @@ import {
 	type LineSemantics,
 	lineScopes,
 	measuresOnly,
-	parentQuery,
 	type Scope,
 	scopedLines,
 	scopeSteps,
@@ -27,7 +26,7 @@ import {
 } from "@derive-to/dashboards-core/engine";
 import { clockOf, drillRead, mayRead, readableFor } from "./drill-access";
 import type { Opened } from "./drill-open";
-import { numberOf } from "./drill-totals";
+import { operandLabel, shareOf } from "./drill-share";
 import type { Answered } from "./execute";
 import { servesRecords } from "./reading";
 
@@ -44,7 +43,7 @@ export function lineValue(answer: Answered, line: string): Cell {
 }
 
 const ON: DrillCan = { ok: true };
-export const off = (code: DrillReason): DrillCan => ({
+const off = (code: DrillReason): DrillCan => ({
 	ok: false,
 	code,
 	reason: DRILL_REASONS[code],
@@ -98,7 +97,7 @@ function defined<T extends object>(o: T): { [K in keyof T]?: Exclude<T[K], undef
 }
 
 /** A drill composed on fewer steps: a scope's, or the step before. */
-const composedOn = (o: Opened, steps: Opened["drill"]["steps"]) =>
+export const composedOn = (o: Opened, steps: Opened["drill"]["steps"]) =>
 	composeDrill({
 		model: o.x.rt.options.model,
 		query: o.x.query,
@@ -133,12 +132,7 @@ async function scopeCells(o: Opened, set: WireQuery, scope: Scope): Promise<Cell
  * Every line on the drill: its measures from the drill's own read, each calc worked out from
  * the scopes it reads (the tile's total, its time point, the period before), each read once.
  */
-export async function linesOn(
-	o: Opened,
-	set: WireQuery,
-	own: Answered,
-	entry: string,
-): Promise<Scoped> {
+async function linesOn(o: Opened, set: WireQuery, own: Answered, entry: string): Promise<Scoped> {
 	const row = set.measures.map((m) => lineValue(own, m.id));
 	const scopes = [...lineScopes(o.x.query, entry)];
 	const read = await Promise.all(scopes.map((s) => scopeCells(o, set, s)));
@@ -151,65 +145,27 @@ export async function linesOn(
 }
 
 /** Every line's value in each scope read: the drill's own rows, and each scope a formula reads. */
-export type Scoped = { row: Map<string, Cell> } & Partial<Record<Scope, Map<string, Cell>>>;
+type Scoped = { row: Map<string, Cell> } & Partial<Record<Scope, Map<string, Cell>>>;
 
-/** The value of the step before, and whether its rows may be negative, when no read is needed. */
-function knownParent(
+/** A summary's optional parts: the clicked value, the share, the period and the notes a link carries. */
+async function readOptional(
 	o: Opened,
-	entry: string,
-): { value: number; of: "parent" | "tile" } | undefined {
-	if (o.foreign) return undefined;
-	const depth = o.selections.length;
-	if (depth === 1) {
-		const total = o.pinned.totals?.[entry];
-		return total === undefined ? undefined : { value: total, of: "tile" };
-	}
-	const before = numberOf(o.selections[depth - 2]?.clicked?.[entry]);
-	return before === undefined ? undefined : { value: before, of: "parent" };
-}
-
-/**
- * The share of the step before (Rules, section 2): only for a line that adds up, never at the
- * root or a total, and only when no row can be negative. A count's rows cannot be, and its
- * parent is read from what was drawn; a sum's parent is read with its least row value, so a
- * parent of 50 made of 100 and -50 gives no 200% child.
- */
-async function shareOf(
-	o: Opened,
-	set: WireQuery,
-	line: LineSemantics,
-	value: Cell,
-): Promise<DrillSummary["share"]> {
-	const part = numberOf(value);
-	const entry = drillMeasure(set, o.drill) ?? "m1";
-	if (!line.additive || part === undefined || part < 0) return undefined;
-	if ((o.selections.at(-1)?.steps.length ?? 0) === 0) return undefined;
-	const known = line.counted ? knownParent(o, entry) : undefined;
-	const parent = known ?? (await readParent(o, set));
-	if (parent === undefined || parent.value <= 0) return undefined;
-	return { value: part / parent.value, of: parent.of };
-}
-
-/** The step before's value, read with a sum's least row value; none when a row may be negative. */
-async function readParent(o: Opened, set: WireQuery) {
-	const before = o.selections.slice(0, -1).flatMap((s) => s.steps);
-	const { query, least } = parentQuery(o.x.rt.options.model, composedOn(o, before), o.drill);
-	const answer = await drillRead(o, query);
-	const entry = drillMeasure(set, o.drill) ?? "m1";
-	if (least !== undefined && (numberOf(lineValue(answer, least)) ?? -1) < 0) return undefined;
-	const value = numberOf(lineValue(answer, entry));
-	const of: "parent" | "tile" = before.length === 0 ? "tile" : "parent";
-	return value === undefined ? undefined : { value, of };
-}
-
-/** The label of the field a line counts only where set ("Hours"). */
-function operandLabel(o: Opened, line: LineSemantics): string | undefined {
-	if (line.value === undefined || line.semantics !== "non-null") return undefined;
-	const [column] = resultColumns(o.x.rt.options.model, {
-		...o.x.query,
-		dimensions: [{ id: "d1", member: line.value }],
-	});
-	return column?.label;
+	at: { set: WireQuery; line: LineSemantics; value: Cell; entry: string },
+) {
+	const { model } = o.x.rt.options;
+	const previous = o.selections.some((s) => s.previous === true);
+	const flag = (on: boolean) => (on ? (true as const) : undefined);
+	return {
+		clicked: o.foreign ? undefined : o.selections.at(-1)?.clicked?.[at.entry],
+		operand: operandLabel(o, at.line),
+		share: await shareOf(o, at.set, at.line, at.value),
+		column: resultColumns(model, o.x.query).find((c) => c.id === at.entry),
+		noun: model.sources[at.set.source]?.noun,
+		range: previous ? o.pinned.compare : o.pinned.range,
+		previous: flag(previous),
+		foreign: flag(o.foreign),
+		omitted: flag(o.omitted),
+	};
 }
 
 export type Summed = { summary: DrillSummary; own: Answered; scoped: Scoped };
@@ -231,20 +187,10 @@ export async function summarize(
 	const [own, can] = await Promise.all([drillRead(o, asked.query), abilities(o, line, offered)]);
 	const scoped = await linesOn(o, set, own, entry);
 	const value = scoped.row.get(entry) ?? null;
-	const previous = o.selections.some((s) => s.previous === true);
-	const range = previous ? o.pinned.compare : o.pinned.range;
 	const optional = {
-		clicked: o.foreign ? undefined : o.selections.at(-1)?.clicked?.[entry],
+		...(await readOptional(o, { set, line, value, entry })),
 		itemCount: lineValue(own, asked.count),
 		rows: asked.all === undefined ? undefined : lineValue(own, asked.all),
-		operand: operandLabel(o, line),
-		share: await shareOf(o, set, line, value),
-		column: resultColumns(model, o.x.query).find((c) => c.id === entry),
-		noun: model.sources[set.source]?.noun,
-		range,
-		previous: previous ? (true as const) : undefined,
-		foreign: o.foreign ? (true as const) : undefined,
-		omitted: o.omitted ? (true as const) : undefined,
 	};
 	const summary: DrillSummary = {
 		value,

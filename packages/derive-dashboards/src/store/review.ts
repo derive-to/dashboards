@@ -49,7 +49,7 @@ async function publisher(tx: DashAdapter, dashboardId: unknown, n: number) {
 	const author = v === null ? undefined : authorIn(v, "author");
 	return v === null
 		? null
-		: { ...(author === undefined ? {} : { author }), at: String(v["created_at"]) };
+		: { ...(author === undefined ? {} : { author }), at: String(v.created_at) };
 }
 
 /**
@@ -60,7 +60,7 @@ async function publisher(tx: DashAdapter, dashboardId: unknown, n: number) {
 async function stillBoth(tx: DashAdapter, row: Row, head: Doc | undefined) {
 	const origin = originDoc(row);
 	if (origin === undefined || head === undefined) return [];
-	const kept = await keptCommands(tx, row["id"]);
+	const kept = await keptCommands(tx, row.id);
 	return overlapsOf(kept, replay(head, kept), diffDocs(origin, head), head);
 }
 
@@ -68,15 +68,15 @@ async function stillBoth(tx: DashAdapter, row: Row, head: Doc | undefined) {
 async function previewOf(tx: DashAdapter, row: Row, dashboard: Row): Promise<Preview> {
 	const doc = draftDoc(row);
 	const base = baseDoc(row);
-	const baseVersion = Number(row["base_version"]);
-	const revision = Number(row["revision"]);
+	const baseVersion = Number(row.base_version);
+	const revision = Number(row.revision);
 	const head = await headDoc(tx, dashboard);
 	// The widgets the draft names are on its row: with nothing published since, no command is read.
 	const named = namedOf(row);
 	if (head.version === baseVersion || head.doc === undefined) {
 		const changes = markShifted(diffDocs(head.doc ?? base, doc), named);
 		const both = await stillBoth(tx, row, head.doc);
-		const by = both.length === 0 ? null : await publisher(tx, dashboard["id"], head.version);
+		const by = both.length === 0 ? null : await publisher(tx, dashboard.id, head.version);
 		return {
 			head: head.version,
 			revision,
@@ -89,10 +89,10 @@ async function previewOf(tx: DashAdapter, row: Row, dashboard: Row): Promise<Pre
 			...(by === null ? {} : { publishedBy: by }),
 		};
 	}
-	const kept = await keptCommands(tx, row["id"]);
+	const kept = await keptCommands(tx, row.id);
 	const merged = replay(head.doc, kept);
 	const since = diffDocs(base, head.doc);
-	const by = await publisher(tx, dashboard["id"], head.version);
+	const by = await publisher(tx, dashboard.id, head.version);
 	return {
 		head: head.version,
 		revision,
@@ -126,12 +126,12 @@ export function draftDocument(
 	return inTransaction(db, async (tx) => {
 		const dashboard = await dashboardRow(tx, a.tenant, { id: a.id });
 		const row = dashboard === null ? null : await draftRow(tx, a.id, a.author);
-		if (dashboard === null || row === null || row["state"] !== "open") return null;
+		if (dashboard === null || row === null || row.state !== "open") return null;
 		const doc = draftDoc(row);
 		if (a.as === "draft") return doc;
 		const head = await headDoc(tx, dashboard);
-		if (head.version === Number(row["base_version"]) || head.doc === undefined) return doc;
-		return replay(head.doc, await keptCommands(tx, row["id"])).doc;
+		if (head.version === Number(row.base_version) || head.doc === undefined) return doc;
+		return replay(head.doc, await keptCommands(tx, row.id)).doc;
 	});
 }
 
@@ -198,7 +198,7 @@ export function rebase(
 		expectRevision(row, a.expectedRevision);
 		const head = await headDoc(tx, dashboard);
 		expectHead(head.version, a.head);
-		const kept = await keptCommands(tx, row["id"]);
+		const kept = await keptCommands(tx, row.id);
 		const onto = head.doc;
 		if (onto === undefined)
 			throw new HttpError(
@@ -208,7 +208,7 @@ export function rebase(
 			);
 		refuseUnknownDrops(a.drop, kept);
 		// Put-backs join the draft's first edit, so undoing every edit takes them away too.
-		const first = Math.min(Number(row["revision"]) + 1, ...kept.map((k) => k.revision));
+		const first = Math.min(Number(row.revision) + 1, ...kept.map((k) => k.revision));
 		const restored = await Promise.all(a.restore.map((w) => putBack(row, onto, w, first)));
 		const next = [...restored, ...kept.filter((k) => !a.drop.includes(k.commandId))];
 		const outcome = reduceAll(
@@ -224,16 +224,16 @@ export function rebase(
 			base_spec: onto,
 			base_version: head.version,
 			// Where the draft first started, kept through every move until it is published.
-			origin_version: row["origin_version"] ?? Number(row["base_version"]),
-			origin_spec: row["origin_spec"] ?? row["base_spec"],
-			revision: Number(row["revision"]) + 1,
+			origin_version: row.origin_version ?? Number(row.base_version),
+			origin_spec: row.origin_spec ?? row.base_spec,
+			revision: Number(row.revision) + 1,
 			...keptColumns(next),
 			// The commands are written again from the first sequence number.
 			next_seq: next.length,
 			updated_at: now(),
 		};
 		await advanceDraft(tx, row, set);
-		await rewriteCommands(tx, row["id"], next);
+		await rewriteCommands(tx, row.id, next);
 		return draftOf({ ...row, ...set });
 	});
 }

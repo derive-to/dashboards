@@ -48,21 +48,21 @@ export async function dashboardRow(
 			{ field, value: "id" in by ? by.id : by.key },
 		],
 	});
-	return row !== null && sameTenant(row["tenant"], tenant) ? row : null;
+	return row !== null && sameTenant(row.tenant, tenant) ? row : null;
 }
 
 /** A dashboard's document at its current version; a built-in or new one has none yet. */
 export async function headDoc(db: DashAdapter, row: Row): Promise<{ version: number; doc?: Doc }> {
-	const version = row["current_version"] === null ? 0 : Number(row["current_version"]);
+	const version = row.current_version === null ? 0 : Number(row.current_version);
 	if (version === 0) return { version };
 	const stored = await db.findOne({
 		table: "dd_dashboard_version",
 		where: [
-			{ field: "dashboard_id", value: row["id"] },
+			{ field: "dashboard_id", value: row.id },
 			{ field: "n", value: version },
 		],
 	});
-	return { version, doc: documentOf(stored?.["spec"], `dashboard "${String(row["id"])}"`) };
+	return { version, doc: documentOf(stored?.spec, `dashboard "${String(row.id)}"`) };
 }
 
 /** A document's hash, by its canonical JSON. */
@@ -110,9 +110,9 @@ export function draftAuthorId(author: Author): string {
 
 /** The id an author is known by, from the id their draft row is kept under. */
 function authorIdOf(row: Row): string {
-	const key = String(row["author_id"]);
-	const person = row["for_id"];
-	if (row["author_kind"] !== "agent" || typeof person !== "string") return key;
+	const key = String(row.author_id);
+	const person = row.for_id;
+	if (row.author_kind !== "agent" || typeof person !== "string") return key;
 	return key.slice(`${String(person.length)}:${person}:`.length);
 }
 
@@ -134,20 +134,17 @@ export function draftRow(
 
 /** The document a draft holds now. */
 export const draftDoc = (row: Row): Doc =>
-	documentOf(row["spec"], `the draft of "${String(row["dashboard_id"])}"`);
+	documentOf(row.spec, `the draft of "${String(row.dashboard_id)}"`);
 
 /** The document a draft started from: the draft is this with its commands applied. */
 export const baseDoc = (row: Row): Doc =>
-	documentOf(row["base_spec"], `the start of the draft of "${String(row["dashboard_id"])}"`);
+	documentOf(row.base_spec, `the start of the draft of "${String(row.dashboard_id)}"`);
 
 /** The document a draft first started from, once review moved it onto a newer version; else none. */
 export const originDoc = (row: Row): Doc | undefined =>
-	row["origin_spec"] === null || row["origin_spec"] === undefined
+	row.origin_spec === null || row.origin_spec === undefined
 		? undefined
-		: documentOf(
-				row["origin_spec"],
-				`the first start of the draft of "${String(row["dashboard_id"])}"`,
-			);
+		: documentOf(row.origin_spec, `the first start of the draft of "${String(row.dashboard_id)}"`);
 
 /** Who a draft row names in a column pair, if anyone. */
 export function authorIn(row: Row, prefix: string): Author | undefined {
@@ -158,20 +155,20 @@ export function authorIn(row: Row, prefix: string): Author | undefined {
 
 /** The widgets a draft row says its commands name. */
 export const namedOf = (row: Row): Set<string> =>
-	new Set(Array.isArray(row["named"]) ? row["named"].map(String) : []);
+	new Set(Array.isArray(row.named) ? row.named.map(String) : []);
 
 /** A draft row as the client reads it: its document, changes and undo steps, from the row alone. */
 export function draftOf(row: Row): Draft {
 	const doc = draftDoc(row);
 	return {
-		dashboardId: String(row["dashboard_id"]),
+		dashboardId: String(row.dashboard_id),
 		authorId: authorIdOf(row),
-		generation: Number(row["generation"]),
-		revision: Number(row["revision"]),
-		baseVersion: Number(row["base_version"]),
+		generation: Number(row.generation),
+		revision: Number(row.revision),
+		baseVersion: Number(row.base_version),
 		doc,
 		changes: markShifted(diffDocs(baseDoc(row), doc), namedOf(row)),
-		steps: Number(row["steps"]),
+		steps: Number(row.steps),
 	};
 }
 
@@ -198,13 +195,13 @@ export async function openDraft(
 ): Promise<{ row: Row; dashboard: Row }> {
 	const dashboard = await dashboardRow(db, a.tenant, { id: a.id });
 	const row = dashboard === null ? null : await draftRow(db, a.id, a.author);
-	if (dashboard === null || row === null || row["state"] !== "open") throw draftClosed();
+	if (dashboard === null || row === null || row.state !== "open") throw draftClosed();
 	return { row, dashboard };
 }
 
 /** Refuses an edit made against another revision of the draft than the current one. */
 export function expectRevision(row: Row, expected: number): void {
-	expectDraftRevision(Number(row["revision"]), expected);
+	expectDraftRevision(Number(row.revision), expected);
 }
 
 /** Refuses an edit made against another revision than `current`, with the one message for it. */
@@ -241,8 +238,8 @@ export async function advanceDraft(tx: DashAdapter, row: Row, set: Row): Promise
 	const moved = await tx.updateMany({
 		table: "dd_dashboard_draft",
 		where: [
-			{ field: "id", value: row["id"] },
-			{ field: "revision", value: row["revision"] },
+			{ field: "id", value: row.id },
+			{ field: "revision", value: row.revision },
 		],
 		set,
 	});

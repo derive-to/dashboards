@@ -1,3 +1,5 @@
+import { DRILL_REASONS, type DrillReason } from "@derive-to/dashboards-core";
+
 /** Every word the drill panel shows; `ENGLISH_DRILL` holds the defaults. */
 export type DrillMessages = {
 	/** The panel's name, over the path. */
@@ -10,10 +12,20 @@ export type DrillMessages = {
 	drillRoot: (title: string) => string;
 	/** "36 orders" beside the value, when the rows and the value differ. */
 	drillRows: (count: string) => string;
-	/** "42% of the step before". */
-	drillShare: (percent: string) => string;
-	/** The value now differs from the one the chart was drawn with. */
+	/** "396 tasks with Hours (57 without)": a value that counts only rows with its field set. */
+	drillWith: (rows: string, operand: string, without: string | undefined) => string;
+	/** "42% of the chart" for a first step, "39% of Open" deeper. */
+	drillShare: (percent: string, of: string | undefined) => string;
+	/** The value now differs from the one the chart was drawn with (same viewer only). */
 	drillMoved: (now: string, then: string) => string;
+	/** Reload the drill. */
+	drillRefresh: string;
+	/** A link drawn by another viewer: the counts are this viewer's own. */
+	drillYours: (noun: string) => string;
+	/** A link whose step this viewer may not open: never how many rows. */
+	drillOmitted: string;
+	/** A mark of the period before: "Before · Sep 15 to Oct 14". */
+	drillEarlier: (range: string) => string;
 	/** Under a mark that opens: what a click does. */
 	drillHint: string;
 	/** A Breakdown's field picker. */
@@ -21,21 +33,36 @@ export type DrillMessages = {
 	/** "Showing 12 of 36", or "Showing 12" when the total is not known. */
 	drillShowing: (shown: number, total?: string) => string;
 	drillSort: Record<"records" | "value" | "count", string>;
+	/** The records order in words: "newest first", "oldest first", "by Priority". */
+	drillSorted: (field: string, dir: "asc" | "desc", time: boolean) => string;
 	drillList: string;
 	drillTable: string;
+	/** An empty Items list. */
 	drillNoItems: string;
+	/** An empty Breakdown or Over time: no group to show. */
+	drillNoGroups: string;
+	/** A Breakdown search that matched nothing. */
+	drillNoMatch: string;
 	drillFailed: string;
 	drillRetry: string;
-	/** A screen-reader name for a mark that opens: "Open, 36. Open the rows behind it." */
+	/** The drill's link no longer opens (the server restarted, the dashboard changed). */
+	drillStale: string;
+	/** Close the out-of-date drill. */
+	drillStaleClose: string;
+	/** A screen-reader name for a mark that opens: "Open, 36. Open what is behind it." */
 	drillMark: (label: string) => string;
-	/** A row in a list with no title field: "Order 3" by the source's noun, else "Row 3". */
-	drillUntitled: (n: number, noun?: string) => string;
-	/** The share of each operand of a formula. */
+	/** A row in a list with no title field: "Task 4123" by its id, else "Task 3" by its place. */
+	drillUntitled: (n: number | string, noun?: string) => string;
+	/** A formula's parts. */
 	drillOperands: string;
+	/** Where a part of a formula is read: the row itself, the whole chart, its time point, the period before. */
+	drillScope: Record<"row" | "total" | "bucket" | "previous", string>;
 	/** A row, or rows, when the source names none: "rows". */
 	drillNoun: (n: number) => string;
 	/** A group in a Breakdown of the change: "36, was 30, +6". */
 	drillChange: (now: string, before: string, change: string) => string;
+	/** The header of a Breakdown of the change: "202 vs 169, +33". */
+	drillVersus: (before: string, change: string) => string;
 	/** The search in a Breakdown's field. */
 	drillSearch: string;
 	/** A ratio's Items: only the rows its numerator counts, "Only Won (12)". */
@@ -44,7 +71,29 @@ export type DrillMessages = {
 	drillCut: string;
 	/** A number's value in the period before: "Before: 30". */
 	drillBefore: (value: string) => string;
+	/** A group with no value of its field: "No Assignee". */
+	drillNone: (field: string) => string;
+	/** Other of one field in a breadcrumb: "Other priority". */
+	drillOtherOf: (field: string) => string;
+	/** A time point in a breadcrumb: "Week of Nov 9". */
+	drillWeekOf: (date: string) => string;
+	/** A true or false value in a list or table. */
+	drillYes: string;
+	drillNo: string;
+	/** A percentile's marker row: "90% are below 4 h". */
+	drillPercentile: (p: number, value: string) => string;
+	/** Over time: the range drawn and its grain picker. */
+	drillRange: (from: string, to: string) => string;
+	drillGrains: Record<"hour" | "day" | "week" | "month" | "quarter" | "year", string>;
+	/** Why a view cannot show, by its code. */
+	drillReasons: Record<DrillReason, string>;
+	/** Open the widget behind the drill in the builder (editing only). */
+	drillOpenInBuilder: string;
+	/** On a phone, a tap first shows the value and this button. */
+	drillSee: (count: string) => string;
 };
+
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 export const ENGLISH_DRILL: DrillMessages = {
 	drillTitle: "Analysis",
@@ -57,26 +106,62 @@ export const ENGLISH_DRILL: DrillMessages = {
 	drillBack: "Back",
 	drillRoot: (title) => title,
 	drillRows: (count) => `${count} rows`,
-	drillShare: (percent) => `${percent} of the step before`,
+	drillWith: (rows, operand, without) =>
+		`${rows} with ${operand}${without === undefined ? "" : ` (${without} without)`}`,
+	drillShare: (percent, of) => `${percent} of ${of ?? "the chart"}`,
 	drillMoved: (now, then) => `${now} now, ${then} when the chart loaded`,
+	drillRefresh: "Refresh",
+	drillYours: (noun) => `Counts include only ${noun} you can see.`,
+	drillOmitted: "Part of this link was left out.",
+	drillEarlier: (range) => `The period before · ${range}`,
 	drillHint: "Click to see what is behind it",
 	drillBy: "Break down by",
 	drillShowing: (shown, total) =>
 		total === undefined ? `Showing ${String(shown)}` : `Showing ${String(shown)} of ${total}`,
 	drillSort: { records: "in record order", value: "highest first", count: "most rows first" },
+	drillSorted: (field, dir, time) =>
+		time ? (dir === "desc" ? "newest first" : "oldest first") : `by ${field}`,
 	drillList: "List",
 	drillTable: "Table",
 	drillNoItems: "No items match.",
-	drillFailed: "This could not be loaded.",
+	drillNoGroups: "Nothing to show here.",
+	drillNoMatch: "No values match the search.",
+	drillFailed: "Couldn't load.",
 	drillRetry: "Try again",
+	drillStale: "This view is out of date.",
+	drillStaleClose: "Close it",
 	drillMark: (label) => `${label}. Open what is behind it.`,
-	drillUntitled: (n, noun) =>
-		`${noun === undefined ? "Row" : noun.charAt(0).toUpperCase() + noun.slice(1)} ${String(n)}`,
+	drillUntitled: (n, noun) => `${noun === undefined ? "Row" : capital(noun)} ${String(n)}`,
 	drillOperands: "Made of",
+	drillScope: {
+		row: "here",
+		total: "of the whole chart",
+		bucket: "of this time point",
+		previous: "in the period before",
+	},
 	drillNoun: (n) => (n === 1 ? "row" : "rows"),
 	drillChange: (now, before, change) => `${now}, was ${before}, ${change}`,
+	drillVersus: (before, change) => `vs ${before}, ${change}`,
 	drillSearch: "Search",
 	drillOnly: (numerator, count) => `Only ${numerator} (${count})`,
 	drillBefore: (value) => `Before: ${value}`,
 	drillCut: "Only the first rows of this answer open; narrow the filters to open the rest.",
+	drillNone: (field) => `No ${field.toLowerCase()}`,
+	drillOtherOf: (field) => `Other ${field.toLowerCase()}`,
+	drillWeekOf: (date) => `Week of ${date}`,
+	drillYes: "Yes",
+	drillNo: "No",
+	drillPercentile: (p, value) => `${String(p)}% are at or below ${value}`,
+	drillRange: (from, to) => `${from} to ${to}`,
+	drillGrains: {
+		hour: "Hour",
+		day: "Day",
+		week: "Week",
+		month: "Month",
+		quarter: "Quarter",
+		year: "Year",
+	},
+	drillReasons: { ...DRILL_REASONS },
+	drillOpenInBuilder: "Open in builder",
+	drillSee: (count) => `See ${count}`,
 };

@@ -49,11 +49,11 @@ export function mayRead(o: Opened, member: string): Promise<boolean> {
 	if (asked !== undefined) return asked;
 	const { principal } = o.scope;
 	const answer =
-		principal.channel !== "user"
-			? Promise.resolve(false)
-			: Promise.resolve(
+		principal.channel === "user"
+			? Promise.resolve(
 					o.x.rt.options.access.can(principal.viewer, "view", { kind: "member", id: member }),
-				);
+				)
+			: Promise.resolve(false);
 	o.reads.set(member, answer);
 	return answer;
 }
@@ -77,7 +77,7 @@ function addedMembers(o: Opened, query: WireQuery, used: readonly string[]): str
 }
 
 /** The first member a drill's query adds that this viewer may not read, if any. */
-export async function refusedMember(
+async function refusedMember(
 	o: Opened,
 	query: WireQuery,
 	used: readonly string[] = [],
@@ -88,11 +88,7 @@ export async function refusedMember(
 }
 
 /** Refused unless the viewer may read every member the drill adds to what the tile showed. */
-export async function authorize(
-	o: Opened,
-	query: WireQuery,
-	used: readonly string[] = [],
-): Promise<void> {
+async function authorize(o: Opened, query: WireQuery, used: readonly string[] = []): Promise<void> {
 	const refused = await refusedMember(o, query, used);
 	if (refused !== undefined)
 		throw new HttpError(403, "FORBIDDEN", `You cannot read the member "${refused}".`);

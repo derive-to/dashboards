@@ -6,15 +6,13 @@ import type {
 	Selection,
 } from "@derive-to/dashboards-core";
 import { EngineError, keptPath } from "@derive-to/dashboards-core/engine";
+import { fingerprint, pathDigest, revisionOf } from "./drill-identity";
 import {
 	type DrillScope,
-	fingerprint,
 	isRowRef,
 	openExecution,
 	openRow,
 	openSelection,
-	pathDigest,
-	revisionOf,
 	sealSelection,
 } from "./drill-seal";
 import { tileContext } from "./endpoints/dashboards";
@@ -129,7 +127,7 @@ async function openPath(scope: DrillScope, entries: readonly string[], exec: str
  * The path normalized and sealed again where it changed: each kept selection bound to the steps
  * now before it, so the next request opens it as it stands.
  */
-async function resealed(scope: DrillScope, kept: readonly Selection[], entries: readonly string[]) {
+function resealed(scope: DrillScope, kept: readonly Selection[], entries: readonly string[]) {
 	return Promise.all(
 		kept.map(async (s, i) => {
 			const parent = await pathDigest(kept.slice(0, i).flatMap((k) => k.steps));
@@ -195,7 +193,7 @@ export async function openDrill(a: Asked): Promise<Opened> {
 }
 
 /** The drill cut back to its first `steps` selections, the rest left out: what a viewer with less access opens. */
-export async function cutTo(o: Opened, steps: number): Promise<Opened> {
+export function cutTo(o: Opened, steps: number): Opened {
 	const kept = o.selections.slice(0, steps);
 	return {
 		...o,

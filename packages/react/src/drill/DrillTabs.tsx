@@ -1,0 +1,53 @@
+import type { DrillView } from "@derive-to/dashboards-core";
+import type { KeyboardEvent } from "react";
+import { useDashboards } from "../context";
+import type { DrillController } from "./useDrill";
+
+const VIEWS = ["breakdown", "trend", "items", "explanation"] as const;
+
+/** The views as tabs, a roving tab stop moved by the arrow keys; one the drill cannot show is disabled, with its reason. */
+export function Tabs({ d }: { d: DrillController }) {
+	const { messages } = useDashboards();
+	const can = d.summary?.can;
+	if (can === undefined) return null;
+	const shown = VIEWS.filter((v) => v !== "explanation" || can.explanation.ok);
+	const open = (v: (typeof VIEWS)[number]) => {
+		// Breakdown opens on the first field it offers, as a fresh step would.
+		const first = d.summary?.offered[0]?.id;
+		const view: DrillView =
+			v === "breakdown" && first !== undefined ? { by: v, member: first } : { by: v };
+		d.setView(view);
+	};
+	const onKey = (event: KeyboardEvent<HTMLDivElement>) => {
+		if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+		const tabs = [
+			...event.currentTarget.querySelectorAll<HTMLButtonElement>("[role=tab]:not(:disabled)"),
+		];
+		const at = tabs.findIndex((t) => t === event.target);
+		tabs[(at + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length]?.focus();
+	};
+	return (
+		<div className="dd-drill-tabs" role="tablist" onKeyDown={onKey}>
+			{shown.map((v) => {
+				const ok = can[v];
+				const selected = d.view?.by === v;
+				return (
+					<button
+						key={v}
+						type="button"
+						role="tab"
+						aria-selected={selected}
+						tabIndex={selected ? 0 : -1}
+						disabled={!ok.ok}
+						title={ok.ok ? undefined : messages.drillReasons[ok.code]}
+						onClick={() => {
+							open(v);
+						}}
+					>
+						{messages.drillViews[v]}
+					</button>
+				);
+			})}
+		</div>
+	);
+}

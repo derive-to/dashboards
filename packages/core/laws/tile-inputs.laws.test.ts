@@ -48,13 +48,13 @@ const base = (): Doc => ({
 	scope: { bySource: {} },
 });
 
-const job = (d: Doc) => d.widgets["jobs"] ?? { kind: "line", title: "", queries: {} };
+const job = (d: Doc) => d.widgets.jobs ?? { kind: "line", title: "", queries: {} };
 
 /** Edits by name: the first four change no tile, the rest may. */
 const EDITS: Record<string, (d: Doc) => unknown> = {
 	retitle: (d) => Object.assign(job(d), { title: "Renamed" }),
 	colour: (d) => Object.assign(job(d), { display: { ...job(d).display, colour: "red" } }),
-	otherWidget: (d) => Object.assign(d.widgets, { other: { ...d.widgets["other"], title: "X" } }),
+	otherWidget: (d) => Object.assign(d.widgets, { other: { ...d.widgets.other, title: "X" } }),
 	meta: (d) => Object.assign(d, { meta: { title: "Ops" } }),
 	keep: (d) => Object.assign(job(d), { display: { ...job(d).display, keepDateRange: true } }),
 	scopeRange: (d) =>
@@ -75,7 +75,7 @@ const EDITS: Record<string, (d: Doc) => unknown> = {
 		}),
 	query: (d) =>
 		Object.assign(job(d).queries, {
-			main: { ...job(d).queries["main"], measures: [{ id: "n", measure: "job.spend" }] },
+			main: { ...job(d).queries.main, measures: [{ id: "n", measure: "job.spend" }] },
 		}),
 	controls: (d) => Object.assign(d, { controls: d.controls.slice(0, 1) }),
 };

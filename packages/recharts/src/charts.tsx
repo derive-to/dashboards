@@ -1,18 +1,21 @@
 import type { TileRendererProps } from "@derive-to/dashboards-react";
 import { type CellFormat, formatCell, formatTick } from "@derive-to/dashboards-react";
+import { useState } from "react";
 import {
 	Bar,
 	BarChart,
+	type BarShapeProps,
 	CartesianGrid,
 	Legend,
 	Line,
 	LineChart,
+	Rectangle,
 	ResponsiveContainer,
 	Tooltip,
 	XAxis,
 	YAxis,
 } from "recharts";
-import { Marks, openPoint } from "./marks";
+import { type Focused, Marks, openPoint } from "./marks";
 import { OTHER_KEY, type Series, toSeries } from "./series";
 
 /** A series' colour: the palette in order, and Other always the quiet grey. */
@@ -44,6 +47,45 @@ function tooltipFormat(series: readonly Series[], format: CellFormat) {
 		typeof value === "number" ? formatCell(value, column, format) : String(value);
 }
 
+/** A tooltip's title, with what a click does when the chart drills. */
+const tooltipLabel = (props: TileRendererProps) => (label: unknown) =>
+	props.drill === undefined ? String(label) : `${String(label)} · ${props.messages.drillHint}`;
+
+/** A click on a bar opens the row behind it, with its series' line. */
+const barClick = (
+	drill: TileRendererProps["drill"],
+	drawn: ReturnType<typeof toSeries>,
+	s: Series,
+) =>
+	drill === undefined
+		? {}
+		: {
+				onClick: (_bar: unknown, point: number) => {
+					openPoint(drill, drawn, { point, series: s });
+				},
+			};
+
+/** A bar's shape: outlined when the keyboard is on it. */
+const barShape = (focused: Focused, key: string) => (props: BarShapeProps) => (
+	<Rectangle
+		{...props}
+		{...(focused?.key === key && focused.point === props.index
+			? { className: "dd-chart-focus", stroke: "var(--dd-ink)", strokeWidth: 2 }
+			: {})}
+	/>
+);
+
+/** A line's dots: only the one the keyboard is on, ringed. */
+const lineDot = (focused: Focused, key: string) =>
+	focused?.key === key
+		? (dot: { index?: number; cx?: number; cy?: number }) =>
+				dot.index === focused.point ? (
+					<circle key={dot.index} className="dd-chart-focus" cx={dot.cx} cy={dot.cy} r={5} />
+				) : (
+					<g key={dot.index} />
+				)
+		: false;
+
 /** A click on a single line opens the point under it; with several, each opens from its own list. */
 function lineClick(drill: TileRendererProps["drill"], drawn: ReturnType<typeof toSeries>) {
 	const [only] = drawn.series;
@@ -57,6 +99,7 @@ function lineClick(drill: TileRendererProps["drill"], drawn: ReturnType<typeof t
 /** A line per series over the x axis, usually time buckets. */
 export function LineTile(props: TileRendererProps) {
 	const { answer, locale, drill } = props;
+	const [focused, setFocused] = useState<Focused>(null);
 	const drawn = toSeries(answer, props);
 	const { points, series } = drawn;
 	const onClick = lineClick(drill, drawn);
@@ -83,7 +126,7 @@ export function LineTile(props: TileRendererProps) {
 						width={56}
 						tickFormatter={axisFormat(series, locale)}
 					/>
-					<Tooltip formatter={tooltipFormat(series, props)} />
+					<Tooltip formatter={tooltipFormat(series, props)} labelFormatter={tooltipLabel(props)} />
 					{series.length > 1 ? <Legend itemSorter={null} formatter={legendText} /> : null}
 					{series.map((s, i) => (
 						<Line
@@ -92,13 +135,13 @@ export function LineTile(props: TileRendererProps) {
 							name={s.label}
 							stroke={color(props, s, i)}
 							strokeWidth={2}
-							dot={false}
+							dot={lineDot(focused, s.key)}
 							isAnimationActive={false}
 						/>
 					))}
 				</LineChart>
 			</ResponsiveContainer>
-			<Marks drill={drill} drawn={drawn} rows={answer.rows.length} />
+			<Marks drill={drill} drawn={drawn} rows={answer.rows.length} onFocusMark={setFocused} />
 		</div>
 	);
 }
@@ -106,6 +149,7 @@ export function LineTile(props: TileRendererProps) {
 /** Bars per x value; when a second field splits them, its values stack, Other on top. */
 export function BarTile(props: TileRendererProps) {
 	const { answer, locale, drill } = props;
+	const [focused, setFocused] = useState<Focused>(null);
 	const drawn = toSeries(answer, props);
 	const { points, series, split } = drawn;
 	return (
@@ -128,7 +172,7 @@ export function BarTile(props: TileRendererProps) {
 						width={56}
 						tickFormatter={axisFormat(series, locale)}
 					/>
-					<Tooltip formatter={tooltipFormat(series, props)} />
+					<Tooltip formatter={tooltipFormat(series, props)} labelFormatter={tooltipLabel(props)} />
 					{series.length > 1 ? <Legend itemSorter={null} formatter={legendText} /> : null}
 					{series.map((s, i) => (
 						<Bar
@@ -139,18 +183,13 @@ export function BarTile(props: TileRendererProps) {
 							{...(split ? { stackId: "split", stroke: "var(--dd-surface)", strokeWidth: 2 } : {})}
 							radius={split && i < series.length - 1 ? 0 : [4, 4, 0, 0]}
 							isAnimationActive={false}
-							{...(drill === undefined
-								? {}
-								: {
-										onClick: (_bar: unknown, point: number) => {
-											openPoint(drill, drawn, { point, series: s });
-										},
-									})}
+							{...barClick(drill, drawn, s)}
+							shape={barShape(focused, s.key)}
 						/>
 					))}
 				</BarChart>
 			</ResponsiveContainer>
-			<Marks drill={drill} drawn={drawn} rows={answer.rows.length} />
+			<Marks drill={drill} drawn={drawn} rows={answer.rows.length} onFocusMark={setFocused} />
 		</div>
 	);
 }

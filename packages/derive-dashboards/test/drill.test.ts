@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { drill, post, ref, rowAt, stateFor, tile } from "./drill-fixture";
+import { deeperPath, drill, post, ref, rowAt, stateFor, tile } from "./drill-fixture";
 
 /**
  * A click sends back a selection the server sealed from the answer it drew; the drill reads the
@@ -8,16 +8,14 @@ import { drill, post, ref, rowAt, stateFor, tile } from "./drill-fixture";
  */
 
 const keys = (body: Awaited<ReturnType<typeof drill>>["body"]) =>
-	body.view?.items?.map((i) => i.key?.["id"]);
+	body.view?.items?.map((i) => i.key?.id);
 
 describe("a tile's answer", () => {
 	it("carries its execution and the answer sealed once, never a value in the clear", async () => {
 		const answer = await tile("a", "byStatus");
 		expect(answer.drill?.answer).toMatch(/^[\w-]+\.[\w-]+$/u);
 		expect(answer.drill?.closed).toBeUndefined();
-		expect(`${answer.drill?.answer ?? ""}${answer.drill?.execution ?? ""}`).not.toMatch(
-			/open|done|status/u,
-		);
+		expect(JSON.stringify(answer.drill)).not.toMatch(/open|done|status/u);
 	});
 });
 
@@ -25,7 +23,7 @@ describe("a drill into a bar", () => {
 	it("opens a small group on its items, counted by its own query", async () => {
 		const state = await stateFor("a", "byStatus", "open", { view: { by: "breakdown" } });
 		const { body } = await drill("a", state);
-		expect(body.state?.["view"]).toEqual({ by: "items" });
+		expect(body.state?.view).toEqual({ by: "items" });
 		expect(body.summary).toMatchObject({
 			value: { t: "int", v: "2" },
 			itemCount: { t: "int", v: "2" },
@@ -47,7 +45,7 @@ describe("a drill into a bar", () => {
 			"task.title",
 			"task.createdAt",
 		]);
-		expect(body.view?.["fixed"]).toEqual(["task.status"]);
+		expect(body.view?.fixed).toEqual(["task.status"]);
 		expect(body.view?.items?.[0]?.values).toEqual({
 			"task.status": "open",
 			"task.priority": "low",
@@ -63,7 +61,7 @@ describe("a drill into a bar", () => {
 		// Free text (a title) is not offered unless the model prefers it.
 		expect(body.view?.offered?.map((f) => f.id)).toEqual(["task.team.name", "task.priority"]);
 		expect(body.view?.answer?.rows).toEqual([["Core", { t: "int", v: "2" }]]);
-		const path = [...(body.state?.["path"] as string[]), ref(body.view?.drill, 0)];
+		const path = deeperPath(body);
 		expect(keys((await drill("a", { ...state, path, view: { by: "items" } })).body)).toEqual([
 			"t2",
 			"t1",
@@ -81,8 +79,8 @@ describe("a drill into a bar", () => {
 		const unnamed = await drill("a", await stateFor("a", "two", "open"));
 		expect(unnamed.body.error?.code).toBe("SELECTION_INVALID");
 		const { body } = await drill("a", await stateFor("a", "two", "open", { entry: "m2" }));
-		expect(body.summary?.["semantics"]).toBe("distinct");
-		expect(body.view?.items?.map((i) => i.values["count"])).toEqual([
+		expect(body.summary?.semantics).toBe("distinct");
+		expect(body.view?.items?.map((i) => i.values.count)).toEqual([
 			{ t: "int", v: "1" },
 			{ t: "int", v: "1" },
 		]);

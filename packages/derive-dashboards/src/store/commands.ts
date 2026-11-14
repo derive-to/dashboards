@@ -13,12 +13,12 @@ export async function keptCommands(tx: DashAdapter, draftId: unknown): Promise<K
 		orderBy: [{ field: "seq", direction: "asc" }],
 	});
 	return rows.map((r) => ({
-		commandId: String(r["command_id"]),
+		commandId: String(r.command_id),
 		// The bodies were checked by the command schema when they were applied.
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion
-		body: r["body"] as CommandBody,
-		revision: Number(r["revision"]),
-		digest: String(r["digest"]),
+		body: r.body as CommandBody,
+		revision: Number(r.revision),
+		digest: String(r.digest),
 	}));
 }
 

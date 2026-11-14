@@ -1,5 +1,5 @@
 import { EngineError } from "../../error/refusal";
-import type { Model } from "../../model/types";
+import type { MeasureDef, Model } from "../../model/types";
 import type { WireFilter } from "../filter";
 import type { CalcAlias, MeasureAlias, WireQuery } from "../types";
 import { drillMeasure, lineMeasure, operandSet, rowsMeasure } from "./line";
@@ -7,7 +7,7 @@ import { minName, ROW_COUNT } from "./synthetic";
 import type { Drill } from "./types";
 
 /** Breakdown draws the top groups and puts the rest in Other. */
-export const BREAKDOWN_TOP = 10;
+const BREAKDOWN_TOP = 10;
 
 const anded = (set: WireQuery, parts: readonly (WireFilter | undefined)[]): WireQuery => {
 	const kept = parts.filter((f): f is WireFilter => f !== undefined);
@@ -42,7 +42,10 @@ export function population(
 		set.time === undefined
 			? {}
 			: { time: { dimension: set.time.dimension, range: set.time.range } };
-	return anded({ ...set, ...time }, [set.filters, lineFilter(model, set, drill, numerator)]);
+	return anded({ ...set, ...time }, [
+		set.filters,
+		lineFilter(model, set, drill, { numerator: numerator === true }),
+	]);
 }
 
 /** A line's own filter, its rows' `where`, its operand set, and its numerator's `where`; none for a formula. */
@@ -50,8 +53,7 @@ export function lineFilter(
 	model: Model,
 	set: WireQuery,
 	drill: Drill,
-	numerator?: boolean,
-	operandToo = true,
+	only?: { numerator?: boolean; operand?: boolean },
 ): WireFilter | undefined {
 	const line = lineMeasure(model, set, drill);
 	if (line === undefined) return undefined;
@@ -62,17 +64,22 @@ export function lineFilter(
 			"The ratio's denominator is not a measure of its source.",
 		);
 	const where = "where" in rows.def ? rows.def.where : undefined;
-	const isSet = operandSet(model, set.source, rows.name);
-	const operand: WireFilter | undefined =
-		isSet === undefined || !operandToo
-			? undefined
-			: { member: isSet, op: "equals", values: [true] };
-	const top =
-		line.def.kind === "ratio" && numerator === true
-			? model.sources[set.source]?.measures[line.def.numerator]
-			: undefined;
-	const extra = top !== undefined && "where" in top ? top.where : undefined;
+	const operand = only?.operand === false ? undefined : operandFilter(model, set.source, rows.name);
+	const extra = only?.numerator === true ? numeratorWhere(model, set.source, line.def) : undefined;
 	return andAll([line.entry.filter, where, operand, extra]);
+}
+
+/** The filter "the operand is set", for a measure that counts only rows with a value. */
+function operandFilter(model: Model, source: string, name: string): WireFilter | undefined {
+	const isSet = operandSet(model, source, name);
+	return isSet === undefined ? undefined : { member: isSet, op: "equals", values: [true] };
+}
+
+/** A ratio's numerator `where`, for the Only filter. */
+function numeratorWhere(model: Model, source: string, def: MeasureDef) {
+	if (def.kind !== "ratio") return;
+	const top = model.sources[source]?.measures[def.numerator];
+	return top !== undefined && "where" in top ? top.where : undefined;
 }
 
 /** The row count over a filter, as one more measure of a query. */
@@ -95,7 +102,7 @@ export function summaryQuery(
 ): { query: WireQuery; count: MeasureAlias; all?: MeasureAlias } {
 	const count: MeasureAlias = `m${set.measures.length + 1}`;
 	const filter = lineFilter(model, set, drill);
-	const loose = lineFilter(model, set, drill, false, false);
+	const loose = lineFilter(model, set, drill, { operand: false });
 	const measures = [...set.measures, counted(set, count, filter)];
 	if (JSON.stringify(loose) === JSON.stringify(filter))
 		return { query: { ...set, measures }, count };
@@ -202,9 +209,9 @@ export function distinctQuery(
 	field: string,
 	page: { skip: number; take: number },
 ): WireQuery {
-	const counted = countQuery(rows);
+	const all = countQuery(rows);
 	return {
-		...anded(counted, [counted.filters, { member: field, op: "set", values: [] }]),
+		...anded(all, [all.filters, { member: field, op: "set", values: [] }]),
 		dimensions: [{ id: "d1", member: field }],
 		order: [
 			{ by: "m1", dir: "desc" },

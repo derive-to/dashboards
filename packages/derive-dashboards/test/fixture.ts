@@ -141,6 +141,7 @@ export type Body = {
 	next?: number;
 	issues?: unknown;
 	receipt?: { cache: string; answeredBy: string };
+	drill?: unknown;
 };
 
 export async function call(

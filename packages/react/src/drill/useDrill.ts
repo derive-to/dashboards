@@ -3,43 +3,106 @@ import type {
 	DrillItem,
 	DrillItemsView,
 	DrillState,
+	DrillSummary,
 	DrillView,
 } from "@derive-to/dashboards-core";
 import { useEffect, useRef, useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
+import type { DashboardsClient } from "../client";
 import { useDashboards } from "../context";
-import { type DrillChange, type DrillHistory, deeper, drillKey, onEntry, upTo } from "./state";
+import {
+	type DrillChange,
+	type DrillHistory,
+	deeper,
+	drillKey,
+	onEntry,
+	pathKey,
+	upTo,
+} from "./state";
 
-/** The pages of Items read past the first, for one drill. */
-function useMorePages(state: DrillState | undefined, first: DrillItemsView | undefined) {
-	const { client } = useDashboards();
-	const [pages, setPages] = useState<{ key: string; views: DrillItemsView[] }>({
-		key: "",
-		views: [],
-	});
+/** Whether a view needs the summary read with it: to pick the first view, or to explain a formula. */
+const needsSummary = (view: DrillView) =>
+	(view.by === "breakdown" && view.member === undefined) || view.by === "explanation";
+
+/**
+ * Reads a drill for one state: each read aborts when the state moves on (the server then
+ * cancels its statements), and a path whose summary is known reads its next view without it.
+ */
+function useAsk(client: DashboardsClient, scope: string, known: Map<string, DrillSummary>) {
+	const running = useRef<AbortController | undefined>(undefined);
+	useEffect(
+		() => () => {
+			running.current?.abort();
+		},
+		[],
+	);
+	return async (state: DrillState, page?: { after: string }): Promise<DrillAnswer> => {
+		const stop = new AbortController();
+		if (page === undefined) {
+			running.current?.abort();
+			running.current = stop;
+		}
+		const have = known.get(`${scope}|${pathKey(state)}`);
+		const skip = have !== undefined && (page !== undefined || !needsSummary(state.view));
+		const answer = await client.drill(
+			{ state, ...(page === undefined ? {} : { page }), ...(skip ? { summary: false } : {}) },
+			stop.signal,
+		);
+		if (answer.summary !== undefined)
+			known.set(`${scope}|${pathKey(answer.state)}`, answer.summary);
+		return answer.summary === undefined && have !== undefined
+			? { ...answer, summary: have }
+			: answer;
+	};
+}
+
+type Pages = { key: string; views: DrillItemsView[]; failed?: Error };
+
+/** The pages of Items read past the first, for one drill and one viewer. */
+function useMorePages(
+	key: string,
+	state: DrillState | undefined,
+	first: DrillItemsView | undefined,
+	ask: ReturnType<typeof useAsk>,
+) {
+	const [pages, setPages] = useState<Pages>({ key: "", views: [] });
 	const [loading, setLoading] = useState(false);
-	const key = state === undefined ? "" : drillKey(state);
-	const views = pages.key === key ? pages.views : [];
-	const last = views.at(-1) ?? first;
+	const mine = pages.key === key ? pages : { key, views: [] };
+	const last = mine.views.at(-1) ?? first;
 	const more = async () => {
 		if (state === undefined || last?.next === undefined || loading) return;
 		setLoading(true);
 		try {
-			const answer = await client.drill({ state, page: { after: last.next } });
-			if (answer.view.by === "items") setPages({ key, views: [...views, answer.view] });
+			const answer = await ask(state, { after: last.next });
+			// An answer for another drill or viewer than the one shown now is dropped.
+			const view = answer.view;
+			if (view.by === "items")
+				setPages((p) =>
+					p.key !== key && p.key !== "" ? p : { key, views: [...mine.views, view] },
+				);
+		} catch (error) {
+			setPages({ ...mine, failed: error instanceof Error ? error : new Error(String(error)) });
 		} finally {
 			setLoading(false);
 		}
 	};
-	const items: DrillItem[] = [first, ...views].flatMap((v) => v?.items ?? []);
-	return { items, more, hasMore: last?.next !== undefined, loadingMore: loading };
+	const items: DrillItem[] = [first, ...mine.views].flatMap((v) => v?.items ?? []);
+	return {
+		items,
+		more,
+		hasMore: last?.next !== undefined,
+		loadingMore: loading,
+		...(mine.failed === undefined ? {} : { moreError: mine.failed }),
+	};
 }
 
 /**
- * When the server normalizes a state (picks the first view, drops a step that fixed a field
- * twice), the host is told, and the answer it already has serves the new state too.
+ * When the server normalizes a state (seals a clicked row, picks the first view, drops a step
+ * that fixed a field twice), the host is told, and the answer it already has serves the new
+ * state too.
  */
 function useNormalized(
+	scope: string,
 	state: DrillState | undefined,
 	answer: DrillAnswer | undefined,
 	onChange: DrillChange,
@@ -51,9 +114,9 @@ function useNormalized(
 		if (state === undefined || answer === undefined) return;
 		const normal = drillKey(answer.state);
 		if (normal === drillKey(state)) return;
-		void mutate(["dd-drill", normal], answer, { revalidate: false });
+		void mutate(["dd-drill", scope, normal], answer, { revalidate: false });
 		latest.current(answer.state, "replace");
-	}, [state, answer, mutate]);
+	}, [scope, state, answer, mutate]);
 }
 
 export type DrillOptions = { state: DrillState | undefined; onStateChange: DrillChange };
@@ -76,6 +139,10 @@ function movesOf(state: DrillState | undefined, move: DrillChange) {
 		/** Another line of the tile: a formula's part, drilled on its own. */
 		openEntry: (entry: string) => {
 			at((s) => onEntry(s, entry), "push");
+		},
+		/** A drill the server sealed (a formula's part in its own scope), opened as it is. */
+		openState: (next: DrillState) => {
+			move(next, "push");
 		},
 		/** One step up; at the first step, Back closes the drill. */
 		back: () => {
@@ -100,25 +167,27 @@ function statusOf(asked: { data?: unknown; error?: unknown }): "loading" | "read
  * its state, and the moves a person makes (another view, a step deeper, Back, a breadcrumb,
  * close), each told to the host as the next state with whether Back should undo it. Headless:
  * no markup or styles. The state is the host's (in its URL, say); the controller never writes
- * history itself.
+ * history itself. Its answers are cached per viewer and client (`viewerKey` on the provider),
+ * and a read the person moved on from is aborted.
  */
 export function useDrill({ state, onStateChange }: DrillOptions) {
-	const { client } = useDashboards();
-	const asked = useSWR(state === undefined ? null : ["dd-drill", drillKey(state)], () =>
-		state === undefined ? Promise.reject(new Error("No drill.")) : client.drill({ state }),
+	const { client, cacheScope } = useDashboards();
+	const known = useRef(new Map<string, DrillSummary>());
+	const ask = useAsk(client, cacheScope, known.current);
+	const key = state === undefined ? null : (["dd-drill", cacheScope, drillKey(state)] as const);
+	const asked = useSWR(key, () =>
+		state === undefined ? Promise.reject(new Error("No drill.")) : ask(state),
 	);
 	const answer = asked.data;
-	useNormalized(state, answer, onStateChange);
+	useNormalized(cacheScope, state, answer, onStateChange);
 	const shown = answer?.view;
 	const itemsView = shown?.by === "items" ? shown : undefined;
-	const pages = useMorePages(state, itemsView);
+	const pages = useMorePages(`${cacheScope}|${key?.[2] ?? ""}`, state, itemsView, ask);
 	return {
 		state,
 		answer,
-		summary: answer?.summary,
-		path: answer?.path ?? [],
+		...answered(answer),
 		view: state?.view,
-		shown,
 		items: { ...pages, view: itemsView },
 		status: statusOf(asked),
 		error: asked.error instanceof Error ? asked.error : undefined,
@@ -126,5 +195,12 @@ export function useDrill({ state, onStateChange }: DrillOptions) {
 		...movesOf(state, onStateChange),
 	};
 }
+
+/** What an answer shows: its summary, its breadcrumbs, its view. */
+const answered = (answer: DrillAnswer | undefined) => ({
+	summary: answer?.summary,
+	path: answer?.path ?? [],
+	shown: answer?.view,
+});
 
 export type DrillController = ReturnType<typeof useDrill>;

@@ -13,7 +13,6 @@ describe("starting the server", () => {
 		const connections = { [key]: { query: () => null } };
 		expect(() =>
 			deriveDashboards({
-				drill: true,
 				...options,
 				connections,
 			} as never),
@@ -35,7 +34,6 @@ describe("starting the server", () => {
 		const sources = { ...options.model.sources, bad: { in: "nowhere" } };
 		expect(() =>
 			deriveDashboards({
-				drill: true,
 				...options,
 				model: { ...options.model, sources },
 			} as never),

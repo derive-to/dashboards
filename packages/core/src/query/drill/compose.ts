@@ -23,7 +23,7 @@ const refuse = (message: string): never => {
 };
 
 /** One field at one value; no value is the rows where it is not set. */
-export function equalsLeaf(member: string, value: Primitive): WireFilter {
+function equalsLeaf(member: string, value: Primitive): WireFilter {
 	return value === null
 		? { member, op: "notSet", values: [] }
 		: { member, op: "equals", values: [value] };

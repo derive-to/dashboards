@@ -4,6 +4,7 @@ import {
 	type DrillSummary,
 	type DrillView,
 	type Grain,
+	isMark,
 	resolveDimension,
 	type WireQuery,
 } from "@derive-to/dashboards-core";
@@ -16,8 +17,9 @@ import {
 } from "@derive-to/dashboards-core/engine";
 import { clockOf, drillRead } from "./drill-access";
 import { otherChange } from "./drill-change";
+import { pathDigest } from "./drill-identity";
 import type { Opened } from "./drill-open";
-import { drawnOf, pathDigest, sealAnswer } from "./drill-seal";
+import { drawnOf, sealAnswer } from "./drill-seal";
 import { numberOf } from "./drill-totals";
 import type { Answered } from "./execute";
 
@@ -127,21 +129,25 @@ export async function groupedView(
 	if (view.by === "trend") return { shown: await trendView(o, rows, view, ask.offered), view };
 	const fields =
 		view.first === true ? ask.offered.map((f) => f.id).slice(0, FIRST_TRIES) : [view.member ?? ""];
-	for (const member of fields) {
-		const shown = await breakdownView(o, {
-			line: ask.line,
-			offered: ask.offered,
-			view,
-			rows,
-			member,
-		});
-		const groups = shown.answer.rows.filter((r) =>
-			r.every((c) => typeof c !== "object" || c === null || !("mark" in c)),
-		);
-		if (groups.length !== 1 || member === fields.at(-1))
-			return { shown, view: { by: "breakdown", member } };
-	}
-	return unsupported("There is no field to break this down by.");
+	return firstTelling(o, { line: ask.line, offered: ask.offered, view, rows }, fields);
+}
+
+/**
+ * The first of the fields whose Breakdown tells something: more than one group (one group is
+ * the step itself again). Tried one after another, since each is a read; the last is kept anyway.
+ */
+async function firstTelling(
+	o: Opened,
+	ask: Omit<Parameters<typeof breakdownView>[1], "member">,
+	fields: readonly string[],
+): Promise<{ shown: DrillGroupedView; view: DrillView }> {
+	const [member, ...rest] = fields;
+	if (member === undefined) return unsupported("There is no field to break this down by.");
+	const shown = await breakdownView(o, { ...ask, member });
+	const groups = shown.answer.rows.filter((r) => r.every((c) => !isMark(c)));
+	return groups.length !== 1 || rest.length === 0
+		? { shown, view: { by: "breakdown", member } }
+		: firstTelling(o, ask, rest);
 }
 
 /** Whether a field's values are text a person can search: a string or a ref, never a number's bucket. */
@@ -167,12 +173,32 @@ async function breakdownView(
 		member: string;
 	},
 ): Promise<DrillGroupedView> {
+	const { member } = ask;
+	const { answer, text, rankedBy, compared } = await readBreakdown(o, ask);
+	const more = answer.rows.some((r) => r.some((c) => isMark(c) && c.mark === "other"));
+	const drill = await sealedView(o, answer, {
+		limited: true,
+		...(text === undefined ? {} : { search: { member, text } }),
+	});
+	return {
+		by: "breakdown",
+		answer,
+		drill,
+		offered: ask.offered,
+		member,
+		...(compared ? { change: true as const } : {}),
+		...((more || text !== undefined) && searchable(o, member) ? { searchable: true as const } : {}),
+		...(text === undefined ? {} : { search: text }),
+		...(rankedBy === undefined || compared ? {} : { rankedBy }),
+	};
+}
+
+/** A Breakdown's read: the query for its field (searched, ranked, against the comparison) and its answer. */
+async function readBreakdown(o: Opened, ask: Parameters<typeof breakdownView>[1]) {
 	const { view, member, line } = ask;
 	const compare = o.x.query.time?.compare;
-	const text =
-		view.search === undefined || view.search === "" || view.member !== member
-			? undefined
-			: view.search;
+	const asked = view.member === member ? view.search : undefined;
+	const text = asked === "" ? undefined : asked;
 	const query = breakdownQuery(ask.rows, member, o.drill, {
 		...(compare === undefined ? {} : { compare }),
 		...(text === undefined ? {} : { search: text }),
@@ -181,24 +207,10 @@ async function breakdownView(
 	const read = await drillRead(o, compare === undefined ? query : { ...query, total: true }, [
 		member,
 	]);
-	const answer = compare === undefined ? read : otherChange(read);
-	const more = answer.rows.some((r) =>
-		r.some((c) => typeof c === "object" && c !== null && "mark" in c && c.mark === "other"),
-	);
-	const search = text === undefined ? undefined : { member, text };
-	const rankedBy = line.additive ? undefined : query.measures.at(-1)?.id;
 	return {
-		by: "breakdown",
-		answer,
-		drill: await sealedView(o, answer, {
-			limited: true,
-			...(search === undefined ? {} : { search }),
-		}),
-		offered: ask.offered,
-		member,
-		...(compare === undefined ? {} : { change: true as const }),
-		...((more || text !== undefined) && searchable(o, member) ? { searchable: true as const } : {}),
-		...(text === undefined ? {} : { search: text }),
-		...(rankedBy === undefined || compare !== undefined ? {} : { rankedBy }),
+		answer: compare === undefined ? read : otherChange(read),
+		text,
+		rankedBy: line.additive ? undefined : query.measures.at(-1)?.id,
+		compared: compare !== undefined,
 	};
 }

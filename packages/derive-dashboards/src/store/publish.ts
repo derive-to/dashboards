@@ -31,9 +31,9 @@ import { tenantHash } from "./tenant";
 async function publishedDoc(tx: DashAdapter, draft: Row, dashboard: Row, expected: number) {
 	const head = await headDoc(tx, dashboard);
 	expectHead(head.version, expected);
-	if (head.version === Number(draft["base_version"]) || head.doc === undefined)
+	if (head.version === Number(draft.base_version) || head.doc === undefined)
 		return { doc: draftDoc(draft), head: head.version };
-	const merged = replay(head.doc, await keptCommands(tx, draft["id"]));
+	const merged = replay(head.doc, await keptCommands(tx, draft.id));
 	const refused = merged.outcomes.flatMap((o) => (o.applied ? [] : [o.issue]));
 	const [issue] = refused;
 	if (issue !== undefined)
@@ -133,18 +133,16 @@ async function answeredBefore(
 	const done = await earlier(tx, a.id, a.requestId, a.author);
 	const { draft, dashboard } = rows;
 	if (done !== null) {
-		if (draft?.["state"] === "open")
+		if (draft?.state === "open")
 			throw new HttpError(
 				409,
 				"REQUEST_REUSED",
-				`The request id "${a.requestId}" already published version ${String(done["n"])}. Send a new one for this publish.`,
+				`The request id "${a.requestId}" already published version ${String(done.n)}. Send a new one for this publish.`,
 			);
-		return Number(done["n"]);
+		return Number(done.n);
 	}
-	const quiet = draft?.["state"] === "closed" && draft["closed_by"] === a.requestId;
-	return quiet && dashboard["current_version"] !== null
-		? Number(dashboard["current_version"])
-		: null;
+	const quiet = draft?.state === "closed" && draft.closed_by === a.requestId;
+	return quiet && dashboard.current_version !== null ? Number(dashboard.current_version) : null;
 }
 
 /**
@@ -170,12 +168,12 @@ export function publish(
 		const draft = await draftRow(tx, a.id, a.author);
 		const before = await answeredBefore(tx, a, { draft, dashboard });
 		if (before !== null) return { dashboardId: a.id, version: before };
-		if (draft?.["state"] !== "open") throw draftClosed();
+		if (draft?.state !== "open") throw draftClosed();
 		const row = draft;
 		expectRevision(row, a.expectedRevision);
-		const current = dashboard["current_version"];
+		const current = dashboard.current_version;
 		// A draft with no edits changes nothing: it closes, and no empty version is made.
-		if (Number(row["revision"]) === 0 && current !== null) {
+		if (Number(row.revision) === 0 && current !== null) {
 			await advanceDraft(tx, row, { state: "closed", closed_by: a.requestId, updated_at: now() });
 			return { dashboardId: a.id, version: Number(current) };
 		}
@@ -183,15 +181,15 @@ export function publish(
 		const n = head + 1;
 		await insertVersion(tx, {
 			...a,
-			dashboardId: dashboard["id"],
+			dashboardId: dashboard.id,
 			n,
 			doc,
-			basedOn: Number(row["base_version"]),
+			basedOn: Number(row.base_version),
 		});
-		await advanceHead(tx, dashboard["id"], head, doc);
+		await advanceHead(tx, dashboard.id, head, doc);
 		await tx.deleteMany({
 			table: "dd_dashboard_draft_command",
-			where: [{ field: "draft_id", value: row["id"] }],
+			where: [{ field: "draft_id", value: row.id }],
 		});
 		await advanceDraft(tx, row, { state: "closed", updated_at: now() });
 		return { dashboardId: a.id, version: n, ...(replayedOn === undefined ? {} : { replayedOn }) };

@@ -19,11 +19,12 @@ import {
 } from "@derive-to/dashboards-core/engine";
 import { drillRead, readableColumns, running } from "./drill-access";
 import { distinctItems } from "./drill-distinct";
+import { fingerprint } from "./drill-identity";
 import { itemId, keyHidden, linked } from "./drill-item-id";
 import type { Opened } from "./drill-open";
-import { fingerprint } from "./drill-seal";
 import { lineValue } from "./drill-summary";
-import { type Execution, type Page, readPage } from "./execute";
+import type { Execution } from "./execute";
+import { type Page, readPage } from "./records-read";
 
 const ITEMS_LIMIT = 50;
 
@@ -124,18 +125,29 @@ export async function drillItems(
 		itemsOf(o, running(o.x, rows), read, { line, column: ask.column }),
 		page.after === undefined ? numeratorOf(o, set, line, ask.only) : Promise.resolve({}),
 	]);
+	return { ...itemsView(listed, { title, badge, sorted, fixed }, line), ...numerator };
+}
+
+type Shape = ReturnType<typeof itemsShape>;
+
+/** The Items view from a page: the title and badge only where their column is listed. */
+function itemsView(
+	listed: Awaited<ReturnType<typeof itemsOf>>,
+	hints: { [K in "title" | "badge" | "sorted"]: Shape[K] | undefined } & Pick<Shape, "fixed">,
+	line: LineSemantics,
+): DrillItemsView {
+	const { title, badge, sorted, fixed } = hints;
 	const shown = (member: string | undefined) =>
 		member !== undefined && listed.columns.some((c) => c.member === member);
 	return {
 		by: "items",
 		...listed,
-		...(shown(title) ? { title } : {}),
+		...(title !== undefined && shown(title) ? { title } : {}),
 		...(badge !== undefined && shown(badge.member) ? { badge } : {}),
 		...(line.value === undefined ? {} : { value: line.value }),
 		...(sorted === undefined ? {} : { sorted }),
 		...(fixed.length === 0 ? {} : { fixed }),
 		...(line.percentile === undefined ? {} : { percentile: line.percentile }),
-		...numerator,
 		sort: line.ranked === true ? "value" : "records",
 	};
 }

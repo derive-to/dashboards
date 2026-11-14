@@ -73,7 +73,7 @@ function adapterOver(id: string, runner: SqlRunner): DashAdapter {
 		},
 		async count({ table, where }) {
 			const [row] = await runner.run(count(dialect, table, where ?? []));
-			return Number(row?.["n"] ?? 0);
+			return Number(row?.n ?? 0);
 		},
 		transaction: (fn) => runner.transaction((tx) => fn(adapterOver(id, tx))),
 		classifyError(error) {
@@ -86,9 +86,9 @@ function adapterOver(id: string, runner: SqlRunner): DashAdapter {
 			execute: (ddl) => runner.execute(ddl),
 			columns: async () =>
 				(await runner.run({ strings: [CATALOG[dialect]], values: [] })).map((row) => ({
-					table: text(row["table"]),
-					column: text(row["column"]),
-					...(row["schema"] === undefined ? {} : { schema: text(row["schema"]) }),
+					table: text(row.table),
+					column: text(row.column),
+					...(row.schema === undefined ? {} : { schema: text(row.schema) }),
 				})),
 		},
 	};

@@ -1,45 +1,62 @@
-import type { Cell, DrillItem, DrillItemsView, RecordColumn } from "@derive-to/dashboards-core";
-import { formatCell } from "../format";
+import type { Cell, DrillItem, DrillItemsView, ItemColumn } from "@derive-to/dashboards-core";
+import { formatCell, formatInstantAt } from "../format";
 import type { CellFormat, Messages } from "../messages";
+import type { RowContent } from "../RowBody";
 
-/** A time as a short date for a list: "Nov 11". */
-function shortDate(text: string, locale?: string): string {
-	const date = new Date(text.replace(/(\.\d{3})\d+/u, "$1"));
-	if (Number.isNaN(date.getTime())) return text;
-	return new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" }).format(date);
-}
+type Format = CellFormat & { messages: Messages };
 
-/** One value as a list shows it: a date short, a boolean as its field's name when true. */
-function valueText(
-	cell: Cell,
-	column: RecordColumn,
-	format: CellFormat & { messages: Messages },
-): string | undefined {
+/** A column's own format for a cell: its type, its unit (a currency) and its time zone. */
+export const columnShape = (c: ItemColumn) => ({
+	type: c.type,
+	...(c.unit === undefined ? {} : { unit: c.unit }),
+	...(c.format?.unit === undefined ? {} : { unit: c.format.unit }),
+});
+
+/**
+ * One value as a list shows it, labelled so a row reads on its own: a time as "Created Nov 9" in
+ * the dashboard's zone, a number with its unit and label, a true field by its name.
+ */
+function valueText(cell: Cell, column: ItemColumn, format: Format): string | undefined {
 	if (cell === null || cell === "") return undefined;
-	if (column.type === "time" && typeof cell === "string") return shortDate(cell, format.locale);
+	if (column.type === "time" && typeof cell === "string")
+		return `${column.label} ${formatInstantAt(cell, "day", format.locale, format.timeZone)}`;
 	if (typeof cell === "boolean") return cell ? column.label : undefined;
-	return formatCell(cell, { type: column.type }, format);
+	const text = formatCell(cell, columnShape(column), format);
+	return typeof cell === "string" ? text : `${column.label} ${text}`;
 }
 
 /** What a list row shows of an item: its title, up to three other values, its badge. */
-export type ItemParts = { title: string; meta: string[]; badge?: { text: string; tone?: string } };
+export type ItemParts = Pick<RowContent, "title" | "meta" | "badge">;
+
+/** An item's own name when no field names it: its id when its key is shown, else its place. */
+const untitled = (item: DrillItem, n: number, noun: string | undefined, format: Format) =>
+	format.messages.drillUntitled(item.key === undefined ? n : item.id, noun);
 
 /** An item's parts for a list, by the view's title and badge fields (Rules, section 7). */
 export function itemParts(
 	view: DrillItemsView,
 	item: DrillItem,
 	row: { n: number; noun?: string | undefined },
-	format: CellFormat & { messages: Messages },
+	format: Format,
 ): ItemParts {
-	const text = (c: RecordColumn) => valueText(item.values[c.member] ?? null, c, format);
+	const text = (c: ItemColumn) => valueText(item.values[c.member] ?? null, c, format);
 	const titled = view.columns.find((c) => c.member === view.title);
+	const named = titled === undefined ? null : (item.values[titled.member] ?? null);
 	const title =
-		(titled === undefined ? undefined : text(titled)) ??
-		format.messages.drillUntitled(row.n, row.noun);
+		titled === undefined || named === null || named === ""
+			? untitled(item, row.n, row.noun, format)
+			: formatCell(named, columnShape(titled), format);
 	const badgeColumn = view.columns.find((c) => c.member === view.badge?.member);
+	const fixed = new Set(view.fixed ?? []);
 	// The line's own value (a sum's, an average's) always shows, before the other fields.
 	const meta = view.columns
-		.filter((c) => c !== titled && c !== badgeColumn && c.member !== view.numerator?.flag)
+		.filter(
+			(c) =>
+				c !== titled &&
+				c !== badgeColumn &&
+				c.member !== view.numerator?.flag &&
+				!fixed.has(c.member),
+		)
 		.toSorted((a, b) => Number(b.member === view.value) - Number(a.member === view.value))
 		.flatMap((c) => text(c) ?? [])
 		.slice(0, 3);
@@ -55,7 +72,7 @@ function numeratorBadge(view: DrillItemsView, item: DrillItem) {
 }
 
 /** An item's badge: a ratio's numerator name on a row it counts, else its badge field's value. */
-function badgeOf(view: DrillItemsView, item: DrillItem, column: RecordColumn | undefined) {
+function badgeOf(view: DrillItemsView, item: DrillItem, column: ItemColumn | undefined) {
 	const counted = numeratorBadge(view, item);
 	if (counted !== undefined) return counted;
 	const value = item.values[column?.member ?? ""];

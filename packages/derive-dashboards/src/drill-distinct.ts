@@ -27,19 +27,28 @@ const cellOf = (cell: ResultCell | undefined): Cell =>
  */
 function joinedKey(o: Opened, field: string) {
 	const { model } = o.x.rt.options;
-	const source = o.x.query.source;
-	const def = model.sources[source];
+	const { source } = o.x.query;
 	const dim = resolveDimension(model, source, field)?.dimension;
 	const column = dim !== undefined && "column" in dim ? dim.column : undefined;
-	const join = Object.values(def?.joins ?? {}).find(
+	const join = Object.values(model.sources[source]?.joins ?? {}).find(
 		(j) => j.relationship !== "one_to_many" && j.on.length === 1 && j.on[0]?.[0] === column,
 	);
-	const target = join === undefined ? undefined : model.sources[join.to];
-	const name = join?.on[0]?.[1];
-	if (join === undefined || target === undefined || name === undefined) return undefined;
-	if (target.key.length !== 1 || target.key[0] !== name || keyHidden(model, join.to))
-		return undefined;
-	return { source: join.to, name };
+	return join === undefined ? join : keyOfTarget(model, join);
+}
+
+/** The join's target and its key, when the join reads exactly that one-column key and it is shown. */
+function keyOfTarget(
+	model: Opened["x"]["rt"]["options"]["model"],
+	join: { to: string; on: readonly (readonly string[])[] },
+) {
+	const name = join.on[0]?.[1];
+	const target = model.sources[join.to];
+	const keyed =
+		name !== undefined &&
+		target?.key.length === 1 &&
+		target.key[0] === name &&
+		!keyHidden(model, join.to);
+	return keyed ? { source: join.to, name } : undefined;
 }
 
 /** How far a distinct list has read, sealed to its population and viewer. */

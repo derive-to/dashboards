@@ -1,12 +1,11 @@
 import type { DrillOrigin, DrillState } from "@derive-to/dashboards-core";
-import { lazy, type ReactNode, Suspense, useMemo, useRef } from "react";
+import { type ReactNode, useMemo, useRef } from "react";
 import type { TileSource } from "../tile-keys";
 import type { Board } from "../useBoard";
 import { type DrillHost, DrillHostContext } from "./host";
 import type { ItemOptions } from "./Items";
 
-/** The panel, loaded the first time a drill opens, so a dashboard that is never drilled never loads it. */
-const DrillPanel = lazy(async () => ({ default: (await import("./DrillPanel")).DrillPanel }));
+import { DrillPanel } from "./lazy";
 
 /** A drill about to open: the host may take it (`preventDefault`) and open it its own way. */
 export type DrillEvent = { state: DrillState; preventDefault: () => void };
@@ -75,16 +74,14 @@ export function DrillSide({ board, props }: { board: Board; props: DashboardDril
 	if (drill === undefined || drill.origin.kind !== "dashboard") return null;
 	const widget = board.shown?.doc.widgets[drill.origin.widgetId];
 	return (
-		<Suspense fallback={null}>
-			<DrillPanel
-				{...props}
-				state={drill}
-				title={widget?.title ?? ""}
-				onStateChange={(next, history) => {
-					board.view.setDrill(next, history);
-				}}
-			/>
-		</Suspense>
+		<DrillPanel
+			{...props}
+			state={drill}
+			title={widget?.title ?? ""}
+			onStateChange={(next, history) => {
+				board.view.setDrill(next, history);
+			}}
+		/>
 	);
 }
 

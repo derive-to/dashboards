@@ -34,7 +34,7 @@ describe("<Dashboard> drills as is", () => {
 		const drills = show();
 		const panel = await openRow();
 		expect(within(panel).getByRole("navigation").textContent).toContain("open");
-		expect(drills[0]?.state.path).toEqual(["sel-open"]);
+		expect(drills[0]?.state.path).toEqual(["status#0"]);
 		expect(await within(panel).findByText("Core")).toBeTruthy();
 	});
 
@@ -43,7 +43,7 @@ describe("<Dashboard> drills as is", () => {
 		const number = await screen.findByRole("button", { name: /^1,234\. Open/u });
 		fireEvent.keyDown(number, { key: "Enter" });
 		expect(await screen.findByRole("complementary", { name: "Open tasks" })).toBeTruthy();
-		expect(drills[0]?.state.path).toEqual(["sel-root"]);
+		expect(drills[0]?.state.path).toEqual(["num#0"]);
 	});
 
 	it("goes a step deeper from a Breakdown bar; Back walks up to the view it left, then closes", async () => {
@@ -71,7 +71,7 @@ describe("<Dashboard> drills as is", () => {
 	it("opens a number's period before in that period, and says when some marks do not open", async () => {
 		const drills = show();
 		fireEvent.click(await screen.findByRole("button", { name: /^1,000\. Open/u }));
-		await expect.poll(() => drills.at(-1)?.state.path).toEqual(["sel-before"]);
+		await expect.poll(() => drills.at(-1)?.state.path).toEqual(["before#p0"]);
 		expect(screen.getByText(/Only the first rows of this answer open/u)).toBeTruthy();
 	});
 
@@ -134,7 +134,7 @@ describe("placing the parts", () => {
 		const state: DrillState = {
 			origin: { kind: "dashboard", dashboardId: "default:acme", widgetId: "byStatus", picks: {} },
 			execution: "exec",
-			path: ["sel-open"],
+			path: ["status#0"],
 			view: { by: "items" },
 		};
 		function Mine() {

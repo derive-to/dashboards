@@ -31,8 +31,8 @@ export function formatCell(
 	const { locale, messages = ENGLISH } = format;
 	if (cell === null) return messages.noValue;
 	if (isMark(cell)) return cell.mark === "all" ? messages.total : messages.other;
-	if (typeof cell === "string") return formatText(cell, column, locale);
-	if (typeof cell === "boolean") return String(cell);
+	if (typeof cell === "string") return formatText(cell, column, locale, format.timeZone);
+	if (typeof cell === "boolean") return cell ? messages.drillYes : messages.drillNo;
 	return numberText(cell, column, locale);
 }
 
@@ -89,10 +89,15 @@ function durationText(seconds: number, locale?: string): string {
 	}).format(seconds / per);
 }
 
-/** A text cell: a time bucket's label, an instant, or the text itself. */
-function formatText(text: string, column: Partial<Shape> | undefined, locale?: string): string {
+/** A text cell: a time bucket's label, an instant (in the dashboard's zone when given), or the text itself. */
+function formatText(
+	text: string,
+	column: Partial<Shape> | undefined,
+	locale?: string,
+	timeZone?: string,
+): string {
 	if (column?.grain !== undefined) return formatBucket(text, column.grain, locale);
-	return column?.type === "time" ? formatInstant(text, locale) : text;
+	return column?.type === "time" ? formatInstant(text, locale, timeZone) : text;
 }
 
 /** Decimal text in the viewer's locale, exactly: Intl formats the digits, never a float. */
@@ -143,9 +148,35 @@ export function formatBucket(label: string, grain: Grain, locale?: string): stri
 	);
 }
 
-/** An instant (text time to the microsecond) as a date and time in the viewer's own zone. */
-export function formatInstant(text: string, locale?: string): string {
+/** An instant (text time to the microsecond) as a date and time, in a zone (the dashboard's) or the viewer's own. */
+export function formatInstant(text: string, locale?: string, timeZone?: string): string {
 	const date = new Date(text.replace(/(\.\d{3})\d+/u, "$1"));
 	if (Number.isNaN(date.getTime())) return text;
-	return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(date);
+	return new Intl.DateTimeFormat(locale, {
+		dateStyle: "medium",
+		timeStyle: "short",
+		...(timeZone === undefined ? {} : { timeZone }),
+	}).format(date);
+}
+
+/**
+ * The bucket an instant starts, named at its grain in a zone, as the chart names it: a drill's
+ * time step ("Nov 9" for a day or week, "Jul 2026" for a month), never a clock time.
+ */
+export function formatInstantAt(
+	text: string,
+	grain: Grain,
+	locale?: string,
+	timeZone?: string,
+): string {
+	const date = new Date(text.replace(/(\.\d{3})\d+/u, "$1"));
+	if (Number.isNaN(date.getTime())) return text;
+	const options =
+		grain === "hour"
+			? { dateStyle: "medium" as const, timeStyle: "short" as const }
+			: BUCKET_FORMATS[grain];
+	return new Intl.DateTimeFormat(locale, {
+		...options,
+		...(timeZone === undefined ? {} : { timeZone }),
+	}).format(date);
 }

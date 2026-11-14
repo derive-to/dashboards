@@ -26,7 +26,6 @@ const store = postgresStore({
 });
 const { options } = fixtureOptions();
 const dash = deriveDashboards({
-	drill: true,
 	...options,
 	database: store,
 	access: { can: () => true },

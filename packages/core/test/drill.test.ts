@@ -9,64 +9,14 @@ import {
 	rowSelection,
 } from "../src/engine/index";
 import {
-	type DrillState,
-	defineModel,
-	encodeView,
 	itemLink,
 	type ResultColumn,
 	recordDimensions,
 	validateModel,
-	viewFor,
 	type WireQuery,
 } from "../src/index";
-import { decodeView } from "../src/schema/index";
 
-const model = defineModel({
-	version: 1,
-	sources: {
-		person: {
-			in: "main",
-			key: ["id"],
-			measures: {},
-			dimensions: {
-				name: { kind: "string", column: "name", collation: "ci" },
-				email: { kind: "string", column: "email", collation: "binary", sensitive: true },
-			},
-		},
-		task: {
-			in: "main",
-			key: ["id"],
-			time: "createdAt",
-			drill: { prefer: ["assignee", "priority"] },
-			joins: {
-				assignee: { to: "person", on: [["assignee_id", "id"]], relationship: "many_to_one" },
-			},
-			measures: {
-				count: { kind: "count", merge: "sum" },
-				logged: { kind: "sum", of: "hours", numeric: "float", merge: "sum" },
-				avgHours: { kind: "avg", of: "hours", numeric: "float", merge: "none" },
-				people: { kind: "count", distinct: "assignee_id", merge: "none" },
-				rate: { kind: "ratio", numerator: "count", denominator: "count", merge: "none" },
-			},
-			dimensions: {
-				status: {
-					kind: "string",
-					column: "status",
-					collation: "binary",
-					values: ["open", "done"],
-					tones: { done: "positive" },
-				},
-				priority: { kind: "string", column: "priority", collation: "binary" },
-				hours: { kind: "number", column: "hours", format: { unit: "h" } },
-				assigneeId: { kind: "string", column: "assignee_id", collation: "binary" },
-				body: { kind: "string", column: "body", collation: "binary", drill: false },
-				secret: { kind: "string", column: "secret", collation: "binary", hidden: true },
-				createdAt: { kind: "time", column: "created_at", storage: "timestamptz" },
-				closedAt: { kind: "time", column: "closed_at", storage: "timestamptz" },
-			},
-		},
-	},
-});
+import { model } from "./drill-model";
 
 describe("which fields a drill offers", () => {
 	it("puts the preferred first, then fields with a small set of values; never free text, time, hidden, sensitive or drill: false", () => {
@@ -223,14 +173,10 @@ describe("what a click on a row selects", () => {
 	});
 
 	it("does not drill Other past its cap", () => {
-		const many = Array.from({ length: MAX_KEPT_GROUPS + 1 }, (_, i) => [
-			"2026-11-01",
-			"open",
-			`p${i}`,
-			1,
-		]);
+		const names = Array.from({ length: MAX_KEPT_GROUPS + 1 }, (_, i) => `p${String(i)}`);
+		const many = names.map((name) => ["2026-11-01", "open", name, 1]);
 		const other = ["2026-11-01", "open", { mark: "other" }, 1] as const;
-		const cuts = { segments: [[1, many.map((r) => r[2] ?? null)] as const] };
+		const cuts = { segments: [[1, names] as const] };
 		expect(rowSelection({ ...drawn, cuts, rows: [...many, other] }, other)).toEqual({
 			refused: "OTHER_TOO_LARGE",
 		});
@@ -248,45 +194,5 @@ describe("what a click on a row selects", () => {
 		expect(keptPath([status, priority, done])).toEqual([2]);
 		expect(keptPath([status, priority])).toEqual([0, 1]);
 		expect(keptPath([other, done])).toEqual([0, 1]);
-	});
-});
-
-describe("a drill in a link", () => {
-	const drill: DrillState = {
-		origin: { kind: "dashboard", dashboardId: "ops", widgetId: "byStatus", picks: {} },
-		entry: "m1",
-		execution: "sealed-execution",
-		path: ["sealed-selection"],
-		view: { by: "items" },
-	};
-
-	it("round-trips in a dashboard's view, or is left out", () => {
-		const picks = { status: { op: "equals" as const, values: ["open"] } };
-		expect(decodeView(encodeView({ picks, drill })).view).toEqual({ picks, drill });
-		expect(decodeView(encodeView({ picks, drill }, { drill: "omit" })).view).toEqual({ picks });
-	});
-
-	it("is dropped and named when its widget is gone or its text is not a drill", () => {
-		const doc = { tabs: [], controls: [], widgets: {} };
-		expect(viewFor(doc, { picks: {}, drill }).dropped).toEqual(["drill"]);
-		expect(decodeView([["dd.drill", '{"path":1}']]).dropped).toEqual(["drill"]);
-	});
-});
-
-describe("the records hint", () => {
-	const withRecords = (records: object) => ({
-		...model,
-		sources: { ...model.sources, task: { ...model.sources.task, records } },
-	});
-	const codes = (records: object) =>
-		validateModel(withRecords(records) as typeof model).map((i) => i.code);
-
-	it("refuses the removed link, an unknown key, a key that is not expose or hide, and a sensitive title", () => {
-		const base = { order: [], columns: ["status"] };
-		expect(codes({ ...base, link: "/tasks/{id}" })).toEqual(["MODEL_SHAPE"]);
-		expect(codes({ ...base, colour: "red" })).toEqual(["MODEL_SHAPE"]);
-		expect(codes({ ...base, key: "hidden" })).toEqual(["HINT_INVALID"]);
-		expect(codes({ ...base, title: "secret" })).toEqual(["HINT_INVALID"]);
-		expect(codes({ ...base, key: "hide", title: "priority" })).toEqual([]);
 	});
 });

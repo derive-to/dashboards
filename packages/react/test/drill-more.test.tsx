@@ -8,11 +8,12 @@ import { fakeClient, receipt } from "./fake";
 afterEach(cleanup);
 
 const ON = { ok: true } as const;
-const summary: DrillAnswer["summary"] = {
+const summary: NonNullable<DrillAnswer["summary"]> = {
 	value: 7,
 	itemCount: 7,
 	semantics: "ratio",
 	can: { breakdown: ON, trend: ON, items: ON, explanation: ON },
+	offered: [{ id: "deal.owner", label: "Owner" }],
 	receipt,
 };
 
@@ -23,7 +24,19 @@ function answer(body: DrillBody): DrillAnswer {
 	if (view.by === "explanation")
 		return {
 			...base,
-			view: { by: "explanation", operands: [{ entry: "m2", label: "Won", value: 3 }] },
+			view: {
+				by: "explanation",
+				operands: [
+					{
+						entry: "m2",
+						scope: "row",
+						label: "Won",
+						value: 3,
+						can: ON,
+						state: { ...body.state, entry: "m2", view: { by: "breakdown" } },
+					},
+				],
+			},
 		};
 	if (view.by === "items")
 		return {
@@ -63,7 +76,7 @@ function answer(body: DrillBody): DrillAnswer {
 			by: "breakdown",
 			member: "deal.owner",
 			offered: [{ id: "deal.owner", label: "Owner" }],
-			selections: [null],
+			drill: { answer: "a", closed: [{ row: 0, code: "OTHER_CUT", reason: "" }] },
 			searchable: true,
 			change: true,
 			answer: {

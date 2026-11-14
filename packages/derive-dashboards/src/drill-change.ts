@@ -49,23 +49,36 @@ const isAll = (row: readonly ResultCell[]) => row.some((c) => isMark(c) && c.mar
  */
 export function otherChange(answer: Answered): Answered {
 	const at = (id: string) => answer.columns.findIndex((c) => c.id === id);
-	const [before, change, size] = [at("c1"), at("c2"), at("c3")];
+	const places = { before: at("c1"), change: at("c2"), size: at("c3") };
 	const total = answer.rows.find((r) => isAll(r));
 	const other = answer.rows.findIndex((r) => isOther(r));
 	const now = answer.columns.findIndex((c) => c.id.startsWith("m"));
-	if (before < 0 || total === undefined || other < 0 || now < 0) return answer;
+	if (places.before < 0 || total === undefined || other < 0 || now < 0) return answer;
 	const kept = answer.rows.filter((r) => !isAll(r) && !isOther(r));
 	const row = answer.rows[other] ?? [];
-	const cells = [total[before], row[now], ...kept.map((r) => r[before])];
+	const cells = [total[places.before], row[now], ...kept.map((r) => r[places.before])];
+	const filled = fillOther(row, cells, places);
+	return filled === null
+		? answer
+		: { ...answer, rows: answer.rows.map((r, i) => (i === other ? filled : r)) };
+}
+
+/** Other's row with its value before, change and size of change, from the exact cells; null when one is not a number. */
+function fillOther(
+	row: Answered["rows"][number],
+	cells: readonly (ResultCell | undefined)[],
+	places: { before: number; change: number; size: number },
+) {
 	const scale = placesOf(cells);
 	const read = cells.map((c) => units(c, scale));
-	if (read.some((u) => u === undefined)) return answer;
+	if (read.some((u) => u === undefined)) return null;
 	const [whole = 0n, mine = 0n, ...others] = read.map((u) => u ?? 0n);
 	const was = whole - others.reduce((a, b) => a + b, 0n);
 	const exact = cells.some((c) => typeof c === "object" && c !== null);
 	const filled = [...row];
-	filled[before] = cellAt(was, scale, exact);
-	if (change >= 0) filled[change] = cellAt(mine - was, scale, exact);
-	if (size >= 0) filled[size] = cellAt(mine >= was ? mine - was : was - mine, scale, exact);
-	return { ...answer, rows: answer.rows.map((r, i) => (i === other ? filled : r)) };
+	filled[places.before] = cellAt(was, scale, exact);
+	if (places.change >= 0) filled[places.change] = cellAt(mine - was, scale, exact);
+	if (places.size >= 0)
+		filled[places.size] = cellAt(mine >= was ? mine - was : was - mine, scale, exact);
+	return filled;
 }

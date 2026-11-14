@@ -17,18 +17,18 @@ import { calendar, locks, principal, query } from "./engine-queries";
  */
 
 const NOW = new Date(Date.UTC(2026, 10, 11));
-const KEPT = (row: Record<string, unknown>) => row["status"] !== "failed";
+const KEPT = (row: Record<string, unknown>) => row.status !== "failed";
 
 /** The job source read through sql instead of its table: a plain SELECT, and one behind WITH. */
 function throughSql(sql: string): Model {
-	const { table: _table, schema: _schema, ...job } = deriveModel.sources["job"] as SourceDef;
+	const { table: _table, schema: _schema, ...job } = deriveModel.sources.job as SourceDef;
 	return { ...deriveModel, sources: { ...deriveModel.sources, job: { ...job, sql } } };
 }
 const MODELS = [
 	throughSql(`SELECT * FROM job WHERE status <> 'failed'`),
 	throughSql(`WITH kept AS (SELECT * FROM job WHERE status <> 'failed') SELECT * FROM kept;`),
 ];
-const DATA = { ...DERIVE_ROWS, job: (DERIVE_ROWS["job"] ?? []).filter((row) => KEPT(row)) };
+const DATA = { ...DERIVE_ROWS, job: (DERIVE_ROWS.job ?? []).filter((row) => KEPT(row)) };
 
 let db: PGlite;
 beforeAll(async () => {
@@ -97,7 +97,7 @@ describe("a source of the host's own sql", () => {
 
 	it("is refused when it is not one query, or comes with a table", () => {
 		const codes = (sql: string, extra: { table?: string } = {}) => {
-			const { table: _table, schema: _schema, ...job } = deriveModel.sources["job"] as SourceDef;
+			const { table: _table, schema: _schema, ...job } = deriveModel.sources.job as SourceDef;
 			// A source that gives both is what the types refuse; the check must refuse it too.
 			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- an invalid source on purpose
 			const both = { ...job, sql, ...extra } as SourceDef;

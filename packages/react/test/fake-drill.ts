@@ -3,10 +3,10 @@ import { receipt } from "./fake";
 
 /** A crumb for each selection the fake tiles seal, as a server would label it. */
 const CRUMBS: Record<string, DrillAnswer["path"][number]> = {
-	"sel-open": { label: "Status", value: "open", kind: "group" },
-	"sel-core": { label: "Team", value: "Core", kind: "group" },
-	"sel-all": { label: "", value: null, kind: "total" },
-	"sel-root": { label: "", value: null, kind: "total" },
+	"status#0": { label: "Status", value: "open", kind: "group" },
+	"core#0": { label: "Team", value: "Core", kind: "group" },
+	"status#1": { label: "", value: null, kind: "total" },
+	"num#0": { label: "", value: null, kind: "total" },
 };
 
 const ON = { ok: true } as const;
@@ -46,7 +46,7 @@ const breakdown = (member: string): DrillAnswer["view"] => ({
 	by: "breakdown",
 	member,
 	offered: [{ id: "task.team.name", label: "Team" }],
-	selections: ["sel-core"],
+	drill: { answer: "core" },
 	answer: {
 		columns: [
 			{ id: "d1", label: "Team", type: "string", member },
@@ -78,8 +78,9 @@ export function fakeDrill(body: DrillBody, asked: DrillBody[]): Promise<DrillAns
 				breakdown: ON,
 				trend: ON,
 				items: ON,
-				explanation: { ok: false, reason: "Not a formula." },
+				explanation: { ok: false, code: "NOT_FORMULA", reason: "Not a formula." },
 			},
+			offered: [{ id: "task.team.name", label: "Team" }],
 			receipt,
 			noun: { one: "task", other: "tasks" },
 		},

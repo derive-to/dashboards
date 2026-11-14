@@ -49,7 +49,7 @@ function badgeOf(def: SourceDef, source: string, shown: readonly string[]) {
 		const d = def.dimensions[n];
 		return d?.kind === "string" && Array.isArray(d.values);
 	});
-	if (name === undefined) return undefined;
+	if (name === undefined) return name;
 	const tones: Readonly<Record<string, Tone>> | undefined = def.dimensions[name]?.tones;
 	return { member: `${source}.${name}`, ...(tones === undefined ? {} : { tones }) };
 }

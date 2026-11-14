@@ -1,0 +1,66 @@
+import { type RefObject, useEffect, useRef, useState } from "react";
+
+/** A phone-sized screen, where the drill is a page of its own. */
+const PHONE = "(max-width: 640px)";
+
+const onPhone = () =>
+	typeof globalThis.matchMedia === "function" && globalThis.matchMedia(PHONE).matches;
+
+/** The heading of a dashboard's tile, by its widget: where focus goes when what opened the drill is gone. */
+const tileOf = (widgetId: string | undefined) =>
+	widgetId === undefined
+		? null
+		: document.querySelector<HTMLElement>(`[data-widget="${CSS.escape(widgetId)}"]`);
+
+/** Whether focus has moved on purpose outside the panel, to something other than the page. */
+function movedAway(inside: HTMLElement | null): boolean {
+	const active = document.activeElement;
+	return active !== null && active !== document.body && !(inside?.contains(active) ?? false);
+}
+
+/** What focus returns to: what opened the drill while it is still there, else its tile's title. */
+function returnTarget(back: Element | null, widgetId: string | undefined) {
+	return back instanceof HTMLElement && back.isConnected && back !== document.body
+		? back
+		: tileOf(widgetId)?.querySelector<HTMLElement>(".dd-tile-title");
+}
+
+/**
+ * While the drill is open, its tile is lit; when it closes (Close, Escape, Back at the root),
+ * focus goes back to what opened it, or to its tile's heading when that is gone, and on a phone
+ * the page scrolls back to the tile instead of its top. A close that moved focus elsewhere on
+ * purpose keeps it there.
+ */
+export function useFocusReturn(panel: RefObject<HTMLElement | null>, widgetId: string | undefined) {
+	const opener = useRef<Element | null>(null);
+	const scroll = useRef(0);
+	if (opener.current === null && typeof document !== "undefined") {
+		opener.current = document.activeElement;
+		scroll.current = globalThis.scrollY ?? 0;
+	}
+	useEffect(() => {
+		const tile = tileOf(widgetId);
+		if (tile) tile.dataset.drilling = "";
+		const inside = panel.current;
+		return () => {
+			if (tile) delete tile.dataset.drilling;
+			if (movedAway(inside)) return;
+			returnTarget(opener.current, widgetId)?.focus({ preventScroll: true });
+			if (onPhone()) globalThis.scrollTo?.({ top: scroll.current });
+		};
+	}, [panel, widgetId]);
+}
+
+/**
+ * On a phone, a tap first shows the value and a button to see the rows (Rules: no hover there),
+ * then the full page. Elsewhere the panel opens whole.
+ */
+export function usePeek(): [boolean, () => void] {
+	const [peek, setPeek] = useState(onPhone);
+	return [
+		peek,
+		() => {
+			setPeek(false);
+		},
+	];
+}

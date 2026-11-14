@@ -51,7 +51,7 @@ function composed(o: Opened) {
  */
 async function offeredFields(o: Opened, set: WireQuery): Promise<DrillField[]> {
 	const { model } = o.x.rt.options;
-	const where = lineFilter(model, set, o.drill, false, false);
+	const where = lineFilter(model, set, o.drill, { operand: false });
 	const path = { ...pathFields(o.drill.steps), where };
 	const ids = offeredMembers(model, o.x.query, path, readableFor(o.x));
 	const allowed = await Promise.all(ids.map((id) => mayRead(o, id)));
@@ -99,17 +99,14 @@ type Ready = {
  * holds no row this viewer can see, so nothing about rows they cannot see is shown, not even
  * that there are some.
  */
-async function ready(start: Opened, body: DrillBody): Promise<Ready> {
-	let o = start;
-	for (;;) {
-		const { set, line } = composed(o);
-		const offered = await offeredFields(o, set);
-		const summed = needsSummary(body) ? await summarize(o, set, line, offered) : undefined;
-		const empty = summed?.summary.itemCount === 0 || summed?.summary.itemCount === null;
-		if (!(o.foreign && empty && o.selections.length > 0))
-			return { o, set, line, offered, ...(summed === undefined ? {} : { summed }) };
-		o = await cutTo(o, o.selections.length - 1);
-	}
+async function ready(o: Opened, body: DrillBody): Promise<Ready> {
+	const { set, line } = composed(o);
+	const offered = await offeredFields(o, set);
+	const summed = needsSummary(body) ? await summarize(o, set, line, offered) : undefined;
+	const empty = summed?.summary.itemCount === 0 || summed?.summary.itemCount === null;
+	return o.foreign && empty && o.selections.length > 0
+		? ready(cutTo(o, o.selections.length - 1), body)
+		: { o, set, line, offered, ...(summed === undefined ? {} : { summed }) };
 }
 
 /** The view as the drill shows it, and what it shows. */

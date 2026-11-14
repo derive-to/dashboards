@@ -8,7 +8,8 @@ import {
 import { authorizeFree } from "../authorize";
 import { bodies, parseWith } from "../body";
 import { issueDrill } from "../drill-seal";
-import { type Execution, execute, executeRecords, type Runtime, wire } from "../execute";
+import { type Execution, execute, type Runtime, wire } from "../execute";
+import { executeRecords } from "../records-read";
 import { calendarOf, nowOf, userOf } from "../request";
 import { concurrencyOf, streamLines } from "../tiles";
 

@@ -43,7 +43,7 @@ const answer: TileAnswer = {
 	],
 	status: "complete",
 	receipt,
-	drill: { execution: "e", selections: ["s0", "s1", "s2", "s3"] },
+	drill: { execution: "e", answer: "a" },
 };
 
 /** A drill that opens what it is asked, and has props for every row. */

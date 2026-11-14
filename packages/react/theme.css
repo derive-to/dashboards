@@ -512,6 +512,9 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
+	.dd-lines-title {
+		font-weight: normal;
+	}
 	.dd-lines-sub {
 		color: var(--dd-muted);
 		font-size: 12px;
@@ -1463,6 +1466,88 @@
 	.dd-number-before[data-drill] {
 		cursor: pointer;
 	}
+	.dd-drill-head h3:focus {
+		outline: none;
+	}
+	.dd-drill-head h3:focus-visible {
+		outline: 2px solid var(--dd-accent);
+		outline-offset: 2px;
+		border-radius: 4px;
+	}
+	.dd-tile-title:focus {
+		outline: none;
+	}
+	.dd-tile[data-drilling] {
+		box-shadow: 0 0 0 2px var(--dd-accent);
+	}
+	.dd-drill-versus,
+	.dd-drill-period,
+	.dd-drill-marker,
+	.dd-drill-range,
+	.dd-drill-scope {
+		color: var(--dd-muted);
+		font-size: 12px;
+		margin: 0;
+	}
+	.dd-drill-columns {
+		display: flex;
+		align-items: flex-end;
+		gap: 2px;
+		block-size: 120px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.dd-drill-columns li {
+		flex: 1;
+		display: flex;
+		block-size: 100%;
+		min-inline-size: 0;
+	}
+	.dd-drill-columns :is(button, span:not(.dd-drill-column)) {
+		display: flex;
+		align-items: flex-end;
+		inline-size: 100%;
+		block-size: 100%;
+		padding: 0;
+		border: 0;
+		background: none;
+		cursor: pointer;
+	}
+	.dd-drill-column {
+		inline-size: 100%;
+		border-radius: 2px 2px 0 0;
+		background: var(--dd-series-1);
+	}
+	.dd-drill-column[data-negative="true"] {
+		background: var(--dd-negative, var(--dd-other));
+	}
+	.dd-drill-columns button:is(:hover, :focus-visible) .dd-drill-column {
+		outline: 2px solid var(--dd-ink);
+	}
+	.dd-drill[data-peek="true"] {
+		position: fixed;
+		inset: auto 0 0;
+		max-block-size: 40vh;
+	}
+	.dd-item-cell {
+		color: inherit;
+		background: none;
+		border: 0;
+		padding: 0;
+		font: inherit;
+		text-align: start;
+	}
+	a.dd-item-cell {
+		color: var(--dd-accent);
+	}
+	.dd-item-lead {
+		display: none;
+	}
+	.dd-item-value {
+		color: var(--dd-muted);
+		font-variant-numeric: tabular-nums;
+	}
 	.dd-drill-head h3 {
 		flex: 1;
 		min-inline-size: 0;
@@ -1679,25 +1764,32 @@
 			min-block-size: 44px;
 		}
 	}
-	/* A chart's marks as buttons for the keyboard: out of sight until one has focus. */
-	.dd-chart-marks {
+	/*
+	 * A chart's marks as buttons for the keyboard: always out of sight and out of the layout;
+	 * the chart outlines the mark that has focus instead.
+	 */
+	.dd-chart-marks,
+	.dd-sr-only {
 		position: absolute;
 		inline-size: 1px;
 		block-size: 1px;
 		overflow: hidden;
 		clip-path: inset(50%);
+		white-space: nowrap;
 		margin: 0;
 		padding: 0;
 		list-style: none;
 	}
-	.dd-chart-marks:focus-within {
-		position: static;
-		inline-size: auto;
-		block-size: auto;
-		clip-path: none;
-		display: flex;
-		flex-wrap: wrap;
-		gap: 4px;
+	.dd-chart {
+		position: relative;
+	}
+	.dd-chart-focus {
+		stroke: var(--dd-ink);
+		stroke-width: 2;
+		fill: var(--dd-surface);
+	}
+	.recharts-rectangle.dd-chart-focus {
+		fill: inherit;
 	}
 	.dd-chart-marks button {
 		font: inherit;

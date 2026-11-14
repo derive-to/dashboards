@@ -1,5 +1,5 @@
 {
-	"release": "0.1.0",
+	"release": "0.1.1",
 	"tables": {
 		"dd_dashboard": {
 			"fields": {
@@ -201,6 +201,12 @@
 				{
 					"name": "dd_dashboard_draft_author",
 					"fields": ["dashboard_id", "author_kind", "author_id"]
+				}
+			],
+			"indexes": [
+				{
+					"name": "dd_dashboard_draft_open",
+					"fields": ["tenant_hash", "author_kind", "author_id", "state"]
 				}
 			]
 		},

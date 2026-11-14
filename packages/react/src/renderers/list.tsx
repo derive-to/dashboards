@@ -7,6 +7,7 @@ import {
 import type { ReactNode } from "react";
 import type { LinkComponent } from "../context";
 import { formatCell } from "../format";
+import { RowBody } from "../RowBody";
 import type { TileRendererProps } from "./index";
 
 /**
@@ -132,25 +133,13 @@ export function ListTile(props: TileRendererProps) {
 			{rows.map((cells) => {
 				const line = { cells, at, props };
 				const title = text(line, shown.title);
-				const body = (
-					<>
-						{shown.avatar === undefined ? null : (
-							<span className="dd-lines-avatar" aria-hidden="true">
-								{initials(text(line, shown.avatar))}
-							</span>
-						)}
-						<span className="dd-lines-text">
-							<span className="dd-lines-title">{title || props.messages.empty}</span>
-							<span className="dd-lines-sub">
-								{shown.subtitle
-									.map((id) => text(line, id))
-									.filter(Boolean)
-									.join(" · ")}
-							</span>
-						</span>
-						<span className="dd-lines-meta">{text(line, shown.meta)}</span>
-					</>
-				);
+				const row = {
+					title: title || props.messages.empty,
+					meta: shown.subtitle.map((id) => text(line, id)).filter(Boolean),
+					lead: shown.avatar === undefined ? undefined : initials(text(line, shown.avatar)),
+					value: text(line, shown.meta),
+				};
+				const body = <RowBody row={row} family="lines" />;
 				const href = shown.href === undefined ? undefined : linkOf(shown.href, line);
 				return (
 					<li key={JSON.stringify(cells)}>

@@ -2,6 +2,7 @@ import type {
 	AnswerDrill,
 	DrillOrigin,
 	DrillState,
+	DrillView,
 	ResultCell,
 	ResultColumn,
 } from "@derive-to/dashboards-core";
@@ -30,8 +31,8 @@ export type DrillMarkProps = {
 export type TileDrill = {
 	props: (row: number | readonly ResultCell[], entry?: string) => DrillMarkProps | undefined;
 	open: (row: number | readonly ResultCell[] | undefined, entry?: string) => void;
-	/** The whole tile, as its Rows button opens it. */
-	openAll: (entry?: string) => void;
+	/** The whole tile, as its Rows button opens it: on Items unless another view is named. */
+	openAll: (entry?: string, view?: DrillView) => void;
 };
 
 type Answer = {
@@ -78,39 +79,50 @@ export function tileDrill(a: {
 	const { answer } = a;
 	if (answer.drill === undefined) return undefined;
 	const single = answer.columns.filter(isLine).length <= 1;
-	const stateOf = (row: number | readonly ResultCell[] | undefined, entry?: string) =>
-		drillFrom(
-			a.origin,
-			answer.drill,
-			row === undefined ? undefined : at(answer, row),
-			entry ?? (single ? undefined : "m1"),
-		);
-	const open = (row: number | readonly ResultCell[] | undefined, entry?: string) => {
-		const state = stateOf(row, entry);
+	// A mark of an answer with more than one line must name its line: never guess the first.
+	const stateOf = (row: Row | undefined, entry?: string, view?: DrillView) =>
+		entry === undefined && !single
+			? undefined
+			: drillFrom(a.origin, answer.drill, {
+					...(row === undefined ? {} : { row: at(answer, row) }),
+					...(entry === undefined ? {} : { entry }),
+					...(view === undefined ? {} : { view }),
+				});
+	const open = (row: Row | undefined, entry?: string, view?: DrillView) => {
+		const state = stateOf(row, entry, view);
 		if (state !== undefined) a.onDrill(state);
 	};
+	const firstLine = answer.columns.find(isLine)?.id;
 	return {
-		open,
-		openAll: (entry) => {
-			open(undefined, entry);
+		open: (row, entry) => {
+			open(row, entry);
+		},
+		openAll: (entry, view) => {
+			open(undefined, entry ?? (single ? undefined : firstLine), view ?? ITEMS);
 		},
 		props: (row, entry) => {
 			const cells = typeof row === "number" ? answer.rows[row] : row;
 			if (cells === undefined || stateOf(row, entry) === undefined) return;
-			return {
-				role: "button",
-				tabIndex: 0,
-				"aria-label": markLabel(answer, cells, a.format),
-				"data-drill": "",
-				onClick: () => {
-					open(row, entry);
-				},
-				onKeyDown: (event) => {
-					if (event.key !== "Enter" && event.key !== " ") return;
-					event.preventDefault();
-					open(row, entry);
-				},
-			};
+			return markProps(markLabel(answer, cells, a.format), () => {
+				open(row, entry);
+			});
 		},
 	};
 }
+
+type Row = number | readonly ResultCell[];
+const ITEMS: DrillView = { by: "items" };
+
+/** A mark's props: a button by role, named, that opens on a click, Enter or Space. */
+const markProps = (label: string, open: () => void): DrillMarkProps => ({
+	role: "button",
+	tabIndex: 0,
+	"aria-label": label,
+	"data-drill": "",
+	onClick: open,
+	onKeyDown: (event) => {
+		if (event.key !== "Enter" && event.key !== " ") return;
+		event.preventDefault();
+		open();
+	},
+});

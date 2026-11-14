@@ -32,7 +32,9 @@ const { options } = fixtureOptions();
 
 describe("deriveDashboards is typed from its options", () => {
 	it("takes an item link template only for a source of the model", () => {
-		deriveDashboards({ ...options, itemLinks: { task: "/tasks/{id}" } });
+		expectTypeOf(
+			deriveDashboards({ ...options, itemLinks: { task: "/tasks/{id}" } }),
+		).toHaveProperty("handler");
 		// @ts-expect-error A source the model does not have.
 		deriveDashboards({ ...options, itemLinks: { notASource: "/x/{id}" } });
 	});

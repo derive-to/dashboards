@@ -154,7 +154,6 @@ describe("dashboards from the store", () => {
 		const { options } = fixtureOptions();
 		expect(() =>
 			deriveDashboards({
-				drill: true,
 				...options,
 				connections: {},
 			}),

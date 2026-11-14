@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { drill, post, ref, rowAt, stateFor, tile } from "./drill-fixture";
+import { deeperPath, drill, executionOf, post, ref, rowAt, stateFor, tile } from "./drill-fixture";
 
 /**
  * What a drill never gives away (Rules, section 4), one case per rule: a link opened by another
@@ -10,11 +10,11 @@ import { drill, post, ref, rowAt, stateFor, tile } from "./drill-fixture";
  */
 
 const ids = (body: Awaited<ReturnType<typeof drill>>["body"]) =>
-	body.view?.items?.map((i) => i.key?.["id"]);
+	body.view?.items?.map((i) => i.key?.id);
 
 describe("a server with no secret", () => {
 	it("warns once, when it first gives a drill, that its links open only on this process", async () => {
-		const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+		const warn = vi.spyOn(console, "warn").mockReturnValue();
 		await tile("a", "byStatus");
 		await tile("a", "byStatus");
 		expect(warn.mock.calls.filter((c) => String(c[0]).includes("no `secret`"))).toHaveLength(1);
@@ -26,10 +26,10 @@ describe("a link opened by another viewer", () => {
 	it("opens without the value they clicked, and says its counts are this viewer's", async () => {
 		const state = await stateFor("a", "byStatus", "open");
 		const own = await drill("a", state);
-		expect(own.body.summary?.["clicked"]).toEqual({ t: "int", v: "2" });
+		expect(own.body.summary?.clicked).toEqual({ t: "int", v: "2" });
 		const shared = await drill("a2", state);
-		expect(shared.body.summary?.["clicked"]).toBeUndefined();
-		expect(shared.body.summary?.["foreign"]).toBe(true);
+		expect(shared.body.summary?.clicked).toBeUndefined();
+		expect(shared.body.summary?.foreign).toBe(true);
 		expect(ids(shared.body)).toEqual(["t2", "t1"]);
 	});
 
@@ -38,13 +38,13 @@ describe("a link opened by another viewer", () => {
 			view: { by: "breakdown", member: "task.priority" },
 		});
 		const step = await drill("a", byPriority);
-		const path = [...(step.body.state?.["path"] as string[]), ref(step.body.view?.drill, 0)];
+		const path = deeperPath(step.body);
 		const deeper = { ...byPriority, path, view: { by: "items" } };
 		expect((await drill("a", deeper)).body.path).toHaveLength(2);
 		const cut = await drill("n", { ...deeper, view: { by: "trend" } });
 		expect(cut.body.error).toBeUndefined();
 		expect(cut.body.path).toHaveLength(1);
-		expect(cut.body.summary?.["omitted"]).toBe(true);
+		expect(cut.body.summary?.omitted).toBe(true);
 		expect(JSON.stringify(cut.body.summary)).not.toMatch(/clicked/u);
 	});
 });
@@ -54,7 +54,7 @@ describe("what a drill reads", () => {
 		const notes = await tile("a", "notes");
 		const state = {
 			origin: { kind: "dashboard", dashboardId: "default:tasks", widgetId: "notes", picks: {} },
-			execution: notes.drill?.execution ?? "x.y",
+			execution: executionOf(notes),
 			path: [],
 			view: { by: "items" },
 		};
@@ -63,7 +63,7 @@ describe("what a drill reads", () => {
 
 	it("never carries a key a sensitive field reads: the id is an HMAC and there is no link", async () => {
 		const { body } = await drill("a", await stateFor("a", "badges", "gold"));
-		const [item] = body.view?.items ?? [];
+		const item = body.view?.items?.[0];
 		expect(item?.key).toBeUndefined();
 		expect(item?.link).toBeUndefined();
 		expect(item?.id).toMatch(/^[\w-]{22}$/u);
@@ -72,9 +72,9 @@ describe("what a drill reads", () => {
 
 	it("draws over time only by a time field the viewer may read", async () => {
 		const own = await drill("a", await stateFor("a", "byStatus", "open"));
-		expect(own.body.summary?.can?.["trend"]?.ok).toBe(true);
+		expect(own.body.summary?.can?.trend?.ok).toBe(true);
 		const { body } = await drill("t", await stateFor("t", "byStatus", "open"));
-		expect(body.summary?.can?.["trend"]).toMatchObject({ ok: false, code: "NO_TIME" });
+		expect(body.summary?.can?.trend).toMatchObject({ ok: false, code: "NO_TIME" });
 		const trend = await drill(
 			"t",
 			await stateFor("t", "byStatus", "open", { view: { by: "trend" } }),

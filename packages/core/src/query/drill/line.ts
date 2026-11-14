@@ -56,7 +56,7 @@ const operandColumn = (def: MeasureDef): string | undefined => {
  * else the drill's own field of that column (`dd_value_...`, exact as stored). None when the
  * column is kept back (a sensitive or hidden field reads it).
  */
-export function valueField(
+function valueField(
 	model: Model,
 	source: string,
 	m: { def: MeasureDef; name: string },
@@ -176,17 +176,18 @@ function valueSemantics(model: Model, source: string, line: Line) {
 	const value = valueField(model, source, line);
 	const nonNull = Object.hasOwn(NON_NULL, def.kind);
 	const own = value === `${source}.${valueName(line.name)}`;
-	const numeric = "numeric" in def ? def.numeric : undefined;
 	const hidden = operandColumn(def) !== undefined && value === undefined;
 	return {
 		semantics: nonNull ? ("non-null" as const) : ("rows" as const),
 		// Rows whose operand is kept back would show which rows have it set: no list of them.
 		items: hidden ? off("OPERAND_HIDDEN") : ON,
 		...(value === undefined ? {} : { value }),
-		...(own ? { stored: numeric === undefined ? {} : { numeric } } : {}),
+		...(own ? { stored: storedOf(def) } : {}),
 		...(nonNull && value !== undefined ? { ranked: true as const } : {}),
 		...(def.kind === "percentile" ? { percentile: def.p } : {}),
 	};
 }
 
-export { operandColumn };
+/** How a measure's own column is stored: its scale, when it keeps money in minor units. */
+const storedOf = (def: Line["def"]) =>
+	"numeric" in def && def.numeric !== undefined ? { numeric: def.numeric } : {};
