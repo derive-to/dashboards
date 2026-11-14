@@ -15,11 +15,6 @@ import { numberOf } from "./drill-totals";
  * that adds up, below the root. Read live, as the drill's own value is, so a share never divides
  * a count of now by a count of when the chart was drawn.
  */
-export async function parentOf(o: Opened, set: WireQuery, line: LineSemantics) {
-	const below = (o.selections.at(-1)?.steps.length ?? 0) > 0;
-	if (!line.additive || !below) return;
-	return await readParent(o, set);
-}
 
 /** The share of the step before: none for a part below zero or a parent that is not above it. */
 export function shareFrom(
@@ -31,8 +26,15 @@ export function shareFrom(
 	return { value: part / parent.value, of: parent.of };
 }
 
-/** The step before's value, read with a sum's least row value; none when a row may be negative. */
-async function readParent(o: Opened, set: WireQuery) {
+/** Whether the drill is a step below the root: the root has no step before it. */
+const belowRoot = (o: Opened) => (o.selections.at(-1)?.steps.length ?? 0) > 0;
+
+/**
+ * The step before's value, read now beside the drill's own, for a line that adds up below the
+ * root: with a sum's least row value, none when a row may be negative.
+ */
+export async function parentOf(o: Opened, set: WireQuery, line: LineSemantics) {
+	if (!line.additive || !belowRoot(o)) return;
 	const before = o.selections.slice(0, -1).flatMap((s) => s.steps);
 	const { query, least } = parentQuery(o.x.rt.options.model, composedOn(o, before), o.drill);
 	const answer = await drillRead(o, query);

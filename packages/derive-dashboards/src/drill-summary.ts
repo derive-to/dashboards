@@ -161,7 +161,7 @@ function readOptional(
 		column: resultColumns(model, o.x.query).find((c) => c.id === at.entry),
 		noun: model.sources[at.set.source]?.noun,
 		range: previous ? o.pinned.compare : o.pinned.range,
-		counted: flag(at.line.counted === true),
+		counted: flag(at.line.counted),
 		previous: flag(previous),
 		foreign: flag(o.foreign),
 		omitted: flag(o.omitted),
