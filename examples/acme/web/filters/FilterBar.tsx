@@ -11,7 +11,6 @@ import {
 	ChevronDown,
 	CircleDashed,
 	Clock3,
-	Link2,
 	ListFilter,
 	type LucideIcon,
 	RotateCcw,
@@ -19,7 +18,15 @@ import {
 	UserRound,
 	X,
 } from "lucide-react";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import {
+	type KeyboardEvent,
+	type ReactNode,
+	useEffect,
+	useId,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import type { DateRange as DayRange } from "react-day-picker";
 import {
 	Button,
@@ -41,6 +48,7 @@ import {
 type FilterControl = Extract<Control, { kind: "filter" }>;
 type DateControl = Extract<Control, { kind: "date_range" }>;
 type ValuePick = { op: Op; values: readonly Primitive[] };
+type RelativeRange = Extract<DateRange, { last: number }>;
 
 /* ---------------------------------------------------------------- Acme's own decoration */
 
@@ -55,10 +63,12 @@ const TONES: Record<string, Record<string, string>> = {
 	status: { todo: "#a1a1aa", doing: "#3b82f6", review: "#f59e0b", done: "#16a34a" },
 	priority: { low: "#a1a1aa", medium: "#3b82f6", high: "#f59e0b", urgent: "#dc2626" },
 };
-/** Number controls: their quick picks, from the model's buckets (2 and 8 hours). */
-const NUMBER_CONTROLS: Record<string, { unit: string; edges: readonly number[] }> = {
-	hours: { unit: "h", edges: [2, 8] },
+/** Number controls: their unit and quick picks, from the model's buckets (2 and 8 hours). */
+const NUMBER_CONTROLS: Record<string, { unit: string; noun: string; edges: readonly number[] }> = {
+	hours: { unit: "h", noun: "hours", edges: [2, 8] },
 };
+/** Words that find the date control in the palette, besides its label. */
+const DATE_WORDS = ["date", "dates", "when", "time", "range"];
 
 /* ---------------------------------------------------------------- words */
 
@@ -75,122 +85,182 @@ const initials = (name: string) =>
 		.toUpperCase();
 const NEGATIVE = new Set<Op>(["notEquals", "notIn"]);
 const isNegative = (op: Op) => NEGATIVE.has(op);
-const opWord = (pick: ValuePick) =>
-	isNegative(pick.op)
-		? pick.values.length > 1
-			? "is none of"
-			: "is not"
-		: pick.values.length > 1
-			? "is any of"
-			: "is";
+const opWords = (negative: boolean, many: boolean) =>
+	negative ? (many ? "is none of" : "is not") : many ? "is any of" : "is";
+const listText = (values: readonly Primitive[]) => values.map(title).join(", ");
 
 function valuePick(negative: boolean, values: readonly Primitive[]): ValuePick {
 	if (negative) return { op: values.length > 1 ? "notIn" : "notEquals", values };
 	return { op: values.length > 1 ? "in" : "equals", values };
 }
 
-const DAY_MS = 86_400_000;
-const fmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
-const fmtYear = new Intl.DateTimeFormat("en-US", {
+/* Dates. The bar does no range arithmetic: relative ranges are named, and a calendar pick is
+   sent as plain days ("2026-10-01" to "2026-10-11", end excluded), which the server resolves
+   in the dashboard's own time zone. */
+const dayText = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
+const dayYearText = new Intl.DateTimeFormat("en-US", {
 	month: "short",
 	day: "numeric",
 	year: "numeric",
 });
-
-function relativeLabel(r: { last: number; unit: string }): string {
-	if (r.last === 1 && r.unit !== "day") return `This ${r.unit}`;
-	return `Last ${String(r.last)} ${r.unit}s`;
-}
-function resolve(r: DateRange): { from: Date; to: Date } {
-	if ("from" in r)
-		return { from: new Date(r.from), to: new Date(new Date(r.to).getTime() - DAY_MS) };
-	const now = new Date();
-	const to = now;
-	const from = new Date(now);
-	if (r.unit === "day") from.setDate(now.getDate() - r.last + 1);
-	else if (r.unit === "week") from.setDate(now.getDate() - 7 * r.last + 1);
-	else if (r.unit === "month") from.setMonth(now.getMonth() - r.last + 1, 1);
-	else if (r.unit === "quarter")
-		from.setMonth(Math.floor(now.getMonth() / 3) * 3 - 3 * (r.last - 1), 1);
-	else if (r.unit === "year") from.setFullYear(now.getFullYear() - r.last + 1, 0, 1);
-	return { from, to };
-}
-const spanText = (r: DateRange) => {
-	const { from, to } = resolve(r);
-	return `${fmt.format(from)} – ${fmtYear.format(to)}`;
+const isoDay = (d: Date) =>
+	`${String(d.getFullYear())}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+/** A plain day ("2026-10-01") as a local date at noon, so no zone can move it. */
+const fromIsoDay = (s: string) => {
+	const [y, m, d] = s.slice(0, 10).split("-").map(Number);
+	return new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1, 12);
 };
-const rangeLabel = (r: DateRange) => ("from" in r ? spanText(r) : relativeLabel(r));
-const midnight = (d: Date) => new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+const addDays = (d: Date, n: number) =>
+	new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, 12);
+const relativeLabel = (r: RelativeRange) =>
+	r.last === 1 && r.unit !== "day" ? `This ${r.unit}` : `Last ${String(r.last)} ${r.unit}s`;
+/** An explicit range's days, the excluded end shown as the last day included. */
+function explicitDays(r: Extract<DateRange, { from: string }>): { first: Date; last: Date } {
+	return { first: fromIsoDay(r.from), last: addDays(fromIsoDay(r.to), -1) };
+}
+const daysLabel = (first: Date, last: Date) =>
+	`${dayText.format(first)} – ${dayYearText.format(last)}`;
+const rangeLabel = (r: DateRange) => {
+	if ("from" in r) {
+		const { first, last } = explicitDays(r);
+		return daysLabel(first, last);
+	}
+	return relativeLabel(r);
+};
+/** Shown when no date is picked: each widget keeps the range it was built with. */
+const NO_DATES = "Each widget's own";
+
+function useNarrow() {
+	const [narrow, setNarrow] = useState(
+		() => globalThis.matchMedia?.("(max-width: 640px)").matches ?? false,
+	);
+	useEffect(() => {
+		const media = globalThis.matchMedia?.("(max-width: 640px)");
+		if (media === undefined) return;
+		const on = () => {
+			setNarrow(media.matches);
+		};
+		media.addEventListener("change", on);
+		return () => {
+			media.removeEventListener("change", on);
+		};
+	}, []);
+	return narrow;
+}
 
 /* ---------------------------------------------------------------- the chip */
 
-/** One filter: field, operator, values and remove, each its own target. */
-function Chip({
+const SEGMENT =
+	"inline-flex items-center gap-1.5 px-2 outline-none hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset";
+
+/**
+ * One filter: field, operator, values and remove, each its own target, read as one group. It
+ * sits inside its control's popover, whose picker stays mounted while the chip changes.
+ */
+function ChipFrame({
 	icon: Icon,
 	label,
-	op,
-	onOp,
+	summary,
+	operator,
 	value,
+	valueLabel,
 	onRemove,
-	children,
-	open,
-	onOpenChange,
-	wide,
 }: {
 	icon: LucideIcon;
 	label: string;
-	op?: string;
-	onOp?: () => void;
+	summary: string;
+	operator?: ReactNode;
 	value: ReactNode;
+	valueLabel: string;
 	onRemove?: () => void;
-	children: ReactNode;
-	open: boolean;
-	onOpenChange: (open: boolean) => void;
-	wide?: boolean;
 }) {
 	return (
-		<div className="group inline-flex h-7 items-stretch overflow-hidden rounded-md border border-border bg-background text-[13px] shadow-xs">
-			<Popover open={open} onOpenChange={onOpenChange}>
-				<PopoverTrigger asChild>
-					<button
-						type="button"
-						className="inline-flex items-center gap-1.5 px-2 text-muted-foreground outline-none hover:bg-accent focus-visible:bg-accent"
-					>
-						<Icon className="size-3.5" />
-						<span className="font-medium text-foreground">{label}</span>
-					</button>
-				</PopoverTrigger>
-				{op === undefined ? null : (
-					<button
-						type="button"
-						onClick={onOp}
-						title="Switch between is and is not"
-						className="border-border border-l px-2 text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent"
-					>
-						{op}
-					</button>
-				)}
-				<PopoverTrigger asChild>
-					<button
-						type="button"
-						className="inline-flex items-center gap-1.5 border-border border-l px-2 font-medium outline-none hover:bg-accent focus-visible:bg-accent"
-					>
-						{value}
-					</button>
-				</PopoverTrigger>
-				<PopoverContent className={cn("p-0", wide ? "w-auto" : "w-64")}>{children}</PopoverContent>
-			</Popover>
+		<fieldset
+			aria-label={summary}
+			className="m-0 inline-flex h-7 min-w-0 items-stretch overflow-hidden rounded-md border border-border bg-background p-0 text-[13px] shadow-xs"
+		>
+			<PopoverTrigger asChild>
+				<button
+					type="button"
+					aria-label={`${label} filter`}
+					className={cn(SEGMENT, "text-muted-foreground")}
+				>
+					<Icon className="size-3.5" aria-hidden />
+					<span className="font-medium text-foreground">{label}</span>
+				</button>
+			</PopoverTrigger>
+			{operator}
+			<PopoverTrigger asChild>
+				<button
+					type="button"
+					aria-label={valueLabel}
+					className={cn(SEGMENT, "border-border border-l font-medium")}
+				>
+					{value}
+				</button>
+			</PopoverTrigger>
 			{onRemove === undefined ? null : (
 				<button
 					type="button"
 					aria-label={`Remove ${label} filter`}
 					onClick={onRemove}
-					className="border-border border-l px-1.5 text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent"
+					className={cn(SEGMENT, "border-border border-l px-1.5 text-muted-foreground")}
 				>
-					<X className="size-3.5" />
+					<X className="size-3.5" aria-hidden />
 				</button>
 			)}
-		</div>
+		</fieldset>
+	);
+}
+
+/** The operator as its own small menu: what it is now, and the other choice beside it. */
+function OperatorMenu({
+	label,
+	pick,
+	onChange,
+}: {
+	label: string;
+	pick: ValuePick;
+	onChange: (negative: boolean) => void;
+}) {
+	const [open, setOpen] = useState(false);
+	const negative = isNegative(pick.op);
+	const many = pick.values.length > 1;
+	const now = opWords(negative, many);
+	return (
+		<Popover open={open} onOpenChange={setOpen}>
+			<PopoverTrigger asChild>
+				<button
+					type="button"
+					aria-label={`${label} operator: ${now}. Change`}
+					className={cn(
+						SEGMENT,
+						"gap-0.5 border-border border-l text-muted-foreground hover:text-foreground",
+					)}
+				>
+					{now}
+					<ChevronDown className="size-3 opacity-60" aria-hidden />
+				</button>
+			</PopoverTrigger>
+			<PopoverContent className="w-40 p-1" role="menu" aria-label={`${label} operator`}>
+				{[false, true].map((neg) => (
+					<button
+						key={String(neg)}
+						type="button"
+						role="menuitemradio"
+						aria-checked={neg === negative}
+						onClick={() => {
+							onChange(neg);
+							setOpen(false);
+						}}
+						className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+					>
+						{opWords(neg, many)}
+						{neg === negative ? <Check className="size-3.5" aria-hidden /> : null}
+					</button>
+				))}
+			</PopoverContent>
+		</Popover>
 	);
 }
 
@@ -198,10 +268,15 @@ function Chip({
 function Mark({ control, value }: { control: Control; value: Primitive }) {
 	const tone = TONES[control.id]?.[String(value)];
 	if (tone !== undefined)
-		return <span className="size-2 shrink-0 rounded-full" style={{ background: tone }} />;
+		return (
+			<span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: tone }} />
+		);
 	if (control.id === "assignee")
 		return (
-			<span className="inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-brand-soft font-semibold text-[8px] text-brand">
+			<span
+				aria-hidden
+				className="inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-brand-soft font-semibold text-[8px] text-brand"
+			>
 				{initials(String(value))}
 			</span>
 		);
@@ -228,22 +303,27 @@ function ValuesSummary({ control, values }: { control: Control; values: readonly
 
 /* ---------------------------------------------------------------- pickers */
 
-/** A searchable checklist of a control's values; lookup lists search on the server. */
+/**
+ * A searchable multi-select listbox. Its options say whether each value is chosen
+ * (`aria-selected`), the active row is separate (`aria-activedescendant`), the order stays put
+ * while it is open, and results that no longer match what is typed are never offered.
+ */
 function ValueList({
 	control,
 	chosen,
 	onToggle,
 	onClear,
-	autoFocus,
+	onBack,
 	header,
 }: {
 	control: FilterControl;
 	chosen: readonly Primitive[];
 	onToggle: (value: Primitive) => void;
 	onClear: () => void;
-	autoFocus?: boolean;
+	onBack?: () => void;
 	header?: ReactNode;
 }) {
+	const id = useId();
 	const [search, setSearch] = useState("");
 	const [debounced, setDebounced] = useState("");
 	useEffect(() => {
@@ -255,34 +335,96 @@ function ValueList({
 		};
 	}, [search]);
 	const { values, loading } = useControlValues(control, { search: debounced, limit: 50 });
+	// The values chosen when the list opened stay on top; later choices stay where they are.
+	const [pinned] = useState(() => chosen);
+	const needle = search.trim().toLowerCase();
 	const shown = useMemo(() => {
-		const rest = values.filter((v) => !chosen.includes(v));
-		const picked = chosen.filter((v) => String(v).toLowerCase().includes(search.toLowerCase()));
-		return [...picked, ...rest];
-	}, [values, chosen, search]);
+		const matches = (v: Primitive) => v !== null && String(v).toLowerCase().includes(needle);
+		const rest = values.filter((v) => !pinned.includes(v));
+		return [...pinned, ...rest].filter(matches);
+	}, [values, pinned, needle]);
+	const pending = search !== debounced || loading;
+	const [active, setActive] = useState(0);
+	useEffect(() => {
+		setActive(0);
+	}, [needle]);
+	const current = shown[Math.min(active, shown.length - 1)];
+	const optionId = (i: number) => `${id}-o${String(i)}`;
+	const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
+		if (e.key === "ArrowDown") {
+			e.preventDefault();
+			setActive((a) => Math.min(a + 1, shown.length - 1));
+		} else if (e.key === "ArrowUp") {
+			e.preventDefault();
+			setActive((a) => Math.max(a - 1, 0));
+		} else if (e.key === "Enter") {
+			e.preventDefault();
+			if (current !== undefined) onToggle(current);
+		} else if (e.key === "Backspace" && search === "" && onBack !== undefined) {
+			e.preventDefault();
+			onBack();
+		}
+	};
 	return (
-		<Command shouldFilter={false} loop>
+		<div className="flex flex-col text-[13px]">
 			{header}
-			<CommandInput
-				autoFocus={autoFocus}
-				value={search}
-				onValueChange={setSearch}
-				placeholder={`Search ${control.label.toLowerCase()}…`}
-			/>
-			<CommandList>
-				<CommandEmpty>{loading ? "Looking…" : "No matches."}</CommandEmpty>
-				<CommandGroup>
-					{shown.map((v) => {
+			<div className="flex h-9 items-center gap-2 border-border border-b px-3">
+				<input
+					// biome-ignore lint/a11y/noAutofocus: the picker opens to type into
+					autoFocus
+					role="combobox"
+					aria-expanded
+					aria-controls={`${id}-list`}
+					aria-activedescendant={
+						current === undefined ? undefined : optionId(shown.indexOf(current))
+					}
+					aria-label={`Search ${control.label.toLowerCase()}`}
+					value={search}
+					onChange={(e) => {
+						setSearch(e.target.value);
+					}}
+					onKeyDown={onKey}
+					placeholder={`Search ${control.label.toLowerCase()}…`}
+					className="h-9 w-full bg-transparent outline-none placeholder:text-muted-foreground"
+				/>
+			</div>
+			<div
+				id={`${id}-list`}
+				role="listbox"
+				aria-multiselectable
+				aria-label={`${control.label} values`}
+				aria-busy={pending}
+				className="max-h-72 overflow-y-auto p-1"
+			>
+				{shown.length === 0 ? (
+					<div className="py-6 text-center text-muted-foreground">
+						{pending ? "Searching…" : `No ${control.label.toLowerCase()} matches “${search}”`}
+					</div>
+				) : (
+					shown.map((v, i) => {
 						const on = chosen.includes(v);
 						return (
-							<CommandItem
+							// biome-ignore lint/a11y/useKeyWithClickEvents: the combobox input above drives the keyboard (aria-activedescendant)
+							<div
 								key={String(v)}
-								value={String(v)}
-								onSelect={() => {
+								id={optionId(i)}
+								role="option"
+								aria-selected={on}
+								tabIndex={-1}
+								data-active={i === active || undefined}
+								onMouseMove={() => {
+									setActive(i);
+								}}
+								onMouseDown={(e) => {
+									e.preventDefault();
+								}}
+								onClick={() => {
 									onToggle(v);
 								}}
+								className="flex cursor-default select-none items-center gap-2 rounded-md px-2 py-1.5 data-[active]:bg-accent"
 							>
 								<span
+									aria-hidden
 									className={cn(
 										"flex size-3.5 items-center justify-center rounded-[4px] border",
 										on ? "border-primary bg-primary text-primary-foreground" : "border-input",
@@ -292,24 +434,81 @@ function ValueList({
 								</span>
 								<Mark control={control} value={v} />
 								<span className="truncate">{title(v)}</span>
-							</CommandItem>
+							</div>
 						);
-					})}
-				</CommandGroup>
-			</CommandList>
-			<div className="flex items-center justify-between border-border border-t px-3 py-2 text-[12px] text-muted-foreground">
-				<span>{chosen.length === 0 ? "Any value" : `${String(chosen.length)} selected`}</span>
+					})
+				)}
+			</div>
+			<div
+				className="flex items-center justify-between border-border border-t px-3 py-2 text-[12px] text-muted-foreground"
+				role="status"
+			>
+				<span>
+					{pending && shown.length > 0
+						? "Searching…"
+						: chosen.length === 0
+							? "Any value"
+							: `${String(chosen.length)} selected`}
+				</span>
 				{chosen.length === 0 ? null : (
 					<button type="button" className="hover:text-foreground" onClick={onClear}>
 						Clear
 					</button>
 				)}
 			</div>
-		</Command>
+		</div>
 	);
 }
 
-/** Presets on the left, a two-month calendar on the right, the resolved dates below. */
+function PresetList({
+	control,
+	pick,
+	onPick,
+	extra,
+}: {
+	control: DateControl;
+	pick: DateRange | undefined;
+	onPick: (r: DateRange | undefined) => void;
+	extra?: ReactNode;
+}) {
+	return (
+		<div className="flex flex-col gap-0.5 p-1.5">
+			{control.presets.map((p) => {
+				const on = pick !== undefined && JSON.stringify(pick) === JSON.stringify(p);
+				return (
+					<button
+						key={relativeLabel(p)}
+						type="button"
+						aria-pressed={on}
+						onClick={() => {
+							onPick(p);
+						}}
+						className={cn(
+							"flex items-center justify-between rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-accent focus-visible:bg-accent focus-visible:outline-none",
+							on && "bg-accent font-medium",
+						)}
+					>
+						{relativeLabel(p)}
+						{on ? <Check className="size-3.5" aria-hidden /> : null}
+					</button>
+				);
+			})}
+			<div className="my-1 h-px bg-border" />
+			<button
+				type="button"
+				onClick={() => {
+					onPick(undefined);
+				}}
+				className="rounded-md px-2 py-1.5 text-left text-[13px] text-muted-foreground hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+			>
+				{NO_DATES}
+			</button>
+			{extra}
+		</div>
+	);
+}
+
+/** Presets on the left, a calendar on the right (one month on a phone), the chosen days below. */
 function DatePicker({
 	control,
 	pick,
@@ -319,72 +518,47 @@ function DatePicker({
 	pick: DateRange | undefined;
 	onPick: (r: DateRange | undefined) => void;
 }) {
-	const initial = pick === undefined ? undefined : resolve(pick);
+	const narrow = useNarrow();
+	const initial =
+		pick !== undefined && "from" in pick
+			? (() => {
+					const { first, last } = explicitDays(pick);
+					return { from: first, to: last };
+				})()
+			: undefined;
 	const [days, setDays] = useState<DayRange | undefined>(initial);
 	const custom = days?.from !== undefined && days.to !== undefined;
 	return (
 		<div className="flex flex-col sm:flex-row">
-			<div className="flex flex-col gap-0.5 border-border p-1.5 sm:w-40 sm:border-r">
-				{control.presets.map((p) => {
-					const on =
-						pick !== undefined && !("from" in pick) && JSON.stringify(pick) === JSON.stringify(p);
-					return (
-						<button
-							key={relativeLabel(p)}
-							type="button"
-							onClick={() => {
-								onPick(p);
-							}}
-							className={cn(
-								"flex items-center justify-between rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-accent",
-								on && "bg-accent font-medium",
-							)}
-						>
-							{relativeLabel(p)}
-							{on ? <Check className="size-3.5" /> : null}
-						</button>
-					);
-				})}
-				<div className="my-1 h-px bg-border" />
-				<button
-					type="button"
-					onClick={() => {
-						onPick(undefined);
-					}}
-					className="rounded-md px-2 py-1.5 text-left text-[13px] text-muted-foreground hover:bg-accent"
-				>
-					Any time
-				</button>
+			<div className="border-border sm:w-40 sm:border-r">
+				<PresetList control={control} pick={pick} onPick={onPick} />
 			</div>
 			<div className="flex flex-col">
 				<Calendar
 					mode="range"
-					numberOfMonths={2}
+					numberOfMonths={narrow ? 1 : 2}
 					selected={days}
 					onSelect={setDays}
-					defaultMonth={new Date(Date.now() - 30 * DAY_MS)}
+					defaultMonth={initial?.from ?? addDays(new Date(), narrow ? 0 : -30)}
 					disabled={{ after: new Date() }}
 				/>
 				<div className="flex items-center justify-between gap-3 border-border border-t px-3 py-2 text-[12px] text-muted-foreground">
-					<span>
+					<span role="status">
 						{custom && days.from && days.to
-							? `${fmt.format(days.from)} – ${fmtYear.format(days.to)}`
+							? daysLabel(days.from, days.to)
 							: pick === undefined
-								? "Pick a start and an end"
-								: spanText(pick)}
+								? "Pick a first and a last day"
+								: rangeLabel(pick)}
 					</span>
 					<Button
 						size="xs"
 						disabled={!custom}
 						onClick={() => {
 							if (days?.from === undefined || days.to === undefined) return;
-							onPick({
-								from: midnight(days.from).toISOString(),
-								to: new Date(midnight(days.to).getTime() + DAY_MS).toISOString(),
-							} as DateRange);
+							onPick({ from: isoDay(days.from), to: isoDay(addDays(days.to, 1)) });
 						}}
 					>
-						Apply range
+						Apply
 					</Button>
 				</div>
 			</div>
@@ -392,7 +566,7 @@ function DatePicker({
 	);
 }
 
-/** A number range: quick picks from the model's buckets, or your own bounds. */
+/** A number range: quick picks from the model's buckets, or your own bounds, checked. */
 function NumberPicker({
 	control,
 	pick,
@@ -402,7 +576,7 @@ function NumberPicker({
 	pick: ValuePick | undefined;
 	onPick: (p: ValuePick | undefined) => void;
 }) {
-	const spec = NUMBER_CONTROLS[control.id] ?? { unit: "", edges: [] };
+	const spec = NUMBER_CONTROLS[control.id] ?? { unit: "", noun: "", edges: [] };
 	const [lo, hi] = spec.edges;
 	const quick: { label: string; pick: ValuePick }[] =
 		lo === undefined || hi === undefined
@@ -425,16 +599,24 @@ function NumberPicker({
 				? String(pick.values[0])
 				: "",
 	);
+	const a = min.trim() === "" ? undefined : Number(min);
+	const b = max.trim() === "" ? undefined : Number(max);
+	const problem =
+		(a !== undefined && Number.isNaN(a)) || (b !== undefined && Number.isNaN(b))
+			? "Enter numbers only."
+			: a !== undefined && b !== undefined && a > b
+				? "The minimum must be no more than the maximum."
+				: undefined;
+	const errorId = useId();
 	const apply = () => {
-		const a = min === "" ? undefined : Number(min);
-		const b = max === "" ? undefined : Number(max);
+		if (problem !== undefined) return;
 		if (a !== undefined && b !== undefined) onPick({ op: "between", values: [a, b] });
 		else if (a !== undefined) onPick({ op: "gte", values: [a] });
 		else if (b !== undefined) onPick({ op: "lt", values: [b] });
 		else onPick(undefined);
 	};
 	const input =
-		"h-8 w-full rounded-md border border-input bg-background px-2 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring/50";
+		"h-8 w-full rounded-md border border-input bg-background px-2 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring/50 aria-[invalid=true]:border-red-500";
 	return (
 		<div className="flex flex-col gap-2 p-2">
 			<div className="flex flex-col gap-0.5">
@@ -444,16 +626,17 @@ function NumberPicker({
 						<button
 							key={q.label}
 							type="button"
+							aria-pressed={on}
 							onClick={() => {
 								onPick(q.pick);
 							}}
 							className={cn(
-								"flex items-center justify-between rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-accent",
+								"flex items-center justify-between rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-accent focus-visible:bg-accent focus-visible:outline-none",
 								on && "bg-accent font-medium",
 							)}
 						>
 							{q.label}
-							{on ? <Check className="size-3.5" /> : null}
+							{on ? <Check className="size-3.5" aria-hidden /> : null}
 						</button>
 					);
 				})}
@@ -463,16 +646,25 @@ function NumberPicker({
 				<input
 					className={input}
 					inputMode="decimal"
+					aria-label={`Minimum ${spec.noun}`}
+					aria-invalid={problem !== undefined}
+					aria-describedby={problem === undefined ? undefined : errorId}
 					placeholder="Min"
 					value={min}
 					onChange={(e) => {
 						setMin(e.target.value);
+					}}
+					onKeyDown={(e) => {
+						if (e.key === "Enter") apply();
 					}}
 				/>
 				<span>to</span>
 				<input
 					className={input}
 					inputMode="decimal"
+					aria-label={`Maximum ${spec.noun}`}
+					aria-invalid={problem !== undefined}
+					aria-describedby={problem === undefined ? undefined : errorId}
 					placeholder="Max"
 					value={max}
 					onChange={(e) => {
@@ -482,8 +674,14 @@ function NumberPicker({
 						if (e.key === "Enter") apply();
 					}}
 				/>
+				<span>{spec.unit}</span>
 			</div>
-			<Button size="xs" onClick={apply}>
+			{problem === undefined ? null : (
+				<p id={errorId} role="alert" className="px-1 text-[12px] text-red-600 dark:text-red-400">
+					{problem}
+				</p>
+			)}
+			<Button size="xs" onClick={apply} disabled={problem !== undefined}>
 				Apply
 			</Button>
 		</div>
@@ -500,51 +698,62 @@ function numberText(control: FilterControl, pick: ValuePick): string {
 
 /* ---------------------------------------------------------------- one control as a chip */
 
+type OpenProps = { open: boolean; setOpen: (open: boolean) => void };
+
 function DateChip({
 	control,
 	pick,
 	onPick,
+	open,
+	setOpen,
 }: {
 	control: DateControl;
 	pick: DateRange | undefined;
 	onPick: (r: DateRange | undefined) => void;
-}) {
-	const [open, setOpen] = useState(false);
+} & OpenProps) {
+	const text = pick === undefined ? NO_DATES : rangeLabel(pick);
 	return (
-		<Chip
-			icon={CalendarDays}
-			label={control.label}
-			open={open}
-			onOpenChange={setOpen}
-			wide
-			value={
-				<>
-					<span className={pick === undefined ? "font-normal text-muted-foreground" : ""}>
-						{pick === undefined ? "Any time" : rangeLabel(pick)}
-					</span>
-					<ChevronDown className="size-3 text-muted-foreground" />
-				</>
-			}
-			{...(pick === undefined
-				? {}
-				: {
-						onRemove: () => {
-							onPick(undefined);
-						},
-					})}
-		>
-			<DatePicker
-				control={control}
-				pick={pick}
-				onPick={(r) => {
-					onPick(r);
-					setOpen(false);
-				}}
+		<Popover open={open} onOpenChange={setOpen}>
+			<ChipFrame
+				icon={CalendarDays}
+				label={control.label}
+				summary={`${control.label}: ${text}`}
+				valueLabel={`Change ${control.label} dates: ${text}`}
+				value={
+					<>
+						<span className={pick === undefined ? "font-normal text-muted-foreground" : ""}>
+							{text}
+						</span>
+						<ChevronDown className="size-3 text-muted-foreground" aria-hidden />
+					</>
+				}
+				{...(pick === undefined
+					? {}
+					: {
+							onRemove: () => {
+								onPick(undefined);
+							},
+						})}
 			/>
-		</Chip>
+			<PopoverContent className="w-auto max-w-[calc(100vw-16px)] p-0">
+				<DatePicker
+					control={control}
+					pick={pick}
+					onPick={(r) => {
+						onPick(r);
+						setOpen(false);
+					}}
+				/>
+			</PopoverContent>
+		</Popover>
 	);
 }
 
+/**
+ * A filter control: a quiet button while nothing is set, a chip once it is. Both sit in one
+ * popover, so the picker keeps its search, order and place when the first value turns one into
+ * the other.
+ */
 function FilterChip({
 	control,
 	pick,
@@ -553,100 +762,71 @@ function FilterChip({
 	setOpen,
 }: {
 	control: FilterControl;
-	pick: ValuePick;
+	pick: ValuePick | undefined;
 	onPick: (p: ValuePick | undefined) => void;
-	open: boolean;
-	setOpen: (open: boolean) => void;
-}) {
-	const Icon = ICONS[control.id] ?? ListFilter;
-	if (NUMBER_CONTROLS[control.id] !== undefined)
-		return (
-			<Chip
-				icon={Icon}
-				label={control.label}
-				open={open}
-				onOpenChange={setOpen}
-				value={numberText(control, pick)}
-				onRemove={() => {
-					onPick(undefined);
-				}}
-			>
-				<NumberPicker
-					control={control}
-					pick={pick}
-					onPick={(p) => {
-						onPick(p);
-						setOpen(false);
-					}}
-				/>
-			</Chip>
-		);
-	const negative = isNegative(pick.op);
-	return (
-		<Chip
-			icon={Icon}
-			label={control.label}
-			op={opWord(pick)}
-			onOp={() => {
-				onPick(valuePick(!negative, pick.values));
-			}}
-			open={open}
-			onOpenChange={setOpen}
-			value={<ValuesSummary control={control} values={pick.values} />}
-			onRemove={() => {
-				onPick(undefined);
-			}}
-		>
-			<ValueList
-				autoFocus
-				control={control}
-				chosen={pick.values}
-				onToggle={(v) => {
-					const next = pick.values.includes(v)
-						? pick.values.filter((x) => x !== v)
-						: control.multi
-							? [...pick.values, v]
-							: [v];
-					onPick(next.length === 0 ? undefined : valuePick(negative, next));
-				}}
-				onClear={() => {
-					onPick(undefined);
-				}}
-			/>
-		</Chip>
-	);
-}
-
-/** A pinned filter with nothing set: one quiet button that opens its picker. */
-function EmptyChip({
-	control,
-	onPick,
-	open,
-	setOpen,
-}: {
-	control: FilterControl;
-	onPick: (p: ValuePick | undefined) => void;
-	open: boolean;
-	setOpen: (open: boolean) => void;
-}) {
+} & OpenProps) {
 	const Icon = ICONS[control.id] ?? ListFilter;
 	const number = NUMBER_CONTROLS[control.id] !== undefined;
-	return (
-		<Popover open={open} onOpenChange={setOpen}>
+	const negative = pick !== undefined && isNegative(pick.op);
+	const remove = () => {
+		onPick(undefined);
+	};
+	let trigger: ReactNode;
+	if (pick === undefined)
+		trigger = (
 			<PopoverTrigger asChild>
 				<button
 					type="button"
-					className="inline-flex h-7 items-center gap-1.5 rounded-md border border-border border-dashed px-2 text-[13px] text-muted-foreground outline-none hover:border-solid hover:bg-accent hover:text-foreground focus-visible:bg-accent"
+					aria-label={`Filter by ${control.label}`}
+					// On a phone the unset pinned filters live in the Filter menu, so the bar stays short.
+					className="hidden h-7 items-center gap-1.5 rounded-md border border-border border-dashed px-2 text-[13px] text-foreground/70 outline-none hover:border-solid hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 sm:inline-flex"
 				>
-					<Icon className="size-3.5" />
+					<Icon className="size-3.5" aria-hidden />
 					{control.label}
 				</button>
 			</PopoverTrigger>
+		);
+	else if (number) {
+		const text = numberText(control, pick);
+		trigger = (
+			<ChipFrame
+				icon={Icon}
+				label={control.label}
+				summary={`${control.label}: ${text}`}
+				valueLabel={`Change ${control.label}: ${text}`}
+				value={text}
+				onRemove={remove}
+			/>
+		);
+	} else
+		trigger = (
+			<ChipFrame
+				icon={Icon}
+				label={control.label}
+				summary={`${control.label} ${opWords(negative, pick.values.length > 1)} ${listText(pick.values)}`}
+				operator={
+					<OperatorMenu
+						label={control.label}
+						pick={pick}
+						onChange={(neg) => {
+							onPick(valuePick(neg, pick.values));
+						}}
+					/>
+				}
+				valueLabel={`Change ${control.label} values: ${listText(pick.values)}`}
+				value={<ValuesSummary control={control} values={pick.values} />}
+				onRemove={remove}
+			/>
+		);
+	const chosen = pick?.values ?? [];
+	return (
+		<Popover open={open} onOpenChange={setOpen}>
+			{trigger}
 			<PopoverContent className="w-64 p-0">
 				{number ? (
 					<NumberPicker
 						control={control}
-						pick={undefined}
+						pick={pick}
 						onPick={(p) => {
 							onPick(p);
 							setOpen(false);
@@ -654,13 +834,17 @@ function EmptyChip({
 					/>
 				) : (
 					<ValueList
-						autoFocus
 						control={control}
-						chosen={[]}
+						chosen={chosen}
 						onToggle={(v) => {
-							onPick(valuePick(false, [v]));
+							const next = chosen.includes(v)
+								? chosen.filter((x) => x !== v)
+								: control.multi
+									? [...chosen, v]
+									: [v];
+							onPick(next.length === 0 ? undefined : valuePick(negative, next));
 						}}
-						onClear={() => {}}
+						onClear={remove}
 					/>
 				)}
 			</PopoverContent>
@@ -670,30 +854,49 @@ function EmptyChip({
 
 /* ---------------------------------------------------------------- + Filter, F */
 
-/** Every value a typed word could mean, for "stat rev" → Status is Review. */
-function useSuggestions(controls: readonly FilterControl[], query: string) {
-	const status = controls.find((c) => c.id === "status");
-	const assignee = controls.find((c) => c.id === "assignee");
-	const priority = controls.find((c) => c.id === "priority");
+type Suggestion =
+	| { kind: "value"; control: FilterControl; value: Primitive; negative: boolean }
+	| { kind: "date"; control: DateControl; range: RelativeRange };
+
+/** What typed words could mean: "stat rev" → Status is Review, "last 90" → Created: Last 90 days. */
+function useSuggestions(
+	filters: readonly FilterControl[],
+	date: DateControl | undefined,
+	query: string,
+): Suggestion[] {
+	const status = filters.find((c) => c.id === "status");
+	const assignee = filters.find((c) => c.id === "assignee");
 	const known: Record<string, readonly Primitive[]> = {
 		status: useControlValues(status ?? FALLBACK).values,
 		assignee: useControlValues(assignee ?? FALLBACK).values,
-		priority: priority?.values === "lookup" ? [] : (priority?.values ?? []),
 	};
 	const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
 	if (words.length === 0) return [];
-	const out: { control: FilterControl; value: Primitive; negative: boolean }[] = [];
+	const out: Suggestion[] = [];
+	if (date !== undefined) {
+		const rest = words.filter(
+			(w) => !DATE_WORDS.includes(w) && !date.label.toLowerCase().startsWith(w),
+		);
+		if (rest.length > 0)
+			for (const r of date.presets) {
+				const text = relativeLabel(r).toLowerCase();
+				if (rest.every((w) => text.includes(w)))
+					out.push({ kind: "date", control: date, range: r });
+			}
+	}
 	const negative = words.includes("not");
 	const rest = words.filter((w) => w !== "not" && w !== "is");
-	for (const control of controls) {
-		const values = known[control.id] ?? [];
+	for (const control of filters) {
+		const values = Array.isArray(control.values) ? control.values : (known[control.id] ?? []);
 		const label = control.label.toLowerCase();
 		const fieldHit = rest.some((w) => label.startsWith(w));
 		const valueWords = fieldHit ? rest.filter((w) => !label.startsWith(w)) : rest;
 		if (valueWords.length === 0) continue;
 		for (const v of values) {
+			if (v === null) continue;
 			const text = String(v).toLowerCase();
-			if (valueWords.every((w) => text.includes(w))) out.push({ control, value: v, negative });
+			if (valueWords.every((w) => text.includes(w)))
+				out.push({ kind: "value", control, value: v, negative });
 		}
 	}
 	return out.slice(0, 6);
@@ -712,19 +915,22 @@ function AddFilter({
 	controls,
 	picks,
 	setPick,
+	openDates,
 	open,
 	onOpenChange,
 }: {
 	controls: readonly Control[];
 	picks: Picks;
 	setPick: (id: string, pick: Picks[string] | undefined) => void;
+	openDates: () => void;
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 }) {
 	const [query, setQuery] = useState("");
-	const [field, setField] = useState<FilterControl | null>(null);
+	const [field, setField] = useState<Control | null>(null);
 	const filters = controls.filter((c): c is FilterControl => c.kind === "filter");
-	const suggestions = useSuggestions(filters, query);
+	const date = controls.find((c): c is DateControl => c.kind === "date_range");
+	const suggestions = useSuggestions(filters, date, query);
 	const close = () => {
 		onOpenChange(false);
 		setField(null);
@@ -734,6 +940,181 @@ function AddFilter({
 		const p = picks[id];
 		return typeof p === "object" && p !== null && "values" in p ? (p as ValuePick) : undefined;
 	};
+	const first = query.trim().toLowerCase().split(/\s+/)[0] ?? "";
+	const fieldMatches = (c: Control) =>
+		c.label.toLowerCase().includes(first) ||
+		(c.kind === "date_range" && DATE_WORDS.some((w) => w.startsWith(first)));
+	const back = (
+		<button
+			type="button"
+			onClick={() => {
+				setField(null);
+			}}
+			className="flex items-center gap-1.5 border-border border-b px-3 py-2 text-left text-[12px] text-muted-foreground hover:text-foreground"
+		>
+			<ArrowLeft className="size-3" aria-hidden /> {field?.label}
+		</button>
+	);
+	let body: ReactNode;
+	if (field === null) {
+		body = (
+			<Command shouldFilter={false} loop label="Add a filter">
+				<CommandInput
+					value={query}
+					onValueChange={setQuery}
+					placeholder="Filter by… try “stat rev” or “last 90”"
+				/>
+				<CommandList>
+					<CommandEmpty>No field or value matches.</CommandEmpty>
+					{suggestions.length === 0 ? null : (
+						<CommandGroup heading="Suggestions">
+							{suggestions.map((s) => {
+								if (s.kind === "date")
+									return (
+										<CommandItem
+											key={`date:${relativeLabel(s.range)}`}
+											value={`date:${relativeLabel(s.range)}`}
+											onSelect={() => {
+												setPick(s.control.id, s.range);
+												close();
+											}}
+										>
+											<CalendarDays className="text-muted-foreground" aria-hidden />
+											<span className="text-muted-foreground">{s.control.label}</span>
+											<span className="font-medium">{relativeLabel(s.range)}</span>
+										</CommandItem>
+									);
+								const Icon = ICONS[s.control.id] ?? ListFilter;
+								return (
+									<CommandItem
+										key={`${s.control.id}:${String(s.value)}`}
+										value={`${s.control.id}:${String(s.value)}`}
+										onSelect={() => {
+											const had = current(s.control.id);
+											const values =
+												had !== undefined && s.control.multi && isNegative(had.op) === s.negative
+													? [...new Set([...had.values, s.value])]
+													: [s.value];
+											setPick(s.control.id, valuePick(s.negative, values));
+											close();
+										}}
+									>
+										<Icon className="text-muted-foreground" aria-hidden />
+										<span className="text-muted-foreground">{s.control.label}</span>
+										<span className="text-muted-foreground">{s.negative ? "is not" : "is"}</span>
+										<Mark control={s.control} value={s.value} />
+										<span className="font-medium">{title(s.value)}</span>
+									</CommandItem>
+								);
+							})}
+						</CommandGroup>
+					)}
+					{suggestions.length === 0 ? null : <CommandSeparator />}
+					<CommandGroup heading="Fields">
+						{controls.filter(fieldMatches).map((c) => {
+							const Icon = ICONS[c.id] ?? ListFilter;
+							const set = picks[c.id] !== undefined;
+							return (
+								<CommandItem
+									key={c.id}
+									value={c.id}
+									onSelect={() => {
+										setField(c);
+									}}
+								>
+									<Icon className="text-muted-foreground" aria-hidden />
+									{c.label}
+									{set ? <span className="ml-auto text-[11px] text-brand">set</span> : null}
+								</CommandItem>
+							);
+						})}
+					</CommandGroup>
+				</CommandList>
+				<div
+					aria-hidden
+					className="flex items-center gap-3 border-border border-t px-3 py-2 text-[11px] text-muted-foreground"
+				>
+					<span className="inline-flex items-center gap-1">
+						<Kbd>↵</Kbd> pick
+					</span>
+					<span className="inline-flex items-center gap-1">
+						<Kbd>⇧</Kbd>
+						<Kbd>F</Kbd> remove last
+					</span>
+					<span className="inline-flex items-center gap-1">
+						<Kbd>esc</Kbd> close
+					</span>
+				</div>
+			</Command>
+		);
+	} else if (field.kind === "date_range") {
+		body = (
+			<div className="flex flex-col">
+				{back}
+				<PresetList
+					control={field}
+					pick={picks[field.id] as DateRange | undefined}
+					onPick={(r) => {
+						setPick(field.id, r);
+						close();
+					}}
+					extra={
+						<button
+							type="button"
+							onClick={() => {
+								close();
+								openDates();
+							}}
+							className="rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+						>
+							Custom range…
+						</button>
+					}
+				/>
+			</div>
+		);
+	} else if (field.kind === "filter" && NUMBER_CONTROLS[field.id] !== undefined) {
+		body = (
+			<>
+				{back}
+				<NumberPicker
+					control={field}
+					pick={current(field.id)}
+					onPick={(p) => {
+						setPick(field.id, p);
+						close();
+					}}
+				/>
+			</>
+		);
+	} else if (field.kind === "filter") {
+		body = (
+			<ValueList
+				control={field}
+				chosen={current(field.id)?.values ?? []}
+				header={back}
+				onBack={() => {
+					setField(null);
+				}}
+				onToggle={(v) => {
+					const had = current(field.id);
+					const values = had?.values ?? [];
+					const next = values.includes(v)
+						? values.filter((x) => x !== v)
+						: field.multi
+							? [...values, v]
+							: [v];
+					setPick(
+						field.id,
+						next.length === 0 ? undefined : valuePick(had ? isNegative(had.op) : false, next),
+					);
+				}}
+				onClear={() => {
+					setPick(field.id, undefined);
+				}}
+			/>
+		);
+	}
 	return (
 		<Popover
 			open={open}
@@ -743,167 +1124,77 @@ function AddFilter({
 			}}
 		>
 			<PopoverTrigger asChild>
-				<Button variant="ghost" size="xs" className="text-muted-foreground">
-					<ListFilter />
+				<Button
+					variant="ghost"
+					size="xs"
+					aria-label="Add a filter"
+					aria-keyshortcuts="F"
+					className="text-muted-foreground"
+				>
+					<ListFilter aria-hidden />
 					Filter
-					<Kbd>F</Kbd>
+					<Kbd aria-hidden>F</Kbd>
 				</Button>
 			</PopoverTrigger>
-			<PopoverContent className="w-72 p-0">
-				{field === null ? (
-					<Command shouldFilter={false} loop>
-						<CommandInput
-							autoFocus
-							value={query}
-							onValueChange={setQuery}
-							placeholder="Filter by… try “stat rev”"
-						/>
-						<CommandList>
-							<CommandEmpty>No field or value matches.</CommandEmpty>
-							{suggestions.length === 0 ? null : (
-								<CommandGroup heading="Suggestions">
-									{suggestions.map((s) => (
-										<CommandItem
-											key={`${s.control.id}:${String(s.value)}`}
-											value={`${s.control.id}:${String(s.value)}`}
-											onSelect={() => {
-												const had = current(s.control.id);
-												const values =
-													had !== undefined && s.control.multi && isNegative(had.op) === s.negative
-														? [...new Set([...had.values, s.value])]
-														: [s.value];
-												setPick(s.control.id, valuePick(s.negative, values));
-												close();
-											}}
-										>
-											{(() => {
-												const Icon = ICONS[s.control.id] ?? ListFilter;
-												return <Icon className="text-muted-foreground" />;
-											})()}
-											<span className="text-muted-foreground">{s.control.label}</span>
-											<span className="text-muted-foreground">{s.negative ? "is not" : "is"}</span>
-											<Mark control={s.control} value={s.value} />
-											<span className="font-medium">{title(s.value)}</span>
-										</CommandItem>
-									))}
-								</CommandGroup>
-							)}
-							{suggestions.length === 0 ? null : <CommandSeparator />}
-							<CommandGroup heading="Fields">
-								{filters
-									.filter((c) =>
-										c.label
-											.toLowerCase()
-											.includes(query.trim().toLowerCase().split(/\s+/)[0] ?? ""),
-									)
-									.map((c) => {
-										const Icon = ICONS[c.id] ?? ListFilter;
-										const set = current(c.id);
-										return (
-											<CommandItem
-												key={c.id}
-												value={c.id}
-												onSelect={() => {
-													setField(c);
-												}}
-											>
-												<Icon className="text-muted-foreground" />
-												{c.label}
-												{set === undefined ? null : (
-													<span className="ml-auto text-[11px] text-brand">
-														{String(set.values.length)} set
-													</span>
-												)}
-											</CommandItem>
-										);
-									})}
-							</CommandGroup>
-						</CommandList>
-						<div className="flex items-center gap-3 border-border border-t px-3 py-2 text-[11px] text-muted-foreground">
-							<span className="inline-flex items-center gap-1">
-								<Kbd>↵</Kbd> pick
-							</span>
-							<span className="inline-flex items-center gap-1">
-								<Kbd>⇧</Kbd>
-								<Kbd>F</Kbd> remove last
-							</span>
-							<span className="inline-flex items-center gap-1">
-								<Kbd>esc</Kbd> close
-							</span>
-						</div>
-					</Command>
-				) : NUMBER_CONTROLS[field.id] !== undefined ? (
-					<NumberPicker
-						control={field}
-						pick={current(field.id)}
-						onPick={(p) => {
-							setPick(field.id, p);
-							close();
-						}}
-					/>
-				) : (
-					<ValueList
-						autoFocus
-						control={field}
-						chosen={current(field.id)?.values ?? []}
-						header={
-							<button
-								type="button"
-								onClick={() => {
-									setField(null);
-								}}
-								className="flex items-center gap-1.5 border-border border-b px-3 py-2 text-left text-[12px] text-muted-foreground hover:text-foreground"
-							>
-								<ArrowLeft className="size-3" /> {field.label}
-							</button>
-						}
-						onToggle={(v) => {
-							const had = current(field.id);
-							const values = had?.values ?? [];
-							const next = values.includes(v)
-								? values.filter((x) => x !== v)
-								: field.multi
-									? [...values, v]
-									: [v];
-							setPick(
-								field.id,
-								next.length === 0 ? undefined : valuePick(had ? isNegative(had.op) : false, next),
-							);
-						}}
-						onClear={() => {
-							setPick(field.id, undefined);
-						}}
-					/>
-				)}
-			</PopoverContent>
+			<PopoverContent className="w-72 p-0">{body}</PopoverContent>
 		</Popover>
 	);
 }
 
 /* ---------------------------------------------------------------- the bar */
 
+type Undo = { text: string; picks: Picks };
+
+/** What a change did, in words, for the Undo line. */
+function changeText(controls: readonly Control[], before: Picks, after: Picks): string | undefined {
+	const removed = Object.keys(before).filter((id) => after[id] === undefined);
+	if (removed.length === 0) return undefined;
+	if (Object.keys(after).length === 0 && removed.length > 1) return "Filters cleared";
+	const names = removed.map((id) => controls.find((c) => c.id === id)?.label ?? id);
+	return `${names.join(", ")} filter${names.length > 1 ? "s" : ""} removed`;
+}
+
 export function AcmeFilterBar({ controls, picks, onChange }: FilterBarProps) {
 	const [adding, setAdding] = useState(false);
 	// One picker open at a time, kept open while its chip turns from empty to set.
 	const [openId, setOpenId] = useState<string | null>(null);
-	const [copied, setCopied] = useState(false);
+	const [undo, setUndo] = useState<Undo | null>(null);
 	const order = useRef<string[]>([]);
+	// A view that opened from a link says so until the viewer changes it.
+	const [fromLink] = useState(() =>
+		Object.keys(picks).length === 0 ? null : JSON.stringify(picks),
+	);
+	useEffect(() => {
+		if (undo === null) return;
+		const t = setTimeout(() => {
+			setUndo(null);
+		}, 8000);
+		return () => {
+			clearTimeout(t);
+		};
+	}, [undo]);
+	const change = (next: Picks) => {
+		const text = changeText(controls, picks, next);
+		setUndo(text === undefined ? null : { text, picks });
+		onChange(next);
+	};
 	const setPick = (id: string, pick: Picks[string] | undefined) => {
 		const next: Picks = { ...picks };
 		if (pick === undefined) delete next[id];
 		else next[id] = pick;
 		order.current = [...order.current.filter((x) => x !== id), ...(pick === undefined ? [] : [id])];
-		onChange(next);
+		change(next);
 	};
 	// F opens the filter menu; Shift+F removes the filter set last.
 	useEffect(() => {
-		const onKey = (e: KeyboardEvent) => {
+		const onKey = (e: globalThis.KeyboardEvent) => {
 			const target = e.target as HTMLElement | null;
-			if (target?.closest("input, textarea, [contenteditable], [role=dialog]")) return;
+			if (target?.closest("input, textarea, select, [contenteditable], [role=dialog]")) return;
 			if (e.metaKey || e.ctrlKey || e.altKey || e.key.toLowerCase() !== "f") return;
 			e.preventDefault();
 			if (e.shiftKey) {
-				const last = order.current.at(-1) ?? Object.keys(picks).at(-1);
+				const last =
+					order.current.filter((id) => picks[id] !== undefined).at(-1) ?? Object.keys(picks).at(-1);
 				if (last !== undefined) setPick(last, undefined);
 			} else setAdding(true);
 		};
@@ -918,85 +1209,86 @@ export function AcmeFilterBar({ controls, picks, onChange }: FilterBarProps) {
 	const datePick = date === undefined ? undefined : (picks[date.id] as DateRange | undefined);
 	const pickOf = (id: string) => picks[id] as ValuePick | undefined;
 	const any = Object.keys(picks).length > 0;
+	const linked = fromLink !== null && JSON.stringify(picks) === fromLink;
+	const openProps = (id: string) => ({
+		open: openId === id,
+		setOpen: (o: boolean) => {
+			setOpenId(o ? id : null);
+		},
+	});
 	return (
-		<div className="flex flex-wrap items-center gap-1.5 pb-1" role="toolbar" aria-label="Filters">
-			{date === undefined ? null : (
-				<DateChip
-					control={date}
-					pick={datePick}
-					onPick={(r) => {
-						setPick(date.id, r);
-					}}
-				/>
-			)}
-			{filters.map((c) => {
-				const pick = pickOf(c.id);
-				const openProps = {
-					open: openId === c.id,
-					setOpen: (o: boolean) => {
-						setOpenId(o ? c.id : null);
-					},
-				};
-				return pick === undefined ? (
-					<EmptyChip
-						key={c.id}
-						control={c}
-						{...openProps}
-						onPick={(p) => {
-							setPick(c.id, p);
+		<div className="pb-1">
+			<div className="flex flex-wrap items-center gap-1.5" role="toolbar" aria-label="Filters">
+				{date === undefined ? null : (
+					<DateChip
+						control={date}
+						pick={datePick}
+						{...openProps(date.id)}
+						onPick={(r) => {
+							setPick(date.id, r);
 						}}
 					/>
-				) : (
+				)}
+				{filters.map((c) => (
 					<FilterChip
 						key={c.id}
 						control={c}
-						pick={pick}
-						{...openProps}
+						pick={pickOf(c.id)}
+						{...openProps(c.id)}
 						onPick={(p) => {
 							setPick(c.id, p);
 						}}
 					/>
-				);
-			})}
-			<AddFilter
-				controls={controls}
-				picks={picks}
-				setPick={setPick}
-				open={adding}
-				onOpenChange={setAdding}
-			/>
-			<div className="ml-auto flex items-center gap-1">
+				))}
+				<AddFilter
+					controls={controls}
+					picks={picks}
+					setPick={setPick}
+					openDates={() => {
+						if (date !== undefined) setOpenId(date.id);
+					}}
+					open={adding}
+					onOpenChange={setAdding}
+				/>
 				{any ? (
-					<>
-						<span className="mr-1 text-[12px] text-muted-foreground">Your view</span>
+					<div className="ml-auto flex items-center gap-1">
+						<span className="text-[12px] text-muted-foreground">
+							{linked ? "From a link" : "Your view"}
+						</span>
 						<Button
 							variant="ghost"
 							size="xs"
 							onClick={() => {
 								order.current = [];
-								onChange({});
+								change({});
 							}}
 						>
-							<RotateCcw />
+							<RotateCcw aria-hidden />
 							Reset
 						</Button>
-					</>
+					</div>
 				) : null}
-				<Button
-					variant="ghost"
-					size="xs"
-					onClick={() => {
-						void navigator.clipboard.writeText(globalThis.location.href).then(() => {
-							setCopied(true);
-							setTimeout(() => {
-								setCopied(false);
-							}, 1500);
-						});
-					}}
-				>
-					{copied ? <Check /> : <Link2 />}
-					{copied ? "Copied" : "Copy link"}
-				</Button>
+			</div>
+			<div
+				role="status"
+				aria-live="polite"
+				className="pointer-events-none fixed bottom-4 left-1/2 z-50 -translate-x-1/2"
+			>
+				{undo === null ? null : (
+					<div className="pointer-events-auto inline-flex animate-in items-center gap-3 rounded-md bg-foreground px-3 py-1.5 text-[13px] text-background shadow-lg">
+						{undo.text}
+						<button
+							type="button"
+							className="font-semibold underline-offset-2 hover:underline"
+							onClick={() => {
+								onChange(undo.picks);
+								setUndo(null);
+							}}
+						>
+							Undo
+						</button>
+					</div>
+				)}
 			</div>
 		</div>
 	);
