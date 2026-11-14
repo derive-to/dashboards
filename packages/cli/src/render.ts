@@ -14,16 +14,22 @@ function literal(value: unknown): string {
 	return JSON.stringify(value, null, "\t").replaceAll(IDENT, "$1:");
 }
 
-/** The model `init` writes: a module a person reads, confirms and edits. */
-export function renderModel(model: Model, notes: readonly string[]): string {
+const PROPOSED =
+	"Proposed by `derive-dashboards init` from the database's own tables and foreign keys.";
+
+/**
+ * The model `init` writes: a module a person reads, confirms and edits. `origin` says where it
+ * came from: the database, or the dbt or Cube definitions it was imported from.
+ */
+export function renderModel(model: Model, notes: readonly string[], origin = PROPOSED): string {
 	const confirm =
 		notes.length === 0
 			? ""
-			: `\n *\n * Confirm before use:\n${notes.map((n) => ` * - ${n}`).join("\n")}`;
+			: `\n *\n * Confirm before use:\n${notes.map((n) => ` * - ${n.replaceAll("*/", "* /")}`).join("\n")}`;
 	return `import { defineModel } from "@derive-to/dashboards-core";
 
 /**
- * Proposed by \`derive-dashboards init\` from the database's own tables and foreign keys.
+ * ${origin}
  * Run \`derive-dashboards check\` after any change.${confirm}
  */
 export const model = defineModel(${literal(model)});

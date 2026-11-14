@@ -156,7 +156,7 @@ function tenancy(drafts: ReadonlyMap<string, Draft>, tenant: Record<string, stri
 	return tied;
 }
 
-const ONE_TENANT_NOTE =
+export const ONE_TENANT_NOTE =
 	"No --tenant given: an app of one tenant, where every viewer reads every row of every table. For many tenants, pass --tenant key=column (for example --tenant org=org_id).";
 
 /** A source's tenant and policy; neither in a model of one tenant, where every viewer reads every row. */

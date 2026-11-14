@@ -1,0 +1,574 @@
+{
+	"semantic_models": [
+		{
+			"name": "orders",
+			"defaults": { "agg_time_dimension": "ordered_at" },
+			"description": "One row per order.",
+			"node_relation": {
+				"alias": "orders",
+				"schema_name": "analytics",
+				"database": "warehouse",
+				"relation_name": "\"warehouse\".\"analytics\".\"orders\""
+			},
+			"primary_entity": null,
+			"entities": [
+				{
+					"name": "order",
+					"description": null,
+					"type": "primary",
+					"role": null,
+					"expr": "order_id",
+					"metadata": null,
+					"label": null,
+					"config": null
+				},
+				{
+					"name": "customer",
+					"description": null,
+					"type": "foreign",
+					"role": null,
+					"expr": "customer_id",
+					"metadata": null,
+					"label": null,
+					"config": null
+				}
+			],
+			"measures": [
+				{
+					"name": "order_total",
+					"agg": "sum",
+					"description": "The sum of order amounts.",
+					"create_metric": false,
+					"expr": "amount",
+					"agg_params": null,
+					"metadata": null,
+					"non_additive_dimension": null,
+					"agg_time_dimension": null,
+					"label": null,
+					"config": null
+				},
+				{
+					"name": "order_count",
+					"agg": "sum",
+					"description": null,
+					"create_metric": false,
+					"expr": "1",
+					"agg_params": null,
+					"metadata": null,
+					"non_additive_dimension": null,
+					"agg_time_dimension": null,
+					"label": null,
+					"config": null
+				},
+				{
+					"name": "ordering_customers",
+					"agg": "count_distinct",
+					"description": null,
+					"create_metric": false,
+					"expr": "customer_id",
+					"agg_params": null,
+					"metadata": null,
+					"non_additive_dimension": null,
+					"agg_time_dimension": null,
+					"label": "Ordering customers",
+					"config": null
+				},
+				{
+					"name": "median_order",
+					"agg": "median",
+					"description": null,
+					"create_metric": false,
+					"expr": "amount",
+					"agg_params": null,
+					"metadata": null,
+					"non_additive_dimension": null,
+					"agg_time_dimension": null,
+					"label": null,
+					"config": null
+				},
+				{
+					"name": "largest_order",
+					"agg": "max",
+					"description": null,
+					"create_metric": false,
+					"expr": "amount",
+					"agg_params": null,
+					"metadata": null,
+					"non_additive_dimension": null,
+					"agg_time_dimension": null,
+					"label": null,
+					"config": null
+				},
+				{
+					"name": "open_balance",
+					"agg": "sum",
+					"description": null,
+					"create_metric": false,
+					"expr": "amount",
+					"agg_params": null,
+					"metadata": null,
+					"non_additive_dimension": {
+						"name": "ordered_at",
+						"window_choice": "max",
+						"window_groupings": []
+					},
+					"agg_time_dimension": null,
+					"label": null,
+					"config": null
+				}
+			],
+			"dimensions": [
+				{
+					"name": "ordered_at",
+					"description": null,
+					"type": "time",
+					"is_partition": false,
+					"type_params": { "time_granularity": "day", "validity_params": null },
+					"expr": null,
+					"metadata": null,
+					"label": "Ordered at",
+					"config": null
+				},
+				{
+					"name": "status",
+					"description": "placed, shipped, completed or returned",
+					"type": "categorical",
+					"is_partition": false,
+					"type_params": null,
+					"expr": null,
+					"metadata": null,
+					"label": null,
+					"config": null
+				},
+				{
+					"name": "is_first_order",
+					"description": null,
+					"type": "categorical",
+					"is_partition": false,
+					"type_params": null,
+					"expr": null,
+					"metadata": null,
+					"label": null,
+					"config": null
+				},
+				{
+					"name": "order_size",
+					"description": null,
+					"type": "categorical",
+					"is_partition": false,
+					"type_params": null,
+					"expr": "case when amount > 100 then 'large' else 'small' end",
+					"metadata": null,
+					"label": null,
+					"config": null
+				}
+			],
+			"label": null,
+			"metadata": null,
+			"config": { "enabled": true, "meta": {} }
+		},
+		{
+			"name": "customers",
+			"defaults": { "agg_time_dimension": "signed_up_at" },
+			"description": "One row per customer.",
+			"node_relation": {
+				"alias": "customers",
+				"schema_name": "analytics",
+				"database": "warehouse",
+				"relation_name": "\"warehouse\".\"analytics\".\"customers\""
+			},
+			"primary_entity": null,
+			"entities": [
+				{
+					"name": "customer",
+					"description": null,
+					"type": "primary",
+					"role": null,
+					"expr": "customer_id",
+					"metadata": null,
+					"label": null,
+					"config": null
+				}
+			],
+			"measures": [
+				{
+					"name": "customer_count",
+					"agg": "count",
+					"description": null,
+					"create_metric": false,
+					"expr": "customer_id",
+					"agg_params": null,
+					"metadata": null,
+					"non_additive_dimension": null,
+					"agg_time_dimension": null,
+					"label": null,
+					"config": null
+				},
+				{
+					"name": "lifetime_value",
+					"agg": "sum",
+					"description": null,
+					"create_metric": false,
+					"expr": "lifetime_value",
+					"agg_params": null,
+					"metadata": null,
+					"non_additive_dimension": null,
+					"agg_time_dimension": null,
+					"label": null,
+					"config": null
+				}
+			],
+			"dimensions": [
+				{
+					"name": "region",
+					"description": null,
+					"type": "categorical",
+					"is_partition": false,
+					"type_params": null,
+					"expr": null,
+					"metadata": null,
+					"label": null,
+					"config": null
+				},
+				{
+					"name": "signed_up_at",
+					"description": null,
+					"type": "time",
+					"is_partition": false,
+					"type_params": { "time_granularity": "day", "validity_params": null },
+					"expr": null,
+					"metadata": null,
+					"label": null,
+					"config": null
+				}
+			],
+			"label": null,
+			"metadata": null,
+			"config": { "enabled": true, "meta": {} }
+		},
+		{
+			"name": "order_items",
+			"defaults": null,
+			"description": "One row per line of an order.",
+			"node_relation": {
+				"alias": "order_items",
+				"schema_name": "analytics",
+				"database": "warehouse",
+				"relation_name": "\"warehouse\".\"analytics\".\"order_items\""
+			},
+			"primary_entity": null,
+			"entities": [
+				{
+					"name": "order_item",
+					"description": null,
+					"type": "primary",
+					"role": null,
+					"expr": "item_id",
+					"metadata": null,
+					"label": null,
+					"config": null
+				},
+				{
+					"name": "order",
+					"description": null,
+					"type": "foreign",
+					"role": null,
+					"expr": "order_id",
+					"metadata": null,
+					"label": null,
+					"config": null
+				}
+			],
+			"measures": [
+				{
+					"name": "units",
+					"agg": "sum",
+					"description": null,
+					"create_metric": false,
+					"expr": "quantity",
+					"agg_params": null,
+					"metadata": null,
+					"non_additive_dimension": null,
+					"agg_time_dimension": null,
+					"label": null,
+					"config": null
+				},
+				{
+					"name": "p90_unit_price",
+					"agg": "percentile",
+					"description": null,
+					"create_metric": false,
+					"expr": "unit_price",
+					"agg_params": {
+						"percentile": 0.9,
+						"use_discrete_percentile": false,
+						"use_approximate_percentile": false
+					},
+					"metadata": null,
+					"non_additive_dimension": null,
+					"agg_time_dimension": null,
+					"label": null,
+					"config": null
+				},
+				{
+					"name": "item_revenue",
+					"agg": "sum",
+					"description": null,
+					"create_metric": false,
+					"expr": "quantity * unit_price",
+					"agg_params": null,
+					"metadata": null,
+					"non_additive_dimension": null,
+					"agg_time_dimension": null,
+					"label": null,
+					"config": null
+				}
+			],
+			"dimensions": [
+				{
+					"name": "product",
+					"description": null,
+					"type": "categorical",
+					"is_partition": false,
+					"type_params": null,
+					"expr": null,
+					"metadata": null,
+					"label": null,
+					"config": null
+				}
+			],
+			"label": null,
+			"metadata": null,
+			"config": { "enabled": true, "meta": {} }
+		}
+	],
+	"metrics": [
+		{
+			"name": "revenue",
+			"description": "Revenue from every order.",
+			"type": "simple",
+			"type_params": {
+				"measure": {
+					"name": "order_total",
+					"filter": null,
+					"alias": null,
+					"join_to_timespine": false,
+					"fill_nulls_with": null
+				},
+				"input_measures": [{ "name": "order_total", "filter": null, "alias": null }],
+				"numerator": null,
+				"denominator": null,
+				"expr": null,
+				"window": null,
+				"grain_to_date": null,
+				"metrics": [],
+				"conversion_type_params": null,
+				"cumulative_type_params": null
+			},
+			"filter": null,
+			"metadata": null,
+			"label": "Revenue",
+			"config": { "enabled": true },
+			"time_granularity": null
+		},
+		{
+			"name": "orders",
+			"description": null,
+			"type": "simple",
+			"type_params": {
+				"measure": { "name": "order_count", "filter": null, "alias": null },
+				"input_measures": [{ "name": "order_count", "filter": null, "alias": null }],
+				"numerator": null,
+				"denominator": null,
+				"expr": null,
+				"window": null,
+				"grain_to_date": null,
+				"metrics": [],
+				"conversion_type_params": null,
+				"cumulative_type_params": null
+			},
+			"filter": null,
+			"metadata": null,
+			"label": "Orders",
+			"config": { "enabled": true },
+			"time_granularity": null
+		},
+		{
+			"name": "customers",
+			"description": null,
+			"type": "simple",
+			"type_params": {
+				"measure": { "name": "customer_count", "filter": null, "alias": null },
+				"input_measures": [{ "name": "customer_count", "filter": null, "alias": null }],
+				"numerator": null,
+				"denominator": null,
+				"expr": null,
+				"window": null,
+				"grain_to_date": null,
+				"metrics": [],
+				"conversion_type_params": null,
+				"cumulative_type_params": null
+			},
+			"filter": null,
+			"metadata": null,
+			"label": "Customers",
+			"config": { "enabled": true },
+			"time_granularity": null
+		},
+		{
+			"name": "completed_revenue",
+			"description": null,
+			"type": "simple",
+			"type_params": {
+				"measure": { "name": "order_total", "filter": null, "alias": null },
+				"input_measures": [{ "name": "order_total", "filter": null, "alias": null }],
+				"numerator": null,
+				"denominator": null,
+				"expr": null,
+				"window": null,
+				"grain_to_date": null,
+				"metrics": [],
+				"conversion_type_params": null,
+				"cumulative_type_params": null
+			},
+			"filter": {
+				"where_filters": [
+					{ "where_sql_template": "{{ Dimension('order__status') }} = 'completed'" }
+				]
+			},
+			"metadata": null,
+			"label": "Completed revenue",
+			"config": { "enabled": true },
+			"time_granularity": null
+		},
+		{
+			"name": "average_order_value",
+			"description": "Revenue per order.",
+			"type": "ratio",
+			"type_params": {
+				"measure": null,
+				"input_measures": [{ "name": "order_total" }, { "name": "order_count" }],
+				"numerator": {
+					"name": "revenue",
+					"filter": null,
+					"alias": null,
+					"offset_window": null,
+					"offset_to_grain": null
+				},
+				"denominator": {
+					"name": "orders",
+					"filter": null,
+					"alias": null,
+					"offset_window": null,
+					"offset_to_grain": null
+				},
+				"expr": null,
+				"window": null,
+				"grain_to_date": null,
+				"metrics": [],
+				"conversion_type_params": null,
+				"cumulative_type_params": null
+			},
+			"filter": null,
+			"metadata": null,
+			"label": "Average order value",
+			"config": { "enabled": true },
+			"time_granularity": null
+		},
+		{
+			"name": "orders_per_customer",
+			"description": null,
+			"type": "ratio",
+			"type_params": {
+				"measure": null,
+				"input_measures": [{ "name": "order_count" }, { "name": "customer_count" }],
+				"numerator": { "name": "orders", "filter": null, "alias": null },
+				"denominator": { "name": "customers", "filter": null, "alias": null },
+				"expr": null,
+				"window": null,
+				"grain_to_date": null,
+				"metrics": [],
+				"conversion_type_params": null,
+				"cumulative_type_params": null
+			},
+			"filter": null,
+			"metadata": null,
+			"label": "Orders per customer",
+			"config": { "enabled": true },
+			"time_granularity": null
+		},
+		{
+			"name": "revenue_growth",
+			"description": null,
+			"type": "derived",
+			"type_params": {
+				"measure": null,
+				"input_measures": [{ "name": "order_total" }],
+				"numerator": null,
+				"denominator": null,
+				"expr": "(revenue - revenue_last_month) / revenue_last_month",
+				"window": null,
+				"grain_to_date": null,
+				"metrics": [
+					{ "name": "revenue", "filter": null, "alias": null, "offset_window": null },
+					{
+						"name": "revenue",
+						"filter": null,
+						"alias": "revenue_last_month",
+						"offset_window": { "count": 1, "granularity": "month" }
+					}
+				],
+				"conversion_type_params": null,
+				"cumulative_type_params": null
+			},
+			"filter": null,
+			"metadata": null,
+			"label": "Revenue growth",
+			"config": { "enabled": true },
+			"time_granularity": null
+		},
+		{
+			"name": "cumulative_revenue",
+			"description": null,
+			"type": "cumulative",
+			"type_params": {
+				"measure": { "name": "order_total", "filter": null, "alias": null },
+				"input_measures": [{ "name": "order_total" }],
+				"numerator": null,
+				"denominator": null,
+				"expr": null,
+				"window": null,
+				"grain_to_date": null,
+				"metrics": [],
+				"conversion_type_params": null,
+				"cumulative_type_params": { "window": null, "grain_to_date": null, "period_agg": "first" }
+			},
+			"filter": null,
+			"metadata": null,
+			"label": "Cumulative revenue",
+			"config": { "enabled": true },
+			"time_granularity": null
+		}
+	],
+	"project_configuration": {
+		"time_spine_table_configurations": [],
+		"metadata": null,
+		"dsi_package_version": { "major_version": "0", "minor_version": "7", "patch_version": "4" },
+		"time_spines": []
+	},
+	"saved_queries": [
+		{
+			"name": "weekly_revenue",
+			"description": null,
+			"query_params": {
+				"metrics": ["revenue"],
+				"group_by": ["TimeDimension('order__ordered_at', 'week')"],
+				"where": null
+			},
+			"exports": [],
+			"label": null,
+			"metadata": null,
+			"tags": []
+		}
+	]
+}

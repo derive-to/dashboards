@@ -1,0 +1,117 @@
+cubes:
+  - name: orders
+    sql_table: analytics.orders
+    description: One row per order.
+
+    joins:
+      - name: customers
+        sql: "{CUBE}.customer_id = {customers.id}"
+        relationship: many_to_one
+
+    measures:
+      - name: count
+        type: count
+
+      - name: total_amount
+        title: Revenue
+        sql: amount
+        type: sum
+
+      - name: average_amount
+        sql: "{CUBE}.amount"
+        type: avg
+
+      - name: buyers
+        sql: customer_id
+        type: count_distinct
+
+      - name: completed_count
+        type: count
+        filters:
+          - sql: "{CUBE}.status = 'completed'"
+
+      - name: amount_per_buyer
+        sql: "{total_amount} / NULLIF({buyers}, 0)"
+        type: number
+
+    dimensions:
+      - name: id
+        sql: order_id
+        type: string
+        primary_key: true
+
+      - name: status
+        sql: status
+        type: string
+
+      - name: ordered_at
+        sql: "{CUBE}.ordered_at"
+        type: time
+
+      - name: is_first_order
+        sql: is_first_order
+        type: boolean
+
+      - name: size
+        type: string
+        case:
+          when:
+            - sql: "{CUBE}.amount > 100"
+              label: large
+          else:
+            label: small
+
+    segments:
+      - name: completed
+        sql: "{CUBE}.status = 'completed'"
+
+    pre_aggregations:
+      - name: daily_revenue
+        measures:
+          - CUBE.total_amount
+        time_dimension: CUBE.ordered_at
+        granularity: day
+
+  - name: customers
+    sql: >
+      SELECT customer_id, org_id, region, signed_up_at, lifetime_value
+      FROM analytics.customers
+      WHERE deleted_at IS NULL
+
+    measures:
+      - name: count
+        type: count
+
+      - name: lifetime_value
+        sql: lifetime_value
+        type: sum
+
+    dimensions:
+      - name: id
+        sql: customer_id
+        type: string
+        primary_key: true
+
+      - name: region
+        sql: region
+        type: string
+
+      - name: signed_up_at
+        sql: signed_up_at
+        type: time
+
+      - name: location
+        type: geo
+        latitude:
+          sql: "{CUBE}.latitude"
+        longitude:
+          sql: "{CUBE}.longitude"
+
+views:
+  - name: revenue_overview
+    cubes:
+      - join_path: orders
+        includes: "*"
+      - join_path: orders.customers
+        includes:
+          - region

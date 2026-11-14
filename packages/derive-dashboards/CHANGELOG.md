@@ -18,6 +18,9 @@ The first release: open-source embedded dashboards for your product, in one pack
   `dashboards_api` (every endpoint, edits to the agent's own draft), each call as its person.
 - **CLI** (`npx derive-dashboards`): `init` proposes a model from your tables, `check` proves
   it against the database, `generate` writes the library's tables for your schema tool.
+  - `init --from dbt|cube <path>` imports a model already defined in dbt's semantic layer
+    (`semantic_manifest.json`) or Cube's YAML, with exact storage from your database, and names
+    everything it cannot express.
 
 `react` and `recharts` are optional peer dependencies, needed only for those parts. Start with
 the [quick start](https://github.com/derive-to/dashboards/blob/main/docs/quick-start.md).
