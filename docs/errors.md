@@ -138,6 +138,26 @@ An edit the document reducer refuses.
 | `WIDGET_EXISTS` | A widget with that id already exists. |
 | `WIDGET_UNKNOWN` | The edit names a widget that does not exist. |
 
+## Drill reasons
+
+Why a drill cannot show a view, or a mark does not open: `DrillCan.code`. Not an error; the panel shows the reason.
+
+| Code | Cause |
+| --- | --- |
+| `DISTINCT_HIDDEN` | Its distinct field is not one the model may show. |
+| `FORMULA_ITEMS` | A formula is computed from other lines: see Explanation. |
+| `NO_FIELD` | There is no field to break this down by. |
+| `NO_TIME` | This source has no time field the viewer may read. |
+| `NOT_FORMULA` | Only a formula has an explanation. |
+| `OPERAND_HIDDEN` | The rows behind this value read a field that is kept back. |
+| `OTHER_CUT` | Other of a cut that was itself cut, or of a truncated answer, does not open. |
+| `OTHER_TOO_LARGE` | Other kept too many groups to open. |
+| `RECORDS_DENIED` | The rows of this source are not shown to this viewer. |
+| `RECORDS_UNAVAILABLE` | This source's data layer does not serve rows. |
+| `ROW_CAP` | Only the first rows of this answer open; narrow the filters to open the rest. |
+| `SNAPSHOT` | A snapshot measure lists no rows yet. |
+| `SOURCE_OFF` | The model turns drilling off for this source. |
+
 ## Runtime errors
 
 Returned to a client by the request handler. Plugins add their own.

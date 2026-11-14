@@ -7,7 +7,8 @@ dashboards inside your app, and every query runs under your access rules: your t
 row rules when you have them, nothing extra when you do not.
 
 > **Status: early (0.x).** On Postgres, dashboards
-> defined in code, filters, the rows behind a tile, the widget builder and editing a
+> defined in code, filters, drill-in (a click on a bar, a point, a row or a number opens what is
+> behind it: broken down, over time, or as its items, each a link into your app), the widget builder and editing a
 > dashboard (a draft per person, drag and resize, undo and redo, review before publish, merging
 > over someone else's version), new dashboards, version history with in-place preview and
 > Restore, shareable links, and agents that edit and publish as themselves work end to
@@ -34,8 +35,8 @@ Embedded dashboards on Postgres, end to end, run by the Acme Tasks sample (`exam
 | --- | --- |
 | `derive-dashboards/core` | No I/O and no framework. The model (`defineModel`, `validateModel`), typed member ids, filters and queries, the access kernel (`effectiveFilter`), composition, the oracle every engine must match, the Postgres engine (`/engine`), the document and its schema (`/schema`), and the store's tables as data. |
 | `derive-dashboards` | `deriveDashboards(options)`: a fetch handler for every endpoint, a Postgres source and store for any driver, the result cache, the query log, `createTables`, and the store contract suite (`/testing`). |
-| `derive-dashboards/react` | `Dashboard` with edit mode (Edit, + Add widget, drag and resize, a change count with undo and redo, review before publish, History with in-place preview, Share), `DashboardList` with + New dashboard, `useDraft` and `useReview` for your own edit and review UI, `FilterBar`, `Tile`, the rows panel, the widget builder (`WidgetBuilder`, `useBuilder`) and `theme.css`. |
-| `derive-dashboards/recharts` | Line and bar tiles, drawn with Recharts (install `recharts` to use them; any other chart library plugs into `renderers`). |
+| `derive-dashboards/react` | `Dashboard` with edit mode (Edit, + Add widget, drag and resize, a change count with undo and redo, review before publish, History with in-place preview, Share), `DashboardList` with + New dashboard, `useDraft` and `useReview` for your own edit and review UI, `FilterBar`, `Tile`, drill-in (`DrillPanel`, `DashboardTile`, `useDrill`, and `toSeries` and `rowAt` for any chart kit), the widget builder (`WidgetBuilder`, `useBuilder`) and `theme.css`. |
+| `derive-dashboards/recharts` | Line and bar tiles, drawn with Recharts, each mark a drill (install `recharts` to use them; any other chart library plugs into `renderers`). |
 | `derive-dashboards/mcp` | Two tools for the MCP server you already run (`addDashboardTools`): `dashboards_query` to ask and read, `dashboards_api` for everything else. See [MCP](docs/mcp.md). |
 | `derive-dashboards/cli` | `defineConfig` for `derive-dashboards.config.ts`; the `derive-dashboards` command runs `init`, `check`, `generate`, `create-tables`. |
 

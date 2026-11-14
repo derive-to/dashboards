@@ -16,6 +16,14 @@
   A list's `display` names the widget query's own entries; it maps them to the answer's columns. A line or bar chart's `display.colors` colors a series by its label.
 
 - Charts: the default series palette is checked for color-blind separation in light and dark (blue, orange, aqua, yellow, magenta, green); legend words wear the text color, not the series hue; stacked segments have a gap; bars are at most 56px wide.
+- Drill answers are sealed once per answer (`drill: { execution, answer, closed?, previous?, reason? }`), not once per row. A click sends the answer and the row's place; the server answers with one sealed selection per step. `POST /dashboards/drill` and `/query/drill` take `summary: false` when the client already has the path's summary (Show more, another view), and skip reading it.
+- The drill summary adds `offered`, `rows` and `operand` ("396 tasks with hours (57 without)"), `range`, `previous`, `foreign` and `omitted`. A first step's share is of the whole tile, a deeper one's of the step before; a sum's share shows only when no row can be negative.
+- Breakdown offers `drill.prefer` first, then fields with a known small set of values (declared `values`, refs, booleans, numbers with `buckets`); under Other, the field Other was cut on comes first. Items with no `records` show up to 12 safe fields (was 4), and `records.title` is read even when it is not one of the columns.
+- `{key.<column>}` in an `itemLinks` template names one key value. `itemLinks` is typed by source (`ItemLinksFor<M>`) and checked at startup. `itemHref` returning `undefined` turns the link off for that item.
+- React: `toSeries` and `rowAt` export from `derive-dashboards/react`, with no chart kit attached (`/recharts` re-exports them). `<DrillPanel controller={useDrill(...)} />` takes a controller you hold; `<DashboardTile state onStateChange />` can be controlled; `<DashboardsProvider viewerKey>` keeps drill answers apart per viewer; the drill panel loads lazily. Refusals render through `messages.drillReasons`, so a host translates them.
+- `secret` now seals drill executions, sealed answers, selections, Items cursors and hidden item ids as well as records cursors. The server warns once, on the first drill, when it has none.
+- A `RunSql` gets a third argument, `{ signal }`; `nodePostgres` cancels a running statement (`pg_cancel_backend`) when the request aborts.
+- Docs: router recipes (plain history with `popstate`, Next App Router, React Router with a `Link` adapter), a link template reference, a model hints reference, indexes for drill-in, and drill on a custom data layer. The conformance kit (`checkConformance`) and the hand-worked conformance set gain drill cases: a measure's own `where`, Other with a kept set, a ratio's flagged rows, distinct values, exact sums, and records paged through rows that tie on their order.
 
 ### Fixes
 
@@ -28,6 +36,24 @@
   - Tiles that failed because the connection dropped keep their last answer, say so quietly, and ask again when the browser is back online, on focus and every 15 seconds. The review says "Can't reach the server" offline. The desktop edit bar stays in view. Remove moves focus to the next tile's Edit and says what was removed. A refused change says what it was. The Discard question is read out. The rows panel says how many rows show.
   - Version documents are kept in memory once read; a drafts index serves the dashboard list.
   - The package publishes `dist` only, needs Node 22.18 or later, and ships a type declaration for `react/theme.css`.
+
+- Drill access: every member a drill adds to its tile (a step, a Breakdown or Over time field, an Items column) needs `view` on that member, for dashboard and free-query drills alike, and an Items column the viewer may not read is left out. A source with `drill: false` is refused on the server (`DRILL_DENIED`). Sensitive fields are never offered.
+- Drill links are bound to the viewer's access, the execution and the steps before them. A link opened by someone else opens without the clicked value, at the deepest step they may read, and says "Part of this link was left out", never how many rows.
+- An item key is hidden when `records.key` is `"hide"` or when a sensitive or hidden field reads a key column. A hidden key leaves as an opaque id (an HMAC under the server's secret, bound to the tenant) and never builds a link.
+- `validateModel` refuses `records.link` and unknown `records` keys (`MODEL_SHAPE`), a `records.key` other than `"expose"` or `"hide"`, and a sensitive or hidden `records.title` (`HINT_INVALID`). These were accepted silently.
+- A drill refusal (`DrillCan`) carries a `code` from `DRILL_REASONS` beside its text.
+- A custom data layer without `records` shows Items as unavailable (`RECORDS_UNAVAILABLE`) instead of failing the drill.
+
+### Migrating
+
+- `RecordsPanel` is removed. Rows on a tile opens the drill on Items; to place it yourself, use `<DrillPanel>`.
+- `records.link` is removed from the model. Pass `itemLinks` (`{ order: "/orders/{id}" }`) to `deriveDashboards` and the React UI.
+- `onViewChange` gets a second argument, `{ history }`: push on `"push"`, replace on `"replace"`. A controlled `view` must keep `view.drill`; a view rebuilt as `{ tab, picks }` closes every drill.
+- `encodeView(view, options)` takes an options object (`{ prefix, drill: "inline" | "omit" }`); a prefix string still works.
+- Drill internals (`composeDrill`, `population`, `drillModel`, `rowSelection` and the rest) moved off the core root to `derive-dashboards/core/engine`.
+- `AnswerDrill` is sealed once: read `answer` and `closed`, not `selections`. Use `drillFrom` to turn a click into a drill state.
+- A `DrillCan` refusal is `{ ok: false, code, reason }`: switch on `code`.
+- `RunSql` takes an optional third argument, `{ signal }`. A wrapper that forwards its arguments should pass it on.
 
 ## 0.1.0
 

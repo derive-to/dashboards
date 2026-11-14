@@ -97,6 +97,40 @@ Every call is told the request's abort `signal` and its `deadline` (milliseconds
 epoch), and is cut off with `QUERY_TIMEOUT` at the deadline. Answers are cached like any
 other; a receipt says `provider: "custom"` and `trust: "external"`.
 
+## Drill on your layer
+
+Nothing new is required: a drill is more `where` on the grouped and records reads you already
+answer. A drill reads the model widened with fields of its own, named `dd_...`, so your layer
+sees them in `dimensions`, `measures` and `where` like any other field. Each is built from what
+the model already says, so it reads only columns the model already reads:
+
+| Field | Kind | What it is |
+| --- | --- | --- |
+| `dd_rows` | Measure: count | Every row of the source. The item count, for any measure. |
+| `dd_value_<measure>` | Dimension: string | A sum's, average's or percentile's column as text, exactly as stored. An Item's value. |
+| `dd_set_<measure>` | Dimension: boolean expression | Whether the measure's column is set: the rows a sum or an average counts. |
+| `dd_flag_<ratio>` | Dimension: boolean expression | Whether a row is in a ratio's numerator (its `where`, as a `case`). |
+| `dd_bucket_<dimension>` | Dimension: bucket | A number's `buckets` hint, as `< 10`, `10 to 100`, `100 or more`. |
+| `dd_min_<measure>` | Measure: min | A sum's least row value, so a share is shown only when none is negative. |
+| `dd_distinct_<measure>` | Dimension: string | A distinct count's column as text: its Items are these values, without the empty one. |
+
+A Breakdown is a grouped read with `limit` and Other; a step is `field equals value` (`notSet`
+for the empty value); Other of a limit is `not` of `any` of the kept groups; a ratio's Items read
+its denominator's `where`. Two rules matter more than they do for a tile:
+
+- **Your records key must be unique within the `where`.** Items page by keyset on the order and
+  then the key. A key that repeats inside a drill's rows shows a row twice or skips one.
+- **Order values round-trip at full precision.** Each records row ends with its place (its order
+  values and its key, as stored). An exact number rounded or a time cut to milliseconds starts
+  the next page in the wrong place.
+
+A layer without `records` still drills: Breakdown and Over time work, and Items say they are
+unavailable (`RECORDS_UNAVAILABLE`). The conformance kit below asks the reads a drill sends,
+over the model a drill reads: a measure's own `where`, Other with a kept set (the empty value
+in it and kept), a ratio's rows flagged by its numerator, distinct values without the empty
+one, an exact sum with its least value, each item's value as stored, and records paged two at a
+time through rows that tie on their order.
+
 ## Safety: on this path you own it
 
 The library binds every rule into `where` and checks its plan before each call, but **your
@@ -122,9 +156,9 @@ export async function load(dataset: typeof DATASET) {
 }
 ```
 
-The kit (`checkConformance` in `derive-dashboards/core/conformance`) asks about 380 cases of
+The kit (`checkConformance` in `derive-dashboards/core/conformance`) asks about 690 cases of
 its dataset (two workspaces of Derive's own schema) through your source: every query shape
-above, every kind of measure, members through joins, by five principals (two owners whose
+above, every kind of measure, members through joins, the reads a drill sends, by five principals (two owners whose
 row policy differs, a member and a public link with no rule, and an owner of the other
 workspace), under locks on the fact and on a joined source, in two calendars. Each answer is
 compared with the oracle's on the same rows; a mismatch names the case and both answers.

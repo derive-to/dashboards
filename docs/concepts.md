@@ -300,11 +300,12 @@ hooks, which receive each answer as `ctx.result`.
 
 ### Links
 
-A link carries a view: the tab open and the filters set, as URL parameters under `dd.`
-(`encodeView`, and `decodeView` from `derive-dashboards/core/schema` to read them back). It
-never carries who is looking or what they may see: the person who opens it gets their own
-access. A tab or filter the dashboard does not have, or a pick its filter does not take, is
-left out and named (`viewFor`, using `pickProblem`, the rule the tiles apply).
+A link carries a view: the tab open, the filters set and the drill open, as URL parameters
+under `dd.` (`encodeView`, and `decodeView` from `derive-dashboards/core/schema` to read them
+back). It never carries who is looking or what they may see: the person who opens it gets their
+own access. A tab or filter the dashboard does not have, a pick its filter does not take, or a
+drill into a widget it no longer has, is left out and named (`viewFor`, using `pickProblem`,
+the rule the tiles apply).
 
 ## Drill-in
 
@@ -312,25 +313,34 @@ A drill opens what is behind one mark of an answer: the rows that make it up, br
 another field, over time, or as a list of items. It is more `where` on the tile's own query,
 composed by the same rules, so a drill can only narrow what its tile reads.
 
-**A click is a selection the server issued.** Every answer a viewer may drill (a tile's, a free
-query's, a drill's own Breakdown) carries `drill: { execution, selections }`: the execution it ran
-under (its resolved range, calendar and version) and, for each row, a selection. Both are sealed
-(AES-GCM, as records cursors are), bound to the viewer's tenant and the drill's origin. A
-selection holds the row's exact group values (nulls kept, a case-insensitive group by its
-fold), a time point's exact window from the engine's calendar, cut to the tile's range, and for
-Other the exact groups its limit kept (at most 50; past that Other does not drill). A total
-selects its row, its column or the whole tile; a number, the whole tile. A comparison's
-previous value has its own selection (`drill.previous`, beside `compare.rows`): its window is the
-comparison's, inside the comparison's query, so it drills the rows of the period before. A client never sends a value, a window or a filter, so a tampered selection does
-not open, and a link keeps meaning what was seen.
+**An answer is sealed once.** Every answer a viewer may drill (a tile's, a free query's, a
+drill's own Breakdown) carries `drill: { execution, answer, closed?, previous?, reason? }`.
+`execution` is what it ran under (its resolved range, calendar and version); `answer` is its
+rows as drawn (their exact group values, nulls kept, a case-insensitive group by its fold; a time
+point's exact window from the engine's calendar, cut to the tile's range; for Other, the exact
+groups its limit kept), sealed once for the whole answer, not once per row. `closed` lists the
+rows that do not open, each with a code and why; every other row opens. A comparison's rows have
+their own (`previous`), so a click on one drills the period before.
 
-**Large answers.** Only the first 1,000 rows of an answer carry selections. Past that the
-answer says why (`drill.reason`), and the React tile shows it under the chart.
+A click sends the sealed answer and the row's place (`drillFrom` writes it). The server reads the
+row's selection from it and answers with the path normalized: one sealed selection per step.
+Until that answer comes back, `encodeView` leaves the drill out of a link. Everything is sealed
+with AES-GCM under the server's [`secret`](#secret) and bound to the viewer's access, the
+execution and the steps before it. A client never sends a value, a window or a filter, so a
+tampered selection does not open.
+
+**Large answers.** Only the first 1,000 rows of an answer open. Past that the answer says why
+(`drill.reason`, code `ROW_CAP`), and the React tile shows it under the chart.
 
 **A drill opened is pinned.** It reads the range, calendar and version the answer was drawn
 under, so a "last 30 days" drill opened at 23:59 does not move at midnight. Rows are read live;
 the summary returns the current value beside the clicked one, and a dashboard published since is
 `DRILL_STALE`.
+
+**The request.** `POST /dashboards/drill` and `/query/drill` take
+`{ state, page?, summary?: false }`. `summary: false` says the client already has this path's
+summary (Show more, another view of the same step), so the server does not read it again and
+the answer has no `summary`.
 
 **The population.** One core function (`population`) decides the rows behind a line: the
 drill's filters, the line's own filter, its measure's `where` (a ratio's denominator's), and,
@@ -344,55 +354,172 @@ and the drill law checks it against the oracle for every row of a generated answ
 | Count (with or without its own `where`) | Its rows | `rows` |
 | Sum | Its rows, with the summed field; the field adds up to the value exactly | `rows` |
 | Average, min, max, percentile | Its rows with a value, highest first | `non-null` |
-| Distinct count | Its distinct values, each with its row count | `distinct` |
+| Distinct count | Its distinct values, each with its row count; never "not set" | `distinct` |
 | Ratio | Its denominator's rows, each flagged when it is in the numerator, with "Only <numerator>" | `ratio` |
 | Formula (a calc) | None: an Explanation lists each measure it reads, with its value | `expression` |
 | Snapshot (`partitionBy`) | None yet, with the reason | |
 
-The summary keeps three numbers apart: the line's value, the item count, and the list. The item
-count is the population's rows, counted by the drill itself for any measure, so a source needs no
-count measure.
+**The summary.** It keeps three numbers apart: the line's value (`value`, and `clicked`, the
+value when the chart was drawn), the item count (`itemCount`, the population's rows, counted by
+the drill itself for any measure, so a source needs no count measure), and the list. For a line
+that counts only rows whose field is set it also gives `rows` and `operand`, so the panel says
+"396 tasks with hours (57 without)". `share` is the value's share of the whole tile
+(`of: "tile"`) for a first step, and of the step before (`of: "parent"`) deeper; a sum's share is
+given only when no row can be negative. `offered` lists the fields Breakdown may group by, the
+one it opens on first. `range` is the window read, and `previous` marks a drill of the period
+before. `foreign` and `omitted` describe a link opened by someone else (below).
 
-**Fields a drill adds itself.** A drill reads a widened copy of the model (`drillModel`). Per
-source it adds hidden `dd_` fields: a row count; for a sum, average, percentile or distinct
-count of a column that no field names, an exact text field of that column (shown as a decimal,
-formatted like the measure, minor units shifted by their scale); for a ratio, a flag of its
-numerator's `where`; and for a number field with a `buckets` hint, its buckets. A `dd_` field is
-added only when no hidden or sensitive field reads the same column, and is never a default
-column or a field a viewer can pick. A share of the step before is given only for a line that
-adds up and has no negatives.
+`can` says whether each view can show: `{ ok: true }`, or `{ ok: false, code, reason }` with a
+code from `DRILL_REASONS` (`NO_FIELD`, `RECORDS_DENIED`, `OTHER_TOO_LARGE` and the rest, listed in
+[errors](errors.md)). The React panel shows `messages.drillReasons[code]`, so a host translates
+them.
 
-**Who may see what.** A drill on a tile needs `view` on the dashboard, as the tile does. A step
-or a Breakdown on a field the tile does not group by needs `view` on that member. Hidden,
-sensitive and `drill: false` fields are never offered. Items need
-`can(viewer, "view", { kind: "records", source })`; answer yes for anyone who may view the source
-to keep them on. Item columns are never sensitive or hidden, for anyone. A public link does not
-drill (`DRILL_DENIED`). Every request re-runs every check for the person asking: a selection is
+**Fields a drill adds itself.** A drill reads a widened copy of the model (`drillModel`, on the
+engine entry). Per source it adds hidden `dd_` fields: a row count; for a sum, average,
+percentile or distinct count of a column that no field names, an exact text field of that column
+(shown as a decimal, formatted like the measure, minor units shifted by their scale); whether a
+measure's field is set; for a ratio, a flag of its numerator's `where`; for a sum, its least
+value; and for a number field with a `buckets` hint, its buckets. A `dd_` field that shows a
+column is added only when no hidden or sensitive field reads the same column, and is never a
+default column or a field a viewer can pick. [A custom data layer](custom-data-layer.md#drill-on-your-layer)
+lists them as a layer sees them.
+
+**Who may see what.** A drill on a tile needs `view` on the dashboard, as the tile does; a drill
+on a free query needs what the free query needs. Every member a drill adds to its tile needs
+`view` on that member, the free-query rule, for both: a step on a field the tile does not group
+by, a Breakdown or Over time field, and each Items column. An Items column the viewer may not
+read is left out. Items need `can(viewer, "view", { kind: "records", source })`; answer yes for
+anyone who may view the source to keep them on. Hidden and sensitive fields are never offered or
+shown, for anyone. A source with `drill: false` is refused on the server (`DRILL_DENIED`), and
+so is a public link. Every request re-runs every check for the person asking: a selection is
 never a grant.
 
-**Breakdown.** A Breakdown shows the top values and Other. When a field has more values than
-it shows and is text, it takes a search (`view.search`, matched with `contains`). A number field
-with `buckets: [10, 100]` breaks down by "< 10", "10 to 100" and "100 or more". On a tile with a
-comparison, a Breakdown shows each value now, before and its change, sorted by the size of its
-change, so the values that moved the number most come first.
+**Links opened by someone else.** A sealed path is bound to an access fingerprint (the tenant,
+the viewer's id, roles and attributes, and the agent, if any), to its execution and to the steps
+before it. A link opened by another viewer opens without what its issuer saw: no clicked value,
+and counts of the rows this viewer can see (`summary.foreign`). It cuts back to the deepest step
+this viewer may open and says "Part of this link was left out" (`summary.omitted`), never how
+many rows.
 
-**Formulas.** A formula's Explanation lists each measure it reads. Each one opens its own drill
-(`openEntry`), on the same selection.
+**Breakdown.** A Breakdown shows the top values and Other. It offers `drill.prefer` first, then
+the fields with a known, small set of values: declared `values`, refs, booleans and numbers with
+`buckets`. Free text, ids, numbers and times are offered only when preferred. Under Other, the
+field Other was cut on is offered first. A field the line's own measure `where` fixes to one
+value (`stage` for "won deals") is not offered: every row has the same value. When a field has
+more values than it shows and is text, it takes a search (`view.search`, matched with
+`contains`). A number field with `buckets: [10, 100]` breaks down by "< 10", "10 to 100" and
+"100 or more". On a tile with a comparison, a Breakdown shows each value now, before and its
+change, sorted by the size of its change, so the values that moved the number most come first.
+
+**Formulas.** A formula's Explanation lists each measure it reads, each in its own scope (the
+row, the total, the bucket or the period before). Each one opens its own drill (`openEntry`).
 
 **Which view opens first.** A group of 20 rows or fewer opens on Items; otherwise Breakdown by
-the first field offered (`drill.prefer` first, then the model's order); with none, Over time; with
-no time field, Items. A path is at most 8 selections; a click on a field the path already fixes
-replaces that step and drops the ones after it (under Other, the same field narrows). Each step
-keeps the view it had (`state.views`), so a breadcrumb or Back returns to it as it was.
+the first field offered; with none, Over time; with no time field, Items. A path is at most 8
+steps; a click on a field the path already fixes replaces that step and drops the ones after it
+(under Other, the same field narrows). Each step keeps the view it had (`state.views`), so a
+breadcrumb or Back returns to it as it was.
 
-**Items with no setup.** A source with no `records` lists up to four safe fields: its text fields,
-then its time field, then numbers and booleans, newest first, less the fields the path fixes, with
-the line's value field. A list row's title is `records.title`, else a field named like a name,
-else the first text field; its badge is a field with declared `values` (with `tones`); its noun is
-the source's `noun`. The key is never a column; `item.key` carries it for links unless
-`records.key: "hide"`, and `item.id` is stable either way. `itemLinks` (`{ order: "/orders/{id}" }`)
-turns items into links, for the React UI and for agents. Given to the server, each item carries
-its `link`, so a browser client needs no copy of the templates.
+**Items with no setup.** A source with no `records` lists up to 12 safe fields: its text fields,
+then its time field, then numbers and booleans, newest first, less the fields the path fixes,
+with the line's value field. A list row's title is `records.title` (read even when it is not
+one of `records.columns`), else a field named like a name, else the first text field; its badge
+is a field with declared `values` (with `tones`); its noun is the source's `noun`.
+
+**Item keys and links.** The key is never a column. `item.key` carries it for links unless it is
+hidden: by `records.key: "hide"`, or because a sensitive or hidden field reads a key column. A
+hidden key leaves as an opaque id (an HMAC under the server's secret, bound to the tenant) and
+never builds a link. `itemLinks` (`{ order: "/orders/{id}" }`) turns items into links, for the
+React UI and for agents; given to the server, each item carries its `link`, so a browser client
+needs no copy of the templates. `{id}` and `{key.<column>}` are in
+[React](react.md#item-links). `itemLinks` is checked when the server starts: a source the model
+lacks, or a `{key.<column>}` not in that source's key, stops it.
+
+### `secret`
+
+`deriveDashboards({ secret })` is the key the server seals with: drill executions, sealed
+answers and selections, Items and records cursors, and hidden item ids. Set it to one long
+random value, the same on every instance, and keep it out of the client.
+
+Without it, each process makes its own key when it starts. A drill link, a Back entry or a
+cursor sealed by one process then does not open on another: across instances, serverless
+invocations, deploys and dev-server restarts. The server warns once, the first time it issues a
+drill. It is required in production. Changing it ends every drill link and cursor already
+handed out; dashboards and filters in links are not sealed and keep working.
+
+### Model hints
+
+All optional, all data: nothing here changes which rows anyone reads or what a number is. A
+drill and its Items use them. `validateModel` checks each one resolves.
+
+| Hint | On | What it does |
+| --- | --- | --- |
+| `noun: { one, other }` | Source | What one row is called: "14 deals", "Showing 50 of 212 deals". |
+| `records.columns` | Source | The fields Items show, in order. Without `records`, up to 12 safe fields. |
+| `records.order` | Source | How Items sort: `[["closedAt", "desc"]]`. Then the key, ascending. |
+| `records.title` | Source | The field that names an item in a list. Never sensitive or hidden (`HINT_INVALID`). |
+| `records.key` | Source | `"expose"` (default): `item.key` carries the key, for links. `"hide"`: no key, no link. |
+| `drill.prefer` | Source | Breakdown's fields, first to last: a dimension, `join.dimension`, or a join. |
+| `drill: false` | Source | Never drill into this source (`DRILL_DENIED`). |
+| `drill: false` | Dimension | Never offered in Breakdown, never a default Items column. |
+| `format: { unit, minor }` | Number dimension | Its unit (`"USD"`) and whether it is stored in minor units (cents). |
+| `buckets: [10, 100]` | Number dimension | Breakdown offers it by these edges, ascending. |
+| `values: [...]` | String dimension | Its known values: offered in Breakdown, shown as a badge in Items. |
+| `tones: { value: tone }` | String dimension | A badge's tone (`positive`, `negative`, `warning`, `neutral`), always beside its text. Each value must be one of `values`. |
+
+`records` takes only `order`, `columns`, `title` and `key`: anything else is `MODEL_SHAPE`
+(`records.link` was removed; routes live in `itemLinks`).
+
+```ts
+deal: {
+	table: "deals",
+	in: "main",
+	key: ["id"],
+	time: "closedAt",
+	noun: { one: "deal", other: "deals" },
+	drill: { prefer: ["owner", "stage", "account"] },
+	records: {
+		title: "name",
+		columns: ["stage", "owner", "amountCents", "closedAt"],
+		order: [["closedAt", "desc"]],
+		key: "expose",
+	},
+	joins: { account: { to: "account", on: [["account_id", "id"]], relationship: "many_to_one" } },
+	measures: {
+		count: { kind: "count", merge: "sum" },
+		amount: { kind: "sum", of: "amount_cents", numeric: { scale: 2, stored: "minor_units" }, unit: "USD", merge: "sum" },
+	},
+	dimensions: {
+		name: { kind: "string", column: "name", collation: "ci" },
+		owner: { kind: "string", column: "owner_name", collation: "binary" },
+		stage: {
+			kind: "string",
+			column: "stage",
+			collation: "binary",
+			values: ["Lead", "Proposal", "Closed Won", "Closed Lost"],
+			tones: { "Closed Won": "positive", "Closed Lost": "negative" },
+		},
+		amountCents: { kind: "number", column: "amount_cents", format: { unit: "USD", minor: true }, buckets: [1_000_000, 10_000_000] },
+		body: { kind: "string", column: "body", collation: "binary", drill: false },
+		closedAt: { kind: "time", column: "closed_at", storage: "timestamptz" },
+	},
+},
+```
+
+### Indexes for drill-in
+
+A drill reads the tile's own rows, so the indexes a tile uses serve it. A few reads are its own:
+
+- **Tenant and range.** Every summary reads the tenant and the time range: `(tenant, time)`.
+- **Steps.** Each step adds `field = value` on the field clicked. For the fields people click
+  most, `(tenant, field, time)`. A case-insensitive field needs the expression index on its fold
+  (see [How the engine runs a query](#how-the-engine-runs-a-query)).
+- **Items, newest first.** `ORDER BY time DESC NULLS LAST, key ASC` with a keyset:
+  `(tenant, time DESC NULLS LAST, id)`, or with the most-clicked field leading.
+- **Ranked Items** (an average, min, max or percentile) sort by the value column, highest first:
+  `(tenant, value DESC NULLS LAST, id)`. Without it, each page sorts the whole population.
+- **Other** reads the rows in none of the kept groups (`NOT (...)`), which no index narrows: it
+  reads what the tenant and range indexes leave.
 
 ## Plugins
 

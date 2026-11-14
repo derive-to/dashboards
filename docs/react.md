@@ -33,30 +33,145 @@ props:
 
 ## Keep the view in your URL
 
-A link carries the tab and the filters, never who is looking: the person who opens it sees
-what their own access allows.
+A link carries the tab, the filters and the drill open, never who is looking: the person who
+opens it sees what their own access allows. `onViewChange(view, { history })` says `push` for a
+step Back should undo (a drill step) and `replace` for everything else. The library never
+writes history itself: push or replace as it says, and show the address's view again when the
+browser goes Back or Forward.
 
 ```tsx
 import { encodeView, type ViewState } from "derive-dashboards/core";
 import { decodeView } from "derive-dashboards/core/schema";
 
-const read = decodeView(new URLSearchParams(location.search)); // { view, dropped }
-const [view, setView] = useState<ViewState>(read.view);
+const readView = () => decodeView(new URLSearchParams(location.search)); // { view, dropped }
 
-<Dashboard
-	id={id}
-	view={view}
-	linkDropped={read.dropped}
-	onViewChange={(next) => {
-		setView(next);
-		history.replaceState(null, "", `?${new URLSearchParams([["d", id], ...encodeView(next)])}`);
-	}}
-/>;
+function SalesPage() {
+	const [start] = useState(readView);
+	const [view, setView] = useState<ViewState>(start.view);
+	useEffect(() => {
+		// Back and Forward show the view the address holds.
+		const onPop = () => setView(readView().view);
+		addEventListener("popstate", onPop);
+		return () => removeEventListener("popstate", onPop);
+	}, []);
+	return (
+		<Dashboard
+			id="default:sales"
+			view={view}
+			linkDropped={start.dropped}
+			onViewChange={(next, { history: step }) => {
+				setView(next);
+				const url = `?${new URLSearchParams(encodeView(next))}`;
+				if (step === "push") history.pushState(null, "", url);
+				else history.replaceState(null, "", url);
+			}}
+		/>
+	);
+}
 ```
 
-Parameters go under `dd.` (`VIEW_PREFIX`) beside your own. `decodeView` checks each value's
-shape; `<Dashboard>` then keeps only the tab and the filters the dashboard has and takes, and
-names the rest.
+Parameters go under `dd.` (`VIEW_PREFIX`) beside your own: add yours to the same
+`URLSearchParams`. `decodeView` checks each value's shape; `<Dashboard>` then keeps only the
+tab, the filters and the drill the dashboard has and takes, and names the rest
+(`linkDropped`). `examples/acme/web/main.tsx` is this recipe in a running app.
+
+Keep `view.drill` in the view you pass back. A view rebuilt as `{ tab, picks }` drops the drill,
+and the click that opened it closes again. A `view` with no `drill` key at all leaves the drill
+to `<Dashboard>`: it still opens, but Back and Share do not carry it.
+
+A drill the server has not answered yet is left out of `encodeView`'s parameters (a click names
+a row of a sealed answer, not a step). The answer comes back as one more `onViewChange` with
+`history: "replace"`, and the drill is in the address from then on. Keep the view in your own
+state, as above, rather than reading it back from the address on every change.
+
+### Next App Router
+
+```tsx
+"use client";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+
+function SalesPage() {
+	const router = useRouter();
+	const pathname = usePathname();
+	const params = useSearchParams();
+	const [start] = useState(() => decodeView(new URLSearchParams(params.toString())));
+	const [view, setView] = useState<ViewState>(start.view);
+	const written = useRef(params.toString());
+	useEffect(() => {
+		// Back, Forward or a link changed the address: show the view it holds.
+		if (params.toString() === written.current) return;
+		written.current = params.toString();
+		setView(decodeView(new URLSearchParams(params.toString())).view);
+	}, [params]);
+	return (
+		<Dashboard
+			id="default:sales"
+			view={view}
+			linkDropped={start.dropped}
+			onViewChange={(next, { history }) => {
+				setView(next);
+				written.current = new URLSearchParams(encodeView(next)).toString();
+				const url = `${pathname}?${written.current}`;
+				if (history === "push") router.push(url, { scroll: false });
+				else router.replace(url, { scroll: false });
+			}}
+		/>
+	);
+}
+```
+
+`useSearchParams` needs a `<Suspense>` boundary above the page in a statically rendered route.
+`next/link` fits the provider as it is: `<DashboardsProvider link={Link}>`. `itemLinks` is plain
+data, so a Server Component can pass it down.
+
+### React Router
+
+```tsx
+import { Link, useLocation, useNavigate } from "react-router";
+
+function SalesPage() {
+	const navigate = useNavigate();
+	const { search } = useLocation();
+	const [start] = useState(() => decodeView(new URLSearchParams(search)));
+	const [view, setView] = useState<ViewState>(start.view);
+	const written = useRef(search.replace(/^\?/u, ""));
+	useEffect(() => {
+		const now = search.replace(/^\?/u, "");
+		if (now === written.current) return;
+		written.current = now;
+		setView(decodeView(new URLSearchParams(now)).view);
+	}, [search]);
+	return (
+		<Dashboard
+			id="default:sales"
+			view={view}
+			linkDropped={start.dropped}
+			onViewChange={(next, { history }) => {
+				setView(next);
+				written.current = new URLSearchParams(encodeView(next)).toString();
+				navigate({ search: `?${written.current}` }, { replace: history !== "push", preventScrollReset: true });
+			}}
+		/>
+	);
+}
+
+// React Router's Link takes `to`; the library draws links with `href`.
+<DashboardsProvider client={client} link={({ href, ...p }) => <Link to={href} {...p} />}>
+```
+
+### Drill links and URL size
+
+A drill in the address is its sealed path: a few hundred characters per step, and more for an
+Other step that names many kept groups (up to 50), so a deep drill can reach a few kilobytes.
+Where URLs must stay short, leave it out with `encodeView(view, { drill: "omit" })`: the
+dashboard, tab and filters still go in the link, and the drill lives only in your state (Back
+and Share then do not carry it). `encodeView(view, "app.")` and
+`encodeView(view, { prefix: "app." })` put the parameters under another prefix.
+
+A drill link is bound to whoever opened it. Someone else who opens it gets their own access:
+the drill opens without the clicked value, at the deepest step they may read, and says "Part of
+this link was left out" when it cut anything. Drill links also need the server's `secret`, the
+same on every instance ([Concepts](concepts.md#secret)).
 
 ## Drill-in
 
@@ -76,10 +191,9 @@ endpoints refuse (`DRILL_DENIED`), and a tile shows no drill and no Rows.
 <Dashboard
 	id="sales"
 	itemLinks={{ order: "/orders/{id}" }}                     // rows become links, by source
-	itemHref={(item) => `/orders/${item.id}`}                 // or decide each link yourself
+	itemHref={(item) => (item.key ? `/orders/${item.key.id}` : undefined)} // or decide each link; undefined: no link
 	onItem={(item, { event }) => openPreview(item)}           // plain left click; Cmd-click still opens the link
-	onViewChange={(view, { history }) =>
-		history === "push" ? router.push(urlOf(view)) : router.replace(urlOf(view))}
+	onViewChange={(view, { history }) => keep(view, history)} // push or replace: see Keep the view in your URL
 />
 <Dashboard id="sales" drill={false} />                       // off
 ```
@@ -112,11 +226,41 @@ period before.
 <DashboardTile dashboardId="sales" widgetId="byStage" />     // one tile on a record page, with its drill
 ```
 
-A drill's state (`DrillState`) is plain JSON with its own origin, so it opens anywhere: in your
-drawer, on a page of your own, from a link. A renderer of your own gets `drill` in its props
-when drilling is on; spread `drill.props(row, entry)` on a mark (it gives `onClick`,
-`onKeyDown`, `role`, `tabIndex` and an `aria-label`, or undefined for a mark that does not
-drill). `entry` names the line (`m1`) when the answer has more than one.
+`onDrill` runs before the drill opens. Call `event.preventDefault()` in the handler itself, not
+after an `await` or in a timeout: once the handler returns, the dashboard opens its own panel.
+
+A drill's state (`DrillState`, from `derive-dashboards/core`) is plain JSON with its own origin,
+so it opens anywhere: in your drawer, on a page of your own, from a link.
+
+`<DashboardTile>` keeps its drill itself, or takes it from you, as an input does:
+
+```tsx
+const [drill, setDrill] = useState<DrillState | undefined>();
+<DashboardTile
+	dashboardId="sales"
+	widgetId="byStage"
+	state={drill}
+	onStateChange={(next, history) => setDrill(next)} // keep it in your URL the same way
+/>
+```
+
+`<DrillPanel>` takes `state` and `onStateChange`, or a controller you already hold, so your own
+header can read the same drill the panel shows without asking the server twice:
+
+```tsx
+const d = useDrill({ state: drill, onStateChange: (next) => setDrill(next) });
+<MyHeader count={d.summary?.itemCount} />
+<DrillPanel controller={d} itemLinks={itemLinks} />
+```
+
+The panel is exported lazily: it loads the first time it renders.
+
+#### Your own chart
+
+A renderer of your own gets `drill` in its props when drilling is on; spread
+`drill.props(row, entry)` on a mark (it gives `onClick`, `onKeyDown`, `role`, `tabIndex` and an
+`aria-label`, or undefined for a mark that does not drill). `entry` names the line (`m1`) when
+the answer has more than one.
 
 ```tsx
 function MyBars({ answer, drill }: TileRendererProps) {
@@ -124,8 +268,15 @@ function MyBars({ answer, drill }: TileRendererProps) {
 }
 ```
 
-`toSeries(answer).rowAt(point, seriesKey)` (from `derive-dashboards/recharts`) maps any chart
-kit's point back to its row, and `drill.open(row, entry)` opens it from that kit's own event.
+`toSeries(answer)` and `rowAt` (from `derive-dashboards/react`, with no chart kit attached;
+`derive-dashboards/recharts` re-exports them) map any chart kit's point back to its row:
+`toSeries(answer).rowAt(point, seriesKey)`. `drill.open(row, entry)` then opens it from that
+kit's own event, ECharts, Nivo or Visx alike.
+
+To make a drill's state from an answer yourself (a chart outside `<Dashboard>`, a link of your
+own), `drillFrom(origin, answer.drill, row, entry)` writes the click: the answer's sealed
+execution and the row clicked (`{ previous: i }` for a row of the comparison period). The server
+turns it into a sealed step when it answers.
 
 ### 3. Headless
 
@@ -137,8 +288,13 @@ const d = useDrill({ state, onStateChange: (next, history) => setDrill(next) });
 // d.openEntry(entry) (a formula's measure, as its own drill)
 ```
 
-No markup or styles of ours. Items are `{ source, id, key?, values }`: `id` is stable and opaque;
-`key` is the source's key, for links, unless the model hides it (`records.key: "hide"`).
+No markup or styles of ours. A view the drill cannot show says why: `d.summary.can.items` is
+`{ ok: true }` or `{ ok: false, code, reason }`, and the panel shows `messages.drillReasons[code]`,
+so a host translates every reason with the rest of `messages`.
+
+`<DashboardsProvider viewerKey={session.userId}>` keeps each person's drill answers apart in the
+provider's cache: a new key starts empty, so a person who signs in after another never sees
+their drill.
 
 Register your server once to type items by source:
 
@@ -151,6 +307,27 @@ declare module "derive-dashboards/react" {
 // itemHref, onItem and renderItem then get `Item`: item.source === "order" narrows item.key
 // to the order key's columns. ItemFor<typeof dashboards> is the same type, without registering.
 ```
+
+### Item links
+
+Items are `{ source, id, key?, values }`. `id` is stable for the same row and viewer's tenant;
+`key` is the source's key, for links, unless it is hidden. A link template per source
+(`itemLinks`, on the server, the React UI or the MCP tools) names two parts, each encoded for a
+URL:
+
+| The source's key | `{id}` | `{key.<column>}` |
+| --- | --- | --- |
+| One column, `["id"]` | The key's value: `/orders/{id}` gives `/orders/1042` | The same value: `{key.id}` |
+| Compound, `["org_id", "number"]` | The values as JSON: `["o1",1042]`, encoded | One value: `/orgs/{key.org_id}/orders/{key.number}` |
+| Hidden (`records.key: "hide"`, or a sensitive or hidden field reads a key column) | An opaque id sealed by the server; no link is built | No link is built |
+
+A key value that is empty builds no link either. `itemLinks` is checked when the server starts:
+a source the model lacks, or a `{key.<column>}` not in that source's key, stops it with the
+problem named. `ItemLinksFor<typeof model>` (from `derive-dashboards/core`) types a map you keep
+elsewhere.
+
+`itemHref(item)` decides each link itself and wins over the template: return a string for that
+item's link, or `undefined` for no link on that item (its row still opens `onItem`).
 
 What a drill shows, and what it never does, is in [Concepts](concepts.md#drill-in).
 

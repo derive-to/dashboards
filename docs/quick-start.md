@@ -159,6 +159,10 @@ const store = postgresStore({
 });
 ```
 
+Each `run` gets the request's `{ signal }` as a third argument: stop the statement when it
+aborts. `nodePostgres` does this for you, cancelling a running statement with
+`pg_cancel_backend` when the viewer leaves or the deadline passes.
+
 ```ts
 import { deriveDashboards, nodePostgres } from "derive-dashboards";
 import { Pool } from "pg";
@@ -173,10 +177,16 @@ export const dashboards = deriveDashboards({
 	connections: { main: connection },
 	dashboards: [{ key: "overview", document: overview }], // defined in code, version 0
 	time: { timezone: "America/New_York" }, // a dashboard's own zone wins; UTC when neither says
+	secret: process.env.DASHBOARDS_SECRET, // seals drill links and cursors; required in production
 });
 
 app.all("/api/dashboards/*", (c) => dashboards.handler(c.req.raw));
 ```
+
+`secret` is the key the server seals drill links, drill answers and records cursors with. Set
+it to the same long random value on every instance. Without it each process makes its own
+key: links break across instances, serverless invocations and restarts, and the server warns
+once, the first time it issues a drill.
 
 ### Let people edit
 
@@ -267,6 +277,46 @@ Building your own edit UI, keeping the tab and filters in your URL, and wiring a
 [React](react.md) and [endpoints](endpoints.md).
 
 To let an agent ask and edit, add two tools to your MCP server: [MCP](mcp.md).
+
+## 6. Drill in
+
+Drill-in needs no setup. A click on a bar, a point, a table row or a number opens what is
+behind it in a side panel: broken down by another field, over time, or as its items. Rows on a
+tile opens the same panel on Items. Four optional settings make it read like your app:
+
+```ts
+// The server: where an item's page is, by source. Plain data, so a Server Component or the
+// MCP server can pass the same map.
+export const dashboards = deriveDashboards({
+	/* model, viewer, access, connections, secret, … */
+	itemLinks: { order: "/orders/{id}" },
+});
+```
+
+```ts
+// The model: what one row is called, and which field names it in a list.
+order: {
+	// ...as above, plus:
+	noun: { one: "order", other: "orders" },
+	records: { title: "number", columns: ["status", "createdAt"], order: [["createdAt", "desc"]] },
+	dimensions: {
+		number: { kind: "string", column: "number", collation: "binary" }, // "#1042"
+		// ...status and createdAt as above
+	},
+},
+```
+
+- `itemLinks` turns each item into a link (`{id}` is the key's value; [the template
+  reference](react.md#item-links) covers compound and hidden keys).
+- `noun` makes the panel say "14 orders" rather than "14 rows".
+- `records.title` is the field that names an item in a list. Without `records`, Items show up
+  to 12 safe fields, newest first.
+- `secret` (step 4) is required in production and whenever more than one instance serves the
+  app: a drill link sealed by one instance must open on another.
+
+Turn drilling off with `<Dashboard drill={false} />`, or for one source with `drill: false` in
+the model. [React](react.md#drill-in) places the parts yourself; [Concepts](concepts.md#drill-in)
+says what a drill shows and who may see it.
 
 ## Answer a query today, without a database
 
