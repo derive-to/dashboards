@@ -74,7 +74,9 @@ const isRelative = (time: Execution["query"]["time"]) => time !== undefined && "
 
 function pinnedTo(x: Execution, at: PinnedExecution, previous: boolean): Execution {
 	const options = { ...x.rt.options, model: x.rt.drillModel };
-	const pinned = { ...x, rt: { ...x.rt, options }, calendar: at.calendar };
+	// A drill reads live, never from the answer cache: Refresh means now, and a cached total beside
+	// live rows would not add up.
+	const pinned = { ...x, rt: { ...x.rt, options, cache: undefined }, calendar: at.calendar };
 	const time = x.query.time;
 	// A relative range read again at the instant the tile was drawn gives its span, and its
 	// period before steps back as the tile's did (by calendar units, across a DST change too).
