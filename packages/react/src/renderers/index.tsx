@@ -35,7 +35,7 @@ const isAll = (cell: ResultCell) => isMark(cell) && cell.mark === "all";
 /** A calc is what the query was built to show (a share, a rate); else its first value. */
 const shownIndex = (columns: readonly ResultColumn[]) => {
 	const calc = columns.findIndex((c) => c.id.startsWith("c") && c.signed !== true);
-	return calc === -1 ? columns.findIndex(isMeasure) : calc;
+	return calc === -1 ? columns.findIndex((c) => isMeasure(c)) : calc;
 };
 
 /**
