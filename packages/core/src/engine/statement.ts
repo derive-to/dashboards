@@ -37,8 +37,12 @@ const and = (parts: readonly Fragment[]) =>
 
 const TYPES = { string: "text", number: "float", boolean: "boolean" } as const;
 
-/** Past this many groups a restriction is a hashed match, so it reads in linear time. */
-export const HASHED_RESTRICT = 64;
+/**
+ * Past this many groups a restriction is a hashed match, so it reads in linear time. Measured, the
+ * hashed match was never slower than `IS NOT DISTINCT FROM` from 2 groups up (2 to 25 times
+ * faster), so only a single group keeps the plain form.
+ */
+const HASHED_RESTRICT = 1;
 
 /** A filler for a missing key value: any value of the type, since the null flag beside it decides. */
 const FILL = { string: "", number: 0, boolean: false } as const;

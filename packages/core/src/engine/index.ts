@@ -32,5 +32,4 @@ export { type RecordPage, type RecordShape, readRecords } from "./records";
 export type { Answer, EngineInput, Ran } from "./run";
 export { readQuery, runQuery } from "./segmented";
 export { sqlReader } from "./sql-reader";
-export { HASHED_RESTRICT } from "./statement";
 export { ENGINE_VERSION } from "./version";

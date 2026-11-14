@@ -7,7 +7,6 @@ import {
 	composeDrill,
 	countQuery,
 	drillModel,
-	HASHED_RESTRICT,
 	population,
 	rowSelection,
 	runQuery,
@@ -24,7 +23,7 @@ import { type DataRow, evaluate } from "../src/oracle/index";
 /**
  * Postgres equals the oracle on a drill's reads that touch many groups: a Breakdown of the
  * change ranks every group in memory and reads the period before for all of them (a
- * restriction to more than `HASHED_RESTRICT` groups, written so the database can hash it,
+ * restriction to many groups, written so the database can hash it,
  * nulls kept), and a searched Breakdown's Other, opened as a drill, counts the searched rows
  * left out on the engine as on the oracle.
  */
@@ -53,7 +52,7 @@ const model = drillModel(
 const principal: Principal = { channel: "user", viewer: { id: "u1" } };
 const calendar = { timezone: "UTC", weekStart: 1 as const, fiscalYearStartMonth: 1 };
 const NOW = new Date(Date.UTC(2026, 10, 11));
-const GROUPS = 3 * HASHED_RESTRICT;
+const GROUPS = 192;
 
 /** Many people across two weeks, some with no name or number, so groups and nulls are many. */
 const ROWS: DataRow[] = Array.from({ length: 900 }, (_, i) => ({
