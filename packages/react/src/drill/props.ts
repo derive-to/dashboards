@@ -49,11 +49,20 @@ function markLabel(
 	answer: Answer,
 	row: readonly ResultCell[],
 	format: CellFormat & { messages: Messages },
+	entry?: string,
 ) {
-	const text = answer.columns
-		.map((c, i) => {
-			const cell = row[i] ?? null;
-			return cell === null && !isLine(c) ? format.messages.empty : formatCell(cell, c, format);
+	// A named line: the row's groups, then that line by its label ("Ada, Hours 12.5"), so two
+	// cells of one row are told apart. Otherwise every column, as the row reads.
+	const several = answer.columns.filter(isLine).length > 1;
+	const named = several ? entry : undefined;
+	const shown = answer.columns
+		.map((c, i) => ({ c, cell: row[i] ?? null }))
+		.filter(({ c }) => named === undefined || !isLine(c) || c.id === named);
+	const text = shown
+		.map(({ c, cell }) => {
+			if (cell === null && !isLine(c)) return format.messages.empty;
+			const value = formatCell(cell, c, format);
+			return named !== undefined && isLine(c) ? `${c.label} ${value}` : value;
 		})
 		.join(", ");
 	return format.messages.drillMark(text);
@@ -103,7 +112,7 @@ export function tileDrill(a: {
 		props: (row, entry) => {
 			const cells = typeof row === "number" ? answer.rows[row] : row;
 			if (cells === undefined || stateOf(row, entry) === undefined) return;
-			return markProps(markLabel(answer, cells, a.format), () => {
+			return markProps(markLabel(answer, cells, a.format, entry), () => {
 				open(row, entry);
 			});
 		},
