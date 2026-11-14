@@ -182,12 +182,13 @@ plus defaults.
 
 ### 1. As is
 
-Drill-in is off on the server in this release, while its last fixes land: pass `drill: true`
-to `deriveDashboards` to turn it on. With it off, answers carry nothing to drill, the drill
-endpoints refuse (`DRILL_DENIED`), and a tile shows no drill and no Rows.
+Drill-in is on by default. `drill: false` on `deriveDashboards` turns it off for the whole
+server: answers carry nothing to drill, the drill endpoints refuse (`DRILL_DENIED`), and a tile
+shows no drill and no Rows. `<Dashboard drill={false} />` turns it off for one dashboard, and
+`drill: false` on a source or field in the model keeps that source or field out.
 
 ```tsx
-<Dashboard id="sales" />                                    // drill is on when the server has drill: true
+<Dashboard id="sales" />                                    // drill is on, with no props
 <Dashboard
 	id="sales"
 	itemLinks={{ order: "/orders/{id}" }}                     // rows become links, by source

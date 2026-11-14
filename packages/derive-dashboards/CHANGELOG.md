@@ -5,7 +5,7 @@
 ### Changes
 
 - Drill-in polish: the panel no longer shows "Couldn't load" when React mounts it twice (Strict Mode, a moved subtree); a Breakdown of the change with nothing in the period before draws its values instead of empty bars and drops "vs –, –"; while viewing, a tile's Rows button floats over the end of its header on hover or focus, so the title has the full width.
-- Drill-in ships off: a server turns it on with `drill: true`. Off, answers carry nothing to drill and the drill endpoints refuse with `DRILL_DENIED`. It turns on by default once its open fixes land.
+- Drill-in is on by default; `drill: false` on `deriveDashboards` turns it off for the whole server (answers carry nothing to drill and the drill endpoints refuse with `DRILL_DENIED`, naming the option).
 - 52c9a10: Drill-in: a click on a bar, a point, a table row or a number opens what is behind it (broken down by another field, over time, or as its items, each a link into the host app), in the side panel, for people and through `dashboards_query` for agents. See React → Drill-in and Concepts → Drill-in.
   
   A `list` widget: each row an avatar, a title, a subtitle and one number, linked into the host app by `display.href`. Any widget's `display.empty` names its own empty state. `DashboardList` puts the built-in (`default:`) dashboards under "Built in", above the ones made in the app. The optional `vitest` peer accepts 4 as well as 5.
@@ -45,7 +45,19 @@
 - A drill refusal (`DrillCan`) carries a `code` from `DRILL_REASONS` beside its text.
 - A custom data layer without `records` shows Items as unavailable (`RECORDS_UNAVAILABLE`) instead of failing the drill.
 
+- Drill links opened by a viewer who sees less are always counted, so a group their row rules hide is cut back (with or without `summary`), never shown. A distinct list's cursor is bound to the viewer and policy like a records cursor. A distinct value links to its row only for a viewer who may list that source.
+- A relative range ("last 30 days") is read again at the instant the tile was drawn, so a change Breakdown's "was" equals the Before drill across a DST change.
+- A share divides the count of now by the step before read now, beside the drill's own value, not the whole the chart drew.
+- A ratio's numerator rows are its condition and its counted field set, for the flag, Only and its count; a numerator with no condition marks its rows.
+- A formula that reads the whole chart or the period before opens on Explanation; Breakdown and Over time are off for it (`FORMULA_SCOPED`). A source or number field with `drill: false` gets no drill and no buckets.
+- A restriction of two or more groups is a hashed match (was a nested loop up to 64). Other's change is exact on float lines.
+- The drill panel keeps the last view and its controls while a new one of the same step loads (search keeps its letters), Show more keeps focus, Refresh reads the summary again, a table's cells each drill their own line, the Items table names each row, a total step reads "Total", big counts read "10,000+", and only views the drill can show are tabs.
+- A dashboard and an open drill stay on screen through a failed refresh, with a quiet "Can't reach the server"; a first load that fails offers Try again.
+- `records` takes a `title` alone; `itemLinks` refuses a template naming anything but `{id}` or `{key.<column>}`; a production server with no `secret` warns at startup; `<DrillPanel controller={d} />` needs no state of its own.
+
 ### Migrating
+
+- Drill-in is on by default. Set `drill: false` on `deriveDashboards` to keep it off.
 
 - `RecordsPanel` is removed. Rows on a tile opens the drill on Items; to place it yourself, use `<DrillPanel>`.
 - `records.link` is removed from the model. Pass `itemLinks` (`{ order: "/orders/{id}" }`) to `deriveDashboards` and the React UI.

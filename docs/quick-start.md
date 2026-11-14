@@ -185,8 +185,8 @@ app.all("/api/dashboards/*", (c) => dashboards.handler(c.req.raw));
 
 `secret` is the key the server seals drill links, drill answers and records cursors with. Set
 it to the same long random value on every instance. Without it each process makes its own
-key: links break across instances, serverless invocations and restarts, and the server warns
-once, the first time it issues a drill.
+key: links break across instances, serverless invocations and restarts. The server warns when
+it starts in production (`NODE_ENV=production`), and elsewhere the first time it issues a drill.
 
 ### Let people edit
 
@@ -314,7 +314,8 @@ order: {
 - `secret` (step 4) is required in production and whenever more than one instance serves the
   app: a drill link sealed by one instance must open on another.
 
-Turn drilling off with `<Dashboard drill={false} />`, or for one source with `drill: false` in
+Turn drilling off for the whole server with `drill: false` on `deriveDashboards`, for one
+dashboard with `<Dashboard drill={false} />`, or for one source or field with `drill: false` in
 the model. [React](react.md#drill-in) places the parts yourself; [Concepts](concepts.md#drill-in)
 says what a drill shows and who may see it.
 
