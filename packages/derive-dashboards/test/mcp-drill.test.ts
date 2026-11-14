@@ -32,7 +32,7 @@ describe("rows behind a mark, for an agent", () => {
 			view: { by: "items" },
 		};
 		const rows = await query?.run({ op: "rows", drill }, admin);
-		const text = rows?.content.map((c) => c.text).join("\n") ?? "";
+		const text = String(rows?.content.map((c) => c.text).join("\n"));
 		expect(text).toContain("https://app.test/tasks/t3");
 		expect(text).not.toContain("t1");
 	});

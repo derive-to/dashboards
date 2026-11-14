@@ -1,6 +1,27 @@
-import { type DrillState, itemLink } from "@derive-to/dashboards-core";
+import { type DrillAnswer, type DrillState, itemLink } from "@derive-to/dashboards-core";
 import { ok, type ToolResult, table } from "./format";
 import type { QueryContext } from "./query";
+
+/** What the answer is about, in one line: how many rows, behind which path. */
+function heading(answer: DrillAnswer, shown: number): string {
+	const where = answer.path.map((p) => `${p.label}: ${String(p.value ?? "Other")}`).join(" › ");
+	return `${String(answer.summary.itemCount ?? shown)} rows behind ${where === "" ? "the tile" : where}`;
+}
+
+/** The drill's answer, asked as the agent's person: of a dashboard's tile, or of a free query. */
+function ask(
+	c: QueryContext,
+	drill: DrillState,
+	page: { after?: string | undefined; limit?: number | undefined },
+) {
+	const body = {
+		state: { ...drill, view: { by: "items" as const } },
+		page: { limit: page.limit ?? 50, ...(page.after === undefined ? {} : { after: page.after }) },
+	};
+	return drill.origin.kind === "dashboard"
+		? c.dashboards.api.drill({ body, viewer: c.viewer })
+		: c.dashboards.api.queryDrill({ body, viewer: c.viewer });
+}
 
 /**
  * The rows behind one mark, for an agent: the same drill a person opens, with the same checks,
@@ -11,15 +32,7 @@ export async function drillRows(
 	drill: DrillState,
 	page: { after?: string | undefined; limit?: number | undefined },
 ): Promise<ToolResult> {
-	const state = { ...drill, view: { by: "items" as const } };
-	const body = {
-		state,
-		page: { limit: page.limit ?? 50, ...(page.after === undefined ? {} : { after: page.after }) },
-	};
-	const answer =
-		drill.origin.kind === "dashboard"
-			? await c.dashboards.api.drill({ body, viewer: c.viewer })
-			: await c.dashboards.api.queryDrill({ body, viewer: c.viewer });
+	const answer = await ask(c, drill, page);
 	const view = answer.view.by === "items" ? answer.view : undefined;
 	const items = (view?.items ?? []).map((item) => ({ ...item, link: itemLink(c.itemLinks, item) }));
 	const columns = view?.columns ?? [];
@@ -28,6 +41,8 @@ export async function drillRows(
 		...columns.map((col) => item.values[col.member] ?? null),
 		item.link ?? "",
 	]);
-	const head = `${String(answer.summary.itemCount ?? items.length)} rows behind ${answer.path.map((p) => `${p.label}: ${String(p.value ?? "Other")}`).join(" › ") || "the tile"}`;
-	return ok(`${head}\n\n${table(labels, rows)}`, { ...answer, view: { ...view, items } });
+	return ok(`${heading(answer, items.length)}\n\n${table(labels, rows)}`, {
+		...answer,
+		view: { ...view, items },
+	});
 }
