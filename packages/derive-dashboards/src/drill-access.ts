@@ -109,3 +109,11 @@ export async function readableColumns(o: Opened, source: string, names: readonly
 	const answers = await Promise.all(names.map((n) => mayRead(o, `${source}.${n}`)));
 	return names.filter((_n, i) => answers[i] === true);
 }
+
+/** Whether this viewer may see a source's rows as items: `view` on its records. */
+export function mayList(o: Opened, source: string): Promise<boolean> {
+	const { principal } = o.scope;
+	if (principal.channel !== "user") return Promise.resolve(false);
+	const can = o.x.rt.options.access.can;
+	return Promise.resolve(can(principal.viewer, "view", { kind: "records", source }));
+}

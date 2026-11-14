@@ -11,7 +11,7 @@ import {
 } from "@derive-to/dashboards-core";
 import { distinctQuery, EngineError } from "@derive-to/dashboards-core/engine";
 import { openCursor, sealCursor } from "./cursor-seal";
-import { drillRead, running } from "./drill-access";
+import { drillRead, mayList, running } from "./drill-access";
 import { fingerprint } from "./drill-identity";
 import { itemId, keyHidden, linked } from "./drill-item-id";
 import type { Opened } from "./drill-open";
@@ -114,7 +114,9 @@ export async function distinctItems(
 		...(column === undefined ? [] : [column]),
 		{ member: "count", label: "Rows", type: "int" },
 	];
-	const target = joinedKey(o, field);
+	// A value links to its own row only when the viewer may list that source's rows.
+	const joined = joinedKey(o, field);
+	const target = joined !== undefined && (await mayList(o, joined.source)) ? joined : undefined;
 	const read = answer.rows.filter((row) => !row.some((c) => isMark(c)));
 	const items = await Promise.all(
 		read.slice(skip, skip + take).map((row) => distinctItem(o, { source, field, target }, row)),

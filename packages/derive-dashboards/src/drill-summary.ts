@@ -24,7 +24,7 @@ import {
 	summaryQuery,
 	trendDimension,
 } from "@derive-to/dashboards-core/engine";
-import { clockOf, drillRead, mayRead, readableFor } from "./drill-access";
+import { clockOf, drillRead, mayList, mayRead, readableFor } from "./drill-access";
 import type { Opened } from "./drill-open";
 import { operandLabel, shareOf } from "./drill-share";
 import { numberOf } from "./drill-totals";
@@ -50,13 +50,6 @@ const off = (code: DrillReason): DrillCan => ({
 	reason: DRILL_REASONS[code],
 });
 
-/** Whether this viewer may see a source's rows as items: `view` on its records. */
-function mayList(o: Opened, source: string): Promise<boolean> {
-	const { principal } = o.scope;
-	if (principal.channel !== "user") return Promise.resolve(false);
-	const can = o.x.rt.options.access.can;
-	return Promise.resolve(can(principal.viewer, "view", { kind: "records", source }));
-}
 
 /** Whether Items can list: the line lists rows, the data layer serves them, and the viewer may see them. */
 async function itemsCan(o: Opened, line: LineSemantics): Promise<DrillCan> {
