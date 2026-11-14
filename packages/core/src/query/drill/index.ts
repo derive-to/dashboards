@@ -2,9 +2,11 @@
 export { composeDrill, type DrillInput, equalsLeaf } from "./compose";
 export { drillMembers, offeredMembers, type Readable, trendDimension } from "./fields";
 export { itemsShape } from "./items";
+export { drillMeasure, type LineSemantics, lineSemantics } from "./line";
 export { type ItemLinks, itemLink } from "./links";
 export { type Drawn, rowSelection } from "./selection";
 export { keptPath, stepMembers } from "./steps";
+export { drillModel, flagCell, ROW_COUNT, storedCell } from "./synthetic";
 export { type DrillClock, trendQuery } from "./time";
 export {
 	type Drill,
@@ -22,11 +24,9 @@ export {
 } from "./types";
 export {
 	BREAKDOWN_TOP,
+	type BreakdownOptions,
 	breakdownQuery,
 	countQuery,
 	distinctQuery,
-	drillMeasure,
-	type LineSemantics,
-	lineSemantics,
 	population,
 } from "./views";

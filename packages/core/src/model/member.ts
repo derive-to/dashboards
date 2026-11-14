@@ -80,10 +80,14 @@ export function recordDimensions(model: Model, sourceName: string): string[] {
 		return def.records.columns.filter((n) => def.dimensions[n] !== undefined);
 	const time = def.time ?? Object.entries(def.dimensions).find(([, d]) => d.kind === "time")?.[0];
 	const rank = ([n, d]: [string, DimensionDef]) => shownRank(d, n === time);
-	return Object.entries(def.dimensions)
-		.filter(([, d]) => d.hidden !== true && d.sensitive !== true && d.drill !== false)
-		.filter(([n, d]) => d.kind !== "time" || n === time)
-		.toSorted((a, b) => rank(a) - rank(b))
-		.slice(0, DEFAULT_RECORD_COLUMNS)
-		.map(([n]) => n);
+	return (
+		Object.entries(def.dimensions)
+			// `dd_` fields are a drill's own (`drillModel`), never a default column.
+			.filter(([n]) => !n.startsWith("dd_"))
+			.filter(([, d]) => d.hidden !== true && d.sensitive !== true && d.drill !== false)
+			.filter(([n, d]) => d.kind !== "time" || n === time)
+			.toSorted((a, b) => rank(a) - rank(b))
+			.slice(0, DEFAULT_RECORD_COLUMNS)
+			.map(([n]) => n)
+	);
 }

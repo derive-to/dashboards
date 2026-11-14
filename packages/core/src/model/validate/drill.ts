@@ -16,6 +16,15 @@ function dimensionHintIssues(def: DimensionDef, path: Path): Issue[] {
 	const tones = Object.keys(def.tones ?? {});
 	return [
 		...when(
+			def.buckets !== undefined &&
+				(def.kind !== "number" ||
+					def.buckets.length === 0 ||
+					def.buckets.some((e, i) => i > 0 && e <= (def.buckets?.[i - 1] ?? e))),
+			"HINT_INVALID",
+			[...path, "buckets"],
+			"Bucket edges sit on a number dimension and go up, one after another.",
+		),
+		...when(
 			def.format !== undefined && def.kind !== "number",
 			"HINT_INVALID",
 			[...path, "format"],

@@ -2,8 +2,8 @@ import type { Tone } from "../../model/hints";
 import { recordDimensions } from "../../model/member";
 import type { DimensionDef, Model } from "../../model/types";
 import type { WireQuery } from "../types";
+import type { LineSemantics } from "./line";
 import type { Drill } from "./types";
-import type { LineSemantics } from "./views";
 
 /** The fields a path fixes: every item has the same value there, so no item shows it. */
 const fixedBy = (drill: Drill) =>
@@ -58,7 +58,9 @@ export function itemsShape(model: Model, set: WireQuery, drill: Drill, line: Lin
 	const source = set.source;
 	const shown = recordDimensions(model, source).filter((n) => !fixed.has(`${source}.${n}`));
 	const value = line.value?.split(".").at(-1);
-	const columns = value === undefined || shown.includes(value) ? shown : [...shown, value];
+	const flag = line.numerator?.flag?.split(".").at(-1);
+	const extra = [value, flag].filter((n): n is string => n !== undefined && !shown.includes(n));
+	const columns = [...shown, ...extra];
 	const ranked = line.ranked === true && value !== undefined;
 	const title = titleOf(model, source, shown);
 	const badge = badgeOf(model, source, shown);

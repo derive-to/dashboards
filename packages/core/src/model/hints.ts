@@ -30,5 +30,7 @@ export type DimensionHints = {
 	/** `false` never offers the field in a drill's Breakdown, nor shows it in default Items. */
 	drill?: false;
 	format?: NumberFormat;
+	/** A number's bucket edges, ascending: Breakdown offers the number by these buckets. */
+	buckets?: readonly number[];
 	tones?: Readonly<Record<string, Tone>>;
 };

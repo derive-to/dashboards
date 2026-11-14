@@ -11,9 +11,13 @@ import { grain, name, primitive, wireQuerySchema } from "./query";
 
 /** What a drill shows. */
 export const drillViewSchema = z.union([
-	z.strictObject({ by: z.literal("breakdown"), member: name.exactOptional() }),
+	z.strictObject({
+		by: z.literal("breakdown"),
+		member: name.exactOptional(),
+		search: z.string().max(200).exactOptional(),
+	}),
 	z.strictObject({ by: z.literal("trend"), grain: grain.exactOptional() }),
-	z.strictObject({ by: z.literal("items") }),
+	z.strictObject({ by: z.literal("items"), numerator: z.literal(true).exactOptional() }),
 	z.strictObject({ by: z.literal("explanation") }),
 ]) satisfies z.ZodType<DrillView>;
 
@@ -46,6 +50,7 @@ export const drillStateSchema = z.strictObject({
 	execution: sealed,
 	path: z.array(sealed).max(MAX_DRILL_STEPS).readonly(),
 	view: drillViewSchema,
+	views: z.array(drillViewSchema).max(MAX_DRILL_STEPS).readonly().exactOptional(),
 }) satisfies z.ZodType<DrillState>;
 
 const step = z.union([
@@ -67,11 +72,13 @@ const cell = z.union([primitive, z.strictObject({ t: z.enum(["int", "decimal"]),
 export const selectionSchema = z.strictObject({
 	steps: z.array(step).readonly(),
 	clicked: z.record(z.string(), cell).exactOptional(),
+	previous: z.literal(true).exactOptional(),
 }) satisfies z.ZodType<Selection>;
 
 /** What a sealed execution opens to. */
 export const pinnedSchema = z.strictObject({
 	range: z.strictObject({ from: z.string(), to: z.string() }).exactOptional(),
+	compare: z.strictObject({ from: z.string(), to: z.string() }).exactOptional(),
 	calendar: z.strictObject({
 		timezone: z.string(),
 		weekStart: z.union([z.literal(0), z.literal(1), z.literal(6)]),

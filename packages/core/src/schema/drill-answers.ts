@@ -6,7 +6,12 @@ import { grain, primitive } from "./query";
 
 /** What an answer gives a client to drill with: its sealed execution and a selection per row. */
 export const queryDrill = z
-	.looseObject({ execution: z.string(), selections: z.array(z.string().nullable()) })
+	.looseObject({
+		execution: z.string(),
+		selections: z.array(z.string().nullable()),
+		previous: z.array(z.string().nullable()).exactOptional(),
+		reason: z.string().exactOptional(),
+	})
 	.exactOptional();
 
 const can = z.union([
@@ -33,6 +38,9 @@ const grouped = z.looseObject({
 	offered: z.array(z.looseObject({ id: z.string(), label: z.string() })),
 	member: z.string().exactOptional(),
 	grain: grain.exactOptional(),
+	change: z.literal(true).exactOptional(),
+	searchable: z.literal(true).exactOptional(),
+	search: z.string().exactOptional(),
 });
 
 const items = z.looseObject({
@@ -57,6 +65,14 @@ const items = z.looseObject({
 			tones: z
 				.record(z.string(), z.enum(["positive", "negative", "warning", "neutral"]))
 				.exactOptional(),
+		})
+		.exactOptional(),
+	numerator: z
+		.looseObject({
+			label: z.string(),
+			count: cell.exactOptional(),
+			flag: z.string().exactOptional(),
+			only: z.literal(true).exactOptional(),
 		})
 		.exactOptional(),
 });

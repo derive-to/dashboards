@@ -6,6 +6,7 @@ import {
 	countQuery,
 	type Drill,
 	defineModel,
+	drillModel,
 	markedRows,
 	type Principal,
 	population,
@@ -25,57 +26,59 @@ import { type DataRow, evaluate, OracleError } from "../src/oracle/index";
  * own value of every line that adds up.
  */
 
-const model = defineModel({
-	version: 1,
-	sources: {
-		team: {
-			table: "team",
-			in: "main",
-			key: ["id"],
-			measures: { count: { kind: "count", merge: "sum" } },
-			dimensions: { name: { kind: "string", column: "name", collation: "binary" } },
-		},
-		item: {
-			table: "item",
-			in: "main",
-			key: ["id"],
-			time: "at",
-			joins: { team: { to: "team", on: [["team_id", "id"]], relationship: "many_to_one" } },
-			measures: {
-				count: { kind: "count", merge: "sum" },
-				amount: {
-					kind: "sum",
-					of: "amount",
-					numeric: { scale: 0, stored: "minor_units" },
-					merge: "sum",
-				},
-				big: {
-					kind: "count",
-					where: { member: "item.n", op: "gt", values: [1] },
-					merge: "sum",
-				},
-				open: {
-					kind: "count",
-					where: { member: "item.s", op: "notEquals", values: ["c"] },
-					merge: "sum",
-				},
-				rate: { kind: "ratio", numerator: "big", denominator: "open", merge: "none" },
+const model = drillModel(
+	defineModel({
+		version: 1,
+		sources: {
+			team: {
+				table: "team",
+				in: "main",
+				key: ["id"],
+				measures: { count: { kind: "count", merge: "sum" } },
+				dimensions: { name: { kind: "string", column: "name", collation: "binary" } },
 			},
-			dimensions: {
-				s: { kind: "string", column: "s", collation: "binary" },
-				c: { kind: "string", column: "c", collation: "ci" },
-				n: { kind: "number", column: "n" },
-				size: {
-					kind: "bucket",
-					of: "amount",
-					edges: [10, 100],
-					labels: ["small", "medium", "large"],
+			item: {
+				table: "item",
+				in: "main",
+				key: ["id"],
+				time: "at",
+				joins: { team: { to: "team", on: [["team_id", "id"]], relationship: "many_to_one" } },
+				measures: {
+					count: { kind: "count", merge: "sum" },
+					amount: {
+						kind: "sum",
+						of: "amount",
+						numeric: { scale: 0, stored: "minor_units" },
+						merge: "sum",
+					},
+					big: {
+						kind: "count",
+						where: { member: "item.n", op: "gt", values: [1] },
+						merge: "sum",
+					},
+					open: {
+						kind: "count",
+						where: { member: "item.s", op: "notEquals", values: ["c"] },
+						merge: "sum",
+					},
+					rate: { kind: "ratio", numerator: "big", denominator: "open", merge: "none" },
 				},
-				at: { kind: "time", column: "at", storage: "text_parseable" },
+				dimensions: {
+					s: { kind: "string", column: "s", collation: "binary" },
+					c: { kind: "string", column: "c", collation: "ci" },
+					n: { kind: "number", column: "n" },
+					size: {
+						kind: "bucket",
+						of: "amount",
+						edges: [10, 100],
+						labels: ["small", "medium", "large"],
+					},
+					at: { kind: "time", column: "at", storage: "text_parseable" },
+				},
 			},
 		},
-	},
-});
+	}),
+);
 
 const principal: Principal = { channel: "user", viewer: { id: "u1" } };
 const calendar = { timezone: "UTC", weekStart: 1 as const, fiscalYearStartMonth: 1 };
@@ -168,8 +171,19 @@ function spanOf(tile: WireQuery) {
 
 /** How many rows a drill on one line lists, by the oracle. */
 function itemCount(data: ReturnType<typeof dataOf>, set: WireQuery, drill: Drill): number {
-	const counting = countQuery(model, population(model, set, drill));
-	return num(counting === undefined ? undefined : answer(data, counting)?.[0]?.[0]);
+	return num(answer(data, countQuery(population(model, set, drill)))?.[0]?.[0]);
+}
+
+/**
+ * A ratio's numerator, two ways: the rows its "Only" filter lists, and the rows its flag marks
+ * (the numerator's `where` as an expression of the row) are the same rows.
+ */
+function checkNumerator(data: ReturnType<typeof dataOf>, set: WireQuery, drill: Drill) {
+	const only = num(answer(data, countQuery(population(model, set, drill, true)))?.[0]?.[0]);
+	const rows = population(model, set, drill);
+	const flagged = { member: "item.dd_flag_rate", op: "equals" as const, values: [true] };
+	const filters = rows.filters === undefined ? flagged : { all: [rows.filters, flagged] };
+	expect(num(answer(data, countQuery({ ...rows, filters }))?.[0]?.[0])).toBe(only);
 }
 
 /** A line's value in a row, by its column id. */
@@ -182,16 +196,8 @@ const valueAt = (tile: WireQuery, row: ResultRows[number], id: string) =>
  * adds up to the row's value.
  */
 function checkRow(data: ReturnType<typeof dataOf>, tile: WireQuery, row: ResultRows[number]) {
-	const steps =
-		rowSelection(
-			{
-				columns: resultColumns(model, tile),
-				rows: answer(data, tile) ?? [],
-				...spanOf(tile),
-				calendar,
-			},
-			row,
-		)?.steps ?? [];
+	const drawn = { columns: resultColumns(model, tile), rows: answer(data, tile) ?? [], calendar };
+	const steps = rowSelection({ ...drawn, ...spanOf(tile) }, row)?.steps ?? [];
 	const drilled = (measure: string) => {
 		const drill: Drill = { steps, measure };
 		return { drill, set: composeDrill({ model, query: tile, drill, readable: () => true, clock }) };
@@ -206,6 +212,8 @@ function checkRow(data: ReturnType<typeof dataOf>, tile: WireQuery, row: ResultR
 			valueAt(tile, row, counts),
 		);
 	}
+	const ratio = drilled("m5");
+	checkNumerator(data, ratio.set, ratio.drill);
 	const member = DIMS.find((d) => !(tile.dimensions ?? []).some((x) => x.member === d)) ?? "item.s";
 	for (const line of ["m2", "m3"] as const) {
 		const { drill, set } = drilled(line);

@@ -21,13 +21,24 @@ export type DrillStep =
  * What a selection holds, sealed by the server: the steps one mark adds (none for a total or a
  * single number), and the mark's value of each line when it was drawn, by its column id.
  */
-export type Selection = { steps: readonly DrillStep[]; clicked?: Readonly<Record<string, Cell>> };
+export type Selection = {
+	steps: readonly DrillStep[];
+	clicked?: Readonly<Record<string, Cell>>;
+	/** A mark of the comparison period: its rows are read in that period's window. */
+	previous?: true;
+};
 
 /**
  * What an execution holds, sealed by the server: the range the tile resolved to, its calendar
  * and the document's version, so a drill opened at 23:59 still reads the same day at midnight.
  */
-export type PinnedExecution = { range?: ResolvedRange; calendar: Calendar; version?: number };
+export type PinnedExecution = {
+	range?: ResolvedRange;
+	/** The comparison period's range, for a mark of the period before. */
+	compare?: ResolvedRange;
+	calendar: Calendar;
+	version?: number;
+};
 
 /** A path into a tile, opened: its steps, and which of its lines was clicked (`m1`, `c1`). */
 export type Drill = { steps: readonly DrillStep[]; measure?: string };
@@ -48,9 +59,10 @@ export type DrillOrigin =
 
 /** What a drill shows. */
 export type DrillView =
-	| { by: "breakdown"; member?: string }
+	| { by: "breakdown"; member?: string; search?: string }
 	| { by: "trend"; grain?: Grain }
-	| { by: "items" }
+	/** `numerator`: a ratio's Items, only the rows its numerator counts. */
+	| { by: "items"; numerator?: true }
 	| { by: "explanation" };
 
 /**
@@ -66,6 +78,8 @@ export type DrillState = {
 	/** Sealed selections, root first; at most `MAX_DRILL_STEPS`. */
 	path: readonly string[];
 	view: DrillView;
+	/** The view each earlier step had, so a breadcrumb opens it as it was. */
+	views?: readonly DrillView[];
 };
 
 /** A path is at most this many selections; a deeper one is refused. */

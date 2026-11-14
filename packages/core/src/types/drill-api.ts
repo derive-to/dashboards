@@ -9,7 +9,14 @@ import type { Primitive } from "./primitives";
  * calendar and version), and for each row the sealed selection a click on it sends, or null
  * for a row that does not drill.
  */
-export type AnswerDrill = { execution: string; selections: (string | null)[] };
+export type AnswerDrill = {
+	execution: string;
+	selections: (string | null)[];
+	/** A selection for each row of the comparison period (`compare.rows`), when there is one. */
+	previous?: (string | null)[];
+	/** Why some rows have no selection: the answer is larger than a drill seals row by row. */
+	reason?: string;
+};
 
 /** A drill request: the drill, and for Items the page asked for. */
 export type DrillBody = { state: DrillState; page?: { after?: string; limit?: number } };
@@ -68,6 +75,11 @@ export type DrillGroupedView = {
 	offered: DrillField[];
 	member?: string;
 	grain?: Grain;
+	/** A Breakdown of the change: each group now (the line), before (`c1`) and its change (`c2`). */
+	change?: true;
+	/** The field has more values than a Breakdown draws: a search narrows them. */
+	searchable?: true;
+	search?: string;
 };
 
 /**
@@ -86,6 +98,11 @@ export type DrillItemsView = {
 	title?: string;
 	/** The field shown as each item's badge, and the tone of each of its values. */
 	badge?: { member: string; tones?: Readonly<Record<string, Tone>> };
+	/**
+	 * A ratio's numerator: its label, how many of the rows it counts, the field that marks each row
+	 * it counts, and whether the list shows only those (`only`).
+	 */
+	numerator?: { label: string; count?: Cell; flag?: string; only?: true };
 };
 
 /** A formula's parts: each operand line with its own value, each drillable as its own line. */
