@@ -14,6 +14,8 @@
   
   A list's `display` names the widget query's own entries; it maps them to the answer's columns. A line or bar chart's `display.colors` colors a series by its label.
 
+- Charts: the default series palette is checked for color-blind separation in light and dark (blue, orange, aqua, yellow, magenta, green); legend words wear the text color, not the series hue; stacked segments have a gap; bars are at most 56px wide.
+
 ### Patch Changes
 
 - aa44058: Fixes from the four reviews of 0.1.0.

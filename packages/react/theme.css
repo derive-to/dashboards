@@ -35,6 +35,11 @@
 			--dd-good-soft: #14321f;
 			--dd-warn: #fbbf24;
 			--dd-warn-soft: #3a2a0a;
+			--dd-series-1: #3987e5;
+			--dd-series-2: #d95926;
+			--dd-series-3: #199e70;
+			--dd-series-4: #c98500;
+			--dd-series-5: #d55181;
 		}
 	}
 	:root[data-theme="dark"] {
@@ -50,6 +55,11 @@
 		--dd-good-soft: #14321f;
 		--dd-warn: #fbbf24;
 		--dd-warn-soft: #3a2a0a;
+		--dd-series-1: #3987e5;
+		--dd-series-2: #d95926;
+		--dd-series-3: #199e70;
+		--dd-series-4: #c98500;
+		--dd-series-5: #d55181;
 	}
 	.dd-dashboard {
 		font-family: var(--dd-font);
@@ -567,13 +577,18 @@
 		height: 100%;
 		font-size: 12px;
 	}
+	.dd-chart-legend {
+		color: var(--dd-muted);
+	}
 	:root {
-		--dd-series-1: #2563eb;
-		--dd-series-2: #16a34a;
-		--dd-series-3: #ea580c;
-		--dd-series-4: #9333ea;
-		--dd-series-5: #0891b2;
-		--dd-series-6: #db2777;
+		/* A fixed order checked for color-blind separation (adjacent pairs) on a light surface:
+		   blue, orange, aqua, yellow, magenta, green. The dark steps sit in the dark blocks. */
+		--dd-series-1: #2a78d6;
+		--dd-series-2: #eb6834;
+		--dd-series-3: #1baf7a;
+		--dd-series-4: #eda100;
+		--dd-series-5: #e87ba4;
+		--dd-series-6: #008300;
 	}
 	.dd-tile-note {
 		margin: 6px 0 0;

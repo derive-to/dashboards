@@ -16,6 +16,9 @@ import { Marks, openPoint } from "./marks";
 import { OTHER_KEY, type Series, toSeries } from "./series";
 
 /** A series' colour: the palette in order, and Other always the quiet grey. */
+/** Legend words in the text color: a series' hue marks its swatch, never its name. */
+const legendText = (value: string) => <span className="dd-chart-legend">{value}</span>;
+
 /** A widget's own colors by series label (`display.colors`), else the palette in order. */
 const colorsOf = (props: TileRendererProps): Readonly<Record<string, unknown>> => {
 	const colors = props.widget.display?.["colors"];
@@ -79,7 +82,7 @@ export function LineTile(props: TileRendererProps) {
 						tickFormatter={axisFormat(series, locale)}
 					/>
 					<Tooltip formatter={tooltipFormat(series, props)} />
-					{series.length > 1 ? <Legend itemSorter={null} /> : null}
+					{series.length > 1 ? <Legend itemSorter={null} formatter={legendText} /> : null}
 					{series.map((s, i) => (
 						<Line
 							key={s.key}
@@ -106,7 +109,7 @@ export function BarTile(props: TileRendererProps) {
 	return (
 		<div className="dd-chart" data-drillable={drill !== undefined}>
 			<ResponsiveContainer>
-				<BarChart data={points} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
+				<BarChart data={points} maxBarSize={56} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
 					<CartesianGrid stroke="var(--dd-line)" vertical={false} />
 					<XAxis
 						dataKey="x"
@@ -124,14 +127,14 @@ export function BarTile(props: TileRendererProps) {
 						tickFormatter={axisFormat(series, locale)}
 					/>
 					<Tooltip formatter={tooltipFormat(series, props)} />
-					{series.length > 1 ? <Legend itemSorter={null} /> : null}
+					{series.length > 1 ? <Legend itemSorter={null} formatter={legendText} /> : null}
 					{series.map((s, i) => (
 						<Bar
 							key={s.key}
 							dataKey={s.key}
 							name={s.label}
 							fill={color(props, s, i)}
-							{...(split ? { stackId: "split" } : {})}
+							{...(split ? { stackId: "split", stroke: "var(--dd-surface)", strokeWidth: 2 } : {})}
 							radius={split && i < series.length - 1 ? 0 : [4, 4, 0, 0]}
 							isAnimationActive={false}
 							{...(drill === undefined
