@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { lineSemantics } from "../src/engine/index";
 import { defineModel } from "../src/index";
 import { drillMembers } from "../src/query/drill/fields";
 
@@ -24,5 +25,53 @@ describe("which fields a drill offers with no setup", () => {
 			},
 		});
 		expect(drillMembers(plain, "ticket", () => true)).toEqual(["ticket.queue", "ticket.channel"]);
+	});
+});
+
+describe("a ratio's rows", () => {
+	const ratioModel = (numerator: object, denominator: object) =>
+		defineModel({
+			version: 1,
+			sources: {
+				deal: {
+					in: "main",
+					key: ["id"],
+					measures: {
+						top: numerator as never,
+						bottom: denominator as never,
+						rate: { kind: "ratio", numerator: "top", denominator: "bottom", merge: "none" },
+					},
+					dimensions: {
+						stage: { kind: "string", column: "stage", collation: "binary" },
+						amount: { kind: "number", column: "amount" },
+						buyer: { kind: "string", column: "buyer", collation: "binary" },
+					},
+				},
+			},
+		});
+	const items = (numerator: object, denominator: object) =>
+		lineSemantics(
+			ratioModel(numerator, denominator),
+			{ kind: "aggregate", source: "deal", measures: [{ id: "m1", measure: "deal.rate" }] },
+			{ steps: [], measure: "m1" },
+		).items;
+	const won = { member: "deal.stage", op: "equals", values: ["won"] };
+
+	it("list only for a rate of rows, every numerator row a denominator row", () => {
+		const all = { kind: "count", merge: "sum" };
+		expect(items({ ...all, where: won }, all).ok).toBe(true);
+		expect(items({ kind: "sum", of: "amount", numeric: "float", merge: "sum" }, all)).toMatchObject(
+			{
+				ok: false,
+				code: "RATIO_NOT_ROWS",
+			},
+		);
+		expect(items({ kind: "count", distinct: "buyer", merge: "none" }, all).ok).toBe(false);
+		// The denominator counts closed deals; a numerator not limited to them is not a share of them.
+		const closed = { member: "deal.stage", op: "in", values: ["won", "lost"] };
+		expect(items({ ...all, where: won }, { ...all, where: closed }).ok).toBe(false);
+		expect(items({ ...all, where: { all: [won, closed] } }, { ...all, where: closed }).ok).toBe(
+			true,
+		);
 	});
 });

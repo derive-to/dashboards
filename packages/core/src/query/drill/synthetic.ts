@@ -46,7 +46,6 @@ const keyField = (def: SourceDef): [string, DimensionDef][] => {
 	return column === undefined || more.length > 0 ? [] : [[KEY_FIELD, textField(column)]];
 };
 
-
 /** The labels of a number's buckets from its edges: "< 10", "10 to 100", "100 or more". */
 const bucketLabels = (edges: readonly number[]) => [
 	`< ${String(edges[0])}`,

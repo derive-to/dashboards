@@ -2,6 +2,7 @@ import { DRILL_REASONS, type DrillReason } from "../../error/codes";
 import { parseMemberId, resolveMeasure } from "../../model/member";
 import type { MeasureDef, Model, Numeric } from "../../model/types";
 import { memberLabel } from "../../result/columns";
+import { canonical } from "../../value/canonical";
 import { aliasPart, lineAlias } from "../alias";
 import type { CalcAlias, MeasureAlias, WireQuery } from "../types";
 import { operandColumn } from "./operand";
@@ -127,10 +128,31 @@ function ratioSemantics(model: Model, source: string, line: Line): LineSemantics
 	const { def } = line;
 	const base = { semantics: "ratio" as const, additive: false, counted: false };
 	if (def.kind !== "ratio") return { ...base, items: ON };
-	const numerator = model.sources[source]?.measures[def.numerator];
+	const measures = model.sources[source]?.measures;
+	const numerator = measures?.[def.numerator];
+	if (!rateOfRows(numerator, measures?.[def.denominator]))
+		return { ...base, items: off("RATIO_NOT_ROWS") };
 	const label = memberLabel(def.numerator, numerator?.label);
 	const flag = field(model, source, flagName(line.name));
 	return { ...base, items: ON, numerator: { label, ...(flag === undefined ? {} : { flag }) } };
+}
+
+/** A count of rows: no field of its own (a sum, a distinct count) to read per row. */
+const rowCount = (m: MeasureDef | undefined): m is MeasureDef & { kind: "count" } =>
+	m?.kind === "count" && m.distinct === undefined;
+
+/**
+ * Whether a ratio is a rate of rows (won deals of closed deals): both lines count rows and every
+ * numerator row is a denominator row (the denominator's condition is none, or one the numerator's
+ * holds too). Only then does listing the denominator's rows, the numerator's marked, explain it.
+ */
+function rateOfRows(numerator: MeasureDef | undefined, denominator: MeasureDef | undefined) {
+	if (!rowCount(numerator) || !rowCount(denominator)) return false;
+	const below = denominator.where;
+	if (below === undefined) return true;
+	const top = numerator.where;
+	const parts = top === undefined ? [] : "all" in top ? top.all : [top];
+	return parts.some((p) => canonical(p) === canonical(below));
 }
 
 /** What each kind of measure's drill shows (Rules, section 2). */
