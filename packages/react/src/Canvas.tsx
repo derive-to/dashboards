@@ -74,6 +74,7 @@ export function Canvas(props: {
 }) {
 	const { board, shown } = props;
 	const { edit, panels, view } = board;
+	const Bar = useDashboards().filterBar ?? FilterBar;
 	const add = () => {
 		props.onBuild({});
 	};
@@ -93,7 +94,7 @@ export function Canvas(props: {
 			/>
 			<Dropped names={view.dropped} />
 			<Tabs doc={shown.doc} current={shown.tab} onSelect={view.setTab} />
-			<FilterBar controls={shown.doc.controls} picks={view.picks} onChange={view.setPicks} />
+			<Bar controls={shown.doc.controls} picks={view.picks} onChange={view.setPicks} />
 			{edit.draft === undefined || !emptyTab(shown) ? null : <EmptyTab onAdd={add} />}
 			<Grid
 				doc={shown.doc}

@@ -1,3 +1,4 @@
+import "./ui.css";
 import "derive-dashboards/react/theme.css";
 import "./app.css";
 import { encodeView, type ViewState } from "derive-dashboards/core";
@@ -12,6 +13,7 @@ import { RECHARTS_RENDERERS } from "derive-dashboards/recharts";
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { acmeDashboards } from "../src/app.ts";
+import { AcmeFilterBar } from "./filters/FilterBar";
 
 type Person = { id: string; name: string; about: string; viewerId: string };
 
@@ -167,6 +169,7 @@ function App() {
 					<DashboardsProvider
 						client={client}
 						renderers={RECHARTS_RENDERERS}
+						filterBar={AcmeFilterBar}
 						locale="en-US"
 						viewerKey={person}
 						authorName={(author) => people.find((p) => p.viewerId === author.id)?.name}

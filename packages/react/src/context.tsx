@@ -9,6 +9,7 @@ import {
 } from "react";
 import { SWRConfig } from "swr";
 import type { DashboardsClient } from "./client";
+import type { FilterBarProps } from "./FilterBar";
 import { ENGLISH, type Messages } from "./messages";
 import { BUILTIN_RENDERERS, type TileRenderer } from "./renderers/index";
 
@@ -25,6 +26,8 @@ export type LinkComponent = ComponentType<LinkProps>;
 
 type Value = {
 	client: DashboardsClient;
+	/** The filter bar every dashboard draws; the built-in one by default. */
+	filterBar?: ComponentType<FilterBarProps>;
 	link?: LinkComponent;
 	renderers: Record<string, TileRenderer>;
 	locale?: string;
@@ -64,6 +67,8 @@ export type DashboardsProviderProps = {
 	authorName?: (author: Author) => string | undefined;
 	/** The link component every link the library draws uses, so they go through your router. */
 	link?: LinkComponent;
+	/** Your own filter bar, drawn in place of the built-in one. It gets the same props. */
+	filterBar?: ComponentType<FilterBarProps>;
 	children: ReactNode;
 };
 
@@ -71,7 +76,8 @@ export type DashboardsProviderProps = {
 const ownCache = { provider: () => new Map() };
 
 export function DashboardsProvider(props: DashboardsProviderProps) {
-	const { client, renderers, locale, messages, viewerKey, authorName, link, children } = props;
+	const { client, renderers, locale, messages, viewerKey, authorName, link, filterBar, children } =
+		props;
 	const cacheScope = `${viewerKey ?? ""}:${String(clientId(client))}`;
 	const value = useMemo(
 		() => ({
@@ -82,8 +88,9 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 			messages: { ...ENGLISH, ...messages },
 			...(authorName === undefined ? {} : { authorName }),
 			...(link === undefined ? {} : { link }),
+			...(filterBar === undefined ? {} : { filterBar }),
 		}),
-		[client, cacheScope, renderers, locale, messages, authorName, link],
+		[client, cacheScope, renderers, locale, messages, authorName, link, filterBar],
 	);
 	return (
 		<SWRConfig key={cacheScope} value={ownCache}>

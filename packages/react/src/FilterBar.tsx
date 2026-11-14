@@ -6,7 +6,14 @@ import { ScopeContext } from "./scope";
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-type Props = { controls: readonly Control[]; picks: Picks; onChange: (picks: Picks) => void };
+/** What a filter bar draws from: the dashboard's controls and the viewer's picks. */
+export type FilterBarProps = {
+	controls: readonly Control[];
+	picks: Picks;
+	onChange: (picks: Picks) => void;
+};
+
+type Props = FilterBarProps;
 
 function without(picks: Picks, id: string): Picks {
 	return Object.fromEntries(Object.entries(picks).filter(([key]) => key !== id));
@@ -50,27 +57,48 @@ type FilterProps = { control: Extract<Control, { kind: "filter" }> } & Omit<Prop
 
 const LOOKUP_LIMIT = 24;
 
-/** A control's own values, or for "lookup" the values its member has that this viewer can see. */
-function useValues(control: FilterProps["control"]): readonly Primitive[] {
+/**
+ * A filter control's values: its own list, or for "lookup" the values its member has that this
+ * viewer can see, narrowed by `search` on the server. For any filter bar, the built-in one or yours.
+ */
+export function useControlValues(
+	control: Extract<Control, { kind: "filter" }>,
+	options: { search?: string; limit?: number } = {},
+): { values: readonly Primitive[]; loading: boolean } {
 	const { client } = useDashboards();
 	const scope = useContext(ScopeContext);
 	const own = control.values;
+	const search = options.search ?? "";
+	const limit = options.limit ?? LOOKUP_LIMIT;
 	// While editing, the values are the draft's: a control added there, or on a dashboard never
 	// published, has none in a published version.
 	const draft = scope?.draft === true;
 	const lookup =
 		typeof own === "object" || scope === null
 			? null
-			: ["dd-values", scope.dashboardId, control.id, draft];
-	const fetched = useSWR(lookup, () =>
-		client.controlValues({
-			dashboardId: scope?.dashboardId ?? "",
-			controlId: control.id,
-			limit: LOOKUP_LIMIT,
-			...(draft ? { draft: true as const } : {}),
-		}),
+			: ["dd-values", scope.dashboardId, control.id, draft, search, limit];
+	const fetched = useSWR(
+		lookup,
+		() =>
+			client.controlValues({
+				dashboardId: scope?.dashboardId ?? "",
+				controlId: control.id,
+				limit,
+				...(search === "" ? {} : { search }),
+				...(draft ? { draft: true as const } : {}),
+			}),
+		{ keepPreviousData: true },
 	);
-	return typeof own === "object" ? own : (fetched.data?.values ?? []);
+	if (typeof own === "object") {
+		const needle = search.toLowerCase();
+		return { values: own.filter((v) => String(v).toLowerCase().includes(needle)), loading: false };
+	}
+	return { values: fetched.data?.values ?? [], loading: fetched.isLoading };
+}
+
+/** A control's own values, or for "lookup" the values its member has that this viewer can see. */
+function useValues(control: FilterProps["control"]): readonly Primitive[] {
+	return useControlValues(control).values;
 }
 
 function FilterControl({ control, picks, onChange }: FilterProps) {
