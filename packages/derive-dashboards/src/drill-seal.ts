@@ -29,55 +29,84 @@ const bindingOf = (scope: DrillScope, purpose: "selection" | "execution") => ({
 	on: scope.origin,
 });
 
-/** The instants of an answer's resolved range, to cut a time point's window to it. */
-function spanOf(result: Result) {
-	const range = result.receipt.range;
+/** The instants of a resolved range, to cut a time point's window to it. */
+function spanOf(range: { from: string; to: string } | undefined) {
 	const from = range === undefined ? undefined : parseTextTime(range.from);
 	const to = range === undefined ? undefined : parseTextTime(range.to);
 	return from === undefined || to === undefined ? {} : { span: { from, to } };
 }
 
-/** A selection sealed for each row of an answer, or null for a row that does not drill. */
-export async function sealSelections(
+type Rows = Result["rows"];
+
+/**
+ * A selection sealed for each of the first rows of an answer (all of them, up to
+ * `MAX_SELECTIONS`), or null for a row that does not drill. `previous` marks the comparison
+ * period's rows, read in that period's window.
+ */
+async function sealRows(
 	scope: DrillScope,
 	result: Result,
+	rows: { rows: Rows; range: { from: string; to: string } | undefined; previous?: true },
 ): Promise<(string | null)[]> {
 	const key = await scope.rt.cursorKey;
 	const drawn = {
 		columns: result.columns,
-		rows: result.rows,
+		rows: rows.rows,
 		calendar: result.receipt.calendar,
-		...spanOf(result),
+		...spanOf(rows.range),
 	};
 	return Promise.all(
-		result.rows.map((row) => {
-			const selection = rowSelection(drawn, row);
-			return selection === undefined
-				? Promise.resolve(null)
-				: seal(key, JSON.stringify(selection), bindingOf(scope, "selection"));
+		rows.rows.map((row, i) => {
+			const selection = i < MAX_SELECTIONS ? rowSelection(drawn, row) : undefined;
+			if (selection === undefined) return Promise.resolve(null);
+			const sealed = rows.previous === true ? { ...selection, previous: true as const } : selection;
+			return seal(key, JSON.stringify(sealed), bindingOf(scope, "selection"));
 		}),
 	);
 }
 
+/** A selection sealed for each row of an answer, or null for a row that does not drill. */
+export const sealSelections = (scope: DrillScope, result: Result) =>
+	sealRows(scope, result, { rows: result.rows, range: result.receipt.range });
+
 /**
- * What a client drills an answer with: its execution (range, calendar, version) and a selection
- * per row, sealed. None for a viewer who is not signed in (a public link never drills), or for
- * an answer too large to seal row by row.
+ * What a client drills an answer with: its execution (range, comparison range, calendar,
+ * version) and a selection per row (and per row of the comparison period), sealed. None for a
+ * viewer who is not signed in: a public link never drills. Past `MAX_SELECTIONS` rows, the rest
+ * have none, and `reason` says why.
  */
 export async function issueDrill(
 	scope: DrillScope,
 	result: Result,
 	version?: number,
 ): Promise<AnswerDrill | undefined> {
-	if (scope.principal.channel !== "user" || result.rows.length > MAX_SELECTIONS) return undefined;
+	if (scope.principal.channel !== "user") return undefined;
+	const compare = result.compare;
 	const pinned: PinnedExecution = {
 		...(result.receipt.range === undefined ? {} : { range: result.receipt.range }),
+		...(compare === undefined ? {} : { compare: compare.range }),
 		calendar: result.receipt.calendar,
 		...(version === undefined ? {} : { version }),
 	};
 	const key = await scope.rt.cursorKey;
-	const execution = await seal(key, JSON.stringify(pinned), bindingOf(scope, "execution"));
-	return { execution, selections: await sealSelections(scope, result) };
+	const [execution, selections, previous] = await Promise.all([
+		seal(key, JSON.stringify(pinned), bindingOf(scope, "execution")),
+		sealSelections(scope, result),
+		compare === undefined
+			? undefined
+			: sealRows(scope, result, { rows: compare.rows, range: compare.range, previous: true }),
+	]);
+	const cut = result.rows.length > MAX_SELECTIONS;
+	return {
+		execution,
+		selections,
+		...(previous === undefined ? {} : { previous }),
+		...(cut
+			? {
+					reason: `Only the first ${String(MAX_SELECTIONS)} rows open; narrow the filters to open the rest.`,
+				}
+			: {}),
+	};
 }
 
 const invalid = (what: string) =>

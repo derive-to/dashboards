@@ -7,6 +7,7 @@ import {
 	type DrillSummary,
 	type DrillView,
 	formulaRefs,
+	isMark,
 	population,
 	trendQuery,
 	type WireQuery,
@@ -62,19 +63,52 @@ export async function groupedView(
 ): Promise<DrillGroupedView> {
 	const { model } = o.x.rt.options;
 	const rows = population(model, set, o.drill);
-	const query =
-		view.by === "trend"
-			? trendQuery(model, rows, clockOf(o.x), view.grain)
-			: breakdownQuery(rows, view.member ?? "", o.drill);
+	if (view.by === "trend") {
+		const query = trendQuery(model, rows, clockOf(o.x), view.grain);
+		const answer = await execute(running(o.x, query));
+		const grain = query.time?.grain;
+		const selections = await sealSelections(o.scope, answer);
+		return { by: "trend", answer, selections, offered, ...(grain === undefined ? {} : { grain }) };
+	}
+	return breakdownView(o, { rows, view, offered });
+}
+
+/** The fields whose values a person can search: text, not a bucket of a number. */
+function searchableField(o: Opened, member: string): boolean {
+	const name = member.split(".").at(-1) ?? "";
+	const def = o.x.rt.options.model.sources[o.x.query.source]?.dimensions[name];
+	return member.split(".").length === 3 || def?.kind === "string" || def?.kind === "ref";
+}
+
+/**
+ * A Breakdown: the top groups of a field, then Other; of the change against the tile's
+ * comparison when it has one; narrowed by a search in a field with more values than it draws.
+ */
+async function breakdownView(
+	o: Opened,
+	ask: { rows: WireQuery; view: Extract<DrillView, { by: "breakdown" }>; offered: DrillField[] },
+): Promise<DrillGroupedView> {
+	const { view } = ask;
+	const member = view.member ?? "";
+	const compare = o.x.query.time?.compare;
+	const search = view.search === undefined || view.search === "" ? {} : { search: view.search };
+	const query = breakdownQuery(ask.rows, member, o.drill, {
+		...(compare === undefined ? {} : { compare }),
+		...search,
+	});
 	const answer = await execute(running(o.x, query));
-	const grain = query.time?.grain;
+	const more = answer.rows.some((r) => r.some((c) => isMark(c) && c.mark === "other"));
 	return {
-		by: view.by,
+		by: "breakdown",
 		answer,
 		selections: await sealSelections(o.scope, answer),
-		offered,
-		...(view.by === "breakdown" && view.member !== undefined ? { member: view.member } : {}),
-		...(view.by === "trend" && grain !== undefined ? { grain } : {}),
+		offered: ask.offered,
+		member,
+		...(compare === undefined ? {} : { change: true as const }),
+		...((more || view.search !== undefined) && searchableField(o, member)
+			? { searchable: true as const }
+			: {}),
+		...search,
 	};
 }
 

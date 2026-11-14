@@ -108,11 +108,11 @@ export async function summarize(
 	offered: readonly DrillField[],
 ): Promise<DrillSummary> {
 	const { model } = o.x.rt.options;
-	const counting = countQuery(model, population(model, set, o.drill));
+	const counting = countQuery(population(model, set, o.drill));
 	const entry = drillMeasure(set, o.drill);
 	const [own, counted, parent, can] = await Promise.all([
 		execute(running(o.x, set)),
-		counting === undefined ? undefined : execute(running(o.x, counting)),
+		execute(running(o.x, counting)),
 		additive(o.x, set, o.drill) ? parentValue(o, set) : undefined,
 		abilities(o, line, offered),
 	]);
@@ -120,7 +120,7 @@ export async function summarize(
 	const value = lineValue(own, entry);
 	const optional = {
 		clicked: o.selections.at(-1)?.clicked?.[clickedLine],
-		itemCount: counted === undefined ? undefined : lineValue(counted, "m1"),
+		itemCount: lineValue(counted, "m1"),
 		share: shareOf(value, parent),
 		column: own.columns.find((c) => c.id === clickedLine),
 		noun: model.sources[set.source]?.noun,

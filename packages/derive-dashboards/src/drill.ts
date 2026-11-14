@@ -87,7 +87,8 @@ export async function runDrill(
 	body: DrillBody,
 ): Promise<DrillAnswer> {
 	const o = await openDrill({ rt, principal, request, state: body.state });
-	const { model } = rt.options;
+	// The drill's model: the host's, with a drill's own fields (`dd_...`).
+	const { model } = o.x.rt.options;
 	const set = composeDrill({
 		model,
 		query: o.x.query,
@@ -100,10 +101,20 @@ export async function runDrill(
 	const offered = await offeredFields(o.x, o.drill);
 	const summary = await summarize(o, set, line, offered);
 	const view = chosenView(body.state.view, summary, offered);
-	const state: DrillState = { ...body.state, path: o.path, view };
+	const views = body.state.views?.slice(0, Math.max(0, o.path.length - 1));
+	const state: DrillState = {
+		...body.state,
+		path: o.path,
+		view,
+		...(views === undefined ? {} : { views }),
+	};
 	const shown =
 		view.by === "items"
-			? await drillItems(o, set, line, body.page ?? {})
+			? await drillItems(
+					o,
+					{ set, line, column: summary.column, only: view.numerator === true },
+					body.page ?? {},
+				)
 			: view.by === "explanation"
 				? await explanationView(o, set, o.drill)
 				: await groupedView(o, set, view, offered);

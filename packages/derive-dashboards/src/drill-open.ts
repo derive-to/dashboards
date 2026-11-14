@@ -1,6 +1,7 @@
 import {
 	type Drill,
 	type DrillState,
+	drillModel,
 	keptPath,
 	type PinnedExecution,
 	type Principal,
@@ -52,14 +53,28 @@ async function originExecution(
 	};
 }
 
-/** The execution as the answer was drawn: its pinned range and calendar, so the drill does not move. */
-function pinned(x: Execution, at: PinnedExecution): Execution {
+/**
+ * The execution as the answer was drawn: its pinned range and calendar, so the drill does not
+ * move; for a mark of the period before, that period's range. It reads the drill's model: the
+ * source's own fields and a drill's (`drillModel`).
+ */
+function pinned(x: Execution, at: PinnedExecution, previous: boolean): Execution {
 	const time = x.query.time;
+	const range = previous ? at.compare : at.range;
 	const query =
-		time === undefined || at.range === undefined
+		time === undefined || range === undefined
 			? x.query
-			: { ...x.query, time: { ...time, range: at.range } };
-	return { ...x, calendar: at.calendar, query };
+			: {
+					...x.query,
+					time: {
+						dimension: time.dimension,
+						range,
+						...(time.grain === undefined ? {} : { grain: time.grain }),
+						...(previous || time.compare === undefined ? {} : { compare: time.compare }),
+					},
+				};
+	const options = { ...x.rt.options, model: drillModel(x.rt.options.model) };
+	return { ...x, rt: { ...x.rt, options }, calendar: at.calendar, query };
 }
 
 /**
@@ -96,5 +111,6 @@ export async function openDrill(a: Asked): Promise<Opened> {
 		...(a.state.entry === undefined ? {} : { measure: a.state.entry }),
 	};
 	const path = kept.flatMap((i) => a.state.path[i] ?? []);
-	return { x: pinned(origin.x, at), scope, drill, path, selections };
+	const previous = selections.some((s) => s.previous === true);
+	return { x: pinned(origin.x, at, previous), scope, drill, path, selections };
 }
