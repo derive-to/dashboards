@@ -6,9 +6,10 @@ import type { TabId } from "./types";
 /**
  * What a link carries: the tab open, the filters set, and the drill open. Never who is looking
  * or what they may see: a drill's path is sealed by the server, and every check runs again for
- * the person who opens it.
+ * the person who opens it. `drill: undefined` says no drill is open; a view with no `drill` key
+ * leaves the drill to the dashboard.
  */
-export type ViewState = { tab?: TabId; picks: Picks; drill?: DrillState };
+export type ViewState = { tab?: TabId; picks: Picks; drill?: DrillState | undefined };
 
 /** The prefix a view's parameters go under by default, beside the host's own. */
 export const VIEW_PREFIX = "dd.";

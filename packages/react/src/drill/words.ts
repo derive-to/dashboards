@@ -14,7 +14,7 @@ export type DrillMessages = {
 	drillRows: (count: string) => string;
 	/** "396 tasks with Hours (57 without)": a value that counts only rows with its field set. */
 	drillWith: (rows: string, operand: string, without: string | undefined) => string;
-	/** "42% of the chart" for a first step, "39% of Open" deeper. */
+	/** "42% of the total" for a first step, "39% of Open" deeper. */
 	drillShare: (percent: string, of: string | undefined) => string;
 	/** The value now differs from the one the chart was drawn with (same viewer only). */
 	drillMoved: (now: string, then: string) => string;
@@ -112,7 +112,7 @@ export const ENGLISH_DRILL: DrillMessages = {
 	drillRows: (count) => `${count} rows`,
 	drillWith: (rows, operand, without) =>
 		`${rows} with ${operand}${without === undefined ? "" : ` (${without} without)`}`,
-	drillShare: (percent, of) => `${percent} of ${of ?? "the chart"}`,
+	drillShare: (percent, of) => `${percent} of ${of ?? "the total"}`,
 	drillMoved: (now, then) => `${now} now, ${then} when the chart loaded`,
 	drillRefresh: "Refresh",
 	drillYours: (noun) => `Counts include only ${noun} you can see.`,

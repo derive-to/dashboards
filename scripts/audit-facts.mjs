@@ -68,6 +68,8 @@ const KEY_RULES = {
 			"conformance/cases-drill.ts",
 			"../derive-dashboards/test/drill-guard.test.ts",
 			"../derive-dashboards/test/drill-foreign.test.ts",
+			"../derive-dashboards/test/drill-other-link.test.ts",
+			"../derive-dashboards/test/drill-noninterference.test.ts",
 		],
 	"input: untrusted queries are parsed": ["laws/schema.laws.test.ts"],
 	"compose: picks checked against controls, lock kept apart": ["test/compose-tile.test.ts"],

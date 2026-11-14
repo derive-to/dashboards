@@ -42,6 +42,15 @@ const fromBase64url = (text: string) =>
 	);
 
 /** A text's HMAC under the key, as 22 URL-safe characters (128 bits): stable, and not reversible without the key. */
+/**
+ * A keyed digest in hex: what a receipt names its query by. Keyed, so a person who can guess the
+ * query's hidden parts (an Other step's kept names) cannot test a guess against it offline.
+ */
+export async function macHex(key: SealKey, text: string): Promise<string> {
+	const signed = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(text));
+	return Array.from(new Uint8Array(signed), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 export async function mac(key: SealKey, text: string): Promise<string> {
 	const signed = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(text));
 	return base64url(new Uint8Array(signed).slice(0, 16));
@@ -59,13 +68,31 @@ const boundTo = (b: Binding) =>
 		canonical({ purpose: b.purpose, tenant: principalTenant(b.principal), on: b.on }),
 	);
 
+/** Sealed texts are padded to a whole number of blocks: a token's length says little of what is in it. */
+const PAD_BLOCK = 256;
+const PAD_MARK = "\u0000";
+
+function padded(text: string): Uint8Array<ArrayBuffer> {
+	const bytes = new TextEncoder().encode(`${text}${PAD_MARK}`);
+	const size = Math.ceil(bytes.length / PAD_BLOCK) * PAD_BLOCK;
+	const out = new Uint8Array(size).fill(0x20);
+	out.set(bytes);
+	return out;
+}
+
+/** The text a padded one holds: everything before its last pad mark. */
+function unpadded(text: string): string {
+	const at = text.lastIndexOf(PAD_MARK);
+	return at === -1 ? text : text.slice(0, at);
+}
+
 /** A text sealed for one purpose, tenant and subject. */
 export async function seal(key: SealKey, text: string, binding: Binding): Promise<string> {
 	const iv = crypto.getRandomValues(new Uint8Array(12));
 	const sealed = await crypto.subtle.encrypt(
 		{ name: "AES-GCM", iv, additionalData: boundTo(binding) },
 		key,
-		new TextEncoder().encode(text),
+		padded(text),
 	);
 	return `${base64url(iv)}.${base64url(new Uint8Array(sealed))}`;
 }
@@ -83,7 +110,7 @@ export async function unseal(
 			key,
 			fromBase64url(body),
 		);
-		return new TextDecoder().decode(opened);
+		return unpadded(new TextDecoder().decode(opened));
 	} catch {
 		return undefined;
 	}

@@ -404,7 +404,11 @@ the viewer's id, roles and attributes, and the agent, if any), to its execution 
 before it. A link opened by another viewer opens without what its issuer saw: no clicked value,
 and counts of the rows this viewer can see (`summary.foreign`). It cuts back to the deepest step
 this viewer may open and says "Part of this link was left out" (`summary.omitted`), never how
-many rows.
+many rows. An Other step keeps the sender's cut: it is the rows outside the groups the sender's
+tile kept, so an opener who sees part of a kept group learns that it ranked among the sender's
+top. The kept names never reach them: not in a receipt (each carries a fixed list of fields,
+and a query is named by a hash keyed with the server's `secret`), and not in a token's length
+(sealed tokens are padded).
 
 **Breakdown.** A Breakdown shows the top values and Other. It offers `drill.prefer` first, then
 the fields with a known, small set of values: declared `values`, refs, booleans and numbers with

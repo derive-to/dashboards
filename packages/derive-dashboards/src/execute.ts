@@ -23,8 +23,8 @@ import {
 	readQuery,
 } from "@derive-to/dashboards-core/engine";
 import { checkSensitive } from "./authorize";
-import { type Cache, manifest, sha256 } from "./cache";
-import type { cursorKey, macKey } from "./cursor-seal";
+import { type Cache, manifest } from "./cache";
+import { type cursorKey, macHex, type macKey } from "./cursor-seal";
 import { adapterFor } from "./dashboards";
 import { withReader } from "./reading";
 import { logQuery } from "./store/log";
@@ -156,7 +156,8 @@ async function compute(x: Execution, bound: Bound): Promise<Answered> {
 		...(unreadable === true ? { unreadable } : {}),
 		...cuts,
 		receipt: {
-			queryHash: await sha256(
+			queryHash: await macHex(
+				await x.rt.macKey,
 				canonical({ query: x.query, lock: bound.lock, required: bound.required }),
 			),
 			// A custom source's rows come from the host's own code, not the library's SQL.

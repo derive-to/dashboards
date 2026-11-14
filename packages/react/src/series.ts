@@ -69,11 +69,12 @@ function drawSeries(
 	const rows = answer.rows
 		.map((row, index) => ({ row, index }))
 		.filter(({ row }) => !row.some((cell) => isAll(cell)));
-	// A key with no value is a group of its own, named as tables name it ("None").
-	const keyText = (cell: ResultCell, column: ResultColumn | undefined) =>
-		cell === null || cell === ""
-			? (format.messages ?? ENGLISH).empty
-			: formatCell(cell, column, format);
+	// A key with no value is a group of its own, named as tables name it ("No assignee").
+	const keyText = (cell: ResultCell, column: ResultColumn | undefined) => {
+		if (cell !== null && cell !== "") return formatCell(cell, column, format);
+		const words = format.messages ?? ENGLISH;
+		return column === undefined ? words.empty : words.drillNone(column.label);
+	};
 	const xOf = (row: ResultRows[number]) => keyText(row[0] ?? null, answer.columns[0]);
 	if (keyCount < 2) {
 		const series = values.map((column) => ({ key: column.id, label: column.label, column }));

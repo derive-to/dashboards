@@ -61,6 +61,9 @@
 - A distinct list's footer counts its values; every count past 10,000 reads "10,000+". A refresh drops pages read after the old first page; a page read stops when the drill moves on.
 - A click on a bar while another has keyboard focus opens it; "Before" is named for screen readers; Escape clears a search before closing; a table names an empty group as the drill does; editing never opens a drill; tiles show the span they cover; charts are not an empty tab stop.
 - `withView(search, view)` (core) writes the view into an address and keeps the host's own parameters. `linkTemplateIssues` checks an `itemLinks` template as the link filler reads it; a relative template is refused. `validateModel` names a malformed `records` list or `noun`.
+- A receipt names its query by a hash keyed with the server's `secret` (still 64 hex characters), so a hidden part of a query cannot be guessed against it. A link opened by another viewer carries only a fixed list of receipt fields. Sealed tokens are padded to whole blocks.
+- The browser's Back to before a drill closes it: `decodeView` says `drill: undefined` when the address has none. Show more after Refresh reads the new pages. A distinct value links to another source only when the viewer may view that source too.
+- `records.order` entries must be a field and `"asc"` or `"desc"`; an `itemLinks` template with a `javascript:` or `data:` scheme is refused. Empty groups read "No assignee" in charts and to screen readers; a first step's share reads "of the total"; tooltips read "Tasks: 118".
 
 ### Migrating
 

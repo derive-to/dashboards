@@ -16,7 +16,7 @@ export async function mayLink(o: Opened, source: string): Promise<boolean> {
 		mayList(o, source),
 		Promise.resolve(can(principal.viewer, "view", { kind: "source", id: source })),
 	]);
-	return records && own === true;
+	return records && own;
 }
 
 /**
