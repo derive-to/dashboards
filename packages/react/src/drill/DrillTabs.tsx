@@ -10,7 +10,8 @@ export function Tabs({ d }: { d: DrillController }) {
 	const { messages } = useDashboards();
 	const can = d.summary?.can;
 	if (can === undefined) return null;
-	const shown = VIEWS.filter((v) => v !== "explanation" || can.explanation.ok);
+	// Only the views this drill can show: a greyed tab with no words says nothing useful.
+	const shown = VIEWS.filter((v) => can[v].ok || d.view?.by === v);
 	const open = (v: (typeof VIEWS)[number]) => {
 		// Breakdown opens on the first field it offers, as a fresh step would.
 		const first = d.summary?.offered[0]?.id;

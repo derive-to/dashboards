@@ -145,7 +145,12 @@ export const acmeModel = defineModel({
 				},
 			},
 			dimensions: {
-				plan: { kind: "string", column: "plan", collation: "binary" },
+				plan: {
+					kind: "string",
+					column: "plan",
+					collation: "binary",
+					values: ["starter", "team", "business"],
+				},
 				issuedOn: { kind: "time", column: "issued_on", storage: "date" },
 			},
 		},
