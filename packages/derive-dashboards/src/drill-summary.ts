@@ -50,7 +50,6 @@ const off = (code: DrillReason): DrillCan => ({
 	reason: DRILL_REASONS[code],
 });
 
-
 /** Whether Items can list: the line lists rows, the data layer serves them, and the viewer may see them. */
 async function itemsCan(o: Opened, line: LineSemantics): Promise<DrillCan> {
 	if (!line.items.ok) return line.items;
@@ -162,6 +161,7 @@ function readOptional(
 		column: resultColumns(model, o.x.query).find((c) => c.id === at.entry),
 		noun: model.sources[at.set.source]?.noun,
 		range: previous ? o.pinned.compare : o.pinned.range,
+		counted: flag(at.line.counted === true),
 		previous: flag(previous),
 		foreign: flag(o.foreign),
 		omitted: flag(o.omitted),

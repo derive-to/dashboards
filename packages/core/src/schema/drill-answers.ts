@@ -39,6 +39,7 @@ const summary = z.looseObject({
 	clicked: cell.exactOptional(),
 	itemCount: cell.exactOptional(),
 	semantics: z.enum(["rows", "non-null", "distinct", "ratio", "expression"]),
+	counted: z.literal(true).exactOptional(),
 	share: z.looseObject({ value: z.number(), of: z.enum(["parent", "tile"]) }).exactOptional(),
 	rows: cell.exactOptional(),
 	operand: z.string().exactOptional(),

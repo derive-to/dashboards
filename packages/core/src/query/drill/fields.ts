@@ -86,8 +86,9 @@ function fixedByWhere(where: WireFilter | undefined): string[] {
 }
 
 /**
- * The fields Breakdown offers at a step: every drill field but those the tile groups by, the
- * path fixes, or the line's measure fixes. Under Other, the field Other was cut on comes first:
+ * The fields Breakdown offers at a step: every drill field but those the path fixes or the line's
+ * measure fixes. A field the tile groups by is offered where the path does not fix it (its total,
+ * a number tile's root), so a total breaks down by the tile's own groups. Under Other, the field Other was cut on comes first:
  * breaking it down again shows the long tail.
  */
 export function offeredMembers(
@@ -96,11 +97,7 @@ export function offeredMembers(
 	path: { fixed: readonly string[]; other: readonly string[]; where?: WireFilter | undefined },
 	readable: Readable,
 ): string[] {
-	const taken = new Set([
-		...(query.dimensions ?? []).map((d) => d.member),
-		...path.fixed,
-		...fixedByWhere(path.where),
-	]);
+	const taken = new Set([...path.fixed, ...fixedByWhere(path.where)]);
 	const all = drillMembers(model, query.source, readable);
 	const tail = path.other.filter((m) => all.includes(m) || taken.has(m));
 	return [...new Set([...tail, ...all.filter((id) => !taken.has(id))])];

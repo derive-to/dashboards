@@ -68,6 +68,8 @@ export type DrillSummary = {
 	/** The field those rows have set, by its label ("Hours"). */
 	operand?: string;
 	semantics: DrillSemantics;
+	/** The line counts rows (a count, not a sum that may equal one): its value is its rows. */
+	counted?: true;
 	/** `parent`: of the step before; `tile`: of the whole chart. */
 	share?: { value: number; of: "parent" | "tile" };
 	can: DrillAbilities;

@@ -9,10 +9,16 @@ type Format = ReturnType<typeof useDashboards>;
 const countOf = (cell: DrillSummary["value"] | undefined) =>
 	typeof cell === "object" && cell !== null ? Number(cell.v) : Number(cell);
 
+const MANY = 10_000;
+
 /** A number of rows in words: "36 orders" with the source's noun, else "36 rows". */
 function rowsText(count: DrillSummary["itemCount"], summary: DrillSummary, format: Format) {
 	if (count === undefined) return count;
-	const text = formatCell(count, { type: "int" }, format);
+	// Past 10,000 a count reads as "10,000+": the exact figure past that point tells nothing more.
+	const many = countOf(count) > MANY;
+	const text = many
+		? `${formatCell(MANY, { type: "int" }, format)}+`
+		: formatCell(count, { type: "int" }, format);
 	const noun = summary.noun;
 	if (noun === undefined) return format.messages.drillRows(text);
 	return `${text} ${countOf(count) === 1 ? noun.one : noun.other}`;
@@ -20,9 +26,8 @@ function rowsText(count: DrillSummary["itemCount"], summary: DrillSummary, forma
 
 /** Whether the line is the row count itself (a count of its rows), so the header says it once. */
 const sameCount = (summary: DrillSummary) =>
-	summary.semantics === "rows" &&
+	summary.counted === true &&
 	summary.itemCount !== undefined &&
-	summary.column?.type === "int" &&
 	JSON.stringify(summary.itemCount) === JSON.stringify(summary.value);
 
 /** The source's noun alone, for a count that is its rows: "orders". */

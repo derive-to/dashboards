@@ -6,6 +6,7 @@ import {
 	keptPath,
 	lineSemantics,
 	MAX_KEPT_GROUPS,
+	offeredMembers,
 	rowSelection,
 } from "../src/engine/index";
 import {
@@ -44,6 +45,22 @@ describe("which fields a drill offers", () => {
 		expect(
 			bucketFields({ kind: "number", column: "hours", buckets: [2, 8], drill: false }),
 		).toEqual([]);
+	});
+
+	it("offers the tile's own field at its total, and not once the path fixes it", () => {
+		const query = {
+			kind: "aggregate" as const,
+			source: "task",
+			measures: [{ id: "m1" as const, measure: "task.count" }],
+			dimensions: [{ id: "d1" as const, member: "task.status" }],
+		};
+		const readable = () => true;
+		expect(offeredMembers(model, query, { fixed: [], other: [] }, readable)).toContain(
+			"task.status",
+		);
+		expect(
+			offeredMembers(model, query, { fixed: ["task.status"], other: [] }, readable),
+		).not.toContain("task.status");
 	});
 
 	it("marks a ratio's numerator rows even when the numerator has no condition of its own", () => {
