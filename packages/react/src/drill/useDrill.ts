@@ -200,7 +200,12 @@ export function useDrill({ state, onStateChange }: DrillOptions) {
 		/** A new view of the same step is loading: the last one stays, its controls with it. */
 		updating,
 		error: asked.error instanceof Error ? asked.error : undefined,
-		retry: () => void asked.mutate(),
+		// Refresh reads everything again: the known summary of this step is dropped first, so new
+		// rows never sit beside the count they were read before.
+		retry: () => {
+			if (state !== undefined) known.current.delete(`${cacheScope}|${pathKey(state)}`);
+			void asked.mutate();
+		},
 		...movesOf(state, onStateChange),
 	};
 }
