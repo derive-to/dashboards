@@ -84,7 +84,8 @@ describe("the schema between releases", () => {
 	});
 
 	it("is checked against the release this package is", () => {
-		const version = versionOf(read("../package.json"));
+		// The published package's version: core is private and is never versioned itself.
+		const version = versionOf(read("../../derive-dashboards/package.json"));
 		expect(
 			baseline.release,
 			"Each release is the next one's baseline: release with pnpm version-packages, which runs pnpm schema:baseline.",

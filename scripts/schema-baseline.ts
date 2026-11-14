@@ -7,7 +7,8 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { TABLES } from "../packages/core/src/store/schema.ts";
 
-const core = new URL("../packages/core/package.json", import.meta.url);
+// The release is the published package's version: core itself is private and never versioned.
+const core = new URL("../packages/derive-dashboards/package.json", import.meta.url);
 const parsed: unknown = JSON.parse(readFileSync(core, "utf8"));
 const version =
 	typeof parsed === "object" && parsed !== null ? String(Reflect.get(parsed, "version")) : "";

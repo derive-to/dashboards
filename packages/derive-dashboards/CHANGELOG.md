@@ -1,0 +1,20 @@
+# derive-dashboards
+
+## 0.1.0
+
+The first release: open-source embedded dashboards for your product, in one package.
+
+- **Server** (`derive-dashboards`): `deriveDashboards(options)`, a fetch handler for every
+  endpoint, with a Postgres source and store for any driver (`nodePostgres(pool)` for
+  node-postgres), the result cache and `createTables`.
+- **Model and engine** (`derive-dashboards/core`): `defineModel` with typed member ids;
+  tenancy and row rules, opt-in and checked twice before any SQL runs; the Postgres engine,
+  your own SQL per source, or your own data layer (`customSource`) with a conformance kit.
+- **React** (`derive-dashboards/react`, `/recharts`): a dashboard with filters, the widget
+  builder, editing in a personal draft with undo, review before publish, version history,
+  share links, and agents that edit and publish as themselves.
+- **CLI** (`npx derive-dashboards`): `init` proposes a model from your tables, `check` proves
+  it against the database, `generate` writes the library's tables for your schema tool.
+
+`react` and `recharts` are optional peer dependencies, needed only for those parts. Start with
+the [quick start](https://github.com/derive-to/dashboards/blob/main/docs/quick-start.md).
