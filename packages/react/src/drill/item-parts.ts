@@ -28,17 +28,20 @@ export type ItemParts = { title: string; meta: string[]; badge?: { text: string;
 export function itemParts(
 	view: DrillItemsView,
 	item: DrillItem,
-	n: number,
+	row: { n: number; noun?: string | undefined },
 	format: CellFormat & { messages: Messages },
 ): ItemParts {
 	const text = (c: RecordColumn) => valueText(item.values[c.member] ?? null, c, format);
 	const titled = view.columns.find((c) => c.member === view.title);
 	const title =
-		(titled === undefined ? undefined : text(titled)) ?? format.messages.drillUntitled(n);
+		(titled === undefined ? undefined : text(titled)) ??
+		format.messages.drillUntitled(row.n, row.noun);
 	const badgeColumn = view.columns.find((c) => c.member === view.badge?.member);
 	const badgeValue = badgeColumn === undefined ? undefined : item.values[badgeColumn.member];
+	// The line's own value (a sum's, an average's) always shows, before the other fields.
 	const meta = view.columns
 		.filter((c) => c !== titled && c !== badgeColumn)
+		.toSorted((a, b) => Number(b.member === view.value) - Number(a.member === view.value))
 		.flatMap((c) => text(c) ?? [])
 		.slice(0, 3);
 	if (typeof badgeValue !== "string" || badgeValue === "") return { title, meta };

@@ -14,9 +14,15 @@ const TITLE_NAMES = new Set(["name", "title", "subject", "summary", "label"]);
 /** Field names that read as ids or addresses, never a title. */
 const NOT_TITLE = /(?:^id$|Id$|_id$|email|key$)/iu;
 
-const isText = (def: DimensionDef) => def.kind === "string" || def.kind === "ref";
+/** A free text field: not one with declared values, which reads as a category (a badge). */
+const isText = (def: DimensionDef) =>
+	def.kind === "ref" || (def.kind === "string" && !Array.isArray(def.values));
 
-/** The field that names an item: `records.title`, else a name-like text field, else the first text field the path does not fix. */
+/**
+ * The field that names an item: `records.title`, else a name-like text field, else the first
+ * free text field the path does not fix; none when there is no such field (a list then numbers
+ * its rows by the source's noun).
+ */
 function titleOf(model: Model, source: string, shown: readonly string[]): string | undefined {
 	const def = model.sources[source];
 	if (def?.records?.title !== undefined) return def.records.title;

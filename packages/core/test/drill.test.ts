@@ -70,7 +70,6 @@ describe("which fields a drill offers", () => {
 			"task.assignee.name",
 			"task.priority",
 			"task.status",
-			"task.hours",
 			"task.assigneeId",
 		]);
 	});

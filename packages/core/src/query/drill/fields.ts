@@ -7,7 +7,11 @@ export type Readable = (member: string, def: DimensionDef) => boolean;
 
 /** A field Breakdown may offer: not time (that is Over time), not hidden, not marked `drill: false`. */
 const offerable = (def: DimensionDef) =>
-	def.kind !== "time" && def.hidden !== true && def.drill !== false;
+	def.kind !== "time" &&
+	def.kind !== "number" &&
+	!(def.kind === "expr" && def.type === "number") &&
+	def.hidden !== true &&
+	def.drill !== false;
 
 /** A source's own dimensions and those of its one-row joins, as member ids, in the model's order. */
 function listed(model: Model, source: string, def: SourceDef): string[] {

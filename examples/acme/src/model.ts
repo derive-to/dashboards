@@ -47,6 +47,9 @@ export const acmeModel = defineModel({
 			in: "main",
 			key: ["id"],
 			time: "createdAt",
+			noun: { one: "task", other: "tasks" },
+			// Breakdown offers who has a task, then its priority, before the rest.
+			drill: { prefer: ["assignee", "priority", "project"] },
 			records: {
 				order: [["createdAt", "desc"]],
 				columns: ["status", "priority", "createdAt", "closedAt"],
@@ -88,8 +91,21 @@ export const acmeModel = defineModel({
 				},
 			},
 			dimensions: {
-				status: { kind: "string", column: "status", collation: "binary" },
-				priority: { kind: "string", column: "priority", collation: "binary" },
+				status: {
+					kind: "string",
+					column: "status",
+					collation: "binary",
+					values: ["todo", "doing", "review", "done"],
+					tones: { done: "positive", review: "warning" },
+				},
+				priority: {
+					kind: "string",
+					column: "priority",
+					collation: "binary",
+					values: ["low", "medium", "high", "urgent"],
+					tones: { urgent: "negative", high: "warning" },
+				},
+				hoursLogged: { kind: "number", column: "hours", label: "Hours" },
 				createdAt: { kind: "time", column: "created_at", storage: "timestamptz" },
 				closedAt: { kind: "time", column: "closed_at", storage: "timestamptz" },
 			},

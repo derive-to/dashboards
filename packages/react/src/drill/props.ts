@@ -48,7 +48,12 @@ function markLabel(
 	row: readonly ResultCell[],
 	format: CellFormat & { messages: Messages },
 ) {
-	const text = answer.columns.map((c, i) => formatCell(row[i] ?? null, c, format)).join(", ");
+	const text = answer.columns
+		.map((c, i) => {
+			const cell = row[i] ?? null;
+			return cell === null && !isLine(c) ? format.messages.empty : formatCell(cell, c, format);
+		})
+		.join(", ");
 	return format.messages.drillMark(text);
 }
 

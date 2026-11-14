@@ -73,10 +73,14 @@ function readAddress(): { open: string; view: ViewState; dropped: string[] } {
 	return { open: params.get("d") ?? HOME, ...decodeView(params) };
 }
 
-/** Writes the open dashboard and its view into the address, so Share and reload keep them. */
-function writeAddress(open: string, view: ViewState) {
+/**
+ * Writes the open dashboard and its view into the address, so Share and reload keep them. A
+ * drill step is a new entry (`push`), so the browser's Back walks up the drill.
+ */
+function writeAddress(open: string, view: ViewState, history: "push" | "replace" = "replace") {
 	const params = new URLSearchParams([["d", open], ...encodeView(view)]);
-	globalThis.history.replaceState(null, "", `?${params.toString()}`);
+	if (history === "push") globalThis.history.pushState(null, "", `?${params.toString()}`);
+	else globalThis.history.replaceState(null, "", `?${params.toString()}`);
 }
 
 /**
@@ -90,6 +94,16 @@ function Workspace() {
 	const [start] = useState(readAddress);
 	const [open, setOpen] = useState(start.open);
 	const [view, setView] = useState<ViewState>(start.view);
+	// Back and Forward show the view the address holds.
+	useEffect(() => {
+		const onPop = () => {
+			setView(readAddress().view);
+		};
+		globalThis.addEventListener("popstate", onPop);
+		return () => {
+			globalThis.removeEventListener("popstate", onPop);
+		};
+	}, []);
 	const go = (id: string) => {
 		setOpen(id);
 		setView({ picks: {} });
@@ -107,9 +121,9 @@ function Workspace() {
 				id={open}
 				view={view}
 				{...(open === start.open ? { linkDropped: start.dropped } : {})}
-				onViewChange={(next) => {
+				onViewChange={(next, { history }) => {
 					setView(next);
-					writeAddress(open, next);
+					writeAddress(open, next, history);
 				}}
 				onRemoved={() => {
 					go(HOME);

@@ -121,13 +121,18 @@ function helpersOf(options: ItemOptions, item: DrillItem, base: ItemHelpers): It
 }
 
 /** The items as a list: the default row, or the host's own (`renderItem`). */
-function List(props: { view: DrillItemsView; items: readonly DrillItem[]; options: ItemOptions }) {
+function List(props: {
+	view: DrillItemsView;
+	items: readonly DrillItem[];
+	options: ItemOptions;
+	noun?: string | undefined;
+}) {
 	const format = useDashboards();
 	const { view, options } = props;
 	return (
 		<ul className="dd-items">
 			{props.items.map((item, i) => {
-				const parts = itemParts(view, item, i + 1, format);
+				const parts = itemParts(view, item, { n: i + 1, noun: props.noun }, format);
 				const render = options.renderItem;
 				return (
 					<li key={item.id}>
@@ -148,6 +153,8 @@ export function Items(props: {
 	view: DrillItemsView;
 	items: readonly DrillItem[];
 	options: ItemOptions;
+	/** What one item is called, to number them when they have no title field. */
+	noun?: string | undefined;
 }) {
 	const format = useDashboards();
 	const { view } = props;

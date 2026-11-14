@@ -106,7 +106,10 @@ function Body({ d, options }: { d: DrillController; options: ItemOptions }) {
 	const format = useDashboards();
 	const shown = d.shown;
 	if (shown === undefined) return null;
-	if (shown.by === "items") return <Items view={shown} items={d.items.items} options={options} />;
+	if (shown.by === "items")
+		return (
+			<Items view={shown} items={d.items.items} options={options} noun={d.summary?.noun?.one} />
+		);
 	if (shown.by === "explanation")
 		return (
 			<section>

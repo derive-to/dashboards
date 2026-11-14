@@ -28,8 +28,8 @@ export type DrillMessages = {
 	drillRetry: string;
 	/** A screen-reader name for a mark that opens: "Open, 36. Open the rows behind it." */
 	drillMark: (label: string) => string;
-	/** A row in a list with no title field: "Row 3". */
-	drillUntitled: (n: number) => string;
+	/** A row in a list with no title field: "Order 3" by the source's noun, else "Row 3". */
+	drillUntitled: (n: number, noun?: string) => string;
 	/** The share of each operand of a formula. */
 	drillOperands: string;
 	/** A row, or rows, when the source names none: "rows". */
@@ -60,7 +60,8 @@ export const ENGLISH_DRILL: DrillMessages = {
 	drillFailed: "This could not be loaded.",
 	drillRetry: "Try again",
 	drillMark: (label) => `${label}. Open what is behind it.`,
-	drillUntitled: (n) => `Row ${String(n)}`,
+	drillUntitled: (n, noun) =>
+		`${noun === undefined ? "Row" : noun.charAt(0).toUpperCase() + noun.slice(1)} ${String(n)}`,
 	drillOperands: "Made of",
 	drillNoun: (n) => (n === 1 ? "row" : "rows"),
 };

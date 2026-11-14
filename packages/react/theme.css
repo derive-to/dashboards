@@ -1313,8 +1313,10 @@ details.dd-builder-section > button {
  * Drill-in: the rows behind a mark, in the side panel review and history use, wider for its
  * lists. A mark that opens shows a pointer and a focus ring; on a phone the panel is the page.
  */
-.dd-dashboard[data-drill="true"] {
-	grid-template-columns: minmax(0, 1fr) var(--dd-drill-panel, 400px);
+@media (min-width: 901px) {
+	.dd-dashboard[data-drill="true"] {
+		grid-template-columns: minmax(0, 1fr) var(--dd-drill-panel, 400px);
+	}
 }
 [data-drill]:is(tr, div, rect, path, g) {
 	cursor: pointer;
@@ -1420,6 +1422,7 @@ tr[data-drill]:focus-visible {
 }
 .dd-drill-bar-row {
 	display: grid;
+	box-sizing: border-box;
 	grid-template-columns: minmax(0, 9em) minmax(0, 1fr) auto;
 	align-items: center;
 	gap: 8px;
@@ -1460,6 +1463,7 @@ button.dd-drill-bar-row:focus-visible {
 }
 .dd-item {
 	display: flex;
+	box-sizing: border-box;
 	align-items: center;
 	gap: 8px;
 	inline-size: 100%;

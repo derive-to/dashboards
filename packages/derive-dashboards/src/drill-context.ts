@@ -66,12 +66,11 @@ export async function offeredFields(x: Execution, drill: Drill): Promise<DrillFi
 	const taken = drill.steps.flatMap((s) => stepMembers(s));
 	const ids = offeredMembers(model, x.query, taken, readableFor(x));
 	const allowed = await Promise.all(ids.map((id) => mayRead(x, id)));
-	return ids
-		.filter((_id, i) => allowed[i] === true)
-		.map((id) => {
-			const [column] = resultColumns(model, { ...x.query, dimensions: [{ id: "d1", member: id }] });
-			return { id, label: column?.label ?? id };
-		});
+	const kept = ids.filter((_id, i) => allowed[i] === true);
+	// Labelled together, so two fields through one join read apart ("Assignee name", "Assignee team").
+	const dimensions = kept.map((member, i) => ({ id: `d${i + 1}` as const, member }));
+	const columns = resultColumns(model, { ...x.query, dimensions });
+	return kept.map((id, i) => ({ id, label: columns[i]?.label ?? id }));
 }
 
 /** Whether a drill's line adds up across groups, so its share of the step before means something. */
