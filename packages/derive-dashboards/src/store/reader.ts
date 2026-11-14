@@ -124,14 +124,37 @@ export async function storedHead(
 ): Promise<DashboardHead | null> {
 	if (row === null || !sameTenant(row["tenant"], tenant)) return null;
 	if (row["current_version"] === null) return null;
-	const version = await adapter.findOne({
-		table: "dd_dashboard_version",
-		where: [
-			{ field: "dashboard_id", value: String(row["id"]) },
-			{ field: "n", value: Number(row["current_version"]) },
-		],
-	});
-	return headOf(row, version?.["spec"]);
+	return headOf(row, await versionSpec(adapter, String(row["id"]), Number(row["current_version"])));
+}
+
+/**
+ * Published versions never change, so each store keeps the documents it read, by dashboard and
+ * version, for the requests after (a tile, a filter's values): at most 500, the oldest first out.
+ * The row read beside it still decides the tenant and which version is current.
+ */
+const specs = new WeakMap<DashAdapter, Map<string, Promise<unknown>>>();
+const MOST_SPECS = 500;
+
+function versionSpec(adapter: DashAdapter, dashboardId: string, n: number): Promise<unknown> {
+	const kept = specs.get(adapter) ?? new Map<string, Promise<unknown>>();
+	specs.set(adapter, kept);
+	const key = `${dashboardId}\u0000${String(n)}`;
+	const found = kept.get(key);
+	if (found !== undefined) return found;
+	const read = adapter
+		.findOne({
+			table: "dd_dashboard_version",
+			where: [
+				{ field: "dashboard_id", value: dashboardId },
+				{ field: "n", value: n },
+			],
+		})
+		.then((version) => version?.["spec"]);
+	// A failed read is not kept: the next request reads again.
+	read.catch(() => kept.delete(key));
+	kept.set(key, read);
+	if (kept.size > MOST_SPECS) kept.delete(kept.keys().next().value ?? key);
+	return read;
 }
 
 export function createReader(adapter: DashAdapter): DashboardReader {

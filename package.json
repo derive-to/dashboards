@@ -27,7 +27,8 @@
 		"smoke:workers": "esbuild packages/derive-dashboards/dist/core/index.mjs packages/derive-dashboards/dist/core/oracle/index.mjs packages/derive-dashboards/dist/core/schema/index.mjs packages/derive-dashboards/dist/core/engine/index.mjs --bundle --platform=neutral --conditions=workerd,worker,browser --format=esm --outdir=.cache/workers --log-level=warning",
 		"release": "changeset",
 		"version-packages": "changeset version && pnpm schema:baseline",
-		"schema:baseline": "node scripts/schema-baseline.ts && biome format --write packages/core/test/fixtures/schema-baseline.json"
+		"schema:baseline": "node scripts/schema-baseline.ts && biome format --write packages/core/test/fixtures/schema-baseline.json",
+		"smoke:pack": "node scripts/smoke-pack.mjs"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.5.15",

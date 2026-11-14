@@ -87,7 +87,9 @@ async function everything(dash: Dashboards, person: string) {
 		dashboardId,
 		controlId: "status",
 	});
-	return { tiles, rows, values };
+	// The cursor is sealed with a fresh nonce each time, so it is compared by being there, not by text.
+	const { next, ...page } = rows as { next?: unknown };
+	return { tiles, rows: { ...page, more: next !== undefined }, values };
 }
 
 describe("no row crosses a tenant or a policy", () => {

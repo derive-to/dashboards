@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useId, useRef, useState } from "react";
 import { useDashboards } from "./context";
 import type { DraftEditor } from "./draft";
 import { isShifted } from "./marks";
@@ -84,14 +84,22 @@ function DiscardAsk(props: {
 	const { messages } = useDashboards();
 	const { edit, isNew, onKeep } = props;
 	useEscape(onKeep);
+	const question = useId();
 	return (
 		<span className="dd-row">
-			<span>
+			{/* The question is read with the button that has focus, not left unspoken. */}
+			<span id={question}>
 				{isNew
 					? messages.deleteNewAsk
 					: messages.discardAsk(edit.draft?.changes.filter((c) => !isShifted(c)).length ?? 0)}
 			</span>
-			<button ref={props.keep} type="button" className="dd-button dd-quiet" onClick={props.onKeep}>
+			<button
+				ref={props.keep}
+				type="button"
+				className="dd-button dd-quiet"
+				aria-describedby={question}
+				onClick={props.onKeep}
+			>
 				{messages.keepEditing}
 			</button>
 			<button

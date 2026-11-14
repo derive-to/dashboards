@@ -68,7 +68,9 @@ function dimensionType(dim: DimensionDef, column: Column, path: Path): Issue[] {
 			issue(
 				"COLUMN_TYPE_MISMATCH",
 				path,
-				`"${column.name}" is ${column.type}; time storage ${JSON.stringify(dim.storage)} reads ${timeTypes(dim.storage).join(" or ")}.`,
+				timeTypes(dim.storage).length === 0
+					? `${JSON.stringify(dim.storage)} is not a time storage.`
+					: `"${column.name}" is ${column.type}; time storage ${JSON.stringify(dim.storage)} reads ${timeTypes(dim.storage).join(" or ")}.`,
 			),
 		];
 	if (dim.kind === "number" && NUMBER_TYPES[column.type] !== true)

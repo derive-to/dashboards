@@ -14,6 +14,20 @@ const PARTS = ["core", "react", "recharts", "cli"];
 const INTERNAL = /(["'])@derive-to\/dashboards-(core|react|recharts|cli)((?:\/[a-z]+)?)\1/gu;
 
 /**
+ * A package manifest's exports, by subpath.
+ * @param {unknown} manifest
+ * @returns {Record<string, unknown>}
+ */
+function exportsOf(manifest) {
+	if (typeof manifest !== "object" || manifest === null || !("exports" in manifest))
+		throw new Error("The package manifest has no exports.");
+	const { exports } = manifest;
+	if (typeof exports !== "object" || exports === null)
+		throw new Error("The package manifest's exports are not an object.");
+	return Object.fromEntries(Object.entries(exports));
+}
+
+/**
  * Every built module and declaration under a folder.
  * @param {string} dir
  */
@@ -45,6 +59,8 @@ await Promise.all(
 	}),
 );
 await cp(join(root, "packages/react/theme.css"), join(target, "react/theme.css"));
+// A side-effect import of the stylesheet type-checks under TypeScript's stricter settings.
+await writeFile(join(target, "react/theme.css.d.ts"), "export {};\n");
 // The npm page shows the package's README: the repository's, with its links made absolute.
 const readme = await readFile(join(root, "README.md"), "utf8");
 await writeFile(
@@ -56,4 +72,11 @@ await writeFile(
 );
 const left = (await Promise.all((await builtFiles(target)).map((f) => rewrite(f)))).flat();
 if (left.length > 0) throw new Error(`Internal package names left in:\n${left.join("\n")}`);
+// Every part is a published subpath: a part added here without its export fails the build.
+const exported = exportsOf(
+	JSON.parse(await readFile(join(root, "packages/derive-dashboards/package.json"), "utf8")),
+);
+const unexported = PARTS.filter((part) => exported[`./${part}`] === undefined);
+if (unexported.length > 0)
+	throw new Error(`Parts with no export in package.json: ${unexported.join(", ")}`);
 console.log(`Assembled derive-dashboards with ${PARTS.join(", ")}.`);

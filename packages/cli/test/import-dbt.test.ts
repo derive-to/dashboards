@@ -1,4 +1,4 @@
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Model } from "@derive-to/dashboards-core";
@@ -187,5 +187,19 @@ describe("init --from dbt", () => {
 		const other = output();
 		expect(await run(["init", "--from", "looker", fixture("dbt")], other.io, {})).toBe(2);
 		expect(other.err).toEqual(['--from is dbt or cube, not "looker".']);
+	});
+
+	it("reads a manifest that leaves out every filter, and names the path of what it cannot read", async () => {
+		const dir = await mkdtemp(join(tmpdir(), "dd-dbt-nofilter-"));
+		const full = JSON.parse(
+			await readFile(fixture("dbt/target/semantic_manifest.json"), "utf8"),
+		) as { metrics: Record<string, unknown>[] };
+		const bare = { ...full, metrics: full.metrics.map(({ filter: _f, ...m }) => m) };
+		const path = join(dir, "semantic_manifest.json");
+		await writeFile(path, JSON.stringify(bare));
+		expect((await readImport("dbt", path, "")).sources.length).toBeGreaterThan(0);
+		const broken = join(dir, "broken.json");
+		await writeFile(broken, JSON.stringify({ ...full, metrics: [{ name: 1 }] }));
+		await expect(readImport("dbt", broken, "")).rejects.toThrow(/metrics\.0\.name/u);
 	});
 });

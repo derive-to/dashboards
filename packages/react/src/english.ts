@@ -18,6 +18,8 @@ export const ENGLISH: Messages = {
 	rows: "Rows",
 	close: "Close",
 	showMore: "Show more",
+	rowsShowing: (n, more) =>
+		`Showing ${String(n)} ${n === 1 ? "row" : "rows"}${more ? ", more to load" : ""}`,
 	reset: "Reset",
 	rowsBehind: (title) => `Rows behind ${title}`,
 	notFilteredBy: (controls) => `Not filtered by ${controls.join(", ")}`,
@@ -116,6 +118,7 @@ export const ENGLISH: Messages = {
 	deleteNewConfirm: "Delete dashboard",
 	keepEditing: "Keep editing",
 	unreachable: "Can't reach the server. Your draft is safe as last saved; try again.",
+	removedTile: (title) => `Removed “${title}”. Undo brings it back.`,
 	tileUnreachable: "Couldn't load this tile. Check the connection and reload.",
 	changesDiscarded: "Changes discarded",
 	draftChanged: "Your draft changed in another tab. It has been reloaded; make that change again.",

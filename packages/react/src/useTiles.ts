@@ -4,6 +4,7 @@ import {
 	type Picks,
 	type Tab,
 	type TileResult,
+	type TilesRequest,
 } from "@derive-to/dashboards-core";
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useDashboards } from "./context";
@@ -37,6 +38,25 @@ function refresh(a: {
 	if (missing.length > 0) a.flights.add(a.start(missing));
 }
 
+/** Asks for the wanted tiles that have no answer, as the latest keys and body say. */
+function refreshNow(a: {
+	keys: ReadonlyMap<string, string>;
+	body: Omit<TilesRequest, "tiles">;
+	client: ReturnType<typeof useDashboards>["client"];
+	store: ReturnType<typeof createTileStore>;
+	flights: Set<Flight>;
+}) {
+	const onEnd = (flight: Flight) => {
+		a.flights.delete(flight);
+	};
+	refresh({
+		keys: a.keys,
+		flights: a.flights,
+		store: a.store,
+		start: (wanted) => launch({ client: a.client, body: a.body, wanted, store: a.store, onEnd }),
+	});
+}
+
 /** Each widget's answer to show, and which are still on their way. */
 function collect(keys: ReadonlyMap<string, string>, store: ReturnType<typeof createTileStore>) {
 	const results = new Map<string, TileResult>();
@@ -47,6 +67,31 @@ function collect(keys: ReadonlyMap<string, string>, store: ReturnType<typeof cre
 		if (!store.answered(key)) pending.add(widgetId);
 	}
 	return { results, pending };
+}
+
+/**
+ * Tiles whose request never reached the server ask again when the browser is back online, when
+ * the window is focused, and every 15 seconds while any is still failing: a dropped connection
+ * heals without a reload.
+ */
+function useRetry(store: ReturnType<typeof createTileStore>, again: () => void) {
+	const latest = useRef(again);
+	latest.current = again;
+	useEffect(() => {
+		const retry = () => {
+			if (!store.hasFailed()) return;
+			store.retry();
+			latest.current();
+		};
+		globalThis.addEventListener("online", retry);
+		globalThis.addEventListener("focus", retry);
+		const timer = setInterval(retry, 15_000);
+		return () => {
+			globalThis.removeEventListener("online", retry);
+			globalThis.removeEventListener("focus", retry);
+			clearInterval(timer);
+		};
+	}, [store]);
 }
 
 /** Once per set of wanted answers: a version conflict means the document shown is behind. */
@@ -98,15 +143,12 @@ export function useTiles(a: {
 	const latest = useRef({ keys, body: { dashboardId, picks, ...a.source } });
 	latest.current = { keys, body: { dashboardId, picks, ...a.source } };
 	const signature = [...keys.values()].toSorted().join("\u0000");
+	const again = () => {
+		refreshNow({ ...latest.current, client, store, flights: flights.current });
+	};
 	// biome-ignore lint/correctness/useExhaustiveDependencies: runs when the set of wanted answers changes, and reads the rest as it is then.
 	useEffect(() => {
-		const { keys: now, body } = latest.current;
-		const onEnd = (flight: Flight) => {
-			flights.current.delete(flight);
-		};
-		const start = (wanted: readonly (readonly [string, string])[]) =>
-			launch({ client, body, wanted, store, onEnd });
-		refresh({ keys: now, flights: flights.current, store, start });
+		again();
 	}, [signature, client, store]);
 	useEffect(() => {
 		const current = flights.current;
@@ -116,6 +158,7 @@ export function useTiles(a: {
 			store.stop();
 		};
 	}, [store]);
+	useRetry(store, again);
 	const { results, pending } = collect(keys, store);
 	useStaleCheck(results, signature, a.onStale);
 	return { results, pending };

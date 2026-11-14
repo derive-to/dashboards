@@ -9,7 +9,7 @@ export type Moved = { from: number; to: number };
 
 /** The preview of what publishing would do, loaded on request, with its failure kept to show. */
 function usePreview(dashboardId: string) {
-	const { client } = useDashboards();
+	const { client, messages } = useDashboards();
 	const [preview, setPreview] = useState<Preview>();
 	const [loading, setLoading] = useState(false);
 	const [failed, setFailed] = useState<string>();
@@ -21,7 +21,14 @@ function usePreview(dashboardId: string) {
 			setPreview(next);
 			return next;
 		} catch (failure) {
-			setFailed(failure instanceof Error ? failure.message : String(failure));
+			// fetch itself failed (offline): plain words, never the browser's own.
+			setFailed(
+				failure instanceof TypeError
+					? messages.unreachable
+					: failure instanceof Error
+						? failure.message
+						: String(failure),
+			);
 			return null;
 		} finally {
 			setLoading(false);

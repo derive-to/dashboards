@@ -1,6 +1,7 @@
 import type { RecordsResponse, Widget } from "@derive-to/dashboards-core";
 import { useEffect, useRef } from "react";
 import useSWRInfinite from "swr/infinite";
+import { DashboardsError } from "./client";
 import { useDashboards } from "./context";
 import { formatCell } from "./format";
 import { useDashboardScope } from "./scope";
@@ -66,6 +67,52 @@ function RowsTable({ page, rows }: { page: RecordsResponse; rows: RecordsRespons
 }
 
 /**
+ * A cursor that no longer opens (the server restarted, or another instance served it): start
+ * again from the first page rather than show an error. True while that is happening.
+ */
+function useRestartWhenExpired(pages: ReturnType<typeof usePages>): boolean {
+	const expired = pages.error instanceof DashboardsError && pages.error.code === "CURSOR_INVALID";
+	useEffect(() => {
+		if (expired) void pages.setSize(1).then(() => pages.mutate());
+	}, [expired, pages]);
+	return expired;
+}
+
+/** The pages so far: the first (for the columns), every row, whether more are on their way. */
+function pageState(pages: ReturnType<typeof usePages>) {
+	const data = pages.data ?? [];
+	return {
+		first: data[0],
+		rows: data.flatMap((p) => p.rows),
+		more: data.at(-1)?.next !== undefined,
+		loadingMore: pages.size > data.length,
+	};
+}
+
+/** How many rows show (said again as more come), and Show more while there are more. */
+function MoreRows(props: { shown: number; more: boolean; loading: boolean; onMore: () => void }) {
+	const { messages } = useDashboards();
+	return (
+		<>
+			<p className="dd-records-count" aria-live="polite">
+				{messages.rowsShowing(props.shown, props.more)}
+			</p>
+			{props.more ? (
+				<button
+					type="button"
+					className="dd-records-more"
+					aria-busy={props.loading}
+					disabled={props.loading}
+					onClick={props.onMore}
+				>
+					{props.loading ? messages.loading : messages.showMore}
+				</button>
+			) : null}
+		</>
+	);
+}
+
+/**
  * The rows behind a tile, in a modal dialog: the same tenant, policy, lock and filters as the
  * tile, a page at a time. Escape or Close closes it.
  */
@@ -73,11 +120,12 @@ export function RecordsPanel({ widgetId, widget, onClose }: Props) {
 	const dialog = useRef<HTMLDialogElement>(null);
 	const pages = usePages(widgetId);
 	const { messages } = useDashboards();
+	const expired = useRestartWhenExpired(pages);
 	useEffect(() => {
 		dialog.current?.showModal();
 	}, []);
-	const first = pages.data?.[0];
-	const more = pages.data?.at(-1)?.next !== undefined;
+	const { first, rows, more, loadingMore } = pageState(pages);
+
 	return (
 		<dialog
 			ref={dialog}
@@ -91,7 +139,7 @@ export function RecordsPanel({ widgetId, widget, onClose }: Props) {
 					{messages.close}
 				</button>
 			</header>
-			{pages.error === undefined ? null : (
+			{pages.error === undefined || expired ? null : (
 				<p role="alert" className="dd-tile-error">
 					{messages.rowsFailed}
 				</p>
@@ -99,17 +147,16 @@ export function RecordsPanel({ widgetId, widget, onClose }: Props) {
 			{first === undefined ? (
 				<p aria-busy="true">{messages.loading}</p>
 			) : (
-				<RowsTable page={first} rows={(pages.data ?? []).flatMap((p) => p.rows)} />
+				<RowsTable page={first} rows={rows} />
 			)}
-			{more ? (
-				<button
-					type="button"
-					className="dd-records-more"
-					onClick={() => void pages.setSize(pages.size + 1)}
-				>
-					{messages.showMore}
-				</button>
-			) : null}
+			{first === undefined ? null : (
+				<MoreRows
+					shown={rows.length}
+					more={more}
+					loading={loadingMore}
+					onMore={() => void pages.setSize(pages.size + 1)}
+				/>
+			)}
 		</dialog>
 	);
 }

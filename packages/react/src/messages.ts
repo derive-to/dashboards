@@ -26,6 +26,8 @@ export type Messages = ReviewMessages & {
 	rows: string;
 	close: string;
 	showMore: string;
+	/** How many rows the rows panel shows, and whether there are more. */
+	rowsShowing: (n: number, more: boolean) => string;
 	reset: string;
 	rowsBehind: (title: string) => string;
 	notFilteredBy: (controls: readonly string[]) => string;
@@ -120,6 +122,8 @@ export type Messages = ReviewMessages & {
 	keepEditing: string;
 	/** An edit that never reached the server: offline, or the server is down. */
 	unreachable: string;
+	/** Said when a tile is removed while editing. */
+	removedTile: (title: string) => string;
 	/** A tile whose request failed before any answer came. */
 	tileUnreachable: string;
 	/** Said once a draft is discarded, as focus returns to Edit. */

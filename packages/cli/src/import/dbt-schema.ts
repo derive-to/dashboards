@@ -45,7 +45,7 @@ const SemanticModel = z.object({
 /** A metric's input: a name, with a filter of its own. */
 const Input = z.union([
 	z.string().transform((name) => ({ name, filter: undefined })),
-	z.object({ name: z.string(), filter: z.unknown() }),
+	z.object({ name: z.string(), filter: z.unknown().optional() }),
 ]);
 
 const Metric = z.object({
@@ -53,7 +53,7 @@ const Metric = z.object({
 	type: z.string(),
 	label: text,
 	description: text,
-	filter: z.unknown(),
+	filter: z.unknown().optional(),
 	type_params: z
 		.object({ measure: opt(Input), numerator: opt(Input), denominator: opt(Input) })
 		.default({ measure: undefined, numerator: undefined, denominator: undefined }),

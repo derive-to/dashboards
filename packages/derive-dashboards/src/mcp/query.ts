@@ -21,7 +21,8 @@ export type QueryContext = {
 /** A question, with `kind` optional since there is only one kind. */
 const question = wireQuerySchema.extend({ kind: z.literal("aggregate").optional() });
 
-export const queryInput = z.object({
+// Strict: a field this tool does not take (`dashboardId` for `dashboard`, say) is named, not dropped.
+export const queryInput = z.strictObject({
 	op: z
 		.enum(["describe", "ask", "rows", "list", "open"])
 		.describe(

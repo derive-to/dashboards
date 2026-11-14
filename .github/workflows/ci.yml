@@ -55,6 +55,8 @@ jobs:
         run: pnpm smoke
       - name: The built package bundles for Workers with no Node built-ins
         run: pnpm smoke:workers
+      - name: The packed package installs and imports every subpath and its CLI
+        run: pnpm smoke:pack
       - name: The Acme sample answers its dashboard on Postgres
         run: pnpm --filter example-acme start
       - name: Library overhead has not regressed (median under 1 ms; the p95 gate is measured on the reference machine)

@@ -11,6 +11,16 @@ import { OverlapList } from "./Overlaps";
 import { ChangeList, Panel, type Pointing } from "./Panel";
 import type { Review } from "./review";
 
+/** The refused changes in words, each once: "Moved “Tasks closed”; resized “Tasks closed”". */
+function changesIn(
+	refusals: readonly Refusal[],
+	words: ReturnType<typeof useDashboards>["messages"],
+) {
+	const said = refusals.map((r) => words.undone(r.body.type, r.widget?.title));
+	const unique = [...new Set(said)].join("; ");
+	return unique.charAt(0).toUpperCase() + unique.slice(1);
+}
+
 /**
  * The changes to one widget that no longer apply, for one reason: what they were, why, and the
  * ways out. Drop drops them all, since dropping one alone leaves the others still refused. Put
@@ -30,7 +40,8 @@ function Refused(props: {
 	return (
 		<li className="dd-refused">
 			<p>
-				{widget === undefined ? null : <strong>{`“${widget.title}” `}</strong>}
+				{/* What the change was comes first, so the person knows what Drop would lose. */}
+				<strong>{changesIn(refusals, messages)}</strong>:{" "}
 				{refusal.issue.code === "WIDGET_UNKNOWN" ? messages.widgetGone : refusal.issue.message}
 			</p>
 			<div className="dd-row">
@@ -197,7 +208,7 @@ function PublishFoot({ review, busy }: { review: Review; busy: boolean }) {
 				disabled={busy || nothing || waiting}
 				onClick={() => void review.publish()}
 			>
-				{messages.publishVersion((preview?.head ?? 0) + 1)}
+				{preview === undefined ? messages.publish : messages.publishVersion(preview.head + 1)}
 			</button>
 		</footer>
 	);

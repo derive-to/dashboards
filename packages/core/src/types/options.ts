@@ -45,6 +45,12 @@ export type DashOptions = {
 		QueryConnection | CustomSource | ((request: Request) => QueryConnection | CustomSource)
 	>;
 	viewer: (request: Request) => Awaitable<Viewer | null>;
+	/**
+	 * Seals the records cursors the server hands out (which hold row values the model may not
+	 * show). Optional: without it, each process makes its own key, so a cursor works only on the
+	 * process that gave it. Set one shared secret when several instances serve the same app.
+	 */
+	secret?: string;
 	/** `can` is required. Access is never open by default. */
 	access: { can: CanFn; sensitive?: (viewer: Viewer, member: string) => boolean };
 	plugins?: readonly DashPlugin[];

@@ -36,7 +36,9 @@ async function readDbt(path: string): Promise<Imported> {
 	const parsed = ManifestSchema.safeParse(JSON.parse(await readFile(file, "utf8")));
 	if (!parsed.success)
 		throw new Error(
-			`${file} is not a dbt semantic manifest: ${parsed.error.issues[0]?.message ?? ""}`,
+			`${file} is not a dbt semantic manifest:\n${parsed.error.issues
+				.map((i) => `  ${i.path.map(String).join(".") || "(top)"}: ${i.message}`)
+				.join("\n")}`,
 		);
 	return importDbt(parsed.data);
 }
@@ -60,7 +62,10 @@ async function cubeFile(file: string, name: string): Promise<Read> {
 		return parsed.success
 			? { cubes: [parsed.data], notes: [] }
 			: skipped(
-					`Not imported: ${name}, which is not a Cube model (${parsed.error.issues[0]?.message ?? ""}).`,
+					`Not imported: ${name}, which is not a Cube model (${parsed.error.issues
+						.slice(0, 3)
+						.map((i) => `${i.path.map(String).join(".") || "(top)"}: ${i.message}`)
+						.join("; ")}).`,
 				);
 	} catch (error) {
 		return skipped(

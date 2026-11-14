@@ -1,0 +1,106 @@
+import type { Issue } from "../../types/primitives";
+import type { Model } from "../types";
+import { issue, type Path } from "./issues";
+
+// The model's shape, checked before anything reads it: a kind, merge or storage that does not
+// exist, or a field a kind needs, is named here, so a model from JSON or JavaScript (where the
+// types do not reach) is refused with every problem listed rather than crashing a later check.
+
+const MEASURE_KINDS = ["count", "sum", "min", "max", "avg", "percentile", "ratio"];
+const MERGES = ["sum", "min", "max", "none"];
+const PERCENTILES = [50, 75, 90, 95, 99];
+const DIMENSION_KINDS = ["string", "number", "boolean", "time", "ref", "bucket", "expr"];
+const STORAGES = ["timestamptz", "date", "epoch_ms", "epoch_s", "text_parseable"];
+
+type Loose = Record<string, unknown>;
+const isObject = (v: unknown): v is Loose => typeof v === "object" && v !== null;
+const known = (list: readonly unknown[], value: unknown) => list.includes(value);
+const shape = (path: Path, message: string) => issue("MODEL_SHAPE", path, message);
+const oneOf = (list: readonly unknown[]) => list.map((v) => JSON.stringify(v)).join(", ");
+
+/** Fields a kind needs, each named when missing. */
+function needs(m: Loose, fields: readonly string[], path: Path): Issue[] {
+	return fields.flatMap((f) =>
+		m[f] === undefined ? [shape([...path, f], `A ${String(m["kind"])} needs "${f}".`)] : [],
+	);
+}
+
+function measureShape(m: unknown, path: Path): Issue[] {
+	if (!isObject(m)) return [shape(path, "A measure is an object.")];
+	if (!known(MEASURE_KINDS, m["kind"]))
+		return [
+			shape(
+				[...path, "kind"],
+				`"${String(m["kind"])}" is not a measure kind: ${oneOf(MEASURE_KINDS)}.`,
+			),
+		];
+	if (m["kind"] === "ratio") return needs(m, ["numerator", "denominator"], path);
+	const merge = known(MERGES, m["merge"])
+		? []
+		: [shape([...path, "merge"], `"${String(m["merge"])}" is not a merge: ${oneOf(MERGES)}.`)];
+	if (m["kind"] === "count") return merge;
+	const fields = m["kind"] === "percentile" ? ["of", "p"] : ["of", "numeric"];
+	const p =
+		m["kind"] === "percentile" && m["p"] !== undefined && !known(PERCENTILES, m["p"])
+			? [shape([...path, "p"], `A percentile is one of ${oneOf(PERCENTILES)}.`)]
+			: [];
+	return [...merge, ...needs(m, fields, path), ...p];
+}
+
+function storageShape(storage: unknown, path: Path): Issue[] {
+	if (typeof storage === "string" && known(STORAGES, storage)) return [];
+	if (isObject(storage) && ("timestamp" in storage || "iso_utc_fixed" in storage)) return [];
+	return [
+		shape(
+			path,
+			`${JSON.stringify(storage)} is not a time storage: ${oneOf(STORAGES)}, { timestamp: { zone, ... } } or { iso_utc_fixed: { ... } }.`,
+		),
+	];
+}
+
+const DIMENSION_NEEDS: Record<string, readonly string[]> = {
+	string: ["column"],
+	number: ["column"],
+	boolean: ["column"],
+	time: ["column", "storage"],
+	ref: ["join", "label"],
+	bucket: ["of", "edges", "labels"],
+	expr: ["expr", "type"],
+};
+
+function dimensionShape(d: unknown, path: Path): Issue[] {
+	if (!isObject(d)) return [shape(path, "A dimension is an object.")];
+	const kind = d["kind"];
+	if (typeof kind !== "string" || !known(DIMENSION_KINDS, kind))
+		return [
+			shape(
+				[...path, "kind"],
+				`"${String(kind)}" is not a dimension kind: ${oneOf(DIMENSION_KINDS)}.`,
+			),
+		];
+	const missing = needs(d, DIMENSION_NEEDS[kind] ?? [], path);
+	if (missing.length > 0) return missing;
+	if (kind === "time") return storageShape(d["storage"], [...path, "storage"]);
+	return [];
+}
+
+/** Every member of every source whose shape is wrong, before any check reads it. */
+export function shapeIssues(model: Model): Issue[] {
+	const sources: unknown = model.sources;
+	if (!isObject(sources)) return [shape(["sources"], "A model's sources are an object, by name.")];
+	return Object.entries(sources).flatMap(([name, source]) => {
+		const path: Path = ["sources", name];
+		if (!isObject(source)) return [shape(path, "A source is an object.")];
+		const measures = isObject(source["measures"]) ? source["measures"] : {};
+		const dimensions = isObject(source["dimensions"]) ? source["dimensions"] : {};
+		return [
+			...needs({ kind: "source", ...source }, ["in", "key", "measures", "dimensions"], path),
+			...Object.entries(measures).flatMap(([m, def]) =>
+				measureShape(def, [...path, "measures", m]),
+			),
+			...Object.entries(dimensions).flatMap(([d, def]) =>
+				dimensionShape(def, [...path, "dimensions", d]),
+			),
+		];
+	});
+}

@@ -470,7 +470,9 @@ decimal column is checked for NaN (so a narrower read hides nothing), it reads o
 groups, after the period asked; otherwise it reads every group and the rest are dropped.
 
 Each period is its own statement; a session that may run statements at once
-(`ReadSession.concurrent`) runs the two together. Reading both in one statement, grouped first
+(`ReadSession.concurrent`) runs the two together. That is a connection with no `transaction`
+(statement consistency): `nodePostgres(pool)` reads each request in one transaction for one
+snapshot, so its statements run one after another, and the snapshot is the trade. Reading both in one statement, grouped first
 by a period mark, was measured and not taken: one statement where there were two, but grouping
 by the period costs a hash per row, so on PGlite (200,000 rows, an index on the time column)
 it was slower by a tenth to a fifth (a weekly total 36 ms against 33, an overview tile 40

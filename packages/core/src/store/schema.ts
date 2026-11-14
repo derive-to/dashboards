@@ -130,6 +130,13 @@ export const TABLES = {
 				fields: ["dashboard_id", "author_kind", "author_id"],
 			},
 		],
+		/** A person's open drafts in their tenant, for the dashboard list, without a scan of every tenant's. */
+		indexes: [
+			{
+				name: "dd_dashboard_draft_open",
+				fields: ["tenant_hash", "author_kind", "author_id", "state"],
+			},
+		],
 	},
 	/**
 	 * The commands a draft applied, in order, with their bodies: a retry is acknowledged and

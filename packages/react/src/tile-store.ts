@@ -22,11 +22,19 @@ function nextFrame(run: () => void): () => void {
 export function createTileStore(onDraw: () => void) {
 	const answers = new Map<string, TileResult>();
 	const last = new Map<string, TileResult>();
+	// A request that never reached the server (offline) is not an answer: it is kept apart, the
+	// tile keeps its last answer meanwhile, and `retry` asks again.
+	const failed = new Map<string, TileResult>();
 	const queued = new Map<string, { widgetId: string; result: TileResult }>();
 	let cancel: (() => void) | undefined;
 	const draw = () => {
 		cancel = undefined;
 		for (const [key, { widgetId, result }] of queued) {
+			if ("error" in result && result.error.code === "TILES_FAILED") {
+				failed.set(key, result);
+				continue;
+			}
+			failed.delete(key);
 			answers.set(key, result);
 			last.set(widgetId, result);
 		}
@@ -35,13 +43,20 @@ export function createTileStore(onDraw: () => void) {
 	};
 	return {
 		/** The answer for a key, or else the last one the widget had, while its new one loads. */
-		shown: (widgetId: string, key: string) => answers.get(key) ?? last.get(widgetId),
-		answered: (key: string) => answers.has(key),
+		shown: (widgetId: string, key: string) =>
+			answers.get(key) ?? last.get(widgetId) ?? failed.get(key),
+		answered: (key: string) => answers.has(key) || failed.has(key),
 		put: (widgetId: string, key: string, result: TileResult) => {
 			queued.set(key, { widgetId, result });
 			cancel ??= nextFrame(draw);
 		},
-		has: (key: string) => answers.has(key) || queued.has(key),
+		has: (key: string) => answers.has(key) || queued.has(key) || failed.has(key),
+		/** Whether any tile's request never reached the server. */
+		hasFailed: () => failed.size > 0,
+		/** Forgets the requests that never arrived, so the next refresh asks for them again. */
+		retry: () => {
+			failed.clear();
+		},
 		/** Forgets answers no tile wants any more; each widget's last answer stays to show. */
 		keepOnly: (wanted: ReadonlySet<string>) => {
 			for (const key of answers.keys()) if (!wanted.has(key)) answers.delete(key);

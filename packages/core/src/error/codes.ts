@@ -39,6 +39,8 @@ export const MODEL_ISSUES = {
 	KEY_MISSING: "A source has no unique key.",
 	MEMBER_NAME_CLASH: "Two members of a source share a name.",
 	MODEL_FILTER_NOT_BOUND: "A filter in the model uses a viewer value or a variable.",
+	MODEL_SHAPE:
+		"A member of the model has a kind, merge or storage that does not exist, or lacks a field its kind needs.",
 	MODEL_VERSION: "The model version is not 1.",
 	NAME_INVALID: "A name is not a letter followed by letters, digits or underscores.",
 	NUMERIC_SCALE: "An exact number's scale is not a whole number from 0 to 38.",

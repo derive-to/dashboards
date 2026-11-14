@@ -22,8 +22,8 @@ const store = postgresStore({
 });
 const dash = deriveDashboards({ ...fixtureOptions().options, database: store });
 /** The admin of the fixture's org a, who sees every task there. */
-const admin: Viewer = { id: "u1", tenant: { org: "a" }, roles: ["admin"] };
-let signedIn: Viewer | null = admin;
+const admin = { id: "u1", tenant: { org: "a" }, roles: ["admin"] } satisfies Viewer;
+let signedIn: { id: string; tenant: { org: string }; roles: string[] } | null = admin;
 const client = new Client({ name: "test", version: "1.0.0" });
 
 beforeAll(async () => {
@@ -110,5 +110,47 @@ describe("dashboards in an MCP server", () => {
 		const result = await query?.run({ op: "summarize" }, admin);
 		expect(result?.isError).toBe(true);
 		expect(result?.content[0]?.text).toMatch(/^BODY_INVALID: .*op/su);
+	});
+
+	it("answers each person from their own tenant and rows, and names a field the tool does not take", async () => {
+		const ask = {
+			op: "ask",
+			query: { source: "task", measures: [{ id: "m0", measure: "Tasks" }] },
+		};
+		expect((await call("dashboards_query", ask)).text).toContain("| 3 |");
+		signedIn = { id: "u9", tenant: { org: "b" }, roles: ["admin"] };
+		const other = await call("dashboards_query", ask);
+		signedIn = { id: "u2", tenant: { org: "a" }, roles: [] };
+		const member = await call("dashboards_query", { ...ask, op: "rows" });
+		signedIn = admin;
+		expect(other.text).toContain("| 1 |");
+		// A member sees only their own tasks: t2 and t3.
+		expect(member.text.match(/2026-11-0[23]/gu)).toHaveLength(2);
+		expect(member.text).not.toContain("2026-11-01");
+		const stray = await call("dashboards_query", { op: "open", dashboardId: "x" });
+		expect(stray.error).toBe(true);
+		expect(stray.text).toMatch(/dashboardId/u);
+	});
+
+	it("never shows the model an unexpected error's own message", async () => {
+		const logged: unknown[] = [];
+		const broken = {
+			...dash,
+			api: {
+				...dash.api,
+				meta: () => Promise.reject(new Error('relation "secret_salaries" does not exist')),
+			},
+		};
+		const [query] = dashboardTools(broken, {
+			onError: (e) => {
+				logged.push(e);
+			},
+		});
+		const result = await query?.run({ op: "describe" }, admin);
+		expect(result?.isError).toBe(true);
+		expect(result?.content[0]?.text).toBe(
+			"INTERNAL: Something went wrong answering this. It was logged.",
+		);
+		expect(logged).toHaveLength(1);
 	});
 });

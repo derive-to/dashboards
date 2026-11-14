@@ -133,10 +133,15 @@ the request's timeout stopping a slow query in the database, every store write o
 transaction). It works the same behind PgBouncer in transaction mode. Another driver, or a
 wrapper of your own, plugs into `postgresConnection` and `postgresStore`: each takes a `run`
 (rows as arrays for the connection, as objects for the store) and, for one snapshot per request
-and a transaction per write, a `transaction`. With PGlite, say:
+and a transaction per write, a `transaction`. With PGlite (`npm install @electric-sql/pglite`),
+say. Give it a folder (`new PGlite("./pgdata")`), not memory: the CLI runs in a process of its
+own, and `init` and `check` read your data only from a database both can open.
 
 ```ts
+import { PGlite } from "@electric-sql/pglite";
 import { postgresConnection, postgresStore } from "derive-dashboards";
+
+const db = new PGlite("./pgdata");
 
 const connection = postgresConnection({
 	run: async (text, params) => (await db.query<unknown[]>(text, [...params], { rowMode: "array" })).rows,
@@ -223,7 +228,8 @@ links never change. A dashboard people made has its own id, from the list or fro
 `createDashboardsClient<typeof dashboards>()` is typed from your server, the way better-auth's
 client is typed from `auth`: `client.call("/dashboards/get", { dashboardId })` takes each
 endpoint's body and gives its answer, your plugins' endpoints included, and a wrong path or
-body does not compile. Import the server's type only (`import type`), never its code.
+body shape does not compile. Member names inside a free query (`/query/run`) are checked by the
+server, which names the ones that would work; `MemberId<typeof model>` types them in your code. Import the server's type only (`import type`), never its code.
 
 `<Dashboard>` takes `editable={false}` to show a dashboard read-only whatever the viewer may
 do, and `onPublish` to hear each publish (to log it or say so).

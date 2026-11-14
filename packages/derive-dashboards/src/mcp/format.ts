@@ -1,6 +1,7 @@
 // How tool answers read to a model: a short table it can quote, a sentence when there is
 // nothing to show, and every refusal as the code, the reason and what to do instead.
 import type { QueryAnswer } from "@derive-to/dashboards-core";
+import { EngineError } from "@derive-to/dashboards-core/engine";
 import { HttpError } from "../http";
 
 /** What a tool call answers: text for the model, and the whole answer as structured content. */
@@ -54,9 +55,31 @@ export const ok = (text: string, data?: unknown): ToolResult => ({
 	...(data === undefined ? {} : { structuredContent: { result: data } }),
 });
 
-/** A refusal the model can act on: the code, the reason, each problem with the input, and a hint. */
-export function refused(error: unknown, hint?: string): ToolResult {
-	if (!(error instanceof HttpError)) throw error;
+/**
+ * A refusal the model can act on: the code, the reason, each problem with the input, and a hint.
+ * An engine refusal keeps its code; anything else goes to `onError` and the model reads only
+ * INTERNAL, never a database's own message, which can name columns or echo stored values.
+ */
+export function refused(
+	error: unknown,
+	hint?: string,
+	onError: (error: unknown) => void = (e) => {
+		// oxlint-disable-next-line no-console -- the host's logger, or the console without one
+		console.error(e);
+	},
+): ToolResult {
+	if (error instanceof EngineError)
+		return { content: [{ type: "text", text: `${error.code}: ${error.message}` }], isError: true };
+	if (!(error instanceof HttpError)) {
+		onError(error);
+		return {
+			content: [
+				{ type: "text", text: "INTERNAL: Something went wrong answering this. It was logged." },
+			],
+			isError: true,
+		};
+	}
+	if (error.cause !== undefined) onError(error.cause);
 	const issues = (error.issues ?? []).map((i) => `- ${i.path.join(".") || "input"}: ${i.message}`);
 	const text = [
 		`${error.code}: ${error.message}`,

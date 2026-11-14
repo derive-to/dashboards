@@ -14,6 +14,7 @@ import {
 } from "@derive-to/dashboards-core";
 import { loadDocument } from "@derive-to/dashboards-core/schema";
 import { createCache } from "./cache";
+import { cursorKey } from "./cursor-seal";
 import { coreEndpoints } from "./endpoints/index";
 import { createHandler, serverCall } from "./handler";
 import { HttpError } from "./http";
@@ -113,7 +114,11 @@ export function deriveDashboards<const O extends DashOptions>(
 	defineModel(options.model);
 	checkConnections(options);
 	const checked = { ...options, dashboards: checkedDashboards(options) };
-	const rt = { options: checked, cache: createCache(checked) };
+	const rt = {
+		options: checked,
+		cache: createCache(checked),
+		cursorKey: cursorKey(options.secret),
+	};
 	const library = coreEndpoints(rt);
 	checkPluginIds(options, ["cache", ...Object.keys(library)]);
 	const plugins: readonly DashPlugin[] = options.plugins ?? [];

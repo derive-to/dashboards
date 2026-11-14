@@ -2,6 +2,7 @@ import type { Issue } from "../../types/primitives";
 import type { Model } from "../types";
 import { nameIssues, when } from "./issues";
 import { rowPolicyIssues } from "./policy";
+import { shapeIssues } from "./shape";
 import { sourceIssues } from "./source";
 import { viaCycleIssues } from "./via";
 
@@ -13,6 +14,10 @@ import { viaCycleIssues } from "./via";
  * job of the `check` command.
  */
 export function validateModel(model: Model): Issue[] {
+	// A shape the later checks cannot read (an unknown kind, a missing field) is named first,
+	// on its own: the checks below assume each member is a member.
+	const shaped = shapeIssues(model);
+	if (shaped.length > 0) return [...headerIssues(model), ...shaped];
 	const sources = Object.entries(model.sources ?? {});
 	return [
 		...headerIssues(model),

@@ -77,6 +77,10 @@
 	border-radius: var(--dd-radius);
 	background: var(--dd-accent-soft);
 	font-size: 13px;
+	/* Stays in view while the page scrolls to a tile just added (on a phone it is pinned below). */
+	position: sticky;
+	top: 0;
+	z-index: 5;
 }
 .dd-draft-who {
 	font-weight: 550;

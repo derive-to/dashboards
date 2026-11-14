@@ -9,6 +9,7 @@ import {
 import { useMemo, useRef } from "react";
 import { useArrange } from "./arrange";
 import { Cell } from "./Cell";
+import { useDashboards } from "./context";
 import type { DraftEditor } from "./draft";
 import type { Ghost, Mark } from "./marks";
 import { placeOf } from "./place";
@@ -83,18 +84,25 @@ function useStep(edit: DraftEditor, current: Tab) {
 }
 
 /** What a tile's own buttons call, each keeping one identity so tiles do not draw again. */
-function useTileCalls(edit: DraftEditor, props: Pick<GridProps, "tab" | "onEdit">) {
+function useTileCalls(edit: DraftEditor, props: Pick<GridProps, "tab" | "onEdit" | "doc">) {
+	const { messages } = useDashboards();
 	const onEdit = useStable(props.onEdit);
 	const tab = useRef(props.tab);
 	tab.current = props.tab;
-	// The removed tile's buttons go with it: focus goes to the next tile's, or the one before.
+	const doc = useRef(props.doc);
+	doc.current = props.doc;
+	// The removed tile's buttons go with it: focus goes to the next tile's Edit (never its
+	// Remove, where a second Enter would remove a second tile), and the removal is said.
 	const onRemove = useStable((id: string) => {
 		const order = readingOrder(tab.current.layout).map((i) => i.widget);
 		const at = order.indexOf(id);
 		const next = order[at + 1] ?? order[at - 1];
+		const title = doc.current.widgets[id]?.title ?? "";
 		const remove = async () => {
-			await edit.apply([{ type: "widget.remove", id }]);
-			if (next !== undefined) focusIn(next, ".dd-tile-remove");
+			if (!(await edit.apply([{ type: "widget.remove", id }]))) return;
+			if (next !== undefined) focusIn(next, ".dd-tile-edit");
+			const said = document.querySelector(".dd-placed");
+			if (said !== null) said.textContent = messages.removedTile(title);
 		};
 		void remove();
 	});

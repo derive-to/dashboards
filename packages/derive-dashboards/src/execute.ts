@@ -25,12 +25,18 @@ import {
 } from "@derive-to/dashboards-core/engine";
 import { checkSensitive } from "./authorize";
 import { type Cache, manifest, sha256 } from "./cache";
+import { type cursorKey, openCursor, sealCursor } from "./cursor-seal";
 import { adapterFor } from "./dashboards";
 import { withReader } from "./reading";
 import { logQuery } from "./store/log";
 
 /** The runtime's state for one handler: its options and its result cache. */
-export type Runtime = { options: DashOptions; cache: Cache | undefined };
+export type Runtime = {
+	options: DashOptions;
+	cache: Cache | undefined;
+	/** Seals records cursors (`cursor-seal`). */
+	cursorKey: ReturnType<typeof cursorKey>;
+};
 
 /** What one query needs to run: the request around it, and the query as composed. */
 export type Execution = {
@@ -200,8 +206,17 @@ export async function executeRecords(
 	page: { limit: number; after?: string },
 ): Promise<RecordsResponse> {
 	const bound = bind(x);
+	const key = await x.rt.cursorKey;
+	const at = { principal: x.principal, query: x.query };
+	const after = page.after === undefined ? {} : { after: await openCursor(key, page.after, at) };
 	const { value } = await reading(x, page.limit, (reader) =>
-		readRecords(bound.input, page, reader),
+		readRecords(bound.input, { limit: page.limit, ...after }, reader),
 	);
-	return { ...value, columns: recordColumns(x.rt.options.model, x.query.source, value.columns) };
+	const { next, ...rest } = value;
+	const sealed = next === undefined ? {} : { next: await sealCursor(key, next, at) };
+	return {
+		...rest,
+		...sealed,
+		columns: recordColumns(x.rt.options.model, x.query.source, value.columns),
+	};
 }

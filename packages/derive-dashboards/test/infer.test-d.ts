@@ -11,6 +11,7 @@ import {
 } from "@derive-to/dashboards-core";
 import { assertType, describe, expectTypeOf, it } from "vitest";
 import { deriveDashboards } from "../src/index";
+import { addDashboardTools } from "../src/mcp/index";
 import { fixtureOptions } from "./fixture";
 
 const variables = {
@@ -109,5 +110,18 @@ describe("the viewer is typed from the model's tenant keys", () => {
 	it("leaves the tenant out for a model of one tenant", () => {
 		deriveDashboards({ ...options, model: single, viewer: () => ({ id: "u1" }) });
 		expectTypeOf<ViewerFor<typeof single>>().toEqualTypeOf<Viewer>();
+	});
+});
+
+describe("the MCP tools' viewer is typed from the server's model", () => {
+	const server = { registerTool: () => null };
+	it("requires each tenant key, as deriveDashboards does", () => {
+		const dash = deriveDashboards(options);
+		addDashboardTools(server, dash, { viewer: () => ({ id: "u1", tenant: { org: "a" } }) });
+		// @ts-expect-error the fixture model has the tenant key "org"
+		addDashboardTools(server, dash, { viewer: () => ({ id: "u1" }) });
+		expectTypeOf(addDashboardTools<typeof dash>)
+			.parameter(2)
+			.toHaveProperty("viewer");
 	});
 });

@@ -33,9 +33,31 @@ addDashboardTools(server, dashboards, {
 Options: `prefix` (default `dashboards_`) renames both; `api: false` leaves out
 `dashboards_api`, so agents can read but never change anything.
 
-The agent acts for its person: the viewer is marked `agent: { for: viewer.id }` (unless you
-marked it already), so its edits are its own draft, separate from the person's, and history
-says an agent made them. Tenancy, row rules and your `can` apply to every call, as in the app.
+`viewer` is typed from your model, as `deriveDashboards`'s own is: with tenant keys, a viewer
+without each does not compile. `onError` receives anything unexpected; the model reads only
+`INTERNAL`, never a database's own message.
+
+The agent acts for its person: it keeps the person's id, so tenancy, row rules and your `can`
+judge it exactly as that person, and it is marked `agent: { for: viewer.id }`, so its edits are
+its own draft, separate from the person's, and history says an agent made them. Every MCP client
+a person uses shares that one agent draft; to tell clients apart, return a viewer already marked
+as an agent (`{ ...person, agent: { for: person.id } }` with an id of the client's), and
+remember your row rules then see that id.
+
+## Calls, one per `op`
+
+```json
+{ "op": "describe" }
+{ "op": "describe", "source": "order" }
+{ "op": "ask", "query": { "source": "order", "measures": [{ "measure": "Revenue" }], "dimensions": [{ "member": "status" }], "time": { "dimension": "createdAt", "range": { "last": 30, "unit": "day", "includeCurrent": true } } } }
+{ "op": "rows", "query": { "source": "order", "measures": [{ "measure": "Revenue" }] }, "limit": 20 }
+{ "op": "list" }
+{ "op": "open", "dashboard": "Sales overview", "filters": { "status": { "op": "equals", "values": ["open"] } } }
+```
+
+A field the tool does not take is refused by name, so `dashboardId` in place of `dashboard` says
+so rather than opening nothing. `dashboards_api` takes `{ "path": "/dashboards/draft/apply",
+"body": { ... } }`, any path the server answers.
 
 ## What an agent sees
 
@@ -56,12 +78,14 @@ whole answer as structured content, for a client that charts it.
 SDK, Mastra or the Claude Agent SDK: `{ name, title, description, inputSchema, annotations,
 run(input, viewer) }`, with the input as a Zod schema.
 
-A server that runs model-written code (Sift's `execute`, Cloudflare's Code Mode) needs no tool:
-call the server directly as the viewer from the code it runs.
+A server that runs model-written code (Sift's `execute`, Cloudflare's Code Mode) needs no tool.
+Hand the code a function your host code binds to the signed-in viewer, never `dashboards`
+itself: code the model wrote must not be able to name another viewer, or another tenant's.
 
 ```ts
-await dashboards.call("/query/run", { body: { query }, viewer });
-dashboards.routes; // every path and method, the library's and each plugin's
+// Host code: the viewer is fixed here, from the session, before any model code runs.
+const ask = (path: string, body: unknown) => dashboards.call(path, { body, viewer });
+runModelCode({ dashboards: ask, routes: dashboards.routes });
 ```
 
-`dashboards.api.<endpoint>({ body, viewer })` is the same call by name.
+`dashboards.api.<endpoint>({ body, viewer })` is the same call by name, for host code.

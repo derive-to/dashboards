@@ -3,7 +3,7 @@
 // can run it without asking; dashboards_api reaches every endpoint, edits included, which go to
 // the agent's own draft until it publishes. Both run as the viewer the host names, so an agent
 // can do what its person can and nothing more.
-import type { Viewer } from "@derive-to/dashboards-core";
+import type { Viewer, ViewerFor } from "@derive-to/dashboards-core";
 import { z } from "zod";
 import { HttpError } from "../http";
 import { type ApiServer, apiDescription, apiInput, runApi } from "./api";
@@ -41,9 +41,15 @@ export type DashboardToolsOptions = {
 	api?: boolean;
 	/** The link to a dashboard in your app, given with every dashboard the agent opens. */
 	linkFor?: (dashboardId: string) => string;
+	/** Where an unexpected error goes (its message never reaches the model); the console without one. */
+	onError?: (error: unknown) => void;
 };
 
-/** An agent acts for its person: marked so, its edits are its own draft and history says an agent made them. */
+/**
+ * An agent acts for its person: it keeps the person's id, so tenancy, row rules and `can` judge
+ * it exactly as the person, and is marked an agent, so its edits are a draft of its own and
+ * history says an agent made them. A viewer already marked as an agent is kept as it is.
+ */
 const asAgent = (viewer: Viewer): Viewer =>
 	viewer.agent === undefined ? { ...viewer, agent: { for: viewer.id } } : viewer;
 
@@ -58,6 +64,7 @@ const HINT =
 function guarded<S extends z.ZodObject>(
 	schema: S,
 	run: (input: z.infer<S>, viewer: Viewer) => Promise<ToolResult>,
+	onError?: (error: unknown) => void,
 ): DashboardTool["run"] {
 	return async (raw, viewer) => {
 		const parsed = schema.safeParse(raw);
@@ -66,7 +73,7 @@ function guarded<S extends z.ZodObject>(
 		try {
 			return await run(parsed.data, asAgent(viewer));
 		} catch (error) {
-			return refused(error, HINT);
+			return refused(error, HINT, onError);
 		}
 	};
 }
@@ -84,8 +91,10 @@ export function dashboardTools(
 			"Answers questions from the data, as the signed-in person: describe what can be asked, ask a question (measures by groups over a time range, top N, compared with the period before), list the rows behind it, list dashboards, or open one with every tile answered. Start with op describe when unsure what exists.",
 		inputSchema: queryInput,
 		annotations: { readOnlyHint: true, openWorldHint: false },
-		run: guarded(queryInput, (input, viewer) =>
-			runQuery({ dashboards, viewer, linkFor: options.linkFor }, input),
+		run: guarded(
+			queryInput,
+			(input, viewer) => runQuery({ dashboards, viewer, linkFor: options.linkFor }, input),
+			options.onError,
 		),
 	};
 	if (options.api === false) return [query];
@@ -96,7 +105,7 @@ export function dashboardTools(
 		description: apiDescription(dashboards.routes),
 		inputSchema: api,
 		annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
-		run: guarded(api, (input, viewer) => runApi(dashboards, viewer, input)),
+		run: guarded(api, (input, viewer) => runApi(dashboards, viewer, input), options.onError),
 	};
 	return [query, apiTool];
 }
@@ -121,15 +130,21 @@ export type McpServerLike = {
 	): unknown;
 };
 
+/** The model a dashboards server was made with, when its type says; else any. */
+type ModelOf<S> = S extends { options: { model: infer M } } ? M : unknown;
+
 /**
  * Adds the two tools to an MCP server you already run. `viewer` reads the person from the
- * call (`extra.authInfo` from your MCP auth); none refuses the call.
+ * call (`extra.authInfo` from your MCP auth); none refuses the call. It is typed from the
+ * server's model, as `deriveDashboards`'s own `viewer` is: with tenant keys, each is required.
  */
-export function addDashboardTools(
+export function addDashboardTools<S extends ApiServer>(
 	server: McpServerLike,
-	dashboards: ApiServer,
+	dashboards: S,
 	options: DashboardToolsOptions & {
-		viewer: (extra: McpCallExtra) => Viewer | null | Promise<Viewer | null>;
+		viewer: (
+			extra: McpCallExtra,
+		) => ViewerFor<ModelOf<S>> | null | Promise<ViewerFor<ModelOf<S>> | null>;
 	},
 ): void {
 	for (const tool of dashboardTools(dashboards, options)) {

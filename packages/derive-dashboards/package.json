@@ -20,9 +20,7 @@
 		"lint:types-package": "attw --profile esm-only --pack . --exclude-entrypoints ./react/theme.css --ignore-rules internal-resolution-error"
 	},
 	"files": [
-		"dist",
-		"src",
-		"!src/**/*.test.ts"
+		"dist"
 	],
 	"main": "./dist/index.mjs",
 	"module": "./dist/index.mjs",
@@ -67,7 +65,10 @@
 			"types": "./dist/react/index.d.mts",
 			"default": "./dist/react/index.mjs"
 		},
-		"./react/theme.css": "./dist/react/theme.css",
+		"./react/theme.css": {
+			"types": "./dist/react/theme.css.d.ts",
+			"default": "./dist/react/theme.css"
+		},
 		"./recharts": {
 			"types": "./dist/recharts/index.d.mts",
 			"default": "./dist/recharts/index.mjs"
@@ -115,7 +116,7 @@
 		"derive-dashboards": "./dist/cli/bin.mjs"
 	},
 	"engines": {
-		"node": ">=20"
+		"node": ">=22.18"
 	},
 	"keywords": [
 		"dashboards",
@@ -124,5 +125,58 @@
 		"postgres",
 		"semantic layer"
 	],
-	"homepage": "https://github.com/derive-to/dashboards#readme"
+	"homepage": "https://github.com/derive-to/dashboards#readme",
+	"publishConfig": {
+		"exports": {
+			".": {
+				"types": "./dist/index.d.mts",
+				"default": "./dist/index.mjs"
+			},
+			"./testing": {
+				"types": "./dist/testing/index.d.mts",
+				"default": "./dist/testing/index.mjs"
+			},
+			"./mcp": {
+				"types": "./dist/mcp/index.d.mts",
+				"default": "./dist/mcp/index.mjs"
+			},
+			"./core": {
+				"types": "./dist/core/index.d.mts",
+				"default": "./dist/core/index.mjs"
+			},
+			"./core/schema": {
+				"types": "./dist/core/schema/index.d.mts",
+				"default": "./dist/core/schema/index.mjs"
+			},
+			"./core/oracle": {
+				"types": "./dist/core/oracle/index.d.mts",
+				"default": "./dist/core/oracle/index.mjs"
+			},
+			"./core/engine": {
+				"types": "./dist/core/engine/index.d.mts",
+				"default": "./dist/core/engine/index.mjs"
+			},
+			"./core/conformance": {
+				"types": "./dist/core/conformance/index.d.mts",
+				"default": "./dist/core/conformance/index.mjs"
+			},
+			"./react": {
+				"types": "./dist/react/index.d.mts",
+				"default": "./dist/react/index.mjs"
+			},
+			"./react/theme.css": {
+				"types": "./dist/react/theme.css.d.ts",
+				"default": "./dist/react/theme.css"
+			},
+			"./recharts": {
+				"types": "./dist/recharts/index.d.mts",
+				"default": "./dist/recharts/index.mjs"
+			},
+			"./cli": {
+				"types": "./dist/cli/index.d.mts",
+				"default": "./dist/cli/index.mjs"
+			},
+			"./package.json": "./package.json"
+		}
+	}
 }

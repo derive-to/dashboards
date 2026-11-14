@@ -209,7 +209,7 @@ export const ENGLISH_REVIEW: ReviewMessages = {
 	addWidgetFirst: "Add a widget to publish this dashboard.",
 	headMoved: (n, who) =>
 		`${who ?? "Someone"} published version ${String(n)} just now. Showing your changes on top of it.`,
-	widgetGone: "was removed in the version you are publishing over.",
+	widgetGone: "its tile was removed in the version you are publishing over.",
 	layoutGaps: "The layout has gaps.",
 	closeGaps: "Pull tiles left",
 	pullLeft: "Pull tiles left",
