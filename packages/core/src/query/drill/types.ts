@@ -47,11 +47,6 @@ export type PinnedExecution = {
 	by: string;
 	/** A draft's content as drawn, so a draft that changed since is stale. */
 	revision?: string;
-	/**
-	 * The tile's own total of each additive line, when the answer holds it, by column id: the
-	 * whole a first step's share is of, read from the answer the tile drew, not again.
-	 */
-	totals?: Readonly<Record<string, number>>;
 	range?: ResolvedRange;
 	/**
 	 * The instant the answer was drawn at: a relative range ("last 30 days") is read again at

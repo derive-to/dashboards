@@ -166,3 +166,17 @@ describe("a distinct list's cursor", () => {
 		expect((await customers("member", next)).error?.code).toBe("CURSOR_INVALID");
 	});
 });
+
+describe("a share after the data changed", () => {
+	it("divides the count of now by the whole of now, not the whole the chart drew", async () => {
+		const state = await adminLink();
+		await db.exec(
+			`INSERT INTO task VALUES ('t9','a','u1','Later Co','open','2026-11-02T10:00:00Z');`,
+		);
+		const body = JSON.parse(await post("/dashboards/drill", "admin", { state })) as {
+			summary: { value: { v: string }; share?: { value: number; of: string } };
+		};
+		// One Secret Merger Co task of the four there are now (it was one of three when drawn).
+		expect(body.summary.share).toEqual({ value: 0.25, of: "tile" });
+	});
+});

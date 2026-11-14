@@ -15,7 +15,6 @@ import { type Drawn, EngineError, rowSelection } from "@derive-to/dashboards-cor
 import { pinnedSchema, selectionSchema } from "@derive-to/dashboards-core/schema";
 import { base64url, seal, unseal } from "./cursor-seal";
 import { fingerprint, pathDigest, revisionOf } from "./drill-identity";
-import { additiveTotals } from "./drill-totals";
 import type { Answered, Runtime } from "./execute";
 
 // A drill's parts are made by the server from the answer it drew and sealed to the viewer's
@@ -130,19 +129,17 @@ const drillsHere = (scope: DrillScope, query: WireQuery) =>
 	scope.principal.channel === "user" &&
 	scope.rt.options.model.sources[query.source]?.drill !== false;
 
-/** What the drill pins when the answer is drawn: its range, calendar, version, totals and who drew it. */
+/** What the drill pins when the answer is drawn: its range, instant, calendar, version and who drew it. */
 async function pinnedFor(
 	scope: DrillScope,
 	answer: Answered,
 	at: { query: WireQuery; version?: number; now?: Date },
 ): Promise<PinnedExecution> {
 	const { compare } = answer;
-	const totals = additiveTotals(scope.rt.options.model, at.query, answer);
 	return {
 		id: randomId(),
 		by: await fingerprint(scope.rt, scope.principal),
 		revision: await revisionOf(at.query),
-		...(Object.keys(totals).length === 0 ? {} : { totals }),
 		...(answer.receipt.range === undefined ? {} : { range: answer.receipt.range }),
 		...(compare === undefined ? {} : { compare: compare.range }),
 		calendar: answer.receipt.calendar,
@@ -153,7 +150,7 @@ async function pinnedFor(
 
 /**
  * What a client drills an answer with: its execution (range, comparison range, calendar,
- * version, the tile's totals, who drew it) and the answer sealed once (and the comparison
+ * version, who drew it) and the answer sealed once (and the comparison
  * period's). None for a viewer who is not signed in: a public link never drills.
  */
 export async function issueDrill(

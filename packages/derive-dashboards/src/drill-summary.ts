@@ -26,7 +26,7 @@ import {
 } from "@derive-to/dashboards-core/engine";
 import { clockOf, drillRead, mayList, mayRead, readableFor } from "./drill-access";
 import type { Opened } from "./drill-open";
-import { operandLabel, shareOf } from "./drill-share";
+import { operandLabel, parentOf, shareFrom } from "./drill-share";
 import { numberOf } from "./drill-totals";
 import type { Answered } from "./execute";
 import { servesRecords } from "./reading";
@@ -149,7 +149,7 @@ async function linesOn(o: Opened, set: WireQuery, own: Answered, entry: string):
 type Scoped = { row: Map<string, Cell> } & Partial<Record<Scope, Map<string, Cell>>>;
 
 /** A summary's optional parts: the clicked value, the share, the period and the notes a link carries. */
-async function readOptional(
+function readOptional(
 	o: Opened,
 	at: { set: WireQuery; line: LineSemantics; value: Cell; entry: string },
 ) {
@@ -159,7 +159,6 @@ async function readOptional(
 	return {
 		clicked: o.foreign ? undefined : o.selections.at(-1)?.clicked?.[at.entry],
 		operand: operandLabel(o, at.line),
-		share: await shareOf(o, at.set, at.line, at.value),
 		column: resultColumns(model, o.x.query).find((c) => c.id === at.entry),
 		noun: model.sources[at.set.source]?.noun,
 		range: previous ? o.pinned.compare : o.pinned.range,
@@ -189,11 +188,17 @@ export async function summarize(
 	const { model } = o.x.rt.options;
 	const entry = drillMeasure(set, o.drill) ?? "m1";
 	const asked = summaryQuery(model, set, o.drill);
-	const [own, can] = await Promise.all([drillRead(o, asked.query), abilities(o, line, offered)]);
+	// The step before is read beside the drill's own value, not after it.
+	const [own, can, parent] = await Promise.all([
+		drillRead(o, asked.query),
+		abilities(o, line, offered),
+		parentOf(o, set, line),
+	]);
 	const scoped = await linesOn(o, set, own, entry);
 	const value = scoped.row.get(entry) ?? null;
 	const optional = {
-		...(await readOptional(o, { set, line, value, entry })),
+		...readOptional(o, { set, line, value, entry }),
+		share: shareFrom(value, parent),
 		itemCount: lineValue(own, asked.count),
 		rows: asked.all === undefined ? undefined : lineValue(own, asked.all),
 	};

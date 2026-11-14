@@ -10,45 +10,26 @@ import type { Opened } from "./drill-open";
 import { composedOn, lineValue } from "./drill-summary";
 import { numberOf } from "./drill-totals";
 
-/** The value of the step before, and whether its rows may be negative, when no read is needed. */
-function knownParent(
-	o: Opened,
-	entry: string,
-): { value: number; of: "parent" | "tile" } | undefined {
-	if (o.foreign) return undefined;
-	const depth = o.selections.length;
-	if (depth === 1) {
-		const total = o.pinned.totals?.[entry];
-		return total === undefined ? undefined : { value: total, of: "tile" };
-	}
-	const before = numberOf(o.selections[depth - 2]?.clicked?.[entry]);
-	return before === undefined ? undefined : { value: before, of: "parent" };
+/**
+ * The step before's value, read now beside the drill's own (Rules, section 2): only for a line
+ * that adds up, below the root. Read live, as the drill's own value is, so a share never divides
+ * a count of now by a count of when the chart was drawn.
+ */
+export async function parentOf(o: Opened, set: WireQuery, line: LineSemantics) {
+	const below = (o.selections.at(-1)?.steps.length ?? 0) > 0;
+	if (!line.additive || !below) return;
+	return await readParent(o, set);
 }
 
-/**
- * The share of the step before (Rules, section 2): only for a line that adds up, never at the
- * root or a total, and only when no row can be negative. A count's rows cannot be, and its
- * parent is read from what was drawn; a sum's parent is read with its least row value, so a
- * parent of 50 made of 100 and -50 gives no 200% child.
- */
-export async function shareOf(
-	o: Opened,
-	set: WireQuery,
-	line: LineSemantics,
+/** The share of the step before: none for a part below zero or a parent that is not above it. */
+export function shareFrom(
 	value: Cell,
-): Promise<DrillSummary["share"]> {
+	parent: Awaited<ReturnType<typeof parentOf>>,
+): DrillSummary["share"] {
 	const part = numberOf(value);
-	if (part === undefined || !mayShare(o, line, part)) return undefined;
-	const entry = drillMeasure(set, o.drill) ?? "m1";
-	const known = line.counted ? knownParent(o, entry) : undefined;
-	const parent = known ?? (await readParent(o, set));
-	if (parent === undefined || parent.value <= 0) return undefined;
+	if (part === undefined || part < 0 || parent === undefined || parent.value <= 0) return undefined;
 	return { value: part / parent.value, of: parent.of };
 }
-
-/** A share is shown only for a line that adds up, a part that is not negative, below the root. */
-const mayShare = (o: Opened, line: LineSemantics, part: number) =>
-	line.additive && part >= 0 && (o.selections.at(-1)?.steps.length ?? 0) > 0;
 
 /** The step before's value, read with a sum's least row value; none when a row may be negative. */
 async function readParent(o: Opened, set: WireQuery) {
