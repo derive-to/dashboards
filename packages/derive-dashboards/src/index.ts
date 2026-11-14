@@ -8,7 +8,6 @@ import {
 	type DashPlugin,
 	defineModel,
 	type ItemLinksFor,
-	LINK_PART,
 	type ServerCallInput,
 	type SourceName,
 	type UniqueIds,
@@ -87,18 +86,28 @@ function isStream(output: unknown): output is AsyncIterable<unknown> {
  * or `{key.<column>}` for a column of the source's key. A misspelled source or column would
  * otherwise only show as links that never appear: refuse to start.
  */
+/** One `{part}` of a link template: `{id}`, or `{key.<column>}` for a column of the source's key. */
+function checkLinkPart(source: string, part: string, key: readonly string[]): void {
+	if (part === "id") return;
+	const column = part.startsWith("key.") ? part.slice(4) : undefined;
+	if (column === undefined)
+		throw new Error(
+			`itemLinks.${source} names {${part}}: a template names {id} or {key.<column>} only.`,
+		);
+	if (!key.includes(column))
+		throw new Error(
+			`itemLinks.${source} names {${part}}, but "${column}" is not a column of the source's key (${key.join(", ")}).`,
+		);
+}
+
 function checkItemLinks(options: DashOptions): void {
 	for (const [source, template] of Object.entries(options.itemLinks ?? {})) {
 		const def = options.model.sources[source];
 		if (def === undefined)
 			throw new Error(`itemLinks names "${source}", which is not a source of the model.`);
-		for (const [, part = ""] of template.matchAll(LINK_PART)) {
-			const column = part.startsWith("key.") ? part.slice(4) : undefined;
-			if (column !== undefined && !def.key.includes(column))
-				throw new Error(
-					`itemLinks.${source} names {${part}}, but "${column}" is not a column of the source's key (${def.key.join(", ")}).`,
-				);
-		}
+		// Every {…} of the template, not only the ones a link fills: {nope} would stay as text.
+		for (const [, part = ""] of template.matchAll(/\{([^}]*)\}/gu))
+			checkLinkPart(source, part, def.key);
 	}
 }
 

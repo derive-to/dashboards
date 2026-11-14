@@ -27,6 +27,9 @@ describe("starting the server", () => {
 		expect(() =>
 			deriveDashboards({ ...options, itemLinks: { task: "/t/{key.slug}" } } as never),
 		).toThrow(/"slug" is not a column of the source's key/u);
+		expect(() =>
+			deriveDashboards({ ...options, itemLinks: { task: "/t/{nope}" } } as never),
+		).toThrow(/names \{nope\}: a template names \{id\} or \{key.<column>\} only/u);
 	});
 
 	it("checks a model given without defineModel", () => {
