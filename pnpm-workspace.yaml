@@ -8,7 +8,7 @@ catalog:
   canonicalize: ^5.1.0
   temporal-polyfill: ^1.0.8
   zod: ^4.6.7
-  kysely: ^0.29.7
+  kysely: ^0.29.0
   drizzle-orm: 0.45.4
   rou3: ^1.0.0
   hono: 4.13.14
