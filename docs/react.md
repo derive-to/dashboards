@@ -213,7 +213,8 @@ read yet", "waiting on you"). `display` names the query's entries; every key is 
 With no `display`, the first group is the title, the other groups the subtitle, and the last
 value the number. `href` replaces each `{entry}` with that row's value; a row without one drills
 like a table row. Links go through `<DashboardsProvider link>`. Any widget's `display.empty`
-replaces "No data" when its answer has no rows. `DashboardList` lists `default:` dashboards (the
+replaces "No data" when its answer has no rows, and a line or bar chart's `display.colors`
+(`{ Failed: "var(--red)" }`) colors a series by its label. `DashboardList` lists `default:` dashboards (the
 ones your server registers in code) under "Built in", above the ones made in the app.
 
 ## Your own view

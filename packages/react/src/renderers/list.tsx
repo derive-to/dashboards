@@ -1,4 +1,9 @@
-import { isMark, type ResultCell, type ResultColumn } from "@derive-to/dashboards-core";
+import {
+	isMark,
+	type ResultCell,
+	type ResultColumn,
+	type Widget,
+} from "@derive-to/dashboards-core";
 import type { ReactNode } from "react";
 import type { LinkComponent } from "../context";
 import { formatCell } from "../format";
@@ -43,14 +48,33 @@ function defaults(columns: readonly ResultColumn[]) {
 	return { title: groups[0], subtitle: groups.slice(1), meta };
 }
 
-function readDisplay(display: Record<string, unknown> = {}, columns: readonly ResultColumn[]) {
+/**
+ * The answer names a query's entries by place (m1.. measures, d1.. groups, c1.. calcs), as the
+ * server runs it; `display` names them as the widget's query does. This maps one to the other.
+ */
+function answerIds(widget: Widget): ReadonlyMap<string, string> {
+	const query = widget.queries["main"];
+	if (query === undefined) return new Map();
+	return new Map([
+		...query.measures.map((entry, i) => [entry.id, `m${String(i + 1)}`] as const),
+		...(query.dimensions ?? []).map((entry, i) => [entry.id, `d${String(i + 1)}`] as const),
+		...(query.calc ?? []).map((entry, i) => [entry.id, `c${String(i + 1)}`] as const),
+	]);
+}
+
+function readDisplay(widget: Widget, columns: readonly ResultColumn[]) {
+	const display = widget.display ?? {};
+	const ids = answerIds(widget);
+	const id = (entry: string | undefined) =>
+		entry === undefined ? undefined : (ids.get(entry) ?? entry);
 	const fallback = defaults(columns);
+	const href = asText(display["href"]);
 	return {
-		title: asText(display["title"]) ?? fallback.title,
-		subtitle: asList(display["subtitle"]) ?? fallback.subtitle,
-		avatar: asText(display["avatar"]),
-		meta: asText(display["meta"]) ?? fallback.meta,
-		href: asText(display["href"]),
+		title: id(asText(display["title"])) ?? fallback.title,
+		subtitle: asList(display["subtitle"])?.map((entry) => id(entry) ?? entry) ?? fallback.subtitle,
+		avatar: id(asText(display["avatar"])),
+		meta: id(asText(display["meta"])) ?? fallback.meta,
+		href: href?.replaceAll(/\{([^}]+)\}/gu, (_, entry: string) => `{${id(entry) ?? entry}}`),
 	};
 }
 
@@ -100,7 +124,7 @@ function Anchor(props: { href: string; link: LinkComponent | undefined; children
  */
 export function ListTile(props: TileRendererProps) {
 	const { answer } = props;
-	const shown = readDisplay(props.widget.display, answer.columns);
+	const shown = readDisplay(props.widget, answer.columns);
 	const at = (id: string | undefined) => answer.columns.findIndex((c) => c.id === id);
 	const rows = answer.rows.filter((cells) => !cells.some((cell) => isMark(cell)));
 	return (

@@ -7,3 +7,5 @@ A `list` widget: each row an avatar, a title, a subtitle and one number, linked 
 Drill items carry their `link` when the server has `itemLinks`, so a browser client opens them with no copy of the templates.
 
 A number tile shows its query's calc (a share, a rate) when it has one, rather than the first measure the calc divides.
+
+A list's `display` names the widget query's own entries; it maps them to the answer's columns. A line or bar chart's `display.colors` colors a series by its label.

@@ -149,15 +149,25 @@ describe("tile answers", () => {
 				widget={{
 					kind: "list",
 					title: "Most read",
-					queries: { main: query("count") },
+					queries: {
+						main: {
+							...query("count"),
+							dimensions: [
+								{ id: "t", member: "task.title" },
+								{ id: "a", member: "task.owner" },
+								{ id: "s", member: "task.ref" },
+							],
+						},
+					},
+					// The query's own entry ids; the answer names them d1.., m1.. as the server runs it.
 					display: { title: "t", subtitle: ["a"], avatar: "a", meta: "m1", href: "/a/{s}" },
 				}}
 				answer={{
 					widgetId: "read",
 					columns: [
-						{ id: "t", label: "Title", type: "string" },
-						{ id: "a", label: "Author", type: "string" },
-						{ id: "s", label: "Id", type: "string" },
+						{ id: "d1", label: "Title", type: "string" },
+						{ id: "d2", label: "Author", type: "string" },
+						{ id: "d3", label: "Id", type: "string" },
 						{ id: "m1", label: "Views", type: "int" },
 					],
 					rows: [

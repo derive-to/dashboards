@@ -16,8 +16,17 @@ import { Marks, openPoint } from "./marks";
 import { OTHER_KEY, type Series, toSeries } from "./series";
 
 /** A series' colour: the palette in order, and Other always the quiet grey. */
-const color = (s: Series, i: number) =>
-	s.key === OTHER_KEY ? "var(--dd-other)" : `var(--dd-series-${(i % 6) + 1})`;
+/** A widget's own colors by series label (`display.colors`), else the palette in order. */
+const colorsOf = (props: TileRendererProps): Readonly<Record<string, unknown>> => {
+	const colors = props.widget.display?.["colors"];
+	return typeof colors === "object" && colors !== null ? (colors as Record<string, unknown>) : {};
+};
+
+const color = (props: TileRendererProps, s: Series, i: number) => {
+	const own = colorsOf(props)[s.label];
+	if (typeof own === "string") return own;
+	return s.key === OTHER_KEY ? "var(--dd-other)" : `var(--dd-series-${(i % 6) + 1})`;
+};
 
 function axisFormat(series: readonly Series[], locale?: string) {
 	const column = series[0]?.column;
@@ -76,7 +85,7 @@ export function LineTile(props: TileRendererProps) {
 							key={s.key}
 							dataKey={s.key}
 							name={s.label}
-							stroke={color(s, i)}
+							stroke={color(props, s, i)}
 							strokeWidth={2}
 							dot={false}
 							isAnimationActive={false}
@@ -121,7 +130,7 @@ export function BarTile(props: TileRendererProps) {
 							key={s.key}
 							dataKey={s.key}
 							name={s.label}
-							fill={color(s, i)}
+							fill={color(props, s, i)}
 							{...(split ? { stackId: "split" } : {})}
 							radius={split && i < series.length - 1 ? 0 : [4, 4, 0, 0]}
 							isAnimationActive={false}
