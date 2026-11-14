@@ -355,9 +355,14 @@ and the drill law checks it against the oracle for every row of a generated answ
 | Sum | Its rows, with the summed field; the field adds up to the value exactly | `rows` |
 | Average, min, max, percentile | Its rows with a value, highest first | `non-null` |
 | Distinct count | Its distinct values, each with its row count; never "not set" | `distinct` |
-| Ratio | Its denominator's rows, each flagged when it is in the numerator, with "Only <numerator>" | `ratio` |
+| Ratio of row counts | Its denominator's rows, each flagged when it is in the numerator, with "Only <numerator>" | `ratio` |
+| Other ratio (of sums, of distinct counts, a numerator not inside its denominator) | None, with the reason (`RATIO_NOT_ROWS`) | `ratio` |
 | Formula (a calc) | None: an Explanation lists each measure it reads, with its value | `expression` |
 | Snapshot (`partitionBy`) | None yet, with the reason | |
+
+A distinct count's values are paged most rows first, then by value: on unchanged data the pages
+never overlap. Rows arriving between pages can move a value across a page edge, as any list
+ranked by a live count would; Refresh starts from the first page again.
 
 **The summary.** It keeps three numbers apart: the line's value (`value`, and `clicked`, the
 value when the chart was drawn), the item count (`itemCount`, the population's rows, counted by
