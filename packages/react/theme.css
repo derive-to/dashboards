@@ -369,6 +369,11 @@
 	padding: 16px;
 	width: min(880px, calc(100vw - 32px));
 	max-height: calc(100vh - 64px);
+	/* Centered on its own: a host's CSS reset (margin: 0) would pin it to the top-left. */
+	position: fixed;
+	inset: 0;
+	margin: auto;
+	height: fit-content;
 }
 .dd-records::backdrop {
 	background: rgb(0 0 0 / 35%);

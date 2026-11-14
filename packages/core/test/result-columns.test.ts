@@ -12,7 +12,10 @@ const model = defineModel({
 			tenant: { columns: { org: "org_id" } },
 			policy: "all",
 			measures: {},
-			dimensions: { name: { kind: "string", column: "name", collation: "binary" } },
+			dimensions: {
+				name: { kind: "string", column: "name", collation: "binary" },
+				team: { kind: "string", column: "team", collation: "binary" },
+			},
 		},
 		task: {
 			table: "task",
@@ -72,6 +75,19 @@ describe("result columns", () => {
 			{ id: "m2", label: "Spend", type: "decimal", unit: "USD" },
 			{ id: "m3", label: "Logged", type: "decimal" },
 		]);
+	});
+
+	it("name each column by its field when two reach through the same join", () => {
+		const columns = resultColumns(model, {
+			kind: "aggregate",
+			source: "task",
+			measures: [{ id: "m1", measure: "task.count" }],
+			dimensions: [
+				{ id: "d1", member: "task.assignee.name" },
+				{ id: "d2", member: "task.assignee.team" },
+			],
+		});
+		expect(columns.map((c) => c.label)).toEqual(["Assignee name", "Assignee team", "Count"]);
 	});
 
 	it("make a calc exact only when every operand is exact", () => {

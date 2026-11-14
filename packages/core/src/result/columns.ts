@@ -67,12 +67,24 @@ export function resultColumns(model: Model, query: WireQuery): ResultColumn[] {
 	const grain = query.time?.grain;
 	const bucket: ResultColumn[] =
 		grain === undefined ? [] : [{ id: "t", label: words(grain), type: "time", grain }];
-	const dimensions = (query.dimensions ?? []).map((d): ResultColumn => {
-		const resolved = resolveDimension(model, query.source, d.member);
+	const resolvedDims = (query.dimensions ?? []).map((d) => ({
+		d,
+		resolved: resolveDimension(model, query.source, d.member),
+	}));
+	const perJoin = new Map<string, number>();
+	for (const { resolved } of resolvedDims)
+		if (resolved?.join !== undefined)
+			perJoin.set(resolved.join, (perJoin.get(resolved.join) ?? 0) + 1);
+	const dimensions = resolvedDims.map(({ d, resolved }): ResultColumn => {
+		const own = memberLabel(d.member, resolved?.dimension.label);
+		const join = resolved?.join;
+		// Two columns through one join would both read "Artifact": name each by its field too.
 		const label =
-			resolved?.join === undefined
-				? memberLabel(d.member, resolved?.dimension.label)
-				: words(resolved.join);
+			join === undefined
+				? own
+				: (perJoin.get(join) ?? 0) > 1
+					? `${words(join)} ${own.toLowerCase()}`
+					: words(join);
 		return { id: d.id, label, type: dimensionType(resolved?.dimension) };
 	});
 	const measures = query.measures.map((m): ResultColumn => {
