@@ -16,7 +16,7 @@ export type RecordsHint = {
 	key?: "expose" | "hide";
 };
 
-/** What one row of a source is called: `{ one: "deal", other: "deals" }`. */
+/** What one row of a source is called: `{ one: "order", other: "orders" }`. */
 export type Noun = { one: string; other: string };
 
 /** How a number field reads: a currency or unit, and whether it is stored in minor units. */

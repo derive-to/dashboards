@@ -8,7 +8,7 @@ export type DrillMessages = {
 	drillBack: string;
 	/** A breadcrumb that steps back to the tile itself. */
 	drillRoot: (title: string) => string;
-	/** "36 tasks" beside the value, when the rows and the value differ. */
+	/** "36 orders" beside the value, when the rows and the value differ. */
 	drillRows: (count: string) => string;
 	/** "42% of the step before". */
 	drillShare: (percent: string) => string;

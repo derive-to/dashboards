@@ -40,6 +40,11 @@ describe("a drill into a bar", () => {
 			"task.title",
 			"task.createdAt",
 		]);
+		expect(body.view?.items?.[0]?.values).toEqual({
+			"task.priority": "low",
+			"task.title": "Ship export",
+			"task.createdAt": "2026-11-02T10:00:00.000000Z",
+		});
 	});
 
 	it("breaks down by an offered field, each row a selection to go deeper", async () => {

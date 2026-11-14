@@ -46,7 +46,9 @@ function pagesAfter(sorts: readonly Sort[], at: readonly Primitive[]): Fragment[
 /** The columns' values and the order's: what each statement of a page selects. */
 function pageSql(base: SqlBase, ask: RecordsAsk) {
 	const { query } = ask;
-	const { def, columns } = recordLayout(base.input.model, query.source);
+	// The columns asked for are the shaped query's dimensions, which a caller may have chosen.
+	const names = (query.dimensions ?? []).map((d) => d.member.slice(query.source.length + 1));
+	const { def, columns } = recordLayout(base.input.model, query.source, { columns: names });
 	const pass: SqlPass = { ...base, query, span: ask.span, p: prepare(base.b, query, ask.span) };
 	const { b, p } = pass;
 	const value = (id: string, dim: (typeof columns)[number]["dim"]): Fragment =>

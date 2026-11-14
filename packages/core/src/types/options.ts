@@ -84,7 +84,7 @@ export type DashOptions = {
 	compose?: CompositionPolicy;
 	trustedOrigins?: readonly string[];
 	/**
-	 * Where each source's items open in your app, `{ deal: "/deals/{id}" }`: the links an agent's
+	 * Where each source's items open in your app, `{ order: "/orders/{id}" }`: the links an agent's
 	 * drill answers carry (`dashboards_query` rows). The React UI takes the same map as a prop.
 	 */
 	itemLinks?: ItemLinks;

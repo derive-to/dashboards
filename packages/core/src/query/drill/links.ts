@@ -2,7 +2,7 @@ import type { Primitive } from "../../types/primitives";
 
 /**
  * Where each source's items open in the host's app, by source: a path or URL template, such as
- * `{ deal: "/deals/{id}" }`. `{id}` is the item's id, `{key.<column>}` one of its key's values,
+ * `{ order: "/orders/{id}" }`. `{id}` is the item's id, `{key.<column>}` one of its key's values,
  * each encoded for a URL. Plain data, so a server component, the React UI and an agent share it.
  */
 export type ItemLinks = Readonly<Record<string, string>>;

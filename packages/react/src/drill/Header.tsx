@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { useDashboards } from "../context";
 import { formatCell } from "../format";
 
-/** A number of rows in words: "36 tasks" with the source's noun, else "36 rows". */
+/** A number of rows in words: "36 orders" with the source's noun, else "36 rows". */
 export function rowsText(
 	summary: DrillSummary,
 	format: ReturnType<typeof useDashboards>,
@@ -22,7 +22,7 @@ const sameCount = (summary: DrillSummary) =>
 	summary.itemCount !== undefined &&
 	JSON.stringify(summary.itemCount) === JSON.stringify(summary.value);
 
-/** The source's noun alone, for a count that is its rows: "tasks". */
+/** The source's noun alone, for a count that is its rows: "orders". */
 function nounOnly(summary: DrillSummary, format: ReturnType<typeof useDashboards>): string {
 	const n = numberOfCell(summary.value);
 	if (summary.noun === undefined) return format.messages.drillNoun(n);
