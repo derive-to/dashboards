@@ -4,6 +4,7 @@ import type { MeasureDef, Model, Numeric } from "../../model/types";
 import { memberLabel } from "../../result/columns";
 import { aliasPart, lineAlias } from "../alias";
 import type { CalcAlias, MeasureAlias, WireQuery } from "../types";
+import { operandColumn } from "./operand";
 import { flagName, setName, valueName } from "./synthetic";
 import type { Drill, DrillCan, DrillSemantics } from "./types";
 
@@ -46,10 +47,6 @@ const field = (model: Model, source: string, name: string) =>
 	model.sources[source]?.dimensions[name] === undefined ? undefined : `${source}.${name}`;
 
 /** The column a measure reads row by row: a sum's, an average's, a distinct count's. */
-const operandColumn = (def: MeasureDef): string | undefined => {
-	if ("of" in def && typeof def.of === "string") return def.of;
-	return def.kind === "count" ? def.distinct : undefined;
-};
 
 /**
  * The field a measure adds up or ranks, to show: a number field the model shows on its column,

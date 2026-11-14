@@ -3,6 +3,7 @@ import { parseMemberId } from "../../model/member";
 import type { DimensionDef, MeasureDef, Model, Numeric, SourceDef } from "../../model/types";
 import { memberLabel } from "../../result/columns";
 import type { Cell } from "../types";
+import { operandColumn } from "./operand";
 import { branch, FALSE, numeratorExpr, TRUE } from "./synthetic-expr";
 
 // A drill reads a few fields a model need not declare: the rows of any source counted, a
@@ -62,9 +63,9 @@ function measureFields(
 	name: string,
 	m: MeasureDef,
 ): [string, DimensionDef][] {
+	const operand = operandColumn(m);
 	const of = "of" in m && typeof m.of === "string" ? m.of : undefined;
 	const distinct = m.kind === "count" ? m.distinct : undefined;
-	const operand = of ?? distinct;
 	const expr = m.kind === "ratio" ? numeratorExpr(def, source, m.numerator) : undefined;
 	const field = (on: boolean, entry: [string, DimensionDef]) => (on ? [entry] : []);
 	return [
