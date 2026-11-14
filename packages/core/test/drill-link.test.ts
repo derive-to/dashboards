@@ -40,5 +40,7 @@ describe("the records hint", () => {
 		expect(codes({ ...base, key: "hidden" })).toEqual(["HINT_INVALID"]);
 		expect(codes({ ...base, title: "secret" })).toEqual(["HINT_INVALID"]);
 		expect(codes({ ...base, key: "hide", title: "priority" })).toEqual([]);
+		// A title alone: the columns and order keep their defaults.
+		expect(codes({ title: "priority" })).toEqual([]);
 	});
 });

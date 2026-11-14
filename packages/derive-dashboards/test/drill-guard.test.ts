@@ -26,8 +26,8 @@ describe("a server with no secret", () => {
 	it("warns when it starts in production, before any drill", () => {
 		const warn = vi.spyOn(console, "warn").mockReturnValue();
 		vi.stubEnv("NODE_ENV", "production");
-		const { secret: _s, ...options } = fixtureOptions().options;
-		deriveDashboards(options);
+		// The fixture sets no secret.
+		deriveDashboards(fixtureOptions().options);
 		vi.unstubAllEnvs();
 		expect(warn.mock.calls.filter((c) => String(c[0]).includes("no `secret`"))).toHaveLength(1);
 		warn.mockRestore();

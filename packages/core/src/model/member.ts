@@ -77,7 +77,7 @@ const DEFAULT_RECORD_COLUMNS = 12;
 export function recordDimensions(model: Model, sourceName: string): string[] {
 	const def = model.sources[sourceName];
 	if (def === undefined) return [];
-	if (def.records !== undefined)
+	if (def.records?.columns !== undefined)
 		return def.records.columns.filter((n) => def.dimensions[n] !== undefined);
 	const time = def.time ?? Object.entries(def.dimensions).find(([, d]) => d.kind === "time")?.[0];
 	const rank = ([n, d]: [string, DimensionDef]) => shownRank(d, n === time);

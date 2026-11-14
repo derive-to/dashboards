@@ -38,7 +38,7 @@ function columnsOf(model: Model, name: string, def: SourceDef, shape?: RecordSha
 
 /** Newest first by the source's time dimension unless `records.order` says otherwise. */
 function orderOf(def: SourceDef): readonly (readonly [string, "asc" | "desc"])[] {
-	if (def.records !== undefined) return def.records.order;
+	if (def.records?.order !== undefined) return def.records.order;
 	return def.time === undefined ? [] : [[def.time, "desc"]];
 }
 

@@ -5,8 +5,10 @@ import type { DimensionName } from "../types/primitives";
 
 /** The rows behind a tile or a drill: which fields show, in what order, and how a row is named. */
 export type RecordsHint = {
-	order: readonly (readonly [DimensionName, "asc" | "desc"])[];
-	columns: readonly DimensionName[];
+	/** How rows are ordered; newest first by the source's time when left out. */
+	order?: readonly (readonly [DimensionName, "asc" | "desc"])[];
+	/** The fields a row shows; the safe default fields when left out. */
+	columns?: readonly DimensionName[];
 	/** The field that names a row in a list ("name", "subject"). */
 	title?: DimensionName;
 	/**

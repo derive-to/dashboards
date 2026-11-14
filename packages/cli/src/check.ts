@@ -60,7 +60,7 @@ async function partIssues(part: ReturnType<typeof byConnection>[number]): Promis
 function itemsColumns(model: Model): string[] {
 	return Object.entries(model.sources).map(([name, def]) => {
 		const columns = recordDimensions(model, name);
-		const from = def.records === undefined ? "default" : "records.columns";
+		const from = def.records?.columns === undefined ? "default" : "records.columns";
 		return `  ${name}: ${columns.length === 0 ? "(none)" : columns.join(", ")} (${from})`;
 	});
 }

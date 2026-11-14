@@ -190,11 +190,11 @@ function recordIssues(source: SourceDef, path: Path): Issue[] {
 		);
 	};
 	return [
-		...records.columns.flatMap((column, i) => [
+		...(records.columns ?? []).flatMap((column, i) => [
 			...unknown(column, [...path, "columns", i]),
 			...shown(column, [...path, "columns", i]),
 		]),
-		...records.order.flatMap(([column], i) => [
+		...(records.order ?? []).flatMap(([column], i) => [
 			...unknown(column, [...path, "order", i]),
 			...shown(column, [...path, "order", i]),
 		]),
