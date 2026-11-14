@@ -31,6 +31,12 @@ const variables = {
 const { options } = fixtureOptions();
 
 describe("deriveDashboards is typed from its options", () => {
+	it("takes an item link template only for a source of the model", () => {
+		deriveDashboards({ ...options, itemLinks: { task: "/tasks/{id}" } });
+		// @ts-expect-error A source the model does not have.
+		deriveDashboards({ ...options, itemLinks: { notASource: "/x/{id}" } });
+	});
+
 	it("types a plugin's endpoints and error codes, and the model's members", () => {
 		const dash = deriveDashboards({ ...options, plugins: [variables] });
 		// A plugin's endpoint, and the library's own, are server-side calls, typed from the endpoint.

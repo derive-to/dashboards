@@ -3,6 +3,7 @@
 export { EngineError, type EngineErrorCode } from "../error/refusal";
 // The drill's server side (composition, populations, selections): not part of the public API.
 export * from "../query/drill/internal";
+export { limitedDimensions, rankQuery, segmentCuts } from "../query/segments";
 export { assertPlan, type PlanContext } from "./assert";
 export { customReader } from "./custom/reader";
 export type {
@@ -31,6 +32,5 @@ export { type RecordPage, type RecordShape, readRecords } from "./records";
 export type { Answer, EngineInput, Ran } from "./run";
 export { readQuery, runQuery } from "./segmented";
 export { sqlReader } from "./sql-reader";
-export { ENGINE_VERSION } from "./version";
-export { limitedDimensions, rankQuery, segmentCuts } from "../query/segments";
 export { HASHED_RESTRICT } from "./statement";
+export { ENGINE_VERSION } from "./version";

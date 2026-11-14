@@ -41,11 +41,49 @@ function dimensionHintIssues(def: DimensionDef, path: Path): Issue[] {
 	];
 }
 
+/** The keys a `records` hint may have; `link` was removed (routes live in `itemLinks`). */
+const RECORDS_KEYS = new Set(["order", "columns", "title", "key"]);
+
+/** A `records` hint has only its own keys, a `key` of "expose" or "hide", and a title a list may show. */
+function recordsIssues(source: SourceDef, path: Path): Issue[] {
+	const records: object | undefined = source.records;
+	if (records === undefined) return [];
+	const at = [...path, "records"];
+	const title = source.records?.title;
+	const titled = title === undefined ? undefined : source.dimensions[title];
+	const key: unknown = source.records?.key;
+	return [
+		...Object.keys(records).flatMap((k) =>
+			when(
+				!RECORDS_KEYS.has(k),
+				"MODEL_SHAPE",
+				[...at, k],
+				k === "link"
+					? "records.link was removed: pass itemLinks to deriveDashboards and the React UI instead."
+					: `records has no "${k}": it takes order, columns, title and key.`,
+			),
+		),
+		...when(
+			key !== undefined && key !== "expose" && key !== "hide",
+			"HINT_INVALID",
+			[...at, "key"],
+			`records.key is "expose" or "hide", not ${JSON.stringify(key)}.`,
+		),
+		...when(
+			titled !== undefined && (titled.sensitive === true || titled.hidden === true),
+			"HINT_INVALID",
+			[...at, "title"],
+			"A records title is never a sensitive or hidden field: it shows on every item.",
+		),
+	];
+}
+
 /** Each drill and records hint resolves: preferred fields, the records title, tones and formats. */
 export function drillIssues(source: SourceDef, path: Path): Issue[] {
 	const prefer = source.drill === false ? [] : (source.drill?.prefer ?? []);
 	const title = source.records?.title;
 	return [
+		...recordsIssues(source, path),
 		...prefer.flatMap((entry, i) =>
 			when(
 				!names(source, entry),

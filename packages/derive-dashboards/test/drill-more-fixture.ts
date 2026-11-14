@@ -1,10 +1,10 @@
-import { ref } from "./drill-fixture";
 import type { Doc, Viewer } from "@derive-to/dashboards-core";
 import { defineModel } from "@derive-to/dashboards-core";
 import { foldFunctionSql } from "@derive-to/dashboards-core/engine";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll } from "vitest";
 import { deriveDashboards, postgresConnection } from "../src/index";
+import { ref } from "./drill-fixture";
 
 /**
  * Sales with no count measure and no field on their amounts or buyers, a ratio with a `where`,

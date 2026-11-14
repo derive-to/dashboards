@@ -10,10 +10,16 @@ import type { Primitive } from "../../types/primitives";
  */
 export type ItemLinks = Readonly<Record<string, string>>;
 
-/** A link template per source of a model, so a misspelled source does not compile. */
-export type ItemLinksFor<M> = M extends { sources: infer S }
-	? Readonly<Partial<Record<keyof S & string, string>>>
-	: ItemLinks;
+/** The source names of a model. */
+type SourcesOf<M> = M extends { sources: infer S } ? keyof S & string : string;
+
+/**
+ * A link template per source of a model: `L`, the map as written, may name no other source, so
+ * a misspelled one does not compile.
+ */
+export type ItemLinksFor<M, L = unknown> = Readonly<Partial<Record<SourcesOf<M>, string>>> & {
+	readonly [K in Exclude<keyof L, SourcesOf<M>>]: never;
+};
 
 /** The parts a link template may name: `{id}` and `{key.<column>}`. */
 export const LINK_PART = /\{(id|key\.[A-Za-z_]\w*)\}/gu;

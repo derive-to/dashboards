@@ -1,6 +1,6 @@
-import type { Cuts } from "./drill/types";
 import type { Primitive } from "../types/primitives";
 import { aliasPart } from "./alias";
+import type { Cuts } from "./drill/types";
 import type { WireFilter } from "./filter";
 import { formulaRefs } from "./formulas";
 import type { Cell, WireQuery } from "./types";

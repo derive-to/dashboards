@@ -4,10 +4,15 @@ import { bounded, pastDeadline } from "./bounded";
 import { HttpError } from "./http";
 import { describePostgres, introspectPostgres } from "./introspect";
 
-/** Runs one statement with its parameters and returns its rows as arrays, in select order. */
+/**
+ * Runs one statement with its parameters and returns its rows as arrays, in select order.
+ * `signal` aborts when the request no longer wants the answer (the person moved on): a driver
+ * that can should cancel the statement in the database then (`nodePostgres` does).
+ */
 export type RunSql = (
 	text: string,
 	params: readonly unknown[],
+	options?: { signal?: AbortSignal },
 ) => Promise<readonly (readonly unknown[])[]>;
 
 export type PostgresConnectionOptions = {
@@ -88,7 +93,8 @@ function sessionOf(run: RunSql, options: RunOptions, concurrent: boolean): ReadS
 			options.signal.throwIfAborted();
 			if (Date.now() >= options.deadline) throw pastDeadline();
 			try {
-				return { rows: arrayRows(await bounded(run(sql.text, sql.params), options)) };
+				const rows = run(sql.text, sql.params, { signal: options.signal });
+				return { rows: arrayRows(await bounded(rows, options)) };
 			} catch (error) {
 				if (timedOut(error)) throw pastDeadline();
 				// Fails closed with a reason, never as a server error: most often the viewer's tenant

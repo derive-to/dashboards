@@ -272,3 +272,21 @@ describe("a drill in a link", () => {
 		expect(decodeView([["dd.drill", '{"path":1}']]).dropped).toEqual(["drill"]);
 	});
 });
+
+describe("the records hint", () => {
+	const withRecords = (records: object) => ({
+		...model,
+		sources: { ...model.sources, task: { ...model.sources.task, records } },
+	});
+	const codes = (records: object) =>
+		validateModel(withRecords(records) as typeof model).map((i) => i.code);
+
+	it("refuses the removed link, an unknown key, a key that is not expose or hide, and a sensitive title", () => {
+		const base = { order: [], columns: ["status"] };
+		expect(codes({ ...base, link: "/tasks/{id}" })).toEqual(["MODEL_SHAPE"]);
+		expect(codes({ ...base, colour: "red" })).toEqual(["MODEL_SHAPE"]);
+		expect(codes({ ...base, key: "hidden" })).toEqual(["HINT_INVALID"]);
+		expect(codes({ ...base, title: "secret" })).toEqual(["HINT_INVALID"]);
+		expect(codes({ ...base, key: "hide", title: "priority" })).toEqual([]);
+	});
+});

@@ -20,6 +20,16 @@ describe("starting the server", () => {
 		).toThrow(new RegExp(`connections\\.${key}\` is not a connection.*postgresConnection`, "u"));
 	});
 
+	it("refuses an item link to a source the model lacks, or to a column not in its key", () => {
+		const { options } = fixtureOptions();
+		expect(() => deriveDashboards({ ...options, itemLinks: { taks: "/t/{id}" } } as never)).toThrow(
+			/itemLinks names "taks"/u,
+		);
+		expect(() =>
+			deriveDashboards({ ...options, itemLinks: { task: "/t/{key.slug}" } } as never),
+		).toThrow(/"slug" is not a column of the source's key/u);
+	});
+
 	it("checks a model given without defineModel", () => {
 		const { options } = fixtureOptions();
 		const sources = { ...options.model.sources, bad: { in: "nowhere" } };

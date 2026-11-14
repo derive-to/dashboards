@@ -1,7 +1,7 @@
-import { ref } from "./drill-fixture";
 import type { Viewer } from "@derive-to/dashboards-core";
 import { describe, expect, it } from "vitest";
 import { dashboardTools } from "../src/mcp/index";
+import { ref } from "./drill-fixture";
 import { dash } from "./fixture";
 
 /**

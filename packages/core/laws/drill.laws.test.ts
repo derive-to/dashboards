@@ -171,7 +171,10 @@ const num = (cell: unknown) =>
 /** What each dimension's own limit kept, as the engine reports it (`Ran.cuts`), by the oracle. */
 function cutsOf(data: ReturnType<typeof dataOf>, query: WireQuery) {
 	const kept = new Map(
-		limitedDimensions(query).map((i) => [i, (answer(data, rankQuery(query, i)) ?? []).map((r) => r[0] ?? null)]),
+		limitedDimensions(query).map((i) => [
+			i,
+			(answer(data, rankQuery(query, i)) ?? []).map((r) => r[0] ?? null),
+		]),
 	);
 	// The rank query's cells are plain values: it groups by one field and draws no marks.
 	return segmentCuts(query, kept as Map<number, (string | number | boolean | null)[]>);

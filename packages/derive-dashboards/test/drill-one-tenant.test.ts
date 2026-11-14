@@ -1,10 +1,10 @@
-import { ref } from "./drill-fixture";
 import type { Doc, Viewer } from "@derive-to/dashboards-core";
 import { defineModel } from "@derive-to/dashboards-core";
 import { foldFunctionSql } from "@derive-to/dashboards-core/engine";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { deriveDashboards, postgresConnection } from "../src/index";
+import { ref } from "./drill-fixture";
 
 /**
  * A third shape: an app of one tenant (no tenant keys), a source reached through a one-row

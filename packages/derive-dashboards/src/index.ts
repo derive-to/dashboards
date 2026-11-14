@@ -7,6 +7,8 @@ import {
 	type DashOptions,
 	type DashPlugin,
 	defineModel,
+	type ItemLinksFor,
+	LINK_PART,
 	type ServerCallInput,
 	type SourceName,
 	type UniqueIds,
@@ -79,6 +81,26 @@ function isStream(output: unknown): output is AsyncIterable<unknown> {
 	);
 }
 
+/**
+ * Each `itemLinks` template names a source of the model and only parts its items have: `{id}`,
+ * or `{key.<column>}` for a column of the source's key. A misspelled source or column would
+ * otherwise only show as links that never appear: refuse to start.
+ */
+function checkItemLinks(options: DashOptions): void {
+	for (const [source, template] of Object.entries(options.itemLinks ?? {})) {
+		const def = options.model.sources[source];
+		if (def === undefined)
+			throw new Error(`itemLinks names "${source}", which is not a source of the model.`);
+		for (const [, part = ""] of template.matchAll(LINK_PART)) {
+			const column = part.startsWith("key.") ? part.slice(4) : undefined;
+			if (column !== undefined && !def.key.includes(column))
+				throw new Error(
+					`itemLinks.${source} names {${part}}, but "${column}" is not a column of the source's key (${def.key.join(", ")}).`,
+				);
+		}
+	}
+}
+
 /** One endpoint by path; a streamed answer is read to its end and comes back as its lines. */
 async function callPath(
 	byPath: ReadonlyMap<string, (input?: ServerCallInput) => Promise<unknown>>,
@@ -110,10 +132,13 @@ export function deriveDashboards<const O extends DashOptions>(
 		plugins?: UniqueIds<O["plugins"]>;
 		/** Typed from the model: with tenant keys, the viewer must carry a value for each. */
 		viewer: (request: Request) => Awaitable<ViewerFor<O["model"]> | null>;
+		/** Typed from the model: a template per source, and no source the model lacks. */
+		itemLinks?: ItemLinksFor<O["model"], O["itemLinks"]>;
 	},
 ): DashServer<O> {
 	defineModel(options.model);
 	checkConnections(options);
+	checkItemLinks(options);
 	const checked = { ...options, dashboards: checkedDashboards(options) };
 	const rt = {
 		options: checked,

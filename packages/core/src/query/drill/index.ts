@@ -1,7 +1,7 @@
 // Drill-in: the rows behind a mark, as more `where` on the tile's own query. The public entry
 // carries the types a host reads and the link rule; the rest is the server's, exported from
 // the engine entry (`@derive-to/dashboards-core/engine`).
-export { type ItemLinks, itemLink } from "./links";
+export { type ItemLinks, type ItemLinksFor, itemLink, LINK_PART } from "./links";
 export type {
 	Cuts,
 	Drill,

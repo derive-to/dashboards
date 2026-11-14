@@ -62,3 +62,39 @@ describe("nodePostgres", () => {
 		expect(sent.at(-1)).toBe("ROLLBACK");
 	});
 });
+
+describe("nodePostgres when the request stops waiting", () => {
+	it("cancels the running statement in the database, by its backend's id", async () => {
+		const cancels: unknown[] = [];
+		let finish: (v: { rows: unknown[] }) => void = () => undefined;
+		const slow: PgPool = {
+			query: (config) => {
+				cancels.push(config.values);
+				finish({ rows: [] });
+				return Promise.resolve({ rows: [] });
+			},
+			connect: () =>
+				Promise.resolve({
+					processID: 4242,
+					query: (config) =>
+						config.text === "SELECT pg_sleep(60)"
+							? new Promise<{ rows: unknown[] }>((resolve) => {
+									finish = resolve;
+								})
+							: Promise.resolve({ rows: [] }),
+					release() {
+						// Nothing pooled to give back.
+					},
+				}),
+		};
+		const stop = new AbortController();
+		const { connection } = nodePostgres(slow);
+		const read = connection.session({ ...options, signal: stop.signal }, (s) =>
+			s.run({ text: "SELECT pg_sleep(60)", params: [] }),
+		);
+		await new Promise((r) => setTimeout(r, 5));
+		stop.abort();
+		await expect(read).rejects.toThrow();
+		expect(cancels).toEqual([[4242]]);
+	});
+});

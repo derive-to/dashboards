@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { drill, post, ref, rowAt, stateFor, tile } from "./drill-fixture";
 
 /**
@@ -11,6 +11,16 @@ import { drill, post, ref, rowAt, stateFor, tile } from "./drill-fixture";
 
 const ids = (body: Awaited<ReturnType<typeof drill>>["body"]) =>
 	body.view?.items?.map((i) => i.key?.["id"]);
+
+describe("a server with no secret", () => {
+	it("warns once, when it first gives a drill, that its links open only on this process", async () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+		await tile("a", "byStatus");
+		await tile("a", "byStatus");
+		expect(warn.mock.calls.filter((c) => String(c[0]).includes("no `secret`"))).toHaveLength(1);
+		warn.mockRestore();
+	});
+});
 
 describe("a link opened by another viewer", () => {
 	it("opens without the value they clicked, and says its counts are this viewer's", async () => {
