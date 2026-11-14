@@ -53,8 +53,11 @@ function More({ d }: { d: DrillController }) {
 		<button
 			type="button"
 			className="dd-records-more"
-			disabled={d.items.loadingMore}
-			onClick={() => void d.items.more()}
+			// Not disabled while loading: a disabled button drops focus to the page.
+			aria-disabled={d.items.loadingMore}
+			onClick={() => {
+				if (!d.items.loadingMore) void d.items.more();
+			}}
 		>
 			{label}
 		</button>
@@ -144,8 +147,10 @@ export function Main({
 	return (
 		<>
 			<FieldPicker d={d} />
-			<Body d={d} props={props} />
-			<ItemsFoot d={d} />
+			<div className="dd-drill-body" aria-busy={d.updating} data-updating={d.updating || undefined}>
+				<Body d={d} props={props} />
+				<ItemsFoot d={d} />
+			</div>
 		</>
 	);
 }

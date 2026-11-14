@@ -184,8 +184,8 @@ export function useDrill({ state, onStateChange }: DrillOptions) {
 	const asked = useSWR(key, () =>
 		state === undefined ? Promise.reject(new Error("No drill.")) : ask(state),
 	);
-	const answer = asked.data;
-	useNormalized(cacheScope, state, answer, onStateChange);
+	const { answer, updating } = useSteady(state, asked.data);
+	useNormalized(cacheScope, state, asked.data, onStateChange);
 	const shown = answer?.view;
 	const itemsView = shown?.by === "items" ? shown : undefined;
 	const pages = useMorePages(`${cacheScope}|${key?.[2] ?? ""}`, state, itemsView, ask);
@@ -195,11 +195,30 @@ export function useDrill({ state, onStateChange }: DrillOptions) {
 		...answered(answer),
 		view: state?.view,
 		items: { ...pages, view: itemsView },
-		status: statusOf(asked),
+		status: updating ? ("ready" as const) : statusOf(asked),
+		/** A new view of the same step is loading: the last one stays, its controls with it. */
+		updating,
 		error: asked.error instanceof Error ? asked.error : undefined,
 		retry: () => void asked.mutate(),
 		...movesOf(state, onStateChange),
 	};
+}
+
+/** Where a drill stands: its origin and path, not its view. */
+const stepOf = (state: DrillState) =>
+	JSON.stringify([state.origin, state.execution, state.path, state.entry ?? null]);
+
+/**
+ * The answer to show: the new one, or while a new view of the same step loads (another field,
+ * a search, Only), the last one, so the controls a person is using stay where they are.
+ */
+function useSteady(state: DrillState | undefined, fresh: DrillAnswer | undefined) {
+	const last = useRef<{ step: string; answer: DrillAnswer } | undefined>(undefined);
+	const step = state === undefined ? undefined : stepOf(state);
+	if (fresh !== undefined && step !== undefined) last.current = { step, answer: fresh };
+	const held =
+		fresh === undefined && last.current?.step === step ? last.current?.answer : undefined;
+	return { answer: fresh ?? held, updating: held !== undefined };
 }
 
 /** What an answer shows: its summary, its breadcrumbs, its view. */

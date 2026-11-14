@@ -1651,6 +1651,11 @@
 	.dd-drill-bars,
 	.dd-items,
 	.dd-drill-operands,
+	.dd-drill-body[data-updating] {
+		opacity: 0.55;
+		transition: opacity 120ms;
+	}
+
 	.dd-drill-skeleton {
 		display: flex;
 		flex-direction: column;
