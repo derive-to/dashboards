@@ -23,7 +23,8 @@ export function Tabs({ d }: { d: DrillController }) {
 		const tabs = [
 			...event.currentTarget.querySelectorAll<HTMLButtonElement>("[role=tab]:not(:disabled)"),
 		];
-		const at = tabs.findIndex((t) => t === event.target);
+		const { target } = event;
+		const at = target instanceof HTMLButtonElement ? tabs.indexOf(target) : -1;
 		tabs[(at + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length]?.focus();
 	};
 	return (

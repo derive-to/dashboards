@@ -15,10 +15,12 @@ export type ResultColumn = {
 	member?: string;
 	/** On the time bucket column: the grain its labels name. */
 	grain?: Grain;
-	/** On a calc's column: how its values read. */
+	/** On a calc's column, or a ratio the model reads as a percent: how its values read. */
 	format?: Format;
 	/** On a calc that reads the comparison period: a change, shown with its sign (+3.2%). */
 	signed?: true;
+	/** On a ratio read as a percent: its values are fractions of one (0.55 reads 55%), not points. */
+	fraction?: true;
 };
 
 /** A column of a records page: the member it shows, labelled and typed from the model. */

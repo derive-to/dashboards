@@ -1,0 +1,73 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import type { TileDrill } from "../src/drill/props";
+import { formatCell } from "../src/format";
+import { ENGLISH } from "../src/messages";
+import { TableTile } from "../src/renderers/index";
+
+afterEach(cleanup);
+
+const answer = {
+	widgetId: "byAssignee",
+	columns: [
+		{ id: "d1", label: "Assignee", type: "string", member: "task.assignee" },
+		{ id: "m1", label: "Hours", type: "decimal" },
+		{ id: "m2", label: "Tasks", type: "int" },
+	],
+	rows: [["Ada", { t: "decimal", v: "12.5" }, { t: "int", v: "3" }]],
+	status: "complete",
+	receipt: {},
+} as const;
+
+/** A drill that opens only when a line is named, as an answer of two lines asks. */
+function namedOnly(opened: string[]): TileDrill {
+	return {
+		open: () => {
+			// Not clicked here.
+		},
+		openAll: () => {
+			// Not clicked here.
+		},
+		props: (_row, entry) =>
+			entry === undefined
+				? undefined
+				: {
+						role: "button",
+						tabIndex: 0,
+						"aria-label": `open ${entry}`,
+						"data-drill": "",
+						onClick: () => {
+							opened.push(entry);
+						},
+						onKeyDown: () => {
+							// Not pressed here.
+						},
+					},
+	};
+}
+
+describe("a table of two lines", () => {
+	it("drills each value cell into its own line, since the row alone cannot say which", () => {
+		const opened: string[] = [];
+		render(
+			<TableTile
+				answer={answer as never}
+				widget={{ kind: "table" } as never}
+				messages={ENGLISH}
+				locale="en-US"
+				drill={namedOnly(opened)}
+			/>,
+		);
+		fireEvent.click(screen.getByRole("button", { name: "open m2" }));
+		fireEvent.click(screen.getByRole("button", { name: "open m1" }));
+		expect(opened).toEqual(["m2", "m1"]);
+	});
+});
+
+describe("a ratio read as a percent", () => {
+	it("reads its fraction of one as a percent: 0.55 is 55%", () => {
+		const rate = { type: "decimal" as const, format: "percent" as const, fraction: true as const };
+		expect(formatCell({ t: "decimal", v: "0.554084" }, rate, { locale: "en-US" })).toBe("55.41%");
+		expect(formatCell(0.5, { ...rate, type: "float" }, { locale: "en-US" })).toBe("50.00%");
+	});
+});

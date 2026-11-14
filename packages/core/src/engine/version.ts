@@ -4,4 +4,4 @@
  * so an answer cached by older code is never read. `test/engine-version.test.ts` checks it
  * against the files and prints the new value when they change.
  */
-export const ENGINE_VERSION = "b706cbad1de005da";
+export const ENGINE_VERSION = "60f438f5e07fc566";

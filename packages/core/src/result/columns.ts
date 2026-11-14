@@ -22,6 +22,16 @@ export function memberLabel(id: string, label?: string): string {
 	return label ?? words(lastPart(id));
 }
 
+/** How a measure's values read: its unit, and a ratio the model reads as a percent of one. */
+function readsAs(def: MeasureDef | undefined) {
+	const unit = def !== undefined && "unit" in def ? def.unit : undefined;
+	const percent = def?.kind === "ratio" && def.format === "percent";
+	return {
+		...(unit === undefined ? {} : { unit }),
+		...(percent ? { format: "percent" as const, fraction: true as const } : {}),
+	};
+}
+
 /** A measure's cell type: counts are integers, percentiles float, the rest as declared. */
 function measureType(model: Model, source: string, def: MeasureDef): ColumnType {
 	if (def.kind === "count") return "int";
@@ -98,13 +108,11 @@ export function resultColumns(model: Model, query: WireQuery): ResultColumn[] {
 	const dimensions = dimensionColumns(model, query);
 	const measures = query.measures.map((m): ResultColumn => {
 		const def = resolveMeasure(model, query.source, m.measure);
-		const unit =
-			def !== undefined && "unit" in def && def.unit !== undefined ? def.unit : undefined;
 		return {
 			id: m.id,
 			label: m.label ?? memberLabel(m.measure, def?.label),
 			type: def === undefined ? "float" : measureType(model, query.source, def),
-			...(unit === undefined ? {} : { unit }),
+			...readsAs(def),
 		};
 	});
 	const types = new Map(measures.map((c) => [c.id, c.type]));

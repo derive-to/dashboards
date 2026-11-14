@@ -106,8 +106,14 @@ function spans(cells: readonly ResultCell[]): { cell: ResultCell; at: number; sp
 /** One table row. A row that folds dimensions is a summary, labelled where it folds them. */
 function Row({ cells, columns, format, drill }: RowProps) {
 	const summary = cells.some((cell) => isMark(cell));
+	// One line: the row is the mark. Several: each value cell drills its own line.
+	const whole = drill?.props(cells);
+	const cellMarks = (column: ResultColumn | undefined) =>
+		whole === undefined && column !== undefined && isMeasure(column)
+			? drill?.props(cells, column.id)
+			: undefined;
 	return (
-		<tr className={summary ? "dd-table-summary" : undefined} {...drill?.props(cells)}>
+		<tr className={summary ? "dd-table-summary" : undefined} {...whole}>
 			{spans(cells).map(({ cell, at, span }) => {
 				const column = columns[at];
 				const numeric = column !== undefined && isMeasure(column);
@@ -118,7 +124,7 @@ function Row({ cells, columns, format, drill }: RowProps) {
 						</th>
 					);
 				return (
-					<td key={column?.id ?? at} data-numeric={numeric}>
+					<td key={column?.id ?? at} data-numeric={numeric} {...cellMarks(column)}>
 						{cell === null && column !== undefined && !numeric
 							? format.messages.empty
 							: formatCell(cell, column, format)}

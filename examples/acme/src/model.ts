@@ -81,6 +81,7 @@ export const acmeModel = defineModel({
 					denominator: "count",
 					merge: "none",
 					label: "Done rate",
+					format: "percent",
 				},
 				hours: {
 					kind: "sum",

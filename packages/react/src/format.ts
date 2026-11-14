@@ -17,7 +17,7 @@ export function plotValue(cell: ResultCell): number | null {
 }
 
 /** What formatting reads of a column: its type, and a time bucket's grain or a money unit. */
-type Shape = Pick<ResultColumn, "type" | "grain" | "unit" | "format" | "signed">;
+type Shape = Pick<ResultColumn, "type" | "grain" | "unit" | "format" | "signed" | "fraction">;
 
 /**
  * A cell as text for a person, in their locale and words. A renderer can pass its own props as
@@ -42,7 +42,12 @@ function numberText(
 	column: Partial<Shape> | undefined,
 	locale?: string,
 ): string {
-	if (column?.format === "percent") return percentText(cell, column.signed === true, locale);
+	if (column?.format === "percent")
+		return percentText(
+			cell,
+			{ signed: column.signed === true, fraction: column.fraction === true },
+			locale,
+		);
 	if (column?.format === "duration")
 		return durationText(typeof cell === "number" ? cell : Number(cell.v), locale);
 	const currency = currencyOf(column?.unit);
@@ -57,17 +62,25 @@ function numberText(
  * A value in percent points (42.5) as a percent (42.5%). Exact digits move two places as text,
  * so Intl formats them without a float.
  */
-function percentText(cell: number | { v: string }, signed: boolean, locale?: string): string {
+function percentText(
+	cell: number | { v: string },
+	how: { signed: boolean; fraction: boolean },
+	locale?: string,
+): string {
+	const { signed } = how;
+	// A fraction (0.55) is already what Intl's percent multiplies; points (55) move two places.
+	const shift = how.fraction ? "" : "E-2";
 	const style = {
 		style: "percent" as const,
 		minimumFractionDigits: 2,
 		maximumFractionDigits: 2,
 		signDisplay: signed ? ("exceptZero" as const) : ("auto" as const),
 	};
-	if (typeof cell === "number") return new Intl.NumberFormat(locale, style).format(cell / 100);
+	if (typeof cell === "number")
+		return new Intl.NumberFormat(locale, style).format(how.fraction ? cell : cell / 100);
 	// Intl formats decimal text exactly (ES2023 NumberFormat v3); the type only lacks the brand.
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion
-	return new Intl.NumberFormat(locale, style).format(`${cell.v}E-2` as `${number}`);
+	return new Intl.NumberFormat(locale, style).format(`${cell.v}${shift}` as `${number}`);
 }
 
 const DURATION_UNITS = [

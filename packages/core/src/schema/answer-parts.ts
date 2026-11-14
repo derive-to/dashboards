@@ -31,6 +31,7 @@ export const column = z.looseObject({
 	grain: grain.exactOptional(),
 	format: z.enum(["number", "percent", "currency", "duration"]).exactOptional(),
 	signed: z.literal(true).exactOptional(),
+	fraction: z.literal(true).exactOptional(),
 }) satisfies z.ZodType<ResultColumn>;
 
 const resolvedRange = z.looseObject({ from: z.string(), to: z.string() });

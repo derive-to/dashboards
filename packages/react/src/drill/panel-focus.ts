@@ -33,10 +33,8 @@ function returnTarget(back: Element | null, widgetId: string | undefined) {
  */
 export function useFocusReturn(panel: RefObject<HTMLElement | null>, widgetId: string | undefined) {
 	const opener = useRef<Element | null>(null);
-	const scroll = useRef(0);
 	if (opener.current === null && typeof document !== "undefined") {
 		opener.current = document.activeElement;
-		scroll.current = globalThis.scrollY ?? 0;
 	}
 	useEffect(() => {
 		const tile = tileOf(widgetId);
@@ -45,8 +43,14 @@ export function useFocusReturn(panel: RefObject<HTMLElement | null>, widgetId: s
 		return () => {
 			if (tile) delete tile.dataset.drilling;
 			if (movedAway(inside)) return;
-			returnTarget(opener.current, widgetId)?.focus({ preventScroll: true });
-			if (onPhone()) globalThis.scrollTo?.({ top: scroll.current });
+			const target = returnTarget(opener.current, widgetId);
+			target?.focus({ preventScroll: true });
+			// On a phone the drill was a page of its own: once the dashboard is back, bring the tile
+			// it came from into view rather than the page's top.
+			if (onPhone())
+				requestAnimationFrame(() => {
+					(tileOf(widgetId) ?? target)?.scrollIntoView({ block: "center" });
+				});
 		};
 	}, [panel, widgetId]);
 }
