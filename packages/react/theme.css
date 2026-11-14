@@ -1399,6 +1399,9 @@ tr[data-drill]:focus-visible {
 }
 .dd-drill-modes {
 	border: 0;
+	margin: 0;
+	padding: 0;
+	min-inline-size: 0;
 	justify-content: flex-end;
 }
 .dd-drill-by select {

@@ -127,7 +127,7 @@ const VIEWERS: Record<string, Viewer & { tenant: { org: string } }> = {
 	n: { id: "u3", tenant: { org: "a" }, roles: [] },
 };
 
-export const dash = deriveDashboards({
+const dash = deriveDashboards({
 	model,
 	viewer: (request: Request) => VIEWERS[request.headers.get("x-viewer") ?? ""] ?? null,
 	access: {

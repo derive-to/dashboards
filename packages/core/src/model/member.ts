@@ -66,7 +66,7 @@ function shownRank(def: DimensionDef, isTime: boolean): number {
 }
 
 /** A records view's columns when the source names none: up to this many of its dimensions. */
-export const DEFAULT_RECORD_COLUMNS = 4;
+const DEFAULT_RECORD_COLUMNS = 4;
 
 /**
  * The dimensions a records view of a source shows, by name: its `records.columns`, or else up

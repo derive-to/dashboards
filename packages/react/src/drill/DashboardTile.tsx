@@ -34,7 +34,12 @@ function useTileHost(
 						origin: (id) => ({ kind: "dashboard", dashboardId, widgetId: id, picks }),
 						onDrill: (state) => {
 							let prevented = false;
-							latest.current.props.onDrill?.({ state, preventDefault: () => (prevented = true) });
+							latest.current.props.onDrill?.({
+								state,
+								preventDefault: () => {
+									prevented = true;
+								},
+							});
 							if (!prevented) latest.current.open(state);
 						},
 					},
@@ -86,7 +91,9 @@ export function DashboardTile(props: DashboardTileProps) {
 					{...props}
 					state={drill}
 					title={widget.title}
-					onStateChange={(next) => setDrill(next)}
+					onStateChange={(next) => {
+						setDrill(next);
+					}}
 				/>
 			</div>
 		</DrillHostContext.Provider>

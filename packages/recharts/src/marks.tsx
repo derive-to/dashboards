@@ -2,7 +2,7 @@ import type { TileRendererProps } from "@derive-to/dashboards-react";
 import type { Drawn, Series } from "./series";
 
 /** The line a series draws: its own column, or for a split chart the value it splits. */
-export const entryOf = (s: Series) => s.column.id;
+const entryOf = (s: Series) => s.column.id;
 
 /** Opens the drill of the row behind a point of a series, if a row stands behind it. */
 export function openPoint(
@@ -39,9 +39,9 @@ export function Marks({
 	if (marks.length === 0) return null;
 	return (
 		<ul className="dd-chart-marks">
-			{marks.map(({ key, props }) => (
+			{marks.map(({ key, props: { role: _role, tabIndex: _tab, ...props } }) => (
 				<li key={key}>
-					<button type="button" {...props} role={undefined} tabIndex={undefined}>
+					<button type="button" {...props}>
 						{props["aria-label"]}
 					</button>
 				</li>

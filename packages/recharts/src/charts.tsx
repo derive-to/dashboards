@@ -128,8 +128,9 @@ export function BarTile(props: TileRendererProps) {
 							{...(drill === undefined
 								? {}
 								: {
-										onClick: (_bar: unknown, point: number) =>
-											openPoint(drill, drawn, { point, series: s }),
+										onClick: (_bar: unknown, point: number) => {
+											openPoint(drill, drawn, { point, series: s });
+										},
 									})}
 						/>
 					))}

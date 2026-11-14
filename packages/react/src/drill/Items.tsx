@@ -116,7 +116,13 @@ function helpersOf(options: ItemOptions, item: DrillItem, base: ItemHelpers): It
 	return {
 		...base,
 		...(href === undefined ? {} : { href }),
-		...(onItem === undefined ? {} : { open: () => onItem(item, {}) }),
+		...(onItem === undefined
+			? {}
+			: {
+					open: () => {
+						onItem(item, {});
+					},
+				}),
 	};
 }
 
@@ -163,7 +169,7 @@ export function Items(props: {
 		return <p className="dd-tile-state">{format.messages.drillNoItems}</p>;
 	return (
 		<>
-			<div className="dd-drill-modes" role="group" aria-label={format.messages.drillViews.items}>
+			<fieldset className="dd-drill-modes" aria-label={format.messages.drillViews.items}>
 				{(["list", "table"] as const).map((m) => (
 					<button
 						key={m}
@@ -177,7 +183,7 @@ export function Items(props: {
 						{m === "list" ? format.messages.drillList : format.messages.drillTable}
 					</button>
 				))}
-			</div>
+			</fieldset>
 			{mode === "table" ? <Table view={view} items={props.items} /> : <List {...props} />}
 		</>
 	);

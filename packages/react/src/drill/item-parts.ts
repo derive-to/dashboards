@@ -10,7 +10,7 @@ function shortDate(text: string, locale?: string): string {
 }
 
 /** One value as a list shows it: a date short, a boolean as its field's name when true. */
-export function valueText(
+function valueText(
 	cell: Cell,
 	column: RecordColumn,
 	format: CellFormat & { messages: Messages },

@@ -23,6 +23,9 @@ export type DrillPanelProps = ItemOptions & {
 
 const VIEWS = ["breakdown", "trend", "items", "explanation"] as const;
 
+/** A view by its name, as a tab opens it: Breakdown with no field lets the server pick one. */
+const viewOf = (by: (typeof VIEWS)[number]): DrillView => ({ by });
+
 /** The views as tabs; one the drill cannot show is disabled, with its reason on hover. */
 function Tabs({ d }: { d: DrillController }) {
 	const { messages } = useDashboards();
@@ -40,7 +43,9 @@ function Tabs({ d }: { d: DrillController }) {
 						aria-selected={d.view?.by === v}
 						disabled={!ok.ok}
 						title={ok.ok ? undefined : ok.reason}
-						onClick={() => d.setView({ by: v } as DrillView)}
+						onClick={() => {
+							d.setView(viewOf(v));
+						}}
 					>
 						{messages.drillViews[v]}
 					</button>
@@ -60,7 +65,9 @@ function FieldPicker({ d }: { d: DrillController }) {
 			{messages.drillBy}{" "}
 			<select
 				value={shown.member ?? ""}
-				onChange={(e) => d.setView({ by: "breakdown", member: e.target.value })}
+				onChange={(e) => {
+					d.setView({ by: "breakdown", member: e.target.value });
+				}}
 			>
 				{shown.offered.map((f) => (
 					<option key={f.id} value={f.id}>

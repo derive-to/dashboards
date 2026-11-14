@@ -34,11 +34,10 @@ export const clockOf = (x: Execution): DrillClock => ({
 export const running = (x: Execution, query: WireQuery): Execution => ({ ...x, query });
 
 /** Whether the viewer may read a field on its own: the free-query rule, `view` on the member. */
-async function mayRead(x: Execution, member: string): Promise<boolean> {
-	if (x.principal.channel !== "user") return false;
-	return (
-		(await x.rt.options.access.can(x.principal.viewer, "view", { kind: "member", id: member })) ===
-		true
+function mayRead(x: Execution, member: string): Promise<boolean> {
+	if (x.principal.channel !== "user") return Promise.resolve(false);
+	return Promise.resolve(
+		x.rt.options.access.can(x.principal.viewer, "view", { kind: "member", id: member }),
 	);
 }
 

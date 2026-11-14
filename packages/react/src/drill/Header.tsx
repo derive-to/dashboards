@@ -4,7 +4,7 @@ import { useDashboards } from "../context";
 import { formatCell } from "../format";
 
 /** A number of rows in words: "36 orders" with the source's noun, else "36 rows". */
-export function rowsText(
+function rowsText(
 	summary: DrillSummary,
 	format: ReturnType<typeof useDashboards>,
 ): string | undefined {
@@ -74,7 +74,12 @@ export function Crumbs(props: {
 		<nav className="dd-drill-crumbs" aria-label={format.messages.drillTitle}>
 			<ol>
 				<li>
-					<button type="button" onClick={() => props.onGoTo(0)}>
+					<button
+						type="button"
+						onClick={() => {
+							props.onGoTo(0);
+						}}
+					>
 						{format.messages.drillRoot(props.root)}
 					</button>
 				</li>
@@ -87,7 +92,12 @@ export function Crumbs(props: {
 							{i === props.path.length - 1 ? (
 								<span>{text(c)}</span>
 							) : (
-								<button type="button" onClick={() => props.onGoTo(i + 1)}>
+								<button
+									type="button"
+									onClick={() => {
+										props.onGoTo(i + 1);
+									}}
+								>
 									{text(c)}
 								</button>
 							)}

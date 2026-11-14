@@ -15,13 +15,13 @@ export const cell = z.union([
 	z.looseObject({ t: z.enum(["int", "decimal"]), v: z.string() }),
 ]) satisfies z.ZodType<Cell>;
 
-export const resultCell = z.union([
+const resultCell = z.union([
 	cell,
 	z.looseObject({ mark: z.enum(["other", "all"]) }),
 ]) satisfies z.ZodType<ResultCell>;
-export const rows = z.array(z.array(resultCell).readonly()).readonly();
+const rows = z.array(z.array(resultCell).readonly()).readonly();
 
-export const columnType = z.enum([
+const columnType = z.enum([
 	"string",
 	"number",
 	"boolean",
@@ -41,7 +41,7 @@ export const column = z.looseObject({
 	signed: z.literal(true).exactOptional(),
 }) satisfies z.ZodType<ResultColumn>;
 
-export const resolvedRange = z.looseObject({ from: z.string(), to: z.string() });
+const resolvedRange = z.looseObject({ from: z.string(), to: z.string() });
 
 const boundFilter: z.ZodType<BoundFilter> = z.lazy(() =>
 	z.union([

@@ -64,9 +64,15 @@ function movesOf(state: DrillState | undefined, move: DrillChange) {
 		if (state !== undefined) move(next(state), history);
 	};
 	return {
-		setView: (view: DrillView) => at((s) => ({ ...s, view }), "replace"),
-		open: (selection: string) => at((s) => deeper(s, selection), "push"),
-		goTo: (steps: number) => at((s) => upTo(s, steps), "push"),
+		setView: (view: DrillView) => {
+			at((s) => ({ ...s, view }), "replace");
+		},
+		open: (selection: string) => {
+			at((s) => deeper(s, selection), "push");
+		},
+		goTo: (steps: number) => {
+			at((s) => upTo(s, steps), "push");
+		},
 		/** One step up; at the first step, Back closes the drill. */
 		back: () => {
 			const steps = state?.path.length ?? 0;

@@ -143,7 +143,11 @@ async function itemsOf(first: unknown) {
 describe("drilling an app of one tenant", () => {
 	it("drills a field without case through a join: both spellings, as the bar grouped them", async () => {
 		const b = await itemsOf("north");
-		expect(b.view.items.map((i) => i.values["order.reference"]).toSorted()).toEqual(["R-1", "R-2"]);
+		expect(
+			b.view.items
+				.map((i) => String(i.values["order.reference"]))
+				.toSorted((x, y) => x.localeCompare(y)),
+		).toEqual(["R-1", "R-2"]);
 		expect(b.summary).toMatchObject({
 			itemCount: { t: "int", v: "2" },
 			noun: { one: "order", other: "orders" },

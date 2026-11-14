@@ -51,14 +51,20 @@ function fakeDrill(): TileDrill & { opened: unknown[] } {
 	const opened: unknown[] = [];
 	return {
 		opened,
-		open: (row, entry) => opened.push([row, entry]),
-		openAll: () => opened.push("all"),
+		open: (row, entry) => {
+			opened.push([row, entry]);
+		},
+		openAll: () => {
+			opened.push("all");
+		},
 		props: (row, entry) => ({
 			role: "button",
 			tabIndex: 0,
-			"aria-label": `row ${String(row)}`,
+			"aria-label": `row ${JSON.stringify(row)}`,
 			"data-drill": "",
-			onClick: () => opened.push([row, entry]),
+			onClick: () => {
+				opened.push([row, entry]);
+			},
 			onKeyDown: (e) => {
 				if (e.key === "Enter") opened.push([row, entry]);
 			},
@@ -103,6 +109,8 @@ describe("a chart's marks drill", () => {
 			marks[2]?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
 		});
 		expect(drill.opened).toEqual([[2, "m1"]]);
-		act(() => root.unmount());
+		act(() => {
+			root.unmount();
+		});
 	});
 });

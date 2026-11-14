@@ -18,7 +18,7 @@ import type { Opened } from "./drill-open";
 import { type Answered, execute } from "./execute";
 
 /** A value cell as a plain cell: a mark (Other, Total) has no value of its own here. */
-export const plainCell = (cell: ResultCell | undefined): Cell =>
+const plainCell = (cell: ResultCell | undefined): Cell =>
 	cell === undefined || isMark(cell) ? null : cell;
 
 /** A number from a count or sum's cell, exact ones from their digits. */
@@ -37,11 +37,11 @@ const ON = { ok: true } as const;
 const off = (reason: string) => ({ ok: false as const, reason });
 
 /** Whether this viewer may see a source's rows as items: `view` on its records. */
-async function mayList(o: Opened, source: string): Promise<boolean> {
+function mayList(o: Opened, source: string): Promise<boolean> {
 	const { principal } = o.scope;
-	if (principal.channel !== "user") return false;
+	if (principal.channel !== "user") return Promise.resolve(false);
 	const can = o.x.rt.options.access.can;
-	return (await can(principal.viewer, "view", { kind: "records", source })) === true;
+	return Promise.resolve(can(principal.viewer, "view", { kind: "records", source }));
 }
 
 /** Which views a drill can show, and why not. */

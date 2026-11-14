@@ -87,9 +87,14 @@ async function everything(dash: Dashboards, person: string) {
 		dashboardId,
 		controlId: "status",
 	});
-	// The cursor is sealed with a fresh nonce each time, so it is compared by being there, not by text.
+	// The cursor and a tile's drill selections are sealed with a fresh nonce each time, so they
+	// are compared by being there, not by text.
 	const { next, ...page } = rows as { next?: unknown };
-	return { tiles, rows: { ...page, more: next !== undefined }, values };
+	const answers = tiles.map((tile) => {
+		const { drill, ...answer } = tile as { drill?: { selections: unknown[] } };
+		return { ...answer, drills: drill?.selections.length };
+	});
+	return { tiles: answers, rows: { ...page, more: next !== undefined }, values };
 }
 
 describe("no row crosses a tenant or a policy", () => {

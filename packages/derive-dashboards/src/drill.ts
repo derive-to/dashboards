@@ -55,6 +55,10 @@ function crumbOf(o: Opened, step: DrillStep): DrillCrumb {
 	};
 }
 
+/** A crumb's value as text: a plain value as itself, an exact number by its digits. */
+const cellText = (cell: DrillCrumb["value"]): string =>
+	typeof cell === "object" && cell !== null ? cell.v : String(cell ?? "");
+
 /** One selection as a breadcrumb: its one step, its steps joined, or a total. */
 function selectionCrumb(o: Opened, selection: Selection): DrillCrumb {
 	const parts = selection.steps.map((step) => crumbOf(o, step));
@@ -63,7 +67,7 @@ function selectionCrumb(o: Opened, selection: Selection): DrillCrumb {
 	if (parts.length === 1) return only;
 	return {
 		label: parts.map((p) => p.label).join(" · "),
-		value: parts.map((p) => String(p.value ?? "")).join(" · "),
+		value: parts.map((p) => cellText(p.value)).join(" · "),
 		kind: "group",
 	};
 }

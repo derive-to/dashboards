@@ -31,7 +31,7 @@ function documentOf(source: TileSource): Document {
  * set, the document shown) and what a click does: tell the host (`onDrill`), then, unless it
  * took the drill, open it beside the dashboard as a step Back undoes. Null when drilling is off.
  */
-export function useDrillHost(
+function useDrillHost(
 	dashboardId: string,
 	board: Board,
 	props: DashboardDrillProps,
@@ -53,7 +53,12 @@ export function useDrillHost(
 			}),
 			onDrill: (state: DrillState) => {
 				let prevented = false;
-				latest.current.props.onDrill?.({ state, preventDefault: () => (prevented = true) });
+				latest.current.props.onDrill?.({
+					state,
+					preventDefault: () => {
+						prevented = true;
+					},
+				});
 				if (prevented) return;
 				latest.current.board.panels.close();
 				latest.current.board.view.setDrill(state, "push");

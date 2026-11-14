@@ -48,7 +48,13 @@ function BarRow(props: {
 	const { selection } = scale;
 	if (selection === null) return <div className="dd-drill-bar-row">{body}</div>;
 	return (
-		<button type="button" className="dd-drill-bar-row" onClick={() => scale.onOpen(selection)}>
+		<button
+			type="button"
+			className="dd-drill-bar-row"
+			onClick={() => {
+				scale.onOpen(selection);
+			}}
+		>
 			{body}
 		</button>
 	);

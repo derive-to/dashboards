@@ -8,7 +8,9 @@ import { fakeClient } from "./fake";
 afterEach(cleanup);
 
 /** A host that keeps its drill where it is. */
-const ignore = () => null;
+const ignore = () => {
+	// The drill stays where it is.
+};
 
 /** The dashboard with the fake client; `drills` collects what each drill asked the server. */
 function show(props: Partial<Parameters<typeof Dashboard>[0]> = {}) {
@@ -47,8 +49,9 @@ describe("<Dashboard> drills as is", () => {
 	it("goes a step deeper from a Breakdown bar, and Back walks up one step, then closes", async () => {
 		const changes: string[] = [];
 		show({
-			onViewChange: (view, { history }) =>
-				changes.push(`${history}:${String(view.drill?.path.length)}`),
+			onViewChange: (view, { history }) => {
+				changes.push(`${history}:${String(view.drill?.path.length)}`);
+			},
 		});
 		const panel = await openRow();
 		fireEvent.click(await within(panel).findByRole("button", { name: /Core/u }));
@@ -99,7 +102,13 @@ describe("placing the parts", () => {
 						}}
 					/>
 					<div data-testid="drawer">
-						<DrillPanel state={drill} title="Drawer" onStateChange={(next) => setDrill(next)} />
+						<DrillPanel
+							state={drill}
+							title="Drawer"
+							onStateChange={(next) => {
+								setDrill(next);
+							}}
+						/>
 					</div>
 				</>
 			);
