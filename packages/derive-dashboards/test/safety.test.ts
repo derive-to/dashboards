@@ -139,6 +139,33 @@ describe("a change over someone else's", () => {
 			{ commandId: "pa-t", widget: { id: "w1", title: "Agent's" }, parts: ["title"] },
 		]);
 	});
+
+	it("stays named after a decision moves the draft onto the newer version, read fresh as after a reload", async () => {
+		const id = await published("Kept", 1);
+		await edit("narrow", id, [
+			{ commandId: "ke-t", type: "widget.update", id: "w1", title: "Mine" },
+			add("ke-a", "w9"),
+		]);
+		await edit("agent", id, [
+			{ commandId: "ke-r", type: "widget.update", id: "w1", title: "Agent's" },
+		]);
+		await publishAs("agent", id, "ke-p");
+		const draft = (await ask("/dashboards/draft/start", "narrow", { dashboardId: id })).body;
+		// Dropping the other change moves the draft onto version 2.
+		const moved = await ask("/dashboards/draft/rebase", "narrow", {
+			dashboardId: id,
+			expectedRevision: draft.revision,
+			head: 2,
+			drop: ["ke-a"],
+		});
+		expect(moved.body.baseVersion).toBe(2);
+		const preview = await ask("/dashboards/draft/preview", "narrow", { dashboardId: id });
+		expect((preview.body as { base?: number }).base).toBe(2);
+		expect(preview.body.overlaps).toEqual([
+			{ commandId: "ke-t", widget: { id: "w1", title: "Agent's" }, parts: ["title"] },
+		]);
+		expect(preview.body.publishedBy?.author).toEqual({ id: "research-bot", kind: "agent" });
+	});
 });
 
 describe("an earlier version", () => {

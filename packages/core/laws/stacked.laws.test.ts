@@ -1,5 +1,5 @@
 import * as fc from "fast-check";
-import { describe, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { freeSpot, type LayoutItem, placeItem, readingOrder, stepMoves } from "../src/index";
 
 /**
@@ -42,5 +42,14 @@ describe("a step where tiles stack", () => {
 			}),
 			{ numRuns: 500 },
 		);
+	});
+
+	it("moves the tile the person stepped, so the change is credited to it, not its neighbour", () => {
+		const layout: LayoutItem[] = [
+			{ widget: "a", x: 0, y: 0, w: 12, h: 2 },
+			{ widget: "b", x: 0, y: 2, w: 12, h: 2 },
+		];
+		expect(stepMoves(layout, "a", 1).map((m) => m.widget)).toContain("a");
+		expect(stepMoves(layout, "b", -1).map((m) => m.widget)).toContain("b");
 	});
 });

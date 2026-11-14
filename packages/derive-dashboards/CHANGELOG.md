@@ -10,6 +10,8 @@ The first release: open-source embedded dashboards for your product, in one pack
 - **Model and engine** (`derive-dashboards/core`): `defineModel` with typed member ids;
   tenancy and row rules, opt-in and checked twice before any SQL runs; the Postgres engine,
   your own SQL per source, or your own data layer (`customSource`) with a conformance kit.
+  `viewer()` is typed from the model (`ViewerFor<typeof model>`): with tenant keys, a viewer
+  without a value for each does not compile.
 - **React** (`derive-dashboards/react`, `/recharts`): a dashboard with filters, the widget
   builder, editing in a personal draft with undo, review before publish, version history,
   share links, and agents that edit and publish as themselves.

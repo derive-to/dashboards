@@ -32,6 +32,7 @@ import {
 	namedOf,
 	now,
 	openDraft,
+	originDoc,
 } from "./rows";
 
 type ByAuthor = { tenant: Tenant; id: string; author: Author };
@@ -51,6 +52,18 @@ async function publisher(tx: DashAdapter, dashboardId: unknown, n: number) {
 		: { ...(author === undefined ? {} : { author }), at: String(v["created_at"]) };
 }
 
+/**
+ * Once review moved a draft onto a newer version, the person's changes to widgets that version
+ * also changed, against where the draft first started: they stay in view until publish. A draft
+ * never moved reads nothing for this.
+ */
+async function stillBoth(tx: DashAdapter, row: Row, head: Doc | undefined) {
+	const origin = originDoc(row);
+	if (origin === undefined || head === undefined) return [];
+	const kept = await keptCommands(tx, row["id"]);
+	return overlapsOf(kept, replay(head, kept), diffDocs(origin, head), head);
+}
+
 /** What publishing this draft row now would do, on the dashboard's current version. */
 async function previewOf(tx: DashAdapter, row: Row, dashboard: Row): Promise<Preview> {
 	const doc = draftDoc(row);
@@ -62,6 +75,8 @@ async function previewOf(tx: DashAdapter, row: Row, dashboard: Row): Promise<Pre
 	const named = namedOf(row);
 	if (head.version === baseVersion || head.doc === undefined) {
 		const changes = markShifted(diffDocs(head.doc ?? base, doc), named);
+		const both = await stillBoth(tx, row, head.doc);
+		const by = both.length === 0 ? null : await publisher(tx, dashboard["id"], head.version);
 		return {
 			head: head.version,
 			revision,
@@ -70,7 +85,8 @@ async function previewOf(tx: DashAdapter, row: Row, dashboard: Row): Promise<Pre
 			changes,
 			since: [],
 			refused: [],
-			overlaps: [],
+			overlaps: both,
+			...(by === null ? {} : { publishedBy: by }),
 		};
 	}
 	const kept = await keptCommands(tx, row["id"]);
@@ -207,6 +223,9 @@ export function rebase(
 			spec: outcome.doc,
 			base_spec: onto,
 			base_version: head.version,
+			// Where the draft first started, kept through every move until it is published.
+			origin_version: row["origin_version"] ?? Number(row["base_version"]),
+			origin_spec: row["origin_spec"] ?? row["base_spec"],
 			revision: Number(row["revision"]) + 1,
 			...keptColumns(next),
 			// The commands are written again from the first sequence number.

@@ -10,13 +10,13 @@ const howMoved = (first: CommandBody, doc: Doc) =>
 		? arranged(placementOf(doc, first.id), { tab: first.tab, at: first.at })
 		: undefined;
 
-/** What the last Undo stepped back, in words, from its first command. */
-function undoneText(
-	undone: readonly CommandBody[],
+/** What the last Undo stepped back, or Redo brought back, in words, from its first command. */
+function stepText(
+	step: { commands: readonly CommandBody[]; redone: boolean },
 	doc: Doc,
 	words: ReturnType<typeof useDashboards>["messages"],
 ) {
-	const [first] = undone;
+	const [first] = step.commands;
 	if (first === undefined) return "";
 	const widget = commandWidget(first);
 	const title =
@@ -24,19 +24,20 @@ function undoneText(
 			? undefined
 			: (doc.widgets[widget]?.title ??
 				(first.type === "widget.add" ? first.widget.title : undefined));
-	return words.undid(words.undone(first.type, title, howMoved(first, doc)));
+	const what = words.undone(first.type, title, howMoved(first, doc));
+	return step.redone ? words.redid(what) : words.undid(what);
 }
 
-/** The draft's state in a word or two: saving, saved, or what Undo just stepped back. */
+/** The draft's state in a word or two: saving, saved, or what Undo or Redo just did. */
 function SaveState({ edit, doc }: { edit: DraftEditor; doc: Doc }) {
 	const { messages } = useDashboards();
 	const text = edit.busy
 		? messages.saving
-		: edit.lastUndone === undefined
+		: edit.lastStep === undefined
 			? edit.status.saved && (edit.draft?.steps ?? 0) > 0
 				? messages.draftSaved
 				: ""
-			: undoneText(edit.lastUndone, doc, messages);
+			: stepText(edit.lastStep, doc, messages);
 	return (
 		<span className="dd-save-state" role="status">
 			{text}

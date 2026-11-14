@@ -1,4 +1,5 @@
 import {
+	type Awaitable,
 	BASE_ERROR_CODES,
 	type CodeDashboard,
 	type Dash,
@@ -9,6 +10,7 @@ import {
 	type ServerCallInput,
 	type SourceName,
 	type UniqueIds,
+	type ViewerFor,
 } from "@derive-to/dashboards-core";
 import { loadDocument } from "@derive-to/dashboards-core/schema";
 import { createCache } from "./cache";
@@ -102,7 +104,11 @@ export type DashServer<O extends DashOptions> = Dash<O, ReturnType<typeof coreEn
  * plugin's under its id, as a server-side call.
  */
 export function deriveDashboards<const O extends DashOptions>(
-	options: O & { plugins?: UniqueIds<O["plugins"]> },
+	options: O & {
+		plugins?: UniqueIds<O["plugins"]>;
+		/** Typed from the model: with tenant keys, the viewer must carry a value for each. */
+		viewer: (request: Request) => Awaitable<ViewerFor<O["model"]> | null>;
+	},
 ): DashServer<O> {
 	defineModel(options.model);
 	checkConnections(options);

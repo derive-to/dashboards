@@ -75,6 +75,10 @@ export const model = defineModel({
 });
 ```
 
+`viewer()` is typed from the model: once it has tenant keys, a viewer without a value for each
+does not compile. Annotate your own session helper with `ViewerFor<typeof model>` (from
+`derive-dashboards/core`) to get the same check there.
+
 [Concepts](concepts.md#tenancy-and-row-policies) has the rest: a tenant through a parent row,
 shared reference data, and rules by role or attribute.
 

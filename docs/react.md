@@ -88,7 +88,7 @@ function MyEditor({ id }: { id: string }) {
 | --- | --- |
 | `draft` | The draft: `doc`, `changes` (what it changes, for a person to read), `steps` (how many edits Undo can step back), `revision`. |
 | `start()`, `apply(commands)`, `discard()` | Open the draft, apply edits (all or nothing), drop it. |
-| `undo()`, `redo()`, `canUndo`, `canRedo`, `lastUndone` | Step back and forward through every edit. |
+| `undo()`, `redo()`, `canUndo`, `canRedo`, `lastStep` | Step back and forward through every edit; `lastStep` is what the last Undo or Redo did (`{ commands, redone }`), for saying so. |
 | `status`, `busy`, `error` | Saving, saved, or what went wrong in words. |
 
 | `useReview(id, edit)` | |

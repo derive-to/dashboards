@@ -171,6 +171,14 @@
 				"base_spec": {
 					"type": "json"
 				},
+				"origin_version": {
+					"type": "integer",
+					"nullable": true
+				},
+				"origin_spec": {
+					"type": "json",
+					"nullable": true
+				},
 				"for_id": {
 					"type": "string",
 					"nullable": true

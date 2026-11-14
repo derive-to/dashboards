@@ -4,8 +4,10 @@ import {
 	type DashEndpoint,
 	type DashPlugin,
 	defineErrorCodes,
+	defineModel,
 	type HeadersLike,
 	type Viewer,
+	type ViewerFor,
 } from "@derive-to/dashboards-core";
 import { assertType, describe, expectTypeOf, it } from "vitest";
 import { deriveDashboards } from "../src/index";
@@ -81,5 +83,31 @@ type Drift = {
 describe("the core contract", () => {
 	it("is what the server serves: every path, body and answer the client is written from", () => {
 		expectTypeOf<Drift>().toBeNever();
+	});
+});
+
+describe("the viewer is typed from the model's tenant keys", () => {
+	const single = defineModel({
+		version: 1,
+		sources: {
+			task: {
+				in: "main",
+				key: ["id"],
+				measures: { count: { kind: "count", merge: "sum" } },
+				dimensions: {},
+			},
+		},
+	});
+	it("requires a value for each key once the model has tenant keys", () => {
+		deriveDashboards({ ...options, viewer: () => ({ id: "u1", tenant: { org: "a" } }) });
+		// @ts-expect-error the fixture model has the tenant key "org": a viewer without it does not compile
+		deriveDashboards({ ...options, viewer: () => ({ id: "u1" }) });
+		expectTypeOf<ViewerFor<typeof options.model>["tenant"]>().toEqualTypeOf<
+			Record<string, string> & Record<"org", string>
+		>();
+	});
+	it("leaves the tenant out for a model of one tenant", () => {
+		deriveDashboards({ ...options, model: single, viewer: () => ({ id: "u1" }) });
+		expectTypeOf<ViewerFor<typeof single>>().toEqualTypeOf<Viewer>();
 	});
 });

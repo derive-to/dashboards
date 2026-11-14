@@ -1,12 +1,15 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { deriveDashboards, postgresConnection, postgresStore } from "derive-dashboards";
-import type { Viewer } from "derive-dashboards/core";
+import type { ViewerFor } from "derive-dashboards/core";
 import { parse } from "hono/utils/cookie";
 import { OVERVIEW } from "./dashboards.ts";
 import { acmeModel } from "./model.ts";
 
 /** Pretend accounts. A real host builds the viewer from its own session. */
-export const PEOPLE: Record<string, { name: string; about: string; viewer: Viewer }> = {
+/** A viewer of Acme's model: its tenant key `org` is required, so a person without one does not compile. */
+type AcmeViewer = ViewerFor<typeof acmeModel>;
+
+export const PEOPLE: Record<string, { name: string; about: string; viewer: AcmeViewer }> = {
 	ada: {
 		name: "Ada",
 		about: "Admin at Acme",
@@ -35,7 +38,7 @@ export const PEOPLE: Record<string, { name: string; about: string; viewer: Viewe
 };
 
 /** Who a request is: the pretend sign-in cookie, read with Hono's cookie parser. */
-function viewerOf(request: Request): Viewer | null {
+function viewerOf(request: Request): AcmeViewer | null {
 	const person = parse(request.headers.get("cookie") ?? "", "acme_person")["acme_person"];
 	return PEOPLE[person ?? ""]?.viewer ?? null;
 }

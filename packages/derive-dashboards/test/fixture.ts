@@ -2,7 +2,7 @@
  * One handler over a tiny task table in PGlite, shared by the runtime's tests. Importing this
  * module opens the database for the importing test file and closes it after.
  */
-import type { DashOptions, Doc, Resource, Viewer } from "@derive-to/dashboards-core";
+import type { DashOptions, Doc, Resource, Viewer, ViewerFor } from "@derive-to/dashboards-core";
 import { defineModel } from "@derive-to/dashboards-core";
 import { foldFunctionSql } from "@derive-to/dashboards-core/engine";
 import { PGlite } from "@electric-sql/pglite";
@@ -71,7 +71,7 @@ export const doc: Doc = {
 	scope: { bySource: {} },
 };
 
-export const VIEWERS: Record<string, Viewer> = {
+export const VIEWERS: Record<string, ViewerFor<typeof model>> = {
 	admin: { id: "u1", tenant: { org: "a" }, roles: ["admin"] },
 	member: { id: "u2", tenant: { org: "a" }, roles: [] },
 	other: { id: "u9", tenant: { org: "b" }, roles: ["admin"] },

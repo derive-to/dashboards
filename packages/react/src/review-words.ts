@@ -10,11 +10,10 @@ export type ReviewMessages = {
 	draftSaved: string;
 	redo: string;
 	reviewAndPublish: string;
+	/** Said after Undo and Redo, with what they stepped: "Undid: moved “Hours”". */
 	undid: (what: string) => string;
-	/**
-	 * What an undone edit was, from its first command and the widget's title: "moved “Hours”".
-	 * For a `widget.move`, `how` says whether it moved the widget, resized it, or both.
-	 */
+	redid: (what: string) => string;
+	/** An edit in words, from its first command and the widget's title; `how` for a move. */
 	undone: (type: CommandBody["type"], title: string | undefined, how?: Arranged) => string;
 	/** The review panel. */
 	reviewTitle: string;
@@ -163,6 +162,7 @@ export const ENGLISH_REVIEW: ReviewMessages = {
 	redo: "Redo",
 	reviewAndPublish: "Review and publish",
 	undid: (what) => `Undid: ${what}`,
+	redid: (what) => `Redid: ${what}`,
 	undone: (type, title, how = "moved") => {
 		const named = title === undefined ? "a widget" : `“${title}”`;
 		const words: Record<CommandBody["type"], string> = {

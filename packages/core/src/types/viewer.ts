@@ -17,6 +17,19 @@ export type Viewer = {
 	agent?: { for: string };
 };
 
+/** The tenant keys a model declares; none for a model of one tenant. */
+export type TenantKeysOf<M> = M extends { tenant: { keys: readonly (infer K extends string)[] } }
+	? K
+	: never;
+
+/**
+ * The viewer a model's server reads: with tenant keys, a value for each is required, so a
+ * `viewer()` that forgets one does not compile; with none, `tenant` stays optional.
+ */
+export type ViewerFor<M> = [TenantKeysOf<M>] extends [never]
+	? Viewer
+	: Viewer & { tenant: Record<TenantKeysOf<M>, string> };
+
 /** `manage` includes `edit`; `edit` includes `view`. */
 export type Verb = "view" | "edit" | "manage";
 

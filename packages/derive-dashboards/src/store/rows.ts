@@ -140,6 +140,15 @@ export const draftDoc = (row: Row): Doc =>
 export const baseDoc = (row: Row): Doc =>
 	documentOf(row["base_spec"], `the start of the draft of "${String(row["dashboard_id"])}"`);
 
+/** The document a draft first started from, once review moved it onto a newer version; else none. */
+export const originDoc = (row: Row): Doc | undefined =>
+	row["origin_spec"] === null || row["origin_spec"] === undefined
+		? undefined
+		: documentOf(
+				row["origin_spec"],
+				`the first start of the draft of "${String(row["dashboard_id"])}"`,
+			);
+
 /** Who a draft row names in a column pair, if anyone. */
 export function authorIn(row: Row, prefix: string): Author | undefined {
 	const id = row[`${prefix}_id`];

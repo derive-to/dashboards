@@ -57,7 +57,10 @@ export function stepMoves(layout: readonly LayoutItem[], widget: string, by: -1 
 		const passes = after.indexOf(lower.widget) < after.indexOf(upper.widget);
 		return passes ? [{ moves, off: misplaced(after, wanted) }] : [];
 	});
-	const [best] = scored.toSorted((x, y) => x.off - y.off);
+	// Among equally near ways, one that moves the tile the person stepped: the change is
+	// theirs, so the change list and the marks credit that tile, not its neighbour.
+	const own = (moves: readonly LayoutItem[]) => (moves.some((m) => m.widget === widget) ? 0 : 1);
+	const [best] = scored.toSorted((x, y) => x.off - y.off || own(x.moves) - own(y.moves));
 	return best?.moves ?? [to(lower, upper)];
 }
 

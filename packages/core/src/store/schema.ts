@@ -107,6 +107,12 @@ export const TABLES = {
 			closed_by: optionalText,
 			/** The document it started from; the draft is this with its commands applied, so Undo replays them. */
 			base_spec: json,
+			/**
+			 * The version and document the draft first started from, kept once a decision in review
+			 * moves it onto a newer one: the changes both made still show until it is published.
+			 */
+			origin_version: { type: "integer", nullable: true },
+			origin_spec: { type: "json", nullable: true },
 			/** An agent's draft: the person it acts for. An agent keeps one draft per person. */
 			for_id: optionalText,
 			/** How many edits Undo can step back through: kept here so an edit reads no history. */

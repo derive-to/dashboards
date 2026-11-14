@@ -100,7 +100,8 @@ function useSteps(
 ) {
 	const { client } = useDashboards();
 	const redo = useLatest<(readonly CommandBody[])[]>([]);
-	const [last, setLast] = useState<{ undone: readonly CommandBody[] }>();
+	// The last step taken, so the bar can say what it was: "Undid: …" or "Redid: …".
+	const [last, setLast] = useState<{ undone: readonly CommandBody[]; redone?: true }>();
 	const send = async (bodies: readonly CommandBody[]) => {
 		const base = draft.current();
 		if (base === undefined) return;
@@ -115,7 +116,10 @@ function useSteps(
 	return {
 		send,
 		canRedo: draft.value !== undefined && redo.value.length > 0,
-		lastUndone: draft.value === undefined ? undefined : last?.undone,
+		lastStep:
+			draft.value === undefined || last === undefined
+				? undefined
+				: { commands: last.undone, redone: last.redone === true },
 		forget: () => {
 			redo.set([]);
 			setLast(undefined);
@@ -135,7 +139,7 @@ function useSteps(
 				if (next === undefined) return;
 				await send(next);
 				redo.set(redo.current().slice(0, -1));
-				setLast(undefined);
+				setLast({ undone: next, redone: true });
 			}),
 	};
 }
@@ -229,7 +233,7 @@ export function useDraft(dashboardId: string, onClosed: (closed: DraftClosed) =>
 		redo: steps.redo,
 		canUndo: draft.value !== undefined && draft.value.steps > 0,
 		canRedo: steps.canRedo,
-		lastUndone: steps.lastUndone,
+		lastStep: steps.lastStep,
 		start: () =>
 			run(async () => {
 				draft.set(await client.startDraft(dashboardId));

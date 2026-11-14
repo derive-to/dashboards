@@ -73,6 +73,7 @@ describe("a model with tenant keys", () => {
 	it("refuses a viewer with no tenant value on every endpoint, stored dashboards included", async () => {
 		const keyed = deriveDashboards({
 			...fixtureOptions().options,
+			// @ts-expect-error a viewer missing the tenant key does not compile; a JavaScript host is still refused at run time
 			viewer: () => ({ id: "u1", roles: ["admin"] }),
 		});
 		for (const path of ["/dashboards/list", "/meta"]) {
