@@ -74,10 +74,9 @@ function withoutFilters(value: unknown): unknown {
 	if (Array.isArray(value)) return value.map((v) => withoutFilters(v));
 	if (typeof value !== "object" || value === null) return value;
 	return Object.fromEntries(
-		Object.entries(value).map(([k, v]) => {
+		Object.entries(value).map(([k, v]: [string, unknown]) => {
 			if (k !== "receipt" || typeof v !== "object" || v === null) return [k, withoutFilters(v)];
-			const { filter: _filter, ...receipt } = v as Record<string, unknown>;
-			return [k, receipt];
+			return [k, Object.fromEntries(Object.entries(v).filter(([key]) => key !== "filter"))];
 		}),
 	);
 }
