@@ -111,6 +111,9 @@ catalogs:
     vitest:
       specifier: ^5.0.0
       version: 5.1.0
+    yaml:
+      specifier: ^2.9.1
+      version: 2.9.1
     z3-solver:
       specifier: ^5.4.1
       version: 5.4.1
@@ -222,6 +225,12 @@ importers:
       jiti:
         specifier: 'catalog:'
         version: 2.7.0
+      yaml:
+        specifier: 'catalog:'
+        version: 2.9.1
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
     devDependencies:
       '@electric-sql/pglite':
         specifier: 'catalog:'
@@ -296,6 +305,9 @@ importers:
       temporal-polyfill:
         specifier: 'catalog:'
         version: 1.0.8
+      yaml:
+        specifier: 'catalog:'
+        version: 2.9.1
       zod:
         specifier: 'catalog:'
         version: 4.6.7

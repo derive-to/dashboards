@@ -41,7 +41,9 @@
 	"dependencies": {
 		"@derive-to/dashboards-core": "workspace:*",
 		"derive-dashboards": "workspace:*",
-		"jiti": "catalog:"
+		"jiti": "catalog:",
+		"yaml": "catalog:",
+		"zod": "catalog:"
 	},
 	"devDependencies": {
 		"@electric-sql/pglite": "catalog:",

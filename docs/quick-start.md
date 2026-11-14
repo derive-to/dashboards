@@ -195,6 +195,7 @@ export const dashboards = deriveDashboards({ /* model, viewer, access, connectio
 The [CLI](cli.md) proposes a model from your tables (`derive-dashboards init`, with
 `--tenant org=org_id` for an app of many tenants) and proves one against the database (`derive-dashboards check`). Every endpoint
 is listed in [endpoints](endpoints.md).
+Metrics already in dbt or Cube? `derive-dashboards init --from dbt|cube <path>` imports them.
 
 Case-insensitive (`"ci"`) members need one function in the database: run
 `foldFunctionSql()` from `derive-dashboards/core/engine` once.

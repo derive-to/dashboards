@@ -26,7 +26,7 @@
 		"packages/derive-dashboards": {
 			"entry": ["test/**/*.test-d.ts"],
 			"project": ["src/**/*.ts", "test/**/*.ts"],
-			"ignoreDependencies": ["big.js", "canonicalize", "jiti", "swr", "react"]
+			"ignoreDependencies": ["big.js", "canonicalize", "jiti", "swr", "react", "yaml"]
 		},
 		"packages/react": {
 			"project": ["src/**/*.{ts,tsx}", "test/**/*.tsx"]

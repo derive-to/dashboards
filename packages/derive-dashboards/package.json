@@ -86,6 +86,7 @@
 		"rou3": "catalog:",
 		"swr": "catalog:",
 		"temporal-polyfill": "catalog:",
+		"yaml": "catalog:",
 		"zod": "catalog:"
 	},
 	"devDependencies": {
