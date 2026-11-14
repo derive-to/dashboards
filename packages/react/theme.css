@@ -148,6 +148,26 @@
 		.dd-dashboard[data-editing="true"] .dd-tile:not(:hover):not(:focus-within) .dd-tile-actions {
 			opacity: 0;
 		}
+		/*
+		 * Viewing, Rows floats over the end of the header and shows on hover or focus, so the
+		 * title has the whole width; the keyboard and screen readers still reach it.
+		 */
+		.dd-dashboard:not([data-editing="true"]) .dd-tile-header {
+			position: relative;
+		}
+		.dd-dashboard:not([data-editing="true"]) .dd-tile-actions {
+			position: absolute;
+			inset-inline-end: 0;
+			top: 50%;
+			transform: translateY(-50%);
+			padding-inline-start: 8px;
+			background: var(--dd-surface);
+		}
+		.dd-dashboard:not([data-editing="true"])
+			.dd-tile:not(:hover):not(:focus-within)
+			.dd-tile-actions {
+			opacity: 0;
+		}
 	}
 	.dd-tile-remove:hover {
 		color: var(--dd-danger);

@@ -4,6 +4,7 @@
 
 ### Changes
 
+- Drill-in polish: the panel no longer shows "Couldn't load" when React mounts it twice (Strict Mode, a moved subtree); a Breakdown of the change with nothing in the period before draws its values instead of empty bars and drops "vs –, –"; while viewing, a tile's Rows button floats over the end of its header on hover or focus, so the title has the full width.
 - Drill-in ships off: a server turns it on with `drill: true`. Off, answers carry nothing to drill and the drill endpoints refuse with `DRILL_DENIED`. It turns on by default once its open fixes land.
 - 52c9a10: Drill-in: a click on a bar, a point, a table row or a number opens what is behind it (broken down by another field, over time, or as its items, each a link into the host app), in the side panel, for people and through `dashboards_query` for agents. See React → Drill-in and Concepts → Drill-in.
   

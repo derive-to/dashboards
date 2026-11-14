@@ -54,11 +54,14 @@ const isAll = (row: readonly ResultCell[]) => row.some((c) => isMark(c) && c.mar
 function barsOf(view: DrillGroupedView, entry: string | undefined, format: Format) {
 	const { columns } = view.answer;
 	const at = lineAt(view, entry);
-	const sized = view.change === true ? columns.findIndex((c) => c.id === "c2") : at;
 	const before = columns.findIndex((c) => c.id === "c1");
 	const rows = view.answer.rows
 		.map((row, i) => ({ row, selection: rowEntry(view.drill, i) }))
 		.filter(({ row }) => !isAll(row));
+	// With nothing in the period before, there is no change to size by: bars read the value.
+	const change = columns.findIndex((c) => c.id === "c2");
+	const compared = view.change === true && rows.some(({ row }) => (row[change] ?? null) !== null);
+	const sized = compared ? change : at;
 	const max = Math.max(0, ...rows.map(({ row }) => Math.abs(plotValue(row[sized] ?? null) ?? 0)));
 	const text = (row: readonly ResultCell[], i: number) =>
 		formatCell(row[i] ?? null, columns[i], format);
@@ -69,7 +72,7 @@ function barsOf(view: DrillGroupedView, entry: string | undefined, format: Forma
 			width: max === 0 ? 0 : (Math.abs(size) / max) * 100,
 			negative: size < 0,
 			text:
-				view.change === true && (row[before] ?? null) !== null
+				compared && (row[before] ?? null) !== null
 					? format.messages.drillChange(
 							text(row, at),
 							formatCell(row[before] ?? null, columns[at], format),
@@ -118,19 +121,27 @@ function BarRow(props: {
 	);
 }
 
+/** A Breakdown of the change's total row and where its before and change sit, when it has one to say. */
+function comparedTotal(view: DrillGroupedView) {
+	const total = view.answer.rows.find((row) => isAll(row));
+	const { columns } = view.answer;
+	const before = columns.findIndex((c) => c.id === "c1");
+	const change = columns.findIndex((c) => c.id === "c2");
+	// Nothing to compare with (no total, or nothing in the period before): nothing to say.
+	if (view.change !== true || total === undefined || change < 0) return;
+	return (total[before] ?? null) === null ? undefined : { total, before, change };
+}
+
 /** The whole change in a Breakdown of the change: "vs 169, +33", from its total row. */
 function changeLine(
 	view: DrillGroupedView,
 	entry: string | undefined,
 	format: Format,
 ): string | undefined {
-	const total = view.answer.rows.find((row) => isAll(row));
+	const compared = comparedTotal(view);
+	if (compared === undefined) return undefined;
+	const { total, before, change } = compared;
 	const { columns } = view.answer;
-	const [before, change] = [
-		columns.findIndex((c) => c.id === "c1"),
-		columns.findIndex((c) => c.id === "c2"),
-	];
-	if (view.change !== true || total === undefined || before < 0 || change < 0) return undefined;
 	const at = lineAt(view, entry);
 	const size = plotValue(total[change] ?? null) ?? 0;
 	return format.messages.drillVersus(

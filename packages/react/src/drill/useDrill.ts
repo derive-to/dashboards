@@ -30,12 +30,18 @@ const needsSummary = (view: DrillView) =>
  */
 function useAsk(client: DashboardsClient, scope: string, known: Map<string, DrillSummary>) {
 	const running = useRef<AbortController | undefined>(undefined);
-	useEffect(
-		() => () => {
-			running.current?.abort();
-		},
-		[],
-	);
+	const mounted = useRef(false);
+	useEffect(() => {
+		mounted.current = true;
+		return () => {
+			mounted.current = false;
+			// Only a real unmount aborts: React may unmount and mount again at once (Strict Mode, a
+			// moved subtree), and aborting then would show the read as failed.
+			queueMicrotask(() => {
+				if (!mounted.current) running.current?.abort();
+			});
+		};
+	}, []);
 	return async (state: DrillState, page?: { after: string }): Promise<DrillAnswer> => {
 		const stop = new AbortController();
 		if (page === undefined) {

@@ -1,8 +1,15 @@
 import type { DrillBody, DrillState } from "@derive-to/dashboards-core";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { useState } from "react";
+import { StrictMode, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Dashboard, DashboardsProvider, type DrillEvent, DrillPanel, useDrill } from "../src/index";
+import {
+	Dashboard,
+	type DashboardsClient,
+	DashboardsProvider,
+	type DrillEvent,
+	DrillPanel,
+	useDrill,
+} from "../src/index";
 import { fakeClient } from "./fake";
 
 afterEach(cleanup);
@@ -36,6 +43,33 @@ describe("<Dashboard> drills as is", () => {
 		expect(within(panel).getByRole("navigation").textContent).toContain("open");
 		expect(drills[0]?.state.path).toEqual(["status#0"]);
 		expect(await within(panel).findByText("Core")).toBeTruthy();
+	});
+
+	it("loads under Strict Mode, whose quick unmount and mount does not abort the read", async () => {
+		const base = fakeClient([], []);
+		// A drill that takes a moment and honors its abort signal, as a real request does.
+		const client: DashboardsClient = {
+			...base,
+			drill: (body, signal) =>
+				new Promise((resolve, reject) => {
+					signal?.addEventListener("abort", () => {
+						reject(new DOMException("Aborted", "AbortError"));
+					});
+					setTimeout(() => {
+						resolve(base.drill(body));
+					}, 20);
+				}),
+		};
+		render(
+			<StrictMode>
+				<DashboardsProvider client={client} locale="en-US">
+					<Dashboard id="default:acme" />
+				</DashboardsProvider>
+			</StrictMode>,
+		);
+		const panel = await openRow();
+		expect(await within(panel).findByText("Core")).toBeTruthy();
+		expect(within(panel).queryByText(/Couldn't load/u)).toBeNull();
 	});
 
 	it("opens a number at the root of its tile, with Enter as with a click", async () => {
