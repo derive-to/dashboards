@@ -21,15 +21,7 @@ const resultCell = z.union([
 ]) satisfies z.ZodType<ResultCell>;
 const rows = z.array(z.array(resultCell).readonly()).readonly();
 
-const columnType = z.enum([
-	"string",
-	"number",
-	"boolean",
-	"time",
-	"int",
-	"decimal",
-	"float",
-]);
+const columnType = z.enum(["string", "number", "boolean", "time", "int", "decimal", "float"]);
 export const column = z.looseObject({
 	id: z.string(),
 	label: z.string(),
