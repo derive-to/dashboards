@@ -1,13 +1,15 @@
 import type { Issue } from "../../types/primitives";
+import { parseMemberId } from "../member";
 import type { DimensionDef, SourceDef } from "../types";
 import { type Path, when } from "./issues";
 
 /** Whether a `drill.prefer` entry names a dimension, `join.dimension`, or a join. */
 function names(source: SourceDef, entry: string): boolean {
-	const [first = "", second, ...rest] = entry.split(".");
-	if (rest.length > 0) return false;
-	const join = source.joins?.[first] !== undefined;
-	return second === undefined ? join || source.dimensions[first] !== undefined : join;
+	// An entry is a member id without its source: read by the member-id owner under a stand-in.
+	const ref = parseMemberId(`source.${entry}`);
+	if (ref === undefined) return false;
+	if (ref.join !== undefined) return source.joins?.[ref.join] !== undefined;
+	return source.dimensions[ref.name] !== undefined || source.joins?.[ref.name] !== undefined;
 }
 
 /** A dimension's hints fit it: a format on a number, tones for values it declares. */

@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-	drillMembers,
 	drillModel,
 	drillOwner,
 	keptPath,
 	lineSemantics,
-	MAX_KEPT_GROUPS,
 	offeredMembers,
 	rowSelection,
 } from "../src/engine/index";
@@ -16,6 +14,8 @@ import {
 	validateModel,
 	type WireQuery,
 } from "../src/index";
+import { drillMembers } from "../src/query/drill/fields";
+import { MAX_KEPT_GROUPS } from "../src/query/drill/types";
 
 import { model } from "./drill-model";
 

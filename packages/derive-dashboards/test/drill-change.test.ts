@@ -28,3 +28,17 @@ describe("Other's change on a float line", () => {
 		expect(other).toEqual([{ mark: "other" }, 0.4, 0.2, 0.2, 0.2]);
 	});
 });
+
+describe("Other's change on a line of very small floats", () => {
+	it("is filled in from their exponent form too", () => {
+		const tiny = {
+			...answer,
+			rows: [
+				["Core", 3e-7, 1e-7, 2e-7, 2e-7],
+				[{ mark: "other" }, 1e-7, null, null, null],
+				[{ mark: "all" }, 4e-7, 2e-7, 2e-7, 2e-7],
+			],
+		} as unknown as Answered;
+		expect(otherChange(tiny).rows[1]).toEqual([{ mark: "other" }, 1e-7, 1e-7, 0, 0]);
+	});
+});

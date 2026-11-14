@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { drillMembers } from "../src/engine/index";
 import { defineModel } from "../src/index";
+import { drillMembers } from "../src/query/drill/fields";
 
 describe("which fields a drill offers with no setup", () => {
 	it("with no hint and no small field, offers every plain field but the key and join keys", () => {

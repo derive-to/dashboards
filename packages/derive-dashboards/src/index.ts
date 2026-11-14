@@ -8,6 +8,7 @@ import {
 	type DashPlugin,
 	defineModel,
 	type ItemLinksFor,
+	linkTemplateIssues,
 	type ServerCallInput,
 	type SourceName,
 	type UniqueIds,
@@ -86,33 +87,18 @@ function isStream(output: unknown): output is AsyncIterable<unknown> {
  * or `{key.<column>}` for a column of the source's key. A misspelled source or column would
  * otherwise only show as links that never appear: refuse to start.
  */
-/** One `{part}` of a link template: `{id}`, or `{key.<column>}` for a column of the source's key. */
-function checkLinkPart(source: string, part: string, key: readonly string[]): void {
-	if (part === "id") return;
-	const column = part.startsWith("key.") ? part.slice(4) : undefined;
-	if (column === undefined)
-		throw new Error(
-			`itemLinks.${source} names {${part}}: a template names {id} or {key.<column>} only.`,
-		);
-	if (!key.includes(column))
-		throw new Error(
-			`itemLinks.${source} names {${part}}, but "${column}" is not a column of the source's key (${key.join(", ")}).`,
-		);
-}
-
+/**
+ * Each `itemLinks` template names a source of the model and is one core's link filler reads:
+ * it starts with "/" or a scheme, and names only {id} and {key.<column>} of that source's key. A
+ * misspelling would otherwise only show as links that never appear: refuse to start.
+ */
 function checkItemLinks(options: DashOptions): void {
 	for (const [source, template] of Object.entries(options.itemLinks ?? {})) {
 		const def = options.model.sources[source];
 		if (def === undefined)
 			throw new Error(`itemLinks names "${source}", which is not a source of the model.`);
-		// A relative template ("tasks/{id}") resolves against whatever page shows the drill.
-		if (!/^(?:\/|[a-z][a-z\d+.-]*:)/iu.test(template))
-			throw new Error(
-				`itemLinks.${source} is "${template}": a link starts with "/" or a scheme ("https://").`,
-			);
-		// Every {…} of the template, not only the ones a link fills: {nope} would stay as text.
-		for (const [, part = ""] of template.matchAll(/\{([^}]*)\}/gu))
-			checkLinkPart(source, part, def.key);
+		const [problem] = linkTemplateIssues(template, def.key);
+		if (problem !== undefined) throw new Error(`itemLinks.${source} ${problem}`);
 	}
 }
 
