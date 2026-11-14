@@ -32,13 +32,19 @@ const isMeasure = (column: ResultColumn) => column.id.startsWith("m") || column.
 
 const isAll = (cell: ResultCell) => isMark(cell) && cell.mark === "all";
 
+/** A calc is what the query was built to show (a share, a rate); else its first value. */
+const shownIndex = (columns: readonly ResultColumn[]) => {
+	const calc = columns.findIndex((c) => c.id.startsWith("c") && c.signed !== true);
+	return calc === -1 ? columns.findIndex(isMeasure) : calc;
+};
+
 /**
- * The first value column, large, from the total row when there is one, else the first row;
+ * The first calc or value column, large, from the total row when there is one, else the first row;
  * a change calc (a signed column) sits under it.
  */
 export function NumberTile(props: TileRendererProps) {
 	const { answer } = props;
-	const index = answer.columns.findIndex(isMeasure);
+	const index = shownIndex(answer.columns);
 	const change = answer.columns.findIndex((c) => c.signed === true);
 	const row = answer.rows.find((cells) => cells.some((cell) => isAll(cell))) ?? answer.rows[0];
 	const cell = row?.[index] ?? null;

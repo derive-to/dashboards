@@ -6,6 +6,7 @@ import {
 	DashboardsProvider,
 	ENGLISH,
 	ListTile,
+	NumberTile,
 	type TileRendererProps,
 } from "../src/index";
 import { type TileSource, useTiles } from "../src/useTiles";
@@ -172,5 +173,27 @@ describe("tile answers", () => {
 		expect(row.getAttribute("href")).toBe("/a/ab%201");
 		expect(row.textContent).toBe("MCQ4 planMaya Chen312");
 		expect(links).toEqual(["/a/ab%201"]);
+	});
+
+	it("show a share's calc on a number tile, not the measure it divides", () => {
+		render(
+			<NumberTile
+				messages={ENGLISH}
+				locale="en-US"
+				widget={{ kind: "number", title: "By agents", queries: { main: query("count") } }}
+				answer={{
+					widgetId: "share",
+					columns: [
+						{ id: "m_part", label: "Agents", type: "int" },
+						{ id: "m_whole", label: "All", type: "int" },
+						{ id: "c_share", label: "Share", type: "float", format: "percent" },
+					],
+					rows: [[{ t: "int", v: "30" }, { t: "int", v: "120" }, 25]],
+					status: "complete",
+					receipt,
+				}}
+			/>,
+		);
+		expect(document.querySelector(".dd-number-value")?.textContent).toBe("25.00%");
 	});
 });
