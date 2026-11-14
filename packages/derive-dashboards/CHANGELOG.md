@@ -1,8 +1,8 @@
 # derive-dashboards
 
-## 0.2.0
+## 0.1.1
 
-### Minor Changes
+### Changes
 
 - 52c9a10: Drill-in: a click on a bar, a point, a table row or a number opens what is behind it (broken down by another field, over time, or as its items, each a link into the host app), in the side panel, for people and through `dashboards_query` for agents. See React → Drill-in and Concepts → Drill-in.
   
@@ -16,7 +16,7 @@
 
 - Charts: the default series palette is checked for color-blind separation in light and dark (blue, orange, aqua, yellow, magenta, green); legend words wear the text color, not the series hue; stacked segments have a gap; bars are at most 56px wide.
 
-### Patch Changes
+### Fixes
 
 - aa44058: Fixes from the four reviews of 0.1.0.
   
