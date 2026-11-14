@@ -153,6 +153,7 @@ Why a drill cannot show a view, or a mark does not open: `DrillCan.code`. Not an
 | `OPERAND_HIDDEN` | The rows behind this value read a field that is kept back. |
 | `OTHER_CUT` | Other of a cut that was itself cut, or of a truncated answer, does not open. |
 | `OTHER_TOO_LARGE` | Other kept too many groups to open. |
+| `RATIO_UNMARKED` | Rows are not marked: the numerator's condition reads a joined field or a viewer value. Only still lists its rows. |
 | `RECORDS_DENIED` | The rows of this source are not shown to this viewer. |
 | `RECORDS_UNAVAILABLE` | This source's data layer does not serve rows. |
 | `ROW_CAP` | Only the first rows of this answer open; narrow the filters to open the rest. |

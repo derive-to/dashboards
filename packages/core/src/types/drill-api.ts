@@ -161,9 +161,9 @@ export type DrillItemsView = {
 	/**
 	 * A ratio's numerator: its label, how many of the rows it counts, the field that marks each row
 	 * it counts, and whether the list shows only those (`only`). Without `flag`, rows carry no
-	 * mark, and `unmarked` says why.
+	 * mark, and `unmarked` is set (its reason is `DRILL_REASONS.RATIO_UNMARKED`).
 	 */
-	numerator?: { label: string; count?: Cell; flag?: string; only?: true; unmarked?: string };
+	numerator?: { label: string; count?: Cell; flag?: string; only?: true; unmarked?: true };
 	/** A percentile's fraction (90 for p90), for the marker row. */
 	percentile?: number;
 	/** A list cut at the row cap: more values exist than it can page through. */

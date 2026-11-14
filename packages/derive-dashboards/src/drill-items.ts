@@ -80,10 +80,6 @@ async function itemsOf(o: Opened, x: Execution, page: Page, r: Reading) {
 	return { source, columns, items, ...(read.next === undefined ? {} : { next: read.next }) };
 }
 
-/** Why a ratio's rows carry no mark: its numerator's condition is not one a row can be tested by. */
-const UNMARKED =
-	"Rows are not marked: the numerator's condition reads a joined field or a viewer value. The Only filter still lists its rows.";
-
 /** A ratio's numerator: its label and flag, how many rows it counts, and whether the list shows only those. */
 async function numeratorOf(o: Opened, set: WireQuery, line: LineSemantics, only: boolean) {
 	const numerator = line.numerator;
@@ -95,7 +91,7 @@ async function numeratorOf(o: Opened, set: WireQuery, line: LineSemantics, only:
 			...numerator,
 			count: lineValue(counted, "m1"),
 			...(only ? { only: true as const } : {}),
-			...(numerator.flag === undefined ? { unmarked: UNMARKED } : {}),
+			...(numerator.flag === undefined ? { unmarked: true as const } : {}),
 		},
 	};
 }

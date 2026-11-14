@@ -145,6 +145,8 @@ export const DRILL_REASONS = {
 	NO_FIELD: "There is no field to break this down by.",
 	NO_TIME: "This source has no time field the viewer may read.",
 	FORMULA_ITEMS: "A formula is computed from other lines: see Explanation.",
+	RATIO_UNMARKED:
+		"Rows are not marked: the numerator's condition reads a joined field or a viewer value. Only still lists its rows.",
 	FORMULA_SCOPED:
 		"This formula reads the whole chart or the period before, so it does not split by a field: see Explanation.",
 	NOT_FORMULA: "Only a formula has an explanation.",

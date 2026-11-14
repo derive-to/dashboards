@@ -122,9 +122,9 @@ export function OnlyToggle({ d }: { d: DrillController }) {
 			>
 				{format.messages.drillOnly(numerator.label, count)}
 			</button>
-			{numerator.unmarked === undefined ? null : (
-				<p className="dd-tile-note">{numerator.unmarked}</p>
-			)}
+			{numerator.unmarked === true ? (
+				<p className="dd-tile-note">{format.messages.drillReasons.RATIO_UNMARKED}</p>
+			) : null}
 		</>
 	);
 }

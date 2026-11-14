@@ -111,7 +111,7 @@ const items = z.looseObject({
 			count: cell.exactOptional(),
 			flag: z.string().exactOptional(),
 			only: z.literal(true).exactOptional(),
-			unmarked: z.string().exactOptional(),
+			unmarked: z.literal(true).exactOptional(),
 		})
 		.exactOptional(),
 });
