@@ -18,7 +18,7 @@ export {
 } from "./scopes";
 export { type Drawn, type Picked, rowSelection } from "./selection";
 export { keptPath, pathFields, stepMembers } from "./steps";
-export { drillModel, drillOwner, flagCell, storedCell } from "./synthetic";
+export { drillModel, drillOwner, flagCell, KEY_FIELD, ROW_COUNT, storedCell } from "./synthetic";
 export { type DrillClock, trendQuery } from "./time";
 export {
 	breakdownQuery,

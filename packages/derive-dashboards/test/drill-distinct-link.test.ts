@@ -15,6 +15,13 @@ const model = defineModel({
 			table: "person",
 			in: "main",
 			key: ["id"],
+			// An admin sees every person; anyone else, only their own row.
+			policy: {
+				rules: [
+					{ when: { roles: ["admin"] }, allow: "all" },
+					{ allow: { column: "id", op: "equals", viewer: "id" } },
+				],
+			},
 			measures: {},
 			dimensions: { name: { kind: "string", column: "name", collation: "binary" } },
 		},
@@ -23,6 +30,8 @@ const model = defineModel({
 			in: "main",
 			key: ["id"],
 			joins: { user: { to: "person", on: [["user_id", "id"]], relationship: "many_to_one" } },
+			// Every event is shown; a person's row follows the person's own rules.
+			acknowledgeOpenPolicy: true,
 			measures: { users: { kind: "count", distinct: "user_id", merge: "none" } },
 			dimensions: { userId: { kind: "string", column: "user_id", collation: "binary" } },
 		},
@@ -51,7 +60,11 @@ const doc = {
 } as const satisfies Doc;
 
 const db = new PGlite();
-const VIEWERS: Record<string, Viewer> = { full: { id: "u1" }, narrow: { id: "u2" } };
+const VIEWERS: Record<string, Viewer> = {
+	full: { id: "u1", roles: ["admin"] },
+	narrow: { id: "u2", roles: ["admin"] },
+	self: { id: "p1" },
+};
 const dash = deriveDashboards({
 	drill: true,
 	model,
@@ -117,6 +130,15 @@ describe("a distinct value of a join's key", () => {
 		expect(narrow.map((i) => [i.source, i.link, i.key])).toEqual([
 			["event", undefined, undefined],
 			["event", undefined, undefined],
+		]);
+	});
+
+	it("links only to the rows the viewer's own row rules let them see", async () => {
+		// p1 sees their own person row, not p2's: p2 stays a plain value.
+		const self = await usersOf("self");
+		expect(self.map((i) => [i.source, i.link])).toEqual([
+			["person", "/people/p1"],
+			["event", undefined],
 		]);
 	});
 });
