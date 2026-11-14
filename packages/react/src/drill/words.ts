@@ -71,6 +71,8 @@ export type DrillMessages = {
 	drillCut: string;
 	/** A number's value in the period before: "Before: 30". */
 	drillBefore: (value: string) => string;
+	/** A step that is the whole of the period before, in the breadcrumb. */
+	drillPeriodBefore: string;
 	/** A group with no value of its field: "No Assignee". */
 	drillNone: (field: string) => string;
 	/** Other of one field in a breadcrumb: "Other priority". */
@@ -145,6 +147,7 @@ export const ENGLISH_DRILL: DrillMessages = {
 	drillSearch: "Search",
 	drillOnly: (numerator, count) => `Only ${numerator} (${count})`,
 	drillBefore: (value) => `Before: ${value}`,
+	drillPeriodBefore: "The period before",
 	drillCut: "Only the first rows of this answer open; narrow the filters to open the rest.",
 	drillNone: (field) => `No ${field.toLowerCase()}`,
 	drillOtherOf: (field) => `Other ${field.toLowerCase()}`,

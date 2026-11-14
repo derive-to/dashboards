@@ -66,6 +66,15 @@ export function DrillHead(props: {
 }
 
 /** One breadcrumb's text: a time point at its grain in the dashboard's zone, Other of its field, a missing value by its field. */
+/** A step that is not one value: Other, the whole tile, or a search. */
+function markedText(c: DrillCrumb, messages: Format["messages"]): string | undefined {
+	if (c.kind === "other") return messages.drillOtherOf(c.label);
+	if (c.kind === "total") return c.previous === true ? messages.drillPeriodBefore : messages.total;
+	if (c.kind === "search")
+		return `"${typeof c.value === "string" ? c.value : JSON.stringify(c.value)}"`;
+	return undefined;
+}
+
 export function crumbText(c: DrillCrumb, format: Format, timeZone: string | undefined): string {
 	const { messages } = format;
 	if (c.parts !== undefined)
@@ -73,9 +82,8 @@ export function crumbText(c: DrillCrumb, format: Format, timeZone: string | unde
 			.filter((p) => p.kind !== "search")
 			.map((p) => crumbText(p, format, timeZone))
 			.join(" · ");
-	if (c.kind === "other") return messages.drillOtherOf(c.label);
-	if (c.kind === "search")
-		return `"${typeof c.value === "string" ? c.value : JSON.stringify(c.value)}"`;
+	const marked = markedText(c, messages);
+	if (marked !== undefined) return marked;
 	if (c.value === null) return messages.drillNone(c.label);
 	if (c.kind === "time" && typeof c.value === "string") {
 		const date = formatInstantAt(c.value, c.grain ?? "day", format.locale, timeZone);

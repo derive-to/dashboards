@@ -1,4 +1,4 @@
-import type { DrillState } from "@derive-to/dashboards-core";
+import type { DrillCrumb, DrillState } from "@derive-to/dashboards-core";
 import { type ComponentType, type KeyboardEvent, type ReactNode, useRef } from "react";
 import { useDashboards } from "../context";
 import { Tabs } from "./DrillTabs";
@@ -37,6 +37,16 @@ function closeOnEscape(event: KeyboardEvent, close: () => void) {
 	close();
 }
 
+/** The step before by name: its value, or the tile's title for its total (a number tile's root). */
+function parentText(
+	parent: DrillCrumb | undefined,
+	title: string,
+	named: (c: DrillCrumb) => string,
+): string | undefined {
+	if (parent === undefined) return undefined;
+	return parent.kind === "total" ? title : named(parent);
+}
+
 /** The widget a dashboard's drill opened from: its tile is lit, and focus goes back to it. */
 const widgetOf = (state: DrillState | undefined) =>
 	state?.origin.kind === "dashboard" ? state.origin.widgetId : undefined;
@@ -71,7 +81,7 @@ function Panel({ d, ...props }: DrillPanelProps & { d: DrillController }) {
 			{d.summary === undefined ? null : (
 				<Value
 					summary={d.summary}
-					parent={parent === undefined ? undefined : crumbText(parent, format, zone)}
+					parent={parentText(parent, title, (c) => crumbText(c, format, zone))}
 					onRefresh={d.retry}
 				/>
 			)}
