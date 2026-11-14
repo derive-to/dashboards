@@ -18,7 +18,7 @@ import {
 	stepMembers,
 } from "@derive-to/dashboards-core/engine";
 import { clockOf, mayRead, readableFor } from "./drill-access";
-import { crumbs } from "./drill-crumbs";
+import { crumbs, forOpener } from "./drill-crumbs";
 import { explanationView } from "./drill-explain";
 import { drillItems } from "./drill-items";
 import { cutTo, type Opened, openDrill } from "./drill-open";
@@ -167,10 +167,13 @@ export async function runDrill(
 		view: plain,
 		...(views === undefined || views.length === 0 ? {} : { views }),
 	};
-	return {
-		...(r.summed === undefined ? {} : { summary: r.summed.summary }),
-		path: crumbs(r.o),
-		state,
-		view: shown,
-	};
+	return forOpener(
+		{
+			...(r.summed === undefined ? {} : { summary: r.summed.summary }),
+			path: crumbs(r.o),
+			state,
+			view: shown,
+		},
+		r.o.foreign,
+	);
 }

@@ -74,7 +74,6 @@ export function acmeStore(db: PGlite) {
 /** The dashboards handler for Acme over one database. `now` is pinned in tests. */
 export function acmeDashboards(db: PGlite, now?: () => Date) {
 	return deriveDashboards({
-		drill: true,
 		model: acmeModel,
 		viewer: viewerOf,
 		// Everyone views and reads the model's fields; admins edit and manage dashboards.

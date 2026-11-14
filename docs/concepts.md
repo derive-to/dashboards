@@ -443,8 +443,9 @@ random value, the same on every instance, and keep it out of the client.
 
 Without it, each process makes its own key when it starts. A drill link, a Back entry or a
 cursor sealed by one process then does not open on another: across instances, serverless
-invocations, deploys and dev-server restarts. The server warns once, the first time it issues a
-drill. It is required in production. Changing it ends every drill link and cursor already
+invocations, deploys and dev-server restarts. In production (`NODE_ENV=production`) the server
+warns when it starts; elsewhere, once, the first time it issues a drill. It is required in
+production. Changing it ends every drill link and cursor already
 handed out; dashboards and filters in links are not sealed and keep working.
 
 ### Model hints

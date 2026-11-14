@@ -1,3 +1,4 @@
+import type { DrillAnswer } from "@derive-to/dashboards-core";
 import {
 	type DrillCrumb,
 	type DrillStep,
@@ -67,3 +68,27 @@ function selectionCrumb(o: Opened, selection: Selection): DrillCrumb {
 
 /** The path as breadcrumbs, one per selection, in order. */
 export const crumbs = (o: Opened): DrillCrumb[] => o.selections.map((s) => selectionCrumb(o, s));
+
+/** A value with every receipt in it stripped of its bound filter. */
+function withoutFilters(value: unknown): unknown {
+	if (Array.isArray(value)) return value.map((v) => withoutFilters(v));
+	if (typeof value !== "object" || value === null) return value;
+	return Object.fromEntries(
+		Object.entries(value).map(([k, v]) => {
+			if (k !== "receipt" || typeof v !== "object" || v === null) return [k, withoutFilters(v)];
+			const { filter: _filter, ...receipt } = v as Record<string, unknown>;
+			return [k, receipt];
+		}),
+	);
+}
+
+/**
+ * A drill's answer as a viewer who did not draw its link may read it: a receipt's filter states
+ * the drill's steps, and an Other step names the groups it leaves out, which may be groups this
+ * viewer's row rules hide. So for them the receipts carry no filter; the rows and counts are
+ * already theirs.
+ */
+export function forOpener(answer: DrillAnswer, foreign: boolean): DrillAnswer {
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the same answer, receipts trimmed
+	return foreign ? (withoutFilters(answer) as DrillAnswer) : answer;
+}
