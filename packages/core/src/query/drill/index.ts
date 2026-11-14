@@ -1,26 +1,31 @@
 // Drill-in: the rows behind a mark, as more `where` on the tile's own query.
 export { composeDrill, type DrillInput, equalsLeaf } from "./compose";
 export { drillMembers, offeredMembers, type Readable, trendDimension } from "./fields";
-export { extendPath, nextBucket, rowSteps } from "./row";
-export { stepMembers } from "./steps";
+export { type Drawn, rowSelection } from "./selection";
+export { keptPath, stepMembers } from "./steps";
 export { type DrillClock, trendQuery } from "./time";
 export {
 	type Drill,
+	type DrillCan,
 	type DrillField,
-	type DrillOpen,
+	type DrillOrigin,
+	type DrillSemantics,
 	type DrillState,
 	type DrillStep,
-	type DrillTarget,
 	type DrillView,
-	type ItemsOff,
 	MAX_DRILL_STEPS,
+	MAX_KEPT_GROUPS,
+	type PinnedExecution,
+	type Selection,
 } from "./types";
 export {
 	BREAKDOWN_TOP,
 	breakdownQuery,
 	countQuery,
+	distinctQuery,
 	drillMeasure,
-	itemsOff,
 	itemsShape,
-	lineQuery,
+	type LineSemantics,
+	lineSemantics,
+	population,
 } from "./views";

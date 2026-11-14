@@ -1,0 +1,34 @@
+import type { DimensionName } from "../types/primitives";
+
+// Hints a model may give about how its rows read to a person: all optional, all data. Nothing
+// here changes which rows anyone reads or what a number is; a drill and its Items use them.
+
+/** The rows behind a tile or a drill: which fields show, in what order, and how a row is named. */
+export type RecordsHint = {
+	order: readonly (readonly [DimensionName, "asc" | "desc"])[];
+	columns: readonly DimensionName[];
+	/** The field that names a row in a list ("name", "subject"). */
+	title?: DimensionName;
+	/**
+	 * Whether an item carries its source key (`item.key`), for a link to its page. Exposed by
+	 * default; never shown as a column either way.
+	 */
+	key?: "expose" | "hide";
+};
+
+/** What one row of a source is called: `{ one: "deal", other: "deals" }`. */
+export type Noun = { one: string; other: string };
+
+/** How a number field reads: a currency or unit, and whether it is stored in minor units. */
+export type NumberFormat = { unit?: string; minor?: true };
+
+/** A word's tone when a field shows as a badge: always shown as text, never as color alone. */
+export type Tone = "positive" | "negative" | "warning" | "neutral";
+
+/** The hints a dimension may carry: drill offers, number format, value tones. */
+export type DimensionHints = {
+	/** `false` never offers the field in a drill's Breakdown, nor shows it in default Items. */
+	drill?: false;
+	format?: NumberFormat;
+	tones?: Readonly<Record<string, Tone>>;
+};

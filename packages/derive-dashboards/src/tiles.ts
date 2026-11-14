@@ -1,6 +1,7 @@
 import {
 	composeTile,
 	type Doc,
+	type DrillOrigin,
 	type Picks,
 	type Principal,
 	type TileAnswer,
@@ -8,6 +9,7 @@ import {
 	type TileRequest,
 } from "@derive-to/dashboards-core";
 import { EngineError } from "@derive-to/dashboards-core/engine";
+import { issueDrill } from "./drill-seal";
 import { type Execution, execute, type Runtime } from "./execute";
 import { HttpError } from "./http";
 import { calendarOf } from "./request";
@@ -21,6 +23,10 @@ export type Ctx = {
 	doc: Doc;
 	picks: Picks;
 	now: Date;
+	/** Which document the tiles read, as a drill names it; none for a merged preview, which does not drill. */
+	document?: { version: number } | { draft: true } | "merged";
+	/** The version read, when it is the published one, so a drill opened later can tell it moved. */
+	version?: number;
 };
 
 /** One tile composed from the document by the written rules, ready to run. */
@@ -47,9 +53,34 @@ export function tileExecution(ctx: Ctx, tile: TileRequest): Execution {
 	};
 }
 
-/** One tile by reference: composed from the document, planned under the viewer's access, run. */
+/** Where a drill into one of these tiles starts. */
+function originOf(
+	ctx: Ctx,
+	tile: TileRequest,
+	document: { version: number } | { draft: true } | undefined,
+): DrillOrigin {
+	return {
+		kind: "dashboard",
+		dashboardId: ctx.dashboardId,
+		widgetId: tile.widgetId,
+		...(tile.query === undefined ? {} : { query: tile.query }),
+		picks: ctx.picks,
+		...(document === undefined ? {} : { document }),
+	};
+}
+
+/**
+ * One tile by reference: composed from the document, planned under the viewer's access, run,
+ * with what a click on each of its rows drills into.
+ */
 export async function runTile(ctx: Ctx, tile: TileRequest): Promise<TileAnswer> {
-	return { widgetId: tile.widgetId, ...(await execute(tileExecution(ctx, tile))) };
+	const answer = await execute(tileExecution(ctx, tile));
+	const { document } = ctx;
+	if (document === "merged") return { widgetId: tile.widgetId, ...answer };
+	const scope = { rt: ctx.rt, principal: ctx.principal, origin: originOf(ctx, tile, document) };
+	const version = document !== undefined && "version" in document ? document.version : ctx.version;
+	const drill = await issueDrill(scope, answer, version);
+	return { widgetId: tile.widgetId, ...answer, ...(drill === undefined ? {} : { drill }) };
 }
 
 /** An error a client can act on, as a line; anything else ends the stream. */

@@ -2,7 +2,7 @@ import { recordDimensions, resolveMeasure } from "../../model/member";
 import type { MeasureDef, Model } from "../../model/types";
 import type { WireFilter } from "../filter";
 import type { CalcAlias, MeasureAlias, WireQuery } from "../types";
-import type { Drill, ItemsOff } from "./types";
+import type { Drill, DrillCan, DrillSemantics } from "./types";
 
 /** Breakdown draws the top groups and puts the rest in Other. */
 export const BREAKDOWN_TOP = 10;
@@ -20,12 +20,10 @@ export function drillMeasure(set: WireQuery, drill: Drill): MeasureAlias | CalcA
 	return set.measures.length === 1 && set.calc === undefined ? "m1" : undefined;
 }
 
+type Line = { entry: WireQuery["measures"][number]; def: MeasureDef };
+
 /** The measure a drill's line is, with its definition; none for a formula. */
-function lineMeasure(
-	model: Model,
-	set: WireQuery,
-	drill: Drill,
-): { entry: WireQuery["measures"][number]; def: MeasureDef } | undefined {
+function lineMeasure(model: Model, set: WireQuery, drill: Drill): Line | undefined {
 	const line = drillMeasure(set, drill);
 	if (line === undefined || line.startsWith("c")) return undefined;
 	const entry = set.measures[Number(line.slice(1)) - 1];
@@ -33,38 +31,104 @@ function lineMeasure(
 	return entry === undefined || def === undefined ? undefined : { entry, def };
 }
 
-/** The measure whose rows a line counts: a ratio's are its denominator's. */
+/** The measure whose rows a line reads: a ratio's are its denominator's. */
 function rowsMeasure(model: Model, source: string, def: MeasureDef): MeasureDef {
 	if (def.kind !== "ratio") return def;
 	return model.sources[source]?.measures[def.denominator] ?? def;
 }
 
-/** Why a drill's line lists no items, if it does not: a distinct count, or a formula. */
-export function itemsOff(model: Model, set: WireQuery, drill: Drill): ItemsOff | undefined {
-	const line = drillMeasure(set, drill);
-	if (line?.startsWith("c") === true) return "formula";
-	const found = lineMeasure(model, set, drill);
-	if (found === undefined) return undefined;
-	const rows = rowsMeasure(model, set.source, found.def);
-	return rows.kind === "count" && rows.distinct !== undefined ? "distinct" : undefined;
+/** The dimension that reads a column, when the model has one; never a sensitive or hidden one. */
+function columnDimension(model: Model, source: string, column: string): string | undefined {
+	const dims = model.sources[source]?.dimensions ?? {};
+	const found = Object.entries(dims).find(
+		([, d]) =>
+			"column" in d &&
+			d.column === column &&
+			d.kind !== "time" &&
+			d.sensitive !== true &&
+			d.hidden !== true,
+	);
+	return found === undefined ? undefined : `${source}.${found[0]}`;
+}
+
+/** The field a measure adds up or ranks (`of`), as a dimension, when it is a plain column. */
+function valueField(model: Model, source: string, def: MeasureDef): string | undefined {
+	return "of" in def && typeof def.of === "string"
+		? columnDimension(model, source, def.of)
+		: undefined;
 }
 
 /**
- * The rows a drill's line reads: the rows behind it that the line counts, its own filter and
- * its measure's `where` ANDed on (a ratio's denominator's). Breakdown, Over time and Items all
- * read these, so each adds up to the line's own value.
+ * The population a line reads: the rows behind the drill that the line counts. It ANDs the
+ * line's own filter, its measure's `where` (a ratio's denominator's), and, for a measure of a
+ * field, that the field is set. Breakdown, Over time and Items all read it, and the drill law
+ * checks it against the oracle.
  */
-export function lineQuery(model: Model, set: WireQuery, drill: Drill): WireQuery {
+export function population(model: Model, set: WireQuery, drill: Drill): WireQuery {
 	const found = lineMeasure(model, set, drill);
 	const rows = found === undefined ? undefined : rowsMeasure(model, set.source, found.def);
 	const where = rows !== undefined && "where" in rows ? rows.where : undefined;
-	const parts = [set.filters, found?.entry.filter, where].filter(
+	const field = rows === undefined ? undefined : valueField(model, set.source, rows);
+	const operand: WireFilter | undefined =
+		field === undefined ? undefined : { member: field, op: "set", values: [] };
+	const parts = [set.filters, found?.entry.filter, where, operand].filter(
 		(f): f is WireFilter => f !== undefined,
 	);
 	const [only, ...more] = parts;
 	const { filters: _f, ...rest } = set;
 	if (only === undefined) return rest;
 	return { ...rest, filters: more.length === 0 ? only : { all: parts } };
+}
+
+/** What a line's rows are, how its Items read, and whether it lists any. */
+export type LineSemantics = {
+	semantics: DrillSemantics;
+	items: DrillCan;
+	/** The field each item shows as its value: the summed or ranked field, or the distinct one. */
+	value?: string;
+	/** Items sorted by that value, highest first. */
+	ranked?: true;
+};
+
+const off = (reason: string): DrillCan => ({ ok: false, reason });
+const ON: DrillCan = { ok: true };
+const NON_NULL = new Set(["avg", "min", "max", "percentile"]);
+
+/** A distinct count's semantics: its distinct values, when the model shows the field. */
+function distinctSemantics(model: Model, source: string, column: string): LineSemantics {
+	const value = columnDimension(model, source, column);
+	if (value === undefined)
+		return { semantics: "distinct", items: off("Its distinct field is not one the model shows.") };
+	return { semantics: "distinct", items: ON, value };
+}
+
+/** What each kind of measure's drill shows (Rules, section 2). */
+export function lineSemantics(model: Model, set: WireQuery, drill: Drill): LineSemantics {
+	const found = lineMeasure(model, set, drill);
+	if (found === undefined)
+		return {
+			semantics: "expression",
+			items: off("A formula is computed from other lines: see Explanation."),
+		};
+	const { def } = found;
+	if ("partitionBy" in def && def.partitionBy !== undefined)
+		return { semantics: "rows", items: off("A snapshot measure lists no rows yet.") };
+	if (def.kind === "ratio") return { semantics: "ratio", items: ON };
+	if (def.kind === "count" && def.distinct !== undefined)
+		return distinctSemantics(model, set.source, def.distinct);
+	return fieldSemantics(model, set.source, def);
+}
+
+/** A count, a sum, or an average, min, max or percentile: rows, with the field they add up or rank. */
+function fieldSemantics(model: Model, source: string, def: MeasureDef): LineSemantics {
+	const value = valueField(model, source, def);
+	const nonNull = NON_NULL.has(def.kind);
+	return {
+		semantics: nonNull ? "non-null" : "rows",
+		items: ON,
+		...(value === undefined ? {} : { value }),
+		...(nonNull && value !== undefined ? { ranked: true as const } : {}),
+	};
 }
 
 /** The rows behind a drill broken down by one field: its top groups by the line, then Other. */
@@ -79,42 +143,47 @@ export function breakdownQuery(set: WireQuery, member: string, drill: Drill): Wi
 	};
 }
 
-/** How many rows a drill lists, by a plain count of the source; undefined when it has none. */
-export function countQuery(model: Model, rows: WireQuery): WireQuery | undefined {
-	const measures = model.sources[rows.source]?.measures ?? {};
+/** The source's plain count, as a measure id; undefined when it has none. */
+function plainCount(model: Model, source: string): string | undefined {
+	const measures = model.sources[source]?.measures ?? {};
 	const name = Object.entries(measures).find(
 		([, m]) => m.kind === "count" && m.distinct === undefined && m.where === undefined,
 	)?.[0];
-	if (name === undefined) return undefined;
-	const { calc: _c, ...rest } = rows;
-	return { ...rest, measures: [{ id: "m1", measure: `${rows.source}.${name}` }] };
+	return name === undefined ? undefined : `${source}.${name}`;
 }
 
-/** The dimension that shows a measure's own column (`of`), so an item shows what it adds. */
-function ofDimension(model: Model, source: string, def: MeasureDef): string | undefined {
-	if (!("of" in def) || typeof def.of !== "string") return undefined;
-	const dims = model.sources[source]?.dimensions ?? {};
-	return Object.entries(dims).find(
-		([, d]) =>
-			d.kind === "number" && d.column === def.of && d.sensitive !== true && d.hidden !== true,
-	)?.[0];
+/** How many rows a population holds, by a plain count of the source; undefined when it has none. */
+export function countQuery(model: Model, rows: WireQuery): WireQuery | undefined {
+	const measure = plainCount(model, rows.source);
+	if (measure === undefined) return undefined;
+	const { calc: _c, order: _o, limit: _l, other: _ot, total: _t, dimensions: _d, ...rest } = rows;
+	return { ...rest, measures: [{ id: "m1", measure }] };
 }
 
-const RANKED = new Set(["avg", "percentile", "min", "max"]);
+/** A distinct count's items: its distinct values, each with its row count, most rows first. */
+export function distinctQuery(model: Model, rows: WireQuery, field: string): WireQuery | undefined {
+	const counted = countQuery(model, rows);
+	if (counted === undefined) return undefined;
+	return {
+		...counted,
+		dimensions: [{ id: "d1", member: field }],
+		order: [{ by: "m1", dir: "desc" }],
+	};
+}
 
 /**
  * The columns and order a drill's items show: the source's record columns less the fields the
- * path fixes (every item has the same value there), with the line's own column, ordered by it,
+ * path fixes (every item has the same value there), with the line's value field, ordered by it,
  * highest first, for an average, percentile, min or max; else the source's record order.
  */
-export function itemsShape(model: Model, set: WireQuery, drill: Drill) {
+export function itemsShape(model: Model, set: WireQuery, drill: Drill, line: LineSemantics) {
 	const fixed = new Set(
 		drill.steps.flatMap((s) => ("group" in s ? s.group.map((g) => g.member) : [])),
 	);
-	const shown = recordDimensions(model, set.source).filter((n) => !fixed.has(`${set.source}.${n}`));
-	const found = lineMeasure(model, set, drill);
-	const of = found === undefined ? undefined : ofDimension(model, set.source, found.def);
-	const columns = of === undefined || shown.includes(of) ? shown : [...shown, of];
-	const ranked = of !== undefined && found !== undefined && RANKED.has(found.def.kind);
-	return { columns, ...(ranked ? { order: [[of, "desc"] as const] } : {}) };
+	const source = set.source;
+	const shown = recordDimensions(model, source).filter((n) => !fixed.has(`${source}.${n}`));
+	const value = line.value?.split(".").at(-1);
+	const columns = value === undefined || shown.includes(value) ? shown : [...shown, value];
+	const ranked = line.ranked === true && value !== undefined;
+	return { columns, ...(ranked ? { order: [[value, "desc"] as const] } : {}) };
 }

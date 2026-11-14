@@ -1,17 +1,16 @@
 import type { Primitive } from "../../types/primitives";
-import type { Grain, Picks } from "../types";
+import type { Calendar, Cell, Grain, Picks, ResolvedRange, WireQuery } from "../types";
 
 /**
- * One step into the rows behind a mark. A step names values, never a filter: the server turns
- * them back into filters it checks against the tile, so a drill can only narrow.
+ * One step into the rows behind a mark, as the server reads it from the answer it drew:
  *
  * - `group`: a bar, a slice, a table row or a cell, one value per field it is grouped by (a
  *   segment carries both). A null value is the group of rows where the field is not set.
- * - `bucket`: a time point, the half-open window `[from, to)`. Each end is a date (its first
- *   instant in the dashboard's zone) or a time with its offset.
+ * - `bucket`: a time point, its exact window `[from, to)` from the engine's own calendar.
  * - `other`: the rows a limit left out: those in none of the groups it kept, each group its
- *   values of `members`. The kept groups travel with the step, so a shared link opens the same
- *   rows however the data has moved since; a list of groups to leave out can only narrow.
+ *   values of `members`.
+ *
+ * A step never travels as itself: it is sealed into a selection, so a client cannot write one.
  */
 export type DrillStep =
 	| { group: readonly { member: string; value: Primitive }[] }
@@ -19,50 +18,67 @@ export type DrillStep =
 	| { other: { members: readonly string[]; kept: readonly (readonly Primitive[])[] } };
 
 /**
- * A path into a tile: its steps, and which of its lines was clicked (`m1`, `c1`). A tile of
- * one line needs no `measure`; one of more names the line.
+ * What a selection holds, sealed by the server: the steps one mark adds (none for a total or a
+ * single number), and the mark's value of each line when it was drawn, by its column id.
  */
+export type Selection = { steps: readonly DrillStep[]; clicked?: Readonly<Record<string, Cell>> };
+
+/**
+ * What an execution holds, sealed by the server: the range the tile resolved to, its calendar
+ * and the document's version, so a drill opened at 23:59 still reads the same day at midnight.
+ */
+export type PinnedExecution = { range?: ResolvedRange; calendar: Calendar; version?: number };
+
+/** A path into a tile, opened: its steps, and which of its lines was clicked (`m1`, `c1`). */
 export type Drill = { steps: readonly DrillStep[]; measure?: string };
 
-/** What a drill shows: its breakdown by another field, its trend over time, or its items. */
+/** Where a drill starts: a dashboard's tile, by reference, or a free query. */
+export type DrillOrigin =
+	| {
+			kind: "dashboard";
+			dashboardId: string;
+			widgetId: string;
+			/** One of the widget's queries; `main` when not given. */
+			query?: string;
+			picks: Picks;
+			/** An earlier version, or the viewer's draft; the published head when not given. */
+			document?: { version: number } | { draft: true };
+	  }
+	| { kind: "query"; query: WireQuery };
+
+/** What a drill shows. */
 export type DrillView =
 	| { by: "breakdown"; member?: string }
 	| { by: "trend"; grain?: Grain }
-	| { by: "items"; after?: string; limit?: number };
-
-/** The view a drill has open, as a link keeps it. `table`: items as a table of every column. */
-export type DrillOpen =
-	| { by: "breakdown"; member?: string }
-	| { by: "trend"; grain?: Grain }
-	| { by: "items"; table?: true };
-
-/** A drill as a dashboard's view carries it in a link: the tile, the path and the view open. */
-export type DrillState = Drill & {
-	widgetId: string;
-	/** One of the widget's queries; `main` when not given. */
-	query?: string;
-	view?: DrillOpen;
-};
+	| { by: "items" }
+	| { by: "explanation" };
 
 /**
- * A drill that stands alone, for a page or a drawer of the host's own: everything it needs to
- * ask the server, with no dashboard around it.
+ * A drill as plain data: where it starts, which line was clicked (`entry`, a column id such as
+ * `m1`; needed when the tile has more than one), the pinned execution and the path, both sealed
+ * by the server, and the view open. It lives in a dashboard's view state, so Share and Back keep
+ * it, and it is all a page of the host's own needs to open the drill.
  */
-export type DrillTarget = DrillState & {
-	dashboardId: string;
-	picks: Picks;
-	version?: number;
-	draft?: true;
+export type DrillState = {
+	origin: DrillOrigin;
+	entry?: string;
+	execution: string;
+	/** Sealed selections, root first; at most `MAX_DRILL_STEPS`. */
+	path: readonly string[];
+	view: DrillView;
 };
 
-/** A path is at most this many steps; a deeper one is refused. */
+/** A path is at most this many selections; a deeper one is refused. */
 export const MAX_DRILL_STEPS = 8;
+
+/** Other is drillable only when its limit kept at most this many groups. */
+export const MAX_KEPT_GROUPS = 50;
 
 /** A field a drill can be broken down by, as a viewer reads it. */
 export type DrillField = { id: string; label: string };
 
-/**
- * Why a drill lists no items: a distinct count counts entities, not rows, and a formula is
- * computed; neither has rows of its own to list.
- */
-export type ItemsOff = "distinct" | "formula";
+/** What the rows behind a line are, and so what its Items list. */
+export type DrillSemantics = "rows" | "non-null" | "distinct" | "ratio" | "expression";
+
+/** Whether a drill can show a view, and why not when it cannot. */
+export type DrillCan = { ok: true } | { ok: false; reason: string };

@@ -19,7 +19,7 @@ export type DrillInput = {
 };
 
 const refuse = (message: string): never => {
-	throw new EngineError("DRILL_INVALID", message);
+	throw new EngineError("SELECTION_INVALID", message);
 };
 
 /** One field at one value; no value is the rows where it is not set. */

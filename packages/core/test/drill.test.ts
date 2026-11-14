@@ -1,19 +1,20 @@
 import { describe, expect, it } from "vitest";
 import {
-	type DrillTarget,
+	type DrillState,
 	defineModel,
 	drillMembers,
-	encodeDrill,
 	encodeView,
-	extendPath,
-	nextBucket,
+	keptPath,
+	lineSemantics,
+	MAX_KEPT_GROUPS,
 	type ResultColumn,
 	recordDimensions,
-	rowSteps,
+	rowSelection,
 	validateModel,
 	viewFor,
+	type WireQuery,
 } from "../src/index";
-import { decodeDrill, decodeView } from "../src/schema/index";
+import { decodeView } from "../src/schema/index";
 
 const model = defineModel({
 	version: 1,
@@ -35,11 +36,24 @@ const model = defineModel({
 			joins: {
 				assignee: { to: "person", on: [["assignee_id", "id"]], relationship: "many_to_one" },
 			},
-			measures: { count: { kind: "count", merge: "sum" } },
+			measures: {
+				count: { kind: "count", merge: "sum" },
+				logged: { kind: "sum", of: "hours", numeric: "float", merge: "sum" },
+				avgHours: { kind: "avg", of: "hours", numeric: "float", merge: "none" },
+				people: { kind: "count", distinct: "assignee_id", merge: "none" },
+				rate: { kind: "ratio", numerator: "count", denominator: "count", merge: "none" },
+			},
 			dimensions: {
-				status: { kind: "string", column: "status", collation: "binary" },
+				status: {
+					kind: "string",
+					column: "status",
+					collation: "binary",
+					values: ["open", "done"],
+					tones: { done: "positive" },
+				},
 				priority: { kind: "string", column: "priority", collation: "binary" },
-				hours: { kind: "number", column: "hours" },
+				hours: { kind: "number", column: "hours", format: { unit: "h" } },
+				assigneeId: { kind: "string", column: "assignee_id", collation: "binary" },
 				body: { kind: "string", column: "body", collation: "binary", drill: false },
 				secret: { kind: "string", column: "secret", collation: "binary", hidden: true },
 				createdAt: { kind: "time", column: "created_at", storage: "timestamptz" },
@@ -57,21 +71,55 @@ describe("which fields a drill offers", () => {
 			"task.priority",
 			"task.status",
 			"task.hours",
+			"task.assigneeId",
 		]);
 	});
 
-	it("refuses a preferred field the source does not have", () => {
+	it("refuses a hint that does not resolve", () => {
+		const task = model.sources.task;
 		const bad = {
 			...model,
-			sources: { ...model.sources, task: { ...model.sources.task, drill: { prefer: ["nope"] } } },
+			sources: {
+				...model.sources,
+				task: {
+					...task,
+					drill: { prefer: ["nope"] },
+					records: { order: [], columns: [], title: "x" },
+				},
+			},
 		};
-		expect(validateModel(bad).map((i) => i.code)).toContain("DRILL_PREFER_UNKNOWN");
+		expect(validateModel(bad).map((i) => i.code)).toEqual(["DRILL_PREFER_UNKNOWN", "HINT_INVALID"]);
 	});
 });
 
-describe("a records view with no columns of its own", () => {
-	it("shows up to four fields: text first, then the time field, then numbers", () => {
-		expect(recordDimensions(model, "task")).toEqual(["status", "priority", "createdAt", "hours"]);
+describe("a drill's line and its items", () => {
+	const set: WireQuery = {
+		kind: "aggregate",
+		source: "task",
+		measures: ["count", "logged", "avgHours", "people", "rate"].map((m, i) => ({
+			id: `m${i + 1}` as const,
+			measure: `task.${m}`,
+		})),
+		calc: [{ id: "c1", formula: { op: "+", args: [{ ref: "m1" }, { ref: "m2" }] } }],
+	};
+	const of = (measure: string) => lineSemantics(model, set, { steps: [], measure });
+
+	it("lists rows, rows with a value, distinct values, a ratio's rows, and no rows for a formula", () => {
+		expect(of("m1")).toEqual({ semantics: "rows", items: { ok: true } });
+		expect(of("m2")).toMatchObject({ semantics: "rows", value: "task.hours" });
+		expect(of("m3")).toMatchObject({ semantics: "non-null", value: "task.hours", ranked: true });
+		expect(of("m4")).toMatchObject({ semantics: "distinct", value: "task.assigneeId" });
+		expect(of("m5")).toMatchObject({ semantics: "ratio" });
+		expect(of("c1")).toMatchObject({ semantics: "expression", items: { ok: false } });
+	});
+
+	it("shows up to four safe fields by default: text first, then the time field, then numbers", () => {
+		expect(recordDimensions(model, "task")).toEqual([
+			"status",
+			"priority",
+			"assigneeId",
+			"createdAt",
+		]);
 	});
 });
 
@@ -81,80 +129,95 @@ const columns: ResultColumn[] = [
 	{ id: "d2", label: "Priority", type: "string", member: "task.priority" },
 	{ id: "m1", label: "Tasks", type: "int" },
 ];
+const calendar = { timezone: "America/New_York", weekStart: 1 as const, fiscalYearStartMonth: 1 };
 
-describe("the steps a row drills into", () => {
+describe("what a click on a row selects", () => {
 	const rows = [
-		["2026-11-03", "open", "high", 2],
-		["2026-11-03", "open", null, 1],
-		["2026-11-03", "open", { mark: "other" }, 4],
-		["2026-11-03", { mark: "all" }, { mark: "all" }, 7],
-		["2026-11-03", "open", { mark: "all" }, 7],
+		["2026-11-01", "open", "high", 2],
+		["2026-11-01", "open", null, 1],
+		["2026-11-01", "open", { mark: "other" }, 4],
+		["2026-11-01", { mark: "all" }, { mark: "all" }, 7],
 	] as const;
-	const answer = { columns, rows };
+	const drawn = { columns, rows, calendar };
 
-	it("a cell: its day and both its values, null as not set", () => {
-		expect(rowSteps(answer, rows[1])).toEqual([
-			{ bucket: { member: "task.createdAt", from: "2026-11-03", to: "2026-11-04" } },
-			{
-				group: [
-					{ member: "task.status", value: "open" },
-					{ member: "task.priority", value: null },
-				],
-			},
-		]);
+	it("a cell: its day's exact window in the zone (a 25-hour day here), both values, null kept", () => {
+		expect(rowSelection(drawn, rows[1])).toEqual({
+			steps: [
+				{
+					bucket: {
+						member: "task.createdAt",
+						from: "2026-11-01T04:00:00.000000Z",
+						to: "2026-11-02T05:00:00.000000Z",
+					},
+				},
+				{
+					group: [
+						{ member: "task.status", value: "open" },
+						{ member: "task.priority", value: null },
+					],
+				},
+			],
+			clicked: { m1: 1 },
+		});
 	});
 
-	it("a segment's Other: the values its limit kept, read from the answer", () => {
-		expect(rowSteps(answer, rows[2])?.at(-1)).toEqual({
+	it("a window cut to the tile's range, a total, and Other with the exact groups kept", () => {
+		const span = { from: Date.UTC(2026, 10, 1, 12) * 1000, to: Date.UTC(2026, 10, 3) * 1000 };
+		const cut = rowSelection({ ...drawn, span }, rows[3])?.steps;
+		expect(cut).toEqual([
+			{
+				bucket: {
+					member: "task.createdAt",
+					from: "2026-11-01T12:00:00.000000Z",
+					to: "2026-11-02T05:00:00.000000Z",
+				},
+			},
+		]);
+		expect(rowSelection(drawn, rows[2])?.steps.at(-1)).toEqual({
 			other: { members: ["task.priority"], kept: [["high"], [null]] },
 		});
 	});
 
-	it("a row total drills the row, the grand total the tile's day", () => {
-		expect(rowSteps(answer, rows[4])?.slice(1)).toEqual([
-			{ group: [{ member: "task.status", value: "open" }] },
+	it("does not drill Other past its cap", () => {
+		const many = Array.from({ length: MAX_KEPT_GROUPS + 1 }, (_, i) => [
+			"2026-11-01",
+			"open",
+			`p${i}`,
+			1,
 		]);
-		expect(rowSteps(answer, rows[3])).toHaveLength(1);
+		const other = ["2026-11-01", "open", { mark: "other" }, 1] as const;
+		expect(rowSelection({ ...drawn, rows: [...many, other] }, other)).toBeUndefined();
 	});
 
-	it("the next bucket of each grain, across months, leap days and the hour", () => {
-		expect(nextBucket("2028-02-28", "day")).toBe("2028-02-29");
-		expect(nextBucket("2026-12-28", "week")).toBe("2027-01-04");
-		expect(nextBucket("2026-11-01", "quarter")).toBe("2027-02-01");
-		expect(nextBucket("2026-12-31T23:00:00.000000Z", "hour")).toBe("2027-01-01T00:00:00Z");
-		expect(nextBucket("not a date", "day")).toBeUndefined();
-	});
-
-	it("a click on a field already in the path replaces that step and drops the ones after it", () => {
-		const status = { group: [{ member: "task.status", value: "open" }] };
-		const priority = { group: [{ member: "task.priority", value: "high" }] };
-		const done = { group: [{ member: "task.status", value: "done" }] };
-		expect(extendPath([status, priority], [done])).toEqual([done]);
-		expect(extendPath([status], [priority])).toEqual([status, priority]);
+	it("a click on a field the path fixes replaces that step; under Other it narrows", () => {
+		const status = { steps: [{ group: [{ member: "task.status", value: "open" }] }] };
+		const priority = { steps: [{ group: [{ member: "task.priority", value: "high" }] }] };
+		const done = { steps: [{ group: [{ member: "task.status", value: "done" }] }] };
+		const other = { steps: [{ other: { members: ["task.status"], kept: [["open"]] } }] };
+		expect(keptPath([status, priority, done])).toEqual([2]);
+		expect(keptPath([status, priority])).toEqual([0, 1]);
+		expect(keptPath([other, done])).toEqual([0, 1]);
 	});
 });
 
 describe("a drill in a link", () => {
-	const target: DrillTarget = {
-		dashboardId: "ops",
-		widgetId: "byStatus",
-		picks: { status: { op: "equals", values: ["open"] } },
-		steps: [{ group: [{ member: "task.status", value: "open" }] }],
-		measure: "m1",
-		view: { by: "items", table: true },
-		version: 3,
+	const drill: DrillState = {
+		origin: { kind: "dashboard", dashboardId: "ops", widgetId: "byStatus", picks: {} },
+		entry: "m1",
+		execution: "sealed-execution",
+		path: ["sealed-selection"],
+		view: { by: "items" },
 	};
 
-	it("round-trips alone, and inside a dashboard's view", () => {
-		expect(decodeDrill(encodeDrill(target))).toEqual({ drill: target, dropped: [] });
-		const { dashboardId: _d, picks, version: _v, ...drill } = target;
+	it("round-trips in a dashboard's view, or is left out", () => {
+		const picks = { status: { op: "equals" as const, values: ["open"] } };
 		expect(decodeView(encodeView({ picks, drill })).view).toEqual({ picks, drill });
+		expect(decodeView(encodeView({ picks, drill }, { drill: "omit" })).view).toEqual({ picks });
 	});
 
 	it("is dropped and named when its widget is gone or its text is not a drill", () => {
-		const { dashboardId: _d, picks: _p, version: _v, ...drill } = target;
 		const doc = { tabs: [], controls: [], widgets: {} };
-		expect(viewFor(doc, { picks: {}, drill }).dropped).toEqual(["byStatus"]);
-		expect(decodeView([["dd.drill", '{"steps":1}']]).dropped).toEqual(["drill"]);
+		expect(viewFor(doc, { picks: {}, drill }).dropped).toEqual(["drill"]);
+		expect(decodeView([["dd.drill", '{"path":1}']]).dropped).toEqual(["drill"]);
 	});
 });

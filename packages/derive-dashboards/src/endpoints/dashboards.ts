@@ -8,6 +8,13 @@ import { type Ctx, runTile, streamTiles, tileExecution } from "../tiles";
 import { viewDashboard } from "./access";
 import { memberValues } from "./values";
 
+/** Which document the request names, as a drill names it. */
+function documentOf(a: TileCtx): Pick<Ctx, "document"> {
+	if (a.merged === true) return { document: "merged" };
+	if (a.draft === true) return { document: { draft: true } };
+	return a.at === undefined ? {} : { document: { version: a.at } };
+}
+
 /** What every tile of one request shares: the dashboard pinned at its version (or the viewer's draft), the picks, one `now`. */
 export async function tileContext(rt: Runtime, a: TileCtx): Promise<Ctx> {
 	const principal = userOf(a.principal);
@@ -20,6 +27,8 @@ export async function tileContext(rt: Runtime, a: TileCtx): Promise<Ctx> {
 		doc: loaded.document,
 		picks: a.picks ?? {},
 		now: nowOf(rt.options),
+		...documentOf(a),
+		...("version" in loaded ? { version: loaded.version } : {}),
 	};
 }
 

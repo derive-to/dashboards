@@ -1,7 +1,7 @@
 import type { Command, CommandBody, Doc } from "../document/types";
 import type { Cell, Picks, WireQuery } from "../query/types";
 import type { RecordColumn, Result } from "../result/types";
-import type { DashboardDrillBody, DrillAnswer, QueryDrillBody } from "./drill-api";
+import type { AnswerDrill, DrillAnswer, DrillBody } from "./drill-api";
 import type { Issue, Primitive } from "./primitives";
 import type { Draft, Preview, Published, VersionEntry } from "./store";
 
@@ -70,7 +70,7 @@ export type ValuesResponse = { values: Primitive[]; more: boolean };
 export type RecordsResponse = { columns: RecordColumn[]; rows: Cell[][]; next?: string };
 
 /** A free query's answer. */
-export type QueryAnswer = Result & { unreadable?: true };
+export type QueryAnswer = Result & { unreadable?: true; drill?: AnswerDrill };
 
 /** One line of the `/query/batch` stream, as `/dashboards/tiles` streams tiles. */
 export type QueryLine =
@@ -104,6 +104,8 @@ export type TileAnswer = Result & {
 	widgetId: string;
 	/** The viewer can read no row of this tile's source. */
 	unreadable?: true;
+	/** What a click on a row sends to drill into it; absent where drilling is off. */
+	drill?: AnswerDrill;
 };
 
 /** One tile's answer, or why it was refused; the other tiles still answer. */
@@ -163,10 +165,10 @@ export type CoreContract = {
 		answer: RecordsResponse;
 	};
 	/** The rows behind a mark of a tile: broken down, over time, or as its items. */
-	"/dashboards/drill": { body: DashboardDrillBody; answer: DrillAnswer };
+	"/dashboards/drill": { body: DrillBody; answer: DrillAnswer };
 	"/query/run": { body: { query: WireQuery }; answer: QueryAnswer };
 	/** The rows behind a mark of a free query, as `/dashboards/drill`. */
-	"/query/drill": { body: QueryDrillBody; answer: DrillAnswer };
+	"/query/drill": { body: DrillBody; answer: DrillAnswer };
 	"/dashboards/draft/start": { body: { dashboardId: string }; answer: DraftResponse };
 	"/dashboards/new": {
 		body: { title: string; requestId?: string; from?: { dashboardId: string; version: number } };
@@ -220,4 +222,4 @@ export type CoreContract = {
  * than reading a shape it does not know. A test recomputes it from the answer schemas, so a
  * change to an answer fails until this is updated.
  */
-export const CONTRACT_VERSION = "32089791ad6ff4c7";
+export const CONTRACT_VERSION = "bbfd3a58fed80cdc";

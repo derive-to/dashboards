@@ -1,0 +1,95 @@
+import { z } from "zod";
+import type { BoundFilter } from "../query/filter";
+import type { Cell } from "../query/types";
+import type { RecordColumn, Result, ResultCell, ResultColumn } from "../result/types";
+import { issue } from "./issue";
+import { grain, op, primitive } from "./query";
+
+// The parts every answer is made of: cells, columns, a receipt, a result, a records column.
+
+export const cell = z.union([
+	z.string(),
+	z.number(),
+	z.boolean(),
+	z.null(),
+	z.looseObject({ t: z.enum(["int", "decimal"]), v: z.string() }),
+]) satisfies z.ZodType<Cell>;
+
+export const resultCell = z.union([
+	cell,
+	z.looseObject({ mark: z.enum(["other", "all"]) }),
+]) satisfies z.ZodType<ResultCell>;
+export const rows = z.array(z.array(resultCell).readonly()).readonly();
+
+export const columnType = z.enum([
+	"string",
+	"number",
+	"boolean",
+	"time",
+	"int",
+	"decimal",
+	"float",
+]);
+export const column = z.looseObject({
+	id: z.string(),
+	label: z.string(),
+	type: columnType,
+	unit: z.string().exactOptional(),
+	member: z.string().exactOptional(),
+	grain: grain.exactOptional(),
+	format: z.enum(["number", "percent", "currency", "duration"]).exactOptional(),
+	signed: z.literal(true).exactOptional(),
+}) satisfies z.ZodType<ResultColumn>;
+
+export const resolvedRange = z.looseObject({ from: z.string(), to: z.string() });
+
+const boundFilter: z.ZodType<BoundFilter> = z.lazy(() =>
+	z.union([
+		z.looseObject({ all: z.array(boundFilter).readonly() }),
+		z.looseObject({ any: z.array(boundFilter).readonly() }),
+		z.looseObject({ not: boundFilter }),
+		z.looseObject({ member: z.string(), op, values: z.array(primitive).readonly() }),
+		z.looseObject({ some: z.looseObject({ join: z.string(), where: boundFilter }) }),
+		z.looseObject({ none: z.looseObject({ join: z.string(), where: boundFilter }) }),
+	]),
+);
+
+export const receipt = z.looseObject({
+	queryHash: z.string(),
+	provider: z.string(),
+	trust: z.enum(["builtin", "external"]),
+	sources: z.array(z.string()).readonly(),
+	answeredBy: z.string(),
+	cache: z.enum(["hit", "stale", "miss", "off"]),
+	range: resolvedRange.exactOptional(),
+	calendar: z.looseObject({
+		timezone: z.string(),
+		weekStart: z.union([z.literal(0), z.literal(1), z.literal(6)]),
+		fiscalYearStartMonth: z.number(),
+	}),
+	dataThrough: z.string(),
+	computedAt: z.string(),
+	consistency: z.enum(["snapshot", "statement", "mixed"]),
+	durationMs: z.number(),
+	rowsReturned: z.number(),
+	filter: boundFilter,
+	coverage: z.looseObject({
+		applied: z.array(z.string()).readonly(),
+		dropped: z.array(z.string()).readonly(),
+	}),
+	warnings: z.array(issue).readonly(),
+});
+
+export const result = z.looseObject({
+	rows,
+	columns: z.array(column).readonly(),
+	compare: z.looseObject({ rows, range: resolvedRange }).exactOptional(),
+	status: z.enum(["complete", "truncated"]),
+	receipt,
+}) satisfies z.ZodType<Result>;
+
+export const recordColumn = z.looseObject({
+	member: z.string(),
+	label: z.string(),
+	type: columnType,
+}) satisfies z.ZodType<RecordColumn>;

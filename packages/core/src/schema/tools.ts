@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { commandSchema } from "./commands";
+import { picksSchema } from "./picks";
 import { wireQuerySchema } from "./query";
-import { picksSchema } from "./view";
 
 /** A JSON Schema, as an agent's tool definition or a form library takes it. */
 export type JsonSchema = Record<string, unknown>;

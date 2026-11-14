@@ -6,12 +6,13 @@ import {
 	countQuery,
 	type Drill,
 	defineModel,
-	lineQuery,
 	markedRows,
 	type Principal,
+	population,
 	type ResultRows,
+	resolveRange,
 	resultColumns,
-	rowSteps,
+	rowSelection,
 	type WireQuery,
 } from "../src/index";
 import { type DataRow, evaluate, OracleError } from "../src/oracle/index";
@@ -159,9 +160,15 @@ const text = (cell: unknown) => JSON.stringify(cell ?? null);
 const num = (cell: unknown) =>
 	typeof cell === "object" && cell !== null && "v" in cell ? Number(cell.v) : Number(cell ?? 0);
 
+/** The tile's resolved range, as the server pins it when it draws the answer. */
+function spanOf(tile: WireQuery) {
+	const span = tile.time === undefined ? undefined : resolveRange(tile.time.range, 0, calendar);
+	return span === undefined ? {} : { span };
+}
+
 /** How many rows a drill on one line lists, by the oracle. */
 function itemCount(data: ReturnType<typeof dataOf>, set: WireQuery, drill: Drill): number {
-	const counting = countQuery(model, lineQuery(model, set, drill));
+	const counting = countQuery(model, population(model, set, drill));
 	return num(counting === undefined ? undefined : answer(data, counting)?.[0]?.[0]);
 }
 
@@ -176,7 +183,15 @@ const valueAt = (tile: WireQuery, row: ResultRows[number], id: string) =>
  */
 function checkRow(data: ReturnType<typeof dataOf>, tile: WireQuery, row: ResultRows[number]) {
 	const steps =
-		rowSteps({ columns: resultColumns(model, tile), rows: answer(data, tile) ?? [] }, row) ?? [];
+		rowSelection(
+			{
+				columns: resultColumns(model, tile),
+				rows: answer(data, tile) ?? [],
+				...spanOf(tile),
+				calendar,
+			},
+			row,
+		)?.steps ?? [];
 	const drilled = (measure: string) => {
 		const drill: Drill = { steps, measure };
 		return { drill, set: composeDrill({ model, query: tile, drill, readable: () => true, clock }) };
@@ -195,7 +210,7 @@ function checkRow(data: ReturnType<typeof dataOf>, tile: WireQuery, row: ResultR
 	for (const line of ["m2", "m3"] as const) {
 		const { drill, set } = drilled(line);
 		const broken = answer(data, {
-			...breakdownQuery(lineQuery(model, set, drill), member, drill),
+			...breakdownQuery(population(model, set, drill), member, drill),
 			total: true,
 		});
 		const total = broken?.find((r) => r.some((c) => text(c) === '{"mark":"all"}'));
@@ -223,22 +238,5 @@ describe("a drill lists exactly the rows its mark counts", () => {
 		// The law reached real answers, Other rows among them.
 		expect(seen.rows).toBeGreaterThan(500);
 		expect(seen.other).toBeGreaterThan(20);
-	});
-
-	it("counts by the measure's own filter, not every row of the group", () => {
-		const data = dataOf([
-			{ s: "a", c: null, n: 1, amount: 0, team_id: null, day: 3 },
-			{ s: "a", c: null, n: 2, amount: 0, team_id: null, day: 3 },
-		]);
-		const tile: WireQuery = {
-			kind: "aggregate",
-			source: "item",
-			measures: [{ id: "m1", measure: "item.big" }],
-			dimensions: [{ id: "d1", member: "item.s" }],
-		};
-		const drill: Drill = { steps: [{ group: [{ member: "item.s", value: "a" }] }] };
-		const set = composeDrill({ model, query: tile, drill, readable: () => true, clock });
-		const counting = countQuery(model, lineQuery(model, set, drill));
-		expect(counting === undefined ? undefined : num(answer(data, counting)?.[0]?.[0])).toBe(1);
 	});
 });

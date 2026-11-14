@@ -1,8 +1,7 @@
 import type { Command } from "@derive-to/dashboards-core";
 import {
 	commandSchema,
-	drillSchema,
-	drillViewSchema,
+	drillStateSchema,
 	type JsonSchema,
 	jsonSchema,
 	picksSchema,
@@ -57,8 +56,12 @@ export const bodies = {
 		at: z.int().min(1).exactOptional(),
 	}),
 	records: z.strictObject({ ...tileRef, ...page }),
-	drill: z.strictObject({ ...tileRef, drill: drillSchema, view: drillViewSchema }),
-	queryDrill: z.strictObject({ query: wireQuerySchema, drill: drillSchema, view: drillViewSchema }),
+	drill: z.strictObject({
+		state: drillStateSchema,
+		page: z
+			.strictObject({ after: page.after, limit: z.int().min(1).max(200).exactOptional() })
+			.exactOptional(),
+	}),
 	controlValues: z.strictObject({
 		dashboardId: id,
 		controlId: id,
@@ -119,7 +122,7 @@ const BODIES_BY_PATH = {
 	"/dashboards/tiles": bodies.tiles,
 	"/dashboards/records": bodies.records,
 	"/dashboards/drill": bodies.drill,
-	"/query/drill": bodies.queryDrill,
+	"/query/drill": bodies.drill,
 	"/dashboards/control-values": bodies.controlValues,
 	"/dashboards/new": bodies.newDashboard,
 	"/dashboards/draft/start": bodies.dashboard,

@@ -1,58 +1,81 @@
 import { z } from "zod";
-import { type Drill, type DrillState, type DrillView, MAX_DRILL_STEPS } from "../query/drill/types";
-import { grain, name, primitive } from "./query";
+import {
+	type DrillState,
+	type DrillView,
+	MAX_DRILL_STEPS,
+	type PinnedExecution,
+	type Selection,
+} from "../query/drill/types";
+import { picksSchema } from "./picks";
+import { grain, name, primitive, wireQuerySchema } from "./query";
 
-/** One step of a drill: values, never a filter. */
+/** What a drill shows. */
+export const drillViewSchema = z.union([
+	z.strictObject({ by: z.literal("breakdown"), member: name.exactOptional() }),
+	z.strictObject({ by: z.literal("trend"), grain: grain.exactOptional() }),
+	z.strictObject({ by: z.literal("items") }),
+	z.strictObject({ by: z.literal("explanation") }),
+]) satisfies z.ZodType<DrillView>;
+
+const sealed = z.string().min(1).max(8000);
+
+const origin = z.union([
+	z.strictObject({
+		kind: z.literal("dashboard"),
+		dashboardId: name,
+		widgetId: name,
+		query: z.string().max(100).exactOptional(),
+		picks: picksSchema,
+		document: z
+			.union([
+				z.strictObject({ version: z.int().min(0) }),
+				z.strictObject({ draft: z.literal(true) }),
+			])
+			.exactOptional(),
+	}),
+	z.strictObject({ kind: z.literal("query"), query: wireQuerySchema }),
+]);
+
+/** A drill as plain data: its origin, line, sealed execution and path, and the view open. */
+export const drillStateSchema = z.strictObject({
+	origin,
+	entry: z
+		.string()
+		.regex(/^[mc][1-9]\d{0,2}$/u)
+		.exactOptional(),
+	execution: sealed,
+	path: z.array(sealed).max(MAX_DRILL_STEPS).readonly(),
+	view: drillViewSchema,
+}) satisfies z.ZodType<DrillState>;
+
 const step = z.union([
 	z.strictObject({
-		group: z
-			.array(z.strictObject({ member: name, value: primitive }))
-			.min(1)
-			.max(10)
-			.readonly(),
+		group: z.array(z.strictObject({ member: name, value: primitive })).readonly(),
 	}),
-	z.strictObject({
-		bucket: z.strictObject({ member: name, from: z.string().max(40), to: z.string().max(40) }),
-	}),
+	z.strictObject({ bucket: z.strictObject({ member: name, from: z.string(), to: z.string() }) }),
 	z.strictObject({
 		other: z.strictObject({
-			members: z.array(name).min(1).max(10).readonly(),
-			kept: z.array(z.array(primitive).max(10).readonly()).max(1000).readonly(),
+			members: z.array(name).readonly(),
+			kept: z.array(z.array(primitive).readonly()).readonly(),
 		}),
 	}),
 ]);
 
-const steps = z.array(step).max(MAX_DRILL_STEPS).readonly();
-const line = z.string().regex(/^[mc][1-9]\d{0,2}$/u);
+const cell = z.union([primitive, z.strictObject({ t: z.enum(["int", "decimal"]), v: z.string() })]);
 
-/** A drill as a request names it: its path, and which line was clicked. */
-export const drillSchema = z.strictObject({
-	steps,
-	measure: line.exactOptional(),
-}) satisfies z.ZodType<Drill>;
+/** What a sealed selection opens to, checked again after it opens. */
+export const selectionSchema = z.strictObject({
+	steps: z.array(step).readonly(),
+	clicked: z.record(z.string(), cell).exactOptional(),
+}) satisfies z.ZodType<Selection>;
 
-/** What a drill request asks to see. */
-export const drillViewSchema = z.union([
-	z.strictObject({ by: z.literal("breakdown"), member: name.exactOptional() }),
-	z.strictObject({ by: z.literal("trend"), grain: grain.exactOptional() }),
-	z.strictObject({
-		by: z.literal("items"),
-		after: z.string().min(1).max(4000).exactOptional(),
-		limit: z.int().min(1).max(200).exactOptional(),
+/** What a sealed execution opens to. */
+export const pinnedSchema = z.strictObject({
+	range: z.strictObject({ from: z.string(), to: z.string() }).exactOptional(),
+	calendar: z.strictObject({
+		timezone: z.string(),
+		weekStart: z.union([z.literal(0), z.literal(1), z.literal(6)]),
+		fiscalYearStartMonth: z.int().min(1).max(12),
 	}),
-]) satisfies z.ZodType<DrillView>;
-
-/** A drill as a link carries it: the tile, the path, the view open. */
-export const drillStateSchema = z.strictObject({
-	widgetId: name,
-	query: z.string().max(100).exactOptional(),
-	steps,
-	measure: line.exactOptional(),
-	view: z
-		.union([
-			z.strictObject({ by: z.literal("breakdown"), member: name.exactOptional() }),
-			z.strictObject({ by: z.literal("trend"), grain: grain.exactOptional() }),
-			z.strictObject({ by: z.literal("items"), table: z.literal(true).exactOptional() }),
-		])
-		.exactOptional(),
-}) satisfies z.ZodType<DrillState>;
+	version: z.int().min(0).exactOptional(),
+}) satisfies z.ZodType<PinnedExecution>;

@@ -42,6 +42,8 @@ export type Resource =
 	  }
 	| { kind: "source"; id: string }
 	| { kind: "member"; id: string }
+	/** The rows of a source as items: a drill's list. Ask yes for anyone who may view the source to keep it on. */
+	| { kind: "records"; source: string }
 	/** The viewer's tenant as a whole, asked to create a dashboard; in an app of one tenant, the app. */
 	| { kind: "tenant" };
 

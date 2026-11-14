@@ -12,6 +12,7 @@ import type {
 	TenantKey,
 } from "../types/primitives";
 import type { Channel } from "../types/viewer";
+import type { DimensionHints, Noun, RecordsHint } from "./hints";
 
 /**
  * The semantic model: plain data, owned by the host as code. Tenancy and row access are part
@@ -127,11 +128,8 @@ export type SourceDef = SourceRelation & {
 	acknowledgeOpenPolicy?: true;
 	/** Always applied, for example `removed_at` is not set. Shown in the receipt. */
 	where?: WireFilter;
-	records?: {
-		order: readonly (readonly [DimensionName, "asc" | "desc"])[];
-		columns: readonly DimensionName[];
-		link?: string;
-	};
+	records?: RecordsHint;
+	noun?: Noun;
 	joins?: Record<JoinName, JoinDef>;
 	measures: Record<MeasureName, MeasureDef>;
 	dimensions: Record<DimensionName, DimensionDef>;
@@ -210,8 +208,9 @@ export type TimeStorage =
 	| { iso_utc_fixed: { constraint: string; fractionDigits: number } }
 	| "text_parseable";
 
-/** `drill: false` never offers the field in a drill's Breakdown. */
-export type DimensionDef = MemberMeta & { drill?: false } & (
+export type DimensionDef = MemberMeta &
+	DimensionHints &
+	(
 		| {
 				kind: "string";
 				column: Column;

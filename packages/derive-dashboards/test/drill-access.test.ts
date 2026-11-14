@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest";
+import { drill, stateFor } from "./drill-fixture";
+
+/**
+ * A drill can only narrow, and is never a grant: a selection opens only for the tenant and
+ * the tile it was made for, every check runs again for the person asking, and an items cursor
+ * pages only the drill it came from.
+ */
+
+describe("a drill can only narrow", () => {
+	it("refuses a selection altered, made for another tenant, or for another tile", async () => {
+		const state = await stateFor("a", "byStatus", "open");
+		const [selection = ""] = state.path;
+		const altered = {
+			...state,
+			path: [`AAAAAAAAAAAAAAAA${selection.slice(selection.indexOf("."))}`],
+		};
+		expect((await drill("a", altered)).body.error?.code).toBe("SELECTION_INVALID");
+		const theirs = await stateFor("b", "byStatus", "open");
+		expect((await drill("a", theirs)).body.error?.code).toBe("SELECTION_INVALID");
+		const elsewhere = { ...state, origin: { ...state.origin, widgetId: "top" } };
+		expect((await drill("a", elsewhere)).body.error?.code).toBe("SELECTION_INVALID");
+	});
+
+	it("reads only the viewer's own tenant", async () => {
+		const b = await drill("b", await stateFor("b", "byStatus", "open"));
+		expect(b.body.view?.items?.map((i) => i.key?.["id"])).toEqual(["t9"]);
+	});
+
+	it("offers no hidden, sensitive or drill: false field, nor one the viewer may not read", async () => {
+		const own = await drill(
+			"a",
+			await stateFor("a", "byStatus", "done", {
+				view: { by: "breakdown", member: "task.team.name" },
+			}),
+		);
+		expect(own.body.view?.offered?.map((f) => f.id)).not.toContain("task.owner");
+		expect(own.body.view?.offered?.map((f) => f.id)).not.toContain("task.body");
+		const state = await stateFor("n", "byStatus", "done", {
+			view: { by: "breakdown", member: "task.priority" },
+		});
+		const refused = await drill("n", state);
+		expect(refused.body.error?.code).toBe("DRILL_UNSUPPORTED");
+	});
+
+	it("lists items only for a viewer who may see the source's records", async () => {
+		const { body } = await drill("n", await stateFor("n", "byStatus", "open"));
+		expect(body.error?.code).toBe("DRILL_UNSUPPORTED");
+	});
+
+	it("binds an items cursor to its drill", async () => {
+		const open = await stateFor("a", "byStatus", "open");
+		const first = await drill("a", open, { limit: 1 });
+		expect(first.body.view?.next).toBeTypeOf("string");
+		const done = await stateFor("a", "byStatus", "done");
+		const forged = await drill("a", done, { limit: 1, after: first.body.view?.next });
+		expect(forged.body.error?.code).toBe("CURSOR_INVALID");
+		const next = await drill("a", open, { limit: 1, after: first.body.view?.next });
+		expect(next.body.view?.items?.map((i) => i.key?.["id"])).toEqual(["t1"]);
+	});
+});

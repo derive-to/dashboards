@@ -25,6 +25,8 @@ export const MODEL_ISSUES = {
 	CONNECTION_MISSING: "A source has no connection.",
 	DRILL_PREFER_UNKNOWN:
 		"A source's drill.prefer names a field that is not a dimension, a join or a join's dimension of it.",
+	HINT_INVALID:
+		"A records title, a number format or a value's tone names a field or value that does not exist, or sits on a field of another kind.",
 	EXACT_EXPR_COEFFICIENT: "A whole-number factor in an exact expression is 2^31 or more.",
 	EXACT_EXPR_NOT_LINEAR: "An exact measure is not a linear sum of columns.",
 	EXACT_EXPR_TERMS: "An exact expression has too many terms.",
@@ -115,10 +117,10 @@ export const QUERY_REFUSALS = {
 	TILE_UNKNOWN: "The request names a widget or query the dashboard does not have.",
 	MODEL_FILTER_NOT_BOUND:
 		"A source's where holds a viewer value or a variable (the model check refuses it first).",
-	DRILL_INVALID:
-		"A drill step names a field the tile neither groups by nor can be broken down by, a window that is not a time range, or more steps than a path holds.",
-	ITEMS_OFF:
-		"A drill into a formula or a ratio lists no items: its value is computed, not counted from rows.",
+	SELECTION_INVALID:
+		"A drill's selection, execution or path does not open, does not fit the tile, or is longer than a path holds.",
+	DRILL_UNSUPPORTED:
+		"The drill asks for a view its line cannot show (a formula's items, a snapshot measure, a field it cannot be broken down by); the message says why.",
 	CURSOR_INVALID:
 		"A records page names a cursor that is not the `next` an earlier page of the same view gave.",
 	RANGE_INVALID: "The date range is not valid.",
@@ -181,6 +183,8 @@ export const BASE_ERROR_CODES = defineErrorCodes({
 	INTERNAL: "Something went wrong on the server. Its cause is in the host's logs.",
 	NO_HANDLER:
 		"No dashboards handler answered at the client's path: mount the handler there or set baseURL.",
+	DRILL_DENIED: "This viewer may not drill here: a public link, or records the host keeps back.",
+	DRILL_STALE: "The dashboard changed since the drill was opened. Open it again from the chart.",
 	CONTRACT_MISMATCH:
 		"This page and the dashboards server are from different releases. Reload the page.",
 });

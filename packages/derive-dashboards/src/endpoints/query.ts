@@ -7,6 +7,7 @@ import {
 } from "@derive-to/dashboards-core";
 import { authorizeFree } from "../authorize";
 import { bodies, parseWith } from "../body";
+import { issueDrill } from "../drill-seal";
 import { type Execution, execute, executeRecords, type Runtime } from "../execute";
 import { calendarOf, nowOf, userOf } from "../request";
 import { concurrencyOf, streamLines } from "../tiles";
@@ -34,6 +35,22 @@ export async function freeExecution(
 	};
 }
 
+/** A free query's answer, with what a click on each of its rows drills into. */
+async function runFree(
+	rt: Runtime,
+	principal: Principal | null,
+	request: Request,
+	query: WireQuery,
+) {
+	const x = await freeExecution(rt, principal, request, query);
+	const answer = await execute(x);
+	const drill = await issueDrill(
+		{ rt, principal: x.principal, origin: { kind: "query", query } },
+		answer,
+	);
+	return drill === undefined ? answer : { ...answer, drill };
+}
+
 /** Free queries: the widget builder's preview, an agent's question. A different grant from viewing a dashboard. */
 export function queryEndpoints(rt: Runtime) {
 	return {
@@ -41,8 +58,7 @@ export function queryEndpoints(rt: Runtime) {
 			method: "POST",
 			access: { kind: "signed_in" },
 			parse: (input) => parseWith(bodies.query, input, "QUERY_INVALID"),
-			handler: async ({ body, principal, request }) =>
-				execute(await freeExecution(rt, principal, request, body.query)),
+			handler: ({ body, principal, request }) => runFree(rt, principal, request, body.query),
 		}),
 		queryBatch: createDashEndpoint("/query/batch", {
 			method: "POST",

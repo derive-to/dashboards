@@ -36,6 +36,7 @@ export {
 	type OwnDimensionId,
 	type SourceNameOf,
 } from "./model/define";
+export type * from "./model/hints";
 export {
 	type MemberRef,
 	parseMemberId,

@@ -11,7 +11,7 @@ import type { DrillStep } from "./types";
 export type DrillClock = { now: Moment; calendar: Calendar; quantumSeconds: number };
 
 const refuse = (message: string): never => {
-	throw new EngineError("DRILL_INVALID", message);
+	throw new EngineError("SELECTION_INVALID", message);
 };
 
 /** A window's instants; refused unless both ends read and `from` is before `to`. */
