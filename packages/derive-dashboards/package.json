@@ -1,6 +1,6 @@
 {
 	"name": "derive-dashboards",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"description": "Open-source embedded dashboards for your product: the server, the engine, React components, charts and the CLI, in one package.",
 	"type": "module",
 	"license": "MIT",
