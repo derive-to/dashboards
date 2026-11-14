@@ -1,6 +1,7 @@
+import type { Noun, Tone } from "../model/hints";
 import type { DrillCan, DrillField, DrillSemantics, DrillState } from "../query/drill/types";
 import type { Cell, Grain } from "../query/types";
-import type { Receipt, RecordColumn, Result } from "../result/types";
+import type { Receipt, RecordColumn, Result, ResultColumn } from "../result/types";
 import type { Primitive } from "./primitives";
 
 /**
@@ -34,10 +35,22 @@ export type DrillSummary = {
 	share?: { value: number; of: "parent" | "tile" };
 	can: DrillAbilities;
 	receipt: Receipt;
+	/** The line's column: its label, type and unit, to format the value. */
+	column?: ResultColumn;
+	/** What one row of the source is called, to say how many there are. */
+	noun?: Noun;
 };
 
 /** One step of the path as a breadcrumb reads it: its field and its value. */
-export type DrillCrumb = { label: string; value: Cell; kind?: "group" | "time" | "other" };
+/**
+ * One selection of the path as a breadcrumb reads it: its fields and its values. A total (the
+ * whole tile, a row's or a column's) is `total`, with no label of its own.
+ */
+export type DrillCrumb = {
+	label: string;
+	value: Cell;
+	kind?: "group" | "time" | "other" | "total";
+};
 
 /** One row behind a drill: its source, an opaque stable id, its key (unless the model hides it) and its values by member. */
 export type DrillItem = {
@@ -69,6 +82,10 @@ export type DrillItemsView = {
 	next?: string;
 	value?: string;
 	sort: "records" | "value" | "count";
+	/** The field that names each item in a list. */
+	title?: string;
+	/** The field shown as each item's badge, and the tone of each of its values. */
+	badge?: { member: string; tones?: Readonly<Record<string, Tone>> };
 };
 
 /** A formula's parts: each operand line with its own value, each drillable as its own line. */

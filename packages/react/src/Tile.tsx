@@ -1,7 +1,8 @@
 import type { TileResult, Widget } from "@derive-to/dashboards-core";
-import { memo, type ReactNode, useState } from "react";
+import { memo, type ReactNode } from "react";
 import { useDashboards } from "./context";
-import { RecordsPanel } from "./Records";
+import { useTileDrill } from "./drill/host";
+import type { TileDrill } from "./drill/props";
 
 type Props = {
 	widgetId: string;
@@ -59,7 +60,8 @@ const Body = memo(function Body({
 	widget,
 	result,
 	loading,
-}: Pick<Props, "widget" | "result" | "loading">) {
+	drill,
+}: Pick<Props, "widget" | "result" | "loading"> & { drill: TileDrill | undefined }) {
 	const { renderers, locale, messages } = useDashboards();
 	if (!drawable(result)) return <TileState result={result} loading={loading} />;
 	const Renderer = renderers[widget.kind] ?? renderers["table"];
@@ -69,6 +71,7 @@ const Body = memo(function Body({
 			widget={widget}
 			messages={messages}
 			{...(locale === undefined ? {} : { locale })}
+			{...(drill === undefined ? {} : { drill })}
 		/>
 	);
 });
@@ -99,11 +102,11 @@ const hasRows = (result: TileResult | undefined) =>
 
 /**
  * One widget: its title, then its answer, a refusal, or an empty state; and the rows behind it
- * on request. It draws again only when one of its props changes.
+ * on request (Rows opens its drill on Items). It draws again only when one of its props changes.
  */
 export const Tile = memo(function Tile(props: Props) {
 	const { messages } = useDashboards();
-	const [open, setOpen] = useState(false);
+	const drill = useTileDrill(props.widgetId, props.result);
 	return (
 		<section className="dd-tile" aria-busy={props.loading} data-kind={props.widget.kind}>
 			<header className="dd-tile-header">
@@ -112,13 +115,13 @@ export const Tile = memo(function Tile(props: Props) {
 				</h3>
 				{props.badge}
 				<span className="dd-tile-actions">
-					{hasRows(props.result) ? (
+					{hasRows(props.result) && drill !== undefined ? (
 						<button
 							type="button"
 							className="dd-tile-rows"
 							aria-label={messages.rowsBehind(props.widget.title)}
 							onClick={() => {
-								setOpen(true);
+								drill.openAll();
 							}}
 						>
 							{messages.rows}
@@ -127,20 +130,12 @@ export const Tile = memo(function Tile(props: Props) {
 					{props.actions}
 				</span>
 			</header>
-			{open ? (
-				<RecordsPanel
-					widgetId={props.widgetId}
-					widget={props.widget}
-					onClose={() => {
-						setOpen(false);
-					}}
-				/>
-			) : null}
 			<div className="dd-tile-body">
 				<Body
 					widget={props.widget}
 					result={props.result}
 					loading={props.result === undefined && props.loading}
+					drill={drill}
 				/>
 			</div>
 			<Notes {...props} />

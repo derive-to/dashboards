@@ -1,4 +1,4 @@
-import { recordDimensions, resolveMeasure } from "../../model/member";
+import { resolveMeasure } from "../../model/member";
 import type { MeasureDef, Model } from "../../model/types";
 import type { WireFilter } from "../filter";
 import type { CalcAlias, MeasureAlias, WireQuery } from "../types";
@@ -169,21 +169,4 @@ export function distinctQuery(model: Model, rows: WireQuery, field: string): Wir
 		dimensions: [{ id: "d1", member: field }],
 		order: [{ by: "m1", dir: "desc" }],
 	};
-}
-
-/**
- * The columns and order a drill's items show: the source's record columns less the fields the
- * path fixes (every item has the same value there), with the line's value field, ordered by it,
- * highest first, for an average, percentile, min or max; else the source's record order.
- */
-export function itemsShape(model: Model, set: WireQuery, drill: Drill, line: LineSemantics) {
-	const fixed = new Set(
-		drill.steps.flatMap((s) => ("group" in s ? s.group.map((g) => g.member) : [])),
-	);
-	const source = set.source;
-	const shown = recordDimensions(model, source).filter((n) => !fixed.has(`${source}.${n}`));
-	const value = line.value?.split(".").at(-1);
-	const columns = value === undefined || shown.includes(value) ? shown : [...shown, value];
-	const ranked = line.ranked === true && value !== undefined;
-	return { columns, ...(ranked ? { order: [[value, "desc"] as const] } : {}) };
 }

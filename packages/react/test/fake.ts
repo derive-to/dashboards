@@ -1,5 +1,6 @@
-import type { Doc, Receipt, TileResult, TilesRequest } from "@derive-to/dashboards-core";
+import type { Doc, DrillBody, Receipt, TileResult, TilesRequest } from "@derive-to/dashboards-core";
 import type { DashboardsClient } from "../src/index";
+import { fakeDrill } from "./fake-drill";
 
 /** The dashboard the component tests draw, and a client that answers for it. */
 export const doc: Doc = {
@@ -68,7 +69,7 @@ export const receipt: Receipt = {
 	warnings: [],
 };
 
-export function fakeClient(calls: TilesRequest[]): DashboardsClient {
+export function fakeClient(calls: TilesRequest[], drills: DrillBody[] = []): DashboardsClient {
 	const response: { results: TileResult[] } = {
 		results: [
 			{
@@ -77,6 +78,7 @@ export function fakeClient(calls: TilesRequest[]): DashboardsClient {
 				rows: [[{ t: "int", v: "1234" }]],
 				status: "complete",
 				receipt,
+				drill: { execution: "exec", selections: ["sel-root"] },
 			},
 			{
 				widgetId: "byStatus",
@@ -90,6 +92,7 @@ export function fakeClient(calls: TilesRequest[]): DashboardsClient {
 				],
 				status: "complete",
 				receipt,
+				drill: { execution: "exec", selections: ["sel-open", "sel-all"] },
 			},
 			{
 				widgetId: "revenue",
@@ -134,6 +137,7 @@ export function fakeClient(calls: TilesRequest[]): DashboardsClient {
 		previewDraft: () => Promise.reject(new Error("Not in this test.")),
 		rebaseDraft: () => Promise.reject(new Error("Not in this test.")),
 		version: () => Promise.reject(new Error("Not in this test.")),
+		drill: (body) => fakeDrill(body, drills),
 		records: (request) =>
 			Promise.resolve({
 				columns: [

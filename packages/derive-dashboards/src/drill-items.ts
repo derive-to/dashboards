@@ -81,14 +81,17 @@ export async function drillItems(
 		return distinctItems(o, rows, line.value);
 	const shape = itemsShape(model, set, o.drill, line);
 	const after = page.after === undefined ? {} : { after: page.after };
+	const { title, badge, ...readShape } = shape;
 	const read = await itemsOf(running(o.x, rows), {
 		limit: page.limit ?? ITEMS_LIMIT,
-		shape,
+		shape: readShape,
 		...after,
 	});
 	return {
 		by: "items",
 		...read,
+		...(title === undefined ? {} : { title }),
+		...(badge === undefined ? {} : { badge }),
 		...(line.value === undefined ? {} : { value: line.value }),
 		sort: line.ranked === true ? "value" : "records",
 	};

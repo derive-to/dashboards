@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { DrillAnswer } from "../types/drill-api";
-import { cell, receipt, recordColumn, result } from "./answer-parts";
+import { cell, column, receipt, recordColumn, result } from "./answer-parts";
 import { drillStateSchema } from "./drill";
 import { grain, primitive } from "./query";
 
@@ -22,6 +22,8 @@ const summary = z.looseObject({
 	share: z.looseObject({ value: z.number(), of: z.enum(["parent", "tile"]) }).exactOptional(),
 	can: z.looseObject({ breakdown: can, trend: can, items: can, explanation: can }),
 	receipt,
+	column: column.exactOptional(),
+	noun: z.looseObject({ one: z.string(), other: z.string() }).exactOptional(),
 });
 
 const grouped = z.looseObject({
@@ -48,6 +50,15 @@ const items = z.looseObject({
 	next: z.string().exactOptional(),
 	value: z.string().exactOptional(),
 	sort: z.enum(["records", "value", "count"]),
+	title: z.string().exactOptional(),
+	badge: z
+		.looseObject({
+			member: z.string(),
+			tones: z
+				.record(z.string(), z.enum(["positive", "negative", "warning", "neutral"]))
+				.exactOptional(),
+		})
+		.exactOptional(),
 });
 
 const explanation = z.looseObject({
@@ -62,7 +73,7 @@ export const drillAnswerSchema = z.looseObject({
 		z.looseObject({
 			label: z.string(),
 			value: cell,
-			kind: z.enum(["group", "time", "other"]).exactOptional(),
+			kind: z.enum(["group", "time", "other", "total"]).exactOptional(),
 		}),
 	),
 	state: drillStateSchema,

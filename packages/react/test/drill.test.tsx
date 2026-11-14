@@ -1,0 +1,136 @@
+import type { DrillBody, DrillState } from "@derive-to/dashboards-core";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { useState } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Dashboard, DashboardsProvider, type DrillEvent, DrillPanel, useDrill } from "../src/index";
+import { fakeClient } from "./fake";
+
+afterEach(cleanup);
+
+/** A host that keeps its drill where it is. */
+const ignore = () => null;
+
+/** The dashboard with the fake client; `drills` collects what each drill asked the server. */
+function show(props: Partial<Parameters<typeof Dashboard>[0]> = {}) {
+	const drills: DrillBody[] = [];
+	render(
+		<DashboardsProvider client={fakeClient([], drills)} locale="en-US">
+			<Dashboard id="default:acme" {...props} />
+		</DashboardsProvider>,
+	);
+	return drills;
+}
+
+const openRow = async () => {
+	const row = await screen.findByRole("button", { name: /^open, 3\. Open what is behind it\.$/u });
+	fireEvent.click(row);
+	return screen.findByRole("complementary", { name: "By status" });
+};
+
+describe("<Dashboard> drills as is", () => {
+	it("opens a table row's drill beside the dashboard, titled by the tile and its value", async () => {
+		const drills = show();
+		const panel = await openRow();
+		expect(within(panel).getByRole("navigation").textContent).toContain("open");
+		expect(drills[0]?.state.path).toEqual(["sel-open"]);
+		expect(await within(panel).findByText("Core")).toBeTruthy();
+	});
+
+	it("opens a number at the root of its tile, with Enter as with a click", async () => {
+		const drills = show();
+		const number = await screen.findByRole("button", { name: /^1,234\. Open/u });
+		fireEvent.keyDown(number, { key: "Enter" });
+		expect(await screen.findByRole("complementary", { name: "Open tasks" })).toBeTruthy();
+		expect(drills[0]?.state.path).toEqual(["sel-root"]);
+	});
+
+	it("goes a step deeper from a Breakdown bar, and Back walks up one step, then closes", async () => {
+		const changes: string[] = [];
+		show({
+			onViewChange: (view, { history }) =>
+				changes.push(`${history}:${String(view.drill?.path.length)}`),
+		});
+		const panel = await openRow();
+		fireEvent.click(await within(panel).findByRole("button", { name: /Core/u }));
+		expect(await within(panel).findByText("Fix login")).toBeTruthy();
+		fireEvent.click(within(panel).getByRole("button", { name: "‹ Back" }));
+		fireEvent.click(within(panel).getByRole("button", { name: "‹ Back" }));
+		expect(changes).toEqual([
+			"push:1",
+			"replace:1",
+			"push:2",
+			"replace:2",
+			"push:1",
+			"replace:1",
+			"push:undefined",
+		]);
+	});
+
+	it("is off with drill={false}: no mark opens and no Rows button", async () => {
+		show({ drill: false });
+		expect(await screen.findByText("1,234")).toBeTruthy();
+		expect(screen.queryByRole("button", { name: /Open what is behind it/u })).toBeNull();
+		expect(screen.queryByRole("button", { name: "Rows behind Open tasks" })).toBeNull();
+	});
+
+	it("links items with itemHref, and onItem takes a plain click", async () => {
+		const onItem = vi.fn<(item: unknown, context: unknown) => void>();
+		show({ itemHref: (item) => `/tasks/${item.id}`, onItem });
+		const panel = await openRow();
+		fireEvent.click(within(panel).getByRole("tab", { name: "Items" }));
+		const link = await within(panel).findByRole("link", { name: /Fix login/u });
+		expect(link.getAttribute("href")).toBe("/tasks/t1");
+		fireEvent.click(link, { button: 0 });
+		expect(onItem).toHaveBeenCalledWith(expect.objectContaining({ id: "t1" }), expect.anything());
+	});
+});
+
+describe("placing the parts", () => {
+	it("hands a drill to the host when it takes it, and its own DrillPanel opens it", async () => {
+		function Host() {
+			const [drill, setDrill] = useState<DrillState>();
+			return (
+				<>
+					<Dashboard
+						id="default:acme"
+						onDrill={(event: DrillEvent) => {
+							event.preventDefault();
+							setDrill(event.state);
+						}}
+					/>
+					<div data-testid="drawer">
+						<DrillPanel state={drill} title="Drawer" onStateChange={(next) => setDrill(next)} />
+					</div>
+				</>
+			);
+		}
+		render(
+			<DashboardsProvider client={fakeClient([])} locale="en-US">
+				<Host />
+			</DashboardsProvider>,
+		);
+		fireEvent.click(await screen.findByRole("button", { name: /^open, 3\. Open/u }));
+		const drawer = screen.getByTestId("drawer");
+		expect(await within(drawer).findByRole("complementary", { name: "Drawer" })).toBeTruthy();
+		expect(screen.queryByRole("complementary", { name: "By status" })).toBeNull();
+	});
+
+	it("drives a drill headless with useDrill", async () => {
+		const state: DrillState = {
+			origin: { kind: "dashboard", dashboardId: "default:acme", widgetId: "byStatus", picks: {} },
+			execution: "exec",
+			path: ["sel-open"],
+			view: { by: "items" },
+		};
+		function Mine() {
+			const d = useDrill({ state, onStateChange: ignore });
+			return <p>{`${String(d.items.items.length)} of ${String(d.summary?.noun?.other)}`}</p>;
+		}
+		render(
+			<DashboardsProvider client={fakeClient([])} locale="en-US">
+				<Mine />
+			</DashboardsProvider>,
+		);
+		expect(await screen.findByText("1 of tasks")).toBeTruthy();
+	});
+});

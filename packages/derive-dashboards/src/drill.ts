@@ -55,9 +55,22 @@ function crumbOf(o: Opened, step: DrillStep): DrillCrumb {
 	};
 }
 
-/** The path as breadcrumbs, one per selection: a total or the root adds none. */
+/** One selection as a breadcrumb: its one step, its steps joined, or a total. */
+function selectionCrumb(o: Opened, selection: Selection): DrillCrumb {
+	const parts = selection.steps.map((step) => crumbOf(o, step));
+	const [only] = parts;
+	if (only === undefined) return { label: "", value: null, kind: "total" };
+	if (parts.length === 1) return only;
+	return {
+		label: parts.map((p) => p.label).join(" · "),
+		value: parts.map((p) => String(p.value ?? "")).join(" · "),
+		kind: "group",
+	};
+}
+
+/** The path as breadcrumbs, one per selection, in order. */
 const crumbs = (o: Opened, selections: readonly Selection[]): DrillCrumb[] =>
-	selections.flatMap((s) => s.steps.map((step) => crumbOf(o, step)));
+	selections.map((s) => selectionCrumb(o, s));
 
 /**
  * The rows behind a mark: the drill opened for the person asking (every check runs again), its

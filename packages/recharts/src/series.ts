@@ -27,7 +27,37 @@ const isAll = (cell: ResultCell) => isMark(cell) && cell.mark === "all";
 export function toSeries(
 	answer: Pick<TileAnswer, "columns" | "rows">,
 	format: CellFormat = {},
-): { points: Point[]; series: Series[]; split: boolean } {
+): Drawn {
+	const at = new Map<string, number>();
+	const drawn = drawSeries(answer, format, (point, key, row) => {
+		at.set(`${String(point)}|${key}`, row);
+	});
+	return {
+		...drawn,
+		rowAt: (point, key) => {
+			const index = typeof point === "number" ? point : drawn.points.indexOf(point);
+			return at.get(`${String(index)}|${key}`) ?? at.get(`${String(index)}|*`);
+		},
+	};
+}
+
+/**
+ * What a chart draws, and the way back from any chart kit's point to the answer's row:
+ * `rowAt(point, seriesKey)` gives the row's index in `answer.rows` (for a drill), or undefined
+ * for a point no row stands behind.
+ */
+export type Drawn = {
+	points: Point[];
+	series: Series[];
+	split: boolean;
+	rowAt: (point: number | Point, seriesKey: string) => number | undefined;
+};
+
+function drawSeries(
+	answer: Pick<TileAnswer, "columns" | "rows">,
+	format: CellFormat,
+	seen: (point: number, key: string, row: number) => void,
+): Omit<Drawn, "rowAt"> {
 	const keyCount = answer.columns.filter((c) => !isValue(c)).length;
 	// A calc (a share, a change) is what the person added the widget to see, so a chart draws
 	// its calcs when it has any; the measures they read stay in the table and the tooltip. The
@@ -35,7 +65,9 @@ export function toSeries(
 	const all = answer.columns.slice(keyCount);
 	const calcs = all.filter((c) => c.id.startsWith("c"));
 	const values = calcs.length > 0 ? calcs : all;
-	const rows = answer.rows.filter((row) => !row.some((cell) => isAll(cell)));
+	const rows = answer.rows
+		.map((row, index) => ({ row, index }))
+		.filter(({ row }) => !row.some((cell) => isAll(cell)));
 	// A key with no value is a group of its own, named as tables name it ("None").
 	const keyText = (cell: ResultCell, column: ResultColumn | undefined) =>
 		cell === null || cell === ""
@@ -44,25 +76,29 @@ export function toSeries(
 	const xOf = (row: ResultRows[number]) => keyText(row[0] ?? null, answer.columns[0]);
 	if (keyCount < 2) {
 		const series = values.map((column) => ({ key: column.id, label: column.label, column }));
-		const points = rows.map((row) => ({
-			x: keyCount === 0 ? "" : xOf(row),
-			...Object.fromEntries(
-				values.map((c) => [c.id, plotValue(row[answer.columns.indexOf(c)] ?? null)]),
-			),
-		}));
+		const points = rows.map(({ row, index }, i) => {
+			seen(i, "*", index);
+			return {
+				x: keyCount === 0 ? "" : xOf(row),
+				...Object.fromEntries(
+					values.map((c) => [c.id, plotValue(row[answer.columns.indexOf(c)] ?? null)]),
+				),
+			};
+		});
 		return { points, series, split: false };
 	}
 	const first = values[0];
 	if (first === undefined) return { points: [], series: [], split: true };
 	const byX = new Map<string, Point>();
 	const names = new Map<string, string>();
-	for (const row of rows) {
+	for (const { row, index } of rows) {
 		const split = row[1] ?? null;
 		const key = isMark(split) ? split.mark : `s${JSON.stringify(split)}`;
 		names.set(key, keyText(split, answer.columns[1]));
 		const point = byX.get(xOf(row)) ?? { x: xOf(row) };
 		point[key] = plotValue(row[keyCount] ?? null);
 		byX.set(xOf(row), point);
+		seen([...byX.keys()].indexOf(xOf(row)), key, index);
 	}
 	// Other is the last segment, whatever order the rows came in.
 	const series = [...names]

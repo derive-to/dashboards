@@ -1,12 +1,31 @@
 import type { Author } from "@derive-to/dashboards-core";
-import { createContext, type ReactNode, useContext, useMemo } from "react";
+import {
+	type ComponentType,
+	createContext,
+	type MouseEvent,
+	type ReactNode,
+	useContext,
+	useMemo,
+} from "react";
 import { SWRConfig } from "swr";
 import type { DashboardsClient } from "./client";
 import { ENGLISH, type Messages } from "./messages";
 import { BUILTIN_RENDERERS, type TileRenderer } from "./renderers/index";
 
+/** The props every link the library draws passes: a router's link component takes them. */
+export type LinkProps = {
+	href: string;
+	className?: string;
+	children: ReactNode;
+	onClick?: (event: MouseEvent<HTMLAnchorElement>) => void;
+};
+
+/** A link component, such as Next.js's `Link`; a plain `<a>` by default. */
+export type LinkComponent = ComponentType<LinkProps>;
+
 type Value = {
 	client: DashboardsClient;
+	link?: LinkComponent;
 	renderers: Record<string, TileRenderer>;
 	locale?: string;
 	messages: Messages;
@@ -30,6 +49,8 @@ export type DashboardsProviderProps = {
 	viewerKey?: string;
 	/** A person's or agent's name, for the history; without it, versions show only when. */
 	authorName?: (author: Author) => string | undefined;
+	/** The link component every link the library draws uses, so they go through your router. */
+	link?: LinkComponent;
 	children: ReactNode;
 };
 
@@ -37,7 +58,7 @@ export type DashboardsProviderProps = {
 const ownCache = { provider: () => new Map() };
 
 export function DashboardsProvider(props: DashboardsProviderProps) {
-	const { client, renderers, locale, messages, viewerKey, authorName, children } = props;
+	const { client, renderers, locale, messages, viewerKey, authorName, link, children } = props;
 	const value = useMemo(
 		() => ({
 			client,
@@ -45,8 +66,9 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 			...(locale === undefined ? {} : { locale }),
 			messages: { ...ENGLISH, ...messages },
 			...(authorName === undefined ? {} : { authorName }),
+			...(link === undefined ? {} : { link }),
 		}),
-		[client, renderers, locale, messages, authorName],
+		[client, renderers, locale, messages, authorName, link],
 	);
 	return (
 		<SWRConfig key={viewerKey} value={ownCache}>

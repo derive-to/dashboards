@@ -1,3 +1,5 @@
+"use client";
+
 export { WidgetPreview } from "./builder/Preview";
 export { type Builder, useBuilder } from "./builder/useBuilder";
 export { WidgetBuilder, type WidgetBuilderProps } from "./builder/WidgetBuilder";
@@ -10,7 +12,13 @@ export {
 	type DashboardsServer,
 	type TypedCall,
 } from "./client";
-export { DashboardsProvider, type DashboardsProviderProps, useDashboards } from "./context";
+export {
+	DashboardsProvider,
+	type DashboardsProviderProps,
+	type LinkComponent,
+	type LinkProps,
+	useDashboards,
+} from "./context";
 export { Dashboard, type DashboardProps } from "./Dashboard";
 export { DashboardList } from "./DashboardList";
 export {
@@ -20,13 +28,20 @@ export {
 	type DraftStatus,
 	useDraft,
 } from "./draft";
+export type { DashboardDrillProps, DrillEvent } from "./drill/board";
+export { DashboardTile, type DashboardTileProps } from "./drill/DashboardTile";
+export { DrillPanel, type DrillPanelProps } from "./drill/DrillPanel";
+export type { ItemHelpers, ItemOptions } from "./drill/Items";
+export type { DrillMarkProps, TileDrill } from "./drill/props";
+export { type DrillChange, type DrillHistory, drillFrom } from "./drill/state";
+export { type DrillController, type DrillOptions, useDrill } from "./drill/useDrill";
+export { type DrillMessages, ENGLISH_DRILL } from "./drill/words";
 export { EditBar } from "./EditBar";
 export { FilterBar } from "./FilterBar";
 export { formatBucket, formatCell, formatInstant, formatTick, plotValue } from "./format";
 export { HistoryPanel, VersionBar } from "./History";
 export { type CellFormat, ENGLISH, type Messages } from "./messages";
 export { ChangeList, Panel } from "./Panel";
-export { RecordsPanel } from "./Records";
 export { ReviewPanel } from "./ReviewPanel";
 export type { ClientSchemas } from "./read";
 export {
@@ -43,3 +58,4 @@ export { Tile } from "./Tile";
 export { useBoard } from "./useBoard";
 export { useDashboard } from "./useDashboard";
 export { useTiles } from "./useTiles";
+export type { ViewChange } from "./view";

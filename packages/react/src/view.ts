@@ -1,5 +1,6 @@
 import {
 	type Doc,
+	type DrillState,
 	encodeView,
 	type Picks,
 	VIEW_PREFIX,
@@ -7,34 +8,47 @@ import {
 	viewFor,
 } from "@derive-to/dashboards-core";
 import { useState } from "react";
+import type { DrillHistory } from "./drill/state";
 
 /**
- * The tab open and the filters set: the host's, when it passes `view` and `onViewChange` (to
- * keep them in its URL), else the dashboard's own. A view naming a tab or filter the dashboard
- * does not have keeps the rest, and `dropped` names what was left out.
+ * How a view changed: `push` for a step Back should undo (a drill opened or a step deeper),
+ * `replace` for the rest. The library never writes history itself; the host decides.
+ */
+export type ViewChange = { history: DrillHistory };
+
+/**
+ * The tab open, the filters set and the drill open: the host's, when it passes `view` and
+ * `onViewChange` (to keep them in its URL), else the dashboard's own. A view naming a tab,
+ * filter or widget the dashboard does not have keeps the rest, and `dropped` names what was left out.
  */
 export function useView(
 	doc: Doc | undefined,
 	view: ViewState | undefined,
-	onViewChange: ((view: ViewState) => void) | undefined,
+	onViewChange: ((view: ViewState, change: ViewChange) => void) | undefined,
 	linkDropped: readonly string[] = [],
 ) {
 	const [own, setOwn] = useState<ViewState>({ picks: {} });
 	const wanted = view ?? own;
 	const kept = doc === undefined ? { view: wanted, dropped: [] } : viewFor(doc, wanted);
-	const set = (next: ViewState) => {
+	const set = (next: ViewState, history: DrillHistory = "replace") => {
 		setOwn(next);
-		onViewChange?.(next);
+		onViewChange?.(next, { history });
 	};
+	const { drill: _drill, ...base } = kept.view;
 	return {
 		tab: kept.view.tab,
 		picks: kept.view.picks,
+		drill: kept.view.drill,
 		dropped: [...linkDropped, ...kept.dropped],
 		setTab: (tab: string) => {
-			set({ ...kept.view, tab });
+			set({ ...base, tab });
 		},
+		// New filters change what every tile reads, so a drill open on the old ones closes.
 		setPicks: (picks: Picks) => {
-			set({ ...kept.view, picks });
+			set({ ...base, picks });
+		},
+		setDrill: (drill: DrillState | undefined, history: DrillHistory) => {
+			set(drill === undefined ? base : { ...base, drill }, history);
 		},
 		current: kept.view,
 	};
@@ -42,8 +56,8 @@ export function useView(
 
 /**
  * A link to this view: the host's `linkFor`, or the page's own address with the view's
- * parameters in place of any it had. A link carries only the tab and filters; the person who
- * opens it sees what their own access allows.
+ * parameters in place of any it had. A link carries the tab, the filters and the drill; the
+ * person who opens it sees what their own access allows.
  */
 export function linkTo(view: ViewState, linkFor?: (view: ViewState) => string): string {
 	if (linkFor !== undefined) return linkFor(view);

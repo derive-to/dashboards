@@ -35,7 +35,10 @@ export function useBoard(props: DashboardProps) {
 	useShortcuts({
 		edit,
 		onReview: panels.openReview,
-		onEscape: panels.close,
+		onEscape: () => {
+			panels.close();
+			if (view.drill !== undefined) view.setDrill(undefined, "push");
+		},
 	});
 	return { ...loaded, review, panels, view, shown, tiles, notice, setNotice };
 }

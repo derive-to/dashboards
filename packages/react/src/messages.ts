@@ -1,159 +1,161 @@
 import type { RelativeRange } from "@derive-to/dashboards-core";
+import type { DrillMessages } from "./drill/words";
 import type { ReviewMessages } from "./review-words";
 
 /**
  * Every word the built-in components show. English by default; pass `messages` to the
  * provider to change any of them, for another language or another house style.
  */
-export type Messages = ReviewMessages & {
-	/** A dimension cell for the values a limit left out. */
-	other: string;
-	/** A dimension cell for every value: a total row. */
-	total: string;
-	/** A dimension with no value on that row. */
-	empty: string;
-	/** A number with no value: null, or a division by zero. */
-	noValue: string;
-	loading: string;
-	noAccess: string;
-	noData: string;
-	noRows: string;
-	dashboardFailed: string;
-	/** A dashboard this viewer cannot find: never published, removed, or not shared with them. */
-	dashboardMissing: string;
-	rowsFailed: string;
-	/** The tile button that opens the rows behind it. */
-	rows: string;
-	close: string;
-	showMore: string;
-	/** How many rows the rows panel shows, and whether there are more. */
-	rowsShowing: (n: number, more: boolean) => string;
-	reset: string;
-	rowsBehind: (title: string) => string;
-	notFilteredBy: (controls: readonly string[]) => string;
-	firstRows: (count: number) => string;
-	/** A date-range preset: "Last 7 days", "This month", "Last 3 complete months". */
-	range: (range: RelativeRange) => string;
-	// The widget builder.
-	untitledWidget: string;
-	save: string;
-	cancel: string;
-	measure: string;
-	add: string;
-	overTime: string;
-	groupBy: string;
-	filters: string;
-	calculations: string;
-	searchFields: string;
-	pickMeasure: string;
-	pickMeasureHint: string;
-	noGroups: string;
-	noFilters: string;
-	noCalculations: string;
-	allTime: string;
-	grains: Record<"hour" | "day" | "week" | "month" | "quarter" | "year", string>;
-	kinds: Record<string, string>;
-	topValues: (n: number) => string;
-	keepTop: string;
-	rankBy: string;
-	rankMost: string;
-	rankFewest: string;
-	groupRest: string;
-	comparedWith: (period: "previous_period" | "previous_year") => string;
-	presets: Record<"share" | "bucketShare" | "change" | "difference", string>;
-	is: string;
-	isNot: string;
-	addFilter: string;
-	data: string;
-	rowCount: (n: number) => string;
-	remove: string;
-	formats: Record<"number" | "percent" | "currency" | "duration", string>;
-	name: string;
-	showsAs: string;
-	/** Another source's measures, which start a new widget when picked. */
-	startsNew: string;
-	/** Screen-reader names: the builder's title field and its chart kinds. */
-	widgetTitle: string;
-	chartKinds: string;
-	pickerHint: string;
-	searchValues: string;
-	moreRows: (n: number) => string;
-	options: string;
-	copyJson: string;
-	copied: string;
-	/** A formula ref that reads another row, in words: "Tasks (all rows)". */
-	refOf: Record<"total" | "bucket" | "previous", string>;
-	/** Under Over time: calcs a change of time removed, since they no longer fit. */
-	removedCalcs: (names: readonly string[]) => string;
-	/** Under the chart kinds: which dashboard filters the widget will follow. */
-	followsFilters: (labels: readonly string[]) => string;
-	/** The grip that reorders a group. */
-	reorder: string;
-	// Editing a dashboard.
-	edit: string;
-	/** Edit, when the viewer left a draft open: it picks up where they stopped. */
-	resumeEditing: string;
-	/** Over a dashboard being edited: who sees the changes. */
-	editing: string;
-	publish: string;
-	discard: string;
-	addWidget: string;
-	addToDashboard: string;
-	/** Screen-reader names of a tile's Edit and Remove, which say which tile. */
-	editWidget: (title: string) => string;
-	removeWidget: (title: string) => string;
-	moveUp: (title: string) => string;
-	/** Where a tile is after a keyboard move or resize, for a screen reader. */
-	placedAt: (at: { x: number; y: number; w: number; h: number }) => string;
-	moveDown: (title: string) => string;
-	/** Screen-reader names of a tile's grip and corner while editing, and the hint they share. */
-	moveWidget: (title: string) => string;
-	resizeWidget: (title: string) => string;
-	arrangeHint: string;
-	undo: string;
-	discardAsk: (changes: number) => string;
-	/** A tab with no widgets yet, while editing. */
-	emptyTab: string;
-	/** The button that confirms a discard, so it never reads the same as the one that asked. */
-	discardConfirm: string;
-	/** Discard on a dashboard never published, which goes with its draft. */
-	deleteNewAsk: string;
-	deleteNewConfirm: string;
-	keepEditing: string;
-	/** An edit that never reached the server: offline, or the server is down. */
-	unreachable: string;
-	/** Said when a tile is removed while editing. */
-	removedTile: (title: string) => string;
-	/** A tile whose request failed before any answer came. */
-	tileUnreachable: string;
-	/** Said once a draft is discarded, as focus returns to Edit. */
-	changesDiscarded: string;
-	/** Draft refusals, in words that say what to do. */
-	draftChanged: string;
-	draftClosed: string;
-	replayRefused: (reason: string) => string;
-	// New dashboards and the list.
-	dashboards: string;
-	newDashboard: string;
-	untitledDashboard: string;
-	/** Beside a dashboard only its maker sees yet. */
-	unpublished: string;
-	dashboardTitle: string;
-	// History.
-	history: string;
-	noHistory: string;
-	current: string;
-	version: (n: number) => string;
-	restoredFrom: (n: number) => string;
-	restore: string;
-	restoreAsk: (n: number) => string;
-	listFailed: string;
-	/** Why the builder's chart did not draw, each saying what to do. */
-	previewForbidden: string;
-	previewSlow: string;
-	previewInvalid: (reason: string) => string;
-	previewFailed: string;
-};
+export type Messages = ReviewMessages &
+	DrillMessages & {
+		/** A dimension cell for the values a limit left out. */
+		other: string;
+		/** A dimension cell for every value: a total row. */
+		total: string;
+		/** A dimension with no value on that row. */
+		empty: string;
+		/** A number with no value: null, or a division by zero. */
+		noValue: string;
+		loading: string;
+		noAccess: string;
+		noData: string;
+		noRows: string;
+		dashboardFailed: string;
+		/** A dashboard this viewer cannot find: never published, removed, or not shared with them. */
+		dashboardMissing: string;
+		rowsFailed: string;
+		/** The tile button that opens the rows behind it. */
+		rows: string;
+		close: string;
+		showMore: string;
+		/** How many rows the rows panel shows, and whether there are more. */
+		rowsShowing: (n: number, more: boolean) => string;
+		reset: string;
+		rowsBehind: (title: string) => string;
+		notFilteredBy: (controls: readonly string[]) => string;
+		firstRows: (count: number) => string;
+		/** A date-range preset: "Last 7 days", "This month", "Last 3 complete months". */
+		range: (range: RelativeRange) => string;
+		// The widget builder.
+		untitledWidget: string;
+		save: string;
+		cancel: string;
+		measure: string;
+		add: string;
+		overTime: string;
+		groupBy: string;
+		filters: string;
+		calculations: string;
+		searchFields: string;
+		pickMeasure: string;
+		pickMeasureHint: string;
+		noGroups: string;
+		noFilters: string;
+		noCalculations: string;
+		allTime: string;
+		grains: Record<"hour" | "day" | "week" | "month" | "quarter" | "year", string>;
+		kinds: Record<string, string>;
+		topValues: (n: number) => string;
+		keepTop: string;
+		rankBy: string;
+		rankMost: string;
+		rankFewest: string;
+		groupRest: string;
+		comparedWith: (period: "previous_period" | "previous_year") => string;
+		presets: Record<"share" | "bucketShare" | "change" | "difference", string>;
+		is: string;
+		isNot: string;
+		addFilter: string;
+		data: string;
+		rowCount: (n: number) => string;
+		remove: string;
+		formats: Record<"number" | "percent" | "currency" | "duration", string>;
+		name: string;
+		showsAs: string;
+		/** Another source's measures, which start a new widget when picked. */
+		startsNew: string;
+		/** Screen-reader names: the builder's title field and its chart kinds. */
+		widgetTitle: string;
+		chartKinds: string;
+		pickerHint: string;
+		searchValues: string;
+		moreRows: (n: number) => string;
+		options: string;
+		copyJson: string;
+		copied: string;
+		/** A formula ref that reads another row, in words: "Tasks (all rows)". */
+		refOf: Record<"total" | "bucket" | "previous", string>;
+		/** Under Over time: calcs a change of time removed, since they no longer fit. */
+		removedCalcs: (names: readonly string[]) => string;
+		/** Under the chart kinds: which dashboard filters the widget will follow. */
+		followsFilters: (labels: readonly string[]) => string;
+		/** The grip that reorders a group. */
+		reorder: string;
+		// Editing a dashboard.
+		edit: string;
+		/** Edit, when the viewer left a draft open: it picks up where they stopped. */
+		resumeEditing: string;
+		/** Over a dashboard being edited: who sees the changes. */
+		editing: string;
+		publish: string;
+		discard: string;
+		addWidget: string;
+		addToDashboard: string;
+		/** Screen-reader names of a tile's Edit and Remove, which say which tile. */
+		editWidget: (title: string) => string;
+		removeWidget: (title: string) => string;
+		moveUp: (title: string) => string;
+		/** Where a tile is after a keyboard move or resize, for a screen reader. */
+		placedAt: (at: { x: number; y: number; w: number; h: number }) => string;
+		moveDown: (title: string) => string;
+		/** Screen-reader names of a tile's grip and corner while editing, and the hint they share. */
+		moveWidget: (title: string) => string;
+		resizeWidget: (title: string) => string;
+		arrangeHint: string;
+		undo: string;
+		discardAsk: (changes: number) => string;
+		/** A tab with no widgets yet, while editing. */
+		emptyTab: string;
+		/** The button that confirms a discard, so it never reads the same as the one that asked. */
+		discardConfirm: string;
+		/** Discard on a dashboard never published, which goes with its draft. */
+		deleteNewAsk: string;
+		deleteNewConfirm: string;
+		keepEditing: string;
+		/** An edit that never reached the server: offline, or the server is down. */
+		unreachable: string;
+		/** Said when a tile is removed while editing. */
+		removedTile: (title: string) => string;
+		/** A tile whose request failed before any answer came. */
+		tileUnreachable: string;
+		/** Said once a draft is discarded, as focus returns to Edit. */
+		changesDiscarded: string;
+		/** Draft refusals, in words that say what to do. */
+		draftChanged: string;
+		draftClosed: string;
+		replayRefused: (reason: string) => string;
+		// New dashboards and the list.
+		dashboards: string;
+		newDashboard: string;
+		untitledDashboard: string;
+		/** Beside a dashboard only its maker sees yet. */
+		unpublished: string;
+		dashboardTitle: string;
+		// History.
+		history: string;
+		noHistory: string;
+		current: string;
+		version: (n: number) => string;
+		restoredFrom: (n: number) => string;
+		restore: string;
+		restoreAsk: (n: number) => string;
+		listFailed: string;
+		/** Why the builder's chart did not draw, each saying what to do. */
+		previewForbidden: string;
+		previewSlow: string;
+		previewInvalid: (reason: string) => string;
+		previewFailed: string;
+	};
 
 export { ENGLISH } from "./english";
 

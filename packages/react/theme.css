@@ -347,7 +347,6 @@
 	margin-bottom: 8px;
 }
 .dd-tile-rows,
-.dd-records-header button,
 .dd-records-more {
 	font: inherit;
 	font-size: 12px;
@@ -359,39 +358,9 @@
 	cursor: pointer;
 }
 .dd-tile-rows:hover,
-.dd-records-header button:hover,
 .dd-records-more:hover {
 	color: var(--dd-ink);
 	border-color: var(--dd-muted);
-}
-.dd-records {
-	font-family: var(--dd-font);
-	color: var(--dd-ink);
-	background: var(--dd-surface);
-	border: 1px solid var(--dd-line);
-	border-radius: var(--dd-radius);
-	padding: 16px;
-	width: min(880px, calc(100vw - 32px));
-	max-height: calc(100vh - 64px);
-	/* Centered on its own: a host's CSS reset (margin: 0) would pin it to the top-left. */
-	position: fixed;
-	inset: 0;
-	margin: auto;
-	height: fit-content;
-}
-.dd-records::backdrop {
-	background: rgb(0 0 0 / 35%);
-}
-.dd-records-header {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	margin-bottom: 12px;
-}
-.dd-records-header h3 {
-	margin: 0;
-	font-size: 15px;
-	font-weight: 600;
 }
 .dd-records-scroll {
 	overflow: auto;
@@ -1338,4 +1307,269 @@ details.dd-builder-section > button {
 	.dd-header-actions {
 		flex-wrap: wrap;
 	}
+}
+
+/*
+ * Drill-in: the rows behind a mark, in the side panel review and history use, wider for its
+ * lists. A mark that opens shows a pointer and a focus ring; on a phone the panel is the page.
+ */
+.dd-dashboard[data-drill="true"] {
+	grid-template-columns: minmax(0, 1fr) var(--dd-drill-panel, 400px);
+}
+[data-drill]:is(tr, div, rect, path, g) {
+	cursor: pointer;
+}
+tr[data-drill]:hover,
+tr[data-drill]:focus-visible {
+	background: var(--dd-accent-soft);
+}
+[data-drill]:focus-visible {
+	outline: 2px solid var(--dd-accent);
+	outline-offset: 2px;
+}
+.dd-drill-head {
+	gap: 8px;
+}
+.dd-drill-head h3 {
+	flex: 1;
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.dd-drill-crumbs ol {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	color: var(--dd-muted);
+}
+.dd-drill-crumbs li + li::before {
+	content: "›";
+	margin-inline-end: 4px;
+}
+.dd-drill-crumbs button {
+	font: inherit;
+	color: var(--dd-accent);
+	background: none;
+	border: 0;
+	padding: 0;
+	cursor: pointer;
+}
+.dd-drill-crumbs [aria-current] {
+	color: var(--dd-ink);
+	font-weight: 600;
+}
+.dd-drill-value p {
+	margin: 0;
+	color: var(--dd-muted);
+}
+.dd-drill-value strong {
+	font-size: 22px;
+	color: var(--dd-ink);
+}
+.dd-drill-tabs,
+.dd-drill-modes {
+	display: flex;
+	gap: 4px;
+	border-block-end: 1px solid var(--dd-line);
+}
+.dd-drill-tabs button,
+.dd-drill-modes button {
+	font: inherit;
+	padding: 6px 8px;
+	color: var(--dd-muted);
+	background: none;
+	border: 0;
+	border-block-end: 2px solid transparent;
+	cursor: pointer;
+}
+.dd-drill-tabs [aria-selected="true"],
+.dd-drill-modes [aria-pressed="true"] {
+	color: var(--dd-ink);
+	border-block-end-color: var(--dd-ink);
+}
+.dd-drill-tabs button:disabled {
+	cursor: not-allowed;
+	opacity: 0.5;
+}
+.dd-drill-modes {
+	border: 0;
+	justify-content: flex-end;
+}
+.dd-drill-by select {
+	font: inherit;
+	padding: 2px 6px;
+	border: 1px solid var(--dd-line);
+	border-radius: 6px;
+	background: var(--dd-surface);
+	color: var(--dd-ink);
+}
+.dd-drill-bars,
+.dd-items,
+.dd-drill-operands,
+.dd-drill-skeleton {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.dd-drill-bar-row {
+	display: grid;
+	grid-template-columns: minmax(0, 9em) minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 8px;
+	inline-size: 100%;
+	padding: 6px;
+	font: inherit;
+	text-align: start;
+	color: var(--dd-ink);
+	background: none;
+	border: 0;
+	border-radius: 6px;
+}
+button.dd-drill-bar-row {
+	cursor: pointer;
+}
+button.dd-drill-bar-row:hover,
+button.dd-drill-bar-row:focus-visible {
+	background: var(--dd-accent-soft);
+}
+.dd-drill-bar-name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.dd-drill-bar-track {
+	block-size: 10px;
+	background: var(--dd-line);
+	border-radius: 5px;
+	overflow: hidden;
+}
+.dd-drill-bar {
+	display: block;
+	block-size: 100%;
+	background: var(--dd-series-1, var(--dd-accent));
+}
+.dd-drill-bar-value {
+	font-variant-numeric: tabular-nums;
+}
+.dd-item {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	inline-size: 100%;
+	padding: 8px 6px;
+	font: inherit;
+	text-align: start;
+	color: inherit;
+	text-decoration: none;
+	background: none;
+	border: 0;
+	border-block-end: 1px solid var(--dd-line);
+}
+a.dd-item,
+button.dd-item {
+	cursor: pointer;
+}
+a.dd-item:hover,
+button.dd-item:hover,
+.dd-item:focus-visible {
+	background: var(--dd-accent-soft);
+}
+.dd-item-text {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-inline-size: 0;
+}
+.dd-item-title,
+.dd-item-meta {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.dd-item-meta {
+	color: var(--dd-muted);
+	font-size: 12px;
+}
+.dd-item-badge {
+	padding: 1px 8px;
+	border-radius: 999px;
+	font-size: 12px;
+	background: var(--dd-line);
+}
+.dd-item-badge[data-tone="positive"] {
+	background: var(--dd-good-soft);
+	color: var(--dd-good);
+}
+.dd-item-badge[data-tone="warning"],
+.dd-item-badge[data-tone="negative"] {
+	background: var(--dd-warn-soft);
+	color: var(--dd-warn);
+}
+.dd-item-go {
+	color: var(--dd-muted);
+}
+.dd-drill-skeleton li {
+	block-size: 28px;
+	border-radius: 6px;
+	background: var(--dd-line);
+}
+.dd-drill .dd-records-scroll table thead th {
+	position: sticky;
+	inset-block-start: 0;
+	background: var(--dd-surface);
+}
+/* On a phone the drill is a full page with Back, and the dashboard waits behind it. */
+@media (max-width: 720px) {
+	.dd-dashboard[data-drill="true"] .dd-board {
+		display: none;
+	}
+	.dd-dashboard[data-drill="true"] .dd-drill {
+		position: static;
+		max-block-size: none;
+		border: 0;
+		padding-inline: 0;
+	}
+	.dd-item,
+	.dd-drill-bar-row {
+		min-block-size: 44px;
+	}
+}
+/* A chart's marks as buttons for the keyboard: out of sight until one has focus. */
+.dd-chart-marks {
+	position: absolute;
+	inline-size: 1px;
+	block-size: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.dd-chart-marks:focus-within {
+	position: static;
+	inline-size: auto;
+	block-size: auto;
+	clip-path: none;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+.dd-chart-marks button {
+	font: inherit;
+	font-size: 12px;
+	padding: 2px 6px;
+	border: 1px solid var(--dd-line);
+	border-radius: 6px;
+	background: var(--dd-surface);
+	color: var(--dd-ink);
+}
+.dd-chart[data-drillable="true"] :is(.recharts-bar-rectangle, .recharts-line-dot) {
+	cursor: pointer;
 }

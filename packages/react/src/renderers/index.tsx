@@ -6,15 +6,20 @@ import {
 	type Widget,
 } from "@derive-to/dashboards-core";
 import type { ReactNode } from "react";
+import type { TileDrill } from "../drill/props";
 import { formatCell } from "../format";
 import type { CellFormat, Messages } from "../messages";
 
-/** What a renderer draws, and how: pass the props as `formatCell`'s format to use both. */
+/**
+ * What a renderer draws, and how: pass the props as `formatCell`'s format to use both. `drill`
+ * is there when drilling is on: spread `drill.props(row, entry)` on a mark to make it open.
+ */
 export type TileRendererProps = {
 	answer: TileAnswer;
 	widget: Widget;
 	locale?: string;
 	messages: Messages;
+	drill?: TileDrill;
 };
 /** Draws one tile's answer. Register more by widget kind on the provider. */
 export type TileRenderer = (props: TileRendererProps) => ReactNode;
@@ -33,8 +38,10 @@ export function NumberTile(props: TileRendererProps) {
 	const change = answer.columns.findIndex((c) => c.signed === true);
 	const row = answer.rows.find((cells) => cells.some((cell) => isAll(cell))) ?? answer.rows[0];
 	const cell = row?.[index] ?? null;
+	const entry = answer.columns[index]?.id;
+	const marks = row === undefined ? undefined : props.drill?.props(row, entry);
 	return (
-		<div className="dd-number">
+		<div className="dd-number" {...marks}>
 			{/* The full value on hover, should the tile ever be too narrow for it. */}
 			<span className="dd-number-value" title={formatCell(cell, answer.columns[index], props)}>
 				{formatCell(cell, answer.columns[index], props)}
@@ -52,6 +59,7 @@ type RowProps = {
 	cells: readonly ResultCell[];
 	columns: readonly ResultColumn[];
 	format: CellFormat & { messages: Messages };
+	drill?: TileDrill | undefined;
 };
 
 /** Cells as table cells: a run of equal marks is one cell spanning its columns. */
@@ -67,10 +75,10 @@ function spans(cells: readonly ResultCell[]): { cell: ResultCell; at: number; sp
 }
 
 /** One table row. A row that folds dimensions is a summary, labelled where it folds them. */
-function Row({ cells, columns, format }: RowProps) {
+function Row({ cells, columns, format, drill }: RowProps) {
 	const summary = cells.some((cell) => isMark(cell));
 	return (
-		<tr className={summary ? "dd-table-summary" : undefined}>
+		<tr className={summary ? "dd-table-summary" : undefined} {...drill?.props(cells)}>
 			{spans(cells).map(({ cell, at, span }) => {
 				const column = columns[at];
 				const numeric = column !== undefined && isMeasure(column);
@@ -115,6 +123,7 @@ export function TableTile(props: TileRendererProps) {
 						cells={cells}
 						columns={columns}
 						format={props}
+						drill={props.drill}
 					/>
 				))}
 			</tbody>

@@ -34,6 +34,8 @@ export type DashboardsClient = {
 	memberValues(request: BodyOf<"/meta/values">): Answer<"/meta/values">;
 	/** A page of the rows behind a tile, under the same filters as its answer. */
 	records(request: BodyOf<"/dashboards/records">): Answer<"/dashboards/records">;
+	/** The rows behind a mark: of a dashboard's tile, or (origin `query`) of a free query. */
+	drill(request: BodyOf<"/dashboards/drill">, signal?: AbortSignal): Answer<"/dashboards/drill">;
 	/** The caller's open draft of a dashboard, or a new one from its current version. */
 	startDraft(dashboardId: string): Answer<"/dashboards/draft/start">;
 	/** A draft of a new dashboard, which only its maker sees until they publish it; `requestId` makes a retry create it once. */
@@ -201,6 +203,10 @@ function methods(core: Core): Omit<DashboardsClient, "tiles"> {
 		getDashboard: (dashboardId) => core("/dashboards/get", { dashboardId }),
 		controlValues: (body) => core("/dashboards/control-values", body),
 		records: (body) => core("/dashboards/records", body),
+		drill: (body, signal) =>
+			body.state.origin.kind === "query"
+				? core("/query/drill", body, signal)
+				: core("/dashboards/drill", body, signal),
 		queryRun: (query, signal) => core("/query/run", { query }, signal),
 		memberValues: (body) => core("/meta/values", body),
 		startDraft: (dashboardId) => core("/dashboards/draft/start", { dashboardId }),

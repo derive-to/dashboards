@@ -65,6 +65,15 @@ async function abilities(
 	};
 }
 
+/** An object without its undefined fields, so an optional field is absent rather than undefined. */
+function defined<T extends object>(o: T): { [K in keyof T]?: Exclude<T[K], undefined> } {
+	// Only the undefined entries are dropped, so each kept value is of its own key's type.
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion
+	return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as {
+		[K in keyof T]?: Exclude<T[K], undefined>;
+	};
+}
+
 /** The value of the step before, for a share of it; undefined at the root. */
 async function parentValue(o: Opened, set: WireQuery): Promise<number | undefined> {
 	// The root, or a total, has no step before it to be a share of.
@@ -107,16 +116,14 @@ export async function summarize(
 		additive(o.x, set, o.drill) ? parentValue(o, set) : undefined,
 		abilities(o, line, offered),
 	]);
+	const clickedLine = entry ?? "m1";
 	const value = lineValue(own, entry);
-	const clicked = o.selections.at(-1)?.clicked?.[entry ?? "m1"];
-	const share = shareOf(value, parent);
-	return {
-		value,
-		...(clicked === undefined ? {} : { clicked }),
-		...(counted === undefined ? {} : { itemCount: lineValue(counted, "m1") }),
-		semantics: line.semantics,
-		...(share === undefined ? {} : { share }),
-		can,
-		receipt: own.receipt,
+	const optional = {
+		clicked: o.selections.at(-1)?.clicked?.[clickedLine],
+		itemCount: counted === undefined ? undefined : lineValue(counted, "m1"),
+		share: shareOf(value, parent),
+		column: own.columns.find((c) => c.id === clickedLine),
+		noun: model.sources[set.source]?.noun,
 	};
+	return { value, semantics: line.semantics, can, receipt: own.receipt, ...defined(optional) };
 }

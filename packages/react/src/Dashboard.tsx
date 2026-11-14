@@ -2,6 +2,7 @@ import type { ViewState } from "@derive-to/dashboards-core";
 import { useState } from "react";
 import { Canvas } from "./Canvas";
 import { useDashboards } from "./context";
+import { type DashboardDrillProps, DrillScope, type ViewChange } from "./drill/board";
 import { BuildPage } from "./Editing";
 import { Bars, Side } from "./Parts";
 import { ScopeContext } from "./scope";
@@ -15,10 +16,12 @@ import type { DashboardEvents } from "./useDashboard";
  * changed tiles are marked in place. Review and publish opens the review beside the canvas:
  * every change, and over a newer version the merged result, then Publish. History opens the
  * timeline in the same panel; any version can be looked at in place, restored or copied.
- * Share copies a link with the tab and filters. An agent's proposal waits in a violet bar.
+ * Share copies a link with the tab, filters and drill. A click on a bar, a point, a table row
+ * or a number opens what is behind it beside the dashboard (`drill={false}` turns it off).
  *
- * `view` and `onViewChange` let the host keep the tab and filters in its URL (`encodeView`,
- * `decodeView`); `linkFor` makes the link Share copies. `editable={false}` shows it read-only.
+ * `view` and `onViewChange` let the host keep the tab, filters and drill in its URL
+ * (`encodeView`, `decodeView`); `linkFor` makes the link Share copies. `editable={false}` shows
+ * it read-only.
  */
 export type DashboardProps = {
 	id: string;
@@ -26,12 +29,14 @@ export type DashboardProps = {
 	editable?: boolean;
 	/** The tab and filters to show, when the host keeps them (from a link, say). */
 	view?: ViewState;
-	onViewChange?: (view: ViewState) => void;
+	/** The view changed: `history` says whether Back should undo it (`push`, a drill step) or not. */
+	onViewChange?: (view: ViewState, change: ViewChange) => void;
 	/** What the host's `decodeView` could not read from a link, so the page says it was left out. */
 	linkDropped?: readonly string[];
 	/** The link Share copies for a view; by default, this page's address with the view in it. */
 	linkFor?: (view: ViewState) => string;
-} & DashboardEvents;
+} & DashboardEvents &
+	DashboardDrillProps;
 
 /** Focuses what opened the builder once the dashboard is back: the tile's Edit, or Add widget. */
 function focusOpener(widgetId: string | undefined) {
@@ -51,7 +56,7 @@ export function Dashboard(props: DashboardProps) {
 	const board = useBoard(props);
 	const [building, setBuilding] = useState<{ widgetId?: string }>();
 	const [fresh, setFresh] = useState<string>();
-	const { error, edit, shown, panels, view } = board;
+	const { error, edit, shown, view } = board;
 	if (board.missing) return <div className="dd-tile-state">{messages.dashboardMissing}</div>;
 	if (error)
 		return (
@@ -81,7 +86,7 @@ export function Dashboard(props: DashboardProps) {
 		<ScopeContext.Provider
 			value={{ dashboardId: props.id, picks: view.picks, ...(editing ? { draft: true } : {}) }}
 		>
-			<div className="dd-dashboard" data-editing={editing} data-panel={panels.panel !== undefined}>
+			<DrillScope id={props.id} board={board} drill={props}>
 				<div className="dd-board">
 					<Bars board={board} props={props} />
 					<Canvas
@@ -93,7 +98,7 @@ export function Dashboard(props: DashboardProps) {
 					/>
 				</div>
 				<Side board={board} props={props} />
-			</div>
+			</DrillScope>
 		</ScopeContext.Provider>
 	);
 }

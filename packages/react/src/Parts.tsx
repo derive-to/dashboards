@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useDashboards } from "./context";
 import type { DashboardProps } from "./Dashboard";
+import { DrillSide } from "./drill/board";
 import { EditBar } from "./EditBar";
 import { HistoryPanel, VersionBar } from "./History";
 import { PublishedNotice } from "./Notice";
@@ -79,7 +80,7 @@ export function Bars({ board, props }: { board: Board; props: DashboardProps }) 
 	);
 }
 
-/** The side panel: the review, or the history timeline. */
+/** The side panel: the review, the history timeline, or the drill open. */
 export function Side({ board, props }: { board: Board; props: DashboardProps }) {
 	const { panels, review, edit } = board;
 	if (panels.panel === "review")
@@ -96,5 +97,5 @@ export function Side({ board, props }: { board: Board; props: DashboardProps }) 
 				onClose={panels.close}
 			/>
 		);
-	return null;
+	return <DrillSide board={board} props={props} />;
 }

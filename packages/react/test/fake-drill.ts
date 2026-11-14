@@ -1,0 +1,90 @@
+import type { DrillAnswer, DrillBody, DrillState } from "@derive-to/dashboards-core";
+import { receipt } from "./fake";
+
+/** A crumb for each selection the fake tiles seal, as a server would label it. */
+const CRUMBS: Record<string, DrillAnswer["path"][number]> = {
+	"sel-open": { label: "Status", value: "open", kind: "group" },
+	"sel-core": { label: "Team", value: "Core", kind: "group" },
+	"sel-all": { label: "", value: null, kind: "total" },
+	"sel-root": { label: "", value: null, kind: "total" },
+};
+
+const ON = { ok: true } as const;
+
+/** Items of a page: the first, with a cursor to a second. */
+function items(body: DrillBody): DrillAnswer["view"] {
+	const page = body.page?.after === undefined ? 1 : 2;
+	return {
+		by: "items",
+		source: "task",
+		columns: [
+			{ member: "task.title", label: "Title", type: "string" },
+			{ member: "task.priority", label: "Priority", type: "string" },
+			{ member: "task.createdAt", label: "Created at", type: "time" },
+		],
+		items: [
+			{
+				source: "task",
+				id: `t${page}`,
+				key: { id: `t${page}` },
+				values: {
+					"task.title": page === 1 ? "Fix login" : "Ship export",
+					"task.priority": "high",
+					"task.createdAt": "2026-11-03T10:00:00.000000Z",
+				},
+			},
+		],
+		...(page === 1 ? { next: "page-2" } : {}),
+		sort: "records",
+		title: "task.title",
+		badge: { member: "task.priority" },
+	};
+}
+
+/** A Breakdown by team: one bar, a selection to go deeper. */
+const breakdown = (member: string): DrillAnswer["view"] => ({
+	by: "breakdown",
+	member,
+	offered: [{ id: "task.team.name", label: "Team" }],
+	selections: ["sel-core"],
+	answer: {
+		columns: [
+			{ id: "d1", label: "Team", type: "string", member },
+			{ id: "m1", label: "Tasks", type: "int" },
+		],
+		rows: [["Core", { t: "int", v: "3" }]],
+		status: "complete",
+		receipt,
+	},
+});
+
+/** The view a state asks for, as a server normalizes it: no field named means Breakdown by the first. */
+function viewOf(state: DrillState): DrillState["view"] {
+	if (state.view.by === "breakdown" && state.view.member === undefined)
+		return state.path.length > 1 ? { by: "items" } : { by: "breakdown", member: "task.team.name" };
+	return state.view;
+}
+
+/** What a server answers a drill with, for the component tests. */
+export function fakeDrill(body: DrillBody, asked: DrillBody[]): Promise<DrillAnswer> {
+	asked.push(body);
+	const view = viewOf(body.state);
+	return Promise.resolve({
+		summary: {
+			value: { t: "int", v: "3" },
+			itemCount: { t: "int", v: "3" },
+			semantics: "rows",
+			can: {
+				breakdown: ON,
+				trend: ON,
+				items: ON,
+				explanation: { ok: false, reason: "Not a formula." },
+			},
+			receipt,
+			noun: { one: "task", other: "tasks" },
+		},
+		path: body.state.path.map((s) => CRUMBS[s] ?? { label: "?", value: s }),
+		state: { ...body.state, view },
+		view: view.by === "breakdown" ? breakdown(view.member ?? "") : items(body),
+	});
+}

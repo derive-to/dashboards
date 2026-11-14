@@ -1,9 +1,11 @@
+import { ENGLISH_DRILL } from "./drill/words";
 import type { Messages } from "./messages";
 import { ENGLISH_REVIEW } from "./review-words";
 
 /** Every word the built-in components show, in English: the default `messages`. */
 export const ENGLISH: Messages = {
 	...ENGLISH_REVIEW,
+	...ENGLISH_DRILL,
 	other: "Other",
 	total: "Total",
 	empty: "None",

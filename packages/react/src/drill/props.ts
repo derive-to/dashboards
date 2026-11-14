@@ -1,0 +1,106 @@
+import type {
+	AnswerDrill,
+	DrillOrigin,
+	DrillState,
+	ResultCell,
+	ResultColumn,
+} from "@derive-to/dashboards-core";
+import type { KeyboardEvent, MouseEvent } from "react";
+import { formatCell } from "../format";
+import type { CellFormat, Messages } from "../messages";
+import { drillFrom } from "./state";
+
+/** What a drillable mark spreads on its element: a button a click or Enter opens. */
+export type DrillMarkProps = {
+	role: "button";
+	tabIndex: 0;
+	"aria-label": string;
+	"data-drill": "";
+	onClick: (event: MouseEvent) => void;
+	onKeyDown: (event: KeyboardEvent) => void;
+};
+
+/**
+ * What a renderer drills its answer with; absent where drilling is off. `props(row, entry)`
+ * gives the props a mark spreads, or undefined for a row that does not drill (a comparison, a
+ * row the server sealed no selection for). `open(row, entry)` opens it from a chart kit's own
+ * event. A row is its index in `answer.rows` or the row itself; `entry` is the line clicked
+ * (`m1`), needed when the answer has more than one.
+ */
+export type TileDrill = {
+	props: (row: number | readonly ResultCell[], entry?: string) => DrillMarkProps | undefined;
+	open: (row: number | readonly ResultCell[], entry?: string) => void;
+	/** The whole tile, as its Rows button opens it. */
+	openAll: (entry?: string) => void;
+};
+
+type Answer = {
+	columns: readonly ResultColumn[];
+	rows: readonly (readonly ResultCell[])[];
+	drill?: AnswerDrill;
+};
+
+const isLine = (c: ResultColumn) => c.id.startsWith("m") || c.id.startsWith("c");
+
+/** A mark's name for a screen reader: its groups, then its value. */
+function markLabel(
+	answer: Answer,
+	row: readonly ResultCell[],
+	format: CellFormat & { messages: Messages },
+) {
+	const text = answer.columns.map((c, i) => formatCell(row[i] ?? null, c, format)).join(", ");
+	return format.messages.drillMark(text);
+}
+
+/**
+ * A renderer's drill for one answer: each row's sealed selection, opened as a drill state the
+ * host receives. Undefined when the answer carries nothing to drill with.
+ */
+export function tileDrill(a: {
+	answer: Answer;
+	origin: DrillOrigin;
+	format: CellFormat & { messages: Messages };
+	onDrill: (state: DrillState) => void;
+}): TileDrill | undefined {
+	const { answer } = a;
+	if (answer.drill === undefined) return undefined;
+	const single = answer.columns.filter(isLine).length <= 1;
+	const at = (row: number | readonly ResultCell[]) =>
+		typeof row === "number" ? row : answer.rows.indexOf(row);
+	const stateOf = (row: number | readonly ResultCell[], entry?: string) =>
+		drillFrom(a.origin, answer.drill, at(row), entry ?? (single ? undefined : "m1"));
+	const open = (row: number | readonly ResultCell[], entry?: string) => {
+		const state = stateOf(row, entry);
+		if (state !== undefined) a.onDrill(state);
+	};
+	return {
+		open,
+		openAll: (entry) => {
+			const state = drillFrom(
+				a.origin,
+				answer.drill,
+				undefined,
+				entry ?? (single ? undefined : "m1"),
+			);
+			if (state !== undefined) a.onDrill(state);
+		},
+		props: (row, entry) => {
+			const cells = typeof row === "number" ? answer.rows[row] : row;
+			if (cells === undefined || stateOf(row, entry) === undefined) return;
+			return {
+				role: "button",
+				tabIndex: 0,
+				"aria-label": markLabel(answer, cells, a.format),
+				"data-drill": "",
+				onClick: () => {
+					open(row, entry);
+				},
+				onKeyDown: (event) => {
+					if (event.key !== "Enter" && event.key !== " ") return;
+					event.preventDefault();
+					open(row, entry);
+				},
+			};
+		},
+	};
+}

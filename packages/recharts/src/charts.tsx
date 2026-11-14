@@ -12,6 +12,7 @@ import {
 	XAxis,
 	YAxis,
 } from "recharts";
+import { Marks, openPoint } from "./marks";
 import { OTHER_KEY, type Series, toSeries } from "./series";
 
 /** A series' colour: the palette in order, and Other always the quiet grey. */
@@ -29,14 +30,30 @@ function tooltipFormat(series: readonly Series[], format: CellFormat) {
 		typeof value === "number" ? formatCell(value, column, format) : String(value);
 }
 
+/** A click on a single line opens the point under it; with several, each opens from its own list. */
+function lineClick(drill: TileRendererProps["drill"], drawn: ReturnType<typeof toSeries>) {
+	const [only] = drawn.series;
+	return (state: { activeTooltipIndex?: number | string | null | undefined }) => {
+		const point = Number(state.activeTooltipIndex);
+		if (only !== undefined && drawn.series.length === 1 && Number.isInteger(point))
+			openPoint(drill, drawn, { point, series: only });
+	};
+}
+
 /** A line per series over the x axis, usually time buckets. */
 export function LineTile(props: TileRendererProps) {
-	const { answer, locale } = props;
-	const { points, series } = toSeries(answer, props);
+	const { answer, locale, drill } = props;
+	const drawn = toSeries(answer, props);
+	const { points, series } = drawn;
+	const onClick = lineClick(drill, drawn);
 	return (
-		<div className="dd-chart">
+		<div className="dd-chart" data-drillable={drill !== undefined}>
 			<ResponsiveContainer>
-				<LineChart data={points} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
+				<LineChart
+					data={points}
+					margin={{ top: 4, right: 8, bottom: 0, left: 0 }}
+					{...(drill === undefined ? {} : { onClick })}
+				>
 					<CartesianGrid stroke="var(--dd-line)" vertical={false} />
 					<XAxis
 						dataKey="x"
@@ -67,16 +84,18 @@ export function LineTile(props: TileRendererProps) {
 					))}
 				</LineChart>
 			</ResponsiveContainer>
+			<Marks drill={drill} drawn={drawn} rows={answer.rows.length} />
 		</div>
 	);
 }
 
 /** Bars per x value; when a second field splits them, its values stack, Other on top. */
 export function BarTile(props: TileRendererProps) {
-	const { answer, locale } = props;
-	const { points, series, split } = toSeries(answer, props);
+	const { answer, locale, drill } = props;
+	const drawn = toSeries(answer, props);
+	const { points, series, split } = drawn;
 	return (
-		<div className="dd-chart">
+		<div className="dd-chart" data-drillable={drill !== undefined}>
 			<ResponsiveContainer>
 				<BarChart data={points} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
 					<CartesianGrid stroke="var(--dd-line)" vertical={false} />
@@ -106,10 +125,17 @@ export function BarTile(props: TileRendererProps) {
 							{...(split ? { stackId: "split" } : {})}
 							radius={split && i < series.length - 1 ? 0 : [4, 4, 0, 0]}
 							isAnimationActive={false}
+							{...(drill === undefined
+								? {}
+								: {
+										onClick: (_bar: unknown, point: number) =>
+											openPoint(drill, drawn, { point, series: s }),
+									})}
 						/>
 					))}
 				</BarChart>
 			</ResponsiveContainer>
+			<Marks drill={drill} drawn={drawn} rows={answer.rows.length} />
 		</div>
 	);
 }
