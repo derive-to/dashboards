@@ -26,7 +26,10 @@ const model = defineModel({
 					{ allow: { column: "owner", op: "equals", viewer: "id" } },
 				],
 			},
-			measures: { count: { kind: "count", merge: "sum" } },
+			measures: {
+				count: { kind: "count", merge: "sum" },
+				customers: { kind: "count", distinct: "customer", merge: "none" },
+			},
 			dimensions: {
 				customer: { kind: "string", column: "customer", collation: "binary" },
 				status: { kind: "string", column: "status", collation: "binary" },
@@ -42,6 +45,17 @@ const doc = {
 	meta: { title: "T" },
 	tabs: [{ id: "main", title: "M", layout: [{ widget: "byCustomer", x: 0, y: 0, w: 6, h: 4 }] }],
 	widgets: {
+		customers: {
+			kind: "number",
+			title: "Customers",
+			queries: {
+				main: {
+					kind: "aggregate",
+					source: "task",
+					measures: [{ id: "n", measure: "task.customers" }],
+				},
+			},
+		},
 		byCustomer: {
 			kind: "bar",
 			title: "By customer",
@@ -92,7 +106,8 @@ beforeAll(async () => {
 	await db.exec(foldFunctionSql());
 	await db.exec(`CREATE TABLE task (id text PRIMARY KEY, org_id text, owner text, customer text, status text, created_at timestamptz);
 		INSERT INTO task VALUES ('t1','a','u1','Secret Merger Co','open','2026-11-01T10:00:00Z'),
-			('t2','a','u2','Public Co','open','2026-11-01T10:00:00Z');`);
+			('t2','a','u2','Public Co','open','2026-11-01T10:00:00Z'),
+			('t3','a','u2','Other Co','open','2026-11-01T10:00:00Z');`);
 });
 
 /** The admin's link to the customer only the admin's rows hold. */
@@ -122,5 +137,33 @@ describe("a link drawn by a viewer who sees more", () => {
 	it("still opens the group for the admin who drew it", async () => {
 		const state = await adminLink();
 		expect(await post("/dashboards/drill", "admin", { state })).toContain("Secret Merger Co");
+	});
+});
+
+/** A viewer's distinct list of customers, one per page, from their own tile. */
+async function customers(viewer: string, after?: string) {
+	const tile = JSON.parse(
+		await post("/dashboards/tile", viewer, { dashboardId: "default:t", widgetId: "customers" }),
+	) as { drill: { execution: string; answer: string } };
+	const state = {
+		origin: { kind: "dashboard", dashboardId: "default:t", widgetId: "customers", picks: {} },
+		execution: tile.drill.execution,
+		path: [`${tile.drill.answer}#0`],
+		view: { by: "items" },
+	};
+	const page = { limit: 1, ...(after === undefined ? {} : { after }) };
+	return JSON.parse(await post("/dashboards/drill", viewer, { state, page })) as {
+		view?: { next?: string };
+		error?: { code: string };
+	};
+}
+
+describe("a distinct list's cursor", () => {
+	it("continues only the list of the viewer it was given to", async () => {
+		const first = await customers("admin");
+		const next = first.view?.next ?? "";
+		expect(next).not.toBe("");
+		expect((await customers("admin", next)).error).toBeUndefined();
+		expect((await customers("member", next)).error?.code).toBe("CURSOR_INVALID");
 	});
 });

@@ -11,9 +11,11 @@ import {
 } from "@derive-to/dashboards-core";
 import { distinctQuery, EngineError } from "@derive-to/dashboards-core/engine";
 import { openCursor, sealCursor } from "./cursor-seal";
-import { drillRead } from "./drill-access";
+import { drillRead, running } from "./drill-access";
+import { fingerprint } from "./drill-identity";
 import { itemId, keyHidden, linked } from "./drill-item-id";
 import type { Opened } from "./drill-open";
+import { bind } from "./execute";
 
 const ITEMS_LIMIT = 50;
 
@@ -51,14 +53,47 @@ function keyOfTarget(
 	return keyed ? { source: join.to, name } : undefined;
 }
 
-/** How far a distinct list has read, sealed to its population and viewer. */
-async function distinctPage(o: Opened, rows: WireQuery, after: string | undefined) {
+/**
+ * What a distinct list's cursor is bound to, as a records cursor is: the population and field,
+ * the lock and required filters it read under, and who asked (their access fingerprint), so a
+ * cursor never continues another viewer's list or one read under another policy.
+ */
+async function distinctAt(o: Opened, rows: WireQuery, field: string) {
+	const bound = bind(running(o.x, rows));
+	const by = await fingerprint(o.x.rt, o.scope.principal);
+	return {
+		principal: o.scope.principal,
+		on: { distinct: rows, field, lock: bound.lock, required: bound.required, by },
+	};
+}
+
+/** How far a distinct list has read, from its sealed cursor. */
+async function distinctPage(o: Opened, rows: WireQuery, field: string, after: string | undefined) {
 	if (after === undefined) return 0;
-	const at = { principal: o.scope.principal, on: { distinct: rows } };
+	const at = await distinctAt(o, rows, field);
 	const skip = Number(await openCursor(await o.x.rt.cursorKey, after, at));
 	if (!Number.isSafeInteger(skip) || skip < 0)
 		throw new EngineError("CURSOR_INVALID", "The list's cursor is not one this view gave.");
 	return skip;
+}
+
+/** One distinct value as an item: a link to its own row when the field is a join's key. */
+async function distinctItem(
+	o: Opened,
+	at: { source: string; field: string; target: ReturnType<typeof joinedKey> },
+	row: readonly ResultCell[],
+): Promise<DrillItem> {
+	const value = cellOf(row[0]);
+	const values = { [at.field]: value, count: cellOf(row[1]) };
+	const { target } = at;
+	if (target === undefined) return { source: at.source, id: JSON.stringify(value), values };
+	const plain = typeof value === "object" ? null : value;
+	return linked(o, {
+		source: target.source,
+		id: await itemId(o, target.source, [plain], false),
+		key: { [target.name]: plain },
+		values,
+	});
 }
 
 /** A distinct count's items, one page: its distinct values (never "not set"), each with its row count, a value linked to its own page when it is a join's key. */
@@ -71,7 +106,7 @@ export async function distinctItems(
 	const { model } = o.x.rt.options;
 	const source = rows.source;
 	const take = page.limit ?? ITEMS_LIMIT;
-	const skip = await distinctPage(o, rows, page.after);
+	const skip = await distinctPage(o, rows, field, page.after);
 	const answer = await drillRead(o, distinctQuery(rows, field, { skip, take }), [field]);
 	const [column] = recordColumns(model, source, [field]);
 	const columns: RecordColumn[] = [
@@ -81,23 +116,16 @@ export async function distinctItems(
 	const target = joinedKey(o, field);
 	const read = answer.rows.filter((row) => !row.some((c) => isMark(c)));
 	const items = await Promise.all(
-		read.slice(skip, skip + take).map(async (row) => {
-			const value = cellOf(row[0]);
-			const values = { [field]: value, count: cellOf(row[1]) };
-			const plain = typeof value === "object" ? null : value;
-			if (target === undefined) return { source, id: JSON.stringify(value), values };
-			const item: DrillItem = {
-				source: target.source,
-				id: await itemId(o, target.source, [plain], false),
-				key: { [target.name]: plain },
-				values,
-			};
-			return linked(o, item);
-		}),
+		read.slice(skip, skip + take).map((row) => distinctItem(o, { source, field, target }, row)),
 	);
 	const more = read.length > skip + take;
-	const at = { principal: o.scope.principal, on: { distinct: rows } };
-	const next = more ? await sealCursor(await o.x.rt.cursorKey, String(skip + take), at) : undefined;
+	const next = more
+		? await sealCursor(
+				await o.x.rt.cursorKey,
+				String(skip + take),
+				await distinctAt(o, rows, field),
+			)
+		: undefined;
 	return {
 		by: "items",
 		source,
