@@ -5,7 +5,7 @@ import type { EngineInput } from "../engine/types";
 import { evaluate } from "../oracle/segmented";
 import type { Moment } from "../time/temporal";
 import { canonical } from "../value/canonical";
-import { type KitCase, kitCases } from "./cases";
+import { drillKitCases, type KitCase, kitCases } from "./cases";
 import { DATASET } from "./dataset";
 import { pagingCase, recordsCase } from "./records-cases";
 
@@ -50,7 +50,7 @@ export const same = (a: unknown, b: unknown) => canonical(a) === canonical(b);
 export type Run = { now: Moment; context: ReadContext; source: CustomSource };
 
 export const inputOf = (c: KitCase, now: Moment): EngineInput => ({
-	model: DATASET.model,
+	model: c.model ?? DATASET.model,
 	query: c.query,
 	principal: c.principal,
 	locks: c.locks,
@@ -91,11 +91,14 @@ export async function checkConformance(
 		},
 		source: host.source,
 	};
-	const cases = kitCases();
+	const drills = drillKitCases();
+	const cases = [...kitCases(), ...drills];
 	const records =
 		host.source.records === undefined
 			? []
 			: cases.filter((c) => c.query.source === "job" && c.name.startsWith("jobs by status"));
+	// A drill's Items page through its rows, ties on the order included.
+	const pages = host.source.records === undefined ? [] : drills;
 	const results: (Mismatch | undefined)[] = [];
 	for (const c of cases) {
 		// oxlint-disable-next-line no-await-in-loop -- one case at a time, as a host's store serves them
@@ -104,6 +107,10 @@ export async function checkConformance(
 	for (const c of records) {
 		// oxlint-disable-next-line no-await-in-loop -- one case at a time
 		results.push(await recordsCase(c, run), await pagingCase(c, run));
+	}
+	for (const c of pages) {
+		// oxlint-disable-next-line no-await-in-loop -- one case at a time
+		results.push(await pagingCase(c, run));
 	}
 	const mismatches = results.filter((m) => m !== undefined);
 	return { cases: results.length, passed: results.length - mismatches.length, mismatches };

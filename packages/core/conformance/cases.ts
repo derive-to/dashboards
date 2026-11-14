@@ -1,6 +1,7 @@
 import { BUCKET_CASES } from "./cases-buckets";
 import { CORE_CASES } from "./cases-core";
 import { DERIVED_CASES } from "./cases-derived";
+import { DRILL_CASES } from "./cases-drill";
 import { FILTER_CASES } from "./cases-filters";
 import { NUMBER_CASES } from "./cases-numbers";
 import { SEGMENT_CASES } from "./cases-segments";
@@ -17,4 +18,5 @@ export const CASES = [
 	...DERIVED_CASES,
 	...BUCKET_CASES,
 	...SEGMENT_CASES,
+	...DRILL_CASES,
 ];

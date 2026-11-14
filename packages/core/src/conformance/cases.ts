@@ -1,7 +1,9 @@
+import type { Model } from "../model/types";
 import type { LockEntry } from "../query/compose";
 import type { BoundFilter } from "../query/filter";
 import type { Calendar, WireQuery } from "../query/types";
 import type { Principal } from "../types/viewer";
+import { DRILL_MODEL, DRILL_QUERIES } from "./drill-cases";
 import { QUERIES } from "./queries";
 
 /** One case the kit runs: a query asked by a principal, under locks, in a calendar. */
@@ -11,6 +13,8 @@ export type KitCase = {
 	principal: Principal;
 	locks: readonly LockEntry<BoundFilter>[];
 	calendar: Calendar;
+	/** The model the case reads: the dataset's when absent, the drill's widened one for a drill. */
+	model?: Model;
 };
 
 const viewer = (id: string, org: string, roles: string[]): Principal => ({
@@ -58,12 +62,15 @@ const CALENDARS: Readonly<Record<string, Calendar>> = {
 	", in New York": { timezone: "America/New_York", weekStart: 0, fiscalYearStartMonth: 4 },
 };
 
-/** Every query, by every principal, under each lock that applies, in each calendar. */
-export function kitCases(): KitCase[] {
-	return Object.entries(QUERIES).flatMap(([queryName, query]) =>
+/** Each query, by every principal, under each lock that applies, in each calendar given. */
+function casesOf(
+	queries: Readonly<Record<string, WireQuery>>,
+	calendars: Readonly<Record<string, Calendar>>,
+): KitCase[] {
+	return Object.entries(queries).flatMap(([queryName, query]) =>
 		Object.entries(PRINCIPALS).flatMap(([who, principal]) =>
 			Object.entries(locksFor(query.source)).flatMap(([lockName, locks]) =>
-				Object.entries(CALENDARS).map(([zone, calendar]) => ({
+				Object.entries(calendars).map(([zone, calendar]) => ({
 					name: `${queryName}, asked by ${who}${lockName}${zone}`,
 					query,
 					principal,
@@ -73,4 +80,15 @@ export function kitCases(): KitCase[] {
 			),
 		),
 	);
+}
+
+/** Every query, by every principal, under each lock that applies, in each calendar. */
+export function kitCases(): KitCase[] {
+	return casesOf(QUERIES, CALENDARS);
+}
+
+/** Every read a drill sends, by every principal, under each lock that applies, in UTC. */
+export function drillKitCases(): KitCase[] {
+	const utc = { "": { timezone: "UTC", weekStart: 1, fiscalYearStartMonth: 1 } } as const;
+	return casesOf(DRILL_QUERIES, utc).map((c) => ({ ...c, model: DRILL_MODEL }));
 }
