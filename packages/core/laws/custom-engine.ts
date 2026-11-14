@@ -29,7 +29,7 @@ export async function customAnswer(input: OracleInput, source = customSourceOf(i
 /** A records page through a custom source. */
 export function customRecords(
 	input: OracleInput,
-	page: { limit: number; offset: number },
+	page: { limit: number; after?: string },
 	source = customSourceOf(input),
 ) {
 	return readRecords(input, page, customReader(source, context));

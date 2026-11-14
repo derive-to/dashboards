@@ -1,7 +1,7 @@
 import { EngineError } from "../../error/refusal";
 import type { Cell } from "../../query/types";
 import { formatTextTime, parseTextTime } from "../../time/instant";
-import type { RecordsAsk } from "../reader";
+import type { RecordRows, RecordsAsk } from "../reader";
 import { type Asking, checked, tenantOf } from "./ask";
 import { decodedFrom, plainOf } from "./cells";
 import { fieldOf, sourceOf } from "./fields";
@@ -19,8 +19,11 @@ function cellOf(field: ReadField, cell: HostCell | undefined): Cell {
 	return formatTextTime(instant);
 }
 
-/** A records page from a custom source, `limit` and one more rows; refused when it has none. */
-export async function customRecords(ask: Asking, records: RecordsAsk): Promise<Cell[][]> {
+/**
+ * A records page from a custom source, `limit` and one more rows, each with its place in the
+ * order (the cells after its columns); refused when the source serves no records.
+ */
+export async function customRecords(ask: Asking, records: RecordsAsk): Promise<RecordRows> {
 	const { query, span, page } = records;
 	const read = ask.source.records;
 	if (read === undefined)
@@ -40,15 +43,17 @@ export async function customRecords(ask: Asking, records: RecordsAsk): Promise<C
 		order: records.order.map(([name, dir]) => ({ field: field(`${query.source}.${name}`), dir })),
 		key: records.key,
 		limit: page.limit + 1,
-		offset: page.offset,
+		...(page.after === undefined ? {} : { after: page.after }),
 	};
 	checked(ask);
 	const rows = await read(request, ask.context);
-	if (rows.some((row) => row.length !== columns.length))
+	const width = columns.length + request.order.length + request.key.length;
+	if (rows.some((row) => row.length !== width))
 		throw new TypeError(
-			`The custom source answered a records read of "${request.source.name}" with a row that does not have ${columns.length} cells, one per column asked for.`,
+			`The custom source answered a records read of "${request.source.name}" with a row that does not have ${width} cells: one per column asked for, then one per order field and key column.`,
 		);
-	return decodedFrom(request.source.name, "records read", () =>
-		rows.map((row) => columns.map((c, i) => cellOf(c, row[i]))),
-	);
+	return decodedFrom(request.source.name, "records read", () => ({
+		rows: rows.map((row) => columns.map((c, i) => cellOf(c, row[i]))),
+		at: rows.map((row) => row.slice(columns.length).map((cell) => plainOf(cell))),
+	}));
 }

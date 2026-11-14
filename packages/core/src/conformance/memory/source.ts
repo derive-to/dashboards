@@ -12,7 +12,7 @@ import type {
 } from "../../engine/custom/request";
 import { parseExact } from "../../exact/decimal";
 import { bucketLabel } from "../../time/bucket";
-import { formatTextTime } from "../../time/instant";
+import { formatTextTime, parseTextTime } from "../../time/instant";
 import type { Primitive } from "../../types/primitives";
 import { canonical } from "../../value/canonical";
 import { fold } from "../../value/casefold";
@@ -119,29 +119,44 @@ function answerFrom(tables: Store["tables"], request: GroupedRead): HostCell[][]
 		.map((g) => [...(request.bucket === undefined ? [] : [g.bucket]), ...g.shown, ...g.cells]);
 }
 
-/** Records over every table's rows: ordered, then by key, then paged. */
+/** A records place's value as answered: an instant as ISO text, anything else as it is. */
+const shown = (field: ReadField | undefined, v: Primitive): Primitive =>
+	field?.value.kind === "time" && typeof v === "number" ? formatTextTime(v) : v;
+
+/** A place as given back in `after`, its instants read again as numbers to compare. */
+const placeOf = (request: RecordsRead, after: readonly Primitive[]): Primitive[] =>
+	after.map((v, i) =>
+		request.order[i]?.field.value.kind === "time" && typeof v === "string"
+			? (parseTextTime(v) ?? null)
+			: v,
+	);
+
+/** Records over every table's rows: ordered, then by key, then from the place after `after`. */
 function recordsFrom(tables: Store["tables"], request: RecordsRead): HostCell[][] {
 	const store: Store = { tables, calendar: request.calendar };
 	const value = (row: Row, field: ReadField): Primitive => {
 		if (field.value.kind !== "time") return fieldValue(store, row, field);
 		return instant(store, row, { column: field.value.column, storage: field.value.storage });
 	};
-	const rows = (tables[request.source.table ?? request.source.name] ?? []).filter((row) =>
-		holds(store, row, request.where),
-	);
-	const sorted = rows.toSorted(
-		(a, b) =>
-			request.order.reduce(
-				(c, o) => c || ordered(value(a, o.field), value(b, o.field), o.dir),
-				0,
-			) || request.key.reduce((c, k) => c || ordered(a[k] ?? null, b[k] ?? null, "asc"), 0),
-	);
-	return sorted.slice(request.offset, request.offset + request.limit).map((row) =>
-		request.columns.map((f) => {
-			const v = value(row, f);
-			return f.value.kind === "time" && typeof v === "number" ? formatTextTime(v) : v;
-		}),
-	);
+	const place = (row: Row): Primitive[] => [
+		...request.order.map((o) => value(row, o.field)),
+		...request.key.map((k) => row[k] ?? null),
+	];
+	const dirs = [...request.order.map((o) => o.dir), ...request.key.map(() => "asc" as const)];
+	const compare = (a: readonly Primitive[], b: readonly Primitive[]) =>
+		dirs.reduce((c, dir, i) => c || ordered(a[i] ?? null, b[i] ?? null, dir), 0);
+	const after = request.after === undefined ? undefined : placeOf(request, request.after);
+	const rows = (tables[request.source.table ?? request.source.name] ?? [])
+		.filter((row) => holds(store, row, request.where))
+		.map((row) => ({ row, at: place(row) }))
+		.filter((r) => after === undefined || compare(r.at, after) > 0);
+	const sorted = rows.toSorted((a, b) => compare(a.at, b.at));
+	return sorted
+		.slice(0, request.limit)
+		.map(({ row, at }) => [
+			...request.columns.map((f) => shown(f, value(row, f))),
+			...at.map((v, i) => shown(request.order[i]?.field, v)),
+		]);
 }
 
 /** A custom source over rows in memory, by table name: the reference grouped read. */

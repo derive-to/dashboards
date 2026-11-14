@@ -14,7 +14,7 @@ checked against a strict schema, so an unknown key is a 400. Wire types are in
 | `/dashboards/get` | POST | `view` on the dashboard | `DashboardResponse`: the document at its current version, and `can: { edit, manage }` so a client shows Edit only to those who may (edit needs a store). The caller's own dashboard that was never published comes from their draft, marked `unpublished`; to anyone else it is a 404. `hasDraft` says the caller left a draft open, so a client offers to resume it. |
 | `/dashboards/tile` | POST | `view` on the dashboard | `TileAnswer`: one tile by reference. Body: `{ dashboardId, widgetId, query?, picks?, version?, draft?, merged?, at? }`. With `draft: true` it runs the caller's open draft; `merged: true` runs what publishing that draft would make now; `at: n` runs published version n, for a preview of it. All three need `edit`, and `at` on a version whose lock differs from the current one needs `manage`. |
 | `/dashboards/tiles` | POST | `view` on the dashboard | NDJSON: one `TileLine` per tile as it finishes, then `{ done: true }`. |
-| `/dashboards/records` | POST | `view` on the dashboard | `RecordsResponse`: a page of the rows behind a tile, under the same access and filters. Body: a tile reference with `offset?` and `limit?`. |
+| `/dashboards/records` | POST | `view` on the dashboard | `RecordsResponse`: a page of the rows behind a tile, under the same access and filters. Body: a tile reference with `after?` and `limit?`; `next` in the answer is the `after` of the page after it, an opaque cursor (`CURSOR_INVALID` for any other). |
 | `/dashboards/control-values` | POST | `view` on the dashboard | `ValuesResponse`: a filter control's own list, or its member's values under the dashboard's lock. |
 | `/dashboards/draft/start` | POST | `edit` on the dashboard | `DraftResponse`: the caller's open draft, or a new one from the current version (a built-in's code document when none is published). Body: `{ dashboardId }`. |
 | `/dashboards/new` | POST | `edit` on the tenant | `DraftResponse` of a new, unpublished dashboard. Body: `{ title, requestId?, from? }`; a retried `requestId` returns the same dashboard. `from: { dashboardId, version }` starts it as a copy of that published version, read by the rule for earlier versions (`edit`, and `manage` when its lock differs) and with every query in it one the caller may read. Only its maker sees it until its first publish. |
@@ -29,7 +29,7 @@ checked against a strict schema, so an unknown key is a 400. Wire types are in
 | `/dashboards/restore` | POST | `edit` on the dashboard | `PublishResponse`. Body: `{ dashboardId, version, requestId }`. Publishes an old version as the next one; the versions between stay in the history, and open drafts replay onto it when they publish. |
 | `/query/run` | POST | `view` on every source and member the query reads | `QueryAnswer`: a free query (the widget builder's preview, an agent's question). |
 | `/query/batch` | POST | as `/query/run`, per query | NDJSON: one `QueryLine` per query, then `{ done: true }`. |
-| `/query/records` | POST | as `/query/run` | `RecordsResponse` for a free query. |
+| `/query/records` | POST | as `/query/run` | `RecordsResponse` for a free query. Body: `query`, `after?` and `limit?`, paged as `/dashboards/records`. |
 | `/query/validate` | POST | signed in | `ValidateResponse`: every reference that does not resolve, with its path. Runs nothing. |
 
 ## Draft commands

@@ -111,6 +111,8 @@ export const QUERY_REFUSALS = {
 	TILE_UNKNOWN: "The request names a widget or query the dashboard does not have.",
 	MODEL_FILTER_NOT_BOUND:
 		"A source's where holds a viewer value or a variable (the model check refuses it first).",
+	CURSOR_INVALID:
+		"A records page names a cursor that is not the `next` an earlier page of the same view gave.",
 	RANGE_INVALID: "The date range is not valid.",
 	RECORDS_UNAVAILABLE:
 		"The source reads through a custom data layer that does not serve the rows behind an answer.",

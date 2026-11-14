@@ -141,7 +141,7 @@ export function fakeClient(calls: TilesRequest[]): DashboardsClient {
 					{ member: "task.createdAt", label: "Created at", type: "time" },
 				],
 				rows: [["open", "2026-11-03T10:00:00.000000Z"]],
-				...(request.offset === 0 ? { next: 1 } : {}),
+				...(request.after === undefined ? { next: "page-2" } : {}),
 			}),
 	};
 }

@@ -12,6 +12,9 @@ The first release: open-source embedded dashboards for your product, in one pack
   your own SQL per source, or your own data layer (`customSource`) with a conformance kit.
   `viewer()` is typed from the model (`ViewerFor<typeof model>`): with tenant keys, a viewer
   without a value for each does not compile.
+  The rows behind an answer page by keyset: `/dashboards/records` and `/query/records` take
+  `after` (the `next` cursor of the page before), and a custom layer's `records` read gets
+  `after` and answers each row's place in the order.
 - **React** (`derive-dashboards/react`, `/recharts`): a dashboard with filters, the widget
   builder, editing in a personal draft with undo, review before publish, version history,
   share links, and agents that edit and publish as themselves.

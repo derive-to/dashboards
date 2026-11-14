@@ -32,11 +32,14 @@ function schemaChecked(real: CustomSource, issues: unknown[]): CustomSource {
 	};
 }
 
-/** A source whose records read always starts at the first row, whatever the offset. */
-function withoutOffset(real: CustomSource): CustomSource {
+/** A source whose records read always starts at the first row, whatever place it is given. */
+function fromTheStart(real: CustomSource): CustomSource {
 	const { records } = real;
 	if (records === undefined) throw new Error("The reference source reads records.");
-	return { ...real, records: (request, context) => records({ ...request, offset: 0 }, context) };
+	return {
+		...real,
+		records: ({ after: _after, ...request }, context) => records(request, context),
+	};
 }
 
 describe("the conformance kit", () => {
@@ -70,9 +73,8 @@ describe("the conformance kit", () => {
 		expect(report.passed).toBeLessThan(report.cases);
 	}, 60_000);
 
-	it("reports a source whose records ignore the offset, page by page, and nothing else", async () => {
-		const noOffset = withoutOffset(memorySource(DATASET.tables));
-		const report = await checkConformance({ source: noOffset });
+	it("reports a source whose records ignore the place to start after, page by page, and nothing else", async () => {
+		const report = await checkConformance({ source: fromTheStart(memorySource(DATASET.tables)) });
 		const names = report.mismatches.map((m) => m.name);
 		expect(names.length).toBeGreaterThan(0);
 		expect(names.every((n) => n.startsWith("records pages: "))).toBe(true);

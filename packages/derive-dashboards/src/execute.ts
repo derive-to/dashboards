@@ -197,7 +197,7 @@ function answered(x: Execution): Promise<Answered> {
 /** A page of the rows behind a query, under the same access, filters and range as its answer. */
 export async function executeRecords(
 	x: Execution,
-	page: { limit: number; offset: number },
+	page: { limit: number; after?: string },
 ): Promise<RecordsResponse> {
 	const bound = bind(x);
 	const { value } = await reading(x, page.limit, (reader) =>

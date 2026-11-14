@@ -157,7 +157,7 @@ const recordColumn = z.looseObject({
 const records = z.looseObject({
 	columns: z.array(recordColumn),
 	rows: z.array(z.array(cell)),
-	next: z.number().exactOptional(),
+	next: z.string().exactOptional(),
 }) satisfies z.ZodType<RecordsResponse>;
 
 const apiError = z.looseObject({ code: z.string(), message: z.string() });

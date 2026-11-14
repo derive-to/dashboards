@@ -16,7 +16,7 @@ import { calendar, locks, principal, query } from "./engine-queries";
  */
 
 const NOW = new Date(Date.UTC(2026, 10, 11));
-const ALL = { limit: 10_000, offset: 0 };
+const ALL = { limit: 10_000 };
 
 let db: PGlite;
 beforeAll(async () => {
@@ -72,17 +72,17 @@ async function recordCounts(input: Input): Promise<Map<unknown, number>> {
 /** Every page of `size` rows, read one after another until there is no next page. */
 async function paged(input: Input, size: number) {
 	const rows: unknown[] = [];
-	let offset: number | undefined = 0;
-	while (offset !== undefined) {
+	let after: string | undefined;
+	do {
 		// oxlint-disable-next-line no-await-in-loop -- each page starts where the last one ended
 		const page = await readRecords(
 			input,
-			{ limit: size, offset },
+			{ limit: size, ...(after === undefined ? {} : { after }) },
 			sqlReader(session(db), postgres),
 		);
 		rows.push(...page.rows);
-		offset = page.next;
-	}
+		after = page.next;
+	} while (after !== undefined);
 	return rows;
 }
 

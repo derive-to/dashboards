@@ -64,8 +64,16 @@ export type RecordsAsk = {
 	span: Span | undefined;
 	order: readonly (readonly [string, "asc" | "desc"])[];
 	key: readonly string[];
-	page: { limit: number; offset: number };
+	/**
+	 * At most `limit` rows, and one more to tell whether there are others; with `after`, those
+	 * after this place in the order: the last row's value of each order column, then of each
+	 * key column, as the store gave it (`RecordRows.at`).
+	 */
+	page: { limit: number; after?: readonly Primitive[] };
 };
+
+/** A records page's rows as cells by column, and where each is in the order (`RecordsAsk.page`). */
+export type RecordRows = { rows: RecordPage["rows"]; at: Primitive[][] };
 
 /** One request's reads from one store. */
 export type Store = {
@@ -73,7 +81,7 @@ export type Store = {
 	/** Every source read so far, sorted: what the receipt names. */
 	sources(): SourceName[];
 	/** The rows of a records page, `limit` and one more, as cells by column. */
-	records(ask: RecordsAsk): Promise<RecordPage["rows"]>;
+	records(ask: RecordsAsk): Promise<RecordRows>;
 	/** Every limited dimension's kept values in one read, when the store can rank them so. */
 	keptBySets?(query: WireQuery): Promise<{ kept: Kept; truncated: boolean } | undefined>;
 };

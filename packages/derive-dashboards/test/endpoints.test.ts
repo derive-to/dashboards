@@ -11,6 +11,9 @@ const byStatus = {
 	dimensions: [{ id: "d1", member: "task.status" }],
 };
 
+/** Any records cursor: opaque text. */
+const CURSOR: unknown = expect.any(String);
+
 describe("dashboards by reference", () => {
 	it("lists the dashboards a viewer may view", async () => {
 		expect((await call("/dashboards/list", "member")).body).toEqual({
@@ -41,18 +44,24 @@ describe("dashboards by reference", () => {
 		expect(first.body).toEqual({
 			columns,
 			rows: [["open", "2026-11-03T10:00:00.000000Z"]],
-			next: 1,
+			next: CURSOR,
 		});
 		const second = await call("/dashboards/records", "member", {
 			dashboardId,
 			widgetId: "byStatus",
 			limit: 1,
-			offset: 1,
+			after: String(first.body["next"]),
 		});
 		expect(second.body).toEqual({
 			columns,
 			rows: [["done", "2026-11-02T10:00:00.000000Z"]],
 		});
+		const forged = await call("/dashboards/records", "member", {
+			dashboardId,
+			widgetId: "byStatus",
+			after: "not-a-cursor",
+		});
+		expect(forged).toMatchObject({ status: 400, body: { error: { code: "CURSOR_INVALID" } } });
 	});
 
 	it("lists a control's values from rows the viewer can read", async () => {

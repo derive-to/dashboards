@@ -399,8 +399,12 @@ instant's order); text, epoch and wall-clock storage order by the instant they a
 page is `ORDER BY column DESC NULLS LAST, key ASC` (or `ASC NULLS LAST`), and Postgres serves
 it from an index only when the index matches it exactly, nulls placement included, even for a
 `NOT NULL` column: create `(created_at DESC NULLS LAST, id)` for newest first, and
-`(created_at, id)` for oldest first. Pages are offsets, so a deep page still walks the index
-past the rows before it.
+`(created_at, id)` for oldest first. A page after another starts after its last row, by
+keyset, not offset: the answer's `next` is an opaque cursor holding that row's place (its
+order values and key), and the next page reads `created_at <= last AND (created_at < last OR
+id > last_id)`, an index range that starts at that row, then, once the instants run out, the
+rows whose `created_at` is null. A deep page reads what the first does (on PGlite, the page
+after row 20,000 of 200,000 in 0.4 ms, where an offset took 7.6 ms).
 
 A key that compares without case is folded once per distinct raw value, not once per row:
 when every measure merges over groups (counts, sums, averages, min, max and ratios of them),
@@ -464,6 +468,14 @@ compares periods runs three statements, the rankings and then one per period.
 The comparison period of a grouped query keeps only the groups the period asked has. Where no
 decimal column is checked for NaN (so a narrower read hides nothing), it reads only those
 groups, after the period asked; otherwise it reads every group and the rest are dropped.
+
+Each period is its own statement; a session that may run statements at once
+(`ReadSession.concurrent`) runs the two together. Reading both in one statement, grouped first
+by a period mark, was measured and not taken: one statement where there were two, but grouping
+by the period costs a hash per row, so on PGlite (200,000 rows, an index on the time column)
+it was slower by a tenth to a fifth (a weekly total 36 ms against 33, an overview tile 40
+against 35, a top 5 of a decimal sum 49 against 41), and only as fast without the index (49
+against 50), while concurrent sessions already hide the second round trip.
 
 An answer is one list of rows in one layout, `[bucket?, ...dimensions, ...values]`. A row
 that stands for many values of a dimension says so in that cell with a mark, never a null
