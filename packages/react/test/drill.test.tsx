@@ -104,7 +104,7 @@ describe("<Dashboard> drills as is", () => {
 
 	it("opens a number's period before in that period, and says when some marks do not open", async () => {
 		const drills = show();
-		fireEvent.click(await screen.findByRole("button", { name: /^1,000\. Open/u }));
+		fireEvent.click(await screen.findByRole("button", { name: /^Before: 1,000\. Open/u }));
 		await expect.poll(() => drills.at(-1)?.state.path).toEqual(["before#p0"]);
 		expect(screen.getByText(/Only the first rows of this answer open/u)).toBeTruthy();
 	});

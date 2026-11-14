@@ -1,4 +1,5 @@
 import type { TileRendererProps } from "@derive-to/dashboards-react";
+import { useEffect, useRef } from "react";
 import type { Drawn, Series } from "./series";
 
 /** The line a series draws: its own column, or for a split chart the value it splits. */
@@ -12,6 +13,39 @@ export function openPoint(
 ): void {
 	const row = drawn.rowAt(at.point, at.series.key);
 	if (drill !== undefined && row !== undefined) drill.open(row, entryOf(at.series));
+}
+
+/**
+ * Whether a pointer is down, read when a mark loses focus: a blur from a press waits for the
+ * click to land before the chart redraws, since a redraw between press and release would swallow
+ * the click on the bar pressed. A blur from the keyboard clears at once.
+ */
+function usePressing() {
+	const pressing = useRef(false);
+	useEffect(() => {
+		const down = () => {
+			pressing.current = true;
+		};
+		const up = () => {
+			queueMicrotask(() => {
+				pressing.current = false;
+			});
+		};
+		globalThis.addEventListener("pointerdown", down, true);
+		globalThis.addEventListener("pointerup", up, true);
+		return () => {
+			globalThis.removeEventListener("pointerdown", down, true);
+			globalThis.removeEventListener("pointerup", up, true);
+		};
+	}, []);
+	return (clear: () => void) => {
+		if (!pressing.current) {
+			clear();
+			return;
+		}
+		globalThis.addEventListener("click", clear, { once: true });
+		globalThis.addEventListener("pointercancel", clear, { once: true });
+	};
 }
 
 /** The mark a keyboard is on: its point and series. */
@@ -34,6 +68,7 @@ export function Marks({
 	rows: number;
 	onFocusMark: (focused: Focused) => void;
 }) {
+	const clearAfterClick = usePressing();
 	if (drill === undefined) return null;
 	const marks = drawn.points.flatMap((_p, i) =>
 		drawn.series.flatMap((s) => {
@@ -56,7 +91,9 @@ export function Marks({
 							onFocusMark({ point, key: series });
 						}}
 						onBlur={() => {
-							onFocusMark(null);
+							clearAfterClick(() => {
+								onFocusMark(null);
+							});
 						}}
 					>
 						{props["aria-label"]}

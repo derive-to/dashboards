@@ -47,6 +47,16 @@ function Title({ doc, edit, isNew }: { doc: Doc; edit: DraftEditor; isNew: boole
 function ShareButton({ link }: { link: () => string }) {
 	const { messages } = useDashboards();
 	const [said, setSaid] = useState<string>();
+	// "Link copied" goes after a few seconds; a link to copy by hand stays until the next press.
+	useEffect(() => {
+		if (said !== messages.linkCopied) return;
+		const wait = setTimeout(() => {
+			setSaid(undefined);
+		}, 4000);
+		return () => {
+			clearTimeout(wait);
+		};
+	}, [said, messages.linkCopied]);
 	const share = async () => {
 		const url = link();
 		try {

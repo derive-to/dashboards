@@ -98,6 +98,12 @@ function Search({ d, member, text }: { d: DrillController; member: string; text:
 			onChange={(e) => {
 				setTyped(e.target.value);
 			}}
+			onKeyDown={(e) => {
+				// Escape clears a search first; only an empty search lets Escape close the panel.
+				if (e.key !== "Escape" || typed === "") return;
+				e.stopPropagation();
+				setTyped("");
+			}}
 		/>
 	);
 }

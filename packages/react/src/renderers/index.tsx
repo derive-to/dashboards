@@ -77,9 +77,13 @@ function Before(props: TileRendererProps & { index: number }) {
 	const column = answer.columns[index];
 	if (before === undefined || column === undefined) return null;
 	const marks = props.drill?.props(before, column.id);
+	const text = props.messages.drillBefore(formatCell(before[index] ?? null, column, props));
+	// Its name says it is the period before ("Before: 170. Open what is behind it."), not a bare 170.
+	const named =
+		marks === undefined ? marks : { ...marks, "aria-label": props.messages.drillMark(text) };
 	return (
-		<span className="dd-number-before" {...marks}>
-			{props.messages.drillBefore(formatCell(before[index] ?? null, column, props))}
+		<span className="dd-number-before" {...named}>
+			{text}
 		</span>
 	);
 }
@@ -126,7 +130,7 @@ function Row({ cells, columns, format, drill }: RowProps) {
 				return (
 					<td key={column?.id ?? at} data-numeric={numeric} {...cellMarks(column)}>
 						{cell === null && column !== undefined && !numeric
-							? format.messages.empty
+							? format.messages.drillNone(column.label)
 							: formatCell(cell, column, format)}
 					</td>
 				);
