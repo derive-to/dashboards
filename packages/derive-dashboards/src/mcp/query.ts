@@ -1,19 +1,24 @@
 // dashboards_query: the read-only tool. Five ops cover what an agent asks of dashboards: what
 // can be asked, a question, the rows behind it, which dashboards there are, and one read out.
-import type { DashOptions, TileLine, Viewer } from "@derive-to/dashboards-core";
-import { picksSchema, wireQuerySchema } from "@derive-to/dashboards-core/schema";
+import type { DashOptions, ItemLinks, TileLine, Viewer } from "@derive-to/dashboards-core";
+import { drillStateSchema, picksSchema, wireQuerySchema } from "@derive-to/dashboards-core/schema";
 import { z } from "zod";
 import { HttpError } from "../http";
 import type { DashServer } from "../index";
+import { drillRows } from "./drill";
 import { answerText, ok, type ToolResult, table } from "./format";
 import { dashboardOf, resolveQuery, sourceOf } from "./resolve";
 
 /** What the tools need of `deriveDashboards(...)`: its calls, by name and by path. */
-export type Callable = Pick<DashServer<DashOptions>, "api" | "call" | "routes">;
+export type Callable = Pick<DashServer<DashOptions>, "api" | "call" | "routes"> & {
+	options?: { model: unknown; itemLinks?: ItemLinks | undefined };
+};
 
 export type QueryContext = {
 	dashboards: Callable;
 	viewer: Viewer;
+	/** Where each source's items open in the host's app, for a drill's rows. */
+	itemLinks?: ItemLinks | undefined;
 	/** The link to a dashboard in the host's app, added to what `open` answers. */
 	linkFor?: ((dashboardId: string) => string) | undefined;
 };
@@ -26,7 +31,7 @@ export const queryInput = z.strictObject({
 	op: z
 		.enum(["describe", "ask", "rows", "list", "open"])
 		.describe(
-			"describe: what can be asked (sources, measures, fields). ask: answer a question. rows: the records behind a question. list: the dashboards. open: one dashboard, every tile answered.",
+			"describe: what can be asked (sources, measures, fields). ask: answer a question. rows: the records behind a question, or behind a mark (drill). list: the dashboards. open: one dashboard, every tile answered.",
 		),
 	query: question
 		.optional()
@@ -38,6 +43,15 @@ export const queryInput = z.strictObject({
 	filters: picksSchema
 		.optional()
 		.describe("For open: values for the dashboard's filters, by control id."),
+	drill: drillStateSchema
+		.optional()
+		.describe(
+			"For rows: the rows behind one mark. Take origin, execution and a selection from an answer's drill (ask or open), as { origin, execution, path: [selection], view: { by: 'items' } }.",
+		),
+	after: z
+		.string()
+		.optional()
+		.describe("For rows of a drill: the next page, from the answer before."),
 	limit: z
 		.number()
 		.int()
@@ -85,6 +99,7 @@ async function ask(c: QueryContext, input: QueryInput): Promise<ToolResult> {
 }
 
 async function rows(c: QueryContext, input: QueryInput): Promise<ToolResult> {
+	if (input.drill !== undefined) return drillRows(c, input.drill, input);
 	const query = await resolved(c, input);
 	const body = { query, limit: input.limit ?? 50 };
 	const page = await c.dashboards.api.queryRecords({ body, viewer: c.viewer });

@@ -3,7 +3,7 @@
 // can run it without asking; dashboards_api reaches every endpoint, edits included, which go to
 // the agent's own draft until it publishes. Both run as the viewer the host names, so an agent
 // can do what its person can and nothing more.
-import type { Viewer, ViewerFor } from "@derive-to/dashboards-core";
+import type { ItemLinks, Viewer, ViewerFor } from "@derive-to/dashboards-core";
 import { z } from "zod";
 import { HttpError } from "../http";
 import { type ApiServer, apiDescription, apiInput, runApi } from "./api";
@@ -41,6 +41,8 @@ export type DashboardToolsOptions = {
 	api?: boolean;
 	/** The link to a dashboard in your app, given with every dashboard the agent opens. */
 	linkFor?: (dashboardId: string) => string;
+	/** Where each source's items open in your app; by default the server's own `itemLinks`. */
+	itemLinks?: ItemLinks;
 	/** Where an unexpected error goes (its message never reaches the model); the console without one. */
 	onError?: (error: unknown) => void;
 };
@@ -93,7 +95,16 @@ export function dashboardTools(
 		annotations: { readOnlyHint: true, openWorldHint: false },
 		run: guarded(
 			queryInput,
-			(input, viewer) => runQuery({ dashboards, viewer, linkFor: options.linkFor }, input),
+			(input, viewer) =>
+				runQuery(
+					{
+						dashboards,
+						viewer,
+						linkFor: options.linkFor,
+						itemLinks: options.itemLinks ?? dashboards.options?.itemLinks,
+					},
+					input,
+				),
 			options.onError,
 		),
 	};

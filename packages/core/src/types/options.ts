@@ -2,6 +2,7 @@ import type { Doc } from "../document/types";
 import type { CustomSource } from "../engine/custom/request";
 import type { Model } from "../model/types";
 import type { CompositionPolicy } from "../query/compose";
+import type { ItemLinks } from "../query/drill/links";
 import type { DashPlugin } from "./plugin";
 import type { Awaitable, ConnectionId, IanaZone, WeekStart } from "./primitives";
 import type { QueryConnection } from "./source";
@@ -82,4 +83,9 @@ export type DashOptions = {
 	now?: () => Date;
 	compose?: CompositionPolicy;
 	trustedOrigins?: readonly string[];
+	/**
+	 * Where each source's items open in your app, `{ deal: "/deals/{id}" }`: the links an agent's
+	 * drill answers carry (`dashboards_query` rows). The React UI takes the same map as a prop.
+	 */
+	itemLinks?: ItemLinks;
 };

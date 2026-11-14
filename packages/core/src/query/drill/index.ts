@@ -1,6 +1,7 @@
 // Drill-in: the rows behind a mark, as more `where` on the tile's own query.
 export { composeDrill, type DrillInput, equalsLeaf } from "./compose";
 export { drillMembers, offeredMembers, type Readable, trendDimension } from "./fields";
+export { type ItemLinks, itemLink } from "./links";
 export { type Drawn, rowSelection } from "./selection";
 export { keptPath, stepMembers } from "./steps";
 export { type DrillClock, trendQuery } from "./time";
