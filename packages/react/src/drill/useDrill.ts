@@ -30,6 +30,7 @@ const needsSummary = (view: DrillView) =>
  */
 function useAsk(client: DashboardsClient, scope: string, known: Map<string, DrillSummary>) {
 	const running = useRef<AbortController | undefined>(undefined);
+	const paging = useRef<AbortController | undefined>(undefined);
 	const mounted = useRef(false);
 	useEffect(() => {
 		mounted.current = true;
@@ -38,16 +39,25 @@ function useAsk(client: DashboardsClient, scope: string, known: Map<string, Dril
 			// Only a real unmount aborts: React may unmount and mount again at once (Strict Mode, a
 			// moved subtree), and aborting then would show the read as failed.
 			queueMicrotask(() => {
-				if (!mounted.current) running.current?.abort();
+				if (mounted.current) return;
+				running.current?.abort();
+				paging.current?.abort();
 			});
 		};
 	}, []);
-	return async (state: DrillState, page?: { after: string }): Promise<DrillAnswer> => {
+	// A new step or view stops both the read it replaces and any page still loading for it; a
+	// page stops the page before it.
+	const begin = (page: unknown) => {
 		const stop = new AbortController();
+		paging.current?.abort();
 		if (page === undefined) {
 			running.current?.abort();
 			running.current = stop;
-		}
+		} else paging.current = stop;
+		return stop;
+	};
+	return async (state: DrillState, page?: { after: string }): Promise<DrillAnswer> => {
+		const stop = begin(page);
 		const have = known.get(`${scope}|${pathKey(state)}`);
 		const skip = have !== undefined && (page !== undefined || !needsSummary(state.view));
 		const answer = await client.drill(
@@ -73,7 +83,10 @@ function useMorePages(
 ) {
 	const [pages, setPages] = useState<Pages>({ key: "", views: [] });
 	const [loading, setLoading] = useState(false);
-	const mine = pages.key === key ? pages : { key, views: [] };
+	// Later pages belong to the first page they continued: a refresh reads a new first page (its
+	// cursor is sealed anew), so the pages read after the old one are dropped, not shown with it.
+	const chain = `${key}|${first?.next ?? ""}`;
+	const mine = pages.key === chain ? pages : { key: chain, views: [] };
 	const last = mine.views.at(-1) ?? first;
 	const more = async () => {
 		if (state === undefined || last?.next === undefined || loading) return;
@@ -84,7 +97,7 @@ function useMorePages(
 			const view = answer.view;
 			if (view.by === "items")
 				setPages((p) =>
-					p.key !== key && p.key !== "" ? p : { key, views: [...mine.views, view] },
+					p.key !== chain && p.key !== "" ? p : { key: chain, views: [...mine.views, view] },
 				);
 		} catch (error) {
 			setPages({ ...mine, failed: error instanceof Error ? error : new Error(String(error)) });
