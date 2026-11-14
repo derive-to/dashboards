@@ -59,14 +59,10 @@ function sharedUnit(node: FormulaNode, units: ReadonlyMap<string, string>): stri
 }
 
 /**
- * The columns of a query's rows, in row order: the time bucket, the dimensions, the measures
- * and the calcs. Labels come from the model; a member reached through a join is named by the
- * join ("Assignee"), since the joined source's own label ("Name") would be ambiguous.
+ * The dimension columns: a member reached through a join is named by the join ("Assignee");
+ * two columns through one join would both read "Artifact", so each is named by its field too.
  */
-export function resultColumns(model: Model, query: WireQuery): ResultColumn[] {
-	const grain = query.time?.grain;
-	const bucket: ResultColumn[] =
-		grain === undefined ? [] : [{ id: "t", label: words(grain), type: "time", grain }];
+function dimensionColumns(model: Model, query: WireQuery): ResultColumn[] {
 	const resolvedDims = (query.dimensions ?? []).map((d) => ({
 		d,
 		resolved: resolveDimension(model, query.source, d.member),
@@ -75,10 +71,9 @@ export function resultColumns(model: Model, query: WireQuery): ResultColumn[] {
 	for (const { resolved } of resolvedDims)
 		if (resolved?.join !== undefined)
 			perJoin.set(resolved.join, (perJoin.get(resolved.join) ?? 0) + 1);
-	const dimensions = resolvedDims.map(({ d, resolved }): ResultColumn => {
+	return resolvedDims.map(({ d, resolved }): ResultColumn => {
 		const own = memberLabel(d.member, resolved?.dimension.label);
 		const join = resolved?.join;
-		// Two columns through one join would both read "Artifact": name each by its field too.
 		const label =
 			join === undefined
 				? own
@@ -87,6 +82,18 @@ export function resultColumns(model: Model, query: WireQuery): ResultColumn[] {
 					: words(join);
 		return { id: d.id, label, type: dimensionType(resolved?.dimension) };
 	});
+}
+
+/**
+ * The columns of a query's rows, in row order: the time bucket, the dimensions, the measures
+ * and the calcs. Labels come from the model; a member reached through a join is named by the
+ * join ("Assignee"), since the joined source's own label ("Name") would be ambiguous.
+ */
+export function resultColumns(model: Model, query: WireQuery): ResultColumn[] {
+	const grain = query.time?.grain;
+	const bucket: ResultColumn[] =
+		grain === undefined ? [] : [{ id: "t", label: words(grain), type: "time", grain }];
+	const dimensions = dimensionColumns(model, query);
 	const measures = query.measures.map((m): ResultColumn => {
 		const def = resolveMeasure(model, query.source, m.measure);
 		const unit =
