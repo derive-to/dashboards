@@ -9,7 +9,10 @@ const PAGE = 50;
 
 type Props = { widgetId: string; widget: Widget; onClose: () => void };
 
-/** Pages of the rows behind a tile, fetched as the viewer asks for more. */
+/**
+ * Pages of the rows behind a tile, fetched as the viewer asks for more: each after the last row
+ * of the page before (its `next` cursor), so a deep page costs what the first does.
+ */
 function usePages(widgetId: string) {
 	const { client } = useDashboards();
 	const { dashboardId, picks, draft } = useDashboardScope();
@@ -17,13 +20,13 @@ function usePages(widgetId: string) {
 		(index, previous: RecordsResponse | null) =>
 			index > 0 && previous?.next === undefined
 				? null
-				: ["dd-records", dashboardId, widgetId, picks, index * PAGE, draft],
-		([, , , , offset]: readonly [string, string, string, unknown, number, unknown]) =>
+				: ["dd-records", dashboardId, widgetId, picks, previous?.next ?? null, draft],
+		([, , , , after]: readonly [string, string, string, unknown, string | null, unknown]) =>
 			client.records({
 				dashboardId,
 				widgetId,
 				picks,
-				offset,
+				...(after === null ? {} : { after }),
 				limit: PAGE,
 				...(draft === undefined ? {} : { draft }),
 			}),

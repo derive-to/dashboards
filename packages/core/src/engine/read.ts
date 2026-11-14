@@ -57,6 +57,19 @@ export async function readLevel(pass: SqlPass, level: Level): Promise<LevelRead>
 		const series = seriesRows(shape, rows);
 		return { rows: series.map((r) => r.row), groups: seriesGroups(layout, series) };
 	}
+	return decodeLevel(layout, level, rows, nan);
+}
+
+/**
+ * A plain level's rows, each ending [totals][NaN count] (`nan` columns: 0 or 1), decoded; with
+ * `totals`, the measures over every group, from the first row.
+ */
+export function decodeLevel(
+	layout: Layout,
+	level: Level,
+	rows: readonly (readonly unknown[])[],
+	nan: number,
+): LevelRead {
 	const width = layout.measures.reduce((sum, m) => sum + m.width, 0);
 	// Each row ends [totals][NaN count]: the measures' columns over every group, then the count.
 	const extra = (level.totals === true ? width : 0) + nan;

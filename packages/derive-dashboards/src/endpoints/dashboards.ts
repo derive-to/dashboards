@@ -72,7 +72,8 @@ function runEndpoints(rt: Runtime) {
 			parse: (input) => parseWith(bodies.records, input),
 			handler: async ({ body, principal, request }) => {
 				const x = tileExecution(await tileContext(rt, { ...body, principal, request }), body);
-				return executeRecords(x, { limit: body.limit ?? RECORDS_LIMIT, offset: body.offset ?? 0 });
+				const after = body.after === undefined ? {} : { after: body.after };
+				return executeRecords(x, { limit: body.limit ?? RECORDS_LIMIT, ...after });
 			},
 		}),
 		controlValues: createDashEndpoint("/dashboards/control-values", {

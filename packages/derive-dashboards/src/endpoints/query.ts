@@ -72,7 +72,8 @@ export function queryEndpoints(rt: Runtime) {
 					dimensions: columns,
 				});
 				const x = await freeExecution(rt, principal, request, body.query);
-				return executeRecords(x, { limit: body.limit ?? RECORDS_LIMIT, offset: body.offset ?? 0 });
+				const after = body.after === undefined ? {} : { after: body.after };
+				return executeRecords(x, { limit: body.limit ?? RECORDS_LIMIT, ...after });
 			},
 		}),
 		queryValidate: createDashEndpoint("/query/validate", {

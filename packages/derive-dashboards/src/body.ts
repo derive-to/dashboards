@@ -17,9 +17,9 @@ const picks = picksSchema;
 /** One edit command, typed as the contract's `Command`, which the schema satisfies. */
 const commands: z.ZodType<Command> = commandSchema;
 
-/** A page of rows: where to start and how many. */
+/** A page of rows: after which row it starts (the `next` of the page before) and how many. */
 const page = {
-	offset: z.int().min(0).max(1_000_000).exactOptional(),
+	after: z.string().min(1).max(4000).exactOptional(),
 	limit: z.int().min(1).max(1000).exactOptional(),
 };
 

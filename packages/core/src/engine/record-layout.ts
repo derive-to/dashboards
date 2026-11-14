@@ -4,8 +4,11 @@ import type { Cell } from "../query/types";
 import { formatTextTime } from "../time/instant";
 import { sourceDef } from "./access";
 
-/** One page of a source's rows: the member ids of the columns, the rows, and the next offset. */
-export type RecordPage = { columns: readonly string[]; rows: Cell[][]; next?: number };
+/**
+ * One page of a source's rows: the member ids of the columns, the rows, and when more follow,
+ * the cursor of the page after it (`encodeCursor`).
+ */
+export type RecordPage = { columns: readonly string[]; rows: Cell[][]; next?: string };
 
 export type Column = { id: string; dim: DimensionDef };
 

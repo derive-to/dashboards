@@ -70,8 +70,14 @@ One row per group that has at least one row: `[bucket?, ...dimensions, ...measur
   matched.
 
 `records` gets a `RecordsRead`: the same `where`, the record columns, the order (then the
-source's key, ascending), `limit` and `offset`. Return the rows as cells, a time column as
-text time. Without `records`, the rows behind a tile answer `RECORDS_UNAVAILABLE`.
+source's key, ascending; nulls last throughout), `limit`, and for every page but the first,
+`after`: the place of the last row of the page before. Return at most `limit` rows, only those
+past `after` in that order. Each row is its cells of `columns`, then its place: its value of
+each `order` field, then of each `key` column as stored. A time column or field is text time
+(its instant). The library gives the last row's place back as `after` for the next page, so a
+deep page costs what the first does: answer it with a keyset test, such as
+`(created_at, id) < ($1, $2)` against an index on the order and key, not by skipping rows.
+Without `records`, the rows behind a tile answer `RECORDS_UNAVAILABLE`.
 
 ## What the library does from grouped reads
 

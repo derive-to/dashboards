@@ -4,6 +4,7 @@ import type { Dialect } from "./dialect";
 import { postgres } from "./postgres";
 import { keptBySets } from "./rank-sets";
 import type { Reader } from "./reader";
+import { pairReads } from "./sql-paired";
 import { sqlBase } from "./sql-pass";
 import { sqlRecords } from "./sql-records";
 import { readsOf, type SplitState, splitState } from "./sql-split";
@@ -37,6 +38,8 @@ function readerOn(session: ReadSession, dialect: Dialect, split?: SplitState): R
 			const base = sqlBase(input, plan, session, dialect);
 			return {
 				reads: (query, span) => readsOf(base, query, span, split),
+				// A split reads both periods of each level its own way (`sql-split.ts`).
+				...(split === undefined ? { pair: (a, b) => pairReads(base, a, b) } : {}),
 				sources: () => [...base.b.relations.keys()].toSorted(),
 				records: (ask) => sqlRecords(base, ask),
 				// The ranks read the query's own range: `rankQuery` keeps it.

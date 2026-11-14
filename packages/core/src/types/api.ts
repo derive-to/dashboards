@@ -62,8 +62,11 @@ export type PublishResponse = Published;
 /** A page of a member's or control's values, in code-point order. */
 export type ValuesResponse = { values: Primitive[]; more: boolean };
 
-/** A page of the rows behind a tile or a query: its columns, the rows, the next offset. */
-export type RecordsResponse = { columns: RecordColumn[]; rows: Cell[][]; next?: number };
+/**
+ * A page of the rows behind a tile or a query: its columns and rows, and when more follow,
+ * `next`, an opaque cursor that asks for the page after it (`after`).
+ */
+export type RecordsResponse = { columns: RecordColumn[]; rows: Cell[][]; next?: string };
 
 /** A free query's answer. */
 export type QueryAnswer = Result & { unreadable?: true };
@@ -149,7 +152,8 @@ export type CoreContract = {
 			dashboardId: string;
 			widgetId: string;
 			picks?: Picks;
-			offset?: number;
+			/** The `next` of the page before: this page starts after its last row. */
+			after?: string;
 			limit?: number;
 			draft?: true;
 			merged?: true;
@@ -211,4 +215,4 @@ export type CoreContract = {
  * than reading a shape it does not know. A test recomputes it from the answer schemas, so a
  * change to an answer fails until this is updated.
  */
-export const CONTRACT_VERSION = "a996b444c1ceada7";
+export const CONTRACT_VERSION = "591ad19bc9615e38";

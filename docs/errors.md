@@ -89,6 +89,7 @@ A query the engines refuse. The oracle refuses the same ones with `OracleError`.
 | Code | Cause |
 | --- | --- |
 | `CALENDAR_INVALID` | The week does not start on day 0, 1 or 6, or the fiscal year on month 1 to 12. |
+| `CURSOR_INVALID` | A records page names a cursor that is not the `next` an earlier page of the same view gave. |
 | `FILTER_UNBOUND` | A filter still holds a viewer value or a variable. |
 | `GRAIN_INVALID` | An hour grain was asked of a date column. |
 | `JOIN_UNKNOWN` | A filter names a join that does not exist. |

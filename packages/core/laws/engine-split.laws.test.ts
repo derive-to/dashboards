@@ -50,10 +50,24 @@ async function engine(input: OracleInput & { maxRows?: number }, reader: Reader)
 	}
 }
 
-/** The SQL reader without the split: every query's levels read apart. */
+/** The SQL reader without the split or paired periods: every query's levels read apart. */
 const apart = (db: PGlite, s = session(db)): Reader => {
 	const reader = sqlReader(s);
-	return { open: (input, plan) => reader.open(input, plan) };
+	return {
+		open: (input, plan) => {
+			const store = reader.open(input, plan);
+			return {
+				reads: (q, at) => store.reads(q, at),
+				sources: () => store.sources(),
+				records: (ask) => store.records(ask),
+				keptBySets: (q) => {
+					const kept = store.keptBySets?.(q);
+					if (kept === undefined) throw new Error("The SQL store ranks by grouping sets.");
+					return kept;
+				},
+			};
+		},
+	};
 };
 
 describe("a split read of the kept rows and Other's", () => {

@@ -160,7 +160,7 @@ export const recordsReadSchema: z.ZodType<RecordsRead> = z.strictObject({
 	order: list(z.strictObject({ field, dir })),
 	key: list(text),
 	limit: z.number().int(),
-	offset: z.number().int(),
+	after: list(primitive).exactOptional(),
 });
 
 /**

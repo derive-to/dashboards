@@ -50,6 +50,9 @@ function customDash(
 	return { dash, asked };
 }
 
+/** Any records cursor: opaque text. */
+const CURSOR: unknown = expect.any(String);
+
 describe("a custom source", () => {
 	it("answers as the database does, viewer by viewer, tenant and policy applied", async () => {
 		const { dash } = customDash();
@@ -110,7 +113,10 @@ describe("a custom source", () => {
 		const body = { dashboardId: "default:tasks", widgetId: "byStatus", limit: 1 };
 		const { dash } = customDash();
 		const page = await call("/dashboards/records", "member", body, { handler: dash.handler });
-		expect(page.body).toMatchObject({ rows: [["open", "2026-11-03T10:00:00.000000Z"]], next: 1 });
+		expect(page.body).toMatchObject({
+			rows: [["open", "2026-11-03T10:00:00.000000Z"]],
+			next: CURSOR,
+		});
 		const none = customDash(undefined, { records: false });
 		const refused = await call("/dashboards/records", "member", body, {
 			handler: none.dash.handler,

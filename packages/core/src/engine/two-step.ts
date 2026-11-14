@@ -10,7 +10,13 @@ import type { KeyCol, Level, Prepared } from "./statement";
  * value of a key that compares without case once per raw value, not once per row, and merges
  * the parts by the folded keys, so no statement reads the fact twice.
  */
-export type Staged = { bucket?: Fragment; keys: readonly Fragment[]; parts: readonly Fragment[] };
+export type Staged = {
+	bucket?: Fragment;
+	keys: readonly Fragment[];
+	parts: readonly Fragment[];
+	/** The row's period, grouped by in every level (`Prepared.period`). */
+	period?: Fragment;
+};
 
 /** What a query's levels aggregate, before it is decided in how many steps. */
 export type Parts = {
@@ -19,7 +25,7 @@ export type Parts = {
 	bucket: Fragment | undefined;
 };
 
-type Rows = Pick<Prepared, "scope" | "from" | "where" | "bucketJoin">;
+type Rows = Pick<Prepared, "scope" | "from" | "where" | "bucketJoin" | "period">;
 
 export const isCi = (m: MemberSql) => m.type === "string" && m.collation === "ci";
 
@@ -54,8 +60,10 @@ function mergedMeasures(measures: readonly MeasureCols[]): MeasureCols[] {
 export function twoStep(b: Build, rows: Rows, dims: readonly MemberSql[], parts: Parts): Prepared {
 	const aggs = parts.measures.flatMap((m) => (m.parts?.aggs ?? []).map((a) => a.agg));
 	const { nan, bucket } = parts;
+	const period = rows.period;
 	return {
 		...rows,
+		...(period === undefined ? {} : { period: step("m") }),
 		keyed: rows.from,
 		keys: dims.map((m, i) => secondKey(b, m, i)),
 		bucket: bucket === undefined ? undefined : step("b"),
@@ -63,6 +71,7 @@ export function twoStep(b: Build, rows: Rows, dims: readonly MemberSql[], parts:
 		count: sql`sum(${step("n")})`,
 		nan: nan === undefined ? undefined : { ...nan, agg: mergeOf(nan, step(`p${aggs.length}`)) },
 		staged: {
+			...(period === undefined ? {} : { period }),
 			...(bucket === undefined ? {} : { bucket }),
 			keys: dims.map((m) => (m.type === "string" ? b.dialect.binary(m.sql) : m.sql)),
 			parts: nan === undefined ? aggs : [...aggs, nan.agg],
@@ -118,6 +127,7 @@ export function firstStep(p: Prepared, staged: Staged, level: Level): Fragment {
 	const keys = level.keys || level.restrict !== undefined;
 	const bucket = level.bucket ? staged.bucket : undefined;
 	const named: [Fragment, string][] = [
+		...(staged.period === undefined ? [] : [[staged.period, "m"] as [Fragment, string]]),
 		...(bucket === undefined ? [] : [[bucket, "b"] as [Fragment, string]]),
 		...(keys ? staged.keys.map((k, i): [Fragment, string] => [k, `k${i}`]) : []),
 	];

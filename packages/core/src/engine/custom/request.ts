@@ -158,8 +158,13 @@ export type GroupedRead = {
 
 /**
  * The rows behind a tile: `columns` of the rows of `source` passing `where`, in `order`
- * (nulls last), then by `key` ascending, skipping `offset` rows and returning at most `limit`.
- * A time column is ordered by its instant and returned as one (ISO text), or null.
+ * (nulls last), then by `key` ascending (nulls last), at most `limit` of them. With `after`,
+ * only the rows past that place in the same order: the first page has none, and each page
+ * after it gives back the place of the last row of the page before.
+ *
+ * Each row is its cells of `columns`, then its place: its value of each `order` field, then of
+ * each `key` column as stored. A time column or field is ordered by its instant and returned as
+ * one (ISO text), or null; anything else as its value.
  */
 export type RecordsRead = {
 	source: ReadSource;
@@ -174,7 +179,11 @@ export type RecordsRead = {
 	order: readonly { field: ReadField; dir: "asc" | "desc" }[];
 	key: readonly Column[];
 	limit: number;
-	offset: number;
+	/**
+	 * The place to start after: a row's value of each `order` field, then of each `key` column,
+	 * as the host answered it for the last row of the page before.
+	 */
+	after?: readonly Primitive[];
 };
 
 /** What every call is told besides the request: abort it, and when it must be done by. */

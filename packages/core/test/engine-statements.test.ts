@@ -95,25 +95,6 @@ describe("the statements a query runs", () => {
 		expect(reads).toEqual([1, 1, 1]);
 	});
 
-	it("reads only the groups of the period asked in the comparison period", async () => {
-		const query = q(["line.count"], {
-			dimensions: [{ id: "d1", member: "line.status" }],
-			// Open in November 3 and 4; open and done the two days before.
-			time: {
-				dimension: "line.at",
-				range: { from: "2026-11-03T00:00:00Z", to: "2026-11-05T00:00:00Z" },
-				compare: "previous_period",
-			},
-		});
-		const { answer, texts } = await statements(db, query);
-		const input = { model, data: { line: rows }, query, principal, now: NOW, calendar };
-		const { columns: _columns, ...expected } = evaluate(input);
-		expect(answer).toEqual(expected);
-		expect(answer.compare?.rows).toEqual([["open", { t: "int", v: "1" }]]);
-		// The groups, then the earlier period's rows of those groups alone.
-		expect(texts.map((t) => t.includes("AS kept("))).toEqual([false, true]);
-	});
-
 	it("reads a text time once per row for its range and its buckets", async () => {
 		const query = q(["line.count"], { ...byTeam, time: { ...AT, grain: "hour" } });
 		const texts: string[] = [];

@@ -14,7 +14,7 @@ import { calendar, locks, principal, query } from "./engine-queries";
  * oracle's count for every group, and paging never repeats or skips a row.
  */
 const NOW = new Date(Date.UTC(2026, 10, 11));
-const ALL = { limit: 10_000, offset: 0 };
+const ALL = { limit: 10_000 };
 
 /** The same rows as a generated query, counted by status: its filters and range, no grain. */
 const counted = query.map(
@@ -54,13 +54,16 @@ async function recordCounts(input: OracleInput): Promise<Map<unknown, number>> {
 
 async function paged(input: OracleInput, size: number) {
 	const rows: unknown[] = [];
-	let offset: number | undefined = 0;
-	while (offset !== undefined) {
+	let after: string | undefined;
+	do {
 		// oxlint-disable-next-line no-await-in-loop -- each page starts where the last one ended
-		const page = await customRecords(input, { limit: size, offset });
+		const page = await customRecords(input, {
+			limit: size,
+			...(after === undefined ? {} : { after }),
+		});
 		rows.push(...page.rows);
-		offset = page.next;
-	}
+		after = page.next;
+	} while (after !== undefined);
 	return rows;
 }
 
