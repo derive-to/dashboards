@@ -105,6 +105,11 @@ function checkItemLinks(options: DashOptions): void {
 		const def = options.model.sources[source];
 		if (def === undefined)
 			throw new Error(`itemLinks names "${source}", which is not a source of the model.`);
+		// A relative template ("tasks/{id}") resolves against whatever page shows the drill.
+		if (!/^(?:\/|[a-z][a-z\d+.-]*:)/iu.test(template))
+			throw new Error(
+				`itemLinks.${source} is "${template}": a link starts with "/" or a scheme ("https://").`,
+			);
 		// Every {…} of the template, not only the ones a link fills: {nope} would stay as text.
 		for (const [, part = ""] of template.matchAll(/\{([^}]*)\}/gu))
 			checkLinkPart(source, part, def.key);

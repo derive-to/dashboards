@@ -70,7 +70,20 @@ export function drillMembers(model: Model, source: string, readable: Readable): 
 	});
 	const all = fit.map((f) => f.id);
 	const first = (def.drill?.prefer ?? []).flatMap((entry) => preferred(source, entry, all));
-	return [...new Set([...first, ...fit.filter((f) => f.small).map((f) => f.id)])];
+	const chosen = [...new Set([...first, ...fit.filter((f) => f.small).map((f) => f.id)])];
+	// No hint and no small field: the source's own fields it may group by, but its key and join
+	// keys (an id per row breaks nothing down). It works with no setup; drill.prefer narrows it.
+	return chosen.length > 0 ? chosen : all.filter((id) => plainField(def, source, id));
+}
+
+/** A source's own field that is not its key or a join's key column: one value per row, or an id. */
+function plainField(def: SourceDef, source: string, id: string): boolean {
+	const ref = parseMemberId(id);
+	if (ref?.source !== source || ref.join !== undefined) return false;
+	const d = def.dimensions[ref.name];
+	const column = d !== undefined && "column" in d ? d.column : undefined;
+	const joins = Object.values(def.joins ?? {}).flatMap((j) => j.on.map(([own]) => own));
+	return column === undefined || !(def.key.includes(column) || joins.includes(column));
 }
 
 /** The fields a measure's own `where` fixes to one value: every row it counts has the same one. */

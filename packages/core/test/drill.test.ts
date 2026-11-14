@@ -65,7 +65,7 @@ describe("which fields a drill offers", () => {
 
 	it("marks a ratio's numerator rows even when the numerator has no condition of its own", () => {
 		// task.rate is count / count: every row is the numerator's, so every row is flagged.
-		const flag = drillModel(model).sources.task?.dimensions["dd_flag_rate"];
+		const flag = drillModel(model).sources.task?.dimensions.dd_flag_rate;
 		expect(flag).toMatchObject({ kind: "expr", type: "boolean", hidden: true });
 	});
 

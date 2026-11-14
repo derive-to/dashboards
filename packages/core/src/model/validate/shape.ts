@@ -101,6 +101,29 @@ export function shapeIssues(model: Model): Issue[] {
 			...Object.entries(dimensions).flatMap(([d, def]) =>
 				dimensionShape(def, [...path, "dimensions", d]),
 			),
+			...hintShape(source, path),
 		];
 	});
+}
+
+/** A source's `records` (its lists) and `noun` (its two words), shaped so later checks can read them. */
+function hintShape(source: Loose, path: Path): Issue[] {
+	const records = source["records"];
+	const noun = source["noun"];
+	const list = (key: string) =>
+		isObject(records) && records[key] !== undefined && !Array.isArray(records[key])
+			? [shape([...path, "records", key], `records.${key} is a list.`)]
+			: [];
+	const words =
+		isObject(noun) && typeof noun["one"] === "string" && typeof noun["other"] === "string";
+	return [
+		...(records === undefined || isObject(records)
+			? []
+			: [shape([...path, "records"], "records is an object: { title, columns, order, key }.")]),
+		...list("columns"),
+		...list("order"),
+		...(noun === undefined || words
+			? []
+			: [shape([...path, "noun"], 'noun is { one: "order", other: "orders" }.')]),
+	];
 }

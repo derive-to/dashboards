@@ -30,6 +30,9 @@ describe("starting the server", () => {
 		expect(() =>
 			deriveDashboards({ ...options, itemLinks: { task: "/t/{nope}" } } as never),
 		).toThrow(/names \{nope\}: a template names \{id\} or \{key.<column>\} only/u);
+		expect(() =>
+			deriveDashboards({ ...options, itemLinks: { task: "tasks/{id}" } } as never),
+		).toThrow(/a link starts with "\/" or a scheme/u);
 	});
 
 	it("checks a model given without defineModel", () => {
