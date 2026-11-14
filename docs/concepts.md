@@ -306,6 +306,70 @@ never carries who is looking or what they may see: the person who opens it gets 
 access. A tab or filter the dashboard does not have, or a pick its filter does not take, is
 left out and named (`viewFor`, using `pickProblem`, the rule the tiles apply).
 
+## Drill-in
+
+A drill opens what is behind one mark of an answer: the rows that make it up, broken down by
+another field, over time, or as a list of items. It is more `where` on the tile's own query,
+composed by the same rules, so a drill can only narrow what its tile reads.
+
+**A click is a selection the server issued.** Every answer a viewer may drill (a tile's, a free
+query's, a drill's own Breakdown) carries `drill: { execution, selections }`: the execution it ran
+under (its resolved range, calendar and version) and, for each row, a selection. Both are sealed
+(AES-GCM, as records cursors are), bound to the viewer's tenant and the drill's origin. A
+selection holds the row's exact group values (nulls kept, a case-insensitive group by its
+fold), a time point's exact window from the engine's calendar, cut to the tile's range, and for
+Other the exact groups its limit kept (at most 50; past that Other does not drill). A total
+selects its row, its column or the whole tile; a number, the whole tile. A comparison value has
+no selection. A client never sends a value, a window or a filter, so a tampered selection does
+not open, and a link keeps meaning what was seen.
+
+**A drill opened is pinned.** It reads the range, calendar and version the answer was drawn
+under, so a "last 30 days" drill opened at 23:59 does not move at midnight. Rows are read live;
+the summary returns the current value beside the clicked one, and a dashboard published since is
+`DRILL_STALE`.
+
+**The population.** One core function (`population`) decides the rows behind a line: the
+drill's filters, the line's own filter, its measure's `where` (a ratio's denominator's), and,
+for a measure of a field, that the field is set. Breakdown, Over time and Items all read it,
+and the drill law checks it against the oracle for every row of a generated answer.
+
+**What each kind of line shows.**
+
+| Line | Items | Semantics |
+| --- | --- | --- |
+| Count (with or without its own `where`) | Its rows | `rows` |
+| Sum | Its rows, with the summed field; the field adds up to the value exactly | `rows` |
+| Average, min, max, percentile | Its rows with a value, highest first | `non-null` |
+| Distinct count | Its distinct values, each with its row count | `distinct` |
+| Ratio | Its denominator's rows | `ratio` |
+| Formula (a calc) | None: an Explanation lists each measure it reads, with its value | `expression` |
+| Snapshot (`partitionBy`) | None yet, with the reason | |
+
+The summary keeps three numbers apart: the line's value, the item count (by the drill's own
+count, never the mark), and the list. A share of the step before is given only for a line that
+adds up and has no negatives.
+
+**Who may see what.** A drill on a tile needs `view` on the dashboard, as the tile does. A step
+or a Breakdown on a field the tile does not group by needs `view` on that member. Hidden,
+sensitive and `drill: false` fields are never offered. Items need
+`can(viewer, "view", { kind: "records", source })`; answer yes for anyone who may view the source
+to keep them on. Item columns are never sensitive or hidden, for anyone. A public link does not
+drill (`DRILL_DENIED`). Every request re-runs every check for the person asking: a selection is
+never a grant.
+
+**Which view opens first.** A group of 20 rows or fewer opens on Items; otherwise Breakdown by
+the first field offered (`drill.prefer` first, then the model's order); with none, Over time; with
+no time field, Items. A path is at most 8 selections; a click on a field the path already fixes
+replaces that step and drops the ones after it (under Other, the same field narrows).
+
+**Items with no setup.** A source with no `records` lists up to four safe fields: its text fields,
+then its time field, then numbers and booleans, newest first, less the fields the path fixes, with
+the line's value field. A list row's title is `records.title`, else a field named like a name,
+else the first text field; its badge is a field with declared `values` (with `tones`); its noun is
+the source's `noun`. The key is never a column; `item.key` carries it for links unless
+`records.key: "hide"`, and `item.id` is stable either way. `itemLinks` (`{ order: "/orders/{id}" }`)
+turns items into links, for the React UI and for agents.
+
 ## Plugins
 
 A plugin is a plain object. It can add endpoints, hooks, a slice of the dashboard document

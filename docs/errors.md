@@ -14,6 +14,7 @@ Returned by `validateModel` and thrown by `defineModel`.
 | `BUCKET_LABELS` | A bucket dimension has a different number of labels than buckets. |
 | `COLLATION_MISSING` | A string dimension does not declare "binary" or "ci". |
 | `CONNECTION_MISSING` | A source has no connection. |
+| `DRILL_PREFER_UNKNOWN` | A source's drill.prefer names a field that is not a dimension, a join or a join's dimension of it. |
 | `EXACT_EXPR_COEFFICIENT` | A whole-number factor in an exact expression is 2^31 or more. |
 | `EXACT_EXPR_NOT_LINEAR` | An exact measure is not a linear sum of columns. |
 | `EXACT_EXPR_TERMS` | An exact expression has too many terms. |
@@ -24,6 +25,7 @@ Returned by `validateModel` and thrown by `defineModel`.
 | `FILTER_JOIN_UNKNOWN` | A filter names a join that does not exist. |
 | `FILTER_MEMBER_UNKNOWN` | A filter names a dimension the source does not have. |
 | `FILTER_OP_UNKNOWN` | A filter in the model or a row rule uses an operator that does not exist. |
+| `HINT_INVALID` | A records title, a number format or a value's tone names a field or value that does not exist, or sits on a field of another kind. |
 | `JOIN_ACROSS_CONNECTIONS` | A join links sources on two connections. |
 | `JOIN_ON_EMPTY` | A join has no column pair. |
 | `JOIN_TARGET_UNKNOWN` | A join targets a source that does not exist. |
@@ -91,6 +93,7 @@ A query the engines refuse. The oracle refuses the same ones with `OracleError`.
 | --- | --- |
 | `CALENDAR_INVALID` | The week does not start on day 0, 1 or 6, or the fiscal year on month 1 to 12. |
 | `CURSOR_INVALID` | A records page names a cursor that is not the `next` an earlier page of the same view gave. |
+| `DRILL_UNSUPPORTED` | The drill asks for a view its line cannot show (a formula's items, a snapshot measure, a field it cannot be broken down by); the message says why. |
 | `FILTER_UNBOUND` | A filter still holds a viewer value or a variable. |
 | `GRAIN_INVALID` | An hour grain was asked of a date column. |
 | `JOIN_UNKNOWN` | A filter names a join that does not exist. |
@@ -102,6 +105,7 @@ A query the engines refuse. The oracle refuses the same ones with `OracleError`.
 | `RANGE_INVALID` | The date range is not valid. |
 | `RECORDS_UNAVAILABLE` | The source reads through a custom data layer that does not serve the rows behind an answer. |
 | `SCOPE_UNFIT` | A dashboard filter names a member the tile's source cannot read. |
+| `SELECTION_INVALID` | A drill's selection, execution or path does not open, does not fit the tile, or is longer than a path holds. |
 | `SOURCE_UNKNOWN` | The query names a source that does not exist. |
 | `TENANT_MISSING` | The request has no value for one of the tenant keys. |
 | `TILE_UNKNOWN` | The request names a widget or query the dashboard does not have. |
@@ -144,6 +148,8 @@ Returned to a client by the request handler. Plugins add their own.
 | `CONTRACT_MISMATCH` | This page and the dashboards server are from different releases. Reload the page. |
 | `DRAFT_CLOSED` | The draft was published or discarded. Start a new edit. |
 | `DRAFT_CONFLICT` | The draft changed since this edit was made. Reload the draft and try again. |
+| `DRILL_DENIED` | This viewer may not drill here: a public link, or records the host keeps back. |
+| `DRILL_STALE` | The dashboard changed since the drill was opened. Open it again from the chart. |
 | `DUPLICATE_COMMAND_ID` | A command id was reused with different contents. |
 | `EDIT_REFUSED` | The edit does not apply to the draft; its issue says why. |
 | `FORBIDDEN` | You do not have access to this. |

@@ -51,9 +51,15 @@ remember your row rules then see that id.
 { "op": "describe", "source": "order" }
 { "op": "ask", "query": { "source": "order", "measures": [{ "measure": "Revenue" }], "dimensions": [{ "member": "status" }], "time": { "dimension": "createdAt", "range": { "last": 30, "unit": "day", "includeCurrent": true } } } }
 { "op": "rows", "query": { "source": "order", "measures": [{ "measure": "Revenue" }] }, "limit": 20 }
+{ "op": "rows", "drill": { "origin": { "kind": "query", "query": { ... } }, "execution": "...", "path": ["..."], "view": { "by": "items" } }, "after": "..." }
 { "op": "list" }
 { "op": "open", "dashboard": "Sales overview", "filters": { "status": { "op": "equals", "values": ["open"] } } }
 ```
+
+`rows` with a `drill` lists the rows behind one mark: take `origin`, `execution` and a selection
+from the `drill` of an answer the agent was given (`ask`, or a tile of `open`). It runs the same
+drill a person opens, with the same checks, and each row carries its link in your app when the
+server's `itemLinks` (or the tools' own `itemLinks` option) gives a template for its source.
 
 A field the tool does not take is refused by name, so `dashboardId` in place of `dashboard` says
 so rather than opening nothing. `dashboards_api` takes `{ "path": "/dashboards/draft/apply",

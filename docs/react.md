@@ -25,10 +25,11 @@ props:
 | --- | --- |
 | `id` | The dashboard: `default:<key>` for one defined in code, else its own id. |
 | `editable` | `false` shows it read-only, whatever the viewer may do. |
-| `view`, `onViewChange` | The tab and filters, when you keep them (in your URL, say). |
+| `view`, `onViewChange` | The tab, filters and drill, when you keep them (in your URL, say). `onViewChange(view, { history })` says `push` for a step Back should undo. |
 | `linkFor` | The link Share copies for a view; by default this page's address with the view. |
 | `linkDropped` | What `decodeView` could not read from a link, so the page says it was left out. |
 | `onPublish`, `onRemoved`, `onCopied` | A publish happened; an unpublished dashboard was discarded; a version was copied into a new dashboard (its id). |
+| `drill`, `onDrill`, `itemLinks`, `itemHref`, `onItem`, `renderItem` | Drill-in, below. |
 
 ## Keep the view in your URL
 
@@ -56,6 +57,78 @@ const [view, setView] = useState<ViewState>(read.view);
 Parameters go under `dd.` (`VIEW_PREFIX`) beside your own. `decodeView` checks each value's
 shape; `<Dashboard>` then keeps only the tab and the filters the dashboard has and takes, and
 names the rest.
+
+## Drill-in
+
+A click on a bar, a point, a table row or a number opens what is behind it: broken down by
+another field, over time, or as the list of items, each item one click from its page in your
+app. It works with no setup, and every part can be replaced. Each level is the one below it
+plus defaults.
+
+### 1. As is
+
+```tsx
+<Dashboard id="sales" />                                    // drill is on; items have no links
+<Dashboard
+	id="sales"
+	itemLinks={{ order: "/orders/{id}" }}                     // rows become links, by source
+	itemHref={(item) => `/orders/${item.id}`}                 // or decide each link yourself
+	onItem={(item, { event }) => openPreview(item)}           // plain left click; Cmd-click still opens the link
+	onViewChange={(view, { history }) =>
+		history === "push" ? router.push(urlOf(view)) : router.replace(urlOf(view))}
+/>
+<Dashboard id="sales" drill={false} />                       // off
+```
+
+The drill opens in the side panel review and history use, and is a full page with Back on a
+phone. It is part of the view (`view.drill`), so Share copies it and Back walks up a step when
+you push on `history: "push"`. The library never writes history itself. Rows on a tile opens its
+drill on Items. `<DashboardsProvider link={Link}>` makes every link the library draws use your
+router's link component.
+
+### 2. Place the parts
+
+```tsx
+<Dashboard id="sales" onDrill={(event) => { event.preventDefault(); setDrill(event.state); }} />
+<DrillPanel
+	state={drill}
+	onStateChange={(next) => setDrill(next)}
+	title="Revenue by stage"
+	itemLinks={itemLinks}
+	renderItem={(item, helpers) => <MyRow item={item} href={helpers.href} />}
+	actions={<MyButton />}
+/>
+<DashboardTile dashboardId="sales" widgetId="byStage" />     // one tile on a record page, with its drill
+```
+
+A drill's state (`DrillState`) is plain JSON with its own origin, so it opens anywhere: in your
+drawer, on a page of your own, from a link. A renderer of your own gets `drill` in its props
+when drilling is on; spread `drill.props(row, entry)` on a mark (it gives `onClick`,
+`onKeyDown`, `role`, `tabIndex` and an `aria-label`, or undefined for a mark that does not
+drill). `entry` names the line (`m1`) when the answer has more than one.
+
+```tsx
+function MyBars({ answer, drill }: TileRendererProps) {
+	return answer.rows.map((row, i) => <rect key={i} {...drill?.props(row)} />);
+}
+```
+
+`toSeries(answer).rowAt(point, seriesKey)` (from `derive-dashboards/recharts`) maps any chart
+kit's point back to its row, and `drill.open(row, entry)` opens it from that kit's own event.
+
+### 3. Headless
+
+```tsx
+const d = useDrill({ state, onStateChange: (next, history) => setDrill(next) });
+// d.summary (value, clicked value, item count, share, what it can show), d.path (breadcrumbs),
+// d.view, d.setView(view), d.open(selection), d.back(), d.goTo(step), d.close(),
+// d.shown (the view's answer), d.items { items, more(), hasMore, loadingMore }, d.status, d.retry()
+```
+
+No markup or styles of ours. Items are `{ source, id, key?, values }`: `id` is stable and opaque;
+`key` is the source's key, for links, unless the model hides it (`records.key: "hide"`).
+
+What a drill shows, and what it never does, is in [Concepts](concepts.md#drill-in).
 
 ## Your own edit UI
 
@@ -98,7 +171,7 @@ function MyEditor({ id }: { id: string }) {
 | `publish()` | Publish exactly what the preview showed. If someone published in between, the preview refreshes in place and `moved` says so. |
 
 The pieces `<Dashboard>` uses are exported too: `EditBar`, `ReviewPanel`, `HistoryPanel`,
-`VersionBar`, `Panel`, `ChangeList`, `FilterBar`, `Tile`, `WidgetBuilder`.
+`VersionBar`, `Panel`, `ChangeList`, `FilterBar`, `Tile`, `WidgetBuilder`, `DrillPanel`.
 
 ## Your own view
 

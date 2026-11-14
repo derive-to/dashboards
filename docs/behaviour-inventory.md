@@ -16,11 +16,11 @@ existing product.
 - "Updated Xm ago" is based on the oldest result among the widgets on screen. Test: serve one widget a 10-minute-old result and the rest fresh, and expect "Updated 10m ago".
 - After the dashboard is saved, the first view never shows a widget result computed before that save. Test: save an edit, reopen, and check no widget result is older than the save.
 - One failed widget does not stop the others from loading. Test: make one widget's query throw and check its siblings still render.
-- Clicking a chart bar or point opens the list of records behind that mark. Test: click one bar and check the record list's filter equals that bar's group value.
-- A click on a line that is not a measure of the widget, or on a mark with no rows behind it, does nothing. Test: click a comparison line and expect no drill.
-- A drill is titled with a group's display name, not its internal id. Test: drill into a person-grouped bar and check the title shows the name.
-- Clicking a table row drills in the same way as clicking the matching chart mark. Test: compare a row's drill filter with the same bar's.
-- Clicking a pivot cell drills into that row-and-column combination; a row label or row total drills into the whole row. Test: click a row total and check only the row value is in the drill filter.
+- Done (drill-in): Clicking a chart bar or point opens the list of records behind that mark. Test: click one bar and check the record list's filter equals that bar's group value.
+- Done (drill-in): A click on a line that is not a measure of the widget, or on a mark with no rows behind it, does nothing. Test: click a comparison line and expect no drill.
+- Done (drill-in): A drill is titled with a group's display name, not its internal id. Test: drill into a person-grouped bar and check the title shows the name.
+- Done (drill-in): Clicking a table row drills in the same way as clicking the matching chart mark. Test: compare a row's drill filter with the same bar's.
+- Done (drill-in): Clicking a pivot cell drills into that row-and-column combination; a row label or row total drills into the whole row. Test: click a row total and check only the row value is in the drill filter.
 - Time charts can mark unusual points; hovering a marker states the value against its usual range. Test: seed a spike and check the marker text.
 - Anyone who can view a dashboard can add, edit and delete notes on chart points. Test: as a view-only user, add a note and reload.
 - When two people edit the same chart note at once, the second save is refused with a message, and saving again overwrites. Test: edit a note in two sessions and save both.
@@ -102,7 +102,7 @@ existing product.
 - Results sort high to low by default with nulls last; the sort can be set by measure or group, either direction. Test: sort ascending and check nulls are still last.
 - Rows with no value and "Not set" rows sort last in both directions. Test: sort both ways.
 - A pivot ranks its category values by their totals, biggest first. Test: check the column order.
-- A group with no value gets a readable label; drilling into it filters for "is empty". Test: drill an empty bar.
+- Done (drill-in): A group with no value gets a readable label; drilling into it filters for "is empty". Test: drill an empty bar.
 - Explore can hide the "Not set" group, or show only chosen values of a group. Test: toggle "Hide Not set".
 - Two raw values that display the same are merged into one bar with their values summed. This library keeps them apart unless the dimension is case-insensitive. Test: seed "en" and "EN".
 - Bar-list and donut slices drop exact zeros but keep negatives; all-zero slices are all shown. Test: render all-zero slices.
