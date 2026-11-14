@@ -140,6 +140,10 @@ export type Messages = ReviewMessages &
 		untitledDashboard: string;
 		/** Beside a dashboard only its maker sees yet. */
 		unpublished: string;
+		/** Over the dashboards the app ships (`default:` ids), when the list has others too. */
+		builtIn: string;
+		/** Over the dashboards made in the app, under the built-in ones. */
+		madeHere: string;
 		dashboardTitle: string;
 		// History.
 		history: string;

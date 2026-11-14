@@ -157,6 +157,7 @@ describe("<WidgetBuilder>", () => {
 		expect([...kinds.querySelectorAll("button")].map((k) => k.textContent)).toEqual([
 			"Number",
 			"Table",
+			"List",
 			"pie",
 		]);
 		fireEvent.click(screen.getByRole("button", { name: "Save" }));

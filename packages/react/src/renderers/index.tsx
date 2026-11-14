@@ -6,9 +6,11 @@ import {
 	type Widget,
 } from "@derive-to/dashboards-core";
 import type { ReactNode } from "react";
+import type { LinkComponent } from "../context";
 import type { TileDrill } from "../drill/props";
 import { formatCell } from "../format";
 import type { CellFormat, Messages } from "../messages";
+import { ListTile } from "./list";
 
 /**
  * What a renderer draws, and how: pass the props as `formatCell`'s format to use both. `drill`
@@ -20,6 +22,8 @@ export type TileRendererProps = {
 	locale?: string;
 	messages: Messages;
 	drill?: TileDrill;
+	/** The provider's link component, for a renderer that links rows into the app. */
+	link?: LinkComponent;
 };
 /** Draws one tile's answer. Register more by widget kind on the provider. */
 export type TileRenderer = (props: TileRendererProps) => ReactNode;
@@ -153,4 +157,5 @@ export function TableTile(props: TileRendererProps) {
 export const BUILTIN_RENDERERS: Record<string, TileRenderer> = {
 	number: NumberTile,
 	table: TableTile,
+	list: ListTile,
 };

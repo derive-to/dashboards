@@ -131,6 +131,27 @@ function Items({
 	);
 }
 
+type ItemsProps = Parameters<typeof Items>[0];
+
+/**
+ * The built-in dashboards (`default:` ids) first, under a heading, then the ones made here, when
+ * the list has both; otherwise one plain list.
+ */
+function Groups(props: ItemsProps) {
+	const { messages } = useDashboards();
+	const builtIn = props.items.filter((d) => d.id.startsWith("default:"));
+	const made = props.items.filter((d) => !d.id.startsWith("default:"));
+	if (builtIn.length === 0 || made.length === 0) return <Items {...props} />;
+	return (
+		<>
+			<h3 className="dd-list-group">{messages.builtIn}</h3>
+			<Items {...props} items={builtIn} />
+			<h3 className="dd-list-group">{messages.madeHere}</h3>
+			<Items {...props} items={made} />
+		</>
+	);
+}
+
 /**
  * Every dashboard the viewer can open, theirs not yet published marked as drafts, and
  * "+ New dashboard" for those who may make one, which opens it straight into editing. A long
@@ -179,7 +200,7 @@ export function DashboardList({
 				</p>
 			)}
 			<Search all={all} search={search} setSearch={setSearch} shown={shown.length} />
-			<Items items={shown} current={current} onOpen={onOpen} linkFor={linkFor} />
+			<Groups items={shown} current={current} onOpen={onOpen} linkFor={linkFor} />
 		</nav>
 	);
 }

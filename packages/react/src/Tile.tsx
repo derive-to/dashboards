@@ -21,7 +21,11 @@ type Props = {
 const PASSING: ReadonlySet<string> = new Set(["VERSION_CONFLICT", "TILE_UNKNOWN"]);
 
 /** The answer's state when there is nothing to draw yet or instead: waiting, refused, unreadable, empty. */
-function TileState({ result, loading }: Pick<Props, "result" | "loading">) {
+function TileState({
+	result,
+	loading,
+	empty,
+}: Pick<Props, "result" | "loading"> & { empty: string }) {
 	const { messages } = useDashboards();
 	// No answer yet, or a refusal that passes once the dashboard is read again: it is on its way.
 	if (result === undefined || ("error" in result && PASSING.has(result.error.code))) {
@@ -43,7 +47,7 @@ function TileState({ result, loading }: Pick<Props, "result" | "loading">) {
 			</div>
 		);
 	if (result.unreadable === true) return <div className="dd-tile-state">{messages.noAccess}</div>;
-	return <div className="dd-tile-state">{messages.noData}</div>;
+	return <div className="dd-tile-state">{empty}</div>;
 }
 
 /** Whether an answer has rows to draw. */
@@ -62,8 +66,17 @@ const Body = memo(function Body({
 	loading,
 	drill,
 }: Pick<Props, "widget" | "result" | "loading"> & { drill: TileDrill | undefined }) {
-	const { renderers, locale, messages } = useDashboards();
-	if (!drawable(result)) return <TileState result={result} loading={loading} />;
+	const { renderers, locale, messages, link } = useDashboards();
+	if (!drawable(result)) {
+		const empty = widget.display?.["empty"];
+		return (
+			<TileState
+				result={result}
+				loading={loading}
+				empty={typeof empty === "string" ? empty : messages.noData}
+			/>
+		);
+	}
 	const Renderer = renderers[widget.kind] ?? renderers["table"];
 	return Renderer === undefined ? null : (
 		<Renderer
@@ -72,6 +85,7 @@ const Body = memo(function Body({
 			messages={messages}
 			{...(locale === undefined ? {} : { locale })}
 			{...(drill === undefined ? {} : { drill })}
+			{...(link === undefined ? {} : { link })}
 		/>
 	);
 });

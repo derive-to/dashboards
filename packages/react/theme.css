@@ -457,6 +457,64 @@
 	.dd-table-summary {
 		font-weight: 600;
 	}
+	.dd-lines {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		font-size: 13px;
+	}
+	.dd-lines li + li {
+		border-top: 1px solid var(--dd-line);
+	}
+	.dd-lines-row {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		align-items: center;
+		gap: 10px;
+		padding: 7px 2px;
+		color: inherit;
+		text-decoration: none;
+		border-radius: 6px;
+	}
+	.dd-lines-row:is(a, [role="button"]):hover {
+		background: var(--dd-hover, rgb(127 127 127 / 8%));
+	}
+	.dd-lines-avatar {
+		grid-column: 1;
+		display: grid;
+		place-items: center;
+		width: 24px;
+		height: 24px;
+		border-radius: 50%;
+		border: 1px solid var(--dd-line);
+		font-size: 10px;
+		color: var(--dd-muted);
+	}
+	.dd-lines-text {
+		grid-column: 2;
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+	}
+	.dd-lines-title,
+	.dd-lines-sub {
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.dd-lines-sub {
+		color: var(--dd-muted);
+		font-size: 12px;
+	}
+	.dd-lines-sub:empty {
+		display: none;
+	}
+	.dd-lines-meta {
+		grid-column: 3;
+		color: var(--dd-muted);
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+	}
 	/* Move up and Move down stand in for the grip where tiles stack. */
 	.dd-phone-only {
 		display: none;
@@ -858,6 +916,14 @@
 		border-radius: 6px;
 		padding: 6px 10px;
 		cursor: pointer;
+	}
+	.dd-list-group {
+		margin: 14px 0 4px;
+		font-size: 12px;
+		font-weight: 500;
+		color: var(--dd-muted);
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
 	}
 	.dd-list-name {
 		min-width: 0;

@@ -1,9 +1,15 @@
 import type { Doc, Picks, StoredQuery, TileResult } from "@derive-to/dashboards-core";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { Dashboard, DashboardsProvider, type TileRendererProps } from "../src/index";
+import {
+	Dashboard,
+	DashboardsProvider,
+	ENGLISH,
+	ListTile,
+	type TileRendererProps,
+} from "../src/index";
 import { type TileSource, useTiles } from "../src/useTiles";
-import { doc } from "./fake";
+import { doc, receipt } from "./fake";
 import { draftClient } from "./fake-draft";
 
 afterEach(cleanup);
@@ -123,5 +129,48 @@ describe("tile answers", () => {
 		await settle();
 		expect(tiles).toHaveLength(asked);
 		expect(drawn.filter((t) => t === "Open tasks")).toHaveLength(openDrawn);
+	});
+
+	it("draw a list: title, subtitle, number and a link per row, without summary rows", () => {
+		const links: string[] = [];
+		render(
+			<ListTile
+				messages={ENGLISH}
+				locale="en-US"
+				link={({ href, children, className }) => {
+					links.push(href);
+					return (
+						<a href={href} className={className}>
+							{children}
+						</a>
+					);
+				}}
+				widget={{
+					kind: "list",
+					title: "Most read",
+					queries: { main: query("count") },
+					display: { title: "t", subtitle: ["a"], avatar: "a", meta: "m1", href: "/a/{s}" },
+				}}
+				answer={{
+					widgetId: "read",
+					columns: [
+						{ id: "t", label: "Title", type: "string" },
+						{ id: "a", label: "Author", type: "string" },
+						{ id: "s", label: "Id", type: "string" },
+						{ id: "m1", label: "Views", type: "int" },
+					],
+					rows: [
+						["Q4 plan", "Maya Chen", "ab 1", { t: "int", v: "312" }],
+						[{ mark: "all" }, { mark: "all" }, { mark: "all" }, { t: "int", v: "312" }],
+					],
+					status: "complete",
+					receipt,
+				}}
+			/>,
+		);
+		const row = screen.getByRole("link");
+		expect(row.getAttribute("href")).toBe("/a/ab%201");
+		expect(row.textContent).toBe("MCQ4 planMaya Chen312");
+		expect(links).toEqual(["/a/ab%201"]);
 	});
 });

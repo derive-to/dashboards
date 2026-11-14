@@ -193,6 +193,29 @@ function MyEditor({ id }: { id: string }) {
 The pieces `<Dashboard>` uses are exported too: `EditBar`, `ReviewPanel`, `HistoryPanel`,
 `VersionBar`, `Panel`, `ChangeList`, `FilterBar`, `Tile`, `WidgetBuilder`, `DrillPanel`.
 
+## Lists
+
+A `list` widget draws each row of its answer as a line: an avatar, a title, a subtitle and one
+number, each line a link into your app. It is for the short to-do lists on a dashboard ("not
+read yet", "waiting on you"). `display` names the query's entries; every key is optional.
+
+```ts
+{
+	kind: "list",
+	title: "Most revised",
+	queries: { main: { kind: "aggregate", source: "version", measures: [{ id: "m0", measure: "version.count" }],
+		dimensions: [{ id: "t", member: "version.artifact.title" }, { id: "s", member: "version.artifact.shortId" }],
+		order: [{ id: "o", by: "m0", dir: "desc" }], limit: 5 } },
+	display: { title: "t", subtitle: [], meta: "m0", href: "/a/{s}", empty: "Nothing revised yet." },
+}
+```
+
+With no `display`, the first group is the title, the other groups the subtitle, and the last
+value the number. `href` replaces each `{entry}` with that row's value; a row without one drills
+like a table row. Links go through `<DashboardsProvider link>`. Any widget's `display.empty`
+replaces "No data" when its answer has no rows. `DashboardList` lists `default:` dashboards (the
+ones your server registers in code) under "Built in", above the ones made in the app.
+
 ## Your own view
 
 `<Dashboard>` is made of hooks a view of your own can use as they are:

@@ -49,6 +49,30 @@ describe("a dashboard's life", () => {
 		]);
 	});
 
+	it("lists the built-in dashboards first, under their own heading", async () => {
+		const client: DashboardsClient = {
+			...fakeClient([]),
+			listDashboards: () =>
+				Promise.resolve({
+					dashboards: [
+						{ id: "d1", title: "Launch week", version: 1 },
+						{ id: "default:publishing", title: "Publishing", version: 0 },
+					],
+					can: { create: false },
+				}),
+		};
+		render(
+			<DashboardsProvider client={client} locale="en-US">
+				<DashboardList onOpen={() => null} />
+			</DashboardsProvider>,
+		);
+		await screen.findByRole("button", { name: "Publishing" });
+		const order = [...document.querySelectorAll(".dd-list h3, .dd-list-name")].map(
+			(e) => e.textContent,
+		);
+		expect(order).toEqual(["Built in", "Publishing", "Made here", "Launch week"]);
+	});
+
 	it("opens the maker's unpublished dashboard straight into its draft", async () => {
 		let started = 0;
 		const client: DashboardsClient = {
