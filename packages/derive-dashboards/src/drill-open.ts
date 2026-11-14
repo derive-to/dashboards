@@ -98,6 +98,12 @@ function pinnedTo(x: Execution, at: PinnedExecution, previous: boolean): Executi
 	};
 }
 
+/** A settled read's value, or its error thrown. */
+function settled<T>(result: PromiseSettledResult<T>): T {
+	if (result.status === "fulfilled") return result.value;
+	throw result.reason;
+}
+
 /** Refused unless a signed-in viewer drills a source the model lets drill. */
 function checkDrillable(a: Asked, x: Execution): void {
 	if (a.rt.options.model.sources[x.query.source]?.drill === false)
@@ -173,16 +179,19 @@ export async function openDrill(a: Asked): Promise<Opened> {
 			"Drilling needs a signed-in viewer; a public link does not drill.",
 		);
 	const scope: DrillScope = { rt: a.rt, principal, origin: a.state.origin };
-	// The origin first: a source the model keeps from drilling is refused whatever was sent.
-	const x = await originExecution(a, principal);
-	checkDrillable(a, x);
-	const [at, by] = await Promise.all([
+	// All three at once; the origin is judged first, so a source the model keeps from drilling is
+	// refused (DRILL_DENIED) whatever was sent, before a token that does not open is.
+	const [origin, execution, by] = await Promise.allSettled([
+		originExecution(a, principal),
 		openExecution(scope, a.state.execution),
 		fingerprint(a.rt, principal),
 	]);
+	const x = settled(origin);
+	checkDrillable(a, x);
+	const at = settled(execution);
 	if (at.revision !== undefined && at.revision !== (await revisionOf(x.query))) throw stale();
 	const all = await openPath(scope, a.state.path, at.id);
-	const foreign = at.by !== by;
+	const foreign = at.by !== settled(by);
 	const mine = foreign ? all.map(({ clicked: _c, ...s }) => s) : all;
 	const indexes = keptPath(mine);
 	const kept = indexes.flatMap((i) => mine[i] ?? []);
