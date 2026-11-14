@@ -146,6 +146,7 @@ Why a drill cannot show a view, or a mark does not open: `DrillCan.code`. Not an
 | --- | --- |
 | `DISTINCT_HIDDEN` | Its distinct field is not one the model may show. |
 | `FORMULA_ITEMS` | A formula is computed from other lines: see Explanation. |
+| `FORMULA_SCOPED` | This formula reads the whole chart or the period before, so it does not split by a field: see Explanation. |
 | `NO_FIELD` | There is no field to break this down by. |
 | `NO_TIME` | This source has no time field the viewer may read. |
 | `NOT_FORMULA` | Only a formula has an explanation. |
