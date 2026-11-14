@@ -68,9 +68,9 @@ describe("result columns", () => {
 			},
 		});
 		expect(columns).toEqual([
-			{ id: "t", label: "Month", type: "time", grain: "month" },
-			{ id: "d1", label: "Assignee", type: "string" },
-			{ id: "d2", label: "Done", type: "boolean" },
+			{ id: "t", label: "Month", type: "time", member: "task.createdAt", grain: "month" },
+			{ id: "d1", label: "Assignee", type: "string", member: "task.assignee.name" },
+			{ id: "d2", label: "Done", type: "boolean", member: "task.done" },
 			{ id: "m1", label: "Count", type: "int" },
 			{ id: "m2", label: "Spend", type: "decimal", unit: "USD" },
 			{ id: "m3", label: "Logged", type: "decimal" },

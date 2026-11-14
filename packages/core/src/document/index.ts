@@ -35,4 +35,4 @@ export {
 	type Widget,
 	type WidgetId,
 } from "./types";
-export { encodeView, VIEW_PREFIX, type ViewState, viewFor } from "./view";
+export { encodeDrill, encodeView, VIEW_PREFIX, type ViewState, viewFor } from "./view";

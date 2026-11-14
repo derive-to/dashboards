@@ -1,6 +1,7 @@
 import type { Runtime } from "../execute";
 import { dashboardEndpoints } from "./dashboards";
 import { draftEndpoints } from "./drafts";
+import { drillEndpoints } from "./drill";
 import { metaEndpoints } from "./meta";
 import { queryEndpoints } from "./query";
 import { readEndpoints } from "./read";
@@ -12,7 +13,7 @@ export function coreEndpoints(rt: Runtime) {
 	const meta = metaEndpoints(rt);
 	const dashboards = { ...readEndpoints(rt), ...dashboardEndpoints(rt) };
 	const drafts = { ...draftEndpoints(rt), ...reviewEndpoints(rt) };
-	const query = queryEndpoints(rt);
+	const query = { ...queryEndpoints(rt), ...drillEndpoints(rt) };
 	const history = versionEndpoints(rt);
 	const names = [meta, dashboards, drafts, query, history].flatMap((g) => Object.keys(g));
 	const repeated = names.find((name, i) => names.indexOf(name) !== i);

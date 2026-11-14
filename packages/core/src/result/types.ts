@@ -11,6 +11,8 @@ export type ResultColumn = {
 	label: string;
 	type: "string" | "number" | "boolean" | "time" | "int" | "decimal" | "float";
 	unit?: Unit;
+	/** On a dimension or the time bucket: the member it groups by, so a click can drill into it. */
+	member?: string;
 	/** On the time bucket column: the grain its labels name. */
 	grain?: Grain;
 	/** On a calc's column: how its values read. */

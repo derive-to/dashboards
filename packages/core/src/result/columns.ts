@@ -80,7 +80,7 @@ function dimensionColumns(model: Model, query: WireQuery): ResultColumn[] {
 				: (perJoin.get(join) ?? 0) > 1
 					? `${words(join)} ${own.toLowerCase()}`
 					: words(join);
-		return { id: d.id, label, type: dimensionType(resolved?.dimension) };
+		return { id: d.id, label, type: dimensionType(resolved?.dimension), member: d.member };
 	});
 }
 
@@ -92,7 +92,9 @@ function dimensionColumns(model: Model, query: WireQuery): ResultColumn[] {
 export function resultColumns(model: Model, query: WireQuery): ResultColumn[] {
 	const grain = query.time?.grain;
 	const bucket: ResultColumn[] =
-		grain === undefined ? [] : [{ id: "t", label: words(grain), type: "time", grain }];
+		grain === undefined || query.time === undefined
+			? []
+			: [{ id: "t", label: words(grain), type: "time", member: query.time.dimension, grain }];
 	const dimensions = dimensionColumns(model, query);
 	const measures = query.measures.map((m): ResultColumn => {
 		const def = resolveMeasure(model, query.source, m.measure);

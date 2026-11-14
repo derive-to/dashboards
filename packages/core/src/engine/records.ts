@@ -3,7 +3,7 @@ import { spanOf } from "./checks";
 import { readable, startBase } from "./context";
 import { decodeCursor, encodeCursor } from "./cursor";
 import type { Reader } from "./reader";
-import { type RecordPage, recordLayout } from "./record-layout";
+import { type RecordPage, type RecordShape, recordLayout } from "./record-layout";
 import type { EngineInput } from "./types";
 
 /**
@@ -14,11 +14,11 @@ import type { EngineInput } from "./types";
  */
 export async function readRecords(
 	input: EngineInput,
-	page: { limit: number; after?: string },
+	page: { limit: number; after?: string; shape?: RecordShape },
 	reader: Reader,
 ): Promise<RecordPage> {
 	const { query, model } = input;
-	const { columns, order, key } = recordLayout(model, query.source);
+	const { columns, order, key } = recordLayout(model, query.source, page.shape);
 	if (columns.length === 0) return { columns: [], rows: [] };
 	const base = startBase(input, reader);
 	if (!readable(base.plan, query.source)) return { columns: columns.map((c) => c.id), rows: [] };
@@ -41,8 +41,9 @@ export async function readRecords(
 	return {
 		columns: columns.map((c) => c.id),
 		rows: read.rows.slice(0, limit),
+		keys: read.at.slice(0, limit).map((at) => at.slice(order.length)),
 		...(read.rows.length > limit && last !== undefined ? { next: encodeCursor(last) } : {}),
 	};
 }
 
-export type { RecordPage };
+export type { RecordPage, RecordShape };

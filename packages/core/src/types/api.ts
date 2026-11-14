@@ -1,6 +1,7 @@
 import type { Command, CommandBody, Doc } from "../document/types";
 import type { Cell, Picks, WireQuery } from "../query/types";
 import type { RecordColumn, Result } from "../result/types";
+import type { DashboardDrillBody, DrillAnswer, QueryDrillBody } from "./drill-api";
 import type { Issue, Primitive } from "./primitives";
 import type { Draft, Preview, Published, VersionEntry } from "./store";
 
@@ -161,7 +162,11 @@ export type CoreContract = {
 		};
 		answer: RecordsResponse;
 	};
+	/** The rows behind a mark of a tile: broken down, over time, or as its items. */
+	"/dashboards/drill": { body: DashboardDrillBody; answer: DrillAnswer };
 	"/query/run": { body: { query: WireQuery }; answer: QueryAnswer };
+	/** The rows behind a mark of a free query, as `/dashboards/drill`. */
+	"/query/drill": { body: QueryDrillBody; answer: DrillAnswer };
 	"/dashboards/draft/start": { body: { dashboardId: string }; answer: DraftResponse };
 	"/dashboards/new": {
 		body: { title: string; requestId?: string; from?: { dashboardId: string; version: number } };
@@ -215,4 +220,4 @@ export type CoreContract = {
  * than reading a shape it does not know. A test recomputes it from the answer schemas, so a
  * change to an answer fails until this is updated.
  */
-export const CONTRACT_VERSION = "591ad19bc9615e38";
+export const CONTRACT_VERSION = "32089791ad6ff4c7";

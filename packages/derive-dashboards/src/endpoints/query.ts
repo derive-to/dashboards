@@ -14,7 +14,7 @@ import { concurrencyOf, streamLines } from "../tiles";
 const RECORDS_LIMIT = 50;
 
 /** A free query, authorized for this viewer as one: `view` on every source and member it reads. */
-async function freeExecution(
+export async function freeExecution(
 	rt: Runtime,
 	principal: Principal | null,
 	request: Request,

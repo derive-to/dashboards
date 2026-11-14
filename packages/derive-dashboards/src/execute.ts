@@ -3,6 +3,7 @@ import {
 	type Calendar,
 	canonical,
 	type DashOptions,
+	type DrillItems,
 	type Issue,
 	isBound,
 	type LockEntry,
@@ -20,6 +21,7 @@ import {
 	EngineError,
 	type EngineInput,
 	type Reader,
+	type RecordShape,
 	readQuery,
 	readRecords,
 } from "@derive-to/dashboards-core/engine";
@@ -200,23 +202,47 @@ function answered(x: Execution): Promise<Answered> {
 	return cache.answer(key, () => compute(x, bound));
 }
 
-/** A page of the rows behind a query, under the same access, filters and range as its answer. */
-export async function executeRecords(
-	x: Execution,
-	page: { limit: number; after?: string },
-): Promise<RecordsResponse> {
+type Page = { limit: number; after?: string; shape?: RecordShape };
+
+/** A page of rows, its cursor sealed to the viewer's tenant and the query (a drill's filters in it). */
+async function readPage(x: Execution, page: Page) {
 	const bound = bind(x);
 	const key = await x.rt.cursorKey;
 	const at = { principal: x.principal, query: x.query };
 	const after = page.after === undefined ? {} : { after: await openCursor(key, page.after, at) };
+	const shape = page.shape === undefined ? {} : { shape: page.shape };
 	const { value } = await reading(x, page.limit, (reader) =>
-		readRecords(bound.input, { limit: page.limit, ...after }, reader),
+		readRecords(bound.input, { limit: page.limit, ...after, ...shape }, reader),
 	);
-	const { next, ...rest } = value;
-	const sealed = next === undefined ? {} : { next: await sealCursor(key, next, at) };
+	const next = value.next === undefined ? {} : { next: await sealCursor(key, value.next, at) };
 	return {
-		...rest,
-		...sealed,
+		...value,
+		...next,
 		columns: recordColumns(x.rt.options.model, x.query.source, value.columns),
 	};
+}
+
+/** A page of the rows behind a query, under the same access, filters and range as its answer. */
+export async function executeRecords(x: Execution, page: Page): Promise<RecordsResponse> {
+	const { keys: _keys, ...records } = await readPage(x, page);
+	return records;
+}
+
+/**
+ * A page of a drill's items: each row with its source, its key by key column (so a host can
+ * link it to its own page) and its values by member.
+ */
+export async function executeItems(
+	x: Execution,
+	page: Page,
+): Promise<Omit<DrillItems, "by" | "count">> {
+	const { columns, rows, keys = [], next } = await readPage(x, page);
+	const { source } = x.query;
+	const names = x.rt.options.model.sources[source]?.key ?? [];
+	const items = rows.map((row, r) => ({
+		source,
+		key: Object.fromEntries(names.map((n, i) => [n, keys[r]?.[i] ?? null])),
+		values: Object.fromEntries(columns.map((c, i) => [c.member, row[i] ?? null])),
+	}));
+	return { source, columns, items, ...(next === undefined ? {} : { next }) };
 }

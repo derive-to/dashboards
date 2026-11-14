@@ -1,6 +1,7 @@
 import type { Issue } from "../../types/primitives";
 import { tenantKeys } from "../defaults";
 import type { Model, SourceDef } from "../types";
+import { drillIssues } from "./drill";
 import { modelFilterIssues } from "./filter";
 import { issue, nameIssues, type Path, when } from "./issues";
 import { dimensionIssues, measureIssues } from "./members";
@@ -21,6 +22,7 @@ export function sourceIssues(model: Model, name: string, source: SourceDef): Iss
 		...memberIssues(model, name, source, path),
 		...timeIssues(source, [...path, "time"]),
 		...recordIssues(source, [...path, "records"]),
+		...drillIssues(source, path),
 	];
 }
 

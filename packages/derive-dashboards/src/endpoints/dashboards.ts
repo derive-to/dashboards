@@ -9,7 +9,7 @@ import { viewDashboard } from "./access";
 import { memberValues } from "./values";
 
 /** What every tile of one request shares: the dashboard pinned at its version (or the viewer's draft), the picks, one `now`. */
-async function tileContext(rt: Runtime, a: TileCtx): Promise<Ctx> {
+export async function tileContext(rt: Runtime, a: TileCtx): Promise<Ctx> {
 	const principal = userOf(a.principal);
 	const loaded = await docFor(rt, a, principal);
 	return {

@@ -2,19 +2,35 @@ import { recordDimensions } from "../model/member";
 import type { DimensionDef, Model, SourceDef } from "../model/types";
 import type { Cell } from "../query/types";
 import { formatTextTime } from "../time/instant";
+import type { Primitive } from "../types/primitives";
 import { sourceDef } from "./access";
 
 /**
  * One page of a source's rows: the member ids of the columns, the rows, and when more follow,
  * the cursor of the page after it (`encodeCursor`).
  */
-export type RecordPage = { columns: readonly string[]; rows: Cell[][]; next?: string };
+export type RecordPage = {
+	columns: readonly string[];
+	rows: Cell[][];
+	/** Each row's values of the source's key columns, in key order. */
+	keys?: Primitive[][];
+	next?: string;
+};
 
 export type Column = { id: string; dim: DimensionDef };
 
-/** The columns a records view shows, from the model's one rule (`recordDimensions`). */
-function columnsOf(model: Model, name: string, def: SourceDef): Column[] {
-	return recordDimensions(model, name).flatMap((n) => {
+/**
+ * Which columns a page shows and how it is ordered, when a caller decides (a drill's items):
+ * dimension names of the source. Each is checked to be one a records view may show.
+ */
+export type RecordShape = {
+	columns?: readonly string[];
+	order?: readonly (readonly [string, "asc" | "desc"])[];
+};
+
+/** The columns a records view shows, from the model's one rule (`recordDimensions`), or the caller's. */
+function columnsOf(model: Model, name: string, def: SourceDef, shape?: RecordShape): Column[] {
+	return (shape?.columns ?? recordDimensions(model, name)).flatMap((n) => {
 		const dim = def.dimensions[n];
 		return dim === undefined ? [] : [{ id: `${name}.${n}`, dim }];
 	});
@@ -35,7 +51,12 @@ export function decode(dim: DimensionDef, raw: unknown): Cell {
 }
 
 /** What a records view of a source reads: its columns, its order, and its key, which breaks every tie. */
-export function recordLayout(model: Model, source: string) {
+export function recordLayout(model: Model, source: string, shape?: RecordShape) {
 	const def = sourceDef(model, source);
-	return { def, columns: columnsOf(model, source, def), order: orderOf(def), key: def.key };
+	return {
+		def,
+		columns: columnsOf(model, source, def, shape),
+		order: shape?.order ?? orderOf(def),
+		key: def.key,
+	};
 }

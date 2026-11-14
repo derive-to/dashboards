@@ -23,6 +23,8 @@ export const MODEL_ISSUES = {
 	BUCKET_LABELS: "A bucket dimension has a different number of labels than buckets.",
 	COLLATION_MISSING: 'A string dimension does not declare "binary" or "ci".',
 	CONNECTION_MISSING: "A source has no connection.",
+	DRILL_PREFER_UNKNOWN:
+		"A source's drill.prefer names a field that is not a dimension, a join or a join's dimension of it.",
 	EXACT_EXPR_COEFFICIENT: "A whole-number factor in an exact expression is 2^31 or more.",
 	EXACT_EXPR_NOT_LINEAR: "An exact measure is not a linear sum of columns.",
 	EXACT_EXPR_TERMS: "An exact expression has too many terms.",
@@ -113,6 +115,10 @@ export const QUERY_REFUSALS = {
 	TILE_UNKNOWN: "The request names a widget or query the dashboard does not have.",
 	MODEL_FILTER_NOT_BOUND:
 		"A source's where holds a viewer value or a variable (the model check refuses it first).",
+	DRILL_INVALID:
+		"A drill step names a field the tile neither groups by nor can be broken down by, a window that is not a time range, or more steps than a path holds.",
+	ITEMS_OFF:
+		"A drill into a formula or a ratio lists no items: its value is computed, not counted from rows.",
 	CURSOR_INVALID:
 		"A records page names a cursor that is not the `next` an earlier page of the same view gave.",
 	RANGE_INVALID: "The date range is not valid.",

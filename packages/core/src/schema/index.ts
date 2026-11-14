@@ -12,6 +12,7 @@ export { type AnswerSchemas, answerSchemas, tileLineSchema } from "./answers";
 export { commandSchema, type ParsedCommands, parseCommands } from "./commands";
 export { customReadSchemas, groupedReadSchema, recordsReadSchema } from "./custom";
 export { documentSchema, type ParsedDocument, parseDocument } from "./document";
+export { drillSchema, drillStateSchema, drillViewSchema } from "./drill";
 export { type ParsedQuery, parseWireQuery, wireQuerySchema } from "./query";
 export { type JsonSchema, jsonSchema, toolSchemas } from "./tools";
-export { decodeView, picksSchema } from "./view";
+export { decodeDrill, decodeView, picksSchema } from "./view";

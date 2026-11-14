@@ -13,6 +13,7 @@ import type {
 	TileLine,
 	ValuesResponse,
 } from "../types/api";
+import type { DrillAnswer } from "../types/drill-api";
 import { documentSchema } from "./document";
 import { editingAnswers } from "./editing";
 import { issue } from "./issue";
@@ -45,6 +46,7 @@ const column = z.looseObject({
 	label: z.string(),
 	type: columnType,
 	unit: z.string().exactOptional(),
+	member: z.string().exactOptional(),
 	grain: grain.exactOptional(),
 	format: z.enum(["number", "percent", "currency", "duration"]).exactOptional(),
 	signed: z.literal(true).exactOptional(),
@@ -160,6 +162,34 @@ const records = z.looseObject({
 	next: z.string().exactOptional(),
 }) satisfies z.ZodType<RecordsResponse>;
 
+/** A drill's Breakdown or Over time, or a page of its items. */
+const drillAnswer = z.union([
+	result.extend({
+		by: z.enum(["breakdown", "trend"]),
+		unreadable: z.literal(true).exactOptional(),
+		count: cell,
+		share: z.number().exactOptional(),
+		offered: z.array(z.looseObject({ id: z.string(), label: z.string() })),
+		member: z.string().exactOptional(),
+		grain: grain.exactOptional(),
+		itemsOff: z.enum(["distinct", "formula"]).exactOptional(),
+	}),
+	z.looseObject({
+		by: z.literal("items"),
+		source: z.string(),
+		columns: z.array(recordColumn),
+		items: z.array(
+			z.looseObject({
+				source: z.string(),
+				key: z.record(z.string(), primitive),
+				values: z.record(z.string(), cell),
+			}),
+		),
+		next: z.string().exactOptional(),
+		count: z.number().exactOptional(),
+	}),
+]) satisfies z.ZodType<DrillAnswer>;
+
 const apiError = z.looseObject({ code: z.string(), message: z.string() });
 
 /** One line of a tiles stream: a tile's answer or refusal, by its place in the request; then done. */
@@ -190,7 +220,9 @@ export const answerSchemas = {
 	"/dashboards/get": dashboard,
 	"/dashboards/control-values": values,
 	"/dashboards/records": records,
+	"/dashboards/drill": drillAnswer,
 	"/query/run": queryAnswer,
+	"/query/drill": drillAnswer,
 	...editingAnswers,
 } satisfies { [P in keyof CoreContract]: z.ZodType<CoreContract[P]["answer"]> };
 

@@ -137,6 +137,8 @@ export type SourceDef = SourceRelation & {
 	dimensions: Record<DimensionName, DimensionDef>;
 	segments?: Record<string, WireFilter>;
 	limits?: { maxWindowDays?: number };
+	/** Drill-in: Breakdown's field order (`prefer`), or `false` never to drill into this source. */
+	drill?: false | { prefer: readonly string[] };
 };
 
 export type MemberMeta = {
@@ -208,8 +210,8 @@ export type TimeStorage =
 	| { iso_utc_fixed: { constraint: string; fractionDigits: number } }
 	| "text_parseable";
 
-export type DimensionDef = MemberMeta &
-	(
+/** `drill: false` never offers the field in a drill's Breakdown. */
+export type DimensionDef = MemberMeta & { drill?: false } & (
 		| {
 				kind: "string";
 				column: Column;

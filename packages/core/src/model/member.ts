@@ -58,17 +58,32 @@ export function resolveMeasure(
 	return model.sources[sourceName]?.measures[ref.name];
 }
 
+/** A dimension's place in a default records view: text first, then time, then the rest. */
+function shownRank(def: DimensionDef, isTime: boolean): number {
+	if (def.kind === "string" || def.kind === "ref" || def.kind === "bucket") return 0;
+	if (def.kind === "expr" && def.type === "string") return 0;
+	return isTime ? 1 : 2;
+}
+
+/** A records view's columns when the source names none: up to this many of its dimensions. */
+export const DEFAULT_RECORD_COLUMNS = 4;
+
 /**
- * The dimensions a records view of a source shows, by name: its `records.columns`, or every
- * dimension that is neither hidden nor sensitive.
+ * The dimensions a records view of a source shows, by name: its `records.columns`, or else up
+ * to four that are neither hidden, sensitive nor `drill: false`: its text fields, then its time
+ * field, then numbers and booleans, each in the model's order.
  */
 export function recordDimensions(model: Model, sourceName: string): string[] {
 	const def = model.sources[sourceName];
 	if (def === undefined) return [];
-	const names =
-		def.records?.columns ??
-		Object.entries(def.dimensions)
-			.filter(([, d]) => d.hidden !== true && d.sensitive !== true)
-			.map(([n]) => n);
-	return names.filter((n) => def.dimensions[n] !== undefined);
+	if (def.records !== undefined)
+		return def.records.columns.filter((n) => def.dimensions[n] !== undefined);
+	const time = def.time ?? Object.entries(def.dimensions).find(([, d]) => d.kind === "time")?.[0];
+	const rank = ([n, d]: [string, DimensionDef]) => shownRank(d, n === time);
+	return Object.entries(def.dimensions)
+		.filter(([, d]) => d.hidden !== true && d.sensitive !== true && d.drill !== false)
+		.filter(([n, d]) => d.kind !== "time" || n === time)
+		.toSorted((a, b) => rank(a) - rank(b))
+		.slice(0, DEFAULT_RECORD_COLUMNS)
+		.map(([n]) => n);
 }
