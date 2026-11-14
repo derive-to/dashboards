@@ -1,0 +1,126 @@
+import { type Doc, defineModel, type Viewer } from "@derive-to/dashboards-core";
+import { foldFunctionSql } from "@derive-to/dashboards-core/engine";
+import { PGlite } from "@electric-sql/pglite";
+import { beforeAll, describe, expect, it } from "vitest";
+import { deriveDashboards, postgresConnection } from "../src/index";
+
+/**
+ * A link drawn by someone who sees more: an admin sees every task, a member only their own. The
+ * admin's link to a customer only the admin's rows hold must not show that customer, its value or
+ * its rows to the member, with the summary or without it.
+ */
+const model = defineModel({
+	version: 1,
+	tenant: { keys: ["org"] },
+	policies: {},
+	sources: {
+		task: {
+			table: "task",
+			in: "main",
+			key: ["id"],
+			time: "createdAt",
+			tenant: { columns: { org: "org_id" } },
+			policy: {
+				rules: [
+					{ when: { roles: ["admin"] }, allow: "all" },
+					{ allow: { column: "owner", op: "equals", viewer: "id" } },
+				],
+			},
+			measures: { count: { kind: "count", merge: "sum" } },
+			dimensions: {
+				customer: { kind: "string", column: "customer", collation: "binary" },
+				status: { kind: "string", column: "status", collation: "binary" },
+				createdAt: { kind: "time", column: "created_at", storage: "timestamptz" },
+			},
+			records: { order: [["createdAt", "desc"]], columns: ["status"] },
+		},
+	},
+});
+
+const doc = {
+	specVersion: 1,
+	meta: { title: "T" },
+	tabs: [{ id: "main", title: "M", layout: [{ widget: "byCustomer", x: 0, y: 0, w: 6, h: 4 }] }],
+	widgets: {
+		byCustomer: {
+			kind: "bar",
+			title: "By customer",
+			queries: {
+				main: {
+					kind: "aggregate",
+					source: "task",
+					measures: [{ id: "n", measure: "task.count" }],
+					dimensions: [{ id: "c", member: "task.customer" }],
+				},
+			},
+		},
+	},
+	controls: [],
+	scope: { bySource: {} },
+} as const satisfies Doc;
+
+const db = new PGlite();
+const VIEWERS: Record<string, Viewer & { tenant: { org: string } }> = {
+	admin: { id: "u1", tenant: { org: "a" }, roles: ["admin"] },
+	member: { id: "u2", tenant: { org: "a" }, roles: [] },
+};
+const dash = deriveDashboards({
+	drill: true,
+	model,
+	viewer: (r: Request) => VIEWERS[r.headers.get("x-viewer") ?? ""] ?? null,
+	access: { can: () => true },
+	connections: {
+		main: postgresConnection({
+			run: async (t, p) => (await db.query<unknown[]>(t, [...p], { rowMode: "array" })).rows,
+		}),
+	},
+	dashboards: [{ key: "t", document: doc }],
+});
+
+const post = async (path: string, viewer: string, body: unknown): Promise<string> => {
+	const res = await dash.handler(
+		new Request(`http://app.test/api/dashboards${path}`, {
+			method: "POST",
+			headers: { "x-viewer": viewer },
+			body: JSON.stringify(body),
+		}),
+	);
+	return res.text();
+};
+
+beforeAll(async () => {
+	await db.exec(foldFunctionSql());
+	await db.exec(`CREATE TABLE task (id text PRIMARY KEY, org_id text, owner text, customer text, status text, created_at timestamptz);
+		INSERT INTO task VALUES ('t1','a','u1','Secret Merger Co','open','2026-11-01T10:00:00Z'),
+			('t2','a','u2','Public Co','open','2026-11-01T10:00:00Z');`);
+});
+
+/** The admin's link to the customer only the admin's rows hold. */
+async function adminLink() {
+	const tile = JSON.parse(
+		await post("/dashboards/tile", "admin", { dashboardId: "default:t", widgetId: "byCustomer" }),
+	) as { rows: unknown[][]; drill: { execution: string; answer: string } };
+	const at = tile.rows.findIndex((r) => r[0] === "Secret Merger Co");
+	return {
+		origin: { kind: "dashboard", dashboardId: "default:t", widgetId: "byCustomer", picks: {} },
+		execution: tile.drill.execution,
+		path: [`${tile.drill.answer}#${String(at)}`],
+		view: { by: "items" },
+	};
+}
+
+describe("a link drawn by a viewer who sees more", () => {
+	it("shows the opener nothing of a group their row rule hides, with the summary or without it", async () => {
+		const state = await adminLink();
+		const withSummary = await post("/dashboards/drill", "member", { state });
+		const without = await post("/dashboards/drill", "member", { state, summary: false });
+		expect(withSummary).not.toContain("Secret Merger Co");
+		expect(without).not.toContain("Secret Merger Co");
+		expect(withSummary).toContain(`"omitted":true`);
+	});
+
+	it("still opens the group for the admin who drew it", async () => {
+		const state = await adminLink();
+		expect(await post("/dashboards/drill", "admin", { state })).toContain("Secret Merger Co");
+	});
+});

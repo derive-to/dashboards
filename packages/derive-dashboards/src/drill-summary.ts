@@ -27,6 +27,7 @@ import {
 import { clockOf, drillRead, mayRead, readableFor } from "./drill-access";
 import type { Opened } from "./drill-open";
 import { operandLabel, shareOf } from "./drill-share";
+import { numberOf } from "./drill-totals";
 import type { Answered } from "./execute";
 import { servesRecords } from "./reading";
 
@@ -167,6 +168,10 @@ async function readOptional(
 		omitted: flag(o.omitted),
 	};
 }
+
+/** Whether a drill holds no row its viewer can see: its own count is zero, or not counted. */
+export const holdsNoRows = (summary: DrillSummary) =>
+	summary.itemCount === null || numberOf(summary.itemCount) === 0;
 
 export type Summed = { summary: DrillSummary; own: Answered; scoped: Scoped };
 

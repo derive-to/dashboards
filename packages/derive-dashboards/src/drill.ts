@@ -22,7 +22,7 @@ import { crumbs } from "./drill-crumbs";
 import { explanationView } from "./drill-explain";
 import { drillItems } from "./drill-items";
 import { cutTo, type Opened, openDrill } from "./drill-open";
-import { abilities, type Summed, summarize } from "./drill-summary";
+import { abilities, holdsNoRows, type Summed, summarize } from "./drill-summary";
 import { chosenView, groupedView } from "./drill-views";
 import { type Runtime, wire } from "./execute";
 
@@ -102,8 +102,11 @@ type Ready = {
 async function ready(o: Opened, body: DrillBody): Promise<Ready> {
 	const { set, line } = composed(o);
 	const offered = await offeredFields(o, set);
-	const summed = needsSummary(body) ? await summarize(o, set, line, offered) : undefined;
-	const empty = summed?.summary.itemCount === 0 || summed?.summary.itemCount === null;
+	// A link drawn by another viewer is always counted, so a step they cannot see is cut back
+	// even when the client asked for no summary.
+	const summed =
+		o.foreign || needsSummary(body) ? await summarize(o, set, line, offered) : undefined;
+	const empty = summed !== undefined && holdsNoRows(summed.summary);
 	return o.foreign && empty && o.selections.length > 0
 		? ready(cutTo(o, o.selections.length - 1), body)
 		: { o, set, line, offered, ...(summed === undefined ? {} : { summed }) };
