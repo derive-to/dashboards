@@ -21,6 +21,8 @@ export type Messages = ReviewMessages &
 		noData: string;
 		noRows: string;
 		dashboardFailed: string;
+		/** A dashboard already shown, while the server cannot be reached. */
+		dashboardUnreachable: string;
 		/** A dashboard this viewer cannot find: never published, removed, or not shared with them. */
 		dashboardMissing: string;
 		rowsFailed: string;

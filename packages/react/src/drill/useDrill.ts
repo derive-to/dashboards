@@ -164,8 +164,9 @@ function movesOf(state: DrillState | undefined, move: DrillChange) {
 
 /** Whether the answer is on its way, here, or failed. */
 function statusOf(asked: { data?: unknown; error?: unknown }): "loading" | "ready" | "error" {
-	if (asked.error !== undefined) return "error";
-	return asked.data === undefined ? "loading" : "ready";
+	// An answer already shown stays through a failed refresh; an error with nothing to show is one.
+	if (asked.data !== undefined) return "ready";
+	return asked.error === undefined ? "loading" : "error";
 }
 
 /**

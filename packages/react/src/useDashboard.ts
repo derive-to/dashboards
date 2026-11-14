@@ -67,7 +67,9 @@ export function useDashboard(
 	});
 	useOpenOnce(editable && loaded.data?.unpublished === true, edit.start);
 	return {
-		error: loaded.error !== undefined,
+		// Failed with nothing to show; with a dashboard already read, it stays and `unreachable` says so.
+		error: loaded.error !== undefined && loaded.data === undefined,
+		unreachable: loaded.error !== undefined && loaded.data !== undefined,
 		/** The dashboard is not there for this viewer: not published yet, removed, or not theirs. */
 		missing: loaded.error instanceof DashboardsError && loaded.error.code === "NOT_FOUND",
 		doc: edit.draft?.doc ?? loaded.data?.document,

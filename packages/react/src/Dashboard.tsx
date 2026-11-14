@@ -51,6 +51,29 @@ function focusOpener(widgetId: string | undefined) {
 	});
 }
 
+/** The dashboard could not be read and there is nothing to show: say so, and offer to try again. */
+function LoadFailed({ onRetry }: { onRetry: () => void }) {
+	const { messages } = useDashboards();
+	return (
+		<div className="dd-tile-error" role="alert">
+			{messages.dashboardFailed}{" "}
+			<button type="button" className="dd-button dd-quiet" onClick={onRetry}>
+				{messages.drillRetry}
+			</button>
+		</div>
+	);
+}
+
+/** The dashboard stays while the server cannot be reached, and says so quietly. */
+function Unreachable() {
+	const { messages } = useDashboards();
+	return (
+		<p className="dd-tile-note" role="status">
+			{messages.dashboardUnreachable}
+		</p>
+	);
+}
+
 export function Dashboard(props: DashboardProps) {
 	const { messages } = useDashboards();
 	const board = useBoard(props);
@@ -58,12 +81,7 @@ export function Dashboard(props: DashboardProps) {
 	const [fresh, setFresh] = useState<string>();
 	const { error, edit, shown, view } = board;
 	if (board.missing) return <div className="dd-tile-state">{messages.dashboardMissing}</div>;
-	if (error)
-		return (
-			<div className="dd-tile-error" role="alert">
-				{messages.dashboardFailed}
-			</div>
-		);
+	if (error) return <LoadFailed onRetry={board.refresh} />;
 	if (shown?.tab === undefined) return <div className="dd-dashboard" aria-busy="true" />;
 	const tab = shown.tab;
 	if (building !== undefined && edit.draft !== undefined)
@@ -89,6 +107,7 @@ export function Dashboard(props: DashboardProps) {
 			<DrillScope id={props.id} board={board} drill={props}>
 				<div className="dd-board">
 					<Bars board={board} props={props} />
+					{board.unreachable ? <Unreachable /> : null}
 					<Canvas
 						board={board}
 						shown={{ ...shown, tab }}
