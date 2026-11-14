@@ -3,6 +3,7 @@ import { memo, type ReactNode } from "react";
 import { useDashboards } from "./context";
 import { useTileDrill } from "./drill/host";
 import type { TileDrill } from "./drill/props";
+import { formatInstantAt } from "./format";
 
 type Props = {
 	widgetId: string;
@@ -117,6 +118,19 @@ const hasRows = (result: TileResult | undefined) =>
 	result.unreadable !== true &&
 	result.rows.length > 0;
 
+/** The time a tile's answer covers, as it read it ("Oct 15, 2026 to Nov 14, 2026"), so a reader knows its window. */
+function Span({ result }: { result: Props["result"] }) {
+	const format = useDashboards();
+	if (result === undefined || "error" in result) return null;
+	const range = result.receipt.range;
+	if (range === undefined) return null;
+	const zone = result.receipt.calendar.timezone;
+	const day = (at: string) => formatInstantAt(at, "day", format.locale, zone);
+	return (
+		<p className="dd-tile-span">{format.messages.drillRange(day(range.from), day(range.to))}</p>
+	);
+}
+
 /**
  * One widget: its title, then its answer, a refusal, or an empty state; and the rows behind it
  * on request (Rows opens its drill on Items). It draws again only when one of its props changes.
@@ -152,6 +166,7 @@ export const Tile = memo(function Tile(props: Props) {
 					{props.actions}
 				</span>
 			</header>
+			<Span result={props.result} />
 			<div className="dd-tile-body">
 				<Body
 					widget={props.widget}

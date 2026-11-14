@@ -97,6 +97,15 @@ function lineClick(drill: TileRendererProps["drill"], drawn: ReturnType<typeof t
 }
 
 /** A line per series over the x axis, usually time buckets. */
+/**
+ * What every chart is drawn with: the marks list is the keyboard path, so the chart itself is
+ * not a second, empty tab stop (Recharts' own layer).
+ */
+const CHART = {
+	accessibilityLayer: false,
+	margin: { top: 4, right: 8, bottom: 0, left: 0 },
+} as const;
+
 export function LineTile(props: TileRendererProps) {
 	const { answer, locale, drill } = props;
 	const [focused, setFocused] = useState<Focused>(null);
@@ -106,11 +115,7 @@ export function LineTile(props: TileRendererProps) {
 	return (
 		<div className="dd-chart" data-drillable={drill !== undefined}>
 			<ResponsiveContainer>
-				<LineChart
-					data={points}
-					margin={{ top: 4, right: 8, bottom: 0, left: 0 }}
-					{...(drill === undefined ? {} : { onClick })}
-				>
+				<LineChart {...CHART} data={points} {...(drill === undefined ? {} : { onClick })}>
 					<CartesianGrid stroke="var(--dd-line)" vertical={false} />
 					<XAxis
 						dataKey="x"
@@ -155,7 +160,7 @@ export function BarTile(props: TileRendererProps) {
 	return (
 		<div className="dd-chart" data-drillable={drill !== undefined}>
 			<ResponsiveContainer>
-				<BarChart data={points} maxBarSize={56} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
+				<BarChart {...CHART} data={points} maxBarSize={56}>
 					<CartesianGrid stroke="var(--dd-line)" vertical={false} />
 					<XAxis
 						dataKey="x"

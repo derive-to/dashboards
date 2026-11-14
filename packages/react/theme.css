@@ -418,6 +418,11 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
+	.dd-tile-span {
+		font-size: 11px;
+		color: var(--dd-muted);
+		margin: 0 0 4px;
+	}
 	.dd-tile-body {
 		flex: 1;
 		min-height: 0;
