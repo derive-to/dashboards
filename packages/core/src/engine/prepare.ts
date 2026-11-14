@@ -9,21 +9,7 @@ import type { KeyCol, Prepared } from "./statement";
 import { bucketSql, type InstantOnce, instantOnce, queryTime, rangeSql, type Span } from "./time";
 import { isCi, type Parts, twoStep } from "./two-step";
 
-type Rows = Pick<Prepared, "scope" | "from" | "where" | "bucketJoin" | "period"> & {
-	at?: Fragment;
-};
-
-/**
- * Two spans read at once (`sql-periods.ts`), the period asked and its comparison period: they
- * share no instant, so each row is in one at most, and its period is 0 or 1 by which.
- */
-export type Periods = readonly [Span, Span];
-
-/** The span both periods lie in: what the bucket and the row's instant are computed over. */
-const hullOf = ([a, b]: Periods): Span => ({
-	from: Math.min(a.from, b.from),
-	to: Math.max(a.to, b.to),
-});
+type Rows = Pick<Prepared, "scope" | "from" | "where" | "bucketJoin"> & { at?: Fragment };
 
 const and = (parts: readonly Fragment[]) =>
 	parts.length === 0 ? sql`TRUE` : join(parts, sql` AND `);
@@ -50,11 +36,8 @@ function keyCol(b: Build, m: MemberSql, rows: Rows, i: number): KeyCol {
 	};
 }
 
-/**
- * The fact's rows the query reads: its scope with the joins its members need, and its WHERE.
- * With `periods`, the rows of either span, each with its period (`Prepared.period`).
- */
-function factRows(b: Build, query: WireQuery, span: Span | undefined, periods?: Periods): Rows {
+/** The fact's rows the query reads: its scope with the joins its members need, and its WHERE. */
+function factRows(b: Build, query: WireQuery, span: Span | undefined): Rows {
 	const measures = queryMeasures(b, query);
 	const filter = bound(query.filters);
 	const members = [
@@ -70,21 +53,13 @@ function factRows(b: Build, query: WireQuery, span: Span | undefined, periods?: 
 		members,
 	);
 	const time = queryTime(b, query);
-	const once = instantOnce(b, query, time, periods === undefined ? span : hullOf(periods));
-	const spans = periods ?? (span === undefined ? [] : [span]);
-	const ranges = time === undefined ? [] : spans.map((s) => rangeSql(b, time, s, once?.at));
+	const once = instantOnce(b, query, time, span);
 	const where = [
 		...(filter === undefined ? [] : [filterSql(b, fact.scope, filter)]),
 		...b.plan.guards.map((g) => guardSql(b, fact.scope, g)),
-		...(ranges.length > 1 ? [sql`((${join(ranges, sql`) OR (`)}))`] : ranges),
+		...(time === undefined || span === undefined ? [] : [rangeSql(b, time, span, once?.at)]),
 	];
-	const rows = { scope: fact.scope, where: and(where), ...instantJoin(fact.from, once) };
-	const [first] = ranges;
-	if (periods === undefined || first === undefined) return rows;
-	// The row's period, as a column, so a window can partition by it: 0 in the first span.
-	const mark = sql`SELECT CASE WHEN ${first} THEN 0 ELSE 1 END AS ${ident("m")}`;
-	const from = sql`${rows.from} CROSS JOIN LATERAL (${mark}) AS ${ident("period")}`;
-	return { ...rows, from, period: ident("period", "m") };
+	return { scope: fact.scope, where: and(where), ...instantJoin(fact.from, once) };
 }
 
 /** The row's instant joined to every level's rows, or, when no range reads it, to the bucket's. */
@@ -144,18 +119,13 @@ export function prepareTwoStep(
  * when every measure merges over groups; with a distinct count or a percentile, in one step
  * through a fold join.
  */
-export function prepare(
-	b: Build,
-	query: WireQuery,
-	span: Span | undefined,
-	periods?: Periods,
-): Prepared {
-	const rows = factRows(b, query, span, periods);
+export function prepare(b: Build, query: WireQuery, span: Span | undefined): Prepared {
+	const rows = factRows(b, query, span);
 	const dims = (query.dimensions ?? []).map((d) => memberSql(b, rows.scope, d.member));
 	const parts: Parts = {
 		measures: queryMeasures(b, query).map((m) => measureCols(b, rows.scope, m.def, m.line)),
 		nan: nanPart(b, query, rows.scope.alias),
-		bucket: bucketOf(b, query, rows, periods === undefined ? span : hullOf(periods)),
+		bucket: bucketOf(b, query, rows, span),
 	};
 	const staged = dims.some((m) => isCi(m)) && parts.measures.every((m) => m.parts !== undefined);
 	return staged ? twoStep(b, rows, dims, parts) : oneStep(b, rows, dims, parts);

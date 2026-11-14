@@ -30,11 +30,6 @@ export type Prepared = {
 	/** NaN in any decimal column the measures read, counted, when they read one. */
 	nan: Part | undefined;
 	staged: Staged | undefined;
-	/**
-	 * Each row's period, 0 or 1, when one statement reads a query's two periods
-	 * (`sql-periods.ts`): every level groups by it first, and a total is per period.
-	 */
-	period?: Fragment;
 };
 
 const and = (parts: readonly Fragment[]) =>
@@ -76,10 +71,6 @@ function tail(p: Prepared, level: Level, grouped: number): Fragment {
 	return sql`${having}${order}${take}`;
 }
 
-/** A window over every group of the row's period: of every group, when there is one period. */
-const overPeriod = (p: Prepared): Fragment =>
-	p.period === undefined ? sql` OVER ()` : sql` OVER (PARTITION BY ${p.period})`;
-
 /**
  * Columns after the measures: a series' groups (`seriesCols`); with `totals`, the measures over
  * every group (windows, so before any LIMIT); then the NaN count over every group.
@@ -87,7 +78,7 @@ const overPeriod = (p: Prepared): Fragment =>
 function extras(p: Prepared, level: Level): Fragment[] {
 	return [
 		...(level.series === undefined ? [] : seriesCols(p)),
-		...(level.totals === true ? p.measures.flatMap((m) => windowOf(m, overPeriod(p)).sql) : []),
+		...(level.totals === true ? p.measures.flatMap((m) => windowOf(m).sql) : []),
 		...(p.nan === undefined ? [] : [mergeOf(p.nan, p.nan.agg, sql` OVER ()`)]),
 	];
 }
@@ -105,25 +96,14 @@ export function levelSql(b: Build, p: Prepared, level: Level): Fragment {
 	return level.series === undefined ? body : seriesSql(p, level.series, body);
 }
 
-/** What a level groups by: the period, the bucket, then the keys, as each is read. */
-const groupByOf = (p: Prepared, level: Level): Fragment[] => [
-	...(p.period === undefined ? [] : [p.period]),
-	...(level.bucket && p.bucket !== undefined ? [p.bucket] : []),
-	...(level.keys ? p.keys.map((k) => k.sql) : []),
-];
-
-/** A level's grouped SELECT, without a series' ranking; `more` columns end each row. */
-export function groupedSql(
-	b: Build,
-	p: Prepared,
-	level: Level,
-	more: readonly Fragment[] = [],
-): Fragment {
-	const groupBy = groupByOf(p, level);
+function groupedSql(b: Build, p: Prepared, level: Level): Fragment {
+	const groupBy = [
+		...(level.bucket && p.bucket !== undefined ? [p.bucket] : []),
+		...(level.keys ? p.keys.map((k) => k.sql) : []),
+	];
 	const labels = level.keys ? p.keys.flatMap((k) => (k.label === undefined ? [] : [k.label])) : [];
 	const grouping = level.series === undefined ? groupBy : seriesKeys(groupBy, p.keys.length);
-	const measures = p.measures.flatMap((m) => m.sql);
-	const select = [...grouping, ...labels, ...measures, ...extras(p, level), ...more];
+	const select = [...grouping, ...labels, ...p.measures.flatMap((m) => m.sql), ...extras(p, level)];
 	const restrict = level.restrict === undefined ? [] : [restrictSql(b, p, level.restrict)];
 	const rest = sql`${positions(groupBy.length)}${tail(p, level, groupBy.length)}`;
 	if (p.staged !== undefined) {

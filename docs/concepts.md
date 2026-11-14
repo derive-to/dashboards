@@ -467,19 +467,15 @@ compares periods runs three statements, the rankings and then one per period.
 
 The comparison period of a grouped query keeps only the groups the period asked has. Where no
 decimal column is checked for NaN (so a narrower read hides nothing), it reads only those
-groups; otherwise it reads every group and the rest are dropped.
+groups, after the period asked; otherwise it reads every group and the rest are dropped.
 
-On Postgres both periods are read by one statement per level, when their ranges share no
-instant: the rows of either range, each grouped first by its period (0 or 1, a lateral column),
-each period ranked and cut by its own order and limit (`row_number()` over the period), and the
-comparison period's groups kept to those of the period asked (`bool_or` over the keys) where it
-narrows. A weekly total, an overview tile and a top N that compare periods are each one
-statement, where they were two. Postgres reads the fact once for both ranges (one scan of
-either index range, or one sequential scan where there is no index), and the session one
-round trip fewer; grouping by the period costs a hash per row, so with an index on the time
-column and no round trip to save (PGlite in the same process) the one statement is slower
-than the two by a tenth to a fifth (a weekly total over 53,000 rows, 36 ms against 33),
-and as fast without one (49 ms against 50).
+Each period is its own statement; a session that may run statements at once
+(`ReadSession.concurrent`) runs the two together. Reading both in one statement, grouped first
+by a period mark, was measured and not taken: one statement where there were two, but grouping
+by the period costs a hash per row, so on PGlite (200,000 rows, an index on the time column)
+it was slower by a tenth to a fifth (a weekly total 36 ms against 33, an overview tile 40
+against 35, a top 5 of a decimal sum 49 against 41), and only as fast without the index (49
+against 50), while concurrent sessions already hide the second round trip.
 
 An answer is one list of rows in one layout, `[bucket?, ...dimensions, ...values]`. A row
 that stands for many values of a dimension says so in that cell with a mark, never a null

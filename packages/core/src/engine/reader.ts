@@ -55,11 +55,6 @@ export type Reads = {
 	 * (here, none is counted): then a comparison period reads only the groups of the period asked.
 	 */
 	narrows?: boolean;
-	/**
-	 * A comparison period's reads that find levels in the statements of the period asked
-	 * (`Store.pair`): read after the period asked, never at once with it.
-	 */
-	paired?: boolean;
 };
 
 /** What a records page reads, decided before the store: the shaped query and the page. */
@@ -80,9 +75,6 @@ export type RecordsAsk = {
 /** A records page's rows as cells by column, and where each is in the order (`RecordsAsk.page`). */
 export type RecordRows = { rows: RecordPage["rows"]; at: Primitive[][] };
 
-/** A query in one period, as `Store.pair` takes it. */
-export type PeriodRead = { query: WireQuery; span: Span | undefined };
-
 /** One request's reads from one store. */
 export type Store = {
 	reads(query: WireQuery, span: Span | undefined): Reads;
@@ -90,11 +82,6 @@ export type Store = {
 	sources(): SourceName[];
 	/** The rows of a records page, `limit` and one more, as cells by column. */
 	records(ask: RecordsAsk): Promise<RecordRows>;
-	/**
-	 * The reads of a query and of its comparison period's query, when the store reads both
-	 * periods in one statement per level; the first's are read before the second's.
-	 */
-	pair?(first: PeriodRead, second: PeriodRead): readonly [Reads, Reads] | undefined;
 	/** Every limited dimension's kept values in one read, when the store can rank them so. */
 	keptBySets?(query: WireQuery): Promise<{ kept: Kept; truncated: boolean } | undefined>;
 };

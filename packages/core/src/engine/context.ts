@@ -1,8 +1,7 @@
-import type { Span } from "../time/range";
 import { planAccess } from "./access";
 import { check, spanOf } from "./checks";
 import type { AccessPlan } from "./plan";
-import type { Pass, Reader, Reads, Store } from "./reader";
+import type { Pass, Reader, Store } from "./reader";
 import type { EngineInput } from "./types";
 
 /** One request: checked, its access bound for every source, and its store opened. */
@@ -18,14 +17,9 @@ export function startBase(input: EngineInput, reader: Reader): Base {
 	return { input, plan, store: reader.open(input, plan), concurrent: reader.concurrent === true };
 }
 
-/** A query's pass: its span, and its reads from the store unless `given` (`Store.pair`). */
-export function passFor(
-	base: Base,
-	query: EngineInput["query"],
-	given?: { span: Span | undefined; reads: Reads },
-): Pass {
-	const span = given === undefined ? spanOf(base.input, query) : given.span;
-	const reads = given?.reads ?? base.store.reads(query, span);
+export function passFor(base: Base, query: EngineInput["query"]): Pass {
+	const span = spanOf(base.input, query);
+	const reads = base.store.reads(query, span);
 	return { input: base.input, plan: base.plan, query, span, reads, concurrent: base.concurrent };
 }
 
