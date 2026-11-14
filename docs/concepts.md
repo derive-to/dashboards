@@ -438,7 +438,9 @@ never builds a link. `itemLinks` (`{ order: "/orders/{id}" }`) turns items into 
 React UI and for agents; given to the server, each item carries its `link`, so a browser client
 needs no copy of the templates. `{id}` and `{key.<column>}` are in
 [React](react.md#item-links). `itemLinks` is checked when the server starts: a source the model
-lacks, or a `{key.<column>}` not in that source's key, stops it.
+lacks, a template that is not a path or an absolute URL, a `javascript:` or `data:` scheme, a
+part other than `{id}` or `{key.<column>}`, or a `{key.<column>}` not in that source's key
+stops it.
 
 ### `secret`
 

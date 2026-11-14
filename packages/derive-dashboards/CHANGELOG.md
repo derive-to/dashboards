@@ -55,7 +55,7 @@
 - A dashboard and an open drill stay on screen through a failed refresh, with a quiet "Can't reach the server"; a first load that fails offers Try again.
 - `records` takes a `title` alone; `itemLinks` refuses a template naming anything but `{id}` or `{key.<column>}`; a production server with no `secret` warns at startup; `<DrillPanel controller={d} />` needs no state of its own.
 
-- Breakdown works with no setup: a source with no `drill.prefer` and no small-valued field offers its own plain fields (never its key or a join key). List a source's `drill.prefer` to choose and order them.
+- Breakdown offers a source's `drill.prefer` fields, then its fields with a known small set of values. Free text and ids are never guessed at: a source with neither opens on Over time or Items.
 - An Other link opened by a viewer who sees less names no group it leaves out (its receipt carries no filter for them). A distinct value links only to a row the viewer's row rules show. A drill reads live, never from the answer cache.
 - A ratio lists its rows only when it is a rate of rows (both lines count rows, the numerator inside the denominator); others say why (`RATIO_NOT_ROWS`).
 - A distinct list's footer counts its values; every count past 10,000 reads "10,000+". A refresh drops pages read after the old first page; a page read stops when the drill moves on.

@@ -61,6 +61,8 @@ describe("a link template", () => {
 		expect(linkTemplateIssues("orders/{id}", ["id"])).toHaveLength(1);
 		expect(linkTemplateIssues("/orders/{nope}", ["id"])).toHaveLength(1);
 		expect(linkTemplateIssues("/orders/{key.slug}", ["id"])).toHaveLength(1);
+		expect(linkTemplateIssues("javascript:alert({id})", ["id"])).toHaveLength(1);
+		expect(linkTemplateIssues("https://crm.example/orders/{id}", ["id"])).toEqual([]);
 	});
 });
 

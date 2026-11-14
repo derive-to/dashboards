@@ -1,7 +1,23 @@
 import { canonical, type Primitive, type WireQuery } from "@derive-to/dashboards-core";
 import { KEY_FIELD, ROW_COUNT } from "@derive-to/dashboards-core/engine";
-import { drillRead } from "./drill-access";
+import { drillRead, mayList } from "./drill-access";
 import type { Opened } from "./drill-open";
+import { HttpError } from "./http";
+
+/**
+ * Whether distinct values may link to another source's rows: the viewer may list its rows and
+ * view that source itself. The tile's own grant never stands in for a source it did not read.
+ */
+export async function mayLink(o: Opened, source: string): Promise<boolean> {
+	const { principal } = o.scope;
+	if (principal.channel !== "user") return false;
+	const can = o.x.rt.options.access.can;
+	const [records, own] = await Promise.all([
+		mayList(o, source),
+		Promise.resolve(can(principal.viewer, "view", { kind: "source", id: source })),
+	]);
+	return records && own === true;
+}
 
 /**
  * Which of a page's distinct values name a row of the linked source this viewer can see: one
@@ -23,6 +39,12 @@ export async function visibleTargets(
 		dimensions: [{ id: "d1", member }],
 		filters: { member, op: "in", values: [...values] },
 	};
-	const answer = await drillRead(o, query, [member]);
-	return new Set(answer.rows.map((row) => canonical(row[0] ?? null)));
+	try {
+		const answer = await drillRead(o, query, [member]);
+		return new Set(answer.rows.map((row) => canonical(row[0] ?? null)));
+	} catch (error) {
+		// A key this viewer may not read leaves every value plain; the list itself still answers.
+		if (error instanceof HttpError && error.status === 403) return new Set();
+		throw error;
+	}
 }

@@ -63,16 +63,18 @@ const db = new PGlite();
 const VIEWERS: Record<string, Viewer> = {
 	full: { id: "u1", roles: ["admin"] },
 	narrow: { id: "u2", roles: ["admin"] },
+	sourceless: { id: "u3", roles: ["admin"] },
 	self: { id: "p1" },
 };
 const dash = deriveDashboards({
 	drill: true,
 	model,
 	viewer: (r: Request) => VIEWERS[r.headers.get("x-viewer") ?? ""] ?? null,
-	// The narrow viewer may not list people's rows.
+	// The narrow viewer may not list people's rows; the sourceless one may, but not view the source.
 	access: {
 		can: (viewer, _verb, resource) =>
-			!(viewer.id === "u2" && resource.kind === "records" && resource.source === "person"),
+			!(viewer.id === "u2" && resource.kind === "records" && resource.source === "person") &&
+			!(viewer.id === "u3" && resource.kind === "source" && resource.id === "person"),
 	},
 	connections: {
 		main: postgresConnection({
@@ -128,6 +130,14 @@ describe("a distinct value of a join's key", () => {
 		]);
 		const narrow = await usersOf("narrow");
 		expect(narrow.map((i) => [i.source, i.link, i.key])).toEqual([
+			["event", undefined, undefined],
+			["event", undefined, undefined],
+		]);
+	});
+
+	it("is a plain value for a viewer who may list people's rows but not view the source", async () => {
+		const sourceless = await usersOf("sourceless");
+		expect(sourceless.map((i) => [i.source, i.link, i.key])).toEqual([
 			["event", undefined, undefined],
 			["event", undefined, undefined],
 		]);

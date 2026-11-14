@@ -32,6 +32,9 @@ export function linkTemplateIssues(template: string, key: readonly string[]): st
 	const issues: string[] = [];
 	if (!/^(?:\/|[a-z][a-z\d+.-]*:)/iu.test(template))
 		issues.push(`"${template}": a link starts with "/" or a scheme ("https://").`);
+	// A link a person clicks never runs script: the schemes a browser executes are refused.
+	if (/^\s*(?:javascript|vbscript|data):/iu.test(template))
+		issues.push(`"${template}": a link cannot run script or carry inline data.`);
 	for (const [, part = ""] of template.matchAll(/\{([^{}]*)\}/gu)) {
 		const column = part.startsWith("key.") ? part.slice(4) : undefined;
 		if (part !== "id" && column === undefined)

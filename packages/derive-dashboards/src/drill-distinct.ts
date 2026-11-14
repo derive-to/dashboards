@@ -12,11 +12,11 @@ import {
 } from "@derive-to/dashboards-core";
 import { distinctQuery, EngineError } from "@derive-to/dashboards-core/engine";
 import { openCursor, sealCursor } from "./cursor-seal";
-import { drillRead, mayList, running } from "./drill-access";
+import { drillRead, running } from "./drill-access";
 import { fingerprint } from "./drill-identity";
 import { itemId, keyHidden, linked } from "./drill-item-id";
 import type { Opened } from "./drill-open";
-import { visibleTargets } from "./drill-targets";
+import { mayLink, visibleTargets } from "./drill-targets";
 import { bind } from "./execute";
 
 /** A page of Items, distinct values or rows. */
@@ -100,12 +100,12 @@ async function distinctItem(
 }
 
 /**
- * The row each distinct value links to: only when the field is a join's key, the viewer may list
- * that source's rows, and their own row rules let them see that row (one read for the page).
+ * The row each distinct value links to: only when the field is a join's key, the viewer may view
+ * that source and list its rows, and their own row rules let them see that row (one read for the page).
  */
 async function linkedTargets(o: Opened, field: string, shown: readonly (readonly ResultCell[])[]) {
 	const joined = joinedKey(o, field);
-	const target = joined !== undefined && (await mayList(o, joined.source)) ? joined : undefined;
+	const target = joined !== undefined && (await mayLink(o, joined.source)) ? joined : undefined;
 	const plain = shown.flatMap((row) => {
 		const v = cellOf(row[0]);
 		return typeof v === "object" || v === null ? [] : [v];

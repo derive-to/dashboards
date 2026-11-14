@@ -4,7 +4,7 @@ import { defineModel } from "../src/index";
 import { drillMembers } from "../src/query/drill/fields";
 
 describe("which fields a drill offers with no setup", () => {
-	it("with no hint and no small field, offers every plain field but the key and join keys", () => {
+	it("with no hint and no small field, offers no field, free text and ids included", () => {
 		const plain = defineModel({
 			version: 1,
 			sources: {
@@ -24,7 +24,30 @@ describe("which fields a drill offers with no setup", () => {
 				},
 			},
 		});
-		expect(drillMembers(plain, "ticket", () => true)).toEqual(["ticket.queue", "ticket.channel"]);
+		expect(drillMembers(plain, "ticket", () => true)).toEqual([]);
+	});
+
+	it("offers the fields drill.prefer names, in its order", () => {
+		const preferred = defineModel({
+			version: 1,
+			sources: {
+				ticket: {
+					in: "main",
+					key: ["id"],
+					drill: { prefer: ["channel", "queue"] },
+					measures: { count: { kind: "count", merge: "sum" } },
+					dimensions: {
+						subject: { kind: "string", column: "subject", collation: "binary" },
+						queue: { kind: "string", column: "queue", collation: "binary" },
+						channel: { kind: "string", column: "channel", collation: "binary" },
+					},
+				},
+			},
+		});
+		expect(drillMembers(preferred, "ticket", () => true)).toEqual([
+			"ticket.channel",
+			"ticket.queue",
+		]);
 	});
 });
 

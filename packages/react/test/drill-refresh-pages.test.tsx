@@ -1,0 +1,127 @@
+import type { DrillAnswer, DrillBody, DrillState } from "@derive-to/dashboards-core";
+import { act, cleanup, render, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { DashboardsProvider, type DrillController, useDrill } from "../src/index";
+import { fakeClient } from "./fake";
+
+afterEach(cleanup);
+
+const state: DrillState = {
+	origin: { kind: "dashboard", dashboardId: "default:acme", widgetId: "byStatus", picks: {} },
+	execution: "exec",
+	path: ["status#0"],
+	view: { by: "items" },
+};
+
+/** A server whose first page is sealed anew on each read: page cursors name their generation. */
+function server() {
+	let generation = 0;
+	const release: (() => void)[] = [];
+	const page = (id: string, next?: string): DrillAnswer => ({
+		state,
+		path: [],
+		view: {
+			by: "items",
+			source: "task",
+			columns: [],
+			items: [{ source: "task", id, values: {} }],
+			sort: "records",
+			...(next === undefined ? {} : { next }),
+		},
+	});
+	const drill = (body: DrillBody): Promise<DrillAnswer> => {
+		const after = body.page?.after;
+		if (after === undefined) {
+			generation += 1;
+			return Promise.resolve(page(`g${String(generation)}-1`, `g${String(generation)}`));
+		}
+		const answer = page(`${after}-2`);
+		// The first generation's page two waits until the test lets it go.
+		if (after === "g1" && generation > 1)
+			return new Promise((resolve) => {
+				release.push(() => {
+					resolve(answer);
+				});
+			});
+		return Promise.resolve(answer);
+	};
+	return { client: { ...fakeClient([]), drill }, release };
+}
+
+describe("Show more after Refresh", () => {
+	it("drops the old pages and reads the new chain's page two", async () => {
+		const held: { d?: DrillController } = {};
+		function Probe() {
+			held.d = useDrill({
+				state,
+				onStateChange: () => {
+					// The host keeps its state.
+				},
+			});
+			return null;
+		}
+		const { client } = server();
+		render(
+			<DashboardsProvider client={client} locale="en-US">
+				<Probe />
+			</DashboardsProvider>,
+		);
+		const ids = () => held.d?.items.items.map((i) => i.id);
+		await waitFor(() => {
+			expect(ids()).toEqual(["g1-1"]);
+		});
+		await act(() => held.d?.items.more());
+		expect(ids()).toEqual(["g1-1", "g1-2"]);
+		act(() => {
+			held.d?.retry();
+		});
+		await waitFor(() => {
+			expect(ids()).toEqual(["g2-1"]);
+		});
+		await act(() => held.d?.items.more());
+		expect(ids()).toEqual(["g2-1", "g2-2"]);
+	});
+
+	it("ignores a page of the old chain that lands after the refresh", async () => {
+		const held: { d?: DrillController } = {};
+		function Probe() {
+			held.d = useDrill({
+				state,
+				onStateChange: () => {
+					// The host keeps its state.
+				},
+			});
+			return null;
+		}
+		const { client, release } = server();
+		render(
+			<DashboardsProvider client={client} locale="en-US">
+				<Probe />
+			</DashboardsProvider>,
+		);
+		const ids = () => held.d?.items.items.map((i) => i.id);
+		await waitFor(() => {
+			expect(ids()).toEqual(["g1-1"]);
+		});
+		// The first read of page two is slow: Refresh lands before it does.
+		const slow = held.d?.items.more;
+		act(() => {
+			held.d?.retry();
+		});
+		await waitFor(() => {
+			expect(ids()).toEqual(["g2-1"]);
+		});
+		const late = act(() => slow?.());
+		await waitFor(() => {
+			expect(release).toHaveLength(1);
+		});
+		act(() => {
+			release[0]?.();
+		});
+		await late;
+		expect(ids()).toEqual(["g2-1"]);
+		expect(held.d?.items.loadingMore).toBe(false);
+		await act(() => held.d?.items.more());
+		expect(ids()).toEqual(["g2-1", "g2-2"]);
+	});
+});

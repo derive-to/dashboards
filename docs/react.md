@@ -323,8 +323,9 @@ URL:
 | Hidden (`records.key: "hide"`, or a sensitive or hidden field reads a key column) | An opaque id sealed by the server; no link is built | No link is built |
 
 A key value that is empty builds no link either. `itemLinks` is checked when the server starts:
-a source the model lacks, or a `{key.<column>}` not in that source's key, stops it with the
-problem named. `ItemLinksFor<typeof model>` (from `derive-dashboards/core`) types a map you keep
+a source the model lacks, a template that is not a path or an absolute URL, a `javascript:` or
+`data:` scheme, a part other than `{id}` or `{key.<column>}`, or a `{key.<column>}` not in that
+source's key stops it with the problem named. `ItemLinksFor<typeof model>` (from `derive-dashboards/core`) types a map you keep
 elsewhere.
 
 `itemHref(item)` decides each link itself and wins over the template: return a string for that

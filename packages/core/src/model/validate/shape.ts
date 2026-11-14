@@ -106,6 +106,24 @@ export function shapeIssues(model: Model): Issue[] {
 	});
 }
 
+/** Each entry of `records.order` is a field and a direction: `["createdAt", "desc"]`. */
+function orderShape(order: unknown, path: Path): Issue[] {
+	if (!Array.isArray(order)) return [];
+	return order.flatMap((entry: unknown, i) =>
+		Array.isArray(entry) &&
+		entry.length === 2 &&
+		typeof entry[0] === "string" &&
+		(entry[1] === "asc" || entry[1] === "desc")
+			? []
+			: [
+					shape(
+						[...path, i],
+						'Each order entry is a field and a direction: ["createdAt", "desc"].',
+					),
+				],
+	);
+}
+
 /** A source's `records` (its lists) and `noun` (its two words), shaped so later checks can read them. */
 function hintShape(source: Loose, path: Path): Issue[] {
 	const records = source["records"];
@@ -122,6 +140,7 @@ function hintShape(source: Loose, path: Path): Issue[] {
 			: [shape([...path, "records"], "records is an object: { title, columns, order, key }.")]),
 		...list("columns"),
 		...list("order"),
+		...orderShape(isObject(records) ? records["order"] : undefined, [...path, "records", "order"]),
 		...(noun === undefined || words
 			? []
 			: [shape([...path, "noun"], 'noun is { one: "order", other: "orders" }.')]),

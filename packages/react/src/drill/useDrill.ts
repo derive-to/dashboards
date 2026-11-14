@@ -1,15 +1,9 @@
-import type {
-	DrillAnswer,
-	DrillItem,
-	DrillItemsView,
-	DrillState,
-	DrillSummary,
-	DrillView,
-} from "@derive-to/dashboards-core";
-import { useEffect, useRef, useState } from "react";
+import type { DrillAnswer, DrillState, DrillSummary, DrillView } from "@derive-to/dashboards-core";
+import { useEffect, useRef } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import type { DashboardsClient } from "../client";
 import { useDashboards } from "../context";
+import { useMorePages } from "./pages";
 import {
 	type DrillChange,
 	type DrillHistory,
@@ -69,49 +63,6 @@ function useAsk(client: DashboardsClient, scope: string, known: Map<string, Dril
 		return answer.summary === undefined && have !== undefined
 			? { ...answer, summary: have }
 			: answer;
-	};
-}
-
-type Pages = { key: string; views: DrillItemsView[]; failed?: Error };
-
-/** The pages of Items read past the first, for one drill and one viewer. */
-function useMorePages(
-	key: string,
-	state: DrillState | undefined,
-	first: DrillItemsView | undefined,
-	ask: ReturnType<typeof useAsk>,
-) {
-	const [pages, setPages] = useState<Pages>({ key: "", views: [] });
-	const [loading, setLoading] = useState(false);
-	// Later pages belong to the first page they continued: a refresh reads a new first page (its
-	// cursor is sealed anew), so the pages read after the old one are dropped, not shown with it.
-	const chain = `${key}|${first?.next ?? ""}`;
-	const mine = pages.key === chain ? pages : { key: chain, views: [] };
-	const last = mine.views.at(-1) ?? first;
-	const more = async () => {
-		if (state === undefined || last?.next === undefined || loading) return;
-		setLoading(true);
-		try {
-			const answer = await ask(state, { after: last.next });
-			// An answer for another drill or viewer than the one shown now is dropped.
-			const view = answer.view;
-			if (view.by === "items")
-				setPages((p) =>
-					p.key !== chain && p.key !== "" ? p : { key: chain, views: [...mine.views, view] },
-				);
-		} catch (error) {
-			setPages({ ...mine, failed: error instanceof Error ? error : new Error(String(error)) });
-		} finally {
-			setLoading(false);
-		}
-	};
-	const items: DrillItem[] = [first, ...mine.views].flatMap((v) => v?.items ?? []);
-	return {
-		items,
-		more,
-		hasMore: last?.next !== undefined,
-		loadingMore: loading,
-		...(mine.failed === undefined ? {} : { moreError: mine.failed }),
 	};
 }
 
