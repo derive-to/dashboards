@@ -65,6 +65,8 @@ export type DrillItem = {
 	id: string;
 	key?: Record<string, Primitive>;
 	values: Record<string, Cell>;
+	/** Where it opens in the host's app, from the server's `itemLinks`. */
+	link?: string;
 };
 
 /** A Breakdown or Over time: an answer, a selection per row (as a tile's), the fields offered. */

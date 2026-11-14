@@ -6,6 +6,7 @@ import {
 	distinctQuery,
 	flagCell,
 	isMark,
+	itemLink,
 	itemsShape,
 	type LineSemantics,
 	type Primitive,
@@ -58,7 +59,7 @@ async function itemsOf(x: Execution, page: Page, r: Reading) {
 	const items = await Promise.all(
 		read.rows.map(async (row, n) => {
 			const key = keys[n] ?? [];
-			return {
+			const item = {
 				source,
 				id: await itemId(source, key, hide),
 				...(hide ? {} : { key: Object.fromEntries(names.map((k, i) => [k, key[i] ?? null])) }),
@@ -66,6 +67,9 @@ async function itemsOf(x: Execution, page: Page, r: Reading) {
 					read.columns.map((c, i) => [c.member, cell(c.member, row[i] ?? null)]),
 				),
 			};
+			// The server's `itemLinks` answer where it opens, so a browser needs no copy of them.
+			const link = itemLink(x.rt.options.itemLinks, item);
+			return link === undefined ? item : { ...item, link };
 		}),
 	);
 	const columns = read.columns.map((c) => columnOf(c, r));

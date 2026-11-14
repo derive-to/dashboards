@@ -68,7 +68,7 @@ plus defaults.
 ### 1. As is
 
 ```tsx
-<Dashboard id="sales" />                                    // drill is on; items have no links
+<Dashboard id="sales" />                                    // drill is on; items link where the server's itemLinks say
 <Dashboard
 	id="sales"
 	itemLinks={{ order: "/orders/{id}" }}                     // rows become links, by source

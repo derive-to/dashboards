@@ -53,6 +53,7 @@ const items = z.looseObject({
 			id: z.string(),
 			key: z.record(z.string(), primitive).exactOptional(),
 			values: z.record(z.string(), cell),
+			link: z.string().exactOptional(),
 		}),
 	),
 	next: z.string().exactOptional(),

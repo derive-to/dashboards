@@ -30,6 +30,8 @@ describe("a drill into a bar", () => {
 			share: { value: 0.5, of: "parent" },
 		});
 		expect(keys(body)).toEqual(["t2", "t1"]);
+		// The server's itemLinks: a browser opens each item with no copy of the templates.
+		expect(body.view?.items?.map((i) => i.link)).toEqual(["/tasks/t2", "/tasks/t1"]);
 		expect(body.path).toEqual([{ label: "Status", value: "open", kind: "group" }]);
 	});
 

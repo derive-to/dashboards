@@ -26,9 +26,9 @@ export type ItemOptions = {
 const plainClick = (event: MouseEvent) =>
 	event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 
-/** An item's link: the host's `itemHref`, else its source's `itemLinks` template. */
+/** An item's link: the host's `itemHref`, else its source's `itemLinks` template, else the server's. */
 const hrefOf = (options: ItemOptions, item: DrillItem) =>
-	options.itemHref?.(asItem(item)) ?? itemLink(options.itemLinks, item);
+	options.itemHref?.(asItem(item)) ?? itemLink(options.itemLinks, item) ?? item.link;
 
 /** What a row shows: its title and meta line, its badge, and a chevron when it opens. */
 function RowBody({ parts, opens }: { parts: ItemParts; opens: boolean }) {

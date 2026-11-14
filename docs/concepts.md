@@ -391,7 +391,8 @@ the line's value field. A list row's title is `records.title`, else a field name
 else the first text field; its badge is a field with declared `values` (with `tones`); its noun is
 the source's `noun`. The key is never a column; `item.key` carries it for links unless
 `records.key: "hide"`, and `item.id` is stable either way. `itemLinks` (`{ order: "/orders/{id}" }`)
-turns items into links, for the React UI and for agents.
+turns items into links, for the React UI and for agents. Given to the server, each item carries
+its `link`, so a browser client needs no copy of the templates.
 
 ## Plugins
 
