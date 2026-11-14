@@ -10,7 +10,13 @@ const fixedBy = (drill: Drill) =>
 	new Set(drill.steps.flatMap((s) => ("group" in s ? s.group.map((g) => g.member) : [])));
 
 /** A field name that names a row in words. */
-const TITLE_NAMES = new Set(["name", "title", "subject", "summary", "label"]);
+const TITLE_NAMES: Readonly<Record<string, true>> = Object.freeze({
+	name: true,
+	title: true,
+	subject: true,
+	summary: true,
+	label: true,
+});
 /** Field names that read as ids or addresses, never a title. */
 const NOT_TITLE = /(?:^id$|Id$|_id$|email|key$)/iu;
 
@@ -30,7 +36,7 @@ function titleOf(model: Model, source: string, shown: readonly string[]): string
 		const d = def?.dimensions[n];
 		return d !== undefined && isText(d) && !NOT_TITLE.test(n);
 	});
-	return text.find((n) => TITLE_NAMES.has(n)) ?? text[0];
+	return text.find((n) => Object.hasOwn(TITLE_NAMES, n)) ?? text[0];
 }
 
 /** The field shown as a badge: one with declared values the path does not fix. */

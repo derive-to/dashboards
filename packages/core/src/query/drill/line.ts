@@ -96,7 +96,12 @@ export type LineSemantics = {
 
 const off = (reason: string): DrillCan => ({ ok: false, reason });
 const ON: DrillCan = { ok: true };
-const NON_NULL = new Set(["avg", "min", "max", "percentile"]);
+const NON_NULL: Readonly<Record<string, true>> = Object.freeze({
+	avg: true,
+	min: true,
+	max: true,
+	percentile: true,
+});
 
 /** A ratio's semantics: its denominator's rows, each marked when it is also in the numerator. */
 function ratioSemantics(model: Model, source: string, line: Line): LineSemantics {
@@ -146,7 +151,7 @@ function distinctSemantics(
 function valueSemantics(model: Model, source: string, line: Line): LineSemantics {
 	const { def } = line;
 	const value = valueField(model, source, line);
-	const nonNull = NON_NULL.has(def.kind);
+	const nonNull = Object.hasOwn(NON_NULL, def.kind);
 	const own = value?.endsWith(`.${valueName(line.name)}`) === true;
 	const numeric = "numeric" in def ? def.numeric : undefined;
 	return {

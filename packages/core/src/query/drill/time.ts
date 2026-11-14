@@ -17,7 +17,7 @@ const refuse = (message: string): never => {
 /** A window's instants; refused unless both ends read and `from` is before `to`. */
 function windowSpan(step: { from: string; to: string }, calendar: Calendar): Span {
 	const span = resolveRange(step, 0, calendar);
-	if (span === undefined || span.from >= span.to) return refuse("A time step is not a window.");
+	if (span === undefined || span.from >= span.to) return refuse("A time step has no span.");
 	return span;
 }
 
