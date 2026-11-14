@@ -1,8 +1,9 @@
+import { EngineError } from "../../error/refusal";
 import type { Model } from "../../model/types";
 import type { WireFilter } from "../filter";
-import type { WireQuery } from "../types";
-import { drillMeasure, lineMeasure, rowsMeasure, valueField } from "./line";
-import { ROW_COUNT } from "./synthetic";
+import type { CalcAlias, MeasureAlias, WireQuery } from "../types";
+import { drillMeasure, lineMeasure, operandSet, rowsMeasure } from "./line";
+import { minName, ROW_COUNT } from "./synthetic";
 import type { Drill } from "./types";
 
 /** Breakdown draws the top groups and puts the rest in Other. */
@@ -16,12 +17,20 @@ const anded = (set: WireQuery, parts: readonly (WireFilter | undefined)[]): Wire
 	return { ...rest, filters: more.length === 0 ? only : { all: kept } };
 };
 
+/** Filters ANDed into one, or none. */
+const andAll = (parts: readonly (WireFilter | undefined)[]): WireFilter | undefined => {
+	const kept = parts.filter((f): f is WireFilter => f !== undefined);
+	const [only, ...more] = kept;
+	return more.length === 0 ? only : { all: kept };
+};
+
 /**
  * The population a line reads: the rows behind the drill that the line counts. It ANDs the
  * line's own filter, its measure's `where` (a ratio's denominator's; with `numerator`, its
- * numerator's too), and, for a measure of a field, that the field is set. Breakdown, Over time
- * and Items all read it, and the drill law checks it against the oracle. A comparison is not
- * part of it: its rows are the period asked.
+ * numerator's too), and, for a measure of a field, that the field is set: read by a predicate
+ * of the drill's own (`dd_set_...`), whether or not the field may be shown, so the population
+ * never depends on what a viewer may see. Breakdown, Over time and Items all read it, and the
+ * drill law checks it against the oracle. A comparison is not part of it.
  */
 export function population(
 	model: Model,
@@ -29,46 +38,116 @@ export function population(
 	drill: Drill,
 	numerator?: boolean,
 ): WireQuery {
-	const line = lineMeasure(model, set, drill);
 	const time =
 		set.time === undefined
 			? {}
 			: { time: { dimension: set.time.dimension, range: set.time.range } };
-	const parts = line === undefined ? [] : lineFilters(model, set.source, line, numerator === true);
-	return anded({ ...set, ...time }, [set.filters, ...parts]);
+	return anded({ ...set, ...time }, [set.filters, lineFilter(model, set, drill, numerator)]);
 }
 
-/** A line's own filters: its filter, its rows' `where`, its field set, and its numerator's `where`. */
-function lineFilters(
+/** A line's own filter, its rows' `where`, its operand set, and its numerator's `where`; none for a formula. */
+export function lineFilter(
 	model: Model,
-	source: string,
-	line: NonNullable<ReturnType<typeof lineMeasure>>,
-	numerator: boolean,
-): (WireFilter | undefined)[] {
-	const rows = rowsMeasure(model, source, line);
+	set: WireQuery,
+	drill: Drill,
+	numerator?: boolean,
+	operandToo = true,
+): WireFilter | undefined {
+	const line = lineMeasure(model, set, drill);
+	if (line === undefined) return undefined;
+	const rows = rowsMeasure(model, set.source, line);
+	if (rows === undefined)
+		throw new EngineError(
+			"SELECTION_INVALID",
+			"The ratio's denominator is not a measure of its source.",
+		);
 	const where = "where" in rows.def ? rows.def.where : undefined;
-	const value = valueField(model, source, rows);
+	const isSet = operandSet(model, set.source, rows.name);
 	const operand: WireFilter | undefined =
-		value === undefined ? undefined : { member: value, op: "set", values: [] };
+		isSet === undefined || !operandToo
+			? undefined
+			: { member: isSet, op: "equals", values: [true] };
 	const top =
-		line.def.kind === "ratio" && numerator
-			? model.sources[source]?.measures[line.def.numerator]
+		line.def.kind === "ratio" && numerator === true
+			? model.sources[set.source]?.measures[line.def.numerator]
 			: undefined;
 	const extra = top !== undefined && "where" in top ? top.where : undefined;
-	return [line.entry.filter, where, operand, extra];
+	return andAll([line.entry.filter, where, operand, extra]);
+}
+
+/** The row count over a filter, as one more measure of a query. */
+const counted = (set: WireQuery, id: MeasureAlias, filter: WireFilter | undefined) => ({
+	id,
+	measure: `${set.source}.${ROW_COUNT}`,
+	...(filter === undefined ? {} : { filter }),
+});
+
+/**
+ * The line's value and how many rows are behind it, in one read: the drill's query with the row
+ * count over the line's population (`dd_rows` with the line's filter) as one more measure, and,
+ * for a line that counts only rows whose field is set, the rows whether or not it is (`all`).
+ * Aliases are returned so each count is read by name.
+ */
+export function summaryQuery(
+	model: Model,
+	set: WireQuery,
+	drill: Drill,
+): { query: WireQuery; count: MeasureAlias; all?: MeasureAlias } {
+	const count: MeasureAlias = `m${set.measures.length + 1}`;
+	const filter = lineFilter(model, set, drill);
+	const loose = lineFilter(model, set, drill, false, false);
+	const measures = [...set.measures, counted(set, count, filter)];
+	if (JSON.stringify(loose) === JSON.stringify(filter))
+		return { query: { ...set, measures }, count };
+	const all: MeasureAlias = `m${set.measures.length + 2}`;
+	return { query: { ...set, measures: [...measures, counted(set, all, loose)] }, count, all };
+}
+
+/**
+ * The step before a sum's value, with its least row value, so a share of it is shown only
+ * when no row can be negative: a parent of 50 made of 100 and -50 has no 200% child.
+ */
+export function parentQuery(
+	model: Model,
+	parent: WireQuery,
+	drill: Drill,
+): { query: WireQuery; least?: MeasureAlias } {
+	const line = lineMeasure(model, parent, drill);
+	const name = line?.def.kind === "sum" ? minName(line.name) : undefined;
+	const measure = name === undefined ? undefined : model.sources[parent.source]?.measures[name];
+	if (line === undefined || measure === undefined) return { query: parent };
+	const least: MeasureAlias = `m${parent.measures.length + 1}`;
+	const entry = {
+		id: least,
+		measure: `${parent.source}.${name}`,
+		...(line.entry.filter === undefined ? {} : { filter: line.entry.filter }),
+	};
+	return { query: { ...parent, measures: [...parent.measures, entry] }, least };
 }
 
 /** How a Breakdown reads: the comparison it shows the change against, and a search in its field. */
 export type BreakdownOptions = {
 	compare?: NonNullable<WireQuery["time"]>["compare"];
 	search?: string;
+	/** The line does not add up (an average, a ratio): its groups rank by their row count. */
+	rankByRows?: boolean;
 };
 
+/** The order a Breakdown ranks its groups by: the line when it adds up, else the row count. */
+function ranking(rows: WireQuery, by: MeasureAlias | CalcAlias, byRows: boolean) {
+	if (!byRows) return { measures: rows.measures, order: [{ by, dir: "desc" as const }] };
+	const count: MeasureAlias = `m${rows.measures.length + 1}`;
+	return {
+		measures: [...rows.measures, { id: count, measure: `${rows.source}.${ROW_COUNT}` }],
+		order: [{ by: count, dir: "desc" as const }],
+	};
+}
+
 /**
- * The rows behind a drill broken down by one field: its top groups by the line, then Other.
+ * The rows behind a drill broken down by one field: its top groups, then Other, ranked by the
+ * line when it adds up, else by the rows behind each (Rules, section 6: never by an average).
  * With a comparison, each group's value now, before (`c1`) and its change (`c2`), the groups
- * that moved most first (`c3`, the change's size). With a search, only the groups whose value
- * contains it.
+ * that moved most first (`c3`). With a search, only the groups whose value contains it.
  */
 export function breakdownQuery(
 	rows: WireQuery,
@@ -88,7 +167,7 @@ export function breakdownQuery(
 		other: true,
 	};
 	if (options.compare === undefined || rows.time === undefined || by.startsWith("c"))
-		return { ...base, order: [{ by, dir: "desc" }] };
+		return { ...base, ...ranking(rows, by, options.rankByRows === true) };
 	const now = { ref: by } as const;
 	const before = { ref: by, of: "previous" } as const;
 	return {
@@ -113,11 +192,24 @@ export function countQuery(rows: WireQuery): WireQuery {
 	return { ...rest, measures: [{ id: "m1", measure: `${rows.source}.${ROW_COUNT}` }] };
 }
 
-/** A distinct count's items: its distinct values, each with its row count, most rows first. */
-export function distinctQuery(rows: WireQuery, field: string): WireQuery {
+/**
+ * A distinct count's items, one page: its distinct values (never "not set": a distinct count
+ * skips it), each with its row count, most rows first then by value, so pages never overlap.
+ * It reads `take` past `skip`, and one more to say whether a page follows.
+ */
+export function distinctQuery(
+	rows: WireQuery,
+	field: string,
+	page: { skip: number; take: number },
+): WireQuery {
+	const counted = countQuery(rows);
 	return {
-		...countQuery(rows),
+		...anded(counted, [counted.filters, { member: field, op: "set", values: [] }]),
 		dimensions: [{ id: "d1", member: field }],
-		order: [{ by: "m1", dir: "desc" }],
+		order: [
+			{ by: "m1", dir: "desc" },
+			{ by: "d1", dir: "asc" },
+		],
+		limit: page.skip + page.take + 1,
 	};
 }

@@ -1,15 +1,20 @@
 import { describe, expect, it } from "vitest";
 import {
-	type DrillState,
-	defineModel,
 	drillMembers,
-	encodeView,
+	drillModel,
+	drillOwner,
 	keptPath,
 	lineSemantics,
 	MAX_KEPT_GROUPS,
+	rowSelection,
+} from "../src/engine/index";
+import {
+	type DrillState,
+	defineModel,
+	encodeView,
+	itemLink,
 	type ResultColumn,
 	recordDimensions,
-	rowSelection,
 	validateModel,
 	viewFor,
 	type WireQuery,
@@ -64,13 +69,12 @@ const model = defineModel({
 });
 
 describe("which fields a drill offers", () => {
-	it("puts the preferred first, a join by each of its fields, and never time, hidden or drill: false", () => {
-		const readable = (_id: string, def: { sensitive?: boolean }) => def.sensitive !== true;
+	it("puts the preferred first, then fields with a small set of values; never free text, time, hidden, sensitive or drill: false", () => {
+		const readable = () => true;
 		expect(drillMembers(model, "task", readable)).toEqual([
 			"task.assignee.name",
 			"task.priority",
 			"task.status",
-			"task.assigneeId",
 		]);
 	});
 
@@ -101,24 +105,46 @@ describe("a drill's line and its items", () => {
 		})),
 		calc: [{ id: "c1", formula: { op: "+", args: [{ ref: "m1" }, { ref: "m2" }] } }],
 	};
-	const of = (measure: string) => lineSemantics(model, set, { steps: [], measure });
+	const of = (measure: string) => lineSemantics(drillModel(model), set, { steps: [], measure });
 
 	it("lists rows, rows with a value, distinct values, a ratio's rows, and no rows for a formula", () => {
-		expect(of("m1")).toEqual({ semantics: "rows", items: { ok: true } });
+		expect(of("m1")).toEqual({
+			semantics: "rows",
+			items: { ok: true },
+			additive: true,
+			counted: true,
+		});
 		expect(of("m2")).toMatchObject({ semantics: "rows", value: "task.hours" });
 		expect(of("m3")).toMatchObject({ semantics: "non-null", value: "task.hours", ranked: true });
 		expect(of("m4")).toMatchObject({ semantics: "distinct", value: "task.assigneeId" });
 		expect(of("m5")).toMatchObject({ semantics: "ratio" });
-		expect(of("c1")).toMatchObject({ semantics: "expression", items: { ok: false } });
+		expect(of("c1")).toMatchObject({
+			semantics: "expression",
+			items: { ok: false, code: "FORMULA_ITEMS" },
+		});
 	});
 
-	it("shows up to four safe fields by default: text first, then the time field, then numbers", () => {
+	it("shows up to twelve safe fields by default: text first, then the time field, then numbers", () => {
 		expect(recordDimensions(model, "task")).toEqual([
 			"status",
 			"priority",
 			"assigneeId",
 			"createdAt",
+			"hours",
 		]);
+	});
+
+	it("checks a drill's own field as the host's member it stands for", () => {
+		expect(drillOwner("task.dd_value_logged")).toBe("task.logged");
+		expect(drillOwner("task.dd_bucket_hours")).toBe("task.hours");
+		expect(drillOwner("task.dd_rows")).toBeUndefined();
+		expect(drillOwner("task.status")).toBe("task.status");
+	});
+
+	it("builds no link from a hidden key", () => {
+		const links = { task: "/tasks/{id}" };
+		expect(itemLink(links, { source: "task", id: "7", key: { id: 7 } })).toBe("/tasks/7");
+		expect(itemLink(links, { source: "task", id: "x9Hq", values: {} } as never)).toBeUndefined();
 	});
 });
 
@@ -139,41 +165,60 @@ describe("what a click on a row selects", () => {
 	] as const;
 	const drawn = { columns, rows, calendar };
 
+	const steps = (picked: ReturnType<typeof rowSelection>) =>
+		"selection" in picked ? picked.selection.steps : picked.refused;
+
 	it("a cell: its day's exact window in the zone (a 25-hour day here), both values, null kept", () => {
 		expect(rowSelection(drawn, rows[1])).toEqual({
-			steps: [
-				{
-					bucket: {
-						member: "task.createdAt",
-						from: "2026-11-01T04:00:00.000000Z",
-						to: "2026-11-02T05:00:00.000000Z",
+			selection: {
+				steps: [
+					{
+						bucket: {
+							member: "task.createdAt",
+							from: "2026-11-01T04:00:00.000000Z",
+							to: "2026-11-02T05:00:00.000000Z",
+							grain: "day",
+						},
 					},
-				},
-				{
-					group: [
-						{ member: "task.status", value: "open" },
-						{ member: "task.priority", value: null },
-					],
-				},
-			],
-			clicked: { m1: 1 },
+					{
+						group: [
+							{ member: "task.status", value: "open" },
+							{ member: "task.priority", value: null },
+						],
+					},
+				],
+				clicked: { m1: 1 },
+			},
 		});
 	});
 
 	it("a window cut to the tile's range, a total, and Other with the exact groups kept", () => {
 		const span = { from: Date.UTC(2026, 10, 1, 12) * 1000, to: Date.UTC(2026, 10, 3) * 1000 };
-		const cut = rowSelection({ ...drawn, span }, rows[3])?.steps;
-		expect(cut).toEqual([
+		expect(steps(rowSelection({ ...drawn, span }, rows[3]))).toEqual([
 			{
 				bucket: {
 					member: "task.createdAt",
 					from: "2026-11-01T12:00:00.000000Z",
 					to: "2026-11-02T05:00:00.000000Z",
+					grain: "day",
 				},
 			},
 		]);
-		expect(rowSelection(drawn, rows[2])?.steps.at(-1)).toEqual({
-			other: { members: ["task.priority"], kept: [["high"], [null]] },
+		// A dimension's own limit: its kept set is the engine's, whether or not a row shows it.
+		const cuts = { segments: [[1, ["high", null, "low"]] as const] };
+		expect(steps(rowSelection({ ...drawn, cuts }, rows[2])).at(-1)).toEqual({
+			other: { members: ["task.priority"], kept: [["high"], [null], ["low"]] },
+		});
+		// Without the engine's kept set, Other does not open: it is never guessed from the rows.
+		expect(rowSelection(drawn, rows[2])).toEqual({ refused: "OTHER_CUT" });
+	});
+
+	it("keeps a search with Other, and refuses Other of a truncated answer", () => {
+		const cuts = { segments: [[1, ["high"]] as const] };
+		const search = { member: "task.priority", text: "hi" };
+		expect(steps(rowSelection({ ...drawn, cuts, search }, rows[2]))).toContainEqual({ search });
+		expect(rowSelection({ ...drawn, cuts, truncated: true }, rows[2])).toEqual({
+			refused: "OTHER_CUT",
 		});
 	});
 
@@ -185,7 +230,14 @@ describe("what a click on a row selects", () => {
 			1,
 		]);
 		const other = ["2026-11-01", "open", { mark: "other" }, 1] as const;
-		expect(rowSelection({ ...drawn, rows: [...many, other] }, other)).toBeUndefined();
+		const cuts = { segments: [[1, many.map((r) => r[2] ?? null)] as const] };
+		expect(rowSelection({ ...drawn, cuts, rows: [...many, other] }, other)).toEqual({
+			refused: "OTHER_TOO_LARGE",
+		});
+		const long = [[1, Array.from({ length: 40 }, (_, i) => `${"x".repeat(150)}${i}`)] as const];
+		expect(rowSelection({ ...drawn, cuts: { segments: long } }, other)).toEqual({
+			refused: "OTHER_TOO_LARGE",
+		});
 	});
 
 	it("a click on a field the path fixes replaces that step; under Other it narrows", () => {

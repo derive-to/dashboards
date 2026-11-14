@@ -66,12 +66,13 @@ function shownRank(def: DimensionDef, isTime: boolean): number {
 }
 
 /** A records view's columns when the source names none: up to this many of its dimensions. */
-const DEFAULT_RECORD_COLUMNS = 4;
+const DEFAULT_RECORD_COLUMNS = 12;
 
 /**
  * The dimensions a records view of a source shows, by name: its `records.columns`, or else up
- * to four that are neither hidden, sensitive nor `drill: false`: its text fields, then its time
- * field, then numbers and booleans, each in the model's order.
+ * to twelve that are neither hidden, sensitive nor `drill: false`: its text fields, then its
+ * time field, then numbers and booleans, each in the model's order. The same rule serves the
+ * records endpoint and a drill's Items.
  */
 export function recordDimensions(model: Model, sourceName: string): string[] {
 	const def = model.sources[sourceName];

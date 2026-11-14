@@ -14,6 +14,8 @@ export {
 	BASE_ERROR_CODES,
 	type CatalogIssueCode,
 	type DocumentRefusalCode,
+	DRILL_REASONS,
+	type DrillReason,
 	defineErrorCodes,
 	type IssueCode,
 	type ModelIssueCode,

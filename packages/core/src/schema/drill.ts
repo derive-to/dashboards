@@ -23,6 +23,19 @@ export const drillViewSchema = z.union([
 
 const sealed = z.string().min(1).max(8000);
 
+/**
+ * A step of a path: a sealed selection, or, for a click the server has not normalized yet, a
+ * row of a sealed answer (`<answer>#<row>`, `#p<row>` for the comparison period's). The server
+ * answers with the path normalized to sealed selections, so only the first request carries one.
+ */
+const pathEntry = z.union([
+	sealed,
+	z
+		.string()
+		.max(4_000_000)
+		.regex(/^[\w.-]+#p?\d{1,6}$/u),
+]);
+
 const origin = z.union([
 	z.strictObject({
 		kind: z.literal("dashboard"),
@@ -48,7 +61,7 @@ export const drillStateSchema = z.strictObject({
 		.regex(/^[mc][1-9]\d{0,2}$/u)
 		.exactOptional(),
 	execution: sealed,
-	path: z.array(sealed).max(MAX_DRILL_STEPS).readonly(),
+	path: z.array(pathEntry).max(MAX_DRILL_STEPS).readonly(),
 	view: drillViewSchema,
 	views: z.array(drillViewSchema).max(MAX_DRILL_STEPS).readonly().exactOptional(),
 }) satisfies z.ZodType<DrillState>;
@@ -57,13 +70,21 @@ const step = z.union([
 	z.strictObject({
 		group: z.array(z.strictObject({ member: name, value: primitive })).readonly(),
 	}),
-	z.strictObject({ bucket: z.strictObject({ member: name, from: z.string(), to: z.string() }) }),
+	z.strictObject({
+		bucket: z.strictObject({
+			member: name,
+			from: z.string(),
+			to: z.string(),
+			grain: grain.exactOptional(),
+		}),
+	}),
 	z.strictObject({
 		other: z.strictObject({
 			members: z.array(name).readonly(),
 			kept: z.array(z.array(primitive).readonly()).readonly(),
 		}),
 	}),
+	z.strictObject({ search: z.strictObject({ member: name, text: z.string().max(200) }) }),
 ]);
 
 const cell = z.union([primitive, z.strictObject({ t: z.enum(["int", "decimal"]), v: z.string() })]);
@@ -73,10 +94,16 @@ export const selectionSchema = z.strictObject({
 	steps: z.array(step).readonly(),
 	clicked: z.record(z.string(), cell).exactOptional(),
 	previous: z.literal(true).exactOptional(),
+	exec: z.string().max(100).exactOptional(),
+	parent: z.string().max(100).exactOptional(),
 }) satisfies z.ZodType<Selection>;
 
 /** What a sealed execution opens to. */
 export const pinnedSchema = z.strictObject({
+	id: z.string().max(100),
+	by: z.string().max(100),
+	revision: z.string().max(100).exactOptional(),
+	totals: z.record(z.string(), z.number()).exactOptional(),
 	range: z.strictObject({ from: z.string(), to: z.string() }).exactOptional(),
 	compare: z.strictObject({ from: z.string(), to: z.string() }).exactOptional(),
 	calendar: z.strictObject({

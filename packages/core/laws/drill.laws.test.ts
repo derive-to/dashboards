@@ -4,16 +4,21 @@ import {
 	breakdownQuery,
 	composeDrill,
 	countQuery,
+	drillModel,
+	limitedDimensions,
+	population,
+	rankQuery,
+	rowSelection,
+	segmentCuts,
+} from "../src/engine/index";
+import {
 	type Drill,
 	defineModel,
-	drillModel,
 	markedRows,
 	type Principal,
-	population,
 	type ResultRows,
 	resolveRange,
 	resultColumns,
-	rowSelection,
 	type WireQuery,
 } from "../src/index";
 import { type DataRow, evaluate, OracleError } from "../src/oracle/index";
@@ -163,6 +168,15 @@ const text = (cell: unknown) => JSON.stringify(cell ?? null);
 const num = (cell: unknown) =>
 	typeof cell === "object" && cell !== null && "v" in cell ? Number(cell.v) : Number(cell ?? 0);
 
+/** What each dimension's own limit kept, as the engine reports it (`Ran.cuts`), by the oracle. */
+function cutsOf(data: ReturnType<typeof dataOf>, query: WireQuery) {
+	const kept = new Map(
+		limitedDimensions(query).map((i) => [i, (answer(data, rankQuery(query, i)) ?? []).map((r) => r[0] ?? null)]),
+	);
+	// The rank query's cells are plain values: it groups by one field and draws no marks.
+	return segmentCuts(query, kept as Map<number, (string | number | boolean | null)[]>);
+}
+
 /** The tile's resolved range, as the server pins it when it draws the answer. */
 function spanOf(tile: WireQuery) {
 	const span = tile.time === undefined ? undefined : resolveRange(tile.time.range, 0, calendar);
@@ -196,8 +210,16 @@ const valueAt = (tile: WireQuery, row: ResultRows[number], id: string) =>
  * adds up to the row's value.
  */
 function checkRow(data: ReturnType<typeof dataOf>, tile: WireQuery, row: ResultRows[number]) {
-	const drawn = { columns: resultColumns(model, tile), rows: answer(data, tile) ?? [], calendar };
-	const steps = rowSelection({ ...drawn, ...spanOf(tile) }, row)?.steps ?? [];
+	const drawn = {
+		columns: resultColumns(model, tile),
+		rows: answer(data, tile) ?? [],
+		calendar,
+		cuts: cutsOf(data, tile),
+		limited: tile.limit !== undefined && tile.other === true,
+	};
+	const picked = rowSelection({ ...drawn, ...spanOf(tile) }, row);
+	if ("refused" in picked) return false;
+	const { steps } = picked.selection;
 	const drilled = (measure: string) => {
 		const drill: Drill = { steps, measure };
 		return { drill, set: composeDrill({ model, query: tile, drill, readable: () => true, clock }) };
@@ -225,6 +247,7 @@ function checkRow(data: ReturnType<typeof dataOf>, tile: WireQuery, row: ResultR
 		const at = line === "m2" ? 2 : 3;
 		expect(num(total?.[at]), `${line} breakdown of ${text(row)}`).toBe(valueAt(tile, row, line));
 	}
+	return true;
 }
 
 describe("a drill lists exactly the rows its mark counts", () => {
@@ -236,7 +259,7 @@ describe("a drill lists exactly the rows its mark counts", () => {
 				const rows = answer(data, tile);
 				if (rows === undefined) return;
 				for (const row of rows) {
-					checkRow(data, tile, row);
+					if (!checkRow(data, tile, row)) continue;
 					seen.rows += 1;
 					if (row.some((c) => text(c) === '{"mark":"other"}')) seen.other += 1;
 				}

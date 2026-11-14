@@ -33,8 +33,11 @@ export function encodeView(
 		typeof options === "string" ? { prefix: options } : options;
 	const tab: [string, string][] =
 		view.tab === undefined ? [] : [[`${prefix}${VIEW_KEYS.tab}`, view.tab]];
+	// A click the server has not normalized yet names a row of a sealed answer, too long for a
+	// link: it is left out until the drill's answer gives back its sealed path.
+	const pending = view.drill?.path.some((p) => p.includes("#")) === true;
 	const drilled: [string, string][] =
-		view.drill === undefined || drill === "omit"
+		view.drill === undefined || drill === "omit" || pending
 			? []
 			: [[`${prefix}${VIEW_KEYS.drill}`, JSON.stringify(view.drill)]];
 	return [
@@ -65,7 +68,7 @@ function drillFits(
 	drill: DrillState,
 ): boolean {
 	if (drill.origin.kind !== "dashboard") return false;
-	return doc.widgets === undefined || drill.origin.widgetId in doc.widgets;
+	return doc.widgets === undefined || Object.hasOwn(doc.widgets, drill.origin.widgetId);
 }
 
 /**

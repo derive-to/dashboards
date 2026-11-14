@@ -11,3 +11,10 @@ export function aliasPart(alias: AnyAlias): AliasPart {
 	if (alias.startsWith("m")) return { kind: "measure", index };
 	return { kind: alias.startsWith("d") ? "dimension" : "calc", index };
 }
+
+/** A line's alias (`m1`, `c2`) read from text, as a drill names the line clicked; undefined for anything else. */
+export function lineAlias(text: string): MeasureAlias | CalcAlias | undefined {
+	if (!/^[mc][1-9]\d*$/u.test(text)) return undefined;
+	const n = Number(text.slice(1));
+	return text.startsWith("m") ? `m${n}` : `c${n}`;
+}

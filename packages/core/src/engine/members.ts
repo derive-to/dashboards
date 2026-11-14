@@ -89,7 +89,9 @@ function caseSql(ctx: ExprCtx, expr: Extract<Expr, { case: unknown }>): Fragment
 export function exprSql(ctx: ExprCtx, expr: Expr): Fragment {
 	const { b } = ctx;
 	if ("col" in expr) return ident(ctx.alias, expr.col);
-	if ("lit" in expr) return sql`${expr.lit}`;
+	// A true-or-false literal is typed, so a CASE of them reads as boolean, not untyped text.
+	if ("lit" in expr)
+		return typeof expr.lit === "boolean" ? b.dialect.cast(sql`${expr.lit}`, "boolean") : sql`${expr.lit}`;
 	if ("op" in expr) {
 		const [x, y] = expr.args.map((arg) => b.dialect.cast(exprSql(ctx, arg), "float"));
 		return sql`(${x} ${keyword(expr.op)} ${y})`;

@@ -1,3 +1,4 @@
+import type { Cuts } from "./drill/types";
 import type { Primitive } from "../types/primitives";
 import { aliasPart } from "./alias";
 import type { WireFilter } from "./filter";
@@ -25,6 +26,11 @@ function keptOf(query: WireQuery, index: number, ranked: readonly Cell[]): reado
 	const limit = query.dimensions?.[index]?.limit;
 	return limit === undefined ? ranked : ranked.slice(0, limit);
 }
+
+/** What each limited dimension kept, as a drill's Other reads it: the values, cut to the limit. */
+export const segmentCuts = (query: WireQuery, kept: Kept): Cuts => ({
+	segments: [...kept].map(([i, ranked]) => [i, keptOf(query, i, ranked)] as const),
+});
 
 /** Whether any dimension has a limit of its own. */
 export const hasSegments = (query: WireQuery): boolean =>

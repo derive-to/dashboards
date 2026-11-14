@@ -7,6 +7,7 @@ import {
 	BASE_ERROR_CODES,
 	CATALOG_ISSUES,
 	DOCUMENT_REFUSALS,
+	DRILL_REASONS,
 	MODEL_ISSUES,
 	QUERY_REFUSALS,
 	RESULT_WARNINGS,
@@ -33,6 +34,11 @@ const SECTIONS = [
 		RESULT_WARNINGS,
 	],
 	["Dashboard edits", "An edit the document reducer refuses.", DOCUMENT_REFUSALS],
+	[
+		"Drill reasons",
+		"Why a drill cannot show a view, or a mark does not open: `DrillCan.code`. Not an error; the panel shows the reason.",
+		DRILL_REASONS,
+	],
 	[
 		"Runtime errors",
 		"Returned to a client by the request handler. Plugins add their own.",

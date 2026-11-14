@@ -2,9 +2,9 @@ import { EngineError } from "../../error/refusal";
 import type { Model } from "../../model/types";
 import type { Primitive } from "../../types/primitives";
 import type { WireFilter } from "../filter";
-import { formulaRefs } from "../formulas";
 import type { WireQuery } from "../types";
-import { drillMembers, type Readable } from "./fields";
+import { drillableMembers, type Readable } from "./fields";
+import { aroundCalcs } from "./scopes";
 import { stepMembers } from "./steps";
 import { type DrillClock, drilledTime } from "./time";
 import { type Drill, type DrillStep, MAX_DRILL_STEPS } from "./types";
@@ -38,10 +38,13 @@ function otherFilter(other: Extract<DrillStep, { other: unknown }>["other"]): Wi
 	return { not: { any: groups } };
 }
 
-/** Every field the tile groups by, and every field its source can be broken down by. */
+/** Every field the tile groups by, and every field of its source a drill may step on. */
 function allowedMembers(input: DrillInput): Set<string> {
 	const grouped = (input.query.dimensions ?? []).map((d) => d.member);
-	return new Set([...grouped, ...drillMembers(input.model, input.query.source, input.readable)]);
+	return new Set([
+		...grouped,
+		...drillableMembers(input.model, input.query.source, input.readable),
+	]);
 }
 
 /** The filter one step adds; a field the tile neither groups by nor can be broken down by is refused. */
@@ -52,13 +55,16 @@ function stepFilter(step: DrillStep, allowed: ReadonlySet<string>): WireFilter |
 	const bad = members.find((m) => !allowed.has(m));
 	if (bad !== undefined) refuse(`"${bad}" is not a field this tile can be drilled by.`);
 	if ("group" in step) return { all: step.group.map((g) => equalsLeaf(g.member, g.value)) };
+	if ("search" in step)
+		return { member: step.search.member, op: "contains", values: [step.search.text] };
 	return otherFilter(step.other);
 }
 
 /** The line a drill reads: `m1` and the like; one line's tile needs none named. */
-function checkLine(query: WireQuery, calc: WireQuery["calc"], drill: Drill): void {
-	const known: string[] = [...query.measures.map((m) => m.id), ...(calc ?? []).map((c) => c.id)];
-	if (drill.measure === undefined && query.measures.length + (query.calc ?? []).length > 1)
+function checkLine(query: WireQuery, drill: Drill): void {
+	const calc = query.calc ?? [];
+	const known: string[] = [...query.measures.map((m) => m.id), ...calc.map((c) => c.id)];
+	if (drill.measure === undefined && query.measures.length + calc.length > 1)
 		refuse("This tile has more than one line: name the one clicked (measure).");
 	if (drill.measure !== undefined && !known.includes(drill.measure))
 		refuse(`The tile has no line "${drill.measure}" to drill.`);
@@ -68,7 +74,9 @@ function checkLine(query: WireQuery, calc: WireQuery["calc"], drill: Drill): voi
  * The rows behind a drill, as a query with no grouping: the tile's own query (its filters,
  * picks, range and measures) with each step's values ANDed on as filters and its time windows
  * narrowing the range. The lock, required filters, tenancy and row rules travel apart, as for
- * the tile. A comparison period is not drilled, so the calcs that read one are left out.
+ * the tile. A calc that reads around its row (a total, a bucket, the period before) is left
+ * out: on rows with no grouping it would read the wrong scope. The server evaluates it from
+ * each scope's own read (`drillScopes`).
  */
 export function composeDrill(input: DrillInput): WireQuery {
 	const { query, drill } = input;
@@ -77,10 +85,9 @@ export function composeDrill(input: DrillInput): WireQuery {
 	const added = drill.steps.flatMap((step) => stepFilter(step, allowed) ?? []);
 	const parts = [...(query.filters === undefined ? [] : [query.filters]), ...added];
 	const [only, ...more] = parts;
-	const calc = (query.calc ?? []).filter(
-		(c) => !formulaRefs(c.formula).some((r) => r.of === "previous"),
-	);
-	checkLine(query, calc, drill);
+	const around = aroundCalcs(query);
+	const calc = (query.calc ?? []).filter((c) => !around.has(c.id));
+	checkLine(query, drill);
 	const time = drilledTime(input.model, query, drill.steps, input.clock);
 	return {
 		kind: query.kind,

@@ -1,4 +1,5 @@
 import { EngineError } from "../../error/refusal";
+import { resolveDimension } from "../../model/member";
 import type { Model } from "../../model/types";
 import { formatTextTime, MICROS_PER_DAY } from "../../time/instant";
 import { resolveRange, type Span } from "../../time/range";
@@ -68,8 +69,7 @@ export function trendQuery(
 	const range = set.time?.range ?? { last: 12, unit: "month" as const, includeCurrent: true };
 	const span = resolveRange(range, momentMicros(clock.now), clock.calendar);
 	const days = span === undefined ? 0 : (span.to - span.from) / MICROS_PER_DAY;
-	const name = dimension.split(".").at(-1) ?? "";
-	const def = model.sources[set.source]?.dimensions[name];
+	const def = resolveDimension(model, set.source, dimension)?.dimension;
 	const dateOnly = def?.kind === "time" && def.storage === "date";
 	return {
 		...set,

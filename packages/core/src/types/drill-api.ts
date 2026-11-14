@@ -1,25 +1,45 @@
-import type { Noun, Tone } from "../model/hints";
+import type { DrillReason } from "../error/codes";
+import type { Noun, NumberFormat, Tone } from "../model/hints";
+import type { ItemsOrder } from "../query/drill/items";
 import type { DrillCan, DrillField, DrillSemantics, DrillState } from "../query/drill/types";
-import type { Cell, Grain } from "../query/types";
+import type { Cell, Grain, ResolvedRange } from "../query/types";
 import type { Receipt, RecordColumn, Result, ResultColumn } from "../result/types";
 import type { Primitive } from "./primitives";
 
+/** Rows of an answer that do not open, each with why (a code a host can translate, and its text). */
+export type ClosedRow = { row: number; code: DrillReason; reason: string };
+
+/** One answer as a drill reads it: sealed once, so a click names one of its rows. */
+export type SealedAnswer = {
+	/** The answer's rows as drawn (their groups, buckets and the kept sets of Other), sealed. */
+	answer: string;
+	/** The rows that do not open, with why; every other row opens. */
+	closed?: ClosedRow[];
+};
+
 /**
- * What an answer gives a client to drill with: the execution it ran under, sealed (its range,
- * calendar and version), and for each row the sealed selection a click on it sends, or null
- * for a row that does not drill.
+ * What an answer gives a client to drill with: the execution it ran under (its range, calendar
+ * and version, sealed), and the answer itself sealed once (`SealedAnswer`). A click sends back
+ * the answer and a row's place (`drillFrom` writes it); the server reads the row's selection
+ * from it and answers with the path normalized to one sealed selection per step.
  */
-export type AnswerDrill = {
+export type AnswerDrill = SealedAnswer & {
 	execution: string;
-	selections: (string | null)[];
-	/** A selection for each row of the comparison period (`compare.rows`), when there is one. */
-	previous?: (string | null)[];
-	/** Why some rows have no selection: the answer is larger than a drill seals row by row. */
+	/** The comparison period's rows (`compare.rows`), when there is one. */
+	previous?: SealedAnswer;
+	/** Why some rows do not open: the answer is larger than a drill reads row by row. */
 	reason?: string;
 };
 
-/** A drill request: the drill, and for Items the page asked for. */
-export type DrillBody = { state: DrillState; page?: { after?: string; limit?: number } };
+/**
+ * A drill request: the drill, and for Items the page asked for. `summary: false` says the
+ * client already has this path's summary (another view, the next page), so it is not read again.
+ */
+export type DrillBody = {
+	state: DrillState;
+	page?: { after?: string; limit?: number };
+	summary?: false;
+};
 
 /** Whether a drill can show each view, and why not. */
 export type DrillAbilities = {
@@ -31,32 +51,58 @@ export type DrillAbilities = {
 
 /**
  * The numbers a drill keeps apart: its line's value now (`value`), its value when the chart
- * was drawn (`clicked`), how many rows are behind it (`itemCount`), what those rows are, and
- * its share of the step before when its line adds up and has no negatives.
+ * was drawn (`clicked`, only for the viewer who drew it), how many rows are behind it
+ * (`itemCount`), what those rows are, and its share of the step before when its line adds up
+ * and no row can be negative.
  */
 export type DrillSummary = {
 	value: Cell;
 	clicked?: Cell;
 	itemCount?: Cell;
+	/**
+	 * For a line that counts only rows whose field is set (an average, a sum): the rows behind
+	 * the mark whether or not it is set, so "396 tasks with hours (57 without)" can be said.
+	 */
+	rows?: Cell;
+	/** The field those rows have set, by its label ("Hours"). */
+	operand?: string;
 	semantics: DrillSemantics;
+	/** `parent`: of the step before; `tile`: of the whole chart. */
 	share?: { value: number; of: "parent" | "tile" };
 	can: DrillAbilities;
+	/** The fields Breakdown may group by at this step, first the one it opens on. */
+	offered: DrillField[];
 	receipt: Receipt;
 	/** The line's column: its label, type and unit, to format the value. */
 	column?: ResultColumn;
 	/** What one row of the source is called, to say how many there are. */
 	noun?: Noun;
+	/** The window read: the tile's range, or the period before for a mark of it (`previous`). */
+	range?: ResolvedRange;
+	previous?: true;
+	/**
+	 * The link was drawn by another viewer: nothing it saw travels (no clicked value), and the
+	 * counts are of the rows this viewer can see.
+	 */
+	foreign?: true;
+	/** Part of the link was left out: a step this viewer may not open. Never how many rows. */
+	omitted?: true;
 };
 
-/** One step of the path as a breadcrumb reads it: its field and its value. */
 /**
  * One selection of the path as a breadcrumb reads it: its fields and its values. A total (the
- * whole tile, a row's or a column's) is `total`, with no label of its own.
+ * whole tile, a row's or a column's) is `total`, with no label of its own. A selection of more
+ * than one step (a segment and its Other) lists each in `parts`.
  */
 export type DrillCrumb = {
 	label: string;
 	value: Cell;
-	kind?: "group" | "time" | "other" | "total";
+	kind?: "group" | "time" | "other" | "total" | "search";
+	/** A time step's grain, to name it as the chart does ("Week of Nov 9"). */
+	grain?: Grain;
+	parts?: DrillCrumb[];
+	/** A mark of the period before. */
+	previous?: true;
 };
 
 /** One row behind a drill: its source, an opaque stable id, its key (unless the model hides it) and its values by member. */
@@ -69,20 +115,28 @@ export type DrillItem = {
 	link?: string;
 };
 
-/** A Breakdown or Over time: an answer, a selection per row (as a tile's), the fields offered. */
+/** A Breakdown or Over time: an answer, sealed once for its clicks, and the fields offered. */
 export type DrillGroupedView = {
 	by: "breakdown" | "trend";
 	answer: Result & { unreadable?: true };
-	selections: (string | null)[];
+	drill: SealedAnswer;
 	offered: DrillField[];
 	member?: string;
 	grain?: Grain;
+	/** Over time: the range it draws, and the grains it may be drawn at. */
+	range?: ResolvedRange;
+	grains?: Grain[];
 	/** A Breakdown of the change: each group now (the line), before (`c1`) and its change (`c2`). */
 	change?: true;
 	/** The field has more values than a Breakdown draws: a search narrows them. */
 	searchable?: true;
 	search?: string;
+	/** A Breakdown of a line that does not add up ranks its groups by their rows (`m<n>`). */
+	rankedBy?: string;
 };
+
+/** A record column as Items show it: with its number format when the model gives one. */
+export type ItemColumn = RecordColumn & { format?: NumberFormat; unit?: string };
 
 /**
  * A page of Items: the columns each item has, labelled and typed; the items; the page after;
@@ -91,31 +145,49 @@ export type DrillGroupedView = {
 export type DrillItemsView = {
 	by: "items";
 	source: string;
-	columns: RecordColumn[];
+	columns: ItemColumn[];
 	items: DrillItem[];
 	next?: string;
 	value?: string;
 	sort: "records" | "value" | "count";
+	/** The records order, when `sort` is `records`: "newest first", "by priority". */
+	sorted?: ItemsOrder;
+	/** The fields the path fixes: the same on every item, so a list does not repeat them. */
+	fixed?: string[];
 	/** The field that names each item in a list. */
 	title?: string;
 	/** The field shown as each item's badge, and the tone of each of its values. */
 	badge?: { member: string; tones?: Readonly<Record<string, Tone>> };
 	/**
 	 * A ratio's numerator: its label, how many of the rows it counts, the field that marks each row
-	 * it counts, and whether the list shows only those (`only`).
+	 * it counts, and whether the list shows only those (`only`). Without `flag`, rows carry no
+	 * mark, and `unmarked` says why.
 	 */
-	numerator?: { label: string; count?: Cell; flag?: string; only?: true };
+	numerator?: { label: string; count?: Cell; flag?: string; only?: true; unmarked?: string };
+	/** A percentile's fraction (90 for p90), for the marker row. */
+	percentile?: number;
+	/** A list cut at the row cap: more values exist than it can page through. */
+	truncated?: true;
 };
 
-/** A formula's parts: each operand line with its own value, each drillable as its own line. */
-export type DrillExplanationView = {
-	by: "explanation";
-	operands: { entry: string; label: string; value: Cell }[];
+/** One part of a formula, in its own scope: its value, and its own drill when it has one. */
+export type DrillOperand = {
+	entry: string;
+	scope: "row" | "total" | "bucket" | "previous";
+	label: string;
+	value: Cell;
+	/** The drill that opens this part on its own, already sealed; absent when it cannot open. */
+	state?: DrillState;
+	can: DrillCan;
 };
+
+/** A formula's parts: each operand with its own scope and value, each drillable on its own. */
+export type DrillExplanationView = { by: "explanation"; operands: DrillOperand[] };
 
 /** A drill's answer: its summary, its path as breadcrumbs, its state normalized, and its view. */
 export type DrillAnswer = {
-	summary: DrillSummary;
+	/** Absent when the request said it already has it (`summary: false`). */
+	summary?: DrillSummary;
 	path: DrillCrumb[];
 	state: DrillState;
 	view: DrillGroupedView | DrillItemsView | DrillExplanationView;

@@ -1,30 +1,38 @@
-import { resolveDimension } from "../../model/member";
+import { parseMemberId, resolveDimension } from "../../model/member";
 import type { DimensionDef, Model, SourceDef } from "../../model/types";
+import type { WireFilter } from "../filter";
 import type { WireQuery } from "../types";
 
 /** Which members a viewer may see in a drill; the server's answer for sensitive members. */
 export type Readable = (member: string, def: DimensionDef) => boolean;
 
-/** A field Breakdown may offer: not time (that is Over time), not hidden, not marked `drill: false`. */
-const offerable = (def: DimensionDef) =>
-	def.kind !== "time" &&
-	def.kind !== "number" &&
-	!(def.kind === "expr" && def.type === "number") &&
-	def.hidden !== true &&
-	def.drill !== false;
+/** A field a drill may read at all: not hidden, not sensitive, not marked `drill: false`. */
+const open = (def: DimensionDef) =>
+	def.hidden !== true && def.sensitive !== true && def.drill !== false;
+
+/**
+ * A field with a known, small set of values (Rules, section 6): declared `values`, a ref, a
+ * true-or-false field, or buckets. Free text, ids, numbers and times are not, unless preferred.
+ */
+const small = (def: DimensionDef) =>
+	def.kind === "ref" ||
+	def.kind === "bucket" ||
+	def.kind === "boolean" ||
+	(def.kind === "expr" && def.type === "boolean") ||
+	(def.kind === "string" && Array.isArray(def.values));
+
+/** A field Breakdown may group by when preferred: anything but a time or a raw number. */
+const groupable = (def: DimensionDef) =>
+	def.kind !== "time" && def.kind !== "number" && !(def.kind === "expr" && def.type === "number");
 
 /** A source's own dimensions and those of its one-row joins, as member ids, in the model's order. */
 function listed(model: Model, source: string, def: SourceDef): string[] {
-	const own = Object.entries(def.dimensions)
-		.filter(([, d]) => offerable(d))
-		.map(([name]) => `${source}.${name}`);
+	const own = Object.keys(def.dimensions).map((name) => `${source}.${name}`);
 	const joined = Object.entries(def.joins ?? {}).flatMap(([join, j]) => {
 		const target = model.sources[j.to];
 		if (j.relationship === "one_to_many" || target === undefined || target.drill === false)
 			return [];
-		return Object.entries(target.dimensions)
-			.filter(([, d]) => offerable(d))
-			.map(([name]) => `${source}.${join}.${name}`);
+		return Object.keys(target.dimensions).map((name) => `${source}.${join}.${name}`);
 	});
 	return [...own, ...joined];
 }
@@ -33,40 +41,86 @@ function listed(model: Model, source: string, def: SourceDef): string[] {
 function preferred(source: string, entry: string, all: readonly string[]): string[] {
 	const exact = `${source}.${entry}`;
 	if (all.includes(exact)) return [exact];
-	return all.filter((id) => id.startsWith(`${exact}.`));
+	return all.filter((id) => parseMemberId(id)?.join === entry);
+}
+
+/** Every field of `source` a drill may step on: open, groupable and readable, in the model's order. */
+export function drillableMembers(model: Model, source: string, readable: Readable): string[] {
+	const def = model.sources[source];
+	if (def === undefined || def.drill === false) return [];
+	return listed(model, source, def).filter((id) => {
+		const d = resolveDimension(model, source, id)?.dimension;
+		return d !== undefined && open(d) && groupable(d) && readable(id, d);
+	});
 }
 
 /**
- * Every field a drill into `source` may break down by, in the model's preferred order
- * (`drill.prefer`), then as the model lists them. None for a source marked `drill: false`.
+ * Every field a drill into `source` may break down by: the model's preferred ones first
+ * (`drill.prefer`), then those with a known small set of values, in the model's order. Never a
+ * hidden, sensitive or `drill: false` field; none at all for a source marked `drill: false`.
  */
 export function drillMembers(model: Model, source: string, readable: Readable): string[] {
 	const def = model.sources[source];
 	if (def === undefined || def.drill === false) return [];
-	const all = listed(model, source, def).filter((id) => {
+	const fit = listed(model, source, def).flatMap((id) => {
 		const resolved = resolveDimension(model, source, id);
-		return resolved !== undefined && readable(id, resolved.dimension);
+		if (resolved === undefined) return [];
+		const d = resolved.dimension;
+		return open(d) && groupable(d) && readable(id, d) ? [{ id, small: small(d) }] : [];
 	});
+	const all = fit.map((f) => f.id);
 	const first = (def.drill?.prefer ?? []).flatMap((entry) => preferred(source, entry, all));
-	return [...new Set([...first, ...all])];
+	return [...new Set([...first, ...fit.filter((f) => f.small).map((f) => f.id)])];
 }
 
-/** The fields Breakdown offers at a step: every drill field but those the tile or path group by. */
+/** The fields a measure's own `where` fixes to one value: every row it counts has the same one. */
+function fixedByWhere(where: WireFilter | undefined): string[] {
+	if (where === undefined) return [];
+	if ("all" in where) return where.all.flatMap((f) => fixedByWhere(f));
+	return "member" in where &&
+		"values" in where &&
+		where.op === "equals" &&
+		where.values.length === 1
+		? [where.member]
+		: [];
+}
+
+/**
+ * The fields Breakdown offers at a step: every drill field but those the tile groups by, the
+ * path fixes, or the line's measure fixes. Under Other, the field Other was cut on comes first:
+ * breaking it down again shows the long tail.
+ */
 export function offeredMembers(
 	model: Model,
 	query: WireQuery,
-	taken: readonly string[],
+	path: { fixed: readonly string[]; other: readonly string[]; where?: WireFilter | undefined },
 	readable: Readable,
 ): string[] {
-	const grouped = new Set([...(query.dimensions ?? []).map((d) => d.member), ...taken]);
-	return drillMembers(model, query.source, readable).filter((id) => !grouped.has(id));
+	const taken = new Set([
+		...(query.dimensions ?? []).map((d) => d.member),
+		...path.fixed,
+		...fixedByWhere(path.where),
+	]);
+	const all = drillMembers(model, query.source, readable);
+	const tail = path.other.filter((m) => all.includes(m) || taken.has(m));
+	return [...new Set([...tail, ...all.filter((id) => !taken.has(id))])];
 }
 
-/** The time field Over time uses: the tile's own, else the source's default, else its first. */
+/**
+ * The time field Over time uses: the tile's own, else the source's default, else its first. A
+ * field the tile does not group by must be one a drill may read; else there is none.
+ */
 export function trendDimension(model: Model, query: WireQuery): string | undefined {
 	if (query.time !== undefined) return query.time.dimension;
 	const def = model.sources[query.source];
 	if (def === undefined || def.drill === false) return undefined;
-	const name = def.time ?? Object.entries(def.dimensions).find(([, d]) => d.kind === "time")?.[0];
+	const usable = (name: string) => {
+		const d = def.dimensions[name];
+		return d !== undefined && d.kind === "time" && open(d);
+	};
+	const name =
+		def.time !== undefined && usable(def.time)
+			? def.time
+			: Object.keys(def.dimensions).find((n) => usable(n));
 	return name === undefined ? undefined : `${query.source}.${name}`;
 }

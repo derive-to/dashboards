@@ -1,5 +1,6 @@
 import type { Model } from "../model/types";
 import type { LockEntry } from "../query/compose";
+import type { Cuts } from "../query/drill/types";
 import type { BoundFilter } from "../query/filter";
 import type { Calendar, Cell, ResolvedRange, WireQuery } from "../query/types";
 import type { Moment } from "../time/temporal";
@@ -45,4 +46,10 @@ export type Answer = {
 };
 
 /** An answer, and what was read to give it: every source the plan touched and the resolved range. */
-export type Ran = { answer: Answer; sources: readonly SourceName[]; range?: ResolvedRange };
+export type Ran = {
+	answer: Answer;
+	sources: readonly SourceName[];
+	range?: ResolvedRange;
+	/** What each dimension's own limit kept; absent when no dimension has one. */
+	cuts?: Cuts;
+};

@@ -137,6 +137,26 @@ export const RESULT_WARNINGS = {
 	ROW_CAP: "The answer has more groups or rows than the row cap; it is cut and marked truncated.",
 } as const;
 
+/**
+ * Why a drill cannot show a view, or a mark does not open. Each is a code a host can translate
+ * (the React package's `messages.drillReasons`); the English text is the default.
+ */
+export const DRILL_REASONS = {
+	NO_FIELD: "There is no field to break this down by.",
+	NO_TIME: "This source has no time field the viewer may read.",
+	FORMULA_ITEMS: "A formula is computed from other lines: see Explanation.",
+	NOT_FORMULA: "Only a formula has an explanation.",
+	SNAPSHOT: "A snapshot measure lists no rows yet.",
+	RECORDS_DENIED: "The rows of this source are not shown to this viewer.",
+	RECORDS_UNAVAILABLE: "This source's data layer does not serve rows.",
+	OPERAND_HIDDEN: "The rows behind this value read a field that is kept back.",
+	DISTINCT_HIDDEN: "Its distinct field is not one the model may show.",
+	OTHER_TOO_LARGE: "Other kept too many groups to open.",
+	OTHER_CUT: "Other of a cut that was itself cut, or of a truncated answer, does not open.",
+	ROW_CAP: "Only the first rows of this answer open; narrow the filters to open the rest.",
+	SOURCE_OFF: "The model turns drilling off for this source.",
+} as const;
+
 /** A dashboard edit the document reducer refuses. */
 export const DOCUMENT_REFUSALS = {
 	CONTROL_EXISTS: "A control with that id already exists.",
@@ -194,6 +214,8 @@ export type CatalogIssueCode = keyof typeof CATALOG_ISSUES;
 export type QueryRefusalCode = keyof typeof QUERY_REFUSALS;
 export type DocumentRefusalCode = keyof typeof DOCUMENT_REFUSALS;
 export type ResultWarningCode = keyof typeof RESULT_WARNINGS;
+/** Why a drill cannot show a view, or a mark does not open. */
+export type DrillReason = keyof typeof DRILL_REASONS;
 export type RuntimeErrorCode = keyof typeof BASE_ERROR_CODES;
 /** Every code the core can put in an `Issue`. */
 export type IssueCode =

@@ -1,3 +1,4 @@
+import type { DrillReason } from "../../error/codes";
 import { isMark } from "../../result/marks";
 import type { ResultCell, ResultColumn, ResultRows } from "../../result/types";
 import { nextBucketStart } from "../../time/bucket";
@@ -6,7 +7,7 @@ import type { Span } from "../../time/range";
 import { startOfDate } from "../../time/zone";
 import type { Primitive } from "../../types/primitives";
 import type { Calendar, Cell, Grain } from "../types";
-import { type DrillStep, MAX_KEPT_GROUPS, type Selection } from "./types";
+import { type Cuts, type DrillStep, MAX_KEPT_GROUPS, type Selection } from "./types";
 
 /** An answer as it was drawn: its columns and rows, its resolved range and its calendar. */
 export type Drawn = {
@@ -14,6 +15,14 @@ export type Drawn = {
 	rows: ResultRows;
 	span?: Span;
 	calendar: Calendar;
+	/** The query has a limit of its own with Other: an all-Other row is that limit's Other. */
+	limited?: boolean;
+	/** What each dimension's own limit kept, from the engine (`Ran.cuts`). */
+	cuts?: Cuts;
+	/** The answer was cut at the row cap: no kept set read from it is whole. */
+	truncated?: boolean;
+	/** The search the answer was read under, which its Other keeps. */
+	search?: { member: string; text: string };
 };
 
 /** The instant a bucket's label starts at: a local date in the zone, or an hour's instant. */
@@ -32,7 +41,14 @@ function bucketStep(drawn: Drawn, column: ResultColumn, cell: ResultCell): Drill
 	const end = nextBucketStart(start, column.grain, drawn.calendar);
 	const from = Math.max(start, drawn.span?.from ?? start);
 	const to = Math.min(end, drawn.span?.to ?? end);
-	return { bucket: { member: column.member, from: formatTextTime(from), to: formatTextTime(to) } };
+	return {
+		bucket: {
+			member: column.member,
+			from: formatTextTime(from),
+			to: formatTextTime(to),
+			grain: column.grain,
+		},
+	};
 }
 
 type Parts = { group: { member: string; value: Primitive }[]; others: number[] };
@@ -63,19 +79,70 @@ function plainAt(row: readonly ResultCell[], at: readonly number[]): Primitive[]
 		: undefined;
 }
 
+/** A selection, or why a mark does not open. */
+export type Picked = { selection: Selection } | { refused: DrillReason };
+
+type OtherStep = { steps: DrillStep[] } | { refused: DrillReason };
+
+/** The longest a kept set may be as text, so a sealed selection stays inside the path's cap. */
+const MAX_KEPT_TEXT = 4000;
+
+/** An Other step from its kept tuples; refused past `MAX_KEPT_GROUPS` or the text cap. */
+function keptStep(members: readonly string[], kept: readonly (readonly Primitive[])[]): OtherStep {
+	if (kept.length > MAX_KEPT_GROUPS) return { refused: "OTHER_TOO_LARGE" };
+	if (JSON.stringify(kept).length > MAX_KEPT_TEXT) return { refused: "OTHER_TOO_LARGE" };
+	return { steps: [{ other: { members, kept } }] };
+}
+
+/** A dimension's own limit's Other: the rows outside every value the engine kept for it. */
+function segmentStep(drawn: Drawn, at: number): OtherStep {
+	const column = drawn.columns[at];
+	// Dimension columns come in the query's order, so a column's place among them is its index.
+	const index = drawn.columns.slice(0, at).filter((c) => c.id.startsWith("d")).length;
+	const kept = drawn.cuts?.segments.find(([i]) => i === index)?.[1];
+	if (column?.member === undefined || kept === undefined) return { refused: "OTHER_CUT" };
+	const values = kept.flatMap((v) => (typeof v === "object" && v !== null ? [] : [[v]]));
+	if (values.length !== kept.length) return { refused: "OTHER_CUT" };
+	return keptStep([column.member], values);
+}
+
 /**
- * An Other row's step: the exact groups its limit kept, read from the answer's own rows (each
- * once). Undefined past `MAX_KEPT_GROUPS`, so a link never carries a long list.
+ * The query's own limit's Other: the rows in none of the groups it kept. Its rows are every
+ * group it kept, so the kept set is read from them, but only when that is the whole set: not
+ * past the row cap, and not when a kept group is itself a dimension's Other (two cuts).
  */
-function otherStep(drawn: Drawn, at: readonly number[]): DrillStep | undefined {
+function queryOtherStep(drawn: Drawn, at: readonly number[]): OtherStep {
+	if (drawn.truncated === true) return { refused: "OTHER_CUT" };
 	const kept = new Map<string, Primitive[]>();
 	for (const row of drawn.rows) {
+		if (at.every((i) => isMark(row[i] ?? null))) continue;
 		const values = plainAt(row, at);
-		if (values !== undefined) kept.set(JSON.stringify(values), values);
+		if (values === undefined) return { refused: "OTHER_CUT" };
+		kept.set(JSON.stringify(values), values);
 	}
-	if (kept.size > MAX_KEPT_GROUPS) return undefined;
-	const members = at.map((i) => drawn.columns[i]?.member ?? "");
-	return { other: { members, kept: [...kept.values()] } };
+	const members = at.map((i) => drawn.columns[i]?.member);
+	if (members.some((m) => m === undefined)) return { refused: "OTHER_CUT" };
+	return keptStep(
+		members.filter((m): m is string => m !== undefined),
+		[...kept.values()],
+	);
+}
+
+/**
+ * An Other row's steps: the query limit's Other when every dimension is Other and the query has
+ * a limit of its own, else each dimension's own Other; under a search, the search too, so the
+ * Other of a searched Breakdown stays the searched rows. Refused when a kept set is not whole.
+ */
+function otherSteps(drawn: Drawn, others: readonly number[], dims: number): OtherStep {
+	if (drawn.truncated === true) return { refused: "OTHER_CUT" };
+	const search = drawn.search === undefined ? [] : [{ search: drawn.search }];
+	const parts =
+		drawn.limited === true && others.length === dims
+			? [queryOtherStep(drawn, others)]
+			: others.map((i) => segmentStep(drawn, i));
+	const refused = parts.find((p) => "refused" in p);
+	if (refused !== undefined) return refused;
+	return { steps: [...search, ...parts.flatMap((p) => ("steps" in p ? p.steps : []))] };
 }
 
 /** The row's own value of each line, by column id: what was clicked. */
@@ -92,21 +159,23 @@ function clickedOf(columns: readonly ResultColumn[], row: readonly ResultCell[])
 /**
  * What a click on one row of an answer selects: its time bucket's exact window, the values of
  * the fields it groups by (a total's folded fields left out, so a total selects its row, its
- * column or the whole tile), and Other with the exact groups its limit kept. Undefined for a
- * row that cannot drill: a field the answer does not name, or Other past its cap.
+ * column or the whole tile), and Other with the exact groups its limit kept. Refused, with the
+ * reason, for a row that cannot drill: a field the answer does not name, or an Other whose
+ * kept set is too large or not whole.
  */
-export function rowSelection(drawn: Drawn, row: readonly ResultCell[]): Selection | undefined {
+export function rowSelection(drawn: Drawn, row: readonly ResultCell[]): Picked {
 	const time = timeSteps(drawn, row);
 	const parts = groupParts(drawn.columns, row);
-	if (time === undefined || parts === undefined) return undefined;
-	const other = parts.others.length === 0 ? [] : otherStep(drawn, parts.others);
-	if (other === undefined) return undefined;
+	if (time === undefined || parts === undefined) return { refused: "OTHER_CUT" };
+	const dims = drawn.columns.filter((c) => c.id.startsWith("d")).length;
+	const other = parts.others.length === 0 ? { steps: [] } : otherSteps(drawn, parts.others, dims);
+	if ("refused" in other) return other;
 	const steps: DrillStep[] = [
 		...time,
 		...(parts.group.length === 0 ? [] : [{ group: parts.group }]),
-		...[other].flat(),
+		...other.steps,
 	];
-	return { steps, clicked: clickedOf(drawn.columns, row) };
+	return { selection: { steps, clicked: clickedOf(drawn.columns, row) } };
 }
 
 /** A row's time step, if the answer has a bucket column; undefined when its label does not read. */

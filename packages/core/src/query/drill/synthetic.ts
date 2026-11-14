@@ -1,3 +1,5 @@
+import { formatExact, storedExact } from "../../exact/decimal";
+import { parseMemberId } from "../../model/member";
 import type {
 	DimensionDef,
 	Expr,
@@ -8,6 +10,7 @@ import type {
 	SourceDef,
 } from "../../model/types";
 import { memberLabel } from "../../result/columns";
+import { fold } from "../../value/casefold";
 import type { WireFilter } from "../filter";
 import type { Cell } from "../types";
 
@@ -22,6 +25,9 @@ export const ROW_COUNT = "dd_rows";
 export const valueName = (measure: string) => `dd_value_${measure}`;
 export const distinctName = (measure: string) => `dd_distinct_${measure}`;
 export const flagName = (measure: string) => `dd_flag_${measure}`;
+export const setName = (measure: string) => `dd_set_${measure}`;
+/** A sum's least row value: a share of it is only a share when no row is negative. */
+export const minName = (measure: string) => `dd_min_${measure}`;
 const bucketName = (dimension: string) => `dd_bucket_${dimension}`;
 
 /** A column no sensitive or hidden field reads, so showing it row by row shows nothing kept back. */
@@ -39,14 +45,20 @@ const textField = (column: string): DimensionDef => ({
 	hidden: true,
 });
 
-/** An own dimension's column, to test it in an expression. */
-function leafExpr(def: SourceDef, source: string, f: WireFilter): Expr | undefined {
-	if (!("member" in f) || !("values" in f)) return undefined;
-	const name = f.member.startsWith(`${source}.`) ? f.member.slice(source.length + 1) : "";
-	const dim = def.dimensions[name];
-	return dim !== undefined && "column" in dim && dim.kind !== "time"
-		? { col: dim.column }
-		: undefined;
+/**
+ * An own dimension's leaf as a condition on its column. A field that compares without case
+ * compares folded, its column and its values both, as a filter on it does.
+ */
+function leafCondition(def: SourceDef, source: string, f: WireFilter): ExprCondition | undefined {
+	if (!("member" in f) || !("values" in f) || !("op" in f)) return undefined;
+	const ref = parseMemberId(f.member);
+	const dim =
+		ref?.source === source && ref.join === undefined ? def.dimensions[ref.name] : undefined;
+	if (dim === undefined || !("column" in dim) || dim.kind === "time") return undefined;
+	if (dim.kind !== "string" || dim.collation !== "ci")
+		return { left: { col: dim.column }, op: f.op, values: f.values };
+	const values = f.values.map((v) => (typeof v === "string" ? fold(v) : v));
+	return { left: { fn: "lower_fold", args: [{ col: dim.column }] }, op: f.op, values };
 }
 
 const TRUE: Expr = { lit: true };
@@ -72,9 +84,8 @@ function filterExpr(def: SourceDef, source: string, f: WireFilter): Expr | undef
 	}
 	if ("all" in f) return joined(def, source, f.all, true);
 	if ("any" in f) return joined(def, source, f.any, false);
-	const left = leafExpr(def, source, f);
-	if (left === undefined || !("op" in f) || !("values" in f)) return undefined;
-	return branch({ left, op: f.op, values: f.values }, TRUE, FALSE);
+	const condition = leafCondition(def, source, f);
+	return condition === undefined ? undefined : branch(condition, TRUE, FALSE);
 }
 
 const isTrue = (left: Expr): ExprCondition => ({ left, op: "equals", values: [true] });
@@ -101,7 +112,19 @@ const bucketLabels = (edges: readonly number[]) => [
 	`${String(edges.at(-1))} or more`,
 ];
 
-/** The fields one measure adds: its column per row, its distinct values, its numerator flag. */
+/** "This column is set", true or false: a predicate, never a value, so it may read any column. */
+const setField = (column: string): DimensionDef => ({
+	kind: "expr",
+	expr: branch({ left: { col: column }, op: "set", values: [] }, TRUE, FALSE),
+	type: "boolean",
+	hidden: true,
+});
+
+/**
+ * The fields one measure adds: whether its column is set (for its population, whoever asks),
+ * its column per row and its distinct values (only when no kept-back field reads the column),
+ * and its numerator flag.
+ */
 function measureFields(
 	def: SourceDef,
 	source: string,
@@ -109,6 +132,9 @@ function measureFields(
 	m: MeasureDef,
 ): [string, DimensionDef][] {
 	const out: [string, DimensionDef][] = [];
+	const operand =
+		"of" in m && typeof m.of === "string" ? m.of : m.kind === "count" ? m.distinct : undefined;
+	if (operand !== undefined) out.push([setName(name), setField(operand)]);
 	if ("of" in m && typeof m.of === "string" && openColumn(def, m.of))
 		out.push([valueName(name), textField(m.of)]);
 	if (m.kind === "count" && m.distinct !== undefined && openColumn(def, m.distinct))
@@ -160,9 +186,14 @@ function drillSource(source: string, def: SourceDef): SourceDef {
 		def.measures[ROW_COUNT] === undefined
 			? { [ROW_COUNT]: { kind: "count" as const, merge: "sum" as const } }
 			: {};
+	const least = Object.entries(def.measures).flatMap(([n, m]): [string, MeasureDef][] =>
+		m.kind === "sum" && typeof m.of === "string" && def.measures[minName(n)] === undefined
+			? [[minName(n), { kind: "min", of: m.of, numeric: m.numeric, merge: "min", hidden: true }]]
+			: [],
+	);
 	return {
 		...def,
-		measures: { ...def.measures, ...rows },
+		measures: { ...def.measures, ...rows, ...Object.fromEntries(least) },
 		dimensions: { ...def.dimensions, ...Object.fromEntries(fields) },
 	};
 }
@@ -177,31 +208,49 @@ export function drillModel(model: Model): Model {
 	};
 }
 
-/** Whole minor units as decimal text: "150" at scale 2 is "1.50", "-5" is "-0.05". */
-function fromMinor(text: string, scale: number): string {
-	const negative = text.startsWith("-");
-	const digits = (negative ? text.slice(1) : text).padStart(scale + 1, "0");
-	const whole = digits.slice(0, digits.length - scale);
-	const part = scale === 0 ? "" : `.${digits.slice(digits.length - scale)}`;
-	return `${negative ? "-" : ""}${whole}${part}`;
-}
-
 /**
  * A measure's own column, read as text by a drill's field, as the measure's values read: an
- * exact number from its digits (minor units moved to their scale), a float as a number.
+ * exact number at its scale (minor units moved to it, decimal text padded to it), a float as a
+ * number. Text that is not an exact value of the column stays as it came.
  */
 export function storedCell(numeric: Numeric | undefined, value: Cell): Cell {
+	if (typeof value === "object") return value;
 	const cell = typeof value === "number" && Number.isSafeInteger(value) ? String(value) : value;
-	if (typeof cell !== "string" || !/^-?\d+(?:\.\d+)?$/u.test(cell)) return cell;
-	if (numeric === undefined || numeric === "float") return Number(cell);
-	if (numeric.stored === "decimal") return { t: "decimal", v: cell };
-	return cell.includes(".")
-		? { t: "decimal", v: cell }
-		: { t: "decimal", v: fromMinor(cell, numeric.scale) };
+	if (numeric === undefined || numeric === "float")
+		return typeof cell === "string" && cell !== "" && Number.isFinite(Number(cell))
+			? Number(cell)
+			: cell;
+	const exact = storedExact(cell, numeric.stored, numeric.scale);
+	return exact === null ? cell : { t: "decimal", v: formatExact(exact, numeric.scale) };
 }
 
 /** A true-or-false field as read back: a boolean, whatever text the store wrote it as. */
 export function flagCell(cell: Cell): Cell {
 	if (cell === "true" || cell === "t") return true;
 	return cell === "false" || cell === "f" ? false : cell;
+}
+
+/** A drill's own field's prefix, and whether the rest of its name is a measure's or a dimension's. */
+const OWN: readonly (readonly [string, "measure" | "dimension"])[] = Object.freeze([
+	["dd_value_", "measure"],
+	["dd_distinct_", "measure"],
+	["dd_flag_", "measure"],
+	["dd_set_", "measure"],
+	["dd_min_", "measure"],
+	["dd_bucket_", "dimension"],
+]);
+
+/**
+ * The member of the host's model a drill's own field stands for, so an access check asks the
+ * host about a member it knows: a measure's field is that measure, a bucket its number field,
+ * the row count none (the source's own check covers it). Any other member is itself.
+ */
+export function drillOwner(id: string): string | undefined {
+	const ref = parseMemberId(id);
+	if (ref === undefined || !ref.name.startsWith("dd_")) return id;
+	if (ref.name === ROW_COUNT) return undefined;
+	const own = OWN.find(([prefix]) => ref.name.startsWith(prefix));
+	if (own === undefined) return id;
+	const name = ref.name.slice(own[0].length);
+	return ref.join === undefined ? `${ref.source}.${name}` : `${ref.source}.${ref.join}.${name}`;
 }

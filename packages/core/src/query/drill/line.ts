@@ -1,33 +1,32 @@
-import { resolveMeasure } from "../../model/member";
+import { DRILL_REASONS, type DrillReason } from "../../error/codes";
+import { parseMemberId, resolveMeasure } from "../../model/member";
 import type { MeasureDef, Model, Numeric } from "../../model/types";
 import { memberLabel } from "../../result/columns";
+import { aliasPart, lineAlias } from "../alias";
 import type { CalcAlias, MeasureAlias, WireQuery } from "../types";
-import { distinctName, flagName, valueName } from "./synthetic";
+import { flagName, setName, valueName } from "./synthetic";
 import type { Drill, DrillCan, DrillSemantics } from "./types";
-
-/** A line's alias, `m1` or `c1`, read from a drill; undefined for anything else. */
-function lineAlias(text: string): MeasureAlias | CalcAlias | undefined {
-	if (!/^[mc][1-9]\d*$/u.test(text)) return undefined;
-	const n = Number(text.slice(1));
-	return text.startsWith("m") ? `m${n}` : `c${n}`;
-}
 
 /** The line a drill reads: the one clicked, or the tile's only measure. */
 export function drillMeasure(set: WireQuery, drill: Drill): MeasureAlias | CalcAlias | undefined {
 	if (drill.measure !== undefined) return lineAlias(drill.measure);
-	return set.measures.length === 1 && set.calc === undefined ? "m1" : undefined;
+	return set.measures.length === 1 && (set.calc ?? []).length === 0 ? "m1" : undefined;
 }
 
 /** A drill's line as a measure: its entry, its definition and its name; none for a formula. */
 export type Line = { entry: WireQuery["measures"][number]; def: MeasureDef; name: string };
 
+/** The line a drill reads, as a measure of the query; none for a formula or an unknown line. */
 export function lineMeasure(model: Model, set: WireQuery, drill: Drill): Line | undefined {
 	const line = drillMeasure(set, drill);
-	if (line === undefined || line.startsWith("c")) return undefined;
-	const entry = set.measures[Number(line.slice(1)) - 1];
-	const def = entry === undefined ? undefined : resolveMeasure(model, set.source, entry.measure);
-	const name = entry?.measure.slice(set.source.length + 1) ?? "";
-	return entry === undefined || def === undefined ? undefined : { entry, def, name };
+	if (line === undefined) return undefined;
+	const part = aliasPart(line);
+	if (part.kind !== "measure") return undefined;
+	const entry = set.measures[part.index];
+	if (entry === undefined) return undefined;
+	const def = resolveMeasure(model, set.source, entry.measure);
+	const name = parseMemberId(entry.measure)?.name;
+	return def === undefined || name === undefined ? undefined : { entry, def, name };
 }
 
 /** The measure whose rows a line reads, with its name: a ratio's are its denominator's. */
@@ -35,20 +34,27 @@ export function rowsMeasure(
 	model: Model,
 	source: string,
 	line: Line,
-): { def: MeasureDef; name: string } {
+): { def: MeasureDef; name: string } | undefined {
 	const { def } = line;
 	if (def.kind !== "ratio") return line;
 	const denominator = model.sources[source]?.measures[def.denominator];
-	return denominator === undefined ? line : { def: denominator, name: def.denominator };
+	return denominator === undefined ? undefined : { def: denominator, name: def.denominator };
 }
 
 /** A field of the source by its name, when the model (with a drill's own fields) has it. */
 const field = (model: Model, source: string, name: string) =>
 	model.sources[source]?.dimensions[name] === undefined ? undefined : `${source}.${name}`;
 
+/** The column a measure reads row by row: a sum's, an average's, a distinct count's. */
+const operandColumn = (def: MeasureDef): string | undefined => {
+	if ("of" in def && typeof def.of === "string") return def.of;
+	return def.kind === "count" ? def.distinct : undefined;
+};
+
 /**
- * The field a measure adds up or ranks: a number field the model shows on its column, else the
- * drill's own field of that column (`dd_value_...`, exact as stored).
+ * The field a measure adds up or ranks, to show: a number field the model shows on its column,
+ * else the drill's own field of that column (`dd_value_...`, exact as stored). None when the
+ * column is kept back (a sensitive or hidden field reads it).
  */
 export function valueField(
 	model: Model,
@@ -60,6 +66,13 @@ export function valueField(
 	return shownOn(model, source, def.of, true) ?? field(model, source, valueName(m.name));
 }
 
+/**
+ * The predicate field "the measure's operand is set" (`dd_set_...`), apart from whether the
+ * operand may be shown: the rows an average or a distinct count reads are those, whoever asks.
+ */
+export const operandSet = (model: Model, source: string, name: string) =>
+	field(model, source, setName(name));
+
 /** A field the model shows on a column (a number one, when asked), never time, sensitive or hidden. */
 function shownOn(
 	model: Model,
@@ -69,7 +82,8 @@ function shownOn(
 ): string | undefined {
 	const dims = model.sources[source]?.dimensions ?? {};
 	const shown = Object.entries(dims).find(
-		([, d]) =>
+		([name, d]) =>
+			!name.startsWith("dd_") &&
 			"column" in d &&
 			d.column === column &&
 			d.kind !== "time" &&
@@ -88,13 +102,19 @@ export type LineSemantics = {
 	value?: string;
 	/** Items sorted by that value, highest first. */
 	ranked?: true;
+	/** A percentile's fraction, for the marker row ("90% took less than 4h"). */
+	percentile?: number;
 	/** When the value is a drill's own field (stored text), how its digits read. */
 	stored?: { numeric?: Numeric };
 	/** A ratio's numerator: its label, and the field that says a row is in it. */
 	numerator?: { label: string; flag?: string };
+	/** The line adds up across groups (a count, a sum): a share of the step before means something. */
+	additive: boolean;
+	/** Its rows can only add to it: a count. A sum's may be negative. */
+	counted: boolean;
 };
 
-const off = (reason: string): DrillCan => ({ ok: false, reason });
+const off = (code: DrillReason): DrillCan => ({ ok: false, code, reason: DRILL_REASONS[code] });
 const ON: DrillCan = { ok: true };
 const NON_NULL: Readonly<Record<string, true>> = Object.freeze({
 	avg: true,
@@ -103,18 +123,17 @@ const NON_NULL: Readonly<Record<string, true>> = Object.freeze({
 	percentile: true,
 });
 
+const counts = (def: MeasureDef) => def.kind === "count" && def.distinct === undefined;
+
 /** A ratio's semantics: its denominator's rows, each marked when it is also in the numerator. */
 function ratioSemantics(model: Model, source: string, line: Line): LineSemantics {
 	const { def } = line;
-	if (def.kind !== "ratio") return { semantics: "ratio", items: ON };
+	const base = { semantics: "ratio" as const, additive: false, counted: false };
+	if (def.kind !== "ratio") return { ...base, items: ON };
 	const numerator = model.sources[source]?.measures[def.numerator];
 	const label = memberLabel(def.numerator, numerator?.label);
 	const flag = field(model, source, flagName(line.name));
-	return {
-		semantics: "ratio",
-		items: ON,
-		numerator: { label, ...(flag === undefined ? {} : { flag }) },
-	};
+	return { ...base, items: ON, numerator: { label, ...(flag === undefined ? {} : { flag }) } };
 }
 
 /** What each kind of measure's drill shows (Rules, section 2). */
@@ -123,42 +142,51 @@ export function lineSemantics(model: Model, set: WireQuery, drill: Drill): LineS
 	if (line === undefined)
 		return {
 			semantics: "expression",
-			items: off("A formula is computed from other lines: see Explanation."),
+			items: off("FORMULA_ITEMS"),
+			additive: false,
+			counted: false,
 		};
 	const { def } = line;
+	const additive = def.merge === "sum";
 	if ("partitionBy" in def && def.partitionBy !== undefined)
-		return { semantics: "rows", items: off("A snapshot measure lists no rows yet.") };
+		return { semantics: "rows", items: off("SNAPSHOT"), additive: false, counted: false };
 	if (def.kind === "ratio") return ratioSemantics(model, set.source, line);
 	if (def.kind === "count" && def.distinct !== undefined)
-		return distinctSemantics(model, set.source, line.name, def.distinct);
-	return valueSemantics(model, set.source, line);
+		return distinctSemantics(model, set.source, def.distinct);
+	return { ...valueSemantics(model, set.source, line), additive, counted: counts(def) };
 }
 
 /** A distinct count's semantics: its distinct values, by a field the model shows or its own. */
-function distinctSemantics(
-	model: Model,
-	source: string,
-	name: string,
-	column: string,
-): LineSemantics {
-	const value = shownOn(model, source, column, false) ?? field(model, source, distinctName(name));
+function distinctSemantics(model: Model, source: string, column: string): LineSemantics {
+	const shown = shownOn(model, source, column, false);
+	const own = model.sources[source]?.dimensions;
+	const dd = Object.entries(own ?? {}).find(
+		([n, d]) => n.startsWith("dd_distinct_") && "column" in d && d.column === column,
+	)?.[0];
+	const value = shown ?? (dd === undefined ? undefined : `${source}.${dd}`);
+	const base = { semantics: "distinct" as const, additive: false, counted: false };
 	return value === undefined
-		? { semantics: "distinct", items: off("Its distinct field is not one the model may show.") }
-		: { semantics: "distinct", items: ON, value };
+		? { ...base, items: off("DISTINCT_HIDDEN") }
+		: { ...base, items: ON, value };
 }
 
 /** A count's, sum's or ranked measure's semantics: its rows, with the field it reads. */
-function valueSemantics(model: Model, source: string, line: Line): LineSemantics {
+function valueSemantics(model: Model, source: string, line: Line) {
 	const { def } = line;
 	const value = valueField(model, source, line);
 	const nonNull = Object.hasOwn(NON_NULL, def.kind);
-	const own = value?.endsWith(`.${valueName(line.name)}`) === true;
+	const own = value === `${source}.${valueName(line.name)}`;
 	const numeric = "numeric" in def ? def.numeric : undefined;
+	const hidden = operandColumn(def) !== undefined && value === undefined;
 	return {
-		semantics: nonNull ? "non-null" : "rows",
-		items: ON,
+		semantics: nonNull ? ("non-null" as const) : ("rows" as const),
+		// Rows whose operand is kept back would show which rows have it set: no list of them.
+		items: hidden ? off("OPERAND_HIDDEN") : ON,
 		...(value === undefined ? {} : { value }),
 		...(own ? { stored: numeric === undefined ? {} : { numeric } } : {}),
 		...(nonNull && value !== undefined ? { ranked: true as const } : {}),
+		...(def.kind === "percentile" ? { percentile: def.p } : {}),
 	};
 }
+
+export { operandColumn };

@@ -1,3 +1,4 @@
+import type { DrillReason } from "../../error/codes";
 import type { Primitive } from "../../types/primitives";
 import type { Calendar, Cell, Grain, Picks, ResolvedRange, WireQuery } from "../types";
 
@@ -8,14 +9,17 @@ import type { Calendar, Cell, Grain, Picks, ResolvedRange, WireQuery } from "../
  *   segment carries both). A null value is the group of rows where the field is not set.
  * - `bucket`: a time point, its exact window `[from, to)` from the engine's own calendar.
  * - `other`: the rows a limit left out: those in none of the groups it kept, each group its
- *   values of `members`.
+ *   values of `members`. The kept set is the engine's own, complete, never read off the rows.
+ * - `search`: the rows whose field contains a text, as a searched Breakdown read them; it
+ *   travels with an Other drawn under the search, so that Other stays the searched one.
  *
  * A step never travels as itself: it is sealed into a selection, so a client cannot write one.
  */
 export type DrillStep =
 	| { group: readonly { member: string; value: Primitive }[] }
-	| { bucket: { member: string; from: string; to: string } }
-	| { other: { members: readonly string[]; kept: readonly (readonly Primitive[])[] } };
+	| { bucket: { member: string; from: string; to: string; grain?: Grain } }
+	| { other: { members: readonly string[]; kept: readonly (readonly Primitive[])[] } }
+	| { search: { member: string; text: string } };
 
 /**
  * What a selection holds, sealed by the server: the steps one mark adds (none for a total or a
@@ -26,6 +30,10 @@ export type Selection = {
 	clicked?: Readonly<Record<string, Cell>>;
 	/** A mark of the comparison period: its rows are read in that period's window. */
 	previous?: true;
+	/** The execution it was drawn under (`PinnedExecution.id`): a selection opens only under it. */
+	exec?: string;
+	/** The steps it was drawn under, as a digest: a selection opens only after those same steps. */
+	parent?: string;
 };
 
 /**
@@ -33,6 +41,17 @@ export type Selection = {
  * and the document's version, so a drill opened at 23:59 still reads the same day at midnight.
  */
 export type PinnedExecution = {
+	/** Names this execution, so a selection drawn under another one is refused. */
+	id: string;
+	/** Who drew it: the fingerprint of the issuing viewer's access, never readable. */
+	by: string;
+	/** A draft's content as drawn, so a draft that changed since is stale. */
+	revision?: string;
+	/**
+	 * The tile's own total of each additive line, when the answer holds it, by column id: the
+	 * whole a first step's share is of, read from the answer the tile drew, not again.
+	 */
+	totals?: Readonly<Record<string, number>>;
 	range?: ResolvedRange;
 	/** The comparison period's range, for a mark of the period before. */
 	compare?: ResolvedRange;
@@ -82,6 +101,13 @@ export type DrillState = {
 	views?: readonly DrillView[];
 };
 
+/**
+ * What the limits of an answer kept, as the engine ranked them: each dimension with a limit of
+ * its own, by its index, with every value it kept (whether or not a row shows it). A drill's
+ * Other is the rows in none of them, so it is read from here, never from the rows drawn.
+ */
+export type Cuts = { segments: readonly (readonly [number, readonly Cell[]])[] };
+
 /** A path is at most this many selections; a deeper one is refused. */
 export const MAX_DRILL_STEPS = 8;
 
@@ -94,5 +120,5 @@ export type DrillField = { id: string; label: string };
 /** What the rows behind a line are, and so what its Items list. */
 export type DrillSemantics = "rows" | "non-null" | "distinct" | "ratio" | "expression";
 
-/** Whether a drill can show a view, and why not when it cannot. */
-export type DrillCan = { ok: true } | { ok: false; reason: string };
+/** Whether a drill can show a view, and why not when it cannot: a code, and its English text. */
+export type DrillCan = { ok: true } | { ok: false; code: DrillReason; reason: string };

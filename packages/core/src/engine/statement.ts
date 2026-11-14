@@ -37,16 +37,57 @@ const and = (parts: readonly Fragment[]) =>
 
 const TYPES = { string: "text", number: "float", boolean: "boolean" } as const;
 
+/** Past this many groups a restriction is a hashed match, so it reads in linear time. */
+export const HASHED_RESTRICT = 64;
+
+/** A filler for a missing key value: any value of the type, since the null flag beside it decides. */
+const FILL = { string: "", number: 0, boolean: false } as const;
+
+/**
+ * Only the rows of some groups (or, negated, of the others). A few groups match each key with
+ * `IS NOT DISTINCT FROM`. Many groups match each key as two plain equalities, whether it is set
+ * and its value with a filler where it is not, which say the same thing but let the database
+ * hash the kept groups: the nested loop of `IS NOT DISTINCT FROM` is rows times groups.
+ */
 function restrictSql(b: Build, p: Prepared, restrict: NonNullable<Level["restrict"]>): Fragment {
 	if (restrict.keys.length === 0) return restrict.negate ? sql`TRUE` : sql`FALSE`;
-	const rows = restrict.keys.map(
+	const exists =
+		restrict.keys.length > HASHED_RESTRICT
+			? hashedMatch(b, p, restrict.keys)
+			: plainMatch(b, p, restrict.keys);
+	return restrict.negate ? sql`NOT ${exists}` : exists;
+}
+
+type Keys = NonNullable<Level["restrict"]>["keys"];
+
+function plainMatch(b: Build, p: Prepared, keys: Keys): Fragment {
+	const rows = keys.map(
 		(key) =>
 			sql`(${join(p.keys.map((k, i) => b.dialect.cast(sql`${key[i] ?? null}`, TYPES[k.type])))})`,
 	);
 	const names = p.keys.map((_k, i) => ident(`k${i}`));
 	const match = p.keys.map((k, i) => sql`${ident("kept", `k${i}`)} IS NOT DISTINCT FROM ${k.sql}`);
-	const exists = sql`EXISTS (SELECT 1 FROM (VALUES ${join(rows)}) AS kept(${join(names)}) WHERE ${and(match)})`;
-	return restrict.negate ? sql`NOT ${exists}` : exists;
+	return sql`EXISTS (SELECT 1 FROM (VALUES ${join(rows)}) AS kept(${join(names)}) WHERE ${and(match)})`;
+}
+
+function hashedMatch(b: Build, p: Prepared, keys: Keys): Fragment {
+	const fill = (type: KeyCol["type"]) => b.dialect.cast(sql`${FILL[type]}`, TYPES[type]);
+	const rows = keys.map((key) => {
+		const cells = p.keys.flatMap((k, i) => {
+			const value = key[i] ?? null;
+			return [
+				value === null ? sql`TRUE` : sql`FALSE`,
+				value === null ? fill(k.type) : b.dialect.cast(sql`${value}`, TYPES[k.type]),
+			];
+		});
+		return sql`(${join(cells)})`;
+	});
+	const names = p.keys.flatMap((_k, i) => [ident(`n${i}`), ident(`k${i}`)]);
+	const match = p.keys.flatMap((k, i) => [
+		sql`${ident("kept", `n${i}`)} = (${k.sql} IS NULL)`,
+		sql`${ident("kept", `k${i}`)} = COALESCE(${k.sql}, ${fill(k.type)})`,
+	]);
+	return sql`EXISTS (SELECT 1 FROM (VALUES ${join(rows)}) AS kept(${join(names)}) WHERE ${and(match)})`;
 }
 
 export type { Level };

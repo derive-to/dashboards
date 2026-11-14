@@ -1,23 +1,37 @@
 import { z } from "zod";
+import { DRILL_REASONS, type DrillReason } from "../error/codes";
 import type { DrillAnswer } from "../types/drill-api";
 import { cell, column, receipt, recordColumn, result } from "./answer-parts";
 import { drillStateSchema } from "./drill";
 import { grain, primitive } from "./query";
 
-/** What an answer gives a client to drill with: its sealed execution and a selection per row. */
-export const queryDrill = z
-	.looseObject({
+// The registry's own keys, each a `DrillReason`.
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion
+const reason = z.enum(Object.keys(DRILL_REASONS) as [DrillReason, ...DrillReason[]]);
+
+const closed = z
+	.array(z.looseObject({ row: z.int(), code: reason, reason: z.string() }))
+	.exactOptional();
+
+/** An answer sealed once, with the rows that do not open. */
+const sealedAnswer = z.looseObject({ answer: z.string(), closed });
+
+/** What an answer gives a client to drill with: its sealed execution and the answer sealed once. */
+export const queryDrill = sealedAnswer
+	.extend({
 		execution: z.string(),
-		selections: z.array(z.string().nullable()),
-		previous: z.array(z.string().nullable()).exactOptional(),
+		previous: sealedAnswer.exactOptional(),
 		reason: z.string().exactOptional(),
 	})
 	.exactOptional();
 
 const can = z.union([
 	z.looseObject({ ok: z.literal(true) }),
-	z.looseObject({ ok: z.literal(false), reason: z.string() }),
+	z.looseObject({ ok: z.literal(false), code: reason, reason: z.string() }),
 ]);
+
+const field = z.looseObject({ id: z.string(), label: z.string() });
+const range = z.looseObject({ from: z.string(), to: z.string() });
 
 const summary = z.looseObject({
 	value: cell,
@@ -25,19 +39,29 @@ const summary = z.looseObject({
 	itemCount: cell.exactOptional(),
 	semantics: z.enum(["rows", "non-null", "distinct", "ratio", "expression"]),
 	share: z.looseObject({ value: z.number(), of: z.enum(["parent", "tile"]) }).exactOptional(),
+	rows: cell.exactOptional(),
+	operand: z.string().exactOptional(),
 	can: z.looseObject({ breakdown: can, trend: can, items: can, explanation: can }),
+	offered: z.array(field),
 	receipt,
 	column: column.exactOptional(),
 	noun: z.looseObject({ one: z.string(), other: z.string() }).exactOptional(),
+	range: range.exactOptional(),
+	previous: z.literal(true).exactOptional(),
+	foreign: z.literal(true).exactOptional(),
+	omitted: z.literal(true).exactOptional(),
 });
 
 const grouped = z.looseObject({
 	by: z.enum(["breakdown", "trend"]),
 	answer: result.extend({ unreadable: z.literal(true).exactOptional() }),
-	selections: z.array(z.string().nullable()),
-	offered: z.array(z.looseObject({ id: z.string(), label: z.string() })),
+	drill: sealedAnswer,
+	offered: z.array(field),
 	member: z.string().exactOptional(),
 	grain: grain.exactOptional(),
+	range: range.exactOptional(),
+	grains: z.array(grain).exactOptional(),
+	rankedBy: z.string().exactOptional(),
 	change: z.literal(true).exactOptional(),
 	searchable: z.literal(true).exactOptional(),
 	search: z.string().exactOptional(),
@@ -46,7 +70,14 @@ const grouped = z.looseObject({
 const items = z.looseObject({
 	by: z.literal("items"),
 	source: z.string(),
-	columns: z.array(recordColumn),
+	columns: z.array(
+		recordColumn.extend({
+			format: z
+				.looseObject({ unit: z.string().exactOptional(), minor: z.literal(true).exactOptional() })
+				.exactOptional(),
+			unit: z.string().exactOptional(),
+		}),
+	),
 	items: z.array(
 		z.looseObject({
 			source: z.string(),
@@ -59,6 +90,12 @@ const items = z.looseObject({
 	next: z.string().exactOptional(),
 	value: z.string().exactOptional(),
 	sort: z.enum(["records", "value", "count"]),
+	sorted: z
+		.looseObject({ member: z.string(), dir: z.enum(["asc", "desc"]), time: z.boolean() })
+		.exactOptional(),
+	fixed: z.array(z.string()).exactOptional(),
+	percentile: z.number().exactOptional(),
+	truncated: z.literal(true).exactOptional(),
 	title: z.string().exactOptional(),
 	badge: z
 		.looseObject({
@@ -74,25 +111,38 @@ const items = z.looseObject({
 			count: cell.exactOptional(),
 			flag: z.string().exactOptional(),
 			only: z.literal(true).exactOptional(),
+			unmarked: z.string().exactOptional(),
 		})
 		.exactOptional(),
 });
 
 const explanation = z.looseObject({
 	by: z.literal("explanation"),
-	operands: z.array(z.looseObject({ entry: z.string(), label: z.string(), value: cell })),
+	operands: z.array(
+		z.looseObject({
+			entry: z.string(),
+			scope: z.enum(["row", "total", "bucket", "previous"]),
+			label: z.string(),
+			value: cell,
+			state: drillStateSchema.exactOptional(),
+			can,
+		}),
+	),
 });
+
+const crumbPart = z.looseObject({
+	label: z.string(),
+	value: cell,
+	kind: z.enum(["group", "time", "other", "total", "search"]).exactOptional(),
+	grain: grain.exactOptional(),
+	previous: z.literal(true).exactOptional(),
+});
+const crumb = crumbPart.extend({ parts: z.array(crumbPart).exactOptional() });
 
 /** A drill's answer: its summary, breadcrumbs, normalized state and view. */
 export const drillAnswerSchema = z.looseObject({
-	summary,
-	path: z.array(
-		z.looseObject({
-			label: z.string(),
-			value: cell,
-			kind: z.enum(["group", "time", "other", "total"]).exactOptional(),
-		}),
-	),
+	summary: summary.exactOptional(),
+	path: z.array(crumb),
 	state: drillStateSchema,
 	view: z.union([grouped, items, explanation]),
 }) satisfies z.ZodType<DrillAnswer>;

@@ -5,6 +5,7 @@ import {
 	limitedDimensions,
 	rankQuery,
 	segmentOtherQuery,
+	segmentCuts,
 	segmentOthers,
 	segmentSplit,
 	uncutQuery,
@@ -82,7 +83,7 @@ export async function readQuery(input: EngineInput, reader: Reader): Promise<Ran
 		run,
 	);
 	if (ran === undefined) throw new TypeError("The kept query has no answer.");
-	return withSegmentOther(query, ran, folded, truncated);
+	return { ...withSegmentOther(query, ran, folded, truncated), cuts: segmentCuts(query, kept) };
 }
 
 /** The kept query's answer with Other's rows, now and in the comparison period. */
