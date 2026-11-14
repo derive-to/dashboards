@@ -13,6 +13,9 @@ The first release: open-source embedded dashboards for your product, in one pack
 - **React** (`derive-dashboards/react`, `/recharts`): a dashboard with filters, the widget
   builder, editing in a personal draft with undo, review before publish, version history,
   share links, and agents that edit and publish as themselves.
+- **Agents** (`derive-dashboards/mcp`): two tools for the MCP server you already run,
+  `dashboards_query` (read only: ask, the rows behind an answer, dashboards read out) and
+  `dashboards_api` (every endpoint, edits to the agent's own draft), each call as its person.
 - **CLI** (`npx derive-dashboards`): `init` proposes a model from your tables, `check` proves
   it against the database, `generate` writes the library's tables for your schema tool.
 

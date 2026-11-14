@@ -1,0 +1,114 @@
+import type { Viewer } from "@derive-to/dashboards-core";
+import { PGlite } from "@electric-sql/pglite";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createTables, deriveDashboards, postgresStore } from "../src/index";
+import { addDashboardTools, dashboardTools } from "../src/mcp/index";
+import { fixtureOptions } from "./fixture";
+
+/**
+ * The two tools through a real MCP client and server: listed with their hints, asked a
+ * question by labels, a dashboard opened and read out, a dashboard made through the API, and
+ * refusals that say what to do instead.
+ */
+const storeDb = new PGlite();
+const rowsOf = (db: Pick<PGlite, "query">) => async (text: string, params: readonly unknown[]) =>
+	(await db.query<Record<string, unknown>>(text, [...params])).rows;
+const store = postgresStore({
+	run: rowsOf(storeDb),
+	transaction: (fn) => storeDb.transaction((tx) => fn(rowsOf(tx))),
+});
+const dash = deriveDashboards({ ...fixtureOptions().options, database: store });
+/** The admin of the fixture's org a, who sees every task there. */
+const admin: Viewer = { id: "u1", tenant: { org: "a" }, roles: ["admin"] };
+let signedIn: Viewer | null = admin;
+const client = new Client({ name: "test", version: "1.0.0" });
+
+beforeAll(async () => {
+	await createTables(store);
+	const server = new McpServer({ name: "acme", version: "1.0.0" });
+	addDashboardTools(server, dash, {
+		viewer: () => signedIn,
+		linkFor: (id) => `https://app.test/d/${id}`,
+	});
+	const [a, b] = InMemoryTransport.createLinkedPair();
+	await Promise.all([server.connect(a), client.connect(b)]);
+});
+afterAll(async () => {
+	await client.close();
+	await storeDb.close();
+});
+
+/** The text a tool answered, and whether it was an error. */
+async function call(name: string, args: Record<string, unknown>) {
+	const result = await client.callTool({ name, arguments: args });
+	const content = result.content as { type: string; text: string }[];
+	return { text: content.map((c) => c.text).join("\n"), error: result.isError === true };
+}
+
+describe("dashboards in an MCP server", () => {
+	it("lists two tools, the query one read only", async () => {
+		const { tools } = await client.listTools();
+		expect(tools.map((t) => [t.name, t.annotations?.readOnlyHint])).toEqual([
+			["dashboards_query", true],
+			["dashboards_api", false],
+		]);
+		expect(tools[1]?.description).toContain("POST /dashboards/draft/publish");
+	});
+
+	it("describes the data and answers a question named by labels", async () => {
+		expect((await call("dashboards_query", { op: "describe" })).text).toContain(
+			"Tasks (task.count",
+		);
+		const answer = await call("dashboards_query", {
+			op: "ask",
+			query: {
+				source: "task",
+				measures: [{ id: "m0", measure: "Tasks" }],
+				dimensions: [{ id: "d0", member: "status" }],
+			},
+		});
+		expect(answer.error).toBe(false);
+		expect(answer.text).toContain("| done | 2 |");
+		expect(answer.text).toContain("| open | 1 |");
+	});
+
+	it("opens a dashboard by title, every tile answered, with its link", async () => {
+		const opened = await call("dashboards_query", { op: "open", dashboard: "Tasks" });
+		expect(opened.text).toContain("# Tasks\nhttps://app.test/d/default:tasks");
+		expect(opened.text).toContain("### By status");
+		expect(opened.text).toContain("| done | 2 |");
+	});
+
+	it("reaches any endpoint through the API tool, as the agent acting for the person", async () => {
+		const made = await call("dashboards_api", {
+			path: "/dashboards/new",
+			body: { title: "Agent's" },
+		});
+		expect(made.error).toBe(false);
+		const listed = await call("dashboards_query", { op: "list" });
+		expect(listed.text).toContain("| Agent's |");
+	});
+
+	it("refuses with the names that would work, and a call with no one signed in", async () => {
+		const wrong = await call("dashboards_query", {
+			op: "ask",
+			query: { source: "task", measures: [{ id: "m0", measure: "Revenue" }] },
+		});
+		expect(wrong.error).toBe(true);
+		expect(wrong.text).toContain('There is no measure "Revenue". Use one of: Tasks (task.count)');
+		signedIn = null;
+		const nobody = await call("dashboards_query", { op: "list" });
+		signedIn = admin;
+		expect(nobody).toEqual({ text: "UNAUTHORIZED: sign in to use dashboards.", error: true });
+	});
+
+	it("checks input itself as plain data, for frameworks that do not", async () => {
+		const [query] = dashboardTools(dash);
+		const result = await query?.run({ op: "summarize" }, admin);
+		expect(result?.isError).toBe(true);
+		expect(result?.content[0]?.text).toMatch(/^BODY_INVALID: .*op/su);
+	});
+});

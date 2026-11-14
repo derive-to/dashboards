@@ -5,6 +5,7 @@ import {
 	type DashPlugin,
 	defineErrorCodes,
 	type HeadersLike,
+	type Viewer,
 } from "@derive-to/dashboards-core";
 import { assertType, describe, expectTypeOf, it } from "vitest";
 import { deriveDashboards } from "../src/index";
@@ -34,6 +35,7 @@ describe("deriveDashboards is typed from its options", () => {
 			body: { name: string };
 			headers?: HeadersLike;
 			request?: Request;
+			viewer?: Viewer;
 		}>();
 		expectTypeOf(dash.api.variables.set).returns.resolves.toEqualTypeOf<{ saved: string }>();
 		expectTypeOf(dash.api.getDashboard).returns.resolves.toHaveProperty("can");

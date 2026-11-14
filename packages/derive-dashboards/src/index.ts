@@ -6,6 +6,7 @@ import {
 	type DashOptions,
 	type DashPlugin,
 	defineModel,
+	type ServerCallInput,
 	type SourceName,
 	type UniqueIds,
 } from "@derive-to/dashboards-core";
@@ -13,6 +14,7 @@ import { loadDocument } from "@derive-to/dashboards-core/schema";
 import { createCache } from "./cache";
 import { coreEndpoints } from "./endpoints/index";
 import { createHandler, serverCall } from "./handler";
+import { HttpError } from "./http";
 import { isSource } from "./reading";
 
 /**
@@ -64,6 +66,31 @@ function checkPluginIds(options: DashOptions, taken: readonly string[]): void {
 		throw new Error(`A plugin's id "${clash}" is a name the library uses under \`api\`.`);
 }
 
+/** Whether an endpoint's answer is a stream of lines (`ndjson`) rather than one value. */
+function isStream(output: unknown): output is AsyncIterable<unknown> {
+	return (
+		typeof output === "object" &&
+		output !== null &&
+		typeof Reflect.get(output, Symbol.asyncIterator) === "function"
+	);
+}
+
+/** One endpoint by path; a streamed answer is read to its end and comes back as its lines. */
+async function callPath(
+	byPath: ReadonlyMap<string, (input?: ServerCallInput) => Promise<unknown>>,
+	path: string,
+	input?: ServerCallInput,
+): Promise<unknown> {
+	const call = byPath.get(path);
+	if (call === undefined)
+		throw new HttpError(404, "NOT_FOUND", `There is no endpoint at ${path}. routes lists them.`);
+	const output = await call(input);
+	if (!isStream(output)) return output;
+	const lines: unknown[] = [];
+	for await (const line of output) lines.push(line);
+	return lines;
+}
+
 /** What `deriveDashboards` returns: `api` calls every endpoint; `$Infer.Endpoints` types a client. */
 export type DashServer<O extends DashOptions> = Dash<O, ReturnType<typeof coreEndpoints>>;
 
@@ -94,6 +121,8 @@ export function deriveDashboards<const O extends DashOptions>(
 		Object.fromEntries(Object.entries(record).map(([name, e]) => [name, serverCall(rt, e)]));
 	const core = calls(library);
 	const endpoints = Object.fromEntries(plugins.map((p) => [p.id, calls(p.endpoints ?? {})]));
+	const all = [library, ...plugins.map((p) => p.endpoints ?? {})].flatMap((r) => Object.values(r));
+	const byPath = new Map(all.map((e) => [e.path, serverCall(rt, e)]));
 	const codes: Record<string, unknown> = { ...BASE_ERROR_CODES };
 	for (const p of plugins) Object.assign(codes, p.$ERROR_CODES);
 	// Built from the same plugin tuple the types read; `$Infer` carries types only.
@@ -102,6 +131,8 @@ export function deriveDashboards<const O extends DashOptions>(
 		handler: createHandler(rt),
 		api: { cache: { invalidate }, ...core, ...endpoints } as DashServer<O>["api"],
 		$ERROR_CODES: codes as DashServer<O>["$ERROR_CODES"],
+		call: (path, input) => callPath(byPath, path, input),
+		routes: all.map((e) => ({ path: e.path, method: e.method })),
 		$Infer: {} as DashServer<O>["$Infer"],
 		options,
 	};

@@ -38,6 +38,11 @@
 			"types": "./dist/testing/index.d.mts",
 			"default": "./dist/testing/index.mjs"
 		},
+		"./mcp": {
+			"dev-source": "./src/mcp/index.ts",
+			"types": "./dist/mcp/index.d.mts",
+			"default": "./dist/mcp/index.mjs"
+		},
 		"./core": {
 			"types": "./dist/core/index.d.mts",
 			"default": "./dist/core/index.mjs"
@@ -86,7 +91,8 @@
 	"devDependencies": {
 		"@derive-to/dashboards-core": "workspace:*",
 		"@electric-sql/pglite": "catalog:",
-		"vitest": "catalog:"
+		"vitest": "catalog:",
+		"@modelcontextprotocol/sdk": "catalog:"
 	},
 	"peerDependencies": {
 		"react": "^19.0.0",

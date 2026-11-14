@@ -3,6 +3,7 @@ import type { MemberId } from "../model/define";
 import type { TypedQuery } from "../query/types";
 import type { DashOptions } from "./options";
 import type { DashEndpoint, DashPlugin } from "./plugin";
+import type { Viewer } from "./viewer";
 
 type HasDuplicateId<P, Seen = never> = P extends readonly [
 	infer Head extends { id: string },
@@ -27,8 +28,8 @@ export type ServerCall<X> =
 	X extends DashEndpoint<string, infer Body, infer Output, infer Method>
 		? (
 				input: Method extends "GET"
-					? { headers?: HeadersLike; request?: Request } | undefined
-					: { body: Body; headers?: HeadersLike; request?: Request },
+					? { headers?: HeadersLike; request?: Request; viewer?: Viewer } | undefined
+					: { body: Body; headers?: HeadersLike; request?: Request; viewer?: Viewer },
 			) => Promise<Awaited<Output>>
 		: never;
 
@@ -88,7 +89,22 @@ export type Dash<O extends DashOptions, Core = undefined> = {
 		>;
 	};
 	$ERROR_CODES: typeof BASE_ERROR_CODES & PluginErrorCodes<O["plugins"]>;
+	/**
+	 * Any endpoint by its path, as `api` calls it by name: what an agent's tool reaches every
+	 * endpoint through, plugins' included. A streamed answer comes back as its lines.
+	 */
+	call: (path: string, input?: ServerCallInput) => Promise<unknown>;
+	/** Every endpoint's path and method, the library's and each plugin's. */
+	routes: readonly { path: string; method: "GET" | "POST" }[];
 	options: O;
+};
+
+/** What a server-side call takes besides the body: the request, its headers, or the viewer outright. */
+export type ServerCallInput = {
+	body?: unknown;
+	headers?: HeadersLike;
+	request?: Request;
+	viewer?: Viewer;
 };
 
 /** The shape of the entry function, `deriveDashboards(options)`. */

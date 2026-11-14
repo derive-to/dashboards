@@ -36,6 +36,7 @@ Embedded dashboards on Postgres, end to end, run by the Acme Tasks sample (`exam
 | `derive-dashboards` | `deriveDashboards(options)`: a fetch handler for every endpoint, a Postgres source and store for any driver, the result cache, the query log, `createTables`, and the store contract suite (`/testing`). |
 | `derive-dashboards/react` | `Dashboard` with edit mode (Edit, + Add widget, drag and resize, a change count with undo and redo, review before publish, History with in-place preview, Share), `DashboardList` with + New dashboard, `useDraft` and `useReview` for your own edit and review UI, `FilterBar`, `Tile`, the rows panel, the widget builder (`WidgetBuilder`, `useBuilder`) and `theme.css`. |
 | `derive-dashboards/recharts` | Line and bar tiles, drawn with Recharts (install `recharts` to use them; any other chart library plugs into `renderers`). |
+| `derive-dashboards/mcp` | Two tools for the MCP server you already run (`addDashboardTools`): `dashboards_query` to ask and read, `dashboards_api` for everything else. See [MCP](docs/mcp.md). |
 | `derive-dashboards/cli` | `defineConfig` for `derive-dashboards.config.ts`; the `derive-dashboards` command runs `init`, `check`, `generate`, `create-tables`. |
 
 Tenancy and row policy are opt-in. An app of one tenant leaves them out; once the model has

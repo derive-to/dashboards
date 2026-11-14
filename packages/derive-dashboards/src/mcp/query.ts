@@ -1,0 +1,153 @@
+// dashboards_query: the read-only tool. Five ops cover what an agent asks of dashboards: what
+// can be asked, a question, the rows behind it, which dashboards there are, and one read out.
+import type { DashOptions, TileLine, Viewer } from "@derive-to/dashboards-core";
+import { picksSchema, wireQuerySchema } from "@derive-to/dashboards-core/schema";
+import { z } from "zod";
+import { HttpError } from "../http";
+import type { DashServer } from "../index";
+import { answerText, ok, type ToolResult, table } from "./format";
+import { dashboardOf, resolveQuery, sourceOf } from "./resolve";
+
+/** What the tools need of `deriveDashboards(...)`: its calls, by name and by path. */
+export type Callable = Pick<DashServer<DashOptions>, "api" | "call" | "routes">;
+
+export type QueryContext = {
+	dashboards: Callable;
+	viewer: Viewer;
+	/** The link to a dashboard in the host's app, added to what `open` answers. */
+	linkFor?: ((dashboardId: string) => string) | undefined;
+};
+
+/** A question, with `kind` optional since there is only one kind. */
+const question = wireQuerySchema.extend({ kind: z.literal("aggregate").optional() });
+
+export const queryInput = z.object({
+	op: z
+		.enum(["describe", "ask", "rows", "list", "open"])
+		.describe(
+			"describe: what can be asked (sources, measures, fields). ask: answer a question. rows: the records behind a question. list: the dashboards. open: one dashboard, every tile answered.",
+		),
+	query: question
+		.optional()
+		.describe(
+			"For ask and rows. Sources, measures and fields may be named by id or label. Ids: measures m0, m1...; dimensions d0, d1...",
+		),
+	source: z.string().optional().describe("For describe: one source only."),
+	dashboard: z.string().optional().describe("For open: the dashboard's title or id."),
+	filters: picksSchema
+		.optional()
+		.describe("For open: values for the dashboard's filters, by control id."),
+	limit: z
+		.number()
+		.int()
+		.min(1)
+		.max(200)
+		.optional()
+		.describe("For rows: how many (50 by default)."),
+});
+export type QueryInput = z.infer<typeof queryInput>;
+
+const meta = (c: QueryContext) => c.dashboards.api.meta({ viewer: c.viewer });
+const listed = (c: QueryContext) => c.dashboards.api.listDashboards({ viewer: c.viewer });
+
+async function describe(c: QueryContext, only?: string): Promise<ToolResult> {
+	const all = await meta(c);
+	const sources = only === undefined ? all.sources : [sourceOf(all, only)];
+	const text = sources.map((s) =>
+		[
+			`## ${s.label} (${s.name})`,
+			`Measures: ${s.measures.map((m) => `${m.label} (${m.id}${m.aggregate === undefined ? "" : `, ${m.aggregate}`})`).join("; ")}`,
+			`Fields: ${s.dimensions.map((d) => `${d.label} (${d.id}, ${d.type})`).join("; ")}`,
+			...(s.joins.length === 0
+				? []
+				: [`Joins: ${s.joins.map((j) => `${j.label} (${j.name} to ${j.source})`).join("; ")}`]),
+		].join("\n"),
+	);
+	return ok(text.join("\n\n") || "Nothing this viewer may read.", { sources });
+}
+
+/** The question, every name turned into its id. */
+async function resolved(c: QueryContext, input: QueryInput) {
+	if (input.query === undefined)
+		throw new HttpError(
+			400,
+			"QUERY_INVALID",
+			`${input.op} needs a query: a source and at least one measure.`,
+		);
+	return resolveQuery(await meta(c), { ...input.query, kind: "aggregate" as const });
+}
+
+async function ask(c: QueryContext, input: QueryInput): Promise<ToolResult> {
+	const query = await resolved(c, input);
+	const answer = await c.dashboards.api.queryRun({ body: { query }, viewer: c.viewer });
+	return ok(answerText(answer), answer);
+}
+
+async function rows(c: QueryContext, input: QueryInput): Promise<ToolResult> {
+	const query = await resolved(c, input);
+	const body = { query, limit: input.limit ?? 50 };
+	const page = await c.dashboards.api.queryRecords({ body, viewer: c.viewer });
+	const labels = page.columns.map((col) => col.label);
+	return ok(table(labels, page.rows), page);
+}
+
+async function list(c: QueryContext): Promise<ToolResult> {
+	const all = await listed(c);
+	const rowsOf = all.dashboards.map((d) => [
+		d.title,
+		d.id,
+		"unpublished" in d ? "draft" : `v${d.version}`,
+	]);
+	return ok(table(["Dashboard", "Id", "Version"], rowsOf), all);
+}
+
+/** Every line a streamed answer gives, read to its end. */
+async function collect<T>(stream: AsyncIterable<T>): Promise<T[]> {
+	const lines: T[] = [];
+	for await (const line of stream) lines.push(line);
+	return lines;
+}
+
+/** One tile's part of the read-out: its title, then its answer or why it has none. */
+function tileText(title: string, line: TileLine | undefined): string {
+	if (line === undefined || "done" in line) return `### ${title}\nNo answer.`;
+	if (!line.ok) return `### ${title}\n${line.error.code}: ${line.error.message}`;
+	return `### ${title}\n${answerText(line.result)}`;
+}
+
+/** One dashboard read out: each tile's title and answer, in layout order, and its link. */
+async function open(c: QueryContext, input: QueryInput): Promise<ToolResult> {
+	const { id } = dashboardOf((await listed(c)).dashboards, input.dashboard ?? "");
+	const got = await c.dashboards.api.getDashboard({ body: { dashboardId: id }, viewer: c.viewer });
+	const widgets = got.document.tabs
+		.flatMap((t) => t.layout.map((item) => item.widget))
+		.slice(0, 50);
+	const body = {
+		dashboardId: id,
+		version: got.version,
+		tiles: widgets.map((widgetId) => ({ widgetId })),
+		...(input.filters === undefined ? {} : { picks: input.filters }),
+	};
+	const lines =
+		widgets.length === 0
+			? []
+			: await collect(await c.dashboards.api.tiles({ body, viewer: c.viewer }));
+	const tiles = widgets.map((widgetId, i) =>
+		tileText(
+			got.document.widgets[widgetId]?.title ?? widgetId,
+			lines.find((l) => "i" in l && l.i === i),
+		),
+	);
+	const link = c.linkFor?.(id);
+	const head = `# ${got.document.meta.title}${link === undefined ? "" : `\n${link}`}`;
+	return ok([head, ...tiles].join("\n\n"), { dashboard: got, tiles: lines });
+}
+
+/** Runs one op of dashboards_query as the viewer. */
+export function runQuery(c: QueryContext, input: QueryInput): Promise<ToolResult> {
+	if (input.op === "describe") return describe(c, input.source);
+	if (input.op === "ask") return ask(c, input);
+	if (input.op === "rows") return rows(c, input);
+	if (input.op === "list") return list(c);
+	return open(c, input);
+}

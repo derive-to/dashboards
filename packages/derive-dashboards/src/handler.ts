@@ -7,6 +7,7 @@ import {
 	type HeadersLike,
 	type HookContext,
 	type Principal,
+	type Viewer,
 } from "@derive-to/dashboards-core";
 import { EngineError } from "@derive-to/dashboards-core/engine";
 import { addRoute, createRouter, findRoute } from "rou3";
@@ -14,41 +15,12 @@ import { coreEndpoints } from "./endpoints/index";
 import type { Runtime } from "./execute";
 import { errorResponse, HttpError, json, ndjson } from "./http";
 import { dashboardResource } from "./owner";
+import { checkTenant, principalOf } from "./principal";
 
 /** Engine refusals the caller can fix are 400s; a plan that fails its own check is a 500. */
 function engineStatus(error: EngineError): number {
 	if (error.code === "PLAN_ASSERTION" || error.code === "NUMERIC_STORAGE") return 500;
 	return error.code === "TENANT_MISSING" ? 403 : 400;
-}
-
-/**
- * The signed-in viewer, its tenant narrowed to the model's keys: what the store and the cache
- * scope by is exactly what queries are scoped by, and `{}` in an app of one tenant.
- */
-async function principalOf(options: DashOptions, request: Request): Promise<Principal | null> {
-	const viewer = await options.viewer(request);
-	if (viewer === null) return null;
-	const values = viewer.tenant ?? {};
-	const tenant = Object.fromEntries(
-		(options.model.tenant?.keys ?? []).flatMap((k) => {
-			const value = values[k] ?? "";
-			return value === "" ? [] : [[k, value] as const];
-		}),
-	);
-	return { channel: "user", viewer: { ...viewer, tenant } };
-}
-
-/** With tenant keys, a viewer without a value for each reads and writes nothing, stored or not. */
-function checkTenant(options: DashOptions, principal: Principal & { channel: "user" }): void {
-	const missing = (options.model.tenant?.keys ?? []).find(
-		(k) => (principal.viewer.tenant?.[k] ?? "") === "",
-	);
-	if (missing !== undefined)
-		throw new HttpError(
-			403,
-			"TENANT_MISSING",
-			`The viewer has no value for the tenant key "${missing}": viewer() must return it in the viewer's tenant.`,
-		);
 }
 
 async function authorize(
@@ -102,8 +74,14 @@ async function runHooks(hooks: readonly DashHook[], path: string, ctx: HookConte
 }
 
 /** One endpoint for one request: the viewer, access, the body, hooks, then the handler's answer. */
-async function run(rt: Runtime, hooks: Hooks, endpoint: DashEndpoint, request: Request) {
-	const principal = await principalOf(rt.options, request);
+async function run(
+	rt: Runtime,
+	hooks: Hooks,
+	endpoint: DashEndpoint,
+	call: { request: Request; viewer?: Viewer | undefined },
+) {
+	const { request } = call;
+	const principal = await principalOf(rt.options, request, call.viewer);
 	const raw = await readBody(request);
 	await authorize(rt.options, endpoint, { body: raw, principal, request });
 	const body = endpoint.parse(raw);
@@ -125,7 +103,7 @@ async function dispatch(
 	request: Request,
 ): Promise<Response> {
 	checkOrigin(rt.options, endpoint, request);
-	const output = await run(rt, hooks, endpoint, request);
+	const output = await run(rt, hooks, endpoint, { request });
 	return endpoint.respond === "ndjson" ? ndjson(output) : json(200, output);
 }
 
@@ -134,13 +112,17 @@ async function dispatch(
  * same viewer, access check, body schema and hooks as over HTTP, and answers with the value
  * itself. Pass the incoming `request`: the call runs on its URL and headers, so a host that
  * reads the viewer or tenant from the cookie, a header or the host name gets the same answer as
- * over HTTP. `headers` alone works too, on a placeholder URL. A refusal throws `HttpError` with
- * its code. There is no browser, so no origin to check.
+ * over HTTP. `headers` alone works too, on a placeholder URL. Or name the `viewer` outright,
+ * as an MCP server or a job does with no request to read one from: every check still runs as
+ * that viewer. A refusal throws `HttpError` with its code. There is no browser, so no origin to
+ * check.
  */
 export function serverCall(rt: Runtime, endpoint: DashEndpoint) {
 	const hooks = hooksOf(rt);
 	const base = rt.options.basePath ?? "/api/dashboards";
-	return (input: { body?: unknown; headers?: HeadersLike; request?: Request } = {}) => {
+	return (
+		input: { body?: unknown; headers?: HeadersLike; request?: Request; viewer?: Viewer } = {},
+	) => {
 		const headers = new Headers(input.request?.headers);
 		for (const [name, value] of new Headers(input.headers)) headers.set(name, value);
 		headers.set("content-type", "application/json");
@@ -152,7 +134,7 @@ export function serverCall(rt: Runtime, endpoint: DashEndpoint) {
 			headers,
 			...(get ? {} : { body: JSON.stringify(input.body ?? {}) }),
 		});
-		return run(rt, hooks, endpoint, request);
+		return run(rt, hooks, endpoint, { request, viewer: input.viewer });
 	};
 }
 

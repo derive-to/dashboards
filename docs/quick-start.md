@@ -255,6 +255,8 @@ Research agent (which edits and publishes as itself) or Hal (another company).
 Building your own edit UI, keeping the tab and filters in your URL, and wiring an agent are in
 [React](react.md) and [endpoints](endpoints.md).
 
+To let an agent ask and edit, add two tools to your MCP server: [MCP](mcp.md).
+
 ## Answer a query today, without a database
 
 The oracle answers any query over plain rows. It is the reference every engine is tested
