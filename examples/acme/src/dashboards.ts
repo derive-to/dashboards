@@ -223,7 +223,7 @@ export const OVERVIEW: CodeDashboard = {
 				label: "Assignee",
 				kind: "filter",
 				member: "task.assignee.name",
-				ops: ["equals", "in", "notEquals", "notIn"],
+				ops: ["equals", "in", "notEquals", "notIn", "set", "notSet"],
 				values: "lookup",
 				multi: true,
 			},

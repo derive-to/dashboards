@@ -28,7 +28,7 @@ export function AcmeFilterBar(props: FilterBarProps) {
 			{...props}
 			icons={ICONS}
 			renderMark={(control, value) =>
-				control.id === "assignee" ? (
+				control.id === "assignee" && value !== null ? (
 					<span
 						aria-hidden
 						className="inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-brand-soft font-semibold text-[8px] text-brand"
@@ -36,6 +36,9 @@ export function AcmeFilterBar(props: FilterBarProps) {
 						{initials(value)}
 					</span>
 				) : undefined
+			}
+			formatValue={(control, value) =>
+				control.id === "assignee" && value === null ? "Unassigned" : undefined
 			}
 		/>
 	);

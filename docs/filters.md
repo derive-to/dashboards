@@ -4,25 +4,43 @@ Every dashboard gets a filter bar from its controls. The built-in bar needs noth
 Linear-style bar (one chip per filter, F to add one, typed suggestions, date presets and ranges,
 number ranges, Undo), install the shadcn one.
 
-## Add the shadcn filter bar (three steps)
+## Add the shadcn filter bar
 
-Your app needs shadcn/ui with Tailwind v4. If it has none yet, run `npx shadcn@latest init` first.
+In an app that already has shadcn/ui (Tailwind v4) and a dashboard running (see the
+[quick start](quick-start.md)), it is two changes.
+
+**1. Install the item.** It ships inside the package, so it needs no hosted URL and always
+matches your installed version:
 
 ```bash
 npx shadcn@latest add ./node_modules/derive-dashboards/dist/registry/filter-bar.json
 ```
 
-The item ships inside the package, so this works offline and always matches your installed
-version. That copies `components/filter-bar.tsx` into your app, with the shadcn parts it uses (Button,
+That copies `components/filter-bar.tsx` into your app, with the shadcn parts it uses (Button,
 Popover, Command, Calendar). It is your code now: change it as you like.
 
+**2. Give it to the provider.**
+
 ```tsx
+import "derive-dashboards/react/theme.css";
+import { createDashboardsClient, Dashboard, DashboardsProvider } from "derive-dashboards/react";
 import { DashboardFilterBar } from "@/components/filter-bar";
 
-<DashboardsProvider client={client} components={{ FilterBar: DashboardFilterBar }}>
-	<Dashboard id="default:overview" />
-</DashboardsProvider>;
+const client = createDashboardsClient(); // talks to your handler at /api/dashboards
+
+export function Dashboards() {
+	return (
+		<DashboardsProvider client={client} components={{ FilterBar: DashboardFilterBar }}>
+			<Dashboard id="default:overview" />
+		</DashboardsProvider>
+	);
+}
 ```
+
+**No shadcn yet?** Follow shadcn's [Vite](https://ui.shadcn.com/docs/installation/vite) or
+[Next.js](https://ui.shadcn.com/docs/installation/next) setup first: it installs Tailwind v4,
+adds the `@/` alias to your bundler and `tsconfig`, and runs `npx shadcn@latest init`. Then do
+the two changes above.
 
 That is all. The bar reads what it needs from your model through `/meta`:
 
@@ -35,12 +53,17 @@ That is all. The bar reads what it needs from your model through `/meta`:
 | a `date_range` control's `presets` | the presets, plus a calendar for any range |
 
 Calendar picks travel as plain days (`2026-10-01`) and the server reads them in the dashboard's
-time zone, so a range never shifts by a day.
+time zone, so a range never shifts by a day. Ranges from a link with times and offsets read as
+instants.
 
 ## Options
 
 ```tsx
-function MyFilterBar(props: FilterBarProps) {
+import type { FilterBarProps } from "derive-dashboards/react";
+import { Clock3, UserRound } from "lucide-react";
+import { DashboardFilterBar } from "@/components/filter-bar";
+
+export function MyFilterBar(props: FilterBarProps) {
 	return (
 		<DashboardFilterBar
 			{...props}
@@ -48,7 +71,9 @@ function MyFilterBar(props: FilterBarProps) {
 			renderMark={(control, value) =>
 				control.id === "assignee" ? <Avatar name={String(value)} /> : undefined
 			}
-			formatValue={(control, value) => labels[String(value)] ?? String(value)}
+			formatValue={(control, value) =>
+				control.id === "assignee" && value === null ? "Unassigned" : undefined
+			}
 		/>
 	);
 }
@@ -56,7 +81,13 @@ function MyFilterBar(props: FilterBarProps) {
 
 - `icons`: an icon per control id. By default one per field type.
 - `renderMark`: what sits before a value. Return `undefined` to keep the tone dot.
-- `formatValue`: a value as words. By default yes or no for booleans, and a capital first letter.
+- `formatValue`: a value as words; return `undefined` to keep the default (yes or no for
+  booleans, "None" for empty, a capital first letter otherwise).
+
+A control whose `ops` include `set` and `notSet` offers **None** ("Unassigned" above): it
+filters rows where the field is empty, and "is not None" rows where it has a value. None stands
+alone; picking a value replaces it. Calendar days are read in the dashboard's time zone, which
+the picker names.
 
 ## Your own bar
 

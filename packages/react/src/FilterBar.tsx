@@ -17,6 +17,8 @@ export type FilterBarProps = {
 	controls: readonly Control[];
 	picks: Picks;
 	onChange: (picks: Picks) => void;
+	/** The dashboard's own time zone when it sets one; calendar days are read in it. */
+	timezone?: string | undefined;
 };
 
 type Props = FilterBarProps;

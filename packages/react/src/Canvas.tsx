@@ -93,7 +93,12 @@ export function Canvas(props: {
 			/>
 			<Dropped names={view.dropped} />
 			<Tabs doc={shown.doc} current={shown.tab} onSelect={view.setTab} />
-			<Bar controls={shown.doc.controls} picks={view.picks} onChange={view.setPicks} />
+			<Bar
+				controls={shown.doc.controls}
+				picks={view.picks}
+				onChange={view.setPicks}
+				timezone={shown.doc.scope.timezone}
+			/>
 			{edit.draft === undefined || !emptyTab(shown) ? null : <EmptyTab onAdd={add} />}
 			<Grid
 				doc={shown.doc}

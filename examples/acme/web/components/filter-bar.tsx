@@ -1,3 +1,12 @@
+// Derive Dashboards filter bar, a shadcn/ui registry item:
+//
+//   npx shadcn@latest add ./node_modules/derive-dashboards/dist/registry/filter-bar.json
+//
+// Then give it to the provider: <DashboardsProvider components={{ FilterBar: DashboardFilterBar }}>.
+// It reads each field's type, value tones, number buckets and unit from your model, so it needs no
+// configuration. `icons` and `renderMark` let you add your own. Built on Button, Popover, Command and
+// Calendar; the chip follows the Linear-style anatomy of bazza/ui's filters: field, operator,
+// values, remove.
 "use client";
 
 import { cn } from "cn";
@@ -58,13 +67,17 @@ export type DashboardFilterBarOptions = {
 	 */
 	renderMark?: (control: Control, value: Primitive) => ReactNode;
 	/** A value as words. By default yes or no for booleans, and the value with a capital first. */
-	formatValue?: (control: Control, value: Primitive) => string;
+	formatValue?: (control: Control, value: Primitive) => string | undefined;
 };
 
 /* ---------------------------------------------------------------- what the model says */
 
 type Fields = Readonly<Record<string, MetaMember | undefined>>;
-const Ctx = createContext<{ fields: Fields; options: DashboardFilterBarOptions }>({
+const Ctx = createContext<{
+	fields: Fields;
+	options: DashboardFilterBarOptions;
+	timezone?: string | undefined;
+}>({
 	fields: {},
 	options: {},
 });
@@ -114,15 +127,30 @@ function Kbd({ className, ...props }: ComponentProps<"kbd">) {
 /* ---------------------------------------------------------------- words */
 
 function defaultFormat(_control: Control, v: Primitive): string {
+	if (v === null) return "None";
 	if (typeof v === "boolean") return v ? "Yes" : "No";
 	const s = String(v);
 	return s.length === 0 ? s : s[0]?.toUpperCase() + s.slice(1);
 }
 function useFormat() {
 	const { options } = useBar();
-	return options.formatValue ?? defaultFormat;
+	const own = options.formatValue;
+	return own === undefined
+		? defaultFormat
+		: (control: Control, v: Primitive) => own(control, v) ?? defaultFormat(control, v);
 }
-const NEGATIVE = new Set<Op>(["notEquals", "notIn"]);
+const NEGATIVE = new Set<Op>(["notEquals", "notIn", "set"]);
+/** A pick on "None": the field is empty (notSet), or with "is not", has any value (set). */
+const isNone = (pick: ValuePick) => pick.op === "set" || pick.op === "notSet";
+/** Whether a control offers "None": its operators include the null tests. */
+const offersNone = (control: FilterControl) => control.ops.some((op) => op === "notSet");
+const nonePick = (negative: boolean): ValuePick => ({
+	op: negative ? "set" : "notSet",
+	values: [],
+});
+/** The values a pick shows as chosen: None stands for itself. */
+const chosenOf = (pick: ValuePick | undefined): readonly Primitive[] =>
+	pick === undefined ? [] : isNone(pick) ? [null] : pick.values;
 const isNegative = (op: Op) => NEGATIVE.has(op);
 const opWords = (negative: boolean, many: boolean) =>
 	negative ? (many ? "is none of" : "is not") : many ? "is any of" : "is";
@@ -385,7 +413,7 @@ function ValueList({
 	const needle = search.trim().toLowerCase();
 	const shown = useMemo(() => {
 		const matches = (v: Primitive) =>
-			v !== null && format(control, v).toLowerCase().includes(needle);
+			(v !== null || offersNone(control)) && format(control, v).toLowerCase().includes(needle);
 		const rest = values.filter((v) => !pinned.includes(v));
 		return [...pinned, ...rest].filter(matches);
 	}, [values, pinned, needle, format, control]);
@@ -565,6 +593,8 @@ function DatePicker({
 	onPick: (r: DateRange | undefined) => void;
 }) {
 	const narrow = useNarrow();
+	const { timezone } = useBar();
+	const zone = timezone === undefined ? "the dashboard's time zone" : timezone.replaceAll("_", " ");
 	const initial =
 		pick !== undefined && "from" in pick && DAY_ONLY.test(pick.from) && DAY_ONLY.test(pick.to)
 			? (() => {
@@ -589,11 +619,11 @@ function DatePicker({
 					disabled={{ after: new Date() }}
 				/>
 				<div className="flex items-center justify-between gap-3 border-border border-t px-3 py-2 text-[12px] text-muted-foreground">
-					<span role="status">
+					<span role="status" title={`Days are read in ${zone}`}>
 						{custom && days.from && days.to
 							? daysLabel(days.from, days.to)
 							: pick === undefined
-								? "Pick a first and a last day"
+								? `Pick a first and a last day · days in ${zone}`
 								: rangeLabel(pick)}
 					</span>
 					<Button
@@ -826,6 +856,7 @@ function FilterChip({
 	const Icon = iconOf(control, fields, options.icons);
 	const number = isNumber(control, fields);
 	const negative = pick !== undefined && isNegative(pick.op);
+	const chosen = chosenOf(pick);
 	const remove = () => {
 		onPick(undefined);
 	};
@@ -861,22 +892,21 @@ function FilterChip({
 			<ChipFrame
 				icon={Icon}
 				label={control.label}
-				summary={`${control.label} ${opWords(negative, pick.values.length > 1)} ${listText(control, pick.values, format)}`}
+				summary={`${control.label} ${opWords(negative, chosen.length > 1)} ${listText(control, chosen, format)}`}
 				operator={
 					<OperatorMenu
 						label={control.label}
 						pick={pick}
 						onChange={(neg) => {
-							onPick(valuePick(neg, pick.values));
+							onPick(isNone(pick) ? nonePick(neg) : valuePick(neg, pick.values));
 						}}
 					/>
 				}
-				valueLabel={`Change ${control.label} values: ${listText(control, pick.values, format)}`}
-				value={<ValuesSummary control={control} values={pick.values} />}
+				valueLabel={`Change ${control.label} values: ${listText(control, chosen, format)}`}
+				value={<ValuesSummary control={control} values={chosen} />}
 				onRemove={remove}
 			/>
 		);
-	const chosen = pick?.values ?? [];
 	return (
 		<Popover open={open} onOpenChange={setOpen}>
 			{trigger}
@@ -895,10 +925,16 @@ function FilterChip({
 						control={control}
 						chosen={chosen}
 						onToggle={(v) => {
-							const next = chosen.includes(v)
-								? chosen.filter((x) => x !== v)
+							// None stands alone: picking it replaces the values, and a value replaces it.
+							if (v === null) {
+								onPick(chosen.includes(null) ? undefined : nonePick(negative));
+								return;
+							}
+							const values = chosen.filter((x) => x !== null);
+							const next = values.includes(v)
+								? values.filter((x) => x !== v)
 								: control.multi
-									? [...chosen, v]
+									? [...values, v]
 									: [v];
 							onPick(next.length === 0 ? undefined : valuePick(negative, next));
 						}}
@@ -1242,6 +1278,7 @@ export function DashboardFilterBar({
 	controls,
 	picks,
 	onChange,
+	timezone,
 	...options
 }: FilterBarProps & DashboardFilterBarOptions) {
 	const fields = useFilterFields(controls);
@@ -1306,7 +1343,7 @@ export function DashboardFilterBar({
 			setOpenId(o ? id : null);
 		},
 	});
-	const bar = { fields, options };
+	const bar = { fields, options, timezone };
 	return (
 		<Ctx.Provider value={bar}>
 			<div className="pb-1">
@@ -1321,7 +1358,7 @@ export function DashboardFilterBar({
 							}}
 						/>
 					)}
-					{filters.map((c) => (
+					{filters.slice(0, -1).map((c) => (
 						<FilterChip
 							key={c.id}
 							control={c}
@@ -1332,16 +1369,30 @@ export function DashboardFilterBar({
 							}}
 						/>
 					))}
-					<AddFilter
-						controls={controls}
-						picks={picks}
-						setPick={setPick}
-						openDates={() => {
-							if (date !== undefined) setOpenId(date.id);
-						}}
-						open={adding}
-						onOpenChange={setAdding}
-					/>
+					{/* The last chip and Filter wrap together, so Filter never sits alone on a row. */}
+					<span className="inline-flex items-center gap-1.5">
+						{filters.slice(-1).map((c) => (
+							<FilterChip
+								key={c.id}
+								control={c}
+								pick={pickOf(c.id)}
+								{...openProps(c.id)}
+								onPick={(p) => {
+									setPick(c.id, p);
+								}}
+							/>
+						))}
+						<AddFilter
+							controls={controls}
+							picks={picks}
+							setPick={setPick}
+							openDates={() => {
+								if (date !== undefined) setOpenId(date.id);
+							}}
+							open={adding}
+							onOpenChange={setAdding}
+						/>
+					</span>
 					{any ? (
 						<div className="ml-auto flex items-center gap-1">
 							<span className="text-[12px] text-muted-foreground">

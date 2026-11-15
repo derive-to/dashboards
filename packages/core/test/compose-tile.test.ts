@@ -39,7 +39,7 @@ const doc = (more: Partial<Doc> = {}): Doc => ({
 			label: "Status",
 			kind: "filter",
 			member: "job.status",
-			ops: ["equals", "in"],
+			ops: ["equals", "in", "set", "notSet"],
 			values: ["done", "failed"],
 			multi: false,
 		},
@@ -81,8 +81,19 @@ describe("composeTile", () => {
 		});
 	});
 
+	it("takes an empty pick for set and notSet: the leaf tests null itself", () => {
+		const pick = { status: { op: "notSet" as const, values: [] } };
+		expect(compose("jobs", doc(), pick).query.filters).toEqual({
+			member: "job.status",
+			op: "notSet",
+			values: [],
+		});
+	});
+
 	it.each([
 		["an unknown control", { nope: { op: "equals", values: ["done"] } }],
+		["a value on notSet", { status: { op: "notSet", values: ["done"] } }],
+		["no value on equals", { status: { op: "equals", values: [] } }],
 		["an operator the control does not allow", { status: { op: "contains", values: ["d"] } }],
 		["a value outside the control's list", { status: { op: "equals", values: ["lost"] } }],
 		["two values on a single-value control", { status: { op: "in", values: ["done", "failed"] } }],
