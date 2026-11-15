@@ -156,7 +156,6 @@ export type Unit = string;
  */
 export type Numeric = "float" | { scale: number; stored: "decimal" | "minor_units" };
 
-/** One aggregate per measure, so each has one result type and one merge rule. */
 /** What every measure over a column may add: rows it reads, a duration format, a partition. */
 type OverColumn = {
 	of: Column | Expr;
@@ -166,6 +165,7 @@ type OverColumn = {
 	partitionBy?: DimensionName;
 };
 
+/** One aggregate per measure, so each has one result type and one merge rule. */
 export type MeasureDef = MemberMeta & {
 	/** How partial results combine. `none` means they cannot be combined. */
 	merge: "sum" | "min" | "max" | "none";
