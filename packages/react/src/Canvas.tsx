@@ -1,4 +1,4 @@
-import type { Doc, Tab } from "@derive-to/dashboards-core";
+import type { Doc, Tab, TileResult } from "@derive-to/dashboards-core";
 import type { Showing } from "./board";
 import { useDashboards } from "./context";
 import type { DashboardProps } from "./Dashboard";
@@ -63,6 +63,13 @@ function EmptyTab({ onAdd }: { onAdd: () => void }) {
 	);
 }
 
+/** The zone the server read the tiles in, from any answer's receipt: the host's default included. */
+function answeredZone(results: ReadonlyMap<string, TileResult>): string | undefined {
+	for (const result of results.values())
+		if (!("error" in result)) return result.receipt.calendar.timezone;
+	return undefined;
+}
+
 /** The canvas: header, tabs, filters, and the grid with its marks. */
 export function Canvas(props: {
 	board: Board;
@@ -97,7 +104,7 @@ export function Canvas(props: {
 				controls={shown.doc.controls}
 				picks={view.picks}
 				onChange={view.setPicks}
-				timezone={shown.doc.scope.timezone}
+				timezone={shown.doc.scope.timezone ?? answeredZone(board.tiles.results)}
 			/>
 			{edit.draft === undefined || !emptyTab(shown) ? null : <EmptyTab onAdd={add} />}
 			<Grid

@@ -595,6 +595,7 @@ function DatePicker({
 	const narrow = useNarrow();
 	const { timezone } = useBar();
 	const zone = timezone === undefined ? "the dashboard's time zone" : timezone.replaceAll("_", " ");
+	const zoneLine = `Days in ${zone}`;
 	const initial =
 		pick !== undefined && "from" in pick && DAY_ONLY.test(pick.from) && DAY_ONLY.test(pick.to)
 			? (() => {
@@ -619,12 +620,15 @@ function DatePicker({
 					disabled={{ after: new Date() }}
 				/>
 				<div className="flex items-center justify-between gap-3 border-border border-t px-3 py-2 text-[12px] text-muted-foreground">
-					<span role="status" title={`Days are read in ${zone}`}>
-						{custom && days.from && days.to
-							? daysLabel(days.from, days.to)
-							: pick === undefined
-								? `Pick a first and a last day · days in ${zone}`
-								: rangeLabel(pick)}
+					<span role="status" className="flex flex-col">
+						<span>
+							{custom && days.from && days.to
+								? daysLabel(days.from, days.to)
+								: pick === undefined
+									? "Pick a first and a last day"
+									: rangeLabel(pick)}
+						</span>
+						<span className="text-[11px]">{zoneLine}</span>
 					</span>
 					<Button
 						size="sm"

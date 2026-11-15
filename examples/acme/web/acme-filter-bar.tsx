@@ -37,9 +37,6 @@ export function AcmeFilterBar(props: FilterBarProps) {
 					</span>
 				) : undefined
 			}
-			formatValue={(control, value) =>
-				control.id === "assignee" && value === null ? "Unassigned" : undefined
-			}
 		/>
 	);
 }

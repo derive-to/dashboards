@@ -69,7 +69,8 @@ export function MyFilterBar(props: FilterBarProps) {
 			{...props}
 			icons={{ assignee: UserRound, hours: Clock3 }}
 			renderMark={(control, value) =>
-				control.id === "assignee" ? <Avatar name={String(value)} /> : undefined
+				// Avatar is your own component; return undefined to keep the default tone dot.
+				control.id === "assignee" && value !== null ? <Avatar name={String(value)} /> : undefined
 			}
 			formatValue={(control, value) =>
 				control.id === "assignee" && value === null ? "Unassigned" : undefined
@@ -86,8 +87,8 @@ export function MyFilterBar(props: FilterBarProps) {
 
 A control whose `ops` include `set` and `notSet` offers **None** ("Unassigned" above): it
 filters rows where the field is empty, and "is not None" rows where it has a value. None stands
-alone; picking a value replaces it. Calendar days are read in the dashboard's time zone, which
-the picker names.
+alone; picking a value replaces it. Calendar days are read in the dashboard's time zone (the
+host's default when the dashboard sets none), and the picker names it: "Days in America/New York".
 
 ## Your own bar
 
