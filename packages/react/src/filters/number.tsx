@@ -1,8 +1,8 @@
 import type { Op } from "@derive-to/dashboards-core";
 import { useId, useState } from "react";
 import { useBar, useWords } from "./context";
+import type { FilterControl, ValuePick } from "./logic";
 import {
-	type FilterControl,
 	type NumberPreset,
 	type NumberProblem,
 	numberBounds,
@@ -10,8 +10,7 @@ import {
 	numberPresets,
 	numberSides,
 	unitText,
-	type ValuePick,
-} from "./logic";
+} from "./numbers";
 
 function QuickPicks({
 	edges,
@@ -108,7 +107,7 @@ function Bounds({
 	const sides = numberSides(ops);
 	const box = (side: "min" | "max") => (
 		<Bound
-			label={`${words[side]} ${name}`}
+			label={`${sides.exact ? words.value : words[side]} ${name}`}
 			value={bounds[side]}
 			onChange={(v) => setBounds({ ...bounds, [side]: v })}
 			onEnter={apply}
@@ -117,7 +116,7 @@ function Bounds({
 	);
 	return (
 		<div className="dd-fb-range">
-			{sides.min ? box("min") : null}
+			{sides.min || sides.exact ? box("min") : null}
 			{sides.min && sides.max ? <span>{words.to}</span> : null}
 			{sides.max ? box("max") : null}
 			{unit === "" ? null : <span>{unit}</span>}
@@ -157,8 +156,8 @@ function NumberFoot({
 
 /**
  * A number range: quick picks from the model's buckets, or your own bounds, checked as you type.
- * Only finite numbers apply, and only with operators the control allows; a pick it is given and
- * not changed keeps its own operator (a "> 2" stays strict).
+ * Only finite numbers apply, and only with operators the control allows; an edited bound keeps
+ * the comparison it had where the control allows it (a "> 2" changed to 3 stays strict).
  */
 export function NumberPicker({
 	control,
@@ -171,14 +170,12 @@ export function NumberPicker({
 }) {
 	const field = useBar().fields[control.id];
 	const unit = field?.unit ?? "";
-	const [given] = useState(() => numberBounds(pick));
-	const [bounds, setBounds] = useState(given);
-	const draft = numberDraft(bounds.min, bounds.max, control.ops);
+	const [bounds, setBounds] = useState(() => numberBounds(pick));
+	const draft = numberDraft(bounds.min, bounds.max, control.ops, pick?.op);
 	const errorId = useId();
 	const apply = () => {
 		if (draft.problem !== undefined) return;
-		const same = bounds.min === given.min && bounds.max === given.max;
-		onPick(same && pick !== undefined ? pick : draft.pick);
+		onPick(draft.pick);
 	};
 	return (
 		<div className="dd-fb-number">

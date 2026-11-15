@@ -3,7 +3,14 @@ import { type ReactNode, useMemo, useState } from "react";
 import { useBar, useFormat, useWords } from "./context";
 import { useControlValues, useDebounced } from "./hooks";
 import { Combobox } from "./listbox";
-import { chosenOf, type FilterControl, offersNone, type ValuePick } from "./logic";
+import {
+	chosenOf,
+	type FilterControl,
+	isNegative,
+	offersNone,
+	takesMany,
+	type ValuePick,
+} from "./logic";
 
 /** What sits before a value: the host's mark, else a dot in the value's tone from the model. */
 export function Mark({ control, value }: { control: Control; value: Primitive }) {
@@ -89,24 +96,12 @@ function ValueFoot({
 }
 
 /** An empty list: still searching, nothing matches, or the values could not be read (with Retry). */
-function ValuesEmpty({
-	failed,
-	retry,
-	pending,
-	label,
-	query,
-}: {
-	failed: boolean;
-	retry: () => void;
-	pending: boolean;
-	label: string;
-	query: string;
-}) {
+/** The values could not be read: said beside whatever the list still shows, with Retry. */
+function ValuesFailed({ retry }: { retry: () => void }) {
 	const words = useWords();
-	if (!failed) return <>{pending ? words.searching : words.noMatch(label, query)}</>;
 	return (
-		<div className="dd-fb-empty" role="alert">
-			{words.valuesFailed}{" "}
+		<div className="dd-fb-foot dd-fb-error" role="alert">
+			<span>{words.valuesFailed}</span>
 			<button type="button" className="dd-fb-link" onClick={retry}>
 				{words.retry}
 			</button>
@@ -167,21 +162,14 @@ export function ValueList({
 				placeholder={words.search(control.label)}
 				query={query}
 				onQuery={setQuery}
-				multiselect
+				multiselect={takesMany(control, pick !== undefined && isNegative(pick.op))}
 				busy={pending}
 				{...(onBack === undefined ? {} : { onBack })}
 				before={before}
-				empty={
-					<ValuesEmpty
-						failed={read.failed}
-						retry={read.retry}
-						pending={pending}
-						label={control.label}
-						query={query}
-					/>
-				}
+				empty={pending ? words.searching : words.noMatch(control.label, query)}
 				options={options}
 			/>
+			{read.failed ? <ValuesFailed retry={read.retry} /> : null}
 			<ValueFoot count={chosen.length} searching={pending && shown.length > 0} onClear={onClear} />
 		</div>
 	);

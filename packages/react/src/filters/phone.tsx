@@ -1,7 +1,8 @@
 import type { Control, DateRange } from "@derive-to/dashboards-core";
 import { useState } from "react";
 import { rangeOf, useBar, useRangeText, useSummary, useWords, valuePickOf } from "./context";
-import { chosenOf, isNegative, isNumber, numberText, type ValuePick } from "./logic";
+import { chosenOf, isNegative, isNumber, type ValuePick } from "./logic";
+import { numberText } from "./numbers";
 import { Sheet } from "./sheet";
 import { useShortcuts } from "./state";
 import { ValuesSummary } from "./values";

@@ -16,13 +16,14 @@ function Collect({
 }: {
 	control: FilterControl;
 	query: string;
-	onValues: (id: string, values: readonly Primitive[]) => void;
+	onValues: OnValues;
 }) {
 	const { grammar } = useWords();
-	const { values } = useControlValues(control, { search: searchTerm(control, query, grammar) });
+	const read = useControlValues(control, { search: searchTerm(control, query, grammar) });
+	const { values, failed, retry } = read;
 	useEffect(() => {
-		onValues(control.id, values);
-	}, [control.id, values, onValues]);
+		onValues(control.id, values, failed ? retry : null);
+	}, [control.id, values, failed, retry, onValues]);
 	return null;
 }
 
@@ -34,7 +35,7 @@ function Collectors({
 }: {
 	controls: readonly Control[];
 	query: string;
-	onValues: (id: string, values: readonly Primitive[]) => void;
+	onValues: OnValues;
 }) {
 	const { fields } = useBar();
 	return controls
@@ -59,14 +60,43 @@ function searchTerm(control: FilterControl, query: string, grammar: Grammar): st
 }
 
 /** The values each text filter has, as the menu reads them, for its typed suggestions. */
+/** Hands one control's values to the menu, with a retry while its read fails. */
+type OnValues = (id: string, values: readonly Primitive[], retry: (() => void) | null) => void;
+
 function useKnown() {
 	const [known, setKnown] = useState<Known>({});
-	const onValues = useCallback((id: string, values: readonly Primitive[]) => {
+	const [failed, setFailed] = useState<Readonly<Record<string, () => void>>>({});
+	const onValues: OnValues = useCallback((id, values, retry) => {
 		setKnown((k) =>
 			JSON.stringify(k[id]) === JSON.stringify(values) ? k : { ...k, [id]: values },
 		);
+		setFailed((f) => {
+			if ((f[id] === undefined) === (retry === null)) return f;
+			const { [id]: _, ...rest } = f;
+			return retry === null ? rest : { ...rest, [id]: retry };
+		});
 	}, []);
-	return [known, onValues] as const;
+	return { known, failed: Object.values(failed), onValues };
+}
+
+/** Some fields' values could not be read, so suggestions may be missing: say so, with Retry. */
+function MenuFailed({ retries }: { retries: readonly (() => void)[] }) {
+	const words = useWords();
+	if (retries.length === 0) return null;
+	return (
+		<div className="dd-fb-foot dd-fb-error" role="alert">
+			<span>{words.valuesFailed}</span>
+			<button
+				type="button"
+				className="dd-fb-link"
+				onClick={() => {
+					for (const retry of retries) retry();
+				}}
+			>
+				{words.retry}
+			</button>
+		</div>
+	);
 }
 
 function SuggestionRow({ s }: { s: Suggestion }) {
@@ -179,7 +209,7 @@ function Keys() {
 export function MenuSearch({ controls, steps }: { controls: readonly Control[]; steps: Steps }) {
 	const words = useWords();
 	const [query, setQuery] = useState("");
-	const [known, onValues] = useKnown();
+	const { known, failed, onValues } = useKnown();
 	const searched = useDebounced(query, 150);
 	const options = useMenuOptions(controls, query, known, steps);
 	return (
@@ -193,6 +223,7 @@ export function MenuSearch({ controls, steps }: { controls: readonly Control[]; 
 				options={options}
 				empty={words.menuNoMatch}
 			/>
+			<MenuFailed retries={failed} />
 			<Keys />
 		</>
 	);

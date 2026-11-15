@@ -49,7 +49,7 @@ function Row({
 		<div
 			id={id}
 			role="option"
-			aria-selected={multiselect ? option.selected === true : active}
+			aria-selected={option.selected ?? (multiselect ? false : active)}
 			data-active={active || undefined}
 			tabIndex={-1}
 			className="dd-fb-option"
@@ -65,9 +65,14 @@ function Row({
 			}}
 			onClick={option.onPick}
 		>
-			{multiselect ? (
-				<span className="dd-fb-check" data-on={option.selected === true || undefined} aria-hidden />
-			) : null}
+			{option.selected === undefined ? null : (
+				<span
+					className="dd-fb-check"
+					data-single={!multiselect || undefined}
+					data-on={option.selected || undefined}
+					aria-hidden
+				/>
+			)}
 			{option.content}
 		</div>
 	);

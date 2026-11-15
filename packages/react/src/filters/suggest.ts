@@ -2,16 +2,16 @@
 import type { Control, Picks, Primitive } from "@derive-to/dashboards-core";
 import { relativeLabel } from "./days";
 import {
-	canFlip,
 	type DateControl,
 	defaultFormat,
 	type FilterControl,
 	isNegative,
 	isNone,
 	nonePick,
-	offersNone,
 	type RelativeRange,
+	takesMany,
 	type ValuePick,
+	valueOp,
 	valuePick,
 } from "./logic";
 
@@ -77,9 +77,9 @@ function valueSuggestions(
 	const valueWords = ask.words.some(inLabel) ? ask.words.filter((w) => !inLabel(w)) : ask.words;
 	if (valueWords.length === 0) return [];
 	// "is not" only where the control can say it.
-	if (ask.negative && !canFlip(control, { op: "equals", values: [] })) return [];
+	if (valueOp(control, ask.negative, 1) === undefined) return [];
 	return values
-		.filter((v) => v !== null || offersNone(control))
+		.filter((v) => v !== null || nonePick(control, ask.negative) !== undefined)
 		.filter((v) => {
 			const text = ask.format(control, v).toLowerCase();
 			return valueWords.every((w) => text.includes(w));
@@ -139,12 +139,16 @@ export function matchingFields<C extends Control>(
 }
 
 /** The one pick the bar adds when a suggestion is chosen, merging into what is already picked. */
-export function suggestionPick(s: Suggestion, picks: Picks): Picks[string] {
+export function suggestionPick(s: Suggestion, picks: Picks): Picks[string] | undefined {
 	if (s.kind === "date") return s.range;
-	if (s.value === null) return nonePick(s.control, s.negative);
 	const had = picks[s.control.id] as ValuePick | undefined;
+	if (s.value === null) return nonePick(s.control, s.negative) ?? had;
+	// Several values only where the control takes several; else the new one replaces the old.
 	const merge =
-		had !== undefined && !isNone(had) && s.control.multi && isNegative(had.op) === s.negative;
+		had !== undefined &&
+		!isNone(had) &&
+		isNegative(had.op) === s.negative &&
+		takesMany(s.control, s.negative);
 	const values = merge ? [...new Set([...had.values, s.value])] : [s.value];
-	return valuePick(s.control, s.negative, values);
+	return valuePick(s.control, s.negative, values) ?? had;
 }

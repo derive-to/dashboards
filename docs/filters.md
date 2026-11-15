@@ -60,8 +60,9 @@ dashboard's time zone, which the picker names ("Days in America/New York"); "tod
 there too, so a range never shifts by a day. Future days can be picked, for scheduled work.
 
 **Numbers.** Quick picks from the field's `buckets` and a min and max, checked before they apply:
-finite numbers only, and only the bounds the control's `ops` allow. A pick from a link that is not
-changed keeps its own operator ("> 2" stays strict).
+finite numbers only, and only the boxes the control's `ops` give (a minimum for `gte`/`gt`, a
+maximum for `lt`/`lte`, both for `between`, one value for `equals` alone). An edited bound keeps
+the comparison it had where the control allows it ("> 2" changed to 3 stays strict).
 
 **Undo.** Removing a filter, or clearing all, shows "Status filter removed · Undo" for a few
 seconds. "Your view · Reset" (or "From a link · Reset") appears once anything differs from how
@@ -228,7 +229,11 @@ npx derive-dashboards add filter-bar
 
 It needs a shadcn/ui app (a `components.json`); elsewhere it says the built-in bar is already
 there. It writes `components/filter-bar.tsx`, which is your code from then on, and prints the
-one line to add: `components={{ FilterBar: DashboardFilterBar }}`. It takes the same options.
+one line to add: `components={{ FilterBar: DashboardFilterBar }}`. It takes the same options and
+makes picks through the same `filterRules`, so the operators, None, numbers and suggestions behave
+alike. Its look is shadcn's (Button, Popover, Command, Calendar), its words are English in the
+file (edit them there; `messages.filterBar` is for the built-in bar), and its overlays are
+Radix's.
 After upgrading `derive-dashboards`, `add filter-bar --overwrite` replaces it (commit first, then
 put your changes back from the diff).
 
@@ -241,8 +246,9 @@ put your changes back from the diff).
 - `useFilterFields(controls)`: each control's field from the model: type, tones, buckets, unit.
 - `filterRules`: the bar's rules apart from its look, all aware of each control's `ops`:
   `toggled`, `flipped`, `canFlip`, `nonePick`, `numberDraft`, `numberSides`, `daysPick`,
-  `todayIn`, `suggest`, `matchingFields`, `removedOf` and the rest. Build your own look on them and
-  it behaves the same; the shadcn copy does.
+  `todayIn`, `suggest`, `matchingFields`, `removedOf` and the rest. Every pick they make uses
+  an operator the control lists (a test enumerates every set of operators). Build your own look
+  on them and its picks follow the same rules, as the shadcn copy's do.
 - `Popover`: the bar's panel (portal, flips up, closes on Escape and outside presses, returns
   focus).
 

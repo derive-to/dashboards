@@ -60,6 +60,10 @@ export type FilterWords = {
 	orMore: (n: number, unit: string) => string;
 	/** The control takes a minimum or a maximum, not both. */
 	oneBound: string;
+	/** The control takes a range only: both bounds. */
+	bothBounds: string;
+	/** The one box of a number filter that takes an exact value. */
+	value: string;
 	/** Typed words the Filter menu understands: "not", words to skip, words for the date. */
 	grammar: { not: readonly string[]; skip: readonly string[]; dates: readonly string[] };
 	/** A list of values that could not be read. */
@@ -118,6 +122,8 @@ export const ENGLISH_FILTERS: FilterWords = {
 	between: (lo, hi, unit) => `${String(lo)} to ${String(hi)}${unit}`,
 	orMore: (n, unit) => `${String(n)}${unit} or more`,
 	oneBound: "Enter a minimum or a maximum, not both.",
+	bothBounds: "Enter both a minimum and a maximum.",
+	value: "Value",
 	grammar: { not: ["not"], skip: ["is"], dates: ["date", "dates", "when", "time", "range"] },
 	valuesFailed: "Could not load the values.",
 	retry: "Retry",

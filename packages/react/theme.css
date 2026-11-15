@@ -2170,6 +2170,18 @@
 		background: var(--dd-ink);
 		border-color: var(--dd-ink);
 	}
+	/* A list that takes one value: a radio dot, not a checkbox. */
+	.dd-fb-check[data-single] {
+		border-radius: 50%;
+	}
+	.dd-fb-check[data-single][data-on]::after {
+		width: 5px;
+		height: 5px;
+		border: 0;
+		border-radius: 50%;
+		background: var(--dd-surface);
+		transform: none;
+	}
 	.dd-fb-check[data-on]::after {
 		content: "";
 		width: 7px;

@@ -62,7 +62,7 @@ describe("operators the control allows", () => {
 		expect(r.flipped(onlyIs, pick, true)).toEqual(pick);
 		const none = { ...status, ops: ["equals", "notSet"] as r.FilterControl["ops"] };
 		expect(r.canFlip(none, { op: "notSet", values: [] })).toBe(false);
-		expect(r.nonePick(none, true)).toEqual({ op: "notSet", values: [] });
+		expect(r.nonePick(none, true)).toBeUndefined();
 	});
 
 	it("keeps one value where the control has no in", () => {
@@ -81,7 +81,7 @@ describe("numbers", () => {
 		expect(r.numberDraft("1e309", "").problem).toBe("notNumbers");
 		expect(r.numberDraft("Infinity", "").problem).toBe("notNumbers");
 		expect(r.numberDraft("2", "8", ["gte", "lt"]).problem).toBe("oneBound");
-		expect(r.numberSides(["gte"])).toEqual({ min: true, max: false });
+		expect(r.numberSides(["gte"])).toEqual({ min: true, max: false, exact: false });
 	});
 
 	it("says every operator as it is", () => {

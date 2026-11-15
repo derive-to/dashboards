@@ -8,10 +8,10 @@ import {
 	type Fields,
 	isNumber,
 	listText,
-	numberText,
 	pickOpWord,
 	type ValuePick,
 } from "./logic";
+import { numberText } from "./numbers";
 import { ENGLISH_FILTERS, type FilterWords } from "./words";
 
 /** An icon: any component taking a className, such as one from lucide-react. */

@@ -64,6 +64,7 @@ type ValuePick = filterRules.ValuePick;
 type Fields = filterRules.Fields;
 const {
 	canFlip,
+	takesMany,
 	changeText,
 	chosenOf,
 	daysLabel,
@@ -76,6 +77,7 @@ const {
 	numberBounds,
 	numberDraft,
 	numberPresets,
+	numberSides,
 	numberText,
 	offersNone,
 	opWord,
@@ -93,6 +95,7 @@ const PROBLEM_TEXT = {
 	notNumbers: "Enter numbers only.",
 	minOverMax: "The minimum must be no more than the maximum.",
 	oneBound: "Enter a minimum or a maximum, not both.",
+	bothBounds: "Enter both a minimum and a maximum.",
 };
 type Icon = LucideIcon | ComponentType<{ className?: string }>;
 
@@ -329,13 +332,15 @@ function ValuesSummary({ control, values }: { control: Control; values: readonly
 /* ---------------------------------------------------------------- pickers */
 
 /**
- * A searchable multi-select listbox. Its options say whether each value is chosen
- * (`aria-selected`), the active row is separate (`aria-activedescendant`), the order stays put
- * while it is open, and results that no longer match what is typed are never offered.
+ * A searchable listbox of a control's values. Its options say whether each value is chosen
+ * (`aria-selected`), the active row is separate (`aria-activedescendant`) and kept in view, the
+ * order stays put while it is open, and results that no longer match what is typed are never
+ * offered. A control's own list is searched by what it shows; a lookup on the server.
  */
 function ValueList({
 	control,
 	chosen,
+	multiselect,
 	onToggle,
 	onClear,
 	onBack,
@@ -343,6 +348,8 @@ function ValueList({
 }: {
 	control: FilterControl;
 	chosen: readonly Primitive[];
+	/** Whether the control takes several values at once (else picking one replaces it). */
+	multiselect: boolean;
 	onToggle: (value: Primitive) => void;
 	onClear: () => void;
 	onBack?: () => void;
@@ -360,16 +367,22 @@ function ValueList({
 			clearTimeout(t);
 		};
 	}, [search]);
-	const { values, loading } = useControlValues(control, { search: debounced, limit: 50 });
+	const own = typeof control.values === "object";
+	const read = useControlValues(control, { search: own ? "" : debounced, limit: 50 });
+	const { values, loading } = read;
 	// The values chosen when the list opened stay on top; later choices stay where they are.
 	const [pinned] = useState(() => chosen);
 	const needle = search.trim().toLowerCase();
 	const shown = useMemo(() => {
+		const none = offersNone(control);
 		const matches = (v: Primitive) =>
-			(v !== null || offersNone(control)) && format(control, v).toLowerCase().includes(needle);
+			(v !== null || none) &&
+			(format(control, v).toLowerCase().includes(needle) ||
+				(!own && String(v).toLowerCase().includes(needle)));
 		const rest = values.filter((v) => !pinned.includes(v));
-		return [...pinned, ...rest].filter((v) => matches(v));
-	}, [values, pinned, needle, format, control]);
+		const tail = none && !pinned.includes(null) && !rest.includes(null) ? [null] : [];
+		return [...pinned, ...rest, ...tail].filter((v) => matches(v));
+	}, [values, pinned, needle, format, control, own]);
 	const pending = search !== debounced || loading;
 	const [active, setActive] = useState(0);
 	// A new search starts at the first match (set while rendering, so no frame shows a stale row).
@@ -381,6 +394,7 @@ function ValueList({
 	const current = shown[Math.min(active, shown.length - 1)];
 	const optionId = (i: number) => `${id}-o${String(i)}`;
 	const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
+		if (e.nativeEvent.isComposing) return;
 		if (e.key === "ArrowDown") {
 			e.preventDefault();
 			setActive((a) => Math.min(a + 1, shown.length - 1));
@@ -421,7 +435,7 @@ function ValueList({
 			<div
 				id={`${id}-list`}
 				role="listbox"
-				aria-multiselectable
+				aria-multiselectable={multiselect}
 				aria-label={`${control.label} values`}
 				aria-busy={pending}
 				className="max-h-72 overflow-y-auto p-1"
@@ -442,6 +456,9 @@ function ValueList({
 								aria-selected={on}
 								tabIndex={-1}
 								data-active={i === active || undefined}
+								ref={(el) => {
+									if (i === active) el?.scrollIntoView?.({ block: "nearest" });
+								}}
 								onMouseMove={() => {
 									setActive(i);
 								}}
@@ -456,7 +473,8 @@ function ValueList({
 								<span
 									aria-hidden
 									className={cn(
-										"flex size-3.5 items-center justify-center rounded-[4px] border",
+										"flex size-3.5 items-center justify-center border",
+										multiselect ? "rounded-[4px]" : "rounded-full",
 										on ? "border-primary bg-primary text-primary-foreground" : "border-input",
 									)}
 								>
@@ -469,6 +487,17 @@ function ValueList({
 					})
 				)}
 			</div>
+			{read.failed ? (
+				<div
+					role="alert"
+					className="flex items-center justify-between border-border border-t px-3 py-2 text-[12px] text-destructive"
+				>
+					Could not load the values.
+					<button type="button" className="underline" onClick={read.retry}>
+						Retry
+					</button>
+				</div>
+			) : null}
 			<div
 				className="flex items-center justify-between border-border border-t px-3 py-2 text-[12px] text-muted-foreground"
 				role="status"
@@ -616,7 +645,8 @@ function NumberPicker({
 	const [bounds] = useState(() => numberBounds(pick));
 	const [min, setMin] = useState(bounds.min);
 	const [max, setMax] = useState(bounds.max);
-	const draft = numberDraft(min, max, control.ops);
+	const draft = numberDraft(min, max, control.ops, pick?.op);
+	const sides = numberSides(control.ops);
 	const problem = draft.problem === undefined ? undefined : PROBLEM_TEXT[draft.problem];
 	const errorId = useId();
 	const apply = () => {
@@ -650,37 +680,41 @@ function NumberPicker({
 			</div>
 			<div className="h-px bg-border" />
 			<div className="flex items-center gap-2 px-1 text-[12px] text-muted-foreground">
-				<input
-					className={input}
-					inputMode="decimal"
-					aria-label={`Minimum ${spec.noun}`}
-					aria-invalid={problem !== undefined}
-					aria-describedby={problem === undefined ? undefined : errorId}
-					placeholder="Min"
-					value={min}
-					onChange={(e) => {
-						setMin(e.target.value);
-					}}
-					onKeyDown={(e) => {
-						if (e.key === "Enter") apply();
-					}}
-				/>
-				<span>to</span>
-				<input
-					className={input}
-					inputMode="decimal"
-					aria-label={`Maximum ${spec.noun}`}
-					aria-invalid={problem !== undefined}
-					aria-describedby={problem === undefined ? undefined : errorId}
-					placeholder="Max"
-					value={max}
-					onChange={(e) => {
-						setMax(e.target.value);
-					}}
-					onKeyDown={(e) => {
-						if (e.key === "Enter") apply();
-					}}
-				/>
+				{sides.min || sides.exact ? (
+					<input
+						className={input}
+						inputMode="decimal"
+						aria-label={`${sides.exact ? "Value" : "Minimum"} ${spec.noun}`}
+						aria-invalid={problem !== undefined}
+						aria-describedby={problem === undefined ? undefined : errorId}
+						placeholder={sides.exact ? "Value" : "Min"}
+						value={min}
+						onChange={(e) => {
+							setMin(e.target.value);
+						}}
+						onKeyDown={(e) => {
+							if (e.key === "Enter") apply();
+						}}
+					/>
+				) : null}
+				{sides.min && sides.max ? <span>to</span> : null}
+				{sides.max ? (
+					<input
+						className={input}
+						inputMode="decimal"
+						aria-label={`Maximum ${spec.noun}`}
+						aria-invalid={problem !== undefined}
+						aria-describedby={problem === undefined ? undefined : errorId}
+						placeholder="Max"
+						value={max}
+						onChange={(e) => {
+							setMax(e.target.value);
+						}}
+						onKeyDown={(e) => {
+							if (e.key === "Enter") apply();
+						}}
+					/>
+				) : null}
 				<span>{spec.unit}</span>
 			</div>
 			{problem === undefined ? null : (
@@ -844,6 +878,7 @@ function FilterChip({
 					<ValueList
 						control={control}
 						chosen={chosen}
+						multiselect={takesMany(control, negative)}
 						onToggle={(v) => {
 							// None stands alone: picking it replaces the values, and a value replaces it.
 							onPick(toggled(control, pick, v));
@@ -858,15 +893,29 @@ function FilterChip({
 
 /* ---------------------------------------------------------------- + Filter, F */
 
+/** The longest typed word that is not the field's name, "is" or "not": what to ask a lookup for. */
+function lookupTerm(control: FilterControl, query: string): string {
+	if (typeof control.values === "object") return "";
+	const label = control.label.toLowerCase().split(/\s+/u);
+	return query
+		.trim()
+		.toLowerCase()
+		.split(/\s+/u)
+		.filter((w) => w !== "" && w !== "is" && w !== "not" && !label.some((p) => p.startsWith(w)))
+		.reduce((a, w) => (w.length > a.length ? w : a), "");
+}
+
 /** Reads one control's values into the menu's suggestions. One per control, so hooks stay fixed. */
 function Collect({
 	control,
+	query,
 	onValues,
 }: {
 	control: FilterControl;
+	query: string;
 	onValues: (id: string, values: readonly Primitive[]) => void;
 }) {
-	const { values } = useControlValues(control);
+	const { values } = useControlValues(control, { search: lookupTerm(control, query) });
 	useEffect(() => {
 		onValues(control.id, values);
 	}, [control.id, values, onValues]);
@@ -1058,7 +1107,11 @@ function AddFilter({
 		body = (
 			<ValueList
 				control={field}
-				chosen={current(field.id)?.values ?? []}
+				chosen={chosenOf(current(field.id))}
+				multiselect={takesMany(
+					field,
+					current(field.id) !== undefined && isNegative(current(field.id)?.op ?? "equals"),
+				)}
 				header={back}
 				onBack={() => {
 					setField(null);
@@ -1095,7 +1148,7 @@ function AddFilter({
 			</PopoverTrigger>
 			<PopoverContent className="dd-fb w-72 p-0">
 				{textFilters.map((c) => (
-					<Collect key={c.id} control={c} onValues={onValues} />
+					<Collect key={c.id} control={c} query={query} onValues={onValues} />
 				))}
 				{body}
 			</PopoverContent>

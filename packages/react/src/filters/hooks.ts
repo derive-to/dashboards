@@ -25,7 +25,7 @@ const noop = () => null;
 export type ValuesState = {
 	values: readonly Primitive[];
 	loading: boolean;
-	/** The values could not be read (and none were read before); `retry` asks again. */
+	/** The last read failed (earlier values may still be shown); `retry` asks again. */
 	failed: boolean;
 	retry: () => void;
 };
@@ -80,7 +80,7 @@ export function useControlValues(
 	return {
 		values: fetched.data?.values ?? NONE,
 		loading: fetched.isLoading,
-		failed: fetched.error !== undefined && fetched.data === undefined,
+		failed: fetched.error !== undefined,
 		retry: () => {
 			void fetched.mutate();
 		},
