@@ -5,7 +5,7 @@ import type {
 	Picks,
 	Primitive,
 } from "@derive-to/dashboards-core";
-import { useContext } from "react";
+import { useContext, useMemo } from "react";
 import useSWR from "swr";
 import { useDashboards } from "./context";
 import { ScopeContext } from "./scope";
@@ -62,6 +62,7 @@ function selected(picks: Picks, id: string): readonly Primitive[] {
 type FilterProps = { control: Extract<Control, { kind: "filter" }> } & Omit<Props, "controls">;
 
 const LOOKUP_LIMIT = 24;
+const NONE: readonly Primitive[] = [];
 
 /**
  * A filter control's values: its own list, or for "lookup" the values its member has that this
@@ -95,11 +96,14 @@ export function useControlValues(
 			}),
 		{ keepPreviousData: true },
 	);
-	if (typeof own === "object") {
+	// The same array while nothing changed, so a caller can depend on it in an effect.
+	const ownValues = useMemo(() => {
+		if (typeof own !== "object") return undefined;
 		const needle = search.toLowerCase();
-		return { values: own.filter((v) => String(v).toLowerCase().includes(needle)), loading: false };
-	}
-	return { values: fetched.data?.values ?? [], loading: fetched.isLoading };
+		return needle === "" ? own : own.filter((v) => String(v).toLowerCase().includes(needle));
+	}, [own, search]);
+	if (ownValues !== undefined) return { values: ownValues, loading: false };
+	return { values: fetched.data?.values ?? NONE, loading: fetched.isLoading };
 }
 
 /** A member in the viewer's meta: its own source's dimension, or one a join reaches. */

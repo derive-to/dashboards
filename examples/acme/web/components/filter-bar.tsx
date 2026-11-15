@@ -984,7 +984,9 @@ function AddFilter({
 	const [known, setKnown] = useState<Record<string, readonly Primitive[]>>({});
 	const onValues = useMemo(
 		() => (id: string, values: readonly Primitive[]) => {
-			setKnown((k) => (k[id] === values ? k : { ...k, [id]: values }));
+			setKnown((k) =>
+				JSON.stringify(k[id]) === JSON.stringify(values) ? k : { ...k, [id]: values },
+			);
 		},
 		[],
 	);
