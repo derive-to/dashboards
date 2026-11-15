@@ -29,6 +29,26 @@ describe("the query schema", () => {
 				["time", "range", "from"],
 			],
 			[{ ...base, limit: -1 }, ["limit"]],
+			[
+				{
+					...base,
+					dimensions: [
+						{ id: "d1", member: "job.status" },
+						{ id: "d1", member: "job.kind" },
+					],
+				},
+				["dimensions", 1, "id"],
+			],
+			[
+				{
+					...base,
+					dimensions: [{ id: "d1", member: "job.status" }],
+					order: [{ by: "d0", dir: "asc" }],
+				},
+				["order", 0, "by"],
+			],
+			[{ ...base, order: [{ by: "d1", dir: "asc" }] }, ["order", 0, "by"]],
+			[{ ...base, calc: [{ id: "c1", formula: { ref: "m2" } }] }, ["calc", 0, "formula", "ref"]],
 		];
 		for (const [input, path] of refused) {
 			expect(parseWireQuery(input)).toMatchObject({
@@ -36,5 +56,25 @@ describe("the query schema", () => {
 				issues: [expect.objectContaining({ code: "QUERY_INVALID", path })],
 			});
 		}
+	});
+
+	it("reads a query's own ids as positions, references following them", () => {
+		const parsed = parseWireQuery({
+			kind: "aggregate",
+			source: "job",
+			measures: [{ id: "m0", measure: "job.count" }],
+			dimensions: [{ id: "d0", member: "job.status" }],
+			calc: [{ id: "c0", formula: { ref: "m0", of: "total" } }],
+			order: [{ by: "d0", dir: "asc" }],
+		});
+		expect(parsed).toMatchObject({
+			ok: true,
+			query: {
+				measures: [{ id: "m1" }],
+				dimensions: [{ id: "d1" }],
+				calc: [{ id: "c1", formula: { ref: "m1", of: "total" } }],
+				order: [{ by: "d1", dir: "asc" }],
+			},
+		});
 	});
 });

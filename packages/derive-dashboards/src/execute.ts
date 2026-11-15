@@ -1,5 +1,7 @@
 import {
 	type BoundFilter,
+	bindQueryViewer,
+	bindViewer,
 	type Calendar,
 	type Cuts,
 	canonical,
@@ -75,12 +77,14 @@ export const DEFAULT_QUANTUM = 60;
 function boundEntries<E extends { filter: WireFilter }>(
 	entries: readonly E[],
 	what: string,
+	principal: Principal,
 ): (E & { filter: BoundFilter })[] {
-	return entries.map((entry) => {
+	return entries.map((given) => {
+		const entry = { ...given, filter: bindViewer(given.filter, principal) };
 		if (!isBound(entry.filter)) {
 			throw new EngineError(
 				"FILTER_UNBOUND",
-				`A ${what} that uses a viewer value or a variable is not supported yet.`,
+				`A ${what} that uses a variable is not supported yet.`,
 			);
 		}
 		return { ...entry, filter: entry.filter };
@@ -99,11 +103,16 @@ function receiptFilter(bound: Bound): BoundFilter {
 	};
 }
 
-/** The query bound for the engine: no sensitive member, and no viewer value or variable left in the lock or required filters. */
+/**
+ * The query bound for the engine: no sensitive member, and the signed-in viewer's values in
+ * place of every viewer reference (query, measure, lock and required filters). The bound query
+ * is what keys the cache, the receipt and a cursor, so two viewers never share an answer.
+ */
 export function bind(x: Execution) {
 	const { options } = x.rt;
 	checkSensitive(options, x.principal, x.query);
-	const lock = boundEntries(x.lock, "lock");
+	const query = bindQueryViewer(x.query, x.principal);
+	const lock = boundEntries(x.lock, "lock", x.principal);
 	const required = boundEntries(
 		options.compose?.required?.({
 			principal: x.principal,
@@ -111,11 +120,12 @@ export function bind(x: Execution) {
 			...(x.dashboardId === undefined ? {} : { dashboardId: x.dashboardId }),
 		}) ?? [],
 		"required filter",
+		x.principal,
 	);
 	const maxRows = options.query?.maxRows ?? 5000;
 	const input: EngineInput = {
 		model: options.model,
-		query: x.query,
+		query,
 		principal: x.principal,
 		locks: lock,
 		required,
@@ -158,7 +168,7 @@ async function compute(x: Execution, bound: Bound): Promise<Answered> {
 		receipt: {
 			queryHash: await macHex(
 				await x.rt.macKey,
-				canonical({ query: x.query, lock: bound.lock, required: bound.required }),
+				canonical({ query: bound.input.query, lock: bound.lock, required: bound.required }),
 			),
 			// A custom source's rows come from the host's own code, not the library's SQL.
 			provider: custom ? "custom" : "builtin",
@@ -208,13 +218,13 @@ function answered(x: Execution): Promise<Answered> {
 	const on = [...bound.lock, ...bound.required].map((e) => e.on);
 	const key = {
 		principal: x.principal,
-		query: x.query,
+		query: bound.input.query,
 		lock: bound.lock,
 		required: bound.required,
 		calendar: x.calendar,
 		maxRows: bound.maxRows,
 		now: x.now.getTime() - (x.now.getTime() % quantum),
-		sources: manifest(options.model, x.query, on),
+		sources: manifest(options.model, bound.input.query, on),
 	};
 	return cache.answer(key, () => compute(x, bound));
 }

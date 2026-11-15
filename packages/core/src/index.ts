@@ -78,6 +78,7 @@ export {
 	namedPolicy,
 	viewerValues,
 } from "./policy/bind";
+export { bindQueryViewer, bindViewer } from "./policy/bind-query";
 export { ruleMatches, selectRule } from "./policy/match";
 export { type Closure, queryClosure } from "./query/closure";
 export {

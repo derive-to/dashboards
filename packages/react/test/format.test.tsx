@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCell } from "../src/format";
+import { formatCell, formatTick } from "../src/format";
 import { ENGLISH } from "../src/messages";
 
 const EN = { locale: "en-US" };
@@ -30,5 +30,21 @@ describe("formatCell", () => {
 		expect(formatCell({ mark: "other" }, undefined, { messages })).toBe("Autres");
 		expect(formatCell({ mark: "all" }, undefined, { messages })).toBe("Total général");
 		expect(formatCell(null, undefined, { messages })).toBe("n/a");
+	});
+});
+
+describe("an axis tick", () => {
+	const ratio = {
+		member: "m1",
+		label: "Win rate",
+		type: "decimal",
+		format: "percent",
+		fraction: true,
+	} as const;
+	const points = { member: "c1", label: "Share", type: "decimal", format: "percent" } as const;
+	it("reads a percent measure as a percent, fraction or points alike", () => {
+		expect(formatTick(0.5, ratio, "en-US")).toBe("50%");
+		expect(formatTick(1, ratio, "en-US")).toBe("100%");
+		expect(formatTick(42.5, points, "en-US")).toBe("42.5%");
 	});
 });

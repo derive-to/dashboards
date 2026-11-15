@@ -128,6 +128,11 @@ function exactText(text: string, currency: string | undefined, locale?: string):
 
 /** A short axis label: 12K, $1.2M. */
 export function formatTick(value: number, column?: ResultColumn, locale?: string): string {
+	if (column?.format === "percent")
+		// A fraction (0.55) is what Intl's percent multiplies; points (55) are divided first.
+		return new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 1 }).format(
+			column.fraction === true ? value : value / 100,
+		);
 	const currency = currencyOf(column?.unit);
 	const style = currency === undefined ? {} : { style: "currency" as const, currency };
 	return new Intl.NumberFormat(locale, {

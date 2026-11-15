@@ -429,3 +429,30 @@ defaults). `theme.css` is in one cascade layer, `@layer derive-dashboards`, so a
 over it without `!important`. It uses logical properties (right to left works) and sizes the
 drill panel by its own width (container queries), not the window's. `theme.css` is optional: every class is `dd-*` and every value a `--dd-*` variable,
 light and dark.
+
+### With Tailwind (or shadcn/ui)
+
+Tailwind 4 puts its reset in `@layer base`. Cascade layers rank in the order they are first
+named, so if `theme.css` loads first its layer sits *below* the reset and tiles lose their
+padding and colours. Name the order once, at the top of your own stylesheet:
+
+```css
+@layer theme, base, derive-dashboards, components, utilities;
+```
+
+Then point the `--dd-*` variables at your design tokens, so tiles follow your light and dark
+themes (shadcn's names shown):
+
+```css
+:root {
+	--dd-bg: var(--background);
+	--dd-surface: var(--card);
+	--dd-ink: var(--foreground);
+	--dd-muted: var(--muted-foreground);
+	--dd-line: var(--border);
+	--dd-accent: var(--primary);
+	--dd-accent-soft: var(--accent);
+	--dd-danger: var(--destructive);
+	--dd-font: inherit;
+}
+```

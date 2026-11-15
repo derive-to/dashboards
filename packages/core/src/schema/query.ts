@@ -3,6 +3,7 @@ import { NEGATIVE_OPS, NULL_OPS, POSITIVE_OPS, type WireFilter } from "../query/
 import type { FormulaNode, WireQuery } from "../query/types";
 import { parseDate, parseTextTime } from "../time/instant";
 import type { Issue } from "../types/primitives";
+import { checkAliases, positional } from "./aliases";
 
 /**
  * The schemas everything from outside is checked against before anything reads it: queries,
@@ -49,13 +50,13 @@ const filter: z.ZodType<WireFilter> = z.lazy(() =>
 );
 
 const measureAlias = z.templateLiteral(["m", z.number().int().nonnegative()], {
-	error: "A measure's id in a query is m and a number: m0, m1.",
+	error: "A measure's id in a query is m and a number: m1, m2.",
 });
 const dimensionAlias = z.templateLiteral(["d", z.number().int().nonnegative()], {
-	error: "A dimension's id in a query is d and a number: d0, d1.",
+	error: "A dimension's id in a query is d and a number: d1, d2.",
 });
 const calcAlias = z.templateLiteral(["c", z.number().int().nonnegative()], {
-	error: "A calculation's id in a query is c and a number: c0, c1.",
+	error: "A calculation's id in a query is c and a number: c1, c2.",
 });
 
 const formula: z.ZodType<FormulaNode> = z.lazy(() =>
@@ -88,7 +89,8 @@ export const range = z.union([
 	z.strictObject({ from: rangeEnd, to: rangeEnd }),
 ]);
 
-export const wireQuerySchema = z.strictObject({
+/** The query's fields, before its ids are checked against each other; extend this, not the schema. */
+export const wireQueryShape = z.strictObject({
 	kind: z.literal("aggregate"),
 	source: name,
 	measures: z
@@ -154,6 +156,12 @@ export const wireQuerySchema = z.strictObject({
 	total: z.boolean().exactOptional(),
 	fill: z.enum(["zero", "none"]).exactOptional(),
 }) satisfies z.ZodType<WireQuery>;
+
+/**
+ * A query from outside: its fields, then its ids checked (each used once, every reference to
+ * one it has) and turned into the position aliases the engine reads (the second dimension is d2).
+ */
+export const wireQuerySchema = wireQueryShape.superRefine(checkAliases).transform(positional);
 
 export type ParsedQuery = { ok: true; query: WireQuery } | { ok: false; issues: Issue[] };
 

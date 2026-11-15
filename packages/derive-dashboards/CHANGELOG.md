@@ -1,5 +1,17 @@
 # derive-dashboards
 
+## Unreleased
+
+### Changes
+
+- A query's own filters (and each measure's `filter`, a lock, a required filter) can name the signed-in viewer: `{ member: "deal.owner", op: "equals", viewer: "id" }` answers "my deals". The viewer's values are bound on the server, as a row policy's are; a missing value (a public link, a viewer without the attribute) matches no rows, never more. The bound query keys the cache, the receipt and a records cursor, so two viewers never share an answer.
+- Percent measures read as percents on chart axes (50%, not 0.5).
+- Docs: React → With Tailwind: the layer order and the `--dd-*` token mapping for a Tailwind or shadcn/ui host.
+
+### Fixes
+
+- A free query's ids are its own: `m0`, `d0` (as `dashboards_query` documented) or `m1`, `d1` alike. Each is checked to be used once, every `order`, `rankBy` and formula reference must name one of them (`QUERY_INVALID`, naming the path), and they are read by position. Before, `order: [{ by: "d0" }]` reached Postgres as `ORDER BY 0`.
+
 ## 0.1.1
 
 ### Changes
