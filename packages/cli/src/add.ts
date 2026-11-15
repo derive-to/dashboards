@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Io } from "./io";
 
@@ -54,13 +54,26 @@ const SHADCN_LINE = `import { DashboardFilterBar } from "@/components/filter-bar
 
 <DashboardsProvider client={client} components={{ FilterBar: DashboardFilterBar }}>`;
 
+/** Runs (or, for a dry run, prints) the shadcn CLI on the packaged item; false when it failed. */
+function runShadcn(io: Io, dryRun: boolean, overwrite: boolean): boolean {
+	const args = [SHADCN, "add", registryItem(), ...(overwrite ? ["--overwrite", "--yes"] : [])];
+	if (dryRun) {
+		io.out(`npx ${args.join(" ")}`);
+		return true;
+	}
+	const result = spawnSync("npx", args, { cwd: io.cwd, stdio: "inherit", shell: false });
+	if (result.status === 0) return true;
+	io.err(`npx shadcn failed${result.error ? `: ${result.error.message}` : ""}.`);
+	return false;
+}
+
 /**
  * `derive-dashboards add filter-bar`: the Linear-style filter bar as your own code. Every
  * dashboard already draws it (the built-in bar); in a shadcn app this copies the shadcn version
  * into your components, styled by your tokens. Without shadcn there is nothing to add.
  * `--dry-run` prints the command instead of running it; `--overwrite` replaces a copy you have.
  */
-export function add(io: Io, item: string | undefined, dryRun: boolean, overwrite = false): number {
+function add(io: Io, item: string | undefined, dryRun: boolean, overwrite = false): number {
 	if (item !== "filter-bar") {
 		io.err(`add knows one item: filter-bar.${item === undefined ? "" : ` Not "${item}".`}`);
 		return 2;
@@ -76,16 +89,8 @@ export function add(io: Io, item: string | undefined, dryRun: boolean, overwrite
 		);
 		return 0;
 	}
-	const args = [SHADCN, "add", registryItem(), ...(overwrite ? ["--overwrite", "--yes"] : [])];
 	io.out("Found components.json: adding the shadcn filter bar to your components.");
-	if (dryRun) io.out(`npx ${args.join(" ")}`);
-	else {
-		const result = spawnSync("npx", args, { cwd: io.cwd, stdio: "inherit", shell: false });
-		if (result.status !== 0) {
-			io.err(`npx shadcn failed${result.error ? `: ${result.error.message}` : ""}.`);
-			return 1;
-		}
-	}
+	if (!runShadcn(io, dryRun, overwrite)) return 1;
 	if (!overwrite && existsSync(join(io.cwd, "components/filter-bar.tsx")))
 		io.out(
 			"components/filter-bar.tsx was already there and shadcn keeps it unless you say yes. To update it to this version, commit, run again with --overwrite, and use git diff to put back your own changes.",
@@ -94,4 +99,13 @@ export function add(io: Io, item: string | undefined, dryRun: boolean, overwrite
 		`\nLast step, where you render dashboards (a client component in Next.js):\n\n${SHADCN_LINE}\n\nMore: https://github.com/derive-to/dashboards/blob/main/docs/filters.md`,
 	);
 	return 0;
+}
+
+/** The CLI's `add` command: `--cwd` picks the app's folder, `--dry-run` and `--overwrite` pass on. */
+export function addCommand(
+	flags: { args?: string[]; cwd?: string; "dry-run"?: boolean; overwrite?: boolean },
+	io: Io,
+): number {
+	const cwd = flags.cwd === undefined ? io.cwd : resolve(io.cwd, flags.cwd);
+	return add({ ...io, cwd }, flags.args?.[0], flags["dry-run"] === true, flags.overwrite === true);
 }

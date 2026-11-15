@@ -1,0 +1,124 @@
+// The Filter menu's rules: what typed words could mean, and which fields they find.
+import type { Control, Picks, Primitive } from "@derive-to/dashboards-core";
+import { relativeLabel } from "./days";
+import {
+	type DateControl,
+	defaultFormat,
+	type FilterControl,
+	isNegative,
+	isNone,
+	nonePick,
+	offersNone,
+	type RelativeRange,
+	type ValuePick,
+	valuePick,
+} from "./logic";
+
+/** Words that find the date control in the menu, besides its label. */
+export const DATE_WORDS = ["date", "dates", "when", "time", "range"];
+
+export type Suggestion =
+	| { kind: "value"; control: FilterControl; value: Primitive; negative: boolean }
+	| { kind: "date"; control: DateControl; range: RelativeRange };
+
+type Format = (c: Control, v: Primitive) => string;
+
+export type SuggestInput = {
+	filters: readonly FilterControl[];
+	date?: DateControl | undefined;
+	/** The values the bar has seen for each control, by id. */
+	known: Readonly<Record<string, readonly Primitive[]>>;
+	query: string;
+	/** A value as words; defaults to the bar's. */
+	format?: Format;
+	/** A date preset as words, such as `messages.range`; defaults to English. */
+	dateText?: (r: RelativeRange) => string;
+};
+
+const wordsOf = (s: string) => s.trim().toLowerCase().split(/\s+/u).filter(Boolean);
+
+function dateSuggestions(
+	date: DateControl,
+	words: readonly string[],
+	dateText: (r: RelativeRange) => string,
+): Suggestion[] {
+	const label = date.label.toLowerCase();
+	const rest = words.filter((w) => !DATE_WORDS.includes(w) && !label.startsWith(w));
+	if (rest.length === 0) return [];
+	return date.presets
+		.filter((r) => {
+			const text = dateText(r).toLowerCase();
+			return rest.every((w) => text.includes(w));
+		})
+		.map((range) => ({ kind: "date", control: date, range }));
+}
+
+function valueSuggestions(
+	control: FilterControl,
+	values: readonly Primitive[],
+	ask: { words: readonly string[]; negative: boolean; format: Format },
+): Suggestion[] {
+	// Words that name the field ("stat", "assignee team") leave the rest to match a value.
+	const parts = wordsOf(control.label);
+	const inLabel = (w: string) => parts.some((p) => p.startsWith(w));
+	const valueWords = ask.words.some(inLabel) ? ask.words.filter((w) => !inLabel(w)) : ask.words;
+	if (valueWords.length === 0) return [];
+	return values
+		.filter((v) => v !== null || offersNone(control))
+		.filter((v) => {
+			const text = ask.format(control, v).toLowerCase();
+			return valueWords.every((w) => text.includes(w));
+		})
+		.map((value) => ({ kind: "value", control, value, negative: ask.negative }));
+}
+
+/** What typed words could mean: "stat rev" → Status is Review, "last 90" → a date preset. */
+export function suggest(input: SuggestInput): Suggestion[] {
+	const { filters, date, known, query, format = defaultFormat, dateText = relativeLabel } = input;
+	const words = wordsOf(query);
+	if (words.length === 0) return [];
+	const ask = {
+		words: words.filter((w) => w !== "not" && w !== "is"),
+		negative: words.includes("not"),
+		format,
+	};
+	return [
+		...(date === undefined ? [] : dateSuggestions(date, words, dateText)),
+		...filters.flatMap((c) => valueSuggestions(c, known[c.id] ?? [], ask)),
+	].slice(0, 6);
+}
+
+/**
+ * Whether every typed word is in a control's label ("proj team" finds Project team), or, for the
+ * date control, is a date word.
+ */
+export function fieldMatches(control: Control, query: string): boolean {
+	const label = control.label.toLowerCase();
+	const dateWord = (w: string) =>
+		control.kind === "date_range" && DATE_WORDS.some((d) => d.startsWith(w));
+	return wordsOf(query).every((w) => label.includes(w) || dateWord(w));
+}
+
+/** The fields the menu offers for a query, the closest label first, else in declared order. */
+export function matchingFields<C extends Control>(controls: readonly C[], query: string): C[] {
+	const q = query.trim().toLowerCase();
+	const rank = (c: C) => {
+		const label = c.label.toLowerCase();
+		return label === q ? 0 : label.startsWith(q) ? 1 : 2;
+	};
+	return controls
+		.filter((c) => fieldMatches(c, query))
+		.map((c, i) => ({ c, i, r: rank(c) }))
+		.toSorted((x, y) => x.r - y.r || x.i - y.i)
+		.map((x) => x.c);
+}
+
+/** The one pick the bar adds when a suggestion is chosen, merging into what is already picked. */
+export function suggestionPick(s: Suggestion, picks: Picks): Picks[string] {
+	if (s.kind === "date") return s.range;
+	if (s.value === null) return nonePick(s.negative);
+	const had = picks[s.control.id] as ValuePick | undefined;
+	const merge =
+		had !== undefined && !isNone(had) && s.control.multi && isNegative(had.op) === s.negative;
+	return valuePick(s.negative, merge ? [...new Set([...had.values, s.value])] : [s.value]);
+}

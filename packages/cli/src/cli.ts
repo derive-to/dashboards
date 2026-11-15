@@ -1,10 +1,8 @@
-import { existsSync } from "node:fs";
-import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { createTables, schemaDiff } from "derive-dashboards";
-import { add } from "./add";
+import { addCommand } from "./add";
 import { checkModel } from "./check";
-import { type CliConfig, loadConfig } from "./config";
+import { type CliConfig, configFor } from "./config";
 import { checkHost } from "./conformance";
 import { type InitFlags, init, writeNew } from "./init";
 import type { Io } from "./io";
@@ -74,12 +72,7 @@ function need<T>(value: T | undefined, what: string): T {
 
 const COMMANDS: Record<string, (config: CliConfig, flags: Flags, io: Io) => Promise<number>> = {
 	init,
-	add(_config, flags, io) {
-		const cwd = flags.cwd === undefined ? io.cwd : resolve(io.cwd, flags.cwd);
-		return Promise.resolve(
-			add({ ...io, cwd }, flags.args?.[0], flags["dry-run"] === true, flags.overwrite === true),
-		);
-	},
+	add: (_config, flags, io) => Promise.resolve(addCommand(flags, io)),
 	check(config, flags, io) {
 		if (flags.conformance !== undefined) return checkHost(io, flags.conformance);
 		return checkModel(config, need(config.model, "model"), io);
@@ -109,23 +102,6 @@ const COMMANDS: Record<string, (config: CliConfig, flags: Flags, io: Io) => Prom
 		return 0;
 	},
 };
-
-/**
- * The config a command reads: none for generating files or checking a custom source; for an
- * import, the config when there is one (its connection gives exact storage), else none.
- */
-function configFor(command: string | undefined, flags: Flags, cwd: string): Promise<CliConfig> {
-	if (
-		command === "add" ||
-		(command === "generate" && flags.diff !== true) ||
-		flags.conformance !== undefined
-	)
-		return Promise.resolve({});
-	const optional = command === "init" && flags.from !== undefined;
-	if (optional && !existsSync(resolve(cwd, flags.config ?? "derive-dashboards.config.ts")))
-		return Promise.resolve({});
-	return loadConfig(cwd, flags.config);
-}
 
 const OPTIONS = {
 	config: { type: "string" },

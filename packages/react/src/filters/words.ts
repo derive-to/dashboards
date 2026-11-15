@@ -29,6 +29,8 @@ export type FilterWords = {
 	widgetDates: string;
 	customRange: string;
 	pickDays: string;
+	previousMonth: string;
+	nextMonth: string;
 	daysIn: (zone: string) => string;
 	dashboardZone: string;
 	apply: string;
@@ -70,6 +72,8 @@ export const ENGLISH_FILTERS: FilterWords = {
 	widgetDates: "Each widget's own",
 	customRange: "Custom range",
 	pickDays: "Pick a first and a last day",
+	previousMonth: "Previous month",
+	nextMonth: "Next month",
 	daysIn: (zone) => `Days in ${zone}`,
 	dashboardZone: "the dashboard's time zone",
 	apply: "Apply",

@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
 import type { DashAdapter, IntrospectingConnection, Model } from "@derive-to/dashboards-core";
 import type { CustomSource } from "@derive-to/dashboards-core/engine";
 import { loadModule } from "./load";
@@ -41,4 +43,25 @@ export async function loadConfig(
 	const config = isConfig(module) && "default" in module ? module.default : undefined;
 	if (!isConfig(config)) throw new Error(`${path} must export its config as the default export.`);
 	return config;
+}
+
+/**
+ * The config a command reads: none for generating files or checking a custom source; for an
+ * import, the config when there is one (its connection gives exact storage), else none.
+ */
+export function configFor(
+	command: string | undefined,
+	flags: { diff?: boolean; conformance?: string; from?: string; config?: string },
+	cwd: string,
+): Promise<CliConfig> {
+	if (
+		command === "add" ||
+		(command === "generate" && flags.diff !== true) ||
+		flags.conformance !== undefined
+	)
+		return Promise.resolve({});
+	const optional = command === "init" && flags.from !== undefined;
+	if (optional && !existsSync(resolve(cwd, flags.config ?? "derive-dashboards.config.ts")))
+		return Promise.resolve({});
+	return loadConfig(cwd, flags.config);
 }

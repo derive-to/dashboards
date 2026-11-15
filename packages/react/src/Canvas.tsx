@@ -70,6 +70,19 @@ function answeredZone(results: ReadonlyMap<string, TileResult>): string | undefi
 	return undefined;
 }
 
+/** The host's filter bar (the built-in one by default), told the zone dates are read in. */
+function Filters({ board, doc }: { board: Board; doc: Doc }) {
+	const Bar = useDashboards().components.FilterBar;
+	return (
+		<Bar
+			controls={doc.controls}
+			picks={board.view.picks}
+			onChange={board.view.setPicks}
+			timezone={doc.scope.timezone ?? answeredZone(board.tiles.results)}
+		/>
+	);
+}
+
 /** The canvas: header, tabs, filters, and the grid with its marks. */
 export function Canvas(props: {
 	board: Board;
@@ -80,7 +93,6 @@ export function Canvas(props: {
 }) {
 	const { board, shown } = props;
 	const { edit, panels, view } = board;
-	const Bar = useDashboards().components.FilterBar;
 	const add = () => {
 		props.onBuild({});
 	};
@@ -100,12 +112,7 @@ export function Canvas(props: {
 			/>
 			<Dropped names={view.dropped} />
 			<Tabs doc={shown.doc} current={shown.tab} onSelect={view.setTab} />
-			<Bar
-				controls={shown.doc.controls}
-				picks={view.picks}
-				onChange={view.setPicks}
-				timezone={shown.doc.scope.timezone ?? answeredZone(board.tiles.results)}
-			/>
+			<Filters board={board} doc={shown.doc} />
 			{edit.draft === undefined || !emptyTab(shown) ? null : <EmptyTab onAdd={add} />}
 			<Grid
 				doc={shown.doc}

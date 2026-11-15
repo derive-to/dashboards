@@ -1,7 +1,17 @@
-import type { Control, DateRange, Primitive } from "@derive-to/dashboards-core";
-import { type ComponentType, createContext, useContext } from "react";
+import type { Control, DateRange, Picks, Primitive } from "@derive-to/dashboards-core";
+import { type ComponentType, createContext, type ReactNode, useContext } from "react";
 import { useDashboards } from "../context";
-import { defaultFormat, type Fields, rangeLabel } from "./logic";
+import { rangeLabel } from "./days";
+import {
+	chosenOf,
+	defaultFormat,
+	type Fields,
+	isNumber,
+	listText,
+	numberText,
+	pickOpWord,
+	type ValuePick,
+} from "./logic";
 import { ENGLISH_FILTERS, type FilterWords } from "./words";
 
 /** An icon: any component taking a className, such as one from lucide-react. */
@@ -15,24 +25,38 @@ export type FilterBarOptions = {
 	 * Drawn before a value in lists and chips, such as a person's avatar. Return undefined to keep
 	 * the default: a dot in the value's tone from the model.
 	 */
-	renderMark?: (control: Control, value: Primitive) => React.ReactNode;
+	renderMark?: (control: Control, value: Primitive) => ReactNode;
 	/** A value as words; return undefined to keep the default ("None", yes or no, a capital first). */
 	formatValue?: (control: Control, value: Primitive) => string | undefined;
 	/** How many unset filters show as chips before the rest wait in the Filter menu. Default 4. */
 	pinned?: number;
 };
 
+/** Sets one control's pick; undefined removes it. */
+export type SetPick = (id: string, pick: Picks[string] | undefined) => void;
+
+/** What every part of the bar reads: the fields, the host's options, and the picks. */
 export type BarState = {
 	fields: Fields;
 	options: FilterBarOptions;
 	timezone?: string | undefined;
+	picks: Picks;
+	setPick: SetPick;
 };
 
-export const BarContext = createContext<BarState>({ fields: {}, options: {} });
+export const BarContext = createContext<BarState>({
+	fields: {},
+	options: {},
+	picks: {},
+	setPick: () => null,
+});
 
 export function useBar() {
 	return useContext(BarContext);
 }
+
+export const valuePickOf = (picks: Picks, id: string) => picks[id] as ValuePick | undefined;
+export const rangeOf = (picks: Picks, id: string) => picks[id] as DateRange | undefined;
 
 /** The bar's words: English, with any the host passed as `messages.filterBar`. */
 export function useWords(): FilterWords {
@@ -54,4 +78,28 @@ export function useFormat(): (control: Control, value: Primitive) => string {
 export function useRangeText(): (range: DateRange) => string {
 	const { messages } = useDashboards();
 	return (range) => ("from" in range ? rangeLabel(range) : messages.range(range));
+}
+
+/** A pick's operator in the host's words; `negative` names the other choice. */
+export function useOpText(): (pick: ValuePick, negative?: boolean) => string {
+	const words = useWords();
+	return (pick, negative) => words[pickOpWord(pick, negative)];
+}
+
+/** What a control's pick says, in words ("is any of Review, Done", "2–8 h", "Last 7 days"). */
+export function useSummary(): (control: Control) => string | undefined {
+	const { fields, picks } = useBar();
+	const format = useFormat();
+	const rangeText = useRangeText();
+	const opText = useOpText();
+	return (control) => {
+		if (control.kind === "date_range") {
+			const r = rangeOf(picks, control.id);
+			return r === undefined ? undefined : rangeText(r);
+		}
+		const pick = control.kind === "filter" ? valuePickOf(picks, control.id) : undefined;
+		if (pick === undefined || control.kind !== "filter") return;
+		if (isNumber(control, fields)) return numberText(pick, fields[control.id]?.unit ?? "");
+		return `${opText(pick)} ${listText(control, chosenOf(pick), format)}`;
+	};
 }

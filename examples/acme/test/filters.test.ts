@@ -16,10 +16,10 @@ async function setup() {
 	await createTables(acmeStore(db));
 	return acmeDashboards(db, () => NOW);
 }
-const ready = setup();
+const ready = await setup();
 
 async function call(person: string, path: string, body?: unknown): Promise<unknown> {
-	const dash = await ready;
+	const dash = ready;
 	const response = await dash.handler(
 		new Request(`http://acme.test/api/dashboards${path}`, {
 			method: body === undefined ? "GET" : "POST",
@@ -41,7 +41,6 @@ const values = async (person: string, controlId: string) =>
 
 describe("filter values", () => {
 	it("Grace is offered only the people assigned to tasks she can see", async () => {
-		await ready;
 		// Someone who works only on another team's project: Grace must never be offered them.
 		await db.exec(`
 			INSERT INTO person (id, org_id, name, team) VALUES ('acme-hidden', 'acme', 'Zed Hidden', 'Platform');
@@ -52,7 +51,9 @@ describe("filter values", () => {
 			 WHERE t.project_id IN ('acme-p0', 'acme-p1') ORDER BY 1`,
 		);
 		const offered = (await values("grace", "assignee")).filter((v) => v !== null);
-		expect([...offered].sort()).toEqual(rows.map((r) => r.name));
+		expect(offered.map(String).toSorted((a, b) => a.localeCompare(b))).toEqual(
+			rows.map((r) => r.name),
+		);
 		// Someone assigned only to other teams' tasks exists, so the check can fail.
 		const { rows: others } = await db.query<{ name: string }>(
 			`SELECT DISTINCT p.name FROM task t JOIN person p ON p.id = t.assignee_id
@@ -95,7 +96,7 @@ describe("the shadcn filter bar", () => {
 			"utf8",
 		);
 		// The CLI drops the item's leading comment; everything after it must be the same.
-		const body = (text: string) => text.replace(/^(\/\/.*\n)+/, "");
+		const body = (text: string) => text.replace(/^(\/\/.*\n)+/u, "");
 		expect(body(installed)).toBe(body(source));
 	});
 });

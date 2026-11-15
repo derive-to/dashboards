@@ -52,6 +52,7 @@ export {
 	type FilterWords,
 	fieldOf,
 	filterRules,
+	Popover,
 	useControlValues,
 	useFilterFields,
 } from "./FilterBar";

@@ -54,9 +54,9 @@ describe("numbers", () => {
 		expect(r.numberDraft("2", "8")).toEqual({ pick: { op: "between", values: [2, 8] } });
 		expect(r.numberDraft("2", "")).toEqual({ pick: { op: "gte", values: [2] } });
 		expect(r.numberDraft("", "8")).toEqual({ pick: { op: "lt", values: [8] } });
-		expect(r.numberDraft("", "")).toEqual({ pick: undefined });
-		expect(r.numberDraft("9", "2").problem).toBeDefined();
-		expect(r.numberDraft("x", "").problem).toBeDefined();
+		expect(r.numberDraft("", "")).toEqual({});
+		expect(r.numberDraft("9", "2").problem).toBe("minOverMax");
+		expect(r.numberDraft("x", "").problem).toBe("notNumbers");
 	});
 
 	it("offers the model's buckets as quick picks", () => {
@@ -93,17 +93,19 @@ describe("the Filter menu", () => {
 	const known = { status: ["todo", "review", "done", null] };
 
 	it("reads a field and a value from a few letters", () => {
-		const [hit] = r.suggest([status], date, known, "stat rev");
+		const [hit] = r.suggest({ filters: [status], date, known, query: "stat rev" });
 		expect(hit).toMatchObject({ kind: "value", value: "review", negative: false });
-		const [not] = r.suggest([status], date, known, "status not done");
+		const [not] = r.suggest({ filters: [status], date, known, query: "status not done" });
 		expect(not).toMatchObject({ kind: "value", value: "done", negative: true });
 	});
 
 	it("finds a date preset, in the host's words", () => {
-		const [hit] = r.suggest([status], date, known, "last 90");
+		const [hit] = r.suggest({ filters: [status], date, known, query: "last 90" });
 		expect(hit).toMatchObject({ kind: "date", range: { last: 90 } });
 		const german = () => "Letzte Tage";
-		expect(r.suggest([status], date, known, "letzte", r.defaultFormat, german)).toHaveLength(2);
+		expect(
+			r.suggest({ filters: [status], date, known, query: "letzte", dateText: german }),
+		).toHaveLength(2);
 	});
 
 	it("merges a suggestion into what is picked", () => {
@@ -121,6 +123,21 @@ describe("undo", () => {
 		expect(r.changeText(controls, before, { range: week })).toBe("Status filter removed");
 		expect(r.changeText(controls, before, {})).toBe("Filters cleared");
 		expect(r.changeText(controls, {}, before)).toBeUndefined();
+	});
+});
+
+describe("operator words", () => {
+	it("reads one value as is, many as is any of, and flips", () => {
+		expect(r.pickOpWord({ op: "equals", values: ["a"] })).toBe("isWord");
+		expect(r.pickOpWord({ op: "in", values: ["a", "b"] })).toBe("isAnyOf");
+		expect(r.pickOpWord({ op: "in", values: ["a", "b"] }, true)).toBe("isNoneOf");
+		expect(r.pickOpWord({ op: "notSet", values: [] }, true)).toBe("isNotWord");
+	});
+
+	it("reads a number pick back into min and max", () => {
+		expect(r.numberBounds({ op: "between", values: [2, 8] })).toEqual({ min: "2", max: "8" });
+		expect(r.numberBounds({ op: "lt", values: [8] })).toEqual({ min: "", max: "8" });
+		expect(r.numberBounds()).toEqual({ min: "", max: "" });
 	});
 });
 

@@ -11,8 +11,7 @@ import { join } from "node:path";
 const root = new URL("..", import.meta.url).pathname;
 const target = join(root, "packages/derive-dashboards/dist");
 const PARTS = ["core", "react", "recharts", "cli"];
-const INTERNAL =
-	/(["'])@derive-to\/dashboards-(core|react|recharts|cli)((?:\/[a-z]+)?)\1/gu;
+const INTERNAL = /(["'])@derive-to\/dashboards-(core|react|recharts|cli)((?:\/[a-z]+)?)\1/gu;
 
 /**
  * A package manifest's exports, by subpath.
@@ -64,18 +63,25 @@ await cp(join(root, "packages/react/theme.css"), join(target, "react/theme.css")
 // npx shadcn@latest add ./node_modules/derive-dashboards/dist/registry/filter-bar.json
 const registry = JSON.parse(await readFile(join(root, "registry.json"), "utf8"));
 await mkdir(join(target, "registry"), { recursive: true });
-for (const { files, ...item } of registry.items) {
-	const withContent = await Promise.all(
-		files.map(async (file) => ({
-			...file,
-			content: await readFile(join(root, file.path), "utf8"),
-		})),
-	);
-	await writeFile(
-		join(target, "registry", `${item.name}.json`),
-		`${JSON.stringify({ $schema: "https://ui.shadcn.com/schema/registry-item.json", ...item, files: withContent }, null, 2)}\n`,
-	);
-}
+await Promise.all(
+	registry.items.map(async ({ files, ...item }) => {
+		const withContent = await Promise.all(
+			files.map(async (file) => ({
+				...file,
+				content: await readFile(join(root, file.path), "utf8"),
+			})),
+		);
+		const json = {
+			$schema: "https://ui.shadcn.com/schema/registry-item.json",
+			...item,
+			files: withContent,
+		};
+		await writeFile(
+			join(target, "registry", `${item.name}.json`),
+			`${JSON.stringify(json, null, 2)}\n`,
+		);
+	}),
+);
 // A side-effect import of the stylesheet type-checks under TypeScript's stricter settings.
 await writeFile(join(target, "react/theme.css.d.ts"), "export {};\n");
 // The npm page shows the package's README: the repository's, with its links made absolute.

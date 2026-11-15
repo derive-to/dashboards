@@ -1,0 +1,180 @@
+import type { Control } from "@derive-to/dashboards-core";
+import { useEffect, useId, useRef } from "react";
+import { createPortal } from "react-dom";
+import { useDashboards } from "../context";
+import { Icon, Picker } from "./chip";
+import { useBar, useSummary, useWords, valuePickOf } from "./context";
+import { flipped, isNumber } from "./logic";
+import { OperatorToggle } from "./operator";
+
+/** While the sheet is open: the page behind does not scroll, Escape closes, focus comes back. */
+function useModal(
+	open: boolean,
+	panel: React.RefObject<HTMLDivElement | null>,
+	onClose: () => void,
+) {
+	useEffect(() => {
+		if (!open) return;
+		const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+		const overflow = document.body.style.overflow;
+		document.body.style.overflow = "hidden";
+		panel.current?.querySelector<HTMLElement>("button")?.focus();
+		const onKey = (e: KeyboardEvent) => {
+			if (e.key === "Escape") onClose();
+		};
+		document.addEventListener("keydown", onKey);
+		return () => {
+			document.body.style.overflow = overflow;
+			document.removeEventListener("keydown", onKey);
+			previous?.focus();
+		};
+	}, [open, panel, onClose]);
+}
+
+/** A filter's picker inside the sheet: is or is not as two buttons, the picker, and Remove. */
+function SheetPicker({
+	control,
+	set,
+	close,
+}: {
+	control: Control;
+	set: boolean;
+	close: () => void;
+}) {
+	const words = useWords();
+	const { fields, picks, setPick } = useBar();
+	const pick = valuePickOf(picks, control.id);
+	const operator = control.kind === "filter" && pick !== undefined && !isNumber(control, fields);
+	return (
+		<div className="dd-fb-sheet-picker">
+			{operator ? (
+				<OperatorToggle
+					label={control.label}
+					pick={pick}
+					onChange={(neg) => setPick(control.id, flipped(pick, neg))}
+				/>
+			) : null}
+			<Picker control={control} narrow close={close} />
+			{set ? (
+				<button type="button" className="dd-fb-link" onClick={() => setPick(control.id, undefined)}>
+					{words.remove(control.label)}
+				</button>
+			) : null}
+		</div>
+	);
+}
+
+/** The sheet's title, Reset while anything is set, and Done. */
+function SheetHead({
+	titleId,
+	onReset,
+	onClose,
+}: {
+	titleId: string;
+	onReset: () => void;
+	onClose: () => void;
+}) {
+	const words = useWords();
+	const { messages } = useDashboards();
+	const { picks } = useBar();
+	return (
+		<div className="dd-fb-sheet-head">
+			<span id={titleId} className="dd-fb-sheet-title">
+				{words.filters(0)}
+			</span>
+			{Object.keys(picks).length === 0 ? null : (
+				<button type="button" className="dd-fb-link" onClick={onReset}>
+					{messages.reset}
+				</button>
+			)}
+			<button type="button" className="dd-fb-primary" onClick={onClose}>
+				{words.done}
+			</button>
+		</div>
+	);
+}
+
+/** One filter in the sheet: a row that says its pick, and its picker inline when open. */
+function SheetItem({
+	control,
+	open,
+	setOpen,
+}: {
+	control: Control;
+	open: boolean;
+	setOpen: (open: boolean) => void;
+}) {
+	const words = useWords();
+	const said = useSummary()(control);
+	const unset = control.kind === "date_range" ? words.widgetDates : words.anyValue;
+	return (
+		<div className="dd-fb-sheet-item" data-open={open || undefined}>
+			<button
+				type="button"
+				className="dd-fb-sheet-row"
+				aria-expanded={open}
+				onClick={() => setOpen(!open)}
+			>
+				<Icon control={control} />
+				<span className="dd-fb-sheet-label">{control.label}</span>
+				<span className="dd-fb-sheet-said" data-unset={said === undefined || undefined}>
+					{said ?? unset}
+				</span>
+			</button>
+			{open ? (
+				<SheetPicker control={control} set={said !== undefined} close={() => setOpen(false)} />
+			) : null}
+		</div>
+	);
+}
+
+/**
+ * On a phone, every filter in one sheet from the bottom. A filter's picker opens inside it, one
+ * at a time, never on top of it.
+ */
+export function Sheet({
+	controls,
+	open,
+	onClose,
+	expanded,
+	setExpanded,
+	onReset,
+}: {
+	controls: readonly Control[];
+	open: boolean;
+	onClose: () => void;
+	expanded: string | null;
+	setExpanded: (id: string | null) => void;
+	onReset: () => void;
+}) {
+	const words = useWords();
+	const panel = useRef<HTMLDivElement>(null);
+	const titleId = useId();
+	useModal(open, panel, onClose);
+	if (!open) return null;
+	return createPortal(
+		<div className="dd-fb dd-fb-sheet-layer">
+			<button type="button" className="dd-fb-backdrop" aria-label={words.done} onClick={onClose} />
+			<div
+				ref={panel}
+				role="dialog"
+				aria-modal="true"
+				aria-labelledby={titleId}
+				className="dd-fb-sheet"
+			>
+				<SheetHead titleId={titleId} onReset={onReset} onClose={onClose} />
+				<div className="dd-fb-sheet-list">
+					{controls.map((c) => (
+						<SheetItem
+							key={c.id}
+							control={c}
+							open={expanded === c.id}
+							setOpen={(o) => setExpanded(o ? c.id : null)}
+						/>
+					))}
+				</div>
+			</div>
+		</div>,
+		document.body,
+	);
+}

@@ -15,7 +15,7 @@ const ICONS = {
 
 function initials(value: Primitive) {
 	return String(value)
-		.split(/\s+/)
+		.split(/\s+/u)
 		.slice(0, 2)
 		.map((w) => w[0] ?? "")
 		.join("")

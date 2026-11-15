@@ -12,41 +12,27 @@ import { createPortal } from "react-dom";
 const GAP = 6;
 const MARGIN = 8;
 
-/**
- * A panel under its anchor, drawn at the end of <body> so no overflow or stacking context of the
- * host clips it. It flips above when there is no room below, stays inside the viewport, follows
- * scrolling, closes on Escape or a press outside, and gives focus back to the anchor on close.
- * The panel carries `dd-fb-pop`; style it like anything else.
- */
-export function Popover({
-	anchor,
-	open,
-	onClose,
-	label,
-	className,
-	children,
-}: {
-	anchor: RefObject<HTMLElement | null>;
-	open: boolean;
-	onClose: () => void;
-	label: string;
-	className?: string;
-	children: ReactNode;
-}) {
-	const panel = useRef<HTMLDivElement>(null);
-	const [place, setPlace] = useState<{ top: number; left: number; up: boolean } | null>(null);
+type Anchor = RefObject<HTMLElement | null>;
+type Panel = RefObject<HTMLDivElement | null>;
+type Place = { top: number; left: number; up: boolean };
 
+/** Where the panel goes: under its anchor, above when there is no room, inside the viewport. */
+function placeOf(a: DOMRect, p: DOMRect): Place {
+	const below = window.innerHeight - a.bottom - GAP;
+	const up = below < p.height + MARGIN && a.top > below;
+	const top = up ? Math.max(MARGIN, a.top - GAP - p.height) : a.bottom + GAP;
+	const left = Math.min(Math.max(MARGIN, a.left), window.innerWidth - p.width - MARGIN);
+	return { top, left: Math.max(MARGIN, left), up };
+}
+
+/** The panel's place while open, kept up to date as it resizes and the page scrolls. */
+function usePlace(open: boolean, anchor: Anchor, panel: Panel): Place | null {
+	const [place, setPlace] = useState<Place | null>(null);
 	const measure = useCallback(() => {
 		const a = anchor.current?.getBoundingClientRect();
 		const p = panel.current?.getBoundingClientRect();
-		if (a === undefined || p === undefined) return;
-		const below = window.innerHeight - a.bottom - GAP;
-		const up = below < p.height + MARGIN && a.top > below;
-		const top = up ? Math.max(MARGIN, a.top - GAP - p.height) : a.bottom + GAP;
-		const left = Math.min(Math.max(MARGIN, a.left), window.innerWidth - p.width - MARGIN);
-		setPlace({ top, left: Math.max(MARGIN, left), up });
-	}, [anchor]);
-
+		if (a !== undefined && p !== undefined) setPlace(placeOf(a, p));
+	}, [anchor, panel]);
 	useLayoutEffect(() => {
 		if (!open) {
 			setPlace(null);
@@ -62,23 +48,25 @@ export function Popover({
 			window.removeEventListener("resize", measure);
 			window.removeEventListener("scroll", measure, true);
 		};
-	}, [open, measure]);
+	}, [open, measure, panel]);
+	return place;
+}
 
-	// Close on Escape or a press outside both the panel and its anchor.
+const lostFocus = () => document.activeElement === null || document.activeElement === document.body;
+
+/** Closes on Escape (from inside, its anchor, or nowhere) and on a press outside both. */
+function useDismiss(open: boolean, anchor: Anchor, panel: Panel, onClose: () => void) {
 	useEffect(() => {
 		if (!open) return;
+		const inside = (t: Node | null) =>
+			panel.current?.contains(t) === true || anchor.current?.contains(t) === true;
 		const onDown = (e: PointerEvent) => {
-			const t = e.target as Node;
-			if (panel.current?.contains(t) || anchor.current?.contains(t)) return;
+			const t = e.target as Element;
 			// A press inside another of the bar's panels (a menu opened from this one) is inside.
-			if ((t as Element).closest?.(".dd-fb-pop")) return;
-			onClose();
+			if (!inside(t) && (t.closest?.(".dd-fb-pop") ?? null) === null) onClose();
 		};
 		const onKey = (e: KeyboardEvent) => {
-			if (e.key !== "Escape") return;
-			const at = document.activeElement;
-			const lost = at === null || at === document.body;
-			if (!lost && !panel.current?.contains(at) && !anchor.current?.contains(at)) return;
+			if (e.key !== "Escape" || !(lostFocus() || inside(document.activeElement))) return;
 			e.stopPropagation();
 			onClose();
 		};
@@ -88,32 +76,34 @@ export function Popover({
 			document.removeEventListener("pointerdown", onDown, true);
 			document.removeEventListener("keydown", onKey, true);
 		};
-	}, [open, onClose, anchor]);
+	}, [open, onClose, anchor, panel]);
+}
 
-	// When it closes with focus inside (or lost with the panel), focus goes back to what opened it,
-	// or, when a pick redrew the chip, to the chip's value.
+/**
+ * When it closes with focus inside (or lost with the panel), focus goes back to what opened it,
+ * or, when a pick redrew the chip, to the chip's value.
+ */
+function useFocusBack(open: boolean, anchor: Anchor, panel: Panel) {
 	useEffect(() => {
 		if (!open) return;
 		const at = document.activeElement;
 		const opener = at instanceof HTMLElement && anchor.current?.contains(at) ? at : null;
 		const box = panel.current;
 		return () => {
-			const now = document.activeElement;
-			if (now !== null && now !== document.body && !box?.contains(now)) return;
+			if (!lostFocus() && box?.contains(document.activeElement) !== true) return;
 			requestAnimationFrame(() => {
-				const lost = document.activeElement === null || document.activeElement === document.body;
-				if (!lost) return;
-				const back =
-					opener?.isConnected === true
-						? opener
-						: (anchor.current?.querySelector<HTMLElement>(".dd-fb-value, [aria-haspopup]") ?? null);
+				if (!lostFocus()) return;
+				const back = opener?.isConnected
+					? opener
+					: anchor.current?.querySelector<HTMLElement>(".dd-fb-value, [aria-haspopup]");
 				back?.focus({ preventScroll: true });
 			});
 		};
-	}, [open, anchor]);
+	}, [open, anchor, panel]);
+}
 
-	// Focus the first field, or the first button, once it is placed (a hidden panel takes no focus).
-	const placed = place !== null;
+/** Focuses the first field, or the first button, once the panel is placed (hidden takes none). */
+function useFocusFirst(open: boolean, placed: boolean, panel: Panel) {
 	const focused = useRef(false);
 	useEffect(() => {
 		if (!open) {
@@ -122,13 +112,39 @@ export function Popover({
 		}
 		if (!placed || focused.current) return;
 		focused.current = true;
-		if (panel.current?.contains(document.activeElement)) return;
-		const first = panel.current?.querySelector<HTMLElement>(
-			"input, [role=option], button:not([disabled])",
-		);
-		first?.focus({ preventScroll: true });
-	}, [open, placed]);
+		if (panel.current?.contains(document.activeElement) === true) return;
+		panel.current
+			?.querySelector<HTMLElement>("input, [role=option], button:not([disabled])")
+			?.focus({ preventScroll: true });
+	}, [open, placed, panel]);
+}
 
+/**
+ * A panel under its anchor, drawn at the end of <body> so no overflow or stacking context of the
+ * host clips it. It flips above when there is no room below, stays inside the viewport, follows
+ * scrolling, closes on Escape or a press outside, and gives focus back on close.
+ * The panel carries `dd-fb-pop`; style it like anything else.
+ */
+export function Popover({
+	anchor,
+	open,
+	onClose,
+	label,
+	className,
+	children,
+}: {
+	anchor: Anchor;
+	open: boolean;
+	onClose: () => void;
+	label: string;
+	className?: string;
+	children: ReactNode;
+}) {
+	const panel = useRef<HTMLDivElement>(null);
+	const place = usePlace(open, anchor, panel);
+	useDismiss(open, anchor, panel, onClose);
+	useFocusBack(open, anchor, panel);
+	useFocusFirst(open, place !== null, panel);
 	if (!open) return null;
 	return createPortal(
 		<div

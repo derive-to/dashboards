@@ -1,5 +1,5 @@
 import { ENGLISH_DRILL } from "./drill/words";
-import { relativeLabel } from "./filters/logic";
+import { relativeLabel } from "./filters/days";
 import type { Messages } from "./messages";
 import { ENGLISH_REVIEW } from "./review-words";
 

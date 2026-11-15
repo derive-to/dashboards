@@ -1,6 +1,6 @@
 import { type KeyboardEvent, type ReactNode, useId, useState } from "react";
 
-/** One row of a listbox: what it shows, the words it is found by, whether it is chosen. */
+/** One row of a listbox: what it shows, whether it is chosen, and what picking it does. */
 export type Option = {
 	id: string;
 	content: ReactNode;
@@ -11,23 +11,98 @@ export type Option = {
 	onPick: () => void;
 };
 
+/** Where each key moves the active row, given the row now and how many there are. */
+const MOVES: Readonly<Record<string, (at: number, last: number) => number>> = {
+	ArrowDown: (at, last) => Math.min(at + 1, last),
+	ArrowUp: (at) => Math.max(at - 1, 0),
+	Home: () => 0,
+	End: (_, last) => last,
+};
+
 /**
- * A search box over a list, the one keyboard pattern of the bar: type to search, arrows to
- * move, Enter to pick, Backspace on an empty box to go back. The active row is separate from the
- * chosen ones, as ARIA's listbox pattern asks, so a screen reader hears both.
+ * The row the keyboard is on, apart from the chosen ones (as ARIA's listbox pattern asks). A new
+ * search starts at the first row, set while rendering, so no frame shows a stale row.
  */
-export function Combobox({
-	label,
-	placeholder,
-	query,
-	onQuery,
-	options,
-	multiselect = false,
-	empty,
-	busy = false,
-	onBack,
-	before,
+function useActive(query: string, count: number) {
+	const [active, setActive] = useState(0);
+	const [searched, setSearched] = useState(query);
+	if (searched !== query) {
+		setSearched(query);
+		setActive(0);
+	}
+	return [Math.min(active, count - 1), setActive] as const;
+}
+
+function Row({
+	id,
+	option,
+	active,
+	multiselect,
+	onHover,
 }: {
+	id: string;
+	option: Option;
+	active: boolean;
+	multiselect: boolean;
+	onHover: () => void;
+}) {
+	return (
+		// biome-ignore lint/a11y/useKeyWithClickEvents: the search box above drives the keyboard (aria-activedescendant)
+		<div
+			id={id}
+			role="option"
+			aria-selected={multiselect ? option.selected === true : active}
+			data-active={active || undefined}
+			tabIndex={-1}
+			className="dd-fb-option"
+			onMouseMove={() => {
+				if (!active) onHover();
+			}}
+			onMouseDown={(e) => {
+				e.preventDefault();
+			}}
+			onClick={option.onPick}
+		>
+			{multiselect ? (
+				<span className="dd-fb-check" data-on={option.selected === true || undefined} aria-hidden />
+			) : null}
+			{option.content}
+		</div>
+	);
+}
+
+function Rows({
+	id,
+	options,
+	at,
+	multiselect,
+	setActive,
+}: {
+	id: string;
+	options: readonly Option[];
+	at: number;
+	multiselect: boolean;
+	setActive: (i: number) => void;
+}) {
+	return options.map((o, i) => (
+		<div key={o.id} role="presentation">
+			{o.group !== undefined && o.group !== options[i - 1]?.group ? (
+				<div className="dd-fb-group" aria-hidden>
+					{o.group}
+				</div>
+			) : null}
+			<Row
+				id={`${id}-r${String(i)}`}
+				option={o}
+				active={i === at}
+				multiselect={multiselect}
+				onHover={() => setActive(i)}
+			/>
+		</div>
+	));
+}
+
+export type ComboboxProps = {
 	label: string;
 	placeholder: string;
 	query: string;
@@ -38,55 +113,48 @@ export function Combobox({
 	busy?: boolean;
 	onBack?: () => void;
 	before?: ReactNode;
-}) {
-	const id = useId();
-	const [active, setActive] = useState(0);
-	// A new search starts at the first row (set while rendering, so no frame shows a stale row).
-	const [searched, setSearched] = useState(query);
-	if (searched !== query) {
-		setSearched(query);
-		setActive(0);
-	}
-	const at = Math.min(active, options.length - 1);
-	const current = options[at];
-	const rowId = (i: number) => `${id}-r${String(i)}`;
-	const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
-		if (e.key === "ArrowDown") {
+};
+
+/**
+ * A search box over a list, the one keyboard pattern of the bar: type to search, arrows to
+ * move, Enter to pick, Backspace on an empty box to go back.
+ */
+/** The search box's keys: arrows, Home and End move; Enter picks; Backspace on empty goes back. */
+function keysFor(p: ComboboxProps, at: number, setActive: (i: number) => void) {
+	return (e: KeyboardEvent<HTMLInputElement>) => {
+		const move = MOVES[e.key];
+		if (move !== undefined && p.options.length > 0) {
 			e.preventDefault();
-			setActive(Math.min(at + 1, options.length - 1));
-		} else if (e.key === "ArrowUp") {
-			e.preventDefault();
-			setActive(Math.max(at - 1, 0));
-		} else if (e.key === "Home" && options.length > 0) {
-			setActive(0);
-		} else if (e.key === "End" && options.length > 0) {
-			setActive(options.length - 1);
+			setActive(move(at, p.options.length - 1));
 		} else if (e.key === "Enter") {
 			e.preventDefault();
-			current?.onPick();
-		} else if (e.key === "Backspace" && query === "" && onBack !== undefined) {
+			p.options[at]?.onPick();
+		} else if (e.key === "Backspace" && p.query === "" && p.onBack !== undefined) {
 			e.preventDefault();
-			onBack();
+			p.onBack();
 		}
 	};
-	let lastGroup: string | undefined;
+}
+
+export function Combobox(props: ComboboxProps) {
+	const { label, query, options, multiselect = false, busy = false } = props;
+	const id = useId();
+	const [at, setActive] = useActive(query, options.length);
 	return (
 		<div className="dd-fb-combobox">
-			{before}
+			{props.before}
 			<input
 				className="dd-fb-search"
 				role="combobox"
 				aria-expanded
 				aria-controls={`${id}-list`}
-				aria-activedescendant={current === undefined ? undefined : rowId(at)}
+				aria-activedescendant={options[at] === undefined ? undefined : `${id}-r${String(at)}`}
 				aria-autocomplete="list"
 				aria-label={label}
-				placeholder={placeholder}
+				placeholder={props.placeholder}
 				value={query}
-				onChange={(e) => {
-					onQuery(e.target.value);
-				}}
-				onKeyDown={onKey}
+				onChange={(e) => props.onQuery(e.target.value)}
+				onKeyDown={keysFor(props, at, setActive)}
 			/>
 			<div
 				id={`${id}-list`}
@@ -97,50 +165,9 @@ export function Combobox({
 				className="dd-fb-list"
 			>
 				{options.length === 0 ? (
-					<div className="dd-fb-empty">{empty}</div>
+					<div className="dd-fb-empty">{props.empty}</div>
 				) : (
-					options.map((o, i) => {
-						const heading =
-							o.group !== undefined && o.group !== lastGroup ? (
-								<div className="dd-fb-group" aria-hidden>
-									{o.group}
-								</div>
-							) : null;
-						lastGroup = o.group;
-						return (
-							<div key={o.id} role="presentation">
-								{heading}
-								{/* biome-ignore lint/a11y/useKeyWithClickEvents: the search box above drives the keyboard (aria-activedescendant) */}
-								<div
-									id={rowId(i)}
-									role="option"
-									aria-selected={multiselect ? o.selected === true : i === at}
-									data-active={i === at || undefined}
-									tabIndex={-1}
-									className="dd-fb-option"
-									onMouseMove={() => {
-										if (i !== at) setActive(i);
-									}}
-									onMouseDown={(e) => {
-										e.preventDefault();
-									}}
-									onClick={() => {
-										setActive(i);
-										o.onPick();
-									}}
-								>
-									{multiselect ? (
-										<span
-											className="dd-fb-check"
-											data-on={o.selected === true || undefined}
-											aria-hidden
-										/>
-									) : null}
-									{o.content}
-								</div>
-							</div>
-						);
-					})
+					<Rows id={id} options={options} at={at} multiselect={multiselect} setActive={setActive} />
 				)}
 			</div>
 		</div>

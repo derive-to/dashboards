@@ -10,8 +10,13 @@
 "use client";
 
 import { cn } from "cn";
-import type { Control, DateRange, MetaMember, Op, Picks, Primitive } from "derive-dashboards/core";
-import { type FilterBarProps, useControlValues, useFilterFields } from "derive-dashboards/react";
+import type { Control, DateRange, Picks, Primitive } from "derive-dashboards/core";
+import {
+	type FilterBarProps,
+	filterRules,
+	useControlValues,
+	useFilterFields,
+} from "derive-dashboards/react";
 import {
 	ArrowLeft,
 	CalendarDays,
@@ -51,10 +56,43 @@ import {
 } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
-type FilterControl = Extract<Control, { kind: "filter" }>;
-type DateControl = Extract<Control, { kind: "date_range" }>;
-type ValuePick = { op: Op; values: readonly Primitive[] };
-type RelativeRange = Extract<DateRange, { last: number }>;
+// The bar's rules (picks, dates, numbers, the menu's suggestions) come from the package, so this
+// bar behaves exactly like the built-in one; what is here is how it looks.
+type FilterControl = filterRules.FilterControl;
+type DateControl = filterRules.DateControl;
+type ValuePick = filterRules.ValuePick;
+type Fields = filterRules.Fields;
+const {
+	changeText,
+	chosenOf,
+	daysLabel,
+	daysPick,
+	defaultFormat,
+	isNegative,
+	isNone,
+	isNumber,
+	listText,
+	matchingFields,
+	nonePick,
+	numberBounds,
+	numberDraft,
+	numberPresets,
+	numberText,
+	offersNone,
+	opWord,
+	pickedDays,
+	rangeLabel,
+	relativeLabel,
+	suggest,
+	suggestionPick,
+	valuePick,
+} = filterRules;
+const OP_TEXT = { isWord: "is", isNotWord: "is not", isAnyOf: "is any of", isNoneOf: "is none of" };
+const opWords = (negative: boolean, many: boolean) => OP_TEXT[opWord(negative, many)];
+const PROBLEM_TEXT = {
+	notNumbers: "Enter numbers only.",
+	minOverMax: "The minimum must be no more than the maximum.",
+};
 type Icon = LucideIcon | ComponentType<{ className?: string }>;
 
 /** What a host may add. Everything else comes from the model. */
@@ -72,7 +110,6 @@ export type DashboardFilterBarOptions = {
 
 /* ---------------------------------------------------------------- what the model says */
 
-type Fields = Readonly<Record<string, MetaMember | undefined>>;
 const Ctx = createContext<{
 	fields: Fields;
 	options: DashboardFilterBarOptions;
@@ -82,15 +119,6 @@ const Ctx = createContext<{
 	options: {},
 });
 const useBar = () => useContext(Ctx);
-
-const NUMBER_TYPES = new Set(["number", "int", "decimal"]);
-const NUMBER_OPS = new Set<Op>(["between", "gte", "gt", "lt", "lte"]);
-/** A filter that takes a number range: a number field, or a control that only offers ranges. */
-function isNumber(control: FilterControl, fields: Fields): boolean {
-	const type = fields[control.id]?.type;
-	if (type !== undefined) return NUMBER_TYPES.has(type);
-	return control.ops.length > 0 && control.ops.every((op) => NUMBER_OPS.has(op));
-}
 
 function iconOf(control: Control, fields: Fields, icons?: Readonly<Record<string, Icon>>): Icon {
 	const own = icons?.[control.id];
@@ -109,9 +137,6 @@ const TONE_CLASS: Record<string, string> = {
 	neutral: "bg-muted-foreground/50",
 };
 
-/** Words that find the date control in the menu, besides its label. */
-const DATE_WORDS = ["date", "dates", "when", "time", "range"];
-
 function Kbd({ className, ...props }: ComponentProps<"kbd">) {
 	return (
 		<kbd
@@ -126,12 +151,6 @@ function Kbd({ className, ...props }: ComponentProps<"kbd">) {
 
 /* ---------------------------------------------------------------- words */
 
-function defaultFormat(_control: Control, v: Primitive): string {
-	if (v === null) return "None";
-	if (typeof v === "boolean") return v ? "Yes" : "No";
-	const s = String(v);
-	return s.length === 0 ? s : s[0]?.toUpperCase() + s.slice(1);
-}
 function useFormat() {
 	const { options } = useBar();
 	const own = options.formatValue;
@@ -139,73 +158,6 @@ function useFormat() {
 		? defaultFormat
 		: (control: Control, v: Primitive) => own(control, v) ?? defaultFormat(control, v);
 }
-const NEGATIVE = new Set<Op>(["notEquals", "notIn", "set"]);
-/** A pick on "None": the field is empty (notSet), or with "is not", has any value (set). */
-const isNone = (pick: ValuePick) => pick.op === "set" || pick.op === "notSet";
-/** Whether a control offers "None": its operators include the null tests. */
-const offersNone = (control: FilterControl) => control.ops.some((op) => op === "notSet");
-const nonePick = (negative: boolean): ValuePick => ({
-	op: negative ? "set" : "notSet",
-	values: [],
-});
-/** The values a pick shows as chosen: None stands for itself. */
-const chosenOf = (pick: ValuePick | undefined): readonly Primitive[] =>
-	pick === undefined ? [] : isNone(pick) ? [null] : pick.values;
-const isNegative = (op: Op) => NEGATIVE.has(op);
-const opWords = (negative: boolean, many: boolean) =>
-	negative ? (many ? "is none of" : "is not") : many ? "is any of" : "is";
-const listText = (control: Control, values: readonly Primitive[], format = defaultFormat) =>
-	values.map((v) => format(control, v)).join(", ");
-
-function valuePick(negative: boolean, values: readonly Primitive[]): ValuePick {
-	if (negative) return { op: values.length > 1 ? "notIn" : "notEquals", values };
-	return { op: values.length > 1 ? "in" : "equals", values };
-}
-
-/* Dates. The bar does no range arithmetic: relative ranges are named, and a calendar pick is
-   sent as plain days ("2026-10-01" to "2026-10-11", end excluded), which the server resolves
-   in the dashboard's own time zone. */
-const dayText = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
-const dayYearText = new Intl.DateTimeFormat("en-US", {
-	month: "short",
-	day: "numeric",
-	year: "numeric",
-});
-const isoDay = (d: Date) =>
-	`${String(d.getFullYear())}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-/** A plain day ("2026-10-01") as a local date at noon, so no zone can move it. */
-const fromIsoDay = (s: string) => {
-	const [y, m, d] = s.slice(0, 10).split("-").map(Number);
-	return new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1, 12);
-};
-const addDays = (d: Date, n: number) =>
-	new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, 12);
-/** A relative range in words: "This month" runs to now, "Last month" is the whole one before. */
-function relativeLabel(r: RelativeRange): string {
-	const units = `${String(r.last)} ${r.unit}s`;
-	if (r.includeCurrent)
-		return r.last === 1 ? (r.unit === "day" ? "Today" : `This ${r.unit}`) : `Last ${units}`;
-	if (r.last === 1) return r.unit === "day" ? "Yesterday" : `Last ${r.unit}`;
-	return `Previous ${units}`;
-}
-/** An explicit range's days, the excluded end shown as the last day included. */
-function explicitDays(r: Extract<DateRange, { from: string }>): { first: Date; last: Date } {
-	return { first: fromIsoDay(r.from), last: addDays(fromIsoDay(r.to), -1) };
-}
-const daysLabel = (first: Date, last: Date) =>
-	`${dayText.format(first)} – ${dayYearText.format(last)}`;
-const DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/;
-const instantText = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" });
-const rangeLabel = (r: DateRange) => {
-	if (!("from" in r)) return relativeLabel(r);
-	// Plain days, as the calendar writes them, read as days; times with an offset (from a link or
-	// an agent) are instants and read in the viewer's clock.
-	if (DAY_ONLY.test(r.from) && DAY_ONLY.test(r.to)) {
-		const { first, last } = explicitDays(r);
-		return daysLabel(first, last);
-	}
-	return `${instantText.format(new Date(r.from))} – ${instantText.format(new Date(r.to))}`;
-};
 /** Shown when no date is picked: each widget keeps the range it was built with. */
 const NO_DATES = "Each widget's own";
 
@@ -415,7 +367,7 @@ function ValueList({
 		const matches = (v: Primitive) =>
 			(v !== null || offersNone(control)) && format(control, v).toLowerCase().includes(needle);
 		const rest = values.filter((v) => !pinned.includes(v));
-		return [...pinned, ...rest].filter(matches);
+		return [...pinned, ...rest].filter((v) => matches(v));
 	}, [values, pinned, needle, format, control]);
 	const pending = search !== debounced || loading;
 	const [active, setActive] = useState(0);
@@ -545,7 +497,7 @@ function PresetList({
 }: {
 	control: DateControl;
 	pick: DateRange | undefined;
-	onPick: (r: DateRange | undefined) => void;
+	onPick: (r?: DateRange) => void;
 	extra?: ReactNode;
 }) {
 	return (
@@ -574,7 +526,7 @@ function PresetList({
 			<button
 				type="button"
 				onClick={() => {
-					onPick(undefined);
+					onPick();
 				}}
 				className="rounded-md px-2 py-1.5 text-left text-[13px] text-muted-foreground hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
 			>
@@ -593,19 +545,13 @@ function DatePicker({
 }: {
 	control: DateControl;
 	pick: DateRange | undefined;
-	onPick: (r: DateRange | undefined) => void;
+	onPick: (r?: DateRange) => void;
 }) {
 	const narrow = useNarrow();
 	const { timezone } = useBar();
 	const zone = timezone === undefined ? "the dashboard's time zone" : timezone.replaceAll("_", " ");
 	const zoneLine = `Days in ${zone}`;
-	const initial =
-		pick !== undefined && "from" in pick && DAY_ONLY.test(pick.from) && DAY_ONLY.test(pick.to)
-			? (() => {
-					const { first, last } = explicitDays(pick);
-					return { from: first, to: last };
-				})()
-			: undefined;
+	const [initial] = useState(() => pickedDays(pick));
 	const [days, setDays] = useState<DayRange | undefined>(initial);
 	const custom = days?.from !== undefined && days.to !== undefined;
 	return (
@@ -638,7 +584,7 @@ function DatePicker({
 						disabled={!custom}
 						onClick={() => {
 							if (days?.from === undefined || days.to === undefined) return;
-							onPick({ from: isoDay(days.from), to: isoDay(addDays(days.to, 1)) });
+							onPick(daysPick(days.from, days.to));
 						}}
 					>
 						Apply
@@ -657,7 +603,7 @@ function NumberPicker({
 }: {
 	control: FilterControl;
 	pick: ValuePick | undefined;
-	onPick: (p: ValuePick | undefined) => void;
+	onPick: (p?: ValuePick) => void;
 }) {
 	const field = useBar().fields[control.id];
 	const spec = {
@@ -665,46 +611,15 @@ function NumberPicker({
 		noun: control.label.toLowerCase(),
 		edges: field?.buckets ?? [],
 	};
-	const [lo, hi] = spec.edges;
-	const quick: { label: string; pick: ValuePick }[] =
-		lo === undefined || hi === undefined
-			? []
-			: [
-					{ label: `Under ${String(lo)}${unitText(spec.unit)}`, pick: { op: "lt", values: [lo] } },
-					{
-						label: `${String(lo)} to ${String(hi)}${unitText(spec.unit)}`,
-						pick: { op: "between", values: [lo, hi] },
-					},
-					{
-						label: `${String(hi)}${unitText(spec.unit)} or more`,
-						pick: { op: "gte", values: [hi] },
-					},
-				];
-	const [min, setMin] = useState(
-		pick?.op === "between" || pick?.op === "gte" ? String(pick.values[0]) : "",
-	);
-	const [max, setMax] = useState(
-		pick?.op === "between"
-			? String(pick.values[1])
-			: pick?.op === "lt"
-				? String(pick.values[0])
-				: "",
-	);
-	const a = min.trim() === "" ? undefined : Number(min);
-	const b = max.trim() === "" ? undefined : Number(max);
-	const problem =
-		(a !== undefined && Number.isNaN(a)) || (b !== undefined && Number.isNaN(b))
-			? "Enter numbers only."
-			: a !== undefined && b !== undefined && a > b
-				? "The minimum must be no more than the maximum."
-				: undefined;
+	const quick = numberPresets(spec.edges, spec.unit);
+	const [bounds] = useState(() => numberBounds(pick));
+	const [min, setMin] = useState(bounds.min);
+	const [max, setMax] = useState(bounds.max);
+	const draft = numberDraft(min, max);
+	const problem = draft.problem === undefined ? undefined : PROBLEM_TEXT[draft.problem];
 	const errorId = useId();
 	const apply = () => {
-		if (problem !== undefined) return;
-		if (a !== undefined && b !== undefined) onPick({ op: "between", values: [a, b] });
-		else if (a !== undefined) onPick({ op: "gte", values: [a] });
-		else if (b !== undefined) onPick({ op: "lt", values: [b] });
-		else onPick(undefined);
+		if (problem === undefined) onPick(draft.pick);
 	};
 	const input =
 		"h-8 w-full rounded-md border border-input bg-background px-2 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring/50 aria-[invalid=true]:border-destructive";
@@ -779,16 +694,6 @@ function NumberPicker({
 	);
 }
 
-const unitText = (unit: string) => (unit === "" ? "" : ` ${unit}`);
-
-function numberText(pick: ValuePick, unit: string): string {
-	const [a, b] = pick.values;
-	const u = unitText(unit);
-	if (pick.op === "between") return `${String(a)}–${String(b)}${u}`;
-	if (pick.op === "gte" || pick.op === "gt") return `≥ ${String(a)}${u}`;
-	return `< ${String(a)}${u}`;
-}
-
 /* ---------------------------------------------------------------- one control as a chip */
 
 type OpenProps = { open: boolean; setOpen: (open: boolean) => void };
@@ -802,7 +707,7 @@ function DateChip({
 }: {
 	control: DateControl;
 	pick: DateRange | undefined;
-	onPick: (r: DateRange | undefined) => void;
+	onPick: (r?: DateRange) => void;
 } & OpenProps) {
 	const text = pick === undefined ? NO_DATES : rangeLabel(pick);
 	return (
@@ -824,7 +729,7 @@ function DateChip({
 					? {}
 					: {
 							onRemove: () => {
-								onPick(undefined);
+								onPick();
 							},
 						})}
 			/>
@@ -856,7 +761,7 @@ function FilterChip({
 }: {
 	control: FilterControl;
 	pick: ValuePick | undefined;
-	onPick: (p: ValuePick | undefined) => void;
+	onPick: (p?: ValuePick) => void;
 } & OpenProps) {
 	const { fields, options } = useBar();
 	const format = useFormat();
@@ -865,7 +770,7 @@ function FilterChip({
 	const negative = pick !== undefined && isNegative(pick.op);
 	const chosen = chosenOf(pick);
 	const remove = () => {
-		onPick(undefined);
+		onPick();
 	};
 	let trigger: ReactNode;
 	if (pick === undefined)
@@ -955,10 +860,6 @@ function FilterChip({
 
 /* ---------------------------------------------------------------- + Filter, F */
 
-type Suggestion =
-	| { kind: "value"; control: FilterControl; value: Primitive; negative: boolean }
-	| { kind: "date"; control: DateControl; range: RelativeRange };
-
 /** Reads one control's values into the menu's suggestions. One per control, so hooks stay fixed. */
 function Collect({
 	control,
@@ -972,46 +873,6 @@ function Collect({
 		onValues(control.id, values);
 	}, [control.id, values, onValues]);
 	return null;
-}
-
-/** What typed words could mean: "stat rev" → Status is Review, "last 90" → a date preset. */
-function suggest(
-	filters: readonly FilterControl[],
-	date: DateControl | undefined,
-	known: Readonly<Record<string, readonly Primitive[]>>,
-	query: string,
-	format: (c: Control, v: Primitive) => string,
-): Suggestion[] {
-	const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-	if (words.length === 0) return [];
-	const out: Suggestion[] = [];
-	if (date !== undefined) {
-		const rest = words.filter(
-			(w) => !DATE_WORDS.includes(w) && !date.label.toLowerCase().startsWith(w),
-		);
-		if (rest.length > 0)
-			for (const r of date.presets) {
-				const text = relativeLabel(r).toLowerCase();
-				if (rest.every((w) => text.includes(w)))
-					out.push({ kind: "date", control: date, range: r });
-			}
-	}
-	const negative = words.includes("not");
-	const rest = words.filter((w) => w !== "not" && w !== "is");
-	for (const control of filters) {
-		const values = known[control.id] ?? [];
-		const label = control.label.toLowerCase();
-		const fieldHit = rest.some((w) => label.startsWith(w));
-		const valueWords = fieldHit ? rest.filter((w) => !label.startsWith(w)) : rest;
-		if (valueWords.length === 0) continue;
-		for (const v of values) {
-			if (v === null) continue;
-			const text = format(control, v).toLowerCase();
-			if (valueWords.every((w) => text.includes(w)))
-				out.push({ kind: "value", control, value: v, negative });
-		}
-	}
-	return out.slice(0, 6);
 }
 
 function AddFilter({
@@ -1045,7 +906,7 @@ function AddFilter({
 		[],
 	);
 	const textFilters = filters.filter((c) => !isNumber(c, fields));
-	const suggestions = suggest(textFilters, date, known, query, format);
+	const suggestions = suggest({ filters: textFilters, date, known, query, format });
 	const close = () => {
 		onOpenChange(false);
 		setField(null);
@@ -1055,10 +916,6 @@ function AddFilter({
 		const p = picks[id];
 		return typeof p === "object" && p !== null && "values" in p ? (p as ValuePick) : undefined;
 	};
-	const first = query.trim().toLowerCase().split(/\s+/)[0] ?? "";
-	const fieldMatches = (c: Control) =>
-		c.label.toLowerCase().includes(first) ||
-		(c.kind === "date_range" && DATE_WORDS.some((w) => w.startsWith(first)));
 	const back = (
 		<button
 			type="button"
@@ -1105,12 +962,7 @@ function AddFilter({
 										key={`${s.control.id}:${String(s.value)}`}
 										value={`${s.control.id}:${String(s.value)}`}
 										onSelect={() => {
-											const had = current(s.control.id);
-											const values =
-												had !== undefined && s.control.multi && isNegative(had.op) === s.negative
-													? [...new Set([...had.values, s.value])]
-													: [s.value];
-											setPick(s.control.id, valuePick(s.negative, values));
+											setPick(s.control.id, suggestionPick(s, picks));
 											close();
 										}}
 									>
@@ -1126,7 +978,7 @@ function AddFilter({
 					)}
 					{suggestions.length === 0 ? null : <CommandSeparator />}
 					<CommandGroup heading="Fields">
-						{controls.filter(fieldMatches).map((c) => {
+						{matchingFields(controls, query).map((c) => {
 							const Icon = iconOf(c, fields, options.icons);
 							const set = picks[c.id] !== undefined;
 							return (
@@ -1267,15 +1119,6 @@ function AddFilter({
 
 type Undo = { text: string; picks: Picks };
 
-/** What a change did, in words, for the Undo line. */
-function changeText(controls: readonly Control[], before: Picks, after: Picks): string | undefined {
-	const removed = Object.keys(before).filter((id) => after[id] === undefined);
-	if (removed.length === 0) return undefined;
-	if (Object.keys(after).length === 0 && removed.length > 1) return "Filters cleared";
-	const names = removed.map((id) => controls.find((c) => c.id === id)?.label ?? id);
-	return `${names.join(", ")} filter${names.length > 1 ? "s" : ""} removed`;
-}
-
 /**
  * The dashboard's filter bar: one chip per filter, F to add one, Shift+F to remove the last,
  * Reset, Undo. Give it to the provider as `components={{ FilterBar: DashboardFilterBar }}`, or wrap
@@ -1328,7 +1171,7 @@ export function DashboardFilterBar({
 			e.preventDefault();
 			if (e.shiftKey) {
 				const last =
-					order.current.filter((id) => picks[id] !== undefined).at(-1) ?? Object.keys(picks).at(-1);
+					order.current.findLast((id) => picks[id] !== undefined) ?? Object.keys(picks).at(-1);
 				if (last !== undefined) setPick(last, undefined);
 			} else setAdding(true);
 		};

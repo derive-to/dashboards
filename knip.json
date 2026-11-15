@@ -20,7 +20,8 @@
 			"ignoreDependencies": [
 				"@derive-to/dashboards-core",
 				"@derive-to/dashboards-react",
-				"@derive-to/dashboards-recharts"
+				"@derive-to/dashboards-recharts",
+				"tailwindcss"
 			]
 		},
 		"packages/derive-dashboards": {
@@ -47,5 +48,6 @@
 		"exports": "error",
 		"types": "error",
 		"duplicates": "error"
-	}
+	},
+	"ignore": ["registry/**", "examples/acme/web/components/ui/**"]
 }

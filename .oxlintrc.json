@@ -145,7 +145,20 @@
 					}
 				]
 			}
+		},
+		{
+			"files": ["registry/**", "examples/acme/web/components/filter-bar.tsx"],
+			"rules": {
+				"max-lines": "off",
+				"max-lines-per-function": "off",
+				"complexity": "off"
+			}
 		}
 	],
-	"ignorePatterns": ["**/dist/**", "**/node_modules/**", ".claude/**"]
+	"ignorePatterns": [
+		"**/dist/**",
+		"**/node_modules/**",
+		".claude/**",
+		"examples/acme/web/components/ui/**"
+	]
 }

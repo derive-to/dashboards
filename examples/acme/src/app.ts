@@ -2,8 +2,9 @@ import type { PGlite } from "@electric-sql/pglite";
 import { deriveDashboards, postgresConnection, postgresStore } from "derive-dashboards";
 import type { ViewerFor } from "derive-dashboards/core";
 import { parse } from "hono/utils/cookie";
-import { OVERVIEW, TRIAGE } from "./dashboards.ts";
+import { OVERVIEW } from "./dashboards.ts";
 import { acmeModel } from "./model.ts";
+import { TRIAGE } from "./triage.ts";
 
 /** Pretend accounts. A real host builds the viewer from its own session. */
 /** A viewer of Acme's model: its tenant key `org` is required, so a person without one does not compile. */

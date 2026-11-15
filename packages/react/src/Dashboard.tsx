@@ -4,7 +4,6 @@ import { Canvas } from "./Canvas";
 import { useDashboards } from "./context";
 import { type DashboardDrillProps, DrillScope, type ViewChange } from "./drill/board";
 import { BuildPage } from "./Editing";
-import type { DashboardsError } from "./errors";
 import { Bars, Side } from "./Parts";
 import { ScopeContext } from "./scope";
 import { useBoard } from "./useBoard";
@@ -53,7 +52,13 @@ function focusOpener(widgetId: string | undefined) {
 }
 
 /** The dashboard could not be read and there is nothing to show: say so, and offer to try again. */
-function LoadFailed({ onRetry, failure }: { onRetry: () => void; failure?: DashboardsError }) {
+function LoadFailed({
+	onRetry,
+	failure,
+}: {
+	onRetry: () => void;
+	failure: { status: number; code: string; message: string } | undefined;
+}) {
 	const { messages } = useDashboards();
 	// A refusal (403, 400) will not pass on a retry: say why instead, with the handler's own words.
 	const refused = failure !== undefined && failure.status >= 400 && failure.status < 500;
@@ -90,13 +95,7 @@ export function Dashboard(props: DashboardProps) {
 	const [fresh, setFresh] = useState<string>();
 	const { error, edit, shown, view } = board;
 	if (board.missing) return <div className="dd-tile-state">{messages.dashboardMissing}</div>;
-	if (error)
-		return (
-			<LoadFailed
-				onRetry={board.refresh}
-				{...(board.failure === undefined ? {} : { failure: board.failure })}
-			/>
-		);
+	if (error) return <LoadFailed onRetry={board.refresh} failure={board.failure} />;
 	if (shown?.tab === undefined) return <div className="dd-dashboard" aria-busy="true" />;
 	const tab = shown.tab;
 	if (building !== undefined && edit.draft !== undefined)

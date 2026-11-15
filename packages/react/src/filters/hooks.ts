@@ -55,11 +55,12 @@ export function useControlValues(
 	);
 	// The same array while nothing changed, so a caller can depend on it in an effect.
 	const ownValues = useMemo(() => {
-		if (typeof own !== "object") return undefined;
 		const needle = search.toLowerCase();
-		return needle === "" ? own : own.filter((v) => String(v).toLowerCase().includes(needle));
+		if (typeof own === "object" && needle !== "")
+			return own.filter((v) => String(v).toLowerCase().includes(needle));
+		return typeof own === "object" ? own : null;
 	}, [own, search]);
-	if (ownValues !== undefined) return { values: ownValues, loading: false };
+	if (ownValues !== null) return { values: ownValues, loading: false };
 	return { values: fetched.data?.values ?? NONE, loading: fetched.isLoading };
 }
 

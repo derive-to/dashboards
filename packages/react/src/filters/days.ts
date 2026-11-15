@@ -1,0 +1,65 @@
+// Dates for the bar: plain days, ranges in words, and what a calendar pick sends.
+import type { DateRange } from "@derive-to/dashboards-core";
+import type { RelativeRange } from "./logic";
+
+const dayText = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
+const dayYearText = new Intl.DateTimeFormat(undefined, {
+	month: "short",
+	day: "numeric",
+	year: "numeric",
+});
+const instantText = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+export const DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/u;
+
+/** A local date as a plain day, "2026-10-01". */
+export const isoDay = (d: Date) =>
+	`${String(d.getFullYear())}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+/** A plain day ("2026-10-01") as a local date at noon, so no zone can move it. */
+export const fromIsoDay = (s: string) => {
+	const [y, m, d] = s.slice(0, 10).split("-").map(Number);
+	return new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1, 12);
+};
+export const addDays = (d: Date, n: number) =>
+	new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, 12);
+export const sameDay = (a: Date, b: Date) => isoDay(a) === isoDay(b);
+/** Monday is 0, Sunday 6. */
+export const weekday = (d: Date) => (d.getDay() + 6) % 7;
+export const monthStart = (d: Date, by = 0) => new Date(d.getFullYear(), d.getMonth() + by, 1, 12);
+export const monthEnd = (d: Date) => new Date(d.getFullYear(), d.getMonth() + 1, 0, 12);
+
+/** A relative range in words: "This month" runs to now, "Last month" is the whole one before. */
+export function relativeLabel(r: RelativeRange): string {
+	const units = `${String(r.last)} ${r.unit}s`;
+	if (r.includeCurrent)
+		return r.last === 1 ? (r.unit === "day" ? "Today" : `This ${r.unit}`) : `Last ${units}`;
+	if (r.last === 1) return r.unit === "day" ? "Yesterday" : `Last ${r.unit}`;
+	return `Previous ${units}`;
+}
+
+/** An explicit range of plain days, the excluded end shown as the last day included. */
+export function explicitDays(r: Extract<DateRange, { from: string }>): { first: Date; last: Date } {
+	return { first: fromIsoDay(r.from), last: addDays(fromIsoDay(r.to), -1) };
+}
+/** The days of a pick that a calendar can show: plain days only, else none. */
+export function pickedDays(r: DateRange | undefined): { from: Date; to: Date } | undefined {
+	if (r === undefined || !("from" in r) || !DAY_ONLY.test(r.from) || !DAY_ONLY.test(r.to))
+		return undefined;
+	const { first, last } = explicitDays(r);
+	return { from: first, to: last };
+}
+export const daysLabel = (first: Date, last: Date) =>
+	`${dayText.format(first)} – ${dayYearText.format(last)}`;
+
+/** A range in words. Plain days read as days; times with an offset are instants, in the viewer's clock. */
+export function rangeLabel(r: DateRange): string {
+	if (!("from" in r)) return relativeLabel(r);
+	const days = pickedDays(r);
+	if (days !== undefined) return daysLabel(days.from, days.to);
+	return `${instantText.format(new Date(r.from))} – ${instantText.format(new Date(r.to))}`;
+}
+
+/** The days a calendar pick sends: plain days, the end excluded, read by the server in the dashboard's zone. */
+export const daysPick = (first: Date, last: Date): DateRange => ({
+	from: isoDay(first),
+	to: isoDay(addDays(last, 1)),
+});

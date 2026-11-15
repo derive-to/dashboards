@@ -79,7 +79,7 @@ function inDeclaredOrder(rt: Runtime, member: string, page: ValuesResponse): Val
 		const i = declared.findIndex((d) => d === v);
 		return i === -1 ? declared.length : i;
 	};
-	return { ...page, values: [...page.values].sort((x, y) => rank(x) - rank(y)) };
+	return { ...page, values: page.values.toSorted((x, y) => rank(x) - rank(y)) };
 }
 
 /** Running a dashboard's tiles, records and control values by reference. */
