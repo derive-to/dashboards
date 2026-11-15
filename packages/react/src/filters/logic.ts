@@ -104,11 +104,13 @@ export const pickOpWord = (pick: ValuePick, negative = isNegative(pick.op)) =>
 
 const NUMBER_TYPES = new Set(["number", "int", "decimal"]);
 const NUMBER_OPS = new Set<Op>(["between", "gte", "gt", "lt", "lte"]);
-/** A filter that takes a number range: a number field, or a control that only offers ranges. */
+/** A filter that takes a number range: a number field, or a control that offers only ranges (and equals). */
 export function isNumber(control: FilterControl, fields: Fields): boolean {
 	const type = fields[control.id]?.type;
 	if (type !== undefined) return NUMBER_TYPES.has(type);
-	return control.ops.length > 0 && control.ops.every((op) => NUMBER_OPS.has(op));
+	// Without a type from the model: ranges only make sense on numbers, with or without equals.
+	const ranges = control.ops.some((op) => NUMBER_OPS.has(op));
+	return ranges && control.ops.every((op) => NUMBER_OPS.has(op) || op === "equals");
 }
 
 /** What a change removed: the labels, and whether it cleared every filter; undefined if none. */

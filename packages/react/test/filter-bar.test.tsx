@@ -122,4 +122,36 @@ describe("the filter bar", () => {
 		fireEvent.keyDown(is, { key: "ArrowDown" });
 		expect(document.activeElement).toBe(screen.getByRole("menuitemradio", { name: "is not" }));
 	});
+
+	it("keeps an exact number exact where the control also takes ranges", async () => {
+		const hours = {
+			id: "hours",
+			label: "Hours",
+			kind: "filter",
+			member: "task.hours",
+			ops: ["equals", "gte", "between"],
+			multi: false,
+		} as const;
+		const seen: unknown[] = [];
+		render(
+			<DashboardsProvider client={fakeClient([])} locale="en-US">
+				<FilterBar
+					controls={[hours]}
+					picks={{ hours: { op: "equals", values: [4] } }}
+					onChange={(p) => seen.push(p)}
+				/>
+			</DashboardsProvider>,
+		);
+		fireEvent.click(screen.getByRole("button", { name: /^Change Hours/u }));
+		const box = await screen.findByRole("textbox", { name: "Value hours" });
+		fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+		expect(seen.at(-1)).toEqual({ hours: { op: "equals", values: [4] } });
+		fireEvent.click(screen.getByRole("button", { name: /^Change Hours/u }));
+		fireEvent.change(await screen.findByRole("textbox", { name: "Value hours" }), {
+			target: { value: "6" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+		expect(seen.at(-1)).toEqual({ hours: { op: "equals", values: [6] } });
+		expect(box).toBeTruthy();
+	});
 });

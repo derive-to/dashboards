@@ -91,17 +91,23 @@ function range(
 	return a > b ? { problem: "minOverMax" } : { pick: { op: "between", values: [a, b] } };
 }
 
-/** Which boxes a control's operators give: a minimum, a maximum, or one exact value. */
-export function numberSides(ops: readonly Op[]) {
+/**
+ * Which boxes a control's operators give: a minimum, a maximum, or one exact value. An exact
+ * value is the only box for an equals-only control, and the box for a pick that is already
+ * "= 4" (`current`), so editing it keeps it exact.
+ */
+export function numberSides(ops: readonly Op[], current?: Op) {
 	const min = ops.some((op) => op === "between" || op === "gte" || op === "gt");
 	const max = ops.some((op) => op === "between" || op === "lt" || op === "lte");
-	return { min, max, exact: !min && !max && ops.includes("equals") };
+	const exact = ops.includes("equals") && (current === "equals" || (!min && !max));
+	return exact ? { min: false, max: false, exact } : { min, max, exact };
 }
 
 /**
  * Typed bounds as a pick (none when blank), or why they are not one. Only finite numbers count;
  * the operator is always one the control lists: between for both, a one-sided comparison for
- * one (the one it had, if any), equals for an exact value.
+ * one (the one it had, if any), equals for an exact value. `prefer` is the pick's operator before
+ * the edit; a pick read into the boxes and applied unchanged comes back as itself.
  */
 export function numberDraft(
 	min: string,
@@ -112,7 +118,8 @@ export function numberDraft(
 	const a = typedNumber(min);
 	const b = typedNumber(max);
 	if (a === "bad" || b === "bad") return { problem: "notNumbers" };
-	if (a !== "blank" && numberSides(ops).exact) return { pick: { op: "equals", values: [a] } };
+	if (a !== "blank" && numberSides(ops, prefer).exact)
+		return { pick: { op: "equals", values: [a] } };
 	if (a !== "blank" && b !== "blank") return range(a, b, ops);
 	if (a !== "blank") return oneSide(a, "min", ops, prefer);
 	return b === "blank" ? {} : oneSide(b, "max", ops, prefer);

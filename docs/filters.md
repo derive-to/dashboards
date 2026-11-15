@@ -61,8 +61,9 @@ there too, so a range never shifts by a day. Future days can be picked, for sche
 
 **Numbers.** Quick picks from the field's `buckets` and a min and max, checked before they apply:
 finite numbers only, and only the boxes the control's `ops` give (a minimum for `gte`/`gt`, a
-maximum for `lt`/`lte`, both for `between`, one value for `equals` alone). An edited bound keeps
-the comparison it had where the control allows it ("> 2" changed to 3 stays strict).
+maximum for `lt`/`lte`, both for `between`, one value for `equals` alone, and for a pick that is
+already "= 4"). An edited bound keeps the comparison it had where the control allows it ("> 2"
+changed to 3 stays strict, "= 4" stays exact); a pick applied unchanged comes back as itself.
 
 **Undo.** Removing a filter, or clearing all, shows "Status filter removed · Undo" for a few
 seconds. "Your view · Reset" (or "From a link · Reset") appears once anything differs from how

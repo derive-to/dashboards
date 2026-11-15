@@ -90,6 +90,7 @@ function Bounds({
 	name,
 	unit,
 	ops,
+	current,
 	bounds,
 	setBounds,
 	apply,
@@ -98,13 +99,15 @@ function Bounds({
 	name: string;
 	unit: string;
 	ops: readonly Op[];
+	/** The pick's operator when it opened; an exact value stays one box. */
+	current: Op | undefined;
 	bounds: BoundsState;
 	setBounds: (b: BoundsState) => void;
 	apply: () => void;
 	problemId: string | undefined;
 }) {
 	const words = useWords();
-	const sides = numberSides(ops);
+	const sides = numberSides(ops, current);
 	const box = (side: "min" | "max") => (
 		<Bound
 			label={`${sides.exact ? words.value : words[side]} ${name}`}
@@ -190,6 +193,7 @@ export function NumberPicker({
 				name={control.label.toLowerCase()}
 				unit={unit}
 				ops={control.ops}
+				current={pick?.op}
 				bounds={bounds}
 				setBounds={setBounds}
 				apply={apply}

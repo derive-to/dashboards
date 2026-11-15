@@ -122,6 +122,30 @@ describe("filters and rows", () => {
 		expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
 	});
 
+	it("says a lookup failed beside the values it still shows, and in the Filter menu", async () => {
+		const client = { ...fakeClient([]), controlValues: () => Promise.reject(new Error("offline")) };
+		render(
+			<DashboardsProvider client={client} locale="en-US">
+				<Dashboard
+					id="default:acme"
+					view={{ picks: { priority: { op: "equals", values: ["high"] } } }}
+				/>
+			</DashboardsProvider>,
+		);
+		fireEvent.click(await screen.findByRole("button", { name: "Change Priority: is High" }));
+		expect(await screen.findByRole("option", { name: /High/u })).toBeTruthy();
+		expect(
+			await screen.findByText("Could not load the values.", {}, { timeout: 3000 }),
+		).toBeTruthy();
+		fireEvent.keyDown(document.body, { key: "Escape" });
+		fireEvent.click(screen.getByRole("button", { name: "Filter" }));
+		const menu = await screen.findByRole("dialog", { name: "Filter" });
+		expect(
+			await within(menu).findByText("Could not load the values.", {}, { timeout: 3000 }),
+		).toBeTruthy();
+		expect(within(menu).getByRole("button", { name: "Retry" })).toBeTruthy();
+	});
+
 	it("opens the rows behind a tile in the side panel, not a dialog, a page at a time", async () => {
 		render(
 			<DashboardsProvider client={fakeClient([])} locale="en-US">

@@ -646,7 +646,7 @@ function NumberPicker({
 	const [min, setMin] = useState(bounds.min);
 	const [max, setMax] = useState(bounds.max);
 	const draft = numberDraft(min, max, control.ops, pick?.op);
-	const sides = numberSides(control.ops);
+	const sides = numberSides(control.ops, pick?.op);
 	const problem = draft.problem === undefined ? undefined : PROBLEM_TEXT[draft.problem];
 	const errorId = useId();
 	const apply = () => {
@@ -913,12 +913,14 @@ function Collect({
 }: {
 	control: FilterControl;
 	query: string;
-	onValues: (id: string, values: readonly Primitive[]) => void;
+	onValues: (id: string, values: readonly Primitive[], retry: (() => void) | null) => void;
 }) {
-	const { values } = useControlValues(control, { search: lookupTerm(control, query) });
+	const { values, failed, retry } = useControlValues(control, {
+		search: lookupTerm(control, query),
+	});
 	useEffect(() => {
-		onValues(control.id, values);
-	}, [control.id, values, onValues]);
+		onValues(control.id, values, failed ? retry : null);
+	}, [control.id, values, failed, retry, onValues]);
 	return null;
 }
 
@@ -944,14 +946,27 @@ function AddFilter({
 	const { fields, options } = useBar();
 	const format = useFormat();
 	const [known, setKnown] = useState<Record<string, readonly Primitive[]>>({});
+	// Fields whose values could not be read, with how to ask again: said in the menu with Retry.
+	const [failed, setFailed] = useState<Record<string, () => void>>({});
 	const onValues = useMemo(
-		() => (id: string, values: readonly Primitive[]) => {
+		() => (id: string, values: readonly Primitive[], retry: (() => void) | null) => {
 			setKnown((k) =>
 				JSON.stringify(k[id]) === JSON.stringify(values) ? k : { ...k, [id]: values },
 			);
+			setFailed((f) => {
+				if ((f[id] === undefined) === (retry === null)) return f;
+				const { [id]: _, ...rest } = f;
+				return retry === null ? rest : { ...rest, [id]: retry };
+			});
 		},
 		[],
 	);
+	// Lookups are asked once typing settles, not on every key.
+	const [settled, setSettled] = useState(query);
+	useEffect(() => {
+		const t = setTimeout(() => setSettled(query), 150);
+		return () => clearTimeout(t);
+	}, [query]);
 	const textFilters = filters.filter((c) => !isNumber(c, fields));
 	const suggestions = suggest({ filters: textFilters, date, known, query, format });
 	const close = () => {
@@ -983,6 +998,23 @@ function AddFilter({
 					onValueChange={setQuery}
 					placeholder="Filter by… try “stat rev” or “last 90”"
 				/>
+				{Object.keys(failed).length === 0 ? null : (
+					<div
+						role="alert"
+						className="flex items-center justify-between border-border border-b px-3 py-2 text-[12px] text-destructive"
+					>
+						Some values could not be loaded.
+						<button
+							type="button"
+							className="underline"
+							onClick={() => {
+								for (const retry of Object.values(failed)) retry();
+							}}
+						>
+							Retry
+						</button>
+					</div>
+				)}
 				<CommandList>
 					<CommandEmpty>No field or value matches.</CommandEmpty>
 					{suggestions.length === 0 ? null : (
@@ -1148,7 +1180,7 @@ function AddFilter({
 			</PopoverTrigger>
 			<PopoverContent className="dd-fb w-72 p-0">
 				{textFilters.map((c) => (
-					<Collect key={c.id} control={c} query={query} onValues={onValues} />
+					<Collect key={c.id} control={c} query={settled} onValues={onValues} />
 				))}
 				{body}
 			</PopoverContent>

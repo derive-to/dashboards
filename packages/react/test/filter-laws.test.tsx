@@ -86,6 +86,22 @@ function numberWrongs(): string[] {
 	);
 }
 
+/** A number pick read into the boxes and applied, unchanged or with its value moved, keeps its
+ * meaning: the same operator, the same or moved value. Returns what does not. */
+function numberRoundTrips(): string[] {
+	return subsets(NUMBER_OPS).flatMap((ops) =>
+		ops.flatMap((op) => {
+			const pick: r.ValuePick = { op, values: op === "between" ? [2, 8] : [4] };
+			const { min, max } = r.numberBounds(pick);
+			const same = r.numberDraft(min, max, ops, op).pick;
+			const moved = r.numberDraft(min === "" ? "" : "5", max, ops, op).pick;
+			const ok =
+				JSON.stringify(same) === JSON.stringify(pick) && (moved === undefined || moved.op === op);
+			return ok ? [] : [`${op} in [${ops.join(",")}] → ${JSON.stringify(same)}`];
+		}),
+	);
+}
+
 describe("every pick the rules make is one the control allows", () => {
 	it("for value lists, across every set of operators, one value or many", () => {
 		const bad = CONTROLS.flatMap((c) => reachable(c).flatMap((p) => wrongs(c, p)));
@@ -99,6 +115,7 @@ describe("every pick the rules make is one the control allows", () => {
 
 	it("for typed numbers, and a comparison keeps its kind through an edit", () => {
 		expect(numberWrongs()).toEqual([]);
+		expect(numberRoundTrips()).toEqual([]);
 		expect(r.numberDraft("3", "", ["gt", "gte"], "gt").pick).toEqual({ op: "gt", values: [3] });
 		expect(r.numberDraft("3", "", ["gt", "gte"]).pick).toEqual({ op: "gte", values: [3] });
 		expect(r.numberDraft("2", "", ["between"]).problem).toBe("bothBounds");
