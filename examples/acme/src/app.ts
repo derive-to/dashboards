@@ -2,7 +2,7 @@ import type { PGlite } from "@electric-sql/pglite";
 import { deriveDashboards, postgresConnection, postgresStore } from "derive-dashboards";
 import type { ViewerFor } from "derive-dashboards/core";
 import { parse } from "hono/utils/cookie";
-import { OVERVIEW } from "./dashboards.ts";
+import { OVERVIEW, TRIAGE } from "./dashboards.ts";
 import { acmeModel } from "./model.ts";
 
 /** Pretend accounts. A real host builds the viewer from its own session. */
@@ -87,7 +87,7 @@ export function acmeDashboards(db: PGlite, now?: () => Date) {
 		connections: { main: acmeConnection(db) },
 		database: acmeStore(db),
 		queryLog: true,
-		dashboards: [OVERVIEW],
+		dashboards: [OVERVIEW, TRIAGE],
 		// Seals drill links and records cursors, so a link still opens after a restart and on
 		// another instance. A real app reads its own from the environment; this one is a sample's.
 		secret: process.env["ACME_SECRET"] ?? "acme-sample-secret-not-for-production",

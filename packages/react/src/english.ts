@@ -1,4 +1,5 @@
 import { ENGLISH_DRILL } from "./drill/words";
+import { relativeLabel } from "./filters/logic";
 import type { Messages } from "./messages";
 import { ENGLISH_REVIEW } from "./review-words";
 
@@ -28,11 +29,7 @@ export const ENGLISH: Messages = {
 	rowsBehind: (title) => `Rows behind ${title}`,
 	notFilteredBy: (controls) => `Not filtered by ${controls.join(", ")}`,
 	firstRows: (count) => `Showing the first ${count} rows`,
-	range: ({ last, unit, includeCurrent }) => {
-		if (last === 1 && includeCurrent) return `This ${unit}`;
-		const plural = last === 1 ? unit : `${unit}s`;
-		return `Last ${last} ${includeCurrent ? "" : "complete "}${plural}`;
-	},
+	range: relativeLabel,
 	untitledWidget: "Untitled widget",
 	save: "Save",
 	cancel: "Cancel",

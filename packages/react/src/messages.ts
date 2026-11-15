@@ -1,5 +1,6 @@
 import type { RelativeRange } from "@derive-to/dashboards-core";
 import type { DrillMessages } from "./drill/words";
+import type { FilterWords } from "./filters/words";
 import type { ReviewMessages } from "./review-words";
 
 /**
@@ -33,10 +34,12 @@ export type Messages = ReviewMessages &
 		/** How many rows the rows panel shows, and whether there are more. */
 		rowsShowing: (n: number, more: boolean) => string;
 		reset: string;
+		/** The filter bar's words; any subset, the rest stay English. */
+		filterBar?: Partial<FilterWords>;
 		rowsBehind: (title: string) => string;
 		notFilteredBy: (controls: readonly string[]) => string;
 		firstRows: (count: number) => string;
-		/** A date-range preset: "Last 7 days", "This month", "Last 3 complete months". */
+		/** A date-range preset: "Today", "Last 7 days", "This month", "Last month", "Previous 3 months". */
 		range: (range: RelativeRange) => string;
 		// The widget builder.
 		untitledWidget: string;

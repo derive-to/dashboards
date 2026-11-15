@@ -7,9 +7,7 @@
 			"!**/dist",
 			"!**/node_modules",
 			"!.claude",
-			"!examples/acme/web/components/ui",
-			"!packages/filter-bar/src/ui",
-			"!packages/filter-bar/src/filter-bar.tsx"
+			"!examples/acme/web/components/ui"
 		]
 	},
 	"formatter": { "enabled": true, "indentStyle": "tab", "lineWidth": 100 },

@@ -18,8 +18,11 @@ describe("<Dashboard>", () => {
 		expect(await screen.findByText("1,234")).toBeTruthy();
 		expect(screen.getByText("Total")).toBeTruthy();
 		expect(screen.getByRole("alert").textContent).toBe("Only admins can see revenue.");
-		fireEvent.click(screen.getByRole("button", { name: "done" }));
-		fireEvent.click(screen.getByRole("button", { name: "Last 7 days" }));
+		fireEvent.click(screen.getByRole("button", { name: "Filter by Status" }));
+		fireEvent.click(await screen.findByRole("option", { name: "Done" }));
+		fireEvent.keyDown(document, { key: "Escape" });
+		fireEvent.click(screen.getByRole("button", { name: "Change Created: Each widget's own" }));
+		fireEvent.click(await screen.findByRole("button", { name: "Last 7 days" }));
 		await screen.findByRole("button", { name: "Reset" });
 		await expect
 			.poll(() => calls.at(-1)?.picks)
@@ -87,7 +90,8 @@ describe("messages", () => {
 		);
 		expect(await screen.findByText("Gesamt")).toBeTruthy();
 		expect(screen.getAllByText("Zeilen").length).toBeGreaterThan(0);
-		fireEvent.click(screen.getByRole("button", { name: "Letzte 7 Tage" }));
+		fireEvent.click(screen.getByRole("button", { name: "Change Created: Each widget's own" }));
+		fireEvent.click(await screen.findByRole("button", { name: "Letzte 7 Tage" }));
 		expect(await screen.findByRole("button", { name: "Zurücksetzen" })).toBeTruthy();
 	});
 });
@@ -99,8 +103,9 @@ describe("filters and rows", () => {
 				<Dashboard id="default:acme" />
 			</DashboardsProvider>,
 		);
-		expect(await screen.findByRole("button", { name: "high" })).toBeTruthy();
-		expect(screen.getByRole("group", { name: "Priority" })).toBeTruthy();
+		fireEvent.click(await screen.findByRole("button", { name: "Filter by Priority" }));
+		expect(await screen.findByRole("option", { name: "High" })).toBeTruthy();
+		expect(screen.getByRole("listbox", { name: "Search priority…" })).toBeTruthy();
 	});
 
 	it("opens the rows behind a tile in the side panel, not a dialog, a page at a time", async () => {

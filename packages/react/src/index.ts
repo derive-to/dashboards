@@ -44,9 +44,14 @@ export { type DrillController, type DrillOptions, useDrill } from "./drill/useDr
 export { type DrillMessages, ENGLISH_DRILL } from "./drill/words";
 export { EditBar } from "./EditBar";
 export {
+	ENGLISH_FILTERS,
 	FilterBar,
+	type FilterBarOptions,
 	type FilterBarProps,
+	type FilterIcon,
+	type FilterWords,
 	fieldOf,
+	filterRules,
 	useControlValues,
 	useFilterFields,
 } from "./FilterBar";

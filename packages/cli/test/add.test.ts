@@ -24,13 +24,11 @@ describe("add filter-bar", () => {
 		expect(text).toContain("components={{ FilterBar: DashboardFilterBar }}");
 	});
 
-	it("installs the prebuilt bar's packages with the app's package manager otherwise", async () => {
+	it("says the built-in bar is already there where the app has no shadcn", async () => {
 		const { io, out } = await host({ "pnpm-lock.yaml": "", "package.json": APP });
 		expect(await run(["add", "filter-bar", "--dry-run"], io)).toBe(0);
-		const text = out.join("\n");
-		expect(text).toContain("pnpm add radix-ui@^1.4.3 cmdk@^1.1.1");
-		expect(text).toContain('import "derive-dashboards/filter-bar/filter-bar.css";');
-		expect(text).toContain("components={{ FilterBar }}");
+		expect(out.join("\n")).toContain("Every dashboard already has the filter bar");
+		expect(out.join("\n")).not.toContain("pnpm add");
 	});
 
 	it("needs no config file and refuses an item it does not know", async () => {

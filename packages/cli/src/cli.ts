@@ -38,9 +38,8 @@ const USAGE = `Usage: derive-dashboards <command> [options]
   generate --orm sql --diff --out <file>
       Write only what the config's database lacks: new tables, columns, keys, indexes.
   add filter-bar [--cwd <folder>] [--overwrite] [--dry-run]
-      Add the Linear-style filter bar: the shadcn item when the app has components.json,
-      else the prebuilt bar's packages. Prints the one line left to change. --overwrite
-      replaces a copied shadcn bar with this version's.
+      Copy the filter bar into a shadcn app as your own code (dashboards already draw the
+      built-in one). Prints the one line left to change. --overwrite replaces your copy.
 
   --config <file>   defaults to derive-dashboards.config.ts
   -h, --help        this text`;

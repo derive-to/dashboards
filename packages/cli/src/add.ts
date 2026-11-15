@@ -4,15 +4,6 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Io } from "./io";
 
-/** The packages the prebuilt bar imports, at ranges it is tested with; the shadcn path installs its own. */
-const BAR_PEERS = [
-	"radix-ui@^1.4.3",
-	"cmdk@^1.1.1",
-	"react-day-picker@^10.0.2",
-	"lucide-react@>=0.562.0",
-	"cn@^0.5.2",
-	"class-variance-authority@^0.7.1",
-];
 /** The shadcn CLI version the registry item is tested with. */
 const SHADCN = "shadcn@4.23.0";
 
@@ -56,33 +47,18 @@ function notAnApp(cwd: string): string | undefined {
 	return undefined;
 }
 
-/** The host's package manager, from its lockfile. */
-function packageManager(cwd: string): { name: string; add: string[] } {
-	if (existsSync(join(cwd, "pnpm-lock.yaml"))) return { name: "pnpm", add: ["add"] };
-	if (existsSync(join(cwd, "yarn.lock"))) return { name: "yarn", add: ["add"] };
-	if (existsSync(join(cwd, "bun.lock")) || existsSync(join(cwd, "bun.lockb")))
-		return { name: "bun", add: ["add"] };
-	return { name: "npm", add: ["install"] };
-}
-
 /** The registry item inside this package: dist/cli/add.mjs → dist/registry/filter-bar.json. */
 const registryItem = () => fileURLToPath(new URL("../registry/filter-bar.json", import.meta.url));
-
-const PREBUILT = `import "derive-dashboards/react/theme.css";
-import "derive-dashboards/filter-bar/filter-bar.css";
-import { FilterBar } from "derive-dashboards/filter-bar";
-
-<DashboardsProvider client={client} components={{ FilterBar }}>`;
 
 const SHADCN_LINE = `import { DashboardFilterBar } from "@/components/filter-bar";
 
 <DashboardsProvider client={client} components={{ FilterBar: DashboardFilterBar }}>`;
 
 /**
- * \`derive-dashboards add filter-bar\`: the Linear-style filter bar in whatever app this runs in.
- * With shadcn (a components.json), it adds the shadcn item so the bar is your code, styled by
- * your tokens. Without, it installs the prebuilt bar's packages. Either way it prints the one
- * provider change left to make. \`--dry-run\` prints the commands instead of running them.
+ * `derive-dashboards add filter-bar`: the Linear-style filter bar as your own code. Every
+ * dashboard already draws it (the built-in bar); in a shadcn app this copies the shadcn version
+ * into your components, styled by your tokens. Without shadcn there is nothing to add.
+ * `--dry-run` prints the command instead of running it; `--overwrite` replaces a copy you have.
  */
 export function add(io: Io, item: string | undefined, dryRun: boolean, overwrite = false): number {
 	if (item !== "filter-bar") {
@@ -94,30 +70,28 @@ export function add(io: Io, item: string | undefined, dryRun: boolean, overwrite
 		io.err(problem);
 		return 2;
 	}
-	const shadcn = existsSync(join(io.cwd, "components.json"));
-	const pm = packageManager(io.cwd);
-	const [command, args] = shadcn
-		? ["npx", [SHADCN, "add", registryItem(), ...(overwrite ? ["--overwrite", "--yes"] : [])]]
-		: [pm.name, [...pm.add, ...BAR_PEERS]];
-	io.out(
-		shadcn
-			? "Found components.json: adding the shadcn filter bar to your components."
-			: `No shadcn here: installing the prebuilt filter bar's packages into ${join(io.cwd, "package.json")} with ${pm.name}.`,
-	);
-	if (dryRun) io.out(`${command} ${args.join(" ")}`);
+	if (!existsSync(join(io.cwd, "components.json"))) {
+		io.out(
+			"Every dashboard already has the filter bar: the built-in one, styled by derive-dashboards/react/theme.css and your own CSS (see docs/filters.md).\nTo own its code instead, set up shadcn/ui (npx shadcn@latest init) and run this again.",
+		);
+		return 0;
+	}
+	const args = [SHADCN, "add", registryItem(), ...(overwrite ? ["--overwrite", "--yes"] : [])];
+	io.out("Found components.json: adding the shadcn filter bar to your components.");
+	if (dryRun) io.out(`npx ${args.join(" ")}`);
 	else {
-		const result = spawnSync(command, args, { cwd: io.cwd, stdio: "inherit", shell: false });
+		const result = spawnSync("npx", args, { cwd: io.cwd, stdio: "inherit", shell: false });
 		if (result.status !== 0) {
-			io.err(`${command} failed${result.error ? `: ${result.error.message}` : ""}.`);
+			io.err(`npx shadcn failed${result.error ? `: ${result.error.message}` : ""}.`);
 			return 1;
 		}
 	}
-	if (shadcn && !overwrite && existsSync(join(io.cwd, "components/filter-bar.tsx")))
+	if (!overwrite && existsSync(join(io.cwd, "components/filter-bar.tsx")))
 		io.out(
 			"components/filter-bar.tsx was already there and shadcn keeps it unless you say yes. To update it to this version, commit, run again with --overwrite, and use git diff to put back your own changes.",
 		);
 	io.out(
-		`\nLast step, where you render dashboards (a client component in Next.js):\n\n${shadcn ? SHADCN_LINE : PREBUILT}\n\nMore: https://github.com/derive-to/dashboards/blob/main/docs/filters.md`,
+		`\nLast step, where you render dashboards (a client component in Next.js):\n\n${SHADCN_LINE}\n\nMore: https://github.com/derive-to/dashboards/blob/main/docs/filters.md`,
 	);
 	return 0;
 }

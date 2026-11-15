@@ -1,165 +1,74 @@
 # Filters
 
-Every dashboard gets a filter bar from its controls. For a Linear-style bar (one chip per
-filter, F to add one, typed suggestions, date presets and ranges, number ranges, None, Undo),
-run one command in your app:
+Every dashboard gets a filter bar from its controls, with nothing to install or wire. Declare
+controls on the dashboard; the bar reads the rest from your model.
 
-```bash
-npx derive-dashboards add filter-bar
+```ts
+controls: [
+	{ id: "range", label: "Created", kind: "date_range", presets: [{ last: 30, unit: "day", includeCurrent: true }] },
+	{ id: "status", label: "Status", kind: "filter", member: "task.status", ops: ["equals", "in", "notEquals", "notIn"], values: "lookup", multi: true },
+	{ id: "assignee", label: "Assignee", kind: "filter", member: "task.assignee.name", ops: ["equals", "in", "notEquals", "notIn", "set", "notSet"], values: "lookup", multi: true },
+	{ id: "hours", label: "Hours", kind: "filter", member: "task.hoursLogged", ops: ["between", "gte", "lt"] },
+],
 ```
-
-Run it in your app's folder (where its `package.json` is, or pass `--cwd <folder>`). It checks
-the app has React 19 and `derive-dashboards`, picks the right kind of bar, and prints what is
-left: once your dashboard renders, that is one provider prop (and, for the prebuilt bar, one CSS
-import).
-
-| Your app | What `add` does | The line to add |
-| --- | --- | --- |
-| Has shadcn/ui (a `components.json`) | adds the shadcn item: `components/filter-bar.tsx`, your code, your tokens | `components={{ FilterBar: DashboardFilterBar }}` |
-| Anything else: plain CSS, CSS modules, MUI, Chakra, styled-components, Tailwind without shadcn | installs the prebuilt bar's packages with your package manager | `components={{ FilterBar }}` plus one CSS import |
-
-Both are the same bar. It is a client component (`"use client"`) and needs React 19; it has been
-built and run in Next.js 15 (App Router, with shadcn), plain Vite with hostile global CSS, and
-Vite with Material UI.
-
-## The prebuilt bar (any React app)
 
 ```tsx
 import "derive-dashboards/react/theme.css";
-import "derive-dashboards/filter-bar/filter-bar.css";
-import { FilterBar } from "derive-dashboards/filter-bar";
-import { createDashboardsClient, Dashboard, DashboardsProvider } from "derive-dashboards/react";
-
-const client = createDashboardsClient(); // talks to your handler at /api/dashboards
-
-export function Dashboards() {
-	return (
-		<DashboardsProvider client={client} components={{ FilterBar }}>
-			<Dashboard id="default:overview" />
-		</DashboardsProvider>
-	);
-}
-```
-
-Its stylesheet is scoped: every rule applies only inside the bar and its popovers (the `dd-fb`
-class), with no global resets and no cascade layers, so it does not restyle your app. Its rules
-carry a class's weight, so your app's element rules (`button { ... }`, `input { ... }`,
-`* { box-sizing: ... }`) and single-class rules do not reach into it either. Rules of yours with
-more weight, an id, or `!important` still can. Colors come from the theme's `--dd-*` variables: set
-`--dd-accent`, `--dd-ink`, `--dd-line`, `--dd-radius` and the rest to match your brand.
-
-### Next.js App Router
-
-The provider and the bar run in the browser, so render them from a client component and keep
-the page itself a server component:
-
-```tsx
-// app/dashboards/dashboards.tsx
-"use client";
-import "derive-dashboards/react/theme.css";
-import "derive-dashboards/filter-bar/filter-bar.css";
-import { FilterBar } from "derive-dashboards/filter-bar";
 import { createDashboardsClient, Dashboard, DashboardsProvider } from "derive-dashboards/react";
 
 const client = createDashboardsClient();
 
-export function Dashboards({ id }: { id: string }) {
-	return (
-		<DashboardsProvider client={client} components={{ FilterBar }}>
-			<Dashboard id={id} />
-		</DashboardsProvider>
-	);
-}
-```
-
-```tsx
-// app/dashboards/page.tsx
-import { Dashboards } from "./dashboards";
-
-export default function Page() {
-	return <Dashboards id="default:overview" />;
-}
-```
-
-### Light, dark and your app's theme
-
-Dashboards are light unless you say otherwise, so they read on any light page. Set
-`data-theme` on `<html>`: `"dark"` forces dark, `"system"` follows the viewer's OS. To follow
-your app's own theme (next-themes, MUI, a toggle), set it where that theme changes:
-
-```tsx
-useEffect(() => {
-	document.documentElement.dataset.theme = mode; // "light" | "dark"
-}, [mode]);
-```
-
-It is on `<html>` because the bar's popovers render at the end of `<body>`, outside your tree.
-Brand colors are the theme's `--dd-*` variables (`--dd-accent`, `--dd-ink`, `--dd-line`,
-`--dd-radius`, ...).
-
-### If something is off
-
-- **"This dashboard could not be loaded"** shows the handler's reason under it. "Requests from
-  http://localhost:3000 are not trusted" means the page's origin differs from the handler's: add
-  it to `trustedOrigins` in `deriveDashboards({ ... })`, or proxy `/api/dashboards` from the same
-  origin.
-- **The bar looks unstyled**: import `derive-dashboards/filter-bar/filter-bar.css` once, after
-  `derive-dashboards/react/theme.css`.
-- **Bundle size** (measured in a fresh Vite app, gzipped, React included): a dashboard with the
-  built-in bar is about 121 kB of JavaScript and 6 kB of CSS; the prebuilt bar adds about 72 kB of
-  JavaScript (mostly Radix, cmdk and the calendar) and 7 kB of CSS. The shadcn bar costs about the
-  same, shared with any shadcn parts your app already has. Load your dashboards route lazily
-  (`React.lazy`, `next/dynamic`) so other pages never pay for it.
-
-### Upgrading
-
-The prebuilt bar updates with the package. The shadcn bar is your code, so `add` never replaces
-it on its own (it says so if one is there). To update it after upgrading `derive-dashboards`:
-
-```bash
-git commit -am "before filter bar update"
-npx derive-dashboards add filter-bar --overwrite
-git diff components/filter-bar.tsx   # put back your own changes
-```
-
-## The shadcn bar
-
-In an app that already has shadcn/ui (Tailwind v4) and a dashboard running (see the
-[quick start](quick-start.md)), `add` does step 1 for you; by hand it is two changes.
-
-**1. Install the item.** It ships inside the package, so it needs no hosted URL and always
-matches your installed version:
-
-```bash
-npx shadcn@latest add ./node_modules/derive-dashboards/dist/registry/filter-bar.json
-```
-
-That copies `components/filter-bar.tsx` into your app, with the shadcn parts it uses (Button,
-Popover, Command, Calendar). It is your code now: change it as you like.
-
-**2. Give it to the provider.**
-
-```tsx
-import "derive-dashboards/react/theme.css";
-import { createDashboardsClient, Dashboard, DashboardsProvider } from "derive-dashboards/react";
-import { DashboardFilterBar } from "@/components/filter-bar";
-
-const client = createDashboardsClient(); // talks to your handler at /api/dashboards
-
 export function Dashboards() {
 	return (
-		<DashboardsProvider client={client} components={{ FilterBar: DashboardFilterBar }}>
+		<DashboardsProvider client={client}>
 			<Dashboard id="default:overview" />
 		</DashboardsProvider>
 	);
 }
 ```
 
-**No shadcn?** Use the prebuilt bar above. Or, to own the bar's code, follow shadcn's
-[Vite](https://ui.shadcn.com/docs/installation/vite) or
-[Next.js](https://ui.shadcn.com/docs/installation/next) setup first, then run `add` again.
+That dashboard has the full bar. It uses no UI kit and no extra packages, only React and
+React DOM.
 
-That is all. The bar reads what it needs from your model through `/meta`:
+## How it behaves
+
+**One chip per filter.** A set filter reads as a sentence, `Status · is any of · Review +1 · ×`:
+the field opens its picker, the operator flips between "is" and "is not", the values open the
+picker, × removes it. An unset filter is a quiet dashed chip, "Status"; click it to pick.
+
+**Lots of filters.** The first four unset filters stay on the bar (`pinned`); the rest wait in
+the **Filter** menu, which shows how many it holds (`+3`). A filter set from the menu joins the
+bar and stays there, so chips never jump while someone works. When the bar is full it wraps, and
+the last chip and Filter stay together.
+
+**The Filter menu.** Press **F** anywhere (or click Filter). Type to find a field, or a field and
+a value at once: `stat rev` suggests Status is Review, `assignee not ada` suggests Assignee is
+not Ada, `last 90` suggests the date preset. Enter picks; **Shift+F** removes the last filter.
+
+**Values.** A searchable list with checkboxes for a multi-value filter. Long lists are searched
+on the server as you type. A control whose `ops` include `set` and `notSet` offers **None**: rows
+where the field is empty ("is not None": rows where it has a value). None stands alone; picking a
+value replaces it.
+
+**Dates.** Presets beside a two-month calendar. "Each widget's own" leaves every widget its own
+range. Calendar picks travel as plain days (`2026-10-01`) and the server reads them in the
+dashboard's time zone, which the picker names ("Days in America/New York"), so a range never
+shifts by a day.
+
+**Numbers.** Quick picks from the field's `buckets` and a min and max, checked before they apply.
+
+**Undo.** Removing a filter, or clearing all, shows "Status filter removed · Undo" for a few
+seconds. "Your view · Reset" (or "From a link · Reset") appears once anything differs from how
+the dashboard opened.
+
+**On a phone** (640px wide or less) the bar is one row: the filters in use, and **Filters · 3**,
+which opens a sheet of every filter. A filter's picker opens inside the sheet, never on top of it.
+
+**Keyboard and screen readers.** Every part is a real button or a labelled field. Lists follow
+ARIA's combobox pattern (arrows, Home, End, Enter, Backspace on an empty search goes back).
+Escape closes a panel and focus returns to the chip.
+
+## What it reads from the model
 
 | The model says | The bar shows |
 | --- | --- |
@@ -169,27 +78,82 @@ That is all. The bar reads what it needs from your model through `/meta`:
 | `format: { unit: "h" }` | the unit on the chip and in the picker |
 | a `date_range` control's `presets` | the presets, plus a calendar for any range |
 
-Calendar picks travel as plain days (`2026-10-01`) and the server reads them in the dashboard's
-time zone, so a range never shifts by a day. Ranges from a link with times and offsets read as
-instants.
+The server checks every pick against its control and the viewer's policy, so the bar can never
+widen what a viewer reads.
+
+## Make it look like your app
+
+The bar is plain HTML with `dd-fb-*` classes. Every rule of `theme.css` sits in one cascade
+layer, `derive-dashboards`, so **any CSS of yours that is not in a layer wins**, whatever its
+weight. There is no `!important` and no global reset.
+
+Change the variables to match your brand:
+
+```css
+:root {
+	--dd-accent: #7c3aed; /* focus rings, today, links */
+	--dd-ink: #0f172a; /* text, the chosen day, the primary button */
+	--dd-muted: #64748b;
+	--dd-line: #e2e8f0;
+	--dd-surface: #ffffff; /* chips and panels */
+	--dd-radius: 12px;
+	--dd-font: "Inter", system-ui, sans-serif;
+}
+.dd-fb {
+	--dd-fb-height: 32px; /* chip height */
+	--dd-fb-radius: 999px; /* pill chips */
+	--dd-fb-font: 14px;
+	--dd-fb-gap: 8px;
+	--dd-fb-pop-width: 320px;
+	--dd-fb-hover: #f1f5f9;
+	--dd-fb-shadow: 0 12px 32px -12px rgb(15 23 42 / 0.25);
+}
+```
+
+Or restyle any part with a class:
+
+| Class | Part |
+| --- | --- |
+| `.dd-fb-bar` | the row of chips |
+| `.dd-fb-chip`, `.dd-fb-seg` | a set filter, and each of its segments (`.dd-fb-field`, `.dd-fb-op`, `.dd-fb-value`, `.dd-fb-remove`) |
+| `.dd-fb-unset` | an unset filter |
+| `.dd-fb-add` | the Filter button |
+| `.dd-fb-pop` | every panel (`[data-side="top"]` when it opened upward) |
+| `.dd-fb-option` | a row in a list (`[data-active]` while the keyboard is on it) |
+| `.dd-fb-dot` | a value's tone dot (`[data-tone="positive" \| "warning" \| "negative"]`) |
+| `.dd-fb-preset`, `.dd-fb-day`, `.dd-fb-primary` | presets, calendar days, Apply |
+| `.dd-fb-pill`, `.dd-fb-sheet` | the phone row's pills and the sheet |
+| `.dd-fb-toast` | the Undo line |
+
+**Light and dark.** Dashboards are light unless you say otherwise. Set `data-theme` on `<html>`:
+`"dark"` forces dark, `"system"` follows the viewer's OS. To follow your app's own theme, set it
+where that theme changes (it is on `<html>` because panels render at the end of `<body>`):
+
+```tsx
+useEffect(() => {
+	document.documentElement.dataset.theme = mode; // "light" | "dark"
+}, [mode]);
+```
+
+**CSS that is itself in layers** (Tailwind v4, some resets) loses to a layer declared after it.
+Import `theme.css` before your framework's CSS, or name the order once:
+`@layer derive-dashboards, base, components, utilities;`.
 
 ## Options
 
-Both bars take the same options. With the prebuilt one, import `DashboardFilterBar` from
-`derive-dashboards/filter-bar` instead.
+`FilterBar` takes options beside its props. Wrap it once and give it to the provider:
 
 ```tsx
-import type { FilterBarProps } from "derive-dashboards/react";
+import { FilterBar, type FilterBarProps } from "derive-dashboards/react";
 import { Clock3, UserRound } from "lucide-react";
-import { DashboardFilterBar } from "@/components/filter-bar";
 
-export function MyFilterBar(props: FilterBarProps) {
+function MyFilterBar(props: FilterBarProps) {
 	return (
-		<DashboardFilterBar
+		<FilterBar
 			{...props}
+			pinned={3}
 			icons={{ assignee: UserRound, hours: Clock3 }}
 			renderMark={(control, value) =>
-				// Avatar is your own component; return undefined to keep the default tone dot.
 				control.id === "assignee" && value !== null ? <Avatar name={String(value)} /> : undefined
 			}
 			formatValue={(control, value) =>
@@ -198,33 +162,79 @@ export function MyFilterBar(props: FilterBarProps) {
 		/>
 	);
 }
+
+<DashboardsProvider client={client} components={{ FilterBar: MyFilterBar }}>
 ```
 
-- `icons`: an icon per control id. By default one per field type.
-- `renderMark`: what sits before a value. Return `undefined` to keep the tone dot.
-- `formatValue`: a value as words; return `undefined` to keep the default (yes or no for
-  booleans, "None" for empty, a capital first letter otherwise).
+- `pinned`: how many unset filters show as chips before the rest wait in the menu. Default 4.
+  `0` keeps every unset filter in the menu; `Infinity` shows them all.
+- `icons`: an icon per control id: any component taking `className`, such as one from
+  lucide-react. None by default.
+- `renderMark`: what sits before a value, such as an avatar. Return `undefined` to keep the
+  tone dot.
+- `formatValue`: a value as words. Return `undefined` to keep the default ("None" for empty,
+  Yes or No for booleans, a capital first letter otherwise).
 
-A control whose `ops` include `set` and `notSet` offers **None** ("Unassigned" above): it
-filters rows where the field is empty, and "is not None" rows where it has a value. None stands
-alone; picking a value replaces it. Calendar days are read in the dashboard's time zone (the
-host's default when the dashboard sets none), and the picker names it: "Days in America/New York".
+## Words
+
+Every word is in `messages`. Date presets use `messages.range`, Reset uses `messages.reset`, and
+the bar's own words are `messages.filterBar` (any of `ENGLISH_FILTERS`):
+
+```tsx
+<DashboardsProvider
+	client={client}
+	messages={{
+		reset: "Zurücksetzen",
+		range: (r) => (r.last === 1 ? `Dieser ${r.unit}` : `Letzte ${r.last} Tage`),
+		filterBar: {
+			filter: "Filter",
+			filters: (n) => (n === 0 ? "Filter" : `Filter · ${n}`),
+			widgetDates: "Zeitraum des Widgets",
+			isWord: "ist",
+			isNotWord: "ist nicht",
+		},
+	}}
+>
+```
+
+The menu's typed suggestions match the words you give, so `letzte 7` finds "Letzte 7 Tage".
+
+## Own the code (shadcn/ui)
+
+To change the bar's markup, not only its look, copy a version built from shadcn's parts
+(Button, Popover, Command, Calendar) into your app:
+
+```bash
+npx derive-dashboards add filter-bar
+```
+
+It needs a shadcn/ui app (a `components.json`); elsewhere it says the built-in bar is already
+there. It writes `components/filter-bar.tsx`, which is your code from then on, and prints the
+one line to add: `components={{ FilterBar: DashboardFilterBar }}`. It takes the same options.
+After upgrading `derive-dashboards`, `add filter-bar --overwrite` replaces it (commit first, then
+put your changes back from the diff).
 
 ## Your own bar
 
 `components.FilterBar` takes any component with `FilterBarProps` (`controls`, `picks`,
-`onChange`). Two hooks give it what the shadcn bar uses:
+`onChange`, `timezone`). What the built-in bar uses is exported:
 
 - `useControlValues(control, { search, limit })`: a control's values, searched on the server.
 - `useFilterFields(controls)`: each control's field from the model: type, tones, buckets, unit.
+- `filterRules`: the bar's rules apart from its look: `toggled`, `flipped`, `nonePick`,
+  `numberDraft`, `daysPick`, `suggest`, `matchingFields`, `changeText` and the rest. Build your
+  own look on them and it behaves the same.
+- `Popover`: the bar's panel (portal, flips up, closes on Escape and outside presses, returns
+  focus).
 
-The server checks every pick against its control, so a bar can never widen what a viewer reads.
+## If something is off
 
-## In this repo
-
-The bar's one source is `registry/filter-bar/filter-bar.tsx`. `pnpm build` writes it into the
-package as the shadcn item (`dist/registry/filter-bar.json`) and compiles it, with its own copies
-of the shadcn parts and a scoped stylesheet, as `derive-dashboards/filter-bar`
-(`packages/filter-bar`; `node scripts/sync-filter-bar.mjs --check` fails if the copy drifts).
-`pnpm registry:build` writes a hostable copy of the item to `registry/dist/`. The Acme sample installs it with the shadcn CLI
-(`examples/acme/web/components/filter-bar.tsx`), and a test keeps the two the same.
+- **"This dashboard could not be loaded"** shows the handler's reason under it. "Requests from
+  http://localhost:3000 are not trusted" means the page's origin differs from the handler's: add
+  it to `trustedOrigins` in `deriveDashboards({ ... })`, or proxy `/api/dashboards` from the same
+  origin.
+- **The bar looks unstyled**: import `derive-dashboards/react/theme.css` once.
+- **Your global CSS changes the bar** (`button { ... }`): that is the layer working as meant.
+  Scope the rule (`.my-app button`), or put it in a layer of its own.
+- **Next.js App Router**: render the provider from a client component (`"use client"`) and keep
+  the page a server component.

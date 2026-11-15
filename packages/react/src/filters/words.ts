@@ -1,0 +1,87 @@
+/** Every word the filter bar shows. Pass any of them as `messages.filterBar` to the provider. */
+export type FilterWords = {
+	/** The button that opens the menu of every filter. */
+	filter: string;
+	/** The phone button that opens the sheet of every filter, with how many are set. */
+	filters: (set: number) => string;
+	/** The menu's search box. */
+	menuPlaceholder: string;
+	menuNoMatch: string;
+	suggestions: string;
+	fields: string;
+	/** How many more filters the menu holds than the bar shows. */
+	more: (count: number) => string;
+	search: (label: string) => string;
+	searching: string;
+	noMatch: (label: string, query: string) => string;
+	anyValue: string;
+	selected: (count: number) => string;
+	clear: string;
+	isWord: string;
+	isNotWord: string;
+	isAnyOf: string;
+	isNoneOf: string;
+	operator: (label: string, now: string) => string;
+	changeValues: (label: string, values: string) => string;
+	remove: (label: string) => string;
+	filterBy: (label: string) => string;
+	/** No date picked: each widget keeps the range it was built with. */
+	widgetDates: string;
+	customRange: string;
+	pickDays: string;
+	daysIn: (zone: string) => string;
+	dashboardZone: string;
+	apply: string;
+	min: string;
+	max: string;
+	to: string;
+	notNumbers: string;
+	minOverMax: string;
+	yourView: string;
+	fromLink: string;
+	undo: string;
+	done: string;
+	set: string;
+	keys: { pick: string; removeLast: string; close: string };
+};
+
+export const ENGLISH_FILTERS: FilterWords = {
+	filter: "Filter",
+	filters: (set) => (set === 0 ? "Filters" : `Filters · ${String(set)}`),
+	menuPlaceholder: "Filter by…",
+	menuNoMatch: "No field or value matches.",
+	suggestions: "Suggestions",
+	fields: "Fields",
+	more: (count) => `+${String(count)}`,
+	search: (label) => `Search ${label.toLowerCase()}…`,
+	searching: "Searching…",
+	noMatch: (label, query) => `No ${label.toLowerCase()} matches “${query}”`,
+	anyValue: "Any value",
+	selected: (count) => `${String(count)} selected`,
+	clear: "Clear",
+	isWord: "is",
+	isNotWord: "is not",
+	isAnyOf: "is any of",
+	isNoneOf: "is none of",
+	operator: (label, now) => `${label} operator: ${now}. Change`,
+	changeValues: (label, values) => `Change ${label}: ${values}`,
+	remove: (label) => `Remove ${label} filter`,
+	filterBy: (label) => `Filter by ${label}`,
+	widgetDates: "Each widget's own",
+	customRange: "Custom range",
+	pickDays: "Pick a first and a last day",
+	daysIn: (zone) => `Days in ${zone}`,
+	dashboardZone: "the dashboard's time zone",
+	apply: "Apply",
+	min: "Min",
+	max: "Max",
+	to: "to",
+	notNumbers: "Enter numbers only.",
+	minOverMax: "The minimum must be no more than the maximum.",
+	yourView: "Your view",
+	fromLink: "From a link",
+	undo: "Undo",
+	done: "Done",
+	set: "set",
+	keys: { pick: "pick", removeLast: "remove last", close: "close" },
+};

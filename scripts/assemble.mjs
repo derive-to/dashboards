@@ -10,9 +10,9 @@ import { join } from "node:path";
 
 const root = new URL("..", import.meta.url).pathname;
 const target = join(root, "packages/derive-dashboards/dist");
-const PARTS = ["core", "react", "recharts", "filter-bar", "cli"];
+const PARTS = ["core", "react", "recharts", "cli"];
 const INTERNAL =
-	/(["'])@derive-to\/dashboards-(core|react|recharts|filter-bar|cli)((?:\/[a-z]+)?)\1/gu;
+	/(["'])@derive-to\/dashboards-(core|react|recharts|cli)((?:\/[a-z]+)?)\1/gu;
 
 /**
  * A package manifest's exports, by subpath.
