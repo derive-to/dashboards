@@ -70,10 +70,13 @@ function percentText(
 	const { signed } = how;
 	// A fraction (0.55) is already what Intl's percent multiplies; points (55) move two places.
 	const shift = how.fraction ? "" : "E-2";
+	// Whole percents read cleanly (67%); below 10% one decimal keeps small rates apart (4.5%).
+	const share = (typeof cell === "number" ? cell : Number(cell.v)) / (how.fraction ? 1 : 100);
+	const places = Math.abs(share) >= 0.1 || share === 0 ? 0 : 1;
 	const style = {
 		style: "percent" as const,
-		minimumFractionDigits: 2,
-		maximumFractionDigits: 2,
+		minimumFractionDigits: places,
+		maximumFractionDigits: places,
 		signDisplay: signed ? ("exceptZero" as const) : ("auto" as const),
 	};
 	if (typeof cell === "number")

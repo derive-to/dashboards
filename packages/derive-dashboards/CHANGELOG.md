@@ -10,6 +10,10 @@
 - Charts: the tooltip and the hover band follow the theme (no white box or gray slab in dark mode).
 - Editing: with no changes, Discard reads "Done" and leaves without asking "Discard all 0 changes?".
 - A number tile leaves out "Before: –" when the period before has no value.
+- Percents read as whole numbers from 10% (67%, not 66.67%) and with one decimal below it (4.5%).
+- Count axes tick in whole numbers; a percent axis over all-zero values reaches 100%, not 400%.
+- The chosen filter chip is filled, so an active filter reads at a glance.
+- Edit says Edit, not "Resume editing", when the open draft has no changes.
 - Docs: React → With Tailwind: the layer order and the `--dd-*` token mapping for a Tailwind or shadcn/ui host.
 
 ### Fixes

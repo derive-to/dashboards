@@ -151,7 +151,7 @@ describe("<WidgetBuilder>", () => {
 		fireEvent.mouseDown(await screen.findByText("Status"));
 		fireEvent.click(screen.getByRole("button", { name: "Share of total" }));
 		await expect.poll(() => runs.at(-1)?.calc?.length).toBe(1);
-		expect(await screen.findAllByText("50.00%")).not.toHaveLength(0);
+		expect(await screen.findAllByText("50%")).not.toHaveLength(0);
 
 		const kinds = screen.getByRole("group", { name: "Chart" });
 		expect([...kinds.querySelectorAll("button")].map((k) => k.textContent)).toEqual([

@@ -36,6 +36,22 @@ const color = (props: TileRendererProps, s: Series, i: number) => {
 	return s.key === OTHER_KEY ? "var(--dd-other)" : `var(--dd-series-${(i % 6) + 1})`;
 };
 
+/**
+ * Counts tick in whole numbers (no 2.5 tasks). A percent axis with nothing above zero still
+ * reaches 100%, not 400% of nothing.
+ */
+function yAxis(series: readonly Series[], locale?: string) {
+	const column = series[0]?.column;
+	const whole = column?.type === "int";
+	const percent = column?.format === "percent";
+	const full = column?.fraction === true ? 1 : 100;
+	return {
+		allowDecimals: !whole,
+		tickFormatter: axisFormat(series, locale),
+		...(percent ? { domain: [0, (max: number) => (max > 0 ? max : full)] as const } : {}),
+	};
+}
+
 function axisFormat(series: readonly Series[], locale?: string) {
 	const column = series[0]?.column;
 	return (value: number) => formatTick(value, column, locale);
@@ -143,7 +159,7 @@ export function LineTile(props: TileRendererProps) {
 						axisLine={false}
 						stroke="var(--dd-muted)"
 						width={56}
-						tickFormatter={axisFormat(series, locale)}
+						{...yAxis(series, locale)}
 					/>
 					<Tooltip
 						{...TOOLTIP}
@@ -193,7 +209,7 @@ export function BarTile(props: TileRendererProps) {
 						axisLine={false}
 						stroke="var(--dd-muted)"
 						width={56}
-						tickFormatter={axisFormat(series, locale)}
+						{...yAxis(series, locale)}
 					/>
 					<Tooltip
 						{...TOOLTIP}

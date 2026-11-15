@@ -7,12 +7,12 @@ const EN = { locale: "en-US" };
 describe("formatCell", () => {
 	it("reads a percent calc in percent points, exact digits without a float", () => {
 		const percent = { type: "decimal" as const, format: "percent" as const };
-		expect(formatCell({ t: "decimal", v: "42.857143" }, percent, EN)).toBe("42.86%");
-		expect(formatCell({ t: "decimal", v: "100.000000" }, percent, EN)).toBe("100.00%");
-		expect(formatCell(12.5, { type: "float", format: "percent" }, EN)).toBe("12.50%");
+		expect(formatCell({ t: "decimal", v: "42.857143" }, percent, EN)).toBe("43%");
+		expect(formatCell({ t: "decimal", v: "100.000000" }, percent, EN)).toBe("100%");
+		expect(formatCell(12.5, { type: "float", format: "percent" }, EN)).toBe("13%");
 		const change = { ...percent, signed: true as const };
-		expect(formatCell({ t: "decimal", v: "3.170000" }, change, EN)).toBe("+3.17%");
-		expect(formatCell({ t: "decimal", v: "-8.420000" }, change, EN)).toBe("-8.42%");
+		expect(formatCell({ t: "decimal", v: "3.170000" }, change, EN)).toBe("+3.2%");
+		expect(formatCell({ t: "decimal", v: "-8.420000" }, change, EN)).toBe("-8.4%");
 	});
 
 	it("reads a duration calc in seconds, in the largest unit at one or more", () => {
@@ -46,6 +46,18 @@ describe("an axis tick", () => {
 		expect(formatTick(0.5, ratio, "en-US")).toBe("50%");
 		expect(formatTick(1, ratio, "en-US")).toBe("100%");
 		expect(formatTick(42.5, points, "en-US")).toBe("42.5%");
+	});
+	it("shows whole percents from 10%, one decimal below it", () => {
+		const rate = {
+			member: "m1",
+			label: "Rate",
+			type: "decimal",
+			format: "percent",
+			fraction: true,
+		} as const;
+		expect(formatCell({ t: "decimal", v: "0.666667" }, rate, EN)).toBe("67%");
+		expect(formatCell({ t: "decimal", v: "0.045" }, rate, EN)).toBe("4.5%");
+		expect(formatCell({ t: "decimal", v: "0" }, rate, EN)).toBe("0%");
 	});
 	it("reads a duration in seconds in its largest whole unit", () => {
 		const wait = { member: "m1", label: "Wait", type: "float", format: "duration" } as const;
