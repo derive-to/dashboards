@@ -1,18 +1,48 @@
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Io } from "./io";
 
-/** The packages the prebuilt bar imports; the shadcn path installs its own. */
+/** The packages the prebuilt bar imports, at ranges it is tested with; the shadcn path installs its own. */
 const BAR_PEERS = [
-	"radix-ui",
-	"cmdk",
-	"react-day-picker",
-	"lucide-react",
-	"cn",
-	"class-variance-authority",
+	"radix-ui@^1.4.3",
+	"cmdk@^1.1.1",
+	"react-day-picker@^10.0.2",
+	"lucide-react@>=0.562.0",
+	"cn@^0.5.2",
+	"class-variance-authority@^0.7.1",
 ];
+/** The shadcn CLI version the registry item is tested with. */
+const SHADCN = "shadcn@4.23.0";
+
+type Manifest = { dependencies?: Record<string, string>; devDependencies?: Record<string, string> };
+
+/**
+ * Why this folder is not an app to add the bar to, or undefined when it is: it needs its own
+ * package.json (so no package manager walks up into a parent project), React 19, and the library.
+ */
+function notAnApp(cwd: string): string | undefined {
+	const file = join(cwd, "package.json");
+	if (!existsSync(file))
+		return `There is no package.json in ${cwd}. Run this in your React app's folder (where its package.json is), or pass --cwd <folder>.`;
+	let manifest: Manifest;
+	try {
+		manifest = JSON.parse(readFileSync(file, "utf8")) as Manifest;
+	} catch {
+		return `${file} is not valid JSON.`;
+	}
+	const deps = { ...manifest.devDependencies, ...manifest.dependencies };
+	if (deps["derive-dashboards"] === undefined)
+		return `${file} does not list derive-dashboards. Install it first: npm install derive-dashboards`;
+	const react = deps["react"];
+	if (react === undefined)
+		return `${file} does not list react. The filter bar is a React component.`;
+	const major = /(\d+)/u.exec(react)?.[1];
+	if (major !== undefined && Number(major) < 19)
+		return `The filter bar needs React 19; ${file} has react ${react}. Upgrade React, or keep the built-in bar.`;
+	return undefined;
+}
 
 /** The host's package manager, from its lockfile. */
 function packageManager(cwd: string): { name: string; add: string[] } {
@@ -32,7 +62,7 @@ import { FilterBar } from "derive-dashboards/filter-bar";
 
 <DashboardsProvider client={client} components={{ FilterBar }}>`;
 
-const SHADCN = `import { DashboardFilterBar } from "@/components/filter-bar";
+const SHADCN_LINE = `import { DashboardFilterBar } from "@/components/filter-bar";
 
 <DashboardsProvider client={client} components={{ FilterBar: DashboardFilterBar }}>`;
 
@@ -47,15 +77,20 @@ export function add(io: Io, item: string | undefined, dryRun: boolean): number {
 		io.err(`add knows one item: filter-bar.${item === undefined ? "" : ` Not "${item}".`}`);
 		return 2;
 	}
+	const problem = notAnApp(io.cwd);
+	if (problem !== undefined) {
+		io.err(problem);
+		return 2;
+	}
 	const shadcn = existsSync(join(io.cwd, "components.json"));
 	const pm = packageManager(io.cwd);
 	const [command, args] = shadcn
-		? ["npx", ["shadcn@latest", "add", registryItem()]]
+		? ["npx", [SHADCN, "add", registryItem()]]
 		: [pm.name, [...pm.add, ...BAR_PEERS]];
 	io.out(
 		shadcn
 			? "Found components.json: adding the shadcn filter bar to your components."
-			: `No shadcn here: installing the prebuilt filter bar's packages with ${pm.name}.`,
+			: `No shadcn here: installing the prebuilt filter bar's packages into ${join(io.cwd, "package.json")} with ${pm.name}.`,
 	);
 	if (dryRun) io.out(`${command} ${args.join(" ")}`);
 	else {
@@ -65,6 +100,8 @@ export function add(io: Io, item: string | undefined, dryRun: boolean): number {
 			return 1;
 		}
 	}
-	io.out(`\nLast step, where you render dashboards:\n\n${shadcn ? SHADCN : PREBUILT}\n`);
+	io.out(
+		`\nLast step, where you render dashboards (a client component in Next.js):\n\n${shadcn ? SHADCN_LINE : PREBUILT}\n\nMore: https://github.com/derive-to/dashboards/blob/main/docs/filters.md`,
+	);
 	return 0;
 }

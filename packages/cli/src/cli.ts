@@ -37,7 +37,7 @@ const USAGE = `Usage: derive-dashboards <command> [options]
       Write the library's tables for your own tool (drizzle-kit, SQL files).
   generate --orm sql --diff --out <file>
       Write only what the config's database lacks: new tables, columns, keys, indexes.
-  add filter-bar [--dry-run]
+  add filter-bar [--cwd <folder>] [--dry-run]
       Add the Linear-style filter bar: the shadcn item when the app has components.json,
       else the prebuilt bar's packages. Prints the one line left to change.
 
@@ -52,6 +52,7 @@ type Flags = InitFlags & {
 	diff?: boolean;
 	conformance?: string;
 	"dry-run"?: boolean;
+	cwd?: string;
 };
 
 /** The schema file for a host's own tool. */
@@ -73,7 +74,8 @@ function need<T>(value: T | undefined, what: string): T {
 const COMMANDS: Record<string, (config: CliConfig, flags: Flags, io: Io) => Promise<number>> = {
 	init,
 	add(_config, flags, io) {
-		return Promise.resolve(add(io, flags.args?.[0], flags["dry-run"] === true));
+		const cwd = flags.cwd === undefined ? io.cwd : resolve(io.cwd, flags.cwd);
+		return Promise.resolve(add({ ...io, cwd }, flags.args?.[0], flags["dry-run"] === true));
 	},
 	check(config, flags, io) {
 		if (flags.conformance !== undefined) return checkHost(io, flags.conformance);
@@ -133,6 +135,7 @@ const OPTIONS = {
 	diff: { type: "boolean" },
 	conformance: { type: "string" },
 	"dry-run": { type: "boolean" },
+	cwd: { type: "string" },
 	help: { type: "boolean", short: "h" },
 } as const;
 

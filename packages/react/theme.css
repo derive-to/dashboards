@@ -20,9 +20,10 @@
 		--dd-row: 72px;
 		--dd-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 	}
-	/* Dark follows the system unless the host sets data-theme on <html>; "dark" forces it. */
+	/* Light by default, so an embedded dashboard always reads on a light page. The host opts in:
+	   data-theme="dark" on <html> forces dark, data-theme="system" follows the viewer's OS. */
 	@media (prefers-color-scheme: dark) {
-		:root:not([data-theme="light"]) {
+		:root[data-theme="system"] {
 			--dd-bg: #09090b;
 			--dd-surface: #18181b;
 			--dd-ink: #fafafa;

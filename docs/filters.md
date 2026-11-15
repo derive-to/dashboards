@@ -8,15 +8,19 @@ run one command in your app:
 npx derive-dashboards add filter-bar
 ```
 
-It picks the right kind for your app and prints the one line left to change:
+Run it in your app's folder (where its `package.json` is, or pass `--cwd <folder>`). It checks
+the app has React 19 and `derive-dashboards`, picks the right kind of bar, and prints what is
+left: once your dashboard renders, that is one provider prop (and, for the prebuilt bar, one CSS
+import).
 
 | Your app | What `add` does | The line to add |
 | --- | --- | --- |
 | Has shadcn/ui (a `components.json`) | adds the shadcn item: `components/filter-bar.tsx`, your code, your tokens | `components={{ FilterBar: DashboardFilterBar }}` |
 | Anything else: plain CSS, CSS modules, MUI, Chakra, styled-components, Tailwind without shadcn | installs the prebuilt bar's packages with your package manager | `components={{ FilterBar }}` plus one CSS import |
 
-Both are the same bar. Next.js App Router, Vite, React Router and Remix all work: the bar is a
-client component (`"use client"`), and it needs React 19.
+Both are the same bar. It is a client component (`"use client"`) and needs React 19; it has been
+built and run in Next.js 15 (App Router, with shadcn), plain Vite with hostile global CSS, and
+Vite with Material UI.
 
 ## The prebuilt bar (any React app)
 
@@ -38,9 +42,78 @@ export function Dashboards() {
 ```
 
 Its stylesheet is scoped: every rule applies only inside the bar and its popovers (the `dd-fb`
-class), with no global resets and no cascade layers, so it cannot restyle your app and your
-app's global styles do not leak into it. Colors come from the theme's `--dd-*` variables: set
+class), with no global resets and no cascade layers, so it does not restyle your app. Its rules
+carry a class's weight, so your app's element rules (`button { ... }`, `input { ... }`,
+`* { box-sizing: ... }`) and single-class rules do not reach into it either. Rules of yours with
+more weight, an id, or `!important` still can. Colors come from the theme's `--dd-*` variables: set
 `--dd-accent`, `--dd-ink`, `--dd-line`, `--dd-radius` and the rest to match your brand.
+
+### Next.js App Router
+
+The provider and the bar run in the browser, so render them from a client component and keep
+the page itself a server component:
+
+```tsx
+// app/dashboards/dashboards.tsx
+"use client";
+import "derive-dashboards/react/theme.css";
+import "derive-dashboards/filter-bar/filter-bar.css";
+import { FilterBar } from "derive-dashboards/filter-bar";
+import { createDashboardsClient, Dashboard, DashboardsProvider } from "derive-dashboards/react";
+
+const client = createDashboardsClient();
+
+export function Dashboards({ id }: { id: string }) {
+	return (
+		<DashboardsProvider client={client} components={{ FilterBar }}>
+			<Dashboard id={id} />
+		</DashboardsProvider>
+	);
+}
+```
+
+```tsx
+// app/dashboards/page.tsx
+import { Dashboards } from "./dashboards";
+
+export default function Page() {
+	return <Dashboards id="default:overview" />;
+}
+```
+
+### Light, dark and your app's theme
+
+Dashboards are light unless you say otherwise, so they read on any light page. Set
+`data-theme` on `<html>`: `"dark"` forces dark, `"system"` follows the viewer's OS. To follow
+your app's own theme (next-themes, MUI, a toggle), set it where that theme changes:
+
+```tsx
+useEffect(() => {
+	document.documentElement.dataset.theme = mode; // "light" | "dark"
+}, [mode]);
+```
+
+It is on `<html>` because the bar's popovers render at the end of `<body>`, outside your tree.
+Brand colors are the theme's `--dd-*` variables (`--dd-accent`, `--dd-ink`, `--dd-line`,
+`--dd-radius`, ...).
+
+### If something is off
+
+- **"This dashboard could not be loaded"** shows the handler's reason under it. "Requests from
+  http://localhost:3000 are not trusted" means the page's origin differs from the handler's: add
+  it to `trustedOrigins` in `deriveDashboards({ ... })`, or proxy `/api/dashboards` from the same
+  origin.
+- **The bar looks unstyled**: import `derive-dashboards/filter-bar/filter-bar.css` once, after
+  `derive-dashboards/react/theme.css`.
+- **Bundle size**: the dashboard and bar are about 180 kB gzipped with React; load your dashboards
+  route lazily (`React.lazy`, `next/dynamic`) so other pages never pay for it.
+
+### Upgrading
+
+The prebuilt bar updates with the package. The shadcn bar is your code: after upgrading
+`derive-dashboards`, commit, run `npx derive-dashboards add filter-bar` again (it overwrites
+`components/filter-bar.tsx` with the new version), and use `git diff` to put back your own
+changes.
 
 ## The shadcn bar
 

@@ -13,22 +13,22 @@ async function host(files: Record<string, string>) {
 	return { io, out, err };
 }
 
+const APP = JSON.stringify({ dependencies: { react: "^19.1.0", "derive-dashboards": "^0.2.0" } });
+
 describe("add filter-bar", () => {
 	it("adds the shadcn item where the app has components.json", async () => {
-		const { io, out } = await host({ "components.json": "{}" });
+		const { io, out } = await host({ "components.json": "{}", "package.json": APP });
 		expect(await run(["add", "filter-bar", "--dry-run"], io)).toBe(0);
 		const text = out.join("\n");
-		expect(text).toMatch(/npx shadcn@latest add .*registry[/\\]filter-bar\.json/u);
+		expect(text).toMatch(/npx shadcn@4\.23\.0 add .*registry[/\\]filter-bar\.json/u);
 		expect(text).toContain("components={{ FilterBar: DashboardFilterBar }}");
 	});
 
 	it("installs the prebuilt bar's packages with the app's package manager otherwise", async () => {
-		const { io, out } = await host({ "pnpm-lock.yaml": "" });
+		const { io, out } = await host({ "pnpm-lock.yaml": "", "package.json": APP });
 		expect(await run(["add", "filter-bar", "--dry-run"], io)).toBe(0);
 		const text = out.join("\n");
-		expect(text).toContain(
-			"pnpm add radix-ui cmdk react-day-picker lucide-react cn class-variance-authority",
-		);
+		expect(text).toContain("pnpm add radix-ui@^1.4.3 cmdk@^1.1.1");
 		expect(text).toContain('import "derive-dashboards/filter-bar/filter-bar.css";');
 		expect(text).toContain("components={{ FilterBar }}");
 	});
@@ -37,5 +37,34 @@ describe("add filter-bar", () => {
 		const { io, err } = await host({});
 		expect(await run(["add", "sidebar"], io)).toBe(2);
 		expect(err.join("\n")).toContain("add knows one item: filter-bar");
+	});
+
+	it("refuses a folder with no package.json, so nothing installs into a parent project", async () => {
+		const { io, out, err } = await host({});
+		expect(await run(["add", "filter-bar", "--dry-run"], io)).toBe(2);
+		expect(err.join("\n")).toContain("There is no package.json");
+		expect(out.join("\n")).not.toContain("Last step");
+	});
+
+	it("refuses React 18 and an app without the library, saying what to do", async () => {
+		const old = await host({
+			"package.json": JSON.stringify({
+				dependencies: { react: "^18.3.1", "derive-dashboards": "^0.2.0" },
+			}),
+		});
+		expect(await run(["add", "filter-bar"], old.io)).toBe(2);
+		expect(old.err.join("\n")).toContain("needs React 19");
+		const none = await host({
+			"package.json": JSON.stringify({ dependencies: { react: "^19.0.0" } }),
+		});
+		expect(await run(["add", "filter-bar"], none.io)).toBe(2);
+		expect(none.err.join("\n")).toContain("npm install derive-dashboards");
+	});
+
+	it("works on another folder with --cwd", async () => {
+		const app = await host({ "package.json": APP, "components.json": "{}" });
+		const here = await host({});
+		expect(await run(["add", "filter-bar", "--dry-run", "--cwd", app.io.cwd], here.io)).toBe(0);
+		expect(here.out.join("\n")).toContain("components={{ FilterBar: DashboardFilterBar }}");
 	});
 });

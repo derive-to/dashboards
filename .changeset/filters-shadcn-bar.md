@@ -10,3 +10,7 @@ provider takes `components={{ FilterBar }}`; `useFilterFields` and `useControlVa
 bars. `/meta` dimensions now carry `tones`, `buckets` and `unit`; lookup values come back in the
 model's declared order; a filter pick with `set` or `notSet` takes no values, so a bar can offer "None". `FilterBarProps` gains the dashboard's `timezone`. Breaking for hosts on the branch-only `filterBar` prop: use
 `components={{ FilterBar }}`.
+
+Breaking: `theme.css` is light unless the host sets `data-theme="dark"` (or `"system"` to follow
+the viewer's OS) on `<html>`; it used to follow the OS by default. A dashboard that cannot load
+shows the handler's reason for a refusal instead of a retry button.
