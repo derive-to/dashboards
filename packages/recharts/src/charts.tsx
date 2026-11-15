@@ -1,5 +1,5 @@
 import type { TileRendererProps } from "@derive-to/dashboards-react";
-import { type CellFormat, formatCell, formatTick } from "@derive-to/dashboards-react";
+import { type CellFormat, formatCell } from "@derive-to/dashboards-react";
 import { useState } from "react";
 import {
 	Bar,
@@ -15,6 +15,7 @@ import {
 	XAxis,
 	YAxis,
 } from "recharts";
+import { yAxis } from "./axis";
 import { type Focused, Marks, openPoint } from "./marks";
 import { OTHER_KEY, type Series, toSeries } from "./series";
 
@@ -35,35 +36,6 @@ const color = (props: TileRendererProps, s: Series, i: number) => {
 	if (typeof own === "string") return own;
 	return s.key === OTHER_KEY ? "var(--dd-other)" : `var(--dd-series-${(i % 6) + 1})`;
 };
-
-/** A percent axis's top: the data's top rounded up to a step a person reads (10%, 25%, 50%), 100% when all is zero. */
-function percentTop(max: number, full: number): number {
-	if (!(max > 0)) return full;
-	const step =
-		[0.05, 0.1, 0.2, 0.25, 0.5, 1].map((s) => s * full).find((s) => max / s <= 5) ?? full;
-	return Math.ceil(max / step) * step;
-}
-
-/**
- * Counts tick in whole numbers (no 2.5 tasks). A percent axis with nothing above zero still
- * reaches 100%, not 400% of nothing.
- */
-function yAxis(series: readonly Series[], locale?: string) {
-	const column = series[0]?.column;
-	const whole = column?.type === "int";
-	const percent = column?.format === "percent";
-	const full = column?.fraction === true ? 1 : 100;
-	return {
-		allowDecimals: !whole,
-		tickFormatter: axisFormat(series, locale),
-		...(percent ? { domain: [0, (max: number) => percentTop(max, full)] as const } : {}),
-	};
-}
-
-function axisFormat(series: readonly Series[], locale?: string) {
-	const column = series[0]?.column;
-	return (value: number) => formatTick(value, column, locale);
-}
 
 function tooltipFormat(series: readonly Series[], format: CellFormat) {
 	const column = series[0]?.column;
@@ -167,7 +139,7 @@ export function LineTile(props: TileRendererProps) {
 						axisLine={false}
 						stroke="var(--dd-muted)"
 						width={56}
-						{...yAxis(series, locale)}
+						{...yAxis(series, points, locale)}
 					/>
 					<Tooltip
 						{...TOOLTIP}
@@ -217,7 +189,7 @@ export function BarTile(props: TileRendererProps) {
 						axisLine={false}
 						stroke="var(--dd-muted)"
 						width={56}
-						{...yAxis(series, locale)}
+						{...yAxis(series, points, locale)}
 					/>
 					<Tooltip
 						{...TOOLTIP}
