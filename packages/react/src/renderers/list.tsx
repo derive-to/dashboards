@@ -54,7 +54,7 @@ function defaults(columns: readonly ResultColumn[]) {
  * server runs it; `display` names them as the widget's query does. This maps one to the other.
  */
 function answerIds(widget: Widget): ReadonlyMap<string, string> {
-	const query = widget.queries["main"];
+	const query = widget.queries.main;
 	if (query === undefined) return new Map();
 	return new Map([
 		...query.measures.map((entry, i) => [entry.id, `m${String(i + 1)}`] as const),
@@ -69,12 +69,12 @@ function readDisplay(widget: Widget, columns: readonly ResultColumn[]) {
 	const id = (entry: string | undefined) =>
 		entry === undefined ? undefined : (ids.get(entry) ?? entry);
 	const fallback = defaults(columns);
-	const href = asText(display["href"]);
+	const href = asText(display.href);
 	return {
-		title: id(asText(display["title"])) ?? fallback.title,
-		subtitle: asList(display["subtitle"])?.map((entry) => id(entry) ?? entry) ?? fallback.subtitle,
-		avatar: id(asText(display["avatar"])),
-		meta: id(asText(display["meta"])) ?? fallback.meta,
+		title: id(asText(display.title)) ?? fallback.title,
+		subtitle: asList(display.subtitle)?.map((entry) => id(entry) ?? entry) ?? fallback.subtitle,
+		avatar: id(asText(display.avatar)),
+		meta: id(asText(display.meta)) ?? fallback.meta,
 		href: href?.replaceAll(/\{([^}]+)\}/gu, (_, entry: string) => `{${id(entry) ?? entry}}`),
 	};
 }

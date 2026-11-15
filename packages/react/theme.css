@@ -563,8 +563,8 @@
 		}
 		/* A removed tile stacks under the rest; a gap has no place in one column. */
 		.dd-ghost {
-			grid-column: 1 / -1 !important;
-			grid-row: auto !important;
+			grid-column: 1 / -1;
+			grid-row: auto;
 			order: 1;
 		}
 		/* More specific than the gap's own rule further down, which would otherwise win. */
@@ -577,8 +577,8 @@
 			display: none;
 		}
 		.dd-cell {
-			grid-column: 1 / -1 !important;
-			grid-row: auto !important;
+			grid-column: 1 / -1;
+			grid-row: auto;
 			min-height: calc(var(--dd-row) * 3);
 		}
 		.dd-cell[data-kind="number"] {

@@ -28,7 +28,7 @@ export type BuilderState = {
 export const LAST_30_DAYS: DateRange = { last: 30, unit: "day", includeCurrent: true };
 
 export function emptyBuilder(widget?: Widget): BuilderState {
-	const query = widget?.queries["main"];
+	const query = widget?.queries.main;
 	if (widget === undefined || query === undefined)
 		return { title: "", titleSet: false, kind: "number", kindSet: false, query: undefined };
 	return { title: widget.title, titleSet: true, kind: widget.kind, kindSet: true, query };

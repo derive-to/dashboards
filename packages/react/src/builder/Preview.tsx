@@ -15,7 +15,7 @@ function Body({
 	widget: Widget;
 }): ReactNode {
 	const { renderers, locale, messages } = useDashboards();
-	const Renderer = renderers[b.state.kind] ?? renderers["table"];
+	const Renderer = renderers[b.state.kind] ?? renderers.table;
 	const { error } = b.preview;
 	if (error !== undefined) return <div className="dd-tile-state dd-tile-error">{error}</div>;
 	if (tile === undefined) return <div className="dd-tile-state">{messages.loading}</div>;

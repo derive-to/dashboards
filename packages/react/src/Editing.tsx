@@ -127,7 +127,7 @@ function saveCommands(doc: Doc, tab: Tab, widget: Widget, widgetId: string): Com
 	if (!(widgetId in doc.widgets))
 		return [{ type: "widget.add", tab: tab.id, id: widgetId, widget, at: placeFor(tab, widget) }];
 	const before = doc.widgets[widgetId];
-	const query = widget.queries["main"];
+	const query = widget.queries.main;
 	return [
 		{
 			type: "widget.update",
@@ -136,7 +136,7 @@ function saveCommands(doc: Doc, tab: Tab, widget: Widget, widgetId: string): Com
 			kind: widget.kind,
 			...(widget.display === undefined ? {} : { display: widget.display }),
 		},
-		...(query === undefined || before?.queries["main"] === query
+		...(query === undefined || before?.queries.main === query
 			? []
 			: [{ type: "widget.setQuery" as const, id: widgetId, name: "main", query }]),
 	];

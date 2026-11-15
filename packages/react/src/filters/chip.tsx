@@ -48,6 +48,8 @@ export function Picker({
 			pick={pick}
 			onToggle={(v) => {
 				setPick(control.id, toggled(control, pick, v));
+				// A list that takes one value is done once it has one.
+				if (!control.multi) close();
 			}}
 			onClear={() => {
 				setPick(control.id, undefined);

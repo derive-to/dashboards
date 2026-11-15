@@ -1,5 +1,5 @@
 import type { Control, Picks } from "@derive-to/dashboards-core";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { SetPick } from "./context";
 import { changeText } from "./logic";
 
@@ -88,12 +88,22 @@ export function useBarPicks(
 	return { setPick, removeLast, reset, undo, takeBack };
 }
 
-/** F opens the Filter menu and Shift+F removes the last filter, unless someone is typing. */
+/** The bars on the page, in the order they mounted; the keys belong to the first. */
+const keyed: string[] = [];
+
+/**
+ * F opens the Filter menu and Shift+F removes the last filter, unless someone is typing. With
+ * several dashboards on a page, only the first bar answers.
+ */
 export function useShortcuts(onOpen: () => void, onRemoveLast: () => void) {
+	const id = useId();
 	useEffect(() => {
+		keyed.push(id);
 		const onKey = (e: KeyboardEvent) => {
-			const target = e.target as HTMLElement | null;
-			if (target?.closest("input, textarea, select, [contenteditable], [role=dialog]")) return;
+			const typing =
+				e.target instanceof Element &&
+				e.target.closest("input, textarea, select, [contenteditable], [role=dialog]") !== null;
+			if (typing || keyed[0] !== id) return;
 			if (e.metaKey || e.ctrlKey || e.altKey || e.key.toLowerCase() !== "f") return;
 			e.preventDefault();
 			if (e.shiftKey) onRemoveLast();
@@ -101,9 +111,10 @@ export function useShortcuts(onOpen: () => void, onRemoveLast: () => void) {
 		};
 		globalThis.addEventListener("keydown", onKey);
 		return () => {
+			keyed.splice(keyed.indexOf(id), 1);
 			globalThis.removeEventListener("keydown", onKey);
 		};
-	}, [onOpen, onRemoveLast]);
+	}, [id, onOpen, onRemoveLast]);
 }
 
 /**
@@ -111,11 +122,18 @@ export function useShortcuts(onOpen: () => void, onRemoveLast: () => void) {
  * has shown stays, so chips never jump while someone works; the rest wait in the menu.
  */
 export function useShown(controls: readonly Control[], picks: Picks, pinned: number) {
-	const [shownOnce] = useState(() => new Set<string>());
 	const filters = controls.filter((c) => c.kind === "filter");
-	for (const c of filters.filter((f) => picks[f.id] === undefined).slice(0, pinned))
-		shownOnce.add(c.id);
-	const visible = filters.filter((c) => picks[c.id] !== undefined || shownOnce.has(c.id));
+	const pinnedNow = filters
+		.filter((f) => picks[f.id] === undefined)
+		.slice(0, pinned)
+		.map((f) => f.id);
+	const [shownOnce, setShownOnce] = useState<ReadonlySet<string>>(() => new Set(pinnedNow));
+	// Remembered from earlier renders (React's pattern for it): set while rendering, no effect.
+	if (pinnedNow.some((id) => !shownOnce.has(id)))
+		setShownOnce(new Set([...shownOnce, ...pinnedNow]));
+	const visible = filters.filter(
+		(c) => picks[c.id] !== undefined || shownOnce.has(c.id) || pinnedNow.includes(c.id),
+	);
 	return { visible, hidden: filters.length - visible.length };
 }
 

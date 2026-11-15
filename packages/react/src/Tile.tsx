@@ -68,7 +68,7 @@ const Body = memo(function Body({
 }: Pick<Props, "widget" | "result" | "loading"> & { drill: TileDrill | undefined }) {
 	const { renderers, locale, messages, link } = useDashboards();
 	if (!drawable(result)) {
-		const empty = widget.display?.["empty"];
+		const empty = widget.display?.empty;
 		return (
 			<TileState
 				result={result}
@@ -77,7 +77,7 @@ const Body = memo(function Body({
 			/>
 		);
 	}
-	const Renderer = renderers[widget.kind] ?? renderers["table"];
+	const Renderer = renderers[widget.kind] ?? renderers.table;
 	return Renderer === undefined ? null : (
 		<Renderer
 			answer={result}

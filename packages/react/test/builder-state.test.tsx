@@ -105,7 +105,7 @@ describe("the builder's state", () => {
 		state = b.addCalc(META, state, "share");
 		state = b.addCalc(META, state, "change");
 		const widget = b.widgetOf(state);
-		const query = widget?.queries["main"];
+		const query = widget?.queries.main;
 		expect(query?.dimensions?.map((d) => d.member)).toEqual(["task.assignee.name", "task.status"]);
 		expect(parseWireQuery(toWire(must(query)).wire)).toMatchObject({ ok: true });
 	});

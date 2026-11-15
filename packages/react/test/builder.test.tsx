@@ -163,7 +163,7 @@ describe("<WidgetBuilder>", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Save" }));
 		const saved = onSave.mock.calls[0]?.[0];
 		expect(saved).toMatchObject({ kind: "table", title: "Hours logged by status" });
-		expect(saved?.queries["main"]).toMatchObject({
+		expect(saved?.queries.main).toMatchObject({
 			source: "task",
 			measures: [{ id: "hours", measure: "task.hours" }],
 			dimensions: [{ id: "status", member: "task.status", limit: 10, other: true }],
