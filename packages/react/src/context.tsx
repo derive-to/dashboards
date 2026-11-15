@@ -69,7 +69,7 @@ export type DashboardsProviderProps = {
 	/**
 	 * Parts of the dashboard you draw yourself, each given the same props as the built-in one:
 	 * `{ FilterBar }` swaps the filter bar, for example the shadcn one
-	 * (`npx shadcn add https://dashboards.derive.to/r/filter-bar.json`).
+	 * (`npx shadcn@latest add ./node_modules/derive-dashboards/dist/registry/filter-bar.json`).
 	 */
 	components?: Partial<Components>;
 	children: ReactNode;

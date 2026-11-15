@@ -5,7 +5,8 @@
 // of `derive-dashboards/react` reaches core, never the server. (A package importing its own
 // subpaths needs `exports`, which node10 resolution lacks; attw is told so, since this package is
 // ESM only and every resolution a host uses, node16 and bundler, resolves it.)
-import { cp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import {
+	mkdir, cp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 const root = new URL("..", import.meta.url).pathname;
@@ -59,6 +60,19 @@ await Promise.all(
 	}),
 );
 await cp(join(root, "packages/react/theme.css"), join(target, "react/theme.css"));
+// The shadcn registry items ship inside the package, so an app installs one with no hosting:
+// npx shadcn@latest add ./node_modules/derive-dashboards/dist/registry/filter-bar.json
+const registry = JSON.parse(await readFile(join(root, "registry.json"), "utf8"));
+await mkdir(join(target, "registry"), { recursive: true });
+for (const { files, ...item } of registry.items) {
+	const withContent = await Promise.all(
+		files.map(async (file) => ({ ...file, content: await readFile(join(root, file.path), "utf8") })),
+	);
+	await writeFile(
+		join(target, "registry", `${item.name}.json`),
+		`${JSON.stringify({ $schema: "https://ui.shadcn.com/schema/registry-item.json", ...item, files: withContent }, null, 2)}\n`,
+	);
+}
 // A side-effect import of the stylesheet type-checks under TypeScript's stricter settings.
 await writeFile(join(target, "react/theme.css.d.ts"), "export {};\n");
 // The npm page shows the package's README: the repository's, with its links made absolute.

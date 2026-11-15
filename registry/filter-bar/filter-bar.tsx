@@ -1,6 +1,6 @@
 // Derive Dashboards filter bar, a shadcn/ui registry item:
 //
-//   npx shadcn add https://dashboards.derive.to/r/filter-bar.json
+//   npx shadcn@latest add ./node_modules/derive-dashboards/dist/registry/filter-bar.json
 //
 // Then give it to the provider: <DashboardsProvider components={{ FilterBar: DashboardFilterBar }}>.
 // It reads each field's type, value tones, number buckets and unit from your model, so it needs no
@@ -161,20 +161,31 @@ const fromIsoDay = (s: string) => {
 };
 const addDays = (d: Date, n: number) =>
 	new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, 12);
-const relativeLabel = (r: RelativeRange) =>
-	r.last === 1 && r.unit !== "day" ? `This ${r.unit}` : `Last ${String(r.last)} ${r.unit}s`;
+/** A relative range in words: "This month" runs to now, "Last month" is the whole one before. */
+function relativeLabel(r: RelativeRange): string {
+	const units = `${String(r.last)} ${r.unit}s`;
+	if (r.includeCurrent)
+		return r.last === 1 ? (r.unit === "day" ? "Today" : `This ${r.unit}`) : `Last ${units}`;
+	if (r.last === 1) return r.unit === "day" ? "Yesterday" : `Last ${r.unit}`;
+	return `Previous ${units}`;
+}
 /** An explicit range's days, the excluded end shown as the last day included. */
 function explicitDays(r: Extract<DateRange, { from: string }>): { first: Date; last: Date } {
 	return { first: fromIsoDay(r.from), last: addDays(fromIsoDay(r.to), -1) };
 }
 const daysLabel = (first: Date, last: Date) =>
 	`${dayText.format(first)} – ${dayYearText.format(last)}`;
+const DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+const instantText = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" });
 const rangeLabel = (r: DateRange) => {
-	if ("from" in r) {
+	if (!("from" in r)) return relativeLabel(r);
+	// Plain days, as the calendar writes them, read as days; times with an offset (from a link or
+	// an agent) are instants and read in the viewer's clock.
+	if (DAY_ONLY.test(r.from) && DAY_ONLY.test(r.to)) {
 		const { first, last } = explicitDays(r);
 		return daysLabel(first, last);
 	}
-	return relativeLabel(r);
+	return `${instantText.format(new Date(r.from))} – ${instantText.format(new Date(r.to))}`;
 };
 /** Shown when no date is picked: each widget keeps the range it was built with. */
 const NO_DATES = "Each widget's own";
@@ -564,7 +575,7 @@ function DatePicker({
 }) {
 	const narrow = useNarrow();
 	const initial =
-		pick !== undefined && "from" in pick
+		pick !== undefined && "from" in pick && DAY_ONLY.test(pick.from) && DAY_ONLY.test(pick.to)
 			? (() => {
 					const { first, last } = explicitDays(pick);
 					return { from: first, to: last };

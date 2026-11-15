@@ -9,10 +9,11 @@ number ranges, Undo), install the shadcn one.
 Your app needs shadcn/ui with Tailwind v4. If it has none yet, run `npx shadcn@latest init` first.
 
 ```bash
-npx shadcn@latest add https://dashboards.derive.to/r/filter-bar.json
+npx shadcn@latest add ./node_modules/derive-dashboards/dist/registry/filter-bar.json
 ```
 
-That copies `components/filter-bar.tsx` into your app, with the shadcn parts it uses (Button,
+The item ships inside the package, so this works offline and always matches your installed
+version. That copies `components/filter-bar.tsx` into your app, with the shadcn parts it uses (Button,
 Popover, Command, Calendar). It is your code now: change it as you like.
 
 ```tsx
@@ -69,6 +70,7 @@ The server checks every pick against its control, so a bar can never widen what 
 
 ## In this repo
 
-The item's source is `registry/filter-bar/filter-bar.tsx`; `pnpm registry:build` writes
-`registry/dist/filter-bar.json`. The Acme sample installs it with the shadcn CLI
+The item's source is `registry/filter-bar/filter-bar.tsx`. `pnpm build` writes it into the
+package (`dist/registry/filter-bar.json`); `pnpm registry:build` writes a hostable copy to
+`registry/dist/`. The Acme sample installs it with the shadcn CLI
 (`examples/acme/web/components/filter-bar.tsx`), and a test keeps the two the same.
