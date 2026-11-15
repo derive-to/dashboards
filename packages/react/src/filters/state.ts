@@ -1,7 +1,7 @@
 import type { Control, Picks } from "@derive-to/dashboards-core";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { SetPick } from "./context";
-import { changeText } from "./logic";
+import { removedOf } from "./logic";
 
 const NARROW = "(max-width: 640px)";
 const UNDO_MS = 8000;
@@ -23,7 +23,8 @@ export function useNarrow(): boolean {
 	return narrow;
 }
 
-export type Undo = { text: string; picks: Picks };
+/** A removal that Undo can take back: what it removed, and the picks before it. */
+export type Undo = { labels: string[]; cleared: boolean; picks: Picks };
 
 /**
  * The bar's picks: set one, reset all, remove the one set last, and undo a removal for a few
@@ -53,8 +54,8 @@ export function useBarPicks(
 	const order = useRef<string[]>([]);
 	const change = useCallback(
 		(next: Picks) => {
-			const text = changeText(controls, picks, next);
-			setUndo(text === undefined ? null : { text, picks });
+			const removed = removedOf(controls, picks, next);
+			setUndo(removed === undefined ? null : { ...removed, picks });
 			onChange(next);
 		},
 		[controls, picks, onChange, setUndo],
@@ -118,21 +119,18 @@ export function useShortcuts(onOpen: () => void, onRemoveLast: () => void) {
 }
 
 /**
- * Which filters show as chips: every set one, and the first `pinned` unset ones. A filter that
- * has shown stays, so chips never jump while someone works; the rest wait in the menu.
+ * Which filters show as chips: the first `pinned` in the order the dashboard declares them, and
+ * any filter set during this visit, which stays after it is cleared so chips never jump. The rest
+ * wait in the Filter menu.
  */
 export function useShown(controls: readonly Control[], picks: Picks, pinned: number) {
 	const filters = controls.filter((c) => c.kind === "filter");
-	const pinnedNow = filters
-		.filter((f) => picks[f.id] === undefined)
-		.slice(0, pinned)
-		.map((f) => f.id);
-	const [shownOnce, setShownOnce] = useState<ReadonlySet<string>>(() => new Set(pinnedNow));
+	const setNow = filters.filter((f) => picks[f.id] !== undefined).map((f) => f.id);
+	const [used, setUsed] = useState<ReadonlySet<string>>(() => new Set(setNow));
 	// Remembered from earlier renders (React's pattern for it): set while rendering, no effect.
-	if (pinnedNow.some((id) => !shownOnce.has(id)))
-		setShownOnce(new Set([...shownOnce, ...pinnedNow]));
+	if (setNow.some((id) => !used.has(id))) setUsed(new Set([...used, ...setNow]));
 	const visible = filters.filter(
-		(c) => picks[c.id] !== undefined || shownOnce.has(c.id) || pinnedNow.includes(c.id),
+		(c, i) => i < pinned || used.has(c.id) || picks[c.id] !== undefined,
 	);
 	return { visible, hidden: filters.length - visible.length };
 }

@@ -33,7 +33,7 @@ function UndoToast({ undo, onUndo }: { undo: Undo | null; onUndo: (u: Undo) => v
 	if (undo === null) return null;
 	return createPortal(
 		<div className="dd-fb dd-fb-toast" role="status" aria-live="polite">
-			{undo.text}
+			{undo.cleared ? words.cleared : words.removed(undo.labels)}
 			<button type="button" className="dd-fb-toast-action" onClick={() => onUndo(undo)}>
 				{words.undo}
 			</button>

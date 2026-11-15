@@ -1,75 +1,13 @@
-import type { Control, Picks } from "@derive-to/dashboards-core";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { useState } from "react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DashboardsProvider, FilterBar, type FilterBarOptions } from "../src/index";
+import { DashboardsProvider, FilterBar } from "../src/index";
 import { fakeClient } from "./fake";
+import { CONTROLS, draw, list, option } from "./filter-fixtures";
 
 afterEach(() => {
 	cleanup();
 	vi.unstubAllGlobals();
 });
-
-const list = (id: string, label: string, values: string[], more: Partial<Control> = {}): Control =>
-	({
-		id,
-		label,
-		kind: "filter",
-		member: `task.${id}`,
-		ops: ["equals", "in", "notEquals", "notIn", "set", "notSet"],
-		values,
-		multi: true,
-		...more,
-	}) as Control;
-
-const CONTROLS: Control[] = [
-	{
-		id: "range",
-		label: "Created",
-		kind: "date_range",
-		presets: [{ last: 7, unit: "day", includeCurrent: true }],
-	},
-	list("status", "Status", ["todo", "review", "done"]),
-	list("priority", "Priority", ["low", "high"]),
-	list("team", "Team", ["design", "growth"], { multi: false }),
-	list("project", "Project", ["alpha", "beta"]),
-	{
-		id: "hours",
-		label: "Hours",
-		kind: "filter",
-		member: "task.hours",
-		ops: ["between", "gte", "lt"],
-		multi: false,
-	},
-];
-
-/** The bar with its picks in state, as a dashboard holds them; `seen` gets every change. */
-function Bar({ seen, ...options }: FilterBarOptions & { seen: Picks[] }) {
-	const [picks, setPicks] = useState<Picks>({});
-	return (
-		<FilterBar
-			controls={CONTROLS}
-			picks={picks}
-			onChange={(next) => {
-				seen.push(next);
-				setPicks(next);
-			}}
-			{...options}
-		/>
-	);
-}
-
-function draw(options: FilterBarOptions = {}) {
-	const seen: Picks[] = [];
-	render(
-		<DashboardsProvider client={fakeClient([])} locale="en-US">
-			<Bar seen={seen} {...options} />
-		</DashboardsProvider>,
-	);
-	return seen;
-}
-
-const option = (name: string) => screen.findByRole("option", { name: new RegExp(name, "u") });
 
 describe("the filter bar", () => {
 	it("turns a pick into a chip that reads as a sentence, and Undo brings a removal back", async () => {
@@ -159,41 +97,29 @@ describe("the filter bar", () => {
 		expect(seen.at(-1)).toEqual({ range: { last: 7, unit: "day", includeCurrent: true } });
 	});
 
-	it("is one row and a sheet on a phone", async () => {
-		vi.stubGlobal("matchMedia", (query: string) => ({
-			matches: query.includes("max-width"),
-			addEventListener: () => null,
-			removeEventListener: () => null,
-		}));
-		const seen = draw();
-		fireEvent.click(screen.getByRole("button", { name: "Filters" }));
-		const sheet = await screen.findByRole("dialog", { name: "Filters" });
-		fireEvent.click(within(sheet).getByRole("button", { name: /Priority/u }));
-		fireEvent.click(await within(sheet).findByRole("option", { name: /High/u }));
-		expect(seen.at(-1)).toEqual({ priority: { op: "equals", values: ["high"] } });
-		await act(async () => {
-			fireEvent.keyDown(document, { key: "Escape" });
-			await Promise.resolve();
-		});
-		expect(screen.queryByRole("dialog", { name: "Filters" })).toBeNull();
-		expect(screen.getByRole("button", { name: "Filters · 1" })).toBeTruthy();
-	});
-
-	it("takes the host's words", async () => {
+	it("shows the operator as text where the control cannot say is not", () => {
+		const onlyIs = list("kind", "Kind", ["bug"], { ops: ["equals", "in"] });
 		render(
-			<DashboardsProvider
-				client={fakeClient([])}
-				locale="de-DE"
-				messages={{ filterBar: { filterBy: (label) => `Nach ${label} filtern`, isWord: "ist" } }}
-			>
+			<DashboardsProvider client={fakeClient([])} locale="en-US">
 				<FilterBar
-					controls={CONTROLS}
-					picks={{ team: { op: "equals", values: ["design"] } }}
+					controls={[onlyIs]}
+					picks={{ kind: { op: "equals", values: ["bug"] } }}
 					onChange={() => null}
 				/>
 			</DashboardsProvider>,
 		);
-		expect(screen.getByRole("button", { name: "Nach Status filtern" })).toBeTruthy();
-		expect(await screen.findByRole("group", { name: "Team ist Design" })).toBeTruthy();
+		expect(screen.queryByRole("button", { name: /Kind operator/u })).toBeNull();
+		expect(screen.getByRole("group", { name: "Kind is Bug" }).textContent).toContain("is");
+	});
+
+	it("moves through the operator menu with the arrow keys", async () => {
+		draw();
+		fireEvent.click(screen.getByRole("button", { name: "Filter by Status" }));
+		fireEvent.click(await option("Done"));
+		fireEvent.click(screen.getByRole("button", { name: /Status operator/u }));
+		const is = await screen.findByRole("menuitemradio", { name: "is" });
+		await vi.waitFor(() => expect(document.activeElement).toBe(is));
+		fireEvent.keyDown(is, { key: "ArrowDown" });
+		expect(document.activeElement).toBe(screen.getByRole("menuitemradio", { name: "is not" }));
 	});
 });

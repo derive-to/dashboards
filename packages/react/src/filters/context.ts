@@ -65,19 +65,28 @@ export function useWords(): FilterWords {
 	return own === undefined ? ENGLISH_FILTERS : { ...ENGLISH_FILTERS, ...own };
 }
 
-/** A value as words: the host's, else the default. */
+/** The locale dates are written in: the provider's, else the viewer's. */
+export function useLocale(): string | undefined {
+	return useDashboards().locale;
+}
+
+/** A value as words: the host's `formatValue`, else None, Yes or No in the bar's words, else the default. */
 export function useFormat(): (control: Control, value: Primitive) => string {
 	const { options } = useBar();
+	const words = useWords();
 	const own = options.formatValue;
-	return own === undefined
-		? defaultFormat
-		: (control, value) => own(control, value) ?? defaultFormat(control, value);
+	const base = (control: Control, value: Primitive) => {
+		if (value === null) return words.none;
+		if (typeof value === "boolean") return value ? words.yes : words.no;
+		return defaultFormat(control, value);
+	};
+	return own === undefined ? base : (control, value) => own(control, value) ?? base(control, value);
 }
 
 /** A date range as words: a preset in the host's `messages.range`, days and times as dates. */
 export function useRangeText(): (range: DateRange) => string {
-	const { messages } = useDashboards();
-	return (range) => ("from" in range ? rangeLabel(range) : messages.range(range));
+	const { messages, locale } = useDashboards();
+	return (range) => ("from" in range ? rangeLabel(range, locale) : messages.range(range));
 }
 
 /** A pick's operator in the host's words; `negative` names the other choice. */

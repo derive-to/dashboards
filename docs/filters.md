@@ -27,35 +27,41 @@ export function Dashboards() {
 }
 ```
 
-That dashboard has the full bar. It uses no UI kit and no extra packages, only React and
-React DOM.
+That dashboard has the full bar. It needs React 19 and React DOM, and no UI kit; it is a client
+component (render it from a `"use client"` file in Next.js).
 
 ## How it behaves
 
 **One chip per filter.** A set filter reads as a sentence, `Status · is any of · Review +1 · ×`:
 the field opens its picker, the operator flips between "is" and "is not", the values open the
-picker, × removes it. An unset filter is a quiet dashed chip, "Status"; click it to pick.
+picker, × removes it. An unset filter is a quiet dashed chip, "Status"; click it to pick. The bar
+only offers what the control's `ops` allow: no "is not" without `notEquals`/`notIn`, one value at
+a time without `in`, no "is not None" without `set`.
 
-**Lots of filters.** The first four unset filters stay on the bar (`pinned`); the rest wait in
-the **Filter** menu, which shows how many it holds (`+3`). A filter set from the menu joins the
-bar and stays there, so chips never jump while someone works. When the bar is full it wraps, and
-the last chip and Filter stay together.
+**Lots of filters.** The first four filters the dashboard declares stay on the bar (`pinned`); the
+rest wait in the **Filter** menu, which shows how many it holds (`+3`). A filter set from the menu
+joins the bar and stays for the visit, even after it is cleared, so chips never jump while someone
+works. When the bar is full it wraps, and the last chip and Filter stay together.
 
 **The Filter menu.** Press **F** anywhere (or click Filter). Type to find a field, or a field and
 a value at once: `stat rev` suggests Status is Review, `assignee not ada` suggests Assignee is
 not Ada, `last 90` suggests the date preset. Enter picks; **Shift+F** removes the last filter.
 
-**Values.** A searchable list with checkboxes for a multi-value filter. Long lists are searched
-on the server as you type. A control whose `ops` include `set` and `notSet` offers **None**: rows
-where the field is empty ("is not None": rows where it has a value). None stands alone; picking a
+**Values.** A searchable list with checkboxes for a multi-value filter; a one-value list closes
+once you pick. A control's own `values` are searched by what they show (`formatValue` included);
+`"lookup"` values are searched on the server, which matches stored values. If they cannot be read,
+the list says so with Retry. A control whose `ops` include `notSet` offers **None**: rows where the
+field is empty ("is not None", with `set`: rows where it has a value). None stands alone; picking a
 value replaces it.
 
 **Dates.** Presets beside a two-month calendar. "Each widget's own" leaves every widget its own
 range. Calendar picks travel as plain days (`2026-10-01`) and the server reads them in the
-dashboard's time zone, which the picker names ("Days in America/New York"), so a range never
-shifts by a day.
+dashboard's time zone, which the picker names ("Days in America/New York"); "today" is today
+there too, so a range never shifts by a day. Future days can be picked, for scheduled work.
 
-**Numbers.** Quick picks from the field's `buckets` and a min and max, checked before they apply.
+**Numbers.** Quick picks from the field's `buckets` and a min and max, checked before they apply:
+finite numbers only, and only the bounds the control's `ops` allow. A pick from a link that is not
+changed keeps its own operator ("> 2" stays strict).
 
 **Undo.** Removing a filter, or clearing all, shows "Status filter removed · Undo" for a few
 seconds. "Your view · Reset" (or "From a link · Reset") appears once anything differs from how
@@ -65,8 +71,10 @@ the dashboard opened.
 which opens a sheet of every filter. A filter's picker opens inside the sheet, never on top of it.
 
 **Keyboard and screen readers.** Every part is a real button or a labelled field. Lists follow
-ARIA's combobox pattern (arrows, Home, End, Enter, Backspace on an empty search goes back).
-Escape closes a panel and focus returns to the chip.
+ARIA's combobox pattern (arrows move and keep the row in view, Enter picks, Backspace on an empty
+search goes back; typing with an IME is left alone). The operator is an ARIA menu (arrows, Home,
+End). Escape closes a panel and focus returns to the chip. The phone sheet is modal: the page
+behind is inert and Tab stays inside. With several dashboards on a page, F belongs to the first.
 
 ## What it reads from the model
 
@@ -84,8 +92,13 @@ widen what a viewer reads.
 ## Make it look like your app
 
 The bar is plain HTML with `dd-fb-*` classes. Every rule of `theme.css` sits in one cascade
-layer, `derive-dashboards`, so **any CSS of yours that is not in a layer wins**, whatever its
-weight. There is no `!important` and no global reset.
+layer, `derive-dashboards`, so **any CSS of yours that is not in a layer wins** over the theme's,
+whatever its weight. There is no `!important` and no global reset. (Panels place themselves with
+inline `top` and `left`; those are the only styles you do not set.)
+
+Panels, the phone sheet and the Undo line render at the end of `<body>`, outside your tree, so
+set variables on `:root` or `.dd-fb` (as below), not on a wrapper of your own; a value set on
+one dashboard's container does not reach its panels.
 
 Change the variables to match your brand:
 
@@ -166,8 +179,8 @@ function MyFilterBar(props: FilterBarProps) {
 <DashboardsProvider client={client} components={{ FilterBar: MyFilterBar }}>
 ```
 
-- `pinned`: how many unset filters show as chips before the rest wait in the menu. Default 4.
-  `0` keeps every unset filter in the menu; `Infinity` shows them all.
+- `pinned`: how many filters, in the dashboard's order, show as chips before the rest wait in the
+  menu. Default 4. `0` keeps every unset filter in the menu; `Infinity` shows them all.
 - `icons`: an icon per control id: any component taking `className`, such as one from
   lucide-react. None by default.
 - `renderMark`: what sits before a value, such as an avatar. Return `undefined` to keep the
@@ -177,8 +190,10 @@ function MyFilterBar(props: FilterBarProps) {
 
 ## Words
 
-Every word is in `messages`. Date presets use `messages.range`, Reset uses `messages.reset`, and
-the bar's own words are `messages.filterBar` (any of `ENGLISH_FILTERS`):
+Every word the bar shows is in `messages`. Date presets use `messages.range`, Reset uses
+`messages.reset`, and the bar's own words are `messages.filterBar` (any of `ENGLISH_FILTERS`):
+operators, None, Yes and No, number quick picks, Undo lines, errors, and the menu's `grammar` (the
+typed words for "not" and for dates). Dates and calendar names follow the provider's `locale`.
 
 ```tsx
 <DashboardsProvider
@@ -192,12 +207,15 @@ the bar's own words are `messages.filterBar` (any of `ENGLISH_FILTERS`):
 			widgetDates: "Zeitraum des Widgets",
 			isWord: "ist",
 			isNotWord: "ist nicht",
+			none: "Keine",
+			grammar: { not: ["nicht"], skip: ["ist"], dates: ["datum", "wann"] },
 		},
 	}}
 >
 ```
 
-The menu's typed suggestions match the words you give, so `letzte 7` finds "Letzte 7 Tage".
+The menu's typed suggestions match the words you give, so `letzte 7` finds "Letzte 7 Tage" and
+`status nicht offen` finds Status ist nicht Offen.
 
 ## Own the code (shadcn/ui)
 
@@ -221,9 +239,10 @@ put your changes back from the diff).
 
 - `useControlValues(control, { search, limit })`: a control's values, searched on the server.
 - `useFilterFields(controls)`: each control's field from the model: type, tones, buckets, unit.
-- `filterRules`: the bar's rules apart from its look: `toggled`, `flipped`, `nonePick`,
-  `numberDraft`, `daysPick`, `suggest`, `matchingFields`, `changeText` and the rest. Build your
-  own look on them and it behaves the same.
+- `filterRules`: the bar's rules apart from its look, all aware of each control's `ops`:
+  `toggled`, `flipped`, `canFlip`, `nonePick`, `numberDraft`, `numberSides`, `daysPick`,
+  `todayIn`, `suggest`, `matchingFields`, `removedOf` and the rest. Build your own look on them and
+  it behaves the same; the shadcn copy does.
 - `Popover`: the bar's panel (portal, flips up, closes on Escape and outside presses, returns
   focus).
 

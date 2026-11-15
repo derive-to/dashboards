@@ -77,13 +77,14 @@ function FieldSegment({
 	open: boolean;
 	toggle: () => void;
 }) {
+	const words = useWords();
 	return (
 		<button
 			type="button"
 			className="dd-fb-seg dd-fb-field"
 			aria-haspopup="dialog"
 			aria-expanded={open}
-			aria-label={`${control.label} filter`}
+			aria-label={words.field(control.label)}
 			onClick={toggle}
 		>
 			<Icon control={control} />
@@ -129,10 +130,10 @@ function SetChip({
 			<FieldSegment control={control} open={open} toggle={toggle} />
 			{operator ? (
 				<OperatorMenu
-					label={control.label}
+					control={control}
 					pick={pick}
 					onChange={(neg) => {
-						setPick(control.id, flipped(pick, neg));
+						setPick(control.id, flipped(control, pick, neg));
 					}}
 				/>
 			) : null}

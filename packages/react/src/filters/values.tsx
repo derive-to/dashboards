@@ -1,7 +1,7 @@
 import type { Control, Primitive } from "@derive-to/dashboards-core";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { useBar, useFormat, useWords } from "./context";
-import { useControlValues } from "./hooks";
+import { useControlValues, useDebounced } from "./hooks";
 import { Combobox } from "./listbox";
 import { chosenOf, type FilterControl, offersNone, type ValuePick } from "./logic";
 
@@ -39,19 +39,6 @@ export function ValuesSummary({
 	);
 }
 
-function useDebounced<T>(value: T, ms: number): T {
-	const [out, setOut] = useState(value);
-	useEffect(() => {
-		const t = setTimeout(() => {
-			setOut(value);
-		}, ms);
-		return () => {
-			clearTimeout(t);
-		};
-	}, [value, ms]);
-	return out;
-}
-
 /**
  * The values to list for a search: those chosen when the list opened first (so nothing moves
  * while it is open), then the rest, then None where the control offers it. Results that no longer
@@ -60,18 +47,22 @@ function useDebounced<T>(value: T, ms: number): T {
 function useShownValues(control: FilterControl, chosen: readonly Primitive[], query: string) {
 	const format = useFormat();
 	const searched = useDebounced(query, 150);
-	const { values, loading } = useControlValues(control, { search: searched, limit: 50 });
+	// A control's own list is searched here by what it shows ("Yes", a name for an id); a lookup
+	// is searched on the server, which matches stored values, so either may match.
+	const own = typeof control.values === "object";
+	const read = useControlValues(control, { search: own ? "" : searched, limit: 50 });
 	const [pinned] = useState(() => chosen);
 	const needle = query.trim().toLowerCase();
 	const shown = useMemo(() => {
 		const none = offersNone(control);
-		const rest = values.filter((v) => !pinned.includes(v));
+		const rest = read.values.filter((v) => !pinned.includes(v));
 		const tail = none && !pinned.includes(null) && !rest.includes(null) ? [null] : [];
-		return [...pinned, ...rest, ...tail].filter(
-			(v) => (v !== null || none) && format(control, v).toLowerCase().includes(needle),
-		);
-	}, [values, pinned, needle, format, control]);
-	return { shown, pending: query !== searched || loading };
+		const fits = (v: Primitive) =>
+			format(control, v).toLowerCase().includes(needle) ||
+			(!own && String(v).toLowerCase().includes(needle));
+		return [...pinned, ...rest, ...tail].filter((v) => (v !== null || none) && fits(v));
+	}, [read.values, pinned, needle, format, control, own]);
+	return { shown, pending: query !== searched || read.loading, read };
 }
 
 function ValueFoot({
@@ -97,6 +88,32 @@ function ValueFoot({
 	);
 }
 
+/** An empty list: still searching, nothing matches, or the values could not be read (with Retry). */
+function ValuesEmpty({
+	failed,
+	retry,
+	pending,
+	label,
+	query,
+}: {
+	failed: boolean;
+	retry: () => void;
+	pending: boolean;
+	label: string;
+	query: string;
+}) {
+	const words = useWords();
+	if (!failed) return <>{pending ? words.searching : words.noMatch(label, query)}</>;
+	return (
+		<div className="dd-fb-empty" role="alert">
+			{words.valuesFailed}{" "}
+			<button type="button" className="dd-fb-link" onClick={retry}>
+				{words.retry}
+			</button>
+		</div>
+	);
+}
+
 function ValueRow({ control, value }: { control: Control; value: Primitive }) {
 	const format = useFormat();
 	return (
@@ -105,6 +122,21 @@ function ValueRow({ control, value }: { control: Control; value: Primitive }) {
 			<span className="dd-fb-option-text">{format(control, value)}</span>
 		</>
 	);
+}
+
+/** The list's rows: each value with its mark, checked when chosen. */
+function optionsOf(
+	control: FilterControl,
+	shown: readonly Primitive[],
+	chosen: readonly Primitive[],
+	onToggle: (value: Primitive) => void,
+) {
+	return shown.map((v) => ({
+		id: String(v),
+		selected: chosen.includes(v),
+		onPick: () => onToggle(v),
+		content: <ValueRow control={control} value={v} />,
+	}));
 }
 
 /** A searchable checklist of a control's values: its own list, or values searched on the server. */
@@ -126,13 +158,8 @@ export function ValueList({
 	const words = useWords();
 	const chosen = chosenOf(pick);
 	const [query, setQuery] = useState("");
-	const { shown, pending } = useShownValues(control, chosen, query);
-	const options = shown.map((v) => ({
-		id: String(v),
-		selected: chosen.includes(v),
-		onPick: () => onToggle(v),
-		content: <ValueRow control={control} value={v} />,
-	}));
+	const { shown, pending, read } = useShownValues(control, chosen, query);
+	const options = optionsOf(control, shown, chosen, onToggle);
 	return (
 		<div className="dd-fb-values">
 			<Combobox
@@ -144,7 +171,15 @@ export function ValueList({
 				busy={pending}
 				{...(onBack === undefined ? {} : { onBack })}
 				before={before}
-				empty={pending ? words.searching : words.noMatch(control.label, query)}
+				empty={
+					<ValuesEmpty
+						failed={read.failed}
+						retry={read.retry}
+						pending={pending}
+						label={control.label}
+						query={query}
+					/>
+				}
 				options={options}
 			/>
 			<ValueFoot count={chosen.length} searching={pending && shown.length > 0} onClear={onClear} />

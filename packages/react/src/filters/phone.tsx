@@ -1,7 +1,7 @@
 import type { Control, DateRange } from "@derive-to/dashboards-core";
 import { useState } from "react";
-import { rangeOf, useBar, useRangeText, useWords, valuePickOf } from "./context";
-import { chosenOf, isNumber, numberText, type ValuePick } from "./logic";
+import { rangeOf, useBar, useRangeText, useSummary, useWords, valuePickOf } from "./context";
+import { chosenOf, isNegative, isNumber, numberText, type ValuePick } from "./logic";
 import { Sheet } from "./sheet";
 import { useShortcuts } from "./state";
 import { ValuesSummary } from "./values";
@@ -9,25 +9,36 @@ import { ValuesSummary } from "./values";
 /** A filter in use on the phone row: its label and its pick, which opens it in the sheet. */
 function Pill({ control, onOpen }: { control: Control; onOpen: () => void }) {
 	const { fields, picks } = useBar();
+	const words = useWords();
 	const rangeText = useRangeText();
-	const values = control.kind === "filter" && !isNumber(control, fields);
-	const said =
-		control.kind === "date_range"
-			? rangeText(rangeOf(picks, control.id) as DateRange)
-			: numberText(valuePickOf(picks, control.id) as ValuePick, fields[control.id]?.unit ?? "");
+	const said = useSummary()(control);
+	const pick = valuePickOf(picks, control.id);
+	const values = control.kind === "filter" && pick !== undefined && !isNumber(control, fields);
 	return (
-		<button type="button" className="dd-fb-pill" onClick={onOpen}>
+		// The full sentence for screen readers; the pill shows it short, "not" kept for exclusions.
+		<button
+			type="button"
+			className="dd-fb-pill"
+			aria-label={`${control.label} ${said ?? ""}`}
+			onClick={onOpen}
+		>
 			<span className="dd-fb-quiet">{control.label}</span>
+			{values && isNegative(pick.op) ? (
+				<span className="dd-fb-quiet">{words.isNotWord}</span>
+			) : null}
 			{values ? (
-				<ValuesSummary control={control} values={chosenOf(valuePickOf(picks, control.id))} />
+				<ValuesSummary control={control} values={chosenOf(pick)} />
 			) : (
-				<span>{said}</span>
+				<span>
+					{control.kind === "date_range"
+						? rangeText(rangeOf(picks, control.id) as DateRange)
+						: numberText(pick as ValuePick, fields[control.id]?.unit ?? "")}
+				</span>
 			)}
 		</button>
 	);
 }
 
-/** On a phone: the filters in use in one row, and Filters, which opens the sheet. */
 /** The phone row: Filters with how many are set, then a pill per filter in use. */
 function PhoneRow({
 	inUse,

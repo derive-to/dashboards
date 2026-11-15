@@ -1,11 +1,73 @@
 import type { Control, Primitive } from "@derive-to/dashboards-core";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Icon } from "./chip";
 import { useBar, useFormat, useRangeText, useSummary, useWords } from "./context";
+import { useControlValues, useDebounced } from "./hooks";
 import { Combobox, type Option } from "./listbox";
 import { type DateControl, type FilterControl, isNumber } from "./logic";
-import { matchingFields, type Suggestion, suggest, suggestionPick } from "./suggest";
+import { type Grammar, matchingFields, type Suggestion, suggest, suggestionPick } from "./suggest";
 import { Mark } from "./values";
+
+/** Reads one control's values into the menu's suggestions. One per control, so hooks stay fixed. */
+function Collect({
+	control,
+	query,
+	onValues,
+}: {
+	control: FilterControl;
+	query: string;
+	onValues: (id: string, values: readonly Primitive[]) => void;
+}) {
+	const { grammar } = useWords();
+	const { values } = useControlValues(control, { search: searchTerm(control, query, grammar) });
+	useEffect(() => {
+		onValues(control.id, values);
+	}, [control.id, values, onValues]);
+	return null;
+}
+
+/** Every text filter's values, read while the menu is open, for its typed suggestions. */
+function Collectors({
+	controls,
+	query,
+	onValues,
+}: {
+	controls: readonly Control[];
+	query: string;
+	onValues: (id: string, values: readonly Primitive[]) => void;
+}) {
+	const { fields } = useBar();
+	return controls
+		.filter((c): c is FilterControl => c.kind === "filter" && !isNumber(c, fields))
+		.map((c) => <Collect key={c.id} control={c} query={query} onValues={onValues} />);
+}
+
+/**
+ * What to ask the server for a lookup while someone types: the longest typed word that is not
+ * the field's name or grammar ("assignee not ada" asks Assignee for "ada"). Own lists need none.
+ */
+function searchTerm(control: FilterControl, query: string, grammar: Grammar): string {
+	if (typeof control.values === "object") return "";
+	const label = control.label.toLowerCase().split(/\s+/u);
+	const rest = query
+		.trim()
+		.toLowerCase()
+		.split(/\s+/u)
+		.filter((w) => w !== "" && !grammar.not.includes(w) && !grammar.skip.includes(w))
+		.filter((w) => !label.some((p) => p.startsWith(w)));
+	return rest.reduce((a, w) => (w.length > a.length ? w : a), "");
+}
+
+/** The values each text filter has, as the menu reads them, for its typed suggestions. */
+function useKnown() {
+	const [known, setKnown] = useState<Known>({});
+	const onValues = useCallback((id: string, values: readonly Primitive[]) => {
+		setKnown((k) =>
+			JSON.stringify(k[id]) === JSON.stringify(values) ? k : { ...k, [id]: values },
+		);
+	}, []);
+	return [known, onValues] as const;
+}
 
 function SuggestionRow({ s }: { s: Suggestion }) {
 	const words = useWords();
@@ -39,7 +101,7 @@ function FieldRow({ control }: { control: Control }) {
 	);
 }
 
-export type Known = Readonly<Record<string, readonly Primitive[]>>;
+type Known = Readonly<Record<string, readonly Primitive[]>>;
 
 /** The menu's first step: typed suggestions, then the fields that match. */
 function useMenuOptions(
@@ -55,7 +117,16 @@ function useMenuOptions(
 	const filters = controls.filter((c): c is FilterControl => c.kind === "filter");
 	const date = controls.find((c): c is DateControl => c.kind === "date_range");
 	const textFilters = filters.filter((c) => !isNumber(c, fields));
-	const found = suggest({ filters: textFilters, date, known, query, format, dateText: rangeText });
+	const grammar = words.grammar;
+	const found = suggest({
+		filters: textFilters,
+		date,
+		known,
+		query,
+		format,
+		dateText: rangeText,
+		grammar,
+	});
 	return [
 		...found.map((s) => ({
 			id:
@@ -69,7 +140,7 @@ function useMenuOptions(
 			},
 			content: <SuggestionRow s={s} />,
 		})),
-		...matchingFields(controls, query).map((c) => ({
+		...matchingFields(controls, query, grammar.dates).map((c) => ({
 			id: `field:${c.id}`,
 			group: words.fields,
 			onPick: () => {
@@ -105,20 +176,15 @@ function Keys() {
 	);
 }
 
-export function MenuSearch({
-	controls,
-	known,
-	steps,
-}: {
-	controls: readonly Control[];
-	known: Known;
-	steps: Steps;
-}) {
+export function MenuSearch({ controls, steps }: { controls: readonly Control[]; steps: Steps }) {
 	const words = useWords();
 	const [query, setQuery] = useState("");
+	const [known, onValues] = useKnown();
+	const searched = useDebounced(query, 150);
 	const options = useMenuOptions(controls, query, known, steps);
 	return (
 		<>
+			<Collectors controls={controls} query={searched} onValues={onValues} />
 			<Combobox
 				label={words.filter}
 				placeholder={words.menuPlaceholder}

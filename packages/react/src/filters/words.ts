@@ -45,6 +45,26 @@ export type FilterWords = {
 	done: string;
 	set: string;
 	keys: { pick: string; removeLast: string; close: string };
+	/** A chip's field segment, for screen readers. */
+	field: (label: string) => string;
+	/** Default words for empty and yes-or-no values (a host's `formatValue` comes first). */
+	none: string;
+	yes: string;
+	no: string;
+	/** The Undo line after a removal, and after Reset. */
+	removed: (labels: readonly string[]) => string;
+	cleared: string;
+	/** A number field's quick picks from its buckets; `unit` is "" or " h". */
+	under: (n: number, unit: string) => string;
+	between: (lo: number, hi: number, unit: string) => string;
+	orMore: (n: number, unit: string) => string;
+	/** The control takes a minimum or a maximum, not both. */
+	oneBound: string;
+	/** Typed words the Filter menu understands: "not", words to skip, words for the date. */
+	grammar: { not: readonly string[]; skip: readonly string[]; dates: readonly string[] };
+	/** A list of values that could not be read. */
+	valuesFailed: string;
+	retry: string;
 };
 
 export const ENGLISH_FILTERS: FilterWords = {
@@ -88,4 +108,17 @@ export const ENGLISH_FILTERS: FilterWords = {
 	done: "Done",
 	set: "set",
 	keys: { pick: "pick", removeLast: "remove last", close: "close" },
+	field: (label) => `${label} filter`,
+	none: "None",
+	yes: "Yes",
+	no: "No",
+	removed: (labels) => `${labels.join(", ")} filter${labels.length > 1 ? "s" : ""} removed`,
+	cleared: "Filters cleared",
+	under: (n, unit) => `Under ${String(n)}${unit}`,
+	between: (lo, hi, unit) => `${String(lo)} to ${String(hi)}${unit}`,
+	orMore: (n, unit) => `${String(n)}${unit} or more`,
+	oneBound: "Enter a minimum or a maximum, not both.",
+	grammar: { not: ["not"], skip: ["is"], dates: ["date", "dates", "when", "time", "range"] },
+	valuesFailed: "Could not load the values.",
+	retry: "Retry",
 };

@@ -2,13 +2,17 @@
 import type { DateRange } from "@derive-to/dashboards-core";
 import type { RelativeRange } from "./logic";
 
-const dayText = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
-const dayYearText = new Intl.DateTimeFormat(undefined, {
-	month: "short",
-	day: "numeric",
-	year: "numeric",
-});
-const instantText = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+const formats = new Map<string, Intl.DateTimeFormat>();
+/** A date format for a locale (the viewer's when none), made once. */
+export function dateFormat(locale: string | undefined, options: Intl.DateTimeFormatOptions) {
+	const key = `${locale ?? ""}|${JSON.stringify(options)}`;
+	let f = formats.get(key);
+	if (f === undefined) {
+		f = new Intl.DateTimeFormat(locale, options);
+		formats.set(key, f);
+	}
+	return f;
+}
 export const DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/u;
 
 /** A local date as a plain day, "2026-10-01". */
@@ -47,15 +51,32 @@ export function pickedDays(r: DateRange | undefined): { from: Date; to: Date } |
 	const { first, last } = explicitDays(r);
 	return { from: first, to: last };
 }
-export const daysLabel = (first: Date, last: Date) =>
-	`${dayText.format(first)} – ${dayYearText.format(last)}`;
+export const daysLabel = (first: Date, last: Date, locale?: string) =>
+	`${dateFormat(locale, { month: "short", day: "numeric" }).format(first)} – ${dateFormat(locale, { month: "short", day: "numeric", year: "numeric" }).format(last)}`;
 
 /** A range in words. Plain days read as days; times with an offset are instants, in the viewer's clock. */
-export function rangeLabel(r: DateRange): string {
+export function rangeLabel(r: DateRange, locale?: string): string {
 	if (!("from" in r)) return relativeLabel(r);
 	const days = pickedDays(r);
-	if (days !== undefined) return daysLabel(days.from, days.to);
-	return `${instantText.format(new Date(r.from))} – ${instantText.format(new Date(r.to))}`;
+	if (days !== undefined) return daysLabel(days.from, days.to, locale);
+	const instant = dateFormat(locale, { dateStyle: "medium", timeStyle: "short" });
+	return `${instant.format(new Date(r.from))} – ${instant.format(new Date(r.to))}`;
+}
+
+/** Today as a plain day in a time zone (the viewer's when none), at noon so no zone moves it. */
+export function todayIn(zone: string | undefined, now = new Date()): Date {
+	try {
+		return fromIsoDay(
+			dateFormat("en-CA", {
+				timeZone: zone,
+				year: "numeric",
+				month: "2-digit",
+				day: "2-digit",
+			}).format(now),
+		);
+	} catch {
+		return fromIsoDay(isoDay(now));
+	}
 }
 
 /** The days a calendar pick sends: plain days, the end excluded, read by the server in the dashboard's zone. */

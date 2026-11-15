@@ -108,6 +108,20 @@ describe("filters and rows", () => {
 		expect(screen.getByRole("listbox", { name: "Search priority…" })).toBeTruthy();
 	});
 
+	it("says when a lookup's values could not be read, with Retry", async () => {
+		const client = { ...fakeClient([]), controlValues: () => Promise.reject(new Error("offline")) };
+		render(
+			<DashboardsProvider client={client} locale="en-US">
+				<Dashboard id="default:acme" />
+			</DashboardsProvider>,
+		);
+		fireEvent.click(await screen.findByRole("button", { name: "Filter by Priority" }));
+		expect(
+			await screen.findByText("Could not load the values.", {}, { timeout: 3000 }),
+		).toBeTruthy();
+		expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+	});
+
 	it("opens the rows behind a tile in the side panel, not a dialog, a page at a time", async () => {
 		render(
 			<DashboardsProvider client={fakeClient([])} locale="en-US">

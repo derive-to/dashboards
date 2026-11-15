@@ -1,10 +1,15 @@
 import { type KeyboardEvent, useState } from "react";
-import { useWords } from "./context";
-import { addDays, isoDay, monthEnd, monthStart, sameDay, weekday } from "./days";
-
-const monthText = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" });
-const dayName = new Intl.DateTimeFormat(undefined, { weekday: "narrow" });
-const fullDay = new Intl.DateTimeFormat(undefined, { dateStyle: "full" });
+import { useBar, useLocale, useWords } from "./context";
+import {
+	addDays,
+	dateFormat,
+	isoDay,
+	monthEnd,
+	monthStart,
+	sameDay,
+	todayIn,
+	weekday,
+} from "./days";
 
 /** What every day of a calendar needs: the range so far, the day with focus, and the moves. */
 type Days = {
@@ -12,6 +17,7 @@ type Days = {
 	to: Date | undefined;
 	focus: Date;
 	today: Date;
+	locale: string | undefined;
 	onFocus: (d: Date) => void;
 	onPick: (d: Date) => void;
 };
@@ -77,10 +83,9 @@ function Day({ d, days }: { d: Date; days: Days }) {
 				type="button"
 				className="dd-fb-day"
 				{...marks.day}
-				disabled={d > days.today}
 				aria-pressed={marks.edge}
 				tabIndex={focused ? 0 : -1}
-				aria-label={fullDay.format(d)}
+				aria-label={dateFormat(days.locale, { dateStyle: "full" }).format(d)}
 				ref={(el) => {
 					// Keyboard moves carry focus along; a calendar that just opened leaves it alone.
 					if (focused && el?.ownerDocument.activeElement?.closest(".dd-fb-cal")) el.focus();
@@ -98,7 +103,8 @@ function Day({ d, days }: { d: Date; days: Days }) {
 
 /** One month of days, Monday first. */
 function Month({ month, days }: { month: Date; days: Days }) {
-	const title = monthText.format(month);
+	const title = dateFormat(days.locale, { month: "long", year: "numeric" }).format(month);
+	const dayName = dateFormat(days.locale, { weekday: "narrow" });
 	const monday = addDays(monthStart(month), -weekday(monthStart(month)));
 	return (
 		<div className="dd-fb-month">
@@ -131,8 +137,18 @@ function Month({ month, days }: { month: Date; days: Days }) {
 }
 
 /** The calendar's state: the range so far (first click, then second), the month shown, focus. */
+/** The same day of the month in another month, the last day when it has fewer. */
+const sameDayIn = (d: Date, month: Date) =>
+	new Date(
+		month.getFullYear(),
+		month.getMonth(),
+		Math.min(d.getDate(), monthEnd(month).getDate()),
+		12,
+	);
+
 function useRange(initial: { from: Date; to: Date } | undefined, narrow: boolean) {
-	const today = new Date();
+	// "Today" is the dashboard's: its zone is the one calendar days are read in.
+	const today = todayIn(useBar().timezone);
 	const [range, setRange] = useState<{ from?: Date; to?: Date }>(initial ?? {});
 	const [month, setMonth] = useState(() =>
 		monthStart(initial?.from ?? today, initial === undefined && !narrow ? -1 : 0),
@@ -156,7 +172,36 @@ function useRange(initial: { from: Date; to: Date } | undefined, narrow: boolean
 		setRange(next);
 		return next;
 	};
-	return { today, range, month, setMonth, focus, shown, onFocus, pickDay };
+	// The month buttons carry the keyboard's day along, so a day can always take focus.
+	const turn = (by: number) => {
+		setMonth(monthStart(month, by));
+		setFocus(sameDayIn(focus, monthStart(focus, by)));
+	};
+	return { today, range, month, turn, focus, shown, onFocus, pickDay };
+}
+
+function MonthNav({ onTurn }: { onTurn: (by: number) => void }) {
+	const words = useWords();
+	return (
+		<div className="dd-fb-cal-nav">
+			<button
+				type="button"
+				className="dd-fb-icon-button"
+				aria-label={words.previousMonth}
+				onClick={() => onTurn(-1)}
+			>
+				‹
+			</button>
+			<button
+				type="button"
+				className="dd-fb-icon-button"
+				aria-label={words.nextMonth}
+				onClick={() => onTurn(1)}
+			>
+				›
+			</button>
+		</div>
+	);
 }
 
 /** A two-month calendar (one on a phone) for a range of whole days. */
@@ -169,13 +214,14 @@ export function Calendar({
 	narrow: boolean;
 	onChange: (range: { from?: Date; to?: Date }) => void;
 }) {
-	const words = useWords();
+	const locale = useLocale();
 	const cal = useRange(initial, narrow);
 	const days: Days = {
 		from: cal.range.from,
 		to: cal.range.to,
 		focus: cal.focus,
 		today: cal.today,
+		locale,
 		onFocus: cal.onFocus,
 		onPick: (d) => {
 			onChange(cal.pickDay(d));
@@ -183,24 +229,7 @@ export function Calendar({
 	};
 	return (
 		<div className="dd-fb-cal">
-			<div className="dd-fb-cal-nav">
-				<button
-					type="button"
-					className="dd-fb-icon-button"
-					aria-label={words.previousMonth}
-					onClick={() => cal.setMonth(monthStart(cal.month, -1))}
-				>
-					‹
-				</button>
-				<button
-					type="button"
-					className="dd-fb-icon-button"
-					aria-label={words.nextMonth}
-					onClick={() => cal.setMonth(monthStart(cal.month, 1))}
-				>
-					›
-				</button>
-			</div>
+			<MonthNav onTurn={cal.turn} />
 			<div className="dd-fb-months">
 				{cal.shown.map((m) => (
 					<Month key={isoDay(m)} month={m} days={days} />

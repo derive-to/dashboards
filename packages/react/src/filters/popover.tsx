@@ -113,11 +113,25 @@ function useFocusFirst(open: boolean, placed: boolean, panel: Panel) {
 		if (!placed || focused.current) return;
 		focused.current = true;
 		if (panel.current?.contains(document.activeElement) === true) return;
-		panel.current
-			?.querySelector<HTMLElement>("input, [role=option], button:not([disabled])")
-			?.focus({ preventScroll: true });
+		// The chosen item of a menu, else the first field or button.
+		const box = panel.current;
+		const first =
+			box?.querySelector<HTMLElement>("[aria-checked=true]") ??
+			box?.querySelector<HTMLElement>("input, [role=option], button:not([disabled])");
+		first?.focus({ preventScroll: true });
 	}, [open, placed, panel]);
 }
+
+/** The panel's side and position; hidden off screen until it is measured. */
+const placed = (place: Place | null) => ({
+	"data-side": place?.up === true ? "top" : "bottom",
+	style: {
+		position: "fixed",
+		top: place?.top ?? -9999,
+		left: place?.left ?? -9999,
+		visibility: place === null ? "hidden" : "visible",
+	} as const,
+});
 
 /**
  * A panel under its anchor, drawn at the end of <body> so no overflow or stacking context of the
@@ -131,6 +145,7 @@ export function Popover({
 	onClose,
 	label,
 	className,
+	role = "dialog",
 	children,
 }: {
 	anchor: Anchor;
@@ -138,6 +153,8 @@ export function Popover({
 	onClose: () => void;
 	label: string;
 	className?: string;
+	/** "dialog" (the default) labels the panel; "none" when its content carries the role, as a menu does. */
+	role?: "dialog" | "none";
 	children: ReactNode;
 }) {
 	const panel = useRef<HTMLDivElement>(null);
@@ -149,16 +166,9 @@ export function Popover({
 	return createPortal(
 		<div
 			ref={panel}
-			role="dialog"
-			aria-label={label}
+			{...(role === "dialog" ? { role, "aria-label": label } : { role })}
 			className={className === undefined ? "dd-fb dd-fb-pop" : `dd-fb dd-fb-pop ${className}`}
-			data-side={place?.up === true ? "top" : "bottom"}
-			style={{
-				position: "fixed",
-				top: place?.top ?? -9999,
-				left: place?.left ?? -9999,
-				visibility: place === null ? "hidden" : "visible",
-			}}
+			{...placed(place)}
 		>
 			{children}
 		</div>,

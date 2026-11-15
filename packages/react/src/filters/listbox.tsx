@@ -15,8 +15,6 @@ export type Option = {
 const MOVES: Readonly<Record<string, (at: number, last: number) => number>> = {
 	ArrowDown: (at, last) => Math.min(at + 1, last),
 	ArrowUp: (at) => Math.max(at - 1, 0),
-	Home: () => 0,
-	End: (_, last) => last,
 };
 
 /**
@@ -60,6 +58,10 @@ function Row({
 			}}
 			onMouseDown={(e) => {
 				e.preventDefault();
+			}}
+			ref={(el) => {
+				// The keyboard's row stays in view as it moves through a long list.
+				if (active) el?.scrollIntoView?.({ block: "nearest" });
 			}}
 			onClick={option.onPick}
 		>
@@ -119,9 +121,11 @@ export type ComboboxProps = {
  * A search box over a list, the one keyboard pattern of the bar: type to search, arrows to
  * move, Enter to pick, Backspace on an empty box to go back.
  */
-/** The search box's keys: arrows, Home and End move; Enter picks; Backspace on empty goes back. */
+/** The search box's keys: arrows move; Enter picks; Backspace on an empty box goes back. */
 function keysFor(p: ComboboxProps, at: number, setActive: (i: number) => void) {
 	return (e: KeyboardEvent<HTMLInputElement>) => {
+		// Typing in a language that composes characters: Enter and the arrows belong to the IME.
+		if (e.nativeEvent.isComposing) return;
 		const move = MOVES[e.key];
 		if (move !== undefined && p.options.length > 0) {
 			e.preventDefault();

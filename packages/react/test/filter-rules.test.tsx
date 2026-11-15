@@ -34,10 +34,13 @@ describe("picking values", () => {
 		const none = r.toggled(status, { op: "in", values: ["done", "todo"] }, null);
 		expect(none).toEqual({ op: "notSet", values: [] });
 		expect(r.toggled(status, none, "done")).toEqual({ op: "equals", values: ["done"] });
-		const not = r.flipped({ op: "equals", values: ["done"] }, true);
+		const not = r.flipped(status, { op: "equals", values: ["done"] }, true);
 		expect(not).toEqual({ op: "notEquals", values: ["done"] });
 		expect(r.toggled(status, not, "todo")).toEqual({ op: "notIn", values: ["done", "todo"] });
-		expect(r.flipped({ op: "notSet", values: [] }, true)).toEqual({ op: "set", values: [] });
+		expect(r.flipped(status, { op: "notSet", values: [] }, true)).toEqual({
+			op: "set",
+			values: [],
+		});
 	});
 
 	it("replaces the value of a single-value filter", () => {
@@ -49,7 +52,48 @@ describe("picking values", () => {
 	});
 });
 
+describe("operators the control allows", () => {
+	const onlyIs = { ...status, ops: ["equals", "in"] as r.FilterControl["ops"] };
+	const oneAtATime = { ...status, ops: ["equals", "notEquals"] as r.FilterControl["ops"] };
+
+	it("never says is not, or is not None, where the control cannot", () => {
+		const pick = { op: "equals" as const, values: ["done"] };
+		expect(r.canFlip(onlyIs, pick)).toBe(false);
+		expect(r.flipped(onlyIs, pick, true)).toEqual(pick);
+		const none = { ...status, ops: ["equals", "notSet"] as r.FilterControl["ops"] };
+		expect(r.canFlip(none, { op: "notSet", values: [] })).toBe(false);
+		expect(r.nonePick(none, true)).toEqual({ op: "notSet", values: [] });
+	});
+
+	it("keeps one value where the control has no in", () => {
+		const one = r.toggled(oneAtATime, undefined, "done");
+		expect(r.toggled(oneAtATime, one, "todo")).toEqual({ op: "equals", values: ["todo"] });
+	});
+
+	it("suggests is not only where the control can say it", () => {
+		const known = { status: ["done"] };
+		expect(r.suggest({ filters: [onlyIs], known, query: "status not done" })).toEqual([]);
+	});
+});
+
 describe("numbers", () => {
+	it("takes finite numbers only, and a range only where the control has between", () => {
+		expect(r.numberDraft("1e309", "").problem).toBe("notNumbers");
+		expect(r.numberDraft("Infinity", "").problem).toBe("notNumbers");
+		expect(r.numberDraft("2", "8", ["gte", "lt"]).problem).toBe("oneBound");
+		expect(r.numberSides(["gte"])).toEqual({ min: true, max: false });
+	});
+
+	it("says every operator as it is", () => {
+		expect(r.numberText({ op: "gt", values: [2] }, "h")).toBe("> 2 h");
+		expect(r.numberText({ op: "lte", values: [8] }, "")).toBe("≤ 8");
+		expect(r.numberText({ op: "equals", values: [4] }, "h")).toBe("= 4 h");
+	});
+
+	it("offers quick picks the control's operators allow", () => {
+		expect(r.numberPresets([2, 8], "h", ["gte"]).map((p) => p.kind)).toEqual(["over"]);
+	});
+
 	it("reads a min and max, or says why not", () => {
 		expect(r.numberDraft("2", "8")).toEqual({ pick: { op: "between", values: [2, 8] } });
 		expect(r.numberDraft("2", "")).toEqual({ pick: { op: "gte", values: [2] } });
@@ -115,6 +159,28 @@ describe("the Filter menu", () => {
 	});
 });
 
+describe("dates in a zone", () => {
+	it("knows today in the dashboard's zone, not the viewer's", () => {
+		const now = new Date("2026-11-15T02:00:00Z");
+		expect(r.isoDay(r.todayIn("America/Los_Angeles", now))).toBe("2026-11-14");
+		expect(r.isoDay(r.todayIn("Asia/Tokyo", now))).toBe("2026-11-15");
+	});
+
+	it("writes explicit days in the given locale", () => {
+		expect(r.rangeLabel({ from: "2026-10-01", to: "2026-10-11" }, "de-DE")).toContain("Okt");
+	});
+});
+
+describe("menu grammar", () => {
+	it("reads the host's words for not and dates", () => {
+		const grammar = { not: ["nicht"], skip: ["ist"], dates: ["datum"] };
+		const known = { status: ["done"] };
+		const [hit] = r.suggest({ filters: [status], known, query: "status nicht done", grammar });
+		expect(hit).toMatchObject({ value: "done", negative: true });
+		expect(r.matchingFields([date], "datum", grammar.dates)).toHaveLength(1);
+	});
+});
+
 describe("undo", () => {
 	it("says what a change removed", () => {
 		const controls: Control[] = [status, date];
@@ -123,6 +189,10 @@ describe("undo", () => {
 		expect(r.changeText(controls, before, { range: week })).toBe("Status filter removed");
 		expect(r.changeText(controls, before, {})).toBe("Filters cleared");
 		expect(r.changeText(controls, {}, before)).toBeUndefined();
+		expect(r.removedOf(controls, before, {})).toEqual({
+			labels: ["Status", "Created"],
+			cleared: true,
+		});
 	});
 });
 

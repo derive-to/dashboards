@@ -63,17 +63,16 @@ type DateControl = filterRules.DateControl;
 type ValuePick = filterRules.ValuePick;
 type Fields = filterRules.Fields;
 const {
+	canFlip,
 	changeText,
 	chosenOf,
 	daysLabel,
 	daysPick,
 	defaultFormat,
 	isNegative,
-	isNone,
 	isNumber,
 	listText,
 	matchingFields,
-	nonePick,
 	numberBounds,
 	numberDraft,
 	numberPresets,
@@ -85,13 +84,15 @@ const {
 	relativeLabel,
 	suggest,
 	suggestionPick,
-	valuePick,
+	toggled,
+	flipped,
 } = filterRules;
 const OP_TEXT = { isWord: "is", isNotWord: "is not", isAnyOf: "is any of", isNoneOf: "is none of" };
 const opWords = (negative: boolean, many: boolean) => OP_TEXT[opWord(negative, many)];
 const PROBLEM_TEXT = {
 	notNumbers: "Enter numbers only.",
 	minOverMax: "The minimum must be no more than the maximum.",
+	oneBound: "Enter a minimum or a maximum, not both.",
 };
 type Icon = LucideIcon | ComponentType<{ className?: string }>;
 
@@ -611,11 +612,11 @@ function NumberPicker({
 		noun: control.label.toLowerCase(),
 		edges: field?.buckets ?? [],
 	};
-	const quick = numberPresets(spec.edges, spec.unit);
+	const quick = numberPresets(spec.edges, spec.unit, control.ops);
 	const [bounds] = useState(() => numberBounds(pick));
 	const [min, setMin] = useState(bounds.min);
 	const [max, setMax] = useState(bounds.max);
-	const draft = numberDraft(min, max);
+	const draft = numberDraft(min, max, control.ops);
 	const problem = draft.problem === undefined ? undefined : PROBLEM_TEXT[draft.problem];
 	const errorId = useId();
 	const apply = () => {
@@ -806,13 +807,20 @@ function FilterChip({
 				label={control.label}
 				summary={`${control.label} ${opWords(negative, chosen.length > 1)} ${listText(control, chosen, format)}`}
 				operator={
-					<OperatorMenu
-						label={control.label}
-						pick={pick}
-						onChange={(neg) => {
-							onPick(isNone(pick) ? nonePick(neg) : valuePick(neg, pick.values));
-						}}
-					/>
+					// Only where the control can say "is not"; else the operator is plain text.
+					canFlip(control, pick) ? (
+						<OperatorMenu
+							label={control.label}
+							pick={pick}
+							onChange={(neg) => {
+								onPick(flipped(control, pick, neg));
+							}}
+						/>
+					) : (
+						<span className="px-2 text-muted-foreground">
+							{opWords(negative, chosen.length > 1)}
+						</span>
+					)
 				}
 				valueLabel={`Change ${control.label} values: ${listText(control, chosen, format)}`}
 				value={<ValuesSummary control={control} values={chosen} />}
@@ -838,17 +846,7 @@ function FilterChip({
 						chosen={chosen}
 						onToggle={(v) => {
 							// None stands alone: picking it replaces the values, and a value replaces it.
-							if (v === null) {
-								onPick(chosen.includes(null) ? undefined : nonePick(negative));
-								return;
-							}
-							const values = chosen.filter((x) => x !== null);
-							const next = values.includes(v)
-								? values.filter((x) => x !== v)
-								: control.multi
-									? [...values, v]
-									: [v];
-							onPick(next.length === 0 ? undefined : valuePick(negative, next));
+							onPick(toggled(control, pick, v));
 						}}
 						onClear={remove}
 					/>
@@ -1066,17 +1064,7 @@ function AddFilter({
 					setField(null);
 				}}
 				onToggle={(v) => {
-					const had = current(field.id);
-					const values = had?.values ?? [];
-					const next = values.includes(v)
-						? values.filter((x) => x !== v)
-						: field.multi
-							? [...values, v]
-							: [v];
-					setPick(
-						field.id,
-						next.length === 0 ? undefined : valuePick(had ? isNegative(had.op) : false, next),
-					);
+					setPick(field.id, toggled(field, current(field.id), v));
 				}}
 				onClear={() => {
 					setPick(field.id, undefined);

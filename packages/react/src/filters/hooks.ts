@@ -5,7 +5,7 @@ import type {
 	Picks,
 	Primitive,
 } from "@derive-to/dashboards-core";
-import { useContext, useMemo } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 import useSWR from "swr";
 import { useDashboards } from "../context";
 import { ScopeContext } from "../scope";
@@ -19,30 +19,40 @@ export type FilterBarProps = {
 };
 
 const LOOKUP_LIMIT = 24;
+const noop = () => null;
+
+/** A control's values as a bar lists them: what is known, whether a read is under way or failed. */
+export type ValuesState = {
+	values: readonly Primitive[];
+	loading: boolean;
+	/** The values could not be read (and none were read before); `retry` asks again. */
+	failed: boolean;
+	retry: () => void;
+};
 const NONE: readonly Primitive[] = [];
 
-/**
- * A filter control's values: its own list, or for "lookup" the values its member has that this
- * viewer can see, narrowed by `search` on the server. For any filter bar, the built-in one or yours.
- */
-export function useControlValues(
-	control: Extract<Control, { kind: "filter" }>,
-	options: { search?: string; limit?: number } = {},
-): { values: readonly Primitive[]; loading: boolean } {
+/** A control's own list, searched; the same array while nothing changed, for effects. */
+function useOwnValues(own: readonly Primitive[] | "lookup" | undefined, search: string) {
+	return useMemo(() => {
+		if (typeof own !== "object") return null;
+		const needle = search.toLowerCase();
+		return needle === "" ? own : own.filter((v) => String(v).toLowerCase().includes(needle));
+	}, [own, search]);
+}
+
+/** A lookup control's values from the server, searched there; none for a control's own list. */
+function useLookup(control: Extract<Control, { kind: "filter" }>, search: string, limit: number) {
 	const { client } = useDashboards();
 	const scope = useContext(ScopeContext);
-	const own = control.values;
-	const search = options.search ?? "";
-	const limit = options.limit ?? LOOKUP_LIMIT;
 	// While editing, the values are the draft's: a control added there, or on a dashboard never
 	// published, has none in a published version.
 	const draft = scope?.draft === true;
-	const lookup =
-		typeof own === "object" || scope === null
+	const key =
+		typeof control.values === "object" || scope === null
 			? null
 			: ["dd-values", scope.dashboardId, control.id, draft, search, limit];
-	const fetched = useSWR(
-		lookup,
+	return useSWR(
+		key,
 		() =>
 			client.controlValues({
 				dashboardId: scope?.dashboardId ?? "",
@@ -53,15 +63,28 @@ export function useControlValues(
 			}),
 		{ keepPreviousData: true },
 	);
-	// The same array while nothing changed, so a caller can depend on it in an effect.
-	const ownValues = useMemo(() => {
-		const needle = search.toLowerCase();
-		if (typeof own === "object" && needle !== "")
-			return own.filter((v) => String(v).toLowerCase().includes(needle));
-		return typeof own === "object" ? own : null;
-	}, [own, search]);
-	if (ownValues !== null) return { values: ownValues, loading: false };
-	return { values: fetched.data?.values ?? NONE, loading: fetched.isLoading };
+}
+
+/**
+ * A filter control's values: its own list, or for "lookup" the values its member has that this
+ * viewer can see, narrowed by `search` on the server. For any filter bar, the built-in one or yours.
+ */
+export function useControlValues(
+	control: Extract<Control, { kind: "filter" }>,
+	options: { search?: string; limit?: number } = {},
+): ValuesState {
+	const search = options.search ?? "";
+	const fetched = useLookup(control, search, options.limit ?? LOOKUP_LIMIT);
+	const ownValues = useOwnValues(control.values, search);
+	if (ownValues !== null) return { values: ownValues, loading: false, failed: false, retry: noop };
+	return {
+		values: fetched.data?.values ?? NONE,
+		loading: fetched.isLoading,
+		failed: fetched.error !== undefined && fetched.data === undefined,
+		retry: () => {
+			void fetched.mutate();
+		},
+	};
 }
 
 /** A member in the viewer's meta: its own source's dimension, or one a join reaches. */
@@ -88,4 +111,18 @@ export function useFilterFields(
 	return Object.fromEntries(
 		controls.map((c) => [c.id, c.kind === "filter" ? fieldOf(data, c.member) : undefined]),
 	);
+}
+
+/** A value that settles: it follows `value` once it has not changed for `ms`. */
+export function useDebounced<T>(value: T, ms: number): T {
+	const [out, setOut] = useState(value);
+	useEffect(() => {
+		const t = setTimeout(() => {
+			setOut(value);
+		}, ms);
+		return () => {
+			clearTimeout(t);
+		};
+	}, [value, ms]);
+	return out;
 }

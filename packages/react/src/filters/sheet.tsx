@@ -7,28 +7,62 @@ import { useBar, useSummary, useWords, valuePickOf } from "./context";
 import { flipped, isNumber } from "./logic";
 import { OperatorToggle } from "./operator";
 
-/** While the sheet is open: the page behind does not scroll, Escape closes, focus comes back. */
+const FOCUSABLE = "button:not([disabled]), input:not([disabled]), [tabindex='0']";
+
+/** Keeps Tab and Shift+Tab inside the panel: past the last field comes the first, and back. */
+function trapTab(e: KeyboardEvent, panel: HTMLElement | null) {
+	const all = [...(panel?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])];
+	const first = all.at(0);
+	const last = all.at(-1);
+	if (first === undefined || last === undefined) return;
+	const at = document.activeElement;
+	if (e.shiftKey ? at === first || !panel?.contains(at) : at === last) {
+		e.preventDefault();
+		(e.shiftKey ? last : first).focus();
+	}
+}
+
+/** Everything on the page but the sheet stops taking focus and pointer, until it closes. */
+function inertBehind(layer: Element | null | undefined): () => void {
+	const behind = [...document.body.children].filter((e) => e !== layer && !e.hasAttribute("inert"));
+	for (const e of behind) e.setAttribute("inert", "");
+	return () => {
+		for (const e of behind) e.removeAttribute("inert");
+	};
+}
+
+/**
+ * While the sheet is open it is modal: the page behind is inert and does not scroll, Tab stays
+ * inside, Escape closes, and focus goes back to what opened it. Picks inside it do not move focus.
+ */
 function useModal(
 	open: boolean,
 	panel: React.RefObject<HTMLDivElement | null>,
 	onClose: () => void,
 ) {
+	const close = useRef(onClose);
+	useEffect(() => {
+		close.current = onClose;
+	}, [onClose]);
 	useEffect(() => {
 		if (!open) return;
 		const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 		const overflow = document.body.style.overflow;
 		document.body.style.overflow = "hidden";
+		const restore = inertBehind(panel.current?.closest(".dd-fb-sheet-layer"));
 		panel.current?.querySelector<HTMLElement>("button")?.focus();
 		const onKey = (e: KeyboardEvent) => {
-			if (e.key === "Escape") onClose();
+			if (e.key === "Escape") close.current();
+			else if (e.key === "Tab") trapTab(e, panel.current);
 		};
 		document.addEventListener("keydown", onKey);
 		return () => {
 			document.body.style.overflow = overflow;
 			document.removeEventListener("keydown", onKey);
+			restore();
 			previous?.focus();
 		};
-	}, [open, panel, onClose]);
+	}, [open, panel]);
 }
 
 /** A filter's picker inside the sheet: is or is not as two buttons, the picker, and Remove. */
@@ -49,9 +83,9 @@ function SheetPicker({
 		<div className="dd-fb-sheet-picker">
 			{operator ? (
 				<OperatorToggle
-					label={control.label}
+					control={control}
 					pick={pick}
-					onChange={(neg) => setPick(control.id, flipped(pick, neg))}
+					onChange={(neg) => setPick(control.id, flipped(control, pick, neg))}
 				/>
 			) : null}
 			<Picker control={control} narrow close={close} />
