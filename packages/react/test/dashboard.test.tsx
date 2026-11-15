@@ -1,6 +1,6 @@
 import type { TilesRequest } from "@derive-to/dashboards-core";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Dashboard, DashboardsProvider, formatCell } from "../src/index";
 import { fakeClient } from "./fake";
 
@@ -96,6 +96,23 @@ describe("messages", () => {
 	});
 });
 
+/** A client whose control values fail until `reconnect`, then answer as usual. */
+function offlineValues() {
+	let offline = true;
+	const base = fakeClient([]);
+	const client = {
+		...base,
+		controlValues: (body: Parameters<typeof base.controlValues>[0]) =>
+			offline ? Promise.reject(new Error("offline")) : base.controlValues(body),
+	};
+	return {
+		client,
+		reconnect: () => {
+			offline = false;
+		},
+	};
+}
+
 describe("filters and rows", () => {
 	it("lists a lookup control's values from the server", async () => {
 		render(
@@ -123,7 +140,8 @@ describe("filters and rows", () => {
 	});
 
 	it("says a lookup failed beside the values it still shows, and in the Filter menu", async () => {
-		const client = { ...fakeClient([]), controlValues: () => Promise.reject(new Error("offline")) };
+		// Offline until Retry is pressed, then the values come back and the notice goes.
+		const { client, reconnect } = offlineValues();
 		render(
 			<DashboardsProvider client={client} locale="en-US">
 				<Dashboard
@@ -143,7 +161,11 @@ describe("filters and rows", () => {
 		expect(
 			await within(menu).findByText("Could not load the values.", {}, { timeout: 3000 }),
 		).toBeTruthy();
-		expect(within(menu).getByRole("button", { name: "Retry" })).toBeTruthy();
+		reconnect();
+		fireEvent.click(within(menu).getByRole("button", { name: "Retry" }));
+		await vi.waitFor(() =>
+			expect(within(menu).queryByText("Could not load the values.")).toBeNull(),
+		);
 	});
 
 	it("opens the rows behind a tile in the side panel, not a dialog, a page at a time", async () => {

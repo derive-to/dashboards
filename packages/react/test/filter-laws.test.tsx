@@ -86,18 +86,39 @@ function numberWrongs(): string[] {
 	);
 }
 
-/** A number pick read into the boxes and applied, unchanged or with its value moved, keeps its
- * meaning: the same operator, the same or moved value. Returns what does not. */
+/** The pick after moving one populated box to `to`: the same operator with that value moved. */
+function moved(pick: r.ValuePick, side: "min" | "max", to: number): r.ValuePick {
+	if (pick.op !== "between") return { op: pick.op, values: [to] };
+	return {
+		op: "between",
+		values: side === "min" ? [to, pick.values[1] ?? 0] : [pick.values[0] ?? 0, to],
+	};
+}
+
+/**
+ * A number pick read into the boxes and applied keeps its meaning: unchanged it comes back as
+ * itself, and with any populated box moved it is the same comparison with that value moved.
+ * Returns what does not hold, across every operator set.
+ */
 function numberRoundTrips(): string[] {
 	return subsets(NUMBER_OPS).flatMap((ops) =>
 		ops.flatMap((op) => {
 			const pick: r.ValuePick = { op, values: op === "between" ? [2, 8] : [4] };
-			const { min, max } = r.numberBounds(pick);
-			const same = r.numberDraft(min, max, ops, op).pick;
-			const moved = r.numberDraft(min === "" ? "" : "5", max, ops, op).pick;
-			const ok =
-				JSON.stringify(same) === JSON.stringify(pick) && (moved === undefined || moved.op === op);
-			return ok ? [] : [`${op} in [${ops.join(",")}] → ${JSON.stringify(same)}`];
+			const bounds = r.numberBounds(pick);
+			const sides = (["min", "max"] as const).filter((side) => bounds[side] !== "");
+			const cases = [
+				{ typed: bounds, want: pick },
+				...sides.map((side) => ({
+					typed: { ...bounds, [side]: side === "min" ? "3" : "6" },
+					want: moved(pick, side, side === "min" ? 3 : 6),
+				})),
+			];
+			return cases.flatMap(({ typed, want }) => {
+				const got = r.numberDraft(typed.min, typed.max, ops, op).pick;
+				return JSON.stringify(got) === JSON.stringify(want)
+					? []
+					: [`${JSON.stringify(want)} in [${ops.join(",")}] → ${JSON.stringify(got)}`];
+			});
 		}),
 	);
 }
