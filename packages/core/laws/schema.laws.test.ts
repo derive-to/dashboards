@@ -40,16 +40,6 @@ describe("the query schema", () => {
 				},
 				["dimensions", 1, "id"],
 			],
-			[
-				{
-					...base,
-					dimensions: [{ id: "d1", member: "job.status" }],
-					order: [{ by: "d0", dir: "asc" }],
-				},
-				["order", 0, "by"],
-			],
-			[{ ...base, order: [{ by: "d1", dir: "asc" }] }, ["order", 0, "by"]],
-			[{ ...base, calc: [{ id: "c1", formula: { ref: "m2" } }] }, ["calc", 0, "formula", "ref"]],
 		];
 		for (const [input, path] of refused) {
 			expect(parseWireQuery(input)).toMatchObject({
@@ -59,7 +49,7 @@ describe("the query schema", () => {
 		}
 	});
 
-	it("keeps a query's own ids, and reads them as positions, references following", () => {
+	it("refuses ids that are not positions; an agent's ids are renumbered, references following", () => {
 		const query = {
 			kind: "aggregate",
 			source: "job",
@@ -68,7 +58,10 @@ describe("the query schema", () => {
 			calc: [{ id: "c0", formula: { ref: "m0", of: "total" } }],
 			order: [{ by: "d0", dir: "asc" }],
 		} as const;
-		expect(parseWireQuery(query)).toEqual({ ok: true, query });
+		expect(parseWireQuery(query)).toMatchObject({
+			ok: false,
+			issues: expect.arrayContaining([expect.objectContaining({ path: ["measures", 0, "id"] })]),
+		});
 		expect(positional(query)).toMatchObject({
 			measures: [{ id: "m1" }],
 			dimensions: [{ id: "d1" }],

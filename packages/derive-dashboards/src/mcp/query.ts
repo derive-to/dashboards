@@ -2,7 +2,6 @@
 // can be asked, a question, the rows behind it, which dashboards there are, and one read out.
 import type { DashOptions, ItemLinks, TileLine, Viewer } from "@derive-to/dashboards-core";
 import {
-	checkAliases,
 	drillStateSchema,
 	picksSchema,
 	positional,
@@ -30,9 +29,9 @@ export type QueryContext = {
 };
 
 /** A question, with `kind` optional since there is only one kind. */
+// Any ids an agent gives (m0, revenue) are renumbered to positions; its answers are text, so they never show.
 const question = wireQueryShape
 	.extend({ kind: z.literal("aggregate").optional() })
-	.superRefine((q, ctx) => checkAliases({ ...q, kind: "aggregate" }, ctx))
 	.transform(positional);
 
 // Strict: a field this tool does not take (`dashboardId` for `dashboard`, say) is named, not dropped.

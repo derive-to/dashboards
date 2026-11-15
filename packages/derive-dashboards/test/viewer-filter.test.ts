@@ -26,16 +26,24 @@ describe("a query filter on the viewer", () => {
 		expect(narrow.body.rows).not.toEqual(admin.body.rows);
 	});
 
-	it("answers a free query in the ids it was asked with, ordered by any of them", async () => {
+	it("orders a free query by a dimension, and refuses an id that is not its position", async () => {
 		const query = {
 			kind: "aggregate",
 			source: "task",
-			measures: [{ id: "m0", measure: "task.count" }],
-			dimensions: [{ id: "d0", member: "task.status" }],
-			order: [{ by: "d0", dir: "desc" }],
+			measures: [{ id: "m1", measure: "task.count" }],
+			dimensions: [{ id: "d1", member: "task.status" }],
+			order: [{ by: "d1", dir: "desc" }],
 		};
 		const res = await call("/query/run", "admin", { query });
-		expect(res).toMatchObject({ status: 200, body: { columns: [{ id: "d0" }, { id: "m0" }] } });
 		expect(res.body.rows.map((r: unknown[]) => r[0])).toEqual(["open", "done"]);
+		const zero = {
+			...query,
+			dimensions: [{ id: "d0", member: "task.status" }],
+			order: [{ by: "d0", dir: "desc" as const }],
+		};
+		expect(await call("/query/run", "admin", { query: zero })).toMatchObject({
+			status: 400,
+			body: { error: { code: "QUERY_INVALID" } },
+		});
 	});
 });

@@ -18,7 +18,7 @@
 
 ### Fixes
 
-- A free query's ids are its own: `m0`, `d0` (as `dashboards_query` documented) or `m1`, `d1` alike. Each is checked to be used once, every `order`, `rankBy` and formula reference must name one of them (`QUERY_INVALID`, naming the path), and the engine reads them by position. Answers keep the client's ids in `columns`. Before, `order: [{ by: "d0" }]` reached Postgres as `ORDER BY 0`.
+- A free query's ids are its entries' positions (`m1`, `d1`, the second dimension `d2`), checked when it arrives (`QUERY_INVALID`, naming the path), so a query, its answer and its drill share one id space. `dashboards_query` takes any ids an agent gives and renumbers them, and no longer documents `m0`/`d0`. Before, `order: [{ by: "d0" }]` reached Postgres as `ORDER BY 0`.
 
 ## 0.1.1
 
