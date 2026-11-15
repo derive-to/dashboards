@@ -5,6 +5,7 @@ import {
 	recordDimensions,
 	type WireQuery,
 } from "@derive-to/dashboards-core";
+import { clientIds, positional } from "@derive-to/dashboards-core/schema";
 import { authorizeFree } from "../authorize";
 import { bodies, parseWith } from "../body";
 import { issueDrill } from "../drill-seal";
@@ -30,10 +31,20 @@ export async function freeExecution(
 		principal: user,
 		now: nowOf(rt.options),
 		calendar: calendarOf(rt.options),
-		query,
+		// The engine reads entries by position (d2 is the second dimension), whatever ids the client gave.
+		query: positional(query),
 		lock: [],
 		coverage: { applied: [], dropped: [] },
 	};
+}
+
+/** An answer's columns under the ids the client gave its entries (m0, revenue...), not the engine's positions. */
+function inClientIds<A extends { columns: readonly { id: string }[] }>(
+	answer: A,
+	query: WireQuery,
+): A {
+	const ids = clientIds(query);
+	return { ...answer, columns: answer.columns.map((c) => ({ ...c, id: ids.get(c.id) ?? c.id })) };
 }
 
 /** A free query's answer, with what a click on each of its rows drills into. */
@@ -46,11 +57,12 @@ async function runFree(
 	const x = await freeExecution(rt, principal, request, query);
 	const answer = await execute(x);
 	const drill = await issueDrill(
-		{ rt, principal: x.principal, origin: { kind: "query", query } },
+		{ rt, principal: x.principal, origin: { kind: "query", query: x.query } },
 		answer,
-		{ query, now: x.now },
+		{ query: x.query, now: x.now },
 	);
-	return drill === undefined ? wire(answer) : { ...wire(answer), drill };
+	const shown = inClientIds(wire(answer), query);
+	return drill === undefined ? shown : { ...shown, drill };
 }
 
 /** Free queries: the widget builder's preview, an agent's question. A different grant from viewing a dashboard. */
@@ -70,7 +82,8 @@ export function queryEndpoints(rt: Runtime) {
 			handler: ({ body, principal, request }) =>
 				streamLines(
 					body.queries.map(
-						(q) => async () => wire(await execute(await freeExecution(rt, principal, request, q))),
+						(q) => async () =>
+							inClientIds(wire(await execute(await freeExecution(rt, principal, request, q))), q),
 					),
 					concurrencyOf(rt),
 				),

@@ -61,6 +61,11 @@ export function checkAliases(query: WireQuery, ctx: z.RefinementCtx): void {
 			});
 }
 
+/** Each position alias and the id the query gave that entry, to answer in the client's own ids. */
+export function clientIds(query: WireQuery): Map<string, string> {
+	return new Map([...positions(query)].map(([id, alias]) => [alias, id]));
+}
+
 /** The query with each id replaced by its position alias and every reference following it. */
 export function positional<Q extends WireQuery>(query: Q): Q {
 	const to = positions(query);

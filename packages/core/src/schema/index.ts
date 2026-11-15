@@ -8,7 +8,7 @@ export {
 	SPEC_VERSION,
 	type Upgrade,
 } from "../document/upgrade";
-export { checkAliases, positional } from "./aliases";
+export { checkAliases, clientIds, positional } from "./aliases";
 export { type AnswerSchemas, answerSchemas, tileLineSchema } from "./answers";
 export { commandSchema, type ParsedCommands, parseCommands } from "./commands";
 export { customReadSchemas, groupedReadSchema, recordsReadSchema } from "./custom";

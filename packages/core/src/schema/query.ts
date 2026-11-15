@@ -3,7 +3,7 @@ import { NEGATIVE_OPS, NULL_OPS, POSITIVE_OPS, type WireFilter } from "../query/
 import type { FormulaNode, WireQuery } from "../query/types";
 import { parseDate, parseTextTime } from "../time/instant";
 import type { Issue } from "../types/primitives";
-import { checkAliases, positional } from "./aliases";
+import { checkAliases } from "./aliases";
 
 /**
  * The schemas everything from outside is checked against before anything reads it: queries,
@@ -159,9 +159,10 @@ export const wireQueryShape = z.strictObject({
 
 /**
  * A query from outside: its fields, then its ids checked (each used once, every reference to
- * one it has) and turned into the position aliases the engine reads (the second dimension is d2).
+ * one it has). The ids stay the client's; `positional` turns them into the aliases the engine
+ * reads (the second dimension is d2), and `clientIds` maps an answer's columns back.
  */
-export const wireQuerySchema = wireQueryShape.superRefine(checkAliases).transform(positional);
+export const wireQuerySchema = wireQueryShape.superRefine(checkAliases);
 
 export type ParsedQuery = { ok: true; query: WireQuery } | { ok: false; issues: Issue[] };
 

@@ -103,6 +103,7 @@ export const ENGLISH: Messages = {
 	editing: "Editing. Only you see these changes until you publish.",
 	publish: "Publish",
 	discard: "Discard",
+	doneEditing: "Done",
 	addWidget: "+ Add widget",
 	addToDashboard: "Add to dashboard",
 	editWidget: (title) => `Edit ${title}`,

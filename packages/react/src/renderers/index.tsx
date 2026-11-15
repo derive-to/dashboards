@@ -75,7 +75,8 @@ function Before(props: TileRendererProps & { index: number }) {
 	const { answer, index } = props;
 	const before = answer.compare?.rows[0];
 	const column = answer.columns[index];
-	if (before === undefined || column === undefined) return null;
+	// No value before (a rate over no rows) says nothing: "Before: –" is left out.
+	if (before === undefined || column === undefined || (before[index] ?? null) === null) return null;
 	const marks = props.drill?.props(before, column.id);
 	const text = props.messages.drillBefore(formatCell(before[index] ?? null, column, props));
 	// Its name says it is the period before ("Before: 170. Open what is behind it."), not a bare 170.

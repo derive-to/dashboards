@@ -6,11 +6,15 @@
 
 - A query's own filters (and each measure's `filter`, a lock, a required filter) can name the signed-in viewer: `{ member: "deal.owner", op: "equals", viewer: "id" }` answers "my deals". The viewer's values are bound on the server, as a row policy's are; a missing value (a public link, a viewer without the attribute) matches no rows, never more. The bound query keys the cache, the receipt and a records cursor, so two viewers never share an answer.
 - Percent measures read as percents on chart axes (50%, not 0.5).
+- `format: "duration"` on a sum, min, max, avg or percentile: its values are seconds, shown as "3.7 days" or "2 hr" in tiles, axes and drills.
+- Charts: the tooltip and the hover band follow the theme (no white box or gray slab in dark mode).
+- Editing: with no changes, Discard reads "Done" and leaves without asking "Discard all 0 changes?".
+- A number tile leaves out "Before: –" when the period before has no value.
 - Docs: React → With Tailwind: the layer order and the `--dd-*` token mapping for a Tailwind or shadcn/ui host.
 
 ### Fixes
 
-- A free query's ids are its own: `m0`, `d0` (as `dashboards_query` documented) or `m1`, `d1` alike. Each is checked to be used once, every `order`, `rankBy` and formula reference must name one of them (`QUERY_INVALID`, naming the path), and they are read by position. Before, `order: [{ by: "d0" }]` reached Postgres as `ORDER BY 0`.
+- A free query's ids are its own: `m0`, `d0` (as `dashboards_query` documented) or `m1`, `d1` alike. Each is checked to be used once, every `order`, `rankBy` and formula reference must name one of them (`QUERY_INVALID`, naming the path), and the engine reads them by position. Answers keep the client's ids in `columns`. Before, `order: [{ by: "d0" }]` reached Postgres as `ORDER BY 0`.
 
 ## 0.1.1
 

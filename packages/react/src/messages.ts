@@ -101,6 +101,8 @@ export type Messages = ReviewMessages &
 		editing: string;
 		publish: string;
 		discard: string;
+		/** Leaving edit mode with no changes: nothing to discard, so nothing is asked. */
+		doneEditing: string;
 		addWidget: string;
 		addToDashboard: string;
 		/** Screen-reader names of a tile's Edit and Remove, which say which tile. */

@@ -157,33 +157,23 @@ export type Unit = string;
 export type Numeric = "float" | { scale: number; stored: "decimal" | "minor_units" };
 
 /** One aggregate per measure, so each has one result type and one merge rule. */
+/** What every measure over a column may add: rows it reads, a duration format, a partition. */
+type OverColumn = {
+	of: Column | Expr;
+	where?: WireFilter;
+	/** `duration`: the values are seconds, shown as "3.7 days", "2 h". */
+	format?: "duration";
+	partitionBy?: DimensionName;
+};
+
 export type MeasureDef = MemberMeta & {
 	/** How partial results combine. `none` means they cannot be combined. */
 	merge: "sum" | "min" | "max" | "none";
 } & (
 		| { kind: "count"; distinct?: Column; where?: WireFilter }
-		| {
-				kind: "sum" | "min" | "max";
-				of: Column | Expr;
-				numeric: Numeric;
-				where?: WireFilter;
-				unit?: Unit;
-				partitionBy?: DimensionName;
-		  }
-		| {
-				kind: "avg";
-				of: Column | Expr;
-				numeric: Numeric;
-				where?: WireFilter;
-				partitionBy?: DimensionName;
-		  }
-		| {
-				kind: "percentile";
-				of: Column | Expr;
-				p: 50 | 75 | 90 | 95 | 99;
-				where?: WireFilter;
-				partitionBy?: DimensionName;
-		  }
+		| ({ kind: "sum" | "min" | "max"; numeric: Numeric; unit?: Unit } & OverColumn)
+		| ({ kind: "avg"; numeric: Numeric } & OverColumn)
+		| ({ kind: "percentile"; p: 50 | 75 | 90 | 95 | 99 } & OverColumn)
 		| {
 				kind: "ratio";
 				numerator: MeasureName;

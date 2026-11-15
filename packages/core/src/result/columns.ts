@@ -22,13 +22,16 @@ export function memberLabel(id: string, label?: string): string {
 	return label ?? words(lastPart(id));
 }
 
-/** How a measure's values read: its unit, and a ratio the model reads as a percent of one. */
+/** How a measure's values read: its unit, a ratio the model reads as a percent of one, a duration in seconds. */
 function readsAs(def: MeasureDef | undefined) {
 	const unit = def !== undefined && "unit" in def ? def.unit : undefined;
-	const percent = def?.kind === "ratio" && def.format === "percent";
+	const format = def !== undefined && "format" in def ? def.format : undefined;
+	const percent = def?.kind === "ratio" && format === "percent";
+	const duration = format === "duration";
 	return {
 		...(unit === undefined ? {} : { unit }),
 		...(percent ? { format: "percent" as const, fraction: true as const } : {}),
+		...(duration ? { format: "duration" as const } : {}),
 	};
 }
 

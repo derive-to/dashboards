@@ -133,6 +133,7 @@ export function formatTick(value: number, column?: ResultColumn, locale?: string
 		return new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 1 }).format(
 			column.fraction === true ? value : value / 100,
 		);
+	if (column?.format === "duration") return durationText(value, locale);
 	const currency = currencyOf(column?.unit);
 	const style = currency === undefined ? {} : { style: "currency" as const, currency };
 	return new Intl.NumberFormat(locale, {

@@ -101,6 +101,20 @@ function lineClick(drill: TileRendererProps["drill"], drawn: ReturnType<typeof t
  * What every chart is drawn with: the marks list is the keyboard path, so the chart itself is
  * not a second, empty tab stop (Recharts' own layer).
  */
+/** The tooltip in the theme's colors, light and dark; the hover band a soft wash, not a gray slab. */
+const TOOLTIP = {
+	separator: ": ",
+	contentStyle: {
+		background: "var(--dd-surface)",
+		border: "1px solid var(--dd-line)",
+		borderRadius: "var(--dd-radius)",
+		color: "var(--dd-ink)",
+	},
+	labelStyle: { color: "var(--dd-muted)" },
+	itemStyle: { color: "var(--dd-ink)" },
+	cursor: { fill: "var(--dd-line)", fillOpacity: 0.4, stroke: "var(--dd-line)" },
+} as const;
+
 const CHART = {
 	accessibilityLayer: false,
 	margin: { top: 4, right: 8, bottom: 0, left: 0 },
@@ -132,7 +146,7 @@ export function LineTile(props: TileRendererProps) {
 						tickFormatter={axisFormat(series, locale)}
 					/>
 					<Tooltip
-						separator=": "
+						{...TOOLTIP}
 						formatter={tooltipFormat(series, props)}
 						labelFormatter={tooltipLabel(props)}
 					/>
@@ -182,7 +196,7 @@ export function BarTile(props: TileRendererProps) {
 						tickFormatter={axisFormat(series, locale)}
 					/>
 					<Tooltip
-						separator=": "
+						{...TOOLTIP}
 						formatter={tooltipFormat(series, props)}
 						labelFormatter={tooltipLabel(props)}
 					/>

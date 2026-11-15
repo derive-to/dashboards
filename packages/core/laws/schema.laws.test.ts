@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CASES } from "../conformance/cases";
 import { ZONE_CASES } from "../conformance/cases-zones";
+import { positional } from "../src/schema/aliases";
 import { parseWireQuery } from "../src/schema/query";
 
 describe("the query schema", () => {
@@ -58,23 +59,21 @@ describe("the query schema", () => {
 		}
 	});
 
-	it("reads a query's own ids as positions, references following them", () => {
-		const parsed = parseWireQuery({
+	it("keeps a query's own ids, and reads them as positions, references following", () => {
+		const query = {
 			kind: "aggregate",
 			source: "job",
 			measures: [{ id: "m0", measure: "job.count" }],
 			dimensions: [{ id: "d0", member: "job.status" }],
 			calc: [{ id: "c0", formula: { ref: "m0", of: "total" } }],
 			order: [{ by: "d0", dir: "asc" }],
-		});
-		expect(parsed).toMatchObject({
-			ok: true,
-			query: {
-				measures: [{ id: "m1" }],
-				dimensions: [{ id: "d1" }],
-				calc: [{ id: "c1", formula: { ref: "m1", of: "total" } }],
-				order: [{ by: "d1", dir: "asc" }],
-			},
+		} as const;
+		expect(parseWireQuery(query)).toEqual({ ok: true, query });
+		expect(positional(query)).toMatchObject({
+			measures: [{ id: "m1" }],
+			dimensions: [{ id: "d1" }],
+			calc: [{ id: "c1", formula: { ref: "m1", of: "total" } }],
+			order: [{ by: "d1", dir: "asc" }],
 		});
 	});
 });

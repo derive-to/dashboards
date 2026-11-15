@@ -47,4 +47,8 @@ describe("an axis tick", () => {
 		expect(formatTick(1, ratio, "en-US")).toBe("100%");
 		expect(formatTick(42.5, points, "en-US")).toBe("42.5%");
 	});
+	it("reads a duration in seconds in its largest whole unit", () => {
+		const wait = { member: "m1", label: "Wait", type: "float", format: "duration" } as const;
+		expect(formatTick(7200, wait, "en-US")).toBe("2 hr");
+	});
 });
