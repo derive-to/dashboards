@@ -37,9 +37,10 @@ const USAGE = `Usage: derive-dashboards <command> [options]
       Write the library's tables for your own tool (drizzle-kit, SQL files).
   generate --orm sql --diff --out <file>
       Write only what the config's database lacks: new tables, columns, keys, indexes.
-  add filter-bar [--cwd <folder>] [--dry-run]
+  add filter-bar [--cwd <folder>] [--overwrite] [--dry-run]
       Add the Linear-style filter bar: the shadcn item when the app has components.json,
-      else the prebuilt bar's packages. Prints the one line left to change.
+      else the prebuilt bar's packages. Prints the one line left to change. --overwrite
+      replaces a copied shadcn bar with this version's.
 
   --config <file>   defaults to derive-dashboards.config.ts
   -h, --help        this text`;
@@ -53,6 +54,7 @@ type Flags = InitFlags & {
 	conformance?: string;
 	"dry-run"?: boolean;
 	cwd?: string;
+	overwrite?: boolean;
 };
 
 /** The schema file for a host's own tool. */
@@ -75,7 +77,9 @@ const COMMANDS: Record<string, (config: CliConfig, flags: Flags, io: Io) => Prom
 	init,
 	add(_config, flags, io) {
 		const cwd = flags.cwd === undefined ? io.cwd : resolve(io.cwd, flags.cwd);
-		return Promise.resolve(add({ ...io, cwd }, flags.args?.[0], flags["dry-run"] === true));
+		return Promise.resolve(
+			add({ ...io, cwd }, flags.args?.[0], flags["dry-run"] === true, flags.overwrite === true),
+		);
 	},
 	check(config, flags, io) {
 		if (flags.conformance !== undefined) return checkHost(io, flags.conformance);
@@ -136,6 +140,7 @@ const OPTIONS = {
 	conformance: { type: "string" },
 	"dry-run": { type: "boolean" },
 	cwd: { type: "string" },
+	overwrite: { type: "boolean" },
 	help: { type: "boolean", short: "h" },
 } as const;
 

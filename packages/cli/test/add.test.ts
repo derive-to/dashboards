@@ -67,4 +67,15 @@ describe("add filter-bar", () => {
 		expect(await run(["add", "filter-bar", "--dry-run", "--cwd", app.io.cwd], here.io)).toBe(0);
 		expect(here.out.join("\n")).toContain("components={{ FilterBar: DashboardFilterBar }}");
 	});
+
+	it("updates a copied shadcn bar only with --overwrite, and says how", async () => {
+		const app = await host({ "package.json": APP, "components.json": "{}" });
+		await (await import("node:fs/promises")).mkdir(join(app.io.cwd, "components"));
+		await writeFile(join(app.io.cwd, "components/filter-bar.tsx"), "// mine");
+		expect(await run(["add", "filter-bar", "--dry-run"], app.io)).toBe(0);
+		expect(app.out.join("\n")).toContain("run again with --overwrite");
+		const again = await host({ "package.json": APP, "components.json": "{}" });
+		expect(await run(["add", "filter-bar", "--dry-run", "--overwrite"], again.io)).toBe(0);
+		expect(again.out.join("\n")).toMatch(/filter-bar\.json --overwrite --yes/u);
+	});
 });

@@ -18,6 +18,18 @@ const SHADCN = "shadcn@4.23.0";
 
 type Manifest = { dependencies?: Record<string, string>; devDependencies?: Record<string, string> };
 
+/** The React version installed in the app, when it is: what will run, not what the range allows. */
+function installedReact(cwd: string): string | undefined {
+	try {
+		const manifest = JSON.parse(
+			readFileSync(join(cwd, "node_modules/react/package.json"), "utf8"),
+		) as { version?: string };
+		return manifest.version;
+	} catch {
+		return undefined;
+	}
+}
+
 /**
  * Why this folder is not an app to add the bar to, or undefined when it is: it needs its own
  * package.json (so no package manager walks up into a parent project), React 19, and the library.
@@ -35,7 +47,7 @@ function notAnApp(cwd: string): string | undefined {
 	const deps = { ...manifest.devDependencies, ...manifest.dependencies };
 	if (deps["derive-dashboards"] === undefined)
 		return `${file} does not list derive-dashboards. Install it first: npm install derive-dashboards`;
-	const react = deps["react"];
+	const react = installedReact(cwd) ?? deps["react"];
 	if (react === undefined)
 		return `${file} does not list react. The filter bar is a React component.`;
 	const major = /(\d+)/u.exec(react)?.[1];
@@ -72,7 +84,7 @@ const SHADCN_LINE = `import { DashboardFilterBar } from "@/components/filter-bar
  * your tokens. Without, it installs the prebuilt bar's packages. Either way it prints the one
  * provider change left to make. \`--dry-run\` prints the commands instead of running them.
  */
-export function add(io: Io, item: string | undefined, dryRun: boolean): number {
+export function add(io: Io, item: string | undefined, dryRun: boolean, overwrite = false): number {
 	if (item !== "filter-bar") {
 		io.err(`add knows one item: filter-bar.${item === undefined ? "" : ` Not "${item}".`}`);
 		return 2;
@@ -85,7 +97,7 @@ export function add(io: Io, item: string | undefined, dryRun: boolean): number {
 	const shadcn = existsSync(join(io.cwd, "components.json"));
 	const pm = packageManager(io.cwd);
 	const [command, args] = shadcn
-		? ["npx", [SHADCN, "add", registryItem()]]
+		? ["npx", [SHADCN, "add", registryItem(), ...(overwrite ? ["--overwrite", "--yes"] : [])]]
 		: [pm.name, [...pm.add, ...BAR_PEERS]];
 	io.out(
 		shadcn
@@ -100,6 +112,10 @@ export function add(io: Io, item: string | undefined, dryRun: boolean): number {
 			return 1;
 		}
 	}
+	if (shadcn && !overwrite && existsSync(join(io.cwd, "components/filter-bar.tsx")))
+		io.out(
+			"components/filter-bar.tsx was already there and shadcn keeps it unless you say yes. To update it to this version, commit, run again with --overwrite, and use git diff to put back your own changes.",
+		);
 	io.out(
 		`\nLast step, where you render dashboards (a client component in Next.js):\n\n${shadcn ? SHADCN_LINE : PREBUILT}\n\nMore: https://github.com/derive-to/dashboards/blob/main/docs/filters.md`,
 	);

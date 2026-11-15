@@ -105,15 +105,22 @@ Brand colors are the theme's `--dd-*` variables (`--dd-accent`, `--dd-ink`, `--d
   origin.
 - **The bar looks unstyled**: import `derive-dashboards/filter-bar/filter-bar.css` once, after
   `derive-dashboards/react/theme.css`.
-- **Bundle size**: the dashboard and bar are about 180 kB gzipped with React; load your dashboards
-  route lazily (`React.lazy`, `next/dynamic`) so other pages never pay for it.
+- **Bundle size** (measured in a fresh Vite app, gzipped, React included): a dashboard with the
+  built-in bar is about 121 kB of JavaScript and 6 kB of CSS; the prebuilt bar adds about 72 kB of
+  JavaScript (mostly Radix, cmdk and the calendar) and 7 kB of CSS. The shadcn bar costs about the
+  same, shared with any shadcn parts your app already has. Load your dashboards route lazily
+  (`React.lazy`, `next/dynamic`) so other pages never pay for it.
 
 ### Upgrading
 
-The prebuilt bar updates with the package. The shadcn bar is your code: after upgrading
-`derive-dashboards`, commit, run `npx derive-dashboards add filter-bar` again (it overwrites
-`components/filter-bar.tsx` with the new version), and use `git diff` to put back your own
-changes.
+The prebuilt bar updates with the package. The shadcn bar is your code, so `add` never replaces
+it on its own (it says so if one is there). To update it after upgrading `derive-dashboards`:
+
+```bash
+git commit -am "before filter bar update"
+npx derive-dashboards add filter-bar --overwrite
+git diff components/filter-bar.tsx   # put back your own changes
+```
 
 ## The shadcn bar
 
