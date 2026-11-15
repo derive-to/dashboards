@@ -2,7 +2,15 @@
 	"$schema": "https://biomejs.dev/schemas/2.5.15/schema.json",
 	"vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
 	"files": {
-		"includes": ["**", "!**/dist", "!**/node_modules", "!.claude", "!examples/acme/web/components/ui"]
+		"includes": [
+			"**",
+			"!**/dist",
+			"!**/node_modules",
+			"!.claude",
+			"!examples/acme/web/components/ui",
+			"!packages/filter-bar/src/ui",
+			"!packages/filter-bar/src/filter-bar.tsx"
+		]
 	},
 	"formatter": { "enabled": true, "indentStyle": "tab", "lineWidth": 100 },
 	"linter": {

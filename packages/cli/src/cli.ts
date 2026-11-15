@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { createTables, schemaDiff } from "derive-dashboards";
+import { add } from "./add";
 import { checkModel } from "./check";
 import { type CliConfig, loadConfig } from "./config";
 import { checkHost } from "./conformance";
@@ -36,6 +37,9 @@ const USAGE = `Usage: derive-dashboards <command> [options]
       Write the library's tables for your own tool (drizzle-kit, SQL files).
   generate --orm sql --diff --out <file>
       Write only what the config's database lacks: new tables, columns, keys, indexes.
+  add filter-bar [--dry-run]
+      Add the Linear-style filter bar: the shadcn item when the app has components.json,
+      else the prebuilt bar's packages. Prints the one line left to change.
 
   --config <file>   defaults to derive-dashboards.config.ts
   -h, --help        this text`;
@@ -47,6 +51,7 @@ type Flags = InitFlags & {
 	dialect?: string;
 	diff?: boolean;
 	conformance?: string;
+	"dry-run"?: boolean;
 };
 
 /** The schema file for a host's own tool. */
@@ -67,6 +72,9 @@ function need<T>(value: T | undefined, what: string): T {
 
 const COMMANDS: Record<string, (config: CliConfig, flags: Flags, io: Io) => Promise<number>> = {
 	init,
+	add(_config, flags, io) {
+		return Promise.resolve(add(io, flags.args?.[0], flags["dry-run"] === true));
+	},
 	check(config, flags, io) {
 		if (flags.conformance !== undefined) return checkHost(io, flags.conformance);
 		return checkModel(config, need(config.model, "model"), io);
@@ -102,7 +110,11 @@ const COMMANDS: Record<string, (config: CliConfig, flags: Flags, io: Io) => Prom
  * import, the config when there is one (its connection gives exact storage), else none.
  */
 function configFor(command: string | undefined, flags: Flags, cwd: string): Promise<CliConfig> {
-	if ((command === "generate" && flags.diff !== true) || flags.conformance !== undefined)
+	if (
+		command === "add" ||
+		(command === "generate" && flags.diff !== true) ||
+		flags.conformance !== undefined
+	)
 		return Promise.resolve({});
 	const optional = command === "init" && flags.from !== undefined;
 	if (optional && !existsSync(resolve(cwd, flags.config ?? "derive-dashboards.config.ts")))
@@ -120,6 +132,7 @@ const OPTIONS = {
 	dialect: { type: "string" },
 	diff: { type: "boolean" },
 	conformance: { type: "string" },
+	"dry-run": { type: "boolean" },
 	help: { type: "boolean", short: "h" },
 } as const;
 

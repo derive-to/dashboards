@@ -5,14 +5,14 @@
 // of `derive-dashboards/react` reaches core, never the server. (A package importing its own
 // subpaths needs `exports`, which node10 resolution lacks; attw is told so, since this package is
 // ESM only and every resolution a host uses, node16 and bundler, resolves it.)
-import {
-	mkdir, cp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 const root = new URL("..", import.meta.url).pathname;
 const target = join(root, "packages/derive-dashboards/dist");
-const PARTS = ["core", "react", "recharts", "cli"];
-const INTERNAL = /(["'])@derive-to\/dashboards-(core|react|recharts|cli)((?:\/[a-z]+)?)\1/gu;
+const PARTS = ["core", "react", "recharts", "filter-bar", "cli"];
+const INTERNAL =
+	/(["'])@derive-to\/dashboards-(core|react|recharts|filter-bar|cli)((?:\/[a-z]+)?)\1/gu;
 
 /**
  * A package manifest's exports, by subpath.
@@ -66,7 +66,10 @@ const registry = JSON.parse(await readFile(join(root, "registry.json"), "utf8"))
 await mkdir(join(target, "registry"), { recursive: true });
 for (const { files, ...item } of registry.items) {
 	const withContent = await Promise.all(
-		files.map(async (file) => ({ ...file, content: await readFile(join(root, file.path), "utf8") })),
+		files.map(async (file) => ({
+			...file,
+			content: await readFile(join(root, file.path), "utf8"),
+		})),
 	);
 	await writeFile(
 		join(target, "registry", `${item.name}.json`),

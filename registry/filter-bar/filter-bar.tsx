@@ -321,7 +321,7 @@ function OperatorMenu({
 					<ChevronDown className="size-3 opacity-60" aria-hidden />
 				</button>
 			</PopoverTrigger>
-			<PopoverContent className="w-40 p-1" role="menu" aria-label={`${label} operator`}>
+			<PopoverContent className="dd-fb w-40 p-1" role="menu" aria-label={`${label} operator`}>
 				{[false, true].map((neg) => (
 					<button
 						key={String(neg)}
@@ -419,9 +419,12 @@ function ValueList({
 	}, [values, pinned, needle, format, control]);
 	const pending = search !== debounced || loading;
 	const [active, setActive] = useState(0);
-	useEffect(() => {
+	// A new search starts at the first match (set while rendering, so no frame shows a stale row).
+	const [searched, setSearched] = useState(needle);
+	if (searched !== needle) {
+		setSearched(needle);
 		setActive(0);
-	}, [needle]);
+	}
 	const current = shown[Math.min(active, shown.length - 1)];
 	const optionId = (i: number) => `${id}-o${String(i)}`;
 	const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -825,7 +828,7 @@ function DateChip({
 							},
 						})}
 			/>
-			<PopoverContent className="w-auto max-w-[calc(100vw-16px)] p-0">
+			<PopoverContent className="dd-fb w-auto max-w-[calc(100vw-16px)] p-0">
 				<DatePicker
 					control={control}
 					pick={pick}
@@ -914,7 +917,7 @@ function FilterChip({
 	return (
 		<Popover open={open} onOpenChange={setOpen}>
 			{trigger}
-			<PopoverContent className="w-64 p-0">
+			<PopoverContent className="dd-fb w-64 p-0">
 				{number ? (
 					<NumberPicker
 						control={control}
@@ -1250,7 +1253,7 @@ function AddFilter({
 					<Kbd aria-hidden>F</Kbd>
 				</Button>
 			</PopoverTrigger>
-			<PopoverContent className="w-72 p-0">
+			<PopoverContent className="dd-fb w-72 p-0">
 				{textFilters.map((c) => (
 					<Collect key={c.id} control={c} onValues={onValues} />
 				))}
@@ -1350,7 +1353,7 @@ export function DashboardFilterBar({
 	const bar = { fields, options, timezone };
 	return (
 		<Ctx.Provider value={bar}>
-			<div className="pb-1">
+			<div className="dd-fb pb-1">
 				<div className="flex flex-wrap items-center gap-1.5" role="toolbar" aria-label="Filters">
 					{date === undefined ? null : (
 						<DateChip

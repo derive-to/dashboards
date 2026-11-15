@@ -1,13 +1,51 @@
 # Filters
 
-Every dashboard gets a filter bar from its controls. The built-in bar needs nothing. For a
-Linear-style bar (one chip per filter, F to add one, typed suggestions, date presets and ranges,
-number ranges, Undo), install the shadcn one.
+Every dashboard gets a filter bar from its controls. For a Linear-style bar (one chip per
+filter, F to add one, typed suggestions, date presets and ranges, number ranges, None, Undo),
+run one command in your app:
 
-## Add the shadcn filter bar
+```bash
+npx derive-dashboards add filter-bar
+```
+
+It picks the right kind for your app and prints the one line left to change:
+
+| Your app | What `add` does | The line to add |
+| --- | --- | --- |
+| Has shadcn/ui (a `components.json`) | adds the shadcn item: `components/filter-bar.tsx`, your code, your tokens | `components={{ FilterBar: DashboardFilterBar }}` |
+| Anything else: plain CSS, CSS modules, MUI, Chakra, styled-components, Tailwind without shadcn | installs the prebuilt bar's packages with your package manager | `components={{ FilterBar }}` plus one CSS import |
+
+Both are the same bar. Next.js App Router, Vite, React Router and Remix all work: the bar is a
+client component (`"use client"`), and it needs React 19.
+
+## The prebuilt bar (any React app)
+
+```tsx
+import "derive-dashboards/react/theme.css";
+import "derive-dashboards/filter-bar/filter-bar.css";
+import { FilterBar } from "derive-dashboards/filter-bar";
+import { createDashboardsClient, Dashboard, DashboardsProvider } from "derive-dashboards/react";
+
+const client = createDashboardsClient(); // talks to your handler at /api/dashboards
+
+export function Dashboards() {
+	return (
+		<DashboardsProvider client={client} components={{ FilterBar }}>
+			<Dashboard id="default:overview" />
+		</DashboardsProvider>
+	);
+}
+```
+
+Its stylesheet is scoped: every rule applies only inside the bar and its popovers (the `dd-fb`
+class), with no global resets and no cascade layers, so it cannot restyle your app and your
+app's global styles do not leak into it. Colors come from the theme's `--dd-*` variables: set
+`--dd-accent`, `--dd-ink`, `--dd-line`, `--dd-radius` and the rest to match your brand.
+
+## The shadcn bar
 
 In an app that already has shadcn/ui (Tailwind v4) and a dashboard running (see the
-[quick start](quick-start.md)), it is two changes.
+[quick start](quick-start.md)), `add` does step 1 for you; by hand it is two changes.
 
 **1. Install the item.** It ships inside the package, so it needs no hosted URL and always
 matches your installed version:
@@ -37,10 +75,9 @@ export function Dashboards() {
 }
 ```
 
-**No shadcn yet?** Follow shadcn's [Vite](https://ui.shadcn.com/docs/installation/vite) or
-[Next.js](https://ui.shadcn.com/docs/installation/next) setup first: it installs Tailwind v4,
-adds the `@/` alias to your bundler and `tsconfig`, and runs `npx shadcn@latest init`. Then do
-the two changes above.
+**No shadcn?** Use the prebuilt bar above. Or, to own the bar's code, follow shadcn's
+[Vite](https://ui.shadcn.com/docs/installation/vite) or
+[Next.js](https://ui.shadcn.com/docs/installation/next) setup first, then run `add` again.
 
 That is all. The bar reads what it needs from your model through `/meta`:
 
@@ -57,6 +94,9 @@ time zone, so a range never shifts by a day. Ranges from a link with times and o
 instants.
 
 ## Options
+
+Both bars take the same options. With the prebuilt one, import `DashboardFilterBar` from
+`derive-dashboards/filter-bar` instead.
 
 ```tsx
 import type { FilterBarProps } from "derive-dashboards/react";
@@ -102,7 +142,9 @@ The server checks every pick against its control, so a bar can never widen what 
 
 ## In this repo
 
-The item's source is `registry/filter-bar/filter-bar.tsx`. `pnpm build` writes it into the
-package (`dist/registry/filter-bar.json`); `pnpm registry:build` writes a hostable copy to
-`registry/dist/`. The Acme sample installs it with the shadcn CLI
+The bar's one source is `registry/filter-bar/filter-bar.tsx`. `pnpm build` writes it into the
+package as the shadcn item (`dist/registry/filter-bar.json`) and compiles it, with its own copies
+of the shadcn parts and a scoped stylesheet, as `derive-dashboards/filter-bar`
+(`packages/filter-bar`; `node scripts/sync-filter-bar.mjs --check` fails if the copy drifts).
+`pnpm registry:build` writes a hostable copy of the item to `registry/dist/`. The Acme sample installs it with the shadcn CLI
 (`examples/acme/web/components/filter-bar.tsx`), and a test keeps the two the same.

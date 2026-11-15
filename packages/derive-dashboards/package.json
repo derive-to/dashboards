@@ -73,6 +73,11 @@
 			"types": "./dist/recharts/index.d.mts",
 			"default": "./dist/recharts/index.mjs"
 		},
+		"./filter-bar": {
+			"types": "./dist/filter-bar/index.d.mts",
+			"default": "./dist/filter-bar/index.mjs"
+		},
+		"./filter-bar/filter-bar.css": "./dist/filter-bar/filter-bar.css",
 		"./cli": {
 			"types": "./dist/cli/index.d.mts",
 			"default": "./dist/cli/index.mjs"
@@ -99,7 +104,13 @@
 	"peerDependencies": {
 		"react": "^19.0.0",
 		"recharts": "^3.0.0",
-		"vitest": "^4.0.0 || ^5.0.0"
+		"vitest": "^4.0.0 || ^5.0.0",
+		"radix-ui": "^1.4.0",
+		"cmdk": "^1.1.0",
+		"react-day-picker": "^9.13.0 || ^10.0.0",
+		"lucide-react": ">=0.500.0",
+		"cn": "^0.5.0",
+		"class-variance-authority": "^0.7.0"
 	},
 	"peerDependenciesMeta": {
 		"react": {
@@ -109,6 +120,24 @@
 			"optional": true
 		},
 		"vitest": {
+			"optional": true
+		},
+		"radix-ui": {
+			"optional": true
+		},
+		"cmdk": {
+			"optional": true
+		},
+		"react-day-picker": {
+			"optional": true
+		},
+		"lucide-react": {
+			"optional": true
+		},
+		"cn": {
+			"optional": true
+		},
+		"class-variance-authority": {
 			"optional": true
 		}
 	},
@@ -172,6 +201,11 @@
 				"types": "./dist/recharts/index.d.mts",
 				"default": "./dist/recharts/index.mjs"
 			},
+			"./filter-bar": {
+				"types": "./dist/filter-bar/index.d.mts",
+				"default": "./dist/filter-bar/index.mjs"
+			},
+			"./filter-bar/filter-bar.css": "./dist/filter-bar/filter-bar.css",
 			"./cli": {
 				"types": "./dist/cli/index.d.mts",
 				"default": "./dist/cli/index.mjs"
