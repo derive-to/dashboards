@@ -2,7 +2,6 @@ import type { Doc, Tab } from "@derive-to/dashboards-core";
 import type { Showing } from "./board";
 import { useDashboards } from "./context";
 import type { DashboardProps } from "./Dashboard";
-import { FilterBar } from "./FilterBar";
 import { Grid } from "./Grid";
 import { Header } from "./Header";
 import type { Board } from "./useBoard";
@@ -74,7 +73,7 @@ export function Canvas(props: {
 }) {
 	const { board, shown } = props;
 	const { edit, panels, view } = board;
-	const Bar = useDashboards().filterBar ?? FilterBar;
+	const Bar = useDashboards().components.FilterBar;
 	const add = () => {
 		props.onBuild({});
 	};

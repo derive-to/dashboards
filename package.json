@@ -9,6 +9,7 @@
 	},
 	"scripts": {
 		"build": "pnpm -r run build && node scripts/assemble.mjs",
+		"registry:build": "npx shadcn@4.23.0 build -o registry/dist",
 		"check": "pnpm lint && pnpm lint:code && pnpm lint:purity && pnpm lint:casefold && pnpm lint:errors && pnpm audit:facts --check && pnpm test",
 		"lint": "biome check .",
 		"lint:fix": "biome check --write .",

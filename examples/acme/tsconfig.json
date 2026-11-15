@@ -5,6 +5,7 @@
 		"jsx": "react-jsx",
 		"lib": ["esnext", "dom", "dom.iterable"],
 		"paths": {
+			"@/*": ["./web/*"],
 			"derive-dashboards/core": ["../../packages/core/src/index.ts"],
 			"derive-dashboards/core/*": ["../../packages/core/src/*/index.ts"],
 			"derive-dashboards/react": ["../../packages/react/src/index.ts"],

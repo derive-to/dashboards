@@ -1,4 +1,10 @@
-import type { Control, Picks, Primitive } from "@derive-to/dashboards-core";
+import type {
+	Control,
+	MetaMember,
+	MetaResponse,
+	Picks,
+	Primitive,
+} from "@derive-to/dashboards-core";
 import { useContext } from "react";
 import useSWR from "swr";
 import { useDashboards } from "./context";
@@ -94,6 +100,32 @@ export function useControlValues(
 		return { values: own.filter((v) => String(v).toLowerCase().includes(needle)), loading: false };
 	}
 	return { values: fetched.data?.values ?? [], loading: fetched.isLoading };
+}
+
+/** A member in the viewer's meta: its own source's dimension, or one a join reaches. */
+export function fieldOf(meta: MetaResponse | undefined, member: string): MetaMember | undefined {
+	const [sourceName, a, b] = member.split(".");
+	const source = meta?.sources.find((s) => s.name === sourceName);
+	if (source === undefined || a === undefined) return undefined;
+	if (b === undefined) return source.dimensions.find((d) => d.id === member);
+	const join = source.joins.find((j) => j.name === a);
+	const target = meta?.sources.find((s) => s.name === join?.source);
+	return target?.dimensions.find((d) => d.id === `${target.name}.${b}`);
+}
+
+/**
+ * What the model says about each filter control's field: its type (a text list, a number, a yes
+ * or no), value tones, number buckets and unit. A filter bar draws the right picker from it, with
+ * nothing configured by the host. Undefined while loading, or for a viewer the meta is not open to.
+ */
+export function useFilterFields(
+	controls: readonly Control[],
+): Readonly<Record<string, MetaMember | undefined>> {
+	const { client } = useDashboards();
+	const { data } = useSWR(["dd-meta"], () => client.meta());
+	return Object.fromEntries(
+		controls.map((c) => [c.id, c.kind === "filter" ? fieldOf(data, c.member) : undefined]),
+	);
 }
 
 /** A control's own values, or for "lookup" the values its member has that this viewer can see. */

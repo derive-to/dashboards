@@ -45,6 +45,7 @@ tenant keys, every source must say how it is tied to them. A viewer who can read
 tile's source gets "no access", never zeros.
 
 Start with the [quick start](docs/quick-start.md), then [concepts](docs/concepts.md),
+[filters](docs/filters.md) (a Linear-style filter bar in three steps),
 [endpoints](docs/endpoints.md), [the store](docs/store.md) and [the CLI](docs/cli.md). To run
 your own data layer (ClickHouse, an API, your own SQL), see
 [a custom data layer](docs/custom-data-layer.md). The

@@ -121,7 +121,13 @@ export const acmeModel = defineModel({
 					tones: { urgent: "negative", high: "warning" },
 				},
 				// A drill breaks hours down by these edges: "< 2", "2 to 8", "8 or more".
-				hoursLogged: { kind: "number", column: "hours", label: "Hours", buckets: [2, 8] },
+				hoursLogged: {
+					kind: "number",
+					column: "hours",
+					label: "Hours",
+					buckets: [2, 8],
+					format: { unit: "h" },
+				},
 				createdAt: { kind: "time", column: "created_at", storage: "timestamptz" },
 				closedAt: { kind: "time", column: "closed_at", storage: "timestamptz" },
 			},
