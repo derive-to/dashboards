@@ -47,6 +47,11 @@ describe("an axis tick", () => {
 		expect(formatTick(1, ratio, "en-US")).toBe("100%");
 		expect(formatTick(42.5, points, "en-US")).toBe("42.5%");
 	});
+	it("shows whole amounts without .00, and cents when there are some", () => {
+		const money = { member: "m1", label: "Pipeline", type: "decimal" } as const;
+		expect(formatCell({ t: "decimal", v: "1168000.00" }, money, EN)).toBe("1,168,000");
+		expect(formatCell({ t: "decimal", v: "92.50" }, money, EN)).toBe("92.50");
+	});
 	it("shows whole percents from 10%, one decimal below it", () => {
 		const rate = {
 			member: "m1",

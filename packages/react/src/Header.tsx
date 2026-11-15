@@ -107,7 +107,8 @@ export function Header(props: HeaderProps) {
 				<Title doc={doc} edit={edit} isNew={props.unpublished === true} />
 				<div className="dd-header-actions">
 					{/* Never published, a link opens for no one else: there is nothing to share yet. */}
-					{props.unpublished === true ? null : <ShareButton link={props.link} />}
+					{/* While editing, a link would open the published version, not this draft. */}
+					{props.unpublished === true || editing ? null : <ShareButton link={props.link} />}
 					{editing || version === 0 ? null : (
 						<button
 							type="button"

@@ -14,6 +14,10 @@
 - Count axes tick in whole numbers; a percent axis over all-zero values reaches 100%, not 400%.
 - The chosen filter chip is filled, so an active filter reads at a glance.
 - Edit says Edit, not "Resume editing", when the open draft has no changes.
+- A number tile shows its change against the period before ("+17 from 0", "No change from 12"), not "Before: 0".
+- Whole amounts read without ".00" (1,168,000); amounts with cents keep two places.
+- Percent axes top out at a round step (30%, 50%, 100%), so ticks read 0, 10, 20, 30%.
+- Share is hidden while editing: a link opens the published dashboard, not the draft.
 - Docs: React → With Tailwind: the layer order and the `--dd-*` token mapping for a Tailwind or shadcn/ui host.
 
 ### Fixes

@@ -118,9 +118,10 @@ function formatText(
 
 /** Decimal text in the viewer's locale, exactly: Intl formats the digits, never a float. */
 function exactText(text: string, currency: string | undefined, locale?: string): string {
-	const digits = text.split(".")[1]?.length ?? 0;
+	const cents = text.split(".")[1] ?? "";
 	const style = currency === undefined ? {} : { style: "currency" as const, currency };
-	const places = currency === undefined ? Math.min(digits, 2) : 2;
+	// Whole amounts read without ".00" (1,168,000); anything with cents keeps two places.
+	const places = /^0*$/u.test(cents) ? 0 : currency === undefined ? Math.min(cents.length, 2) : 2;
 	const fraction = { minimumFractionDigits: places, maximumFractionDigits: places };
 	return new Intl.NumberFormat(locale, { ...fraction, ...style }).format(
 		// Intl formats decimal text exactly (ES2023 NumberFormat v3); the type only lacks the brand.

@@ -71,6 +71,9 @@ export type DrillMessages = {
 	drillCut: string;
 	/** A number's value in the period before: "Before: 30". */
 	drillBefore: (value: string) => string;
+	/** A number tile's change against the period before: "+17 from 0", or no change. */
+	beforeChange: (change: string, before: string) => string;
+	beforeSame: (before: string) => string;
 	/** A step that is the whole of the period before, in the breadcrumb. */
 	drillPeriodBefore: string;
 	/** The Items table's first column when the source names no noun. */
@@ -149,6 +152,8 @@ export const ENGLISH_DRILL: DrillMessages = {
 	drillSearch: "Search",
 	drillOnly: (numerator, count) => `Only ${numerator} (${count})`,
 	drillBefore: (value) => `Before: ${value}`,
+	beforeChange: (change, before) => `${change} from ${before}`,
+	beforeSame: (before) => `No change from ${before}`,
 	drillPeriodBefore: "The period before",
 	drillItem: "Item",
 	drillCut: "Only the first rows of this answer open; narrow the filters to open the rest.",
