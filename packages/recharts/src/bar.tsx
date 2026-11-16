@@ -23,7 +23,7 @@ import {
 	tooltipFormat,
 	tooltipLabel,
 } from "./parts";
-import { toSeries } from "./series";
+import { type Series, toSeries } from "./series";
 
 /** Category labels are cut to this many characters, with the whole name in the tooltip. */
 const LABEL = 24;

@@ -162,7 +162,12 @@ describe("the dashboard list", () => {
 		};
 		render(
 			<DashboardsProvider client={client} locale="en-US">
-				<DashboardList onOpen={(id) => opened.push(id)} linkFor={(id) => `/d/${id}`} />
+				<DashboardList
+					onOpen={(id) => {
+						opened.push(id);
+					}}
+					linkFor={(id) => `/d/${id}`}
+				/>
 			</DashboardsProvider>,
 		);
 		const row = await screen.findByRole("link", { name: "Reading" });
