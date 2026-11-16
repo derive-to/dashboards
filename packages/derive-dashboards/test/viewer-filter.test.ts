@@ -7,8 +7,7 @@ const firstCells = (rows: unknown): unknown[] => {
 	if (!Array.isArray(rows)) return [];
 	const list: readonly unknown[] = rows;
 	return list.map((row) => {
-		if (!Array.isArray(row)) return undefined;
-		const cells: readonly unknown[] = row;
+		const cells: readonly unknown[] = Array.isArray(row) ? row : [];
 		return cells[0];
 	});
 };
