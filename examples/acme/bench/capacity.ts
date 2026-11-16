@@ -6,9 +6,8 @@
 // It drops and refills the database it is given: point it at a scratch one. Conditions and the
 // last results are in bench/README.md; the machine and versions are printed with the results.
 
-import { execSync } from "node:child_process";
-import os from "node:os";
 import { Pool } from "pg";
+import { budgets, provenance } from "./capacity-report.ts";
 import { DASHBOARD, fill, serve, WIDGETS } from "./capacity-setup.ts";
 
 const DATABASE = process.env["DATABASE_URL"];
@@ -17,6 +16,16 @@ if (DATABASE === undefined)
 const TASKS = Number(process.argv[process.argv.indexOf("--tasks") + 1] ?? 0) || 500_000;
 const NOW = new Date(Date.UTC(2026, 10, 11, 12));
 const VIEWERS = ["ada", "grace", "hal"];
+const WARM_ROUNDS = 30;
+/** What each number is made of, so a reader knows the population behind a percentile. */
+const SAMPLES = {
+	cold: "each tile's first request on a new server and pool, as the admin, after fill and ANALYZE",
+	warm: `${String(WARM_ROUNDS)} rounds of every tile; viewers admin, row-policy member and the other tenant's admin in turn`,
+	drill: "30 Breakdown requests from the first status bar, as the admin",
+	concurrent:
+		"N workers each requesting tiles back to back for 5 s; throughput over the real elapsed span",
+	saturated: "40 tile requests at once on a pool of 2, each abandoned after 150 ms",
+};
 
 type Dash = ReturnType<typeof serve>;
 
@@ -60,13 +69,23 @@ const summary = (xs: number[]) => ({
 	max: pct(xs, 1),
 });
 
+/** A tile's time, which only counts when it answered: anything but 200 stops the bench. */
+async function timed(dash: Dash, person: string, widgetId: string): Promise<number> {
+	const r = await tile(dash, person, widgetId);
+	if (r.status !== 200)
+		throw new Error(
+			`${widgetId} for ${person} answered ${String(r.status)}: ${JSON.stringify(r.json)}`,
+		);
+	return r.ms;
+}
+
 /** Each tile's first answer on a fresh server and pool, then its warm times over `runs`. */
 async function tiles(dash: Dash, runs: number) {
 	const cold: Record<string, number> = {};
-	for (const w of WIDGETS) cold[w] = Number((await tile(dash, "ada", w)).ms.toFixed(1)); // oxlint-disable-line no-await-in-loop
+	for (const w of WIDGETS) cold[w] = Number((await timed(dash, "ada", w)).toFixed(1)); // oxlint-disable-line no-await-in-loop
 	const each: Record<string, number[]> = Object.fromEntries(WIDGETS.map((w) => [w, []]));
 	for (let i = 0; i < runs; i++)
-		for (const w of WIDGETS) each[w]?.push((await tile(dash, VIEWERS[i % 3] ?? "ada", w)).ms); // oxlint-disable-line no-await-in-loop
+		for (const w of WIDGETS) each[w]?.push(await timed(dash, VIEWERS[i % 3] ?? "ada", w)); // oxlint-disable-line no-await-in-loop
 	const byTile = Object.fromEntries(
 		Object.entries(each).map(([w, xs]) => [w, { p50: pct(xs, 0.5), p95: pct(xs, 0.95) }]),
 	);
@@ -98,7 +117,8 @@ async function drills(dash: Dash, runs: number) {
 
 /** `workers` viewers loading tiles back to back for `seconds`: throughput and latency. */
 async function concurrent(dash: Dash, workers: number, seconds: number) {
-	const end = performance.now() + seconds * 1000;
+	const started = performance.now();
+	const end = started + seconds * 1000;
 	const times: number[] = [];
 	let failed = 0;
 	await Promise.all(
@@ -114,7 +134,15 @@ async function concurrent(dash: Dash, workers: number, seconds: number) {
 			}
 		}),
 	);
-	return { workers, perSecond: Math.round(times.length / seconds), failed, ...summary(times) };
+	// Workers finish the request they are in after the deadline: throughput is over the real span.
+	const elapsed = (performance.now() - started) / 1000;
+	return {
+		workers,
+		elapsedS: Number(elapsed.toFixed(2)),
+		perSecond: Math.round(times.length / elapsed),
+		failed,
+		...summary(times),
+	};
 }
 
 /** A pool of 2 under 40 requests that give up after 150 ms: what comes back, and what is left. */
@@ -146,44 +174,30 @@ async function saturated(pool: Pool, small: Pool) {
 	};
 }
 
-async function machine(pool: Pool) {
-	const version = await pool.query("SHOW server_version");
-	const settings = await pool.query(
-		"SELECT name, setting FROM pg_settings WHERE name IN ('shared_buffers','work_mem','max_connections')",
-	);
-	const sizes = await pool.query(
-		"SELECT relname, n_live_tup::int AS rows FROM pg_stat_user_tables ORDER BY relname",
-	);
-	return {
-		date: new Date().toISOString().slice(0, 10),
-		commit: execSync("git rev-parse --short HEAD").toString().trim(),
-		cpu: os.cpus()[0]?.model,
-		cores: os.cpus().length,
-		memoryGb: Math.round(os.totalmem() / 2 ** 30),
-		os: `${os.type()} ${os.release()}`,
-		node: process.version,
-		postgres: version.rows[0].server_version as string,
-		settings: Object.fromEntries(settings.rows.map((r) => [r.name, r.setting])),
-		rows: Object.fromEntries(sizes.rows.map((r) => [r.relname, r.rows])),
-	};
-}
-
+const ONLY_SATURATED = process.argv.includes("--saturated-only");
 const admin = new Pool({ connectionString: DATABASE, max: 2 });
-await fill(admin, TASKS, NOW);
+// --saturated-only reruns the pool case on the data already there, for a change to cancellation.
+if (!ONLY_SATURATED) await fill(admin, TASKS, NOW);
 const pool = new Pool({ connectionString: DATABASE, max: 10 });
 const dash = serve(pool, NOW);
+const measured = ONLY_SATURATED
+	? {}
+	: {
+			tiles: await tiles(dash, WARM_ROUNDS),
+			drill: await drills(dash, 30),
+			concurrent: [
+				await concurrent(dash, 1, 5),
+				await concurrent(dash, 8, 5),
+				await concurrent(dash, 32, 5),
+			],
+		};
 const report = {
-	machine: await machine(admin),
+	machine: await provenance(admin),
+	samples: SAMPLES,
 	pool: 10,
-	tiles: await tiles(dash, 10),
-	drill: await drills(dash, 20),
-	concurrent: [
-		await concurrent(dash, 1, 5),
-		await concurrent(dash, 8, 5),
-		await concurrent(dash, 32, 5),
-	],
+	...measured,
 	saturated: await saturated(admin, new Pool({ connectionString: DATABASE, max: 2 })),
 };
-console.log(JSON.stringify(report, null, 2));
+console.log(JSON.stringify({ ...report, budgets: budgets(report) }, null, 2));
 await pool.end();
 await admin.end();
