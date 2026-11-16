@@ -12,7 +12,11 @@ export type Drag = {
 	cell: HTMLElement | null;
 	/** Where the pointer last was, for a drop the browser ends without a pointer up. */
 	last: { clientX: number; clientY: number };
+	/** The smallest the tile's kind reads at, which a resize never goes under. */
+	least: Size;
 };
+
+type Size = { w: number; h: number };
 
 export const KEYS: Record<string, { dx: number; dy: number }> = {
 	ArrowLeft: { dx: -1, dy: 0 },
@@ -38,21 +42,24 @@ export function stepOf(grid: HTMLElement | null): { x: number; y: number } {
 	return { x: column + columnGap, y: row + rowGap };
 }
 
-/** The smallest a person can resize a tile to: room for its title, its buttons and a number. */
-const SMALLEST = { w: 2, h: 2 };
-
 /**
  * The item moved or resized by whole cells: a move keeps the size; a resize keeps the top left,
- * stops at the grid's edge, and never makes a tile smaller than it can be read (one already
- * smaller stays as it is).
+ * stops at the grid's edge, and never makes a tile smaller than its kind reads at (core's
+ * `smallestFor`; one already smaller stays as it is).
  */
-function shifted(item: LayoutItem, mode: Mode, dx: number, dy: number): LayoutItem {
+function shifted(
+	item: LayoutItem,
+	how: { mode: Mode; least: Size },
+	by: { dx: number; dy: number },
+): LayoutItem {
+	const { mode, least } = how;
+	const { dx, dy } = by;
 	return mode === "move"
 		? { ...item, x: Math.max(0, item.x + dx), y: Math.max(0, item.y + dy) }
 		: {
 				...item,
-				w: Math.min(Math.max(Math.min(SMALLEST.w, item.w), item.w + dx), GRID_COLUMNS - item.x),
-				h: Math.max(Math.min(SMALLEST.h, item.h), item.h + dy),
+				w: Math.min(Math.max(Math.min(least.w, item.w), item.w + dx), GRID_COLUMNS - item.x),
+				h: Math.max(Math.min(least.h, item.h), item.h + dy),
 			};
 }
 
@@ -60,17 +67,22 @@ function shifted(item: LayoutItem, mode: Mode, dx: number, dy: number): LayoutIt
 export function dragged(d: Drag, event: { clientX: number; clientY: number }): LayoutItem {
 	const dx = Math.round((event.clientX - d.x0) / d.step.x);
 	const dy = Math.round((event.clientY - d.y0) / d.step.y);
-	return shifted(d.start, d.mode, dx, dy);
+	return shifted(d.start, d, { dx, dy });
 }
 
 /**
  * One arrow key's move: the nearest place in that direction where the layout really changes,
  * so moving down past a tile takes one press, not as many as it is tall.
  */
-export function nextStep(tab: Tab, item: LayoutItem, mode: Mode, key: { dx: number; dy: number }) {
+export function nextStep(
+	tab: Tab,
+	item: LayoutItem,
+	how: { mode: Mode; least: Size },
+	key: { dx: number; dy: number },
+) {
 	const before = JSON.stringify(placeItem(tab.layout, item));
 	for (let n = 1; n <= 48; n += 1) {
-		const next = shifted(item, mode, key.dx * n, key.dy * n);
+		const next = shifted(item, how, { dx: key.dx * n, dy: key.dy * n });
 		if (JSON.stringify(placeItem(tab.layout, next)) !== before) return next;
 	}
 	return item;

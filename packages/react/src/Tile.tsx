@@ -16,6 +16,8 @@ type Props = {
 	actions?: ReactNode;
 	/** What changed about it, beside its title: New, Edited, Moved, or a preview's mark. */
 	badge?: ReactNode;
+	/** The span most tiles cover (`spanKey`), said once for the dashboard, not on each tile. */
+	sharedSpan?: string | undefined;
 };
 
 /** Refusals that last only until the dashboard is read again, never shown as errors. */
@@ -118,17 +120,44 @@ const hasRows = (result: TileResult | undefined) =>
 	result.unreadable !== true &&
 	result.rows.length > 0;
 
-/** The time a tile's answer covers, as it read it ("Oct 15, 2026 to Nov 14, 2026"), so a reader knows its window. */
-function Span({ result }: { result: Props["result"] }) {
+/** The time a tile's answer covers, as a key two tiles share when they cover the same days. */
+export const spanKey = (result: TileResult | undefined): string | undefined => {
+	if (result === undefined || "error" in result) return undefined;
+	const range = result.receipt.range;
+	return range === undefined ? undefined : `${range.from}|${range.to}`;
+};
+
+/**
+ * The time a tile's answer covers, as it read it ("Oct 15 to Nov 14"), so a reader knows its
+ * window. A tile covering the span most tiles do leaves it to the dashboard, which says it once.
+ */
+export function Span({ result, shared }: { result: Props["result"]; shared?: string | undefined }) {
 	const format = useDashboards();
 	if (result === undefined || "error" in result) return null;
 	const range = result.receipt.range;
-	if (range === undefined) return null;
+	if (range === undefined || (shared !== undefined && spanKey(result) === shared)) return null;
 	const zone = result.receipt.calendar.timezone;
 	const day = (at: string) => formatInstantAt(at, "day", format.locale, zone);
 	return (
 		<p className="dd-tile-span">{format.messages.drillRange(day(range.from), day(range.to))}</p>
 	);
+}
+
+/**
+ * The span most of the tiles cover, when at least two do and they are most of them: the
+ * dashboard says it once and those tiles leave it out. None when the tiles disagree.
+ */
+export function sharedSpan(results: ReadonlyMap<string, TileResult>): string | undefined {
+	const counts = new Map<string, number>();
+	let spans = 0;
+	for (const result of results.values()) {
+		const key = spanKey(result);
+		if (key === undefined) continue;
+		spans += 1;
+		counts.set(key, (counts.get(key) ?? 0) + 1);
+	}
+	const [top] = [...counts].toSorted((a, b) => b[1] - a[1]);
+	return top !== undefined && top[1] >= 2 && top[1] * 2 > spans ? top[0] : undefined;
 }
 
 /**
@@ -166,7 +195,7 @@ export const Tile = memo(function Tile(props: Props) {
 					{props.actions}
 				</span>
 			</header>
-			<Span result={props.result} />
+			<Span result={props.result} shared={props.sharedSpan} />
 			<div className="dd-tile-body">
 				<Body
 					widget={props.widget}

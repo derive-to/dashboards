@@ -68,6 +68,7 @@ const list = z.looseObject({
 		z.looseObject({
 			id: z.string(),
 			title: z.string(),
+			description: z.string().exactOptional(),
 			version: z.number(),
 			unpublished: z.literal(true).exactOptional(),
 		}),

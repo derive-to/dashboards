@@ -1,8 +1,8 @@
 import type { TileAnswer } from "@derive-to/dashboards-core";
 import { ENGLISH, type TileRendererProps } from "@derive-to/dashboards-react";
 import { describe, expect, it } from "vitest";
-import { tooltipFormat } from "../src/charts";
 import { toSeries } from "../src/index";
+import { tooltipFormat } from "../src/parts";
 
 type Rows = Pick<TileAnswer, "columns" | "rows">;
 

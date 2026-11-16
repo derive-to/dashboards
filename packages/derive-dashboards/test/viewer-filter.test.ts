@@ -2,6 +2,16 @@ import { describe, expect, it } from "vitest";
 import { deriveDashboards } from "../src/index";
 import { call, fixtureOptions } from "./fixture";
 
+/** The first cell of each row of an answer, read without trusting its shape. */
+const firstCells = (rows: unknown): unknown[] => {
+	if (!Array.isArray(rows)) return [];
+	const list: readonly unknown[] = rows;
+	return list.map((row) => {
+		const cells: readonly unknown[] = Array.isArray(row) ? row : [];
+		return cells[0];
+	});
+};
+
 // A tile's own filter on the signed-in viewer ("my tasks"), bound per viewer like a row policy.
 const mine = {
 	kind: "aggregate",
@@ -35,8 +45,7 @@ describe("a query filter on the viewer", () => {
 			order: [{ by: "d1", dir: "desc" }],
 		};
 		const res = await call("/query/run", "admin", { query });
-		const { rows } = res.body as { rows: unknown[][] };
-		expect(rows.map((r) => r[0])).toEqual(["open", "done"]);
+		expect(firstCells(res.body.rows)).toEqual(["open", "done"]);
 		const zero = {
 			...query,
 			dimensions: [{ id: "d0", member: "task.status" }],

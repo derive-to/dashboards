@@ -8,7 +8,7 @@ const ORPHAN = { w: 6, h: 4 };
 const clamp = (n: number, low: number, high: number) =>
 	Math.min(Math.max(Math.trunc(n), low), high);
 
-function overlaps(a: LayoutItem, b: LayoutItem): boolean {
+export function overlaps(a: LayoutItem, b: LayoutItem): boolean {
 	return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 }
 

@@ -33,9 +33,9 @@ export function positional<Q extends WireQuery>(query: Q): Q {
 	const to = new Map<string, string>();
 	for (const [key, prefix] of LISTS)
 		for (const [i, entry] of (query[key] ?? []).entries()) to.set(entry.id, `${prefix}${i + 1}`);
-	// Each list renumbers with its own prefix, so an alias keeps its kind: m to m, c to c.
-	// oxlint-disable-next-line typescript/no-unsafe-type-assertion
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- an id maps only to an id of its own list (m to m, d to d), so it keeps its kind
 	const alias = <A extends string>(id: A): A => (to.get(id) ?? id) as A;
+	// Each kind of node is rebuilt as itself, so its arguments keep their count.
 	const formula = (node: FormulaNode): FormulaNode => {
 		if ("ref" in node) return { ...node, ref: alias(node.ref) };
 		if (!("args" in node)) return node;

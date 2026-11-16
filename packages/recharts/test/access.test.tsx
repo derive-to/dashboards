@@ -22,6 +22,7 @@ const answer = {
 		["W3", 4, 6],
 	],
 	status: "complete",
+	receipt: { calendar: { timezone: "UTC", weekStart: 1, fiscalYearStartMonth: 1 } },
 } as unknown as TileAnswer;
 
 const widget = { kind: "line", title: "Weekly work", queries: {} } as const;

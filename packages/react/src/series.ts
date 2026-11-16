@@ -1,5 +1,6 @@
 import {
 	isMark,
+	type Receipt,
 	type ResultCell,
 	type ResultColumn,
 	type ResultRows,
@@ -179,3 +180,49 @@ function splitKey(cells: readonly ResultCell[]): string {
  */
 export const rowAt = (drawn: Drawn, point: number | Point, seriesKey: string): number | undefined =>
 	drawn.rowAt(point, seriesKey);
+
+const DAY = 86_400_000;
+const DAYS: Partial<Record<string, number>> = { day: 1, week: 7 };
+const MONTHS: Partial<Record<string, number>> = { month: 1, quarter: 3, year: 12 };
+
+/** A calendar date ("2026-11-16") as the UTC midnight that names it. */
+const dateOf = (text: string) => {
+	const [year = 0, month = 1, day = 1] = text.slice(0, 10).split("-").map(Number);
+	return Date.UTC(year, month - 1, day);
+};
+
+/** Where a bucket that starts on a calendar date ends, at its grain; none for a grain it cannot step. */
+function bucketEnd(start: number, grain: string): number | undefined {
+	const days = DAYS[grain];
+	if (days !== undefined) return start + days * DAY;
+	const months = MONTHS[grain];
+	if (months === undefined) return undefined;
+	const at = new Date(start);
+	return Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + months, at.getUTCDate());
+}
+
+/** An instant as the calendar day it falls on in a zone, named as a bucket names its day. */
+const dayIn = (instant: string, timeZone: string) =>
+	new Intl.DateTimeFormat("en-CA", {
+		timeZone,
+		year: "numeric",
+		month: "2-digit",
+		day: "2-digit",
+	}).format(new Date(instant));
+
+/**
+ * Whether the answer's last time bucket is still running: the range ends before the bucket
+ * does, as this week does on its Monday. Its value is not final, so a chart marks it rather
+ * than draw it as a fall.
+ */
+export function lastBucketOpen(
+	answer: Pick<TileAnswer, "columns" | "rows"> & { receipt: Pick<Receipt, "range" | "calendar"> },
+): boolean {
+	const grain = answer.columns[0]?.grain;
+	const to = answer.receipt.range?.to;
+	const last = answer.rows.findLast((row) => typeof row[0] === "string")?.[0];
+	if (grain === undefined || to === undefined || typeof last !== "string") return false;
+	if (!/^\d{4}-\d{2}-\d{2}/u.test(last)) return false;
+	const end = bucketEnd(dateOf(last), grain);
+	return end !== undefined && dateOf(dayIn(to, answer.receipt.calendar.timezone)) + DAY < end;
+}

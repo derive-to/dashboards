@@ -60,6 +60,7 @@ describe("the query schema", () => {
 		} as const;
 		expect(parseWireQuery(query)).toMatchObject({
 			ok: false,
+			// oxlint-disable-next-line typescript/no-unsafe-assignment -- an asymmetric matcher is typed any by Vitest
 			issues: expect.arrayContaining([expect.objectContaining({ path: ["measures", 0, "id"] })]),
 		});
 		expect(positional(query)).toMatchObject({

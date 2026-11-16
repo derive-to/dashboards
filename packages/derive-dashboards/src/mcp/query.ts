@@ -32,7 +32,7 @@ export type QueryContext = {
 // Any ids an agent gives (m0, revenue) are renumbered to positions; its answers are text, so they never show.
 const question = wireQueryShape
 	.extend({ kind: z.literal("aggregate").optional() })
-	.transform((q) => positional({ ...q, kind: "aggregate" as const }));
+	.transform((query) => positional({ ...query, kind: "aggregate" as const }));
 
 // Strict: a field this tool does not take (`dashboardId` for `dashboard`, say) is named, not dropped.
 export const queryInput = z.strictObject({

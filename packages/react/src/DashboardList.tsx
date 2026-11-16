@@ -2,6 +2,7 @@ import type { DashboardListResponse } from "@derive-to/dashboards-core";
 import { useId, useState } from "react";
 import useSWR from "swr";
 import { useDashboards } from "./context";
+import { Row } from "./DashboardListRow";
 
 /** The SWR key of the dashboard list, refreshed whenever a dashboard is made, published or discarded. */
 export const LIST_KEY = "dd-list";
@@ -87,8 +88,8 @@ function Search(props: {
 }
 
 /**
- * The dashboards, each a button named for the dashboard that opens it; the viewer's unpublished
- * ones say so, as the button's description rather than its name.
+ * The dashboards, each named for itself, its description and Draft as its description rather
+ * than its name. With `linkFor` each is a link and a published one has Copy link beside it.
  */
 function Items({
 	items,
@@ -107,20 +108,18 @@ function Items({
 		<ul>
 			{items.map((d, i) => (
 				<li key={d.id}>
-					<button
-						type="button"
-						aria-label={d.title}
-						aria-describedby={d.unpublished === true ? `${base}-${String(i)}` : undefined}
-						aria-current={d.id === current ? "page" : undefined}
-						onClick={() => {
-							onOpen(d.id);
-						}}
-					>
-						<span className="dd-list-name">{d.title}</span>
-						{d.unpublished === true ? (
-							<em id={`${base}-${String(i)}`}>{messages.unpublished}</em>
-						) : null}
-					</button>
+					<Row
+						d={d}
+						href={linkFor?.(d.id)}
+						current={d.id === current}
+						describedBy={`${base}-${String(i)}`}
+						onOpen={onOpen}
+					/>
+					<span hidden id={`${base}-${String(i)}`}>
+						{[d.unpublished === true ? messages.unpublished : undefined, d.description]
+							.filter((part) => part !== undefined)
+							.join(". ")}
+					</span>
 					{/* A never-published draft is only its maker's: there is nothing to link others to. */}
 					{linkFor === undefined || d.unpublished === true ? null : (
 						<CopyLink id={d.id} title={d.title} linkFor={linkFor} />
@@ -173,7 +172,10 @@ export function DashboardList({
 	const [search, setSearch] = useState("");
 	const all = list.data?.dashboards ?? [];
 	const words = search.trim().toLocaleLowerCase();
-	const shown = words === "" ? all : all.filter((d) => d.title.toLocaleLowerCase().includes(words));
+	const shown =
+		words === ""
+			? all
+			: all.filter((d) => `${d.title} ${d.description ?? ""}`.toLocaleLowerCase().includes(words));
 	const { making, error, create } = useCreate(onOpen, async () => {
 		await list.mutate();
 	});
