@@ -1,4 +1,4 @@
-import { assert, boolean, double, property } from "fast-check";
+import { assert, double, property } from "fast-check";
 import { describe, expect, it } from "vitest";
 import { niceTicks, percentTicks, yAxis } from "../src/axis";
 
@@ -43,7 +43,7 @@ describe("a value axis", () => {
 
 	it("counts in whole numbers only", () => {
 		assert(
-			property(double({ min: 1, max: 1e9, noNaN: true }), boolean(), (max) => {
+			property(double({ min: 1, max: 1e9, noNaN: true }), (max) => {
 				const ticks = niceTicks(Math.ceil(max), true);
 				expect(ticks.filter((t) => !Number.isInteger(t))).toEqual([]);
 				expect(ticks.at(-1)).toBeGreaterThanOrEqual(Math.ceil(max));
