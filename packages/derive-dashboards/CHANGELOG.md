@@ -25,6 +25,41 @@
 
 - A free query's ids are its entries' positions (`m1`, `d1`, the second dimension `d2`), checked when it arrives (`QUERY_INVALID`, naming the path), so a query, its answer and its drill share one id space. `dashboards_query` takes any ids an agent gives and renumbers them, and no longer documents `m0`/`d0`. Before, `order: [{ by: "d0" }]` reached Postgres as `ORDER BY 0`.
 
+## 0.2.0
+
+### Minor Changes
+
+- 57d4bf3: Filters: every dashboard now has a modern filter bar by default, with no extra packages. One
+  chip per filter (field, is or is not, values, remove), the first four unset filters on the bar
+  and the rest in a Filter menu (F) that reads typed words ("stat rev", "last 90"), a searchable
+  value list with None, date presets with a two-month calendar read in the dashboard's time zone,
+  number ranges from the model's buckets, Undo, Reset, and a one-row bar with a sheet on phones.
+  Its styles are `dd-fb-*` classes and `--dd-fb-*` variables in the `derive-dashboards` layer, so
+  any host CSS wins. `FilterBar` takes `pinned`, `icons`, `renderMark` and `formatValue`; its words
+  are `messages.filterBar` (`ENGLISH_FILTERS`), and date presets use `messages.range`, whose
+  English now says "Today", "Last month" and "Previous 3 months". `filterRules`, `Popover`,
+  `useFilterFields` and `useControlValues` serve custom bars, and the provider takes
+  `components={{ FilterBar }}`. `npx derive-dashboards add filter-bar` copies a shadcn/ui version
+  into a shadcn app.
+  
+  The react part now declares `react-dom` as a peer. `/meta` dimensions carry `tones`, `buckets`
+  and `unit`; lookup values come back in the model's declared order; a filter pick with `set` or
+  `notSet` takes no values. `FilterBarProps` gains the dashboard's `timezone`.
+  
+  Breaking: `theme.css` is light unless the host sets `data-theme="dark"` (or `"system"` to follow
+  the viewer's OS) on `<html>`; it used to follow the OS by default. A dashboard that cannot load
+  shows the handler's reason for a refusal instead of a retry button.
+- 326b81f: Needs Node 24 or later (was 22.18). Node 24 is the LTS every major host runs; CI tests on it.
+- 73e253b: Dashboards look right by default, however they were saved.
+  
+  - **Layout:** a viewer never sees a hole, an overlap or a squashed tile. Each kind of tile has a smallest size it reads at, and the editor's resize stops there too. Rows close their gaps and share any spare columns, and a tile beside a taller one matches its height. The saved layout is untouched (`viewLayout` in core).
+  - **Axes:** every value axis steps in round numbers from 0 (0, 50, 100, 150), counts in whole numbers, and reaches a stacked bar's total.
+  - **Bars by category lie down,** so every name is shown. Bars over time stand up.
+  - **The time bucket still running is marked "so far":** shaded on a line, faint on a bar, and named in the tooltip. It no longer reads as a fall.
+  - **The date range most tiles share is shown once,** under the filters. A tile shows its own range only when it differs.
+  - **The dashboard list opens again:** Copy link no longer covers its row. Rows are links, so Cmd-click opens a new tab, and each shows its description. The list response carries `description`.
+  - Larger headline numbers. The Draft label beside a long name is never cut off.
+
 ## 0.1.1
 
 ### Changes
