@@ -720,6 +720,10 @@
 		align-items: start;
 	}
 	.dd-builder-panel {
+		position: sticky;
+		top: 12px;
+		max-height: calc(100vh - 24px);
+		overflow-y: auto;
 		background: var(--dd-surface);
 		border: 1px solid var(--dd-line);
 		border-radius: var(--dd-radius);
@@ -739,6 +743,29 @@
 		display: flex;
 		justify-content: space-between;
 		align-items: baseline;
+	}
+	.dd-section-toggle {
+		font: inherit;
+		background: none;
+		border: 0;
+		padding: 0;
+		cursor: pointer;
+		text-align: left;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		min-width: 0;
+		flex: 1;
+		color: inherit;
+	}
+	.dd-section-summary {
+		color: var(--dd-ink);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.dd-builder-section[data-open="false"]:hover {
+		background: var(--dd-accent-soft);
 	}
 	.dd-builder-section h4 {
 		margin: 0;

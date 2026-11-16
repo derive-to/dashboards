@@ -5,7 +5,7 @@ import { CalcSection } from "./Calcs";
 import { FilterSection } from "./Filters";
 import { GroupSection } from "./Groups";
 import { Preview } from "./Preview";
-import { Chip, KeptNote, MeasureSection } from "./Sections";
+import { Chip, KeptNote, MeasureSection, OpenSection } from "./Sections";
 import { TimeSection } from "./Time";
 import { type Builder, useBuilder, useEscapeToLeave } from "./useBuilder";
 
@@ -173,6 +173,9 @@ export function WidgetBuilder({
 	...actions
 }: WidgetBuilderProps) {
 	const b = useBuilder(initial);
+	const { messages } = useDashboards();
+	// A new widget opens on its measure; an existing one opens folded, each part one line.
+	const [open, setOpen] = useState(initial === undefined ? messages.measure : undefined);
 	const root = useRef<HTMLDivElement>(null);
 	useEscapeToLeave(root, JSON.stringify(b.widget), actions.onCancel);
 	return (
@@ -190,11 +193,13 @@ export function WidgetBuilder({
 			)}
 			<div className="dd-builder-body">
 				<div className="dd-builder-panel">
-					<MeasureSection b={b} />
-					<TimeSection b={b} />
-					<GroupSection b={b} />
-					<FilterSection b={b} />
-					<CalcSection b={b} />
+					<OpenSection.Provider value={{ open, setOpen }}>
+						<MeasureSection b={b} />
+						<TimeSection b={b} />
+						<GroupSection b={b} />
+						<FilterSection b={b} />
+						<CalcSection b={b} />
+					</OpenSection.Provider>
 					<OptionsSection b={b} />
 				</div>
 				<div className="dd-builder-main">

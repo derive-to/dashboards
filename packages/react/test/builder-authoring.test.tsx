@@ -34,10 +34,16 @@ async function started(runs: WireQuery[]) {
 	await expect.poll(() => runs.length).toBeGreaterThan(0);
 }
 
+/** Opens a folded section of the panel by its title. */
+const openSection = (title: RegExp) => {
+	fireEvent.click(screen.getByRole("button", { name: title, expanded: false }));
+};
+
 describe("the builder's time", () => {
 	it("offers every grain, and a rolling custom range of complete units", async () => {
 		const runs: WireQuery[] = [];
 		await started(runs);
+		openSection(/^Over time/u);
 		for (const g of ["hour", "quarter", "year"])
 			expect(screen.getByRole("button", { name: g })).toBeTruthy();
 		fireEvent.click(screen.getByRole("button", { name: "quarter" }));
@@ -56,6 +62,7 @@ describe("the builder's time", () => {
 	it("takes fixed days with both ends included, and refuses an end before the start", async () => {
 		const runs: WireQuery[] = [];
 		await started(runs);
+		openSection(/^Over time/u);
 		fireEvent.click(screen.getByRole("button", { name: "Custom" }));
 		fireEvent.click(screen.getByRole("button", { name: "Between dates" }));
 		const [from, to] = [screen.getByLabelText("Between dates"), screen.getByLabelText("to")];

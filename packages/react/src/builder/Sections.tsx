@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { createContext, type ReactNode, useContext, useState } from "react";
 import { useDashboards } from "../context";
 import { keptAside } from "./base";
 import { measureOptions } from "./options";
@@ -7,20 +7,57 @@ import type { Builder } from "./useBuilder";
 
 export type SectionProps = { b: Builder };
 
-/** A titled part of the builder's panel, with its add link. */
-export function Section(props: { title: string; onAdd?: () => void; children: ReactNode }) {
+/** Which section of the panel is open: one at a time, the others folded to a line. */
+export const OpenSection = createContext<
+	{ open: string | undefined; setOpen: (title: string | undefined) => void } | undefined
+>(undefined);
+
+/**
+ * A titled part of the builder's panel, with its add link. Inside an `OpenSection`, only the open
+ * one shows its parts; the rest are one line each, saying what they hold.
+ */
+export function Section(props: {
+	title: string;
+	summary?: string;
+	onAdd?: () => void;
+	children: ReactNode;
+}) {
 	const { messages } = useDashboards();
+	const fold = useContext(OpenSection);
+	const open = fold === undefined || fold.open === props.title;
+	const { onAdd } = props;
 	return (
-		<section className="dd-builder-section">
+		<section className="dd-builder-section" data-open={open}>
 			<header>
-				<h4>{props.title}</h4>
-				{props.onAdd === undefined ? null : (
-					<button type="button" className="dd-link" onClick={props.onAdd}>
+				{fold === undefined ? (
+					<h4>{props.title}</h4>
+				) : (
+					<button
+						type="button"
+						className="dd-section-toggle"
+						aria-expanded={open}
+						onClick={() => fold.setOpen(open ? undefined : props.title)}
+					>
+						<h4>{props.title}</h4>
+						{open || props.summary === undefined ? null : (
+							<span className="dd-section-summary">{props.summary}</span>
+						)}
+					</button>
+				)}
+				{onAdd === undefined ? null : (
+					<button
+						type="button"
+						className="dd-link"
+						onClick={() => {
+							fold?.setOpen(props.title);
+							onAdd();
+						}}
+					>
 						{messages.add}
 					</button>
 				)}
 			</header>
-			{props.children}
+			{open ? props.children : null}
 		</section>
 	);
 }
@@ -86,7 +123,11 @@ export function MeasureSection({ b }: SectionProps) {
 					},
 				};
 	return (
-		<Section title={messages.measure} {...add}>
+		<Section
+			title={messages.measure}
+			summary={(query?.measures ?? []).map((m) => b.labelOf(m.measure)).join(", ")}
+			{...add}
+		>
 			{(query?.measures ?? []).map((m) => (
 				<Entry
 					key={m.id}

@@ -166,6 +166,9 @@ export function GroupSection({ b }: SectionProps) {
 	return (
 		<Section
 			title={messages.groupBy}
+			summary={
+				groups.length === 0 ? messages.noGroups : groups.map((g) => b.labelOf(g.member)).join(", ")
+			}
 			onAdd={() => {
 				setAdding(true);
 			}}

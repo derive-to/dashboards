@@ -91,6 +91,23 @@ function ChildView(props: { b: Builder; child: Child; onAddTo: (group: string) =
 	);
 }
 
+/** The fields a filter tests, in one line. */
+function summaryOf(
+	b: Builder,
+	children: readonly Child[],
+	test: (c: Condition) => string,
+	words: { none: string; nested: string },
+): string {
+	if (children.length === 0) return words.none;
+	return children
+		.map((c) => {
+			if (c.kind === "condition") return `${b.labelOf(c.node.member)} ${test(c.node)}`;
+			if (c.kind === "group") return `(${c.conditions.map((k) => b.labelOf(k.member)).join(", ")})`;
+			return "member" in c.node ? b.labelOf(c.node.member) : words.nested;
+		})
+		.join(", ");
+}
+
 /** Picking a field, then its condition, for wherever `target` says. */
 function Adding(props: { b: Builder; target: NonNullable<Target>; onDone: () => void }) {
 	const { messages } = useDashboards();
@@ -109,8 +126,19 @@ function Adding(props: { b: Builder; target: NonNullable<Target>; onDone: () => 
 	return <FilterEditor b={props.b} member={member} {...props.target} onDone={props.onDone} />;
 }
 
+/** The filter in one line, for its folded section. */
+function useSummary(b: Builder): string {
+	const { messages } = useDashboards();
+	const test = useTest();
+	return summaryOf(b, treeOf(b.state.query?.filters).children, test, {
+		none: messages.noFilters,
+		nested: messages.keptNested,
+	});
+}
+
 /** Filters: the widget's own, on top of whatever the dashboard applies. */
 export function FilterSection({ b }: SectionProps) {
+	const summary = useSummary(b);
 	const { messages } = useDashboards();
 	const [target, setTarget] = useState<Target>();
 	const query = b.state.query;
@@ -118,7 +146,7 @@ export function FilterSection({ b }: SectionProps) {
 	const tree = treeOf(query.filters);
 	const done = () => setTarget(undefined);
 	return (
-		<Section title={messages.filters} onAdd={() => setTarget({})}>
+		<Section title={messages.filters} summary={summary} onAdd={() => setTarget({})}>
 			{tree.children.length === 0 && target === undefined ? (
 				<p className="dd-muted">{messages.noFilters}</p>
 			) : null}

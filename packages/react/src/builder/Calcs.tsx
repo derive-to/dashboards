@@ -50,7 +50,12 @@ export function CalcSection({ b }: SectionProps) {
 	const calcs = b.state.query?.calc ?? [];
 	if (b.state.query === undefined) return null;
 	return (
-		<Section title={messages.calculations}>
+		<Section
+			title={messages.calculations}
+			summary={
+				calcs.length === 0 ? messages.noCalculations : calcs.map((c) => c.label ?? c.id).join(", ")
+			}
+		>
 			{calcs.length === 0 ? <p className="dd-muted">{messages.noCalculations}</p> : null}
 			{calcs.map((c) => (
 				<div key={c.id}>

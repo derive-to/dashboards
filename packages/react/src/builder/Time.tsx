@@ -1,6 +1,7 @@
 import type { Grain, RelativeRange } from "@derive-to/dashboards-core";
 import { useState } from "react";
 import { useDashboards } from "../context";
+import { rangeLabel } from "../filters/days";
 import { fieldOptions } from "./options";
 import { Picker } from "./Picker";
 import { RangeEditor } from "./RangeEditor";
@@ -118,12 +119,17 @@ function RangePicker({ b, range }: { b: Builder; range: Time["range"] }) {
 
 /** Over time: the time field, no breakdown or a grain, the range, and any comparison. */
 export function TimeSection({ b }: SectionProps) {
-	const { messages } = useDashboards();
+	const { messages, locale } = useDashboards();
 	const time = b.state.query?.time;
 	if (time === undefined) return null;
+	const summary = [
+		b.labelOf(time.dimension),
+		time.grain === undefined ? messages.allTime : messages.grains[time.grain],
+		rangeLabel(time.range, locale),
+	].join(" · ");
 	const grains: readonly (Grain | "total")[] = ["total", ...GRAINS];
 	return (
-		<Section title={messages.overTime}>
+		<Section title={messages.overTime} summary={summary}>
 			<TimeField b={b} time={time} />
 			<ChipRow
 				items={grains}

@@ -58,7 +58,8 @@ describe("a formula in the builder", () => {
 		const search = await screen.findByRole("combobox");
 		await screen.findByText("Tasks");
 		fireEvent.keyDown(search, { key: "Enter" });
-		fireEvent.click(screen.getByRole("button", { name: "Formula" }));
+		fireEvent.click(screen.getByRole("button", { name: /^Calculations/u, expanded: false }));
+	fireEvent.click(screen.getByRole("button", { name: "Formula" }));
 		const formula = screen.getByRole("textbox", { name: "Formula" });
 		fireEvent.change(formula, { target: { value: "Tasks / (2" } });
 		expect(screen.getByText("The bracket at character 9 is never closed.")).toBeTruthy();

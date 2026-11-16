@@ -75,6 +75,7 @@ describe("<WidgetBuilder>", () => {
 
 		fireEvent.click(nth(screen.getAllByRole("button", { name: "+ Add" }), 1));
 		fireEvent.mouseDown(await screen.findByText("Status"));
+		fireEvent.click(screen.getByRole("button", { name: /^Calculations/u, expanded: false }));
 		fireEvent.click(screen.getByRole("button", { name: "Share of total" }));
 		await expect.poll(() => runs.at(-1)?.calc?.length).toBe(1);
 		expect(await screen.findAllByText("50%")).not.toHaveLength(0);
