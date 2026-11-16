@@ -1,0 +1,94 @@
+import type { TileAnswer } from "@derive-to/dashboards-core";
+import { ENGLISH, type TileDrill } from "@derive-to/dashboards-react";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { describe, expect, it } from "vitest";
+import { BarTile, LineTile } from "../src/index";
+import { nextMark } from "../src/marks";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+/** Tasks and hours by week: two series, with a large exact amount. */
+const answer = {
+	widgetId: "w",
+	columns: [
+		{ id: "d1", label: "Week", type: "string", member: "task.week" },
+		{ id: "m1", label: "Tasks", type: "int" },
+		{ id: "m2", label: "Hours", type: "int" },
+	],
+	rows: [
+		["W1", 2, "9007199254740993"],
+		["W2", 5, 3],
+		["W3", 4, 6],
+	],
+	status: "complete",
+} as unknown as TileAnswer;
+
+const widget = { kind: "line", title: "Weekly work", queries: {} } as const;
+
+/** Renders a tile, hands its host to `check`, then unmounts it. */
+function rendered(tile: React.ReactElement, check: (host: HTMLElement) => void) {
+	const host = document.createElement("div");
+	document.body.append(host);
+	const root = createRoot(host);
+	act(() => {
+		root.render(tile);
+	});
+	check(host);
+	act(() => {
+		root.unmount();
+	});
+	host.remove();
+}
+
+const drill: TileDrill = {
+	open: () => {},
+	openAll: () => {},
+	props: (row) => ({ role: "button", tabIndex: 0, "aria-label": `row ${String(row)}` }),
+};
+
+describe("a chart without drill", () => {
+	it("reads as a table of exact values to a screen reader, the picture hidden from it", () => {
+		rendered(<LineTile answer={answer} widget={widget} messages={ENGLISH} />, (host) => {
+			const table = host.querySelector("table");
+			expect(table?.querySelector("caption")?.textContent).toBe(
+				"Weekly work, a line chart of 3 points",
+			);
+			const cells = [...host.querySelectorAll("table tr")].map((tr) =>
+				[...tr.children].map((c) => c.textContent),
+			);
+			expect(cells[0]).toEqual(["", "Tasks", "Hours"]);
+			expect(cells[1]?.[0]).toBe("W1");
+			expect(cells[1]?.[2]).toBe("9007199254740993");
+			expect(host.querySelector(".dd-chart-picture")?.getAttribute("aria-hidden")).toBe("true");
+			expect(host.querySelectorAll("[tabindex='0'], button")).toHaveLength(0);
+		});
+	});
+});
+
+describe("a chart's marks with drill", () => {
+	it("are one tab stop however many there are, and arrow keys walk them", () => {
+		const bar = { ...widget, kind: "bar" } as const;
+		rendered(<BarTile answer={answer} widget={bar} messages={ENGLISH} drill={drill} />, (host) => {
+			const list = host.querySelector(".dd-chart-marks");
+			expect(list?.getAttribute("aria-label")).toBe(ENGLISH.chartPoints);
+			const buttons = [...host.querySelectorAll<HTMLButtonElement>(".dd-chart-marks button")];
+			expect(buttons.map((b) => b.tabIndex)).toEqual([0, -1, -1, -1, -1, -1]);
+			act(() => {
+				buttons[0]?.focus();
+				buttons[0]?.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
+			});
+			expect(document.activeElement).toBe(buttons[5]);
+			expect(buttons.map((b) => b.tabIndex)).toEqual([-1, -1, -1, -1, -1, 0]);
+		});
+	});
+
+	it("move by arrow, Home and End, and stop at either end", () => {
+		expect(nextMark("ArrowRight", 0, 3)).toBe(1);
+		expect(nextMark("ArrowDown", 2, 3)).toBe(2);
+		expect(nextMark("ArrowLeft", 0, 3)).toBe(0);
+		expect(nextMark("Home", 2, 3)).toBe(0);
+		expect(nextMark("End", 0, 3)).toBe(2);
+		expect(nextMark("Enter", 0, 3)).toBeUndefined();
+	});
+});

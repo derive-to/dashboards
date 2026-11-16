@@ -283,6 +283,30 @@ the chart, as the built-in charts do, rather than drop it. Every point carries i
 `point["#"]`, so a tooltip finds its exact cell with `rowAt(point["#"], series.key)` and formats
 that cell, not the float it plots.
 
+#### What the built-in charts draw, and how they read without sight
+
+| Shape | Drawn as | Limits |
+| --- | --- | --- |
+| One key, one or more values | a line or bars per value | two units at most: the first on the left axis, the second on the right; a third is named in `notDrawn` |
+| Two or more keys, one value | bars stacked by the second key ("Design · High"), Other on top | the first value is drawn; the rest are named in `notDrawn` |
+| No key | not a chart: use `number` or `table` | — |
+
+Series take `--dd-series-1` to `--dd-series-6` in order (Other is always `--dd-other`), or a
+widget's own `display.colors` by series label. Color is never the only thing that tells series
+apart: lines also differ by dash, the legend shows each line's dash, and every value is in the
+chart's table.
+
+Every chart carries a visually hidden table of what it draws, with a caption ("Weekly work, a
+line chart of 12 points"), a header per series and each value formatted from its exact cell, so a
+screen reader reads the chart with its table keys. The drawn picture is hidden from screen
+readers, so its tick labels and shapes are not read as noise. The table is not in the tab order:
+a keyboard never walks every value.
+
+With drill on, the marks that open are one list and one tab stop, however many there are: Tab
+reaches the list, the arrow keys (and Home, End) move between marks, Enter opens one. The chart
+outlines the mark that has focus. With drill off there is nothing to open, and nothing in the tab
+order. A renderer of your own can do the same with `drill.props` and its own table.
+
 To make a drill's state from an answer yourself (a chart outside `<Dashboard>`, a link of your
 own), `drillFrom(origin, answer.drill, row, entry)` writes the click: the answer's sealed
 execution and the row clicked (`{ previous: i }` for a row of the comparison period). The server

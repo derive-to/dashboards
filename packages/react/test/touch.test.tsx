@@ -4,6 +4,7 @@ import type { Change } from "@derive-to/dashboards-core";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { DashboardList, DashboardsProvider, ENGLISH } from "../src/index";
+import { placeOf } from "../src/place";
 import { ghostPlaces } from "../src/Spaces";
 import { fakeClient } from "./fake";
 
@@ -64,6 +65,16 @@ describe("the theme", () => {
 		expect(theme.trimEnd().endsWith("}")).toBe(true);
 		expect(theme).toContain("@container dd-drill (max-width: 420px)");
 		expect(theme).not.toMatch(/^\s+(margin|padding|border)-(left|right)\b|^\s+(left|right):/mu);
+	});
+
+	it("places tiles by variables, never inline, so a phone stacks them in one column", () => {
+		expect(Object.keys(placeOf({ x: 3, y: 0, w: 3, h: 2 }))).toEqual([
+			"--dd-at-column",
+			"--dd-at-row",
+		]);
+		expect(theme).toContain("grid-column: var(--dd-at-column, auto);");
+		const phone = theme.slice(theme.indexOf("@media (max-width: 720px)"));
+		expect(phone).toMatch(/\.dd-cell \{\s+grid-column: 1 \/ -1;/u);
 	});
 });
 

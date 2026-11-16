@@ -94,6 +94,9 @@ export const ENGLISH: Messages = {
 		`${title} has no main query, so the builder cannot edit it. Change it where it was made (in code, or by its plugin).`,
 	notDrawn: (labels) =>
 		`Not drawn here: ${labels.join(", ")}. Show it as a table to see ${labels.length === 1 ? "it" : "them"}.`,
+	chartTable: ({ title, kind, points }) =>
+		`${title}, a ${kind} chart of ${String(points)} ${points === 1 ? "point" : "points"}`,
+	chartPoints: "Points to open (arrow keys move between them)",
 	keptAside: ({ display, queries, fields }) => {
 		const parts = [
 			...(display ? ["its display settings"] : []),

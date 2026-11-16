@@ -277,6 +277,14 @@
 		grid-auto-rows: var(--dd-row);
 		gap: var(--dd-gap);
 	}
+	/* Every placed thing (a tile, a gap, a drop target) sits where its variables say. */
+	.dd-cell,
+	.dd-ghost,
+	.dd-gap,
+	.dd-drop {
+		grid-column: var(--dd-at-column, auto);
+		grid-row: var(--dd-at-row, auto);
+	}
 	.dd-cell {
 		min-width: 0;
 		position: relative;
@@ -606,6 +614,11 @@
 		width: 100%;
 		height: 100%;
 		font-size: 12px;
+	}
+	/* The drawn chart, hidden from screen readers, which read its table instead. */
+	.dd-chart-picture {
+		width: 100%;
+		height: 100%;
 	}
 	.dd-chart-note {
 		margin: 6px 0 0;

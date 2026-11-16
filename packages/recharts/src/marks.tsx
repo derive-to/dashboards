@@ -1,5 +1,5 @@
 import type { TileRendererProps } from "@derive-to/dashboards-react";
-import { useEffect, useRef } from "react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import type { Drawn, Series } from "./series";
 
 /** The line a series draws: its own column, or for a split chart the value it splits. */
@@ -51,52 +51,78 @@ function usePressing() {
 /** The mark a keyboard is on: its point and series. */
 export type Focused = { point: number; key: string } | null;
 
+/** Where an arrow key moves along `count` marks from `at`; undefined for any other key. */
+export function nextMark(key: string, at: number, count: number): number | undefined {
+	if (key === "ArrowRight" || key === "ArrowDown") return Math.min(at + 1, count - 1);
+	if (key === "ArrowLeft" || key === "ArrowUp") return Math.max(at - 1, 0);
+	if (key === "Home") return 0;
+	return key === "End" ? count - 1 : undefined;
+}
+
+type Mark = { key: string; point: number; series: string; props: Record<string, unknown> };
+
+/** The marks that open a row, in reading order: by point, then by series. */
+function marksOf(drill: NonNullable<TileRendererProps["drill"]>, drawn: Drawn, rows: number) {
+	return drawn.points.flatMap((_p, i) =>
+		drawn.series.flatMap((s): Mark[] => {
+			const row = drawn.rowAt(i, s.key);
+			const props = row === undefined || row >= rows ? undefined : drill.props(row, entryOf(s));
+			if (props === undefined) return [];
+			const { role: _role, tabIndex: _tab, ...rest } = props;
+			return [{ key: `${String(i)}-${s.key}`, point: i, series: s.key, props: rest }];
+		}),
+	);
+}
+
+/** Arrow keys move focus along the list from the mark that has it, so the chart is one tab stop. */
+function moveFocus(event: KeyboardEvent<HTMLUListElement>) {
+	const buttons = [...event.currentTarget.querySelectorAll("button")];
+	const at = buttons.indexOf(event.target as HTMLButtonElement);
+	const next = at < 0 ? undefined : nextMark(event.key, at, buttons.length);
+	if (next === undefined) return;
+	event.preventDefault();
+	buttons[next]?.focus();
+}
+
 /**
  * Every mark that opens, as a list of buttons a keyboard reaches, so the chart opens without a
- * pointer. The list stays visually hidden and out of the chart's layout; the chart outlines the
- * mark that has focus (`onFocusMark`). Each says its group and value, as a screen reader reads
- * it. Nothing when drilling is off.
+ * pointer. The list is one tab stop: arrow keys, Home and End move along it, however many marks
+ * there are. It stays visually hidden and out of the chart's layout; the chart outlines the mark
+ * that has focus (`onFocusMark`). Each says its group and value, as a screen reader reads it.
+ * Nothing when drilling is off: the chart's data table carries its values then.
  */
-export function Marks({
-	drill,
-	drawn,
-	rows,
-	onFocusMark,
-}: {
+export function Marks(at: {
 	drill: TileRendererProps["drill"];
 	drawn: Drawn;
 	rows: number;
+	label: string;
 	onFocusMark: (focused: Focused) => void;
 }) {
 	const clearAfterClick = usePressing();
-	if (drill === undefined) return null;
-	const marks = drawn.points.flatMap((_p, i) =>
-		drawn.series.flatMap((s) => {
-			const row = drawn.rowAt(i, s.key);
-			const props = row === undefined || row >= rows ? undefined : drill.props(row, entryOf(s));
-			return props === undefined
-				? []
-				: [{ key: `${String(i)}-${s.key}`, point: i, series: s.key, props }];
-		}),
-	);
+	const [current, setCurrent] = useState(0);
+	if (at.drill === undefined) return null;
+	const marks = marksOf(at.drill, at.drawn, at.rows);
 	if (marks.length === 0) return null;
+	const stop = Math.min(current, marks.length - 1);
 	return (
-		<ul className="dd-chart-marks">
-			{marks.map(({ key, point, series, props: { role: _role, tabIndex: _tab, ...props } }) => (
+		<ul className="dd-chart-marks" aria-label={at.label} onKeyDown={moveFocus}>
+			{marks.map(({ key, point, series, props }, i) => (
 				<li key={key}>
 					<button
 						type="button"
 						{...props}
+						tabIndex={i === stop ? 0 : -1}
 						onFocus={() => {
-							onFocusMark({ point, key: series });
+							setCurrent(i);
+							at.onFocusMark({ point, key: series });
 						}}
 						onBlur={() => {
 							clearAfterClick(() => {
-								onFocusMark(null);
+								at.onFocusMark(null);
 							});
 						}}
 					>
-						{props["aria-label"]}
+						{String(props["aria-label"])}
 					</button>
 				</li>
 			))}

@@ -94,6 +94,10 @@ export type Messages = ReviewMessages &
 		removedCalcs: (names: readonly string[]) => string;
 		/** Under a chart: the values it does not draw, which the table shows. */
 		notDrawn: (labels: readonly string[]) => string;
+		/** A chart's data table caption, read by screen readers in place of the picture. */
+		chartTable: (chart: { title: string; kind: "line" | "bar"; points: number }) => string;
+		/** The name of a chart's list of points to open; arrow keys move along it. */
+		chartPoints: string;
 		/** What the builder keeps as it was, though it cannot edit it. */
 		keptAside: (kept: {
 			display: boolean;

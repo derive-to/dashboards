@@ -1,5 +1,4 @@
 import type { TileRendererProps } from "@derive-to/dashboards-react";
-import { formatCell } from "@derive-to/dashboards-react";
 import { useState } from "react";
 import {
 	Bar,
@@ -14,9 +13,10 @@ import {
 	Tooltip,
 	XAxis,
 } from "recharts";
-import { NotDrawn, yAxes } from "./axes";
-import { type Focused, Marks, openPoint } from "./marks";
+import { yAxes } from "./axes";
+import { type Focused, openPoint } from "./marks";
 import { OTHER_KEY, type Series, toSeries } from "./series";
+import { Beside, cellText } from "./table";
 
 /** A series' colour: the palette in order, and Other always the quiet grey. */
 /** Legend words in the text color: a series' hue marks its swatch, never its name. */
@@ -41,17 +41,12 @@ const color = (props: TileRendererProps, s: Series, i: number) => {
  * exact amount reads exactly and each series keeps its unit. Only the pixels use the float.
  */
 export function tooltipFormat(props: TileRendererProps, drawn: ReturnType<typeof toSeries>) {
-	const { answer } = props;
 	return (value: unknown, _name: unknown, item: { dataKey?: unknown; payload?: unknown }) => {
 		const s = drawn.series.find((x) => x.key === item.dataKey);
 		if (s === undefined) return String(value);
 		// The point's place travels in the point itself, so no chart kit's copy of it can lose it.
 		const place = (item.payload as Record<string, unknown> | undefined)?.["#"];
-		const row = typeof place === "number" ? drawn.rowAt(place, s.key) : undefined;
-		const cell =
-			row === undefined ? undefined : answer.rows[row]?.[answer.columns.indexOf(s.column)];
-		if (cell !== undefined) return formatCell(cell, s.column, props);
-		return typeof value === "number" ? formatCell(value, s.column, props) : String(value);
+		return cellText(props, drawn, { place, series: s, value });
 	};
 }
 
@@ -82,6 +77,9 @@ const barShape = (focused: Focused, key: string) => (props: BarShapeProps) => (
 			: {})}
 	/>
 );
+
+/** Each line's own stroke, so series part by shape as well as by color. */
+const DASHES = [undefined, "6 4", "2 3", "10 3 2 3"] as const;
 
 /** A line's dots: only the one the keyboard is on, ringed. */
 const lineDot = (focused: Focused, key: string) =>
@@ -136,39 +134,42 @@ export function LineTile(props: TileRendererProps) {
 	const onClick = lineClick(drill, drawn);
 	return (
 		<div className="dd-chart" data-drillable={drill !== undefined}>
-			<ResponsiveContainer>
-				<LineChart {...CHART} data={points} {...(drill === undefined ? {} : { onClick })}>
-					<CartesianGrid stroke="var(--dd-line)" vertical={false} />
-					<XAxis
-						dataKey="x"
-						tickLine={false}
-						axisLine={false}
-						stroke="var(--dd-muted)"
-						minTickGap={16}
-					/>
-					{yAxes(drawn, locale)}
-					<Tooltip
-						{...TOOLTIP}
-						formatter={tooltipFormat(props, drawn)}
-						labelFormatter={tooltipLabel(props)}
-					/>
-					{series.length > 1 ? <Legend itemSorter={null} formatter={legendText} /> : null}
-					{series.map((s, i) => (
-						<Line
-							key={s.key}
-							dataKey={s.key}
-							name={s.label}
-							yAxisId={s.axis}
-							stroke={color(props, s, i)}
-							strokeWidth={2}
-							dot={lineDot(focused, s.key)}
-							isAnimationActive={false}
+			<div className="dd-chart-picture" aria-hidden="true">
+				<ResponsiveContainer>
+					<LineChart {...CHART} data={points} {...(drill === undefined ? {} : { onClick })}>
+						<CartesianGrid stroke="var(--dd-line)" vertical={false} />
+						<XAxis
+							dataKey="x"
+							tickLine={false}
+							axisLine={false}
+							stroke="var(--dd-muted)"
+							minTickGap={16}
 						/>
-					))}
-				</LineChart>
-			</ResponsiveContainer>
-			<Marks drill={drill} drawn={drawn} rows={answer.rows.length} onFocusMark={setFocused} />
-			<NotDrawn drawn={drawn} props={props} />
+						{yAxes(drawn, locale)}
+						<Tooltip
+							{...TOOLTIP}
+							formatter={tooltipFormat(props, drawn)}
+							labelFormatter={tooltipLabel(props)}
+						/>
+						{series.length > 1 ? <Legend itemSorter={null} formatter={legendText} /> : null}
+						{series.map((s, i) => (
+							<Line
+								key={s.key}
+								dataKey={s.key}
+								name={s.label}
+								yAxisId={s.axis}
+								stroke={color(props, s, i)}
+								strokeWidth={2}
+								strokeDasharray={DASHES[i % DASHES.length]}
+								legendType="plainline"
+								dot={lineDot(focused, s.key)}
+								isAnimationActive={false}
+							/>
+						))}
+					</LineChart>
+				</ResponsiveContainer>
+			</div>
+			<Beside drawn={drawn} props={props} kind="line" onFocusMark={setFocused} />
 		</div>
 	);
 }
@@ -181,42 +182,45 @@ export function BarTile(props: TileRendererProps) {
 	const { points, series, split } = drawn;
 	return (
 		<div className="dd-chart" data-drillable={drill !== undefined}>
-			<ResponsiveContainer>
-				<BarChart {...CHART} data={points} maxBarSize={56}>
-					<CartesianGrid stroke="var(--dd-line)" vertical={false} />
-					<XAxis
-						dataKey="x"
-						tickLine={false}
-						axisLine={false}
-						stroke="var(--dd-muted)"
-						interval="preserveStartEnd"
-						minTickGap={12}
-					/>
-					{yAxes(drawn, locale)}
-					<Tooltip
-						{...TOOLTIP}
-						formatter={tooltipFormat(props, drawn)}
-						labelFormatter={tooltipLabel(props)}
-					/>
-					{series.length > 1 ? <Legend itemSorter={null} formatter={legendText} /> : null}
-					{series.map((s, i) => (
-						<Bar
-							key={s.key}
-							dataKey={s.key}
-							name={s.label}
-							yAxisId={s.axis}
-							fill={color(props, s, i)}
-							{...(split ? { stackId: "split", stroke: "var(--dd-surface)", strokeWidth: 2 } : {})}
-							radius={split && i < series.length - 1 ? 0 : [4, 4, 0, 0]}
-							isAnimationActive={false}
-							{...barClick(drill, drawn, s)}
-							shape={barShape(focused, s.key)}
+			<div className="dd-chart-picture" aria-hidden="true">
+				<ResponsiveContainer>
+					<BarChart {...CHART} data={points} maxBarSize={56}>
+						<CartesianGrid stroke="var(--dd-line)" vertical={false} />
+						<XAxis
+							dataKey="x"
+							tickLine={false}
+							axisLine={false}
+							stroke="var(--dd-muted)"
+							interval="preserveStartEnd"
+							minTickGap={12}
 						/>
-					))}
-				</BarChart>
-			</ResponsiveContainer>
-			<Marks drill={drill} drawn={drawn} rows={answer.rows.length} onFocusMark={setFocused} />
-			<NotDrawn drawn={drawn} props={props} />
+						{yAxes(drawn, locale)}
+						<Tooltip
+							{...TOOLTIP}
+							formatter={tooltipFormat(props, drawn)}
+							labelFormatter={tooltipLabel(props)}
+						/>
+						{series.length > 1 ? <Legend itemSorter={null} formatter={legendText} /> : null}
+						{series.map((s, i) => (
+							<Bar
+								key={s.key}
+								dataKey={s.key}
+								name={s.label}
+								yAxisId={s.axis}
+								fill={color(props, s, i)}
+								{...(split
+									? { stackId: "split", stroke: "var(--dd-surface)", strokeWidth: 2 }
+									: {})}
+								radius={split && i < series.length - 1 ? 0 : [4, 4, 0, 0]}
+								isAnimationActive={false}
+								{...barClick(drill, drawn, s)}
+								shape={barShape(focused, s.key)}
+							/>
+						))}
+					</BarChart>
+				</ResponsiveContainer>
+			</div>
+			<Beside drawn={drawn} props={props} kind="bar" onFocusMark={setFocused} />
 		</div>
 	);
 }
