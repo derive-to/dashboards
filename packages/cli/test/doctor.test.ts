@@ -88,6 +88,33 @@ describe("derive-dashboards doctor", () => {
 	});
 });
 
+describe("a Tailwind app's layer order", () => {
+	const app = (css: string) =>
+		folder({
+			"package.json": { dependencies: { "derive-dashboards": "^0.1.1" } },
+			"components.json": { style: "radix-nova", tailwind: { css: "src/index.css" } },
+			"src/index.css": css,
+		});
+
+	it("asks for the line when Tailwind's reset would sit above the theme", async () => {
+		const { text } = await look(await app('@import "tailwindcss";\n'), {});
+		expect(text).toContain("fix   src/index.css does not name the layer order");
+		expect(text).toContain(
+			"→ Add at its top: @layer theme, base, derive-dashboards, components, utilities;",
+		);
+	});
+
+	it("passes once the theme sits between the reset and the utilities", async () => {
+		const css =
+			'@layer theme, base, derive-dashboards, components, utilities;\n@import "tailwindcss";\n';
+		const { text } = await look(await app(css), {});
+		expect(text).toContain("ok    src/index.css puts the theme above Tailwind's reset");
+		const wrong =
+			'@layer derive-dashboards, base, components, utilities;\n@import "tailwindcss";\n';
+		expect((await look(await app(wrong), {})).text).toContain("fix   src/index.css");
+	});
+});
+
 describe("the doctor's look at a config", { timeout: 30_000 }, () => {
 	const dd = new PGlite();
 	const database = postgresStore({

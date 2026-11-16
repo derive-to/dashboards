@@ -5,6 +5,7 @@ import { schemaDiff } from "derive-dashboards";
 import { BASES, shadcnBase } from "./add";
 import { type CliConfig, loadConfig } from "./config";
 import type { Io } from "./io";
+import { LAYER_LINE, layerOrder } from "./layers";
 
 /** One thing the doctor looked at: fine, or what is wrong and the one step that fixes it. */
 type Finding = { ok: true; what: string } | { ok: false; what: string; fix: string };
@@ -73,6 +74,15 @@ function shadcn(cwd: string): Finding[] {
 			];
 }
 
+/** A Tailwind app's layer order, so Tailwind's reset does not undo the theme. */
+function layers(cwd: string): Finding[] {
+	const found = layerOrder(cwd);
+	if (found === undefined) return [];
+	return found.ok
+		? [ok(`${found.file} puts the theme above Tailwind's reset`)]
+		: [bad(`${found.file} does not name the layer order`, `Add at its top: ${LAYER_LINE}`)];
+}
+
 /** The seal secret the server reads (quick start step 4), long enough to be a key. */
 function secret(env: NodeJS.ProcessEnv): Finding {
 	const value = env["DASHBOARDS_SECRET"];
@@ -138,7 +148,13 @@ async function configOrFinding(cwd: string, path: string | undefined) {
 export async function doctor(io: Io, flags: { config?: string }, env = process.env) {
 	const config = await configOrFinding(io.cwd, flags.config);
 	const fromConfig = "ok" in config ? [config] : await configured(config);
-	const findings = [...fromConfig, secret(env), ...peers(io.cwd), ...shadcn(io.cwd)];
+	const findings = [
+		...fromConfig,
+		secret(env),
+		...peers(io.cwd),
+		...shadcn(io.cwd),
+		...layers(io.cwd),
+	];
 	for (const f of findings) {
 		if (f.ok) io.out(`  ok    ${f.what}`);
 		else io.out(`  fix   ${f.what}\n        → ${f.fix}`);

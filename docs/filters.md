@@ -151,8 +151,9 @@ useEffect(() => {
 ```
 
 **CSS that is itself in layers** (Tailwind v4, some resets) loses to a layer declared after it.
-Import `theme.css` before your framework's CSS, or name the order once:
-`@layer derive-dashboards, base, components, utilities;`.
+Name the order once, at the top of your own stylesheet, so the theme sits above Tailwind's reset
+and below your utilities: `@layer theme, base, derive-dashboards, components, utilities;`
+(`derive-dashboards add filter-bar` and `doctor` say so when it is missing).
 
 ## Options
 

@@ -51,7 +51,7 @@ function checkOrigin(options: DashOptions, endpoint: DashEndpoint, request: Requ
 	const origin = request.headers.get("origin");
 	if (origin === null || origin === new URL(request.url).origin) return;
 	if ((options.trustedOrigins ?? []).includes(origin)) return;
-	throw new HttpError(403, "FORBIDDEN", `Requests from ${origin} are not trusted.`);
+	throw new HttpError(403, "FORBIDDEN", `Requests from ${origin} are not trusted. If that is your app, add it to deriveDashboards({ trustedOrigins: ["${origin}"] }).`);
 }
 
 async function readBody(request: Request): Promise<unknown> {

@@ -147,9 +147,13 @@ describe("members and free queries", () => {
 describe("the handler's guards", () => {
 	it("refuses a POST from an untrusted origin, and allows a trusted one", async () => {
 		const tile = { dashboardId, widgetId: "byStatus" };
-		expect(
-			(await call("/dashboards/tile", "admin", tile, { origin: "https://evil.example" })).status,
-		).toBe(403);
+		const refused = await call("/dashboards/tile", "admin", tile, {
+			origin: "https://evil.example",
+		});
+		expect(refused.status).toBe(403);
+		expect(JSON.stringify(refused.body)).toContain(
+			'add it to deriveDashboards({ trustedOrigins: [\\"https://evil.example\\"] })',
+		);
 		expect(
 			(await call("/dashboards/tile", "admin", tile, { origin: "https://app.example" })).status,
 		).toBe(200);

@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Io } from "./io";
+import { LAYER_LINE, layerOrder } from "./layers";
 
 /** The shadcn CLI version the registry item is tested with. */
 const SHADCN = "shadcn@4.23.0";
@@ -133,6 +134,11 @@ function lastSteps(io: Io, overwrite: boolean) {
 	if (!overwrite && existsSync(join(io.cwd, "components/filter-bar.tsx")))
 		io.out(
 			"components/filter-bar.tsx was already there and shadcn keeps it unless you say yes. To update it to this version, commit, run again with --overwrite, and use git diff to put back your own changes.",
+		);
+	const layers = layerOrder(io.cwd);
+	if (layers?.ok === false)
+		io.out(
+			`\nFirst, at the top of ${layers.file}, so the theme sits above Tailwind's reset:\n\n${LAYER_LINE}`,
 		);
 	io.out(
 		`\nLast step, where you render dashboards (a client component in Next.js):\n\n${SHADCN_LINE}\n\nMore: https://github.com/derive-to/dashboards/blob/main/docs/filters.md`,
