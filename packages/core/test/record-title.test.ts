@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { recordDimensions } from "../src/index";
+import { type Model, type RecordsHint, recordDimensions } from "../src/index";
 import { model } from "./drill-model";
 
 const task = model.sources.task;
 if (task === undefined) throw new Error("the test model has a task source");
 
 /** The test model with the task source's records set as given. */
-const titled = (records: NonNullable<typeof task.records>) => ({
+const titled = (records: RecordsHint): Model => ({
 	...model,
 	sources: { ...model.sources, task: { ...task, records } },
 });
