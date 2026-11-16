@@ -88,7 +88,7 @@ function keptFilter(member: string, values: readonly Cell[]): WireFilter {
 	const present = values.filter(
 		(v): v is Exclude<Primitive, null> => v !== null && typeof v !== "object",
 	);
-	const leaves: WireFilter[] = [{ member, op: "in", values: present }];
+	const leaves: WireFilter[] = [{ member, op: "in", values: present, broad: true }];
 	if (values.includes(null)) leaves.push({ member, op: "notSet", values: [] });
 	return { any: leaves };
 }

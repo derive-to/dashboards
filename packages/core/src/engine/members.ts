@@ -76,8 +76,7 @@ function caseSql(ctx: ExprCtx, expr: Extract<Expr, { case: unknown }>): Fragment
 		const test = leafSql(
 			ctx.b,
 			{ sql: left, type: typeOfValues(branch.when.values), collation: "binary" },
-			branch.when.op,
-			branch.when.values,
+			branch.when,
 		);
 		return sql`WHEN ${test} THEN ${exprSql(ctx, branch.then)}`;
 	});

@@ -594,6 +594,8 @@ database with exactly the oracle's answer:
   folded literal, so an index on that expression answers them:
   `CREATE INDEX ON task (derive_dashboards_fold(team))`. Without one, each row folds only the
   code points that fold onto the literal's, and the whole fold runs only on rows that match.
+  A limited dimension's kept values (its top N) keep most rows, which no index answers, so
+  that test leaves the whole fold out.
 
 A query on a source the viewer can read no row of (its policy binds to "none") returns no
 rows and `unreadable: true`, not zeros, and runs no SQL.
