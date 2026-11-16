@@ -98,7 +98,7 @@ export const SEGMENT_CASES: ConformanceCase[] = [
 		name: "a lone dimension's Other is one row, its share of every row",
 		fixture,
 		query: q("ticket", ["ticket.count"], {
-			dimensions: [{ ...priority, limit: 1, other: true }],
+			dimensions: [{ ...priority, id: "d1", limit: 1, other: true }],
 			time: thisWeek,
 			calc: [{ id: "c1", formula: shareOf("m1") }],
 		}),
@@ -154,7 +154,7 @@ export const SEGMENT_CASES: ConformanceCase[] = [
 		name: "a limit that keeps every value has no Other",
 		fixture,
 		query: q("ticket", ["ticket.count"], {
-			dimensions: [{ ...priority, limit: 4, other: true }],
+			dimensions: [{ ...priority, id: "d1", limit: 4, other: true }],
 			time: thisWeek,
 		}),
 		expect: {

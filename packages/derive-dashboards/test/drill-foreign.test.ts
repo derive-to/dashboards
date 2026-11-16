@@ -78,7 +78,7 @@ const VIEWERS: Record<string, Viewer & { tenant: { org: string } }> = {
 	admin: { id: "u1", tenant: { org: "a" }, roles: ["admin"] },
 	member: { id: "u2", tenant: { org: "a" }, roles: [] },
 };
-const dash = deriveDashboards({
+const shared = {
 	drill: true,
 	model,
 	viewer: (r: Request) => VIEWERS[r.headers.get("x-viewer") ?? ""] ?? null,
@@ -89,7 +89,8 @@ const dash = deriveDashboards({
 		}),
 	},
 	dashboards: [{ key: "t", document: doc }],
-});
+};
+const dash = deriveDashboards(shared);
 
 const post = async (path: string, viewer: string, body: unknown): Promise<string> => {
 	const res = await dash.handler(
@@ -178,5 +179,44 @@ describe("a share after the data changed", () => {
 		};
 		// One Secret Merger Co task of the four there are now (it was one of three when drawn).
 		expect(body.summary.share).toEqual({ value: 0.25, of: "tile" });
+	});
+});
+
+describe("a drill with the answer cache on", () => {
+	it("reads live: rows added after the first read show on the next", async () => {
+		const cached = deriveDashboards({ ...shared, cache: { ttl: 600 } });
+		const ask = async (path: string, body: unknown) =>
+			JSON.parse(
+				await (
+					await cached.handler(
+						new Request(`http://app.test/api/dashboards${path}`, {
+							method: "POST",
+							headers: { "x-viewer": "admin" },
+							body: JSON.stringify(body),
+						}),
+					)
+				).text(),
+			) as {
+				rows: unknown[][];
+				drill: { execution: string; answer: string };
+				summary: { itemCount: { v: string } };
+			};
+		const tile = await ask("/dashboards/tile", {
+			dashboardId: "default:t",
+			widgetId: "byCustomer",
+		});
+		const at = tile.rows.findIndex((r) => r[0] === "Public Co");
+		const state = {
+			origin: { kind: "dashboard", dashboardId: "default:t", widgetId: "byCustomer", picks: {} },
+			execution: tile.drill.execution,
+			path: [`${tile.drill.answer}#${String(at)}`],
+			view: { by: "items" },
+		};
+		const before = Number((await ask("/dashboards/drill", { state })).summary.itemCount.v);
+		await db.exec(
+			`INSERT INTO task VALUES ('t10','a','u2','Public Co','open','2026-11-02T10:00:00Z');`,
+		);
+		const after = Number((await ask("/dashboards/drill", { state })).summary.itemCount.v);
+		expect(after).toBe(before + 1);
 	});
 });

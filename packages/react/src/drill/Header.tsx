@@ -2,23 +2,15 @@ import type { DrillCrumb, DrillSummary } from "@derive-to/dashboards-core";
 import { useEffect, useRef } from "react";
 import { useDashboards } from "../context";
 import { formatCell, formatInstantAt } from "../format";
+import { countOf, countText } from "./counts";
 import { Notes, valueColumn } from "./Notes";
 
 type Format = ReturnType<typeof useDashboards>;
 
-const countOf = (cell: DrillSummary["value"] | undefined) =>
-	typeof cell === "object" && cell !== null ? Number(cell.v) : Number(cell);
-
-const MANY = 10_000;
-
 /** A number of rows in words: "36 orders" with the source's noun, else "36 rows". */
 function rowsText(count: DrillSummary["itemCount"], summary: DrillSummary, format: Format) {
 	if (count === undefined) return count;
-	// Past 10,000 a count reads as "10,000+": the exact figure past that point tells nothing more.
-	const many = countOf(count) > MANY;
-	const text = many
-		? `${formatCell(MANY, { type: "int" }, format)}+`
-		: formatCell(count, { type: "int" }, format);
+	const text = countText(count, format);
 	const noun = summary.noun;
 	if (noun === undefined) return format.messages.drillRows(text);
 	return `${text} ${countOf(count) === 1 ? noun.one : noun.other}`;

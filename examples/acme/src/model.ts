@@ -139,6 +139,8 @@ export const acmeModel = defineModel({
 			time: "issuedOn",
 			tenant: { columns: { org: "org_id" } },
 			policy: "adminsOnly",
+			noun: { one: "invoice", other: "invoices" },
+			records: { title: "number" },
 			measures: {
 				count: { kind: "count", merge: "sum", label: "Invoices" },
 				revenue: {
@@ -157,6 +159,7 @@ export const acmeModel = defineModel({
 					collation: "binary",
 					values: ["starter", "team", "business"],
 				},
+				number: { kind: "string", column: "id", collation: "binary", label: "Invoice" },
 				issuedOn: { kind: "time", column: "issued_on", storage: "date" },
 			},
 		},

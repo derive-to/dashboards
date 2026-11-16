@@ -100,7 +100,8 @@ export function DrillScope(props: {
 	const panel = board.panels.panel;
 	const drilling = board.view.drill !== undefined;
 	return (
-		<DrillHostContext.Provider value={host}>
+		// While editing, a click on a tile selects it to move or change it; it never opens a drill.
+		<DrillHostContext.Provider value={board.edit.draft === undefined ? host : null}>
 			<div
 				className="dd-dashboard"
 				data-editing={board.edit.draft !== undefined}

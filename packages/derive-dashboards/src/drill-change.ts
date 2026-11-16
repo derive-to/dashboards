@@ -11,9 +11,22 @@ import type { Answered } from "./execute";
 function units(cell: ResultCell | undefined, scale: number): bigint | undefined {
 	// A float's shortest decimal text is exact (1.15 is "1.15"); multiplying it is not (114.99999).
 	if (typeof cell === "number")
-		return Number.isFinite(cell) ? parseExact(String(cell), scale) : undefined;
+		return Number.isFinite(cell) ? parseExact(plainText(cell), scale) : undefined;
 	if (typeof cell === "object" && cell !== null && "v" in cell) return parseExact(cell.v, scale);
 	return undefined;
+}
+
+/** A float's shortest decimal text, written out where JavaScript would use an exponent (1e-7). */
+const plainText = (n: number) => {
+	const text = String(n);
+	return /e/iu.test(text) ? n.toFixed(Math.min(decimalsOf(text), 100)) : text;
+};
+
+/** The decimal places a number's text holds, an exponent's included ("1e-7" has 7, "1.25e-3" has 5). */
+function decimalsOf(text: string): number {
+	const [mantissa = "", exponent = "0"] = text.toLowerCase().split("e");
+	const places = mantissa.includes(".") ? (mantissa.split(".")[1]?.length ?? 0) : 0;
+	return Math.max(0, places - Number(exponent));
 }
 
 /** The places a set of cells needs to be added exactly: the most any of them has. */
@@ -27,7 +40,7 @@ const placesOf = (cells: readonly (ResultCell | undefined)[]) =>
 					: typeof c === "number"
 						? String(c)
 						: "";
-			return text.includes(".") ? (text.split(".")[1]?.length ?? 0) : 0;
+			return decimalsOf(text);
 		}),
 	);
 

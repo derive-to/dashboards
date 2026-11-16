@@ -70,10 +70,13 @@ function percentText(
 	const { signed } = how;
 	// A fraction (0.55) is already what Intl's percent multiplies; points (55) move two places.
 	const shift = how.fraction ? "" : "E-2";
+	// Whole percents read cleanly (67%); below 10% one decimal keeps small rates apart (4.5%).
+	const share = (typeof cell === "number" ? cell : Number(cell.v)) / (how.fraction ? 1 : 100);
+	const places = Math.abs(share) >= 0.1 || share === 0 ? 0 : 1;
 	const style = {
 		style: "percent" as const,
-		minimumFractionDigits: 2,
-		maximumFractionDigits: 2,
+		minimumFractionDigits: places,
+		maximumFractionDigits: places,
 		signDisplay: signed ? ("exceptZero" as const) : ("auto" as const),
 	};
 	if (typeof cell === "number")
@@ -115,9 +118,10 @@ function formatText(
 
 /** Decimal text in the viewer's locale, exactly: Intl formats the digits, never a float. */
 function exactText(text: string, currency: string | undefined, locale?: string): string {
-	const digits = text.split(".")[1]?.length ?? 0;
+	const cents = text.split(".")[1] ?? "";
 	const style = currency === undefined ? {} : { style: "currency" as const, currency };
-	const places = currency === undefined ? Math.min(digits, 2) : 2;
+	// Whole amounts read without ".00" (1,168,000); anything with cents keeps two places.
+	const places = /^0*$/u.test(cents) ? 0 : currency === undefined ? Math.min(cents.length, 2) : 2;
 	const fraction = { minimumFractionDigits: places, maximumFractionDigits: places };
 	return new Intl.NumberFormat(locale, { ...fraction, ...style }).format(
 		// Intl formats decimal text exactly (ES2023 NumberFormat v3); the type only lacks the brand.
@@ -128,6 +132,12 @@ function exactText(text: string, currency: string | undefined, locale?: string):
 
 /** A short axis label: 12K, $1.2M. */
 export function formatTick(value: number, column?: ResultColumn, locale?: string): string {
+	if (column?.format === "percent")
+		// A fraction (0.55) is what Intl's percent multiplies; points (55) are divided first.
+		return new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 1 }).format(
+			column.fraction === true ? value : value / 100,
+		);
+	if (column?.format === "duration") return durationText(value, locale);
 	const currency = currencyOf(column?.unit);
 	const style = currency === undefined ? {} : { style: "currency" as const, currency };
 	return new Intl.NumberFormat(locale, {

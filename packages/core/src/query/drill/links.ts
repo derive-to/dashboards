@@ -22,7 +22,30 @@ export type ItemLinksFor<M, L = unknown> = Readonly<Partial<Record<SourcesOf<M>,
 };
 
 /** The parts a link template may name: `{id}` and `{key.<column>}`. */
-export const LINK_PART = /\{(id|key\.[A-Za-z_]\w*)\}/gu;
+export const LINK_PART = /\{(id|key\.[^{}]+)\}/gu;
+
+/**
+ * What is wrong with a link template for a source with this key, in words; none when it is right.
+ * A template starts with "/" or a scheme, and names only {id} and {key.<column>} of that key.
+ */
+export function linkTemplateIssues(template: string, key: readonly string[]): string[] {
+	const issues: string[] = [];
+	if (!/^(?:\/|[a-z][a-z\d+.-]*:)/iu.test(template))
+		issues.push(`"${template}": a link starts with "/" or a scheme ("https://").`);
+	// A link a person clicks never runs script: the schemes a browser executes are refused.
+	if (/^\s*(?:javascript|vbscript|data):/iu.test(template))
+		issues.push(`"${template}": a link cannot run script or carry inline data.`);
+	for (const [, part = ""] of template.matchAll(/\{([^{}]*)\}/gu)) {
+		const column = part.startsWith("key.") ? part.slice(4) : undefined;
+		if (part !== "id" && column === undefined)
+			issues.push(`names {${part}}: a template names {id} or {key.<column>} only.`);
+		if (column !== undefined && !key.includes(column))
+			issues.push(
+				`names {${part}}, but "${column}" is not a column of the source's key (${key.join(", ")}).`,
+			);
+	}
+	return issues;
+}
 
 /** The link to one item, or undefined when its source has no template, its key is hidden, or a part is missing. */
 export function itemLink(

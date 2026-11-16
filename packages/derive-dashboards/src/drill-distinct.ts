@@ -1,5 +1,6 @@
 import {
 	type Cell,
+	canonical,
 	type DrillItem,
 	type DrillItemsView,
 	isMark,
@@ -11,10 +12,11 @@ import {
 } from "@derive-to/dashboards-core";
 import { distinctQuery, EngineError } from "@derive-to/dashboards-core/engine";
 import { openCursor, sealCursor } from "./cursor-seal";
-import { drillRead, mayList, running } from "./drill-access";
+import { drillRead, running } from "./drill-access";
 import { fingerprint } from "./drill-identity";
 import { itemId, keyHidden, linked } from "./drill-item-id";
 import type { Opened } from "./drill-open";
+import { mayLink, visibleTargets } from "./drill-targets";
 import { bind } from "./execute";
 
 /** A page of Items, distinct values or rows. */
@@ -97,6 +99,22 @@ async function distinctItem(
 	});
 }
 
+/**
+ * The row each distinct value links to: only when the field is a join's key, the viewer may view
+ * that source and list its rows, and their own row rules let them see that row (one read for the page).
+ */
+async function linkedTargets(o: Opened, field: string, shown: readonly (readonly ResultCell[])[]) {
+	const joined = joinedKey(o, field);
+	const target = joined !== undefined && (await mayLink(o, joined.source)) ? joined : undefined;
+	const plain = shown.flatMap((row) => {
+		const v = cellOf(row[0]);
+		return typeof v === "object" || v === null ? [] : [v];
+	});
+	const visible = target === undefined ? new Set<string>() : await visibleTargets(o, target, plain);
+	return (row: readonly ResultCell[]) =>
+		visible.has(canonical(cellOf(row[0]))) ? target : undefined;
+}
+
 /** A distinct count's items, one page: its distinct values (never "not set"), each with its row count, a value linked to its own page when it is a join's key. */
 export async function distinctItems(
 	o: Opened,
@@ -114,12 +132,11 @@ export async function distinctItems(
 		...(column === undefined ? [] : [column]),
 		{ member: "count", label: "Rows", type: "int" },
 	];
-	// A value links to its own row only when the viewer may list that source's rows.
-	const joined = joinedKey(o, field);
-	const target = joined !== undefined && (await mayList(o, joined.source)) ? joined : undefined;
 	const read = answer.rows.filter((row) => !row.some((c) => isMark(c)));
+	const shown = read.slice(skip, skip + take);
+	const targetOf = await linkedTargets(o, field, shown);
 	const items = await Promise.all(
-		read.slice(skip, skip + take).map((row) => distinctItem(o, { source, field, target }, row)),
+		shown.map((row) => distinctItem(o, { source, field, target: targetOf(row) }, row)),
 	);
 	const more = read.length > skip + take;
 	const next = more

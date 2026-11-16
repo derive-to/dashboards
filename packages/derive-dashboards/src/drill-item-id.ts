@@ -16,9 +16,11 @@ import type { Opened } from "./drill-open";
 export function keyHidden(model: Model, source: string): boolean {
 	const def = model.sources[source];
 	if (def === undefined || def.records?.key === "hide") return true;
-	const kept = Object.values(def.dimensions).filter(
-		(d) => d.sensitive === true || d.hidden === true,
-	);
+	// The host's own fields only: a drill's `dd_` fields (a hidden key to look rows up by) are
+	// never the host keeping a column back.
+	const kept = Object.entries(def.dimensions)
+		.filter(([name, d]) => !name.startsWith("dd_") && (d.sensitive === true || d.hidden === true))
+		.map(([, d]) => d);
 	return def.key.some((column) => kept.some((d) => "column" in d && d.column === column));
 }
 

@@ -204,6 +204,6 @@ describe("tile answers", () => {
 				}}
 			/>,
 		);
-		expect(document.querySelector(".dd-number-value")?.textContent).toBe("25.00%");
+		expect(document.querySelector(".dd-number-value")?.textContent).toBe("25%");
 	});
 });

@@ -22,6 +22,8 @@ export function DiscardButton({ edit, isNew = false }: { edit: DraftEditor; isNe
 		answered.current = !on;
 		setAsking(on);
 	};
+	// Nothing changed yet: the button just leaves, with nothing to ask about.
+	const untouched = !isNew && (edit.draft?.changes.filter((c) => !isShifted(c)).length ?? 0) === 0;
 	if (!asking)
 		return (
 			<button
@@ -30,10 +32,12 @@ export function DiscardButton({ edit, isNew = false }: { edit: DraftEditor; isNe
 				className="dd-button dd-quiet"
 				aria-disabled={edit.busy}
 				onClick={() => {
-					if (!edit.busy) ask(true);
+					if (edit.busy) return;
+					if (untouched) void edit.discard();
+					else ask(true);
 				}}
 			>
-				{messages.discard}
+				{untouched ? messages.doneEditing : messages.discard}
 			</button>
 		);
 	return (

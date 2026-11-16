@@ -1,5 +1,29 @@
 # derive-dashboards
 
+## Unreleased
+
+### Changes
+
+- A query's own filters (and each measure's `filter`, a lock, a required filter) can name the signed-in viewer: `{ member: "deal.owner", op: "equals", viewer: "id" }` answers "my deals". The viewer's values are bound on the server, as a row policy's are; a missing value (a public link, a viewer without the attribute) matches no rows, never more. The bound query keys the cache, the receipt and a records cursor, so two viewers never share an answer.
+- Percent measures read as percents on chart axes (50%, not 0.5).
+- `format: "duration"` on a sum, min, max, avg or percentile: its values are seconds, shown as "3.7 days" or "2 hr" in tiles, axes and drills.
+- Charts: the tooltip and the hover band follow the theme (no white box or gray slab in dark mode).
+- Editing: with no changes, Discard reads "Done" and leaves without asking "Discard all 0 changes?".
+- A number tile leaves out "Before: –" when the period before has no value.
+- Percents read as whole numbers from 10% (67%, not 66.67%) and with one decimal below it (4.5%).
+- Count axes tick in whole numbers; a percent axis over all-zero values reaches 100%, not 400%.
+- The chosen filter chip is filled, so an active filter reads at a glance.
+- Edit says Edit, not "Resume editing", when the open draft has no changes.
+- A number tile shows its change against the period before ("+17 from 0", "No change from 12"), not "Before: 0".
+- Whole amounts read without ".00" (1,168,000); amounts with cents keep two places.
+- Percent axes tick on round steps just past the data (0, 5, 10… 25%; 0, 20… 100%), never 6.5%.
+- Share is hidden while editing: a link opens the published dashboard, not the draft.
+- Docs: React → With Tailwind: the layer order and the `--dd-*` token mapping for a Tailwind or shadcn/ui host.
+
+### Fixes
+
+- A free query's ids are its entries' positions (`m1`, `d1`, the second dimension `d2`), checked when it arrives (`QUERY_INVALID`, naming the path), so a query, its answer and its drill share one id space. `dashboards_query` takes any ids an agent gives and renumbers them, and no longer documents `m0`/`d0`. Before, `order: [{ by: "d0" }]` reached Postgres as `ORDER BY 0`.
+
 ## 0.1.1
 
 ### Changes
@@ -22,7 +46,7 @@
 - Breakdown offers `drill.prefer` first, then fields with a known small set of values (declared `values`, refs, booleans, numbers with `buckets`); under Other, the field Other was cut on comes first. Items with no `records` show up to 12 safe fields (was 4), and `records.title` is read even when it is not one of the columns.
 - `{key.<column>}` in an `itemLinks` template names one key value. `itemLinks` is typed by source (`ItemLinksFor<M>`) and checked at startup. `itemHref` returning `undefined` turns the link off for that item.
 - React: `toSeries` and `rowAt` export from `derive-dashboards/react`, with no chart kit attached (`/recharts` re-exports them). `<DrillPanel controller={useDrill(...)} />` takes a controller you hold; `<DashboardTile state onStateChange />` can be controlled; `<DashboardsProvider viewerKey>` keeps drill answers apart per viewer; the drill panel loads lazily. Refusals render through `messages.drillReasons`, so a host translates them.
-- `secret` now seals drill executions, sealed answers, selections, Items cursors and hidden item ids as well as records cursors. The server warns once, on the first drill, when it has none.
+- `secret` now seals drill executions, sealed answers, selections, Items cursors and hidden item ids as well as records cursors. Without it a production server warns when it starts (elsewhere, once, on the first drill).
 - A `RunSql` gets a third argument, `{ signal }`; `nodePostgres` cancels a running statement (`pg_cancel_backend`) when the request aborts.
 - Docs: router recipes (plain history with `popstate`, Next App Router, React Router with a `Link` adapter), a link template reference, a model hints reference, indexes for drill-in, and drill on a custom data layer. The conformance kit (`checkConformance`) and the hand-worked conformance set gain drill cases: a measure's own `where`, Other with a kept set, a ratio's flagged rows, distinct values, exact sums, and records paged through rows that tie on their order.
 
@@ -54,6 +78,16 @@
 - The drill panel keeps the last view and its controls while a new one of the same step loads (search keeps its letters), Show more keeps focus, Refresh reads the summary again, a table's cells each drill their own line, the Items table names each row, a total step reads "Total", big counts read "10,000+", and only views the drill can show are tabs.
 - A dashboard and an open drill stay on screen through a failed refresh, with a quiet "Can't reach the server"; a first load that fails offers Try again.
 - `records` takes a `title` alone; `itemLinks` refuses a template naming anything but `{id}` or `{key.<column>}`; a production server with no `secret` warns at startup; `<DrillPanel controller={d} />` needs no state of its own.
+
+- Breakdown offers a source's `drill.prefer` fields, then its fields with a known small set of values. Free text and ids are never guessed at: a source with neither opens on Over time or Items.
+- An Other link opened by a viewer who sees less names no group it leaves out (its receipt carries no filter for them). A distinct value links only to a row the viewer's row rules show. A drill reads live, never from the answer cache.
+- A ratio lists its rows only when it is a rate of rows (both lines count rows, the numerator inside the denominator); others say why (`RATIO_NOT_ROWS`).
+- A distinct list's footer counts its values; every count past 10,000 reads "10,000+". A refresh drops pages read after the old first page; a page read stops when the drill moves on.
+- A click on a bar while another has keyboard focus opens it; "Before" is named for screen readers; Escape clears a search before closing; a table names an empty group as the drill does; editing never opens a drill; tiles show the span they cover; charts are not an empty tab stop.
+- `withView(search, view)` (core) writes the view into an address and keeps the host's own parameters. `linkTemplateIssues` checks an `itemLinks` template as the link filler reads it; a relative template is refused. `validateModel` names a malformed `records` list or `noun`.
+- A receipt names its query by a hash keyed with the server's `secret` (still 64 hex characters), so a hidden part of a query cannot be guessed against it. A link opened by another viewer carries only a fixed list of receipt fields. Sealed tokens are padded to whole blocks.
+- The browser's Back to before a drill closes it: `decodeView` says `drill: undefined` when the address has none. Show more after Refresh reads the new pages. A distinct value links to another source only when the viewer may view that source too.
+- `records.order` entries must be a field and `"asc"` or `"desc"`; an `itemLinks` template with a `javascript:` or `data:` scheme is refused. Empty groups read "No assignee" in charts and to screen readers; a first step's share reads "of the total"; tooltips read "Tasks: 118".
 
 ### Migrating
 

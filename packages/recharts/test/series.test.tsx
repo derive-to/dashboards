@@ -81,7 +81,7 @@ describe("toSeries", () => {
 		expect(points).toEqual([
 			{ x: "Ada", 's"high"': 3, other: 2 },
 			{ x: "Hal", 's"high"': 1 },
-			{ x: "None", 's"high"': 4 },
+			{ x: "No assignee", 's"high"': 4 },
 			{ x: "Other", other: 5 },
 		]);
 	});

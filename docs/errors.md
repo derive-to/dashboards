@@ -153,6 +153,7 @@ Why a drill cannot show a view, or a mark does not open: `DrillCan.code`. Not an
 | `OPERAND_HIDDEN` | The rows behind this value read a field that is kept back. |
 | `OTHER_CUT` | Other of a cut that was itself cut, or of a truncated answer, does not open. |
 | `OTHER_TOO_LARGE` | Other kept too many groups to open. |
+| `RATIO_NOT_ROWS` | This ratio is not a share of rows (its lines sum or count distinct values): see each line on its own. |
 | `RATIO_UNMARKED` | Rows are not marked: the numerator's condition reads a joined field or a viewer value. Only still lists its rows. |
 | `RECORDS_DENIED` | The rows of this source are not shown to this viewer. |
 | `RECORDS_UNAVAILABLE` | This source's data layer does not serve rows. |
@@ -170,7 +171,7 @@ Returned to a client by the request handler. Plugins add their own.
 | `CONTRACT_MISMATCH` | This page and the dashboards server are from different releases. Reload the page. |
 | `DRAFT_CLOSED` | The draft was published or discarded. Start a new edit. |
 | `DRAFT_CONFLICT` | The draft changed since this edit was made. Reload the draft and try again. |
-| `DRILL_DENIED` | This viewer may not drill here: a public link, or records the host keeps back. |
+| `DRILL_DENIED` | No drill here: the server sets drill: false, the model keeps the source out, the viewer is on a public link, or the host keeps its records back. |
 | `DRILL_STALE` | The dashboard changed since the drill was opened. Open it again from the chart. |
 | `DUPLICATE_COMMAND_ID` | A command id was reused with different contents. |
 | `EDIT_REFUSED` | The edit does not apply to the draft; its issue says why. |

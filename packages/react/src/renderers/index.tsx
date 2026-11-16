@@ -70,16 +70,47 @@ export function NumberTile(props: TileRendererProps) {
 	);
 }
 
-/** The value of the period before, when the answer compares: it opens that period's rows. */
+/** A cell as a number, for the change against the period before. */
+const numberOf = (cell: ResultCell | undefined): number | undefined => {
+	if (typeof cell === "number") return cell;
+	if (cell !== null && typeof cell === "object" && "v" in cell) return Number(cell.v);
+	return undefined;
+};
+
+/** What the period before says: "+17 from 0", "No change from 12", or the bare value when it is not a number. */
+function beforeText(
+	props: TileRendererProps,
+	column: ResultColumn,
+	now: ResultCell | undefined,
+	was: ResultCell,
+): string {
+	const wasText = formatCell(was, column, props);
+	const [a, b] = [numberOf(now), numberOf(was)];
+	if (a === undefined || b === undefined) return props.messages.drillBefore(wasText);
+	const delta = a - b;
+	if (delta === 0) return props.messages.beforeSame(wasText);
+	const change = `${delta > 0 ? "+" : "−"}${formatCell(Math.abs(delta), column, props)}`;
+	return props.messages.beforeChange(change, wasText);
+}
+
+/**
+ * The change against the period before, when the answer compares ("+17 from 0"): it opens that
+ * period's rows. No value before (a rate over no rows) says nothing, so it is left out.
+ */
 function Before(props: TileRendererProps & { index: number }) {
 	const { answer, index } = props;
 	const before = answer.compare?.rows[0];
 	const column = answer.columns[index];
-	if (before === undefined || column === undefined) return null;
+	const was = before?.[index] ?? null;
+	if (before === undefined || column === undefined || was === null) return null;
 	const marks = props.drill?.props(before, column.id);
+	const text = beforeText(props, column, answer.rows[0]?.[index], was);
+	// Its name says it is the period before ("+17 from 0. Open what is behind it."), not a bare 0.
+	const named =
+		marks === undefined ? marks : { ...marks, "aria-label": props.messages.drillMark(text) };
 	return (
-		<span className="dd-number-before" {...marks}>
-			{props.messages.drillBefore(formatCell(before[index] ?? null, column, props))}
+		<span className="dd-number-before" {...named}>
+			{text}
 		</span>
 	);
 }
@@ -126,7 +157,7 @@ function Row({ cells, columns, format, drill }: RowProps) {
 				return (
 					<td key={column?.id ?? at} data-numeric={numeric} {...cellMarks(column)}>
 						{cell === null && column !== undefined && !numeric
-							? format.messages.empty
+							? format.messages.drillNone(column.label)
 							: formatCell(cell, column, format)}
 					</td>
 				);

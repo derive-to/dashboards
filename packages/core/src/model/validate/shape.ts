@@ -101,6 +101,48 @@ export function shapeIssues(model: Model): Issue[] {
 			...Object.entries(dimensions).flatMap(([d, def]) =>
 				dimensionShape(def, [...path, "dimensions", d]),
 			),
+			...hintShape(source, path),
 		];
 	});
+}
+
+/** Each entry of `records.order` is a field and a direction: `["createdAt", "desc"]`. */
+function orderShape(order: unknown, path: Path): Issue[] {
+	if (!Array.isArray(order)) return [];
+	return order.flatMap((entry: unknown, i) =>
+		Array.isArray(entry) &&
+		entry.length === 2 &&
+		typeof entry[0] === "string" &&
+		(entry[1] === "asc" || entry[1] === "desc")
+			? []
+			: [
+					shape(
+						[...path, i],
+						'Each order entry is a field and a direction: ["createdAt", "desc"].',
+					),
+				],
+	);
+}
+
+/** A source's `records` (its lists) and `noun` (its two words), shaped so later checks can read them. */
+function hintShape(source: Loose, path: Path): Issue[] {
+	const records = source["records"];
+	const noun = source["noun"];
+	const list = (key: string) =>
+		isObject(records) && records[key] !== undefined && !Array.isArray(records[key])
+			? [shape([...path, "records", key], `records.${key} is a list.`)]
+			: [];
+	const words =
+		isObject(noun) && typeof noun["one"] === "string" && typeof noun["other"] === "string";
+	return [
+		...(records === undefined || isObject(records)
+			? []
+			: [shape([...path, "records"], "records is an object: { title, columns, order, key }.")]),
+		...list("columns"),
+		...list("order"),
+		...orderShape(isObject(records) ? records["order"] : undefined, [...path, "records", "order"]),
+		...(noun === undefined || words
+			? []
+			: [shape([...path, "noun"], 'noun is { one: "order", other: "orders" }.')]),
+	];
 }

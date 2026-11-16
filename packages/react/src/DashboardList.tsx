@@ -194,7 +194,8 @@ export function DashboardList({
 					{error}
 				</p>
 			)}
-			{list.error === undefined ? null : (
+			{/* A list already shown stays through a failed refresh; the dashboard says the server is away. */}
+			{list.error === undefined || list.data !== undefined ? null : (
 				<p className="dd-draft-error" role="alert">
 					{messages.listFailed}
 				</p>

@@ -60,7 +60,7 @@ function markLabel(
 		.filter(({ c }) => named === undefined || !isLine(c) || c.id === named);
 	const text = shown
 		.map(({ c, cell }) => {
-			if (cell === null && !isLine(c)) return format.messages.empty;
+			if (cell === null && !isLine(c)) return format.messages.drillNone(c.label);
 			const value = formatCell(cell, c, format);
 			return named !== undefined && isLine(c) ? `${c.label} ${value}` : value;
 		})

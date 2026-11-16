@@ -1,3 +1,4 @@
+import type { DrillAnswer } from "@derive-to/dashboards-core";
 import {
 	type DrillCrumb,
 	type DrillStep,
@@ -67,3 +68,48 @@ function selectionCrumb(o: Opened, selection: Selection): DrillCrumb {
 
 /** The path as breadcrumbs, one per selection, in order. */
 export const crumbs = (o: Opened): DrillCrumb[] => o.selections.map((s) => selectionCrumb(o, s));
+
+/**
+ * What of a receipt a viewer who did not draw the link may read: a fixed list, so a field added
+ * to receipts later is held back until it is listed here. The filter (it states the drill's
+ * steps, an Other step's kept names among them) and the query's hash are never on it.
+ */
+const OPENER_RECEIPT = new Set([
+	"provider",
+	"trust",
+	"sources",
+	"answeredBy",
+	"cache",
+	"range",
+	"calendar",
+	"dataThrough",
+	"computedAt",
+	"consistency",
+	"durationMs",
+	"rowsReturned",
+	"coverage",
+	"warnings",
+]);
+
+/** A value with every receipt in it cut to what the opener may read. */
+function openerReceipts(value: unknown): unknown {
+	if (Array.isArray(value)) return value.map((v) => openerReceipts(v));
+	if (typeof value !== "object" || value === null) return value;
+	return Object.fromEntries(
+		Object.entries(value).map(([k, v]: [string, unknown]) => {
+			if (k !== "receipt" || typeof v !== "object" || v === null) return [k, openerReceipts(v)];
+			return [k, Object.fromEntries(Object.entries(v).filter(([key]) => OPENER_RECEIPT.has(key)))];
+		}),
+	);
+}
+
+/**
+ * A drill's answer as a viewer who did not draw its link may read it: a receipt's filter states
+ * the drill's steps, and an Other step names the groups it leaves out, which may be groups this
+ * viewer's row rules hide. So for them each receipt carries only the fields listed as safe; the
+ * rows and counts are already theirs.
+ */
+export function forOpener(answer: DrillAnswer, foreign: boolean): DrillAnswer {
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the same answer, receipts trimmed
+	return foreign ? (openerReceipts(answer) as DrillAnswer) : answer;
+}

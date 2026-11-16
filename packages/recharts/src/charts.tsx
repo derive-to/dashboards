@@ -1,5 +1,5 @@
 import type { TileRendererProps } from "@derive-to/dashboards-react";
-import { type CellFormat, formatCell, formatTick } from "@derive-to/dashboards-react";
+import { type CellFormat, formatCell } from "@derive-to/dashboards-react";
 import { useState } from "react";
 import {
 	Bar,
@@ -15,6 +15,7 @@ import {
 	XAxis,
 	YAxis,
 } from "recharts";
+import { yAxis } from "./axis";
 import { type Focused, Marks, openPoint } from "./marks";
 import { OTHER_KEY, type Series, toSeries } from "./series";
 
@@ -35,11 +36,6 @@ const color = (props: TileRendererProps, s: Series, i: number) => {
 	if (typeof own === "string") return own;
 	return s.key === OTHER_KEY ? "var(--dd-other)" : `var(--dd-series-${(i % 6) + 1})`;
 };
-
-function axisFormat(series: readonly Series[], locale?: string) {
-	const column = series[0]?.column;
-	return (value: number) => formatTick(value, column, locale);
-}
 
 function tooltipFormat(series: readonly Series[], format: CellFormat) {
 	const column = series[0]?.column;
@@ -97,6 +93,29 @@ function lineClick(drill: TileRendererProps["drill"], drawn: ReturnType<typeof t
 }
 
 /** A line per series over the x axis, usually time buckets. */
+/**
+ * What every chart is drawn with: the marks list is the keyboard path, so the chart itself is
+ * not a second, empty tab stop (Recharts' own layer).
+ */
+/** The tooltip in the theme's colors, light and dark; the hover band a soft wash, not a gray slab. */
+const TOOLTIP = {
+	separator: ": ",
+	contentStyle: {
+		background: "var(--dd-surface)",
+		border: "1px solid var(--dd-line)",
+		borderRadius: "var(--dd-radius)",
+		color: "var(--dd-ink)",
+	},
+	labelStyle: { color: "var(--dd-muted)" },
+	itemStyle: { color: "var(--dd-ink)" },
+	cursor: { fill: "var(--dd-line)", fillOpacity: 0.4, stroke: "var(--dd-line)" },
+} as const;
+
+const CHART = {
+	accessibilityLayer: false,
+	margin: { top: 4, right: 8, bottom: 0, left: 0 },
+} as const;
+
 export function LineTile(props: TileRendererProps) {
 	const { answer, locale, drill } = props;
 	const [focused, setFocused] = useState<Focused>(null);
@@ -106,11 +125,7 @@ export function LineTile(props: TileRendererProps) {
 	return (
 		<div className="dd-chart" data-drillable={drill !== undefined}>
 			<ResponsiveContainer>
-				<LineChart
-					data={points}
-					margin={{ top: 4, right: 8, bottom: 0, left: 0 }}
-					{...(drill === undefined ? {} : { onClick })}
-				>
+				<LineChart {...CHART} data={points} {...(drill === undefined ? {} : { onClick })}>
 					<CartesianGrid stroke="var(--dd-line)" vertical={false} />
 					<XAxis
 						dataKey="x"
@@ -124,9 +139,13 @@ export function LineTile(props: TileRendererProps) {
 						axisLine={false}
 						stroke="var(--dd-muted)"
 						width={56}
-						tickFormatter={axisFormat(series, locale)}
+						{...yAxis(series, points, locale)}
 					/>
-					<Tooltip formatter={tooltipFormat(series, props)} labelFormatter={tooltipLabel(props)} />
+					<Tooltip
+						{...TOOLTIP}
+						formatter={tooltipFormat(series, props)}
+						labelFormatter={tooltipLabel(props)}
+					/>
 					{series.length > 1 ? <Legend itemSorter={null} formatter={legendText} /> : null}
 					{series.map((s, i) => (
 						<Line
@@ -155,7 +174,7 @@ export function BarTile(props: TileRendererProps) {
 	return (
 		<div className="dd-chart" data-drillable={drill !== undefined}>
 			<ResponsiveContainer>
-				<BarChart data={points} maxBarSize={56} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
+				<BarChart {...CHART} data={points} maxBarSize={56}>
 					<CartesianGrid stroke="var(--dd-line)" vertical={false} />
 					<XAxis
 						dataKey="x"
@@ -170,9 +189,13 @@ export function BarTile(props: TileRendererProps) {
 						axisLine={false}
 						stroke="var(--dd-muted)"
 						width={56}
-						tickFormatter={axisFormat(series, locale)}
+						{...yAxis(series, points, locale)}
 					/>
-					<Tooltip formatter={tooltipFormat(series, props)} labelFormatter={tooltipLabel(props)} />
+					<Tooltip
+						{...TOOLTIP}
+						formatter={tooltipFormat(series, props)}
+						labelFormatter={tooltipLabel(props)}
+					/>
 					{series.length > 1 ? <Legend itemSorter={null} formatter={legendText} /> : null}
 					{series.map((s, i) => (
 						<Bar

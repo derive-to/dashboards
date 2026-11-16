@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-	drillMembers,
 	drillModel,
 	drillOwner,
 	keptPath,
 	lineSemantics,
-	MAX_KEPT_GROUPS,
 	offeredMembers,
 	rowSelection,
 } from "../src/engine/index";
@@ -16,6 +14,8 @@ import {
 	validateModel,
 	type WireQuery,
 } from "../src/index";
+import { drillMembers } from "../src/query/drill/fields";
+import { MAX_KEPT_GROUPS } from "../src/query/drill/types";
 
 import { model } from "./drill-model";
 
@@ -65,7 +65,7 @@ describe("which fields a drill offers", () => {
 
 	it("marks a ratio's numerator rows even when the numerator has no condition of its own", () => {
 		// task.rate is count / count: every row is the numerator's, so every row is flagged.
-		const flag = drillModel(model).sources.task?.dimensions["dd_flag_rate"];
+		const flag = drillModel(model).sources.task?.dimensions.dd_flag_rate;
 		expect(flag).toMatchObject({ kind: "expr", type: "boolean", hidden: true });
 	});
 

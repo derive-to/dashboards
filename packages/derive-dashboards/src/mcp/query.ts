@@ -1,7 +1,12 @@
 // dashboards_query: the read-only tool. Five ops cover what an agent asks of dashboards: what
 // can be asked, a question, the rows behind it, which dashboards there are, and one read out.
 import type { DashOptions, ItemLinks, TileLine, Viewer } from "@derive-to/dashboards-core";
-import { drillStateSchema, picksSchema, wireQuerySchema } from "@derive-to/dashboards-core/schema";
+import {
+	drillStateSchema,
+	picksSchema,
+	positional,
+	wireQueryShape,
+} from "@derive-to/dashboards-core/schema";
 import { z } from "zod";
 import { HttpError } from "../http";
 import type { DashServer } from "../index";
@@ -24,7 +29,10 @@ export type QueryContext = {
 };
 
 /** A question, with `kind` optional since there is only one kind. */
-const question = wireQuerySchema.extend({ kind: z.literal("aggregate").optional() });
+// Any ids an agent gives (m0, revenue) are renumbered to positions; its answers are text, so they never show.
+const question = wireQueryShape
+	.extend({ kind: z.literal("aggregate").optional() })
+	.transform(positional);
 
 // Strict: a field this tool does not take (`dashboardId` for `dashboard`, say) is named, not dropped.
 export const queryInput = z.strictObject({
@@ -36,7 +44,7 @@ export const queryInput = z.strictObject({
 	query: question
 		.optional()
 		.describe(
-			"For ask and rows. Sources, measures and fields may be named by id or label. Ids: measures m0, m1...; dimensions d0, d1...",
+			"For ask and rows. Sources, measures and fields may be named by id or label. Give each measure, dimension and calc an id (m1, d1, c1...) and use those ids in order, rankBy and formulas.",
 		),
 	source: z.string().optional().describe("For describe: one source only."),
 	dashboard: z.string().optional().describe("For open: the dashboard's title or id."),

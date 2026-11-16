@@ -70,6 +70,8 @@ export function drillMembers(model: Model, source: string, readable: Readable): 
 	});
 	const all = fit.map((f) => f.id);
 	const first = (def.drill?.prefer ?? []).flatMap((entry) => preferred(source, entry, all));
+	// Free text and ids are never guessed at: with no hint and no small field, Breakdown is not
+	// offered, and the drill opens on Over time or Items instead.
 	return [...new Set([...first, ...fit.filter((f) => f.small).map((f) => f.id)])];
 }
 

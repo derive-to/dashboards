@@ -2,6 +2,7 @@ import { parseMemberId } from "../../model/member";
 import type { Expr, ExprCondition, SourceDef } from "../../model/types";
 import { fold } from "../../value/casefold";
 import type { WireFilter } from "../filter";
+import { operandColumn } from "./operand";
 
 // A drill's own fields test rows with the model's expressions: a ratio's numerator `where`
 // becomes a true-or-false expression on the source's own columns, folded where it compares
@@ -82,14 +83,8 @@ export function numeratorExpr(def: SourceDef, source: string, numerator: string)
 	const where = "where" in top ? top.where : undefined;
 	const holds = where === undefined ? TRUE : filterExpr(def, source, where);
 	if (holds === undefined) return undefined;
-	const operand = operandOf(top);
+	const operand = operandColumn(top);
 	if (operand === undefined) return holds;
 	const set = branch({ left: { col: operand }, op: "set", values: [] }, TRUE, FALSE);
 	return branch(isTrue(holds), set, FALSE);
-}
-
-/** The column a measure reads, when it reads one: a sum's or average's, a distinct count's. */
-function operandOf(m: SourceDef["measures"][string]): string | undefined {
-	if ("of" in m && typeof m.of === "string") return m.of;
-	return m.kind === "count" ? m.distinct : undefined;
 }

@@ -14,7 +14,7 @@ export async function readPage(x: Execution, page: Page & { by?: string }) {
 	const bound = bind(x);
 	const key = await x.rt.cursorKey;
 	const on = {
-		query: x.query,
+		query: bound.input.query,
 		shape: page.shape ?? null,
 		lock: bound.lock,
 		required: bound.required,

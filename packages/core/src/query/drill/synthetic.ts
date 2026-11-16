@@ -3,6 +3,7 @@ import { parseMemberId } from "../../model/member";
 import type { DimensionDef, MeasureDef, Model, Numeric, SourceDef } from "../../model/types";
 import { memberLabel } from "../../result/columns";
 import type { Cell } from "../types";
+import { operandColumn } from "./operand";
 import { branch, FALSE, numeratorExpr, TRUE } from "./synthetic-expr";
 
 // A drill reads a few fields a model need not declare: the rows of any source counted, a
@@ -15,6 +16,9 @@ import { branch, FALSE, numeratorExpr, TRUE } from "./synthetic-expr";
 export const ROW_COUNT = "dd_rows";
 export const valueName = (measure: string) => `dd_value_${measure}`;
 const distinctName = (measure: string) => `dd_distinct_${measure}`;
+/** A one-column key as a field, hidden: a drill looks a linked row up by it. */
+export const KEY_FIELD = "dd_key";
+
 export const flagName = (measure: string) => `dd_flag_${measure}`;
 export const setName = (measure: string) => `dd_set_${measure}`;
 /** A sum's least row value: a share of it is only a share when no row is negative. */
@@ -35,6 +39,12 @@ const textField = (column: string): DimensionDef => ({
 	collation: "binary",
 	hidden: true,
 });
+
+/** A source's one-column key as a hidden text field, so a linked row can be looked up by its key. */
+const keyField = (def: SourceDef): [string, DimensionDef][] => {
+	const [column, ...more] = def.key;
+	return column === undefined || more.length > 0 ? [] : [[KEY_FIELD, textField(column)]];
+};
 
 /** The labels of a number's buckets from its edges: "< 10", "10 to 100", "100 or more". */
 const bucketLabels = (edges: readonly number[]) => [
@@ -62,9 +72,9 @@ function measureFields(
 	name: string,
 	m: MeasureDef,
 ): [string, DimensionDef][] {
+	const operand = operandColumn(m);
 	const of = "of" in m && typeof m.of === "string" ? m.of : undefined;
 	const distinct = m.kind === "count" ? m.distinct : undefined;
-	const operand = of ?? distinct;
 	const expr = m.kind === "ratio" ? numeratorExpr(def, source, m.numerator) : undefined;
 	const field = (on: boolean, entry: [string, DimensionDef]) => (on ? [entry] : []);
 	return [
@@ -116,6 +126,7 @@ function drillSource(source: string, def: SourceDef): SourceDef {
 	const fields = [
 		...Object.entries(def.measures).flatMap(([n, m]) => measureFields(def, source, n, m)),
 		...bucketFields(def),
+		...keyField(def),
 	].filter(([n]) => def.dimensions[n] === undefined);
 	const rows =
 		def.measures[ROW_COUNT] === undefined

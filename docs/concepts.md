@@ -355,9 +355,14 @@ and the drill law checks it against the oracle for every row of a generated answ
 | Sum | Its rows, with the summed field; the field adds up to the value exactly | `rows` |
 | Average, min, max, percentile | Its rows with a value, highest first | `non-null` |
 | Distinct count | Its distinct values, each with its row count; never "not set" | `distinct` |
-| Ratio | Its denominator's rows, each flagged when it is in the numerator, with "Only <numerator>" | `ratio` |
+| Ratio of row counts | Its denominator's rows, each flagged when it is in the numerator, with "Only <numerator>" | `ratio` |
+| Other ratio (of sums, of distinct counts, a numerator not inside its denominator) | None, with the reason (`RATIO_NOT_ROWS`) | `ratio` |
 | Formula (a calc) | None: an Explanation lists each measure it reads, with its value | `expression` |
 | Snapshot (`partitionBy`) | None yet, with the reason | |
+
+A distinct count's values are paged most rows first, then by value: on unchanged data the pages
+never overlap. Rows arriving between pages can move a value across a page edge, as any list
+ranked by a live count would; Refresh starts from the first page again.
 
 **The summary.** It keeps three numbers apart: the line's value (`value`, and `clicked`, the
 value when the chart was drawn), the item count (`itemCount`, the population's rows, counted by
@@ -399,7 +404,11 @@ the viewer's id, roles and attributes, and the agent, if any), to its execution 
 before it. A link opened by another viewer opens without what its issuer saw: no clicked value,
 and counts of the rows this viewer can see (`summary.foreign`). It cuts back to the deepest step
 this viewer may open and says "Part of this link was left out" (`summary.omitted`), never how
-many rows.
+many rows. An Other step keeps the sender's cut: it is the rows outside the groups the sender's
+tile kept, so an opener who sees part of a kept group learns that it ranked among the sender's
+top. The kept names never reach them: not in a receipt (each carries a fixed list of fields,
+and a query is named by a hash keyed with the server's `secret`), and not in a token's length
+(sealed tokens are padded).
 
 **Breakdown.** A Breakdown shows the top values and Other. It offers `drill.prefer` first, then
 the fields with a known, small set of values: declared `values`, refs, booleans and numbers with
@@ -433,7 +442,9 @@ never builds a link. `itemLinks` (`{ order: "/orders/{id}" }`) turns items into 
 React UI and for agents; given to the server, each item carries its `link`, so a browser client
 needs no copy of the templates. `{id}` and `{key.<column>}` are in
 [React](react.md#item-links). `itemLinks` is checked when the server starts: a source the model
-lacks, or a `{key.<column>}` not in that source's key, stops it.
+lacks, a template that is not a path or an absolute URL, a `javascript:` or `data:` scheme, a
+part other than `{id}` or `{key.<column>}`, or a `{key.<column>}` not in that source's key
+stops it.
 
 ### `secret`
 
@@ -443,8 +454,9 @@ random value, the same on every instance, and keep it out of the client.
 
 Without it, each process makes its own key when it starts. A drill link, a Back entry or a
 cursor sealed by one process then does not open on another: across instances, serverless
-invocations, deploys and dev-server restarts. The server warns once, the first time it issues a
-drill. It is required in production. Changing it ends every drill link and cursor already
+invocations, deploys and dev-server restarts. In production (`NODE_ENV=production`) the server
+warns when it starts; elsewhere, once, the first time it issues a drill. It is required in
+production. Changing it ends every drill link and cursor already
 handed out; dashboards and filters in links are not sealed and keep working.
 
 ### Model hints

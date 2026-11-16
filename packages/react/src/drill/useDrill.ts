@@ -1,15 +1,9 @@
-import type {
-	DrillAnswer,
-	DrillItem,
-	DrillItemsView,
-	DrillState,
-	DrillSummary,
-	DrillView,
-} from "@derive-to/dashboards-core";
-import { useEffect, useRef, useState } from "react";
+import type { DrillAnswer, DrillState, DrillSummary, DrillView } from "@derive-to/dashboards-core";
+import { useEffect, useRef } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import type { DashboardsClient } from "../client";
 import { useDashboards } from "../context";
+import { useMorePages } from "./pages";
 import {
 	type DrillChange,
 	type DrillHistory,
@@ -30,6 +24,7 @@ const needsSummary = (view: DrillView) =>
  */
 function useAsk(client: DashboardsClient, scope: string, known: Map<string, DrillSummary>) {
 	const running = useRef<AbortController | undefined>(undefined);
+	const paging = useRef<AbortController | undefined>(undefined);
 	const mounted = useRef(false);
 	useEffect(() => {
 		mounted.current = true;
@@ -38,16 +33,25 @@ function useAsk(client: DashboardsClient, scope: string, known: Map<string, Dril
 			// Only a real unmount aborts: React may unmount and mount again at once (Strict Mode, a
 			// moved subtree), and aborting then would show the read as failed.
 			queueMicrotask(() => {
-				if (!mounted.current) running.current?.abort();
+				if (mounted.current) return;
+				running.current?.abort();
+				paging.current?.abort();
 			});
 		};
 	}, []);
-	return async (state: DrillState, page?: { after: string }): Promise<DrillAnswer> => {
+	// A new step or view stops both the read it replaces and any page still loading for it; a
+	// page stops the page before it.
+	const begin = (page: unknown) => {
 		const stop = new AbortController();
+		paging.current?.abort();
 		if (page === undefined) {
 			running.current?.abort();
 			running.current = stop;
-		}
+		} else paging.current = stop;
+		return stop;
+	};
+	return async (state: DrillState, page?: { after: string }): Promise<DrillAnswer> => {
+		const stop = begin(page);
 		const have = known.get(`${scope}|${pathKey(state)}`);
 		const skip = have !== undefined && (page !== undefined || !needsSummary(state.view));
 		const answer = await client.drill(
@@ -59,46 +63,6 @@ function useAsk(client: DashboardsClient, scope: string, known: Map<string, Dril
 		return answer.summary === undefined && have !== undefined
 			? { ...answer, summary: have }
 			: answer;
-	};
-}
-
-type Pages = { key: string; views: DrillItemsView[]; failed?: Error };
-
-/** The pages of Items read past the first, for one drill and one viewer. */
-function useMorePages(
-	key: string,
-	state: DrillState | undefined,
-	first: DrillItemsView | undefined,
-	ask: ReturnType<typeof useAsk>,
-) {
-	const [pages, setPages] = useState<Pages>({ key: "", views: [] });
-	const [loading, setLoading] = useState(false);
-	const mine = pages.key === key ? pages : { key, views: [] };
-	const last = mine.views.at(-1) ?? first;
-	const more = async () => {
-		if (state === undefined || last?.next === undefined || loading) return;
-		setLoading(true);
-		try {
-			const answer = await ask(state, { after: last.next });
-			// An answer for another drill or viewer than the one shown now is dropped.
-			const view = answer.view;
-			if (view.by === "items")
-				setPages((p) =>
-					p.key !== key && p.key !== "" ? p : { key, views: [...mine.views, view] },
-				);
-		} catch (error) {
-			setPages({ ...mine, failed: error instanceof Error ? error : new Error(String(error)) });
-		} finally {
-			setLoading(false);
-		}
-	};
-	const items: DrillItem[] = [first, ...mine.views].flatMap((v) => v?.items ?? []);
-	return {
-		items,
-		more,
-		hasMore: last?.next !== undefined,
-		loadingMore: loading,
-		...(mine.failed === undefined ? {} : { moreError: mine.failed }),
 	};
 }
 

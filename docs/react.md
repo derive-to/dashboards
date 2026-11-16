@@ -40,7 +40,7 @@ writes history itself: push or replace as it says, and show the address's view a
 browser goes Back or Forward.
 
 ```tsx
-import { encodeView, type ViewState } from "derive-dashboards/core";
+import { type ViewState, withView } from "derive-dashboards/core";
 import { decodeView } from "derive-dashboards/core/schema";
 
 const readView = () => decodeView(new URLSearchParams(location.search)); // { view, dropped }
@@ -61,7 +61,7 @@ function SalesPage() {
 			linkDropped={start.dropped}
 			onViewChange={(next, { history: step }) => {
 				setView(next);
-				const url = `?${new URLSearchParams(encodeView(next))}`;
+				const url = `?${withView(location.search, next)}`; // your own parameters stay
 				if (step === "push") history.pushState(null, "", url);
 				else history.replaceState(null, "", url);
 			}}
@@ -70,8 +70,8 @@ function SalesPage() {
 }
 ```
 
-Parameters go under `dd.` (`VIEW_PREFIX`) beside your own: add yours to the same
-`URLSearchParams`. `decodeView` checks each value's shape; `<Dashboard>` then keeps only the
+Parameters go under `dd.` (`VIEW_PREFIX`) beside your own: `withView` replaces only those and
+keeps the rest of the address's query. `decodeView` checks each value's shape; `<Dashboard>` then keeps only the
 tab, the filters and the drill the dashboard has and takes, and names the rest
 (`linkDropped`). `examples/acme/web/main.tsx` is this recipe in a running app.
 
@@ -110,7 +110,7 @@ function SalesPage() {
 			linkDropped={start.dropped}
 			onViewChange={(next, { history }) => {
 				setView(next);
-				written.current = new URLSearchParams(encodeView(next)).toString();
+				written.current = withView(params.toString(), next).toString();
 				const url = `${pathname}?${written.current}`;
 				if (history === "push") router.push(url, { scroll: false });
 				else router.replace(url, { scroll: false });
@@ -148,7 +148,7 @@ function SalesPage() {
 			linkDropped={start.dropped}
 			onViewChange={(next, { history }) => {
 				setView(next);
-				written.current = new URLSearchParams(encodeView(next)).toString();
+				written.current = withView(search, next).toString();
 				navigate({ search: `?${written.current}` }, { replace: history !== "push", preventScrollReset: true });
 			}}
 		/>
@@ -323,8 +323,9 @@ URL:
 | Hidden (`records.key: "hide"`, or a sensitive or hidden field reads a key column) | An opaque id sealed by the server; no link is built | No link is built |
 
 A key value that is empty builds no link either. `itemLinks` is checked when the server starts:
-a source the model lacks, or a `{key.<column>}` not in that source's key, stops it with the
-problem named. `ItemLinksFor<typeof model>` (from `derive-dashboards/core`) types a map you keep
+a source the model lacks, a template that is not a path or an absolute URL, a `javascript:` or
+`data:` scheme, a part other than `{id}` or `{key.<column>}`, or a `{key.<column>}` not in that
+source's key stops it with the problem named. `ItemLinksFor<typeof model>` (from `derive-dashboards/core`) types a map you keep
 elsewhere.
 
 `itemHref(item)` decides each link itself and wins over the template: return a string for that
@@ -428,3 +429,30 @@ defaults). `theme.css` is in one cascade layer, `@layer derive-dashboards`, so a
 over it without `!important`. It uses logical properties (right to left works) and sizes the
 drill panel by its own width (container queries), not the window's. `theme.css` is optional: every class is `dd-*` and every value a `--dd-*` variable,
 light and dark.
+
+### With Tailwind (or shadcn/ui)
+
+Tailwind 4 puts its reset in `@layer base`. Cascade layers rank in the order they are first
+named, so if `theme.css` loads first its layer sits *below* the reset and tiles lose their
+padding and colours. Name the order once, at the top of your own stylesheet:
+
+```css
+@layer theme, base, derive-dashboards, components, utilities;
+```
+
+Then point the `--dd-*` variables at your design tokens, so tiles follow your light and dark
+themes (shadcn's names shown):
+
+```css
+:root {
+	--dd-bg: var(--background);
+	--dd-surface: var(--card);
+	--dd-ink: var(--foreground);
+	--dd-muted: var(--muted-foreground);
+	--dd-line: var(--border);
+	--dd-accent: var(--primary);
+	--dd-accent-soft: var(--accent);
+	--dd-danger: var(--destructive);
+	--dd-font: inherit;
+}
+```

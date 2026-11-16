@@ -6,9 +6,10 @@ import type { TabId } from "./types";
 /**
  * What a link carries: the tab open, the filters set, and the drill open. Never who is looking
  * or what they may see: a drill's path is sealed by the server, and every check runs again for
- * the person who opens it.
+ * the person who opens it. `drill: undefined` says no drill is open; a view with no `drill` key
+ * leaves the drill to the dashboard.
  */
-export type ViewState = { tab?: TabId; picks: Picks; drill?: DrillState };
+export type ViewState = { tab?: TabId; picks: Picks; drill?: DrillState | undefined };
 
 /** The prefix a view's parameters go under by default, beside the host's own. */
 export const VIEW_PREFIX = "dd.";
@@ -48,6 +49,20 @@ export function encodeView(
 			JSON.stringify(value),
 		]),
 	];
+}
+
+/**
+ * An address's query with the view in it: the host's own parameters kept as they are, the view's
+ * (under `prefix`, `dd.` by default) replaced. `withView(location.search, next).toString()`.
+ */
+export function withView(
+	search: string | URLSearchParams,
+	view: ViewState,
+	options: string | EncodeOptions = {},
+): URLSearchParams {
+	const prefix = (typeof options === "string" ? options : options.prefix) ?? VIEW_PREFIX;
+	const own = [...new URLSearchParams(search)].filter(([key]) => !key.startsWith(prefix));
+	return new URLSearchParams([...own, ...encodeView(view, options)]);
 }
 
 /** The picks that fit the dashboard's filters, and the names of those that do not. */

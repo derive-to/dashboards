@@ -53,4 +53,25 @@ describe("a model with a wrong shape", () => {
 		expect(() => defineModel(model)).toThrow(ModelError);
 		expect(() => defineModel(model)).toThrow(/sources\.task\.measures\.s\.numeric/u);
 	});
+
+	it("names a records list that is not a list and a noun that is not two words, never a crash", () => {
+		const hinted = (more: object) =>
+			({
+				version: 1,
+				sources: { task: { in: "main", key: ["id"], measures: {}, dimensions: {}, ...more } },
+			}) as unknown as Model;
+		expect(shaped(hinted({ records: { columns: "status" } }))).toEqual([
+			["MODEL_SHAPE", "sources.task.records.columns"],
+		]);
+		expect(shaped(hinted({ records: { order: { at: "desc" } } }))).toEqual([
+			["MODEL_SHAPE", "sources.task.records.order"],
+		]);
+		expect(shaped(hinted({ noun: "task" }))).toEqual([["MODEL_SHAPE", "sources.task.noun"]]);
+		expect(shaped(hinted({ records: { order: [["status", "sideways"]] } }))).toEqual([
+			["MODEL_SHAPE", "sources.task.records.order.0"],
+		]);
+		expect(shaped(hinted({ records: { order: ["status"] } }))).toEqual([
+			["MODEL_SHAPE", "sources.task.records.order.0"],
+		]);
+	});
 });

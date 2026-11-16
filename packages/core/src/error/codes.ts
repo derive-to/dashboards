@@ -145,6 +145,8 @@ export const DRILL_REASONS = {
 	NO_FIELD: "There is no field to break this down by.",
 	NO_TIME: "This source has no time field the viewer may read.",
 	FORMULA_ITEMS: "A formula is computed from other lines: see Explanation.",
+	RATIO_NOT_ROWS:
+		"This ratio is not a share of rows (its lines sum or count distinct values): see each line on its own.",
 	RATIO_UNMARKED:
 		"Rows are not marked: the numerator's condition reads a joined field or a viewer value. Only still lists its rows.",
 	FORMULA_SCOPED:
@@ -207,7 +209,8 @@ export const BASE_ERROR_CODES = defineErrorCodes({
 	INTERNAL: "Something went wrong on the server. Its cause is in the host's logs.",
 	NO_HANDLER:
 		"No dashboards handler answered at the client's path: mount the handler there or set baseURL.",
-	DRILL_DENIED: "This viewer may not drill here: a public link, or records the host keeps back.",
+	DRILL_DENIED:
+		"No drill here: the server sets drill: false, the model keeps the source out, the viewer is on a public link, or the host keeps its records back.",
 	DRILL_STALE: "The dashboard changed since the drill was opened. Open it again from the chart.",
 	CONTRACT_MISMATCH:
 		"This page and the dashboards server are from different releases. Reload the page.",

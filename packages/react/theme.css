@@ -261,10 +261,11 @@
 		color: var(--dd-ink);
 		cursor: pointer;
 	}
+	/* The chosen chip is filled, so a filter that is on reads at a glance. */
 	.dd-chip[aria-pressed="true"] {
-		background: var(--dd-accent-soft);
+		background: var(--dd-accent);
 		border-color: var(--dd-accent);
-		color: var(--dd-accent);
+		color: var(--dd-surface);
 	}
 	.dd-reset {
 		border-style: dashed;
@@ -418,6 +419,11 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+	.dd-tile-span {
+		font-size: 11px;
+		color: var(--dd-muted);
+		margin: 0 0 4px;
 	}
 	.dd-tile-body {
 		flex: 1;

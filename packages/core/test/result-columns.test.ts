@@ -30,6 +30,7 @@ const model = defineModel({
 				count: { kind: "count", merge: "sum" },
 				hours: { kind: "sum", of: "hours", numeric: { scale: 2, stored: "decimal" }, merge: "sum" },
 				p90: { kind: "percentile", of: "hours", p: 90, merge: "none" },
+				wait: { kind: "percentile", of: "wait_seconds", p: 50, merge: "none", format: "duration" },
 				spend: {
 					kind: "sum",
 					of: "cents",
@@ -48,6 +49,15 @@ const model = defineModel({
 });
 
 describe("result columns", () => {
+	it("carry a measure's duration format, so its seconds read as days or hours", () => {
+		const [wait] = resultColumns(model, {
+			kind: "aggregate",
+			source: "task",
+			measures: [{ id: "m1", measure: "task.wait" }],
+		});
+		expect(wait).toMatchObject({ format: "duration", type: "float" });
+	});
+
 	it("label and type each column from the model, in row order", () => {
 		const columns = resultColumns(model, {
 			kind: "aggregate",

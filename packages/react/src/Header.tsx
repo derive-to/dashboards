@@ -47,6 +47,16 @@ function Title({ doc, edit, isNew }: { doc: Doc; edit: DraftEditor; isNew: boole
 function ShareButton({ link }: { link: () => string }) {
 	const { messages } = useDashboards();
 	const [said, setSaid] = useState<string>();
+	// "Link copied" goes after a few seconds; a link to copy by hand stays until the next press.
+	useEffect(() => {
+		if (said !== messages.linkCopied) return;
+		const wait = setTimeout(() => {
+			setSaid(undefined);
+		}, 4000);
+		return () => {
+			clearTimeout(wait);
+		};
+	}, [said, messages.linkCopied]);
 	const share = async () => {
 		const url = link();
 		try {
@@ -97,7 +107,8 @@ export function Header(props: HeaderProps) {
 				<Title doc={doc} edit={edit} isNew={props.unpublished === true} />
 				<div className="dd-header-actions">
 					{/* Never published, a link opens for no one else: there is nothing to share yet. */}
-					{props.unpublished === true ? null : <ShareButton link={props.link} />}
+					{/* While editing, a link would open the published version, not this draft. */}
+					{props.unpublished === true || editing ? null : <ShareButton link={props.link} />}
 					{editing || version === 0 ? null : (
 						<button
 							type="button"

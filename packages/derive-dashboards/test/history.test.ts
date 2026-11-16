@@ -75,10 +75,13 @@ describe("a dashboard's history", () => {
 		expect(fresh.body).toEqual({ versions: [] });
 	});
 
-	it("closes a draft with no edits without making a version, and offers a waiting draft", async () => {
+	it("closes a draft with no edits without making a version, and never offers it as waiting", async () => {
 		const id = await published("Quiet", 1);
 		await ask("/dashboards/draft/start", "admin", { dashboardId: id });
-		expect((await ask("/dashboards/get", "admin", { dashboardId: id })).body.hasDraft).toBe(true);
+		// Nothing in it yet: Edit reads Edit, not Resume editing.
+		expect(
+			(await ask("/dashboards/get", "admin", { dashboardId: id })).body.hasDraft,
+		).toBeUndefined();
 		expect(
 			(await ask("/dashboards/get", "member", { dashboardId: id })).body.hasDraft,
 		).toBeUndefined();

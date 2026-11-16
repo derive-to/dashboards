@@ -60,6 +60,6 @@ export function decodeView(
 		else if ("drill" in read) drill = read.drill;
 		else picks[read.pick.id] = read.pick.value;
 	}
-	const view = { ...(tab === undefined ? {} : { tab }), picks };
-	return { view: drill === undefined ? view : { ...view, drill }, dropped };
+	// An address is the whole view: with no drill in it, no drill is open (Back to before one closes it).
+	return { view: { ...(tab === undefined ? {} : { tab }), picks, drill }, dropped };
 }
