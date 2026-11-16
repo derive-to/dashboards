@@ -868,6 +868,40 @@
 		padding: 4px 0 4px 10px;
 		border-inline-start: 3px solid var(--dd-accent-soft);
 	}
+	.dd-seg {
+		display: inline-flex;
+		border: 1px solid var(--dd-line);
+		border-radius: 6px;
+		overflow: hidden;
+	}
+	.dd-seg > button {
+		font: inherit;
+		font-size: 12px;
+		padding: 2px 8px;
+		border: 0;
+		background: var(--dd-surface);
+		color: var(--dd-ink);
+		cursor: pointer;
+	}
+	.dd-seg > button + button {
+		border-inline-start: 1px solid var(--dd-line);
+	}
+	.dd-seg > button[aria-pressed="true"] {
+		background: var(--dd-accent);
+		color: var(--dd-surface);
+	}
+	.dd-select {
+		font: inherit;
+		font-size: 13px;
+		padding: 3px 6px;
+		border: 1px solid var(--dd-line);
+		border-radius: 6px;
+		background: var(--dd-surface);
+		color: var(--dd-ink);
+	}
+	.dd-grow {
+		flex: 1;
+	}
 	.dd-filter-group[data-mode="none"] {
 		border-inline-start-color: var(--dd-danger);
 	}

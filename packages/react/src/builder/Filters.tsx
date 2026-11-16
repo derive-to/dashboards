@@ -4,7 +4,7 @@ import { FilterEditor } from "./FilterEditor";
 import { type Child, type Condition, type GroupMode, treeOf } from "./filter-tree";
 import { fieldOptions } from "./options";
 import { Picker } from "./Picker";
-import { Chip, Entry, Section, type SectionProps } from "./Sections";
+import { Entry, Section, type SectionProps } from "./Sections";
 import type { Builder } from "./useBuilder";
 
 /** Where a new condition goes: the top, a group, or a new group of its own. */
@@ -28,9 +28,11 @@ function ModeChips(props: {
 }) {
 	const { messages } = useDashboards();
 	return (
-		<span className="dd-chips">
+		<span className="dd-seg">
 			{props.modes.map((m) => (
-				<Chip key={m} on={props.on === m} label={messages.modes[m]} onClick={() => props.pick(m)} />
+				<button key={m} type="button" aria-pressed={props.on === m} onClick={() => props.pick(m)}>
+					{messages.modes[m]}
+				</button>
 			))}
 		</span>
 	);
@@ -55,19 +57,21 @@ function Group(props: { b: Builder; child: Extract<Child, { kind: "group" }>; on
 					on={child.mode}
 					pick={(mode) => b.setFilterMode({ mode, group: child.id })}
 				/>
-				{messages.ofThese}
+				<span className="dd-grow">{messages.ofThese}</span>
 				<button
 					type="button"
-					className="dd-button dd-quiet"
+					className="dd-entry-remove"
+					aria-label={messages.removeGroup}
+					title={messages.removeGroup}
 					onClick={() => b.removeFilter(child.id)}
 				>
-					{messages.removeGroup}
+					×
 				</button>
 			</div>
 			{child.conditions.map((c) => (
 				<ConditionEntry key={c.id} b={b} c={c} />
 			))}
-			<button type="button" className="dd-button dd-quiet" onClick={props.onAdd}>
+			<button type="button" className="dd-link" onClick={props.onAdd}>
 				{messages.addToGroup}
 			</button>
 		</div>
@@ -172,7 +176,7 @@ export function FilterSection({ b }: SectionProps) {
 			{target === undefined && tree.children.length === 0 ? null : target === undefined ? (
 				<button
 					type="button"
-					className="dd-button dd-quiet"
+					className="dd-link"
 					onClick={() => setTarget({ group: "new" })}
 				>
 					{messages.addGroup}

@@ -9,6 +9,9 @@ export type RangeUnit = Exclude<Grain, "hour">;
 export type BuilderMessages = {
 	/** The chip that opens the custom range editor. */
 	customRange: string;
+	/** The names of the time row's two selects: how time splits, and which days it covers. */
+	breakdown: string;
+	timeRange: string;
 	/** A range that moves with today: "Last 6 months". */
 	rolling: string;
 	/** A range of fixed days. */
@@ -70,6 +73,8 @@ const ENGLISH_OPS: Record<Op, string> = {
 
 export const ENGLISH_BUILDER: BuilderMessages = {
 	customRange: "Custom",
+	breakdown: "Breakdown",
+	timeRange: "Range",
 	rolling: "Rolling",
 	betweenDates: "Between dates",
 	last: "Last",

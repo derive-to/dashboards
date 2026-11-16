@@ -45,10 +45,14 @@ describe("the builder's time", () => {
 		await started(runs);
 		openSection(/^Over time/u);
 		for (const g of ["hour", "quarter", "year"])
-			expect(screen.getByRole("button", { name: g })).toBeTruthy();
-		fireEvent.click(screen.getByRole("button", { name: "quarter" }));
+			expect(screen.getByRole("option", { name: g })).toBeTruthy();
+		fireEvent.change(screen.getByRole("combobox", { name: "Breakdown" }), {
+			target: { value: "quarter" },
+		});
 		await expect.poll(() => runs.at(-1)?.time?.grain).toBe("quarter");
-		fireEvent.click(screen.getByRole("button", { name: "Custom" }));
+		fireEvent.change(screen.getByRole("combobox", { name: "Range" }), {
+			target: { value: "custom" },
+		});
 		fireEvent.change(screen.getByRole("combobox", { name: "Unit" }), {
 			target: { value: "week" },
 		});
@@ -63,7 +67,9 @@ describe("the builder's time", () => {
 		const runs: WireQuery[] = [];
 		await started(runs);
 		openSection(/^Over time/u);
-		fireEvent.click(screen.getByRole("button", { name: "Custom" }));
+		fireEvent.change(screen.getByRole("combobox", { name: "Range" }), {
+			target: { value: "custom" },
+		});
 		fireEvent.click(screen.getByRole("button", { name: "Between dates" }));
 		const [from, to] = [screen.getByLabelText("Between dates"), screen.getByLabelText("to")];
 		fireEvent.change(from, { target: { value: "2026-10-01" } });

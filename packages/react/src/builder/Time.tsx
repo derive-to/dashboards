@@ -5,7 +5,7 @@ import { rangeLabel } from "../filters/days";
 import { fieldOptions } from "./options";
 import { Picker } from "./Picker";
 import { RangeEditor } from "./RangeEditor";
-import { Chip, Entry, Section, type SectionProps } from "./Sections";
+import { Entry, Section, type SectionProps } from "./Sections";
 import type { Builder } from "./useBuilder";
 
 const RANGES: readonly RelativeRange[] = [
@@ -55,56 +55,31 @@ function TimeField({ b, time }: { b: Builder; time: Time }) {
 	);
 }
 
-/** A row of chips where one is on. */
-function ChipRow<T>(props: {
-	items: readonly T[];
-	label: (t: T) => string;
-	on: (t: T) => boolean;
-	pick: (t: T) => void;
-}) {
-	return (
-		<div className="dd-chips">
-			{props.items.map((t) => (
-				<Chip
-					key={props.label(t)}
-					on={props.on(t)}
-					label={props.label(t)}
-					onClick={() => {
-						props.pick(t);
-					}}
-				/>
-			))}
-		</div>
-	);
-}
-
-/** The preset ranges and Custom, which edits a range of the widget's own in place. */
-function RangePicker({ b, range }: { b: Builder; range: Time["range"] }) {
+/** The preset ranges and Custom, which edits a range of the widget's own in place below. */
+function RangeSelect({ b, range }: { b: Builder; range: Time["range"] }) {
 	const { messages } = useDashboards();
 	const [open, setOpen] = useState(false);
-	const custom = open || !RANGES.some((r) => same(range, r));
+	const preset = RANGES.findIndex((r) => same(range, r));
+	const custom = open || preset === -1;
 	return (
 		<>
-			<div className="dd-chips">
-				{RANGES.map((r) => (
-					<Chip
-						key={messages.range(r)}
-						on={!custom && same(range, r)}
-						label={messages.range(r)}
-						onClick={() => {
-							setOpen(false);
-							b.setTime({ range: r });
-						}}
-					/>
+			<select
+				className="dd-select"
+				aria-label={messages.timeRange}
+				value={custom ? "custom" : String(preset)}
+				onChange={(e) => {
+					const r = RANGES[Number(e.target.value)];
+					setOpen(r === undefined);
+					if (r !== undefined) b.setTime({ range: r });
+				}}
+			>
+				{RANGES.map((r, i) => (
+					<option key={messages.range(r)} value={String(i)}>
+						{messages.range(r)}
+					</option>
 				))}
-				<Chip
-					on={custom}
-					label={messages.customRange}
-					onClick={() => {
-						setOpen(true);
-					}}
-				/>
-			</div>
+				<option value="custom">{messages.customRange}</option>
+			</select>
 			{custom ? (
 				<RangeEditor
 					range={range}
@@ -114,6 +89,27 @@ function RangePicker({ b, range }: { b: Builder; range: Time["range"] }) {
 				/>
 			) : null}
 		</>
+	);
+}
+
+/** How time splits: not at all, or by a grain. */
+function GrainSelect({ b, time }: { b: Builder; time: Time }) {
+	const { messages } = useDashboards();
+	return (
+		<select
+			className="dd-select"
+			aria-label={messages.breakdown}
+			value={time.grain ?? "total"}
+			onChange={(e) => {
+				b.setTime({ grain: e.target.value as Grain | "total" });
+			}}
+		>
+			{(["total", ...GRAINS] as const).map((g) => (
+				<option key={g} value={g}>
+					{g === "total" ? messages.allTime : messages.grains[g]}
+				</option>
+			))}
+		</select>
 	);
 }
 
@@ -127,19 +123,13 @@ export function TimeSection({ b }: SectionProps) {
 		time.grain === undefined ? messages.allTime : messages.grains[time.grain],
 		rangeLabel(time.range, locale),
 	].join(" · ");
-	const grains: readonly (Grain | "total")[] = ["total", ...GRAINS];
 	return (
 		<Section title={messages.overTime} summary={summary}>
-			<TimeField b={b} time={time} />
-			<ChipRow
-				items={grains}
-				label={(g) => (g === "total" ? messages.allTime : messages.grains[g])}
-				on={(g) => (time.grain ?? "total") === g}
-				pick={(grain) => {
-					b.setTime({ grain });
-				}}
-			/>
-			<RangePicker b={b} range={time.range} />
+			<div className="dd-range-row">
+				<TimeField b={b} time={time} />
+				<GrainSelect b={b} time={time} />
+			</div>
+			<RangeSelect b={b} range={time.range} />
 			{b.state.removed === undefined ? null : (
 				<p className="dd-muted">{messages.removedCalcs(b.state.removed)}</p>
 			)}
