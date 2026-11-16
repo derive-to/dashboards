@@ -67,3 +67,6 @@ export function useBuilder(initial?: Widget) {
 }
 
 export type Builder = ReturnType<typeof useBuilder>;
+
+/** Escape for a builder: its own, never another on the page. */
+export { useEscapeToLeave } from "./escape";
