@@ -1,6 +1,6 @@
 // How tool answers read to a model: a short table it can quote, a sentence when there is
 // nothing to show, and every refusal as the code, the reason and what to do instead.
-import type { QueryAnswer } from "@derive-to/dashboards-core";
+import type { QueryAnswer, ResultColumn } from "@derive-to/dashboards-core";
 import { EngineError } from "@derive-to/dashboards-core/engine";
 import { HttpError } from "../http";
 
@@ -14,8 +14,40 @@ export type ToolResult = {
 /** The most rows a table shows the model; the rest are counted, and all are in the structured answer. */
 const SHOWN = 30;
 
-/** A cell as text: exact numbers as their digits, no value as a blank. */
-function cellText(cell: unknown): string {
+/** At most one decimal, without a trailing ".0": 64.3, 12, 0.5. */
+const short = (value: number) => String(Math.round(value * 10) / 10);
+
+const DURATION = [
+	["d", 86_400],
+	["h", 3600],
+	["min", 60],
+	["s", 1],
+] as const;
+
+/** A percent or a duration as a person reads it (64.3%, 3.2 d); anything else as its digits. */
+function formatted(value: number, column: ResultColumn | undefined): string | undefined {
+	if (column?.format === "percent")
+		return `${short(column.fraction === true ? value * 100 : value)}%`;
+	if (column?.format === "duration") {
+		const [unit, size] = DURATION.find(([, n]) => Math.abs(value) >= n) ?? DURATION[3];
+		return `${short(value / size)} ${unit}`;
+	}
+	return undefined;
+}
+
+/** A cell's number, for the formats that read it; undefined for text and blanks. */
+const numberOf = (cell: unknown): number | undefined => {
+	const value =
+		typeof cell === "number"
+			? cell
+			: typeof cell === "object" && cell !== null && "v" in cell
+				? Number(cell.v)
+				: undefined;
+	return value === undefined || Number.isNaN(value) ? undefined : value;
+};
+
+/** A cell as raw text: exact numbers as their digits, no value as a blank. */
+function rawText(cell: unknown): string {
 	if (cell === null || cell === undefined) return "";
 	if (typeof cell === "object" && "v" in cell) return String(cell.v);
 	if (typeof cell === "string") return cell.replaceAll("|", "\\|");
@@ -23,13 +55,25 @@ function cellText(cell: unknown): string {
 	return JSON.stringify(cell);
 }
 
+/** A cell as text: percents and durations as people read them, everything else raw. */
+function cellText(cell: unknown, column?: ResultColumn): string {
+	const value = numberOf(cell);
+	return (value === undefined ? undefined : formatted(value, column)) ?? rawText(cell);
+}
+
 /** Rows under their column labels, as a Markdown table, cut at SHOWN rows with a count. */
-export function table(labels: readonly string[], rows: readonly (readonly unknown[])[]): string {
+export function table(
+	labels: readonly string[],
+	rows: readonly (readonly unknown[])[],
+	columns?: readonly ResultColumn[],
+): string {
 	if (rows.length === 0) return "No rows.";
 	const lines = [
 		`| ${labels.join(" | ")} |`,
 		`| ${labels.map(() => "---").join(" | ")} |`,
-		...rows.slice(0, SHOWN).map((row) => `| ${row.map((c) => cellText(c)).join(" | ")} |`),
+		...rows
+			.slice(0, SHOWN)
+			.map((row) => `| ${row.map((c, i) => cellText(c, columns?.[i])).join(" | ")} |`),
 	];
 	if (rows.length > SHOWN)
 		lines.push(`\n${rows.length - SHOWN} more rows are in the structured answer.`);
@@ -41,10 +85,13 @@ export function answerText(answer: QueryAnswer): string {
 	if (answer.unreadable === true)
 		return "This viewer may not read the rows this question asks about.";
 	const labels = answer.columns.map((c) => c.label);
-	const parts = [table(labels, answer.rows)];
+	const parts = [table(labels, answer.rows, answer.columns)];
 	if (answer.compare !== undefined) {
 		const { from, to } = answer.compare.range;
-		parts.push(`Compared with ${from} to ${to}:`, table(labels, answer.compare.rows));
+		parts.push(
+			`Compared with ${from} to ${to}:`,
+			table(labels, answer.compare.rows, answer.columns),
+		);
 	}
 	if (answer.status === "truncated") parts.push("The answer was cut at its row limit.");
 	return parts.join("\n\n");

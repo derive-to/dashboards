@@ -17,6 +17,7 @@
 - A number tile shows its change against the period before ("+17 from 0", "No change from 12"), not "Before: 0".
 - Whole amounts read without ".00" (1,168,000); amounts with cents keep two places.
 - Percent axes tick on round steps just past the data (0, 5, 10… 25%; 0, 20… 100%), never 6.5%.
+- `dashboards_query` answers show percents and durations as people read them (64.3%, 3.5 d); the structured answer keeps the raw values.
 - Share is hidden while editing: a link opens the published dashboard, not the draft.
 - Docs: React → With Tailwind: the layer order and the `--dd-*` token mapping for a Tailwind or shadcn/ui host.
 
