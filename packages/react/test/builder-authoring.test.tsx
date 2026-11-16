@@ -45,7 +45,7 @@ describe("the builder's time", () => {
 		await started(runs);
 		openSection(/^Over time/u);
 		for (const g of ["hour", "quarter", "year"])
-			expect(screen.getByRole("option", { name: g })).toBeTruthy();
+			expect(screen.getByRole("option", { name: new RegExp(`^${g}$`, "iu") })).toBeTruthy();
 		fireEvent.change(screen.getByRole("combobox", { name: "Breakdown" }), {
 			target: { value: "quarter" },
 		});
@@ -57,7 +57,7 @@ describe("the builder's time", () => {
 			target: { value: "week" },
 		});
 		fireEvent.change(screen.getByRole("spinbutton", { name: "Last" }), { target: { value: "12" } });
-		fireEvent.click(screen.getByRole("button", { name: "Complete weeks only" }));
+		fireEvent.click(screen.getByRole("checkbox", { name: "Including this week so far" }));
 		await expect
 			.poll(() => runs.at(-1)?.time?.range)
 			.toEqual({ last: 12, unit: "week", includeCurrent: false });

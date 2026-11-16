@@ -10,6 +10,10 @@ export type BuilderMessages = {
 	/** The chip that opens the custom range editor. */
 	customRange: string;
 	/** The names of the time row's two selects: how time splits, and which days it covers. */
+	timeField: string;
+	/** The labels of a fixed range's first and last day. */
+	fromDay: string;
+	toDay: string;
 	breakdown: string;
 	timeRange: string;
 	/** A range that moves with today: "Last 6 months". */
@@ -19,8 +23,6 @@ export type BuilderMessages = {
 	last: string;
 	/** A rolling range's last unit counts so far: "Including today", "Including this month so far". */
 	withCurrent: (unit: RangeUnit) => string;
-	/** A rolling range of whole units only: "Complete months only". */
-	completeOnly: (unit: RangeUnit) => string;
 	/** The plural of a unit, for the unit picker: "months". */
 	units: Record<RangeUnit, string>;
 	/** The unit picker's name, for a screen reader. */
@@ -73,13 +75,15 @@ const ENGLISH_OPS: Record<Op, string> = {
 
 export const ENGLISH_BUILDER: BuilderMessages = {
 	customRange: "Custom",
+	timeField: "Field",
+	fromDay: "From",
+	toDay: "To",
 	breakdown: "Breakdown",
 	timeRange: "Range",
 	rolling: "Rolling",
 	betweenDates: "Between dates",
 	last: "Last",
 	withCurrent: (unit) => (unit === "day" ? "Including today" : `Including this ${unit} so far`),
-	completeOnly: (unit) => `Complete ${unit}s only`,
 	unit: "Unit",
 	units: { day: "days", week: "weeks", month: "months", quarter: "quarters", year: "years" },
 	rangeTo: "to",

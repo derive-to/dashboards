@@ -174,11 +174,7 @@ export function FilterSection({ b }: SectionProps) {
 				/>
 			))}
 			{target === undefined && tree.children.length === 0 ? null : target === undefined ? (
-				<button
-					type="button"
-					className="dd-link"
-					onClick={() => setTarget({ group: "new" })}
-				>
+				<button type="button" className="dd-link" onClick={() => setTarget({ group: "new" })}>
 					{messages.addGroup}
 				</button>
 			) : (

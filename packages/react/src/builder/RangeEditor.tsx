@@ -1,8 +1,7 @@
 import type { DateRange, RelativeRange } from "@derive-to/dashboards-core";
 import { useState } from "react";
 import { useDashboards } from "../context";
-import { addDays, DAY_ONLY, fromIsoDay, isoDay, rangeLabel } from "../filters/days";
-import { Chip } from "./Sections";
+import { addDays, DAY_ONLY, fromIsoDay, isoDay } from "../filters/days";
 import type { RangeUnit } from "./words";
 
 const UNITS: readonly RangeUnit[] = ["day", "week", "month", "quarter", "year"];
@@ -24,6 +23,7 @@ function UnitSelect(props: { unit: RangeUnit; onPick: (u: RangeUnit) => void }) 
 	const { messages } = useDashboards();
 	return (
 		<select
+			className="dd-control"
 			aria-label={messages.unit}
 			value={props.unit}
 			onChange={(e) => {
@@ -48,10 +48,11 @@ function Rolling(props: { range: RelativeRange; onChange: (r: DateRange) => void
 	};
 	return (
 		<>
-			<div className="dd-range-row">
+			<div className="dd-custom-row">
 				{messages.last}
 				<input
 					type="number"
+					className="dd-control"
 					min={1}
 					max={999}
 					aria-label={messages.last}
@@ -63,18 +64,14 @@ function Rolling(props: { range: RelativeRange; onChange: (r: DateRange) => void
 				/>
 				<UnitSelect unit={unit} onPick={(u) => set({ unit: u })} />
 			</div>
-			<div className="dd-chips">
-				<Chip
-					on={r.includeCurrent}
-					label={messages.withCurrent(unit)}
-					onClick={() => set({ includeCurrent: true })}
+			<label className="dd-check">
+				<input
+					type="checkbox"
+					checked={r.includeCurrent}
+					onChange={(e) => set({ includeCurrent: e.target.checked })}
 				/>
-				<Chip
-					on={!r.includeCurrent}
-					label={messages.completeOnly(unit)}
-					onClick={() => set({ includeCurrent: false })}
-				/>
-			</div>
+				{messages.withCurrent(unit)}
+			</label>
 		</>
 	);
 }
@@ -90,16 +87,19 @@ function Between(props: { range: DateRange; onChange: (r: DateRange) => void }) 
 	};
 	return (
 		<>
-			<div className="dd-range-row">
+			<div className="dd-custom-dates">
+				<span className="dd-form-label">{messages.fromDay}</span>
 				<input
 					type="date"
+					className="dd-control"
 					aria-label={messages.betweenDates}
 					value={days.from}
 					onChange={(e) => set({ ...days, from: e.target.value })}
 				/>
-				{messages.rangeTo}
+				<span className="dd-form-label">{messages.toDay}</span>
 				<input
 					type="date"
+					className="dd-control"
 					aria-label={messages.rangeTo}
 					aria-invalid={wrong}
 					value={days.last}
@@ -117,7 +117,7 @@ function Between(props: { range: DateRange; onChange: (r: DateRange) => void }) 
 
 /** A range of the widget's own, inline: one that moves with today, or fixed days. */
 export function RangeEditor(props: { range: DateRange; onChange: (r: DateRange) => void }) {
-	const { messages, locale } = useDashboards();
+	const { messages } = useDashboards();
 	const [mode, setMode] = useState<"rolling" | "between">(
 		"from" in props.range ? "between" : "rolling",
 	);
@@ -130,21 +130,19 @@ export function RangeEditor(props: { range: DateRange; onChange: (r: DateRange) 
 		}
 	};
 	return (
-		<div className="dd-inline">
-			<div className="dd-chips">
-				<Chip on={mode === "rolling"} label={messages.rolling} onClick={() => pick("rolling")} />
-				<Chip
-					on={mode === "between"}
-					label={messages.betweenDates}
-					onClick={() => pick("between")}
-				/>
-			</div>
+		<div className="dd-custom">
+			<span className="dd-seg">
+				{(["rolling", "between"] as const).map((m) => (
+					<button key={m} type="button" aria-pressed={mode === m} onClick={() => pick(m)}>
+						{m === "rolling" ? messages.rolling : messages.betweenDates}
+					</button>
+				))}
+			</span>
 			{mode === "rolling" ? (
 				<Rolling range={rollingOf(props.range)} onChange={props.onChange} />
 			) : (
 				<Between range={props.range} onChange={props.onChange} />
 			)}
-			<p className="dd-builder-note">{rangeLabel(props.range, locale)}</p>
 		</div>
 	);
 }

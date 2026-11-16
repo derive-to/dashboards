@@ -31,13 +31,14 @@ function TimeField({ b, time }: { b: Builder; time: Time }) {
 		<>
 			<button
 				type="button"
-				className="dd-entry-label"
+				className="dd-control"
+				aria-label={messages.timeField}
 				disabled={others.length === 0}
 				onClick={() => {
 					setPicking(true);
 				}}
 			>
-				<b>{b.labelOf(time.dimension)}</b>
+				{b.labelOf(time.dimension)}
 			</button>
 			{picking ? (
 				<Picker
@@ -64,7 +65,7 @@ function RangeSelect({ b, range }: { b: Builder; range: Time["range"] }) {
 	return (
 		<>
 			<select
-				className="dd-select"
+				className="dd-control"
 				aria-label={messages.timeRange}
 				value={custom ? "custom" : String(preset)}
 				onChange={(e) => {
@@ -94,10 +95,12 @@ function RangeSelect({ b, range }: { b: Builder; range: Time["range"] }) {
 
 /** How time splits: not at all, or by a grain. */
 function GrainSelect({ b, time }: { b: Builder; time: Time }) {
-	const { messages } = useDashboards();
+	const { messages, locale } = useDashboards();
+	// The grains are words for sentences ("per week"); a menu starts each with a capital.
+	const title = (w: string) => w.charAt(0).toLocaleUpperCase(locale) + w.slice(1);
 	return (
 		<select
-			className="dd-select"
+			className="dd-control"
 			aria-label={messages.breakdown}
 			value={time.grain ?? "total"}
 			onChange={(e) => {
@@ -106,7 +109,7 @@ function GrainSelect({ b, time }: { b: Builder; time: Time }) {
 		>
 			{(["total", ...GRAINS] as const).map((g) => (
 				<option key={g} value={g}>
-					{g === "total" ? messages.allTime : messages.grains[g]}
+					{title(g === "total" ? messages.allTime : messages.grains[g])}
 				</option>
 			))}
 		</select>
@@ -125,11 +128,16 @@ export function TimeSection({ b }: SectionProps) {
 	].join(" · ");
 	return (
 		<Section title={messages.overTime} summary={summary}>
-			<div className="dd-range-row">
-				<TimeField b={b} time={time} />
+			<div className="dd-form">
+				<span className="dd-form-label">{messages.timeField}</span>
+				<div className="dd-form-field">
+					<TimeField b={b} time={time} />
+				</div>
+				<span className="dd-form-label">{messages.breakdown}</span>
 				<GrainSelect b={b} time={time} />
+				<span className="dd-form-label">{messages.timeRange}</span>
+				<RangeSelect b={b} range={time.range} />
 			</div>
-			<RangeSelect b={b} range={time.range} />
 			{b.state.removed === undefined ? null : (
 				<p className="dd-muted">{messages.removedCalcs(b.state.removed)}</p>
 			)}

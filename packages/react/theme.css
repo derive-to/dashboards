@@ -899,6 +899,87 @@
 		background: var(--dd-surface);
 		color: var(--dd-ink);
 	}
+	/* A labelled form: muted labels on the left, controls of one height on the right. */
+	.dd-form {
+		display: grid;
+		grid-template-columns: 72px minmax(0, 1fr);
+		gap: 6px 10px;
+		align-items: center;
+	}
+	.dd-form-label {
+		font-size: 12px;
+		color: var(--dd-muted);
+	}
+	.dd-form-field {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		min-width: 0;
+	}
+	.dd-control {
+		box-sizing: border-box;
+		height: 30px;
+		padding: 0 8px;
+		font: inherit;
+		font-size: 13px;
+		border: 1px solid var(--dd-line);
+		border-radius: 6px;
+		background-color: var(--dd-surface);
+		color: var(--dd-ink);
+	}
+	select.dd-control,
+	button.dd-control {
+		appearance: none;
+		width: 100%;
+		padding-inline-end: 26px;
+		text-align: start;
+		cursor: pointer;
+		background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2371717a' stroke-width='1.5'/%3E%3C/svg%3E");
+		background-repeat: no-repeat;
+		background-position: right 9px center;
+	}
+	.dd-custom-row select.dd-control {
+		width: auto;
+	}
+	input.dd-control[type="number"] {
+		width: 64px;
+	}
+	.dd-control:hover {
+		border-color: var(--dd-muted);
+	}
+	.dd-custom {
+		grid-column: 1 / -1;
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 8px;
+		padding: 10px;
+		border: 1px solid var(--dd-line);
+		border-radius: 8px;
+		background: var(--dd-bg);
+	}
+	.dd-custom-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px;
+	}
+	.dd-custom-dates {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		gap: 6px 10px;
+		align-items: center;
+		align-self: stretch;
+	}
+	.dd-check {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		cursor: pointer;
+	}
+	.dd-seg > button {
+		height: 26px;
+	}
 	.dd-grow {
 		flex: 1;
 	}
