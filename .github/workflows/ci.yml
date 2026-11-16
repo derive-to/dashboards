@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The release workflow starts CI on the version PR, which its own token cannot trigger.
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -59,7 +61,7 @@ jobs:
         run: pnpm smoke:pack
       - name: The Acme sample answers its dashboard on Postgres
         run: pnpm --filter example-acme start
-      - name: Library overhead has not regressed (median under 1 ms; the p95 gate is measured on the reference machine)
+      - name: Library overhead has not regressed (median under 3 ms here; the 1 ms p95 gate is measured on the reference machine)
         run: pnpm --filter example-acme bench:ci
       - name: The CLI checks the sample's model against its database and makes its tables
         working-directory: examples/acme
