@@ -1,3 +1,4 @@
+import type { Picks } from "@derive-to/dashboards-core";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DashboardsProvider, FilterBar } from "../src/index";

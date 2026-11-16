@@ -35,25 +35,33 @@ describe("formatCell", () => {
 
 describe("an axis tick", () => {
 	const ratio = {
+		id: "m1",
 		member: "m1",
 		label: "Win rate",
 		type: "decimal",
 		format: "percent",
 		fraction: true,
 	} as const;
-	const points = { member: "c1", label: "Share", type: "decimal", format: "percent" } as const;
+	const points = {
+		id: "c1",
+		member: "c1",
+		label: "Share",
+		type: "decimal",
+		format: "percent",
+	} as const;
 	it("reads a percent measure as a percent, fraction or points alike", () => {
 		expect(formatTick(0.5, ratio, "en-US")).toBe("50%");
 		expect(formatTick(1, ratio, "en-US")).toBe("100%");
 		expect(formatTick(42.5, points, "en-US")).toBe("42.5%");
 	});
 	it("shows whole amounts without .00, and cents when there are some", () => {
-		const money = { member: "m1", label: "Pipeline", type: "decimal" } as const;
+		const money = { id: "m1", member: "m1", label: "Pipeline", type: "decimal" } as const;
 		expect(formatCell({ t: "decimal", v: "1168000.00" }, money, EN)).toBe("1,168,000");
 		expect(formatCell({ t: "decimal", v: "92.50" }, money, EN)).toBe("92.50");
 	});
 	it("shows whole percents from 10%, one decimal below it", () => {
 		const rate = {
+			id: "m1",
 			member: "m1",
 			label: "Rate",
 			type: "decimal",
@@ -65,7 +73,13 @@ describe("an axis tick", () => {
 		expect(formatCell({ t: "decimal", v: "0" }, rate, EN)).toBe("0%");
 	});
 	it("reads a duration in seconds in its largest whole unit", () => {
-		const wait = { member: "m1", label: "Wait", type: "float", format: "duration" } as const;
+		const wait = {
+			id: "m1",
+			member: "m1",
+			label: "Wait",
+			type: "float",
+			format: "duration",
+		} as const;
 		expect(formatTick(7200, wait, "en-US")).toBe("2 hr");
 	});
 });
