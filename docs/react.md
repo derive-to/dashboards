@@ -293,8 +293,10 @@ that cell, not the float it plots.
 
 Series take `--dd-series-1` to `--dd-series-6` in order (Other is always `--dd-other`), or a
 widget's own `display.colors` by series label. Color is never the only thing that tells series
-apart: lines also differ by dash, the legend shows each line's dash, and every value is in the
-chart's table.
+apart: lines also differ by dash (four patterns: the fifth line repeats the first's), the
+legend shows each line's dash, and every value is in the chart's table. Bars differ by colour and
+place in the stack, in the legend's order. A chart that needs more than four lines to tell apart
+without colour reads better as a table widget.
 
 Every chart carries a visually hidden table of what it draws, with a caption ("Weekly work, a
 line chart of 12 points"), a header per series and each value formatted from its exact cell, so a
