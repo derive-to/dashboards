@@ -8,11 +8,12 @@ import { RangeEditor } from "./RangeEditor";
 import { Entry, Section, type SectionProps } from "./Sections";
 import type { Builder } from "./useBuilder";
 
-const RANGES: readonly RelativeRange[] = [
-	{ last: 7, unit: "day", includeCurrent: true },
-	{ last: 30, unit: "day", includeCurrent: true },
-	{ last: 90, unit: "day", includeCurrent: true },
-	{ last: 1, unit: "year", includeCurrent: true },
+/** The quick ranges, each with the grain it reads best at. */
+const RANGES: readonly { range: RelativeRange; grain: Grain }[] = [
+	{ range: { last: 7, unit: "day", includeCurrent: true }, grain: "day" },
+	{ range: { last: 30, unit: "day", includeCurrent: true }, grain: "day" },
+	{ range: { last: 90, unit: "day", includeCurrent: true }, grain: "week" },
+	{ range: { last: 12, unit: "month", includeCurrent: true }, grain: "month" },
 ];
 const GRAINS: readonly Grain[] = ["hour", "day", "week", "month", "quarter", "year"];
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -27,63 +28,74 @@ function TimeField({ b, time }: { b: Builder; time: Time }) {
 		setPicking(false);
 	};
 	const others = fieldOptions(b.meta, source, true).filter((o) => o.id !== time.dimension);
+	if (others.length === 0) return null;
 	return (
 		<>
-			<button
-				type="button"
-				className="dd-control"
-				aria-label={messages.timeField}
-				disabled={others.length === 0}
-				onClick={() => {
-					setPicking(true);
-				}}
-			>
-				{b.labelOf(time.dimension)}
-			</button>
-			{picking ? (
-				<Picker
-					options={others}
-					placeholder={messages.searchFields}
-					autoFocus
-					onPick={(dimension) => {
-						b.setTime({ dimension });
-						close();
+			<span className="dd-form-label">{messages.timeField}</span>
+			<div className="dd-form-field">
+				<button
+					type="button"
+					className="dd-control"
+					aria-label={messages.timeField}
+					onClick={() => {
+						setPicking(true);
 					}}
-					onClose={close}
-				/>
-			) : null}
+				>
+					{b.labelOf(time.dimension)}
+				</button>
+				{picking ? (
+					<Picker
+						options={others}
+						placeholder={messages.searchFields}
+						autoFocus
+						onPick={(dimension) => {
+							b.setTime({ dimension });
+							close();
+						}}
+						onClose={close}
+					/>
+				) : null}
+			</div>
 		</>
 	);
 }
 
-/** The preset ranges and Custom, which edits a range of the widget's own in place below. */
-function RangeSelect({ b, range }: { b: Builder; range: Time["range"] }) {
+/**
+ * The quick ranges and Custom, which edits a range of the widget's own below. When time is
+ * broken down, a quick range also sets the grain it reads best at; a grain picked after it stays.
+ */
+function QuickRanges(props: { b: Builder; time: Time }) {
 	const { messages } = useDashboards();
+	const { b, time } = props;
 	const [open, setOpen] = useState(false);
-	const preset = RANGES.findIndex((r) => same(range, r));
+	const preset = RANGES.findIndex((r) => same(time.range, r.range));
 	const custom = open || preset === -1;
 	return (
 		<>
-			<select
-				className="dd-control"
-				aria-label={messages.timeRange}
-				value={custom ? "custom" : String(preset)}
-				onChange={(e) => {
-					const r = RANGES[Number(e.target.value)];
-					setOpen(r === undefined);
-					if (r !== undefined) b.setTime({ range: r });
-				}}
-			>
+			<fieldset className="dd-seg dd-seg-fill" aria-label={messages.timeRange}>
 				{RANGES.map((r, i) => (
-					<option key={messages.range(r)} value={String(i)}>
-						{messages.range(r)}
-					</option>
+					<button
+						key={messages.range(r.range)}
+						type="button"
+						title={messages.range(r.range)}
+						aria-label={messages.range(r.range)}
+						aria-pressed={!custom && preset === i}
+						onClick={() => {
+							setOpen(false);
+							const grain = time.grain === undefined ? {} : { grain: r.grain };
+							b.setTime({ range: r.range, ...grain });
+						}}
+					>
+						{messages.shortRange(r.range)}
+					</button>
 				))}
-				<option value="custom">{messages.customRange}</option>
-			</select>
+				<button type="button" aria-pressed={custom} onClick={() => setOpen(true)}>
+					{messages.customRange}
+				</button>
+			</fieldset>
 			{custom ? (
 				<RangeEditor
-					range={range}
+					range={time.range}
 					onChange={(next) => {
 						b.setTime({ range: next });
 					}}
@@ -128,15 +140,11 @@ export function TimeSection({ b }: SectionProps) {
 	].join(" · ");
 	return (
 		<Section title={messages.overTime} summary={summary}>
+			<QuickRanges b={b} time={time} />
 			<div className="dd-form">
-				<span className="dd-form-label">{messages.timeField}</span>
-				<div className="dd-form-field">
-					<TimeField b={b} time={time} />
-				</div>
 				<span className="dd-form-label">{messages.breakdown}</span>
 				<GrainSelect b={b} time={time} />
-				<span className="dd-form-label">{messages.timeRange}</span>
-				<RangeSelect b={b} range={time.range} />
+				<TimeField b={b} time={time} />
 			</div>
 			{b.state.removed === undefined ? null : (
 				<p className="dd-muted">{messages.removedCalcs(b.state.removed)}</p>

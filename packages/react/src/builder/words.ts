@@ -11,6 +11,8 @@ export type BuilderMessages = {
 	customRange: string;
 	/** The names of the time row's two selects: how time splits, and which days it covers. */
 	timeField: string;
+	/** A quick range's short name on its button: "7D", "12M". */
+	shortRange: (r: { last: number; unit: string }) => string;
 	/** The labels of a fixed range's first and last day. */
 	fromDay: string;
 	toDay: string;
@@ -76,6 +78,7 @@ const ENGLISH_OPS: Record<Op, string> = {
 export const ENGLISH_BUILDER: BuilderMessages = {
 	customRange: "Custom",
 	timeField: "Field",
+	shortRange: (r) => `${String(r.last)}${r.unit.charAt(0).toUpperCase()}`,
 	fromDay: "From",
 	toDay: "To",
 	breakdown: "Breakdown",

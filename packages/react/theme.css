@@ -980,6 +980,17 @@
 	.dd-seg > button {
 		height: 26px;
 	}
+	.dd-seg-fill {
+		display: flex;
+		margin: 0;
+		padding: 0;
+		min-width: 0;
+	}
+	.dd-seg-fill > button {
+		flex: 1;
+		height: 30px;
+		font-size: 13px;
+	}
 	.dd-grow {
 		flex: 1;
 	}

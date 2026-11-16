@@ -50,9 +50,7 @@ describe("the builder's time", () => {
 			target: { value: "quarter" },
 		});
 		await expect.poll(() => runs.at(-1)?.time?.grain).toBe("quarter");
-		fireEvent.change(screen.getByRole("combobox", { name: "Range" }), {
-			target: { value: "custom" },
-		});
+		fireEvent.click(screen.getByRole("button", { name: "Custom" }));
 		fireEvent.change(screen.getByRole("combobox", { name: "Unit" }), {
 			target: { value: "week" },
 		});
@@ -63,13 +61,23 @@ describe("the builder's time", () => {
 			.toEqual({ last: 12, unit: "week", includeCurrent: false });
 	});
 
+	it("sets the grain a quick range reads best at, when time is broken down", async () => {
+		const runs: WireQuery[] = [];
+		await started(runs);
+		openSection(/^Over time/u);
+		fireEvent.change(screen.getByRole("combobox", { name: "Breakdown" }), {
+			target: { value: "day" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Last 12 months" }));
+		await expect.poll(() => runs.at(-1)?.time?.grain).toBe("month");
+		expect(runs.at(-1)?.time?.range).toEqual({ last: 12, unit: "month", includeCurrent: true });
+	});
+
 	it("takes fixed days with both ends included, and refuses an end before the start", async () => {
 		const runs: WireQuery[] = [];
 		await started(runs);
 		openSection(/^Over time/u);
-		fireEvent.change(screen.getByRole("combobox", { name: "Range" }), {
-			target: { value: "custom" },
-		});
+		fireEvent.click(screen.getByRole("button", { name: "Custom" }));
 		fireEvent.click(screen.getByRole("button", { name: "Between dates" }));
 		const [from, to] = [screen.getByLabelText("Between dates"), screen.getByLabelText("to")];
 		fireEvent.change(from, { target: { value: "2026-10-01" } });
