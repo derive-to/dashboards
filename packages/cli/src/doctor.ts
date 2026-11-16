@@ -3,6 +3,7 @@ import { join, resolve } from "node:path";
 import { validateModel } from "@derive-to/dashboards-core";
 import { schemaDiff } from "derive-dashboards";
 import { BASES, shadcnBase } from "./add";
+import { introspects } from "./check";
 import { type CliConfig, loadConfig } from "./config";
 import type { Io } from "./io";
 import { LAYER_LINE, layerOrder } from "./layers";
@@ -49,14 +50,10 @@ function peers(cwd: string): Finding[] {
 	return wanted.flatMap(([name, want, by]) => {
 		const version = versionOf(cwd, name, deps);
 		if (version === undefined) return name === "react" ? [ok("No React: server only")] : [];
-		return major(version) >= want
-			? [ok(`${name} ${version}`)]
-			: [
-					bad(
-						`${name} ${version} is older than ${by} needs`,
-						`npm install ${name}@^${String(want)}`,
-					),
-				];
+		if (major(version) === want) return [ok(`${name} ${version}`)];
+		const older = major(version) < want;
+		const what = older ? `older than ${by} needs` : `newer than the major ${by} is built for`;
+		return [bad(`${name} ${version} is ${what}`, `npm install ${name}@^${String(want)}`)];
 	});
 }
 
@@ -96,6 +93,24 @@ function secret(env: NodeJS.ProcessEnv): Finding {
 		: bad("DASHBOARDS_SECRET is shorter than 32 characters", "Use openssl rand -base64 32.");
 }
 
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+/** Whether the connection answers: it reads the database's catalog, as check does. */
+async function reachable(config: CliConfig): Promise<Finding> {
+	const connection =
+		config.connection ?? Object.values(config.connections ?? {}).find((c) => introspects(c));
+	if (connection === undefined)
+		return config.connections === undefined
+			? bad("The config has no connection", "Add connection: nodePostgres(pool).connection.")
+			: ok("Connections are custom sources (derive-dashboards check --conformance checks them)");
+	try {
+		await connection.introspect();
+		return ok("Connection answers (derive-dashboards check proves the model against it)");
+	} catch (error) {
+		return bad("Connection does not answer", messageOf(error));
+	}
+}
+
 /** The config's model, connection and store, each checked as far as reading allows. */
 export async function configured(config: CliConfig): Promise<Finding[]> {
 	const model = config.model;
@@ -106,14 +121,17 @@ export async function configured(config: CliConfig): Promise<Finding[]> {
 			: issues.length === 0
 				? ok(`Model: ${plural(Object.keys(model.sources).length, "source")}`)
 				: bad(`Model: ${String(issues.length)} problems`, "derive-dashboards check lists them."),
-		config.connection === undefined && config.connections === undefined
-			? bad("The config has no connection", "Add connection: nodePostgres(pool).connection.")
-			: ok("Connection given (derive-dashboards check proves the model against it)"),
+		await reachable(config),
 	];
 	if (config.database === undefined)
 		return [...found, ok("No store: viewing works; editing needs one (docs/store.md)")];
-	const diff = await schemaDiff(config.database);
-	const missing = diff.tables.length + diff.columns.length;
+	let missing: number;
+	try {
+		const diff = await schemaDiff(config.database);
+		missing = diff.tables.length + diff.columns.length;
+	} catch (error) {
+		return [...found, bad("Store: could not read its tables", messageOf(error))];
+	}
 	return [
 		...found,
 		missing === 0
@@ -136,7 +154,7 @@ async function configOrFinding(cwd: string, path: string | undefined) {
 	try {
 		return await loadConfig(cwd, path);
 	} catch (error) {
-		return bad(`${file} does not load`, error instanceof Error ? error.message : String(error));
+		return bad(`${file} does not load`, messageOf(error));
 	}
 }
 
@@ -160,7 +178,10 @@ export async function doctor(io: Io, flags: { config?: string }, env = process.e
 		else io.out(`  fix   ${f.what}\n        → ${f.fix}`);
 	}
 	const left = findings.filter((f) => !f.ok).length;
-	io.out(left === 0 ? "Everything is in place." : `${String(left)} to fix.`);
+	io.out(left === 0 ? "Everything here is in place." : `${String(left)} to fix.`);
+	io.out(
+		"Not checked here: where the handler is mounted and the React provider. Open the app: a wrong mount says NO_HANDLER, a page from another origin names trustedOrigins.",
+	);
 	if ("close" in config) await config.close?.();
 	return left === 0 ? 0 : 1;
 }

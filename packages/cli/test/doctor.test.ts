@@ -53,7 +53,7 @@ describe("derive-dashboards doctor", () => {
 		expect(text).toContain("fix   react 18.3.1 is older than derive-dashboards/react needs");
 		expect(text).toContain("→ npm install react@^19");
 		expect(text).toContain("fix   shadcn on aria");
-		expect(text).toMatch(/4 to fix\.$/u);
+		expect(text).toContain("\n4 to fix.\nNot checked here: where the handler is mounted");
 	});
 
 	it("says a config that does not load, and why", async () => {
@@ -84,7 +84,7 @@ describe("derive-dashboards doctor", () => {
 		expect(text).toContain("ok    react ^19.2.0");
 		expect(text).toContain("ok    recharts ^3.2.0");
 		expect(text).toContain("ok    shadcn on Base UI");
-		expect(text).toMatch(/1 to fix\.$/u);
+		expect(text).toContain("\n1 to fix.\n");
 	});
 });
 
@@ -112,6 +112,37 @@ describe("a Tailwind app's layer order", () => {
 		const wrong =
 			'@layer derive-dashboards, base, components, utilities;\n@import "tailwindcss";\n';
 		expect((await look(await app(wrong), {})).text).toContain("fix   src/index.css");
+	});
+});
+
+describe("the doctor's limits", () => {
+	it("flags a major newer than the parts are built for", async () => {
+		const cwd = await folder({
+			"package.json": {
+				dependencies: { "derive-dashboards": "^0.1.1", react: "^20.0.0", "react-dom": "^19.2.0" },
+			},
+		});
+		const { text } = await look(cwd, {});
+		expect(text).toContain(
+			"fix   react ^20.0.0 is newer than the major derive-dashboards/react is built for",
+		);
+	});
+
+	it("says a connection or store that does not answer, with the database's reason", async () => {
+		const down = () => Promise.reject(new Error("connect ECONNREFUSED 127.0.0.1:5432"));
+		const found = await configured({
+			model: SHOP,
+			connection: { introspect: down } as never,
+			database: postgresStore({ run: down, transaction: down }),
+		});
+		expect(found.slice(1)).toEqual([
+			{ ok: false, what: "Connection does not answer", fix: "connect ECONNREFUSED 127.0.0.1:5432" },
+			{
+				ok: false,
+				what: "Store: could not read its tables",
+				fix: "connect ECONNREFUSED 127.0.0.1:5432",
+			},
+		]);
 	});
 });
 
