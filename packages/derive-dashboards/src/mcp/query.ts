@@ -93,11 +93,15 @@ async function describe(c: QueryContext, only?: string): Promise<ToolResult> {
 
 type Described = Awaited<ReturnType<typeof meta>>["sources"][number];
 
-/** One question to copy: the first source's first measure by its first text field. */
+/**
+ * One question to copy: the first source's first measure, by a text field. The first text field
+ * usually names each row (one group per row), so a later one is the better grouping.
+ */
 function exampleOf(source: Described | undefined): string | undefined {
 	const measure = source?.measures[0];
 	if (source === undefined || measure === undefined) return undefined;
-	const group = source.dimensions.find((d) => d.type === "string");
+	const text = source.dimensions.filter((d) => d.type === "string");
+	const group = text[1] ?? text[0];
 	const query = {
 		source: source.name,
 		measures: [{ id: "m0", measure: measure.id }],
