@@ -39,9 +39,8 @@ export function positional<Q extends WireQuery>(query: Q): Q {
 	const formula = (node: FormulaNode): FormulaNode => {
 		if ("ref" in node) return { ...node, ref: alias(node.ref) };
 		if (!("args" in node)) return node;
-		// Mapping the arguments keeps their count: one for abs, two for the rest.
-		// oxlint-disable-next-line typescript/no-unsafe-type-assertion
-		return { ...node, args: node.args.map(formula) } as FormulaNode;
+		if (node.op === "abs") return { op: "abs", args: [formula(node.args[0])] };
+		return { op: node.op, args: [formula(node.args[0]), formula(node.args[1])] };
 	};
 	const dimensions = query.dimensions?.map((d) => ({
 		...d,
