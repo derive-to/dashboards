@@ -1,6 +1,7 @@
-import { type RefObject, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useDashboards } from "./context";
 import type { DraftEditor } from "./draft";
+import type { Held } from "./held";
 import { isShifted } from "./marks";
 
 /**
@@ -82,7 +83,7 @@ function useEscape(onEscape: () => void) {
 function DiscardAsk(props: {
 	edit: DraftEditor;
 	isNew: boolean;
-	keep: RefObject<HTMLButtonElement | null>;
+	keep: Held<HTMLButtonElement>;
 	onKeep: () => void;
 }) {
 	const { messages } = useDashboards();

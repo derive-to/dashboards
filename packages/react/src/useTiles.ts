@@ -103,7 +103,7 @@ function useStaleCheck(
 	const stale = [...results.values()].some(
 		(r) => "error" in r && r.error.code === "VERSION_CONFLICT",
 	);
-	const told = useRef<string>(undefined);
+	const told = useRef<string | undefined>(undefined);
 	useEffect(() => {
 		if (!stale || told.current === signature) return;
 		told.current = signature;

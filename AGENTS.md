@@ -78,4 +78,7 @@ log and open gaps. The eng-audit skill's handoff says how.
 pnpm check
 ```
 
-runs format, lint, purity, tests, laws and proofs. Types, build and the package check run in CI.
+runs format, lint, purity, the build, typed lint, the dead-code check, types, tests, laws and
+proofs: every step of CI's main job up to and including the tests, so a change that fails CI's
+type check fails here first. The package checks, the smoke tests, the sample app, the benchmark
+guard and the React 18 job run only in CI.

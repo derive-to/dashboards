@@ -27,7 +27,36 @@ function versionOf(cwd: string, name: string, listed: Record<string, string>): s
 
 const plural = (n: number, word: string) => `${String(n)} ${word}${n === 1 ? "" : "s"}`;
 
-const major = (version: string) => Number(/(\d+)/u.exec(version)?.[1] ?? "0");
+/** A version's major and minor, as numbers: "^18.3.1" is [18, 3]. */
+function majorMinor(version: string): readonly [number, number] {
+	const found = /(\d+)(?:\.(\d+))?/u.exec(version);
+	return [Number(found?.[1] ?? "0"), Number(found?.[2] ?? "0")];
+}
+
+/** A peer and the versions the library runs on: from `from` (major, minor) through the major `to`. */
+type Peer = { name: string; from: readonly [number, number]; to: number; by: string };
+const PEERS: readonly Peer[] = [
+	{ name: "react", from: [18, 3], to: 19, by: "derive-dashboards/react" },
+	{ name: "react-dom", from: [18, 3], to: 19, by: "derive-dashboards/react" },
+	{
+		name: "recharts",
+		from: [3, 0],
+		to: 3,
+		by: "derive-dashboards/recharts (the built-in charts)",
+	},
+];
+
+/** A peer's installed version against what the library runs on. */
+function peerFinding(peer: Peer, version: string): Finding {
+	const [major, minor] = majorMinor(version);
+	const [fromMajor, fromMinor] = peer.from;
+	const older = major < fromMajor || (major === fromMajor && minor < fromMinor);
+	if (!older && major <= peer.to) return ok(`${peer.name} ${version}`);
+	const what = older
+		? `older than ${peer.by} needs`
+		: `newer than the major ${peer.by} is built for`;
+	return bad(`${peer.name} ${version} is ${what}`, `npm install ${peer.name}@^${String(peer.to)}`);
+}
 
 /** The app's own dependencies, as its package.json lists them; undefined with no package.json. */
 function dependenciesOf(cwd: string): Record<string, string> | undefined {
@@ -37,24 +66,16 @@ function dependenciesOf(cwd: string): Record<string, string> | undefined {
 	return { ...manifest.devDependencies, ...manifest.dependencies };
 }
 
-/** The peers the React parts need, at the majors they are built for, each when it is used. */
+/** The peers the React parts need, at the versions they run on, each when it is used. */
 function peers(cwd: string): Finding[] {
 	const deps = dependenciesOf(cwd);
 	if (deps === undefined) return [bad("No package.json here", "Run this in your app's folder.")];
 	if (deps["derive-dashboards"] === undefined)
 		return [bad("derive-dashboards is not installed", "npm install derive-dashboards")];
-	const wanted: [string, number, string][] = [
-		["react", 19, "derive-dashboards/react"],
-		["react-dom", 19, "derive-dashboards/react"],
-		["recharts", 3, "derive-dashboards/recharts (the built-in charts)"],
-	];
-	return wanted.flatMap(([name, want, by]) => {
-		const version = versionOf(cwd, name, deps);
-		if (version === undefined) return name === "react" ? [ok("No React: server only")] : [];
-		if (major(version) === want) return [ok(`${name} ${version}`)];
-		const older = major(version) < want;
-		const what = older ? `older than ${by} needs` : `newer than the major ${by} is built for`;
-		return [bad(`${name} ${version} is ${what}`, `npm install ${name}@^${String(want)}`)];
+	return PEERS.flatMap((peer) => {
+		const version = versionOf(cwd, peer.name, deps);
+		if (version === undefined) return peer.name === "react" ? [ok("No React: server only")] : [];
+		return [peerFinding(peer, version)];
 	});
 }
 

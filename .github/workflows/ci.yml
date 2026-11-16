@@ -84,6 +84,27 @@ jobs:
       - name: Deno
         run: deno run --allow-read scripts/smoke-dist.mjs
 
+  react-18:
+    name: The React components on React 18
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Swap React 19 for the last React 18, and its types
+        run: >-
+          pnpm --filter @derive-to/dashboards-react --filter @derive-to/dashboards-recharts
+          add -D react@18.3.1 react-dom@18.3.1 @types/react@18.3.12 @types/react-dom@18.3.1
+      - run: pnpm build
+      - name: The components and charts compile against React 18's types
+        run: pnpm --filter @derive-to/dashboards-react --filter @derive-to/dashboards-recharts run typecheck
+      - name: Their tests pass on React 18
+        run: pnpm --filter @derive-to/dashboards-react --filter @derive-to/dashboards-recharts test
+
   security:
     name: Secrets and dependency audit
     runs-on: ubuntu-latest
