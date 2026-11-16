@@ -63,44 +63,60 @@ results, with the machine and versions, are in [`results/`](results/).
 
 ## Results, 16 Nov 2026
 
-Apple M4 Pro (14 cores, 48 GB), macOS 26, Node 22.21, Postgres 16.11 (shared_buffers 256 MB,
-work_mem 4 MB), commit `8b13e22`.
+Commit `03c40cb`, clean tree (the JSON's `source` says so), on Apple M4 Pro (14 cores, 48 GB),
+macOS 26, Node 22.21, Postgres 16.11 (shared_buffers 256 MB, work_mem 4 MB). Raw:
+[`results/capacity-2026-11-16-03c40cb.json`](results/capacity-2026-11-16-03c40cb.json), which also
+names what each sample is made of.
 
-| Tile (warm) | p50 | p95 | | Tile (warm) | p50 | p95 |
-| --- | --- | --- | --- | --- | --- | --- |
-| open | 56 ms | 57 ms | | byStatus | 29 ms | 29 ms |
-| doneRate | 28 ms | 29 ms | | byAssignee | 49 ms | 51 ms |
-| hours | 42 ms | 42 ms | | **workload** | **597 ms** | **1,353 ms** |
-| avgHours | 42 ms | 43 ms | | statusShare | 29 ms | 30 ms |
-| cycle | 28 ms | 28 ms | | revenue | 20 ms | 23 ms |
-| created | 177 ms | 180 ms | | drill (Breakdown) | 54 ms | 62 ms |
+**Tiles, warm** (30 rounds; admin, row-policy member and the other tenant in turn; every
+timing is of a 200 answer, anything else stops the bench). Budget: p95 at most 250 ms per tile.
 
-Cold answers match warm ones within a few ms (the slowest, `workload`, 593 ms): with no answer
-cache, the time is Postgres scanning a million rows, not the library warming up.
+| Tile | p50 | p95 | Budget | | Tile | p50 | p95 | Budget |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| open | 54 ms | 58 ms | pass | | byStatus | 29 ms | 30 ms | pass |
+| doneRate | 27 ms | 29 ms | pass | | byAssignee | 49 ms | 51 ms | pass |
+| hours | 41 ms | 43 ms | pass | | **workload** | **594 ms** | **1,338 ms** | **fail** |
+| avgHours | 42 ms | 43 ms | pass | | statusShare | 29 ms | 31 ms | pass |
+| cycle | 27 ms | 29 ms | pass | | revenue | 19 ms | 19 ms | pass |
+| created | 115 ms | 182 ms | pass | | drill (Breakdown, 30) | 51 ms | 53 ms | pass (150 ms) |
 
-| Viewers at once | Tiles per second | p50 | p95 | Failed |
-| --- | --- | --- | --- | --- |
-| 1 | 9 | 32 ms | 575 ms | 0 |
-| 8 | 49 | 52 ms | 768 ms | 0 |
-| 32 | 60 | 277 ms | 2,821 ms | 0 |
+**First request** per tile on a new server and pool (after the fill and `ANALYZE`, so Postgres's
+buffers are warm; this is the library's first use, not a cold database) is within a few ms of
+warm for every tile but `open` (86 ms against 54 ms).
 
-Throughput levels off past 8 viewers: the pool of 10 is the limit, and requests queue for a
-connection. A larger pool, or the result cache ([docs/endpoints.md](../../../docs/endpoints.md#the-result-cache)), is the lever.
+| Viewers at once | Elapsed | Tiles per second | p50 | p95 | Failed |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 6.1 s | 9 | 33 ms | 597 ms | 0 |
+| 8 | 5.1 s | 50 | 48 ms | 763 ms | 0 |
+| 32 | 7.2 s | 42 | 272 ms | 2,997 ms | 0 |
 
-**Saturated pool:** of 40 requests, 6 answered and 34 gave up; each that gave up answered
-`499 CANCELLED` (nothing logged), its statement was cancelled in Postgres (`pg_stat_activity`
-showed none still running a second later), and the next request answered normally on a pool
-back to idle.
+Each viewer requests tiles back to back; these are tile requests, not whole dashboard loads.
+Throughput is over the real elapsed span (workers finish the request they are in after 5 s).
+Past 8 viewers the pool of 10 is the limit and requests queue for a connection; the slow
+`workload` tile holds a connection longest. A larger pool, or the result cache
+([docs/endpoints.md](../../../docs/endpoints.md#the-result-cache)), is the lever.
 
-**Bundle** (minified, gzipped, React, React DOM and Recharts excluded):
-`derive-dashboards/react` 65.0 kB on first load and 6.8 kB later (the drill panel, on first
-drill); with `derive-dashboards/recharts`, 75.5 kB and 13.8 kB.
+**Saturated pool** (`--saturated-only` reruns it alone on the data already there): of 40
+requests on a pool of 2, 6 answered and 34 gave up at 150 ms. Each that gave up answered
+`499 CANCELLED` and logged nothing; `pg_stat_activity` showed no statement still running a
+second later; the next request answered 200. Budget: pass.
 
-**Browser:** every tile drawn 225–283 ms after navigation (median 248 ms) across 5 reloads.
+**Bundle** (`pnpm bench:bundle`; minified, gzipped; React, React DOM and Recharts left out, so
+these are what the library adds, not an app's whole download): `derive-dashboards/react` 65.0 kB
+on first load and 6.8 kB later (the drill panel, on first drill); with
+`derive-dashboards/recharts`, 75.5 kB and 13.8 kB.
+
+**Browser:** the Acme sample (PGlite, 3,000 tasks, not this million-row database) drew all 11
+tiles 225–283 ms after navigation across 5 reloads in Chrome (Aside); the script and its raw
+timings are in the round's evidence folder, not here, since they depend on that browser.
+
+What these numbers do not separate: the library's own time from Postgres's. The overhead bench
+above measures the library alone (p95 0.35 ms per tile), so nearly all of each tile's time here
+is the database's.
 
 ### What this shows to fix
 
 - **`workload`** (the top 5 assignees by count, each split by its top 2 priorities, the rest as
-  Other) is ten times the other tiles: the Other bucket re-ranks names under the case-folded
-  comparison inside one statement over every row. It is the tile to make faster first.
-- **`created`** (a zero-filled weekly series over 90 days) is the next: 177 ms.
+  Other) is the one tile over budget, ten times the others: the Other bucket re-ranks names
+  under the case-folded comparison inside one statement over every row.
+- **`created`** (a zero-filled weekly series over 90 days) is next, within budget at 182 ms.
