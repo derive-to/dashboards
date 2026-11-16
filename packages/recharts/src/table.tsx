@@ -29,7 +29,7 @@ export function cellText(
  * tooltips, read with a screen reader's table keys. Visually hidden and out of the tab order, so
  * a keyboard is never walked through every value; the picture itself is hidden from them.
  */
-export function ChartTable({
+function ChartTable({
 	drawn,
 	props,
 	kind,

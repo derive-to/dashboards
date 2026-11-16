@@ -4,6 +4,7 @@ import { addCommand } from "./add";
 import { checkModel } from "./check";
 import { type CliConfig, configFor } from "./config";
 import { checkHost } from "./conformance";
+import { doctor } from "./doctor";
 import { type InitFlags, init, writeNew } from "./init";
 import type { Io } from "./io";
 import {
@@ -24,6 +25,9 @@ const USAGE = `Usage: derive-dashboards <command> [options]
       Import a model from dbt's semantic layer (target/semantic_manifest.json, or the project
       folder) or Cube's YAML data model (a file or folder); exact storage from the config's
       connection when there is one, then checked against it.
+  doctor
+      Look over the setup and say what is missing, each with its fix: the config, model,
+      connection and store tables, DASHBOARDS_SECRET, the React peers and the shadcn base.
   check
       Prove the config's model against the database: tables, columns, keys, types.
   check --conformance <module>
@@ -73,6 +77,7 @@ function need<T>(value: T | undefined, what: string): T {
 const COMMANDS: Record<string, (config: CliConfig, flags: Flags, io: Io) => Promise<number>> = {
 	init,
 	add: (_config, flags, io) => Promise.resolve(addCommand(flags, io)),
+	doctor: (_config, flags, io) => doctor(io, flags),
 	check(config, flags, io) {
 		if (flags.conformance !== undefined) return checkHost(io, flags.conformance);
 		return checkModel(config, need(config.model, "model"), io);

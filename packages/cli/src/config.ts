@@ -56,6 +56,7 @@ export function configFor(
 ): Promise<CliConfig> {
 	if (
 		command === "add" ||
+		command === "doctor" ||
 		(command === "generate" && flags.diff !== true) ||
 		flags.conformance !== undefined
 	)

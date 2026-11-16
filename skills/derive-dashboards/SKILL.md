@@ -37,7 +37,10 @@ Check, and say what you found:
 5. UI: import `derive-dashboards/react/theme.css`; `createDashboardsClient<typeof dashboards>()`
    (import the server's type only); `<DashboardsProvider client renderers={RECHARTS_RENDERERS}
    viewerKey={user.id}><Dashboard id="default:overview" /></DashboardsProvider>`.
-6. Verify in a browser: the dashboard loads as a signed-in user, a filter changes the tiles, and
+6. `npx derive-dashboards doctor` prints each piece of the setup as `ok` or `fix` with its one
+   step: config, model, connection, store tables, `DASHBOARDS_SECRET`, React peers, shadcn base.
+   Fix every `fix` line before looking anywhere else.
+7. Verify in a browser: the dashboard loads as a signed-in user, a filter changes the tiles, and
    a second tenant sees only its own rows.
 
 ## Filters
