@@ -35,13 +35,13 @@ export function positional<Q extends WireQuery>(query: Q): Q {
 		for (const [i, entry] of (query[key] ?? []).entries()) to.set(entry.id, `${prefix}${i + 1}`);
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- an id maps only to an id of its own list (m to m, d to d), so it keeps its kind
 	const alias = <A extends string>(id: A): A => (to.get(id) ?? id) as A;
-	const formula = (node: FormulaNode): FormulaNode =>
-		"ref" in node
-			? { ...node, ref: alias(node.ref) }
-			: "args" in node
-				? // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the node keeps its own kind; only its arguments are renamed
-					({ ...node, args: node.args.map(formula) } as FormulaNode)
-				: node;
+	// Each kind of node is rebuilt as itself, so its arguments keep their count.
+	const formula = (node: FormulaNode): FormulaNode => {
+		if ("ref" in node) return { ...node, ref: alias(node.ref) };
+		if (!("args" in node)) return node;
+		if (node.op === "abs") return { op: "abs", args: [formula(node.args[0])] };
+		return { op: node.op, args: [formula(node.args[0]), formula(node.args[1])] };
+	};
 	const dimensions = query.dimensions?.map((d) => ({
 		...d,
 		id: alias(d.id),
