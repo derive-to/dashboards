@@ -37,7 +37,11 @@ describe("editing a widget in the builder", () => {
 	});
 
 	it("says what it keeps without editing", () => {
-		expect(b.keptAside(b.emptyBuilder(advanced))).toEqual({ display: true, queries: ["compare"] });
-		expect(b.keptAside(b.emptyBuilder())).toEqual({ display: false, queries: [] });
+		expect(b.keptAside(b.emptyBuilder(advanced))).toEqual({
+			display: true,
+			queries: ["compare"],
+			fields: ["plugin"],
+		});
+		expect(b.keptAside(b.emptyBuilder())).toEqual({ display: false, queries: [], fields: [] });
 	});
 });

@@ -46,14 +46,20 @@ export function emptyBuilder(widget?: Widget): BuilderState {
 	};
 }
 
-/** What the builder keeps but does not edit: display settings and other named queries. */
-export function keptAside(state: BuilderState): { display: boolean; queries: readonly string[] } {
+/** The fields every widget has; anything else on one is a host's or a plugin's own. */
+const WIDGET_FIELDS = new Set(["kind", "title", "queries", "display"]);
+
+/** What the builder keeps but does not edit: display settings, other queries, host fields. */
+export function keptAside(state: BuilderState): Kept {
 	const base = state.base;
 	return {
 		display: base?.display !== undefined && Object.keys(base.display).length > 0,
 		queries: Object.keys(base?.queries ?? {}).filter((name) => name !== "main"),
+		fields: Object.keys(base ?? {}).filter((name) => !WIDGET_FIELDS.has(name)),
 	};
 }
+
+export type Kept = { display: boolean; queries: readonly string[]; fields: readonly string[] };
 
 export const lastPart = (member: string) => member.split(".").at(-1) ?? member;
 

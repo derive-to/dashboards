@@ -163,6 +163,18 @@ export function BuildPage({
 	const { messages } = useDashboards();
 	const [id] = useState(() => widgetId ?? `w${crypto.randomUUID().slice(0, 8)}`);
 	const initial = widgetId === undefined ? undefined : doc.widgets[widgetId];
+	// A widget with no main query is not the builder's to edit: say so instead of an empty builder.
+	if (initial !== undefined && initial.queries["main"] === undefined)
+		return (
+			<div className="dd-builder">
+				<button type="button" className="dd-back" onClick={() => onDone()}>
+					‹ {doc.meta.title}
+				</button>
+				<p className="dd-builder-error" role="alert">
+					{messages.noMainQuery(initial.title)}
+				</p>
+			</div>
+		);
 	return (
 		<WidgetBuilder
 			{...(initial === undefined ? {} : { initial })}

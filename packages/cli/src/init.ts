@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
-import { writeFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { mkdir, writeFile } from "node:fs/promises";
+import { dirname, resolve } from "node:path";
 import {
 	type IntrospectingConnection,
 	type Model,
@@ -36,6 +36,8 @@ function tenantOf(pairs: readonly string[]): Record<string, string> {
 export async function writeNew(io: Io, file: string, text: string, force: boolean): Promise<void> {
 	const path = resolve(io.cwd, file);
 	if (existsSync(path) && !force) throw new Error(`${file} exists. Pass --force to overwrite it.`);
+	// Its folder is made if missing, so `--out db/dashboards.ts` works in a fresh app.
+	await mkdir(dirname(path), { recursive: true });
 	await writeFile(path, text);
 	io.out(`Wrote ${file}.`);
 }

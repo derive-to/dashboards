@@ -274,6 +274,15 @@ function MyBars({ answer, drill }: TileRendererProps) {
 `toSeries(answer).rowAt(point, seriesKey)`. `drill.open(row, entry)` then opens it from that
 kit's own event, ECharts, Nivo or Visx alike.
 
+What `toSeries` draws, so a kit of your own draws the same: key columns in any order give the x
+axis (the first) and the series (the rest, combined: "Design · High"); points and series are
+keyed by raw values, so two that read alike stay apart. Each series has an `axis`: values in a
+second unit (dollars beside counts) are `"right"`, to read on their own scale. What a chart
+cannot draw (a third unit, or more values than a split draws) is in `notDrawn`; say so under
+the chart, as the built-in charts do, rather than drop it. Every point carries its place as
+`point["#"]`, so a tooltip finds its exact cell with `rowAt(point["#"], series.key)` and formats
+that cell, not the float it plots.
+
 To make a drill's state from an answer yourself (a chart outside `<Dashboard>`, a link of your
 own), `drillFrom(origin, answer.drill, row, entry)` writes the click: the answer's sealed
 execution and the row clicked (`{ previous: i }` for a row of the comparison period). The server

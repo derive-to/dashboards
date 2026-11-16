@@ -117,6 +117,6 @@ export function MeasureSection({ b }: SectionProps) {
 export function KeptNote({ b }: { b: Builder }) {
 	const { messages } = useDashboards();
 	const kept = keptAside(b.state);
-	if (!kept.display && kept.queries.length === 0) return null;
+	if (!kept.display && kept.queries.length === 0 && kept.fields.length === 0) return null;
 	return <p className="dd-builder-note">{messages.keptAside(kept)}</p>;
 }

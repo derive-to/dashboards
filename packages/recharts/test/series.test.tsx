@@ -4,6 +4,10 @@ import { toSeries } from "../src/index";
 
 type Rows = Pick<TileAnswer, "columns" | "rows">;
 
+/** Points without their place (`#`), to compare what is drawn. */
+const plain = (points: readonly Record<string, unknown>[]) =>
+	points.map(({ "#": _place, ...rest }) => rest);
+
 describe("toSeries", () => {
 	it("makes one series per value column over the bucket axis, with readable labels", () => {
 		const answer: Rows = {
@@ -36,7 +40,7 @@ describe("toSeries", () => {
 		};
 		const { points, series } = toSeries(answer, { locale: "en-US" });
 		expect(series.map((x) => x.key)).toEqual(["c1"]);
-		expect(points).toEqual([{ x: "done", c1: 55.62 }]);
+		expect(plain(points)).toEqual([{ x: "done", c1: 55.62 }]);
 	});
 
 	it("splits the first value by a second key column, one series per value", () => {
@@ -54,7 +58,7 @@ describe("toSeries", () => {
 		};
 		const { points, series } = toSeries(answer, { locale: "en-US" });
 		expect(series.map((s) => s.label)).toEqual(["open", "done"]);
-		expect(points).toEqual([
+		expect(plain(points)).toEqual([
 			{ x: "Nov 1", 's"open"': 2, 's"done"': 5 },
 			{ x: "Nov 2", 's"open"': 1 },
 		]);
@@ -78,7 +82,7 @@ describe("toSeries", () => {
 		};
 		const { points, series } = toSeries(answer, { locale: "en-US" });
 		expect(series.map((s) => s.label)).toEqual(["high", "Other"]);
-		expect(points).toEqual([
+		expect(plain(points)).toEqual([
 			{ x: "Ada", 's"high"': 3, other: 2 },
 			{ x: "Hal", 's"high"': 1 },
 			{ x: "No assignee", 's"high"': 4 },
@@ -98,7 +102,7 @@ describe("toSeries", () => {
 		};
 		const drawn = toSeries(answer, { locale: "en-US" });
 		expect(drawn.series.map((s) => s.column.id)).toEqual(["c1"]);
-		expect(drawn.points).toEqual([{ x: "West", 's"done"': 25 }]);
+		expect(plain(drawn.points)).toEqual([{ x: "West", 's"done"': 25 }]);
 	});
 
 	it("keeps points apart that read alike, and maps each back to its own row", () => {
@@ -133,6 +137,8 @@ describe("toSeries", () => {
 		};
 		const drawn = toSeries(answer, { locale: "en-US" });
 		expect(drawn.series.map((s) => s.label)).toEqual(["design · high", "design · low"]);
-		expect(drawn.points).toEqual([{ x: "Oct", 's["design","high"]': 3, 's["design","low"]': 4 }]);
+		expect(plain(drawn.points)).toEqual([
+			{ x: "Oct", 's["design","high"]': 3, 's["design","low"]': 4 },
+		]);
 	});
 });

@@ -90,9 +90,14 @@ export const ENGLISH: Messages = {
 	refOf: { total: "all rows", bucket: "its period", previous: "previous period" },
 	removedCalcs: (names) =>
 		`Removed ${names.join(", ")}: a change compares the whole range with the one before, so it needs no breakdown and a comparison.`,
-	keptAside: ({ display, queries }) => {
+	noMainQuery: (title) =>
+		`${title} has no main query, so the builder cannot edit it. Change it where it was made (in code, or by its plugin).`,
+	notDrawn: (labels) =>
+		`Not drawn here: ${labels.join(", ")}. Show it as a table to see ${labels.length === 1 ? "it" : "them"}.`,
+	keptAside: ({ display, queries, fields }) => {
 		const parts = [
 			...(display ? ["its display settings"] : []),
+			...(fields.length === 0 ? [] : [`its own ${fields.join(", ")}`]),
 			...(queries.length === 0
 				? []
 				: [

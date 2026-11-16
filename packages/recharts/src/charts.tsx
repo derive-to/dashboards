@@ -13,9 +13,8 @@ import {
 	ResponsiveContainer,
 	Tooltip,
 	XAxis,
-	YAxis,
 } from "recharts";
-import { yAxis } from "./axis";
+import { NotDrawn, yAxes } from "./axes";
 import { type Focused, Marks, openPoint } from "./marks";
 import { OTHER_KEY, type Series, toSeries } from "./series";
 
@@ -41,13 +40,14 @@ const color = (props: TileRendererProps, s: Series, i: number) => {
  * A tooltip's value: the answer's own cell behind the point, in its own series' column, so an
  * exact amount reads exactly and each series keeps its unit. Only the pixels use the float.
  */
-function tooltipFormat(props: TileRendererProps, drawn: ReturnType<typeof toSeries>) {
+export function tooltipFormat(props: TileRendererProps, drawn: ReturnType<typeof toSeries>) {
 	const { answer } = props;
 	return (value: unknown, _name: unknown, item: { dataKey?: unknown; payload?: unknown }) => {
 		const s = drawn.series.find((x) => x.key === item.dataKey);
 		if (s === undefined) return String(value);
-		const point = drawn.points.indexOf(item.payload as (typeof drawn.points)[number]);
-		const row = point === -1 ? undefined : drawn.rowAt(point, s.key);
+		// The point's place travels in the point itself, so no chart kit's copy of it can lose it.
+		const place = (item.payload as Record<string, unknown> | undefined)?.["#"];
+		const row = typeof place === "number" ? drawn.rowAt(place, s.key) : undefined;
 		const cell =
 			row === undefined ? undefined : answer.rows[row]?.[answer.columns.indexOf(s.column)];
 		if (cell !== undefined) return formatCell(cell, s.column, props);
@@ -146,13 +146,7 @@ export function LineTile(props: TileRendererProps) {
 						stroke="var(--dd-muted)"
 						minTickGap={16}
 					/>
-					<YAxis
-						tickLine={false}
-						axisLine={false}
-						stroke="var(--dd-muted)"
-						width={56}
-						{...yAxis(series, points, locale)}
-					/>
+					{yAxes(drawn, locale)}
 					<Tooltip
 						{...TOOLTIP}
 						formatter={tooltipFormat(props, drawn)}
@@ -164,6 +158,7 @@ export function LineTile(props: TileRendererProps) {
 							key={s.key}
 							dataKey={s.key}
 							name={s.label}
+							yAxisId={s.axis}
 							stroke={color(props, s, i)}
 							strokeWidth={2}
 							dot={lineDot(focused, s.key)}
@@ -173,6 +168,7 @@ export function LineTile(props: TileRendererProps) {
 				</LineChart>
 			</ResponsiveContainer>
 			<Marks drill={drill} drawn={drawn} rows={answer.rows.length} onFocusMark={setFocused} />
+			<NotDrawn drawn={drawn} props={props} />
 		</div>
 	);
 }
@@ -196,13 +192,7 @@ export function BarTile(props: TileRendererProps) {
 						interval="preserveStartEnd"
 						minTickGap={12}
 					/>
-					<YAxis
-						tickLine={false}
-						axisLine={false}
-						stroke="var(--dd-muted)"
-						width={56}
-						{...yAxis(series, points, locale)}
-					/>
+					{yAxes(drawn, locale)}
 					<Tooltip
 						{...TOOLTIP}
 						formatter={tooltipFormat(props, drawn)}
@@ -214,6 +204,7 @@ export function BarTile(props: TileRendererProps) {
 							key={s.key}
 							dataKey={s.key}
 							name={s.label}
+							yAxisId={s.axis}
 							fill={color(props, s, i)}
 							{...(split ? { stackId: "split", stroke: "var(--dd-surface)", strokeWidth: 2 } : {})}
 							radius={split && i < series.length - 1 ? 0 : [4, 4, 0, 0]}
@@ -225,6 +216,7 @@ export function BarTile(props: TileRendererProps) {
 				</BarChart>
 			</ResponsiveContainer>
 			<Marks drill={drill} drawn={drawn} rows={answer.rows.length} onFocusMark={setFocused} />
+			<NotDrawn drawn={drawn} props={props} />
 		</div>
 	);
 }

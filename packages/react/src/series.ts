@@ -8,9 +8,13 @@ import {
 import { formatCell, plotValue } from "./format";
 import { type CellFormat, ENGLISH } from "./messages";
 
-/** One point of a chart: its x label and a number per series key. */
+/** One point of a chart: its x label, its place (`#`, never an entry id) and a number per series key. */
 export type Point = { x: string } & Record<string, number | string | null>;
-export type Series = { key: string; label: string; column: ResultColumn };
+/**
+ * A drawn series: its key in each point, its label and the column it reads. `axis` is the side
+ * of the chart its scale is read on: values in another unit than the first get the right axis.
+ */
+export type Series = { key: string; label: string; column: ResultColumn; axis: "left" | "right" };
 
 const isValue = (c: ResultColumn) => c.id.startsWith("m") || c.id.startsWith("c");
 
@@ -19,13 +23,18 @@ export const OTHER_KEY = "other";
 
 const isAll = (cell: ResultCell) => isMark(cell) && cell.mark === "all";
 
+/** What a value is read against: two columns share an axis only when this is equal. */
+const scaleOf = (c: ResultColumn) =>
+	JSON.stringify([c.unit ?? null, c.format ?? null, c.fraction ?? null]);
+
 /**
- * Chart data from an answer. The first non-value column is the x axis (the time bucket when
- * there is one). With more key columns, the first value (the first calc, when there are calcs)
- * is split into one series per combination of the others ("Design · High"), and Other is one
- * more series; otherwise every value column is its own series. Points and series are keyed by
- * raw values, so two that read alike stay apart. Other on the x axis is one more point; totals
- * are not drawn.
+ * Chart data from an answer. Key columns (in any order) are the x axis (the first, a time bucket
+ * when there is one) and, after it, what splits the series; value columns are what is drawn.
+ * With split keys, the first value (the first calc, when there are calcs) becomes one series per
+ * combination of the keys ("Design · High"), Other one more. Without, every value is a series.
+ * Values in a second unit are read on a right axis; a third unit, or more values than a split can
+ * draw, are not drawn and are named in `notDrawn`, never silently dropped. Points and series are
+ * keyed by raw values, so two that read alike stay apart. Totals are not drawn.
  */
 export function toSeries(
 	answer: Pick<TileAnswer, "columns" | "rows">,
@@ -47,27 +56,39 @@ export function toSeries(
 /**
  * What a chart draws, and the way back from any chart kit's point to the answer's row:
  * `rowAt(point, seriesKey)` gives the row's index in `answer.rows` (for a drill), or undefined
- * for a point no row stands behind.
+ * for a point no row stands behind. `notDrawn` lists the values the chart leaves to the table.
  */
 export type Drawn = {
 	points: Point[];
 	series: Series[];
 	split: boolean;
+	notDrawn: ResultColumn[];
 	rowAt: (point: number | Point, seriesKey: string) => number | undefined;
 };
+
+type Shape = {
+	answer: Pick<TileAnswer, "columns" | "rows">;
+	/** Indices of the key columns: the x axis first, then the split keys. */
+	keys: readonly number[];
+	keyText: (cell: ResultCell, column: ResultColumn | undefined) => string;
+	seen: (point: number, key: string, row: number) => void;
+};
+type Rows = readonly { row: ResultRows[number]; index: number }[];
+
+/** The values to draw: calcs when there are any (what the widget was built to see), else measures. */
+function valuesOf(columns: readonly ResultColumn[]) {
+	const all = columns.filter((c) => isValue(c));
+	const calcs = all.filter((c) => c.id.startsWith("c"));
+	return calcs.length > 0 ? calcs : all;
+}
 
 function drawSeries(
 	answer: Pick<TileAnswer, "columns" | "rows">,
 	format: CellFormat,
 	seen: (point: number, key: string, row: number) => void,
 ): Omit<Drawn, "rowAt"> {
-	const keyCount = answer.columns.filter((c) => !isValue(c)).length;
-	// A calc (a share, a change) is what the person added the widget to see, so a chart draws
-	// its calcs when it has any; the measures they read stay in the table and the tooltip. The
-	// two never share an axis, since they read on different scales.
-	const all = answer.columns.slice(keyCount);
-	const calcs = all.filter((c) => c.id.startsWith("c"));
-	const values = calcs.length > 0 ? calcs : all;
+	const keys = answer.columns.flatMap((c, i) => (isValue(c) ? [] : [i]));
+	const values = valuesOf(answer.columns);
 	const rows = answer.rows
 		.map((row, index) => ({ row, index }))
 		.filter(({ row }) => !row.some((cell) => isAll(cell)));
@@ -77,61 +98,67 @@ function drawSeries(
 		const words = format.messages ?? ENGLISH;
 		return column === undefined ? words.empty : words.drillNone(column.label);
 	};
-	const xOf = (row: ResultRows[number]) => keyText(row[0] ?? null, answer.columns[0]);
-	if (keyCount < 2) {
-		const series = values.map((column) => ({ key: column.id, label: column.label, column }));
-		const points = rows.map(({ row, index }, i) => {
-			seen(i, "*", index);
-			return {
-				x: keyCount === 0 ? "" : xOf(row),
-				...Object.fromEntries(
-					values.map((c) => [c.id, plotValue(row[answer.columns.indexOf(c)] ?? null)]),
-				),
-			};
-		});
-		return { points, series, split: false };
-	}
-	return splitSeries(rows, { answer, keyCount, value: values[0], keyText, xOf, seen });
+	const shape = { answer, keys, keyText, seen };
+	return keys.length < 2 ? plainSeries(rows, values, shape) : splitSeries(rows, values, shape);
 }
 
-type SplitInput = {
-	answer: Pick<TileAnswer, "columns" | "rows">;
-	keyCount: number;
-	value: ResultColumn | undefined;
-	keyText: (cell: ResultCell, column: ResultColumn | undefined) => string;
-	xOf: (row: ResultRows[number]) => string;
-	seen: (point: number, key: string, row: number) => void;
+/** The x label of a row, from its first key. */
+const xOf = (shape: Shape, row: ResultRows[number]) => {
+	const at = shape.keys[0];
+	return at === undefined ? "" : shape.keyText(row[at] ?? null, shape.answer.columns[at]);
 };
 
-/** One value split into a series per combination of the keys after the first. */
-function splitSeries(
-	rows: readonly { row: ResultRows[number]; index: number }[],
-	{ answer, keyCount, value: first, keyText, xOf, seen }: SplitInput,
+/** One series per value: the first unit on the left axis, a second on the right, a third not drawn. */
+function plainSeries(
+	rows: Rows,
+	values: readonly ResultColumn[],
+	shape: Shape,
 ): Omit<Drawn, "rowAt"> {
-	if (first === undefined) return { points: [], series: [], split: true };
+	const scales = [...new Set(values.map((c) => scaleOf(c)))];
+	const side = (c: ResultColumn) => scales.indexOf(scaleOf(c));
+	const drawn = values.filter((c) => side(c) < 2);
+	const series = drawn.map((column) => ({
+		key: column.id,
+		label: column.label,
+		column,
+		axis: side(column) === 0 ? ("left" as const) : ("right" as const),
+	}));
+	const points = rows.map(({ row, index }, i) => {
+		shape.seen(i, "*", index);
+		const cells = drawn.map((c) => [c.id, plotValue(row[shape.answer.columns.indexOf(c)] ?? null)]);
+		return { x: xOf(shape, row), "#": i, ...Object.fromEntries(cells) } as Point;
+	});
+	return { points, series, split: false, notDrawn: values.filter((c) => side(c) >= 2) };
+}
+
+/** One value split into a series per combination of the keys after the first; other values are not drawn. */
+function splitSeries(
+	rows: Rows,
+	values: readonly ResultColumn[],
+	shape: Shape,
+): Omit<Drawn, "rowAt"> {
+	const [first, ...rest] = values;
+	if (first === undefined) return { points: [], series: [], split: true, notDrawn: [] };
+	const { answer, keys, keyText } = shape;
 	const valueAt = answer.columns.indexOf(first);
-	// Points and series are told apart by their raw values, never by their labels: two years'
-	// "Nov 1" are two points, and "None" the value is not an empty key.
-	const byX = new Map<string, { point: Point; at: number }>();
+	const byX = new Map<string, Point>();
 	const names = new Map<string, string>();
 	for (const { row, index } of rows) {
-		const splitCells = row.slice(1, keyCount);
+		const splitCells = keys.slice(1).map((i) => row[i] ?? null);
 		const key = splitKey(splitCells);
-		names.set(
-			key,
-			splitCells.map((cell, i) => keyText(cell ?? null, answer.columns[i + 1])).join(" · "),
-		);
-		const xKey = JSON.stringify(row[0] ?? null);
-		const slot = byX.get(xKey) ?? { point: { x: xOf(row) }, at: byX.size };
-		slot.point[key] = plotValue(row[valueAt] ?? null);
-		byX.set(xKey, slot);
-		seen(slot.at, key, index);
+		const label = splitCells.map((cell, i) => keyText(cell, answer.columns[keys[i + 1] ?? -1]));
+		names.set(key, label.join(" · "));
+		const xKey = JSON.stringify(row[keys[0] ?? 0] ?? null);
+		const point = byX.get(xKey) ?? ({ x: xOf(shape, row), "#": byX.size } as Point);
+		point[key] = plotValue(row[valueAt] ?? null);
+		byX.set(xKey, point);
+		shape.seen(Number(point["#"]), key, index);
 	}
 	// Other is the last segment, whatever order the rows came in.
 	const series = [...names]
-		.map(([key, label]) => ({ key, label, column: first }))
+		.map(([key, label]) => ({ key, label, column: first, axis: "left" as const }))
 		.toSorted((a, b) => Number(a.key === OTHER_KEY) - Number(b.key === OTHER_KEY));
-	return { points: [...byX.values()].map((slot) => slot.point), series, split: true };
+	return { points: [...byX.values()], series, split: true, notDrawn: rest };
 }
 
 /** A series' key from its split cells: Other stays "other", any value is its raw JSON. */
