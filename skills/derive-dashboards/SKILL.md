@@ -1,0 +1,69 @@
+---
+name: derive-dashboards
+description: Add Derive Dashboards (embedded, editable dashboards over your own Postgres) to a TypeScript app, or change one that has it. Use when asked to add dashboards, analytics, charts or metrics pages to an app, to describe tables as a model, to mount the dashboards handler, to show or theme a dashboard or its filter bar in React, to let agents query dashboards over MCP, or to upgrade derive-dashboards.
+---
+
+# Derive Dashboards
+
+One npm package, `derive-dashboards`, imported by part: `derive-dashboards` (server),
+`derive-dashboards/core` (model, types), `derive-dashboards/react`, `derive-dashboards/recharts`, and
+the `derive-dashboards` CLI. Docs: https://github.com/derive-to/dashboards/tree/main/docs
+(start with `quick-start.md`; `llms.txt` at the repo root indexes every page).
+
+## Before you start
+
+Check, and say what you found:
+- Postgres (node-postgres `Pool`, or PGlite with a folder) is reachable. Other databases: a custom
+  data layer (`docs/custom-data-layer.md`).
+- React 19 for the UI. Next.js: the provider and dashboards render from a `"use client"` file.
+- How the app knows who is signed in: the handler needs a `viewer(request)` that returns the
+  person (with tenant values when the model has tenant keys) or `null`.
+
+## Steps
+
+1. Install: `npm install derive-dashboards` and, for the UI, `react recharts`.
+2. Model: `npx derive-dashboards init` proposes `defineModel({...})` from the tables (add
+   `--tenant org=org_id` for a multi-tenant app; `--from dbt|cube <path>` imports existing metrics).
+   Read what it lists as left out or readable by the whole tenant, and confirm with the user.
+   Then `npx derive-dashboards check` must pass.
+3. Server: `deriveDashboards({ model, viewer, access, connections: { main: connection },
+   dashboards, secret })` with `nodePostgres(pool)` for `connection` and `store`. Mount
+   `dashboards.handler` at `/api/dashboards/*` (one line per framework, like better-auth). Set
+   `secret` (`DASHBOARDS_SECRET`) in production. Editing needs the store's tables:
+   `npx derive-dashboards generate --orm drizzle --out db/dashboards.ts` (or `--orm sql`), or
+   `npx derive-dashboards create-tables` for an app with no schema tool.
+4. A dashboard in code: a document of widgets, each with a stored query over the model, on a
+   12-column grid, plus `controls` for filters (`docs/filters.md`). Open it as `default:<key>`.
+5. UI: import `derive-dashboards/react/theme.css`; `createDashboardsClient<typeof dashboards>()`
+   (import the server's type only); `<DashboardsProvider client renderers={RECHARTS_RENDERERS}
+   viewerKey={user.id}><Dashboard id="default:overview" /></DashboardsProvider>`.
+6. `npx derive-dashboards doctor` prints each piece of the setup as `ok` or `fix` with its one
+   step: config, model, connection, store tables, `DASHBOARDS_SECRET`, React peers, shadcn base.
+   Fix every `fix` line before looking anywhere else.
+7. Verify in a browser: the dashboard loads as a signed-in user, a filter changes the tiles, and
+   a second tenant sees only its own rows.
+
+## Filters
+
+Every dashboard draws a filter bar from its `controls`; nothing to install. Theme it with CSS
+(`--dd-*` and `--dd-fb-*` variables, `.dd-fb-*` classes; the theme is in a cascade layer so the
+app's CSS wins). Options: wrap `FilterBar` with `pinned`, `icons`, `renderMark`, `formatValue` and
+pass it as `components={{ FilterBar }}`. Words: `messages.filterBar`. To own the code in a shadcn
+app (Base UI or Radix), `npx derive-dashboards add filter-bar`.
+
+## Agents
+
+Two MCP tools let an agent ask questions and edit as itself: `docs/mcp.md`.
+
+## Do not
+
+- Do not import server code into the client bundle; import its type only.
+- Do not bypass `viewer` or `access` to make a dashboard load; a refusal names the reason.
+- Do not edit `dd_` tables by hand; use the store, `generate` or `create-tables`.
+- Do not hand-write SQL for tiles; tiles are queries over the model, checked by the server.
+
+## Upgrading
+
+Read the changelog for the new version. Regenerate the store schema (`generate --orm … --out …`) and apply it with your migration tool, or run `create-tables`, which adds what a newer release needs.
+An owned filter-bar copy: commit, `npx derive-dashboards add filter-bar --overwrite`, then put
+the app's own changes back from `git diff`.

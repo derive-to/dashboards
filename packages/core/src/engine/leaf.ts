@@ -59,7 +59,13 @@ function columnSide(b: Build, operand: Operand, op: Op, values: readonly Primiti
 }
 
 type Test = (v: Fragment, x: Fragment, value?: Primitive) => Fragment;
-type Ctx = { b: Build; operand: Operand; side: Side; values: readonly Primitive[] };
+type Ctx = {
+	b: Build;
+	operand: Operand;
+	side: Side;
+	values: readonly Primitive[];
+	broad: boolean;
+};
 
 /** Every part, as one test. */
 const all = (parts: readonly Fragment[]): Fragment =>
@@ -94,10 +100,12 @@ function eq(c: Ctx, x: Fragment, y: Fragment, value?: Primitive): Fragment {
 		return beside(c, [...bound(c, value, "over"), ...bound(c, value, "under")], sql`${x} = ${y}`);
 	if (!c.side.plain) {
 		const part = sql`${c.b.dialect.binary(x)} = ${y}`;
-		if (value === undefined) return part;
+		if (value === undefined || c.broad) return part;
 		// Folding only onto the literal's code points decides equality as the whole fold does
 		// (the casefold law), so the whole fold equal to the literal's adds no condition; it is
-		// the one expression an index can hold: `derive_dashboards_fold(column)`.
+		// the one expression an index can hold: `derive_dashboards_fold(column)`. A broad test
+		// (most rows pass) is never answered by an index, and folding every row it keeps is
+		// most of its time, so it leaves the whole fold out.
 		return sql`(${part} AND ${c.b.dialect.fold(c.operand.sql)} = ${param(c.b, value, c.operand)})`;
 	}
 	const native = c.operand.native;
@@ -191,14 +199,14 @@ const isNegative = (op: Op): op is NegativeOp => op in NEGATION_OF;
 export function leafSql(
 	b: Build,
 	operand: Operand,
-	op: Op,
-	values: readonly Primitive[],
+	leaf: { op: Op; values: readonly Primitive[]; broad?: true },
 ): Fragment {
+	const { op, values } = leaf;
 	if (op === "set") return sql`(${operand.sql} IS NOT NULL)`;
 	if (op === "notSet") return sql`(${operand.sql} IS NULL)`;
-	if (isNegative(op)) return sql`NOT ${leafSql(b, operand, NEGATION_OF[op], values)}`;
+	if (isNegative(op)) return sql`NOT ${leafSql(b, operand, { ...leaf, op: NEGATION_OF[op] })}`;
 	const side = columnSide(b, operand, op, values);
-	const test = POSITIVE[op]({ b, operand, side, values });
+	const test = POSITIVE[op]({ b, operand, side, values, broad: leaf.broad === true });
 	return sql`(${operand.sql} IS NOT NULL AND ${test})`;
 }
 

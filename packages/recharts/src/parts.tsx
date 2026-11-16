@@ -1,6 +1,7 @@
 import type { TileRendererProps } from "@derive-to/dashboards-react";
-import { type CellFormat, formatCell, lastBucketOpen } from "@derive-to/dashboards-react";
-import { OTHER_KEY, type Series } from "./series";
+import { lastBucketOpen } from "@derive-to/dashboards-react";
+import { OTHER_KEY, type Series, type toSeries } from "./series";
+import { cellText } from "./table";
 
 /** A series' colour: the palette in order, and Other always the quiet grey. */
 /** Legend words in the text color: a series' hue marks its swatch, never its name. */
@@ -20,11 +21,29 @@ export const color = (props: TileRendererProps, s: Series, i: number) => {
 	return s.key === OTHER_KEY ? "var(--dd-other)" : `var(--dd-series-${(i % 6) + 1})`;
 };
 
-export function tooltipFormat(series: readonly Series[], format: CellFormat) {
-	const column = series[0]?.column;
-	return (value: unknown) =>
-		typeof value === "number" ? formatCell(value, column, format) : String(value);
+/**
+ * A tooltip's value: the answer's own cell behind the point, in its own series' column, so an
+ * exact amount reads exactly and each series keeps its unit. Only the pixels use the float.
+ */
+export function tooltipFormat(props: TileRendererProps, drawn: ReturnType<typeof toSeries>) {
+	return (value: unknown, _name: unknown, item: { dataKey?: unknown; payload?: unknown }) => {
+		const s = drawn.series.find((x) => x.key === item.dataKey);
+		if (s === undefined) return String(value);
+		// The point's place travels in the point itself, so no chart kit's copy of it can lose it.
+		const payload = item.payload;
+		const place =
+			typeof payload === "object" && payload !== null && "#" in payload ? payload["#"] : undefined;
+		return cellText(props, drawn, { place, series: s, value });
+	};
 }
+
+/** Each line's own stroke, so series part by shape as well as by color. */
+const DASHES = [undefined, "6 4", "2 3", "10 3 2 3"] as const;
+/** The i-th line's dash, or none for the first: a solid line takes no dash at all. */
+export const dashOf = (i: number) => {
+	const dash = DASHES[i % DASHES.length];
+	return dash === undefined ? {} : { strokeDasharray: dash };
+};
 
 /**
  * A tooltip's title: the point's name, "so far" on a time bucket still running, and what a

@@ -1,18 +1,8 @@
-import type {
-	MetaResponse,
-	QueryAnswer,
-	Receipt,
-	Widget,
-	WireQuery,
-} from "@derive-to/dashboards-core";
+import type { MetaResponse, Widget, WireQuery } from "@derive-to/dashboards-core";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-	type DashboardsClient,
-	DashboardsError,
-	DashboardsProvider,
-	WidgetBuilder,
-} from "../src/index";
+import { DashboardsError, DashboardsProvider, WidgetBuilder } from "../src/index";
+import { client } from "./builder-client";
 import { META } from "./fixtures";
 
 afterEach(cleanup);
@@ -24,70 +14,6 @@ function nth(found: readonly HTMLElement[], n: number): HTMLElement {
 	const element = found[n];
 	if (element === undefined) throw new Error(`Expected at least ${n + 1} elements.`);
 	return element;
-}
-
-const receipt = {} as Receipt;
-
-/** Answers every query with one row per group, so the preview has something to draw. */
-function client(runs: WireQuery[]): DashboardsClient {
-	const answer = (query: WireQuery): QueryAnswer => {
-		const grouped = (query.dimensions ?? []).length > 0;
-		const columns = [
-			...(query.dimensions ?? []).map((d) => ({
-				id: d.id,
-				label: d.member,
-				type: "string" as const,
-			})),
-			...query.measures.map((m) => ({ id: m.id, label: m.measure, type: "int" as const })),
-			...(query.calc ?? []).map((c) => ({
-				id: c.id,
-				label: c.label ?? c.id,
-				type: "decimal" as const,
-				...(c.format === undefined ? {} : { format: c.format }),
-			})),
-		];
-		const values = [
-			...query.measures.map(() => ({ t: "int" as const, v: "7" })),
-			...(query.calc ?? []).map(() => ({ t: "decimal" as const, v: "50.000000" })),
-		];
-		const rows = grouped
-			? [
-					["done", ...values],
-					["open", ...values],
-				]
-			: [values];
-		return { columns, rows, status: "complete", receipt };
-	};
-	return {
-		meta: () => Promise.resolve(META),
-		schemas: () => Promise.reject(new Error("Not in this test.")),
-		queryRun: (query) => {
-			runs.push(query);
-			return Promise.resolve(answer(query));
-		},
-		memberValues: () => Promise.resolve({ values: ["done", "open"], more: false }),
-		getDashboard: () => Promise.reject(new Error("unused")),
-		tiles: () => ({
-			[Symbol.asyncIterator]: () => ({
-				next: () => Promise.resolve({ done: true, value: undefined }),
-			}),
-		}),
-		controlValues: () => Promise.resolve({ values: [], more: false }),
-		records: () => Promise.reject(new Error("unused")),
-		drill: () => Promise.reject(new Error("unused")),
-		undoDraft: () => Promise.reject(new Error("unused")),
-		previewDraft: () => Promise.reject(new Error("unused")),
-		rebaseDraft: () => Promise.reject(new Error("unused")),
-		version: () => Promise.reject(new Error("unused")),
-		startDraft: () => Promise.reject(new Error("unused")),
-		newDashboard: () => Promise.reject(new Error("unused")),
-		applyDraft: () => Promise.reject(new Error("unused")),
-		publishDraft: () => Promise.reject(new Error("unused")),
-		discardDraft: () => Promise.reject(new Error("unused")),
-		listDashboards: () => Promise.resolve({ dashboards: [], can: { create: false } }),
-		versions: () => Promise.resolve({ versions: [] }),
-		restore: () => Promise.reject(new Error("Not in this test.")),
-	};
 }
 
 function open(runs: WireQuery[], onSave: (w: Widget) => void) {
@@ -149,6 +75,7 @@ describe("<WidgetBuilder>", () => {
 
 		fireEvent.click(nth(screen.getAllByRole("button", { name: "+ Add" }), 1));
 		fireEvent.mouseDown(await screen.findByText("Status"));
+		fireEvent.click(screen.getByRole("button", { name: /^Calculations/u, expanded: false }));
 		fireEvent.click(screen.getByRole("button", { name: "Share of total" }));
 		await expect.poll(() => runs.at(-1)?.calc?.length).toBe(1);
 		expect(await screen.findAllByText("50%")).not.toHaveLength(0);
@@ -163,7 +90,7 @@ describe("<WidgetBuilder>", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Save" }));
 		const saved = onSave.mock.calls[0]?.[0];
 		expect(saved).toMatchObject({ kind: "table", title: "Hours logged by status" });
-		expect(saved?.queries["main"]).toMatchObject({
+		expect(saved?.queries.main).toMatchObject({
 			source: "task",
 			measures: [{ id: "hours", measure: "task.hours" }],
 			dimensions: [{ id: "status", member: "task.status", limit: 10, other: true }],

@@ -1,8 +1,9 @@
 # Benchmarks
 
-Benchmarks measure the library's own time per query, not the database's. They are not run
-yet; this file fixes the conditions before any number is published, so numbers stay
-comparable.
+Benchmarks measure the library's own time per query, not the database's. The current result
+is in [examples/acme/bench/README.md](../examples/acme/bench/README.md) (library overhead on the
+Acme workload, database time removed); this file fixes the conditions every result states, so
+numbers stay comparable. Database time, concurrency and browser cost are not measured yet.
 
 ## Conditions every result states
 

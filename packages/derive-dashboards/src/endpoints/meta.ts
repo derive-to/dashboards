@@ -40,7 +40,22 @@ function memberMeta(m: Member): MetaMember & { kind: Member["kind"] } {
 			aggregate: m.def.kind,
 			...unitOf(m.def),
 		};
-	return { kind: "dimension", ...base, type: dimensionType(m.def), ...staticValues(m.def) };
+	return {
+		kind: "dimension",
+		...base,
+		type: dimensionType(m.def),
+		...staticValues(m.def),
+		...hintsOf(m.def),
+	};
+}
+
+/** The hints a filter or a legend reads: value tones, a number's bucket edges and unit. */
+function hintsOf(def: DimensionDef): Pick<MetaMember, "tones" | "buckets" | "unit"> {
+	return {
+		...(def.tones === undefined ? {} : { tones: def.tones }),
+		...(def.buckets === undefined ? {} : { buckets: def.buckets }),
+		...(def.format?.unit === undefined ? {} : { unit: def.format.unit }),
+	};
 }
 
 /** The joins a query can group by: to one row each, never to many. */

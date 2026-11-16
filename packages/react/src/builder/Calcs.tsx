@@ -1,6 +1,7 @@
 import type { Format, StoredQuery } from "@derive-to/dashboards-core";
 import { useState } from "react";
 import { useDashboards } from "../context";
+import { FormulaEditor } from "./Formula";
 import { formulaText } from "./labels";
 import { Chip, Entry, Section, type SectionProps } from "./Sections";
 import type { Builder } from "./useBuilder";
@@ -41,14 +42,41 @@ function CalcEditor({ b, calc }: { b: Builder; calc: Calc }) {
 	);
 }
 
+/** The presets that fit, and Formula, to add a calculation. */
+function AddChips({ b, onFormula }: { b: Builder; onFormula: () => void }) {
+	const { messages } = useDashboards();
+	return (
+		<div className="dd-chips">
+			{b.presets.map((p) => (
+				<Chip
+					key={p}
+					add
+					on={false}
+					label={messages.presets[p]}
+					onClick={() => {
+						b.addCalc(p);
+					}}
+				/>
+			))}
+			<Chip add on={false} label={messages.formula} onClick={onFormula} />
+		</div>
+	);
+}
+
 /** Calculations: the ones added, each editable in place, and the presets that fit. */
 export function CalcSection({ b }: SectionProps) {
 	const { messages } = useDashboards();
 	const [open, setOpen] = useState<string>();
+	const [writing, setWriting] = useState(false);
 	const calcs = b.state.query?.calc ?? [];
 	if (b.state.query === undefined) return null;
 	return (
-		<Section title={messages.calculations}>
+		<Section
+			title={messages.calculations}
+			summary={
+				calcs.length === 0 ? messages.noCalculations : calcs.map((c) => c.label ?? c.id).join(", ")
+			}
+		>
 			{calcs.length === 0 ? <p className="dd-muted">{messages.noCalculations}</p> : null}
 			{calcs.map((c) => (
 				<div key={c.id}>
@@ -66,19 +94,20 @@ export function CalcSection({ b }: SectionProps) {
 					{open === c.id ? <CalcEditor b={b} calc={c} /> : null}
 				</div>
 			))}
-			<div className="dd-chips">
-				{b.presets.map((p) => (
-					<Chip
-						key={p}
-						add
-						on={false}
-						label={messages.presets[p]}
-						onClick={() => {
-							b.addCalc(p);
-						}}
-					/>
-				))}
-			</div>
+			<AddChips
+				b={b}
+				onFormula={() => {
+					setWriting(true);
+				}}
+			/>
+			{writing ? (
+				<FormulaEditor
+					b={b}
+					onDone={() => {
+						setWriting(false);
+					}}
+				/>
+			) : null}
 		</Section>
 	);
 }

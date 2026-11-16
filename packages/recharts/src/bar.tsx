@@ -13,7 +13,7 @@ import {
 	YAxis,
 } from "recharts";
 import { yAxis } from "./axis";
-import { type Focused, Marks, openPoint } from "./marks";
+import { type Focused, openPoint } from "./marks";
 import {
 	CHART,
 	color,
@@ -24,6 +24,7 @@ import {
 	tooltipLabel,
 } from "./parts";
 import { type Series, toSeries } from "./series";
+import { Beside } from "./table";
 
 /** Category labels are cut to this many characters, with the whole name in the tooltip. */
 const LABEL = 24;
@@ -108,37 +109,41 @@ export function BarTile(props: TileRendererProps) {
 	const values = yAxis(series, points, locale, split);
 	return (
 		<div className="dd-chart" data-drillable={drill !== undefined}>
-			<ResponsiveContainer>
-				<BarChart
-					{...CHART}
-					data={points}
-					maxBarSize={overTime ? 56 : 28}
-					layout={overTime ? "horizontal" : "vertical"}
-				>
-					<CartesianGrid stroke="var(--dd-line)" vertical={!overTime} horizontal={overTime} />
-					{barAxes(overTime, values, points)}
-					<Tooltip
-						{...TOOLTIP}
-						formatter={tooltipFormat(series, props)}
-						labelFormatter={tooltipLabel(props, running)}
-					/>
-					{series.length > 1 ? <Legend itemSorter={null} formatter={legendText} /> : null}
-					{series.map((s, i) => (
-						<Bar
-							key={s.key}
-							dataKey={s.key}
-							name={s.label}
-							fill={color(props, s, i)}
-							{...(split ? { stackId: "split", stroke: "var(--dd-surface)", strokeWidth: 2 } : {})}
-							radius={barRadius(split && i < series.length - 1, overTime)}
-							isAnimationActive={false}
-							{...barClick(drill, drawn, s)}
-							shape={barShape(focused, s.key, running === undefined ? -1 : points.length - 1)}
+			<div className="dd-chart-picture" aria-hidden="true">
+				<ResponsiveContainer>
+					<BarChart
+						{...CHART}
+						data={points}
+						maxBarSize={overTime ? 56 : 28}
+						layout={overTime ? "horizontal" : "vertical"}
+					>
+						<CartesianGrid stroke="var(--dd-line)" vertical={!overTime} horizontal={overTime} />
+						{barAxes(overTime, values, points)}
+						<Tooltip
+							{...TOOLTIP}
+							formatter={tooltipFormat(props, drawn)}
+							labelFormatter={tooltipLabel(props, running)}
 						/>
-					))}
-				</BarChart>
-			</ResponsiveContainer>
-			<Marks drill={drill} drawn={drawn} rows={answer.rows.length} onFocusMark={setFocused} />
+						{series.length > 1 ? <Legend itemSorter={null} formatter={legendText} /> : null}
+						{series.map((s, i) => (
+							<Bar
+								key={s.key}
+								dataKey={s.key}
+								name={s.label}
+								fill={color(props, s, i)}
+								{...(split
+									? { stackId: "split", stroke: "var(--dd-surface)", strokeWidth: 2 }
+									: {})}
+								radius={barRadius(split && i < series.length - 1, overTime)}
+								isAnimationActive={false}
+								{...barClick(drill, drawn, s)}
+								shape={barShape(focused, s.key, running === undefined ? -1 : points.length - 1)}
+							/>
+						))}
+					</BarChart>
+				</ResponsiveContainer>
+			</div>
+			<Beside drawn={drawn} props={props} kind="bar" onFocusMark={setFocused} />
 		</div>
 	);
 }

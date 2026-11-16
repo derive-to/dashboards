@@ -1,0 +1,164 @@
+import type { Picks } from "@derive-to/dashboards-core";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { DashboardsProvider, FilterBar } from "../src/index";
+import { fakeClient } from "./fake";
+import { CONTROLS, draw, list, option } from "./filter-fixtures";
+
+afterEach(() => {
+	cleanup();
+	vi.unstubAllGlobals();
+});
+
+describe("the filter bar", () => {
+	it("turns a pick into a chip that reads as a sentence, and Undo brings a removal back", async () => {
+		const seen = draw();
+		fireEvent.click(screen.getByRole("button", { name: "Filter by Status" }));
+		fireEvent.click(await option("Review"));
+		fireEvent.click(await option("Done"));
+		expect(seen.at(-1)).toEqual({ status: { op: "in", values: ["review", "done"] } });
+		fireEvent.keyDown(screen.getByRole("combobox", { name: "Search status…" }), { key: "Escape" });
+		expect(screen.getByRole("group", { name: "Status is any of Review, Done" })).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: "Remove Status filter" }));
+		expect(seen.at(-1)).toEqual({});
+		expect((await screen.findByRole("status", { name: "" })).textContent).toContain(
+			"Status filter removed",
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+		expect(seen.at(-1)).toEqual({ status: { op: "in", values: ["review", "done"] } });
+	});
+
+	it("flips is to is not, and offers None where the control has the null tests", async () => {
+		const seen = draw();
+		fireEvent.click(screen.getByRole("button", { name: "Filter by Status" }));
+		fireEvent.click(await option("None"));
+		expect(seen.at(-1)).toEqual({ status: { op: "notSet", values: [] } });
+		fireEvent.click(screen.getByRole("button", { name: /Status operator/u }));
+		fireEvent.click(await screen.findByRole("menuitemradio", { name: "is not" }));
+		expect(seen.at(-1)).toEqual({ status: { op: "set", values: [] } });
+	});
+
+	it("closes a list that takes one value once it has one", async () => {
+		const seen = draw();
+		fireEvent.click(screen.getByRole("button", { name: "Filter by Team" }));
+		fireEvent.click(await option("Growth"));
+		expect(seen.at(-1)).toEqual({ team: { op: "equals", values: ["growth"] } });
+		expect(screen.queryByRole("dialog", { name: "Team" })).toBeNull();
+	});
+
+	it("keeps unset filters past `pinned` in the Filter menu, and F with typed words sets one", async () => {
+		const seen = draw({ pinned: 2 });
+		expect(screen.queryByRole("button", { name: "Filter by Project" })).toBeNull();
+		expect(screen.getByRole("button", { name: "Filter (+3)" })).toBeTruthy();
+		fireEvent.keyDown(document.body, { key: "f" });
+		const search = await screen.findByRole("combobox", { name: "Filter" });
+		fireEvent.change(search, { target: { value: "proj beta" } });
+		fireEvent.keyDown(search, { key: "Enter" });
+		expect(seen.at(-1)).toEqual({ project: { op: "equals", values: ["beta"] } });
+		expect(await screen.findByRole("group", { name: "Project is Beta" })).toBeTruthy();
+		fireEvent.keyDown(document.body, { key: "F", shiftKey: true });
+		expect(seen.at(-1)).toEqual({});
+	});
+
+	it("checks a typed number range before it applies", async () => {
+		const seen = draw({ pinned: Number.POSITIVE_INFINITY });
+		fireEvent.click(screen.getByRole("button", { name: "Filter by Hours" }));
+		fireEvent.change(await screen.findByRole("textbox", { name: "Min hours" }), {
+			target: { value: "9" },
+		});
+		fireEvent.change(screen.getByRole("textbox", { name: "Max hours" }), {
+			target: { value: "2" },
+		});
+		expect(screen.getByRole("alert").textContent).toBe(
+			"The minimum must be no more than the maximum.",
+		);
+		expect(screen.getByRole("button", { name: "Apply" }).hasAttribute("disabled")).toBe(true);
+		fireEvent.change(screen.getByRole("textbox", { name: "Max hours" }), {
+			target: { value: "12" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+		expect(seen.at(-1)).toEqual({ hours: { op: "between", values: [9, 12] } });
+	});
+
+	it("sets a date preset, and shows the zone calendar days are read in", async () => {
+		const seen: Picks[] = [];
+		render(
+			<DashboardsProvider client={fakeClient([])} locale="en-US">
+				<FilterBar
+					controls={CONTROLS}
+					picks={{}}
+					onChange={(p) => {
+						seen.push(p);
+					}}
+					timezone="America/New_York"
+				/>
+			</DashboardsProvider>,
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Change Created: Each widget's own" }));
+		expect(await screen.findByText("Days in America/New York")).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: "Last 7 days" }));
+		expect(seen.at(-1)).toEqual({ range: { last: 7, unit: "day", includeCurrent: true } });
+	});
+
+	it("shows the operator as text where the control cannot say is not", () => {
+		const onlyIs = list("kind", "Kind", ["bug"], { ops: ["equals", "in"] });
+		render(
+			<DashboardsProvider client={fakeClient([])} locale="en-US">
+				<FilterBar
+					controls={[onlyIs]}
+					picks={{ kind: { op: "equals", values: ["bug"] } }}
+					onChange={() => {}}
+				/>
+			</DashboardsProvider>,
+		);
+		expect(screen.queryByRole("button", { name: /Kind operator/u })).toBeNull();
+		expect(screen.getByRole("group", { name: "Kind is Bug" }).textContent).toContain("is");
+	});
+
+	it("moves through the operator menu with the arrow keys", async () => {
+		draw();
+		fireEvent.click(screen.getByRole("button", { name: "Filter by Status" }));
+		fireEvent.click(await option("Done"));
+		fireEvent.click(screen.getByRole("button", { name: /Status operator/u }));
+		const is = await screen.findByRole("menuitemradio", { name: "is" });
+		await vi.waitFor(() => {
+			expect(document.activeElement).toBe(is);
+		});
+		fireEvent.keyDown(is, { key: "ArrowDown" });
+		expect(document.activeElement).toBe(screen.getByRole("menuitemradio", { name: "is not" }));
+	});
+
+	it("keeps an exact number exact where the control also takes ranges", async () => {
+		const hours = {
+			id: "hours",
+			label: "Hours",
+			kind: "filter",
+			member: "task.hours",
+			ops: ["equals", "gte", "between"],
+			multi: false,
+		} as const;
+		const seen: unknown[] = [];
+		render(
+			<DashboardsProvider client={fakeClient([])} locale="en-US">
+				<FilterBar
+					controls={[hours]}
+					picks={{ hours: { op: "equals", values: [4] } }}
+					onChange={(p) => {
+						seen.push(p);
+					}}
+				/>
+			</DashboardsProvider>,
+		);
+		fireEvent.click(screen.getByRole("button", { name: /^Change Hours/u }));
+		const box = await screen.findByRole("textbox", { name: "Value hours" });
+		fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+		expect(seen.at(-1)).toEqual({ hours: { op: "equals", values: [4] } });
+		fireEvent.click(screen.getByRole("button", { name: /^Change Hours/u }));
+		fireEvent.change(await screen.findByRole("textbox", { name: "Value hours" }), {
+			target: { value: "6" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+		expect(seen.at(-1)).toEqual({ hours: { op: "equals", values: [6] } });
+		expect(box).toBeTruthy();
+	});
+});

@@ -1,0 +1,22 @@
+# Derive Dashboards
+
+> Embedded, editable dashboards for TypeScript apps over your own Postgres: a semantic model of your tables, a server handler with tenancy and row policies, React dashboards with drill-in, editing and a built-in filter bar, a CLI, and MCP tools for agents. One npm package: `derive-dashboards`.
+
+Install skill for coding agents: `npx skills add derive-to/dashboards --skill derive-dashboards` (skills/derive-dashboards/SKILL.md).
+
+## Docs
+
+- [Quick start](https://github.com/derive-to/dashboards/blob/main/docs/quick-start.md): install, describe your data, mount the handler, show a dashboard, drill in.
+- [Concepts](https://github.com/derive-to/dashboards/blob/main/docs/concepts.md): the model, measures, joins, tenancy and row policies, access, documents, drill-in.
+- [Filters](https://github.com/derive-to/dashboards/blob/main/docs/filters.md): the built-in filter bar, theming, options, words, the shadcn copy, custom bars.
+- [React](https://github.com/derive-to/dashboards/blob/main/docs/react.md): provider, Dashboard, editing UI, URL state, drill parts, widget builder.
+- [CLI](https://github.com/derive-to/dashboards/blob/main/docs/cli.md): init, check, generate, create-tables, add, importing from dbt or Cube.
+- [Endpoints](https://github.com/derive-to/dashboards/blob/main/docs/endpoints.md): every handler endpoint, its body and answer.
+- [MCP](https://github.com/derive-to/dashboards/blob/main/docs/mcp.md): tools that let agents query and edit dashboards as themselves.
+- [Store](https://github.com/derive-to/dashboards/blob/main/docs/store.md): where drafts, versions and history live.
+- [A custom data layer](https://github.com/derive-to/dashboards/blob/main/docs/custom-data-layer.md): other databases, with the conformance kit.
+- [Errors](https://github.com/derive-to/dashboards/blob/main/docs/errors.md): every error code and what to do.
+
+## Example
+
+- [Acme](https://github.com/derive-to/dashboards/tree/main/examples/acme): a complete host (Hono, PGlite) with tenants, row policies, editing, filters and agents.

@@ -126,7 +126,7 @@ export {
 	type WireFilter,
 } from "./query/filter";
 export { changeOf, type FormulaRef, formulaRefs, shareOf } from "./query/formulas";
-export { isDateRange, pickProblem } from "./query/picks";
+export { isDateRange, isValuePick, pickProblem } from "./query/picks";
 export { type Alias, QueryReferenceError, toWire } from "./query/to-wire";
 export type {
 	CalcAlias,

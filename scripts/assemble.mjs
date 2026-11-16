@@ -5,7 +5,7 @@
 // of `derive-dashboards/react` reaches core, never the server. (A package importing its own
 // subpaths needs `exports`, which node10 resolution lacks; attw is told so, since this package is
 // ESM only and every resolution a host uses, node16 and bundler, resolves it.)
-import { cp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 const root = new URL("..", import.meta.url).pathname;
@@ -59,6 +59,46 @@ await Promise.all(
 	}),
 );
 await cp(join(root, "packages/react/theme.css"), join(target, "react/theme.css"));
+// What a coding agent reads in node_modules: the docs index and the install skill.
+await cp(join(root, "llms.txt"), join(target, "llms.txt"));
+await cp(
+	join(root, "skills/derive-dashboards/SKILL.md"),
+	join(target, "skills/derive-dashboards/SKILL.md"),
+);
+// The shadcn registry items ship inside the package, so an app installs one with no hosting:
+// npx shadcn@latest add ./node_modules/derive-dashboards/dist/registry/filter-bar.json
+/** @typedef {{ items: ({ name: string; files: { path: string }[] } & Record<string, unknown>)[] }} Registry */
+
+/**
+ * @param {string} file
+ * @returns {Promise<Registry>}
+ */
+async function readRegistry(file) {
+	// oxlint-disable-next-line typescript/no-unsafe-return -- the repo's own registry.json
+	return JSON.parse(await readFile(file, "utf8"));
+}
+
+const registry = await readRegistry(join(root, "registry.json"));
+await mkdir(join(target, "registry"), { recursive: true });
+await Promise.all(
+	registry.items.map(async ({ files, ...item }) => {
+		const withContent = await Promise.all(
+			files.map(async (file) => ({
+				...file,
+				content: await readFile(join(root, file.path), "utf8"),
+			})),
+		);
+		const json = {
+			$schema: "https://ui.shadcn.com/schema/registry-item.json",
+			...item,
+			files: withContent,
+		};
+		await writeFile(
+			join(target, "registry", `${item.name}.json`),
+			`${JSON.stringify(json, null, 2)}\n`,
+		);
+	}),
+);
 // A side-effect import of the stylesheet type-checks under TypeScript's stricter settings.
 await writeFile(join(target, "react/theme.css.d.ts"), "export {};\n");
 // The npm page shows the package's README: the repository's, with its links made absolute.

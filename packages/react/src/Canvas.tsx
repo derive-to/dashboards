@@ -2,7 +2,6 @@ import type { Doc, Tab, TileResult } from "@derive-to/dashboards-core";
 import type { Showing } from "./board";
 import { useDashboards } from "./context";
 import type { DashboardProps } from "./Dashboard";
-import { FilterBar } from "./FilterBar";
 import { Grid } from "./Grid";
 import { Header } from "./Header";
 import { Span, sharedSpan, spanKey } from "./Tile";
@@ -65,6 +64,26 @@ function EmptyTab({ onAdd }: { onAdd: () => void }) {
 	);
 }
 
+/** The zone the server read the tiles in, from any answer's receipt: the host's default included. */
+function answeredZone(results: ReadonlyMap<string, TileResult>): string | undefined {
+	for (const result of results.values())
+		if (!("error" in result)) return result.receipt.calendar.timezone;
+	return undefined;
+}
+
+/** The host's filter bar (the built-in one by default), told the zone dates are read in. */
+function Filters({ board, doc }: { board: Board; doc: Doc }) {
+	const Bar = useDashboards().components.FilterBar;
+	return (
+		<Bar
+			controls={doc.controls}
+			picks={board.view.picks}
+			onChange={board.view.setPicks}
+			timezone={doc.scope.timezone ?? answeredZone(board.tiles.results)}
+		/>
+	);
+}
+
 /** The span most tiles cover, said once under the filters; the tiles that cover it leave it out. */
 function DashboardSpan({ results }: { results: ReadonlyMap<string, TileResult> }) {
 	const shared = sharedSpan(results);
@@ -105,7 +124,7 @@ export function Canvas(props: {
 			/>
 			<Dropped names={view.dropped} />
 			<Tabs doc={shown.doc} current={shown.tab} onSelect={view.setTab} />
-			<FilterBar controls={shown.doc.controls} picks={view.picks} onChange={view.setPicks} />
+			<Filters board={board} doc={shown.doc} />
 			<DashboardSpan results={board.tiles.results} />
 			{edit.draft === undefined || !emptyTab(shown) ? null : <EmptyTab onAdd={add} />}
 			<Grid

@@ -54,8 +54,8 @@ describe("a value axis", () => {
 	it("reaches a stacked bar's total, not its tallest part", () => {
 		const column = { id: "m1", label: "Tasks", type: "int" as const };
 		const series = [
-			{ key: "a", label: "A", column },
-			{ key: "b", label: "B", column },
+			{ key: "a", label: "A", column, axis: "left" as const },
+			{ key: "b", label: "B", column, axis: "left" as const },
 		];
 		const points = [{ x: "x", a: 40, b: 30 }];
 		expect(yAxis(series, points, "en-US", true).ticks).toEqual([0, 20, 40, 60, 80]);

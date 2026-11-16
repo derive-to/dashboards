@@ -5,9 +5,9 @@ import { CalcSection } from "./Calcs";
 import { FilterSection } from "./Filters";
 import { GroupSection } from "./Groups";
 import { Preview } from "./Preview";
-import { Chip, MeasureSection } from "./Sections";
+import { Chip, KeptNote, MeasureSection, OpenSection } from "./Sections";
 import { TimeSection } from "./Time";
-import { type Builder, useBuilder } from "./useBuilder";
+import { type Builder, useBuilder, useEscapeToLeave } from "./useBuilder";
 
 export type WidgetBuilderProps = {
 	/** The widget to edit; none starts empty. */
@@ -123,49 +123,41 @@ function DashboardNote({ b, controls }: { b: Builder; controls: readonly Control
 /** Rare things, folded: the widget as JSON, to hand to an agent or keep in code. */
 function OptionsSection({ b }: { b: Builder }) {
 	const { messages } = useDashboards();
-	const [copied, setCopied] = useState(false);
+	const [copied, setCopied] = useState<"no" | "yes" | "refused">("no");
 	const widget = b.widget;
 	if (widget === undefined) return null;
+	const json = JSON.stringify(widget, null, 2);
 	const copy = async () => {
-		await navigator.clipboard.writeText(JSON.stringify(widget, null, 2));
-		setCopied(true);
+		try {
+			await navigator.clipboard.writeText(json);
+			setCopied("yes");
+		} catch {
+			// No clipboard (an insecure page, a refused permission): the JSON to copy by hand.
+			setCopied("refused");
+		}
 	};
 	return (
 		<details className="dd-builder-section">
 			<summary>{messages.options}</summary>
 			<button type="button" className="dd-button" onClick={() => void copy()}>
-				{copied ? messages.copied : messages.copyJson}
+				{copied === "yes" ? messages.copied : messages.copyJson}
 			</button>
+			{copied === "refused" ? (
+				<>
+					<p className="dd-builder-note" role="status">
+						{messages.copyByHand}
+					</p>
+					<textarea
+						className="dd-builder-json"
+						readOnly
+						value={json}
+						aria-label={messages.copyJson}
+						ref={(el) => el?.select()}
+					/>
+				</>
+			) : null}
 		</details>
 	);
-}
-
-/** Whether a key went to a field the person is typing in, where Escape is theirs. */
-const isTyping = (event: KeyboardEvent) =>
-	event.target instanceof HTMLElement &&
-	event.target.closest("input, textarea, select, [contenteditable]") !== null;
-
-/**
- * Escape leaves an untouched builder as Cancel does, unless a picker already took it. With
- * unsaved work it never throws it away: outside a field it moves focus to Cancel, so leaving
- * is one more deliberate key; in a field it is the field's.
- */
-function useEscapeToLeave(widget: string, onCancel: () => void) {
-	const start = useRef(widget);
-	const latest = useRef({ widget, onCancel });
-	latest.current = { widget, onCancel };
-	useEffect(() => {
-		const onKey = (event: KeyboardEvent) => {
-			if (event.key !== "Escape" || event.defaultPrevented) return;
-			if (latest.current.widget === start.current) latest.current.onCancel();
-			else if (!isTyping(event))
-				document.querySelector<HTMLElement>("[data-builder-cancel]")?.focus();
-		};
-		globalThis.addEventListener("keydown", onKey);
-		return () => {
-			globalThis.removeEventListener("keydown", onKey);
-		};
-	}, []);
 }
 
 /**
@@ -181,9 +173,13 @@ export function WidgetBuilder({
 	...actions
 }: WidgetBuilderProps) {
 	const b = useBuilder(initial);
-	useEscapeToLeave(JSON.stringify(b.widget), actions.onCancel);
+	const { messages } = useDashboards();
+	// A new widget opens on its measure; an existing one opens folded, each part one line.
+	const [open, setOpen] = useState(initial === undefined ? messages.measure : undefined);
+	const root = useRef<HTMLDivElement>(null);
+	useEscapeToLeave(root, JSON.stringify(b.widget), actions.onCancel);
 	return (
-		<div className="dd-builder">
+		<div className="dd-builder" ref={root}>
 			{backLabel === undefined ? null : (
 				<button type="button" className="dd-back" onClick={actions.onCancel}>
 					‹ {backLabel}
@@ -197,16 +193,19 @@ export function WidgetBuilder({
 			)}
 			<div className="dd-builder-body">
 				<div className="dd-builder-panel">
-					<MeasureSection b={b} />
-					<TimeSection b={b} />
-					<GroupSection b={b} />
-					<FilterSection b={b} />
-					<CalcSection b={b} />
+					<OpenSection.Provider value={{ open, setOpen }}>
+						<MeasureSection b={b} />
+						<TimeSection b={b} />
+						<GroupSection b={b} />
+						<FilterSection b={b} />
+						<CalcSection b={b} />
+					</OpenSection.Provider>
 					<OptionsSection b={b} />
 				</div>
 				<div className="dd-builder-main">
 					<Kinds b={b} />
 					<DashboardNote b={b} controls={controls} />
+					<KeptNote b={b} />
 					<Preview b={b} data />
 				</div>
 			</div>

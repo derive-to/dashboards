@@ -16,6 +16,7 @@ export {
 	type TypedCall,
 } from "./client";
 export {
+	type Components,
 	DashboardsProvider,
 	type DashboardsProviderProps,
 	type LinkComponent,
@@ -42,7 +43,19 @@ export { type DrillChange, type DrillHistory, drillFrom } from "./drill/state";
 export { type DrillController, type DrillOptions, useDrill } from "./drill/useDrill";
 export { type DrillMessages, ENGLISH_DRILL } from "./drill/words";
 export { EditBar } from "./EditBar";
-export { FilterBar } from "./FilterBar";
+export {
+	ENGLISH_FILTERS,
+	FilterBar,
+	type FilterBarOptions,
+	type FilterBarProps,
+	type FilterIcon,
+	type FilterWords,
+	fieldOf,
+	filterRules,
+	Popover,
+	useControlValues,
+	useFilterFields,
+} from "./FilterBar";
 export { formatBucket, formatCell, formatInstant, formatTick, plotValue } from "./format";
 export { HistoryPanel, VersionBar } from "./History";
 export { type CellFormat, ENGLISH, type Messages } from "./messages";

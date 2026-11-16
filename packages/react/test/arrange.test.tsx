@@ -52,7 +52,7 @@ describe("dragging a tile", () => {
 		fireEvent.pointerDown(grip, { button: 0, pointerId: 1, clientX: 0, clientY: 0 });
 		fireEvent.pointerMove(grip, { pointerId: 1, clientX: 210, clientY: 0 });
 		const drop = document.querySelector<HTMLElement>(".dd-drop");
-		expect(drop?.style.gridColumn).toBe("3 / span 4");
+		expect(drop?.style.getPropertyValue("--dd-at-column")).toBe("3 / span 4");
 		// The tile follows the pointer from where it started; the tiles around it stay put.
 		expect(cellOf("Revenue")?.getAttribute("style")).toContain("1 / span 4");
 		expect(others()).toEqual(before);
@@ -118,8 +118,8 @@ describe("a removed tile", () => {
 		expect(ghost()?.contains(pull)).toBe(true);
 		fireEvent.click(pull);
 		await expect.poll(() => cellOf("By status")?.getAttribute("style")).toContain("1 / span 8");
-		expect(cellOf("Revenue")?.getAttribute("style")).toContain("grid-row: 3 / span 2");
+		expect(cellOf("Revenue")?.getAttribute("style")).toContain("--dd-at-row: 3 / span 2");
 		// The removed tile is drawn under the tiles now that one took its place.
-		expect(ghost()?.getAttribute("style")).toContain("grid-row: 5 / span 2");
+		expect(ghost()?.getAttribute("style")).toContain("--dd-at-row: 5 / span 2");
 	});
 });

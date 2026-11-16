@@ -15,4 +15,4 @@ issue. Include what you found, how to reproduce it, and the version or commit.
 
 ## Status
 
-This project is pre-release. Nothing is published yet and no version is supported.
+Pre-1.0. Published on npm as `derive-dashboards` (0.1.1 at the time of writing); report issues against the latest version. The defences and their checks are in [THREAT-MODEL.md](THREAT-MODEL.md).

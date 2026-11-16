@@ -1,0 +1,124 @@
+// The widget builder's words beyond the basics in messages.ts: custom ranges and typed filters.
+import type { Grain, Op } from "@derive-to/dashboards-core";
+import type { GroupMode } from "./filter-tree";
+import type { FormulaProblem } from "./formula-parse";
+
+/** The units a rolling range counts in. */
+export type RangeUnit = Exclude<Grain, "hour">;
+
+export type BuilderMessages = {
+	/** The chip that opens the custom range editor. */
+	customRange: string;
+	/** The names of the time row's two selects: how time splits, and which days it covers. */
+	timeField: string;
+	/** A quick range's short name on its button: "7D", "12M". */
+	shortRange: (r: { last: number; unit: string }) => string;
+	/** The labels of a fixed range's first and last day. */
+	fromDay: string;
+	toDay: string;
+	breakdown: string;
+	timeRange: string;
+	/** A range that moves with today: "Last 6 months". */
+	rolling: string;
+	/** A range of fixed days. */
+	betweenDates: string;
+	last: string;
+	/** A rolling range's last unit counts so far: "Including today", "Including this month so far". */
+	withCurrent: (unit: RangeUnit) => string;
+	/** The plural of a unit, for the unit picker: "months". */
+	units: Record<RangeUnit, string>;
+	/** The unit picker's name, for a screen reader. */
+	unit: string;
+	rangeTo: string;
+	bothDaysIncluded: string;
+	endBeforeStart: string;
+	/** Each operator as the filter editor offers it: "more than", "doesn't contain". */
+	ops: Record<Op, string>;
+	/** A condition's test in words: "is done, review", "between 2 and 8", "is empty". */
+	filterTest: (op: Op, values: readonly string[]) => string;
+	/** How a group or the whole filter matches: all, any or none of its parts. */
+	modes: Record<GroupMode, string>;
+	/** "Rows matching" … "all" … "of these:". */
+	matching: string;
+	ofThese: string;
+	addGroup: string;
+	addToGroup: string;
+	removeGroup: string;
+	/** A part set in code the builder cannot edit, kept as it is on Save. */
+	keptAsWritten: string;
+	keptNested: string;
+	value: string;
+	/** Under between: "Both ends included." */
+	bothEnds: string;
+	/** The chip that opens a formula of your own. */
+	formula: string;
+	/** Under a formula that reads: what it uses, and what a division by zero shows. */
+	formulaUses: (names: readonly string[]) => string;
+	formulaProblem: (problem: FormulaProblem) => string;
+	addCalculation: string;
+};
+
+const ENGLISH_OPS: Record<Op, string> = {
+	equals: "is",
+	in: "is",
+	notEquals: "is not",
+	notIn: "is not",
+	contains: "contains",
+	notContains: "doesn't contain",
+	startsWith: "starts with",
+	gt: "more than",
+	gte: "at least",
+	lt: "less than",
+	lte: "at most",
+	between: "between",
+	set: "has a value",
+	notSet: "is empty",
+};
+
+export const ENGLISH_BUILDER: BuilderMessages = {
+	customRange: "Custom",
+	timeField: "Field",
+	shortRange: (r) => `${String(r.last)}${r.unit.charAt(0).toUpperCase()}`,
+	fromDay: "From",
+	toDay: "To",
+	breakdown: "Breakdown",
+	timeRange: "Range",
+	rolling: "Rolling",
+	betweenDates: "Between dates",
+	last: "Last",
+	withCurrent: (unit) => (unit === "day" ? "Including today" : `Including this ${unit} so far`),
+	unit: "Unit",
+	units: { day: "days", week: "weeks", month: "months", quarter: "quarters", year: "years" },
+	rangeTo: "to",
+	bothDaysIncluded: "Both days included, in the dashboard's time zone.",
+	endBeforeStart: "The end is before the start.",
+	ops: ENGLISH_OPS,
+	filterTest: (op, values) => {
+		const word = ENGLISH_OPS[op];
+		if (op === "set" || op === "notSet") return word;
+		if (op === "between") return `between ${values[0] ?? ""} and ${values[1] ?? ""}`;
+		return `${word} ${values.join(", ")}`;
+	},
+	modes: { all: "all", any: "any", none: "none" },
+	matching: "Rows matching",
+	ofThese: "of these:",
+	addGroup: "+ Group",
+	addToGroup: "+ Add to this group",
+	removeGroup: "Remove group",
+	keptAsWritten: "set in code, kept as is",
+	keptNested: "Conditions set in code, kept as written",
+	value: "Value",
+	bothEnds: "Both ends included.",
+	formula: "Formula",
+	formulaUses: (names) => `Uses ${names.join(", ")}. A division by zero shows as empty.`,
+	formulaProblem: (p) => {
+		if (p.kind === "empty") return "Write a formula, like Hours logged / Tasks.";
+		if (p.kind === "unknown")
+			return `"${p.text}" is not a measure here, at character ${String(p.at)}.`;
+		if (p.kind === "unclosed") return `The bracket at character ${String(p.at)} is never closed.`;
+		if (p.kind === "unopened")
+			return `A closing bracket has no opening one, at character ${String(p.at)}.`;
+		return `Expected a number, a measure or a bracket at character ${String(p.at)}.`;
+	},
+	addCalculation: "Add calculation",
+};

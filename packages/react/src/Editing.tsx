@@ -127,7 +127,7 @@ function saveCommands(doc: Doc, tab: Tab, widget: Widget, widgetId: string): Com
 	if (!(widgetId in doc.widgets))
 		return [{ type: "widget.add", tab: tab.id, id: widgetId, widget, at: placeFor(tab, widget) }];
 	const before = doc.widgets[widgetId];
-	const query = widget.queries["main"];
+	const query = widget.queries.main;
 	return [
 		{
 			type: "widget.update",
@@ -136,7 +136,7 @@ function saveCommands(doc: Doc, tab: Tab, widget: Widget, widgetId: string): Com
 			kind: widget.kind,
 			...(widget.display === undefined ? {} : { display: widget.display }),
 		},
-		...(query === undefined || before?.queries["main"] === query
+		...(query === undefined || before?.queries.main === query
 			? []
 			: [{ type: "widget.setQuery" as const, id: widgetId, name: "main", query }]),
 	];
@@ -163,6 +163,21 @@ export function BuildPage({
 	const { messages } = useDashboards();
 	const [id] = useState(() => widgetId ?? `w${crypto.randomUUID().slice(0, 8)}`);
 	const initial = widgetId === undefined ? undefined : doc.widgets[widgetId];
+	const cancel = () => {
+		onDone();
+	};
+	// A widget with no main query is not the builder's to edit: say so instead of an empty builder.
+	if (initial !== undefined && initial.queries["main"] === undefined)
+		return (
+			<div className="dd-builder">
+				<button type="button" className="dd-back" onClick={cancel}>
+					‹ {doc.meta.title}
+				</button>
+				<p className="dd-builder-error" role="alert">
+					{messages.noMainQuery(initial.title)}
+				</p>
+			</div>
+		);
 	return (
 		<WidgetBuilder
 			{...(initial === undefined ? {} : { initial })}
@@ -171,9 +186,7 @@ export function BuildPage({
 			saveLabel={widgetId === undefined ? messages.addToDashboard : messages.save}
 			saving={edit.busy}
 			{...(edit.error === undefined ? {} : { error: edit.error })}
-			onCancel={() => {
-				onDone();
-			}}
+			onCancel={cancel}
 			onSave={(widget) => {
 				const save = async () => {
 					if (await edit.apply(saveCommands(doc, tab, widget, id))) onDone(id);

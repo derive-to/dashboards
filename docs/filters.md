@@ -1,0 +1,268 @@
+# Filters
+
+Every dashboard gets a filter bar from its controls, with nothing to install or wire. Declare
+controls on the dashboard; the bar reads the rest from your model.
+
+```ts
+controls: [
+	{ id: "range", label: "Created", kind: "date_range", presets: [{ last: 30, unit: "day", includeCurrent: true }] },
+	{ id: "status", label: "Status", kind: "filter", member: "task.status", ops: ["equals", "in", "notEquals", "notIn"], values: "lookup", multi: true },
+	{ id: "assignee", label: "Assignee", kind: "filter", member: "task.assignee.name", ops: ["equals", "in", "notEquals", "notIn", "set", "notSet"], values: "lookup", multi: true },
+	{ id: "hours", label: "Hours", kind: "filter", member: "task.hoursLogged", ops: ["between", "gte", "lt"] },
+],
+```
+
+```tsx
+import "derive-dashboards/react/theme.css";
+import { createDashboardsClient, Dashboard, DashboardsProvider } from "derive-dashboards/react";
+
+const client = createDashboardsClient();
+
+export function Dashboards() {
+	return (
+		<DashboardsProvider client={client}>
+			<Dashboard id="default:overview" />
+		</DashboardsProvider>
+	);
+}
+```
+
+That dashboard has the full bar. It needs React 19 and React DOM, and no UI kit; it is a client
+component (render it from a `"use client"` file in Next.js).
+
+## How it behaves
+
+**One chip per filter.** A set filter reads as a sentence, `Status · is any of · Review +1 · ×`:
+the field opens its picker, the operator flips between "is" and "is not", the values open the
+picker, × removes it. An unset filter is a quiet dashed chip, "Status"; click it to pick. The bar
+only offers what the control's `ops` allow: no "is not" without `notEquals`/`notIn`, one value at
+a time without `in`, no "is not None" without `set`.
+
+**Lots of filters.** The first four filters the dashboard declares stay on the bar (`pinned`); the
+rest wait in the **Filter** menu, which shows how many it holds (`+3`). A filter set from the menu
+joins the bar and stays for the visit, even after it is cleared, so chips never jump while someone
+works. When the bar is full it wraps, and the last chip and Filter stay together.
+
+**The Filter menu.** Press **F** anywhere (or click Filter). Type to find a field, or a field and
+a value at once: `stat rev` suggests Status is Review, `assignee not ada` suggests Assignee is
+not Ada, `last 90` suggests the date preset. Enter picks; **Shift+F** removes the last filter.
+
+**Values.** A searchable list with checkboxes for a multi-value filter; a one-value list closes
+once you pick. A control's own `values` are searched by what they show (`formatValue` included);
+`"lookup"` values are searched on the server, which matches stored values. If they cannot be read,
+the list says so with Retry. A control whose `ops` include `notSet` offers **None**: rows where the
+field is empty ("is not None", with `set`: rows where it has a value). None stands alone; picking a
+value replaces it.
+
+**Dates.** Presets beside a two-month calendar. "Each widget's own" leaves every widget its own
+range. Calendar picks travel as plain days (`2026-10-01`) and the server reads them in the
+dashboard's time zone, which the picker names ("Days in America/New York"); "today" is today
+there too, so a range never shifts by a day. Future days can be picked, for scheduled work.
+
+**Numbers.** Quick picks from the field's `buckets` and a min and max, checked before they apply:
+finite numbers only, and only the boxes the control's `ops` give (a minimum for `gte`/`gt`, a
+maximum for `lt`/`lte`, both for `between`, one value for `equals` alone, and for a pick that is
+already "= 4"). An edited bound keeps the comparison it had where the control allows it ("> 2"
+changed to 3 stays strict, "= 4" stays exact); a pick applied unchanged comes back as itself.
+
+**Undo.** Removing a filter, or clearing all, shows "Status filter removed · Undo" for a few
+seconds. "Your view · Reset" (or "From a link · Reset") appears once anything differs from how
+the dashboard opened.
+
+**On a phone** (640px wide or less) the bar is one row: the filters in use, and **Filters · 3**,
+which opens a sheet of every filter. A filter's picker opens inside the sheet, never on top of it.
+
+**Keyboard and screen readers.** Every part is a real button or a labelled field. Lists follow
+ARIA's combobox pattern (arrows move and keep the row in view, Enter picks, Backspace on an empty
+search goes back; typing with an IME is left alone). The operator is an ARIA menu (arrows, Home,
+End). Escape closes a panel and focus returns to the chip. The phone sheet is modal: the page
+behind is inert and Tab stays inside. With several dashboards on a page, F belongs to the first.
+
+## What it reads from the model
+
+| The model says | The bar shows |
+| --- | --- |
+| a string field with `values: [...]` | those values, in that order |
+| `tones: { done: "positive" }` | a coloured dot beside each value |
+| a number field with `buckets: [2, 8]` | quick picks: under 2, 2 to 8, 8 or more |
+| `format: { unit: "h" }` | the unit on the chip and in the picker |
+| a `date_range` control's `presets` | the presets, plus a calendar for any range |
+
+The server checks every pick against its control and the viewer's policy, so the bar can never
+widen what a viewer reads.
+
+## Make it look like your app
+
+The bar is plain HTML with `dd-fb-*` classes. Every rule of `theme.css` sits in one cascade
+layer, `derive-dashboards`, so **any CSS of yours that is not in a layer wins** over the theme's,
+whatever its weight. There is no `!important` and no global reset. (Panels place themselves with
+inline `top` and `left`; those are the only styles you do not set.)
+
+Panels, the phone sheet and the Undo line render at the end of `<body>`, outside your tree, so
+set variables on `:root` or `.dd-fb` (as below), not on a wrapper of your own; a value set on
+one dashboard's container does not reach its panels.
+
+Change the variables to match your brand:
+
+```css
+:root {
+	--dd-accent: #7c3aed; /* focus rings, today, links */
+	--dd-ink: #0f172a; /* text, the chosen day, the primary button */
+	--dd-muted: #64748b;
+	--dd-line: #e2e8f0;
+	--dd-surface: #ffffff; /* chips and panels */
+	--dd-radius: 12px;
+	--dd-font: "Inter", system-ui, sans-serif;
+}
+.dd-fb {
+	--dd-fb-height: 32px; /* chip height */
+	--dd-fb-radius: 999px; /* pill chips */
+	--dd-fb-font: 14px;
+	--dd-fb-gap: 8px;
+	--dd-fb-pop-width: 320px;
+	--dd-fb-hover: #f1f5f9;
+	--dd-fb-shadow: 0 12px 32px -12px rgb(15 23 42 / 0.25);
+}
+```
+
+Or restyle any part with a class:
+
+| Class | Part |
+| --- | --- |
+| `.dd-fb-bar` | the row of chips |
+| `.dd-fb-chip`, `.dd-fb-seg` | a set filter, and each of its segments (`.dd-fb-field`, `.dd-fb-op`, `.dd-fb-value`, `.dd-fb-remove`) |
+| `.dd-fb-unset` | an unset filter |
+| `.dd-fb-add` | the Filter button |
+| `.dd-fb-pop` | every panel (`[data-side="top"]` when it opened upward) |
+| `.dd-fb-option` | a row in a list (`[data-active]` while the keyboard is on it) |
+| `.dd-fb-dot` | a value's tone dot (`[data-tone="positive" \| "warning" \| "negative"]`) |
+| `.dd-fb-preset`, `.dd-fb-day`, `.dd-fb-primary` | presets, calendar days, Apply |
+| `.dd-fb-pill`, `.dd-fb-sheet` | the phone row's pills and the sheet |
+| `.dd-fb-toast` | the Undo line |
+
+**Light and dark.** Dashboards are light unless you say otherwise. Set `data-theme` on `<html>`:
+`"dark"` forces dark, `"system"` follows the viewer's OS. To follow your app's own theme, set it
+where that theme changes (it is on `<html>` because panels render at the end of `<body>`):
+
+```tsx
+useEffect(() => {
+	document.documentElement.dataset.theme = mode; // "light" | "dark"
+}, [mode]);
+```
+
+**CSS that is itself in layers** (Tailwind v4, some resets) loses to a layer declared after it.
+Name the order once, at the top of your own stylesheet, so the theme sits above Tailwind's reset
+and below your utilities: `@layer theme, base, derive-dashboards, components, utilities;`
+(`derive-dashboards add filter-bar` and `doctor` say so when it is missing).
+
+## Options
+
+`FilterBar` takes options beside its props. Wrap it once and give it to the provider:
+
+```tsx
+import { FilterBar, type FilterBarProps } from "derive-dashboards/react";
+import { Clock3, UserRound } from "lucide-react";
+
+function MyFilterBar(props: FilterBarProps) {
+	return (
+		<FilterBar
+			{...props}
+			pinned={3}
+			icons={{ assignee: UserRound, hours: Clock3 }}
+			renderMark={(control, value) =>
+				control.id === "assignee" && value !== null ? <Avatar name={String(value)} /> : undefined
+			}
+			formatValue={(control, value) =>
+				control.id === "assignee" && value === null ? "Unassigned" : undefined
+			}
+		/>
+	);
+}
+
+<DashboardsProvider client={client} components={{ FilterBar: MyFilterBar }}>
+```
+
+- `pinned`: how many filters, in the dashboard's order, show as chips before the rest wait in the
+  menu. Default 4. `0` keeps every unset filter in the menu; `Infinity` shows them all.
+- `icons`: an icon per control id: any component taking `className`, such as one from
+  lucide-react. None by default.
+- `renderMark`: what sits before a value, such as an avatar. Return `undefined` to keep the
+  tone dot.
+- `formatValue`: a value as words. Return `undefined` to keep the default ("None" for empty,
+  Yes or No for booleans, a capital first letter otherwise).
+
+## Words
+
+Every word the bar shows is in `messages`. Date presets use `messages.range`, Reset uses
+`messages.reset`, and the bar's own words are `messages.filterBar` (any of `ENGLISH_FILTERS`):
+operators, None, Yes and No, number quick picks, Undo lines, errors, and the menu's `grammar` (the
+typed words for "not" and for dates). Dates and calendar names follow the provider's `locale`.
+
+```tsx
+<DashboardsProvider
+	client={client}
+	messages={{
+		reset: "Zurücksetzen",
+		range: (r) => (r.last === 1 ? `Dieser ${r.unit}` : `Letzte ${r.last} Tage`),
+		filterBar: {
+			filter: "Filter",
+			filters: (n) => (n === 0 ? "Filter" : `Filter · ${n}`),
+			widgetDates: "Zeitraum des Widgets",
+			isWord: "ist",
+			isNotWord: "ist nicht",
+			none: "Keine",
+			grammar: { not: ["nicht"], skip: ["ist"], dates: ["datum", "wann"] },
+		},
+	}}
+>
+```
+
+The menu's typed suggestions match the words you give, so `letzte 7` finds "Letzte 7 Tage" and
+`status nicht offen` finds Status ist nicht Offen.
+
+## Own the code (shadcn/ui)
+
+To change the bar's markup, not only its look, copy a version built from shadcn's parts
+(Button, Popover, Command, Calendar) into your app:
+
+```bash
+npx derive-dashboards add filter-bar
+```
+
+It needs a shadcn/ui app (a `components.json`) on Base UI or Radix; it reads which from
+`components.json` and says so, refuses a React Aria app with the alternatives, and elsewhere says the
+built-in bar is already there. It writes `components/filter-bar.tsx`, which is your code from then on, and prints the
+one line to add: `components={{ FilterBar: DashboardFilterBar }}`. It takes the same options and
+makes picks through the same `filterRules`, so the operators, None, numbers and suggestions behave
+alike. Its look is shadcn's (Button, Popover, Command, Calendar), its words are English in the
+file (edit them there; `messages.filterBar` is for the built-in bar), and its overlays are
+Radix's.
+After upgrading `derive-dashboards`, `add filter-bar --overwrite` replaces it (commit first, then
+put your changes back from the diff).
+
+## Your own bar
+
+`components.FilterBar` takes any component with `FilterBarProps` (`controls`, `picks`,
+`onChange`, `timezone`). What the built-in bar uses is exported:
+
+- `useControlValues(control, { search, limit })`: a control's values, searched on the server.
+- `useFilterFields(controls)`: each control's field from the model: type, tones, buckets, unit.
+- `filterRules`: the bar's rules apart from its look, all aware of each control's `ops`:
+  `toggled`, `flipped`, `canFlip`, `nonePick`, `numberDraft`, `numberSides`, `daysPick`,
+  `todayIn`, `suggest`, `matchingFields`, `removedOf` and the rest. Every pick they make uses
+  an operator the control lists (a test enumerates every set of operators). Build your own look
+  on them and its picks follow the same rules, as the shadcn copy's do.
+- `Popover`: the bar's panel (portal, flips up, closes on Escape and outside presses, returns
+  focus).
+
+## If something is off
+
+- **"This dashboard could not be loaded"** shows the handler's reason under it. "Requests from
+  http://localhost:3000 are not trusted" means the page's origin differs from the handler's: add
+  it to `trustedOrigins` in `deriveDashboards({ ... })`, or proxy `/api/dashboards` from the same
+  origin.
+- **The bar looks unstyled**: import `derive-dashboards/react/theme.css` once.
+- **Your global CSS changes the bar** (`button { ... }`): that is the layer working as meant.
+  Scope the rule (`.my-app button`), or put it in a layer of its own.
+- **Next.js App Router**: render the provider from a client component (`"use client"`) and keep
+  the page a server component.

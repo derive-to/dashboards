@@ -257,6 +257,19 @@ import { WidgetBuilder } from "derive-dashboards/react";
 <WidgetBuilder backLabel="Team overview" onSave={(widget) => save(widget)} onCancel={close} />;
 ```
 
+What it can make:
+
+- **Time:** any grain from hour to year; a preset range, a rolling one ("the previous 3 complete
+  months") or fixed days, both ends included, in the dashboard's zone.
+- **Filters:** the operators each field's type has: is, is not, contains, starts with, more or
+  less than, between, is empty, has a value. Conditions match all or any of each other, and a
+  group inside matches all, any or none of its own. Time fields are limited in Over time.
+- **Calculations:** share, change and difference, or a formula over the widget's measures by
+  name (`Hours logged / Tasks`), checked as you type.
+
+A filter it cannot show (a viewer value, a variable, deeper nesting) is listed as one row and
+saved exactly as written.
+
 `useBuilder()` is the same builder without its look, for a host that draws its own, and
 `<WidgetPreview widget={widget} />` draws a saved widget from its own query.
 

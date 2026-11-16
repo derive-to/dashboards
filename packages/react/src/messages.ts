@@ -1,5 +1,7 @@
 import type { RelativeRange } from "@derive-to/dashboards-core";
+import type { BuilderMessages } from "./builder/words";
 import type { DrillMessages } from "./drill/words";
+import type { FilterWords } from "./filters/words";
 import type { ReviewMessages } from "./review-words";
 
 /**
@@ -7,7 +9,8 @@ import type { ReviewMessages } from "./review-words";
  * provider to change any of them, for another language or another house style.
  */
 export type Messages = ReviewMessages &
-	DrillMessages & {
+	DrillMessages &
+	BuilderMessages & {
 		/** A dimension cell for the values a limit left out. */
 		other: string;
 		/** A dimension cell for every value: a total row. */
@@ -35,10 +38,12 @@ export type Messages = ReviewMessages &
 		/** How many rows the rows panel shows, and whether there are more. */
 		rowsShowing: (n: number, more: boolean) => string;
 		reset: string;
+		/** The filter bar's words; any subset, the rest stay English. */
+		filterBar?: Partial<FilterWords>;
 		rowsBehind: (title: string) => string;
 		notFilteredBy: (controls: readonly string[]) => string;
 		firstRows: (count: number) => string;
-		/** A date-range preset: "Last 7 days", "This month", "Last 3 complete months". */
+		/** A date-range preset: "Today", "Last 7 days", "This month", "Last month", "Previous 3 months". */
 		range: (range: RelativeRange) => string;
 		// The widget builder.
 		untitledWidget: string;
@@ -91,6 +96,20 @@ export type Messages = ReviewMessages &
 		refOf: Record<"total" | "bucket" | "previous", string>;
 		/** Under Over time: calcs a change of time removed, since they no longer fit. */
 		removedCalcs: (names: readonly string[]) => string;
+		/** Under a chart: the values it does not draw, which the table shows. */
+		notDrawn: (labels: readonly string[]) => string;
+		/** A chart's data table caption, read by screen readers in place of the picture. */
+		chartTable: (chart: { title: string; kind: "line" | "bar"; points: number }) => string;
+		/** The name of a chart's list of points to open; arrow keys move along it. */
+		chartPoints: string;
+		/** What the builder keeps as it was, though it cannot edit it. */
+		keptAside: (kept: {
+			display: boolean;
+			queries: readonly string[];
+			fields: readonly string[];
+		}) => string;
+		/** A widget the builder cannot open: it has no main query to edit. */
+		noMainQuery: (title: string) => string;
 		/** Under the chart kinds: which dashboard filters the widget will follow. */
 		followsFilters: (labels: readonly string[]) => string;
 		/** The grip that reorders a group. */
@@ -134,6 +153,12 @@ export type Messages = ReviewMessages &
 		removedTile: (title: string) => string;
 		/** A tile whose request failed before any answer came. */
 		tileUnreachable: string;
+		/** A list (a field's values, the history) that could not be read; with drillRetry beside it. */
+		readFailed: string;
+		/** A field with no values this viewer can see (or none matching the search). */
+		noValues: string;
+		/** Copy refused by the browser: the text is shown to copy by hand. */
+		copyByHand: string;
 		/** Said once a draft is discarded, as focus returns to Edit. */
 		changesDiscarded: string;
 		/** Draft refusals, in words that say what to do. */

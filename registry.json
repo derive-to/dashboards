@@ -1,0 +1,21 @@
+{
+	"$schema": "https://ui.shadcn.com/schema/registry.json",
+	"name": "derive-dashboards",
+	"homepage": "https://github.com/derive-to/dashboards",
+	"items": [
+		{
+			"name": "filter-bar",
+			"type": "registry:component",
+			"title": "Dashboard filter bar",
+			"description": "Linear-style filters for Derive Dashboards: one chip per filter, F to add, typed suggestions, date presets and ranges, number ranges, Undo. Reads field types, tones, buckets and units from your model.",
+			"dependencies": ["derive-dashboards", "cn", "lucide-react", "react-day-picker"],
+			"registryDependencies": ["button", "popover", "command", "calendar"],
+			"files": [
+				{
+					"path": "registry/filter-bar/filter-bar.tsx",
+					"type": "registry:component"
+				}
+			]
+		}
+	]
+}

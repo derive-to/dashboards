@@ -130,7 +130,8 @@
 		{
 			"files": ["**/test/**", "**/laws/**", "**/proofs/**", "**/conformance/**"],
 			"rules": {
-				"typescript/no-unsafe-type-assertion": "off"
+				"typescript/no-unsafe-type-assertion": "off",
+				"typescript/no-unsafe-assignment": "off"
 			}
 		},
 		{
@@ -145,7 +146,21 @@
 					}
 				]
 			}
+		},
+		{
+			"files": ["examples/acme/web/components/filter-bar.tsx"],
+			"rules": {
+				"max-lines": "off",
+				"max-lines-per-function": "off",
+				"complexity": "off"
+			}
 		}
 	],
-	"ignorePatterns": ["**/dist/**", "**/node_modules/**", ".claude/**"]
+	"ignorePatterns": [
+		"**/dist/**",
+		"**/node_modules/**",
+		".claude/**",
+		"registry/**",
+		"examples/acme/web/components/ui/**"
+	]
 }

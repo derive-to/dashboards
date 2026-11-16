@@ -45,7 +45,7 @@ export function filterSql(b: Build, scope: Scope, filter: BoundFilter): Fragment
 	if ("not" in filter) return sql`NOT ${filterSql(b, scope, filter.not)}`;
 	if ("some" in filter) return childSql(b, scope, filter.some, false);
 	if ("none" in filter) return childSql(b, scope, filter.none, true);
-	return leafSql(b, memberSql(b, scope, filter.member), filter.op, filter.values);
+	return leafSql(b, memberSql(b, scope, filter.member), filter);
 }
 
 /** A bound row policy speaks about physical columns. */
@@ -58,7 +58,7 @@ function policySql(b: Build, alias: string, filter: BoundPolicyFilter): Fragment
 		type: typeOfValues(filter.values),
 		collation: "binary" as const,
 	};
-	return leafSql(b, operand, filter.op, filter.values);
+	return leafSql(b, operand, filter);
 }
 
 /** Through a via: the parent row exists and carries the via's terms. */

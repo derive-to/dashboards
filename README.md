@@ -25,7 +25,8 @@ One package. The React UI needs `react`, and the line and bar charts need `recha
 them only if you use those parts. The `derive-dashboards` command (`npx derive-dashboards init`)
 comes with it.
 
-Then follow the [quick start](docs/quick-start.md).
+Then follow the [quick start](docs/quick-start.md). Using a coding agent? `npx skills add derive-to/dashboards --skill derive-dashboards`
+gives it the install steps, and [llms.txt](llms.txt) indexes every page (both also ship in the package).
 
 ## What is here today
 
@@ -35,16 +36,17 @@ Embedded dashboards on Postgres, end to end, run by the Acme Tasks sample (`exam
 | --- | --- |
 | `derive-dashboards/core` | No I/O and no framework. The model (`defineModel`, `validateModel`), typed member ids, filters and queries, the access kernel (`effectiveFilter`), composition, the oracle every engine must match, the Postgres engine (`/engine`), the document and its schema (`/schema`), and the store's tables as data. |
 | `derive-dashboards` | `deriveDashboards(options)`: a fetch handler for every endpoint, a Postgres source and store for any driver, the result cache, the query log, `createTables`, and the store contract suite (`/testing`). |
-| `derive-dashboards/react` | `Dashboard` with edit mode (Edit, + Add widget, drag and resize, a change count with undo and redo, review before publish, History with in-place preview, Share), `DashboardList` with + New dashboard, `useDraft` and `useReview` for your own edit and review UI, `FilterBar`, `Tile`, drill-in (`DrillPanel`, `DashboardTile`, `useDrill`, and `toSeries` and `rowAt` for any chart kit), the widget builder (`WidgetBuilder`, `useBuilder`) and `theme.css`. |
+| `derive-dashboards/react` | `Dashboard` with edit mode (Edit, + Add widget, drag and resize, a change count with undo and redo, review before publish, History with in-place preview, Share), `DashboardList` with + New dashboard, `useDraft` and `useReview` for your own edit and review UI, the filter bar (`FilterBar`, with chips, a Filter menu, a phone sheet and `filterRules` for your own), `Tile`, drill-in (`DrillPanel`, `DashboardTile`, `useDrill`, and `toSeries` and `rowAt` for any chart kit), the widget builder (`WidgetBuilder`, `useBuilder`) and `theme.css`. |
 | `derive-dashboards/recharts` | Line and bar tiles, drawn with Recharts, each mark a drill (install `recharts` to use them; any other chart library plugs into `renderers`). |
 | `derive-dashboards/mcp` | Two tools for the MCP server you already run (`addDashboardTools`): `dashboards_query` to ask and read, `dashboards_api` for everything else. See [MCP](docs/mcp.md). |
-| `derive-dashboards/cli` | `defineConfig` for `derive-dashboards.config.ts`; the `derive-dashboards` command runs `init`, `check`, `generate`, `create-tables`. |
+| `derive-dashboards/cli` | `defineConfig` for `derive-dashboards.config.ts`; the `derive-dashboards` command runs `init`, `doctor`, `check`, `generate`, `create-tables`. |
 
 Tenancy and row policy are opt-in. An app of one tenant leaves them out; once the model has
 tenant keys, every source must say how it is tied to them. A viewer who can read no row of a
 tile's source gets "no access", never zeros.
 
 Start with the [quick start](docs/quick-start.md), then [concepts](docs/concepts.md),
+[filters](docs/filters.md) (the built-in filter bar, how to theme it, and `npx derive-dashboards add filter-bar` to own its code),
 [endpoints](docs/endpoints.md), [the store](docs/store.md) and [the CLI](docs/cli.md). To run
 your own data layer (ClickHouse, an API, your own SQL), see
 [a custom data layer](docs/custom-data-layer.md). The

@@ -1,18 +1,21 @@
 import type { Grain, RelativeRange } from "@derive-to/dashboards-core";
 import { useState } from "react";
 import { useDashboards } from "../context";
+import { rangeLabel } from "../filters/days";
 import { fieldOptions } from "./options";
 import { Picker } from "./Picker";
-import { Chip, Entry, Section, type SectionProps } from "./Sections";
+import { RangeEditor } from "./RangeEditor";
+import { Entry, Section, type SectionProps } from "./Sections";
 import type { Builder } from "./useBuilder";
 
-const RANGES: readonly RelativeRange[] = [
-	{ last: 7, unit: "day", includeCurrent: true },
-	{ last: 30, unit: "day", includeCurrent: true },
-	{ last: 90, unit: "day", includeCurrent: true },
-	{ last: 1, unit: "year", includeCurrent: true },
+/** The quick ranges, each with the grain it reads best at. */
+const RANGES: readonly { range: RelativeRange; grain: Grain }[] = [
+	{ range: { last: 7, unit: "day", includeCurrent: true }, grain: "day" },
+	{ range: { last: 30, unit: "day", includeCurrent: true }, grain: "day" },
+	{ range: { last: 90, unit: "day", includeCurrent: true }, grain: "week" },
+	{ range: { last: 12, unit: "month", includeCurrent: true }, grain: "month" },
 ];
-const GRAINS: readonly Grain[] = ["day", "week", "month"];
+const GRAINS: readonly Grain[] = ["hour", "day", "week", "month", "quarter", "year"];
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 type Time = NonNullable<NonNullable<Builder["state"]["query"]>["time"]>;
 
@@ -25,82 +28,131 @@ function TimeField({ b, time }: { b: Builder; time: Time }) {
 		setPicking(false);
 	};
 	const others = fieldOptions(b.meta, source, true).filter((o) => o.id !== time.dimension);
+	if (others.length === 0) return null;
 	return (
 		<>
-			<button
-				type="button"
-				className="dd-entry-label"
-				disabled={others.length === 0}
-				onClick={() => {
-					setPicking(true);
-				}}
-			>
-				<b>{b.labelOf(time.dimension)}</b>
-			</button>
-			{picking ? (
-				<Picker
-					options={others}
-					placeholder={messages.searchFields}
-					autoFocus
-					onPick={(dimension) => {
-						b.setTime({ dimension });
-						close();
+			<span className="dd-form-label">{messages.timeField}</span>
+			<div className="dd-form-field">
+				<button
+					type="button"
+					className="dd-control"
+					aria-label={messages.timeField}
+					onClick={() => {
+						setPicking(true);
 					}}
-					onClose={close}
+				>
+					{b.labelOf(time.dimension)}
+				</button>
+				{picking ? (
+					<Picker
+						options={others}
+						placeholder={messages.searchFields}
+						autoFocus
+						onPick={(dimension) => {
+							b.setTime({ dimension });
+							close();
+						}}
+						onClose={close}
+					/>
+				) : null}
+			</div>
+		</>
+	);
+}
+
+/**
+ * The quick ranges and Custom, which edits a range of the widget's own below. When time is
+ * broken down, a quick range also sets the grain it reads best at; a grain picked after it stays.
+ */
+function QuickRanges(props: { b: Builder; time: Time }) {
+	const { messages } = useDashboards();
+	const { b, time } = props;
+	const [open, setOpen] = useState(false);
+	const preset = RANGES.findIndex((r) => same(time.range, r.range));
+	const custom = open || preset === -1;
+	return (
+		<>
+			<fieldset className="dd-seg dd-seg-fill" aria-label={messages.timeRange}>
+				{RANGES.map((r, i) => (
+					<button
+						key={messages.range(r.range)}
+						type="button"
+						title={messages.range(r.range)}
+						aria-label={messages.range(r.range)}
+						aria-pressed={!custom && preset === i}
+						onClick={() => {
+							setOpen(false);
+							const grain = time.grain === undefined ? {} : { grain: r.grain };
+							b.setTime({ range: r.range, ...grain });
+						}}
+					>
+						{messages.shortRange(r.range)}
+					</button>
+				))}
+				<button
+					type="button"
+					aria-pressed={custom}
+					onClick={() => {
+						setOpen(true);
+					}}
+				>
+					{messages.customRange}
+				</button>
+			</fieldset>
+			{custom ? (
+				<RangeEditor
+					range={time.range}
+					onChange={(next) => {
+						b.setTime({ range: next });
+					}}
 				/>
 			) : null}
 		</>
 	);
 }
 
-/** A row of chips where one is on. */
-function ChipRow<T>(props: {
-	items: readonly T[];
-	label: (t: T) => string;
-	on: (t: T) => boolean;
-	pick: (t: T) => void;
-}) {
+/** How time splits: not at all, or by a grain. */
+function GrainSelect({ b, time }: { b: Builder; time: Time }) {
+	const { messages, locale } = useDashboards();
+	// The grains are words for sentences ("per week"); a menu starts each with a capital.
+	const title = (w: string) => w.charAt(0).toLocaleUpperCase(locale) + w.slice(1);
 	return (
-		<div className="dd-chips">
-			{props.items.map((t) => (
-				<Chip
-					key={props.label(t)}
-					on={props.on(t)}
-					label={props.label(t)}
-					onClick={() => {
-						props.pick(t);
-					}}
-				/>
+		<select
+			className="dd-control"
+			aria-label={messages.breakdown}
+			value={time.grain ?? "total"}
+			onChange={(e) => {
+				const grain = (["total", ...GRAINS] as const).find((g) => g === e.target.value);
+				if (grain !== undefined) b.setTime({ grain });
+			}}
+		>
+			{(["total", ...GRAINS] as const).map((g) => (
+				<option key={g} value={g}>
+					{title(g === "total" ? messages.allTime : messages.grains[g])}
+				</option>
 			))}
-		</div>
+		</select>
 	);
 }
 
 /** Over time: the time field, no breakdown or a grain, the range, and any comparison. */
 export function TimeSection({ b }: SectionProps) {
-	const { messages } = useDashboards();
+	const { messages, locale } = useDashboards();
 	const time = b.state.query?.time;
 	if (time === undefined) return null;
-	const grains: readonly (Grain | "total")[] = ["total", ...GRAINS];
+	const summary = [
+		b.labelOf(time.dimension),
+		time.grain === undefined ? messages.allTime : messages.grains[time.grain],
+		rangeLabel(time.range, locale),
+	].join(" · ");
 	return (
-		<Section title={messages.overTime}>
-			<TimeField b={b} time={time} />
-			<ChipRow
-				items={grains}
-				label={(g) => (g === "total" ? messages.allTime : messages.grains[g])}
-				on={(g) => (time.grain ?? "total") === g}
-				pick={(grain) => {
-					b.setTime({ grain });
-				}}
-			/>
-			<ChipRow
-				items={RANGES}
-				label={(r) => messages.range(r)}
-				on={(r) => same(time.range, r)}
-				pick={(range) => {
-					b.setTime({ range });
-				}}
-			/>
+		<Section title={messages.overTime} summary={summary}>
+			<QuickRanges b={b} time={time} />
+			<div className="dd-form">
+				<span className="dd-form-label">{messages.breakdown}</span>
+				<GrainSelect b={b} time={time} />
+				<TimeField b={b} time={time} />
+			</div>
 			{b.state.removed === undefined ? null : (
 				<p className="dd-muted">{messages.removedCalcs(b.state.removed)}</p>
 			)}

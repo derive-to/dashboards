@@ -1,7 +1,7 @@
 import { type CodeDashboard, type StoredQuery, shareOf } from "derive-dashboards/core";
 
-const lastDays = (n: number) => ({ last: n, unit: "day" as const, includeCurrent: true });
-const tasks = (more: Omit<StoredQuery, "kind" | "source">): StoredQuery => ({
+export const lastDays = (n: number) => ({ last: n, unit: "day" as const, includeCurrent: true });
+export const tasks = (more: Omit<StoredQuery, "kind" | "source">): StoredQuery => ({
 	kind: "aggregate",
 	source: "task",
 	...more,
@@ -191,14 +191,21 @@ export const OVERVIEW: CodeDashboard = {
 				id: "range",
 				label: "Created",
 				kind: "date_range",
-				presets: [lastDays(7), lastDays(30), lastDays(90)],
+				presets: [
+					lastDays(7),
+					lastDays(30),
+					lastDays(90),
+					{ last: 1, unit: "month", includeCurrent: true },
+					{ last: 1, unit: "quarter", includeCurrent: true },
+					{ last: 1, unit: "year", includeCurrent: true },
+				],
 			},
 			{
 				id: "priority",
 				label: "Priority",
 				kind: "filter",
 				member: "task.priority",
-				ops: ["equals", "in"],
+				ops: ["equals", "in", "notEquals", "notIn"],
 				values: ["low", "medium", "high", "urgent"],
 				multi: true,
 			},
@@ -207,8 +214,25 @@ export const OVERVIEW: CodeDashboard = {
 				label: "Status",
 				kind: "filter",
 				member: "task.status",
-				ops: ["equals", "in"],
+				ops: ["equals", "in", "notEquals", "notIn"],
 				values: "lookup",
+				multi: true,
+			},
+			{
+				id: "assignee",
+				label: "Assignee",
+				kind: "filter",
+				member: "task.assignee.name",
+				ops: ["equals", "in", "notEquals", "notIn", "set", "notSet"],
+				values: "lookup",
+				multi: true,
+			},
+			{
+				id: "hours",
+				label: "Hours",
+				kind: "filter",
+				member: "task.hoursLogged",
+				ops: ["between", "gte", "lt"],
 				multi: true,
 			},
 		],

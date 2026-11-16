@@ -1,10 +1,10 @@
-import { existsSync } from "node:fs";
-import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { createTables, schemaDiff } from "derive-dashboards";
+import { addCommand } from "./add";
 import { checkModel } from "./check";
-import { type CliConfig, loadConfig } from "./config";
+import { type CliConfig, configFor } from "./config";
 import { checkHost } from "./conformance";
+import { doctor } from "./doctor";
 import { type InitFlags, init, writeNew } from "./init";
 import type { Io } from "./io";
 import {
@@ -25,6 +25,9 @@ const USAGE = `Usage: derive-dashboards <command> [options]
       Import a model from dbt's semantic layer (target/semantic_manifest.json, or the project
       folder) or Cube's YAML data model (a file or folder); exact storage from the config's
       connection when there is one, then checked against it.
+  doctor
+      Look over the setup and say what is missing, each with its fix: the config, model,
+      connection and store tables, DASHBOARDS_SECRET, the React peers and the shadcn base.
   check
       Prove the config's model against the database: tables, columns, keys, types.
   check --conformance <module>
@@ -36,6 +39,9 @@ const USAGE = `Usage: derive-dashboards <command> [options]
       Write the library's tables for your own tool (drizzle-kit, SQL files).
   generate --orm sql --diff --out <file>
       Write only what the config's database lacks: new tables, columns, keys, indexes.
+  add filter-bar [--cwd <folder>] [--overwrite] [--dry-run]
+      Copy the filter bar into a shadcn app as your own code (dashboards already draw the
+      built-in one). Prints the one line left to change. --overwrite replaces your copy.
 
   --config <file>   defaults to derive-dashboards.config.ts
   -h, --help        this text`;
@@ -47,6 +53,9 @@ type Flags = InitFlags & {
 	dialect?: string;
 	diff?: boolean;
 	conformance?: string;
+	"dry-run"?: boolean;
+	cwd?: string;
+	overwrite?: boolean;
 };
 
 /** The schema file for a host's own tool. */
@@ -67,6 +76,8 @@ function need<T>(value: T | undefined, what: string): T {
 
 const COMMANDS: Record<string, (config: CliConfig, flags: Flags, io: Io) => Promise<number>> = {
 	init,
+	add: (_config, flags, io) => Promise.resolve(addCommand(flags, io)),
+	doctor: (_config, flags, io) => doctor(io, flags),
 	check(config, flags, io) {
 		if (flags.conformance !== undefined) return checkHost(io, flags.conformance);
 		return checkModel(config, need(config.model, "model"), io);
@@ -97,19 +108,6 @@ const COMMANDS: Record<string, (config: CliConfig, flags: Flags, io: Io) => Prom
 	},
 };
 
-/**
- * The config a command reads: none for generating files or checking a custom source; for an
- * import, the config when there is one (its connection gives exact storage), else none.
- */
-function configFor(command: string | undefined, flags: Flags, cwd: string): Promise<CliConfig> {
-	if ((command === "generate" && flags.diff !== true) || flags.conformance !== undefined)
-		return Promise.resolve({});
-	const optional = command === "init" && flags.from !== undefined;
-	if (optional && !existsSync(resolve(cwd, flags.config ?? "derive-dashboards.config.ts")))
-		return Promise.resolve({});
-	return loadConfig(cwd, flags.config);
-}
-
 const OPTIONS = {
 	config: { type: "string" },
 	tenant: { type: "string", multiple: true },
@@ -120,6 +118,9 @@ const OPTIONS = {
 	dialect: { type: "string" },
 	diff: { type: "boolean" },
 	conformance: { type: "string" },
+	"dry-run": { type: "boolean" },
+	cwd: { type: "string" },
+	overwrite: { type: "boolean" },
 	help: { type: "boolean", short: "h" },
 } as const;
 

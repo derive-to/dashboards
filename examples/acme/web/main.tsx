@@ -1,3 +1,4 @@
+import "./ui.css";
 import "derive-dashboards/react/theme.css";
 import "./app.css";
 import { encodeView, type ViewState } from "derive-dashboards/core";
@@ -12,6 +13,7 @@ import { RECHARTS_RENDERERS } from "derive-dashboards/recharts";
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { acmeDashboards } from "../src/app.ts";
+import { AcmeFilterBar } from "./acme-filter-bar";
 
 type Person = { id: string; name: string; about: string; viewerId: string };
 
@@ -67,6 +69,15 @@ function Switcher({
 
 const HOME = "default:overview";
 
+/**
+ * The built-in filter bar by default; `?bar=shadcn` swaps in the copy `derive-dashboards add
+ * filter-bar` put in web/components, to compare the two.
+ */
+const COMPONENTS =
+	new URLSearchParams(globalThis.location.search).get("bar") === "shadcn"
+		? { FilterBar: AcmeFilterBar }
+		: {};
+
 /** The page's address: which dashboard is open (`d`), and its tab and filters (`dd.*`). */
 function readAddress(): { open: string; view: ViewState; dropped: string[] } {
 	const params = new URLSearchParams(globalThis.location.search);
@@ -78,7 +89,12 @@ function readAddress(): { open: string; view: ViewState; dropped: string[] } {
  * drill step is a new entry (`push`), so the browser's Back walks up the drill.
  */
 function writeAddress(open: string, view: ViewState, history: "push" | "replace" = "replace") {
-	const params = new URLSearchParams([["d", open], ...encodeView(view)]);
+	const bar = new URLSearchParams(globalThis.location.search).get("bar");
+	const params = new URLSearchParams([
+		["d", open],
+		...(bar === null ? [] : [["bar", bar]]),
+		...encodeView(view),
+	]);
 	if (history === "push") globalThis.history.pushState(null, "", `?${params.toString()}`);
 	else globalThis.history.replaceState(null, "", `?${params.toString()}`);
 }
@@ -167,6 +183,7 @@ function App() {
 					<DashboardsProvider
 						client={client}
 						renderers={RECHARTS_RENDERERS}
+						components={COMPONENTS}
 						locale="en-US"
 						viewerKey={person}
 						authorName={(author) => people.find((p) => p.viewerId === author.id)?.name}

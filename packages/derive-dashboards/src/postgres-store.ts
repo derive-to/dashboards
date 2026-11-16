@@ -78,5 +78,11 @@ function runner(options: PostgresStoreOptions, run: RunRows, depth: number): Sql
  * Its `dd_` tables come from `generate` in your own schema, or from `createTables`.
  */
 export function postgresStore(options: PostgresStoreOptions): DashAdapter {
+	// Plain JavaScript (or a cast) can leave either out: say which, before the first write fails oddly.
+	for (const name of ["run", "transaction"] as const)
+		if (typeof (options as Partial<PostgresStoreOptions>)[name] !== "function")
+			throw new TypeError(
+				`postgresStore needs ${name === "run" ? "a run (a statement to rows as objects)" : "a transaction (fn) => Promise, so every store write is one transaction"}. See docs/quick-start.md, step 4, or use nodePostgres(pool).`,
+			);
 	return sqlAdapter("postgres", runner(options, options.run, 0));
 }

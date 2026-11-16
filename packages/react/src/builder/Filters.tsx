@@ -1,171 +1,236 @@
-import type { Primitive, StoredFilter } from "@derive-to/dashboards-core";
 import { useState } from "react";
-import useSWR from "swr";
 import { useDashboards } from "../context";
-import { useDebounced } from "../debounce";
+import { FilterEditor } from "./FilterEditor";
+import { type Child, type Condition, type GroupMode, type Tree, treeOf } from "./filter-tree";
 import { fieldOptions } from "./options";
 import { Picker } from "./Picker";
-import { Chip, Entry, Section, type SectionProps } from "./Sections";
-import { filterLeaves } from "./state";
+import { Entry, Section, type SectionProps } from "./Sections";
 import type { Builder } from "./useBuilder";
 
-type EditorProps = { b: Builder; member: string; onDone: () => void };
+/** Where a new condition goes: the top, a group, or a new group of its own. */
+type Target = { group?: string } | undefined;
 
-/** A field's values as chips, the chosen ones pressed. */
-function ValueChips(props: {
-	values: readonly Primitive[];
-	chosen: readonly Primitive[];
-	onToggle: (value: Primitive) => void;
+/** A condition's test in the viewer's words. */
+function useTest() {
+	const { messages } = useDashboards();
+	return (c: Condition) =>
+		messages.filterTest(
+			c.op,
+			c.values.map((v) => (v === null ? messages.empty : String(v))),
+		);
+}
+
+/** Chips that say how a part matches: all, any (and, for a group, none) of its conditions. */
+function ModeChips(props: {
+	modes: readonly GroupMode[];
+	on: GroupMode;
+	pick: (m: GroupMode) => void;
 }) {
 	const { messages } = useDashboards();
 	return (
-		<div className="dd-chips">
-			{props.values.map((v) => (
-				<Chip
-					key={String(v)}
-					on={props.chosen.includes(v)}
-					label={v === null ? messages.empty : String(v)}
+		<span className="dd-seg">
+			{props.modes.map((m) => (
+				<button
+					key={m}
+					type="button"
+					aria-pressed={props.on === m}
 					onClick={() => {
-						props.onToggle(v);
+						props.pick(m);
 					}}
-				/>
-			))}
-		</div>
-	);
-}
-
-/** A field's values to pick from: the ones this viewer can see, narrowed as they type. */
-function ValuePicker(props: {
-	member: string;
-	chosen: readonly Primitive[];
-	onToggle: (value: Primitive) => void;
-}) {
-	const { client, messages } = useDashboards();
-	const [search, setSearch] = useState("");
-	const sent = useDebounced(search, 250);
-	const values = useSWR(["dd-member-values", props.member, sent], () =>
-		client.memberValues({
-			member: props.member,
-			limit: 50,
-			...(sent === "" ? {} : { search: sent }),
-		}),
-	);
-	return (
-		<>
-			<input
-				className="dd-search"
-				type="search"
-				placeholder={messages.searchValues}
-				value={search}
-				onChange={(event) => {
-					setSearch(event.target.value);
-				}}
-			/>
-			<ValueChips
-				values={values.data?.values ?? []}
-				chosen={props.chosen}
-				onToggle={props.onToggle}
-			/>
-		</>
-	);
-}
-
-/** A new filter: is or is not, and values from what this viewer can see of the field. */
-function FilterEditor({ b, member, onDone }: EditorProps) {
-	const { messages } = useDashboards();
-	const [chosen, setChosen] = useState<readonly Primitive[]>([]);
-	const [negate, setNegate] = useState(false);
-	const toggle = (v: Primitive) => {
-		setChosen((c) => (c.includes(v) ? c.filter((x) => x !== v) : [...c, v]));
-	};
-	const add = () => {
-		b.addFilter({ member, values: chosen, negate });
-		onDone();
-	};
-	return (
-		<div className="dd-inline">
-			<div className="dd-chips">
-				<b>{b.labelOf(member)}</b>
-				<Chip
-					on={!negate}
-					label={messages.is}
-					onClick={() => {
-						setNegate(false);
-					}}
-				/>
-				<Chip
-					on={negate}
-					label={messages.isNot}
-					onClick={() => {
-						setNegate(true);
-					}}
-				/>
-			</div>
-			<ValuePicker member={member} chosen={chosen} onToggle={toggle} />
-			<div className="dd-row">
-				<button type="button" className="dd-button" onClick={onDone}>
-					{messages.cancel}
+				>
+					{messages.modes[m]}
 				</button>
+			))}
+		</span>
+	);
+}
+
+function ConditionEntry({ b, c }: { b: Builder; c: Condition }) {
+	const test = useTest();
+	return (
+		<Entry
+			label={b.labelOf(c.member)}
+			detail={test(c)}
+			onRemove={() => {
+				b.removeFilter(c.id);
+			}}
+		/>
+	);
+}
+
+/** A group: how it matches, its conditions, and adding one more to it. */
+function Group(props: { b: Builder; child: Extract<Child, { kind: "group" }>; onAdd: () => void }) {
+	const { messages } = useDashboards();
+	const { b, child } = props;
+	return (
+		<div className="dd-filter-group" data-mode={child.mode}>
+			<div className="dd-range-row">
+				<ModeChips
+					modes={["all", "any", "none"]}
+					on={child.mode}
+					pick={(mode) => {
+						b.setFilterMode({ mode, group: child.id });
+					}}
+				/>
+				<span className="dd-grow">{messages.ofThese}</span>
 				<button
 					type="button"
-					className="dd-button dd-primary"
-					disabled={chosen.length === 0}
-					onClick={add}
+					className="dd-entry-remove"
+					aria-label={messages.removeGroup}
+					title={messages.removeGroup}
+					onClick={() => {
+						b.removeFilter(child.id);
+					}}
 				>
-					{messages.addFilter}
+					×
 				</button>
 			</div>
+			{child.conditions.map((c) => (
+				<ConditionEntry key={c.id} b={b} c={c} />
+			))}
+			<button type="button" className="dd-link" onClick={props.onAdd}>
+				{messages.addToGroup}
+			</button>
 		</div>
 	);
 }
 
-/** "is done, review" or "is not done", in the viewer's words. */
-function leafDetail(f: StoredFilter, words: { is: string; isNot: string; empty: string }): string {
-	if (!("values" in f)) return "";
-	const values = f.values.map((v) => (v === null ? words.empty : String(v))).join(", ");
-	return `${f.op === "notIn" ? words.isNot : words.is} ${values}`;
+function ChildView(props: { b: Builder; child: Child; onAddTo: (group: string) => void }) {
+	const { messages } = useDashboards();
+	const { b, child } = props;
+	if (child.kind === "condition") return <ConditionEntry b={b} c={child.node} />;
+	if (child.kind === "group")
+		return (
+			<Group
+				b={b}
+				child={child}
+				onAdd={() => {
+					props.onAddTo(child.id);
+				}}
+			/>
+		);
+	const node = child.node;
+	const own = "member" in node;
+	return (
+		<Entry
+			label={own ? b.labelOf(node.member) : messages.keptNested}
+			{...(own ? { detail: messages.keptAsWritten } : {})}
+			onRemove={() => {
+				b.removeFilter(node.id);
+			}}
+		/>
+	);
+}
+
+/** The fields a filter tests, in one line. */
+function summaryOf(
+	b: Builder,
+	children: readonly Child[],
+	test: (c: Condition) => string,
+	words: { none: string; nested: string },
+): string {
+	if (children.length === 0) return words.none;
+	return children
+		.map((c) => {
+			if (c.kind === "condition") return `${b.labelOf(c.node.member)} ${test(c.node)}`;
+			if (c.kind === "group") return `(${c.conditions.map((k) => b.labelOf(k.member)).join(", ")})`;
+			return "member" in c.node ? b.labelOf(c.node.member) : words.nested;
+		})
+		.join(", ");
+}
+
+/** Picking a field, then its condition, for wherever `target` says. */
+function Adding(props: { b: Builder; target: NonNullable<Target>; onDone: () => void }) {
+	const { messages } = useDashboards();
+	const [member, setMember] = useState<string>();
+	const source = props.b.state.query?.source ?? "";
+	if (member === undefined)
+		return (
+			<Picker
+				options={fieldOptions(props.b.meta, source)}
+				placeholder={messages.searchFields}
+				autoFocus
+				onPick={setMember}
+				onClose={props.onDone}
+			/>
+		);
+	return <FilterEditor b={props.b} member={member} {...props.target} onDone={props.onDone} />;
+}
+
+/** The filter in one line, for its folded section. */
+function useSummary(b: Builder): string {
+	const { messages } = useDashboards();
+	const test = useTest();
+	return summaryOf(b, treeOf(b.state.query?.filters).children, test, {
+		none: messages.noFilters,
+		nested: messages.keptNested,
+	});
+}
+
+/** How the top matches its parts: "Rows matching all of these". */
+function TopMode({ b, mode }: { b: Builder; mode: Tree["mode"] }) {
+	const { messages } = useDashboards();
+	return (
+		<div className="dd-range-row">
+			{messages.matching}
+			<ModeChips
+				modes={["all", "any"]}
+				on={mode}
+				pick={(m) => {
+					b.setFilterMode({ mode: m });
+				}}
+			/>
+			{messages.ofThese}
+		</div>
+	);
 }
 
 /** Filters: the widget's own, on top of whatever the dashboard applies. */
 export function FilterSection({ b }: SectionProps) {
+	const summary = useSummary(b);
 	const { messages } = useDashboards();
-	const [adding, setAdding] = useState(false);
-	const [member, setMember] = useState<string>();
+	const [target, setTarget] = useState<Target>();
 	const query = b.state.query;
 	if (query === undefined) return null;
-	const leaves = filterLeaves(query.filters);
+	const tree = treeOf(query.filters);
 	const done = () => {
-		setMember(undefined);
-		setAdding(false);
+		setTarget(undefined);
 	};
 	return (
 		<Section
 			title={messages.filters}
+			summary={summary}
 			onAdd={() => {
-				setAdding(true);
+				setTarget({});
 			}}
 		>
-			{leaves.length === 0 && !adding ? <p className="dd-muted">{messages.noFilters}</p> : null}
-			{leaves.map((f) => (
-				<Entry
-					key={f.id}
-					label={"member" in f ? b.labelOf(f.member) : f.id}
-					detail={leafDetail(f, messages)}
-					onRemove={() => {
-						b.removeFilter(f.id);
+			{tree.children.length === 0 && target === undefined ? (
+				<p className="dd-muted">{messages.noFilters}</p>
+			) : null}
+			{tree.children.length > 1 ? <TopMode b={b} mode={tree.mode} /> : null}
+			{tree.children.map((child) => (
+				<ChildView
+					key={child.kind === "group" ? child.id : child.node.id}
+					b={b}
+					child={child}
+					onAddTo={(group) => {
+						setTarget({ group });
 					}}
 				/>
 			))}
-			{adding && member === undefined ? (
-				<Picker
-					options={fieldOptions(b.meta, query.source)}
-					placeholder={messages.searchFields}
-					autoFocus
-					onPick={setMember}
-					onClose={done}
-				/>
-			) : null}
-			{member === undefined ? null : <FilterEditor b={b} member={member} onDone={done} />}
+			{target === undefined && tree.children.length === 0 ? null : target === undefined ? (
+				<button
+					type="button"
+					className="dd-link"
+					onClick={() => {
+						setTarget({ group: "new" });
+					}}
+				>
+					{messages.addGroup}
+				</button>
+			) : (
+				<Adding key={target.group ?? "top"} b={b} target={target} onDone={done} />
+			)}
 		</Section>
 	);
 }

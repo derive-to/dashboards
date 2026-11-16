@@ -19,6 +19,10 @@ export type MetaMember = {
 	/** On a measure: how it aggregates ("count", "sum", "ratio" and so on) and its unit. */
 	aggregate?: string;
 	unit?: string;
+	/** On a dimension: the tone of each value, from the model's hints. */
+	tones?: Readonly<Record<string, "positive" | "negative" | "warning" | "neutral">>;
+	/** On a number dimension: its bucket edges, ascending, from the model's hints. */
+	buckets?: readonly number[];
 };
 
 /** A join a query can group by: `<source>.<join>.<dimension>` names a dimension of `source`. */

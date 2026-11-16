@@ -1,4 +1,6 @@
+import { ENGLISH_BUILDER } from "./builder/words";
 import { ENGLISH_DRILL } from "./drill/words";
+import { relativeLabel } from "./filters/days";
 import type { Messages } from "./messages";
 import { ENGLISH_REVIEW } from "./review-words";
 
@@ -6,6 +8,7 @@ import { ENGLISH_REVIEW } from "./review-words";
 export const ENGLISH: Messages = {
 	...ENGLISH_REVIEW,
 	...ENGLISH_DRILL,
+	...ENGLISH_BUILDER,
 	other: "Other",
 	total: "Total",
 	empty: "None",
@@ -29,11 +32,7 @@ export const ENGLISH: Messages = {
 	rowsBehind: (title) => `Rows behind ${title}`,
 	notFilteredBy: (controls) => `Not filtered by ${controls.join(", ")}`,
 	firstRows: (count) => `Showing the first ${count} rows`,
-	range: ({ last, unit, includeCurrent }) => {
-		if (last === 1 && includeCurrent) return `This ${unit}`;
-		const plural = last === 1 ? unit : `${unit}s`;
-		return `Last ${last} ${includeCurrent ? "" : "complete "}${plural}`;
-	},
+	range: relativeLabel,
 	untitledWidget: "Untitled widget",
 	save: "Save",
 	cancel: "Cancel",
@@ -94,6 +93,25 @@ export const ENGLISH: Messages = {
 	refOf: { total: "all rows", bucket: "its period", previous: "previous period" },
 	removedCalcs: (names) =>
 		`Removed ${names.join(", ")}: a change compares the whole range with the one before, so it needs no breakdown and a comparison.`,
+	noMainQuery: (title) =>
+		`${title} has no main query, so the builder cannot edit it. Change it where it was made (in code, or by its plugin).`,
+	notDrawn: (labels) =>
+		`Not drawn here: ${labels.join(", ")}. Show it as a table to see ${labels.length === 1 ? "it" : "them"}.`,
+	chartTable: ({ title, kind, points }) =>
+		`${title}, a ${kind} chart of ${String(points)} ${points === 1 ? "point" : "points"}`,
+	chartPoints: "Points to open (arrow keys move between them)",
+	keptAside: ({ display, queries, fields }) => {
+		const parts = [
+			...(display ? ["its display settings"] : []),
+			...(fields.length === 0 ? [] : [`its own ${fields.join(", ")}`]),
+			...(queries.length === 0
+				? []
+				: [
+						`its ${queries.map((q) => `"${q}"`).join(", ")} ${queries.length === 1 ? "query" : "queries"}`,
+					]),
+		];
+		return `Kept as they are: ${parts.join(" and ")}. This builder edits the title, the chart and the main query.`;
+	},
 	followsFilters: (labels) =>
 		labels.length === 0
 			? "On the dashboard: no dashboard filter applies to it."
@@ -126,6 +144,9 @@ export const ENGLISH: Messages = {
 	unreachable: "Can't reach the server. Your draft is safe as last saved; try again.",
 	removedTile: (title) => `Removed “${title}”. Undo brings it back.`,
 	tileUnreachable: "Couldn't load this tile. Check the connection and reload.",
+	readFailed: "Could not load this list.",
+	noValues: "No values to pick.",
+	copyByHand: "The browser would not copy it. Select the text below and copy it.",
 	changesDiscarded: "Changes discarded",
 	draftChanged: "Your draft changed in another tab. It has been reloaded; make that change again.",
 	draftClosed: "This draft was closed. Start editing again.",

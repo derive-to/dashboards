@@ -42,8 +42,10 @@ export function useBuilder(initial?: Widget) {
 		moveGroup: on(ops.moveGroup),
 		setTime: on(ops.setTime),
 		addFilter: on(ops.addFilter),
+		setFilterMode: on(ops.setFilterMode),
 		removeFilter: on(ops.removeFilter),
 		addCalc: on(calc.addCalc),
+		addFormula: on(calc.addFormula),
 		updateCalc: on(calc.updateCalc),
 		removeCalc: on(calc.removeCalc),
 		setTitle: on(base.setTitle),
@@ -67,3 +69,6 @@ export function useBuilder(initial?: Widget) {
 }
 
 export type Builder = ReturnType<typeof useBuilder>;
+
+/** Escape for a builder: its own, never another on the page. */
+export { useEscapeToLeave } from "./escape";

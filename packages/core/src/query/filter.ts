@@ -48,6 +48,12 @@ export type ValueLeaf<Member extends string = string> = {
 	member: Member;
 	op: Op;
 	values: readonly Primitive[];
+	/**
+	 * Set only by the engine, on a limited dimension's kept values: a test that keeps most rows,
+	 * which no index would answer, so its SQL leaves out the tests that are there for an index.
+	 * The wire schema refuses it, and it changes no answer.
+	 */
+	broad?: true;
 };
 export type ViewerLeaf<Member extends string = string> = {
 	member: Member;

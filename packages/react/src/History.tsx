@@ -7,6 +7,7 @@ import { useDashboards } from "./context";
 import { LIST_KEY } from "./DashboardList";
 import { formatInstant } from "./format";
 import { Panel } from "./Panel";
+import { ReadFailed } from "./ReadFailed";
 
 /** One version in the timeline: when, by whom (for editors, when the host names people), what it restored. */
 function Entry(props: {
@@ -88,6 +89,7 @@ export function HistoryPanel(props: {
 	return (
 		<Panel title={messages.history} onClose={props.onClose}>
 			{loaded && entries.length === 0 ? <p className="dd-tile-note">{messages.noHistory}</p> : null}
+			<ReadFailed error={history.error} retry={() => void history.mutate()} />
 			<ol className="dd-timeline">
 				{entries.map((entry) => (
 					<Entry

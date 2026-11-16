@@ -25,7 +25,7 @@ describe("the builder's state", () => {
 			kind: "aggregate",
 			source: "task",
 			measures: [{ id: "count", measure: "task.count" }],
-			time: { dimension: "task.createdAt", range: { last: 30, unit: "day", includeCurrent: true } },
+			time: { dimension: "task.createdAt", range: { last: 7, unit: "day", includeCurrent: true } },
 		});
 		expect([state.title, state.kind]).toEqual(["Tasks", "number"]);
 	});
@@ -101,11 +101,11 @@ describe("the builder's state", () => {
 		state = b.addGroup(META, state, "task.status");
 		state = b.addGroup(META, state, "task.assignee.name");
 		state = b.moveGroup(META, state, "name", 0);
-		state = b.addFilter(META, state, { member: "task.status", values: ["done"], negate: true });
+		state = b.addFilter(META, state, { member: "task.status", op: "notIn", values: ["done"] });
 		state = b.addCalc(META, state, "share");
 		state = b.addCalc(META, state, "change");
 		const widget = b.widgetOf(state);
-		const query = widget?.queries["main"];
+		const query = widget?.queries.main;
 		expect(query?.dimensions?.map((d) => d.member)).toEqual(["task.assignee.name", "task.status"]);
 		expect(parseWireQuery(toWire(must(query)).wire)).toMatchObject({ ok: true });
 	});

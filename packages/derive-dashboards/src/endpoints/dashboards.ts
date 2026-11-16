@@ -1,4 +1,10 @@
-import { createDashEndpoint, documentLock, type ValuesResponse } from "@derive-to/dashboards-core";
+import {
+	createDashEndpoint,
+	documentLock,
+	parseMemberId,
+	resolveDimension,
+	type ValuesResponse,
+} from "@derive-to/dashboards-core";
 import { bodies, parseWith } from "../body";
 import type { Runtime } from "../execute";
 import { HttpError } from "../http";
@@ -55,7 +61,25 @@ function controlValues(
 		coverage: { applied: [], dropped: [] },
 		dashboardId: ctx.dashboardId,
 	};
-	return memberValues(x, { ...a, member: control.member });
+	return memberValues(x, { ...a, member: control.member }).then((page) =>
+		inDeclaredOrder(rt, control.member, page),
+	);
+}
+
+/** A page of values in the order the model declares them, when it declares a list. */
+function inDeclaredOrder(rt: Runtime, member: string, page: ValuesResponse): ValuesResponse {
+	const source = parseMemberId(member)?.source;
+	const def = source === undefined ? undefined : resolveDimension(rt.options.model, source, member);
+	const declared =
+		def?.dimension.kind === "string" && Array.isArray(def.dimension.values)
+			? def.dimension.values
+			: undefined;
+	if (declared === undefined) return page;
+	const rank = (v: unknown) => {
+		const i = declared.findIndex((d) => d === v);
+		return i === -1 ? declared.length : i;
+	};
+	return { ...page, values: page.values.toSorted((x, y) => rank(x) - rank(y)) };
 }
 
 /** Running a dashboard's tiles, records and control values by reference. */

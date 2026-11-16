@@ -9,6 +9,7 @@ import {
 } from "react";
 import { SWRConfig } from "swr";
 import type { DashboardsClient } from "./client";
+import { FilterBar, type FilterBarProps } from "./FilterBar";
 import { ENGLISH, type Messages } from "./messages";
 import { BUILTIN_RENDERERS, type TileRenderer } from "./renderers/index";
 
@@ -25,6 +26,7 @@ export type LinkComponent = ComponentType<LinkProps>;
 
 type Value = {
 	client: DashboardsClient;
+	components: Components;
 	link?: LinkComponent;
 	renderers: Record<string, TileRenderer>;
 	locale?: string;
@@ -64,14 +66,24 @@ export type DashboardsProviderProps = {
 	authorName?: (author: Author) => string | undefined;
 	/** The link component every link the library draws uses, so they go through your router. */
 	link?: LinkComponent;
+	/**
+	 * Parts of the dashboard you draw yourself, each given the same props as the built-in one:
+	 * `{ FilterBar }` swaps the filter bar, for example the shadcn one
+	 * (`npx shadcn@latest add ./node_modules/derive-dashboards/dist/registry/filter-bar.json`).
+	 */
+	components?: Partial<Components>;
 	children: ReactNode;
 };
+
+/** The parts a host may draw itself. Each defaults to the library's own. */
+export type Components = { FilterBar: ComponentType<FilterBarProps> };
 
 /** A cache of the provider's own, so answers never mix with the host's or another viewer's. */
 const ownCache = { provider: () => new Map() };
 
 export function DashboardsProvider(props: DashboardsProviderProps) {
-	const { client, renderers, locale, messages, viewerKey, authorName, link, children } = props;
+	const { client, renderers, locale, messages, viewerKey, authorName, link, components, children } =
+		props;
 	const cacheScope = `${viewerKey ?? ""}:${String(clientId(client))}`;
 	const value = useMemo(
 		() => ({
@@ -82,8 +94,9 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 			messages: { ...ENGLISH, ...messages },
 			...(authorName === undefined ? {} : { authorName }),
 			...(link === undefined ? {} : { link }),
+			components: { FilterBar, ...components },
 		}),
-		[client, cacheScope, renderers, locale, messages, authorName, link],
+		[client, cacheScope, renderers, locale, messages, authorName, link, components],
 	);
 	return (
 		<SWRConfig key={cacheScope} value={ownCache}>

@@ -77,6 +77,52 @@ const numberOf = (cell: ResultCell | undefined): number | undefined => {
 	return undefined;
 };
 
+const PLAIN_DECIMAL = /^-?\d+(\.\d+)?$/u;
+
+/** A cell's exact digits ("12.50"), when it has them: exact cells, and whole JS numbers. */
+const digitsOf = (cell: ResultCell | undefined): string | undefined => {
+	if (typeof cell === "number") return Number.isSafeInteger(cell) ? String(cell) : undefined;
+	if (cell !== null && typeof cell === "object" && "v" in cell && typeof cell.v === "string")
+		return PLAIN_DECIMAL.test(cell.v) ? cell.v : undefined;
+	return undefined;
+};
+
+/** A decimal as an integer of `scale` fraction digits: "12.5" at scale 2 is 1250n. */
+const scaled = (digits: string, scale: number) => {
+	const negative = digits.startsWith("-");
+	const [whole = "0", fraction = ""] = digits.replace("-", "").split(".");
+	return BigInt(`${negative ? "-" : ""}${whole}${fraction.padEnd(scale, "0")}`);
+};
+
+type Difference = { sign: number; size: ResultCell };
+
+/** now − was in floats, for values that are not exact digits. */
+function floatDifference(now: ResultCell | undefined, was: ResultCell): Difference | undefined {
+	const [x, y] = [numberOf(now), numberOf(was)];
+	if (x === undefined || y === undefined) return undefined;
+	return { sign: Math.sign(x - y), size: Math.abs(x - y) };
+}
+
+/** a − b of two decimal strings, exactly, as a cell of `type`. */
+function exactDifference(a: string, b: string, type: "int" | "decimal"): Difference {
+	const scale = Math.max(a.split(".")[1]?.length ?? 0, b.split(".")[1]?.length ?? 0);
+	const d = scaled(a, scale) - scaled(b, scale);
+	const abs = (d < 0n ? -d : d).toString().padStart(scale + 1, "0");
+	const v = scale === 0 ? abs : `${abs.slice(0, -scale)}.${abs.slice(-scale)}`;
+	return { sign: d === 0n ? 0 : d > 0n ? 1 : -1, size: { t: type, v } };
+}
+
+/**
+ * now − was, exactly when both are exact (a 2^53 amount that moved by 1 moved by 1), else in
+ * floats; its sign and its size as a cell to format. Undefined when either is not a number.
+ */
+function difference(now: ResultCell | undefined, was: ResultCell): Difference | undefined {
+	const [a, b] = [digitsOf(now), digitsOf(was)];
+	if (a === undefined || b === undefined) return floatDifference(now, was);
+	const type = typeof now === "object" && now !== null && "t" in now ? now.t : "decimal";
+	return exactDifference(a, b, type);
+}
+
 /** What the period before says: "+17 from 0", "No change from 12", or the bare value when it is not a number. */
 function beforeText(
 	props: TileRendererProps,
@@ -85,11 +131,10 @@ function beforeText(
 	was: ResultCell,
 ): string {
 	const wasText = formatCell(was, column, props);
-	const [a, b] = [numberOf(now), numberOf(was)];
-	if (a === undefined || b === undefined) return props.messages.drillBefore(wasText);
-	const delta = a - b;
-	if (delta === 0) return props.messages.beforeSame(wasText);
-	const change = `${delta > 0 ? "+" : "−"}${formatCell(Math.abs(delta), column, props)}`;
+	const delta = difference(now, was);
+	if (delta === undefined) return props.messages.drillBefore(wasText);
+	if (delta.sign === 0) return props.messages.beforeSame(wasText);
+	const change = `${delta.sign > 0 ? "+" : "−"}${formatCell(delta.size, column, props)}`;
 	return props.messages.beforeChange(change, wasText);
 }
 

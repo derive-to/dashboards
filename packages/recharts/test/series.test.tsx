@@ -4,6 +4,10 @@ import { toSeries } from "../src/index";
 
 type Rows = Pick<TileAnswer, "columns" | "rows">;
 
+/** Points without their place (`#`), to compare what is drawn. */
+const plain = (points: readonly Record<string, unknown>[]) =>
+	points.map(({ "#": _place, ...rest }) => rest);
+
 describe("toSeries", () => {
 	it("makes one series per value column over the bucket axis, with readable labels", () => {
 		const answer: Rows = {
@@ -36,7 +40,7 @@ describe("toSeries", () => {
 		};
 		const { points, series } = toSeries(answer, { locale: "en-US" });
 		expect(series.map((x) => x.key)).toEqual(["c1"]);
-		expect(points).toEqual([{ x: "done", c1: 55.62 }]);
+		expect(plain(points)).toEqual([{ x: "done", c1: 55.62 }]);
 	});
 
 	it("splits the first value by a second key column, one series per value", () => {
@@ -54,7 +58,7 @@ describe("toSeries", () => {
 		};
 		const { points, series } = toSeries(answer, { locale: "en-US" });
 		expect(series.map((s) => s.label)).toEqual(["open", "done"]);
-		expect(points).toEqual([
+		expect(plain(points)).toEqual([
 			{ x: "Nov 1", 's"open"': 2, 's"done"': 5 },
 			{ x: "Nov 2", 's"open"': 1 },
 		]);
@@ -78,11 +82,63 @@ describe("toSeries", () => {
 		};
 		const { points, series } = toSeries(answer, { locale: "en-US" });
 		expect(series.map((s) => s.label)).toEqual(["high", "Other"]);
-		expect(points).toEqual([
+		expect(plain(points)).toEqual([
 			{ x: "Ada", 's"high"': 3, other: 2 },
 			{ x: "Hal", 's"high"': 1 },
 			{ x: "No assignee", 's"high"': 4 },
 			{ x: "Other", other: 5 },
+		]);
+	});
+
+	it("plots a split's calc, not the measure it reads", () => {
+		const answer: Rows = {
+			columns: [
+				{ id: "d1", label: "Region", type: "string" },
+				{ id: "d2", label: "Status", type: "string" },
+				{ id: "m1", label: "Tasks", type: "int" },
+				{ id: "c1", label: "Share", type: "decimal", format: "percent" },
+			],
+			rows: [["West", "done", { t: "int", v: "10" }, { t: "decimal", v: "25" }]],
+		};
+		const drawn = toSeries(answer, { locale: "en-US" });
+		expect(drawn.series.map((s) => s.column.id)).toEqual(["c1"]);
+		expect(plain(drawn.points)).toEqual([{ x: "West", 's"done"': 25 }]);
+	});
+
+	it("keeps points apart that read alike, and maps each back to its own row", () => {
+		const answer: Rows = {
+			columns: [
+				{ id: "t", label: "Day", type: "time", grain: "day" },
+				{ id: "d1", label: "Status", type: "string" },
+				{ id: "m1", label: "Tasks", type: "int" },
+			],
+			rows: [
+				["2025-11-01", "done", 2],
+				["2026-11-01", "done", 5],
+			],
+		};
+		const drawn = toSeries(answer, { locale: "en-US" });
+		expect(drawn.points.map((p) => p['s"done"'])).toEqual([2, 5]);
+		expect([0, 1].map((i) => drawn.rowAt(i, 's"done"'))).toEqual([0, 1]);
+	});
+
+	it("splits by every further key, so a third grouping is a series, not overwritten", () => {
+		const answer: Rows = {
+			columns: [
+				{ id: "d1", label: "Month", type: "string" },
+				{ id: "d2", label: "Team", type: "string" },
+				{ id: "d3", label: "Priority", type: "string" },
+				{ id: "m1", label: "Tasks", type: "int" },
+			],
+			rows: [
+				["Oct", "design", "high", 3],
+				["Oct", "design", "low", 4],
+			],
+		};
+		const drawn = toSeries(answer, { locale: "en-US" });
+		expect(drawn.series.map((s) => s.label)).toEqual(["design · high", "design · low"]);
+		expect(plain(drawn.points)).toEqual([
+			{ x: "Oct", 's["design","high"]': 3, 's["design","low"]': 4 },
 		]);
 	});
 });

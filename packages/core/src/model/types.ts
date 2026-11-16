@@ -162,6 +162,7 @@ type OverColumn = {
 	where?: WireFilter;
 	/** `duration`: the values are seconds, shown as "3.7 days", "2 h". */
 	format?: "duration";
+	/** Reserved for snapshot measures (the last value per partition). Refused by the model check until computed. */
 	partitionBy?: DimensionName;
 };
 

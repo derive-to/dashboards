@@ -2,7 +2,7 @@ import type { PGlite } from "@electric-sql/pglite";
 import { faker } from "@faker-js/faker";
 
 /** The host's own schema: plain tables, nothing dashboards-specific. */
-const SCHEMA = `
+export const SCHEMA = `
 CREATE TABLE person (id text PRIMARY KEY, org_id text NOT NULL, name text NOT NULL, team text NOT NULL);
 CREATE TABLE project (id text PRIMARY KEY, org_id text NOT NULL, name text NOT NULL, team text NOT NULL);
 CREATE TABLE task (

@@ -9,13 +9,13 @@ import {
 	ResponsiveContainer,
 	Tooltip,
 	XAxis,
-	YAxis,
 } from "recharts";
-import { yAxis } from "./axis";
-import { type Focused, Marks, openPoint } from "./marks";
+import { yAxes } from "./axes";
+import { type Focused, openPoint } from "./marks";
 import {
 	CHART,
 	color,
+	dashOf,
 	legendText,
 	runningLabel,
 	TOOLTIP,
@@ -23,6 +23,7 @@ import {
 	tooltipLabel,
 } from "./parts";
 import { toSeries } from "./series";
+import { Beside } from "./table";
 
 /** A line's dots: only the one the keyboard is on, ringed. */
 const lineDot = (focused: Focused, key: string) =>
@@ -54,6 +55,7 @@ function runningArea(props: TileRendererProps, points: readonly { x: string }[])
 	const before = points.at(-2)?.x;
 	return running === undefined || before === undefined ? null : (
 		<ReferenceArea
+			yAxisId="left"
 			x1={before}
 			x2={running}
 			fill="var(--dd-line)"
@@ -78,44 +80,43 @@ export function LineTile(props: TileRendererProps) {
 	const running = runningLabel(props, points);
 	return (
 		<div className="dd-chart" data-drillable={drill !== undefined}>
-			<ResponsiveContainer>
-				<LineChart {...CHART} data={points} {...(drill === undefined ? {} : { onClick })}>
-					<CartesianGrid stroke="var(--dd-line)" vertical={false} />
-					<XAxis
-						dataKey="x"
-						tickLine={false}
-						axisLine={false}
-						stroke="var(--dd-muted)"
-						minTickGap={16}
-					/>
-					<YAxis
-						tickLine={false}
-						axisLine={false}
-						stroke="var(--dd-muted)"
-						width={56}
-						{...yAxis(series, points, locale)}
-					/>
-					<Tooltip
-						{...TOOLTIP}
-						formatter={tooltipFormat(series, props)}
-						labelFormatter={tooltipLabel(props, running)}
-					/>
-					{runningArea(props, points)}
-					{series.length > 1 ? <Legend itemSorter={null} formatter={legendText} /> : null}
-					{series.map((s, i) => (
-						<Line
-							key={s.key}
-							dataKey={s.key}
-							name={s.label}
-							stroke={color(props, s, i)}
-							strokeWidth={2}
-							dot={lineDot(focused, s.key)}
-							isAnimationActive={false}
+			<div className="dd-chart-picture" aria-hidden="true">
+				<ResponsiveContainer>
+					<LineChart {...CHART} data={points} {...(drill === undefined ? {} : { onClick })}>
+						<CartesianGrid stroke="var(--dd-line)" vertical={false} />
+						<XAxis
+							dataKey="x"
+							tickLine={false}
+							axisLine={false}
+							stroke="var(--dd-muted)"
+							minTickGap={16}
 						/>
-					))}
-				</LineChart>
-			</ResponsiveContainer>
-			<Marks drill={drill} drawn={drawn} rows={answer.rows.length} onFocusMark={setFocused} />
+						{yAxes(drawn, locale)}
+						<Tooltip
+							{...TOOLTIP}
+							formatter={tooltipFormat(props, drawn)}
+							labelFormatter={tooltipLabel(props, running)}
+						/>
+						{runningArea(props, points)}
+						{series.length > 1 ? <Legend itemSorter={null} formatter={legendText} /> : null}
+						{series.map((s, i) => (
+							<Line
+								key={s.key}
+								dataKey={s.key}
+								name={s.label}
+								yAxisId={s.axis}
+								stroke={color(props, s, i)}
+								strokeWidth={2}
+								{...dashOf(i)}
+								legendType="plainline"
+								dot={lineDot(focused, s.key)}
+								isAnimationActive={false}
+							/>
+						))}
+					</LineChart>
+				</ResponsiveContainer>
+			</div>
+			<Beside drawn={drawn} props={props} kind="line" onFocusMark={setFocused} />
 		</div>
 	);
 }

@@ -1,6 +1,6 @@
 import type { TilesRequest } from "@derive-to/dashboards-core";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Dashboard, DashboardsProvider, formatCell } from "../src/index";
 import { fakeClient } from "./fake";
 
@@ -18,8 +18,11 @@ describe("<Dashboard>", () => {
 		expect(await screen.findByText("1,234")).toBeTruthy();
 		expect(screen.getByText("Total")).toBeTruthy();
 		expect(screen.getByRole("alert").textContent).toBe("Only admins can see revenue.");
-		fireEvent.click(screen.getByRole("button", { name: "done" }));
-		fireEvent.click(screen.getByRole("button", { name: "Last 7 days" }));
+		fireEvent.click(screen.getByRole("button", { name: "Filter by Status" }));
+		fireEvent.click(await screen.findByRole("option", { name: "Done" }));
+		fireEvent.keyDown(document, { key: "Escape" });
+		fireEvent.click(screen.getByRole("button", { name: "Change Created: Each widget's own" }));
+		fireEvent.click(await screen.findByRole("button", { name: "Last 7 days" }));
 		await screen.findByRole("button", { name: "Reset" });
 		await expect
 			.poll(() => calls.at(-1)?.picks)
@@ -87,10 +90,28 @@ describe("messages", () => {
 		);
 		expect(await screen.findByText("Gesamt")).toBeTruthy();
 		expect(screen.getAllByText("Zeilen").length).toBeGreaterThan(0);
-		fireEvent.click(screen.getByRole("button", { name: "Letzte 7 Tage" }));
+		fireEvent.click(screen.getByRole("button", { name: "Change Created: Each widget's own" }));
+		fireEvent.click(await screen.findByRole("button", { name: "Letzte 7 Tage" }));
 		expect(await screen.findByRole("button", { name: "Zurücksetzen" })).toBeTruthy();
 	});
 });
+
+/** A client whose control values fail until `reconnect`, then answer as usual. */
+function offlineValues() {
+	let offline = true;
+	const base = fakeClient([]);
+	const client = {
+		...base,
+		controlValues: (body: Parameters<typeof base.controlValues>[0]) =>
+			offline ? Promise.reject(new Error("offline")) : base.controlValues(body),
+	};
+	return {
+		client,
+		reconnect: () => {
+			offline = false;
+		},
+	};
+}
 
 describe("filters and rows", () => {
 	it("lists a lookup control's values from the server", async () => {
@@ -99,8 +120,52 @@ describe("filters and rows", () => {
 				<Dashboard id="default:acme" />
 			</DashboardsProvider>,
 		);
-		expect(await screen.findByRole("button", { name: "high" })).toBeTruthy();
-		expect(screen.getByRole("group", { name: "Priority" })).toBeTruthy();
+		fireEvent.click(await screen.findByRole("button", { name: "Filter by Priority" }));
+		expect(await screen.findByRole("option", { name: "High" })).toBeTruthy();
+		expect(screen.getByRole("listbox", { name: "Search priority…" })).toBeTruthy();
+	});
+
+	it("says when a lookup's values could not be read, with Retry", async () => {
+		const client = { ...fakeClient([]), controlValues: () => Promise.reject(new Error("offline")) };
+		render(
+			<DashboardsProvider client={client} locale="en-US">
+				<Dashboard id="default:acme" />
+			</DashboardsProvider>,
+		);
+		fireEvent.click(await screen.findByRole("button", { name: "Filter by Priority" }));
+		expect(
+			await screen.findByText("Could not load the values.", {}, { timeout: 3000 }),
+		).toBeTruthy();
+		expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+	});
+
+	it("says a lookup failed beside the values it still shows, and in the Filter menu", async () => {
+		// Offline until Retry is pressed, then the values come back and the notice goes.
+		const { client, reconnect } = offlineValues();
+		render(
+			<DashboardsProvider client={client} locale="en-US">
+				<Dashboard
+					id="default:acme"
+					view={{ picks: { priority: { op: "equals", values: ["high"] } } }}
+				/>
+			</DashboardsProvider>,
+		);
+		fireEvent.click(await screen.findByRole("button", { name: "Change Priority: is High" }));
+		expect(await screen.findByRole("option", { name: /High/u })).toBeTruthy();
+		expect(
+			await screen.findByText("Could not load the values.", {}, { timeout: 3000 }),
+		).toBeTruthy();
+		fireEvent.keyDown(document.body, { key: "Escape" });
+		fireEvent.click(screen.getByRole("button", { name: "Filter" }));
+		const menu = await screen.findByRole("dialog", { name: "Filter" });
+		expect(
+			await within(menu).findByText("Could not load the values.", {}, { timeout: 3000 }),
+		).toBeTruthy();
+		reconnect();
+		fireEvent.click(within(menu).getByRole("button", { name: "Retry" }));
+		await vi.waitFor(() => {
+			expect(within(menu).queryByText("Could not load the values.")).toBeNull();
+		});
 	});
 
 	it("opens the rows behind a tile in the side panel, not a dialog, a page at a time", async () => {

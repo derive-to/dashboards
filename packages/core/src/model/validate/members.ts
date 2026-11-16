@@ -144,10 +144,18 @@ function numericIssues(numeric: Numeric, path: Path): Issue[] {
 
 type Aggregate = Exclude<MeasureDef, { kind: "ratio" | "count" }>;
 
-function partitionIssues(source: SourceDef, measure: Aggregate, path: Path): Issue[] {
-	const partition = measure.partitionBy;
-	const unknown = partition !== undefined && source.dimensions[partition] === undefined;
-	return when(unknown, "PARTITION_UNKNOWN", path, `There is no dimension named "${partition}".`);
+/**
+ * A snapshot measure (`partitionBy`) is refused until the engines compute its meaning, the last
+ * value per partition in a bucket: accepting it now would answer an ordinary aggregate where the
+ * model's author asked for a snapshot.
+ */
+function partitionIssues(_source: SourceDef, measure: Aggregate, path: Path): Issue[] {
+	return when(
+		measure.partitionBy !== undefined,
+		"PARTITION_UNSUPPORTED",
+		path,
+		"Snapshot measures (partitionBy) are not computed yet: remove it, or model the snapshot as a source of last rows.",
+	);
 }
 
 function percentileIssues(measure: Aggregate, path: Path): Issue[] {
