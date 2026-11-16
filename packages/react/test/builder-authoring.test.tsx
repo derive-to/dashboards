@@ -136,9 +136,7 @@ describe("the builder's filters", () => {
 					{ any: [{ member: "task.estimate", op: "notSet", values: [] }] },
 				],
 			});
-		const none = screen.getAllByRole("button", { name: "none" })[0];
-		if (none === undefined) throw new Error("No none.");
-		fireEvent.click(none);
+		fireEvent.click(screen.getByRole("button", { name: "none" }));
 		await expect
 			.poll(() => JSON.stringify(runs.at(-1)?.filters))
 			.toContain('"not":{"any":[{"member":"task.estimate","op":"notSet"');

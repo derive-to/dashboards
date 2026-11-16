@@ -68,7 +68,7 @@ export function serve(pool: Pool, now: Date) {
 		},
 		connections: { main: connection },
 		dashboards: [OVERVIEW, TRIAGE],
-		secret: "capacity-bench-secret-0123456789abcdef",
+		secret: "capacity-bench-sample-secret-not-for-production",
 		time: { timezone: "America/New_York" },
 		now: () => now,
 	});
