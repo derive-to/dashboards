@@ -36,7 +36,7 @@
 		}
 	},
 	"engines": {
-		"node": ">=22.18"
+		"node": ">=24"
 	},
 	"dependencies": {
 		"@derive-to/dashboards-core": "workspace:*",
