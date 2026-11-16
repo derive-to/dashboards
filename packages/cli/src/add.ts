@@ -54,7 +54,7 @@ const BASES = new Set(["radix", "base"]);
  * Which primitive library a shadcn app is on, from components.json: its `base`, else the prefix of
  * its `style` ("radix-nova", "base-nova"), else Radix for older apps that name neither.
  */
-export function shadcnBase(cwd: string): string {
+function shadcnBase(cwd: string): string {
 	try {
 		const config = JSON.parse(readFileSync(join(cwd, "components.json"), "utf8")) as {
 			base?: string;
