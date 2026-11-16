@@ -21,9 +21,11 @@ const isAll = (cell: ResultCell) => isMark(cell) && cell.mark === "all";
 
 /**
  * Chart data from an answer. The first non-value column is the x axis (the time bucket when
- * there is one). With a second key column, the first value is split into one series per
- * value of it, and Other in that column is one more series; otherwise every value column is
- * its own series. Other on the x axis is one more point; totals are not drawn.
+ * there is one). With more key columns, the first value (the first calc, when there are calcs)
+ * is split into one series per combination of the others ("Design · High"), and Other is one
+ * more series; otherwise every value column is its own series. Points and series are keyed by
+ * raw values, so two that read alike stay apart. Other on the x axis is one more point; totals
+ * are not drawn.
  */
 export function toSeries(
 	answer: Pick<TileAnswer, "columns" | "rows">,
@@ -89,24 +91,54 @@ function drawSeries(
 		});
 		return { points, series, split: false };
 	}
-	const first = values[0];
+	return splitSeries(rows, { answer, keyCount, value: values[0], keyText, xOf, seen });
+}
+
+type SplitInput = {
+	answer: Pick<TileAnswer, "columns" | "rows">;
+	keyCount: number;
+	value: ResultColumn | undefined;
+	keyText: (cell: ResultCell, column: ResultColumn | undefined) => string;
+	xOf: (row: ResultRows[number]) => string;
+	seen: (point: number, key: string, row: number) => void;
+};
+
+/** One value split into a series per combination of the keys after the first. */
+function splitSeries(
+	rows: readonly { row: ResultRows[number]; index: number }[],
+	{ answer, keyCount, value: first, keyText, xOf, seen }: SplitInput,
+): Omit<Drawn, "rowAt"> {
 	if (first === undefined) return { points: [], series: [], split: true };
-	const byX = new Map<string, Point>();
+	const valueAt = answer.columns.indexOf(first);
+	// Points and series are told apart by their raw values, never by their labels: two years'
+	// "Nov 1" are two points, and "None" the value is not an empty key.
+	const byX = new Map<string, { point: Point; at: number }>();
 	const names = new Map<string, string>();
 	for (const { row, index } of rows) {
-		const split = row[1] ?? null;
-		const key = isMark(split) ? split.mark : `s${JSON.stringify(split)}`;
-		names.set(key, keyText(split, answer.columns[1]));
-		const point = byX.get(xOf(row)) ?? { x: xOf(row) };
-		point[key] = plotValue(row[keyCount] ?? null);
-		byX.set(xOf(row), point);
-		seen([...byX.keys()].indexOf(xOf(row)), key, index);
+		const splitCells = row.slice(1, keyCount);
+		const key = splitKey(splitCells);
+		names.set(
+			key,
+			splitCells.map((cell, i) => keyText(cell ?? null, answer.columns[i + 1])).join(" · "),
+		);
+		const xKey = JSON.stringify(row[0] ?? null);
+		const slot = byX.get(xKey) ?? { point: { x: xOf(row) }, at: byX.size };
+		slot.point[key] = plotValue(row[valueAt] ?? null);
+		byX.set(xKey, slot);
+		seen(slot.at, key, index);
 	}
 	// Other is the last segment, whatever order the rows came in.
 	const series = [...names]
 		.map(([key, label]) => ({ key, label, column: first }))
 		.toSorted((a, b) => Number(a.key === OTHER_KEY) - Number(b.key === OTHER_KEY));
-	return { points: [...byX.values()], series, split: true };
+	return { points: [...byX.values()].map((slot) => slot.point), series, split: true };
+}
+
+/** A series' key from its split cells: Other stays "other", any value is its raw JSON. */
+function splitKey(cells: readonly ResultCell[]): string {
+	const [only] = cells;
+	if (cells.length === 1 && only !== undefined && isMark(only)) return only.mark;
+	return `s${JSON.stringify(cells.length === 1 ? (only ?? null) : cells)}`;
 }
 
 /**

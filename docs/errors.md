@@ -37,7 +37,7 @@ Returned by `validateModel` and thrown by `defineModel`.
 | `NAME_INVALID` | A name is not a letter followed by letters, digits or underscores. |
 | `NUMERIC_SCALE` | An exact number's scale is not a whole number from 0 to 38. |
 | `OPEN_POLICY_UNACKNOWLEDGED` | A source that allows every row joins a guarded one without acknowledgeOpenPolicy. |
-| `PARTITION_UNKNOWN` | A partition names a dimension that does not exist. |
+| `PARTITION_UNSUPPORTED` | A snapshot measure (partitionBy) is not computed yet; the model refuses it. |
 | `PERCENTILE_MERGE` | A percentile has a merge other than "none". |
 | `POLICY_COLUMN_MISSING` | A policy leaf has no column. |
 | `POLICY_EXISTS_RESERVED` | A policy uses a grant table (exists), which is reserved. |

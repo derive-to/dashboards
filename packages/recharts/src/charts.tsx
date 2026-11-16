@@ -1,5 +1,5 @@
 import type { TileRendererProps } from "@derive-to/dashboards-react";
-import { type CellFormat, formatCell } from "@derive-to/dashboards-react";
+import { formatCell } from "@derive-to/dashboards-react";
 import { useState } from "react";
 import {
 	Bar,
@@ -37,10 +37,22 @@ const color = (props: TileRendererProps, s: Series, i: number) => {
 	return s.key === OTHER_KEY ? "var(--dd-other)" : `var(--dd-series-${(i % 6) + 1})`;
 };
 
-function tooltipFormat(series: readonly Series[], format: CellFormat) {
-	const column = series[0]?.column;
-	return (value: unknown) =>
-		typeof value === "number" ? formatCell(value, column, format) : String(value);
+/**
+ * A tooltip's value: the answer's own cell behind the point, in its own series' column, so an
+ * exact amount reads exactly and each series keeps its unit. Only the pixels use the float.
+ */
+function tooltipFormat(props: TileRendererProps, drawn: ReturnType<typeof toSeries>) {
+	const { answer } = props;
+	return (value: unknown, _name: unknown, item: { dataKey?: unknown; payload?: unknown }) => {
+		const s = drawn.series.find((x) => x.key === item.dataKey);
+		if (s === undefined) return String(value);
+		const point = drawn.points.indexOf(item.payload as (typeof drawn.points)[number]);
+		const row = point === -1 ? undefined : drawn.rowAt(point, s.key);
+		const cell =
+			row === undefined ? undefined : answer.rows[row]?.[answer.columns.indexOf(s.column)];
+		if (cell !== undefined) return formatCell(cell, s.column, props);
+		return typeof value === "number" ? formatCell(value, s.column, props) : String(value);
+	};
 }
 
 /** A tooltip's title, with what a click does when the chart drills. */
@@ -143,7 +155,7 @@ export function LineTile(props: TileRendererProps) {
 					/>
 					<Tooltip
 						{...TOOLTIP}
-						formatter={tooltipFormat(series, props)}
+						formatter={tooltipFormat(props, drawn)}
 						labelFormatter={tooltipLabel(props)}
 					/>
 					{series.length > 1 ? <Legend itemSorter={null} formatter={legendText} /> : null}
@@ -193,7 +205,7 @@ export function BarTile(props: TileRendererProps) {
 					/>
 					<Tooltip
 						{...TOOLTIP}
-						formatter={tooltipFormat(series, props)}
+						formatter={tooltipFormat(props, drawn)}
 						labelFormatter={tooltipLabel(props)}
 					/>
 					{series.length > 1 ? <Legend itemSorter={null} formatter={legendText} /> : null}

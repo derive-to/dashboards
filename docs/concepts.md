@@ -358,7 +358,7 @@ and the drill law checks it against the oracle for every row of a generated answ
 | Ratio of row counts | Its denominator's rows, each flagged when it is in the numerator, with "Only <numerator>" | `ratio` |
 | Other ratio (of sums, of distinct counts, a numerator not inside its denominator) | None, with the reason (`RATIO_NOT_ROWS`) | `ratio` |
 | Formula (a calc) | None: an Explanation lists each measure it reads, with its value | `expression` |
-| Snapshot (`partitionBy`) | None yet, with the reason | |
+| Snapshot (`partitionBy`) | Refused by the model check until snapshots are computed (`PARTITION_UNSUPPORTED`) | |
 
 A distinct count's values are paged most rows first, then by value: on unchanged data the pages
 never overlap. Rows arriving between pages can move a value across a page edge, as any list
