@@ -818,14 +818,37 @@
 		flex-direction: column;
 		gap: 8px;
 	}
-	.dd-inline input[type="number"] {
-		width: 64px;
+	.dd-inline input[type="number"],
+	.dd-inline input[type="date"],
+	.dd-inline input[type="text"],
+	.dd-inline select {
+		min-width: 64px;
 		font: inherit;
 		padding: 2px 6px;
 		border: 1px solid var(--dd-line);
 		border-radius: 6px;
 		background: var(--dd-surface);
 		color: var(--dd-ink);
+	}
+	.dd-inline input[type="number"] {
+		width: 64px;
+	}
+	.dd-filter-group {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		margin: 4px 0;
+		padding: 4px 0 4px 10px;
+		border-inline-start: 3px solid var(--dd-accent-soft);
+	}
+	.dd-filter-group[data-mode="none"] {
+		border-inline-start-color: var(--dd-danger);
+	}
+	.dd-range-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px;
 	}
 	.dd-search {
 		width: 100%;

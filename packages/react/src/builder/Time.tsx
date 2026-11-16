@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useDashboards } from "../context";
 import { fieldOptions } from "./options";
 import { Picker } from "./Picker";
+import { RangeEditor } from "./RangeEditor";
 import { Chip, Entry, Section, type SectionProps } from "./Sections";
 import type { Builder } from "./useBuilder";
 
@@ -12,7 +13,7 @@ const RANGES: readonly RelativeRange[] = [
 	{ last: 90, unit: "day", includeCurrent: true },
 	{ last: 1, unit: "year", includeCurrent: true },
 ];
-const GRAINS: readonly Grain[] = ["day", "week", "month"];
+const GRAINS: readonly Grain[] = ["hour", "day", "week", "month", "quarter", "year"];
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 type Time = NonNullable<NonNullable<Builder["state"]["query"]>["time"]>;
 
@@ -76,6 +77,45 @@ function ChipRow<T>(props: {
 	);
 }
 
+/** The preset ranges and Custom, which edits a range of the widget's own in place. */
+function RangePicker({ b, range }: { b: Builder; range: Time["range"] }) {
+	const { messages } = useDashboards();
+	const [open, setOpen] = useState(false);
+	const custom = open || !RANGES.some((r) => same(range, r));
+	return (
+		<>
+			<div className="dd-chips">
+				{RANGES.map((r) => (
+					<Chip
+						key={messages.range(r)}
+						on={!custom && same(range, r)}
+						label={messages.range(r)}
+						onClick={() => {
+							setOpen(false);
+							b.setTime({ range: r });
+						}}
+					/>
+				))}
+				<Chip
+					on={custom}
+					label={messages.customRange}
+					onClick={() => {
+						setOpen(true);
+					}}
+				/>
+			</div>
+			{custom ? (
+				<RangeEditor
+					range={range}
+					onChange={(next) => {
+						b.setTime({ range: next });
+					}}
+				/>
+			) : null}
+		</>
+	);
+}
+
 /** Over time: the time field, no breakdown or a grain, the range, and any comparison. */
 export function TimeSection({ b }: SectionProps) {
 	const { messages } = useDashboards();
@@ -93,14 +133,7 @@ export function TimeSection({ b }: SectionProps) {
 					b.setTime({ grain });
 				}}
 			/>
-			<ChipRow
-				items={RANGES}
-				label={(r) => messages.range(r)}
-				on={(r) => same(time.range, r)}
-				pick={(range) => {
-					b.setTime({ range });
-				}}
-			/>
+			<RangePicker b={b} range={time.range} />
 			{b.state.removed === undefined ? null : (
 				<p className="dd-muted">{messages.removedCalcs(b.state.removed)}</p>
 			)}

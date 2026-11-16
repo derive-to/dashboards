@@ -3,6 +3,7 @@ import type {
 	DimensionCut,
 	EntryId,
 	Grain,
+	Op,
 	Primitive,
 	StoredFilter,
 	StoredQuery,
@@ -18,6 +19,7 @@ import {
 	refersTo,
 	withQuery,
 } from "./base";
+import { addCondition, type GroupMode, removeNode, setMode } from "./filter-tree";
 import type { Meta } from "./labels";
 
 /** The builder's changes to measures, groups, time and filters. Calcs are in `calc.ts`. */
@@ -161,34 +163,44 @@ export function setTime(meta: Meta, state: BuilderState, change: TimeChange): Bu
 	return gone.length === 0 ? next : { ...next, removed: gone.map((c) => c.label ?? c.id) };
 }
 
-/** The filter's leaves under its one `all`. */
-export function filterLeaves(filter: StoredFilter | undefined): StoredFilter[] {
-	if (filter === undefined) return [];
-	return "all" in filter ? [...filter.all] : [filter];
+/** The query with its filter replaced; none when the filter is gone. */
+function withFilter(
+	meta: Meta,
+	state: BuilderState,
+	filter: StoredFilter | undefined,
+): BuilderState {
+	const query = state.query;
+	if (query === undefined) return state;
+	const { filters: _old, ...without } = query;
+	return withQuery(meta, state, filter === undefined ? without : { ...without, filters: filter });
 }
 
-/** Keeps rows whose field is (or is not) one of the values. */
+/** Adds a condition: at the top, to a group, or (`group: "new"`) as a new group of one. */
 export function addFilter(
 	meta: Meta,
 	state: BuilderState,
-	filter: { member: string; values: readonly Primitive[]; negate?: boolean },
+	filter: { member: string; op: Op; values: readonly Primitive[]; group?: string },
 ): BuilderState {
 	const query = state.query;
-	if (query === undefined || filter.values.length === 0) return state;
-	const current = filterLeaves(query.filters);
-	const taken = new Set(current.map((f) => f.id));
-	let n = current.length + 1;
-	while (taken.has(`f${n}`)) n += 1;
-	const op = filter.negate === true ? "notIn" : "in";
-	const leaf: StoredFilter = { id: `f${n}`, member: filter.member, op, values: [...filter.values] };
-	return withQuery(meta, state, { ...query, filters: { id: "filters", all: [...current, leaf] } });
+	if (query === undefined) return state;
+	const { group, ...condition } = filter;
+	return withFilter(meta, state, addCondition(query.filters, condition, group));
 }
 
+/** Removes a condition, a group, or a part the builder keeps as written. */
 export function removeFilter(meta: Meta, state: BuilderState, id: string): BuilderState {
+	return state.query === undefined
+		? state
+		: withFilter(meta, state, removeNode(state.query.filters, id));
+}
+
+/** How the top matches its parts, or (with `group`) how a group matches its conditions. */
+export function setFilterMode(
+	meta: Meta,
+	state: BuilderState,
+	change: { mode: GroupMode; group?: string },
+): BuilderState {
 	const query = state.query;
 	if (query === undefined) return state;
-	const rest = filterLeaves(query.filters).filter((f) => f.id !== id);
-	const { filters: _old, ...without } = query;
-	const next = rest.length === 0 ? without : { ...without, filters: { id: "filters", all: rest } };
-	return withQuery(meta, state, next);
+	return withFilter(meta, state, setMode(query.filters, change.mode, change.group));
 }

@@ -1,4 +1,5 @@
 import type { RelativeRange } from "@derive-to/dashboards-core";
+import type { BuilderMessages } from "./builder/words";
 import type { DrillMessages } from "./drill/words";
 import type { FilterWords } from "./filters/words";
 import type { ReviewMessages } from "./review-words";
@@ -8,7 +9,8 @@ import type { ReviewMessages } from "./review-words";
  * provider to change any of them, for another language or another house style.
  */
 export type Messages = ReviewMessages &
-	DrillMessages & {
+	DrillMessages &
+	BuilderMessages & {
 		/** A dimension cell for the values a limit left out. */
 		other: string;
 		/** A dimension cell for every value: a total row. */

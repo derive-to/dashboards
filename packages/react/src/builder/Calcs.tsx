@@ -1,6 +1,7 @@
 import type { Format, StoredQuery } from "@derive-to/dashboards-core";
 import { useState } from "react";
 import { useDashboards } from "../context";
+import { FormulaEditor } from "./Formula";
 import { formulaText } from "./labels";
 import { Chip, Entry, Section, type SectionProps } from "./Sections";
 import type { Builder } from "./useBuilder";
@@ -45,6 +46,7 @@ function CalcEditor({ b, calc }: { b: Builder; calc: Calc }) {
 export function CalcSection({ b }: SectionProps) {
 	const { messages } = useDashboards();
 	const [open, setOpen] = useState<string>();
+	const [writing, setWriting] = useState(false);
 	const calcs = b.state.query?.calc ?? [];
 	if (b.state.query === undefined) return null;
 	return (
@@ -78,7 +80,9 @@ export function CalcSection({ b }: SectionProps) {
 						}}
 					/>
 				))}
+				<Chip add on={false} label={messages.formula} onClick={() => setWriting(true)} />
 			</div>
+			{writing ? <FormulaEditor b={b} onDone={() => setWriting(false)} /> : null}
 		</Section>
 	);
 }

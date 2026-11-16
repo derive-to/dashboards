@@ -1,3 +1,4 @@
+import { ENGLISH_BUILDER } from "./builder/words";
 import { ENGLISH_DRILL } from "./drill/words";
 import { relativeLabel } from "./filters/days";
 import type { Messages } from "./messages";
@@ -7,6 +8,7 @@ import { ENGLISH_REVIEW } from "./review-words";
 export const ENGLISH: Messages = {
 	...ENGLISH_REVIEW,
 	...ENGLISH_DRILL,
+	...ENGLISH_BUILDER,
 	other: "Other",
 	total: "Total",
 	empty: "None",

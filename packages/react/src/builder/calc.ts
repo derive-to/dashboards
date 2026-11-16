@@ -92,3 +92,16 @@ export function removeCalc(meta: Meta, state: BuilderState, id: EntryId): Builde
 	const calc = (query.calc ?? []).filter((c) => c.id !== id && !refersTo(c.formula, id));
 	return withQuery(meta, state, { ...query, calc });
 }
+
+/** Adds a calculation of the widget's own, from a formula the builder has already read. */
+export function addFormula(
+	meta: Meta,
+	state: BuilderState,
+	calc: { label: string; formula: StoredFormulaNode },
+): BuilderState {
+	const query = state.query;
+	if (query === undefined) return state;
+	const id = freshId(query, calc.label);
+	const next = { id, formula: calc.formula, label: calc.label };
+	return withQuery(meta, state, { ...query, calc: [...(query.calc ?? []), next] });
+}
