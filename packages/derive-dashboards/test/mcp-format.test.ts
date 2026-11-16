@@ -23,3 +23,12 @@ describe("an agent's table", () => {
 		expect(text.split("\n")[2]).toBe("| 64.3% | 42.9% | 3.5 d | 11 |");
 	});
 });
+
+describe("a comparison's period", () => {
+	it("reads as days, with the minute only when it is not midnight, and a missing value says so", async () => {
+		const { instantText } = await import("../src/mcp/format");
+		expect(instantText("2026-05-21T00:00:00.000000Z")).toBe("2026-05-21");
+		expect(instantText("2026-08-18T21:12:00.000000Z")).toBe("2026-08-18 21:12 UTC");
+		expect(table(["Rate"], [[null]]).split("\n")[2]).toBe("| none |");
+	});
+});

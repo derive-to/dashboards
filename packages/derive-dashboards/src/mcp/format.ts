@@ -46,9 +46,9 @@ const numberOf = (cell: unknown): number | undefined => {
 	return value === undefined || Number.isNaN(value) ? undefined : value;
 };
 
-/** A cell as raw text: exact numbers as their digits, no value as a blank. */
+/** A cell as raw text: exact numbers as their digits, no value as "none". */
 function rawText(cell: unknown): string {
-	if (cell === null || cell === undefined) return "";
+	if (cell === null || cell === undefined) return "none";
 	if (typeof cell === "object" && "v" in cell) return String(cell.v);
 	if (typeof cell === "string") return cell.replaceAll("|", "\\|");
 	if (typeof cell === "number" || typeof cell === "boolean") return String(cell);
@@ -80,6 +80,15 @@ export function table(
 	return lines.join("\n");
 }
 
+/** An instant as a person reads it: the day alone at midnight, else the day and minute, UTC. */
+export function instantText(value: string): string {
+	const at = new Date(value);
+	if (Number.isNaN(at.getTime())) return value;
+	const [day, time = ""] = at.toISOString().split("T");
+	const minute = time.slice(0, 5);
+	return minute === "00:00" ? (day ?? value) : `${day} ${minute} UTC`;
+}
+
 /** A query's answer: its table, the comparison period's beside it, and whether it was cut. */
 export function answerText(answer: QueryAnswer): string {
 	if (answer.unreadable === true)
@@ -89,7 +98,7 @@ export function answerText(answer: QueryAnswer): string {
 	if (answer.compare !== undefined) {
 		const { from, to } = answer.compare.range;
 		parts.push(
-			`Compared with ${from} to ${to}:`,
+			`Compared with ${instantText(from)} to ${instantText(to)}:`,
 			table(labels, answer.compare.rows, answer.columns),
 		);
 	}
