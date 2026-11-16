@@ -214,7 +214,7 @@ function ChipFrame({
 	valueLabel,
 	onRemove,
 }: {
-	icon: LucideIcon;
+	icon: Icon;
 	label: string;
 	summary: string;
 	operator?: ReactNode;
