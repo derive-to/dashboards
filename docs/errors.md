@@ -168,6 +168,7 @@ Returned to a client by the request handler. Plugins add their own.
 | Code | Cause |
 | --- | --- |
 | `BODY_INVALID` | The request body is not well formed; the message says where and why. |
+| `CANCELLED` | The request was abandoned (the viewer left, or its deadline passed) before it was answered. Its statements were cancelled; nothing is logged. |
 | `CONTRACT_MISMATCH` | This page and the dashboards server are from different releases. Reload the page. |
 | `DRAFT_CLOSED` | The draft was published or discarded. Start a new edit. |
 | `DRAFT_CONFLICT` | The draft changed since this edit was made. Reload the draft and try again. |

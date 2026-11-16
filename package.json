@@ -29,7 +29,8 @@
 		"release": "changeset",
 		"version-packages": "changeset version && pnpm schema:baseline",
 		"schema:baseline": "node scripts/schema-baseline.ts && biome format --write packages/core/test/fixtures/schema-baseline.json",
-		"smoke:pack": "node scripts/smoke-pack.mjs"
+		"smoke:pack": "node scripts/smoke-pack.mjs",
+		"bench:bundle": "node scripts/bundle-size.mjs"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.5.15",

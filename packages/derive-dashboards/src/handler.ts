@@ -51,7 +51,11 @@ function checkOrigin(options: DashOptions, endpoint: DashEndpoint, request: Requ
 	const origin = request.headers.get("origin");
 	if (origin === null || origin === new URL(request.url).origin) return;
 	if ((options.trustedOrigins ?? []).includes(origin)) return;
-	throw new HttpError(403, "FORBIDDEN", `Requests from ${origin} are not trusted. If that is your app, add it to deriveDashboards({ trustedOrigins: ["${origin}"] }).`);
+	throw new HttpError(
+		403,
+		"FORBIDDEN",
+		`Requests from ${origin} are not trusted. If that is your app, add it to deriveDashboards({ trustedOrigins: ["${origin}"] }).`,
+	);
 }
 
 async function readBody(request: Request): Promise<unknown> {
@@ -151,6 +155,10 @@ function errorOf(rt: Runtime, error: unknown, request: Request): Response {
 	}
 	if (error instanceof EngineError)
 		return json(engineStatus(error), { error: { code: error.code, message: error.message } });
+	// A request nobody waits for any more is not a fault: its statements were cancelled, and
+	// logging every one would bury real errors when a busy page is closed.
+	if (request.signal.aborted)
+		return json(499, { error: { code: "CANCELLED", message: BASE_ERROR_CODES.CANCELLED.message } });
 	// The default when the host gives no logger: an unexpected error must be seen somewhere.
 	// oxlint-disable-next-line no-console
 	(rt.options.onError ?? console.error)(error, request);

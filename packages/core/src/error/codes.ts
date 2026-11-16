@@ -208,6 +208,8 @@ export const BASE_ERROR_CODES = defineErrorCodes({
 	QUERY_TIMEOUT: "The query ran past its deadline.",
 	RETRYABLE: "The request could not complete. Try again.",
 	INTERNAL: "Something went wrong on the server. Its cause is in the host's logs.",
+	CANCELLED:
+		"The request was abandoned (the viewer left, or its deadline passed) before it was answered. Its statements were cancelled; nothing is logged.",
 	NO_HANDLER:
 		"No dashboards handler answered at the client's path: mount the handler there or set baseURL.",
 	DRILL_DENIED:
