@@ -188,7 +188,9 @@ function MonthNav({ onTurn }: { onTurn: (by: number) => void }) {
 				type="button"
 				className="dd-fb-icon-button"
 				aria-label={words.previousMonth}
-				onClick={() => onTurn(-1)}
+				onClick={() => {
+					onTurn(-1);
+				}}
 			>
 				‹
 			</button>
@@ -196,7 +198,9 @@ function MonthNav({ onTurn }: { onTurn: (by: number) => void }) {
 				type="button"
 				className="dd-fb-icon-button"
 				aria-label={words.nextMonth}
-				onClick={() => onTurn(1)}
+				onClick={() => {
+					onTurn(1);
+				}}
 			>
 				›
 			</button>

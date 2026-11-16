@@ -10,7 +10,14 @@
 "use client";
 
 import { cn } from "cn";
-import type { Control, DateRange, Picks, Primitive } from "derive-dashboards/core";
+import {
+	type Control,
+	type DateRange,
+	isDateRange,
+	isValuePick,
+	type Picks,
+	type Primitive,
+} from "derive-dashboards/core";
 import {
 	type FilterBarProps,
 	filterRules,
@@ -63,6 +70,7 @@ type DateControl = filterRules.DateControl;
 type ValuePick = filterRules.ValuePick;
 type Fields = filterRules.Fields;
 const {
+	addDays,
 	canFlip,
 	takesMany,
 	changeText,
@@ -89,6 +97,11 @@ const {
 	toggled,
 	flipped,
 } = filterRules;
+/** The date range picked for a control, when one is. */
+const rangeAt = (picks: Picks, id: string): DateRange | undefined => {
+	const p = picks[id];
+	return p !== undefined && isDateRange(p) ? p : undefined;
+};
 const OP_TEXT = { isWord: "is", isNotWord: "is not", isAnyOf: "is any of", isNoneOf: "is none of" };
 const opWords = (negative: boolean, many: boolean) => OP_TEXT[opWord(negative, many)];
 const PROBLEM_TEXT = {
@@ -956,8 +969,12 @@ function AddFilter({
 	// Lookups are asked once typing settles, not on every key.
 	const [settled, setSettled] = useState(query);
 	useEffect(() => {
-		const t = setTimeout(() => setSettled(query), 150);
-		return () => clearTimeout(t);
+		const t = setTimeout(() => {
+			setSettled(query);
+		}, 150);
+		return () => {
+			clearTimeout(t);
+		};
 	}, [query]);
 	const textFilters = filters.filter((c) => !isNumber(c, fields));
 	const suggestions = suggest({ filters: textFilters, date, known, query, format });
@@ -968,7 +985,7 @@ function AddFilter({
 	};
 	const current = (id: string) => {
 		const p = picks[id];
-		return typeof p === "object" && p !== null && "values" in p ? (p as ValuePick) : undefined;
+		return typeof p === "object" && p !== null && "values" in p ? p : undefined;
 	};
 	const back = (
 		<button
@@ -1093,7 +1110,7 @@ function AddFilter({
 				{back}
 				<PresetList
 					control={field}
-					pick={picks[field.id] as DateRange | undefined}
+					pick={rangeAt(picks, field.id)}
 					onPick={(r) => {
 						setPick(field.id, r);
 						close();
@@ -1227,7 +1244,7 @@ export function DashboardFilterBar({
 	// F opens the filter menu; Shift+F removes the filter set last.
 	useEffect(() => {
 		const onKey = (e: globalThis.KeyboardEvent) => {
-			const target = e.target as HTMLElement | null;
+			const target = e.target instanceof HTMLElement ? e.target : null;
 			if (target?.closest("input, textarea, select, [contenteditable], [role=dialog]")) return;
 			if (e.metaKey || e.ctrlKey || e.altKey || e.key.toLowerCase() !== "f") return;
 			e.preventDefault();
@@ -1245,8 +1262,11 @@ export function DashboardFilterBar({
 	if (controls.length === 0) return null;
 	const date = controls.find((c): c is DateControl => c.kind === "date_range");
 	const filters = controls.filter((c): c is FilterControl => c.kind === "filter");
-	const datePick = date === undefined ? undefined : (picks[date.id] as DateRange | undefined);
-	const pickOf = (id: string) => picks[id] as ValuePick | undefined;
+	const datePick = date === undefined ? undefined : rangeAt(picks, date.id);
+	const pickOf = (id: string) => {
+		const p = picks[id];
+		return isValuePick(p) ? p : undefined;
+	};
 	const any = Object.keys(picks).length > 0;
 	const linked = fromLink !== null && JSON.stringify(picks) === fromLink;
 	const openProps = (id: string) => ({

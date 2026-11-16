@@ -14,6 +14,27 @@ function namesOf(b: Builder) {
 	return entries.map((id) => ({ id, label: b.entryLabel(id) }));
 }
 
+/** What the formula uses, or what is wrong with it. */
+function FormulaNote(props: {
+	b: Builder;
+	parsed: ReturnType<typeof parseFormula>;
+	empty: boolean;
+}) {
+	const { messages } = useDashboards();
+	const { parsed } = props;
+	if (parsed.ok)
+		return (
+			<p className="dd-builder-note">
+				{messages.formulaUses(parsed.uses.map((id) => props.b.entryLabel(id)))}
+			</p>
+		);
+	return (
+		<p className={props.empty ? "dd-builder-note" : "dd-builder-error"}>
+			{messages.formulaProblem(parsed.problem)}
+		</p>
+	);
+}
+
 /** A calculation of your own: its name, and a formula over the widget's measures, read as you type. */
 export function FormulaEditor({ b, onDone }: { b: Builder; onDone: () => void }) {
 	const { messages } = useDashboards();
@@ -26,7 +47,13 @@ export function FormulaEditor({ b, onDone }: { b: Builder; onDone: () => void })
 		<div className="dd-inline">
 			<label className="dd-row">
 				{messages.name}
-				<input className="dd-search" value={label} onChange={(e) => setLabel(e.target.value)} />
+				<input
+					className="dd-search"
+					value={label}
+					onChange={(e) => {
+						setLabel(e.target.value);
+					}}
+				/>
 			</label>
 			<label className="dd-row">
 				=
@@ -35,18 +62,12 @@ export function FormulaEditor({ b, onDone }: { b: Builder; onDone: () => void })
 					aria-label={messages.formula}
 					aria-invalid={!parsed.ok && text !== ""}
 					value={text}
-					onChange={(e) => setText(e.target.value)}
+					onChange={(e) => {
+						setText(e.target.value);
+					}}
 				/>
 			</label>
-			{parsed.ok ? (
-				<p className="dd-builder-note">
-					{messages.formulaUses(parsed.uses.map((id) => b.entryLabel(id)))}
-				</p>
-			) : (
-				<p className={text === "" ? "dd-builder-note" : "dd-builder-error"}>
-					{messages.formulaProblem(parsed.problem)}
-				</p>
-			)}
+			<FormulaNote b={b} parsed={parsed} empty={text === ""} />
 			<Actions
 				ready={ready}
 				label={messages.addCalculation}

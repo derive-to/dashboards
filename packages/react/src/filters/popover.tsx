@@ -61,9 +61,9 @@ function useDismiss(open: boolean, anchor: Anchor, panel: Panel, onClose: () => 
 		const inside = (t: Node | null) =>
 			panel.current?.contains(t) === true || anchor.current?.contains(t) === true;
 		const onDown = (e: PointerEvent) => {
-			const t = e.target as Element;
+			const t = e.target instanceof Element ? e.target : null;
 			// A press inside another of the bar's panels (a menu opened from this one) is inside.
-			if (!inside(t) && (t.closest?.(".dd-fb-pop") ?? null) === null) onClose();
+			if (!inside(t) && (t?.closest(".dd-fb-pop") ?? null) === null) onClose();
 		};
 		const onKey = (e: KeyboardEvent) => {
 			if (e.key !== "Escape" || !(lostFocus() || inside(document.activeElement))) return;
@@ -87,15 +87,16 @@ function useFocusBack(open: boolean, anchor: Anchor, panel: Panel) {
 	useEffect(() => {
 		if (!open) return;
 		const at = document.activeElement;
-		const opener = at instanceof HTMLElement && anchor.current?.contains(at) ? at : null;
+		const opener = at instanceof HTMLElement && anchor.current?.contains(at) === true ? at : null;
 		const box = panel.current;
 		return () => {
 			if (!lostFocus() && box?.contains(document.activeElement) !== true) return;
 			requestAnimationFrame(() => {
 				if (!lostFocus()) return;
-				const back = opener?.isConnected
-					? opener
-					: anchor.current?.querySelector<HTMLElement>(".dd-fb-value, [aria-haspopup]");
+				const back =
+					opener?.isConnected === true
+						? opener
+						: anchor.current?.querySelector<HTMLElement>(".dd-fb-value, [aria-haspopup]");
 				back?.focus({ preventScroll: true });
 			});
 		};

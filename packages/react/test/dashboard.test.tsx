@@ -163,9 +163,9 @@ describe("filters and rows", () => {
 		).toBeTruthy();
 		reconnect();
 		fireEvent.click(within(menu).getByRole("button", { name: "Retry" }));
-		await vi.waitFor(() =>
-			expect(within(menu).queryByText("Could not load the values.")).toBeNull(),
-		);
+		await vi.waitFor(() => {
+			expect(within(menu).queryByText("Could not load the values.")).toBeNull();
+		});
 	});
 
 	it("opens the rows behind a tile in the side panel, not a dialog, a page at a time", async () => {

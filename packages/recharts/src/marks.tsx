@@ -77,7 +77,7 @@ function marksOf(drill: NonNullable<TileRendererProps["drill"]>, drawn: Drawn, r
 /** Arrow keys move focus along the list from the mark that has it, so the chart is one tab stop. */
 function moveFocus(event: KeyboardEvent<HTMLUListElement>) {
 	const buttons = [...event.currentTarget.querySelectorAll("button")];
-	const at = buttons.indexOf(event.target as HTMLButtonElement);
+	const at = buttons.findIndex((b) => b === event.target);
 	const next = at < 0 ? undefined : nextMark(event.key, at, buttons.length);
 	if (next === undefined) return;
 	event.preventDefault();

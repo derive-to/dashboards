@@ -1,17 +1,30 @@
-import type { Control, DateRange } from "@derive-to/dashboards-core";
+import type { Control } from "@derive-to/dashboards-core";
 import { useState } from "react";
 import { rangeOf, useBar, useRangeText, useSummary, useWords, valuePickOf } from "./context";
-import { chosenOf, isNegative, isNumber, type ValuePick } from "./logic";
+import { chosenOf, isNegative, isNumber } from "./logic";
 import { numberText } from "./numbers";
 import { Sheet } from "./sheet";
 import { useShortcuts } from "./state";
 import { ValuesSummary } from "./values";
 
+/** A date range or a number filter's pick, said short. */
+function PickText({ control }: { control: Control }) {
+	const { fields, picks } = useBar();
+	const rangeText = useRangeText();
+	if (control.kind === "date_range") {
+		const range = rangeOf(picks, control.id);
+		return <span>{range === undefined ? null : rangeText(range)}</span>;
+	}
+	const pick = valuePickOf(picks, control.id);
+	return (
+		<span>{pick === undefined ? null : numberText(pick, fields[control.id]?.unit ?? "")}</span>
+	);
+}
+
 /** A filter in use on the phone row: its label and its pick, which opens it in the sheet. */
 function Pill({ control, onOpen }: { control: Control; onOpen: () => void }) {
 	const { fields, picks } = useBar();
 	const words = useWords();
-	const rangeText = useRangeText();
 	const said = useSummary()(control);
 	const pick = valuePickOf(picks, control.id);
 	const values = control.kind === "filter" && pick !== undefined && !isNumber(control, fields);
@@ -30,11 +43,7 @@ function Pill({ control, onOpen }: { control: Control; onOpen: () => void }) {
 			{values ? (
 				<ValuesSummary control={control} values={chosenOf(pick)} />
 			) : (
-				<span>
-					{control.kind === "date_range"
-						? rangeText(rangeOf(picks, control.id) as DateRange)
-						: numberText(pick as ValuePick, fields[control.id]?.unit ?? "")}
-				</span>
+				<PickText control={control} />
 			)}
 		</button>
 	);
@@ -63,13 +72,21 @@ function PhoneRow({
 				className="dd-fb-add"
 				aria-haspopup="dialog"
 				aria-expanded={sheetOpen}
-				onClick={() => onOpen(null)}
+				onClick={() => {
+					onOpen(null);
+				}}
 			>
 				{words.filters(inUse.length)}
 			</button>
 			<div className="dd-fb-scroll">
 				{inUse.map((c) => (
-					<Pill key={c.id} control={c} onOpen={() => onOpen(c.id)} />
+					<Pill
+						key={c.id}
+						control={c}
+						onOpen={() => {
+							onOpen(c.id);
+						}}
+					/>
 				))}
 			</div>
 		</div>
@@ -93,7 +110,9 @@ export function PhoneBar({
 		setExpanded(id);
 		setSheet(true);
 	};
-	useShortcuts(() => open(null), removeLast);
+	useShortcuts(() => {
+		open(null);
+	}, removeLast);
 	return (
 		<>
 			<PhoneRow
@@ -104,7 +123,9 @@ export function PhoneBar({
 			<Sheet
 				controls={controls}
 				open={sheet}
-				onClose={() => setSheet(false)}
+				onClose={() => {
+					setSheet(false);
+				}}
 				expanded={expanded}
 				setExpanded={setExpanded}
 				onReset={onReset}

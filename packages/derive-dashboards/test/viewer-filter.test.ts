@@ -35,6 +35,7 @@ describe("a query filter on the viewer", () => {
 			order: [{ by: "d1", dir: "desc" }],
 		};
 		const res = await call("/query/run", "admin", { query });
+		// oxlint-disable-next-line typescript/no-unsafe-call -- the handler's JSON body
 		expect(res.body.rows.map((r: unknown[]) => r[0])).toEqual(["open", "done"]);
 		const zero = {
 			...query,

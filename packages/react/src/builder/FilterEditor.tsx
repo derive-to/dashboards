@@ -110,6 +110,25 @@ export function Actions(props: {
 	);
 }
 
+/** The operators a field offers, one on. */
+function OpChips(props: { ops: readonly Op[]; on: Op; pick: (op: Op) => void }) {
+	const { messages } = useDashboards();
+	return (
+		<div className="dd-chips">
+			{props.ops.map((o) => (
+				<Chip
+					key={o}
+					on={props.on === o}
+					label={messages.ops[o]}
+					onClick={() => {
+						props.pick(o);
+					}}
+				/>
+			))}
+		</div>
+	);
+}
+
 /** A new condition on `member`: the operators its type has, and what each one reads. */
 export function FilterEditor(props: {
 	b: Builder;
@@ -117,7 +136,6 @@ export function FilterEditor(props: {
 	group?: string;
 	onDone: () => void;
 }) {
-	const { messages } = useDashboards();
 	const { b, member } = props;
 	const ops = OPS[typeOf(b, member)] ?? OPS.string ?? [];
 	const [op, setOp] = useState<Op>("in");
@@ -127,18 +145,18 @@ export function FilterEditor(props: {
 	return (
 		<div className="dd-inline">
 			<b>{b.labelOf(member)}</b>
-			<div className="dd-chips">
-				{ops.map((o) => (
-					<Chip key={o} on={op === o} label={messages.ops[o]} onClick={() => setOp(o)} />
-				))}
-			</div>
+			<OpChips ops={ops} on={op} pick={setOp} />
 			<Inputs
 				member={member}
 				op={op}
 				picked={picked}
-				onToggle={(v) => setPicked((c) => (c.includes(v) ? c.filter((x) => x !== v) : [...c, v]))}
+				onToggle={(v) => {
+					setPicked((c) => (c.includes(v) ? c.filter((x) => x !== v) : [...c, v]));
+				}}
 				typed={typed}
-				onType={(i, text) => setTyped((t) => Object.assign([...t], { [i]: text }))}
+				onType={(i, text) => {
+					setTyped((t) => Object.assign([...t], { [i]: text }));
+				}}
 			/>
 			<Actions
 				ready={values !== undefined}

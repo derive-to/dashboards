@@ -89,7 +89,13 @@ function QuickRanges(props: { b: Builder; time: Time }) {
 						{messages.shortRange(r.range)}
 					</button>
 				))}
-				<button type="button" aria-pressed={custom} onClick={() => setOpen(true)}>
+				<button
+					type="button"
+					aria-pressed={custom}
+					onClick={() => {
+						setOpen(true);
+					}}
+				>
 					{messages.customRange}
 				</button>
 			</fieldset>
@@ -116,7 +122,8 @@ function GrainSelect({ b, time }: { b: Builder; time: Time }) {
 			aria-label={messages.breakdown}
 			value={time.grain ?? "total"}
 			onChange={(e) => {
-				b.setTime({ grain: e.target.value as Grain | "total" });
+				const grain = (["total", ...GRAINS] as const).find((g) => g === e.target.value);
+				if (grain !== undefined) b.setTime({ grain });
 			}}
 		>
 			{(["total", ...GRAINS] as const).map((g) => (

@@ -86,7 +86,9 @@ describe("the filter bar", () => {
 				<FilterBar
 					controls={CONTROLS}
 					picks={{}}
-					onChange={(p) => seen.push(p)}
+					onChange={(p) => {
+						seen.push(p);
+					}}
 					timezone="America/New_York"
 				/>
 			</DashboardsProvider>,
@@ -104,7 +106,7 @@ describe("the filter bar", () => {
 				<FilterBar
 					controls={[onlyIs]}
 					picks={{ kind: { op: "equals", values: ["bug"] } }}
-					onChange={() => null}
+					onChange={() => {}}
 				/>
 			</DashboardsProvider>,
 		);
@@ -118,7 +120,9 @@ describe("the filter bar", () => {
 		fireEvent.click(await option("Done"));
 		fireEvent.click(screen.getByRole("button", { name: /Status operator/u }));
 		const is = await screen.findByRole("menuitemradio", { name: "is" });
-		await vi.waitFor(() => expect(document.activeElement).toBe(is));
+		await vi.waitFor(() => {
+			expect(document.activeElement).toBe(is);
+		});
 		fireEvent.keyDown(is, { key: "ArrowDown" });
 		expect(document.activeElement).toBe(screen.getByRole("menuitemradio", { name: "is not" }));
 	});
@@ -138,7 +142,9 @@ describe("the filter bar", () => {
 				<FilterBar
 					controls={[hours]}
 					picks={{ hours: { op: "equals", values: [4] } }}
-					onChange={(p) => seen.push(p)}
+					onChange={(p) => {
+						seen.push(p);
+					}}
 				/>
 			</DashboardsProvider>,
 		);

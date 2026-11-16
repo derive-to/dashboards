@@ -129,7 +129,9 @@ function optionsOf(
 	return shown.map((v) => ({
 		id: String(v),
 		selected: chosen.includes(v),
-		onPick: () => onToggle(v),
+		onPick: () => {
+			onToggle(v);
+		},
 		content: <ValueRow control={control} value={v} />,
 	}));
 }

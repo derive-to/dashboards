@@ -163,11 +163,14 @@ export function BuildPage({
 	const { messages } = useDashboards();
 	const [id] = useState(() => widgetId ?? `w${crypto.randomUUID().slice(0, 8)}`);
 	const initial = widgetId === undefined ? undefined : doc.widgets[widgetId];
+	const cancel = () => {
+		onDone();
+	};
 	// A widget with no main query is not the builder's to edit: say so instead of an empty builder.
 	if (initial !== undefined && initial.queries["main"] === undefined)
 		return (
 			<div className="dd-builder">
-				<button type="button" className="dd-back" onClick={() => onDone()}>
+				<button type="button" className="dd-back" onClick={cancel}>
 					‹ {doc.meta.title}
 				</button>
 				<p className="dd-builder-error" role="alert">
@@ -183,9 +186,7 @@ export function BuildPage({
 			saveLabel={widgetId === undefined ? messages.addToDashboard : messages.save}
 			saving={edit.busy}
 			{...(edit.error === undefined ? {} : { error: edit.error })}
-			onCancel={() => {
-				onDone();
-			}}
+			onCancel={cancel}
 			onSave={(widget) => {
 				const save = async () => {
 					if (await edit.apply(saveCommands(doc, tab, widget, id))) onDone(id);

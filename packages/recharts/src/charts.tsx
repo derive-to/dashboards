@@ -45,7 +45,9 @@ export function tooltipFormat(props: TileRendererProps, drawn: ReturnType<typeof
 		const s = drawn.series.find((x) => x.key === item.dataKey);
 		if (s === undefined) return String(value);
 		// The point's place travels in the point itself, so no chart kit's copy of it can lose it.
-		const place = (item.payload as Record<string, unknown> | undefined)?.["#"];
+		const payload = item.payload;
+		const place =
+			typeof payload === "object" && payload !== null && "#" in payload ? payload["#"] : undefined;
 		return cellText(props, drawn, { place, series: s, value });
 	};
 }

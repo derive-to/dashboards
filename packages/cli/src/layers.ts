@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { ComponentsJson, readJson } from "./json";
 
 /** The cascade layer order a Tailwind app names once, so the theme sits above Tailwind's reset. */
 export const LAYER_LINE = "@layer theme, base, derive-dashboards, components, utilities;";
@@ -7,9 +8,7 @@ export const LAYER_LINE = "@layer theme, base, derive-dashboards, components, ut
 /** The app's Tailwind stylesheet, from components.json (`tailwind.css`), when it has one. */
 function stylesheetOf(cwd: string): string | undefined {
 	try {
-		const config = JSON.parse(readFileSync(join(cwd, "components.json"), "utf8")) as {
-			tailwind?: { css?: string };
-		};
+		const config = readJson(join(cwd, "components.json"), ComponentsJson);
 		const css = config.tailwind?.css;
 		return css !== undefined && existsSync(join(cwd, css)) ? css : undefined;
 	} catch {

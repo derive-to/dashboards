@@ -16,7 +16,7 @@ function trapTab(e: KeyboardEvent, panel: HTMLElement | null) {
 	const last = all.at(-1);
 	if (first === undefined || last === undefined) return;
 	const at = document.activeElement;
-	if (e.shiftKey ? at === first || !panel?.contains(at) : at === last) {
+	if (e.shiftKey ? at === first || panel?.contains(at) !== true : at === last) {
 		e.preventDefault();
 		(e.shiftKey ? last : first).focus();
 	}
@@ -85,12 +85,20 @@ function SheetPicker({
 				<OperatorToggle
 					control={control}
 					pick={pick}
-					onChange={(neg) => setPick(control.id, flipped(control, pick, neg))}
+					onChange={(neg) => {
+						setPick(control.id, flipped(control, pick, neg));
+					}}
 				/>
 			) : null}
 			<Picker control={control} narrow close={close} />
 			{set ? (
-				<button type="button" className="dd-fb-link" onClick={() => setPick(control.id, undefined)}>
+				<button
+					type="button"
+					className="dd-fb-link"
+					onClick={() => {
+						setPick(control.id, undefined);
+					}}
+				>
 					{words.remove(control.label)}
 				</button>
 			) : null}
@@ -147,7 +155,9 @@ function SheetItem({
 				type="button"
 				className="dd-fb-sheet-row"
 				aria-expanded={open}
-				onClick={() => setOpen(!open)}
+				onClick={() => {
+					setOpen(!open);
+				}}
 			>
 				<Icon control={control} />
 				<span className="dd-fb-sheet-label">{control.label}</span>
@@ -156,7 +166,13 @@ function SheetItem({
 				</span>
 			</button>
 			{open ? (
-				<SheetPicker control={control} set={said !== undefined} close={() => setOpen(false)} />
+				<SheetPicker
+					control={control}
+					set={said !== undefined}
+					close={() => {
+						setOpen(false);
+					}}
+				/>
 			) : null}
 		</div>
 	);
@@ -203,7 +219,9 @@ export function Sheet({
 							key={c.id}
 							control={c}
 							open={expanded === c.id}
-							setOpen={(o) => setExpanded(o ? c.id : null)}
+							setOpen={(o) => {
+								setExpanded(o ? c.id : null);
+							}}
 						/>
 					))}
 				</div>

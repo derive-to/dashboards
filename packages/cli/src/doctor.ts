@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { validateModel } from "@derive-to/dashboards-core";
 import { schemaDiff } from "derive-dashboards";
@@ -6,6 +6,7 @@ import { BASES, shadcnBase } from "./add";
 import { introspects } from "./check";
 import { type CliConfig, loadConfig } from "./config";
 import type { Io } from "./io";
+import { PackageJson, readJson } from "./json";
 import { LAYER_LINE, layerOrder } from "./layers";
 
 /** One thing the doctor looked at: fine, or what is wrong and the one step that fixes it. */
@@ -18,7 +19,7 @@ const bad = (what: string, fix: string): Finding => ({ ok: false, what, fix });
 function versionOf(cwd: string, name: string, listed: Record<string, string>): string | undefined {
 	try {
 		const file = join(cwd, "node_modules", name, "package.json");
-		return (JSON.parse(readFileSync(file, "utf8")) as { version?: string }).version;
+		return readJson(file, PackageJson).version;
 	} catch {
 		return listed[name];
 	}
@@ -32,8 +33,8 @@ const major = (version: string) => Number(/(\d+)/u.exec(version)?.[1] ?? "0");
 function dependenciesOf(cwd: string): Record<string, string> | undefined {
 	const file = join(cwd, "package.json");
 	if (!existsSync(file)) return undefined;
-	const manifest = JSON.parse(readFileSync(file, "utf8")) as Record<string, Record<string, string>>;
-	return { ...manifest["devDependencies"], ...manifest["dependencies"] };
+	const manifest = readJson(file, PackageJson);
+	return { ...manifest.devDependencies, ...manifest.dependencies };
 }
 
 /** The peers the React parts need, at the majors they are built for, each when it is used. */

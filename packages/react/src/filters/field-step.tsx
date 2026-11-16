@@ -8,7 +8,13 @@ import { ValueList } from "./values";
 
 function Back({ label, steps }: { label: string; steps: Steps }) {
 	return (
-		<button type="button" className="dd-fb-back" onClick={() => steps.go(null)}>
+		<button
+			type="button"
+			className="dd-fb-back"
+			onClick={() => {
+				steps.go(null);
+			}}
+		>
 			<span aria-hidden>←</span> {label}
 		</button>
 	);
@@ -65,12 +71,16 @@ export function FieldStep({ field, steps }: { field: Control; steps: Steps }) {
 			control={field}
 			pick={pick}
 			before={back}
-			onBack={() => steps.go(null)}
+			onBack={() => {
+				steps.go(null);
+			}}
 			onToggle={(v) => {
 				setPick(field.id, toggled(field, pick, v));
 				if (!field.multi) steps.close();
 			}}
-			onClear={() => setPick(field.id, undefined)}
+			onClear={() => {
+				setPick(field.id, undefined);
+			}}
 		/>
 	);
 }

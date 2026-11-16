@@ -29,11 +29,11 @@ function source() {
 
 /** The machine, runtime, database settings and row counts the numbers come from. */
 export async function provenance(pool: Pool) {
-	const version = await pool.query("SHOW server_version");
-	const settings = await pool.query(
+	const version = await pool.query<{ server_version: string }>("SHOW server_version");
+	const settings = await pool.query<{ name: string; setting: string; unit: string | null }>(
 		"SELECT name, setting, unit FROM pg_settings WHERE name IN ('shared_buffers','work_mem','max_connections')",
 	);
-	const sizes = await pool.query(
+	const sizes = await pool.query<{ relname: string; rows: number }>(
 		"SELECT relname, n_live_tup::int AS rows FROM pg_stat_user_tables ORDER BY relname",
 	);
 	return {
@@ -44,7 +44,7 @@ export async function provenance(pool: Pool) {
 		memoryGb: Math.round(os.totalmem() / 2 ** 30),
 		os: `${os.type()} ${os.release()}`,
 		node: process.version,
-		postgres: version.rows[0].server_version as string,
+		postgres: version.rows[0]?.server_version,
 		settings: Object.fromEntries(settings.rows.map((r) => [r.name, `${r.setting}${r.unit ?? ""}`])),
 		rows: Object.fromEntries(sizes.rows.map((r) => [r.relname, r.rows])),
 	};

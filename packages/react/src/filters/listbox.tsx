@@ -103,7 +103,9 @@ function Rows({
 				option={o}
 				active={i === at}
 				multiselect={multiselect}
-				onHover={() => setActive(i)}
+				onHover={() => {
+					setActive(i);
+				}}
 			/>
 		</div>
 	));
@@ -162,7 +164,9 @@ export function Combobox(props: ComboboxProps) {
 				aria-label={label}
 				placeholder={props.placeholder}
 				value={query}
-				onChange={(e) => props.onQuery(e.target.value)}
+				onChange={(e) => {
+					props.onQuery(e.target.value);
+				}}
 				onKeyDown={keysFor(props, at, setActive)}
 			/>
 			<div

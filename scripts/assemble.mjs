@@ -67,6 +67,8 @@ await cp(
 );
 // The shadcn registry items ship inside the package, so an app installs one with no hosting:
 // npx shadcn@latest add ./node_modules/derive-dashboards/dist/registry/filter-bar.json
+// oxlint-disable-next-line typescript/no-unsafe-assignment -- the repo's own registry.json
+/** @type {{ items: ({ files: { path: string }[] } & Record<string, unknown>)[] }} */
 const registry = JSON.parse(await readFile(join(root, "registry.json"), "utf8"));
 await mkdir(join(target, "registry"), { recursive: true });
 await Promise.all(

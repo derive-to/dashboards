@@ -22,7 +22,7 @@ describe("opening the builder on a widget it cannot edit", () => {
 					tab={tab}
 					edit={{} as DraftEditor}
 					widgetId="plugin"
-					onDone={() => null}
+					onDone={() => {}}
 				/>
 			</DashboardsProvider>,
 		);

@@ -6,6 +6,13 @@ export function isDateRange(pick: Picks[string]): pick is DateRange {
 	return typeof pick === "object" && pick !== null && ("last" in pick || "from" in pick);
 }
 
+/** Whether a pick is a filter's: an operator and its values. */
+export function isValuePick(
+	pick: Picks[string] | undefined,
+): pick is Extract<Picks[string], { values: readonly Primitive[] }> {
+	return typeof pick === "object" && pick !== null && "values" in pick;
+}
+
 /** Whether a filter pick fits its filter: one of its operators, its own values, one unless multi. */
 function filterFits(
 	control: Extract<Control, { kind: "filter" }>,

@@ -36,7 +36,9 @@ export function Section(props: {
 						type="button"
 						className="dd-section-toggle"
 						aria-expanded={open}
-						onClick={() => fold.setOpen(open ? undefined : props.title)}
+						onClick={() => {
+							fold.setOpen(open ? undefined : props.title);
+						}}
 					>
 						<h4>{props.title}</h4>
 						{open || props.summary === undefined ? null : (

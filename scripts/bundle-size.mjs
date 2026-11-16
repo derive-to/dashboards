@@ -11,6 +11,7 @@ const PEERS = ["react", "react-dom", "react/jsx-runtime", "recharts"];
 const kb = (bytes) => `${(bytes / 1024).toFixed(1)} kB`;
 
 /** An entry bundled as an app would: what loads first, and what loads later (lazy panels). */
+/** @param {string} contents */
 async function measure(contents) {
 	const result = await build({
 		stdin: { contents, resolveDir: "examples/acme" },
@@ -26,6 +27,7 @@ async function measure(contents) {
 		metafile: true,
 	});
 	const outputs = result.metafile.outputs;
+	/** @param {string} key */
 	const gzipOf = (key) => {
 		const file = result.outputFiles.find((f) => f.path.endsWith(key));
 		return file === undefined ? 0 : gzipSync(file.contents).length;

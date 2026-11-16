@@ -33,7 +33,7 @@ describe("the filter bar on a phone, and in other words", () => {
 				<FilterBar
 					controls={CONTROLS}
 					picks={{ status: { op: "notEquals", values: ["done"] } }}
-					onChange={() => null}
+					onChange={() => {}}
 				/>
 			</DashboardsProvider>,
 		);
@@ -61,7 +61,7 @@ describe("the filter bar on a phone, and in other words", () => {
 				<FilterBar
 					controls={CONTROLS}
 					picks={{ team: { op: "equals", values: ["design"] } }}
-					onChange={() => null}
+					onChange={() => {}}
 				/>
 			</DashboardsProvider>,
 		);

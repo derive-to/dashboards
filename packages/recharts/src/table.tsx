@@ -21,7 +21,8 @@ export function cellText(
 		row === undefined ? undefined : answer.rows[row]?.[answer.columns.indexOf(at.series.column)];
 	if (cell !== undefined) return formatCell(cell, at.series.column, props);
 	if (typeof at.value === "number") return formatCell(at.value, at.series.column, props);
-	return at.value === undefined || at.value === null ? "" : String(at.value);
+	const v = at.value;
+	return typeof v === "string" || typeof v === "boolean" || typeof v === "bigint" ? String(v) : "";
 }
 
 /**

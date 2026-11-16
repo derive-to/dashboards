@@ -101,7 +101,9 @@ function RemoveSegment({ control }: { control: Control }) {
 			type="button"
 			className="dd-fb-seg dd-fb-remove"
 			aria-label={words.remove(control.label)}
-			onClick={() => setPick(control.id, undefined)}
+			onClick={() => {
+				setPick(control.id, undefined);
+			}}
 		>
 			<span aria-hidden>×</span>
 		</button>

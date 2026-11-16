@@ -125,8 +125,12 @@ function plainSeries(
 	}));
 	const points = rows.map(({ row, index }, i) => {
 		shape.seen(i, "*", index);
-		const cells = drawn.map((c) => [c.id, plotValue(row[shape.answer.columns.indexOf(c)] ?? null)]);
-		return { x: xOf(shape, row), "#": i, ...Object.fromEntries(cells) } as Point;
+		const cells = drawn.map((c): [string, ReturnType<typeof plotValue>] => [
+			c.id,
+			plotValue(row[shape.answer.columns.indexOf(c)] ?? null),
+		]);
+		const point: Point = { x: xOf(shape, row), "#": i, ...Object.fromEntries(cells) };
+		return point;
 	});
 	return { points, series, split: false, notDrawn: values.filter((c) => side(c) >= 2) };
 }
@@ -149,7 +153,7 @@ function splitSeries(
 		const label = splitCells.map((cell, i) => keyText(cell, answer.columns[keys[i + 1] ?? -1]));
 		names.set(key, label.join(" · "));
 		const xKey = JSON.stringify(row[keys[0] ?? 0] ?? null);
-		const point = byX.get(xKey) ?? ({ x: xOf(shape, row), "#": byX.size } as Point);
+		const point: Point = byX.get(xKey) ?? { x: xOf(shape, row), "#": byX.size };
 		point[key] = plotValue(row[valueAt] ?? null);
 		byX.set(xKey, point);
 		shape.seen(Number(point["#"]), key, index);

@@ -24,7 +24,7 @@ const conditionOf = (node: StoredFilter): Condition | undefined =>
 /** Conditions only, or undefined when any part is not one. */
 function conditionsOf(nodes: readonly StoredFilter[]): Condition[] | undefined {
 	const out = nodes.map((n) => conditionOf(n));
-	return out.every((c) => c !== undefined) ? (out as Condition[]) : undefined;
+	return out.every((c): c is Condition => c !== undefined) ? out : undefined;
 }
 
 /** A group's conditions and how it matches them, or undefined when it is not one the builder edits. */

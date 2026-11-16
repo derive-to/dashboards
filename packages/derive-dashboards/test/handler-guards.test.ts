@@ -32,7 +32,9 @@ describe("a request nobody waits for any more", () => {
 				signal: leaving.signal,
 			}),
 		);
-		setTimeout(() => leaving.abort(), 20);
+		setTimeout(() => {
+			leaving.abort();
+		}, 20);
 		const response = await answer;
 		expect(response.status).toBe(499);
 		expect(await response.json()).toMatchObject({ error: { code: "CANCELLED" } });

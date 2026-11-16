@@ -27,7 +27,8 @@ function UnitSelect(props: { unit: RangeUnit; onPick: (u: RangeUnit) => void }) 
 			aria-label={messages.unit}
 			value={props.unit}
 			onChange={(e) => {
-				props.onPick(e.target.value as RangeUnit);
+				const unit = UNITS.find((u) => u === e.target.value);
+				if (unit !== undefined) props.onPick(unit);
 			}}
 		>
 			{UNITS.map((u) => (
@@ -62,13 +63,20 @@ function Rolling(props: { range: RelativeRange; onChange: (r: DateRange) => void
 						if (n >= 1 && n <= 999) set({ last: n });
 					}}
 				/>
-				<UnitSelect unit={unit} onPick={(u) => set({ unit: u })} />
+				<UnitSelect
+					unit={unit}
+					onPick={(u) => {
+						set({ unit: u });
+					}}
+				/>
 			</div>
 			<label className="dd-check">
 				<input
 					type="checkbox"
 					checked={r.includeCurrent}
-					onChange={(e) => set({ includeCurrent: e.target.checked })}
+					onChange={(e) => {
+						set({ includeCurrent: e.target.checked });
+					}}
 				/>
 				{messages.withCurrent(unit)}
 			</label>
@@ -94,7 +102,9 @@ function Between(props: { range: DateRange; onChange: (r: DateRange) => void }) 
 					className="dd-control"
 					aria-label={messages.betweenDates}
 					value={days.from}
-					onChange={(e) => set({ ...days, from: e.target.value })}
+					onChange={(e) => {
+						set({ ...days, from: e.target.value });
+					}}
 				/>
 				<span className="dd-form-label">{messages.toDay}</span>
 				<input
@@ -103,7 +113,9 @@ function Between(props: { range: DateRange; onChange: (r: DateRange) => void }) 
 					aria-label={messages.rangeTo}
 					aria-invalid={wrong}
 					value={days.last}
-					onChange={(e) => set({ ...days, last: e.target.value })}
+					onChange={(e) => {
+						set({ ...days, last: e.target.value });
+					}}
 				/>
 			</div>
 			{wrong ? (
@@ -133,7 +145,14 @@ export function RangeEditor(props: { range: DateRange; onChange: (r: DateRange) 
 		<div className="dd-custom">
 			<span className="dd-seg">
 				{(["rolling", "between"] as const).map((m) => (
-					<button key={m} type="button" aria-pressed={mode === m} onClick={() => pick(m)}>
+					<button
+						key={m}
+						type="button"
+						aria-pressed={mode === m}
+						onClick={() => {
+							pick(m);
+						}}
+					>
 						{m === "rolling" ? messages.rolling : messages.betweenDates}
 					</button>
 				))}

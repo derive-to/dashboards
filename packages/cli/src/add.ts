@@ -1,22 +1,23 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Io } from "./io";
+import { ComponentsJson, PackageJson, readJson } from "./json";
 import { LAYER_LINE, layerOrder } from "./layers";
 
 /** The shadcn CLI version the registry item is tested with. */
 const SHADCN = "shadcn@4.23.0";
 
-type Manifest = { dependencies?: Record<string, string>; devDependencies?: Record<string, string> };
+type Manifest = {
+	dependencies?: Record<string, string> | undefined;
+	devDependencies?: Record<string, string> | undefined;
+};
 
 /** The React version installed in the app, when it is: what will run, not what the range allows. */
 function installedReact(cwd: string): string | undefined {
 	try {
-		const manifest = JSON.parse(
-			readFileSync(join(cwd, "node_modules/react/package.json"), "utf8"),
-		) as { version?: string };
-		return manifest.version;
+		return readJson(join(cwd, "node_modules/react/package.json"), PackageJson).version;
 	} catch {
 		return undefined;
 	}
@@ -32,7 +33,7 @@ function notAnApp(cwd: string): string | undefined {
 		return `There is no package.json in ${cwd}. Run this in your React app's folder (where its package.json is), or pass --cwd <folder>.`;
 	let manifest: Manifest;
 	try {
-		manifest = JSON.parse(readFileSync(file, "utf8")) as Manifest;
+		manifest = readJson(file, PackageJson);
 	} catch {
 		return `${file} is not valid JSON.`;
 	}
@@ -57,10 +58,7 @@ export const BASES = new Set(["radix", "base"]);
  */
 export function shadcnBase(cwd: string): string {
 	try {
-		const config = JSON.parse(readFileSync(join(cwd, "components.json"), "utf8")) as {
-			base?: string;
-			style?: string;
-		};
+		const config = readJson(join(cwd, "components.json"), ComponentsJson);
 		return config.base ?? /^([a-z]+)-/u.exec(config.style ?? "")?.[1] ?? "radix";
 	} catch {
 		return "radix";

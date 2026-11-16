@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useDashboards } from "../context";
 import { FilterEditor } from "./FilterEditor";
-import { type Child, type Condition, type GroupMode, treeOf } from "./filter-tree";
+import { type Child, type Condition, type GroupMode, type Tree, treeOf } from "./filter-tree";
 import { fieldOptions } from "./options";
 import { Picker } from "./Picker";
 import { Entry, Section, type SectionProps } from "./Sections";
@@ -30,7 +30,14 @@ function ModeChips(props: {
 	return (
 		<span className="dd-seg">
 			{props.modes.map((m) => (
-				<button key={m} type="button" aria-pressed={props.on === m} onClick={() => props.pick(m)}>
+				<button
+					key={m}
+					type="button"
+					aria-pressed={props.on === m}
+					onClick={() => {
+						props.pick(m);
+					}}
+				>
 					{messages.modes[m]}
 				</button>
 			))}
@@ -41,7 +48,13 @@ function ModeChips(props: {
 function ConditionEntry({ b, c }: { b: Builder; c: Condition }) {
 	const test = useTest();
 	return (
-		<Entry label={b.labelOf(c.member)} detail={test(c)} onRemove={() => b.removeFilter(c.id)} />
+		<Entry
+			label={b.labelOf(c.member)}
+			detail={test(c)}
+			onRemove={() => {
+				b.removeFilter(c.id);
+			}}
+		/>
 	);
 }
 
@@ -55,7 +68,9 @@ function Group(props: { b: Builder; child: Extract<Child, { kind: "group" }>; on
 				<ModeChips
 					modes={["all", "any", "none"]}
 					on={child.mode}
-					pick={(mode) => b.setFilterMode({ mode, group: child.id })}
+					pick={(mode) => {
+						b.setFilterMode({ mode, group: child.id });
+					}}
 				/>
 				<span className="dd-grow">{messages.ofThese}</span>
 				<button
@@ -63,7 +78,9 @@ function Group(props: { b: Builder; child: Extract<Child, { kind: "group" }>; on
 					className="dd-entry-remove"
 					aria-label={messages.removeGroup}
 					title={messages.removeGroup}
-					onClick={() => b.removeFilter(child.id)}
+					onClick={() => {
+						b.removeFilter(child.id);
+					}}
 				>
 					×
 				</button>
@@ -83,14 +100,24 @@ function ChildView(props: { b: Builder; child: Child; onAddTo: (group: string) =
 	const { b, child } = props;
 	if (child.kind === "condition") return <ConditionEntry b={b} c={child.node} />;
 	if (child.kind === "group")
-		return <Group b={b} child={child} onAdd={() => props.onAddTo(child.id)} />;
+		return (
+			<Group
+				b={b}
+				child={child}
+				onAdd={() => {
+					props.onAddTo(child.id);
+				}}
+			/>
+		);
 	const node = child.node;
 	const own = "member" in node;
 	return (
 		<Entry
 			label={own ? b.labelOf(node.member) : messages.keptNested}
 			{...(own ? { detail: messages.keptAsWritten } : {})}
-			onRemove={() => b.removeFilter(node.id)}
+			onRemove={() => {
+				b.removeFilter(node.id);
+			}}
 		/>
 	);
 }
@@ -140,6 +167,24 @@ function useSummary(b: Builder): string {
 	});
 }
 
+/** How the top matches its parts: "Rows matching all of these". */
+function TopMode({ b, mode }: { b: Builder; mode: Tree["mode"] }) {
+	const { messages } = useDashboards();
+	return (
+		<div className="dd-range-row">
+			{messages.matching}
+			<ModeChips
+				modes={["all", "any"]}
+				on={mode}
+				pick={(m) => {
+					b.setFilterMode({ mode: m });
+				}}
+			/>
+			{messages.ofThese}
+		</div>
+	);
+}
+
 /** Filters: the widget's own, on top of whatever the dashboard applies. */
 export function FilterSection({ b }: SectionProps) {
 	const summary = useSummary(b);
@@ -148,33 +193,39 @@ export function FilterSection({ b }: SectionProps) {
 	const query = b.state.query;
 	if (query === undefined) return null;
 	const tree = treeOf(query.filters);
-	const done = () => setTarget(undefined);
+	const done = () => {
+		setTarget(undefined);
+	};
 	return (
-		<Section title={messages.filters} summary={summary} onAdd={() => setTarget({})}>
+		<Section
+			title={messages.filters}
+			summary={summary}
+			onAdd={() => {
+				setTarget({});
+			}}
+		>
 			{tree.children.length === 0 && target === undefined ? (
 				<p className="dd-muted">{messages.noFilters}</p>
 			) : null}
-			{tree.children.length > 1 ? (
-				<div className="dd-range-row">
-					{messages.matching}
-					<ModeChips
-						modes={["all", "any"]}
-						on={tree.mode}
-						pick={(mode) => b.setFilterMode({ mode })}
-					/>
-					{messages.ofThese}
-				</div>
-			) : null}
+			{tree.children.length > 1 ? <TopMode b={b} mode={tree.mode} /> : null}
 			{tree.children.map((child) => (
 				<ChildView
 					key={child.kind === "group" ? child.id : child.node.id}
 					b={b}
 					child={child}
-					onAddTo={(group) => setTarget({ group })}
+					onAddTo={(group) => {
+						setTarget({ group });
+					}}
 				/>
 			))}
 			{target === undefined && tree.children.length === 0 ? null : target === undefined ? (
-				<button type="button" className="dd-link" onClick={() => setTarget({ group: "new" })}>
+				<button
+					type="button"
+					className="dd-link"
+					onClick={() => {
+						setTarget({ group: "new" });
+					}}
+				>
 					{messages.addGroup}
 				</button>
 			) : (

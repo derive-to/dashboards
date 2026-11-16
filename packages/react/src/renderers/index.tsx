@@ -104,12 +104,12 @@ function floatDifference(now: ResultCell | undefined, was: ResultCell): Differen
 }
 
 /** a − b of two decimal strings, exactly, as a cell of `type`. */
-function exactDifference(a: string, b: string, type: string): Difference {
+function exactDifference(a: string, b: string, type: "int" | "decimal"): Difference {
 	const scale = Math.max(a.split(".")[1]?.length ?? 0, b.split(".")[1]?.length ?? 0);
 	const d = scaled(a, scale) - scaled(b, scale);
 	const abs = (d < 0n ? -d : d).toString().padStart(scale + 1, "0");
 	const v = scale === 0 ? abs : `${abs.slice(0, -scale)}.${abs.slice(-scale)}`;
-	return { sign: d === 0n ? 0 : d > 0n ? 1 : -1, size: { t: type, v } as ResultCell };
+	return { sign: d === 0n ? 0 : d > 0n ? 1 : -1, size: { t: type, v } };
 }
 
 /**

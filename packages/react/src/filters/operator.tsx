@@ -8,7 +8,7 @@ const CHOICES = [false, true] as const;
 /** Arrow keys, Home and End move between a menu's items, as the ARIA menu pattern asks. */
 function moveInMenu(e: KeyboardEvent<HTMLDivElement>) {
 	const items = [...e.currentTarget.querySelectorAll<HTMLElement>("[role=menuitemradio]")];
-	const at = items.indexOf(document.activeElement as HTMLElement);
+	const at = items.findIndex((i) => i === document.activeElement);
 	const last = items.length - 1;
 	const to: Record<string, number> = {
 		ArrowDown: at >= last ? 0 : at + 1,
@@ -43,7 +43,9 @@ function Choices({
 					aria-checked={neg === negative}
 					tabIndex={neg === negative ? 0 : -1}
 					className="dd-fb-preset"
-					onClick={() => onChange(neg)}
+					onClick={() => {
+						onChange(neg);
+					}}
 				>
 					{opText(pick, neg)}
 				</button>
@@ -79,14 +81,18 @@ export function OperatorMenu({
 				aria-haspopup="menu"
 				aria-expanded={open}
 				aria-label={words.operator(control.label, opText(pick))}
-				onClick={() => setOpen(!open)}
+				onClick={() => {
+					setOpen(!open);
+				}}
 			>
 				{opText(pick)}
 			</button>
 			<Popover
 				anchor={button}
 				open={open}
-				onClose={() => setOpen(false)}
+				onClose={() => {
+					setOpen(false);
+				}}
 				label={control.label}
 				role="none"
 			>
@@ -123,7 +129,9 @@ export function OperatorToggle({
 					type="button"
 					aria-pressed={isNegative(pick.op) === neg}
 					className="dd-fb-preset"
-					onClick={() => onChange(neg)}
+					onClick={() => {
+						onChange(neg);
+					}}
 				>
 					{opText(pick, neg)}
 				</button>

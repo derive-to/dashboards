@@ -15,6 +15,7 @@ export type Parsed =
 	| { ok: true; formula: StoredFormulaNode; uses: EntryId[] }
 	| { ok: false; problem: FormulaProblem };
 
+type Binary = "+" | "-" | "*" | "/";
 type Failed = Error & { problem: FormulaProblem };
 /** An error that carries the problem, so the reader can stop where it found it. */
 const fail = (problem: FormulaProblem): Failed =>
@@ -36,20 +37,26 @@ class Reader {
 	}
 
 	sum(): StoredFormulaNode {
-		return this.chain("+-", () => this.product());
+		return this.chain(["+", "-"], () => this.product());
 	}
 
 	product(): StoredFormulaNode {
-		return this.chain("*/", () => this.factor());
+		return this.chain(["*", "/"], () => this.factor());
 	}
 
-	chain(ops: string, next: () => StoredFormulaNode): StoredFormulaNode {
+	chain(ops: readonly Binary[], next: () => StoredFormulaNode): StoredFormulaNode {
 		let left = next();
-		for (let c = this.peek(); c !== undefined && ops.includes(c); c = this.peek()) {
+		for (let op = this.opAt(ops); op !== undefined; op = this.opAt(ops)) {
 			this.at += 1;
-			left = { op: c as "+" | "-" | "*" | "/", args: [left, next()] };
+			left = { op, args: [left, next()] };
 		}
 		return left;
+	}
+
+	/** The operator next in the text, when it is one of `ops`. */
+	opAt(ops: readonly Binary[]): Binary | undefined {
+		const c = this.peek();
+		return ops.find((o) => o === c);
 	}
 
 	factor(): StoredFormulaNode {

@@ -34,7 +34,13 @@ function UndoToast({ undo, onUndo }: { undo: Undo | null; onUndo: (u: Undo) => v
 	return createPortal(
 		<div className="dd-fb dd-fb-toast" role="status" aria-live="polite">
 			{undo.cleared ? words.cleared : words.removed(undo.labels)}
-			<button type="button" className="dd-fb-toast-action" onClick={() => onUndo(undo)}>
+			<button
+				type="button"
+				className="dd-fb-toast-action"
+				onClick={() => {
+					onUndo(undo);
+				}}
+			>
 				{words.undo}
 			</button>
 		</div>,
@@ -61,15 +67,16 @@ function DesktopBar({
 	const [menu, setMenu] = useState(false);
 	const [openId, setOpenId] = useState<string | null>(null);
 	const { visible, hidden } = useShown(controls, picks, pinned);
-	useShortcuts(() => setMenu(true), removeLast);
+	const openMenu = () => {
+		setMenu(true);
+	};
+	useShortcuts(openMenu, removeLast);
 	const date = controls.find((c) => c.kind === "date_range");
+	const setOpen = (id: string) => (o: boolean) => {
+		setOpenId(o ? id : null);
+	};
 	const chip = (c: Control) => (
-		<Chip
-			key={c.id}
-			control={c}
-			open={openId === c.id}
-			setOpen={(o) => setOpenId(o ? c.id : null)}
-		/>
+		<Chip key={c.id} control={c} open={openId === c.id} setOpen={setOpen(c.id)} />
 	);
 	const last = visible.at(-1);
 	return (

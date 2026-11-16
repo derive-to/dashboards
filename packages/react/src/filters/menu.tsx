@@ -78,7 +78,10 @@ export function FilterMenu({
 				anchor={anchor}
 				open={open}
 				hidden={hidden}
-				onClick={() => (open ? close() : setOpen(true))}
+				onClick={() => {
+					if (open) close();
+					else setOpen(true);
+				}}
 			/>
 			<Popover
 				anchor={anchor}

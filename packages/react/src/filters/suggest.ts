@@ -1,5 +1,5 @@
 // The Filter menu's rules: what typed words could mean, and which fields they find.
-import type { Control, Picks, Primitive } from "@derive-to/dashboards-core";
+import { type Control, isValuePick, type Picks, type Primitive } from "@derive-to/dashboards-core";
 import { relativeLabel } from "./days";
 import {
 	type DateControl,
@@ -10,7 +10,6 @@ import {
 	nonePick,
 	type RelativeRange,
 	takesMany,
-	type ValuePick,
 	valueOp,
 	valuePick,
 } from "./logic";
@@ -141,7 +140,8 @@ export function matchingFields<C extends Control>(
 /** The one pick the bar adds when a suggestion is chosen, merging into what is already picked. */
 export function suggestionPick(s: Suggestion, picks: Picks): Picks[string] | undefined {
 	if (s.kind === "date") return s.range;
-	const had = picks[s.control.id] as ValuePick | undefined;
+	const own = picks[s.control.id];
+	const had = isValuePick(own) ? own : undefined;
 	if (s.value === null) return nonePick(s.control, s.negative) ?? had;
 	// Several values only where the control takes several; else the new one replaces the old.
 	const merge =

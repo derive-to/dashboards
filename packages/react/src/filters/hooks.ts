@@ -19,7 +19,7 @@ export type FilterBarProps = {
 };
 
 const LOOKUP_LIMIT = 24;
-const noop = () => null;
+const noop = (): void => {};
 
 /** A control's values as a bar lists them: what is known, whether a read is under way or failed. */
 export type ValuesState = {

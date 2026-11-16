@@ -46,6 +46,8 @@ async function post(
 			...(signal === undefined ? {} : { signal }),
 		}),
 	);
+	// The bench's own server answers JSON objects.
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion
 	const json = (await response.json()) as Record<string, unknown>;
 	return { ms: performance.now() - started, status: response.status, json };
 }
@@ -161,13 +163,13 @@ async function saturated(pool: Pool, small: Pool) {
 	await new Promise((resolve) => {
 		setTimeout(resolve, 1000);
 	});
-	const active = await pool.query(
+	const active = await pool.query<{ n: number }>(
 		"SELECT count(*)::int AS n FROM pg_stat_activity WHERE state = 'active' AND pid <> pg_backend_pid()",
 	);
 	const after = await tile(dash, "ada", WIDGETS[0] ?? "");
 	return {
 		statuses,
-		stillRunning: active.rows[0].n as number,
+		stillRunning: active.rows[0]?.n ?? Number.NaN,
 		afterwards: after.status,
 		idle: small.idleCount,
 		total: small.totalCount,

@@ -1,4 +1,11 @@
-import type { Control, DateRange, Picks, Primitive } from "@derive-to/dashboards-core";
+import {
+	type Control,
+	type DateRange,
+	isDateRange,
+	isValuePick,
+	type Picks,
+	type Primitive,
+} from "@derive-to/dashboards-core";
 import { type ComponentType, createContext, type ReactNode, useContext } from "react";
 import { useDashboards } from "../context";
 import { rangeLabel } from "./days";
@@ -48,15 +55,21 @@ export const BarContext = createContext<BarState>({
 	fields: {},
 	options: {},
 	picks: {},
-	setPick: () => null,
+	setPick: () => {},
 });
 
 export function useBar() {
 	return useContext(BarContext);
 }
 
-export const valuePickOf = (picks: Picks, id: string) => picks[id] as ValuePick | undefined;
-export const rangeOf = (picks: Picks, id: string) => picks[id] as DateRange | undefined;
+export const valuePickOf = (picks: Picks, id: string): ValuePick | undefined => {
+	const pick = picks[id];
+	return isValuePick(pick) ? pick : undefined;
+};
+export const rangeOf = (picks: Picks, id: string): DateRange | undefined => {
+	const pick = picks[id];
+	return pick !== undefined && isDateRange(pick) ? pick : undefined;
+};
 
 /** The bar's words: English, with any the host passed as `messages.filterBar`. */
 export function useWords(): FilterWords {

@@ -43,7 +43,9 @@ function QuickPicks({
 					type="button"
 					className="dd-fb-preset"
 					aria-pressed={JSON.stringify(q.pick) === JSON.stringify(pick)}
-					onClick={() => onPick(q.pick)}
+					onClick={() => {
+						onPick(q.pick);
+					}}
 				>
 					{say(q)}
 				</button>
@@ -75,7 +77,9 @@ function Bound({
 			aria-describedby={problemId}
 			placeholder={label}
 			value={value}
-			onChange={(e) => onChange(e.target.value)}
+			onChange={(e) => {
+				onChange(e.target.value);
+			}}
 			onKeyDown={(e) => {
 				if (e.key === "Enter") onEnter();
 			}}
@@ -112,7 +116,9 @@ function Bounds({
 		<Bound
 			label={`${sides.exact ? words.value : words[side]} ${name}`}
 			value={bounds[side]}
-			onChange={(v) => setBounds({ ...bounds, [side]: v })}
+			onChange={(v) => {
+				setBounds({ ...bounds, [side]: v });
+			}}
 			onEnter={apply}
 			problemId={problemId}
 		/>

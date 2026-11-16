@@ -44,7 +44,7 @@ function rendered(tile: React.ReactElement, check: (host: HTMLElement) => void) 
 const drill: TileDrill = {
 	open: () => {},
 	openAll: () => {},
-	props: (row) => ({ role: "button", tabIndex: 0, "aria-label": `row ${String(row)}` }),
+	props: (row) => ({ role: "button", tabIndex: 0, "aria-label": `row ${JSON.stringify(row)}` }),
 };
 
 describe("a chart without drill", () => {
