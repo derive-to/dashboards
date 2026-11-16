@@ -8,6 +8,7 @@ import { build } from "esbuild";
 
 const PEERS = ["react", "react-dom", "react/jsx-runtime", "recharts"];
 
+/** @param {number} bytes */
 const kb = (bytes) => `${(bytes / 1024).toFixed(1)} kB`;
 
 /** An entry bundled as an app would: what loads first, and what loads later (lazy panels). */
@@ -42,6 +43,7 @@ async function measure(contents) {
 	return { first: firstGzip, later: all - firstGzip };
 }
 
+/** @type {[string, string][]} */
 const rows = [
 	["derive-dashboards/react", 'export * from "derive-dashboards/react";'],
 	[
