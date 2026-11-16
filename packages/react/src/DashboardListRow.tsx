@@ -31,7 +31,7 @@ export function Row(props: {
 	const body = (
 		<>
 			<span className="dd-list-name">
-				{d.title}
+				<span className="dd-list-title">{d.title}</span>
 				{d.unpublished === true ? <em>{messages.unpublished}</em> : null}
 			</span>
 			{d.description === undefined ? null : <span className="dd-list-desc">{d.description}</span>}

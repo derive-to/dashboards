@@ -18,7 +18,14 @@ describe("a records cursor", () => {
 	it("shows no row value: two sealed parts, neither holding a date or a status", async () => {
 		const next = String((await page()).body["next"]);
 		expect(next).toMatch(/^[\w-]+\.[\w-]+$/u);
-		expect(next).not.toMatch(/open|done|2026|t3/u);
+		// Neither the text nor its decoded bytes hold a row's status or date. A two-letter row id
+		// is not checked: random ciphertext holds any two letters often enough to fail by chance.
+		const decoded = next
+			.split(".")
+			.map((part) => Buffer.from(part, "base64url").toString("latin1"))
+			.join(" ");
+		expect(next).not.toMatch(/open|done|2026-\d\d/u);
+		expect(decoded).not.toMatch(/open|done|2026-\d\d/u);
 	});
 
 	it("is refused when altered, or used for the same tile under other filters", async () => {

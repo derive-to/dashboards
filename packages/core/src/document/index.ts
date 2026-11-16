@@ -43,3 +43,4 @@ export {
 	viewFor,
 	withView,
 } from "./view";
+export { smallestFor, viewLayout } from "./view-layout";

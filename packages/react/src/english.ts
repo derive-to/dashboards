@@ -14,6 +14,7 @@ export const ENGLISH: Messages = {
 	noAccess: "You don't have access to this data",
 	noData: "No data for this range",
 	noRows: "No rows",
+	soFar: "so far",
 	dashboardFailed: "This dashboard could not be loaded.",
 	dashboardUnreachable:
 		"Can't reach the server. Showing what was last loaded; it updates when the connection is back.",

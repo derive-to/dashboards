@@ -1,10 +1,11 @@
-import type { Doc, Tab } from "@derive-to/dashboards-core";
+import type { Doc, Tab, TileResult } from "@derive-to/dashboards-core";
 import type { Showing } from "./board";
 import { useDashboards } from "./context";
 import type { DashboardProps } from "./Dashboard";
 import { FilterBar } from "./FilterBar";
 import { Grid } from "./Grid";
 import { Header } from "./Header";
+import { Span, sharedSpan, spanKey } from "./Tile";
 import type { Board } from "./useBoard";
 import { linkTo } from "./view";
 
@@ -64,6 +65,17 @@ function EmptyTab({ onAdd }: { onAdd: () => void }) {
 	);
 }
 
+/** The span most tiles cover, said once under the filters; the tiles that cover it leave it out. */
+function DashboardSpan({ results }: { results: ReadonlyMap<string, TileResult> }) {
+	const shared = sharedSpan(results);
+	const one = [...results.values()].find((result) => spanKey(result) === shared);
+	return shared === undefined || one === undefined ? null : (
+		<div className="dd-span-all">
+			<Span result={one} />
+		</div>
+	);
+}
+
 /** The canvas: header, tabs, filters, and the grid with its marks. */
 export function Canvas(props: {
 	board: Board;
@@ -94,6 +106,7 @@ export function Canvas(props: {
 			<Dropped names={view.dropped} />
 			<Tabs doc={shown.doc} current={shown.tab} onSelect={view.setTab} />
 			<FilterBar controls={shown.doc.controls} picks={view.picks} onChange={view.setPicks} />
+			<DashboardSpan results={board.tiles.results} />
 			{edit.draft === undefined || !emptyTab(shown) ? null : <EmptyTab onAdd={add} />}
 			<Grid
 				doc={shown.doc}

@@ -53,6 +53,8 @@ export type CellProps = {
 	onStep: (widgetId: string, by: -1 | 1) => void;
 	first: boolean;
 	last: boolean;
+	/** The span the dashboard says once; a tile covering it leaves it out. */
+	sharedSpan: string | undefined;
 };
 
 const samePlace = (a: LayoutItem, b: LayoutItem) =>
@@ -125,6 +127,7 @@ export const Cell = memo(function Cell(props: CellProps) {
 				controlLabels={props.controlLabels}
 				actions={actions}
 				badge={badge}
+				sharedSpan={props.sharedSpan}
 			/>
 		</div>
 	);

@@ -43,6 +43,7 @@
 	"devDependencies": {
 		"@types/react": "catalog:",
 		"@types/react-dom": "catalog:",
+		"fast-check": "catalog:",
 		"happy-dom": "catalog:",
 		"react": "catalog:",
 		"react-dom": "catalog:"

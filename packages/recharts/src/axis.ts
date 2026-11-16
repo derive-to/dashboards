@@ -13,23 +13,71 @@ export function percentTicks(max: number, full: number): number[] {
 	return Array.from({ length: count + 1 }, (_v, i) => Number((i * step).toFixed(6)));
 }
 
+/**
+ * A value axis's ticks: from 0 up past the data in a step a person reads (1, 2, 2.5 or 5 times
+ * a power of ten), four or five steps, so it reads 0, 50, 100, 150 and never 35, 70, 105. A
+ * count steps in whole numbers only.
+ */
+export function niceTicks(max: number, whole: boolean): number[] {
+	if (!(max > 0)) return [0, 1];
+	const rough = max / 4;
+	const power = 10 ** Math.floor(Math.log10(rough));
+	const step =
+		[1, 2, 2.5, 5, 10]
+			.map((m) => m * power)
+			.filter((s) => !whole || Number.isInteger(s))
+			.find((s) => max / s <= 5) ?? Math.max(1, Math.ceil(rough));
+	const count = Math.ceil(max / step - 1e-9);
+	return Array.from({ length: count + 1 }, (_v, i) => Number((i * step).toPrecision(12)));
+}
+
 type Point = Readonly<Record<string, unknown>>;
 
-/** Counts tick in whole numbers (no 2.5 tasks); percents tick on round steps. */
-export function yAxis(series: readonly Series[], points: readonly Point[], locale?: string) {
-	const column = series[0]?.column;
-	const whole = column?.type === "int";
-	const full = column?.fraction === true ? 1 : 100;
+/**
+ * A value axis that reads at a glance: counts tick in whole numbers (no 2.5 tasks), percents on
+ * round steps of the whole, anything else on round steps from 0; a stacked chart reaches its
+ * tallest stack. Data below zero keeps the kit's own ticks, which reach both ways.
+ */
+export function yAxis(
+	series: readonly Series[],
+	points: readonly Point[],
+	locale?: string,
+	stacked = false,
+) {
+	const { whole, percentOf } = shapeOf(series[0]?.column);
 	const values = points.flatMap((p) =>
 		series.map((s) => p[s.key]).filter((v): v is number => typeof v === "number"),
 	);
-	const ticks =
-		column?.format === "percent" ? percentTicks(Math.max(0, ...values), full) : undefined;
+	const top = Math.max(0, ...(stacked ? stackedTops(series, points) : []), ...values);
+	const ticks = values.some((v) => v < 0) ? undefined : ticksFor(top, percentOf, whole);
 	return {
 		allowDecimals: !whole,
+		// Every round step is drawn: a short tile never skips to 10, 30, 50.
+		interval: 0 as const,
 		tickFormatter: axisFormat(series, locale),
-		...(ticks === undefined ? {} : { ticks, domain: [0, ticks.at(-1) ?? full] as const }),
+		...(ticks === undefined ? {} : { ticks, domain: [0, ticks.at(-1) ?? 1] as const }),
 	};
+}
+
+/** What an axis reads of its column: whole counts, and a percent's whole (1 or 100). */
+function shapeOf(column: Series["column"] | undefined) {
+	if (column === undefined) return { whole: false, percentOf: undefined };
+	const percentOf = column.format === "percent" ? (column.fraction === true ? 1 : 100) : undefined;
+	return { whole: column.type === "int", percentOf };
+}
+
+/** A percent axis ticks on steps of its whole; any other on round steps from 0. */
+const ticksFor = (top: number, percentOf: number | undefined, whole: boolean) =>
+	percentOf === undefined ? niceTicks(top, whole) : percentTicks(top, percentOf);
+
+/** Each point's total over its series: a stacked bar reaches its sum, not its tallest part. */
+function stackedTops(series: readonly Series[], points: readonly Point[]): number[] {
+	return points.map((p) =>
+		series.reduce((sum, s) => {
+			const v = p[s.key];
+			return typeof v === "number" && v > 0 ? sum + v : sum;
+		}, 0),
+	);
 }
 
 function axisFormat(series: readonly Series[], locale?: string) {
