@@ -1,0 +1,118 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { TileResult } from "@derive-to/dashboards-core";
+import { describe, expect, it } from "vitest";
+import { lastBucketOpen } from "../src/series";
+import { sharedSpan } from "../src/Tile";
+
+const calendar = { timezone: "UTC", weekStart: 1, fiscalYearStartMonth: 1 } as const;
+
+/** A weekly answer whose range ends at `to`, its last bucket the week of Nov 16. */
+const weekly = (to: string) => ({
+	columns: [{ id: "t", label: "Week", type: "time" as const, grain: "week" as const }],
+	rows: [["2026-11-09"], ["2026-11-16"]],
+	receipt: { range: { from: "2026-08-31T00:00:00Z", to }, calendar },
+});
+
+describe("the last time bucket", () => {
+	it("is running while the range ends inside it, and done once the range covers it", () => {
+		expect(lastBucketOpen(weekly("2026-11-17T15:00:00Z"))).toBe(true);
+		expect(lastBucketOpen(weekly("2026-11-22T23:59:59Z"))).toBe(false);
+	});
+
+	it("is never running without a time bucket", () => {
+		const byStatus = {
+			columns: [{ id: "d1", label: "Status", type: "string" as const }],
+			rows: [["done"]],
+			receipt: { range: { from: "2026-11-01T00:00:00Z", to: "2026-11-02T00:00:00Z" }, calendar },
+		};
+		expect(lastBucketOpen(byStatus)).toBe(false);
+	});
+});
+
+/** A tile answer over a range, as far as `sharedSpan` reads it. */
+const over = (from: string, to: string) =>
+	// SAFETY: sharedSpan reads only the receipt's range; the rest of an answer is not needed.
+	({
+		widgetId: "w",
+		rows: [],
+		columns: [],
+		receipt: { range: { from, to } },
+	}) as unknown as TileResult;
+
+describe("the span a dashboard says once", () => {
+	it("is the span most tiles cover", () => {
+		const results = new Map([
+			["a", over("2026-10-18", "2026-11-16")],
+			["b", over("2026-10-18", "2026-11-16")],
+			["c", over("2026-06-01", "2026-11-16")],
+		]);
+		expect(sharedSpan(results)).toBe("2026-10-18|2026-11-16");
+	});
+
+	it("is none when the tiles disagree or only one tile has a span", () => {
+		expect(
+			sharedSpan(
+				new Map([
+					["a", over("2026-10-18", "2026-11-16")],
+					["b", over("2026-06-01", "2026-11-16")],
+				]),
+			),
+		).toBeUndefined();
+		expect(sharedSpan(new Map([["a", over("2026-10-18", "2026-11-16")]]))).toBeUndefined();
+	});
+});
+
+// Tests run from the package folder, where the stylesheet sits.
+const theme = readFileSync(join(process.cwd(), "theme.css"), "utf8");
+
+/** A block's `--dd-*` colors by name. */
+const tokens = (block: string) =>
+	new Map([...block.matchAll(/--dd-([a-z-]+):\s*(#[0-9a-f]{6});/gu)].map((m) => [m[1], m[2]]));
+
+const luminance = (hex: string) => {
+	const [r, g, b] = [1, 3, 5].map((i) => {
+		const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
+		return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+	});
+	return 0.2126 * Number(r) + 0.7152 * Number(g) + 0.0722 * Number(b);
+};
+
+const contrast = (a: string, b: string) => {
+	const [hi, lo] = [luminance(a), luminance(b)].toSorted((x, y) => y - x);
+	return (Number(hi) + 0.05) / (Number(lo) + 0.05);
+};
+
+describe("the theme's colors", () => {
+	const light = tokens(theme.slice(theme.indexOf(":root {"), theme.indexOf("@media")));
+	const darkAt = theme.indexOf(':root[data-theme="dark"] {');
+	const dark = tokens(theme.slice(darkAt, theme.indexOf("}", darkAt)));
+
+	it.each([
+		["light", light],
+		["dark", dark],
+	])("read on their surfaces in %s: text 4.5:1, accents and status 3:1", (_mode, colors) => {
+		expect([...colors.keys()]).toEqual(
+			expect.arrayContaining(["ink", "muted", "surface", "bg", "accent", "danger", "good", "warn"]),
+		);
+		const on = (fg: string, bg: string) => contrast(String(colors.get(fg)), String(colors.get(bg)));
+		const low = [
+			["ink", "surface", 4.5],
+			["muted", "surface", 4.5],
+			["ink", "bg", 4.5],
+			["muted", "bg", 4.5],
+			["accent", "surface", 3],
+			["danger", "surface", 3],
+			["good", "surface", 3],
+			["warn", "surface", 3],
+		]
+			.map(([fg, bg, least]) => ({
+				fg,
+				bg,
+				ratio: on(String(fg), String(bg)),
+				least: Number(least),
+			}))
+			.filter((pair) => pair.ratio < pair.least);
+		expect(low).toEqual([]);
+	});
+});

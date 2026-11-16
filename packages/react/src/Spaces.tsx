@@ -109,3 +109,16 @@ export function Spaces(props: {
 		</>
 	);
 }
+
+/**
+ * The outline where a dragged tile will land, and where one moved by the keyboard is now, said
+ * to a screen reader (`arrange` writes it).
+ */
+export function Drop({ at }: { at: LayoutItem | undefined }) {
+	return (
+		<>
+			<span className="dd-placed dd-sr" role="status" />
+			{at === undefined ? null : <div className="dd-drop" aria-hidden="true" style={placeOf(at)} />}
+		</>
+	);
+}

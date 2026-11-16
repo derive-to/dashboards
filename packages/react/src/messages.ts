@@ -20,6 +20,8 @@ export type Messages = ReviewMessages &
 		noAccess: string;
 		noData: string;
 		noRows: string;
+		/** Beside the last time bucket while it is still running: its value is not final yet. */
+		soFar: string;
 		dashboardFailed: string;
 		/** A dashboard already shown, while the server cannot be reached. */
 		dashboardUnreachable: string;

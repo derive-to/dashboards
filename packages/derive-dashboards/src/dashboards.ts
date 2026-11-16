@@ -52,9 +52,14 @@ export function adapterFor(options: DashOptions, request: Request): DashAdapter 
 type Listed = {
 	id: string;
 	title: string;
+	description?: string;
 	version: number;
 	owner?: { id: string; kind: "user" | "agent" };
 };
+
+/** A description the list carries only when there is one to show. */
+const described = (description: string | undefined) =>
+	description === undefined || description.trim() === "" ? {} : { description };
 
 export async function listDashboards(
 	options: DashOptions,
@@ -68,12 +73,18 @@ export async function listDashboards(
 	);
 	const defaults = (options.dashboards ?? [])
 		.filter((d) => !customized.has(d.key))
-		.map((d) => ({ id: builtInId(d.key), title: d.document.meta.title, version: 0 }));
+		.map((d) => ({
+			id: builtInId(d.key),
+			title: d.document.meta.title,
+			...described(d.document.meta.description),
+			version: 0,
+		}));
 	return [
 		// A customized built-in keeps the id clients know it by.
 		...stored.map((d) => ({
 			id: d.defaultOf === undefined ? d.id : builtInId(d.defaultOf),
 			title: d.title,
+			...described(d.description),
 			version: d.currentVersion,
 			// A built-in's copy belongs to nobody, whoever first pressed Edit.
 			...(d.defaultOf === undefined ? { owner: { id: d.ownerId, kind: d.ownerKind } } : {}),

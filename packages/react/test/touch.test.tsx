@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Change } from "@derive-to/dashboards-core";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { DashboardList, DashboardsProvider, ENGLISH } from "../src/index";
 import { ghostPlaces } from "../src/Spaces";
@@ -111,14 +111,74 @@ describe("the dashboard list", () => {
 				<DashboardList onOpen={() => {}} linkFor={(id) => `/d/${id}`} />
 			</DashboardsProvider>,
 		);
-		const row = await screen.findByRole("button", { name: "Ops" });
-		expect(screen.getByRole("button", { name: "Plans" })).toHaveProperty(
-			"textContent",
-			"PlansDraft",
-		);
+		const row = await screen.findByRole("link", { name: "Ops" });
+		expect(row.getAttribute("href")).toBe("/d/d1");
+		expect(screen.getByRole("link", { name: "Plans" })).toHaveProperty("textContent", "PlansDraft");
 		expect(screen.queryByRole("button", { name: "Copy link to Plans" })).toBeNull();
 		const copy = screen.getByRole("button", { name: "Copy link to Ops" });
 		expect(row.compareDocumentPosition(copy) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 		expect(rule(".dd-list-copy")).toContain("white-space: nowrap");
+	});
+
+	it("never sizes Copy link like its row, so the row takes its own clicks", async () => {
+		const client = {
+			...fakeClient([]),
+			listDashboards: () =>
+				Promise.resolve({
+					dashboards: [{ id: "d1", title: "Ops", version: 1 }],
+					can: { create: false },
+				}),
+		};
+		render(
+			<DashboardsProvider client={client} locale="en-US">
+				<DashboardList onOpen={() => {}} linkFor={(id) => `/d/${id}`} />
+			</DashboardsProvider>,
+		);
+		const copy = await screen.findByRole("button", { name: "Copy link to Ops" });
+		// Every rule that stretches an element across its row (a row's own width, a transparent
+		// background, no border) must miss Copy link: stretched and invisible, it covered the row.
+		const stretching = [...theme.matchAll(/\n\t([^\n{}@]+) \{([^}]*)\}/gu)]
+			.filter((match) => /width: 100%/u.test(String(match[2])))
+			.flatMap((match) =>
+				String(match[1])
+					.split(",")
+					.map((one) => one.trim()),
+			);
+		expect(stretching).toContain(".dd-list-open");
+		expect(stretching.filter((selector) => copy.matches(selector))).toEqual([]);
+	});
+
+	it("shows each dashboard's description and opens it with a plain click only", async () => {
+		const opened: string[] = [];
+		const client = {
+			...fakeClient([]),
+			listDashboards: () =>
+				Promise.resolve({
+					dashboards: [
+						{ id: "default:reading", title: "Reading", description: "Who reads what.", version: 0 },
+					],
+					can: { create: false },
+				}),
+		};
+		render(
+			<DashboardsProvider client={client} locale="en-US">
+				<DashboardList
+					onOpen={(id) => {
+						opened.push(id);
+					}}
+					linkFor={(id) => `/d/${id}`}
+				/>
+			</DashboardsProvider>,
+		);
+		const row = await screen.findByRole("link", { name: "Reading" });
+		expect(row.textContent).toBe("ReadingWho reads what.");
+		const describedBy = String(row.getAttribute("aria-describedby"));
+		expect(document.querySelector(`#${CSS.escape(describedBy)}`)?.textContent).toBe(
+			"Who reads what.",
+		);
+		fireEvent.click(row, { metaKey: true });
+		expect(opened).toEqual([]);
+		fireEvent.click(row);
+		expect(opened).toEqual(["default:reading"]);
 	});
 });

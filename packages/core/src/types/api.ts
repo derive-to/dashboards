@@ -37,7 +37,14 @@ export type MetaResponse = {
 
 export type DashboardListResponse = {
 	/** `unpublished`: the caller's own new dashboard, which only they see until they publish it. */
-	dashboards: { id: string; title: string; version: number; unpublished?: true }[];
+	dashboards: {
+		id: string;
+		title: string;
+		/** What the dashboard shows, in a sentence, when it has one. */
+		description?: string;
+		version: number;
+		unpublished?: true;
+	}[];
 	/** Whether this viewer may make a new dashboard: `edit` on the tenant, and a store. */
 	can: { create: boolean };
 };
@@ -222,4 +229,4 @@ export type CoreContract = {
  * than reading a shape it does not know. A test recomputes it from the answer schemas, so a
  * change to an answer fails until this is updated.
  */
-export const CONTRACT_VERSION = "1a5793ca2a46d9e9";
+export const CONTRACT_VERSION = "f999ff7ebd6624b2";

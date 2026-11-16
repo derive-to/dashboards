@@ -1,4 +1,4 @@
-import { type LayoutItem, placeItem, type Tab } from "@derive-to/dashboards-core";
+import { type LayoutItem, placeItem, smallestFor, type Tab } from "@derive-to/dashboards-core";
 import { type KeyboardEvent, type PointerEvent, useMemo, useRef, useState } from "react";
 import {
 	commit,
@@ -42,6 +42,10 @@ type Arranging = {
 	placedAt: (item: LayoutItem) => string;
 };
 
+/** The smallest the tile's kind reads at, from the draft's own widget. */
+const leastOf = (a: Arranging, item: LayoutItem) =>
+	smallestFor(a.edit().draft?.doc.widgets[item.widget]?.kind);
+
 /** An arrow key on a handle: a cell's move (or with Shift, a resize), then where the tile is now. */
 const onKey =
 	(a: Arranging, send: (wanted: LayoutItem) => Promise<void>, item: LayoutItem, mode: Mode) =>
@@ -49,7 +53,8 @@ const onKey =
 		const key = KEYS[event.key];
 		if (key === undefined || a.edit().busy) return;
 		event.preventDefault();
-		const wanted = nextStep(a.tab(), item, event.shiftKey ? "resize" : mode, key);
+		const how = { mode: event.shiftKey ? ("resize" as const) : mode, least: leastOf(a, item) };
+		const wanted = nextStep(a.tab(), item, how, key);
 		// A screen reader hears where the tile is now, and its size, not only "saved".
 		// Read once the saved layout is drawn: right after the save, the tab is still the old one.
 		const said = async () => {
@@ -85,7 +90,7 @@ function handlers(
 			const cell = event.currentTarget.closest<HTMLElement>(".dd-cell");
 			const { clientX: x0, clientY: y0 } = event;
 			const last = { clientX: x0, clientY: y0 };
-			drag.current = { mode, x0, y0, start: item, step, cell, last };
+			drag.current = { mode, x0, y0, start: item, step, cell, last, least: leastOf(a, item) };
 			show(item, mode === "move" ? item : undefined);
 		},
 		onPointerMove: (event: PointerEvent<HTMLElement>) => {

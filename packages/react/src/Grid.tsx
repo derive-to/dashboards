@@ -12,9 +12,9 @@ import { Cell } from "./Cell";
 import { useDashboards } from "./context";
 import type { DraftEditor } from "./draft";
 import type { Ghost, Mark } from "./marks";
-import { placeOf } from "./place";
-import { Spaces } from "./Spaces";
+import { Drop, Spaces } from "./Spaces";
 import { useSameWidgets, useStable } from "./stable";
+import { useViewGrid } from "./view-grid";
 
 export type GridProps = {
 	doc: Doc;
@@ -37,19 +37,6 @@ export type GridProps = {
 /** Each filter control's label by id, made once per set of controls rather than per tile. */
 function useControlLabels(controls: Doc["controls"]) {
 	return useMemo(() => new Map(controls.map((c) => [c.id, c.label])), [controls]);
-}
-
-/**
- * The outline where a dragged tile will land, and where one moved by the keyboard is now, said
- * to a screen reader (`arrange` writes it).
- */
-function Drop({ at }: { at: LayoutItem | undefined }) {
-	return (
-		<>
-			<span className="dd-placed dd-sr" role="status" />
-			{at === undefined ? null : <div className="dd-drop" aria-hidden="true" style={placeOf(at)} />}
-		</>
-	);
 }
 
 /** Focuses the first of `selectors` that matches in a widget's cell, once it is drawn. */
@@ -133,7 +120,8 @@ export function Grid(props: GridProps) {
 	const widgets = useSameWidgets(doc.widgets);
 	const { onEdit, onRemove, onStep } = useTileCalls(edit, props);
 	const editing = edit.draft !== undefined && arrangeable;
-	const cells = useReadingOrder(props.tab.layout, arrange.layout);
+	const view = useViewGrid(props.tab.layout, widgets, props.results);
+	const cells = useReadingOrder(props.tab.layout, editing ? arrange.layout : view.layout);
 	return (
 		<div ref={arrange.gridRef} className="dd-grid">
 			{edit.draft === undefined ? null : (
@@ -168,6 +156,7 @@ export function Grid(props: GridProps) {
 						onStep={onStep}
 						first={cells[0]?.widget === item.widget}
 						last={cells.at(-1)?.widget === item.widget}
+						sharedSpan={view.sharedSpan}
 					/>
 				);
 			})}

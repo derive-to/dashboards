@@ -61,11 +61,11 @@ jobs:
         run: pnpm --filter example-acme start
       - name: Library overhead has not regressed (median under 1 ms; the p95 gate is measured on the reference machine)
         run: pnpm --filter example-acme bench:ci
-      - name: The CLI checks the sample's model against its database and migrates its store
+      - name: The CLI checks the sample's model against its database and makes its tables
         working-directory: examples/acme
         run: |
           node ../../packages/derive-dashboards/dist/cli/bin.mjs check
-          node ../../packages/derive-dashboards/dist/cli/bin.mjs migrate
+          node ../../packages/derive-dashboards/dist/cli/bin.mjs create-tables
 
   runtimes:
     name: Bun and Deno load the built package
