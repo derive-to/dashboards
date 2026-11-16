@@ -1,0 +1,234 @@
+{
+  "machine": {
+    "date": "2026-11-16T15:29:39.919Z",
+    "source": {
+      "commit": "02ed578",
+      "dirty": false
+    },
+    "cpu": "Apple M4 Pro",
+    "cores": 14,
+    "memoryGb": 48,
+    "os": "Darwin 25.6.0",
+    "node": "v22.21.1",
+    "postgres": "16.11 (Homebrew)",
+    "settings": {
+      "max_connections": "100",
+      "shared_buffers": "327688kB",
+      "work_mem": "4096kB"
+    },
+    "rows": {
+      "invoice": 100000,
+      "person": 24,
+      "project": 12,
+      "task": 1000000
+    }
+  },
+  "samples": {
+    "cold": "each tile's first request on a new server and pool, as the admin, after fill and ANALYZE",
+    "warm": "30 rounds of every tile; viewers admin, row-policy member and the other tenant's admin in turn",
+    "drill": "30 Breakdown requests from the first status bar, as the admin",
+    "concurrent": "N workers each requesting tiles back to back for 5 s; throughput over the real elapsed span",
+    "saturated": "40 tile requests at once on a pool of 2, each abandoned after 150 ms"
+  },
+  "pool": 10,
+  "tiles": {
+    "cold": {
+      "open": 82.7,
+      "doneRate": 29.5,
+      "hours": 42.8,
+      "avgHours": 42.4,
+      "cycle": 28.9,
+      "created": 180.2,
+      "byStatus": 30.2,
+      "byAssignee": 52.8,
+      "workload": 119,
+      "statusShare": 30.3,
+      "revenue": 20.7
+    },
+    "warm": {
+      "n": 330,
+      "p50": 31,
+      "p95": 124,
+      "max": 182.9
+    },
+    "byTile": {
+      "open": {
+        "p50": 55.2,
+        "p95": 58.9
+      },
+      "doneRate": {
+        "p50": 27.6,
+        "p95": 29
+      },
+      "hours": {
+        "p50": 41.7,
+        "p95": 43.8
+      },
+      "avgHours": {
+        "p50": 41.5,
+        "p95": 42.8
+      },
+      "cycle": {
+        "p50": 27.3,
+        "p95": 28.7
+      },
+      "created": {
+        "p50": 174,
+        "p95": 179.3
+      },
+      "byStatus": {
+        "p50": 28.9,
+        "p95": 30.1
+      },
+      "byAssignee": {
+        "p50": 49,
+        "p95": 50.5
+      },
+      "workload": {
+        "p50": 113.9,
+        "p95": 119
+      },
+      "statusShare": {
+        "p50": 28.9,
+        "p95": 30.5
+      },
+      "revenue": {
+        "p50": 19.2,
+        "p95": 20.5
+      }
+    }
+  },
+  "drill": {
+    "n": 30,
+    "p50": 51.2,
+    "p95": 52.3,
+    "max": 55.2
+  },
+  "concurrent": [
+    {
+      "workers": 1,
+      "elapsedS": 5.02,
+      "perSecond": 22,
+      "failed": 0,
+      "n": 113,
+      "p50": 31.6,
+      "p95": 115.7,
+      "max": 118
+    },
+    {
+      "workers": 8,
+      "elapsedS": 5.09,
+      "perSecond": 95,
+      "failed": 0,
+      "n": 484,
+      "p50": 59.3,
+      "p95": 190,
+      "max": 433.5
+    },
+    {
+      "workers": 32,
+      "elapsedS": 5.3,
+      "perSecond": 95,
+      "failed": 0,
+      "n": 505,
+      "p50": 291.7,
+      "p95": 528.1,
+      "max": 1006.5
+    }
+  ],
+  "saturated": {
+    "statuses": {
+      "200": 6,
+      "499": 34
+    },
+    "stillRunning": 0,
+    "afterwards": 200,
+    "idle": 1,
+    "total": 1
+  },
+  "budgets": [
+    {
+      "budget": "tile open: warm p95 at most 250 ms",
+      "value": 58.9,
+      "pass": true
+    },
+    {
+      "budget": "tile doneRate: warm p95 at most 250 ms",
+      "value": 29,
+      "pass": true
+    },
+    {
+      "budget": "tile hours: warm p95 at most 250 ms",
+      "value": 43.8,
+      "pass": true
+    },
+    {
+      "budget": "tile avgHours: warm p95 at most 250 ms",
+      "value": 42.8,
+      "pass": true
+    },
+    {
+      "budget": "tile cycle: warm p95 at most 250 ms",
+      "value": 28.7,
+      "pass": true
+    },
+    {
+      "budget": "tile created: warm p95 at most 250 ms",
+      "value": 179.3,
+      "pass": true
+    },
+    {
+      "budget": "tile byStatus: warm p95 at most 250 ms",
+      "value": 30.1,
+      "pass": true
+    },
+    {
+      "budget": "tile byAssignee: warm p95 at most 250 ms",
+      "value": 50.5,
+      "pass": true
+    },
+    {
+      "budget": "tile workload: warm p95 at most 250 ms",
+      "value": 119,
+      "pass": true
+    },
+    {
+      "budget": "tile statusShare: warm p95 at most 250 ms",
+      "value": 30.5,
+      "pass": true
+    },
+    {
+      "budget": "tile revenue: warm p95 at most 250 ms",
+      "value": 20.5,
+      "pass": true
+    },
+    {
+      "budget": "drill: p95 at most 150 ms",
+      "value": 52.3,
+      "pass": true
+    },
+    {
+      "budget": "1 viewers at once: no failed request",
+      "value": 0,
+      "pass": true
+    },
+    {
+      "budget": "8 viewers at once: no failed request",
+      "value": 0,
+      "pass": true
+    },
+    {
+      "budget": "32 viewers at once: no failed request",
+      "value": 0,
+      "pass": true
+    },
+    {
+      "budget": "abandoned requests: 499, nothing still running, the next answers",
+      "value": {
+        "200": 6,
+        "499": 34
+      },
+      "pass": true
+    }
+  ]
+}
