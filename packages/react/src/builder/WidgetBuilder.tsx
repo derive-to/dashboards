@@ -5,7 +5,7 @@ import { CalcSection } from "./Calcs";
 import { FilterSection } from "./Filters";
 import { GroupSection } from "./Groups";
 import { Preview } from "./Preview";
-import { Chip, MeasureSection } from "./Sections";
+import { Chip, KeptNote, MeasureSection } from "./Sections";
 import { TimeSection } from "./Time";
 import { type Builder, useBuilder } from "./useBuilder";
 
@@ -207,6 +207,7 @@ export function WidgetBuilder({
 				<div className="dd-builder-main">
 					<Kinds b={b} />
 					<DashboardNote b={b} controls={controls} />
+					<KeptNote b={b} />
 					<Preview b={b} data />
 				</div>
 			</div>

@@ -90,6 +90,17 @@ export const ENGLISH: Messages = {
 	refOf: { total: "all rows", bucket: "its period", previous: "previous period" },
 	removedCalcs: (names) =>
 		`Removed ${names.join(", ")}: a change compares the whole range with the one before, so it needs no breakdown and a comparison.`,
+	keptAside: ({ display, queries }) => {
+		const parts = [
+			...(display ? ["its display settings"] : []),
+			...(queries.length === 0
+				? []
+				: [
+						`its ${queries.map((q) => `"${q}"`).join(", ")} ${queries.length === 1 ? "query" : "queries"}`,
+					]),
+		];
+		return `Kept as they are: ${parts.join(" and ")}. This builder edits the title, the chart and the main query.`;
+	},
 	followsFilters: (labels) =>
 		labels.length === 0
 			? "On the dashboard: no dashboard filter applies to it."

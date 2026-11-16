@@ -92,6 +92,8 @@ export type Messages = ReviewMessages &
 		refOf: Record<"total" | "bucket" | "previous", string>;
 		/** Under Over time: calcs a change of time removed, since they no longer fit. */
 		removedCalcs: (names: readonly string[]) => string;
+		/** What the builder keeps as it was, though it cannot edit it. */
+		keptAside: (kept: { display: boolean; queries: readonly string[] }) => string;
 		/** Under the chart kinds: which dashboard filters the widget will follow. */
 		followsFilters: (labels: readonly string[]) => string;
 		/** The grip that reorders a group. */

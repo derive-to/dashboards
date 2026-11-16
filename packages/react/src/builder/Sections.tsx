@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { useDashboards } from "../context";
+import { keptAside } from "./base";
 import { measureOptions } from "./options";
 import { Picker } from "./Picker";
 import type { Builder } from "./useBuilder";
@@ -110,4 +111,12 @@ export function MeasureSection({ b }: SectionProps) {
 			) : null}
 		</Section>
 	);
+}
+
+/** One plain line: what this widget has that the builder keeps but does not edit. */
+export function KeptNote({ b }: { b: Builder }) {
+	const { messages } = useDashboards();
+	const kept = keptAside(b.state);
+	if (!kept.display && kept.queries.length === 0) return null;
+	return <p className="dd-builder-note">{messages.keptAside(kept)}</p>;
 }

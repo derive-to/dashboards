@@ -23,6 +23,11 @@ export type BuilderState = {
 	query: StoredQuery | undefined;
 	/** Calcs the last change removed because they no longer fit, by name; cleared by the next. */
 	removed?: readonly string[];
+	/**
+	 * The widget it opened, when it edits one: what the builder does not edit (its display
+	 * settings, other named queries, a plugin's own fields) is saved back as it was.
+	 */
+	base?: Widget;
 };
 
 export const LAST_30_DAYS: DateRange = { last: 30, unit: "day", includeCurrent: true };
@@ -31,7 +36,23 @@ export function emptyBuilder(widget?: Widget): BuilderState {
 	const query = widget?.queries.main;
 	if (widget === undefined || query === undefined)
 		return { title: "", titleSet: false, kind: "number", kindSet: false, query: undefined };
-	return { title: widget.title, titleSet: true, kind: widget.kind, kindSet: true, query };
+	return {
+		title: widget.title,
+		titleSet: true,
+		kind: widget.kind,
+		kindSet: true,
+		query,
+		base: widget,
+	};
+}
+
+/** What the builder keeps but does not edit: display settings and other named queries. */
+export function keptAside(state: BuilderState): { display: boolean; queries: readonly string[] } {
+	const base = state.base;
+	return {
+		display: base?.display !== undefined && Object.keys(base.display).length > 0,
+		queries: Object.keys(base?.queries ?? {}).filter((name) => name !== "main"),
+	};
 }
 
 export const lastPart = (member: string) => member.split(".").at(-1) ?? member;
@@ -102,12 +123,16 @@ export function setTitle(meta: Meta, state: BuilderState, title: string): Builde
 	return { ...state, title, titleSet: true };
 }
 
-/** The widget to save, or undefined until it has a measure. */
+/**
+ * The widget to save, or undefined until it has a measure. An edited widget keeps everything the
+ * builder does not edit; only its kind, title and main query change.
+ */
 export function widgetOf(state: BuilderState): Widget | undefined {
 	if (state.query === undefined) return undefined;
 	return {
+		...state.base,
 		kind: state.kind,
 		title: state.title || "Untitled widget",
-		queries: { main: state.query },
+		queries: { ...state.base?.queries, main: state.query },
 	};
 }
