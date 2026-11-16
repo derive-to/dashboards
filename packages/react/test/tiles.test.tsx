@@ -165,10 +165,10 @@ describe("tile answers", () => {
 				answer={{
 					widgetId: "read",
 					columns: [
-						{ id: "d1", label: "Title", type: "string" },
-						{ id: "d2", label: "Author", type: "string" },
-						{ id: "d3", label: "Id", type: "string" },
-						{ id: "m1", label: "Views", type: "int" },
+						{ id: "d1", role: "dimension", label: "Title", type: "string" },
+						{ id: "d2", role: "dimension", label: "Author", type: "string" },
+						{ id: "d3", role: "dimension", label: "Id", type: "string" },
+						{ id: "m1", role: "measure", label: "Views", type: "int" },
 					],
 					rows: [
 						["Q4 plan", "Maya Chen", "ab 1", { t: "int", v: "312" }],
@@ -194,9 +194,9 @@ describe("tile answers", () => {
 				answer={{
 					widgetId: "share",
 					columns: [
-						{ id: "m_part", label: "Agents", type: "int" },
-						{ id: "m_whole", label: "All", type: "int" },
-						{ id: "c_share", label: "Share", type: "float", format: "percent" },
+						{ id: "m_part", role: "measure", label: "Agents", type: "int" },
+						{ id: "m_whole", role: "measure", label: "All", type: "int" },
+						{ id: "c_share", role: "calc", label: "Share", type: "float", format: "percent" },
 					],
 					rows: [[{ t: "int", v: "30" }, { t: "int", v: "120" }, 25]],
 					status: "complete",

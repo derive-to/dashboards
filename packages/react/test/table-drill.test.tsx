@@ -10,9 +10,9 @@ afterEach(cleanup);
 const answer = {
 	widgetId: "byAssignee",
 	columns: [
-		{ id: "d1", label: "Assignee", type: "string", member: "task.assignee" },
-		{ id: "m1", label: "Hours", type: "decimal" },
-		{ id: "m2", label: "Tasks", type: "int" },
+		{ id: "d1", role: "dimension", label: "Assignee", type: "string", member: "task.assignee" },
+		{ id: "m1", role: "measure", label: "Hours", type: "decimal" },
+		{ id: "m2", role: "measure", label: "Tasks", type: "int" },
 	],
 	rows: [["Ada", { t: "decimal", v: "12.5" }, { t: "int", v: "3" }]],
 	status: "complete",

@@ -5,9 +5,14 @@ import type { IsoInstant, Issue, SourceName } from "../types/primitives";
 
 /** The answer's shape: its columns, its rows in one layout, and the receipt of what was read. */
 
+/** What a column is: the time bucket, a field the rows are grouped by, a measure, or a calc. */
+export type ColumnRole = "time" | "dimension" | "measure" | "calc";
+
 export type ResultColumn = {
 	/** The query's id for this column: `m1`, `d1`, `c1`, or `t` for the time bucket. */
 	id: string;
+	/** What the column is. Read this, never the id's first letter. */
+	role: ColumnRole;
 	label: string;
 	type: "string" | "number" | "boolean" | "time" | "int" | "decimal" | "float";
 	unit?: Unit;
@@ -15,6 +20,11 @@ export type ResultColumn = {
 	member?: string;
 	/** On the time bucket column: the grain its labels name. */
 	grain?: Grain;
+	/**
+	 * On a dimension whose model declares its values: those values, in the model's order. A chart
+	 * gives each a colour by its place here, so a value keeps its colour whatever else is drawn.
+	 */
+	values?: readonly string[];
 	/** On a calc's column, or a ratio the model reads as a percent: how its values read. */
 	format?: Format;
 	/** On a calc that reads the comparison period: a change, shown with its sign (+3.2%). */
@@ -46,6 +56,28 @@ export type Receipt = {
 	warnings: readonly Issue[];
 };
 
+/**
+ * One time bucket of an answer, as instants: where a chart draws it on a time axis, and whether
+ * its value is whole.
+ */
+export type TimeBucket = {
+	/** The bucket's name: the value of the rows' time column. */
+	label: string;
+	/** Its first instant. */
+	from: IsoInstant;
+	/** The first instant of the bucket after it. */
+	to: IsoInstant;
+	/**
+	 * Set when the answer's range covers only part of the bucket, so its value is not the whole
+	 * bucket's: the range starts after `from` ("start"), ends before `to` ("end", as the week
+	 * still running does), or both.
+	 */
+	partial?: "start" | "end" | "both";
+};
+
+/** The time buckets an answer's rows name, in time order. */
+export type TimeAxis = { grain: Grain; buckets: readonly TimeBucket[] };
+
 /** A dimension cell for many values: `other`, those a limit left out; `all`, every one (a total). */
 export type Mark = { mark: "other" | "all" };
 
@@ -62,8 +94,10 @@ export type ResultRows = readonly (readonly ResultCell[])[];
 export type Result = {
 	rows: ResultRows;
 	columns: readonly ResultColumn[];
-	/** The comparison period's rows, in the same layout. */
-	compare?: { rows: ResultRows; range: ResolvedRange };
+	/** With a time grain: the buckets the rows name, as instants. */
+	time?: TimeAxis;
+	/** The comparison period's rows, in the same layout, and with a time grain its own buckets. */
+	compare?: { rows: ResultRows; range: ResolvedRange; time?: TimeAxis };
 	status: "complete" | "truncated";
 	receipt: Receipt;
 };

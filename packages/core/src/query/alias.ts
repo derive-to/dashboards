@@ -18,3 +18,14 @@ export function lineAlias(text: string): MeasureAlias | CalcAlias | undefined {
 	const n = Number(text.slice(1));
 	return text.startsWith("m") ? `m${n}` : `c${n}`;
 }
+
+/**
+ * What a result column's id names: `t` is the time bucket, any other id the query's alias for
+ * it. Only for a column drawn before columns carried their `role` (a drill link sealed by an
+ * earlier release); every other reader reads the role.
+ */
+export function idRole(id: string): "time" | AliasPart["kind"] {
+	if (id === "t") return "time";
+	if (id.startsWith("m")) return "measure";
+	return id.startsWith("d") ? "dimension" : "calc";
+}

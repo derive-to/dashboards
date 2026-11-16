@@ -1,9 +1,11 @@
-import type { TileResult, Widget } from "@derive-to/dashboards-core";
-import { memo, type ReactNode } from "react";
+import { sharedDisplay, type TileResult, type Widget } from "@derive-to/dashboards-core";
+import { memo, type ReactNode, useContext, useState } from "react";
 import { useDashboards } from "./context";
 import { useTileDrill } from "./drill/host";
 import type { TileDrill } from "./drill/props";
 import { formatInstantAt } from "./format";
+import { SeriesSlotsContext } from "./scope";
+import { seriesSlots } from "./series-slots";
 
 type Props = {
 	widgetId: string;
@@ -70,15 +72,14 @@ const Body = memo(function Body({
 	drill,
 }: Pick<Props, "widget" | "result" | "loading"> & { drill: TileDrill | undefined }) {
 	const { renderers, locale, messages, link } = useDashboards();
+	// Outside a dashboard (one tile on a page of the host's) the tile keeps a book of its own, so
+	// a filter still repaints no series of it.
+	const shared = useContext(SeriesSlotsContext);
+	const [own] = useState(seriesSlots);
+	const slots = shared ?? own;
 	if (!drawable(result)) {
-		const empty = widget.display?.empty;
-		return (
-			<TileState
-				result={result}
-				loading={loading}
-				empty={typeof empty === "string" ? empty : messages.noData}
-			/>
-		);
+		const { empty } = sharedDisplay(widget.display);
+		return <TileState result={result} loading={loading} empty={empty ?? messages.noData} />;
 	}
 	const Renderer = renderers[widget.kind] ?? renderers.table;
 	return Renderer === undefined ? null : (
@@ -89,6 +90,7 @@ const Body = memo(function Body({
 			{...(locale === undefined ? {} : { locale })}
 			{...(drill === undefined ? {} : { drill })}
 			{...(link === undefined ? {} : { link })}
+			slots={slots}
 		/>
 	);
 });

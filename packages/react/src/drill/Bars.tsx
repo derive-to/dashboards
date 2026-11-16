@@ -1,4 +1,4 @@
-import { type DrillGroupedView, isMark, type ResultCell } from "@derive-to/dashboards-core";
+import { type DrillGroupedView, isMark, type ResultCell, roleOf } from "@derive-to/dashboards-core";
 import { useDashboards } from "../context";
 import { formatBucket, formatCell, plotValue } from "../format";
 import { rowEntry } from "./state";
@@ -36,7 +36,7 @@ function valueName(
 /** The line's column: the one named, else the first value column. */
 const lineAt = (view: DrillGroupedView, entry: string | undefined) => {
 	const named = view.answer.columns.findIndex((c) => c.id === entry);
-	return named >= 0 ? named : view.answer.columns.findIndex((c) => c.id.startsWith("m"));
+	return named >= 0 ? named : view.answer.columns.findIndex((c) => roleOf(c) === "measure");
 };
 
 type Bar = { name: string; width: number; negative: boolean; text: string };

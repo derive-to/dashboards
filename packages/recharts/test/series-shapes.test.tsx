@@ -6,14 +6,20 @@ import { tooltipFormat } from "../src/parts";
 
 type Rows = Pick<TileAnswer, "columns" | "rows">;
 
-const usd = { id: "m1", label: "Amount", type: "decimal", unit: "USD" } as const;
-const count = { id: "m2", label: "Orders", type: "int" } as const;
-const share = { id: "m3", label: "Paid", type: "decimal", format: "percent" } as const;
+const usd = { id: "m1", role: "measure", label: "Amount", type: "decimal", unit: "USD" } as const;
+const count = { id: "m2", role: "measure", label: "Orders", type: "int" } as const;
+const share = {
+	id: "m3",
+	role: "measure",
+	label: "Paid",
+	type: "decimal",
+	format: "percent",
+} as const;
 
 describe("chart shapes", () => {
 	it("reads keys and values by their role, in any column order", () => {
 		const answer: Rows = {
-			columns: [usd, { id: "d1", label: "Region", type: "string" }],
+			columns: [usd, { id: "d1", role: "dimension", label: "Region", type: "string" }],
 			rows: [[{ t: "decimal", v: "10" }, "West"]],
 		};
 		const drawn = toSeries(answer, { locale: "en-US" });
@@ -23,7 +29,7 @@ describe("chart shapes", () => {
 
 	it("puts a second unit on the right axis and names a third as not drawn", () => {
 		const answer: Rows = {
-			columns: [{ id: "d1", label: "Month", type: "string" }, usd, count, share],
+			columns: [{ id: "d1", role: "dimension", label: "Month", type: "string" }, usd, count, share],
 			rows: [["Oct", { t: "decimal", v: "10" }, 3, { t: "decimal", v: "50" }]],
 		};
 		const drawn = toSeries(answer, { locale: "en-US" });
@@ -37,8 +43,8 @@ describe("chart shapes", () => {
 	it("names the values a split cannot draw instead of dropping them", () => {
 		const answer: Rows = {
 			columns: [
-				{ id: "d1", label: "Region", type: "string" },
-				{ id: "d2", label: "Status", type: "string" },
+				{ id: "d1", role: "dimension", label: "Region", type: "string" },
+				{ id: "d2", role: "dimension", label: "Status", type: "string" },
 				usd,
 				count,
 			],
@@ -51,7 +57,7 @@ describe("chart shapes", () => {
 
 	it("shows the exact cell in a tooltip, even from a copy of the point", () => {
 		const answer = {
-			columns: [{ id: "d1", label: "Month", type: "string" }, usd, count],
+			columns: [{ id: "d1", role: "dimension", label: "Month", type: "string" }, usd, count],
 			rows: [["Oct", { t: "decimal", v: "9007199254740993" }, 7]],
 		} as unknown as TileAnswer;
 		const drawn = toSeries(answer, { locale: "en-US" });

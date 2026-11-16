@@ -1,0 +1,103 @@
+import type { ResultCell, ResultColumn } from "@derive-to/dashboards-core";
+
+// A series' place in the palette follows the series, never its position in a chart. Position
+// repaints every survivor when a filter removes one series, and gives one value two colours on
+// two tiles. A slot is a whole number from 0: a renderer reads its colour (and a line its dash)
+// from it, round its palette.
+
+/** A series that is one value of the fields a chart splits by. */
+export type SplitSeries = {
+	/** The columns the chart splits by, after its x axis. */
+	by: readonly ResultColumn[];
+	/** The series' key: its raw values, as `toSeries` keys them. */
+	key: string;
+	/** Its raw cells, one per column of `by`. */
+	cells: readonly ResultCell[];
+};
+
+/** A book of palette places: the same value of the same field, the same place, every time it is asked. */
+export type SeriesSlots = { of: (series: SplitSeries) => number };
+
+/** The place the model gives a value: its index among the values its field declares, in the model's order. */
+function declaredSlot(series: SplitSeries): number | undefined {
+	const [column, ...more] = series.by;
+	const [cell] = series.cells;
+	if (column?.values === undefined || more.length > 0 || typeof cell !== "string") return undefined;
+	const index = column.values.indexOf(cell);
+	return index === -1 ? undefined : index;
+}
+
+/** The lowest place no value of the field has, at or after the places its declared values hold. */
+function freeSlot(taken: ReadonlyMap<string, number>, from: number): number {
+	const used = new Set(taken.values());
+	let slot = from;
+	while (used.has(slot)) slot += 1;
+	return slot;
+}
+
+/**
+ * A new book. A value whose field declares its values in the model takes its place among them,
+ * so its colour is the same on every dashboard and every load. Any other value takes the next
+ * free place of its field the first time it is drawn, and keeps it while the book lives: a
+ * dashboard keeps one book, so a filter never repaints a series and every tile agrees.
+ *
+ * Known gap: a field that declares no values has no place that outlives the page, so after a
+ * reload its values are placed again in the order they are first drawn. Declare the field's
+ * `values` in the model, or a widget's `display.colors`, to fix a colour for good. A chart
+ * split by two fields places each pair of values, and series that are measures go by position.
+ */
+export function seriesSlots(): SeriesSlots {
+	const fields = new Map<string, Map<string, number>>();
+	return {
+		of(series) {
+			const field = series.by.map((c) => c.member ?? c.id).join("|");
+			const taken = fields.get(field) ?? new Map<string, number>();
+			fields.set(field, taken);
+			// The model's place first: a value placed before its field declared it moves to it.
+			const declared = declaredSlot(series);
+			const had = declared ?? taken.get(series.key);
+			if (had !== undefined) {
+				taken.set(series.key, had);
+				return had;
+			}
+			const after = series.by.length === 1 ? (series.by[0]?.values?.length ?? 0) : 0;
+			const slot = freeSlot(taken, after);
+			taken.set(series.key, slot);
+			return slot;
+		},
+	};
+}
+
+/**
+ * The palette colour of each series of one chart, as an index into a palette of `size`
+ * colours; none for a series with no slot (Other). A series takes its slot's colour. Two slots
+ * a palette apart would take the same one, so when the chart has a colour to spare the series
+ * with the higher slot takes the first colour no series of the chart has: within one chart
+ * colours stay apart for as long as the palette allows, as they did when colour went by
+ * position. Only past the palette's size do two series share a colour.
+ */
+export function chartColors(
+	series: readonly { slot?: number }[],
+	size: number,
+): (number | undefined)[] {
+	// The lowest slots keep their own colour: a declared value before one placed later.
+	const bySlot = series
+		.flatMap((s, at) => (s.slot === undefined ? [] : [{ at, slot: s.slot }]))
+		.toSorted((a, b) => a.slot - b.slot);
+	const colors = new Map<number, number>();
+	const used = new Set<number>();
+	const take = (at: number, color: number) => {
+		colors.set(at, color);
+		used.add(color);
+	};
+	const waiting = bySlot.filter(({ at, slot }) => {
+		if (used.has(slot % size)) return true;
+		take(at, slot % size);
+		return false;
+	});
+	for (const { at, slot } of waiting) {
+		const free = Array.from({ length: size }, (_v, i) => i).find((i) => !used.has(i));
+		take(at, free ?? slot % size);
+	}
+	return series.map((_s, at) => colors.get(at));
+}

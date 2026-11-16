@@ -174,6 +174,8 @@ export const DOCUMENT_REFUSALS = {
 	DOCUMENT_TOO_NEW:
 		"A dashboard document was written by a newer version of the library than this one.",
 	CONTROL_UNKNOWN: "The edit names a control that does not exist.",
+	DISPLAY_INVALID:
+		"An edit sets a widget's display option to the wrong type for its kind (a line's colors that is not a map of colours). Named in the issues of EDIT_REFUSED; the reducer itself applies any display, so a draft's stored commands replay.",
 	LOCK_UNKNOWN: "The edit names a lock that does not exist.",
 	TAB_UNKNOWN: "The edit names a tab that does not exist.",
 	TAB_EXISTS: "A tab with that id already exists.",

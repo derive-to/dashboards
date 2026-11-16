@@ -1,40 +1,20 @@
-import {
-	isMark,
-	type ResultCell,
-	type ResultColumn,
-	type TileAnswer,
-	type Widget,
-} from "@derive-to/dashboards-core";
-import type { ReactNode } from "react";
-import type { LinkComponent } from "../context";
+import { isMark, type ResultCell, type ResultColumn, roleOf } from "@derive-to/dashboards-core";
 import type { TileDrill } from "../drill/props";
 import { formatCell } from "../format";
 import type { CellFormat, Messages } from "../messages";
 import { ListTile } from "./list";
+import type { TileRenderer, TileRendererProps } from "./props";
 
-/**
- * What a renderer draws, and how: pass the props as `formatCell`'s format to use both. `drill`
- * is there when drilling is on: spread `drill.props(row, entry)` on a mark to make it open.
- */
-export type TileRendererProps = {
-	answer: TileAnswer;
-	widget: Widget;
-	locale?: string;
-	messages: Messages;
-	drill?: TileDrill;
-	/** The provider's link component, for a renderer that links rows into the app. */
-	link?: LinkComponent;
-};
-/** Draws one tile's answer. Register more by widget kind on the provider. */
-export type TileRenderer = (props: TileRendererProps) => ReactNode;
+export type { TileRenderer, TileRendererProps };
 
-const isMeasure = (column: ResultColumn) => column.id.startsWith("m") || column.id.startsWith("c");
+const isMeasure = (column: ResultColumn) =>
+	roleOf(column) === "measure" || roleOf(column) === "calc";
 
 const isAll = (cell: ResultCell) => isMark(cell) && cell.mark === "all";
 
 /** A calc is what the query was built to show (a share, a rate); else its first value. */
 const shownIndex = (columns: readonly ResultColumn[]) => {
-	const calc = columns.findIndex((c) => c.id.startsWith("c") && c.signed !== true);
+	const calc = columns.findIndex((c) => roleOf(c) === "calc" && c.signed !== true);
 	return calc === -1 ? columns.findIndex((c) => isMeasure(c)) : calc;
 };
 

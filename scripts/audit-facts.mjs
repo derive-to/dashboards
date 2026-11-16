@@ -42,6 +42,8 @@ const KEY_RULES = {
 		"laws/compare.laws.test.ts",
 		"conformance/cases-zones.ts",
 		"laws/engine-time.laws.test.ts",
+		"laws/time-axis.laws.test.ts",
+		"../derive-dashboards/test/answer-time.test.ts",
 	],
 	"grouping: top N, Other and totals add up": [
 		"laws/levels.laws.test.ts",

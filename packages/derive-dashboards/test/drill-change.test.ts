@@ -5,11 +5,11 @@ import type { Answered } from "../src/execute";
 /** A Breakdown of the change of a float line: two kept groups, Other, and the total. */
 const answer = {
 	columns: [
-		{ id: "d1", label: "Team", type: "string" },
-		{ id: "m1", label: "Hours", type: "float" },
-		{ id: "c1", label: "Before", type: "float" },
-		{ id: "c2", label: "Change", type: "float" },
-		{ id: "c3", label: "Size of change", type: "float" },
+		{ id: "d1", role: "dimension", label: "Team", type: "string" },
+		{ id: "m1", role: "measure", label: "Hours", type: "float" },
+		{ id: "c1", role: "calc", label: "Before", type: "float" },
+		{ id: "c2", role: "calc", label: "Change", type: "float" },
+		{ id: "c3", role: "calc", label: "Size of change", type: "float" },
 	],
 	rows: [
 		["Core", 2.3, 1.1, 1.2, 1.2],

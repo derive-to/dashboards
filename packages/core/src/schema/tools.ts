@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DISPLAY_HELP, DISPLAY_OPTIONS } from "../document/display";
 import { commandSchema } from "./commands";
 import { picksSchema } from "./picks";
 import { wireQuerySchema } from "./query";
@@ -13,12 +14,40 @@ export type JsonSchema = Record<string, unknown>;
  * A rule JSON Schema cannot say (a range end must be a real date) is left to the server,
  * which still checks it and says why.
  */
-export function toolSchemas(): { command: JsonSchema; query: JsonSchema; picks: JsonSchema } {
+export function toolSchemas(): {
+	command: JsonSchema;
+	query: JsonSchema;
+	picks: JsonSchema;
+	/** The display options of each kind of widget the library draws, by kind. */
+	display: Record<string, JsonSchema>;
+} {
 	return {
 		command: described(jsonSchema(commandSchema)),
 		query: jsonSchema(wireQuerySchema),
 		picks: jsonSchema(picksSchema),
+		display: Object.fromEntries(
+			Object.entries(DISPLAY_OPTIONS).map(([kind, options]) => [kind, optionsSchema(options)]),
+		),
 	};
+}
+
+/** What each type of display option is, as JSON Schema. */
+const OPTION_TYPES: Record<string, JsonSchema> = {
+	boolean: { type: "boolean" },
+	text: { type: "string" },
+	texts: { type: "array", items: { type: "string" } },
+	colors: { type: "object", additionalProperties: { type: "string" } },
+};
+
+/** A kind's display options as JSON Schema: each option typed and described, any other left open. */
+function optionsSchema(options: Readonly<Record<string, string>>): JsonSchema {
+	const properties = Object.fromEntries(
+		Object.entries(options).map(([name, type]) => [
+			name,
+			{ ...OPTION_TYPES[type], description: DISPLAY_HELP[name] },
+		]),
+	);
+	return { type: "object", properties, additionalProperties: true };
 }
 
 /** A Zod schema as JSON Schema, as an agent sends it (the input side). */

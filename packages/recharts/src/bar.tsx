@@ -16,9 +16,9 @@ import { yAxis } from "./axis";
 import { type Focused, openPoint } from "./marks";
 import {
 	CHART,
-	color,
 	legendText,
 	runningLabel,
+	seriesColors,
 	TOOLTIP,
 	tooltipFormat,
 	tooltipLabel,
@@ -102,8 +102,9 @@ function barAxes(
 export function BarTile(props: TileRendererProps) {
 	const { answer, locale, drill } = props;
 	const [focused, setFocused] = useState<Focused>(null);
-	const drawn = toSeries(answer, props);
+	const drawn = toSeries(answer, props, props.slots);
 	const { points, series, split } = drawn;
+	const painted = seriesColors(props, series);
 	const overTime = answer.columns[0]?.type === "time" || answer.columns[0]?.grain !== undefined;
 	const running = overTime ? runningLabel(props, points) : undefined;
 	const values = yAxis(series, points, locale, split);
@@ -125,12 +126,12 @@ export function BarTile(props: TileRendererProps) {
 							labelFormatter={tooltipLabel(props, running)}
 						/>
 						{series.length > 1 ? <Legend itemSorter={null} formatter={legendText} /> : null}
-						{series.map((s, i) => (
+						{painted.map(({ series: s, color }, i) => (
 							<Bar
 								key={s.key}
 								dataKey={s.key}
 								name={s.label}
-								fill={color(props, s, i)}
+								fill={color}
 								{...(split
 									? { stackId: "split", stroke: "var(--dd-surface)", strokeWidth: 2 }
 									: {})}

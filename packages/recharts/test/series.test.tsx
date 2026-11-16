@@ -12,8 +12,8 @@ describe("toSeries", () => {
 	it("makes one series per value column over the bucket axis, with readable labels", () => {
 		const answer: Rows = {
 			columns: [
-				{ id: "t", label: "Month", type: "time", grain: "month" },
-				{ id: "m1", label: "Revenue", type: "decimal", unit: "USD" },
+				{ id: "t", role: "time" as const, label: "Month", type: "time", grain: "month" },
+				{ id: "m1", role: "measure" as const, label: "Revenue", type: "decimal", unit: "USD" },
 			],
 			rows: [
 				["2026-06-01", { t: "decimal", v: "31795.00" }],
@@ -32,9 +32,15 @@ describe("toSeries", () => {
 	it("draws the calcs when there are any: a share is what the widget is for", () => {
 		const answer: Rows = {
 			columns: [
-				{ id: "d1", label: "Status", type: "string" },
-				{ id: "m1", label: "Tasks", type: "int" },
-				{ id: "c1", label: "Share of tasks", type: "decimal", format: "percent" },
+				{ id: "d1", role: "dimension" as const, label: "Status", type: "string" },
+				{ id: "m1", role: "measure" as const, label: "Tasks", type: "int" },
+				{
+					id: "c1",
+					role: "calc" as const,
+					label: "Share of tasks",
+					type: "decimal",
+					format: "percent",
+				},
 			],
 			rows: [["done", { t: "int", v: "272" }, { t: "decimal", v: "55.620000" }]],
 		};
@@ -46,9 +52,9 @@ describe("toSeries", () => {
 	it("splits the first value by a second key column, one series per value", () => {
 		const answer: Rows = {
 			columns: [
-				{ id: "t", label: "Day", type: "time", grain: "day" },
-				{ id: "d1", label: "Status", type: "string" },
-				{ id: "m1", label: "Tasks", type: "int" },
+				{ id: "t", role: "time" as const, label: "Day", type: "time", grain: "day" },
+				{ id: "d1", role: "dimension" as const, label: "Status", type: "string" },
+				{ id: "m1", role: "measure" as const, label: "Tasks", type: "int" },
 			],
 			rows: [
 				["2026-11-01", "open", { t: "int", v: "2" }],
@@ -67,9 +73,9 @@ describe("toSeries", () => {
 	it("draws a segment's left-out values as one more series, Other", () => {
 		const answer = {
 			columns: [
-				{ id: "d1", label: "Assignee", type: "string" as const },
-				{ id: "d2", label: "Priority", type: "string" as const },
-				{ id: "m1", label: "Tasks", type: "int" as const },
+				{ id: "d1", role: "dimension" as const, label: "Assignee", type: "string" as const },
+				{ id: "d2", role: "dimension" as const, label: "Priority", type: "string" as const },
+				{ id: "m1", role: "measure" as const, label: "Tasks", type: "int" as const },
 			],
 			rows: [
 				["Ada", "high", { t: "int" as const, v: "3" }],
@@ -93,10 +99,10 @@ describe("toSeries", () => {
 	it("plots a split's calc, not the measure it reads", () => {
 		const answer: Rows = {
 			columns: [
-				{ id: "d1", label: "Region", type: "string" },
-				{ id: "d2", label: "Status", type: "string" },
-				{ id: "m1", label: "Tasks", type: "int" },
-				{ id: "c1", label: "Share", type: "decimal", format: "percent" },
+				{ id: "d1", role: "dimension" as const, label: "Region", type: "string" },
+				{ id: "d2", role: "dimension" as const, label: "Status", type: "string" },
+				{ id: "m1", role: "measure" as const, label: "Tasks", type: "int" },
+				{ id: "c1", role: "calc" as const, label: "Share", type: "decimal", format: "percent" },
 			],
 			rows: [["West", "done", { t: "int", v: "10" }, { t: "decimal", v: "25" }]],
 		};
@@ -108,9 +114,9 @@ describe("toSeries", () => {
 	it("keeps points apart that read alike, and maps each back to its own row", () => {
 		const answer: Rows = {
 			columns: [
-				{ id: "t", label: "Day", type: "time", grain: "day" },
-				{ id: "d1", label: "Status", type: "string" },
-				{ id: "m1", label: "Tasks", type: "int" },
+				{ id: "t", role: "time" as const, label: "Day", type: "time", grain: "day" },
+				{ id: "d1", role: "dimension" as const, label: "Status", type: "string" },
+				{ id: "m1", role: "measure" as const, label: "Tasks", type: "int" },
 			],
 			rows: [
 				["2025-11-01", "done", 2],
@@ -125,10 +131,10 @@ describe("toSeries", () => {
 	it("splits by every further key, so a third grouping is a series, not overwritten", () => {
 		const answer: Rows = {
 			columns: [
-				{ id: "d1", label: "Month", type: "string" },
-				{ id: "d2", label: "Team", type: "string" },
-				{ id: "d3", label: "Priority", type: "string" },
-				{ id: "m1", label: "Tasks", type: "int" },
+				{ id: "d1", role: "dimension" as const, label: "Month", type: "string" },
+				{ id: "d2", role: "dimension" as const, label: "Team", type: "string" },
+				{ id: "d3", role: "dimension" as const, label: "Priority", type: "string" },
+				{ id: "m1", role: "measure" as const, label: "Tasks", type: "int" },
 			],
 			rows: [
 				["Oct", "design", "high", 3],

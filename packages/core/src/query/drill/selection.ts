@@ -1,17 +1,20 @@
 import type { DrillReason } from "../../error/codes";
+import { roleOf } from "../../result/columns";
 import { isMark } from "../../result/marks";
 import type { ResultCell, ResultColumn, ResultRows } from "../../result/types";
-import { nextBucketStart } from "../../time/bucket";
-import { formatTextTime, type Micros, parseDate, parseTextTime } from "../../time/instant";
+import { labelStart, nextBucketStart } from "../../time/bucket";
+import { formatTextTime } from "../../time/instant";
 import type { Span } from "../../time/range";
-import { startOfDate } from "../../time/zone";
 import type { Primitive } from "../../types/primitives";
-import type { Calendar, Cell, Grain } from "../types";
+import type { Calendar, Cell } from "../types";
 import { type Cuts, type DrillStep, MAX_KEPT_GROUPS, type Selection } from "./types";
+
+/** A drawn answer's column. One sealed by an earlier release has no `role`, only its id. */
+type DrawnColumn = Omit<ResultColumn, "role"> & { role?: ResultColumn["role"] };
 
 /** An answer as it was drawn: its columns and rows, its resolved range and its calendar. */
 export type Drawn = {
-	columns: readonly ResultColumn[];
+	columns: readonly DrawnColumn[];
 	rows: ResultRows;
 	span?: Span;
 	calendar: Calendar;
@@ -25,15 +28,14 @@ export type Drawn = {
 	search?: { member: string; text: string };
 };
 
-/** The instant a bucket's label starts at: a local date in the zone, or an hour's instant. */
-function labelStart(label: string, grain: Grain, calendar: Calendar): Micros | undefined {
-	if (grain === "hour") return parseTextTime(label);
-	const date = parseDate(label);
-	return date === undefined ? undefined : startOfDate(date, calendar.timezone);
-}
+/** A drawn column with its role: its own, or for one an earlier release sealed, its id's. */
+const withRole = (c: DrawnColumn): ResultColumn => ({ ...c, role: roleOf(c) });
+
+/** A drawn answer whose every column has its role. */
+type Read = Omit<Drawn, "columns"> & { columns: readonly ResultColumn[] };
 
 /** A time point's step: its bucket's exact window from the engine's calendar, cut to the range. */
-function bucketStep(drawn: Drawn, column: ResultColumn, cell: ResultCell): DrillStep | undefined {
+function bucketStep(drawn: Read, column: ResultColumn, cell: ResultCell): DrillStep | undefined {
 	if (column.member === undefined || column.grain === undefined || typeof cell !== "string")
 		return undefined;
 	const start = labelStart(cell, column.grain, drawn.calendar);
@@ -61,7 +63,7 @@ function groupParts(
 	const parts: Parts = { group: [], others: [] };
 	for (const [i, column] of columns.entries()) {
 		const cell = row[i] ?? null;
-		if (!column.id.startsWith("d")) continue;
+		if (column.role !== "dimension") continue;
 		if (column.member === undefined) return undefined;
 		if (isMark(cell)) {
 			if (cell.mark === "other") parts.others.push(i);
@@ -95,10 +97,10 @@ function keptStep(members: readonly string[], kept: readonly (readonly Primitive
 }
 
 /** A dimension's own limit's Other: the rows outside every value the engine kept for it. */
-function segmentStep(drawn: Drawn, at: number): OtherStep {
+function segmentStep(drawn: Read, at: number): OtherStep {
 	const column = drawn.columns[at];
 	// Dimension columns come in the query's order, so a column's place among them is its index.
-	const index = drawn.columns.slice(0, at).filter((c) => c.id.startsWith("d")).length;
+	const index = drawn.columns.slice(0, at).filter((c) => c.role === "dimension").length;
 	const kept = drawn.cuts?.segments.find(([i]) => i === index)?.[1];
 	if (column?.member === undefined || kept === undefined) return { refused: "OTHER_CUT" };
 	const values = kept.flatMap((v) => (typeof v === "object" && v !== null ? [] : [[v]]));
@@ -111,7 +113,7 @@ function segmentStep(drawn: Drawn, at: number): OtherStep {
  * group it kept, so the kept set is read from them, but only when that is the whole set: not
  * past the row cap, and not when a kept group is itself a dimension's Other (two cuts).
  */
-function queryOtherStep(drawn: Drawn, at: readonly number[]): OtherStep {
+function queryOtherStep(drawn: Read, at: readonly number[]): OtherStep {
 	if (drawn.truncated === true) return { refused: "OTHER_CUT" };
 	const kept = new Map<string, Primitive[]>();
 	for (const row of drawn.rows) {
@@ -133,7 +135,7 @@ function queryOtherStep(drawn: Drawn, at: readonly number[]): OtherStep {
  * a limit of its own, else each dimension's own Other; under a search, the search too, so the
  * Other of a searched Breakdown stays the searched rows. Refused when a kept set is not whole.
  */
-function otherSteps(drawn: Drawn, others: readonly number[], dims: number): OtherStep {
+function otherSteps(drawn: Read, others: readonly number[], dims: number): OtherStep {
 	if (drawn.truncated === true) return { refused: "OTHER_CUT" };
 	const search = drawn.search === undefined ? [] : [{ search: drawn.search }];
 	const parts =
@@ -150,7 +152,7 @@ function clickedOf(columns: readonly ResultColumn[], row: readonly ResultCell[])
 	const clicked: Record<string, Cell> = {};
 	for (const [i, column] of columns.entries()) {
 		const cell = row[i] ?? null;
-		if ((column.id.startsWith("m") || column.id.startsWith("c")) && !isMark(cell))
+		if ((column.role === "measure" || column.role === "calc") && !isMark(cell))
 			clicked[column.id] = cell;
 	}
 	return clicked;
@@ -163,11 +165,12 @@ function clickedOf(columns: readonly ResultColumn[], row: readonly ResultCell[])
  * reason, for a row that cannot drill: a field the answer does not name, or an Other whose
  * kept set is too large or not whole.
  */
-export function rowSelection(drawn: Drawn, row: readonly ResultCell[]): Picked {
+export function rowSelection(given: Drawn, row: readonly ResultCell[]): Picked {
+	const drawn = { ...given, columns: given.columns.map((c) => withRole(c)) };
 	const time = timeSteps(drawn, row);
 	const parts = groupParts(drawn.columns, row);
 	if (time === undefined || parts === undefined) return { refused: "OTHER_CUT" };
-	const dims = drawn.columns.filter((c) => c.id.startsWith("d")).length;
+	const dims = drawn.columns.filter((c) => c.role === "dimension").length;
 	const other = parts.others.length === 0 ? { steps: [] } : otherSteps(drawn, parts.others, dims);
 	if ("refused" in other) return other;
 	const steps: DrillStep[] = [
@@ -179,8 +182,8 @@ export function rowSelection(drawn: Drawn, row: readonly ResultCell[]): Picked {
 }
 
 /** A row's time step, if the answer has a bucket column; undefined when its label does not read. */
-function timeSteps(drawn: Drawn, row: readonly ResultCell[]): DrillStep[] | undefined {
-	const at = drawn.columns.findIndex((c) => c.id === "t");
+function timeSteps(drawn: Read, row: readonly ResultCell[]): DrillStep[] | undefined {
+	const at = drawn.columns.findIndex((c) => c.role === "time");
 	const bucket = drawn.columns[at];
 	if (bucket === undefined) return [];
 	const step = bucketStep(drawn, bucket, row[at] ?? null);

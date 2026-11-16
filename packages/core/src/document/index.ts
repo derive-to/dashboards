@@ -9,6 +9,17 @@ export {
 	widgetDiff,
 } from "./diff";
 export {
+	DISPLAY_HELP,
+	DISPLAY_OPTIONS,
+	type DisplayKind,
+	type DisplayOf,
+	displayIssues,
+	displayOf,
+	documentDisplayIssues,
+	editedDisplayIssues,
+	sharedDisplay,
+} from "./display";
+export {
 	closeGaps,
 	closeGapsCommands,
 	freeSpot,

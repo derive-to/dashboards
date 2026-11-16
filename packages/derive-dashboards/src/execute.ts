@@ -17,6 +17,7 @@ import {
 	type ScopeCoverage,
 	type WireFilter,
 	type WireQuery,
+	withTime,
 } from "@derive-to/dashboards-core";
 import {
 	EngineError,
@@ -156,12 +157,17 @@ async function compute(x: Execution, bound: Bound): Promise<Answered> {
 		truncated === true
 			? [{ code: "ROW_CAP", message: `The answer was cut at ${bound.maxRows} rows.`, path: [] }]
 			: [];
+	const columns = resultColumns(x.rt.options.model, x.query);
+	const timed = (rows: Result["rows"], range: Result["receipt"]["range"]) =>
+		withTime(columns, rows, { range, calendar: x.calendar });
+	const before =
+		compare === undefined
+			? undefined
+			: { ...timed(markedRows(x.query, compare), compare.range), range: compare.range };
 	return {
-		columns: resultColumns(x.rt.options.model, x.query),
-		rows: markedRows(x.query, levels),
-		...(compare === undefined
-			? {}
-			: { compare: { rows: markedRows(x.query, compare), range: compare.range } }),
+		columns,
+		...timed(markedRows(x.query, levels), value.range),
+		...(before === undefined ? {} : { compare: before }),
 		status: truncated === true ? "truncated" : "complete",
 		...(unreadable === true ? { unreadable } : {}),
 		...cuts,

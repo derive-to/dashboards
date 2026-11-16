@@ -6,7 +6,6 @@ import {
 	type PinnedExecution,
 	type Principal,
 	parseTextTime,
-	type ResultColumn,
 	type SealedAnswer,
 	type Selection,
 	type WireQuery,
@@ -54,8 +53,9 @@ type SealedDrawn = {
 };
 
 /** A column as a selection reads it: its id, member and grain only. */
-const slim = (c: ResultColumn): ResultColumn => ({
+const slim = (c: Drawn["columns"][number]): Drawn["columns"][number] => ({
 	id: c.id,
+	...(c.role === undefined ? {} : { role: c.role }),
 	label: "",
 	type: c.type,
 	...(c.member === undefined ? {} : { member: c.member }),

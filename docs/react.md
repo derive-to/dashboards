@@ -283,6 +283,41 @@ the chart, as the built-in charts do, rather than drop it. Every point carries i
 `point["#"]`, so a tooltip finds its exact cell with `rowAt(point["#"], series.key)` and formats
 that cell, not the float it plots.
 
+Three things a renderer reads and never works out:
+
+- **What a column is.** Every column has a `role`: `"time"`, `"dimension"`, `"measure"` or
+  `"calc"`. Read it with `roleOf(column)`, never from the first letter of the column's id.
+  (`roleOf` also reads an answer made one release back, which has no roles, so a page loaded
+  while a deploy rolls out still draws.)
+- **Time, as instants.** When the x axis is time, `toSeries(answer).buckets` holds each point's
+  bucket, in the points' order: `{ label, from, to, partial? }`, with `from` and `to` as
+  instants. Draw a time scale from them; `point.x` is only the bucket's name. `partial` is
+  `"end"` on a bucket the answer's range stops inside (the week still running), `"start"` on
+  one it starts inside, or `"both"`: its value is not the whole bucket's, so a chart can mark
+  it rather than draw it as a fall. The server works both out by the dashboard's calendar,
+  clock changes and week start included (`answer.time`, and `answer.compare.time` for the
+  period before). `lastBucketOpen(answer)` says whether the last row's bucket is still
+  running, which is the one the built-in charts mark.
+- **A series' colour.** Each series has a `slot`, its place in the palette, and it follows the
+  series, not where it is drawn. Pass the renderer's `slots` prop to
+  `toSeries(answer, format, slots)`. In a chart split by one field, a value of that field then
+  keeps its slot whatever else is drawn: a filter that removes one series repaints no other,
+  and every tile inside one `<Dashboard>` agrees, because they share one book of slots. A tile
+  drawn on its own keeps a book of its own; provide `SeriesSlotsContext` (a `seriesSlots()`)
+  to share one across views of your own. A field whose values the model declares
+  (`values: ["todo", "doing", "done"]`) places them in the model's order, the same on every
+  load. Any other field's values take a place the first time they are drawn and keep it while
+  the page is open; after a reload they are placed again, so declare the field's `values`, or
+  set `display.colors`, to fix a colour for good. A chart split by two fields places each
+  pair of values, and series that are measures go by position. `chartColors(series, size)`
+  turns the slots of one chart into palette colours: two series of a chart share a colour
+  only when it has more series than the palette has colours. The price of that: once a page
+  has drawn more values of a field than the palette has colours, two values whose slots are a
+  palette apart want the same colour, and in a chart that shows both the one placed later
+  takes a free colour. That value's colour then depends on what else its chart shows, so a
+  filter or another tile can change it. Up to a palette of values per field, a series' colour
+  never changes. Other has no slot: it is always `--dd-other`.
+
 #### What the built-in charts draw, and how they read without sight
 
 | Shape | Drawn as | Limits |
@@ -291,8 +326,10 @@ that cell, not the float it plots.
 | Two or more keys, one value | bars stacked by the second key ("Design · High"), Other on top | the first value is drawn; the rest are named in `notDrawn` |
 | No key | not a chart: use `number` or `table` | — |
 
-Series take `--dd-series-1` to `--dd-series-6` in order (Other is always `--dd-other`), or a
-widget's own `display.colors` by series label. Color is never the only thing that tells series
+A series takes the colour of its slot, `--dd-series-1` to `--dd-series-6` (Other is always
+`--dd-other`), or a widget's own `display.colors` by series label; two series of one chart
+share a colour only past six. A line's dash goes by where it is drawn, not by its slot.
+Color is never the only thing that tells series
 apart: lines also differ by dash (four patterns: the fifth line repeats the first's), the
 legend shows each line's dash, and every value is in the chart's table. Bars differ by colour and
 place in the stack, in the legend's order. A chart that needs more than four lines to tell apart
@@ -432,7 +469,18 @@ With no `display`, the first group is the title, the other groups the subtitle, 
 value the number. `href` replaces each `{entry}` with that row's value; a row without one drills
 like a table row. Links go through `<DashboardsProvider link>`. Any widget's `display.empty`
 replaces "No data" when its answer has no rows, and a line or bar chart's `display.colors`
-(`{ Failed: "var(--red)" }`) colors a series by its label. `DashboardList` lists `default:` dashboards (the
+(`{ Failed: "var(--red)" }`) colors a series by its label.
+
+The options of the built-in kinds are typed (`DISPLAY_OPTIONS` in `derive-dashboards/core`):
+every kind takes `keepDateRange` and `empty`; `line` and `bar` take `colors`; `list` takes
+`title`, `subtitle`, `avatar`, `meta` and `href`. An edit that sets or changes one to the wrong
+type is refused (`EDIT_REFUSED`, with a `DISPLAY_INVALID` issue naming the option), and a
+dashboard defined in code with one stops the server. An option stored before options were
+typed is left as it is and never blocks an edit of something else;
+`displayOf(kind, widget.display)` gives a renderer the typed options and leaves out one stored
+with the wrong type (of `colors`, only the colours that are not text). An option the kind does
+not know is left alone, and a kind of your own keeps its own options, unchecked.
+`/meta/schemas` lists each kind's options as JSON Schema under `display`. `DashboardList` lists `default:` dashboards (the
 ones your server registers in code) under "Built in", above the ones made in the app.
 
 ## Your own view

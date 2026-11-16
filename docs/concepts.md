@@ -716,6 +716,13 @@ query's order, then a dimension's Other, then the query's Other, then totals. A 
 reads one list and draws a mark as "Other" or "Total"; `compare` holds the comparison
 period's rows in the same layout.
 
+Each column says what it is (`role`: `time`, `dimension`, `measure` or `calc`), and a
+dimension whose model declares its values carries them (`values`), in the model's order. With a
+time grain the answer also names its buckets as instants (`time.buckets`: `label`, `from`,
+`to`), by the request's calendar, and marks one the range covers only part of (`partial`:
+`"start"`, `"end"` or `"both"`), so a chart draws time and the week still running without
+working either out; `compare.time` is the same for the period before.
+
 Every answer carries a receipt: the sources read, the resolved range and calendar, the
 filters that decided it, the consistency of its read, how long it took, and a hash of the
 bound query.

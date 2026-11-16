@@ -35,6 +35,21 @@ describe("starting the server", () => {
 		).toThrow(/a link starts with "\/" or a scheme/u);
 	});
 
+	it("refuses a code-defined dashboard whose display option is of the wrong type, naming it", () => {
+		const { options } = fixtureOptions();
+		const [board] = options.dashboards;
+		const byStatus = board?.document.widgets["byStatus"];
+		const document = {
+			...board?.document,
+			widgets: { byStatus: { ...byStatus, display: { colors: "red" } } },
+		};
+		expect(() =>
+			deriveDashboards({ ...options, dashboards: [{ key: "tasks", document }] } as never),
+		).toThrow(
+			/The dashboard "tasks" has display options of the wrong type: widgets\.byStatus\.display\.colors: A bar's colors is a colour for each series label, as text\./u,
+		);
+	});
+
 	it("checks a model given without defineModel", () => {
 		const { options } = fixtureOptions();
 		const sources = { ...options.model.sources, bad: { in: "nowhere" } };

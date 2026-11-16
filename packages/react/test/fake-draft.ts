@@ -19,7 +19,7 @@ async function* answer(request: TilesRequest): AsyncGenerator<TileLine> {
 			ok: true,
 			result: {
 				widgetId: tile.widgetId,
-				columns: [{ id: "m1", label: "Count", type: "int" }],
+				columns: [{ id: "m1", role: "measure", label: "Count", type: "int" }],
 				rows: [[{ t: "int", v: "7" }]],
 				status: "complete",
 				receipt,

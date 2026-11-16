@@ -12,9 +12,9 @@ import { nextMark } from "../src/marks";
 const answer = {
 	widgetId: "w",
 	columns: [
-		{ id: "d1", label: "Week", type: "string", member: "task.week" },
-		{ id: "m1", label: "Tasks", type: "int" },
-		{ id: "m2", label: "Hours", type: "int" },
+		{ id: "d1", role: "dimension", label: "Week", type: "string", member: "task.week" },
+		{ id: "m1", role: "measure", label: "Tasks", type: "int" },
+		{ id: "m2", role: "measure", label: "Hours", type: "int" },
 	],
 	rows: [
 		["W1", 2, "9007199254740993"],

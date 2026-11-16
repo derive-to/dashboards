@@ -74,7 +74,7 @@ export function fakeClient(calls: TilesRequest[], drills: DrillBody[] = []): Das
 		results: [
 			{
 				widgetId: "open",
-				columns: [{ id: "m1", label: "Open", type: "int" }],
+				columns: [{ id: "m1", role: "measure", label: "Open", type: "int" }],
 				rows: [[{ t: "int", v: "1234" }]],
 				compare: {
 					rows: [[{ t: "int", v: "1000" }]],
@@ -92,8 +92,8 @@ export function fakeClient(calls: TilesRequest[], drills: DrillBody[] = []): Das
 			{
 				widgetId: "byStatus",
 				columns: [
-					{ id: "d1", label: "Status", type: "string" },
-					{ id: "m1", label: "Tasks", type: "int" },
+					{ id: "d1", role: "dimension", label: "Status", type: "string" },
+					{ id: "m1", role: "measure", label: "Tasks", type: "int" },
 				],
 				rows: [
 					["open", { t: "int", v: "3" }],
