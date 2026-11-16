@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { lastBucketOpen } from "../src/series";
 import { sharedSpan } from "../src/Tile";
 
-const calendar = { timezone: "UTC", weekStart: "monday", fiscalYearStartMonth: 1 } as const;
+const calendar = { timezone: "UTC", weekStart: 1, fiscalYearStartMonth: 1 } as const;
 
 /** A weekly answer whose range ends at `to`, its last bucket the week of Nov 16. */
 const weekly = (to: string) => ({

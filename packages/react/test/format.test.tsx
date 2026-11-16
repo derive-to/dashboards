@@ -35,13 +35,20 @@ describe("formatCell", () => {
 
 describe("an axis tick", () => {
 	const ratio = {
+		id: "m1",
 		member: "m1",
 		label: "Win rate",
 		type: "decimal",
 		format: "percent",
 		fraction: true,
 	} as const;
-	const points = { member: "c1", label: "Share", type: "decimal", format: "percent" } as const;
+	const points = {
+		id: "c1",
+		member: "c1",
+		label: "Share",
+		type: "decimal",
+		format: "percent",
+	} as const;
 	it("reads a percent measure as a percent, fraction or points alike", () => {
 		expect(formatTick(0.5, ratio, "en-US")).toBe("50%");
 		expect(formatTick(1, ratio, "en-US")).toBe("100%");
@@ -65,7 +72,13 @@ describe("an axis tick", () => {
 		expect(formatCell({ t: "decimal", v: "0" }, rate, EN)).toBe("0%");
 	});
 	it("reads a duration in seconds in its largest whole unit", () => {
-		const wait = { member: "m1", label: "Wait", type: "float", format: "duration" } as const;
+		const wait = {
+			id: "m1",
+			member: "m1",
+			label: "Wait",
+			type: "float",
+			format: "duration",
+		} as const;
 		expect(formatTick(7200, wait, "en-US")).toBe("2 hr");
 	});
 });
