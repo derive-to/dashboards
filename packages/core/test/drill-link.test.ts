@@ -43,8 +43,8 @@ describe("the records hint", () => {
 
 	it("refuses the removed link, an unknown key, a key that is not expose or hide, and a sensitive title", () => {
 		const base = { order: [], columns: ["status"] };
-		expect(codes({ ...base, link: "/tasks/{id}" })).toEqual(["MODEL_SHAPE"]);
-		expect(codes({ ...base, colour: "red" })).toEqual(["MODEL_SHAPE"]);
+		expect(codes({ ...base, link: "/tasks/{id}" })).toEqual(["MODEL_FIELD_UNKNOWN"]);
+		expect(codes({ ...base, colour: "red" })).toEqual(["MODEL_FIELD_UNKNOWN"]);
 		expect(codes({ ...base, key: "hidden" })).toEqual(["HINT_INVALID"]);
 		expect(codes({ ...base, title: "secret" })).toEqual(["HINT_INVALID"]);
 		expect(codes({ ...base, key: "hide", title: "priority" })).toEqual([]);

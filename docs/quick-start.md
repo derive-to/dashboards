@@ -50,6 +50,10 @@ export const model = defineModel({
 `defineModel` checks the model when it runs and throws one error that lists every problem
 with its path and code, for example `sources.order.policy: There is no policy named "owners". [POLICY_UNKNOWN]`
 
+A field the model check does not know is one of those problems, so a misspelling is never read
+as a field left out: `sources.order.polcy: "polcy" is not a field of a source. Did you mean "policy"? [MODEL_FIELD_UNKNOWN]`,
+followed by the fields a source does have.
+
 ### Many tenants, and who reads which rows
 
 Both are opt-in. For an app of many tenants, name the tenant keys on the model and say on each

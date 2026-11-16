@@ -1,6 +1,7 @@
 import type { Issue } from "../../types/primitives";
 import type { Model } from "../types";
 import { nameIssues, when } from "./issues";
+import { fieldIssues } from "./known";
 import { rowPolicyIssues } from "./policy";
 import { shapeIssues } from "./shape";
 import { sourceIssues } from "./source";
@@ -14,13 +15,16 @@ import { viaCycleIssues } from "./via";
  * job of the `check` command.
  */
 export function validateModel(model: Model): Issue[] {
-	// A shape the later checks cannot read (an unknown kind, a missing field) is named first,
-	// on its own: the checks below assume each member is a member.
-	const shaped = shapeIssues(model);
-	if (shaped.length > 0) return [...headerIssues(model), ...shaped];
+	// A shape the later checks cannot read (an unknown kind, a missing field, a list where an
+	// object belongs) is named first, on its own: the checks below assume each member is a
+	// member. A field the library does not know is named beside every other problem: nothing
+	// below reads it.
+	const shaped = oncePerPlace([...shapeIssues(model), ...fieldIssues(model)]);
+	if (shaped.some((i) => i.code === "MODEL_SHAPE")) return [...headerIssues(model), ...shaped];
 	const sources = Object.entries(model.sources ?? {});
 	return [
 		...headerIssues(model),
+		...shaped,
 		...Object.entries(model.policies ?? {}).flatMap(([name, policy]) => [
 			...nameIssues(name, ["policies", name]),
 			...rowPolicyIssues(policy, ["policies", name]),
@@ -31,8 +35,16 @@ export function validateModel(model: Model): Issue[] {
 	];
 }
 
+/** Each problem once: the shape check and the field check may both name a value that is not an object. */
+function oncePerPlace(issues: readonly Issue[]): Issue[] {
+	const place = (i: Issue) => `${i.code} ${i.path.join(".")}`;
+	return issues.filter((i, at) => issues.findIndex((j) => place(j) === place(i)) === at);
+}
+
 function headerIssues(model: Model): Issue[] {
-	const keys = model.tenant?.keys ?? [];
+	// Read as a list only when it is one: the field check names a tenant or keys of another shape.
+	const given: unknown = model.tenant?.keys;
+	const keys: readonly string[] = Array.isArray(given) ? given : [];
 	return [
 		...when(model.version !== 1, "MODEL_VERSION", ["version"], "The model version must be 1."),
 		...keys.flatMap((key, i) => nameIssues(key, ["tenant", "keys", i])),

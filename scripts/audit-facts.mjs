@@ -72,6 +72,11 @@ const KEY_RULES = {
 			"../derive-dashboards/test/drill-noninterference.test.ts",
 		],
 	"input: untrusted queries are parsed": ["laws/schema.laws.test.ts"],
+	"model: a field the library does not know is refused, never read as absent": [
+		"laws/model-fields.laws.test.ts",
+		"test/model-fields.test.ts",
+		"test/model-fields.test-d.ts",
+	],
 	"compose: picks checked against controls, lock kept apart": ["test/compose-tile.test.ts"],
 	"handler: no tile, record or value crosses a tenant or policy": [
 		"../../examples/acme/test/tenancy.test.ts",
