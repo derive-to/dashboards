@@ -6,9 +6,11 @@ taken out. The M1 gate is **p95 under 1 ms** on the reference machine below; the
 at or above it.
 
 CI runs the same bench with `--ci` as a regression guard. Its shared runners vary several
-times between runs of the same build (p50 0.37 to 0.63 ms, p95 1.1 to 2.2 ms), so a tail limit
-there fails at random. The guard is the median instead, which noise moves far less: p50 under
-1 ms, about seven times the reference machine's 0.14 ms. The p95 gate is measured here, under
+times between runs of the same build, and between runners: on 16 Nov 2026 one build measured
+p50 0.95 ms on Node 24 and 1.5 ms on Node 22, where it had read 0.37 to 0.63 ms before, with
+no change in the library (the same two commits measure 0.40 to 0.49 ms on one laptop). A tail
+limit there fails at random. The guard is the median, which noise moves far less: p50 under
+3 ms, room for a slow runner while a real regression still shows. The p95 gate is measured here, under
 the conditions below, and recorded in the table.
 
 ## Conditions
