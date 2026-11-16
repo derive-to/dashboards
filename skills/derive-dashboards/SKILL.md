@@ -30,7 +30,8 @@ Check, and say what you found:
    dashboards, secret })` with `nodePostgres(pool)` for `connection` and `store`. Mount
    `dashboards.handler` at `/api/dashboards/*` (one line per framework, like better-auth). Set
    `secret` (`DASHBOARDS_SECRET`) in production. Editing needs the store's tables:
-   `npx derive-dashboards generate --orm drizzle|sql` (or `create-tables`).
+   `npx derive-dashboards generate --orm drizzle --out db/dashboards.ts` (or `--orm sql`), or
+   `npx derive-dashboards create-tables` for an app with no schema tool.
 4. A dashboard in code: a document of widgets, each with a stored query over the model, on a
    12-column grid, plus `controls` for filters (`docs/filters.md`). Open it as `default:<key>`.
 5. UI: import `derive-dashboards/react/theme.css`; `createDashboardsClient<typeof dashboards>()`
@@ -60,6 +61,6 @@ Two MCP tools let an agent ask questions and edit as itself: `docs/mcp.md`.
 
 ## Upgrading
 
-Read the changelog for the new version. Regenerate the store schema (`generate`) and migrate.
+Read the changelog for the new version. Regenerate the store schema (`generate --orm … --out …`) and apply it with your migration tool, or run `create-tables`, which adds what a newer release needs.
 An owned filter-bar copy: commit, `npx derive-dashboards add filter-bar --overwrite`, then put
 the app's own changes back from `git diff`.
