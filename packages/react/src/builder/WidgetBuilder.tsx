@@ -123,19 +123,39 @@ function DashboardNote({ b, controls }: { b: Builder; controls: readonly Control
 /** Rare things, folded: the widget as JSON, to hand to an agent or keep in code. */
 function OptionsSection({ b }: { b: Builder }) {
 	const { messages } = useDashboards();
-	const [copied, setCopied] = useState(false);
+	const [copied, setCopied] = useState<"no" | "yes" | "refused">("no");
 	const widget = b.widget;
 	if (widget === undefined) return null;
+	const json = JSON.stringify(widget, null, 2);
 	const copy = async () => {
-		await navigator.clipboard.writeText(JSON.stringify(widget, null, 2));
-		setCopied(true);
+		try {
+			await navigator.clipboard.writeText(json);
+			setCopied("yes");
+		} catch {
+			// No clipboard (an insecure page, a refused permission): the JSON to copy by hand.
+			setCopied("refused");
+		}
 	};
 	return (
 		<details className="dd-builder-section">
 			<summary>{messages.options}</summary>
 			<button type="button" className="dd-button" onClick={() => void copy()}>
-				{copied ? messages.copied : messages.copyJson}
+				{copied === "yes" ? messages.copied : messages.copyJson}
 			</button>
+			{copied === "refused" ? (
+				<>
+					<p className="dd-builder-note" role="status">
+						{messages.copyByHand}
+					</p>
+					<textarea
+						className="dd-builder-json"
+						readOnly
+						value={json}
+						aria-label={messages.copyJson}
+						ref={(el) => el?.select()}
+					/>
+				</>
+			) : null}
 		</details>
 	);
 }
@@ -157,6 +177,9 @@ function useEscapeToLeave(widget: string, onCancel: () => void) {
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
 			if (event.key !== "Escape" || event.defaultPrevented) return;
+			// Another part of the page (a second dashboard, the host's own UI) keeps its Escape.
+			const at = event.target instanceof Element ? event.target : null;
+			if (at !== null && at !== document.body && at.closest(".dd-builder") === null) return;
 			if (latest.current.widget === start.current) latest.current.onCancel();
 			else if (!isTyping(event))
 				document.querySelector<HTMLElement>("[data-builder-cancel]")?.focus();

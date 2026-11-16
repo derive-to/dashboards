@@ -1979,7 +1979,7 @@
 		white-space: nowrap;
 	}
 	.dd-fb-seg + .dd-fb-seg {
-		border-left: 1px solid var(--dd-line);
+		border-inline-start: 1px solid var(--dd-line);
 	}
 	.dd-fb-seg:hover {
 		background: var(--dd-fb-hover);
@@ -2055,7 +2055,7 @@
 		flex: none;
 	}
 	.dd-fb-status {
-		margin-left: auto;
+		margin-inline-start: auto;
 		display: inline-flex;
 		align-items: center;
 		gap: 10px;
@@ -2074,7 +2074,7 @@
 		display: inline-flex;
 	}
 	.dd-fb-marks > * + * {
-		margin-left: -2px;
+		margin-inline-start: -2px;
 	}
 	.dd-fb-dot {
 		width: 8px;
@@ -2161,7 +2161,7 @@
 		background: var(--dd-fb-hover);
 	}
 	.dd-fb-end {
-		margin-left: auto;
+		margin-inline-start: auto;
 		max-width: 50%;
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -2199,7 +2199,7 @@
 		height: 4px;
 		border: 2px solid var(--dd-surface);
 		border-top: 0;
-		border-right: 0;
+		border-inline-end: 0;
 		transform: translateY(-1px) rotate(-45deg);
 	}
 	.dd-fb-empty {
@@ -2324,7 +2324,7 @@
 	}
 	.dd-fb-presets-dates {
 		width: 170px;
-		border-right: 1px solid var(--dd-line);
+		border-inline-end: 1px solid var(--dd-line);
 	}
 	.dd-fb-dates-custom {
 		display: flex;
@@ -2403,9 +2403,10 @@
 	/* the undo line */
 	.dd-fb-toast {
 		position: fixed;
-		left: 50%;
+		inset-inline: 0;
 		bottom: 20px;
-		transform: translateX(-50%);
+		margin-inline: auto;
+		width: fit-content;
 		z-index: 1001;
 		display: inline-flex;
 		align-items: center;
@@ -2463,8 +2464,7 @@
 	}
 	.dd-fb-sheet {
 		position: absolute;
-		left: 0;
-		right: 0;
+		inset-inline: 0;
 		bottom: 0;
 		max-height: 88vh;
 		display: flex;
@@ -2490,7 +2490,7 @@
 	.dd-fb-sheet-title {
 		font-weight: 700;
 		font-size: 15px;
-		margin-right: auto;
+		margin-inline-end: auto;
 	}
 	.dd-fb-sheet-list {
 		overflow: auto;
@@ -2512,7 +2512,7 @@
 		font-weight: 600;
 	}
 	.dd-fb-sheet-said {
-		margin-left: auto;
+		margin-inline-start: auto;
 		max-width: 55%;
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -2533,7 +2533,7 @@
 	}
 	.dd-fb-sheet-picker .dd-fb-presets-dates {
 		width: auto;
-		border-right: 0;
+		border-inline-end: 0;
 	}
 	.dd-fb-sheet-picker .dd-fb-list {
 		max-height: 260px;

@@ -34,6 +34,27 @@ function ValueChips(props: {
 	);
 }
 
+/** What the value list is doing when it has nothing to show: loading, failed (with Retry), or empty. */
+function ValuesState(props: {
+	loading: boolean;
+	failed: boolean;
+	empty: boolean;
+	retry: () => void;
+}) {
+	const { messages } = useDashboards();
+	if (props.failed)
+		return (
+			<p className="dd-builder-error" role="alert">
+				{messages.readFailed}{" "}
+				<button type="button" className="dd-button dd-quiet" onClick={props.retry}>
+					{messages.drillRetry}
+				</button>
+			</p>
+		);
+	if (props.loading) return <p className="dd-builder-note">{messages.loading}</p>;
+	return props.empty ? <p className="dd-builder-note">{messages.noValues}</p> : null;
+}
+
 /** A field's values to pick from: the ones this viewer can see, narrowed as they type. */
 function ValuePicker(props: {
 	member: string;
@@ -65,6 +86,12 @@ function ValuePicker(props: {
 				values={values.data?.values ?? []}
 				chosen={props.chosen}
 				onToggle={props.onToggle}
+			/>
+			<ValuesState
+				loading={values.isLoading}
+				failed={values.error !== undefined}
+				empty={values.data?.values.length === 0}
+				retry={() => void values.mutate()}
 			/>
 		</>
 	);
