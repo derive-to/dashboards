@@ -86,7 +86,24 @@ async function describe(c: QueryContext, only?: string): Promise<ToolResult> {
 				: [`Joins: ${s.joins.map((j) => `${j.label} (${j.name} to ${j.source})`).join("; ")}`]),
 		].join("\n"),
 	);
-	return ok(text.join("\n\n") || "Nothing this viewer may read.", { sources });
+	const example = exampleOf(sources[0]);
+	const body = [...text, ...(example === undefined ? [] : [example])].join("\n\n");
+	return ok(body || "Nothing this viewer may read.", { sources });
+}
+
+type Described = Awaited<ReturnType<typeof meta>>["sources"][number];
+
+/** One question to copy: the first source's first measure by its first text field. */
+function exampleOf(source: Described | undefined): string | undefined {
+	const measure = source?.measures[0];
+	if (source === undefined || measure === undefined) return undefined;
+	const group = source.dimensions.find((d) => d.type === "string");
+	const query = {
+		source: source.name,
+		measures: [{ id: "m0", measure: measure.id }],
+		...(group === undefined ? {} : { dimensions: [{ id: "d0", member: group.id }] }),
+	};
+	return `Ask like: ${JSON.stringify({ op: "ask", query })}`;
 }
 
 /** The question, every name turned into its id. */

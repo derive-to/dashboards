@@ -125,6 +125,28 @@ describe("a drill's line and its items", () => {
 		]);
 	});
 
+	it("leads with the field that names each row, whether or not the columns list it", () => {
+		const task = model.sources.task;
+		if (task === undefined) throw new Error("the test model has a task source");
+		const titled = (records: NonNullable<typeof task.records>) => ({
+			...model,
+			sources: { ...model.sources, task: { ...task, records } },
+		});
+		expect(
+			recordDimensions(titled({ title: "priority", columns: ["status", "hours"] }), "task"),
+		).toEqual(["priority", "status", "hours"]);
+		expect(
+			recordDimensions(titled({ title: "status", columns: ["hours", "status"] }), "task"),
+		).toEqual(["hours", "status"]);
+		expect(recordDimensions(titled({ title: "hours" }), "task")).toEqual([
+			"hours",
+			"status",
+			"priority",
+			"assigneeId",
+			"createdAt",
+		]);
+	});
+
 	it("checks a drill's own field as the host's member it stands for", () => {
 		expect(drillOwner("task.dd_value_logged")).toBe("task.logged");
 		expect(drillOwner("task.dd_bucket_hours")).toBe("task.hours");

@@ -77,18 +77,21 @@ const DEFAULT_RECORD_COLUMNS = 12;
 export function recordDimensions(model: Model, sourceName: string): string[] {
 	const def = model.sources[sourceName];
 	if (def === undefined) return [];
+	// The field that names each row leads, so a table of rows says which row is which.
+	const title = def.records?.title;
+	const named = title !== undefined && def.dimensions[title] !== undefined ? title : undefined;
+	const lead = (names: string[]) =>
+		named === undefined || names.includes(named) ? names : [named, ...names];
 	if (def.records?.columns !== undefined)
-		return def.records.columns.filter((n) => def.dimensions[n] !== undefined);
+		return lead(def.records.columns.filter((n) => def.dimensions[n] !== undefined));
 	const time = def.time ?? Object.entries(def.dimensions).find(([, d]) => d.kind === "time")?.[0];
 	const rank = ([n, d]: [string, DimensionDef]) => shownRank(d, n === time);
-	return (
-		Object.entries(def.dimensions)
-			// `dd_` fields are a drill's own (`drillModel`), never a default column.
-			.filter(([n]) => !n.startsWith("dd_"))
-			.filter(([, d]) => d.hidden !== true && d.sensitive !== true && d.drill !== false)
-			.filter(([n, d]) => d.kind !== "time" || n === time)
-			.toSorted((a, b) => rank(a) - rank(b))
-			.slice(0, DEFAULT_RECORD_COLUMNS)
-			.map(([n]) => n)
-	);
+	const shown = Object.entries(def.dimensions)
+		// `dd_` fields are a drill's own (`drillModel`), never a default column.
+		.filter(([n]) => !n.startsWith("dd_") && n !== named)
+		.filter(([, d]) => d.hidden !== true && d.sensitive !== true && d.drill !== false)
+		.filter(([n, d]) => d.kind !== "time" || n === time)
+		.toSorted((a, b) => rank(a) - rank(b))
+		.map(([n]) => n);
+	return lead(shown.slice(0, DEFAULT_RECORD_COLUMNS - (named === undefined ? 0 : 1)));
 }
