@@ -24,6 +24,19 @@ describe("add filter-bar", () => {
 		expect(text).toContain("components={{ FilterBar: DashboardFilterBar }}");
 	});
 
+	it("adds the copy to Base UI and Radix apps, and refuses React Aria with a way forward", async () => {
+		const base = await host({ "components.json": '{"style":"base-nova"}', "package.json": APP });
+		expect(await run(["add", "filter-bar", "--dry-run"], base.io)).toBe(0);
+		expect(base.out.join("\n")).toContain("shadcn on Base UI");
+		const radix = await host({ "components.json": '{"style":"radix-nova"}', "package.json": APP });
+		expect(await run(["add", "filter-bar", "--dry-run"], radix.io)).toBe(0);
+		expect(radix.out.join("\n")).toContain("shadcn on Radix");
+		const aria = await host({ "components.json": '{"base":"aria"}', "package.json": APP });
+		expect(await run(["add", "filter-bar", "--dry-run"], aria.io)).toBe(2);
+		expect(aria.err.join("\n")).toContain("on React Aria");
+		expect(aria.err.join("\n")).toContain("Keep the built-in bar");
+	});
+
 	it("says the built-in bar is already there where the app has no shadcn", async () => {
 		const { io, out } = await host({ "pnpm-lock.yaml": "", "package.json": APP });
 		expect(await run(["add", "filter-bar", "--dry-run"], io)).toBe(0);

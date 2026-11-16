@@ -47,6 +47,32 @@ function notAnApp(cwd: string): string | undefined {
 	return undefined;
 }
 
+/** The shadcn bases the copied bar is written for: its triggers render as plain buttons on both. */
+const BASES = new Set(["radix", "base"]);
+
+/**
+ * Which primitive library a shadcn app is on, from components.json: its `base`, else the prefix of
+ * its `style` ("radix-nova", "base-nova"), else Radix for older apps that name neither.
+ */
+export function shadcnBase(cwd: string): string {
+	try {
+		const config = JSON.parse(readFileSync(join(cwd, "components.json"), "utf8")) as {
+			base?: string;
+			style?: string;
+		};
+		return config.base ?? /^([a-z]+)-/u.exec(config.style ?? "")?.[1] ?? "radix";
+	} catch {
+		return "radix";
+	}
+}
+
+/** Why the copy cannot go into this shadcn app, or undefined when it can. */
+function unsupportedBase(cwd: string): string | undefined {
+	const base = shadcnBase(cwd);
+	if (BASES.has(base)) return undefined;
+	return `This app's shadcn components are on ${base === "aria" ? "React Aria" : base}; the filter bar copy is written for Base UI and Radix. Keep the built-in bar (it needs no UI kit), or add a Base UI or Radix popover and command to copy it.`;
+}
+
 /** The registry item inside this package: dist/cli/add.mjs → dist/registry/filter-bar.json. */
 const registryItem = () => fileURLToPath(new URL("../registry/filter-bar.json", import.meta.url));
 
@@ -74,23 +100,36 @@ function runShadcn(io: Io, dryRun: boolean, overwrite: boolean): boolean {
  * `--dry-run` prints the command instead of running it; `--overwrite` replaces a copy you have.
  */
 function add(io: Io, item: string | undefined, dryRun: boolean, overwrite = false): number {
-	if (item !== "filter-bar") {
-		io.err(`add knows one item: filter-bar.${item === undefined ? "" : ` Not "${item}".`}`);
-		return 2;
-	}
-	const problem = notAnApp(io.cwd);
+	const shadcn = existsSync(join(io.cwd, "components.json"));
+	const problem = refusal(io.cwd, item, shadcn);
 	if (problem !== undefined) {
 		io.err(problem);
 		return 2;
 	}
-	if (!existsSync(join(io.cwd, "components.json"))) {
+	if (!shadcn) {
 		io.out(
 			"Every dashboard already has the filter bar: the built-in one, styled by derive-dashboards/react/theme.css and your own CSS (see docs/filters.md).\nTo own its code instead, set up shadcn/ui (npx shadcn@latest init) and run this again.",
 		);
 		return 0;
 	}
-	io.out("Found components.json: adding the shadcn filter bar to your components.");
+	const base = shadcnBase(io.cwd) === "base" ? "Base UI" : "Radix";
+	io.out(
+		`Found components.json (shadcn on ${base}): adding the shadcn filter bar to your components.`,
+	);
 	if (!runShadcn(io, dryRun, overwrite)) return 1;
+	lastSteps(io, overwrite);
+	return 0;
+}
+
+/** Why `add` cannot go ahead here: an unknown item, not an app, or an unsupported shadcn base. */
+function refusal(cwd: string, item: string | undefined, shadcn: boolean): string | undefined {
+	if (item !== "filter-bar")
+		return `add knows one item: filter-bar.${item === undefined ? "" : ` Not "${item}".`}`;
+	return notAnApp(cwd) ?? (shadcn ? unsupportedBase(cwd) : undefined);
+}
+
+/** What is left after the copy: an existing copy kept, and the one provider line. */
+function lastSteps(io: Io, overwrite: boolean) {
 	if (!overwrite && existsSync(join(io.cwd, "components/filter-bar.tsx")))
 		io.out(
 			"components/filter-bar.tsx was already there and shadcn keeps it unless you say yes. To update it to this version, commit, run again with --overwrite, and use git diff to put back your own changes.",
@@ -98,7 +137,6 @@ function add(io: Io, item: string | undefined, dryRun: boolean, overwrite = fals
 	io.out(
 		`\nLast step, where you render dashboards (a client component in Next.js):\n\n${SHADCN_LINE}\n\nMore: https://github.com/derive-to/dashboards/blob/main/docs/filters.md`,
 	);
-	return 0;
 }
 
 /** The CLI's `add` command: `--cwd` picks the app's folder, `--dry-run` and `--overwrite` pass on. */

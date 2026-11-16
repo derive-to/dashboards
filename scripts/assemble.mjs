@@ -59,6 +59,12 @@ await Promise.all(
 	}),
 );
 await cp(join(root, "packages/react/theme.css"), join(target, "react/theme.css"));
+// What a coding agent reads in node_modules: the docs index and the install skill.
+await cp(join(root, "llms.txt"), join(target, "llms.txt"));
+await cp(
+	join(root, "skills/derive-dashboards/SKILL.md"),
+	join(target, "skills/derive-dashboards/SKILL.md"),
+);
 // The shadcn registry items ship inside the package, so an app installs one with no hosting:
 // npx shadcn@latest add ./node_modules/derive-dashboards/dist/registry/filter-bar.json
 const registry = JSON.parse(await readFile(join(root, "registry.json"), "utf8"));

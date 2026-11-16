@@ -25,7 +25,8 @@ One package. The React UI needs `react`, and the line and bar charts need `recha
 them only if you use those parts. The `derive-dashboards` command (`npx derive-dashboards init`)
 comes with it.
 
-Then follow the [quick start](docs/quick-start.md).
+Then follow the [quick start](docs/quick-start.md). Using a coding agent? `npx skills add derive-to/dashboards --skill derive-dashboards`
+gives it the install steps, and [llms.txt](llms.txt) indexes every page (both also ship in the package).
 
 ## What is here today
 

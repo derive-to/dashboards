@@ -228,8 +228,9 @@ To change the bar's markup, not only its look, copy a version built from shadcn'
 npx derive-dashboards add filter-bar
 ```
 
-It needs a shadcn/ui app (a `components.json`); elsewhere it says the built-in bar is already
-there. It writes `components/filter-bar.tsx`, which is your code from then on, and prints the
+It needs a shadcn/ui app (a `components.json`) on Base UI or Radix; it reads which from
+`components.json` and says so, refuses a React Aria app with the alternatives, and elsewhere says the
+built-in bar is already there. It writes `components/filter-bar.tsx`, which is your code from then on, and prints the
 one line to add: `components={{ FilterBar: DashboardFilterBar }}`. It takes the same options and
 makes picks through the same `filterRules`, so the operators, None, numbers and suggestions behave
 alike. Its look is shadcn's (Button, Popover, Command, Calendar), its words are English in the

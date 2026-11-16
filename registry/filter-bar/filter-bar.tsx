@@ -214,25 +214,21 @@ function ChipFrame({
 			aria-label={summary}
 			className="m-0 inline-flex h-7 min-w-0 items-stretch overflow-hidden rounded-md border border-border bg-background p-0 text-[13px] shadow-xs"
 		>
-			<PopoverTrigger asChild>
-				<button
-					type="button"
-					aria-label={`${label} filter`}
-					className={cn(SEGMENT, "text-muted-foreground")}
-				>
-					<Icon className="size-3.5" aria-hidden />
-					<span className="font-medium text-foreground">{label}</span>
-				</button>
+			<PopoverTrigger
+				type="button"
+				aria-label={`${label} filter`}
+				className={cn(SEGMENT, "text-muted-foreground")}
+			>
+				<Icon className="size-3.5" aria-hidden />
+				<span className="font-medium text-foreground">{label}</span>
 			</PopoverTrigger>
 			{operator}
-			<PopoverTrigger asChild>
-				<button
-					type="button"
-					aria-label={valueLabel}
-					className={cn(SEGMENT, "border-border border-l font-medium")}
-				>
-					{value}
-				</button>
+			<PopoverTrigger
+				type="button"
+				aria-label={valueLabel}
+				className={cn(SEGMENT, "border-border border-l font-medium")}
+			>
+				{value}
 			</PopoverTrigger>
 			{onRemove === undefined ? null : (
 				<button
@@ -264,18 +260,16 @@ function OperatorMenu({
 	const now = opWords(negative, many);
 	return (
 		<Popover open={open} onOpenChange={setOpen}>
-			<PopoverTrigger asChild>
-				<button
-					type="button"
-					aria-label={`${label} operator: ${now}. Change`}
-					className={cn(
-						SEGMENT,
-						"gap-0.5 border-border border-l text-muted-foreground hover:text-foreground",
-					)}
-				>
-					{now}
-					<ChevronDown className="size-3 opacity-60" aria-hidden />
-				</button>
+			<PopoverTrigger
+				type="button"
+				aria-label={`${label} operator: ${now}. Change`}
+				className={cn(
+					SEGMENT,
+					"gap-0.5 border-border border-l text-muted-foreground hover:text-foreground",
+				)}
+			>
+				{now}
+				<ChevronDown className="size-3 opacity-60" aria-hidden />
 			</PopoverTrigger>
 			<PopoverContent className="dd-fb w-40 p-1" role="menu" aria-label={`${label} operator`}>
 				{[false, true].map((neg) => (
@@ -810,16 +804,14 @@ function FilterChip({
 	let trigger: ReactNode;
 	if (pick === undefined)
 		trigger = (
-			<PopoverTrigger asChild>
-				<button
-					type="button"
-					aria-label={`Filter by ${control.label}`}
-					// On a phone the unset pinned filters live in the Filter menu, so the bar stays short.
-					className="hidden h-7 items-center gap-1.5 rounded-md border border-border border-dashed px-2 text-[13px] text-foreground/70 outline-none hover:border-solid hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 sm:inline-flex"
-				>
-					<Icon className="size-3.5" aria-hidden />
-					{control.label}
-				</button>
+			<PopoverTrigger
+				type="button"
+				aria-label={`Filter by ${control.label}`}
+				// On a phone the unset pinned filters live in the Filter menu, so the bar stays short.
+				className="hidden h-7 items-center gap-1.5 rounded-md border border-border border-dashed px-2 text-[13px] text-foreground/70 outline-none hover:border-solid hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 sm:inline-flex"
+			>
+				<Icon className="size-3.5" aria-hidden />
+				{control.label}
 			</PopoverTrigger>
 		);
 	else if (number) {
@@ -1165,18 +1157,15 @@ function AddFilter({
 				else close();
 			}}
 		>
-			<PopoverTrigger asChild>
-				<Button
-					variant="ghost"
-					size="sm"
-					aria-label="Add a filter"
-					aria-keyshortcuts="F"
-					className="h-7 gap-1.5 px-2 text-[13px] text-muted-foreground"
-				>
-					<ListFilter aria-hidden />
-					Filter
-					<Kbd aria-hidden>F</Kbd>
-				</Button>
+			<PopoverTrigger
+				type="button"
+				aria-label="Add a filter"
+				aria-keyshortcuts="F"
+				className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[13px] text-muted-foreground outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring/50 [&_svg]:size-4"
+			>
+				<ListFilter aria-hidden />
+				Filter
+				<Kbd aria-hidden>F</Kbd>
 			</PopoverTrigger>
 			<PopoverContent className="dd-fb w-72 p-0">
 				{textFilters.map((c) => (
