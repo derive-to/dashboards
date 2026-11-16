@@ -30,7 +30,8 @@ export type BuilderState = {
 	base?: Widget;
 };
 
-export const LAST_30_DAYS: DateRange = { last: 30, unit: "day", includeCurrent: true };
+/** A new widget's range: the last 7 days, today included. */
+export const DEFAULT_RANGE: DateRange = { last: 7, unit: "day", includeCurrent: true };
 
 export function emptyBuilder(widget?: Widget): BuilderState {
 	const query = widget?.queries.main;
@@ -117,7 +118,7 @@ export function cleared(meta: Meta, state: BuilderState): BuilderState {
 /** The source's first time field over the last 30 days, the usual starting range. */
 export function defaultTime(meta: Meta, name: string): StoredQuery["time"] {
 	const time = sourceIn(meta, name)?.dimensions.find((d) => d.type === "time");
-	return time === undefined ? undefined : { dimension: time.id, range: LAST_30_DAYS };
+	return time === undefined ? undefined : { dimension: time.id, range: DEFAULT_RANGE };
 }
 
 export function setKind(state: BuilderState, kind: string): BuilderState {

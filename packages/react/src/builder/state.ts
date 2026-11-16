@@ -12,9 +12,9 @@ import { formulaRefs } from "@derive-to/dashboards-core";
 import {
 	type BuilderState,
 	cleared,
+	DEFAULT_RANGE,
 	defaultTime,
 	freshId,
-	LAST_30_DAYS,
 	lastPart,
 	refersTo,
 	withQuery,
@@ -132,7 +132,7 @@ function timeOf(current: Partial<Time>, change: TimeChange): Time | undefined {
 	if (dimension === undefined) return undefined;
 	return {
 		dimension,
-		range: change.range ?? current.range ?? LAST_30_DAYS,
+		range: change.range ?? current.range ?? DEFAULT_RANGE,
 		...grainOf(change.grain ?? current.grain),
 		...compareOf(change.compare ?? current.compare),
 	};

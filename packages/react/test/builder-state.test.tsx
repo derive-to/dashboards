@@ -25,7 +25,7 @@ describe("the builder's state", () => {
 			kind: "aggregate",
 			source: "task",
 			measures: [{ id: "count", measure: "task.count" }],
-			time: { dimension: "task.createdAt", range: { last: 30, unit: "day", includeCurrent: true } },
+			time: { dimension: "task.createdAt", range: { last: 7, unit: "day", includeCurrent: true } },
 		});
 		expect([state.title, state.kind]).toEqual(["Tasks", "number"]);
 	});
