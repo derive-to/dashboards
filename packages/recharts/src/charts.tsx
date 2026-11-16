@@ -82,6 +82,11 @@ const barShape = (focused: Focused, key: string) => (props: BarShapeProps) => (
 
 /** Each line's own stroke, so series part by shape as well as by color. */
 const DASHES = [undefined, "6 4", "2 3", "10 3 2 3"] as const;
+/** The i-th line's dash, or none for the first: a solid line takes no dash at all. */
+const dashOf = (i: number) => {
+	const dash = DASHES[i % DASHES.length];
+	return dash === undefined ? {} : { strokeDasharray: dash };
+};
 
 /** A line's dots: only the one the keyboard is on, ringed. */
 const lineDot = (focused: Focused, key: string) =>
@@ -162,7 +167,7 @@ export function LineTile(props: TileRendererProps) {
 								yAxisId={s.axis}
 								stroke={color(props, s, i)}
 								strokeWidth={2}
-								strokeDasharray={DASHES[i % DASHES.length]}
+								{...dashOf(i)}
 								legendType="plainline"
 								dot={lineDot(focused, s.key)}
 								isAnimationActive={false}
