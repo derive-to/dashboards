@@ -1,0 +1,16 @@
+name: Set up pnpm and Node
+description: Checkout is done by the caller. Installs pnpm, Node (24 unless set) with the pnpm store cached, and the workspace.
+inputs:
+  node-version:
+    description: Node major version.
+    default: "24"
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version: ${{ inputs.node-version }}
+        cache: pnpm
+    - run: pnpm install --frozen-lockfile --prefer-offline
+      shell: bash
