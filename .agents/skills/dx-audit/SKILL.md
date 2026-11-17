@@ -40,8 +40,10 @@ fill the target block yourself. Your name is `dx`.
 5. **Wrong input.** Run [the wrong-input table](references/tasks.md#wrong-input) and record, per
    case, typed error, raw crash or silently wrong output. A raw `TypeError` from inside or a
    silently wrong picture is a deduction; a typed error that names the fix is credited.
-6. **Types.** `tsc --noEmit --skipLibCheck false` in the fresh app. Hover the public types: are
-   unions discriminated, are options documented, does a typo fail to compile?
+6. **Types and layers.** `tsc --noEmit --skipLibCheck false` in the fresh app. Hover the public
+   types: are unions discriminated, are options documented, does a typo fail to compile? Is there
+   a lower layer (hooks, headless pieces) for hosts who build their own UI, as React Aria offers
+   beside its components, and does it keep accessibility without extra work?
 7. **Bundle.** esbuild the smallest real import per entry (`--bundle --minify --format=esm`,
    `react` external) and gzip it. Record kB gz per entry and per feature, and check that an
    unused kind tree-shakes away.

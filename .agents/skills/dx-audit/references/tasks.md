@@ -12,7 +12,8 @@ or output path). The best comparables do each of these in under 10 minutes from 
 | T4 | Plug into `<Dashboard>` | The new part draws inside a real `<Dashboard>` (renderers, tiles, drill) next to the existing ones | Metabase embedding, drizzle-cube |
 | T5 | Theme it, dark too | Brand colours through the documented tokens; `data-theme="dark"` and `prefers-color-scheme` both switch it; nothing is invisible with only the documented CSS imported | shadcn/ui |
 | T6 | Own the code | If a registry item exists, `npx shadcn add` (or `npx derive-dashboards add`) copies it in and it still builds | shadcn/ui, bazza/ui |
-| T7 | Use it from an agent | `llms.txt` and the skill (`skills/derive-dashboards`) are enough for an agent to do T2 to T4 | Vercel AI SDK |
+| T7 | Build your own UI on the parts | Write a custom tile or filter control from the documented hooks and headless pieces (not by forking a component), keeping keyboard, focus and labels intact | React Aria |
+| T8 | Use it from an agent | `llms.txt` and the skill (`skills/derive-dashboards`) are enough for an agent to do T2 to T4 | Vercel AI SDK |
 
 ## Wrong input
 
