@@ -1,66 +1,157 @@
 ---
 name: derive-dashboards
-description: Add Derive Dashboards (embedded, editable dashboards over your own Postgres) to a TypeScript app, or change one that has it. Use when asked to add dashboards, analytics, charts or metrics pages to an app, to describe tables as a model, to mount the dashboards handler, to show or theme a dashboard or its filter bar in React, to let agents query dashboards over MCP, or to upgrade derive-dashboards.
+description: Add Derive Dashboards (embedded, editable dashboards over your own Postgres, under your tenants and row rules) to a TypeScript app and open a PR, or change an app that has them. Use when asked to add dashboards, analytics, insights, reports, charts or metrics pages to an app, to describe tables as a model, to mount the dashboards handler, to wire it to the app's sign-in, to check that no tenant sees another's rows, or to show or theme a dashboard.
 ---
 
 # Derive Dashboards
 
-One npm package, `derive-dashboards`, imported by part: `derive-dashboards` (server),
-`derive-dashboards/core` (model, types), `derive-dashboards/react`, `derive-dashboards/recharts`, and
-the `derive-dashboards` CLI. Docs: https://github.com/derive-to/dashboards/tree/main/docs
-(start with `quick-start.md`; `llms.txt` at the repo root indexes every page).
+One npm package, `derive-dashboards`: the server (`derive-dashboards`), the model and types
+(`derive-dashboards/core`), the UI (`derive-dashboards/react`, `derive-dashboards/recharts`) and a
+`derive-dashboards` command. Docs: https://github.com/derive-to/dashboards/tree/main/docs
+(`llms.txt` at the repo root indexes every page).
 
-## Before you start
+The job ends in a PR that works for a signed-in person, with proof that no tenant reads another's
+rows. The CLI does the parts that need the database; you do the parts that need the app's code.
 
-Check, and say what you found:
-- Postgres (node-postgres `Pool`, or PGlite with a folder) is reachable. Other databases: a custom
-  data layer (`docs/custom-data-layer.md`).
-- React 18.3 or 19 for the UI (the filter bar that `add` copies into the app needs React 19). Next.js: the provider and dashboards render from a `"use client"` file.
-- How the app knows who is signed in: the handler needs a `viewer(request)` that returns the
-  person (with tenant values when the model has tenant keys) or `null`.
+## 1. Scan
 
-## Steps
+```bash
+npx derive-dashboards scan
+```
 
-1. Install: `npm install derive-dashboards` and, for the UI, `react recharts`.
-2. Model: `npx derive-dashboards init` proposes `defineModel({...})` from the tables (add
-   `--tenant org=org_id` for a multi-tenant app; `--from dbt|cube <path>` imports existing metrics).
-   Read what it lists as left out or readable by the whole tenant, and confirm with the user.
-   Then `npx derive-dashboards check` must pass.
-3. Server: `deriveDashboards({ model, viewer, access, connections: { main: connection },
-   dashboards, secret })` with `nodePostgres(pool)` for `connection` and `store`. Mount
-   `dashboards.handler` at `/api/dashboards/*` (one line per framework, like better-auth). Set
-   `secret` (`DASHBOARDS_SECRET`) in production. Editing needs the store's tables:
-   `npx derive-dashboards generate --orm drizzle --out db/dashboards.ts` (or `--orm sql`), or
-   `npx derive-dashboards create-tables` for an app with no schema tool.
-4. A dashboard in code: a document of widgets, each with a stored query over the model, on a
-   12-column grid, plus `controls` for filters (`docs/filters.md`). Open it as `default:<key>`.
-5. UI: import `derive-dashboards/react/theme.css`; `createDashboardsClient<typeof dashboards>()`
-   (import the server's type only); `<DashboardsProvider client renderers={RECHARTS_RENDERERS}
-   viewerKey={user.id}><Dashboard id="default:overview" /></DashboardsProvider>`.
-6. `npx derive-dashboards doctor` prints each piece of the setup as `ok` or `fix` with its one
-   step: config, model, connection, store tables, `DASHBOARDS_SECRET`, React peers, shadcn base.
-   Fix every `fix` line before looking anywhere else.
-7. Verify in a browser: the dashboard loads as a signed-in user, a filter changes the tiles, and
-   a second tenant sees only its own rows.
+It names the framework, auth library, ORM, database drivers and package manager, and with a
+config it reads the database and ranks how the data splits into tenants. It ends with the steps
+left, in order. Say what it found in one short list before changing anything.
 
-## Filters
+Stop and say so when the app's data is not in Postgres (MySQL, SQLite, Mongo): the built-in
+engine reads Postgres; anything else needs a custom data layer (`docs/custom-data-layer.md`),
+which is a bigger job to agree on first.
 
-Every dashboard draws a filter bar from its `controls`; nothing to install. Theme it with CSS
-(`--dd-*` and `--dd-fb-*` variables, `.dd-fb-*` classes; the theme is in a cascade layer so the
-app's CSS wins). Options: wrap `FilterBar` with `pinned`, `icons`, `renderMark`, `formatValue` and
-pass it as `components={{ FilterBar }}`. Words: `messages.filterBar`. To own the code in a shadcn
-app (Base UI or Radix), `npx derive-dashboards add filter-bar`.
+## 2. Install and config
+
+Install `derive-dashboards` with the app's package manager, and `react recharts` when the app
+renders React. Write `derive-dashboards.config.ts` at the app's root, importing the pool or client
+the app already has (never a second connection string):
+
+```ts
+import { defineConfig } from "derive-dashboards/cli";
+import { nodePostgres } from "derive-dashboards";
+import { pool } from "./src/db"; // the app's own pg Pool
+
+const { connection, store } = nodePostgres(pool);
+export default defineConfig({ connection, database: store, close: () => pool.end() });
+```
+
+Not node-postgres (Prisma, Drizzle on postgres.js, Neon)? See `references/connections.md`.
+Run `npx derive-dashboards scan` again: it now reads the tables.
+
+## 3. Model
+
+```bash
+npx derive-dashboards init --tenant auto
+```
+
+`auto` takes the tenant only when one table clearly is (an organization, team or workspace that
+most tables reach by a column or a required foreign key); otherwise it lists the candidates and
+stops. Then **ask the user** which tenant is right, naming the candidates, and run
+`init --tenant key=column`. No candidate means an app of one tenant: run plain `init`.
+
+Read every `confirm:` line it prints and act on it with the user (`references/model.md` says how):
+tables left out, sources every member of a tenant reads in full, timestamps without a zone.
+Add the model to the config (`model`), then `npx derive-dashboards check` must pass.
+
+## 4. Starter dashboards
+
+```bash
+npx derive-dashboards add dashboards
+```
+
+It writes `dashboards.starters.ts`: up to three dashboards for the busiest sources (totals
+against the period before, a weekly trend, bars by fields with few values, the top related
+rows), after running every tile once against the database. Rename titles to the app's words;
+remove what makes no sense for the product. Don't hand-write SQL for tiles: tiles are queries
+over the model.
+
+## 5. Server
+
+One file (for example `src/dashboards.ts`):
+
+```ts
+import { deriveDashboards, nodePostgres } from "derive-dashboards";
+import { model } from "../dashboards.model";
+import { STARTERS } from "../dashboards.starters";
+
+const { connection, store } = nodePostgres(pool);
+export const dashboards = deriveDashboards({
+	model,
+	viewer, // from the app's sign-in: references/auth.md
+	access: { can }, // who views, edits and manages: references/model.md#access
+	connections: { main: connection },
+	database: store,
+	dashboards: STARTERS,
+	secret: process.env.DASHBOARDS_SECRET,
+});
+```
+
+- `viewer`: use the recipe for the app's auth library in `references/auth.md`
+  (`betterAuthViewer`, or `sessionViewer` for Clerk, Auth.js, Supabase and the rest). A person
+  with no tenant picked must be `null`, never a viewer without a tenant.
+- `can`: map the app's own roles (`references/model.md#access`). Ask the user who may edit.
+- Store tables: `npx derive-dashboards generate --orm drizzle --out <path>` (or `--orm sql`
+  for Prisma, Kysely and raw SQL migrations) and add a migration the app's way;
+  `create-tables` only for an app with no migration tool.
+- Mount `dashboards.handler` at `/api/dashboards/*`: one route per framework in
+  `references/frameworks.md`. Add `DASHBOARDS_SECRET` to `.env.example`.
+
+## 6. Page
+
+A page behind the app's sign-in, in its nav, the way its other pages are built:
+
+```tsx
+import "derive-dashboards/react/theme.css";
+import { createDashboardsClient, Dashboard, DashboardList, DashboardsProvider } from "derive-dashboards/react";
+import { RECHARTS_RENDERERS } from "derive-dashboards/recharts";
+import type { dashboards } from "../server/dashboards"; // the type only
+
+const client = createDashboardsClient<typeof dashboards>();
+
+<DashboardsProvider client={client} renderers={RECHARTS_RENDERERS} viewerKey={user.id}>
+	<Dashboard id="default:task" />
+</DashboardsProvider>;
+```
+
+Next.js: the provider and dashboards go in a `"use client"` file. A Tailwind app imports
+`theme.css` after its own CSS. To own the filter bar's code in a shadcn app:
+`npx derive-dashboards add filter-bar`.
+
+## 7. Prove it
+
+```bash
+npx derive-dashboards doctor
+npx derive-dashboards verify
+```
+
+`doctor` prints each piece as `ok` or `fix`; fix every `fix` line first. `verify` reads the
+app's data as its two biggest tenants and one with no rows, through the library, and compares
+every source with a count written by hand. It is read-only. It fails when a source reads
+another tenant's rows, misses its own, or when two ways to the tenant (a table's own
+`organization_id` and its project's) disagree. With fewer than two tenants in the development
+database, seed a second one the app's way and run it again. Never open the PR with `verify` failing.
+
+Then open the page signed in, and check it in a browser if you can: the starters load, a filter
+changes the tiles, Edit appears for an editor. `references/pr.md` has the PR description.
 
 ## Agents
 
-Two MCP tools let an agent ask questions and edit as itself: `docs/mcp.md`.
+Two MCP tools let an agent ask questions and edit dashboards as itself: `docs/mcp.md`.
 
 ## Do not
 
 - Do not import server code into the client bundle; import its type only.
-- Do not bypass `viewer` or `access` to make a dashboard load; a refusal names the reason.
+- Do not bypass `viewer` or `access` to make a dashboard load; a refusal names its reason.
+- Do not guess the tenant when `init --tenant auto` stops: ask.
 - Do not edit `dd_` tables by hand; use the store, `generate` or `create-tables`.
-- Do not hand-write SQL for tiles; tiles are queries over the model, checked by the server.
+- Do not hand-write SQL for tiles.
 
 ## Upgrading
 

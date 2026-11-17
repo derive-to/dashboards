@@ -26,7 +26,8 @@ them only if you use those parts. The `derive-dashboards` command (`npx derive-d
 comes with it.
 
 Then follow the [quick start](docs/quick-start.md). Using a coding agent? `npx skills add derive-to/dashboards --skill derive-dashboards`
-gives it the install steps, and [llms.txt](llms.txt) indexes every page (both also ship in the package).
+gives it the whole job, from `npx derive-dashboards scan` to a PR with starter dashboards and
+`npx derive-dashboards verify` passing, and [llms.txt](llms.txt) indexes every page (both also ship in the package).
 
 ## What is here today
 

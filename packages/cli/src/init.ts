@@ -1,13 +1,14 @@
-import { existsSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
+import { existsSync, promises as fs } from "node:fs";
 import { dirname, resolve } from "node:path";
 import {
+	type DbSchema,
 	type IntrospectingConnection,
 	type Model,
 	validateModel,
 } from "@derive-to/dashboards-core";
 import { checkModel, describeIssue, introspects } from "./check";
 import type { CliConfig } from "./config";
+import { describeTenant, detect } from "./detect";
 import { buildModel, catalogOf, readImport } from "./import/index";
 import type { Io } from "./io";
 import { proposeModel } from "./propose";
@@ -25,6 +26,10 @@ export type InitFlags = {
 function tenantOf(pairs: readonly string[]): Record<string, string> {
 	return Object.fromEntries(
 		pairs.map((pair) => {
+			if (pair === "auto")
+				throw new Error(
+					"--tenant auto reads the database's tables and foreign keys; with --from, name the tenant: --tenant org=org_id.",
+				);
 			const [key, column] = pair.split("=");
 			if (key === undefined || column === undefined || key === "" || column === "")
 				throw new Error(`"${pair}" is not key=column.`);
@@ -37,8 +42,8 @@ export async function writeNew(io: Io, file: string, text: string, force: boolea
 	const path = resolve(io.cwd, file);
 	if (existsSync(path) && !force) throw new Error(`${file} exists. Pass --force to overwrite it.`);
 	// Its folder is made if missing, so `--out db/dashboards.ts` works in a fresh app.
-	await mkdir(dirname(path), { recursive: true });
-	await writeFile(path, text);
+	await fs.mkdir(dirname(path), { recursive: true });
+	await fs.writeFile(path, text);
 	io.out(`Wrote ${file}.`);
 }
 
@@ -90,13 +95,36 @@ export async function init(config: CliConfig, flags: InitFlags, io: Io): Promise
 		throw new Error(
 			"The config has no connection. Add `connection` to defineConfig in derive-dashboards.config.ts.",
 		);
-	const { model, notes } = proposeModel(
-		await connection.introspect(),
-		tenantOf(flags.tenant ?? []),
-	);
+	const schema = await connection.introspect();
+	const tenant =
+		flags.tenant?.includes("auto") === true ? autoTenant(schema, io) : tenantOf(flags.tenant ?? []);
+	if (tenant === undefined) return 2;
+	const { model, notes } = proposeModel(schema, tenant);
 	await writeModel(io, flags, renderModel(model, notes));
 	summary(model, notes, "Proposed", io);
 	return 0;
+}
+
+/**
+ * `--tenant auto`: the tenant `detect` is sure of, said aloud, else undefined with every
+ * candidate listed for a person to pick (exit 2). An app with no candidate is one tenant.
+ */
+function autoTenant(schema: DbSchema, io: Io): Record<string, string> | undefined {
+	const found = detect(schema);
+	if ("candidate" in found.pick) {
+		const t = found.pick.candidate;
+		io.out(
+			`Tenant: ${t.table}, by ${t.column} (ties ${String(t.ties)} of ${String(t.of)} tables).`,
+		);
+		return { [t.key]: t.column };
+	}
+	if (found.tenants.length === 0) {
+		io.out(`Tenant: none. ${found.pick.none}`);
+		return {};
+	}
+	io.err(`Cannot pick the tenant: ${found.pick.none}\nRun init again with one of:`);
+	for (const t of found.tenants) io.err(`  ${describeTenant(t)}`);
+	return undefined;
 }
 
 /** The model module, at `--out` (dashboards.model.ts by default), never over one without `--force`. */

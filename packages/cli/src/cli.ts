@@ -1,12 +1,12 @@
 import { parseArgs } from "node:util";
 import { createTables, schemaDiff } from "derive-dashboards";
-import { addCommand } from "./add";
 import { checkModel } from "./check";
 import { type CliConfig, configFor } from "./config";
 import { checkHost } from "./conformance";
 import { doctor } from "./doctor";
 import { type InitFlags, init, writeNew } from "./init";
 import type { Io } from "./io";
+import { KIT_COMMANDS } from "./kit";
 import {
 	type GenerateDialect,
 	renderDrizzle,
@@ -19,8 +19,12 @@ export type { Io } from "./io";
 
 const USAGE = `Usage: derive-dashboards <command> [options]
 
-  init [--tenant org=org_id] [--out dashboards.model.ts] [--force]
-      Propose a model from the database's tables and foreign keys.
+  scan [--json]
+      What the app is built on (framework, auth, ORM, database) and, with a config, how its
+      data splits into tenants; then the steps left to add dashboards, in order.
+  init [--tenant auto|org=org_id] [--out dashboards.model.ts] [--force]
+      Propose a model from the database's tables and foreign keys. --tenant auto takes the
+      tenant scan is sure of, or lists the candidates and stops.
   init --from dbt|cube <path> [--tenant org=org_id] [--out file] [--force]
       Import a model from dbt's semantic layer (target/semantic_manifest.json, or the project
       folder) or Cube's YAML data model (a file or folder); exact storage from the config's
@@ -39,6 +43,12 @@ const USAGE = `Usage: derive-dashboards <command> [options]
       Write the library's tables for your own tool (drizzle-kit, SQL files).
   generate --orm sql --diff --out <file>
       Write only what the config's database lacks: new tables, columns, keys, indexes.
+  add dashboards [--out dashboards.starters.ts] [--force]
+      Write up to three starter dashboards from the config's model: totals, a weekly trend,
+      breakdowns by fields with few values, and the top related rows. Each tile is run once.
+  verify
+      Read the app's data as two real tenants and one with no rows, through the library, and
+      compare every source with a count written by hand. Read-only; exit 1 on any leak.
   add filter-bar [--cwd <folder>] [--overwrite] [--dry-run]
       Copy the filter bar into a shadcn app as your own code (dashboards already draw the
       built-in one). Prints the one line left to change. --overwrite replaces your copy.
@@ -56,6 +66,7 @@ type Flags = InitFlags & {
 	"dry-run"?: boolean;
 	cwd?: string;
 	overwrite?: boolean;
+	json?: boolean;
 };
 
 /** The schema file for a host's own tool. */
@@ -76,7 +87,7 @@ function need<T>(value: T | undefined, what: string): T {
 
 const COMMANDS: Record<string, (config: CliConfig, flags: Flags, io: Io) => Promise<number>> = {
 	init,
-	add: (_config, flags, io) => Promise.resolve(addCommand(flags, io)),
+	...KIT_COMMANDS,
 	doctor: (_config, flags, io) => doctor(io, flags),
 	check(config, flags, io) {
 		if (flags.conformance !== undefined) return checkHost(io, flags.conformance);
@@ -121,6 +132,7 @@ const OPTIONS = {
 	"dry-run": { type: "boolean" },
 	cwd: { type: "string" },
 	overwrite: { type: "boolean" },
+	json: { type: "boolean" },
 	help: { type: "boolean", short: "h" },
 } as const;
 
@@ -152,7 +164,7 @@ export async function run(argv: readonly string[], io: Io, given?: CliConfig): P
 	}
 	let config: CliConfig = {};
 	try {
-		config = given ?? (await configFor(positionals[0], values, io.cwd));
+		config = given ?? (await configFor(positionals[0], values, io.cwd, positionals[1]));
 		return await command(config, values, io);
 	} catch (error) {
 		io.err(error instanceof Error ? error.message : String(error));

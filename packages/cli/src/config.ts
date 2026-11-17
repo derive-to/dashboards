@@ -23,6 +23,16 @@ export type CliConfig = {
 	close?: () => Promise<void>;
 };
 
+/** The one connection the CLI reads tables through: `connection`, else the first that can be introspected. */
+export function readConnection(config: CliConfig): IntrospectingConnection | undefined {
+	return (
+		config.connection ??
+		Object.values(config.connections ?? {}).find(
+			(c): c is IntrospectingConnection => "introspect" in c,
+		)
+	);
+}
+
 export function defineConfig(config: CliConfig): CliConfig {
 	return config;
 }
@@ -49,19 +59,26 @@ export async function loadConfig(
  * The config a command reads: none for generating files or checking a custom source; for an
  * import, the config when there is one (its connection gives exact storage), else none.
  */
+/** Commands that read no config: generating files, the app's own folder, a custom source. */
+function needsNone(
+	command: string | undefined,
+	flags: { diff?: boolean; conformance?: string },
+	item: string | undefined,
+): boolean {
+	if (command === "add") return item !== "dashboards";
+	if (command === "generate") return flags.diff !== true;
+	return command === "doctor" || flags.conformance !== undefined;
+}
+
 export function configFor(
 	command: string | undefined,
 	flags: { diff?: boolean; conformance?: string; from?: string; config?: string },
 	cwd: string,
+	item?: string,
 ): Promise<CliConfig> {
-	if (
-		command === "add" ||
-		command === "doctor" ||
-		(command === "generate" && flags.diff !== true) ||
-		flags.conformance !== undefined
-	)
-		return Promise.resolve({});
-	const optional = command === "init" && flags.from !== undefined;
+	if (needsNone(command, flags, item)) return Promise.resolve({});
+	// scan reads the app without a config, and the database too when there is one.
+	const optional = (command === "init" && flags.from !== undefined) || command === "scan";
 	if (optional && !existsSync(resolve(cwd, flags.config ?? "derive-dashboards.config.ts")))
 		return Promise.resolve({});
 	return loadConfig(cwd, flags.config);

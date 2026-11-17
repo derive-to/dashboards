@@ -193,6 +193,7 @@ export function deriveDashboards<const O extends DashOptions>(
 
 export { type CustomSourceOptions, customSource } from "./custom-source";
 export { HttpError } from "./http";
+export { type NodeRequest, type NodeResponse, toNodeHandler } from "./node-handler";
 export { nodePostgres, type PgPool, type PgQueryable } from "./node-postgres";
 export {
 	type PostgresConnectionOptions,
@@ -207,3 +208,10 @@ export {
 	SchemaMismatchError,
 	schemaDiff,
 } from "./store/create-tables";
+export {
+	type BetterAuthLike,
+	type BetterAuthSession,
+	betterAuthViewer,
+	type SessionViewerParts,
+	sessionViewer,
+} from "./viewers";
