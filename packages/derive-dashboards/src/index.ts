@@ -214,4 +214,5 @@ export {
 	betterAuthViewer,
 	type SessionViewerParts,
 	sessionViewer,
+	type TenantedViewer,
 } from "./viewers";

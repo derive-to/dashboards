@@ -23,6 +23,10 @@ It names the framework, auth library, ORM, database drivers and package manager,
 config it reads the database and ranks how the data splits into tenants. It ends with the steps
 left, in order. Say what it found in one short list before changing anything.
 
+In a monorepo, `scan` at the root names the app package (`App: next in apps/web`): keep the
+config, model and starters at the root and the route and page in that package
+(`references/monorepos.md`).
+
 Stop and say so when the app's data is not in Postgres (MySQL, SQLite, Mongo): the built-in
 engine reads Postgres; anything else needs a custom data layer (`docs/custom-data-layer.md`),
 which is a bigger job to agree on first.
@@ -57,18 +61,25 @@ stops. Then **ask the user** which tenant is right, naming the candidates, and r
 `init --tenant key=column`. No candidate means an app of one tenant: run plain `init`.
 
 Read every `confirm:` line it prints and act on it with the user (`references/model.md` says how):
-tables left out, sources every member of a tenant reads in full, timestamps without a zone.
-Add the model to the config (`model`), then `npx derive-dashboards check` must pass.
+tables left out, sources every member of a tenant reads in full, hidden secret columns,
+timestamps without a zone. Leave out tables no customer should chart (internal logs, jobs,
+webhooks) with `init --exclude a,b --force` rather than by hand. Add the model to the config
+(`model`), then `npx derive-dashboards check` must pass.
 
 ## 4. Starter dashboards
 
+Pick the two or three tables the product is about (Bookings, Documents, Responses, not
+logs or settings) and name them:
+
 ```bash
-npx derive-dashboards add dashboards
+npx derive-dashboards add dashboards --sources Booking,EventType
 ```
 
-It writes `dashboards.starters.ts`: up to three dashboards for the busiest sources (totals
-against the period before, a weekly trend, bars by fields with few values, the top related
-rows), after running every tile once against the database. Rename titles to the app's words;
+It writes `dashboards.starters.ts`: one dashboard per source (totals against the period before,
+a weekly trend, bars by fields with few values, the top related rows), after running every tile
+once against the database. Without `--sources` it picks three itself, which can be internal
+tables. Add the starters to the config (`dashboards: STARTERS`): from then on `check` runs every
+tile of them, so a starter you edit by hand is proved too. Rename titles to the app's words;
 remove what makes no sense for the product. Don't hand-write SQL for tiles: tiles are queries
 over the model.
 
@@ -103,9 +114,11 @@ export const dashboards = deriveDashboards({
 - Mount `dashboards.handler` at `/api/dashboards/*`: one route per framework in
   `references/frameworks.md`. Add `DASHBOARDS_SECRET` to `.env.example`.
 
-## 6. Page
+## 6. Page (required)
 
-A page behind the app's sign-in, in its nav, the way its other pages are built:
+The job is not done without the page: a route behind the app's sign-in and an entry in its nav,
+built the way its other pages are (same layout, same auth guard). Find an existing page that
+lists something and copy its shape.
 
 ```tsx
 import "derive-dashboards/react/theme.css";
@@ -137,6 +150,15 @@ every source with a count written by hand. It is read-only. It fails when a sour
 another tenant's rows, misses its own, or when two ways to the tenant (a table's own
 `organization_id` and its project's) disagree. With fewer than two tenants in the development
 database, seed a second one the app's way and run it again. Never open the PR with `verify` failing.
+
+When `verify` fails:
+
+- `library N, by hand M` with N > M: a leak. Stop; the model ties a source to the wrong tenant.
+- `library 0` on a source with a policy: the broadest viewer still reads nothing, so the
+  policy's rules name roles or attributes the viewer never has. Check the viewer.
+- `the two ways to the tenant disagree`: the table's own tenant column and its parent's
+  disagree in the data. Ask which is right; tie the source by that one.
+- `could not run: ...`: the reason is the database's. Fix what it names.
 
 Then open the page signed in, and check it in a browser if you can: the starters load, a filter
 changes the tiles, Edit appears for an editor. `references/pr.md` has the PR description.

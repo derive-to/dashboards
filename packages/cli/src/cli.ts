@@ -22,9 +22,10 @@ const USAGE = `Usage: derive-dashboards <command> [options]
   scan [--json]
       What the app is built on (framework, auth, ORM, database) and, with a config, how its
       data splits into tenants; then the steps left to add dashboards, in order.
-  init [--tenant auto|org=org_id] [--out dashboards.model.ts] [--force]
+  init [--tenant auto|org=org_id] [--only a,b] [--exclude a,b] [--out dashboards.model.ts] [--force]
       Propose a model from the database's tables and foreign keys. --tenant auto takes the
-      tenant scan is sure of, or lists the candidates and stops.
+      tenant scan is sure of, or lists the candidates and stops. --only and --exclude pick
+      tables; the sign-in library's own tables are always left out, and secrets hidden.
   init --from dbt|cube <path> [--tenant org=org_id] [--out file] [--force]
       Import a model from dbt's semantic layer (target/semantic_manifest.json, or the project
       folder) or Cube's YAML data model (a file or folder); exact storage from the config's
@@ -43,8 +44,9 @@ const USAGE = `Usage: derive-dashboards <command> [options]
       Write the library's tables for your own tool (drizzle-kit, SQL files).
   generate --orm sql --diff --out <file>
       Write only what the config's database lacks: new tables, columns, keys, indexes.
-  add dashboards [--out dashboards.starters.ts] [--force]
-      Write up to three starter dashboards from the config's model: totals, a weekly trend,
+  add dashboards [--sources a,b] [--out dashboards.starters.ts] [--force]
+      Write starter dashboards from the config's model, one per source: those --sources names
+      (the tables the product is about), else three it picks. Totals, a weekly trend,
       breakdowns by fields with few values, and the top related rows. Each tile is run once.
   verify
       Read the app's data as two real tenants and one with no rows, through the library, and
@@ -67,6 +69,9 @@ type Flags = InitFlags & {
 	cwd?: string;
 	overwrite?: boolean;
 	json?: boolean;
+	sources?: string;
+	only?: string;
+	exclude?: string;
 };
 
 /** The schema file for a host's own tool. */
@@ -122,6 +127,9 @@ const COMMANDS: Record<string, (config: CliConfig, flags: Flags, io: Io) => Prom
 const OPTIONS = {
 	config: { type: "string" },
 	tenant: { type: "string", multiple: true },
+	only: { type: "string" },
+	sources: { type: "string" },
+	exclude: { type: "string" },
 	out: { type: "string" },
 	force: { type: "boolean" },
 	from: { type: "string" },

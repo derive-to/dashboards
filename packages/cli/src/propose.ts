@@ -6,6 +6,7 @@ import {
 	memberLabel,
 	type SourceDef,
 } from "@derive-to/dashboards-core";
+import { tenancy } from "./propose-tenancy";
 
 type Table = DbSchema["tables"][number];
 type Column = Table["columns"][number];
@@ -23,7 +24,7 @@ function keyOf(table: Table): readonly string[] | undefined {
 	return (keys.find((k) => k.primary) ?? keys[0])?.columns;
 }
 
-type Join = {
+export type Join = {
 	name: string;
 	to: string;
 	on: [string, string][];
@@ -89,7 +90,11 @@ function dimensionOf(column: Column, notes: string[], table: string): DimensionD
 
 function measureOf(column: Column): MeasureDef | undefined {
 	const label = `Total ${memberLabel(camel(column.name)).toLowerCase()}`;
-	if (column.type === "numeric" && column.precision !== undefined)
+	// An exact sum needs a declared precision the engine handles (up to 38); a wider or
+	// undeclared numeric is summed as a float.
+	if (column.type === "numeric" && (column.precision === undefined || column.precision > 38))
+		return { kind: "sum", of: column.name, numeric: "float", merge: "sum", label };
+	if (column.type === "numeric")
 		return {
 			kind: "sum",
 			of: column.name,
@@ -110,7 +115,7 @@ function measureOf(column: Column): MeasureDef | undefined {
 	return undefined;
 }
 
-type Draft = { table: Table; key: readonly string[]; joins: Join[] };
+export type Draft = { table: Table; key: readonly string[]; joins: Join[] };
 
 /** The measures and dimensions of a table's own columns: not its key, its tenant columns or its join columns. */
 function members(d: Draft, skip: ReadonlySet<string>, notes: string[]) {
@@ -132,28 +137,6 @@ function timeOf(dimensions: Record<string, DimensionDef>): string | undefined {
 		.filter(([, d]) => d.kind === "time")
 		.map(([n]) => n);
 	return times.find((n) => n === "createdAt") ?? times[0];
-}
-
-/** How each table is tied to a tenant: its own columns, or through a required join to a table that is. */
-function tenancy(drafts: ReadonlyMap<string, Draft>, tenant: Record<string, string>) {
-	const tied = new Map<string, SourceDef["tenant"]>();
-	for (const [name, d] of drafts)
-		if (Object.values(tenant).every((c) => d.table.columns.some((col) => col.name === c)))
-			tied.set(name, { columns: tenant });
-	for (let changed = true; changed; ) {
-		changed = false;
-		for (const [name, d] of drafts) {
-			const parent = tied.has(name)
-				? undefined
-				: (d.joins.find((j) => j.required && tied.has(j.to)) ??
-					d.joins.find((j) => tied.has(j.to)));
-			if (parent !== undefined) {
-				tied.set(name, { via: parent.name });
-				changed = true;
-			}
-		}
-	}
-	return tied;
 }
 
 export const ONE_TENANT_NOTE =

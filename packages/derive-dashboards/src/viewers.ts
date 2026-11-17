@@ -3,11 +3,19 @@ import type { Viewer } from "@derive-to/dashboards-core";
 type Awaitable<T> = T | Promise<T>;
 
 /** A tenant value as a session holds it: missing until, say, an organization is picked. */
-type TenantValues = Record<string, string | null | undefined>;
+type TenantValues<K extends string = string> = Record<K, string | null | undefined>;
+
+/**
+ * The viewer a helper gives: with tenant keys `K`, one that carries a value for each, which is
+ * what `deriveDashboards` asks of a model with those keys; with none, a plain viewer.
+ */
+export type TenantedViewer<K extends string> = [K] extends [never]
+	? Viewer
+	: Viewer & { tenant: Record<K, string> };
 
 /** What a session gives the viewer, beyond its id. Every part is optional. */
-export type SessionViewerParts = {
-	tenant?: TenantValues;
+export type SessionViewerParts<K extends string = string> = {
+	tenant?: TenantValues<K>;
 	roles?: readonly string[];
 	attributes?: Viewer["attributes"];
 	timezone?: Viewer["timezone"];
@@ -54,18 +62,21 @@ function complete(id: string | null | undefined, parts: SessionViewerParts): Vie
  *   (session) => ({ id: session.userId, tenant: { org: session.orgId } }),
  * )
  */
-export function sessionViewer<S>(
+export function sessionViewer<S, K extends string = never>(
 	read: (request: Request) => Awaitable<S | null | undefined>,
 	to: (
 		session: S,
 		request: Request,
-	) => Awaitable<{ id: string | null | undefined } & SessionViewerParts>,
-): (request: Request) => Promise<Viewer | null> {
+	) => Awaitable<{ id: string | null | undefined } & SessionViewerParts<K>>,
+): (request: Request) => Promise<TenantedViewer<K> | null> {
 	return async (request) => {
 		const session = await read(request);
 		if (session === null || session === undefined) return null;
 		const { id, ...parts } = await to(session, request);
-		return complete(id, parts);
+		// `complete` refuses a session missing any of the tenant keys `to` gave, so the viewer it
+		// returns carries a value for each of `K`.
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- every key of K is filled
+		return complete(id, parts) as TenantedViewer<K> | null;
 	};
 }
 
@@ -87,16 +98,16 @@ export type BetterAuthLike<S extends BetterAuthSession = BetterAuthSession> = {
  * viewer: betterAuthViewer(auth, { tenant: "org" })
  * viewer: betterAuthViewer(auth, { tenant: (s) => ({ org: s.session.activeOrganizationId }), roles: (s) => [String(s.user.role)] })
  */
-export function betterAuthViewer<S extends BetterAuthSession>(
+export function betterAuthViewer<S extends BetterAuthSession, K extends string = never>(
 	auth: BetterAuthLike<S>,
 	options: {
-		tenant?: string | ((session: S) => TenantValues);
+		tenant?: K | ((session: S) => TenantValues<K>);
 		roles?: (session: S) => readonly string[];
 		attributes?: (session: S) => Viewer["attributes"];
 	} = {},
-): (request: Request) => Promise<Viewer | null> {
+): (request: Request) => Promise<TenantedViewer<K> | null> {
 	const { tenant, roles, attributes } = options;
-	return sessionViewer(
+	return sessionViewer<S, K>(
 		(request) => auth.api.getSession({ headers: request.headers }),
 		(session) => ({
 			id: session.user.id,
@@ -105,7 +116,8 @@ export function betterAuthViewer<S extends BetterAuthSession>(
 				: {
 						tenant:
 							typeof tenant === "string"
-								? { [tenant]: session.session.activeOrganizationId }
+								? // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- one key, the one named
+									({ [tenant]: session.session.activeOrganizationId } as TenantValues<K>)
 								: tenant(session),
 					}),
 			...(roles === undefined ? {} : { roles: roles(session) }),

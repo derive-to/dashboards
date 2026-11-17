@@ -13,6 +13,7 @@ type KitFlags = {
 	out?: string;
 	force?: boolean;
 	json?: boolean;
+	sources?: string;
 };
 
 /** The commands that add dashboards to an app: scan it, add to it, and verify it. */

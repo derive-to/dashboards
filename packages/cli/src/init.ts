@@ -11,11 +11,14 @@ import type { CliConfig } from "./config";
 import { describeTenant, detect } from "./detect";
 import { buildModel, catalogOf, readImport } from "./import/index";
 import type { Io } from "./io";
-import { proposeModel } from "./propose";
+import { chooseTables, proposeFor, type TableChoice } from "./propose-polish";
 import { renderModel } from "./render";
 
 export type InitFlags = {
 	tenant?: string[];
+	/** Comma lists of tables: read only these, or leave these out. */
+	only?: string;
+	exclude?: string;
 	out?: string;
 	force?: boolean;
 	from?: string;
@@ -87,6 +90,21 @@ async function importModel(config: CliConfig, flags: InitFlags, from: string, io
 	return connection === undefined ? 0 : checkModel(config, model, io);
 }
 
+const list = (value: string | undefined) =>
+	value === undefined
+		? undefined
+		: value
+				.split(",")
+				.map((t) => t.trim())
+				.filter((t) => t !== "");
+
+/** The tables `--only` and `--exclude` name. */
+function choiceOf(flags: InitFlags): TableChoice {
+	const only = list(flags.only);
+	const exclude = list(flags.exclude);
+	return { ...(only === undefined ? {} : { only }), ...(exclude === undefined ? {} : { exclude }) };
+}
+
 /** `init`: a model proposed from the database's tables, or imported `--from` dbt or Cube. */
 export async function init(config: CliConfig, flags: InitFlags, io: Io): Promise<number> {
 	if (flags.from !== undefined) return importModel(config, flags, flags.from, io);
@@ -95,11 +113,11 @@ export async function init(config: CliConfig, flags: InitFlags, io: Io): Promise
 		throw new Error(
 			"The config has no connection. Add `connection` to defineConfig in derive-dashboards.config.ts.",
 		);
-	const schema = await connection.introspect();
+	const schema = chooseTables(await connection.introspect(), choiceOf(flags), []);
 	const tenant =
 		flags.tenant?.includes("auto") === true ? autoTenant(schema, io) : tenantOf(flags.tenant ?? []);
 	if (tenant === undefined) return 2;
-	const { model, notes } = proposeModel(schema, tenant);
+	const { model, notes } = proposeFor(schema, tenant, choiceOf(flags));
 	await writeModel(io, flags, renderModel(model, notes));
 	summary(model, notes, "Proposed", io);
 	return 0;

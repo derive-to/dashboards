@@ -87,9 +87,57 @@ export function otherPath(
 			: undefined;
 	for (const [join, j] of Object.entries(def.joins ?? {})) {
 		const to = j.to === name ? undefined : pathOf(model, j.to);
-		if (to !== undefined) return { ...to, joins: [join, ...to.joins] };
+		const way = to === undefined ? undefined : { ...to, joins: [join, ...to.joins] };
+		// Only a way every row has: a nullable link leaves rows with no tenant that way, which
+		// says nothing about whether the two ways agree.
+		if (way !== undefined && required(schema, model, name, way)) return way;
 	}
 	return undefined;
+}
+
+/** The sources a path walks through and the join it takes from each, in order. */
+function hops(model: Model, name: string, path: Path): { from: string; join: string }[] {
+	const out: { from: string; join: string }[] = [];
+	let current = name;
+	for (const join of path.joins) {
+		out.push({ from: current, join });
+		current = model.sources[current]?.joins?.[join]?.to ?? current;
+	}
+	return out;
+}
+
+/** Whether every link along a path is a NOT NULL column, so every row reaches the tenant. */
+function required(schema: DbSchema, model: Model, name: string, path: Path): boolean {
+	return hops(model, name, path).every(({ from, join }) => {
+		const def = model.sources[from];
+		const table = schema.tables.find((t) => t.name === (def?.table ?? from));
+		const on = def?.joins?.[join]?.on ?? [];
+		return (
+			on.length > 0 &&
+			on.every(([l]) => table?.columns.some((c) => c.name === l && !c.nullable) === true)
+		);
+	});
+}
+
+/**
+ * A tenant value no row has, one per key, in the type of the column that holds it: a string
+ * never matches an integer or uuid column, it fails to compare.
+ */
+export function nobodyFor(schema: DbSchema, model: Model): Record<string, string> {
+	const byKey = (key: string): string => {
+		for (const [name, def] of Object.entries(model.sources)) {
+			const tenant = def.tenant;
+			const column = tenant !== undefined && "columns" in tenant ? tenant.columns[key] : undefined;
+			const type = schema.tables
+				.find((t) => t.name === (def.table ?? name))
+				?.columns.find((c) => c.name === column)?.type;
+			if (type === "integer" || type === "bigint") return "-2147483000";
+			if (type === "uuid") return "00000000-0000-0000-0000-000000000000";
+			if (type !== undefined) return NOBODY;
+		}
+		return NOBODY;
+	};
+	return Object.fromEntries((model.tenant?.keys ?? []).map((k) => [k, byKey(k)]));
 }
 
 /** The FROM clause of a path: the source, then each join walked, aliased a0, a1, … */

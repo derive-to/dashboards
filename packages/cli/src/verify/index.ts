@@ -11,7 +11,7 @@ import { deriveDashboards } from "derive-dashboards";
 import { type CliConfig, readConnection } from "../config";
 import type { Io } from "../io";
 import { countOf, sourceOf } from "../starters/model";
-import { busiestTenants, handCount, NOBODY, otherPath, pathOf, readsWholeTenant } from "./paths";
+import { busiestTenants, handCount, nobodyFor, otherPath, pathOf, readsWholeTenant } from "./paths";
 
 const OPTIONS = () => ({
 	signal: new AbortController().signal,
@@ -86,7 +86,10 @@ type Check = {
 	library: number;
 	hand: number;
 	whole: boolean;
+	nobody: boolean;
 	other?: { by: string; count: number };
+	/** What went wrong when the check could not run. */
+	error?: string;
 };
 type Run = {
 	model: Model;
@@ -95,11 +98,31 @@ type Run = {
 	ask: (viewer: Viewer, source: string, count: string) => Promise<number>;
 };
 
+/** A check that could not run, with the database's or library's reason. */
+async function guarded(run: Run, name: string, tenant: Record<string, string>, nobody: boolean) {
+	try {
+		return await check(run, name, tenant, nobody);
+	} catch (error) {
+		const reason = error instanceof Error ? error.message : String(error);
+		const failed: Check = {
+			source: name,
+			tenant: Object.values(tenant).join("/"),
+			library: Number.NaN,
+			hand: Number.NaN,
+			whole: true,
+			nobody,
+			error: reason,
+		};
+		return failed;
+	}
+}
+
 /** One source read as one tenant: the library's count, the hand count, and a second way's count when it has one. */
 async function check(
 	run: Run,
 	name: string,
 	tenant: Record<string, string>,
+	nobody: boolean,
 ): Promise<Check | undefined> {
 	const { model, connection } = run;
 	const path = pathOf(model, name);
@@ -124,17 +147,20 @@ async function check(
 		library,
 		hand,
 		whole: readsWholeTenant(model, name, path),
+		nobody,
 		...(other === undefined || other === hand ? {} : { other: { by, count: other } }),
 	};
 }
 
 const passes = (c: Check) =>
+	c.error === undefined &&
 	Number.isFinite(c.library) &&
 	(c.whole ? c.library === c.hand : c.library <= c.hand) &&
 	c.other === undefined;
 
 function line(c: Check): string {
-	const who = c.tenant.split("/").every((v) => v === NOBODY) ? "a tenant with no rows" : c.tenant;
+	const who = c.nobody ? "a tenant with no rows" : c.tenant;
+	if (c.error !== undefined) return `  FAIL  ${c.source} as ${who}: could not run: ${c.error}`;
 	const fewer = c.whole ? "" : " (a policy or where: may read fewer, never more)";
 	const other =
 		c.other === undefined
@@ -207,10 +233,13 @@ export async function verify(config: CliConfig, io: Io): Promise<number> {
 			`Only ${String(tenants.length)} tenant has rows. Add a second one to the development database to prove rows stay apart; checking what there is.`,
 		);
 	const run: Run = { model, schema, connection, ask: asker(model, config, connection) };
-	const nobody = Object.fromEntries(model.tenant.keys.map((k) => [k, NOBODY]));
+	const nobody = nobodyFor(schema, model);
 	const names = Object.keys(model.sources);
 	const results = await Promise.all(
-		names.flatMap((name) => [...tenants, nobody].map((tenant) => check(run, name, tenant))),
+		names.flatMap((name) => [
+			...tenants.map((tenant) => guarded(run, name, tenant, false)),
+			guarded(run, name, nobody, true),
+		]),
 	);
 	const checks = results.filter((c) => c !== undefined);
 	const skipped = names.filter((n) => !checks.some((c) => c.source === n));

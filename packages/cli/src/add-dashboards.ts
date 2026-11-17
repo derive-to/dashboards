@@ -1,48 +1,29 @@
-import type { CodeDashboard, IntrospectingConnection, Model } from "@derive-to/dashboards-core";
-import { deriveDashboards } from "derive-dashboards";
+import type { CodeDashboard, Model } from "@derive-to/dashboards-core";
 import { type CliConfig, readConnection } from "./config";
 import { writeNew } from "./init";
 import type { Io } from "./io";
-import { cardinalityOf, renderStarters, starters } from "./starters/index";
-import { broadestViewer, tenantsOf } from "./verify/index";
+import { cardinalityOf, renderStarters, starters, startersFor } from "./starters/index";
+import { countOf, sourceOf } from "./starters/model";
+import { tryTiles } from "./tiles";
 
-/**
- * Runs every tile of the starters once, as the busiest tenant (or as no tenant in an app of one),
- * and names each one that does not answer: a starter that fails here would fail in the app.
- */
-async function tryTiles(
-	model: Model,
-	connection: IntrospectingConnection,
-	list: readonly CodeDashboard[],
-	io: Io,
-): Promise<number> {
-	const [tenant] = model.tenant === undefined ? [undefined] : await tenantsOf(model, connection);
-	const ids = [...new Set(Object.values(model.sources).map((s) => s.in))];
-	const dash = deriveDashboards({
-		model,
-		secret: `${crypto.randomUUID()}${crypto.randomUUID()}`,
-		dashboards: list,
-		viewer: () => null,
-		access: { can: () => true },
-		connections: Object.fromEntries(ids.map((id) => [id, connection])),
-	});
-	const viewer = { ...broadestViewer(model), ...(tenant === undefined ? {} : { tenant }) };
-	const tiles = list.flatMap((board) =>
-		Object.keys(board.document.widgets).map((widgetId) => ({ key: board.key, widgetId })),
-	);
-	const problems = await Promise.all(
-		tiles.map(async ({ key, widgetId }) => {
-			try {
-				await dash.api.tile({ viewer, body: { dashboardId: `default:${key}`, widgetId } });
-				return null;
-			} catch (error) {
-				return `  ${key}.${widgetId}: ${error instanceof Error ? error.message : String(error)}`;
-			}
-		}),
-	);
-	const failed = problems.filter((p) => p !== null);
-	for (const p of failed) io.err(p);
-	return failed.length;
+/** The sources `--sources` names, each checked against the model and its count measure. */
+function namedSources(model: Model, sources: string | undefined): string[] | undefined {
+	if (sources === undefined) return undefined;
+	const names = sources
+		.split(",")
+		.map((n) => n.trim())
+		.filter((n) => n !== "");
+	const unknown = names.filter((n) => model.sources[n] === undefined);
+	if (unknown.length > 0)
+		throw new Error(
+			`--sources names ${unknown.join(", ")}, which the model does not have. Its sources: ${Object.keys(model.sources).join(", ")}.`,
+		);
+	const uncounted = names.filter((n) => countOf(sourceOf(model, n)) === undefined);
+	if (uncounted.length > 0)
+		throw new Error(
+			`${uncounted.join(", ")} has no plain count measure for a starter to count with.`,
+		);
+	return names;
 }
 
 /**
@@ -51,7 +32,7 @@ async function tryTiles(
  */
 export async function addDashboards(
 	config: CliConfig,
-	flags: { out?: string; force?: boolean },
+	flags: { out?: string; force?: boolean; sources?: string },
 	io: Io,
 ): Promise<number> {
 	const model = config.model;
@@ -59,10 +40,13 @@ export async function addDashboards(
 		throw new Error(
 			"The config has no model. Run `derive-dashboards init` first, then add it to the config.",
 		);
+	const names = startersFor(model, namedSources(model, flags.sources));
 	const connection = readConnection(config);
 	const cardinality =
-		connection === undefined ? new Map<string, number>() : await cardinalityOf(model, connection);
-	const list = starters(model, cardinality);
+		connection === undefined
+			? new Map<string, number>()
+			: await cardinalityOf(model, connection, names);
+	const list = starters(model, cardinality, names);
 	if (list.length === 0) {
 		io.err("No source has a count measure to build a starter on.");
 		return 1;

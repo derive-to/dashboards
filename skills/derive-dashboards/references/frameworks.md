@@ -79,5 +79,6 @@ Each hands you a `Request`: pass it to `dashboards.handler` and return the `Resp
 ## The client
 
 `createDashboardsClient<typeof dashboards>()` calls `/api/dashboards` on the page's own origin.
-Another origin or base path: `createDashboardsClient({ baseURL: "https://api.example.com/api/dashboards" })`
+To send the tenant picked in the page, `headers: () => ({ "x-tenant": teamId })`
+(`references/auth.md`). Another origin or base path: `createDashboardsClient({ baseURL: "https://api.example.com/api/dashboards" })`
 and add that origin to the server's `trustedOrigins`.

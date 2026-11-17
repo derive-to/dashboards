@@ -86,6 +86,54 @@ viewer: sessionViewer(
 
 Use `getUser()` (checked with Supabase), not `getSession()` (read from the cookie alone).
 
+## NextAuth v4 (`getServerSession`)
+
+```ts
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth"; // the app's NextAuthOptions
+import { sessionViewer } from "derive-dashboards";
+
+viewer: sessionViewer(
+	() => getServerSession(authOptions),
+	(s) => ({ id: (s.user as { id?: string } | undefined)?.id, tenant: { team: teamOf(s) } }),
+),
+```
+
+In the App Router route handler `getServerSession(authOptions)` reads the request's cookies
+itself. In a Pages Router API route, pass `req, res` as the app's other API routes do.
+
+## The tenant is picked in the page (URL or a switcher)
+
+Many apps keep the current organization or team in the URL (`/o/acme/...`,
+`/organizations/[id]`) or in a team switcher, not in the session. Then:
+
+1. The page sends it with every request, as a header:
+
+```ts
+const client = createDashboardsClient<typeof dashboards>({
+	headers: () => ({ "x-tenant": currentTeamId }),
+});
+```
+
+2. The viewer reads that header **and checks the person belongs to that tenant** with the
+app's own membership query. Never trust the header alone: anyone can send any value.
+
+```ts
+viewer: sessionViewer(
+	(request) => getSession(request),
+	async (session, request) => {
+		const team = request.headers.get("x-tenant");
+		const member = team === null ? null : await findMembership(session.user.id, team);
+		return { id: session.user.id, tenant: { team: member === null ? null : team }, roles: member ? [member.role] : [] };
+	},
+),
+```
+
+A missing or foreign team gives `tenant: { team: null }`, which `sessionViewer` turns into no
+viewer. A person in several teams then sees the one they picked, never the first by accident.
+Pass `viewerKey={`${user.id}:${currentTeamId}`}` to the provider so switching teams starts a
+fresh cache.
+
 ## Anything else (Lucia, WorkOS, the app's own sessions)
 
 Find where the app's API routes read the signed-in person (a `getCurrentUser`, a middleware

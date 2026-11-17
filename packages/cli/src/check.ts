@@ -7,8 +7,9 @@ import {
 	recordDimensions,
 	validateModel,
 } from "@derive-to/dashboards-core";
-import type { CliConfig } from "./config";
+import { type CliConfig, readConnection } from "./config";
 import type { Io } from "./io";
+import { tryTiles } from "./tiles";
 
 export const introspects = (c: object): c is IntrospectingConnection => "introspect" in c;
 
@@ -84,5 +85,21 @@ export async function checkModel(config: CliConfig, model: Model, io: Io): Promi
 	io.out("Items columns:");
 	for (const line of itemsColumns(model)) io.out(line);
 	io.out(issues.length === 0 ? "The model matches the database." : `${issues.length} problems.`);
-	return issues.length === 0 ? 0 : 1;
+	if (issues.length > 0) return 1;
+	return (await dashboardsAnswer(config, model, io)) ? 0 : 1;
+}
+
+/** The config's dashboards, every tile run once: what an app would open first. */
+async function dashboardsAnswer(config: CliConfig, model: Model, io: Io): Promise<boolean> {
+	const connection = readConnection(config);
+	const list = config.dashboards ?? [];
+	if (list.length === 0 || connection === undefined) return true;
+	const failed = await tryTiles(model, connection, list, io);
+	const tiles = list.reduce((n, d) => n + Object.keys(d.document.widgets).length, 0);
+	io.out(
+		failed === 0
+			? `Every tile of ${String(list.length)} dashboards answered (${String(tiles)} tiles).`
+			: `${String(failed)} of ${String(tiles)} tiles did not answer.`,
+	);
+	return failed === 0;
 }

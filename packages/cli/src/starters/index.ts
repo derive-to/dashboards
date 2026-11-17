@@ -5,36 +5,42 @@ import { starterFor } from "./widgets";
 export type { Cardinality } from "./model";
 
 /** Up to three starters, one per source, best sources first. */
-export function starters(model: Model, cardinality: Cardinality): CodeDashboard[] {
-	return rankSources(model)
-		.slice(0, MAX_DASHBOARDS)
-		.map((name) => starterFor(model, name, cardinality));
+/** The sources starters are made for: those named, else the best three. */
+export function startersFor(model: Model, names?: readonly string[]): readonly string[] {
+	return names ?? rankSources(model).slice(0, MAX_DASHBOARDS);
+}
+
+/** One starter per source: those named, else the three best sources. */
+export function starters(
+	model: Model,
+	cardinality: Cardinality,
+	names?: readonly string[],
+): CodeDashboard[] {
+	return startersFor(model, names).map((name) => starterFor(model, name, cardinality));
 }
 
 const quote = (id: string) => `"${id.replaceAll('"', '""')}"`;
 
 /** Each text column of the sources a starter is made for, as [member id, the SQL that counts its values]. */
-function countsToRun(model: Model): [string, string][] {
-	return rankSources(model)
-		.slice(0, MAX_DASHBOARDS)
-		.flatMap((name) => {
-			const def = sourceOf(model, name);
-			if (def.sql !== undefined) return [];
-			const table = [def.schema, def.table ?? name]
-				.filter((p) => p !== undefined)
-				.map((p) => quote(p))
-				.join(".");
-			return Object.entries(def.dimensions).flatMap(([dim, d]): [string, string][] =>
-				d.kind === "string" && typeof d.column === "string"
-					? [
-							[
-								`${name}.${dim}`,
-								`SELECT count(*) FROM (SELECT DISTINCT ${quote(d.column)} FROM ${table} LIMIT ${String(FEW.max + 1)}) AS v`,
-							],
-						]
-					: [],
-			);
-		});
+function countsToRun(model: Model, names: readonly string[]): [string, string][] {
+	return names.flatMap((name) => {
+		const def = sourceOf(model, name);
+		if (def.sql !== undefined) return [];
+		const table = [def.schema, def.table ?? name]
+			.filter((p) => p !== undefined)
+			.map((p) => quote(p))
+			.join(".");
+		return Object.entries(def.dimensions).flatMap(([dim, d]): [string, string][] =>
+			d.kind === "string" && typeof d.column === "string"
+				? [
+						[
+							`${name}.${dim}`,
+							`SELECT count(*) FROM (SELECT DISTINCT ${quote(d.column)} FROM ${table} LIMIT ${String(FEW.max + 1)}) AS v`,
+						],
+					]
+				: [],
+		);
+	});
 }
 
 /**
@@ -45,6 +51,7 @@ function countsToRun(model: Model): [string, string][] {
 export async function cardinalityOf(
 	model: Model,
 	connection: IntrospectingConnection,
+	names: readonly string[],
 ): Promise<Cardinality> {
 	const options = {
 		signal: new AbortController().signal,
@@ -52,7 +59,7 @@ export async function cardinalityOf(
 		maxRows: 1,
 	};
 	const counted = await Promise.all(
-		countsToRun(model).map(async ([member, text]): Promise<[string, number] | undefined> => {
+		countsToRun(model, names).map(async ([member, text]): Promise<[string, number] | undefined> => {
 			try {
 				const { value } = await connection.session(options, (s) => s.run({ text, params: [] }));
 				return [member, Number(value.rows[0]?.[0])];

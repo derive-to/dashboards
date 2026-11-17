@@ -7,9 +7,24 @@ import { createJiti } from "jiti";
  * an extension, enums, and the path aliases of the nearest tsconfig, on any Node the CLI runs on.
  * A missing file says where it looked and what to make.
  */
-export function loadModule(cwd: string, path: string, hint: string): Promise<unknown> {
+export async function loadModule(cwd: string, path: string, hint: string): Promise<unknown> {
 	const file = resolve(cwd, path);
-	if (!existsSync(file)) return Promise.reject(new Error(`There is no ${path} in ${cwd}. ${hint}`));
-	const jiti = createJiti(file, { interopDefault: false, tsconfigPaths: true });
-	return jiti.import(file);
+	if (!existsSync(file)) throw new Error(`There is no ${path} in ${cwd}. ${hint}`);
+	try {
+		return await createJiti(file, { interopDefault: false, tsconfigPaths: true }).import(file);
+	} catch (error) {
+		// A monorepo's tsconfig often extends a workspace package that is not installed here, or
+		// one the CLI cannot read. Path aliases are then unknown: load the file without them, and
+		// say so if that fails too.
+		if (!(error instanceof Error) || !/tsconfig|\.json' not found|extends/iu.test(error.message))
+			throw error;
+		try {
+			return await createJiti(file, { interopDefault: false, tsconfigPaths: false }).import(file);
+		} catch (again) {
+			throw new Error(
+				`${path} could not be loaded: its tsconfig could not be read (${error.message}), and without its path aliases: ${again instanceof Error ? again.message : String(again)}. Import with relative paths in the config, or put the config where the tsconfig's "extends" can be found.`,
+				{ cause: again },
+			);
+		}
+	}
 }

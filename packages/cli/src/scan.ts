@@ -4,8 +4,9 @@ import { type CliConfig, readConnection } from "./config";
 import { type Detected, describeTenant, detect } from "./detect";
 import type { Io } from "./io";
 import { PackageJson, readJson } from "./json";
+import { appDeps } from "./workspace";
 
-/** The first of `names` the app depends on, as [what it is, the package]. */
+/** What a package is, and the npm names that say so. */
 type Rule = readonly [label: string, packages: readonly string[]];
 
 // Order matters: a meta-framework before the server it runs on.
@@ -65,6 +66,8 @@ export type Scan = {
 		shadcn: boolean;
 		installed: boolean;
 		config: boolean;
+		/** In a monorepo: the package with the web framework, where the page and route go. */
+		workspace?: { dir: string; name?: string };
 	};
 	database?: { tables: number; dialect: string } & Detected;
 	/** What to do next, in order. */
@@ -89,33 +92,56 @@ function installed(cwd: string, name: string): string | undefined {
 	return existsSync(file) ? readJson(file, PackageJson).version : undefined;
 }
 
-function appOf(cwd: string): Scan["app"] {
-	const file = join(cwd, "package.json");
-	const manifest = existsSync(file) ? readJson(file, PackageJson) : {};
-	const deps = { ...manifest.devDependencies, ...manifest.dependencies };
-	const framework = first(deps, FRAMEWORKS);
-	const auth = first(deps, AUTH);
-	const orm = first(deps, ORMS);
-	const react = installed(cwd, "react") ?? deps["react"];
+/**
+ * What the app runs on. In a monorepo the root rarely says: the framework comes from the
+ * workspace package that has one (apps first), and auth, ORM and drivers from any package.
+ */
+/** The parts of the app scan may not find: framework, auth, ORM, React, and its workspace package. */
+function stackOf(cwd: string, deps: ReturnType<typeof appDeps>) {
+	const { own, all, web } = deps;
+	const framework = first(own, FRAMEWORKS);
+	const auth = first(own, AUTH) ?? first(all, AUTH);
+	const orm = first(own, ORMS) ?? first(all, ORMS);
+	const react = installed(cwd, "react") ?? own["react"];
 	return {
-		packageManager: managerOf(cwd),
 		...(framework === undefined ? {} : { framework }),
 		...(auth === undefined ? {} : { auth }),
 		...(orm === undefined ? {} : { orm }),
-		databases: DRIVERS.filter(([, names]) => names.some((n) => deps[n] !== undefined)).map(
-			([label]) => label,
-		),
 		...(react === undefined ? {} : { react }),
-		shadcn: existsSync(join(cwd, "components.json")),
-		installed: deps["derive-dashboards"] !== undefined,
+		...(web === undefined
+			? {}
+			: { workspace: { dir: web.dir, ...(web.name === undefined ? {} : { name: web.name }) } }),
+	};
+}
+
+function appOf(cwd: string): Scan["app"] {
+	const deps = appDeps(cwd, (d) => first(d, FRAMEWORKS) !== undefined);
+	const databases = DRIVERS.filter(([, names]) => names.some((n) => deps.all[n] !== undefined));
+	return {
+		packageManager: managerOf(cwd),
+		...stackOf(cwd, deps),
+		databases: databases.map(([label]) => label),
+		shadcn: existsSync(join(cwd, deps.web?.dir ?? "", "components.json")),
+		installed: deps.own["derive-dashboards"] !== undefined,
 		config: existsSync(join(cwd, "derive-dashboards.config.ts")),
 	};
+}
+
+/** How to add the package where the app is: the workspace package in a monorepo. */
+function installStep(app: Scan["app"]): string {
+	const name = app.workspace?.name;
+	if (name === undefined) return `${app.packageManager} add derive-dashboards`;
+	if (app.packageManager === "pnpm") return `pnpm --filter ${name} add derive-dashboards`;
+	if (app.packageManager === "yarn") return `yarn workspace ${name} add derive-dashboards`;
+	if (app.packageManager === "bun")
+		return `bun add derive-dashboards --cwd ${app.workspace?.dir ?? "."}`;
+	return `npm install derive-dashboards -w ${app.workspace?.dir ?? "."}`;
 }
 
 /** The steps before the database can be read: install, a Postgres to read, a config. */
 function setupSteps(app: Scan["app"]): string[] {
 	return [
-		...(app.installed ? [] : [`${app.packageManager} add derive-dashboards`]),
+		...(app.installed ? [] : [installStep(app)]),
 		...(app.databases.length > 0 && !app.databases.includes("postgres")
 			? [
 					`The app's database is ${app.databases.join(", ")}: the built-in engine reads Postgres. Use a custom data layer (docs/custom-data-layer.md) or stop here.`,
@@ -123,7 +149,11 @@ function setupSteps(app: Scan["app"]): string[] {
 			: []),
 		...(app.config
 			? []
-			: ["Write derive-dashboards.config.ts with the app's Postgres connection (docs/cli.md)."]),
+			: [
+					app.workspace === undefined
+						? "Write derive-dashboards.config.ts with the app's Postgres connection (docs/cli.md)."
+						: `Write derive-dashboards.config.ts here, at the repo root, with the app's Postgres connection, and run the CLI from here; the route and page go in ${app.workspace.dir} (skill: references/monorepos.md).`,
+				]),
 	];
 }
 
@@ -174,7 +204,7 @@ export async function scanOf(config: CliConfig, cwd: string): Promise<Scan> {
 function appLines(app: Scan["app"]): string[] {
 	const react = app.react ?? "none";
 	return [
-		`App: ${app.framework ?? "no framework found"}, auth ${app.auth ?? "not found"}, ORM ${app.orm ?? "none"}, ${app.packageManager}.`,
+		`App: ${app.framework ?? "no framework found"}${app.workspace === undefined ? "" : ` in ${app.workspace.dir}`}, auth ${app.auth ?? "not found"}, ORM ${app.orm ?? "none"}, ${app.packageManager}.`,
 		`  database drivers: ${app.databases.join(", ") || "none found"}; React ${react}${app.shadcn ? "; shadcn" : ""}.`,
 	];
 }

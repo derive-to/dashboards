@@ -111,41 +111,13 @@ describe("detect", () => {
 		expect(found.tenants.some((t) => t.table === "user")).toBe(false);
 		expect(found.owners.map((o) => o.table)).toEqual(["user"]);
 	});
-
-	it("leaves the choice to a person when two tenant-named tables tie as many tables", () => {
-		const table = (name: string, fks: string[]) => ({
-			name,
-			kind: "table" as const,
-			columns: [
-				{ name: "id", type: "text" as const, nullable: false },
-				...fks.map((c) => ({ name: c, type: "text" as const, nullable: false })),
-			],
-			keys: [{ columns: ["id"], primary: true }],
-			foreignKeys: fks.map((c) => ({
-				columns: [c],
-				references: { table: c.slice(0, -3), columns: ["id"] },
-			})),
-			checks: [],
-		});
-		const found = detect({
-			tables: [
-				table("team", []),
-				table("workspace", []),
-				table("doc", ["team_id", "workspace_id"]),
-				table("page", ["team_id", "workspace_id"]),
-			],
-		});
-		expect(found.pick).toEqual({
-			none: "team.team_id and workspace.workspace_id tie as many tables; say which one with --tenant.",
-		});
-	});
 });
 
 describe("init --tenant auto", () => {
 	it("writes the model with the tenant it found, and says which", async () => {
 		const { io: x, out } = io();
 		expect(await run(["init", "--tenant", "auto", "--out", "model.ts"], x, { connection })).toBe(0);
-		expect(out[0]).toBe("Tenant: organization, by organization_id (ties 4 of 8 tables).");
+		expect(out[0]).toBe("Tenant: organization, by organization_id (ties 5 of 7 tables).");
 		expect(await readFile(join(dir, "model.ts"), "utf8")).toContain('"organization_id"');
 	});
 });

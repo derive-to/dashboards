@@ -3,6 +3,13 @@
 `init` writes `dashboards.model.ts` from the database. It is a first draft the app then owns.
 Each `confirm:` line it prints is a decision for the user, not a warning to ignore.
 
+## Choosing tables
+
+`init` leaves out the sign-in library's own tables (OAuth accounts, sessions, verification
+tokens) and hides columns whose names say they hold secrets (passwords, tokens, keys). Pick the
+rest when you run it: `--exclude AuditLog,WebhookEvent` leaves those out, `--only` keeps just a
+list. Run `init` again with `--force` rather than deleting sources by hand.
+
 ## The tenant
 
 The tenant is what keeps one customer's rows from another's: an organization, team, workspace
@@ -18,6 +25,27 @@ and say what each would mean ("each team sees only its own" vs "each workspace")
   `account`, `verification`). For a real product table, it usually means a missing foreign key:
   say which, and leave it out until the app has one.
 - A shared lookup (currencies, plans) can be added as `tenant: { shared: true }`.
+- `acknowledgeOpenPolicy: true` on a source says "everyone in the tenant reads all of it,
+  though it joins a table that is narrower": `init` sets it where that is what it proposed.
+  It is the same decision as `policy: "all"`; confirm both together.
+
+## Rows below the tenant (workspaces, teams, projects)
+
+When the tenant is an organization but people only see some of its workspaces or teams,
+`verify` still passes: it checks organizations. Model the second level as a row policy over an
+attribute the viewer carries (the workspaces or teams the person belongs to):
+
+```ts
+// on each source that has a workspaceId, or reaches one through a join:
+policy: { rules: [
+	{ when: { roles: ["owner", "admin"] }, allow: "all" },
+	{ allow: { column: "workspaceId", op: "in", viewer: "attributes.workspaces" } },
+] }
+// in the viewer: attributes: { workspaces: memberships.map((m) => m.workspaceId) }
+```
+
+Sources reached through a join take the parent's policy with `policy: { via: "workspace" }`.
+Say in the PR which level you modelled and which you did not.
 
 ## Row policies
 
@@ -45,8 +73,9 @@ them in `access.sensitive`. Rename members in the product's words with `label`.
 
 ## Timestamps without a zone
 
-A `timestamp` (no time zone) column is read as UTC. Ask what zone the app writes it in: most
-ORMs write UTC, then the default is right.
+A `timestamp` (no time zone) column is read as UTC. Prisma (`DateTime` is `timestamp(3)`),
+Drizzle and most ORMs write UTC, so the default is right; `init` prints one line listing them.
+Ask only when the app writes local times itself.
 
 ## Access
 

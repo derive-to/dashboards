@@ -1,6 +1,11 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
-import type { DashAdapter, IntrospectingConnection, Model } from "@derive-to/dashboards-core";
+import type {
+	CodeDashboard,
+	DashAdapter,
+	IntrospectingConnection,
+	Model,
+} from "@derive-to/dashboards-core";
 import type { CustomSource } from "@derive-to/dashboards-core/engine";
 import { loadModule } from "./load";
 
@@ -19,6 +24,8 @@ export type CliConfig = {
 	connections?: Readonly<Record<string, IntrospectingConnection | CustomSource>>;
 	database?: DashAdapter;
 	model?: Model;
+	/** The app's dashboards defined in code (its starters): `check` runs every tile of each once. */
+	dashboards?: readonly CodeDashboard[];
 	/** Closes connections when a command is done. */
 	close?: () => Promise<void>;
 };
