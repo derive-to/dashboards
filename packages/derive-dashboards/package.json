@@ -120,7 +120,7 @@
 		"derive-dashboards": "./dist/cli/bin.mjs"
 	},
 	"engines": {
-		"node": ">=24"
+		"node": ">=22.18"
 	},
 	"keywords": [
 		"dashboards",
