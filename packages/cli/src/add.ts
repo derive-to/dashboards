@@ -45,7 +45,7 @@ function notAnApp(cwd: string): string | undefined {
 		return `${file} does not list react. The filter bar is a React component.`;
 	const major = /(\d+)/u.exec(react)?.[1];
 	if (major !== undefined && Number(major) < 19)
-		return `The filter bar needs React 19; ${file} has react ${react}. Upgrade React, or keep the built-in bar.`;
+		return `The copied filter bar needs React 19 (its components take ref as a prop); ${file} has react ${react}. Upgrade React, or keep the built-in bar, which runs on React 18.3 too.`;
 	return undefined;
 }
 

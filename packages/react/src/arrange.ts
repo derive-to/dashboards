@@ -24,7 +24,7 @@ type Preview = { item: LayoutItem; from?: LayoutItem | undefined };
  */
 function usePreview() {
 	const [preview, setPreview] = useState<Preview>();
-	const last = useRef<Preview>(undefined);
+	const last = useRef<Preview | undefined>(undefined);
 	const show = (item?: LayoutItem, from?: LayoutItem) => {
 		const now = last.current;
 		if (same(now?.item, item) && same(now?.from, from)) return;
@@ -127,7 +127,7 @@ function handlers(
 export function useArrange(edit: DraftEditor, tab: Tab) {
 	const { messages } = useDashboards();
 	const gridRef = useRef<HTMLDivElement>(null);
-	const drag = useRef<Drag>(undefined);
+	const drag = useRef<Drag | undefined>(undefined);
 	const { preview, show } = usePreview();
 	const latest = useRef({ edit, tab });
 	latest.current = { edit, tab };

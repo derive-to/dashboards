@@ -1,5 +1,6 @@
 import type { Control } from "@derive-to/dashboards-core";
 import { type ReactNode, useRef, useState } from "react";
+import type { Held } from "../held";
 import { useWords } from "./context";
 import { FieldStep } from "./field-step";
 import { MenuSearch, type Steps } from "./menu-search";
@@ -18,7 +19,7 @@ function MenuButton({
 	hidden,
 	onClick,
 }: {
-	anchor: React.RefObject<HTMLButtonElement | null>;
+	anchor: Held<HTMLButtonElement>;
 	open: boolean;
 	hidden: number;
 	onClick: () => void;

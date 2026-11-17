@@ -27,7 +27,7 @@ export function Dashboards() {
 }
 ```
 
-That dashboard has the full bar. It needs React 19 and React DOM, and no UI kit; it is a client
+That dashboard has the full bar. It needs React 18.3 or 19 and React DOM, and no UI kit; it is a client
 component (render it from a `"use client"` file in Next.js).
 
 ## How it behaves
