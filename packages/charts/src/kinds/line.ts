@@ -1,3 +1,4 @@
+import { cleanTable } from "../data/clean";
 import type { Env, Header, Series, TimeTable } from "../data/types";
 import type { Curve } from "../marks/lines";
 import { pointsOf, seriesLine } from "../marks/series-line";
@@ -75,7 +76,8 @@ function lines(drawn: readonly Drawn[], options: LineOptions, frame: TimePlot): 
 }
 
 /** A line chart of series over time. */
-export function lineChart(table: TimeTable, options: LineOptions, env: Env): Scene {
+export function lineChart(given: TimeTable, options: LineOptions, env: Env): Scene {
+	const table = cleanTable(given);
 	const drawn = drawnOf(table, options);
 	return timeChart(
 		{

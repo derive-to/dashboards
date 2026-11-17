@@ -1,4 +1,4 @@
-import { type Attrs, attrs, escapeText, round } from "./markup";
+import { type Attrs, attrs, escapeText, round, stamp } from "./markup";
 import type {
 	Box,
 	CircleNode,
@@ -52,7 +52,7 @@ function ids(values: readonly unknown[], prefix: string): Map<string, string> {
 /** The picture as SVG text. */
 export function renderSvg(scene: Scene, options: SvgOptions = {}): string {
 	const all = flat(scene.nodes);
-	const id = options.id ?? "dd-chart";
+	const id = options.id ?? `dd-${stamp(JSON.stringify(scene.nodes))}`;
 	const fades = ids(
 		all.flatMap((n) => ("fill" in n && isFade(n.fill) ? [n.fill] : [])),
 		`${id}-f`,

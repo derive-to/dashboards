@@ -32,16 +32,23 @@ function pushed(stack: number[], place: number, value: number): Span {
 	return { from, to: from + value };
 }
 
-/** Each value as its share of its place's total; nothing where the total is not above zero. */
+/**
+ * Each value as its share of its place's total. A place has no shares when its total is not
+ * above zero, or when any value there is below zero: a whole with a negative part has no parts
+ * to speak of, and drawing the negative as nothing would be drawing a number that is not there.
+ */
 function shares(series: readonly (readonly Value[])[], places: number): Value[][] {
+	const at = (values: readonly Value[], i: number) => values[i] ?? null;
 	const totals = Array.from({ length: places }, (_v, i) =>
-		series.reduce((sum, values) => sum + Math.max(0, values[i] ?? 0), 0),
+		series.some((values) => (at(values, i) ?? 0) < 0)
+			? 0
+			: series.reduce((sum, values) => sum + (at(values, i) ?? 0), 0),
 	);
 	return series.map((values) =>
 		Array.from({ length: places }, (_v, i) => {
-			const value = values[i] ?? null;
+			const value = at(values, i);
 			const total = totals[i] ?? 0;
-			return value === null || total <= 0 ? null : Math.max(0, value) / total;
+			return value === null || total <= 0 ? null : value / total;
 		}),
 	);
 }

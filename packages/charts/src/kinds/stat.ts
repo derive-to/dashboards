@@ -1,8 +1,9 @@
+import { cleanTable } from "../data/clean";
 import type { Env, Measure, TimeTable } from "../data/types";
 import { timeStops } from "../hover";
 import { seriesLine } from "../marks/series-line";
 import { bucketTitle, partsOf } from "../scale/calendar";
-import { running, timeScale } from "../scale/time";
+import { running, starting, timeScale } from "../scale/time";
 import type { Box, Paint, Scene, SceneNode, TextRun } from "../scene/types";
 import { fitText } from "../text/measure";
 import { BAD, GOOD, INK, MUTED, paintsOf, TYPE } from "../theme";
@@ -93,21 +94,25 @@ function words(options: StatOptions, env: Env): { nodes: SceneNode[]; height: nu
 }
 
 /**
- * The series over the periods that are over. A tile has no room to say that its last point is
- * unfinished, so a period still running is left out of its course.
+ * The series over its whole periods. A tile has no room to say that a point is unfinished, so
+ * a period still running, or one the data starts part of the way into, is left out of its course.
  */
 function settled(table: TimeTable | undefined): TimeTable | undefined {
-	if (table === undefined || !running(table.x.buckets.at(-1))) return table;
-	const keep = table.x.buckets.length - 1;
+	if (table === undefined) return undefined;
+	const { buckets } = table.x;
+	const from = starting(buckets[0]) ? 1 : 0;
+	const to = buckets.length - (buckets.length > from && running(buckets.at(-1)) ? 1 : 0);
+	if (from === 0 && to === buckets.length) return table;
 	return {
-		x: { ...table.x, buckets: table.x.buckets.slice(0, keep) },
-		series: table.series.map((s) => ({ ...s, values: s.values.slice(0, keep) })),
+		x: { ...table.x, buckets: buckets.slice(from, to) },
+		series: table.series.map((s) => ({ ...s, values: s.values.slice(from, to) })),
 	};
 }
 
 /** The course under the number: one line with a wash, filling its box. */
 function course(table: TimeTable, plot: Box, env: Env): Pick<Scene, "nodes" | "hover"> {
-	const [series] = table.series;
+	// A tile's course is one line: the comparison period is said in the change above it.
+	const [series] = table.series.map(({ previous: _previous, ...one }) => one);
 	const values = series === undefined ? [] : series.values.filter((v) => v !== null);
 	if (series === undefined || values.length === 0) return { nodes: [] };
 	const low = Math.min(...values);
@@ -145,7 +150,7 @@ function course(table: TimeTable, plot: Box, env: Env): Pick<Scene, "nodes" | "h
 
 /** A stat tile: a number, its change, and (given a series) its course underneath. */
 export function statTile(given: TimeTable | undefined, options: StatOptions, env: Env): Scene {
-	const table = settled(given);
+	const table = settled(given === undefined ? undefined : cleanTable(given));
 	const head = words(options, env);
 	const plot: Box = {
 		x: 0,

@@ -24,6 +24,8 @@ const LINE = 15;
 /** From the plot's edge to the label, and between a name and its value. */
 const LEAD = 10;
 const BETWEEN = 5;
+/** The least room a name is worth cutting to: two letters and an ellipsis. */
+const LEAST_NAME = 22;
 
 const widthOf = (label: EndLabel, measure: TextMeasurer) =>
 	(label.name === undefined ? 0 : measure(label.name, NAME) + BETWEEN) +
@@ -57,10 +59,14 @@ export function endLabels(
 		const y = centres[i] ?? label.y;
 		const x = edge + LEAD;
 		const valueWidth = measure(label.value, VALUE);
+		// A value is never cut: a label whose value has no room is left out. A name is cut to
+		// the room left, and left out when that is too little to say anything.
+		if (LEAD + valueWidth > at.room + 0.5) return [];
+		const nameRoom = at.room - LEAD - BETWEEN - valueWidth;
 		const name =
-			label.name === undefined
+			label.name === undefined || nameRoom < LEAST_NAME
 				? undefined
-				: fitText(label.name, at.room - LEAD - BETWEEN - valueWidth, NAME, measure);
+				: fitText(label.name, nameRoom, NAME, measure);
 		const runs =
 			name === undefined
 				? [{ text: label.value, fill: MUTED }]

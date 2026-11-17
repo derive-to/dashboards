@@ -15,7 +15,7 @@ import {
 	type TimeTable,
 	tableMeasure,
 } from "../src/index";
-import { allBounds, numbersIn } from "./scene";
+import { allBounds, numbersIn, sizes } from "./scene";
 
 /**
  * Whatever the data and whatever the room, a chart is a picture a reader can trust: every mark
@@ -25,32 +25,62 @@ import { allBounds, numbersIn } from "./scene";
  * of buckets, a period still running or not, and any size from a small tile to a wide page.
  */
 const cells = fc.oneof(
-	{ weight: 5, arbitrary: fc.integer({ min: -2000, max: 90_000 }) },
-	{ weight: 1, arbitrary: fc.constant(null) },
+	{ weight: 10, arbitrary: fc.integer({ min: -2000, max: 90_000 }) },
+	{ weight: 2, arbitrary: fc.constant(null) },
+	// A number that is not finite must be taken as missing, never drawn.
+	{ weight: 1, arbitrary: fc.constantFrom(Number.NaN, Number.POSITIVE_INFINITY) },
 );
+
+const ROW = { minLength: 40, maxLength: 40 };
 
 const tables: fc.Arbitrary<TimeTable> = fc
 	.record({
 		grain: fc.constantFrom("day" as const, "week" as const, "month" as const),
 		count: fc.integer({ min: 0, max: 40 }),
 		running: fc.boolean(),
+		late: fc.boolean(),
 		rate: fc.boolean(),
-		series: fc.array(fc.array(cells, { minLength: 40, maxLength: 40 }), {
-			minLength: 1,
-			maxLength: 7,
-		}),
-		names: fc.array(fc.string({ minLength: 1, maxLength: 28 }), { minLength: 7, maxLength: 7 }),
+		// Buckets the data skips, by place: a gap a line must not be drawn across.
+		skips: fc.array(fc.integer({ min: 1, max: 38 }), { maxLength: 4 }),
+		series: fc.array(fc.array(cells, ROW), { minLength: 1, maxLength: 7 }),
+		before: fc.option(fc.array(cells, ROW), { nil: undefined }),
+		// A name that reads NaN is a fair name, but the law below looks for those words in the SVG.
+		names: fc.array(
+			fc
+				.string({ minLength: 1, maxLength: 28 })
+				.filter((name) => !/NaN|undefined|Infinity/u.test(name)),
+			{ minLength: 7, maxLength: 7 },
+		),
+		// Slots as a host might send them: far past the palette, below zero.
+		slots: fc.array(fc.integer({ min: -3, max: 20 }), { minLength: 7, maxLength: 7 }),
 	})
-	.map((given) => ({
-		x: buckets("2025-03-09", { grain: given.grain, count: given.count, running: given.running }),
-		series: given.series.map((values, i) => ({
-			key: `s${String(i)}`,
-			label: given.names[i] ?? "",
-			slot: i,
-			values: values.slice(0, given.count),
-			measure: measure("Value", given.rate ? { percent: true } : { currency: "USD" }),
-		})),
-	}));
+	.map((given) => {
+		const all = buckets("2025-03-09", {
+			grain: given.grain,
+			count: given.count,
+			running: given.running,
+		});
+		const keep = (i: number) => !given.skips.includes(i);
+		const kept = all.buckets.filter((_b, i) => keep(i));
+		const [head, ...rest] = kept;
+		const marked =
+			head === undefined || !given.late || head.partial !== undefined
+				? kept
+				: [{ ...head, partial: "start" as const }, ...rest];
+		const row = (values: readonly (number | null)[]) =>
+			values.slice(0, given.count).filter((_v, i) => keep(i));
+		return {
+			x: { ...all, buckets: marked },
+			series: given.series.map((values, i) => ({
+				key: `s${String(i)}`,
+				label: given.names[i] ?? "",
+				slot: given.slots[i] ?? i,
+				values: row(values),
+				measure: measure("Value", given.rate ? { percent: true } : { currency: "USD" }),
+				...(i === 0 && given.before !== undefined ? { previous: row(given.before) } : {}),
+			})),
+		};
+	});
 
 const envs: fc.Arbitrary<Env> = fc
 	.record({
@@ -111,11 +141,12 @@ describe.each(Object.entries(KINDS))("a %s chart", (_name, chart) => {
 		);
 	});
 
-	it("holds no number that is not a number, in the scene or in its SVG", () => {
+	it("holds no number that is not a number, and no mark of a negative size", () => {
 		fc.assert(
 			fc.property(tables, envs, (table, env) => {
 				const scene = chart(table, env);
 				expect(numbersIn(scene).every((n) => Number.isFinite(n))).toBe(true);
+				expect(sizes(scene).every((size) => size >= 0)).toBe(true);
 				expect(renderSvg(scene)).not.toMatch(/NaN|undefined|Infinity/u);
 			}),
 		);

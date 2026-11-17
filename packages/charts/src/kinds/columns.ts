@@ -1,10 +1,16 @@
+import { cleanTable } from "../data/clean";
 import type { Env, Header, Series, TimeTable } from "../data/types";
 import { addsUp, asShares, type Span, stacked } from "../layout/stack";
-import { running } from "../scale/time";
 import type { Paint, Scene, SceneNode } from "../scene/types";
 import { paintsOf } from "../theme";
-import { endsFit, type Naming, type Painted, type TimeNotes, timeChart } from "./time-chart";
-import type { TimePlot } from "./time-plot";
+import {
+	endsFit,
+	type Naming,
+	type Painted,
+	type TimeNotes,
+	type TimePlot,
+	timeChart,
+} from "./time-chart";
 
 // Values over time as columns: one per bucket, all one width. Several series stack when their
 // values add up, with Other on top, and stand side by side when they do not (a rate is never
@@ -37,8 +43,9 @@ function arranged(table: TimeTable, options: ColumnOptions, env: Env): Arranged 
 
 type Look = { frame: TimePlot; paints: readonly Paint[]; width: number };
 
+/** A bucket the data covers only part of, at either end, is drawn faint. */
 const faint = (frame: TimePlot, index: number) =>
-	running(frame.buckets[index]) ? { opacity: OPEN } : {};
+	frame.buckets[index]?.partial === undefined ? {} : { opacity: OPEN };
 
 /** One segment of a stack: a hair of surface under it, and its outer end rounded when it is the last. */
 function segment(
@@ -121,7 +128,9 @@ function groupedBars(series: readonly Series[], look: Look): Painted {
 function namingOf(shape: Arranged, options: ColumnOptions, env: Env): Naming {
 	if (options.labels !== undefined) return options.labels;
 	if (shape.series.length < 2) return "none";
-	return shape.stack && endsFit(shape.series.length, options, env) ? "end" : "legend";
+	// Beside the last column, a series with no value there would have no name at all.
+	const allThere = shape.series.every((s) => (s.values.at(-1) ?? null) !== null);
+	return shape.stack && allThere && endsFit(shape.series.length, options, env) ? "end" : "legend";
 }
 
 /** Every height the axis must reach: the stacks' ends, or each bar's own value. */
@@ -134,7 +143,8 @@ function reachOf(shape: Arranged, places: number): number[] {
 }
 
 /** A column chart of series over time. */
-export function columnChart(table: TimeTable, options: ColumnOptions, env: Env): Scene {
+export function columnChart(given: TimeTable, options: ColumnOptions, env: Env): Scene {
+	const table = cleanTable(given);
 	const shape = arranged(table, options, env);
 	const paints = paintsOf(shape.series);
 	return timeChart(

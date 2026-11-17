@@ -1,4 +1,12 @@
-import type { Env, EventMark, Header, Reference, Series, TimeTable } from "../data/types";
+import {
+	ENGLISH,
+	type Env,
+	type EventMark,
+	type Header,
+	type Reference,
+	type Series,
+	type TimeTable,
+} from "../data/types";
 import { describeTime } from "../describe";
 import { timeStops } from "../hover";
 import { headerHeight } from "../layout/frame";
@@ -8,6 +16,8 @@ import { type Legend, legend } from "../marks/legend";
 import { eventLines, referenceLines } from "../marks/notes";
 import type { Paint, Scene, SceneNode } from "../scene/types";
 import { type TimePlot, timePlot } from "./time-plot";
+
+export type { TimePlot } from "./time-plot";
 
 // Every chart over time is put together the same way: name the series (at their marks' ends
 // when there is room, else in a legend), measure the room the names need, frame the plot, draw
@@ -110,8 +120,18 @@ function frameOf(plan: TimePlan, env: Env, room: { top: number; right: number })
 	});
 }
 
+/**
+ * The plan with names at the ends only when they fit there: a chart asked for them with no room
+ * (too narrow, or more series than lines beside the plot) names its series in a legend instead.
+ */
+function fitted(plan: TimePlan, env: Env): TimePlan {
+	if (plan.naming !== "end" || endsFit(namedOf(plan).length, plan.header, env)) return plan;
+	return { ...plan, naming: plan.table.series.length > 1 ? "legend" : "none" };
+}
+
 /** A chart over time: the frame, what the kind paints in it, and the notes and names over that. */
-export function timeChart(plan: TimePlan, env: Env, paint: (frame: TimePlot) => Painted): Scene {
+export function timeChart(given: TimePlan, env: Env, paint: (frame: TimePlot) => Painted): Scene {
+	const plan = fitted(given, env);
 	const key = legendOf(plan, env);
 	const ends = plan.naming === "end";
 	const right = ends ? endRoom(labelsOf(plan), { measure: env.measure, most: env.width * 0.4 }) : 6;
@@ -126,7 +146,11 @@ export function timeChart(plan: TimePlan, env: Env, paint: (frame: TimePlot) => 
 		width: env.width,
 		height: env.height,
 		plot,
-		summary: describeTime(plan.table, { what: plan.what, titles: frame.titles }),
+		summary: describeTime(plan.table, {
+			what: plan.what,
+			titles: frame.titles,
+			soFar: (env.words ?? ENGLISH).soFar,
+		}),
 		nodes: [
 			...frame.base,
 			...(key === undefined ? [] : key.nodes),

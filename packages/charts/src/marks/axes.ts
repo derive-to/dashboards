@@ -13,6 +13,19 @@ export const TICK_FONT = { size: TYPE.tick };
 const GUTTER = 8;
 export const X_ROOM = TYPE.tick + 12;
 
+/**
+ * How an axis's ticks read: the measure's short form, unless that reads two ticks alike (1M, 1M
+ * for values a few hundred apart), in which case its full form.
+ */
+export function tickTexts(
+	axis: ValueAxis,
+	measure: { tick: (value: number) => string; text: (value: number) => string } | undefined,
+): (value: number) => string {
+	if (measure === undefined) return String;
+	const short = axis.ticks.map((t) => measure.tick(t));
+	return new Set(short).size === short.length ? measure.tick : measure.text;
+}
+
 /** The left margin a value axis needs: its widest label and the gutter. */
 export function gutterOf(
 	axis: ValueAxis,

@@ -1,6 +1,6 @@
 import type { Env, Header, TimeTable } from "../data/types";
 import { headerNodes, plotBox } from "../layout/frame";
-import { gutterOf, labelsUnder, TICK_FONT, valueGrid, X_ROOM } from "../marks/axes";
+import { gutterOf, labelsUnder, TICK_FONT, tickTexts, valueGrid, X_ROOM } from "../marks/axes";
 import { bucketTitle, partsOf } from "../scale/calendar";
 import { type TimeScale, timeScale } from "../scale/time";
 import { timeTicks } from "../scale/time-ticks";
@@ -38,7 +38,6 @@ export type TimePlotRule = {
 /** The frame of a chart over time. */
 export function timePlot(table: TimeTable, env: Env, rule: TimePlotRule): TimePlot {
 	const measure = table.series[0]?.measure;
-	const tick = measure?.tick ?? String;
 	const margins = { top: rule.top ?? 0, right: rule.right ?? 0, bottom: X_ROOM };
 	const tall = plotBox(env, rule.header, { ...margins, left: 0 }).height;
 	const axis = valueAxis(rule.values, {
@@ -46,6 +45,7 @@ export function timePlot(table: TimeTable, env: Env, rule: TimePlotRule): TimePl
 		count: tickCount(tall),
 		...(measure?.whole === true ? { whole: true } : {}),
 	});
+	const tick = tickTexts(axis, measure);
 	const plot = plotBox(env, rule.header, {
 		...margins,
 		left: gutterOf(axis, tick, env.measure),

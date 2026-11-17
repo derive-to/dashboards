@@ -1,3 +1,4 @@
+import { drawable } from "../data/clean";
 import type { Env, Header, Measure, Value } from "../data/types";
 import { headerHeight, headerNodes } from "../layout/frame";
 import type { Box, HoverStop, Paint, Scene, SceneNode } from "../scene/types";
@@ -155,8 +156,9 @@ function cellsOf(data: GridData, layout: Layout): Cell[] {
 							box: {
 								x: layout.cells.x + column * layout.step,
 								y: layout.cells.y + row * layout.row,
-								width: layout.step - GAP,
-								height: layout.row - GAP,
+								// The gap between cells is given up before a cell is: a cell is never less than nothing.
+								width: Math.max(0.5, layout.step - GAP),
+								height: Math.max(0.5, layout.row - GAP),
 							},
 						},
 					],
@@ -200,7 +202,8 @@ function cellNodes(
 }
 
 /** A heat grid of one measure by two fields. */
-export function gridChart(data: GridData, options: GridOptions, env: Env): Scene {
+export function gridChart(given: GridData, options: GridOptions, env: Env): Scene {
+	const data = { ...given, values: given.values.map((row) => row.map((v) => drawable(v))) };
 	const layout = layoutOf(data, options, env);
 	const shade = shadeOf(data, options);
 	const hue = seriesPaint(options.slot ?? 0);

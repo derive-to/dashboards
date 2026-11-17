@@ -1,12 +1,13 @@
+import { cleanTable } from "../data/clean";
 import type { Env, Header, Series, TimeTable } from "../data/types";
 import { addsUp, asShares, type Span, stacked } from "../layout/stack";
-import { type At, bandPath, type Curve, linePath } from "../marks/lines";
+import { type At, bandPath, broken, type Curve, linePath } from "../marks/lines";
 import { running } from "../scale/time";
 import type { Box, Paint, Scene, SceneNode } from "../scene/types";
 import { paintsOf, SURFACE } from "../theme";
+import { columnChart } from "./columns";
 import { type LineOptions, lineChart } from "./line";
-import { endsFit, type Naming, type Painted, timeChart } from "./time-chart";
-import type { TimePlot } from "./time-plot";
+import { endsFit, type Naming, type Painted, type TimePlot, timeChart } from "./time-chart";
 
 // Values over time as stacked bands: how a whole is made up, and how that changes. Each band
 // is named at its right end. Only values that add up are stacked; asked to stack a rate, this
@@ -34,19 +35,29 @@ function bandsOf(spans: readonly (readonly (Span | undefined)[])[], frame: TimeP
 }
 
 /** The bands, each with a hair of surface along its upper edge to part it from the next. */
-function bandNodes(bands: Bands, paints: readonly Paint[], curve: Curve): SceneNode[] {
+function bandNodes(bands: Bands, look: BandLook): SceneNode[] {
+	// A band stops where the data skips a bucket, as a line does.
+	const gapped = (points: readonly At[]) => broken(points, look.buckets);
 	return bands.tops.flatMap((top, s): SceneNode[] => [
 		{
 			kind: "path",
 			part: "band",
 			key: String(s),
-			d: bandPath(top, bands.bottoms[s] ?? [], curve),
-			fill: paints[s] ?? "",
+			d: bandPath(gapped(top), gapped(bands.bottoms[s] ?? []), look.curve),
+			fill: look.paints[s] ?? "",
 			fillOpacity: 0.9,
 		},
-		{ kind: "path", part: "edge", d: linePath(top, curve), stroke: SURFACE, strokeWidth: 1.25 },
+		{
+			kind: "path",
+			part: "edge",
+			d: linePath(gapped(top), look.curve),
+			stroke: SURFACE,
+			strokeWidth: 1.25,
+		},
 	]);
 }
+
+type BandLook = { paints: readonly Paint[]; curve: Curve; buckets: TimePlot["buckets"] };
 
 /**
  * The bands in two parts when the last period is still running: what is final, and the last
@@ -78,7 +89,7 @@ function bandsIn(
 	);
 	const bands = bandsOf(spans, frame);
 	return {
-		nodes: settledAndOpen(bandNodes(bands, look.paints, look.curve), frame),
+		nodes: settledAndOpen(bandNodes(bands, { ...look, buckets: frame.buckets }), frame),
 		labelY: (s) => {
 			const top = bands.tops[s]?.at(-1);
 			const bottom = bands.bottoms[s]?.at(-1);
@@ -88,6 +99,10 @@ function bandsIn(
 	};
 }
 
+/** Whether every series has a value at the last place, where its band would be named. */
+const reachEnd = (series: readonly Series[]) =>
+	series.every((s) => (s.values.at(-1) ?? null) !== null);
+
 /** The options a line chart shares with this one. */
 function asLines(options: AreaOptions): LineOptions {
 	const { share: _share, ...rest } = options;
@@ -95,8 +110,16 @@ function asLines(options: AreaOptions): LineOptions {
 }
 
 /** A stacked area chart of series over time. */
-export function areaChart(table: TimeTable, options: AreaOptions, env: Env): Scene {
+export function areaChart(given: TimeTable, options: AreaOptions, env: Env): Scene {
+	const table = cleanTable(given);
 	if (!addsUp(table.series)) return lineChart(table, asLines(options), env);
+	// One period has no course to draw: it is a column.
+	if (table.x.buckets.length < 2)
+		return columnChart(
+			table,
+			{ ...asLines(options), ...(options.share === true ? { arrange: "share" as const } : {}) },
+			env,
+		);
 	const places = table.x.buckets.length;
 	const series =
 		options.share === true ? asShares(table.series, places, env.locale) : [...table.series];
@@ -112,7 +135,9 @@ export function areaChart(table: TimeTable, options: AreaOptions, env: Env): Sce
 			header: options,
 			notes: {},
 			paints,
-			naming: options.labels ?? (endsFit(series.length, options, env) ? "end" : "legend"),
+			naming:
+				options.labels ??
+				(reachEnd(series) && endsFit(series.length, options, env) ? "end" : "legend"),
 			values: spans.flat().flatMap((span) => (span === undefined ? [] : [span.to])),
 			zero: "always",
 			bands: false,

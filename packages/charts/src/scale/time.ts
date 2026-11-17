@@ -52,6 +52,10 @@ export function follows(buckets: readonly Bucket[], index: number): boolean {
 	return bucket.from - before.to < (bucket.to - bucket.from) / 2;
 }
 
+/** Whether a bucket's value is not whole at its start: the data begins part of the way into it. */
+export const starting = (bucket: Bucket | undefined) =>
+	bucket?.partial === "start" || bucket?.partial === "both";
+
 /** Whether a bucket's value is not whole at its end: the period still running. */
 export const running = (bucket: Bucket | undefined) =>
 	bucket?.partial === "end" || bucket?.partial === "both";

@@ -20,8 +20,10 @@ export const PALETTE = 6;
 export const TYPE = { tick: 11, label: 12, value: 12, title: 15, subtitle: 12.5, source: 11 };
 
 /** The palette's colour at a place. */
-export const seriesPaint = (place: number): Paint =>
-	`--dd-series-${String((((place % PALETTE) + PALETTE) % PALETTE) + 1)}`;
+export const seriesPaint = (place: number): Paint => `--dd-series-${String(placeOf(place) + 1)}`;
+
+/** A slot's place in the palette: whole, and from zero up, whatever number the slot is. */
+const placeOf = (slot: number) => ((Math.trunc(slot) % PALETTE) + PALETTE) % PALETTE;
 
 /**
  * Each series' colour, in the series' order: its own, else Other's quiet grey, else the
@@ -44,7 +46,7 @@ const wantsSlot = (s: Series) => s.color === undefined && s.other !== true && s.
 
 /** A slot's place in the palette when no series holds it yet, which this one then does. */
 function claimed(slot: number, taken: Set<number>): number | null {
-	const place = slot % PALETTE;
+	const place = placeOf(slot);
 	if (taken.has(place)) return null;
 	taken.add(place);
 	return place;

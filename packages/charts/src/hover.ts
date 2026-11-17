@@ -1,5 +1,11 @@
-import { ENGLISH, type Env, type Series, type TimeTable } from "./data/types";
-import { running } from "./scale/time";
+import {
+	type Bucket,
+	ENGLISH,
+	type Env,
+	type Series,
+	type TimeTable,
+	type Words,
+} from "./data/types";
 import type { Box, HoverItem, HoverStop, Paint } from "./scene/types";
 
 // What a pointer finds on a chart over time: one stop per bucket, with every series' value
@@ -16,6 +22,12 @@ export type StopPlace = {
 	/** Each bucket's band, for charts that light the bucket and not a line. */
 	band?: number | undefined;
 };
+
+/** What a stop says of a bucket the data covers only part of. */
+function noteOf(partial: Bucket["partial"], words: Words): { note?: string } {
+	if (partial === undefined) return {};
+	return { note: partial === "start" ? words.partial : words.soFar };
+}
 
 /** One stop per bucket, each with the series that have a value there. */
 export function timeStops(table: TimeTable, env: Env, at: StopPlace): HoverStop[] {
@@ -43,7 +55,7 @@ export function timeStops(table: TimeTable, env: Env, at: StopPlace): HoverStop[
 			y: at.plot.y,
 			title: at.titles[i] ?? bucket.label,
 			items,
-			...(running(bucket) ? { note: words.soFar } : {}),
+			...noteOf(bucket.partial, words),
 			...(at.band === undefined
 				? {}
 				: {

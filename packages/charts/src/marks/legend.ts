@@ -1,5 +1,5 @@
 import type { Paint, SceneNode } from "../scene/types";
-import type { TextMeasurer } from "../text/measure";
+import { fitText, type TextMeasurer } from "../text/measure";
 import { INK, TYPE } from "../theme";
 
 // A legend is the fallback, for when a series cannot be named on its own marks: stacked
@@ -25,7 +25,9 @@ export function legend(
 	let left = 0;
 	let row = 0;
 	const nodes = items.flatMap((item): SceneNode[] => {
-		const width = SWATCH + 6 + at.measure(item.label, FONT);
+		// A name wider than the whole legend is cut, so it never runs off the picture.
+		const label = fitText(item.label, at.width - SWATCH - 6, FONT, at.measure);
+		const width = SWATCH + 6 + at.measure(label, FONT);
 		if (left > 0 && left + width > at.width) {
 			left = 0;
 			row += 1;
@@ -50,7 +52,7 @@ export function legend(
 				part: "legend",
 				x: x + SWATCH + 6,
 				y: y + LINE / 2,
-				text: item.label,
+				text: label,
 				size: TYPE.label,
 				fill: INK,
 				baseline: "middle",

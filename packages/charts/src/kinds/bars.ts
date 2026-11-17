@@ -1,8 +1,9 @@
-import type { Env, Header, Measure, Value } from "../data/types";
+import { ENGLISH, type Env, type Header, type Measure, type Value } from "../data/types";
 import { headerHeight, headerNodes } from "../layout/frame";
 import type { HoverStop, Paint, Scene, SceneNode } from "../scene/types";
 import { fitText } from "../text/measure";
 import { INK, MUTED, OTHER, SURFACE, seriesPaint, TYPE } from "../theme";
+import { cleaned, highestOf, ordered } from "./bars-rows";
 
 // Ranked bars: one row per category, lying down so every name has room to be read, sorted by
 // value, each bar with its number at its end. There is no axis to look across to: the numbers
@@ -35,19 +36,6 @@ const VALUE = { size: TYPE.value, weight: 500 };
 const ROW = { most: 34, least: 20 };
 const THICK = 18;
 const SOURCE_ROOM = 22;
-
-/** A row's place in the order: rows with a value, then those with none, then Other. */
-const rank = (row: BarRow) => (row.other === true ? 2 : row.value === null ? 1 : 0);
-
-/** The rows in drawing order: by value unless given, Other last. */
-function ordered(rows: readonly BarRow[], sort: BarOptions["sort"]): BarRow[] {
-	const byValue = (a: BarRow, b: BarRow) =>
-		sort === "given" ? 0 : (b.value ?? 0) - (a.value ?? 0);
-	return rows
-		.map((row, index) => ({ row, index }))
-		.toSorted((a, b) => rank(a.row) - rank(b.row) || byValue(a.row, b.row) || a.index - b.index)
-		.map(({ row }) => row);
-}
 
 type Layout = {
 	/** The width names take, where bars start and end, and a value's place between them. */
@@ -204,11 +192,31 @@ function colorOf(row: BarRow, options: BarOptions): Paint {
 	return seriesPaint(options.slot ?? 0);
 }
 
+/** The line under the last row that says how many rows there was no room for. */
+function moreLine(left: number, at: { layout: Layout; shown: number; env: Env }): SceneNode[] {
+	if (left <= 0) return [];
+	const words = at.env.words ?? ENGLISH;
+	return [
+		{
+			kind: "text",
+			part: "more",
+			x: 0,
+			y: at.layout.top + (at.shown + 0.5) * at.layout.rowHeight,
+			text: words.more(left),
+			size: TYPE.tick,
+			fill: MUTED,
+			baseline: "middle",
+		},
+	];
+}
+
 /** Ranked bars of one measure by category. */
 export function barChart(rows: readonly BarRow[], options: BarOptions, env: Env): Scene {
-	const all = ordered(rows, options.sort);
+	const all = ordered(cleaned(rows), options.sort);
 	const layout = layoutOf(all, options, env);
-	const places = all.slice(0, layout.fit).map((row, i) => ({
+	// When the rows do not all fit, the last line says how many are left out.
+	const shown = all.length <= layout.fit ? all.length : Math.max(1, layout.fit - 1);
+	const places = all.slice(0, shown).map((row, i) => ({
 		row,
 		at: {
 			layout,
@@ -218,11 +226,10 @@ export function barChart(rows: readonly BarRow[], options: BarOptions, env: Env)
 			env,
 		},
 	}));
-	const top = all.find((row) => row.value !== null);
-	const highest =
-		top === undefined || top.value === null
-			? ""
-			: ` Highest: ${top.label}, ${options.measure.text(top.value)}.`;
+	const count =
+		shown === all.length
+			? `${String(all.length)} rows`
+			: `${String(shown)} of ${String(all.length)} rows shown`;
 	return {
 		width: env.width,
 		height: env.height,
@@ -232,8 +239,12 @@ export function barChart(rows: readonly BarRow[], options: BarOptions, env: Env)
 			width: layout.to - layout.from,
 			height: places.length * layout.rowHeight,
 		},
-		summary: `Bar chart of ${options.measure.label} by category, ${String(all.length)} rows.${highest}`,
-		nodes: [...headerNodes(env, options), ...places.flatMap(({ row, at }) => rowNodes(row, at))],
+		summary: `Bar chart of ${options.measure.label} by category, ${count}.${highestOf(all, options.measure)}`,
+		nodes: [
+			...headerNodes(env, options),
+			...places.flatMap(({ row, at }) => rowNodes(row, at)),
+			...moreLine(all.length - shown, { layout, shown, env }),
+		],
 		hover: { snap: "y", stops: places.map(({ row, at }) => stopOf(row, at)) },
 	};
 }

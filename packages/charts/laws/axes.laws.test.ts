@@ -49,14 +49,34 @@ describe("the value axis", () => {
 		);
 	});
 
-	it("steps in whole numbers for counts", () => {
+	it("names round numbers: every tick is a whole number of tenths of the step between ticks", () => {
+		fc.assert(
+			fc.property(values, counts, zeros, (given, count, zero) => {
+				const axis = valueAxis(given, { zero, count });
+				// A span a float cannot round (a billion, give or take a millionth) keeps its own ends.
+				fc.pre(axis.max - axis.min >= Math.abs(axis.max) * 1e-6);
+				const step = (axis.ticks[1] ?? 1) - (axis.ticks[0] ?? 0);
+				const unit = 10 ** (Math.floor(Math.log10(step)) - 1);
+				for (const tick of axis.ticks) {
+					const steps = tick / unit;
+					expect(Math.abs(steps - Math.round(steps))).toBeLessThan(
+						1e-6 * Math.max(1, Math.abs(steps)),
+					);
+				}
+			}),
+		);
+	});
+
+	it("steps in whole numbers for counts, with no more ticks than asked for and one", () => {
 		fc.assert(
 			fc.property(
-				fc.array(fc.integer({ min: 0, max: 5000 }), { maxLength: 20 }),
+				fc.array(fc.double({ min: -50, max: 5000, noNaN: true }), { maxLength: 20 }),
 				counts,
-				(given, count) => {
-					const axis = valueAxis(given, { zero: "always", count, whole: true });
+				zeros,
+				(given, count, zero) => {
+					const axis = valueAxis(given, { zero, count, whole: true });
 					for (const tick of axis.ticks) expect(Number.isInteger(tick)).toBe(true);
+					expect(axis.ticks.length).toBeLessThanOrEqual(count + 1);
 				},
 			),
 		);

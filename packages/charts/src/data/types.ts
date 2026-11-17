@@ -75,9 +75,19 @@ export type Words = {
 	before: string;
 	/** Names a total. */
 	total: string;
+	/** Beside a period the data covers only part of, other than one still running. */
+	partial: string;
+	/** Says how many rows or series there was no room to draw. */
+	more: (count: number) => string;
 };
 
-export const ENGLISH: Words = { soFar: "so far", before: "before", total: "Total" };
+export const ENGLISH: Words = {
+	soFar: "so far",
+	before: "before",
+	total: "Total",
+	partial: "part of the period",
+	more: (count) => `and ${String(count)} more`,
+};
 
 /** Where a chart is drawn: its size, how wide a text is, the reader's locale and words. */
 export type Env = {

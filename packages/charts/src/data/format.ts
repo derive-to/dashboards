@@ -26,14 +26,21 @@ export function measure(label: string, style: MeasureStyle = {}): Measure {
 	const compact = new Intl.NumberFormat(style.locale, {
 		...kind,
 		...(style.percent === true ? {} : { notation: "compact" as const }),
+		// Stated outright: some runtimes give money two decimals in the short form unless told.
+		minimumFractionDigits: 0,
 		maximumFractionDigits: 1,
 	});
-	const whole = new Intl.NumberFormat(style.locale, { ...kind, maximumFractionDigits: 0 });
+	const whole = new Intl.NumberFormat(style.locale, {
+		...kind,
+		minimumFractionDigits: 0,
+		maximumFractionDigits: 0,
+	});
 	// Whole percents read cleanly (67%); below 10% one decimal keeps small rates apart (4.5%).
 	const short = (value: number) =>
 		style.percent === true && Math.abs(value) >= 0.1 ? whole.format(value) : compact.format(value);
 	const full = new Intl.NumberFormat(style.locale, {
 		...kind,
+		minimumFractionDigits: 0,
 		maximumFractionDigits: style.percent === true ? 1 : style.currency === undefined ? 2 : 0,
 	});
 	return {

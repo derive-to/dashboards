@@ -1,4 +1,6 @@
 import { area, curveLinear, curveMonotoneX, curveStepAfter, line } from "d3-shape";
+import type { Bucket } from "../data/types";
+import { follows } from "../scale/time";
 
 // Paths through points. A place with no value breaks the path: a line is never drawn across
 // data that is not there.
@@ -10,6 +12,13 @@ const CURVES = { straight: curveLinear, smooth: curveMonotoneX, step: curveStepA
 
 /** A point of a path, or nothing where there is no value. */
 export type At = { x: number; y: number } | undefined;
+
+/** The points with a break put in wherever the data skips a bucket, so a path stops there. */
+export function broken(points: readonly At[], buckets: readonly Bucket[]): At[] {
+	return points.flatMap((point, i) =>
+		i > 0 && !follows(buckets, i) ? [undefined, point] : [point],
+	);
+}
 
 /** The path through the points. */
 export function linePath(points: readonly At[], curve: Curve): string {

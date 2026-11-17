@@ -21,12 +21,22 @@ function pathBounds(d: string): Bounds[] {
 	];
 }
 
-/** A text's box, by its anchor and baseline, with its width as the layout measured it. */
-function textBounds(node: TextNode, measure: TextMeasurer): Bounds {
-	const width = measure(node.text, {
+/** A text's width as the layout measured it: each run at its own weight. */
+function textWidth(node: TextNode, measure: TextMeasurer): number {
+	const font = (weight: number | undefined) => ({
 		size: node.size,
-		...(node.weight === undefined ? {} : { weight: node.weight }),
+		...(weight === undefined ? {} : { weight }),
 	});
+	if (node.runs === undefined) return measure(node.text, font(node.weight));
+	return node.runs.reduce(
+		(sum, run) => sum + measure(run.text, font(run.weight ?? node.weight)),
+		0,
+	);
+}
+
+/** A text's box, by its anchor and baseline. */
+function textBounds(node: TextNode, measure: TextMeasurer): Bounds {
+	const width = textWidth(node, measure);
 	const left = { start: node.x, middle: node.x - width / 2, end: node.x - width }[
 		node.anchor ?? "start"
 	];
@@ -73,6 +83,16 @@ function boundsOf(node: SceneNode, measure: TextMeasurer): Bounds[] {
 /** Every mark's box in a scene. */
 export const allBounds = (scene: Scene, measure: TextMeasurer) =>
 	scene.nodes.flatMap((node) => boundsOf(node, measure));
+
+/** The width, height and radius of every mark that has one: none may be below zero. */
+export function sizes(scene: Scene): number[] {
+	const of = (node: SceneNode): number[] => {
+		if (node.kind === "group") return node.children.flatMap((child) => of(child));
+		if (node.kind === "rect") return [node.width, node.height];
+		return node.kind === "circle" ? [node.r] : [];
+	};
+	return scene.nodes.flatMap((node) => of(node));
+}
 
 /** Every number a scene holds, anywhere in it. */
 export function numbersIn(value: unknown): number[] {
