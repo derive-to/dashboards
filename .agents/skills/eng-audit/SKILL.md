@@ -23,6 +23,11 @@ The bar is [the rubric](references/rubric.md). Habits to cut and the fast scan a
 so every audit runs [the generality review](references/generality.md) and keeps its ledger,
 `docs/audits/generality.md`. Repo rules in `AGENTS.md` win over anything here.
 
+The comparables for 95 are pinned in [the shared bar](../full-audit/references/bar.md)
+(engineering quality). When `full-audit` runs this skill as its `eng` reviewer, also follow
+[the reviewer brief](../full-audit/references/brief.md): grade only, report to `.audit/eng.md`,
+and leave the Derive hub to the orchestrator.
+
 ## Scope
 
 - `diff` (default): what changed since `origin/main`, or since the base given.
