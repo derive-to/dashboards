@@ -10,24 +10,26 @@ export type Font = { size: number; weight?: number };
 export type TextMeasurer = (text: string, font: Font) => number;
 
 /**
- * Advance widths of a grotesque sans (Helvetica's metrics), in thousandths of an em. System UI
- * faces (San Francisco, Segoe, Roboto, Inter) sit within a few percent of these.
+ * Advance widths in thousandths of an em: a grotesque sans (Helvetica's metrics), widened where
+ * the system faces are wider. Digits are the width of tabular figures, which is how a chart sets
+ * them. Checked against San Francisco; Segoe and Roboto run a little narrower, so a label that
+ * fits by this table fits in them too.
  */
 const WIDTHS: Readonly<Record<string, number>> = {
 	" ": 278,
 	"!": 278,
-	'"': 355,
-	"#": 556,
-	$: 556,
+	'"': 405,
+	"#": 610,
+	$: 610,
 	"%": 889,
 	"&": 667,
-	"'": 191,
+	"'": 255,
 	"(": 333,
 	")": 333,
 	"*": 389,
 	"+": 584,
 	",": 278,
-	"-": 333,
+	"-": 430,
 	".": 278,
 	"/": 278,
 	":": 278,
@@ -37,19 +39,19 @@ const WIDTHS: Readonly<Record<string, number>> = {
 	">": 584,
 	"?": 556,
 	"@": 1015,
-	"[": 278,
-	"]": 278,
+	"[": 325,
+	"]": 325,
 	_: 556,
 	"·": 278,
 	"–": 556,
 	"—": 1000,
 	"…": 1000,
 	"’": 222,
-	"€": 556,
-	"£": 556,
+	"€": 610,
+	"£": 610,
 	"°": 400,
-	"↑": 600,
-	"↓": 600,
+	"↑": 790,
+	"↓": 790,
 	"→": 1000,
 	"×": 584,
 	"−": 584,
@@ -57,10 +59,11 @@ const WIDTHS: Readonly<Record<string, number>> = {
 
 /** Runs of letters by width, so the table stays short. */
 const RUNS: readonly (readonly [string, number])[] = [
-	["0123456789", 556],
+	["0123456789", 610],
 	["abdeghnopqu", 556],
 	["cksvxyz", 500],
-	["fjt", 278],
+	["ft", 305],
+	["j", 278],
 	["il", 222],
 	["r", 333],
 	["m", 833],
@@ -84,16 +87,21 @@ const BY_CHAR: ReadonlyMap<string, number> = new Map([
 /** A character the table does not hold: a wide one (CJK, emoji) takes a full em, any other a letter's width. */
 const fallback = (char: string) => ((char.codePointAt(0) ?? 0) >= 0x2e80 ? 1000 : 556);
 
-/** Bold runs wider; the margin keeps a label that fits by the table fitting in a real face. */
+/**
+ * Heavier weights run wider. The margin covers what the table leaves out (kerning, a face a few
+ * percent wider), so a label that fits by the table fits when drawn.
+ */
+const MEDIUM = 1.035;
 const BOLD = 1.07;
-const MARGIN = 1.04;
+const MARGIN = 1.08;
+
+const weightOf = (weight: number) => (weight >= 600 ? BOLD : weight >= 500 ? MEDIUM : 1);
 
 /** Measures by the table of widths: the same answer everywhere, with no DOM. */
 export const tableMeasure: TextMeasurer = (text, font) => {
 	let units = 0;
 	for (const char of text) units += BY_CHAR.get(char) ?? fallback(char);
-	const bold = (font.weight ?? 400) >= 600 ? BOLD : 1;
-	return (units / 1000) * font.size * bold * MARGIN;
+	return (units / 1000) * font.size * weightOf(font.weight ?? 400) * MARGIN;
 };
 
 const SLACK = 0.01;
@@ -106,7 +114,7 @@ const SLACK = 0.01;
 export function fitText(text: string, width: number, font: Font, measure: TextMeasurer): string {
 	// A text measured to fit exactly must not be cut by a rounding error in the sum it was fitted to.
 	if (measure(text, font) <= width + SLACK) return text;
-	const chars = [...text];
+	const chars = Array.from(text);
 	let keep = chars.length - 1;
 	while (keep > 2 && measure(`${chars.slice(0, keep).join("").trimEnd()}…`, font) > width + SLACK)
 		keep--;

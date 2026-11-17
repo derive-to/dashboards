@@ -44,7 +44,7 @@ const flat = (nodes: readonly SceneNode[]): SceneNode[] =>
 	nodes.flatMap((node) => (node.kind === "group" ? [node, ...flat(node.children)] : [node]));
 
 /** The distinct values some nodes hold, each with an id. */
-function ids<T>(values: readonly T[], prefix: string): Map<string, string> {
+function ids(values: readonly unknown[], prefix: string): Map<string, string> {
 	const keys = [...new Set(values.map((value) => JSON.stringify(value)))];
 	return new Map(keys.map((key, i) => [key, `${prefix}${String(i)}`]));
 }
@@ -64,8 +64,10 @@ export function renderSvg(scene: Scene, options: SvgOptions = {}): string {
 	const paint = (p: Paint) => (p.startsWith("--") ? (options.theme?.[p] ?? `var(${p})`) : p);
 	const context: Context = {
 		paint,
-		fill: (fill) =>
-			isFade(fill) ? `url(#${fades.get(JSON.stringify(fill)) ?? ""})` : fill && paint(fill),
+		fill: (fill) => {
+			if (isFade(fill)) return `url(#${fades.get(JSON.stringify(fill)) ?? ""})`;
+			return fill === undefined ? undefined : paint(fill);
+		},
 		clip: (box) =>
 			box === undefined ? undefined : `url(#${clips.get(JSON.stringify(box)) ?? ""})`,
 	};

@@ -296,6 +296,37 @@ importers:
         specifier: 'catalog:'
         version: 2.7.0
 
+  packages/charts-react:
+    dependencies:
+      '@derive-to/dashboards-charts':
+        specifier: workspace:*
+        version: link:../charts
+      '@derive-to/dashboards-core':
+        specifier: workspace:*
+        version: link:../core
+      '@derive-to/dashboards-react':
+        specifier: workspace:*
+        version: link:../react
+    devDependencies:
+      '@testing-library/react':
+        specifier: 'catalog:'
+        version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.0
+      '@types/react-dom':
+        specifier: 'catalog:'
+        version: 19.3.0(@types/react@19.3.0)
+      happy-dom:
+        specifier: 'catalog:'
+        version: 21.0.4
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.3.1(react@19.3.1)
+
   packages/cli:
     dependencies:
       '@derive-to/dashboards-core':

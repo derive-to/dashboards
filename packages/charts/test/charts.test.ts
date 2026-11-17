@@ -59,6 +59,8 @@ function first<T>(list: readonly T[]): T {
 	if (one === undefined) throw new Error("Expected at least one.");
 	return one;
 }
+/** Whether a mark's key starts with some text: the marks of one series. */
+const keyed = (node: { key?: string }, start: string) => (node.key ?? "").startsWith(start);
 /** How many times a path's text holds a command. */
 const times = (d: string, command: string) => d.split(command).length - 1;
 
@@ -136,7 +138,7 @@ describe("what is stacked", () => {
 			env,
 		);
 		const zero = first(of(scene, "zero", "line"));
-		const losses = of(scene, "bar", "rect").filter((n) => n.key?.startsWith("1:"));
+		const losses = of(scene, "bar", "rect").filter((n) => keyed(n, "1:"));
 		expect(losses).toHaveLength(2);
 		expect(Math.min(...losses.map((n) => n.y))).toBeGreaterThanOrEqual(zero.y1 - 0.5);
 	});

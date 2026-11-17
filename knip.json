@@ -35,6 +35,9 @@
 		"packages/charts": {
 			"project": ["src/**/*.ts", "test/**/*.ts", "laws/**/*.ts", "gallery/**/*.ts"]
 		},
+		"packages/charts-react": {
+			"project": ["src/**/*.{ts,tsx}", "test/**/*.tsx"]
+		},
 		"packages/recharts": {
 			"project": ["src/**/*.{ts,tsx}", "test/**/*.tsx"]
 		},

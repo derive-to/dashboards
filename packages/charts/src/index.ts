@@ -19,10 +19,17 @@ export {
 export { type AreaOptions, areaChart } from "./kinds/area";
 export { type BarOptions, type BarRow, barChart } from "./kinds/bars";
 export { type ColumnOptions, columnChart } from "./kinds/columns";
+export { type DumbbellOptions, type DumbbellRow, dumbbellChart } from "./kinds/dumbbell";
+export { type FunnelOptions, type FunnelStep, funnelChart } from "./kinds/funnel";
 export { type GridData, type GridOptions, gridChart } from "./kinds/grid";
+export { type HistogramOptions, histogramChart } from "./kinds/histogram";
 export { type LineOptions, lineChart } from "./kinds/line";
+export { type MultiplesOptions, multiplesChart } from "./kinds/multiples";
+export { type ScatterOptions, type ScatterPoint, scatterChart } from "./kinds/scatter";
 export { type StatOptions, statTile } from "./kinds/stat";
+export { type WaterfallOptions, type WaterfallStep, waterfallChart } from "./kinds/waterfall";
 export { dodge, roomFor, type Wanted } from "./layout/dodge";
+export { type PlacedLabel, placeLabels, type WantedLabel } from "./layout/place-labels";
 export type { Curve } from "./marks/lines";
 export { type TimeTick, timeTicks } from "./scale/time-ticks";
 export { type AxisRule, tickCount, type ValueAxis, valueAxis } from "./scale/value";

@@ -2,8 +2,11 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { type Env, tableMeasure } from "../src/index";
 import { bars } from "./bars";
+import { funnel } from "./funnel";
 import { lines } from "./lines";
+import { multiples } from "./multiples";
 import { page } from "./page";
+import { scatter } from "./scatter";
 import { tiles } from "./tiles";
 
 // Builds the gallery: every chart kind on sample data, as one HTML file with no dependencies.
@@ -34,7 +37,7 @@ writeFileSync(
 			...(theme === undefined ? {} : { theme }),
 			lead: "Charts that know what the numbers mean. Every picture here is laid out by pure functions on D3 scales and shapes, with no DOM, from data that says its unit, its grain and whether a period is still running.",
 		},
-		[tiles(card), lines(card), bars(card)],
+		[tiles(card), lines(card), bars(card), multiples(card), scatter(card), funnel(card)],
 	),
 );
 process.stdout.write(`${out}\n`);
