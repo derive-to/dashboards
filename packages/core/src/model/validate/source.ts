@@ -99,7 +99,7 @@ function tenantIssues(model: Model, source: SourceDef, path: Path): Issue[] {
 			"The model has tenant keys, so every source must say how it is tied to them (or that it is shared).",
 		);
 	if ("via" in tenant) return viaJoinIssues(source, tenant.via, [...path, "via"]);
-	if (!("columns" in tenant)) return [];
+	if (!("columns" in tenant)) return sharedIssues(tenant, path);
 	return [
 		...keys.flatMap((key) =>
 			when(
@@ -118,6 +118,19 @@ function tenantIssues(model: Model, source: SourceDef, path: Path): Issue[] {
 			),
 		),
 	];
+}
+
+/**
+ * A source is shared by saying `shared: true`. The engine reads the field's presence, so
+ * `shared: false` would read as shared and drop the tenant filter: it is refused.
+ */
+function sharedIssues(tenant: { shared: unknown }, path: Path): Issue[] {
+	return when(
+		tenant.shared !== true,
+		"MODEL_SHAPE",
+		[...path, "shared"],
+		"A shared source says shared: true. To tie it to a tenant, give columns or via in its place.",
+	);
 }
 
 function filterIssues(model: Model, name: string, source: SourceDef, path: Path): Issue[] {

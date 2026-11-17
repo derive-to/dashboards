@@ -43,33 +43,17 @@ function dimensionHintIssues(def: DimensionDef, path: Path): Issue[] {
 	];
 }
 
-/** The keys a `records` hint may have; `link` was removed (routes live in `itemLinks`). */
-const RECORDS_KEYS: Readonly<Record<string, true>> = Object.freeze({
-	order: true,
-	columns: true,
-	title: true,
-	key: true,
-});
-
-/** A `records` hint has only its own keys, a `key` of "expose" or "hide", and a title a list may show. */
+/**
+ * A `records` hint has a `key` of "expose" or "hide", and a title a list may show. A field it
+ * does not have is named by the field check (`known.ts`).
+ */
 function recordsIssues(source: SourceDef, path: Path): Issue[] {
-	const records: object | undefined = source.records;
-	if (records === undefined) return [];
+	if (source.records === undefined) return [];
 	const at = [...path, "records"];
 	const title = source.records?.title;
 	const titled = title === undefined ? undefined : source.dimensions[title];
 	const key: unknown = source.records?.key;
 	return [
-		...Object.keys(records).flatMap((k) =>
-			when(
-				!Object.hasOwn(RECORDS_KEYS, k),
-				"MODEL_SHAPE",
-				[...at, k],
-				k === "link"
-					? "records.link was removed: pass itemLinks to deriveDashboards and the React UI instead."
-					: `records has no "${k}": it takes order, columns, title and key.`,
-			),
-		),
 		...when(
 			key !== undefined && key !== "expose" && key !== "hide",
 			"HINT_INVALID",

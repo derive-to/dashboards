@@ -42,6 +42,8 @@ export const MODEL_ISSUES = {
 	JOIN_TARGET_UNKNOWN: "A join targets a source that does not exist.",
 	KEY_MISSING: "A source has no unique key.",
 	MEMBER_NAME_CLASH: "Two members of a source share a name.",
+	MODEL_FIELD_UNKNOWN:
+		"The model holds a field the library does not know: a misspelling, or a field of another kind.",
 	MODEL_FILTER_NOT_BOUND: "A filter in the model uses a viewer value or a variable.",
 	MODEL_SHAPE:
 		"A member of the model has a kind, merge or storage that does not exist, or lacks a field its kind needs.",

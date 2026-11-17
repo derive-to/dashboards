@@ -1,0 +1,118 @@
+import type { NumberFormat } from "../hints";
+import type { DimensionDef, MeasureDef, Numeric, TimeStorage } from "../types";
+import { byKey, byKind, fields, orWord } from "./fields";
+import { expr, fieldsOf, filter } from "./known-nested";
+
+// The fields of a measure and of a dimension, by kind.
+
+type Measure<K extends MeasureDef["kind"]> = Extract<MeasureDef, { kind: K }>;
+type Dimension<K extends DimensionDef["kind"]> = Extract<DimensionDef, { kind: K }>;
+type Stored<K extends string> = Extract<TimeStorage, Record<K, unknown>>[K];
+
+const META = ["label", "description", "sensitive", "hidden"] as const;
+const HINTS = ["drill", "format", "buckets", "tones"] as const;
+const OVER = ["of", "where", "format", "partitionBy"] as const;
+
+const NUMERIC = fields(
+	"an exact number",
+	fieldsOf<Exclude<Numeric, "float">>()(["scale", "stored"]),
+);
+const over = { of: orWord(expr), where: filter, numeric: orWord(NUMERIC) };
+const SUMMED = fields(
+	"a sum, min or max measure",
+	fieldsOf<Measure<"sum" | "min" | "max">>()([
+		"kind",
+		"merge",
+		"numeric",
+		"unit",
+		...OVER,
+		...META,
+	]),
+	over,
+);
+export const MEASURE = byKind("a measure", {
+	count: fields(
+		"a count measure",
+		fieldsOf<Measure<"count">>()(["kind", "merge", "distinct", "where", ...META]),
+		{ where: filter },
+	),
+	sum: SUMMED,
+	min: SUMMED,
+	max: SUMMED,
+	avg: fields(
+		"an avg measure",
+		fieldsOf<Measure<"avg">>()(["kind", "merge", "numeric", ...OVER, ...META]),
+		over,
+	),
+	percentile: fields(
+		"a percentile measure",
+		fieldsOf<Measure<"percentile">>()(["kind", "merge", "p", ...OVER, ...META]),
+		over,
+	),
+	ratio: fields(
+		"a ratio measure",
+		fieldsOf<Measure<"ratio">>()(["kind", "merge", "numerator", "denominator", "format", ...META]),
+	),
+});
+
+const STORAGE = byKey(
+	"a time storage",
+	{
+		timestamp: fields("a time storage", ["timestamp"], {
+			timestamp: fields(
+				"a timestamp storage",
+				fieldsOf<Stored<"timestamp">>()(["zone", "ambiguous", "nonexistent"]),
+			),
+		}),
+		iso_utc_fixed: fields("a time storage", ["iso_utc_fixed"], {
+			iso_utc_fixed: fields(
+				"an iso_utc_fixed storage",
+				fieldsOf<Stored<"iso_utc_fixed">>()(["constraint", "fractionDigits"]),
+			),
+		}),
+	},
+	() => [],
+);
+const hints = { format: fields("a number format", fieldsOf<NumberFormat>()(["unit", "minor"])) };
+const PLAIN = fields(
+	"a number or boolean dimension",
+	fieldsOf<Dimension<"number" | "boolean">>()(["kind", "column", ...HINTS, ...META]),
+	hints,
+);
+export const DIMENSION = byKind("a dimension", {
+	string: fields(
+		"a string dimension",
+		fieldsOf<Dimension<"string">>()([
+			"kind",
+			"column",
+			"values",
+			"search",
+			"collation",
+			...HINTS,
+			...META,
+		]),
+		hints,
+	),
+	number: PLAIN,
+	boolean: PLAIN,
+	time: fields(
+		"a time dimension",
+		fieldsOf<Dimension<"time">>()(["kind", "column", "storage", ...HINTS, ...META]),
+		{ ...hints, storage: orWord(STORAGE) },
+	),
+	ref: fields(
+		"a ref dimension",
+		fieldsOf<Dimension<"ref">>()(["kind", "join", "label", ...HINTS, ...META]),
+		hints,
+	),
+	bucket: fields(
+		"a bucket dimension",
+		fieldsOf<Dimension<"bucket">>()(["kind", "of", "edges", "labels", ...HINTS, ...META]),
+		hints,
+	),
+	expr: fields(
+		"an expr dimension",
+		fieldsOf<Dimension<"expr">>()(["kind", "expr", "type", ...HINTS, ...META]),
+		{ ...hints, expr },
+	),
+});
