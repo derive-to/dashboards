@@ -25,6 +25,37 @@
 
 - A free query's ids are its entries' positions (`m1`, `d1`, the second dimension `d2`), checked when it arrives (`QUERY_INVALID`, naming the path), so a query, its answer and its drill share one id space. `dashboards_query` takes any ids an agent gives and renumbers them, and no longer documents `m0`/`d0`. Before, `order: [{ by: "d0" }]` reached Postgres as `ORDER BY 0`.
 
+## 0.3.0
+
+### Minor Changes
+
+- 79cc2cb: Answers say what a chart needs, so no renderer works it out.
+  
+  - **Columns have a `role`** (`time`, `dimension`, `measure`, `calc`). Renderers, the drill and the tables read it through `roleOf(column)`; nothing reads the first letter of a column's id any more, except `roleOf` itself for a column with no role (a drill link sealed by an earlier release, or an answer made one release back while a deploy rolls out).
+  - **Time as instants.** An answer with a time grain carries `time.buckets`: each bucket the rows name, with `from` and `to` as instants by the request's calendar (a 25-hour day across a clock change, the week on its own start day), and `partial` on a bucket the range covers only part of. `compare.time` is the same for the period before. `toSeries(answer).buckets` gives each point's bucket, for a real time scale, and `lastBucketOpen` reads the server's mark instead of working the bucket's end out in the browser, so hours and fiscal quarters are right too.
+  - **A series keeps its colour.** Each series has a `slot`, its place in the palette, which follows the series and not its position. In a chart split by one field, a filter that removes one series repaints no other, and a value has the same slot on every tile inside one `<Dashboard>` (a tile on its own keeps its own book; `SeriesSlotsContext` shares one across your own views). A field whose values the model declares places them in the model's order, the same on every load (`values` on the column); other fields keep their places while the page is open. Within one chart two series share a colour only past the palette's six (`chartColors`); once a page has drawn more than six values of one field, the later ones take whatever colour their chart has free, so theirs can differ between charts. A widget's `display.colors` still wins. A line's dash still goes by where it is drawn.
+  - **Typed display options.** The built-in kinds' options are a typed table (`DISPLAY_OPTIONS`, `displayOf`): an edit that sets or changes one to the wrong type is refused (`EDIT_REFUSED` with a `DISPLAY_INVALID` issue), a dashboard defined in code with one stops the server, and `/meta/schemas` lists each kind's options under `display`. Options stored before this release are read as before and never block an edit; unknown options and a host's own kinds are left alone.
+  - The result cache now keys on the contract version as well, and the engine version covers the core code that shapes an answer, so an answer cached in an older shape is never read.
+  
+  For a renderer of your own: read `roleOf(column)`; `ResultColumn` now has a required `role`.
+- 9c91808: Works with React 18.3 as well as React 19. The peer range for `react` and `react-dom` is now `^18.3.0 || ^19.0.0`. Nothing in the components used a React 19 feature; a few refs were typed in a way only React 19's types accept, and are now typed for both. CI runs the component and chart tests, and their type check, on React 18.3.1 beside React 19, and `derive-dashboards doctor` takes React 18.3. The filter bar that `derive-dashboards add` copies into an app still needs React 19.
+- eb16be9: The model check refuses a field it does not know. A misspelt `where` used to count every row, and a misspelt `policy` to show every row, because a field the library did not read was left alone. `validateModel` and `defineModel` now name each such field at its place, say what was likely meant, and list the fields the object does have (`MODEL_FIELD_UNKNOWN`):
+  
+  ```
+  sources.order.polcy: "polcy" is not a field of a source. Did you mean "policy"? Its fields are table, schema, sql, ...
+  ```
+  
+  - Every object of the model is checked: sources, joins, measures and dimensions by kind, filters, expressions, policies and their rules, and every hint. Maps by name (sources, measures, tenant columns, tones) take any name.
+  - A model that passed with a stray field is now refused until the field is removed or spelt right. The field is named beside every other problem of the model, in one pass.
+  - A value that must be an object, a map or a list and is something else is `MODEL_SHAPE`. A rule's `when` written as a list has none of `when`'s fields, so the rule used to match everyone.
+  - An object that must hold one of a few fields and holds none (a tenant binding, a source's policy, an expression, a filter) is `MODEL_SHAPE` with the nearest field named, where it used to crash a later check.
+  - `tenant: { shared: false }` is refused: the engine read the field's presence, so it meant shared and dropped the tenant filter.
+  - An unknown key of `records` is `MODEL_FIELD_UNKNOWN`, not `MODEL_SHAPE`. `records.link` still says where it went.
+
+### Patch Changes
+
+- ed3d017: Runs on Node 22.18 and later again. 0.2.0 raised the floor to Node 24, but the library uses nothing Node 24 added, and Node 22 is in long-term support until April 2027. CI runs its main checks on Node 22 and Node 24, and the type check uses Node 22's types, so an API only Node 24 has does not compile.
+
 ## 0.2.0
 
 ### Minor Changes
