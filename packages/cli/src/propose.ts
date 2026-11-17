@@ -24,7 +24,7 @@ function keyOf(table: Table): readonly string[] | undefined {
 	return (keys.find((k) => k.primary) ?? keys[0])?.columns;
 }
 
-export type Join = {
+type Join = {
 	name: string;
 	to: string;
 	on: [string, string][];

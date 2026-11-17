@@ -75,7 +75,7 @@ function foldNotes(notes: readonly string[]): string[] {
 }
 
 /** The proposal as `init` writes it: every source polished, and its notes folded. */
-export function polish(proposal: Proposal): Proposal {
+function polish(proposal: Proposal): Proposal {
 	const { model } = proposal;
 	const hidden: string[] = [];
 	const sources = Object.fromEntries(

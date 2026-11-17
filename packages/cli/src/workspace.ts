@@ -4,7 +4,7 @@ import { parse } from "yaml";
 import { PackageJson, readJson } from "./json";
 
 /** One package of a monorepo: its folder (from the root), its name, and what it depends on. */
-export type WorkspacePackage = { dir: string; name?: string; deps: Record<string, string> };
+type WorkspacePackage = { dir: string; name?: string; deps: Record<string, string> };
 
 /** The workspace patterns: pnpm-workspace.yaml's `packages`, else package.json's `workspaces`. */
 function patternsOf(root: string): string[] {
@@ -38,7 +38,7 @@ function foldersOf(root: string, pattern: string): string[] {
 }
 
 /** Every package of the monorepo at `root` that has a package.json; none outside a monorepo. */
-export function workspacePackages(root: string): WorkspacePackage[] {
+function workspacePackages(root: string): WorkspacePackage[] {
 	return patternsOf(root)
 		.flatMap((p) => foldersOf(root, p))
 		.filter((dir) => existsSync(join(root, dir, "package.json")))

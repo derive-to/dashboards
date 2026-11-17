@@ -2,7 +2,9 @@ import type { DbSchema, Model, SourceDef, Sql } from "@derive-to/dashboards-core
 import { sourceOf } from "../starters/model";
 
 /** A tenant no row can belong to: every source must read nothing for it. */
-export const NOBODY = "__derive_dashboards_verify_nobody__";
+// A tenant value no row has: shaped like a uuid, so a uuid column (which introspects as text)
+// takes it as well as a text one.
+const NOBODY = "00000000-0000-0000-0000-000000000000";
 const quote = (id: string) => `"${id.replaceAll('"', '""')}"`;
 
 /** A source's relation in FROM: its table (with its schema), or its own sql as a subquery. */
@@ -121,7 +123,7 @@ function required(schema: DbSchema, model: Model, name: string, path: Path): boo
 
 /**
  * A tenant value no row has, one per key, in the type of the column that holds it: a string
- * never matches an integer or uuid column, it fails to compare.
+ * compared with an integer column fails instead of matching nothing.
  */
 export function nobodyFor(schema: DbSchema, model: Model): Record<string, string> {
 	const byKey = (key: string): string => {
@@ -132,7 +134,6 @@ export function nobodyFor(schema: DbSchema, model: Model): Record<string, string
 				.find((t) => t.name === (def.table ?? name))
 				?.columns.find((c) => c.name === column)?.type;
 			if (type === "integer" || type === "bigint") return "-2147483000";
-			if (type === "uuid") return "00000000-0000-0000-0000-000000000000";
 			if (type !== undefined) return NOBODY;
 		}
 		return NOBODY;
