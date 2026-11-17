@@ -37,7 +37,31 @@ const STATUS: ResultColumn = {
 	type: "string",
 	member: "task.status",
 };
+const PRIORITY: ResultColumn = {
+	id: "d2",
+	role: "dimension",
+	label: "Priority",
+	type: "string",
+	member: "task.priority",
+};
 const TASKS: ResultColumn = { id: "m1", role: "measure", label: "Tasks", type: "int" };
+const HOURS: ResultColumn = { id: "m2", role: "measure", label: "Hours", type: "int" };
+const REVENUE: ResultColumn = {
+	id: "m3",
+	role: "measure",
+	label: "Revenue",
+	type: "decimal",
+	unit: "USD",
+};
+const DONE: ResultColumn = {
+	id: "m4",
+	role: "measure",
+	label: "Done",
+	type: "float",
+	format: "percent",
+	fraction: true,
+};
+const AMOUNT: ResultColumn = { id: "m5", role: "measure", label: "Amount", type: "decimal" };
 
 /** Two weeks, the second still running, its instants to the microsecond as a server sends them. */
 const time = {
@@ -97,56 +121,122 @@ export const byStatus = answer(
 	],
 );
 
-/** A drill that records what it is asked to open. */
-export function fakeDrill(): TileDrill & { opened: unknown[] } {
-	const opened: unknown[] = [];
-	return {
-		opened,
-		open: (row, entry) => {
-			opened.push([row, entry]);
+/** Two days in Tokyo: each day starts at 15:00 UTC the evening before. */
+export const tokyoDaily = answer(
+	[{ ...WEEK, label: "Day", grain: "day" }, TASKS],
+	[
+		["2026-11-09", 3],
+		["2026-11-10", 4],
+	],
+	{
+		receipt: { ...receipt, calendar: { ...receipt.calendar, timezone: "Asia/Tokyo" } },
+		time: {
+			grain: "day" as const,
+			buckets: [
+				{
+					label: "2026-11-09",
+					from: "2026-11-08T15:00:00.000000Z",
+					to: "2026-11-09T15:00:00.000000Z",
+				},
+				{
+					label: "2026-11-10",
+					from: "2026-11-09T15:00:00.000000Z",
+					to: "2026-11-10T15:00:00.000000Z",
+				},
+			],
 		},
-		openAll: () => {
-			opened.push("all");
-		},
-		props: (row, entry) => ({
-			role: "button",
-			tabIndex: 0,
-			"aria-label": `row ${JSON.stringify(row)}`,
-			"data-drill": "",
-			onClick: () => {
-				opened.push([row, entry]);
-			},
-			onKeyDown: () => {
-				opened.push([row, entry]);
-			},
-		}),
-	};
-}
+	},
+);
+
+/** Tasks and revenue per week: two units, so revenue is read on a second axis. */
+export const weeklyTwoUnits = answer(
+	[WEEK, TASKS, REVENUE],
+	[
+		["2026-11-09", 12, { t: "decimal", v: "1200.50" }],
+		["2026-11-16", 5, { t: "decimal", v: "300" }],
+	],
+	{ time },
+);
+
+/** Tasks per week, and a row with no week. */
+export const weeklyWithNoWeek = answer(
+	[WEEK, TASKS],
+	[
+		["2026-11-09", 12],
+		[null, 4],
+		["2026-11-16", 5],
+	],
+	{ time },
+);
+
+/** Tasks by status, split by priority; blocked has no value in any part. */
+export const byStatusAndPriority = answer(
+	[STATUS, PRIORITY, TASKS],
+	[
+		["open", "high", 2],
+		["open", "low", 4],
+		["done", "high", 5],
+		["blocked", "high", null],
+		["blocked", "low", null],
+	],
+);
+
+/** The share done by status, split by priority: a rate, which is never summed. */
+export const doneByStatusAndPriority = answer(
+	[STATUS, PRIORITY, DONE],
+	[
+		["open", "high", 0.25],
+		["open", "low", 0.5],
+		["done", "high", 1],
+	],
+);
+
+/** Tasks and hours by status. */
+export const tasksAndHoursByStatus = answer(
+	[STATUS, TASKS, HOURS],
+	[
+		["open", 4, 10],
+		["done", 9, 30],
+	],
+);
+
+/** An amount by status, one too long for a float to hold exactly. */
+export const exactByStatus = answer(
+	[STATUS, AMOUNT],
+	[
+		["open", { t: "decimal", v: "12345678901234567.89" }],
+		["done", { t: "decimal", v: "5" }],
+	],
+);
+
+/** An amount per week, one too long for a float to hold exactly. */
+export const exactWeekly = answer(
+	[WEEK, AMOUNT],
+	[
+		["2026-11-09", { t: "decimal", v: "12345678901234567.89" }],
+		["2026-11-16", { t: "decimal", v: "5" }],
+	],
+	{ time },
+);
+
+/** Tasks by a long list of statuses: more than a short chart has rows for. */
+export const manyStatuses = answer(
+	[STATUS, TASKS],
+	Array.from({ length: 30 }, (_, i) => [`status ${String(i)}`, 30 - i]),
+);
 
 /** A tile's props for an answer. */
-export const tileProps = (of: TileAnswer, kind: "line" | "bar", drill?: TileDrill) =>
+export const tileProps = (
+	of: TileAnswer,
+	kind: "line" | "bar",
+	drill?: TileDrill,
+	more: Partial<TileRendererProps> = {},
+) =>
 	({
 		answer: of,
 		widget: { kind, title: "Tasks", queries: {} },
 		messages: ENGLISH,
 		locale: "en-US",
 		...(drill === undefined ? {} : { drill }),
+		...more,
 	}) satisfies TileRendererProps;
-
-/** A box every observed element is told it has, since the test page lays nothing out. */
-export function stubResizeObserver(width: number, height: number) {
-	class Fixed {
-		readonly #tell: ResizeObserverCallback;
-		constructor(tell: ResizeObserverCallback) {
-			this.#tell = tell;
-		}
-		observe(target: Element) {
-			// SAFETY: the chart reads only the entry's content box.
-			const entry = { target, contentRect: { width, height } } as unknown as ResizeObserverEntry;
-			this.#tell([entry], this);
-		}
-		unobserve() {}
-		disconnect() {}
-	}
-	globalThis.ResizeObserver = Fixed;
-}

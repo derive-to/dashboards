@@ -174,6 +174,30 @@ describe("a histogram", () => {
 		expect(scene.summary).toContain("28.6% of values fall between 200 ms and 400 ms");
 	});
 
+	it("draws 300,000 values without running out of stack", () => {
+		const many = Array.from({ length: 300_000 }, (_v, i) => (i * 7919) % 1000);
+		const scene = histogramChart(many, { measure: ms, highlight: [100, 200] }, env);
+		expect(rects(scene, "bar").length).toBeGreaterThan(1);
+		expect(scene.summary).toContain("300,000 values");
+	});
+
+	it("colours the bin a narrow range falls in, and says the share of that bin", () => {
+		const hundred = Array.from({ length: 100 }, (_v, i) => i);
+		const scene = histogramChart(hundred, { measure: ms, bins: 20, highlight: [44, 46] }, env);
+		const coloured = rects(scene, "bar").filter((b) => b.fill === "--dd-series-1");
+		expect(coloured.length).toBeGreaterThan(0);
+		expect(scene.summary).toContain("10% of values fall between 40 ms and 50 ms");
+	});
+
+	it("names close edges in full when the short form would read them alike", () => {
+		const close = Array.from({ length: 100 }, (_v, i) => 1000 + i / 10);
+		const scene = histogramChart(close, { measure: measure("Value") }, env);
+		const titles = stopsOf(scene).map((s) => s.title);
+		expect(new Set(titles).size).toBe(titles.length);
+		const edges = timeLabels(scene).map((t) => t.text);
+		expect(new Set(edges).size).toBe(edges.length);
+	});
+
 	it("moves a reference's name down a line when it would meet another's", () => {
 		const scene = histogramChart(
 			[100, 200, 300, 400, 500],

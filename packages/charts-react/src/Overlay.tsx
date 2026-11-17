@@ -1,6 +1,7 @@
 import type { Box, Hover, HoverStop } from "@derive-to/dashboards-charts";
-import { type CSSProperties, useLayoutEffect, useRef } from "react";
-import { anchorOf, paint, tipPlace } from "./hover";
+import { type CSSProperties, useRef } from "react";
+import { anchorOf, type Ink, paint, tipPlace } from "./hover";
+import { useClientLayoutEffect } from "./size";
 
 // What a lit stop draws over the picture: a soft box over its band, or a hairline rule through
 // the plot, a ringed dot at each value, and a tooltip beside it. The picture itself never
@@ -90,24 +91,35 @@ function Row({ item }: { item: HoverStop["items"][number] }) {
 	);
 }
 
+/** What a tooltip is placed by: its stop, the chart's size, and for ranked bars the pointer and the rows' ink. */
+export type TipAt = {
+	hover: Hover;
+	stop: HoverStop;
+	width: number;
+	height: number;
+	pointer?: { x: number } | undefined;
+	ink?: readonly Ink[] | undefined;
+};
+
 /**
  * The tooltip. It is placed once it is drawn, when its own size is known: beside the stop,
- * flipped to the left near the right edge, kept inside the chart's box. Hidden from screen
- * readers, which hear the stop from the chart's live region instead.
+ * flipped to the left near the right edge, or for a ranked bar beside the pointer clear of the
+ * rows' ink, else over its row; always inside the chart's box. Hidden from screen readers, which
+ * hear the stop from the chart's live region instead.
  */
-export function Tip(at: { hover: Hover; stop: HoverStop; width: number; height: number }) {
+export function Tip(at: TipAt) {
 	const ref = useRef<HTMLDivElement>(null);
-	const { hover, stop, width, height } = at;
-	useLayoutEffect(() => {
+	const { hover, stop, width, height, pointer, ink } = at;
+	useClientLayoutEffect(() => {
 		const tip = ref.current;
 		if (tip === null) return;
 		const place = tipPlace(
-			anchorOf(hover, stop),
+			anchorOf(hover, stop, { pointer, ink }),
 			{ width: tip.offsetWidth, height: tip.offsetHeight },
 			{ width, height },
 		);
 		tip.style.transform = `translate(${String(Math.round(place.left))}px, ${String(Math.round(place.top))}px)`;
-	}, [hover, stop, width, height]);
+	}, [hover, stop, width, height, pointer, ink]);
 	return (
 		<div ref={ref} className="dd-c-tip" aria-hidden="true" style={TIP}>
 			<div className="dd-c-tip-title">

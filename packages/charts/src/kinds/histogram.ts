@@ -1,5 +1,5 @@
-import { median } from "d3-array";
-import type { Env, Header, Measure, Reference } from "../data/types";
+import { drawable } from "../data/clean";
+import { ENGLISH, type Env, type Header, type Measure, type Reference } from "../data/types";
 import { headerNodes, plotBox } from "../layout/frame";
 import { gutterOf, valueGrid, X_ROOM } from "../marks/axes";
 import { placeOn, tickCount, valueAxis } from "../scale/value";
@@ -7,11 +7,12 @@ import type { Box, HoverStop, Paint, Scene, SceneNode } from "../scene/types";
 import { MUTED, seriesPaint } from "../theme";
 import { type Bin, binsOf, edgeLabels, edgesOf } from "./histogram-bins";
 import { NOTE_LINE, referenceMarks } from "./histogram-notes";
+import { edgeText, highlighted, summaryOf } from "./histogram-words";
 
 // How values are spread: response times, deal sizes, session lengths. Bars touch, since the bins
 // are one run of numbers, parted only by a hair of surface. The count axis steps in whole
 // numbers. A median or a goal is an upright dashed line named at its top, and a highlighted range
-// keeps its bars in colour while the rest go grey, with the share inside said in the summary.
+// keeps the bars it overlaps in colour while the rest go grey, with their share said in the summary.
 
 export type HistogramOptions = Header & {
 	measure: Measure;
@@ -25,6 +26,8 @@ export type HistogramOptions = Header & {
 
 /** Room at the right for the last edge's label. */
 const RIGHT = 8;
+/** A plot lower than this has no room for bars worth reading. */
+const LOWEST = 24;
 
 type Frame = {
 	plot: Box;
@@ -57,7 +60,7 @@ function frameOf(bins: readonly Bin[], options: HistogramOptions, env: Env): Fra
 	);
 	const under = {
 		x,
-		text: options.measure.tick,
+		text: edgeText(edges, options.measure),
 		min: 0,
 		max: env.width,
 		y: plot.y + plot.height + 9,
@@ -71,19 +74,15 @@ function frameOf(bins: readonly Bin[], options: HistogramOptions, env: Env): Fra
 	};
 }
 
-/** Whether a bin lies in the highlighted range: its middle does. */
-const inside = (b: Bin, range: readonly [number, number]) =>
-	(b.from + b.to) / 2 >= Math.min(...range) && (b.from + b.to) / 2 <= Math.max(...range);
-
 /** A bar for each bin with values: touching its neighbours, parted by a pixel, rounded on top. */
 function bars(bins: readonly Bin[], frame: Frame, options: HistogramOptions): SceneNode[] {
 	const hue = seriesPaint(0);
-	const { highlight } = options;
+	const kept = highlighted(bins, options.highlight);
 	return bins.flatMap((b, i): SceneNode[] => {
 		if (b.count === 0) return [];
 		const left = frame.x(b.from);
 		const top = frame.y(b.count);
-		const quiet = highlight !== undefined && !inside(b, highlight);
+		const quiet = kept[i] !== true;
 		return [
 			{
 				kind: "rect",
@@ -115,6 +114,8 @@ function stopsOf(
 		maximumFractionDigits: 1,
 	});
 	const color: Paint = seriesPaint(0);
+	const name = edgeText(edgesOf(bins), measure);
+	const words = at.env.words ?? ENGLISH;
 	return bins.map((b, i) => {
 		const left = frame.x(b.from);
 		const x = (left + frame.x(b.to)) / 2;
@@ -122,12 +123,12 @@ function stopsOf(
 		return {
 			x,
 			y,
-			title: `${measure.tick(b.from)}–${measure.tick(b.to)}`,
+			title: `${name(b.from)}–${name(b.to)}`,
 			band: { x: left, y: plot.y, width: frame.x(b.to) - left, height: plot.height },
 			items: [
 				{
 					key: `bin-${String(i)}`,
-					label: "Count",
+					label: words.count,
 					value: whole.format(b.count),
 					color,
 					x,
@@ -139,36 +140,28 @@ function stopsOf(
 	});
 }
 
-/** What the chart shows, in words: how many values, their median and range, and the highlighted share. */
-function summaryOf(values: readonly number[], options: HistogramOptions, locale?: string): string {
-	const { measure, highlight } = options;
-	if (values.length === 0) return `Histogram of ${measure.label}: there is no data.`;
-	const n = new Intl.NumberFormat(locale).format(values.length);
-	const mid = median(values) ?? 0;
-	const range = `from ${measure.text(Math.min(...values))} to ${measure.text(Math.max(...values))}`;
-	const head = `Histogram of ${measure.label}: ${n} values, median ${measure.text(mid)}, ${range}.`;
-	if (highlight === undefined) return head;
-	const [a, b] = [Math.min(...highlight), Math.max(...highlight)];
-	const share = values.filter((v) => v >= a && v <= b).length / values.length;
-	const percent = new Intl.NumberFormat(locale, {
-		style: "percent",
-		maximumFractionDigits: 1,
-	}).format(share);
-	return `${head} ${percent} of values fall between ${measure.text(a)} and ${measure.text(b)}.`;
-}
-
 /** A histogram of some values: how many fall in each bin of one measure. */
 export function histogramChart(
 	values: readonly number[],
 	options: HistogramOptions,
 	env: Env,
 ): Scene {
-	const finite = values.filter((v) => Number.isFinite(v));
+	const finite = values.flatMap((v) => {
+		const value = drawable(v);
+		return value === null ? [] : [value];
+	});
 	const header = headerNodes(env, options);
-	const summary = summaryOf(finite, options, env.locale);
 	const empty = plotBox(env, options, { left: 0, right: 0, bottom: X_ROOM });
-	if (finite.length === 0)
-		return { width: env.width, height: env.height, plot: empty, summary, nodes: header };
+	const words = { measure: options.measure, highlight: options.highlight, locale: env.locale };
+	// With no values, or no room to draw a bar and its edges, the chart is its header alone.
+	if (finite.length === 0 || empty.height < LOWEST)
+		return {
+			width: env.width,
+			height: env.height,
+			plot: empty,
+			summary: summaryOf(finite, binsOf(finite, { width: env.width }), words),
+			nodes: header,
+		};
 	const asked = options.bins === undefined ? {} : { bins: options.bins };
 	// The bins' count depends on the plot's width, and the width on the count axis' labels: a
 	// first try at the whole width finds the labels, the second bins for the width they leave.
@@ -179,7 +172,7 @@ export function histogramChart(
 		width: env.width,
 		height: env.height,
 		plot: frame.plot,
-		summary,
+		summary: summaryOf(finite, bins, words),
 		nodes: [
 			...header,
 			...frame.base,

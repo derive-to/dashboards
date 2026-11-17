@@ -36,7 +36,7 @@ function direction(points: readonly ScatterPoint[], at: { x: Measure; y: Measure
 	return ` ${at.y.label} ${way} ${tail}.`;
 }
 
-/** What a scatter shows, in words. */
+/** What a scatter shows, in words: English for now; the words drawn come from the host's `Words`. */
 export function describeScatter(
 	points: readonly ScatterPoint[],
 	at: { x: Measure; y: Measure; size?: Measure },

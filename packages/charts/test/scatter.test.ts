@@ -77,6 +77,21 @@ describe("a scatter", () => {
 		expect(nameBoxes(scene).flatMap((box) => dots.filter((dot) => covers(box, dot)))).toEqual([]);
 	});
 
+	it("keeps many groups' legend to two rows and counts the groups left out", () => {
+		const nine = Array.from({ length: 9 }, (_v, i) => ({
+			label: `P${String(i)}`,
+			x: i,
+			y: i * i,
+			group: `Customer segment number ${String(i + 1)}`,
+		}));
+		const scene = scatterChart(nine, { x: seats, y: revenue }, { ...env, width: 320, height: 200 });
+		const legend = of(scene, "legend", "text");
+		expect(new Set(legend.map((t) => t.y)).size).toBeLessThanOrEqual(2);
+		expect(legend.at(-1)?.text).toMatch(/^and \d+ more$/u);
+		expect(scene.plot.height).toBeGreaterThan(40);
+		expect(of(scene, "tick", "text").every((t) => t.y + t.size <= 200)).toBe(true);
+	});
+
 	it("caps sizes at the 95th percentile, so one huge value shrinks no other dot", () => {
 		const options = { x: seats, y: revenue, size: tickets };
 		const some = radii(scatterChart(withOutlier(60), options, env));
@@ -143,6 +158,9 @@ const dumbbell = (better?: "up" | "down") =>
 		{ measure: retention(better), fromLabel: "Last year", toLabel: "This year", sort: "given" },
 		env,
 	);
+/** A change in a share, in points. */
+const pts = (change: number) =>
+	`${change > 0 ? "+" : "−"}${String(Math.round(Math.abs(change) * 100))} pts`;
 /** Each bar's colour by its row. */
 const barPaints = (scene: Scene) =>
 	Object.fromEntries(of(scene, "bar", "rect").map((b) => [b.key ?? "", b.fill]));
@@ -170,13 +188,58 @@ describe("a dumbbell", () => {
 		expect(scene.summary).toContain("Moved most: Fell, from 90% to 60%");
 	});
 
-	it("tells a pointer the value now, with the value then and the change beside it", () => {
+	it("tells a pointer the value now, and the change as its two values, never a share", () => {
 		const stop = dumbbell("up").hover?.stops[0];
 		expect(stop?.band).toBeDefined();
 		expect(stop?.items[0]).toMatchObject({
 			label: "This year",
 			value: "80%",
-			aside: "Last year 70%, +10%",
+			aside: "Last year 70% → 80%",
 		});
+		expect(dumbbell("up").summary).not.toMatch(/[+−]\d+%/u);
+	});
+
+	it("writes a change in points when told how", () => {
+		const scene = dumbbellChart(
+			ROWS,
+			{
+				measure: retention("up"),
+				fromLabel: "Last year",
+				toLabel: "This year",
+				sort: "given",
+				points: pts,
+			},
+			env,
+		);
+		expect(scene.hover?.stops[0]?.items[0]?.aside).toBe("Last year 70%, +10 pts");
+		expect(scene.summary).toContain("Moved most: Fell, from 90% to 60% (−30 pts).");
+	});
+
+	it("draws the rows that fit less one, and says how many more there are", () => {
+		const twenty = Array.from({ length: 20 }, (_v, i) => ({
+			label: `Plan ${String(i + 1)}`,
+			from: 0.5,
+			to: 0.5 + i / 100,
+		}));
+		const scene = dumbbellChart(
+			twenty,
+			{ measure: retention("up"), fromLabel: "Then", toLabel: "Now", sort: "given" },
+			{ ...env, width: 480, height: 300 },
+		);
+		const names = texts(scene, "name");
+		expect(names).toEqual(twenty.slice(0, names.length).map((r) => r.label));
+		expect(texts(scene, "more")).toEqual([`and ${String(20 - names.length)} more`]);
+		expect(scene.summary).toContain(`${String(names.length)} of 20 shown`);
+	});
+
+	it("keeps its plot in the picture with numbers near a billion in a small card", () => {
+		const big = [{ label: "Huge", from: 987_654_321, to: 999_999_999 }];
+		const scene = dumbbellChart(
+			big,
+			{ measure: revenue, fromLabel: "Then", toLabel: "Now" },
+			{ ...env, width: 120, height: 80 },
+		);
+		expect(scene.plot.width).toBeGreaterThanOrEqual(40);
+		expect(scene.plot.x + scene.plot.width).toBeLessThanOrEqual(120);
 	});
 });

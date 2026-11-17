@@ -49,6 +49,38 @@ const GAPPED = [
 	...SIGNUPS.slice(2),
 ];
 
+/** Twenty steps, each a little smaller than the one before. */
+const TWENTY = Array.from({ length: 20 }, (_v, i) => ({
+	label: `Step ${String(i + 1)}`,
+	value: 1000 - i * 40,
+}));
+
+/** A waterfall of twenty rows: an opening total, eighteen changes and a closing total. */
+const LONG = [
+	{ label: "Start", value: 1000, kind: "total" as const },
+	...Array.from({ length: 18 }, (_v, i) => ({ label: `Change ${String(i + 1)}`, value: 10 })),
+	{ label: "End", value: 1180, kind: "total" as const },
+];
+
+/** The y of every line of a part. */
+const lineYs = (scene: Scene, part: string) =>
+	parts(scene, part).flatMap((n) => (n.kind === "line" ? [n.y1, n.y2] : []));
+
+const small: Env = { ...env, width: 480, height: 300 };
+
+/** The gapped funnel with its gap written as a value that is not finite. */
+const BROKEN = [
+	...GAPPED.slice(0, 1),
+	{ label: "Started trial", value: Number.NaN },
+	...GAPPED.slice(2),
+];
+
+/** The ends of the hairlines that come within ten pixels of the line counting rows left out. */
+const joinsNearMore = (scene: Scene) => {
+	const more = parts(scene, "more").flatMap((n) => (n.kind === "text" ? [n.y] : []));
+	return lineYs(scene, "join").filter((j) => more.some((y) => Math.abs(j - y) < 10));
+};
+
 const MRR = [
 	{ label: "Start", value: 100_000, kind: "total" as const },
 	{ label: "New", value: 20_000 },
@@ -111,6 +143,21 @@ describe("a funnel", () => {
 		expect(open.summary).toContain("overall conversion is not known");
 	});
 
+	it("draws the steps that fit less one, and says how many more there are", () => {
+		const long = funnelChart(TWENTY, { measure: people }, small);
+		const names = texts(long, "name");
+		expect(names).toEqual(TWENTY.slice(0, names.length).map((s) => s.label));
+		expect(texts(long, "more")).toEqual([`and ${String(20 - names.length)} more`]);
+		expect(long.summary).toContain(`${String(names.length)} of 20 shown`);
+	});
+
+	it("reads a value that is not finite as a missing one", () => {
+		const broken = funnelChart(BROKEN, { measure: people }, env);
+		expect(JSON.stringify(broken)).toBe(
+			JSON.stringify(funnelChart(GAPPED, { measure: people }, env)),
+		);
+	});
+
 	it("leaves the share out when it does not fit, and keeps the value", () => {
 		const narrow = funnelChart(
 			[
@@ -160,6 +207,30 @@ describe("a waterfall", () => {
 		expect(scene.summary).toBe(
 			"Waterfall of MRR, 4 steps. From Start $100,000 to End $115,000, a net change of +$15,000. Largest rise: New, +$20,000. Largest fall: Churned, −$5,000.",
 		);
+	});
+
+	it("keeps the closing total when rows are left out, with no hairline across the gap", () => {
+		const long = waterfallChart(LONG, { measure: usd }, small);
+		const names = texts(long, "name");
+		expect(names.at(-1)).toBe("End");
+		expect(names.slice(0, -1)).toEqual(LONG.slice(0, names.length - 1).map((s) => s.label));
+		const [more] = parts(long, "more");
+		expect(more).toMatchObject({ text: `and ${String(20 - names.length)} more` });
+		expect(joinsNearMore(long)).toEqual([]);
+		expect(long.summary).toContain(`${String(names.length)} of 20 shown`);
+		expect(long.summary).toContain("to End $1,180");
+	});
+
+	it("shows a change that is not finite by its name alone, and it changes nothing", () => {
+		const broken = waterfallChart(
+			[...MRR.slice(0, 2), { label: "Churned", value: Number.NaN }, ...MRR.slice(3)],
+			{ measure: usd },
+			env,
+		);
+		expect(texts(broken, "name")).toHaveLength(4);
+		expect(rects(broken, "change")).toHaveLength(1);
+		expect(broken.hover?.stops[2]?.items).toEqual([]);
+		expect(ends(broken, 100_000)[1]).toEqual([100_000, 120_000]);
 	});
 
 	it("draws a total that disagrees with the changes as given, and says what the changes add up to", () => {

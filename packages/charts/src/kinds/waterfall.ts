@@ -1,15 +1,26 @@
-import type { Env, Header, Measure } from "../data/types";
+import { max } from "d3-array";
+import { ENGLISH, type Env, type Header, type Measure } from "../data/types";
 import { headerHeight, headerNodes } from "../layout/frame";
-import { type Place, placeOn, valueAxis } from "../scale/value";
-import type { HoverStop, Paint, Scene, SceneNode } from "../scene/types";
+import { placeOn, valueAxis } from "../scale/value";
+import type { Scene, SceneNode } from "../scene/types";
 import { fitText } from "../text/measure";
-import { BAD, GOOD, INK, MUTED, TYPE } from "../theme";
-import { type Span, signedOf, spansOf, summaryOf, type WaterfallStep } from "./waterfall-walk";
+import { INK, MUTED, TYPE } from "../theme";
+import { type RowPlace, rowNodes, stopOf, type WaterfallLayout } from "./waterfall-rows";
+import {
+	cleanSteps,
+	type Span,
+	signedOf,
+	spansOf,
+	summaryOf,
+	type WaterfallStep,
+} from "./waterfall-walk";
 
 // A waterfall: how a total became another, one row per step, lying down so every name reads. A
 // total is a quiet bar from zero; a change floats from the running total before it to the one
 // after it, green when it moves the measure the good way and red the other. A hairline joins
 // each bar's end to the next bar's start, so the eye can follow the running total down the rows.
+// When the rows do not all fit, the changes just before a closing total are left out, a line
+// says how many, and the closing total is kept under it, with no hairline across the gap.
 
 export type { WaterfallStep } from "./waterfall-walk";
 
@@ -17,36 +28,33 @@ export type WaterfallOptions = Header & { measure: Measure };
 
 const NAME = { size: TYPE.label };
 const VALUE = { size: TYPE.value, weight: 500 };
+const MORE = { size: TYPE.tick };
 /** A row is this tall at most and at least; a bar this thick at most. */
 const ROW = { most: 36, least: 20 };
 const THICK = 20;
 const SOURCE_ROOM = 22;
-/** How strong a total's quiet bar is. */
-const QUIET = 0.85;
+/** The bars keep at least this much width, whatever room the numbers ask for. */
+const PLOT = 40;
 
-type Layout = {
-	names: number;
-	from: number;
-	to: number;
-	x: Place;
-	rowHeight: number;
-	thick: number;
-	top: number;
-	fit: number;
-};
+type Context = { options: WaterfallOptions; env: Env; labels: readonly string[] };
 
-function layoutOf(texts: readonly string[], spans: readonly Span[], at: Context): Layout {
+/** The widest of some texts in a font; no spread, so any number of rows is safe. */
+const widest = (texts: readonly string[], font: { size: number; weight?: number }, env: Env) =>
+	max(texts, (t) => env.measure(t, font)) ?? 0;
+
+function layoutOf(texts: readonly string[], spans: readonly Span[], at: Context): WaterfallLayout {
 	const { env, options } = at;
-	const widest = (all: readonly string[], font: { size: number; weight?: number }) =>
-		Math.max(0, ...all.map((t) => env.measure(t, font)));
-	const names = Math.min(env.width * 0.34, Math.ceil(widest(at.labels, NAME)));
-	const room = Math.ceil(widest(texts, VALUE));
+	const names = Math.min(env.width * 0.34, Math.ceil(widest(at.labels, NAME, env)));
 	// No ticks are drawn, so the axis is asked for fine steps: its round ends waste little room.
 	const axis = valueAxis(
-		spans.flatMap((s) => [s.from, s.to]),
+		spans.flatMap((s) => (s.known ? [s.from, s.to] : [])),
 		{ zero: "always", count: 12 },
 	);
-	// Bars that reach left of zero keep room for a number on their left, as on the right.
+	// Bars that reach left of zero keep room for a number on their left, as on the right. The
+	// numbers never squeeze the bars under `PLOT`: a number with no room is left out instead.
+	const sides = axis.min < 0 ? 2 : 1;
+	const most = (env.width - names - 12 - 8 * sides - PLOT) / sides;
+	const room = Math.max(0, Math.min(Math.ceil(widest(texts, VALUE, env)), most));
 	const from = names + 12 + (axis.min < 0 ? room + 8 : 0);
 	const to = Math.max(from + 1, env.width - room - 8);
 	const top = headerHeight(options);
@@ -59,161 +67,134 @@ function layoutOf(texts: readonly string[], spans: readonly Span[], at: Context)
 		top,
 		rowHeight,
 		thick: Math.min(THICK, rowHeight - 8),
-		fit: Math.max(1, Math.floor(height / rowHeight)),
+		fit: Math.max(0, Math.floor(height / rowHeight)),
 		x: placeOn(axis, from, to),
 	};
 }
 
-type Context = { options: WaterfallOptions; env: Env; labels: readonly string[] };
-type RowPlace = Context & { layout: Layout; mid: number; text: string };
+/** A row drawn: its place in the data and the slot it is drawn in, top to bottom. */
+type Slot = { index: number; slot: number };
 
-/** Which way a bar runs from its start to its data end: 1 to the right, -1 to the left, 0 not at all. */
-const wayOf = (span: Span) => Math.sign(span.to - span.from);
-
-/** A bar's colour: quiet for a total, good or bad for a change by the measure's `better`. */
-function paintOf(span: Span, measure: Measure): Paint {
-	if (span.total) return MUTED;
-	const way = wayOf(span);
-	if (way === 0) return MUTED;
-	return way > 0 === (measure.better !== "down") ? GOOD : BAD;
+/**
+ * The rows drawn and the slot of the line that counts the rest: every row when all fit, else
+ * the first that fit less one, and a closing total kept under the line in place of a change.
+ */
+function slotsOf(spans: readonly Span[], fit: number): { rows: Slot[]; more: number } {
+	const count = spans.length;
+	if (count <= fit) return { rows: spans.map((_s, i) => ({ index: i, slot: i })), more: -1 };
+	const drawn = Math.max(0, fit - 1);
+	const closes = drawn > 0 && spans.at(-1)?.total === true;
+	const head = closes ? drawn - 1 : drawn;
+	const rows = Array.from({ length: head }, (_v, i) => ({ index: i, slot: i }));
+	return { rows: closes ? [...rows, { index: count - 1, slot: head + 1 }] : rows, more: head };
 }
 
-/** One row: its name, its bar and its value. */
-function rowNodes(label: string, span: Span, at: RowPlace): SceneNode[] {
-	const { layout, mid } = at;
-	const ends = [layout.x(span.from), layout.x(span.to)];
-	const left = Math.min(...ends);
-	const right = Math.max(...ends);
-	const toRight = wayOf(span) >= 0;
-	return [
-		{
-			kind: "text",
-			part: "name",
-			x: 0,
-			y: mid,
-			text: fitText(label, layout.names, NAME, at.env.measure),
-			size: TYPE.label,
-			fill: INK,
-			baseline: "middle",
-		},
-		{
-			kind: "rect",
-			part: span.total ? "total" : "change",
-			key: label,
-			x: left,
-			y: mid - layout.thick / 2,
-			width: Math.max(1, right - left),
-			height: layout.thick,
-			fill: paintOf(span, at.options.measure),
-			radius: toRight ? [0, 3, 3, 0] : [3, 0, 0, 3],
-			...(span.total ? { opacity: QUIET } : {}),
-		},
-		...valueNodes({ left, right, toRight }, at),
-	];
-}
+/** The middle of a slot. */
+const middle = (layout: WaterfallLayout, slot: number) =>
+	layout.top + (slot + 0.5) * layout.rowHeight;
 
-/** The value past the bar's far end, or past its near end when the far side has no room. */
-function valueNodes(bar: { left: number; right: number; toRight: boolean }, at: RowPlace) {
-	const wide = at.env.measure(at.text, VALUE);
-	const right = { x: bar.right + 6, anchor: "start" as const };
-	const left = { x: bar.left - 6, anchor: "end" as const };
-	const fits = (side: typeof right | typeof left) =>
-		side.anchor === "start" ? side.x + wide <= at.env.width : side.x - wide >= at.layout.names + 8;
-	const side = (bar.toRight ? [right, left] : [left, right]).find((s) => fits(s));
-	if (side === undefined) return [];
-	const node: SceneNode = {
-		kind: "text",
-		part: "value",
-		...side,
-		y: at.mid,
-		text: at.text,
-		size: TYPE.value,
-		weight: 500,
-		fill: INK,
-		baseline: "middle",
-	};
-	return [node];
-}
-
-/** The hairline from a bar's end down to the next bar, at the running total between them. */
-function joinNodes(spans: readonly Span[], layout: Layout): SceneNode[] {
-	return spans.slice(0, -1).map((span, i) => {
+/** The hairline from a bar's end down to the next row, at the running total between them. */
+function joinNodes(
+	rows: readonly Slot[],
+	spans: readonly Span[],
+	layout: WaterfallLayout,
+): SceneNode[] {
+	return rows.flatMap((row, i): SceneNode[] => {
+		const next = rows[i + 1];
+		const span = spans[row.index];
+		// No hairline across the line that counts the rows left out.
+		if (next === undefined || span === undefined || next.slot !== row.slot + 1) return [];
 		const x = layout.x(span.to);
-		const mid = layout.top + (i + 0.5) * layout.rowHeight;
-		return {
-			kind: "line",
-			part: "join",
-			x1: x,
-			x2: x,
-			y1: mid + layout.thick / 2,
-			y2: mid + layout.rowHeight - layout.thick / 2,
-			stroke: MUTED,
-			strokeWidth: 1,
-		};
+		const mid = middle(layout, row.slot);
+		return [
+			{
+				kind: "line",
+				part: "join",
+				x1: x,
+				x2: x,
+				y1: mid + layout.thick / 2,
+				y2: mid + layout.rowHeight - layout.thick / 2,
+				stroke: MUTED,
+				strokeWidth: 1,
+			},
+		];
 	});
 }
 
-/** The zero line, the one heavier line, across every row. */
-function zeroNodes(rows: number, layout: Layout): SceneNode[] {
+/** The zero line, the one heavier line, down each run of rows drawn next to each other. */
+function zeroNodes(rows: readonly Slot[], layout: WaterfallLayout): SceneNode[] {
 	const x = layout.x(0);
-	return [
-		{
-			kind: "line",
-			part: "zero",
-			x1: x,
-			x2: x,
-			y1: layout.top,
-			y2: layout.top + rows * layout.rowHeight,
-			stroke: INK,
-			opacity: 0.4,
-		},
-	];
+	const runs: { from: number; to: number }[] = [];
+	for (const { slot } of rows) {
+		const last = runs.at(-1);
+		if (last?.to === slot) last.to = slot + 1;
+		else runs.push({ from: slot, to: slot + 1 });
+	}
+	return runs.map((run) => ({
+		kind: "line",
+		part: "zero",
+		x1: x,
+		x2: x,
+		y1: layout.top + run.from * layout.rowHeight,
+		y2: layout.top + run.to * layout.rowHeight,
+		stroke: INK,
+		opacity: 0.4,
+	}));
 }
 
-/** What a pointer finds on a row: the step's value, and the running total after it. */
-function stopOf(label: string, span: Span, at: RowPlace): HoverStop {
-	const { layout, mid, options } = at;
-	return {
-		x: layout.from,
-		y: mid,
-		title: label,
-		band: { x: 0, y: mid - layout.rowHeight / 2, width: at.env.width, height: layout.rowHeight },
-		items: [
-			{
-				key: label,
-				label: options.measure.label,
-				value: at.text,
-				color: paintOf(span, options.measure),
-				x: layout.x(span.to),
-				y: mid,
-				aside: `running total ${options.measure.text(span.to)}`,
-			},
-		],
-	};
+/** The line in its slot that says how many rows there was no room for. */
+function moreLine(
+	left: number,
+	at: { layout: WaterfallLayout; slot: number; env: Env },
+): SceneNode[] {
+	// With no room for a single row there is no room for the line either.
+	if (left <= 0 || at.layout.fit < 1) return [];
+	const words = at.env.words ?? ENGLISH;
+	return [
+		{
+			kind: "text",
+			part: "more",
+			x: 0,
+			y: middle(at.layout, at.slot),
+			text: fitText(words.more(left), at.env.width, MORE, at.env.measure),
+			size: TYPE.tick,
+			fill: MUTED,
+			baseline: "middle",
+		},
+	];
 }
 
 /** A waterfall of totals and the changes between them. */
 export function waterfallChart(
-	steps: readonly WaterfallStep[],
+	given: readonly WaterfallStep[],
 	options: WaterfallOptions,
 	env: Env,
 ): Scene {
+	const steps = cleanSteps(given);
 	const spans = spansOf(steps);
-	const texts = spans.map((s) =>
-		s.total ? options.measure.text(s.to) : signedOf(s.to - s.from, options.measure),
-	);
+	const texts = spans.map((s) => {
+		if (!s.known) return "";
+		return s.total ? options.measure.text(s.to) : signedOf(s.change, options.measure);
+	});
 	const context: Context = { options, env, labels: steps.map((s) => s.label) };
 	const layout = layoutOf(texts, spans, context);
-	const rows = spans.slice(0, layout.fit).map((span, i) => ({
-		span,
-		label: steps[i]?.label ?? "",
-		at: {
-			...context,
+	const { rows, more } = slotsOf(spans, layout.fit);
+	const words = env.words ?? ENGLISH;
+	const placed = rows.flatMap(({ index, slot }) => {
+		const span = spans[index];
+		if (span === undefined) return [];
+		const at: RowPlace = {
+			measure: options.measure,
+			env,
+			words,
 			layout,
-			mid: layout.top + (i + 0.5) * layout.rowHeight,
-			text: texts[i] ?? "",
-		},
-	}));
+			index,
+			mid: middle(layout, slot),
+			text: texts[index] ?? "",
+		};
+		return [{ span, label: steps[index]?.label ?? "", at }];
+	});
+	const slots = rows.length + (more >= 0 ? 1 : 0);
 	return {
 		width: env.width,
 		height: env.height,
@@ -221,15 +202,16 @@ export function waterfallChart(
 			x: layout.from,
 			y: layout.top,
 			width: layout.to - layout.from,
-			height: rows.length * layout.rowHeight,
+			height: Math.max(1, slots * layout.rowHeight),
 		},
-		summary: summaryOf(steps, spans, options.measure),
+		summary: summaryOf(steps, spans, { measure: options.measure, shown: rows.length }),
 		nodes: [
 			...headerNodes(env, options),
-			...joinNodes(spans.slice(0, rows.length), layout),
-			...rows.flatMap(({ label, span, at }) => rowNodes(label, span, at)),
-			...zeroNodes(rows.length, layout),
+			...joinNodes(rows, spans, layout),
+			...placed.flatMap(({ label, span, at }) => rowNodes(label, span, at)),
+			...zeroNodes(rows, layout),
+			...moreLine(spans.length - rows.length, { layout, slot: more, env }),
 		],
-		hover: { snap: "y", stops: rows.map(({ label, span, at }) => stopOf(label, span, at)) },
+		hover: { snap: "y", stops: placed.map(({ label, span, at }) => stopOf(label, span, at)) },
 	};
 }

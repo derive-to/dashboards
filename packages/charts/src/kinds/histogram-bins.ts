@@ -1,4 +1,4 @@
-import { bin, thresholdFreedmanDiaconis, thresholdSturges } from "d3-array";
+import { bin, extent, thresholdFreedmanDiaconis, thresholdSturges } from "d3-array";
 import { scaleLinear } from "d3-scale";
 import type { SceneNode } from "../scene/types";
 import type { TextMeasurer } from "../text/measure";
@@ -23,8 +23,8 @@ function wanted(values: readonly number[], low: number, high: number): number {
 
 /** The values' ends, opened around a single value (or values all but equal) so it has a bin of its own. */
 function endsOf(values: readonly number[]): [number, number] {
-	const low = Math.min(...values);
-	const high = Math.max(...values);
+	// Not `Math.min(...values)`: a long list would not fit on the stack.
+	const [low = 0, high = 0] = extent(values);
 	// A spread too fine for a scale to divide (a few units in the last place) reads as one value.
 	const finest = Math.max(1e-300, Number.EPSILON * 1e3 * Math.max(Math.abs(low), Math.abs(high)));
 	if (high - low > finest) return [low, high];

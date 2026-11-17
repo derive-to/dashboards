@@ -1,5 +1,7 @@
 import { drawable } from "../data/clean";
-import type { Measure } from "../data/types";
+import { ENGLISH, type Env, type Measure } from "../data/types";
+import type { SceneNode } from "../scene/types";
+import { MUTED, TYPE } from "../theme";
 import type { BarRow } from "./bars";
 
 // The rows of a ranked bar chart before any is drawn: cleaned, put in order, and the one the
@@ -32,4 +34,22 @@ export function highestOf(rows: readonly BarRow[], measure: Measure): string {
 	const valued = rows.flatMap((row) => (row.value === null ? [] : [{ row, value: row.value }]));
 	const [first] = valued.toSorted((a, b) => b.value - a.value);
 	return first === undefined ? "" : ` Highest: ${first.row.label}, ${measure.text(first.value)}.`;
+}
+
+/** The line under the last row that says how many rows there was no room for, its middle at `y`. */
+export function moreLine(left: number, at: { y: number; env: Env }): SceneNode[] {
+	if (left <= 0) return [];
+	const words = at.env.words ?? ENGLISH;
+	return [
+		{
+			kind: "text",
+			part: "more",
+			x: 0,
+			y: at.y,
+			text: words.more(left),
+			size: TYPE.tick,
+			fill: MUTED,
+			baseline: "middle",
+		},
+	];
 }

@@ -1,4 +1,4 @@
-import type { Env, Header } from "../data/types";
+import { ENGLISH, type Env, type Header } from "../data/types";
 import { headerHeight } from "../layout/frame";
 import { placeLabels } from "../layout/place-labels";
 import { type Legend, legend } from "../marks/legend";
@@ -8,7 +8,9 @@ import { INK, SURFACE, TYPE } from "../theme";
 import type { Group, ScatterPoint } from "./scatter-dots";
 
 // A scatter's own marks: its dots, the names beside the dots chosen to be named, and the legend
-// that names the groups when there is more than one.
+// that names the groups when there is more than one. The legend takes two rows at most, so many
+// groups never squeeze the plot: names are cut short, and the groups that still do not fit are
+// counted in a last entry, "and 4 more", with no swatch.
 
 /** A dot ready to draw: its point and place in the data, where it sits, its radius and colour. */
 export type Dot = {
@@ -24,25 +26,52 @@ const LABEL_FONT = { size: TYPE.tick };
 const OPACITY = 0.85;
 /** A name is never wider than this share of the plot. */
 const WIDEST = 0.4;
+/** A group's name in the legend is never wider than this. */
+const GROUP_NAME = 140;
+/** The legend's rows at most, and the height one row takes. */
+const ROWS = 2;
+const LEGEND_LINE = 18;
 
-/** The legend over the plot, only when the dots fall into more than one group. */
-export function groupLegend(
+/** The legend of the first `count` groups, and a last entry counting the rest when there are any. */
+function legendOf(
 	groups: readonly Group[],
+	count: number,
 	at: { header: Header; env: Env },
-): Legend | undefined {
+): Legend {
 	const { env } = at;
-	if (groups.length < 2) return undefined;
-	const items = groups.map((g) => ({
+	const items = groups.slice(0, count).map((g) => ({
 		key: g.name,
-		label: fitText(g.name, env.width - 14, { size: TYPE.label }, env.measure),
+		label: fitText(g.name, Math.min(GROUP_NAME, env.width - 14), { size: TYPE.label }, env.measure),
 		color: g.color,
 	}));
-	return legend(items, {
+	const left = groups.length - count;
+	const more = { key: "", label: (env.words ?? ENGLISH).more(left), color: SURFACE };
+	const made = legend(left > 0 ? [...items, more] : items, {
 		x: 0,
 		y: headerHeight(at.header),
 		width: env.width,
 		measure: env.measure,
 	});
+	if (left === 0) return made;
+	// The count has no swatch: its words move to where the swatch would be.
+	const nodes = made.nodes.slice(0, -2);
+	const words = made.nodes.at(-1);
+	const moved = words?.kind === "text" ? [{ ...words, x: words.x - 14 }] : [];
+	return { nodes: [...nodes, ...moved], height: made.height };
+}
+
+/** The legend over the plot, only when the dots fall into more than one group; two rows at most. */
+export function groupLegend(
+	groups: readonly Group[],
+	at: { header: Header; env: Env },
+): Legend | undefined {
+	if (groups.length < 2) return undefined;
+	const most = ROWS * LEGEND_LINE;
+	for (let count = groups.length; count > 0; count--) {
+		const made = legendOf(groups, count, at);
+		if (made.height <= most + LEGEND_LINE / 2) return made;
+	}
+	return legendOf(groups, 0, at);
 }
 
 /** Dots, largest drawn first so the small ones stay on top and can be reached. */

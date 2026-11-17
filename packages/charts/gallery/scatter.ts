@@ -67,6 +67,13 @@ const RESPONSE: readonly DumbbellRow[] = [
 	{ label: "Middle East", from: null, to: 8.1 },
 ];
 
+/** A change in a share, in percentage points: "+5 pts", "−9 pts". */
+const inPoints = (change: number) => {
+	const size = Math.round(Math.abs(change) * 100);
+	const sign = size === 0 ? "" : change > 0 ? "+" : "−";
+	return `${sign}${String(size)} pts`;
+};
+
 const hours: Measure = {
 	label: "First response time",
 	tick: (v) => `${String(Math.round(v))}h`,
@@ -127,7 +134,7 @@ const CARDS: readonly ((card: Make) => Card)[] = [
 	onboardingCard,
 	(card) => ({
 		title: "Then and now, good or bad",
-		note: "The hollow dot is last year, the filled dot this year. Green where retention rose, red where it fell, and the arrow says the same without colour.",
+		note: "The hollow dot is last year, the filled dot this year. Green where retention rose, red where it fell, and the arrow says the same without colour. A pointer reads the change in points, not as a share.",
 		span: 6,
 		scene: dumbbellChart(
 			RETENTION,
@@ -138,6 +145,7 @@ const CARDS: readonly ((card: Make) => Card)[] = [
 				fromLabel: "Last year",
 				toLabel: "This year",
 				sort: "change",
+				points: inPoints,
 			},
 			card(6, 300),
 		),

@@ -79,6 +79,20 @@ export type Words = {
 	partial: string;
 	/** Says how many rows or series there was no room to draw. */
 	more: (count: number) => string;
+	/** Between two funnel steps: the share of the step above that went on, written as a percent. */
+	continues: (percent: string) => string;
+	/** Beside the funnel step that loses the most. */
+	largestDrop: string;
+	/** Beside a funnel step's value: its share of the first step, written as a percent. */
+	ofAll: (percent: string) => string;
+	/** In a funnel step's tooltip: its share of the first step. */
+	ofFirstStep: (percent: string) => string;
+	/** In a funnel step's tooltip: its share of the step before. */
+	ofStepBefore: (percent: string) => string;
+	/** In a waterfall row's tooltip: the running total after it, written as a value. */
+	runningTotal: (value: string) => string;
+	/** Names how many values a histogram's bin holds. */
+	count: string;
 };
 
 export const ENGLISH: Words = {
@@ -87,6 +101,13 @@ export const ENGLISH: Words = {
 	total: "Total",
 	partial: "part of the period",
 	more: (count) => `and ${String(count)} more`,
+	continues: (percent) => `↓ ${percent} continue`,
+	largestDrop: "largest drop",
+	ofAll: (percent) => `${percent} of all`,
+	ofFirstStep: (percent) => `${percent} of the first step`,
+	ofStepBefore: (percent) => `${percent} of the step before`,
+	runningTotal: (value) => `running total ${value}`,
+	count: "Count",
 };
 
 /** Where a chart is drawn: its size, how wide a text is, the reader's locale and words. */

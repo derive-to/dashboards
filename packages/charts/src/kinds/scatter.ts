@@ -4,8 +4,16 @@ import { scatterReferences } from "../marks/scatter-references";
 import { xZeroLine } from "../marks/x-axis";
 import type { HoverStop, Scene } from "../scene/types";
 import { seriesPaint } from "../theme";
-import { colorOf, groupsOf, namedOf, PLAIN, radiiOf, type ScatterPoint } from "./scatter-dots";
-import { type ScatterFrame, scatterFrame } from "./scatter-frame";
+import {
+	cleaned,
+	colorOf,
+	groupsOf,
+	namedOf,
+	PLAIN,
+	radiiOf,
+	type ScatterPoint,
+} from "./scatter-dots";
+import { headerOnly, LOWEST, plotRoom, type ScatterFrame, scatterFrame } from "./scatter-frame";
 import { type Dot, dotNodes, groupLegend, nameNodes } from "./scatter-marks";
 import { describeScatter } from "./scatter-words";
 
@@ -112,8 +120,15 @@ export function scatterChart(
 	options: ScatterOptions,
 	env: Env,
 ): Scene {
-	const kept = points.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y));
-	const key = groupLegend(groupsOf(kept, options.y), { header: options, env });
+	const kept = cleaned(points);
+	if (plotRoom(env, { header: options, top: 0 }).height < LOWEST)
+		return headerOnly({ header: options, summary: describeScatter(kept, options) }, env);
+	const legend = groupLegend(groupsOf(kept, options.y), { header: options, env });
+	// A legend that would leave the plot no room is left out: the dots still wear their colours.
+	const key =
+		legend === undefined || plotRoom(env, { header: options, top: legend.height }).height < LOWEST
+			? undefined
+			: legend;
 	const refs = options.references ?? {};
 	const frame = frameOf(kept, { options, env, top: key === undefined ? 0 : key.height });
 	const { plot } = frame;
@@ -125,6 +140,7 @@ export function scatterChart(
 		xText: options.x.text,
 		yText: options.y.text,
 		measure: env.measure,
+		dots: dots.map((dot) => ({ x: dot.x, y: dot.y, r: dot.r + 1 })),
 	});
 	const chosen = namedOf(kept, options.label ?? "notable");
 	return {

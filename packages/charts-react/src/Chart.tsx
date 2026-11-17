@@ -9,7 +9,8 @@ import {
 } from "@derive-to/dashboards-charts";
 import { useId, useMemo, useRef } from "react";
 import { useChartEvents } from "./events";
-import { stopText } from "./hover";
+import { type Ink, stopText } from "./hover";
+import { inkOf } from "./ink";
 import { HoverMarks, Tip } from "./Overlay";
 import { HIDDEN, SceneTable } from "./SceneTable";
 import { type Size, useSize } from "./size";
@@ -17,6 +18,8 @@ import { type Size, useSize } from "./size";
 // A chart in React: it measures its box, asks `draw` for a scene of that size, and writes the
 // scene as one SVG string, the same markup a server renders. Over it, React draws only what
 // moves: the lit stop's marks and its tooltip. The keyboard reaches every stop the pointer does.
+// The picture and that layer share one box, the stage, which a pointer is read against: the
+// chart's own box may have padding or a border, which are not the scene's.
 
 export type ChartProps = {
 	/**
@@ -59,8 +62,11 @@ function useScene(props: ChartProps, size: Size | undefined) {
 	);
 }
 
-/** No line box under the picture: an inline SVG would sit on a text baseline, a few pixels up. */
-const PICTURE = { lineHeight: 0 } as const;
+/**
+ * The stage holds the picture and the layer over it. No line box under the picture: an inline
+ * SVG would sit on a text baseline, a few pixels up.
+ */
+const STAGE = { position: "relative", lineHeight: 0 } as const;
 
 /** The picture as SVG text, its ids named under this chart's own, so two never share one. */
 function usePicture(scene: Scene | undefined): string {
@@ -69,14 +75,20 @@ function usePicture(scene: Scene | undefined): string {
 }
 
 /** The lit stop's marks and tooltip, over the picture. */
-function Lit({ scene, stop }: { scene: Scene; stop: HoverStop | undefined }) {
+function Lit(at: {
+	scene: Scene;
+	stop: HoverStop | undefined;
+	pointer: { x: number } | undefined;
+	ink: readonly Ink[] | undefined;
+}) {
+	const { scene, stop } = at;
 	const { hover } = scene;
 	if (hover === undefined || stop === undefined) return null;
 	const size = { width: scene.width, height: scene.height };
 	return (
 		<>
 			<HoverMarks hover={hover} stop={stop} plot={scene.plot} {...size} />
-			<Tip hover={hover} stop={stop} {...size} />
+			<Tip hover={hover} stop={stop} pointer={at.pointer} ink={at.ink} {...size} />
 		</>
 	);
 }
@@ -104,23 +116,30 @@ function boxOf(props: ChartProps, scene: Scene | undefined) {
  */
 export function Chart(props: ChartProps) {
 	const ref = useRef<HTMLDivElement>(null);
+	const stage = useRef<HTMLDivElement>(null);
 	const scene = useScene(props, useSize(ref, { width: props.width, height: props.height }));
 	const svg = usePicture(scene);
-	const { lit, stop, handlers } = useChartEvents(scene, props);
+	const { measure = tableMeasure } = props;
+	const ink = useMemo(
+		() => (scene === undefined ? undefined : inkOf(scene, measure)),
+		[scene, measure],
+	);
+	const { lit, stop, handlers } = useChartEvents(scene, props, stage);
 	return (
 		// A group, not an image: an image's children are presentational, which would hide the data
 		// table inside it, and a focusable image reads oddly. A group named by the summary and
 		// called a chart is announced as "<summary>, chart" on focus, and its table stays readable.
 		// biome-ignore lint/a11y/useSemanticElements: a fieldset is for form controls, and a chart holds none
 		<div ref={ref} role="group" aria-roledescription="chart" {...boxOf(props, scene)} {...handlers}>
-			<div
-				className="dd-c-picture"
-				aria-hidden="true"
-				style={PICTURE}
-				// biome-ignore lint/security/noDangerouslySetInnerHtml: renderSvg escapes every text and attribute it writes
-				dangerouslySetInnerHTML={{ __html: svg }}
-			/>
-			{scene === undefined ? null : <Lit scene={scene} stop={stop} />}
+			<div ref={stage} className="dd-c-stage" style={STAGE}>
+				<div
+					className="dd-c-picture"
+					aria-hidden="true"
+					// biome-ignore lint/security/noDangerouslySetInnerHtml: renderSvg escapes every text and attribute it writes
+					dangerouslySetInnerHTML={{ __html: svg }}
+				/>
+				{scene === undefined ? null : <Lit scene={scene} stop={stop} pointer={lit?.at} ink={ink} />}
+			</div>
 			{scene === undefined ? null : <SceneTable scene={scene} />}
 			<div className="dd-c-live" aria-live="polite" style={HIDDEN}>
 				{lit?.via === "key" && stop !== undefined ? stopText(stop) : ""}

@@ -21,8 +21,13 @@ export type RowAt = {
 	measure: Measure;
 	/** The colour of a change with no better way, or of a dot with nothing to compare. */
 	neutral: Paint;
+	/** Which numbers are written: both, the value now only, or none when the room is short. */
+	numbers: Numbers;
 	env: Env;
 };
+
+/** Which numbers a row writes beside its dots. */
+export type Numbers = "both" | "to" | "none";
 
 const NAME = { size: TYPE.label };
 export const VALUE = { size: TYPE.value, weight: 500 };
@@ -108,15 +113,42 @@ function bar(row: DumbbellRow, at: { y: number; color: Paint; row: RowAt }): Sce
 	];
 }
 
+/**
+ * The numbers beside a row's dots, as many as the room lets it write. The number at `to` is
+ * written past it, on the side away from `from`; `from`'s on its far side.
+ */
+function numbers(row: DumbbellRow, at: RowAt, y: number): SceneNode[] {
+	const text = at.measure.text;
+	const rises = row.from === null || row.to === null || row.to >= row.from;
+	const now =
+		row.to === null || at.numbers === "none"
+			? []
+			: number(`${text(row.to)}${arrowOf(row)}`, {
+					x: at.x(row.to),
+					y,
+					right: rises,
+					font: VALUE,
+					fill: INK,
+					row: at,
+				});
+	const then =
+		row.from === null || at.numbers !== "both"
+			? []
+			: number(text(row.from), {
+					x: at.x(row.from),
+					y,
+					right: !rises || row.to === null,
+					font: FROM,
+					fill: MUTED,
+					row: at,
+				});
+	return [...now, ...then];
+}
+
 /** A row: its name, the bar, both dots and their numbers on their outer sides. */
 export function rowNodes(row: DumbbellRow, at: RowAt): SceneNode[] {
 	const y = at.box.y + at.box.height / 2;
 	const color = changePaint(row, at);
-	const text = at.measure.text;
-	// The number at `to` is written past it, on the side away from `from`; `from`'s on its far side.
-	const rises = row.from === null || row.to === null || row.to >= row.from;
-	const fromX = row.from === null ? 0 : at.x(row.from);
-	const toX = row.to === null ? 0 : at.x(row.to);
 	return [
 		{
 			kind: "text",
@@ -129,27 +161,8 @@ export function rowNodes(row: DumbbellRow, at: RowAt): SceneNode[] {
 			baseline: "middle",
 		},
 		...bar(row, { y, color, row: at }),
-		...(row.from === null ? [] : [dot(fromX, y, { hollow: true, color })]),
-		...(row.to === null ? [] : [dot(toX, y, { hollow: false, color })]),
-		...(row.to === null
-			? []
-			: number(`${text(row.to)}${arrowOf(row)}`, {
-					x: toX,
-					y,
-					right: rises,
-					font: VALUE,
-					fill: INK,
-					row: at,
-				})),
-		...(row.from === null
-			? []
-			: number(text(row.from), {
-					x: fromX,
-					y,
-					right: !rises || row.to === null,
-					font: FROM,
-					fill: MUTED,
-					row: at,
-				})),
+		...(row.from === null ? [] : [dot(at.x(row.from), y, { hollow: true, color })]),
+		...(row.to === null ? [] : [dot(at.x(row.to), y, { hollow: false, color })]),
+		...numbers(row, at, y),
 	];
 }

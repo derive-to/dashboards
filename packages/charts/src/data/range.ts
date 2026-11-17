@@ -1,0 +1,10 @@
+// The smallest and largest of a list, however long. Not `Math.min(...list)`: the arguments of
+// a call are put on the stack, and a list of a few hundred thousand values does not fit there.
+
+/** The largest of some numbers, or `floor` when there are none or all are below it. */
+export const most = (values: readonly number[], floor = Number.NEGATIVE_INFINITY) =>
+	values.reduce((found, value) => Math.max(found, value), floor);
+
+/** The smallest of some numbers, or `ceiling` when there are none or all are above it. */
+export const least = (values: readonly number[], ceiling = Number.POSITIVE_INFINITY) =>
+	values.reduce((found, value) => Math.min(found, value), ceiling);

@@ -9,8 +9,8 @@ import {
 	tableMeasure,
 } from "../src/index";
 import { type FunnelStep, funnelChart } from "../src/kinds/funnel";
-import { flowOf } from "../src/kinds/funnel-flow";
-import { allBounds, numbersIn } from "./scene";
+import { clean, leakIsLowest, ratesAcrossGaps, ratesAgree } from "./funnel-flow";
+import { allBounds, numbersIn, sizes } from "./scene";
 import { overlappingTexts } from "./text-boxes";
 
 /**
@@ -18,7 +18,8 @@ import { overlappingTexts } from "./text-boxes";
  * mark inside it, every number a number, the same steps always the same picture. Its bars all
  * start at one edge with lengths in proportion to their values, no two texts overlap, the step
  * marked as the leak is the one that keeps the smallest share, and a step with no value breaks
- * the chain: no rate is worked out across it.
+ * the chain: no rate is worked out across it. A value that is not finite is a missing value,
+ * and the steps that do not fit are the last ones, counted in words under the ones drawn.
  */
 
 /** A step's name: any text but the words the SVG law looks for. */
@@ -29,16 +30,24 @@ const names = fc
 const values = fc.oneof(
 	{ weight: 5, arbitrary: fc.integer({ min: 0, max: 90_000 }) },
 	{ weight: 1, arbitrary: fc.constant(null) },
+	{ weight: 1, arbitrary: fc.double({ min: 1e-6, max: 1e12, noNaN: true }) },
+	{
+		weight: 1,
+		arbitrary: fc.constantFrom(Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY),
+	},
 );
 
-const stepsOf: fc.Arbitrary<FunnelStep[]> = fc.array(fc.record({ label: names, value: values }), {
-	maxLength: 10,
-});
+const step = fc.record({ label: names, value: values });
+const stepsOf: fc.Arbitrary<FunnelStep[]> = fc.oneof(
+	{ weight: 4, arbitrary: fc.array(step, { maxLength: 10 }) },
+	{ weight: 1, arbitrary: fc.array(step, { maxLength: 200 }) },
+);
 
+/** Any size, from a thumbnail to a wall. */
 const envs: fc.Arbitrary<Env> = fc
 	.record({
-		width: fc.integer({ min: 240, max: 1000 }),
-		height: fc.integer({ min: 160, max: 520 }),
+		width: fc.integer({ min: 120, max: 1600 }),
+		height: fc.integer({ min: 80, max: 900 }),
 	})
 	.map((size) => ({ ...size, measure: tableMeasure, locale: "en-US" }));
 
@@ -53,14 +62,22 @@ const chart = (steps: readonly FunnelStep[], env: Env, header: number): Scene =>
 
 const headers = fc.integer({ min: 0, max: 2 });
 
+/** The steps with every value that is not finite written as a missing one. */
+const missing = (steps: readonly FunnelStep[]) =>
+	steps.map((s) => ({ label: s.label, value: clean(s.value) }));
+
 /** The rects of a part, in drawing order. */
 const rects = (nodes: readonly SceneNode[], part: string) =>
 	nodes.flatMap((n) => (n.kind === "rect" && n.part === part ? [n] : []));
 
+/** The texts of a part, in drawing order. */
+const texts = (scene: Scene, part: string) =>
+	scene.nodes.flatMap((n) => (n.kind === "text" && n.part === part ? [n] : []));
+
 /** Pixels per unit of each bar long enough not to be held at its least width. */
 const scales = (scene: Scene, steps: readonly FunnelStep[]) =>
 	rects(scene.nodes, "bar").flatMap((bar) => {
-		const value = steps[Number(bar.key)]?.value ?? 0;
+		const value = clean(steps[Number(bar.key)]?.value ?? null) ?? 0;
 		return bar.width > 1.5 && value > 0 ? [bar.width / value] : [];
 	});
 
@@ -70,31 +87,43 @@ const spread = (scene: Scene, steps: readonly FunnelStep[]) => {
 	return per.map((scale) => Math.abs(scale - (per[0] ?? scale)) / scale);
 };
 
-/** Whether the step marked as the leak keeps no larger a share than any other step. */
-const leakIsLowest = (list: readonly (number | null)[]) => {
-	const flow = flowOf(list);
-	const known = flow.rate.filter((r): r is number => r !== null);
-	if (flow.leak === null) return known.length < 2;
-	const marked = flow.rate[flow.leak] ?? Number.POSITIVE_INFINITY;
-	return known.length >= 2 && known.every((r) => marked <= r);
-};
+/**
+ * Whether the steps drawn are the first ones and the rest are counted under them: the line that
+ * counts them says how many and sits under the last row, and the summary says how many are shown.
+ */
+function countsTheRest(scene: Scene, steps: readonly FunnelStep[]): boolean {
+	const titles = (scene.hover?.stops ?? []).map((s) => s.title);
+	const first = titles.every((t, i) => t === steps[i]?.label);
+	const hidden = steps.length - titles.length;
+	if (hidden === 0) return first && texts(scene, "more").length === 0;
+	const shown = `${String(titles.length)} of ${String(steps.length)} shown`;
+	return first && scene.summary.includes(shown) && lineCounts(scene, hidden);
+}
 
-/** The rates on either side of every step with no value. */
-const ratesAcrossGaps = (list: readonly (number | null)[]) => {
-	const rate = flowOf(list).rate;
-	return list.flatMap((v, i) => (v === null ? [rate[i] ?? null, rate[i + 1] ?? null] : []));
-};
+/**
+ * Whether one line under every row drawn says how many are left out. A picture with no room for
+ * a row has none for the line either; the summary still counts them.
+ */
+function lineCounts(scene: Scene, hidden: number): boolean {
+	const more = texts(scene, "more");
+	const rows = texts(scene, "name");
+	if (rows.length === 0 && more.length === 0) return true;
+	const under = rows.every((n) => n.y < (more[0]?.y ?? 0));
+	return under && more.length === 1 && more[0]?.text === `and ${String(hidden)} more`;
+}
 
 describe("a funnel", () => {
-	it("draws every mark inside the picture", () => {
+	it("draws every mark inside the picture, none of negative size", () => {
 		fc.assert(
 			fc.property(stepsOf, envs, headers, (steps, env, header) => {
-				for (const box of allBounds(chart(steps, env, header), env.measure)) {
+				const scene = chart(steps, env, header);
+				for (const box of allBounds(scene, env.measure)) {
 					expect(box.left).toBeGreaterThanOrEqual(-0.5);
 					expect(box.top).toBeGreaterThanOrEqual(-0.5);
 					expect(box.right).toBeLessThanOrEqual(env.width + 0.5);
 					expect(box.bottom).toBeLessThanOrEqual(env.height + 0.5);
 				}
+				expect(sizes(scene).filter((n) => n < 0)).toEqual([]);
 			}),
 		);
 	});
@@ -115,6 +144,24 @@ describe("a funnel", () => {
 				const scene = chart(steps, env, header);
 				expect(JSON.stringify(chart(steps, env, header))).toBe(JSON.stringify(scene));
 				expect(scene.summary.length).toBeGreaterThan(0);
+			}),
+		);
+	});
+
+	it("draws a value that is not finite as a missing value", () => {
+		fc.assert(
+			fc.property(stepsOf, envs, headers, (steps, env, header) => {
+				expect(JSON.stringify(chart(steps, env, header))).toBe(
+					JSON.stringify(chart(missing(steps), env, header)),
+				);
+			}),
+		);
+	});
+
+	it("draws the first steps that fit and counts the rest under them", () => {
+		fc.assert(
+			fc.property(stepsOf, envs, headers, (steps, env, header) => {
+				expect(countsTheRest(chart(steps, env, header), steps)).toBe(true);
 			}),
 		);
 	});
@@ -152,6 +199,14 @@ describe("a funnel", () => {
 
 describe("the flow through a funnel", () => {
 	const lists = fc.array(values, { maxLength: 12 });
+
+	it("works out each rate as the step's value over the one before's", () => {
+		fc.assert(
+			fc.property(lists, (list) => {
+				expect(ratesAgree(list)).toBe(true);
+			}),
+		);
+	});
 
 	it("marks as the leak the step that keeps the smallest share, once two rates are known", () => {
 		fc.assert(

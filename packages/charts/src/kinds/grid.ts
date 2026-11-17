@@ -1,4 +1,5 @@
 import { drawable } from "../data/clean";
+import { least, most } from "../data/range";
 import type { Env, Header, Measure, Value } from "../data/types";
 import { headerHeight, headerNodes } from "../layout/frame";
 import type { Box, HoverStop, Paint, Scene, SceneNode } from "../scene/types";
@@ -47,7 +48,10 @@ type Layout = { names: number; sizes: number; cells: Box; step: number; row: num
 
 function layoutOf(data: GridData, options: GridOptions, env: Env): Layout {
 	const widest = (texts: readonly string[]) =>
-		Math.max(0, ...texts.map((t) => env.measure(t, NAME)));
+		most(
+			texts.map((t) => env.measure(t, NAME)),
+			0,
+		);
 	const names = Math.min(
 		env.width * 0.3,
 		Math.ceil(widest([...data.rows, options.rowTitle ?? ""])),
@@ -71,7 +75,7 @@ function layoutOf(data: GridData, options: GridOptions, env: Env): Layout {
 /** How dark a value's cell is, from 0 to 1 across the range. */
 function shadeOf(data: GridData, options: GridOptions): (value: number) => number {
 	const all = data.values.flat().filter((v) => v !== null);
-	const [low, high] = options.range ?? [Math.min(...all), Math.max(...all)];
+	const [low, high] = options.range ?? [least(all), most(all)];
 	const span = high - low || 1;
 	return (value) => Math.max(0, Math.min(1, (value - low) / span));
 }

@@ -1,7 +1,7 @@
 import { OTHER_KEY, toSeries } from "@derive-to/dashboards-react";
 import { describe, expect, it } from "vitest";
 import { barRowsOf, grainOf, measureOf, timeTableOf } from "../src/index";
-import { byStatus, tileProps, weekly, weeklyByStatus } from "./answers";
+import { byStatus, tileProps, tokyoDaily, weekly, weeklyByStatus } from "./answers";
 
 const format = tileProps(weekly, "line");
 
@@ -11,7 +11,7 @@ const tableOf = (of: typeof weekly, colors?: Record<string, string>) =>
 		format,
 		grain: grainOf(of.columns),
 		...(colors === undefined ? {} : { colors }),
-	});
+	})?.table;
 
 /** Each series of a table as its key, slot, Other mark, colour and values. */
 const seriesOf = (table: ReturnType<typeof tableOf>) =>
@@ -29,8 +29,13 @@ describe("an answer over time", () => {
 		const table = tableOf(weekly);
 		expect(table?.x.grain).toBe("week");
 		expect(table?.x.buckets).toEqual([
-			{ label: "Nov 9", from: Date.UTC(2026, 10, 9), to: Date.UTC(2026, 10, 16) },
-			{ label: "Nov 16", from: Date.UTC(2026, 10, 16), to: Date.UTC(2026, 10, 23), partial: "end" },
+			{ label: "2026-11-09", from: Date.UTC(2026, 10, 9), to: Date.UTC(2026, 10, 16) },
+			{
+				label: "2026-11-16",
+				from: Date.UTC(2026, 10, 16),
+				to: Date.UTC(2026, 10, 23),
+				partial: "end",
+			},
 		]);
 		expect(seriesOf(table)).toEqual([["m1", 0, undefined, undefined, [12, 5]]]);
 	});
@@ -45,6 +50,15 @@ describe("an answer over time", () => {
 
 	it("is not a time table when the x axis is a category", () => {
 		expect(tableOf(byStatus)).toBeUndefined();
+	});
+
+	it("names its hours in the answer's own zone", () => {
+		const timed = timeTableOf(toSeries(tokyoDaily, format), {
+			format,
+			grain: "hour",
+			zone: tokyoDaily.receipt.calendar.timezone,
+		});
+		expect(timed?.table.x.zone).toBe("Asia/Tokyo");
 	});
 });
 
@@ -66,7 +80,7 @@ describe("a measure from its column", () => {
 describe("an answer by category", () => {
 	it("becomes ranked bars, largest first, no value after, Other last, each with its point", () => {
 		const drawn = toSeries(byStatus, format);
-		const rows = barRowsOf(byStatus, drawn, firstOf(drawn));
+		const rows = barRowsOf(byStatus, drawn, { series: [firstOf(drawn)] });
 		expect(rows).toEqual([
 			{ label: "done", value: 9, point: 1 },
 			{ label: "open", value: 4, point: 0 },

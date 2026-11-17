@@ -15,6 +15,15 @@
 .dd-c-chart[data-selectable] {
 	cursor: pointer;
 }
+/* A tile's chart fills the room its note under it leaves. */
+.dd-c-tile {
+	display: flex;
+	flex-direction: column;
+}
+.dd-c-tile > .dd-c-chart {
+	flex: 1 1 auto;
+	min-height: 0;
+}
 .dd-c-picture svg {
 	display: block;
 	overflow: visible;

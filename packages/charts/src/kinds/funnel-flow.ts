@@ -66,12 +66,18 @@ function dropOf(labels: readonly string[], flow: FunnelFlow, locale: string | un
 	return ` The largest drop is from ${from} to ${to}: ${percentOf(rate, locale)} continue.`;
 }
 
-/** The funnel in words: how many steps, how many of the first reached the last, and the leak. */
+/**
+ * The funnel in words: how many steps (and how many are drawn, when not all are), how many of
+ * the first reached the last, and the leak. The words speak of every step, drawn or not. They
+ * are English for now; the words drawn on the chart come from the host's `Words`.
+ */
 export function describeFunnel(
 	labels: readonly string[],
 	flow: FunnelFlow,
-	at: { what: string; locale: string | undefined },
+	at: { what: string; locale: string | undefined; shown: number },
 ): string {
-	const head = `Funnel of ${at.what}, ${String(labels.length)} steps.`;
+	const all = String(labels.length);
+	const shown = at.shown < labels.length ? `, ${String(at.shown)} of ${all} shown` : "";
+	const head = `Funnel of ${at.what}, ${all} steps${shown}.`;
 	return `${head}${reachOf(labels, flow, at.locale)}${dropOf(labels, flow, at.locale)}`;
 }

@@ -10,30 +10,54 @@ import {
 } from "../src/index";
 import { type ScatterOptions, type ScatterPoint, scatterChart } from "../src/kinds/scatter";
 import { covers, overlaps } from "../src/layout/place-labels";
-import { allBounds, numbersIn } from "./scene";
+import { allBounds, numbersIn, sizes } from "./scene";
 
 /**
  * Whatever the points and whatever the room, a scatter is a picture a reader can trust: every
  * mark is inside it, every number is a number, the same points draw the same picture, a
- * pointer finds every dot, no name covers a dot, no two words overlap, and a larger size is
- * never drawn as a smaller dot.
+ * pointer finds every dot, no name (a dot's or a reference line's) covers a dot, no two words
+ * overlap, and a larger size is never drawn as a smaller dot. A point with a value that is not
+ * finite is left out, and the legend of many groups never takes more than two rows.
  */
+const coordinate = fc.oneof(
+	{ weight: 8, arbitrary: fc.integer({ min: -2000, max: 90_000 }) },
+	{ weight: 1, arbitrary: fc.double({ min: -1e12, max: 1e12, noNaN: true }) },
+	{
+		weight: 1,
+		arbitrary: fc
+			.tuple(fc.boolean(), fc.double({ min: 1e-6, max: 1e-3, noNaN: true }))
+			.map(([below, size]) => (below ? -size : size)),
+	},
+	{
+		weight: 1,
+		arbitrary: fc.constantFrom(Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY),
+	},
+);
+
+/** Up to twelve groups, some with names long enough to crowd a legend. */
+const GROUPS = Array.from({ length: 12 }, (_v, i) =>
+	i % 3 === 0 ? `Group ${String(i + 1)} with a longish name` : `Group ${String(i + 1)}`,
+);
+
 const point: fc.Arbitrary<ScatterPoint> = fc
 	.record({
 		label: fc.string({ minLength: 1, maxLength: 24 }),
-		x: fc.integer({ min: -2000, max: 90_000 }),
-		y: fc.integer({ min: -2000, max: 90_000 }),
-		size: fc.option(fc.integer({ min: 0, max: 50_000 }), { nil: undefined }),
-		group: fc.option(fc.constantFrom("Starter", "Team", "Enterprise with a long name"), {
+		x: coordinate,
+		y: coordinate,
+		size: fc.option(fc.oneof(fc.integer({ min: 0, max: 50_000 }), fc.constant(Number.NaN)), {
 			nil: undefined,
 		}),
+		group: fc.option(fc.constantFrom(...GROUPS), { nil: undefined }),
 	})
 	.map(({ size, group, ...rest }) => ({
 		...rest,
 		...(size === undefined ? {} : { size }),
 		...(group === undefined ? {} : { group }),
 	}));
-const points = fc.array(point, { maxLength: 60 });
+const points = fc.oneof(
+	{ weight: 4, arbitrary: fc.array(point, { maxLength: 60 }) },
+	{ weight: 1, arbitrary: fc.array(point, { maxLength: 200 }) },
+);
 
 const reference = fc.record({
 	value: fc.integer({ min: -2000, max: 90_000 }),
@@ -63,8 +87,8 @@ const options: fc.Arbitrary<ScatterOptions> = fc
 
 const envs: fc.Arbitrary<Env> = fc
 	.record({
-		width: fc.integer({ min: 240, max: 1000 }),
-		height: fc.integer({ min: 160, max: 520 }),
+		width: fc.integer({ min: 120, max: 1600 }),
+		height: fc.integer({ min: 80, max: 900 }),
 	})
 	.map((size) => ({ ...size, measure: tableMeasure, locale: "en-US" }));
 
@@ -90,6 +114,21 @@ const sizedDots = (scene: Scene, given: readonly ScatterPoint[]) => {
 	);
 };
 
+/** Whether a point can be drawn: both its values are finite. */
+const drawable = (p: ScatterPoint) => Number.isFinite(p.x) && Number.isFinite(p.y);
+
+/** The points with those that cannot be drawn left out, and a size that is not finite as none. */
+const missing = (given: readonly ScatterPoint[]) =>
+	given
+		.filter((p) => drawable(p))
+		.map(({ size, ...rest }) => ({
+			...rest,
+			...(size === undefined || !Number.isFinite(size) ? {} : { size }),
+		}));
+
+/** How many rows the legend's words take. */
+const legendRows = (scene: Scene) => new Set(ofKind(scene, "text", "legend").map((t) => t.y)).size;
+
 /** Whether every larger size has a dot at least as wide as every smaller one. */
 const growsWithSize = (dots: readonly { size: number; r: number }[]) =>
 	dots.every((a) => dots.every((b) => a.size >= b.size || a.r <= b.r));
@@ -98,12 +137,25 @@ describe("a scatter", () => {
 	it("draws every mark inside the picture", () => {
 		fc.assert(
 			fc.property(points, options, envs, (given, how, env) => {
-				for (const box of allBounds(scatterChart(given, how, env), env.measure)) {
+				const scene = scatterChart(given, how, env);
+				for (const box of allBounds(scene, env.measure)) {
 					expect(box.left).toBeGreaterThanOrEqual(-0.5);
 					expect(box.top).toBeGreaterThanOrEqual(-0.5);
 					expect(box.right).toBeLessThanOrEqual(env.width + 0.5);
 					expect(box.bottom).toBeLessThanOrEqual(env.height + 0.5);
 				}
+				expect(sizes(scene).filter((n) => n < 0)).toEqual([]);
+				expect(legendRows(scene)).toBeLessThanOrEqual(2);
+			}),
+		);
+	});
+
+	it("leaves out a point that cannot be drawn, as if it were not given", () => {
+		fc.assert(
+			fc.property(points, options, envs, (given, how, env) => {
+				expect(JSON.stringify(scatterChart(given, how, env))).toBe(
+					JSON.stringify(scatterChart(missing(given), how, env)),
+				);
 			}),
 		);
 	});
@@ -128,12 +180,14 @@ describe("a scatter", () => {
 		);
 	});
 
-	it("gives a pointer one stop for every dot", () => {
+	it("draws every point that can be drawn, or none in a plot with no room, with a stop for each", () => {
 		fc.assert(
 			fc.property(points, options, envs, (given, how, env) => {
 				const scene = scatterChart(given, how, env);
-				expect(scene.hover?.stops).toHaveLength(given.length);
-				expect(ofKind(scene, "circle", "dot")).toHaveLength(given.length);
+				const dots = ofKind(scene, "circle", "dot").length;
+				expect(scene.hover?.stops ?? []).toHaveLength(dots);
+				expect([0, missing(given).length]).toContain(dots);
+				expect(dots > 0 || scene.plot.height < 24 || given.every((p) => !drawable(p))).toBe(true);
 			}),
 		);
 	});
@@ -143,7 +197,11 @@ describe("a scatter", () => {
 			fc.property(points, options, envs, (given, how, env) => {
 				const scene = scatterChart(given, how, env);
 				const dots = ofKind(scene, "circle", "dot").map((d) => ({ x: d.cx, y: d.cy, r: d.r }));
-				for (const name of ofKind(scene, "text", "point-label"))
+				const named = [
+					...ofKind(scene, "text", "point-label"),
+					...ofKind(scene, "text", "reference"),
+				];
+				for (const name of named)
 					for (const dot of dots) expect(covers(boxOf(scene, name), dot)).toBe(false);
 				const words = ofKind(scene, "text").map((t) => boxOf(scene, t));
 				for (const [i, a] of words.entries())
@@ -157,7 +215,7 @@ describe("a scatter", () => {
 			fc.property(points, envs, (given, env) => {
 				const how = { x: measure("X"), y: measure("Y"), size: measure("Size") };
 				const scene = scatterChart(given, how, env);
-				expect(growsWithSize(sizedDots(scene, given))).toBe(true);
+				expect(growsWithSize(sizedDots(scene, missing(given)))).toBe(true);
 			}),
 		);
 	});

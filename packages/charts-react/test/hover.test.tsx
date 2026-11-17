@@ -93,12 +93,94 @@ describe("the pointer", () => {
 	});
 });
 
-describe("a ranked bar's tooltip", () => {
-	const anchor = { x: 300, y: 50, row: { top: 40, bottom: 60 } };
-	const tip = { width: 120, height: 40 };
+/** Rows of ranked bars 24px tall down a box, each one's ink ending at its own place. */
+const ENDS = [60, 220, 140, 300, 90];
+const rowsIn = (height: number) =>
+	range(0, Math.floor(height / 24) - 1, 1).map((i) => ({
+		top: i * 24,
+		bottom: i * 24 + 24,
+		end: ENDS[i % ENDS.length] ?? 0,
+	}));
+const BAR_BOXES = [
+	{ width: 320, height: 120 },
+	{ width: 480, height: 240 },
+];
+const BAR_TIPS = [
+	{ width: 120, height: 40 },
+	{ width: 200, height: 64 },
+];
+/** Every hovered row, with the pointer anywhere along it and with the keyboard (at the bar's end). */
+const BAR_PLACES = BAR_BOXES.flatMap((box) =>
+	BAR_TIPS.flatMap((tip) => {
+		const ink = rowsIn(box.height);
+		return ink.flatMap((row) =>
+			[row.end, ...range(0, box.width, 40)].map((x) => {
+				const anchor = { x, y: (row.top + row.bottom) / 2, row, ink };
+				return { box, tip, row, ink, anchor, place: tipPlace(anchor, tip, box) };
+			}),
+		);
+	}),
+);
+type BarPlace = (typeof BAR_PLACES)[number];
 
-	it("hangs under its row, its right end near the bar's end, and over it at the bottom", () => {
-		expect(tipPlace(anchor, tip, { width: 480, height: 240 })).toEqual({ left: 192, top: 64 });
-		expect(tipPlace(anchor, tip, { width: 480, height: 90 })).toEqual({ left: 192, top: 0 });
+/** Whether the tooltip lies over a band, up and down. */
+const over = (p: BarPlace, band: { top: number; bottom: number }) =>
+	p.place.top < band.bottom && p.place.top + p.tip.height > band.top;
+
+const insideBox = (p: BarPlace) =>
+	p.place.left >= 0 &&
+	p.place.top >= 0 &&
+	p.place.left + p.tip.width <= p.box.width &&
+	p.place.top + p.tip.height <= p.box.height;
+
+/** Beside its row, it is right of the ink of every row it lies over. */
+const clearOfInk = (p: BarPlace) =>
+	!over(p, p.row) || p.ink.every((r) => !over(p, r) || p.place.left >= r.end);
+
+/** Whether there is room for the tooltip over or under its row. */
+const roomOff = (p: BarPlace) =>
+	p.row.top - 4 - p.tip.height >= 0 || p.row.bottom + 4 + p.tip.height <= p.box.height;
+
+/** Whether there is room on the row's line (centred, hanging or standing), right of the ink it covers. */
+function roomBeside(p: BarPlace) {
+	const tops = [p.anchor.y - p.tip.height / 2, p.row.top, p.row.bottom - p.tip.height];
+	return tops.some((wanted) => {
+		const top = Math.max(0, Math.min(wanted, p.box.height - p.tip.height));
+		const covered = p.ink.filter((r) => r.bottom > top && r.top < top + p.tip.height);
+		return Math.max(0, ...covered.map((r) => r.end)) + 12 + p.tip.width <= p.box.width;
+	});
+}
+
+/** Covers ink although the box had room to keep clear of it. */
+const coversInk = (p: BarPlace) => (roomBeside(p) || roomOff(p)) && !clearOfInk(p);
+/** Leaves its row's line although there was room on it. */
+const leavesLine = (p: BarPlace) => roomBeside(p) && !over(p, p.row);
+/** Lies over its row, off its line, although there was room over or under it. */
+const coversRow = (p: BarPlace) => !roomBeside(p) && roomOff(p) && over(p, p.row);
+
+describe("a ranked bar's tooltip", () => {
+	it("never leaves the chart's box", () => {
+		expect(BAR_PLACES.filter((p) => !insideBox(p))).toEqual([]);
+	});
+
+	it("never covers the bar, tick or value of a row it lies beside, when the box has room", () => {
+		expect(BAR_PLACES.filter((p) => coversInk(p))).toEqual([]);
+	});
+
+	it("sits on its row's line whenever there is room right of the ink", () => {
+		expect(BAR_PLACES.filter((p) => leavesLine(p))).toEqual([]);
+	});
+
+	it("else leaves its row clear, over it or under it", () => {
+		expect(BAR_PLACES.filter((p) => coversRow(p))).toEqual([]);
+	});
+
+	it("follows the pointer along its row, right of the pointer", () => {
+		const row = { top: 48, bottom: 72, end: 140 };
+		const anchor = { x: 200, y: 60, row, ink: [row] };
+		expect(tipPlace(anchor, { width: 120, height: 40 }, { width: 480, height: 240 })).toEqual({
+			left: 212,
+			top: 40,
+		});
 	});
 });

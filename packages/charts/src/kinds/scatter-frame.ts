@@ -3,7 +3,7 @@ import { headerNodes, plotBox } from "../layout/frame";
 import { gutterOf, TICK_FONT, valueGrid, X_ROOM } from "../marks/axes";
 import { xGrid } from "../marks/x-axis";
 import { type Place, placeOn, tickCount, type ValueAxis, valueAxis } from "../scale/value";
-import type { Box, SceneNode } from "../scene/types";
+import type { Box, Scene, SceneNode } from "../scene/types";
 import { fitText } from "../text/measure";
 import { MUTED, TYPE } from "../theme";
 
@@ -84,6 +84,25 @@ function spaced(axis: ValueAxis, place: Place): ValueAxis {
 
 /** The room a value inset leaves on one side of an axis: never more than half its length. */
 const insetOf = (biggest: number, length: number) => Math.min(biggest + 2, length / 2);
+
+/** A plot lower than this has no room for dots worth reading. */
+export const LOWEST = 24;
+
+/** The chart in a picture with no room for a plot: its header alone, and what it would show. */
+export function headerOnly(at: { header: Header; summary: string }, env: Env): Scene {
+	return {
+		width: env.width,
+		height: env.height,
+		plot: plotRoom(env, { header: at.header, top: 0 }),
+		summary: at.summary,
+		nodes: headerNodes(env, at.header),
+		hover: { snap: "nearest", stops: [] },
+	};
+}
+
+/** The plot's box with room above it for a legend this tall, before the y axis's numbers. */
+export const plotRoom = (env: Env, at: { header: Header; top: number }) =>
+	plotBox(env, at.header, { top: at.top + NAME_ROOM, bottom: BOTTOM, left: 0, right: 0 });
 
 /** The frame of a scatter: both axes, their grids and names, and the plot between them. */
 export function scatterFrame(rule: ScatterFrameRule, env: Env): ScatterFrame {

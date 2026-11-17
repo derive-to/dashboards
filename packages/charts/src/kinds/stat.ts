@@ -1,4 +1,5 @@
 import { cleanTable } from "../data/clean";
+import { least, most } from "../data/range";
 import type { Env, Measure, TimeTable } from "../data/types";
 import { timeStops } from "../hover";
 import { seriesLine } from "../marks/series-line";
@@ -115,8 +116,8 @@ function course(table: TimeTable, plot: Box, env: Env): Pick<Scene, "nodes" | "h
 	const [series] = table.series.map(({ previous: _previous, ...one }) => one);
 	const values = series === undefined ? [] : series.values.filter((v) => v !== null);
 	if (series === undefined || values.length === 0) return { nodes: [] };
-	const low = Math.min(...values);
-	const span = Math.max(...values) - low || 1;
+	const low = least(values);
+	const span = most(values) - low || 1;
 	// A tile shows shape, not size, so its axis does not start at zero.
 	const place = (value: number) => plot.y + 4 + (1 - (value - low) / span) * (plot.height - 8);
 	// Room either side for the dot at the line's end.

@@ -1,5 +1,6 @@
 import { quantile } from "d3-array";
 import { scaleSqrt } from "d3-scale";
+import { drawable } from "../data/clean";
 import type { Measure } from "../data/types";
 import type { Paint } from "../scene/types";
 import { OTHER, paintsOf } from "../theme";
@@ -19,6 +20,17 @@ export type ScatterPoint = {
 	/** The group's place in the palette. */
 	slot?: number;
 };
+
+/** The points that can be drawn: both values finite, and a size only when it is finite. */
+export function cleaned(points: readonly ScatterPoint[]): ScatterPoint[] {
+	return points.flatMap(({ x, y, size, ...rest }) => {
+		const across = drawable(x);
+		const up = drawable(y);
+		const sized = drawable(size);
+		if (across === null || up === null) return [];
+		return [{ ...rest, x: across, y: up, ...(sized === null ? {} : { size: sized }) }];
+	});
+}
 
 /** A group of dots and its colour. */
 export type Group = { name: string; color: Paint };

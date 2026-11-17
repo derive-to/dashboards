@@ -12,16 +12,28 @@ import {
 } from "../src/index";
 import { multiplesChart } from "../src/kinds/multiples";
 import { cellOf, panelGrid } from "../src/kinds/multiples-grid";
-import { allBounds, numbersIn } from "./scene";
+import { allBounds, numbersIn, sizes } from "./scene";
 
 /**
  * Small multiples, whatever the series and the room: every mark is inside the picture, every
  * number is a number, the same data draws the same picture, panels never overlap and stay in
- * their room, and every series is either drawn or counted in "and N more".
+ * their room, every series is either drawn or counted in "and N more", and a value that is not
+ * finite is a missing value: a gap in its line, and nothing a pointer finds.
  */
 const cells = fc.oneof(
-	{ weight: 5, arbitrary: fc.integer({ min: -2000, max: 90_000 }) },
-	{ weight: 1, arbitrary: fc.constant(null) },
+	{ weight: 8, arbitrary: fc.integer({ min: -2000, max: 90_000 }) },
+	{ weight: 1, arbitrary: fc.double({ min: -1e12, max: 1e12, noNaN: true }) },
+	{
+		weight: 1,
+		arbitrary: fc
+			.tuple(fc.boolean(), fc.double({ min: 1e-6, max: 1e-3, noNaN: true }))
+			.map(([below, size]) => (below ? -size : size)),
+	},
+	{ weight: 2, arbitrary: fc.constant(null) },
+	{
+		weight: 1,
+		arbitrary: fc.constantFrom(Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY),
+	},
 );
 
 const tables: fc.Arbitrary<TimeTable> = fc
@@ -48,8 +60,8 @@ const tables: fc.Arbitrary<TimeTable> = fc
 
 const envs: fc.Arbitrary<Env> = fc
 	.record({
-		width: fc.integer({ min: 240, max: 1000 }),
-		height: fc.integer({ min: 160, max: 520 }),
+		width: fc.integer({ min: 120, max: 1600 }),
+		height: fc.integer({ min: 80, max: 900 }),
 	})
 	.map((size) => ({ ...size, measure: tableMeasure, locale: "en-US" }));
 
@@ -80,6 +92,15 @@ const draw = (
 		env,
 	);
 
+/** A value as the chart must read it: one that is not finite is missing. */
+const clean = (v: number | null) => (v === null || !Number.isFinite(v) ? null : v);
+
+/** The table with every value that is not finite written as a missing one. */
+const missing = (table: TimeTable): TimeTable => ({
+	x: table.x,
+	series: table.series.map((s) => ({ ...s, values: s.values.map((v) => clean(v)) })),
+});
+
 /** How many panels a scene draws: one series group each. */
 const panelsIn = (scene: Scene) => scene.nodes.filter((n) => n.part === "series").length;
 
@@ -87,8 +108,12 @@ const panelsIn = (scene: Scene) => scene.nodes.filter((n) => n.part === "series"
 const moreTexts = (scene: Scene) =>
 	scene.nodes.flatMap((n) => (n.kind === "text" && n.part === "more" ? [n.text] : []));
 
-/** What those words should be for so many series left out. */
-const wantedMore = (hidden: number) => (hidden > 0 ? [`and ${String(hidden)} more`] : []);
+/**
+ * What those words should be for so many series left out: none when every series is drawn, and
+ * none when no panel fits at all (there is no room for the line either; the summary counts them).
+ */
+const wantedMore = (hidden: number, drawn: number) =>
+	hidden > 0 && drawn > 0 ? [`and ${String(hidden)} more`] : [];
 
 /** Whether two boxes share no area. */
 const apart = (a: Box, b: Box) =>
@@ -109,12 +134,24 @@ describe("small multiples", () => {
 	it("draws every mark inside the picture", () => {
 		fc.assert(
 			fc.property(tables, envs, options, (table, env, given) => {
-				for (const box of allBounds(draw(table, env, given), env.measure)) {
+				const scene = draw(table, env, given);
+				for (const box of allBounds(scene, env.measure)) {
 					expect(box.left).toBeGreaterThanOrEqual(-0.5);
 					expect(box.top).toBeGreaterThanOrEqual(-0.5);
 					expect(box.right).toBeLessThanOrEqual(env.width + 0.5);
 					expect(box.bottom).toBeLessThanOrEqual(env.height + 0.5);
 				}
+				expect(sizes(scene).filter((n) => n < 0)).toEqual([]);
+			}),
+		);
+	});
+
+	it("draws a value that is not finite as a missing value", () => {
+		fc.assert(
+			fc.property(tables, envs, options, (table, env, given) => {
+				expect(JSON.stringify(draw(table, env, given))).toBe(
+					JSON.stringify(draw(missing(table), env, given)),
+				);
 			}),
 		);
 	});
@@ -143,7 +180,11 @@ describe("small multiples", () => {
 		fc.assert(
 			fc.property(tables, envs, options, (table, env, given) => {
 				const scene = draw(table, env, given);
-				expect(moreTexts(scene)).toEqual(wantedMore(table.series.length - panelsIn(scene)));
+				const hidden = table.series.length - panelsIn(scene);
+				expect(moreTexts(scene)).toEqual(wantedMore(hidden, panelsIn(scene)));
+				expect(scene.summary.includes(`${String(hidden)} more series are not drawn`)).toBe(
+					hidden > 0,
+				);
 			}),
 		);
 	});

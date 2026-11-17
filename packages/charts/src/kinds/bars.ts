@@ -1,9 +1,10 @@
-import { ENGLISH, type Env, type Header, type Measure, type Value } from "../data/types";
+import { least, most } from "../data/range";
+import type { Env, Header, Measure, Value } from "../data/types";
 import { headerHeight, headerNodes } from "../layout/frame";
 import type { HoverStop, Paint, Scene, SceneNode } from "../scene/types";
 import { fitText } from "../text/measure";
 import { INK, MUTED, OTHER, SURFACE, seriesPaint, TYPE } from "../theme";
-import { cleaned, highestOf, ordered } from "./bars-rows";
+import { cleaned, highestOf, moreLine, ordered } from "./bars-rows";
 
 // Ranked bars: one row per category, lying down so every name has room to be read, sorted by
 // value, each bar with its number at its end. There is no axis to look across to: the numbers
@@ -53,7 +54,10 @@ type Layout = {
 
 function layoutOf(rows: readonly BarRow[], options: BarOptions, env: Env): Layout {
 	const widest = (texts: readonly string[], font: { size: number; weight?: number }) =>
-		Math.max(0, ...texts.map((t) => env.measure(t, font)));
+		most(
+			texts.map((t) => env.measure(t, font)),
+			0,
+		);
 	const texts = rows.flatMap((r) => (r.value === null ? [] : [options.measure.text(r.value)]));
 	const names = Math.min(
 		env.width * 0.38,
@@ -66,8 +70,8 @@ function layoutOf(rows: readonly BarRow[], options: BarOptions, env: Env): Layou
 	);
 	const values = Math.ceil(widest(texts, VALUE));
 	const reach = rows.flatMap((r) => [r.value ?? 0, r.against ?? 0]);
-	const low = Math.min(0, ...reach);
-	const span = Math.max(0, ...reach) - low || 1;
+	const low = least(reach, 0);
+	const span = most(reach, 0) - low || 1;
 	// A bar that runs left of zero has its number on its left, so room is kept there too.
 	const from = names + 12 + (low < 0 ? values + 8 : 0);
 	const to = Math.max(from + 1, env.width - values - 8);
@@ -195,24 +199,6 @@ function colorOf(row: BarRow, options: BarOptions): Paint {
 	return seriesPaint(options.slot ?? 0);
 }
 
-/** The line under the last row that says how many rows there was no room for. */
-function moreLine(left: number, at: { layout: Layout; shown: number; env: Env }): SceneNode[] {
-	if (left <= 0) return [];
-	const words = at.env.words ?? ENGLISH;
-	return [
-		{
-			kind: "text",
-			part: "more",
-			x: 0,
-			y: at.layout.top + (at.shown + 0.5) * at.layout.rowHeight,
-			text: words.more(left),
-			size: TYPE.tick,
-			fill: MUTED,
-			baseline: "middle",
-		},
-	];
-}
-
 /** Ranked bars of one measure by category. */
 export function barChart(rows: readonly BarRow[], options: BarOptions, env: Env): Scene {
 	const all = ordered(cleaned(rows), options.sort);
@@ -246,7 +232,7 @@ export function barChart(rows: readonly BarRow[], options: BarOptions, env: Env)
 		nodes: [
 			...headerNodes(env, options),
 			...places.flatMap(({ row, at }) => rowNodes(row, at)),
-			...moreLine(all.length - shown, { layout, shown, env }),
+			...moreLine(all.length - shown, { y: layout.top + (shown + 0.5) * layout.rowHeight, env }),
 		],
 		hover: { snap: "y", stops: places.map(({ row, at }) => stopOf(row, at)) },
 	};

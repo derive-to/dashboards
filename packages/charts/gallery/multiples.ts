@@ -119,7 +119,7 @@ const CARDS: readonly ((card: Make) => Card)[] = [
 	}),
 	(card) => ({
 		title: "A range in focus",
-		note: "The bars inside the highlighted range keep their colour and the rest turn grey. The summary says what share of deals fall inside.",
+		note: "The bars the highlighted range overlaps keep their colour and the rest turn grey. The summary says what share of deals those bars hold, and where their edges are.",
 		span: 6,
 		scene: histogramChart(
 			DEALS,

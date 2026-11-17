@@ -52,29 +52,51 @@ export function stepStop(
 	return undefined;
 }
 
-/** Where a tooltip is pinned: a point, and for a ranked bar the row it must not cover. */
-export type Anchor = { x: number; y: number; row?: { top: number; bottom: number } };
+/** What a row of ranked bars has drawn: its band, and where its ink (bar, tick, value) ends. */
+export type Ink = { top: number; bottom: number; end: number };
 
 /**
- * Where a stop's tooltip is anchored. A ranked bar's tooltip hangs under its row, at the bar's
- * end, so the bar and its value stay in sight; any other beside the stop, level with its dots.
+ * Where a tooltip is pinned: a point, and for a ranked bar the row it belongs to and every
+ * row's ink, which it must not cover.
  */
-export function anchorOf(hover: Hover, stop: HoverStop): Anchor {
+export type Anchor = {
+	x: number;
+	y: number;
+	row?: { top: number; bottom: number };
+	ink?: readonly Ink[];
+};
+
+/**
+ * Where a stop's tooltip is anchored. A ranked bar's is at the pointer on its row (at the bar's
+ * end for the keyboard), placed clear of the rows' ink; any other beside the stop, level with
+ * its dots.
+ */
+export function anchorOf(
+	hover: Hover,
+	stop: HoverStop,
+	at: { pointer?: { x: number } | undefined; ink?: readonly Ink[] | undefined } = {},
+): Anchor {
 	const xs = stop.items.map((item) => item.x);
 	const ys = stop.items.map((item) => item.y);
 	const y = ys.length === 0 ? stop.y : (Math.min(...ys) + Math.max(...ys)) / 2;
 	if (hover.snap !== "y" || stop.band === undefined) return { x: stop.x, y };
 	const { band } = stop;
-	const x = xs.length === 0 ? stop.x : Math.max(...xs);
-	return { x, y, row: { top: band.y, bottom: band.y + band.height } };
+	const end = xs.length === 0 ? stop.x : Math.max(...xs);
+	return {
+		x: at.pointer?.x ?? end,
+		y,
+		row: { top: band.y, bottom: band.y + band.height },
+		...(at.ink === undefined ? {} : { ink: at.ink }),
+	};
 }
 
 /** The room between a stop and its tooltip, in pixels. */
 const GAP = 12;
-/** The room between a row and the tooltip under or over it. */
+/** The room between a row and the tooltip over or under it. */
 const UNDER = 4;
 
 type Extent = { width: number; height: number };
+type Row = NonNullable<Anchor["row"]>;
 
 /** A number kept between two ends; the low end wins when they cross. */
 const within = (value: number, low: number, high: number) => Math.max(low, Math.min(value, high));
@@ -86,17 +108,45 @@ function beside(anchor: Anchor, tip: Extent, box: Extent) {
 	return { left, top: anchor.y - tip.height / 2 };
 }
 
-/** Under the row, or over it when there is no room under; its right end at the anchor. */
-function off(row: NonNullable<Anchor["row"]>, anchor: Anchor, tip: Extent, box: Extent) {
-	const under = row.bottom + UNDER;
-	const top = under + tip.height > box.height ? row.top - UNDER - tip.height : under;
-	return { left: anchor.x - tip.width + GAP, top };
+/** The tops a tooltip on a row's line may take: centred on it, hanging from it, standing on it. */
+const linesOf = (anchor: Anchor, row: Row, tip: Extent) => [
+	anchor.y - tip.height / 2,
+	row.top,
+	row.bottom - tip.height,
+];
+
+/**
+ * On the row's own line, right of the pointer and clear of the ink of every row it lies over;
+ * undefined when the box has no room there. Centred on the row first; else hanging down from
+ * it or standing up on it, whichever passes the shorter bars beside it.
+ */
+function onLine(anchor: Anchor, row: Row, tip: Extent, box: Extent) {
+	const ink = anchor.ink ?? [{ ...row, end: anchor.x }];
+	const high = box.width - tip.width;
+	const places = linesOf(anchor, row, tip).map((wanted) => {
+		const top = within(wanted, 0, box.height - tip.height);
+		const over = ink.filter((r) => r.bottom > top && r.top < top + tip.height);
+		return { top, low: Math.max(0, ...over.map((r) => r.end)) + GAP };
+	});
+	const found = places.find((place) => place.low <= high);
+	return found === undefined
+		? found
+		: { left: within(anchor.x + GAP, found.low, high), top: found.top };
+}
+
+/** Over the row, or under it when there is no room over it; centred on the anchor. */
+function offRow(row: Row, anchor: Anchor, tip: Extent) {
+	const over = row.top - UNDER - tip.height;
+	return { left: anchor.x - tip.width / 2, top: over >= 0 ? over : row.bottom + UNDER };
 }
 
 /** The tooltip's top-left corner, beside its stop or off its row, never outside the chart's box. */
 export function tipPlace(anchor: Anchor, tip: Extent, box: Extent): { left: number; top: number } {
+	const { row } = anchor;
 	const wanted =
-		anchor.row === undefined ? beside(anchor, tip, box) : off(anchor.row, anchor, tip, box);
+		row === undefined
+			? beside(anchor, tip, box)
+			: (onLine(anchor, row, tip, box) ?? offRow(row, anchor, tip));
 	return {
 		left: within(wanted.left, 0, box.width - tip.width),
 		top: within(wanted.top, 0, box.height - tip.height),

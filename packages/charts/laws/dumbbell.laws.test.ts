@@ -10,21 +10,35 @@ import {
 } from "../src/index";
 import { type DumbbellOptions, type DumbbellRow, dumbbellChart } from "../src/kinds/dumbbell";
 import { overlaps } from "../src/layout/place-labels";
-import { allBounds, numbersIn } from "./scene";
+import { allBounds, numbersIn, sizes } from "./scene";
 
 /**
  * Whatever the rows and whatever the room, a dumbbell is a picture a reader can trust: every
  * mark is inside it, every number is a number, the same rows draw the same picture, no two
  * words overlap, a pointer finds every row drawn, a bar is drawn only between two ends, and a
- * bar is the good colour exactly when the change went the way the measure wants.
+ * bar is the good colour exactly when the change went the way the measure wants. A value that
+ * is not finite is a missing value, the rows drawn are the first that fit and the rest are
+ * counted, and wide numbers never squeeze the plot under its least width.
  */
 const end = fc.oneof(
-	{ weight: 5, arbitrary: fc.integer({ min: -2000, max: 90_000 }) },
-	{ weight: 1, arbitrary: fc.constant(null) },
+	{ weight: 8, arbitrary: fc.integer({ min: -2000, max: 90_000 }) },
+	{ weight: 1, arbitrary: fc.double({ min: -1e12, max: 1e12, noNaN: true }) },
+	{
+		weight: 1,
+		arbitrary: fc
+			.tuple(fc.boolean(), fc.double({ min: 1e-6, max: 1e-3, noNaN: true }))
+			.map(([below, size]) => (below ? -size : size)),
+	},
+	{ weight: 2, arbitrary: fc.constant(null) },
+	{
+		weight: 1,
+		arbitrary: fc.constantFrom(Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY),
+	},
 );
-const rows: fc.Arbitrary<DumbbellRow[]> = fc.uniqueArray(
-	fc.record({ label: fc.string({ minLength: 1, maxLength: 28 }), from: end, to: end }),
-	{ maxLength: 16, selector: (row) => row.label },
+const rowOf = fc.record({ label: fc.string({ minLength: 1, maxLength: 28 }), from: end, to: end });
+const rows: fc.Arbitrary<DumbbellRow[]> = fc.oneof(
+	{ weight: 4, arbitrary: fc.uniqueArray(rowOf, { maxLength: 16, selector: (r) => r.label }) },
+	{ weight: 1, arbitrary: fc.uniqueArray(rowOf, { maxLength: 200, selector: (r) => r.label }) },
 );
 
 const options: fc.Arbitrary<DumbbellOptions> = fc
@@ -53,8 +67,8 @@ const options: fc.Arbitrary<DumbbellOptions> = fc
 
 const envs: fc.Arbitrary<Env> = fc
 	.record({
-		width: fc.integer({ min: 240, max: 1000 }),
-		height: fc.integer({ min: 160, max: 520 }),
+		width: fc.integer({ min: 120, max: 1600 }),
+		height: fc.integer({ min: 80, max: 900 }),
 	})
 	.map((size) => ({ ...size, measure: tableMeasure, locale: "en-US" }));
 
@@ -106,22 +120,79 @@ const bars = (scene: Scene) => scene.nodes.filter((n) => n.part === "bar").lengt
 /** How many of the rows a pointer finds have both ends. */
 const withBoth = (scene: Scene, given: readonly DumbbellRow[]) =>
 	(scene.hover?.stops ?? []).filter((stop) =>
-		given.some((r) => r.label === stop.title && r.from !== null && r.to !== null),
+		missing(given).some((r) => r.label === stop.title && r.from !== null && r.to !== null),
 	).length;
 
 /** How many rows are named in the picture. */
 const named = (scene: Scene) => scene.nodes.filter((n) => n.part === "name").length;
 
+/** A value as the chart must read it: one that is not finite is missing. */
+const clean = (v: number | null) => (v === null || !Number.isFinite(v) ? null : v);
+
+/** The rows with every value that is not finite written as a missing one. */
+const missing = (given: readonly DumbbellRow[]) =>
+	given.map((r) => ({ label: r.label, from: clean(r.from), to: clean(r.to) }));
+
+/** The texts of a part. */
+const texts = (scene: Scene, part: string) =>
+	scene.nodes.flatMap((n) => (n.kind === "text" && n.part === part ? [n] : []));
+
+/** Whether the rows left out are counted in words, under every row drawn, and in the summary. */
+function counted(scene: Scene, given: readonly DumbbellRow[]): boolean {
+	const shown = (scene.hover?.stops ?? []).length;
+	const hidden = given.length - shown;
+	const more = texts(scene, "more");
+	if (hidden === 0) return more.length === 0;
+	const summary = scene.summary.includes(`${String(shown)} of ${String(given.length)} shown`);
+	// A picture with no room for a row has none for the line either; the summary still counts.
+	if (shown === 0 && more.length === 0) return summary;
+	const under = texts(scene, "name").every((n) => n.y < (more[0]?.y ?? 0));
+	const said = more.length === 1 && more[0]?.text === `and ${String(hidden)} more`;
+	return (
+		under && said && scene.summary.includes(`${String(shown)} of ${String(given.length)} shown`)
+	);
+}
+
 describe("a dumbbell", () => {
 	it("draws every mark inside the picture", () => {
 		fc.assert(
 			fc.property(rows, options, envs, (given, how, env) => {
-				for (const box of allBounds(dumbbellChart(given, how, env), env.measure)) {
+				const scene = dumbbellChart(given, how, env);
+				for (const box of allBounds(scene, env.measure)) {
 					expect(box.left).toBeGreaterThanOrEqual(-0.5);
 					expect(box.top).toBeGreaterThanOrEqual(-0.5);
 					expect(box.right).toBeLessThanOrEqual(env.width + 0.5);
 					expect(box.bottom).toBeLessThanOrEqual(env.height + 0.5);
 				}
+				expect(sizes(scene).filter((n) => n < 0)).toEqual([]);
+			}),
+		);
+	});
+
+	it("keeps the plot at least 40 pixels wide, leaving numbers out first", () => {
+		fc.assert(
+			fc.property(rows, options, envs, (given, how, env) => {
+				const { plot } = dumbbellChart(given, how, env);
+				expect(plot.width).toBeGreaterThanOrEqual(40);
+				expect(plot.x + plot.width).toBeLessThanOrEqual(env.width);
+			}),
+		);
+	});
+
+	it("draws a value that is not finite as a missing value", () => {
+		fc.assert(
+			fc.property(rows, options, envs, (given, how, env) => {
+				expect(JSON.stringify(dumbbellChart(given, how, env))).toBe(
+					JSON.stringify(dumbbellChart(missing(given), how, env)),
+				);
+			}),
+		);
+	});
+
+	it("draws the rows that fit and counts the rest under them", () => {
+		fc.assert(
+			fc.property(rows, options, envs, (given, how, env) => {
+				expect(counted(dumbbellChart(given, how, env), given)).toBe(true);
 			}),
 		);
 	});
