@@ -14,10 +14,10 @@ import { yAxes } from "./axes";
 import { type Focused, openPoint } from "./marks";
 import {
 	CHART,
-	color,
 	dashOf,
 	legendText,
 	runningLabel,
+	seriesColors,
 	TOOLTIP,
 	tooltipFormat,
 	tooltipLabel,
@@ -74,8 +74,9 @@ function runningArea(props: TileRendererProps, points: readonly { x: string }[])
 export function LineTile(props: TileRendererProps) {
 	const { answer, locale, drill } = props;
 	const [focused, setFocused] = useState<Focused>(null);
-	const drawn = toSeries(answer, props);
+	const drawn = toSeries(answer, props, props.slots);
 	const { points, series } = drawn;
+	const painted = seriesColors(props, series);
 	const onClick = lineClick(drill, drawn);
 	const running = runningLabel(props, points);
 	return (
@@ -99,13 +100,13 @@ export function LineTile(props: TileRendererProps) {
 						/>
 						{runningArea(props, points)}
 						{series.length > 1 ? <Legend itemSorter={null} formatter={legendText} /> : null}
-						{series.map((s, i) => (
+						{painted.map(({ series: s, color }, i) => (
 							<Line
 								key={s.key}
 								dataKey={s.key}
 								name={s.label}
 								yAxisId={s.axis}
-								stroke={color(props, s, i)}
+								stroke={color}
 								strokeWidth={2}
 								{...dashOf(i)}
 								legendType="plainline"

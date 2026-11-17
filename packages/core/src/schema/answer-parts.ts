@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { BoundFilter } from "../query/filter";
 import type { Cell } from "../query/types";
-import type { RecordColumn, Result, ResultCell, ResultColumn } from "../result/types";
+import type { RecordColumn, Result, ResultCell, ResultColumn, TimeAxis } from "../result/types";
 import { issue } from "./issue";
 import { grain, op, primitive } from "./query";
 
@@ -24,17 +24,33 @@ const rows = z.array(z.array(resultCell).readonly()).readonly();
 const columnType = z.enum(["string", "number", "boolean", "time", "int", "decimal", "float"]);
 export const column = z.looseObject({
 	id: z.string(),
+	role: z.enum(["time", "dimension", "measure", "calc"]),
 	label: z.string(),
 	type: columnType,
 	unit: z.string().exactOptional(),
 	member: z.string().exactOptional(),
 	grain: grain.exactOptional(),
+	values: z.array(z.string()).readonly().exactOptional(),
 	format: z.enum(["number", "percent", "currency", "duration"]).exactOptional(),
 	signed: z.literal(true).exactOptional(),
 	fraction: z.literal(true).exactOptional(),
 }) satisfies z.ZodType<ResultColumn>;
 
 const resolvedRange = z.looseObject({ from: z.string(), to: z.string() });
+
+const timeAxis = z.looseObject({
+	grain,
+	buckets: z
+		.array(
+			z.looseObject({
+				label: z.string(),
+				from: z.string(),
+				to: z.string(),
+				partial: z.enum(["start", "end", "both"]).exactOptional(),
+			}),
+		)
+		.readonly(),
+}) satisfies z.ZodType<TimeAxis>;
 
 const boundFilter: z.ZodType<BoundFilter> = z.lazy(() =>
 	z.union([
@@ -76,7 +92,10 @@ export const receipt = z.looseObject({
 export const result = z.looseObject({
 	rows,
 	columns: z.array(column).readonly(),
-	compare: z.looseObject({ rows, range: resolvedRange }).exactOptional(),
+	time: timeAxis.exactOptional(),
+	compare: z
+		.looseObject({ rows, range: resolvedRange, time: timeAxis.exactOptional() })
+		.exactOptional(),
 	status: z.enum(["complete", "truncated"]),
 	receipt,
 }) satisfies z.ZodType<Result>;

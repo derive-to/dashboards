@@ -5,7 +5,7 @@ import { useDashboards } from "./context";
 import { type DashboardDrillProps, DrillScope, type ViewChange } from "./drill/board";
 import { BuildPage } from "./Editing";
 import { Bars, Side } from "./Parts";
-import { ScopeContext } from "./scope";
+import { ScopeContext, SeriesSlotsContext, useSeriesSlots } from "./scope";
 import { useBoard } from "./useBoard";
 import type { DashboardEvents } from "./useDashboard";
 
@@ -88,7 +88,20 @@ function Unreachable() {
 	);
 }
 
+/**
+ * One dashboard. Everything drawn in it, the builder's preview too, shares one book of series
+ * colours, kept for as long as this dashboard is shown.
+ */
 export function Dashboard(props: DashboardProps) {
+	const slots = useSeriesSlots(props.id);
+	return (
+		<SeriesSlotsContext.Provider value={slots}>
+			<Board {...props} />
+		</SeriesSlotsContext.Provider>
+	);
+}
+
+function Board(props: DashboardProps) {
 	const { messages } = useDashboards();
 	const board = useBoard(props);
 	const [building, setBuilding] = useState<{ widgetId?: string }>();

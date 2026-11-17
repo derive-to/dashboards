@@ -7,6 +7,7 @@ import {
 	type DashOptions,
 	type DashPlugin,
 	defineModel,
+	documentDisplayIssues,
 	type ItemLinksFor,
 	linkTemplateIssues,
 	type ServerCallInput,
@@ -34,6 +35,15 @@ function checkedDashboards(options: DashOptions): CodeDashboard[] {
 		if (!loaded.ok) {
 			const problems = loaded.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
 			throw new Error(`The dashboard "${d.key}" is not a valid document: ${problems}`);
+		}
+		// A code-defined dashboard is the host's own code: an option of the wrong type is a mistake to
+		// fix, so it stops the server too. A stored one is read as it is (`displayOf`).
+		const wrong = documentDisplayIssues(loaded.doc);
+		if (wrong.length > 0) {
+			const problems = wrong.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
+			throw new Error(
+				`The dashboard "${d.key}" has display options of the wrong type: ${problems}`,
+			);
 		}
 		return { key: d.key, document: loaded.doc };
 	});

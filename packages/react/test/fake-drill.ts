@@ -49,8 +49,8 @@ const breakdown = (member: string): DrillAnswer["view"] => ({
 	drill: { answer: "core" },
 	answer: {
 		columns: [
-			{ id: "d1", label: "Team", type: "string", member },
-			{ id: "m1", label: "Tasks", type: "int" },
+			{ id: "d1", role: "dimension", label: "Team", type: "string", member },
+			{ id: "m1", role: "measure", label: "Tasks", type: "int" },
 		],
 		rows: [["Core", { t: "int", v: "3" }]],
 		status: "complete",

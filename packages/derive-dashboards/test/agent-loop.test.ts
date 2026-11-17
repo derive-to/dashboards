@@ -11,7 +11,13 @@ beforeAll(() => ready);
 describe("an agent, through the API alone", () => {
 	it("builds, reviews, publishes, reads and restores a dashboard", async () => {
 		const schemas = (await ask("/meta/schemas", "agent")).body;
-		expect(Object.keys(schemas).toSorted()).toEqual(["bodies", "command", "picks", "query"]);
+		expect(Object.keys(schemas).toSorted()).toEqual([
+			"bodies",
+			"command",
+			"display",
+			"picks",
+			"query",
+		]);
 		const made = await ask("/dashboards/new", "agent", {
 			title: "Weekly ops",
 			requestId: "loop-1",

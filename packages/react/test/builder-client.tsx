@@ -11,12 +11,19 @@ export function client(runs: WireQuery[]): DashboardsClient {
 		const columns = [
 			...(query.dimensions ?? []).map((d) => ({
 				id: d.id,
+				role: "dimension" as const,
 				label: d.member,
 				type: "string" as const,
 			})),
-			...query.measures.map((m) => ({ id: m.id, label: m.measure, type: "int" as const })),
+			...query.measures.map((m) => ({
+				id: m.id,
+				role: "measure" as const,
+				label: m.measure,
+				type: "int" as const,
+			})),
 			...(query.calc ?? []).map((c) => ({
 				id: c.id,
+				role: "calc" as const,
 				label: c.label ?? c.id,
 				type: "decimal" as const,
 				...(c.format === undefined ? {} : { format: c.format }),

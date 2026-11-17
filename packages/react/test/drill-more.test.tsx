@@ -81,10 +81,10 @@ function answer(body: DrillBody): DrillAnswer {
 			change: true,
 			answer: {
 				columns: [
-					{ id: "d1", label: "Owner", type: "string", member: "deal.owner" },
-					{ id: "m1", label: "Deals", type: "int" },
-					{ id: "c1", label: "Before", type: "int", signed: true },
-					{ id: "c2", label: "Change", type: "int", signed: true },
+					{ id: "d1", role: "dimension", label: "Owner", type: "string", member: "deal.owner" },
+					{ id: "m1", role: "measure", label: "Deals", type: "int" },
+					{ id: "c1", role: "calc", label: "Before", type: "int", signed: true },
+					{ id: "c2", role: "calc", label: "Change", type: "int", signed: true },
 				],
 				rows: [["Ada", 9, 3, 6]],
 				status: "complete",

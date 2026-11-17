@@ -1,10 +1,11 @@
-import type {
-	AnswerDrill,
-	DrillOrigin,
-	DrillState,
-	DrillView,
-	ResultCell,
-	ResultColumn,
+import {
+	type AnswerDrill,
+	type DrillOrigin,
+	type DrillState,
+	type DrillView,
+	type ResultCell,
+	type ResultColumn,
+	roleOf,
 } from "@derive-to/dashboards-core";
 import type { KeyboardEvent, MouseEvent } from "react";
 import { formatCell } from "../format";
@@ -42,7 +43,7 @@ type Answer = {
 	drill?: AnswerDrill;
 };
 
-const isLine = (c: ResultColumn) => c.id.startsWith("m") || c.id.startsWith("c");
+const isLine = (c: ResultColumn) => roleOf(c) === "measure" || roleOf(c) === "calc";
 
 /** A mark's name for a screen reader: its groups, then its value. */
 function markLabel(

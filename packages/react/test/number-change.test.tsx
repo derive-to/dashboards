@@ -8,7 +8,7 @@ afterEach(cleanup);
 /** A number tile answer with the period before: now and was as exact decimals. */
 const answer = (now: string, was: string) =>
 	({
-		columns: [{ id: "m1", label: "Revenue", type: "decimal" }],
+		columns: [{ id: "m1", role: "measure", label: "Revenue", type: "decimal" }],
 		rows: [[{ t: "decimal", v: now }]],
 		compare: { rows: [[{ t: "decimal", v: was }]] },
 	}) as unknown as TileAnswer;

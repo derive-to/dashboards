@@ -31,9 +31,9 @@ const receipt = {
 const answer: TileAnswer = {
 	widgetId: "w",
 	columns: [
-		{ id: "d1", label: "Status", type: "string", member: "task.status" },
-		{ id: "d2", label: "Priority", type: "string", member: "task.priority" },
-		{ id: "m1", label: "Tasks", type: "int" },
+		{ id: "d1", role: "dimension", label: "Status", type: "string", member: "task.status" },
+		{ id: "d2", role: "dimension", label: "Priority", type: "string", member: "task.priority" },
+		{ id: "m1", role: "measure", label: "Tasks", type: "int" },
 	],
 	rows: [
 		["open", "high", 2],

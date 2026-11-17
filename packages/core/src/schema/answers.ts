@@ -106,6 +106,7 @@ export const answerSchemas = {
 		command: z.record(z.string(), z.unknown()),
 		query: z.record(z.string(), z.unknown()),
 		picks: z.record(z.string(), z.unknown()),
+		display: z.record(z.string(), z.record(z.string(), z.unknown())),
 		bodies: z.record(z.string(), z.record(z.string(), z.unknown())),
 	}),
 	"/meta/values": values,

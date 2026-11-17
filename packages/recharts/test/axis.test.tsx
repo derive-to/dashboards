@@ -52,7 +52,7 @@ describe("a value axis", () => {
 	});
 
 	it("reaches a stacked bar's total, not its tallest part", () => {
-		const column = { id: "m1", label: "Tasks", type: "int" as const };
+		const column = { id: "m1", role: "measure" as const, label: "Tasks", type: "int" as const };
 		const series = [
 			{ key: "a", label: "A", column, axis: "left" as const },
 			{ key: "b", label: "B", column, axis: "left" as const },

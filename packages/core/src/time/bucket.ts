@@ -1,5 +1,5 @@
 import type { Calendar, Grain } from "../query/types";
-import { formatTextTime, MICROS_PER_HOUR, type Micros } from "./instant";
+import { formatTextTime, MICROS_PER_HOUR, type Micros, parseDate, parseTextTime } from "./instant";
 import { Temporal, zonedAt } from "./temporal";
 import { lastChange, nextChange, startOfDate } from "./zone";
 
@@ -106,6 +106,13 @@ export function bucketLabel(instant: Micros, grain: Grain, calendar: Calendar): 
 	const start = bucketStart(instant, grain, calendar);
 	if (grain === "hour") return formatTextTime(start);
 	return zonedAt(start, calendar.timezone).toPlainDate().toString();
+}
+
+/** The instant a bucket's label starts at: a local date in the zone, or an hour's instant. */
+export function labelStart(label: string, grain: Grain, calendar: Calendar): Micros | undefined {
+	if (grain === "hour") return parseTextTime(label);
+	const date = parseDate(label);
+	return date === undefined ? undefined : startOfDate(date, calendar.timezone);
 }
 
 /** Every bucket label a span touches, in order, including a partial first bucket. */

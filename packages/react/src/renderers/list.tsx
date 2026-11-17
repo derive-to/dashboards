@@ -1,7 +1,9 @@
 import {
+	displayOf,
 	isMark,
 	type ResultCell,
 	type ResultColumn,
+	roleOf,
 	type Widget,
 } from "@derive-to/dashboards-core";
 import type { ReactNode } from "react";
@@ -35,12 +37,7 @@ const initials = (text: string) =>
 		.map((word) => word[0]?.toUpperCase())
 		.join("");
 
-const asText = (value: unknown): string | undefined =>
-	typeof value === "string" ? value : undefined;
-const asList = (value: unknown): readonly string[] | undefined =>
-	Array.isArray(value) && value.every((v) => typeof v === "string") ? value : undefined;
-
-const isValue = (c: ResultColumn) => c.id.startsWith("m") || c.id.startsWith("c");
+const isValue = (c: ResultColumn) => roleOf(c) === "measure" || roleOf(c) === "calc";
 
 /** With no display, the first group is the title, the others the subtitle, the last value the number. */
 function defaults(columns: readonly ResultColumn[]) {
@@ -64,18 +61,20 @@ function answerIds(widget: Widget): ReadonlyMap<string, string> {
 }
 
 function readDisplay(widget: Widget, columns: readonly ResultColumn[]) {
-	const display = widget.display ?? {};
+	const display = displayOf("list", widget.display);
 	const ids = answerIds(widget);
 	const id = (entry: string | undefined) =>
 		entry === undefined ? undefined : (ids.get(entry) ?? entry);
 	const fallback = defaults(columns);
-	const href = asText(display.href);
 	return {
-		title: id(asText(display.title)) ?? fallback.title,
-		subtitle: asList(display.subtitle)?.map((entry) => id(entry) ?? entry) ?? fallback.subtitle,
-		avatar: id(asText(display.avatar)),
-		meta: id(asText(display.meta)) ?? fallback.meta,
-		href: href?.replaceAll(/\{([^}]+)\}/gu, (_, entry: string) => `{${id(entry) ?? entry}}`),
+		title: id(display.title) ?? fallback.title,
+		subtitle: display.subtitle?.map((entry) => id(entry) ?? entry) ?? fallback.subtitle,
+		avatar: id(display.avatar),
+		meta: id(display.meta) ?? fallback.meta,
+		href: display.href?.replaceAll(
+			/\{([^}]+)\}/gu,
+			(_, entry: string) => `{${id(entry) ?? entry}}`,
+		),
 	};
 }
 

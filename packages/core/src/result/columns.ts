@@ -1,8 +1,9 @@
 import { resolveDimension, resolveMeasure } from "../model/member";
 import type { DimensionDef, MeasureDef, Model } from "../model/types";
+import { idRole } from "../query/alias";
 import { formulaRefs } from "../query/formulas";
 import type { FormulaNode, WireQuery } from "../query/types";
-import type { RecordColumn, ResultColumn } from "./types";
+import type { ColumnRole, RecordColumn, ResultColumn } from "./types";
 
 type ColumnType = ResultColumn["type"];
 
@@ -93,8 +94,30 @@ function dimensionColumns(model: Model, query: WireQuery): ResultColumn[] {
 				: (perJoin.get(join) ?? 0) > 1
 					? `${words(join)} ${own.toLowerCase()}`
 					: words(join);
-		return { id: d.id, label, type: dimensionType(resolved?.dimension), member: d.member };
+		return {
+			id: d.id,
+			role: "dimension",
+			label,
+			type: dimensionType(resolved?.dimension),
+			member: d.member,
+			...declaredValues(resolved?.dimension),
+		};
 	});
+}
+
+/** The values a string dimension declares, for a chart to colour by; none for a lookup or a free field. */
+function declaredValues(def: DimensionDef | undefined): { values?: readonly string[] } {
+	const values = def?.kind === "string" ? def.values : undefined;
+	return values === undefined || values === "lookup" ? {} : { values };
+}
+
+/**
+ * What a column is: its `role`, or for a column that has none, what its id names. Every answer
+ * this release makes carries roles; one made a release back does not, and a browser can meet it
+ * while a deploy rolls out, so every reader asks here and none reads the id itself.
+ */
+export function roleOf(column: { id: string; role?: ColumnRole }): ColumnRole {
+	return column.role ?? idRole(column.id);
 }
 
 /**
@@ -107,12 +130,22 @@ export function resultColumns(model: Model, query: WireQuery): ResultColumn[] {
 	const bucket: ResultColumn[] =
 		grain === undefined || query.time === undefined
 			? []
-			: [{ id: "t", label: words(grain), type: "time", member: query.time.dimension, grain }];
+			: [
+					{
+						id: "t",
+						role: "time",
+						label: words(grain),
+						type: "time",
+						member: query.time.dimension,
+						grain,
+					},
+				];
 	const dimensions = dimensionColumns(model, query);
 	const measures = query.measures.map((m): ResultColumn => {
 		const def = resolveMeasure(model, query.source, m.measure);
 		return {
 			id: m.id,
+			role: "measure",
 			label: m.label ?? memberLabel(m.measure, def?.label),
 			type: def === undefined ? "float" : measureType(model, query.source, def),
 			...readsAs(def),
@@ -127,6 +160,7 @@ export function resultColumns(model: Model, query: WireQuery): ResultColumn[] {
 		if (unit !== undefined) units.set(c.id, unit);
 		return {
 			id: c.id,
+			role: "calc",
 			label: c.label ?? `Calc ${i + 1}`,
 			type,
 			...(c.format === undefined ? {} : { format: c.format }),

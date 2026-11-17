@@ -5,8 +5,11 @@ import { describe, expect, it } from "vitest";
 import { ENGINE_VERSION } from "../src/engine/index";
 
 const SRC = join(import.meta.dirname, "../src");
-/** Where answers are made: the engine, and composing a tile's query. */
-const ENTRIES = ["engine/index.ts", "query/compose-tile.ts"];
+/**
+ * Where answers are made: the engine, composing a tile's query, and shaping the answer a cache
+ * keeps (its columns, marked rows and time buckets).
+ */
+const ENTRIES = ["engine/index.ts", "query/compose-tile.ts", "result/index.ts"];
 const IMPORT = /(?:import|export)[^"']*from\s*["'](\.{1,2}\/[^"']+)["']/gu;
 
 /** A relative import's file: the path itself, with ".ts", or its folder's index. */

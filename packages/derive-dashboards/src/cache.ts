@@ -1,5 +1,6 @@
 import {
 	bindPolicy,
+	CONTRACT_VERSION,
 	canonical,
 	type DashOptions,
 	type Model,
@@ -124,6 +125,8 @@ class ResultCache implements Cache {
 		const relative = k.query.time !== undefined && "last" in k.query.time.range;
 		const parts = {
 			v: ENGINE_VERSION,
+			// The answer's shape as a client reads it: an answer cached in another shape is never read.
+			contract: CONTRACT_VERSION,
 			model: await this.#modelHash,
 			tenant,
 			policy: boundPolicies(this.#options.model, k.principal, k.sources),

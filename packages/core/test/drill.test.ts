@@ -140,10 +140,10 @@ describe("a drill's line and its items", () => {
 });
 
 const columns: ResultColumn[] = [
-	{ id: "t", label: "Day", type: "time", member: "task.createdAt", grain: "day" },
-	{ id: "d1", label: "Status", type: "string", member: "task.status" },
-	{ id: "d2", label: "Priority", type: "string", member: "task.priority" },
-	{ id: "m1", label: "Tasks", type: "int" },
+	{ id: "t", role: "time", label: "Day", type: "time", member: "task.createdAt", grain: "day" },
+	{ id: "d1", role: "dimension", label: "Status", type: "string", member: "task.status" },
+	{ id: "d2", role: "dimension", label: "Priority", type: "string", member: "task.priority" },
+	{ id: "m1", role: "measure", label: "Tasks", type: "int" },
 ];
 const calendar = { timezone: "America/New_York", weekStart: 1 as const, fiscalYearStartMonth: 1 };
 
@@ -158,6 +158,12 @@ describe("what a click on a row selects", () => {
 
 	const steps = (picked: ReturnType<typeof rowSelection>) =>
 		"selection" in picked ? picked.selection.steps : picked.refused;
+
+	it("an answer an earlier release sealed, whose columns have no role: read by their ids, the same", () => {
+		const sealedBefore = { ...drawn, columns: columns.map(({ role: _role, ...column }) => column) };
+		for (const row of rows)
+			expect(rowSelection(sealedBefore, row)).toEqual(rowSelection(drawn, row));
+	});
 
 	it("a cell: its day's exact window in the zone (a 25-hour day here), both values, null kept", () => {
 		expect(rowSelection(drawn, rows[1])).toEqual({

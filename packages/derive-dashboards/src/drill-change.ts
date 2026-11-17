@@ -64,7 +64,7 @@ export function otherChange(answer: Answered): Answered {
 	const places = { before: at("c1"), change: at("c2"), size: at("c3") };
 	const total = answer.rows.find((r) => isAll(r));
 	const other = answer.rows.findIndex((r) => isOther(r));
-	const now = answer.columns.findIndex((c) => c.id.startsWith("m"));
+	const now = answer.columns.findIndex((c) => c.role === "measure");
 	if (places.before < 0 || total === undefined || other < 0 || now < 0) return answer;
 	const kept = answer.rows.filter((r) => !isAll(r) && !isOther(r));
 	const row = answer.rows[other] ?? [];

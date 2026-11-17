@@ -14,10 +14,17 @@ describe("an agent's table", () => {
 				],
 			],
 			[
-				{ id: "m1", label: "Rate", type: "decimal", format: "percent", fraction: true },
-				{ id: "c1", label: "Share", type: "decimal", format: "percent" },
-				{ id: "m2", label: "Wait", type: "float", format: "duration" },
-				{ id: "m3", label: "Deals", type: "int" },
+				{
+					role: "measure",
+					id: "m1",
+					label: "Rate",
+					type: "decimal",
+					format: "percent",
+					fraction: true,
+				},
+				{ role: "calc", id: "c1", label: "Share", type: "decimal", format: "percent" },
+				{ role: "measure", id: "m2", label: "Wait", type: "float", format: "duration" },
+				{ role: "measure", id: "m3", label: "Deals", type: "int" },
 			],
 		);
 		expect(text.split("\n")[2]).toBe("| 64.3% | 42.9% | 3.5 d | 11 |");

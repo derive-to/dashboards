@@ -6,6 +6,7 @@ import {
 	canonical,
 	type DashAdapter,
 	type Draft,
+	editedDisplayIssues,
 	type Row,
 	reduceAll,
 	type Tenant,
@@ -109,6 +110,11 @@ export function applyDraft(
 			throw new HttpError(400, "EDIT_REFUSED", outcome.issue.message, {
 				issues: [outcome.issue],
 			});
+		// Checked here, where an edit arrives, and not in the reducer: a draft's stored commands are
+		// replayed through the reducer, and one accepted before options were typed must still replay.
+		const wrong = editedDisplayIssues(current.doc, outcome.doc);
+		if (wrong[0] !== undefined)
+			throw new HttpError(400, "EDIT_REFUSED", wrong[0].message, { issues: wrong });
 		const revision = current.revision + 1;
 		const at = now();
 		const first = Number(row.next_seq);

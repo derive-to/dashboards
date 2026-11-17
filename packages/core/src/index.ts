@@ -156,9 +156,7 @@ export type {
 	TypedQuery,
 	WireQuery,
 } from "./query/types";
-export { memberLabel, recordColumns, resultColumns } from "./result/columns";
-export { isMark, markedRows } from "./result/marks";
-export type * from "./result/types";
+export * from "./result/index";
 export * from "./store/index";
 export * from "./time/index";
 // Every wire type, and everything the entry function infers.

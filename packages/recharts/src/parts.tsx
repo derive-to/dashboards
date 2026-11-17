@@ -1,25 +1,37 @@
+import { displayOf } from "@derive-to/dashboards-core";
 import type { TileRendererProps } from "@derive-to/dashboards-react";
-import { lastBucketOpen } from "@derive-to/dashboards-react";
+import { chartColors, lastBucketOpen } from "@derive-to/dashboards-react";
 import { OTHER_KEY, type Series, type toSeries } from "./series";
 import { cellText } from "./table";
 
-/** A series' colour: the palette in order, and Other always the quiet grey. */
 /** Legend words in the text color: a series' hue marks its swatch, never its name. */
 export const legendText = (value: string) => <span className="dd-chart-legend">{value}</span>;
 
-/** A widget's own colors by series label (`display.colors`), else the palette in order. */
-const colorsOf = (props: TileRendererProps): ReadonlyMap<string, unknown> => {
-	const colors: unknown = props.widget.display?.["colors"];
-	return typeof colors === "object" && colors !== null
-		? new Map(Object.entries(colors))
-		: new Map();
-};
+/** A widget's own colour for a series, by its label (`display.colors`). */
+const ownColor = (props: TileRendererProps, s: Series): string | undefined =>
+	displayOf("line", props.widget.display).colors?.[s.label];
 
-export const color = (props: TileRendererProps, s: Series, i: number) => {
-	const own = colorsOf(props).get(s.label);
-	if (typeof own === "string") return own;
-	return s.key === OTHER_KEY ? "var(--dd-other)" : `var(--dd-series-${(i % 6) + 1})`;
-};
+/** The palette's colours, `--dd-series-1` to `--dd-series-6`. */
+const PALETTE = 6;
+
+/**
+ * Each series with its colour, in the series' order: the widget's own for it, else Other's quiet grey,
+ * else the palette's at the series' slot, which follows the series and not where it is drawn. In
+ * one chart two series share a colour only past the palette's six (`chartColors`).
+ */
+export function seriesColors(props: TileRendererProps, series: readonly Series[]): Painted[] {
+	// A series a host built with no slot goes by where it is drawn.
+	const placed = series.map((s, at) => (s.key === OTHER_KEY ? {} : { slot: s.slot ?? at }));
+	const palette = chartColors(placed, PALETTE);
+	return series.map((s, at) => {
+		const place = palette[at];
+		const fallback = place === undefined ? "var(--dd-other)" : `var(--dd-series-${place + 1})`;
+		return { series: s, color: ownColor(props, s) ?? fallback };
+	});
+}
+
+/** A series of a chart with the colour it is drawn in. */
+export type Painted = { series: Series; color: string };
 
 /**
  * A tooltip's value: the answer's own cell behind the point, in its own series' column, so an
@@ -39,7 +51,11 @@ export function tooltipFormat(props: TileRendererProps, drawn: ReturnType<typeof
 
 /** Each line's own stroke, so series part by shape as well as by color. */
 const DASHES = [undefined, "6 4", "2 3", "10 3 2 3"] as const;
-/** The i-th line's dash, or none for the first: a solid line takes no dash at all. */
+/**
+ * The i-th line's dash, or none for the first: a solid line takes no dash at all. The dash goes
+ * by where the line is drawn, not by its series' slot: its job is to tell the lines of one chart
+ * apart without colour, and two slots four apart would share a dash.
+ */
 export const dashOf = (i: number) => {
 	const dash = DASHES[i % DASHES.length];
 	return dash === undefined ? {} : { strokeDasharray: dash };

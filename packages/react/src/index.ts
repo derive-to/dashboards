@@ -71,6 +71,7 @@ export {
 export { type ListDisplay, ListTile } from "./renderers/list";
 export { type Moved, type Review, useReview } from "./review";
 export { ENGLISH_REVIEW, type ReviewMessages } from "./review-words";
+export { SeriesSlotsContext } from "./scope";
 export {
 	type Drawn,
 	lastBucketOpen,
@@ -80,6 +81,7 @@ export {
 	type Series,
 	toSeries,
 } from "./series";
+export { chartColors, type SeriesSlots, type SplitSeries, seriesSlots } from "./series-slots";
 export { Tile } from "./Tile";
 // The layers <Dashboard> is made of, for a view of a host's own: the dashboard and its
 // current version, its tiles as they stream in, and the whole board (view, draft, review, panels).

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defineModel, resultColumns, shareOf } from "../src/index";
+import { defineModel, resultColumns, roleOf, shareOf } from "../src/index";
 
 const model = defineModel({
 	version: 1,
@@ -13,8 +13,13 @@ const model = defineModel({
 			policy: "all",
 			measures: {},
 			dimensions: {
-				name: { kind: "string", column: "name", collation: "binary" },
-				team: { kind: "string", column: "team", collation: "binary" },
+				name: { kind: "string", column: "name", collation: "binary", values: "lookup" },
+				team: {
+					kind: "string",
+					column: "team",
+					collation: "binary",
+					values: ["Blue", "Green", "Red"],
+				},
 			},
 		},
 		task: {
@@ -78,13 +83,73 @@ describe("result columns", () => {
 			},
 		});
 		expect(columns).toEqual([
-			{ id: "t", label: "Month", type: "time", member: "task.createdAt", grain: "month" },
-			{ id: "d1", label: "Assignee", type: "string", member: "task.assignee.name" },
-			{ id: "d2", label: "Done", type: "boolean", member: "task.done" },
-			{ id: "m1", label: "Count", type: "int" },
-			{ id: "m2", label: "Spend", type: "decimal", unit: "USD" },
-			{ id: "m3", label: "Logged", type: "decimal" },
+			{
+				id: "t",
+				role: "time",
+				label: "Month",
+				type: "time",
+				member: "task.createdAt",
+				grain: "month",
+			},
+			{
+				id: "d1",
+				role: "dimension",
+				label: "Assignee",
+				type: "string",
+				member: "task.assignee.name",
+			},
+			{ id: "d2", role: "dimension", label: "Done", type: "boolean", member: "task.done" },
+			{ id: "m1", role: "measure", label: "Count", type: "int" },
+			{ id: "m2", role: "measure", label: "Spend", type: "decimal", unit: "USD" },
+			{ id: "m3", role: "measure", label: "Logged", type: "decimal" },
 		]);
+	});
+
+	it("say what each column is, so no reader tells a measure from a group by its id", () => {
+		const columns = resultColumns(model, {
+			kind: "aggregate",
+			source: "task",
+			measures: [{ id: "m1", measure: "task.count" }],
+			dimensions: [{ id: "d1", member: "task.done" }],
+			time: {
+				dimension: "task.createdAt",
+				grain: "week",
+				range: { last: 4, unit: "week", includeCurrent: true },
+			},
+			calc: [{ id: "c1", formula: { ref: "m1", of: "total" } }],
+		});
+		expect(columns.map((c) => [c.id, c.role])).toEqual([
+			["t", "time"],
+			["d1", "dimension"],
+			["m1", "measure"],
+			["c1", "calc"],
+		]);
+	});
+
+	it("are read by role, and one with no role (an answer made a release back) by what its id names", () => {
+		expect(roleOf({ id: "m1", role: "calc" })).toBe("calc");
+		expect(["t", "d2", "m1", "c3"].map((id) => roleOf({ id }))).toEqual([
+			"time",
+			"dimension",
+			"measure",
+			"calc",
+		]);
+	});
+
+	it("carry the values a field declares in the model, in its order; none for a lookup or a free field", () => {
+		const [team, name, done] = resultColumns(model, {
+			kind: "aggregate",
+			source: "task",
+			measures: [{ id: "m1", measure: "task.count" }],
+			dimensions: [
+				{ id: "d1", member: "task.assignee.team" },
+				{ id: "d2", member: "task.assignee.name" },
+				{ id: "d3", member: "task.done" },
+			],
+		});
+		expect(team?.values).toEqual(["Blue", "Green", "Red"]);
+		expect(name).not.toHaveProperty("values");
+		expect(done).not.toHaveProperty("values");
 	});
 
 	it("name each column by its field when two reach through the same join", () => {
@@ -137,9 +202,9 @@ describe("result columns", () => {
 			],
 		});
 		expect(columns.slice(2)).toEqual([
-			{ id: "c1", label: "Share of spend", type: "decimal", format: "percent" },
-			{ id: "c2", label: "Calc 2", type: "decimal", format: "currency", unit: "USD" },
-			{ id: "c3", label: "Calc 3", type: "decimal" },
+			{ id: "c1", role: "calc", label: "Share of spend", type: "decimal", format: "percent" },
+			{ id: "c2", role: "calc", label: "Calc 2", type: "decimal", format: "currency", unit: "USD" },
+			{ id: "c3", role: "calc", label: "Calc 3", type: "decimal" },
 		]);
 	});
 });

@@ -5,28 +5,54 @@ import { describe, expect, it } from "vitest";
 import { lastBucketOpen } from "../src/series";
 import { sharedSpan } from "../src/Tile";
 
-const calendar = { timezone: "UTC", weekStart: 1, fiscalYearStartMonth: 1 } as const;
-
-/** A weekly answer whose range ends at `to`, its last bucket the week of Nov 16. */
-const weekly = (to: string) => ({
-	columns: [{ id: "t", label: "Week", type: "time" as const, grain: "week" as const }],
+/** A weekly answer whose last row is the week of Nov 16, as the server names its buckets. */
+const weekly = (partial?: "start" | "end" | "both") => ({
+	columns: [
+		{
+			id: "t",
+			role: "time" as const,
+			label: "Week",
+			type: "time" as const,
+			grain: "week" as const,
+		},
+	],
 	rows: [["2026-11-09"], ["2026-11-16"]],
-	receipt: { range: { from: "2026-08-31T00:00:00Z", to }, calendar },
+	time: {
+		grain: "week" as const,
+		buckets: [
+			{ label: "2026-11-09", from: "2026-11-09T00:00:00Z", to: "2026-11-16T00:00:00Z" },
+			{
+				label: "2026-11-16",
+				from: "2026-11-16T00:00:00Z",
+				to: "2026-11-23T00:00:00Z",
+				...(partial === undefined ? {} : { partial }),
+			},
+		],
+	},
 });
 
 describe("the last time bucket", () => {
-	it("is running while the range ends inside it, and done once the range covers it", () => {
-		expect(lastBucketOpen(weekly("2026-11-17T15:00:00Z"))).toBe(true);
-		expect(lastBucketOpen(weekly("2026-11-22T23:59:59Z"))).toBe(false);
+	it("is running when the server says the range ends inside it, and done when it does not", () => {
+		expect(lastBucketOpen(weekly("end"))).toBe(true);
+		expect(lastBucketOpen(weekly("both"))).toBe(true);
+		expect(lastBucketOpen(weekly())).toBe(false);
+		// A range that only starts inside it has reached its end: its value will not grow.
+		expect(lastBucketOpen(weekly("start"))).toBe(false);
 	});
 
-	it("is never running without a time bucket", () => {
+	it("is read from the last row's own bucket, not the last bucket of the range", () => {
+		const { rows, ...rest } = weekly("end");
+		expect(lastBucketOpen({ ...rest, rows: rows.slice(0, 1) })).toBe(false);
+	});
+
+	it("is never running without a time bucket, or when the server names none", () => {
 		const byStatus = {
-			columns: [{ id: "d1", label: "Status", type: "string" as const }],
+			columns: [{ id: "d1", role: "dimension" as const, label: "Status", type: "string" as const }],
 			rows: [["done"]],
-			receipt: { range: { from: "2026-11-01T00:00:00Z", to: "2026-11-02T00:00:00Z" }, calendar },
 		};
 		expect(lastBucketOpen(byStatus)).toBe(false);
+		const { time: _time, ...unnamed } = weekly("end");
+		expect(lastBucketOpen(unnamed)).toBe(false);
 	});
 });
 
