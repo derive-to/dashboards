@@ -72,6 +72,10 @@ Strongest first. [AGENTS.md](AGENTS.md) has the rules.
    tile at p95.
 6. **Example tests**: one case per validation rule, endpoint and adapter.
 
+On top of the checks, six audits (engineering, developer experience, UX, performance and
+build against spec, twice) grade every PR against a fixed bar of the best open-source projects.
+To run one, ask your coding agent for `/full-audit pr <n>`; see [how to run an audit](docs/audits/README.md).
+
 Dates and time zones use TC39 Temporal with the IANA zone database: buckets, ranges and
 comparisons are checked in nine zones chosen for their daylight-saving and offset quirks, and
 on hand-worked New York clock-change days.

@@ -13,3 +13,6 @@ packages/derive-dashboards/README.md
 
 # The packaged shadcn item is checked in: a test keeps it current with its source.
 !registry/dist/
+
+# Audit scratch: reviewers write here, never into tracked files.
+.audit/

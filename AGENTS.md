@@ -60,17 +60,34 @@ When you fix a bug, first add the theorem or law that would have caught it.
 
 ## Audit
 
-`.agents/skills/eng-audit` grades the code out of 100, plus up to 10 bonus points for
-formal proofs. Run it on a change before pushing to main, and on the whole codebase at the
-end of each milestone; reports go in `docs/audits/`. Proofs are a bonus: the base grade asks
-that the key rules (access, filters, exact numbers, time, grouping, input) are checked by
+Six reviews grade the library, each a committed skill in `.agents/skills/` (mirrored in
+`.claude/skills/`), and all of them score against one fixed bar,
+`.agents/skills/full-audit/references/bar.md`. It pins the comparables per area (dashboards
+and BI, library DX, charts, engineering), so 95 always means "as good as the best of these".
+Change it only in a PR of its own; a score moves only when the code moves.
+
+| Skill | Grades |
+| --- | --- |
+| `eng-audit` | Engineering out of 100 plus a proof bonus: key rules checked, untangled, safe by construction, standard and lean, legible contract |
+| `dx-audit` | Adopting the packages from a fresh host app, timed: install, own rows, SSR, `<Dashboard>`, theming, wrong input, docs, types, bundle |
+| `ux-audit` | Real renders in Aside: themes, phone, hostile data, keyboard, screen reader, touch, computed contrast, colour blindness, states |
+| `perf-audit` | Measured median and p95 at realistic and large sizes, profiles, complexity, render counts, bundle, a 12-tile dashboard |
+| `spec-audit` | Every claim in a named spec tried against hostile valid input, PASS or FAIL with a repro |
+| `full-audit` | All of the above as independent reviewers in parallel (plus Sol on the spec), grade only or `--fix`, report and hub update |
+
+Run `full-audit` on a PR before it merges and on the whole codebase at the end of each
+milestone; run `eng-audit` alone on a change before pushing to main. Reviewers follow
+`.agents/skills/full-audit/references/brief.md`: grade only, scratch in `.audit/`
+(git-ignored), scoped tests, Aside for the browser, every deduction with file:line, a repro and
+the fix, nothing planned credited. Reports go in `docs/audits/`; how to run one is in
+[docs/audits/README.md](docs/audits/README.md). Proofs are a bonus: the base engineering grade
+asks that the key rules (access, filters, exact numbers, time, grouping, input) are checked by
 laws or hand-worked cases. CI enforces the facts it can: `pnpm audit:facts --check` and
 `pnpm lint:errors`.
 
-Every audit and every independent regrade (engineering, developer experience, UX, M2
-direction) also updates the Derive page Derive Dashboards audits
+Every audit and every independent regrade also updates the Derive page Derive Dashboards audits
 (https://derive.to/artifacts/derive-dashboards-audits-0hk33gg4): latest scores, trend, audit
-log and open gaps. The eng-audit skill's handoff says how.
+log and open gaps. The full-audit skill says how.
 
 ## Commands
 
