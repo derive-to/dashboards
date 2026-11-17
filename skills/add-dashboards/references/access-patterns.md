@@ -1,0 +1,86 @@
+# Access patterns
+
+The shapes real apps use to decide who sees what, how to spot each in the code, and how each
+becomes the viewer and the model. Most apps combine two or three.
+
+## Where the current customer comes from
+
+**In the session.** The session carries the active customer (better-auth's organization plugin
+sets `session.activeOrganizationId`; some apps store `currentTeamId` on the user). Spot it: the
+app's queries read the id from the session, not from the URL. The viewer reads it the same way:
+
+```ts
+viewer: async (request) => {
+	const session = await auth.api.getSession({ headers: request.headers });
+	const org = session?.session.activeOrganizationId;
+	if (!session || !org) return null; // signed out, or no organization picked yet
+	return { id: session.user.id, tenant: { org }, roles: [await roleIn(org, session.user.id)] };
+},
+```
+
+**In the URL or a switcher.** Pages live under `/o/[orgUrl]/...` or `/teams/[id]`, or a team
+switcher writes a cookie. Spot it: the page loader takes the id from params and checks
+membership before querying. The page sends the current customer with every dashboards request,
+and the viewer checks membership itself, because anyone can send any header:
+
+```ts
+// page
+const client = createDashboardsClient<typeof dashboards>({ headers: () => ({ "x-tenant": org.id }) });
+// server
+viewer: async (request) => {
+	const session = await getSession(request);
+	const org = request.headers.get("x-tenant");
+	if (!session || !org) return null;
+	const member = await findMembership({ userId: session.user.id, orgId: org }); // the app's own
+	if (!member) return null; // a customer they do not belong to: no viewer at all
+	return { id: session.user.id, tenant: { org }, roles: [member.role] };
+},
+```
+
+Give the provider `viewerKey={`${user.id}:${org.id}`}`, so switching customers starts a fresh
+cache. Documenso, Formbricks, Papermark and Inbox Zero all work this way.
+
+**One customer per person.** Each person belongs to exactly one account (a personal app, or one
+company per login). The tenant is the person or their account; read it from the session.
+
+**One customer for the whole app.** An internal tool or a single-company deployment: no tenant
+at all. Leave `tenant` out of the model; the viewer is just `{ id }`.
+
+## Levels inside a customer
+
+**Teams or workspaces inside an organization.** Members see only the teams they belong to;
+owners and admins see all. Spot it: list queries filter `teamId: { in: myTeamIds }` unless the
+role is admin. The tenant stays the organization, and a row policy narrows within it, using
+an attribute the viewer carries:
+
+```ts
+// viewer: attributes: { teams: memberships.map((m) => m.teamId) }
+policy: { rules: [
+	{ when: { roles: ["OWNER", "ADMIN"] }, allow: "all" },
+	{ allow: { column: "teamId", op: "in", viewer: "attributes.teams" } },
+] },
+```
+
+**Rows a person owns.** "My documents", "my bookings": the list filters `userId = me`.
+`{ allow: { column: "userId", op: "equals", viewer: "id" } }`. Check whether admins see
+everyone's, and say so with a `when: { roles: [...] }` rule first.
+
+**Rows shared with a person.** Recipients, invitees, collaborators: visibility comes from a
+join table. Model the shared table as its own source tied through the parent, or leave it out
+of the dashboards; do not widen the parent's policy to cover it.
+
+## Roles and what they may do
+
+`access.can(viewer, verb, resource)` is separate from which rows are seen: it decides who views
+a dashboard, who edits, who manages, and which fields a person may build widgets from. Copy the
+app's role checks: if only admins change settings in the app, only admins edit dashboards.
+Roles that the app keeps out of data pages (billing-only, guest, viewer-of-one-room) get no
+viewer at all, or a `can` that refuses.
+
+## Things that look like customers and are not
+
+- The sign-in library's own tables: OAuth `Account` rows, `Session`, verification tokens.
+- Billing objects (`Premium`, `Subscription`): many tables point at them, but they are how a
+  customer pays, not who they are. Check which id the list pages filter by.
+- A one-to-one settings table (`OrganisationGlobalSettings`, `PlatformBilling`): it belongs to
+  a customer; it is not one.

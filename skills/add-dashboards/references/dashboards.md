@@ -1,0 +1,46 @@
+# Choosing the dashboards
+
+## Start from the customer's questions
+
+For each table on the shortlist, write the two or three questions a customer of this product
+asks about it, in their words. Each question becomes a tile; a dashboard is one table's
+questions, or one job's ("How is my team doing this month?").
+
+| Product | Questions worth a tile |
+| --- | --- |
+| Scheduling (cal.com) | Bookings per week · busiest event types · no-show and cancellation rate · who on the team takes the most |
+| Signing (Documenso) | Documents sent vs completed · time to complete · stuck documents by status · by team |
+| Surveys (Formbricks) | Responses per week per survey · completion rate · answers to a choice question |
+| Data rooms (Papermark) | Views per week · most viewed documents · average time viewed · visitors by link |
+
+A tile nobody would act on (counts of settings, ids, internal states) does not go in.
+
+## Tile kinds
+
+- `number`: one figure, compared with the period before (`compare: "previous_period"`). The
+  top row of a dashboard, three or four of them.
+- `line`: a measure over time (`grain: "week"`, `fill: "zero"`), the trend under the numbers.
+- `bar`: a measure by a field with a handful of values (`limit: 10`, `other: true`).
+- `table`: the top rows of something ("documents by team"), with `order`, `limit` and `total`.
+
+`line` and `bar` draw with `derive-dashboards/recharts` (`RECHARTS_RENDERERS`); `number` and
+`table` are built in. Layout is a 12-column grid: numbers `w: 3, h: 2`, trend `w: 8, h: 4`
+beside a bar `w: 4, h: 4`, tables full width.
+
+## Controls
+
+A date range control on every dashboard with a time, and a filter control for each field
+people will want to narrow by (status, team, event type). `values: "lookup"` lists the
+values a viewer can see.
+
+## The document
+
+Write each as a code dashboard (`{ key, document }`); `examples/acme` in the library repo
+(`src/dashboards.ts`) is a complete one with every tile kind and control. Pass the list to
+`deriveDashboards({ dashboards })` and open one as `default:<key>`. People can then customize
+their copy in the app.
+
+## Check the numbers
+
+Run every tile as a real person of each customer and read the answers. A tile that is always
+zero, always one bar, or slow, gets rethought: a different measure, a different grain, or out.
