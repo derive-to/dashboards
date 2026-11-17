@@ -9,9 +9,9 @@ questions, or one job's ("How is my team doing this month?").
 | Product | Questions worth a tile |
 | --- | --- |
 | Scheduling (cal.com) | Bookings per week · busiest event types · no-show and cancellation rate · who on the team takes the most |
-| Signing (Documenso) | Documents sent vs completed · time to complete · stuck documents by status · by team |
-| Surveys (Formbricks) | Responses per week per survey · completion rate · answers to a choice question |
-| Data rooms (Papermark) | Views per week · most viewed documents · average time viewed · visitors by link |
+| Web analytics (Umami) | Visitors and page views per day · top pages · top referrers · by country or device |
+| API client (Hoppscotch) | Requests run per week per team · most used collections · who on the team is active |
+| SaaS with teams | Sign-ups and active members per week · activity by member · plan usage against its limit |
 
 A tile nobody would act on (counts of settings, ids, internal states) does not go in.
 

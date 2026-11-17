@@ -22,8 +22,8 @@ export const runtime = "nodejs";
 ## React Router 7 / Remix
 
 A splat route (`api.dashboards.$.ts`) with `loader` and `action` both returning
-`dashboards.handler(request)`. If the app serves its API from Hono inside the Remix server
-(Documenso does), mount it there instead, like its other API routes.
+`dashboards.handler(request)`. If the app serves its API from Hono inside the Remix server,
+mount it there instead, like its other API routes.
 
 ## Hono
 

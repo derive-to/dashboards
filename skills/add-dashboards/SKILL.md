@@ -21,8 +21,8 @@ Work in this order. Each phase ends with something written down; keep those note
 
 Read the README, the route tree, the navigation and two or three of the main pages. Then write
 two lines: what the product does, and who its customers are (a company, a team, a person). Those
-two lines decide everything after, so be concrete: "Documenso: teams send documents for
-signature; customers are organisations with teams inside them."
+two lines decide everything after, so be concrete: "A scheduling app: people and teams take
+bookings; customers are organizations with teams inside them."
 
 ## 2. Find out who may see what
 
@@ -74,8 +74,8 @@ each names the field and the fix.
 ## 5. Design the dashboards
 
 Two or three dashboards, each answering a question a customer of this product has, in the
-product's words: "Are my documents getting signed?", "Which event types are booked, and who
-no-shows?". If the app already shows numbers somewhere (a stats card, an admin page), start
+product's words: "Which event types are booked, and who
+no-shows?", "Which pages bring visitors?". If the app already shows numbers somewhere (a stats card, an admin page), start
 from what it shows. `references/dashboards.md` covers choosing tiles and the document format.
 
 Write them as code dashboards in `dashboards.documents.ts` next to the model. Run every tile once against

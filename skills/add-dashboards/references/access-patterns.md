@@ -38,7 +38,7 @@ viewer: async (request) => {
 ```
 
 Give the provider `viewerKey={`${user.id}:${org.id}`}`, so switching customers starts a fresh
-cache. Documenso, Formbricks, Papermark and Inbox Zero all work this way.
+cache. This is the most common shape in multi-tenant apps.
 
 **One customer per person.** Each person belongs to exactly one account (a personal app, or one
 company per login). The tenant is the person or their account; read it from the session.
@@ -80,7 +80,7 @@ viewer at all, or a `can` that refuses.
 ## Things that look like customers and are not
 
 - The sign-in library's own tables: OAuth `Account` rows, `Session`, verification tokens.
-- Billing objects (`Premium`, `Subscription`): many tables point at them, but they are how a
-  customer pays, not who they are. Check which id the list pages filter by.
-- A one-to-one settings table (`OrganisationGlobalSettings`, `PlatformBilling`): it belongs to
-  a customer; it is not one.
+- Billing objects (a plan or subscription table): many tables point at them, but they are how
+  a customer pays, not who they are. Check which id the list pages filter by.
+- A one-to-one settings or billing table keyed by the customer's id: it belongs to a
+  customer; it is not one.
