@@ -1,0 +1,48 @@
+{
+	"name": "@derive-to/dashboards-charts",
+	"version": "0.0.0",
+	"description": "Charts for Derive Dashboards: pure layout on D3 scales and shapes, drawn as SVG.",
+	"type": "module",
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/derive-to/dashboards.git",
+		"directory": "packages/charts"
+	},
+	"sideEffects": false,
+	"scripts": {
+		"build": "tsdown",
+		"lint:package": "publint run --strict --pack false",
+		"typecheck": "tsc --project tsconfig.json",
+		"test": "vitest run",
+		"lint:types-package": "attw --profile esm-only --pack .",
+		"gallery": "jiti gallery/build.ts"
+	},
+	"files": [
+		"dist",
+		"src"
+	],
+	"main": "./dist/index.mjs",
+	"module": "./dist/index.mjs",
+	"types": "./dist/index.d.mts",
+	"exports": {
+		".": {
+			"dev-source": "./src/index.ts",
+			"types": "./dist/index.d.mts",
+			"default": "./dist/index.mjs"
+		}
+	},
+	"dependencies": {
+		"d3-array": "catalog:",
+		"d3-scale": "catalog:",
+		"d3-shape": "catalog:"
+	},
+	"devDependencies": {
+		"@types/d3-array": "catalog:",
+		"@types/d3-scale": "catalog:",
+		"@types/d3-shape": "catalog:",
+		"fast-check": "catalog:",
+		"jiti": "catalog:"
+	},
+	"private": true
+}
