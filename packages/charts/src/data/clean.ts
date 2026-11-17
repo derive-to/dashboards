@@ -9,7 +9,7 @@ export const drawable = (value: Value | undefined): Value =>
 	value === null || value === undefined || !Number.isFinite(value) ? null : value;
 
 /** A series with every value that cannot be drawn taken as missing. */
-export function cleanSeries(series: Series): Series {
+function cleanSeries(series: Series): Series {
 	const { previous, ...rest } = series;
 	return {
 		...rest,

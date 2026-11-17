@@ -13,7 +13,7 @@ import {
 
 export const env: Env = { width: 640, height: 320, measure: tableMeasure, locale: "en-US" };
 export const usd = measure("Revenue", { currency: "USD" });
-export const rate = measure("Churn", { percent: true, better: "down" });
+const rate = measure("Churn", { percent: true, better: "down" });
 
 type How = { running?: boolean; rate?: boolean; grain?: "day" | "month"; skip?: readonly number[] };
 

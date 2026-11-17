@@ -16,6 +16,8 @@ export type BarRow = {
 	against?: number;
 	/** Everything a limit folded together: the quiet grey, always last. */
 	other?: boolean;
+	/** Its own colour, over the chart's. */
+	color?: string;
 };
 
 export type BarOptions = Header & {
@@ -187,6 +189,7 @@ function stopOf(row: BarRow, at: RowPlace): HoverStop {
 
 /** A row's colour: Other's grey, the context grey when another row has the focus, else the bars' own. */
 function colorOf(row: BarRow, options: BarOptions): Paint {
+	if (row.color !== undefined) return row.color;
 	if (row.other === true) return OTHER;
 	if (options.focus !== undefined && !options.focus.includes(row.label)) return MUTED;
 	return seriesPaint(options.slot ?? 0);
