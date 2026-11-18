@@ -63,7 +63,8 @@ jobs:
 
   # Tests read each package's source (the dev-source condition), so they need no build. The two
   # largest suites are split into shards by vitest, and the cli runs alone (beside three other
-  # suites at once, a CLI test timed out); the small suites share one job; together the jobs run every test file.
+  # suites at once, a CLI test timed out); the small suites share one job, and the charts and their
+  # React package another; together the jobs run every test file.
   test:
     name: Tests, laws and proofs (${{ matrix.name }})
     runs-on: ubuntu-latest
@@ -79,6 +80,7 @@ jobs:
           - { name: server 2/2, filter: derive-dashboards, shard: 2/2 }
           - { name: cli, filter: "@derive-to/dashboards-cli" }
           - { name: react, filter: "@derive-to/dashboards-react", also: "@derive-to/dashboards-recharts example-acme" }
+          - { name: charts, filter: "@derive-to/dashboards-charts", also: "@derive-to/dashboards-charts-react" }
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
