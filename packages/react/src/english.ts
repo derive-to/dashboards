@@ -13,6 +13,7 @@ export const ENGLISH: Messages = {
 	total: "Total",
 	empty: "None",
 	noValue: "–",
+	sortBy: (column) => `Sort by ${column}`,
 	loading: "Loading",
 	noAccess: "You don't have access to this data",
 	noData: "No data for this range",

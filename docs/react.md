@@ -487,8 +487,8 @@ replaces "No data" when its answer has no rows, and a line or bar chart's `displ
 (`{ Failed: "var(--red)" }`) colors a series by its label.
 
 The options of the built-in kinds are typed (`DISPLAY_OPTIONS` in `derive-dashboards/core`):
-every kind takes `keepDateRange` and `empty`; `line` and `bar` take `colors`; `list` takes
-`title`, `subtitle`, `avatar`, `meta` and `href`. An edit that sets or changes one to the wrong
+every kind takes `keepDateRange` and `empty`; `line` and `bar` take `colors`; `table` takes
+`bars`, `heat` and `compact`; `list` takes `title`, `subtitle`, `avatar`, `meta` and `href`. An edit that sets or changes one to the wrong
 type is refused (`EDIT_REFUSED`, with a `DISPLAY_INVALID` issue naming the option), and a
 dashboard defined in code with one stops the server. An option stored before options were
 typed is left as it is and never blocks an edit of something else;
@@ -497,6 +497,35 @@ with the wrong type (of `colors`, only the colours that are not text). An option
 not know is left alone, and a kind of your own keeps its own options, unchecked.
 `/meta/schemas` lists each kind's options as JSON Schema under `display`. `DashboardList` lists `default:` dashboards (the
 ones your server registers in code) under "Built in", above the ones made in the app.
+
+## Tables
+
+A table tile draws every row and column of its answer: the groups, then Other and the total
+under them. Its header is small and muted and stays in sight while the tile scrolls; words keep
+to one line and are cut with an ellipsis (the whole text is the cell's title), and numbers are
+never cut. The first column of words takes the room the numbers leave. Yes and no are quiet
+badges, and a value that is missing is muted.
+
+A click on a column's header sorts by it for that viewer: values largest first, words A to Z,
+then the other way round, then the answer's own order again. Other and the total stay under
+the rows, a row with no value is last either way, and exact amounts are compared by their
+digits. Nothing is saved; the order a dashboard opens in is its query's. A table with a
+subtotal between its groups is not sorted.
+
+Three options on a table widget's `display`:
+
+| Option | Does |
+| --- | --- |
+| `bars: ["m1"]` | Draws a bar in each cell of those query entries, as long as the value is beside the column's largest. A percent is measured against the whole. Other's bar is grey, a value below zero is in the warning colour, and the total has none. |
+| `heat: ["c1"]` | Shades each cell of those entries by its value, darker for more. |
+| `compact: true` | Draws the rows closer together. |
+
+In a tile narrower than about 340px each row becomes a small card: its first cell as its name,
+then each value on a line of its own beside its column's label.
+
+The look is four variables: `--dd-line-soft` (the rule between rows, half the strength of
+`--dd-line`), `--dd-hover` (the wash under the pointer), and `--dd-table-pad-x` and
+`--dd-table-pad-y` (a cell's padding). A bar is drawn in `--dd-series-1`.
 
 ## Your own view
 

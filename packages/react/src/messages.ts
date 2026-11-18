@@ -19,6 +19,8 @@ export type Messages = ReviewMessages &
 		empty: string;
 		/** A number with no value: null, or a division by zero. */
 		noValue: string;
+		/** On a table column's header, which sorts the rows by it: "Sort by Revenue". */
+		sortBy: (column: string) => string;
 		loading: string;
 		noAccess: string;
 		noData: string;

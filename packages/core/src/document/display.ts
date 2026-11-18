@@ -27,7 +27,7 @@ const CHART = { ...SHARED, colors: "colors" } as const;
 /** The options of each kind of widget the library draws, and each option's type. */
 export const DISPLAY_OPTIONS = {
 	number: SHARED,
-	table: SHARED,
+	table: { ...SHARED, bars: "texts", heat: "texts", compact: "boolean" },
 	list: { ...SHARED, title: "text", subtitle: "texts", avatar: "text", meta: "text", href: "text" },
 	line: CHART,
 	bar: CHART,
@@ -37,6 +37,9 @@ export const DISPLAY_OPTIONS = {
 export const DISPLAY_HELP: Readonly<Record<string, string>> = {
 	keepDateRange: "Keep the widget's own date range over the viewer's and the dashboard's.",
 	empty: "What the tile says when its answer has no rows.",
+	bars: "Query entries drawn with a bar in each cell, as long as the value is beside the column's largest.",
+	heat: "Query entries whose cells are shaded by their value, darker for more.",
+	compact: "Draw a table's rows closer together.",
 	colors: "A colour per series, by the series' label: any CSS colour.",
 	title: "The query entry shown as the row's title.",
 	subtitle: "Query entries shown under the title, joined with a dot.",
