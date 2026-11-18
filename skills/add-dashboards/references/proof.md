@@ -22,9 +22,14 @@ Write a throwaway script (keep it out of the commit; paste its output in the PR)
   outright (`viewer`), or the incoming `request` (or its `headers`) to read it the way the route
   does; with `viewer` no session is needed in the script.
 - Ask the app the same question: call its own data functions (the ones its list pages use,
-  such as `getActivityLogs()`) as that person wherever they exist. Write your own query only
-  where the app has none, and then copy its scoping exactly; say which tiles were checked
-  which way.
+  such as `getActivityLogs()`) as that person wherever they exist. If they read the request
+  (Next's `cookies()`, a request-scoped session), call them where they run: with the app's dev
+  server up, request the app's own API route or page data as that person with their session
+  cookie, and read the numbers from that answer. Write your own query only where the app has
+  no such path, copying its scoping exactly; say which tiles were checked which way.
+- Compare the same shape: a "top 10" tile against the app's top 10 by the same order, a
+  windowed tile over the same window. A relative range's previous period ("last 30 days so
+  far") is the same span one period back, ending at the same time of day: compare that.
 - Ask both sides the same question: the tile's own date range (as of the run), its filters and
   its grouping, so the numbers in the screenshots are the ones checked. All-time totals prove
   nothing about a "last 30 days" tile.
@@ -52,7 +57,12 @@ check a signed-out request is refused.
 
 Then stored dashboards: as B, save a customized dashboard; as A, list dashboards, open B's by
 its id, and try to edit it. A must not see it in the list, nor open or change it (unless the
-access map says A may).
+access map says A may). As B's admin, also publish a change to a built-in dashboard, and show
+A still sees the original. Afterwards remove what you saved, so the screenshots show the
+built-ins.
+
+Save every attempt and its answer to `dashboards-proof/crossing.txt`, one line each: by URL,
+by header, by free query, signed out, stored dashboard (list, open, edit), built-in publish.
 
 ## In the PR
 

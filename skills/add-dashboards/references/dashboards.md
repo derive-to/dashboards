@@ -17,8 +17,11 @@ A tile nobody would act on (counts of settings, ids, internal states) does not g
 
 ## In the app's words
 
-When the app is translated, dashboard titles, tile titles and measure labels go through the
-app's own translations, in every language it ships, like its other pages.
+When the app is translated, dashboard titles, tile titles, measure and dimension labels go
+through the app's own translations, in every language it ships, like its other pages. The
+library serves one document per built-in dashboard, so build the documents per language (one
+set per locale the app ships, chosen by the viewer's locale) or pass translated titles to the
+page; say in the PR which you did.
 
 Values must read the way the app shows them. When a column holds codes (`SIGN_IN`,
 `INVITE_TEAM_MEMBER`) and the app's UI maps them to words ("Signed in", "Invited a teammate"),
@@ -55,7 +58,7 @@ their copy in the app.
 
 ## The page
 
-The dashboard is the page: full width, under the app's own header.
+The dashboard is the page: the app's own page container, under its own header.
 
 - Two to five dashboards: tabs in the page header, built with the app's own tab or segmented
   control (copy one from a neighbouring page), each opening `default:<key>`. "New dashboard",

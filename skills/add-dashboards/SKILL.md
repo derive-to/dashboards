@@ -82,8 +82,8 @@ Before writing any code, find what you will copy. Write each with `file:line`:
 | the proof | for each customer question, the app's own data function that answers it (the one behind its list or stats page), if one exists |
 
 If a row has no neighbour (the app has no tabs, no API routes), say so and choose the simplest
-thing that looks like the rest of the app. Every file you write later should be traceable to a
-row of this map.
+thing that looks like the rest of the app (its own link or button styles). Every file you write
+later, the model, the documents and the config included, gets a row; add rows as you go.
 
 ## 5. Ask, once, early
 
@@ -127,10 +127,15 @@ Follow the neighbour map row by row:
 - **Store tables**: `npx derive-dashboards generate` for the app's migration tool. In a Prisma
   app, the SQL goes in a new folder under `prisma/migrations/`; the `dd_` tables stay out of
   `schema.prisma`, and the PR says so.
-- **Page**: behind sign-in, in the navigation, full width, dashboards switched with the app's own
-  tabs; titles through the app's translations (`references/dashboards.md`, The page).
-- **Dependencies**: add `derive-dashboards` (and `recharts` if missing) the way the app installs
-  packages, and nothing else; leave existing versions and package-manager settings alone.
+- **Page**: behind sign-in, in the navigation, in the app's own page container (the width its
+  other pages use), dashboards switched with the app's own tabs; titles and labels through the
+  app's translations; matching its light and dark modes (`references/dashboards.md`, The page).
+- **Dependencies**: add `derive-dashboards`, `recharts` if missing, and nothing else; leave
+  existing versions and package-manager settings alone. Read the database through the client
+  the app already has: `nodePostgres(pool)` for `pg`, or `postgresConnection` and
+  `postgresStore` with `run` and `transaction` over postgres.js, Prisma's driver adapter or
+  Kysely (docs/quick-start.md). Add `pg` only when the app has no Postgres client the library
+  can use, and say why.
 - **Hooks and checks**: never skip the app's commit hooks; run its lint and type check on the
   files you touched. `npx derive-dashboards doctor`: act on the lines about what you built.
 
@@ -143,6 +148,9 @@ each customer; a person with nothing sees nothing; and attempts to cross custome
 stored dashboards included. A proof part you could not do is the first line of the PR, with why.
 
 ## 9. Check, then open the PR
+
+Write the PR last, after the proof, so it shows what is true now (screenshots included); update
+it if anything changes after.
 
 Grade yourself against `references/review.md`, line by line, and fix what is missing before you
 write the PR. Then write it with `references/pr.md`: what it adds, the access map, the
