@@ -503,6 +503,20 @@ not know is left alone, and a kind of your own keeps its own options, unchecked.
 `/meta/schemas` lists each kind's options as JSON Schema under `display`. `DashboardList` lists `default:` dashboards (the
 ones your server registers in code) under "Built in", above the ones made in the app.
 
+## Export
+
+Every tile with rows has a CSV button beside Rows. It saves the rows and columns the tile shows
+as a file named by the tile's title, made in the browser from the answer the tile already holds:
+nothing more is asked of your server. Numbers are their own digits, never as the tile formats
+them, so an exact amount keeps every digit and a spreadsheet reads a number; a money column's
+heading carries its currency ("Revenue (USD)") and a duration's says seconds. A percent is in
+percent points with its sign (42.5%). A text that begins as a formula does (`=`, `+`, `-`, `@`)
+is led by an apostrophe, so no cell of your data runs as one.
+
+`<DashboardsProvider csv={false}>` leaves the button out. `csvOf(answer, messages)` gives the
+same text for a button of your own, and `exportRows(answer, messages)` the rows before they
+are joined.
+
 ## Your own view
 
 `<Dashboard>` is made of hooks a view of your own can use as they are:
