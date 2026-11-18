@@ -62,12 +62,6 @@ it.
 
 ## Known gaps
 
-- **Whether a measure adds up is guessed.** The model knows whether a measure may be summed
-  (its merge rule), but an answer's column does not carry that yet. A tile guesses from the
-  column's format: a percent is never summed, anything else is. So an average or a max split by
-  a second field is summed into one bar, or stacked into one column, until the answer says
-  whether its measure adds up. This is about the parts of one measure's split; separate
-  measures are never summed or stacked (What a tile draws).
 - **A part period is named in English.** The note on a bucket the data covers only part of
   ("part of the period") reaches the tooltip, the table and the live text in English on a
   translated dashboard, beside "so far" in the dashboards' own words: the dashboards' `Messages`

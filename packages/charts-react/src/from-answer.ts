@@ -39,10 +39,9 @@ import { keyedPoints } from "./point-keys";
  * How a series' values read: by its column's type, unit and format, in the reader's locale. A
  * percent is a share: a change in one is never written as a percent of a percent.
  *
- * Known gap: whether a measure adds up is the model's fact (its merge rule), but an answer's
- * column does not carry it (`ResultColumn` in core). Until it does, it is guessed here: a
- * percent is a rate and is never summed; anything else is taken to add up, so an average or a
- * max split by a second field is summed into one bar.
+ * Whether a measure adds up is the model's fact (its merge rule), which the answer's column
+ * carries: the parts of a split are summed or stacked only where the answer says they add up.
+ * An answer that does not say (one made a release back, or a calc) is taken not to.
  */
 export function measureOf(column: ResultColumn, format: CellFormat): Measure {
 	return {
@@ -50,7 +49,8 @@ export function measureOf(column: ResultColumn, format: CellFormat): Measure {
 		tick: (value) => formatTick(value, column, format.locale),
 		text: (value) => formatCell(value, column, format),
 		...(column.type === "int" ? { whole: true } : {}),
-		...(column.format === "percent" ? { additive: false, share: true } : {}),
+		additive: column.additive === true,
+		...(column.format === "percent" ? { share: true } : {}),
 	};
 }
 

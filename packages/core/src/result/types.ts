@@ -31,6 +31,14 @@ export type ResultColumn = {
 	signed?: true;
 	/** On a ratio read as a percent: its values are fractions of one (0.55 reads 55%), not points. */
 	fraction?: true;
+	/**
+	 * On a measure: whether its values add up across groups, by the model's merge rule. True for
+	 * a count or a sum: the parts of a split may be stacked or summed into a whole. False for an
+	 * average, a rate, a percentile, a minimum, a maximum or a distinct count: a renderer never
+	 * stacks or sums those. Absent on a calc, and on an answer made a release back, which did not
+	 * say: a renderer that must choose keeps what it did before.
+	 */
+	additive?: boolean;
 };
 
 /** A column of a records page: the member it shows, labelled and typed from the model. */

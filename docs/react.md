@@ -298,8 +298,13 @@ Helpers for that, all from `derive-dashboards/react`:
   grain, in a zone: "Nov 9" for a day or week, "Jul 2026" for a month, a date and clock time
   for an hour.
 
-Three things a renderer reads and never works out:
+Four things a renderer reads and never works out:
 
+- **Whether a measure adds up.** A measure's column has `additive`: `true` for a count or a
+  sum, whose parts may be stacked or summed into a whole; `false` for an average, a rate, a
+  percentile, a minimum, a maximum or a distinct count, which a renderer never stacks or sums.
+  It is the model's merge rule, so no renderer guesses from a format. It is absent on a calc and
+  on an answer made a release back; a renderer that must choose there keeps what it did before.
 - **What a column is.** Every column has a `role`: `"time"`, `"dimension"`, `"measure"` or
   `"calc"`. Read it with `roleOf(column)`, never from the first letter of the column's id.
   (`roleOf` also reads an answer made one release back, which has no roles, so a page loaded

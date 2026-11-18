@@ -2,7 +2,7 @@ import { formatInstantAt } from "@derive-to/dashboards-react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { BarTile, LineTile } from "../src/index";
-import { tileProps } from "./answer-parts";
+import { answer, PRIORITY, STATUS, tileProps } from "./answer-parts";
 import { doneByStatusAndPriority, losAngelesNight } from "./answers";
 import { stubResizeObserver } from "./stubs";
 
@@ -33,6 +33,39 @@ describe("a rate split by category", () => {
 		);
 		expect(texts("thead th")).toEqual(["Done · high"]);
 		expect(tip(container)).toBe("doneDone · high100%");
+	});
+});
+
+/** An average by status, split by priority: open's parts are 3 and 5, which are not 8 of anything. */
+const average = (said: { additive?: boolean }) =>
+	answer(
+		[
+			STATUS,
+			PRIORITY,
+			{ id: "m9", role: "measure", label: "Cycle days", type: "decimal", ...said },
+		],
+		[
+			["open", "high", 3],
+			["open", "low", 5],
+			["done", "high", 2],
+		],
+	);
+
+describe("a split of a measure that does not add up", () => {
+	it.each([
+		["the answer says it does not", { additive: false }],
+		["the answer does not say", {}],
+	])("is never summed into one bar when %s: its first part is drawn, and named", (_name, said) => {
+		render(<BarTile {...tileProps(average(said), "bar")} />);
+		expect(group().getAttribute("aria-label")).toBe(
+			"Bar chart of Cycle days · high, 2 rows. Highest: open, 3.",
+		);
+		expect(texts("tbody td")).toEqual(["3", "2"]);
+	});
+
+	it("is summed where the answer says the measure adds up", () => {
+		render(<BarTile {...tileProps(average({ additive: true }), "bar")} />);
+		expect(texts("tbody td")).toEqual(["8", "2"]);
 	});
 });
 

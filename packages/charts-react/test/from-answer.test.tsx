@@ -85,12 +85,18 @@ describe("an answer over time", () => {
 describe("a measure from its column", () => {
 	const column = { id: "m1", role: "measure" as const, label: "Rate", type: "float" as const };
 
-	it("reads counts whole, and a percent as a share, never added up", () => {
+	it("reads counts whole, and a percent as a share", () => {
 		const percent = measureOf({ ...column, format: "percent" }, format);
 		expect(measureOf({ ...column, type: "int" }, format).whole).toBe(true);
 		expect([percent.additive, percent.share]).toEqual([false, true]);
-		const plain = measureOf(column, format);
-		expect([plain.additive, plain.share]).toEqual([undefined, undefined]);
+		expect(measureOf(column, format).share).toBeUndefined();
+	});
+
+	it("adds up only where the answer says so: not where it says no, nor where it does not say", () => {
+		const said = [{ additive: true }, { additive: false }, {}].map(
+			(of) => measureOf({ ...column, ...of }, format).additive,
+		);
+		expect(said).toEqual([true, false, false]);
 	});
 
 	it("says its values as the dashboards' cells and ticks do", () => {
