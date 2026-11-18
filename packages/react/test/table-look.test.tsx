@@ -197,7 +197,8 @@ describe("a table's header", () => {
 			"Refund|Not using it|Too expensive|No reason|Other|Total",
 		]);
 		fireEvent.click(sessions);
-		expect([header(), order()]).toEqual(["none", given]);
+		// A column that is not sorted says nothing of it.
+		expect([header(), order()]).toEqual([null, given]);
 	});
 
 	it("says what a click does, and is plain words where the rows cannot be sorted", () => {

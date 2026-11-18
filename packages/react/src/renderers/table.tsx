@@ -5,7 +5,7 @@ import { nameCut, useFit } from "./table-fit";
 import { Head } from "./table-head";
 import { drawnOf, measuredOf, ROWS_DRAWN } from "./table-measure";
 import { Row } from "./table-row";
-import { isTotal } from "./table-scale";
+import { isSummary, isTotal } from "./table-scale";
 import { orderOf, type Sort, sortable } from "./table-sort";
 
 // The table tile: every row and column of an answer, the groups first, then Other and the total
@@ -35,6 +35,12 @@ function More({ hidden, of, onMore, tile }: MoreProps) {
 function useRows({ answer, widget, locale, messages }: TileRendererProps, sort: Sort | undefined) {
 	const { columns, rows } = answer;
 	const [limit, setLimit] = useState(ROWS_DRAWN);
+	// Another answer is drawn from its first rows again.
+	const [seen, setSeen] = useState(answer);
+	if (seen !== answer) {
+		setSeen(answer);
+		setLimit(ROWS_DRAWN);
+	}
 	const order = useMemo(
 		() => orderOf(rows, columns, { sort, locale }),
 		[rows, columns, sort, locale],
@@ -49,7 +55,9 @@ function useRows({ answer, widget, locale, messages }: TileRendererProps, sort: 
 	const drawMore = () => {
 		setLimit((now) => now + ROWS_DRAWN);
 	};
-	return { measured, order, drawn, drawMore };
+	// The rows a reader counts: Other and a total are not among them.
+	const plain = useMemo(() => rows.filter((cells) => !isSummary(cells)).length, [rows]);
+	return { measured, drawn, drawMore, plain, hidden: order.length - drawn.length };
 }
 
 /** Every row and column: the groups, then Other and the total under them. */
@@ -58,8 +66,7 @@ export function TableTile(props: TileRendererProps) {
 	const [sort, setSort] = useState<Sort>();
 	const [table, fit] = useFit(props.answer);
 	const cards = fit === "cards";
-	const { measured, order, drawn, drawMore } = useRows(props, sort);
-	const hidden = order.length - drawn.length;
+	const { measured, drawn, drawMore, plain, hidden } = useRows(props, sort);
 	const onMore = () => {
 		// The last press takes the button away: the table takes the focus it held.
 		if (hidden <= ROWS_DRAWN) table.current?.focus();
@@ -91,14 +98,17 @@ export function TableTile(props: TileRendererProps) {
 							key={place}
 							cells={rows[place] ?? []}
 							columns={columns}
-							at={{ format: props, measured, place, cards }}
+							format={props}
+							measured={measured}
+							place={place}
+							cards={cards}
 							ruled={isTotal(rows[drawn[i + 1] ?? -1] ?? [])}
 							drill={props.drill}
 						/>
 					))}
 				</tbody>
 			</table>
-			<More hidden={hidden} of={order.length} onMore={onMore} tile={props} />
+			<More hidden={hidden} of={plain} onMore={onMore} tile={props} />
 		</>
 	);
 }

@@ -1,9 +1,12 @@
 import type { ResultColumn } from "@derive-to/dashboards-core";
-import { isValue } from "../columns";
+import { isNumeric } from "../columns";
 import type { Messages } from "../messages";
 import { nextSort, type Sort } from "./table-sort";
 
 // A table's header row: each column's name, which sorts its column for the viewer.
+
+/** A column's name past this many characters breaks over lines; a shorter one keeps to one. */
+const LONG_NAME = 16;
 
 type HeadProps = {
 	columns: readonly ResultColumn[];
@@ -40,14 +43,16 @@ export function Head(props: HeadProps) {
 		<thead role={cards ? "rowgroup" : undefined}>
 			<tr role={cards ? "row" : undefined}>
 				{columns.map((column) => {
-					const way = sort?.id === column.id ? sort.way : "none";
+					// Only the column sorted says so: a "not sorted" on every other header is noise to a screen reader.
+					const way = sorts && sort?.id === column.id ? sort.way : undefined;
 					return (
 						<th
 							key={column.id}
 							scope="col"
 							role={cards ? "columnheader" : undefined}
-							data-numeric={isValue(column)}
-							aria-sort={sorts ? way : undefined}
+							data-numeric={isNumeric(column)}
+							data-long={column.label.length > LONG_NAME ? "true" : undefined}
+							aria-sort={way}
 						>
 							{sorts ? <SortButton {...props} column={column} /> : column.label}
 						</th>

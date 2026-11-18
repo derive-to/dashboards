@@ -126,6 +126,28 @@ describe("a table's rows, sorted by a viewer", () => {
 		expect(firsts).toEqual([-10, -5, 1.25, 1.5, 10]);
 	});
 
+	it("put a value that is not a number with the rows that have none, last either way, and sort the rest", () => {
+		const rows: ResultCell[][] = [5, 1, Number.NaN, 9, 3].map((value, i) => [
+			`row ${String(i)}`,
+			value,
+		]);
+		const firsts = (way: Sort["way"]) =>
+			sortRows(rows, columns, by("m1", way)).map(([, value]) => value);
+		expect(firsts("descending")).toEqual([9, 5, 3, 1, Number.NaN]);
+		expect(firsts("ascending")).toEqual([1, 3, 5, 9, Number.NaN]);
+	});
+
+	it("sort numbers a driver handed over as text by their size, and a text that is no number last", () => {
+		const rows: ResultCell[][] = [
+			["A", "10"],
+			["B", "2"],
+			["C", "100"],
+			["D", "n/a"],
+		];
+		expect(names(sortRows(rows, columns, by("m1", "descending")))).toEqual(["C", "A", "B", "D"]);
+		expect(names(sortRows(rows, columns, by("m1", "ascending")))).toEqual(["B", "A", "C", "D"]);
+	});
+
 	it("are named by their places in the answer, so two rows that read alike stay two rows", () => {
 		const rows: ResultCell[][] = [
 			["A", dec("3")],

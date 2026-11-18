@@ -1,6 +1,6 @@
 import { isMark, type ResultCell, type ResultColumn } from "@derive-to/dashboards-core";
 import type { CSSProperties, HTMLAttributes } from "react";
-import { isValue } from "../columns";
+import { isNumeric, isValue } from "../columns";
 import { formatCell, plotValue } from "../format";
 import type { CellFormat, Messages } from "../messages";
 import { depthOf, reachOf } from "./table-scale";
@@ -158,7 +158,8 @@ export function Cell(props: {
 				{formatCell(cell, column, at.format)}
 			</th>
 		);
-	return isValue(column) ? (
+	// A group that is a number is written as a number is, never cut; one with no value is named as that.
+	return isValue(column) || (isNumeric(column) && cell !== null) ? (
 		<ValueCell cell={cell} column={column} at={at} marks={props.marks} />
 	) : (
 		<WordCell cell={cell} column={column} at={at} />

@@ -31,6 +31,9 @@ describe("the file a tile's answer is saved as", () => {
 		["CON", "_CON.csv"],
 		["lpt1", "_lpt1.csv"],
 		["Console", "Console.csv"],
+		["nul.tar", "_nul.tar.csv"],
+		["Aux. costs", "_Aux. costs.csv"],
+		["COM¹", "_COM¹.csv"],
 		// A CJK character is three bytes: eighty of them are the 240 a name keeps.
 		["収".repeat(120), `${"収".repeat(80)}.csv`],
 		[`${"a".repeat(119)}👩‍👩‍👧 family`, `${"a".repeat(119)}👩‍👩‍👧.csv`],

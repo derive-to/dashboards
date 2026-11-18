@@ -77,11 +77,13 @@ export const plainOf = (value: number): string => plainText(String(value)) ?? St
 
 /**
  * A number's cell as plain decimal text: an exact cell's digits (an exponent written out),
- * else the digits a float is written in. Undefined for a cell that is not a finite number: a
- * float that is not one, or an exact cell whose text is no number.
+ * the digits a float is written in, or a text that is a number's. Undefined for a cell that is
+ * not a finite number: a float that is not one, or a text that is no number.
  */
 export function digitsOf(cell: ResultCell | undefined): string | undefined {
 	if (typeof cell === "number") return Number.isFinite(cell) ? plainOf(cell) : undefined;
+	// A driver may hand a number over as its text.
+	if (typeof cell === "string") return plainText(cell.trim());
 	if (cell !== null && typeof cell === "object" && "v" in cell && typeof cell.v === "string")
 		return plainText(cell.v);
 	return undefined;

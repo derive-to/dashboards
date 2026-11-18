@@ -18,16 +18,25 @@ function namesIn(value: unknown): string[] {
 	return Array.isArray(value) ? value.filter((name) => typeof name === "string") : [];
 }
 
+/** The values of a widget's query: whether a name names one, and the names that do. */
+type Values = { has: (name: string) => boolean; names: readonly string[] };
+
 /**
  * The names a display may give a value of the widget's query: each measure and calc by its
- * own id, and by the id its column has in an answer (m1, c1).
+ * own id, and by the id its column has in an answer (m1, c1). A name is read as a renderer
+ * reads it: as an entry's own id first, so a group whose own id is "m1" is that group, and no
+ * value.
  */
-function valueNames(widget: Widget): ReadonlySet<string> | undefined {
+function valuesOf(widget: Widget): Values | undefined {
 	const query = widget.queries["main"];
 	if (query === undefined) return undefined;
-	const values = [...query.measures, ...(query.calc ?? [])].map((entry) => entry.id);
+	const ids = [...query.measures, ...(query.calc ?? [])].map((entry) => entry.id);
 	const aliases = entryAliases(query);
-	return new Set([...values, ...values.flatMap((id) => aliases.get(id) ?? [])]);
+	const answered = new Set<string>(ids.flatMap((id) => aliases.get(id) ?? []));
+	return {
+		has: (name) => answered.has(aliases.get(name) ?? name),
+		names: [...ids, ...answered],
+	};
 }
 
 /**
@@ -37,7 +46,7 @@ function valueNames(widget: Widget): ReadonlySet<string> | undefined {
  * such option, a widget with no main query, or a display that is not an object.
  */
 export function displayEntryIssues(widget: Widget, path: Issue["path"]): Issue[] {
-	const known = valueNames(widget);
+	const known = valuesOf(widget);
 	const display: unknown = widget.display;
 	if (known === undefined || typeof display !== "object" || display === null) return [];
 	const options = NAMES_VALUES[widget.kind] ?? [];
@@ -47,7 +56,7 @@ export function displayEntryIssues(widget: Widget, path: Issue["path"]): Issue[]
 			.filter((name) => !known.has(name))
 			.map((name) => ({
 				code: "DISPLAY_INVALID" as const,
-				message: `A ${widget.kind}'s ${option} names "${name}", which is not a value of its query. Its values are: ${[...known].join(", ")}.`,
+				message: `A ${widget.kind}'s ${option} names "${name}", which is not a value of its query. Its values are: ${known.names.join(", ")}.`,
 				path: [...path, option],
 			})),
 	);

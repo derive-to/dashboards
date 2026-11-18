@@ -60,6 +60,15 @@ function figures(display: Record<string, unknown>, given = answer, queries = {})
 	];
 }
 
+/** The same answer beside the period before, when there were 5,000 sessions. */
+const compared = {
+	...answer,
+	compare: { rows: [[{ t: "int", v: "5000" }, 31, { t: "decimal", v: "120000.00" }]] },
+} as unknown as TileAnswer;
+
+/** The classes of what a number tile draws, in the order it draws them. */
+const drawn = () => [...document.querySelectorAll(".dd-number > *")].map((part) => part.className);
+
 /** Every change the tile writes. */
 const changes = () =>
 	[...document.querySelectorAll(".dd-number-change")].map((change) => change.textContent);
@@ -107,6 +116,12 @@ describe("a number tile", () => {
 
 	it("passes over a name that reaches a group: only a value is a figure", () => {
 		expect(figures({ value: "d1", secondary: "d1" }, grouped)).toEqual(["30%", undefined]);
+	});
+
+	it("writes the period before under the number it is of, over the second figure", () => {
+		figures({ value: "m1", secondary: "c1" }, compared);
+		expect(drawn()).toEqual(["dd-number-value", "dd-number-before", "dd-number-secondary"]);
+		expect(document.querySelector(".dd-number-before")?.textContent).toBe("+838 from 5,000");
 	});
 
 	it("falls back to its own choice when the entry named to show large is not in the answer", () => {

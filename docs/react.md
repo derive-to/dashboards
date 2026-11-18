@@ -509,7 +509,10 @@ typed is left as it is and never blocks an edit of something else;
 `displayOf(kind, widget.display)` gives a renderer the typed options and leaves out one stored
 with the wrong type (of `colors`, only the colours that are not text). An option the kind does
 not know is left alone, and a kind of your own keeps its own options, unchecked.
-`/meta/schemas` lists each kind's options as JSON Schema under `display`. `DashboardList` lists `default:` dashboards (the
+`sharedDisplay(display)` gives the two options every kind takes, and
+`entryAliases(query)` the id each entry of a widget's query has in an answer, for a renderer of
+your own that reads an option naming an entry. `/meta/schemas` lists each kind's options as JSON
+Schema under `display`. `DashboardList` lists `default:` dashboards (the
 ones your server registers in code) under "Built in", above the ones made in the app.
 
 ## Numbers
@@ -549,8 +552,9 @@ A click on a column's header sorts by it for that viewer: values largest first, 
 then the other way round, then the answer's own order again. Other and the total stay under
 the rows, a row with no value is last either way, and amounts are compared by their digits
 where a float cannot tell them apart. Nothing is saved; the order a dashboard opens in is its
-query's. A group that is a number sorts as a number. A table with a subtotal between its groups
-is not sorted.
+query's. A group that is a number is written as one, to the right and never cut, and sorts as
+one; a number a driver hands over as text sorts by its size too, and a cell that is no number
+is last either way. A table with a subtotal between its groups is not sorted.
 
 Three options on a table widget's `display`:
 
@@ -607,10 +611,11 @@ Other and a total included, so no cell runs as one.
 
 `<DashboardsProvider csv={false}>` leaves the button out. For a button of your own,
 `downloadCsv(title, csvOf(answer, messages))` saves the file the button saves: named by the
-title, less what a file system refuses, and led by a byte order mark, without which a
-spreadsheet misreads any letter outside ASCII. `csvOf(answer, messages)` is the text alone,
+title, less what a file system refuses and with each run of spaces written as one, and led by
+a byte order mark, without which a spreadsheet misreads any letter outside ASCII. `csvOf(answer, messages)` is the text alone,
 and `exportRows(answer, messages)` the rows before they are joined. A cell that is no finite
-number is written as the text it is, guarded as any text.
+number is written as the text it is, guarded as any text. An exact cell written with an
+exponent has it written out, up to a power of four hundred; past that it is written as it is.
 
 ## Your own view
 

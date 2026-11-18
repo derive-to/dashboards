@@ -522,8 +522,12 @@
 		text-transform: uppercase;
 		vertical-align: bottom;
 		border-bottom-color: var(--dd-line);
-		/* A long header gives way to the rows' names by breaking over more lines, of even length, so no word is left alone on the last. */
+		/* A name keeps to one line; a long one (`data-long`) breaks over lines of even length before the table outgrows its tile. */
+		white-space: nowrap;
+	}
+	.dd-table thead th[data-long="true"] {
 		min-inline-size: 9ch;
+		white-space: normal;
 		text-wrap: balance;
 	}
 	.dd-table tbody th {
@@ -639,6 +643,8 @@
 		align-items: center;
 		justify-content: flex-end;
 		gap: 10px;
+		/* Room before the bar, so it reads as its own number's and not the last column's. */
+		margin-inline-start: 16px;
 	}
 	.dd-table-bar-track {
 		inline-size: 56px;

@@ -116,16 +116,16 @@ describe("a table's rows", () => {
 		render(tile({ rows: long(2 * ROWS_DRAWN + 100) }));
 		expect(read()).toHaveLength(ROWS_DRAWN + 2);
 		expect(read().slice(-2)).toEqual(["Other1", "Total2"]);
-		fireEvent.click(screen.getByRole("button", { name: "Show 500 more of 1,102 rows" }));
+		fireEvent.click(screen.getByRole("button", { name: "Show 500 more of 1,100 rows" }));
 		expect(read()).toHaveLength(2 * ROWS_DRAWN + 2);
-		fireEvent.click(screen.getByRole("button", { name: "Show 100 more of 1,102 rows" }));
+		fireEvent.click(screen.getByRole("button", { name: "Show 100 more of 1,100 rows" }));
 		expect(read()).toHaveLength(2 * ROWS_DRAWN + 102);
 		expect(screen.queryByRole("button", { name: /more of/u })).toBeNull();
 	});
 
 	it("give the table the focus the button held, when the last press takes the button away", () => {
 		render(tile({ rows: long(ROWS_DRAWN + 100) }));
-		const more = screen.getByRole("button", { name: "Show 100 more of 602 rows" });
+		const more = screen.getByRole("button", { name: "Show 100 more of 600 rows" });
 		more.focus();
 		fireEvent.click(more);
 		expect(document.activeElement).toBe(screen.getByRole("table"));
@@ -142,6 +142,13 @@ describe("a table's rows", () => {
 		afterClicks("Amount", 1);
 		const first = screen.getByRole("table").querySelector("tbody tr");
 		expect(first?.querySelector(".dd-table-bar-value")?.textContent).toBe("599");
+	});
+
+	it("are drawn from the first again for another answer", () => {
+		const view = render(tile({ rows: long(ROWS_DRAWN + 100) }));
+		fireEvent.click(screen.getByRole("button", { name: "Show 100 more of 600 rows" }));
+		view.rerender(tile({ rows: long(ROWS_DRAWN + 200) }));
+		expect(read()).toHaveLength(ROWS_DRAWN + 2);
 	});
 
 	it("are every row of a table at the limit", () => {

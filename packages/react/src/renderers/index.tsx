@@ -51,7 +51,8 @@ function figuresOf({ answer, widget }: TileRendererProps) {
 			: answer.columns.findIndex((c) => c.id === answerId(entry) && isValue(c));
 	const signed = answer.columns.findIndex((c) => c.signed === true);
 	const asked = at(display.secondary);
-	const second = asked === signed ? -1 : asked;
+	// Any change, not only the first: a second figure is never one.
+	const second = answer.columns[asked]?.signed === true ? -1 : asked;
 	const named = display.value === undefined ? undefined : answerId(display.value);
 	const index = shownIndex(answer.columns, named, second);
 	return { index, second, change: signed === index ? -1 : signed };
@@ -102,8 +103,9 @@ export function NumberTile(props: TileRendererProps) {
 					{formatCell(row?.[change] ?? null, answer.columns[change], props)}
 				</span>
 			)}
-			<Secondary {...props} row={row} at={second} shown={index} />
+			{/* The period before is the large number's, so it stands with it, over the second figure. */}
 			<Before {...props} index={index} />
+			<Secondary {...props} row={row} at={second} shown={index} />
 		</div>
 	);
 }

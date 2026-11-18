@@ -16,10 +16,23 @@ export const fine = (size: number, minute = MINUTE): Intl.NumberFormatOptions =>
  * that is not zero as zero. Then it keeps its first figures (`fine`), so a value never reads
  * as nothing while it is something, nor as a row of zeros.
  */
+/** Whether a number that is not zero would be written as zero with `places` after the point. */
+export const lost = (value: number, places: number) =>
+	value !== 0 && Math.abs(value) < 0.5 * 10 ** -places;
+
 export const digitsFor = (value: number, places: number): Intl.NumberFormatOptions =>
-	value !== 0 && Math.abs(value) < 0.5 * 10 ** -places
-		? fine(Math.abs(value))
-		: { maximumFractionDigits: places };
+	lost(value, places) ? fine(Math.abs(value)) : { maximumFractionDigits: places };
+
+/**
+ * The digits an axis tick is written in, for a value and the whole it is a part of (1, or 100
+ * for percent points). Three figures hold every round step an axis takes (0.025, 12.5, 1.25K),
+ * where one decimal wrote 0.05, 0.1 and 0.15 all as 0.1. Under a millionth of the whole the
+ * figures come with their power of ten.
+ */
+export const tickDigits = (value: number, whole: number): Intl.NumberFormatOptions =>
+	value !== 0 && Math.abs(value) < MINUTE * whole
+		? { notation: "scientific", maximumSignificantDigits: 3 }
+		: { notation: "compact", maximumSignificantDigits: 3 };
 
 /**
  * The digits a percent is written in, from its value and the whole it is a part of (1 for a

@@ -49,12 +49,53 @@ describe("formatCell", () => {
 		expect(formatCell(1e-6, float, EN)).toBe("0.000001");
 	});
 
-	it("writes a tick too small for one decimal by its first figures", () => {
+	it("writes a tick in three figures, so the round steps of an axis read as they are and no two alike", () => {
 		const float = { id: "m1", role: "measure" as const, label: "Rate", type: "float" as const };
-		expect(
-			[0, 0.0002, 0.0004, 0.04, 0.5, 1200].map((tick) => formatTick(tick, float, "en-US")),
-		).toEqual(["0", "0.0002", "0.0004", "0.04", "0.5", "1.2K"]);
-		expect(formatTick(2e-9, float, "en-US")).toBe("2E-9");
+		const ticks = [0, 0.025, 0.05, 0.075, 0.1, 0.125, 0.25, 0.75, 1.25, 12.5, 1250, 45_800];
+		expect(ticks.map((tick) => formatTick(tick, float, "en-US"))).toEqual([
+			"0",
+			"0.025",
+			"0.05",
+			"0.075",
+			"0.1",
+			"0.125",
+			"0.25",
+			"0.75",
+			"1.25",
+			"12.5",
+			"1.25K",
+			"45.8K",
+		]);
+		expect(formatTick(0.0002, float, "en-US")).toBe("0.0002");
+		expect(formatTick(2.5e-9, float, "en-US")).toBe("2.5E-9");
+		expect(formatTick(1250, { ...float, unit: "USD" }, "en-US")).toBe("$1.25K");
+	});
+
+	it("writes a percent tick and a duration tick the same way: 12.5%, 0.02%, 1.25 min", () => {
+		const rate = { id: "c1", role: "calc" as const, label: "Rate", type: "float" as const };
+		const points = { ...rate, format: "percent" as const };
+		expect([12.5, 0.02, 0, 100].map((tick) => formatTick(tick, points, "en-US"))).toEqual([
+			"12.5%",
+			"0.02%",
+			"0%",
+			"100%",
+		]);
+		expect(formatTick(0.125, { ...points, fraction: true }, "en-US")).toBe("12.5%");
+		expect(formatTick(5e-324, points, "en-US")).toBe("5E-324%");
+		const wait = { ...rate, format: "duration" as const };
+		expect([75, 0.25, 7200].map((tick) => formatTick(tick, wait, "en-US"))).toEqual([
+			"1.25 min",
+			"0.25 sec",
+			"2 hr",
+		]);
+	});
+
+	it("never takes an exact amount for zero because a float is too coarse to hold it", () => {
+		const tiny = { t: "decimal" as const, v: `0.${"0".repeat(399)}1` };
+		expect(formatCell(tiny, { type: "decimal" }, EN)).toBe("1E-400");
+		expect(formatCell(tiny, { type: "decimal", unit: "USD" }, EN)).toBe("$1E-400");
+		expect(formatCell(tiny, { type: "decimal", format: "percent" }, EN)).toBe("1E-400%");
+		expect(formatCell({ t: "decimal", v: "0.000" }, { type: "decimal" }, EN)).toBe("0");
 	});
 
 	it("writes zero, and a number its places hold, as before", () => {

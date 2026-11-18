@@ -1,4 +1,5 @@
 import { isMark, type ResultCell, type ResultColumn } from "@derive-to/dashboards-core";
+import { memo } from "react";
 import { isValue } from "../columns";
 import type { TileDrill } from "../drill/props";
 import { Cell, type CellAt } from "./table-cells";
@@ -19,10 +20,9 @@ function spans(cells: readonly ResultCell[]): { cell: ResultCell; at: number; sp
 	return out;
 }
 
-export type RowProps = {
+export type RowProps = Pick<CellAt, "format" | "measured" | "place" | "cards"> & {
 	cells: readonly ResultCell[];
 	columns: readonly ResultColumn[];
-	at: Pick<CellAt, "format" | "measured" | "place" | "cards">;
 	/** Whether the total is the next row: this one's rule is then drawn in full. */
 	ruled: boolean;
 	drill?: TileDrill | undefined;
@@ -35,7 +35,7 @@ const markOf = (cells: readonly ResultCell[]) => {
 };
 
 /** One table row. A row that folds dimensions is a summary, labelled where it folds them. */
-export function Row({ cells, columns, at, ruled, drill }: RowProps) {
+function RowOf({ cells, columns, ruled, drill, ...at }: RowProps) {
 	const mark = markOf(cells);
 	// One line: the row is the mark. Several: each value cell drills its own line.
 	const whole = drill?.props(cells);
@@ -68,3 +68,10 @@ export function Row({ cells, columns, at, ruled, drill }: RowProps) {
 		</tr>
 	);
 }
+
+/**
+ * A row is drawn again only when something of its own changes. A sort moves rows and changes
+ * none, so it draws none of them again: each takes what it is drawn with as it is, not in an
+ * object made anew at every draw.
+ */
+export const Row = memo(RowOf);

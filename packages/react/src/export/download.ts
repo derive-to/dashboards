@@ -10,8 +10,11 @@ const REFUSED = /[\\/:*?"<>|\p{Cc}]+/gu;
 /** The most bytes of a name before its ending: a file system that counts bytes takes 255 for the whole name. */
 const NAME_BYTES = 240;
 
-/** The names a file system keeps for its devices, whatever ending follows them. */
-const DEVICE = /^(?:con|prn|aux|nul|com\d|lpt\d)$/iu;
+/** The names a file system keeps for its devices. It keeps them whatever follows a point after them ("nul.tar"). */
+const DEVICE = /^(?:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[\d¹²³])$/iu;
+
+/** Whether a name is a device's: the part before its first point, less the spaces at its end. */
+const isDevice = (name: string) => DEVICE.test((name.split(".")[0] ?? "").trimEnd());
 
 /** A text as the characters a reader counts, so no letter is parted from its accent. */
 function charactersOf(text: string): string[] {
@@ -51,7 +54,7 @@ export function fileName(title: string, ending: string): string {
 		.replace(/^[. ]+/u, "");
 	const base = startOf(whole).replace(/[. ]+$/u, "");
 	if (base === "") return `data.${ending}`;
-	return `${DEVICE.test(base) ? "_" : ""}${base}.${ending}`;
+	return `${isDevice(base) ? "_" : ""}${base}.${ending}`;
 }
 
 /** The byte order mark: with it first, a spreadsheet reads the file as UTF-8. */
