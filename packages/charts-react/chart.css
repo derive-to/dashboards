@@ -53,10 +53,13 @@
 		white-space: nowrap;
 		z-index: 2;
 	}
+	/* A long name breaks over lines inside the tooltip: it is never drawn past the tooltip's edge. */
 	.dd-c-tip-title {
 		grid-column: 1 / -1;
 		margin-bottom: 3px;
 		font-weight: 600;
+		white-space: normal;
+		overflow-wrap: anywhere;
 	}
 	.dd-c-tip-note {
 		margin-left: 6px;

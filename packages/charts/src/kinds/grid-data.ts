@@ -12,6 +12,11 @@ export type GridData = {
 	columns: readonly Named[];
 	/** `values[row][column]`. */
 	values: readonly (readonly Value[])[];
+	/**
+	 * `texts[row][column]`: a value as the host writes it, where it has its own text for it (an
+	 * exact amount keeps every digit a float would lose); the measure's text where left out.
+	 */
+	texts?: readonly (readonly (string | undefined)[])[];
 };
 
 /** The grid as it can be drawn: a value that is not a finite number is none. */

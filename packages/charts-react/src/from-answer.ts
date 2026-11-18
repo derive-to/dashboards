@@ -8,6 +8,7 @@ import type {
 } from "@derive-to/dashboards-charts";
 import {
 	addsUp,
+	parseTextTime,
 	type ResultColumn,
 	type TileAnswer,
 	type TimeBucket,
@@ -26,7 +27,6 @@ import {
 import { titlesOf } from "./bucket-names";
 import { exactSum } from "./exact-sum";
 import { keyedPoints } from "./point-keys";
-import { millisOfText } from "./text-time";
 
 // From an answer as the dashboards draw it (`toSeries`) to the charts package's data. The answer's
 // columns already say how their values read, so a measure is made from its column, not guessed:
@@ -56,15 +56,23 @@ export function measureOf(column: ResultColumn, format: CellFormat): Measure {
 }
 
 /**
+ * Text time as milliseconds, by core's one reader of it (which brings no calendar library to
+ * the page); undefined when it is not an instant.
+ */
+function millisOf(text: string): number | undefined {
+	const micros = parseTextTime(text);
+	return micros === undefined ? undefined : micros / 1000;
+}
+
+/**
  * A point's time bucket as the charts read it, or undefined when it is missing or unreadable.
  * It keeps the answer's own name for it: a day's name is its local date, which the charts read
  * as it is, where its first instant would read a day early east of UTC.
  */
 function bucketOf(bucket: TimeBucket | undefined): Bucket | undefined {
 	if (bucket === undefined) return undefined;
-	// Read by core's grammar for text time, without its calendar library (`text-time.ts`).
-	const from = millisOfText(bucket.from);
-	const to = millisOfText(bucket.to);
+	const from = millisOf(bucket.from);
+	const to = millisOf(bucket.to);
 	if (from === undefined || to === undefined) return undefined;
 	return {
 		label: bucket.label,

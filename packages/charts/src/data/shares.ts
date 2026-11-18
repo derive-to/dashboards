@@ -13,16 +13,19 @@ import type { Reference, Series, Value } from "./types";
  */
 function shares(series: readonly (readonly Value[])[], places: number): Value[][] {
 	const at = (values: readonly Value[], i: number) => values[i] ?? null;
-	const totals = Array.from({ length: places }, (_v, i) =>
-		series.some((values) => (at(values, i) ?? 0) < 0)
-			? 0
-			: series.reduce((sum, values) => sum + (at(values, i) ?? 0), 0),
-	);
+	// A place's values are read over its largest, so their total never passes what a float
+	// holds: two parts near that limit are each a half, not each nothing of a total past it.
+	const wholes = Array.from({ length: places }, (_v, i) => {
+		const parts = series.map((values) => at(values, i) ?? 0);
+		const most = Math.max(0, ...parts);
+		const whole = parts.some((part) => part < 0) || most <= 0;
+		return { most, total: whole ? 0 : parts.reduce((sum, part) => sum + part / most, 0) };
+	});
 	return series.map((values) =>
 		Array.from({ length: places }, (_v, i) => {
 			const value = at(values, i);
-			const total = totals[i] ?? 0;
-			return value === null || total <= 0 ? null : value / total;
+			const { most, total } = wholes[i] ?? { most: 0, total: 0 };
+			return value === null || total <= 0 ? null : value / most / total;
 		}),
 	);
 }

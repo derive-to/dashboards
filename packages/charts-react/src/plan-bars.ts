@@ -7,7 +7,7 @@ import {
 	type TileRendererProps,
 } from "@derive-to/dashboards-react";
 import { barRowsOf, type From, measureOf } from "./from-answer";
-import { byKey, type Kind, leftOut, oneOf, type Plan } from "./plan-parts";
+import { byKey, type Kind, leftOut, noValue, oneOf, type Plan } from "./plan-parts";
 
 // Bars by category: one value per category, ranked or in the answer's order, each read against
 // a tick when the widget names what to read it against.
@@ -79,7 +79,9 @@ export function byCategory(
 	const measure = split === "first" ? { ...own, label: `${own.label} · ${first.label}` } : own;
 	const bars = barRowsOf(drawn, { ...from, series });
 	const rows = bars.data.map((row) => {
-		const at = drawn.points[bars.pointOf.get(row.key ?? row.label) ?? -1]?.[mark?.key ?? ""];
+		const point = bars.pointOf.get(row.key ?? row.label);
+		const at =
+			mark === undefined || point === undefined ? undefined : drawn.points[point]?.[mark.key];
 		return typeof at === "number" ? { ...row, against: at } : row;
 	});
 	const slot = split === "summed" || first.slot === undefined ? {} : { slot: first.slot };
@@ -92,6 +94,6 @@ export function byCategory(
 		...oneOf(series),
 		notDrawn: barsLeftOut(props, { drawn, series: rest, split }),
 		points: rows.length,
-		empty: rows.every((row) => row.value === null),
+		empty: rows.every((row) => noValue(row.value)),
 	};
 }

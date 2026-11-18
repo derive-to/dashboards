@@ -510,7 +510,9 @@ typed is left as it is and never blocks an edit of something else;
 `displayOf(kind, widget.display)` gives a renderer the typed options and leaves out one stored
 with the wrong type (of `colors`, only the colours that are not text). An option the kind does
 not know is left alone, and a kind of your own keeps its own options, unchecked.
-`sharedDisplay(display)` gives the two options every kind takes, and
+`sharedDisplay(display)` gives the two options every kind takes,
+`answerIds(widget)` (from `derive-dashboards/react`) turns a name a display option gives an
+entry into the id its column has in the answer, and
 `entryAliases(query)` the id each entry of a widget's query has in an answer, for a renderer of
 your own that reads an option naming an entry. `/meta/schemas` lists each kind's options as JSON
 Schema under `display`. `DashboardList` lists `default:` dashboards (the
@@ -633,15 +635,37 @@ What each kind draws, by the shape of its widget's answer:
 | --- | --- | --- |
 | `line` | a line per value or per part of a split | bars, in the answer's order |
 | `bar` | columns: the parts of a split stacked where the value adds up, side by side where it does not, and separate measures side by side | bars ranked by value, Other last; `display.against` puts a tick on each |
-| `area` | a stacked area of the parts of a split where the value adds up, lines where it does not; `display.share: true` fills the plot, each band its share of the whole | bars, in the answer's order |
+| `area` | a stacked area of the parts of a split where the value adds up, lines where it does not, and lines of separate measures (Tasks and Hours are never stacked); `display.share: true` fills the plot, each band its share of the whole, where no part is below zero | bars, in the answer's order |
 | `multiples` | a small chart per series, on one shared scale so their heights compare; `display.ownScales: true` gives each its own | bars, in the answer's order |
-| `heatmap` | a grid: time buckets across, the values of the second field down, each cell shaded by its value | the first field's values down, the second's across |
-| `funnel` | (not over time) | steps in order, each with its share of the first and of the one before |
+| `heatmap` | a grid: time buckets across, the values of the second field down, each cell shaded by its value; with more buckets than the picture has room for, neighbouring buckets share a column, each cell their average | the first field's values down, the second's across |
+| `funnel` | columns over time: a funnel has no time axis | steps in order, each with its share of the first and of the one before |
 
 A funnel's steps are said one of two ways. A query with no field to group by makes each of its
 values a step, in the query's order: three counts of one source read "Started", "Saw an
-offer", "Saved". A query grouped by one field makes each group a step, in the answer's order
-(so order the query), by its first value.
+offer", "Saved". The steps are the values read in the first one's unit: an amount beside counts
+is named under the chart, not drawn as a step. A query grouped by one field makes each group a
+step, in the answer's order (so order the query), by its first value. Where a step is below
+zero the tile draws bars in the steps' order, so the number stays in sight: fewer than none
+cannot have gone on. A share that is not nothing is never written as nothing: three of a
+million read "<0.1%".
+
+A chart over time takes a query with a time grain; the bucket is the x axis and a second field
+splits the series:
+
+```ts
+{
+	kind: "area",
+	title: "Offers shown by week",
+	queries: { main: { kind: "aggregate", source: "offer",
+		measures: [{ id: "shown", measure: "offer.count" }],
+		dimensions: [{ id: "type", member: "offer.type" }],
+		time: { dimension: "offer.shownAt", grain: "week", range: { last: 13, unit: "week", includeCurrent: false } },
+		fill: "zero" } },
+}
+```
+
+A chart's table for a screen reader is captioned by what was drawn: an area tile that drew
+lines says "a line chart".
 
 ```ts
 {
@@ -674,8 +698,29 @@ end label; and with more periods than the plot has pixels, the words a column ch
 ("each column is the average of 4 days") are English on a translated dashboard.
 
 The charts themselves are plain functions with no React in them, for a server-rendered
-picture or a kit of your own: `import { lineChart, barChart, renderSvg } from
-"derive-dashboards/charts"`. Called on their own they do not yet refuse input a tile never
+picture or a kit of your own. Data in, a scene out, `renderSvg` to draw it; `Chart` from
+`derive-dashboards/charts-react` draws the same scene with its tooltip, keyboard and table:
+
+```tsx
+import { barChart, measure, renderSvg, tableMeasure } from "derive-dashboards/charts";
+import { Chart } from "derive-dashboards/charts-react";
+
+const revenue = measure("Revenue", { currency: "USD" });
+const rows = [
+	{ label: "Pro", value: 48_200 },
+	{ label: "Team", value: 31_900 },
+	{ label: "Starter", value: 9_400 },
+];
+
+// On a server, or anywhere with no DOM: the picture as SVG text.
+const svg = renderSvg(
+	barChart(rows, { measure: revenue, sort: "value" }, { width: 480, height: 200, measure: tableMeasure }),
+);
+
+// In React: the chart measures its box and draws for the size it has.
+<Chart draw={(env) => barChart(rows, { measure: revenue, sort: "value" }, env)} height={200} />;
+```
+ Called on their own they do not yet refuse input a tile never
 makes (a series longer than its buckets, buckets out of order, numbers sent as text): pass
 them clean data.
 

@@ -4,7 +4,7 @@ import type { Env, Measure } from "../data/types";
 import { wordsOf } from "../data/words";
 import type { Paint, SceneNode } from "../scene/types";
 import { MARK, MUTED, SPACE, signPaint, TEXT } from "../theme";
-import { type FunnelFlow, type FunnelStep, rateWay } from "./funnel-data";
+import { type FunnelFlow, type FunnelStep, rateWay, stepText } from "./funnel-data";
 import type { FunnelLayout } from "./funnel-layout";
 import { rowBar, rowName } from "./row-chart";
 
@@ -57,7 +57,9 @@ function barNodes(step: FunnelStep, value: number, slot: number, at: FunnelAt): 
 		...(before === null ? [] : [{ ...bar(before, MARK.faint), part: "lost" as const }]),
 		bar(value),
 		// The numbers are written all or none: with no room for the widest, the bars took it back.
-		...(layout.numbers ? labelNodes(value, slot, { ...at, mid }) : []),
+		...(layout.numbers
+			? labelNodes(value, slot, { ...at, mid, text: stepText(step, at.measure) })
+			: []),
 	];
 }
 
@@ -98,9 +100,12 @@ function wordsPlace(
  * it fits nowhere.
  * Both are in ink on the pale remainder; past it the share is a tick's grey.
  */
-function labelNodes(value: number, slot: number, at: FunnelAt & { mid: number }): SceneNode[] {
-	const { env } = at;
-	const text = at.measure.text(value);
+function labelNodes(
+	value: number,
+	slot: number,
+	at: FunnelAt & { mid: number; text: string },
+): SceneNode[] {
+	const { env, text } = at;
 	const wide = env.measure(text, TEXT.value);
 	const share = at.flow.share[slot] ?? null;
 	// The first step is all of them, and the second's share of all is the rate written just over

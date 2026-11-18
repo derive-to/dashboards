@@ -1,4 +1,4 @@
-import { topAsWritten } from "../data/format";
+import { said, topAsWritten } from "../data/format";
 import type { Measure } from "../data/types";
 import { counted, noValue, shownOf, summary } from "../describe";
 import type { HoverStop } from "../scene/types";
@@ -7,6 +7,10 @@ import type { Cell, GridLayout, Spot } from "./grid-layout";
 import { colorOf, type GridAt } from "./grid-marks";
 
 // What a grid says: the summary for a reader who cannot see it, and what a pointer finds on a cell.
+
+/** A cell's value as the host writes it, where it gave its own text for it. */
+const writtenAt = (data: GridData, at: { row: number; column: number }) =>
+	said(data.texts?.[at.row]?.[at.column]);
 
 /**
  * What a pointer finds on a place in the grid: its row and column, as the data names them, and
@@ -30,7 +34,7 @@ function stopOf(place: Spot | Cell, data: GridData, at: GridAt): HoverStop {
 						{
 							key: "value",
 							label: at.measure.label,
-							value: at.measure.text(value.value),
+							value: writtenAt(data, place) ?? at.measure.text(value.value),
 							color: colorOf(value, at),
 							...middle,
 						},
@@ -52,13 +56,13 @@ function highestOf(data: GridData, measure: Measure): string | undefined {
 	const cells = data.rows.flatMap((row, r) =>
 		data.columns.flatMap((column, c) => {
 			const value = data.values[r]?.[c] ?? null;
-			return value === null ? [] : [{ row, column, value }];
+			return value === null ? [] : [{ row, column, value, at: { row: r, column: c } }];
 		}),
 	);
 	const top = topAsWritten(cells, (cell) => cell.value, measure.text);
-	return top === undefined
-		? undefined
-		: `Highest: ${top.row.label} · ${top.column.label}, ${measure.text(top.value)}`;
+	if (top === undefined) return undefined;
+	const written = writtenAt(data, top.at) ?? measure.text(top.value);
+	return `Highest: ${top.row.label} · ${top.column.label}, ${written}`;
 }
 
 /** The grid in words: what it is of, its rows and how many have room, its columns, its highest cell, and how many cells are empty. */

@@ -1,16 +1,29 @@
 import { type GridData, gridChart, type HoverStop, pairKey } from "@derive-to/dashboards-charts";
 import { roleOf } from "@derive-to/dashboards-core";
-import type { Drawn, Series, TileRendererProps } from "@derive-to/dashboards-react";
+import {
+	type Drawn,
+	pointText,
+	type Series,
+	type TileRendererProps,
+} from "@derive-to/dashboards-react";
 import { type From, measureOf, timeTableOf } from "./from-answer";
-import { leftOut, type Plan } from "./plan-parts";
+import { fitGrid } from "./grid-fit";
+import { leftOut, noValue, type Plan } from "./plan-parts";
 import { keyedPoints } from "./point-keys";
 
 // A heat grid: one value by two fields, each cell shaded by its value. Over time the buckets
 // run across and the other field's values down; with no time axis the first field's values
 // run down and the second's across. A cell is one row of the answer, which a click opens.
 
-/** A grid's data, and for each cell's key the point and the series it is the value of. */
-type Grid = { data: GridData; cells: ReadonlyMap<string, { point: number; series: Series }> };
+/**
+ * A grid's data, for each cell's key the point and the series it is the value of, and the rows
+ * of the answer with no place in it (a row with no time bucket), by their names.
+ */
+type Grid = {
+	data: GridData;
+	cells: ReadonlyMap<string, { point: number; series: Series }>;
+	unplaced?: readonly string[];
+};
 
 /** The values of each series at each point, as numbers: a cell with none is empty. */
 const valueAt = (drawn: Drawn, point: number, series: Series) => {
@@ -38,18 +51,22 @@ function overTime(props: TileRendererProps, drawn: Drawn, from: From): Grid | un
 	const rows = series.map((s) => ({ label: s.label, key: s.key }));
 	const cells = new Map(
 		series.flatMap((s) =>
-			buckets.map((bucket) => {
-				const point = timed.pointOf.get(bucket.label) ?? -1;
-				return [pairKey(s.key, bucket.label), { point, series: s }] as const;
+			buckets.flatMap((bucket) => {
+				const point = timed.pointOf.get(bucket.label);
+				return point === undefined
+					? []
+					: [[pairKey(s.key, bucket.label), { point, series: s }] as const];
 			}),
 		),
 	);
 	const values = timed.data.series.map((s) => [...s.values]);
-	return { data: { rows, columns, values }, cells };
+	// Each cell is written as the answer writes it, as a line's or a bar's value is.
+	const texts = timed.data.series.map((s) => [...(s.texts ?? [])]);
+	return { data: { rows, columns, values, texts }, cells, unplaced: timed.unplaced };
 }
 
 /** The first field's values down, the second's (or the one measure) across. */
-function byRows(drawn: Drawn): Grid {
+function byRows(drawn: Drawn, from: From): Grid {
 	const series = drawnSeries(drawn);
 	const keyed = keyedPoints(drawn);
 	const rows = keyed.map(({ point, key }) => ({ label: point.x, key }));
@@ -60,7 +77,10 @@ function byRows(drawn: Drawn): Grid {
 		),
 	);
 	const values = keyed.map(({ i }) => series.map((s) => valueAt(drawn, i, s)));
-	return { data: { rows, columns, values }, cells };
+	const texts = keyed.map(({ i }) =>
+		series.map((s) => pointText(from.answer, drawn, { point: i, series: s }, from.format)),
+	);
+	return { data: { rows, columns, values, texts }, cells };
 }
 
 /** The word over the row names: the label of the field whose values run down. */
@@ -76,7 +96,7 @@ export function gridPlan(props: TileRendererProps, drawn: Drawn, from: From): Pl
 	const [first] = drawn.series;
 	if (first === undefined) return undefined;
 	const timed = overTime(props, drawn, from);
-	const grid = timed ?? byRows(drawn);
+	const grid = timed ?? byRows(drawn, from);
 	const measure = measureOf(first.column, props);
 	const rowTitle = rowTitleOf(props, timed !== undefined);
 	const others = drawn.series.filter((s) => s.column.id !== first.column.id).map((s) => s.label);
@@ -85,16 +105,20 @@ export function gridPlan(props: TileRendererProps, drawn: Drawn, from: From): Pl
 	return {
 		drawn,
 		drew: "heatmap",
-		draw: (env) =>
-			gridChart(
-				grid.data,
-				{ measure, ...(rowTitle === undefined ? {} : { rowTitle }), ...slot },
+		draw: (env) => {
+			// Only buckets of time share a column: the values of a field are each their own.
+			const fit =
+				timed === undefined ? { data: grid.data, measure } : fitGrid(grid.data, measure, env.width);
+			return gridChart(
+				fit.data,
+				{ measure: fit.measure, ...(rowTitle === undefined ? {} : { rowTitle }), ...slot },
 				env,
-			),
+			);
+		},
 		pointOf: (stop) => cellOf(stop)?.point,
 		seriesOf: (_item, stop) => cellOf(stop)?.series,
-		notDrawn: leftOut(others, { drawn, props }),
+		notDrawn: leftOut(others, { drawn, props, more: grid.unplaced ?? [] }),
 		points: grid.data.rows.length * grid.data.columns.length,
-		empty: grid.data.values.every((row) => row.every((value) => value === null)),
+		empty: grid.data.values.every((row) => row.every((value) => noValue(value))),
 	};
 }

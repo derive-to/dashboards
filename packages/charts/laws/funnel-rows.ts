@@ -53,10 +53,23 @@ export const markedDrops = (scene: Scene): number[] =>
 	of(scene, "leak", "text").map((node) => rowBelow(scene)(node.y));
 
 /**
+ * Whether a share is written truly. One written as under a least ("<0.1%") is a share that is
+ * not nothing, below that least. Any other is the share to the tenth it is written to, and is
+ * written as nothing only when it is nothing.
+ */
+function closeTo(text: string, written: number, rate: number): boolean {
+	if (/<\d/u.test(text)) return rate > 0 && rate < written;
+	const near = Math.abs(written - rate) <= 0.0005 * (1 + 1e-9) + 1e-9 * rate;
+	return near && (written > 0 || rate === 0);
+}
+
+/**
  * Every share written between two rows that is not the share the lower row's step kept of the
  * upper's, to the tenth of a percent it is written to, or whose arrow does not point the way its
- * own number reads against 100% (no arrow at 100%). A share written where its two steps do not
- * both have a value, the upper above zero, is wrong too. Read from the drawn text alone.
+ * own number reads against 100% (no arrow at 100%). A share that is not nothing is never
+ * written as nothing: too small for a tenth of a percent, it is written as under one. A share
+ * written where its two steps do not both have a value, the upper above zero, is wrong too.
+ * Read from the drawn text alone.
  */
 export function ratesMiswritten(scene: Scene, steps: readonly FunnelStep[]): string[] {
 	const between = rowBelow(scene);
@@ -66,8 +79,7 @@ export function ratesMiswritten(scene: Scene, steps: readonly FunnelStep[]): str
 		const before = countOf(steps[i - 1]);
 		const written = percentIn(node.text);
 		if (value === null || before === null || before <= 0 || written === null) return [node.text];
-		const rate = value / before;
-		const close = Math.abs(written - rate) <= 0.0005 * (1 + 1e-9) + 1e-9 * rate;
+		const close = closeTo(node.text, written, value / before);
 		return close && wayIn(node.text) === Math.sign(written - 1) ? [] : [node.text];
 	});
 }

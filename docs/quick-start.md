@@ -234,6 +234,11 @@ const client = createDashboardsClient<typeof dashboards>(); // the handler at /a
 </DashboardsProvider>;
 ```
 
+`RECHARTS_RENDERERS` draws line and bar charts with Recharts. The package's own charts need
+nothing installed and draw four more kinds (area, small multiples, heat grid, funnel): pass
+`CHARTS_RENDERERS` from `derive-dashboards/charts-react` and import its `chart.css`
+([React, Charts](react.md#charts)).
+
 A dashboard defined in code is opened by `default:<key>` (here `default:overview`): the key
 you gave it in `dashboards`. Once someone customizes it, the stored copy keeps that id, so
 links never change. A dashboard people made has its own id, from the list or from

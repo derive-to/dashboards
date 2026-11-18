@@ -40,10 +40,10 @@ naming the kind of chart it drew: a line tile by category draws bars, and says s
   height (its width is measured in the browser) renders a box of that height that holds its
   summary and its table, so a screen reader and a page with no JavaScript have the chart's
   content, and nothing jumps when the picture arrives.
-- **In the browser.** The tiles bring no calendar library and no decimal library to the page:
-  a bucket's edges are read by core's grammar for text time with `Date` (`src/text-time.ts`), and
-  the exact sum of a split's parts is worked in whole numbers (`src/exact-sum.ts`). A law holds
-  each to core's own.
+- **In the browser.** The tiles bring no calendar library and no decimal library to the page.
+  Core's reader of text time and its decimal text need neither (`parseTextTime`, `parseExact`,
+  `formatExact`), so the tiles use core's own, and a law in core holds each to the library it
+  stands in for.
 - **A tooltip stays inside its chart.** It is never wider than the tile. In a tile too short
   for all of a stop's values it holds the ones there is room for, the chosen one among them,
   and counts the rest; as the pointer or the keyboard chooses another value, the ones it holds
@@ -53,7 +53,12 @@ naming the kind of chart it drew: a line tile by category draws bars, and says s
 ## What a tile draws
 
 An area tile, a small-multiples tile, a heat grid and a funnel are described in `docs/react.md`
-(Charts). A tile with no value to draw says `noData`: it is never an empty box. A bar tile's
+(Charts). A tile with no value to draw says `noData`: it is never an empty box. A tile's
+caption names the picture drawn, not the kind asked for: an area tile draws lines of a rate
+and of separate measures, and columns of one period; a funnel tile draws columns of an answer
+over time and bars where a step is below zero. A funnel's steps are the values read in one
+unit. A heat grid over more periods than its picture has room for shares columns, each cell
+the average of its periods, and such a cell opens nothing. A bar tile's
 `display.against` is drawn as a tick on each bar only where it is read in the bars' own unit
 and a bar is left to stand on. With more periods than the plot has pixels, a line keeps the
 least and the most of each pixel column, and columns share a column as tall as their average,

@@ -58,3 +58,10 @@ export const oneOf = (series: readonly Series[]) => {
 /** The point behind a stop's key, in a map from keys to points. */
 export const byKey = (points: ReadonlyMap<string, number>) => (stop: HoverStop) =>
 	points.get(stop.key);
+
+/**
+ * Whether there is no value to draw: none at all, or one that is not a number a chart draws
+ * (not a number, or not finite). A tile with none to draw says so, as one with none at all does.
+ */
+export const noValue = (value: number | null | undefined) =>
+	value === null || value === undefined || !Number.isFinite(value);

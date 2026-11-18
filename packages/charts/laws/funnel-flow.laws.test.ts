@@ -1,8 +1,7 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { percentText } from "../src/data/format";
 import type { FunnelStep, Measure } from "../src/index";
-import { cleaned, flowOf } from "../src/kinds/funnel-data";
+import { cleaned, flowOf, sharePercent } from "../src/kinds/funnel-data";
 import { measures } from "./arbitraries";
 import { stepLists } from "./funnel-cases";
 import { acrossGaps, chained, lowestDrop, negatives, unknown, untied } from "./funnel-flow";
@@ -20,7 +19,7 @@ describe("the flow through a funnel", () => {
 	const flowFrom = (list: readonly FunnelStep[], reads: Measure) =>
 		flowOf(
 			cleaned(list).map((s) => s.value),
-			{ measure: reads, percent: percentText("en-US") },
+			{ measure: reads, percent: sharePercent("en-US") },
 		);
 
 	it("gives each step's value back from its rate and the step before, and its share and the first", () => {

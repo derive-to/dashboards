@@ -81,12 +81,39 @@ function TableOfScene({ scene, caption, noValue = "" }: TableOf) {
 	);
 }
 
+/** The words a scene's table is made of: its columns, and each stop's key, heading and cells. */
+function wordsOf(scene: Scene): string {
+	const { hover } = scene;
+	if (hover === undefined) return "";
+	const rows = hover.stops.map((stop) => [
+		stop.key,
+		rowTitle(stop),
+		stop.items.map((item) => [item.key, cellText(item)]),
+	]);
+	return JSON.stringify([columnsOf(hover), rows]);
+}
+
+/** Each scene's words, worked out once: a scene is compared with the one before and the one after. */
+const WORDS = new WeakMap<Scene, string>();
+function wordsOnce(scene: Scene): string {
+	const known = WORDS.get(scene) ?? wordsOf(scene);
+	WORDS.set(scene, known);
+	return known;
+}
+
+/** Whether two tables read the same: one caption, one word for no value, and the same words. */
+export const sameTable = (a: TableOf, b: TableOf) =>
+	a.caption === b.caption &&
+	a.noValue === b.noValue &&
+	(a.scene === b.scene || wordsOnce(a.scene) === wordsOnce(b.scene));
+
 /**
- * The hidden table, drawn again only when its scene, caption or word for no value change: a
- * pointer moving over the chart lights a new stop many times a second, and the table is most of
- * a chart's elements.
+ * The hidden table, made again only when it would read differently. A pointer moving over the
+ * chart lights a new stop many times a second, and a box that changes size is drawn again at
+ * each step with the same words in it: the table is most of a chart's elements, and neither
+ * makes it again.
  */
-export const SceneTable = memo(TableOfScene);
+export const SceneTable = memo(TableOfScene, sameTable);
 
 /** An item as a phrase: its name, its value, and what it is read against. */
 export const itemText = (item: HoverItem) =>

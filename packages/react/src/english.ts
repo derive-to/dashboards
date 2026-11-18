@@ -4,7 +4,6 @@ import { relativeLabel } from "./filters/days";
 import type { ChartKind, Messages } from "./messages";
 import { ENGLISH_REVIEW } from "./review-words";
 
-/** Every word the built-in components show, in English: the default `messages`. */
 /** What each kind of chart is called, with its article, in a chart's table caption. */
 const CHART_NAMES: Record<ChartKind, string> = {
 	line: "a line chart",
@@ -15,6 +14,7 @@ const CHART_NAMES: Record<ChartKind, string> = {
 	funnel: "a funnel",
 };
 
+/** Every word the built-in components show, in English: the default `messages`. */
 export const ENGLISH: Messages = {
 	...ENGLISH_REVIEW,
 	...ENGLISH_DRILL,

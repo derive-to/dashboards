@@ -3,7 +3,7 @@ import { lengthsOn, type Place } from "../scale/value";
 import type { Box } from "../scene/types";
 import { LINE } from "../theme";
 import type { FunnelOptions } from "./funnel";
-import type { FunnelStep } from "./funnel-data";
+import { type FunnelStep, stepText } from "./funnel-data";
 import { barThick, type Reach, ROW, type RowFrame, reachOf, rowFrame, rowPlot } from "./row-chart";
 
 // Where a funnel's rows go. A funnel is a row chart whose rows may grow taller than a bar row's:
@@ -46,11 +46,8 @@ export function layoutOf(
 		{ header: options, most },
 		env,
 	);
-	const reach = reachOf(
-		frame,
-		values.map((v) => options.measure.text(v)),
-		{ env },
-	);
+	const written = steps.filter((s) => s.value !== null).map((s) => stepText(s, options.measure));
+	const reach = reachOf(frame, written, { env });
 	// The gaps hold words only when the bars keep the thickness they have in the tightest rows.
 	const talks = barThick(frame.rowHeight, TALKING) >= barThick(ROW.least);
 	const kept = steps.slice(0, frame.shown);

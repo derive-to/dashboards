@@ -29,7 +29,7 @@ export function planOf(props: TileRendererProps, kind: Kind): Plan | undefined {
 			: displayOf(kind, props.widget.display).colors;
 	const from = { answer: props.answer, format: props, colors };
 	if (kind === "heatmap") return gridPlan(props, drawn, from);
-	if (kind === "funnel") return funnelPlan(props, drawn);
+	if (kind === "funnel") return funnelPlan(props, drawn, from);
 	return overTime(props, drawn, kind, from) ?? byCategory(props, drawn, kind, from);
 }
 

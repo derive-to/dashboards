@@ -111,7 +111,8 @@ function meanIn(values: readonly Value[], slot: Slot, of: number | undefined): V
 		const value = values[i] ?? null;
 		if (value === null) continue;
 		count += 1;
-		mean += (value - mean) / count;
+		// Each term is divided before it is taken away: the largest less the least is past a float.
+		mean += value / count - mean / count;
 	}
 	if (count === 0) return null;
 	return of === undefined ? mean : mean * (count / of);
