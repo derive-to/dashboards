@@ -47,7 +47,13 @@ person belongs to it. Read them from the service's own helper (`auth()` gives `o
 viewer. This is the most common shape in multi-tenant apps.
 
 **One customer per person.** Each person belongs to exactly one account (a personal app, or one
-company per login). The tenant is the person or their account; read it from the session.
+company per login). The tenant is the person or their account (`tenant: { keys: ["user"] }`,
+each source tied by its user column or through a join to one that has it); read it from the
+session. Check which rows the app shows a person: the ones they own, or also ones they take
+part in (bookings where they are a guest), and say which the dashboards count. Times are each
+person's own: set the dashboard's time zone to the one the app shows them, and say in the PR
+that people in other zones see weeks in that zone (the library does not read a viewer's own
+zone yet).
 
 **One customer for the whole app.** An internal tool or a single-company deployment: no tenant
 at all. Leave `tenant` out of the model; the viewer is just `{ id }`.

@@ -101,7 +101,9 @@ a tile to rethink.
 - **Route**: mount `dashboards.handler` at `/api/dashboards/*` where the app's other API
   routes live (`references/mounting.md`).
 - **Store tables**: `npx derive-dashboards generate` writes them for the app's migration tool;
-  add the migration the way the app adds migrations.
+  add the migration the way the app adds migrations. In a Prisma app, write the SQL
+  (`generate --orm sql`) into a new folder under `prisma/migrations/`; the `dd_` tables stay out
+  of `schema.prisma`, and the PR says so, since `prisma migrate dev` would otherwise see drift.
 - **Page**: a page behind the app's sign-in and an entry in its navigation. Copy the shape of a
   neighbouring page: its layout, its guard, its data loading. Pass the current customer to the
   client when the app keeps it in the URL (`references/access-patterns.md`). The dashboard
