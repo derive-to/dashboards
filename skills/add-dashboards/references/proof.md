@@ -15,8 +15,11 @@ Write a throwaway script (keep it out of the commit; paste its output in the PR)
 
 - Build each person's viewer with the same function the server uses, from a real session if
   the app can make one in a script, or from the values your viewer would produce.
-- Ask the dashboards each tile's question as that viewer, through the server API
-  (`dashboards.api.tile({ viewer, body: { dashboardId, widgetId } })`, or `queryRun`).
+- Ask the dashboards each tile's question as that viewer, through the server API:
+  `dashboards.api.tile({ viewer, body: { dashboardId, widgetId } })` or
+  `dashboards.api.queryRun({ viewer, body: { query } })`. Every server call takes the viewer
+  outright (`viewer`), or the incoming `request` (or its `headers`) to read it the way the route
+  does; with `viewer` no session is needed in the script.
 - Ask the app the same question: call its own data functions (the ones its list pages use,
   such as `getActivityLogs()`) as that person wherever they exist. Write your own query only
   where the app has none, and then copy its scoping exactly; say which tiles were checked

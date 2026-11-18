@@ -102,6 +102,9 @@ a tile to rethink.
   package-manager settings (release-age guards, overrides) to make it install; if one blocks
   it, say so in the PR.
 - Run the app's own lint and type check on the files you touched.
+- `npx derive-dashboards doctor` checks the setup; act on the lines about what you built (the
+  config, the model, the store tables, `DASHBOARDS_SECRET`). Lines about parts you did not use
+  (the copied filter bar, shadcn) do not apply.
 
 ## 7. Prove it
 
