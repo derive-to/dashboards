@@ -12,6 +12,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { isNumberType } from "../columns";
 import { useDashboards } from "../context";
 import { formatCell } from "../format";
 import type { Item } from "../index";
@@ -108,7 +109,7 @@ function Table(props: {
 					<tr>
 						<th scope="col">{named?.label ?? headOf(props.noun) ?? format.messages.drillItem}</th>
 						{rest.map((c) => (
-							<th key={c.member} scope="col">
+							<th key={c.member} scope="col" data-numeric={isNumberType(c.type)}>
 								{c.label}
 							</th>
 						))}
@@ -123,7 +124,7 @@ function Table(props: {
 								</Opener>
 							</th>
 							{rest.map((c) => (
-								<td key={c.member}>
+								<td key={c.member} data-numeric={isNumberType(c.type)}>
 									{formatCell(item.values[c.member] ?? null, columnShape(c), cell)}
 								</td>
 							))}

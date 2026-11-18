@@ -41,6 +41,8 @@ export const MODEL_ISSUES = {
 	JOIN_ON_EMPTY: "A join has no column pair.",
 	JOIN_TARGET_UNKNOWN: "A join targets a source that does not exist.",
 	KEY_MISSING: "A source has no unique key.",
+	MEASURE_MERGE:
+		'A measure has a merge its kind cannot take: a count or a sum takes "sum", a min "min", a max "max", an average or a distinct count none of them. Every kind takes "none".',
 	MEMBER_NAME_CLASH: "Two members of a source share a name.",
 	MODEL_FIELD_UNKNOWN:
 		"The model holds a field the library does not know: a misspelling, or a field of another kind.",

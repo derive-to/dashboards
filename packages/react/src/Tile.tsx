@@ -3,6 +3,7 @@ import { memo, type ReactNode, useContext, useState } from "react";
 import { useDashboards } from "./context";
 import { useTileDrill } from "./drill/host";
 import type { TileDrill } from "./drill/props";
+import { ExportButton } from "./export/ExportButton";
 import { formatInstantAt } from "./format";
 import { SeriesSlotsContext } from "./scope";
 import { seriesSlots } from "./series-slots";
@@ -193,6 +194,9 @@ export const Tile = memo(function Tile(props: Props) {
 						>
 							{messages.rows}
 						</button>
+					) : null}
+					{drawable(props.result) ? (
+						<ExportButton title={props.widget.title} answer={props.result} />
 					) : null}
 					{props.actions}
 				</span>

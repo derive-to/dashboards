@@ -5,7 +5,7 @@ real app. It keeps a Postgres database (PGlite) in `.data/`, filled with two wor
 people, projects, tasks and invoices (the same data every run), and serves the full app:
 
 ```bash
-pnpm -r build && pnpm --filter example-acme build:web && pnpm --filter example-acme serve
+pnpm build && pnpm --filter example-acme build:web && pnpm --filter example-acme serve
 ```
 
 Open http://localhost:4317 and sign in as one of four:

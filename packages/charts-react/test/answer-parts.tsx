@@ -47,14 +47,28 @@ export const PRIORITY: ResultColumn = {
 	type: "string",
 	member: "task.priority",
 };
-export const TASKS: ResultColumn = { id: "m1", role: "measure", label: "Tasks", type: "int" };
-export const HOURS: ResultColumn = { id: "m2", role: "measure", label: "Hours", type: "int" };
+// Counts and sums add up, as the model's merge rule says of them; a rate does not.
+export const TASKS: ResultColumn = {
+	id: "m1",
+	role: "measure",
+	label: "Tasks",
+	type: "int",
+	additive: true,
+};
+export const HOURS: ResultColumn = {
+	id: "m2",
+	role: "measure",
+	label: "Hours",
+	type: "int",
+	additive: true,
+};
 export const REVENUE: ResultColumn = {
 	id: "m3",
 	role: "measure",
 	label: "Revenue",
 	type: "decimal",
 	unit: "USD",
+	additive: true,
 };
 export const DONE: ResultColumn = {
 	id: "m4",
@@ -63,14 +77,22 @@ export const DONE: ResultColumn = {
 	type: "float",
 	format: "percent",
 	fraction: true,
+	additive: false,
 };
-export const AMOUNT: ResultColumn = { id: "m5", role: "measure", label: "Amount", type: "decimal" };
+export const AMOUNT: ResultColumn = {
+	id: "m5",
+	role: "measure",
+	label: "Amount",
+	type: "decimal",
+	additive: true,
+};
 /** A count of something, a measure in the same unit as every other count. */
 const count = (id: string, label: string): ResultColumn => ({
 	id,
 	role: "measure",
 	label,
 	type: "int",
+	additive: true,
 });
 /** Three more counts, for an answer with more measures than a note names. */
 export const MORE_COUNTS = [count("m6", "Bugs"), count("m7", "Reviews"), count("m8", "Deploys")];

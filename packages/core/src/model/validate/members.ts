@@ -164,6 +164,40 @@ function percentileIssues(measure: Aggregate, path: Path): Issue[] {
 	return when(bad, "PERCENTILE_MERGE", [...path, "merge"], message);
 }
 
+type Mergeable = Exclude<MeasureDef, { kind: "ratio" | "percentile" }>;
+
+/**
+ * What each kind is called, and the merge its values over parts combine into the whole by:
+ * counts and sums add up, a least or greatest value is the least or greatest of the parts'.
+ * An average and a distinct count have none: neither can be made from its parts' values.
+ */
+const MERGED: Record<
+	Mergeable["kind"] | "distinct",
+	readonly [name: string, by?: "sum" | "min" | "max"]
+> = {
+	count: ["A count", "sum"],
+	distinct: ["A distinct count"],
+	sum: ["A sum", "sum"],
+	min: ["A min", "min"],
+	max: ["A max", "max"],
+	avg: ["An average"],
+};
+
+/**
+ * A merge says how a measure's parts combine, and an answer's column tells a chart from it
+ * whether to add them up. So it must be true of the kind: "none", or the kind's own.
+ */
+function mergeIssues(measure: Mergeable, path: Path): Issue[] {
+	const distinct = measure.kind === "count" && measure.distinct !== undefined;
+	const [name, by] = MERGED[distinct ? "distinct" : measure.kind];
+	const message =
+		by === undefined
+			? `${name} cannot be merged from parts; its merge must be "none".`
+			: `${name} is merged by "${by}"; its merge must be "${by}" or "none".`;
+	const bad = measure.merge !== "none" && measure.merge !== by;
+	return when(bad, "MEASURE_MERGE", [...path, "merge"], message);
+}
+
 /** The checks that apply only to a measure with an exact or float number type. */
 function numberIssues(measure: Aggregate, path: Path): Issue[] {
 	if (measure.kind === "percentile") return [];
@@ -197,5 +231,7 @@ export function measureIssues(
 	const where = measure.where
 		? modelFilterIssues(model, sourceName, measure.where, [...path, "where"])
 		: [];
-	return measure.kind === "count" ? where : [...where, ...aggregateIssues(source, measure, path)];
+	if (measure.kind === "count") return [...where, ...mergeIssues(measure, path)];
+	const merge = measure.kind === "percentile" ? [] : mergeIssues(measure, path);
+	return [...where, ...aggregateIssues(source, measure, path), ...merge];
 }

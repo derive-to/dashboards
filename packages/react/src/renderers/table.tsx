@@ -1,0 +1,114 @@
+import { displayOf } from "@derive-to/dashboards-core";
+import { useMemo, useState } from "react";
+import type { TileRendererProps } from "./props";
+import { nameCut, useFit } from "./table-fit";
+import { Head } from "./table-head";
+import { drawnOf, measuredOf, ROWS_DRAWN } from "./table-measure";
+import { Row } from "./table-row";
+import { isSummary, isTotal } from "./table-scale";
+import { orderOf, type Sort, sortable } from "./table-sort";
+
+// The table tile: every row and column of an answer, the groups first, then Other and the total
+// under them. A header sorts its column for the viewer; a widget may ask for bars or shading in
+// its value columns (`display.bars`, `display.heat`) and for closer rows (`display.compact`).
+// Where its columns do not fit its tile, each row is drawn as a card in a narrow tile, and the
+// table scrolls sideways under its first column in a wider one.
+
+type MoreProps = { hidden: number; of: number; onMore: () => void; tile: TileRendererProps };
+
+/** Under a long table that draws its first rows only: the button that draws more. Nothing under a table drawn whole. */
+function More({ hidden, of, onMore, tile }: MoreProps) {
+	if (hidden <= 0) return null;
+	const written = (count: number) => count.toLocaleString(tile.locale);
+	return (
+		<button type="button" className="dd-table-more" onClick={onMore}>
+			{tile.messages.showMoreRows(written(Math.min(hidden, ROWS_DRAWN)), written(of))}
+		</button>
+	);
+}
+
+/**
+ * The rows a table draws, in a viewer's order, and what its value columns are measured against:
+ * each worked out once for an answer, a sort and the rows drawn, not on every draw. A long
+ * table draws its first rows, and more with each press of its button.
+ */
+function useRows({ answer, widget, locale, messages }: TileRendererProps, sort: Sort | undefined) {
+	const { columns, rows } = answer;
+	const [limit, setLimit] = useState(ROWS_DRAWN);
+	// Another answer is drawn from its first rows again.
+	const [seen, setSeen] = useState(answer);
+	if (seen !== answer) {
+		setSeen(answer);
+		setLimit(ROWS_DRAWN);
+	}
+	const order = useMemo(
+		() => orderOf(rows, columns, { sort, locale }),
+		[rows, columns, sort, locale],
+	);
+	const drawn = useMemo(() => drawnOf(order, rows, limit), [order, rows, limit]);
+	// A table drawn whole writes every value once, whatever its order; a long one only the rows drawn.
+	const written = drawn.length < rows.length ? drawn : undefined;
+	const measured = useMemo(
+		() => measuredOf({ answer, widget, locale, messages, drawn: written }),
+		[answer, widget, locale, messages, written],
+	);
+	const drawMore = () => {
+		setLimit((now) => now + ROWS_DRAWN);
+	};
+	// The rows a reader counts: Other and a total are not among them.
+	const plain = useMemo(() => rows.filter((cells) => !isSummary(cells)).length, [rows]);
+	return { measured, drawn, drawMore, plain, hidden: order.length - drawn.length };
+}
+
+/** Every row and column: the groups, then Other and the total under them. */
+export function TableTile(props: TileRendererProps) {
+	const { columns, rows } = props.answer;
+	const [sort, setSort] = useState<Sort>();
+	const [table, fit] = useFit(props.answer);
+	const cards = fit === "cards";
+	const { measured, drawn, drawMore, plain, hidden } = useRows(props, sort);
+	const onMore = () => {
+		// The last press takes the button away: the table takes the focus it held.
+		if (hidden <= ROWS_DRAWN) table.current?.focus();
+		drawMore();
+	};
+	const compact = displayOf("table", props.widget.display).compact === true;
+	const onSort = sortable(rows) ? setSort : undefined;
+	return (
+		<>
+			<table
+				ref={table}
+				className="dd-table"
+				data-density={compact ? "compact" : undefined}
+				data-layout={fit === "columns" ? undefined : fit}
+				role={cards ? "table" : undefined}
+				tabIndex={-1}
+				onPointerOver={nameCut}
+			>
+				<Head
+					columns={columns}
+					sort={sort}
+					onSort={onSort}
+					cards={cards}
+					messages={props.messages}
+				/>
+				<tbody role={cards ? "rowgroup" : undefined}>
+					{drawn.map((place, i) => (
+						<Row
+							key={place}
+							cells={rows[place] ?? []}
+							columns={columns}
+							format={props}
+							measured={measured}
+							place={place}
+							cards={cards}
+							ruled={isTotal(rows[drawn[i + 1] ?? -1] ?? [])}
+							drill={props.drill}
+						/>
+					))}
+				</tbody>
+			</table>
+			<More hidden={hidden} of={plain} onMore={onMore} tile={props} />
+		</>
+	);
+}

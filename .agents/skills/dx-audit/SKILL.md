@@ -24,7 +24,7 @@ fill the target block yourself. Your name is `dx`.
 
 ## Steps
 
-1. **Package the scope as a host gets it.** `pnpm -r build && pnpm smoke:pack` (or `pnpm pack`
+1. **Package the scope as a host gets it.** `pnpm build && pnpm smoke:pack` (or `pnpm pack`
    each public package into `.audit/dx/tarballs/`). Read every `package.json` in scope: `name`,
    `private`, `exports`, `publishConfig`, `peerDependencies`, `sideEffects`, `files`. Check
    `scripts/assemble.mjs`: is each new package part of the published `derive-dashboards`? Is

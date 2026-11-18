@@ -298,8 +298,21 @@ Helpers for that, all from `derive-dashboards/react`:
   grain, in a zone: "Nov 9" for a day or week, "Jul 2026" for a month, a date and clock time
   for an hour.
 
-Three things a renderer reads and never works out:
+Four things a renderer reads and never works out:
 
+- **Whether a column's values add up.** Ask `addsUp(column)` (from `derive-dashboards/core`)
+  before you stack or sum the parts of a split, and never guess from a format. It reads the
+  column's `additive`, which every measure and calc of an answer says. A measure says it by
+  the model's merge rule: `true` for a count or a sum, whose parts make a whole; `false` for
+  an average, a rate, a percentile, a minimum, a maximum or a distinct count. A calc says it
+  by its formula: `true` for one value that adds up, times or over a constant (a share of
+  the total, whose parts add up to within the rounding of each cell); `false` for a rate, a
+  constant offset, a previous value, and a sum or difference of two entries (gross less
+  refunds has no value in a part with no refunds, so that part would be left out whole). The
+  parts are the groups of one time bucket: a share of its bucket adds up across them, which
+  is what a chart stacks, and not across the buckets. There is one rule for an answer that
+  does not say (one from an older server, met while a deploy rolls out): `addsUp` is false,
+  so it is never stacked or summed.
 - **What a column is.** Every column has a `role`: `"time"`, `"dimension"`, `"measure"` or
   `"calc"`. Read it with `roleOf(column)`, never from the first letter of the column's id.
   (`roleOf` also reads an answer made one release back, which has no roles, so a page loaded
@@ -338,7 +351,7 @@ Three things a renderer reads and never works out:
 | Shape | Drawn as | Limits |
 | --- | --- | --- |
 | One key, one or more values | a line or bars per value | two units at most: the first on the left axis, the second on the right; a third is named in `notDrawn` |
-| Two or more keys, one value | bars stacked by the second key ("Design · High"), Other on top | the first value is drawn; the rest are named in `notDrawn` |
+| Two or more keys, one value | bars split by the second key ("Design · High"): stacked, Other on top, where the value adds up (`addsUp`); side by side where it does not (an average, a rate) | the first value is drawn; the rest are named in `notDrawn` |
 | No key | not a chart: use `number` or `table` | — |
 
 A series takes the colour of its slot, `--dd-series-1` to `--dd-series-6` (Other is always
@@ -465,8 +478,8 @@ The pieces `<Dashboard>` uses are exported too: `EditBar`, `ReviewPanel`, `Histo
 
 ## Lists
 
-A `list` widget draws each row of its answer as a line: an avatar, a title, a subtitle and one
-number, each line a link into your app. It is for the short to-do lists on a dashboard ("not
+A `list` widget draws each group of its answer as a line: an avatar, a title, a subtitle and one
+number, each line a link into your app. A row that folds groups (Other, a total) is not a line. It is for the short to-do lists on a dashboard ("not
 read yet", "waiting on you"). `display` names the query's entries; every key is optional.
 
 ```ts
@@ -487,16 +500,122 @@ replaces "No data" when its answer has no rows, and a line or bar chart's `displ
 (`{ Failed: "var(--red)" }`) colors a series by its label.
 
 The options of the built-in kinds are typed (`DISPLAY_OPTIONS` in `derive-dashboards/core`):
-every kind takes `keepDateRange` and `empty`; `line` and `bar` take `colors`; `list` takes
-`title`, `subtitle`, `avatar`, `meta` and `href`. An edit that sets or changes one to the wrong
+every kind takes `keepDateRange` and `empty`; `line` and `bar` take `colors`; `number` takes
+`value` and `secondary`; `table` takes `bars`, `heat` and `compact`; `list` takes `title`,
+`subtitle`, `avatar`, `meta` and `href`. An edit that sets or changes one to the wrong
 type is refused (`EDIT_REFUSED`, with a `DISPLAY_INVALID` issue naming the option), and a
 dashboard defined in code with one stops the server. An option stored before options were
 typed is left as it is and never blocks an edit of something else;
 `displayOf(kind, widget.display)` gives a renderer the typed options and leaves out one stored
 with the wrong type (of `colors`, only the colours that are not text). An option the kind does
 not know is left alone, and a kind of your own keeps its own options, unchecked.
-`/meta/schemas` lists each kind's options as JSON Schema under `display`. `DashboardList` lists `default:` dashboards (the
+`sharedDisplay(display)` gives the two options every kind takes, and
+`entryAliases(query)` the id each entry of a widget's query has in an answer, for a renderer of
+your own that reads an option naming an entry. `/meta/schemas` lists each kind's options as JSON
+Schema under `display`. `DashboardList` lists `default:` dashboards (the
 ones your server registers in code) under "Built in", above the ones made in the app.
+
+## Numbers
+
+A number tile shows one value large: a calc that is not a change when its query has one (a
+rate, a share), else its first value. `display.value` names the query entry to show large
+instead, and `display.secondary` puts a second, smaller figure under it beside that entry's
+label, so one tile reads "5,838" with "30% Save rate" beneath it where two tiles were needed
+before.
+
+```ts
+{
+	kind: "number",
+	title: "Sessions",
+	queries: { main: { kind: "aggregate", source: "session",
+		measures: [{ id: "sessions", measure: "session.count" }, { id: "saved", measure: "session.saved" }],
+		calc: [{ id: "rate", formula: { op: "*", args: [{ op: "/", args: [{ ref: "saved" }, { ref: "sessions" }] }, { lit: 100 }] }, format: "percent", label: "Save rate" }] } },
+	display: { value: "sessions", secondary: "rate" },
+}
+```
+
+An entry is named as the widget's query names it (`"rate"`), or by the id its column has in an
+answer (`"c1"`); a name that is both is the query's own. Only a measure or a calc is a figure.
+Naming the query's one calc as `secondary` leaves the measure large. A change against the
+period before (a calc that reads `previous`) is written once, under the number: it is not
+drawn again as the second figure.
+
+## Tables
+
+A table tile draws the rows and columns of its answer: the groups, then Other and the total
+under them. Its header is small and muted and stays in sight while the tile scrolls; words keep
+to one line and are cut with an ellipsis (a cut text's whole self is its title), and numbers
+are never cut. The first column of words takes the room the numbers leave. Yes and no are
+quiet badges, and a value that is missing is muted.
+
+A click on a column's header sorts by it for that viewer: values largest first, words A to Z,
+then the other way round, then the answer's own order again. Other and the total stay under
+the rows, a row with no value is last either way, and amounts are compared by their digits
+where a float cannot tell them apart. Nothing is saved; the order a dashboard opens in is its
+query's. A group that is a number is written as one, to the right and never cut, and sorts as
+one; a number a driver hands over as text sorts by its size too, and a cell that is no number
+is last either way. A table with a subtotal between its groups is not sorted.
+
+Three options on a table widget's `display`:
+
+| Option | Does |
+| --- | --- |
+| `bars: ["revenue"]` | Draws a bar in each cell of those query entries, as long as the value is beside the column's largest. A percent no row takes past the whole is measured against the whole. Other's bar is grey, a value below zero is in the warning colour, and the total has none. A column with an amount too large for any float (past about 1.8 × 10^308) draws none. |
+| `heat: ["rate"]` | Shades each cell of those entries by where its value stands between the column's least and most, darker for more. |
+| `compact: true` | Draws the rows closer together. |
+
+```ts
+{
+	kind: "table",
+	title: "Revenue by plan",
+	queries: { main: { kind: "aggregate", source: "order", dimensions: [{ id: "plan", member: "order.plan" }],
+		measures: [{ id: "revenue", measure: "order.revenue" }, { id: "orders", measure: "order.count" }],
+		total: true } },
+	display: { bars: ["revenue"], heat: ["orders"], compact: true },
+}
+```
+
+`bars`, `heat`, and a number's `value` and `secondary` name a measure or a calc of the
+widget's query, by its own id or by the id its column has in an answer (`"m1"`, `"c1"`). A name
+that is no value of the query is refused where a display is checked (a dashboard in code at
+start, an edit when it sets the option), with the names it could be; one stored before is
+ignored by the tile. On a dashboard written in code, `display: { ... } satisfies DisplayOf<"table">`
+has the compiler catch a misspelt option or one of the wrong type.
+
+A table fits the room it has, which it measures, since no width fits every table. Where its
+columns do not fit a tile under 480px wide, each row becomes a small card: its first cell as
+its name, then each value beside its column's label, words broken over lines and nothing cut.
+A table as cards has no header in sight, so it keeps the order it had. In a wider tile the
+table keeps its columns and scrolls sideways under its first column, which stays in sight,
+with a shade at the far edge while there are more columns that way. A table is measured in the
+browser: one rendered on a server is columns until then.
+
+A table of more than 500 rows draws its first 500, in the viewer's order, with Other and the
+total still under them and a button that draws 500 more at each press. A CSV has every row
+either way.
+
+The look is four variables: `--dd-line-soft` (the rule between rows, half the strength of
+`--dd-line`), `--dd-hover` (the wash under the pointer), and `--dd-table-pad-x` and
+`--dd-table-pad-y` (a cell's padding). A bar is drawn in `--dd-series-1`.
+
+## Export
+
+Every tile with rows has a CSV button beside Rows. It saves the rows and columns of the tile's
+answer, in the answer's order, as a file named by the tile's title. The file is made in the
+browser from the answer the tile already holds: nothing more is asked of your server. Numbers
+are their own digits, never as the tile formats them, so an exact amount keeps every digit and
+a spreadsheet reads a number; a money column's heading carries its currency ("Revenue (USD)")
+and a duration's says seconds. A percent is in percent points with its sign (42.5%). A text
+that begins as a formula does (`=`, `+`, `-`, `@`) is led by an apostrophe, your words for
+Other and a total included, so no cell runs as one.
+
+`<DashboardsProvider csv={false}>` leaves the button out. For a button of your own,
+`downloadCsv(title, csvOf(answer, messages))` saves the file the button saves: named by the
+title, less what a file system refuses and with each run of spaces written as one, and led by
+a byte order mark, without which a spreadsheet misreads any letter outside ASCII. `csvOf(answer, messages)` is the text alone,
+and `exportRows(answer, messages)` the rows before they are joined. A cell that is no finite
+number is written as the text it is, guarded as any text. An exact cell written with an
+exponent has it written out, up to a power of four hundred; past that it is written as it is.
 
 ## Your own view
 

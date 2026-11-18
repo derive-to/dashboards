@@ -1,5 +1,5 @@
 import { DRILL_REASONS, type DrillReason } from "../../error/codes";
-import { parseMemberId, resolveMeasure } from "../../model/member";
+import { mergesBySum, parseMemberId, resolveMeasure } from "../../model/member";
 import type { MeasureDef, Model, Numeric } from "../../model/types";
 import { memberLabel } from "../../result/columns";
 import { canonical } from "../../value/canonical";
@@ -166,7 +166,7 @@ export function lineSemantics(model: Model, set: WireQuery, drill: Drill): LineS
 			counted: false,
 		};
 	const { def } = line;
-	const additive = def.merge === "sum";
+	const additive = mergesBySum(def);
 	if ("partitionBy" in def && def.partitionBy !== undefined)
 		return { semantics: "rows", items: off("SNAPSHOT"), additive: false, counted: false };
 	if (def.kind === "ratio") return ratioSemantics(model, set.source, line);

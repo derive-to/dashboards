@@ -19,6 +19,10 @@ export type Messages = ReviewMessages &
 		empty: string;
 		/** A number with no value: null, or a division by zero. */
 		noValue: string;
+		/** On a table column's header, which sorts the rows by it: "Sort by Revenue". */
+		sortBy: (column: string) => string;
+		/** Under a long table that draws its first rows only: "Show 500 more of 5,000 rows". Both counts are already written for the reader. */
+		showMoreRows: (more: string, of: string) => string;
 		loading: string;
 		noAccess: string;
 		noData: string;
@@ -41,6 +45,10 @@ export type Messages = ReviewMessages &
 		/** The filter bar's words; any subset, the rest stay English. */
 		filterBar?: Partial<FilterWords>;
 		rowsBehind: (title: string) => string;
+		/** On a tile's button that saves its answer as a file. */
+		csv: string;
+		/** What that button does, for a screen reader: "Download Revenue by plan as CSV". */
+		csvLabel: (title: string) => string;
 		notFilteredBy: (controls: readonly string[]) => string;
 		firstRows: (count: number) => string;
 		/** A date-range preset: "Today", "Last 7 days", "This month", "Last month", "Previous 3 months". */

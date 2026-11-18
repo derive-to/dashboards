@@ -284,7 +284,7 @@ another language or house style; `ENGLISH` holds the defaults and their keys.
 `examples/acme` is a complete host with fake data. Build it and serve it:
 
 ```bash
-pnpm -r build && pnpm --filter example-acme build:web && pnpm --filter example-acme serve
+pnpm build && pnpm --filter example-acme build:web && pnpm --filter example-acme serve
 ```
 
 Then open http://localhost:4317 and sign in as Ada (who edits), Grace (who views), the

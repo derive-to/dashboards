@@ -3,13 +3,14 @@ import {
 	isMark,
 	type ResultCell,
 	type ResultColumn,
-	roleOf,
 	type Widget,
 } from "@derive-to/dashboards-core";
 import type { ReactNode } from "react";
+import { isValue } from "../columns";
 import type { LinkComponent } from "../context";
 import { formatCell } from "../format";
 import { RowBody } from "../RowBody";
+import { answerIds } from "./entries";
 import type { TileRendererProps } from "./index";
 
 /**
@@ -37,8 +38,6 @@ const initials = (text: string) =>
 		.map((word) => word[0]?.toUpperCase())
 		.join("");
 
-const isValue = (c: ResultColumn) => roleOf(c) === "measure" || roleOf(c) === "calc";
-
 /** With no display, the first group is the title, the others the subtitle, the last value the number. */
 function defaults(columns: readonly ResultColumn[]) {
 	const groups = columns.filter((c) => !isValue(c)).map((c) => c.id);
@@ -46,25 +45,10 @@ function defaults(columns: readonly ResultColumn[]) {
 	return { title: groups[0], subtitle: groups.slice(1), meta };
 }
 
-/**
- * The answer names a query's entries by place (m1.. measures, d1.. groups, c1.. calcs), as the
- * server runs it; `display` names them as the widget's query does. This maps one to the other.
- */
-function answerIds(widget: Widget): ReadonlyMap<string, string> {
-	const query = widget.queries.main;
-	if (query === undefined) return new Map();
-	return new Map([
-		...query.measures.map((entry, i) => [entry.id, `m${String(i + 1)}`] as const),
-		...(query.dimensions ?? []).map((entry, i) => [entry.id, `d${String(i + 1)}`] as const),
-		...(query.calc ?? []).map((entry, i) => [entry.id, `c${String(i + 1)}`] as const),
-	]);
-}
-
 function readDisplay(widget: Widget, columns: readonly ResultColumn[]) {
 	const display = displayOf("list", widget.display);
-	const ids = answerIds(widget);
-	const id = (entry: string | undefined) =>
-		entry === undefined ? undefined : (ids.get(entry) ?? entry);
+	const answerId = answerIds(widget);
+	const id = (entry: string | undefined) => (entry === undefined ? undefined : answerId(entry));
 	const fallback = defaults(columns);
 	return {
 		title: id(display.title) ?? fallback.title,

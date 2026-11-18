@@ -131,6 +131,10 @@ describe("reading a widget's options", () => {
 		const long = Array.from({ length: 12 }, (_v, i) => `f${i}`);
 		expect(displayOf("list", { subtitle: long }).subtitle).toHaveLength(12);
 		expect(sharedDisplay({ empty: "" })).toEqual({ empty: "" });
+		// The shared options are the two every kind takes: no kind's own option comes with them.
+		expect(
+			sharedDisplay({ empty: "None", keepDateRange: true, bars: ["m1"], compact: true }),
+		).toEqual({ empty: "None", keepDateRange: true });
 		// One colour that is not text loses that colour, not every colour.
 		expect(displayOf("bar", { colors: { Done: "#0a0", Failed: null } })).toEqual({
 			colors: { Done: "#0a0" },

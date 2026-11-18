@@ -63,6 +63,29 @@ describe("result columns", () => {
 		expect(wait).toMatchObject({ format: "duration", type: "float" });
 	});
 
+	it("say a measure adds up exactly when the model merges it by a sum, and a calc by its formula", () => {
+		const columns = resultColumns(model, {
+			kind: "aggregate",
+			source: "task",
+			measures: [
+				{ id: "m1", measure: "task.count" },
+				{ id: "m2", measure: "task.p90" },
+				{ id: "m3", measure: "task.wait" },
+			],
+			calc: [
+				{ id: "c1", formula: { ref: "m1" } },
+				{ id: "c2", formula: { ref: "m2" } },
+			],
+		});
+		expect(columns.map((column) => [column.id, column.additive])).toEqual([
+			["m1", true],
+			["m2", false],
+			["m3", false],
+			["c1", true],
+			["c2", false],
+		]);
+	});
+
 	it("label and type each column from the model, in row order", () => {
 		const columns = resultColumns(model, {
 			kind: "aggregate",
@@ -99,9 +122,16 @@ describe("result columns", () => {
 				member: "task.assignee.name",
 			},
 			{ id: "d2", role: "dimension", label: "Done", type: "boolean", member: "task.done" },
-			{ id: "m1", role: "measure", label: "Count", type: "int" },
-			{ id: "m2", role: "measure", label: "Spend", type: "decimal", unit: "USD" },
-			{ id: "m3", role: "measure", label: "Logged", type: "decimal" },
+			{ id: "m1", role: "measure", label: "Count", type: "int", additive: true },
+			{
+				id: "m2",
+				role: "measure",
+				label: "Spend",
+				type: "decimal",
+				unit: "USD",
+				additive: true,
+			},
+			{ id: "m3", role: "measure", label: "Logged", type: "decimal", additive: true },
 		]);
 	});
 
@@ -201,10 +231,11 @@ describe("result columns", () => {
 				{ id: "c3", formula: { ref: "m2" } },
 			],
 		});
+		const calc = { role: "calc", type: "decimal" };
 		expect(columns.slice(2)).toEqual([
-			{ id: "c1", role: "calc", label: "Share of spend", type: "decimal", format: "percent" },
-			{ id: "c2", role: "calc", label: "Calc 2", type: "decimal", format: "currency", unit: "USD" },
-			{ id: "c3", role: "calc", label: "Calc 3", type: "decimal" },
+			{ ...calc, id: "c1", label: "Share of spend", format: "percent", additive: true },
+			{ ...calc, id: "c2", label: "Calc 2", format: "currency", unit: "USD", additive: false },
+			{ ...calc, id: "c3", label: "Calc 3", additive: true },
 		]);
 	});
 });

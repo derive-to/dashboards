@@ -58,7 +58,11 @@ measures: {
 ```
 
 - `merge` says how partial results combine: `sum`, `min`, `max`, or `none` when they cannot
-  be combined (distinct counts, averages, percentiles, ratios).
+  be combined (distinct counts, averages, percentiles, ratios). It must be true of the kind,
+  since an answer tells a chart from it whether a split's parts add up: a count and a sum take
+  `sum`, a min takes `min`, a max takes `max`, and every kind takes `none`. The model check
+  refuses any other pair, such as an average with `merge: "sum"` (`MEASURE_MERGE`; for a
+  percentile or a ratio, which take only `none`, `PERCENTILE_MERGE` and `RATIO_MERGE`).
 - A measure can carry its own `where` filter, for example "failed jobs".
 
 ### Exact numbers

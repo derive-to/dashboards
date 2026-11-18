@@ -95,3 +95,9 @@ export function recordDimensions(model: Model, sourceName: string): string[] {
 		.map(([n]) => n);
 	return lead(shown.slice(0, DEFAULT_RECORD_COLUMNS - (named === undefined ? 0 : 1)));
 }
+
+/**
+ * Whether a measure's values add up across groups: the model merges it by a sum. The model
+ * check holds a merge to the measure's kind, so this is true only of a count or a sum.
+ */
+export const mergesBySum = (def: MeasureDef): boolean => def.merge === "sum";

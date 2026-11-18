@@ -47,7 +47,7 @@ describe("the handler", () => {
 		const result = await call("/dashboards/tiles", "admin", tiles());
 		expect(result.body.results[0]?.columns).toEqual([
 			{ id: "d1", role: "dimension", label: "Status", type: "string", member: "task.status" },
-			{ id: "m1", role: "measure", label: "Tasks", type: "int" },
+			{ id: "m1", role: "measure", label: "Tasks", type: "int", additive: true },
 		]);
 	});
 

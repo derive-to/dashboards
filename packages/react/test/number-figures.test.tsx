@@ -1,0 +1,130 @@
+import type { TileAnswer } from "@derive-to/dashboards-core";
+import { cleanup, render } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { ENGLISH, NumberTile } from "../src/index";
+
+afterEach(cleanup);
+
+// Which of an answer's values a number tile shows large, and the second, smaller figure a
+// widget may put under it.
+
+const answer = {
+	columns: [
+		{ id: "m1", role: "measure", label: "Sessions", type: "int" },
+		{ id: "c1", role: "calc", label: "Save rate", type: "decimal", format: "percent" },
+		{ id: "m2", role: "measure", label: "Boosted revenue", type: "decimal", unit: "USD" },
+	],
+	rows: [[{ t: "int", v: "5838" }, 29.86, { t: "decimal", v: "132137.75" }]],
+} as unknown as TileAnswer;
+
+/** The same answer with a change beside it: sessions against the period before. */
+const changed = {
+	columns: [
+		...answer.columns,
+		{ id: "c2", role: "calc", label: "Change", type: "decimal", format: "percent", signed: true },
+	],
+	rows: [[...(answer.rows[0] ?? []), 4.5]],
+} as unknown as TileAnswer;
+
+/** The same answer with the plan it is of as a group before it. */
+const grouped = {
+	columns: [{ id: "d1", role: "dimension", label: "Plan", type: "string" }, ...answer.columns],
+	rows: [["Pro", ...(answer.rows[0] ?? [])]],
+} as unknown as TileAnswer;
+
+/** A query that names its entries itself: the answer still names them by place. */
+const OWN_IDS = {
+	main: {
+		source: "sessions",
+		measures: [
+			{ id: "n", measure: "count" },
+			{ id: "boost", measure: "boosted" },
+		],
+		calc: [{ id: "rate", formula: { lit: 1 } }],
+	},
+} as never;
+
+/** The tile's large number and its second figure, as read, for a widget's display options. */
+function figures(display: Record<string, unknown>, given = answer, queries = {}) {
+	const { container } = render(
+		<NumberTile
+			answer={given}
+			widget={{ kind: "number", title: "Sessions", queries, display }}
+			locale="en-US"
+			messages={ENGLISH}
+		/>,
+	);
+	return [
+		container.querySelector(".dd-number-value")?.textContent,
+		container.querySelector(".dd-number-secondary")?.textContent,
+	];
+}
+
+/** The same answer beside the period before, when there were 5,000 sessions. */
+const compared = {
+	...answer,
+	compare: { rows: [[{ t: "int", v: "5000" }, 31, { t: "decimal", v: "120000.00" }]] },
+} as unknown as TileAnswer;
+
+/** The classes of what a number tile draws, in the order it draws them. */
+const drawn = () => [...document.querySelectorAll(".dd-number > *")].map((part) => part.className);
+
+/** Every change the tile writes. */
+const changes = () =>
+	[...document.querySelectorAll(".dd-number-change")].map((change) => change.textContent);
+
+describe("a number tile", () => {
+	it("shows a calc large when its query has one and its widget names nothing, with no second figure", () => {
+		expect(figures({})).toEqual(["30%", undefined]);
+	});
+
+	it("shows the entry its widget names large, and a second one under it beside its label", () => {
+		expect(figures({ value: "m1", secondary: "c1" })).toEqual(["5,838", "30% Save rate"]);
+		cleanup();
+		expect(figures({ value: "m2", secondary: "m1" })).toEqual(["$132,137.75", "5,838 Sessions"]);
+	});
+
+	it("shows no second figure for an entry the answer lacks, or for the number itself", () => {
+		expect(figures({ value: "m1", secondary: "gone" })).toEqual(["5,838", undefined]);
+		cleanup();
+		expect(figures({ value: "m1", secondary: "m1" })).toEqual(["5,838", undefined]);
+	});
+
+	it("keeps its measure large when its widget names the query's one calc as the second figure", () => {
+		expect(figures({ secondary: "c1" })).toEqual(["5,838", "30% Save rate"]);
+	});
+
+	it("reads an entry named as the widget's query names it, as well as by its place in the answer", () => {
+		expect(figures({ value: "n", secondary: "rate" }, answer, OWN_IDS)).toEqual([
+			"5,838",
+			"30% Save rate",
+		]);
+		cleanup();
+		expect(figures({ value: "boost", secondary: "n" }, answer, OWN_IDS)).toEqual([
+			"$132,137.75",
+			"5,838 Sessions",
+		]);
+	});
+
+	it("writes a change once: not again as the second figure, and not under itself when shown large", () => {
+		expect(figures({ value: "m1", secondary: "c2" }, changed)).toEqual(["5,838", undefined]);
+		expect(changes()).toEqual(["+4.5%"]);
+		cleanup();
+		expect(figures({ value: "c2" }, changed)).toEqual(["+4.5%", undefined]);
+		expect(changes()).toEqual([]);
+	});
+
+	it("passes over a name that reaches a group: only a value is a figure", () => {
+		expect(figures({ value: "d1", secondary: "d1" }, grouped)).toEqual(["30%", undefined]);
+	});
+
+	it("writes the period before under the number it is of, over the second figure", () => {
+		figures({ value: "m1", secondary: "c1" }, compared);
+		expect(drawn()).toEqual(["dd-number-value", "dd-number-before", "dd-number-secondary"]);
+		expect(document.querySelector(".dd-number-before")?.textContent).toBe("+838 from 5,000");
+	});
+
+	it("falls back to its own choice when the entry named to show large is not in the answer", () => {
+		expect(figures({ value: "gone", secondary: "m1" })).toEqual(["30%", "5,838 Sessions"]);
+	});
+});

@@ -7,6 +7,7 @@ import {
 	type TileAnswer,
 	type TimeBucket,
 } from "@derive-to/dashboards-core";
+import { isValue } from "./columns";
 import { formatCell, plotValue } from "./format";
 import { type CellFormat, ENGLISH } from "./messages";
 import { type SeriesSlots, seriesSlots } from "./series-slots";
@@ -26,8 +27,6 @@ export type Series = {
 	axis: "left" | "right";
 	slot?: number;
 };
-
-const isValue = (c: ResultColumn) => roleOf(c) === "measure" || roleOf(c) === "calc";
 
 /** The series key a dimension's Other draws as. */
 export const OTHER_KEY = "other";

@@ -1,5 +1,8 @@
-import { type Grain, isMark, type ResultCell, type ResultColumn } from "@derive-to/dashboards-core";
+import { isMark, type ResultCell, type ResultColumn } from "@derive-to/dashboards-core";
+import { digitsFor, fine, lost, percentDigits, tickDigits } from "./digits";
+import { formatBucket, formatInstant } from "./format-time";
 import { type CellFormat, ENGLISH } from "./messages";
+import { plainOf, plainText } from "./renderers/exact";
 
 function currencyOf(unit: string | undefined): string | undefined {
 	return unit !== undefined && /^[A-Z]{3}$/u.test(unit) ? unit : undefined;
@@ -64,7 +67,7 @@ function numberText(
 	const currency = currencyOf(column?.unit);
 	const style = currency === undefined ? {} : { style: "currency" as const, currency };
 	if (typeof cell === "number") {
-		return numberFormat(locale, { maximumFractionDigits: 2, ...style }).format(cell);
+		return numberFormat(locale, { ...digitsFor(cell, 2), ...style }).format(cell);
 	}
 	return exactText(cell.v, currency, locale);
 }
@@ -81,21 +84,32 @@ function percentText(
 	const { signed } = how;
 	// A fraction (0.55) is already what Intl's percent multiplies; points (55) move two places.
 	const shift = how.fraction ? "" : "E-2";
-	// Whole percents read cleanly (67%); below 10% one decimal keeps small rates apart (4.5%).
-	const share = (typeof cell === "number" ? cell : Number(cell.v)) / (how.fraction ? 1 : 100);
-	const places = Math.abs(share) >= 0.1 || share === 0 ? 0 : 1;
 	const style = {
 		style: "percent" as const,
-		minimumFractionDigits: places,
-		maximumFractionDigits: places,
+		...percentDigits(weigh(cell), how.fraction ? 1 : 100),
 		signDisplay: signed ? ("exceptZero" as const) : ("auto" as const),
 	};
-	if (typeof cell === "number")
-		return numberFormat(locale, style).format(how.fraction ? cell : cell / 100);
+	// A float is written out in full and shifted as text too, so the smallest is not lost in a division.
+	const digits = typeof cell === "number" ? floatText(cell) : (plainText(cell.v) ?? cell.v);
 	// Intl formats decimal text exactly (ES2023 NumberFormat v3); the type only lacks the brand.
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion
-	return numberFormat(locale, style).format(`${cell.v}${shift}` as `${number}`);
+	return numberFormat(locale, style).format(`${digits}${shift}` as `${number}`);
 }
+
+/**
+ * A cell's value as a float, for choosing its digits only. An exact text too small for a
+ * float, yet not zero, weighs as the smallest float there is, so it is never taken for zero;
+ * the digits written are still the text's own.
+ */
+function weigh(cell: number | { v: string }): number {
+	if (typeof cell === "number") return cell;
+	const value = Number(cell.v);
+	const digits = cell.v.split(/e/iu)[0] ?? "";
+	return value === 0 && /[1-9]/u.test(digits) ? Number.MIN_VALUE : value;
+}
+
+/** A float as text Intl reads: its plain decimal digits, or what it is called when it is not a finite number. */
+const floatText = (value: number) => (Number.isFinite(value) ? plainOf(value) : String(value));
 
 const DURATION_UNITS = [
 	["day", 86_400],
@@ -104,16 +118,14 @@ const DURATION_UNITS = [
 	["second", 1],
 ] as const;
 
-/** Seconds in the largest unit that keeps the value at one or more: 90 is "1.5 min". */
-function durationText(seconds: number, locale?: string): string {
+/** Seconds in the largest unit that keeps the value at one or more: 90 is "1.5 min". A tick keeps three figures (75 is "1.25 min"). */
+function durationText(seconds: number, locale?: string, tick = false): string {
 	const size = Math.abs(seconds);
 	const [unit, per] = DURATION_UNITS.find(([, n]) => size >= n) ?? ["second", 1];
-	return numberFormat(locale, {
-		style: "unit",
-		unit,
-		unitDisplay: "short",
-		maximumFractionDigits: 1,
-	}).format(seconds / per);
+	const digits = tick ? tickDigits(seconds / per, 1) : digitsFor(seconds / per, 1);
+	return numberFormat(locale, { style: "unit", unit, unitDisplay: "short", ...digits }).format(
+		seconds / per,
+	);
 }
 
 /** A text cell: a time bucket's label, an instant (in the dashboard's zone when given), or the text itself. */
@@ -133,85 +145,36 @@ function exactText(text: string, currency: string | undefined, locale?: string):
 	const style = currency === undefined ? {} : { style: "currency" as const, currency };
 	// Whole amounts read without ".00" (1,168,000); anything with cents keeps two places.
 	const places = /^0*$/u.test(cents) ? 0 : currency === undefined ? Math.min(cents.length, 2) : 2;
-	const fraction = { minimumFractionDigits: places, maximumFractionDigits: places };
-	return numberFormat(locale, { ...fraction, ...style }).format(
+	// The float only chooses how many digits are kept; the digits written are the text's own.
+	const size = Math.abs(weigh({ v: text }));
+	const fraction = lost(size, places)
+		? fine(size)
+		: { minimumFractionDigits: places, maximumFractionDigits: places };
+	const written = numberFormat(locale, { ...fraction, ...style }).format(
 		// Intl formats decimal text exactly (ES2023 NumberFormat v3); the type only lacks the brand.
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion
 		text as `${number}`,
 	);
+	// An amount past what Intl holds is written as infinite: its own digits are the truth.
+	return written.includes("∞") ? text : written;
 }
 
-/** A short axis label: 12K, $1.2M. */
+/**
+ * A short axis label: 12K, $1.25M, 0.025. A tick is written in three figures, which hold
+ * every round step an axis takes, so no two ticks read alike and none reads off its line.
+ */
 export function formatTick(value: number, column?: ResultColumn, locale?: string): string {
-	if (column?.format === "percent")
-		// A fraction (0.55) is what Intl's percent multiplies; points (55) are divided first.
-		return numberFormat(locale, { style: "percent", maximumFractionDigits: 1 }).format(
-			column.fraction === true ? value : value / 100,
-		);
-	if (column?.format === "duration") return durationText(value, locale);
+	if (column?.format === "percent") {
+		// A fraction (0.55) is what Intl's percent multiplies; points (55) move two places, as text.
+		const [whole, shift] = column.fraction === true ? [1, ""] : [100, "E-2"];
+		const style = { style: "percent" as const, ...tickDigits(value, whole) };
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- decimal text, as `percentText` gives Intl
+		return numberFormat(locale, style).format(`${floatText(value)}${shift}` as `${number}`);
+	}
+	if (column?.format === "duration") return durationText(value, locale, true);
 	const currency = currencyOf(column?.unit);
 	const style = currency === undefined ? {} : { style: "currency" as const, currency };
-	return numberFormat(locale, {
-		notation: "compact",
-		maximumFractionDigits: 1,
-		...style,
-	}).format(value);
+	return numberFormat(locale, { ...tickDigits(value, 1), ...style }).format(value);
 }
 
-const DATE_LABEL = /^\d{4}-\d{2}-\d{2}$/u;
-
-const BUCKET_FORMATS: Record<Exclude<Grain, "hour">, Intl.DateTimeFormatOptions> = {
-	day: { month: "short", day: "numeric" },
-	week: { month: "short", day: "numeric" },
-	month: { month: "short", year: "numeric" },
-	quarter: { month: "short", year: "numeric" },
-	year: { year: "numeric" },
-};
-
-/**
- * A time bucket's label for a person: "Nov 2" for a day or week, "Jun 2026" for a month or
- * the month a (possibly fiscal) quarter starts. The label names a calendar date, so it is formatted as that date,
- * not as an instant in any zone. Hour labels stay as sent.
- */
-export function formatBucket(label: string, grain: Grain, locale?: string): string {
-	if (grain === "hour" || !DATE_LABEL.test(label)) return label;
-	const [year = 0, month = 1, day = 1] = label.split("-").map(Number);
-	const date = new Date(Date.UTC(year, month - 1, day));
-	return new Intl.DateTimeFormat(locale, { ...BUCKET_FORMATS[grain], timeZone: "UTC" }).format(
-		date,
-	);
-}
-
-/** An instant (text time to the microsecond) as a date and time, in a zone (the dashboard's) or the viewer's own. */
-export function formatInstant(text: string, locale?: string, timeZone?: string): string {
-	const date = new Date(text.replace(/(\.\d{3})\d+/u, "$1"));
-	if (Number.isNaN(date.getTime())) return text;
-	return new Intl.DateTimeFormat(locale, {
-		dateStyle: "medium",
-		timeStyle: "short",
-		...(timeZone === undefined ? {} : { timeZone }),
-	}).format(date);
-}
-
-/**
- * The bucket an instant starts, named at its grain in a zone, as a chart names it: "Nov 9" for
- * a day or week, "Jul 2026" for a month, and a date with its clock time for an hour. A text
- * that is not a time is given back as it is, as `formatInstant` gives it.
- */
-export function formatInstantAt(
-	text: string,
-	grain: Grain,
-	locale?: string,
-	timeZone?: string,
-): string {
-	const date = new Date(text.replace(/(\.\d{3})\d+/u, "$1"));
-	if (Number.isNaN(date.getTime())) return text;
-	const options =
-		grain === "hour"
-			? { dateStyle: "medium" as const, timeStyle: "short" as const }
-			: BUCKET_FORMATS[grain];
-	return new Intl.DateTimeFormat(locale, {
-		...options,
-		...(timeZone === undefined ? {} : { timeZone }),
-	}).format(date);
-}
+export { formatBucket, formatInstant, formatInstantAt } from "./format-time";
