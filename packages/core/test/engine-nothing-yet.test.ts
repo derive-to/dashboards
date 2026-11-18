@@ -66,10 +66,7 @@ async function answer(viewer: Viewer) {
 	return ran;
 }
 
-const person = (
-	attributes?: Record<string, readonly string[]>,
-	roles?: string[],
-): Viewer => ({
+const person = (attributes?: Record<string, readonly string[]>, roles?: string[]): Viewer => ({
 	id: "u1",
 	tenant: { org: "o1" },
 	...(attributes === undefined ? {} : { attributes }),
