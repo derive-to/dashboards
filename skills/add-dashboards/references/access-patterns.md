@@ -38,7 +38,13 @@ viewer: async (request) => {
 ```
 
 Give the provider `viewerKey={`${user.id}:${org.id}`}`, so switching customers starts a fresh
-cache. This is the most common shape in multi-tenant apps.
+cache.
+
+**Membership kept by the sign-in service.** Clerk, WorkOS or Auth0 organizations: the service
+puts the active organization and the person's role in the session, and has already checked the
+person belongs to it. Read them from the service's own helper (`auth()` gives `orgId` and
+`orgRole`); there is no membership table to query. A person with no active organization is no
+viewer. This is the most common shape in multi-tenant apps.
 
 **One customer per person.** Each person belongs to exactly one account (a personal app, or one
 company per login). The tenant is the person or their account; read it from the session.

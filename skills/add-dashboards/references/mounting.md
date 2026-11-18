@@ -8,6 +8,10 @@ buffering off this route.
 Find a neighbouring API route and copy how it is declared, guarded and exported; the snippets
 below are the bare shape.
 
+Check the app's middleware covers the new route the way it covers its other API routes: an
+auth middleware's matcher (Clerk's `clerkMiddleware` must run for `auth()` to work in the
+handler), and that i18n or locale middleware does not rewrite `/api/dashboards`.
+
 ## Next.js App Router
 
 `app/api/dashboards/[...all]/route.ts`:

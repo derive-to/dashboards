@@ -59,7 +59,10 @@ the sign-in library's own tables, internal logs, jobs and webhooks; a customer n
 them.
 
 If the database has one customer or none, seed a second the app's own way (its seed script, or
-its sign-up and create flows) before going on: everything after needs two.
+its sign-up and create flows) before going on: everything after needs two. If the app has no
+seed and you cannot use its flows, write a small seed script through the app's own data layer
+(its ORM models, not raw SQL), with realistic rows for two customers and the times written the
+way the app writes them, and keep it with the PR.
 
 ## 4. Write the model
 
@@ -101,9 +104,12 @@ a tile to rethink.
   takes the page's full width; switch between dashboards with the app's own tabs or segmented
   control in the page header, never a second sidebar or column beside the app's navigation
   (`references/dashboards.md`, The page).
-- Install `derive-dashboards` the way the app installs packages. Do not change the repo's
-  package-manager settings (release-age guards, overrides) to make it install; if one blocks
-  it, say so in the PR.
+- Install `derive-dashboards` (and `recharts` if the app lacks it) the way the app installs
+  packages, adding only those: leave the app's existing dependencies, React included, at their
+  versions. Do not change the repo's package-manager settings (release-age guards, overrides)
+  to make it install; if one blocks it, say so in the PR.
+- Never skip the app's commit hooks (`--no-verify`, `LEFTHOOK=0`, `HUSKY=0`). If a hook fails
+  on code you did not touch, say so in the PR instead.
 - Run the app's own lint and type check on the files you touched.
 - `npx derive-dashboards doctor` checks the setup; act on the lines about what you built (the
   config, the model, the store tables, `DASHBOARDS_SECRET`). Lines about parts you did not use
