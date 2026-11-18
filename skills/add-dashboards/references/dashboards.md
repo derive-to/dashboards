@@ -15,6 +15,14 @@ questions, or one job's ("How is my team doing this month?").
 
 A tile nobody would act on (counts of settings, ids, internal states) does not go in.
 
+## In the app's words
+
+Values must read the way the app shows them. When a column holds codes (`SIGN_IN`,
+`INVITE_TEAM_MEMBER`) and the app's UI maps them to words ("Signed in", "Invited a teammate"),
+give the source its own `sql` with a `CASE` that maps each code to the same words, taken from
+the app's label table or component, and make the dimension read that column. Measures get a
+`label` in the product's words too.
+
 ## Tile kinds
 
 - `number`: one figure, compared with the period before (`compare: "previous_period"`). The

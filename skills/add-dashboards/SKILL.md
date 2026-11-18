@@ -86,8 +86,10 @@ a tile to rethink.
 ## 6. Build it the app's way
 
 - **Server**: one module that calls `deriveDashboards({ model, viewer, access, connections,
-  database, dashboards, secret })`. Write `viewer(request)` with the app's own session and
-  membership helpers, exactly as its API routes check access. Write `access.can` from the
+  database, dashboards, secret })`. Write `viewer(request)` by calling the app's own session
+  and membership functions, the same ones its API routes call (`getUser()`, `auth()`). Never
+  re-implement cookie parsing or token checks: a second copy drifts from the first. In Next.js,
+  helpers that read `cookies()` or `headers()` work inside the route handler. Write `access.can` from the
   app's roles: who may view, who may edit, who may manage.
 - **Route**: mount `dashboards.handler` at `/api/dashboards/*` where the app's other API
   routes live (`references/mounting.md`).
@@ -96,6 +98,9 @@ a tile to rethink.
 - **Page**: a page behind the app's sign-in and an entry in its navigation. Copy the shape of a
   neighbouring page: its layout, its guard, its data loading. Pass the current customer to the
   client when the app keeps it in the URL (`references/access-patterns.md`).
+- Install `derive-dashboards` the way the app installs packages. Do not change the repo's
+  package-manager settings (release-age guards, overrides) to make it install; if one blocks
+  it, say so in the PR.
 - Run the app's own lint and type check on the files you touched.
 
 ## 7. Prove it

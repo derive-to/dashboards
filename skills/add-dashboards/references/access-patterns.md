@@ -71,6 +71,10 @@ of the dashboards; do not widen the parent's policy to cover it.
 
 ## Roles and what they may do
 
+Follow the code path, not the schema. A role can live in two places (a `role` on the user and
+another on the membership); find which one the app's own checks read (the `isOwner` or
+`canInvite` that guards the page) and mirror that one. If the two disagree in the data, say so.
+
 `access.can(viewer, verb, resource)` is separate from which rows are seen: it decides who views
 a dashboard, who edits, who manages, and which fields a person may build widgets from. Copy the
 app's role checks: if only admins change settings in the app, only admins edit dashboards.

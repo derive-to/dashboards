@@ -17,8 +17,10 @@ Write a throwaway script (keep it out of the commit; paste its output in the PR)
   the app can make one in a script, or from the values your viewer would produce.
 - Ask the dashboards each tile's question as that viewer, through the server API
   (`dashboards.api.tile({ viewer, body: { dashboardId, widgetId } })`, or `queryRun`).
-- Ask the database the same question the way the app scopes its own list pages (the query
-  from your access map, with that person's customer and memberships).
+- Ask the app the same question: call its own data functions (the ones its list pages use,
+  such as `getActivityLogs()`) as that person wherever they exist. Write your own query only
+  where the app has none, and then copy its scoping exactly; say which tiles were checked
+  which way.
 - Print both side by side for every tile and every person. They must match. Where a row policy
   narrows, the dashboard may show less than the customer's total, never more.
 
@@ -27,9 +29,10 @@ missed a rule. Fix the model, or ask the human; never adjust the check to pass.
 
 ## 3. See it
 
-Start the app, sign in as each person in a browser, open the dashboards page and take a
+This step is required: a page that was never rendered is not done. Start the app, sign in as each person in a browser, open the dashboards page and take a
 screenshot of the same dashboard for both. Each must show only their own numbers, and the
-numbers must match the script's.
+numbers must match the script's. If you cannot start the app, stop and say so in the PR as
+the first open item; do not call the proof complete.
 
 ## 4. Try to break it
 
