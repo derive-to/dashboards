@@ -500,9 +500,10 @@ replaces "No data" when its answer has no rows, and a line or bar chart's `displ
 (`{ Failed: "var(--red)" }`) colors a series by its label.
 
 The options of the built-in kinds are typed (`DISPLAY_OPTIONS` in `derive-dashboards/core`):
-every kind takes `keepDateRange` and `empty`; `line` and `bar` take `colors`; `number` takes
-`value` and `secondary`; `table` takes `bars`, `heat` and `compact`; `list` takes `title`,
-`subtitle`, `avatar`, `meta` and `href`. An edit that sets or changes one to the wrong
+every kind takes `keepDateRange` and `empty`; `line`, `bar`, `area` and `multiples` take
+`colors`; `bar` takes `against`, `area` takes `share` and `multiples` takes `ownScales` (see
+[Charts](#charts)); `number` takes `value` and `secondary`; `table` takes `bars`, `heat` and
+`compact`; `list` takes `title`, `subtitle`, `avatar`, `meta` and `href`. An edit that sets or changes one to the wrong
 type is refused (`EDIT_REFUSED`, with a `DISPLAY_INVALID` issue naming the option), and a
 dashboard defined in code with one stops the server. An option stored before options were
 typed is left as it is and never blocks an edit of something else;
@@ -597,6 +598,86 @@ either way.
 The look is four variables: `--dd-line-soft` (the rule between rows, half the strength of
 `--dd-line`), `--dd-hover` (the wash under the pointer), and `--dd-table-pad-x` and
 `--dd-table-pad-y` (a cell's padding). A bar is drawn in `--dd-series-1`.
+
+## Charts
+
+Two chart kits ship in the package, and a provider takes either (or a mix: `renderers` is a
+plain record of kind to component).
+
+| Import | Kinds | Needs |
+| --- | --- | --- |
+| `derive-dashboards/recharts` (`RECHARTS_RENDERERS`) | `line`, `bar` | `recharts` installed |
+| `derive-dashboards/charts-react` (`CHARTS_RENDERERS`) | `line`, `bar`, `area`, `multiples`, `heatmap`, `funnel` | nothing more: its scales come with the package |
+
+```tsx
+import "derive-dashboards/react/theme.css";
+import "derive-dashboards/charts-react/chart.css";
+import { CHARTS_RENDERERS } from "derive-dashboards/charts-react";
+
+<DashboardsProvider client={client} renderers={CHARTS_RENDERERS} viewerKey={user.id}>
+	<Dashboard id="default:overview" />
+</DashboardsProvider>;
+```
+
+`chart.css` holds the tooltip and the focus ring; it sits in the theme's layer
+(`chart-unlayered.css` goes with `theme-unlayered.css`). The widget builder offers every kind
+the provider can draw, so a dashboard's editor picks an area chart or a funnel as they pick a
+line. Every chart has a tooltip under the pointer and the keyboard, a hidden table for a
+screen reader, and opens the row behind a value where drill is on, as the Recharts tiles do.
+On a touch screen the first tap on a value lights it and shows its tooltip, and a second tap
+on the same value opens it.
+
+What each kind draws, by the shape of its widget's answer:
+
+| Kind | Over time (the query has a time grain) | By category |
+| --- | --- | --- |
+| `line` | a line per value or per part of a split | bars, in the answer's order |
+| `bar` | columns: the parts of a split stacked where the value adds up, side by side where it does not, and separate measures side by side | bars ranked by value, Other last; `display.against` puts a tick on each |
+| `area` | a stacked area of the parts of a split where the value adds up, lines where it does not; `display.share: true` fills the plot, each band its share of the whole | bars, in the answer's order |
+| `multiples` | a small chart per series, on one shared scale so their heights compare; `display.ownScales: true` gives each its own | bars, in the answer's order |
+| `heatmap` | a grid: time buckets across, the values of the second field down, each cell shaded by its value | the first field's values down, the second's across |
+| `funnel` | (not over time) | steps in order, each with its share of the first and of the one before |
+
+A funnel's steps are said one of two ways. A query with no field to group by makes each of its
+values a step, in the query's order: three counts of one source read "Started", "Saw an
+offer", "Saved". A query grouped by one field makes each group a step, in the answer's order
+(so order the query), by its first value.
+
+```ts
+{
+	kind: "bar",
+	title: "Saves by offer",
+	queries: { main: { kind: "aggregate", source: "offer",
+		dimensions: [{ id: "offer", member: "offer.kind" }],
+		measures: [{ id: "saved", measure: "offer.saved" }, { id: "goal", measure: "offer.goal" }] } },
+	display: { against: "goal" },
+}
+```
+
+`display.against` names a query entry, as a number tile's `value` does: by the name the query
+gives it or the id its column has in an answer. That entry is not drawn as a bar; its value is a
+tick on each bar and a line in the tooltip ("vs Goal 40"). A name the query does not have is
+refused where a display is checked, with the names it could be. It applies to bars by
+category that are not split, and the entry must be read in the bars' own unit (a count against
+a count, a percent against a percent): a tick is a place on the bars' scale, so a value in
+another unit is left to the table, as any second value is. A query with calcs draws its calcs
+(the measures are what they are made of), so where the tick is a calc, the bars are the
+query's other calc.
+
+What a chart does not draw is named under it, never dropped without a word: a value in a
+second unit, the measures after the first on a chart of one value, a row with no time bucket.
+A chart with no value to draw says "No data"; it is never an empty box.
+
+Known gaps: past six series a chart's colours repeat (limit a split with `limit` and `other`);
+a name written right to left beside a value can draw the value's sign on the wrong side in an
+end label; and with more periods than the plot has pixels, the words a column chart adds
+("each column is the average of 4 days") are English on a translated dashboard.
+
+The charts themselves are plain functions with no React in them, for a server-rendered
+picture or a kit of your own: `import { lineChart, barChart, renderSvg } from
+"derive-dashboards/charts"`. Called on their own they do not yet refuse input a tile never
+makes (a series longer than its buckets, buckets out of order, numbers sent as text): pass
+them clean data.
 
 ## Export
 

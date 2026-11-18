@@ -1,11 +1,12 @@
 # @derive-to/dashboards-charts-react
 
-React for the Derive Dashboards charts (`@derive-to/dashboards-charts`).
+React for the Derive Dashboards charts (`@derive-to/dashboards-charts`). Published as
+`derive-dashboards/charts-react`, with its stylesheet at `derive-dashboards/charts-react/chart.css`.
 
 | Export | What it is |
 | --- | --- |
 | `Chart`, `ChartProps` | Draws a scene from any chart kind: it measures its box, writes the picture as one SVG string (the same markup a server renders), and adds hover, a tooltip, keyboard steps and a hidden table for screen readers. `onSelect(stop, item)` makes its values open something: a click selects the value nearest the pointer, among all of the stop's values; with the keyboard, the arrow keys across the way the stops run choose a value of the stop (up and down where the stops run across the chart, as over time; left and right where they run down it, as a dumbbell's rows of where it was and where it is) and Enter selects it, so the keyboard reaches every value a click can. `selectable(stop, item)` says which values open: a click on one that does not does nothing, and the tooltip's `hint` and the pointer cursor show only while the value under the pointer opens. What a screen reader hears is separate from what the tooltip shows: `spoken(stop, item)` names a value that opens, and `instruction` says how to move through the chart's values that open, and describes the chart only when some value opens. `caption` captions the hidden table. `noValue` fills a cell a stop has no value for, and is what the tooltip and the screen reader say at a stop with no value, which the keyboard still stops at (the pointer lights nothing there). `children` are shown under the picture, inside the chart's box (a tile's note): a measured chart draws its picture in the room they leave, and a fixed `height` is the picture's own, the box growing past it to hold them. |
-| `LineTile`, `BarTile`, `CHARTS_RENDERERS` | Line and bar tiles that turn a dashboard answer into a chart, drop-in beside the Recharts ones: `<DashboardsProvider renderers={CHARTS_RENDERERS}>`. A click, or Enter on the value the keyboard chose (up and down choose a value of a stop over time; a bar by category holds one), opens the row behind that value: one series' row at that point. A value opens only where the dashboards' drill opens its row (`drill.props`), as on the Recharts tiles; a row the server sealed closed offers nothing. They say it in the dashboards' own words, as the Recharts tiles do: the tooltip shows `drillHint`, a screen reader hears a value that opens as the chart names it (its label and value, as the tooltip and the table say them), in the dashboards' word for a mark that opens (`drillMark`), and, when some value opens, the chart's `chartPoints`; a missing value reads `noValue`. What a tile does not draw is named in a note under the picture, inside the chart's box: the first few by name, the rest counted. |
+| `LineTile`, `BarTile`, `AreaTile`, `MultiplesTile`, `HeatmapTile`, `FunnelTile`, `CHARTS_RENDERERS` | Tiles that turn a dashboard answer into a chart, one for each kind of widget in `CHARTS_RENDERERS` (`line`, `bar`, `area`, `multiples`, `heatmap`, `funnel`; what each draws is in `docs/react.md`, Charts). The line and bar tiles are drop-in beside the Recharts ones: `<DashboardsProvider renderers={CHARTS_RENDERERS}>`. A click, or Enter on the value the keyboard chose (up and down choose a value of a stop over time; a bar by category holds one), opens the row behind that value: one series' row at that point. A value opens only where the dashboards' drill opens its row (`drill.props`), as on the Recharts tiles; a row the server sealed closed offers nothing. They say it in the dashboards' own words, as the Recharts tiles do: the tooltip shows `drillHint`, a screen reader hears a value that opens as the chart names it (its label and value, as the tooltip and the table say them), in the dashboards' word for a mark that opens (`drillMark`), and, when some value opens, the chart's `chartPoints`; a missing value reads `noValue`. What a tile does not draw is named in a note under the picture, inside the chart's box: the first few by name, the rest counted. |
 
 Include `chart.css` once for the tooltip and the focus ring, beside the dashboards'
 `theme.css`. A chart wears the theme's names where the job is the same, so a host styles a
@@ -29,7 +30,35 @@ picture does. The summary names the chart around the table, so the table does no
 tile captions it in the dashboards' own words (`messages.chartTable`), as the Recharts tiles do,
 naming the kind of chart it drew: a line tile by category draws bars, and says so.
 
+## Touch, the server and a short box
+
+- **Touch.** The first tap on a value lights it and shows its tooltip; a second tap on the same
+  value opens it, where it opens anything; a tap elsewhere moves the light. A drag along the
+  plot moves the tooltip with the finger and does not scroll the page sideways; a drag up or
+  down still scrolls the page. A mouse and the keyboard work as before.
+- **On the server.** A chart given a width and a height renders its picture. One given only a
+  height (its width is measured in the browser) renders a box of that height that holds its
+  summary and its table, so a screen reader and a page with no JavaScript have the chart's
+  content, and nothing jumps when the picture arrives.
+- **In the browser.** The tiles bring no calendar library and no decimal library to the page:
+  a bucket's edges are read by core's grammar for text time with `Date` (`src/text-time.ts`), and
+  the exact sum of a split's parts is worked in whole numbers (`src/exact-sum.ts`). A law holds
+  each to core's own.
+- **A tooltip stays inside its chart.** It is never wider than the tile. In a tile too short
+  for all of a stop's values it holds the ones there is room for, the chosen one among them,
+  and counts the rest; as the pointer or the keyboard chooses another value, the ones it holds
+  move with it.
+- **A resize draws once a frame**, and a pointer moving inside one stop draws nothing.
+
 ## What a tile draws
+
+An area tile, a small-multiples tile, a heat grid and a funnel are described in `docs/react.md`
+(Charts). A tile with no value to draw says `noData`: it is never an empty box. A bar tile's
+`display.against` is drawn as a tick on each bar only where it is read in the bars' own unit
+and a bar is left to stand on. With more periods than the plot has pixels, a line keeps the
+least and the most of each pixel column, and columns share a column as tall as their average,
+which the chart says in its summary and beside each period.
+
 
 Over time, a line tile draws lines and a bar tile columns, in time order whatever order the
 rows came in, of the values read on the first unit's axis; a value in a second unit is not
@@ -65,6 +94,19 @@ it.
 
 ## Known gaps
 
+- **Past six series, colours repeat.** A chart of more series than the palette has colours
+  draws two of them in one colour, in one stack too, and with very many series some lines have
+  no name at their end. The tooltip and the table name every series. Limit a split (a query's
+  `limit` with `other`) to keep a chart inside the palette.
+- **The chart functions do not refuse input a tile never makes.** Called on their own
+  (`derive-dashboards/charts`), a series longer than its buckets, buckets out of order or twice,
+  two series with one key, or numbers sent as text are drawn as given or left empty, and a
+  grain, zone or locale that does not exist throws from inside. There is no typed error yet.
+- **A name written right to left beside a value** can draw the value's sign or unit on the
+  wrong side of its digits, in the picture's end labels.
+- **Merged columns are said in English.** The sentence a chart of more periods than pixels
+  adds to its summary, and the note beside each period, are English on a translated dashboard:
+  the dashboards' `Messages` has no words for them yet.
 - **A part period is named in English.** The note on a bucket the data covers only part of
   ("part of the period") reaches the tooltip, the table and the live text in English on a
   translated dashboard, beside "so far" in the dashboards' own words: the dashboards' `Messages`

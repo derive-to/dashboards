@@ -1,5 +1,5 @@
-// Assembles the one published package. Core, React, Recharts and the CLI are built as private
-// workspace packages; this copies each one's dist into derive-dashboards/dist/<part> and rewrites
+// Assembles the one published package. Core, React, Recharts, the charts and the CLI are built as
+// private workspace packages; this copies each one's dist into derive-dashboards/dist/<part> and rewrites
 // their imports of each other to the published subpaths (`derive-dashboards/core`, ...). Each
 // subpath resolves to the package's own files, so no code is copied twice and a browser bundle
 // of `derive-dashboards/react` reaches core, never the server. (A package importing its own
@@ -10,8 +10,10 @@ import { join } from "node:path";
 
 const root = new URL("..", import.meta.url).pathname;
 const target = join(root, "packages/derive-dashboards/dist");
-const PARTS = ["core", "react", "recharts", "cli"];
-const INTERNAL = /(["'])@derive-to\/dashboards-(core|react|recharts|cli)((?:\/[a-z]+)?)\1/gu;
+const PARTS = ["core", "react", "recharts", "charts", "charts-react", "cli"];
+// The longer name first: `charts-react` is not `charts` with something after it.
+const INTERNAL =
+	/(["'])@derive-to\/dashboards-(core|react|recharts|charts-react|charts|cli)((?:\/[a-z]+)?)\1/gu;
 
 /**
  * A package manifest's exports, by subpath.
@@ -58,16 +60,29 @@ await Promise.all(
 		await cp(join(root, "packages", part, "dist"), join(target, part), { recursive: true });
 	}),
 );
-await cp(join(root, "packages/react/theme.css"), join(target, "react/theme.css"));
-// The same theme outside its layer, for an app whose own reset is unlayered (Tailwind 3's
-// preflight, a bare `button {}` rule): a layered theme always loses to those.
-const theme = await readFile(join(root, "packages/react/theme.css"), "utf8");
-const inner = /@layer derive-dashboards \{\n(?<body>[\s\S]*)\}\s*$/u.exec(theme)?.groups?.body;
-if (inner === undefined) throw new Error("theme.css no longer wraps its rules in one layer");
-await writeFile(
-	join(target, "react/theme-unlayered.css"),
-	`/* derive-dashboards/react/theme.css without its cascade layer. */\n${inner}`,
-);
+/**
+ * A stylesheet as the package ships it: as written, and outside its cascade layer for an app
+ * whose own reset is unlayered (Tailwind 3's preflight, a bare `button {}` rule), since a
+ * layered sheet always loses to those. Each gets a declaration, so a side-effect import of it
+ * type-checks under TypeScript's stricter settings.
+ * @param {string} source the sheet, from the repository's root
+ * @param {string} part the part of the package it ships in
+ */
+async function sheet(source, part) {
+	const name = source.slice(source.lastIndexOf("/") + 1, -".css".length);
+	const css = await readFile(join(root, source), "utf8");
+	const inner = /@layer derive-dashboards \{\n(?<body>[\s\S]*)\}\s*$/u.exec(css)?.groups?.body;
+	if (inner === undefined) throw new Error(`${source} no longer wraps its rules in one layer`);
+	await writeFile(join(target, part, `${name}.css`), css);
+	await writeFile(
+		join(target, part, `${name}-unlayered.css`),
+		`/* derive-dashboards/${part}/${name}.css without its cascade layer. */\n${inner}`,
+	);
+	await writeFile(join(target, part, `${name}.css.d.ts`), "export {};\n");
+	await writeFile(join(target, part, `${name}-unlayered.css.d.ts`), "export {};\n");
+}
+await sheet("packages/react/theme.css", "react");
+await sheet("packages/charts-react/chart.css", "charts-react");
 // What a coding agent reads in node_modules: the docs index and the install skill.
 await cp(join(root, "llms.txt"), join(target, "llms.txt"));
 await cp(
@@ -108,9 +123,6 @@ await Promise.all(
 		);
 	}),
 );
-// A side-effect import of the stylesheet type-checks under TypeScript's stricter settings.
-await writeFile(join(target, "react/theme.css.d.ts"), "export {};\n");
-await writeFile(join(target, "react/theme-unlayered.css.d.ts"), "export {};\n");
 // The npm page shows the package's README: the repository's, with its links made absolute.
 const readme = await readFile(join(root, "README.md"), "utf8");
 await writeFile(

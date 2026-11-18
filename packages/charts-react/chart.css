@@ -35,8 +35,9 @@
 		grid-template-columns: auto minmax(0, 1fr) auto auto;
 		row-gap: 3px;
 		align-items: center;
-		min-width: 132px;
-		max-width: 280px;
+		/* Never wider than the stage it lies over, however narrow the tile: 24px is its padding and border. */
+		min-width: min(132px, calc(100% - 24px));
+		max-width: min(280px, calc(100% - 24px));
 		padding: 8px 11px 9px;
 		background: var(--dd-surface);
 		color: var(--dd-ink);
@@ -97,6 +98,11 @@
 	}
 	/* A stop with no value (a gap): the word for it under the title. */
 	.dd-c-tip-empty {
+		grid-column: 1 / -1;
+		color: var(--dd-muted);
+	}
+	/* Under the values a short box has room for: how many more the stop has. */
+	.dd-c-tip-more {
 		grid-column: 1 / -1;
 		color: var(--dd-muted);
 	}

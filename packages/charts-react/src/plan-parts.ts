@@ -1,0 +1,60 @@
+import type { Env, HoverItem, HoverStop, Scene } from "@derive-to/dashboards-charts";
+import type { ChartKind, Drawn, Series, TileRendererProps } from "@derive-to/dashboards-react";
+
+// What every chart tile's plan is made of: the kinds, the plan itself, and the small parts the
+// plans of each shape share.
+
+/** The kinds of chart a tile draws. */
+export type Kind = ChartKind;
+
+/** What a tile draws: the chart for a size, the way back to its rows, and what it leaves out. */
+export type Plan = {
+	drawn: Drawn;
+	/** The kind of chart drawn, which the table's caption names: a line tile by category draws bars. */
+	drew: Kind;
+	draw: (env: Env) => Scene;
+	/** The point behind a hover stop, by the stop's key: a bucket's label, a bar's row key, a grid's cell. */
+	pointOf: (stop: HoverStop) => number | undefined;
+	/**
+	 * The series behind an item of a stop, whose row a click opens: over time the series the
+	 * item's key names, for bars the one series drawn, for a grid's cell or a funnel's step the
+	 * one the stop itself is of. Left out when no item stands for one row (bars that sum a split).
+	 */
+	seriesOf?: (item: HoverItem, stop: HoverStop) => Series | undefined;
+	/**
+	 * What the chart does not draw, named under it: the values left to the table, and the points
+	 * with no place on its axis (a row with no time bucket, by the dashboards' word for it).
+	 */
+	notDrawn: readonly string[];
+	/** How many points the chart is given: its buckets, its bars, its cells or its steps. */
+	points: number;
+	/** Whether no value of what the chart draws is there: a tile then says so, and draws no chart. */
+	empty: boolean;
+};
+
+/** How many of the things left out the note names; the rest it counts. */
+const NAMED = 3;
+
+/**
+ * The note's labels: the series left out, then the values the answer itself does not draw, then
+ * whatever else has no place (`more`). The first few are named and the rest counted, the count
+ * always last, so it counts everything it stands for.
+ */
+export function leftOut(
+	labels: readonly string[],
+	at: { drawn: Drawn; props: TileRendererProps; more?: readonly string[] },
+): string[] {
+	const all = [...labels, ...at.drawn.notDrawn.map((c) => c.label), ...(at.more ?? [])];
+	if (all.length <= NAMED) return all;
+	return [...all.slice(0, NAMED), at.props.messages.moreRows(all.length - NAMED)];
+}
+
+/** The one series a plan draws, as every item's series, when it draws one. */
+export const oneOf = (series: readonly Series[]) => {
+	const [only] = series;
+	return only === undefined || series.length !== 1 ? {} : { seriesOf: () => only };
+};
+
+/** The point behind a stop's key, in a map from keys to points. */
+export const byKey = (points: ReadonlyMap<string, number>) => (stop: HoverStop) =>
+	points.get(stop.key);

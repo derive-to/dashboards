@@ -1,6 +1,6 @@
 import { textAt } from "../data/format";
 import type { Bucket, Env, Series, TimeTable } from "../data/types";
-import { type Words, wordsOf } from "../data/words";
+import { type AllWords, wordsOf } from "../data/words";
 import type { Box, HoverItem, HoverStop, Paint } from "../scene/types";
 import { paintAt } from "../theme";
 
@@ -19,12 +19,18 @@ export type StopPlace = {
 	paints: readonly Paint[];
 	/** Each bucket's band, for charts that light the bucket and not a line. */
 	band?: number;
+	/** What the kind says beside a bucket's name, by the bucket's place: that its column is an average. */
+	noteAt?: ((bucket: number) => string | undefined) | undefined;
 };
 
 /** What a stop says of a bucket the data covers only part of. */
-function noteOf(partial: Bucket["partial"], words: Words): { note?: string } {
-	if (partial === undefined) return {};
-	return { note: partial === "start" ? words.partial : words.soFar };
+const partOf = (partial: Bucket["partial"], words: AllWords) =>
+	partial === undefined ? undefined : partial === "start" ? words.partial : words.soFar;
+
+/** What a stop says beside its bucket's name: that the data covers only part of it, then what the kind says of it. */
+function noteOf(said: readonly (string | undefined)[]): { note?: string } {
+	const notes = said.filter((one) => one !== undefined);
+	return notes.length === 0 ? {} : { note: notes.join(", ") };
 }
 
 /**
@@ -63,7 +69,7 @@ export function timeStops(table: TimeTable, env: Env, at: StopPlace): HoverStop[
 			y: at.plot.y,
 			title: at.titles[i] ?? bucket.label,
 			items,
-			...noteOf(bucket.partial, words),
+			...noteOf([partOf(bucket.partial, words), at.noteAt?.(i)]),
 			...(at.band === undefined
 				? {}
 				: {

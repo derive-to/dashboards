@@ -4,6 +4,9 @@ import type { DrillMessages } from "./drill/words";
 import type { FilterWords } from "./filters/words";
 import type { ReviewMessages } from "./review-words";
 
+/** The kinds of chart a tile draws, as a chart's table names its picture to a screen reader. */
+export type ChartKind = "line" | "bar" | "area" | "multiples" | "heatmap" | "funnel";
+
 /**
  * Every word the built-in components show. English by default; pass `messages` to the
  * provider to change any of them, for another language or another house style.
@@ -107,7 +110,7 @@ export type Messages = ReviewMessages &
 		/** Under a chart: the values it does not draw, which the table shows. */
 		notDrawn: (labels: readonly string[]) => string;
 		/** A chart's data table caption, read by screen readers in place of the picture. */
-		chartTable: (chart: { title: string; kind: "line" | "bar"; points: number }) => string;
+		chartTable: (chart: { title: string; kind: ChartKind; points: number }) => string;
 		/** The name of a chart's list of points to open; arrow keys move along it. */
 		chartPoints: string;
 		/** What the builder keeps as it was, though it cannot edit it. */

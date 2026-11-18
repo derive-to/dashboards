@@ -3,13 +3,16 @@ import { describe, expect, it } from "vitest";
 import { columnChart } from "../src/index";
 import { columnsOffData, misfound } from "./drawn-columns";
 import { pastOther } from "./drawn-other";
+import { columnsOwed } from "./merged";
 import { type Chart, charts, NOTES, nameLaws, timeLaws } from "./time";
 import { adding, asShares, shareLaws } from "./time-shares";
 
 /**
  * A column chart keeps every law of a chart, stacked, side by side or as shares; it draws each
  * bar as tall as its value, stacked or side by side, on the scale the numbers on its axis name; and as shares each bar as tall as its
- * share of its bucket's whole, every bucket's stack ending at the whole.
+ * share of its bucket's whole, every bucket's stack ending at the whole. Where a bucket's own
+ * column would be under a pixel wide, the bar is its column's: as tall as the average of the
+ * buckets the column holds (`columnsOwed`, the rule as the laws state it).
  */
 const shares: Chart = (table, options, env) =>
 	columnChart(table, { ...options, arrange: "share" }, env);
@@ -27,7 +30,7 @@ describe("a column chart", () => {
 			fc.property(charts, ({ table, env, header, look }) => {
 				const given = adding(table);
 				const scene = columnChart(given, { ...header, ...look, arrange: "stacked" }, env);
-				expect(columnsOffData(scene, given, true)).toEqual([]);
+				expect(columnsOffData(scene, columnsOwed(given, scene, true), true)).toEqual([]);
 			}),
 		);
 	});
@@ -36,7 +39,7 @@ describe("a column chart", () => {
 		fc.assert(
 			fc.property(charts, ({ table, env, header, look }) => {
 				const scene = columnChart(table, { ...header, ...look, arrange: "grouped" }, env);
-				expect(columnsOffData(scene, table, false)).toEqual([]);
+				expect(columnsOffData(scene, columnsOwed(table, scene, false), false)).toEqual([]);
 			}),
 		);
 	});
@@ -80,7 +83,7 @@ describe("a column chart of shares", () => {
 			fc.property(charts, ({ table, env, header, look }) => {
 				const given = adding(table);
 				const scene = shares(given, { ...header, ...look }, env);
-				expect(columnsOffData(scene, asShares(given), true)).toEqual([]);
+				expect(columnsOffData(scene, columnsOwed(asShares(given), scene, true), true)).toEqual([]);
 			}),
 		);
 	});

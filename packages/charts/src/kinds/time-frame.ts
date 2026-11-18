@@ -67,6 +67,7 @@ function frameOf(plan: TimePlan, env: Env, room: { top: number; right: number })
 		values: [...plan.values, ...references.map((r) => r.value)],
 		zero: plan.zero,
 		bands: plan.bands,
+		...(plan.gutter === undefined ? {} : { gutter: plan.gutter }),
 		...room,
 	});
 }

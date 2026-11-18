@@ -173,8 +173,8 @@ export type MeasureDef = MemberMeta & {
 } & (
 		| { kind: "count"; distinct?: Column; where?: WireFilter }
 		| ({ kind: "sum" | "min" | "max"; numeric: Numeric; unit?: Unit } & OverColumn)
-		| ({ kind: "avg"; numeric: Numeric } & OverColumn)
-		| ({ kind: "percentile"; p: 50 | 75 | 90 | 95 | 99 } & OverColumn)
+		| ({ kind: "avg"; numeric: Numeric; unit?: Unit } & OverColumn)
+		| ({ kind: "percentile"; p: 50 | 75 | 90 | 95 | 99; unit?: Unit } & OverColumn)
 		| {
 				kind: "ratio";
 				numerator: MeasureName;

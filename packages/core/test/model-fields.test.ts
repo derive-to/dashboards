@@ -41,7 +41,7 @@ const MISSPELT: readonly (readonly [string, readonly (string | number)[]])[] = [
 	["a count measure", [...project, "measures", "count", "of"]],
 	["a sum, min or max measure", [...project, "measures", "budget", "units"]],
 	["an exact number", [...project, "measures", "budget", "numeric", "scal"]],
-	["an avg measure", [...project, "measures", "mean", "unit"]],
+	["an avg measure", [...project, "measures", "mean", "units"]],
 	["a percentile measure", [...project, "measures", "p90", "percent"]],
 	["a ratio measure", [...project, "measures", "rate", "of"]],
 	["an arithmetic expression", [...project, "measures", "spend", "of", "arg"]],

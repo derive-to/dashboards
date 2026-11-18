@@ -4,45 +4,84 @@ import { type Span, stacked } from "../layout/stack";
 import { zeroIn } from "../marks/axes";
 import type { Paint, SceneNode } from "../scene/types";
 import { MARK, paintAt, roundedEnd } from "../theme";
+import { FILL, type Merge } from "./columns-data";
 import type { Painted, TimePlot } from "./time-chart";
 
 // A column chart's marks: one column per bucket, its series stacked with a hair of surface
 // between two segments, or standing side by side from the zero line. A bucket the data covers
-// only part of is faint, and a value that is not nothing is never drawn as nothing.
+// only part of is faint, and a value that is not nothing is never drawn as nothing. With more
+// buckets than pixels a column holds several buckets (`columns-data.ts`): the marks are drawn
+// column by column, and a pointer still finds each bucket in the column it is drawn in.
 
-/** What columns are drawn with: where they stand, each series' colour, and how wide one is. */
-export type ColumnAt = { frame: TimePlot; paints: readonly Paint[]; width: number };
+/** A column as it stands: its middle, its width, the name its marks are keyed by, and whether it is drawn faint. */
+type Stand = { center: number; width: number; label: string; faint: boolean };
 
-/** A column fills this much of its bucket, and is never wider than this. */
-const FILL = 0.72;
+/** What columns are drawn with: where they stand, each series' colour, and which column each bucket is drawn in. */
+export type ColumnAt = {
+	frame: TimePlot;
+	paints: readonly Paint[];
+	stands: readonly Stand[];
+	/** The series as given, a value a bucket, in the order their columns are drawn in. */
+	given: readonly Series[];
+	/** The column each bucket is drawn in, by the bucket's place. */
+	slotOf: readonly number[];
+	/** The width a pointer lights at a bucket: its own band, or its column and a little past it, whichever is less. */
+	lit: number;
+};
+
+/** A column is never wider than this. */
 const WIDEST = 56;
-
-/** What the columns of a frame are drawn with. */
-export const columnAt = (frame: TimePlot, paints: readonly Paint[]): ColumnAt => ({
-	frame,
-	paints,
-	width: Math.max(1, Math.min(WIDEST, frame.time.band * FILL)),
-});
-
-/** A bar's identity: its series and its bucket, as the data names them; none for a bucket that is not there. */
-function barKey(series: Series, frame: TimePlot, index: number): { key?: string } {
-	const bucket = frame.buckets[index];
-	return bucket === undefined ? {} : { key: pairKey(series.key, bucket.label) };
-}
-
 /** The room a pointer lights around a column, past its own width. */
 const LIT = 10;
 
-/** A bucket the data covers only part of, at either end, is drawn faint. */
-const faint = (frame: TimePlot, index: number) =>
-	frame.buckets[index]?.partial === undefined ? {} : { opacity: MARK.faint };
+/**
+ * What the columns of a frame are drawn with. A bucket's own column is all one width, the
+ * shortest bucket's; a column of several buckets fills its share of the stretch it stands over.
+ */
+export function columnAt(
+	frame: TimePlot,
+	paints: readonly Paint[],
+	rows: { given: readonly Series[]; merge: Merge },
+): ColumnAt {
+	const { time } = frame;
+	const own = Math.max(1, Math.min(WIDEST, time.band * FILL));
+	const stands = rows.merge.slots.map((slot) => {
+		const across = time.at(slot.end) - time.at(slot.start);
+		return {
+			center: (time.at(slot.start) + time.at(slot.end)) / 2,
+			width: rows.merge.size > 1 ? across * FILL : own,
+			label: slot.label,
+			faint: slot.partial,
+		};
+	});
+	const lit = rows.merge.size > 1 ? time.band : Math.min(time.band, own + LIT);
+	return { frame, paints, stands, given: rows.given, slotOf: rows.merge.slotOf, lit };
+}
+
+/** A bar's identity: its series and its column's first bucket, as the data names them; none for a column that is not there. */
+function barKey(series: Series, stand: Stand | undefined): { key?: string } {
+	return stand === undefined ? {} : { key: pairKey(series.key, stand.label) };
+}
+
+/** A column the data covers only part of, at either end, is drawn faint. */
+const faint = (stand: Stand) => (stand.faint ? { opacity: MARK.faint } : {});
+
+/** The column a series' value at a bucket is drawn in, and the series' place among those drawn. */
+function drawnAt(at: ColumnAt, one: Series, bucket: number) {
+	const slot = at.slotOf[bucket];
+	const place = at.given.indexOf(one);
+	const stand = slot === undefined ? undefined : at.stands[slot];
+	return slot === undefined || stand === undefined || place < 0
+		? undefined
+		: { slot, place, stand };
+}
 
 /** One segment of a stack: a hair of surface under it, and its outer end rounded when it is the last. */
 function segment(
 	span: Span,
-	at: ColumnAt & { series: Series; place: number; index: number; outer: boolean },
+	at: { frame: TimePlot; fill: Paint; series: Series; stand: Stand; outer: boolean },
 ): SceneNode {
-	const { frame } = at;
+	const { frame, stand } = at;
 	const top = frame.place(Math.max(span.from, span.to));
 	const bottom = frame.place(Math.min(span.from, span.to));
 	const up = span.to > span.from;
@@ -53,20 +92,23 @@ function segment(
 	return {
 		kind: "rect",
 		part: "bar",
-		...barKey(at.series, frame, at.index),
-		x: frame.time.center(at.index) - at.width / 2,
+		...barKey(at.series, stand),
+		x: stand.center - stand.width / 2,
 		y,
-		width: at.width,
+		width: stand.width,
 		height,
-		fill: paintAt(at.paints, at.place),
+		fill: at.fill,
 		...(at.outer ? { radius: roundedEnd(up ? "up" : "down") } : {}),
-		...faint(frame, at.index),
+		...faint(stand),
 	};
 }
 
-/** One column per bucket, its series stacked. Each series is named beside its last segment. */
+/**
+ * One column per bucket, its series stacked. Each series is named beside its last segment.
+ * `series` are the series as drawn: a value a column.
+ */
 export function stackedBars(series: readonly Series[], at: ColumnAt): Painted {
-	const places = at.frame.buckets.length;
+	const places = at.stands.length;
 	const spans = stacked(
 		series.map((s) => s.values),
 		places,
@@ -79,10 +121,12 @@ export function stackedBars(series: readonly Series[], at: ColumnAt): Painted {
 		});
 	const nodes = spans.flatMap((row, s) =>
 		row.flatMap((span, i) => {
-			const one = series[s];
-			if (span === undefined || one === undefined || span.from === span.to) return [];
+			const [one, stand] = [series[s], at.stands[i]];
+			if (span === undefined || one === undefined || stand === undefined) return [];
+			if (span.from === span.to) return [];
 			const end = outer(s, i, span.to > span.from);
-			return [segment(span, { ...at, series: one, place: s, index: i, outer: end })];
+			const fill = paintAt(at.paints, s);
+			return [segment(span, { frame: at.frame, fill, series: one, stand, outer: end })];
 		}),
 	);
 	const middle = (s: number, i: number) => {
@@ -91,53 +135,66 @@ export function stackedBars(series: readonly Series[], at: ColumnAt): Painted {
 	};
 	return {
 		nodes,
-		band: Math.min(at.frame.time.band, at.width + LIT),
+		band: at.lit,
 		labelY: (s) => middle(s, places - 1),
 		// Each segment of a stack is found at its own middle: a pointer in it means its value.
 		markAt: (one, i) => {
-			const y = middle(series.indexOf(one), i);
+			const drawn = drawnAt(at, one, i);
+			const y = drawn === undefined ? undefined : middle(drawn.place, drawn.slot);
 			return y === undefined ? undefined : { x: at.frame.time.center(i), y };
 		},
 	};
 }
 
-/** Each bucket's series side by side, every bar from zero. */
+/**
+ * Each bucket's series side by side, every bar from zero. `series` are the series as drawn: a
+ * value a column.
+ */
 export function groupedBars(series: readonly Series[], at: ColumnAt): Painted {
 	const { frame } = at;
-	const each = at.width / Math.max(1, series.length);
 	const zero = zeroIn(frame.plot, frame.place);
+	const count = Math.max(1, series.length);
+	/** A series' bar in a column: its left edge and its width. */
+	const barIn = (stand: Stand, place: number) => {
+		const each = stand.width / count;
+		return {
+			x: stand.center - stand.width / 2 + place * each,
+			width: Math.max(1, each - MARK.hair),
+		};
+	};
 	const nodes = series.flatMap((s, n) =>
 		s.values.flatMap((value, i): SceneNode[] => {
-			if (value === null) return [];
+			const stand = at.stands[i];
+			if (value === null || stand === undefined) return [];
 			const height = Math.max(MARK.least, Math.abs(zero - frame.place(value)));
 			return [
 				{
 					kind: "rect",
 					part: "bar",
-					...barKey(s, frame, i),
-					x: frame.time.center(i) - at.width / 2 + n * each,
+					...barKey(s, stand),
+					...barIn(stand, n),
 					// From zero up for a value above it, down for one below: never across it.
 					y: value >= 0 ? zero - height : zero,
-					width: Math.max(1, each - MARK.hair),
 					height,
 					fill: paintAt(at.paints, n),
 					radius: roundedEnd(value >= 0 ? "up" : "down"),
-					...faint(frame, i),
+					...faint(stand),
 				},
 			];
 		}),
 	);
 	return {
 		nodes,
-		band: Math.min(frame.time.band, at.width + LIT),
+		band: at.lit,
 		labelY: () => void 0,
 		// Each column of a bucket is found at its own middle: a pointer in it means its value.
 		markAt: (one, i) => {
-			const value = one.values[i] ?? null;
-			const left = frame.time.center(i) - at.width / 2 + series.indexOf(one) * each;
-			return value === null
+			const drawn = drawnAt(at, one, i);
+			const value = drawn === undefined ? null : (series[drawn.place]?.values[drawn.slot] ?? null);
+			const bar = drawn === undefined ? undefined : barIn(drawn.stand, drawn.place);
+			return bar === undefined || value === null
 				? undefined
-				: { x: left + Math.max(1, each - MARK.hair) / 2, y: (zero + frame.place(value)) / 2 };
+				: { x: bar.x + bar.width / 2, y: (zero + frame.place(value)) / 2 };
 		},
 	};
 }

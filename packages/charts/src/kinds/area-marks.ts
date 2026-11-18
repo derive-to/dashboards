@@ -2,6 +2,7 @@ import { running, starting } from "../data/buckets";
 import type { Series } from "../data/types";
 import { type Span, stacked } from "../layout/stack";
 import { bandPath, broken, linePath, type Point } from "../marks/lines";
+import { thinnedBand } from "../marks/thin";
 import type { Paint, SceneNode } from "../scene/types";
 import { MARK, paintAt, SURFACE } from "../theme";
 import type { Curve, Painted, TimePlot } from "./time-chart";
@@ -26,24 +27,28 @@ function bandsOf(spans: readonly (readonly (Span | undefined)[])[], frame: TimeP
 
 /** The bands, each with a hair of surface along its upper edge to part it from the next. */
 function bandNodes(bands: Bands, look: AreaAt): SceneNode[] {
-	// A band stops where the data skips a bucket, as a line does.
+	// A band stops where the data skips a bucket, as a line does, and is thinned as a line is:
+	// its two edges together, so a long series draws a few places to a pixel column.
 	const gapped = (points: readonly Point[]) => broken(points, look.buckets);
-	return bands.tops.flatMap((top, s): SceneNode[] => [
-		{
-			kind: "path",
-			part: "band",
-			...(look.keys[s] === undefined ? {} : { key: look.keys[s] }),
-			d: bandPath(gapped(top), gapped(bands.bottoms[s] ?? []), look.curve),
-			fill: paintAt(look.paints, s),
-		},
-		{
-			kind: "path",
-			part: "edge",
-			d: linePath(gapped(top), look.curve),
-			stroke: SURFACE,
-			strokeWidth: MARK.hair,
-		},
-	]);
+	return bands.tops.flatMap((top, s): SceneNode[] => {
+		const edges = thinnedBand(gapped(top), gapped(bands.bottoms[s] ?? []));
+		return [
+			{
+				kind: "path",
+				part: "band",
+				...(look.keys[s] === undefined ? {} : { key: look.keys[s] }),
+				d: bandPath(edges.top, edges.bottom, look.curve),
+				fill: paintAt(look.paints, s),
+			},
+			{
+				kind: "path",
+				part: "edge",
+				d: linePath(edges.top, look.curve),
+				stroke: SURFACE,
+				strokeWidth: MARK.hair,
+			},
+		];
+	});
 }
 
 /** What the bands are drawn with: each one's colour and series, how they bend, and the buckets they run over. */

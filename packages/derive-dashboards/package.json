@@ -17,7 +17,7 @@
 		"lint:package": "publint run --strict --pack false",
 		"typecheck": "tsc --project tsconfig.json",
 		"test": "vitest run",
-		"lint:types-package": "attw --pack . --exclude-entrypoints ./react/theme.css ./react/theme-unlayered.css --ignore-rules internal-resolution-error cjs-resolves-to-esm"
+		"lint:types-package": "attw --pack . --exclude-entrypoints ./react/theme.css ./react/theme-unlayered.css ./charts-react/chart.css ./charts-react/chart-unlayered.css --ignore-rules internal-resolution-error cjs-resolves-to-esm"
 	},
 	"files": [
 		"dist"
@@ -53,6 +53,12 @@
 			],
 			"recharts": [
 				"./dist/recharts/index.d.mts"
+			],
+			"charts": [
+				"./dist/charts/index.d.mts"
+			],
+			"charts-react": [
+				"./dist/charts-react/index.d.mts"
 			],
 			"cli": [
 				"./dist/cli/index.d.mts"
@@ -111,6 +117,22 @@
 			"types": "./dist/recharts/index.d.mts",
 			"default": "./dist/recharts/index.mjs"
 		},
+		"./charts": {
+			"types": "./dist/charts/index.d.mts",
+			"default": "./dist/charts/index.mjs"
+		},
+		"./charts-react": {
+			"types": "./dist/charts-react/index.d.mts",
+			"default": "./dist/charts-react/index.mjs"
+		},
+		"./charts-react/chart.css": {
+			"types": "./dist/charts-react/chart.css.d.ts",
+			"default": "./dist/charts-react/chart.css"
+		},
+		"./charts-react/chart-unlayered.css": {
+			"types": "./dist/charts-react/chart-unlayered.css.d.ts",
+			"default": "./dist/charts-react/chart-unlayered.css"
+		},
 		"./cli": {
 			"types": "./dist/cli/index.d.mts",
 			"default": "./dist/cli/index.mjs"
@@ -120,6 +142,9 @@
 	"dependencies": {
 		"big.js": "catalog:",
 		"canonicalize": "catalog:",
+		"d3-array": "catalog:",
+		"d3-scale": "catalog:",
+		"d3-shape": "catalog:",
 		"jiti": "catalog:",
 		"kysely": "catalog:",
 		"rou3": "catalog:",
@@ -217,6 +242,22 @@
 			"./recharts": {
 				"types": "./dist/recharts/index.d.mts",
 				"default": "./dist/recharts/index.mjs"
+			},
+			"./charts": {
+				"types": "./dist/charts/index.d.mts",
+				"default": "./dist/charts/index.mjs"
+			},
+			"./charts-react": {
+				"types": "./dist/charts-react/index.d.mts",
+				"default": "./dist/charts-react/index.mjs"
+			},
+			"./charts-react/chart.css": {
+				"types": "./dist/charts-react/chart.css.d.ts",
+				"default": "./dist/charts-react/chart.css"
+			},
+			"./charts-react/chart-unlayered.css": {
+				"types": "./dist/charts-react/chart-unlayered.css.d.ts",
+				"default": "./dist/charts-react/chart-unlayered.css"
 			},
 			"./cli": {
 				"types": "./dist/cli/index.d.mts",

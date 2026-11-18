@@ -21,8 +21,8 @@ row rules when you have them, nothing extra when you do not.
 npm install derive-dashboards
 ```
 
-One package. The React UI needs `react`, and the line and bar charts need `recharts`: install
-them only if you use those parts. The `derive-dashboards` command (`npx derive-dashboards init`)
+One package. The React UI needs `react`, and the Recharts line and bar tiles need `recharts`:
+install them only if you use those parts. The package's own charts need nothing more. The `derive-dashboards` command (`npx derive-dashboards init`)
 comes with it.
 
 Then follow the [quick start](docs/quick-start.md). To have a coding agent add dashboards to your app end to end, investigating your access rules and proving no customer sees another's data: `npx skills add derive-to/dashboards --skill add-dashboards`. For the library's API alone: `npx skills add derive-to/dashboards --skill derive-dashboards`. [llms.txt](llms.txt) indexes every page, and ships in the package.
@@ -37,6 +37,8 @@ Embedded dashboards on Postgres, end to end, run by the Acme Tasks sample (`exam
 | `derive-dashboards` | `deriveDashboards(options)`: a fetch handler for every endpoint, a Postgres source and store for any driver, the result cache, the query log, `createTables`, and the store contract suite (`/testing`). |
 | `derive-dashboards/react` | `Dashboard` with edit mode (Edit, + Add widget, drag and resize, a change count with undo and redo, review before publish, History with in-place preview, Share), `DashboardList` with + New dashboard, `useDraft` and `useReview` for your own edit and review UI, the filter bar (`FilterBar`, with chips, a Filter menu, a phone sheet and `filterRules` for your own), `Tile`, the built-in tiles (`NumberTile`, `TableTile` with a viewer's sort, bars and shading), a tile's answer as CSV (`downloadCsv`, `csvOf`, `exportRows`), drill-in (`DrillPanel`, `DashboardTile`, `useDrill`, and `toSeries` and `rowAt` for any chart kit), the widget builder (`WidgetBuilder`, `useBuilder`) and `theme.css`. |
 | `derive-dashboards/recharts` | Line and bar tiles, drawn with Recharts, each mark a drill (install `recharts` to use them; any other chart library plugs into `renderers`). |
+| `derive-dashboards/charts-react` | The package's own charts as tiles (`CHARTS_RENDERERS`): line, bar, area, small multiples, heat grid and funnel, each with a tooltip, keyboard steps, a table for screen readers and drill, and `Chart` to draw one yourself. Include `chart.css`. |
+| `derive-dashboards/charts` | The charts as plain functions, with no React: data in, a picture out as SVG (`lineChart`, `barChart`, `areaChart`, `gridChart`, `funnelChart` and more, and `renderSvg`). |
 | `derive-dashboards/mcp` | Two tools for the MCP server you already run (`addDashboardTools`): `dashboards_query` to ask and read, `dashboards_api` for everything else. See [MCP](docs/mcp.md). |
 | `derive-dashboards/cli` | `defineConfig` for `derive-dashboards.config.ts`; the `derive-dashboards` command runs `init`, `doctor`, `check`, `generate`, `create-tables`. |
 

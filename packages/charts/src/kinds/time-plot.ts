@@ -2,7 +2,6 @@ import type { Env, Header, TimeTable } from "../data/types";
 import { headerNodes } from "../layout/frame";
 import { labelsUnder, X_ROOM } from "../marks/axes";
 import { END_REACH } from "../marks/series-line";
-import { bucketTitles } from "../scale/calendar";
 import { type TimeScale, timeScale } from "../scale/time";
 import { timeTicks } from "../scale/time-ticks";
 import type { AxisRule, Place, ValueAxis } from "../scale/value";
@@ -19,8 +18,6 @@ export type TimePlot = {
 	/** A value's height in the plot, in pixels. */
 	place: Place;
 	time: TimeScale;
-	/** Each bucket's whole name, for a tooltip. */
-	titles: readonly string[];
 	/** The header, the grid and both axes' labels. */
 	base: readonly SceneNode[];
 };
@@ -35,6 +32,8 @@ export type TimePlotRule = {
 	/** Room above the plot (a legend) and to its right (labels at the lines' ends). */
 	top?: number;
 	right?: number;
+	/** The least room left of the plot: the axis's numbers take more when they are wider. */
+	gutter?: number;
 };
 
 /** The room right of a plot with no names beside it: the dot at a line's end, and a pixel of air. */
@@ -49,6 +48,7 @@ export function timePlot(table: TimeTable, env: Env, rule: TimePlotRule): TimePl
 		zero: rule.zero,
 		reads: measure,
 		margins: { top: rule.top ?? 0, right: rule.right ?? 0, bottom: X_ROOM },
+		...(rule.gutter === undefined ? {} : { gutter: rule.gutter }),
 	});
 	const time = timeScale(table.x, { from: plot.x, to: plot.x + plot.width }, rule.bands);
 	const ticks = timeTicks(table.x, {
@@ -59,15 +59,7 @@ export function timePlot(table: TimeTable, env: Env, rule: TimePlotRule): TimePl
 		...(env.locale === undefined ? {} : { locale: env.locale }),
 	});
 	const base = [...headerNodes(env, rule.header), ...grid, ...labelsUnder(ticks, plot)];
-	return {
-		buckets: table.x.buckets,
-		plot,
-		axis,
-		place,
-		time,
-		titles: bucketTitles(table.x, env.locale),
-		base,
-	};
+	return { buckets: table.x.buckets, plot, axis, place, time, base };
 }
 
 /** Whether a table has any value to draw: with none, a chart over time is its header alone. */

@@ -34,6 +34,8 @@ export type ValueRule = {
 	/** How the axis's numbers read, and whether they step in whole numbers. */
 	reads: Reads | undefined;
 	margins: Omit<Margins, "left">;
+	/** The least room left of the plot; the axis's numbers take more when they are wider. */
+	gutter?: number;
 };
 
 /** The plot, its value axis, and the axis's grid. */
@@ -44,7 +46,7 @@ export function valuePlot(env: Env, rule: ValueRule): ValuePlot {
 		count: tickCount(tall),
 		reads: rule.reads,
 	});
-	const left = gutterOf(axis, rule.reads, env.measure);
+	const left = Math.max(rule.gutter ?? 0, gutterOf(axis, rule.reads, env.measure));
 	const plot = plotBox(env, rule.header, { ...rule.margins, left });
 	const place = placeOn(axis, plot.y + plot.height, plot.y);
 	return { plot, axis, place, grid: valueGrid(axis, { plot, place, reads: rule.reads }) };

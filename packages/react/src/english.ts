@@ -1,10 +1,20 @@
 import { ENGLISH_BUILDER } from "./builder/words";
 import { ENGLISH_DRILL } from "./drill/words";
 import { relativeLabel } from "./filters/days";
-import type { Messages } from "./messages";
+import type { ChartKind, Messages } from "./messages";
 import { ENGLISH_REVIEW } from "./review-words";
 
 /** Every word the built-in components show, in English: the default `messages`. */
+/** What each kind of chart is called, with its article, in a chart's table caption. */
+const CHART_NAMES: Record<ChartKind, string> = {
+	line: "a line chart",
+	bar: "a bar chart",
+	area: "an area chart",
+	multiples: "a set of small charts",
+	heatmap: "a heat grid",
+	funnel: "a funnel",
+};
+
 export const ENGLISH: Messages = {
 	...ENGLISH_REVIEW,
 	...ENGLISH_DRILL,
@@ -61,7 +71,17 @@ export const ENGLISH: Messages = {
 		quarter: "quarter",
 		year: "year",
 	},
-	kinds: { number: "Number", line: "Line", bar: "Bar", table: "Table", list: "List" },
+	kinds: {
+		number: "Number",
+		line: "Line",
+		bar: "Bar",
+		table: "Table",
+		list: "List",
+		area: "Area",
+		multiples: "Small charts",
+		heatmap: "Heat grid",
+		funnel: "Funnel",
+	},
 	topValues: (n) => `top ${n}`,
 	keepTop: "Keep the top",
 	rankBy: "Rank by",
@@ -102,7 +122,7 @@ export const ENGLISH: Messages = {
 	notDrawn: (labels) =>
 		`Not drawn here: ${labels.join(", ")}. Show it as a table to see ${labels.length === 1 ? "it" : "them"}.`,
 	chartTable: ({ title, kind, points }) =>
-		`${title}, a ${kind} chart of ${String(points)} ${points === 1 ? "point" : "points"}`,
+		`${title}, ${CHART_NAMES[kind]} of ${String(points)} ${points === 1 ? "point" : "points"}`,
 	chartPoints: "Points to open (arrow keys move between them)",
 	keptAside: ({ display, queries, fields }) => {
 		const parts = [

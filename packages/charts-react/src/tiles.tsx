@@ -88,10 +88,11 @@ function Tile({ props, kind }: { props: TileRendererProps; kind: Kind }) {
 		[answer, slots, locale, messages, widget.display, kind],
 	);
 	const words = useMemo(() => chartWords(messages), [messages]);
-	if (plan === undefined) return null;
-	// With no value to draw, a chart would be an empty box: the tile says so as the dashboards
-	// say it of an answer with no rows, in their words and their class for a tile's state.
-	if (plan.empty) return <div className="dd-tile-state">{messages.noData}</div>;
+	// With no value to draw (an answer with no value column, or none with a value), a chart
+	// would be an empty box: the tile says so as the dashboards say it of an answer with no
+	// rows, in their words and their class for a tile's state. A tile is never blank.
+	if (plan === undefined || plan.empty)
+		return <div className="dd-tile-state">{messages.noData}</div>;
 	return (
 		<Chart
 			draw={plan.draw}
@@ -114,8 +115,27 @@ function Tile({ props, kind }: { props: TileRendererProps; kind: Kind }) {
 /** Values over time as lines; by category, bars in the answer's order. */
 export const LineTile = (props: TileRendererProps) => <Tile props={props} kind="line" />;
 
-/** Values over time as columns; by category, ranked bars. */
+/** Values over time as columns; by category, ranked bars, each with a tick where the widget names what it is read against. */
 export const BarTile = (props: TileRendererProps) => <Tile props={props} kind="bar" />;
 
+/** Values over time as a stacked area where they add up, lines where they do not; by category, bars. */
+export const AreaTile = (props: TileRendererProps) => <Tile props={props} kind="area" />;
+
+/** A small chart for each series over time, on one scale; by category, bars. */
+export const MultiplesTile = (props: TileRendererProps) => <Tile props={props} kind="multiples" />;
+
+/** One value by two fields, each cell shaded by its value. */
+export const HeatmapTile = (props: TileRendererProps) => <Tile props={props} kind="heatmap" />;
+
+/** Steps in order, each read against the first and the one before it. */
+export const FunnelTile = (props: TileRendererProps) => <Tile props={props} kind="funnel" />;
+
 /** The tiles drawn by the charts package: `<DashboardsProvider renderers={CHARTS_RENDERERS}>`. */
-export const CHARTS_RENDERERS = { line: LineTile, bar: BarTile };
+export const CHARTS_RENDERERS = {
+	line: LineTile,
+	bar: BarTile,
+	area: AreaTile,
+	multiples: MultiplesTile,
+	heatmap: HeatmapTile,
+	funnel: FunnelTile,
+};

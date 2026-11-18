@@ -1,8 +1,9 @@
 import type { Env } from "../data/types";
 import { bare } from "../layout/frame";
 import { zeroLine } from "../marks/axes";
+import { bucketTitles } from "../scale/calendar";
 import type { Scene } from "../scene/types";
-import { endNames, framedOrNone } from "./time-frame";
+import { endNames, type Framed, framedOrNone } from "./time-frame";
 import { notesOf } from "./time-notes";
 import { describePlan, type Painted, type TimePlan } from "./time-plan";
 import { anyValueIn, type TimePlot } from "./time-plot";
@@ -11,12 +12,14 @@ import { timeStops } from "./time-stops";
 // The one door into the frame of a chart over time: a kind takes what it needs from here, as
 // a chart of rows does from `row-chart.ts`.
 export type { Curve } from "../marks/lines";
+export type { Framed } from "./time-frame";
 export {
 	type Naming,
 	namingOf,
 	type Painted,
 	reachEnd,
 	type TimeNotes,
+	type TimePlan,
 } from "./time-plan";
 export { anyValueIn, END_ROOM, type TimePlot, valuesOf } from "./time-plot";
 export { timeStops } from "./time-stops";
@@ -25,15 +28,35 @@ export { timeStops } from "./time-stops";
 // when there is room, else in a legend), measure the room the names need, frame the plot, draw
 // the marks, then lay the notes and names over them. A kind says what it draws; this does the rest.
 
+/** What a kind paints in the frame it is given. */
+type Paints = (frame: TimePlot) => Painted;
+
+/** The frame a plan is drawn in; nothing with no value to draw, or no room for a plot. */
+export const framedOf = (plan: TimePlan, env: Env): Framed | undefined =>
+	anyValueIn(plan.table) ? framedOrNone(plan, env) : undefined;
+
 /** A chart over time: the frame, what the kind paints in it, and the notes and names over that. */
-export function timeChart(given: TimePlan, env: Env, paint: (frame: TimePlot) => Painted): Scene {
-	const summary = describePlan(given, env);
+export const timeChart = (given: TimePlan, env: Env, paint: Paints): Scene =>
+	framedChart(given, env, { room: framedOf(given, env), paint });
+
+/**
+ * A chart over time in a frame already made for its plan (`framedOf`): for a kind that frames
+ * its chart itself to settle what it draws (columns of several buckets), so the chart is not
+ * framed a second time.
+ */
+export function framedChart(
+	given: TimePlan,
+	env: Env,
+	how: { room: Framed | undefined; paint: Paints },
+): Scene {
+	// A bucket's whole name is written once: the summary and the tooltips say the same.
+	const titles = bucketTitles(given.table.x, env.locale);
+	const summary = describePlan(given, titles);
 	// With no value to draw, or no room for a plot, the chart is its header and its words.
-	const drawn = anyValueIn(given.table);
-	const room = drawn ? framedOrNone(given, env) : undefined;
+	const { room } = how;
 	if (room === undefined) return bare(env, given.header, summary);
 	const { plan, frame, legend } = room;
-	const painted = paint(frame);
+	const painted = how.paint(frame);
 	const { plot, place } = frame;
 	const notes = notesOf(plan, frame, { env, painted });
 	return {
@@ -58,8 +81,9 @@ export function timeChart(given: TimePlan, env: Env, paint: (frame: TimePlot) =>
 			stops: timeStops(plan.table, env, {
 				plot,
 				center: frame.time.center,
-				titles: frame.titles,
+				titles,
 				paints: plan.paints,
+				noteAt: plan.noteAt,
 				...(painted.dotY === undefined ? {} : { y: painted.dotY }),
 				...(painted.markAt === undefined ? {} : { markAt: painted.markAt }),
 				...(painted.band === undefined ? {} : { band: painted.band }),

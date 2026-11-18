@@ -41,12 +41,12 @@ export const MEASURE = byKind("a measure", {
 	max: SUMMED,
 	avg: fields(
 		"an avg measure",
-		fieldsOf<Measure<"avg">>()(["kind", "merge", "numeric", ...OVER, ...META]),
+		fieldsOf<Measure<"avg">>()(["kind", "merge", "numeric", "unit", ...OVER, ...META]),
 		over,
 	),
 	percentile: fields(
 		"a percentile measure",
-		fieldsOf<Measure<"percentile">>()(["kind", "merge", "p", ...OVER, ...META]),
+		fieldsOf<Measure<"percentile">>()(["kind", "merge", "p", "unit", ...OVER, ...META]),
 		over,
 	),
 	ratio: fields(

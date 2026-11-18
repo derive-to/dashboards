@@ -31,7 +31,11 @@ export const DISPLAY_OPTIONS = {
 	table: { ...SHARED, bars: "texts", heat: "texts", compact: "boolean" },
 	list: { ...SHARED, title: "text", subtitle: "texts", avatar: "text", meta: "text", href: "text" },
 	line: CHART,
-	bar: CHART,
+	bar: { ...CHART, against: "text" },
+	area: { ...CHART, share: "boolean" },
+	multiples: { ...CHART, ownScales: "boolean" },
+	heatmap: SHARED,
+	funnel: SHARED,
 } as const satisfies Record<string, Record<string, OptionType>>;
 
 /** What each option does, for the builder and for an agent reading a tool definition. */
@@ -46,6 +50,11 @@ export const DISPLAY_HELP: Readonly<Record<string, string>> = {
 	heat: "Query entries whose cells are shaded by their value, darker for more.",
 	compact: "Draw a table's rows closer together.",
 	colors: "A colour per series, by the series' label: any CSS colour.",
+	against:
+		"The query entry each bar is read against (a goal, the average of all): drawn as a tick on the bar, not as a bar of its own.",
+	share: "Draw each band of an area chart as its share of the whole, the stack filling the plot.",
+	ownScales:
+		"Give each small chart its own value axis; without it they share one, so their heights compare.",
 	title: "The query entry shown as the row's title.",
 	subtitle: "Query entries shown under the title, joined with a dot.",
 	avatar: "The query entry whose initials make the row's avatar.",

@@ -6,6 +6,10 @@ const SMALLEST: Readonly<Record<string, { w: number; h: number }>> = {
 	number: { w: 2, h: 2 },
 	line: { w: 4, h: 3 },
 	bar: { w: 4, h: 3 },
+	area: { w: 4, h: 3 },
+	multiples: { w: 4, h: 3 },
+	heatmap: { w: 4, h: 3 },
+	funnel: { w: 4, h: 3 },
 	table: { w: 4, h: 3 },
 	list: { w: 3, h: 3 },
 };
