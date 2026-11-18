@@ -50,6 +50,20 @@ Write each as a code dashboard (`{ key, document }`); `examples/acme` in the lib
 `deriveDashboards({ dashboards })` and open one as `default:<key>`. People can then customize
 their copy in the app.
 
+## The page
+
+The dashboard is the page: full width, under the app's own header.
+
+- Two to five dashboards: tabs in the page header, built with the app's own tab or segmented
+  control (copy one from a neighbouring page), each opening `default:<key>`. "New dashboard",
+  for those who may make one, is a button at the end of that row.
+- More than that, or people making their own: a list page in the app's own list style (the
+  way it lists projects or websites), each row opening the dashboard on a page of its own.
+  `DashboardList` gives the data and actions; lay it out as that list, not as a column beside
+  the dashboard.
+- Never a second sidebar or a column of dashboard names next to the app's navigation, and no
+  dropdown at the top to switch dashboards.
+
 ## Check the numbers
 
 Run every tile as a real person of each customer and read the answers. A tile that is always

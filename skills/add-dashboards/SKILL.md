@@ -97,7 +97,10 @@ a tile to rethink.
   add the migration the way the app adds migrations.
 - **Page**: a page behind the app's sign-in and an entry in its navigation. Copy the shape of a
   neighbouring page: its layout, its guard, its data loading. Pass the current customer to the
-  client when the app keeps it in the URL (`references/access-patterns.md`).
+  client when the app keeps it in the URL (`references/access-patterns.md`). The dashboard
+  takes the page's full width; switch between dashboards with the app's own tabs or segmented
+  control in the page header, never a second sidebar or column beside the app's navigation
+  (`references/dashboards.md`, The page).
 - Install `derive-dashboards` the way the app installs packages. Do not change the repo's
   package-manager settings (release-age guards, overrides) to make it install; if one blocks
   it, say so in the PR.
