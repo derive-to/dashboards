@@ -11,7 +11,12 @@ function policyRows(filter: BoundPolicyFilter | PolicyFilter, row: DataRow): boo
 	if ("any" in filter) return filter.any.some((part) => policyRows(part, row));
 	if ("not" in filter) return !policyRows(filter.not, row);
 	if (!("values" in filter)) return false;
-	return evaluateLeaf(row[filter.column] ?? null, filter.op, filter.values);
+	const cell = row[filter.column] ?? null;
+	// Text values (a viewer's) are compared with the cell's text form, as the engine compares
+	// a column of any type: "7" matches the integer 7, never "07".
+	const textual =
+		cell !== null && typeof cell !== "string" && filter.values.every((v) => typeof v === "string");
+	return evaluateLeaf(textual ? String(cell) : cell, filter.op, filter.values);
 }
 
 /** Through a `via` join the row is visible only if its one parent is. */
