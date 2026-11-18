@@ -51,6 +51,8 @@ describe("postgresConnection", () => {
 
 	it("begins a transaction Postgres keeps open, read-only, at repeatable read, with the timeout", async () => {
 		const db = new PGlite();
+		// Postgres takes seconds to start on a busy machine: the deadline below starts once it is up.
+		await db.waitReady;
 		const source = postgresConnection({
 			run: () => Promise.reject(new Error("not used with a transaction")),
 			sendsBegin: true,
@@ -70,7 +72,7 @@ describe("postgresConnection", () => {
 		const out = await source.session(options(Date.now() + 5000), (s) => s.run(show));
 		expect(out.value.rows).toEqual([["repeatable read", "on", true]]);
 		await db.close();
-	});
+	}, 30_000);
 
 	it("answers QUERY_TIMEOUT at the deadline without a transaction, however long the statement runs", async () => {
 		const never = postgresConnection({ run: () => new Promise<never>(() => {}) });
