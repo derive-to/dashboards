@@ -31,7 +31,7 @@ inside (deduct), silently wrong output (deduct more).
 
 - **Package names** match the import table in `README.md` and the subpaths in
   `packages/derive-dashboards/package.json` (`exports` and `publishConfig.exports`).
-- **Peer deps** are the smallest real range (`react` `^18.3 || ^19`), optional ones marked
+- **Peer deps** are the smallest real range (`react` `^18.2 || ^19`), optional ones marked
   `peerDependenciesMeta.optional`.
 - **Changesets**: one per public change, the right bump, written for a host.
 - **`pnpm lint:package` and `pnpm lint:types-package`** pass (publint, are-the-types-wrong).

@@ -7,6 +7,7 @@ import {
 	recordDimensions,
 	validateModel,
 } from "@derive-to/dashboards-core";
+import { FOLD_FUNCTION } from "@derive-to/dashboards-core/engine";
 import type { CliConfig } from "./config";
 import type { Io } from "./io";
 
@@ -50,7 +51,42 @@ async function partIssues(part: ReturnType<typeof byConnection>[number]): Promis
 		part.connection,
 		await part.connection.introspect(),
 	);
-	return [...described.issues, ...checkCatalog(part.model, described.schema)];
+	return [
+		...described.issues,
+		...checkCatalog(part.model, described.schema),
+		...(await foldIssues(part.model, part.connection)),
+	];
+}
+
+/** Every dimension that compares without case, by its path in the model. */
+const caseless = (model: Model) =>
+	Object.entries(model.sources).flatMap(([source, def]) =>
+		Object.entries(def.dimensions).flatMap(([name, d]) =>
+			d.kind === "string" && d.collation === "ci" ? [["sources", source, "dimensions", name]] : [],
+		),
+	);
+
+/**
+ * A dimension that compares without case runs the library's fold function in the database;
+ * without it every query on that source fails. The database is asked whether it has it.
+ */
+async function foldIssues(model: Model, connection: IntrospectingConnection): Promise<Issue[]> {
+	const paths = caseless(model);
+	if (paths.length === 0 || connection.dialect.id !== "postgres") return [];
+	const options = {
+		signal: new AbortController().signal,
+		deadline: Date.now() + 30_000,
+		maxRows: 1,
+	};
+	const { value } = await connection.session(options, (s) =>
+		s.run({ text: "SELECT 1 FROM pg_proc WHERE proname = $1", params: [FOLD_FUNCTION] }),
+	);
+	if (value.rows.length > 0) return [];
+	return paths.map((path) => ({
+		code: "FOLD_FUNCTION_MISSING",
+		path,
+		message: `It compares without case ("ci"), which needs ${FOLD_FUNCTION} in the database: run foldFunctionSql() from derive-dashboards/core/engine once (a migration), or make it "binary".`,
+	}));
 }
 
 /**

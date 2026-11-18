@@ -1,6 +1,6 @@
 import type { TileAnswer } from "@derive-to/dashboards-core";
 import { ENGLISH, type TileDrill } from "@derive-to/dashboards-react";
-import { act } from "react";
+import { act } from "@testing-library/react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it } from "vitest";
 import { BarTile, LineTile } from "../src/index";

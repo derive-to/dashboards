@@ -2,6 +2,7 @@ import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { TABLES } from "@derive-to/dashboards-core";
+import { foldFunctionSql } from "@derive-to/dashboards-core/engine";
 import { PGlite } from "@electric-sql/pglite";
 import { postgresConnection, postgresStore } from "derive-dashboards";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -31,6 +32,8 @@ const source = postgresConnection({
 });
 
 beforeAll(async () => {
+	// The fold function every case-insensitive dimension needs, as an app adds it in a migration.
+	await db.exec(foldFunctionSql());
 	await db.exec("CREATE DOMAIN citext AS text;");
 	await db.exec(SCHEMA);
 });

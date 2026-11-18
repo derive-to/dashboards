@@ -111,7 +111,7 @@ const contrast = (a: string, b: string) => {
 
 describe("the theme's colors", () => {
 	const light = tokens(theme.slice(theme.indexOf(":root {"), theme.indexOf("@media")));
-	const darkAt = theme.indexOf(':root[data-theme="dark"] {');
+	const darkAt = theme.indexOf(':root[data-theme="dark"],');
 	const dark = tokens(theme.slice(darkAt, theme.indexOf("}", darkAt)));
 
 	it.each([

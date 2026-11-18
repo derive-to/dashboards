@@ -26,7 +26,8 @@
 		--dd-table-pad-y: 8px;
 	}
 	/* Light by default, so an embedded dashboard always reads on a light page. The host opts in:
-	   data-theme="dark" on <html> forces dark, data-theme="system" follows the viewer's OS. */
+	   data-theme="dark" on <html> forces dark, data-theme="system" follows the viewer's OS, and
+	   class="dark" on <html> (next-themes, shadcn, Tailwind's class strategy) is dark too. */
 	@media (prefers-color-scheme: dark) {
 		:root[data-theme="system"] {
 			--dd-bg: #09090b;
@@ -48,7 +49,8 @@
 			--dd-series-5: #d55181;
 		}
 	}
-	:root[data-theme="dark"] {
+	:root[data-theme="dark"],
+	:root.dark:not([data-theme="light"]) {
 		--dd-bg: #09090b;
 		--dd-surface: #18181b;
 		--dd-ink: #fafafa;

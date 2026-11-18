@@ -95,17 +95,27 @@ function dimensionType(dim: DimensionDef, column: Column, path: Path): Issue[] {
 const declaredNumeric = (c: Column) =>
 	c.type === "numeric" && c.precision !== undefined && c.precision >= 1 && c.precision <= 38;
 
+/**
+ * A declared numeric at the measure's scale. A source's own sql is described by its result's
+ * types, which carry no precision or scale (a cast to numeric(18, 2) reads as numeric), so
+ * there the scale is taken on the author's word, as its key is.
+ */
+const exactAt = (column: Column, scale: number, fromQuery: boolean) =>
+	(declaredNumeric(column) && column.scale === scale) ||
+	(fromQuery && column.type === "numeric" && column.precision === undefined);
+
 /** Whether a column holds an exact operand as the measure says it is stored; the reason when not. */
 function storageProblem(
 	column: Column,
 	stored: "decimal" | "minor_units",
 	scale: number,
+	fromQuery: boolean,
 ): string | undefined {
 	if (stored === "minor_units")
 		return column.type === "integer" || column.type === "bigint"
 			? undefined
 			: `"${column.name}" is ${column.type}; minor units are stored as integers.`;
-	if (declaredNumeric(column) && column.scale === scale) return undefined;
+	if (exactAt(column, scale, fromQuery)) return undefined;
 	const declared =
 		column.precision === undefined ? "" : `(${column.precision}, ${column.scale ?? 0})`;
 	return `"${column.name}" is ${column.type}${declared}; this measure reads numeric with a declared precision and scale ${scale}.`;
@@ -116,12 +126,14 @@ function measureType(
 	def: MeasureDef,
 	columns: (name: string) => Column | undefined,
 	path: Path,
+	fromQuery: boolean,
 ): Issue[] {
 	if (!("numeric" in def) || def.numeric === "float") return [];
 	const { stored, scale } = def.numeric;
 	return exprLinearTerms(def.of).flatMap((term) => {
 		const column = columns(term.column);
-		const problem = column === undefined ? undefined : storageProblem(column, stored, scale);
+		const problem =
+			column === undefined ? undefined : storageProblem(column, stored, scale, fromQuery);
 		return problem === undefined ? [] : [issue("COLUMN_TYPE_MISMATCH", path, problem)];
 	});
 }
@@ -209,7 +221,7 @@ function sourceIssues(model: Model, schema: DbSchema, name: string, def: SourceD
 			return column === undefined ? [] : dimensionType(dim, column, [...path, "dimensions", d]);
 		}),
 		...Object.entries(def.measures).flatMap(([m, measure]) =>
-			measureType(measure, columns, [...path, "measures", m]),
+			measureType(measure, columns, [...path, "measures", m], def.sql !== undefined),
 		),
 		...joinIssues(model, schema, def, path),
 	];

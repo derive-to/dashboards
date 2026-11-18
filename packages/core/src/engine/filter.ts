@@ -53,9 +53,14 @@ function policySql(b: Build, alias: string, filter: BoundPolicyFilter): Fragment
 	if ("all" in filter) return and(filter.all.map((f) => policySql(b, alias, f)));
 	if ("any" in filter) return or(filter.any.map((f) => policySql(b, alias, f)));
 	if ("not" in filter) return sql`NOT ${policySql(b, alias, filter.not)}`;
+	const type = typeOfValues(filter.values);
+	const column = ident(alias, filter.column);
+	// A policy names a physical column of any type, and viewer values are text ("7" for a serial
+	// user id). Text is compared with the column's text form, code point for code point, as a
+	// tenant column is: an integer, uuid or text column all answer, and "07" never reads 7.
 	const operand = {
-		sql: ident(alias, filter.column),
-		type: typeOfValues(filter.values),
+		sql: type === "string" ? b.dialect.cast(column, "text") : column,
+		type,
 		collation: "binary" as const,
 	};
 	return leafSql(b, operand, filter);

@@ -59,6 +59,15 @@ await Promise.all(
 	}),
 );
 await cp(join(root, "packages/react/theme.css"), join(target, "react/theme.css"));
+// The same theme outside its layer, for an app whose own reset is unlayered (Tailwind 3's
+// preflight, a bare `button {}` rule): a layered theme always loses to those.
+const theme = await readFile(join(root, "packages/react/theme.css"), "utf8");
+const inner = /@layer derive-dashboards \{\n(?<body>[\s\S]*)\}\s*$/u.exec(theme)?.groups?.body;
+if (inner === undefined) throw new Error("theme.css no longer wraps its rules in one layer");
+await writeFile(
+	join(target, "react/theme-unlayered.css"),
+	`/* derive-dashboards/react/theme.css without its cascade layer. */\n${inner}`,
+);
 // What a coding agent reads in node_modules: the docs index and the install skill.
 await cp(join(root, "llms.txt"), join(target, "llms.txt"));
 await cp(
@@ -101,6 +110,7 @@ await Promise.all(
 );
 // A side-effect import of the stylesheet type-checks under TypeScript's stricter settings.
 await writeFile(join(target, "react/theme.css.d.ts"), "export {};\n");
+await writeFile(join(target, "react/theme-unlayered.css.d.ts"), "export {};\n");
 // The npm page shows the package's README: the repository's, with its links made absolute.
 const readme = await readFile(join(root, "README.md"), "utf8");
 await writeFile(

@@ -15,7 +15,7 @@ the `derive-dashboards` CLI. Docs: https://github.com/derive-to/dashboards/tree/
 Check, and say what you found:
 - Postgres (node-postgres `Pool`, or PGlite with a folder) is reachable. Other databases: a custom
   data layer (`docs/custom-data-layer.md`).
-- React 18.3 or 19 for the UI (the filter bar that `add` copies into the app needs React 19). Next.js: the provider and dashboards render from a `"use client"` file.
+- React 18.2 or later (18 or 19) for the UI (the filter bar that `add` copies into the app needs React 19). Next.js: the provider and dashboards render from a `"use client"` file.
 - How the app knows who is signed in: the handler needs a `viewer(request)` that returns the
   person (with tenant values when the model has tenant keys) or `null`.
 

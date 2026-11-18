@@ -27,7 +27,7 @@ export function Dashboards() {
 }
 ```
 
-That dashboard has the full bar. It needs React 18.3 or 19 and React DOM, and no UI kit; it is a client
+That dashboard has the full bar. It needs React 18.2 or later (18 or 19) and React DOM, and no UI kit; it is a client
 component (render it from a `"use client"` file in Next.js).
 
 ## How it behaves
@@ -140,8 +140,10 @@ Or restyle any part with a class:
 | `.dd-fb-pill`, `.dd-fb-sheet` | the phone row's pills and the sheet |
 | `.dd-fb-toast` | the Undo line |
 
-**Light and dark.** Dashboards are light unless you say otherwise. Set `data-theme` on `<html>`:
-`"dark"` forces dark, `"system"` follows the viewer's OS. To follow your app's own theme, set it
+**Light and dark.** Dashboards are light unless you say otherwise. An app whose dark mode is
+`class="dark"` on `<html>` (next-themes, shadcn, Tailwind's class strategy) gets dark dashboards
+with it, nothing to add. Otherwise set `data-theme` on `<html>`: `"dark"` forces dark,
+`"system"` follows the viewer's OS, and `"light"` keeps them light even under `class="dark"`. To follow your app's own theme, set it
 where that theme changes (it is on `<html>` because panels render at the end of `<body>`):
 
 ```tsx
@@ -154,6 +156,12 @@ useEffect(() => {
 Name the order once, at the top of your own stylesheet, so the theme sits above Tailwind's reset
 and below your utilities: `@layer theme, base, derive-dashboards, components, utilities;`
 (`derive-dashboards add filter-bar` and `doctor` say so when it is missing).
+
+**A reset outside any layer** (Tailwind 3's preflight, a bare `button { ... }` or `* { ... }`
+rule) beats every layer, so it strips the theme's padding and borders: the filter bar's chips run
+together and cards lose their edges. Import the same theme without its layer instead,
+`import "derive-dashboards/react/theme-unlayered.css"`; its `dd-*` class rules then outrank the
+reset's element rules, and your own rules on `dd-*` classes win when they come later.
 
 ## Options
 

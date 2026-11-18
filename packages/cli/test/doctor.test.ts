@@ -42,21 +42,21 @@ async function look(cwd: string, env: NodeJS.ProcessEnv) {
 describe("derive-dashboards doctor", () => {
 	it("names each missing piece with its fix: config, secret, old React, an unsupported shadcn base", async () => {
 		const cwd = await folder({
-			"package.json": { dependencies: { "derive-dashboards": "^0.1.1", react: "^18.2.0" } },
-			"node_modules/react/package.json": { version: "18.2.0" },
+			"package.json": { dependencies: { "derive-dashboards": "^0.1.1", react: "^18.1.0" } },
+			"node_modules/react/package.json": { version: "18.1.0" },
 			"components.json": { style: "aria-nova" },
 		});
 		const { code, text } = await look(cwd, {});
 		expect(code).toBe(1);
 		expect(text).toContain("fix   No derive-dashboards.config.ts");
 		expect(text).toContain("fix   DASHBOARDS_SECRET is not set");
-		expect(text).toContain("fix   react 18.2.0 is older than derive-dashboards/react needs");
+		expect(text).toContain("fix   react 18.1.0 is older than derive-dashboards/react needs");
 		expect(text).toContain("→ npm install react@^19");
 		expect(text).toContain("fix   shadcn on aria");
 		expect(text).toContain("\n4 to fix.\nNot checked here: where the handler is mounted");
 	});
 
-	it("takes React 18.3 as well as React 19, and nothing older or newer", async () => {
+	it("takes React 18.2 and 18.3 as well as React 19, and nothing older or newer", async () => {
 		const reactAt = async (version: string) => {
 			const cwd = await folder({
 				"package.json": { dependencies: { "derive-dashboards": "^0.2.0", react: version } },
@@ -66,7 +66,8 @@ describe("derive-dashboards doctor", () => {
 		};
 		expect(await reactAt("18.3.1")).toContain("ok    react 18.3.1");
 		expect(await reactAt("19.2.0")).toContain("ok    react 19.2.0");
-		expect(await reactAt("18.2.0")).toContain("fix   react 18.2.0 is older than");
+		expect(await reactAt("18.2.0")).toContain("ok    react 18.2.0");
+		expect(await reactAt("18.1.0")).toContain("fix   react 18.1.0 is older than");
 		expect(await reactAt("17.0.2")).toContain("fix   react 17.0.2 is older than");
 		expect(await reactAt("20.0.0")).toContain("fix   react 20.0.0 is newer than the major");
 	});

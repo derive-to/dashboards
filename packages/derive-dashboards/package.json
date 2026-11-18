@@ -17,7 +17,7 @@
 		"lint:package": "publint run --strict --pack false",
 		"typecheck": "tsc --project tsconfig.json",
 		"test": "vitest run",
-		"lint:types-package": "attw --profile esm-only --pack . --exclude-entrypoints ./react/theme.css --ignore-rules internal-resolution-error"
+		"lint:types-package": "attw --pack . --exclude-entrypoints ./react/theme.css ./react/theme-unlayered.css --ignore-rules internal-resolution-error cjs-resolves-to-esm"
 	},
 	"files": [
 		"dist"
@@ -25,6 +25,40 @@
 	"main": "./dist/index.mjs",
 	"module": "./dist/index.mjs",
 	"types": "./dist/index.d.mts",
+	"typesVersions": {
+		"*": {
+			"testing": [
+				"./dist/testing/index.d.mts"
+			],
+			"mcp": [
+				"./dist/mcp/index.d.mts"
+			],
+			"core": [
+				"./dist/core/index.d.mts"
+			],
+			"core/schema": [
+				"./dist/core/schema/index.d.mts"
+			],
+			"core/oracle": [
+				"./dist/core/oracle/index.d.mts"
+			],
+			"core/engine": [
+				"./dist/core/engine/index.d.mts"
+			],
+			"core/conformance": [
+				"./dist/core/conformance/index.d.mts"
+			],
+			"react": [
+				"./dist/react/index.d.mts"
+			],
+			"recharts": [
+				"./dist/recharts/index.d.mts"
+			],
+			"cli": [
+				"./dist/cli/index.d.mts"
+			]
+		}
+	},
 	"exports": {
 		".": {
 			"dev-source": "./src/index.ts",
@@ -69,6 +103,10 @@
 			"types": "./dist/react/theme.css.d.ts",
 			"default": "./dist/react/theme.css"
 		},
+		"./react/theme-unlayered.css": {
+			"types": "./dist/react/theme-unlayered.css.d.ts",
+			"default": "./dist/react/theme-unlayered.css"
+		},
 		"./recharts": {
 			"types": "./dist/recharts/index.d.mts",
 			"default": "./dist/recharts/index.mjs"
@@ -97,8 +135,8 @@
 		"@modelcontextprotocol/sdk": "catalog:"
 	},
 	"peerDependencies": {
-		"react": "^18.3.0 || ^19.0.0",
-		"react-dom": "^18.3.0 || ^19.0.0",
+		"react": "^18.2.0 || ^19.0.0",
+		"react-dom": "^18.2.0 || ^19.0.0",
 		"recharts": "^3.0.0",
 		"vitest": "^4.0.0 || ^5.0.0"
 	},
@@ -171,6 +209,10 @@
 			"./react/theme.css": {
 				"types": "./dist/react/theme.css.d.ts",
 				"default": "./dist/react/theme.css"
+			},
+			"./react/theme-unlayered.css": {
+				"types": "./dist/react/theme-unlayered.css.d.ts",
+				"default": "./dist/react/theme-unlayered.css"
 			},
 			"./recharts": {
 				"types": "./dist/recharts/index.d.mts",
