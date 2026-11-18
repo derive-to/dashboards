@@ -11,6 +11,6 @@ The package's own charts ship, as tiles and as plain functions, with four more k
 
 - **What a tile never does.** An area tile stacks only the parts of one split: separate measures are lines, and shares are read on nonnegative data with a positive total. A funnel's steps are the values read in one unit; over time it draws columns, and where a step is negative or rises, bars, so the number stays in sight. A tile with no value to draw says "No data". A chart's table for a screen reader is captioned by what was drawn.
 - **Long ranges.** With more periods than pixels a line keeps the least and the most of each pixel column, columns share a column as tall as their average, and a heat grid's cells are the average of the periods they hold; each says so.
-- **Lighter in a browser.** `parseTextTime`, `parseExact` and `formatExact` from `derive-dashboards/core` no longer bring the calendar library or the decimal library into a bundle that uses only them; the chart tiles add about 62 kB gzip to a page that has `derive-dashboards/react`.
+- **Browser bundle.** Importing `parseTextTime`, `parseExact` and `formatExact` from `derive-dashboards/core` leaves the calendar and decimal libraries out of the bundle. On a page already using `derive-dashboards/react`, adding the chart renderers cost 64.1 KiB gzip in the release build.
 
 `Messages.chartTable` now takes any of the six kinds (`ChartKind`), so a translation that switched on `"line" | "bar"` should name the other four.
