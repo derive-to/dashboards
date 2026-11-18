@@ -226,7 +226,7 @@ describe("a host's own words", () => {
 });
 
 describe("references", () => {
-	it("cut a name too long for the plot", () => {
+	it("cut a name too long for the plot, and keep its value whole after it", () => {
 		const long = "A goal with a name far too long for any plot to hold ".repeat(4);
 		const scene = lineChart(
 			table([[10, 20, 30]]),
@@ -234,7 +234,7 @@ describe("references", () => {
 			env,
 		);
 		const name = first(texts(scene, "reference"));
-		expect(name.endsWith("…")).toBe(true);
+		expect(name).toMatch(/^A goal.*… \$20$/u);
 		expect(env.measure(name, { size: TEXT.tick.size })).toBeLessThan(scene.plot.width);
 	});
 

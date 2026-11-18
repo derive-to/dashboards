@@ -2,13 +2,14 @@ import type { EventMark, Reference } from "../data/types";
 import { type Circle, firstFree } from "../layout/boxes";
 import type { Place } from "../scale/value";
 import type { Box, SceneNode } from "../scene/types";
-import { fitText, type TextMeasurer } from "../text/measure";
+import { fitOrNone, fitText, type TextMeasurer } from "../text/measure";
 import { LINE, MARK, MUTED, TEXT } from "../theme";
 
 // What a chart is read against: a goal, an average or a median as a dashed grey line across the
 // plot, and a moment (a launch, a price change) as an upright dotted hairline. Both are grey, so
 // the data stays the only colour, and each is named in small grey words at one end. A name is
-// cut to the room there is, tries a few places along its line, and takes the first that is
+// cut to the room there is (a level's value, written after its name, never is), tries a few
+// places along its line, and takes the first that is
 // inside its bounds and clear of the names placed before it and of whatever the kind says it
 // must not cover. A name with no such place is left out, and its line stays.
 
@@ -89,11 +90,37 @@ function boundsOf(room: NoteRoom): Box {
 	return { x: min, y: plot.y - lane, width: max - min, height: plot.height + lane };
 }
 
-/** A name cut to a width, and how wide it then is. */
-function cut(words: string, width: number, room: NoteRoom) {
-	const text = fitText(words, width, TEXT.tick, room.measure);
+/** The least room a name is worth cutting to: two letters and an ellipsis. */
+const LEAST_NAME = 20;
+
+/** What a line is named by: its name, and for a level its value, written after it. */
+type Words = { name: string; value?: string };
+
+/**
+ * A line's words for a width. A level's value is never cut (a number cut short reads as another
+ * number): its name is cut to the room the value leaves, and left out when that is too little to
+ * say anything, so the value stands alone; a value with no room is not written. A moment has
+ * a name alone, cut to the width.
+ */
+function wordsFor({ name, value }: Words, width: number, { measure }: NoteRoom): string {
+	if (value === undefined) return fitText(name, width, TEXT.tick, measure);
+	const whole = `${name} ${value}`;
+	if (measure(whole, TEXT.tick) <= width) return whole;
+	if (measure(value, TEXT.tick) > width) return "";
+	const after = ` ${value}`;
+	const left = width - measure(after, TEXT.tick);
+	const kept = fitOrNone(name, { width: left, least: LEAST_NAME, font: TEXT.tick, measure });
+	return kept === undefined ? value : `${kept}${after}`;
+}
+
+/** A line's words cut to a width, and how wide they then are. */
+function cut(words: Words, width: number, room: NoteRoom) {
+	const text = wordsFor(words, width, room);
 	return { text, width: room.measure(text, TEXT.tick) };
 }
+
+/** The places a name may take: none when there is nothing to write, so its line stands unnamed. */
+const spotsFor = (text: string, spots: NameSpot[]) => (text === "" ? [] : spots);
 
 /** A spot for a name of a width, its left edge at `left`, set from its left or its right end. */
 const spot = (left: number, top: number, at: { width: number; end: boolean }): NameSpot => ({
@@ -116,24 +143,24 @@ export function levelNotes(
 	return references.flatMap((reference): Note[] => {
 		const y = at.place(reference.value);
 		if (!within(y, plot.y, plot.height)) return [];
-		const words = `${reference.label} ${at.text(reference.value)}`;
+		const words = { name: reference.label, value: at.text(reference.value) };
 		const { text, width } = cut(words, plot.width - 2 * OFF, room);
 		const above = y - OFF - TEXT.tick.size;
 		const below = y + OFF;
 		const left = plot.x + OFF;
 		const right = plot.x + plot.width - OFF - width;
-		const spots = [
+		const spots = spotsFor(text, [
 			spot(left, above, { width, end: false }),
 			spot(left, below, { width, end: false }),
 			spot(right, above, { width, end: true }),
 			spot(right, below, { width, end: true }),
-		];
+		]);
 		return [{ part: "reference", dash: MARK.dash, upright: false, at: y, text, spots }];
 	});
 }
 
 /** An upright line at `x`: named at its top, on the side with more room, moving down to clear. */
-function upright(mark: { x: number; words: string; part: Note["part"] }, room: NoteRoom): Note[] {
+function upright(mark: { x: number; words: Words; part: Note["part"] }, room: NoteRoom): Note[] {
 	const { plot } = room;
 	if (!within(mark.x, plot.x, plot.width)) return [];
 	const bounds = boundsOf(room);
@@ -148,7 +175,7 @@ function upright(mark: { x: number; words: string; part: Note["part"] }, room: N
 		rightward ? [after(line), before(line)] : [before(line), after(line)],
 	).flat();
 	const dash = mark.part === "event" ? MARK.moment : MARK.dash;
-	return [{ part: mark.part, dash, upright: true, at: mark.x, text, spots }];
+	return [{ part: mark.part, dash, upright: true, at: mark.x, text, spots: spotsFor(text, spots) }];
 }
 
 /** A dashed upright line for each reference value on an axis along the bottom. */
@@ -158,7 +185,7 @@ export function uprightNotes(
 	room: NoteRoom,
 ): Note[] {
 	return references.flatMap((reference) => {
-		const words = `${reference.label} ${at.text(reference.value)}`;
+		const words = { name: reference.label, value: at.text(reference.value) };
 		return upright({ x: at.place(reference.value), words, part: "reference" }, room);
 	});
 }
@@ -170,7 +197,7 @@ export function eventNotes(
 	room: NoteRoom,
 ): Note[] {
 	return events.flatMap((event) =>
-		upright({ x: at.x(event.at), words: event.label, part: "event" }, room),
+		upright({ x: at.x(event.at), words: { name: event.label }, part: "event" }, room),
 	);
 }
 

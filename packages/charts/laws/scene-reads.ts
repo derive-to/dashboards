@@ -193,3 +193,12 @@ function lengthFrom(bar: Rect, at: { zero: number; least: number }): number | un
 	if (!thin) return undefined;
 	return (left + right) / 2 < zero ? -bar.width : bar.width;
 }
+
+/**
+ * The names of levels that end cut short. A level is named by its name and then its value, so
+ * a name that ends in an ellipsis has had its number cut: "95th percentile 6…" for 606.
+ */
+export const cutLevels = (scene: Scene) =>
+	of(scene, "reference", "text")
+		.map((name) => name.text)
+		.filter((text) => text.endsWith("…"));

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { lineChart } from "../src/index";
-import { env, first, of, table } from "./helpers";
+import { env, first, of, table, texts } from "./helpers";
 
 // What a chart over time is read against, and the names at its lines' ends, one case for each
 // rule a law over all data cannot say: where a level's name goes beside a steep line, and how a
@@ -14,6 +14,23 @@ describe("a level's name", () => {
 			text: "Goal $50",
 			anchor: "end",
 		});
+	});
+});
+
+describe("a level's words in a narrow chart", () => {
+	const flat = table([[600, 610, 590, 605, 600, 615]]);
+	const goal = [{ value: 606, label: "The 95th percentile of all requests" }];
+
+	it("cut the name and keep the value whole", () => {
+		const scene = lineChart(flat, { references: goal }, { ...env, width: 200 });
+		expect(first(texts(scene, "reference"))).toMatch(/^The 95th.*… \$606$/u);
+	});
+
+	it("are the value alone when the name has no room, and nothing when the value has none", () => {
+		const narrow = lineChart(flat, { references: goal }, { ...env, width: 90 });
+		const none = lineChart(flat, { references: goal }, { ...env, width: 50 });
+		expect(texts(narrow, "reference")).toEqual(["$606"]);
+		expect(texts(none, "reference")).toEqual([]);
 	});
 });
 

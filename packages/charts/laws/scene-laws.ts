@@ -13,7 +13,7 @@ import {
 	tokensIn,
 } from "./scene";
 import { swatchesOff } from "./scene-paints";
-import { loneTicks, offRing, offStyle, repeatedTicks } from "./scene-reads";
+import { cutLevels, loneTicks, offRing, offStyle, repeatedTicks } from "./scene-reads";
 
 // The laws every kind of chart keeps, whatever its data and whatever its room. A kind's law
 // file hands this its charts and adds only the laws special to the kind, so no kind is held to
@@ -225,6 +225,13 @@ function styleLaws(charts: fc.Arbitrary<Drawn>): void {
 		fc.assert(
 			fc.property(charts, ({ draw, valuesUnder }) => {
 				expect(loneTicks(draw(), valuesUnder)).toEqual([]);
+			}),
+		);
+	});
+	it("never cuts the number a level is named with: where its words are cut the name gives way, and the value is its last word, whole", () => {
+		fc.assert(
+			fc.property(charts, ({ draw }) => {
+				expect(cutLevels(draw())).toEqual([]);
 			}),
 		);
 	});
