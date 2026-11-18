@@ -35,7 +35,10 @@ openOrders: {
 - It is read as a subquery. Everything the source declares still applies on top: the tenant
   filter, the row policy, locks, required filters, the query's filters, joins and members.
   So the SQL never needs to filter by tenant or viewer, and should not try to.
-- Its key is taken on your word, as an unproven view's is: a query holds no constraint.
+- Its key is taken on your word, as an unproven view's is: a query holds no constraint. So is
+  an exact measure's scale when the column is `numeric`: Postgres describes a query's result
+  without its precision and scale, so cast it in the SQL (`CAST(amount AS numeric(18, 2))`)
+  and declare the same scale.
 - `derive-dashboards check` describes the query without reading a row, checks every column the
   source reads is in its result with the type its members expect, and names a query that does
   not run (`SQL_NOT_RUNNABLE`, with Postgres's message).
