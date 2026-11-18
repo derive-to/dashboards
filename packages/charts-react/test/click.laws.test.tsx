@@ -10,9 +10,11 @@ import { stubResizeObserver } from "./stubs";
 
 // Law: a click on a value never opens another value's row. Over a small world (every
 // hand-written answer, as a line and a bar tile, with a drill that seals one row closed), a
-// click on each value's own dot opens that value's row when it opens, and nothing when it does
-// not, even where another value of the same stop opens. The pointer cursor there shows exactly
-// when the click opens something. Where two values share a dot, either may be meant.
+// click where each value is drawn (its dot on a line, the middle of its own column or segment)
+// opens that value's row when it opens, and nothing when it does not, even where another value
+// of the same stop opens. The pointer cursor there shows exactly when the click opens
+// something. Where two values share a dot on a line, either may be meant; no two columns of a
+// bar tile share a spot, so a click in a column always means that column.
 
 /** The tile's box: every observed element is told it is this size. */
 const SIZE = { width: 480, height: 240 };
@@ -42,6 +44,8 @@ type Click = {
 	/** Whether another value of the stop opens a row. */
 	beside: boolean;
 	cursor: string;
+	/** How many values of the stop are drawn at this value's spot, itself among them. */
+	here: number;
 };
 
 /** Every click on every value's dot of one tile, with what it opened and what it may open. */
@@ -65,7 +69,8 @@ function clicksOf(answer: TileAnswer, kind: Kind): Click[] {
 			});
 			const opened = props.drill.opened.slice(before);
 			const beside = stop.items.some((other) => openedBy(plan, stop, other) !== undefined);
-			return { stop: stop.key, item: item.key, opened, allowed, beside, cursor };
+			const here = atDot(stop, item).length;
+			return { stop: stop.key, item: item.key, opened, allowed, beside, cursor, here };
 		}),
 	);
 	cleanup();
@@ -95,6 +100,12 @@ describe("a click on a value", () => {
 	it("never opens another value's row", () => {
 		expect(CLICKS.filter((click) => closedBeside(click)).length).toBeGreaterThan(0);
 		expect(CLICKS.filter((click) => wrong(click))).toEqual([]);
+	});
+
+	it("in a bar tile is told from every other value of its stop: no two columns share a spot", () => {
+		const columns = CLICKS.filter((click) => click.kind === "bar");
+		expect(columns.filter((click) => click.beside).length).toBeGreaterThan(5);
+		expect(columns.filter((click) => click.here > 1)).toEqual([]);
 	});
 
 	it("opens its own row when it opens", () => {

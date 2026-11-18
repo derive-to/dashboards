@@ -48,6 +48,12 @@ export type Painted = {
 	labelY: (series: number) => number | undefined;
 	/** Where a series' value sits at a bucket: the dot a pointer lights. */
 	dotY?: (series: Series, index: number) => number | undefined;
+	/**
+	 * Where a series' mark stands at a bucket, for a kind whose values at one bucket stand apart
+	 * (a column beside others, a segment of a stack): its middle, so a pointer in a mark finds
+	 * that mark's value and not its neighbour's.
+	 */
+	markAt?: (series: Series, index: number) => { x: number; y: number } | undefined;
 	/** The width a pointer lights at a bucket, for bars. */
 	band?: number;
 };

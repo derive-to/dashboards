@@ -1,12 +1,13 @@
-import type { Scene, TimeTable } from "../src/index";
+import { nearestItem, pairKey, type Scene, type TimeTable } from "../src/index";
 import { allOf, noZero, owed, reach, readsOf, stacksOf, valuesOf, zeroOf } from "./drawn";
-import { of } from "./scene";
+import { of, stopsOf } from "./scene";
 import { type Datum, HAIR, LEAST, offScale, type Placed } from "./scene-data";
 import { axisUp } from "./scene-ticks";
 
 // A column chart's bars read off its scene and paired with the values they stand for, for
 // `offScale`: each bar's height in value, read from where its ends fall, and whether it is
-// drawn whole between them; and the numbers up its value axis, held to the bars' scale.
+// drawn whole between them; the numbers up its value axis, held to the bars' scale; and whether
+// a pointer in a column finds that column's value.
 
 /** A column's bars, by the x they stand at. */
 function columnsOf<T extends { x: number }>(bars: readonly T[]): T[][] {
@@ -126,4 +127,24 @@ export function columnsOffData(scene: Scene, table: TimeTable, stacked: boolean)
 	const least = stacked ? LEAST + HAIR : LEAST;
 	const axis = axisUp(scene, zero, readsOf(table));
 	return [...loosed, ...offScale(marks, data, { zero: 0, least, span, ...axis })];
+}
+
+/**
+ * Every column or segment big enough to point at (two pixels each way) whose middle does not
+ * find its own value: of its bucket's stop, the value nearest a pointer there (`nearestItem`,
+ * what every renderer asks) is its series'. A click in a column means that column.
+ */
+export function misfound(scene: Scene, table: TimeTable): string[] {
+	const stops = new Map(stopsOf(scene).map((stop) => [stop.key, stop]));
+	const bars = new Map(of(scene, "bar", "rect").map((bar) => [bar.key, bar]));
+	return table.series.flatMap((series) =>
+		table.x.buckets.flatMap((bucket) => {
+			const bar = bars.get(pairKey(series.key, bucket.label));
+			const stop = stops.get(bucket.label);
+			if (bar === undefined || stop === undefined || Math.min(bar.width, bar.height) < 2) return [];
+			const middle = { x: bar.x + bar.width / 2, y: bar.y + bar.height / 2 };
+			const found = nearestItem(stop.items, middle)?.key;
+			return found === series.key ? [] : [`${String(bar.key)} finds ${String(found)}`];
+		}),
+	);
 }

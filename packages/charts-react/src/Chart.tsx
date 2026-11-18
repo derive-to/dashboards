@@ -217,7 +217,7 @@ export function Chart(props: ChartProps) {
 						stop={stop}
 						pointer={lit?.at}
 						hint={open ? props.hint : undefined}
-						chosen={lit?.via === "key" ? lit.item : undefined}
+						chosen={lit?.item}
 						noValue={props.noValue}
 					/>
 				)}

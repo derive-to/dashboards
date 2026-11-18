@@ -78,7 +78,7 @@
 		text-overflow: ellipsis;
 		color: var(--dd-muted);
 	}
-	/* The value the keyboard chose, which Enter opens. */
+	/* The value a click or Enter opens: the one nearest the pointer, or chosen by the keyboard. */
 	.dd-c-tip-row[data-chosen] .dd-c-tip-label {
 		color: var(--dd-ink);
 		text-decoration: underline;

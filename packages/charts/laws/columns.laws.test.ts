@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { columnChart } from "../src/index";
-import { columnsOffData } from "./drawn-columns";
+import { columnsOffData, misfound } from "./drawn-columns";
 import { pastOther } from "./drawn-other";
 import { type Chart, charts, NOTES, nameLaws, timeLaws } from "./time";
 import { adding, asShares, shareLaws } from "./time-shares";
@@ -37,6 +37,21 @@ describe("a column chart", () => {
 			fc.property(charts, ({ table, env, header, look }) => {
 				const scene = columnChart(table, { ...header, ...look, arrange: "grouped" }, env);
 				expect(columnsOffData(scene, table, false)).toEqual([]);
+			}),
+		);
+	});
+});
+
+describe("a pointer on a column chart", () => {
+	it("finds, in a column or a segment of a stack, that column's own value: stacked, side by side or as shares", () => {
+		fc.assert(
+			fc.property(charts, ({ table, env, header, look }) => {
+				const given = adding(table);
+				const draw = (arrange: "stacked" | "grouped" | "share") =>
+					columnChart(given, { ...header, ...look, arrange }, env);
+				expect(misfound(draw("stacked"), given)).toEqual([]);
+				expect(misfound(draw("grouped"), given)).toEqual([]);
+				expect(misfound(draw("share"), given)).toEqual([]);
 			}),
 		);
 	});

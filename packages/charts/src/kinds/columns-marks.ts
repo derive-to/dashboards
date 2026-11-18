@@ -85,12 +85,18 @@ export function stackedBars(series: readonly Series[], at: ColumnAt): Painted {
 			return [segment(span, { ...at, series: one, place: s, index: i, outer: end })];
 		}),
 	);
+	const middle = (s: number, i: number) => {
+		const span = spans[s]?.[i];
+		return span === undefined ? undefined : at.frame.place((span.from + span.to) / 2);
+	};
 	return {
 		nodes,
 		band: Math.min(at.frame.time.band, at.width + LIT),
-		labelY: (s) => {
-			const span = spans[s]?.[places - 1];
-			return span === undefined ? undefined : at.frame.place((span.from + span.to) / 2);
+		labelY: (s) => middle(s, places - 1),
+		// Each segment of a stack is found at its own middle: a pointer in it means its value.
+		markAt: (one, i) => {
+			const y = middle(series.indexOf(one), i);
+			return y === undefined ? undefined : { x: at.frame.time.center(i), y };
 		},
 	};
 }
@@ -121,5 +127,17 @@ export function groupedBars(series: readonly Series[], at: ColumnAt): Painted {
 			];
 		}),
 	);
-	return { nodes, band: Math.min(frame.time.band, at.width + LIT), labelY: () => void 0 };
+	return {
+		nodes,
+		band: Math.min(frame.time.band, at.width + LIT),
+		labelY: () => void 0,
+		// Each column of a bucket is found at its own middle: a pointer in it means its value.
+		markAt: (one, i) => {
+			const value = one.values[i] ?? null;
+			const left = frame.time.center(i) - at.width / 2 + series.indexOf(one) * each;
+			return value === null
+				? undefined
+				: { x: left + Math.max(1, each - MARK.hair) / 2, y: (zero + frame.place(value)) / 2 };
+		},
+	};
 }

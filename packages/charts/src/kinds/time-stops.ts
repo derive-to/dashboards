@@ -13,6 +13,8 @@ export type StopPlace = {
 	center: (index: number) => number;
 	/** Where a series' value sits at a bucket, in pixels; the stop's own top when left out. */
 	y?: (series: Series, index: number) => number | undefined;
+	/** Where a series' own mark stands at a bucket, when its values there stand apart: its middle. */
+	markAt?: (series: Series, index: number) => { x: number; y: number } | undefined;
 	titles: readonly string[];
 	paints: readonly Paint[];
 	/** Each bucket's band, for charts that light the bucket and not a line. */
@@ -24,6 +26,16 @@ function noteOf(partial: Bucket["partial"], words: Words): { note?: string } {
 	if (partial === undefined) return {};
 	return { note: partial === "start" ? words.partial : words.soFar };
 }
+
+/**
+ * Where a series' value is found at a bucket: where its own mark is, when the kind says where;
+ * else at the bucket's middle, at its height along a line or at the stop's top.
+ */
+const foundAt = (series: Series, index: number, at: StopPlace): { x: number; y: number } =>
+	at.markAt?.(series, index) ?? {
+		x: at.center(index),
+		y: at.y?.(series, index) ?? at.plot.y,
+	};
 
 /** One stop per bucket, each with the series that have a value there. */
 export function timeStops(table: TimeTable, env: Env, at: StopPlace): HoverStop[] {
@@ -40,8 +52,7 @@ export function timeStops(table: TimeTable, env: Env, at: StopPlace): HoverStop[
 					label: series.label,
 					value,
 					color: paintAt(at.paints, s),
-					x,
-					y: at.y?.(series, i) ?? at.plot.y,
+					...foundAt(series, i, at),
 					...(before === null ? {} : { aside: words.before(series.measure.text(before)) }),
 				},
 			];

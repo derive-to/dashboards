@@ -61,6 +61,7 @@ export function timeChart(given: TimePlan, env: Env, paint: (frame: TimePlot) =>
 				titles: frame.titles,
 				paints: plan.paints,
 				...(painted.dotY === undefined ? {} : { y: painted.dotY }),
+				...(painted.markAt === undefined ? {} : { markAt: painted.markAt }),
 				...(painted.band === undefined ? {} : { band: painted.band }),
 			}),
 		},
