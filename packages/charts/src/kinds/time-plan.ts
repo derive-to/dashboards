@@ -3,9 +3,8 @@ import { coursesSaid, focusSaid, missingOf, openingOf, summary } from "../descri
 import { plotBox } from "../layout/frame";
 import { X_ROOM } from "../marks/axes";
 import { endLines } from "../marks/end-labels";
-import { bucketTitles } from "../scale/calendar";
 import type { AxisRule } from "../scale/value";
-import type { Paint, SceneNode } from "../scene/types";
+import type { Box, Paint, SceneNode } from "../scene/types";
 
 // What a kind over time hands the shared frame: its plan (the series, their colours, how they
 // are named, what the axis must reach) and, once framed, what it painted. Also what is the same
@@ -39,6 +38,13 @@ export type TimePlan = {
 	zero: AxisRule["zero"];
 	/** Bars take a band each; a line runs edge to edge. */
 	bands: boolean;
+	/** The least room left of the plot, when a kind frames its chart more than once and must not see the plot grow. */
+	gutter?: number;
+	/** Sentences the kind adds to the summary, on how its marks stand for the data: buckets drawn several to a column. */
+	also?: readonly string[];
+	footnote?: string;
+	/** What is said beside a bucket's name where a pointer finds it, by the bucket's place: that its column is an average. */
+	noteAt?: (bucket: number) => string | undefined;
 };
 
 /** What a kind drew in the frame it was given. */
@@ -53,7 +59,9 @@ export type Painted = {
 	 * (a column beside others, a segment of a stack): its middle, so a pointer in a mark finds
 	 * that mark's value and not its neighbour's.
 	 */
-	markAt?: (series: Series, index: number) => { x: number; y: number } | undefined;
+	markAt?: (series: Series, index: number) => { x: number; y: number; bounds?: Box } | undefined;
+	/** Original bucket indices in a shared column, end exclusive. */
+	spanAt?: (i: number) => readonly [number, number] | undefined;
 	/** The width a pointer lights at a bucket, for bars. */
 	band?: number;
 };
@@ -100,23 +108,13 @@ export function fitted(plan: TimePlan, env: Env): TimePlan {
 	return { ...plan, naming: awayFromEnds(plan.table.series.length) };
 }
 
-/** What a chart over time shows, in words. */
-function describeTime(
-	table: TimeTable,
-	at: { what: string; titles: readonly string[]; focusLabels?: readonly string[] },
-): string {
-	return summary(openingOf(table, at), [
-		coursesSaid(table, at.titles),
-		focusSaid(at.focusLabels ?? []),
+/** The chart in words, from its plan and its buckets' names: what it is, what each series did, and what had no value. */
+export function describePlan(plan: TimePlan, titles: readonly string[]): string {
+	const { table } = plan;
+	return summary(openingOf(table, { what: plan.what, titles }), [
+		coursesSaid(table, titles),
+		focusSaid(plan.focusLabels ?? []),
+		...(plan.also ?? []),
 		...missingOf(table),
 	]);
-}
-
-/** The chart in words, from its plan. */
-export function describePlan(plan: TimePlan, env: Env): string {
-	return describeTime(plan.table, {
-		what: plan.what,
-		titles: bucketTitles(plan.table.x, env.locale),
-		...(plan.focusLabels === undefined ? {} : { focusLabels: plan.focusLabels }),
-	});
 }

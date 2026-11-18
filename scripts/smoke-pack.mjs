@@ -2,7 +2,7 @@
 // with its peers, and imports every subpath the package exports, so the assembled package (its
 // rewritten `derive-dashboards/*` imports, its dependencies, its bin) is proven, not just core.
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -47,8 +47,17 @@ const exports = exportsOf(
 const subpaths = Object.keys(exports).filter(
 	(p) => !p.endsWith(".css") && p !== "./package.json" && p !== "./testing",
 );
-if (!readdirSync(join(dir, "node_modules/derive-dashboards/dist/react")).includes("theme.css.d.ts"))
-	throw new Error("The stylesheet's type declaration is missing.");
+const SHEETS = [
+	"react/theme",
+	"react/theme-unlayered",
+	"charts-react/chart",
+	"charts-react/chart-unlayered",
+];
+const missing = SHEETS.flatMap((sheet) => [`${sheet}.css`, `${sheet}.css.d.ts`]).filter(
+	(file) => !existsSync(join(dir, "node_modules/derive-dashboards/dist", file)),
+);
+if (missing.length > 0)
+	throw new Error(`Stylesheets missing from the package: ${missing.join(", ")}`);
 const script = subpaths
 	.map((p) => `await import(${JSON.stringify(`derive-dashboards${p.slice(1)}`)});`)
 	.join("\n");

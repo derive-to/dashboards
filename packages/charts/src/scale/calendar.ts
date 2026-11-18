@@ -12,15 +12,20 @@ const DATE = /^(\d{4})-(\d{2})-(\d{2})$/u;
 
 /** The calendar parts of each bucket, in the buckets' order. */
 export function partsOf(x: TimeX): Parts[] {
-	const zoned = zonedParts(x.zone);
-	return x.buckets.map((bucket) => dateParts(bucket.label) ?? zoned(bucket.from));
+	let zoned: ReturnType<typeof zonedParts> | undefined;
+	return x.buckets.map((bucket) => {
+		const date = dateParts(bucket.label);
+		if (date !== undefined) return date;
+		zoned ??= zonedParts(x.zone);
+		return zoned(bucket.from);
+	});
 }
 
 function dateParts(label: string): Parts | undefined {
 	const found = DATE.exec(label);
 	if (found === null) return undefined;
 	const [year, month, day] = [Number(found[1]), Number(found[2]), Number(found[3])];
-	const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+	const weekday = asDate({ year, month, day, hour: 0 }).getUTCDay();
 	return { year, month, day, hour: 0, weekday };
 }
 
@@ -52,7 +57,12 @@ function zonedParts(zone: string | undefined): (ms: number) => Parts {
 }
 
 /** The parts as a date Intl can format: the wall time, held as if it were UTC. */
-const asDate = (p: Parts) => new Date(Date.UTC(p.year, p.month - 1, p.day, p.hour));
+function asDate(p: Omit<Parts, "weekday">): Date {
+	const date = new Date(0);
+	date.setUTCFullYear(p.year, p.month - 1, p.day);
+	date.setUTCHours(p.hour);
+	return date;
+}
 
 /**
  * Writes calendar parts in a locale. Making a date formatter is slow (a chart of ninety days
@@ -130,7 +140,7 @@ function bucketTitle(
 	const end =
 		grain === "week"
 			? new Date(asDate(parts).getTime() + 6 * DAY)
-			: new Date(Date.UTC(parts.year, parts.month + 1, 1));
+			: asDate({ ...parts, month: parts.month + 2, day: 1 });
 	const options: Intl.DateTimeFormatOptions =
 		grain === "week"
 			? { month: "short", day: "numeric", year: "numeric" }

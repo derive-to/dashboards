@@ -1,4 +1,5 @@
 import {
+	ENGLISH,
 	type HoverItem,
 	type HoverStop,
 	litNodes,
@@ -6,8 +7,9 @@ import {
 	renderNodes,
 	type Scene,
 } from "@derive-to/dashboards-charts";
-import { type CSSProperties, useMemo, useRef } from "react";
+import { type CSSProperties, useMemo, useRef, useState } from "react";
 import { anchorOf, tipPlace } from "./tip-place";
+import { heldOf, roomFor } from "./tip-room";
 import { useClientLayoutEffect } from "./useClientLayoutEffect";
 
 // What a lit stop draws over the picture: the marks the scene says light at it (`litNodes`),
@@ -16,8 +18,7 @@ import { useClientLayoutEffect } from "./useClientLayoutEffect";
 
 /**
  * Layout the overlay cannot do without, set inline so it holds without any stylesheet. The
- * tooltip's look (its background, border and grid) is in `chart.css`, and what is hidden
- * (`dd-sr-only`) needs the theme's stylesheet.
+ * tooltip's look (its background, border and grid) is in `chart.css`.
  */
 const LAYER: CSSProperties = { position: "absolute", inset: 0, pointerEvents: "none" };
 const TIP: CSSProperties = { position: "absolute", left: 0, top: 0, pointerEvents: "none" };
@@ -66,39 +67,68 @@ export type TipAt = {
 	chosen?: number | undefined;
 	/** What a stop with no value (a gap) says under its title, as the hidden table writes it. */
 	noValue?: string | undefined;
+	/** Says how many of the stop's values there was no room for, in the chart's words. */
+	more?: ((count: number) => string) | undefined;
 };
+
+/**
+ * The stop's values a tooltip holds: all of them, or in a box too short for all, a run of
+ * `rows` of them with the chosen one among them, and under it how many are left out.
+ */
+function Values(at: Pick<TipAt, "stop" | "chosen" | "more"> & { rows: number }) {
+	const { stop, chosen, more = ENGLISH.more } = at;
+	const { from, to } = heldOf(stop.items.length, at.rows, chosen);
+	const left = stop.items.length - (to - from);
+	return (
+		<>
+			{stop.items.slice(from, to).map((item, i) => (
+				<Row key={item.key} item={item} chosen={stop.items.length > 1 && from + i === chosen} />
+			))}
+			{left === 0 ? null : <div className="dd-c-tip-more">{more(left)}</div>}
+		</>
+	);
+}
 
 /**
  * The tooltip. It is placed once it is drawn, when its own size is known: beside the stop,
  * flipped to the left near the right edge, or for a ranked bar beside the pointer past every
- * row's reach, else over its row; always inside the chart's box. A stop with no value says
- * `noValue` under its title. Hidden from screen readers,
- * which hear the stop from the chart's live region instead.
+ * row's reach, else over its row; always inside the chart's box. A box too short for all of a
+ * stop's values holds as many as it has room for, the chosen one among them, and counts the
+ * rest (`tip-room.ts`). A stop with no value says `noValue` under its title. Hidden from
+ * screen readers, which hear the stop from the chart's live region instead.
  */
-export function Tip({ scene, stop, pointer, hint, chosen, noValue }: TipAt) {
+export function Tip({ scene, stop, pointer, hint, chosen, noValue, more }: TipAt) {
 	const ref = useRef<HTMLDivElement>(null);
+	// How many of this stop's values its box had room for when it was last drawn too tall.
+	const [room, setRoom] = useState<{ stop: HoverStop; rows: number }>();
+	const rows = room?.stop === stop ? room.rows : stop.items.length;
 	// Placed again whenever what it holds may change its size, not only when it moves: the hint
 	// comes and goes as the keyboard moves between one stop's values.
 	useClientLayoutEffect(() => {
 		const tip = ref.current;
 		const { hover, width, height } = scene;
 		if (tip === null || hover === undefined) return;
+		const fits = roomFor(tip, height);
+		if (fits !== undefined) {
+			setRoom({ stop, rows: fits });
+			return;
+		}
+		// If even the chosen row and its context need more room, let the reader scroll the bounded tip.
+		tip.style.pointerEvents = tip.scrollHeight > tip.clientHeight ? "auto" : "none";
 		const place = tipPlace(
 			anchorOf(hover, stop, pointer),
 			{ width: tip.offsetWidth, height: tip.offsetHeight },
 			{ width, height },
 		);
 		tip.style.transform = `translate(${String(Math.round(place.left))}px, ${String(Math.round(place.top))}px)`;
-	}, [scene, stop, pointer, hint, chosen, noValue]);
+	}, [scene, stop, pointer, hint, chosen, noValue, rows]);
 	return (
 		<div ref={ref} className="dd-c-tip" aria-hidden="true" style={TIP}>
 			<div className="dd-c-tip-title">
 				{stop.title}
 				{stop.note === undefined ? null : <span className="dd-c-tip-note">{stop.note}</span>}
 			</div>
-			{stop.items.map((item, i) => (
-				<Row key={item.key} item={item} chosen={stop.items.length > 1 && i === chosen} />
-			))}
+			<Values stop={stop} chosen={chosen} more={more} rows={rows} />
 			{stop.items.length > 0 || noValue === undefined ? null : (
 				<div className="dd-c-tip-empty">{noValue}</div>
 			)}
@@ -123,6 +153,7 @@ export function LitLayer(at: Omit<TipAt, "stop"> & { stop: HoverStop | undefined
 				hint={at.hint}
 				chosen={at.chosen}
 				noValue={at.noValue}
+				more={at.more}
 			/>
 		</>
 	);

@@ -1,4 +1,5 @@
-import { topAsWritten } from "../data/format";
+import { said, topAsWritten } from "../data/format";
+import { keyOf, type Named } from "../data/rows";
 import type { Measure } from "../data/types";
 import { counted, noValue, shownOf, summary } from "../describe";
 import type { HoverStop } from "../scene/types";
@@ -8,6 +9,10 @@ import { colorOf, type GridAt } from "./grid-marks";
 
 // What a grid says: the summary for a reader who cannot see it, and what a pointer finds on a cell.
 
+/** A cell's value as the host writes it, where it gave its own text for it. */
+const writtenAt = (data: GridData, at: { row: number; column: number }) =>
+	said(data.texts?.[at.row]?.[at.column]);
+
 /**
  * What a pointer finds on a place in the grid: its row and column, as the data names them, and
  * its value; with no value there, its name and nothing else, as a row with no value has a stop
@@ -15,13 +20,15 @@ import { colorOf, type GridAt } from "./grid-marks";
  */
 function stopOf(place: Spot | Cell, data: GridData, at: GridAt): HoverStop {
 	const row = data.rows[place.row]?.label ?? "";
-	const column = data.columns[place.column]?.label ?? "";
+	const column = data.columns[place.column];
 	const middle = { x: place.box.x + place.box.width / 2, y: place.box.y + place.box.height / 2 };
 	const value = "value" in place ? place : undefined;
 	return {
 		key: place.key,
+		cell: [place.row, place.column],
 		...middle,
-		title: `${row} · ${column}`,
+		title: `${row} · ${column?.label ?? ""}`,
+		...(column?.note === undefined ? {} : { note: column.note }),
 		band: place.box,
 		items:
 			value === undefined
@@ -30,7 +37,7 @@ function stopOf(place: Spot | Cell, data: GridData, at: GridAt): HoverStop {
 						{
 							key: "value",
 							label: at.measure.label,
-							value: at.measure.text(value.value),
+							value: writtenAt(data, place) ?? at.measure.text(value.value),
 							color: colorOf(value, at),
 							...middle,
 						},
@@ -52,13 +59,13 @@ function highestOf(data: GridData, measure: Measure): string | undefined {
 	const cells = data.rows.flatMap((row, r) =>
 		data.columns.flatMap((column, c) => {
 			const value = data.values[r]?.[c] ?? null;
-			return value === null ? [] : [{ row, column, value }];
+			return value === null ? [] : [{ row, column, value, at: { row: r, column: c } }];
 		}),
 	);
 	const top = topAsWritten(cells, (cell) => cell.value, measure.text);
-	return top === undefined
-		? undefined
-		: `Highest: ${top.row.label} · ${top.column.label}, ${measure.text(top.value)}`;
+	if (top === undefined) return undefined;
+	const written = writtenAt(data, top.at) ?? measure.text(top.value);
+	return `Highest: ${top.row.label} · ${top.column.label}, ${written}`;
 }
 
 /** The grid in words: what it is of, its rows and how many have room, its columns, its highest cell, and how many cells are empty. */
@@ -72,6 +79,23 @@ export function describeGrid(data: GridData, at: Wording & { shown: number }): s
 			shownOf(data.rows.length, at.shown, "row"),
 			counted(data.columns.length, "column"),
 		],
-		[highestOf(data, at.measure), noValue(cells.filter((v) => v === null).length, "cell")],
+		[
+			data.mergeNote,
+			highestOf(data, at.measure),
+			noValue(cells.filter((v) => v === null).length, "cell"),
+		],
 	);
+}
+
+/** How the grid's one-cell stops are read as a table and traversed by keyboard. */
+export function matrixOf(data: GridData, rows: readonly Named[], heading: string) {
+	return {
+		heading,
+		rowMajor: true,
+		rows: rows.map((row) => ({ key: keyOf(row), label: row.label })),
+		columns: data.columns.map((column) => ({
+			key: keyOf(column),
+			label: [column.label, column.note].filter(Boolean).join(" · "),
+		})),
+	};
 }

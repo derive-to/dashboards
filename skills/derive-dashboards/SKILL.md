@@ -6,8 +6,8 @@ description: Add Derive Dashboards (embedded, editable dashboards over your own 
 # Derive Dashboards
 
 One npm package, `derive-dashboards`, imported by part: `derive-dashboards` (server),
-`derive-dashboards/core` (model, types), `derive-dashboards/react`, `derive-dashboards/recharts`, and
-the `derive-dashboards` CLI. Docs: https://github.com/derive-to/dashboards/tree/main/docs
+`derive-dashboards/core` (model, types), `derive-dashboards/react`, `derive-dashboards/recharts`,
+`derive-dashboards/charts-react` (native tiles), `derive-dashboards/charts` (plain chart functions) and the `derive-dashboards` CLI. Docs: https://github.com/derive-to/dashboards/tree/main/docs
 (start with `quick-start.md`; `llms.txt` at the repo root indexes every page).
 
 ## Before you start
@@ -36,7 +36,10 @@ Check, and say what you found:
    12-column grid, plus `controls` for filters (`docs/filters.md`). Open it as `default:<key>`.
 5. UI: import `derive-dashboards/react/theme.css`; `createDashboardsClient<typeof dashboards>()`
    (import the server's type only); `<DashboardsProvider client renderers={RECHARTS_RENDERERS}
-   viewerKey={user.id}><Dashboard id="default:overview" /></DashboardsProvider>`.
+   viewerKey={user.id}><Dashboard id="default:overview" /></DashboardsProvider>`. For more kinds
+   of chart (area, small multiples, heat grid, funnel) and no `recharts` to install, pass
+   `CHARTS_RENDERERS` from `derive-dashboards/charts-react` instead and import its `chart.css`
+   (`docs/react.md`, Charts). Use `display.against` on category bars, `display.share` on stacked areas, and `display.ownScales` for independent panel scales.
 6. `npx derive-dashboards doctor` prints each piece of the setup as `ok` or `fix` with its one
    step: config, model, connection, store tables, `DASHBOARDS_SECRET`, React peers, shadcn base.
    Fix every `fix` line before looking anywhere else.

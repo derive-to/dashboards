@@ -133,8 +133,10 @@ function ends(parts: readonly Parts[], how: TickNaming): TimeTick[] {
 
 /** The first and last bucket of a time axis, named as its ticks would be, or the first alone when the two would touch. */
 export function endTicks(x: TimeX, room: TickRoom): TimeTick[] {
-	return ends(partsOf(x), {
-		kind: LEVELS[x.grain][0]?.kind ?? "day",
+	const parts = partsOf(x);
+	const multiYear = parts[0]?.year !== parts.at(-1)?.year;
+	return ends(parts, {
+		kind: multiYear ? "year" : (LEVELS[x.grain][0]?.kind ?? "day"),
 		room,
 		write: dateWriter(room.locale),
 	});

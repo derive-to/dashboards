@@ -8,10 +8,10 @@ export {
 	type Micros,
 	parseDate,
 	parseNaiveTime,
-	parseTextTime,
 } from "./instant";
 export { inSpan, resolveRange, type Span } from "./range";
 export { isZone, type Moment, momentMicros } from "./temporal";
+export { parseTextTime } from "./text-time";
 export {
 	type NaiveRule,
 	type OffsetSegment,

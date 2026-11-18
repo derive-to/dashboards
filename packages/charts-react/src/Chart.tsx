@@ -1,37 +1,49 @@
-import {
-	type Env,
-	type HoverItem,
-	type HoverStop,
-	renderSvg,
-	type Scene,
-	type TextMeasurer,
-	tableMeasure,
-	type Words,
+import type {
+	Env,
+	HoverItem,
+	HoverStop,
+	Scene,
+	TextMeasurer,
+	Words,
 } from "@derive-to/dashboards-charts";
 import { type ReactNode, useId, useMemo, useRef } from "react";
-import { offers, opensAny, spokenOf, useChartEvents } from "./events";
+import { useChartEvents } from "./events";
 import { LitLayer } from "./Overlay";
-import { Live, liveText, SceneTable } from "./Reader";
-import { type Size, useSize } from "./useSize";
+import { offers, opensAny, spokenOf } from "./opens";
+import { Picture } from "./Picture";
+import { Live, liveText, readerStyle, SceneTable } from "./Reader";
+import type { ReaderPages } from "./reader-page";
+import { useScenes } from "./useScene";
+import { useSize } from "./useSize";
 
 // A chart in React: it measures its box, asks `draw` for a scene of that size, and writes the
 // scene as one SVG string, the same markup a server renders. Over it, React draws only what
 // moves: the lit stop's marks and its tooltip. The keyboard reaches every stop the pointer does.
 // The picture and that layer share one box, the stage, which a pointer is read against and
 // which is measured: the chart's own box may have padding, a border, or a note under the
-// picture, which are not the scene's.
+// picture, which are not the scene's. What the chart says (its summary, its table) is in a
+// server's markup whether or not its picture can be (`useScene.ts`).
 
 export type ChartProps = {
+	/** Include mark keys on the SVG, for hosts that style individual data marks. */
+	markKeys?: boolean;
+	/** Navigation text for paged reader tables. */
+	tablePages?: ReaderPages;
+	/** Shown instead of a bare picture when the data needs a larger plot. */
+	noPlot?: string;
 	/**
 	 * Lays the chart out for a size: a chart kind with its data and options bound. The scene is
 	 * made again only when the size or `draw` changes, so pass a stable function (`useCallback`).
+	 * A server calls it too, for the chart's words: with the size given, and a usual tile's room
+	 * (640 by 360) for a width or a height left to be measured.
 	 */
 	draw: (env: Env) => Scene;
 	/** The chart's height in pixels; the box's own height when left out. */
 	height?: number;
 	/**
 	 * A fixed width in pixels: for tests and pictures made off screen. With `height` too, the box
-	 * is not measured at all; alone, it stands for the measured width.
+	 * is not measured at all, and a server draws the picture; alone, it stands for the measured
+	 * width.
 	 */
 	width?: number;
 	/** How wide a text is; a table of a system face's widths by default. */
@@ -40,9 +52,11 @@ export type ChartProps = {
 	words?: Words;
 	/**
 	 * A value chosen, with its stop: by a click, the item nearest the pointer, among all of the
-	 * stop's items; by Enter or Space, the item the keyboard chose. The arrow keys across the way
-	 * the stops run move between a stop's items: up and down where the stops run across the
-	 * chart (over time), left and right where they run down it (a dumbbell's two values in a row).
+	 * stop's items; by a finger, a tap on the item it already lit (the first tap lights it and
+	 * shows its tooltip); by Enter or Space, the item the keyboard chose. The arrow keys across
+	 * the way the stops run move between a stop's items: up and down where the stops run across
+	 * the chart (over time), left and right where they run down it (a dumbbell's two values in a
+	 * row).
 	 */
 	onSelect?: (stop: HoverStop, item: HoverItem) => void;
 	/**
@@ -87,41 +101,29 @@ export type ChartProps = {
 	children?: ReactNode;
 };
 
-/** The scene for a size, made again only when the size, `draw` or how text is read changes. */
-function useScene(props: ChartProps, size: Size | undefined) {
-	const { draw, measure = tableMeasure, locale, words } = props;
-	const width = size?.width;
-	const height = size?.height;
-	return useMemo(
-		() =>
-			width === undefined || height === undefined
-				? undefined
-				: draw({
-						width,
-						height,
-						measure,
-						...(locale === undefined ? {} : { locale }),
-						...(words === undefined ? {} : { words }),
-					}),
-		[draw, width, height, measure, locale, words],
-	);
-}
-
 /**
  * The stage holds the picture and the layer over it, and takes the room the box has left over
  * what is under it. No line box under the picture: an inline SVG would sit on a text baseline,
  * a few pixels up.
  */
-const STAGE = { position: "relative", lineHeight: 0, flex: "1 1 0", minHeight: 0 } as const;
+const STAGE = {
+	position: "relative",
+	lineHeight: 0,
+	flex: "1 1 0",
+	minHeight: 0,
+	overflow: "clip",
+} as const;
 
-/** The stage of a fixed height: the picture's own, not shared with what is under it. */
-const stageOf = (height: number | undefined) =>
-	height === undefined ? STAGE : { ...STAGE, flex: "none", height };
+/**
+ * A stage with stops to move through keeps a finger's sideways drag for itself, to move the
+ * tooltip along, and leaves the page its scroll up and down and its pinch.
+ */
+const SCRUBBED = { ...STAGE, touchAction: "pan-y pinch-zoom" } as const;
 
-/** The picture as SVG text, its ids named under this chart's own, so two never share one. */
-function usePicture(scene: Scene | undefined): string {
-	const id = `dd${useId().replaceAll(/[^\w-]/gu, "")}`;
-	return useMemo(() => (scene === undefined ? "" : renderSvg(scene, { id })), [scene, id]);
+/** The stage, of a fixed height when one is given: the picture's own, not shared with what is under it. */
+function stageOf(height: number | undefined, scene: Scene | undefined) {
+	const stage = (scene?.hover?.stops.length ?? 0) > 0 ? SCRUBBED : STAGE;
+	return height === undefined ? stage : { ...stage, flex: "none", height };
 }
 
 /**
@@ -135,16 +137,16 @@ function usePicture(scene: Scene | undefined): string {
  */
 function boxOf(at: {
 	props: ChartProps;
-	scene: Scene | undefined;
+	said: Scene | undefined;
 	drillable: boolean;
 	open: boolean;
 	described: string | undefined;
 }) {
 	const { props, described } = at;
-	const stops = at.scene?.hover?.stops.length ?? 0;
+	const stops = at.said?.hover?.stops.length ?? 0;
 	return {
 		className: props.className === undefined ? "dd-chart" : `dd-chart ${props.className}`,
-		"aria-label": at.scene?.summary,
+		"aria-label": at.said?.summary,
 		"aria-describedby": described,
 		tabIndex: stops > 0 ? 0 : undefined,
 		"data-drillable": at.drillable,
@@ -182,17 +184,20 @@ function useDrillable(props: ChartProps, scene: Scene | undefined) {
  * through them (left and right where they run across, up and down where they run down, as
  * bars do), Home and End jump to the ends, Escape clears, the arrow keys across that way
  * choose among a stop's values when it has more than one, and Enter or Space selects the value
- * chosen. Before its box is measured it is an empty box of its height, so the
- * page does not jump. Include `chart.css` for the tooltip's look and the focus ring.
+ * chosen. A finger lights a value with one tap and selects it with the next, and moves the
+ * tooltip along as it drags across. Before its box is measured it has no picture: mounted in a
+ * browser it is an empty box of its height for less than a frame; on a server, and over a
+ * server's markup, the box already holds its summary and its table. Either way the page does
+ * not jump when the picture comes. Include `chart.css` for the tooltip's look and the focus ring.
  */
 export function Chart(props: ChartProps) {
 	const stage = useRef<HTMLDivElement>(null);
-	const scene = useScene(props, useSize(stage, { width: props.width, height: props.height }));
-	const svg = usePicture(scene);
+	const size = useSize(stage, { width: props.width, height: props.height });
+	const { scene, said } = useScenes(props, size);
 	const { lit, stop, handlers } = useChartEvents(scene, props, stage);
 	const open = offers(props, lit, stop);
-	const said = spokenOf(props, lit, stop);
-	const { drillable, described } = useDrillable(props, scene);
+	const spoken = spokenOf(props, lit, stop);
+	const { drillable, described } = useDrillable(props, said);
 	return (
 		// A group, not an image: an image's children are presentational, which would hide the data
 		// table inside it, and a focusable image reads oddly. A group named by the summary and
@@ -201,16 +206,11 @@ export function Chart(props: ChartProps) {
 		<div
 			role="group"
 			aria-roledescription="chart"
-			{...boxOf({ props, scene, drillable, open, described })}
+			{...boxOf({ props, said, drillable, open, described })}
 			{...handlers}
 		>
-			<div ref={stage} className="dd-c-stage" style={stageOf(props.height)}>
-				<div
-					className="dd-chart-picture"
-					aria-hidden="true"
-					// biome-ignore lint/security/noDangerouslySetInnerHtml: renderSvg escapes every text and attribute it writes
-					dangerouslySetInnerHTML={{ __html: svg }}
-				/>
+			<div ref={stage} className="dd-c-stage" style={stageOf(props.height, scene)}>
+				<Picture scene={scene} noPlot={props.noPlot} markKeys={props.markKeys !== false} />
 				{scene === undefined ? null : (
 					<LitLayer
 						scene={scene}
@@ -219,16 +219,23 @@ export function Chart(props: ChartProps) {
 						hint={open ? props.hint : undefined}
 						chosen={lit?.item}
 						noValue={props.noValue}
+						more={props.words?.more}
 					/>
 				)}
 			</div>
+			{scene?.footnote === undefined ? null : <p className="dd-chart-note">{scene.footnote}</p>}
 			{props.children}
-			{scene === undefined ? null : (
-				<SceneTable scene={scene} caption={props.caption} noValue={props.noValue} />
+			{said === undefined ? null : (
+				<SceneTable
+					scene={said}
+					caption={props.caption}
+					noValue={props.noValue}
+					pages={props.tablePages}
+				/>
 			)}
-			<Live said={liveText(lit, stop, { said, noValue: props.noValue })} />
+			<Live said={liveText(lit, stop, { said: spoken, noValue: props.noValue })} />
 			{described === undefined ? null : (
-				<div id={described} className="dd-sr-only">
+				<div id={described} className="dd-sr-only" style={readerStyle}>
 					{props.instruction}
 				</div>
 			)}

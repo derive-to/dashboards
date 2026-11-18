@@ -1,3 +1,4 @@
+import type { Grain } from "./types";
 // The few words a chart draws itself. A host that speaks another language passes its own, and
 // every word a chart draws comes from here. A word that goes with a value is a function of
 // the value's text, so a language places the two in its own order; `more` is given the count
@@ -15,6 +16,13 @@ export type Words = {
 	partial: string;
 	/** Says how many rows, panels or series there was no room to draw. */
 	more: (count: number) => string;
+	/**
+	 * Beside a period drawn in one column with others, in a chart of more periods than pixels:
+	 * how many periods the column is the average of. English when left out.
+	 */
+	averaged?: (count: number) => string;
+	/** Visible explanation when the plotted columns average several periods. */
+	merged?: (count: number, grain: Grain, approximate: boolean) => string;
 	funnel: {
 		/** Between two steps: the share of the step above that went on, written as a percent. */
 		continues: (percent: string) => string;
@@ -38,12 +46,23 @@ export type Words = {
 	};
 };
 
-export const ENGLISH: Words = {
+/** Every word a chart draws: a host's table with English for each word added since it was written. */
+export type AllWords = Required<Words>;
+
+export const ENGLISH: AllWords = {
 	soFar: "so far",
 	before: (value) => `before ${value}`,
 	versus: (what) => `vs ${what}`,
 	partial: "part of the period",
 	more: (count) => `and ${String(count)} more`,
+	averaged: (count) => `drawn as an average of ${String(count)}`,
+	merged: (count, grain, approximate) =>
+		"Each column is the average of " +
+		(approximate ? "about " : "") +
+		String(count) +
+		" " +
+		grain +
+		(count === 1 ? "" : "s"),
 	funnel: {
 		continues: (percent) => `${percent} continue`,
 		largestDrop: "largest drop",
@@ -55,5 +74,8 @@ export const ENGLISH: Words = {
 	histogram: { count: "Count", range: (from, to) => `${from} to ${to}` },
 };
 
-/** The words a chart is drawn with: the host's, else English. */
-export const wordsOf = (env: { words?: Words }): Words => env.words ?? ENGLISH;
+/**
+ * The words a chart is drawn with: the host's, else English. A word added to the table after a
+ * host wrote its own is optional there, and is English until the host gives it.
+ */
+export const wordsOf = (env: { words?: Words }): AllWords => ({ ...ENGLISH, ...env.words });

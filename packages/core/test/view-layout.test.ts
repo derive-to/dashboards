@@ -94,6 +94,19 @@ describe("the layout a viewer sees", () => {
 		]);
 	});
 
+	it("gives every kind of chart the room its axes need, and a kind it does not know a number's", () => {
+		const charts = ["line", "bar", "area", "multiples", "heatmap", "funnel"];
+		expect(charts.map((kind) => smallestFor(kind))).toEqual(charts.map(() => ({ w: 4, h: 3 })));
+		expect(smallestFor("gauge")).toEqual({ w: 2, h: 2 });
+		// A chart saved one column wide is drawn four wide, and the tile beside it moves over.
+		const shown = view([
+			{ widget: "grid", x: 0, y: 0, w: 1, h: 1, kind: "heatmap" },
+			{ widget: "n", x: 1, y: 0, w: 2, h: 2, kind: "number" },
+		]);
+		expect(shown.filter((s) => tooSmall(s))).toEqual([]);
+		expect(clashes(shown.map((s) => s.item))).toEqual([]);
+	});
+
 	it("leaves a layout that is already whole as it is", () => {
 		const saved = [
 			{ widget: "a", x: 0, y: 0, w: 6, h: 2, kind: "number" },

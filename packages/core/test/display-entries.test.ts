@@ -40,6 +40,7 @@ describe("an option that names a value of the widget's query", () => {
 	it("may name a measure or a calc by its own id, or by the id its column has in an answer", () => {
 		expect(issuesOf("table", { bars: ["n", "m2"], heat: ["rate", "c1"] })).toEqual([]);
 		expect(issuesOf("number", { value: "revenue", secondary: "m1" })).toEqual([]);
+		expect(issuesOf("bar", { against: "revenue" })).toEqual([]);
 	});
 
 	it("is refused for a name that is no value of the query, with the names it could be", () => {
@@ -54,6 +55,7 @@ describe("an option that names a value of the widget's query", () => {
 	});
 
 	it.each([
+		["bar", { against: "plan" }, "against"],
 		["table", { heat: ["plan"] }, "heat"],
 		["table", { bars: ["n", "d1"] }, "bars"],
 		["number", { value: "m3" }, "value"],

@@ -154,7 +154,30 @@ describe("reading a widget's options", () => {
 describe("the display options an agent is told", () => {
 	it("are the same table, as JSON Schema: each option typed and described, others left open", () => {
 		const { display } = toolSchemas();
-		expect(Object.keys(display)).toEqual(["number", "table", "list", "line", "bar"]);
+		expect(Object.keys(display)).toEqual([
+			"number",
+			"table",
+			"list",
+			"line",
+			"bar",
+			"area",
+			"multiples",
+			"heatmap",
+			"funnel",
+		]);
+		expect(display["bar"]).toMatchObject({
+			properties: {
+				against: {
+					type: "string",
+					description:
+						"The query entry each bar is read against (a goal, the average of all): drawn as a tick on the bar, not as a bar of its own.",
+				},
+			},
+		});
+		expect(display["area"]).toMatchObject({ properties: { share: { type: "boolean" } } });
+		expect(display["multiples"]).toMatchObject({
+			properties: { ownScales: { type: "boolean" } },
+		});
 		expect(display["line"]).toEqual({
 			type: "object",
 			additionalProperties: true,

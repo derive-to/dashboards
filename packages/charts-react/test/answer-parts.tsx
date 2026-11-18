@@ -1,6 +1,7 @@
 import { type Env, tableMeasure } from "@derive-to/dashboards-charts";
 import type { ResultColumn, TileAnswer } from "@derive-to/dashboards-core";
 import { ENGLISH, type TileDrill, type TileRendererProps } from "@derive-to/dashboards-react";
+import type { Kind } from "../src/plan";
 import { chartWords } from "../src/tiles";
 import { fakeDrill, sealedDrill } from "./stubs";
 
@@ -128,7 +129,7 @@ export const answer = (
 /** A tile's props for an answer. */
 export const tileProps = (
 	of: TileAnswer,
-	kind: "line" | "bar",
+	kind: Kind,
 	drill?: TileDrill,
 	more: Partial<TileRendererProps> = {},
 ) =>
@@ -142,7 +143,7 @@ export const tileProps = (
 	}) satisfies TileRendererProps;
 
 /** A tile's props whose drill names each mark by its row's raw x cell, as the dashboards name a mark that opens. */
-export const rawNamedProps = (of: TileAnswer, kind: "line" | "bar") =>
+export const rawNamedProps = (of: TileAnswer, kind: Kind) =>
 	tileProps(
 		of,
 		kind,
@@ -150,7 +151,7 @@ export const rawNamedProps = (of: TileAnswer, kind: "line" | "bar") =>
 	);
 
 /** A tile's props for an answer whose drill the server sealed closed on one row. */
-export function sealedProps(of: TileAnswer, kind: "line" | "bar", closed: number) {
+export function sealedProps(of: TileAnswer, kind: Kind, closed: number) {
 	const drill = {
 		execution: "e",
 		answer: "a",

@@ -6,7 +6,7 @@ import type { Scene } from "../scene/types";
 import { seriesPaint } from "../theme";
 import { layoutOf } from "./multiples-layout";
 import { type MultiplesAt, panelNodes } from "./multiples-marks";
-import { describeMultiples, stopsOf, wordingOf } from "./multiples-words";
+import { describeMultiples, hoverOf, wordingOf } from "./multiples-words";
 import type { Curve } from "./time-chart";
 
 // Small multiples: one small panel per series, all the same size and, by default, all on one
@@ -69,6 +69,6 @@ export function multiplesChart(given: TimeTable, options: MultiplesOptions, env:
 			...panels.flatMap((panel) => panelNodes(panel, at)),
 			...moreLine(hidden, { y: moreY, width: env.width, env }),
 		],
-		hover: { snap: "nearest", stops: stopsOf(table, panels, at) },
+		hover: hoverOf(table, panels, at),
 	};
 }

@@ -1,12 +1,12 @@
-import { finiteRange } from "../data/clean";
-import type { Env, Header, Measure } from "../data/types";
+import type { Env, Header, Measure, TimeX } from "../data/types";
 import { bare, headerNodes } from "../layout/frame";
 import type { Scene } from "../scene/types";
 import { seriesPaint } from "../theme";
-import { cleaned, type GridData, shadeOf } from "./grid-data";
+import { cleaned, colorsOf, type GridData } from "./grid-data";
 import { layoutOf } from "./grid-layout";
 import { cellNodes, emptyNodes, type GridAt, heads, sides } from "./grid-marks";
-import { describeGrid, stopsOf } from "./grid-words";
+import { fitTimeGrid } from "./grid-time";
+import { describeGrid, matrixOf, stopsOf } from "./grid-words";
 import { hasRoom, rowsMore } from "./row-chart";
 
 // A grid of values, each cell shaded by its value: retention by cohort and month, activity by
@@ -17,6 +17,10 @@ export type { GridData } from "./grid-data";
 
 export type GridOptions = Header & {
 	measure: Measure;
+	/** When each column is a time bucket, adjacent periods share cells at narrow widths. */
+	time?: TimeX;
+	/** Use two hues around zero when the range contains gains and losses. */
+	diverging?: boolean;
 	/** A second column beside the row names (a cohort's size), and the word over it. */
 	sizes?: readonly string[];
 	sizeTitle?: string;
@@ -30,7 +34,8 @@ export type GridOptions = Header & {
 
 /** A heat grid of one measure by two fields. */
 export function gridChart(given: GridData, options: GridOptions, env: Env): Scene {
-	const data = cleaned(given);
+	const clean = cleaned(given);
+	const data = options.time === undefined ? clean : fitTimeGrid(clean, options.time, env);
 	const layout = layoutOf(data, options, env);
 	const { measure } = options;
 	const { frame, plot } = layout;
@@ -42,7 +47,8 @@ export function gridChart(given: GridData, options: GridOptions, env: Env): Scen
 	const at: GridAt = {
 		layout,
 		measure,
-		shade: shadeOf(data, finiteRange(options.range)),
+		...colorsOf(data, options.range, options.diverging),
+		negative: seriesPaint((options.slot ?? 0) + 1),
 		own: seriesPaint(options.slot ?? 0),
 		env,
 	};
@@ -59,6 +65,10 @@ export function gridChart(given: GridData, options: GridOptions, env: Env): Scen
 			...layout.filled.flatMap((cell) => cellNodes(cell, at)),
 			...rowsMore(data.rows.length - layout.kept.length, { frame, env }),
 		],
-		hover: { snap: "nearest", stops: stopsOf(layout, data, at) },
+		hover: {
+			snap: "nearest",
+			stops: stopsOf(layout, data, at),
+			matrix: matrixOf(data, layout.kept, measure.label),
+		},
 	};
 }

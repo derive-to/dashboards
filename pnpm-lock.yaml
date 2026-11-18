@@ -397,6 +397,15 @@ importers:
       canonicalize:
         specifier: 'catalog:'
         version: 5.1.0
+      d3-array:
+        specifier: 'catalog:'
+        version: 3.2.5
+      d3-scale:
+        specifier: 'catalog:'
+        version: 4.0.3
+      d3-shape:
+        specifier: 'catalog:'
+        version: 3.2.1
       jiti:
         specifier: 'catalog:'
         version: 2.7.0

@@ -58,7 +58,8 @@ describe("a period the data starts part of the way into", () => {
 		const scene = areaChart(table(two, { late: true }), {}, env);
 		const faint = first(of(scene, "open", "group"));
 		const second = first(stopsOf(scene).slice(1));
-		expect(faint.opacity).toBe(MARK.faint);
+		expect(faint.opacity).toBe(MARK.partialFill);
+		expect(first(of(scene, "open", "line"))).toMatchObject({ x1: second.x, dash: MARK.moment });
 		expect(faint.clip).toMatchObject({ x: scene.plot.x - 2, width: second.x - scene.plot.x + 2 });
 	});
 });

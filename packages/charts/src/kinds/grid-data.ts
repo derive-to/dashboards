@@ -1,5 +1,5 @@
-import { drawable } from "../data/clean";
-import { least, most } from "../data/range";
+import { drawable, finiteRange } from "../data/clean";
+import { fractionAlong, least, most } from "../data/range";
 import type { Named } from "../data/rows";
 import type { Value } from "../data/types";
 
@@ -9,9 +9,16 @@ import type { Value } from "../data/types";
 export type GridData = {
 	/** The rows and the columns, each by its label and, when two may share one, its key. */
 	rows: readonly Named[];
-	columns: readonly Named[];
+	/** How neighbouring time buckets were averaged across the grid, when applicable. */
+	mergeNote?: string;
+	columns: readonly (Named & { note?: string })[];
 	/** `values[row][column]`. */
 	values: readonly (readonly Value[])[];
+	/**
+	 * `texts[row][column]`: a value as the host writes it, where it has its own text for it (an
+	 * exact amount keeps every digit a float would lose); the measure's text where left out.
+	 */
+	texts?: readonly (readonly (string | undefined)[])[];
 };
 
 /** The grid as it can be drawn: a value that is not a finite number is none. */
@@ -25,13 +32,23 @@ export const cleaned = (data: GridData): GridData => ({
  * of one value (every cell alike, or one cell) is opened from zero to it, as a value axis opens
  * a flat span: values all alike and above zero are drawn deep, not as the lowest there could be.
  */
-export function shadeOf(
+function shadeOf(from: number, to: number): (value: number) => number {
+	const [low, high] = from === to ? [Math.min(0, from), Math.max(0, to)] : [from, to];
+	const fraction = fractionAlong(low, high);
+	return (value) => Math.max(0, Math.min(1, fraction(value)));
+}
+
+/** A shared zero and equal strength at equal distances from it on a mixed-sign heatmap. */
+export function colorsOf(
 	data: GridData,
 	range: readonly [number, number] | undefined,
-): (value: number) => number {
+	diverging = false,
+) {
 	const all = data.values.flat().filter((v) => v !== null);
-	const [from, to] = range ?? [least(all), most(all)];
-	const [low, high] = from === to ? [Math.min(0, from), Math.max(0, to)] : [from, to];
-	const span = high - low || 1;
-	return (value) => Math.max(0, Math.min(1, (value - low) / span));
+	const [low, high] = finiteRange(range) ?? [least(all), most(all)];
+	if (diverging && low < 0 && high > 0) {
+		const magnitude = Math.max(-low, high);
+		return { mixed: true, shade: (value: number) => Math.min(1, Math.abs(value) / magnitude) };
+	}
+	return { mixed: false, shade: shadeOf(low, high) };
 }

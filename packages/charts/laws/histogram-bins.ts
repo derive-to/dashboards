@@ -146,12 +146,10 @@ type Read = ReturnType<typeof binsIn>[number];
 /** Whether two lengths in pixels are the same, to a hundredth of a pixel. */
 const near = (a: number, b: number) => Math.abs(a - b) <= 0.01;
 
-/** Whether some bins are one bin of one value: its edges closer than a scale can divide. */
+/** With the raw measure, a one-value bin has equal edges in its tooltip. */
 export const oneValue = (bins: readonly Read[]) => {
 	const [only] = bins;
-	if (bins.length !== 1 || only === undefined) return false;
-	const finest = Number.EPSILON * 1e3 * Math.max(Math.abs(only.from), Math.abs(only.to));
-	return only.to - only.from <= Math.max(1e-300, finest);
+	return bins.length === 1 && only !== undefined && only.from === only.to;
 };
 
 /**

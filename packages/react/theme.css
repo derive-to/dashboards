@@ -43,10 +43,12 @@
 			--dd-warn: #fbbf24;
 			--dd-warn-soft: #3a2a0a;
 			--dd-series-1: #3987e5;
-			--dd-series-2: #d95926;
+			--dd-series-2: #f07544;
 			--dd-series-3: #199e70;
 			--dd-series-4: #c98500;
-			--dd-series-5: #d55181;
+			--dd-series-5: #ec406a;
+			--dd-series-6: #a885d7;
+			--dd-other: #93939e;
 		}
 	}
 	:root[data-theme="dark"],
@@ -64,10 +66,12 @@
 		--dd-warn: #fbbf24;
 		--dd-warn-soft: #3a2a0a;
 		--dd-series-1: #3987e5;
-		--dd-series-2: #d95926;
+		--dd-series-2: #f07544;
 		--dd-series-3: #199e70;
 		--dd-series-4: #c98500;
-		--dd-series-5: #d55181;
+		--dd-series-5: #ec406a;
+		--dd-series-6: #a885d7;
+		--dd-other: #93939e;
 	}
 	.dd-dashboard {
 		font-family: var(--dd-font);
@@ -997,12 +1001,12 @@
 	:root {
 		/* A fixed order checked for color-blind separation (adjacent pairs) on a light surface:
 		   blue, orange, aqua, yellow, magenta, green. The dark steps sit in the dark blocks. */
-		--dd-series-1: #2a78d6;
-		--dd-series-2: #eb6834;
-		--dd-series-3: #1baf7a;
-		--dd-series-4: #eda100;
-		--dd-series-5: #e87ba4;
-		--dd-series-6: #008300;
+		--dd-series-1: #0074d6;
+		--dd-series-2: #ac3700;
+		--dd-series-3: #007c55;
+		--dd-series-4: #734219;
+		--dd-series-5: #ce397c;
+		--dd-series-6: #714fad;
 	}
 	.dd-tile-note {
 		margin: 6px 0 0;
@@ -1497,7 +1501,7 @@
 		align-self: flex-start;
 	}
 	:root {
-		--dd-other: #a1a1aa;
+		--dd-other: #737380;
 	}
 
 	/* The dashboard list: one column the host places, a sidebar or a page. */

@@ -5,6 +5,7 @@
 
 export { timeBuckets } from "./data/buckets";
 export { type MeasureStyle, measure, type Points } from "./data/format";
+export { ChartInputError } from "./data/input-error";
 export { keyOf, type Named, pairKey } from "./data/rows";
 export type {
 	Bucket,
@@ -22,7 +23,7 @@ export type {
 	Value,
 } from "./data/types";
 export { ENGLISH, type Words } from "./data/words";
-export { type AreaOptions, areaChart } from "./kinds/area";
+export { type AreaOptions, areaChart, areaDraws } from "./kinds/area";
 export { type BarOptions, type BarRow, type BarSort, barChart } from "./kinds/bars";
 export { type ColumnOptions, columnChart } from "./kinds/columns";
 export {

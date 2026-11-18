@@ -67,6 +67,9 @@ measures: {
   refuses any other pair, such as an average with `merge: "sum"` (`MEASURE_MERGE`; for a
   percentile or a ratio, which take only `none`, `PERCENTILE_MERGE` and `RATIO_MERGE`).
 - A measure can carry its own `where` filter, for example "failed jobs".
+- A measure over a column can carry a `unit` (`unit: "USD"`): a sum, a min, a max, an average
+  and a percentile. Every tile then writes its values as amounts ("$347.01"). A count and a
+  ratio have none.
 
 ### Exact numbers
 

@@ -50,6 +50,10 @@ const rows = [
 		"react + recharts",
 		'export * from "derive-dashboards/react"; export * from "derive-dashboards/recharts";',
 	],
+	[
+		"react + charts-react",
+		'export * from "derive-dashboards/react"; export * from "derive-dashboards/charts-react";',
+	],
 ];
 const measured = await Promise.all(rows.map(([, contents]) => measure(contents)));
 for (const [i, [name]] of rows.entries()) {

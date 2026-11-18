@@ -4,7 +4,7 @@ import type { Env, TimeTable } from "../data/types";
 import { coursesSaid, missingOf, openingOf, shownOf, soFar, summary } from "../describe";
 import { pointsOf } from "../marks/series-line";
 import { bucketTitles } from "../scale/calendar";
-import type { HoverStop } from "../scene/types";
+import type { Hover, HoverStop } from "../scene/types";
 import type { PanelPlace } from "./multiples-layout";
 import { colorOf, type MultiplesAt } from "./multiples-marks";
 import { timeStops } from "./time-chart";
@@ -20,13 +20,17 @@ import { timeStops } from "./time-chart";
  * over. Near a panel's edge, a point of the panel beside it may be nearer. A stop is keyed by
  * its series and its bucket, and carries its panel's plot, so the lit line runs down that panel.
  */
-export function stopsOf(
+export function hoverOf(
 	table: TimeTable,
 	panels: readonly PanelPlace[],
 	at: Pick<MultiplesAt, "own" | "env">,
-): HoverStop[] {
+): Hover {
 	const titles = bucketTitles(table.x, at.env.locale);
-	return panels.flatMap(({ series, place, time, plot }) => {
+	const rows = table.x.buckets.map((bucket, i) => ({
+		key: bucket.label,
+		label: titles[i] ?? bucket.label,
+	}));
+	const stops = panels.flatMap(({ series, place, time, plot }, column) => {
 		// Each stop sits on the point the panel's line is drawn through.
 		const points = pointsOf(series.values, {
 			buckets: table.x.buckets,
@@ -39,12 +43,17 @@ export function stopsOf(
 			y: (_s, i) => points[i]?.y,
 			titles,
 			paints: [colorOf(series, at)],
-		}).flatMap((stop) => {
+		}).flatMap((stop, row): HoverStop[] => {
+			const heading = rows[row];
+			if (column === 0 && heading !== undefined && stop.note !== undefined)
+				heading.label += " (" + stop.note + ")";
 			const [item] = stop.items;
 			const key = pairKey(series.key, stop.key);
-			return item === undefined ? [] : [{ ...stop, key, y: item.y, plot }];
+			return item === undefined ? [] : [{ ...stop, key, y: item.y, plot, cell: [row, column] }];
 		});
 	});
+	const columns = panels.map(({ series }) => ({ key: series.key, label: series.label }));
+	return { snap: "nearest", stops, matrix: { rows, columns } };
 }
 
 /**

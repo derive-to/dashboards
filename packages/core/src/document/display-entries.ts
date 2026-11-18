@@ -10,6 +10,7 @@ import type { Widget } from "./types";
 const NAMES_VALUES: Readonly<Record<string, readonly string[]>> = {
 	number: ["value", "secondary"],
 	table: ["bars", "heat"],
+	bar: ["against"],
 };
 
 /** The names an option holds: its text, or each text of its list; none for a value of another type, which its type check refuses. */

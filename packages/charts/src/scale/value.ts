@@ -1,6 +1,6 @@
 import { tickStep } from "d3-array";
 import { scaleLinear } from "d3-scale";
-import { least, most } from "../data/range";
+import { fractionAlong, least, most } from "../data/range";
 import type { Reads } from "../data/types";
 
 // The value axis: where it starts and ends, and the round numbers it names. Bars and areas
@@ -30,6 +30,7 @@ export type Place = (value: number) => number;
 /** The axis for some values: its ends on round numbers past the data, and its ticks. */
 export function valueAxis(values: readonly number[], rule: AxisRule): ValueAxis {
 	const [low, high] = spanOf(values, rule.zero);
+	if (!Number.isFinite(high - low)) return { min: low, max: high, ticks: [low, 0, high] };
 	if (rule.reads?.whole === true && tickStep(low, high, rule.count) < 1)
 		return wholeAxis(low, high, rule.count);
 	return roundAxis(low, high, rule.count);
@@ -61,7 +62,13 @@ function roundAxis(low: number, high: number, count: number): ValueAxis {
 		const ends = { min: Math.min(from, low), max: Math.max(to, high) };
 		const ticks = scale.ticks(ask);
 		const fits = ticks.length >= 2 && ticks.length <= count + 1;
-		if (fits && !stretched(ends, low, high)) return { ...ends, ticks };
+		if (
+			fits &&
+			Number.isFinite(ends.min) &&
+			Number.isFinite(ends.max) &&
+			!stretched(ends, low, high)
+		)
+			return { ...ends, ticks };
 	}
 	const ends = roundEnds(low, high);
 	return stretched(ends, low, high) ? ownEnds(low, high, count) : ends;
@@ -98,7 +105,8 @@ function roundEnds(low: number, high: number): ValueAxis {
 	const min = Math.floor(low / step) * step;
 	const max = Math.ceil(high / step) * step;
 	// A span too small for the float to round keeps its own ends.
-	if (!(max > min && min <= low && max >= high)) return { min: low, max: high, ticks: [low, high] };
+	if (!Number.isFinite(min) || !Number.isFinite(max) || !(max > min && min <= low && max >= high))
+		return { min: low, max: high, ticks: [low, high] };
 	return { min, max, ticks: min < 0 && max > 0 ? [min, 0, max] : [min, max] };
 }
 
@@ -147,8 +155,8 @@ function spanOf(values: readonly number[], zero: AxisRule["zero"]): [number, num
 
 /** Places values along a pixel range: `from` is where the axis's `min` sits. */
 export function placeOn(axis: ValueAxis, from: number, to: number): Place {
-	const scale = scaleLinear().domain([axis.min, axis.max]).range([from, to]);
-	return (value) => scale(value);
+	const fraction = fractionAlong(axis.min, axis.max);
+	return (value) => from + fraction(value) * (to - from);
 }
 
 /**
@@ -158,6 +166,6 @@ export function placeOn(axis: ValueAxis, from: number, to: number): Place {
 export function lengthsOn(values: readonly number[], from: number, to: number): Place {
 	const kept = values.map((v) => placeable(v));
 	const low = least(kept, 0);
-	const span = most(kept, 0) - low || 1;
-	return (value) => from + ((placeable(value) - low) / span) * (to - from);
+	const fraction = fractionAlong(low, most(kept, 0));
+	return (value) => from + fraction(placeable(value)) * (to - from);
 }

@@ -4,11 +4,13 @@ import type { Paint, SceneNode } from "../scene/types";
 import { MARK } from "../theme";
 import { dot, widestReach } from "./dot";
 import { alone, areaPath, broken, type Curve, lastOf, linePath, type Point } from "./lines";
+import { thinned } from "./thin";
 
 // One series as a line: its path, broken where a value or a bucket is missing; its last
 // segment dashed and its end dot hollow when the last period is still running, so an
 // unfinished value reads as unfinished and not as a fall; and the comparison period behind it,
-// thinner and dotted, in the same colour.
+// thinner and dotted, in the same colour. Every path is thinned to what its pixels can show
+// (`thinned`): a series of ten thousand points draws a few to a pixel column, not all of them.
 
 export type LineLook = {
 	color: Paint;
@@ -41,7 +43,7 @@ export function pointsOf(values: readonly Value[], at: LinePlace): Point[] {
 }
 
 type Parted = {
-	/** The points whose values are whole, with a break wherever the data skips a bucket. */
+	/** The points whose values are whole, with a break wherever the data skips a bucket, thinned to what the pixels show. */
 	settled: Point[];
 	/** The first step out of a period the data covers only the end of, and the last step into one still running. */
 	head: Point[];
@@ -63,7 +65,7 @@ function parted(points: readonly Point[], buckets: readonly Bucket[]): Parted {
 		(open && i === last) || (stepsIn && i === first) ? undefined : p,
 	);
 	return {
-		settled: broken(whole, buckets),
+		settled: thinned(broken(whole, buckets)),
 		open,
 		head: stepsIn ? [points[first], points[first + 1]] : [],
 		tail: open && follows(buckets, last) ? [points[last - 1], points[last]] : [],
@@ -89,7 +91,7 @@ export function seriesLine(series: Series, at: LinePlace, look: LineLook): Scene
 					},
 				];
 	return [
-		...wash(broken(points, at.buckets), look),
+		...wash(thinned(broken(points, at.buckets)), look),
 		...ghost(series, at, look),
 		...path(linePath(parts.settled, look.curve)),
 		...path(linePath(parts.head, "straight"), MARK.step),
@@ -110,7 +112,8 @@ function wash(points: readonly Point[], look: LineLook): SceneNode[] {
 /** The comparison period, place for place, behind the line. */
 function ghost(series: Series, at: LinePlace, look: LineLook): SceneNode[] {
 	if (series.previous === undefined) return [];
-	const d = linePath(broken(pointsOf(series.previous, at), at.buckets), look.curve);
+	const before = thinned(broken(pointsOf(series.previous, at), at.buckets));
+	const d = linePath(before, look.curve);
 	return d === ""
 		? []
 		: [

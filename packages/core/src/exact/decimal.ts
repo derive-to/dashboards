@@ -1,4 +1,9 @@
 import { Big } from "big.js";
+import { parseExact } from "./text";
+
+// The text forms are in `text.ts`, which needs no decimal library; they are named here too for
+// the code that reads exact values where it divides them.
+export { formatExact, parseExact } from "./text";
 
 /**
  * Exact numbers are whole numbers of minor units (cents at scale 2). They are `bigint` from
@@ -18,23 +23,6 @@ function decimalAt(places: number): Big.BigConstructor {
 	D.DP = places;
 	D.RM = HALF_EVEN;
 	return D;
-}
-
-/** Minor units as decimal text: 1234 at scale 2 is "12.34"; -5 at scale 2 is "-0.05". */
-export function formatExact(value: Exact, scale: number): string {
-	const D = decimalAt(scale);
-	return D(value).div(D(10).pow(scale)).toFixed(scale);
-}
-
-/** The one form of decimal text, as Postgres prints `numeric`: no exponent, no bare point. */
-const DECIMAL_TEXT = /^-?\d+(?:\.\d+)?$/u;
-
-/** Decimal text as minor units. Undefined when it is not a number with at most `scale` places. */
-export function parseExact(text: string, scale: number): Exact | undefined {
-	if (!DECIMAL_TEXT.test(text)) return undefined;
-	const D = decimalAt(scale);
-	const units = D(text).times(D(10).pow(scale));
-	return units.eq(units.round(0, 0)) ? BigInt(units.toFixed(0)) : undefined;
 }
 
 /**

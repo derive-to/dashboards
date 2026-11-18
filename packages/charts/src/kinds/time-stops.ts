@@ -1,6 +1,6 @@
 import { textAt } from "../data/format";
 import type { Bucket, Env, Series, TimeTable } from "../data/types";
-import { type Words, wordsOf } from "../data/words";
+import { type AllWords, wordsOf } from "../data/words";
 import type { Box, HoverItem, HoverStop, Paint } from "../scene/types";
 import { paintAt } from "../theme";
 
@@ -14,17 +14,24 @@ export type StopPlace = {
 	/** Where a series' value sits at a bucket, in pixels; the stop's own top when left out. */
 	y?: (series: Series, index: number) => number | undefined;
 	/** Where a series' own mark stands at a bucket, when its values there stand apart: its middle. */
-	markAt?: (series: Series, index: number) => { x: number; y: number } | undefined;
+	markAt?: (series: Series, index: number) => { x: number; y: number; bounds?: Box } | undefined;
+	spanAt?: (i: number) => readonly [number, number] | undefined;
 	titles: readonly string[];
 	paints: readonly Paint[];
 	/** Each bucket's band, for charts that light the bucket and not a line. */
 	band?: number;
+	/** What the kind says beside a bucket's name, by the bucket's place: that its column is an average. */
+	noteAt?: ((bucket: number) => string | undefined) | undefined;
 };
 
 /** What a stop says of a bucket the data covers only part of. */
-function noteOf(partial: Bucket["partial"], words: Words): { note?: string } {
-	if (partial === undefined) return {};
-	return { note: partial === "start" ? words.partial : words.soFar };
+const partOf = (partial: Bucket["partial"], words: AllWords) =>
+	partial === undefined ? undefined : partial === "start" ? words.partial : words.soFar;
+
+/** What a stop says beside its bucket's name: that the data covers only part of it, then what the kind says of it. */
+function noteOf(said: readonly (string | undefined)[]): { note?: string } {
+	const notes = said.filter((one) => one !== undefined);
+	return notes.length === 0 ? {} : { note: notes.join(", ") };
 }
 
 /**
@@ -42,6 +49,7 @@ export function timeStops(table: TimeTable, env: Env, at: StopPlace): HoverStop[
 	const words = wordsOf(env);
 	return table.x.buckets.map((bucket, i): HoverStop => {
 		const x = at.center(i);
+		const span = at.spanAt?.(i);
 		const items = table.series.flatMap((series, s): HoverItem[] => {
 			const value = textAt(series, i);
 			if (value === undefined) return [];
@@ -63,7 +71,8 @@ export function timeStops(table: TimeTable, env: Env, at: StopPlace): HoverStop[
 			y: at.plot.y,
 			title: at.titles[i] ?? bucket.label,
 			items,
-			...noteOf(bucket.partial, words),
+			...(span === undefined ? {} : { span }),
+			...noteOf([partOf(bucket.partial, words), at.noteAt?.(i)]),
 			...(at.band === undefined
 				? {}
 				: {

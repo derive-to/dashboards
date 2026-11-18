@@ -2,7 +2,7 @@ import { keyOf } from "../data/rows";
 import type { Env, Measure } from "../data/types";
 import type { Paint, SceneNode } from "../scene/types";
 import { fitOrNone, fitText } from "../text/measure";
-import { LINE, MARK, RULE, SPACE, SURFACE, TEXT } from "../theme";
+import { LINE, MARK, MUTED, SPACE, SURFACE, TEXT } from "../theme";
 import type { GridOptions } from "./grid";
 import type { GridData } from "./grid-data";
 import { type Cell, type GridLayout, SIZE_ROOM } from "./grid-layout";
@@ -18,7 +18,7 @@ const OVER = LINE.tick / 2;
  * hue, so the ink a cell's number is written in reads on every cell, in a light and a dark theme.
  */
 const PALEST = 0.08;
-const DEEPEST = 0.85;
+const DEEPEST = 0.7;
 
 type Word = { text: string; x: number; anchor: "start" | "middle" | "end" };
 
@@ -87,6 +87,8 @@ export type GridAt = {
 	shade: (value: number) => number;
 	/** The chart's own colour: the one hue every cell is a shade of. */
 	own: Paint;
+	negative: Paint;
+	mixed: boolean;
 	env: Env;
 };
 
@@ -126,12 +128,13 @@ export const emptyNodes = (layout: GridLayout): SceneNode[] =>
 		height: Math.max(0, box.height - MARK.hair),
 		radius: MARK.round,
 		fill: SURFACE,
-		stroke: RULE,
+		stroke: MUTED,
 		strokeWidth: MARK.hair,
 	}));
 
 /** A cell's colour: the grid's one hue, whatever its value. What its stop's swatch wears too. */
-export const colorOf = (_cell: Cell, at: Pick<GridAt, "own">): Paint => at.own;
+export const colorOf = (cell: Cell, at: Pick<GridAt, "own" | "negative" | "mixed">): Paint =>
+	at.mixed && cell.value < 0 ? at.negative : at.own;
 
 /** How a cell is filled: its colour, as strong as its value is high. */
 const shadeOf = (cell: Cell, at: GridAt) => ({

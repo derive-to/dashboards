@@ -50,9 +50,14 @@ const scaleOf = (c: ResultColumn) =>
  * left out, the chart keeps a book of its own.
  */
 export function toSeries(answer: Answer, format: CellFormat = {}, slots?: SeriesSlots): Drawn {
-	const at = new Map<string, number>();
+	const bySeries = new Map<string, Map<number, number>>();
 	const shape = shapeOf(answer, format, slots ?? seriesSlots(), (point, key, row) => {
-		at.set(`${String(point)}|${key}`, row);
+		let rows = bySeries.get(key);
+		if (rows === undefined) {
+			rows = new Map();
+			bySeries.set(key, rows);
+		}
+		rows.set(point, row);
 	});
 	const { xs, ...drawn } = drawSeries(answer, shape);
 	return {
@@ -62,7 +67,7 @@ export function toSeries(answer: Answer, format: CellFormat = {}, slots?: Series
 		xAt: (point) => xs[point] ?? null,
 		rowAt: (point, key) => {
 			const index = typeof point === "number" ? point : drawn.points.indexOf(point);
-			return at.get(`${String(index)}|${key}`) ?? at.get(`${String(index)}|*`);
+			return bySeries.get(key)?.get(index) ?? bySeries.get("*")?.get(index);
 		},
 	};
 }

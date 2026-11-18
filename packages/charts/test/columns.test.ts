@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { columnChart, pairKey } from "../src/index";
+import { columnChart, nearestItem, nearestStop, pairKey } from "../src/index";
 import { MARK } from "../src/theme";
 import { count, env, first, of, sized, stopsOf, table, texts } from "./helpers";
 
@@ -17,7 +17,7 @@ const barsOf = (scene: Parameters<typeof of>[0], series: string, buckets: number
 	of(scene, "bar", "rect").filter((bar) => keysOf(series, buckets).includes(bar.key ?? ""));
 
 describe("a period that is not whole", () => {
-	const { faint } = MARK;
+	const { partialFill: faint } = MARK;
 	const whole = undefined;
 	it.each([
 		[
@@ -167,3 +167,28 @@ describe("its summary", () => {
 		expect(columnChart(table(values), {}, env).summary).toContain(words);
 	});
 });
+
+/** All drawn bars of the second series, read through the same public pointer functions as a host. */
+function sparseReadings(arrange: "grouped" | "stacked") {
+	const values = Array.from({ length: 320 }, (_, i) => (i % 7 === 1 ? 90 : null));
+	const input = table([values.map(() => 20), values], { grain: "day" });
+	const scene = columnChart(input, { arrange }, sized(180, 160));
+	const hover = scene.hover;
+	if (hover === undefined) throw new Error("Missing chart stops");
+	return of(scene, "bar", "rect")
+		.filter((rect) => rect.key?.startsWith('["s1",') === true)
+		.map((bar) => {
+			const at = { x: bar.x + bar.width / 2, y: bar.y + bar.height / 2 };
+			const stop = nearestStop(hover, at.x, at.y);
+			return nearestItem(stop?.items ?? [], at);
+		});
+}
+
+it.each(["grouped", "stacked"] as const)(
+	"a pointer in a sparse merged %s bar finds a reading from that series",
+	(arrange) => {
+		const readings = sparseReadings(arrange);
+		expect(readings.length).toBeGreaterThan(0);
+		for (const item of readings) expect(item).toMatchObject({ key: "s1", value: "$90" });
+	},
+);

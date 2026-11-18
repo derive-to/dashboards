@@ -94,7 +94,7 @@ const theme = readFileSync(join(process.cwd(), "theme.css"), "utf8");
 
 /** A block's `--dd-*` colors by name. */
 const tokens = (block: string) =>
-	new Map([...block.matchAll(/--dd-([a-z-]+):\s*(#[0-9a-f]{6});/gu)].map((m) => [m[1], m[2]]));
+	new Map([...block.matchAll(/--dd-([a-z0-9-]+):\s*(#[0-9a-f]{6});/gu)].map((m) => [m[1], m[2]]));
 
 const luminance = (hex: string) => {
 	const [r, g, b] = [1, 3, 5].map((i) => {
@@ -113,6 +113,19 @@ describe("the theme's colors", () => {
 	const light = tokens(theme.slice(theme.indexOf(":root {"), theme.indexOf("@media")));
 	const darkAt = theme.indexOf(':root[data-theme="dark"],');
 	const dark = tokens(theme.slice(darkAt, theme.indexOf("}", darkAt)));
+
+	it("keeps all six series readable on each surface", () => {
+		const start = theme.lastIndexOf("--dd-series-1:");
+		const lightSeries = tokens(theme.slice(start, theme.indexOf("}", start)));
+		for (const [series, base] of [
+			[lightSeries, light],
+			[dark, dark],
+		] as const)
+			for (let i = 1; i <= 6; i++)
+				expect(
+					contrast(String(series.get(`series-${String(i)}`)), String(base.get("surface"))),
+				).toBeGreaterThanOrEqual(4.5);
+	});
 
 	it.each([
 		["light", light],

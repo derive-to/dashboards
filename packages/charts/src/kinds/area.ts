@@ -41,13 +41,26 @@ function asLines(options: AreaOptions): LineOptions {
 const crossesZero = (values: readonly Value[]) =>
 	values.some((v) => v !== null && v > 0) && values.some((v) => v !== null && v < 0);
 
+/**
+ * What an area chart draws of a table. Bands, where its values add up. Lines, where they do
+ * not: a rate on a rate is a height that means nothing. Columns, for one period, which has no
+ * course to draw, and for a series that changes sign: a band from a gain to a loss would cross
+ * the others, and no band's height would be its value. A host that names the picture (a
+ * caption, a legend) asks this, so it names what is drawn.
+ */
+export function areaDraws(given: TimeTable): "area" | "lines" | "columns" {
+	const table = cleanTable(given);
+	if (!addsUp(table.series)) return "lines";
+	const columns = table.x.buckets.length < 2 || table.series.some((s) => crossesZero(s.values));
+	return columns ? "columns" : "area";
+}
+
 /** A stacked area chart of series over time. */
 export function areaChart(given: TimeTable, options: AreaOptions, env: Env): Scene {
 	const table = cleanTable(given);
-	if (!addsUp(table.series)) return lineChart(table, asLines(options), env);
-	// One period has no course to draw: it is a column. So is a series that changes sign: a band
-	// from a gain to a loss would cross the others, and no band's height would be its value.
-	if (table.x.buckets.length < 2 || table.series.some((s) => crossesZero(s.values)))
+	const draws = areaDraws(table);
+	if (draws === "lines") return lineChart(table, asLines(options), env);
+	if (draws === "columns")
 		return columnChart(
 			table,
 			{

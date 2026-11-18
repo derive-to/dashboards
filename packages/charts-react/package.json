@@ -1,7 +1,7 @@
 {
 	"name": "@derive-to/dashboards-charts-react",
 	"version": "0.0.0",
-	"description": "React for the Derive Dashboards charts: a measured, keyboard-ready chart, and line and bar tiles.",
+	"description": "React for the Derive Dashboards charts: a measured, keyboard-ready chart, and six dashboard tile renderers.",
 	"type": "module",
 	"license": "MIT",
 	"repository": {

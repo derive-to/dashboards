@@ -1,3 +1,4 @@
+import { ChartInputError } from "./input-error";
 import { otherLast } from "./rows";
 import type { Series, TimeTable, Value } from "./types";
 
@@ -6,24 +7,55 @@ import type { Series, TimeTable, Value } from "./types";
 // missing: its place is left empty, and it never reaches a scale or a path.
 
 /** The value when it can be drawn, else none. */
-export const drawable = (value: Value | undefined): Value =>
-	value === null || value === undefined || !Number.isFinite(value) ? null : value;
+export function drawable(value: unknown): Value {
+	if (value === null || value === undefined) return null;
+	if (typeof value !== "number")
+		throw new ChartInputError(
+			"value",
+			"Expected a number or null. Convert database strings before drawing.",
+		);
+	return Number.isFinite(value) ? value : null;
+}
 
-/** A series with every value that cannot be drawn taken as missing. */
-function cleanSeries(series: Series): Series {
+/** A series can omit trailing values. An extra value cannot be placed on the time axis. */
+function cleanSeries(series: Series, index: number, buckets: number): Series {
 	const { previous, ...rest } = series;
+	for (const field of ["values", "previous"] as const) {
+		const length = series[field]?.length ?? 0;
+		if (length > buckets)
+			throw new ChartInputError(
+				`series[${String(index)}].${field}`,
+				`Series "${series.key}" has ${String(length)} values for ${String(buckets)} time buckets.`,
+			);
+	}
 	return {
 		...rest,
-		values: series.values.map((v) => drawable(v)),
-		...(previous === undefined ? {} : { previous: previous.map((v) => drawable(v)) }),
+		values: series.values.map((value) => drawable(value)),
+		...(previous === undefined ? {} : { previous: previous.map((value) => drawable(value)) }),
 	};
 }
 
-/** A table over time with every series cleaned. */
-export const cleanTable = (table: TimeTable): TimeTable => ({
-	x: table.x,
-	series: table.series.map((s) => cleanSeries(s)),
-});
+/** Each bucket must cover a finite interval and follow the previous one. Calendar gaps are valid. */
+export function cleanTable(table: TimeTable): TimeTable {
+	let end = -Infinity;
+	for (const [i, bucket] of table.x.buckets.entries()) {
+		if (
+			!Number.isFinite(bucket.from) ||
+			!Number.isFinite(bucket.to) ||
+			bucket.from < end ||
+			bucket.to <= bucket.from
+		)
+			throw new ChartInputError(
+				`x.buckets[${String(i)}]`,
+				"Expected a non-overlapping time interval in chronological order.",
+			);
+		end = bucket.to;
+	}
+	return {
+		x: table.x,
+		series: table.series.map((s, index) => cleanSeries(s, index, table.x.buckets.length)),
+	};
+}
 
 /**
  * A range a host asks for, its lower end first whichever way round it was given, when both its

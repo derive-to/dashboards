@@ -1,5 +1,5 @@
 import { drawable } from "../data/clean";
-import { orderAsWritten, type Percent, topAsWritten } from "../data/format";
+import { orderAsWritten, type Percent, percentText, said, topAsWritten } from "../data/format";
 import type { Named } from "../data/rows";
 import type { Measure, Value } from "../data/types";
 
@@ -8,7 +8,18 @@ import type { Measure, Value } from "../data/types";
 // with no value breaks the chain: no rate is worked out across it, so no rate is ever a guess.
 
 /** A step of a funnel: how many reached it. */
-export type FunnelStep = Named & { value: Value };
+export type FunnelStep = Named & {
+	value: Value;
+	/**
+	 * The value as the host writes it, when it has its own text for it (an exact amount keeps
+	 * every digit a float would lose); the measure's text when left out.
+	 */
+	text?: string;
+};
+
+/** A step's value as it is written: the host's own text for it, else the measure's. */
+export const stepText = (step: FunnelStep, measure: Measure) =>
+	said(step.text) ?? (step.value === null ? "" : measure.text(step.value));
 
 /** The flow through the steps, step for step. */
 export type FunnelFlow = {
@@ -24,6 +35,16 @@ export type FunnelFlow = {
 	 */
 	leak: number | null;
 };
+
+/**
+ * A share as a funnel writes it. A share that is not nothing is never written as nothing: three
+ * of a million who went on are "<0.1%", not "0%", which would say that no one did.
+ */
+export function sharePercent(locale?: string): Percent {
+	const percent = percentText(locale);
+	const least = `<${percent(0.001)}`;
+	return (share) => (share > 0 && percent(share) === percent(0) ? least : percent(share));
+}
 
 /** What a funnel's drops are judged by, as its numbers read: its measure, and its percent writer. */
 export type Says = { measure: Measure; percent: Percent };
@@ -42,10 +63,12 @@ export const cleaned = (steps: readonly FunnelStep[]): FunnelStep[] =>
  * A share of a whole, null when either is missing or the whole is not above zero, and when a
  * whole too small for a float makes the share too large for one.
  */
-const ratio = (part: Value, whole: Value | undefined) =>
-	part === null || whole === null || whole === undefined || whole <= 0
-		? null
-		: drawable(part / whole);
+function ratio(part: Value, whole: Value | undefined): Value {
+	if (part === null || whole === undefined || whole === null || whole <= 0) return null;
+	const quotient = part / whole;
+	// Preserve positivity for the percent writer even below the smallest positive float.
+	return quotient === 0 && part > 0 ? Number.MIN_VALUE : drawable(quotient);
+}
 
 /**
  * The step that lost the most: the lowest rate, when it is written below 100% and the step's

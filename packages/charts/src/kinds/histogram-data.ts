@@ -37,18 +37,15 @@ function wanted(values: readonly number[], low: number, high: number): number {
 	return Number.isFinite(spread) && spread > 1 ? spread : thresholdSturges(values);
 }
 
-/**
- * Whether two ends are one value: equal, or a spread too fine for a scale to divide (a few
- * units in the last place).
- */
-function alike(low: number, high: number): boolean {
+/** A spread too fine for D3 to split reliably into round bins can still have distinct labels. */
+function tooCloseToSplit(low: number, high: number): boolean {
 	const finest = Math.max(1e-300, Number.EPSILON * 1e3 * Math.max(Math.abs(low), Math.abs(high)));
 	return high - low <= finest;
 }
 
-/** Whether two ends are one value as the data or the measure has them: alike, or written alike. */
+/** Whether both ends represent the same reading in the measure's own words. */
 const readAlike = (low: number, high: number, text: Text) =>
-	alike(low, high) || text(low) === text(high);
+	low === high || text(low) === text(high);
 
 /** Whether the bins are one bin of one value: what a histogram of values all read alike is. */
 export const onePoint = (bins: readonly Bin[], text: Text) => {
@@ -107,7 +104,7 @@ export function binsOf(values: readonly number[], at: Binning & { bins?: number 
 	const low = least(values);
 	const high = most(values);
 	const whole = [{ from: low, to: high, count: values.length }];
-	if (readAlike(low, high, at.text)) return whole;
+	if (tooCloseToSplit(low, high) || readAlike(low, high, at.text)) return whole;
 	const room = Math.max(1, Math.floor(at.width / THINNEST));
 	const asked =
 		at.bins !== undefined && Number.isFinite(at.bins) ? at.bins : wanted(values, low, high);

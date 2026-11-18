@@ -2,8 +2,9 @@ import { running, starting } from "../data/buckets";
 import type { Series } from "../data/types";
 import { type Span, stacked } from "../layout/stack";
 import { bandPath, broken, linePath, type Point } from "../marks/lines";
+import { thinnedBand } from "../marks/thin";
 import type { Paint, SceneNode } from "../scene/types";
-import { MARK, paintAt, SURFACE } from "../theme";
+import { MARK, MUTED, paintAt, SURFACE } from "../theme";
 import type { Curve, Painted, TimePlot } from "./time-chart";
 
 // A stacked area chart's marks: one band a series, each parted from the next by a hair of
@@ -26,28 +27,33 @@ function bandsOf(spans: readonly (readonly (Span | undefined)[])[], frame: TimeP
 
 /** The bands, each with a hair of surface along its upper edge to part it from the next. */
 function bandNodes(bands: Bands, look: AreaAt): SceneNode[] {
-	// A band stops where the data skips a bucket, as a line does.
+	// A band stops where the data skips a bucket, as a line does, and is thinned as a line is:
+	// its two edges together, so a long series draws a few places to a pixel column.
 	const gapped = (points: readonly Point[]) => broken(points, look.buckets);
-	return bands.tops.flatMap((top, s): SceneNode[] => [
-		{
-			kind: "path",
-			part: "band",
-			...(look.keys[s] === undefined ? {} : { key: look.keys[s] }),
-			d: bandPath(gapped(top), gapped(bands.bottoms[s] ?? []), look.curve),
-			fill: paintAt(look.paints, s),
-		},
-		{
-			kind: "path",
-			part: "edge",
-			d: linePath(gapped(top), look.curve),
-			stroke: SURFACE,
-			strokeWidth: MARK.hair,
-		},
-	]);
+	return bands.tops.flatMap((top, s): SceneNode[] => {
+		const edges = thinnedBand(gapped(top), gapped(bands.bottoms[s] ?? []));
+		return [
+			{
+				kind: "path",
+				part: "band",
+				...(look.keys[s] === undefined ? {} : { key: look.keys[s] }),
+				d: bandPath(edges.top, edges.bottom, look.curve),
+				fill: paintAt(look.paints, s),
+			},
+			{
+				kind: "path",
+				part: "edge",
+				d: linePath(edges.top, look.curve),
+				stroke: look.dense ? paintAt(look.paints, s) : SURFACE,
+				strokeWidth: MARK.hair,
+			},
+		];
+	});
 }
 
 /** What the bands are drawn with: each one's colour and series, how they bend, and the buckets they run over. */
 type AreaAt = {
+	dense: boolean;
 	paints: readonly Paint[];
 	/** Each band's series, as the data names it. */
 	keys: readonly string[];
@@ -60,6 +66,11 @@ type AreaAt = {
  * edge of a band's stroke and its names' halo, so a clip cuts the bands in time and nothing else.
  */
 const CLIP_PAD = 2;
+
+/** A boundary between settled and partial data can belong to both ends of a short series. */
+const partialEdges = (late: boolean, from: number, open: boolean, to: number) => [
+	...new Set([...(late ? [from] : []), ...(open ? [to] : [])]),
+];
 
 /**
  * The bands with what is not whole drawn faint: the first step, when the data starts part of
@@ -79,8 +90,19 @@ function settledAndOpen(nodes: SceneNode[], frame: TimePlot): SceneNode[] {
 		kind: "group",
 		part: "open",
 		clip: { x, width, ...tall },
-		opacity: MARK.faint,
+		opacity: MARK.partialFill,
 		children: nodes,
+	});
+	const boundary = (x: number): SceneNode => ({
+		kind: "line",
+		part: "open",
+		x1: x,
+		x2: x,
+		y1: plot.y,
+		y2: plot.y + plot.height,
+		stroke: MUTED,
+		strokeWidth: MARK.hair,
+		dash: MARK.moment,
 	});
 	return [
 		...(late ? [faint(plot.x - CLIP_PAD, from - plot.x + CLIP_PAD)] : []),
@@ -91,6 +113,7 @@ function settledAndOpen(nodes: SceneNode[], frame: TimePlot): SceneNode[] {
 			children: nodes,
 		},
 		...(open ? [faint(to, plot.x + plot.width + CLIP_PAD - to)] : []),
+		...partialEdges(late, from, open, to).map((x) => boundary(x)),
 	];
 }
 
@@ -107,7 +130,12 @@ export function bandsIn(
 	const bands = bandsOf(spans, frame);
 	return {
 		nodes: settledAndOpen(
-			bandNodes(bands, { ...look, keys: series.map((s) => s.key), buckets: frame.buckets }),
+			bandNodes(bands, {
+				...look,
+				dense: frame.time.band < 1,
+				keys: series.map((s) => s.key),
+				buckets: frame.buckets,
+			}),
 			frame,
 		),
 		labelY: (s) => {

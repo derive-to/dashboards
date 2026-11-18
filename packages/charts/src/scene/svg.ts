@@ -21,6 +21,8 @@ import type {
 // its colour and the picture stands alone; without, tokens are CSS variables the page resolves.
 
 export type SvgOptions = {
+	/** Keep mark identities as data-key attributes. Defaults to true. */
+	markKeys?: boolean;
 	/** A prefix for the ids the picture defines; unique on its page. */
 	id?: string;
 	/** A colour for each token, for a picture with no stylesheet. */
@@ -37,6 +39,7 @@ const PAGE_FONT = "var(--dd-font, system-ui, sans-serif)";
 const OWN_FONT = "system-ui, -apple-system, 'Segoe UI', sans-serif";
 
 type Context = {
+	markKeys: boolean;
 	paint: (paint: Paint) => string;
 	fill: (fill: Fill | undefined) => string | undefined;
 	clip: (box: Box | undefined) => string | undefined;
@@ -54,17 +57,16 @@ const flat = (nodes: readonly SceneNode[]): SceneNode[] =>
  */
 export function renderNodes(nodes: readonly SceneNode[], options: SvgOptions = {}): string {
 	const all = flat(nodes);
-	const id = options.id ?? `dd-${stamp(JSON.stringify(nodes))}`;
-	const fades = ids(
-		all.flatMap((n) => ("fill" in n && isFade(n.fill) ? [n.fill] : [])),
-		`${id}-f`,
-	);
-	const clips = ids(
-		all.flatMap((n) => (n.kind === "group" && n.clip !== undefined ? [n.clip] : [])),
-		`${id}-c`,
-	);
+	const fillDefs = all.flatMap((n) => ("fill" in n && isFade(n.fill) ? [n.fill] : []));
+	const clipDefs = all.flatMap((n) => (n.kind === "group" && n.clip !== undefined ? [n.clip] : []));
+	const id =
+		options.id ??
+		(fillDefs.length + clipDefs.length === 0 ? "dd" : `dd-${stamp(JSON.stringify(nodes))}`);
+	const fades = ids(fillDefs, `${id}-f`);
+	const clips = ids(clipDefs, `${id}-c`);
 	const paint = (p: Paint) => paintCss(p, options.theme);
 	const context: Context = {
+		markKeys: options.markKeys !== false,
 		paint,
 		fill: (fill) => {
 			if (isFade(fill)) return `url(#${fades.get(JSON.stringify(fill)) ?? ""})`;
@@ -91,17 +93,17 @@ export function renderSvg(scene: Scene, options: SvgOptions = {}): string {
 	return `<svg${root}>${renderNodes(scene.nodes, options)}</svg>`;
 }
 
-const shared = (node: SceneNode): Attrs => ({
+const shared = (node: SceneNode, context: Context): Attrs => ({
 	opacity: node.opacity,
 	"data-part": node.part,
-	"data-key": node.key,
+	"data-key": context.markKeys ? node.key : undefined,
 });
 
 function nodeSvg(node: SceneNode, context: Context): string {
 	switch (node.kind) {
 		case "group": {
 			const children = node.children.map((child) => nodeSvg(child, context)).join("");
-			return `<g${attrs({ ...shared(node), "clip-path": context.clip(node.clip) })}>${children}</g>`;
+			return `<g${attrs({ ...shared(node, context), "clip-path": context.clip(node.clip) })}>${children}</g>`;
 		}
 		case "rect":
 			return rectSvg(node, context);
@@ -118,7 +120,7 @@ function nodeSvg(node: SceneNode, context: Context): string {
 
 function pathSvg(node: PathNode, context: Context): string {
 	return `<path${attrs({
-		...shared(node),
+		...shared(node, context),
 		d: node.d,
 		fill: context.fill(node.fill) ?? "none",
 		...stroke(node, context),
@@ -129,7 +131,7 @@ function pathSvg(node: PathNode, context: Context): string {
 
 function circleSvg(node: CircleNode, context: Context): string {
 	return `<circle${attrs({
-		...shared(node),
+		...shared(node, context),
 		cx: node.cx,
 		cy: node.cy,
 		r: node.r,
@@ -142,7 +144,7 @@ function lineSvg(node: LineNode, context: Context): string {
 	// A level or upright rule is drawn on whole pixels, so a hairline stays one.
 	const straight = node.x1 === node.x2 || node.y1 === node.y2;
 	return `<line${attrs({
-		...shared(node),
+		...shared(node, context),
 		x1: node.x1,
 		y1: node.y1,
 		x2: node.x2,
@@ -163,9 +165,9 @@ const stroke = (node: Stroked, context: Context): Attrs => ({
 function rectSvg(node: RectNode, context: Context): string {
 	const paint = { fill: context.fill(node.fill), ...stroke(node, context) };
 	if (typeof node.radius === "object")
-		return `<path${attrs({ ...shared(node), d: cornered(node, node.radius), ...paint })}/>`;
+		return `<path${attrs({ ...shared(node, context), d: cornered(node, node.radius), ...paint })}/>`;
 	return `<rect${attrs({
-		...shared(node),
+		...shared(node, context),
 		x: node.x,
 		y: node.y,
 		width: node.width,
@@ -203,7 +205,7 @@ const DROP = { alphabetic: 0, middle: 0.35, hanging: 0.78 };
 function textSvg(node: TextNode, context: Context): string {
 	const halo = node.halo === true;
 	return `<text${attrs({
-		...shared(node),
+		...shared(node, context),
 		x: node.x,
 		y: node.y + DROP[node.baseline ?? "alphabetic"] * node.size,
 		"text-anchor": node.anchor,

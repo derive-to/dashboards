@@ -24,7 +24,14 @@ const traced = (plan: TimePlan, frame: TimePlot, painted: Painted) =>
 export function notesOf(plan: TimePlan, frame: TimePlot, at: { env: Env; painted: Painted }) {
 	const { plot, place } = frame;
 	const [first] = plan.table.series;
-	const room = { plot, measure: at.env.measure, lines: traced(plan, frame, at.painted) };
+	// The lines are traced only for a name to keep clear of: most charts have none, and the
+	// trace walks every point of every line.
+	const noted = (plan.notes.references ?? []).length + (plan.notes.events ?? []).length > 0;
+	const room = {
+		plot,
+		measure: at.env.measure,
+		lines: noted ? traced(plan, frame, at.painted) : [],
+	};
 	const levels = marked(
 		levelNotes(
 			plan.notes.references ?? [],

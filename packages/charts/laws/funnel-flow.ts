@@ -130,8 +130,15 @@ const everyRate = (whole: readonly number[]) =>
 	whole.slice(0, -1).every((c) => c > 0) &&
 	whole.every((c, i) => i === 0 || fits(c, whole[i - 1] ?? 0));
 
+/**
+ * A share as a reader of a funnel sees it: to a tenth of a percent, and one that is not nothing
+ * but too small for a tenth as under a tenth, never as nothing.
+ */
+const shareRead = (share: number) =>
+	share > 0 && percentRead(share) === percentRead(0) ? "under a tenth" : percentRead(share);
+
 /** Whether two rates read alike, as a reader sees them. */
-const alike = (a: number, b: number) => percentRead(a) === percentRead(b);
+const alike = (a: number, b: number) => shareRead(a) === shareRead(b);
 
 /**
  * The step that lost the most, worked out here apart from the chart: the drop (as its numbers

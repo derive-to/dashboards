@@ -204,12 +204,17 @@ jobs:
       - name: Swap React 19 for the oldest React 18 the peers allow (18.2), and its types
         run: >-
           pnpm --filter @derive-to/dashboards-react --filter @derive-to/dashboards-recharts
+          --filter @derive-to/dashboards-charts-react
           add -D react@18.2.0 react-dom@18.2.0 @types/react@18.2.79 @types/react-dom@18.2.25
       - run: pnpm build
       - name: The components and charts compile against React 18's types
-        run: pnpm --filter @derive-to/dashboards-react --filter @derive-to/dashboards-recharts run typecheck
+        run: >-
+          pnpm --filter @derive-to/dashboards-react --filter @derive-to/dashboards-recharts
+          --filter @derive-to/dashboards-charts-react run typecheck
       - name: Their tests pass on React 18
-        run: pnpm --filter @derive-to/dashboards-react --filter @derive-to/dashboards-recharts test
+        run: >-
+          pnpm --filter @derive-to/dashboards-react --filter @derive-to/dashboards-recharts
+          --filter @derive-to/dashboards-charts-react test
 
   # The one check branch protection and the release workflow know by name; it passes only when
   # every job above passed (Node 22 and React 18 are skipped, not failed, on pull requests).

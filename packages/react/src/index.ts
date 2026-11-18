@@ -67,10 +67,11 @@ export {
 	plotValue,
 } from "./format";
 export { HistoryPanel, VersionBar } from "./History";
-export { type CellFormat, ENGLISH, type Messages } from "./messages";
+export { type CellFormat, type ChartKind, ENGLISH, type Messages } from "./messages";
 export { ChangeList, Panel } from "./Panel";
 export { ReviewPanel } from "./ReviewPanel";
 export type { ClientSchemas } from "./read";
+export { answerIds } from "./renderers/entries";
 export {
 	exactDigits,
 	NumberTile,

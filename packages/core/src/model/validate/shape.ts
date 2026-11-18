@@ -25,6 +25,12 @@ function needs(m: Loose, fields: readonly string[], path: Path): Issue[] {
 	);
 }
 
+function unitShape(unit: unknown, path: Path): Issue[] {
+	return unit === undefined || typeof unit === "string"
+		? []
+		: [shape([...path, "unit"], 'A measure unit is a string, such as "USD".')];
+}
+
 function measureShape(m: unknown, path: Path): Issue[] {
 	if (!isObject(m)) return [shape(path, "A measure is an object.")];
 	if (!known(MEASURE_KINDS, m["kind"]))
@@ -44,7 +50,7 @@ function measureShape(m: unknown, path: Path): Issue[] {
 		m["kind"] === "percentile" && m["p"] !== undefined && !known(PERCENTILES, m["p"])
 			? [shape([...path, "p"], `A percentile is one of ${oneOf(PERCENTILES)}.`)]
 			: [];
-	return [...merge, ...needs(m, fields, path), ...p];
+	return [...merge, ...needs(m, fields, path), ...p, ...unitShape(m["unit"], path)];
 }
 
 function storageShape(storage: unknown, path: Path): Issue[] {

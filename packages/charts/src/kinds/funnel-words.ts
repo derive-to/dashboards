@@ -2,7 +2,7 @@ import { keyOf } from "../data/rows";
 import { wordsOf } from "../data/words";
 import { noValue, shownOf, summary, worthSaid } from "../describe";
 import type { HoverStop, SceneNode } from "../scene/types";
-import type { FunnelFlow, FunnelStep, Says } from "./funnel-data";
+import { type FunnelFlow, type FunnelStep, type Says, stepText } from "./funnel-data";
 import { colorOf, type FunnelAt } from "./funnel-marks";
 import { rowStop } from "./row-chart";
 
@@ -30,7 +30,7 @@ export function stopOf(
 					{
 						key: "value",
 						label: at.measure.label,
-						value: at.measure.text(step.value),
+						value: stepText(step, at.measure),
 						color: colorOf(step, at),
 						x: layout.x(step.value),
 						y: layout.frame.middle(slot),

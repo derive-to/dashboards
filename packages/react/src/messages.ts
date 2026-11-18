@@ -1,8 +1,11 @@
-import type { RelativeRange } from "@derive-to/dashboards-core";
+import type { Grain, RelativeRange } from "@derive-to/dashboards-core";
 import type { BuilderMessages } from "./builder/words";
 import type { DrillMessages } from "./drill/words";
 import type { FilterWords } from "./filters/words";
 import type { ReviewMessages } from "./review-words";
+
+/** The kinds of chart a tile draws, as a chart's table names its picture to a screen reader. */
+export type ChartKind = "line" | "bar" | "area" | "multiples" | "heatmap" | "funnel";
 
 /**
  * Every word the built-in components show. English by default; pass `messages` to the
@@ -107,9 +110,28 @@ export type Messages = ReviewMessages &
 		/** Under a chart: the values it does not draw, which the table shows. */
 		notDrawn: (labels: readonly string[]) => string;
 		/** A chart's data table caption, read by screen readers in place of the picture. */
-		chartTable: (chart: { title: string; kind: "line" | "bar"; points: number }) => string;
+		chartTable: (chart: { title: string; kind: ChartKind; points: number }) => string;
 		/** The name of a chart's list of points to open; arrow keys move along it. */
 		chartPoints: string;
+		/** When there is data but the plot has no room. */
+		chartTooSmall?: string;
+		/** Navigation for a large chart reader table. */
+		chartTablePages?: {
+			previous: string;
+			next: string;
+			range: (first: number, last: number, total: number, axis: "rows" | "columns") => string;
+		};
+		/** Wording for native chart marks, tooltips and visible aggregation notes. */
+		chartPartial?: string;
+		chartAveraged?: (count: number) => string;
+		chartMerged?: (count: number, grain: Grain, approximate: boolean) => string;
+		chartFunnel?: {
+			continues: (percent: string) => string;
+			largestDrop: string;
+			ofAll: (percent: string) => string;
+			ofFirstStep: (percent: string) => string;
+			ofStepBefore: (percent: string) => string;
+		};
 		/** What the builder keeps as it was, though it cannot edit it. */
 		keptAside: (kept: {
 			display: boolean;
