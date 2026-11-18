@@ -1353,6 +1353,16 @@
 		font-weight: 600;
 		color: var(--dd-muted);
 	}
+	/* A second figure under the number: its value in ink, its label muted beside it. */
+	.dd-number-secondary {
+		color: var(--dd-muted);
+		font-size: 13px;
+	}
+	.dd-number-secondary-value {
+		color: var(--dd-ink);
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
+	}
 	details.dd-builder-section > summary {
 		cursor: pointer;
 		font-size: 11px;

@@ -1,4 +1,10 @@
-import { isMark, type ResultCell, type ResultColumn, roleOf } from "@derive-to/dashboards-core";
+import {
+	displayOf,
+	isMark,
+	type ResultCell,
+	type ResultColumn,
+	roleOf,
+} from "@derive-to/dashboards-core";
 import { formatCell } from "../format";
 import { exactDigits, unitsOf } from "./exact";
 import { ListTile } from "./list";
@@ -14,20 +20,46 @@ const isMeasure = (column: ResultColumn) =>
 
 const isAll = (cell: ResultCell) => isMark(cell) && cell.mark === "all";
 
-/** A calc is what the query was built to show (a share, a rate); else its first value. */
-const shownIndex = (columns: readonly ResultColumn[]) => {
+/**
+ * The column a number tile shows large: the entry its widget names, else a calc (what the query
+ * was built to show: a share, a rate), else its first value.
+ */
+function shownIndex(columns: readonly ResultColumn[], named: string | undefined) {
+	const asked = columns.findIndex((c) => c.id === named);
+	if (asked !== -1) return asked;
 	const calc = columns.findIndex((c) => roleOf(c) === "calc" && c.signed !== true);
 	return calc === -1 ? columns.findIndex((c) => isMeasure(c)) : calc;
-};
+}
 
 /**
- * The first calc or value column, large, from the total row when there is one, else the first row;
- * a change calc (a signed column) sits under it.
+ * A second, smaller figure under the number, beside its column's label ("30% Save rate"): the
+ * entry the widget names, when the answer has it and it is not the number itself.
+ */
+function Secondary(
+	props: TileRendererProps & { row: readonly ResultCell[] | undefined; at: number; shown: number },
+) {
+	const column = props.answer.columns[props.at];
+	if (column === undefined || props.at === props.shown) return null;
+	return (
+		<span className="dd-number-secondary">
+			<span className="dd-number-secondary-value">
+				{formatCell(props.row?.[props.at] ?? null, column, props)}
+			</span>{" "}
+			{column.label}
+		</span>
+	);
+}
+
+/**
+ * One value, large, from the total row when there is one, else the first row; a change calc (a
+ * signed column) sits under it, then a second figure when the widget names one.
  */
 export function NumberTile(props: TileRendererProps) {
 	const { answer } = props;
-	const index = shownIndex(answer.columns);
+	const display = displayOf("number", props.widget.display);
+	const index = shownIndex(answer.columns, display.value);
 	const change = answer.columns.findIndex((c) => c.signed === true);
+	const second = answer.columns.findIndex((c) => c.id === display.secondary);
 	const row = answer.rows.find((cells) => cells.some((cell) => isAll(cell))) ?? answer.rows[0];
 	const cell = row?.[index] ?? null;
 	const entry = answer.columns[index]?.id;
@@ -47,6 +79,7 @@ export function NumberTile(props: TileRendererProps) {
 					{formatCell(row?.[change] ?? null, answer.columns[change], props)}
 				</span>
 			)}
+			<Secondary {...props} row={row} at={second} shown={index} />
 			<Before {...props} index={index} />
 		</div>
 	);
