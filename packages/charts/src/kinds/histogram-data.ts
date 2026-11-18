@@ -153,7 +153,9 @@ export function spanAcross(
 	const max = edges.at(-1) ?? 1;
 	if (!at.point) return { min: least([min, ...at.levels]), max: most([max, ...at.levels]) };
 	const step = most([1, Math.abs(min), ...at.levels.map((level) => Math.abs(level - min))]);
-	return { min: min - step, max: max + step };
+	// The furthest level stands at the run's end, and a step added and taken away in floats can
+	// fall a hair short of it: the run is held to reach every level, as it says it does.
+	return { min: least([min - step, ...at.levels]), max: most([max + step, ...at.levels]) };
 }
 
 /**
