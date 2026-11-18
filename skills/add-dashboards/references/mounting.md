@@ -43,10 +43,35 @@ or use `@hono/node-server`'s `getRequestListener`). Without one, convert in the 
 `Request` from the method, the full URL and the headers, pass the body for POST, and stream the
 `Response` body back. Keep every `Set-Cookie` header.
 
+## NestJS
+
+A controller with one catch-all route for every method, which turns Express's request into a
+fetch `Request` (method, full URL, headers, the raw body for POST), awaits
+`dashboards.handler`, and streams the `Response` back with its status and every header. Guard
+it with the same guard the app's other controllers use, and put the signed-in user the guard
+found where `viewer(request)` can read it (a header set by the controller, or `dashboards.api`
+calls with `viewer`). The package is ESM; a CommonJS Nest app imports it as usual on Node 22.
+
 ## Next.js Pages Router
 
 `pages/api/dashboards/[...all].ts`, with `export const config = { api: { bodyParser: false } }`
 and the Node conversion above.
+
+## A front end that is not React
+
+Vue, Svelte or Angular apps render the dashboards as a React island: a component of the app's
+own framework that lazily imports React and `derive-dashboards/react`, mounts
+`<DashboardsProvider><Dashboard /></DashboardsProvider>` into its element, and unmounts it when
+the component goes. Pass the current customer and the app's colour mode in as props. Keep the
+island to the dashboards themselves; tabs, header and navigation stay the app's own components.
+
+## Styles
+
+`derive-dashboards/react/theme.css` sits in a cascade layer, so the app's own CSS wins. A
+global reset or a broad selector (`button { ... }`, `* { ... }`) can then restyle the dashboards:
+check the page against its screenshots, and narrow the app's rule or theme the dashboards
+through the `--dd-*` variables (docs/filters.md). Match the app's colours and its dark mode
+through those variables.
 
 ## The client
 
