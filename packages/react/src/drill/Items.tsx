@@ -81,6 +81,13 @@ function Opener(props: {
 }
 
 /** A noun as a column heading: "task" reads "Task". */
+/** Whether a record's column holds numbers: they are set to the right, as a table's values are. */
+const isNumber = (column: { type: string }) =>
+	column.type === "int" ||
+	column.type === "decimal" ||
+	column.type === "float" ||
+	column.type === "number";
+
 const headOf = (noun: string | undefined) =>
 	noun === undefined ? undefined : `${noun.charAt(0).toLocaleUpperCase()}${noun.slice(1)}`;
 
@@ -108,7 +115,7 @@ function Table(props: {
 					<tr>
 						<th scope="col">{named?.label ?? headOf(props.noun) ?? format.messages.drillItem}</th>
 						{rest.map((c) => (
-							<th key={c.member} scope="col">
+							<th key={c.member} scope="col" data-numeric={isNumber(c)}>
 								{c.label}
 							</th>
 						))}
@@ -123,7 +130,7 @@ function Table(props: {
 								</Opener>
 							</th>
 							{rest.map((c) => (
-								<td key={c.member}>
+								<td key={c.member} data-numeric={isNumber(c)}>
 									{formatCell(item.values[c.member] ?? null, columnShape(c), cell)}
 								</td>
 							))}

@@ -42,7 +42,7 @@ and leave the Derive hub to the orchestrator.
    pnpm lint:dead
    HEAVY_OK=1 pnpm lint:typed
    HEAVY_OK=1 pnpm typecheck
-   pnpm -r build && pnpm smoke && pnpm smoke:workers
+   pnpm build && pnpm smoke && pnpm smoke:workers
    pnpm lint:package && pnpm lint:types-package
    pnpm audit:facts --check
    ```

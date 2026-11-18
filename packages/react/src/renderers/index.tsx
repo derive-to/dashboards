@@ -1,10 +1,12 @@
 import { isMark, type ResultCell, type ResultColumn, roleOf } from "@derive-to/dashboards-core";
-import type { TileDrill } from "../drill/props";
 import { formatCell } from "../format";
-import type { CellFormat, Messages } from "../messages";
+import { exactDigits, unitsOf } from "./exact";
 import { ListTile } from "./list";
 import type { TileRenderer, TileRendererProps } from "./props";
+import { TableTile } from "./table";
 
+export { exactDigits } from "./exact";
+export { TableTile } from "./table";
 export type { TileRenderer, TileRendererProps };
 
 const isMeasure = (column: ResultColumn) =>
@@ -57,26 +59,6 @@ const numberOf = (cell: ResultCell | undefined): number | undefined => {
 	return undefined;
 };
 
-const PLAIN_DECIMAL = /^-?\d+(\.\d+)?$/u;
-
-/**
- * A cell's exact digits ("12.50"), when it has them: exact cells written as plain decimals, and
- * whole numbers a float holds exactly; undefined for any other float, whose digits are not exact.
- */
-export const exactDigits = (cell: ResultCell | undefined): string | undefined => {
-	if (typeof cell === "number") return Number.isSafeInteger(cell) ? String(cell) : undefined;
-	if (cell !== null && typeof cell === "object" && "v" in cell && typeof cell.v === "string")
-		return PLAIN_DECIMAL.test(cell.v) ? cell.v : undefined;
-	return undefined;
-};
-
-/** A decimal as an integer of `scale` fraction digits: "12.5" at scale 2 is 1250n. */
-const scaled = (digits: string, scale: number) => {
-	const negative = digits.startsWith("-");
-	const [whole = "0", fraction = ""] = digits.replace("-", "").split(".");
-	return BigInt(`${negative ? "-" : ""}${whole}${fraction.padEnd(scale, "0")}`);
-};
-
 type Difference = { sign: number; size: ResultCell };
 
 /** now − was in floats, for values that are not exact digits. */
@@ -89,7 +71,7 @@ function floatDifference(now: ResultCell | undefined, was: ResultCell): Differen
 /** a − b of two decimal strings, exactly, as a cell of `type`. */
 function exactDifference(a: string, b: string, type: "int" | "decimal"): Difference {
 	const scale = Math.max(a.split(".")[1]?.length ?? 0, b.split(".")[1]?.length ?? 0);
-	const d = scaled(a, scale) - scaled(b, scale);
+	const d = unitsOf(a, scale) - unitsOf(b, scale);
 	const abs = (d < 0n ? -d : d).toString().padStart(scale + 1, "0");
 	const v = scale === 0 ? abs : `${abs.slice(0, -scale)}.${abs.slice(-scale)}`;
 	return { sign: d === 0n ? 0 : d > 0n ? 1 : -1, size: { t: type, v } };
@@ -140,88 +122,6 @@ function Before(props: TileRendererProps & { index: number }) {
 		<span className="dd-number-before" {...named}>
 			{text}
 		</span>
-	);
-}
-
-type RowProps = {
-	cells: readonly ResultCell[];
-	columns: readonly ResultColumn[];
-	format: CellFormat & { messages: Messages };
-	drill?: TileDrill | undefined;
-};
-
-/** Cells as table cells: a run of equal marks is one cell spanning its columns. */
-function spans(cells: readonly ResultCell[]): { cell: ResultCell; at: number; span: number }[] {
-	const out: { cell: ResultCell; at: number; span: number }[] = [];
-	for (const [at, cell] of cells.entries()) {
-		const last = out.at(-1);
-		if (last !== undefined && isMark(cell) && isMark(last.cell) && last.cell.mark === cell.mark)
-			last.span += 1;
-		else out.push({ cell, at, span: 1 });
-	}
-	return out;
-}
-
-/** One table row. A row that folds dimensions is a summary, labelled where it folds them. */
-function Row({ cells, columns, format, drill }: RowProps) {
-	const summary = cells.some((cell) => isMark(cell));
-	// One line: the row is the mark. Several: each value cell drills its own line.
-	const whole = drill?.props(cells);
-	const cellMarks = (column: ResultColumn | undefined) =>
-		whole === undefined && column !== undefined && isMeasure(column)
-			? drill?.props(cells, column.id)
-			: undefined;
-	return (
-		<tr className={summary ? "dd-table-summary" : undefined} {...whole}>
-			{spans(cells).map(({ cell, at, span }) => {
-				const column = columns[at];
-				const numeric = column !== undefined && isMeasure(column);
-				if (isMark(cell))
-					return (
-						<th key={column?.id ?? at} scope="row" colSpan={span}>
-							{formatCell(cell, column, format)}
-						</th>
-					);
-				return (
-					<td key={column?.id ?? at} data-numeric={numeric} {...cellMarks(column)}>
-						{cell === null && column !== undefined && !numeric
-							? format.messages.drillNone(column.label)
-							: formatCell(cell, column, format)}
-					</td>
-				);
-			})}
-		</tr>
-	);
-}
-
-/** Every row and column: the groups, then Other and the total under them. */
-export function TableTile(props: TileRendererProps) {
-	const { answer } = props;
-	const { columns } = answer;
-	const keys = columns.filter((c) => !isMeasure(c)).length;
-	return (
-		<table className="dd-table">
-			<thead>
-				<tr>
-					{columns.map((c) => (
-						<th key={c.id} scope="col" data-numeric={isMeasure(c)}>
-							{c.label}
-						</th>
-					))}
-				</tr>
-			</thead>
-			<tbody>
-				{answer.rows.map((cells) => (
-					<Row
-						key={JSON.stringify(cells.slice(0, keys))}
-						cells={cells}
-						columns={columns}
-						format={props}
-						drill={props.drill}
-					/>
-				))}
-			</tbody>
-		</table>
 	);
 }
 
