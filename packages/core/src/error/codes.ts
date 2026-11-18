@@ -98,6 +98,8 @@ export const CATALOG_ISSUES = {
 		"A string dimension compares by code point, but its column compares without case.",
 	COLUMN_NOT_FOUND: "The model reads a column the table does not have.",
 	COLUMN_TYPE_MISMATCH: "A column's type is not what its measure or dimension reads.",
+	FOLD_FUNCTION_MISSING:
+		"A dimension compares without case, but the database lacks the fold function: run foldFunctionSql() once.",
 	JOIN_KEY_NOT_UNIQUE:
 		"A join's target columns are not a unique key, so the join could repeat rows.",
 	KEY_NOT_UNIQUE: "A source's key is not a unique key the database enforces.",
