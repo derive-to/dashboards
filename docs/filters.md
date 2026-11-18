@@ -140,8 +140,10 @@ Or restyle any part with a class:
 | `.dd-fb-pill`, `.dd-fb-sheet` | the phone row's pills and the sheet |
 | `.dd-fb-toast` | the Undo line |
 
-**Light and dark.** Dashboards are light unless you say otherwise. Set `data-theme` on `<html>`:
-`"dark"` forces dark, `"system"` follows the viewer's OS. To follow your app's own theme, set it
+**Light and dark.** Dashboards are light unless you say otherwise. An app whose dark mode is
+`class="dark"` on `<html>` (next-themes, shadcn, Tailwind's class strategy) gets dark dashboards
+with it, nothing to add. Otherwise set `data-theme` on `<html>`: `"dark"` forces dark,
+`"system"` follows the viewer's OS, and `"light"` keeps them light even under `class="dark"`. To follow your app's own theme, set it
 where that theme changes (it is on `<html>` because panels render at the end of `<body>`):
 
 ```tsx
