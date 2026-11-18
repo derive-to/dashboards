@@ -2,7 +2,7 @@ import { pairKey } from "../data/rows";
 import type { Series } from "../data/types";
 import { type Span, stacked } from "../layout/stack";
 import { zeroIn } from "../marks/axes";
-import type { Paint, SceneNode } from "../scene/types";
+import type { Box, Paint, SceneNode } from "../scene/types";
 import { MARK, paintAt, roundedEnd } from "../theme";
 import { FILL, type Merge } from "./columns-data";
 import type { Painted, TimePlot } from "./time-chart";
@@ -64,7 +64,10 @@ function barKey(series: Series, stand: Stand | undefined): { key?: string } {
 }
 
 /** A column the data covers only part of, at either end, is drawn faint. */
-const faint = (stand: Stand) => (stand.faint ? { opacity: MARK.faint } : {});
+const faint = (stand: Stand, color: Paint) =>
+	stand.faint
+		? { opacity: MARK.partialFill, stroke: color, strokeWidth: MARK.hair, dash: MARK.moment }
+		: {};
 
 /** The column a series' value at a bucket is drawn in, and the series' place among those drawn. */
 function drawnAt(at: ColumnAt, one: Series, bucket: number) {
@@ -99,7 +102,7 @@ function segment(
 		height,
 		fill: at.fill,
 		...(at.outer ? { radius: roundedEnd(up ? "up" : "down") } : {}),
-		...faint(stand),
+		...faint(stand, at.fill),
 	};
 }
 
@@ -178,7 +181,7 @@ export function groupedBars(series: readonly Series[], at: ColumnAt): Painted {
 					height,
 					fill: paintAt(at.paints, n),
 					radius: roundedEnd(value >= 0 ? "up" : "down"),
-					...faint(stand),
+					...faint(stand, paintAt(at.paints, n)),
 				},
 			];
 		}),
@@ -195,6 +198,30 @@ export function groupedBars(series: readonly Series[], at: ColumnAt): Painted {
 			return bar === undefined || value === null
 				? undefined
 				: { x: bar.x + bar.width / 2, y: (zero + frame.place(value)) / 2 };
+		},
+	};
+}
+
+/** A shared column's rectangle belongs to every original reading that contributed to it. */
+export function mergedTargets(painted: Painted, merge: Merge): Painted {
+	if (merge.size <= 1) return painted;
+	const points = new Map<string, { x: number; y: number; bounds: Box }>();
+	for (const mark of painted.nodes) {
+		if (mark.kind !== "rect" || mark.key === undefined) continue;
+		const { x, y, width, height } = mark;
+		points.set(mark.key, { x: x + width / 2, y: y + height / 2, bounds: { x, y, width, height } });
+	}
+	const slotAt = (i: number) => merge.slots[merge.slotOf[i] ?? -1];
+	return {
+		...painted,
+		spanAt: (i) => {
+			const slot = slotAt(i);
+			return slot === undefined || slot.to <= slot.from + 1 ? undefined : [slot.from, slot.to];
+		},
+		markAt: (series, i) => {
+			const slot = slotAt(i);
+			const point = slot === undefined ? undefined : points.get(pairKey(series.key, slot.label));
+			return point ?? painted.markAt?.(series, i);
 		},
 	};
 }

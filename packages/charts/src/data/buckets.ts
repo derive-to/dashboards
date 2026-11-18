@@ -1,3 +1,4 @@
+import { ChartInputError } from "./input-error";
 import type { Bucket, Grain, TimeX } from "./types";
 
 // Time buckets: how to make them for data that comes with no semantic layer (plain UTC
@@ -38,7 +39,13 @@ export function timeBuckets(
 	from: string,
 	how: { grain: Exclude<Grain, "hour">; count: number; running?: boolean; late?: boolean },
 ): TimeX {
+	if (!["day", "week", "month", "quarter", "year"].includes(how.grain))
+		throw new ChartInputError("grain", "Expected day, week, month, quarter or year.");
+	if (!Number.isSafeInteger(how.count) || how.count < 0)
+		throw new ChartInputError("count", "Expected a nonnegative whole number of buckets.");
 	const start = Date.parse(`${from}T00:00:00Z`);
+	if (!Number.isFinite(start) || label(start) !== from)
+		throw new ChartInputError("from", "Expected a calendar date such as 2026-01-31.");
 	const list = Array.from({ length: how.count }, (_v, i): Bucket => {
 		const at = step(start, how.grain, i);
 		return {

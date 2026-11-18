@@ -87,6 +87,7 @@ export function framedChart(
 				noteAt: plan.noteAt,
 				...(painted.dotY === undefined ? {} : { y: painted.dotY }),
 				...(painted.markAt === undefined ? {} : { markAt: painted.markAt }),
+				...(painted.spanAt === undefined ? {} : { spanAt: painted.spanAt }),
 				...(painted.band === undefined ? {} : { band: painted.band }),
 			}),
 		},

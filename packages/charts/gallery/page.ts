@@ -9,6 +9,7 @@ import {
 	THEMES,
 	tableMeasure,
 } from "../src/index";
+import { coveredReading, itemCovering } from "../src/scene/nearest";
 
 // The gallery page: each chart drawn once as SVG text, coloured by CSS variables, so the one
 // picture wears the light and the dark theme. What lights at each hover stop is drawn into the
@@ -78,6 +79,8 @@ section > p { font-size: 14px; line-height: 1.55; color: var(--dd-muted); max-wi
 `;
 
 const SCRIPT = `
+${itemCovering.toString()}
+${coveredReading.toString()}
 ${nearestStop.toString()}
 const paint = ${paintCss.toString()};
 const safe = (text) => String(text).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");

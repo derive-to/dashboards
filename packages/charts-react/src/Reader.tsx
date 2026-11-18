@@ -1,5 +1,6 @@
 import type { HoverColumn, HoverItem, HoverStop, Scene } from "@derive-to/dashboards-charts";
 import { memo } from "react";
+import { ReaderPage, type ReaderPages } from "./reader-page";
 import type { Lit } from "./useStop";
 
 // What a screen reader is told of a chart: the chart as a table, read with a screen reader's
@@ -36,11 +37,17 @@ const rowTitle = (stop: HoverStop) =>
 	stop.note === undefined ? stop.title : `${stop.title} (${stop.note})`;
 
 /** What the table is drawn from: the scene, its caption, and the word for a value a stop lacks. */
-type TableOf = { scene: Scene; caption?: string | undefined; noValue?: string | undefined };
+type TableOf = {
+	scene: Scene;
+	caption?: string | undefined;
+	noValue?: string | undefined;
+	pages?: ReaderPages | undefined;
+};
 
 /** These elements must stay outside the measured stage's flex layout, even without a theme. */
 export const readerStyle = {
 	position: "absolute",
+	contain: "strict",
 	width: 1,
 	height: 1,
 	padding: 0,
@@ -93,35 +100,17 @@ function readTable(scene: Scene) {
 	return table;
 }
 
-function TableOfScene({ scene, caption, noValue = "" }: TableOf) {
-	const { rows, columns, heading } = readTable(scene);
-	if (rows.length === 0) return null;
+function TableOfScene({ scene, caption, noValue = "", pages }: TableOf) {
+	const data = readTable(scene);
+	if (data.rows.length === 0) return null;
 	return (
-		<div className="dd-sr-only" style={readerStyle}>
-			<table>
-				{caption === undefined ? null : <caption>{caption}</caption>}
-				<thead>
-					<tr>
-						<td>{heading}</td>
-						{columns.map((column) => (
-							<th key={column.key} scope="col">
-								{column.label}
-							</th>
-						))}
-					</tr>
-				</thead>
-				<tbody>
-					{rows.map((row) => (
-						<tr key={row.key}>
-							<th scope="row">{row.label}</th>
-							{columns.map((column, i) => (
-								<td key={column.key}>{row.cells[i] ?? noValue}</td>
-							))}
-						</tr>
-					))}
-				</tbody>
-			</table>
-		</div>
+		<ReaderPage
+			data={data}
+			caption={caption}
+			noValue={noValue}
+			words={pages}
+			hidden={readerStyle}
+		/>
 	);
 }
 
@@ -143,6 +132,7 @@ function sameWords(a: Table, b: Table): boolean {
 }
 
 export const sameTable = (a: TableOf, b: TableOf) =>
+	a.pages === b.pages &&
 	a.caption === b.caption &&
 	a.noValue === b.noValue &&
 	(a.scene === b.scene || sameWords(readTable(a.scene), readTable(b.scene)));

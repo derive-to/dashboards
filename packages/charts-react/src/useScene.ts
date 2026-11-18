@@ -10,7 +10,7 @@ import type { Size } from "./useSize";
 // room for what it was not, and draws no picture of it: a picture of the wrong width would jump
 // when the right one came. A browser that takes over that markup writes the same words until
 // its box is measured, as it must to match; one that mounts with no server markup has nothing
-// to match, so it draws once, for its box.
+// to match. When the browser measures a collapsed box, its words still use a usual tile’s size.
 
 /** What a scene is drawn from: the chart's `draw`, and how its text is measured and worded. */
 type Drawing = Pick<ChartProps, "draw" | "measure" | "locale" | "words">;
@@ -54,22 +54,29 @@ function useServerMarkup() {
 	return first;
 }
 
+const positiveOr = (value: number | undefined, fallback: number) =>
+	value !== undefined && value > 0 ? value : fallback;
+
 /**
  * A chart's scene for its size, and the scene whose words it says: its own, or before its box
  * is measured, on a server and over a server's markup, one laid out only to be read.
  */
 export function useScenes(props: ChartProps, size: Size | undefined) {
-	const scene = useDrawn(props, size);
+	const collapsed = size !== undefined && (size.width <= 0 || size.height <= 0);
+	const scene = useDrawn(props, collapsed ? undefined : size);
 	const served = useServerMarkup();
-	const unread = served && scene === undefined;
-	const width = props.width ?? USUAL.width;
-	const height = props.height ?? USUAL.height;
+	const unread = scene === undefined && (served || collapsed);
+	const width = positiveOr(props.width, USUAL.width);
+	const height = positiveOr(props.height, USUAL.height);
 	const read = useDrawn(props, unread ? { width, height } : undefined);
 	return { scene, said: scene ?? read };
 }
 
 /** The picture as SVG text, its ids named under this chart's own, so two never share one. */
-export function usePicture(scene: Scene | undefined): string {
+export function usePicture(scene: Scene | undefined, markKeys: boolean): string {
 	const id = `dd${useId().replaceAll(/[^\w-]/gu, "")}`;
-	return useMemo(() => (scene === undefined ? "" : renderSvg(scene, { id })), [scene, id]);
+	return useMemo(
+		() => (scene === undefined ? "" : renderSvg(scene, { id, markKeys })),
+		[scene, id, markKeys],
+	);
 }

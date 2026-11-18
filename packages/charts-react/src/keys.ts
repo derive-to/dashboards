@@ -1,4 +1,4 @@
-import type { Hover } from "@derive-to/dashboards-charts";
+import type { Hover, HoverStop } from "@derive-to/dashboards-charts";
 
 // What a key finds on a scene's hover stops: the next stop, with the keys along the way the
 // stops run, and the next value within a stop, with the keys across it.
@@ -32,6 +32,39 @@ function cellStep(key: string, at: number | undefined, count: number, across: nu
 	return moves[key];
 }
 
+/** Up and down on small multiples keep the period when moving between panels. If a panel
+ * has a gap on that date, use its closest reading. The stops are ordered by panel, then time. */
+function stepPanel(key: string, stops: readonly HoverStop[], index: number | undefined) {
+	if (key !== "ArrowUp" && key !== "ArrowDown") return;
+	const step = key === "ArrowUp" ? -1 : 1;
+	if (index === undefined) return step === 1 ? 0 : stops.length - 1;
+	const cell = stops[index]?.cell;
+	if (cell === undefined) return;
+	return nearestPanelPeriod(stops, { index, step, cell });
+}
+
+/** Inspect only the neighbouring panel, stopping as soon as dates grow farther away. */
+function nearestPanelPeriod(
+	stops: readonly HoverStop[],
+	at: { index: number; step: number; cell: NonNullable<HoverStop["cell"]> },
+) {
+	const end = at.step > 0 ? stops.length : -1;
+	let nearest = at.index;
+	let distance = Infinity;
+	let panel: number | undefined;
+	for (let i = at.index + at.step; i !== end; i += at.step) {
+		const next = stops[i]?.cell;
+		if (next === undefined || next[1] === at.cell[1]) continue;
+		panel ??= next[1];
+		if (next[1] !== panel) break;
+		const gap = Math.abs(next[0] - at.cell[0]);
+		if (gap >= distance) break;
+		nearest = i;
+		distance = gap;
+	}
+	return nearest;
+}
+
 export function stepStop(
 	key: string,
 	snap: Hover["snap"],
@@ -45,6 +78,20 @@ export function stepStop(
 	if (key === STEPS[snap].on) return at.index === undefined ? 0 : Math.min(at.index + 1, last);
 	if (key === STEPS[snap].back) return at.index === undefined ? last : Math.max(at.index - 1, 0);
 	return undefined;
+}
+
+/** The next reading in a grid, across panels or along a chart's primary axis. */
+export function stepHover(key: string, hover: Hover, index: number | undefined) {
+	const { matrix, stops } = hover;
+	if (matrix !== undefined && matrix.rowMajor !== true && stops.length > 0) {
+		const panel = stepPanel(key, stops, index);
+		if (panel !== undefined) return panel;
+	}
+	return stepStop(key, hover.snap, {
+		index,
+		count: stops.length,
+		across: matrix?.rowMajor === true ? matrix.columns.length : undefined,
+	});
 }
 
 /**

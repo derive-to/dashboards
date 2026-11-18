@@ -18,7 +18,7 @@ const OVER = LINE.tick / 2;
  * hue, so the ink a cell's number is written in reads on every cell, in a light and a dark theme.
  */
 const PALEST = 0.08;
-const DEEPEST = 0.85;
+const DEEPEST = 0.7;
 
 type Word = { text: string; x: number; anchor: "start" | "middle" | "end" };
 

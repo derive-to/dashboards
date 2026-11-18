@@ -1,6 +1,6 @@
-import { nearestItem, pairKey, type Scene, type TimeTable } from "../src/index";
+import { nearestItem, nearestStop, pairKey, type Scene, type TimeTable } from "../src/index";
 import { allOf, noZero, owed, reach, readsOf, stacksOf, valuesOf, zeroOf } from "./drawn";
-import { of, stopsOf } from "./scene";
+import { of } from "./scene";
 import { type Datum, HAIR, LEAST, offScale, type Placed } from "./scene-data";
 import { axisUp } from "./scene-ticks";
 
@@ -135,15 +135,16 @@ export function columnsOffData(scene: Scene, table: TimeTable, stacked: boolean)
  * what every renderer asks) is its series'. A click in a column means that column.
  */
 export function misfound(scene: Scene, table: TimeTable): string[] {
-	const stops = new Map(stopsOf(scene).map((stop) => [stop.key, stop]));
+	const hover = scene.hover;
+	if (hover === undefined) return [];
 	const bars = new Map(of(scene, "bar", "rect").map((bar) => [bar.key, bar]));
 	return table.series.flatMap((series) =>
 		table.x.buckets.flatMap((bucket) => {
 			const bar = bars.get(pairKey(series.key, bucket.label));
-			const stop = stops.get(bucket.label);
-			if (bar === undefined || stop === undefined || Math.min(bar.width, bar.height) < 2) return [];
+			if (bar === undefined || Math.min(bar.width, bar.height) < 2) return [];
 			const middle = { x: bar.x + bar.width / 2, y: bar.y + bar.height / 2 };
-			const found = nearestItem(stop.items, middle)?.key;
+			const stop = nearestStop(hover, middle.x, middle.y);
+			const found = nearestItem(stop?.items ?? [], middle)?.key;
 			return found === series.key ? [] : [`${String(bar.key)} finds ${String(found)}`];
 		}),
 	);

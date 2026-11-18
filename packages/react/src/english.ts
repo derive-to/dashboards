@@ -15,7 +15,7 @@ const CHART_NAMES: Record<ChartKind, string> = {
 };
 
 /** Every word the built-in components show, in English: the default `messages`. */
-export const ENGLISH: Messages = {
+export const ENGLISH: Messages & { chartTooSmall: string } = {
 	...ENGLISH_REVIEW,
 	...ENGLISH_DRILL,
 	...ENGLISH_BUILDER,
@@ -121,6 +121,7 @@ export const ENGLISH: Messages = {
 		`${title} has no main query, so the builder cannot edit it. Change it where it was made (in code, or by its plugin).`,
 	notDrawn: (labels) =>
 		`Not drawn here: ${labels.join(", ")}. Show it as a table to see ${labels.length === 1 ? "it" : "them"}.`,
+	chartTooSmall: "Enlarge the tile to see the chart.",
 	chartTable: ({ title, kind, points }) =>
 		`${title}, ${CHART_NAMES[kind]} of ${String(points)} ${points === 1 ? "point" : "points"}`,
 	chartPoints: "Points to open (arrow keys move between them)",

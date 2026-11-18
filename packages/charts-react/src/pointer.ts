@@ -34,7 +34,12 @@ type Found = { index: number; stop: HoverStop; at: At; item: HoverItem; place: n
  * holds the picture, not the chart's box: the box's padding and border are not the scene's.
  */
 function pointerAt(event: MouseEvent<HTMLElement>, scene: Scene, stage: HTMLElement | null): At {
-	const box = (stage ?? event.currentTarget).getBoundingClientRect();
+	const svg = stage?.querySelector(".dd-chart-picture > svg")?.getBoundingClientRect();
+	// While a resize settles the stage can already be wider or narrower than the last picture.
+	const box =
+		svg !== undefined && svg.width > 0
+			? svg
+			: (stage ?? event.currentTarget).getBoundingClientRect();
 	const scale = box.width > 0 ? scene.width / box.width : 1;
 	return { x: (event.clientX - box.left) * scale, y: (event.clientY - box.top) * scale };
 }

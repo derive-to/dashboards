@@ -12,6 +12,20 @@ function withSource(measures: object, dimensions: object = {}): Model {
 const shaped = (model: Model) =>
 	validateModel(model).map((i) => [i.code, i.path.join(".")] as const);
 
+const unitKinds = ["sum", "min", "max", "avg", "percentile"];
+const badUnits = Object.fromEntries(
+	unitKinds.map((kind) => [
+		kind,
+		{
+			kind,
+			of: "x",
+			merge: kind === "sum" ? "sum" : "none",
+			unit: { currency: "USD" },
+			...(kind === "percentile" ? { p: 50 } : { numeric: "float" }),
+		},
+	]),
+);
+
 describe("a model with a wrong shape", () => {
 	it("names an unknown measure kind, merge, a missing field and a bad percentile", () => {
 		expect(
@@ -29,6 +43,12 @@ describe("a model with a wrong shape", () => {
 			["MODEL_SHAPE", "sources.task.measures.c.numeric"],
 			["MODEL_SHAPE", "sources.task.measures.d.p"],
 		]);
+	});
+
+	it("names a structured unit on every measure that accepts a unit", () => {
+		expect(shaped(withSource(badUnits))).toEqual(
+			unitKinds.map((kind) => ["MODEL_SHAPE", `sources.task.measures.${kind}.unit`]),
+		);
 	});
 
 	it("names an unknown dimension kind and an unknown time storage", () => {

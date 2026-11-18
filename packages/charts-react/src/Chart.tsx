@@ -12,6 +12,7 @@ import { LitLayer } from "./Overlay";
 import { offers, opensAny, spokenOf } from "./opens";
 import { Picture } from "./Picture";
 import { Live, liveText, readerStyle, SceneTable } from "./Reader";
+import type { ReaderPages } from "./reader-page";
 import { useScenes } from "./useScene";
 import { useSize } from "./useSize";
 
@@ -24,6 +25,10 @@ import { useSize } from "./useSize";
 // server's markup whether or not its picture can be (`useScene.ts`).
 
 export type ChartProps = {
+	/** Include mark keys on the SVG, for hosts that style individual data marks. */
+	markKeys?: boolean;
+	/** Navigation text for paged reader tables. */
+	tablePages?: ReaderPages;
 	/** Shown instead of a bare picture when the data needs a larger plot. */
 	noPlot?: string;
 	/**
@@ -101,7 +106,13 @@ export type ChartProps = {
  * what is under it. No line box under the picture: an inline SVG would sit on a text baseline,
  * a few pixels up.
  */
-const STAGE = { position: "relative", lineHeight: 0, flex: "1 1 0", minHeight: 0 } as const;
+const STAGE = {
+	position: "relative",
+	lineHeight: 0,
+	flex: "1 1 0",
+	minHeight: 0,
+	overflow: "clip",
+} as const;
 
 /**
  * A stage with stops to move through keeps a finger's sideways drag for itself, to move the
@@ -199,7 +210,7 @@ export function Chart(props: ChartProps) {
 			{...handlers}
 		>
 			<div ref={stage} className="dd-c-stage" style={stageOf(props.height, scene)}>
-				<Picture scene={scene} noPlot={props.noPlot} />
+				<Picture scene={scene} noPlot={props.noPlot} markKeys={props.markKeys !== false} />
 				{scene === undefined ? null : (
 					<LitLayer
 						scene={scene}
@@ -215,7 +226,12 @@ export function Chart(props: ChartProps) {
 			{scene?.footnote === undefined ? null : <p className="dd-chart-note">{scene.footnote}</p>}
 			{props.children}
 			{said === undefined ? null : (
-				<SceneTable scene={said} caption={props.caption} noValue={props.noValue} />
+				<SceneTable
+					scene={said}
+					caption={props.caption}
+					noValue={props.noValue}
+					pages={props.tablePages}
+				/>
 			)}
 			<Live said={liveText(lit, stop, { said: spoken, noValue: props.noValue })} />
 			{described === undefined ? null : (

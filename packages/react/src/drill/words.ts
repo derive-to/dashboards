@@ -121,7 +121,7 @@ export const ENGLISH_DRILL: DrillMessages = {
 	drillYours: (noun) => `Counts include only ${noun} you can see.`,
 	drillOmitted: "Part of this link was left out.",
 	drillEarlier: (range) => `The period before · ${range}`,
-	drillHint: "Click to see what is behind it",
+	drillHint: "Open details",
 	drillBy: "Break down by",
 	drillShowing: (shown, total) =>
 		total === undefined ? `Showing ${String(shown)}` : `Showing ${String(shown)} of ${total}`,

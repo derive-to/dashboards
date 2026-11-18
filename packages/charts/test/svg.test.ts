@@ -10,6 +10,14 @@ const picture = (values: readonly number[], title?: string) =>
 	lineChart(table([values]), title === undefined ? {} : { title }, env);
 
 describe("the SVG", () => {
+	it("can omit per-mark keys while preserving all geometry and accessible text", () => {
+		const scene = picture([10, 20, 30]);
+		const ordinary = renderSvg(scene, { id: "test" });
+		expect(ordinary).toContain("data-key=");
+		expect(renderSvg(scene, { id: "test", markKeys: false })).toBe(
+			ordinary.replaceAll(/ data-key="[^"]*"/gu, ""),
+		);
+	});
 	it("escapes text, and names tokens as CSS variables", () => {
 		const svg = renderSvg(picture([10, 20, 30], 'Tom & "Jerry" <b>'));
 		expect(svg).toContain("Tom &amp; &quot;Jerry&quot; &lt;b&gt;");

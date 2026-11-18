@@ -124,7 +124,7 @@ export type Keyed<T> = { data: T; pointOf: ReadonlyMap<string, number> };
  * rows came in (a query may sort by a measure, or newest first). A bucket's key is its label,
  * its name `titlesOf`'s. A point with no bucket among `time.buckets` (a row with no time) has
  * no place on a time axis: it is not drawn, and is named in `unplaced` by its own name, the dashboards' word for it
- * ("No week"), for the note under the chart. With none left, the answer is not over time.
+ * ("No week"), for the note under the chart. With none left, the time axis is empty.
  */
 export function timeTableOf(
 	drawn: Drawn,
@@ -144,7 +144,6 @@ export function timeTableOf(
 	const placed = all
 		.flatMap((p) => (p.placed === undefined ? [] : [p.placed]))
 		.toSorted((a, b) => a.place - b.place);
-	if (placed.length === 0) return undefined;
 	const points = placed.map((p) => p.i);
 	const x = {
 		grain: time.grain,

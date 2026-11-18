@@ -47,6 +47,7 @@ beforeEach(() => {
 });
 afterEach(() => {
 	cleanup();
+	vi.useRealTimers();
 	vi.unstubAllGlobals();
 });
 
@@ -88,16 +89,19 @@ describe("a chart whose box changes size", () => {
 		expect(sizes).toEqual(["200x100"]);
 	});
 
-	it("draws once a frame however often its box changes in it, at the size the frame ends at", () => {
+	it("draws the first size immediately and the last size after a continuous drag settles", () => {
+		vi.useFakeTimers();
 		const { sizes } = measured();
 		resize(200);
 		frame();
 		resize(210);
 		resize(220);
 		resize(230);
-		expect(sizes).toEqual(["200x100", "210x100"]);
-		frame();
-		expect(sizes).toEqual(["200x100", "210x100", "230x100"]);
+		expect(sizes).toEqual(["200x100"]);
+		act(() => {
+			vi.advanceTimersByTime(150);
+		});
+		expect(sizes).toEqual(["200x100", "230x100"]);
 	});
 
 	it("draws nothing for a frame in which its box kept its size", () => {

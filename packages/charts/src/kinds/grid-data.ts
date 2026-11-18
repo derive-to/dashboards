@@ -9,6 +9,8 @@ import type { Value } from "../data/types";
 export type GridData = {
 	/** The rows and the columns, each by its label and, when two may share one, its key. */
 	rows: readonly Named[];
+	/** How neighbouring time buckets were averaged across the grid, when applicable. */
+	mergeNote?: string;
 	columns: readonly (Named & { note?: string })[];
 	/** `values[row][column]`. */
 	values: readonly (readonly Value[])[];

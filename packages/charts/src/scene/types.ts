@@ -160,6 +160,8 @@ export type HoverItem = {
 	color: Paint;
 	x: number;
 	y: number;
+	/** The painted rectangle of a shared column or segment that this reading contributes to. */
+	bounds?: Box;
 	/** The radius of the mark the value is drawn as, when it is a dot larger than a lit one. */
 	r?: number;
 	/** A second, quieter text beside the value: the comparison period's, what it is read against, a share, a running total, a change in points. */
@@ -178,6 +180,8 @@ export type HoverStop = {
 	/** Said beside the title: "so far" on a period still running, "part of the period" on one the data starts part of the way into. */
 	note?: string;
 	items: readonly HoverItem[];
+	/** Stop indices in the same merged time column, end exclusive. */
+	span?: readonly [number, number];
 	band?: Box;
 	/** On a row's stop: how far right the row's marks and words reach, so a tooltip sits past them. */
 	end?: number;

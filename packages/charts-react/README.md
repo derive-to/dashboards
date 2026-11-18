@@ -30,6 +30,8 @@ picture does. The summary names the chart around the table, so the table does no
 tile captions it in the dashboards' own words (`messages.chartTable`), as the Recharts tiles do,
 naming the kind of chart it drew: a line tile by category draws bars, and says so.
 
+Large reader tables page in both directions to keep at most 512 data cells mounted. The range above the table names the rows and columns on the current page. Previous page and Next page reach every value and become visible on keyboard focus. Tiles accept translated controls through `messages.chartTablePages`.
+
 ## Touch, the server and a short box
 
 - **Touch.** The first tap on a value lights it and shows its tooltip; a second tap on the same
@@ -38,9 +40,8 @@ naming the kind of chart it drew: a line tile by category draws bars, and says s
   down still scrolls the page. A mouse and the keyboard work as before.
 - **On the server.** A chart given a width and a height renders its picture. One given only a
   height (its width is measured in the browser) renders a box of that height that holds its
-  summary and its table, so a screen reader and a page with no JavaScript have the chart's
-  content, and nothing jumps when the picture arrives.
-- **In the browser.** The tiles bring no calendar library and no decimal library to the page.
+  summary and the first table page. Once hydrated, a reader can navigate all pages.
+- **In the browser.** The first measured size draws immediately. During a continuous resize the previous picture stays on screen until the box settles for 120 ms. The tiles bring no calendar library and no decimal library to the page.
   Core's reader of text time and its decimal text need neither (`parseTextTime`, `parseExact`,
   `formatExact`), so the tiles use core's own, and a law in core holds each to the library it
   stands in for.

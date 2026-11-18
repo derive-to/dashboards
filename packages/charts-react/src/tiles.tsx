@@ -1,6 +1,10 @@
 import { ENGLISH, type HoverItem, type HoverStop, type Words } from "@derive-to/dashboards-charts";
 import { sharedDisplay } from "@derive-to/dashboards-core";
-import type { Messages, TileRendererProps } from "@derive-to/dashboards-react";
+import {
+	ENGLISH as DASHBOARD_WORDS,
+	type Messages,
+	type TileRendererProps,
+} from "@derive-to/dashboards-react";
 import { useMemo } from "react";
 import { Chart } from "./Chart";
 import { type Kind, type Plan, planOf, rowOf } from "./plan";
@@ -88,17 +92,28 @@ function Tile({ props, kind }: { props: TileRendererProps; kind: Kind }) {
 		[answer, slots, locale, messages, widget, kind],
 	);
 	const words = useMemo(() => chartWords(messages), [messages]);
+	const note =
+		plan === undefined || plan.notDrawn.length === 0 ? null : (
+			<p className="dd-chart-note">{messages.notDrawn(plan.notDrawn)}</p>
+		);
 	// With no value to draw (an answer with no value column, or none with a value), a chart
 	// would be an empty box: the tile says so as the dashboards say it of an answer with no
 	// rows, in their words and their class for a tile's state. A tile is never blank.
 	if (plan === undefined || plan.empty)
 		return (
-			<div className="dd-tile-state">{sharedDisplay(widget.display).empty ?? messages.noData}</div>
+			<>
+				<div className="dd-tile-state">
+					{sharedDisplay(widget.display).empty ?? messages.noData}
+				</div>
+				{note}
+			</>
 		);
 	return (
 		<Chart
 			draw={plan.draw}
-			noPlot={messages.chartTooSmall ?? "Enlarge the tile to see the chart."}
+			markKeys={false}
+			{...(messages.chartTablePages === undefined ? {} : { tablePages: messages.chartTablePages })}
+			noPlot={messages.chartTooSmall ?? DASHBOARD_WORDS.chartTooSmall}
 			words={words}
 			caption={messages.chartTable({ title: widget.title, kind: plan.drew, points: plan.points })}
 			// Known gap: the dashboards have one word for a number with no value, the table's
@@ -108,9 +123,7 @@ function Tile({ props, kind }: { props: TileRendererProps; kind: Kind }) {
 			{...(locale === undefined ? {} : { locale })}
 			{...selectOf(props, plan)}
 		>
-			{plan.notDrawn.length === 0 ? null : (
-				<p className="dd-chart-note">{messages.notDrawn(plan.notDrawn)}</p>
-			)}
+			{note}
 		</Chart>
 	);
 }

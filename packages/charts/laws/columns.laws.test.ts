@@ -46,18 +46,22 @@ describe("a column chart", () => {
 });
 
 describe("a pointer on a column chart", () => {
-	it("finds, in a column or a segment of a stack, that column's own value: stacked, side by side or as shares", () => {
-		fc.assert(
-			fc.property(charts, ({ table, env, header, look }) => {
-				const given = adding(table);
-				const draw = (arrange: "stacked" | "grouped" | "share") =>
-					columnChart(given, { ...header, ...look, arrange }, env);
-				expect(misfound(draw("stacked"), given)).toEqual([]);
-				expect(misfound(draw("grouped"), given)).toEqual([]);
-				expect(misfound(draw("share"), given)).toEqual([]);
-			}),
-		);
-	});
+	it.each([undefined, -998497382])(
+		"finds the series under the pointer in stacked, grouped and share columns (seed %s)",
+		(seed) => {
+			fc.assert(
+				fc.property(charts, ({ table, env, header, look }) => {
+					const given = adding(table);
+					const draw = (arrange: "stacked" | "grouped" | "share") =>
+						columnChart(given, { ...header, ...look, arrange }, env);
+					expect(misfound(draw("stacked"), given)).toEqual([]);
+					expect(misfound(draw("grouped"), given)).toEqual([]);
+					expect(misfound(draw("share"), given)).toEqual([]);
+				}),
+				seed === undefined ? {} : { seed },
+			);
+		},
+	);
 });
 
 describe("a column chart with Other among its series", () => {

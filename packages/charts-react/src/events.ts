@@ -1,6 +1,6 @@
 import type { Hover, HoverStop, Scene } from "@derive-to/dashboards-charts";
 import type { KeyboardEvent } from "react";
-import { stepItem, stepStop } from "./keys";
+import { stepHover, stepItem } from "./keys";
 import { type Callbacks, opens, valued } from "./opens";
 import { type Boxed, usePointer } from "./pointer";
 import { type Told, useStop } from "./useStop";
@@ -29,11 +29,7 @@ function chosenOf(stops: readonly HoverStop[], was: Told) {
 
 /** Where a key moves: to another stop, else to another item of the chosen stop; nowhere for none. */
 function moveOf(key: string, hover: Hover, was: Told, chosen: ReturnType<typeof chosenOf>) {
-	const next = stepStop(key, hover.snap, {
-		index: was?.index,
-		count: hover.stops.length,
-		across: hover.matrix?.rowMajor === true ? hover.matrix.columns.length : undefined,
-	});
+	const next = stepHover(key, hover, was?.index);
 	if (next !== undefined) return { stop: next };
 	const item =
 		chosen === undefined

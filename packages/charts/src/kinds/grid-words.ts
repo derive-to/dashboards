@@ -20,14 +20,15 @@ const writtenAt = (data: GridData, at: { row: number; column: number }) =>
  */
 function stopOf(place: Spot | Cell, data: GridData, at: GridAt): HoverStop {
 	const row = data.rows[place.row]?.label ?? "";
-	const column = data.columns[place.column]?.label ?? "";
+	const column = data.columns[place.column];
 	const middle = { x: place.box.x + place.box.width / 2, y: place.box.y + place.box.height / 2 };
 	const value = "value" in place ? place : undefined;
 	return {
 		key: place.key,
 		cell: [place.row, place.column],
 		...middle,
-		title: `${row} · ${column}`,
+		title: `${row} · ${column?.label ?? ""}`,
+		...(column?.note === undefined ? {} : { note: column.note }),
 		band: place.box,
 		items:
 			value === undefined
@@ -35,9 +36,7 @@ function stopOf(place: Spot | Cell, data: GridData, at: GridAt): HoverStop {
 				: [
 						{
 							key: "value",
-							label: [at.measure.label, data.columns[place.column]?.note]
-								.filter(Boolean)
-								.join(" · "),
+							label: at.measure.label,
 							value: writtenAt(data, place) ?? at.measure.text(value.value),
 							color: colorOf(value, at),
 							...middle,
@@ -81,9 +80,7 @@ export function describeGrid(data: GridData, at: Wording & { shown: number }): s
 			counted(data.columns.length, "column"),
 		],
 		[
-			...new Set(
-				data.columns.flatMap((column) => (column.note === undefined ? [] : [column.note])),
-			),
+			data.mergeNote,
 			highestOf(data, at.measure),
 			noValue(cells.filter((v) => v === null).length, "cell"),
 		],

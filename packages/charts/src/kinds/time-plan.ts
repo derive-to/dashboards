@@ -4,7 +4,7 @@ import { plotBox } from "../layout/frame";
 import { X_ROOM } from "../marks/axes";
 import { endLines } from "../marks/end-labels";
 import type { AxisRule } from "../scale/value";
-import type { Paint, SceneNode } from "../scene/types";
+import type { Box, Paint, SceneNode } from "../scene/types";
 
 // What a kind over time hands the shared frame: its plan (the series, their colours, how they
 // are named, what the axis must reach) and, once framed, what it painted. Also what is the same
@@ -59,7 +59,9 @@ export type Painted = {
 	 * (a column beside others, a segment of a stack): its middle, so a pointer in a mark finds
 	 * that mark's value and not its neighbour's.
 	 */
-	markAt?: (series: Series, index: number) => { x: number; y: number } | undefined;
+	markAt?: (series: Series, index: number) => { x: number; y: number; bounds?: Box } | undefined;
+	/** Original bucket indices in a shared column, end exclusive. */
+	spanAt?: (i: number) => readonly [number, number] | undefined;
 	/** The width a pointer lights at a bucket, for bars. */
 	band?: number;
 };

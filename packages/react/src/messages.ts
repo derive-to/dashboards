@@ -115,6 +115,12 @@ export type Messages = ReviewMessages &
 		chartPoints: string;
 		/** When there is data but the plot has no room. */
 		chartTooSmall?: string;
+		/** Navigation for a large chart reader table. */
+		chartTablePages?: {
+			previous: string;
+			next: string;
+			range: (first: number, last: number, total: number, axis: "rows" | "columns") => string;
+		};
 		/** Wording for native chart marks, tooltips and visible aggregation notes. */
 		chartPartial?: string;
 		chartAveraged?: (count: number) => string;

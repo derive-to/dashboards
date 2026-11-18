@@ -6,11 +6,13 @@ import { usePicture } from "./useScene";
 export const Picture = memo(function Picture({
 	scene,
 	noPlot,
+	markKeys,
 }: {
 	scene: Scene | undefined;
 	noPlot: string | undefined;
+	markKeys: boolean;
 }) {
-	const svg = usePicture(scene);
+	const svg = usePicture(scene, markKeys);
 	return (
 		<>
 			<div

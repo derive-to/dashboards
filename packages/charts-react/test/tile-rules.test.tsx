@@ -161,12 +161,13 @@ function daily(days: number): TileAnswer {
 /** A heat grid's stops for some days, and the point each opens. */
 function gridOf(days: number, of = daily(days)) {
 	const plan = planOf(tileProps(of, "heatmap"), "heatmap");
-	const stops = plan?.draw(ENV).hover?.stops ?? [];
-	return { stops, opens: stops.map((stop) => plan?.pointOf(stop)) };
+	const scene = plan?.draw(ENV);
+	const stops = scene?.hover?.stops ?? [];
+	return { summary: scene?.summary, stops, opens: stops.map((stop) => plan?.pointOf(stop)) };
 }
 
 describe("a heat grid over more days than it has room for", () => {
-	const { stops, opens } = gridOf(1200);
+	const { stops, opens, summary } = gridOf(1200);
 
 	it("draws neighbouring days in one column, never more columns than pixels", () => {
 		expect(stops.length).toBeLessThanOrEqual(2 * ENV.width);
@@ -177,8 +178,10 @@ describe("a heat grid over more days than it has room for", () => {
 		const first = stops.find((stop) => stop.title.startsWith("open"));
 		const days = 1200 / (stops.length / 2);
 		expect(first?.items.map((item) => [item.label, item.value])).toEqual([
-			[`Tasks · drawn as an average of ${String(days)}`, String((days - 1) / 2)],
+			["Tasks", String((days - 1) / 2)],
 		]);
+		expect(first?.note).toBe(`drawn as an average of ${String(days)}`);
+		expect(summary).toContain(`Each column is the average of ${String(days)} days.`);
 		expect(opens.filter((point) => point !== undefined)).toEqual([]);
 	});
 

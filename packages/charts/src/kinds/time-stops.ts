@@ -14,7 +14,8 @@ export type StopPlace = {
 	/** Where a series' value sits at a bucket, in pixels; the stop's own top when left out. */
 	y?: (series: Series, index: number) => number | undefined;
 	/** Where a series' own mark stands at a bucket, when its values there stand apart: its middle. */
-	markAt?: (series: Series, index: number) => { x: number; y: number } | undefined;
+	markAt?: (series: Series, index: number) => { x: number; y: number; bounds?: Box } | undefined;
+	spanAt?: (i: number) => readonly [number, number] | undefined;
 	titles: readonly string[];
 	paints: readonly Paint[];
 	/** Each bucket's band, for charts that light the bucket and not a line. */
@@ -48,6 +49,7 @@ export function timeStops(table: TimeTable, env: Env, at: StopPlace): HoverStop[
 	const words = wordsOf(env);
 	return table.x.buckets.map((bucket, i): HoverStop => {
 		const x = at.center(i);
+		const span = at.spanAt?.(i);
 		const items = table.series.flatMap((series, s): HoverItem[] => {
 			const value = textAt(series, i);
 			if (value === undefined) return [];
@@ -69,6 +71,7 @@ export function timeStops(table: TimeTable, env: Env, at: StopPlace): HoverStop[
 			y: at.plot.y,
 			title: at.titles[i] ?? bucket.label,
 			items,
+			...(span === undefined ? {} : { span }),
 			...noteOf([partOf(bucket.partial, words), at.noteAt?.(i)]),
 			...(at.band === undefined
 				? {}

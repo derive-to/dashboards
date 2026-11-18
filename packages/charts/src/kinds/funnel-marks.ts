@@ -54,7 +54,7 @@ function barNodes(step: FunnelStep, value: number, slot: number, at: FunnelAt): 
 			...(opacity === undefined ? {} : { opacity }),
 		});
 	return [
-		...(before === null ? [] : [{ ...bar(before, MARK.faint), part: "lost" as const }]),
+		...(before === null ? [] : [{ ...bar(before, MARK.wash), part: "lost" as const }]),
 		bar(value),
 		// The numbers are written all or none: with no room for the widest, the bars took it back.
 		...(layout.numbers

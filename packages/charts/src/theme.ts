@@ -50,7 +50,7 @@ export const LINE = {
  * value is drawn at (a column's height, a cell's side), so a value is never drawn as nothing; the surface ring that parts a
  * dot from what is under it, and a hollow dot's own stroke; how strong the zero line is; how
  * faint a mark that is not the point is drawn (a period still running, a comparison), and how
- * strong the wash under a line starts; and the dashes: of a line the data is read against, of a
+ * strong a partial fill and a background wash are; and the dashes: of a line the data is read against, of a
  * marked moment (finer, since it marks a time and not a value), of the comparison period's
  * line, and of a step into or out of a period that is not whole.
  */
@@ -64,6 +64,7 @@ export const MARK = {
 	hollow: 2,
 	zero: 0.4,
 	faint: 0.88,
+	partialFill: 0.55,
 	wash: 0.2,
 	dash: "4 4",
 	moment: "2 3",
@@ -185,29 +186,29 @@ export const THEMES = {
 		"--dd-ink": "#18181b",
 		"--dd-muted": "#71717a",
 		"--dd-line": "#e4e4e7",
-		"--dd-other": "#a1a1aa",
+		"--dd-other": "#737380",
 		"--dd-good": "#15803d",
 		"--dd-danger": "#b91c1c",
-		"--dd-series-1": "#2a78d6",
-		"--dd-series-2": "#eb6834",
-		"--dd-series-3": "#1baf7a",
-		"--dd-series-4": "#eda100",
-		"--dd-series-5": "#e87ba4",
-		"--dd-series-6": "#008300",
+		"--dd-series-1": "#0074d6",
+		"--dd-series-2": "#ac3700",
+		"--dd-series-3": "#007c55",
+		"--dd-series-4": "#734219",
+		"--dd-series-5": "#ce397c",
+		"--dd-series-6": "#714fad",
 	},
 	dark: {
 		"--dd-surface": "#18181b",
 		"--dd-ink": "#fafafa",
 		"--dd-muted": "#a1a1aa",
 		"--dd-line": "#27272a",
-		"--dd-other": "#71717a",
+		"--dd-other": "#93939e",
 		"--dd-good": "#4ade80",
 		"--dd-danger": "#f87171",
 		"--dd-series-1": "#3987e5",
-		"--dd-series-2": "#d95926",
+		"--dd-series-2": "#f07544",
 		"--dd-series-3": "#199e70",
 		"--dd-series-4": "#c98500",
-		"--dd-series-5": "#d55181",
-		"--dd-series-6": "#3fa53f",
+		"--dd-series-5": "#ec406a",
+		"--dd-series-6": "#a885d7",
 	},
 } as const satisfies Record<string, Readonly<Record<string, string>>>;

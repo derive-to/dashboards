@@ -4,7 +4,7 @@ import { type Span, stacked } from "../layout/stack";
 import { bandPath, broken, linePath, type Point } from "../marks/lines";
 import { thinnedBand } from "../marks/thin";
 import type { Paint, SceneNode } from "../scene/types";
-import { MARK, paintAt, SURFACE } from "../theme";
+import { MARK, MUTED, paintAt, SURFACE } from "../theme";
 import type { Curve, Painted, TimePlot } from "./time-chart";
 
 // A stacked area chart's marks: one band a series, each parted from the next by a hair of
@@ -67,6 +67,11 @@ type AreaAt = {
  */
 const CLIP_PAD = 2;
 
+/** A boundary between settled and partial data can belong to both ends of a short series. */
+const partialEdges = (late: boolean, from: number, open: boolean, to: number) => [
+	...new Set([...(late ? [from] : []), ...(open ? [to] : [])]),
+];
+
 /**
  * The bands with what is not whole drawn faint: the first step, when the data starts part of
  * the way into its first period, and the last, when its period is still running. So neither
@@ -85,8 +90,19 @@ function settledAndOpen(nodes: SceneNode[], frame: TimePlot): SceneNode[] {
 		kind: "group",
 		part: "open",
 		clip: { x, width, ...tall },
-		opacity: MARK.faint,
+		opacity: MARK.partialFill,
 		children: nodes,
+	});
+	const boundary = (x: number): SceneNode => ({
+		kind: "line",
+		part: "open",
+		x1: x,
+		x2: x,
+		y1: plot.y,
+		y2: plot.y + plot.height,
+		stroke: MUTED,
+		strokeWidth: MARK.hair,
+		dash: MARK.moment,
 	});
 	return [
 		...(late ? [faint(plot.x - CLIP_PAD, from - plot.x + CLIP_PAD)] : []),
@@ -97,6 +113,7 @@ function settledAndOpen(nodes: SceneNode[], frame: TimePlot): SceneNode[] {
 			children: nodes,
 		},
 		...(open ? [faint(to, plot.x + plot.width + CLIP_PAD - to)] : []),
+		...partialEdges(late, from, open, to).map((x) => boundary(x)),
 	];
 }
 

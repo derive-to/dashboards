@@ -5,7 +5,7 @@ import type { Scene } from "../scene/types";
 import { paintsOf } from "../theme";
 import { heightsOf, type Merge, mergedSeries } from "./columns-data";
 import { columnsFor } from "./columns-layout";
-import { columnAt, groupedBars, stackedBars } from "./columns-marks";
+import { columnAt, groupedBars, mergedTargets, stackedBars } from "./columns-marks";
 import { mergedWords } from "./columns-words";
 import {
 	framedChart,
@@ -95,7 +95,7 @@ export function columnChart(given: TimeTable, options: ColumnOptions, env: Env):
 	const paint = (frame: TimePlot) => {
 		const at = columnAt(frame, paints, { given: shape.series, merge });
 		const drawn = mergedSeries(shape.series, merge, shape.stack);
-		return shape.stack ? stackedBars(drawn, at) : groupedBars(drawn, at);
+		return mergedTargets(shape.stack ? stackedBars(drawn, at) : groupedBars(drawn, at), merge);
 	};
 	return framedChart(planOf(merge, gutter), env, { room, paint });
 }
