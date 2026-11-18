@@ -25,6 +25,19 @@
 
 - A free query's ids are its entries' positions (`m1`, `d1`, the second dimension `d2`), checked when it arrives (`QUERY_INVALID`, naming the path), so a query, its answer and its drill share one id space. `dashboards_query` takes any ids an agent gives and renumbers them, and no longer documents `m0`/`d0`. Before, `order: [{ by: "d0" }]` reached Postgres as `ORDER BY 0`.
 
+## 0.5.1
+
+### Patch Changes
+
+- 02f0478: `derive-dashboards check` names a missing fold function. A dimension with `collation: "ci"` runs `derive_dashboards_fold` in the database; without it `check` passed and every query on that source failed. Now `check` reports `FOLD_FUNCTION_MISSING` on each such dimension, with the fix: run `foldFunctionSql()` once, as a migration, or make the dimension `"binary"`.
+- 02f0478: Expose the `dd-contract` header to cross-origin pages (`Access-Control-Expose-Headers`), so a page served from another origin no longer fails with "could not be loaded" when the app's CORS allows it.
+- 02f0478: Projects on TypeScript's older `moduleResolution: "node"` (NestJS and most CommonJS backends) resolve the types of every subpath (`derive-dashboards/core`, `/react`, `/mcp`, …) through `typesVersions`. The package check now holds that resolution, so it stays working.
+- 02f0478: A row policy that compares a column with the viewer's values (`viewer: "id"`, `viewer: "attributes.teams"`) works on integer and uuid columns. Viewer values are text, so the policy compares the column's text form, code point for code point, the way a tenant column already does: "7" matches 7, and "07" never does. It used to pass `check` and then fail on the first query with `integer = text`. The oracle follows the same rule.
+- 02f0478: The React parts run on React 18.2, as well as 18.3 and 19: the peer range is `^18.2.0 || ^19.0.0`, and `doctor` accepts 18.2. They use no API newer than 18.0; the React 18 check in CI now runs the oldest version claimed, 18.2.
+- 02f0478: An exact measure over a source's own `sql` passes `check` when the SQL casts the column to `numeric(p, s)`. Postgres describes a query's result without its precision and scale, so `check` refused every decimal measure on such a source; the scale is now taken on the author's word, as the source's key is. A float column is still refused.
+- 02f0478: Dashboards follow an app's dark mode when it is `class="dark"` on `<html>` (next-themes, shadcn, Tailwind's class strategy), as well as `data-theme="dark"`. Before, such an app showed white tiles and a near-invisible title on its dark pages; `data-theme="light"` still keeps them light.
+- 02f0478: Ship `derive-dashboards/react/theme-unlayered.css`: the same theme outside its cascade layer, for apps whose reset is unlayered (Tailwind 3's preflight, bare `button {}` rules), which otherwise strips the filter bar's padding and borders.
+
 ## 0.5.0
 
 ### Minor Changes
