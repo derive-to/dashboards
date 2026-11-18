@@ -1,3 +1,4 @@
+import type { Grain } from "./types";
 // The few words a chart draws itself. A host that speaks another language passes its own, and
 // every word a chart draws comes from here. A word that goes with a value is a function of
 // the value's text, so a language places the two in its own order; `more` is given the count
@@ -20,6 +21,8 @@ export type Words = {
 	 * how many periods the column is the average of. English when left out.
 	 */
 	averaged?: (count: number) => string;
+	/** Visible explanation when the plotted columns average several periods. */
+	merged?: (count: number, grain: Grain, approximate: boolean) => string;
 	funnel: {
 		/** Between two steps: the share of the step above that went on, written as a percent. */
 		continues: (percent: string) => string;
@@ -53,6 +56,13 @@ export const ENGLISH: AllWords = {
 	partial: "part of the period",
 	more: (count) => `and ${String(count)} more`,
 	averaged: (count) => `drawn as an average of ${String(count)}`,
+	merged: (count, grain, approximate) =>
+		"Each column is the average of " +
+		(approximate ? "about " : "") +
+		String(count) +
+		" " +
+		grain +
+		(count === 1 ? "" : "s"),
 	funnel: {
 		continues: (percent) => `${percent} continue`,
 		largestDrop: "largest drop",

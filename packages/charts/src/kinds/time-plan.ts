@@ -42,6 +42,7 @@ export type TimePlan = {
 	gutter?: number;
 	/** Sentences the kind adds to the summary, on how its marks stand for the data: buckets drawn several to a column. */
 	also?: readonly string[];
+	footnote?: string;
 	/** What is said beside a bucket's name where a pointer finds it, by the bucket's place: that its column is an average. */
 	noteAt?: (bucket: number) => string | undefined;
 };

@@ -1,4 +1,5 @@
 import { barChart, type FunnelStep, funnelChart } from "@derive-to/dashboards-charts";
+import { roleOf } from "@derive-to/dashboards-core";
 import {
 	type Drawn,
 	pointText,
@@ -60,9 +61,21 @@ function byGroup(first: Series, of: Of): Steps {
 	return { steps, at, drew: [first] };
 }
 
+/** Rising steps cannot describe the people continuing from an earlier step. */
+function needsBars(steps: readonly FunnelStep[]): boolean {
+	let previous = Number.POSITIVE_INFINITY;
+	for (const { value } of steps) {
+		if (value === null) continue;
+		if (value < 0 || value > previous) return true;
+		previous = value;
+	}
+	return false;
+}
+
 /** Whether the answer is one row with no field to group by: its values are then the steps. */
 const ungrouped = (props: TileRendererProps, drawn: Drawn) =>
-	drawn.points.length === 1 && !drawn.split && props.answer.columns.length === drawn.series.length;
+	drawn.points.length === 1 &&
+	props.answer.columns.every((column) => !["time", "dimension"].includes(roleOf(column)));
 
 /**
  * A funnel of the answer's steps. None for an answer with no value. An answer over time is
@@ -83,12 +96,12 @@ export function funnelPlan(props: TileRendererProps, drawn: Drawn, from: From): 
 	const measure = steps.drew.length > 1 ? { ...own, label: props.widget.title } : own;
 	const others = drawn.series.filter((s) => !steps.drew.includes(s)).map((s) => s.label);
 	const slot = first.slot === undefined ? {} : { slot: first.slot };
-	const lost = steps.steps.some((step) => step.value !== null && step.value < 0);
+	const bars = needsBars(steps.steps);
 	return {
 		drawn,
-		drew: lost ? "bar" : "funnel",
+		drew: bars ? "bar" : "funnel",
 		draw: (env) =>
-			lost
+			bars
 				? barChart(steps.steps, { measure, sort: "given", ...slot }, env)
 				: funnelChart(steps.steps, { measure, ...slot }, env),
 		pointOf: (stop) => steps.at.get(stop.key)?.point,

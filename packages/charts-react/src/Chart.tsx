@@ -10,8 +10,9 @@ import { type ReactNode, useId, useMemo, useRef } from "react";
 import { useChartEvents } from "./events";
 import { LitLayer } from "./Overlay";
 import { offers, opensAny, spokenOf } from "./opens";
-import { Live, liveText, SceneTable } from "./Reader";
-import { usePicture, useScenes } from "./useScene";
+import { Picture } from "./Picture";
+import { Live, liveText, readerStyle, SceneTable } from "./Reader";
+import { useScenes } from "./useScene";
 import { useSize } from "./useSize";
 
 // A chart in React: it measures its box, asks `draw` for a scene of that size, and writes the
@@ -23,6 +24,8 @@ import { useSize } from "./useSize";
 // server's markup whether or not its picture can be (`useScene.ts`).
 
 export type ChartProps = {
+	/** Shown instead of a bare picture when the data needs a larger plot. */
+	noPlot?: string;
 	/**
 	 * Lays the chart out for a size: a chart kind with its data and options bound. The scene is
 	 * made again only when the size or `draw` changes, so pass a stable function (`useCallback`).
@@ -180,7 +183,6 @@ export function Chart(props: ChartProps) {
 	const stage = useRef<HTMLDivElement>(null);
 	const size = useSize(stage, { width: props.width, height: props.height });
 	const { scene, said } = useScenes(props, size);
-	const svg = usePicture(scene);
 	const { lit, stop, handlers } = useChartEvents(scene, props, stage);
 	const open = offers(props, lit, stop);
 	const spoken = spokenOf(props, lit, stop);
@@ -197,12 +199,7 @@ export function Chart(props: ChartProps) {
 			{...handlers}
 		>
 			<div ref={stage} className="dd-c-stage" style={stageOf(props.height, scene)}>
-				<div
-					className="dd-chart-picture"
-					aria-hidden="true"
-					// biome-ignore lint/security/noDangerouslySetInnerHtml: renderSvg escapes every text and attribute it writes
-					dangerouslySetInnerHTML={{ __html: svg }}
-				/>
+				<Picture scene={scene} noPlot={props.noPlot} />
 				{scene === undefined ? null : (
 					<LitLayer
 						scene={scene}
@@ -215,13 +212,14 @@ export function Chart(props: ChartProps) {
 					/>
 				)}
 			</div>
+			{scene?.footnote === undefined ? null : <p className="dd-chart-note">{scene.footnote}</p>}
 			{props.children}
 			{said === undefined ? null : (
 				<SceneTable scene={said} caption={props.caption} noValue={props.noValue} />
 			)}
 			<Live said={liveText(lit, stop, { said: spoken, noValue: props.noValue })} />
 			{described === undefined ? null : (
-				<div id={described} className="dd-sr-only">
+				<div id={described} className="dd-sr-only" style={readerStyle}>
 					{props.instruction}
 				</div>
 			)}

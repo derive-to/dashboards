@@ -63,10 +63,12 @@ export const cleaned = (steps: readonly FunnelStep[]): FunnelStep[] =>
  * A share of a whole, null when either is missing or the whole is not above zero, and when a
  * whole too small for a float makes the share too large for one.
  */
-const ratio = (part: Value, whole: Value | undefined) =>
-	part === null || whole === null || whole === undefined || whole <= 0
-		? null
-		: drawable(part / whole);
+function ratio(part: Value, whole: Value | undefined): Value {
+	if (part === null || whole === undefined || whole === null || whole <= 0) return null;
+	const quotient = part / whole;
+	// Preserve positivity for the percent writer even below the smallest positive float.
+	return quotient === 0 && part > 0 ? Number.MIN_VALUE : drawable(quotient);
+}
 
 /**
  * The step that lost the most: the lowest rate, when it is written below 100% and the step's

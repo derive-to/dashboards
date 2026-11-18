@@ -23,7 +23,7 @@ chart once, whichever kit draws it:
 Its rules are in the theme's `derive-dashboards` layer, so a host overrides them as it
 overrides the theme.
 
-The hidden table says what the picture shows: a row per stop drawn, and a column per value
+The hidden table says what the picture shows: one row per period for small multiples, the two grid axes for heatmaps, and otherwise one row per stop and a column per value
 (over time, per series, one with no value at any stop too, filled with `noValue`). Rows
 there was no room to draw are not in it; the summary counts them ("30 rows, 3 shown"), as the
 picture does. The summary names the chart around the table, so the table does not repeat it; a
@@ -56,7 +56,7 @@ An area tile, a small-multiples tile, a heat grid and a funnel are described in 
 (Charts). A tile with no value to draw says `noData`: it is never an empty box. A tile's
 caption names the picture drawn, not the kind asked for: an area tile draws lines of a rate
 and of separate measures, and columns of one period; a funnel tile draws columns of an answer
-over time and bars where a step is below zero. A funnel's steps are the values read in one
+over time and ordered bars when a step is negative or rises. A funnel's steps are the values read in one
 unit. A heat grid over more periods than its picture has room for shares columns, each cell
 the average of its periods, and such a cell opens nothing. A bar tile's
 `display.against` is drawn as a tick on each bar only where it is read in the bars' own unit
@@ -75,18 +75,16 @@ answer from an older server that does not say, is never stacked or summed. Separ
 measures, such as Tasks and Hours, stand side by side, each column to its own value, since a
 column of one on the other would reach a total that means nothing. By category, both draw
 bars of one value per category: a bar tile ranks them, rows with no value after the rest
-(unless its x column is a time grouped with no grain, which keeps its time order, as on the
-Recharts bar tile); a line tile keeps the answer's order, a row with no value in its place.
+(an ungrained time column preserves the answer’s order, so order the query by time for chronological bars); a line tile keeps the answer's order, a row with no value in its place.
 Other is last either way. A split of a measure that adds up is drawn as one bar per category,
 the sum of its parts: no one row stands behind such a bar, so it opens nothing, where the
 Recharts tile's stacked parts each open their own row. A tile with no value to draw at all
-says so in the dashboards' words (`noData`, in a `dd-tile-state`), as a tile with no rows does. A row with no time
+uses the widget's custom empty text or the dashboards' words (`noData`, in a `dd-tile-state`), as a tile with no rows does. A row with no time
 bucket has no place on a time axis: it is not drawn, and is named under the chart by the
 dashboards' word for it ("No week").
 
 Every value is written as the answer's own cell, and a bar that sums a split as the exact sum
-of its parts' cells, so an exact amount keeps every digit. A day, a week and longer are named
-as the dashboards' other tiles name them. An hour is named in the answer's zone, where the other
+of its parts' cells, so an exact amount keeps every digit. Day and week labels include the year when the buckets span multiple calendar years. An hour is named in the answer's zone, where the other
 tiles still show the instant as it was sent (`2026-11-09T05:00:00.000000Z`); how they name an
 hour is theirs to change. The hour a clock change repeats is two buckets that would read alike,
 so in the tooltip, the summary and the table each of the two also says its zone's short name
@@ -109,20 +107,14 @@ it.
   grain, zone or locale that does not exist throws from inside. There is no typed error yet.
 - **A name written right to left beside a value** can draw the value's sign or unit on the
   wrong side of its digits, in the picture's end labels.
-- **Merged columns are said in English.** The sentence a chart of more periods than pixels
-  adds to its summary, and the note beside each period, are English on a translated dashboard:
-  the dashboards' `Messages` has no words for them yet.
-- **A part period is named in English.** The note on a bucket the data covers only part of
-  ("part of the period") reaches the tooltip, the table and the live text in English on a
-  translated dashboard, beside "so far" in the dashboards' own words: the dashboards' `Messages`
-  has no word for it yet (`chartWords` in `src/tiles.tsx`).
+- **Chart summaries are English.** Hosts can translate the visible note under merged columns, per-period notes and the funnel’s labels through the optional chart fields on `Messages` (see `docs/react.md`).
 - **A gap is said as the table writes it.** The dashboards have one word for a number with no
   value, the table's cell text (`noValue`, "–"), and no worded form ("No value"); `empty`
   ("None") names a group with no value, not a number. So a tile's tooltip and live text say
   "Nov 9. –" at a gap until `Messages` has a spoken word for it, which `Chart` would then take
   apart from the table's.
 - **Two things this package repeats.** The " · " that joins a split's measure to its part
-  ("Done · high" in `src/plan.ts`) is the one the dashboards' `toSeries` joins a split's names
+  ("Done · high" in `src/plan-bars.ts`) is the one the dashboards' `toSeries` joins a split's names
   with, written again here. The focus ring on a chart's box repeats the theme's ring for what
   opens, which does not reach a `.dd-chart`. (Which cells have exact digits, the cell behind a
   point and a point's raw x are read from `@derive-to/dashboards-react`: `exactDigits`,

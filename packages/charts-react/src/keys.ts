@@ -17,15 +17,31 @@ const STEPS: Record<Hover["snap"], { back: string; on: string }> = {
  * The stop a key moves to from `at` (none lit yet when undefined) among `count`; undefined for
  * a key that does not move. The first step forward lights the first stop, the first back the last.
  */
+function cellStep(key: string, at: number | undefined, count: number, across: number) {
+	if (at === undefined) {
+		if (key === "ArrowLeft" || key === "ArrowUp") return count - 1;
+		return key === "ArrowDown" || key === "ArrowRight" ? 0 : undefined;
+	}
+	const row = Math.floor(at / across) * across;
+	const moves: Record<string, number> = {
+		ArrowLeft: Math.max(row, at - 1),
+		ArrowRight: Math.min(count - 1, row + across - 1, at + 1),
+		ArrowUp: at < across ? at : at - across,
+		ArrowDown: at + across >= count ? at : at + across,
+	};
+	return moves[key];
+}
+
 export function stepStop(
 	key: string,
 	snap: Hover["snap"],
-	at: { index: number | undefined; count: number },
+	at: { index: number | undefined; count: number; across?: number | undefined },
 ): number | undefined {
 	const last = at.count - 1;
 	if (at.count === 0) return undefined;
 	if (key === "Home") return 0;
 	if (key === "End") return last;
+	if (at.across !== undefined && at.across > 0) return cellStep(key, at.index, at.count, at.across);
 	if (key === STEPS[snap].on) return at.index === undefined ? 0 : Math.min(at.index + 1, last);
 	if (key === STEPS[snap].back) return at.index === undefined ? last : Math.max(at.index - 1, 0);
 	return undefined;

@@ -72,7 +72,19 @@ describe("a funnel tile", () => {
 	});
 
 	it("names a grouped answer's values by their measure, and separate values by the widget", () => {
-		expect(drawnBy(byStatus, "funnel").summary.startsWith("Funnel of Tasks")).toBe(true);
+		expect(
+			drawnBy(
+				answer(
+					[STATUS, TASKS],
+					[
+						["entered", 20],
+						["saved", 10],
+					],
+				),
+				"funnel",
+			).summary.startsWith("Funnel of Tasks"),
+		).toBe(true);
+		expect(drawnBy(byStatus, "funnel").drew).toBe("bar");
 		expect(drawnBy(mixedSteps, "funnel").summary.startsWith("Funnel of Signup")).toBe(true);
 	});
 
@@ -147,8 +159,8 @@ function daily(days: number): TileAnswer {
 }
 
 /** A heat grid's stops for some days, and the point each opens. */
-function gridOf(days: number) {
-	const plan = planOf(tileProps(daily(days), "heatmap"), "heatmap");
+function gridOf(days: number, of = daily(days)) {
+	const plan = planOf(tileProps(of, "heatmap"), "heatmap");
 	const stops = plan?.draw(ENV).hover?.stops ?? [];
 	return { stops, opens: stops.map((stop) => plan?.pointOf(stop)) };
 }
@@ -168,6 +180,17 @@ describe("a heat grid over more days than it has room for", () => {
 			[`Tasks · drawn as an average of ${String(days)}`, String((days - 1) / 2)],
 		]);
 		expect(opens.filter((point) => point !== undefined)).toEqual([]);
+	});
+
+	it("keeps a finite constant even when summing the cells would overflow", () => {
+		const data = daily(1200);
+		const of = {
+			...data,
+			rows: data.rows.map((row) => [...row.slice(0, 2), 1e308]),
+		};
+		const { stops: cells } = gridOf(1200, of);
+		expect(cells.length).toBeGreaterThan(0);
+		expect(cells.every((cell) => cell.items.length === 1)).toBe(true);
 	});
 
 	it("keeps a column a day, each opening its row, where the days fit", () => {

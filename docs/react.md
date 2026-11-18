@@ -635,7 +635,7 @@ What each kind draws, by the shape of its widget's answer:
 | --- | --- | --- |
 | `line` | a line per value or per part of a split | bars, in the answer's order |
 | `bar` | columns: the parts of a split stacked where the value adds up, side by side where it does not, and separate measures side by side | bars ranked by value, Other last; `display.against` puts a tick on each |
-| `area` | a stacked area of the parts of a split where the value adds up, lines where it does not, and lines of separate measures (Tasks and Hours are never stacked); `display.share: true` fills the plot, each band its share of the whole, where no part is below zero | bars, in the answer's order |
+| `area` | a stacked area of the parts of a split where the value adds up, lines where it does not, and lines of separate measures (Tasks and Hours are never stacked); `display.share: true` fills the plot, each band its share of the whole, when all parts are nonnegative and at least one period has a positive total | bars, in the answer's order |
 | `multiples` | a small chart per series, on one shared scale so their heights compare; `display.ownScales: true` gives each its own | bars, in the answer's order |
 | `heatmap` | a grid: time buckets across, the values of the second field down, each cell shaded by its value; with more buckets than the picture has room for, neighbouring buckets share a column, each cell their average | the first field's values down, the second's across |
 | `funnel` | columns over time: a funnel has no time axis | steps in order, each with its share of the first and of the one before |
@@ -644,9 +644,7 @@ A funnel's steps are said one of two ways. A query with no field to group by mak
 values a step, in the query's order: three counts of one source read "Started", "Saw an
 offer", "Saved". The steps are the values read in the first one's unit: an amount beside counts
 is named under the chart, not drawn as a step. A query grouped by one field makes each group a
-step, in the answer's order (so order the query), by its first value. Where a step is below
-zero the tile draws bars in the steps' order, so the number stays in sight: fewer than none
-cannot have gone on. A share that is not nothing is never written as nothing: three of a
+step, in the answer's order (so order the query), by its first value. A negative or rising step switches the tile to bars in step order. This preserves values such as refunds and avoids describing an increase in separate counts as a continuation rate. A share that is not nothing is never written as nothing: three of a
 million read "<0.1%".
 
 A chart over time takes a query with a time grain; the bucket is the x axis and a second field
@@ -690,12 +688,13 @@ query's other calc.
 
 What a chart does not draw is named under it, never dropped without a word: a value in a
 second unit, the measures after the first on a chart of one value, a row with no time bucket.
-A chart with no value to draw says "No data"; it is never an empty box.
+A chart with no drawable values displays the widget's `display.empty` or the dashboard's `noData` message. If the plot needs more room, the tile asks the viewer to enlarge it. In a share chart, a period with zero total has no percentage. When every total is zero, the tile draws the original zeros.
+
+The small-multiples table has a row per period and a column per visible panel. Heat grids use the same row and column headings on screen and in the accessible table. Arrow keys move in both directions across the grid. Day and week labels include the year when the chart crosses a year boundary.
 
 Known gaps: past six series a chart's colours repeat (limit a split with `limit` and `other`);
 a name written right to left beside a value can draw the value's sign on the wrong side in an
-end label; and with more periods than the plot has pixels, the words a column chart adds
-("each column is the average of 4 days") are English on a translated dashboard.
+end label. Chart summaries are English. A host can translate funnel labels, partial-period notes, per-value averaging notes and the visible column note through `messages.chartFunnel`, `chartPartial`, `chartAveraged` and `chartMerged`.
 
 The charts themselves are plain functions with no React in them, for a server-rendered
 picture or a kit of your own. Data in, a scene out, `renderSvg` to draw it; `Chart` from

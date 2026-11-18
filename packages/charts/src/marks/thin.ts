@@ -47,9 +47,14 @@ function reach<T>(run: readonly T[], span: { from: number; to: number }, y: (ite
 /** The first and the last of a run's things from one place to another, and the least and the most of each height, in their order. */
 function extremes<T>(run: readonly T[], span: { from: number; to: number }, read: Read<T>): T[] {
 	if (span.to - span.from <= 2) return run.slice(span.from, span.to);
-	const picks = new Set([span.from, span.to - 1, ...read.ys.flatMap((y) => reach(run, span, y))]);
+	const picks = [span.from, span.to - 1];
+	for (const y of read.ys) picks.push(...reach(run, span, y));
+	picks.sort((a, b) => a - b);
 	const kept: T[] = [];
-	for (const at of [...picks].toSorted((a, b) => a - b)) {
+	let previous = -1;
+	for (const at of picks) {
+		if (at === previous) continue;
+		previous = at;
 		const item = run[at];
 		if (item !== undefined) kept.push(item);
 	}

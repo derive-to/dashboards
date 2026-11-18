@@ -1,0 +1,14 @@
+# Derive Dashboards charts
+
+Draw an SVG from ordinary data in Node or in a browser. Install `derive-dashboards` and import the `/charts` entry.
+
+```js
+import { barChart, measure, renderSvg, tableMeasure } from "derive-dashboards/charts";
+
+const rows = [{ label: "Started", value: 1200 }, { label: "Saved", value: 310 }];
+const size = { width: 480, height: 180, measure: tableMeasure };
+const scene = barChart(rows, { measure: measure("Sessions"), sort: "given" }, size);
+const svg = renderSvg(scene);
+```
+
+The scene includes the chart summary and the stops used for interaction. Pass numbers or null for missing values. For a time series, supply ordered buckets and one value per bucket. The React entry renders the same scene with keyboard navigation, tooltips and an accessible table. [Chart examples and dashboard tiles](../../docs/react.md#charts).

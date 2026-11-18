@@ -35,7 +35,10 @@ const anyLoss = (data: TimeTable) =>
 function areaPicture(props: TileRendererProps, drawn: Drawn, data: TimeTable): Picture {
 	if (!drawn.split && data.series.length > 1)
 		return { drew: "line", draw: (table, env) => lineChart(table, {}, env) };
-	const share = displayOf("area", props.widget.display).share === true && !anyLoss(data);
+	const share =
+		displayOf("area", props.widget.display).share === true &&
+		!anyLoss(data) &&
+		data.series.some((s) => s.values.some((v) => v !== null && v > 0));
 	const form = areaDraws(data);
 	return {
 		drew: form === "area" ? "area" : form === "lines" ? "line" : "bar",

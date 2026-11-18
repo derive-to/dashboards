@@ -1,4 +1,4 @@
-import type { RelativeRange } from "@derive-to/dashboards-core";
+import type { Grain, RelativeRange } from "@derive-to/dashboards-core";
 import type { BuilderMessages } from "./builder/words";
 import type { DrillMessages } from "./drill/words";
 import type { FilterWords } from "./filters/words";
@@ -113,6 +113,19 @@ export type Messages = ReviewMessages &
 		chartTable: (chart: { title: string; kind: ChartKind; points: number }) => string;
 		/** The name of a chart's list of points to open; arrow keys move along it. */
 		chartPoints: string;
+		/** When there is data but the plot has no room. */
+		chartTooSmall?: string;
+		/** Wording for native chart marks, tooltips and visible aggregation notes. */
+		chartPartial?: string;
+		chartAveraged?: (count: number) => string;
+		chartMerged?: (count: number, grain: Grain, approximate: boolean) => string;
+		chartFunnel?: {
+			continues: (percent: string) => string;
+			largestDrop: string;
+			ofAll: (percent: string) => string;
+			ofFirstStep: (percent: string) => string;
+			ofStepBefore: (percent: string) => string;
+		};
 		/** What the builder keeps as it was, though it cannot edit it. */
 		keptAside: (kept: {
 			display: boolean;

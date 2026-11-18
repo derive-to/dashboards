@@ -18,8 +18,7 @@ import { useClientLayoutEffect } from "./useClientLayoutEffect";
 
 /**
  * Layout the overlay cannot do without, set inline so it holds without any stylesheet. The
- * tooltip's look (its background, border and grid) is in `chart.css`, and what is hidden
- * (`dd-sr-only`) needs the theme's stylesheet.
+ * tooltip's look (its background, border and grid) is in `chart.css`.
  */
 const LAYER: CSSProperties = { position: "absolute", inset: 0, pointerEvents: "none" };
 const TIP: CSSProperties = { position: "absolute", left: 0, top: 0, pointerEvents: "none" };
@@ -114,6 +113,8 @@ export function Tip({ scene, stop, pointer, hint, chosen, noValue, more }: TipAt
 			setRoom({ stop, rows: fits });
 			return;
 		}
+		// If even the chosen row and its context need more room, let the reader scroll the bounded tip.
+		tip.style.pointerEvents = tip.scrollHeight > tip.clientHeight ? "auto" : "none";
 		const place = tipPlace(
 			anchorOf(hover, stop, pointer),
 			{ width: tip.offsetWidth, height: tip.offsetHeight },

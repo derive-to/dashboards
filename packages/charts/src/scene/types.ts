@@ -168,6 +168,8 @@ export type HoverItem = {
 
 /** A place a pointer snaps to: its title, its series values, and the band it lights. */
 export type HoverStop = {
+	/** For a two-dimensional table, the row and column this stop describes. */
+	cell?: readonly [row: number, column: number];
 	/** What the stop is about, as the data names it: a row's key, a bucket's name. */
 	key: string;
 	x: number;
@@ -196,6 +198,14 @@ export type Hover = {
 	snap: "x" | "y" | "nearest";
 	stops: readonly HoverStop[];
 	columns?: readonly HoverColumn[];
+	/** Table axes when stops represent single cells. Rows can include periods with no value in any panel. */
+	matrix?: {
+		rows: readonly HoverColumn[];
+		columns: readonly HoverColumn[];
+		heading?: string;
+		/** All cells are stops in row order, including empty cells (a navigable heat grid). */
+		rowMajor?: boolean;
+	};
 };
 
 export type Scene = {
@@ -205,6 +215,8 @@ export type Scene = {
 	plot: Box;
 	/** What the picture shows, in a sentence, for a reader who cannot see it. */
 	summary: string;
+	/** Context to show beside the picture, such as the period covered by a merged column. */
+	footnote?: string;
 	nodes: readonly SceneNode[];
 	hover?: Hover;
 };

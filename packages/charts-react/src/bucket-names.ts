@@ -1,6 +1,6 @@
 import type { Bucket, Grain } from "@derive-to/dashboards-charts";
 import type { TimeBucket } from "@derive-to/dashboards-core";
-import { formatInstantAt } from "@derive-to/dashboards-react";
+import { formatBucket, formatInstantAt } from "@derive-to/dashboards-react";
 
 // A time bucket's whole name, for the tooltip, the summary and the table. A date is named as the
 // dashboards name it, which is the point's own name; an hour, whose label is an instant, by the
@@ -41,5 +41,9 @@ function hoursApart(placed: readonly PlacedBucket[], at: NameAt): string[] {
 
 /** Every bucket's whole name, in the order given. */
 export function titlesOf(placed: readonly PlacedBucket[], at: NameAt): string[] {
-	return at.grain === "hour" ? hoursApart(placed, at) : placed.map((p) => p.name);
+	if (at.grain === "hour") return hoursApart(placed, at);
+	const years = placed[0]?.given.label.slice(0, 4) !== placed.at(-1)?.given.label.slice(0, 4);
+	if (years && (at.grain === "day" || at.grain === "week"))
+		return placed.map((p) => formatBucket(p.given.label, at.grain, at.locale, true));
+	return placed.map((p) => p.name);
 }

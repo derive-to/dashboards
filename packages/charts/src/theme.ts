@@ -63,7 +63,7 @@ export const MARK = {
 	ring: 1.5,
 	hollow: 2,
 	zero: 0.4,
-	faint: 0.45,
+	faint: 0.88,
 	wash: 0.2,
 	dash: "4 4",
 	moment: "2 3",

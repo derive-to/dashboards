@@ -45,7 +45,8 @@ const FORMATS = new Map<string, Intl.NumberFormat>();
 /** The number format for a locale and a style, made once. */
 function numberFormat(locale: string | undefined, style: Intl.NumberFormatOptions) {
 	const key = `${locale ?? ""}|${JSON.stringify(style)}`;
-	const made = FORMATS.get(key) ?? new Intl.NumberFormat(locale, style);
+	const made =
+		FORMATS.get(key) ?? new Intl.NumberFormat(locale, { signDisplay: "negative", ...style });
 	FORMATS.set(key, made);
 	return made;
 }
@@ -87,7 +88,7 @@ function percentText(
 	const style = {
 		style: "percent" as const,
 		...percentDigits(weigh(cell), how.fraction ? 1 : 100),
-		signDisplay: signed ? ("exceptZero" as const) : ("auto" as const),
+		signDisplay: signed ? ("exceptZero" as const) : ("negative" as const),
 	};
 	// A float is written out in full and shifted as text too, so the smallest is not lost in a division.
 	const digits = typeof cell === "number" ? floatText(cell) : (plainText(cell.v) ?? cell.v);

@@ -64,6 +64,7 @@ export function framedChart(
 		height: env.height,
 		plot,
 		summary,
+		...(plan.footnote === undefined ? {} : { footnote: plan.footnote }),
 		nodes: [
 			...frame.base,
 			...(legend === undefined ? [] : legend.nodes),

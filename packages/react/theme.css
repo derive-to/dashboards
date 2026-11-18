@@ -47,6 +47,7 @@
 			--dd-series-3: #199e70;
 			--dd-series-4: #c98500;
 			--dd-series-5: #d55181;
+			--dd-other: #93939e;
 		}
 	}
 	:root[data-theme="dark"],
@@ -68,6 +69,7 @@
 		--dd-series-3: #199e70;
 		--dd-series-4: #c98500;
 		--dd-series-5: #d55181;
+		--dd-other: #93939e;
 	}
 	.dd-dashboard {
 		font-family: var(--dd-font);
@@ -998,10 +1000,10 @@
 		/* A fixed order checked for color-blind separation (adjacent pairs) on a light surface:
 		   blue, orange, aqua, yellow, magenta, green. The dark steps sit in the dark blocks. */
 		--dd-series-1: #2a78d6;
-		--dd-series-2: #eb6834;
-		--dd-series-3: #1baf7a;
-		--dd-series-4: #eda100;
-		--dd-series-5: #e87ba4;
+		--dd-series-2: #ce5422;
+		--dd-series-3: #158760;
+		--dd-series-4: #ac7300;
+		--dd-series-5: #c34b7a;
 		--dd-series-6: #008300;
 	}
 	.dd-tile-note {
@@ -1497,7 +1499,7 @@
 		align-self: flex-start;
 	}
 	:root {
-		--dd-other: #a1a1aa;
+		--dd-other: #737380;
 	}
 
 	/* The dashboard list: one column the host places, a sidebar or a page. */

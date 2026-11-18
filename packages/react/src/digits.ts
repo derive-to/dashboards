@@ -30,7 +30,7 @@ export const digitsFor = (value: number, places: number): Intl.NumberFormatOptio
  * figures come with their power of ten.
  */
 export const tickDigits = (value: number, whole: number): Intl.NumberFormatOptions =>
-	value !== 0 && Math.abs(value) < MINUTE * whole
+	value !== 0 && (Math.abs(value) < MINUTE * whole || Math.abs(value) >= 1e15 * whole)
 		? { notation: "scientific", maximumSignificantDigits: 3 }
 		: { notation: "compact", maximumSignificantDigits: 3 };
 

@@ -25,7 +25,8 @@ export function roomFor(tip: HTMLElement, height: number): number | undefined {
 	const labels = [...tip.querySelectorAll<HTMLElement>(".dd-c-tip-label")];
 	const [first] = labels;
 	const last = labels.at(-1);
-	const over = tip.offsetHeight - height;
+	const over =
+		Math.max(tip.offsetHeight, tip.scrollHeight + tip.offsetHeight - tip.clientHeight) - height;
 	if (over <= 0 || first === undefined || last === undefined || labels.length < 2) return undefined;
 	// How far one value's line is under the one before, as drawn.
 	const pitch = (last.offsetTop - first.offsetTop) / (labels.length - 1);

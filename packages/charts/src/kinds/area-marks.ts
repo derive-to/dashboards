@@ -44,7 +44,7 @@ function bandNodes(bands: Bands, look: AreaAt): SceneNode[] {
 				kind: "path",
 				part: "edge",
 				d: linePath(edges.top, look.curve),
-				stroke: SURFACE,
+				stroke: look.dense ? paintAt(look.paints, s) : SURFACE,
 				strokeWidth: MARK.hair,
 			},
 		];
@@ -53,6 +53,7 @@ function bandNodes(bands: Bands, look: AreaAt): SceneNode[] {
 
 /** What the bands are drawn with: each one's colour and series, how they bend, and the buckets they run over. */
 type AreaAt = {
+	dense: boolean;
 	paints: readonly Paint[];
 	/** Each band's series, as the data names it. */
 	keys: readonly string[];
@@ -112,7 +113,12 @@ export function bandsIn(
 	const bands = bandsOf(spans, frame);
 	return {
 		nodes: settledAndOpen(
-			bandNodes(bands, { ...look, keys: series.map((s) => s.key), buckets: frame.buckets }),
+			bandNodes(bands, {
+				...look,
+				dense: frame.time.band < 1,
+				keys: series.map((s) => s.key),
+				buckets: frame.buckets,
+			}),
 			frame,
 		),
 		labelY: (s) => {

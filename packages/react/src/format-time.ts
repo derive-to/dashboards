@@ -28,11 +28,21 @@ const BUCKET_FORMATS: Record<Exclude<Grain, "hour">, Intl.DateTimeFormatOptions>
  * the month a (possibly fiscal) quarter starts. The label names a calendar date, so it is formatted as that date,
  * not as an instant in any zone. Hour labels stay as sent.
  */
-export function formatBucket(label: string, grain: Grain, locale?: string): string {
+export function formatBucket(
+	label: string,
+	grain: Grain,
+	locale?: string,
+	withYear = false,
+): string {
 	if (grain === "hour" || !DATE_LABEL.test(label)) return label;
 	const [year = 0, month = 1, day = 1] = label.split("-").map(Number);
-	const date = new Date(Date.UTC(year, month - 1, day));
-	return dateFormat(locale, { ...BUCKET_FORMATS[grain], timeZone: "UTC" }).format(date);
+	const date = new Date(0);
+	date.setUTCFullYear(year, month - 1, day);
+	return dateFormat(locale, {
+		...BUCKET_FORMATS[grain],
+		...(withYear ? { year: "numeric" } : {}),
+		timeZone: "UTC",
+	}).format(date);
 }
 
 /** An instant (text time to the microsecond) as a date and time, in a zone (the dashboard's) or the viewer's own. */

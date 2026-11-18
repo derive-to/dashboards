@@ -29,7 +29,11 @@ function chosenOf(stops: readonly HoverStop[], was: Told) {
 
 /** Where a key moves: to another stop, else to another item of the chosen stop; nowhere for none. */
 function moveOf(key: string, hover: Hover, was: Told, chosen: ReturnType<typeof chosenOf>) {
-	const next = stepStop(key, hover.snap, { index: was?.index, count: hover.stops.length });
+	const next = stepStop(key, hover.snap, {
+		index: was?.index,
+		count: hover.stops.length,
+		across: hover.matrix?.rowMajor === true ? hover.matrix.columns.length : undefined,
+	});
 	if (next !== undefined) return { stop: next };
 	const item =
 		chosen === undefined

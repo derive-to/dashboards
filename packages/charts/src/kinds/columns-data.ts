@@ -23,8 +23,8 @@ const ROUNDING = 1e-9;
  * How many buckets a column holds so that it is `needed` pixels wide, where one bucket's band
  * is `band` wide: the fewest that are enough, and one when a bucket's own column is.
  */
-export const sizeFor = (band: number, needed: number) =>
-	band > 0 ? Math.max(1, Math.ceil(needed / (band * FILL) - ROUNDING)) : 1;
+export const sizeFor = (band: number, needed: number, fill = FILL) =>
+	band > 0 ? Math.max(1, Math.ceil(needed / (band * fill) - ROUNDING)) : 1;
 
 /** A column: the buckets drawn in it, and the stretch of time it stands over. */
 type Slot = {
@@ -104,7 +104,11 @@ function valuedIn(series: readonly Series[], slot: Slot): number {
  * is not, as it does in a column of one bucket), else over the buckets where it has a value.
  * Worked out as it goes, so values near the largest a float holds do not add up past it.
  */
-function meanIn(values: readonly Value[], slot: Slot, of: number | undefined): Value {
+export function meanIn(
+	values: readonly Value[],
+	slot: Pick<Slot, "from" | "to">,
+	of?: number,
+): Value {
 	let mean = 0;
 	let count = 0;
 	for (let i = slot.from; i < slot.to; i++) {

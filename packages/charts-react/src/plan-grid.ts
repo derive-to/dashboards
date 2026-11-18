@@ -1,4 +1,10 @@
-import { type GridData, gridChart, type HoverStop, pairKey } from "@derive-to/dashboards-charts";
+import {
+	type GridData,
+	gridChart,
+	type HoverStop,
+	pairKey,
+	type TimeX,
+} from "@derive-to/dashboards-charts";
 import { roleOf } from "@derive-to/dashboards-core";
 import {
 	type Drawn,
@@ -7,7 +13,6 @@ import {
 	type TileRendererProps,
 } from "@derive-to/dashboards-react";
 import { type From, measureOf, timeTableOf } from "./from-answer";
-import { fitGrid } from "./grid-fit";
 import { leftOut, noValue, type Plan } from "./plan-parts";
 import { keyedPoints } from "./point-keys";
 
@@ -21,6 +26,7 @@ import { keyedPoints } from "./point-keys";
  */
 type Grid = {
 	data: GridData;
+	time?: TimeX;
 	cells: ReadonlyMap<string, { point: number; series: Series }>;
 	unplaced?: readonly string[];
 };
@@ -62,7 +68,12 @@ function overTime(props: TileRendererProps, drawn: Drawn, from: From): Grid | un
 	const values = timed.data.series.map((s) => [...s.values]);
 	// Each cell is written as the answer writes it, as a line's or a bar's value is.
 	const texts = timed.data.series.map((s) => [...(s.texts ?? [])]);
-	return { data: { rows, columns, values, texts }, cells, unplaced: timed.unplaced };
+	return {
+		data: { rows, columns, values, texts },
+		cells,
+		time: timed.data.x,
+		unplaced: timed.unplaced,
+	};
 }
 
 /** The first field's values down, the second's (or the one measure) across. */
@@ -105,16 +116,18 @@ export function gridPlan(props: TileRendererProps, drawn: Drawn, from: From): Pl
 	return {
 		drawn,
 		drew: "heatmap",
-		draw: (env) => {
-			// Only buckets of time share a column: the values of a field are each their own.
-			const fit =
-				timed === undefined ? { data: grid.data, measure } : fitGrid(grid.data, measure, env.width);
-			return gridChart(
-				fit.data,
-				{ measure: fit.measure, ...(rowTitle === undefined ? {} : { rowTitle }), ...slot },
+		draw: (env) =>
+			gridChart(
+				grid.data,
+				{
+					measure,
+					diverging: true,
+					...(grid.time === undefined ? {} : { time: grid.time }),
+					...(rowTitle === undefined ? {} : { rowTitle }),
+					...slot,
+				},
 				env,
-			);
-		},
+			),
 		pointOf: (stop) => cellOf(stop)?.point,
 		seriesOf: (_item, stop) => cellOf(stop)?.series,
 		notDrawn: leftOut(others, { drawn, props, more: grid.unplaced ?? [] }),

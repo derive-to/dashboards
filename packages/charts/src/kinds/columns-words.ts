@@ -14,12 +14,17 @@ import type { TimePlan } from "./time-chart";
  * columns do not all hold as many: months of different lengths, a longer last column); each
  * bucket's stop says how many its own column does.
  */
-export function mergedWords(merge: Merge, x: TimeX, env: Env): Pick<TimePlan, "also" | "noteAt"> {
+export function mergedWords(
+	merge: Merge,
+	x: TimeX,
+	env: Env,
+): Pick<TimePlan, "also" | "noteAt" | "footnote"> {
 	if (merge.size <= 1) return {};
 	const words = wordsOf(env);
 	const each = counted(merge.size, x.grain);
 	const said = evenSize(merge) === merge.size ? each : `about ${each}`;
 	return {
+		footnote: words.merged(merge.size, x.grain, evenSize(merge) !== merge.size),
 		also: [`Merged: each column is the average of ${said}`],
 		noteAt: (bucket) => {
 			const slot = merge.slots[merge.slotOf[bucket] ?? -1];

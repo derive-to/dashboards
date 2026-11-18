@@ -1,6 +1,6 @@
 /*
  * The chart's look around the picture: the focus ring and the tooltip. The host includes this
- * file once (`import "@derive-to/dashboards-charts-react/chart.css"`); nothing imports it on its
+ * file once (`import "derive-dashboards/charts-react/chart.css"`); nothing imports it on its
  * own. A chart wears the theme's names for the same jobs (`theme.css`): its box is `dd-chart`,
  * marked `data-drillable="true"` when some value of it opens, as the theme marks a chart, and
  * `data-opens="true"` while the value under the pointer or the keyboard opens; its
@@ -32,12 +32,14 @@
 
 	.dd-c-tip {
 		display: grid;
-		grid-template-columns: auto minmax(0, 1fr) auto auto;
+		grid-template-columns: auto minmax(3ch, 1fr) minmax(0, auto);
 		row-gap: 3px;
 		align-items: center;
-		/* Never wider than the stage it lies over, however narrow the tile: 24px is its padding and border. */
-		min-width: min(132px, calc(100% - 24px));
-		max-width: min(280px, calc(100% - 24px));
+		box-sizing: border-box;
+		min-width: min(132px, 100%);
+		max-width: min(304px, 100%);
+		max-height: 100%;
+		overflow: auto;
 		padding: 8px 11px 9px;
 		background: var(--dd-surface);
 		color: var(--dd-ink);
@@ -50,7 +52,8 @@
 		font-size: 12px;
 		line-height: 16px;
 		font-variant-numeric: tabular-nums;
-		white-space: nowrap;
+		white-space: normal;
+		overflow-wrap: anywhere;
 		z-index: 2;
 	}
 	/* A long name breaks over lines inside the tooltip: it is never drawn past the tooltip's edge. */
@@ -79,6 +82,7 @@
 	.dd-c-tip-label {
 		grid-column: 2;
 		overflow: hidden;
+		white-space: nowrap;
 		text-overflow: ellipsis;
 		color: var(--dd-muted);
 	}
@@ -94,7 +98,7 @@
 		text-align: right;
 	}
 	.dd-c-tip-aside {
-		grid-column: 4;
+		grid-column: 2 / -1;
 		padding-left: 8px;
 		color: var(--dd-muted);
 		text-align: right;

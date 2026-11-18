@@ -1,4 +1,5 @@
 import { said, topAsWritten } from "../data/format";
+import { keyOf, type Named } from "../data/rows";
 import type { Measure } from "../data/types";
 import { counted, noValue, shownOf, summary } from "../describe";
 import type { HoverStop } from "../scene/types";
@@ -24,6 +25,7 @@ function stopOf(place: Spot | Cell, data: GridData, at: GridAt): HoverStop {
 	const value = "value" in place ? place : undefined;
 	return {
 		key: place.key,
+		cell: [place.row, place.column],
 		...middle,
 		title: `${row} · ${column}`,
 		band: place.box,
@@ -33,7 +35,9 @@ function stopOf(place: Spot | Cell, data: GridData, at: GridAt): HoverStop {
 				: [
 						{
 							key: "value",
-							label: at.measure.label,
+							label: [at.measure.label, data.columns[place.column]?.note]
+								.filter(Boolean)
+								.join(" · "),
 							value: writtenAt(data, place) ?? at.measure.text(value.value),
 							color: colorOf(value, at),
 							...middle,
@@ -76,6 +80,25 @@ export function describeGrid(data: GridData, at: Wording & { shown: number }): s
 			shownOf(data.rows.length, at.shown, "row"),
 			counted(data.columns.length, "column"),
 		],
-		[highestOf(data, at.measure), noValue(cells.filter((v) => v === null).length, "cell")],
+		[
+			...new Set(
+				data.columns.flatMap((column) => (column.note === undefined ? [] : [column.note])),
+			),
+			highestOf(data, at.measure),
+			noValue(cells.filter((v) => v === null).length, "cell"),
+		],
 	);
+}
+
+/** How the grid's one-cell stops are read as a table and traversed by keyboard. */
+export function matrixOf(data: GridData, rows: readonly Named[], heading: string) {
+	return {
+		heading,
+		rowMajor: true,
+		rows: rows.map((row) => ({ key: keyOf(row), label: row.label })),
+		columns: data.columns.map((column) => ({
+			key: keyOf(column),
+			label: [column.label, column.note].filter(Boolean).join(" · "),
+		})),
+	};
 }

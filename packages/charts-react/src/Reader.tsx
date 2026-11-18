@@ -5,7 +5,7 @@ import type { Lit } from "./useStop";
 // What a screen reader is told of a chart: the chart as a table, read with a screen reader's
 // table keys, and the stop the keyboard lights, said in sentences. Both are made from the
 // scene's own hover stops, so every kind of chart has them, and they say what the tooltips say.
-// They are out of sight by the theme's `dd-sr-only`.
+// The reader-only boxes carry their own clipping and positioning so hosts can omit the theme.
 //
 // The table says what the picture shows: the rows drawn, no more. Rows there was no room to
 // draw are counted in the summary ("30 rows, 3 shown"), as the picture counts them. The summary
@@ -38,24 +38,71 @@ const rowTitle = (stop: HoverStop) =>
 /** What the table is drawn from: the scene, its caption, and the word for a value a stop lacks. */
 type TableOf = { scene: Scene; caption?: string | undefined; noValue?: string | undefined };
 
-/**
- * A visually hidden table of the scene's stops: a row per stop, headed by its title, and a
- * column per item key, under the caption given. A stop with no value in a column (a gap) has
- * `noValue` there, the caller's word for a missing value; blank when left out.
- */
+/** These elements must stay outside the measured stage's flex layout, even without a theme. */
+export const readerStyle = {
+	position: "absolute",
+	width: 1,
+	height: 1,
+	padding: 0,
+	margin: -1,
+	overflow: "hidden",
+	clipPath: "inset(50%)",
+	whiteSpace: "nowrap",
+	border: 0,
+} as const;
+
+type TableRow = HoverColumn & { cells: (string | undefined)[] };
+type Table = { heading?: string | undefined; columns: readonly HoverColumn[]; rows: TableRow[] };
+
+/** The same axes the chart uses. A panel's stop is one cell, while a line stop holds a whole row. */
+function tableOf(scene: Scene): Table {
+	const hover = scene.hover;
+	if (hover === undefined) return { columns: [], rows: [] };
+	const { matrix, stops } = hover;
+	if (matrix !== undefined) {
+		const rows = matrix.rows.map((row): TableRow => ({ ...row, cells: [] }));
+		for (const { cell, items } of stops) {
+			const row = cell === undefined ? undefined : rows[cell[0]];
+			const item = items[0];
+			if (row !== undefined && cell !== undefined && item !== undefined)
+				row.cells[cell[1]] = cellText(item);
+		}
+		return { columns: matrix.columns, rows, heading: matrix.heading };
+	}
+	const columns = columnsOf(hover);
+	const slots = new Map(columns.map((c, i) => [c.key, i]));
+	return {
+		columns,
+		rows: stops.map((stop) => {
+			const cells: (string | undefined)[] = [];
+			for (const item of stop.items) {
+				const i = slots.get(item.key);
+				if (i !== undefined) cells[i] = cellText(item);
+			}
+			return { key: stop.key, label: rowTitle(stop), cells };
+		}),
+	};
+}
+
+const TABLES = new WeakMap<Scene, Table>();
+function readTable(scene: Scene) {
+	const known = TABLES.get(scene);
+	if (known !== undefined) return known;
+	const table = tableOf(scene);
+	TABLES.set(scene, table);
+	return table;
+}
+
 function TableOfScene({ scene, caption, noValue = "" }: TableOf) {
-	const stops = scene.hover?.stops ?? [];
-	if (scene.hover === undefined || stops.length === 0) return null;
-	const columns = columnsOf(scene.hover);
-	// The table is hidden by a box around it: a table takes the width of what it holds whatever
-	// width it is told, so the class on the table itself would widen a narrow page.
+	const { rows, columns, heading } = readTable(scene);
+	if (rows.length === 0) return null;
 	return (
-		<div className="dd-sr-only">
+		<div className="dd-sr-only" style={readerStyle}>
 			<table>
 				{caption === undefined ? null : <caption>{caption}</caption>}
 				<thead>
 					<tr>
-						<td />
+						<td>{heading}</td>
 						{columns.map((column) => (
 							<th key={column.key} scope="col">
 								{column.label}
@@ -64,48 +111,41 @@ function TableOfScene({ scene, caption, noValue = "" }: TableOf) {
 					</tr>
 				</thead>
 				<tbody>
-					{stops.map((stop) => {
-						const cells = new Map(stop.items.map((item) => [item.key, cellText(item)]));
-						return (
-							<tr key={stop.key}>
-								<th scope="row">{rowTitle(stop)}</th>
-								{columns.map((column) => (
-									<td key={column.key}>{cells.get(column.key) ?? noValue}</td>
-								))}
-							</tr>
-						);
-					})}
+					{rows.map((row) => (
+						<tr key={row.key}>
+							<th scope="row">{row.label}</th>
+							{columns.map((column, i) => (
+								<td key={column.key}>{row.cells[i] ?? noValue}</td>
+							))}
+						</tr>
+					))}
 				</tbody>
 			</table>
 		</div>
 	);
 }
 
-/** The words a scene's table is made of: its columns, and each stop's key, heading and cells. */
-function wordsOf(scene: Scene): string {
-	const { hover } = scene;
-	if (hover === undefined) return "";
-	const rows = hover.stops.map((stop) => [
-		stop.key,
-		rowTitle(stop),
-		stop.items.map((item) => [item.key, cellText(item)]),
-	]);
-	return JSON.stringify([columnsOf(hover), rows]);
+const sameHeading = (a: HoverColumn, b: HoverColumn | undefined) =>
+	a.key === b?.key && a.label === b.label;
+
+function sameWords(a: Table, b: Table): boolean {
+	if (
+		a.heading !== b.heading ||
+		a.rows.length !== b.rows.length ||
+		a.columns.length !== b.columns.length
+	)
+		return false;
+	if (!a.columns.every((c, i) => sameHeading(c, b.columns[i]))) return false;
+	return a.rows.every((row, i) => {
+		const other = b.rows[i];
+		return sameHeading(row, other) && a.columns.every((_c, j) => row.cells[j] === other?.cells[j]);
+	});
 }
 
-/** Each scene's words, worked out once: a scene is compared with the one before and the one after. */
-const WORDS = new WeakMap<Scene, string>();
-function wordsOnce(scene: Scene): string {
-	const known = WORDS.get(scene) ?? wordsOf(scene);
-	WORDS.set(scene, known);
-	return known;
-}
-
-/** Whether two tables read the same: one caption, one word for no value, and the same words. */
 export const sameTable = (a: TableOf, b: TableOf) =>
 	a.caption === b.caption &&
 	a.noValue === b.noValue &&
-	(a.scene === b.scene || wordsOnce(a.scene) === wordsOnce(b.scene));
+	(a.scene === b.scene || sameWords(readTable(a.scene), readTable(b.scene)));
 
 /**
  * The hidden table, made again only when it would read differently. A pointer moving over the
@@ -154,7 +194,7 @@ export function liveText(lit: Lit | undefined, stop: HoverStop | undefined, sayi
 /** The polite live region a chart says its keyboard moves in. */
 export function Live({ said }: { said: string }) {
 	return (
-		<div className="dd-sr-only" aria-live="polite">
+		<div className="dd-sr-only" style={readerStyle} aria-live="polite">
 			{said}
 		</div>
 	);

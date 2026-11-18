@@ -1,11 +1,12 @@
 import { ENGLISH, type HoverItem, type HoverStop, type Words } from "@derive-to/dashboards-charts";
+import { sharedDisplay } from "@derive-to/dashboards-core";
 import type { Messages, TileRendererProps } from "@derive-to/dashboards-react";
 import { useMemo } from "react";
 import { Chart } from "./Chart";
 import { type Kind, type Plan, planOf, rowOf } from "./plan";
 import { itemText } from "./Reader";
 
-// Line and bar tiles for Derive Dashboards, drawn by the charts package. Over time, a line tile
+// Chart tiles for Derive Dashboards, drawn by the charts package. Over time, a line tile
 // draws lines and a bar tile columns; when the x axis is a category, both draw bars. What a
 // chart does not draw is named under it. A click opens the row behind the value nearest it;
 // with the keyboard, up and down choose a value of a stop over time (a bar by category holds
@@ -50,25 +51,16 @@ export function selectOf(props: TileRendererProps, plan: Plan) {
 	};
 }
 
-/**
- * The chart's words in the dashboards' own, field by field. The dashboards have a word for a
- * period still running and for the rows there was no room for. For the rest they have none,
- * so English stays: a comparison's "before" and "vs", and the funnel's, waterfall's and
- * histogram's words, which these tiles never draw.
- *
- * Known gap: `partial`, the note on a bucket the data covers only part of ("part of the
- * period"), is drawn by these tiles: it reaches the tooltip, the table and the live text, in
- * English on a translated dashboard, beside "so far" in the dashboards' words. The dashboards'
- * `Messages` has no word for it; until it has, English stays (README, Known gaps).
- */
+/** Wording for marks and tooltips. Hosts can translate notes about partial and merged periods. */
 export const chartWords = (messages: Messages): Words => ({
 	soFar: messages.soFar,
 	before: ENGLISH.before,
 	versus: ENGLISH.versus,
-	// Known gap: drawn by these tiles, yet English, as `Messages` has no word for it (above).
-	partial: ENGLISH.partial,
+	partial: messages.chartPartial ?? ENGLISH.partial,
+	averaged: messages.chartAveraged ?? ENGLISH.averaged,
+	merged: messages.chartMerged ?? ENGLISH.merged,
 	more: messages.moreRows,
-	funnel: ENGLISH.funnel,
+	funnel: messages.chartFunnel ?? ENGLISH.funnel,
 	waterfall: ENGLISH.waterfall,
 	histogram: ENGLISH.histogram,
 });
@@ -76,26 +68,37 @@ export const chartWords = (messages: Messages): Words => ({
 /**
  * A tile's chart, filling its box, with what it does not draw named under the picture, inside
  * the chart's box. The chart lays the picture over the note inline, so it holds without any
- * stylesheet; its look (the tooltip, the focus ring) is in `chart.css`, and what is hidden
- * (`dd-sr-only`) needs the theme's stylesheet.
+ * stylesheet; its look (the tooltip, the focus ring) is in `chart.css`, and its reader table stays out of layout even without the theme.
  */
 function Tile({ props, kind }: { props: TileRendererProps; kind: Kind }) {
 	const { answer, slots, locale, messages, widget } = props;
 	// The plan is made again only when the answer or how it reads changes, so its `draw` is stable.
-	// biome-ignore lint/correctness/useExhaustiveDependencies: the fields read are listed, not the props object
 	const plan = useMemo(
-		() => planOf(props, kind),
-		[answer, slots, locale, messages, widget.display, kind],
+		() =>
+			planOf(
+				{
+					answer,
+					messages,
+					widget,
+					...(slots === undefined ? {} : { slots }),
+					...(locale === undefined ? {} : { locale }),
+				},
+				kind,
+			),
+		[answer, slots, locale, messages, widget, kind],
 	);
 	const words = useMemo(() => chartWords(messages), [messages]);
 	// With no value to draw (an answer with no value column, or none with a value), a chart
 	// would be an empty box: the tile says so as the dashboards say it of an answer with no
 	// rows, in their words and their class for a tile's state. A tile is never blank.
 	if (plan === undefined || plan.empty)
-		return <div className="dd-tile-state">{messages.noData}</div>;
+		return (
+			<div className="dd-tile-state">{sharedDisplay(widget.display).empty ?? messages.noData}</div>
+		);
 	return (
 		<Chart
 			draw={plan.draw}
+			noPlot={messages.chartTooSmall ?? "Enlarge the tile to see the chart."}
 			words={words}
 			caption={messages.chartTable({ title: widget.title, kind: plan.drew, points: plan.points })}
 			// Known gap: the dashboards have one word for a number with no value, the table's
