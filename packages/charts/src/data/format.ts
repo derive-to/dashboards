@@ -1,8 +1,11 @@
-import type { Measure } from "./types";
+import type { Measure, Series } from "./types";
 
-// Measures for data that comes with no semantic layer: a chart drawn on its own. Inside
-// Derive Dashboards a measure is made from the answer's column instead, which already says its
-// unit, whether it is a rate, and how the product formats it.
+// How numbers are written, and what follows from how they are written. `measure` makes a
+// measure for data that comes with no semantic layer (inside Derive Dashboards a measure is
+// made from the answer's column instead, which already says its unit, whether it is a rate, and
+// how the product formats it). The rest reads numbers as a reader does: a host's own text for
+// a value, and which of two written numbers is the larger, so a chart never says of two
+// numbers that read alike that one is more.
 
 export type MeasureStyle = {
 	/** An ISO 4217 code: the values are money. */
@@ -15,41 +18,187 @@ export type MeasureStyle = {
 	locale?: string;
 };
 
-/** A measure whose values are plain numbers, money or percents, formatted by the locale's rules. */
-export function measure(label: string, style: MeasureStyle = {}): Measure {
-	const kind: Intl.NumberFormatOptions =
+/** The minus sign a number is written with: the true one, as wide as a plus, not a hyphen. */
+const typeset = (text: string) => text.replace("-", "\u2212");
+
+/** What every form of a measure's numbers shares: its unit, and how nothing and whole numbers are written. */
+function unitOf(style: MeasureStyle): Intl.NumberFormatOptions {
+	const unit: Intl.NumberFormatOptions =
 		style.currency === undefined
 			? style.percent === true
 				? { style: "percent" }
 				: {}
 			: { style: "currency", currency: style.currency };
-	const compact = new Intl.NumberFormat(style.locale, {
-		...kind,
-		...(style.percent === true ? {} : { notation: "compact" as const }),
+	return {
+		...unit,
+		// A value that rounds to nothing is written as nothing, never as "-0%".
+		signDisplay: "negative",
 		// Stated outright: some runtimes give money two decimals in the short form unless told.
 		minimumFractionDigits: 0,
+	};
+}
+
+/** How a measure's numbers are written in full: money keeps its cents when it has any ($4.99), and drops them when it has none ($1,200). */
+function fullOf(style: MeasureStyle): Intl.NumberFormatOptions {
+	if (style.currency !== undefined)
+		return {
+			minimumFractionDigits: 2,
+			maximumFractionDigits: 2,
+			trailingZeroDisplay: "stripIfInteger",
+		};
+	return { maximumFractionDigits: style.percent === true ? 1 : 2 };
+}
+
+/** A measure whose values are plain numbers, money or percents, formatted by the locale's rules. */
+export function measure(label: string, style: MeasureStyle = {}): Measure {
+	const unit = unitOf(style);
+	const percent = style.percent === true;
+	const compact = new Intl.NumberFormat(style.locale, {
+		...unit,
+		...(percent ? {} : { notation: "compact" as const }),
 		maximumFractionDigits: 1,
 	});
-	const whole = new Intl.NumberFormat(style.locale, {
-		...kind,
-		minimumFractionDigits: 0,
-		maximumFractionDigits: 0,
-	});
+	const whole = new Intl.NumberFormat(style.locale, { ...unit, maximumFractionDigits: 0 });
 	// Whole percents read cleanly (67%); below 10% one decimal keeps small rates apart (4.5%).
 	const short = (value: number) =>
-		style.percent === true && Math.abs(value) >= 0.1 ? whole.format(value) : compact.format(value);
-	const full = new Intl.NumberFormat(style.locale, {
-		...kind,
-		minimumFractionDigits: 0,
-		maximumFractionDigits: style.percent === true ? 1 : style.currency === undefined ? 2 : 0,
-	});
+		percent && Math.abs(value) >= 0.1 ? whole.format(value) : compact.format(value);
+	const full = new Intl.NumberFormat(style.locale, { ...unit, ...fullOf(style) });
 	return {
 		label,
-		tick: short,
-		text: (value) => full.format(value),
+		...(percent ? { share: true } : {}),
+		tick: (value) => typeset(short(value)),
+		text: (value) => typeset(full.format(value)),
 		...(style.whole === undefined ? {} : { whole: style.whole }),
 		// A percent is a rate: it is never summed.
-		additive: style.additive ?? style.percent !== true,
+		additive: style.additive ?? !percent,
 		...(style.better === undefined ? {} : { better: style.better }),
 	};
+}
+
+/** Writes a share of a whole as a percent. A chart makes one and hands it to all that say a share. */
+export type Percent = (share: number) => string;
+
+/**
+ * How a share of a whole is written wherever a chart says one (a step's share of the first, a
+ * bin's share of all values, a change): the full form of a percent, 66.7%.
+ */
+export function percentText(locale?: string): Percent {
+	return measure("", { percent: true, ...(locale === undefined ? {} : { locale }) }).text;
+}
+
+/**
+ * A series' value at a place as it is written: the host's own text for it when it gave one,
+ * else the measure's. Nothing where there is no value.
+ */
+export function textAt(series: Series, index: number): string | undefined {
+	const value = series.values[index] ?? null;
+	if (value === null) return undefined;
+	return said(series.texts?.[index]) ?? series.measure.text(value);
+}
+
+/**
+ * How a host writes a number of points: "4 pts" for 4. It is given a size, never below zero:
+ * each kind says which way the change went itself (a sign, an arrow, a word), so one writer
+ * serves every kind.
+ */
+export type Points = (size: number) => string;
+
+/** A size with the sign of the way it went: "+4 pts", "−4 pts", and as it is for no change. */
+export const signed = (sign: number, size: string) =>
+	sign > 0 ? `+${size}` : sign < 0 ? `−${size}` : size;
+
+/** A change as it is written, with no sign, and which way it reads as having gone: above zero up, below it down, zero for no change. */
+export type Written = { text: string | undefined; sign: number };
+
+/**
+ * How far something changed between two values, as it may be written, and which way it reads
+ * as having gone: the one rule every kind that writes a change goes by. A change in a share is
+ * written in points when the host says how, and it went the way it moved unless its points
+ * read as the points of none or its two values read alike. With no points writer it is not
+ * written at all (40% to 46% is not "6%"): the kind says it another way (an arrow alone, its
+ * two values), and it went the way its two values read. Any other measure's change is the
+ * kind's `own` to write and read.
+ */
+export function changeWritten(
+	ends: { from: number; to: number },
+	reads: Pick<Measure, "share" | "text">,
+	how: { points: Points | undefined; own: () => Written },
+): Written {
+	if (reads.share !== true) return how.own();
+	const went = orderAsWritten(ends.to, ends.from, reads.text);
+	if (how.points === undefined) return { text: undefined, sign: went };
+	const size = how.points(Math.abs(ends.to - ends.from));
+	return { text: size, sign: size === how.points(0) ? 0 : went };
+}
+
+/** The arrow that says which way a change went, beside the colour that says it too: none for no change. */
+export const arrowOf = (sign: number) => (sign > 0 ? "↑" : sign < 0 ? "↓" : "");
+
+/** A text with the arrow of the way it went before it ("↑ 88%"), in every kind; the text alone for no change. */
+export const arrowed = (sign: number, text: string) =>
+	sign === 0 ? text : `${arrowOf(sign)} ${text}`;
+
+/** A host's own text for a value, when it gave one that says something: an empty text is none. */
+export const said = (text: string | undefined) =>
+	text === undefined || text === "" ? undefined : text;
+
+/**
+ * The sign of a change as it is written: nothing when its text is the text of no change. A
+ * chart colours, arrows and names a change by this, so it never calls a rise what its own
+ * number shows as zero.
+ */
+export function signAsWritten(change: number, text: (value: number) => string): -1 | 0 | 1 {
+	if (!(Math.abs(change) > 0) || text(Math.abs(change)) === text(0)) return 0;
+	return change > 0 ? 1 : -1;
+}
+
+/** Which way one written number stands to another: 0 when the two are written alike. */
+export function orderAsWritten(a: number, b: number, text: (value: number) => string): -1 | 0 | 1 {
+	if (text(a) === text(b) || a === b) return 0;
+	return a > b ? 1 : -1;
+}
+
+/**
+ * Which way a value moved from another, as the two are written: 0 when they read alike, or
+ * when the change between them reads as none. What a chart calls a rise or a fall.
+ */
+export function movedAsWritten(
+	from: number,
+	to: number,
+	text: (value: number) => string,
+): -1 | 0 | 1 {
+	return orderAsWritten(to, from, text) === 0 ? 0 : signAsWritten(to - from, text);
+}
+
+/**
+ * The one of some things with the largest value, as the values are written; nothing when there
+ * are fewer than two things, or when the largest two that may be named read alike: a chart
+ * names no "highest" of one thing alone, and none among equals. `counts` says which of the
+ * things may be named (a waterfall's rises among its changes, a funnel's drops among its
+ * rates): the others only make up the two it takes to compare. Every kind's "highest",
+ * "largest" and "moved most" is picked here.
+ */
+export function topAsWritten<T>(
+	things: readonly T[],
+	value: (thing: T) => number,
+	text: (value: number) => string,
+	counts: (thing: T) => boolean = () => true,
+): T | undefined {
+	if (things.length < 2) return undefined;
+	const [first, second] = things
+		.filter((thing) => counts(thing))
+		.toSorted((a, b) => value(b) - value(a));
+	if (first === undefined) return undefined;
+	const tied = second !== undefined && orderAsWritten(value(first), value(second), text) === 0;
+	return tied ? undefined : first;
+}
+
+/**
+ * Whether a change went its measure's better way: 1 the better way, -1 the worse, 0 for a change
+ * that reads as none or a measure that says neither way is better. The colour of a change and
+ * the words about it both go by this, so they cannot disagree.
+ */
+export function betterWay(sign: number, reads: Pick<Measure, "better">): -1 | 0 | 1 {
+	if (reads.better === undefined || sign === 0) return 0;
+	return sign > 0 === (reads.better === "up") ? 1 : -1;
 }

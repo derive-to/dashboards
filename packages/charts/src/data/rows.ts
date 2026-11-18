@@ -1,0 +1,57 @@
+// What every row, step or point a chart is given has in common: the label it is drawn with,
+// and the name the data knows it by. Two rows may share a label; no two share a key. This file
+// owns identity: what a thing's key is, what the key of a thing in two parts is (a cell, a bar
+// of one series in one bucket), and the order rows are ranked in. It also says where a list of
+// values ends, which every "last value" in a chart asks.
+
+/** A thing a chart draws one of: a row, a step, a point. */
+export type Named = {
+	label: string;
+	/** Its name in the data, when two may share a label; its label when left out. */
+	key?: string;
+};
+
+/** A thing's identity: its key, else its label. A hover stop, a focus and a mark all use this. */
+export const keyOf = (thing: Named) => thing.key ?? thing.label;
+
+/** The place of the last value there is in a list; -1 when there is none. */
+export const lastAt = (values: readonly (number | null)[]) =>
+	values.findLastIndex((v) => v !== null);
+
+/**
+ * The identity of a thing in two parts: a series and a bucket, a row and a column. Written so
+ * no two pairs can read alike, whatever is in their parts: a label may hold any character.
+ */
+export const pairKey = (first: string, second: string) => JSON.stringify([first, second]);
+
+/**
+ * Rows in ranked order: those with a value to rank by first, largest first, then those with
+ * none, then those `last` names (Other); ties, and every row when the order is given, keep the
+ * order they came in.
+ */
+export function ranked<T>(
+	rows: readonly T[],
+	by: { value: (row: T) => number | null; given: boolean; last?: (row: T) => boolean },
+): T[] {
+	const group = (row: T) => {
+		if (by.last?.(row) === true) return 2;
+		return by.value(row) === null && !by.given ? 1 : 0;
+	};
+	const size = (row: T) => (by.given ? 0 : (by.value(row) ?? 0));
+	return rows
+		.map((row, index) => ({ row, index }))
+		.toSorted(
+			(a, b) => group(a.row) - group(b.row) || size(b.row) - size(a.row) || a.index - b.index,
+		)
+		.map(({ row }) => row);
+}
+
+/** The things that may be ranked: Other is what was left over, so it is never the highest or the lowest. */
+export const rankable = <T extends { other?: boolean }>(things: readonly T[]): T[] =>
+	things.filter((thing) => thing.other !== true);
+
+/** Some things with Other after the rest, in the order given otherwise: Other is what was left over, so it comes last in a ranking, and on top of a stack. */
+export const otherLast = <T extends { other?: boolean }>(things: readonly T[]): T[] => [
+	...things.filter((thing) => thing.other !== true),
+	...things.filter((thing) => thing.other === true),
+];

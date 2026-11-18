@@ -1,4 +1,6 @@
+import { defs, ids } from "./defs";
 import { type Attrs, attrs, escapeText, round, stamp } from "./markup";
+import { paintCss, SURFACE } from "./paint";
 import type {
 	Box,
 	CircleNode,
@@ -23,9 +25,12 @@ export type SvgOptions = {
 	id?: string;
 	/** A colour for each token, for a picture with no stylesheet. */
 	theme?: Readonly<Record<string, string>>;
-	/** The font family; the page's `--dd-font` by default. */
+	/** The font family: the page's `--dd-font` by default, and the system's font in a picture given a `theme`. */
 	font?: string;
 };
+
+/** The width of the surface ring behind a text that asks for a halo. */
+const HALO = 3;
 
 /** The page's own font when the page styles the picture; a system face when it stands alone. */
 const PAGE_FONT = "var(--dd-font, system-ui, sans-serif)";
@@ -43,16 +48,13 @@ const isFade = (fill: Fill | undefined): fill is Fade => typeof fill === "object
 const flat = (nodes: readonly SceneNode[]): SceneNode[] =>
 	nodes.flatMap((node) => (node.kind === "group" ? [node, ...flat(node.children)] : [node]));
 
-/** The distinct values some nodes hold, each with an id. */
-function ids(values: readonly unknown[], prefix: string): Map<string, string> {
-	const keys = [...new Set(values.map((value) => JSON.stringify(value)))];
-	return new Map(keys.map((key, i) => [key, `${prefix}${String(i)}`]));
-}
-
-/** The picture as SVG text. */
-export function renderSvg(scene: Scene, options: SvgOptions = {}): string {
-	const all = flat(scene.nodes);
-	const id = options.id ?? `dd-${stamp(JSON.stringify(scene.nodes))}`;
+/**
+ * Some nodes as SVG text, with the fades and clip boxes they refer to and no `<svg>` around
+ * them: for a layer drawn over a picture, such as what lights at a hover stop.
+ */
+export function renderNodes(nodes: readonly SceneNode[], options: SvgOptions = {}): string {
+	const all = flat(nodes);
+	const id = options.id ?? `dd-${stamp(JSON.stringify(nodes))}`;
 	const fades = ids(
 		all.flatMap((n) => ("fill" in n && isFade(n.fill) ? [n.fill] : [])),
 		`${id}-f`,
@@ -61,7 +63,7 @@ export function renderSvg(scene: Scene, options: SvgOptions = {}): string {
 		all.flatMap((n) => (n.kind === "group" && n.clip !== undefined ? [n.clip] : [])),
 		`${id}-c`,
 	);
-	const paint = (p: Paint) => (p.startsWith("--") ? (options.theme?.[p] ?? `var(${p})`) : p);
+	const paint = (p: Paint) => paintCss(p, options.theme);
 	const context: Context = {
 		paint,
 		fill: (fill) => {
@@ -71,6 +73,11 @@ export function renderSvg(scene: Scene, options: SvgOptions = {}): string {
 		clip: (box) =>
 			box === undefined ? undefined : `url(#${clips.get(JSON.stringify(box)) ?? ""})`,
 	};
+	return `${defs(fades, clips, paint)}${nodes.map((node) => nodeSvg(node, context)).join("")}`;
+}
+
+/** The picture as SVG text. */
+export function renderSvg(scene: Scene, options: SvgOptions = {}): string {
 	const root = attrs({
 		xmlns: "http://www.w3.org/2000/svg",
 		viewBox: `0 0 ${round(scene.width)} ${round(scene.height)}`,
@@ -81,31 +88,7 @@ export function renderSvg(scene: Scene, options: SvgOptions = {}): string {
 		"font-family": options.font ?? (options.theme === undefined ? PAGE_FONT : OWN_FONT),
 		style: "font-variant-numeric: tabular-nums",
 	});
-	const body = scene.nodes.map((node) => nodeSvg(node, context)).join("");
-	return `<svg${root}>${defs(fades, clips, paint)}${body}</svg>`;
-}
-
-/** The fades and clip boxes the picture refers to. */
-function defs(
-	fades: ReadonlyMap<string, string>,
-	clips: ReadonlyMap<string, string>,
-	paint: (p: Paint) => string,
-): string {
-	const stop = (color: string, at: number, opacity: number) =>
-		`<stop${attrs({ offset: at, "stop-color": color, "stop-opacity": opacity })}/>`;
-	const gradients = [...fades].map(([key, id]) => {
-		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the key is a Fade's own JSON
-		const fade = JSON.parse(key) as Fade;
-		const color = paint(fade.fade);
-		return `<linearGradient${attrs({ id, x1: 0, y1: 0, x2: 0, y2: 1 })}>${stop(color, 0, fade.from)}${stop(color, 1, fade.to)}</linearGradient>`;
-	});
-	const boxes = [...clips].map(([key, id]) => {
-		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the key is a Box's own JSON
-		const box = JSON.parse(key) as Box;
-		return `<clipPath${attrs({ id })}><rect${attrs({ ...box })}/></clipPath>`;
-	});
-	const all = [...gradients, ...boxes];
-	return all.length === 0 ? "" : `<defs>${all.join("")}</defs>`;
+	return `<svg${root}>${renderNodes(scene.nodes, options)}</svg>`;
 }
 
 const shared = (node: SceneNode): Attrs => ({
@@ -138,7 +121,6 @@ function pathSvg(node: PathNode, context: Context): string {
 		...shared(node),
 		d: node.d,
 		fill: context.fill(node.fill) ?? "none",
-		"fill-opacity": node.fillOpacity,
 		...stroke(node, context),
 		"stroke-linejoin": "round",
 		"stroke-linecap": "round",
@@ -228,8 +210,8 @@ function textSvg(node: TextNode, context: Context): string {
 		"font-size": node.size,
 		"font-weight": node.weight,
 		fill: context.paint(node.fill),
-		stroke: halo ? context.paint("--dd-surface") : undefined,
-		"stroke-width": halo ? 3 : undefined,
+		stroke: halo ? context.paint(SURFACE) : undefined,
+		"stroke-width": halo ? HALO : undefined,
 		"stroke-linejoin": halo ? "round" : undefined,
 		"paint-order": halo ? "stroke" : undefined,
 	})}>${runsSvg(node, context)}</text>`;

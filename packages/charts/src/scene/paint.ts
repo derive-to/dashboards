@@ -1,0 +1,20 @@
+import type { Paint } from "./types";
+
+// The colours a scene names. Marks name tokens, never colours: the page's stylesheet says what
+// `--dd-ink` is, so one scene is right in a light and a dark theme, and a host restyles a chart
+// with CSS alone. The names are the ones the Derive Dashboards stylesheet already defines, which
+// is why the hairline is `--dd-line` and bad is `--dd-danger`.
+
+export const INK: Paint = "--dd-ink";
+export const MUTED: Paint = "--dd-muted";
+/** Hairlines: the grid, a row's rule. */
+export const RULE: Paint = "--dd-line";
+export const SURFACE: Paint = "--dd-surface";
+/** The quiet grey of what is not the point: Other, and marks out of focus. */
+export const OTHER: Paint = "--dd-other";
+export const GOOD: Paint = "--dd-good";
+export const BAD: Paint = "--dd-danger";
+
+/** A paint as a CSS colour: a token's variable on a page, or its colour in a theme that is given. */
+export const paintCss = (paint: Paint, theme?: Readonly<Record<string, string>>): string =>
+	paint.startsWith("--") ? (theme?.[paint] ?? `var(${paint})`) : paint;

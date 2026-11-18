@@ -1,3 +1,4 @@
+import { said } from "../data/format";
 import type { Bucket, Grain, TimeX } from "../data/types";
 
 // What a bucket's name says of the calendar. A day or longer bucket is named by the local date
@@ -53,8 +54,32 @@ function zonedParts(zone: string | undefined): (ms: number) => Parts {
 /** The parts as a date Intl can format: the wall time, held as if it were UTC. */
 const asDate = (p: Parts) => new Date(Date.UTC(p.year, p.month - 1, p.day, p.hour));
 
-const text = (p: Parts, locale: string | undefined, options: Intl.DateTimeFormatOptions) =>
-	new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" }).format(asDate(p));
+/**
+ * Writes calendar parts in a locale. Making a date formatter is slow (a chart of ninety days
+ * would make hundreds), so a writer makes each form it is asked for once and keeps it for as
+ * long as the writer is: one writer serves all of one axis, or all of one chart's titles.
+ */
+export type DateWriter = {
+	text: (parts: Parts, options: Intl.DateTimeFormatOptions) => string;
+	range: (from: Parts, to: Date, options: Intl.DateTimeFormatOptions) => string;
+};
+
+/** A writer of calendar parts in a locale; the runtime's own when left out. */
+export function dateWriter(locale?: string): DateWriter {
+	const made = new Map<string, Intl.DateTimeFormat>();
+	const formatOf = (options: Intl.DateTimeFormatOptions) => {
+		const key = JSON.stringify(options);
+		const kept = made.get(key);
+		if (kept !== undefined) return kept;
+		const format = new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" });
+		made.set(key, format);
+		return format;
+	};
+	return {
+		text: (parts, options) => formatOf(options).format(asDate(parts)),
+		range: (from, to, options) => formatOf(options).formatRange(asDate(from), to),
+	};
+}
 
 /** How fine a tick's label is: an hour, a day, a month or a year. */
 export type TickKind = "hour" | "day" | "month" | "year";
@@ -65,20 +90,20 @@ export type TickKind = "hour" | "day" | "month" | "year";
  */
 export function tickText(
 	kind: TickKind,
-	at: { parts: Parts; before?: Parts | undefined },
-	locale?: string,
+	at: { parts: Parts; before?: Parts },
+	write: DateWriter,
 ): string {
 	const { parts, before } = at;
 	const newYear = before === undefined || before.year !== parts.year;
 	const newMonth = newYear || before.month !== parts.month;
-	if (kind === "year") return text(parts, locale, { year: "numeric" });
+	if (kind === "year") return write.text(parts, { year: "numeric" });
 	if (kind === "month")
-		return text(parts, locale, newYear ? { month: "short", year: "numeric" } : { month: "short" });
+		return write.text(parts, newYear ? { month: "short", year: "numeric" } : { month: "short" });
 	if (kind === "day")
-		return text(parts, locale, newMonth ? { month: "short", day: "numeric" } : { day: "numeric" });
+		return write.text(parts, newMonth ? { month: "short", day: "numeric" } : { day: "numeric" });
 	return parts.hour === 0
-		? text(parts, locale, { month: "short", day: "numeric" })
-		: text(parts, locale, { hour: "numeric" });
+		? write.text(parts, { month: "short", day: "numeric" })
+		: write.text(parts, { hour: "numeric" });
 }
 
 const DAY = 86_400_000;
@@ -94,23 +119,40 @@ const TITLES: Record<Exclude<Grain, "week" | "quarter">, Intl.DateTimeFormatOpti
  * A bucket's whole name, for a tooltip: "Tue, Nov 3, 2026", "Nov 2 – 8, 2026" for a week,
  * "Oct – Dec 2026" for a quarter.
  */
-export function bucketTitle(
+function bucketTitle(
 	bucket: Bucket,
 	at: { parts: Parts; grain: Grain },
-	locale?: string,
+	write: DateWriter,
 ): string {
 	const { parts, grain } = at;
-	if (grain !== "week" && grain !== "quarter") return text(parts, locale, TITLES[grain]);
-	const start = asDate(parts);
+	if (grain !== "week" && grain !== "quarter") return write.text(parts, TITLES[grain]);
 	// A week's last day is six days on; a quarter's last month, two months on.
 	const end =
 		grain === "week"
-			? new Date(start.getTime() + 6 * DAY)
+			? new Date(asDate(parts).getTime() + 6 * DAY)
 			: new Date(Date.UTC(parts.year, parts.month + 1, 1));
 	const options: Intl.DateTimeFormatOptions =
 		grain === "week"
 			? { month: "short", day: "numeric", year: "numeric" }
 			: { month: "short", year: "numeric" };
-	const range = new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" });
-	return bucket.to > bucket.from ? range.formatRange(start, end) : range.format(start);
+	return bucket.to > bucket.from ? write.range(parts, end, options) : write.text(parts, options);
+}
+
+/**
+ * Every bucket's whole name, for a tooltip and a summary: the host's own for it when it gave
+ * one, else the calendar's, read from the bucket's label when that is a date and from its first
+ * instant when it is not.
+ */
+export function bucketTitles(x: TimeX, locale?: string): string[] {
+	const parts = partsOf(x);
+	const write = dateWriter(locale);
+	return x.buckets.map((bucket, i) => {
+		const given = said(x.titles?.[i]);
+		if (given !== undefined) return given;
+		const own = parts[i];
+		// Every bucket has its parts; the label stands in only to keep this total.
+		return own === undefined
+			? bucket.label
+			: bucketTitle(bucket, { parts: own, grain: x.grain }, write);
+	});
 }

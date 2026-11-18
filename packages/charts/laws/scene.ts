@@ -1,16 +1,23 @@
-import type { Scene, SceneNode, TextMeasurer, TextNode } from "../src/index";
+import type { Part, Scene, SceneNode, TextMeasurer, TextNode } from "../src/index";
+import { runsOf } from "./scene-data";
 
-// What the laws ask of any scene, whatever chart made it: where each mark is, so a law can say
-// that nothing is drawn outside the picture.
+// What the laws ask of any scene, whatever chart made it: where each mark and each text is, so a
+// law can say that nothing is drawn outside the picture and that no two texts overlap. These are
+// worked out from the scene alone, never with the layout's own code, so a law is not judged by
+// what it tests.
 
 export type Bounds = { left: number; top: number; right: number; bottom: number };
 
-/** The pairs of numbers in a path made of absolute moves, lines and curves. */
+/** Every node of a scene, groups opened. */
+export const flat = (nodes: readonly SceneNode[]): SceneNode[] =>
+	nodes.flatMap((node) => (node.kind === "group" ? flat(node.children) : [node]));
+
+/** The box of a path made of moves, lines and curves: every point its numbers name. */
 function pathBounds(d: string): Bounds[] {
-	const numbers = [...d.matchAll(/-?\d+(?:\.\d+)?(?:e-?\d+)?/gu)].map((found) => Number(found[0]));
-	const xs = numbers.filter((_n, i) => i % 2 === 0);
-	const ys = numbers.filter((_n, i) => i % 2 === 1);
-	if (xs.length === 0 || ys.length === 0) return [];
+	const points = runsOf(d).flatMap((run) => run.every);
+	if (points.length === 0) return [];
+	const xs = points.map((p) => p.x);
+	const ys = points.map((p) => p.y);
 	return [
 		{
 			left: Math.min(...xs),
@@ -34,36 +41,45 @@ function textWidth(node: TextNode, measure: TextMeasurer): number {
 	);
 }
 
-/** A text's box, by its anchor and baseline. */
-function textBounds(node: TextNode, measure: TextMeasurer): Bounds {
-	const width = textWidth(node, measure);
-	const left = { start: node.x, middle: node.x - width / 2, end: node.x - width }[
-		node.anchor ?? "start"
+/** Where a text or a label is set: a point, and how its box hangs from it across and down. */
+export type Anchor = {
+	x: number;
+	y: number;
+	anchor?: "start" | "middle" | "end";
+	baseline?: "alphabetic" | "middle" | "hanging";
+};
+
+/**
+ * The box of a given size set at a point, by the rule every text is set by: from its left
+ * edge, its middle or its right edge across; from its baseline (the box above it), its middle,
+ * or its top down.
+ */
+export function anchored(at: Anchor, size: { width: number; height: number }): Bounds {
+	const { width, height } = size;
+	const left = { start: at.x, middle: at.x - width / 2, end: at.x - width }[at.anchor ?? "start"];
+	const top = { alphabetic: at.y - height, middle: at.y - height / 2, hanging: at.y }[
+		at.baseline ?? "alphabetic"
 	];
-	const top = { alphabetic: node.y - node.size, middle: node.y - node.size / 2, hanging: node.y }[
-		node.baseline ?? "alphabetic"
-	];
-	return { left, right: left + width, top, bottom: top + node.size };
+	return { left, right: left + width, top, bottom: top + height };
 }
 
-/** The box of every mark of a node; a group's children, whatever it is cut to. */
-function boundsOf(node: SceneNode, measure: TextMeasurer): Bounds[] {
+/** A text's box, by its anchor and baseline. */
+const textBounds = (node: TextNode, measure: TextMeasurer): Bounds =>
+	anchored(node, { width: textWidth(node, measure), height: node.size });
+
+/** The box of a mark that is not a group. */
+function boundsOf(node: Exclude<SceneNode, { kind: "group" }>, measure: TextMeasurer): Bounds[] {
 	switch (node.kind) {
-		case "group":
-			return node.children.flatMap((child) => boundsOf(child, measure));
 		case "rect":
 			return [
 				{ left: node.x, top: node.y, right: node.x + node.width, bottom: node.y + node.height },
 			];
-		case "circle":
-			return [
-				{
-					left: node.cx - node.r,
-					right: node.cx + node.r,
-					top: node.cy - node.r,
-					bottom: node.cy + node.r,
-				},
-			];
+		case "circle": {
+			// A circle's stroke is centred on its edge: half of it lies outside.
+			const reach = node.r + (node.stroke === undefined ? 0 : (node.strokeWidth ?? 1) / 2);
+			const { cx, cy } = node;
+			return [{ left: cx - reach, right: cx + reach, top: cy - reach, bottom: cy + reach }];
+		}
 		case "line":
 			return [
 				{
@@ -80,18 +96,52 @@ function boundsOf(node: SceneNode, measure: TextMeasurer): Bounds[] {
 	}
 }
 
-/** Every mark's box in a scene. */
+/** Every mark's box in a scene; a group's children, whatever it is cut to. */
 export const allBounds = (scene: Scene, measure: TextMeasurer) =>
-	scene.nodes.flatMap((node) => boundsOf(node, measure));
+	flat(scene.nodes).flatMap((node) => (node.kind === "group" ? [] : boundsOf(node, measure)));
+
+/** The boxes of a scene's texts, each with its part and its words. */
+export const textBoxes = (scene: Scene, measure: TextMeasurer) =>
+	flat(scene.nodes)
+		.filter((n): n is TextNode => n.kind === "text")
+		.map((n) => ({ part: n.part ?? "", text: n.text, box: textBounds(n, measure) }));
+
+/** Whether two boxes share more than a hair of area. */
+export const overlap = (a: Bounds, b: Bounds, hair = 0.5) =>
+	a.left < b.right - hair &&
+	b.left < a.right - hair &&
+	a.top < b.bottom - hair &&
+	b.top < a.bottom - hair;
+
+/** A box given by its corner and size, as bounds. */
+export const asBounds = (box: { x: number; y: number; width: number; height: number }): Bounds => ({
+	left: box.x,
+	top: box.y,
+	right: box.x + box.width,
+	bottom: box.y + box.height,
+});
+
+/** Whether bounds reach into a circle: the circle's centre is nearer than its radius to them. */
+export function reaches(bounds: Bounds, circle: { x: number; y: number; r: number }): boolean {
+	const across = Math.max(bounds.left - circle.x, 0, circle.x - bounds.right);
+	const down = Math.max(bounds.top - circle.y, 0, circle.y - bounds.bottom);
+	return Math.hypot(across, down) < circle.r;
+}
+
+/** Every pair of texts whose boxes overlap, by their words. */
+export function overlappingTexts(scene: Scene, measure: TextMeasurer): string[] {
+	const boxes = textBoxes(scene, measure);
+	return boxes.flatMap((a, i) =>
+		boxes.slice(i + 1).flatMap((b) => (overlap(a.box, b.box) ? [`${a.text} / ${b.text}`] : [])),
+	);
+}
 
 /** The width, height and radius of every mark that has one: none may be below zero. */
 export function sizes(scene: Scene): number[] {
-	const of = (node: SceneNode): number[] => {
-		if (node.kind === "group") return node.children.flatMap((child) => of(child));
+	return flat(scene.nodes).flatMap((node) => {
 		if (node.kind === "rect") return [node.width, node.height];
 		return node.kind === "circle" ? [node.r] : [];
-	};
-	return scene.nodes.flatMap((node) => of(node));
+	});
 }
 
 /** Every number a scene holds, anywhere in it. */
@@ -101,4 +151,50 @@ export function numbersIn(value: unknown): number[] {
 	if (typeof value === "object" && value !== null)
 		return Object.values(value).flatMap((entry) => numbersIn(entry));
 	return [];
+}
+
+/** Every colour token a scene holds anywhere ("--dd-series-2"), on its marks and its stops alike. */
+export function tokensIn(value: unknown): string[] {
+	if (typeof value === "string") return value.startsWith("--") ? [value] : [];
+	if (Array.isArray(value)) return value.flatMap((entry) => tokensIn(entry));
+	if (typeof value === "object" && value !== null)
+		return Object.values(value).flatMap((entry) => tokensIn(entry));
+	return [];
+}
+
+/** Every node of a scene, each group and then what is in it. */
+const every = (nodes: readonly SceneNode[]): SceneNode[] =>
+	nodes.flatMap((node) => (node.kind === "group" ? [node, ...every(node.children)] : [node]));
+
+/** The nodes of one part and one kind, groups opened. */
+export const of = <K extends SceneNode["kind"]>(scene: Scene, part: Part, kind: K) =>
+	every(scene.nodes).filter(
+		(n): n is Extract<SceneNode, { kind: K }> => n.part === part && n.kind === kind,
+	);
+
+/** The words of every text of a part, in drawing order. */
+export const texts = (scene: Scene, part: Part) => of(scene, part, "text").map((n) => n.text);
+
+/** What a pointer finds on a scene, stop by stop; none for a scene with no hover. */
+export const stopsOf = (scene: Scene) => scene.hover?.stops ?? [];
+
+/** A sentence as a summary writes it: closed by a full stop, unless its last word (a host's own) ends in one. */
+export const closed = (sentence: string) => (sentence.endsWith(".") ? sentence : `${sentence}.`);
+
+/**
+ * How many of something a summary says had no value: 1200 for "No value: 1,200 points.", none
+ * when it does not say. Every kind says it this way, so every law reads it here.
+ */
+export function noValueSaid(summary: string, one: string, many = `${one}s`): number {
+	const said = new RegExp(`No value: (?<count>[\\d,]+) (?:${one}|${many})\\.`, "u").exec(summary);
+	return Number((said?.groups?.count ?? "0").replaceAll(",", ""));
+}
+
+/**
+ * What a scene draws besides its header: each mark by its part (groups opened), and a "stop"
+ * for each stop a pointer finds. A chart that is its header alone gives nothing.
+ */
+export function pastHeader(scene: Scene): string[] {
+	const marks = flat(scene.nodes).flatMap((n) => (n.part === "header" ? [] : [n.part ?? n.kind]));
+	return [...marks, ...stopsOf(scene).map(() => "stop")];
 }

@@ -1,0 +1,63 @@
+import { BAD, GOOD, type Measure, MUTED, type Points } from "../src/index";
+
+// How a change is written and read, as the laws state it apart from `src`: which way it reads
+// as having gone, the arrow or the sign that says so, the colour and the words it owes, and how
+// a percent is written. Passed on by `scene-reads.ts`, where every law finds them.
+
+/**
+ * Which way a change from one finite value to another reads as having gone, by the library's
+ * rule stated here apart from `src`: 1 up, -1 down, 0 none. Two values that read alike went
+ * nowhere, whatever the measure. Past that, a share with a host's points writer went the way it
+ * moved unless its size reads as the points of none; a share with no writer, the way its two
+ * values read; any other measure the way its two values read, unless the change itself reads as
+ * none (written as zero is).
+ */
+export function wayAsWritten(
+	from: number,
+	to: number,
+	measure: Pick<Measure, "share" | "text">,
+	points?: Points,
+): -1 | 0 | 1 {
+	const moved = to > from ? 1 : to < from ? -1 : 0;
+	if (measure.text(from) === measure.text(to)) return 0;
+	const size = Math.abs(to - from);
+	if (measure.share !== true) return measure.text(size) === measure.text(0) ? 0 : moved;
+	return points !== undefined && points(size) === points(0) ? 0 : moved;
+}
+
+/** The arrow a way is said with: "↓" down, "→" level, "↑" up. */
+export const arrowFor = (way: number) => ["↓", "→", "↑"][Math.sign(way) + 1] ?? "→";
+
+/** The way a text's leading arrow says a change went: 1 up, -1 down, 0 level or none. */
+export const wayIn = (text: string) => (text.startsWith("↑") ? 1 : text.startsWith("↓") ? -1 : 0);
+
+/** The sign a way is written with: "+" up, "−" down (the minus sign, not a hyphen), none level. */
+export const signFor = (way: number) => ["−", "", "+"][Math.sign(way) + 1] ?? "";
+
+/** The way a text's leading sign says a change went: 1 for "+", -1 for "−", 0 for none. */
+export const signIn = (text: string) => (text.startsWith("+") ? 1 : text.startsWith("−") ? -1 : 0);
+
+/** What a summary owes after a change that went a way: whether that was the measure's better way; nothing for no change, or where neither way is better. */
+export function worthFor(way: number, better: "up" | "down" | undefined): string {
+	if (better === undefined || way === 0) return "";
+	return way > 0 === (better === "up") ? ", which is better" : ", which is worse";
+}
+
+/**
+ * The colour a change owes by the way it went, in every kind that colours one: `neutral` where
+ * the measure says neither way is better (a text's ink, a mark's own colour); grey where it
+ * went no way, or nothing written says which; else good the better way and bad the other.
+ */
+export function paintFor(way: number, better: "up" | "down" | undefined, neutral: string): string {
+	if (better === undefined) return neutral;
+	if (way === 0) return MUTED;
+	return way > 0 === (better === "up") ? GOOD : BAD;
+}
+
+/** A percent as the laws write one, apart from `src`: to a tenth of a percent, in the laws' locale. */
+export const percentRead = (share: number) =>
+	new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 1 }).format(share);
+
+/** Each time a text says a change was better or worse, in the order it says them. */
+export const worthsIn = (text: string) =>
+	[...text.matchAll(/, which is (?:better|worse)(?=\.)/gu)].map((found) => found[0]);

@@ -104,12 +104,18 @@ export const tableMeasure: TextMeasurer = (text, font) => {
 	return (units / 1000) * font.size * weightOf(font.weight ?? 400) * MARGIN;
 };
 
+/** The widest of some texts in a font; nothing for none. Not a spread: a long list would not fit on the stack. */
+export function widest(texts: readonly string[], font: Font, measure: TextMeasurer): number {
+	return texts.reduce((most, text) => Math.max(most, measure(text, font)), 0);
+}
+
 const SLACK = 0.01;
 
 /**
  * A text cut to a width, ending in an ellipsis when it was cut; the whole text when it fits.
- * Never cut to fewer than two characters: a label that cannot say that much is left out by its
- * layout instead.
+ * Cut no shorter than two characters and the ellipsis (a shorter text that does not fit is cut
+ * to what it has, down to the ellipsis alone), even where that is still too wide: a label
+ * that must fit or go is `fitOrNone`'s.
  */
 export function fitText(text: string, width: number, font: Font, measure: TextMeasurer): string {
 	// A text measured to fit exactly must not be cut by a rounding error in the sum it was fitted to.
@@ -119,4 +125,27 @@ export function fitText(text: string, width: number, font: Font, measure: TextMe
 	while (keep > 2 && measure(`${chars.slice(0, keep).join("").trimEnd()}…`, font) > width + SLACK)
 		keep--;
 	return `${chars.slice(0, keep).join("").trimEnd()}…`;
+}
+
+/**
+ * A text for a width: whole when it fits; else cut, when the width is at least `least` and the
+ * cut fits (a cut never goes below two letters, so it can still be too wide); else nothing. A
+ * layout that would rather leave a name out than run it over something asks this.
+ */
+export function fitOrNone(
+	text: string,
+	at: { width: number; least?: number; font: Font; measure: TextMeasurer },
+): string | undefined {
+	if (at.measure(text, at.font) <= at.width + SLACK) return text;
+	if (at.width < (at.least ?? 0)) return undefined;
+	const cut = fitText(text, at.width, at.font, at.measure);
+	return at.measure(cut, at.font) <= at.width + SLACK ? cut : undefined;
+}
+
+/** Whether texts set in a row, each centred on its `x`, all clear the one before by `gap`. */
+export function spaced(texts: readonly { x: number; width: number }[], gap: number): boolean {
+	return texts.every((text, i) => {
+		const before = texts[i - 1];
+		return before === undefined || text.x - before.x >= (text.width + before.width) / 2 + gap;
+	});
 }

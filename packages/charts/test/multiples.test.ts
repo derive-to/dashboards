@@ -1,115 +1,116 @@
 import { describe, expect, it } from "vitest";
-import { buckets } from "../gallery/time";
 import {
-	type Env,
-	measure,
-	type RectNode,
+	type HoverStop,
+	litNodes,
+	multiplesChart,
+	pairKey,
 	type Scene,
-	type SceneNode,
-	type TextNode,
+	type Series,
 	type TimeTable,
-	tableMeasure,
 } from "../src/index";
-import { histogramChart } from "../src/kinds/histogram";
-import { multiplesChart } from "../src/kinds/multiples";
+import { MARK, TEXT } from "../src/theme";
+import { env, first, of, sized, stopsOf, table, texts } from "./helpers";
 
-// One case for each rule small multiples and histograms keep that a law over all data cannot
-// say: where the same value sits in each panel, which panels name the axes, what an empty
-// histogram draws, and how a bin and a highlighted range read.
+// One case for each rule small multiples keep that a law over all data cannot say: where the
+// same value sits in each panel, which panels name the axes and how, what a panel's name and
+// value are set in, the one colour every panel wears, what a pointer is told, the levels every
+// panel is read against, and what the summary says.
 
-const env: Env = { width: 720, height: 420, measure: tableMeasure, locale: "en-US" };
-const users = measure("Users", { whole: true });
-const ms = {
-	label: "Response time",
-	tick: (v: number) => `${String(v)} ms`,
-	text: (v: number) => `${String(v)} ms`,
-};
+const wide = sized(720, 420);
 
-const table = (rows: readonly (readonly (number | null)[])[], running = false): TimeTable => ({
-	x: buckets("2026-01-05", { grain: "week", count: rows[0]?.length ?? 0, running }),
-	series: rows.map((values, i) => ({
-		key: `s${String(i)}`,
-		label: `Region ${String(i + 1)}`,
-		slot: i,
-		values,
-		measure: users,
-	})),
-});
-
-/** Every node of a scene, groups opened. */
-const flat = (nodes: readonly SceneNode[]): SceneNode[] =>
-	nodes.flatMap((n) => [n, ...(n.kind === "group" ? flat(n.children) : [])]);
-const texts = (scene: Scene, part: string) =>
-	flat(scene.nodes).filter((n): n is TextNode => n.kind === "text" && n.part === part);
-const rects = (scene: Scene, part: string) =>
-	flat(scene.nodes).filter((n): n is RectNode => n.kind === "rect" && n.part === part);
-
-/** The heights of the panels' end dots, in drawing order. */
-const endHeights = (scene: Scene) =>
-	flat(scene.nodes).flatMap((n) => (n.kind === "circle" && n.part === "end" ? [n.cy] : []));
-
-/** The value axis' tick labels: right-aligned beside a level line. */
-const valueTicks = (scene: Scene) =>
-	texts(scene, "tick").filter((t) => t.anchor === "end" && t.baseline === "middle");
-
-/** The time axis' labels, hung under a plot. */
-const timeLabels = (scene: Scene) => texts(scene, "tick").filter((t) => t.baseline === "hanging");
-
-/** A scene's hover stops; none when it has no hover. */
-const stopsOf = (scene: Scene) => scene.hover?.stops ?? [];
-
-/** The stops at a period still running. */
-const runningStops = (scene: Scene) => stopsOf(scene).filter((s) => s.note !== undefined);
-
-/** The room between each bar and the one before it, to the hundredth of a pixel. */
-const gapsOf = (bars: readonly RectNode[]) =>
-	bars.slice(1).map((b, i) => {
-		const before = bars[i];
-		return before === undefined ? 0 : Math.round((b.x - before.x - before.width) * 100) / 100;
-	});
+const TWO = [
+	[1, 5],
+	[9, 2],
+];
 
 const NINE = Array.from({ length: 9 }, (_v, i) => [100 * (i + 1), 200, 300, 400]);
 
-describe("small multiples", () => {
-	it("puts the same value at the same height in every panel of a row on a shared axis", () => {
-		const scene = multiplesChart(
-			table([
-				[0, 500, 900, 400],
-				[900, 100, 300, 400],
-				[10, 20, 30, 400],
-			]),
-			{},
-			env,
-		);
-		expect(new Set(endHeights(scene)).size).toBe(1);
-	});
+/** The value axis's numbers: set from their right end beside a level line. */
+const valueTicks = (scene: Scene) =>
+	of(scene, "tick", "text").filter((t) => t.anchor === "end" && t.baseline === "middle");
 
+/** The time under the panels, hung under a plot. */
+const timeTicks = (scene: Scene) =>
+	of(scene, "tick", "text").filter((t) => t.baseline === "hanging");
+
+/** The plot a stop says it is in: none when it says none. */
+const plotIn = (stop: HoverStop) => first(stop.plot === undefined ? [] : [stop.plot]);
+
+/** The table with each series changed as a host might send it. */
+const each = (given: TimeTable, change: (s: Series, i: number) => Series): TimeTable => ({
+	...given,
+	series: given.series.map((s, i) => change(s, i)),
+});
+
+/** The table with the first series' comparison period. */
+const compared = (given: TimeTable): TimeTable =>
+	each(given, (s, i) => (i === 0 ? { ...s, previous: [3, 4] } : s));
+
+describe("small multiples", () => {
 	it("gives each panel its own axis when not shared, and says so", () => {
 		const rows = [
 			[0, 500, 900, 400],
 			[9000, 100, 3000, 400],
 		];
-		const scene = multiplesChart(table(rows), { shared: false }, env);
-		expect(scene.summary).toContain("its own scale");
-		expect(new Set(texts(scene, "tick").map((t) => t.text)).size).toBeGreaterThan(4);
+		const scene = multiplesChart(table(rows), { shared: false }, wide);
+		expect(scene.summary).toContain("Each panel has its own scale");
+		expect(new Set(valueTicks(scene).map((t) => t.x)).size).toBe(2);
 	});
 
 	it("names the value ticks in the left column only, and the time under the lowest panels only", () => {
-		const scene = multiplesChart(table(NINE), {}, { ...env, width: 640 });
+		const scene = multiplesChart(table(NINE), {}, env);
 		expect(new Set(valueTicks(scene).map((t) => t.x)).size).toBe(1);
-		const times = timeLabels(scene);
-		expect(new Set(times.map((t) => t.text))).toEqual(new Set(["Jan 5", "26"]));
+		expect(new Set(timeTicks(scene).map((t) => t.text))).toEqual(new Set(["Jan 2026", "Apr"]));
 	});
 
-	it("leaves out the series that do not fit and says how many", () => {
-		const many = Array.from({ length: 30 }, () => [1, 2, 3]);
-		const scene = multiplesChart(table(many), { title: "T" }, { ...env, height: 220 });
-		const [more] = texts(scene, "more");
-		expect(more?.text).toMatch(/^and \d+ more$/u);
-		expect(scene.summary).toMatch(/\d+ more series are not drawn/u);
+	it("sets a panel's name as a name and its last value as a value", () => {
+		const scene = multiplesChart(table([[1, 5]]), {}, wide);
+		const name = first(of(scene, "name", "text"));
+		const value = first(of(scene, "value", "text"));
+		expect([name.size, name.fill, name.weight]).toEqual([
+			TEXT.name.size,
+			TEXT.name.fill,
+			undefined,
+		]);
+		expect([value.size, value.fill, value.weight]).toEqual([
+			TEXT.value.size,
+			TEXT.value.fill,
+			TEXT.value.weight,
+		]);
 	});
 
-	it("names the highest and lowest series at the end", () => {
+	it.each([
+		{ name: "a period still running", given: table(TWO, { running: true }), note: "so far" },
+		{ name: "a late start", given: table(TWO, { late: true }), note: "part of the period" },
+	])("tells a pointer of $name, at each panel's point", ({ given, note }) => {
+		const stops = stopsOf(multiplesChart(given, {}, wide)).filter((s) => s.note !== undefined);
+		expect(stops.map((s) => [s.note, s.items.length])).toEqual([
+			[note, 1],
+			[note, 1],
+		]);
+	});
+
+	it("tells a pointer the comparison period's value", () => {
+		const scene = multiplesChart(compared(table(TWO)), {}, wide);
+		const asides = stopsOf(scene).flatMap((s) => s.items.map((i) => i.aside));
+		expect(asides).toEqual(["before $3", "before $4", undefined, undefined]);
+	});
+
+	it("draws a dashed level line in every panel, named where the name fits", () => {
+		const references = [{ label: "Goal", value: 250 }];
+		const scene = multiplesChart(table(NINE), { references }, wide);
+		const lines = of(scene, "reference", "line");
+		expect(lines).toHaveLength(9);
+		expect(new Set(lines.map((l) => l.dash))).toEqual(new Set([MARK.dash]));
+		expect(texts(scene, "reference").every((t) => t === "Goal $250")).toBe(true);
+	});
+
+	it("says a series whose first and last values read alike began and ended there, never that it went", () => {
+		const level = multiplesChart(table([[3, 9, 3]]), {}, wide);
+		expect(level.summary).toContain("Series 1 began and ended at $3.");
+	});
+
+	it("says what each series did, as a line chart does, then the highest and lowest at the end", () => {
 		const scene = multiplesChart(
 			table([
 				[1, 5],
@@ -117,99 +118,63 @@ describe("small multiples", () => {
 				[4, 8],
 			]),
 			{},
-			env,
+			wide,
 		);
-		expect(scene.summary).toContain("Highest at the end: Region 3, 8; lowest: Region 2, 2.");
+		expect(scene.summary).toBe(
+			"Small multiples of Revenue, 3 series, January 2026 to February 2026. Series 1 went from $1 to $5; Series 2 went from $9 to $2; Series 3 went from $4 to $8. Highest at the end: Series 3, $8. Lowest at the end: Series 2, $2.",
+		);
 	});
 
-	it("titles a stop with its bucket's whole name and holds one value", () => {
-		const scene = multiplesChart(
-			table(
-				[
-					[1, 5],
-					[9, 2],
-				],
-				true,
-			),
-			{},
-			env,
-		);
-		const stops = runningStops(scene);
-		expect(stops.map((s) => s.title.replaceAll(/\s/gu, " "))).toEqual([
-			"Jan 12 – 18, 2026",
-			"Jan 12 – 18, 2026",
+	it.each([
+		{ name: "one series", rows: [[1, 5]], opening: "Small multiples of Revenue, January 2026" },
+		{ name: "no series", rows: [], opening: "Small multiples." },
+	])("says how many series only of several, with $name", ({ rows, opening }) => {
+		expect(multiplesChart(table(rows), {}, wide).summary.startsWith(opening)).toBe(true);
+	});
+
+	it.each([
+		{ zero: true, lines: 2 },
+		{ zero: false, lines: 0 },
+	])("keeps zero on every panel's axis when asked: $zero", ({ zero, lines }) => {
+		const rows = [
+			[900, 950, 1000],
+			[920, 980, 940],
+		];
+		const scene = multiplesChart(table(rows), { zero }, wide);
+		expect(of(scene, "zero", "line")).toHaveLength(lines);
+	});
+
+	it("names a level clear of the panel's line where it can", () => {
+		const references = [{ label: "Goal", value: 5 }];
+		const scene = multiplesChart(table([[5.2, 5.2, 5.2, 1, 1, 1]]), { references }, wide);
+		const line = first(of(scene, "reference", "line"));
+		const name = first(of(scene, "reference", "text"));
+		expect([name.text, name.anchor, name.y > line.y1]).toEqual(["Goal $5", "start", true]);
+	});
+
+	it("titles its stops by bucket, and keys them by panel and bucket", () => {
+		const scene = multiplesChart(table(TWO), {}, wide);
+		expect(stopsOf(scene).map((s) => [s.title, s.key])).toEqual([
+			["January 2026", pairKey("s0", "2026-01-01")],
+			["February 2026", pairKey("s0", "2026-02-01")],
+			["January 2026", pairKey("s1", "2026-01-01")],
+			["February 2026", pairKey("s1", "2026-02-01")],
 		]);
-		expect(stops.map((s) => s.items.map((i) => i.value))).toEqual([["5"], ["2"]]);
 		expect(scene.hover?.snap).toBe("nearest");
 	});
-});
 
-describe("a histogram", () => {
-	it("draws no bars for no values, and says there is no data", () => {
-		const scene = histogramChart([], { title: "Empty", measure: ms }, env);
-		expect(rects(scene, "bar")).toHaveLength(0);
-		expect(scene.nodes.every((n) => n.part === "header")).toBe(true);
-		expect(scene.summary).toContain("no data");
+	it("lights a hairline down the lit point's own panel", () => {
+		const scene = multiplesChart(table(TWO), {}, wide);
+		const stop = first(stopsOf(scene).slice(2));
+		const guide = first(litNodes(scene, stop).filter((n) => n.part === "guide"));
+		const plot = plotIn(stop);
+		expect(guide).toMatchObject({ kind: "line", y1: plot.y, y2: plot.y + plot.height });
+		expect(plot).not.toEqual(scene.plot);
 	});
 
-	it("parts touching bars by a pixel and rounds their tops only", () => {
-		const scene = histogramChart([1, 2, 2, 3, 3, 3, 4, 4, 5], { measure: ms, bins: 5 }, env);
-		const bars = rects(scene, "bar");
-		expect(new Set(gapsOf(bars))).toEqual(new Set([1]));
-		expect(new Set(bars.map((b) => JSON.stringify(b.radius)))).toEqual(new Set(["[2,2,0,0]"]));
-	});
-
-	it("titles a bin by its two edges and gives its count with its share", () => {
-		const scene = histogramChart([400, 410, 420, 460, 490], { measure: ms, bins: 2 }, env);
-		const [first] = stopsOf(scene);
-		expect(first?.title).toBe("400 ms–450 ms");
-		expect(first?.items.map((i) => [i.value, i.aside])).toEqual([["3", "60%"]]);
-	});
-
-	it("keeps a highlighted range in colour and greys the rest", () => {
-		const values = [100, 150, 250, 350, 450, 550, 650];
-		const scene = histogramChart(values, { measure: ms, bins: 7, highlight: [200, 400] }, env);
-		const fills = rects(scene, "bar").map((b) => b.fill);
-		expect(fills.filter((f) => f === "--dd-series-1")).toHaveLength(2);
-		expect(scene.summary).toContain("28.6% of values fall between 200 ms and 400 ms");
-	});
-
-	it("draws 300,000 values without running out of stack", () => {
-		const many = Array.from({ length: 300_000 }, (_v, i) => (i * 7919) % 1000);
-		const scene = histogramChart(many, { measure: ms, highlight: [100, 200] }, env);
-		expect(rects(scene, "bar").length).toBeGreaterThan(1);
-		expect(scene.summary).toContain("300,000 values");
-	});
-
-	it("colours the bin a narrow range falls in, and says the share of that bin", () => {
-		const hundred = Array.from({ length: 100 }, (_v, i) => i);
-		const scene = histogramChart(hundred, { measure: ms, bins: 20, highlight: [44, 46] }, env);
-		const coloured = rects(scene, "bar").filter((b) => b.fill === "--dd-series-1");
-		expect(coloured.length).toBeGreaterThan(0);
-		expect(scene.summary).toContain("10% of values fall between 40 ms and 50 ms");
-	});
-
-	it("names close edges in full when the short form would read them alike", () => {
-		const close = Array.from({ length: 100 }, (_v, i) => 1000 + i / 10);
-		const scene = histogramChart(close, { measure: measure("Value") }, env);
-		const titles = stopsOf(scene).map((s) => s.title);
-		expect(new Set(titles).size).toBe(titles.length);
-		const edges = timeLabels(scene).map((t) => t.text);
-		expect(new Set(edges).size).toBe(edges.length);
-	});
-
-	it("moves a reference's name down a line when it would meet another's", () => {
-		const scene = histogramChart(
-			[100, 200, 300, 400, 500],
-			{
-				measure: ms,
-				references: [
-					{ label: "Median", value: 400 },
-					{ label: "Mean", value: 410 },
-				],
-			},
-			env,
+	it("says a period still running at the end in its summary", () => {
+		expect(multiplesChart(table(TWO, { running: true }), {}, wide).summary).toContain(
+			"Highest at the end: Series 1, $5 so far. Lowest at the end: Series 2, $2 so far.",
 		);
-		expect(new Set(texts(scene, "reference").map((t) => t.y)).size).toBe(2);
 	});
 });

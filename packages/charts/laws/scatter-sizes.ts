@@ -1,0 +1,112 @@
+import { keyOf, type ScatterPoint, type Scene, SURFACE } from "../src/index";
+import { settled } from "./arbitraries";
+import { dots, plottable } from "./scatter-dots";
+import { noValueSaid } from "./scene";
+import { offScale } from "./scene-data";
+
+// What the laws of a scatter read of its dots' sizes: whether each filled dot is as wide as its
+// size on one scale, which dots are hollow for a size they lack, and whether the chart says so.
+// Passed on by `scatter-dots.ts`.
+
+type Dot = ReturnType<typeof dots>[number];
+
+/** Whether a dot is hollow: filled with the surface, ringed in its colour. */
+const hollow = (d: Dot) => d.fill === SURFACE;
+
+/**
+ * The plain dot's radius, as the laws state it: every dot of a scatter with no sizes, and a dot
+ * with no size in a sized one, is this wide, whatever its room.
+ */
+const PLAIN = 4;
+
+/** Whether a point can be plotted and has no size: in a sized chart, a dot drawn hollow. */
+const sizeless = (p: ScatterPoint) => settled(p.size ?? null) === null;
+
+/**
+ * Each sized point with the radius of a filled dot of its key: among points that share a key,
+ * the smallest size with the smallest dot, so dots that share a key need not be told apart. A
+ * point with no size is drawn hollow, apart from the sizes (`sizelessHollow`).
+ */
+function sizesAndRadii(scene: Scene, points: readonly ScatterPoint[]) {
+	const drawn = Map.groupBy(
+		dots(scene).filter((d) => !hollow(d)),
+		(d) => d.key,
+	);
+	return [...Map.groupBy(plottable(points), (p) => keyOf(p))].flatMap(([key, group]) => {
+		const sizes = group.flatMap((p) => settled(p.size ?? null) ?? []).toSorted((a, b) => a - b);
+		const radii = (drawn.get(key) ?? []).map((d) => d.r).toSorted((a, b) => a - b);
+		return radii.flatMap((r, i) => {
+			const size = sizes[i];
+			return size === undefined ? [] : [{ size, r }];
+		});
+	});
+}
+
+/**
+ * The size past which a dot is no wider, as the laws state it: the 95th percentile of the sizes
+ * given, the value 95% of the way along them in order, between two of them in proportion. One
+ * for sizes that are all zero.
+ */
+function capOf(points: readonly ScatterPoint[]): number {
+	const sizes = plottable(points)
+		.flatMap((p) => settled(p.size ?? null) ?? [])
+		.map((size) => Math.max(0, size))
+		.toSorted((a, b) => a - b);
+	const at = (sizes.length - 1) * 0.95;
+	const low = sizes[Math.floor(at)] ?? 0;
+	const cap = low + ((sizes[Math.ceil(at)] ?? low) - low) * (at - Math.floor(at));
+	return cap > 0 ? cap : 1;
+}
+
+/**
+ * Every way a scatter that says its dots are sized breaks "a dot's area is its size on one
+ * scale": each filled dot's radius against the root of its point's size, as a share of the size
+ * past which a dot is no wider (`capOf`), by the one checker of marks on a scale (`offScale`).
+ * A larger size drawn as a smaller dot, sizes that differ drawn alike, and a dot off the scale
+ * the rest are on are each a fault. A scatter that does not say so draws every dot one size
+ * (`saysWhatItSizes`).
+ */
+export function sizesOff(scene: Scene, points: readonly ScatterPoint[]): string[] {
+	if (!scene.summary.includes("sized by")) return [];
+	const cap = capOf(points);
+	const pairs = sizesAndRadii(scene, points);
+	return offScale(
+		pairs.map(({ r }, i) => ({ key: String(i), at: r })),
+		pairs.map(({ size }, i) => ({
+			key: String(i),
+			value: Math.sqrt(Math.min(1, Math.max(0, size) / cap)),
+		})),
+		{ span: 1 },
+	);
+}
+
+/**
+ * What breaks the rule of a missing size, read from the points given: where the summary says
+ * the dots are sized, each point that can be plotted and has no size is a hollow dot of its key
+ * at the plain dot's radius (`PLAIN`), no point with a size is, and the summary counts them; where it does not, no dot is hollow and none is counted.
+ * Each key whose dots break it, and the count the summary gives when it is not the count owed.
+ */
+export function sizelessHollow(scene: Scene, points: readonly ScatterPoint[]): string[] {
+	const sized = scene.summary.includes("sized by");
+	const due = Map.groupBy(
+		plottable(points).filter((p) => sized && sizeless(p)),
+		(p) => keyOf(p),
+	);
+	const drawn = Map.groupBy(
+		dots(scene).filter((d) => hollow(d)),
+		(d) => d.key ?? "",
+	);
+	const keys = new Set([...due.keys(), ...drawn.keys()]);
+	const wrong = [...keys].flatMap((key) => {
+		const rings = drawn.get(key) ?? [];
+		const wide = rings.every((d) => Math.abs(d.r - PLAIN) < 1e-9);
+		return rings.length === (due.get(key) ?? []).length && wide ? [] : [key];
+	});
+	const said = noValueSaid(scene.summary, "point with no size", "points with no size");
+	const owedCount = [...due.values()].flat().length;
+	return said === owedCount ? wrong : [...wrong, `said ${String(said)} with no size`];
+}
+
+/** Whether a scene draws its dots at one size, or says they are sized. */
+export const saysWhatItSizes = (scene: Scene) =>
+	scene.summary.includes("sized by") || new Set(dots(scene).map((d) => d.r)).size <= 1;

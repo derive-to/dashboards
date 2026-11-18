@@ -17,12 +17,61 @@ export type Fill = Paint | Fade;
 /** A box: its top-left corner and its size. */
 export type Box = { x: number; y: number; width: number; height: number };
 
+/**
+ * What a mark is, for the host's CSS and for a test. One vocabulary across every kind, so "all
+ * bars" or "all names" can be styled at once: a kind takes a name from here and adds none. A
+ * label at a line's end is one text that holds a series' name and its last value together (so
+ * the two move as one when labels are spread apart): it is an `end-label`, not a `name` and a
+ * `value`.
+ */
+export type Part =
+	// The chart's own words and chrome.
+	| "header"
+	| "legend"
+	| "more"
+	| "grid"
+	| "tick"
+	| "zero"
+	| "axis-name"
+	| "column"
+	| "reference"
+	| "event"
+	| "guide"
+	// Marks: a series' group and what it is made of, bars and bands, cells, dots and what joins them.
+	| "series"
+	| "line"
+	| "wash"
+	| "before"
+	| "dot"
+	| "end"
+	| "from"
+	| "to"
+	| "link"
+	| "leader"
+	| "bar"
+	| "lost"
+	| "against"
+	| "join"
+	| "band"
+	| "edge"
+	| "settled"
+	| "open"
+	| "cell"
+	// Words beside marks.
+	| "name"
+	| "value"
+	| "size"
+	| "change"
+	| "share"
+	| "rate"
+	| "leak"
+	| "end-label";
+
 type Shared = {
-	/** The mark's identity across layouts, so a renderer can move it instead of redrawing it. */
+	/** What the mark is of, as the data names it: a row's, a series' or a cell's key. Every mark of one thing carries it (a row's name and its bar), and so does its hover stop. */
 	key?: string;
 	opacity?: number;
-	/** What the mark is, for the host's CSS: `series`, `grid`, `label`. */
-	part?: string;
+	part?: Part;
 };
 
 /** Corner radii, clockwise from the top-left. */
@@ -42,7 +91,6 @@ export type PathNode = Shared & {
 	kind: "path";
 	d: string;
 	fill?: Fill;
-	fillOpacity?: number;
 	stroke?: Paint;
 	strokeWidth?: number;
 	dash?: string;
@@ -100,34 +148,55 @@ export type GroupNode = Shared & {
 
 export type SceneNode = RectNode | PathNode | CircleNode | LineNode | TextNode | GroupNode;
 
-/** One series' value at a hover stop: what a tooltip row says, and where its dot sits. */
+/** One value at a hover stop: what a tooltip row says, and where its dot sits. */
 export type HoverItem = {
+	/**
+	 * What the value is of, the same in every stop: a series' key over time, else what is
+	 * measured (`value`, `from`, `x`). Items with one key make one column of a table.
+	 */
 	key: string;
 	label: string;
 	value: string;
 	color: Paint;
 	x: number;
 	y: number;
-	/** A second, quieter value: the comparison period's, or a share. */
+	/** The radius of the mark the value is drawn as, when it is a dot larger than a lit one. */
+	r?: number;
+	/** A second, quieter text beside the value: the comparison period's, what it is read against, a share, a running total, a change in points. */
 	aside?: string;
 };
 
 /** A place a pointer snaps to: its title, its series values, and the band it lights. */
 export type HoverStop = {
+	/** What the stop is about, as the data names it: a row's key, a bucket's name. */
+	key: string;
 	x: number;
 	y: number;
 	title: string;
-	/** Said beside the title: "so far" on a period still running. */
+	/** Said beside the title: "so far" on a period still running, "part of the period" on one the data starts part of the way into. */
 	note?: string;
 	items: readonly HoverItem[];
 	band?: Box;
+	/** On a row's stop: how far right the row's marks and words reach, so a tooltip sits past them. */
+	end?: number;
+	/** In a scene of several plots: the one this stop is in, which a guide line is drawn across. */
+	plot?: Box;
 };
+
+/** What some of a stop's values are of: the key their items carry, and its name. */
+export type HoverColumn = { key: string; label: string };
 
 /**
  * What a pointer finds: stops along x (a crosshair), along y (ranked bars), or the nearest in
- * both (a scatter).
+ * both (a scatter). `columns` is what the stops' values are of, where a chart knows more than
+ * its items say: every series of a chart over time, one with no value at any stop too, so a
+ * table of the stops has a column for it. Left out, the items' own keys and labels say it.
  */
-export type Hover = { snap: "x" | "y" | "nearest"; stops: readonly HoverStop[] };
+export type Hover = {
+	snap: "x" | "y" | "nearest";
+	stops: readonly HoverStop[];
+	columns?: readonly HoverColumn[];
+};
 
 export type Scene = {
 	width: number;

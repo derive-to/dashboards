@@ -1,11 +1,13 @@
 import type { Env, Header, TimeTable } from "../data/types";
-import { headerNodes, plotBox } from "../layout/frame";
-import { gutterOf, labelsUnder, TICK_FONT, tickTexts, valueGrid, X_ROOM } from "../marks/axes";
-import { bucketTitle, partsOf } from "../scale/calendar";
+import { headerNodes } from "../layout/frame";
+import { labelsUnder, X_ROOM } from "../marks/axes";
+import { END_REACH } from "../marks/series-line";
+import { bucketTitles } from "../scale/calendar";
 import { type TimeScale, timeScale } from "../scale/time";
 import { timeTicks } from "../scale/time-ticks";
-import { type Place, placeOn, tickCount, type ValueAxis, valueAxis } from "../scale/value";
+import type { AxisRule, Place, ValueAxis } from "../scale/value";
 import type { Box, SceneNode } from "../scene/types";
+import { valuePlot } from "./value-plot";
 
 // What every chart over time shares: the value axis and its grid, the time axis and its
 // labels, the header, and the plot's box between them. A kind adds its marks.
@@ -27,7 +29,7 @@ export type TimePlotRule = {
 	header: Header;
 	/** Every value the axis must reach. */
 	values: readonly number[];
-	zero: "always" | "near";
+	zero: AxisRule["zero"];
 	/** Bars take a band each; a line runs edge to edge. */
 	bands: boolean;
 	/** Room above the plot (a legend) and to its right (labels at the lines' ends). */
@@ -35,45 +37,42 @@ export type TimePlotRule = {
 	right?: number;
 };
 
+/** The room right of a plot with no names beside it: the dot at a line's end, and a pixel of air. */
+export const END_ROOM = Math.ceil(END_REACH) + 1;
+
 /** The frame of a chart over time. */
 export function timePlot(table: TimeTable, env: Env, rule: TimePlotRule): TimePlot {
 	const measure = table.series[0]?.measure;
-	const margins = { top: rule.top ?? 0, right: rule.right ?? 0, bottom: X_ROOM };
-	const tall = plotBox(env, rule.header, { ...margins, left: 0 }).height;
-	const axis = valueAxis(rule.values, {
+	const { plot, axis, place, grid } = valuePlot(env, {
+		header: rule.header,
+		values: rule.values,
 		zero: rule.zero,
-		count: tickCount(tall),
-		...(measure?.whole === true ? { whole: true } : {}),
+		reads: measure,
+		margins: { top: rule.top ?? 0, right: rule.right ?? 0, bottom: X_ROOM },
 	});
-	const tick = tickTexts(axis, measure);
-	const plot = plotBox(env, rule.header, {
-		...margins,
-		left: gutterOf(axis, tick, env.measure),
-	});
-	const place = placeOn(axis, plot.y + plot.height, plot.y);
 	const time = timeScale(table.x, { from: plot.x, to: plot.x + plot.width }, rule.bands);
 	const ticks = timeTicks(table.x, {
 		center: time.center,
 		min: 0,
 		max: env.width,
 		measure: env.measure,
-		font: TICK_FONT,
 		...(env.locale === undefined ? {} : { locale: env.locale }),
 	});
-	const parts = partsOf(table.x);
-	const titles = table.x.buckets.map((bucket, i) => {
-		const own = parts[i];
-		return own === undefined
-			? bucket.label
-			: bucketTitle(bucket, { parts: own, grain: table.x.grain }, env.locale);
-	});
-	const base = [
-		...headerNodes(env, rule.header),
-		...valueGrid(axis, { plot, place, tick }),
-		...labelsUnder(ticks, plot),
-	];
-	return { buckets: table.x.buckets, plot, axis, place, time, titles, base };
+	const base = [...headerNodes(env, rule.header), ...grid, ...labelsUnder(ticks, plot)];
+	return {
+		buckets: table.x.buckets,
+		plot,
+		axis,
+		place,
+		time,
+		titles: bucketTitles(table.x, env.locale),
+		base,
+	};
 }
+
+/** Whether a table has any value to draw: with none, a chart over time is its header alone. */
+export const anyValueIn = (table: TimeTable) =>
+	table.series.some((s) => s.values.some((v) => v !== null));
 
 /** Every value of a table's series, the comparison period's too. */
 export function valuesOf(table: TimeTable): number[] {

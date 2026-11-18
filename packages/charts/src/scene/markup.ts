@@ -3,10 +3,12 @@
 /** A number as SVG writes it: two decimals at most. */
 export const round = (value: number) => String(Math.round(value * 100) / 100);
 
-/** Whether XML allows a character: tab, line feed and carriage return, and nothing else below a space. */
+/** Whether XML allows a character: tab, line feed and carriage return and nothing else below a space, and no half of a pair. */
 function allowed(char: string): boolean {
 	const code = char.codePointAt(0) ?? 0;
 	if (code === 9 || code === 10 || code === 13) return true;
+	// Half of a pair (a label cut in the middle of an emoji) is not a character XML allows.
+	if (code >= 0xd8_00 && code <= 0xdf_ff) return false;
 	return code >= 32 && code !== 0xff_fe && code !== 0xff_ff;
 }
 

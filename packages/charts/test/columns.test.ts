@@ -1,0 +1,169 @@
+import { describe, expect, it } from "vitest";
+import { columnChart, pairKey } from "../src/index";
+import { MARK } from "../src/theme";
+import { count, env, first, of, sized, stopsOf, table, texts } from "./helpers";
+
+// One case for each rule a column chart keeps that a law over all data cannot say: how a period
+// that is not whole is drawn, what is stacked and what is not, where a loss goes, which end of a
+// stack is rounded, when the series are named in a legend and how many it names, and how its
+// summary counts one of a thing.
+
+/** The keys of a series' bars in the first buckets of a table from January 2026: its key and the bucket's. */
+const keysOf = (series: string, buckets: number) =>
+	["2026-01-01", "2026-02-01", "2026-03-01"].slice(0, buckets).map((b) => pairKey(series, b));
+
+/** The bars of one series, by the keys its bars carry. */
+const barsOf = (scene: Parameters<typeof of>[0], series: string, buckets: number) =>
+	of(scene, "bar", "rect").filter((bar) => keysOf(series, buckets).includes(bar.key ?? ""));
+
+describe("a period that is not whole", () => {
+	const { faint } = MARK;
+	const whole = undefined;
+	it.each([
+		[
+			"still running: the last",
+			table([[10, 20, 30, 12]], { running: true }),
+			[whole, whole, whole, faint],
+		],
+		[
+			"started part of the way into: the first",
+			table([[4, 20, 30, 40]], { late: true }),
+			[faint, whole, whole, whole],
+		],
+	])("is a faint column when %s", (_name, given, opacities) => {
+		expect(of(columnChart(given, {}, env), "bar", "rect").map((n) => n.opacity)).toEqual(opacities);
+	});
+});
+
+describe("what is stacked", () => {
+	const two = [
+		[10, 20, 30],
+		[5, 5, 5],
+	];
+
+	it("stacks values that add up, and the axis reaches their sum", () => {
+		const scene = columnChart(table(two), {}, env);
+		// Three buckets, two series: six segments, the last column 35 tall on an axis to 40.
+		expect(count(scene, "bar")).toBe(6);
+		expect(texts(scene, "tick")).toContain("$40");
+	});
+
+	it("stands a rate's columns side by side, every bar on the zero line, even asked to stack", () => {
+		const scene = columnChart(table(two, { rate: true }), { arrange: "stacked" }, env);
+		const bottoms = of(scene, "bar", "rect").map((n) => Math.round(n.y + n.height));
+		expect(new Set(bottoms).size).toBe(1);
+	});
+
+	it("hangs a loss below zero", () => {
+		const scene = columnChart(
+			table([
+				[10, 20],
+				[-5, -8],
+			]),
+			{},
+			env,
+		);
+		const zero = first(of(scene, "zero", "line"));
+		const losses = barsOf(scene, "s1", 2);
+		expect(losses).toHaveLength(2);
+		expect(Math.min(...losses.map((n) => n.y))).toBeGreaterThanOrEqual(zero.y1 - 0.5);
+	});
+
+	it("rounds the top of the positive stack even when a later series hangs below zero", () => {
+		const scene = columnChart(
+			table([
+				[10, 20],
+				[5, 5],
+				[-3, -4],
+			]),
+			{},
+			env,
+		);
+		const corners = (series: string) => barsOf(scene, series, 2).map((n) => n.radius);
+		const { round } = MARK;
+		expect(corners("s0")).toEqual([undefined, undefined]);
+		expect(corners("s1")).toEqual([
+			[round, round, 0, 0],
+			[round, round, 0, 0],
+		]);
+		expect(corners("s2")).toEqual([
+			[0, 0, round, round],
+			[0, 0, round, round],
+		]);
+	});
+
+	it("draws no shares of a whole that has a negative part", () => {
+		const scene = columnChart(
+			table([
+				[10, 10],
+				[-5, 5],
+			]),
+			{ arrange: "share" },
+			env,
+		);
+		expect(stopsOf(scene).map((s) => s.items.map((i) => i.value))).toEqual([
+			[],
+			["66.7%", "33.3%"],
+		]);
+	});
+
+	it("ends a scale of shares at the whole: a level marked inside it is drawn, one past it is not", () => {
+		const shares = table([
+			[10, 10],
+			[30, 10],
+		]);
+		const references = [
+			{ value: 0.5, label: "Half" },
+			{ value: 2, label: "Twice the whole" },
+		];
+		const scene = columnChart(shares, { arrange: "share", references }, env);
+		expect(texts(scene, "reference")).toEqual(["Half 50%"]);
+		expect(texts(scene, "tick").findLast((tick) => tick.endsWith("%"))).toBe("100%");
+	});
+});
+
+describe("names", () => {
+	it("go in a legend when a stacked series has no value at the last column", () => {
+		const scene = columnChart(
+			table([
+				[10, 20, 30],
+				[5, 5, null],
+			]),
+			{},
+			env,
+		);
+		expect(count(scene, "end-label")).toBe(0);
+		expect(texts(scene, "legend")).toEqual(["Series 1", "Series 2"]);
+	});
+});
+
+describe("a legend with room for one row", () => {
+	it("names the series that fit in it and counts the rest", () => {
+		const nine = table(Array.from({ length: 9 }, (_v, i) => [i + 1, i + 2, i + 3]));
+		const scene = columnChart(nine, { naming: "legend", title: "Revenue" }, sized(400, 110));
+		const named = of(scene, "legend", "text");
+		expect(new Set(named.map((n) => n.y)).size).toBe(1);
+		expect(texts(scene, "more")).toEqual([`and ${String(9 - named.length)} more`]);
+	});
+});
+
+describe("its summary", () => {
+	it.each([
+		[
+			"one series is the chart itself, not counted",
+			[[10, 20, 30]],
+			"Column chart of Revenue, January 2026 to March 2026.",
+		],
+		["one value missing inside a series is one value", [[10, null, 30]], "No value: 1 value."],
+		[
+			"one series with no value is one series",
+			[
+				[10, 20],
+				[null, null],
+			],
+			"No value: 1 series.",
+		],
+	])("counts one of a thing as one: %s", (_name, values, words) => {
+		expect(columnChart(table(values), {}, env).summary).toContain(words);
+	});
+});

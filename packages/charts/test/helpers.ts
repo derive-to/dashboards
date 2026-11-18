@@ -1,63 +1,56 @@
-import { buckets } from "../gallery/time";
-import {
-	type Bucket,
-	type Env,
-	measure,
-	type Scene,
-	type SceneNode,
-	type TimeTable,
-	tableMeasure,
-} from "../src/index";
+import { fromJanuary, revenue } from "../laws/every-kind-cases";
+import { flat, of } from "../laws/scene";
+import { measure, type Part, type Scene, type TimeTable } from "../src/index";
 
 // What the example tests share: a small table over time, and ways to pick marks out of a scene.
+// The room, the measure and the series are the laws' own (`laws/every-kind-cases.ts`), and marks
+// of one part are picked the way the laws pick them, so each is written once.
 
-export const env: Env = { width: 640, height: 320, measure: tableMeasure, locale: "en-US" };
-export const usd = measure("Revenue", { currency: "USD" });
+export { env, sized } from "../laws/every-kind-cases";
+export { of, overlappingTexts, stopsOf, texts } from "../laws/scene";
+
+export const usd = revenue;
 const rate = measure("Churn", { percent: true, better: "down" });
 
-type How = { running?: boolean; rate?: boolean; grain?: "day" | "month"; skip?: readonly number[] };
+type How = {
+	running?: boolean;
+	late?: boolean;
+	rate?: boolean;
+	grain?: "day" | "month";
+	skip?: readonly number[];
+};
 
-/** Series over months (or days) from January 2026, one row of values each; `skip` leaves buckets out. */
+/**
+ * Series over months (or days) from January 2026, one row of values each; `skip` leaves buckets
+ * out, `late` starts the data part of the way into the first bucket, `running` stops it part of
+ * the way through the last.
+ */
 export function table(values: readonly (readonly (number | null)[])[], how: How = {}): TimeTable {
-	const count = values[0]?.length ?? 0;
-	const x = buckets("2026-01-01", {
+	const given = fromJanuary(values, {
 		grain: how.grain ?? "month",
-		count,
-		...(how.running === true ? { running: true } : {}),
+		running: how.running === true,
+		late: how.late === true,
+		measure: how.rate === true ? rate : usd,
 	});
 	const keep = (i: number) => !(how.skip ?? []).includes(i);
 	return {
-		x: { ...x, buckets: x.buckets.filter((_b, i) => keep(i)) },
-		series: values.map((row, i) => ({
-			key: `s${String(i)}`,
-			label: `Series ${String(i + 1)}`,
-			slot: i,
-			values: row.filter((_v, at) => keep(at)),
-			measure: how.rate === true ? rate : usd,
-		})),
+		x: { ...given.x, buckets: given.x.buckets.filter((_b, i) => keep(i)) },
+		series: given.series.map((s) => ({ ...s, values: s.values.filter((_v, at) => keep(at)) })),
 	};
 }
 
-/** The table with its first bucket marked as covered only from part of the way in. */
-export function lateStart(given: TimeTable): TimeTable {
-	const [head, ...rest] = given.x.buckets;
-	const marked: Bucket[] = head === undefined ? [] : [{ ...head, partial: "start" }, ...rest];
-	return { ...given, x: { ...given.x, buckets: marked } };
-}
+/** The table with its series named anew, in order; a series past the names keeps its own. */
+export const renamed = (given: TimeTable, labels: readonly string[]): TimeTable => ({
+	...given,
+	series: given.series.map((s, i) => ({ ...s, label: labels[i] ?? s.label })),
+});
 
-/** Every node of a scene with a part name, groups opened. */
-const parts = (nodes: readonly SceneNode[], part: string): SceneNode[] =>
-	nodes.flatMap((node) => [
-		...(node.part === part ? [node] : []),
-		...(node.kind === "group" ? parts(node.children, part) : []),
-	]);
+/** How many marks of a part a scene holds, of any kind. */
+export const count = (scene: Scene, part: Part) =>
+	flat(scene.nodes).filter((n) => n.part === part).length;
 
-/** The parts of a scene that are of one kind of node, typed as it. */
-export const of = <K extends SceneNode["kind"]>(scene: Scene, part: string, kind: K) =>
-	parts(scene.nodes, part).filter((n): n is Extract<SceneNode, { kind: K }> => n.kind === kind);
-
-/** How many marks of a part a scene holds. */
-export const count = (scene: Scene, part: string) => parts(scene.nodes, part).length;
+/** The runs a part's first text is set in: its words, each with its own colour and weight. */
+export const textRuns = (scene: Scene, part: Part) => first(of(scene, part, "text")).runs ?? [];
 
 /** The first of a list that must not be empty. */
 export function first<T>(list: readonly T[]): T {

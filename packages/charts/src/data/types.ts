@@ -1,4 +1,5 @@
 import type { TextMeasurer } from "../text/measure";
+import type { Words } from "./words";
 
 // What a chart is given. It is close to what a semantic layer's answer already knows: each
 // series carries how its values read, whether they may be added up, and its place in the
@@ -18,24 +19,49 @@ export type Measure = {
 	whole?: boolean;
 	/** False for a rate or an average: its values are never stacked or summed. */
 	additive?: boolean;
+	/**
+	 * Its values are shares of a whole, written as percents. A change in one is said in points
+	 * or as its two values, never as a percent of a percent (4% to 3% is not "down 25%").
+	 */
+	share?: boolean;
 	/** Which way is good, so a change can be read as better or worse. */
 	better?: "up" | "down";
 };
 
-export type Series = {
+/**
+ * How a measure's numbers read, for whatever writes them along an axis: the short form, the
+ * full form, and whether they step in whole numbers.
+ */
+export type Reads = Pick<Measure, "tick" | "text" | "whole">;
+
+/**
+ * The colour a thing asks for, in every kind that colours things one by one (a series, a
+ * ranked bar, a scatter's point): its place in the palette, which follows the thing so a
+ * filter repaints no survivor; or a colour of its own, which wins over the palette's.
+ */
+export type Tint = {
+	slot?: number;
+	color?: string;
+};
+
+/** A thing that may be Other: everything a limit folded together, drawn last, in the quiet grey unless it brings a colour of its own. */
+export type Toned = Tint & {
+	other?: boolean;
+};
+
+export type Series = Toned & {
 	key: string;
 	label: string;
 	/** One value per place on the x axis. */
 	values: readonly Value[];
+	/**
+	 * Each value as the host writes it, place for place, when it has a more exact way than the
+	 * measure's (a decimal a float cannot hold). The picture is still placed by `values`.
+	 */
+	texts?: readonly (string | undefined)[];
 	measure: Measure;
-	/** Its place in the palette. It follows the series: a filter repaints no survivor. */
-	slot?: number;
-	/** Its own colour, over the palette's. */
-	color?: string;
 	/** The same series over the comparison period, place for place. */
 	previous?: readonly Value[];
-	/** Everything a limit folded together: drawn last, in the quiet grey. */
-	other?: boolean;
 };
 
 export type Grain = "hour" | "day" | "week" | "month" | "quarter" | "year";
@@ -52,63 +78,24 @@ export type Bucket = {
 };
 
 export type TimeX = {
-	kind: "time";
 	grain: Grain;
 	buckets: readonly Bucket[];
+	/**
+	 * Each bucket's whole name as the host writes it, bucket for bucket, for a tooltip and the
+	 * summary. Left out, a bucket is named from the calendar ("Nov 2 – 8, 2026" for a week).
+	 */
+	titles?: readonly (string | undefined)[];
 	/** The zone hour buckets are named in; day and longer buckets name local dates already. */
 	zone?: string;
 };
 
-export type CategoryX = { kind: "category"; labels: readonly string[] };
-
-/** Series over one x axis. */
-export type Table = { x: TimeX | CategoryX; series: readonly Series[] };
-
-/** Series over time. */
+/**
+ * Series over time. A chart reads every series of a table on one value axis, whose numbers its
+ * first series' measure writes: series may be measures of different names (tasks and hours),
+ * but they are read in one unit. Measures in different units belong in different charts, or in
+ * small multiples with a scale each.
+ */
 export type TimeTable = { x: TimeX; series: readonly Series[] };
-
-/** The few words a chart says itself. */
-export type Words = {
-	/** Beside a period still running: its value is not final. */
-	soFar: string;
-	/** Names the comparison period's value. */
-	before: string;
-	/** Names a total. */
-	total: string;
-	/** Beside a period the data covers only part of, other than one still running. */
-	partial: string;
-	/** Says how many rows or series there was no room to draw. */
-	more: (count: number) => string;
-	/** Between two funnel steps: the share of the step above that went on, written as a percent. */
-	continues: (percent: string) => string;
-	/** Beside the funnel step that loses the most. */
-	largestDrop: string;
-	/** Beside a funnel step's value: its share of the first step, written as a percent. */
-	ofAll: (percent: string) => string;
-	/** In a funnel step's tooltip: its share of the first step. */
-	ofFirstStep: (percent: string) => string;
-	/** In a funnel step's tooltip: its share of the step before. */
-	ofStepBefore: (percent: string) => string;
-	/** In a waterfall row's tooltip: the running total after it, written as a value. */
-	runningTotal: (value: string) => string;
-	/** Names how many values a histogram's bin holds. */
-	count: string;
-};
-
-export const ENGLISH: Words = {
-	soFar: "so far",
-	before: "before",
-	total: "Total",
-	partial: "part of the period",
-	more: (count) => `and ${String(count)} more`,
-	continues: (percent) => `↓ ${percent} continue`,
-	largestDrop: "largest drop",
-	ofAll: (percent) => `${percent} of all`,
-	ofFirstStep: (percent) => `${percent} of the first step`,
-	ofStepBefore: (percent) => `${percent} of the step before`,
-	runningTotal: (value) => `running total ${value}`,
-	count: "Count",
-};
 
 /** Where a chart is drawn: its size, how wide a text is, the reader's locale and words. */
 export type Env = {

@@ -1,19 +1,19 @@
-import { ENGLISH } from "@derive-to/dashboards-react";
+import { ENGLISH, formatBucket } from "@derive-to/dashboards-react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { BarTile, LineTile } from "../src/index";
+import { answer, sealedProps, TASKS, tileProps, WEEK } from "./answer-parts";
 import {
 	byStatus,
-	byStatusAndPriority,
-	doneByStatusAndPriority,
 	exactByStatus,
+	exactSplit,
 	exactWeekly,
 	manyStatuses,
-	tasksAndHoursByStatus,
-	tileProps,
 	tokyoDaily,
 	weekly,
-	weeklyTwoUnits,
+	weeklyByStatus,
+	weeklyNewestFirst,
+	weeklyTasksAndHours,
 	weeklyWithNoWeek,
 } from "./answers";
 import { fakeDrill, stubResizeObserver } from "./stubs";
@@ -26,7 +26,7 @@ afterEach(cleanup);
 const group = () => screen.getByRole("group");
 const summary = () => group().getAttribute("aria-label");
 const bars = (container: HTMLElement) =>
-	container.querySelectorAll('.dd-c-picture [data-part="bar"]').length;
+	container.querySelectorAll('.dd-chart-picture [data-part="bar"]').length;
 const texts = (selector: string) =>
 	[...screen.getByRole("table").querySelectorAll(selector)].map((cell) => cell.textContent);
 /** The table's row names, its column names, and its value cells. */
@@ -35,22 +35,25 @@ const columnNames = () => texts("thead th");
 const cells = () => texts("tbody td");
 const said = (container: HTMLElement) => `${summary() ?? ""} ${picture(container)}`;
 const picture = (container: HTMLElement) =>
-	container.querySelector(".dd-c-picture svg")?.textContent ?? "";
+	container.querySelector(".dd-chart-picture svg")?.textContent ?? "";
 const note = (container: HTMLElement) => container.querySelector(".dd-chart-note")?.textContent;
 const tip = (container: HTMLElement) => container.querySelector(".dd-c-tip")?.textContent;
 const keys = (...names: string[]) => {
 	for (const key of names) fireEvent.keyDown(group(), { key });
 };
 const BIG = "12,345,678,901,234,567.89";
+/** What the chart is described by. */
+const description = () =>
+	document.querySelector(`[id="${String(group().getAttribute("aria-describedby"))}"]`)?.textContent;
 
 describe("the tiles", () => {
-	it("draw columns for bars over time, and lines for a line over time", () => {
-		const { container } = render(<BarTile {...tileProps(weekly, "bar")} />);
-		expect(summary()).toMatch(/^Column chart/u);
-		expect(bars(container)).toBe(2);
-		cleanup();
-		render(<LineTile {...tileProps(weekly, "line")} />);
-		expect(summary()).toMatch(/^Line chart/u);
+	it.each([
+		["bar", BarTile, /^Column chart/u, 2],
+		["line", LineTile, /^Line chart/u, 0],
+	] as const)("over time, a %s tile draws its own kind of chart", (kind, Kind, called, count) => {
+		const { container } = render(<Kind {...tileProps(weekly, kind)} />);
+		expect(summary()).toMatch(called);
+		expect(bars(container)).toBe(count);
 	});
 
 	it("draw ranked bars by category, the largest first", () => {
@@ -68,63 +71,130 @@ describe("the tiles", () => {
 			[3, "m1"],
 		]);
 	});
+
+	it("open the row behind the value of each series a click or the keyboard chooses", () => {
+		const drill = fakeDrill();
+		render(<LineTile {...tileProps(weeklyByStatus, "line", drill)} />);
+		keys("ArrowRight", "Enter", "ArrowDown", "Enter");
+		expect(drill.opened).toEqual([
+			[0, "m1"],
+			[1, "m1"],
+		]);
+	});
+
+	it("offer nothing on a row the server sealed closed", () => {
+		const props = sealedProps(byStatus, "bar", 1);
+		const { container } = render(<BarTile {...props} />);
+		keys("ArrowDown", "Enter");
+		expect(rowNames()[0]).toBe("done");
+		expect(tip(container)).not.toContain(ENGLISH.drillHint);
+		expect(group().querySelector("[aria-live]")?.textContent).toBe("done. Tasks 9");
+		expect(group().dataset.opens).toBe("false");
+		expect(props.drill.opened).toEqual([]);
+	});
+
+	it.each([
+		["a bar tile's bars", BarTile, "bar", weekly, "bar", 2],
+		["a line tile's lines", LineTile, "line", weekly, "line", 2],
+		["a line tile's bars by category", LineTile, "line", byStatus, "bar", 4],
+	] as const)("caption %s by the chart drawn", (_case, Kind, kind, of, drew, points) => {
+		render(<Kind {...tileProps(of, kind)} />);
+		expect(screen.getByRole("table").querySelector("caption")?.textContent).toBe(
+			ENGLISH.chartTable({ title: "Tasks", kind: drew, points }),
+		);
+		expect(screen.getByRole("table").hasAttribute("aria-label")).toBe(false);
+	});
+
+	it("show a mark can be opened, and say so to a screen reader as the chart names the value, each in the dashboards' own words", () => {
+		const { container } = render(<BarTile {...tileProps(byStatus, "bar", fakeDrill())} />);
+		keys("ArrowDown");
+		expect(tip(container)).toContain(ENGLISH.drillHint);
+		expect(group().querySelector("[aria-live]")?.textContent).toBe(
+			`done. ${ENGLISH.drillMark("Tasks 9")}`,
+		);
+		expect(description()).toBe(ENGLISH.chartPoints);
+	});
+});
+
+describe("time", () => {
+	it("is named as every other tile names it", () => {
+		render(<BarTile {...tileProps(weekly, "bar")} />);
+		expect(rowNames()).toEqual([
+			formatBucket("2026-11-09", "week", "en-US"),
+			`${formatBucket("2026-11-16", "week", "en-US")} (${ENGLISH.soFar})`,
+		]);
+	});
+
+	it("is summed up in time order when the rows come newest first", () => {
+		render(<LineTile {...tileProps(weeklyNewestFirst, "line")} />);
+		expect(summary()).toContain("from 12 to 5");
+	});
 });
 
 describe("a day east of UTC", () => {
 	it("is named by its own date, not the day its first instant falls on in UTC", () => {
 		const { container } = render(<LineTile {...tileProps(tokyoDaily, "line")} />);
-		expect(rowNames()).toEqual(["Mon, Nov 9, 2026", "Tue, Nov 10, 2026"]);
+		expect(rowNames()).toEqual(["Nov 9", "Nov 10"]);
 		expect(summary()).toContain("Nov 9");
 		expect(said(container)).not.toContain("Nov 8");
 		expect(picture(container)).toContain("Nov 9");
 	});
 });
 
-describe("what a tile does not draw", () => {
-	it("is a second unit on a line tile, named under the chart", () => {
-		const { container } = render(<LineTile {...tileProps(weeklyTwoUnits, "line")} />);
-		expect(columnNames()).toEqual(["Tasks"]);
-		expect(note(container)).toBe(ENGLISH.notDrawn(["Revenue"]));
-	});
-
-	it("is nothing when everything is drawn", () => {
-		const { container } = render(<LineTile {...tileProps(weekly, "line")} />);
-		expect(note(container)).toBeUndefined();
-	});
-
-	it("is a split that adds up, drawn whole: each bar the sum of its parts", () => {
-		const { container } = render(<BarTile {...tileProps(byStatusAndPriority, "bar")} />);
-		expect(rowNames()).toEqual(["open", "done", "blocked"]);
-		expect(cells()).toEqual(["6", "5", ""]);
-		expect(note(container)).toBe(ENGLISH.notDrawn(["high", "low"]));
-	});
-
-	it("is the rest of a split that does not add up, its first part named as itself", () => {
-		const { container } = render(<BarTile {...tileProps(doneByStatusAndPriority, "bar")} />);
-		keys("ArrowDown");
-		expect(tip(container)).toContain("high");
-		expect(columnNames()).toEqual(["high"]);
-		expect(note(container)).toBe(ENGLISH.notDrawn(["low"]));
-	});
-
-	it("is every measure after the first, by category", () => {
-		const { container } = render(<BarTile {...tileProps(tasksAndHoursByStatus, "bar")} />);
-		expect(columnNames()).toEqual(["Tasks"]);
-		expect(note(container)).toBe(ENGLISH.notDrawn(["Hours"]));
-	});
-});
-
 describe("a line tile", () => {
-	it("leaves out a point with no time bucket and stays a line", () => {
-		render(<LineTile {...tileProps(weeklyWithNoWeek, "line")} />);
+	it("names a point with no time bucket under the chart, in the dashboards' word, and stays a line", () => {
+		const { container } = render(<LineTile {...tileProps(weeklyWithNoWeek, "line")} />);
 		expect(summary()).toMatch(/^Line chart/u);
-		expect(rowNames()).toEqual(["Nov 9 – 15, 2026", "Nov 16 – 22, 2026 (so far)"]);
+		expect(rowNames()).toEqual(["Nov 9", "Nov 16 (so far)"]);
+		expect(note(container)).toBe(ENGLISH.notDrawn([ENGLISH.drillNone("Week")]));
 	});
 
 	it("with no time axis draws bars in the answer's own order, not ranked", () => {
 		render(<LineTile {...tileProps(byStatus, "line")} />);
 		expect(summary()).toMatch(/^Bar chart/u);
 		expect(rowNames()).toEqual(["open", "done", "blocked", "Other"]);
+	});
+});
+
+/** Tasks and hours per week with every hour missing: a series with no value at all. */
+const noHours = {
+	...weeklyTasksAndHours,
+	rows: weeklyTasksAndHours.rows.map(([week = null, tasks = null]) => [week, tasks, null]),
+};
+
+/** Tasks by status with every count missing: nothing to draw. */
+const blank = { ...byStatus, rows: byStatus.rows.map(([status = null]) => [status, null]) };
+
+/** Tasks by a day that is a time with no grain: a dimension, with no time axis. */
+const { grain: _grain, ...DAY } = WEEK;
+const ungrouped = answer(
+	[{ ...DAY, role: "dimension" }, TASKS],
+	[
+		["2026-11-09", 5],
+		["2026-11-16", 12],
+	],
+);
+
+describe("a tile's table", () => {
+	it("has a column for every series, one with no value too, filled with the dashboards' word", () => {
+		render(<LineTile {...tileProps(noHours, "line")} />);
+		expect(columnNames()).toEqual(["Tasks", "Hours"]);
+		expect(cells()).toEqual(["4", ENGLISH.noValue, "6", ENGLISH.noValue]);
+	});
+});
+
+describe("a tile with nothing to draw", () => {
+	it("says there is no data, as the dashboards say it, and draws no chart", () => {
+		const { container } = render(<BarTile {...tileProps(blank, "bar")} />);
+		expect(container.querySelector(".dd-tile-state")?.textContent).toBe(ENGLISH.noData);
+		expect(screen.queryByRole("group")).toBeNull();
+	});
+});
+
+describe("a bar tile by a time with no grain", () => {
+	it("keeps the answer's time order, as the Recharts bar tile does, and does not rank", () => {
+		render(<BarTile {...tileProps(ungrouped, "bar")} />);
+		expect(cells()).toEqual(["5", "12"]);
 	});
 });
 
@@ -137,27 +207,39 @@ describe("a tile's words and colours", () => {
 		expect(picture(container)).toContain("weitere");
 	});
 
-	it("paint a category's bar in the widget's own colour for it", () => {
+	it("paint bars in the widget's own colour for their series, by its label, as other tiles do", () => {
 		const widget = {
 			kind: "bar",
 			title: "Tasks",
 			queries: {},
-			display: { colors: { done: "#00aa00" } },
+			display: { colors: { Tasks: "#00aa00", done: "#aa0000" } },
 		};
 		const { container } = render(
 			<BarTile {...tileProps(byStatus, "bar", undefined, { widget })} />,
 		);
-		const done = container.querySelector('.dd-c-picture [data-part="bar"]');
-		expect(done?.getAttribute("fill")).toBe("#00aa00");
+		const fills = [...container.querySelectorAll('.dd-chart-picture [data-part="bar"]')].map(
+			(bar) => bar.getAttribute("fill"),
+		);
+		expect(fills).toEqual(["#00aa00", "#00aa00", "var(--dd-other)"]);
 	});
 });
 
 describe("an exact value", () => {
-	it("reads with every digit in a ranked bar's tooltip and the table", () => {
+	it("reads with every digit on a ranked bar, in its tooltip and in the table", () => {
 		const { container } = render(<BarTile {...tileProps(exactByStatus, "bar")} />);
 		keys("ArrowDown");
+		expect(picture(container)).toContain(BIG);
 		expect(tip(container)).toContain(BIG);
 		expect(cells()).toContain(BIG);
+	});
+
+	it("reads with every digit as the sum of a split, in the picture, its tooltip and the table", () => {
+		const { container } = render(<BarTile {...tileProps(exactSplit, "bar")} />);
+		keys("ArrowDown");
+		const sum = "12,345,678,901,234,567.90";
+		expect(
+			[summary(), picture(container), tip(container), cells()].map((text) => text?.includes(sum)),
+		).toEqual([true, true, true, true]);
 	});
 
 	it("reads with every digit over time", () => {

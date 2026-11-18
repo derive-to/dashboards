@@ -1,0 +1,59 @@
+import type { Hover } from "@derive-to/dashboards-charts";
+
+// What a key finds on a scene's hover stops: the next stop, with the keys along the way the
+// stops run, and the next value within a stop, with the keys across it.
+// Plain functions over the scene's data, so the component only keeps which stop is lit. Which
+// stop a pointer finds, and which value in it, are the charts package's rules (`nearestStop`,
+// `nearestItem`), held by its own laws; where the tooltip goes is `tip-place.ts`.
+
+/** The keys that step forward and back: across for stops along x, up and down for stops along y. */
+const STEPS: Record<Hover["snap"], { back: string; on: string }> = {
+	x: { back: "ArrowLeft", on: "ArrowRight" },
+	nearest: { back: "ArrowLeft", on: "ArrowRight" },
+	y: { back: "ArrowUp", on: "ArrowDown" },
+};
+
+/**
+ * The stop a key moves to from `at` (none lit yet when undefined) among `count`; undefined for
+ * a key that does not move. The first step forward lights the first stop, the first back the last.
+ */
+export function stepStop(
+	key: string,
+	snap: Hover["snap"],
+	at: { index: number | undefined; count: number },
+): number | undefined {
+	const last = at.count - 1;
+	if (at.count === 0) return undefined;
+	if (key === "Home") return 0;
+	if (key === "End") return last;
+	if (key === STEPS[snap].on) return at.index === undefined ? 0 : Math.min(at.index + 1, last);
+	if (key === STEPS[snap].back) return at.index === undefined ? last : Math.max(at.index - 1, 0);
+	return undefined;
+}
+
+/**
+ * The keys that choose among a stop's values: across the way the stops run, so they never step
+ * to another stop. Where stops run down the chart (bars, a dumbbell's rows), left and right;
+ * where they run across it or lie anywhere, up and down.
+ */
+const CHOOSE: Record<Hover["snap"], { back: string; on: string }> = {
+	x: { back: "ArrowUp", on: "ArrowDown" },
+	nearest: { back: "ArrowUp", on: "ArrowDown" },
+	y: { back: "ArrowLeft", on: "ArrowRight" },
+};
+
+/**
+ * The item a key moves to within a stop of `count` items, from `at`, by the stop's own values: a
+ * stop of one value has nothing to choose, so no key does anything there. A dumbbell's row holds
+ * two values, where it was and where it is; a ranked bar's row one. Undefined for any other key.
+ */
+export function stepItem(
+	key: string,
+	snap: Hover["snap"],
+	at: { index: number; count: number },
+): number | undefined {
+	if (at.count < 2) return undefined;
+	if (key === CHOOSE[snap].on) return Math.min(at.index + 1, at.count - 1);
+	if (key === CHOOSE[snap].back) return Math.max(at.index - 1, 0);
+	return undefined;
+}

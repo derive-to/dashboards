@@ -1,8 +1,9 @@
+import { follows, running, starting } from "../data/buckets";
 import type { Bucket, Series, Value } from "../data/types";
-import { follows, running, starting } from "../scale/time";
 import type { Paint, SceneNode } from "../scene/types";
-import { SURFACE } from "../theme";
-import { type At, alone, areaPath, broken, type Curve, lastOf, linePath } from "./lines";
+import { MARK } from "../theme";
+import { dot, widestReach } from "./dot";
+import { alone, areaPath, broken, type Curve, lastOf, linePath, type Point } from "./lines";
 
 // One series as a line: its path, broken where a value or a bucket is missing; its last
 // segment dashed and its end dot hollow when the last period is still running, so an
@@ -24,8 +25,15 @@ export type LinePlace = {
 	place: (value: number) => number;
 };
 
+/** The radius of the dot at a line's end. */
+const END = 3.5;
+/** How far the dot at a line's end reaches past the line's last point, filled or hollow. */
+export const END_REACH = widestReach(END);
+/** The radius of a point that stands alone between two gaps: a little less than a line's end, which it is not. */
+const LONE = 3;
+
 /** Each value's point, by its bucket's place; nothing where there is no value. */
-export function pointsOf(values: readonly Value[], at: LinePlace): At[] {
+export function pointsOf(values: readonly Value[], at: LinePlace): Point[] {
 	return at.buckets.map((_bucket, i) => {
 		const value = values[i] ?? null;
 		return value === null ? undefined : { x: at.center(i), y: at.place(value) };
@@ -34,27 +42,30 @@ export function pointsOf(values: readonly Value[], at: LinePlace): At[] {
 
 type Parted = {
 	/** The points whose values are whole, with a break wherever the data skips a bucket. */
-	settled: At[];
+	settled: Point[];
 	/** The first step out of a period the data covers only the end of, and the last step into one still running. */
-	head: At[];
-	tail: At[];
+	head: Point[];
+	tail: Point[];
 	open: boolean;
 };
 
 /** The line in its parts: what is final, and the dotted steps at an end that is not whole. */
-function parted(points: readonly At[], buckets: readonly Bucket[]): Parted {
+function parted(points: readonly Point[], buckets: readonly Bucket[]): Parted {
 	const first = points.findIndex((p) => p !== undefined);
 	const last = points.findLastIndex((p) => p !== undefined);
 	const open = last !== -1 && running(buckets[last]);
 	const late = first !== -1 && first !== last && starting(buckets[first]);
+	// A dotted step is drawn only to a neighbour with a value: never across a bucket the data
+	// skips, nor to a value that is missing. A late first value with no such neighbour stays in
+	// the line, where it shows as a point of its own: no value is ever left undrawn.
+	const stepsIn = late && follows(buckets, first + 1) && points[first + 1] !== undefined;
 	const whole = points.map((p, i) =>
-		(open && i === last) || (late && i === first) ? undefined : p,
+		(open && i === last) || (stepsIn && i === first) ? undefined : p,
 	);
 	return {
 		settled: broken(whole, buckets),
 		open,
-		// A dotted step is drawn only to a neighbour: never across a bucket the data skips.
-		head: late && follows(buckets, first + 1) ? [points[first], points[first + 1]] : [],
+		head: stepsIn ? [points[first], points[first + 1]] : [],
 		tail: open && follows(buckets, last) ? [points[last - 1], points[last]] : [],
 	};
 }
@@ -73,7 +84,7 @@ export function seriesLine(series: Series, at: LinePlace, look: LineLook): Scene
 						part: "line",
 						d,
 						stroke: look.color,
-						strokeWidth: quiet ? 1.5 : 2,
+						strokeWidth: quiet ? MARK.context : MARK.line,
 						...(dash === undefined ? {} : { dash }),
 					},
 				];
@@ -81,22 +92,19 @@ export function seriesLine(series: Series, at: LinePlace, look: LineLook): Scene
 		...wash(broken(points, at.buckets), look),
 		...ghost(series, at, look),
 		...path(linePath(parts.settled, look.curve)),
-		...path(linePath(parts.head, "straight"), DOTTED),
-		...path(linePath(parts.tail, "straight"), DOTTED),
+		...path(linePath(parts.head, "straight"), MARK.step),
+		...path(linePath(parts.tail, "straight"), MARK.step),
 		...dots(quiet ? [] : alone(parts.settled), look.color),
 		...endDot(quiet ? undefined : lastOf(points)?.at, { color: look.color, open: parts.open }),
 	];
 }
 
-/** How a step into or out of a period that is not whole is drawn. */
-const DOTTED = "1 5";
-
-function wash(points: readonly At[], look: LineLook): SceneNode[] {
+function wash(points: readonly Point[], look: LineLook): SceneNode[] {
 	if (look.washTo === undefined) return [];
 	const d = areaPath(points, look.washTo, look.curve);
 	return d === ""
 		? []
-		: [{ kind: "path", part: "wash", d, fill: { fade: look.color, from: 0.2, to: 0 } }];
+		: [{ kind: "path", part: "wash", d, fill: { fade: look.color, from: MARK.wash, to: 0 } }];
 }
 
 /** The comparison period, place for place, behind the line. */
@@ -111,15 +119,16 @@ function ghost(series: Series, at: LinePlace, look: LineLook): SceneNode[] {
 					part: "before",
 					d,
 					stroke: look.color,
-					strokeWidth: 1.5,
-					dash: "2 4",
-					opacity: 0.55,
+					strokeWidth: MARK.context,
+					dash: MARK.before,
+					opacity: MARK.faint,
 				},
 			];
 }
 
+/** A point with no neighbour to join to: a small dot, so one value between two gaps still shows. */
 const dots = (points: readonly { x: number; y: number }[], color: Paint): SceneNode[] =>
-	points.map((p) => ({ kind: "circle", part: "dot", cx: p.x, cy: p.y, r: 2, fill: color }));
+	points.map((p) => dot({ ...p, r: LONE, color, part: "dot" }));
 
 /** The dot at the line's end: filled when its value is final, hollow while its period runs. */
 function endDot(
@@ -127,16 +136,5 @@ function endDot(
 	look: { color: Paint; open: boolean },
 ): SceneNode[] {
 	if (at === undefined) return [];
-	return [
-		{
-			kind: "circle",
-			part: "end",
-			cx: at.x,
-			cy: at.y,
-			r: 3.5,
-			fill: look.open ? SURFACE : look.color,
-			stroke: look.open ? look.color : SURFACE,
-			strokeWidth: look.open ? 2 : 1.5,
-		},
-	];
+	return [dot({ ...at, r: END, color: look.color, hollow: look.open, part: "end" })];
 }

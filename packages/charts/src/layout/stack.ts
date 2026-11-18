@@ -1,9 +1,8 @@
-import type { Measure, Series, Value } from "../data/types";
+import type { Value } from "../data/types";
 
 // Stacking. Values above zero stack up from it and values below stack down, so a loss hangs
-// under the line and never eats into a gain. Only values that add up are stacked: a rate or an
-// average on top of another is a height that means nothing, so a chart asked to stack them
-// draws them side by side instead.
+// under the line and never eats into a gain. (Which values may be stacked at all, and shares of
+// a whole, are the data's to say: `data/shares.ts`.)
 
 /** Where a series' value sits in its stack: from where the ones before it ended. */
 export type Span = { from: number; to: number };
@@ -32,51 +31,16 @@ function pushed(stack: number[], place: number, value: number): Span {
 	return { from, to: from + value };
 }
 
+/** Every height an axis must reach for some series stacked at each place. */
+export const stackHeights = (series: readonly (readonly Value[])[], places: number) =>
+	stackEnds(stacked(series, places));
+
 /**
- * Each value as its share of its place's total. A place has no shares when its total is not
- * above zero, or when any value there is below zero: a whole with a negative part has no parts
- * to speak of, and drawing the negative as nothing would be drawing a number that is not there.
+ * How far each stack reaches, for the axis: every span's far end, with the float's last digits
+ * rounded off, so shares that add up to a hair over one do not push the axis past 100%.
  */
-function shares(series: readonly (readonly Value[])[], places: number): Value[][] {
-	const at = (values: readonly Value[], i: number) => values[i] ?? null;
-	const totals = Array.from({ length: places }, (_v, i) =>
-		series.some((values) => (at(values, i) ?? 0) < 0)
-			? 0
-			: series.reduce((sum, values) => sum + (at(values, i) ?? 0), 0),
-	);
-	return series.map((values) =>
-		Array.from({ length: places }, (_v, i) => {
-			const value = at(values, i);
-			const total = totals[i] ?? 0;
-			return value === null || total <= 0 ? null : value / total;
-		}),
-	);
-}
-
-/** Whether every series' values may be added to the others'. */
-export const addsUp = (series: readonly Series[]) =>
-	series.every((s) => s.measure.additive !== false);
-
-/** How a share reads: a percent of the whole. */
-function shareMeasure(label: string, locale?: string): Measure {
-	const format = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 1 });
-	const short = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 0 });
-	return {
-		label,
-		tick: (value) => short.format(value),
-		text: (value) => format.format(value),
-		additive: true,
-	};
-}
-
-/** The series as shares of each place's total, read as percents. */
-export function asShares(series: readonly Series[], places: number, locale?: string): Series[] {
-	const parts = shares(
-		series.map((s) => s.values),
-		places,
-	);
-	return series.map((s, i) => {
-		const { previous: _previous, ...rest } = s;
-		return { ...rest, values: parts[i] ?? [], measure: shareMeasure(s.measure.label, locale) };
-	});
+function stackEnds(spans: readonly (readonly (Span | undefined)[])[]): number[] {
+	return spans
+		.flat()
+		.flatMap((span) => (span === undefined ? [] : [Number(span.to.toPrecision(12))]));
 }

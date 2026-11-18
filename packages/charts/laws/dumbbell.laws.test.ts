@@ -1,246 +1,240 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { type DumbbellRow, dumbbellChart, keyOf } from "../src/index";
 import {
-	type Env,
-	measure,
-	renderSvg,
-	type Scene,
-	type SceneNode,
-	tableMeasure,
-} from "../src/index";
-import { type DumbbellOptions, type DumbbellRow, dumbbellChart } from "../src/kinds/dumbbell";
-import { overlaps } from "../src/layout/place-labels";
-import { allBounds, numbersIn, sizes } from "./scene";
+	anySlots,
+	envs,
+	headers,
+	keyed,
+	measures,
+	names,
+	pointsWriters,
+	ROOMY,
+	rowsOf,
+	settled,
+	values,
+} from "./arbitraries";
+import {
+	asOrdered,
+	dishonest,
+	endsMissing,
+	missigned,
+	movedMostOff,
+	offTheScale,
+} from "./dumbbell-dots";
+import { countsTheRest, shownRows } from "./row-bars";
+import { noValueSaid, of, stopsOf } from "./scene";
+import { type Drawn, sceneLaws } from "./scene-laws";
+import { acrossZero } from "./scene-reads";
 
 /**
- * Whatever the rows and whatever the room, a dumbbell is a picture a reader can trust: every
- * mark is inside it, every number is a number, the same rows draw the same picture, no two
- * words overlap, a pointer finds every row drawn, a bar is drawn only between two ends, and a
- * bar is the good colour exactly when the change went the way the measure wants. A value that
- * is not finite is a missing value, the rows drawn are the first that fit and the rest are
- * counted, and wide numbers never squeeze the plot under its least width.
+ * A dumbbell keeps every law of a chart for any rows: none, one, more than fit, either end
+ * missing or not finite, two rows with one label and no key, a row that is Other, any measure,
+ * any order asked for, any names for its two ends, and changes in points or not. Its rows are
+ * held to the order asked for, Other last. Besides, it draws the first rows that fit and counts the
+ * rest in one line, and with room draws every one of a few rows; draws each dot at its value's
+ * place on one scale shared by every row, joins two dots only where a row has both, writes no
+ * lone number under its axis and no number across its zero line, arrows each row's number now
+ * and colours its link and dots the way its two values went (worked out from the rows given,
+ * not read back from the chart's words), grey where it went no way or its number has no room,
+ * never arrows or colours a row whose two numbers read alike, writes a share's change in points
+ * beside every row with both ends when told how (signed once and the way its row went, and
+ * nowhere else), names the row that moved most (of two or more, never Other) better or worse
+ * as its way and the better way owe, keys every hover item by its end, counts the rows with no
+ * value and those with an end missing, and with no value to draw is its header alone.
  */
-const end = fc.oneof(
-	{ weight: 8, arbitrary: fc.integer({ min: -2000, max: 90_000 }) },
-	{ weight: 1, arbitrary: fc.double({ min: -1e12, max: 1e12, noNaN: true }) },
-	{
-		weight: 1,
-		arbitrary: fc
-			.tuple(fc.boolean(), fc.double({ min: 1e-6, max: 1e-3, noNaN: true }))
-			.map(([below, size]) => (below ? -size : size)),
-	},
-	{ weight: 2, arbitrary: fc.constant(null) },
-	{
-		weight: 1,
-		arbitrary: fc.constantFrom(Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY),
-	},
-);
-const rowOf = fc.record({ label: fc.string({ minLength: 1, maxLength: 28 }), from: end, to: end });
-const rows: fc.Arbitrary<DumbbellRow[]> = fc.oneof(
-	{ weight: 4, arbitrary: fc.uniqueArray(rowOf, { maxLength: 16, selector: (r) => r.label }) },
-	{ weight: 1, arbitrary: fc.uniqueArray(rowOf, { maxLength: 200, selector: (r) => r.label }) },
+const rows: fc.Arbitrary<DumbbellRow[]> = keyed(
+	rowsOf(
+		fc.record({
+			label: names,
+			from: values,
+			to: values,
+			other: fc.constantFrom(true, false, false, false),
+		}),
+	),
 );
 
-const options: fc.Arbitrary<DumbbellOptions> = fc
-	.record({
-		header: fc.boolean(),
-		source: fc.boolean(),
-		better: fc.option(fc.constantFrom("up" as const, "down" as const), { nil: undefined }),
-		sort: fc.constantFrom("to" as const, "change" as const, "given" as const),
-	})
-	.map((given) => ({
-		...(given.header
-			? {
-					title: "A title long enough that a narrow chart must cut it short",
-					subtitle: "And what it shows",
-				}
-			: {}),
-		...(given.source ? { source: "Source: billing" } : {}),
-		measure: measure("Revenue", {
-			currency: "USD",
-			...(given.better === undefined ? {} : { better: given.better }),
-		}),
-		fromLabel: "Last year",
-		toLabel: "This year",
-		sort: given.sort,
-	}));
+const dumbbells = fc.record({
+	rows,
+	env: envs,
+	header: headers,
+	measure: measures,
+	sort: fc.constantFrom("value" as const, "change" as const, "given" as const),
+	slot: anySlots,
+	fromLabel: names,
+	toLabel: names,
+	points: fc.option(pointsWriters, { nil: undefined }),
+});
 
-const envs: fc.Arbitrary<Env> = fc
-	.record({
-		width: fc.integer({ min: 120, max: 1600 }),
-		height: fc.integer({ min: 80, max: 900 }),
-	})
-	.map((size) => ({ ...size, measure: tableMeasure, locale: "en-US" }));
+type Given = typeof dumbbells extends fc.Arbitrary<infer T> ? T : never;
 
-/** Every text's box in a scene. */
-const wordBoxes = (scene: Scene) =>
-	allBounds({ ...scene, nodes: scene.nodes.filter((n) => n.kind === "text") }, tableMeasure).map(
-		(b) => ({
-			x: b.left,
-			y: b.top,
-			width: b.right - b.left,
-			height: b.bottom - b.top,
-		}),
-	);
+/**
+ * Dumbbells with the room the base laws give a chart (`ROOMY` by `ROOMY` or more) and a few
+ * rows, five or fewer, each with a value at one end or both.
+ */
+const roomy = dumbbells.filter(
+	({ rows: list, env }) =>
+		env.width >= ROOMY &&
+		env.height >= ROOMY &&
+		list.length <= 5 &&
+		list.every((r) => settled(r.from) !== null || settled(r.to) !== null),
+);
 
-/** The colour each row drawn should wear, by the measure's better way, in drawing order. */
-const expected = (
-	scene: Scene,
-	given: readonly DumbbellRow[],
-	better: DumbbellOptions["measure"]["better"],
-) =>
-	scene.nodes
-		.filter((n): n is Extract<SceneNode, { kind: "rect" }> => n.kind === "rect" && n.part === "bar")
-		.map((bar) => {
-			const row = given.find(
-				(r) => r.label === bar.key && r.from !== null && r.to !== null && r.from !== r.to,
-			);
-			const up = (row?.to ?? 0) > (row?.from ?? 0);
-			const good = better === undefined ? undefined : up === (better === "up");
-			return { got: bar.fill, row: row === undefined, good };
-		});
+const optionsOf = (given: Given) => ({
+	...given.header,
+	measure: given.measure,
+	fromLabel: given.fromLabel,
+	toLabel: given.toLabel,
+	sort: given.sort,
+	slot: given.slot,
+	...(given.points === undefined ? {} : { points: given.points }),
+});
 
-/** Whether every bar's colour says what its change was: good, bad, or the one hue with no better way. */
-const coloured = (
-	scene: Scene,
-	given: readonly DumbbellRow[],
-	better: DumbbellOptions["measure"]["better"],
-) =>
-	expected(scene, given, better).every(
-		(bar) =>
-			bar.row ||
-			(bar.good === undefined && bar.got === "--dd-series-1") ||
-			(bar.good === true && bar.got === "--dd-good") ||
-			(bar.good === false && bar.got === "--dd-danger"),
-	);
+const draw = (given: Given) => dumbbellChart(given.rows, optionsOf(given), given.env);
 
-/** How many bars a scene draws. */
-const bars = (scene: Scene) => scene.nodes.filter((n) => n.part === "bar").length;
+/** The rows given in the order the dumbbell owes them for the order asked for (`asOrdered`). */
+const ordered = (given: Given) => asOrdered(given.rows, given.sort);
 
-/** How many of the rows a pointer finds have both ends. */
-const withBoth = (scene: Scene, given: readonly DumbbellRow[]) =>
-	(scene.hover?.stops ?? []).filter((stop) =>
-		missing(given).some((r) => r.label === stop.title && r.from !== null && r.to !== null),
-	).length;
+/** The rows given with what is not finite taken as missing. */
+const settledRows = (given: Given) =>
+	given.rows.map((r) => ({ ...r, from: settled(r.from), to: settled(r.to) }));
 
-/** How many rows are named in the picture. */
-const named = (scene: Scene) => scene.nodes.filter((n) => n.part === "name").length;
+/** The rows given that have both ends. */
+const bothEnds = (list: readonly DumbbellRow[]) =>
+	list.filter((r) => settled(r.from) !== null && settled(r.to) !== null);
 
-/** A value as the chart must read it: one that is not finite is missing. */
-const clean = (v: number | null) => (v === null || !Number.isFinite(v) ? null : v);
+/** What the rows' way, arrows and colours are read by, worked out apart from the chart. */
+const readOf = (given: Given) => ({
+	measure: given.measure,
+	points: given.points,
+	slot: given.slot,
+});
 
-/** The rows with every value that is not finite written as a missing one. */
-const missing = (given: readonly DumbbellRow[]) =>
-	given.map((r) => ({ label: r.label, from: clean(r.from), to: clean(r.to) }));
+/** Every other row moved by a nudge too small to show, so some rows read as unchanged. */
+const nudged = (list: readonly DumbbellRow[], nudge: number) =>
+	list.map((r, i) => (i % 2 === 1 || r.from === null ? r : { ...r, to: r.from + nudge }));
 
-/** The texts of a part. */
-const texts = (scene: Scene, part: string) =>
-	scene.nodes.flatMap((n) => (n.kind === "text" && n.part === part ? [n] : []));
+/** The item keys a row given should have: `from` and `to`, each when that end has a value. */
+const endsOf = (row: DumbbellRow) => [
+	...(settled(row.from) === null ? [] : ["from"]),
+	...(settled(row.to) === null ? [] : ["to"]),
+];
 
-/** Whether the rows left out are counted in words, under every row drawn, and in the summary. */
-function counted(scene: Scene, given: readonly DumbbellRow[]): boolean {
-	const shown = (scene.hover?.stops ?? []).length;
-	const hidden = given.length - shown;
-	const more = texts(scene, "more");
-	if (hidden === 0) return more.length === 0;
-	const summary = scene.summary.includes(`${String(shown)} of ${String(given.length)} shown`);
-	// A picture with no room for a row has none for the line either; the summary still counts.
-	if (shown === 0 && more.length === 0) return summary;
-	const under = texts(scene, "name").every((n) => n.y < (more[0]?.y ?? 0));
-	const said = more.length === 1 && more[0]?.text === `and ${String(hidden)} more`;
-	return (
-		under && said && scene.summary.includes(`${String(shown)} of ${String(given.length)} shown`)
-	);
-}
+/** Whether any row given has a finite value at either end: a dot to draw. */
+const anyEnd = (list: readonly DumbbellRow[]) =>
+	list.some((r) => settled(r.from) !== null || settled(r.to) !== null);
 
 describe("a dumbbell", () => {
-	it("draws every mark inside the picture", () => {
+	sceneLaws(
+		dumbbells.map(
+			(given): Drawn => ({
+				env: given.env,
+				draw: () => draw(given),
+				settled: () => draw({ ...given, rows: settledRows(given) }),
+				some: anyEnd(given.rows),
+				valuesUnder: true,
+			}),
+		),
+	);
+
+	it("draws the first rows that fit, and counts the rest in one line", () => {
 		fc.assert(
-			fc.property(rows, options, envs, (given, how, env) => {
-				const scene = dumbbellChart(given, how, env);
-				for (const box of allBounds(scene, env.measure)) {
-					expect(box.left).toBeGreaterThanOrEqual(-0.5);
-					expect(box.top).toBeGreaterThanOrEqual(-0.5);
-					expect(box.right).toBeLessThanOrEqual(env.width + 0.5);
-					expect(box.bottom).toBeLessThanOrEqual(env.height + 0.5);
-				}
-				expect(sizes(scene).filter((n) => n < 0)).toEqual([]);
+			fc.property(dumbbells, (given) => {
+				const keys = ordered(given).map((row) => keyOf(row));
+				expect(countsTheRest(draw(given), keys)).toBe(true);
 			}),
 		);
 	});
 
-	it("keeps the plot at least 40 pixels wide, leaving numbers out first", () => {
+	it("draws every row of a few, each with a value, when it has the room", () => {
 		fc.assert(
-			fc.property(rows, options, envs, (given, how, env) => {
-				const { plot } = dumbbellChart(given, how, env);
-				expect(plot.width).toBeGreaterThanOrEqual(40);
-				expect(plot.x + plot.width).toBeLessThanOrEqual(env.width);
+			fc.property(roomy, (given) => {
+				const keys = stopsOf(draw(given)).map((stop) => stop.key);
+				expect(keys).toEqual(ordered(given).map((row) => keyOf(row)));
 			}),
 		);
 	});
 
-	it("draws a value that is not finite as a missing value", () => {
+	it("joins two dots only where a row has both ends", () => {
 		fc.assert(
-			fc.property(rows, options, envs, (given, how, env) => {
-				expect(JSON.stringify(dumbbellChart(given, how, env))).toBe(
-					JSON.stringify(dumbbellChart(missing(given), how, env)),
-				);
+			fc.property(dumbbells, (given) => {
+				const scene = draw(given);
+				const drawn = shownRows(ordered(given), scene).rows;
+				const keys = of(scene, "link", "line").map((l) => l.key);
+				expect(keys).toEqual(bothEnds(drawn).map((r) => keyOf(r)));
 			}),
 		);
 	});
 
-	it("draws the rows that fit and counts the rest under them", () => {
+	it("keys every hover item by its end: from, then to, each when it has a value", () => {
 		fc.assert(
-			fc.property(rows, options, envs, (given, how, env) => {
-				expect(counted(dumbbellChart(given, how, env), given)).toBe(true);
+			fc.property(dumbbells, (given) => {
+				const scene = draw(given);
+				const asked = shownRows(ordered(given), scene).rows.map((row) => endsOf(row));
+				expect(stopsOf(scene).map((stop) => stop.items.map((i) => i.key))).toEqual(asked);
 			}),
 		);
 	});
 
-	it("holds no number that is not a number, in the scene or in its SVG", () => {
+	it("draws each dot at its value's place, on one scale shared by every row, the one its axis numbers", () => {
 		fc.assert(
-			fc.property(rows, options, envs, (given, how, env) => {
-				const scene = dumbbellChart(given, how, env);
-				expect(numbersIn(scene).every((n) => Number.isFinite(n))).toBe(true);
-				expect(renderSvg(scene)).not.toMatch(/NaN|undefined|Infinity/u);
+			fc.property(dumbbells, (given) => {
+				expect(offTheScale(draw(given), ordered(given), given.measure)).toEqual([]);
 			}),
 		);
 	});
 
-	it("draws the same picture from the same rows, and says what it shows", () => {
+	it("arrows and colours each row, link and dots, the way its two values went", () => {
 		fc.assert(
-			fc.property(rows, options, envs, (given, how, env) => {
-				const scene = dumbbellChart(given, how, env);
-				expect(JSON.stringify(dumbbellChart(given, how, env))).toBe(JSON.stringify(scene));
-				expect(scene.summary.length).toBeGreaterThan(0);
+			fc.property(dumbbells, (given) => {
+				expect(dishonest(draw(given), ordered(given), readOf(given))).toEqual([]);
 			}),
 		);
 	});
 
-	it("never lets two words overlap", () => {
+	it("never arrows or colours a row whose two values read alike", () => {
 		fc.assert(
-			fc.property(rows, options, envs, (given, how, env) => {
-				const words = wordBoxes(dumbbellChart(given, how, env));
-				for (const [i, a] of words.entries())
-					for (const b of words.slice(i + 1)) expect(overlaps(a, b, -0.5)).toBe(false);
+			fc.property(dumbbells, fc.double({ min: -1e-4, max: 1e-4, noNaN: true }), (given, nudge) => {
+				const still = { ...given, rows: nudged(given.rows, nudge) };
+				expect(dishonest(draw(still), ordered(still), readOf(still))).toEqual([]);
 			}),
 		);
 	});
 
-	it("draws a bar only between two ends, and one stop for each row drawn", () => {
+	it("names the row that moved most, of two or more and never Other, better or worse as the way it went and the measure owe", () => {
 		fc.assert(
-			fc.property(rows, options, envs, (given, how, env) => {
-				const scene = dumbbellChart(given, how, env);
-				expect(scene.hover?.stops).toHaveLength(named(scene));
-				expect(bars(scene)).toBe(withBoth(scene, given));
+			fc.property(dumbbells, (given) => {
+				expect(movedMostOff(draw(given).summary, given.rows, readOf(given))).toEqual([]);
 			}),
 		);
 	});
 
-	it("colours a bar good exactly when the change went the measure's way", () => {
+	it("writes no number across its zero line", () => {
 		fc.assert(
-			fc.property(rows, options, envs, (given, how, env) => {
-				expect(coloured(dumbbellChart(given, how, env), given, how.measure.better)).toBe(true);
+			fc.property(dumbbells, (given) => {
+				expect(acrossZero(draw(given), given.env)).toEqual([]);
+			}),
+		);
+	});
+
+	it("writes a share's change in points beside every row with both ends, signed once and the way it went", () => {
+		fc.assert(
+			fc.property(dumbbells, pointsWriters, (given, points) => {
+				const told = { ...given, points };
+				expect(missigned(draw(told), ordered(told), readOf(told))).toEqual([]);
+			}),
+		);
+	});
+
+	it("counts the rows with no value at either end, and those with one end missing, drawn or not", () => {
+		fc.assert(
+			fc.property(dumbbells, (given) => {
+				const { summary } = draw(given);
+				const said = {
+					both: noValueSaid(summary, "row"),
+					one: noValueSaid(summary, "row with an end missing", "rows with an end missing"),
+				};
+				expect(said).toEqual(endsMissing(given.rows));
 			}),
 		);
 	});

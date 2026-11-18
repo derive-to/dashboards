@@ -1,40 +1,36 @@
 import { describe, expect, it } from "vitest";
-import { type Env, measure, type Scene, type SceneNode, tableMeasure } from "../src/index";
-import { funnelChart } from "../src/kinds/funnel";
-import { waterfallChart } from "../src/kinds/waterfall";
+import { BAD, type FunnelStep, funnelChart, GOOD, MUTED, measure, type Scene } from "../src/index";
+import { TEXT } from "../src/theme";
+import { env, first, of, sized, stopsOf, texts } from "./helpers";
 
-// One case for each rule a funnel or a waterfall keeps that a law over all data cannot say:
-// which step is marked as the leak and how, what a step with no value shows, how a change is
-// signed and coloured, and what the words say when the totals and the changes disagree.
+// One case for each rule of a funnel that a law over all data cannot say: how the step that lost
+// the most is marked, by the measure's better way, which way a rate's arrow points, what the
+// tooltip and the summary say, and what a step with no value, a first step of zero, a step below
+// zero, a rate that reads as 100% and a funnel with no value at all show.
 
-const env: Env = { width: 640, height: 320, measure: tableMeasure, locale: "en-US" };
 const people = measure("People", { whole: true });
-const usd = measure("MRR", { currency: "USD" });
-const backlog = measure("Open tickets", { whole: true, better: "down" });
+const draw = (steps: readonly FunnelStep[], room = env, how = people): Scene =>
+	funnelChart(steps, { measure: how }, room);
 
-/** Every node of a scene with a part name. */
-const parts = (scene: Scene, part: string): SceneNode[] =>
-	scene.nodes.filter((n) => n.part === part);
-const texts = (scene: Scene, part: string) =>
-	parts(scene, part).flatMap((n) => (n.kind === "text" ? [n.text] : []));
-const rects = (scene: Scene, part: string) =>
-	parts(scene, part).flatMap((n) => (n.kind === "rect" ? [n] : []));
+/** The words between the rows: every conversion, the leak among them, top to bottom. */
+const conversions = (scene: Scene) =>
+	of(scene, "rate", "text")
+		.concat(of(scene, "leak", "text"))
+		.toSorted((a, b) => a.y - b.y)
+		.map((n) => n.text);
 
-/** Each number as a share of the first, to a thousandth. */
-const against = (list: readonly number[], first = list[0] ?? 1) =>
-	list.map((n) => Math.round((n / first) * 1000) / 1000);
-/** The bars of a waterfall from top to bottom, totals and changes alike. */
-const rows = (scene: Scene) =>
-	[...rects(scene, "total"), ...rects(scene, "change")].toSorted((a, b) => a.y - b.y);
-/** Where each bar's two ends are, in units of the first bar's value. */
-const ends = (scene: Scene, first: number) => {
-	const all = rows(scene);
-	const zero = all[0]?.x ?? 0;
-	const unit = (all[0]?.width ?? 1) / first;
-	return all.map((r) =>
-		[(r.x - zero) / unit, (r.x + r.width - zero) / unit].map((n) => Math.round(n)),
-	);
-};
+/** Where the zero line starts and ends down the rows, and where the rows drawn start and end. */
+function zeroAndRows(scene: Scene) {
+	const zero = first(of(scene, "zero", "line"));
+	const bands = stopsOf(scene).flatMap((s) => s.band ?? []);
+	const top = first(bands).y;
+	const last = bands.at(-1) ?? first(bands);
+	return { zero: [zero.y1, zero.y2], rows: [top, last.y + last.height] };
+}
+
+/** The words between the rows with how they are set. */
+const setIn = (scene: Scene) =>
+	of(scene, "rate", "text").map((n) => ({ text: n.text, fill: n.fill, weight: n.weight }));
 
 const SIGNUPS = [
 	{ label: "Visited pricing", value: 1000 },
@@ -49,74 +45,61 @@ const GAPPED = [
 	...SIGNUPS.slice(2),
 ];
 
-/** Twenty steps, each a little smaller than the one before. */
-const TWENTY = Array.from({ length: 20 }, (_v, i) => ({
-	label: `Step ${String(i + 1)}`,
-	value: 1000 - i * 40,
-}));
-
-/** A waterfall of twenty rows: an opening total, eighteen changes and a closing total. */
-const LONG = [
-	{ label: "Start", value: 1000, kind: "total" as const },
-	...Array.from({ length: 18 }, (_v, i) => ({ label: `Change ${String(i + 1)}`, value: 10 })),
-	{ label: "End", value: 1180, kind: "total" as const },
-];
-
-/** The y of every line of a part. */
-const lineYs = (scene: Scene, part: string) =>
-	parts(scene, part).flatMap((n) => (n.kind === "line" ? [n.y1, n.y2] : []));
-
-const small: Env = { ...env, width: 480, height: 300 };
-
-/** The gapped funnel with its gap written as a value that is not finite. */
-const BROKEN = [
-	...GAPPED.slice(0, 1),
-	{ label: "Started trial", value: Number.NaN },
-	...GAPPED.slice(2),
-];
-
-/** The ends of the hairlines that come within ten pixels of the line counting rows left out. */
-const joinsNearMore = (scene: Scene) => {
-	const more = parts(scene, "more").flatMap((n) => (n.kind === "text" ? [n.y] : []));
-	return lineYs(scene, "join").filter((j) => more.some((y) => Math.abs(j - y) < 10));
-};
-
-const MRR = [
-	{ label: "Start", value: 100_000, kind: "total" as const },
-	{ label: "New", value: 20_000 },
-	{ label: "Churned", value: -5000 },
-	{ label: "End", value: 115_000, kind: "total" as const },
-];
-
 describe("a funnel", () => {
-	const scene = funnelChart(SIGNUPS, { measure: people }, env);
+	const scene = draw(SIGNUPS);
 
-	it("starts every bar at one edge, each as long as its value against the first", () => {
-		const widths = rects(scene, "bar").map((r) => r.width);
-		expect(new Set(rects(scene, "bar").map((r) => r.x)).size).toBe(1);
-		expect(against(widths)).toEqual([1, 0.5, 0.1, 0.08]);
-		// The pale bar behind each step is the step before it.
-		const lost = rects(scene, "lost").map((r) => r.width);
-		expect(against(lost, widths[0])).toEqual([1, 0.5, 0.1]);
+	it("draws one zero line from the top of the first row to the foot of the last", () => {
+		expect(of(scene, "zero", "line")).toHaveLength(1);
+		const { zero, rows } = zeroAndRows(scene);
+		expect(zero).toEqual(rows);
 	});
 
-	it("marks the step that keeps the smallest share, in colour, in weight and in words", () => {
-		const [leak] = parts(scene, "leak");
-		expect(leak).toMatchObject({
-			text: "↓ 20% continue · largest drop",
-			fill: "--dd-danger",
-			weight: 600,
+	it("marks the step that lost the most in words, and the others plainly", () => {
+		expect(texts(scene, "leak")).toEqual(["↓ 20% continue · largest drop"]);
+		expect(texts(scene, "rate")).toEqual(["↓ 50% continue", "↓ 80% continue"]);
+	});
+
+	it.each([
+		[
+			"red with a value's weight, and worse, when more is better",
+			{ better: "up" as const },
+			{ fill: BAD, weight: TEXT.value.weight },
+			"20% continue, which is worse.",
+		],
+		[
+			"green, and better, when fewer is better",
+			{ better: "down" as const },
+			{ fill: GOOD, weight: TEXT.value.weight },
+			"20% continue, which is better.",
+		],
+		[
+			"in the tick's style, and neither, when no way is better",
+			{},
+			{ fill: MUTED, weight: undefined },
+			"20% continue.",
+		],
+	])("colours and says the largest drop %s", (_name, style, look, said) => {
+		const drawn = draw(SIGNUPS, env, measure("People", style));
+		const leak = first(of(drawn, "leak", "text"));
+		expect({ fill: leak.fill, weight: leak.weight }).toEqual(look);
+		expect(drawn.summary).toContain(said);
+	});
+
+	it("writes the largest drop like any other step when its words do not fit", () => {
+		const narrow = draw(SIGNUPS, sized(240, 320), measure("People", { better: "up" }));
+		expect(of(narrow, "leak", "text")).toEqual([]);
+		expect(setIn(narrow)).toContainEqual({
+			text: "↓ 20% continue",
+			fill: MUTED,
+			weight: undefined,
 		});
-		expect(texts(scene, "step")).toEqual(["↓ 50% continue", "↓ 80% continue"]);
-		expect(scene.summary).toContain(
-			"The largest drop is from Started trial to Added a teammate: 20% continue.",
-		);
-		expect(scene.summary).toContain("8% of Visited pricing reached Paid.");
 	});
 
 	it("reads each value against the first step and the one before, in its tooltip", () => {
-		const items = scene.hover?.stops.map((s) => s.items[0]?.aside);
-		expect(items).toEqual([
+		const stops = stopsOf(scene);
+		expect(stops.map((s) => s.key)).toEqual(SIGNUPS.map((s) => s.label));
+		expect(stops.map((s) => s.items[0]?.key)).toEqual(["value", "value", "value", "value"]);
+		expect(stops.map((s) => s.items[0]?.aside)).toEqual([
 			undefined,
 			"50% of the first step, 50% of the step before",
 			"10% of the first step, 20% of the step before",
@@ -125,123 +108,138 @@ describe("a funnel", () => {
 	});
 
 	it("shows a step with no value by its name alone, and works out nothing across it", () => {
-		const gap = funnelChart(GAPPED, { measure: people }, env);
+		const gap = draw(GAPPED);
 		expect(texts(gap, "name")).toHaveLength(4);
-		expect(rects(gap, "bar")).toHaveLength(3);
-		// Only the rate from teammate to paid is known: one rate is not enough to name a leak.
-		expect(texts(gap, "step")).toEqual(["↓ 80% continue"]);
-		expect(parts(gap, "leak")).toEqual([]);
+		expect(of(gap, "bar", "rect")).toHaveLength(3);
+		// A rate not known could be the lowest, so no step is marked as the largest drop.
+		expect(conversions(gap)).toEqual(["↓ 80% continue"]);
 		expect(gap.hover?.stops[1]?.items).toEqual([]);
 	});
 
-	it("says overall conversion is not known when the last step has no value", () => {
-		const open = funnelChart(
-			[...SIGNUPS, { label: "Renewed", value: null }],
-			{ measure: people },
+	it("marks nothing when no step dropped, and points each arrow the way it went", () => {
+		const grew = draw([
+			{ label: "A", value: 100 },
+			{ label: "B", value: 120 },
+			{ label: "C", value: 120 },
+			{ label: "D", value: 150 },
+		]);
+		expect(conversions(grew)).toEqual(["↑ 120% continue", "100% continue", "↑ 125% continue"]);
+		expect(of(grew, "leak", "text")).toEqual([]);
+		expect(grew.summary).not.toContain("drop");
+	});
+
+	it("writes a rate that reads as 100% with no arrow, and marks no drop for it", () => {
+		const flat = draw([
+			{ label: "A", value: 1000.2 },
+			{ label: "B", value: 1000 },
+			{ label: "C", value: 999.8 },
+		]);
+		expect(conversions(flat)).toEqual(["100% continue", "100% continue"]);
+		expect(of(flat, "leak", "text")).toEqual([]);
+		expect(flat.summary).toBe("Funnel of People, 3 steps. Overall: A to C, 100% continue.");
+	});
+
+	it("marks no drop between steps whose numbers read alike, whatever their rates", () => {
+		const cents = draw(
+			[
+				{ label: "Item 1", value: 0.001 },
+				{ label: "Item 2", value: 0.004 },
+				{ label: "Item 3", value: 0.002 },
+				{ label: "Item 4", value: 0.003 },
+			],
 			env,
+			measure("Spend", { currency: "USD", better: "up" }),
 		);
-		expect(open.summary).toContain("overall conversion is not known");
+		expect(texts(cents, "value")).toEqual(["$0", "$0", "$0", "$0"]);
+		expect(of(cents, "leak", "text")).toEqual([]);
+		expect(cents.summary).toBe(
+			"Funnel of Spend, 4 steps. Overall: Item 1 to Item 4, 300% continue.",
+		);
 	});
 
-	it("draws the steps that fit less one, and says how many more there are", () => {
-		const long = funnelChart(TWENTY, { measure: people }, small);
-		const names = texts(long, "name");
-		expect(names).toEqual(TWENTY.slice(0, names.length).map((s) => s.label));
-		expect(texts(long, "more")).toEqual([`and ${String(20 - names.length)} more`]);
-		expect(long.summary).toContain(`${String(names.length)} of 20 shown`);
-	});
-
-	it("reads a value that is not finite as a missing one", () => {
-		const broken = funnelChart(BROKEN, { measure: people }, env);
-		expect(JSON.stringify(broken)).toBe(
-			JSON.stringify(funnelChart(GAPPED, { measure: people }, env)),
-		);
+	it("writes the share of all from the third step on, in ink on the pale remainder and grey past it", () => {
+		const shares = of(draw(SIGNUPS), "share", "text").map((n) => [n.text, n.fill]);
+		expect(shares).toEqual([
+			["10% of all", TEXT.value.fill],
+			["8% of all", TEXT.tick.fill],
+		]);
 	});
 
 	it("leaves the share out when it does not fit, and keeps the value", () => {
-		const narrow = funnelChart(
+		const narrow = draw(
 			[
 				{ label: "A", value: 1000 },
 				{ label: "B", value: 990 },
 			],
-			{ measure: people },
-			{ ...env, width: 240 },
+			sized(240, 320),
 		);
 		expect(texts(narrow, "value")).toEqual(["1,000", "990"]);
 		expect(texts(narrow, "share")).toEqual([]);
 	});
+
+	it("writes no number at all when the widest has no room, so no step's number stands alone", () => {
+		const thin = draw(SIGNUPS, sized(150, 320));
+		expect(of(thin, "bar", "rect")).toHaveLength(4);
+		expect(texts(thin, "value")).toEqual([]);
+		expect(texts(thin, "share")).toEqual([]);
+	});
+
+	it("takes a step below zero as missing, in the picture and in the words", () => {
+		const below = draw([
+			{ label: "A", value: 100 },
+			{ label: "B", value: -60 },
+		]);
+		expect(of(below, "bar", "rect")).toHaveLength(1);
+		expect(below.summary).toBe(
+			"Funnel of People, 2 steps. Overall: A to B, not known, as B has no value. No value: 1 step.",
+		);
+	});
 });
 
-describe("a waterfall", () => {
-	const scene = waterfallChart(MRR, { measure: usd }, env);
-
-	it("floats each change between the running totals, and stands each total on zero", () => {
-		expect(ends(scene, 100_000)).toEqual([
-			[0, 100_000],
-			[100_000, 120_000],
-			[115_000, 120_000],
-			[0, 115_000],
-		]);
-	});
-
-	it("writes a change with its sign, using a true minus", () => {
-		expect(texts(scene, "value")).toEqual(["$100,000", "+$20,000", "−$5,000", "$115,000"]);
-		expect(scene.hover?.stops[2]?.items[0]?.aside).toBe("running total $115,000");
-	});
-
-	it("colours a change by whether it moves the measure the good way", () => {
-		expect(rects(scene, "change").map((r) => r.fill)).toEqual(["--dd-good", "--dd-danger"]);
-		const tickets = waterfallChart(
+describe("a funnel's summary", () => {
+	it.each([
+		[
+			"names the overall share and the largest drop",
+			SIGNUPS,
+			"Funnel of People, 4 steps. Overall: Visited pricing to Paid, 8% continue. Largest drop: Started trial to Added a teammate, 20% continue.",
+		],
+		["counts one step as one", [{ label: "Visited", value: 10 }], "Funnel of People, 1 step."],
+		[
+			"says a first step of zero is zero",
 			[
-				{ label: "Open", value: 100, kind: "total" },
-				{ label: "Opened", value: 40 },
-				{ label: "Resolved", value: -60 },
+				{ label: "A", value: 0 },
+				{ label: "B", value: 0 },
 			],
-			{ measure: backlog },
-			env,
-		);
-		expect(rects(tickets, "change").map((r) => r.fill)).toEqual(["--dd-danger", "--dd-good"]);
-	});
-
-	it("says what each end is, the net change and the largest change each way", () => {
-		expect(scene.summary).toBe(
-			"Waterfall of MRR, 4 steps. From Start $100,000 to End $115,000, a net change of +$15,000. Largest rise: New, +$20,000. Largest fall: Churned, −$5,000.",
-		);
-	});
-
-	it("keeps the closing total when rows are left out, with no hairline across the gap", () => {
-		const long = waterfallChart(LONG, { measure: usd }, small);
-		const names = texts(long, "name");
-		expect(names.at(-1)).toBe("End");
-		expect(names.slice(0, -1)).toEqual(LONG.slice(0, names.length - 1).map((s) => s.label));
-		const [more] = parts(long, "more");
-		expect(more).toMatchObject({ text: `and ${String(20 - names.length)} more` });
-		expect(joinsNearMore(long)).toEqual([]);
-		expect(long.summary).toContain(`${String(names.length)} of 20 shown`);
-		expect(long.summary).toContain("to End $1,180");
-	});
-
-	it("shows a change that is not finite by its name alone, and it changes nothing", () => {
-		const broken = waterfallChart(
-			[...MRR.slice(0, 2), { label: "Churned", value: Number.NaN }, ...MRR.slice(3)],
-			{ measure: usd },
-			env,
-		);
-		expect(texts(broken, "name")).toHaveLength(4);
-		expect(rects(broken, "change")).toHaveLength(1);
-		expect(broken.hover?.stops[2]?.items).toEqual([]);
-		expect(ends(broken, 100_000)[1]).toEqual([100_000, 120_000]);
-	});
-
-	it("draws a total that disagrees with the changes as given, and says what the changes add up to", () => {
-		const off = waterfallChart(
-			[...MRR.slice(0, 3), { label: "End", value: 118_000, kind: "total" }],
-			{ measure: usd },
-			env,
-		);
-		expect(ends(off, 100_000).at(-1)).toEqual([0, 118_000]);
-		expect(off.summary).toContain(
-			"a net change of +$18,000. The changes shown add up to +$15,000.",
-		);
+			"Funnel of People, 2 steps. Overall: A to B, not known, as A is zero.",
+		],
+		[
+			"says which end has no value, names no drop past a rate not known, and counts the steps with none",
+			[...SIGNUPS, { label: "Renewed", value: null }],
+			"Funnel of People, 5 steps. Overall: Visited pricing to Renewed, not known, as Renewed has no value. No value: 1 step.",
+		],
+		[
+			"says why the overall share is not known when no step has a value",
+			[
+				{ label: "A", value: null },
+				{ label: "B", value: Number.NaN },
+			],
+			"Funnel of People, 2 steps. Overall: A to B, not known, as A has no value. No value: 2 steps.",
+		],
+		[
+			"names no largest drop when the lowest two rates read alike",
+			[
+				{ label: "A", value: 1000 },
+				{ label: "B", value: 500 },
+				{ label: "C", value: 250.2 },
+			],
+			"Funnel of People, 3 steps. Overall: A to C, 25% continue.",
+		],
+		[
+			"counts the steps there was no room for",
+			Array.from({ length: 20 }, (_v, i) => ({ label: `S${String(i)}`, value: 100 })),
+			"Funnel of People, 20 steps, 7 shown. Overall: S0 to S19, 100% continue.",
+		],
+	])("%s", (_name, steps, said) => {
+		expect(draw(steps, sized(640, 160)).summary).toBe(said);
 	});
 });

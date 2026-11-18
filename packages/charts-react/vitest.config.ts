@@ -7,6 +7,5 @@ export default defineConfig({
 	test: {
 		environment: "happy-dom",
 		include: ["test/**/*.test.tsx"],
-		server: { deps: { inline: [/@derive-dashboards\//u] } },
 	},
 });

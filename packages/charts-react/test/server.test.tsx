@@ -1,32 +1,27 @@
 // @vitest-environment node
-import { useEffect, useLayoutEffect } from "react";
 import { renderToString } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Chart } from "../src/index";
-import { useClientLayoutEffect } from "../src/size";
+import { draw } from "./scenes";
 
-// On a server there is no window: a chart renders as its empty box, and runs no layout effect,
-// which React 18 warns of there.
+// On a server there is no window and no paint: a chart of a stated size is drawn in its first
+// markup, one to be measured is its empty box of its height, and neither makes React warn.
+
+afterEach(() => {
+	vi.restoreAllMocks();
+});
 
 describe("a chart on a server", () => {
-	it("uses a plain effect where a browser would use a layout effect", () => {
-		expect(useClientLayoutEffect).toBe(useEffect);
-		expect(useClientLayoutEffect).not.toBe(useLayoutEffect);
+	it("renders its empty box of its height, without a warning", () => {
+		const warned = vi.spyOn(console, "error").mockReturnValue();
+		const html = renderToString(<Chart draw={draw} height={100} />);
+		expect(html).toContain("height:100px");
+		expect(html).not.toContain("<svg");
+		expect(warned).not.toHaveBeenCalled();
 	});
 
-	it("renders its empty box of its height", () => {
-		const html = renderToString(
-			<Chart
-				draw={() => ({
-					width: 0,
-					height: 0,
-					plot: { x: 0, y: 0, width: 0, height: 0 },
-					summary: "",
-					nodes: [],
-				})}
-				height={100}
-			/>,
-		);
-		expect(html).toContain("height:100px");
+	it("draws a chart of a stated size in its first markup", () => {
+		const html = renderToString(<Chart draw={draw} width={200} height={100} />);
+		expect(html).toContain('viewBox="0 0 200 100"');
 	});
 });

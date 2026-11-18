@@ -1,5 +1,7 @@
 import { tickStep } from "d3-array";
 import { scaleLinear } from "d3-scale";
+import { least, most } from "../data/range";
+import type { Reads } from "../data/types";
 
 // The value axis: where it starts and ends, and the round numbers it names. Bars and areas
 // always start at zero, since their length is the value. A line may leave zero out when its
@@ -10,8 +12,8 @@ export type ValueAxis = { min: number; max: number; ticks: readonly number[] };
 export type AxisRule = {
 	/** `always` for lengths (bars, areas); `near` for positions (lines, dots). */
 	zero: "always" | "near";
-	/** Counts step in whole numbers: no 2.5 tasks. */
-	whole?: boolean;
+	/** How the axis's measure reads: counts step in whole numbers (no 2.5 tasks). */
+	reads: Pick<Reads, "whole"> | undefined;
 	/** About how many ticks the plot has room for. */
 	count: number;
 };
@@ -19,36 +21,76 @@ export type AxisRule = {
 /** A plot this tall has room for about this many ticks: one every 44 pixels, from 2 to 6. */
 export const tickCount = (height: number) => Math.max(2, Math.min(6, Math.floor(height / 44)));
 
+/** An axis this long along the bottom has room for about this many: one every 90 pixels, from 2 to 8. */
+export const ticksAcross = (width: number) => Math.max(2, Math.min(8, Math.floor(width / 90)));
+
 /** A value's place along a pixel range. */
 export type Place = (value: number) => number;
 
 /** The axis for some values: its ends on round numbers past the data, and its ticks. */
 export function valueAxis(values: readonly number[], rule: AxisRule): ValueAxis {
 	const [low, high] = spanOf(values, rule.zero);
-	if (rule.whole === true && tickStep(low, high, rule.count) < 1)
+	if (rule.reads?.whole === true && tickStep(low, high, rule.count) < 1)
 		return wholeAxis(low, high, rule.count);
 	return roundAxis(low, high, rule.count);
 }
 
+/** Whether a span has zero in it: the rule kept it, or the values lie on both sides. */
+const holdsZero = (low: number, high: number) => low <= 0 && high >= 0;
+
+/**
+ * Whether rounded ends stretch a span too far: to more than twice its length, which would
+ * flatten the values into half the plot; or, for a span that left zero out, back to zero or
+ * across it, which would undo the rule that left it out.
+ */
+const stretched = (ends: { min: number; max: number }, low: number, high: number) =>
+	ends.max - ends.min > 2 * (high - low) ||
+	(!holdsZero(low, high) && holdsZero(ends.min, ends.max));
+
 /**
  * The axis on round numbers with no more ticks than the plot has room for. D3 picks the round
  * step nearest the count asked for, which can be nearly twice as many; so fewer are asked for
- * until what comes back fits. When even one step is too many, the axis is its two round ends.
+ * until what comes back fits. When even one step is too many, the axis is its two round ends;
+ * when round ends would stretch the span too far, it keeps the values' own ends.
  */
 function roundAxis(low: number, high: number, count: number): ValueAxis {
 	for (let ask = count; ask >= 1; ask--) {
 		const scale = scaleLinear().domain([low, high]).nice(ask);
 		const [from = low, to = high] = scale.domain();
 		// Rounding the ends never lets a value fall off the axis.
-		const min = Math.min(from, low);
-		const max = Math.max(to, high);
+		const ends = { min: Math.min(from, low), max: Math.max(to, high) };
 		const ticks = scale.ticks(ask);
-		if (ticks.length >= 2 && ticks.length <= count + 1) return { min, max, ticks };
+		const fits = ticks.length >= 2 && ticks.length <= count + 1;
+		if (fits && !stretched(ends, low, high)) return { ...ends, ticks };
 	}
-	return roundEnds(low, high);
+	const ends = roundEnds(low, high);
+	return stretched(ends, low, high) ? ownEnds(low, high, count) : ends;
 }
 
-/** An axis of two ticks, its ends on the round step that holds the span: 0 and 5K for 4,870. */
+/** How many more ticks than the plot has room to write an axis on its values' own ends may ask for. */
+const SPARE = 3;
+
+/**
+ * An axis that ends where its values do, naming the round numbers between: for a plot too
+ * short for round ends that would not stretch the span. It takes the fewest round numbers that
+ * are at least two, though that be one more than the plot has room to write: where numbers
+ * are written, one with no room is left out and its hairline stays.
+ */
+function ownEnds(low: number, high: number, count: number): ValueAxis {
+	const scale = scaleLinear().domain([low, high]);
+	for (let ask = 1; ask <= count + SPARE; ask++) {
+		const ticks = scale.ticks(ask);
+		if (ticks.length >= 2) return { min: low, max: high, ticks };
+	}
+	// A span too small for the float to round keeps its own ends.
+	return { min: low, max: high, ticks: [low, high] };
+}
+
+/**
+ * An axis whose ticks are its two ends, on the round step that holds the span: 0 and 5K for
+ * 4,870. Where the span crosses zero, zero is a tick too: the zero line is the one line a chart
+ * always draws, so it is never the one line with no number.
+ */
 function roundEnds(low: number, high: number): ValueAxis {
 	const span = high - low;
 	const power = 10 ** Math.floor(Math.log10(span));
@@ -56,9 +98,8 @@ function roundEnds(low: number, high: number): ValueAxis {
 	const min = Math.floor(low / step) * step;
 	const max = Math.ceil(high / step) * step;
 	// A span too small for the float to round keeps its own ends.
-	return max > min && min <= low && max >= high
-		? { min, max, ticks: [min, max] }
-		: { min: low, max: high, ticks: [low, high] };
+	if (!(max > min && min <= low && max >= high)) return { min: low, max: high, ticks: [low, high] };
+	return { min, max, ticks: min < 0 && max > 0 ? [min, 0, max] : [min, max] };
 }
 
 /** An axis of whole numbers, one apart or as far apart as the count needs. */
@@ -74,6 +115,11 @@ function wholeAxis(low: number, high: number, count: number): ValueAxis {
 	};
 }
 
+const TINY = 2 ** -1022;
+
+/** A value as a scale places it: one nearer zero than the smallest normal number is zero, since no scale can divide such a span. */
+export const placeable = (value: number) => (Math.abs(value) < TINY ? 0 : value);
+
 /** A third of the data's range: values nearer zero than this keep zero on the axis. */
 const NEAR = 1 / 3;
 
@@ -86,11 +132,10 @@ function keepsZero(low: number, high: number, zero: AxisRule["zero"]): boolean {
 
 /** The values' span, with zero taken in when the rule says so; a flat or empty span is opened. */
 function spanOf(values: readonly number[], zero: AxisRule["zero"]): [number, number] {
-	const finite = values.filter((v) => Number.isFinite(v));
+	const finite = values.filter((v) => Number.isFinite(v)).map((v) => placeable(v));
 	if (finite.length === 0) return [0, 1];
-	// Not `Math.min(...finite)`: a long list would not fit on the stack.
-	const low = finite.reduce((least, v) => Math.min(least, v), Number.POSITIVE_INFINITY);
-	const high = finite.reduce((most, v) => Math.max(most, v), Number.NEGATIVE_INFINITY);
+	const low = least(finite);
+	const high = most(finite);
 	const keep = keepsZero(low, high, zero);
 	const from = keep ? Math.min(0, low) : low;
 	const to = keep ? Math.max(0, high) : high;
@@ -104,4 +149,15 @@ function spanOf(values: readonly number[], zero: AxisRule["zero"]): [number, num
 export function placeOn(axis: ValueAxis, from: number, to: number): Place {
 	const scale = scaleLinear().domain([axis.min, axis.max]).range([from, to]);
 	return (value) => scale(value);
+}
+
+/**
+ * Places lengths between two pixels, zero always among them and no room wasted on round ends:
+ * for bars that carry their own numbers and have no axis to read across to.
+ */
+export function lengthsOn(values: readonly number[], from: number, to: number): Place {
+	const kept = values.map((v) => placeable(v));
+	const low = least(kept, 0);
+	const span = most(kept, 0) - low || 1;
+	return (value) => from + ((placeable(value) - low) / span) * (to - from);
 }

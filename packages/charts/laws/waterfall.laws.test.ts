@@ -1,53 +1,51 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { type Env, measure, renderSvg, type Scene, tableMeasure } from "../src/index";
-import { type WaterfallStep, waterfallChart } from "../src/kinds/waterfall";
-import { allBounds, numbersIn, sizes } from "./scene";
-import { overlappingTexts } from "./text-boxes";
+import { keyOf, type Measure, type WaterfallStep, waterfallChart } from "../src/index";
 import {
-	bars,
-	clean,
-	counted,
-	drawnRows,
-	firstThatFit,
+	anySlots,
+	envs,
+	headers,
+	keyed,
+	measures,
+	names,
+	numbers,
+	pointsWriters,
+	roomyEnvs,
+	rowsOf,
+	settled,
+	values,
+} from "./arbitraries";
+import { countsTheRest, numbersUneven } from "./row-bars";
+import { noValueSaid, stopsOf } from "./scene";
+import { type Drawn, sceneLaws } from "./scene-laws";
+import { acrossZero, palette } from "./scene-reads";
+import {
+	astray,
+	emptyBars,
 	joinsAcrossGap,
+	joinsPastNoValue,
+	lengthsOffData,
 	miscoloured,
-	missing,
+	offZero,
+	type Read,
 	seams,
-	spread,
+	sharesMiswritten,
+	signsOffData,
 	valuesOnBars,
 } from "./waterfall-rows";
 
 /**
- * Whatever the steps and whatever the room, a waterfall is a picture a reader can trust: every
- * mark inside it, every number a number, the same steps always the same picture. Each bar starts
- * where the one before it ended, unless it is a total, which stands on zero. A change is good or
- * bad by the measure's `better`, never by its direction alone. No text overlaps another, and no
- * number is written over a bar. A value that is not finite is a missing value: its row changes
- * nothing and shows its name only. The rows drawn are the first that fit, and a closing total.
+ * A waterfall keeps every law of a chart, for any steps: totals and changes, values missing,
+ * not finite, tiny or below zero, two with one label, more rows than fit. Its own laws: each
+ * bar is on its step's row under its step's key, each change starts where the bar before it
+ * ended, a total stands on zero, every bar's length is in proportion to its step; a change is
+ * written with the sign of the way it went (a share's in the host's points, or as its two
+ * values), and is green or red only by the measure's `better`, the way it went and only when
+ * its number is written, grey when it reads as none, and a total is quiet; no number is written
+ * over a bar or across the zero line, and one is written beside every bar or beside none; a
+ * step with no value has no bar and no hairline into it or out of it, and the summary counts
+ * it; and the rows drawn are the first that fit and a closing total, the rest counted in a line.
  */
-
-/** A step's name: any text but the words the SVG law looks for. */
-const names = fc
-	.string({ minLength: 1, maxLength: 28 })
-	.filter((name) => !/NaN|undefined|Infinity/u.test(name));
-
-const values = fc.oneof(
-	{ weight: 8, arbitrary: fc.integer({ min: -60_000, max: 90_000 }) },
-	{ weight: 1, arbitrary: fc.double({ min: -1e12, max: 1e12, noNaN: true }) },
-	{
-		weight: 1,
-		arbitrary: fc
-			.tuple(fc.boolean(), fc.double({ min: 1e-6, max: 1e-3, noNaN: true }))
-			.map(([below, size]) => (below ? -size : size)),
-	},
-	{ weight: 1, arbitrary: fc.constant(null) },
-	{
-		weight: 1,
-		arbitrary: fc.constantFrom(Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY),
-	},
-);
-
 const step: fc.Arbitrary<WaterfallStep> = fc
 	.record({
 		label: names,
@@ -56,120 +54,196 @@ const step: fc.Arbitrary<WaterfallStep> = fc
 	})
 	.map(({ kind, ...given }) => (kind === "none" ? given : { ...given, kind }));
 
-const stepsOf: fc.Arbitrary<WaterfallStep[]> = fc.oneof(
-	{ weight: 4, arbitrary: fc.array(step, { maxLength: 10 }) },
-	{ weight: 1, arbitrary: fc.array(step, { maxLength: 200 }) },
+/** A share's measure, with or without a better way. */
+const shares: fc.Arbitrary<Measure> = measures.filter((m) => m.share === true);
+
+/**
+ * A share walked from just inside a tenth of a percent by changes of a tenth of a point or
+ * less: changes whose two running totals read alike while their points read as some, or as
+ * none, are tried often.
+ */
+const shareSteps: fc.Arbitrary<WaterfallStep[]> = fc
+	.tuple(
+		fc.record({
+			label: names,
+			value: fc.integer({ min: 0, max: 1000 }).map((k) => k / 1000 - 4.9e-4),
+		}),
+		fc.array(
+			fc.record({
+				label: names,
+				value: fc.oneof(
+					fc.double({ min: -1e-3, max: 1e-3, noNaN: true }),
+					fc.constantFrom(8.8e-4, -8.8e-4),
+				),
+			}),
+			{ minLength: 1, maxLength: 8 },
+		),
+	)
+	.map(([start, changes]) => [{ ...start, kind: "total" as const }, ...changes]);
+
+/** Waterfalls of some steps read by some measures, in some sizes, written in points or not. */
+const waterfallsOf = (
+	steps: fc.Arbitrary<WaterfallStep[]>,
+	read: fc.Arbitrary<Measure>,
+	env = envs,
+) =>
+	fc.record({
+		steps: keyed(steps),
+		env,
+		header: headers,
+		measure: read,
+		slot: anySlots,
+		points: fc.option(pointsWriters, { nil: undefined }),
+	});
+
+/** Any steps by any measure, and now and then a share walked by changes too small to read. */
+const waterfalls = fc.oneof(
+	{ weight: 3, arbitrary: waterfallsOf(rowsOf(step), measures) },
+	{ weight: 1, arbitrary: waterfallsOf(shareSteps, shares) },
 );
 
-/** Any size, from a thumbnail to a wall. */
-const envs: fc.Arbitrary<Env> = fc
-	.record({
-		width: fc.integer({ min: 120, max: 1600 }),
-		height: fc.integer({ min: 80, max: 900 }),
-	})
-	.map((size) => ({ ...size, measure: tableMeasure, locale: "en-US" }));
+/** A few steps, each with a value, in a chart with room for them all. */
+const roomy = waterfallsOf(
+	fc.array(
+		fc.record({
+			label: names,
+			value: numbers,
+			kind: fc.constantFrom("total" as const, "change" as const),
+		}),
+		{ minLength: 1, maxLength: 5 },
+	),
+	measures,
+	roomyEnvs,
+);
 
-const OPTIONS = [
-	{ measure: measure("MRR", { currency: "USD" }) },
-	{
-		title: "A title long enough that a narrow chart must cut it short",
-		subtitle: "And more",
-		measure: measure("Backlog", { whole: true, better: "down" }),
-	},
-	{ title: "MRR", source: "Source: billing", measure: measure("MRR", { better: "up" }) },
-] as const;
+type Given = typeof waterfalls extends fc.Arbitrary<infer T> ? T : never;
 
-const options = fc.integer({ min: 0, max: 2 });
-const optionsAt = (at: number) => OPTIONS[at % OPTIONS.length] ?? OPTIONS[0];
-const chart = (steps: readonly WaterfallStep[], env: Env, at: number): Scene =>
-	waterfallChart(steps, optionsAt(at), env);
+const chart = ({ steps, env, header, measure, slot, points }: Given) =>
+	waterfallChart(
+		steps,
+		{ ...header, measure, slot, ...(points === undefined ? {} : { points }) },
+		env,
+	);
+
+/** What the laws read a change by: the measure, the host's points writer, the chart's colour. */
+const changeRead = ({ measure, points, slot }: Given): Read => ({
+	measure,
+	points,
+	own: palette(slot),
+});
+
+/** Whether any step has a value to draw. */
+const someValued = (steps: readonly WaterfallStep[]) =>
+	steps.some((s) => settled(s.value) !== null);
 
 describe("a waterfall", () => {
-	it("draws every mark inside the picture, none of negative size", () => {
+	sceneLaws(
+		waterfalls.map(
+			(given): Drawn => ({
+				env: given.env,
+				some: someValued(given.steps),
+				draw: () => chart(given),
+				settled: () =>
+					chart({ ...given, steps: given.steps.map((s) => ({ ...s, value: settled(s.value) })) }),
+			}),
+		),
+	);
+
+	it("draws each bar on its step's row, under its step's key", () => {
 		fc.assert(
-			fc.property(stepsOf, envs, options, (steps, env, at) => {
-				const scene = chart(steps, env, at);
-				for (const box of allBounds(scene, env.measure)) {
-					expect(box.left).toBeGreaterThanOrEqual(-0.5);
-					expect(box.top).toBeGreaterThanOrEqual(-0.5);
-					expect(box.right).toBeLessThanOrEqual(env.width + 0.5);
-					expect(box.bottom).toBeLessThanOrEqual(env.height + 0.5);
-				}
-				expect(sizes(scene).filter((n) => n < 0)).toEqual([]);
+			fc.property(waterfalls, (given) => {
+				expect(astray(chart(given), given.steps)).toEqual([]);
 			}),
 		);
 	});
 
-	it("holds no number that is not a number, in the scene or in its SVG", () => {
+	it("starts each change where the bar before it ends, its length the change on one scale", () => {
 		fc.assert(
-			fc.property(stepsOf, envs, options, (steps, env, at) => {
-				const scene = chart(steps, env, at);
-				expect(numbersIn(scene).every((n) => Number.isFinite(n))).toBe(true);
-				expect(renderSvg(scene)).not.toMatch(/NaN|undefined|Infinity/u);
+			fc.property(waterfalls, (given) => {
+				const scene = chart(given);
+				expect(seams(scene, given.steps)).toEqual([]);
+				expect(lengthsOffData(scene, given.steps, given.measure)).toEqual([]);
 			}),
 		);
 	});
 
-	it("draws the same picture from the same steps, and says what it shows", () => {
+	it("stands every total on the zero line", () => {
 		fc.assert(
-			fc.property(stepsOf, envs, options, (steps, env, at) => {
-				const scene = chart(steps, env, at);
-				expect(JSON.stringify(chart(steps, env, at))).toBe(JSON.stringify(scene));
-				expect(scene.summary.length).toBeGreaterThan(0);
+			fc.property(waterfalls, (given) => {
+				expect(offZero(chart(given), given.steps)).toEqual([]);
 			}),
 		);
 	});
 
-	it("draws a value that is not finite as a missing value, its row a name alone", () => {
+	it("colours a change by the measure's better and the way the change given went, only when its number is written, grey when it reads as none, and a total quietly", () => {
 		fc.assert(
-			fc.property(stepsOf, envs, options, (steps, env, at) => {
-				const scene = chart(steps, env, at);
-				expect(JSON.stringify(scene)).toBe(JSON.stringify(chart(missing(steps), env, at)));
-				const empty = bars(scene.nodes).filter(
-					(b) => clean(steps[Number(b.key)]?.value ?? null) === null,
-				);
-				expect(empty).toEqual([]);
+			fc.property(waterfalls, (given) => {
+				expect(miscoloured(chart(given), given.steps, changeRead(given))).toEqual([]);
 			}),
 		);
 	});
 
-	it("starts each change where the bar before it ends, its length the change", () => {
+	it("writes each change with the sign of the way the change given went, and none when it reads as none", () => {
 		fc.assert(
-			fc.property(stepsOf, envs, options, (steps, env, at) => {
-				const scene = chart(steps, env, at);
-				for (const gap of seams(scene, steps)) expect(gap).toBeLessThan(1e-6);
-				for (const off of spread(scene, steps)) expect(off).toBeLessThan(1e-6);
+			fc.property(waterfalls, (given) => {
+				expect(signsOffData(chart(given), given.steps, changeRead(given))).toEqual([]);
 			}),
 		);
 	});
 
-	it("colours every change drawn by the measure's better, and every total quietly", () => {
+	it("writes a change in a share as the host's points of its size with one sign, never a percent, and as its two values with no points writer", () => {
 		fc.assert(
-			fc.property(stepsOf, envs, options, (steps, env, at) => {
-				const scene = chart(steps, env, at);
-				expect(miscoloured(scene, steps, optionsAt(at).measure.better)).toEqual([]);
+			fc.property(waterfalls, (given) => {
+				expect(sharesMiswritten(chart(given), given.steps, changeRead(given))).toEqual([]);
+			}),
+		);
+	});
+
+	it("draws no bar and no hairline for a step with no value, writes no number over a bar, and a number beside every bar or beside none", () => {
+		fc.assert(
+			fc.property(waterfalls, (given) => {
+				const scene = chart(given);
+				expect(emptyBars(scene, given.steps)).toEqual([]);
+				expect(joinsPastNoValue(scene, given.steps)).toEqual([]);
+				expect(valuesOnBars(scene, given.env)).toEqual([]);
+				expect(numbersUneven(scene)).toBe(false);
+			}),
+		);
+	});
+
+	it("writes no number across the zero line", () => {
+		fc.assert(
+			fc.property(waterfalls, (given) => {
+				expect(acrossZero(chart(given), given.env)).toEqual([]);
+			}),
+		);
+	});
+
+	it("counts in its summary every step given that has no value", () => {
+		fc.assert(
+			fc.property(waterfalls, (given) => {
+				const none = given.steps.filter((s) => settled(s.value) === null).length;
+				expect(noValueSaid(chart(given).summary, "step")).toBe(none);
 			}),
 		);
 	});
 
 	it("draws the first rows that fit and a closing total, and counts the rest", () => {
 		fc.assert(
-			fc.property(stepsOf, envs, options, (steps, env, at) => {
-				const scene = chart(steps, env, at);
-				const rows = drawnRows(scene);
-				expect(rows).toEqual(firstThatFit(steps, rows.length));
-				expect(counted(scene, steps)).toBe(true);
+			fc.property(waterfalls, (given) => {
+				const scene = chart(given);
+				const keys = given.steps.map((s) => keyOf(s));
+				expect(countsTheRest(scene, keys)).toBe(true);
+				expect(astray(scene, given.steps)).toEqual([]);
 				expect(joinsAcrossGap(scene)).toBe(false);
 			}),
 		);
 	});
 
-	it("never lets two texts overlap, nor writes a value over a bar", () => {
+	it("draws every step when a few, each with a value, have the room", () => {
 		fc.assert(
-			fc.property(stepsOf, envs, options, (steps, env, at) => {
-				const scene = chart(steps, env, at);
-				expect(overlappingTexts(scene, env.measure)).toEqual([]);
-				expect(valuesOnBars(scene, env)).toEqual([]);
+			fc.property(roomy, (given) => {
+				expect(stopsOf(chart(given)).map((s) => s.key)).toEqual(given.steps.map((s) => keyOf(s)));
 			}),
 		);
 	});

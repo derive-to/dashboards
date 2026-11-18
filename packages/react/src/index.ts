@@ -56,7 +56,14 @@ export {
 	useControlValues,
 	useFilterFields,
 } from "./FilterBar";
-export { formatBucket, formatCell, formatInstant, formatTick, plotValue } from "./format";
+export {
+	formatBucket,
+	formatCell,
+	formatInstant,
+	formatInstantAt,
+	formatTick,
+	plotValue,
+} from "./format";
 export { HistoryPanel, VersionBar } from "./History";
 export { type CellFormat, ENGLISH, type Messages } from "./messages";
 export { ChangeList, Panel } from "./Panel";
@@ -77,6 +84,7 @@ export {
 	lastBucketOpen,
 	OTHER_KEY,
 	type Point,
+	pointText,
 	rowAt,
 	type Series,
 	toSeries,

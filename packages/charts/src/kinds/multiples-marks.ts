@@ -1,0 +1,97 @@
+import type { Env, Reference, Series, TimeX } from "../data/types";
+import { tickUnder, valueGrid, zeroIn, zeroLine } from "../marks/axes";
+import { alongLine, levelNotes, marked } from "../marks/notes";
+import { pointsOf, seriesLine } from "../marks/series-line";
+import type { Paint, SceneNode } from "../scene/types";
+import { ownPaint } from "../theme";
+import { headNodes } from "./multiples-head";
+import type { PanelPlace } from "./multiples-layout";
+import type { Curve } from "./time-chart";
+
+// One panel of small multiples: the series' name and last value over a small plot, its grid,
+// its line with a wash under it, the levels it is read against, and the time under it. The
+// whole panel is one group of the scene, the series' (`part: "series"`, keyed by the series):
+// its grid, numbers, line, levels, name, value and time are all its children, so what belongs to
+// one panel can be told from the next panel's. Which panels name the value ticks and the time is
+// the grid's choice; a panel only draws what it is told to.
+
+/**
+ * What every panel is drawn with: the time, the curve, the levels, and the chart's own colour,
+ * which every panel wears unless its series brings a colour or is Other.
+ */
+export type MultiplesAt = {
+	x: TimeX;
+	curve: Curve;
+	references: readonly Reference[];
+	own: Paint;
+	env: Env;
+};
+
+/**
+ * A panel's colour: the chart's own, since each panel is named and colour would tell nothing
+ * more; a series that brings its own colour keeps it, and Other with none is the quiet grey. A
+ * series' `slot` is not read.
+ */
+export const colorOf = (series: Series, at: Pick<MultiplesAt, "own">): Paint =>
+	ownPaint(series) ?? at.own;
+
+/** The places along a panel's line, its points as it is drawn: what a level's name keeps clear of where it can. */
+const traced = ({ series, place, time }: PanelPlace, look: MultiplesAt) =>
+	alongLine(pointsOf(series.values, { buckets: look.x.buckets, center: time.center, place }));
+
+/**
+ * The time under a panel, as the shared end ticks name it. Two ends are set from the plot's
+ * edges inward, where the end ticks hold them: the panels' time axes stand in one row, and a
+ * row of centred ticks reads as one axis, on which the same day under two panels would be a
+ * number written twice.
+ */
+function timeLabels(at: PanelPlace): SceneNode[] {
+	const { plot, times } = at;
+	const [first, last] = times;
+	if (first === undefined || last === undefined) return times.map((t) => tickUnder(t, plot));
+	return [
+		tickUnder({ x: plot.x, text: first.text }, plot, "start"),
+		tickUnder({ x: plot.x + plot.width, text: last.text }, plot, "end"),
+	];
+}
+
+/**
+ * The levels the panel is read against: a dashed line each, with its name where that fits,
+ * clear of the panel's line where it can be.
+ */
+function levels(at: PanelPlace, look: MultiplesAt) {
+	const room = { plot: at.plot, measure: look.env.measure, lines: traced(at, look) };
+	const notes = levelNotes(
+		look.references,
+		{ place: at.place, text: at.series.measure.text },
+		room,
+	);
+	return marked(notes, room);
+}
+
+/**
+ * A panel: its grid (with its numbers when it names them), line, wash, levels, name, value and
+ * time. All of it is one group, the series': a panel is a series in a frame of its own.
+ */
+export function panelNodes(at: PanelPlace, look: MultiplesAt): SceneNode[] {
+	const { plot, place, series } = at;
+	const grid = valueGrid(at.axis, { plot, place, reads: series.measure, numbers: at.ticks });
+	const base = zeroIn(plot, place);
+	const line = seriesLine(
+		series,
+		{ buckets: look.x.buckets, center: at.time.center, place },
+		{ color: colorOf(series, look), curve: look.curve, washTo: base },
+	);
+	const notes = levels(at, look);
+	const children = [
+		...grid,
+		...line,
+		...zeroLine(at.axis, { plot, place }),
+		...notes.lines,
+		// A level's name is the same in every panel: it is said where the scale is said.
+		...(at.ticks ? notes.names : []),
+		...headNodes(at, look.env),
+		...timeLabels(at),
+	];
+	return [{ kind: "group", part: "series", key: series.key, children }];
+}

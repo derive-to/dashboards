@@ -1,6 +1,14 @@
 import type { Grain, TimeX } from "../data/types";
-import type { Font, TextMeasurer } from "../text/measure";
-import { type Parts, partsOf, type TickKind, tickText } from "./calendar";
+import { spaced, type TextMeasurer } from "../text/measure";
+import { SPACE, TEXT } from "../theme";
+import {
+	type DateWriter,
+	dateWriter,
+	type Parts,
+	partsOf,
+	type TickKind,
+	tickText,
+} from "./calendar";
 
 // Which buckets a time axis names. Ticks fall on the calendar's own boundaries (a week's
 // Monday, a month's first day, a year's January), never every nth bucket, and the finest set
@@ -8,29 +16,29 @@ import { type Parts, partsOf, type TickKind, tickText } from "./calendar";
 
 export type TimeTick = { index: number; x: number; text: string };
 
-type Pick = (parts: Parts, before: Parts | undefined) => boolean;
-type Level = { kind: TickKind; pick: Pick };
+type TickPick = (parts: Parts, before: Parts | undefined) => boolean;
+type Level = { kind: TickKind; pick: TickPick };
 
-const every: Pick = () => true;
-const dayStart: Pick = (p) => p.hour === 0;
-const monthStart: Pick = (p, b) =>
+const every: TickPick = () => true;
+const dayStart: TickPick = (p) => p.hour === 0;
+const monthStart: TickPick = (p, b) =>
 	dayStart(p, b) &&
 	(p.day === 1 || (b !== undefined && (b.month !== p.month || b.year !== p.year)));
 const monthIn =
-	(step: number): Pick =>
+	(step: number): TickPick =>
 	(p, b) =>
 		monthStart(p, b) && (p.month - 1) % step === 0;
-const yearStart: Pick = (p, b) =>
+const yearStart: TickPick = (p, b) =>
 	(monthStart(p, b) && p.month === 1) || (b !== undefined && b.year !== p.year);
 const yearIn =
-	(step: number): Pick =>
+	(step: number): TickPick =>
 	(p, b) =>
 		yearStart(p, b) && p.year % step === 0;
 const hourIn =
-	(step: number): Pick =>
+	(step: number): TickPick =>
 	(p) =>
 		p.hour % step === 0;
-const monday: Pick = (p, b) => dayStart(p, b) && p.weekday === 1;
+const monday: TickPick = (p, b) => dayStart(p, b) && p.weekday === 1;
 
 const YEARS: readonly Level[] = [1, 2, 5, 10, 20, 50, 100].map((step) => ({
 	kind: "year",
@@ -55,8 +63,7 @@ const LEVELS: Record<Grain, readonly Level[]> = {
 	year: YEARS,
 };
 
-/** Room between two labels, and the least room a tick takes: labels are never packed tighter. */
-const GAP = 14;
+/** The least room a tick takes: labels are never packed tighter. */
 const PER_TICK = 56;
 
 export type TickRoom = {
@@ -66,56 +73,69 @@ export type TickRoom = {
 	min: number;
 	max: number;
 	measure: TextMeasurer;
-	font: Font;
 	locale?: string;
 };
 
 /** The ticks a time axis draws: the finest level that fits, else its first and last bucket. */
 export function timeTicks(x: TimeX, room: TickRoom): TimeTick[] {
 	const parts = partsOf(x);
+	const write = dateWriter(room.locale);
 	const most = Math.max(2, Math.floor((room.max - room.min) / PER_TICK));
 	for (const level of LEVELS[x.grain]) {
 		const picked = parts.flatMap((p, i) => (level.pick(p, parts[i - 1]) ? [i] : []));
-		const ticks = labelled(picked, parts, { kind: level.kind, room });
-		if (picked.length >= 2 && picked.length <= most && fits(ticks, room)) return ticks;
+		// A level with too many ticks for the room is not worth naming to find that out.
+		if (picked.length < 2 || picked.length > most) continue;
+		const ticks = labelled(picked, parts, { kind: level.kind, room, write });
+		if (fits(ticks, room)) return ticks;
 	}
-	return ends(parts, { kind: LEVELS[x.grain][0]?.kind ?? "day", room });
+	return ends(parts, { kind: LEVELS[x.grain][0]?.kind ?? "day", room, write });
 }
 
+/** How ticks are named: how fine their labels are, the room they have, and what writes them. */
+type TickNaming = { kind: TickKind; room: TickRoom; write: DateWriter };
+
 /** The ticks of some buckets, each named as shortly as the tick before it allows. */
-function labelled(
-	picked: readonly number[],
-	parts: readonly Parts[],
-	how: { kind: TickKind; room: TickRoom },
-): TimeTick[] {
+function labelled(picked: readonly number[], parts: readonly Parts[], how: TickNaming): TimeTick[] {
 	const { kind, room } = how;
 	return picked.flatMap((index, at) => {
 		const own = parts[index];
 		if (own === undefined) return [];
 		const before = parts[picked[at - 1] ?? -1];
-		const text = tickText(kind, { parts: own, before }, room.locale);
+		const text = tickText(
+			kind,
+			{ parts: own, ...(before === undefined ? {} : { before }) },
+			how.write,
+		);
 		return [{ index, text, x: held(room.center(index), text, room) }];
 	});
 }
 
 /** A label's middle, moved so the whole label stays inside the room. */
 function held(center: number, text: string, room: TickRoom): number {
-	const half = room.measure(text, room.font) / 2;
+	const half = room.measure(text, TEXT.tick) / 2;
 	return Math.min(Math.max(center, room.min + half), room.max - half);
 }
 
 /** Whether every label clears the one before it. */
 function fits(ticks: readonly TimeTick[], room: TickRoom): boolean {
-	const width = (t: TimeTick) => room.measure(t.text, room.font);
-	return ticks.every((tick, i) => {
-		const before = ticks[i - 1];
-		return before === undefined || tick.x - before.x >= (width(tick) + width(before)) / 2 + GAP;
-	});
+	return spaced(
+		ticks.map((tick) => ({ x: tick.x, width: room.measure(tick.text, TEXT.tick) })),
+		SPACE.ticks,
+	);
 }
 
 /** The first and last bucket, or the first alone when the two would touch. */
-function ends(parts: readonly Parts[], how: { kind: TickKind; room: TickRoom }): TimeTick[] {
+function ends(parts: readonly Parts[], how: TickNaming): TimeTick[] {
 	if (parts.length === 0) return [];
 	const both = labelled(parts.length > 1 ? [0, parts.length - 1] : [0], parts, how);
 	return fits(both, how.room) ? both : both.slice(0, 1);
+}
+
+/** The first and last bucket of a time axis, named as its ticks would be, or the first alone when the two would touch. */
+export function endTicks(x: TimeX, room: TickRoom): TimeTick[] {
+	return ends(partsOf(x), {
+		kind: LEVELS[x.grain][0]?.kind ?? "day",
+		room,
+		write: dateWriter(room.locale),
+	});
 }

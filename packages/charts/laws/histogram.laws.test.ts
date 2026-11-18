@@ -1,246 +1,208 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { type HistogramOptions, histogramChart, type Value } from "../src/index";
 import {
-	type Env,
-	measure,
-	renderSvg,
-	type Scene,
-	type TextNode,
-	tableMeasure,
-} from "../src/index";
-import { histogramChart } from "../src/kinds/histogram";
-import { binsOf } from "../src/kinds/histogram-bins";
-import { allBounds, numbersIn, sizes } from "./scene";
+	anySlots,
+	envs,
+	headers,
+	measures,
+	numbers,
+	references,
+	roomyEnvs,
+	settled,
+	unfinite,
+	values,
+} from "./arbitraries";
+import {
+	aloneUnder,
+	binsIn,
+	binsSaid,
+	colouring,
+	finiteIn,
+	holds,
+	homes,
+	namesUnder,
+	offBins,
+	repeats,
+	saysRange,
+	twoAlike,
+	unkeyed,
+	unwritten,
+} from "./histogram-bins";
+import { noValueSaid, of, stopsOf } from "./scene";
+import { type Drawn, sceneLaws } from "./scene-laws";
 
 /**
- * A histogram, whatever the values and the room: every mark is inside the picture, every number
- * is a number, the same values draw the same picture, every finite value is counted in exactly
- * one bin, no two references' names overlap, a bar is coloured exactly when its bin overlaps the
- * highlighted range and the summary gives the share in those bins, and no two bins read alike.
+ * A histogram keeps every law of a chart for any values (none, one, all alike, huge, tiny,
+ * missing, not finite), any references, any bins asked for, any highlighted range, any header
+ * and any size; and its own: every finite value is counted in exactly one bin, each bar stands
+ * on its bin (keyed by it, from edge to edge, as tall as its count on one scale from zero, the
+ * one its count axis is numbered on), a bar is in colour exactly when its bin overlaps the
+ * highlighted range, no two bins read alike in the measure's own words, and the edges under
+ * the bars are named as an axis is: by two
+ * numbers or more, or none (one value's one bin by its value alone). A law that reads the bins
+ * back from the stops draws in a picture with room for a plot (`roomyEnvs`): a chart with no
+ * room draws no bins and gives no stops, so the law would hold of it with nothing checked.
  */
-const values = fc.array(
+const spread = fc.array(
 	fc.oneof(
-		{ weight: 6, arbitrary: fc.double({ min: -1e6, max: 1e6, noNaN: true }) },
-		{ weight: 3, arbitrary: fc.integer({ min: 0, max: 2000 }) },
-		{ weight: 1, arbitrary: fc.double({ min: -1e12, max: 1e12, noNaN: true }) },
+		{ weight: 6, arbitrary: values },
 		{
 			weight: 1,
 			arbitrary: fc
 				.tuple(fc.boolean(), fc.double({ min: 1e-6, max: 1e-3, noNaN: true }))
 				.map(([below, size]) => (below ? -size : size)),
 		},
-		{
-			weight: 1,
-			arbitrary: fc.constantFrom(Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, 7),
-		},
 	),
 	{ maxLength: 400 },
 );
 
-/** Any size, from a thumbnail to a wall. */
-const envs: fc.Arbitrary<Env> = fc
+/**
+ * Values close together far from zero, as many as a long run gives: their names are wide and
+ * their edges near, so even the names of the two ends may crowd under a narrow plot.
+ */
+const crowded = fc
 	.record({
-		width: fc.integer({ min: 120, max: 1600 }),
-		height: fc.integer({ min: 80, max: 900 }),
+		steps: fc.array(fc.integer({ min: 0, max: 1000 }), { minLength: 1, maxLength: 300 }),
+		base: fc.integer({ min: 0, max: 1_000_000 }),
+		fine: fc.constantFrom(10, 1000, 100_000),
 	})
-	.map((size) => ({ ...size, measure: tableMeasure, locale: "en-US" }));
+	.map(({ steps, base, fine }) => steps.map((t) => base + t / fine));
 
-const references = fc.array(
-	fc.record({ value: fc.integer({ min: -1000, max: 3000 }), label: fc.string({ maxLength: 20 }) }),
-	{ maxLength: 4 },
+const options: fc.Arbitrary<HistogramOptions> = fc
+	.record({
+		header: headers,
+		measure: measures,
+		references: fc.array(references, { maxLength: 4 }),
+		bins: fc.option(fc.integer({ min: 1, max: 200 }), { nil: undefined }),
+		highlight: fc.option(fc.tuple(numbers, numbers), { nil: undefined }),
+		slot: fc.option(anySlots, { nil: undefined }),
+	})
+	.map(({ header, bins, highlight, slot, ...rest }) => ({
+		...header,
+		...rest,
+		...(bins === undefined ? {} : { bins }),
+		...(highlight === undefined ? {} : { highlight }),
+		...(slot === undefined ? {} : { slot }),
+	}));
+
+/** An end of a highlighted range: mostly a number near the values, now and then one that is not finite. */
+const ends = fc.oneof(
+	{ weight: 8, arbitrary: fc.integer({ min: -100, max: 2100 }) },
+	{ weight: 1, arbitrary: unfinite },
 );
 
-const looks = fc.record({
-	references,
-	bins: fc.option(fc.integer({ min: 1, max: 200 }), { nil: undefined }),
-	highlight: fc.option(
-		fc.tuple(fc.integer({ min: -100, max: 2000 }), fc.integer({ min: -100, max: 2000 })),
-		{
-			nil: undefined,
-		},
-	),
-});
-
-type Look = {
-	references: { value: number; label: string }[];
-	bins: number | undefined;
-	highlight: [number, number] | undefined;
-};
-
-const HEADER = {
-	title: "A title long enough that a narrow chart must cut it short",
-	subtitle: "And what it shows",
-};
-const ms = measure("Response time");
-
-const draw = (given: readonly number[], env: Env, look: Look) =>
-	histogramChart(
-		given,
-		{
-			...HEADER,
-			measure: ms,
-			references: look.references,
-			...(look.bins === undefined ? {} : { bins: look.bins }),
-			...(look.highlight === undefined ? {} : { highlight: look.highlight }),
-		},
-		env,
-	);
-
-const finite = (given: readonly number[]) => given.filter((v) => Number.isFinite(v));
-
-/** The references' names, as texts. */
-const names = (scene: Scene) =>
-	scene.nodes.filter((n): n is TextNode => n.kind === "text" && n.part === "reference");
-
-/** Whether no two of the names' boxes overlap. */
-function namesApart(scene: Scene): boolean {
-	const boxes = allBounds({ ...scene, nodes: names(scene) }, tableMeasure);
-	return boxes.every((a, i) =>
-		boxes
-			.slice(i + 1)
-			.every(
-				(b) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top,
-			),
-	);
-}
-
-/** A measure that writes numbers as they are, so a bin's title reads back as its two edges. */
+/** A measure that writes numbers as they are, so a bin's title reads back as its edges. */
 const raw = { label: "Value", tick: String, text: String };
 
-/** Each bin's edges and count, read back from the stops' titles and items. */
-const binsIn = (scene: Scene) =>
-	(scene.hover?.stops ?? []).map((stop) => {
-		const [from = "", to = ""] = stop.title.split("–");
-		const count = Number((stop.items[0]?.value ?? "0").replaceAll(",", ""));
-		return { from: Number(from), to: Number(to), count };
-	});
-
-/**
- * Whether a bin overlaps a range, stated here apart from the chart: they share more than an edge,
- * or the range is a single value inside the bin (the last bin holds its upper edge).
- */
-function overlapsRange(
-	bin: { from: number; to: number },
-	range: readonly [number, number],
-	last: boolean,
-) {
-	const low = range[0] <= range[1] ? range[0] : range[1];
-	const high = range[0] <= range[1] ? range[1] : range[0];
-	if (low === high) return bin.from <= low && (low < bin.to || (last && low === bin.to));
-	return bin.from < high && bin.to > low;
-}
-
-/** The bars drawn in colour, by their bins' places, and the bins that should be. */
-function colouring(scene: Scene, range: readonly [number, number]) {
-	const bins = binsIn(scene);
-	const bars = scene.nodes.flatMap((n) => (n.kind === "rect" && n.part === "bar" ? [n] : []));
-	const got = bars.filter((b) => b.fill === "--dd-series-1").map((b) => b.key);
-	const want = bins.flatMap((b, i) =>
-		b.count > 0 && overlapsRange(b, range, i === bins.length - 1) ? [`bin-${String(i)}`] : [],
-	);
-	return { got, want };
-}
-
-/** What the summary should say of a range: the share in the bins it overlaps, and their edges. */
-function rangeWords(scene: Scene, range: readonly [number, number]): string {
-	const bins = binsIn(scene);
-	const taken = bins.filter((b, i) => overlapsRange(b, range, i === bins.length - 1));
-	const total = bins.reduce((sum, b) => sum + b.count, 0);
-	const first = taken[0];
-	const last = taken.at(-1);
-	if (first === undefined || last === undefined) return "No values fall between";
-	const share = taken.reduce((sum, b) => sum + b.count, 0) / total;
-	const percent = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 1 });
-	return `${percent.format(share)} of values fall between ${String(first.from)} and ${String(last.to)}.`;
-}
-
-/** Texts of a part that read the same as another of the part. */
-const repeats = (texts: readonly string[]) => texts.filter((t, i) => texts.indexOf(t) !== i);
+/** The raw measure, with the bins asked for when there are any. */
+const binned = (bins: number | undefined): HistogramOptions => ({
+	measure: raw,
+	...(bins === undefined ? {} : { bins }),
+});
 
 describe("a histogram", () => {
-	it("draws every mark inside the picture", () => {
+	sceneLaws(
+		fc.record({ given: spread, env: envs, options }).map(
+			({ given, env, options: chosen }): Drawn => ({
+				env,
+				some: finiteIn(given).length > 0,
+				// Not `valuesUnder`: a histogram of one value names its one bar by that value alone,
+				// which its own law of edge names holds (below); the base law holds its count axis.
+				draw: () => histogramChart(given, chosen, env),
+				settled: () =>
+					histogramChart(
+						given.map((v: Value) => settled(v)),
+						chosen,
+						env,
+					),
+			}),
+		),
+	);
+
+	it("counts every finite value in exactly one of its bins, each bin holds what it counts, and the summary counts the bins and the rest as having no value", () => {
 		fc.assert(
-			fc.property(values, envs, looks, (given, env, look) => {
-				const scene = draw(given, env, look);
-				for (const box of allBounds(scene, env.measure)) {
-					expect(box.left).toBeGreaterThanOrEqual(-0.5);
-					expect(box.top).toBeGreaterThanOrEqual(-0.5);
-					expect(box.right).toBeLessThanOrEqual(env.width + 0.5);
-					expect(box.bottom).toBeLessThanOrEqual(env.height + 0.5);
-				}
-				expect(sizes(scene).filter((n) => n < 0)).toEqual([]);
+			fc.property(spread, roomyEnvs, (given, env) => {
+				const scene = histogramChart(given, { measure: raw }, env);
+				const bins = binsIn(scene);
+				const finite = finiteIn(given);
+				expect(finite.filter((v) => homes(bins, v) !== 1)).toEqual([]);
+				expect(
+					bins.map((b, i) => finite.filter((v) => holds(b, v, i === bins.length - 1)).length),
+				).toEqual(bins.map((b) => b.count));
+				expect(noValueSaid(scene.summary, "value")).toBe(given.length - finite.length);
+				expect(binsSaid(scene.summary)).toBe(bins.length);
 			}),
 		);
 	});
 
-	it("holds no number that is not a number, in the scene or in its SVG", () => {
-		fc.assert(
-			fc.property(values, envs, looks, (given, env, look) => {
-				const scene = draw(given, env, look);
-				expect(numbersIn(scene).every((n) => Number.isFinite(n))).toBe(true);
-				expect(renderSvg(scene)).not.toMatch(/NaN|undefined|Infinity/u);
-			}),
-		);
-	});
-
-	it("draws the same picture from the same values, and says what it shows", () => {
-		fc.assert(
-			fc.property(values, envs, looks, (given, env, look) => {
-				const scene = draw(given, env, look);
-				expect(JSON.stringify(draw(given, env, look))).toBe(JSON.stringify(scene));
-				expect(scene.summary.length).toBeGreaterThan(0);
-			}),
-		);
-	});
-
-	it("counts every finite value in exactly one bin", () => {
-		fc.assert(
-			fc.property(values, fc.integer({ min: 6, max: 1000 }), (given, width) => {
-				const bins = binsOf(finite(given), { width });
-				expect(bins.reduce((sum, b) => sum + b.count, 0)).toBe(finite(given).length);
-				expect(bins.length).toBeLessThanOrEqual(Math.max(1, Math.floor(width / 6)));
-			}),
-		);
-	});
-
-	it("never lets two references' names overlap", () => {
-		fc.assert(
-			fc.property(values, envs, looks, (given, env, look) => {
-				expect(namesApart(draw(given, env, look))).toBe(true);
-			}),
-		);
-	});
-
-	it("colours exactly the bars whose bins overlap the range, and says their share", () => {
+	it("keeps in its slot's colour exactly the bars whose bins overlap the range, greys the rest, and says their share; a range with an end that is not finite is none", () => {
 		fc.assert(
 			fc.property(
 				fc.array(fc.integer({ min: 0, max: 2000 }), { minLength: 1, maxLength: 300 }),
-				fc.tuple(fc.integer({ min: -100, max: 2100 }), fc.integer({ min: -100, max: 2100 })),
-				envs,
-				(given, highlight, env) => {
-					const scene = histogramChart(given, { measure: raw, highlight }, env);
-					const { got, want } = colouring(scene, highlight);
+				fc.tuple(ends, ends),
+				roomyEnvs,
+				anySlots,
+				(given, highlight, env, slot) => {
+					const scene = histogramChart(given, { measure: raw, highlight, slot }, env);
+					const { got, want, grey } = colouring(scene, highlight, slot);
 					expect(got).toEqual(want);
-					expect(scene.summary).toContain(rangeWords(scene, highlight));
+					expect(grey).toBe(true);
+					expect(saysRange(scene.summary, scene, highlight)).toBe(true);
 				},
 			),
 		);
 	});
 
-	it("names no two bins alike, under the bars or in a pointer's title", () => {
+	it("stands each bar on its bin: keyed by it, from edge to edge, as tall as its count on one scale from zero, the one its count axis is numbered on", () => {
 		fc.assert(
 			fc.property(
-				fc.array(fc.integer({ min: 0, max: 1000 }), { minLength: 1, maxLength: 300 }),
-				fc.integer({ min: 0, max: 1_000_000 }),
-				envs,
-				(tenths, base, env) => {
-					const given = tenths.map((t) => base + t / 10);
-					const scene = histogramChart(given, { measure: measure("Value") }, env);
-					const ticks = scene.nodes.flatMap((n) =>
-						n.kind === "text" && n.part === "tick" && n.baseline === "hanging" ? [n.text] : [],
-					);
-					expect(repeats(ticks)).toEqual([]);
-					expect(repeats((scene.hover?.stops ?? []).map((s) => s.title))).toEqual([]);
+				spread,
+				fc.option(fc.integer({ min: 1, max: 200 }), { nil: undefined }),
+				roomyEnvs,
+				(given, bins, env) => {
+					const scene = histogramChart(given, binned(bins), env);
+					expect(offBins(scene, env)).toEqual([]);
+					expect(unkeyed(scene)).toEqual([]);
+				},
+			),
+		);
+	});
+
+	it("names no two bins alike in the measure's words, under the bars or in a pointer's title", () => {
+		fc.assert(
+			fc.property(crowded, measures, envs, (given, chosen, env) => {
+				const scene = histogramChart(given, { measure: chosen }, env);
+				const titles = stopsOf(scene).map((s) => s.title);
+				expect(repeats(namesUnder(scene))).toEqual([]);
+				expect(repeats(titles)).toEqual([]);
+				expect(titles.filter((t) => twoAlike(t))).toEqual([]);
+			}),
+		);
+	});
+
+	it("names the edges under the bars by two numbers or more, or none: one alone only for a histogram of one value", () => {
+		fc.assert(
+			fc.property(fc.oneof(crowded, spread), measures, envs, (given, chosen, env) => {
+				const scene = histogramChart(given, { measure: chosen }, env);
+				expect(aloneUnder(scene)).toEqual([]);
+			}),
+		);
+	});
+
+	it("draws values all alike as one bar of all of them, naming no number but their own", () => {
+		fc.assert(
+			fc.property(
+				numbers,
+				fc.integer({ min: 1, max: 60 }),
+				measures,
+				roomyEnvs,
+				(value, count, chosen, env) => {
+					const given = Array.from({ length: count }, () => value);
+					const scene = histogramChart(given, { measure: chosen }, env);
+					expect(of(scene, "bar", "rect")).toHaveLength(1);
+					expect(binsIn(scene).map((b) => b.count)).toEqual([count]);
+					expect(unwritten(scene, [chosen.tick(value), chosen.text(value)])).toEqual([]);
 				},
 			),
 		);

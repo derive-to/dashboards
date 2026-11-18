@@ -1,18 +1,45 @@
-import { renderSvg, type Scene, THEMES } from "../src/index";
+import {
+	type Env,
+	litNodes,
+	nearestStop,
+	paintCss,
+	renderNodes,
+	renderSvg,
+	type Scene,
+	THEMES,
+	tableMeasure,
+} from "../src/index";
 
 // The gallery page: each chart drawn once as SVG text, coloured by CSS variables, so the one
-// picture wears the light and the dark theme. A few lines of script read each scene's hover
-// stops and draw the crosshair and tooltip; without script the pictures are all still there.
+// picture wears the light and the dark theme. What lights at each hover stop is drawn into the
+// picture too, hidden; a few lines of script show the stop nearest the pointer (by the
+// library's own rule, carried in the page as source) and its tooltip.
+// Without script the pictures are all still there.
 
-export type Card = {
+/** One chart on the page: what the card says of it, its room, and the chart for that room. */
+type Card = {
 	title: string;
 	note: string;
-	scene: Scene;
-	/** How many of the grid's twelve columns the card takes. */
-	span?: number;
+	/** How many of the grid's twelve columns the card takes, and how tall its chart is. */
+	span: number;
+	height: number;
+	draw: (env: Env) => Scene;
 };
 
 export type Section = { title: string; lead: string; cards: readonly Card[] };
+
+/** The page is 1240 wide with a 12-column grid, 16 between cards and 20 inside each. */
+const PAGE = 1240 - 48;
+const GAP = 16;
+const PAD = 40;
+
+/** The room a chart has in a card that spans some of the grid's columns. */
+const roomOf = (card: Card): Env => ({
+	width: Math.floor(((PAGE - 11 * GAP) / 12) * card.span + (card.span - 1) * GAP - PAD),
+	height: card.height,
+	measure: tableMeasure,
+	locale: "en-US",
+});
 
 const tokens = (theme: Readonly<Record<string, string>>) =>
 	Object.entries(theme)
@@ -51,32 +78,25 @@ section > p { font-size: 14px; line-height: 1.55; color: var(--dd-muted); max-wi
 `;
 
 const SCRIPT = `
-const paint = (p) => (p.startsWith("--") ? "var(" + p + ")" : p);
-const NS = "http://www.w3.org/2000/svg";
-const make = (name, attrs) => { const el = document.createElementNS(NS, name); for (const k in attrs) el.setAttribute(k, attrs[k]); return el; };
+${nearestStop.toString()}
+const paint = ${paintCss.toString()};
+const safe = (text) => String(text).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 for (const figure of document.querySelectorAll("figure[data-hover]")) {
-  const hover = JSON.parse(figure.dataset.hover), plot = JSON.parse(figure.dataset.plot);
-  const svg = figure.querySelector("svg"), layer = make("g", { "pointer-events": "none" });
-  svg.append(layer);
+  const hover = JSON.parse(figure.dataset.hover);
+  const svg = figure.querySelector("svg"), layer = svg.querySelector("g.lit");
   const tip = document.createElement("div"); tip.className = "tip"; tip.hidden = true; figure.append(tip);
-  const clear = () => { layer.replaceChildren(); tip.hidden = true; };
-  const nearest = (x, y) => hover.stops.reduce((best, stop) => {
-    const d = hover.snap === "x" ? Math.abs(stop.x - x) : hover.snap === "y" ? Math.abs(stop.y - y) : Math.hypot(stop.x - x, stop.y - y);
-    return d < best.d ? { d, stop } : best; }, { d: Infinity, stop: null }).stop;
+  const clear = () => { for (const lit of layer.children) lit.setAttribute("display", "none"); tip.hidden = true; };
   svg.addEventListener("pointerleave", clear);
   svg.addEventListener("pointermove", (event) => {
     const box = svg.getBoundingClientRect(), scale = svg.viewBox.baseVal.width / box.width;
     const x = (event.clientX - box.left) * scale, y = (event.clientY - box.top) * scale;
-    const stop = nearest(x, y);
+    const stop = nearestStop(hover, x, y);
     if (!stop || stop.items.length === 0) return clear();
-    layer.replaceChildren();
-    if (stop.band) layer.append(make("rect", { x: stop.band.x, y: stop.band.y, width: stop.band.width, height: stop.band.height, fill: "var(--dd-ink)", opacity: 0.06, rx: 3 }));
-    else if (hover.snap === "x") layer.append(make("line", { x1: stop.x, x2: stop.x, y1: plot.y, y2: plot.y + plot.height, stroke: "var(--dd-muted)", "stroke-width": 1, "shape-rendering": "crispEdges" }));
-    if (!stop.band) for (const item of stop.items) layer.append(make("circle", { cx: item.x, cy: item.y, r: 4, fill: paint(item.color), stroke: "var(--dd-surface)", "stroke-width": 2 }));
-    tip.innerHTML = '<div class="t">' + stop.title + (stop.note ? " <i>· " + stop.note + "</i>" : "") + "</div>" + stop.items.map((item) =>
-      '<div class="r"><span class="sw" style="background:' + paint(item.color) + '"></span>' + item.label + '<span class="v">' + item.value + "</span>" + (item.aside ? '<span class="a">' + item.aside + "</span>" : "") + "</div>").join("");
+    for (const lit of layer.children) lit.setAttribute("display", lit.dataset.stop === String(hover.stops.indexOf(stop)) ? "inline" : "none");
+    tip.innerHTML = '<div class="t">' + safe(stop.title) + (stop.note ? " <i>· " + safe(stop.note) + "</i>" : "") + "</div>" + stop.items.map((item) =>
+      '<div class="r"><span class="sw" style="background:' + paint(item.color) + '"></span>' + safe(item.label) + '<span class="v">' + safe(item.value) + "</span>" + (item.aside ? '<span class="a">' + safe(item.aside) + "</span>" : "") + "</div>").join("");
     tip.hidden = false;
-    const left = stop.x / scale, wide = tip.offsetWidth, room = box.width;
+    const left = (stop.end ?? stop.x) / scale, wide = tip.offsetWidth, room = box.width;
     tip.style.left = (left + 14 + wide > room ? left - 14 - wide : left + 14) + "px";
     tip.style.top = Math.max(0, Math.min(y / scale - 20, box.height - tip.offsetHeight)) + "px";
   });
@@ -87,12 +107,21 @@ document.querySelector("button.theme").addEventListener("click", () => {
 });
 `;
 
+/** What lights at each of a scene's stops, each in a hidden group the script shows by its place. */
+function litLayer(scene: Scene): string {
+	const groups = (scene.hover?.stops ?? []).map(
+		(stop, i) =>
+			`<g data-stop="${String(i)}" display="none">${renderNodes(litNodes(scene, stop))}</g>`,
+	);
+	return `<g class="lit" pointer-events="none">${groups.join("")}</g>`;
+}
+
 function cardHtml(card: Card, id: string): string {
-	const hover =
-		card.scene.hover === undefined
-			? ""
-			: ` data-hover="${safe(JSON.stringify(card.scene.hover)).replaceAll('"', "&quot;")}" data-plot="${safe(JSON.stringify(card.scene.plot)).replaceAll('"', "&quot;")}"`;
-	return `<div class="card" style="--span: ${String(card.span ?? 6)}"><figure${hover}>${renderSvg(card.scene, { id })}<figcaption><b>${safe(card.title)}.</b> ${safe(card.note)}</figcaption></figure></div>`;
+	const scene = card.draw(roomOf(card));
+	const quoted = (value: unknown) => safe(JSON.stringify(value)).replaceAll('"', "&quot;");
+	const hover = scene.hover === undefined ? "" : ` data-hover="${quoted(scene.hover)}"`;
+	const svg = renderSvg(scene, { id }).replace(/<\/svg>$/u, `${litLayer(scene)}</svg>`);
+	return `<div class="card" style="--span: ${String(card.span)}"><figure${hover}>${svg}<figcaption><b>${safe(card.title)}.</b> ${safe(card.note)}</figcaption></figure></div>`;
 }
 
 /** The whole page as HTML text. */

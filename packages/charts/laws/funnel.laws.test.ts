@@ -1,225 +1,203 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
+
+import { funnelChart, keyOf, type Scene } from "../src/index";
 import {
-	type Env,
-	measure,
-	renderSvg,
-	type Scene,
-	type SceneNode,
-	tableMeasure,
-} from "../src/index";
-import { type FunnelStep, funnelChart } from "../src/kinds/funnel";
-import { clean, leakIsLowest, ratesAcrossGaps, ratesAgree } from "./funnel-flow";
-import { allBounds, numbersIn, sizes } from "./scene";
-import { overlappingTexts } from "./text-boxes";
+	anySlots,
+	envs,
+	headers,
+	keyed,
+	measures,
+	names,
+	numbers,
+	roomyEnvs,
+	settled,
+} from "./arbitraries";
+import { stepLists } from "./funnel-cases";
+import { countOf, dropMisnamed, dropWorthOff, lowestDrop } from "./funnel-flow";
+import {
+	barsMispainted,
+	markedDrops,
+	ratesMissing,
+	ratesMiswritten,
+	restCounted,
+	stepsAstray,
+	stepsOffData,
+} from "./funnel-rows";
+import { numbersUneven } from "./row-bars";
+import { noValueSaid, stopsOf } from "./scene";
+import { type Drawn, sceneLaws } from "./scene-laws";
 
 /**
- * Whatever the steps and whatever the room, a funnel is a picture a reader can trust: every
- * mark inside it, every number a number, the same steps always the same picture. Its bars all
- * start at one edge with lengths in proportion to their values, no two texts overlap, the step
- * marked as the leak is the one that keeps the smallest share, and a step with no value breaks
- * the chain: no rate is worked out across it. A value that is not finite is a missing value,
- * and the steps that do not fit are the last ones, counted in words under the ones drawn.
+ * A funnel keeps every law of a chart, for any steps: none, one, more than fit, values missing,
+ * not finite, zero or below zero, two with one label, any palette place. Its own laws: its bars
+ * all start at one edge with lengths in proportion to their steps; the steps drawn are the
+ * first, the rest counted under them, and every one when a few have the room; the summary
+ * counts every step with no value; the share written between two rows is the share of the
+ * two values on either side, its arrow the way its number reads; the step marked in the picture
+ * and named in the summary is the one the law finds lost the most; and the flow through it is
+ * tied to the data: each rate and share gives its step's value back, nothing is below zero, no
+ * rate is worked out across a gap and none is left out where both steps have a count, and the
+ * step marked is the drop, as its numbers read, that kept the least.
  */
-
-/** A step's name: any text but the words the SVG law looks for. */
-const names = fc
-	.string({ minLength: 1, maxLength: 28 })
-	.filter((name) => !/NaN|undefined|Infinity/u.test(name));
-
-const values = fc.oneof(
-	{ weight: 5, arbitrary: fc.integer({ min: 0, max: 90_000 }) },
-	{ weight: 1, arbitrary: fc.constant(null) },
-	{ weight: 1, arbitrary: fc.double({ min: 1e-6, max: 1e12, noNaN: true }) },
-	{
-		weight: 1,
-		arbitrary: fc.constantFrom(Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY),
-	},
-);
-
-const step = fc.record({ label: names, value: values });
-const stepsOf: fc.Arbitrary<FunnelStep[]> = fc.oneof(
-	{ weight: 4, arbitrary: fc.array(step, { maxLength: 10 }) },
-	{ weight: 1, arbitrary: fc.array(step, { maxLength: 200 }) },
-);
-
-/** Any size, from a thumbnail to a wall. */
-const envs: fc.Arbitrary<Env> = fc
-	.record({
-		width: fc.integer({ min: 120, max: 1600 }),
-		height: fc.integer({ min: 80, max: 900 }),
-	})
-	.map((size) => ({ ...size, measure: tableMeasure, locale: "en-US" }));
-
-const HEADERS = [
-	{},
-	{ title: "A title long enough that a narrow chart must cut it short", subtitle: "And more" },
-	{ title: "Signups", source: "Source: product events" },
-];
-
-const chart = (steps: readonly FunnelStep[], env: Env, header: number): Scene =>
-	funnelChart(steps, { ...HEADERS[header % HEADERS.length], measure: measure("People") }, env);
-
-const headers = fc.integer({ min: 0, max: 2 });
-
-/** The steps with every value that is not finite written as a missing one. */
-const missing = (steps: readonly FunnelStep[]) =>
-	steps.map((s) => ({ label: s.label, value: clean(s.value) }));
-
-/** The rects of a part, in drawing order. */
-const rects = (nodes: readonly SceneNode[], part: string) =>
-	nodes.flatMap((n) => (n.kind === "rect" && n.part === part ? [n] : []));
-
-/** The texts of a part, in drawing order. */
-const texts = (scene: Scene, part: string) =>
-	scene.nodes.flatMap((n) => (n.kind === "text" && n.part === part ? [n] : []));
-
-/** Pixels per unit of each bar long enough not to be held at its least width. */
-const scales = (scene: Scene, steps: readonly FunnelStep[]) =>
-	rects(scene.nodes, "bar").flatMap((bar) => {
-		const value = clean(steps[Number(bar.key)]?.value ?? null) ?? 0;
-		return bar.width > 1.5 && value > 0 ? [bar.width / value] : [];
-	});
-
-/** How far each bar's pixels per unit is from the first bar's. */
-const spread = (scene: Scene, steps: readonly FunnelStep[]) => {
-	const per = scales(scene, steps);
-	return per.map((scale) => Math.abs(scale - (per[0] ?? scale)) / scale);
-};
-
-/**
- * Whether the steps drawn are the first ones and the rest are counted under them: the line that
- * counts them says how many and sits under the last row, and the summary says how many are shown.
- */
-function countsTheRest(scene: Scene, steps: readonly FunnelStep[]): boolean {
-	const titles = (scene.hover?.stops ?? []).map((s) => s.title);
-	const first = titles.every((t, i) => t === steps[i]?.label);
-	const hidden = steps.length - titles.length;
-	if (hidden === 0) return first && texts(scene, "more").length === 0;
-	const shown = `${String(titles.length)} of ${String(steps.length)} shown`;
-	return first && scene.summary.includes(shown) && lineCounts(scene, hidden);
-}
-
-/**
- * Whether one line under every row drawn says how many are left out. A picture with no room for
- * a row has none for the line either; the summary still counts them.
- */
-function lineCounts(scene: Scene, hidden: number): boolean {
-	const more = texts(scene, "more");
-	const rows = texts(scene, "name");
-	if (rows.length === 0 && more.length === 0) return true;
-	const under = rows.every((n) => n.y < (more[0]?.y ?? 0));
-	return under && more.length === 1 && more[0]?.text === `and ${String(hidden)} more`;
-}
-
-describe("a funnel", () => {
-	it("draws every mark inside the picture, none of negative size", () => {
-		fc.assert(
-			fc.property(stepsOf, envs, headers, (steps, env, header) => {
-				const scene = chart(steps, env, header);
-				for (const box of allBounds(scene, env.measure)) {
-					expect(box.left).toBeGreaterThanOrEqual(-0.5);
-					expect(box.top).toBeGreaterThanOrEqual(-0.5);
-					expect(box.right).toBeLessThanOrEqual(env.width + 0.5);
-					expect(box.bottom).toBeLessThanOrEqual(env.height + 0.5);
-				}
-				expect(sizes(scene).filter((n) => n < 0)).toEqual([]);
-			}),
-		);
-	});
-
-	it("holds no number that is not a number, in the scene or in its SVG", () => {
-		fc.assert(
-			fc.property(stepsOf, envs, headers, (steps, env, header) => {
-				const scene = chart(steps, env, header);
-				expect(numbersIn(scene).every((n) => Number.isFinite(n))).toBe(true);
-				expect(renderSvg(scene)).not.toMatch(/NaN|undefined|Infinity/u);
-			}),
-		);
-	});
-
-	it("draws the same picture from the same steps, and says what it shows", () => {
-		fc.assert(
-			fc.property(stepsOf, envs, headers, (steps, env, header) => {
-				const scene = chart(steps, env, header);
-				expect(JSON.stringify(chart(steps, env, header))).toBe(JSON.stringify(scene));
-				expect(scene.summary.length).toBeGreaterThan(0);
-			}),
-		);
-	});
-
-	it("draws a value that is not finite as a missing value", () => {
-		fc.assert(
-			fc.property(stepsOf, envs, headers, (steps, env, header) => {
-				expect(JSON.stringify(chart(steps, env, header))).toBe(
-					JSON.stringify(chart(missing(steps), env, header)),
-				);
-			}),
-		);
-	});
-
-	it("draws the first steps that fit and counts the rest under them", () => {
-		fc.assert(
-			fc.property(stepsOf, envs, headers, (steps, env, header) => {
-				expect(countsTheRest(chart(steps, env, header), steps)).toBe(true);
-			}),
-		);
-	});
-
-	it("starts every bar at one edge, with lengths in proportion to the values", () => {
-		fc.assert(
-			fc.property(stepsOf, envs, headers, (steps, env, header) => {
-				const scene = chart(steps, env, header);
-				const starts = [...rects(scene.nodes, "bar"), ...rects(scene.nodes, "lost")].map(
-					(r) => r.x,
-				);
-				expect(new Set(starts).size).toBeLessThanOrEqual(1);
-				for (const off of spread(scene, steps)) expect(off).toBeLessThan(1e-9);
-			}),
-		);
-	});
-
-	it("never lets two texts overlap", () => {
-		fc.assert(
-			fc.property(stepsOf, envs, headers, (steps, env, header) => {
-				expect(overlappingTexts(chart(steps, env, header), env.measure)).toEqual([]);
-			}),
-		);
-	});
-
-	it("marks at most one leak", () => {
-		fc.assert(
-			fc.property(stepsOf, envs, headers, (steps, env, header) => {
-				const leaks = chart(steps, env, header).nodes.filter((n) => n.part === "leak");
-				expect(leaks.length).toBeLessThanOrEqual(1);
-			}),
-		);
-	});
+const funnels = fc.record({
+	steps: stepLists,
+	env: envs,
+	header: headers,
+	measure: measures,
+	slot: anySlots,
 });
 
-describe("the flow through a funnel", () => {
-	const lists = fc.array(values, { maxLength: 12 });
+type Given = typeof funnels extends fc.Arbitrary<infer T> ? T : never;
 
-	it("works out each rate as the step's value over the one before's", () => {
+const chart = ({ steps: given, env, header, measure, slot }: Given) =>
+	funnelChart(given, { ...header, measure, slot }, env);
+
+/** A few steps, each with a count, in a chart with room for them all. */
+const roomy = fc.record({
+	steps: keyed(
+		fc.array(fc.record({ label: names, value: numbers.map((n) => Math.abs(n)) }), {
+			minLength: 1,
+			maxLength: 5,
+		}),
+	),
+	env: roomyEnvs,
+	header: headers,
+	measure: measures,
+	slot: anySlots,
+});
+
+/**
+ * A few steps named shortly, each with a count of people (up to a million), in a wide, tall
+ * picture with no header: room for every word a funnel writes.
+ */
+const spacious = fc.record({
+	steps: fc
+		.array(fc.integer({ min: 0, max: 1_000_000 }), { minLength: 1, maxLength: 4 })
+		.map((counts) => counts.map((value, i) => ({ label: `S${String(i)}`, value }))),
+	env: roomyEnvs.map((env) => ({ ...env, width: env.width + 480, height: env.height + 240 })),
+	header: fc.constant({}),
+	measure: measures,
+	slot: anySlots,
+});
+
+/** The keys of the steps a pointer finds, top to bottom. */
+const stopKeys = (scene: Scene) => stopsOf(scene).map((stop) => stop.key);
+
+describe("a funnel", () => {
+	sceneLaws(
+		funnels.map(
+			(given): Drawn => ({
+				env: given.env,
+				// A count below zero is no count: a funnel has nothing to draw for it.
+				some: given.steps.some((s) => countOf(s) !== null),
+				draw: () => chart(given),
+				settled: () =>
+					chart({
+						...given,
+						steps: given.steps.map((s) => ({ ...s, value: settled(s.value) })),
+					}),
+			}),
+		),
+	);
+
+	it("draws each bar on its step's row under its step's key, and the pale bar on the next step's", () => {
 		fc.assert(
-			fc.property(lists, (list) => {
-				expect(ratesAgree(list)).toBe(true);
+			fc.property(funnels, (given) => {
+				expect(stepsAstray(chart(given), given.steps)).toEqual([]);
 			}),
 		);
 	});
 
-	it("marks as the leak the step that keeps the smallest share, once two rates are known", () => {
+	it("starts every bar at the zero line, its length its step's value on one scale with every other bar", () => {
 		fc.assert(
-			fc.property(lists, (list) => {
-				expect(leakIsLowest(list)).toBe(true);
+			fc.property(funnels, (given) => {
+				expect(stepsOffData(chart(given), given.steps, given.measure)).toEqual([]);
 			}),
 		);
 	});
 
-	it("works out no rate across a step with no value", () => {
+	it("draws every bar, and the pale bar under it, in the chart's own colour at its slot", () => {
 		fc.assert(
-			fc.property(lists, (list) => {
-				expect(ratesAcrossGaps(list).filter((r) => r !== null)).toEqual([]);
+			fc.property(funnels, (given) => {
+				expect(barsMispainted(chart(given), given.steps, given.slot)).toEqual([]);
+			}),
+		);
+	});
+
+	it("draws the first steps that fit and counts the rest in one line under them", () => {
+		fc.assert(
+			fc.property(funnels, (given) => {
+				const scene = chart(given);
+				expect(restCounted(scene, given.steps)).toBe(true);
+				expect(stepsAstray(scene, given.steps)).toEqual([]);
+			}),
+		);
+	});
+
+	it("draws every step when a few, each with a count, have the room", () => {
+		fc.assert(
+			fc.property(roomy, (given) => {
+				expect(stopKeys(chart(given))).toEqual(given.steps.map((s) => keyOf(s)));
+			}),
+		);
+	});
+
+	it("counts in its summary every step given that has no value, a count below zero among them", () => {
+		fc.assert(
+			fc.property(funnels, (given) => {
+				const none = given.steps.filter((s) => countOf(s) === null).length;
+				expect(noValueSaid(chart(given).summary, "step")).toBe(none);
+			}),
+		);
+	});
+
+	it("writes between two rows the share of the two values on either side, arrowed the way it reads", () => {
+		fc.assert(
+			fc.property(funnels, (given) => {
+				expect(ratesMiswritten(chart(given), given.steps)).toEqual([]);
+			}),
+		);
+	});
+
+	it("writes a number beside every bar or beside none, and a rate between every two steps that have one or between none", () => {
+		fc.assert(
+			fc.property(funnels, (given) => {
+				const scene = chart(given);
+				expect(numbersUneven(scene)).toBe(false);
+				expect(ratesMissing(scene, given.steps)).toEqual([]);
+			}),
+		);
+	});
+
+	it("with room to spare, writes every rate and marks the largest drop in words", () => {
+		fc.assert(
+			fc.property(spacious, (given) => {
+				const scene = chart(given);
+				const owed = lowestDrop(given.steps, given.measure.text);
+				expect(ratesMissing(scene, given.steps, true)).toEqual([]);
+				expect(markedDrops(scene)).toEqual([owed].filter((at) => at !== null));
+			}),
+		);
+	});
+
+	it("marks as the largest drop only the step the law finds, and names it in its summary", () => {
+		fc.assert(
+			fc.property(funnels, (given) => {
+				const scene = chart(given);
+				const owed = lowestDrop(given.steps, given.measure.text);
+				expect(markedDrops(scene).filter((at) => at !== owed)).toEqual([]);
+				expect(markedDrops(scene).length).toBeLessThan(2);
+				expect(dropMisnamed(scene.summary, given.steps, owed)).toEqual([]);
+			}),
+		);
+	});
+
+	it("says its largest drop is worse where more is better and better where fewer is, as its colour does", () => {
+		fc.assert(
+			fc.property(funnels, (given) => {
+				const owed = lowestDrop(given.steps, given.measure.text);
+				expect(dropWorthOff(chart(given).summary, owed, given.measure.better)).toEqual([]);
 			}),
 		);
 	});

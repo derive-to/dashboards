@@ -1,91 +1,20 @@
-import type { ResultColumn, TileAnswer } from "@derive-to/dashboards-core";
-import { ENGLISH, type TileDrill, type TileRendererProps } from "@derive-to/dashboards-react";
+import {
+	AMOUNT,
+	answer,
+	DONE,
+	HOURS,
+	MORE_COUNTS,
+	PRIORITY,
+	REVENUE,
+	receipt,
+	STATUS,
+	TASKS,
+	time,
+	WEEK,
+} from "./answer-parts";
 
 // Answers written by hand, as a server sends them, for the tests of the tiles and of the way
-// from an answer to the charts' data.
-
-const receipt = {
-	queryHash: "0",
-	provider: "builtin",
-	trust: "builtin" as const,
-	sources: ["task"],
-	answeredBy: "base",
-	cache: "off" as const,
-	calendar: { timezone: "UTC", weekStart: 1 as const, fiscalYearStartMonth: 1 },
-	dataThrough: "2026-11-18T00:00:00Z",
-	computedAt: "2026-11-18T00:00:00Z",
-	consistency: "snapshot" as const,
-	durationMs: 1,
-	rowsReturned: 1,
-	filter: { all: [] },
-	coverage: { applied: [], dropped: [] },
-	warnings: [],
-};
-
-const WEEK: ResultColumn = {
-	id: "t",
-	role: "time",
-	label: "Week",
-	type: "time",
-	grain: "week",
-	member: "task.createdAt",
-};
-const STATUS: ResultColumn = {
-	id: "d1",
-	role: "dimension",
-	label: "Status",
-	type: "string",
-	member: "task.status",
-};
-const PRIORITY: ResultColumn = {
-	id: "d2",
-	role: "dimension",
-	label: "Priority",
-	type: "string",
-	member: "task.priority",
-};
-const TASKS: ResultColumn = { id: "m1", role: "measure", label: "Tasks", type: "int" };
-const HOURS: ResultColumn = { id: "m2", role: "measure", label: "Hours", type: "int" };
-const REVENUE: ResultColumn = {
-	id: "m3",
-	role: "measure",
-	label: "Revenue",
-	type: "decimal",
-	unit: "USD",
-};
-const DONE: ResultColumn = {
-	id: "m4",
-	role: "measure",
-	label: "Done",
-	type: "float",
-	format: "percent",
-	fraction: true,
-};
-const AMOUNT: ResultColumn = { id: "m5", role: "measure", label: "Amount", type: "decimal" };
-
-/** Two weeks, the second still running, its instants to the microsecond as a server sends them. */
-const time = {
-	grain: "week" as const,
-	buckets: [
-		{ label: "2026-11-09", from: "2026-11-09T00:00:00.000000Z", to: "2026-11-16T00:00:00.000000Z" },
-		{
-			label: "2026-11-16",
-			from: "2026-11-16T00:00:00.000000Z",
-			to: "2026-11-23T00:00:00.000000Z",
-			partial: "end" as const,
-		},
-	],
-};
-
-const answer = (columns: ResultColumn[], rows: TileAnswer["rows"], more = {}): TileAnswer => ({
-	widgetId: "w",
-	columns,
-	rows,
-	status: "complete",
-	receipt,
-	drill: { execution: "e", answer: "a" },
-	...more,
-});
+// from an answer to the charts' data. Only answers live here: the tile laws draw every one.
 
 /** Tasks per week, one series. */
 export const weekly = answer(
@@ -93,6 +22,16 @@ export const weekly = answer(
 	[
 		["2026-11-09", 12],
 		["2026-11-16", 5],
+	],
+	{ time },
+);
+
+/** Tasks per week, newest first: rows out of time order, as a query sorted that way sends them. */
+export const weeklyNewestFirst = answer(
+	[WEEK, TASKS],
+	[
+		["2026-11-16", 5],
+		["2026-11-09", 12],
 	],
 	{ time },
 );
@@ -148,12 +87,49 @@ export const tokyoDaily = answer(
 	},
 );
 
+/** Two hours in Tokyo, by the instant each starts, the later first. */
+export const tokyoHourly = answer(
+	[{ ...WEEK, label: "Hour", grain: "hour" }, TASKS],
+	[
+		["2026-11-09T16:00:00.000000Z", 2],
+		["2026-11-09T15:00:00.000000Z", 6],
+	],
+	{
+		receipt: { ...receipt, calendar: { ...receipt.calendar, timezone: "Asia/Tokyo" } },
+		time: {
+			grain: "hour" as const,
+			buckets: [
+				{
+					label: "2026-11-09T15:00:00.000000Z",
+					from: "2026-11-09T15:00:00.000000Z",
+					to: "2026-11-09T16:00:00.000000Z",
+				},
+				{
+					label: "2026-11-09T16:00:00.000000Z",
+					from: "2026-11-09T16:00:00.000000Z",
+					to: "2026-11-09T17:00:00.000000Z",
+				},
+			],
+		},
+	},
+);
+
 /** Tasks and revenue per week: two units, so revenue is read on a second axis. */
 export const weeklyTwoUnits = answer(
 	[WEEK, TASKS, REVENUE],
 	[
 		["2026-11-09", 12, { t: "decimal", v: "1200.50" }],
 		["2026-11-16", 5, { t: "decimal", v: "300" }],
+	],
+	{ time },
+);
+
+/** Tasks and hours per week: two measures in one unit, read on one axis, which do not add up. */
+export const weeklyTasksAndHours = answer(
+	[WEEK, TASKS, HOURS],
+	[
+		["2026-11-09", 4, 12],
+		["2026-11-16", 6, 3],
 	],
 	{ time },
 );
@@ -200,12 +176,28 @@ export const tasksAndHoursByStatus = answer(
 	],
 );
 
+/** Five counts and an amount of money by status: more left out than a note names, of both kinds. */
+export const fiveByStatus = answer(
+	[STATUS, TASKS, HOURS, ...MORE_COUNTS, REVENUE],
+	[["open", 4, 10, 2, 3, 1, 100]],
+);
+
 /** An amount by status, one too long for a float to hold exactly. */
 export const exactByStatus = answer(
 	[STATUS, AMOUNT],
 	[
 		["open", { t: "decimal", v: "12345678901234567.89" }],
 		["done", { t: "decimal", v: "5" }],
+	],
+);
+
+/** An amount by status, split by priority: summed, one sum too long for a float to hold exactly. */
+export const exactSplit = answer(
+	[STATUS, PRIORITY, AMOUNT],
+	[
+		["open", "high", { t: "decimal", v: "12345678901234567.89" }],
+		["open", "low", { t: "decimal", v: "0.01" }],
+		["done", "high", { t: "decimal", v: "5" }],
 	],
 );
 
@@ -225,18 +217,34 @@ export const manyStatuses = answer(
 	Array.from({ length: 30 }, (_, i) => [`status ${String(i)}`, 30 - i]),
 );
 
-/** A tile's props for an answer. */
-export const tileProps = (
-	of: TileAnswer,
-	kind: "line" | "bar",
-	drill?: TileDrill,
-	more: Partial<TileRendererProps> = {},
-) =>
-	({
-		answer: of,
-		widget: { kind, title: "Tasks", queries: {} },
-		messages: ENGLISH,
-		locale: "en-US",
-		...(drill === undefined ? {} : { drill }),
-		...more,
-	}) satisfies TileRendererProps;
+/** An hour in Los Angeles, its instant as a bucket's label and its first and next instants. */
+const laHour = (from: string, to: string) => ({ label: from, from, to });
+
+/**
+ * Four hours of the night clocks went back in Los Angeles: 1 AM came twice, first in daylight
+ * time (08:00 UTC), then in standard time (09:00 UTC).
+ */
+export const losAngelesNight = answer(
+	[{ ...WEEK, label: "Hour", grain: "hour" }, TASKS],
+	[
+		["2026-11-01T07:00:00.000000Z", 1],
+		["2026-11-01T08:00:00.000000Z", 2],
+		["2026-11-01T09:00:00.000000Z", 3],
+		["2026-11-01T10:00:00.000000Z", 4],
+	],
+	{
+		receipt: {
+			...receipt,
+			calendar: { ...receipt.calendar, timezone: "America/Los_Angeles" },
+		},
+		time: {
+			grain: "hour" as const,
+			buckets: [
+				laHour("2026-11-01T07:00:00.000000Z", "2026-11-01T08:00:00.000000Z"),
+				laHour("2026-11-01T08:00:00.000000Z", "2026-11-01T09:00:00.000000Z"),
+				laHour("2026-11-01T09:00:00.000000Z", "2026-11-01T10:00:00.000000Z"),
+				laHour("2026-11-01T10:00:00.000000Z", "2026-11-01T11:00:00.000000Z"),
+			],
+		},
+	},
+);

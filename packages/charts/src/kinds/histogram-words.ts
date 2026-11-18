@@ -1,79 +1,135 @@
-import { extent, median } from "d3-array";
-import type { Measure } from "../data/types";
-import { tickTexts } from "../marks/axes";
-import type { Bin } from "./histogram-bins";
+import { median } from "d3-array";
+import type { Percent } from "../data/format";
+import { least, most } from "../data/range";
+import type { Measure, Value } from "../data/types";
+import { wordsOf } from "../data/words";
+import { counted, noValue, summary } from "../describe";
+import type { HoverStop } from "../scene/types";
+import { type Bin, countReads } from "./histogram-data";
+import { type HistogramLayout, runOf } from "./histogram-layout";
+import { binKey, colorOf, type HistogramAt } from "./histogram-marks";
 
-// What a histogram says in words, and the one rule its colour and its words share: which bins a
-// highlighted range takes. A bin is in the range when it overlaps the range at all, so a narrow
-// range inside one bin still colours that bin; and the summary speaks of the bins coloured (their
-// share of the values and their edges), so the sentence says what the picture shows.
-
-/** The range's two ends, the lower first. */
-const endsOf = (range: readonly [number, number]) =>
-	range[0] <= range[1] ? range : ([range[1], range[0]] as const);
-
-/** Whether a bin overlaps a range: they share more than an edge, or the range is a point in it. */
-function overlaps(bin: Bin, range: readonly [number, number], last: boolean): boolean {
-	const [low, high] = endsOf(range);
-	if (low === high) return bin.from <= low && (low < bin.to || (last && low === bin.to));
-	return bin.from < high && bin.to > low;
-}
-
-/** Which bins a range takes, by place; every bin when there is no range. */
-export const highlighted = (bins: readonly Bin[], range: readonly [number, number] | undefined) =>
-	bins.map((b, i) => range === undefined || overlaps(b, range, i === bins.length - 1));
+// What a histogram says: what a pointer finds on a bin, and the summary. The summary speaks of
+// the bins the highlighted range colours (their share of the values and their edges), so the
+// sentence says what the picture shows. Its opening counts every value it was given; those
+// that could not be drawn are then said to have had no value.
 
 /**
- * How a bin's edges read: the measure's short form, or its full form when the short form would
- * name two edges alike (1K, 1K for 1,000 and 1,005), by the same rule as an axis's ticks.
+ * A bin's name in a tooltip: its two edges in full, as the summary names them ("$1,200 to
+ * $1,400"), or its one value when they read alike. The bins' edges are chosen so no two read
+ * alike in full, so no two bins share a name. Only the names under the axis are short.
  */
-export const edgeText = (edges: readonly number[], measure: Measure) =>
-	tickTexts({ min: edges[0] ?? 0, max: edges.at(-1) ?? 1, ticks: edges }, measure);
+function titleOf(bin: Bin, text: (value: number) => string) {
+	const from = text(bin.from);
+	const to = text(bin.to);
+	return from === to ? from : `${from} to ${to}`;
+}
 
-/** "12% of values fall between 400 ms and 600 ms", over the bins the range colours. */
-function rangeOf(
-	bins: readonly Bin[],
-	at: { range: readonly [number, number]; measure: Measure; locale?: string },
-) {
-	const marks = highlighted(bins, at.range);
-	const taken = bins.filter((_b, i) => marks[i] === true);
-	const first = taken[0];
-	const last = taken.at(-1);
-	const text = at.measure.text;
-	const [low, high] = endsOf(at.range);
-	if (first === undefined || last === undefined)
-		return ` No values fall between ${text(low)} and ${text(high)}.`;
+/** A stop for each bin: its range, its count, and its share of all values, keyed as its bar. */
+export function stopsOf(at: HistogramAt): HoverStop[] {
+	const { layout, env } = at;
+	const { plot, bins } = layout;
+	const count = countReads(env);
 	const total = bins.reduce((sum, b) => sum + b.count, 0);
-	const share = taken.reduce((sum, b) => sum + b.count, 0) / Math.max(1, total);
-	const percent = new Intl.NumberFormat(at.locale, {
-		style: "percent",
-		maximumFractionDigits: 1,
-	}).format(share);
-	return ` ${percent} of values fall between ${text(first.from)} and ${text(last.to)}.`;
+	const text = at.measure.text;
+	const label = wordsOf(env).histogram.count;
+	return bins.map((b) => {
+		const { left, right } = runOf(b, layout);
+		const x = (left + right) / 2;
+		const y = layout.y(b.count);
+		const item = {
+			key: "count",
+			label,
+			value: count.text(b.count),
+			color: colorOf(b, at),
+			x,
+			y,
+			aside: at.percent(b.count / Math.max(1, total)),
+		};
+		const band = { x: left, y: plot.y, width: right - left, height: plot.height };
+		return { key: binKey(b), x, y, title: titleOf(b, text), band, items: [item] };
+	});
 }
 
-/**
- * What the chart shows, in words: how many values, their median and range, and the share in
- * the highlighted bins. The words are English for now; the words drawn come from `Words`.
- */
-export function summaryOf(
-	values: readonly number[],
+/** "Highlighted: 400 ms to 600 ms, 12% of values", over the bins the range colours. */
+function rangeSaid(
 	bins: readonly Bin[],
 	at: {
-		measure: Measure;
-		highlight?: readonly [number, number] | undefined;
-		locale?: string | undefined;
+		range: readonly [number, number];
+		lit: ReadonlySet<Bin>;
+		text: (value: number) => string;
+		percent: Percent;
 	},
-): string {
-	const { measure } = at;
-	if (values.length === 0) return `Histogram of ${measure.label}: there is no data.`;
-	const n = new Intl.NumberFormat(at.locale).format(values.length);
-	const mid = median(values) ?? 0;
-	// Not `Math.min(...values)`: a long list would not fit on the stack.
-	const [low = 0, high = 0] = extent(values);
-	const range = `from ${measure.text(low)} to ${measure.text(high)}`;
-	const head = `Histogram of ${measure.label}: ${n} values, median ${measure.text(mid)}, ${range}.`;
-	if (at.highlight === undefined) return head;
-	const locale = at.locale === undefined ? {} : { locale: at.locale };
-	return `${head}${rangeOf(bins, { range: at.highlight, measure, ...locale })}`;
+) {
+	const { range, text } = at;
+	const chosen = bins.filter((b) => at.lit.has(b));
+	const first = chosen[0];
+	const last = chosen.at(-1);
+	if (first === undefined || last === undefined) {
+		const [low, high] = range;
+		return `Highlighted: ${text(low)} to ${text(high)}, no values`;
+	}
+	const total = bins.reduce((sum, b) => sum + b.count, 0);
+	const share = chosen.reduce((sum, b) => sum + b.count, 0) / Math.max(1, total);
+	return `Highlighted: ${text(first.from)} to ${text(last.to)}, ${at.percent(share)} of values`;
+}
+
+/**
+ * Where the values lie: their median and their range; or, when they all read as one value (one
+ * value, or several the measure writes alike), that value alone, as a chart over time says a
+ * series of one value was that value, with no range from it to itself.
+ */
+function spread(
+	values: readonly number[],
+	at: { point: boolean; text: (value: number) => string },
+) {
+	const low = least(values);
+	if (at.point) return [`${values.length === 1 ? "Value" : "All values"}: ${at.text(low)}`];
+	return [
+		`Median: ${at.text(median(values) ?? low)}`,
+		`Range: ${at.text(low)} to ${at.text(most(values))}`,
+	];
+}
+
+/**
+ * What a histogram's words are written with: its measure, its one percent writer, and the range
+ * a host asked to highlight (none when either end is not a number).
+ */
+export type Wording = {
+	measure: Measure;
+	percent: Percent;
+	highlight: readonly [number, number] | undefined;
+};
+
+/** What a histogram's summary speaks of: the values given, their bins, and the bins kept in colour. */
+export type Binned = {
+	given: readonly Value[];
+	layout: Pick<HistogramLayout, "values" | "bins" | "point">;
+	lit: ReadonlySet<Bin>;
+};
+
+/**
+ * What the chart shows, in words: how many values it was given and in how many bins it drew
+ * them (`shown`, none when the chart is its header alone), where they lie, the highlighted
+ * share, and how many had no value to draw.
+ */
+export function describeHistogram(data: Binned, at: Wording & { shown: number }): string {
+	const { measure, percent } = at;
+	const { given, lit } = data;
+	const { values, bins } = data.layout;
+	const text = measure.text;
+	const opening = [
+		`Histogram of ${measure.label}`,
+		counted(given.length, "value"),
+		at.shown > 0 ? counted(at.shown, "bin") : undefined,
+	];
+	const missing = noValue(given.length - values.length, "value");
+	if (values.length === 0) return summary(opening, [missing]);
+	return summary(opening, [
+		...spread(values, { point: data.layout.point, text }),
+		at.highlight === undefined
+			? undefined
+			: rangeSaid(bins, { range: at.highlight, lit, text, percent }),
+		missing,
+	]);
 }

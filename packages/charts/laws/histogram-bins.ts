@@ -1,0 +1,228 @@
+import {
+	type Env,
+	measure,
+	OTHER,
+	pairKey,
+	type Scene,
+	type SceneNode,
+	type Value,
+} from "../src/index";
+import { of, stopsOf } from "./scene";
+import { LEAST, offScale } from "./scene-data";
+import { palette } from "./scene-reads";
+import { axisUp } from "./scene-ticks";
+
+// What the laws of a histogram read off a scene, worked out from the scene alone: each bin's
+// edges and count (from the pointer's stops, under a measure that writes numbers as they are),
+// which bars stand on which bins, what is in colour, and what the summary says. A bar that
+// cannot be matched to its bin is a fault, never left out.
+
+/** Each bin's key, edges and count, read back from the stops: a bin of one value has one edge. */
+export const binsIn = (scene: Scene) =>
+	stopsOf(scene).map((stop) => {
+		const [from = "", to = from] = stop.title.split(" to ");
+		const count = Number((stop.items[0]?.value ?? "0").replaceAll(",", ""));
+		return { key: stop.key, from: Number(from), to: Number(to), count };
+	});
+
+/** How many bins the summary's opening says were drawn: none when it names no bins. */
+export const binsSaid = (summary: string) =>
+	Number((/, (?<count>[\d,]+) bins?\./u.exec(summary)?.groups?.count ?? "0").replaceAll(",", ""));
+
+/** The values given that are numbers to draw: not missing, and finite. */
+export const finiteIn = (given: readonly Value[]) =>
+	given.flatMap((v) => (v !== null && Number.isFinite(v) ? [v] : []));
+
+type Edges = { from: number; to: number };
+/** Whether a value falls in a bin: from its lower edge up to its upper, which only the last holds. */
+export const holds = (bin: Edges, value: number, last: boolean) =>
+	bin.from <= value && (value < bin.to || (last && value === bin.to));
+
+/**
+ * Whether a bin overlaps a range, stated here apart from the chart: they share more than an edge,
+ * or one is a single value inside the other (the last bin holds its upper edge).
+ */
+function overlapsRange(bin: Edges, range: readonly [number, number], last: boolean) {
+	const low = Math.min(...range);
+	const high = Math.max(...range);
+	if (low === high) return holds(bin, low, last);
+	if (bin.from === bin.to) return low <= bin.from && bin.from <= high;
+	return bin.from < high && bin.to > low;
+}
+
+/** Whether a range asked for is one: both its ends are finite. Any other is no range at all. */
+const isRange = (range: readonly [number, number]) => range.every((end) => Number.isFinite(end));
+
+/**
+ * The bars drawn in colour, by key, and the stops of the bins with values that should be: a bar
+ * and the stop for its bin carry one key. A range that is none keeps every bar in colour. The
+ * colour is the palette's at the chart's slot (the first when none is given); the rest are grey.
+ */
+export function colouring(scene: Scene, range: readonly [number, number], slot = 0) {
+	const bins = binsIn(scene);
+	const bars = of(scene, "bar", "rect");
+	const got = bars.filter((b) => b.fill === palette(slot)).map((b) => b.key);
+	const grey = bars.filter((b) => b.fill === OTHER).length;
+	const want = bins.flatMap((b, i) =>
+		b.count > 0 && (!isRange(range) || overlapsRange(b, range, i === bins.length - 1))
+			? [b.key]
+			: [],
+	);
+	return { got, want, grey: grey + got.length === bars.length };
+}
+
+/** What the summary should say of a range: the edges of the bins it overlaps, and their share. */
+function rangeWants(scene: Scene, range: readonly [number, number]) {
+	const bins = binsIn(scene);
+	const taken = bins.filter((b, i) => overlapsRange(b, range, i === bins.length - 1));
+	const total = bins.reduce((sum, b) => sum + b.count, 0);
+	const first = taken[0];
+	const last = taken.at(-1);
+	if (first === undefined || last === undefined) return { edges: "", share: 0 };
+	const share = taken.reduce((sum, b) => sum + b.count, 0) / total;
+	return { edges: `${String(first.from)} to ${String(last.to)}`, share };
+}
+
+/** What the summary says of a range: the edges it names, and the share read back as a number. */
+function rangeSaid(summary: string) {
+	const found = /Highlighted: (?<edges>.+?), (?:(?<percent>[\d.,]+)% of values|no values)\./u.exec(
+		summary,
+	);
+	const said = found?.groups ?? {};
+	const edges = said.edges ?? "";
+	const percent = said.percent ?? "0";
+	// "no values" names the range asked for, not the bins': only the share is read then.
+	return {
+		edges,
+		share: Number(percent.replaceAll(",", "")) / 100,
+		none: said.percent === undefined,
+	};
+}
+
+/**
+ * Whether the summary says the range's edges and its share, to the tenth of a percent it is
+ * written to; and nothing of a range that is none.
+ */
+export function saysRange(summary: string, scene: Scene, range: readonly [number, number]) {
+	if (!isRange(range)) return !summary.includes("Highlighted");
+	const want = rangeWants(scene, range);
+	const said = rangeSaid(summary);
+	const edges = said.none ? want.edges === "" : said.edges === want.edges;
+	return edges && Math.abs(said.share - want.share) <= 0.0005 + 1e-12;
+}
+
+/** Texts that read the same as another in the list. */
+export const repeats = (texts: readonly string[]) => texts.filter((t, i) => texts.indexOf(t) !== i);
+
+/** The names under the bars: the texts hung under the plot. */
+export const namesUnder = (scene: Scene) =>
+	of(scene, "tick", "text")
+		.filter((n) => n.baseline === "hanging")
+		.map((n) => n.text);
+
+/** The names under the bars and the pointer's titles that read as none of some texts. */
+export const unwritten = (scene: Scene, said: readonly string[]) =>
+	[...namesUnder(scene), ...stopsOf(scene).map((stop) => stop.title)].filter(
+		(text) => !said.includes(text),
+	);
+
+/**
+ * The name under the bars when it is one alone under bins of a run of values: what an axis
+ * never writes, since one number cannot say which edge it stands on nor how far a bin runs.
+ * A histogram of one value (one bin, titled by that value, not from one edge to another) is
+ * named by its value alone, and is not one of these.
+ */
+export function aloneUnder(scene: Scene): string[] {
+	const under = namesUnder(scene);
+	const stops = stopsOf(scene);
+	const oneValue = stops.length === 1 && stops.every((stop) => !stop.title.includes(" to "));
+	return under.length === 1 && !oneValue ? under : [];
+}
+
+/** A bar as drawn, and a bin as its stop gives it. */
+type Bar = Extract<SceneNode, { kind: "rect" }>;
+type Read = ReturnType<typeof binsIn>[number];
+
+/** Whether two lengths in pixels are the same, to a hundredth of a pixel. */
+const near = (a: number, b: number) => Math.abs(a - b) <= 0.01;
+
+/**
+ * Where a bin's bar should run across: its edges on the one run of values from the first edge
+ * to the last across the plot; a chart of one bin gives it the plot.
+ */
+function runFor(bin: Read, bins: readonly Read[], plot: { x: number; width: number }) {
+	const low = bins[0]?.from ?? 0;
+	const high = bins.at(-1)?.to ?? 0;
+	if (bins.length === 1) return { left: plot.x, right: plot.x + plot.width };
+	const at = (value: number) => plot.x + ((value - low) / (high - low)) * plot.width;
+	return { left: at(bin.from), right: at(bin.to) };
+}
+
+/** What one scene's bars are held to: the plot's floor, and the room between a bar and its bin's edges. */
+type Rule = { floor: number; gap: number };
+
+/** What is wrong with a bar on its bin, by the rule every bar shares. */
+function wrongOn(bar: Bar, run: { left: number; right: number }, rule: Rule) {
+	const gap = run.right - run.left - bar.width;
+	return [
+		near(bar.y + bar.height, rule.floor) ? "" : "off the floor",
+		near(bar.x + bar.width / 2, (run.left + run.right) / 2) ? "" : "not on its bin's middle",
+		near(gap, rule.gap) ? "" : "not its bin's width",
+	].filter((w) => w !== "");
+}
+
+/** How the count axis writes a count, stated here apart from the chart: whole numbers, in the reader's locale. */
+const countsIn = (env: Pick<Env, "locale">) =>
+	measure("", { whole: true, ...(env.locale === undefined ? {} : { locale: env.locale }) });
+
+/**
+ * The bars not standing on their bins. Their heights go through the one checker of marks on one
+ * scale: each bar paired by its key with a bin with values, as tall as its count on one scale
+ * from zero (a bar of no bin, a bin with no bar or more than one, are failures there), and the
+ * counts written up the axis where that scale puts them, as heights above the plot's floor.
+ * Special to bins: a bar stands on the plot's floor, its middle is its bin's middle, and its
+ * room from its bin's edges is every other bar's.
+ */
+export function offBins(scene: Scene, env: Pick<Env, "locale">): string[] {
+	const all = binsIn(scene);
+	const bars = of(scene, "bar", "rect");
+	const { plot } = scene;
+	const floor = plot.y + plot.height;
+	const heights = offScale(
+		bars.map((bar) => ({ key: bar.key, at: bar.height })),
+		all.filter((b) => b.count > 0).map((b) => ({ key: b.key, value: b.count })),
+		// A bar with a count is the least size up at least, so a count of one is never drawn as nothing.
+		{ zero: 0, least: LEAST, ...axisUp(scene, floor, countsIn(env)) },
+	);
+	const one = bars.flatMap((bar) => {
+		const bin = all.find((b) => b.key === bar.key);
+		return bin === undefined ? [] : [{ bin, bar }];
+	});
+	const first = one[0];
+	const firstRun = first === undefined ? { left: 0, right: 0 } : runFor(first.bin, all, plot);
+	const rule: Rule = {
+		floor,
+		gap: firstRun.right - firstRun.left - (first?.bar.width ?? 0),
+	};
+	return [
+		...heights,
+		...one.flatMap(({ bin, bar }) =>
+			wrongOn(bar, runFor(bin, all, plot), rule).map((w) => `bar ${bin.key}: ${w}`),
+		),
+		...(rule.gap < -0.01 ? ["bars wider than their bins"] : []),
+	];
+}
+
+/** The keys a bin's stop should have: its two edges as its title writes them, one key of a pair. */
+export const unkeyed = (scene: Scene) =>
+	binsIn(scene).filter((b) => b.key !== pairKey(String(b.from), String(b.to)));
+
+/** A bin's title that names one value twice: "$100 to $100". */
+export const twoAlike = (title: string) => {
+	const [from, to] = title.split(" to ");
+	return to !== undefined && from === to;
+};
+
+/** How many of the chart's bins hold a value: exactly one for every finite value. */
+export const homes = (bins: readonly Edges[], value: number) =>
+	bins.filter((b, i) => holds(b, value, i === bins.length - 1)).length;

@@ -23,3 +23,15 @@ export const cleanTable = (table: TimeTable): TimeTable => ({
 	x: table.x,
 	series: table.series.map((s) => cleanSeries(s)),
 });
+
+/**
+ * A range a host asks for, its lower end first whichever way round it was given, when both its
+ * ends are finite; none otherwise, as for any number that is not finite. Every kind that takes
+ * a range (a grid's shading, a histogram's highlight) reads it here.
+ */
+export function finiteRange(
+	range: readonly [number, number] | undefined,
+): readonly [number, number] | undefined {
+	if (range?.every((end) => Number.isFinite(end)) !== true) return undefined;
+	return range[0] <= range[1] ? range : [range[1], range[0]];
+}

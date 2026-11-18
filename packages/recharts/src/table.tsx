@@ -1,5 +1,4 @@
-import type { TileRendererProps } from "@derive-to/dashboards-react";
-import { formatCell } from "@derive-to/dashboards-react";
+import { formatCell, pointText, type TileRendererProps } from "@derive-to/dashboards-react";
 import { NotDrawn } from "./axes";
 import { type Focused, Marks } from "./marks";
 import type { Series, toSeries } from "./series";
@@ -15,11 +14,12 @@ export function cellText(
 	drawn: Drawn,
 	at: { place: unknown; series: Series; value: unknown },
 ): string {
-	const { answer } = props;
-	const row = typeof at.place === "number" ? drawn.rowAt(at.place, at.series.key) : undefined;
-	const cell =
-		row === undefined ? undefined : answer.rows[row]?.[answer.columns.indexOf(at.series.column)];
-	if (cell !== undefined) return formatCell(cell, at.series.column, props);
+	const point = typeof at.place === "number" ? at.place : undefined;
+	const own =
+		point === undefined
+			? undefined
+			: pointText(props.answer, drawn, { point, series: at.series }, props);
+	if (own !== undefined) return own;
 	if (typeof at.value === "number") return formatCell(at.value, at.series.column, props);
 	const v = at.value;
 	return typeof v === "string" || typeof v === "boolean" || typeof v === "bigint" ? String(v) : "";

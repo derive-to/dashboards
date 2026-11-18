@@ -1,6 +1,6 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { dodge, roomFor, type Wanted } from "../src/index";
+import { dodge, roomFor, type Wanted } from "../src/layout/dodge";
 
 /**
  * Labels at the ends of lines are moved apart by `dodge`. A reader trusts that a label sits
@@ -25,6 +25,22 @@ const placed = (wanted: readonly Wanted[], centres: readonly number[]) =>
 		.map((w, i) => ({ size: w.size, at: w.at, centre: centres[i] ?? 0 }))
 		.toSorted((a, b) => a.centre - b.centre);
 
+/** The least a placed label's top may be: the plot's top, or a gap under the label above it. */
+function floorOf(sorted: ReturnType<typeof placed>, i: number, gap: number): number {
+	const before = sorted[i - 1];
+	return before === undefined ? BOUNDS.min : before.centre + before.size / 2 + gap;
+}
+
+/** Every two labels that changed places: one wanted above another and placed below it. */
+const swapped = (wanted: readonly Wanted[], centres: readonly number[]) =>
+	wanted.flatMap((a, i) =>
+		wanted.flatMap((b, j) =>
+			a.at < b.at && (centres[i] ?? 0) > (centres[j] ?? 0) + EPS
+				? [`${String(i)} / ${String(j)}`]
+				: [],
+		),
+	);
+
 describe("labels moved apart", () => {
 	it("no two overlap, and all stay inside, whenever they fit at all", () => {
 		fc.assert(
@@ -32,9 +48,9 @@ describe("labels moved apart", () => {
 				fc.pre(needed(wanted, gap) <= BOUNDS.max - BOUNDS.min);
 				const sorted = placed(wanted, dodge(wanted, { ...BOUNDS, gap }));
 				for (const [i, label] of sorted.entries()) {
-					const before = sorted[i - 1];
-					const floor = before === undefined ? BOUNDS.min : before.centre + before.size / 2 + gap;
-					expect(label.centre - label.size / 2).toBeGreaterThanOrEqual(floor - EPS);
+					expect(label.centre - label.size / 2).toBeGreaterThanOrEqual(
+						floorOf(sorted, i, gap) - EPS,
+					);
 					expect(label.centre + label.size / 2).toBeLessThanOrEqual(BOUNDS.max + EPS);
 				}
 			}),
@@ -44,10 +60,7 @@ describe("labels moved apart", () => {
 	it("no label changes places with another", () => {
 		fc.assert(
 			fc.property(labels, gaps, (wanted, gap) => {
-				const centres = dodge(wanted, { ...BOUNDS, gap });
-				for (const [i, a] of wanted.entries())
-					for (const [j, b] of wanted.entries())
-						expect(a.at < b.at ? (centres[i] ?? 0) <= (centres[j] ?? 0) + EPS : true).toBe(true);
+				expect(swapped(wanted, dodge(wanted, { ...BOUNDS, gap }))).toEqual([]);
 			}),
 		);
 	});

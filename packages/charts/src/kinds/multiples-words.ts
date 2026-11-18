@@ -1,103 +1,105 @@
-import { ENGLISH, type Env, type Series, type TimeTable } from "../data/types";
-import { X_ROOM } from "../marks/axes";
-import { bucketTitle, partsOf } from "../scale/calendar";
-import { running } from "../scale/time";
-import type { Box, HoverStop, SceneNode } from "../scene/types";
-import { MUTED, TYPE } from "../theme";
-import type { PanelPlace } from "./multiples-panel";
+import { textAt, topAsWritten } from "../data/format";
+import { lastAt, pairKey, rankable } from "../data/rows";
+import type { Env, TimeTable } from "../data/types";
+import { coursesSaid, missingOf, openingOf, shownOf, soFar, summary } from "../describe";
+import { pointsOf } from "../marks/series-line";
+import { bucketTitles } from "../scale/calendar";
+import type { HoverStop } from "../scene/types";
+import type { PanelPlace } from "./multiples-layout";
+import { colorOf, type MultiplesAt } from "./multiples-marks";
+import { timeStops } from "./time-chart";
 
-// What small multiples say besides their lines: each bucket's whole name, what a pointer finds at
-// each point, the line that counts the series left out, and the summary.
-
-/** Each bucket's whole name, for a tooltip and the summary. */
-export function titlesOf(table: TimeTable, env: Env): string[] {
-	const parts = partsOf(table.x);
-	return table.x.buckets.map((bucket, i) => {
-		const own = parts[i];
-		return own === undefined
-			? bucket.label
-			: bucketTitle(bucket, { parts: own, grain: table.x.grain }, env.locale);
-	});
-}
+// What small multiples say: what a pointer finds at each point, and the summary. The summary
+// opens, and says what had no value, as every chart over time's does (`openingOf`,
+// `missingOf`); its own sentences are how many series were shown when some were left out,
+// whether the panels share a scale, and which series is highest and lowest at the end.
 
 /**
- * A stop at each point of each panel. The pointer finds the nearest point across all the panels,
- * not only in the panel it is over: near a panel's edge, a point of the panel beside it may win.
+ * Each panel's stops: the shared stops of a chart over time, over a table of the panel's one
+ * series, each set at its value's place, so the nearest stop to a pointer is the point it is
+ * over. Near a panel's edge, a point of the panel beside it may be nearer. A stop is keyed by
+ * its series and its bucket, and carries its panel's plot, so the lit line runs down that panel.
  */
 export function stopsOf(
 	table: TimeTable,
 	panels: readonly PanelPlace[],
-	at: { titles: readonly string[]; env: Env },
+	at: Pick<MultiplesAt, "own" | "env">,
 ): HoverStop[] {
-	const words = at.env.words ?? ENGLISH;
-	return panels.flatMap(({ series, color, place, time }) =>
-		table.x.buckets.flatMap((bucket, i): HoverStop[] => {
-			const value = series.values[i] ?? null;
-			if (value === null) return [];
-			const x = time.center(i);
-			const y = place(value);
-			const item = {
-				key: series.key,
-				label: series.label,
-				value: series.measure.text(value),
-				color,
-				x,
-				y,
-			};
-			const note = running(bucket) ? { note: words.soFar } : {};
-			return [{ x, y, title: at.titles[i] ?? bucket.label, items: [item], ...note }];
-		}),
-	);
-}
-
-/** "Highest at the end: North, 12,400; lowest: South, 2,100." */
-function ends(series: readonly Series[]): string {
-	const last = series.flatMap((s) => {
-		const value = s.values.findLast((v) => v !== null) ?? null;
-		return value === null ? [] : [{ s, value }];
+	const titles = bucketTitles(table.x, at.env.locale);
+	return panels.flatMap(({ series, place, time, plot }) => {
+		// Each stop sits on the point the panel's line is drawn through.
+		const points = pointsOf(series.values, {
+			buckets: table.x.buckets,
+			center: time.center,
+			place,
+		});
+		return timeStops({ x: table.x, series: [series] }, at.env, {
+			plot,
+			center: time.center,
+			y: (_s, i) => points[i]?.y,
+			titles,
+			paints: [colorOf(series, at)],
+		}).flatMap((stop) => {
+			const [item] = stop.items;
+			const key = pairKey(series.key, stop.key);
+			return item === undefined ? [] : [{ ...stop, key, y: item.y, plot }];
+		});
 	});
-	const sorted = last.toSorted((a, b) => b.value - a.value);
-	const high = sorted[0];
-	const low = sorted.at(-1);
-	if (high === undefined || low === undefined || sorted.length < 2) return "";
-	const say = (e: { s: Series; value: number }) => `${e.s.label}, ${e.s.measure.text(e.value)}`;
-	return ` Highest at the end: ${say(high)}; lowest: ${say(low)}.`;
 }
 
-/** What the chart shows, in words. */
-export function summaryOf(
-	table: TimeTable,
-	at: { titles: readonly string[]; shared: boolean; hidden: number },
-): string {
-	const measure = table.series[0]?.measure.label;
-	const first = at.titles[0];
-	const last = at.titles.at(-1);
-	const span = first === undefined || last === undefined ? "" : `, ${first} to ${last}`;
-	const own = at.shared
-		? ""
-		: " Each panel has its own scale, so heights cannot be compared across panels.";
-	// The summary is English for now; the words drawn on the chart come from the host's `Words`.
-	const more = at.hidden > 0 ? ` ${String(at.hidden)} more series are not drawn.` : "";
-	const of = measure === undefined ? "" : ` of ${measure}`;
-	const count = String(table.series.length);
-	return `Small multiples${of}, ${count} series${span}.${own}${ends(table.series)}${more}`;
-}
-
-/** The line under the panels that counts the series left out: "and 5 more". */
-export function moreLine(hidden: number, at: { room: Box; drawn: number; env: Env }): SceneNode[] {
-	// With no room for a panel there is no room for the line either; the summary still counts.
-	if (hidden <= 0 || at.drawn === 0) return [];
-	const { room, env } = at;
+/**
+ * The series' last values: the highest and the lowest at the end, by name, "so far" when that
+ * value's period is still running. Other is never ranked. Each is named only when it reads
+ * above (or below) every other ranked series' last value as written, so a tie names no one; a
+ * chart of one ranked series names none.
+ */
+function ends(table: TimeTable): string[] {
+	const last = rankable(table.series).flatMap((s) => {
+		const at = lastAt(s.values);
+		const value = s.values[at] ?? null;
+		const open = soFar(table.x.buckets[at]);
+		return value === null ? [] : [{ s, value, text: `${textAt(s, at) ?? ""}${open}` }];
+	});
+	const reads = last[0]?.s.measure.text;
+	if (reads === undefined) return [];
+	const high = topAsWritten(last, (end) => end.value, reads);
+	const low = topAsWritten(
+		last,
+		(end) => -end.value,
+		(value) => reads(-value),
+	);
 	return [
-		{
-			kind: "text",
-			part: "more",
-			x: 0,
-			y: room.y + room.height + X_ROOM + 2,
-			text: (env.words ?? ENGLISH).more(hidden),
-			size: TYPE.label,
-			fill: MUTED,
-			baseline: "hanging",
-		},
-	];
+		high === undefined ? undefined : `Highest at the end: ${high.s.label}, ${high.text}`,
+		low === undefined ? undefined : `Lowest at the end: ${low.s.label}, ${low.text}`,
+	].filter((line) => line !== undefined);
+}
+
+/** What small multiples' words are written with: whether the panels share a scale, and the buckets' titles. */
+export type Wording = { shared: boolean; titles: readonly string[] };
+
+/** The wording of a chart asked for one scale or each its own (`shared`), in a place. */
+export const wordingOf = (table: TimeTable, options: { shared?: boolean }, env: Env): Wording => ({
+	shared: options.shared !== false,
+	titles: bucketTitles(table.x, env.locale),
+});
+
+/**
+ * What the chart shows, in words: opened as every chart over time's summary is, with how many
+ * series were shown when some were drawn and some left out; then what each series did, as
+ * every chart over time says it; whether the panels share a scale; the ends; and what had no
+ * value to draw.
+ */
+export function describeMultiples(table: TimeTable, at: Wording & { shown: number }): string {
+	const { titles } = at;
+	const total = table.series.length;
+	const count =
+		at.shown > 0 && at.shown < total ? shownOf(total, at.shown, "series", "series") : undefined;
+	return summary(openingOf(table, { what: "Small multiples", titles, count }), [
+		coursesSaid(table, titles),
+		at.shared
+			? undefined
+			: "Each panel has its own scale, so heights cannot be compared across panels",
+		...ends(table),
+		...missingOf(table),
+	]);
 }

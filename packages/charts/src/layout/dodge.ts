@@ -64,7 +64,7 @@ function pooled(targets: readonly number[]): number[] {
 /**
  * Pushed inside the bounds: down from the top first, then up from the bottom, each keeping its
  * distance from its neighbour. When the labels cannot all fit, the first ones run past `min`:
- * a caller with more labels than room leaves some out first (`roomFor`).
+ * so a caller asks `roomFor` first, and places no more labels than have room.
  */
 function clamped(
 	placed: readonly number[],

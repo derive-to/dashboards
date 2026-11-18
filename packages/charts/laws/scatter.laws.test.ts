@@ -1,221 +1,190 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { scatterChart } from "../src/index";
+import { roomyEnvs } from "./arbitraries";
+import { draw, type Given, namedOf, optionsOf, scatters } from "./scatter-cases";
 import {
-	type Env,
-	measure,
-	renderSvg,
-	type Scene,
-	type SceneNode,
-	tableMeasure,
-} from "../src/index";
-import { type ScatterOptions, type ScatterPoint, scatterChart } from "../src/kinds/scatter";
-import { covers, overlaps } from "../src/layout/place-labels";
-import { allBounds, numbersIn, sizes } from "./scene";
+	dots,
+	dotsOwed,
+	givenSaid,
+	legendRows,
+	namesNearerOthers,
+	namesOverDots,
+	namesUnasked,
+	offTheirPoints,
+	plottable,
+	saysWhatItSizes,
+	settledPoint,
+	sizelessHollow,
+	sizesOff,
+	unnamedGroups,
+} from "./scatter-dots";
+import { groupsUntold, paintsAstray } from "./scatter-paints";
+import { noValueSaid, stopsOf } from "./scene";
+import { type Drawn, sceneLaws } from "./scene-laws";
+import { wideLegendNames } from "./time-reads";
 
 /**
- * Whatever the points and whatever the room, a scatter is a picture a reader can trust: every
- * mark is inside it, every number is a number, the same points draw the same picture, a
- * pointer finds every dot, no name (a dot's or a reference line's) covers a dot, no two words
- * overlap, and a larger size is never drawn as a smaller dot. A point with a value that is not
- * finite is left out, and the legend of many groups never takes more than two rows.
+ * A scatter keeps every law of a chart for any points (`scatter-cases.ts`): none, one, many,
+ * values missing or not finite, sizes or none, groups past the palette (or some points in
+ * none), any palette place for the chart, any palette place or colour of its own for each
+ * point, two points with one label and no key, reference lines on either axis, and any dots
+ * asked to be named. Besides, a dot is
+ * drawn for every point that can be drawn, each at its point's place on one scale per axis and
+ * keyed as its point, no name covers a dot or sits nearer another dot than its own, a larger
+ * size is never a smaller dot, it says its dots are sized only when they are, wears several
+ * colours only beside a legend that names them, keeps the legend to its rows and its names to
+ * the legend's cap, writes two numbers or none up each axis, names only the dots asked for,
+ * draws a point with no size in a sized chart hollow at the plain dot's radius, and counts
+ * missing values and missing sizes.
  */
-const coordinate = fc.oneof(
-	{ weight: 8, arbitrary: fc.integer({ min: -2000, max: 90_000 }) },
-	{ weight: 1, arbitrary: fc.double({ min: -1e12, max: 1e12, noNaN: true }) },
-	{
-		weight: 1,
-		arbitrary: fc
-			.tuple(fc.boolean(), fc.double({ min: 1e-6, max: 1e-3, noNaN: true }))
-			.map(([below, size]) => (below ? -size : size)),
-	},
-	{
-		weight: 1,
-		arbitrary: fc.constantFrom(Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY),
-	},
-);
 
-/** Up to twelve groups, some with names long enough to crowd a legend. */
-const GROUPS = Array.from({ length: 12 }, (_v, i) =>
-	i % 3 === 0 ? `Group ${String(i + 1)} with a longish name` : `Group ${String(i + 1)}`,
-);
+/** The most rows a legend takes, in every kind: the laws' own, never the chart's. */
+const LEGEND_ROWS = 2;
 
-const point: fc.Arbitrary<ScatterPoint> = fc
-	.record({
-		label: fc.string({ minLength: 1, maxLength: 24 }),
-		x: coordinate,
-		y: coordinate,
-		size: fc.option(fc.oneof(fc.integer({ min: 0, max: 50_000 }), fc.constant(Number.NaN)), {
-			nil: undefined,
-		}),
-		group: fc.option(fc.constantFrom(...GROUPS), { nil: undefined }),
-	})
-	.map(({ size, group, ...rest }) => ({
-		...rest,
-		...(size === undefined ? {} : { size }),
-		...(group === undefined ? {} : { group }),
-	}));
-const points = fc.oneof(
-	{ weight: 4, arbitrary: fc.array(point, { maxLength: 60 }) },
-	{ weight: 1, arbitrary: fc.array(point, { maxLength: 200 }) },
-);
-
-const reference = fc.record({
-	value: fc.integer({ min: -2000, max: 90_000 }),
-	label: fc.constantFrom("Median", "Average"),
+/** The same scatter asked to name a list: its own list, or none for a choice. */
+const listedOnly = (given: Given): Given => ({
+	...given,
+	named: typeof given.named === "string" ? [] : given.named,
 });
-const options: fc.Arbitrary<ScatterOptions> = fc
-	.record({
-		header: fc.boolean(),
-		sized: fc.boolean(),
-		label: fc.constantFrom("notable" as const, "all" as const),
-		xs: fc.array(reference, { maxLength: 2 }),
-		ys: fc.array(reference, { maxLength: 2 }),
-	})
-	.map((given) => ({
-		...(given.header
-			? {
-					title: "A title long enough that a narrow chart must cut it short",
-					subtitle: "And what it shows",
-				}
-			: {}),
-		x: measure("Seats", { whole: true }),
-		y: measure("Revenue", { currency: "USD" }),
-		...(given.sized ? { size: measure("Tickets", { whole: true }) } : {}),
-		label: given.label,
-		references: { x: given.xs, y: given.ys },
-	}));
-
-const envs: fc.Arbitrary<Env> = fc
-	.record({
-		width: fc.integer({ min: 120, max: 1600 }),
-		height: fc.integer({ min: 80, max: 900 }),
-	})
-	.map((size) => ({ ...size, measure: tableMeasure, locale: "en-US" }));
-
-const ofKind = <K extends SceneNode["kind"]>(scene: Scene, kind: K, part?: string) =>
-	scene.nodes.filter(
-		(n): n is Extract<SceneNode, { kind: K }> =>
-			n.kind === kind && (part === undefined || n.part === part),
-	);
-
-/** A text's box as a scene's bounds give it, in the place-labels shape. */
-const boxOf = (scene: Scene, node: SceneNode) => {
-	const [b] = allBounds({ ...scene, nodes: [node] }, tableMeasure);
-	return b === undefined
-		? { x: 0, y: 0, width: 0, height: 0 }
-		: { x: b.left, y: b.top, width: b.right - b.left, height: b.bottom - b.top };
-};
-
-/** Each sized point's size and the radius its dot was drawn with. */
-const sizedDots = (scene: Scene, given: readonly ScatterPoint[]) => {
-	const radius = new Map(ofKind(scene, "circle", "dot").map((d) => [d.key, d.r]));
-	return given.flatMap((p, i) =>
-		p.size === undefined ? [] : [{ size: p.size, r: radius.get(String(i)) ?? 0 }],
-	);
-};
-
-/** Whether a point can be drawn: both its values are finite. */
-const drawable = (p: ScatterPoint) => Number.isFinite(p.x) && Number.isFinite(p.y);
-
-/** The points with those that cannot be drawn left out, and a size that is not finite as none. */
-const missing = (given: readonly ScatterPoint[]) =>
-	given
-		.filter((p) => drawable(p))
-		.map(({ size, ...rest }) => ({
-			...rest,
-			...(size === undefined || !Number.isFinite(size) ? {} : { size }),
-		}));
-
-/** How many rows the legend's words take. */
-const legendRows = (scene: Scene) => new Set(ofKind(scene, "text", "legend").map((t) => t.y)).size;
-
-/** Whether every larger size has a dot at least as wide as every smaller one. */
-const growsWithSize = (dots: readonly { size: number; r: number }[]) =>
-	dots.every((a) => dots.every((b) => a.size >= b.size || a.r <= b.r));
 
 describe("a scatter", () => {
-	it("draws every mark inside the picture", () => {
+	sceneLaws(
+		scatters.map(
+			(given): Drawn => ({
+				env: given.env,
+				draw: () => draw(given),
+				settled: () => draw({ ...given, points: given.points.map((p) => settledPoint(p)) }),
+				some: plottable(given.points).length > 0,
+				valuesUnder: true,
+			}),
+		),
+	);
+
+	it("draws a dot and a stop for every point that has both values, or none with no room", () => {
 		fc.assert(
-			fc.property(points, options, envs, (given, how, env) => {
-				const scene = scatterChart(given, how, env);
-				for (const box of allBounds(scene, env.measure)) {
-					expect(box.left).toBeGreaterThanOrEqual(-0.5);
-					expect(box.top).toBeGreaterThanOrEqual(-0.5);
-					expect(box.right).toBeLessThanOrEqual(env.width + 0.5);
-					expect(box.bottom).toBeLessThanOrEqual(env.height + 0.5);
-				}
-				expect(sizes(scene).filter((n) => n < 0)).toEqual([]);
-				expect(legendRows(scene)).toBeLessThanOrEqual(2);
+			fc.property(scatters, (given) => {
+				const scene = draw(given);
+				const drawn = dots(scene).length;
+				expect(stopsOf(scene)).toHaveLength(drawn);
+				expect(dotsOwed(given.points, given.env)).toContain(drawn);
 			}),
 		);
 	});
 
-	it("leaves out a point that cannot be drawn, as if it were not given", () => {
+	it("never lets a name cover a dot", () => {
 		fc.assert(
-			fc.property(points, options, envs, (given, how, env) => {
-				expect(JSON.stringify(scatterChart(given, how, env))).toBe(
-					JSON.stringify(scatterChart(missing(given), how, env)),
-				);
+			fc.property(scatters, (given) => {
+				const scene = draw(given);
+				expect(namesOverDots(scene, given.env)).toEqual([]);
 			}),
 		);
 	});
 
-	it("holds no number that is not a number, in the scene or in its SVG", () => {
+	it("never sets a name nearer another dot than its own", () => {
 		fc.assert(
-			fc.property(points, options, envs, (given, how, env) => {
-				const scene = scatterChart(given, how, env);
-				expect(numbersIn(scene).every((n) => Number.isFinite(n))).toBe(true);
-				expect(renderSvg(scene)).not.toMatch(/NaN|undefined|Infinity/u);
+			fc.property(scatters, (given) => {
+				const scene = draw(given);
+				expect(namesNearerOthers(scene, given.env)).toEqual([]);
 			}),
 		);
 	});
 
-	it("draws the same picture from the same points, and says what it shows", () => {
+	it("draws its dots, when it says they are sized, each as wide as its size on one scale: larger never smaller, and sizes that differ never alike", () => {
 		fc.assert(
-			fc.property(points, options, envs, (given, how, env) => {
-				const scene = scatterChart(given, how, env);
-				expect(JSON.stringify(scatterChart(given, how, env))).toBe(JSON.stringify(scene));
-				expect(scene.summary.length).toBeGreaterThan(0);
+			fc.property(scatters, (given) => {
+				const sized = { ...optionsOf(given), size: given.y, named: [] };
+				const scene = scatterChart(given.points, sized, given.env);
+				expect(sizesOff(scene, given.points)).toEqual([]);
 			}),
 		);
 	});
 
-	it("draws every point that can be drawn, or none in a plot with no room, with a stop for each", () => {
+	it("draws every dot one size unless it says they are sized", () => {
 		fc.assert(
-			fc.property(points, options, envs, (given, how, env) => {
-				const scene = scatterChart(given, how, env);
-				const dots = ofKind(scene, "circle", "dot").length;
-				expect(scene.hover?.stops ?? []).toHaveLength(dots);
-				expect([0, missing(given).length]).toContain(dots);
-				expect(dots > 0 || scene.plot.height < 24 || given.every((p) => !drawable(p))).toBe(true);
+			fc.property(scatters, (given) => {
+				const scene = scatterChart(given.points, { ...optionsOf(given), size: given.y }, given.env);
+				expect(saysWhatItSizes(scene)).toBe(true);
 			}),
 		);
 	});
 
-	it("never lets a dot's name cover a dot, or two words overlap", () => {
+	it("draws each dot at its point's place, on one scale per axis, the one that axis numbers, keyed as its point", () => {
 		fc.assert(
-			fc.property(points, options, envs, (given, how, env) => {
-				const scene = scatterChart(given, how, env);
-				const dots = ofKind(scene, "circle", "dot").map((d) => ({ x: d.cx, y: d.cy, r: d.r }));
-				const named = [
-					...ofKind(scene, "text", "point-label"),
-					...ofKind(scene, "text", "reference"),
-				];
-				for (const name of named)
-					for (const dot of dots) expect(covers(boxOf(scene, name), dot)).toBe(false);
-				const words = ofKind(scene, "text").map((t) => boxOf(scene, t));
-				for (const [i, a] of words.entries())
-					for (const b of words.slice(i + 1)) expect(overlaps(a, b, -0.5)).toBe(false);
+			fc.property(scatters, (given) => {
+				const scene = draw(given);
+				const axes = {
+					x: { reads: given.x, levels: given.xs.map((r) => r.value) },
+					y: { reads: given.y, levels: given.ys.map((r) => r.value) },
+				};
+				expect(offTheirPoints(scene, given.points, axes)).toEqual([]);
 			}),
 		);
 	});
 
-	it("never draws a larger size as a smaller dot", () => {
+	it("keeps the legend to its rows, and each name in it to the legend's cap", () => {
 		fc.assert(
-			fc.property(points, envs, (given, env) => {
-				const how = { x: measure("X"), y: measure("Y"), size: measure("Size") };
-				const scene = scatterChart(given, how, env);
-				expect(growsWithSize(sizedDots(scene, missing(given)))).toBe(true);
+			fc.property(scatters, (given) => {
+				const scene = draw(given);
+				expect(legendRows(scene)).toBeLessThanOrEqual(LEGEND_ROWS);
+				expect(wideLegendNames(scene, given.env.measure)).toEqual([]);
+			}),
+		);
+	});
+
+	it("wears several colours only beside a legend that names them", () => {
+		fc.assert(
+			fc.property(scatters, (given) => {
+				const scene = draw(given);
+				expect(unnamedGroups(scene)).toBe(false);
+			}),
+		);
+	});
+
+	it("paints each dot as its points owe: its group's colour beside a legend, grey in no group; with no groups told apart, the chart's own", () => {
+		fc.assert(
+			fc.property(scatters, (given) => {
+				expect(paintsAstray(draw(given), given.points, given.slot)).toEqual([]);
+			}),
+		);
+	});
+
+	it("tells two groups or more apart beside a legend when it has the room", () => {
+		fc.assert(
+			fc.property(scatters, roomyEnvs, (given, env) => {
+				const roomy = { ...given, env, header: {} };
+				expect(groupsUntold(draw(roomy), roomy.points)).toBe(false);
+			}),
+		);
+	});
+
+	it("names only the dots it is asked to name, when they are listed", () => {
+		fc.assert(
+			fc.property(scatters, (given) => {
+				const listed = listedOnly(given);
+				const scene = scatterChart(given.points, optionsOf(listed), given.env);
+				expect(namesUnasked(scene, listed.points, namedOf(listed))).toEqual([]);
+			}),
+		);
+	});
+
+	it("draws a sized chart's point with no size hollow at the plain dot's radius, and counts it", () => {
+		fc.assert(
+			fc.property(scatters, (given) => {
+				const sized = { ...optionsOf(given), size: given.y, named: [] };
+				const scene = scatterChart(given.points, sized, given.env);
+				expect(sizelessHollow(scene, given.points)).toEqual([]);
+			}),
+		);
+	});
+
+	it("opens its summary with the points it was given, and counts those with a missing value", () => {
+		fc.assert(
+			fc.property(scatters, (given) => {
+				const { summary } = draw(given);
+				const left = given.points.length - plottable(given.points).length;
+				expect(summary).toContain(givenSaid(given.points.length));
+				expect(noValueSaid(summary, "point")).toBe(left);
 			}),
 		);
 	});

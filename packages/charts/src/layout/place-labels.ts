@@ -1,4 +1,5 @@
 import type { Box } from "../scene/types";
+import { type Circle, firstFree } from "./boxes";
 
 // Names beside dots: a dot stays where its values put it, and only its name moves. Each name
 // tries eight spots around its dot, in a fixed order, and takes the first that is inside the
@@ -6,18 +7,17 @@ import type { Box } from "../scene/types";
 // left out rather than drawn over something. The names are placed in the order given, so the
 // caller says which matter most, and the same input always lands the same way.
 
-/** A dot: its centre and its radius. */
-export type Circle = { x: number; y: number; r: number };
-
 /** A name wanted beside a dot: the dot, and the size of the name's box. */
 export type WantedLabel = Circle & { width: number; height: number };
 
 /** Where a name's text is set: `x` by its anchor, `y` at the middle of its box. */
 export type PlacedLabel = { x: number; y: number; anchor: "start" | "middle" | "end" };
 
-/** Room between a dot's edge and its name, and between two names. */
+/**
+ * Room between a dot's edge and its name: three pixels, clear of the ring round the dot and
+ * near enough that the name reads as that dot's.
+ */
 const GAP = 3;
-const APART = 2;
 
 /** Where a spot puts the box: its side across (-1 left, 0 centred, 1 right) and up and down. */
 type Spot = { across: -1 | 0 | 1; down: -1 | 0 | 1 };
@@ -61,58 +61,36 @@ function boxAt(label: WantedLabel, spot: Spot): Box {
 	return { x, y, width: label.width, height: label.height };
 }
 
-/** The box of a placed name of a given size: the inverse of where its text was set. */
-export function labelBox(placed: PlacedLabel, size: { width: number; height: number }): Box {
-	const shift = { start: 0, middle: size.width / 2, end: size.width }[placed.anchor];
-	return {
-		x: placed.x - shift,
-		y: placed.y - size.height / 2,
-		width: size.width,
-		height: size.height,
-	};
-}
-
-const inside = (box: Box, bounds: Box) =>
-	box.x >= bounds.x &&
-	box.y >= bounds.y &&
-	box.x + box.width <= bounds.x + bounds.width &&
-	box.y + box.height <= bounds.y + bounds.height;
-
-/** Whether two boxes share any area, with `pad` of room wanted between them. */
-export const overlaps = (a: Box, b: Box, pad = 0) =>
-	a.x < b.x + b.width + pad &&
-	b.x < a.x + a.width + pad &&
-	a.y < b.y + b.height + pad &&
-	b.y < a.y + a.height + pad;
-
-/** Whether a box covers any part of a circle: its nearest point is inside the circle. */
-export function covers(box: Box, circle: Circle): boolean {
-	const dx = circle.x - Math.max(box.x, Math.min(circle.x, box.x + box.width));
-	const dy = circle.y - Math.max(box.y, Math.min(circle.y, box.y + box.height));
-	return dx * dx + dy * dy < circle.r * circle.r;
-}
-
 /** What a name must keep clear of besides the other names: more dots, and boxes already taken. */
-export type Obstacles = { points?: readonly Circle[]; taken?: readonly Box[] };
+export type Obstacles = { dots?: readonly Circle[]; taken?: readonly Box[] };
+
+/** How far a box is from a dot's edge; nothing when they touch. */
+function apart(box: Box, dot: Circle): number {
+	const across = Math.max(box.x - dot.x, 0, dot.x - (box.x + box.width));
+	const down = Math.max(box.y - dot.y, 0, dot.y - (box.y + box.height));
+	return Math.max(0, Math.hypot(across, down) - dot.r);
+}
+
+/** Whether a name's box reads as its own dot's: no other dot is nearer to it. */
+const itsOwn = (box: Box, dot: Circle, dots: readonly Circle[]) =>
+	dots.every((other) => apart(box, other) >= apart(box, dot));
 
 /**
  * A place for each name, in the order given, or nothing for a name with no free spot. Every
- * wanted name's dot is also a dot no name may cover.
+ * wanted name's dot is also a dot no name may cover, and a name is never set nearer another
+ * dot than its own.
  */
 export function placeLabels(
 	wanted: readonly WantedLabel[],
 	bounds: Box,
 	obstacles: Obstacles = {},
 ): (PlacedLabel | undefined)[] {
-	const dots = [...wanted, ...(obstacles.points ?? [])];
+	const dots = [...wanted, ...(obstacles.dots ?? [])];
 	const placed: Box[] = [...(obstacles.taken ?? [])];
-	const free = (box: Box) =>
-		inside(box, bounds) &&
-		!placed.some((other) => overlaps(box, other, APART)) &&
-		!dots.some((dot) => covers(box, dot));
 	const result: (PlacedLabel | undefined)[] = [];
 	for (const label of wanted) {
-		const spot = SPOTS.find((s) => free(boxAt(label, s)));
+		const spots = SPOTS.filter((s) => itsOwn(boxAt(label, s), label, dots));
+		const spot = firstFree(spots, (s) => boxAt(label, s), { bounds, taken: placed, dots });
 		const box = spot === undefined ? undefined : boxAt(label, spot);
 		if (box !== undefined) placed.push(box);
 		result.push(

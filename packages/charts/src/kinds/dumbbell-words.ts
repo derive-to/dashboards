@@ -1,108 +1,113 @@
-import type { Header, Measure } from "../data/types";
-import type { HoverStop } from "../scene/types";
-import { changePaint, type DumbbellRow, type RowAt } from "./dumbbell-row";
+import { signed, topAsWritten } from "../data/format";
+import { keyOf, rankable } from "../data/rows";
+import { noValue, shownOf, summary, worthSaid } from "../describe";
+import type { HoverItem, HoverStop, SceneNode } from "../scene/types";
+import { changeAsWritten, type DumbbellRow, missingEnds, type Says } from "./dumbbell-data";
+import { colorOf, type DumbbellAt } from "./dumbbell-marks";
+import { rowStop } from "./row-chart";
 
-// What a dumbbell's rows say besides their marks: the order they are drawn in, what a pointer
-// finds on each, and the sentence that says what moved most. A change is said in points when
-// the chart is told how (a share's change is points, not a share), and otherwise as its two
-// values, so "+10%" is never written where ten points are meant.
+// What a dumbbell says besides its marks: what a pointer finds on each row, and the summary that
+// says what moved most. A change is said in points when the chart is told how (a share's change
+// is points, not a share); otherwise its two values say it, so "+10%" is never written where ten
+// points are meant. The host's points write a size; the dumbbell signs it the way the row went.
 
-type Words = Header & {
-	measure: Measure;
+/** What the words of a dumbbell are made from: its measure, its points, and the names of its two ends. */
+export type Wording = Says & {
+	/** What the hollow dot is ("Last year") and what the filled dot is ("This year"). */
 	fromLabel: string;
 	toLabel: string;
-	points?: (change: number) => string;
 };
 
-/** A row's change, from then to now; nothing when an end is missing. */
-const changeOf = (row: DumbbellRow) =>
-	row.from === null || row.to === null ? undefined : row.to - row.from;
-
-/** A change as points when the chart says how to write them, else its two values: 78% → 88%. */
-const changeText = (row: { from: number; to: number }, options: Words) =>
-	options.points === undefined
-		? `${options.measure.text(row.from)} → ${options.measure.text(row.to)}`
-		: options.points(row.to - row.from);
-
-/** The rows in drawing order: by the value now or the change, largest first, or as given. */
-export function ordered(
-	rows: readonly DumbbellRow[],
-	sort: "to" | "change" | "given",
-): DumbbellRow[] {
-	const key = (row: DumbbellRow) => (sort === "to" ? (row.to ?? undefined) : changeOf(row));
-	const rank = (row: DumbbellRow) => (sort === "given" ? 0 : key(row) === undefined ? 1 : 0);
-	const by = (a: DumbbellRow, b: DumbbellRow) =>
-		sort === "given" ? 0 : (key(b) ?? 0) - (key(a) ?? 0);
-	return rows
-		.map((row, index) => ({ row, index }))
-		.toSorted((a, b) => rank(a.row) - rank(b.row) || by(a.row, b.row) || a.index - b.index)
-		.map(({ row }) => row);
+/**
+ * A row's change as it is written: "+4 pts" or "−4 pts", signed the way the row went, and no
+ * sign where it reads as no change; nothing when an end is missing or the change is not
+ * written in points.
+ */
+function signedPoints(row: DumbbellRow, says: Says): string | undefined {
+	const { text, sign } = changeAsWritten(row, says);
+	return text === undefined ? undefined : signed(sign, text);
 }
 
-/** Beside the value now: the value then, and the change in points or as its two values. */
-function asideOf(row: DumbbellRow, options: Words): string {
-	const { measure, fromLabel } = options;
-	const then = row.from === null ? "" : `${fromLabel} ${measure.text(row.from)}`;
-	if (row.from === null || row.to === null) return then;
-	const both = { from: row.from, to: row.to };
-	// With no points, the two values are the change: the value then is already among them.
-	return options.points === undefined
-		? `${fromLabel} ${changeText(both, options)}`
-		: `${then}, ${changeText(both, options)}`;
-}
-
-/** What a pointer finds on a row: the value now, with the value then and the change beside it. */
-export function stopOf(row: DumbbellRow, how: { at: RowAt; options: Words }): HoverStop {
-	const { at, options } = how;
-	const { measure } = options;
-	const y = at.box.y + at.box.height / 2;
-	const color = changePaint(row, at);
-	const item = (label: string, value: number, aside?: string) => ({
-		key: row.label,
-		label,
-		value: measure.text(value),
-		color,
-		x: at.x(value),
-		y,
-		...(aside === undefined ? {} : { aside }),
-	});
-	const aside = asideOf(row, options);
-	const items =
-		row.to === null
-			? row.from === null
-				? []
-				: [item(options.fromLabel, row.from)]
-			: [item(options.toLabel, row.to, aside === "" ? undefined : aside)];
-	const x = row.to ?? row.from;
-	return { x: x === null ? at.min : at.x(x), y, title: row.label, band: at.box, items };
-}
-
-/** The row that moved furthest either way; the first among equals. */
-function movedMost(rows: readonly DumbbellRow[]): DumbbellRow | undefined {
-	let most: DumbbellRow | undefined;
-	let size = -1;
-	for (const row of rows) {
-		const change = changeOf(row);
-		if (change !== undefined && Math.abs(change) > size) {
-			most = row;
-			size = Math.abs(change);
-		}
-	}
-	return most;
+/** Beside the value now: the change, when it is written. */
+function asideOf(row: DumbbellRow, wording: Wording): { aside: string } | undefined {
+	const aside = signedPoints(row, wording);
+	return aside === undefined ? undefined : { aside };
 }
 
 /**
- * What a dumbbell shows, how many of its rows are drawn when not all are, and which row moved
- * most of all of them. The words are English for now; the words drawn come from `Words`.
+ * What a pointer finds on a row: an item for the value then, keyed `from`, and one for the value
+ * now, keyed `to`, each when its end has a value; the change in points beside the value now.
  */
-export function summaryOf(rows: readonly DumbbellRow[], options: Words, shown: number): string {
-	const { measure } = options;
-	const all = String(rows.length);
-	const drawn = shown < rows.length ? `, ${String(shown)} of ${all} shown` : "";
-	const count = `${all} ${rows.length === 1 ? "row" : "rows"}${drawn}`;
-	const head = `Dumbbell chart of ${measure.label}, ${options.fromLabel} against ${options.toLabel}, ${count}.`;
-	const most = movedMost(rows);
-	if (most === undefined || most.from === null || most.to === null) return head;
-	const points = options.points === undefined ? "" : ` (${options.points(most.to - most.from)})`;
-	return `${head} Moved most: ${most.label}, from ${measure.text(most.from)} to ${measure.text(most.to)}${points}.`;
+export function stopOf(
+	row: DumbbellRow,
+	slot: number,
+	at: DumbbellAt & { nodes: readonly SceneNode[]; wording: Wording },
+): HoverStop {
+	const { frame, env, wording } = at;
+	const color = colorOf(row, at);
+	const y = frame.middle(slot);
+	const item = (key: "from" | "to", label: string, value: number | null): HoverItem[] =>
+		value === null
+			? []
+			: [{ key, label, value: wording.measure.text(value), color, x: at.x(value), y }];
+	const now = item("to", wording.toLabel, row.to).map((it) => ({
+		...it,
+		...asideOf(row, wording),
+	}));
+	const items = [...item("from", wording.fromLabel, row.from), ...now];
+	return rowStop(row.label, { frame, slot, key: keyOf(row), items, nodes: at.nodes, env });
+}
+
+/**
+ * The row that moved furthest either way, by its change as written, among two rows or more with
+ * both their ends, Other aside; none when the two furthest read alike. Only a row whose move
+ * its own numbers show: one that reads as unchanged moved not at all.
+ */
+function movedMost(rows: readonly DumbbellRow[], says: Says) {
+	const whole = rankable(rows).flatMap((row) =>
+		row.from === null || row.to === null ? [] : [{ row, from: row.from, to: row.to }],
+	);
+	return topAsWritten(
+		whole,
+		(m) => Math.abs(m.to - m.from),
+		says.measure.text,
+		(m) => changeAsWritten(m.row, says).sign !== 0,
+	);
+}
+
+/**
+ * "Moved most: Fell, 90% to 60% (−30 pts), which is worse": whether it is better or worse said
+ * as its colour says it; nothing when no row moved as written.
+ */
+function movedMostText(rows: readonly DumbbellRow[], wording: Wording): string | undefined {
+	const { measure } = wording;
+	const most = movedMost(rows, wording);
+	if (most === undefined) return undefined;
+	const change = signedPoints(most.row, wording);
+	const points = change === undefined ? "" : ` (${change})`;
+	const worth = worthSaid(changeAsWritten(most.row, wording).sign, measure);
+	return `Moved most: ${most.row.label}, ${measure.text(most.from)} to ${measure.text(most.to)}${points}${worth}`;
+}
+
+/**
+ * What a dumbbell shows: of what, now read against then, how many rows it was given and drew, what
+ * moved most, how many rows have no value at all, and how many lack one end.
+ */
+export function describeDumbbell(
+	rows: readonly DumbbellRow[],
+	at: Wording & { shown: number },
+): string {
+	const missing = missingEnds(rows);
+	return summary(
+		[
+			`Dumbbell chart of ${at.measure.label}`,
+			`${at.toLabel} against ${at.fromLabel}`,
+			shownOf(rows.length, at.shown, "row"),
+		],
+		[
+			movedMostText(rows, at),
+			noValue(missing.both, "row"),
+			noValue(missing.one, "row with an end missing", "rows with an end missing"),
+		],
+	);
 }
