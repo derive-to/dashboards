@@ -223,8 +223,9 @@ function stamped(response: Response): Response {
 	headers.set("dd-contract", CONTRACT_VERSION);
 	const exposed = headers.get("access-control-expose-headers")?.trim() ?? "";
 	const names = new Set(exposed.toLowerCase().split(/\s*,\s*/u));
+	const next = exposed ? `${exposed}, dd-contract` : "dd-contract";
 	if (!names.has("dd-contract") && !names.has("*"))
-		headers.set("access-control-expose-headers", exposed ? `${exposed}, dd-contract` : "dd-contract");
+		headers.set("access-control-expose-headers", next);
 	return response;
 }
 
