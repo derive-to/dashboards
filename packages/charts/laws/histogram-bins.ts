@@ -8,7 +8,7 @@ import {
 	type Value,
 } from "../src/index";
 import { of, stopsOf } from "./scene";
-import { LEAST, offScale } from "./scene-data";
+import { HAIR, LEAST, offScale } from "./scene-data";
 import { palette } from "./scene-reads";
 import { axisUp } from "./scene-ticks";
 
@@ -146,28 +146,45 @@ type Read = ReturnType<typeof binsIn>[number];
 /** Whether two lengths in pixels are the same, to a hundredth of a pixel. */
 const near = (a: number, b: number) => Math.abs(a - b) <= 0.01;
 
+/** Whether some bins are one bin of one value: its edges closer than a scale can divide. */
+export const oneValue = (bins: readonly Read[]) => {
+	const [only] = bins;
+	if (bins.length !== 1 || only === undefined) return false;
+	const finest = Number.EPSILON * 1e3 * Math.max(Math.abs(only.from), Math.abs(only.to));
+	return only.to - only.from <= Math.max(1e-300, finest);
+};
+
 /**
- * Where a bin's bar should run across: its edges on the one run of values from the first edge
- * to the last across the plot; a chart of one bin gives it the plot.
+ * A value's place across the plot, from the data: on the one run of values from the first edge
+ * to the last, and out to every level a host marked past them.
  */
-function runFor(bin: Read, bins: readonly Read[], plot: { x: number; width: number }) {
-	const low = bins[0]?.from ?? 0;
-	const high = bins.at(-1)?.to ?? 0;
-	if (bins.length === 1) return { left: plot.x, right: plot.x + plot.width };
-	const at = (value: number) => plot.x + ((value - low) / (high - low)) * plot.width;
+export function placeAcross(scene: Scene, levels: readonly number[] = []) {
+	const bins = binsIn(scene);
+	const ends = [bins[0]?.from ?? 0, bins.at(-1)?.to ?? 0, ...levels];
+	const low = Math.min(...ends);
+	const span = Math.max(...ends) - low;
+	return (value: number) => scene.plot.x + ((value - low) / span) * scene.plot.width;
+}
+
+/** Where a bin's bar should run across: its edges on the run of values; one value's bin has the plot. */
+function runFor(bin: Read, scene: Scene, levels: readonly number[]) {
+	const { plot } = scene;
+	if (oneValue(binsIn(scene))) return { left: plot.x, right: plot.x + plot.width };
+	const at = placeAcross(scene, levels);
 	return { left: at(bin.from), right: at(bin.to) };
 }
 
-/** What one scene's bars are held to: the plot's floor, and the room between a bar and its bin's edges. */
-type Rule = { floor: number; gap: number };
-
-/** What is wrong with a bar on its bin, by the rule every bar shares. */
-function wrongOn(bar: Bar, run: { left: number; right: number }, rule: Rule) {
-	const gap = run.right - run.left - bar.width;
+/**
+ * What is wrong with a bar on its bin: it stands on the plot's floor, on its bin's middle, as
+ * wide as its bin less the hair that parts it from the next, and never narrower than the least
+ * a mark is drawn (a bin squeezed thin beside a far level still shows its bar).
+ */
+function wrongOn(bar: Bar, run: { left: number; right: number }, floor: number) {
+	const width = Math.max(LEAST, run.right - run.left - HAIR);
 	return [
-		near(bar.y + bar.height, rule.floor) ? "" : "off the floor",
+		near(bar.y + bar.height, floor) ? "" : "off the floor",
 		near(bar.x + bar.width / 2, (run.left + run.right) / 2) ? "" : "not on its bin's middle",
-		near(gap, rule.gap) ? "" : "not its bin's width",
+		near(bar.width, width) ? "" : "not its bin's width",
 	].filter((w) => w !== "");
 }
 
@@ -180,10 +197,15 @@ const countsIn = (env: Pick<Env, "locale">) =>
  * scale: each bar paired by its key with a bin with values, as tall as its count on one scale
  * from zero (a bar of no bin, a bin with no bar or more than one, are failures there), and the
  * counts written up the axis where that scale puts them, as heights above the plot's floor.
- * Special to bins: a bar stands on the plot's floor, its middle is its bin's middle, and its
- * room from its bin's edges is every other bar's.
+ * Special to bins: a bar stands on the plot's floor, its middle is its bin's middle, and it is
+ * its bin's width less a hair. `levels` are the levels a host marked: the
+ * run the bars stand on reaches each.
  */
-export function offBins(scene: Scene, env: Pick<Env, "locale">): string[] {
+export function offBins(
+	scene: Scene,
+	env: Pick<Env, "locale">,
+	levels: readonly number[] = [],
+): string[] {
 	const all = binsIn(scene);
 	const bars = of(scene, "bar", "rect");
 	const { plot } = scene;
@@ -198,18 +220,11 @@ export function offBins(scene: Scene, env: Pick<Env, "locale">): string[] {
 		const bin = all.find((b) => b.key === bar.key);
 		return bin === undefined ? [] : [{ bin, bar }];
 	});
-	const first = one[0];
-	const firstRun = first === undefined ? { left: 0, right: 0 } : runFor(first.bin, all, plot);
-	const rule: Rule = {
-		floor,
-		gap: firstRun.right - firstRun.left - (first?.bar.width ?? 0),
-	};
 	return [
 		...heights,
 		...one.flatMap(({ bin, bar }) =>
-			wrongOn(bar, runFor(bin, all, plot), rule).map((w) => `bar ${bin.key}: ${w}`),
+			wrongOn(bar, runFor(bin, scene, levels), floor).map((w) => `bar ${bin.key}: ${w}`),
 		),
-		...(rule.gap < -0.01 ? ["bars wider than their bins"] : []),
 	];
 }
 

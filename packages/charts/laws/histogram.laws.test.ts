@@ -29,6 +29,7 @@ import {
 	unkeyed,
 	unwritten,
 } from "./histogram-bins";
+import { levelsOf, levelsOff } from "./histogram-levels";
 import { noValueSaid, of, stopsOf } from "./scene";
 import { type Drawn, sceneLaws } from "./scene-laws";
 
@@ -95,6 +96,9 @@ const ends = fc.oneof(
 /** A measure that writes numbers as they are, so a bin's title reads back as its edges. */
 const raw = { label: "Value", tick: String, text: String };
 
+/** The raw measure, of whole things. */
+const wholes = { ...raw, whole: true };
+
 /** The raw measure, with the bins asked for when there are any. */
 const binned = (bins: number | undefined): HistogramOptions => ({
 	measure: raw,
@@ -154,16 +158,34 @@ describe("a histogram", () => {
 		);
 	});
 
-	it("stands each bar on its bin: keyed by it, from edge to edge, as tall as its count on one scale from zero, the one its count axis is numbered on", () => {
+	it("stands each bar on its bin: keyed by it, from edge to edge, as tall as its count on one scale from zero, the one its count axis is numbered on; and draws every level a host marks where its value stands on the bars' run, however far past the bars", () => {
 		fc.assert(
 			fc.property(
 				spread,
 				fc.option(fc.integer({ min: 1, max: 200 }), { nil: undefined }),
+				fc.array(references, { maxLength: 3 }),
+				roomyEnvs,
+				(given, bins, marked, env) => {
+					const scene = histogramChart(given, { ...binned(bins), references: marked }, env);
+					const levels = levelsOf(marked);
+					expect(offBins(scene, env, levels)).toEqual([]);
+					expect(unkeyed(scene)).toEqual([]);
+					expect(levelsOff(scene, levels)).toEqual([]);
+				},
+			),
+		);
+	});
+
+	it("cuts whole things into bins on whole numbers: no bin of seats runs from 1 to 1.2", () => {
+		fc.assert(
+			fc.property(
+				fc.array(fc.integer({ min: -50, max: 2000 }), { minLength: 1, maxLength: 200 }),
+				fc.option(fc.integer({ min: 1, max: 200 }), { nil: undefined }),
 				roomyEnvs,
 				(given, bins, env) => {
-					const scene = histogramChart(given, binned(bins), env);
-					expect(offBins(scene, env)).toEqual([]);
-					expect(unkeyed(scene)).toEqual([]);
+					const scene = histogramChart(given, { ...binned(bins), measure: wholes }, env);
+					const edges = binsIn(scene).flatMap((b) => [b.from, b.to]);
+					expect(edges.filter((edge) => !Number.isInteger(edge))).toEqual([]);
 				},
 			),
 		);

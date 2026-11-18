@@ -6,11 +6,20 @@ import type { Box, SceneNode } from "../scene/types";
 import { spaced } from "../text/measure";
 import { SPACE, TEXT } from "../theme";
 import type { HistogramOptions } from "./histogram";
-import { type Bin, binsOf, countReads, edgesOf, onePoint } from "./histogram-data";
+import {
+	type Bin,
+	binsOf,
+	countReads,
+	edgesOf,
+	levelsOf,
+	onePoint,
+	spanAcross,
+} from "./histogram-data";
 import { valuePlot } from "./value-plot";
 
 // Where a histogram's parts go: the count axis up the left, the bins' run of values along the
-// bottom, a lane over the plot for the references' names when there are any, and which bin
+// bottom (reaching any reference marked past them), a lane over the plot for the references'
+// names when there are any, and which bin
 // edges are named under the bars. How many bins there are depends on the plot's width, and the
 // width on the count axis's numbers: a first try at the whole width finds the numbers, the
 // second bins for the width they leave. One value's one bin has no width of its own: its bar
@@ -37,6 +46,8 @@ export type HistogramLayout = {
 	point: boolean;
 	plot: Box;
 	axis: ValueAxis;
+	/** The run of values across the plot: the bins', reaching every level marked past them. */
+	span: { min: number; max: number };
 	/** A value's place across, and a count's height. */
 	x: Place;
 	y: Place;
@@ -54,20 +65,6 @@ export type HistogramLayout = {
  */
 const edgeText = (edges: readonly number[], measure: Measure) =>
 	tickTexts({ min: edges[0] ?? 0, max: edges.at(-1) ?? 1, ticks: edges }, measure);
-
-/**
- * A value's place across: the bins' edges across the plot. One value's bin is set in the
- * middle; values beside it (a reference) are placed as if the plot ran a step either side.
- */
-function across(bins: readonly Bin[], at: { plot: Box; point: boolean }): Place {
-	const { plot, point } = at;
-	const edges = edgesOf(bins, point);
-	const min = edges[0] ?? 0;
-	const max = edges.at(-1) ?? 1;
-	const step = Math.max(1, Math.abs(min));
-	const span = point ? { min: min - step, max: max + step } : { min, max };
-	return placeOn({ ...span, ticks: [] }, plot.x, plot.x + plot.width);
-}
 
 /** The plot and its count axis for some bins. */
 function plotFor(bins: readonly Bin[], options: HistogramOptions, env: Env) {
@@ -91,17 +88,21 @@ export function layoutOf(
 	options: HistogramOptions,
 	env: Env,
 ): HistogramLayout {
+	const levels = levelsOf(options.references);
 	const asked = {
 		text: options.measure.text,
+		whole: options.measure.whole,
+		reach: levels,
 		...(options.bins === undefined ? {} : { bins: options.bins }),
 	};
 	const first = plotFor(binsOf(values, { width: env.width, ...asked }), options, env);
 	const bins = binsOf(values, { width: first.plot.width, ...asked });
 	const point = onePoint(bins, options.measure.text);
 	const { plot, axis, place, grid, lane } = plotFor(bins, options, env);
-	const x = across(bins, { plot, point });
+	const span = spanAcross(bins, { point, levels });
+	const x = placeOn({ ...span, ticks: [] }, plot.x, plot.x + plot.width);
 	const edges = edgesOf(bins, point);
-	return { values, bins, point, plot, axis, x, y: place, grid, lane, edges };
+	return { values, bins, point, plot, axis, span, x, y: place, grid, lane, edges };
 }
 
 /** Where a bin's bar runs across, left to right: one value's bin takes the plot. */

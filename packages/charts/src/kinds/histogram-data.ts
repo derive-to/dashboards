@@ -3,7 +3,7 @@ import { scaleLinear } from "d3-scale";
 import { drawable } from "../data/clean";
 import { measure as measureOf } from "../data/format";
 import { least, most } from "../data/range";
-import type { Env, Measure, Value } from "../data/types";
+import type { Env, Measure, Reference, Value } from "../data/types";
 
 /** How a value is written in full: the measure's text. */
 type Text = (value: number) => string;
@@ -57,34 +57,52 @@ export const onePoint = (bins: readonly Bin[], text: Text) => {
 };
 
 /**
- * Whether every bin is at least a bar's least width across a width: a round step whose ends
- * cannot be rounded (a scale gives up rounding some spreads) leaves a sliver at an end.
+ * What bins are made for: the width they are drawn across, how an edge is written, whether the
+ * values are whole things, and the values past the bins that the same width reaches.
  */
-const wide = (edges: readonly number[], width: number) => {
-	const span = (edges.at(-1) ?? 0) - (edges[0] ?? 0);
+type Binning = {
+	width: number;
+	text: Text;
+	whole?: boolean | undefined;
+	reach?: readonly number[];
+};
+
+/**
+ * Whether every bin is at least a bar's least width across a width: a round step whose ends
+ * cannot be rounded (a scale gives up rounding some spreads) leaves a sliver at an end. The
+ * width is shared with every value the run across reaches (`reach`: a level marked past the
+ * bins), so bins beside a far level are held to the part of the width they are left.
+ */
+const wide = (edges: readonly number[], at: Pick<Binning, "width" | "reach">) => {
+	const ends = [edges[0] ?? 0, edges.at(-1) ?? 0, ...(at.reach ?? [])];
+	const span = most(ends) - least(ends);
 	return edges
 		.slice(1)
-		.every((edge, i) => ((edge - (edges[i] ?? edge)) / span) * width >= THINNEST);
+		.every((edge, i) => ((edge - (edges[i] ?? edge)) / span) * at.width >= THINNEST);
 };
 
 /** Whether no two edges read alike: each bin's edges can be told apart in words. */
 const apart = (edges: readonly number[], text: Text) =>
 	new Set(edges.map((e) => text(e))).size === edges.length;
 
-/** Whether some edges make bins the width has room for, none a sliver, each read apart. */
-const fitting = (edges: readonly number[], at: { room: number; width: number; text: Text }) =>
-	edges.length - 1 <= at.room && wide(edges, at.width) && apart(edges, at.text);
+/**
+ * Whether some edges make bins the width has room for, none a sliver, each read apart; and, for
+ * a measure of whole things, every edge a whole number: no bin of seats runs from 1 to 1.2.
+ */
+const fitting = (edges: readonly number[], at: Binning & { room: number }) =>
+	edges.length - 1 <= at.room &&
+	wide(edges, at) &&
+	apart(edges, at.text) &&
+	(at.whole !== true || edges.every((edge) => Number.isInteger(edge)));
 
 /**
  * The values in bins on round edges: as many as asked for (or the data asks for), no more than
- * the width has room for, and none finer than the measure writes. A round step can give nearly
+ * the width has room for, none finer than the measure writes, and none on a fraction of a whole
+ * thing. A round step can give nearly
  * twice the bins asked for, or edges that read alike, so fewer are asked for until the edges
  * fit and read apart. Values that read alike are one bin, from the least to the greatest.
  */
-export function binsOf(
-	values: readonly number[],
-	at: { bins?: number; width: number; text: Text },
-): Bin[] {
+export function binsOf(values: readonly number[], at: Binning & { bins?: number }): Bin[] {
 	if (values.length === 0) return [];
 	const low = least(values);
 	const high = most(values);
@@ -115,6 +133,28 @@ export const edgesOf = (bins: readonly Bin[], point: boolean): number[] => {
 	if (head === undefined) return [];
 	return point ? [head.from] : [head.from, ...bins.map((b) => b.to)];
 };
+
+/** The levels a host marks that are numbers: the run across reaches each, as any axis reaches its levels. */
+export const levelsOf = (references: readonly Reference[] | undefined) =>
+	(references ?? []).map((r) => r.value).filter((v) => Number.isFinite(v));
+
+/**
+ * The run of values across the plot: from the first edge to the last, and out to any level
+ * marked past them, so a goal the values fall short of is drawn where it stands. One value's
+ * bin is set in the middle, the run a step either side of it: a step that reaches the furthest
+ * level.
+ */
+export function spanAcross(
+	bins: readonly Bin[],
+	at: { point: boolean; levels: readonly number[] },
+) {
+	const edges = edgesOf(bins, at.point);
+	const min = edges[0] ?? 0;
+	const max = edges.at(-1) ?? 1;
+	if (!at.point) return { min: least([min, ...at.levels]), max: most([max, ...at.levels]) };
+	const step = most([1, Math.abs(min), ...at.levels.map((level) => Math.abs(level - min))]);
+	return { min: min - step, max: max + step };
+}
 
 /**
  * Whether a bin overlaps a range, its lower end first (as `finiteRange` reads one): they share

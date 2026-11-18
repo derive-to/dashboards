@@ -71,7 +71,7 @@ function numberBox(node: SceneNode, env: Env): Box[] {
 }
 
 /**
- * The references: an upright dashed line at each value inside the plot, named at its top in the
+ * The references: an upright dashed line at each value (the run across reaches them all), named at its top in the
  * lane over the plot. A name may run past the plot over the axis's numbers' side, never past the
  * picture and never over a number; one with no room is left out and its line stays.
  */
@@ -89,14 +89,13 @@ function noteMarks(references: HistogramOptions["references"], at: HistogramAt):
 }
 
 /**
- * Zero across the bins, standing upright under the bars, when it lies inside their span: as in
- * any chart whose values run along the bottom. At an end of the span, the first or last bar's
- * own edge stands there.
+ * Zero across the run of values, standing upright under the bars, when it lies inside the run:
+ * as in any chart whose values run along the bottom. At an end of the run, the first or last
+ * bar's own edge stands there.
  */
 function zeroAcross(layout: HistogramLayout): SceneNode[] {
-	const min = layout.edges[0] ?? 0;
-	const max = layout.edges.at(-1) ?? 0;
-	if (!(min < 0 && max > 0)) return [];
+	const { min, max } = layout.span;
+	if (layout.point || !(min < 0 && max > 0)) return [];
 	return zeroLine({ min, max }, { plot: layout.plot, place: layout.x, upright: true });
 }
 
