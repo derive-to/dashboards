@@ -1,0 +1,116 @@
+import type { TextMeasurer } from "../text/measure";
+import type { Words } from "./words";
+
+// What a chart is given. It is close to what a semantic layer's answer already knows: each
+// series carries how its values read, whether they may be added up, and its place in the
+// palette; time is a list of buckets with their instants, and the one still running says so.
+
+/** A value to draw; null where there is none, which leaves a gap and is never drawn as zero. */
+export type Value = number | null;
+
+/** How a measure's values read and what they mean. */
+export type Measure = {
+	label: string;
+	/** A short form for an axis: 12K, $1.2M. */
+	tick: (value: number) => string;
+	/** The full form, for a label or a tooltip. */
+	text: (value: number) => string;
+	/** Counts: the axis steps in whole numbers. */
+	whole?: boolean;
+	/** False for a rate or an average: its values are never stacked or summed. */
+	additive?: boolean;
+	/**
+	 * Its values are shares of a whole, written as percents. A change in one is said in points
+	 * or as its two values, never as a percent of a percent (4% to 3% is not "down 25%").
+	 */
+	share?: boolean;
+	/** Which way is good, so a change can be read as better or worse. */
+	better?: "up" | "down";
+};
+
+/**
+ * How a measure's numbers read, for whatever writes them along an axis: the short form, the
+ * full form, and whether they step in whole numbers.
+ */
+export type Reads = Pick<Measure, "tick" | "text" | "whole">;
+
+/**
+ * The colour a thing asks for, in every kind that colours things one by one (a series, a
+ * ranked bar, a scatter's point): its place in the palette, which follows the thing so a
+ * filter repaints no survivor; or a colour of its own, which wins over the palette's.
+ */
+export type Tint = {
+	slot?: number;
+	color?: string;
+};
+
+/** A thing that may be Other: everything a limit folded together, drawn last, in the quiet grey unless it brings a colour of its own. */
+export type Toned = Tint & {
+	other?: boolean;
+};
+
+export type Series = Toned & {
+	key: string;
+	label: string;
+	/** One value per place on the x axis. */
+	values: readonly Value[];
+	/**
+	 * Each value as the host writes it, place for place, when it has a more exact way than the
+	 * measure's (a decimal a float cannot hold). The picture is still placed by `values`.
+	 */
+	texts?: readonly (string | undefined)[];
+	measure: Measure;
+	/** The same series over the comparison period, place for place. */
+	previous?: readonly Value[];
+};
+
+export type Grain = "hour" | "day" | "week" | "month" | "quarter" | "year";
+
+/**
+ * A time bucket: its name (a local date, or an hour's instant), its first instant and the first
+ * instant after it, in milliseconds, and whether the data covers only part of it.
+ */
+export type Bucket = {
+	label: string;
+	from: number;
+	to: number;
+	partial?: "start" | "end" | "both";
+};
+
+export type TimeX = {
+	grain: Grain;
+	buckets: readonly Bucket[];
+	/**
+	 * Each bucket's whole name as the host writes it, bucket for bucket, for a tooltip and the
+	 * summary. Left out, a bucket is named from the calendar ("Nov 2 – 8, 2026" for a week).
+	 */
+	titles?: readonly (string | undefined)[];
+	/** The zone hour buckets are named in; day and longer buckets name local dates already. */
+	zone?: string;
+};
+
+/**
+ * Series over time. A chart reads every series of a table on one value axis, whose numbers its
+ * first series' measure writes: series may be measures of different names (tasks and hours),
+ * but they are read in one unit. Measures in different units belong in different charts, or in
+ * small multiples with a scale each.
+ */
+export type TimeTable = { x: TimeX; series: readonly Series[] };
+
+/** Where a chart is drawn: its size, how wide a text is, the reader's locale and words. */
+export type Env = {
+	width: number;
+	height: number;
+	measure: TextMeasurer;
+	locale?: string;
+	words?: Words;
+};
+
+/** What a chart says of itself, drawn inside it so a saved picture stands alone. */
+export type Header = { title?: string; subtitle?: string; source?: string };
+
+/** A value marked across the plot: a goal, an average, a limit. */
+export type Reference = { value: number; label: string };
+
+/** A moment marked on a time axis: a launch, a price change. */
+export type EventMark = { at: number; label: string };

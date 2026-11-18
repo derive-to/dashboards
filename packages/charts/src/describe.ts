@@ -1,0 +1,159 @@
+import { running } from "./data/buckets";
+import { betterWay, textAt } from "./data/format";
+import { lastAt } from "./data/rows";
+import type { Bucket, Measure, Series, TimeTable } from "./data/types";
+
+// A chart in a sentence or two, for a reader who cannot see it. Every kind's summary is built
+// the same way: what the chart is and of what, how much of it there is, then the one or two
+// things most worth saying. It is made from the same data as the picture, so the two cannot
+// disagree. The sentences are English: a known gap, written down with the words a chart draws.
+
+/**
+ * How a count is written in a summary: the sentences are English, so its grouping is too. A
+ * value the data gave is written by its measure, in the host's locale, as it is in the picture.
+ */
+const COUNT = new Intl.NumberFormat("en-US");
+
+/** A count with its noun: "1 row", "4 rows", "300,000 values". */
+export const counted = (count: number, one: string, many = `${one}s`) =>
+	`${COUNT.format(count)} ${count === 1 ? one : many}`;
+
+/**
+ * How many series a chart over time has, said only of several: one series is the chart itself,
+ * and what has no value says so of none.
+ */
+const seriesSaid = (count: number) => (count > 1 ? counted(count, "series", "series") : undefined);
+
+/**
+ * How many things a chart was given, and how many it had room to draw: "9 rows, 3 shown". A
+ * chart that drew none says only what it was given: a summary describes the data, and does not
+ * add that there was no room for the picture.
+ */
+export const shownOf = (all: number, shown: number, one: string, many?: string) =>
+	shown >= all || shown === 0
+		? counted(all, one, many)
+		: `${counted(all, one, many)}, ${COUNT.format(shown)} shown`;
+
+/**
+ * A summary: its opening ("Bar chart of Revenue", then what it is over and how much of it there
+ * is, each after a comma), and the sentences after it. Every sentence ends in a full stop.
+ */
+export function summary(
+	opening: readonly (string | undefined)[],
+	sentences: readonly (string | undefined)[] = [],
+): string {
+	const head = opening.filter((part) => part !== undefined && part !== "").join(", ");
+	return [head, ...sentences]
+		.flatMap((s) => (s === undefined || s === "" ? [] : [s.endsWith(".") ? s : `${s}.`]))
+		.join(" ");
+}
+
+/** What had no value and so was drawn as nothing: "No value: 2 rows"; nothing to say for none. */
+export const noValue = (count: number, one: string, many?: string) =>
+	count > 0 ? `No value: ${counted(count, one, many)}` : undefined;
+
+/** What the chart keeps in colour while the rest is grey context; nothing to say for none. */
+export const focusSaid = (labels: readonly string[]) =>
+	labels.length > 0 ? `In focus: ${labels.join(", ")}` : undefined;
+
+/** Said after a value whose period is still running; nothing after one that is final. */
+export const soFar = (bucket: Bucket | undefined) => (running(bucket) ? " so far" : "");
+
+/** What a time axis runs over: its first bucket to its last, or its one bucket. */
+export function periodOf(titles: readonly string[]): string | undefined {
+	const first = titles[0];
+	const last = titles.at(-1);
+	if (first === undefined || last === undefined) return undefined;
+	return titles.length === 1 ? first : `${first} to ${last}`;
+}
+
+/**
+ * A series' course in words: "Pro went from $12K to $48K"; "Pro began and ended at $12K" when
+ * its first and last values read alike, since nothing "went" anywhere a reader can see; or,
+ * with one value, "Pro was $12K in March 2026". "So far" when its last period is still
+ * running. Nothing for a series with no value.
+ */
+export function course(
+	series: Series,
+	at: { titles: readonly string[]; table: TimeTable },
+): string | undefined {
+	const first = series.values.findIndex((v) => v !== null);
+	const last = lastAt(series.values);
+	if (first === -1) return undefined;
+	const from = textAt(series, first) ?? "";
+	const to = textAt(series, last) ?? "";
+	const open = soFar(at.table.x.buckets[last]);
+	if (first === last) return `${series.label} was ${to}${open} in ${at.titles[last] ?? ""}`;
+	if (from === to) return `${series.label} began and ended at ${to}${open}`;
+	return `${series.label} went from ${from} to ${to}${open}`;
+}
+
+/** The most series a summary names one by one; the rest are counted. */
+const NAMED = 4;
+
+/**
+ * What each series of a table did, in one sentence: the first few one by one, the rest counted
+ * ("A went from $1 to $3; B was $2 in March 2026; 3 more series"). Every chart of a table over
+ * time says it. Nothing when no series has a value.
+ */
+export function coursesSaid(table: TimeTable, titles: readonly string[]): string | undefined {
+	const courses = table.series.flatMap((s) => course(s, { titles, table }) ?? []);
+	const left = courses.length - NAMED;
+	const more = left > 0 ? [counted(left, "more series", "more series")] : [];
+	return courses.length === 0 ? undefined : [...courses.slice(0, NAMED), ...more].join("; ");
+}
+
+/**
+ * How many of a series' values are missing, before, between and after the ones it has: what a
+ * chart says had no value, as every kind counts it. None for a series with no value at all,
+ * which is said as a series.
+ */
+const unvalued = (series: Series) =>
+	series.values.every((v) => v === null) ? 0 : series.values.filter((v) => v === null).length;
+
+/** The buckets a series has values over: from its first value to its last. */
+export const spanOf = <T>(series: Series, buckets: readonly T[]): T[] =>
+	buckets.slice(
+		series.values.findIndex((v) => v !== null),
+		lastAt(series.values) + 1,
+	);
+
+/**
+ * How the summary of any chart of a table over time opens: what it is, of what measure, how
+ * many series (as `count` says it, else only of several), and over what period.
+ */
+export function openingOf(
+	table: TimeTable,
+	at: { what: string; titles: readonly string[]; count?: string | undefined },
+): (string | undefined)[] {
+	// Series of several measures are named by each: "of Tasks and Hours", never by the first alone.
+	const measures = [...new Set(table.series.map((s) => s.measure.label))];
+	const last = measures.at(-1);
+	const named =
+		measures.length > 1 ? `${measures.slice(0, -1).join(", ")} and ${last ?? ""}` : last;
+	return [
+		named === undefined ? at.what : `${at.what} of ${named}`,
+		at.count ?? seriesSaid(table.series.length),
+		periodOf(at.titles),
+	];
+}
+
+/** What had no value in a table over time: the series with none, then the values the other series are missing. */
+export const missingOf = (table: TimeTable) => [
+	noValue(table.series.filter((s) => s.values.every((v) => v === null)).length, "series", "series"),
+	noValue(
+		table.series.reduce((sum, s) => sum + unvalued(s), 0),
+		"value",
+	),
+];
+
+/**
+ * Whether a change went the better way, for a reader who cannot see its colour: said after
+ * the change in every kind that colours one good or bad. Nothing for a change that reads as
+ * none, or a measure that says neither way is better.
+ */
+export function worthSaid(sign: number, measure: Pick<Measure, "better">): string {
+	const way = betterWay(sign, measure);
+	if (way === 0) return "";
+	return way > 0 ? ", which is better" : ", which is worse";
+}

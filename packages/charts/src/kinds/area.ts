@@ -1,0 +1,90 @@
+import { cleanTable } from "../data/clean";
+import { addsUp, asShares, levelsOfShares, stackOrder } from "../data/shares";
+import type { Env, Header, TimeTable, Value } from "../data/types";
+import { stackHeights } from "../layout/stack";
+import type { Scene } from "../scene/types";
+import { paintsOf } from "../theme";
+import { bandsIn } from "./area-marks";
+import { columnChart } from "./columns";
+import { type LineOptions, lineChart } from "./line";
+import {
+	type Curve,
+	type Naming,
+	namingOf,
+	reachEnd,
+	type TimeNotes,
+	timeChart,
+} from "./time-chart";
+
+// Values over time as stacked bands: how a whole is made up, and how that changes. Each band
+// is named at its right end. Only values that add up are stacked; asked to stack a rate, this
+// draws lines instead, since a rate on top of a rate is a height that means nothing.
+
+export type AreaOptions = Header &
+	TimeNotes & {
+		/**
+		 * Stacked (the default), or each band as its share of the whole, the stack filling the
+		 * plot: its scale ends at 100%, and a level marked outside 0 to 100% is not drawn.
+		 */
+		arrange?: "stacked" | "share";
+		curve?: Curve;
+		naming?: Naming;
+	};
+
+/** The options a line chart shares with this one. */
+function asLines(options: AreaOptions): LineOptions {
+	const { arrange: _arrange, ...rest } = options;
+	return rest;
+}
+
+/** Whether some values lie above zero and some below. */
+const crossesZero = (values: readonly Value[]) =>
+	values.some((v) => v !== null && v > 0) && values.some((v) => v !== null && v < 0);
+
+/** A stacked area chart of series over time. */
+export function areaChart(given: TimeTable, options: AreaOptions, env: Env): Scene {
+	const table = cleanTable(given);
+	if (!addsUp(table.series)) return lineChart(table, asLines(options), env);
+	// One period has no course to draw: it is a column. So is a series that changes sign: a band
+	// from a gain to a loss would cross the others, and no band's height would be its value.
+	if (table.x.buckets.length < 2 || table.series.some((s) => crossesZero(s.values)))
+		return columnChart(
+			table,
+			{
+				...asLines(options),
+				...(options.arrange === undefined ? {} : { arrange: options.arrange }),
+			},
+			env,
+		);
+	const places = table.x.buckets.length;
+	// Other is the last band, on top of the stack.
+	const ordered = stackOrder(table.series);
+	const share = options.arrange === "share";
+	const series = share ? asShares(ordered, places, env.locale) : ordered;
+	const paints = paintsOf(series);
+	return timeChart(
+		{
+			what: "Stacked area chart",
+			table: { x: table.x, series },
+			header: options,
+			// Shares are read against shares: a level past the whole has no place on their scale.
+			notes: share ? { ...options, references: levelsOfShares(options.references) } : options,
+			paints,
+			naming: namingOf(options.naming, {
+				series: series.length,
+				named: series.length,
+				atEnds: reachEnd(series),
+				header: options,
+				env,
+			}),
+			values: stackHeights(
+				series.map((one) => one.values),
+				places,
+			),
+			zero: "always",
+			bands: false,
+		},
+		env,
+		(frame) => bandsIn(frame, series, { paints, curve: options.curve ?? "straight" }),
+	);
+}

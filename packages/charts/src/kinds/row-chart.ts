@@ -1,0 +1,162 @@
+import type { Env, Header } from "../data/types";
+import { contentBox, LEAST_PLOT } from "../layout/frame";
+import type { Box } from "../scene/types";
+import { widest } from "../text/measure";
+import { SPACE, TEXT } from "../theme";
+
+export {
+	rowBar,
+	rowName,
+	rowStop,
+	rowsMore,
+	rowsZero,
+	rowValue,
+} from "./row-marks";
+
+// Every chart of rows lying down (ranked bars, a dumbbell, a funnel, a waterfall, and the rows
+// of a grid) is laid out the same way: a column of names at the left, cut to a share of the
+// width; the marks to its right, with room past their ends for their numbers; rows of one
+// height, as many as fit; and, when they do not all fit, a line that says how many are left
+// out. A kind says what a row draws; this does the rest. The frame is here; the marks every
+// row chart shares are in `row-marks.ts`, and reached through this file.
+
+/** A row is this tall at most and at least; a bar this thick at most, with this much between two. */
+export const ROW = { most: 34, least: 20, thick: 18, between: 8 };
+/** The most of the width the names take, and the least the marks keep whatever the numbers ask. */
+const NAMES = 0.38;
+const LEAST_MARKS = 40;
+
+export type RowFrame = {
+	/** The width the names take, and where the marks may start. */
+	names: number;
+	left: number;
+	top: number;
+	rowHeight: number;
+	/** How many rows fit, and how many are drawn: all, else one less, the last line counting the rest. */
+	fit: number;
+	shown: number;
+	/** The middle of the row in a slot, and the box of the whole row there. */
+	middle: (slot: number) => number;
+	band: (slot: number) => Box;
+};
+
+/** What a kind keeps for itself above and below the rows, and how tall it lets a row grow. */
+export type RowRule = {
+	header: Header;
+	above?: number;
+	below?: number;
+	most?: number;
+	/** Other words the names' column holds: a title over it. */
+	also?: readonly string[];
+	/**
+	 * The labels of the rows drawn, given how many are: the first, unless the kind keeps others
+	 * (a row in focus, a closing total). The names' column is as wide as these need, not as wide
+	 * as a row with no room would have.
+	 */
+	labelsOf?: (shown: number) => readonly string[];
+};
+
+/** Where the rows named by some labels go. */
+export function rowFrame(labels: readonly string[], rule: RowRule, env: Env): RowFrame {
+	const box = contentBox(env, rule.header);
+	const top = box.y + (rule.above ?? 0);
+	const room = Math.max(0, box.height - (rule.above ?? 0) - (rule.below ?? 0));
+	const tallest = rule.most ?? ROW.most;
+	const rowHeight = Math.max(ROW.least, Math.min(tallest, room / Math.max(1, labels.length)));
+	const fit = Math.floor(room / rowHeight);
+	// How many rows fit does not depend on their names, so the names measured are the drawn ones'.
+	const shown = labels.length <= fit ? labels.length : Math.max(0, fit - 1);
+	const words = [...(rule.labelsOf?.(shown) ?? labels.slice(0, shown)), ...(rule.also ?? [])];
+	const names = Math.min(env.width * NAMES, Math.ceil(widest(words, TEXT.name, env.measure)));
+	return {
+		names,
+		left: names + SPACE.names,
+		top,
+		rowHeight,
+		fit,
+		shown,
+		middle: (slot) => top + (slot + 0.5) * rowHeight,
+		band: (slot) => ({ x: 0, y: top + slot * rowHeight, width: env.width, height: rowHeight }),
+	};
+}
+
+/** How thick a row's bar is: the row less the room between two bars, never more than a bar's most. */
+export const barThick = (rowHeight: number, between: number = ROW.between) =>
+	Math.max(1, Math.min(ROW.thick, rowHeight - between));
+
+/** Where the marks run from and to, and whether the numbers got all the room they asked for. */
+export type Reach = { from: number; to: number; fits: boolean };
+
+/**
+ * Where the marks run: from the names to the right edge, less the room kept past their ends for
+ * the numbers written there, on the left too when a mark can run left of zero. The numbers
+ * never squeeze the marks under a least width: numbers with no room are left out, and the
+ * marks run the whole stretch.
+ */
+export function reachOf(
+	frame: RowFrame,
+	texts: readonly string[],
+	at: { env: Env; bothSides?: boolean },
+): Reach {
+	const sides = at.bothSides === true ? 2 : 1;
+	// A number sits `SPACE.value` past its mark; a pixel more keeps it off the picture's edge.
+	const pad = SPACE.value + 1;
+	const cap = (at.env.width - frame.left - pad * sides - LEAST_MARKS) / sides;
+	const wanted = Math.ceil(widest(texts, TEXT.value, at.env.measure));
+	// Numbers that have no room are not written, and keep none: the marks take it back.
+	const fits = wanted <= cap;
+	const room = fits ? Math.max(0, wanted) : 0;
+	const from = frame.left + (sides === 2 ? room + pad : 0);
+	return { from, to: Math.max(from + 1, at.env.width - room - pad), fits };
+}
+
+/** The plot of a row chart: between the marks' ends, as tall as the slots drawn. */
+export const rowPlot = (
+	frame: RowFrame,
+	reach: { from: number; to: number },
+	slots: number,
+): Box => ({
+	x: reach.from,
+	y: frame.top,
+	width: reach.to - reach.from,
+	height: Math.max(1, slots * frame.rowHeight),
+});
+
+/**
+ * Which rows are drawn when not all fit: the first that fit, except that a row the chart is
+ * about (one in focus) is never the one left out while another could be. In the rows' order.
+ */
+export function keptRows<T>(rows: readonly T[], shown: number, matters: (row: T) => boolean): T[] {
+	if (rows.length <= shown) return [...rows];
+	const must = new Set(rows.filter((row) => matters(row)).slice(0, shown));
+	const rest = new Set(rows.filter((row) => !must.has(row)).slice(0, shown - must.size));
+	return rows.filter((row) => must.has(row) || rest.has(row));
+}
+
+/** A row drawn, and the slot it is drawn in, top to bottom. */
+export type Slotted<T> = { row: T; slot: number };
+
+/**
+ * The rows drawn, each in its slot, and the slot of the line that counts the rest. When rows
+ * are left out, the line stands where the first of them would have been, and a row kept from
+ * further down (one the chart is about, a closing total) is drawn under it: the reader sees
+ * where the rows were cut, and never takes a row from far down the list for the next in order.
+ */
+export function slotted<T>(
+	rows: readonly T[],
+	kept: readonly T[],
+): { kept: Slotted<T>[]; moreSlot: number } {
+	const cut = rows.findIndex((row) => !kept.includes(row));
+	if (cut === -1) return { kept: kept.map((row, slot) => ({ row, slot })), moreSlot: kept.length };
+	return { kept: kept.map((row, i) => ({ row, slot: i < cut ? i : i + 1 })), moreSlot: cut };
+}
+
+/** How many slots some rows drawn take, the line that counts the rest among them: down to the last row's. */
+export const slotsOf = (kept: readonly Slotted<unknown>[]) => (kept.at(-1)?.slot ?? -1) + 1;
+
+/**
+ * Whether a row chart has anything to draw and room to draw it: some row has a value, a row
+ * fits down, and the marks have room across. Without, the chart is its header alone.
+ */
+export const hasRoom = (frame: RowFrame, reach: { from: number; to: number }, drawn: boolean) =>
+	drawn && frame.shown > 0 && reach.to - reach.from >= LEAST_PLOT;

@@ -1,0 +1,210 @@
+// A scene is a chart as plain data: every mark with its place, its colour and its text, and
+// what a pointer finds where. A layout makes one from data and a size; a renderer draws it. No
+// node holds a function, a class or a DOM node, so a scene is the same on a server and in a
+// browser, can be compared in a test, and can be sent as JSON.
+
+/**
+ * A colour: a theme token (`--dd-ink`), which the page's CSS or a given theme resolves, or any
+ * CSS colour. Marks name tokens, so one scene wears a light and a dark theme.
+ */
+export type Paint = string;
+
+/** A fill that fades down from its colour: the wash under a single line. */
+export type Fade = { fade: Paint; from: number; to: number };
+
+export type Fill = Paint | Fade;
+
+/** A box: its top-left corner and its size. */
+export type Box = { x: number; y: number; width: number; height: number };
+
+/**
+ * What a mark is, for the host's CSS and for a test. One vocabulary across every kind, so "all
+ * bars" or "all names" can be styled at once: a kind takes a name from here and adds none. A
+ * label at a line's end is one text that holds a series' name and its last value together (so
+ * the two move as one when labels are spread apart): it is an `end-label`, not a `name` and a
+ * `value`.
+ */
+export type Part =
+	// The chart's own words and chrome.
+	| "header"
+	| "legend"
+	| "more"
+	| "grid"
+	| "tick"
+	| "zero"
+	| "axis-name"
+	| "column"
+	| "reference"
+	| "event"
+	| "guide"
+	// Marks: a series' group and what it is made of, bars and bands, cells, dots and what joins them.
+	| "series"
+	| "line"
+	| "wash"
+	| "before"
+	| "dot"
+	| "end"
+	| "from"
+	| "to"
+	| "link"
+	| "leader"
+	| "bar"
+	| "lost"
+	| "against"
+	| "join"
+	| "band"
+	| "edge"
+	| "settled"
+	| "open"
+	| "cell"
+	// Words beside marks.
+	| "name"
+	| "value"
+	| "size"
+	| "change"
+	| "share"
+	| "rate"
+	| "leak"
+	| "end-label";
+
+type Shared = {
+	/** What the mark is of, as the data names it: a row's, a series' or a cell's key. Every mark of one thing carries it (a row's name and its bar), and so does its hover stop. */
+	key?: string;
+	opacity?: number;
+	part?: Part;
+};
+
+/** Corner radii, clockwise from the top-left. */
+export type Corners = readonly [number, number, number, number];
+
+export type RectNode = Shared &
+	Box & {
+		kind: "rect";
+		fill: Fill;
+		radius?: number | Corners;
+		stroke?: Paint;
+		strokeWidth?: number;
+		dash?: string;
+	};
+
+export type PathNode = Shared & {
+	kind: "path";
+	d: string;
+	fill?: Fill;
+	stroke?: Paint;
+	strokeWidth?: number;
+	dash?: string;
+};
+
+export type CircleNode = Shared & {
+	kind: "circle";
+	cx: number;
+	cy: number;
+	r: number;
+	fill?: Paint;
+	stroke?: Paint;
+	strokeWidth?: number;
+};
+
+export type LineNode = Shared & {
+	kind: "line";
+	x1: number;
+	y1: number;
+	x2: number;
+	y2: number;
+	stroke: Paint;
+	strokeWidth?: number;
+	dash?: string;
+};
+
+export type TextNode = Shared & {
+	kind: "text";
+	x: number;
+	y: number;
+	text: string;
+	size: number;
+	fill: Paint;
+	anchor?: "start" | "middle" | "end";
+	/** Where `y` is on the text: its baseline, its middle or its top. */
+	baseline?: "alphabetic" | "middle" | "hanging";
+	weight?: number;
+	/** A ring of the surface colour behind the text, so it reads over a line. */
+	halo?: boolean;
+	/**
+	 * The text in parts, each with its own colour or weight, set one after another: a name and
+	 * its value. `text` is the whole of it.
+	 */
+	runs?: readonly TextRun[];
+};
+
+export type TextRun = { text: string; fill?: Paint; weight?: number };
+
+export type GroupNode = Shared & {
+	kind: "group";
+	children: readonly SceneNode[];
+	/** Children are cut to this box. */
+	clip?: Box;
+};
+
+export type SceneNode = RectNode | PathNode | CircleNode | LineNode | TextNode | GroupNode;
+
+/** One value at a hover stop: what a tooltip row says, and where its dot sits. */
+export type HoverItem = {
+	/**
+	 * What the value is of, the same in every stop: a series' key over time, else what is
+	 * measured (`value`, `from`, `x`). Items with one key make one column of a table.
+	 */
+	key: string;
+	label: string;
+	value: string;
+	color: Paint;
+	x: number;
+	y: number;
+	/** The radius of the mark the value is drawn as, when it is a dot larger than a lit one. */
+	r?: number;
+	/** A second, quieter text beside the value: the comparison period's, what it is read against, a share, a running total, a change in points. */
+	aside?: string;
+};
+
+/** A place a pointer snaps to: its title, its series values, and the band it lights. */
+export type HoverStop = {
+	/** What the stop is about, as the data names it: a row's key, a bucket's name. */
+	key: string;
+	x: number;
+	y: number;
+	title: string;
+	/** Said beside the title: "so far" on a period still running, "part of the period" on one the data starts part of the way into. */
+	note?: string;
+	items: readonly HoverItem[];
+	band?: Box;
+	/** On a row's stop: how far right the row's marks and words reach, so a tooltip sits past them. */
+	end?: number;
+	/** In a scene of several plots: the one this stop is in, which a guide line is drawn across. */
+	plot?: Box;
+};
+
+/** What some of a stop's values are of: the key their items carry, and its name. */
+export type HoverColumn = { key: string; label: string };
+
+/**
+ * What a pointer finds: stops along x (a crosshair), along y (ranked bars), or the nearest in
+ * both (a scatter). `columns` is what the stops' values are of, where a chart knows more than
+ * its items say: every series of a chart over time, one with no value at any stop too, so a
+ * table of the stops has a column for it. Left out, the items' own keys and labels say it.
+ */
+export type Hover = {
+	snap: "x" | "y" | "nearest";
+	stops: readonly HoverStop[];
+	columns?: readonly HoverColumn[];
+};
+
+export type Scene = {
+	width: number;
+	height: number;
+	/** The plot's box, inside the axes. */
+	plot: Box;
+	/** What the picture shows, in a sentence, for a reader who cannot see it. */
+	summary: string;
+	nodes: readonly SceneNode[];
+	hover?: Hover;
+};

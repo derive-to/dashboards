@@ -1,0 +1,166 @@
+import { keyOf } from "../data/rows";
+import type { Env, Measure } from "../data/types";
+import type { Paint, SceneNode } from "../scene/types";
+import { fitOrNone, fitText } from "../text/measure";
+import { LINE, MARK, RULE, SPACE, SURFACE, TEXT } from "../theme";
+import type { GridOptions } from "./grid";
+import type { GridData } from "./grid-data";
+import { type Cell, type GridLayout, SIZE_ROOM } from "./grid-layout";
+import { rowName } from "./row-chart";
+
+// A grid's marks: the words over it, each row's name and size, and its cells, each shaded by
+// its value and saying its number when the number fits.
+
+/** How far over the cells the middle of their columns' names sits: half a line of them. */
+const OVER = LINE.tick / 2;
+/**
+ * How strong the hue is in the palest and the deepest cell. The deepest stops short of the full
+ * hue, so the ink a cell's number is written in reads on every cell, in a light and a dark theme.
+ */
+const PALEST = 0.08;
+const DEEPEST = 0.85;
+
+type Word = { text: string; x: number; anchor: "start" | "middle" | "end" };
+
+/**
+ * The columns' names over the cells: every one when they fit side by side, else the first at
+ * the left and the last at the right, each cut to its half, so no two ever touch.
+ */
+function columnNames(data: GridData, layout: GridLayout, env: Env): Word[] {
+	const { plot, step } = layout;
+	const wide = (text: string) => env.measure(text, TEXT.tick);
+	const names = data.columns.map((column) => column.label);
+	if (names.every((name) => wide(name) <= step - MARK.hair))
+		return names.map((text, i) => ({
+			text,
+			x: plot.x + (i + 0.5) * step,
+			anchor: "middle",
+		}));
+	const half = (plot.width - SPACE.ticks) / 2;
+	const cut = (text: string | undefined) =>
+		text === undefined
+			? undefined
+			: fitOrNone(text, { width: half, font: TEXT.tick, measure: env.measure });
+	const first = cut(names[0]);
+	const last = cut(names.length > 1 ? names.at(-1) : undefined);
+	return [
+		...(first === undefined ? [] : [{ text: first, x: plot.x, anchor: "start" as const }]),
+		...(last === undefined ? [] : [{ text: last, x: plot.x + plot.width, anchor: "end" as const }]),
+	];
+}
+
+/** The words over the grid: the title over the names, the one over the sizes, and the columns' names. */
+export function heads(data: GridData, options: GridOptions, at: GridAt): SceneNode[] {
+	const { layout, env } = at;
+	const { names } = layout.frame;
+	const fit = (text: string, room: number) => fitText(text, room, TEXT.tick, env.measure);
+	const titles: Word[] = [
+		...(options.rowTitle === undefined
+			? []
+			: [{ text: fit(options.rowTitle, names), x: 0, anchor: "start" as const }]),
+		...(options.sizeTitle === undefined
+			? []
+			: [
+					{
+						text: fit(options.sizeTitle, layout.sizes - SIZE_ROOM),
+						x: names + layout.sizes,
+						anchor: "end" as const,
+					},
+				]),
+	];
+	return [...titles, ...columnNames(data, layout, env)]
+		.filter((word) => word.text !== "")
+		.map((word) => ({
+			kind: "text",
+			part: "column",
+			y: layout.plot.y - OVER,
+			...TEXT.tick,
+			...word,
+		}));
+}
+
+/** What a grid's marks are drawn with: where things go, how a value reads, its shade and colour. */
+export type GridAt = {
+	layout: GridLayout;
+	measure: Measure;
+	/** How dark a value's cell is, from 0 to 1. */
+	shade: (value: number) => number;
+	/** The chart's own colour: the one hue every cell is a shade of. */
+	own: Paint;
+	env: Env;
+};
+
+/** Each row's name at the left, and its size beside it. */
+export function sides(options: GridOptions, at: GridAt): SceneNode[] {
+	const { frame, kept } = at.layout;
+	return [
+		...kept.map((row, slot) => rowName(row.label, { frame, slot, env: at.env, key: keyOf(row) })),
+		...(options.sizes ?? []).slice(0, kept.length).map(
+			(text, slot): SceneNode => ({
+				kind: "text",
+				part: "size",
+				x: frame.names + at.layout.sizes,
+				y: frame.middle(slot),
+				text,
+				...TEXT.tick,
+				anchor: "end",
+				baseline: "middle",
+			}),
+		),
+	];
+}
+
+/**
+ * The cells with no value: each an outline in the hairline's colour on the bare surface. The
+ * palest shade is close to the surface, so an empty cell is drawn as empty, and never left to
+ * be told from a low value by its shade alone.
+ */
+export const emptyNodes = (layout: GridLayout): SceneNode[] =>
+	layout.empty.map(({ key, box }) => ({
+		kind: "rect",
+		part: "grid",
+		key,
+		x: box.x + MARK.hair / 2,
+		y: box.y + MARK.hair / 2,
+		width: Math.max(0, box.width - MARK.hair),
+		height: Math.max(0, box.height - MARK.hair),
+		radius: MARK.round,
+		fill: SURFACE,
+		stroke: RULE,
+		strokeWidth: MARK.hair,
+	}));
+
+/** A cell's colour: the grid's one hue, whatever its value. What its stop's swatch wears too. */
+export const colorOf = (_cell: Cell, at: Pick<GridAt, "own">): Paint => at.own;
+
+/** How a cell is filled: its colour, as strong as its value is high. */
+const shadeOf = (cell: Cell, at: GridAt) => ({
+	fill: colorOf(cell, at),
+	opacity: PALEST + (DEEPEST - PALEST) * at.shade(cell.value),
+});
+
+/**
+ * A cell: its shade, and its number when the cells' numbers are written. They are written in
+ * every cell or in none, so a cell with no number is never taken for a cell with no value.
+ */
+export function cellNodes(cell: Cell, at: GridAt): SceneNode[] {
+	const { box } = cell;
+	const text = at.measure.tick(cell.value);
+	return [
+		{ kind: "rect", part: "cell", key: cell.key, ...box, radius: MARK.round, ...shadeOf(cell, at) },
+		...(at.layout.numbers
+			? [
+					{
+						kind: "text" as const,
+						part: "value" as const,
+						x: box.x + box.width / 2,
+						y: box.y + box.height / 2,
+						text,
+						...TEXT.value,
+						anchor: "middle" as const,
+						baseline: "middle" as const,
+					},
+				]
+			: []),
+	];
+}

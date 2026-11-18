@@ -1,0 +1,56 @@
+{
+	"name": "@derive-to/dashboards-charts-react",
+	"version": "0.0.0",
+	"description": "React for the Derive Dashboards charts: a measured, keyboard-ready chart, and line and bar tiles.",
+	"type": "module",
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/derive-to/dashboards.git",
+		"directory": "packages/charts-react"
+	},
+	"sideEffects": [
+		"*.css"
+	],
+	"scripts": {
+		"build": "tsdown",
+		"lint:package": "publint run --strict --pack false",
+		"typecheck": "tsc --project tsconfig.json",
+		"test": "vitest run",
+		"lint:types-package": "attw --profile esm-only --pack . --exclude-entrypoints ./chart.css"
+	},
+	"files": [
+		"dist",
+		"src",
+		"chart.css",
+		"!src/**/*.test.tsx"
+	],
+	"main": "./dist/index.mjs",
+	"module": "./dist/index.mjs",
+	"types": "./dist/index.d.mts",
+	"exports": {
+		".": {
+			"dev-source": "./src/index.ts",
+			"types": "./dist/index.d.mts",
+			"default": "./dist/index.mjs"
+		},
+		"./chart.css": "./chart.css"
+	},
+	"dependencies": {
+		"@derive-to/dashboards-charts": "workspace:*",
+		"@derive-to/dashboards-core": "workspace:*",
+		"@derive-to/dashboards-react": "workspace:*"
+	},
+	"peerDependencies": {
+		"react": "^18.3.0 || ^19.0.0"
+	},
+	"devDependencies": {
+		"@testing-library/react": "catalog:",
+		"@types/react": "catalog:",
+		"@types/react-dom": "catalog:",
+		"happy-dom": "catalog:",
+		"react": "catalog:",
+		"react-dom": "catalog:"
+	},
+	"private": true
+}

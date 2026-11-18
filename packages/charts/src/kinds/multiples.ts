@@ -1,0 +1,74 @@
+import { panelTable } from "../data/clean";
+import type { Env, Header, Reference, TimeTable } from "../data/types";
+import { bare, headerNodes } from "../layout/frame";
+import { moreLine } from "../marks/more";
+import type { Scene } from "../scene/types";
+import { seriesPaint } from "../theme";
+import { layoutOf } from "./multiples-layout";
+import { type MultiplesAt, panelNodes } from "./multiples-marks";
+import { describeMultiples, stopsOf, wordingOf } from "./multiples-words";
+import type { Curve } from "./time-chart";
+
+// Small multiples: one small panel per series, all the same size and, by default, all on one
+// value axis, so a reader compares the series by their heights without reading a number. Each
+// panel is one group of the scene, keyed by its series, holding all it draws: its grid and
+// numbers, line, levels, name and value, and the time under it. Only the left column names the
+// value ticks and only the lowest panels name the time, since every panel reads against the
+// same ones. With `shared: false` each panel has its own axis, names its own ticks, and the
+// summary says the panels cannot be compared by height. The panels wear the chart's own colour
+// (`slot`): they are named, so colour would tell nothing more. A series that brings its own
+// colour keeps it, and Other with none is the quiet grey; a series' own `slot` is not read. The
+// panels are read against levels (a goal, an average) as a line chart is, but not against
+// marked moments (`events`): a panel has no room for their names.
+
+/**
+ * What small multiples are drawn with. They take the notes a line chart takes, all but its
+ * marked moments (`events`), left out on purpose: a panel has no room for their names. The
+ * levels (`references`) are drawn in every panel, and named where a panel names its scale.
+ */
+export type MultiplesOptions = Header & {
+	/** The levels every panel is read against: a goal, an average. */
+	references?: readonly Reference[];
+	curve?: Curve;
+	/** One value axis for every panel (the default), or each its own. */
+	shared?: boolean;
+	/** How many panels across; from the width when left out. */
+	across?: number;
+	/** Keep zero on the axis even when the values sit far above it. */
+	zero?: boolean;
+	/**
+	 * The palette place of the colour every panel wears; a series' own `slot` is not read. A
+	 * series that brings its own `color` keeps it, and Other with none is grey.
+	 */
+	slot?: number;
+};
+
+/** Small multiples of series over time: one panel each, on one axis unless told otherwise. */
+export function multiplesChart(given: TimeTable, options: MultiplesOptions, env: Env): Scene {
+	const table = panelTable(given);
+	const { panels, plot, hidden, moreY } = layoutOf(table, options, env);
+	const summary = describeMultiples(table, {
+		...wordingOf(table, options, env),
+		shown: panels.length,
+	});
+	if (panels.length === 0) return bare(env, options, summary);
+	const at: MultiplesAt = {
+		x: table.x,
+		curve: options.curve ?? "straight",
+		references: options.references ?? [],
+		own: seriesPaint(options.slot ?? 0),
+		env,
+	};
+	return {
+		width: env.width,
+		height: env.height,
+		plot,
+		summary,
+		nodes: [
+			...headerNodes(env, options),
+			...panels.flatMap((panel) => panelNodes(panel, at)),
+			...moreLine(hidden, { y: moreY, width: env.width, env }),
+		],
+		hover: { snap: "nearest", stops: stopsOf(table, panels, at) },
+	};
+}

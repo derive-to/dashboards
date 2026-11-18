@@ -1,5 +1,4 @@
-import type { TileRendererProps } from "@derive-to/dashboards-react";
-import { formatCell } from "@derive-to/dashboards-react";
+import { formatCell, pointText, type TileRendererProps } from "@derive-to/dashboards-react";
 import { NotDrawn } from "./axes";
 import { type Focused, Marks } from "./marks";
 import type { Series, toSeries } from "./series";
@@ -15,11 +14,12 @@ export function cellText(
 	drawn: Drawn,
 	at: { place: unknown; series: Series; value: unknown },
 ): string {
-	const { answer } = props;
-	const row = typeof at.place === "number" ? drawn.rowAt(at.place, at.series.key) : undefined;
-	const cell =
-		row === undefined ? undefined : answer.rows[row]?.[answer.columns.indexOf(at.series.column)];
-	if (cell !== undefined) return formatCell(cell, at.series.column, props);
+	const point = typeof at.place === "number" ? at.place : undefined;
+	const own =
+		point === undefined
+			? undefined
+			: pointText(props.answer, drawn, { point, series: at.series }, props);
+	if (own !== undefined) return own;
 	if (typeof at.value === "number") return formatCell(at.value, at.series.column, props);
 	const v = at.value;
 	return typeof v === "string" || typeof v === "boolean" || typeof v === "bigint" ? String(v) : "";
@@ -40,34 +40,38 @@ function ChartTable({
 	kind: "line" | "bar";
 }) {
 	const { points, series } = drawn;
+	// The table is hidden by a box around it: a table takes the width of what it holds whatever
+	// width it is told, so the class on the table itself would widen a narrow page.
 	return (
-		<table className="dd-sr-only">
-			<caption>
-				{props.messages.chartTable({ title: props.widget.title, kind, points: points.length })}
-			</caption>
-			<thead>
-				<tr>
-					<td />
-					{series.map((s) => (
-						<th key={s.key} scope="col">
-							{s.label}
-						</th>
-					))}
-				</tr>
-			</thead>
-			<tbody>
-				{points.map((point, place) => (
-					<tr key={point.x}>
-						<th scope="row">{point.x}</th>
+		<div className="dd-sr-only">
+			<table>
+				<caption>
+					{props.messages.chartTable({ title: props.widget.title, kind, points: points.length })}
+				</caption>
+				<thead>
+					<tr>
+						<td />
 						{series.map((s) => (
-							<td key={s.key}>
-								{cellText(props, drawn, { place, series: s, value: point[s.key] })}
-							</td>
+							<th key={s.key} scope="col">
+								{s.label}
+							</th>
 						))}
 					</tr>
-				))}
-			</tbody>
-		</table>
+				</thead>
+				<tbody>
+					{points.map((point, place) => (
+						<tr key={point.x}>
+							<th scope="row">{point.x}</th>
+							{series.map((s) => (
+								<td key={s.key}>
+									{cellText(props, drawn, { place, series: s, value: point[s.key] })}
+								</td>
+							))}
+						</tr>
+					))}
+				</tbody>
+			</table>
+		</div>
 	);
 }
 

@@ -31,8 +31,8 @@ const isValue = (c: ResultColumn) => roleOf(c) === "measure" || roleOf(c) === "c
 
 /** The series key a dimension's Other draws as. */
 export const OTHER_KEY = "other";
-
-const isAll = (cell: ResultCell) => isMark(cell) && cell.mark === "all";
+/** Whether a cell is the given mark: Other, or the total row's All. */
+const isMarked = (cell: ResultCell, mark: string) => isMark(cell) && cell.mark === mark;
 
 /** What a value is read against: two columns share an axis only when this is equal. */
 const scaleOf = (c: ResultColumn) =>
@@ -59,6 +59,8 @@ export function toSeries(answer: Answer, format: CellFormat = {}, slots?: Series
 	return {
 		...drawn,
 		...bucketsOf(answer, shape.keys, xs),
+		isOther: (point) => isMarked(xs[point] ?? null, "other"),
+		xAt: (point) => xs[point] ?? null,
 		rowAt: (point, key) => {
 			const index = typeof point === "number" ? point : drawn.points.indexOf(point);
 			return at.get(`${String(index)}|${key}`) ?? at.get(`${String(index)}|*`);
@@ -77,11 +79,14 @@ export type Drawn = {
 	split: boolean;
 	notDrawn: ResultColumn[];
 	/**
-	 * When the x axis is time: each point's bucket as instants, in the points' order, with
-	 * `partial` on one whose value is not whole (the week still running). What a chart draws
-	 * time on; the points' `x` is only the bucket's name.
+	 * When the x axis is time: each point's bucket as instants, in the points' order, `partial`
+	 * on one not whole (the week still running). A chart draws time on these; `x` only names it.
 	 */
 	buckets?: readonly (TimeBucket | undefined)[];
+	/** Whether a point stands for the values a limit folded together: its x is Other. */
+	isOther: (point: number) => boolean;
+	/** A point's raw x cell, as the answer has it; null for a point with none. What a point is of, however it reads. */
+	xAt: (point: number) => ResultCell;
 	rowAt: (point: number | Point, seriesKey: string) => number | undefined;
 };
 
@@ -96,7 +101,7 @@ type Shape = {
 };
 type Rows = readonly { row: ResultRows[number]; index: number }[];
 /** What a shape draws, and each point's raw x cell, in the points' order. */
-type Drew = Omit<Drawn, "rowAt" | "buckets"> & { xs: readonly ResultCell[] };
+type Drew = Omit<Drawn, "rowAt" | "buckets" | "isOther" | "xAt"> & { xs: readonly ResultCell[] };
 
 /** Each point's time bucket, when the x axis is the answer's time column. */
 function bucketsOf(answer: Answer, keys: readonly number[], xs: readonly ResultCell[]) {
@@ -134,7 +139,7 @@ function drawSeries(answer: Answer, shape: Shape): Drew {
 	const values = valuesOf(answer.columns);
 	const rows = answer.rows
 		.map((row, index) => ({ row, index }))
-		.filter(({ row }) => !row.some((cell) => isAll(cell)));
+		.filter(({ row }) => !row.some((cell) => isMarked(cell, "all")));
 	return shape.keys.length < 2
 		? plainSeries(rows, values, shape)
 		: splitSeries(rows, values, shape);
@@ -214,14 +219,6 @@ function splitKey(cells: readonly ResultCell[]): string {
 	if (cells.length === 1 && only !== undefined && isMark(only)) return only.mark;
 	return `s${JSON.stringify(cells.length === 1 ? (only ?? null) : cells)}`;
 }
-
-/**
- * The row of the answer behind a point of any chart kit's series, by the point's place (or the
- * point) and the series key; undefined for a point no row stands behind. Pass it to
- * `drill.open(row, series.column.id)` to open what is behind the point.
- */
-export const rowAt = (drawn: Drawn, point: number | Point, seriesKey: string): number | undefined =>
-	drawn.rowAt(point, seriesKey);
 
 /**
  * Whether the answer's last time bucket is still running: the range ends before the bucket

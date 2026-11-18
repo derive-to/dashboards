@@ -1,0 +1,114 @@
+import { said } from "../data/format";
+import type { Env, Header } from "../data/types";
+import type { Box, Scene, SceneNode } from "../scene/types";
+import { fitText } from "../text/measure";
+import { LINE, SPACE, TEXT } from "../theme";
+
+// The room around a plot: the chart's own title, subtitle and source, and the margins its axis
+// labels were measured to need. A chart with a header carries it inside the picture, so a saved
+// or shared picture says what it shows.
+
+/** The room a header's two lines take. */
+const TITLE_LINE = LINE.title;
+const SUBTITLE_LINE = LINE.subtitle;
+/** The room between the header and what is under it: the header's own, wider than any gap inside a plot so the two read apart. */
+const HEADER_GAP = 12;
+/** The room a source takes at the foot: a line of its text, and the gap over it. */
+const SOURCE_ROOM = LINE.source + SPACE.gutter;
+/** How far a header's text is kept off the picture's edge and off the line over it. */
+const EDGE = 2;
+/** Where a plot starts when nothing is over it: far enough down that its top number is drawn whole. */
+const TOP_INSET = 8;
+
+/** A header's lines as they are drawn: a host's text that is empty is no line, as any text it gives. */
+const linesOf = (header: Header) => ({
+	title: said(header.title),
+	subtitle: said(header.subtitle),
+	source: said(header.source),
+});
+
+/** How tall a header is, with the room under it; nothing for a chart with none. */
+export function headerHeight(header: Header): number {
+	const { title, subtitle } = linesOf(header);
+	const lines =
+		(title === undefined ? 0 : TITLE_LINE) + (subtitle === undefined ? 0 : SUBTITLE_LINE);
+	return lines === 0 ? 0 : lines + HEADER_GAP;
+}
+
+/** The room the source line takes at the bottom; nothing for a chart with none. */
+const footHeight = (header: Header) => (linesOf(header).source === undefined ? 0 : SOURCE_ROOM);
+
+/**
+ * The room between the header and the source line, the picture's full width: where a chart with
+ * no axis down its side (rows lying down, a grid of panels) lays itself out.
+ */
+export function contentBox(env: Env, header: Header): Box {
+	const top = headerHeight(header);
+	return {
+		x: 0,
+		y: top,
+		width: env.width,
+		height: Math.max(0, env.height - top - footHeight(header)),
+	};
+}
+
+/** A plot lower than this has no room for marks worth reading. */
+export const LEAST_PLOT = 24;
+
+/** Whether a plot has room for marks worth reading, across and down. */
+export const roomy = (plot: Box) => plot.width >= LEAST_PLOT && plot.height >= LEAST_PLOT;
+
+/**
+ * A chart with no room for a plot, or with nothing to draw: its header alone, and still what it
+ * would show, in words. Every kind bends the same way when it is given too little room.
+ */
+export function bare(env: Env, header: Header, summary: string): Scene {
+	const box = contentBox(env, header);
+	return {
+		width: env.width,
+		height: env.height,
+		plot: { ...box, width: Math.max(1, box.width), height: Math.max(1, box.height) },
+		summary,
+		nodes: headerNodes(env, header),
+	};
+}
+
+/** The title and subtitle at the top left, and the source at the bottom left. */
+export function headerNodes(env: Env, header: Header): SceneNode[] {
+	const line = (text: string, y: number, font: (typeof TEXT)["title" | "subtitle" | "source"]) => ({
+		kind: "text" as const,
+		part: "header" as const,
+		x: 0,
+		y,
+		text: fitText(text, env.width, font, env.measure),
+		baseline: "hanging" as const,
+		...font,
+	});
+	const { title, subtitle, source } = linesOf(header);
+	const under = title === undefined ? 0 : TITLE_LINE;
+	const foot = env.height - TEXT.source.size - EDGE;
+	return [
+		...(title === undefined ? [] : [line(title, EDGE / 2, TEXT.title)]),
+		...(subtitle === undefined ? [] : [line(subtitle, under + EDGE, TEXT.subtitle)]),
+		...(source === undefined ? [] : [line(source, foot, TEXT.source)]),
+	];
+}
+
+export type Margins = { top?: number; left: number; right: number; bottom: number };
+
+/**
+ * The plot's box: the chart's size less its header, its source line and the margins. Never
+ * smaller than a pixel a side, so a chart in no room at all still lays out.
+ */
+export function plotBox(env: Env, header: Header, margins: Margins): Box {
+	// With nothing above it, the plot still starts a little down: the top tick's number is centred
+	// on the top line, and half of it sits above.
+	const top = Math.max(TOP_INSET, headerHeight(header) + (margins.top ?? 0));
+	const bottom = margins.bottom + footHeight(header);
+	return {
+		x: margins.left,
+		y: top,
+		width: Math.max(1, env.width - margins.left - margins.right),
+		height: Math.max(1, env.height - top - bottom),
+	};
+}

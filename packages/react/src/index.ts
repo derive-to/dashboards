@@ -56,13 +56,21 @@ export {
 	useControlValues,
 	useFilterFields,
 } from "./FilterBar";
-export { formatBucket, formatCell, formatInstant, formatTick, plotValue } from "./format";
+export {
+	formatBucket,
+	formatCell,
+	formatInstant,
+	formatInstantAt,
+	formatTick,
+	plotValue,
+} from "./format";
 export { HistoryPanel, VersionBar } from "./History";
 export { type CellFormat, ENGLISH, type Messages } from "./messages";
 export { ChangeList, Panel } from "./Panel";
 export { ReviewPanel } from "./ReviewPanel";
 export type { ClientSchemas } from "./read";
 export {
+	exactDigits,
 	NumberTile,
 	TableTile,
 	type TileRenderer,
@@ -77,10 +85,10 @@ export {
 	lastBucketOpen,
 	OTHER_KEY,
 	type Point,
-	rowAt,
 	type Series,
 	toSeries,
 } from "./series";
+export { pointCell, pointText, rowAt } from "./series-points";
 export { chartColors, type SeriesSlots, type SplitSeries, seriesSlots } from "./series-slots";
 export { Tile } from "./Tile";
 // The layers <Dashboard> is made of, for a view of a host's own: the dashboard and its

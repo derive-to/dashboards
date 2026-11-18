@@ -1,0 +1,69 @@
+import type { Bucket, Grain, TimeX } from "./types";
+
+// Time buckets: how to make them for data that comes with no semantic layer (plain UTC
+// calendar steps from a date, each named by the date it starts on, as a semantic layer names
+// them; inside Derive Dashboards the answer brings its own, in the viewer's calendar), and what
+// a bucket says of itself: whether it follows the one before, and whether its value is whole.
+
+const DAY = 86_400_000;
+
+const label = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+
+/** The first instant of the bucket `steps` after `start`. */
+function step(start: number, grain: Exclude<Grain, "hour">, steps: number): number {
+	const date = new Date(start);
+	if (grain === "day") return start + steps * DAY;
+	if (grain === "week") return start + steps * 7 * DAY;
+	const months = { month: 1, quarter: 3, year: 12 }[grain] * steps;
+	const year = date.getUTCFullYear();
+	const month = date.getUTCMonth() + months;
+	// A start late in a month (the 31st) is held to the last day of a shorter one, so no month
+	// is skipped: January 31 steps to February 28, then March 31.
+	const last = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+	return Date.UTC(year, month, Math.min(date.getUTCDate(), last));
+}
+
+/** What a bucket's data covers only part of: its start, its end, or both when it is the only bucket. */
+function partOf(late: boolean, running: boolean): { partial?: NonNullable<Bucket["partial"]> } {
+	if (late && running) return { partial: "both" };
+	if (late) return { partial: "start" };
+	return running ? { partial: "end" } : {};
+}
+
+/**
+ * `count` buckets of a grain from a date (`2025-01-01`). With `running`, the last one's data
+ * stops part of the way through it; with `late`, the first one's starts part of the way in.
+ */
+export function timeBuckets(
+	from: string,
+	how: { grain: Exclude<Grain, "hour">; count: number; running?: boolean; late?: boolean },
+): TimeX {
+	const start = Date.parse(`${from}T00:00:00Z`);
+	const list = Array.from({ length: how.count }, (_v, i): Bucket => {
+		const at = step(start, how.grain, i);
+		return {
+			label: label(at),
+			from: at,
+			to: step(start, how.grain, i + 1),
+			...partOf(how.late === true && i === 0, how.running === true && i === how.count - 1),
+		};
+	});
+	return { grain: how.grain, buckets: list };
+}
+
+/** Whether a bucket follows the one before it with no bucket missing between. */
+export function follows(buckets: readonly Bucket[], index: number): boolean {
+	const before = buckets[index - 1];
+	const bucket = buckets[index];
+	if (before === undefined || bucket === undefined) return false;
+	// A clock change moves a boundary by an hour; a missing bucket leaves a bucket's length.
+	return bucket.from - before.to < (bucket.to - bucket.from) / 2;
+}
+
+/** Whether a bucket's value is not whole at its start: the data begins part of the way into it. */
+export const starting = (bucket: Bucket | undefined) =>
+	bucket?.partial === "start" || bucket?.partial === "both";
+
+/** Whether a bucket's value is not whole at its end: the period still running. */
+export const running = (bucket: Bucket | undefined) =>
+	bucket?.partial === "end" || bucket?.partial === "both";

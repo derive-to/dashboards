@@ -1,0 +1,180 @@
+import { describe, expect, it } from "vitest";
+import {
+	type HoverStop,
+	litNodes,
+	multiplesChart,
+	pairKey,
+	type Scene,
+	type Series,
+	type TimeTable,
+} from "../src/index";
+import { MARK, TEXT } from "../src/theme";
+import { env, first, of, sized, stopsOf, table, texts } from "./helpers";
+
+// One case for each rule small multiples keep that a law over all data cannot say: where the
+// same value sits in each panel, which panels name the axes and how, what a panel's name and
+// value are set in, the one colour every panel wears, what a pointer is told, the levels every
+// panel is read against, and what the summary says.
+
+const wide = sized(720, 420);
+
+const TWO = [
+	[1, 5],
+	[9, 2],
+];
+
+const NINE = Array.from({ length: 9 }, (_v, i) => [100 * (i + 1), 200, 300, 400]);
+
+/** The value axis's numbers: set from their right end beside a level line. */
+const valueTicks = (scene: Scene) =>
+	of(scene, "tick", "text").filter((t) => t.anchor === "end" && t.baseline === "middle");
+
+/** The time under the panels, hung under a plot. */
+const timeTicks = (scene: Scene) =>
+	of(scene, "tick", "text").filter((t) => t.baseline === "hanging");
+
+/** The plot a stop says it is in: none when it says none. */
+const plotIn = (stop: HoverStop) => first(stop.plot === undefined ? [] : [stop.plot]);
+
+/** The table with each series changed as a host might send it. */
+const each = (given: TimeTable, change: (s: Series, i: number) => Series): TimeTable => ({
+	...given,
+	series: given.series.map((s, i) => change(s, i)),
+});
+
+/** The table with the first series' comparison period. */
+const compared = (given: TimeTable): TimeTable =>
+	each(given, (s, i) => (i === 0 ? { ...s, previous: [3, 4] } : s));
+
+describe("small multiples", () => {
+	it("gives each panel its own axis when not shared, and says so", () => {
+		const rows = [
+			[0, 500, 900, 400],
+			[9000, 100, 3000, 400],
+		];
+		const scene = multiplesChart(table(rows), { shared: false }, wide);
+		expect(scene.summary).toContain("Each panel has its own scale");
+		expect(new Set(valueTicks(scene).map((t) => t.x)).size).toBe(2);
+	});
+
+	it("names the value ticks in the left column only, and the time under the lowest panels only", () => {
+		const scene = multiplesChart(table(NINE), {}, env);
+		expect(new Set(valueTicks(scene).map((t) => t.x)).size).toBe(1);
+		expect(new Set(timeTicks(scene).map((t) => t.text))).toEqual(new Set(["Jan 2026", "Apr"]));
+	});
+
+	it("sets a panel's name as a name and its last value as a value", () => {
+		const scene = multiplesChart(table([[1, 5]]), {}, wide);
+		const name = first(of(scene, "name", "text"));
+		const value = first(of(scene, "value", "text"));
+		expect([name.size, name.fill, name.weight]).toEqual([
+			TEXT.name.size,
+			TEXT.name.fill,
+			undefined,
+		]);
+		expect([value.size, value.fill, value.weight]).toEqual([
+			TEXT.value.size,
+			TEXT.value.fill,
+			TEXT.value.weight,
+		]);
+	});
+
+	it.each([
+		{ name: "a period still running", given: table(TWO, { running: true }), note: "so far" },
+		{ name: "a late start", given: table(TWO, { late: true }), note: "part of the period" },
+	])("tells a pointer of $name, at each panel's point", ({ given, note }) => {
+		const stops = stopsOf(multiplesChart(given, {}, wide)).filter((s) => s.note !== undefined);
+		expect(stops.map((s) => [s.note, s.items.length])).toEqual([
+			[note, 1],
+			[note, 1],
+		]);
+	});
+
+	it("tells a pointer the comparison period's value", () => {
+		const scene = multiplesChart(compared(table(TWO)), {}, wide);
+		const asides = stopsOf(scene).flatMap((s) => s.items.map((i) => i.aside));
+		expect(asides).toEqual(["before $3", "before $4", undefined, undefined]);
+	});
+
+	it("draws a dashed level line in every panel, named where the name fits", () => {
+		const references = [{ label: "Goal", value: 250 }];
+		const scene = multiplesChart(table(NINE), { references }, wide);
+		const lines = of(scene, "reference", "line");
+		expect(lines).toHaveLength(9);
+		expect(new Set(lines.map((l) => l.dash))).toEqual(new Set([MARK.dash]));
+		expect(texts(scene, "reference").every((t) => t === "Goal $250")).toBe(true);
+	});
+
+	it("says a series whose first and last values read alike began and ended there, never that it went", () => {
+		const level = multiplesChart(table([[3, 9, 3]]), {}, wide);
+		expect(level.summary).toContain("Series 1 began and ended at $3.");
+	});
+
+	it("says what each series did, as a line chart does, then the highest and lowest at the end", () => {
+		const scene = multiplesChart(
+			table([
+				[1, 5],
+				[9, 2],
+				[4, 8],
+			]),
+			{},
+			wide,
+		);
+		expect(scene.summary).toBe(
+			"Small multiples of Revenue, 3 series, January 2026 to February 2026. Series 1 went from $1 to $5; Series 2 went from $9 to $2; Series 3 went from $4 to $8. Highest at the end: Series 3, $8. Lowest at the end: Series 2, $2.",
+		);
+	});
+
+	it.each([
+		{ name: "one series", rows: [[1, 5]], opening: "Small multiples of Revenue, January 2026" },
+		{ name: "no series", rows: [], opening: "Small multiples." },
+	])("says how many series only of several, with $name", ({ rows, opening }) => {
+		expect(multiplesChart(table(rows), {}, wide).summary.startsWith(opening)).toBe(true);
+	});
+
+	it.each([
+		{ zero: true, lines: 2 },
+		{ zero: false, lines: 0 },
+	])("keeps zero on every panel's axis when asked: $zero", ({ zero, lines }) => {
+		const rows = [
+			[900, 950, 1000],
+			[920, 980, 940],
+		];
+		const scene = multiplesChart(table(rows), { zero }, wide);
+		expect(of(scene, "zero", "line")).toHaveLength(lines);
+	});
+
+	it("names a level clear of the panel's line where it can", () => {
+		const references = [{ label: "Goal", value: 5 }];
+		const scene = multiplesChart(table([[5.2, 5.2, 5.2, 1, 1, 1]]), { references }, wide);
+		const line = first(of(scene, "reference", "line"));
+		const name = first(of(scene, "reference", "text"));
+		expect([name.text, name.anchor, name.y > line.y1]).toEqual(["Goal $5", "start", true]);
+	});
+
+	it("titles its stops by bucket, and keys them by panel and bucket", () => {
+		const scene = multiplesChart(table(TWO), {}, wide);
+		expect(stopsOf(scene).map((s) => [s.title, s.key])).toEqual([
+			["January 2026", pairKey("s0", "2026-01-01")],
+			["February 2026", pairKey("s0", "2026-02-01")],
+			["January 2026", pairKey("s1", "2026-01-01")],
+			["February 2026", pairKey("s1", "2026-02-01")],
+		]);
+		expect(scene.hover?.snap).toBe("nearest");
+	});
+
+	it("lights a hairline down the lit point's own panel", () => {
+		const scene = multiplesChart(table(TWO), {}, wide);
+		const stop = first(stopsOf(scene).slice(2));
+		const guide = first(litNodes(scene, stop).filter((n) => n.part === "guide"));
+		const plot = plotIn(stop);
+		expect(guide).toMatchObject({ kind: "line", y1: plot.y, y2: plot.y + plot.height });
+		expect(plot).not.toEqual(scene.plot);
+	});
+
+	it("says a period still running at the end in its summary", () => {
+		expect(multiplesChart(table(TWO, { running: true }), {}, wide).summary).toContain(
+			"Highest at the end: Series 1, $5 so far. Lowest at the end: Series 2, $2 so far.",
+		);
+	});
+});

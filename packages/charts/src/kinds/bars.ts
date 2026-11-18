@@ -1,0 +1,68 @@
+import type { Env, Header, Measure } from "../data/types";
+import { bare, headerNodes } from "../layout/frame";
+import type { Scene } from "../scene/types";
+import { paintsOf, seriesPaint } from "../theme";
+import { type BarRow, type BarSort, cleaned, ordered } from "./bars-data";
+import { layoutOf } from "./bars-layout";
+import { rowNodes } from "./bars-marks";
+import { describeBars, stopOf } from "./bars-words";
+import { hasRoom, rowsMore, rowsZero } from "./row-chart";
+
+// Ranked bars: one row per category, lying down so every name has room to be read, sorted by
+// value, each bar with its number at its end. There is no axis to look across to: the numbers
+// are on the bars, all of them or, when the widest has no room, none. A tick on a bar marks
+// what it is read against (the average of all, a goal). When the rows do not all fit, the first
+// are kept, and a row in focus is never the one left out.
+
+export type { BarRow, BarSort } from "./bars-data";
+
+export type BarOptions = Header & {
+	measure: Measure;
+	/** By value, largest first (the default), or in the order given. */
+	sort?: BarSort;
+	/** The rows to keep in colour, by key (a row's label when it has no key); the others are grey context. */
+	focus?: readonly string[];
+	/** The name of what the ticks mark, said before its value in the tooltip: "vs all plans 30%". */
+	againstLabel?: string;
+	/** The palette place of the bars' colour. */
+	slot?: number;
+};
+
+/** Ranked bars of one measure by category. */
+export function barChart(rows: readonly BarRow[], options: BarOptions, env: Env): Scene {
+	const { measure, focus } = options;
+	const all = ordered(cleaned(rows), options.sort);
+	const layout = layoutOf(all, options, env);
+	const { frame, reach, x, kept, moreSlot, drawn, numbers, plot } = layout;
+	// With nothing to draw, or no room for a row, the chart is its header and its words, and
+	// says of its rows only how many it was given.
+	const roomy = hasRoom(frame, reach, drawn);
+	const summary = describeBars(all, { shown: roomy ? kept.length : 0, measure, focus });
+	if (!roomy) return bare(env, options, summary);
+	const own = seriesPaint(options.slot ?? 0);
+	const tones = paintsOf(all, own);
+	const paints = new Map(all.map((row, i) => [row, tones[i] ?? own]));
+	const at = { frame, x, measure, focus, own, paints, numbers, env };
+	const placed = kept.map(({ row, slot }) => ({ row, slot, nodes: rowNodes(row, slot, at) }));
+	return {
+		width: env.width,
+		height: env.height,
+		plot,
+		summary,
+		nodes: [
+			...headerNodes(env, options),
+			...placed.flatMap(({ nodes }) => nodes),
+			...rowsZero(
+				placed.map(({ slot }) => slot),
+				{ frame, x, plot },
+			),
+			...rowsMore(all.length - placed.length, { frame, env, slot: moreSlot }),
+		],
+		hover: {
+			snap: "y",
+			stops: placed.map(({ row, slot, nodes }) =>
+				stopOf(row, slot, { ...at, againstLabel: options.againstLabel, nodes }),
+			),
+		},
+	};
+}

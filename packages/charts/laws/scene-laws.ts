@@ -1,0 +1,238 @@
+import * as fc from "fast-check";
+import { expect, it } from "vitest";
+import { type Env, renderSvg, type Scene } from "../src/index";
+import { ROOMY } from "./arbitraries";
+import {
+	allBounds,
+	type Bounds,
+	numbersIn,
+	overlappingTexts,
+	pastHeader,
+	sizes,
+	stopsOf,
+	tokensIn,
+} from "./scene";
+import { swatchesOff } from "./scene-paints";
+import { cutLevels, loneTicks, offRing, offStyle, repeatedTicks } from "./scene-reads";
+
+// The laws every kind of chart keeps, whatever its data and whatever its room. A kind's law
+// file hands this its charts and adds only the laws special to the kind, so no kind is held to
+// less than another.
+
+/** One chart to check: where it is drawn, and the same chart from its data with nothing unfinite. */
+export type Drawn = {
+	env: Env;
+	draw: () => Scene;
+	/** The chart from the same data with every number that is not finite already taken out. */
+	settled: () => Scene;
+	/**
+	 * Whether the data has anything to draw: a finite value, in a row, a point or a series. A
+	 * chart with something to draw and room draws it; a chart with nothing is its header alone.
+	 */
+	some: boolean;
+	/**
+	 * Whether the numbers under its plot are a value axis's (a dumbbell's, a scatter's). A chart
+	 * over time names its periods there instead, and a histogram its bins' edges, by a law of
+	 * its own.
+	 */
+	valuesUnder?: boolean;
+};
+
+/**
+ * Whether a chart with something to draw, and the room to draw it, is its header alone. The
+ * laws that read marks back from a scene hold of an empty scene with nothing checked, so a
+ * kind that wrongly drew nothing would pass them all.
+ */
+const blank = (drawn: Drawn) =>
+	drawn.some &&
+	drawn.env.width >= ROOMY &&
+	drawn.env.height >= ROOMY &&
+	pastHeader(drawn.draw()).length === 0;
+
+/** Whether a chart with nothing to draw draws something past its header: a mark or a stop. */
+const drawsFromNothing = (drawn: Drawn) => !drawn.some && pastHeader(drawn.draw()).length > 0;
+
+/** Every mark's box that reaches outside the picture, its header's too. */
+export const outside = (scene: Scene, env: Pick<Env, "width" | "height" | "measure">): Bounds[] =>
+	allBounds(scene, env.measure).filter(
+		(box) =>
+			box.left < -0.5 ||
+			box.top < -0.5 ||
+			box.right > env.width + 0.5 ||
+			box.bottom > env.height + 0.5,
+	);
+
+/** Every stop that holds two items of one key: two values that would share one column of a table. */
+export const doubled = (scene: Scene) =>
+	stopsOf(scene).filter((stop) => new Set(stop.items.map((i) => i.key)).size < stop.items.length);
+
+/** Whether a chart that is its header alone says in its summary that it shows something. */
+const headerAloneShows = (scene: Scene) =>
+	pastHeader(scene).length === 0 && /\bshown\b/u.test(scene.summary);
+
+/** Every stop outside the picture, or with a value it does not say in words. */
+const strayStops = (scene: Scene, env: Pick<Env, "width" | "height">) =>
+	stopsOf(scene).filter(
+		(stop) =>
+			stop.x < -0.5 ||
+			stop.x > env.width + 0.5 ||
+			stop.y < -0.5 ||
+			stop.y > env.height + 0.5 ||
+			stop.items.some((item) => item.value === ""),
+	);
+
+/** The laws of any chart, over the charts an arbitrary makes. Call inside a `describe`. */
+export function sceneLaws(charts: fc.Arbitrary<Drawn>): void {
+	pictureLaws(charts);
+	meaningLaws(charts);
+	styleLaws(charts);
+}
+
+/** A chart is a sound picture: all of it inside its size, made of real numbers, the same every time. */
+function pictureLaws(charts: fc.Arbitrary<Drawn>): void {
+	it("draws what it has when it has the room, never its header alone", () => {
+		fc.assert(
+			fc.property(charts, (drawn) => {
+				expect(blank(drawn)).toBe(false);
+			}),
+		);
+	});
+
+	it("is its header alone when it has nothing to draw", () => {
+		fc.assert(
+			fc.property(charts, (drawn) => {
+				expect(drawsFromNothing(drawn)).toBe(false);
+			}),
+		);
+	});
+
+	it("draws every mark inside the picture", () => {
+		fc.assert(
+			fc.property(charts, ({ env, draw }) => {
+				expect(outside(draw(), env)).toEqual([]);
+			}),
+		);
+	});
+
+	it("holds no number that is not a number, no colour made of one, and no mark of a negative size", () => {
+		fc.assert(
+			fc.property(charts, ({ draw }) => {
+				const scene = draw();
+				expect(numbersIn(scene).every((n) => Number.isFinite(n))).toBe(true);
+				// A colour token is read on the stops too, which the picture does not draw.
+				expect(tokensIn(scene).filter((token) => /NaN|Infinity|undefined/u.test(token))).toEqual(
+					[],
+				);
+				expect(sizes(scene).every((size) => size >= 0)).toBe(true);
+				expect(renderSvg(scene)).not.toMatch(/NaN|undefined|Infinity/u);
+			}),
+		);
+	});
+
+	it("draws the same picture from the same data", () => {
+		fc.assert(
+			fc.property(charts, ({ draw }) => {
+				expect(JSON.stringify(draw())).toBe(JSON.stringify(draw()));
+			}),
+		);
+	});
+}
+
+/** A chart can be read: it says what it shows, no text hides another, and missing is missing. */
+function meaningLaws(charts: fc.Arbitrary<Drawn>): void {
+	it("says what it shows, in sentences that end", () => {
+		fc.assert(
+			fc.property(charts, ({ draw }) => {
+				expect(draw().summary).toMatch(/\S.*\.$/su);
+			}),
+		);
+	});
+
+	it("says nothing was shown when it is its header alone", () => {
+		fc.assert(
+			fc.property(charts, ({ draw }) => {
+				expect(headerAloneShows(draw())).toBe(false);
+			}),
+		);
+	});
+
+	it("sets no two texts over each other", () => {
+		fc.assert(
+			fc.property(charts, ({ env, draw }) => {
+				expect(overlappingTexts(draw(), env.measure)).toEqual([]);
+			}),
+		);
+	});
+
+	it("takes a number that is not finite as a missing value", () => {
+		fc.assert(
+			fc.property(charts, ({ draw, settled }) => {
+				expect(JSON.stringify(draw())).toBe(JSON.stringify(settled()));
+			}),
+		);
+	});
+
+	it("gives a pointer only stops inside the picture, each saying its values in words", () => {
+		fc.assert(
+			fc.property(charts, ({ env, draw }) => {
+				const scene = draw();
+				expect(strayStops(scene, env)).toEqual([]);
+				expect(doubled(scene)).toEqual([]);
+			}),
+		);
+	});
+}
+
+/**
+ * A chart reads as one of a family: its names and its ticks set as every kind sets them, its dots
+ * ringed as every kind rings them, a tooltip's swatch the colour of its mark, and an axis that
+ * says each number once and never one alone.
+ */
+function styleLaws(charts: fc.Arbitrary<Drawn>): void {
+	it("sets every name in the name style and every tick in the tick style", () => {
+		fc.assert(
+			fc.property(charts, ({ draw }) => {
+				expect(offStyle(draw())).toEqual([]);
+			}),
+		);
+	});
+
+	it("draws every dot filled with a ring of the surface, or hollow: the surface inside its own colour", () => {
+		fc.assert(
+			fc.property(charts, ({ draw }) => {
+				expect(offRing(draw())).toEqual([]);
+			}),
+		);
+	});
+
+	it("never writes a value tick the same as the one next to it", () => {
+		fc.assert(
+			fc.property(charts, ({ draw }) => {
+				expect(repeatedTicks(draw())).toEqual([]);
+			}),
+		);
+	});
+
+	it("shows a pointer each value in a colour its mark wears", () => {
+		fc.assert(
+			fc.property(charts, ({ draw }) => {
+				expect(swatchesOff(draw())).toEqual([]);
+			}),
+		);
+	});
+
+	it("writes two numbers or more on a value axis, or none: one alone gives no scale", () => {
+		fc.assert(
+			fc.property(charts, ({ draw, valuesUnder }) => {
+				expect(loneTicks(draw(), valuesUnder)).toEqual([]);
+			}),
+		);
+	});
+	it("never cuts the number a level is named with: where its words are cut the name gives way, and the value is its last word, whole", () => {
+		fc.assert(
+			fc.property(charts, ({ draw }) => {
+				expect(cutLevels(draw())).toEqual([]);
+			}),
+		);
+	});
+}

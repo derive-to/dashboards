@@ -1,0 +1,151 @@
+import { describe, expect, it } from "vitest";
+import { BAD, type Env, GOOD, measure, type Scene } from "../src/index";
+import { env, GERMAN, KINDS, sized } from "./every-kind";
+import { flat, pastHeader, stopsOf } from "./scene";
+import { doubled, outside } from "./scene-laws";
+
+/**
+ * What every one of the twelve kinds keeps, on one small input each, side by side so no kind is
+ * held to less than another: in a tiny room it draws nothing outside the picture, its header
+ * too; with nothing to draw it is its header alone and still says what it is of; two things
+ * with one label and different keys are two things to a pointer, both drawn; its summary is
+ * English whatever words the host draws with; a stop's items are keyed as one table; in German
+ * every number it writes itself is German and its summary's counts English; and among values
+ * too close to write apart it names no highest, no rise and no fall, and colours none good or bad.
+ */
+
+/**
+ * Every item key that names two things within one plot: within a plot (a scene of panels keeps
+ * one for each panel) an item's key is one column of a table, and keeps one label in every stop.
+ */
+function relabelled(scene: Scene): string[] {
+	const labels = new Map<string, Set<string>>();
+	for (const stop of stopsOf(scene))
+		for (const item of stop.items) {
+			const column = `${JSON.stringify(stop.plot)} ${item.key}`;
+			labels.set(column, new Set([...(labels.get(column) ?? []), item.label]));
+		}
+	return [...labels].flatMap(([column, set]) => (set.size > 1 ? [column] : []));
+}
+
+/** The keys two things of one label must have apart: their stops', or their items' in each stop. */
+function parted(scene: Scene, apart: "stops" | "items"): string[][] {
+	if (apart === "stops") return [stopsOf(scene).map((stop) => stop.key)];
+	return stopsOf(scene).map((stop) => stop.items.map((item) => item.key));
+}
+
+/** How many things each list holds apart: one count a list. */
+const apartIn = (lists: readonly (readonly string[])[]) => lists.map((list) => new Set(list).size);
+
+/** Every number written in a scene and its stops, past its header: the host's words are its own. */
+function written(scene: Scene): string[] {
+	const words = flat(scene.nodes).flatMap((n) =>
+		n.kind === "text" && n.part !== "header" ? [n.text, ...(n.runs ?? []).map((r) => r.text)] : [],
+	);
+	const said = stopsOf(scene).flatMap((stop) => [
+		...(stop.note === undefined ? [] : [stop.note]),
+		...stop.items.flatMap((item) => [
+			item.value,
+			...(item.aside === undefined ? [] : [item.aside]),
+		]),
+	]);
+	return [...words, ...said];
+}
+
+/** A percent, a grouped number or a decimal written the English way: "4%", "1,200", "1.5". */
+const ENGLISH_NUMBER = /\d%|\d,\d{3}(?!\d)|\d\.\d{1,2}(?![\d.])/u;
+
+/** The counts a summary says of things ("1,200 rows"), as written. */
+const countsIn = (summary: string) =>
+	[
+		...summary.matchAll(
+			/(?<count>\d[\d.,]*) (?:rows?|steps?|points?|values?|columns?|series|cells?|bars?|bins?)\b/gu,
+		),
+	].map((found) => found.groups?.count ?? "");
+
+/** Every paint of good or bad a scene uses, on a mark, a run of words or a stop's item. */
+function judged(scene: Scene): string[] {
+	const paints = flat(scene.nodes).flatMap((n) => [
+		...("fill" in n && typeof n.fill === "string" ? [n.fill] : []),
+		...("stroke" in n && typeof n.stroke === "string" ? [n.stroke] : []),
+		...(n.kind === "text"
+			? (n.runs ?? []).flatMap((r) => (r.fill === undefined ? [] : [r.fill]))
+			: []),
+	]);
+	const items = stopsOf(scene).flatMap((stop) => stop.items.map((item) => item.color));
+	return [...paints, ...items].filter((paint) => paint === GOOD || paint === BAD);
+}
+
+/** What a summary may not say of values that read alike: that one is the most, or moved. */
+const RANKED =
+	/\b(?:Highest|Lowest|Largest|largest|moved most|Up|Down|rose|fell|rise|fall|better|worse)\b/u;
+
+const GERMANY: Env = { ...env, locale: "de-DE" };
+const euro = measure("Umsatz", { currency: "EUR", locale: "de-DE" });
+/** A few values, and very many with every other one missing, so a summary counts past a thousand. */
+const FEW = [1500, 1200, 1250, 900];
+const MANY = Array.from({ length: 2400 }, (_v, i) => (i % 2 === 0 ? 1500 + i : null));
+/** Values closer together than dollars can write apart: each reads $100. */
+const CLOSE = [100, 100.0004, 100.0008];
+const dollars = measure("Revenue", { currency: "USD", better: "up" });
+
+describe.each(Object.entries(KINDS))("a %s chart", (_name, kind) => {
+	it.each([
+		[40, 30],
+		[120, 40],
+	])("at %i by %i draws nothing outside the picture, its header neither", (width, height) => {
+		const small = sized(width, height);
+		expect(outside(kind.draw(small), small)).toEqual([]);
+	});
+
+	it.each([
+		["every value missing", kind.missing],
+		["no rows at all", kind.empty],
+	])("with %s is its header alone, still saying what it is of", (_case, draw) => {
+		const scene = draw(env);
+		expect(pastHeader(scene)).toEqual([]);
+		expect(scene.summary).toMatch(/Revenue.*\.$/su);
+	});
+
+	it("says its summary in English, whatever words the host draws with", () => {
+		expect(kind.draw({ ...env, words: GERMAN }).summary).toBe(kind.draw(env).summary);
+	});
+
+	it("keys a stop's items as one table: no key twice in a stop, one label a key in a plot", () => {
+		const scene = kind.draw(env);
+		expect(doubled(scene)).toEqual([]);
+		expect(relabelled(scene)).toEqual([]);
+	});
+
+	it.each([
+		["a few values", FEW],
+		["very many", MANY],
+	])(
+		"in German, from %s, writes its numbers the German way and counts in English",
+		(_c, values) => {
+			const scene = kind.from(values, euro, GERMANY);
+			expect(written(scene).filter((text) => ENGLISH_NUMBER.test(text))).toEqual([]);
+			expect(
+				countsIn(scene.summary).filter((count) => !/^\d{1,3}(?:,\d{3})*$/u.test(count)),
+			).toEqual([]);
+		},
+	);
+
+	it("among values too close to write apart names no highest, no rise or fall, and no good or bad", () => {
+		const scene = kind.from(CLOSE, dollars, env);
+		expect(scene.summary).not.toMatch(RANKED);
+		expect(judged(scene)).toEqual([]);
+	});
+});
+
+describe.each(
+	Object.entries(KINDS).flatMap(([name, kind]) =>
+		kind.twins === undefined ? [] : [[name, kind.twins] as const],
+	),
+)("a %s chart", (_name, twins) => {
+	it("tells two things of one label apart by their keys: a stop for each, or an item for each in every stop", () => {
+		const keys = parted(twins.draw(env), twins.apart);
+		expect(keys.length).toBeGreaterThan(0);
+		expect(apartIn(keys)).toEqual(keys.map(() => twins.count));
+	});
+});

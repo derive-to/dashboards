@@ -30,6 +30,15 @@ catalogs:
     '@types/big.js':
       specifier: ^7.0.0
       version: 7.0.0
+    '@types/d3-array':
+      specifier: ^3.2.1
+      version: 3.2.2
+    '@types/d3-scale':
+      specifier: ^4.0.9
+      version: 4.0.9
+    '@types/d3-shape':
+      specifier: ^3.1.7
+      version: 3.2.0
     '@types/node':
       specifier: ^22.18.0
       version: 22.20.5
@@ -51,6 +60,15 @@ catalogs:
     canonicalize:
       specifier: ^5.1.0
       version: 5.1.0
+    d3-array:
+      specifier: ^3.2.4
+      version: 3.2.5
+    d3-scale:
+      specifier: ^4.0.2
+      version: 4.0.3
+    d3-shape:
+      specifier: ^3.2.0
+      version: 3.2.1
     drizzle-orm:
       specifier: 0.45.4
       version: 0.45.4
@@ -249,6 +267,65 @@ importers:
       vitest:
         specifier: 'catalog:'
         version: 5.1.0(@types/node@24.19.2)(happy-dom@21.0.4)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/charts:
+    dependencies:
+      d3-array:
+        specifier: 'catalog:'
+        version: 3.2.5
+      d3-scale:
+        specifier: 'catalog:'
+        version: 4.0.3
+      d3-shape:
+        specifier: 'catalog:'
+        version: 3.2.1
+    devDependencies:
+      '@types/d3-array':
+        specifier: 'catalog:'
+        version: 3.2.2
+      '@types/d3-scale':
+        specifier: 'catalog:'
+        version: 4.0.9
+      '@types/d3-shape':
+        specifier: 'catalog:'
+        version: 3.2.0
+      fast-check:
+        specifier: 'catalog:'
+        version: 4.10.2
+      jiti:
+        specifier: 'catalog:'
+        version: 2.7.0
+
+  packages/charts-react:
+    dependencies:
+      '@derive-to/dashboards-charts':
+        specifier: workspace:*
+        version: link:../charts
+      '@derive-to/dashboards-core':
+        specifier: workspace:*
+        version: link:../core
+      '@derive-to/dashboards-react':
+        specifier: workspace:*
+        version: link:../react
+    devDependencies:
+      '@testing-library/react':
+        specifier: 'catalog:'
+        version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.0
+      '@types/react-dom':
+        specifier: 'catalog:'
+        version: 19.3.0(@types/react@19.3.0)
+      happy-dom:
+        specifier: 'catalog:'
+        version: 21.0.4
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.3.1(react@19.3.1)
 
   packages/cli:
     dependencies:

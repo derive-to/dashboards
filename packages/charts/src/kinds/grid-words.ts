@@ -1,0 +1,77 @@
+import { topAsWritten } from "../data/format";
+import type { Measure } from "../data/types";
+import { counted, noValue, shownOf, summary } from "../describe";
+import type { HoverStop } from "../scene/types";
+import type { GridData } from "./grid-data";
+import type { Cell, GridLayout, Spot } from "./grid-layout";
+import { colorOf, type GridAt } from "./grid-marks";
+
+// What a grid says: the summary for a reader who cannot see it, and what a pointer finds on a cell.
+
+/**
+ * What a pointer finds on a place in the grid: its row and column, as the data names them, and
+ * its value; with no value there, its name and nothing else, as a row with no value has a stop
+ * in every chart of rows, so a keyboard and a table reach it too.
+ */
+function stopOf(place: Spot | Cell, data: GridData, at: GridAt): HoverStop {
+	const row = data.rows[place.row]?.label ?? "";
+	const column = data.columns[place.column]?.label ?? "";
+	const middle = { x: place.box.x + place.box.width / 2, y: place.box.y + place.box.height / 2 };
+	const value = "value" in place ? place : undefined;
+	return {
+		key: place.key,
+		...middle,
+		title: `${row} · ${column}`,
+		band: place.box,
+		items:
+			value === undefined
+				? []
+				: [
+						{
+							key: "value",
+							label: at.measure.label,
+							value: at.measure.text(value.value),
+							color: colorOf(value, at),
+							...middle,
+						},
+					],
+	};
+}
+
+/** Every place of the rows drawn, a cell or an empty one, in the grid's order: row by row. */
+export const stopsOf = (layout: Pick<GridLayout, "filled" | "empty">, data: GridData, at: GridAt) =>
+	[...layout.filled, ...layout.empty]
+		.toSorted((a, b) => a.row - b.row || a.column - b.column)
+		.map((place) => stopOf(place, data, at));
+
+/** What a grid's words are written with. */
+export type Wording = { measure: Measure };
+
+/** The cell with the highest value, named as a pointer finds it; nothing when the top two read alike. */
+function highestOf(data: GridData, measure: Measure): string | undefined {
+	const cells = data.rows.flatMap((row, r) =>
+		data.columns.flatMap((column, c) => {
+			const value = data.values[r]?.[c] ?? null;
+			return value === null ? [] : [{ row, column, value }];
+		}),
+	);
+	const top = topAsWritten(cells, (cell) => cell.value, measure.text);
+	return top === undefined
+		? undefined
+		: `Highest: ${top.row.label} · ${top.column.label}, ${measure.text(top.value)}`;
+}
+
+/** The grid in words: what it is of, its rows and how many have room, its columns, its highest cell, and how many cells are empty. */
+export function describeGrid(data: GridData, at: Wording & { shown: number }): string {
+	const cells = data.rows.flatMap((_row, r) =>
+		data.columns.map((_column, c) => data.values[r]?.[c] ?? null),
+	);
+	return summary(
+		[
+			`Grid of ${at.measure.label}`,
+			shownOf(data.rows.length, at.shown, "row"),
+			counted(data.columns.length, "column"),
+		],
+		[highestOf(data, at.measure), noValue(cells.filter((v) => v === null).length, "cell")],
+	);
+}
