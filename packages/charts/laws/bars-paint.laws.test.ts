@@ -1,6 +1,7 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { type BarRow, barChart, type Env, measure, type Scene } from "../src/index";
+import { placeable } from "../src/scale/value";
 import { anySlots, numbers, roomyEnvs, settled } from "./arbitraries";
 import { apartSlots, bars, rekeyed } from "./bars-cases";
 import { offPaint } from "./bars-marks";
@@ -48,11 +49,17 @@ const edgeOf = (env: Env) => ({
 	least: env.width - GAP.value - 1,
 });
 
-/** The largest length a row draws to: its value or the tick it is read against, above zero. */
+/**
+ * The largest length a row draws to: its value or the tick it is read against, above zero, as a
+ * scale places it (a value nearer zero than the smallest normal number is zero).
+ */
 const longest = (rows: readonly BarRow[]) =>
 	Math.max(
 		0,
-		...rows.flatMap((row) => [settled(row.value) ?? 0, settled(row.against ?? null) ?? 0]),
+		...rows.flatMap((row) => [
+			placeable(settled(row.value) ?? 0),
+			placeable(settled(row.against ?? null) ?? 0),
+		]),
 	);
 
 /**
@@ -118,6 +125,8 @@ describe("a ranked bar chart's colours and room", () => {
 				expect(of(scene, "value", "text")).toEqual([]);
 				expect(shortOfEdge(scene, rows, env)).toEqual([]);
 			}),
+			// Found by CI: one row of the smallest subnormal, which a scale places at zero.
+			{ seed: -595_615_407 },
 		);
 	});
 
