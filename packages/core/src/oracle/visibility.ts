@@ -1,6 +1,6 @@
 import { policyBinding, tenantBinding, tenantKeys } from "../model/defaults";
 import type { PolicyFilter } from "../model/types";
-import { bindPolicy, namedPolicy } from "../policy/bind";
+import { bindPolicy, grantsNothingYet, namedPolicy } from "../policy/bind";
 import type { BoundPolicyFilter } from "../query/compose";
 import { principalTenant } from "../types/viewer";
 import { type DataRow, joined, type OracleInput, type SourceRow, sourceOf } from "./data";
@@ -65,5 +65,5 @@ export function readable(input: OracleInput, source: string): boolean {
 		);
 	}
 	const rules = typeof policy === "string" ? namedPolicy(input.model, policy) : policy;
-	return bindPolicy(rules, input.principal) !== "none";
+	return bindPolicy(rules, input.principal) !== "none" || grantsNothingYet(rules, input.principal);
 }

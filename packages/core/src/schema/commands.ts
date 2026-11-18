@@ -10,6 +10,7 @@ import {
 	storedQuerySchema,
 	widgetSchema,
 } from "./document";
+import { withNullOpValues } from "./null-ops";
 import { idSchema } from "./query";
 
 const commandId = nameSchema;
@@ -113,7 +114,7 @@ export type ParsedCommands = { ok: true; commands: Command[] } | { ok: false; is
 
 /** Checks a batch of commands from a client: 1 to 100, each exactly one known kind. */
 export function parseCommands(input: unknown): ParsedCommands {
-	const result = z.array(commandSchema).min(1).max(100).safeParse(input);
+	const result = z.array(commandSchema).min(1).max(100).safeParse(withNullOpValues(input));
 	if (result.success) return { ok: true, commands: result.data };
 	return {
 		ok: false,

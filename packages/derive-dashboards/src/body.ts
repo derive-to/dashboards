@@ -6,6 +6,7 @@ import {
 	jsonSchema,
 	picksSchema,
 	wireQuerySchema,
+	withNullOpValues,
 } from "@derive-to/dashboards-core/schema";
 import { z } from "zod";
 import { HttpError } from "./http";
@@ -173,7 +174,7 @@ export function parseWith<T>(
 	input: unknown,
 	code: "BODY_INVALID" | "QUERY_INVALID" = "BODY_INVALID",
 ): T {
-	const parsed = schema.safeParse(input);
+	const parsed = schema.safeParse(withNullOpValues(input));
 	if (!parsed.success) throw new HttpError(400, code, described(parsed.error));
 	return parsed.data;
 }

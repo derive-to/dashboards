@@ -262,7 +262,8 @@ Every filter is one tree: leaves joined by `all`, `any` and `not`.
 Operators: `equals`, `in`, `contains`, `startsWith`, `gt`, `gte`, `lt`, `lte`, `between`, and
 the negatives `notEquals`, `notIn`, `notContains`, plus `set` and `notSet`. A positive operator
 never matches null; a negative one always does, because it is exactly NOT of its positive.
-`set` and `notSet` are the only null tests.
+`set` and `notSet` are the only null tests, and read no values: `{ member, op: "set" }` is
+enough (`values` may be left out).
 
 **Required** filters come from the host's composition policy and apply to every query the
 same way.
@@ -604,8 +605,11 @@ database with exactly the oracle's answer:
   A limited dimension's kept values (its top N) keep most rows, which no index answers, so
   that test leaves the whole fold out.
 
-A query on a source the viewer can read no row of (its policy binds to "none") returns no
-rows and `unreadable: true`, not zeros, and runs no SQL.
+A query on a source the viewer has no access to (no rule applies, the rule says `"none"`, or it
+reads a viewer value the viewer does not have) returns no rows and `unreadable: true`, not
+zeros, and runs no SQL. A rule that applies but reads a list the viewer holds empty (a person
+with no websites yet, `attributes.sites: []`) is access to nothing yet: the query runs, reads
+no rows, and answers as an empty customer would (zeros, empty tables), not as a refusal.
 
 A Postgres `numeric` column can hold NaN, which is not an exact number. Every statement that
 aggregates the query's filtered rows also counts NaN in the decimal columns the measures read,

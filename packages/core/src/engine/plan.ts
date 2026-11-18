@@ -18,7 +18,12 @@ export type AccessTerm =
 	| { kind: "tenant"; key: TenantKey; column: Column; value: string }
 	| { kind: "tenant_via"; via: ViaLink }
 	| { kind: "shared" }
-	| { kind: "policy"; rule: "all" | "none" | BoundPolicyFilter }
+	| {
+			kind: "policy";
+			rule: "all" | "none" | BoundPolicyFilter;
+			/** "none" only because the viewer's lists are empty: readable, with no rows. */
+			nothingYet?: true;
+	  }
 	| { kind: "policy_via"; via: ViaLink }
 	| { kind: "filter"; origin: "where" | "lock" | "required"; filter: BoundFilter };
 
