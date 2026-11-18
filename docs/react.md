@@ -492,8 +492,9 @@ replaces "No data" when its answer has no rows, and a line or bar chart's `displ
 (`{ Failed: "var(--red)" }`) colors a series by its label.
 
 The options of the built-in kinds are typed (`DISPLAY_OPTIONS` in `derive-dashboards/core`):
-every kind takes `keepDateRange` and `empty`; `line` and `bar` take `colors`; `table` takes
-`bars`, `heat` and `compact`; `list` takes `title`, `subtitle`, `avatar`, `meta` and `href`. An edit that sets or changes one to the wrong
+every kind takes `keepDateRange` and `empty`; `line` and `bar` take `colors`; `number` takes
+`value` and `secondary`; `table` takes `bars`, `heat` and `compact`; `list` takes `title`,
+`subtitle`, `avatar`, `meta` and `href`. An edit that sets or changes one to the wrong
 type is refused (`EDIT_REFUSED`, with a `DISPLAY_INVALID` issue naming the option), and a
 dashboard defined in code with one stops the server. An option stored before options were
 typed is left as it is and never blocks an edit of something else;
@@ -502,6 +503,13 @@ with the wrong type (of `colors`, only the colours that are not text). An option
 not know is left alone, and a kind of your own keeps its own options, unchecked.
 `/meta/schemas` lists each kind's options as JSON Schema under `display`. `DashboardList` lists `default:` dashboards (the
 ones your server registers in code) under "Built in", above the ones made in the app.
+
+## Numbers
+
+A number tile shows one value large: a calc when its query has one (a rate, a share), else its
+first value. `display.value: "m1"` names the query entry to show large instead, and
+`display.secondary: "c1"` puts a second, smaller figure under it beside that entry's label, so
+one tile reads "5,838" with "30% Save rate" beneath it where two tiles were needed before.
 
 ## Tables
 
