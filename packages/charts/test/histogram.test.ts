@@ -57,6 +57,23 @@ describe("a histogram", () => {
 	});
 
 	it.each([
+		{ low: -Number.MIN_VALUE, high: 0, unit: measure("Value", { locale: "en-US" }), width: 120 },
+		{
+			low: 1,
+			high: 1 + Number.EPSILON,
+			unit: { label: "Value", tick: String, text: String },
+			width: 480,
+		},
+	])("keeps both named ends of one narrow bin from $low to $high", ({ low, high, unit, width }) => {
+		const scene = histogramChart([low, high], { measure: unit }, sized(width, 80));
+		const range = `${unit.text(low)} to ${unit.text(high)}`;
+		expect(stopsOf(scene).map((s) => s.title)).toEqual([range]);
+		expect(scene.summary).toContain(`Range: ${range}.`);
+		const edges = of(scene, "tick", "text").filter((tick) => tick.baseline === "hanging");
+		expect(edges.map((tick) => tick.text)).toEqual([unit.tick(low), unit.tick(high)]);
+	});
+
+	it.each([
 		{
 			name: "one value",
 			values: [5],
