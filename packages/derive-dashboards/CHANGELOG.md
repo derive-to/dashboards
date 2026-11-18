@@ -40,6 +40,8 @@
 
 ## 0.5.0
 
+Not published by itself: 0.5.1 is the first release with these changes.
+
 ### Minor Changes
 
 - b03f846: An answer says whether each measure and calc adds up, and no chart stacks or sums what does not.
