@@ -4,6 +4,8 @@ import type { FormulaNode, WireQuery } from "../query/types";
 import { parseDate, parseTextTime } from "../time/instant";
 import type { Issue } from "../types/primitives";
 import { checkPositions } from "./aliases";
+import { withNullOpValues } from "./null-ops";
+import { unionError } from "./union-error";
 
 /**
  * The schemas everything from outside is checked against before anything reads it: queries,
@@ -32,21 +34,33 @@ export const viewerRef = z.union([
 	z.templateLiteral(["attributes.", name]),
 ]);
 
-const leaf = z.union([
-	z.strictObject({ member: name, op, values: z.array(primitive).max(1000).readonly() }),
-	z.strictObject({ member: name, op, viewer: viewerRef }),
-	z.strictObject({ member: name, op, variable: name }),
-]);
+const leaf = z.union(
+	[
+		z.strictObject({ member: name, op, values: z.array(primitive).max(1000).readonly() }),
+		z.strictObject({ member: name, op, viewer: viewerRef }),
+		z.strictObject({ member: name, op, variable: name }),
+	],
+	{
+		error: unionError([
+			["member", "op", "values"],
+			["member", "op", "viewer"],
+			["member", "op", "variable"],
+		]),
+	},
+);
 
 const filter: z.ZodType<WireFilter> = z.lazy(() =>
-	z.union([
-		z.strictObject({ all: z.array(filter).max(100).readonly() }),
-		z.strictObject({ any: z.array(filter).max(100).readonly() }),
-		z.strictObject({ not: filter }),
-		leaf,
-		z.strictObject({ some: z.strictObject({ join: name, where: filter }) }),
-		z.strictObject({ none: z.strictObject({ join: name, where: filter }) }),
-	]),
+	z.union(
+		[
+			z.strictObject({ all: z.array(filter).max(100).readonly() }),
+			z.strictObject({ any: z.array(filter).max(100).readonly() }),
+			z.strictObject({ not: filter }),
+			leaf,
+			z.strictObject({ some: z.strictObject({ join: name, where: filter }) }),
+			z.strictObject({ none: z.strictObject({ join: name, where: filter }) }),
+		],
+		{ error: unionError([["all"], ["any"], ["not"], ["member", "op"], ["some"], ["none"]]) },
+	),
 );
 
 const measureAlias = z.templateLiteral(["m", z.number().int().nonnegative()], {
@@ -164,7 +178,7 @@ export type ParsedQuery = { ok: true; query: WireQuery } | { ok: false; issues: 
 
 /** Checks an untrusted query. Every problem is reported, with the path to it. */
 export function parseWireQuery(input: unknown): ParsedQuery {
-	const result = wireQuerySchema.safeParse(input);
+	const result = wireQuerySchema.safeParse(withNullOpValues(input));
 	if (result.success) return { ok: true, query: result.data };
 	return {
 		ok: false,

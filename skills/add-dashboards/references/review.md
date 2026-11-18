@@ -17,6 +17,7 @@ write the PR, and fix what fails.
       empty; a signed-out request is refused.
 - [ ] Stored dashboards: one customer's saved dashboard is shown absent from another's list and
       refused when opened or edited by id.
+- [ ] Shared and public links are shown to reveal nothing across customers, or sharing is off.
 
 ## Useful (20)
 
@@ -25,7 +26,8 @@ write the PR, and fix what fails.
 - [ ] Tiles read in the app's words: labels, values (codes mapped to the app's labels), and
       every language the app ships.
 - [ ] No tile about internal tables, ids, settings or placeholder data; no sums across units.
-- [ ] Rates are rates and counts are counts; each tile's window suits its question.
+- [ ] Rates are rates and counts are counts, and each title says which it shows; each tile's window suits its question and is on the
+      time its title names ("edited in the last 30 days" windows on the edit time, not creation).
 
 ## Fits the app (20)
 
@@ -39,7 +41,8 @@ write the PR, and fix what fails.
       suits the app's reset (layered, or `theme-unlayered.css` under Tailwind 3 or a bare
       `button {}` rule), and the filter bar's chips show their borders.
 - [ ] Only `derive-dashboards` (and `recharts` if missing; `react` and `react-dom` for an island
-      in a non-React app, once asked) were added; no versions or package settings changed; commit hooks not skipped; the app's lint and types pass on touched files.
+      in a non-React app, once asked; `pg` when the app's Prisma or other client cannot serve the
+      query connection, with why) were added; no versions or package settings changed; commit hooks not skipped (a check the environment forbids is named in the PR); the lockfile changes only for what was added; the app's lint and types pass on touched files.
 - [ ] The migration is added the way the app adds migrations.
 
 ## Proven (20)
@@ -48,8 +51,8 @@ write the PR, and fix what fails.
       the app's own data function for the same question, window and filters, every row, no
       value defaulted. Tiles checked with a hand-written query instead say why.
 - [ ] A person with no data sees every tile empty.
-- [ ] Screenshots of the same dashboard as a person of each customer, nothing covering the
-      page, and their numbers equal the comparison's.
+- [ ] Screenshots of every dashboard as a person of each customer, in light and dark, and of the
+      person with nothing; nothing covering the page; their numbers equal the comparison's.
 - [ ] The comparison output and screenshots are in the PR.
 
 ## Judgment (15)

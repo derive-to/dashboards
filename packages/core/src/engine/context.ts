@@ -1,6 +1,6 @@
 import { planAccess } from "./access";
 import { check, spanOf } from "./checks";
-import type { AccessPlan } from "./plan";
+import type { AccessPlan, AccessTerm } from "./plan";
 import type { Pass, Reader, Store } from "./reader";
 import type { EngineInput } from "./types";
 
@@ -24,15 +24,12 @@ export function passFor(base: Base, query: EngineInput["query"]): Pass {
 }
 
 /**
- * Whether the principal can read any row of a source: its bound policy, or every via parent's,
- * is something other than "none". A query on a source it cannot read reads nothing.
+ * Whether the principal may read a source: its bound policy, or every via parent's, is something
+ * other than "none", or is "none" only because the viewer's lists are empty (that query runs and
+ * reads no rows). A query on a source it cannot read reads nothing and says so.
  */
 export function readable(plan: AccessPlan, source: string): boolean {
+	const open = (t: AccessTerm) => t.kind !== "policy" || t.rule !== "none" || t.nothingYet === true;
 	const terms = plan.refs[source]?.terms ?? [];
-	return terms.every((t) => {
-		if (t.kind === "policy") return t.rule !== "none";
-		if (t.kind === "policy_via")
-			return t.via.parent.terms.every((p) => p.kind !== "policy" || p.rule !== "none");
-		return true;
-	});
+	return terms.every((t) => (t.kind === "policy_via" ? t.via.parent.terms.every(open) : open(t)));
 }

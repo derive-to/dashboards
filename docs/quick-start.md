@@ -167,6 +167,41 @@ Each `run` gets the request's `{ signal }` as a third argument: stop the stateme
 aborts. `nodePostgres` does this for you, cancelling a running statement with
 `pg_cancel_backend` when the viewer leaves or the deadline passes.
 
+With postgres.js (Drizzle's and many apps' client), hand the library the app's own `sql`:
+`.values()` gives rows as arrays, `begin` a transaction, and `cancel()` stops a statement.
+
+```ts
+import postgres from "postgres";
+import { postgresConnection, postgresStore } from "derive-dashboards";
+
+const sql = postgres(process.env.DATABASE_URL!); // or the client the app already has
+
+type Db = Pick<postgres.Sql, "unsafe">;
+type Options = { signal?: AbortSignal };
+const stopping = (query: { cancel(): void }, options?: Options) =>
+	options?.signal?.addEventListener("abort", () => query.cancel(), { once: true });
+
+const arrays = (db: Db) => async (text: string, params: readonly unknown[], options?: Options) => {
+	const query = db.unsafe(text, [...params] as postgres.ParameterOrJSON<never>[]).values();
+	stopping(query, options);
+	return (await query) as unknown[][];
+};
+const objects = (db: Db) => async (text: string, params: readonly unknown[], options?: Options) => {
+	const query = db.unsafe(text, [...params] as postgres.ParameterOrJSON<never>[]);
+	stopping(query, options);
+	return (await query) as Record<string, unknown>[];
+};
+
+const connection = postgresConnection({
+	run: arrays(sql),
+	transaction: (fn) => sql.begin((tx) => fn(arrays(tx))),
+});
+const store = postgresStore({
+	run: objects(sql),
+	transaction: (fn) => sql.begin((tx) => fn(objects(tx))),
+});
+```
+
 ```ts
 import { deriveDashboards, nodePostgres } from "derive-dashboards";
 import { Pool } from "pg";

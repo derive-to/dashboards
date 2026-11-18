@@ -1,7 +1,7 @@
 import { EngineError } from "../error/refusal";
 import { policyBinding, tenantBinding, tenantKeys } from "../model/defaults";
 import type { Model, SourceDef } from "../model/types";
-import { bindPolicy, namedPolicy } from "../policy/bind";
+import { bindPolicy, grantsNothingYet, namedPolicy } from "../policy/bind";
 import type { LockEntry } from "../query/compose";
 import { type BoundFilter, isBound } from "../query/filter";
 import type { SourceName } from "../types/primitives";
@@ -61,7 +61,9 @@ const policyTerms: TermsOf = (input, name) => {
 		return joins.map((join) => ({ kind: "policy_via", via: via(input, name, join, policyTerms) }));
 	}
 	const rules = typeof policy === "string" ? namedPolicy(input.model, policy) : policy;
-	return [{ kind: "policy", rule: bindPolicy(rules, input.principal) }];
+	const rule = bindPolicy(rules, input.principal);
+	const empty = rule === "none" && grantsNothingYet(rules, input.principal);
+	return [{ kind: "policy", rule, ...(empty ? { nothingYet: true as const } : {}) }];
 };
 
 function whereTerms(model: Model, name: SourceName): AccessTerm[] {

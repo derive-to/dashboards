@@ -138,17 +138,25 @@ Follow the neighbour map row by row:
   existing versions and package-manager settings alone. Read the database through the client
   the app already has: `nodePostgres(pool)` for `pg`, or `postgresConnection` and
   `postgresStore` with `run` and `transaction` over postgres.js, Prisma's driver adapter or
-  Kysely (docs/quick-start.md). Add `pg` only when the app has no Postgres client the library
-  can use, and say why.
-- **Hooks and checks**: never skip the app's commit hooks; run its lint and type check on the
-  files you touched. `npx derive-dashboards doctor`: act on the lines about what you built.
+  Kysely (docs/quick-start.md). Prisma's own client cannot serve the query connection (it
+  returns rows as objects and converts their types); a Prisma app on `@prisma/adapter-pg`
+  already has `pg` underneath, so add `pg` at the version the adapter uses and pass a `Pool` to
+  `nodePostgres`. Otherwise add `pg` only when the app has no Postgres client the library can
+  use. Either way, say why in the PR.
+- **Hooks and checks**: never skip the app's commit hooks. If your environment forbids a check a
+  hook runs (a memory cap on type checks, say), skip only that check and name it in the PR as not
+  run. Run the app's lint and type check on the files you touched. `npx derive-dashboards
+  doctor`: act on the lines about what you built.
+- **The lockfile**: after installing, read the lockfile's diff. Only the packages you added and
+  their own dependencies may appear; undo any bump of something else, and leave the app's
+  scripts, workspace files and version style (`^` or exact) as they were.
 
 ## 8. Prove it
 
 Follow `references/proof.md`; `examples/acme-proof.md` shows the whole proof on the library's
 sample app. Four parts, all required: the dashboards agree with the app's own data functions,
-tile by tile, over each tile's own window; a screenshot of the same dashboard as a person of
-each customer; a person with nothing sees nothing; and attempts to cross customers fail,
+tile by tile, over each tile's own window; screenshots of every dashboard as a person of each
+customer, light and dark; a person with nothing sees nothing; and attempts to cross customers fail,
 stored dashboards included. A proof part you could not do is the first line of the PR, with why.
 
 ## 9. Check, then open the PR

@@ -3,24 +3,41 @@ import type { Doc } from "../document/types";
 import type { StoredFilter } from "../query/filter";
 import type { Control, StoredFormulaNode, StoredQuery } from "../query/types";
 import type { Issue } from "../types/primitives";
+import { withNullOpValues } from "./null-ops";
 import { grain, name, op, primitive, range, viewerRef } from "./query";
+import { unionError } from "./union-error";
 
 // Documents. Every node of a stored filter has an id, and every query entry has one, so edits
 // and merges address them by id, never by position.
 
 const nodeId = { id: name };
 
+/** The keys that tell each filter node apart, in the union's order. */
+const FILTER_SHAPES = [
+	["all"],
+	["any"],
+	["not"],
+	["member", "op", "values"],
+	["member", "op", "viewer"],
+	["member", "op", "variable"],
+	["some"],
+	["none"],
+];
+
 const storedFilter: z.ZodType<StoredFilter> = z.lazy(() =>
-	z.union([
-		z.looseObject({ ...nodeId, all: z.array(storedFilter).readonly() }),
-		z.looseObject({ ...nodeId, any: z.array(storedFilter).readonly() }),
-		z.looseObject({ ...nodeId, not: storedFilter }),
-		z.looseObject({ ...nodeId, member: name, op, values: z.array(primitive).readonly() }),
-		z.looseObject({ ...nodeId, member: name, op, viewer: viewerRef }),
-		z.looseObject({ ...nodeId, member: name, op, variable: name }),
-		z.looseObject({ ...nodeId, some: z.looseObject({ join: name, where: storedFilter }) }),
-		z.looseObject({ ...nodeId, none: z.looseObject({ join: name, where: storedFilter }) }),
-	]),
+	z.union(
+		[
+			z.looseObject({ ...nodeId, all: z.array(storedFilter).readonly() }),
+			z.looseObject({ ...nodeId, any: z.array(storedFilter).readonly() }),
+			z.looseObject({ ...nodeId, not: storedFilter }),
+			z.looseObject({ ...nodeId, member: name, op, values: z.array(primitive).readonly() }),
+			z.looseObject({ ...nodeId, member: name, op, viewer: viewerRef }),
+			z.looseObject({ ...nodeId, member: name, op, variable: name }),
+			z.looseObject({ ...nodeId, some: z.looseObject({ join: name, where: storedFilter }) }),
+			z.looseObject({ ...nodeId, none: z.looseObject({ join: name, where: storedFilter }) }),
+		],
+		{ error: unionError(FILTER_SHAPES) },
+	),
 );
 
 const storedFormula: z.ZodType<StoredFormulaNode> = z.lazy(() =>
@@ -175,7 +192,7 @@ export type ParsedDocument = { ok: true; doc: Doc } | { ok: false; issues: Issue
 
 /** Checks a document at the current spec version. Every problem is reported, with its path. */
 export function parseDocument(input: unknown): ParsedDocument {
-	const result = documentSchema.safeParse(input);
+	const result = documentSchema.safeParse(withNullOpValues(input));
 	if (result.success) return { ok: true, doc: result.data };
 	return {
 		ok: false,

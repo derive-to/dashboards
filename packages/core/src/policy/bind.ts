@@ -75,3 +75,34 @@ export function namedPolicy(model: Model, name: string): RowPolicy {
 	if (name === "all") return ALL_FOR_USERS;
 	return model.policies?.[name] ?? { rules: [] };
 }
+
+/** The viewer references a policy filter reads. */
+function refsOf(filter: PolicyFilter): ViewerRef[] {
+	if ("all" in filter) return filter.all.flatMap(refsOf);
+	if ("any" in filter) return filter.any.flatMap(refsOf);
+	if ("not" in filter) return refsOf(filter.not);
+	return "viewer" in filter ? [filter.viewer] : [];
+}
+
+/** Whether the viewer holds a reference at all; an empty list is held (it means "none yet"). */
+function holds(viewer: Viewer, ref: ViewerRef): boolean {
+	if (ref === "id") return viewer.id !== "";
+	if (ref === "roles") return viewer.roles !== undefined;
+	return viewer.attributes?.[ref.slice("attributes.".length)] !== undefined;
+}
+
+/**
+ * Whether a rule applies to the principal but reads only lists the viewer holds empty: a person
+ * with no websites yet. They read no rows, exactly as with "none", but they do have access, so
+ * their tiles are empty answers, not refusals. A rule that says "none", a value the viewer does
+ * not have at all, or no rule that applies, is no access.
+ */
+export function grantsNothingYet(policy: RowPolicy, principal: Principal): boolean {
+	const selected = selectRule(policy, principal);
+	if (selected === undefined) return false;
+	const allow = selected.rule.allow;
+	if (allow === "all" || allow === "none") return false;
+	const viewer = principal.channel === "user" ? principal.viewer : undefined;
+	if (viewer === undefined || bindFilter(allow, viewer) !== undefined) return false;
+	return refsOf(allow).every((ref) => holds(viewer, ref));
+}
