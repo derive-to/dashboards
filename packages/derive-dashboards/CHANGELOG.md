@@ -25,6 +25,46 @@
 
 - A free query's ids are its entries' positions (`m1`, `d1`, the second dimension `d2`), checked when it arrives (`QUERY_INVALID`, naming the path), so a query, its answer and its drill share one id space. `dashboards_query` takes any ids an agent gives and renumbers them, and no longer documents `m0`/`d0`. Before, `order: [{ by: "d0" }]` reached Postgres as `ORDER BY 0`.
 
+## 0.5.0
+
+### Minor Changes
+
+- b03f846: An answer says whether each measure and calc adds up, and no chart stacks or sums what does not.
+  
+  - **`additive` on every measure's and calc's column.** A measure says it by the model's merge rule: `true` for a count or a sum, whose parts make a whole; `false` for an average, a rate, a percentile, a minimum, a maximum or a distinct count. A calc says it by its formula: `true` for one value that adds up, times or over a constant, so a share of the total adds up; `false` for a rate, a constant offset, a previous value, and a sum or difference of two entries (a part may have one and not the other).
+  - **One reader, `addsUp(column)`, and one rule for an answer that does not say.** `addsUp` (from `derive-dashboards/core`) is true only where the column says `additive: true`. An answer from an older server, which does not say, is never stacked or summed. The bar tile and the chart library's tiles both read it.
+  - **A bar chart split by a second field stacks only where the value adds up.** In the bar tile the parts of an average or a rate now stand side by side: stacked, they reached a total that meant nothing.
+  - **The model check refuses a merge its kind cannot take** (`MEASURE_MERGE`). A count (without `distinct`) and a sum take `"sum"`; a min takes `"min"`; a max takes `"max"`; an average and a distinct count take only `"none"`; every kind takes `"none"`. A model that declares anything else (an average with `merge: "sum"`) no longer loads: `defineModel` throws and names the measure. Set its merge to one its kind takes. A percentile and a ratio take only `"none"` as before, refused as `PERCENTILE_MERGE` and `RATIO_MERGE`.
+  
+  The contract version and the engine version change, so answers cached in the older shape or made by the older code are not read. Upgrade the server and the browser together: a browser on this release draws a split from an older server side by side until the server says what adds up.
+  
+  For a renderer of your own: ask `addsUp(column)` before you stack or sum a split.
+- b03f846: A number tile can show a second figure, and its widget can choose which value is large. `display.secondary` names a query entry shown smaller under the number, beside its label ("5,838" with "30% Save rate" beneath it). `display.value` names the entry shown large; without it the tile keeps its own choice: a calc that is not a change when the query has one, else the first value. Naming the query's one calc as `secondary` leaves the measure large. An entry is named as the widget's query names it, or by the id its column has in an answer; a name that is no measure or calc of the query is refused when a dashboard in code is loaded or an edit sets it.
+- b03f846: Tables read better, and a viewer can sort them.
+  
+  - **A new look.** The header is small, muted and set in capitals, and stays in sight while the tile scrolls. Rows are parted by a lighter rule and washed under the pointer. Other is muted, and the total is set apart by weight and a full rule above it. Words keep to one line with an ellipsis, and a cut text's whole self shows on hover; the first column of words takes the room the numbers leave. Yes and no are quiet badges, and a missing value is muted. The drill panel's records table gets the same look, with its numbers set to the right.
+  - **Sort by a click.** A column's header sorts its rows for that viewer: values largest first, words A to Z, then the other way, then the answer's own order. Other and the total stay under the rows, a row with no value is last either way, and amounts a float cannot tell apart are compared by their digits. Nothing is saved.
+  - **Bars and shading.** `display.bars` (a list of query entries) draws a bar in each cell of those columns, as long as the value is beside the column's largest; `display.heat` shades cells by their value; `display.compact` draws the rows closer together. An entry is named as the widget's query names it, or by the id its column has in an answer. A name that is no measure or calc of the query is refused when a dashboard in code is loaded or an edit sets it.
+  - **A table fits its tile.** It measures the room it has. Where its columns do not fit a tile under 480px wide, each row becomes a small card with each value beside its column's label. In a wider tile it keeps its columns and scrolls sideways under its first column, which stays in sight.
+  - **Long tables.** A table of more than 500 rows draws its first 500 with a button that draws 500 more at each press, so a long answer does not hold the page up.
+  
+  New theme variables, each with a default: `--dd-line-soft`, `--dd-hover`, `--dd-table-pad-x`, `--dd-table-pad-y`.
+  
+  `Messages` has two new words, `sortBy` and `showMoreRows`. A dictionary you pass as `messages` is laid over English, so nothing is needed there; an object you typed as a whole `Messages` needs both.
+  
+  `sharedDisplay` gives only the two options every kind takes (`keepDateRange`, `empty`), typed `SharedDisplay`. Core exports `entryAliases(query)`: the id each entry of a stored query has in an answer.
+- b03f846: A tile's answer can be saved as a CSV file. Every tile with rows has a CSV button beside Rows; the file is made in the browser from the answer the tile already holds, in the answer's order, and is named by the tile's title. Numbers are written as their own digits, as plain decimals, so an exact amount keeps every one and a spreadsheet reads a number; a money column's heading carries its currency and a duration's says seconds; a percent is in percent points with its sign. Fields are quoted as RFC 4180 asks, and a text that begins as a formula does is led by an apostrophe, your words for Other and a total included. The file's name is the title less what a file system refuses.
+  
+  **On by default:** every tile with rows gets the button when you upgrade. `<DashboardsProvider csv={false}>` leaves it out. For a button of your own: `downloadCsv(title, csvOf(answer, messages))` saves the same file, and `csvOf(answer, messages)` and `exportRows(answer, messages)` give its text and its rows, all from `derive-dashboards/react`.
+  
+  `Messages` has two new words, `csv` and `csvLabel`. A dictionary you pass as `messages` is laid over English, so nothing is needed there; an object you typed as a whole `Messages` needs both.
+
+### Patch Changes
+
+- b03f846: A number that is not zero is never written as zero. A value too small for its two decimal places (0.0004, a share of 0.02%, $0.004) was written "0", "0.0%" or "$0.00" in tiles, tables and tooltips; it now keeps its first two figures, and under a millionth those with its power of ten (5.6E-17), on a chart's axis too. Zero, and every number its places already held, read as before.
+  
+  A chart's value axis writes each tick in three figures. One decimal place had written the ticks 0.05, 0.1 and 0.15 all as "0.1", and 0.25 as "0.3".
+
 ## 0.4.0
 
 ### Minor Changes
