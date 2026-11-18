@@ -40,7 +40,7 @@ export const funnel: Section = {
 		},
 		{
 			title: "Missing is not zero",
-			note: "One step was not tracked. Its row keeps its name and nothing else, and no conversion is worked out across it.",
+			note: "One step was not tracked. Its row keeps its name and nothing else, and no rate is worked out into it or out of it. The steps after it still say their share of the first.",
 			span: 5,
 			height: 250,
 			draw: (env) =>

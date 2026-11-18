@@ -1,4 +1,4 @@
-import { movedAsWritten, topAsWritten } from "../data/format";
+import { orderAsWritten, topAsWritten } from "../data/format";
 import { keyOf } from "../data/rows";
 import type { Measure } from "../data/types";
 import { wordsOf } from "../data/words";
@@ -57,12 +57,11 @@ const largest = (changes: readonly Known[], way: 1 | -1, wording: Wording): Know
 		(c) => inWords(c, wording).sign === way,
 	);
 
-/** Whether the net change is known: some step has a value, and an opening total has its own. */
-const netKnown = (rows: readonly WaterfallRow[]) =>
-	rows.some((row) => row.leg.known) && !(rows[0]?.leg.total === true && !rows[0].leg.known);
+/** Where the net change runs from and to, and how each end is said. */
+type Ends = { start: number; end: number; from: string; to: string };
 
 /** Where the net change runs from and to, and how each end is said; nothing with one step. */
-function endsOf(rows: readonly WaterfallRow[], measure: Measure) {
+function endsOf(rows: readonly WaterfallRow[], measure: Measure): Ends | null {
 	const first = rows[0];
 	const last = rows.at(-1);
 	if (first === undefined || last === undefined || rows.length < 2) return null;
@@ -74,20 +73,36 @@ function endsOf(rows: readonly WaterfallRow[], measure: Measure) {
 }
 
 /**
- * "Net change: Start $100,000 to End $115,000, +$15,000, which is better", and what the changes
- * add up to when that differs. The net change is said only between two steps, and only when its
- * two ends read apart and the change between them reads as one, so its ends and its sign never
- * disagree; it says whether it went the better way when the measure has one. A share's net
- * change is in points when the host says how, else its two ends say it alone and no sum of the
- * changes is said. Nothing when there is no value, or the opening total has none: the start is
- * then not known, and is not zero.
+ * "Net change: Start $100,000 to End $115,000, +$15,000, which is better": the two ends, the
+ * change between them, and whether it went the better way when the measure has one. Two ends
+ * that read alike are said to be no change. Two that read apart with a change between them that
+ * reads as none ($0 to $0.01, a fifth of a cent apart) are said by the ends alone, so the ends
+ * and the amount never disagree. A share's net change is in points when the host says how, else
+ * its two ends say it alone.
+ */
+function netSaid(ends: Ends, wording: Wording, amounts: boolean): string {
+	const { start, end } = ends;
+	const head = `Net change: ${ends.from} to ${ends.to}`;
+	if (orderAsWritten(end, start, wording.measure.text) === 0) return `${head}, no change`;
+	const written = inWords({ from: start, to: end, change: end - start }, wording);
+	const amount = amounts && written.sign !== 0 ? `, ${written.text}` : "";
+	return `${head}${amount}${worthSaid(written.sign, wording.measure)}`;
+}
+
+/**
+ * The net change, and what the changes add up to when that differs. It is said between two
+ * steps or more, whenever some step has a value: a waterfall that ends where it began says so,
+ * and one whose opening total has no value says its net change is not known (its start is not
+ * zero). Nothing when no step has a value: the summary says they had none.
  */
 function netOf(rows: readonly WaterfallRow[], changes: readonly Known[], wording: Wording) {
 	const { measure, points } = wording;
 	const ends = endsOf(rows, measure);
-	if (ends === null || !netKnown(rows)) return [];
+	const opening = rows[0];
+	if (ends === null || opening === undefined || !rows.some((row) => row.leg.known)) return [];
+	if (opening.leg.total && !opening.leg.known)
+		return [`Net change: not known, as ${opening.label} has no value`];
 	const { start, end } = ends;
-	if (movedAsWritten(start, end, measure.text) === 0) return [];
 	const sum = changes.reduce((all, c) => all + c.change, 0);
 	// A total that disagrees with the sum is drawn as given; the words say what the changes make.
 	// They disagree only as written: a sum that reads as the end is the end, to the reader.
@@ -96,11 +111,9 @@ function netOf(rows: readonly WaterfallRow[], changes: readonly Known[], wording
 	// by its two ends alone, and the sum of the changes not at all (two values would read as a
 	// range, the second a running total the data never reaches).
 	const amounts = measure.share !== true || points !== undefined;
-	const written = inWords({ from: start, to: end, change: end - start }, wording);
-	const net = amounts ? `, ${written.text}` : "";
 	const summed = inWords({ from: start, to: start + sum, change: sum }, wording).text;
 	return [
-		`Net change: ${ends.from} to ${ends.to}${net}${worthSaid(written.sign, measure)}`,
+		netSaid(ends, wording, amounts),
 		...(differs && amounts ? [`Sum of the changes: ${summed}`] : []),
 	];
 }

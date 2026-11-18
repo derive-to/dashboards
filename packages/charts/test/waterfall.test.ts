@@ -118,17 +118,17 @@ describe("a waterfall's words", () => {
 			"Waterfall of MRR, 2 steps. Net change: zero to $15, +$15. Largest rise: New, +$20. Largest fall: Churned, −$5.",
 		],
 		[
-			"names no rise or fall, and no net change, for changes written as zero",
+			"names no rise or fall, and says there was no net change, for changes written as zero",
 			CENTS,
-			"Waterfall of MRR, 3 steps.",
+			"Waterfall of MRR, 3 steps. Net change: Start $100 to $100, no change.",
 		],
 		[
-			"says no net change when its ends read alike, though they differ",
+			"says a net change by its ends alone when they read apart and the change between them reads as none",
 			[
 				{ label: "Item 1", value: 0.004, kind: "total" as const },
 				{ label: "Item 2", value: 0.002 },
 			],
-			"Waterfall of MRR, 2 steps.",
+			"Waterfall of MRR, 2 steps. Net change: Item 1 $0 to $0.01.",
 		],
 		[
 			"names no largest rise among rises that read alike",
