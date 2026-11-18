@@ -72,7 +72,7 @@ export const GERMAN: Words = {
 		ofStepBefore: (percent) => `${percent} des Schritts davor`,
 	},
 	waterfall: { runningTotal: (value) => `Zwischensumme ${value}` },
-	histogram: { count: "Anzahl" },
+	histogram: { count: "Anzahl", range: (from, to) => `${from} bis ${to}` },
 };
 
 /** The header every kind is drawn under, unless a law asks for another. */

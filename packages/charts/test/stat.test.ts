@@ -45,6 +45,14 @@ const stat = (of: Measure, value: number) =>
 	);
 
 describe("its change", () => {
+	it("is a fall between two values under a hundredth, each written by its first figures and never as zero", () => {
+		const options = { title: "p50", measure: down, value: 0.0031, against: 0.0042 };
+		const scene = statChart(undefined, { ...options, againstLabel: "last week" }, env);
+		expect(scene.summary).toContain("0.0031");
+		expect(scene.summary).not.toContain("No change");
+		expect(first(texts(scene, "change"))).toBe("↓ 26.2% vs last week");
+	});
+
 	it.each([
 		["all of it when it fits", 240, "↑ 10% vs last month"],
 		["its arrow and how far alone when what it is against does not fit", 100, "↑ 10%"],

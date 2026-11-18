@@ -2,7 +2,7 @@ import { median } from "d3-array";
 import type { Percent } from "../data/format";
 import { least, most } from "../data/range";
 import type { Measure, Value } from "../data/types";
-import { wordsOf } from "../data/words";
+import { type Words, wordsOf } from "../data/words";
 import { counted, noValue, summary } from "../describe";
 import type { HoverStop } from "../scene/types";
 import { type Bin, countReads } from "./histogram-data";
@@ -17,12 +17,13 @@ import { binKey, colorOf, type HistogramAt } from "./histogram-marks";
 /**
  * A bin's name in a tooltip: its two edges in full, as the summary names them ("$1,200 to
  * $1,400"), or its one value when they read alike. The bins' edges are chosen so no two read
- * alike in full, so no two bins share a name. Only the names under the axis are short.
+ * alike in full, so no two bins share a name. Only the names under the axis are short. The
+ * words between the edges are the host's (`Words`), as every word drawn is.
  */
-function titleOf(bin: Bin, text: (value: number) => string) {
+function titleOf(bin: Bin, text: (value: number) => string, words: Words) {
 	const from = text(bin.from);
 	const to = text(bin.to);
-	return from === to ? from : `${from} to ${to}`;
+	return from === to ? from : words.histogram.range(from, to);
 }
 
 /** A stop for each bin: its range, its count, and its share of all values, keyed as its bar. */
@@ -32,7 +33,8 @@ export function stopsOf(at: HistogramAt): HoverStop[] {
 	const count = countReads(env);
 	const total = bins.reduce((sum, b) => sum + b.count, 0);
 	const text = at.measure.text;
-	const label = wordsOf(env).histogram.count;
+	const words = wordsOf(env);
+	const label = words.histogram.count;
 	return bins.map((b) => {
 		const { left, right } = runOf(b, layout);
 		const x = (left + right) / 2;
@@ -47,7 +49,7 @@ export function stopsOf(at: HistogramAt): HoverStop[] {
 			aside: at.percent(b.count / Math.max(1, total)),
 		};
 		const band = { x: left, y: plot.y, width: right - left, height: plot.height };
-		return { key: binKey(b), x, y, title: titleOf(b, text), band, items: [item] };
+		return { key: binKey(b), x, y, title: titleOf(b, text, words), band, items: [item] };
 	});
 }
 

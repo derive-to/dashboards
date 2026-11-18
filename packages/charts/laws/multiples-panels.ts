@@ -46,11 +46,13 @@ const panelRows = (scene: Scene, measure: TextMeasurer) =>
 
 /**
  * Whether the chart says honestly which series it left out: the shared law of rows, over a row
- * for each panel; and, special to panels, the panels drawn are the first series, and the
- * summary says how many were shown exactly when some are left out and some drawn.
+ * for each panel; and, special to panels, the panels drawn are the first series (Other after
+ * the rest, wherever it was given: it is drawn last, as in every chart), and the summary says
+ * how many were shown exactly when some are left out and some drawn.
  */
 export function countsHidden(scene: Scene, table: TimeTable, measure: TextMeasurer): boolean {
-	const keys = table.series.map((s) => s.key);
+	const rest = table.series.filter((s) => s.other === true);
+	const keys = [...table.series.filter((s) => s.other !== true), ...rest].map((s) => s.key);
 	const drawn = panelsIn(scene).map((g) => g.key);
 	const first = drawn.every((key, i) => key === keys[i]);
 	const some = drawn.length > 0 && drawn.length < keys.length;

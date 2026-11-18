@@ -59,6 +59,9 @@ describe("a chart without drill", () => {
 	it("reads as a table of exact values to a screen reader, the picture hidden from it", () => {
 		rendered(<LineTile answer={answer} widget={widget} messages={ENGLISH} />, (host) => {
 			const table = host.querySelector("table");
+			// Hidden by a box around it: the class on a table itself would widen a narrow page.
+			expect(table?.className).toBe("");
+			expect(table?.parentElement?.className).toBe("dd-sr-only");
 			expect(table?.querySelector("caption")?.textContent).toBe(
 				"Weekly work, a line chart of 3 points",
 			);

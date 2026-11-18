@@ -36,6 +36,17 @@ export function formatCell(
 	return numberText(cell, column, locale);
 }
 
+/** Number formats by locale and style: making one costs fifty times a format, and a table or a chart would make one for every cell. */
+const FORMATS = new Map<string, Intl.NumberFormat>();
+
+/** The number format for a locale and a style, made once. */
+function numberFormat(locale: string | undefined, style: Intl.NumberFormatOptions) {
+	const key = `${locale ?? ""}|${JSON.stringify(style)}`;
+	const made = FORMATS.get(key) ?? new Intl.NumberFormat(locale, style);
+	FORMATS.set(key, made);
+	return made;
+}
+
 /** A number by its column's format: a percent, a duration, money or a plain number. */
 function numberText(
 	cell: number | { v: string },
@@ -53,7 +64,7 @@ function numberText(
 	const currency = currencyOf(column?.unit);
 	const style = currency === undefined ? {} : { style: "currency" as const, currency };
 	if (typeof cell === "number") {
-		return new Intl.NumberFormat(locale, { maximumFractionDigits: 2, ...style }).format(cell);
+		return numberFormat(locale, { maximumFractionDigits: 2, ...style }).format(cell);
 	}
 	return exactText(cell.v, currency, locale);
 }
@@ -80,10 +91,10 @@ function percentText(
 		signDisplay: signed ? ("exceptZero" as const) : ("auto" as const),
 	};
 	if (typeof cell === "number")
-		return new Intl.NumberFormat(locale, style).format(how.fraction ? cell : cell / 100);
+		return numberFormat(locale, style).format(how.fraction ? cell : cell / 100);
 	// Intl formats decimal text exactly (ES2023 NumberFormat v3); the type only lacks the brand.
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion
-	return new Intl.NumberFormat(locale, style).format(`${cell.v}${shift}` as `${number}`);
+	return numberFormat(locale, style).format(`${cell.v}${shift}` as `${number}`);
 }
 
 const DURATION_UNITS = [
@@ -97,7 +108,7 @@ const DURATION_UNITS = [
 function durationText(seconds: number, locale?: string): string {
 	const size = Math.abs(seconds);
 	const [unit, per] = DURATION_UNITS.find(([, n]) => size >= n) ?? ["second", 1];
-	return new Intl.NumberFormat(locale, {
+	return numberFormat(locale, {
 		style: "unit",
 		unit,
 		unitDisplay: "short",
@@ -123,7 +134,7 @@ function exactText(text: string, currency: string | undefined, locale?: string):
 	// Whole amounts read without ".00" (1,168,000); anything with cents keeps two places.
 	const places = /^0*$/u.test(cents) ? 0 : currency === undefined ? Math.min(cents.length, 2) : 2;
 	const fraction = { minimumFractionDigits: places, maximumFractionDigits: places };
-	return new Intl.NumberFormat(locale, { ...fraction, ...style }).format(
+	return numberFormat(locale, { ...fraction, ...style }).format(
 		// Intl formats decimal text exactly (ES2023 NumberFormat v3); the type only lacks the brand.
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion
 		text as `${number}`,
@@ -134,13 +145,13 @@ function exactText(text: string, currency: string | undefined, locale?: string):
 export function formatTick(value: number, column?: ResultColumn, locale?: string): string {
 	if (column?.format === "percent")
 		// A fraction (0.55) is what Intl's percent multiplies; points (55) are divided first.
-		return new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 1 }).format(
+		return numberFormat(locale, { style: "percent", maximumFractionDigits: 1 }).format(
 			column.fraction === true ? value : value / 100,
 		);
 	if (column?.format === "duration") return durationText(value, locale);
 	const currency = currencyOf(column?.unit);
 	const style = currency === undefined ? {} : { style: "currency" as const, currency };
-	return new Intl.NumberFormat(locale, {
+	return numberFormat(locale, {
 		notation: "compact",
 		maximumFractionDigits: 1,
 		...style,
@@ -183,8 +194,9 @@ export function formatInstant(text: string, locale?: string, timeZone?: string):
 }
 
 /**
- * The bucket an instant starts, named at its grain in a zone, as the chart names it: a drill's
- * time step ("Nov 9" for a day or week, "Jul 2026" for a month), never a clock time.
+ * The bucket an instant starts, named at its grain in a zone, as a chart names it: "Nov 9" for
+ * a day or week, "Jul 2026" for a month, and a date with its clock time for an hour. A text
+ * that is not a time is given back as it is, as `formatInstant` gives it.
  */
 export function formatInstantAt(
 	text: string,

@@ -49,6 +49,30 @@ function fullOf(style: MeasureStyle): Intl.NumberFormatOptions {
 	return { maximumFractionDigits: style.percent === true ? 1 : 2 };
 }
 
+/** Below this a plain number has no figure left in two decimals: 0.0031 would be written "0". */
+const FINE = 0.1;
+/** Below this a number's leading zeros run long, and it is written by its power of ten. */
+const MINUTE = 1e-6;
+
+/**
+ * How a plain number too small for two decimals is written: by its first two figures (0.0031,
+ * never "0"), and by its power of ten when even those sit past a run of zeros (5E−324), so a
+ * value that is not zero is never written as zero and a fall from 0.0042 to 0.0031 is not
+ * called no change. Money keeps its cents and a percent its tenths, by their own conventions,
+ * and whole things have no fractions: for those, and for any number a tenth or more, nothing.
+ */
+function fineOf(style: MeasureStyle, unit: Intl.NumberFormatOptions) {
+	const plain = style.currency === undefined && style.percent !== true && style.whole !== true;
+	const figures = { ...unit, maximumSignificantDigits: 2 };
+	const small = new Intl.NumberFormat(style.locale, figures);
+	const minute = new Intl.NumberFormat(style.locale, { ...figures, notation: "scientific" });
+	return (value: number): string | undefined => {
+		const size = Math.abs(value);
+		if (!plain || !(size > 0) || size >= FINE) return undefined;
+		return (size < MINUTE ? minute : small).format(value);
+	};
+}
+
 /** A measure whose values are plain numbers, money or percents, formatted by the locale's rules. */
 export function measure(label: string, style: MeasureStyle = {}): Measure {
 	const unit = unitOf(style);
@@ -63,11 +87,12 @@ export function measure(label: string, style: MeasureStyle = {}): Measure {
 	const short = (value: number) =>
 		percent && Math.abs(value) >= 0.1 ? whole.format(value) : compact.format(value);
 	const full = new Intl.NumberFormat(style.locale, { ...unit, ...fullOf(style) });
+	const fine = fineOf(style, unit);
 	return {
 		label,
 		...(percent ? { share: true } : {}),
-		tick: (value) => typeset(short(value)),
-		text: (value) => typeset(full.format(value)),
+		tick: (value) => typeset(fine(value) ?? short(value)),
+		text: (value) => typeset(fine(value) ?? full.format(value)),
 		...(style.whole === undefined ? {} : { whole: style.whole }),
 		// A percent is a rate: it is never summed.
 		additive: style.additive ?? !percent,

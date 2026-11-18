@@ -1,6 +1,6 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { arrowed, changeWritten, topAsWritten } from "../src/data/format";
+import { arrowed, changeWritten, measure as measureOf, topAsWritten } from "../src/data/format";
 import { measures, numbers, pointsWriters } from "./arbitraries";
 import { wayAsWritten } from "./scene-reads";
 
@@ -106,6 +106,22 @@ describe("the top of some things, as they are written", () => {
 				);
 				expect(top?.at).toBe(topOwed(values, from, measure.text));
 			}),
+		);
+	});
+});
+
+describe("a plain number, as it is written", () => {
+	it("is never written as zero is unless it is zero, in full or on an axis: a small value keeps its first figures", () => {
+		const plain = measureOf("Value");
+		const zero = [plain.text(0), plain.tick(0)];
+		fc.assert(
+			fc.property(
+				fc.double({ noNaN: true, noDefaultInfinity: true }).filter((value) => value !== 0),
+				(value) => {
+					expect(zero).not.toContain(plain.text(value));
+					expect(zero).not.toContain(plain.tick(value));
+				},
+			),
 		);
 	});
 });

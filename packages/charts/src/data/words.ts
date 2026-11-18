@@ -33,6 +33,8 @@ export type Words = {
 	histogram: {
 		/** Names how many values a bin holds. */
 		count: string;
+		/** Names a bin by its two edges, as a pointer's title: "400 to 450". */
+		range: (from: string, to: string) => string;
 	};
 };
 
@@ -50,7 +52,7 @@ export const ENGLISH: Words = {
 		ofStepBefore: (percent) => `${percent} of the step before`,
 	},
 	waterfall: { runningTotal: (value) => `running total ${value}` },
-	histogram: { count: "Count" },
+	histogram: { count: "Count", range: (from, to) => `${from} to ${to}` },
 };
 
 /** The words a chart is drawn with: the host's, else English. */

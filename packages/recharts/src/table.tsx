@@ -40,34 +40,38 @@ function ChartTable({
 	kind: "line" | "bar";
 }) {
 	const { points, series } = drawn;
+	// The table is hidden by a box around it: a table takes the width of what it holds whatever
+	// width it is told, so the class on the table itself would widen a narrow page.
 	return (
-		<table className="dd-sr-only">
-			<caption>
-				{props.messages.chartTable({ title: props.widget.title, kind, points: points.length })}
-			</caption>
-			<thead>
-				<tr>
-					<td />
-					{series.map((s) => (
-						<th key={s.key} scope="col">
-							{s.label}
-						</th>
-					))}
-				</tr>
-			</thead>
-			<tbody>
-				{points.map((point, place) => (
-					<tr key={point.x}>
-						<th scope="row">{point.x}</th>
+		<div className="dd-sr-only">
+			<table>
+				<caption>
+					{props.messages.chartTable({ title: props.widget.title, kind, points: points.length })}
+				</caption>
+				<thead>
+					<tr>
+						<td />
 						{series.map((s) => (
-							<td key={s.key}>
-								{cellText(props, drawn, { place, series: s, value: point[s.key] })}
-							</td>
+							<th key={s.key} scope="col">
+								{s.label}
+							</th>
 						))}
 					</tr>
-				))}
-			</tbody>
-		</table>
+				</thead>
+				<tbody>
+					{points.map((point, place) => (
+						<tr key={point.x}>
+							<th scope="row">{point.x}</th>
+							{series.map((s) => (
+								<td key={s.key}>
+									{cellText(props, drawn, { place, series: s, value: point[s.key] })}
+								</td>
+							))}
+						</tr>
+					))}
+				</tbody>
+			</table>
+		</div>
 	);
 }
 

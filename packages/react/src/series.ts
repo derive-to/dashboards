@@ -60,6 +60,7 @@ export function toSeries(answer: Answer, format: CellFormat = {}, slots?: Series
 		...drawn,
 		...bucketsOf(answer, shape.keys, xs),
 		isOther: (point) => isMarked(xs[point] ?? null, "other"),
+		xAt: (point) => xs[point] ?? null,
 		rowAt: (point, key) => {
 			const index = typeof point === "number" ? point : drawn.points.indexOf(point);
 			return at.get(`${String(index)}|${key}`) ?? at.get(`${String(index)}|*`);
@@ -84,6 +85,8 @@ export type Drawn = {
 	buckets?: readonly (TimeBucket | undefined)[];
 	/** Whether a point stands for the values a limit folded together: its x is Other. */
 	isOther: (point: number) => boolean;
+	/** A point's raw x cell, as the answer has it; null for a point with none. What a point is of, however it reads. */
+	xAt: (point: number) => ResultCell;
 	rowAt: (point: number | Point, seriesKey: string) => number | undefined;
 };
 
@@ -98,7 +101,7 @@ type Shape = {
 };
 type Rows = readonly { row: ResultRows[number]; index: number }[];
 /** What a shape draws, and each point's raw x cell, in the points' order. */
-type Drew = Omit<Drawn, "rowAt" | "buckets" | "isOther"> & { xs: readonly ResultCell[] };
+type Drew = Omit<Drawn, "rowAt" | "buckets" | "isOther" | "xAt"> & { xs: readonly ResultCell[] };
 
 /** Each point's time bucket, when the x axis is the answer's time column. */
 function bucketsOf(answer: Answer, keys: readonly number[], xs: readonly ResultCell[]) {
@@ -215,26 +218,6 @@ function splitKey(cells: readonly ResultCell[]): string {
 	const [only] = cells;
 	if (cells.length === 1 && only !== undefined && isMark(only)) return only.mark;
 	return `s${JSON.stringify(cells.length === 1 ? (only ?? null) : cells)}`;
-}
-
-/**
- * The answer's row behind a point (or its place) of a series, for `drill.open(row,
- * series.column.id)`; undefined for a point no row stands behind.
- */
-export const rowAt = (drawn: Drawn, point: number | Point, seriesKey: string): number | undefined =>
-	drawn.rowAt(point, seriesKey);
-
-/** The answer's own cell behind a point of a series, as its column writes it; none with no row. */
-export function pointText(
-	answer: Pick<TileAnswer, "columns" | "rows">,
-	drawn: Drawn,
-	at: { point: number | Point; series: Series },
-	format: CellFormat = {},
-): string | undefined {
-	const row = drawn.rowAt(at.point, at.series.key);
-	const column = answer.columns.indexOf(at.series.column);
-	const cell = row === undefined ? undefined : answer.rows[row]?.[column];
-	return cell === undefined ? undefined : formatCell(cell, at.series.column, format);
 }
 
 /**

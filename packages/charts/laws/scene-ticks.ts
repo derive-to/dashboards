@@ -19,9 +19,10 @@ export type Axis = { ticks: readonly Tick[]; reads: Pick<Measure, "text" | "tick
 /** The scale fitted from the marks: the places of the two anchors it was fitted through, and the value at a place. */
 export type Fitted = { from: number; to: number; value: (at: number) => number };
 
-/** Whether a tick's words are a number ("$1.2K", "−4.5%", "2026"), not a name ("Mar", "Q3"). */
+/** Whether a tick's words are a number ("$1.2K", "−4.5%", "2026", "5E−7"), not a name ("Mar", "Q3"). */
 export const numeric = (text: string) =>
-	/\d/u.test(text) && !/\p{L}/u.test(text.replace(/[KMBT]$/u, ""));
+	/\d/u.test(text) &&
+	!/\p{L}/u.test(text.replace(/[KMBT]$/u, "").replace(/(?<=\d)E(?=[−-]?\d)/u, ""));
 
 /** Every text of some marks, a group's children too. */
 const textsIn = (nodes: readonly SceneNode[]) =>
@@ -68,15 +69,17 @@ const SHORT: Readonly<Record<string, number>> = { K: 1e3, M: 1e6, B: 1e9, T: 1e1
 
 /**
  * The amount a number's words say, in the units they are written in ("−$1.2K" is −1,200, "45%"
- * is 45): enough to tell which of two numbers written by one writer is the larger. Not a number
- * for words that hold none.
+ * is 45, "5E−7" is five ten-millionths): enough to tell which of two numbers written by one
+ * writer is the larger. Its sign is the one before its figures, not its power of ten's. Not a
+ * number for words that hold none.
  */
 function amountOf(text: string): number {
-	const found = /(\d[\d,]*(?:\.\d+)?|\.\d+)\s*([KMBT])?/u.exec(text);
+	const found = /(\d[\d,]*(?:\.\d+)?|\.\d+)(?:E([−-]?\d+))?\s*([KMBT])?/u.exec(text);
 	if (found === null) return Number.NaN;
 	const digits = Number((found[1] ?? "").replaceAll(",", ""));
-	const sign = /[−-]/u.test(text) ? -1 : 1;
-	return sign * digits * (SHORT[found[2] ?? ""] ?? 1);
+	const power = Number((found[2] ?? "0").replace("−", "-"));
+	const sign = /[−-]/u.test(text.slice(0, found.index)) ? -1 : 1;
+	return sign * digits * 10 ** power * (SHORT[found[3] ?? ""] ?? 1);
 }
 
 /** Whether some value between two writes as a text: the text's amount lies between theirs, as one writer writes them. */

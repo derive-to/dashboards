@@ -59,8 +59,11 @@ const numberOf = (cell: ResultCell | undefined): number | undefined => {
 
 const PLAIN_DECIMAL = /^-?\d+(\.\d+)?$/u;
 
-/** A cell's exact digits ("12.50"), when it has them: exact cells, and whole JS numbers. */
-const digitsOf = (cell: ResultCell | undefined): string | undefined => {
+/**
+ * A cell's exact digits ("12.50"), when it has them: exact cells written as plain decimals, and
+ * whole numbers a float holds exactly; undefined for any other float, whose digits are not exact.
+ */
+export const exactDigits = (cell: ResultCell | undefined): string | undefined => {
 	if (typeof cell === "number") return Number.isSafeInteger(cell) ? String(cell) : undefined;
 	if (cell !== null && typeof cell === "object" && "v" in cell && typeof cell.v === "string")
 		return PLAIN_DECIMAL.test(cell.v) ? cell.v : undefined;
@@ -97,7 +100,7 @@ function exactDifference(a: string, b: string, type: "int" | "decimal"): Differe
  * floats; its sign and its size as a cell to format. Undefined when either is not a number.
  */
 function difference(now: ResultCell | undefined, was: ResultCell): Difference | undefined {
-	const [a, b] = [digitsOf(now), digitsOf(was)];
+	const [a, b] = [exactDigits(now), exactDigits(was)];
 	if (a === undefined || b === undefined) return floatDifference(now, was);
 	const type = typeof now === "object" && now !== null && "t" in now ? now.t : "decimal";
 	return exactDifference(a, b, type);

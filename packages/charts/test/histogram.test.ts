@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { histogramChart, type Measure, measure, OTHER, pairKey, type Scene } from "../src/index";
+import {
+	ENGLISH,
+	histogramChart,
+	type Measure,
+	measure,
+	OTHER,
+	pairKey,
+	type Scene,
+} from "../src/index";
 import { MARK, roundedEnd } from "../src/theme";
 import { env, first, of, sized, stopsOf, texts } from "./helpers";
 
@@ -96,6 +104,18 @@ describe("a histogram", () => {
 		expect(stop.items.map((i) => [i.key, i.label, i.value, i.aside])).toEqual([
 			["count", "Count", "3", "60%"],
 		]);
+	});
+
+	it("names a bin to a pointer in the host's words: the edges are the measure's, the word between them the host's", () => {
+		const range = (from: string, to: string) => `${from} bis ${to}`;
+		const words = { ...ENGLISH, histogram: { count: "Anzahl", range } };
+		const scene = histogramChart(
+			[1, 2, 3, 4, 5, 6],
+			{ measure: measure("Sitze") },
+			{ ...env, words },
+		);
+		expect(stopsOf(scene).map((stop) => stop.title)).toContain("2 bis 4");
+		expect(stopsOf(scene).filter((stop) => stop.title.includes(" to "))).toEqual([]);
 	});
 
 	it("names a bin in full to a pointer, as the summary does, and short under the bars", () => {

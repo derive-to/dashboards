@@ -8,7 +8,6 @@ import type {
 } from "@derive-to/dashboards-charts";
 import {
 	parseTextTime,
-	type ResultCell,
 	type ResultColumn,
 	type TileAnswer,
 	type TimeBucket,
@@ -20,6 +19,7 @@ import {
 	formatTick,
 	OTHER_KEY,
 	type Point,
+	pointCell,
 	pointText,
 	type Series,
 } from "@derive-to/dashboards-react";
@@ -165,27 +165,12 @@ function sumOf(point: Point, series: readonly Series[]): Value {
 }
 
 /**
- * The answer's own cell behind a point of a series; undefined when no row stands behind it.
- * The lookup is the dashboards' own, inside `pointText` (`packages/react/src/series.ts`), which
- * formats the cell it finds; this copies it until that package exports the cell itself.
- */
-function cellOf(
-	drawn: Drawn,
-	point: number,
-	at: From & { series: Series },
-): ResultCell | undefined {
-	const row = drawn.rowAt(point, at.series.key);
-	const column = at.answer.columns.indexOf(at.series.column);
-	return row === undefined ? undefined : at.answer.rows[row]?.[column];
-}
-
-/**
  * A summed bar's value as the answer would write it: the exact sum of its parts' cells, in their
  * column; undefined when a part has no cell or none core reads exactly.
  */
 function sumText(drawn: Drawn, point: number, at: From & { series: readonly Series[] }) {
 	const parts = at.series.filter((s) => typeof drawn.points[point]?.[s.key] === "number");
-	const cells = parts.map((s) => cellOf(drawn, point, { ...at, series: s }));
+	const cells = parts.map((s) => pointCell(at.answer, drawn, { point, series: s }));
 	const [first] = parts;
 	const known = cells.flatMap((cell) => (cell === undefined ? [] : [cell]));
 	const sum = known.length === cells.length ? exactSum(known) : undefined;
@@ -218,7 +203,7 @@ function textOf(drawn: Drawn, point: number, at: From & { series: readonly Serie
 export function barRowsOf(drawn: Drawn, at: From & { series: readonly Series[] }): Keyed<BarRow[]> {
 	const [only] = at.series;
 	const own = only === undefined || at.series.length !== 1 ? undefined : at.colors?.[only.label];
-	const keyed = keyedPoints(drawn, at.answer);
+	const keyed = keyedPoints(drawn);
 	const data = keyed.map(({ point, i, key }): BarRow => {
 		const other = drawn.isOther(i);
 		return {

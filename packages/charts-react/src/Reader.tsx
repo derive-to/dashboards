@@ -1,4 +1,5 @@
 import type { HoverColumn, HoverItem, HoverStop, Scene } from "@derive-to/dashboards-charts";
+import { memo } from "react";
 import type { Lit } from "./useStop";
 
 // What a screen reader is told of a chart: the chart as a table, read with a screen reader's
@@ -42,39 +43,50 @@ type TableOf = { scene: Scene; caption?: string | undefined; noValue?: string | 
  * column per item key, under the caption given. A stop with no value in a column (a gap) has
  * `noValue` there, the caller's word for a missing value; blank when left out.
  */
-export function SceneTable({ scene, caption, noValue = "" }: TableOf) {
+function TableOfScene({ scene, caption, noValue = "" }: TableOf) {
 	const stops = scene.hover?.stops ?? [];
 	if (scene.hover === undefined || stops.length === 0) return null;
 	const columns = columnsOf(scene.hover);
+	// The table is hidden by a box around it: a table takes the width of what it holds whatever
+	// width it is told, so the class on the table itself would widen a narrow page.
 	return (
-		<table className="dd-sr-only">
-			{caption === undefined ? null : <caption>{caption}</caption>}
-			<thead>
-				<tr>
-					<td />
-					{columns.map((column) => (
-						<th key={column.key} scope="col">
-							{column.label}
-						</th>
-					))}
-				</tr>
-			</thead>
-			<tbody>
-				{stops.map((stop) => {
-					const cells = new Map(stop.items.map((item) => [item.key, cellText(item)]));
-					return (
-						<tr key={stop.key}>
-							<th scope="row">{rowTitle(stop)}</th>
-							{columns.map((column) => (
-								<td key={column.key}>{cells.get(column.key) ?? noValue}</td>
-							))}
-						</tr>
-					);
-				})}
-			</tbody>
-		</table>
+		<div className="dd-sr-only">
+			<table>
+				{caption === undefined ? null : <caption>{caption}</caption>}
+				<thead>
+					<tr>
+						<td />
+						{columns.map((column) => (
+							<th key={column.key} scope="col">
+								{column.label}
+							</th>
+						))}
+					</tr>
+				</thead>
+				<tbody>
+					{stops.map((stop) => {
+						const cells = new Map(stop.items.map((item) => [item.key, cellText(item)]));
+						return (
+							<tr key={stop.key}>
+								<th scope="row">{rowTitle(stop)}</th>
+								{columns.map((column) => (
+									<td key={column.key}>{cells.get(column.key) ?? noValue}</td>
+								))}
+							</tr>
+						);
+					})}
+				</tbody>
+			</table>
+		</div>
 	);
 }
+
+/**
+ * The hidden table, drawn again only when its scene, caption or word for no value change: a
+ * pointer moving over the chart lights a new stop many times a second, and the table is most of
+ * a chart's elements.
+ */
+export const SceneTable = memo(TableOfScene);
 
 /** An item as a phrase: its name, its value, and what it is read against. */
 export const itemText = (item: HoverItem) =>

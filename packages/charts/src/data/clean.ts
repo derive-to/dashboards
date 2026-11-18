@@ -1,3 +1,4 @@
+import { otherLast } from "./rows";
 import type { Series, TimeTable, Value } from "./types";
 
 // A number that is not finite (a division by zero upstream, a failed parse) is not a value a
@@ -34,4 +35,13 @@ export function finiteRange(
 ): readonly [number, number] | undefined {
 	if (range?.every((end) => Number.isFinite(end)) !== true) return undefined;
 	return range[0] <= range[1] ? range : [range[1], range[0]];
+}
+
+/**
+ * A table cleaned for a chart of one panel per series: Other, the rest of the whole, is put
+ * last wherever a host gave it, as every chart draws it last.
+ */
+export function panelTable(table: TimeTable): TimeTable {
+	const cleaned = cleanTable(table);
+	return { ...cleaned, series: otherLast(cleaned.series) };
 }

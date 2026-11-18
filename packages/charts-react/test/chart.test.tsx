@@ -115,9 +115,11 @@ describe("a chart", () => {
 		expect(onHover.mock.calls).toEqual([[SCENE.hover?.stops[2]]]);
 	});
 
-	it("carries a table with a row per stop, under its caption, the summary said only by the chart", () => {
+	it("carries a table with a row per stop, hidden by a box around it, under its caption, the summary said only by the chart", () => {
 		render(<Chart draw={draw} width={200} height={100} caption="Signups by month" />);
 		expect(screen.getByRole("table").hasAttribute("aria-label")).toBe(false);
+		expect(screen.getByRole("table").className).toBe("");
+		expect(screen.getByRole("table").parentElement?.className).toBe("dd-sr-only");
 		expect(texts("caption")).toEqual(["Signups by month"]);
 		expect(texts("tbody tr")).toEqual(["Jan120", "Feb140", "Mar90"]);
 	});

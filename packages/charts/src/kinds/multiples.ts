@@ -1,4 +1,4 @@
-import { cleanTable } from "../data/clean";
+import { panelTable } from "../data/clean";
 import type { Env, Header, Reference, TimeTable } from "../data/types";
 import { bare, headerNodes } from "../layout/frame";
 import { moreLine } from "../marks/more";
@@ -45,7 +45,7 @@ export type MultiplesOptions = Header & {
 
 /** Small multiples of series over time: one panel each, on one axis unless told otherwise. */
 export function multiplesChart(given: TimeTable, options: MultiplesOptions, env: Env): Scene {
-	const table = cleanTable(given);
+	const table = panelTable(given);
 	const { panels, plot, hidden, moreY } = layoutOf(table, options, env);
 	const summary = describeMultiples(table, {
 		...wordingOf(table, options, env),

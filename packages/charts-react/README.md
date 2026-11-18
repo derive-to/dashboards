@@ -77,11 +77,9 @@ it.
   ("None") names a group with no value, not a number. So a tile's tooltip and live text say
   "Nov 9. –" at a gap until `Messages` has a spoken word for it, which `Chart` would then take
   apart from the table's.
-- **Rules this package holds for others.** Which cells have exact
-  digits (`digitsOf` in `src/exact-sum.ts`) is the number tile's rule, and the cell behind a
-  point (`cellOf` in `src/from-answer.ts`) is the lookup inside the dashboards' `pointText`,
-  and which column is a point's x (`xCellOf` in `src/point-keys.ts`) is `toSeries`'s; all three
-  are copied until `@derive-to/dashboards-react` exports them. So is the " · " that joins a
-  split's measure to its part ("Done · high" in `src/plan.ts`), which the dashboards' `toSeries`
-  joins a split's names with. The focus ring on a chart's
-  box repeats the theme's ring for what opens, which does not reach a `.dd-chart`.
+- **Two things this package repeats.** The " · " that joins a split's measure to its part
+  ("Done · high" in `src/plan.ts`) is the one the dashboards' `toSeries` joins a split's names
+  with, written again here. The focus ring on a chart's box repeats the theme's ring for what
+  opens, which does not reach a `.dd-chart`. (Which cells have exact digits, the cell behind a
+  point and a point's raw x are read from `@derive-to/dashboards-react`: `exactDigits`,
+  `pointCell`, `toSeries(answer).xAt`.)

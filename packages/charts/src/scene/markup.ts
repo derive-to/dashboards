@@ -13,17 +13,27 @@ function allowed(char: string): boolean {
 }
 
 /**
+ * A text with nothing to leave out and nothing to escape, as nearly every text of a picture is
+ * (path data, numbers, names): every character one XML allows, and none of `&`, `<`, `>`, `"`.
+ * Such a text is written as it is, with no pass over its characters one by one.
+ */
+const PLAIN =
+	/^[\t\n\r\u0020\u0021\u0023-\u0025\u0027-\u003B\u003D\u003F-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]*$/u;
+
+/**
  * A text safe inside an element or an attribute. Control characters XML does not allow are
  * left out: a label holding one must not make the whole picture unreadable to a strict reader.
  */
 export const escapeText = (text: string) =>
-	Array.from(text)
-		.filter((char) => allowed(char))
-		.join("")
-		.replaceAll("&", "&amp;")
-		.replaceAll("<", "&lt;")
-		.replaceAll(">", "&gt;")
-		.replaceAll('"', "&quot;");
+	PLAIN.test(text)
+		? text
+		: Array.from(text)
+				.filter((char) => allowed(char))
+				.join("")
+				.replaceAll("&", "&amp;")
+				.replaceAll("<", "&lt;")
+				.replaceAll(">", "&gt;")
+				.replaceAll('"', "&quot;");
 
 /**
  * A short stamp of a text (FNV-1a), for the ids of a picture given no prefix: two different
