@@ -1,6 +1,6 @@
 import { assert, double, property } from "fast-check";
 import { describe, expect, it } from "vitest";
-import { endRoom, niceTicks, percentTicks, yAxis } from "../src/axis";
+import { axisWidth, endRoom, niceTicks, percentTicks, yAxis } from "../src/axis";
 
 describe("a percent axis", () => {
 	it("ticks on round steps just past the data", () => {
@@ -50,6 +50,18 @@ describe("the labels of a value axis", () => {
 				expect(misread).toEqual([]);
 			}),
 		);
+	});
+
+	it("have the room of the longest: a duration's ticks are written whole, and short ticks keep the usual width", () => {
+		const wait = { ...RATE, format: "duration" as const };
+		const axis = yAxis(
+			[{ key: "a", label: "A", column: wait, axis: "left" }],
+			[{ x: "x", a: 100 }],
+			"en-US",
+		);
+		// "1.67 min" is eight characters at about seven pixels, and twelve of room.
+		expect([axis.tickFormatter(100), axisWidth(axis)]).toEqual(["1.67 min", 68]);
+		expect(axisWidth(yAxis(ONE_SERIES, [{ x: "x", a: 8 }], "en-US"))).toBe(56);
 	});
 
 	it("read 0.025, 0.05, 0.075, 0.1, 0.125 for data that reaches 0.12, where each of the last four read 0.1", () => {

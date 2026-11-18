@@ -642,9 +642,9 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: flex-end;
-		gap: 10px;
-		/* Room before the bar, so it reads as its own number's and not the last column's. */
-		margin-inline-start: 16px;
+		gap: 8px;
+		/* Room before the bar, three times what parts it from its number, so it reads as that number's and not the last column's. */
+		margin-inline-start: 24px;
 	}
 	.dd-table-bar-track {
 		inline-size: 56px;

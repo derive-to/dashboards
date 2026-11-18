@@ -185,6 +185,19 @@ describe("an answer as CSV", () => {
 		);
 	});
 
+	it("writes a number a driver handed over as text as the number it is in a column of numbers, every digit, and as text anywhere else", () => {
+		const rows: ResultCell[][] = [
+			["-12", "-12", "9007199254740993.25", "0.425"],
+			["=1+1", "=1+1", " 7 ", "n/a"],
+		];
+		expect(
+			exportRows({ columns: [reason, sessions, revenue, share], rows }, ENGLISH).slice(1),
+		).toEqual([
+			["'-12", "-12", "9007199254740993.25", "42.5%"],
+			["'=1+1", "'=1+1", "7", "n/a"],
+		]);
+	});
+
 	it("guards the words a host gives Other and a total, as it guards any text", () => {
 		const rows: ResultCell[][] = [
 			[{ mark: "other" }, 4],

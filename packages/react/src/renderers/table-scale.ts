@@ -19,7 +19,13 @@ const wholeOf = (column: ResultColumn) => (column.fraction === true ? 1 : 100);
 /** A cell's size as a float: nothing for a cell with no number, infinite for an exact amount past what a float holds. */
 const sizeOf = (cell: ResultCell) => {
 	const digits = exactDigits(cell);
-	return Math.abs(digits === undefined ? (plotValue(cell) ?? 0) : Number(digits));
+	return Math.abs(digits === undefined ? (numberOf(cell) ?? 0) : Number(digits));
+};
+
+/** A cell's number, when it has one: a cell that is not a number has none, as an empty cell has none. */
+const numberOf = (cell: ResultCell) => {
+	const value = plotValue(cell);
+	return value === null || Number.isNaN(value) ? null : value;
 };
 
 /**
@@ -48,7 +54,7 @@ export const measurable = (scale: number) => Number.isFinite(scale);
  * value, or a column with nothing to measure against.
  */
 export function reachOf(cell: ResultCell, scale: number): number {
-	const value = plotValue(cell);
+	const value = numberOf(cell);
 	if (value === null || !(scale > 0) || !measurable(scale)) return 0;
 	return Math.min(1, Math.abs(value) / scale);
 }
@@ -60,7 +66,7 @@ export function rangeOf(
 ): { least: number; most: number } | undefined {
 	const values = rows
 		.filter((cells) => !isTotal(cells))
-		.flatMap((cells) => plotValue(cells[at] ?? null) ?? []);
+		.flatMap((cells) => numberOf(cells[at] ?? null) ?? []);
 	const [first] = values;
 	if (first === undefined) return undefined;
 	return values.reduce(
@@ -78,7 +84,7 @@ export function depthOf(
 	cell: ResultCell,
 	range: { least: number; most: number } | undefined,
 ): number | undefined {
-	const value = plotValue(cell);
+	const value = numberOf(cell);
 	if (value === null || range === undefined) return undefined;
 	const at = (span: number, from: number) => (span > 0 ? Math.min(1, Math.max(0, from / span)) : 1);
 	const span = range.most - range.least;

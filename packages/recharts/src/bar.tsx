@@ -13,7 +13,7 @@ import {
 	XAxis,
 	YAxis,
 } from "recharts";
-import { endRoom, yAxis } from "./axis";
+import { axisWidth, endRoom, yAxis } from "./axis";
 import { type Focused, openPoint } from "./marks";
 import {
 	CHART,
@@ -78,7 +78,7 @@ function barAxes(
 	return overTime ? (
 		<>
 			<XAxis dataKey="x" {...AXIS} interval="preserveStartEnd" minTickGap={12} />
-			<YAxis {...AXIS} width={56} {...values} />
+			<YAxis {...AXIS} width={axisWidth(values)} {...values} />
 		</>
 	) : (
 		<>

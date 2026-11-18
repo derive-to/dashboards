@@ -4,6 +4,7 @@ import {
 	type ResultColumn,
 	type TileAnswer,
 } from "@derive-to/dashboards-core";
+import { isNumeric } from "../columns";
 import type { Messages } from "../messages";
 import { digitsOf, moved } from "../renderers/exact";
 
@@ -30,30 +31,28 @@ function headingOf(column: ResultColumn): string {
 }
 
 /**
- * A number as a spreadsheet reads it: its own digits as a plain decimal, and a percent in
- * percent points with its sign (42.5%). A percent held as a fraction has its point moved two
- * places as text; no value is put through a float on the way. A cell that is no finite number
- * (not a number at all, or an exact cell whose text is none) is written as the text it is,
- * guarded as any text is.
+ * A number's digits as a spreadsheet reads them: as they are, and a percent in percent points
+ * with its sign (42.5%). A percent held as a fraction has its point moved two places as text;
+ * no value is put through a float on the way.
  */
-function numberText(
-	cell: Extract<ResultCell, number | { v: string }>,
-	column: ResultColumn,
-): string {
-	const digits = digitsOf(cell);
-	if (digits === undefined) return guarded(typeof cell === "number" ? String(cell) : cell.v);
-	if (column.format !== "percent") return digits;
-	return `${column.fraction === true ? moved(digits, 2) : digits}%`;
-}
+const written = (digits: string, column: ResultColumn) =>
+	column.format === "percent" ? `${column.fraction === true ? moved(digits, 2) : digits}%` : digits;
 
-/** One cell: nothing for no value, the fold's word for a mark, true or false, a text guarded, a number's digits. */
+/**
+ * One cell: nothing for no value, the fold's word for a mark, true or false, a number's own
+ * digits as a plain decimal, and any other text guarded. A text is a number only in a column
+ * of numbers, where a driver may hand one over as text: "-12" there is a number, never a
+ * formula. A cell of a number's kind that is no finite number (not a number, or an exact cell
+ * whose text is none) is written as the text it is, guarded as any text.
+ */
 function cellText(cell: ResultCell, column: ResultColumn, words: Words): string {
 	if (cell === null) return "";
 	// A fold's word is the host's own text, so it is guarded as any text is.
 	if (isMark(cell)) return guarded(cell.mark === "all" ? words.total : words.other);
 	if (typeof cell === "boolean") return String(cell);
-	if (typeof cell === "string") return guarded(cell);
-	return numberText(cell, column);
+	const digits = typeof cell === "string" && !isNumeric(column) ? undefined : digitsOf(cell);
+	if (digits !== undefined) return written(digits, column);
+	return guarded(typeof cell === "object" ? cell.v : String(cell));
 }
 
 /** The answer as rows of texts: its headings, then each row, every cell as it is exported. `words` name Other and a total. */

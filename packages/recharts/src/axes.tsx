@@ -1,6 +1,6 @@
 import type { TileRendererProps } from "@derive-to/dashboards-react";
 import { YAxis } from "recharts";
-import { yAxis } from "./axis";
+import { axisWidth, yAxis } from "./axis";
 import type { toSeries } from "./series";
 
 /**
@@ -11,22 +11,25 @@ export function yAxes(drawn: ReturnType<typeof toSeries>, locale: string | undef
 	const sides = (["left", "right"] as const).filter((side) =>
 		drawn.series.some((s) => s.axis === side),
 	);
-	return sides.map((side) => (
-		<YAxis
-			key={side}
-			yAxisId={side}
-			orientation={side}
-			tickLine={false}
-			axisLine={false}
-			stroke="var(--dd-muted)"
-			width={56}
-			{...yAxis(
-				drawn.series.filter((s) => s.axis === side),
-				drawn.points,
-				locale,
-			)}
-		/>
-	));
+	return sides.map((side) => {
+		const axis = yAxis(
+			drawn.series.filter((s) => s.axis === side),
+			drawn.points,
+			locale,
+		);
+		return (
+			<YAxis
+				key={side}
+				yAxisId={side}
+				orientation={side}
+				tickLine={false}
+				axisLine={false}
+				stroke="var(--dd-muted)"
+				width={axisWidth(axis)}
+				{...axis}
+			/>
+		);
+	});
 }
 
 /** The values a chart leaves to the table (a third unit, or more than a split draws), named. */

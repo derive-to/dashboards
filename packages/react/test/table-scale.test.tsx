@@ -42,6 +42,19 @@ describe("what a column's bars are measured against", () => {
 		expect(measurable(scaleOf(rows([int(40)], null), 1, count))).toBe(true);
 	});
 
+	it("passes over a cell that is not a number, as it passes over an empty one: the others keep their bars and shades", () => {
+		const given = rows([1, Number.NaN, 5, 3], null);
+		const scale = scaleOf(given, 1, count);
+		expect([scale, reachOf(5, scale), reachOf(Number.NaN, scale)]).toEqual([5, 1, 0]);
+		const range = rangeOf(given, 1);
+		expect(range).toEqual({ least: 1, most: 5 });
+		expect([depthOf(1, range), depthOf(3, range), depthOf(Number.NaN, range)]).toEqual([
+			0,
+			0.5,
+			undefined,
+		]);
+	});
+
 	it("is nothing for a column with no value: no bar reaches along it", () => {
 		expect(scaleOf(rows([null, null], null), 1, count)).toBe(0);
 		expect(reachOf(int(5), 0)).toBe(0);

@@ -88,6 +88,20 @@ function axisFormat(series: readonly Series[], locale?: string) {
 /** About how wide a character of a tick's text is drawn, in pixels. */
 const TICK_CHAR = 7;
 
+/** The width a value axis is given when its ticks are short. */
+const AXIS_WIDTH = 56;
+
+/**
+ * A value axis's width up the side of a chart: the room its longest tick's text takes, and
+ * never under the usual. A tick is written whole on one line: "1.67 min" in the usual width
+ * broke over two and lost its end.
+ */
+export function axisWidth(axis: ReturnType<typeof yAxis>): number {
+	const ticks = "ticks" in axis ? axis.ticks : [];
+	const longest = Math.max(0, ...ticks.map((tick) => axis.tickFormatter(tick).length));
+	return Math.max(AXIS_WIDTH, longest * TICK_CHAR + 12);
+}
+
 /**
  * The room a chart whose bars lie down keeps past the end of its value axis. The last tick's
  * text is centred on the end of the axis, so half of it stands past the end: with no room
