@@ -1,0 +1,170 @@
+# The bar
+
+Every Derive Dashboards audit scores against this page. It pins the comparables for each area
+so that a score means the same thing in every round, whoever runs it: **95 means as good as the
+best of the named projects at that thing**. Not their average, and not the one we like best: for
+each point in the rubric, find which comparable does it best and hold the code to that.
+
+Changing this page re-anchors every score. Do it only in a PR of its own that says why, and
+note it in the audit log on the Derive hub (`0hk33gg4`) so the trend shows the step.
+
+## Calibration
+
+On 15 Nov 2026 the filter bar fell from about 96 to about 80 with no change to its code: the
+reviewer picked stronger comparables than the round before. Both grades were honest; the bar
+moved. This page exists so that it cannot move again by accident.
+
+- **Score against these names only.** A reviewer may cite another project as an example of a
+  fix, but may not raise or lower the bar with it.
+- **A score moves only when the code moves.** Between two rounds on the same area, every point
+  gained or lost cites the commit or file that changed it. A regrade that moves without one is
+  wrong, whichever way it moves.
+- **Per-point best, not per-project best.** Metabase may be best at row-level permissions and
+  Evidence at docs-as-code; the bar for each point is whichever is best at it.
+- **Nothing planned is credited.** A "known gap" in a README, a TODO or a follow-up PR scores
+  as absent.
+- **Measured over remembered.** Where a comparable's behaviour matters to a deduction (a tick
+  format, a bundle size, a contrast ratio), check it now (its docs, its source, its npm tarball)
+  instead of quoting memory, and say what was checked.
+- **Blockers are listed apart.** A blocker does not change the arithmetic of a score; it fails
+  the audit on its own. An area cannot pass with one open.
+- **Bands** (all areas): 95+ best in class, 90 to 94 pass, 80 to 89 good with named gaps,
+  70 to 79 works with real problems a user meets, below 70 not ready to ship.
+
+## Comparables
+
+### Dashboards and BI
+
+The product as a whole: models, access, queries, drill, editing, embedding.
+
+| Project | Best at |
+| --- | --- |
+| Metabase | Embedding with row-level sandboxing, drill-through ("zoom in", "view these records"), questions a non-analyst can build, interactive embedding |
+| Lightdash | Metrics defined as code next to dbt models, a semantic layer a host owns, explore from a metric |
+| Apache Superset | Breadth of chart kinds, row-level security rules, native cross-filters, SQL Lab |
+| Evidence | BI as code (Markdown plus SQL), static builds, docs and examples you can copy |
+| Rill | Speed (sub-second dashboards on DuckDB and ClickHouse), metrics views in YAML, time comparison |
+| drizzle-cube | A Cube-style semantic layer on Drizzle, typed end to end, embeddable React dashboards, multi-tenant security context |
+
+### Library developer experience
+
+What it is like for a host team to adopt the packages.
+
+| Project | Best at |
+| --- | --- |
+| better-auth | One config file, plugins, a CLI that generates and migrates the schema, framework tabs in every doc page, errors that say what to do |
+| shadcn/ui | Own the code: a registry and `npx shadcn add`, theming with CSS variables, dark mode for free |
+| Vercel AI SDK | One API over many providers, typed results, streaming, React hooks, a doc page per task with runnable examples |
+| React Aria | Accessibility and i18n built in, hooks and components at two levels, exhaustive docs per component |
+| bazza/ui | A data-table filter component shipped through the shadcn registry: the filter-bar reference |
+| Tremor | Dashboard components and blocks you paste, Tailwind tokens, charts that look right with no options |
+
+### Charts
+
+| Project | Best at |
+| --- | --- |
+| Observable Plot | Defaults: scales, tick formats and precision, marks, faceting; a one-line data API |
+| Datawrapper | Labelling (direct labels, annotations, number formats), responsive layout, colour-blind checks, accessible output, empty states |
+| visx | Low-level React primitives, modular packages that tree-shake, explicit contracts |
+| Recharts | Declarative React charts, tooltips and legends that just work, adoption |
+| nivo | Themes, server-side rendering, many kinds with consistent props, accessibility patterns |
+| uPlot | Speed: hundreds of thousands of points in tens of milliseconds, decimation, a tiny bundle |
+
+### Engineering quality
+
+The union of the projects above, judged on their code (tests, types, module shape, release
+discipline), plus the eng-audit rubric (`.agents/skills/eng-audit/references/rubric.md`), which
+holds the repo's own rules: key rules checked by laws or hand-worked cases, one owner per rule,
+access only narrows, refuse rather than guess, standard libraries over hand-rolled code.
+
+### Which set each review uses
+
+| Review | Comparables |
+| --- | --- |
+| eng | Engineering quality |
+| dx | Library developer experience; plus Charts for chart packages, Dashboards and BI for embedding |
+| ux | Dashboards and BI for the app (viewing, filters, drill, editing); Charts for charts |
+| perf | Rill and Metabase for queries and dashboards; Observable Plot and visx for SVG charts; uPlot as the ceiling for large series |
+| spec | None: 95 means every claim survives hostile valid input |
+
+## Rubrics
+
+Each review scores its weighted areas, then sums them. Start each area at its maximum and take
+off only what you can prove (file:line, repro, fix). An area with no evidence line scores at most
+80% of its maximum.
+
+### Engineering (eng)
+
+The eng-audit rubric, unchanged: Checked 25, Untangled 20, Safe by construction 20, Standard and
+lean 15, Legible contract 20, plus up to 10 bonus for proofs.
+
+- **95**: every key rule pinned by a law or hand-worked case, one owner per rule, no blocker,
+  every gate green, and the code reads like the best of the comparables' cores.
+- **85**: gates green, key rules checked, a few duplicated helpers or loose casts with a named fix.
+- **70**: a key rule unchecked, a second copy of a rule, or a flaky gate.
+
+### Developer experience (dx)
+
+| Area | Weight |
+| --- | --- |
+| Install and distribution (published, package names, peer deps, changesets) | 15 |
+| Docs (README, docs/, llms.txt, copy-paste examples per task) | 15 |
+| API ergonomics (lines to the first result, names, consistency) | 20 |
+| Types (strict, discriminated, clean d.ts, `skipLibCheck: false`) | 10 |
+| Errors (typed, say what to do, never a raw TypeError from inside) | 10 |
+| Theming and dark mode | 10 |
+| SSR, React 18 and 19 | 10 |
+| Bundle and tree-shaking | 10 |
+
+- **95**: a host goes from `pnpm add` to a themed, server-rendered result from their own rows in
+  under 10 minutes using only the docs, every wrong input gets a typed error that names the fix,
+  and nothing needs reading the source.
+- **85**: every task works from the docs, one or two need a detour, errors are mostly typed.
+- **70**: a task needs the source, a wrong input crashes from inside, or a package cannot be
+  installed as documented.
+
+### UX (ux)
+
+| Area | Weight |
+| --- | --- |
+| Data, numbers and labels (formats, precision, units, names, honest scales) | 25 |
+| Colour and contrast (WCAG computed, colour-blind safe, meaning not colour alone) | 15 |
+| Interaction (pointer, keyboard, touch, focus) | 15 |
+| Accessibility tree (roles, names, tables, live regions, screen-reader reading) | 10 |
+| Responsive (375 px, small tiles, long and RTL/CJK text) | 10 |
+| States (empty, error, loading, no access, partial) | 10 |
+| Spec claims on screen | 15 |
+
+- **95**: hostile data never produces a wrong or unreadable screen, every colour passes WCAG
+  1.4.3 and 1.4.11 in both themes and survives deutan, protan and tritan simulation, keyboard and
+  touch reach everything, and every claim in the spec holds on screen.
+- **85**: curated data looks best in class; a few hostile cases degrade without lying.
+- **70**: a viewer can read a wrong number, an unnamed series or an overflowing overlay.
+
+### Performance (perf)
+
+| Area | Weight |
+| --- | --- |
+| Hot paths at realistic sizes (median and p95) | 25 |
+| Large data (10x and 100x realistic; decimation, aggregation, limits) | 20 |
+| Algorithmic hygiene (no hidden quadratics, no per-item construction of costly objects) | 10 |
+| React: render counts, hover, resize | 20 |
+| Output size (SVG/DOM nodes, payload bytes) or server and SQL when in scope | 10 |
+| Bundle and dependency weight (gz per entry) | 15 |
+
+- **95**: within 1.5x of the best comparable built the same way at every measured size, no
+  super-linear path in the scope, a 12-tile dashboard paints and resizes at 60 fps.
+- **85**: realistic sizes are fast; large sizes degrade linearly with a known cap.
+- **70**: a realistic size takes visibly long (over 16 ms per frame of interaction) or a large
+  size freezes the tab.
+
+### Build against spec (spec)
+
+Severity-weighted, not a pass ratio. Start at 100. Per claim that fails on hostile valid input:
+a wrong number or a leaked row costs 8 to 12; a claim that misleads a reader (a misleading
+picture, a lost name, a wrong caption) 4 to 8; a claim that holds except at an edge the spec
+does not exclude 2 to 4. A failure found by more than one probe counts once.
+
+- **95**: every claim holds on every hostile valid input tried, and the probes are the hard ones.
+- **85**: the claims hold except at a few edges, none of them a wrong number.
+- **70**: a claim fails on ordinary data, or a wrong number reaches the screen.

@@ -12,21 +12,139 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
-    name: Lint, types, laws, proofs, build
+  # A pull request's checks run as parallel jobs, so the slowest one, not their sum, sets the
+  # wait. Every correctness check runs on pull requests; compatibility canaries (Node 22,
+  # React 18) and the timing benchmark run on pushes to main, which releases are cut from.
+  lint:
+    name: Lint, repository rules and secrets
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the secret scan reads the whole history
+      - uses: ./.github/actions/setup
+      - name: Build (scripts/smoke-dist.mjs reads the built package's types)
+        run: pnpm build
+      - name: Format and lint
+        run: pnpm lint
+      - name: Complexity, size and safety rules
+        run: pnpm lint:code
+      - name: Type-aware lint
+        run: pnpm lint:typed
+      - name: No dead files, exports or dependencies
+        run: pnpm lint:dead
+      - name: Core stays pure
+        run: pnpm lint:purity
+      - name: Case folding matches the Unicode data
+        run: pnpm lint:casefold
+      - name: Error codes doc is current
+        run: pnpm lint:errors
+      - name: Key rules keep their checks
+        run: pnpm audit:facts --check
+      - name: Audit production dependencies
+        run: pnpm audit --prod --audit-level=high
+      - name: Scan the history for secrets
+        run: |
+          curl -sSfL --retry 4 --retry-all-errors https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz | tar -xz gitleaks
+          ./gitleaks git --redact --no-banner .
+
+  types:
+    name: Types
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Build (scripts/smoke-dist.mjs reads the built package's types)
+        run: pnpm build
+      - name: Types
+        run: pnpm typecheck
+
+  # Tests read each package's source (the dev-source condition), so they need no build. The two
+  # largest suites are split into shards by vitest, and the cli runs alone (beside three other
+  # suites at once, a CLI test timed out); the small suites share one job; together the jobs run every test file.
+  test:
+    name: Tests, laws and proofs (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        node: [22, 24]
+        include:
+          - { name: core 1/3, filter: "@derive-to/dashboards-core", shard: 1/3 }
+          - { name: core 2/3, filter: "@derive-to/dashboards-core", shard: 2/3 }
+          - { name: core 3/3, filter: "@derive-to/dashboards-core", shard: 3/3 }
+          - { name: server 1/2, filter: derive-dashboards, shard: 1/2 }
+          - { name: server 2/2, filter: derive-dashboards, shard: 2/2 }
+          - { name: cli, filter: "@derive-to/dashboards-cli" }
+          - { name: react, filter: "@derive-to/dashboards-react", also: "@derive-to/dashboards-recharts example-acme" }
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: ./.github/actions/setup
+      - name: Tests, laws and proofs
+        env:
+          FILTER: ${{ matrix.filter }}
+          ALSO: ${{ matrix.also }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          if [ -n "$SHARD" ]; then
+            pnpm --filter "$FILTER" run test --shard="$SHARD"
+          else
+            pnpm --filter "$FILTER" run test
+            for pkg in $ALSO; do pnpm --filter "$pkg" run test; done
+          fi
+
+  package:
+    name: Build, package, runtimes and sample
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Build (later steps check the built package)
+        run: pnpm build
+      - name: Package shape
+        run: pnpm lint:package
+      - name: Types resolve for consumers
+        run: pnpm lint:types-package
+      - name: The built package loads and answers in Node
+        run: pnpm smoke
+      - name: The built package bundles for Workers with no Node built-ins
+        run: pnpm smoke:workers
+      - name: The packed package installs and imports every subpath and its CLI
+        run: pnpm smoke:pack
+      - name: The Acme sample answers its dashboard on Postgres
+        run: pnpm --filter example-acme start
+      # A timing on a shared runner is noisy; it guards each push to main (and so each release),
+      # not every pull request.
+      - name: Library overhead has not regressed (median under 3 ms here; the 1 ms p95 gate is measured on the reference machine)
+        if: github.event_name != 'pull_request'
+        run: pnpm --filter example-acme bench:ci
+      - name: The CLI checks the sample's model against its database and makes its tables
+        working-directory: examples/acme
+        run: |
+          node ../../packages/derive-dashboards/dist/cli/bin.mjs check
+          node ../../packages/derive-dashboards/dist/cli/bin.mjs create-tables
+      - uses: oven-sh/setup-bun@v2
+      - name: Bun loads the built package
+        run: bun scripts/smoke-dist.mjs
+      - uses: denoland/setup-deno@v2
+      - name: Deno loads the built package
+        run: deno run --allow-read scripts/smoke-dist.mjs
+
+  # The package supports Node 22 too. Pull requests run on Node 24 only; every push to main
+  # (and so every release) also runs the whole check, unsplit, on Node 22.
+  node-22:
+    name: Everything on Node 22
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
         with:
-          node-version: ${{ matrix.node }}
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+          node-version: 22
       - name: Format and lint
         run: pnpm lint
       - name: Complexity, size and safety rules
@@ -61,7 +179,10 @@ jobs:
         run: pnpm smoke:pack
       - name: The Acme sample answers its dashboard on Postgres
         run: pnpm --filter example-acme start
+      # A timing on a shared runner is noisy; it guards each push to main (and so each release),
+      # not every pull request.
       - name: Library overhead has not regressed (median under 3 ms here; the 1 ms p95 gate is measured on the reference machine)
+        if: github.event_name != 'pull_request'
         run: pnpm --filter example-acme bench:ci
       - name: The CLI checks the sample's model against its database and makes its tables
         working-directory: examples/acme
@@ -69,36 +190,15 @@ jobs:
           node ../../packages/derive-dashboards/dist/cli/bin.mjs check
           node ../../packages/derive-dashboards/dist/cli/bin.mjs create-tables
 
-  runtimes:
-    name: Bun and Deno load the built package
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build
-      - uses: oven-sh/setup-bun@v2
-      - name: Bun
-        run: bun scripts/smoke-dist.mjs
-      - uses: denoland/setup-deno@v2
-      - name: Deno
-        run: deno run --allow-read scripts/smoke-dist.mjs
-
   react-18:
     name: The React components on React 18
+    # A compatibility canary: it guards each push to main (and so each release), not every PR.
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
       - name: Swap React 19 for the last React 18, and its types
         run: >-
           pnpm --filter @derive-to/dashboards-react --filter @derive-to/dashboards-recharts
@@ -109,25 +209,21 @@ jobs:
       - name: Their tests pass on React 18
         run: pnpm --filter @derive-to/dashboards-react --filter @derive-to/dashboards-recharts test
 
-  security:
-    name: Secrets and dependency audit
+  # The one check branch protection and the release workflow know by name; it passes only when
+  # every job above passed (Node 22 and React 18 are skipped, not failed, on pull requests).
+  check:
+    name: Lint, types, laws, proofs, build
+    if: always()
+    needs: [lint, types, test, package, node-22, react-18, lean]
     runs-on: ubuntu-latest
+    timeout-minutes: 2
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - name: Audit production dependencies
-        run: pnpm audit --prod --audit-level=high
-      - name: Scan the history for secrets
+      - name: Every job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
-          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz | tar -xz gitleaks
-          ./gitleaks git --redact --no-banner .
+          echo "$RESULTS"
+          for r in $RESULTS; do [ "$r" = success ] || [ "$r" = skipped ] || exit 1; done
 
   lean:
     name: Lean proofs of the access kernel
