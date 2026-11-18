@@ -71,6 +71,8 @@ describe("the server's answers, at run time", () => {
 			}),
 		);
 		expect(response.headers.get("dd-contract")).toBe(CONTRACT_VERSION);
+		// A page on another origin can only read the stamp if the header is exposed.
+		expect(response.headers.get("access-control-expose-headers")).toBe("dd-contract");
 		expect(lineProblems(await response.text())).toEqual([]);
 	});
 });

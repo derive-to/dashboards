@@ -214,9 +214,17 @@ function notFound(
 	return new HttpError(404, "NOT_FOUND", where);
 }
 
-/** Every answer says which contract it keeps, so a client from another release can tell. */
+/**
+ * Every answer says which contract it keeps, so a client from another release can tell; the
+ * header is exposed to cross-origin pages too (the app's CORS still decides who may read).
+ */
 function stamped(response: Response): Response {
-	response.headers.set("dd-contract", CONTRACT_VERSION);
+	const { headers } = response;
+	headers.set("dd-contract", CONTRACT_VERSION);
+	const exposed = headers.get("access-control-expose-headers")?.trim() ?? "";
+	const names = new Set(exposed.toLowerCase().split(/\s*,\s*/u));
+	if (!names.has("dd-contract") && !names.has("*"))
+		headers.set("access-control-expose-headers", exposed ? `${exposed}, dd-contract` : "dd-contract");
 	return response;
 }
 

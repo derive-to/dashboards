@@ -157,6 +157,12 @@ Name the order once, at the top of your own stylesheet, so the theme sits above 
 and below your utilities: `@layer theme, base, derive-dashboards, components, utilities;`
 (`derive-dashboards add filter-bar` and `doctor` say so when it is missing).
 
+**A reset outside any layer** (Tailwind 3's preflight, a bare `button { ... }` or `* { ... }`
+rule) beats every layer, so it strips the theme's padding and borders: the filter bar's chips run
+together and cards lose their edges. Import the same theme without its layer instead,
+`import "derive-dashboards/react/theme-unlayered.css"`; its `dd-*` class rules then outrank the
+reset's element rules, and your own rules on `dd-*` classes win when they come later.
+
 ## Options
 
 `FilterBar` takes options beside its props. Wrap it once and give it to the provider:

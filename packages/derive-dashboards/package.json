@@ -17,7 +17,7 @@
 		"lint:package": "publint run --strict --pack false",
 		"typecheck": "tsc --project tsconfig.json",
 		"test": "vitest run",
-		"lint:types-package": "attw --pack . --exclude-entrypoints ./react/theme.css --ignore-rules internal-resolution-error cjs-resolves-to-esm"
+		"lint:types-package": "attw --pack . --exclude-entrypoints ./react/theme.css ./react/theme-unlayered.css --ignore-rules internal-resolution-error cjs-resolves-to-esm"
 	},
 	"files": [
 		"dist"
@@ -102,6 +102,10 @@
 		"./react/theme.css": {
 			"types": "./dist/react/theme.css.d.ts",
 			"default": "./dist/react/theme.css"
+		},
+		"./react/theme-unlayered.css": {
+			"types": "./dist/react/theme-unlayered.css.d.ts",
+			"default": "./dist/react/theme-unlayered.css"
 		},
 		"./recharts": {
 			"types": "./dist/recharts/index.d.mts",
@@ -205,6 +209,10 @@
 			"./react/theme.css": {
 				"types": "./dist/react/theme.css.d.ts",
 				"default": "./dist/react/theme.css"
+			},
+			"./react/theme-unlayered.css": {
+				"types": "./dist/react/theme-unlayered.css.d.ts",
+				"default": "./dist/react/theme-unlayered.css"
 			},
 			"./recharts": {
 				"types": "./dist/recharts/index.d.mts",
