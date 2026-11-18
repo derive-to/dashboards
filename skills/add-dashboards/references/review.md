@@ -36,8 +36,8 @@ write the PR, and fix what fails.
       app's own tabs; no second sidebar, no dropdown at the top.
 - [ ] The dashboards match the app's light and dark modes and its colours (`--dd-*` variables;
       `class="dark"` or `data-theme` on `<html>`), checked on screen in both.
-- [ ] Only `derive-dashboards` (and `recharts` if missing) were added; no versions or package
-      settings changed; commit hooks not skipped; the app's lint and types pass on touched files.
+- [ ] Only `derive-dashboards` (and `recharts` if missing; `react` and `react-dom` for an island
+      in a non-React app, once asked) were added; no versions or package settings changed; commit hooks not skipped; the app's lint and types pass on touched files.
 - [ ] The migration is added the way the app adds migrations.
 
 ## Proven (20)

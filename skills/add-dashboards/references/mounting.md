@@ -67,11 +67,27 @@ island to the dashboards themselves; tabs, header and navigation stay the app's 
 
 ## Styles
 
-`derive-dashboards/react/theme.css` sits in a cascade layer, so the app's own CSS wins. A
-global reset or a broad selector (`button { ... }`, `* { ... }`) can then restyle the dashboards:
-check the page against its screenshots, and narrow the app's rule or theme the dashboards
-through the `--dd-*` variables (docs/filters.md). Match the app's colours and its dark mode
-through those variables.
+`derive-dashboards/react/theme.css` sits in a cascade layer, so the app's own CSS wins. Find
+out which kind of reset the app has before choosing the import:
+
+- Tailwind 4, or a reset already in a layer: import `theme.css` and name the layer order once
+  (`@layer theme, base, derive-dashboards, components, utilities;`, docs/filters.md).
+- Tailwind 3 (its preflight is emitted outside any layer), or a bare `button { ... }`,
+  `* { ... }` rule in the app's global styles: import `theme-unlayered.css` instead. With the
+  layered file, those rules strip the chips' padding and borders and the filter bar reads as
+  one run of words ("CreatedEach widget's own").
+
+Then look at the filter bar and a card on screen, in light and dark: chips have borders, and
+label and value are apart. Match the app's colours and dark mode through the `--dd-*` variables.
+
+## Another origin
+
+When the page is served from a different origin than the handler (a separate front-end dev
+server, a SPA on its own host), add the page's origin to `deriveDashboards({ trustedOrigins })`
+and to the app's own CORS settings, with credentials if the session is a cookie. The handler
+exposes its `dd-contract` header itself; if the app's CORS layer overwrites
+`Access-Control-Expose-Headers`, keep `dd-contract` in its list, or the page shows "could not be
+loaded". Proxying `/api/dashboards` through the page's own server avoids all of this.
 
 ## The client
 
