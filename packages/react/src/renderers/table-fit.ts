@@ -1,4 +1,4 @@
-import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 // How a table is drawn in the room it has. Only the browser knows how wide a column is, so the
 // room is measured, not guessed from a width: a table whose columns fit is drawn in columns;
@@ -26,7 +26,7 @@ export const fitOf = (over: boolean, width: number): Fit => {
  * size: the table's ref, and how it is drawn. A new `of` (another answer) is measured afresh,
  * as columns first.
  */
-export function useFit(of: unknown): [RefObject<HTMLTableElement | null>, Fit] {
+export function useFit(of: unknown) {
 	const table = useRef<HTMLTableElement>(null);
 	// The width the columns take: measured while they are drawn, kept while the table is cards.
 	const need = useRef(0);
@@ -52,7 +52,8 @@ export function useFit(of: unknown): [RefObject<HTMLTableElement | null>, Fit] {
 			observer.disconnect();
 		};
 	}, [measure]);
-	return [table, fit];
+	// The ref's type is React's own for the version in use: 18 and 19 name it differently.
+	return [table, fit] as const;
 }
 
 /**
