@@ -87,12 +87,16 @@ describe("a split's parts", () => {
 			],
 		});
 
-	it("stack where the measure adds up, and where an answer made a release back does not say", () => {
-		expect([stacksSplit(split({ additive: true })), stacksSplit(split({}))]).toEqual([true, true]);
+	it("stack where the answer says the measure adds up", () => {
+		expect(stacksSplit(split({ additive: true }))).toBe(true);
 	});
 
 	it("stand side by side where the answer says the measure does not add up: an average's parts make no whole", () => {
 		expect(stacksSplit(split({ additive: false }))).toBe(false);
+	});
+
+	it("stand side by side where the answer does not say (one from an older server): never stacked on a guess", () => {
+		expect(stacksSplit(split({}))).toBe(false);
 	});
 
 	it("are not stacked where there is no split", () => {

@@ -1,0 +1,54 @@
+import { entryAliases } from "../query/to-wire";
+import type { Issue } from "../types/primitives";
+import type { Widget } from "./types";
+
+// The options that name a value of the widget's own query (which entry a number shows, which
+// columns of a table draw a bar). A name that is no value of the query does nothing when the
+// tile is drawn, so it is refused where the display is checked, with the names it could be.
+
+/** The options of each kind that name values of the widget's query. */
+const NAMES_VALUES: Readonly<Record<string, readonly string[]>> = {
+	number: ["value", "secondary"],
+	table: ["bars", "heat"],
+};
+
+/** The names an option holds: its text, or each text of its list; none for a value of another type, which its type check refuses. */
+function namesIn(value: unknown): string[] {
+	if (typeof value === "string") return [value];
+	return Array.isArray(value) ? value.filter((name) => typeof name === "string") : [];
+}
+
+/**
+ * The names a display may give a value of the widget's query: each measure and calc by its
+ * own id, and by the id its column has in an answer (m1, c1).
+ */
+function valueNames(widget: Widget): ReadonlySet<string> | undefined {
+	const query = widget.queries["main"];
+	if (query === undefined) return undefined;
+	const values = [...query.measures, ...(query.calc ?? [])].map((entry) => entry.id);
+	const aliases = entryAliases(query);
+	return new Set([...values, ...values.flatMap((id) => aliases.get(id) ?? [])]);
+}
+
+/**
+ * What a widget's display names that its query does not have: each option that names a value
+ * (a number's `value` and `secondary`, a table's `bars` and `heat`) with a name that is no
+ * measure or calc of the widget's main query, at the option's path. None for a kind with no
+ * such option, a widget with no main query, or a display that is not an object.
+ */
+export function displayEntryIssues(widget: Widget, path: Issue["path"]): Issue[] {
+	const known = valueNames(widget);
+	const display: unknown = widget.display;
+	if (known === undefined || typeof display !== "object" || display === null) return [];
+	const options = NAMES_VALUES[widget.kind] ?? [];
+	const held: Readonly<Record<string, unknown>> = { ...display };
+	return options.flatMap((option) =>
+		namesIn(held[option])
+			.filter((name) => !known.has(name))
+			.map((name) => ({
+				code: "DISPLAY_INVALID" as const,
+				message: `A ${widget.kind}'s ${option} names "${name}", which is not a value of its query. Its values are: ${[...known].join(", ")}.`,
+				path: [...path, option],
+			})),
+	);
+}

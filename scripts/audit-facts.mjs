@@ -49,6 +49,7 @@ const KEY_RULES = {
 		"laws/levels.laws.test.ts",
 		"laws/segments.laws.test.ts",
 		"laws/engine-split.laws.test.ts",
+		"laws/additive.laws.test.ts",
 	],
 	"custom sources: every access term reaches the host bound; the reference source gives the oracle's answers":
 		[

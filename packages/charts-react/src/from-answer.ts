@@ -7,6 +7,7 @@ import type {
 	Value,
 } from "@derive-to/dashboards-charts";
 import {
+	addsUp,
 	parseTextTime,
 	type ResultColumn,
 	type TileAnswer,
@@ -39,9 +40,9 @@ import { keyedPoints } from "./point-keys";
  * How a series' values read: by its column's type, unit and format, in the reader's locale. A
  * percent is a share: a change in one is never written as a percent of a percent.
  *
- * Whether a measure adds up is the model's fact (its merge rule), which the answer's column
- * carries: the parts of a split are summed or stacked only where the answer says they add up.
- * An answer that does not say (one made a release back, or a calc) is taken not to.
+ * Whether a column's values add up is the answer's to say (a measure by the model's merge
+ * rule, a calc by its formula), and core's `addsUp` is the one reader of it: the parts of a
+ * split are summed or stacked only where it says so, never for an answer that does not say.
  */
 export function measureOf(column: ResultColumn, format: CellFormat): Measure {
 	return {
@@ -49,7 +50,7 @@ export function measureOf(column: ResultColumn, format: CellFormat): Measure {
 		tick: (value) => formatTick(value, column, format.locale),
 		text: (value) => formatCell(value, column, format),
 		...(column.type === "int" ? { whole: true } : {}),
-		additive: column.additive === true,
+		additive: addsUp(column),
 		...(column.format === "percent" ? { share: true } : {}),
 	};
 }

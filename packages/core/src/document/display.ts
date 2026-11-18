@@ -1,6 +1,7 @@
 import type { Issue } from "../types/primitives";
 import { canonical } from "../value/canonical";
-import type { Doc } from "./types";
+import { displayEntryIssues } from "./display-entries";
+import type { Doc, Widget } from "./types";
 
 // What each kind of widget the library draws reads from `display`, typed. In a document
 // `display` stays a loose bag: a host's own renderer keeps its own options there, and an option
@@ -128,10 +129,18 @@ export function displayIssues(kind: string, display: unknown, path: Issue["path"
 	}));
 }
 
-/** Every widget of a document whose display does not fit its kind, at `widgets.<id>.display`. */
+/**
+ * What is wrong with one widget's display: each option of the wrong type for its kind, and
+ * each option that names a value its query does not have (`displayEntryIssues`).
+ */
+function widgetDisplayIssues(widget: Widget, path: Issue["path"]): Issue[] {
+	return [...displayIssues(widget.kind, widget.display, path), ...displayEntryIssues(widget, path)];
+}
+
+/** Every widget of a document whose display does not fit its kind or its query, at `widgets.<id>.display`. */
 export function documentDisplayIssues(doc: Doc): Issue[] {
 	return Object.entries(doc.widgets).flatMap(([id, widget]) =>
-		displayIssues(widget.kind, widget.display, ["widgets", id, "display"]),
+		widgetDisplayIssues(widget, ["widgets", id, "display"]),
 	);
 }
 
@@ -142,14 +151,19 @@ export function documentDisplayIssues(doc: Doc): Issue[] {
  * colours that are text are kept.
  */
 export function displayOf<K extends DisplayKind>(kind: K, display: unknown): DisplayOf<K> {
-	const options: Readonly<Record<string, OptionType>> = DISPLAY_OPTIONS[kind];
-	const given = isRecord(display) ? display : {};
-	const read = Object.entries(options).flatMap(([name, type]) => {
-		const value = usable(type, given[name]);
-		return value === undefined ? [] : [[name, value]];
-	});
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- each entry was just checked against its option's type
-	return Object.fromEntries(read) as DisplayOf<K>;
+	return read(DISPLAY_OPTIONS[kind], display) as DisplayOf<K>;
+}
+
+/** The options of a table of options that a stored display holds, each when it is of its type. */
+function read(options: Readonly<Record<string, OptionType>>, display: unknown) {
+	const given = isRecord(display) ? display : {};
+	return Object.fromEntries(
+		Object.entries(options).flatMap(([name, type]) => {
+			const value = usable(type, given[name]);
+			return value === undefined ? [] : [[name, value]];
+		}),
+	);
 }
 
 /** An option as an object holds it: none when it has no such option, which is not the same as holding null. */
@@ -167,7 +181,7 @@ export function editedDisplayIssues(before: Doc, after: Doc): Issue[] {
 		const was: unknown = before.widgets[id]?.display;
 		const old = isRecord(was) ? was : {};
 		const now: unknown = widget.display;
-		return displayIssues(widget.kind, now, ["widgets", id, "display"]).filter((found) => {
+		return widgetDisplayIssues(widget, ["widgets", id, "display"]).filter((found) => {
 			// An issue names one option, or the display itself when it is not an object at all.
 			const option = String(found.path.at(-1));
 			const [set, had] = isRecord(now) ? [held(now, option), held(old, option)] : [now, was];
@@ -176,5 +190,8 @@ export function editedDisplayIssues(before: Doc, after: Doc): Issue[] {
 	});
 }
 
-/** The options every widget takes, whatever draws it: `keepDateRange` and `empty`. */
-export const sharedDisplay = (display: unknown): DisplayOf<"table"> => displayOf("table", display);
+/** The options every widget takes, whatever draws it. */
+export type SharedDisplay = { readonly [P in keyof typeof SHARED]?: ValueOf<(typeof SHARED)[P]> };
+
+/** The options every widget takes, whatever draws it: `keepDateRange` and `empty`, and no option of any one kind. */
+export const sharedDisplay = (display: unknown): SharedDisplay => read(SHARED, display);

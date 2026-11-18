@@ -45,13 +45,26 @@ function laterCalc(alias: Alias, calcIndex: number): boolean {
 	return kind === "calc" && index + 1 > calcIndex;
 }
 
-/** Aliases in stored order: m1.. for measures, d1.. for dimensions, c1.. for calcs. */
+/** A stored query's entries with their aliases, in stored order: m1.. for measures, d1.. for dimensions, c1.. for calcs. */
+const aliasPairs = (stored: StoredQuery): (readonly [EntryId, Alias])[] => [
+	...stored.measures.map((entry, i) => [entry.id, `m${i + 1}`] as const),
+	...(stored.dimensions ?? []).map((entry, i) => [entry.id, `d${i + 1}`] as const),
+	...(stored.calc ?? []).map((entry, i) => [entry.id, `c${i + 1}`] as const),
+];
+
+/**
+ * The alias each entry of a stored query has in the query that runs, and so the id of its
+ * column in an answer, by the entry's editing id. For a reader that names entries as the
+ * widget does (a `display` option) and must find them in an answer. Of two entries with one id
+ * (which `toWire` refuses) the later is kept.
+ */
+export function entryAliases(stored: StoredQuery): ReadonlyMap<EntryId, Alias> {
+	return new Map(aliasPairs(stored));
+}
+
+/** The aliases of a query that runs: as `entryAliases`, refusing two entries with one id. */
 function assignAliases(stored: StoredQuery): Aliases {
-	const pairs: (readonly [EntryId, Alias])[] = [
-		...stored.measures.map((entry, i) => [entry.id, `m${i + 1}`] as const),
-		...(stored.dimensions ?? []).map((entry, i) => [entry.id, `d${i + 1}`] as const),
-		...(stored.calc ?? []).map((entry, i) => [entry.id, `c${i + 1}`] as const),
-	];
+	const pairs = aliasPairs(stored);
 	const aliases = new Map(pairs);
 	const repeated = pairs.find(([id], i) => pairs.findIndex(([other]) => other === id) !== i);
 	if (repeated) throw new QueryReferenceError(repeated[0], "Two entries share an id; one");

@@ -1,6 +1,6 @@
 import { assert, double, property } from "fast-check";
 import { describe, expect, it } from "vitest";
-import { niceTicks, percentTicks, yAxis } from "../src/axis";
+import { endRoom, niceTicks, percentTicks, yAxis } from "../src/axis";
 
 describe("a percent axis", () => {
 	it("ticks on round steps just past the data", () => {
@@ -60,5 +60,25 @@ describe("a value axis", () => {
 		const points = [{ x: "x", a: 40, b: 30 }];
 		expect(yAxis(series, points, "en-US", true).ticks).toEqual([0, 20, 40, 60, 80]);
 		expect(yAxis(series, points, "en-US").ticks).toEqual([0, 10, 20, 30, 40]);
+	});
+
+	it("keeps room past its end for half of its last tick's text, so the text is not cut", () => {
+		const wait = {
+			id: "m1",
+			role: "measure" as const,
+			label: "Wait",
+			type: "float" as const,
+			format: "duration" as const,
+		};
+		const series = [{ key: "a", label: "A", column: wait, axis: "left" as const }];
+		const axis = yAxis(series, [{ x: "x", a: 6 }], "en-US");
+		// "6 sec" is five characters at about seven pixels: half of it is 18 pixels.
+		expect([axis.tickFormatter(6), endRoom(axis, 6)]).toEqual(["6 sec", 18]);
+		// A short tick keeps the chart's own margin; an axis of the kit's own ticks reads the largest value.
+		const count = { ...wait, type: "int" as const, format: "number" as const };
+		const counts = [{ key: "a", label: "A", column: count, axis: "left" as const }];
+		expect(endRoom(yAxis(counts, [{ x: "x", a: 8 }], "en-US"), 8)).toBe(8);
+		// 7,200 seconds reads "2 hr": four characters.
+		expect(endRoom(yAxis(series, [{ x: "x", a: -90 }], "en-US"), 7200)).toBe(14);
 	});
 });

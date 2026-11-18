@@ -84,3 +84,17 @@ function axisFormat(series: readonly Series[], locale?: string) {
 	const column = series[0]?.column;
 	return (value: number) => formatTick(value, column, locale);
 }
+
+/** About how wide a character of a tick's text is drawn, in pixels. */
+const TICK_CHAR = 7;
+
+/**
+ * The room a chart whose bars lie down keeps past the end of its value axis. The last tick's
+ * text is centred on the end of the axis, so half of it stands past the end: with no room
+ * there it is cut ("6 se" for "6 sec"). `top` is the largest value, for an axis whose ticks
+ * are the kit's own.
+ */
+export function endRoom(axis: ReturnType<typeof yAxis>, top: number): number {
+	const last = "ticks" in axis ? (axis.ticks.at(-1) ?? top) : top;
+	return Math.max(8, Math.ceil((axis.tickFormatter(last).length * TICK_CHAR) / 2));
+}

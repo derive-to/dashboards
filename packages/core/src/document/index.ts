@@ -17,6 +17,7 @@ export {
 	displayOf,
 	documentDisplayIssues,
 	editedDisplayIssues,
+	type SharedDisplay,
 	sharedDisplay,
 } from "./display";
 export {

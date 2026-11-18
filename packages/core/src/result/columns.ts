@@ -1,8 +1,9 @@
-import { resolveDimension, resolveMeasure } from "../model/member";
+import { mergesBySum, resolveDimension, resolveMeasure } from "../model/member";
 import type { DimensionDef, MeasureDef, Model } from "../model/types";
 import { idRole } from "../query/alias";
 import { formulaRefs } from "../query/formulas";
 import type { FormulaNode, WireQuery } from "../query/types";
+import { calcAddsUp } from "./additive";
 import type { ColumnRole, RecordColumn, ResultColumn } from "./types";
 
 type ColumnType = ResultColumn["type"];
@@ -22,13 +23,6 @@ const lastPart = (id: string) => id.split(".").at(-1) ?? id;
 export function memberLabel(id: string, label?: string): string {
 	return label ?? words(lastPart(id));
 }
-
-/**
- * Whether a measure's values add up across groups: the model's merge rule for it is a sum.
- * Nothing for a measure the model does not have.
- */
-const addsUp = (def: MeasureDef | undefined) =>
-	def === undefined ? {} : { additive: def.merge === "sum" };
 
 /** How a measure's values read: its unit, a ratio the model reads as a percent of one, a duration in seconds. */
 function readsAs(def: MeasureDef | undefined) {
@@ -156,9 +150,10 @@ export function resultColumns(model: Model, query: WireQuery): ResultColumn[] {
 			label: m.label ?? memberLabel(m.measure, def?.label),
 			type: def === undefined ? "float" : measureType(model, query.source, def),
 			...readsAs(def),
-			...addsUp(def),
+			additive: def !== undefined && mergesBySum(def),
 		};
 	});
+	const adds = new Map(measures.map((c) => [c.id, c.additive === true]));
 	const types = new Map(measures.map((c) => [c.id, c.type]));
 	const units = new Map(measures.flatMap((c) => (c.unit === undefined ? [] : [[c.id, c.unit]])));
 	const calcs = (query.calc ?? []).map((c, i): ResultColumn => {
@@ -166,11 +161,14 @@ export function resultColumns(model: Model, query: WireQuery): ResultColumn[] {
 		types.set(c.id, type);
 		const unit = c.format === "currency" ? sharedUnit(c.formula, units) : undefined;
 		if (unit !== undefined) units.set(c.id, unit);
+		const additive = calcAddsUp(c.formula, adds);
+		adds.set(c.id, additive);
 		return {
 			id: c.id,
 			role: "calc",
 			label: c.label ?? `Calc ${i + 1}`,
 			type,
+			additive,
 			...(c.format === undefined ? {} : { format: c.format }),
 			...(formulaRefs(c.formula).some((r) => r.of === "previous") ? { signed: true as const } : {}),
 			...(unit === undefined ? {} : { unit }),

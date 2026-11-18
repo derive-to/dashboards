@@ -34,7 +34,10 @@ naming the kind of chart it drew: a line tile by category draws bars, and says s
 Over time, a line tile draws lines and a bar tile columns, in time order whatever order the
 rows came in, of the values read on the first unit's axis; a value in a second unit is not
 drawn on that scale and is named under the chart. A bar tile's columns stack only when its
-series are the parts of one split (a measure by status), as on the Recharts tiles; separate
+series are the parts of one split (a measure by status) of a value that adds up, as on the
+Recharts tiles. Whether it adds up is the answer's to say, for a measure and a calc, and core's
+`addsUp` is the one reader of it: a value that does not add up (an average, a rate), or an
+answer from an older server that does not say, is never stacked or summed. Separate
 measures, such as Tasks and Hours, stand side by side, each column to its own value, since a
 column of one on the other would reach a total that means nothing. By category, both draw
 bars of one value per category: a bar tile ranks them, rows with no value after the rest

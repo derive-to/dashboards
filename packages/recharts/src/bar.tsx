@@ -1,3 +1,4 @@
+import { addsUp } from "@derive-to/dashboards-core";
 import type { Drawn, TileRendererProps } from "@derive-to/dashboards-react";
 import { useState } from "react";
 import {
@@ -12,7 +13,7 @@ import {
 	XAxis,
 	YAxis,
 } from "recharts";
-import { yAxis } from "./axis";
+import { endRoom, yAxis } from "./axis";
 import { type Focused, openPoint } from "./marks";
 import {
 	CHART,
@@ -94,14 +95,29 @@ function barAxes(
 	);
 }
 
+/** The largest value drawn, whichever series holds it. */
+const top = ({ points, series }: Pick<Drawn, "points" | "series">) =>
+	Math.max(
+		0,
+		...points.flatMap((point) =>
+			series.map((s) => point[s.key]).filter((v): v is number => typeof v === "number"),
+		),
+	);
+
+/** The chart's own settings, with room past the end of the value axis where the bars lie down along it. */
+const chartOf = (overTime: boolean, axis: ReturnType<typeof yAxis>, drawn: Drawn) =>
+	overTime ? CHART : { ...CHART, margin: { ...CHART.margin, right: endRoom(axis, top(drawn)) } };
+
 /**
- * Whether a split's parts stack into a whole: only where its measure adds up. The parts of an
- * average or a rate stand side by side, since a column of one on another would reach a total
- * that means nothing. An answer that does not say whether its measure adds up (one made a
- * release back) stacks, as it always has.
+ * Whether a split's parts stack into a whole: only where the answer says its measure adds up,
+ * which core's `addsUp` reads. The parts of an average or a rate stand side by side, since a
+ * column of one on another would reach a total that means nothing; so do the parts of an
+ * answer that does not say (one from an older server).
  */
-export const stacksSplit = (drawn: Pick<Drawn, "split" | "series">): boolean =>
-	drawn.split && drawn.series[0]?.column.additive !== false;
+export function stacksSplit(drawn: Pick<Drawn, "split" | "series">): boolean {
+	const [first] = drawn.series;
+	return drawn.split && first !== undefined && addsUp(first.column);
+}
 
 /**
  * Bars per x value; when a second field splits them, its values stack where the measure adds
@@ -124,7 +140,7 @@ export function BarTile(props: TileRendererProps) {
 			<div className="dd-chart-picture" aria-hidden="true">
 				<ResponsiveContainer>
 					<BarChart
-						{...CHART}
+						{...chartOf(overTime, values, drawn)}
 						data={points}
 						maxBarSize={overTime ? 56 : 28}
 						layout={overTime ? "horizontal" : "vertical"}
