@@ -130,6 +130,10 @@ Follow the neighbour map row by row:
 - **Page**: behind sign-in, in the navigation, in the app's own page container (the width its
   other pages use), dashboards switched with the app's own tabs; titles and labels through the
   app's translations; matching its light and dark modes (`references/dashboards.md`, The page).
+- **Styles**: import `theme.css` (layered) unless the app's reset sits outside any layer
+  (Tailwind 3's preflight, a bare `button {}` or `* {}` rule); then import
+  `theme-unlayered.css`, or the filter bar's chips lose their padding and borders
+  (`references/mounting.md`, Styles). Look at the bar on screen either way.
 - **Dependencies**: add `derive-dashboards`, `recharts` if missing, and nothing else; leave
   existing versions and package-manager settings alone. Read the database through the client
   the app already has: `nodePostgres(pool)` for `pg`, or `postgresConnection` and

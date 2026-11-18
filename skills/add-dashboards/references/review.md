@@ -35,7 +35,9 @@ write the PR, and fix what fails.
 - [ ] The page is behind sign-in, in the navigation, full width, with dashboards switched by the
       app's own tabs; no second sidebar, no dropdown at the top.
 - [ ] The dashboards match the app's light and dark modes and its colours (`--dd-*` variables;
-      `class="dark"` or `data-theme` on `<html>`), checked on screen in both.
+      `class="dark"` or `data-theme` on `<html>`), checked on screen in both; the theme import
+      suits the app's reset (layered, or `theme-unlayered.css` under Tailwind 3 or a bare
+      `button {}` rule), and the filter bar's chips show their borders.
 - [ ] Only `derive-dashboards` (and `recharts` if missing; `react` and `react-dom` for an island
       in a non-React app, once asked) were added; no versions or package settings changed; commit hooks not skipped; the app's lint and types pass on touched files.
 - [ ] The migration is added the way the app adds migrations.
