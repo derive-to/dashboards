@@ -17,6 +17,9 @@ A tile nobody would act on (counts of settings, ids, internal states) does not g
 
 ## In the app's words
 
+When the app is translated, dashboard titles, tile titles and measure labels go through the
+app's own translations, in every language it ships, like its other pages.
+
 Values must read the way the app shows them. When a column holds codes (`SIGN_IN`,
 `INVITE_TEAM_MEMBER`) and the app's UI maps them to words ("Signed in", "Invited a teammate"),
 give the source its own `sql` with a `CASE` that maps each code to the same words, taken from

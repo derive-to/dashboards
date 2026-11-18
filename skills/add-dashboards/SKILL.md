@@ -20,7 +20,9 @@ Work in this order. Each phase ends with something written down; keep those note
 ## 1. Understand the product
 
 Read the README, the route tree, the navigation and two or three of the main pages. Then write
-two lines: what the product does, and who its customers are (a company, a team, a person). Those
+two lines: what the product does, and who its customers are (a company, a team, a person). If the app is a starter or template with no
+product yet (its tables are placeholders no screen reads), stop here and ask the human what the
+dashboards should be about; do not build on placeholder data. Those
 two lines decide everything after, so be concrete: "A scheduling app: people and teams take
 bookings; customers are organizations with teams inside them."
 
@@ -136,6 +138,8 @@ Ask, with the options and your recommendation, when:
   dashboards should follow;
 - something customers would see has no access rule you can find;
 - a role's reach is unclear (can a "viewer" member see billing numbers?);
-- the data needs a decision the code does not make (which zone a naive timestamp is in).
+- the data needs a decision the code does not make (which zone a naive timestamp is in);
+- a column's meaning decides who sees a row and the code does not say it (is `owner_id` a
+  person or an organization?): never assume it.
 
 Do not ask about things the code answers. Put questions you could not get answered in the PR.
