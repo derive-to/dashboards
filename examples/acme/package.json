@@ -23,7 +23,6 @@
 		"@electric-sql/pglite": "catalog:",
 		"@faker-js/faker": "catalog:",
 		"@hono/node-server": "catalog:",
-		"@tailwindcss/vite": "4.1.18",
 		"class-variance-authority": "0.7.1",
 		"cmdk": "1.1.1",
 		"cn": "^0.5.2",
@@ -33,16 +32,17 @@
 		"radix-ui": "1.4.3",
 		"react": "catalog:",
 		"react-day-picker": "10.0.2",
-		"react-dom": "catalog:",
-		"tailwindcss": "4.1.18"
+		"react-dom": "catalog:"
 	},
 	"devDependencies": {
 		"@derive-to/dashboards-cli": "workspace:*",
+		"@tailwindcss/vite": "4.1.18",
 		"@types/pg": "catalog:",
 		"@types/react": "catalog:",
 		"@types/react-dom": "catalog:",
 		"@vitejs/plugin-react": "catalog:",
 		"pg": "catalog:",
+		"tailwindcss": "4.1.18",
 		"vite": "catalog:",
 		"vitest": "catalog:"
 	}
