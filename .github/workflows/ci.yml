@@ -64,22 +64,20 @@ jobs:
       - name: Types
         run: pnpm typecheck
 
-  # Tests read each package's source (the dev-source condition), so they need no build. The two
-  # largest suites are split into shards by vitest, and the cli runs alone (beside three other
+  # Tests read each package's source (the dev-source condition), so they need no build. Each
+  # large suite gets an 8-core runner of its own, and the cli runs alone (beside three other
   # suites at once, a CLI test timed out); the small suites share one job, and the charts and their
   # React package another; together the jobs run every test file.
   test:
     name: Tests, laws and proofs (${{ matrix.name }})
-    runs-on: ubicloud-standard-4
+    runs-on: ubicloud-standard-8 # one 8-core job per suite costs less than shards, each billing its own minutes
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: core 1/2, filter: "@derive-to/dashboards-core", shard: 1/2 }
-          - { name: core 2/2, filter: "@derive-to/dashboards-core", shard: 2/2 }
-          - { name: server 1/2, filter: derive-dashboards, shard: 1/2 }
-          - { name: server 2/2, filter: derive-dashboards, shard: 2/2 }
+          - { name: core, filter: "@derive-to/dashboards-core" }
+          - { name: server, filter: derive-dashboards }
           - { name: cli, filter: "@derive-to/dashboards-cli" }
           - { name: react, filter: "@derive-to/dashboards-react", also: "@derive-to/dashboards-recharts example-acme" }
           - { name: charts, filter: "@derive-to/dashboards-charts", also: "@derive-to/dashboards-charts-react" }
