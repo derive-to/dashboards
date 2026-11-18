@@ -12,140 +12,139 @@ app itself, decide, write down why, and ask the human only what the code cannot 
 The library is the `derive-dashboards` package. For its API (model fields, server options,
 React components) read the `derive-dashboards` skill and the docs it points to. This skill is
 about the job: understanding an unfamiliar app well enough to put its data in front of its
-customers safely.
+customers safely, the way its own developers would have built it.
 
-Work in this order. Each phase ends with something written down; keep those notes in
-`DASHBOARDS-NOTES.md` at the repo root as you go, and put them in the PR at the end.
+Work in this order. Each phase ends with something written in `DASHBOARDS-NOTES.md` at the repo
+root; the PR is built from those notes. A reviewer will grade the PR against
+`references/review.md`: read it now, so you know what "done" means before you start.
 
-## 1. Understand the product
+## 1. The product and its customers' questions
 
-Read the README, the route tree, the navigation and two or three of the main pages. Then write
-two lines: what the product does, and who its customers are (a company, a team, a person). If the app is a starter or template with no
-product yet (its tables are placeholders no screen reads), stop here and ask the human what the
-dashboards should be about; do not build on placeholder data. Those
-two lines decide everything after, so be concrete: "A scheduling app: people and teams take
-bookings; customers are organizations with teams inside them."
+Read the README, the route tree, the navigation and the main pages. Write:
 
-## 2. Find out who may see what
+- Two lines: what the product does, and who its customers are (a company, a team, a person).
+- Three to five questions a customer of this product would want answered, in the product's
+  words ("Are my documents getting signed?", "Which event types are booked, and who no-shows?").
+  If the app already shows numbers somewhere (a stats card, an activity page, an admin page),
+  start from what it shows.
+
+If the app is a starter or template with no product yet (its tables are placeholders no screen
+reads), stop and ask the human what the dashboards should be about.
+
+## 2. Who may see what
 
 This is the part that matters most. Get it from the app's own code, never from table names.
 
-- **Where the signed-in person comes from**: the session helper the app's own API routes call
-  (`getSession`, `auth()`, `getServerSession`, a middleware that sets `req.user`).
-- **Where the current customer comes from**: the session (`activeOrganizationId`), the URL
-  (`/o/[orgUrl]/...`, `/teams/[id]`), or a switcher stored in a cookie.
-- **How the app scopes its own data**: open the queries behind its list pages and find the
-  filter (`where: { organisationId }`, `teamId: { in: myTeams }`). Find the membership check
-  that guards them, and its roles.
-- **The levels**: customer, then teams or workspaces inside it, then rows a person owns. Note
-  which pages show which level, and which roles see everything.
+- **The signed-in person**: the session helper the app's own API routes call.
+- **The current customer**: from the session (`activeOrganizationId`), the URL
+  (`/o/[orgUrl]/...`), a switcher cookie, or the sign-in service (Clerk's `orgId`).
+- **How the app scopes its data**: the filter in the queries behind its list pages
+  (`where: { organisationId }`, `teamId: { in: myTeams }`), the membership check that guards
+  them, and the roles, read from the column the code actually reads.
+- **The levels**: customer, then teams or workspaces inside it, then rows a person owns; and
+  the filters the app always adds (soft deletes, archived rows).
 
-Write an access map: each rule in one line, citing `file:line`. If the app scopes some data one
-way and some another, write both. If you cannot find a rule for something customers would see,
-that is a question for the human (step 9), not a guess.
+Write the access map: one line per rule, each citing `file:line`. `references/access-patterns.md`
+has the shapes you will meet and how each becomes the viewer and the model. `examples/` has
+worked installs on MIT apps, with what their reviewers marked down: `umami.md` (owned by a
+person or a team, no tenant), `hoppscotch.md` (team picked in the page; NestJS and Vue),
+`calcom.md` (the customer is one person), and `acme-proof.md` (the whole proof).
 
-`references/access-patterns.md` has the shapes you will meet and how each maps to the model.
+## 3. The data
 
-## 3. Look at the data
+Connect to the development database (the app's `DATABASE_URL`) and look with plain SQL: which
+tables are big and growing, which have a time worth a trend, which fields have a handful of
+values worth a breakdown, what is empty, what is personal or secret. Check each question from
+phase 1 can be answered from the data; drop or reword the ones that cannot.
 
-Connect to the development database (the app's `DATABASE_URL`) and look, with plain SQL:
+Write the shortlist: the two or three tables the questions read, and why. Leave out the
+sign-in library's own tables, internal logs, jobs and webhooks.
 
-- Which tables are big and growing, and which are lookups or settings.
-- Which have a time column worth a trend, and which fields have a handful of values worth a
-  breakdown (`SELECT status, count(*) ... GROUP BY 1`).
-- What is empty, and what is personal or secret (tokens, hashes, emails, message bodies).
+You need two customers with realistic data for everything after. If there are fewer, seed them
+the app's own way (its seed script or its flows); failing that, a small seed script through the
+app's own data layer, with times written the way the app writes them.
 
-Then write a shortlist: the two or three tables the product is about (bookings, documents,
-responses), and one sentence each on what a customer would want to know from them. Leave out
-the sign-in library's own tables, internal logs, jobs and webhooks; a customer never asks about
-them.
+## 4. The neighbour map
 
-If the database has one customer or none, seed a second the app's own way (its seed script, or
-its sign-up and create flows) before going on: everything after needs two. If the app has no
-seed and you cannot use its flows, write a small seed script through the app's own data layer
-(its ORM models, not raw SQL), with realistic rows for two customers and the times written the
-way the app writes them, and keep it with the PR.
+Before writing any code, find what you will copy. Write each with `file:line`:
 
-## 4. Write the model
+| You will write | Copy from |
+| --- | --- |
+| the API route | the neighbouring API route: how it is declared, guarded, exported; the middleware that covers it |
+| `viewer(request)` | the session helper and membership helper those routes call |
+| `access.can` | the app's own role checks for viewing and changing things |
+| the page | a neighbouring page of the same kind: layout, auth guard, data loading |
+| the nav entry | the navigation component and how it names and translates entries |
+| switching dashboards | the app's own tabs or segmented control |
+| titles and labels | the app's translation helper, if it has one, and its locales |
+| the store tables | how the app adds a migration |
+| the secret | how the app reads and requires its other secrets |
+| the proof | for each customer question, the app's own data function that answers it (the one behind its list or stats page), if one exists |
 
-Write `dashboards.model.ts` by hand, with `defineModel`, from your shortlist and access map.
-`references/modelling.md` says how each access rule becomes a `tenant` and a `policy`, and what
-to leave out. Every policy must point back to a line of the access map.
+If a row has no neighbour (the app has no tabs, no API routes), say so and choose the simplest
+thing that looks like the rest of the app. Every file you write later should be traceable to a
+row of this map.
 
-Add a `derive-dashboards.config.ts` (see the `derive-dashboards` skill) and run
-`npx derive-dashboards check` until it says the model matches the database. Read its errors:
-each names the field and the fix.
+## 5. Ask, once, early
 
-## 5. Design the dashboards
+Now, before building, collect everything the code could not tell you into one message to the
+human: each question with its options and your recommendation. Ask when:
 
-Two or three dashboards, each answering a question a customer of this product has, in the
-product's words: "Which event types are booked, and who
-no-shows?", "Which pages bring visitors?". If the app already shows numbers somewhere (a stats card, an admin page), start
-from what it shows. `references/dashboards.md` covers choosing tiles and the document format.
-
-Write them as code dashboards in `dashboards.documents.ts` next to the model. Run every tile once against
-the development database as a real person of each customer (the server API's `queryRun` and
-`tile` take a `viewer`) and look at the numbers: a tile that is always zero, or one huge bar, is
-a tile to rethink.
-
-## 6. Build it the app's way
-
-- **Server**: one module that calls `deriveDashboards({ model, viewer, access, connections,
-  database, dashboards, secret })`. Write `viewer(request)` by calling the app's own session
-  and membership functions, the same ones its API routes call (`getUser()`, `auth()`). Never
-  re-implement cookie parsing or token checks: a second copy drifts from the first. In Next.js,
-  helpers that read `cookies()` or `headers()` work inside the route handler. Write `access.can` from the
-  app's roles: who may view, who may edit, who may manage.
-- **Secret**: read `DASHBOARDS_SECRET` from the environment the way the app reads its other
-  secrets, and fail at startup in production when it is missing, as the app does for its own.
-- **Route**: mount `dashboards.handler` at `/api/dashboards/*` where the app's other API
-  routes live (`references/mounting.md`).
-- **Store tables**: `npx derive-dashboards generate` writes them for the app's migration tool;
-  add the migration the way the app adds migrations. In a Prisma app, write the SQL
-  (`generate --orm sql`) into a new folder under `prisma/migrations/`; the `dd_` tables stay out
-  of `schema.prisma`, and the PR says so, since `prisma migrate dev` would otherwise see drift.
-- **Page**: a page behind the app's sign-in and an entry in its navigation. Copy the shape of a
-  neighbouring page: its layout, its guard, its data loading. Pass the current customer to the
-  client when the app keeps it in the URL (`references/access-patterns.md`). The dashboard
-  takes the page's full width; switch between dashboards with the app's own tabs or segmented
-  control in the page header, never a second sidebar or column beside the app's navigation
-  (`references/dashboards.md`, The page).
-- Install `derive-dashboards` (and `recharts` if the app lacks it) the way the app installs
-  packages, adding only those: leave the app's existing dependencies, React included, at their
-  versions. Do not change the repo's package-manager settings (release-age guards, overrides)
-  to make it install; if one blocks it, say so in the PR.
-- Never skip the app's commit hooks (`--no-verify`, `LEFTHOOK=0`, `HUSKY=0`). If a hook fails
-  on code you did not touch, say so in the PR instead.
-- Run the app's own lint and type check on the files you touched.
-- `npx derive-dashboards doctor` checks the setup; act on the lines about what you built (the
-  config, the model, the store tables, `DASHBOARDS_SECRET`). Lines about parts you did not use
-  (the copied filter bar, shadcn) do not apply.
-
-## 7. Prove it
-
-Follow `references/proof.md`. In short: pick a real person in each of two customers, compare
-what the dashboards show each of them with what the app's own scoped queries return, sign in as
-each in a browser and screenshot the page, and try as one to read the other's customer. The
-proof is not done until all four agree.
-
-## 8. Open the PR
-
-What it adds and where; the access map and how the model follows it; what was left out and why;
-the proof (the comparison output and the screenshots); and the questions below. Keep it short
-enough to review.
-
-## 9. When to ask the human
-
-Ask, with the options and your recommendation, when:
-
-- the code shows more than one way customers are scoped and you cannot tell which the
-  dashboards should follow;
+- the code shows more than one way customers are scoped, or a role's reach is unclear;
 - something customers would see has no access rule you can find;
-- a role's reach is unclear (can a "viewer" member see billing numbers?);
-- the data needs a decision the code does not make (which zone a naive timestamp is in);
-- the app's front end is not React: rendering the dashboards means adding React as a React
-  island (`references/mounting.md`), which is the maintainer's call;
 - a column's meaning decides who sees a row and the code does not say it (is `owner_id` a
-  person or an organization?): never assume it.
+  person or an organization?);
+- the data needs a decision the code does not make (which zone a naive timestamp is in,
+  whether to add amounts in different currencies);
+- the front end is not React (rendering means adding React as an island: `references/mounting.md`);
+- the questions from phase 1 are a guess (no stats in the app to start from).
 
-Do not ask about things the code answers. Put questions you could not get answered in the PR.
+If the human answers, follow the answers. If nobody can answer, go on with your recommendation
+and list each such choice at the top of the PR. Do not ask about things the code answers.
+
+## 6. The model and the dashboards
+
+Write `dashboards.model.ts` by hand with `defineModel`, following the access map
+(`references/modelling.md`); every policy points back to a line of the map. Add a
+`derive-dashboards.config.ts` and run `npx derive-dashboards check` until the model matches the
+database.
+
+Write two or three dashboards in `dashboards.documents.ts`, one per job, each tile one of your
+questions (`references/dashboards.md`). Run every tile as a real person of each customer and
+read the numbers: always zero, one huge bar, or a count where a rate was meant, gets rethought.
+
+## 7. Build it the app's way
+
+Follow the neighbour map row by row:
+
+- **Server**: one module calling `deriveDashboards({ model, viewer, access, connections,
+  database, dashboards, secret })`. `viewer(request)` calls the app's own session and membership
+  helpers; never re-implement cookie parsing or token checks.
+- **Secret**: read `DASHBOARDS_SECRET` as the app reads its secrets; fail at startup in
+  production without it.
+- **Route**: `dashboards.handler` at `/api/dashboards/*`, beside the app's other API routes,
+  covered by its middleware (`references/mounting.md`).
+- **Store tables**: `npx derive-dashboards generate` for the app's migration tool. In a Prisma
+  app, the SQL goes in a new folder under `prisma/migrations/`; the `dd_` tables stay out of
+  `schema.prisma`, and the PR says so.
+- **Page**: behind sign-in, in the navigation, full width, dashboards switched with the app's own
+  tabs; titles through the app's translations (`references/dashboards.md`, The page).
+- **Dependencies**: add `derive-dashboards` (and `recharts` if missing) the way the app installs
+  packages, and nothing else; leave existing versions and package-manager settings alone.
+- **Hooks and checks**: never skip the app's commit hooks; run its lint and type check on the
+  files you touched. `npx derive-dashboards doctor`: act on the lines about what you built.
+
+## 8. Prove it
+
+Follow `references/proof.md`; `examples/acme-proof.md` shows the whole proof on the library's
+sample app. Four parts, all required: the dashboards agree with the app's own data functions,
+tile by tile, over each tile's own window; a screenshot of the same dashboard as a person of
+each customer; a person with nothing sees nothing; and attempts to cross customers fail,
+stored dashboards included. A proof part you could not do is the first line of the PR, with why.
+
+## 9. Check, then open the PR
+
+Grade yourself against `references/review.md`, line by line, and fix what is missing before you
+write the PR. Then write it with `references/pr.md`: what it adds, the access map, the
+neighbour map, the proof with its evidence, what was left out, and the choices made without an
+answer.

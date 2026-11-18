@@ -1,7 +1,8 @@
 # Proving no customer sees another's data
 
 The proof is yours to build for this app, not a command to run. It has four parts; the PR
-carries the evidence of each.
+carries the evidence of each. `examples/acme-proof.md` walks through all of them on the
+library's sample app.
 
 ## 1. Two real people in two customers
 
