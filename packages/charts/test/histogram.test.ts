@@ -198,4 +198,14 @@ describe("a histogram", () => {
 		expect(texts(scene, "reference")).toHaveLength(8);
 		expect(of(scene, "reference", "line")).toHaveLength(9);
 	});
+
+	it("draws a level at the far end of a one-value run, where the run's end is a float sum that fell a hair short of it", () => {
+		// 99.9988 - (99.9988 + 1949) is -1948.9999999999998 in floats: the run stopped short of -1949.
+		const scene = histogramChart(
+			[99.9988],
+			{ measure: ms, references: [{ value: -1949, label: "Floor" }] },
+			sized(240, 240),
+		);
+		expect(of(scene, "reference", "line")).toHaveLength(1);
+	});
 });
