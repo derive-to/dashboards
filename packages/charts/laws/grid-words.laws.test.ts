@@ -34,15 +34,19 @@ function highestOwed(data: GridData, measure: Measure): string | undefined {
 /**
  * What a pointer finds on the highest cell, as the summary would say it, where that is not what
  * the summary owes: nothing when there is no highest, or its cell is not drawn, or another
- * cell shares its key.
+ * cell of the data shares its key (drawn or not: with more rows than fit, the one drawn may be
+ * the other).
  */
 function foundOtherwise(scene: Scene, data: GridData, owed: string | undefined): string[] {
 	const [top] = ranked(data);
 	if (top === undefined || owed === undefined) return [];
 	const key = pairKey(keyOf(top.row), keyOf(top.column));
-	const stops = stopsOf(scene).filter((stop) => stop.key === key);
 	// Two cells of one row and one column label share a key: neither is known to be the highest.
-	if (stops.length !== 1) return [];
+	const alike =
+		data.rows.filter((row) => keyOf(row) === keyOf(top.row)).length *
+		data.columns.filter((column) => keyOf(column) === keyOf(top.column)).length;
+	const stops = stopsOf(scene).filter((stop) => stop.key === key);
+	if (alike !== 1 || stops.length !== 1) return [];
 	return stops
 		.flatMap((stop) => stop.items.map((item) => `Highest: ${stop.title}, ${item.value}.`))
 		.filter((found) => found !== owed);

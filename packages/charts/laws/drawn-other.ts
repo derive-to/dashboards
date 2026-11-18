@@ -15,6 +15,12 @@ const barAt = (scene: Scene, series: string, bucket: string) =>
 	of(scene, "bar", "rect").find((bar) => bar.key === pairKey(series, bucket));
 
 /**
+ * Whether a bar stands over the zero line, by its middle: the edge it has on the line is within
+ * a rounding of it either way, so an edge cannot say which side a thin bar is on.
+ */
+const over = (bar: { y: number; height: number }, zero: number) => bar.y + bar.height / 2 < zero;
+
+/**
  * Every bar drawn past Other's in its bucket: stacked, one further from zero on Other's side of
  * it (above it over zero, under it below); side by side, one to its right.
  */
@@ -24,11 +30,11 @@ function barsPast(scene: Scene, table: TimeTable, other: string, stacked: boolea
 	return table.x.buckets.flatMap((bucket) => {
 		const mine = barAt(scene, other, bucket.label);
 		if (mine === undefined) return [];
-		const up = mine.y < zero;
+		const up = over(mine, zero);
 		const past = (bar: typeof mine) => {
 			if (!stacked) return bar.x > mine.x + SLACK;
-			if (up) return bar.y < zero && bar.y < mine.y - SLACK;
-			return bar.y >= zero && bar.y + bar.height > mine.y + mine.height + SLACK;
+			if (over(bar, zero) !== up) return false;
+			return up ? bar.y < mine.y - SLACK : bar.y + bar.height > mine.y + mine.height + SLACK;
 		};
 		return rest.flatMap((s) => {
 			const bar = barAt(scene, s.key, bucket.label);
