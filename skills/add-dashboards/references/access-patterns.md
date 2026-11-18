@@ -46,6 +46,23 @@ company per login). The tenant is the person or their account; read it from the 
 **One customer for the whole app.** An internal tool or a single-company deployment: no tenant
 at all. Leave `tenant` out of the model; the viewer is just `{ id }`.
 
+**Owned by a person or by a team, with no customer table.** Things (websites, projects) belong
+to a user or to a team the user is in, and nothing groups them further. There is no tenant to
+declare: give every source a row policy over the ids the viewer may read, built in the viewer
+with the app's own permission function (`canViewBatch...`), passed as an attribute:
+
+```ts
+// viewer: attributes: { websites: await idsTheAppLetsThemView(user) }
+policy: { rules: [
+	{ when: { roles: ["admin"] }, allow: "all" },
+	{ allow: { column: "website_id", op: "in", viewer: "attributes.websites" } },
+] },
+```
+
+Without a tenant, stored dashboards are not split by customer: every saved dashboard is in one
+list. Scope them in `access.can` by owner (`resource.owner?.id === viewer.id` for view, edit and
+manage of stored ones), and prove it (`references/proof.md`, step 4).
+
 ## Levels inside a customer
 
 **Teams or workspaces inside an organization.** Members see only the teams they belong to;

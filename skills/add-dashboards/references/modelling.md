@@ -20,6 +20,12 @@ people can build widgets over, and a review has to read it. You can add more lat
 - When a table has its own customer column **and** a parent that has one, use the column the
   app's own queries filter by. If they disagree in the data, tell the human; do not pick quietly.
 
+## Filters the app always applies
+
+Copy the filters the app's own queries always add into the source's `where`: soft deletes
+(`deleted_at IS NULL`), archived or draft rows, test data. A source with its own `sql` puts
+them in the SQL. Otherwise the dashboards count rows the app hides, admins included.
+
 ## Policy
 
 Every source says who inside the customer may read its rows, and each choice cites the access
@@ -37,11 +43,19 @@ map:
 
 - Measures in the product's words with `label`: `"Documents sent"`, not `"Count"`.
 - Money: `numeric: { scale: 2, stored: "minor_units" }` for cents; a Postgres `numeric(p, s)`
-  with `stored: "decimal"`. A float column is `numeric: "float"`.
+  with `stored: "decimal"`. A float column is `numeric: "float"`. In a source's own `sql`, cast
+  the column to a declared `numeric(p, s)` so the sum stays exact.
+- Never add up amounts in different units. When rows carry a currency, filter each money
+  measure to one (`where`) or break it down by currency, and keep sibling tiles consistent
+  (a count of sales and a revenue figure over the same rows).
+- A string dimension with `collation: "ci"` needs the library's fold function in the database
+  (`foldFunctionSql()` from `derive-dashboards/core/engine`, added as a migration). Use
+  `"binary"` unless people will filter text in mixed case.
 - Time dimensions say their storage. Prisma's `DateTime` and most ORMs' timestamps are
   `timestamp` (no zone) written as UTC:
   `storage: { timestamp: { zone: "UTC", ambiguous: "earlier", nonexistent: "shift_forward" } }`.
-  Ask only if the app writes local times itself.
+  Ask only if the app writes local times itself. Check the database session's `TimeZone`
+  matches what the app assumes (Prisma assumes UTC); a mismatch shifts every time.
 - Leave out, or set `hidden: true` on, anything a customer should never chart or filter by:
   tokens, hashes, secrets, raw email bodies, internal ids. Mark personal data `sensitive: true`
   and decide in `access.sensitive` who may see it.

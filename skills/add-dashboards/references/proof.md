@@ -24,8 +24,10 @@ Write a throwaway script (keep it out of the commit; paste its output in the PR)
   such as `getActivityLogs()`) as that person wherever they exist. Write your own query only
   where the app has none, and then copy its scoping exactly; say which tiles were checked
   which way.
-- Print both side by side for every tile and every person. They must match. Where a row policy
-  narrows, the dashboard may show less than the customer's total, never more.
+- Print both side by side for every tile and every person: every row of the answer, not the
+  top few, and no value rounded or defaulted (a missing value is not 0). They must match.
+  Where a row policy narrows, the dashboard may show less than the customer's total, never more.
+- Include a person who may see nothing (no websites, no team yet): every tile must be empty.
 
 A difference is a finding: either the model does not follow the access map, or the access map
 missed a rule. Fix the model, or ask the human; never adjust the check to pass.
@@ -33,7 +35,8 @@ missed a rule. Fix the model, or ask the human; never adjust the check to pass.
 ## 3. See it
 
 This step is required: a page that was never rendered is not done. Start the app, sign in as each person in a browser, open the dashboards page and take a
-screenshot of the same dashboard for both. Each must show only their own numbers, and the
+screenshot of the same dashboard for both. Close any browser prompt (save password, cookies)
+first, so the screenshot shows the page. Each must show only their own numbers, and the
 numbers must match the script's. If you cannot start the app, stop and say so in the PR as
 the first open item; do not call the proof complete.
 
@@ -42,6 +45,10 @@ the first open item; do not call the proof complete.
 As person A, ask for customer B: change the URL or the `x-tenant` header to B's id, or call
 `/api/dashboards/query/run` with a query over B's data. Each must be refused or empty. Also
 check a signed-out request is refused.
+
+Then stored dashboards: as B, save a customized dashboard; as A, list dashboards, open B's by
+its id, and try to edit it. A must not see it in the list, nor open or change it (unless the
+access map says A may).
 
 ## In the PR
 
