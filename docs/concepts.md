@@ -262,7 +262,8 @@ Every filter is one tree: leaves joined by `all`, `any` and `not`.
 Operators: `equals`, `in`, `contains`, `startsWith`, `gt`, `gte`, `lt`, `lte`, `between`, and
 the negatives `notEquals`, `notIn`, `notContains`, plus `set` and `notSet`. A positive operator
 never matches null; a negative one always does, because it is exactly NOT of its positive.
-`set` and `notSet` are the only null tests.
+`set` and `notSet` are the only null tests, and read no values: `{ member, op: "set" }` is
+enough (`values` may be left out).
 
 **Required** filters come from the host's composition policy and apply to every query the
 same way.
