@@ -49,8 +49,9 @@ A controller with one catch-all route for every method, which turns Express's re
 fetch `Request` (method, full URL, headers, the raw body for POST), awaits
 `dashboards.handler`, and streams the `Response` back with its status and every header. Guard
 it with the same guard the app's other controllers use, and put the signed-in user the guard
-found where `viewer(request)` can read it (a header set by the controller, or `dashboards.api`
-calls with `viewer`). The package is ESM; a CommonJS Nest app imports it as usual on Node 22.
+found where `viewer(request)` can read it: the controller builds the fetch `Request`, so keep
+the user in a `WeakMap` keyed by that `Request` and read it back in `viewer` (see
+`examples/hoppscotch.md`), or call `dashboards.api` with `viewer` directly. The package is ESM; a CommonJS Nest app imports it as usual on Node 22.
 
 ## Next.js Pages Router
 
@@ -79,6 +80,12 @@ out which kind of reset the app has before choosing the import:
 
 Then look at the filter bar and a card on screen, in light and dark: chips have borders, and
 label and value are apart. Match the app's colours and dark mode through the `--dd-*` variables.
+Map the variables under the same selectors the theme uses for dark (`:root[data-theme="dark"]`
+and `:root.dark:not([data-theme="light"])`): a mapping on plain `:root` loses to them in dark.
+An app's global `line-height` or font rules can also clip the large number on a number tile:
+look at one on screen.
+An app with no dark mode of its own keeps the dashboards light: set `data-theme="light"` on
+`<html>`, or a stray `dark` class or OS setting turns only the dashboards dark.
 
 ## Another origin
 
@@ -93,4 +100,7 @@ loaded". Proxying `/api/dashboards` through the page's own server avoids all of 
 
 `createDashboardsClient<typeof dashboards>()` (import the server's type only, never its code)
 calls `/api/dashboards` on the page's origin. When the app keeps the current customer in the
-URL, send it: `createDashboardsClient({ headers: () => ({ "x-tenant": orgId }) })`.
+URL, send it: `createDashboardsClient({ headers: () => ({ "x-tenant": orgId }) })`. The client
+sends the browser's cookies and nothing else: when the app's own pages call its API with a
+token instead (a bearer token kept in local storage, say), send that too, the way its own API
+client does, or every tile answers UNAUTHORIZED.

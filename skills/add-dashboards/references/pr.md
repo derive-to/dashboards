@@ -26,7 +26,8 @@ Left out: <tables and fields, and why>.
 | <file> | `file:line` |
 
 ### Proof
-- Comparison (<people>, <customers>): <N> tiles, <N> equal, 0 different. Output: `<path>`.
+- Comparison (<people>, <customers>): <N> tiles, <N> equal, 0 different (copied from the last
+  line of the output, not from memory). Output: `<path>`.
   Tiles checked with a hand-written query: <which, and why the app has no function for them>.
 - Empty viewer: every tile empty.
 - Screenshots: <customer A person>, <customer B person> (`<paths>`).

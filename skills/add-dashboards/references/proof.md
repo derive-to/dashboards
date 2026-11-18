@@ -26,7 +26,10 @@ Write a throwaway script (keep it out of the commit; paste its output in the PR)
   (Next's `cookies()`, a request-scoped session), call them where they run: with the app's dev
   server up, request the app's own API route or page data as that person with their session
   cookie, and read the numbers from that answer. Write your own query only where the app has
-  no such path, copying its scoping exactly; say which tiles were checked which way.
+  no such path, copying its scoping exactly; say which tiles were checked which way. When the
+  app's function answers a wider question than the tile (it also counts bookings where the
+  person is a guest, say), narrow its answer to the tile's scope in the script, and write down
+  how.
 - Compare the same shape: a "top 10" tile against the app's top 10 by the same order, a
   windowed tile over the same window. A relative range's previous period ("last 30 days so
   far") is the same span one period back, ending at the same time of day: compare that.
@@ -44,8 +47,9 @@ missed a rule. Fix the model, or ask the human; never adjust the check to pass.
 ## 3. See it
 
 This step is required: a page that was never rendered is not done. Start the app, sign in as each person in a browser, open the dashboards page and take a
-screenshot of the same dashboard for both. Close any browser prompt (save password, cookies)
-first, so the screenshot shows the page. Each must show only their own numbers, and the
+screenshot of every dashboard (each tab) for both, in the app's light and dark modes, plus the
+person with nothing. Close any browser prompt (save password, cookies) and any dev toolbar
+first, so the screenshot shows the whole page. Each must show only their own numbers, and the
 numbers must match the script's. If you cannot start the app, stop and say so in the PR as
 the first open item; do not call the proof complete.
 
@@ -58,11 +62,19 @@ check a signed-out request is refused.
 Then stored dashboards: as B, save a customized dashboard; as A, list dashboards, open B's by
 its id, and try to edit it. A must not see it in the list, nor open or change it (unless the
 access map says A may). As B's admin, also publish a change to a built-in dashboard, and show
-A still sees the original. Afterwards remove what you saved, so the screenshots show the
+A still sees the original. With no tenant (rows owned by a person or a team), a built-in has one
+shared copy: show instead that only the people `access.can` lets publish can change it, and that
+a person's saved dashboard stays out of everyone else's list. Afterwards remove what you saved, so the screenshots show the
 built-ins.
 
+Then links: if the page offers Share (a link to a view, or a public link), open what it copies as
+a person of the other customer and signed out, and show it reveals nothing they could not
+already see. If you leave sharing on and cannot prove it, turn it off through `access.can`
+instead and say so.
+
 Save every attempt and its answer to `dashboards-proof/crossing.txt`, one line each: by URL,
-by header, by free query, signed out, stored dashboard (list, open, edit), built-in publish.
+by header, by free query, signed out, stored dashboard (list, open, edit), built-in publish,
+shared link.
 
 ## In the PR
 
