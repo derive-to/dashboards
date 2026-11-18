@@ -25,6 +25,24 @@
 
 - A free query's ids are its entries' positions (`m1`, `d1`, the second dimension `d2`), checked when it arrives (`QUERY_INVALID`, naming the path), so a query, its answer and its drill share one id space. `dashboards_query` takes any ids an agent gives and renumbers them, and no longer documents `m0`/`d0`. Before, `order: [{ by: "d0" }]` reached Postgres as `ORDER BY 0`.
 
+## 0.4.0
+
+### Minor Changes
+
+- 77b2667: Small additions to `derive-dashboards/react`, for a renderer of your own:
+  
+  - `pointText(answer, drawn, { point, series }, format)` gives the answer's own cell behind a point of a series, written as its column writes it. A tooltip that reads it shows an exact amount with every digit, where a number re-formatted from the chart's value can lose some. `pointCell(answer, drawn, { point, series })` gives the cell itself.
+  - `exactDigits(cell)` gives a cell's digits when they are exact ("12.50"), to add cells up without a float.
+  - `toSeries(answer).xAt(point)` is a point's raw x cell, and `.isOther(point)` says whether a point stands for the values a limit folded together, so a renderer can draw it grey and last.
+  - `formatInstantAt(text, grain, locale, timeZone)` names the bucket an instant starts, at its grain, in a zone.
+  
+  The built-in chart table now reads `pointText`. What it shows is unchanged.
+
+### Patch Changes
+
+- 77b2667: A chart no longer makes a narrow page scroll sideways. The table a chart keeps for screen readers was hidden by a class on the table itself, and a table takes the width of what it holds whatever width it is told, so on a phone the page grew as wide as the table. The table now sits in a hidden box.
+- 77b2667: Tables and charts write their numbers faster: a number format is made once for a locale and a style, not once for every cell.
+
 ## 0.3.0
 
 ### Minor Changes
