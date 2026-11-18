@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareExact, digitsOf, moved, plainOf } from "../src/renderers/exact";
+import { compareExact, digitsOf, moved, plainOf, plainText } from "../src/renderers/exact";
 
 // Decimal text in the browser: a point moved with every digit kept, a float written out in
 // full, and two amounts compared by their digits. Each case is worked by hand.
@@ -46,6 +46,22 @@ describe("a float as plain decimal text", () => {
 
 	it("names the smallest float by its one digit, 324 places down", () => {
 		expect(plainOf(5e-324)).toBe(`0.${"0".repeat(323)}5`);
+	});
+});
+
+describe("decimal text as a plain decimal", () => {
+	it("is itself, or has its exponent written out, whichever case and sign the exponent has", () => {
+		expect(plainText("12.50")).toBe("12.50");
+		expect(plainText("1e-5")).toBe("0.00001");
+		expect(plainText("2.5E3")).toBe("2500");
+		expect(plainText("-4e+2")).toBe("-400");
+	});
+
+	it("is nothing for a text that is no number, or a power of ten past four hundred", () => {
+		expect(plainText("=1+1")).toBeUndefined();
+		expect(plainText("1e")).toBeUndefined();
+		expect(plainText("Infinity")).toBeUndefined();
+		expect(plainText("1e999999999")).toBeUndefined();
 	});
 });
 

@@ -80,7 +80,9 @@ export function depthOf(
 ): number | undefined {
 	const value = plotValue(cell);
 	if (value === null || range === undefined) return undefined;
-	// By halves, so two finite ends far apart (-1e308 and 1e308) do not overflow between them.
-	const span = range.most / 2 - range.least / 2;
-	return span > 0 ? Math.min(1, Math.max(0, (value / 2 - range.least / 2) / span)) : 1;
+	const at = (span: number, from: number) => (span > 0 ? Math.min(1, Math.max(0, from / span)) : 1);
+	const span = range.most - range.least;
+	if (Number.isFinite(span)) return at(span, value - range.least);
+	// Two finite ends too far apart to subtract (-1e308 and 1e308) are weighed by halves.
+	return at(range.most / 2 - range.least / 2, value / 2 - range.least / 2);
 }

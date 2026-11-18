@@ -76,6 +76,13 @@ describe("how deep a cell is shaded", () => {
 		expect([depthOf(-1e308, range), depthOf(0, range), depthOf(1e308, range)]).toEqual([0, 0.5, 1]);
 	});
 
+	it("tells apart the smallest floats there are, either side of zero", () => {
+		const range = { least: -5e-324, most: 5e-324 };
+		expect([depthOf(-5e-324, range), depthOf(0, range), depthOf(5e-324, range)]).toEqual([
+			0, 0.5, 1,
+		]);
+	});
+
 	it("is full for a column of one value, and nothing for a cell with no value or a column with none", () => {
 		expect(depthOf(7, rangeOf(rows([7, 7], 14), 1))).toBe(1);
 		expect(depthOf(null, { least: 0, most: 1 })).toBeUndefined();

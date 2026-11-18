@@ -14,7 +14,7 @@ export const ENGLISH: Messages = {
 	empty: "None",
 	noValue: "–",
 	sortBy: (column) => `Sort by ${column}`,
-	showAllRows: (count) => `Show all ${count} rows`,
+	showMoreRows: (more, of) => `Show ${more} more of ${of} rows`,
 	loading: "Loading",
 	noAccess: "You don't have access to this data",
 	noData: "No data for this range",

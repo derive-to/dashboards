@@ -1,5 +1,5 @@
 import { isMark, type ResultCell, type ResultColumn } from "@derive-to/dashboards-core";
-import { isValue } from "../columns";
+import { isNumberType, isValue } from "../columns";
 import { compareExact, digitsOf } from "./exact";
 import { isSummary } from "./table-scale";
 
@@ -40,18 +40,6 @@ const floatOf = (cell: ResultCell): number => {
 	return cell !== null && typeof cell === "object" && "v" in cell ? Number(cell.v) : 0;
 };
 
-/**
- * Which of two numbers' cells is the larger. Two that differ as floats stand as their floats
- * do, since a float never puts a larger decimal below a smaller one; two a float cannot tell
- * apart are told apart by their digits, an exact amount's own and a float's as it is written.
- */
-function compareNumbers(a: ResultCell, b: ResultCell): number {
-	const [p, q] = [floatOf(a), floatOf(b)];
-	if (p !== q) return p < q ? -1 : 1;
-	const [x, y] = [digitsOf(a), digitsOf(b)];
-	return x !== undefined && y !== undefined ? compareExact(x, y) : 0;
-}
-
 /** A cell as words to sort by: text as it is, yes after no, an exact value by its digits. */
 function wordsOf(cell: ResultCell): string {
 	if (typeof cell === "string") return cell;
@@ -59,14 +47,38 @@ function wordsOf(cell: ResultCell): string {
 	return cell === null || isMark(cell) ? "" : cell.v;
 }
 
-/** How two cells of a column stand, smaller first: numbers by size, anything else as words in the reader's language. */
-function comparer(column: ResultColumn, locale: string | undefined) {
-	if (isValue(column)) return compareNumbers;
-	// A time is written so that its text sorts as its instant does.
+/** How the rows at two places stand in a column, smaller first. */
+type Compare = (a: number, b: number) => number;
+
+/**
+ * Numbers by size. Each cell is read as a float once, before the sort. Two that differ as
+ * floats stand as their floats do, since a float never puts a larger decimal below a smaller
+ * one; two a float cannot tell apart are told apart by their digits, an exact amount's own
+ * and a float's as it is written.
+ */
+function byNumber(cells: readonly ResultCell[]): Compare {
+	const floats = cells.map((cell) => floatOf(cell));
+	return (a, b) => {
+		const [p, q] = [floats[a] ?? 0, floats[b] ?? 0];
+		if (p !== q) return p < q ? -1 : 1;
+		const [x, y] = [digitsOf(cells[a]), digitsOf(cells[b])];
+		return x !== undefined && y !== undefined ? compareExact(x, y) : 0;
+	};
+}
+
+/**
+ * How the rows stand in a column, smaller first, from the column's cell of each row by its
+ * place: numbers by size (a value, and a group that is a number, so -10 is under -5), a time
+ * by its text, which is written to sort as its instant does, and anything else as words in
+ * the reader's language.
+ */
+function comparerOf(column: ResultColumn, cells: readonly ResultCell[], locale?: string): Compare {
+	if (isValue(column) || isNumberType(column.type)) return byNumber(cells);
+	const words = cells.map((cell) => wordsOf(cell));
 	if (column.type === "time")
-		return (a: ResultCell, b: ResultCell) => (a === b ? 0 : wordsOf(a) < wordsOf(b) ? -1 : 1);
+		return (a, b) => (words[a] === words[b] ? 0 : (words[a] ?? "") < (words[b] ?? "") ? -1 : 1);
 	const collator = new Intl.Collator(locale, { numeric: true, sensitivity: "base" });
-	return (a: ResultCell, b: ResultCell) => collator.compare(wordsOf(a), wordsOf(b));
+	return (a, b) => collator.compare(words[a] ?? "", words[b] ?? "");
 }
 
 /**
@@ -84,16 +96,14 @@ export function orderOf(
 	const at = columns.findIndex((column) => column.id === how.sort?.id);
 	const column = columns[at];
 	if (how.sort === undefined || column === undefined || !sortable(rows)) return all;
-	const compare = comparer(column, how.locale);
+	const cells = rows.map((row) => row[at] ?? null);
+	const compare = comparerOf(column, cells, how.locale);
 	const turn = how.sort.way === "ascending" ? 1 : -1;
-	const cellAt = (place: number) => rows[place]?.[at] ?? null;
 	const folds = all.filter((place) => isSummary(rows[place] ?? []));
 	const plain = all.filter((place) => !isSummary(rows[place] ?? []));
 	return [
-		...plain
-			.filter((place) => cellAt(place) !== null)
-			.toSorted((a, b) => turn * compare(cellAt(a), cellAt(b))),
-		...plain.filter((place) => cellAt(place) === null),
+		...plain.filter((place) => cells[place] !== null).toSorted((a, b) => turn * compare(a, b)),
+		...plain.filter((place) => cells[place] === null),
 		...folds,
 	];
 }

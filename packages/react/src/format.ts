@@ -1,5 +1,7 @@
 import { type Grain, isMark, type ResultCell, type ResultColumn } from "@derive-to/dashboards-core";
+import { digitsFor, fine, percentDigits } from "./digits";
 import { type CellFormat, ENGLISH } from "./messages";
+import { plainOf } from "./renderers/exact";
 
 function currencyOf(unit: string | undefined): string | undefined {
 	return unit !== undefined && /^[A-Z]{3}$/u.test(unit) ? unit : undefined;
@@ -47,16 +49,6 @@ function numberFormat(locale: string | undefined, style: Intl.NumberFormatOption
 	return made;
 }
 
-/**
- * How many digits a number keeps: `places` after the point, unless that would write a number
- * that is not zero as zero. Then it keeps its first two figures (0.0004), so a value never
- * reads as nothing while it is something.
- */
-const digitsFor = (value: number, places: number): Intl.NumberFormatOptions =>
-	value !== 0 && Math.abs(value) < 0.5 * 10 ** -places
-		? { maximumSignificantDigits: 2 }
-		: { maximumFractionDigits: places };
-
 /** A number by its column's format: a percent, a duration, money or a plain number. */
 function numberText(
 	cell: number | { v: string },
@@ -80,17 +72,6 @@ function numberText(
 }
 
 /**
- * The digits a share (0.425 for 42.5%) is written in. Whole percents read cleanly (67%); below
- * 10% one decimal keeps small rates apart (4.5%); under a twentieth of a percent a share that
- * is not zero keeps its first two figures, never "0.0%".
- */
-function percentDigits(share: number): Intl.NumberFormatOptions {
-	if (share !== 0 && Math.abs(share) < 0.0005) return { maximumSignificantDigits: 2 };
-	const places = Math.abs(share) >= 0.1 || share === 0 ? 0 : 1;
-	return { minimumFractionDigits: places, maximumFractionDigits: places };
-}
-
-/**
  * A value in percent points (42.5) as a percent (42.5%). Exact digits move two places as text,
  * so Intl formats them without a float.
  */
@@ -102,18 +83,21 @@ function percentText(
 	const { signed } = how;
 	// A fraction (0.55) is already what Intl's percent multiplies; points (55) move two places.
 	const shift = how.fraction ? "" : "E-2";
-	const share = (typeof cell === "number" ? cell : Number(cell.v)) / (how.fraction ? 1 : 100);
+	const value = typeof cell === "number" ? cell : Number(cell.v);
 	const style = {
 		style: "percent" as const,
-		...percentDigits(share),
+		...percentDigits(value, how.fraction ? 1 : 100),
 		signDisplay: signed ? ("exceptZero" as const) : ("auto" as const),
 	};
-	if (typeof cell === "number")
-		return numberFormat(locale, style).format(how.fraction ? cell : cell / 100);
+	// A float is written out in full and shifted as text too, so the smallest is not lost in a division.
+	const digits = typeof cell === "number" ? floatText(cell) : cell.v;
 	// Intl formats decimal text exactly (ES2023 NumberFormat v3); the type only lacks the brand.
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion
-	return numberFormat(locale, style).format(`${cell.v}${shift}` as `${number}`);
+	return numberFormat(locale, style).format(`${digits}${shift}` as `${number}`);
 }
+
+/** A float as text Intl reads: its plain decimal digits, or what it is called when it is not a finite number. */
+const floatText = (value: number) => (Number.isFinite(value) ? plainOf(value) : String(value));
 
 const DURATION_UNITS = [
 	["day", 86_400],
@@ -155,7 +139,7 @@ function exactText(text: string, currency: string | undefined, locale?: string):
 	const size = Math.abs(Number(text));
 	const fraction =
 		size !== 0 && size < 0.5 * 10 ** -places
-			? { maximumSignificantDigits: 2 }
+			? fine(size)
 			: { minimumFractionDigits: places, maximumFractionDigits: places };
 	const written = numberFormat(locale, { ...fraction, ...style }).format(
 		// Intl formats decimal text exactly (ES2023 NumberFormat v3); the type only lacks the brand.
@@ -176,11 +160,10 @@ export function formatTick(value: number, column?: ResultColumn, locale?: string
 	if (column?.format === "duration") return durationText(value, locale);
 	const currency = currencyOf(column?.unit);
 	const style = currency === undefined ? {} : { style: "currency" as const, currency };
-	return numberFormat(locale, {
-		notation: "compact",
-		maximumFractionDigits: 1,
-		...style,
-	}).format(value);
+	// A tick too small for one decimal keeps its first figures: an axis of 0.0002, 0.0004 never reads 0, 0, 0.
+	const size = Math.abs(value);
+	const digits = value !== 0 && size < 0.05 ? fine(size) : { maximumFractionDigits: 1 };
+	return numberFormat(locale, { notation: "compact", ...digits, ...style }).format(value);
 }
 
 const DATE_LABEL = /^\d{4}-\d{2}-\d{2}$/u;

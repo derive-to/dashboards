@@ -16,8 +16,8 @@ export type Measured = {
 	scale: number;
 	/** The most characters any of its values is written in: the room its numbers keep beside a bar. */
 	chars: number;
-	/** Each of its values as written, by its row's place in the answer. */
-	texts: readonly string[];
+	/** Each drawn value as written, by its row's place in the answer. */
+	texts: ReadonlyMap<number, string>;
 	bar: boolean;
 	/** The least and the most of its values, when its cells are shaded by where they stand between them. */
 	heat: { least: number; most: number } | undefined;
@@ -101,7 +101,7 @@ function ValueCell(props: {
 	const { cell, column, at, marks } = props;
 	// A total, and a cell with no value, are drawn plain: no bar, no shade.
 	const how = at.total || cell === null ? undefined : at.measured.get(column.id);
-	const text = how?.texts[at.place] ?? formatCell(cell, column, at.format);
+	const text = how?.texts.get(at.place) ?? formatCell(cell, column, at.format);
 	const shade = shadeOf(cell, how);
 	return (
 		<td

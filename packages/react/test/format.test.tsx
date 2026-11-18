@@ -33,6 +33,30 @@ describe("formatCell", () => {
 		expect(formatCell(0.004, { ...float, format: "duration" }, EN)).toBe("0.004 sec");
 	});
 
+	it("writes a number under a millionth by its first figures and its power of ten, never as a row of zeros", () => {
+		const float = { type: "float" as const };
+		// What is left of 0.1 + 0.2 - 0.3 in floats.
+		expect(formatCell(5.551115123125783e-17, float, EN)).toBe("5.6E-17");
+		expect(formatCell(-2.5e-9, float, EN)).toBe("-2.5E-9");
+		// The smallest float, by the digits JavaScript writes it in.
+		expect(formatCell(5e-324, float, EN)).toBe("5E-324");
+		expect(formatCell(5e-9, { ...float, unit: "USD" }, EN)).toBe("$5E-9");
+		expect(formatCell({ t: "decimal", v: "0.000000000012" }, { type: "decimal" }, EN)).toBe(
+			"1.2E-11",
+		);
+		expect(formatCell(5e-324, { ...float, format: "percent" }, EN)).toBe("5E-324%");
+		expect(formatCell(2e-10, { ...float, format: "percent", fraction: true }, EN)).toBe("2E-8%");
+		expect(formatCell(1e-6, float, EN)).toBe("0.000001");
+	});
+
+	it("writes a tick too small for one decimal by its first figures", () => {
+		const float = { id: "m1", role: "measure" as const, label: "Rate", type: "float" as const };
+		expect(
+			[0, 0.0002, 0.0004, 0.04, 0.5, 1200].map((tick) => formatTick(tick, float, "en-US")),
+		).toEqual(["0", "0.0002", "0.0004", "0.04", "0.5", "1.2K"]);
+		expect(formatTick(2e-9, float, "en-US")).toBe("2E-9");
+	});
+
 	it("writes zero, and a number its places hold, as before", () => {
 		const float = { type: "float" as const };
 		expect(formatCell(0, float, EN)).toBe("0");

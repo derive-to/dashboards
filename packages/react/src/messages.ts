@@ -21,8 +21,8 @@ export type Messages = ReviewMessages &
 		noValue: string;
 		/** On a table column's header, which sorts the rows by it: "Sort by Revenue". */
 		sortBy: (column: string) => string;
-		/** Under a long table that draws its first rows only: "Show all 5,000 rows". The count is already written for the reader. */
-		showAllRows: (count: string) => string;
+		/** Under a long table that draws its first rows only: "Show 500 more of 5,000 rows". Both counts are already written for the reader. */
+		showMoreRows: (more: string, of: string) => string;
 		loading: string;
 		noAccess: string;
 		noData: string;

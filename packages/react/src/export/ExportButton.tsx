@@ -1,7 +1,7 @@
 import type { TileAnswer } from "@derive-to/dashboards-core";
 import { useDashboards } from "../context";
 import { csvOf } from "./csv";
-import { download, fileName } from "./download";
+import { downloadCsv } from "./download";
 
 /**
  * A tile's button that saves its answer as a CSV file named by the tile's title: the rows and
@@ -16,7 +16,7 @@ export function ExportButton({ title, answer }: { title: string; answer: TileAns
 			className="dd-tile-rows"
 			aria-label={messages.csvLabel(title)}
 			onClick={() => {
-				download(fileName(title, "csv"), csvOf(answer, messages), "text/csv;charset=utf-8");
+				downloadCsv(title, csvOf(answer, messages));
 			}}
 		>
 			{messages.csv}

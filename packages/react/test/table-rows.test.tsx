@@ -112,13 +112,23 @@ describe("a table's rows", () => {
 		]);
 	});
 
-	it("are all drawn up to a limit; past it the first are, with the folds under them and a button that draws the rest", () => {
-		render(tile({ rows: long(ROWS_DRAWN + 100) }));
+	it("are all drawn up to a limit; past it the first are, with the folds under them, and a button draws more each press", () => {
+		render(tile({ rows: long(2 * ROWS_DRAWN + 100) }));
 		expect(read()).toHaveLength(ROWS_DRAWN + 2);
 		expect(read().slice(-2)).toEqual(["Other1", "Total2"]);
-		fireEvent.click(screen.getByRole("button", { name: "Show all 602 rows" }));
-		expect(read()).toHaveLength(ROWS_DRAWN + 102);
-		expect(screen.queryByRole("button", { name: "Show all 602 rows" })).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: "Show 500 more of 1,102 rows" }));
+		expect(read()).toHaveLength(2 * ROWS_DRAWN + 2);
+		fireEvent.click(screen.getByRole("button", { name: "Show 100 more of 1,102 rows" }));
+		expect(read()).toHaveLength(2 * ROWS_DRAWN + 102);
+		expect(screen.queryByRole("button", { name: /more of/u })).toBeNull();
+	});
+
+	it("give the table the focus the button held, when the last press takes the button away", () => {
+		render(tile({ rows: long(ROWS_DRAWN + 100) }));
+		const more = screen.getByRole("button", { name: "Show 100 more of 602 rows" });
+		more.focus();
+		fireEvent.click(more);
+		expect(document.activeElement).toBe(screen.getByRole("table"));
 	});
 
 	it("are the first of the viewer's order, not of the answer's, when a long table is sorted", () => {
@@ -127,11 +137,18 @@ describe("a table's rows", () => {
 		expect(largest?.[0]).toBe("Row 599599");
 	});
 
-	it("are every row of a table at the limit, with no button", () => {
+	it("draw a bar for a row a sort brings into sight, with its value written", () => {
+		render(tile({ rows: long(ROWS_DRAWN + 100), display: { bars: ["m1"] } }));
+		afterClicks("Amount", 1);
+		const first = screen.getByRole("table").querySelector("tbody tr");
+		expect(first?.querySelector(".dd-table-bar-value")?.textContent).toBe("599");
+	});
+
+	it("are every row of a table at the limit", () => {
 		const rows = long(ROWS_DRAWN - 2);
 		const order = rows.map((_, place) => place);
-		expect(drawnOf(order, rows, false)).toBe(order);
-		expect(drawnOf([...order, 1, 2, 3], [...rows, ...rows], true)).toHaveLength(ROWS_DRAWN + 3);
+		expect(drawnOf(order, rows, ROWS_DRAWN)).toBe(order);
+		expect(drawnOf(order, rows, 10)).toHaveLength(12);
 	});
 });
 

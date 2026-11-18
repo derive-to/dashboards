@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import type { TileRendererProps } from "./props";
 import { nameCut, useFit } from "./table-fit";
 import { Head } from "./table-head";
-import { drawnOf, measuredOf } from "./table-measure";
+import { drawnOf, measuredOf, ROWS_DRAWN } from "./table-measure";
 import { Row } from "./table-row";
 import { isTotal } from "./table-scale";
 import { orderOf, type Sort, sortable } from "./table-sort";
@@ -14,37 +14,42 @@ import { orderOf, type Sort, sortable } from "./table-sort";
 // Where its columns do not fit its tile, each row is drawn as a card in a narrow tile, and the
 // table scrolls sideways under its first column in a wider one.
 
-type MoreProps = { shown: number; of: number; onMore: () => void; tile: TileRendererProps };
+type MoreProps = { hidden: number; of: number; onMore: () => void; tile: TileRendererProps };
 
-/** Under a long table that draws its first rows only: the button that draws the rest. Nothing under a table drawn whole. */
-function More({ shown, of, onMore, tile }: MoreProps) {
-	if (shown >= of) return null;
+/** Under a long table that draws its first rows only: the button that draws more. Nothing under a table drawn whole. */
+function More({ hidden, of, onMore, tile }: MoreProps) {
+	if (hidden <= 0) return null;
+	const written = (count: number) => count.toLocaleString(tile.locale);
 	return (
 		<button type="button" className="dd-table-more" onClick={onMore}>
-			{tile.messages.showAllRows(of.toLocaleString(tile.locale))}
+			{tile.messages.showMoreRows(written(Math.min(hidden, ROWS_DRAWN)), written(of))}
 		</button>
 	);
 }
 
 /**
  * The rows a table draws, in a viewer's order, and what its value columns are measured against:
- * each worked out once for an answer and a sort, not on every draw.
+ * each worked out once for an answer, a sort and the rows drawn, not on every draw. A long
+ * table draws its first rows, and more with each press of its button.
  */
 function useRows({ answer, widget, locale, messages }: TileRendererProps, sort: Sort | undefined) {
 	const { columns, rows } = answer;
-	const [whole, setWhole] = useState(false);
-	const measured = useMemo(
-		() => measuredOf({ answer, widget, locale, messages }),
-		[answer, widget, locale, messages],
-	);
+	const [limit, setLimit] = useState(ROWS_DRAWN);
 	const order = useMemo(
 		() => orderOf(rows, columns, { sort, locale }),
 		[rows, columns, sort, locale],
 	);
-	const drawAll = () => {
-		setWhole(true);
+	const drawn = useMemo(() => drawnOf(order, rows, limit), [order, rows, limit]);
+	// A table drawn whole writes every value once, whatever its order; a long one only the rows drawn.
+	const written = drawn.length < rows.length ? drawn : undefined;
+	const measured = useMemo(
+		() => measuredOf({ answer, widget, locale, messages, drawn: written }),
+		[answer, widget, locale, messages, written],
+	);
+	const drawMore = () => {
+		setLimit((now) => now + ROWS_DRAWN);
 	};
-	return { measured, order, drawn: drawnOf(order, rows, whole), drawAll };
+	return { measured, order, drawn, drawMore };
 }
 
 /** Every row and column: the groups, then Other and the total under them. */
@@ -53,7 +58,13 @@ export function TableTile(props: TileRendererProps) {
 	const [sort, setSort] = useState<Sort>();
 	const [table, fit] = useFit(props.answer);
 	const cards = fit === "cards";
-	const { measured, order, drawn, drawAll } = useRows(props, sort);
+	const { measured, order, drawn, drawMore } = useRows(props, sort);
+	const hidden = order.length - drawn.length;
+	const onMore = () => {
+		// The last press takes the button away: the table takes the focus it held.
+		if (hidden <= ROWS_DRAWN) table.current?.focus();
+		drawMore();
+	};
 	const compact = displayOf("table", props.widget.display).compact === true;
 	const onSort = sortable(rows) ? setSort : undefined;
 	return (
@@ -64,6 +75,7 @@ export function TableTile(props: TileRendererProps) {
 				data-density={compact ? "compact" : undefined}
 				data-layout={fit === "columns" ? undefined : fit}
 				role={cards ? "table" : undefined}
+				tabIndex={-1}
 				onPointerOver={nameCut}
 			>
 				<Head
@@ -86,7 +98,7 @@ export function TableTile(props: TileRendererProps) {
 					))}
 				</tbody>
 			</table>
-			<More shown={drawn.length} of={order.length} onMore={drawAll} tile={props} />
+			<More hidden={hidden} of={order.length} onMore={onMore} tile={props} />
 		</>
 	);
 }

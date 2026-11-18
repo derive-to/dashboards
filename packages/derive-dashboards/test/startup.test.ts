@@ -46,7 +46,22 @@ describe("starting the server", () => {
 		expect(() =>
 			deriveDashboards({ ...options, dashboards: [{ key: "tasks", document }] } as never),
 		).toThrow(
-			/The dashboard "tasks" has display options of the wrong type: widgets\.byStatus\.display\.colors: A bar's colors is a colour for each series label, as text\./u,
+			/The dashboard "tasks" has display options to fix: widgets\.byStatus\.display\.colors: A bar's colors is a colour for each series label, as text\./u,
+		);
+	});
+
+	it("refuses a code-defined dashboard whose table names a value its query does not have, with the names it could be", () => {
+		const { options } = fixtureOptions();
+		const [board] = options.dashboards;
+		const byStatus = board?.document.widgets["byStatus"];
+		const document = {
+			...board?.document,
+			widgets: { byStatus: { ...byStatus, kind: "table", display: { bars: ["nope"] } } },
+		};
+		expect(() =>
+			deriveDashboards({ ...options, dashboards: [{ key: "tasks", document }] } as never),
+		).toThrow(
+			/The dashboard "tasks" has display options to fix: widgets\.byStatus\.display\.bars: A table's bars names "nope", which is not a value of its query\. Its values are: /u,
 		);
 	});
 

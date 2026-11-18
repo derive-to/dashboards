@@ -113,6 +113,19 @@ describe("a table's rows, sorted by a viewer", () => {
 		]);
 	});
 
+	it("by a group that is a number are in the numbers' order, below zero and after the point too", () => {
+		const seats: ResultColumn = { id: "d1", role: "dimension", label: "Seats", type: "number" };
+		const rows: ResultCell[][] = [
+			[-5, dec("1")],
+			[1.5, dec("1")],
+			[-10, dec("1")],
+			[1.25, dec("1")],
+			[10, dec("1")],
+		];
+		const firsts = sortRows(rows, [seats, revenue], by("d1", "ascending")).map(([first]) => first);
+		expect(firsts).toEqual([-10, -5, 1.25, 1.5, 10]);
+	});
+
 	it("are named by their places in the answer, so two rows that read alike stay two rows", () => {
 		const rows: ResultCell[][] = [
 			["A", dec("3")],

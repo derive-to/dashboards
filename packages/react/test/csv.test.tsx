@@ -172,6 +172,19 @@ describe("an answer as CSV", () => {
 		]);
 	});
 
+	it("writes a cell that is no finite number as the text it is, guarded, and never as a number", () => {
+		const rows: ResultCell[][] = [
+			["not a number", Number.NaN, { t: "decimal", v: "=1+1" }, Number.NEGATIVE_INFINITY],
+			["with an exponent", { t: "decimal", v: "1e-5" }, { t: "decimal", v: "2.5E3" }, 0],
+		];
+		expect(exportRows({ columns: [reason, share, revenue, rate], rows }, ENGLISH).slice(1)).toEqual(
+			[
+				["not a number", "NaN", "'=1+1", "'-Infinity"],
+				["with an exponent", "0.001%", "2500", "0%"],
+			],
+		);
+	});
+
 	it("guards the words a host gives Other and a total, as it guards any text", () => {
 		const rows: ResultCell[][] = [
 			[{ mark: "other" }, 4],

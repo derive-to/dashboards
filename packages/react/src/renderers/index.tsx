@@ -26,7 +26,7 @@ const isAll = (cell: ResultCell) => isMark(cell) && cell.mark === "all";
  * the second figure keeps its measure large.
  */
 function shownIndex(columns: readonly ResultColumn[], named: string | undefined, second: number) {
-	const asked = columns.findIndex((c) => c.id === named);
+	const asked = columns.findIndex((c) => c.id === named && isValue(c));
 	if (asked !== -1) return asked;
 	const free = (c: ResultColumn, at: number) => at !== second && c.signed !== true;
 	const calc = columns.findIndex((c, at) => roleOf(c) === "calc" && free(c, at));
@@ -44,8 +44,11 @@ function shownIndex(columns: readonly ResultColumn[], named: string | undefined,
 function figuresOf({ answer, widget }: TileRendererProps) {
 	const display = displayOf("number", widget.display);
 	const answerId = answerIds(widget);
+	// Only a value is a figure: a name that reaches a group (stored before names were checked) is passed over.
 	const at = (entry: string | undefined) =>
-		entry === undefined ? -1 : answer.columns.findIndex((c) => c.id === answerId(entry));
+		entry === undefined
+			? -1
+			: answer.columns.findIndex((c) => c.id === answerId(entry) && isValue(c));
 	const signed = answer.columns.findIndex((c) => c.signed === true);
 	const asked = at(display.secondary);
 	const second = asked === signed ? -1 : asked;

@@ -25,9 +25,13 @@ import {
  * to within a hundred-thousandth for each part. A float sum depends on the order it is added
  * in, so floats are compared to within a billionth of the largest value in the equation.
  *
- * A part with no value is not a zero. A measure's parts with no value add nothing. A calc is
- * null where any cell it reads is, so its parts add up to the whole only where every part has
- * a value: the law says nothing of a group with a part that has none.
+ * A part with no value is not a zero: it adds nothing, for a calc as for a measure. A calc is
+ * null where any cell it reads is, which is why a calc that reads two entries never says it
+ * adds up: a part with one of them and not the other would be left out of the sum whole.
+ *
+ * A split here is by a field of the rows, never by time. A share of its time bucket adds up
+ * across the groups of one bucket, which is what a chart stacks; the buckets of a split by
+ * time each have their own whole.
  */
 
 const NOW = new Date(Date.UTC(2026, 10, 11));
@@ -72,14 +76,13 @@ type Claim = { column: string; whole: Cell; parts: readonly Cell[] };
 const isZero = (value: Num) => (value.exact ? value.n === 0n : value.x === 0);
 
 /**
- * Whether a claim holds. A measure with no part that has a value has none itself, or is the
- * zero a sum of nothing is; a calc with a part that has no value is not judged.
+ * Whether a claim holds, for a measure and a calc alike. The parts with no value add nothing;
+ * a column with no part that has a value has none itself, or is the zero a sum of nothing is.
  */
-function holds(fold: Fold, calc: boolean, claim: Claim): boolean {
+function holds(fold: Fold, claim: Claim): boolean {
 	const parts = claim.parts.map((cell) => numOf(cell));
 	const present = parts.flatMap((p) => (p === null ? [] : [p]));
 	const whole = numOf(claim.whole);
-	if (calc && present.length < parts.length) return true;
 	if (whole === null) return present.length === 0;
 	return present.length === 0 ? fold === "sum" && isZero(whole) : folds(fold, present, whole);
 }
@@ -113,9 +116,7 @@ function claimsOf(answer: Answered, i: number): Claim[] {
 function brokenSums(split: Split): Claim[] {
 	const answer = answered(split);
 	return answer.columns.flatMap((column, i) =>
-		addsUp(column)
-			? claimsOf(answer, i).filter((c) => !holds("sum", roleOf(column) === "calc", c))
-			: [],
+		addsUp(column) ? claimsOf(answer, i).filter((c) => !holds("sum", c)) : [],
 	);
 }
 
@@ -128,7 +129,7 @@ function brokenMerges(split: Split): Claim[] {
 	return split.measures.flatMap((measure, at) => {
 		const fold = foldOf(measure);
 		const i = answer.columns.findIndex((c) => c.id === aliasOf(at));
-		return fold === undefined ? [] : claimsOf(answer, i).filter((c) => !holds(fold, false, c));
+		return fold === undefined ? [] : claimsOf(answer, i).filter((c) => !holds(fold, c));
 	});
 }
 

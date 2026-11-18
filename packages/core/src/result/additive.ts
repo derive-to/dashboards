@@ -8,7 +8,9 @@ import type { ResultColumn } from "./types";
 /**
  * Whether the parts of a split may be stacked or summed into a whole: only where the answer's
  * column says its values add up. An answer that does not say (one from an older server) is
- * never stacked or summed. Every renderer asks here; none reads `additive` itself.
+ * never stacked or summed. Every renderer asks here; none reads `additive` itself. The parts
+ * are the groups of one time bucket: a share of its bucket adds up across them, which is what
+ * a chart stacks, and not across the buckets, each of which has its own whole.
  */
 export function addsUp(column: Pick<ResultColumn, "additive">): boolean {
 	return column.additive === true;
@@ -23,13 +25,15 @@ type Across = "constant" | "additive" | "neither";
 type Operator = "+" | "-" | "*" | "/";
 
 /**
- * What two operands make, where it is not "neither". Sums and differences of values that add
- * up add up, and so does one times or over a constant. A constant offset does not: it would
- * be counted once for each part.
+ * What two operands make, where it is not "neither". A value that adds up still does when it
+ * is scaled: times or over a constant. A constant offset does not: it would be counted once
+ * for each part. Nor does a sum or a difference of two values that each add up: a calc has no
+ * value where either has none, so a part with one and not the other would be left out whole
+ * (gross less refunds, where a part has no refunds).
  */
 const MAKES: Record<Operator, Partial<Record<`${Across} ${Across}`, Across>>> = {
-	"+": { "additive additive": "additive", "constant constant": "constant" },
-	"-": { "additive additive": "additive", "constant constant": "constant" },
+	"+": { "constant constant": "constant" },
+	"-": { "constant constant": "constant" },
 	"*": {
 		"additive constant": "additive",
 		"constant additive": "additive",
@@ -62,10 +66,11 @@ function across(node: FormulaNode, additive: ReadonlyMap<string, boolean>): Acro
 
 /**
  * Whether a calc's values add up across the parts of a split, from its formula: `additive`
- * says it of each entry the formula can name (the measures, and the calcs before it). So a
- * share of the total adds up and a rate does not. Cells are rounded when written, so the
- * parts of a quotient add up to the whole to within that rounding. A calc is null where a
- * cell it reads is, and a part with no value adds nothing.
+ * says it of each entry the formula can name (the measures, and the calcs before it). A calc
+ * adds up when it is one value that adds up, scaled by constants: a share of the total does,
+ * and a rate, an offset or a sum of two entries does not. Cells are rounded when written, so
+ * the parts of a quotient add up to the whole to within that rounding. A part with no value
+ * adds nothing.
  */
 export function calcAddsUp(formula: FormulaNode, additive: ReadonlyMap<string, boolean>): boolean {
 	return across(formula, additive) === "additive";

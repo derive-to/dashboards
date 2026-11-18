@@ -26,6 +26,12 @@ const changed = {
 	rows: [[...(answer.rows[0] ?? []), 4.5]],
 } as unknown as TileAnswer;
 
+/** The same answer with the plan it is of as a group before it. */
+const grouped = {
+	columns: [{ id: "d1", role: "dimension", label: "Plan", type: "string" }, ...answer.columns],
+	rows: [["Pro", ...(answer.rows[0] ?? [])]],
+} as unknown as TileAnswer;
+
 /** A query that names its entries itself: the answer still names them by place. */
 const OWN_IDS = {
 	main: {
@@ -97,6 +103,10 @@ describe("a number tile", () => {
 		cleanup();
 		expect(figures({ value: "c2" }, changed)).toEqual(["+4.5%", undefined]);
 		expect(changes()).toEqual([]);
+	});
+
+	it("passes over a name that reaches a group: only a value is a figure", () => {
+		expect(figures({ value: "d1", secondary: "d1" }, grouped)).toEqual(["30%", undefined]);
 	});
 
 	it("falls back to its own choice when the entry named to show large is not in the answer", () => {

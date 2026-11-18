@@ -57,8 +57,10 @@ const two = { lit: 2 } as const;
 
 /** [what the calc is, its formula, whether its values add up across the parts of a split] */
 const CALCS: [string, FormulaNode, boolean][] = [
-	["a sum of two sums", { op: "+", args: [m1, m2] }, true],
-	["a difference of two sums", { op: "-", args: [m1, m2] }, true],
+	["a sum alone", m1, true],
+	// A part with hours and nothing billed has no value for either calc, and is left out whole.
+	["a sum of two sums: a part may have one and not the other", { op: "+", args: [m1, m2] }, false],
+	["a difference of two sums, for the same reason", { op: "-", args: [m1, m2] }, false],
 	["a sum times a constant, either way round", { op: "*", args: [two, m1] }, true],
 	["a sum over a constant", { op: "/", args: [m1, two] }, true],
 	["a share of the total: the total is the same in every part", shareOf("m1"), true],
@@ -83,12 +85,13 @@ describe("a calc's column", () => {
 
 	it("says it of a calc of a calc by what the earlier calc said", () => {
 		const columns = calcsOf([
-			{ op: "+", args: [m1, m2] },
-			{ op: "*", args: [{ ref: "c1" }, two] },
+			{ op: "*", args: [m1, two] },
+			{ op: "/", args: [{ ref: "c1" }, two] },
 			{ op: "/", args: [m1, m2] },
-			{ op: "+", args: [{ ref: "c3" }, { ref: "c1" }] },
+			{ op: "*", args: [{ ref: "c3" }, two] },
 			shareOf("c2"),
 		]);
+		// Hours doubled, then halved, each add up; a rate does not, nor does a rate doubled.
 		expect(columns.map((column) => column.additive)).toEqual([true, true, false, false, true]);
 	});
 });

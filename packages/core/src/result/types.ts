@@ -35,10 +35,12 @@ export type ResultColumn = {
 	 * On a measure and a calc: whether its values add up across the parts of a split, so the
 	 * parts may be stacked or summed into a whole. A measure says it by the model's merge rule:
 	 * true for a count or a sum, false for an average, a rate, a percentile, a minimum, a maximum
-	 * or a distinct count. A calc says it by its formula: true for sums and differences of values
-	 * that add up, and for one times or over a constant (a share of the total); false for a rate,
-	 * a constant offset or a previous value. Absent only on an answer from an older server, which
-	 * a renderer never stacks or sums. Read it with `addsUp(column)`, never by itself.
+	 * or a distinct count. A calc says it by its formula: true for one value that adds up, times
+	 * or over a constant (a share of the total); false for a rate, a constant offset, a sum or
+	 * difference of two entries (a part may have one and not the other) or a previous value. The
+	 * parts are the groups of one time bucket: a share of its bucket adds up across them, not
+	 * across the buckets. Absent only on an answer from an older server, which a renderer never
+	 * stacks or sums. Read it with `addsUp(column)`, never by itself.
 	 */
 	additive?: boolean;
 };

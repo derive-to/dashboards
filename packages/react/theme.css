@@ -373,6 +373,8 @@
 		box-sizing: border-box;
 		display: flex;
 		flex-direction: column;
+		/* Its own ink on its own surface, so a tile drawn outside a dashboard reads in either theme. */
+		color: var(--dd-ink);
 		background: var(--dd-surface);
 		border: 1px solid var(--dd-line);
 		border-radius: var(--dd-radius);
@@ -520,8 +522,9 @@
 		text-transform: uppercase;
 		vertical-align: bottom;
 		border-bottom-color: var(--dd-line);
-		/* A long header gives way to the rows' names by breaking over more lines. */
+		/* A long header gives way to the rows' names by breaking over more lines, of even length, so no word is left alone on the last. */
 		min-inline-size: 9ch;
+		text-wrap: balance;
 	}
 	.dd-table tbody th {
 		color: var(--dd-ink);
@@ -652,8 +655,9 @@
 		border-radius: 999px;
 		background: var(--dd-series-1, var(--dd-accent));
 	}
+	/* The muted ink, not the lighter grey a chart draws Other in: on its track a bar must stand at 3 to 1. */
 	.dd-table-bar[data-tone="other"] .dd-table-bar-track::before {
-		background: var(--dd-other, var(--dd-muted));
+		background: var(--dd-muted);
 	}
 	.dd-table-bar[data-tone="negative"] .dd-table-bar-track::before {
 		background: var(--dd-warn);
@@ -742,6 +746,23 @@
 		background: linear-gradient(var(--dd-hover), var(--dd-hover)) var(--dd-surface);
 	}
 	/*
+	 * A shade at the far edge says there are more columns that way. It is the box's own
+	 * background, with a patch of the surface that rides on the table's last column and covers
+	 * the shade once that column is in sight.
+	 */
+	.dd-tile-body:has(> .dd-table[data-layout="scroll"]) {
+		background:
+			linear-gradient(to left, var(--dd-surface) 40%, transparent) right / 40px 100% no-repeat local,
+			linear-gradient(to left, color-mix(in srgb, var(--dd-ink) 10%, transparent), transparent)
+			right / 14px 100% no-repeat scroll;
+	}
+	.dd-tile-body:has(> .dd-table[data-layout="scroll"]):dir(rtl) {
+		background:
+			linear-gradient(to right, var(--dd-surface) 40%, transparent) left / 40px 100% no-repeat local,
+			linear-gradient(to right, color-mix(in srgb, var(--dd-ink) 10%, transparent), transparent)
+			left / 14px 100% no-repeat scroll;
+	}
+	/*
 	 * Where its columns do not fit a narrow tile, each row is a small card: its first cell as
 	 * its name, then each value on a line of its own, named by its column. A name and its value
 	 * share a line while both fit; a long one takes the next line, and nothing is cut.
@@ -809,6 +830,12 @@
 	.dd-table[data-layout="cards"] tbody td:first-child .dd-table-text {
 		margin-inline-start: 0;
 		text-align: start;
+	}
+	/* A card has the room to write its words whole: they break over lines, and none is cut, since a tap shows no title. */
+	.dd-table[data-layout="cards"] .dd-table-text {
+		overflow: visible;
+		text-overflow: clip;
+		white-space: normal;
 	}
 	/* A bar takes a line of its own under its name and number, as wide as the card. */
 	.dd-table[data-layout="cards"] .dd-table-bar {

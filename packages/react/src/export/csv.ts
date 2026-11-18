@@ -32,13 +32,16 @@ function headingOf(column: ResultColumn): string {
 /**
  * A number as a spreadsheet reads it: its own digits as a plain decimal, and a percent in
  * percent points with its sign (42.5%). A percent held as a fraction has its point moved two
- * places as text; no value is put through a float on the way.
+ * places as text; no value is put through a float on the way. A cell that is no finite number
+ * (not a number at all, or an exact cell whose text is none) is written as the text it is,
+ * guarded as any text is.
  */
 function numberText(
 	cell: Extract<ResultCell, number | { v: string }>,
 	column: ResultColumn,
 ): string {
-	const digits = digitsOf(cell) ?? (typeof cell === "number" ? String(cell) : cell.v);
+	const digits = digitsOf(cell);
+	if (digits === undefined) return guarded(typeof cell === "number" ? String(cell) : cell.v);
 	if (column.format !== "percent") return digits;
 	return `${column.fraction === true ? moved(digits, 2) : digits}%`;
 }

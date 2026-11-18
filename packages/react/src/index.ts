@@ -44,6 +44,7 @@ export { type DrillController, type DrillOptions, useDrill } from "./drill/useDr
 export { type DrillMessages, ENGLISH_DRILL } from "./drill/words";
 export { EditBar } from "./EditBar";
 export { csvOf, exportRows } from "./export/csv";
+export { downloadCsv } from "./export/download";
 export {
 	ENGLISH_FILTERS,
 	FilterBar,

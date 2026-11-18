@@ -20,12 +20,20 @@ const sessions: ResultColumn = { id: "m1", role: "measure", label: "Sessions", t
 describe("the file a tile's answer is saved as", () => {
 	it.each([
 		["Revenue / plan: Q3?", "Revenue plan Q3.csv"],
-		["  Sessions,   by week  ", "Sessions by week.csv"],
+		["  Sessions,   by week  ", "Sessions, by week.csv"],
 		["Umsatz für März", "Umsatz für März.csv"],
+		["राजस्व (Q1) & 'net'", "राजस्व (Q1) & 'net'.csv"],
+		["Cafe\u0301 sales", "Café sales.csv"],
 		["///", "data.csv"],
 		["...", "data.csv"],
-		[".hidden report", "hidden report.csv"],
+		[".hidden report.", "hidden report.csv"],
 		["a".repeat(400), `${"a".repeat(120)}.csv`],
+		["CON", "_CON.csv"],
+		["lpt1", "_lpt1.csv"],
+		["Console", "Console.csv"],
+		// A CJK character is three bytes: eighty of them are the 240 a name keeps.
+		["収".repeat(120), `${"収".repeat(80)}.csv`],
+		[`${"a".repeat(119)}👩‍👩‍👧 family`, `${"a".repeat(119)}👩‍👩‍👧.csv`],
 	])("is named by its title, without what a file system refuses: %s", (title, name) => {
 		expect(fileName(title, "csv")).toBe(name);
 	});

@@ -52,23 +52,37 @@ export function moved(digits: string, by: number): string {
 	return `${sign}${left}${right === "" ? "" : `.${right}`}`;
 }
 
-const EXPONENT = /^(?<digits>-?\d+(?:\.\d+)?)e(?<power>[+-]\d+)$/u;
+const EXPONENT = /^(?<digits>-?\d+(?:\.\d+)?)e(?<power>[+-]?\d+)$/iu;
+
+/** The largest power of ten written out: past it a text is not taken for a number worth its zeros. */
+const MOST_POWER = 400;
 
 /**
- * A finite number as plain decimal text: the digits JavaScript writes it in, with an exponent
- * written out ("1e-7" is "0.0000001"), so it reads as a number wherever it is pasted.
+ * Decimal text as a plain decimal: itself when it is one, and with its exponent written out
+ * when it has one ("1e-7" is "0.0000001"). Undefined for a text that is no number.
  */
-export function plainOf(value: number): string {
-	const text = String(value);
+export function plainText(text: string): string | undefined {
+	if (PLAIN_DECIMAL.test(text)) return text;
 	const found = EXPONENT.exec(text)?.groups;
-	return found === undefined ? text : moved(found["digits"] ?? "0", Number(found["power"]));
+	const power = Number(found?.["power"]);
+	if (found === undefined || Math.abs(power) > MOST_POWER) return undefined;
+	return moved(found["digits"] ?? "0", power);
 }
 
 /**
- * A number's cell as plain decimal text: an exact cell's own digits, else the digits a float
- * is written in. Undefined for a cell that is not a finite number.
+ * A finite number as plain decimal text: the digits JavaScript writes it in, with an exponent
+ * written out, so it reads as a number wherever it is pasted.
+ */
+export const plainOf = (value: number): string => plainText(String(value)) ?? String(value);
+
+/**
+ * A number's cell as plain decimal text: an exact cell's digits (an exponent written out),
+ * else the digits a float is written in. Undefined for a cell that is not a finite number: a
+ * float that is not one, or an exact cell whose text is no number.
  */
 export function digitsOf(cell: ResultCell | undefined): string | undefined {
 	if (typeof cell === "number") return Number.isFinite(cell) ? plainOf(cell) : undefined;
-	return exactDigits(cell);
+	if (cell !== null && typeof cell === "object" && "v" in cell && typeof cell.v === "string")
+		return plainText(cell.v);
+	return undefined;
 }

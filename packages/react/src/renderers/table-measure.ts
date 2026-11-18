@@ -7,14 +7,16 @@ import type { Measured } from "./table-cells";
 import { isSummary, measurable, rangeOf, scaleOf } from "./table-scale";
 
 // What a table's widget asks of its value columns beyond their numbers (a bar, a shade), worked
-// out once for an answer: what each such column is measured against, and each of its values as
-// it is written, so a cell is formatted once.
+// out once for an answer and the rows drawn: what each such column is measured against, and
+// each drawn value as it is written, so a cell is formatted once and an undrawn one never.
 
 type Asked = Pick<TileRendererProps, "answer" | "widget" | "messages"> & {
 	locale: string | undefined;
+	/** The places of the rows drawn, when they are not all of them: only those are written out. */
+	drawn: readonly number[] | undefined;
 };
 
-/** One column's measure: its scale, its values as written, by row, and the room the longest takes. */
+/** One column's measure: its scale over every row, and the values of the rows drawn as written, with the room the longest takes. */
 function measure(
 	asked: Asked,
 	at: number,
@@ -22,11 +24,14 @@ function measure(
 	draws: { bar: boolean; shaded: boolean },
 ): Measured {
 	const { rows } = asked.answer;
-	const texts = rows.map((cells) => formatCell(cells[at] ?? null, column, asked));
+	const places = asked.drawn ?? rows.map((_, place) => place);
+	const texts = new Map(
+		places.map((place) => [place, formatCell(rows[place]?.[at] ?? null, column, asked)]),
+	);
 	const scale = scaleOf(rows, at, column);
 	return {
 		scale,
-		chars: texts.reduce((most, text) => Math.max(most, text.length), 0),
+		chars: Math.max(0, ...[...texts.values()].map((text) => text.length)),
 		texts,
 		// A bar says how a value stands beside the others: with nothing to measure against, none is drawn.
 		bar: draws.bar && measurable(scale),
@@ -52,20 +57,20 @@ export function measuredOf(asked: Asked): ReadonlyMap<string, Measured> {
 	);
 }
 
-/** The most rows of a table drawn at once; a button under them draws the rest. */
+/** The rows of a table drawn at first, and the rows each press of its button draws more of. */
 export const ROWS_DRAWN = 500;
 
 /**
- * The rows drawn, of the rows in a viewer's order: all of a table of `ROWS_DRAWN` rows or
- * fewer, or once the viewer asked for all; else the first of them, with the rows that fold
- * dimensions (Other, a total) still under them.
+ * The rows drawn, of the rows in a viewer's order: all of a table of `limit` rows or fewer,
+ * else the first `limit` of them, with the rows that fold dimensions (Other, a total) still
+ * under them.
  */
 export function drawnOf(
 	order: readonly number[],
 	rows: readonly (readonly ResultCell[])[],
-	whole: boolean,
+	limit: number,
 ): readonly number[] {
-	if (whole || order.length <= ROWS_DRAWN) return order;
-	const folds = order.slice(ROWS_DRAWN).filter((place) => isSummary(rows[place] ?? []));
-	return [...order.slice(0, ROWS_DRAWN), ...folds];
+	if (order.length <= limit) return order;
+	const folds = order.slice(limit).filter((place) => isSummary(rows[place] ?? []));
+	return [...order.slice(0, limit), ...folds];
 }

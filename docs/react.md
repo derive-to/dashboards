@@ -305,11 +305,14 @@ Four things a renderer reads and never works out:
   column's `additive`, which every measure and calc of an answer says. A measure says it by
   the model's merge rule: `true` for a count or a sum, whose parts make a whole; `false` for
   an average, a rate, a percentile, a minimum, a maximum or a distinct count. A calc says it
-  by its formula: `true` for sums and differences of values that add up, and for one times
-  or over a constant (a share of the total, whose parts add up to within the rounding of
-  each cell); `false` for a rate, a constant offset or a previous value. There is one rule
-  for an answer that does not say (one from an older server, met while a deploy rolls out):
-  `addsUp` is false, so it is never stacked or summed.
+  by its formula: `true` for one value that adds up, times or over a constant (a share of
+  the total, whose parts add up to within the rounding of each cell); `false` for a rate, a
+  constant offset, a previous value, and a sum or difference of two entries (gross less
+  refunds has no value in a part with no refunds, so that part would be left out whole). The
+  parts are the groups of one time bucket: a share of its bucket adds up across them, which
+  is what a chart stacks, and not across the buckets. There is one rule for an answer that
+  does not say (one from an older server, met while a deploy rolls out): `addsUp` is false,
+  so it is never stacked or summed.
 - **What a column is.** Every column has a `role`: `"time"`, `"dimension"`, `"measure"` or
   `"calc"`. Read it with `roleOf(column)`, never from the first letter of the column's id.
   (`roleOf` also reads an answer made one release back, which has no roles, so a page loaded
@@ -475,8 +478,8 @@ The pieces `<Dashboard>` uses are exported too: `EditBar`, `ReviewPanel`, `Histo
 
 ## Lists
 
-A `list` widget draws each row of its answer as a line: an avatar, a title, a subtitle and one
-number, each line a link into your app. It is for the short to-do lists on a dashboard ("not
+A `list` widget draws each group of its answer as a line: an avatar, a title, a subtitle and one
+number, each line a link into your app. A row that folds groups (Other, a total) is not a line. It is for the short to-do lists on a dashboard ("not
 read yet", "waiting on you"). `display` names the query's entries; every key is optional.
 
 ```ts
@@ -529,9 +532,10 @@ before.
 ```
 
 An entry is named as the widget's query names it (`"rate"`), or by the id its column has in an
-answer (`"c1"`). Naming the query's one calc as `secondary` leaves the measure large. A change
-against the period before (a calc that reads `previous`) is written once, under the number: it
-is not drawn again as the second figure.
+answer (`"c1"`); a name that is both is the query's own. Only a measure or a calc is a figure.
+Naming the query's one calc as `secondary` leaves the measure large. A change against the
+period before (a calc that reads `previous`) is written once, under the number: it is not
+drawn again as the second figure.
 
 ## Tables
 
@@ -545,13 +549,14 @@ A click on a column's header sorts by it for that viewer: values largest first, 
 then the other way round, then the answer's own order again. Other and the total stay under
 the rows, a row with no value is last either way, and amounts are compared by their digits
 where a float cannot tell them apart. Nothing is saved; the order a dashboard opens in is its
-query's. A table with a subtotal between its groups is not sorted.
+query's. A group that is a number sorts as a number. A table with a subtotal between its groups
+is not sorted.
 
 Three options on a table widget's `display`:
 
 | Option | Does |
 | --- | --- |
-| `bars: ["revenue"]` | Draws a bar in each cell of those query entries, as long as the value is beside the column's largest. A percent no row takes past the whole is measured against the whole. Other's bar is grey, a value below zero is in the warning colour, and the total has none. |
+| `bars: ["revenue"]` | Draws a bar in each cell of those query entries, as long as the value is beside the column's largest. A percent no row takes past the whole is measured against the whole. Other's bar is grey, a value below zero is in the warning colour, and the total has none. A column with an amount too large for any float (past about 1.8 × 10^308) draws none. |
 | `heat: ["rate"]` | Shades each cell of those entries by where its value stands between the column's least and most, darker for more. |
 | `compact: true` | Draws the rows closer together. |
 
@@ -570,16 +575,20 @@ Three options on a table widget's `display`:
 widget's query, by its own id or by the id its column has in an answer (`"m1"`, `"c1"`). A name
 that is no value of the query is refused where a display is checked (a dashboard in code at
 start, an edit when it sets the option), with the names it could be; one stored before is
-ignored by the tile.
+ignored by the tile. On a dashboard written in code, `display: { ... } satisfies DisplayOf<"table">`
+has the compiler catch a misspelt option or one of the wrong type.
 
 A table fits the room it has, which it measures, since no width fits every table. Where its
 columns do not fit a tile under 480px wide, each row becomes a small card: its first cell as
-its name, then each value beside its column's label, and nothing is cut. A table as cards has
-no header in sight, so it keeps the order it had. In a wider tile the table keeps its columns
-and scrolls sideways under its first column, which stays in sight.
+its name, then each value beside its column's label, words broken over lines and nothing cut.
+A table as cards has no header in sight, so it keeps the order it had. In a wider tile the
+table keeps its columns and scrolls sideways under its first column, which stays in sight,
+with a shade at the far edge while there are more columns that way. A table is measured in the
+browser: one rendered on a server is columns until then.
 
 A table of more than 500 rows draws its first 500, in the viewer's order, with Other and the
-total still under them and a button that draws the rest. A CSV has every row either way.
+total still under them and a button that draws 500 more at each press. A CSV has every row
+either way.
 
 The look is four variables: `--dd-line-soft` (the rule between rows, half the strength of
 `--dd-line`), `--dd-hover` (the wash under the pointer), and `--dd-table-pad-x` and
@@ -596,9 +605,12 @@ and a duration's says seconds. A percent is in percent points with its sign (42.
 that begins as a formula does (`=`, `+`, `-`, `@`) is led by an apostrophe, your words for
 Other and a total included, so no cell runs as one.
 
-`<DashboardsProvider csv={false}>` leaves the button out. `csvOf(answer, messages)` gives the
-same text for a button of your own, and `exportRows(answer, messages)` the rows before they
-are joined.
+`<DashboardsProvider csv={false}>` leaves the button out. For a button of your own,
+`downloadCsv(title, csvOf(answer, messages))` saves the file the button saves: named by the
+title, less what a file system refuses, and led by a byte order mark, without which a
+spreadsheet misreads any letter outside ASCII. `csvOf(answer, messages)` is the text alone,
+and `exportRows(answer, messages)` the rows before they are joined. A cell that is no finite
+number is written as the text it is, guarded as any text.
 
 ## Your own view
 

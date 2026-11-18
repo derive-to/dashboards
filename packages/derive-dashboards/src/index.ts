@@ -36,14 +36,13 @@ function checkedDashboards(options: DashOptions): CodeDashboard[] {
 			const problems = loaded.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
 			throw new Error(`The dashboard "${d.key}" is not a valid document: ${problems}`);
 		}
-		// A code-defined dashboard is the host's own code: an option of the wrong type is a mistake to
-		// fix, so it stops the server too. A stored one is read as it is (`displayOf`).
+		// A code-defined dashboard is the host's own code: an option of the wrong type, or one that
+		// names a value its query does not have, is a mistake to fix, so it stops the server too.
+		// A stored one is read as it is (`displayOf`).
 		const wrong = documentDisplayIssues(loaded.doc);
 		if (wrong.length > 0) {
 			const problems = wrong.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
-			throw new Error(
-				`The dashboard "${d.key}" has display options of the wrong type: ${problems}`,
-			);
+			throw new Error(`The dashboard "${d.key}" has display options to fix: ${problems}`);
 		}
 		return { key: d.key, document: loaded.doc };
 	});
