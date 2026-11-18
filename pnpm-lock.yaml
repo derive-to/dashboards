@@ -188,9 +188,6 @@ importers:
       '@hono/node-server':
         specifier: 'catalog:'
         version: 2.1.5(hono@4.13.14)
-      '@tailwindcss/vite':
-        specifier: 4.1.18
-        version: 4.1.18(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
       class-variance-authority:
         specifier: 0.7.1
         version: 0.7.1
@@ -228,6 +225,9 @@ importers:
       '@derive-to/dashboards-cli':
         specifier: workspace:*
         version: link:../../packages/cli
+      '@tailwindcss/vite':
+        specifier: 4.1.18
+        version: 4.1.18(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
       '@types/pg':
         specifier: 'catalog:'
         version: 8.15.6
