@@ -201,10 +201,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
-      - name: Swap React 19 for the last React 18, and its types
+      - name: Swap React 19 for the oldest React 18 the peers allow (18.2), and its types
         run: >-
           pnpm --filter @derive-to/dashboards-react --filter @derive-to/dashboards-recharts
-          add -D react@18.3.1 react-dom@18.3.1 @types/react@18.3.12 @types/react-dom@18.3.1
+          add -D react@18.2.0 react-dom@18.2.0 @types/react@18.2.79 @types/react-dom@18.2.25
       - run: pnpm build
       - name: The components and charts compile against React 18's types
         run: pnpm --filter @derive-to/dashboards-react --filter @derive-to/dashboards-recharts run typecheck

@@ -35,7 +35,7 @@ fill the target block yourself. Your name is `dx`.
 3. **Run the timed tasks** in [tasks.md](references/tasks.md), using only the README, `docs/`,
    `llms.txt` and the d.ts files. Start a clock per task; stop it at the first correct result.
    Record every place you had to open source code: each one is a docs deduction.
-4. **React 18 and 19.** Repeat the render task with `react@18.3` and `react@19` in two copies of
+4. **React 18 and 19.** Repeat the render task with `react@18.2` and `react@19` in two copies of
    the app (`.audit/dx/r18/`, `.audit/dx/r19/`). Server-render with `react-dom/server` in both.
 5. **Wrong input.** Run [the wrong-input table](references/tasks.md#wrong-input) and record, per
    case, typed error, raw crash or silently wrong output. A raw `TypeError` from inside or a

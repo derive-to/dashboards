@@ -36,8 +36,8 @@ function majorMinor(version: string): readonly [number, number] {
 /** A peer and the versions the library runs on: from `from` (major, minor) through the major `to`. */
 type Peer = { name: string; from: readonly [number, number]; to: number; by: string };
 const PEERS: readonly Peer[] = [
-	{ name: "react", from: [18, 3], to: 19, by: "derive-dashboards/react" },
-	{ name: "react-dom", from: [18, 3], to: 19, by: "derive-dashboards/react" },
+	{ name: "react", from: [18, 2], to: 19, by: "derive-dashboards/react" },
+	{ name: "react-dom", from: [18, 2], to: 19, by: "derive-dashboards/react" },
 	{
 		name: "recharts",
 		from: [3, 0],
