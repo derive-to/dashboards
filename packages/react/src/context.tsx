@@ -31,6 +31,8 @@ type Value = {
 	renderers: Record<string, TileRenderer>;
 	locale?: string;
 	messages: Messages;
+	/** Whether a tile offers its answer as a CSV file. */
+	csv: boolean;
 	authorName?: (author: Author) => string | undefined;
 	/** Who answers and for whom: the viewer's key and the client, so no cache serves another viewer. */
 	cacheScope: string;
@@ -62,6 +64,11 @@ export type DashboardsProviderProps = {
 	 * Pass it whenever the signed-in person can change without a page load.
 	 */
 	viewerKey?: string;
+	/**
+	 * Whether each tile offers its answer as a CSV file, made in the browser from the answer the
+	 * tile already holds. On unless set to false.
+	 */
+	csv?: boolean;
 	/** A person's or agent's name, for the history; without it, versions show only when. */
 	authorName?: (author: Author) => string | undefined;
 	/** The link component every link the library draws uses, so they go through your router. */
@@ -84,6 +91,7 @@ const ownCache = { provider: () => new Map() };
 export function DashboardsProvider(props: DashboardsProviderProps) {
 	const { client, renderers, locale, messages, viewerKey, authorName, link, components, children } =
 		props;
+	const csv = props.csv !== false;
 	const cacheScope = `${viewerKey ?? ""}:${String(clientId(client))}`;
 	const value = useMemo(
 		() => ({
@@ -92,11 +100,12 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 			renderers: { ...BUILTIN_RENDERERS, ...renderers },
 			...(locale === undefined ? {} : { locale }),
 			messages: { ...ENGLISH, ...messages },
+			csv,
 			...(authorName === undefined ? {} : { authorName }),
 			...(link === undefined ? {} : { link }),
 			components: { FilterBar, ...components },
 		}),
-		[client, cacheScope, renderers, locale, messages, authorName, link, components],
+		[client, cacheScope, renderers, locale, messages, csv, authorName, link, components],
 	);
 	return (
 		<SWRConfig key={cacheScope} value={ownCache}>

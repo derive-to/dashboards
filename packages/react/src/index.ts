@@ -43,6 +43,7 @@ export { type DrillChange, type DrillHistory, drillFrom } from "./drill/state";
 export { type DrillController, type DrillOptions, useDrill } from "./drill/useDrill";
 export { type DrillMessages, ENGLISH_DRILL } from "./drill/words";
 export { EditBar } from "./EditBar";
+export { csvOf, exportRows } from "./export/csv";
 export {
 	ENGLISH_FILTERS,
 	FilterBar,
