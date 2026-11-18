@@ -605,8 +605,11 @@ database with exactly the oracle's answer:
   A limited dimension's kept values (its top N) keep most rows, which no index answers, so
   that test leaves the whole fold out.
 
-A query on a source the viewer can read no row of (its policy binds to "none") returns no
-rows and `unreadable: true`, not zeros, and runs no SQL.
+A query on a source the viewer has no access to (no rule applies, the rule says `"none"`, or it
+reads a viewer value the viewer does not have) returns no rows and `unreadable: true`, not
+zeros, and runs no SQL. A rule that applies but reads a list the viewer holds empty (a person
+with no websites yet, `attributes.sites: []`) is access to nothing yet: the query runs, reads
+no rows, and answers as an empty customer would (zeros, empty tables), not as a refusal.
 
 A Postgres `numeric` column can hold NaN, which is not an exact number. Every statement that
 aggregates the query's filtered rows also counts NaN in the decimal columns the measures read,
