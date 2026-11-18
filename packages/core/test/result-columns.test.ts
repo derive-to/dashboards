@@ -63,6 +63,25 @@ describe("result columns", () => {
 		expect(wait).toMatchObject({ format: "duration", type: "float" });
 	});
 
+	it("say a measure adds up exactly when the model merges it by a sum, and say nothing of a calc", () => {
+		const columns = resultColumns(model, {
+			kind: "aggregate",
+			source: "task",
+			measures: [
+				{ id: "m1", measure: "task.count" },
+				{ id: "m2", measure: "task.p90" },
+				{ id: "m3", measure: "task.wait" },
+			],
+			calc: [{ id: "c1", formula: { ref: "m1" } }],
+		});
+		expect(columns.map((column) => [column.id, column.additive])).toEqual([
+			["m1", true],
+			["m2", false],
+			["m3", false],
+			["c1", undefined],
+		]);
+	});
+
 	it("label and type each column from the model, in row order", () => {
 		const columns = resultColumns(model, {
 			kind: "aggregate",
@@ -99,9 +118,16 @@ describe("result columns", () => {
 				member: "task.assignee.name",
 			},
 			{ id: "d2", role: "dimension", label: "Done", type: "boolean", member: "task.done" },
-			{ id: "m1", role: "measure", label: "Count", type: "int" },
-			{ id: "m2", role: "measure", label: "Spend", type: "decimal", unit: "USD" },
-			{ id: "m3", role: "measure", label: "Logged", type: "decimal" },
+			{ id: "m1", role: "measure", label: "Count", type: "int", additive: true },
+			{
+				id: "m2",
+				role: "measure",
+				label: "Spend",
+				type: "decimal",
+				unit: "USD",
+				additive: true,
+			},
+			{ id: "m3", role: "measure", label: "Logged", type: "decimal", additive: true },
 		]);
 	});
 

@@ -23,6 +23,13 @@ export function memberLabel(id: string, label?: string): string {
 	return label ?? words(lastPart(id));
 }
 
+/**
+ * Whether a measure's values add up across groups: the model's merge rule for it is a sum.
+ * Nothing for a measure the model does not have.
+ */
+const addsUp = (def: MeasureDef | undefined) =>
+	def === undefined ? {} : { additive: def.merge === "sum" };
+
 /** How a measure's values read: its unit, a ratio the model reads as a percent of one, a duration in seconds. */
 function readsAs(def: MeasureDef | undefined) {
 	const unit = def !== undefined && "unit" in def ? def.unit : undefined;
@@ -149,6 +156,7 @@ export function resultColumns(model: Model, query: WireQuery): ResultColumn[] {
 			label: m.label ?? memberLabel(m.measure, def?.label),
 			type: def === undefined ? "float" : measureType(model, query.source, def),
 			...readsAs(def),
+			...addsUp(def),
 		};
 	});
 	const types = new Map(measures.map((c) => [c.id, c.type]));

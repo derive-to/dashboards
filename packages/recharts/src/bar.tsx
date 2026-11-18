@@ -1,4 +1,4 @@
-import type { TileRendererProps } from "@derive-to/dashboards-react";
+import type { Drawn, TileRendererProps } from "@derive-to/dashboards-react";
 import { useState } from "react";
 import {
 	Bar,
@@ -95,7 +95,17 @@ function barAxes(
 }
 
 /**
- * Bars per x value; when a second field splits them, its values stack, Other on top. Bars over
+ * Whether a split's parts stack into a whole: only where its measure adds up. The parts of an
+ * average or a rate stand side by side, since a column of one on another would reach a total
+ * that means nothing. An answer that does not say whether its measure adds up (one made a
+ * release back) stacks, as it always has.
+ */
+export const stacksSplit = (drawn: Pick<Drawn, "split" | "series">): boolean =>
+	drawn.split && drawn.series[0]?.column.additive !== false;
+
+/**
+ * Bars per x value; when a second field splits them, its values stack where the measure adds
+ * up (Other on top) and stand side by side where it does not. Bars over
  * time stand up, the bucket still running drawn faint; bars by category lie down, so every
  * name has room to be read and none is skipped.
  */
@@ -103,7 +113,8 @@ export function BarTile(props: TileRendererProps) {
 	const { answer, locale, drill } = props;
 	const [focused, setFocused] = useState<Focused>(null);
 	const drawn = toSeries(answer, props, props.slots);
-	const { points, series, split } = drawn;
+	const { points, series } = drawn;
+	const split = stacksSplit(drawn);
 	const painted = seriesColors(props, series);
 	const overTime = answer.columns[0]?.type === "time" || answer.columns[0]?.grain !== undefined;
 	const running = overTime ? runningLabel(props, points) : undefined;
