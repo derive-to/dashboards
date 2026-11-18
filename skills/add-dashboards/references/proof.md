@@ -24,6 +24,9 @@ Write a throwaway script (keep it out of the commit; paste its output in the PR)
   such as `getActivityLogs()`) as that person wherever they exist. Write your own query only
   where the app has none, and then copy its scoping exactly; say which tiles were checked
   which way.
+- Ask both sides the same question: the tile's own date range (as of the run), its filters and
+  its grouping, so the numbers in the screenshots are the ones checked. All-time totals prove
+  nothing about a "last 30 days" tile.
 - Print both side by side for every tile and every person: every row of the answer, not the
   top few, and no value rounded or defaulted (a missing value is not 0). They must match.
   Where a row policy narrows, the dashboard may show less than the customer's total, never more.

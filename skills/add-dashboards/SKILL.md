@@ -96,6 +96,8 @@ a tile to rethink.
   re-implement cookie parsing or token checks: a second copy drifts from the first. In Next.js,
   helpers that read `cookies()` or `headers()` work inside the route handler. Write `access.can` from the
   app's roles: who may view, who may edit, who may manage.
+- **Secret**: read `DASHBOARDS_SECRET` from the environment the way the app reads its other
+  secrets, and fail at startup in production when it is missing, as the app does for its own.
 - **Route**: mount `dashboards.handler` at `/api/dashboards/*` where the app's other API
   routes live (`references/mounting.md`).
 - **Store tables**: `npx derive-dashboards generate` writes them for the app's migration tool;
@@ -139,6 +141,8 @@ Ask, with the options and your recommendation, when:
 - something customers would see has no access rule you can find;
 - a role's reach is unclear (can a "viewer" member see billing numbers?);
 - the data needs a decision the code does not make (which zone a naive timestamp is in);
+- the app's front end is not React: rendering the dashboards means adding React as a React
+  island (`references/mounting.md`), which is the maintainer's call;
 - a column's meaning decides who sees a row and the code does not say it (is `owner_id` a
   person or an organization?): never assume it.
 
