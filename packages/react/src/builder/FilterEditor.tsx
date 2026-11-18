@@ -1,5 +1,6 @@
 import type { Op, Primitive } from "@derive-to/dashboards-core";
 import { useState } from "react";
+import { isNumberType } from "../columns";
 import { useDashboards } from "../context";
 import { fieldOptions } from "./options";
 import { Chip } from "./Sections";
@@ -16,13 +17,11 @@ const PICKS: ReadonlySet<Op> = new Set<Op>(["in", "notIn"]);
 const TEXT: ReadonlySet<Op> = new Set<Op>(["contains", "notContains", "startsWith"]);
 const NUMBER: ReadonlySet<Op> = new Set<Op>(["gt", "gte", "lt", "lte"]);
 
-const NUMERIC = new Set(["number", "int", "decimal", "float"]);
-
 /** A field's type for its operators (string, number or boolean), from the fields it can filter by. */
 function typeOf(b: Builder, member: string): string {
 	const source = b.state.query?.source ?? "";
 	const type = fieldOptions(b.meta, source).find((o) => o.id === member)?.hint ?? "string";
-	return NUMERIC.has(type) ? "number" : type;
+	return isNumberType(type) ? "number" : type;
 }
 
 /** Typed numbers, `count` of them, or undefined when one is missing or not a number. */

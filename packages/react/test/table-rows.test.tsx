@@ -1,0 +1,208 @@
+import type { ResultCell, ResultColumn } from "@derive-to/dashboards-core";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ENGLISH } from "../src/messages";
+import { TableTile } from "../src/renderers/index";
+import { CARDS_UNDER, fitOf } from "../src/renderers/table-fit";
+import { drawnOf, ROWS_DRAWN } from "../src/renderers/table-measure";
+
+afterEach(() => {
+	cleanup();
+	vi.restoreAllMocks();
+});
+
+// The rows a table draws: each of the answer's rows once, whatever a viewer sorts by and
+// however alike two rows read; the first of a long table with a button for the rest; cards
+// where the columns do not fit; and bars and shading for entries named as the widget's query
+// names them.
+
+const columns: ResultColumn[] = [
+	{ id: "d1", role: "dimension", label: "Name", type: "string" },
+	{ id: "m1", role: "measure", label: "Amount", type: "int" },
+	{ id: "m2", role: "measure", label: "Share", type: "float" },
+];
+
+/** A query that names its entries itself: the answer still names them by place. */
+const OWN_IDS = {
+	main: {
+		source: "orders",
+		dimensions: [{ id: "who", member: "name" }],
+		measures: [
+			{ id: "amount", measure: "amount" },
+			{ id: "share", measure: "share" },
+		],
+	},
+};
+
+type Given = { rows: ResultCell[][]; display?: Record<string, unknown>; queries?: object };
+
+/** The table tile of an answer. */
+const tileOf = (answer: object, { display = {}, queries = {} }: Omit<Given, "rows"> = {}) => (
+	<TableTile
+		answer={answer as never}
+		widget={{ kind: "table", queries, display } as never}
+		messages={ENGLISH}
+		locale="en-US"
+	/>
+);
+
+/** The table tile of some rows. */
+const tile = ({ rows, ...rest }: Given) => tileOf({ columns, rows }, rest);
+
+/** Each body row as read: its name and its amount. */
+const read = () =>
+	[...screen.getByRole("table").querySelectorAll("tbody tr")].map(
+		(row) => `${row.children[0]?.textContent ?? ""}${row.children[1]?.textContent ?? ""}`,
+	);
+
+/** The rows after each of some clicks on a column's header. */
+function afterClicks(label: string, clicks: number) {
+	const header = screen.getByRole("button", { name: label });
+	return Array.from({ length: clicks }, () => {
+		fireEvent.click(header);
+		return read();
+	});
+}
+
+/** A table of `count` rows, named by their place, with Other and a total under them. */
+const long = (count: number): ResultCell[][] => [
+	...Array.from({ length: count }, (_, i): ResultCell[] => [`Row ${String(i)}`, i, 0]),
+	[{ mark: "other" }, 1, 0],
+	[{ mark: "all" }, 2, 0],
+];
+
+/** Makes every box read as `inside` wide with `needs` of content in it. */
+function boxOf(widths: { needs: number; inside: number }) {
+	vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(widths.needs);
+	vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(widths.inside);
+}
+
+/** What the table shows of its layout: whether it is cards, its sort buttons, the column names written in its first row, and what its cells say they are. */
+const layout = () => {
+	const table = screen.getByRole("table");
+	return {
+		cards: table.dataset.layout === "cards",
+		sorts: screen.queryAllByRole("button").length,
+		labels: [...table.querySelectorAll("tbody tr:first-child .dd-table-label")].map(
+			(label) => label.textContent,
+		),
+		roles: new Set(
+			[...table.querySelectorAll("tbody td")].map((cell) => cell.getAttribute("role")),
+		),
+	};
+};
+
+describe("a table's rows", () => {
+	it("stay the answer's rows through every sort, two that read alike staying two", () => {
+		const rows: ResultCell[][] = [
+			["A", 3, 0],
+			["A", 1, 0],
+			["B", 2, 0],
+			["C", 0, 0],
+		];
+		render(tile({ rows }));
+		const phases = afterClicks("Amount", 9);
+		expect(phases.map((phase) => phase.toSorted())).toEqual(
+			Array.from({ length: 9 }, () => ["A1", "A3", "B2", "C0"]),
+		);
+		expect(phases.slice(0, 3)).toEqual([
+			["A3", "B2", "A1", "C0"],
+			["C0", "A1", "B2", "A3"],
+			["A3", "A1", "B2", "C0"],
+		]);
+	});
+
+	it("are all drawn up to a limit; past it the first are, with the folds under them and a button that draws the rest", () => {
+		render(tile({ rows: long(ROWS_DRAWN + 100) }));
+		expect(read()).toHaveLength(ROWS_DRAWN + 2);
+		expect(read().slice(-2)).toEqual(["Other1", "Total2"]);
+		fireEvent.click(screen.getByRole("button", { name: "Show all 602 rows" }));
+		expect(read()).toHaveLength(ROWS_DRAWN + 102);
+		expect(screen.queryByRole("button", { name: "Show all 602 rows" })).toBeNull();
+	});
+
+	it("are the first of the viewer's order, not of the answer's, when a long table is sorted", () => {
+		render(tile({ rows: long(ROWS_DRAWN + 100) }));
+		const [largest] = afterClicks("Amount", 1);
+		expect(largest?.[0]).toBe("Row 599599");
+	});
+
+	it("are every row of a table at the limit, with no button", () => {
+		const rows = long(ROWS_DRAWN - 2);
+		const order = rows.map((_, place) => place);
+		expect(drawnOf(order, rows, false)).toBe(order);
+		expect(drawnOf([...order, 1, 2, 3], [...rows, ...rows], true)).toHaveLength(ROWS_DRAWN + 3);
+	});
+});
+
+describe("a table whose columns do not fit its tile", () => {
+	const answer = { columns, rows: long(2) };
+
+	it("is drawn as cards, each cell naming its column and no header left to click; with room again it is columns", () => {
+		boxOf({ needs: 470, inside: 300 });
+		const view = render(tileOf(answer));
+		expect(layout()).toEqual({
+			cards: true,
+			sorts: 0,
+			labels: ["Name", "Amount", "Share"],
+			roles: new Set(["cell"]),
+		});
+		boxOf({ needs: 470, inside: 470 });
+		view.rerender(tileOf(answer));
+		expect(layout()).toEqual({ cards: false, sorts: 3, labels: [], roles: new Set([null]) });
+	});
+
+	it("keeps its columns in a tile that is not narrow, and says it scrolls sideways", () => {
+		boxOf({ needs: 900, inside: 600 });
+		render(tileOf(answer));
+		expect(screen.getByRole("table").dataset.layout).toBe("scroll");
+		expect(layout()).toEqual({ cards: false, sorts: 3, labels: [], roles: new Set([null]) });
+	});
+
+	it("stays cards while its box is narrower than the columns were", () => {
+		boxOf({ needs: 470, inside: 300 });
+		const view = render(tileOf(answer));
+		boxOf({ needs: 460, inside: 460 });
+		view.rerender(tileOf(answer));
+		expect(layout().cards).toBe(true);
+	});
+
+	it("is measured afresh, as columns, for another answer", () => {
+		boxOf({ needs: 500, inside: 300 });
+		const view = render(tileOf(answer));
+		boxOf({ needs: 280, inside: 300 });
+		view.rerender(tileOf({ columns, rows: long(1) }));
+		expect(layout().cards).toBe(false);
+	});
+});
+
+describe("a table's bars and shading", () => {
+	it("are drawn for entries named as the widget's query names them, as for ones named by their place", () => {
+		const rows: ResultCell[][] = [
+			["A", 3, 0.5],
+			["B", 6, 1],
+		];
+		const display = { bars: ["amount"], heat: ["share"] };
+		const drawn = () => ({
+			bars: screen.getByRole("table").querySelectorAll(".dd-table-bar").length,
+			shaded: screen.getByRole("table").querySelectorAll('[data-heat="true"]').length,
+		});
+		render(tile({ rows, display, queries: OWN_IDS }));
+		expect(drawn()).toEqual({ bars: 2, shaded: 2 });
+		cleanup();
+		render(tile({ rows, display: { bars: ["m1"], heat: ["m2"] }, queries: OWN_IDS }));
+		expect(drawn()).toEqual({ bars: 2, shaded: 2 });
+	});
+});
+
+describe("how a table is drawn in its room", () => {
+	it.each([
+		[false, 200, "columns"],
+		[false, 900, "columns"],
+		[true, 479, "cards"],
+		[true, CARDS_UNDER, "scroll"],
+		[true, 1200, "scroll"],
+	] as const)("columns wider than the box: %s, in a box %i wide, is %s", (over, width, fit) => {
+		expect(fitOf(over, width)).toBe(fit);
+	});
+});

@@ -21,7 +21,7 @@
 		--dd-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 		/* A rule at half strength, between a table's rows; the wash under a pointer; a table cell's padding. */
 		--dd-line-soft: color-mix(in srgb, var(--dd-line) 50%, transparent);
-		--dd-hover: rgb(127 127 127 / 8%);
+		--dd-hover: rgb(127 127 127 / 6%);
 		--dd-table-pad-x: 12px;
 		--dd-table-pad-y: 8px;
 	}
@@ -447,7 +447,6 @@
 		flex: 1;
 		min-height: 0;
 		overflow: auto;
-		container: dd-tile / inline-size;
 	}
 	.dd-tile-state {
 		height: 100%;
@@ -494,7 +493,7 @@
 	 * A table. Its header is small, set in capitals and muted, so it reads as a label and the
 	 * rows as the data; it stays in sight while the tile scrolls. Rows are parted by a rule at
 	 * half the header rule's strength and washed under the pointer. Words keep to one line and
-	 * are cut with an ellipsis (their whole text is their title); numbers are never cut.
+	 * are cut with an ellipsis (a cut text's whole self is its title); numbers are never cut.
 	 */
 	.dd-table {
 		width: 100%;
@@ -521,7 +520,7 @@
 		text-transform: uppercase;
 		vertical-align: bottom;
 		border-bottom-color: var(--dd-line);
-		/* A long header gives way to the rows' names by breaking over two lines, seldom three. */
+		/* A long header gives way to the rows' names by breaking over more lines. */
 		min-inline-size: 9ch;
 	}
 	.dd-table tbody th {
@@ -574,7 +573,8 @@
 	.dd-table .dd-table-summary[data-mark="all"] > * {
 		font-weight: 600;
 	}
-	.dd-table tbody tr:has(+ .dd-table-summary[data-mark="all"]) > * {
+	/* The row over a total is ruled in full. The row says so itself: a selector that looks at the next row is checked again for every row a sort moves. */
+	.dd-table tbody tr[data-rule="full"] > * {
 		border-bottom-color: var(--dd-line);
 	}
 	.dd-table[data-density="compact"] {
@@ -586,6 +586,7 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 4px;
+		min-block-size: 24px;
 		padding: 0;
 		border: 0;
 		background: none;
@@ -593,6 +594,8 @@
 		font: inherit;
 		letter-spacing: inherit;
 		text-transform: inherit;
+		/* A name over two lines keeps to its column's side. */
+		text-align: inherit;
 		cursor: pointer;
 	}
 	.dd-table-sort:hover {
@@ -603,23 +606,24 @@
 		outline-offset: 2px;
 		border-radius: 2px;
 	}
-	.dd-table-sort::after {
+	/* The arrow is for the eye, in an element a screen reader passes over: `aria-sort` says the way a column is sorted. */
+	.dd-table-sort-mark::after {
 		content: "↕";
 		opacity: 0;
 	}
-	.dd-table-sort:hover::after,
-	.dd-table-sort:focus-visible::after {
+	.dd-table-sort:hover .dd-table-sort-mark::after,
+	.dd-table-sort:focus-visible .dd-table-sort-mark::after {
 		opacity: 0.5;
 	}
 	.dd-table th[aria-sort="ascending"] .dd-table-sort,
 	.dd-table th[aria-sort="descending"] .dd-table-sort {
 		color: var(--dd-ink);
 	}
-	.dd-table th[aria-sort="ascending"] .dd-table-sort::after {
+	.dd-table th[aria-sort="ascending"] .dd-table-sort-mark::after {
 		content: "↑";
 		opacity: 1;
 	}
-	.dd-table th[aria-sort="descending"] .dd-table-sort::after {
+	.dd-table th[aria-sort="descending"] .dd-table-sort-mark::after {
 		content: "↓";
 		opacity: 1;
 	}
@@ -640,17 +644,18 @@
 		background: var(--dd-line);
 		overflow: hidden;
 	}
-	.dd-table-bar-fill {
+	.dd-table-bar-track::before {
+		content: "";
 		display: block;
 		block-size: 100%;
 		inline-size: var(--dd-fill);
 		border-radius: 999px;
 		background: var(--dd-series-1, var(--dd-accent));
 	}
-	.dd-table-bar-fill[data-tone="other"] {
+	.dd-table-bar[data-tone="other"] .dd-table-bar-track::before {
 		background: var(--dd-other, var(--dd-muted));
 	}
-	.dd-table-bar-fill[data-tone="negative"] {
+	.dd-table-bar[data-tone="negative"] .dd-table-bar-track::before {
 		background: var(--dd-warn);
 	}
 	/* A digit is one `ch` wide; a percent sign or a currency sign is a little wider, so the room has some to spare. */
@@ -686,65 +691,147 @@
 		font-weight: 500;
 		line-height: 18px;
 	}
+	/* Each word's colour is taken a quarter of the way to the ink, so it reads at 4.5 to 1 on its tint, under a pointer too. */
 	.dd-badge[data-tone="accent"] {
 		background: var(--dd-accent-soft);
-		color: var(--dd-accent);
+		color: color-mix(in srgb, var(--dd-accent) 75%, var(--dd-ink));
 	}
 	.dd-badge[data-tone="neutral"] {
 		background: var(--dd-hover);
-		color: var(--dd-muted);
+		color: color-mix(in srgb, var(--dd-muted) 75%, var(--dd-ink));
+	}
+	/* Under a long table that draws its first rows only: the button that draws the rest. */
+	.dd-table-more {
+		display: block;
+		margin: 8px auto;
+		padding: 4px 12px;
+		border: 1px solid var(--dd-line);
+		border-radius: 6px;
+		background: none;
+		color: var(--dd-ink);
+		font: inherit;
+		font-size: 12px;
+		cursor: pointer;
+	}
+	.dd-table-more:hover {
+		background: var(--dd-hover);
+	}
+	.dd-table-more:focus-visible {
+		outline: 2px solid var(--dd-accent);
+		outline-offset: 2px;
 	}
 	/*
-	 * In a tile too narrow for columns, each row is a small card: its first cell as its name,
-	 * then each value on a line of its own, named by its column.
+	 * A table says how it is drawn in the room it has (`data-layout`), having measured: no width
+	 * fits every table. Where its columns do not fit a tile that is not narrow, it scrolls
+	 * sideways under its first column, which stays in sight with a rule at its edge.
 	 */
-	@container dd-tile (max-width: 340px) {
-		.dd-table thead {
-			position: absolute;
-			inline-size: 1px;
-			block-size: 1px;
-			overflow: hidden;
-			clip-path: inset(50%);
-		}
-		.dd-table,
-		.dd-table tbody {
-			display: block;
-		}
-		.dd-table tbody tr {
-			display: grid;
-			grid-template-columns: minmax(0, 1fr);
-			padding-block: 6px;
-			border-bottom: 1px solid var(--dd-line-soft);
-		}
-		.dd-table tbody tr:last-child {
-			border-bottom: 0;
-		}
-		.dd-table tbody :is(td, th) {
-			display: flex;
-			justify-content: space-between;
-			align-items: center;
-			gap: 16px;
-			padding-block: 2px;
-			border: 0;
-		}
-		.dd-table tbody td:first-child:not([data-numeric="true"]) {
-			inline-size: auto;
-			max-inline-size: none;
-			font-weight: 600;
-		}
-		.dd-table tbody td:first-child .dd-table-text {
-			min-inline-size: 0;
-		}
-		.dd-table tbody td:not(:first-child)::before,
-		.dd-table tbody td[data-numeric="true"]:first-child::before {
-			content: attr(data-label);
-			color: var(--dd-muted);
-			font-size: 12px;
-			font-weight: 400;
-		}
-		.dd-table-text {
-			max-inline-size: none;
-		}
+	.dd-table[data-layout="scroll"] :is(thead th, tbody td, tbody th[colspan="1"]):first-child {
+		position: sticky;
+		inset-inline-start: 0;
+		background: var(--dd-surface);
+		border-inline-end: 1px solid var(--dd-line);
+	}
+	/* The pinned cells are over the cells that pass under them, and the pinned header over both. */
+	.dd-table[data-layout="scroll"] tbody :is(td, th[colspan="1"]):first-child {
+		z-index: 1;
+	}
+	.dd-table[data-layout="scroll"] thead th:first-child {
+		z-index: 2;
+	}
+	.dd-table[data-layout="scroll"] tbody tr:hover > :is(td, th[colspan="1"]):first-child {
+		background: linear-gradient(var(--dd-hover), var(--dd-hover)) var(--dd-surface);
+	}
+	/*
+	 * Where its columns do not fit a narrow tile, each row is a small card: its first cell as
+	 * its name, then each value on a line of its own, named by its column. A name and its value
+	 * share a line while both fit; a long one takes the next line, and nothing is cut.
+	 */
+	.dd-table[data-layout="cards"] thead {
+		position: absolute;
+		inline-size: 1px;
+		block-size: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+	.dd-table[data-layout="cards"],
+	.dd-table[data-layout="cards"] tbody {
+		display: block;
+	}
+	.dd-table[data-layout="cards"] tbody tr {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		padding-block: 6px;
+		border-bottom: 1px solid var(--dd-line-soft);
+	}
+	.dd-table[data-layout="cards"] tbody tr[data-rule="full"] {
+		border-bottom-color: var(--dd-line);
+	}
+	.dd-table[data-layout="cards"] tbody tr:last-child {
+		border-bottom: 0;
+	}
+	.dd-table[data-layout="cards"] tbody :is(td, th) {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		align-items: center;
+		gap: 2px 16px;
+		padding-block: 2px;
+		border: 0;
+		white-space: normal;
+	}
+	.dd-table[data-layout="cards"] tbody td:first-child:not([data-numeric="true"]) {
+		inline-size: auto;
+		max-inline-size: none;
+		font-weight: 600;
+	}
+	/* The column's name before each cell but the card's own name. */
+	.dd-table-label {
+		flex: 0 1 auto;
+		min-inline-size: 0;
+		overflow-wrap: anywhere;
+		color: var(--dd-muted);
+		font-size: 12px;
+		font-weight: 400;
+		text-align: start;
+	}
+	.dd-table[data-layout="cards"] tbody td:first-child:not([data-numeric="true"]) .dd-table-label {
+		display: none;
+	}
+	/* A value sits at the end of its line, on the next when its name leaves it no room, and breaks before it is cut. */
+	.dd-table[data-layout="cards"]
+	:is(.dd-table-value, .dd-table-bar-value, .dd-table-text, .dd-badge) {
+		margin-inline-start: auto;
+		min-inline-size: 0;
+		max-inline-size: 100%;
+		overflow-wrap: anywhere;
+		text-align: end;
+	}
+	.dd-table[data-layout="cards"] tbody td:first-child .dd-table-text {
+		margin-inline-start: 0;
+		text-align: start;
+	}
+	/* A bar takes a line of its own under its name and number, as wide as the card. */
+	.dd-table[data-layout="cards"] .dd-table-bar {
+		display: contents;
+	}
+	.dd-table[data-layout="cards"] .dd-table-bar-track {
+		order: 1;
+		flex: 1 0 100%;
+		block-size: 4px;
+	}
+	/* The shade is the value's own in a card, so the column's name stays on the plain surface. */
+	.dd-table[data-layout="cards"] td[data-heat="true"],
+	.dd-table[data-layout="cards"] tbody tr:hover > td[data-heat="true"] {
+		background: none;
+	}
+	.dd-table[data-layout="cards"] td[data-heat="true"] :is(.dd-table-value, .dd-table-bar-value) {
+		padding: 1px 6px;
+		border-radius: 4px;
+		background: color-mix(
+			in srgb,
+			var(--dd-series-1, var(--dd-accent)) calc(6% + var(--dd-heat) * 38%),
+			transparent
+		);
 	}
 	.dd-lines {
 		list-style: none;

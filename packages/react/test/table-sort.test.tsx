@@ -1,6 +1,6 @@
 import type { ResultCell, ResultColumn } from "@derive-to/dashboards-core";
 import { describe, expect, it } from "vitest";
-import { nextSort, type Sort, sortable, sortRows } from "../src/renderers/table-sort";
+import { nextSort, orderOf, type Sort, sortable, sortRows } from "../src/renderers/table-sort";
 
 // A viewer's sort of a table, held over every order an answer's rows could come in: the rows
 // sorted are the rows given, the rows that fold dimensions stay under them, a row with no value
@@ -93,6 +93,37 @@ describe("a table's rows, sorted by a viewer", () => {
 			["smaller", dec("9007199254740992")],
 		];
 		expect(names(sortRows(rows, columns, by("m1", "ascending")))).toEqual(["smaller", "larger"]);
+	});
+
+	it("tell a float from the exact amount one above it, in a column that holds both", () => {
+		const rows: ResultCell[][] = [
+			["float", 2 ** 53],
+			["exact", dec("9007199254740993")],
+			["small", 0.5],
+		];
+		expect(names(sortRows(rows, columns, by("m1", "descending")))).toEqual([
+			"exact",
+			"float",
+			"small",
+		]);
+		expect(names(sortRows(rows, columns, by("m1", "ascending")))).toEqual([
+			"small",
+			"float",
+			"exact",
+		]);
+	});
+
+	it("are named by their places in the answer, so two rows that read alike stay two rows", () => {
+		const rows: ResultCell[][] = [
+			["A", dec("3")],
+			["A", dec("1")],
+			["B", dec("2")],
+			[{ mark: "all" }, dec("6")],
+		];
+		expect(orderOf(rows, columns, by("m1", "descending"))).toEqual([0, 2, 1, 3]);
+		expect(orderOf(rows, columns, by("m1", "ascending"))).toEqual([1, 2, 0, 3]);
+		expect(orderOf(rows, columns, by("d1", "ascending"))).toEqual([0, 1, 2, 3]);
+		expect(orderOf(rows, columns, { sort: undefined })).toEqual([0, 1, 2, 3]);
 	});
 
 	it("are left as given with no sort, a column the answer does not have, or a subtotal between its groups", () => {

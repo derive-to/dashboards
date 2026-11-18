@@ -1,7 +1,7 @@
 import { isMark, type ResultCell, type ResultColumn } from "@derive-to/dashboards-core";
-import { plotValue } from "../format";
-import { compareExact, exactDigits } from "./exact";
-import { isSummary, isValue } from "./table-scale";
+import { isValue } from "../columns";
+import { compareExact, digitsOf } from "./exact";
+import { isSummary } from "./table-scale";
 
 // A viewer's own order for a table's rows: a click on a column's header sorts by it. It is the
 // viewer's, not the dashboard's: nothing is saved, and the answer's own order comes back with a
@@ -34,11 +34,22 @@ export function nextSort(sort: Sort | undefined, column: ResultColumn): Sort | u
 	return { id: column.id, way: first === "ascending" ? "descending" : "ascending" };
 }
 
-/** Which of two numbers' cells is the larger: by their exact digits when both have them, else as floats. */
+/** A number's cell as a float, for a first comparison: past what a float holds it is infinite. */
+const floatOf = (cell: ResultCell): number => {
+	if (typeof cell === "number") return cell;
+	return cell !== null && typeof cell === "object" && "v" in cell ? Number(cell.v) : 0;
+};
+
+/**
+ * Which of two numbers' cells is the larger. Two that differ as floats stand as their floats
+ * do, since a float never puts a larger decimal below a smaller one; two a float cannot tell
+ * apart are told apart by their digits, an exact amount's own and a float's as it is written.
+ */
 function compareNumbers(a: ResultCell, b: ResultCell): number {
-	const [x, y] = [exactDigits(a), exactDigits(b)];
-	if (x !== undefined && y !== undefined) return compareExact(x, y);
-	return (plotValue(a) ?? 0) - (plotValue(b) ?? 0);
+	const [p, q] = [floatOf(a), floatOf(b)];
+	if (p !== q) return p < q ? -1 : 1;
+	const [x, y] = [digitsOf(a), digitsOf(b)];
+	return x !== undefined && y !== undefined ? compareExact(x, y) : 0;
 }
 
 /** A cell as words to sort by: text as it is, yes after no, an exact value by its digits. */
@@ -59,26 +70,44 @@ function comparer(column: ResultColumn, locale: string | undefined) {
 }
 
 /**
- * The rows in a viewer's order: the same rows, those that fold dimensions where they were, the
- * rest by the column, a row with no value there last whichever way. Rows that stand alike keep
- * the answer's order. With no sort, or a table that cannot be sorted, the rows as given.
+ * The rows in a viewer's order, each named by its place in the answer: those that fold
+ * dimensions where they were, the rest by the column, a row with no value there last whichever
+ * way. Rows that stand alike keep the answer's order. With no sort, or a table that cannot be
+ * sorted, the answer's own order. A place names one row, so two rows that read alike stay two.
  */
+export function orderOf(
+	rows: Rows,
+	columns: readonly ResultColumn[],
+	how: { sort: Sort | undefined; locale?: string | undefined },
+): readonly number[] {
+	const all = rows.map((_, place) => place);
+	const at = columns.findIndex((column) => column.id === how.sort?.id);
+	const column = columns[at];
+	if (how.sort === undefined || column === undefined || !sortable(rows)) return all;
+	const compare = comparer(column, how.locale);
+	const turn = how.sort.way === "ascending" ? 1 : -1;
+	const cellAt = (place: number) => rows[place]?.[at] ?? null;
+	const folds = all.filter((place) => isSummary(rows[place] ?? []));
+	const plain = all.filter((place) => !isSummary(rows[place] ?? []));
+	return [
+		...plain
+			.filter((place) => cellAt(place) !== null)
+			.toSorted((a, b) => turn * compare(cellAt(a), cellAt(b))),
+		...plain.filter((place) => cellAt(place) === null),
+		...folds,
+	];
+}
+
+/** The rows in a viewer's order (`orderOf`); the rows as given when that is the answer's own. */
 export function sortRows(
 	rows: Rows,
 	columns: readonly ResultColumn[],
 	how: { sort: Sort | undefined; locale?: string | undefined },
 ): Rows {
-	const at = columns.findIndex((column) => column.id === how.sort?.id);
-	const column = columns[at];
-	if (how.sort === undefined || column === undefined || !sortable(rows)) return rows;
-	const compare = comparer(column, how.locale);
-	const turn = how.sort.way === "ascending" ? 1 : -1;
-	const cellOf = (cells: readonly ResultCell[]) => cells[at] ?? null;
-	const valued = rows.filter((cells) => !isSummary(cells) && cellOf(cells) !== null);
-	const empty = rows.filter((cells) => !isSummary(cells) && cellOf(cells) === null);
-	return [
-		...valued.toSorted((a, b) => turn * compare(cellOf(a), cellOf(b))),
-		...empty,
-		...rows.filter((cells) => isSummary(cells)),
-	];
+	const order = orderOf(rows, columns, how);
+	if (order.every((place, i) => place === i)) return rows;
+	return order.flatMap((place) => {
+		const cells = rows[place];
+		return cells === undefined ? [] : [cells];
+	});
 }

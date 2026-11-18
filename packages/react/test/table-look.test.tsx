@@ -31,7 +31,7 @@ function table(display: Record<string, unknown> = {}, given: ResultCell[][] = ro
 	render(
 		<TableTile
 			answer={{ columns, rows: given } as never}
-			widget={{ kind: "table", display } as never}
+			widget={{ kind: "table", queries: {}, display } as never}
 			messages={ENGLISH}
 			locale="en-US"
 		/>,
@@ -46,22 +46,46 @@ const firsts = () =>
 		.slice(1)
 		.map((row) => row.firstElementChild?.textContent);
 
+/** The cell of a row under the column at a place, counting a cell that spans several as each of them. */
+function cellAt(row: Element, at: number): HTMLElement | undefined {
+	let place = 0;
+	for (const cell of row.children) {
+		const span = Number(cell.getAttribute("colspan") ?? 1);
+		if (at < place + span) return cell instanceof HTMLElement ? cell : undefined;
+		place += span;
+	}
+	return undefined;
+}
+
+/** Each body row's cell under a column, named by its header. */
+function cellsOf(view: HTMLElement, label: string) {
+	const at = [...view.querySelectorAll("thead th")].findIndex((th) => th.textContent === label);
+	return [...view.querySelectorAll("tbody tr")].map((row) => cellAt(row, at));
+}
+
 /** Each bar drawn in a column of the table, by its row: how far it is filled and its tone. */
 const bars = (label: string) =>
-	[...screen.getByRole("table").querySelectorAll<HTMLElement>(`td[data-label="${label}"]`)].map(
-		(cell) => {
-			const fill = cell.querySelector<HTMLElement>(".dd-table-bar-fill");
-			return fill === null
-				? "none"
-				: `${fill.style.getPropertyValue("--dd-fill")} ${fill.dataset.tone ?? ""}`;
-		},
-	);
+	cellsOf(screen.getByRole("table"), label).map((cell) => {
+		const bar = cell?.querySelector<HTMLElement>(".dd-table-bar");
+		return bar === null || bar === undefined
+			? "none"
+			: `${bar.style.getPropertyValue("--dd-fill")} ${bar.dataset.tone ?? ""}`;
+	});
 
 /** Each cell of a column, by its row: how deep it is shaded, or that it is plain. */
 const shadesOf = (view: HTMLElement, label: string) =>
-	[...view.querySelectorAll<HTMLElement>(`td[data-label="${label}"]`)].map((cell) =>
-		cell.dataset.heat === "true" ? cell.style.getPropertyValue("--dd-heat") : "plain",
+	cellsOf(view, label).map((cell) =>
+		cell?.dataset.heat === "true" ? cell.style.getPropertyValue("--dd-heat") : "plain",
 	);
+
+/** A text of the table as the pointer comes over it, drawn in a width with the width it needs: its title after. */
+function titleUnder(text: Element | null, widths: { needs: number; has: number }) {
+	if (text === null) return "no text";
+	Object.defineProperty(text, "scrollWidth", { configurable: true, value: widths.needs });
+	Object.defineProperty(text, "clientWidth", { configurable: true, value: widths.has });
+	fireEvent.pointerOver(text);
+	return text.getAttribute("title");
+}
 
 /** Each badge of a table: its word and its tone. */
 const badgesOf = (view: HTMLElement) =>
@@ -101,8 +125,8 @@ describe("a table's bars", () => {
 
 	it("keep every number of a column the room of its longest, so the bars start on one line", () => {
 		const view = table({ bars: ["m1"] });
-		const rooms = [...view.querySelectorAll<HTMLElement>(".dd-table-bar-value")].map((value) =>
-			value.style.getPropertyValue("--dd-chars"),
+		const rooms = [...view.querySelectorAll<HTMLElement>(".dd-table-bar")].map((bar) =>
+			bar.style.getPropertyValue("--dd-chars"),
 		);
 		expect(new Set(rooms)).toEqual(new Set(["3"]));
 	});
@@ -121,14 +145,20 @@ describe("a table's cells", () => {
 		expect(view.querySelectorAll('tr[data-mark="all"] [data-heat]')).toHaveLength(0);
 	});
 
-	it("say yes and no as badges, a missing value in the muted colour, and words on one line with their whole text as their title", () => {
+	it("say yes and no as badges, and a missing value in the muted colour", () => {
 		const view = table();
 		const badges = badgesOf(view);
 		expect(badges).toEqual(["Yes accent", "No neutral", "No neutral", "Yes accent"]);
 		expect(
 			[...view.querySelectorAll('[data-empty="true"]')].map((cell) => cell.textContent),
 		).toEqual(["–", "No reason", "–"]);
-		expect(view.querySelector(".dd-table-text")?.getAttribute("title")).toBe("Too expensive");
+	});
+
+	it("give a text that is cut its whole self as its title when the pointer comes over it, and a text all in sight none", () => {
+		const text = table().querySelector(".dd-table-text");
+		expect(text?.hasAttribute("title")).toBe(false);
+		expect(titleUnder(text, { needs: 200, has: 120 })).toBe("Too expensive");
+		expect(titleUnder(text, { needs: 120, has: 120 })).toBeNull();
 	});
 
 	it("mark which fold a summary row is, and draw closer rows when a widget asks", () => {
@@ -138,6 +168,13 @@ describe("a table's cells", () => {
 		);
 		expect(marks).toEqual([undefined, undefined, undefined, undefined, "other", "all"]);
 		expect(view.dataset.density).toBe("compact");
+	});
+
+	it("rule the row over the total in full, and no other", () => {
+		const ruled = [...table().querySelectorAll<HTMLElement>("tbody tr")].map(
+			(row) => row.dataset.rule,
+		);
+		expect(ruled).toEqual([undefined, undefined, undefined, undefined, "full", undefined]);
 	});
 });
 

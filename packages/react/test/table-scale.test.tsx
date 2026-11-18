@@ -1,6 +1,6 @@
 import type { ResultCell, ResultColumn } from "@derive-to/dashboards-core";
 import { describe, expect, it } from "vitest";
-import { depthOf, rangeOf, reachOf, scaleOf } from "../src/renderers/table-scale";
+import { depthOf, measurable, rangeOf, reachOf, scaleOf } from "../src/renderers/table-scale";
 
 // What a bar in a table's cell is measured against, and how far a value reaches along it.
 
@@ -31,6 +31,17 @@ describe("what a column's bars are measured against", () => {
 		expect(scaleOf(rows([33.2, 250], 30), 1, rate)).toBe(250);
 	});
 
+	it("is past measure when an exact amount is larger than a float holds: such a column draws no bar", () => {
+		const huge: ResultCell = { t: "decimal", v: `1${"0".repeat(310)}` };
+		const scale = scaleOf(rows([huge, int(5)], null), 1, count);
+		expect([scale, measurable(scale), reachOf(int(5), scale)]).toEqual([
+			Number.POSITIVE_INFINITY,
+			false,
+			0,
+		]);
+		expect(measurable(scaleOf(rows([int(40)], null), 1, count))).toBe(true);
+	});
+
 	it("is nothing for a column with no value: no bar reaches along it", () => {
 		expect(scaleOf(rows([null, null], null), 1, count)).toBe(0);
 		expect(reachOf(int(5), 0)).toBe(0);
@@ -58,6 +69,11 @@ describe("how deep a cell is shaded", () => {
 		const range = rangeOf(rows([2, 4, null, 3], 99), 1);
 		expect(range).toEqual({ least: 2, most: 4 });
 		expect([depthOf(2, range), depthOf(4, range), depthOf(3, range)]).toEqual([0, 1, 0.5]);
+	});
+
+	it("stands halfway for a value halfway between two ends a float can barely hold", () => {
+		const range = { least: -1e308, most: 1e308 };
+		expect([depthOf(-1e308, range), depthOf(0, range), depthOf(1e308, range)]).toEqual([0, 0.5, 1]);
 	});
 
 	it("is full for a column of one value, and nothing for a cell with no value or a column with none", () => {

@@ -21,6 +21,8 @@ export type Messages = ReviewMessages &
 		noValue: string;
 		/** On a table column's header, which sorts the rows by it: "Sort by Revenue". */
 		sortBy: (column: string) => string;
+		/** Under a long table that draws its first rows only: "Show all 5,000 rows". The count is already written for the reader. */
+		showAllRows: (count: string) => string;
 		loading: string;
 		noAccess: string;
 		noData: string;
@@ -46,7 +48,7 @@ export type Messages = ReviewMessages &
 		/** On a tile's button that saves its answer as a file. */
 		csv: string;
 		/** What that button does, for a screen reader: "Download Revenue by plan as CSV". */
-		csvOf: (title: string) => string;
+		csvLabel: (title: string) => string;
 		notFilteredBy: (controls: readonly string[]) => string;
 		firstRows: (count: number) => string;
 		/** A date-range preset: "Today", "Last 7 days", "This month", "Last month", "Previous 3 months". */

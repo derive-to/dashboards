@@ -5,6 +5,7 @@ import {
 	type TileAnswer,
 } from "@derive-to/dashboards-core";
 import type { Messages } from "../messages";
+import { digitsOf, moved } from "../renderers/exact";
 
 // A tile's answer as CSV: what the tile shows, as data a spreadsheet reads. Numbers are written
 // as their own digits, never as the tile formats them, so an exact amount keeps every digit
@@ -28,35 +29,31 @@ function headingOf(column: ResultColumn): string {
 	return guarded(`${column.label} (${column.unit})`);
 }
 
-const PLAIN_DECIMAL = /^(?<sign>-?)(?<whole>\d+)(?:\.(?<part>\d+))?$/u;
-
-/** A plain decimal times a hundred, by moving its point: "0.425" is "42.5". A number in another form goes through a float. */
-function timesHundred(digits: string): string {
-	const found = PLAIN_DECIMAL.exec(digits)?.groups;
-	if (found === undefined) return String(Number(digits) * 100);
-	const part = (found.part ?? "").padEnd(2, "0");
-	const whole = `${found.whole ?? ""}${part.slice(0, 2)}`.replace(/^0+(?=\d)/u, "");
-	const rest = part.slice(2);
-	return `${found.sign ?? ""}${whole}${rest === "" ? "" : `.${rest}`}`;
-}
-
-/** A number as a spreadsheet reads it: its own digits, and a percent in percent points with its sign (42.5%). */
-function numberText(cell: number | { v: string }, column: ResultColumn): string {
-	const digits = typeof cell === "number" ? String(cell) : cell.v;
+/**
+ * A number as a spreadsheet reads it: its own digits as a plain decimal, and a percent in
+ * percent points with its sign (42.5%). A percent held as a fraction has its point moved two
+ * places as text; no value is put through a float on the way.
+ */
+function numberText(
+	cell: Extract<ResultCell, number | { v: string }>,
+	column: ResultColumn,
+): string {
+	const digits = digitsOf(cell) ?? (typeof cell === "number" ? String(cell) : cell.v);
 	if (column.format !== "percent") return digits;
-	return `${column.fraction === true ? timesHundred(digits) : digits}%`;
+	return `${column.fraction === true ? moved(digits, 2) : digits}%`;
 }
 
 /** One cell: nothing for no value, the fold's word for a mark, true or false, a text guarded, a number's digits. */
 function cellText(cell: ResultCell, column: ResultColumn, words: Words): string {
 	if (cell === null) return "";
-	if (isMark(cell)) return cell.mark === "all" ? words.total : words.other;
+	// A fold's word is the host's own text, so it is guarded as any text is.
+	if (isMark(cell)) return guarded(cell.mark === "all" ? words.total : words.other);
 	if (typeof cell === "boolean") return String(cell);
 	if (typeof cell === "string") return guarded(cell);
 	return numberText(cell, column);
 }
 
-/** The answer as rows of texts: its headings, then each row, every cell as it is exported. */
+/** The answer as rows of texts: its headings, then each row, every cell as it is exported. `words` name Other and a total. */
 export function exportRows(answer: Answer, words: Words): string[][] {
 	return [
 		answer.columns.map((column) => headingOf(column)),

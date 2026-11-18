@@ -300,11 +300,16 @@ Helpers for that, all from `derive-dashboards/react`:
 
 Four things a renderer reads and never works out:
 
-- **Whether a measure adds up.** A measure's column has `additive`: `true` for a count or a
-  sum, whose parts may be stacked or summed into a whole; `false` for an average, a rate, a
-  percentile, a minimum, a maximum or a distinct count, which a renderer never stacks or sums.
-  It is the model's merge rule, so no renderer guesses from a format. It is absent on a calc and
-  on an answer made a release back; a renderer that must choose there keeps what it did before.
+- **Whether a column's values add up.** Ask `addsUp(column)` (from `derive-dashboards/core`)
+  before you stack or sum the parts of a split, and never guess from a format. It reads the
+  column's `additive`, which every measure and calc of an answer says. A measure says it by
+  the model's merge rule: `true` for a count or a sum, whose parts make a whole; `false` for
+  an average, a rate, a percentile, a minimum, a maximum or a distinct count. A calc says it
+  by its formula: `true` for sums and differences of values that add up, and for one times
+  or over a constant (a share of the total, whose parts add up to within the rounding of
+  each cell); `false` for a rate, a constant offset or a previous value. There is one rule
+  for an answer that does not say (one from an older server, met while a deploy rolls out):
+  `addsUp` is false, so it is never stacked or summed.
 - **What a column is.** Every column has a `role`: `"time"`, `"dimension"`, `"measure"` or
   `"calc"`. Read it with `roleOf(column)`, never from the first letter of the column's id.
   (`roleOf` also reads an answer made one release back, which has no roles, so a page loaded
@@ -343,7 +348,7 @@ Four things a renderer reads and never works out:
 | Shape | Drawn as | Limits |
 | --- | --- | --- |
 | One key, one or more values | a line or bars per value | two units at most: the first on the left axis, the second on the right; a third is named in `notDrawn` |
-| Two or more keys, one value | bars stacked by the second key ("Design · High"), Other on top | the first value is drawn; the rest are named in `notDrawn` |
+| Two or more keys, one value | bars split by the second key ("Design · High"): stacked, Other on top, where the value adds up (`addsUp`); side by side where it does not (an average, a rate) | the first value is drawn; the rest are named in `notDrawn` |
 | No key | not a chart: use `number` or `table` | — |
 
 A series takes the colour of its slot, `--dd-series-1` to `--dd-series-6` (Other is always
@@ -506,35 +511,75 @@ ones your server registers in code) under "Built in", above the ones made in the
 
 ## Numbers
 
-A number tile shows one value large: a calc when its query has one (a rate, a share), else its
-first value. `display.value: "m1"` names the query entry to show large instead, and
-`display.secondary: "c1"` puts a second, smaller figure under it beside that entry's label, so
-one tile reads "5,838" with "30% Save rate" beneath it where two tiles were needed before.
+A number tile shows one value large: a calc that is not a change when its query has one (a
+rate, a share), else its first value. `display.value` names the query entry to show large
+instead, and `display.secondary` puts a second, smaller figure under it beside that entry's
+label, so one tile reads "5,838" with "30% Save rate" beneath it where two tiles were needed
+before.
+
+```ts
+{
+	kind: "number",
+	title: "Sessions",
+	queries: { main: { kind: "aggregate", source: "session",
+		measures: [{ id: "sessions", measure: "session.count" }, { id: "saved", measure: "session.saved" }],
+		calc: [{ id: "rate", formula: { op: "*", args: [{ op: "/", args: [{ ref: "saved" }, { ref: "sessions" }] }, { lit: 100 }] }, format: "percent", label: "Save rate" }] } },
+	display: { value: "sessions", secondary: "rate" },
+}
+```
+
+An entry is named as the widget's query names it (`"rate"`), or by the id its column has in an
+answer (`"c1"`). Naming the query's one calc as `secondary` leaves the measure large. A change
+against the period before (a calc that reads `previous`) is written once, under the number: it
+is not drawn again as the second figure.
 
 ## Tables
 
-A table tile draws every row and column of its answer: the groups, then Other and the total
+A table tile draws the rows and columns of its answer: the groups, then Other and the total
 under them. Its header is small and muted and stays in sight while the tile scrolls; words keep
-to one line and are cut with an ellipsis (the whole text is the cell's title), and numbers are
-never cut. The first column of words takes the room the numbers leave. Yes and no are quiet
-badges, and a value that is missing is muted.
+to one line and are cut with an ellipsis (a cut text's whole self is its title), and numbers
+are never cut. The first column of words takes the room the numbers leave. Yes and no are
+quiet badges, and a value that is missing is muted.
 
 A click on a column's header sorts by it for that viewer: values largest first, words A to Z,
 then the other way round, then the answer's own order again. Other and the total stay under
-the rows, a row with no value is last either way, and exact amounts are compared by their
-digits. Nothing is saved; the order a dashboard opens in is its query's. A table with a
-subtotal between its groups is not sorted.
+the rows, a row with no value is last either way, and amounts are compared by their digits
+where a float cannot tell them apart. Nothing is saved; the order a dashboard opens in is its
+query's. A table with a subtotal between its groups is not sorted.
 
 Three options on a table widget's `display`:
 
 | Option | Does |
 | --- | --- |
-| `bars: ["m1"]` | Draws a bar in each cell of those query entries, as long as the value is beside the column's largest. A percent is measured against the whole. Other's bar is grey, a value below zero is in the warning colour, and the total has none. |
-| `heat: ["c1"]` | Shades each cell of those entries by its value, darker for more. |
+| `bars: ["revenue"]` | Draws a bar in each cell of those query entries, as long as the value is beside the column's largest. A percent no row takes past the whole is measured against the whole. Other's bar is grey, a value below zero is in the warning colour, and the total has none. |
+| `heat: ["rate"]` | Shades each cell of those entries by where its value stands between the column's least and most, darker for more. |
 | `compact: true` | Draws the rows closer together. |
 
-In a tile narrower than about 340px each row becomes a small card: its first cell as its name,
-then each value on a line of its own beside its column's label.
+```ts
+{
+	kind: "table",
+	title: "Revenue by plan",
+	queries: { main: { kind: "aggregate", source: "order", dimensions: [{ id: "plan", member: "order.plan" }],
+		measures: [{ id: "revenue", measure: "order.revenue" }, { id: "orders", measure: "order.count" }],
+		total: true } },
+	display: { bars: ["revenue"], heat: ["orders"], compact: true },
+}
+```
+
+`bars`, `heat`, and a number's `value` and `secondary` name a measure or a calc of the
+widget's query, by its own id or by the id its column has in an answer (`"m1"`, `"c1"`). A name
+that is no value of the query is refused where a display is checked (a dashboard in code at
+start, an edit when it sets the option), with the names it could be; one stored before is
+ignored by the tile.
+
+A table fits the room it has, which it measures, since no width fits every table. Where its
+columns do not fit a tile under 480px wide, each row becomes a small card: its first cell as
+its name, then each value beside its column's label, and nothing is cut. A table as cards has
+no header in sight, so it keeps the order it had. In a wider tile the table keeps its columns
+and scrolls sideways under its first column, which stays in sight.
+
+A table of more than 500 rows draws its first 500, in the viewer's order, with Other and the
+total still under them and a button that draws the rest. A CSV has every row either way.
 
 The look is four variables: `--dd-line-soft` (the rule between rows, half the strength of
 `--dd-line`), `--dd-hover` (the wash under the pointer), and `--dd-table-pad-x` and
@@ -542,13 +587,14 @@ The look is four variables: `--dd-line-soft` (the rule between rows, half the st
 
 ## Export
 
-Every tile with rows has a CSV button beside Rows. It saves the rows and columns the tile shows
-as a file named by the tile's title, made in the browser from the answer the tile already holds:
-nothing more is asked of your server. Numbers are their own digits, never as the tile formats
-them, so an exact amount keeps every digit and a spreadsheet reads a number; a money column's
-heading carries its currency ("Revenue (USD)") and a duration's says seconds. A percent is in
-percent points with its sign (42.5%). A text that begins as a formula does (`=`, `+`, `-`, `@`)
-is led by an apostrophe, so no cell of your data runs as one.
+Every tile with rows has a CSV button beside Rows. It saves the rows and columns of the tile's
+answer, in the answer's order, as a file named by the tile's title. The file is made in the
+browser from the answer the tile already holds: nothing more is asked of your server. Numbers
+are their own digits, never as the tile formats them, so an exact amount keeps every digit and
+a spreadsheet reads a number; a money column's heading carries its currency ("Revenue (USD)")
+and a duration's says seconds. A percent is in percent points with its sign (42.5%). A text
+that begins as a formula does (`=`, `+`, `-`, `@`) is led by an apostrophe, your words for
+Other and a total included, so no cell runs as one.
 
 `<DashboardsProvider csv={false}>` leaves the button out. `csvOf(answer, messages)` gives the
 same text for a button of your own, and `exportRows(answer, messages)` the rows before they

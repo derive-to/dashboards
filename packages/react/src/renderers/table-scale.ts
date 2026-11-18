@@ -1,13 +1,10 @@
-import { isMark, type ResultCell, type ResultColumn, roleOf } from "@derive-to/dashboards-core";
+import { isMark, type ResultCell, type ResultColumn } from "@derive-to/dashboards-core";
 import { plotValue } from "../format";
+import { exactDigits } from "./exact";
 
 // What a bar or a shade in a table's cell is measured against, and which rows and columns take
 // one. A bar says how a value stands beside the others of its column, so it is measured against
 // the column's largest; the total is the sum of them and takes none.
-
-/** Whether a column holds values: a measure or a calc. */
-export const isValue = (column: ResultColumn) =>
-	roleOf(column) === "measure" || roleOf(column) === "calc";
 
 /** Whether a row folds dimensions: a total, or the rest as Other. */
 export const isSummary = (cells: readonly ResultCell[]) => cells.some((cell) => isMark(cell));
@@ -19,23 +16,32 @@ export const isTotal = (cells: readonly ResultCell[]) =>
 /** The whole a percent is a part of: 100 in percent points, 1 as a fraction. */
 const wholeOf = (column: ResultColumn) => (column.fraction === true ? 1 : 100);
 
+/** A cell's size as a float: nothing for a cell with no number, infinite for an exact amount past what a float holds. */
+const sizeOf = (cell: ResultCell) => {
+	const digits = exactDigits(cell);
+	return Math.abs(digits === undefined ? (plotValue(cell) ?? 0) : Number(digits));
+};
+
 /**
  * The size a column's values are measured against: the largest size among the rows that are
  * not a total. A percent no row takes past the whole is measured against the whole, so a rate
- * reads as how far it is to all of it, and two tables of rates compare.
+ * reads as how far it is to all of it, and two tables of rates compare. Past the whole (a
+ * change of 200%), a percent is measured as any other value is. Infinite when a value is past
+ * what a float holds: such a column is not measured (`measurable`).
  */
 export function scaleOf(
 	rows: readonly (readonly ResultCell[])[],
 	at: number,
 	column: ResultColumn,
 ): number {
-	const sizes = rows
-		.filter((cells) => !isTotal(cells))
-		.map((cells) => Math.abs(plotValue(cells[at] ?? null) ?? 0));
+	const sizes = rows.filter((cells) => !isTotal(cells)).map((cells) => sizeOf(cells[at] ?? null));
 	const largest = sizes.reduce((most, size) => Math.max(most, size), 0);
 	const whole = wholeOf(column);
 	return column.format === "percent" && largest <= whole ? whole : largest;
 }
+
+/** Whether a column can be measured for bars: a float holds its largest size. */
+export const measurable = (scale: number) => Number.isFinite(scale);
 
 /**
  * How far along its column's scale a value reaches, from 0 to 1: nothing for a cell with no
@@ -43,7 +49,7 @@ export function scaleOf(
  */
 export function reachOf(cell: ResultCell, scale: number): number {
 	const value = plotValue(cell);
-	if (value === null || !(scale > 0)) return 0;
+	if (value === null || !(scale > 0) || !measurable(scale)) return 0;
 	return Math.min(1, Math.abs(value) / scale);
 }
 
@@ -74,6 +80,7 @@ export function depthOf(
 ): number | undefined {
 	const value = plotValue(cell);
 	if (value === null || range === undefined) return undefined;
-	const span = range.most - range.least;
-	return span > 0 ? Math.min(1, Math.max(0, (value - range.least) / span)) : 1;
+	// By halves, so two finite ends far apart (-1e308 and 1e308) do not overflow between them.
+	const span = range.most / 2 - range.least / 2;
+	return span > 0 ? Math.min(1, Math.max(0, (value / 2 - range.least / 2) / span)) : 1;
 }

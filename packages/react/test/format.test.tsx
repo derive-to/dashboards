@@ -22,6 +22,33 @@ describe("formatCell", () => {
 		expect(formatCell({ t: "int", v: "7200" }, duration, EN)).toBe("2 hr");
 	});
 
+	it("never writes a number that is not zero as zero: one too small for its places keeps its first two figures", () => {
+		const float = { type: "float" as const };
+		expect(formatCell(0.0004, float, EN)).toBe("0.0004");
+		expect(formatCell(-0.00123, float, EN)).toBe("-0.0012");
+		expect(formatCell(0.004, { ...float, unit: "USD" }, EN)).toBe("$0.004");
+		expect(formatCell({ t: "decimal", v: "0.0004" }, { type: "decimal" }, EN)).toBe("0.0004");
+		expect(formatCell(0.02, { ...float, format: "percent" }, EN)).toBe("0.02%");
+		expect(formatCell(0.0002, { ...float, format: "percent", fraction: true }, EN)).toBe("0.02%");
+		expect(formatCell(0.004, { ...float, format: "duration" }, EN)).toBe("0.004 sec");
+	});
+
+	it("writes zero, and a number its places hold, as before", () => {
+		const float = { type: "float" as const };
+		expect(formatCell(0, float, EN)).toBe("0");
+		expect(formatCell(0.005, float, EN)).toBe("0.01");
+		expect(formatCell(1234.567, float, EN)).toBe("1,234.57");
+		expect(formatCell(0, { ...float, format: "percent" }, EN)).toBe("0%");
+		expect(formatCell(0.06, { ...float, format: "percent" }, EN)).toBe("0.1%");
+		expect(formatCell(0, { ...float, unit: "USD" }, EN)).toBe("$0.00");
+		expect(formatCell(12.5, { ...float, unit: "USD" }, EN)).toBe("$12.50");
+	});
+
+	it("writes an exact amount past what a number format holds as its own digits, never as infinite", () => {
+		const huge = `1${"0".repeat(310)}`;
+		expect(formatCell({ t: "decimal", v: huge }, { type: "decimal" }, EN)).toBe(huge);
+	});
+
 	it("names a mark and a missing number in the viewer's words, English by default", () => {
 		expect(formatCell({ mark: "other" })).toBe("Other");
 		expect(formatCell({ mark: "all" })).toBe("Total");

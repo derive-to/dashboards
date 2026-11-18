@@ -51,6 +51,15 @@ app's CSS wins). Options: wrap `FilterBar` with `pinned`, `icons`, `renderMark`,
 pass it as `components={{ FilterBar }}`. Words: `messages.filterBar`. To own the code in a shadcn
 app (Base UI or Radix), `npx derive-dashboards add filter-bar`.
 
+## Tiles
+
+A widget's `kind` picks its tile (`number`, `table`, `list`, `line`, `bar`) and its `display`
+sets that tile's options, each typed (`docs/react.md`, Lists, Numbers and Tables). A number
+takes `value` and `secondary` (which entry is large, and a second figure under it); a table
+takes `bars`, `heat` and `compact`, and a viewer sorts it by a click on a header. An option
+names a query entry by its own id. Every tile with rows has a CSV button;
+`<DashboardsProvider csv={false}>` leaves it out.
+
 ## Agents
 
 Two MCP tools let an agent ask questions and edit as itself: `docs/mcp.md`.

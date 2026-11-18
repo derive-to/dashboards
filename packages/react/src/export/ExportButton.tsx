@@ -14,7 +14,7 @@ export function ExportButton({ title, answer }: { title: string; answer: TileAns
 		<button
 			type="button"
 			className="dd-tile-rows"
-			aria-label={messages.csvOf(title)}
+			aria-label={messages.csvLabel(title)}
 			onClick={() => {
 				download(fileName(title, "csv"), csvOf(answer, messages), "text/csv;charset=utf-8");
 			}}

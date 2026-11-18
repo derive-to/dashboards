@@ -17,12 +17,33 @@ const answer = {
 	rows: [[{ t: "int", v: "5838" }, 29.86, { t: "decimal", v: "132137.75" }]],
 } as unknown as TileAnswer;
 
+/** The same answer with a change beside it: sessions against the period before. */
+const changed = {
+	columns: [
+		...answer.columns,
+		{ id: "c2", role: "calc", label: "Change", type: "decimal", format: "percent", signed: true },
+	],
+	rows: [[...(answer.rows[0] ?? []), 4.5]],
+} as unknown as TileAnswer;
+
+/** A query that names its entries itself: the answer still names them by place. */
+const OWN_IDS = {
+	main: {
+		source: "sessions",
+		measures: [
+			{ id: "n", measure: "count" },
+			{ id: "boost", measure: "boosted" },
+		],
+		calc: [{ id: "rate", formula: { lit: 1 } }],
+	},
+} as never;
+
 /** The tile's large number and its second figure, as read, for a widget's display options. */
-function figures(display: Record<string, unknown>) {
+function figures(display: Record<string, unknown>, given = answer, queries = {}) {
 	const { container } = render(
 		<NumberTile
-			answer={answer}
-			widget={{ kind: "number", title: "Sessions", queries: {}, display }}
+			answer={given}
+			widget={{ kind: "number", title: "Sessions", queries, display }}
 			locale="en-US"
 			messages={ENGLISH}
 		/>,
@@ -32,6 +53,10 @@ function figures(display: Record<string, unknown>) {
 		container.querySelector(".dd-number-secondary")?.textContent,
 	];
 }
+
+/** Every change the tile writes. */
+const changes = () =>
+	[...document.querySelectorAll(".dd-number-change")].map((change) => change.textContent);
 
 describe("a number tile", () => {
 	it("shows a calc large when its query has one and its widget names nothing, with no second figure", () => {
@@ -48,6 +73,30 @@ describe("a number tile", () => {
 		expect(figures({ value: "m1", secondary: "gone" })).toEqual(["5,838", undefined]);
 		cleanup();
 		expect(figures({ value: "m1", secondary: "m1" })).toEqual(["5,838", undefined]);
+	});
+
+	it("keeps its measure large when its widget names the query's one calc as the second figure", () => {
+		expect(figures({ secondary: "c1" })).toEqual(["5,838", "30% Save rate"]);
+	});
+
+	it("reads an entry named as the widget's query names it, as well as by its place in the answer", () => {
+		expect(figures({ value: "n", secondary: "rate" }, answer, OWN_IDS)).toEqual([
+			"5,838",
+			"30% Save rate",
+		]);
+		cleanup();
+		expect(figures({ value: "boost", secondary: "n" }, answer, OWN_IDS)).toEqual([
+			"$132,137.75",
+			"5,838 Sessions",
+		]);
+	});
+
+	it("writes a change once: not again as the second figure, and not under itself when shown large", () => {
+		expect(figures({ value: "m1", secondary: "c2" }, changed)).toEqual(["5,838", undefined]);
+		expect(changes()).toEqual(["+4.5%"]);
+		cleanup();
+		expect(figures({ value: "c2" }, changed)).toEqual(["+4.5%", undefined]);
+		expect(changes()).toEqual([]);
 	});
 
 	it("falls back to its own choice when the entry named to show large is not in the answer", () => {

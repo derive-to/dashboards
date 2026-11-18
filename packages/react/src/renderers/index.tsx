@@ -5,7 +5,9 @@ import {
 	type ResultColumn,
 	roleOf,
 } from "@derive-to/dashboards-core";
+import { isValue } from "../columns";
 import { formatCell } from "../format";
+import { answerIds } from "./entries";
 import { exactDigits, unitsOf } from "./exact";
 import { ListTile } from "./list";
 import type { TileRenderer, TileRendererProps } from "./props";
@@ -15,20 +17,41 @@ export { exactDigits } from "./exact";
 export { TableTile } from "./table";
 export type { TileRenderer, TileRendererProps };
 
-const isMeasure = (column: ResultColumn) =>
-	roleOf(column) === "measure" || roleOf(column) === "calc";
-
 const isAll = (cell: ResultCell) => isMark(cell) && cell.mark === "all";
 
 /**
- * The column a number tile shows large: the entry its widget names, else a calc (what the query
- * was built to show: a share, a rate), else its first value.
+ * The column a number tile shows large: the entry its widget names, else a calc that is not a
+ * change (what the query was built to show: a share, a rate), else its first value. The column
+ * shown as the second figure is passed over, so a widget that names its query's one calc as
+ * the second figure keeps its measure large.
  */
-function shownIndex(columns: readonly ResultColumn[], named: string | undefined) {
+function shownIndex(columns: readonly ResultColumn[], named: string | undefined, second: number) {
 	const asked = columns.findIndex((c) => c.id === named);
 	if (asked !== -1) return asked;
-	const calc = columns.findIndex((c) => roleOf(c) === "calc" && c.signed !== true);
-	return calc === -1 ? columns.findIndex((c) => isMeasure(c)) : calc;
+	const free = (c: ResultColumn, at: number) => at !== second && c.signed !== true;
+	const calc = columns.findIndex((c, at) => roleOf(c) === "calc" && free(c, at));
+	if (calc !== -1) return calc;
+	const value = columns.findIndex((c, at) => isValue(c) && free(c, at));
+	return value === -1 ? columns.findIndex((c) => isValue(c)) : value;
+}
+
+/**
+ * Which columns a number tile draws: the one shown large, the change under it (a signed calc),
+ * and the second figure its widget names. `display` names entries as the widget's query does,
+ * or as the answer does. A change is written once: it is never also the second figure, and it
+ * is not repeated under itself when the widget shows it large.
+ */
+function figuresOf({ answer, widget }: TileRendererProps) {
+	const display = displayOf("number", widget.display);
+	const answerId = answerIds(widget);
+	const at = (entry: string | undefined) =>
+		entry === undefined ? -1 : answer.columns.findIndex((c) => c.id === answerId(entry));
+	const signed = answer.columns.findIndex((c) => c.signed === true);
+	const asked = at(display.secondary);
+	const second = asked === signed ? -1 : asked;
+	const named = display.value === undefined ? undefined : answerId(display.value);
+	const index = shownIndex(answer.columns, named, second);
+	return { index, second, change: signed === index ? -1 : signed };
 }
 
 /**
@@ -56,10 +79,7 @@ function Secondary(
  */
 export function NumberTile(props: TileRendererProps) {
 	const { answer } = props;
-	const display = displayOf("number", props.widget.display);
-	const index = shownIndex(answer.columns, display.value);
-	const change = answer.columns.findIndex((c) => c.signed === true);
-	const second = answer.columns.findIndex((c) => c.id === display.secondary);
+	const { index, second, change } = figuresOf(props);
 	const row = answer.rows.find((cells) => cells.some((cell) => isAll(cell))) ?? answer.rows[0];
 	const cell = row?.[index] ?? null;
 	const entry = answer.columns[index]?.id;

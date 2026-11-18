@@ -1,16 +1,7 @@
 import type { ResultCell, ResultColumn } from "@derive-to/dashboards-core";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { csvOf, exportRows } from "../src/export/csv";
-import { fileName } from "../src/export/download";
-import { DashboardsProvider, ENGLISH } from "../src/index";
-import { Tile } from "../src/Tile";
-import { fakeClient, receipt } from "./fake";
-
-afterEach(() => {
-	cleanup();
-	vi.restoreAllMocks();
-});
+import { ENGLISH } from "../src/index";
 
 // A tile's answer as a CSV file: what a spreadsheet reads back is what was exported, whatever
 // the texts hold; numbers are their own digits; and no text runs as a formula.
@@ -156,6 +147,43 @@ describe("an answer as CSV", () => {
 		]);
 	});
 
+	it("moves the point of a fraction too small or too large to be written without an exponent, as text", () => {
+		const rows: ResultCell[][] = [
+			[0, 1e-7],
+			[0, 1.5e-7],
+			[0, -2.5e-9],
+			[0, 1e21],
+		];
+		expect(exportRows({ columns: [rate, share], rows }, ENGLISH).slice(1)).toEqual([
+			["0%", "0.00001%"],
+			["0%", "0.000015%"],
+			["0%", "-0.00000025%"],
+			["0%", "100000000000000000000000%"],
+		]);
+	});
+
+	it("writes a float out in full where JavaScript would write an exponent", () => {
+		const rows: ResultCell[][] = [["tiny", 1e-7, null, 1e21]];
+		expect(exportRows({ columns: [reason, sessions, revenue, wait], rows }, ENGLISH)[1]).toEqual([
+			"tiny",
+			"0.0000001",
+			"",
+			"1000000000000000000000",
+		]);
+	});
+
+	it("guards the words a host gives Other and a total, as it guards any text", () => {
+		const rows: ResultCell[][] = [
+			[{ mark: "other" }, 4],
+			[{ mark: "all" }, 7],
+		];
+		const words = { other: "=1+1", total: "+2+2" };
+		expect(exportRows({ columns: [reason, sessions], rows }, words).slice(1)).toEqual([
+			["'=1+1", "4"],
+			["'+2+2", "7"],
+		]);
+	});
+
 	it("writes nothing for no value, the fold's word for Other and a total, and true or false", () => {
 		const flag: ResultColumn = { ...reason, id: "d2", label: "Annual", type: "boolean" };
 		const rows: ResultCell[][] = [
@@ -170,54 +198,5 @@ describe("an answer as CSV", () => {
 			["Other", "Other", "4"],
 			["Total", "Total", "7"],
 		]);
-	});
-});
-
-describe("the file a tile's answer is saved as", () => {
-	it.each([
-		["Revenue / plan: Q3?", "Revenue plan Q3.csv"],
-		["  Sessions,   by week  ", "Sessions by week.csv"],
-		["Umsatz für März", "Umsatz für März.csv"],
-		["///", "data.csv"],
-	])("is named by its title, without what a file system refuses: %s", (title, name) => {
-		expect(fileName(title, "csv")).toBe(name);
-	});
-});
-
-/** A tile of one answer, in a provider that offers CSV or not. */
-function tile(csv?: boolean) {
-	const answer = { columns: [reason, sessions], rows: [["Pro", 3]] };
-	return render(
-		<DashboardsProvider client={fakeClient([])} {...(csv === undefined ? {} : { csv })}>
-			<Tile
-				widgetId="w"
-				widget={{ kind: "table", title: "By reason", queries: {} }}
-				loading={false}
-				result={{ widgetId: "w", ...answer, status: "complete", receipt }}
-			/>
-		</DashboardsProvider>,
-	);
-}
-
-describe("a tile's CSV button", () => {
-	it("saves the tile's answer as a file named by its title", () => {
-		const saved: { name: string; parts: BlobPart[] }[] = [];
-		vi.spyOn(URL, "createObjectURL").mockImplementation(() => "blob:tile");
-		vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {
-			// Nothing to free: the address was never made.
-		});
-		vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function click(
-			this: HTMLAnchorElement,
-		) {
-			saved.push({ name: this.download, parts: [this.href] });
-		});
-		tile();
-		fireEvent.click(screen.getByRole("button", { name: "Download By reason as CSV" }));
-		expect(saved).toEqual([{ name: "By reason.csv", parts: ["blob:tile"] }]);
-	});
-
-	it("is not drawn where the provider turns it off", () => {
-		tile(false);
-		expect(screen.queryByRole("button", { name: "Download By reason as CSV" })).toBeNull();
 	});
 });

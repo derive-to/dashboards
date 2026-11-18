@@ -12,6 +12,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { isNumberType } from "../columns";
 import { useDashboards } from "../context";
 import { formatCell } from "../format";
 import type { Item } from "../index";
@@ -81,13 +82,6 @@ function Opener(props: {
 }
 
 /** A noun as a column heading: "task" reads "Task". */
-/** Whether a record's column holds numbers: they are set to the right, as a table's values are. */
-const isNumber = (column: { type: string }) =>
-	column.type === "int" ||
-	column.type === "decimal" ||
-	column.type === "float" ||
-	column.type === "number";
-
 const headOf = (noun: string | undefined) =>
 	noun === undefined ? undefined : `${noun.charAt(0).toLocaleUpperCase()}${noun.slice(1)}`;
 
@@ -115,7 +109,7 @@ function Table(props: {
 					<tr>
 						<th scope="col">{named?.label ?? headOf(props.noun) ?? format.messages.drillItem}</th>
 						{rest.map((c) => (
-							<th key={c.member} scope="col" data-numeric={isNumber(c)}>
+							<th key={c.member} scope="col" data-numeric={isNumberType(c.type)}>
 								{c.label}
 							</th>
 						))}
@@ -130,7 +124,7 @@ function Table(props: {
 								</Opener>
 							</th>
 							{rest.map((c) => (
-								<td key={c.member} data-numeric={isNumber(c)}>
+								<td key={c.member} data-numeric={isNumberType(c.type)}>
 									{formatCell(item.values[c.member] ?? null, columnShape(c), cell)}
 								</td>
 							))}

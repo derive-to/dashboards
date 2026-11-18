@@ -47,6 +47,16 @@ function numberFormat(locale: string | undefined, style: Intl.NumberFormatOption
 	return made;
 }
 
+/**
+ * How many digits a number keeps: `places` after the point, unless that would write a number
+ * that is not zero as zero. Then it keeps its first two figures (0.0004), so a value never
+ * reads as nothing while it is something.
+ */
+const digitsFor = (value: number, places: number): Intl.NumberFormatOptions =>
+	value !== 0 && Math.abs(value) < 0.5 * 10 ** -places
+		? { maximumSignificantDigits: 2 }
+		: { maximumFractionDigits: places };
+
 /** A number by its column's format: a percent, a duration, money or a plain number. */
 function numberText(
 	cell: number | { v: string },
@@ -64,9 +74,20 @@ function numberText(
 	const currency = currencyOf(column?.unit);
 	const style = currency === undefined ? {} : { style: "currency" as const, currency };
 	if (typeof cell === "number") {
-		return numberFormat(locale, { maximumFractionDigits: 2, ...style }).format(cell);
+		return numberFormat(locale, { ...digitsFor(cell, 2), ...style }).format(cell);
 	}
 	return exactText(cell.v, currency, locale);
+}
+
+/**
+ * The digits a share (0.425 for 42.5%) is written in. Whole percents read cleanly (67%); below
+ * 10% one decimal keeps small rates apart (4.5%); under a twentieth of a percent a share that
+ * is not zero keeps its first two figures, never "0.0%".
+ */
+function percentDigits(share: number): Intl.NumberFormatOptions {
+	if (share !== 0 && Math.abs(share) < 0.0005) return { maximumSignificantDigits: 2 };
+	const places = Math.abs(share) >= 0.1 || share === 0 ? 0 : 1;
+	return { minimumFractionDigits: places, maximumFractionDigits: places };
 }
 
 /**
@@ -81,13 +102,10 @@ function percentText(
 	const { signed } = how;
 	// A fraction (0.55) is already what Intl's percent multiplies; points (55) move two places.
 	const shift = how.fraction ? "" : "E-2";
-	// Whole percents read cleanly (67%); below 10% one decimal keeps small rates apart (4.5%).
 	const share = (typeof cell === "number" ? cell : Number(cell.v)) / (how.fraction ? 1 : 100);
-	const places = Math.abs(share) >= 0.1 || share === 0 ? 0 : 1;
 	const style = {
 		style: "percent" as const,
-		minimumFractionDigits: places,
-		maximumFractionDigits: places,
+		...percentDigits(share),
 		signDisplay: signed ? ("exceptZero" as const) : ("auto" as const),
 	};
 	if (typeof cell === "number")
@@ -112,7 +130,7 @@ function durationText(seconds: number, locale?: string): string {
 		style: "unit",
 		unit,
 		unitDisplay: "short",
-		maximumFractionDigits: 1,
+		...digitsFor(seconds / per, 1),
 	}).format(seconds / per);
 }
 
@@ -133,12 +151,19 @@ function exactText(text: string, currency: string | undefined, locale?: string):
 	const style = currency === undefined ? {} : { style: "currency" as const, currency };
 	// Whole amounts read without ".00" (1,168,000); anything with cents keeps two places.
 	const places = /^0*$/u.test(cents) ? 0 : currency === undefined ? Math.min(cents.length, 2) : 2;
-	const fraction = { minimumFractionDigits: places, maximumFractionDigits: places };
-	return numberFormat(locale, { ...fraction, ...style }).format(
+	// The float only chooses how many digits are kept; the digits written are the text's own.
+	const size = Math.abs(Number(text));
+	const fraction =
+		size !== 0 && size < 0.5 * 10 ** -places
+			? { maximumSignificantDigits: 2 }
+			: { minimumFractionDigits: places, maximumFractionDigits: places };
+	const written = numberFormat(locale, { ...fraction, ...style }).format(
 		// Intl formats decimal text exactly (ES2023 NumberFormat v3); the type only lacks the brand.
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion
 		text as `${number}`,
 	);
+	// An amount past what Intl holds is written as infinite: its own digits are the truth.
+	return written.includes("∞") ? text : written;
 }
 
 /** A short axis label: 12K, $1.2M. */
