@@ -131,16 +131,6 @@ const everyRate = (whole: readonly number[]) =>
 	whole.every((c, i) => i === 0 || fits(c, whole[i - 1] ?? 0));
 
 /**
- * A share as a reader of a funnel sees it: to a tenth of a percent, and one that is not nothing
- * but too small for a tenth as under a tenth, never as nothing.
- */
-const shareRead = (share: number) =>
-	share > 0 && percentRead(share) === percentRead(0) ? "under a tenth" : percentRead(share);
-
-/** Whether two rates read alike, as a reader sees them. */
-const alike = (a: number, b: number) => shareRead(a) === shareRead(b);
-
-/**
  * The step that lost the most, worked out here apart from the chart: the drop (as its numbers
  * read) that kept the least of the step before it. There is one exactly when there are two
  * rates or more, every step has a count, every step but the last is above zero (so every rate
@@ -154,8 +144,13 @@ export function lowestDrop(steps: readonly FunnelStep[], writes: Writes): number
 		const came = whole[i - 1] ?? 0;
 		return i > 0 && drops(c, came, writes) ? [{ i, rate: c / came }] : [];
 	});
+	// With every denominator positive, only the last count can be zero. It loses more
+	// than any positive continuation, even one whose quotient underflows.
+	const complete = rates.find(({ i }) => whole[i] === 0);
+	if (complete !== undefined) return complete.i;
+	// All candidates now have positive counts. Those rounding below a tenth read alike.
 	const least = Math.min(...rates.map((r) => r.rate));
-	const lows = rates.filter((r) => alike(r.rate, least));
+	const lows = rates.filter((r) => percentRead(r.rate) === percentRead(least));
 	return lows.length === 1 ? (lows[0]?.i ?? null) : null;
 }
 

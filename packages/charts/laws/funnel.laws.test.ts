@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
-import { funnelChart, keyOf, type Scene } from "../src/index";
+import { funnelChart, keyOf, measure as measureOf, type Scene, tableMeasure } from "../src/index";
 import {
 	anySlots,
 	envs,
@@ -159,6 +159,23 @@ describe("a funnel", () => {
 			}),
 		);
 	});
+
+	it.each([
+		{ counts: [2, Number.MIN_VALUE, 0], largest: [2] },
+		{ counts: [1e10, 1e-318, Number.MIN_VALUE], largest: [] },
+	])(
+		"distinguishes zero from a positive share below float range in $counts",
+		({ counts, largest }) => {
+			const steps = counts.map((value, i) => ({ label: `Step ${String(i)}`, value }));
+			const reads = measureOf("Value", { locale: "en-US" });
+			const env = { width: 640, height: 320, measure: tableMeasure, locale: "en-US" };
+			const scene = funnelChart(steps, { measure: reads }, env);
+			expect(ratesMissing(scene, steps, true)).toEqual([]);
+			expect(ratesMiswritten(scene, steps)).toEqual([]);
+			expect(lowestDrop(steps, reads.text)).toBe(largest[0] ?? null);
+			expect(markedDrops(scene)).toEqual(largest);
+		},
+	);
 
 	it("writes a number beside every bar or beside none, and a rate between every two steps that have one or between none", () => {
 		fc.assert(
