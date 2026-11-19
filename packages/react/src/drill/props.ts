@@ -8,7 +8,7 @@ import {
 	roleOf,
 } from "@derive-to/dashboards-core";
 import type { KeyboardEvent, MouseEvent } from "react";
-import { formatCell } from "../format";
+import { formatCell, groupText } from "../format";
 import type { CellFormat, Messages } from "../messages";
 import { drillFrom } from "./state";
 
@@ -66,7 +66,7 @@ function markLabel(
 		.filter(({ c }) => named === undefined || !isLine(c) || c.id === named);
 	const text = shown
 		.map(({ c, cell }) => {
-			if (cell === null && !isLine(c)) return format.messages.drillNone(c.label);
+			if (!isLine(c)) return groupText(cell, c, format);
 			const value = formatCell(cell, c, format);
 			return named !== undefined && isLine(c) ? `${c.label} ${value}` : value;
 		})

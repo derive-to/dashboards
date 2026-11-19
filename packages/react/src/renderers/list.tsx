@@ -8,7 +8,7 @@ import {
 import type { ReactNode } from "react";
 import { isValue } from "../columns";
 import type { LinkComponent } from "../context";
-import { formatCell } from "../format";
+import { formatCell, rawCellText } from "../format";
 import { RowBody } from "../RowBody";
 import { answerIds } from "./entries";
 import type { TileRendererProps } from "./index";
@@ -79,12 +79,12 @@ const text = ({ cells, at, props }: Line, id: string | undefined): string => {
 const linkOf = (template: string, line: Line): string | undefined => {
 	let missing = false;
 	const href = template.replaceAll(/\{([^}]+)\}/gu, (_, id: string) => {
-		const cell = line.cells[line.at(id)];
-		if (cell === undefined || cell === null || isMark(cell)) {
+		const raw = rawCellText(line.cells[line.at(id)]);
+		if (raw === undefined) {
 			missing = true;
 			return "";
 		}
-		return encodeURIComponent(typeof cell === "object" ? cell.v : String(cell));
+		return encodeURIComponent(raw);
 	});
 	return missing ? undefined : href;
 };

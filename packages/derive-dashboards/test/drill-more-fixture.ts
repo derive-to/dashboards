@@ -40,6 +40,7 @@ const model = defineModel({
 			dimensions: {
 				region: { kind: "string", column: "region", collation: "binary" },
 				closedWon: { kind: "boolean", column: "won" },
+				protectedPlan: { kind: "boolean", column: "won" },
 				qty: { kind: "number", column: "qty", buckets: [2, 5] },
 				at: { kind: "time", column: "at", storage: "timestamptz" },
 			},
@@ -143,7 +144,10 @@ const dash = deriveDashboards({
 	drill: true,
 	model,
 	viewer: () => viewer,
-	access: { can: () => true },
+	access: {
+		can: (_viewer, _action, resource) =>
+			resource.kind !== "member" || resource.id !== "sale.protectedPlan",
+	},
 	connections: {
 		main: postgresConnection({
 			run: async (text, params) =>

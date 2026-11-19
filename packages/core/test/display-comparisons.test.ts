@@ -96,3 +96,17 @@ it("advertises and checks the same tuple lengths, text values and uniqueness in 
 	for (const fields of [["a"], ["a", "b"]])
 		expect(displayIssues("table", { comparisons: { Discount: fields } })).toEqual([]);
 });
+
+it("names the available fields and gives a reason the author can act on", () => {
+	const refusal = (field: string) => documentDisplayIssues(doc([field]), model)[0]?.message;
+	expect(refusal("offer.cupon")).toContain("offer.coupon");
+	expect(refusal("offer.at")).toMatch(/time/iu);
+	expect(refusal("offer.at")).not.toContain("drill.prefer");
+	expect(refusal("offer.plan")).toContain("drill.prefer");
+});
+
+it("keeps the host’s model suggestions out of a stored dashboard editor’s error", () => {
+	const found = editedDisplayIssues(doc(["offer.coupon"]), doc(["offer.cupon"]), model);
+	expect(found[0]?.message).toContain("offer.cupon");
+	expect(found[0]?.message).not.toContain("offer.coupon");
+});

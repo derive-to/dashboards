@@ -69,7 +69,10 @@ it("requests the sealed coupon row on expansion and puts the plans under its met
 	expect(requests).toHaveLength(0);
 	const coupon = screen.getByRole("button", { name: /SAVE.*Plan/u });
 	fireEvent.click(coupon);
-	expect((await screen.findByRole("row", { name: "Basic 6" })).textContent).toBe("Basic6");
+	const plan = await screen.findByRole("rowheader", { name: /SAVE.*Basic/u });
+	const controls = coupon.getAttribute("aria-controls");
+	expect(controls).toBeTruthy();
+	expect(plan.closest("tbody")?.id).toBe(controls);
 	expect(requests.map((r) => [r.state.path, r.state.view])).toEqual([
 		[["offers#1", "coupon-rows#0"], { by: "comparison", member: "offer.plan" }],
 	]);

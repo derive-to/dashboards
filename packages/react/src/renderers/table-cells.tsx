@@ -2,7 +2,7 @@ import { isMark, type ResultCell, type ResultColumn } from "@derive-to/dashboard
 import type { CSSProperties, HTMLAttributes } from "react";
 import { isNumeric, isValue } from "../columns";
 import { compareGroupLabel } from "../drill/words";
-import { formatCell, plotValue } from "../format";
+import { formatCell, groupText, plotValue } from "../format";
 import type { CellFormat, Messages } from "../messages";
 import { depthOf, reachOf } from "./table-scale";
 
@@ -132,10 +132,7 @@ function WordCell({ cell, column, at }: { cell: ResultCell; column: ResultColumn
 		);
 	}
 	// A dimension with no value on a row is named as that ("No owner"), in the muted colour.
-	const text =
-		cell === null
-			? at.format.messages.drillNone(column.label)
-			: formatCell(cell, column, at.format);
+	const text = groupText(cell, column, at.format);
 	return (
 		<td data-empty={cell === null ? "true" : undefined} {...inCard(at)}>
 			<Label column={column} at={at} />

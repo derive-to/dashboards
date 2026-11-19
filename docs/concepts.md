@@ -355,12 +355,12 @@ the answer has no `summary`.
 
 **The population.** One core function (`population`) decides the rows behind a line: the
 drill's filters, the line's own filter, its measure's `where` (a ratio's denominator's), and,
-for a measure of a field, that the field is set. Breakdown, Over time and Items all read it,
+for a measure of a field, that the field is set. Breakdown, Over time and Records (`items` in the API) all read it,
 and the drill law checks it against the oracle for every row of a generated answer.
 
 **What each kind of line shows.**
 
-| Line | Items | Semantics |
+| Line | Records | Semantics |
 | --- | --- | --- |
 | Count (with or without its own `where`) | Its rows | `rows` |
 | Sum | Its rows, with the summed field; the field adds up to the value exactly | `rows` |
@@ -403,8 +403,8 @@ lists them as a layer sees them.
 **Who may see what.** A drill on a tile needs `view` on the dashboard, as the tile does; a drill
 on a free query needs what the free query needs. Every member a drill adds to its tile needs
 `view` on that member, the free-query rule, for both: a step on a field the tile does not group
-by, a Breakdown or Over time field, and each Items column. An Items column the viewer may not
-read is left out. Items need `can(viewer, "view", { kind: "records", source })`; answer yes for
+by, a Breakdown or Over time field, and each Records column. A Records column the viewer may not
+read is left out. The Records view needs `can(viewer, "view", { kind: "records", source })`; answer yes for
 anyone who may view the source to keep them on. Hidden and sensitive fields are never offered or
 shown, for anyone. A source with `drill: false` is refused on the server (`DRILL_DENIED`), and
 so is a public link. Every request re-runs every check for the person asking: a selection is
@@ -434,13 +434,13 @@ change, sorted by the size of its change, so the values that moved the number mo
 **Formulas.** A formula's Explanation lists each measure it reads, each in its own scope (the
 row, the total, the bucket or the period before). Each one opens its own drill (`openEntry`).
 
-**Which view opens first.** A group of 20 rows or fewer opens on Items; otherwise Breakdown by
-the first field offered; with none, Over time; with no time field, Items. A path is at most 8
+**Which view opens first.** A group of 20 rows or fewer opens on Records; otherwise Breakdown by
+the first field offered; with none, Over time; with no time field, Records. A path is at most 8
 steps; a click on a field the path already fixes replaces that step and drops the ones after it
 (under Other, the same field narrows). Each step keeps the view it had (`state.views`), so a
 breadcrumb or Back returns to it as it was.
 
-**Items with no setup.** A source with no `records` lists up to 12 safe fields: its text fields,
+**Records with no setup.** A source with no `records` lists up to 12 safe fields: its text fields,
 then its time field, then numbers and booleans, newest first, less the fields the path fixes,
 with the line's value field. A list row's title is `records.title` (read even when it is not
 one of `records.columns`), else a field named like a name, else the first text field; its badge
@@ -460,7 +460,7 @@ stops it.
 ### `secret`
 
 `deriveDashboards({ secret })` is the key the server seals with: drill executions, sealed
-answers and selections, Items and records cursors, and hidden item ids. Set it to one long
+answers and selections, Records and records cursors, and hidden item ids. Set it to one long
 random value, the same on every instance, and keep it out of the client.
 
 Without it, each process makes its own key when it starts. A drill link, a Back entry or a
@@ -473,21 +473,21 @@ handed out; dashboards and filters in links are not sealed and keep working.
 ### Model hints
 
 All optional, all data: nothing here changes which rows anyone reads or what a number is. A
-drill and its Items use them. `validateModel` checks each one resolves.
+drill and its Records use them. `validateModel` checks each one resolves.
 
 | Hint | On | What it does |
 | --- | --- | --- |
 | `noun: { one, other }` | Source | What one row is called: "14 deals", "Showing 50 of 212 deals". |
-| `records.columns` | Source | The fields Items show, in order. Without `records`, up to 12 safe fields. |
-| `records.order` | Source | How Items sort: `[["closedAt", "desc"]]`. Then the key, ascending. |
+| `records.columns` | Source | The fields Records show, in order. Without `records`, up to 12 safe fields. |
+| `records.order` | Source | How Records sort: `[["closedAt", "desc"]]`. Then the key, ascending. |
 | `records.title` | Source | The field that names an item in a list. Never sensitive or hidden (`HINT_INVALID`). |
 | `records.key` | Source | `"expose"` (default): `item.key` carries the key, for links. `"hide"`: no key, no link. |
 | `drill.prefer` | Source | Breakdown's fields, first to last: a dimension, `join.dimension`, or a join. |
 | `drill: false` | Source | Never drill into this source (`DRILL_DENIED`). |
-| `drill: false` | Dimension | Never offered in Breakdown, never a default Items column. |
+| `drill: false` | Dimension | Never offered in Breakdown, never a default Records column. |
 | `format: { unit, minor }` | Number dimension | Its unit (`"USD"`) and whether it is stored in minor units (cents). |
 | `buckets: [10, 100]` | Number dimension | Breakdown offers it by these edges, ascending. |
-| `values: [...]` | String dimension | Its known values: offered in Breakdown, shown as a badge in Items. |
+| `values: [...]` | String dimension | Its known values: offered in Breakdown, shown as a badge in Records. |
 | `tones: { value: tone }` | String dimension | A badge's tone (`positive`, `negative`, `warning`, `neutral`), always beside its text. Each value must be one of `values`. |
 
 `records` takes only `order`, `columns`, `title` and `key`: anything else is `MODEL_SHAPE`
@@ -537,9 +537,9 @@ A drill reads the tile's own rows, so the indexes a tile uses serve it. A few re
 - **Steps.** Each step adds `field = value` on the field clicked. For the fields people click
   most, `(tenant, field, time)`. A case-insensitive field needs the expression index on its fold
   (see [How the engine runs a query](#how-the-engine-runs-a-query)).
-- **Items, newest first.** `ORDER BY time DESC NULLS LAST, key ASC` with a keyset:
+- **Records, newest first.** `ORDER BY time DESC NULLS LAST, key ASC` with a keyset:
   `(tenant, time DESC NULLS LAST, id)`, or with the most-clicked field leading.
-- **Ranked Items** (an average, min, max or percentile) sort by the value column, highest first:
+- **Ranked Records** (an average, min, max or percentile) sort by the value column, highest first:
   `(tenant, value DESC NULLS LAST, id)`. Without it, each page sorts the whole population.
 - **Other** reads the rows in none of the kept groups (`NOT (...)`), which no index narrows: it
   reads what the tenant and range indexes leave.

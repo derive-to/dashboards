@@ -34,6 +34,8 @@ checked against a strict schema, so an unknown key is a 400. Wire types are in
 | `/query/records` | POST | as `/query/run` | `RecordsResponse` for a free query. Body: `query`, `after?` and `limit?`, paged as `/dashboards/records`. |
 | `/query/validate` | POST | signed in | `ValidateResponse`: every reference that does not resolve, with its path. Runs nothing. |
 
+A drill with `view: { by: "items", fields: true }` displays the loaded records with all their available columns. Summary and All fields reuse the same records response. A `comparison` response carries the measures and totals in `view.answer` and omits the single-measure `summary`.
+
 ## Draft commands
 
 `/dashboards/draft/apply` takes 1 to 100 commands, each with its own `commandId` (any unique

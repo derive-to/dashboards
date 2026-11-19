@@ -214,7 +214,7 @@ offer type and plan, **Discount · Basic** compares coupons for discount offers 
 Both fields must be available for breakdown and differ from the row’s grouping fields.
 For free-text dimensions, set `drill: { prefer: ["coupon", "plan"] }` on the `shown` source.
 In a standalone TypeScript variable, use `as const` on the field tuple or annotate it with
-`ComparisonFields` from `derive-dashboards/core`.
+`ComparisonFields` from `derive-dashboards/core`. With a typed model, use `ComparisonFields<DimensionId<typeof model, "shown">>` to check names and require distinct fields when assigning a tuple.
 Both levels keep the selected group's filters, dates and viewer permissions. They show
 the ten leading groups by the first measure, any remaining groups under Other, and a
 total computed over the selected rows. Calculations that require the original tile's total
@@ -398,9 +398,17 @@ outlines the mark that has focus. With drill off there is nothing to open, and n
 order. A renderer of your own can do the same with `drill.props` and its own table.
 
 To make a drill's state from an answer yourself (a chart outside `<Dashboard>`, a link of your
-own), `drillFrom(origin, answer.drill, row, entry)` writes the click: the answer's sealed
-execution and the row clicked (`{ previous: i }` for a row of the comparison period). The server
-turns it into a sealed step when it answers.
+own), call `drillFrom(origin, answer.drill, { row, entry })`. Use a row index, or `{ previous: i }`
+for a row from the comparison period. For a group comparison, supply its view in the same options.
+A closed row returns `undefined`.
+
+```tsx
+const state = drillFrom(origin, answer.drill, {
+	row: index,
+	view: { by: "comparison", member: "shown.coupon", thenBy: "shown.plan" },
+});
+if (state) setDrill(state);
+```
 
 ### 3. Headless
 

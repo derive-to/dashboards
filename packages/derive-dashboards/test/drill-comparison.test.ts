@@ -38,6 +38,20 @@ describe("a table group's comparison", () => {
 		]);
 	});
 
+	it("ties the comparison total to every selected row of the tile", async () => {
+		const t = await tile("outcomes");
+		assert(t.rows);
+		expect(t.rows.length).toBeGreaterThan(1);
+		await Promise.all(
+			t.rows.map(async ([group, ...measures]) => {
+				const result = await open("outcomes", group, { view: { by: "comparison", member } });
+				const value = answerSchemas["/dashboards/drill"].parse(result);
+				assert(value.view.by === "comparison");
+				expect(value.view.answer.rows).toContainEqual([{ mark: "all" }, ...measures]);
+			}),
+		);
+	});
+
 	it("refuses an unknown field in either position", async () => {
 		const blocked = await open("outcomes", "north", {
 			view: { by: "comparison", member: "sale.buyer" },
@@ -48,6 +62,14 @@ describe("a table group's comparison", () => {
 		});
 		expect(expansion.error?.code).toBe("DRILL_UNSUPPORTED");
 		expect(expansion.error?.message).toContain("sale.buyer");
+		const denied = await open("outcomes", "north", {
+			view: { by: "comparison", member, thenBy: "sale.protectedPlan" },
+		});
+		expect(denied.error?.code).toBe("DRILL_UNSUPPORTED");
+		expect(denied.error?.message.replace("sale.protectedPlan", "FIELD")).toBe(
+			expansion.error?.message.replace("sale.buyer", "FIELD"),
+		);
+		expect(expansion.error?.message).not.toContain("sale.protectedPlan");
 	});
 });
 

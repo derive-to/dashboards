@@ -6,35 +6,40 @@ import {
 	MAX_DRILL_STEPS,
 	type ResultCell,
 } from "@derive-to/dashboards-core";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { useDashboards } from "../context";
-import { formatCell } from "../format";
+import { formatCell, groupText } from "../format";
 import { formatPeriod } from "../format-time";
 import { crumbText } from "./Header";
 import { rowEntry } from "./state";
 import { useDrill } from "./useDrill";
 
 type RowProps = { view: DrillComparisonView; row: readonly ResultCell[] };
-type Toggle = { expanded: boolean; label: string; click: () => void };
+type Toggle = { controls: string; expanded: boolean; label: string; click: () => void };
 
 function GroupRow({
 	view,
 	row,
 	toggle,
 	child,
-}: RowProps & { toggle?: Toggle | undefined; child?: true }) {
+}: RowProps & { toggle?: Toggle | undefined; child?: string }) {
 	const format = useDashboards();
 	const [, ...metrics] = view.answer.columns;
 	const value = row[0] ?? null;
 	const label = groupLabel({ view, row }, format);
 	return (
-		<tr data-child={child} data-mark={isMark(value) ? value.mark : undefined}>
+		<tr
+			data-child={child === undefined ? undefined : true}
+			data-mark={isMark(value) ? value.mark : undefined}
+		>
 			<th scope="row">
+				{child !== undefined && <span className="dd-sr-only">{child} · </span>}
 				{toggle ? (
 					<button
 						type="button"
 						aria-label={toggle.label}
 						aria-expanded={toggle.expanded}
+						aria-controls={toggle.controls}
 						onClick={toggle.click}
 					>
 						<span className="dd-disclosure dd-direction" aria-hidden="true">
@@ -64,7 +69,7 @@ function InlineNote({ columns, children }: { columns: number; children: ReactNod
 }
 
 /** Fetch a group's children only while it is open. Keep every value under its parent column. */
-function Children(props: { state: DrillState; columns: number; label: string }) {
+function Children(props: { state: DrillState; columns: number; label: string; parent: string }) {
 	const { messages } = useDashboards();
 	const [state, setState] = useState<DrillState | undefined>(props.state);
 	const d = useDrill({ state, onStateChange: setState });
@@ -93,7 +98,7 @@ function Children(props: { state: DrillState; columns: number; label: string }) 
 				<th colSpan={props.columns}>{props.label}</th>
 			</tr>
 			{rows.map((row) => (
-				<GroupRow key={JSON.stringify(row[0])} view={view} row={row} child />
+				<GroupRow key={JSON.stringify(row[0])} view={view} row={row} child={props.parent} />
 			))}
 		</>
 	);
@@ -102,49 +107,54 @@ function Children(props: { state: DrillState; columns: number; label: string }) 
 function groupLabel(props: RowProps, format: ReturnType<typeof useDashboards>) {
 	const value = props.row[0] ?? null;
 	const column = props.view.answer.columns[0];
-	return value === null
-		? format.messages.drillNone(column?.label ?? "")
-		: formatCell(value, column, format);
+	return groupText(value, column, format);
 }
 
 function Group(props: RowProps & { state: DrillState; index: number }) {
 	const format = useDashboards();
 	const [expanded, setExpanded] = useState(false);
+	const childrenId = useId();
 	const { view, row, state } = props;
 	const field = view.thenBy;
 	const selection = rowEntry(view.drill, props.index);
-	if (
-		!field ||
-		selection === undefined ||
-		isMark(row[0] ?? null) ||
-		state.path.length >= MAX_DRILL_STEPS
-	)
-		return <GroupRow {...props} />;
+	const terminal = isMark(row[0] ?? null) || state.path.length >= MAX_DRILL_STEPS;
+	if (!field || selection === undefined || terminal)
+		return (
+			<tbody>
+				<GroupRow {...props} />
+			</tbody>
+		);
 	const label = groupLabel(props, format);
 	return (
 		<>
-			<GroupRow
-				{...props}
-				toggle={{
-					expanded,
-					label: `${label} · ${format.messages.drillBy} ${field.label}`,
-					click: () => {
-						setExpanded(!expanded);
-					},
-				}}
-			/>
-			{expanded && (
-				<Children
-					key={selection}
-					state={{
-						...state,
-						path: [...state.path, selection],
-						view: { by: "comparison", member: field.id },
+			<tbody>
+				<GroupRow
+					{...props}
+					toggle={{
+						controls: childrenId,
+						expanded,
+						label: `${label} · ${format.messages.drillBy} ${field.label}`,
+						click: () => {
+							setExpanded(!expanded);
+						},
 					}}
-					columns={view.answer.columns.length}
-					label={field.label}
 				/>
-			)}
+			</tbody>
+			<tbody id={childrenId} hidden={!expanded} aria-label={label}>
+				{expanded && (
+					<Children
+						key={selection}
+						state={{
+							...state,
+							path: [...state.path, selection],
+							view: { by: "comparison", member: field.id },
+						}}
+						columns={view.answer.columns.length}
+						parent={label}
+						label={field.label}
+					/>
+				)}
+			</tbody>
 		</>
 	);
 }
@@ -161,7 +171,7 @@ function ComparisonTable({
 	const { columns, rows } = view.answer;
 	return (
 		<div className="dd-comparison-scroll">
-			<table aria-label={label}>
+			<table aria-label={label} style={{ minWidth: `${12 + (columns.length - 1) * 8}ch` }}>
 				<thead>
 					<tr>
 						{columns.map((c) => (
@@ -171,11 +181,9 @@ function ComparisonTable({
 						))}
 					</tr>
 				</thead>
-				<tbody>
-					{rows.map((row, index) => (
-						<Group key={JSON.stringify(row[0])} row={row} index={index} view={view} state={state} />
-					))}
-				</tbody>
+				{rows.map((row, index) => (
+					<Group key={JSON.stringify(row[0])} row={row} index={index} view={view} state={state} />
+				))}
 			</table>
 		</div>
 	);

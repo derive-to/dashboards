@@ -1,5 +1,5 @@
 ---
-"derive-dashboards": patch
+"derive-dashboards": minor
 ---
 
 Refine the shared dashboard theme, table and list layout, chart palette and typography, heat cells, and tooltip spacing. The light dashboard canvas now uses #f7f8fa. Set `--dd-bg: var(--background)` to match the host page. Set `--dd-card-shadow` and `--dd-tooltip-radius` to style the cards and tooltips independently.

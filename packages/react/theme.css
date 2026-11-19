@@ -32,6 +32,7 @@
 	   class="dark" on <html> (next-themes, shadcn, Tailwind's class strategy) is dark too. */
 	@media (prefers-color-scheme: dark) {
 		:root[data-theme="system"] {
+			color-scheme: dark;
 			--dd-bg: #09090b;
 			--dd-card-shadow: 0 1px 2px rgb(0 0 0 / 24%);
 			--dd-surface: #18181b;
@@ -56,6 +57,7 @@
 	}
 	:root[data-theme="dark"],
 	:root.dark:not([data-theme="light"]) {
+		color-scheme: dark;
 		--dd-bg: #09090b;
 		--dd-card-shadow: 0 1px 2px rgb(0 0 0 / 24%);
 		--dd-surface: #18181b;
@@ -2784,6 +2786,7 @@
 		overflow: auto;
 	}
 	.dd-comparison table {
+		table-layout: fixed;
 		width: 100%;
 		border-collapse: collapse;
 		line-height: 1.4;
@@ -2796,6 +2799,12 @@
 	}
 	.dd-comparison tr > :first-child {
 		text-align: start;
+	}
+	.dd-comparison thead th:first-child {
+		width: 34%;
+	}
+	.dd-comparison :is(td, th, button) {
+		overflow-wrap: anywhere;
 	}
 	.dd-comparison thead th {
 		color: var(--dd-muted);

@@ -11,7 +11,13 @@ import type { Issue } from "../types/primitives";
 type OptionType = "boolean" | "text" | "texts" | "colors" | "comparisons";
 
 /** The first field groups the selected row; the second optionally groups its children. */
-export type ComparisonFields = readonly [string] | readonly [string, string];
+type DistinctPair<First extends string, All extends string = First> = First extends unknown
+	? readonly [First, Exclude<All, First>]
+	: never;
+
+export type ComparisonFields<Field extends string = string> =
+	| readonly [Field]
+	| (string extends Field ? readonly [Field, Field] : DistinctPair<Field>);
 
 type ValueOf<T> = T extends "comparisons"
 	? Readonly<Record<string, ComparisonFields>>

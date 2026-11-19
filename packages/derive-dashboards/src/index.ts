@@ -34,7 +34,12 @@ function checkedDashboards(options: DashOptions, model: DashOptions["model"]): C
 		const loaded = loadDocument(d.document);
 		if (!loaded.ok) {
 			const problems = loaded.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
-			throw new Error(`The dashboard "${d.key}" is not a valid document: ${problems}`);
+			throw new HttpError(
+				400,
+				"BODY_INVALID",
+				`The dashboard "${d.key}" is not a valid document: ${problems}`,
+				{ issues: loaded.issues },
+			);
 		}
 		// A code-defined dashboard is the host's own code: an option of the wrong type, or one that
 		// names a value its query does not have, is a mistake to fix, so it stops the server too.
@@ -42,7 +47,12 @@ function checkedDashboards(options: DashOptions, model: DashOptions["model"]): C
 		const wrong = documentDisplayIssues(loaded.doc, model);
 		if (wrong.length > 0) {
 			const problems = wrong.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
-			throw new Error(`The dashboard "${d.key}" has display options to fix: ${problems}`);
+			throw new HttpError(
+				400,
+				"BODY_INVALID",
+				`The dashboard "${d.key}" has display options to fix: ${problems}`,
+				{ issues: wrong },
+			);
 		}
 		return { key: d.key, document: loaded.doc };
 	});

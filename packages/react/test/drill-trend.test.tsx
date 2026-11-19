@@ -60,7 +60,14 @@ it("lets a keyboard reader inspect a bucket with no drill target", () => {
 		/>,
 	);
 	const mark = screen.getByRole("img", { name: /Nov.*so far.*16/u });
+	const october = screen.getByRole("img", { name: /Oct/u });
+	expect(october.tabIndex).toBe(0);
+	expect(mark.tabIndex).toBe(-1);
+	october.focus();
+	fireEvent.keyDown(october, { key: "ArrowRight" });
+	expect(document.activeElement).toBe(mark);
 	expect(mark.tabIndex).toBe(0);
-	fireEvent.focus(mark);
 	expect(container.querySelector("figcaption")?.textContent).toMatch(/Nov.*16/u);
+	fireEvent.keyDown(mark, { key: "Home" });
+	expect(document.activeElement).toBe(october);
 });

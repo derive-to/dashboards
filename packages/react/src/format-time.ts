@@ -93,9 +93,13 @@ export function formatPeriod(
 ): string {
 	const last = lastIncludedMillisecond(range);
 	if (last === undefined) return format.messages.noData;
-	const day = dateFormat(format.locale, { ...BUCKET_FORMATS.day, timeZone });
-	return format.messages.drillRange(
-		formatInstantAt(range.from, "day", format.locale, timeZone),
-		day.format(last),
-	);
+	const first = new Date(range.from);
+	const year = dateFormat(format.locale, { year: "numeric", timeZone });
+	const crossesYear = year.format(first) !== year.format(last);
+	const day = dateFormat(format.locale, {
+		...BUCKET_FORMATS.day,
+		...(crossesYear && { year: "numeric" }),
+		timeZone,
+	});
+	return format.messages.drillRange(day.format(first), day.format(last));
 }

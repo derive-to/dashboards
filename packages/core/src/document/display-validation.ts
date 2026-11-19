@@ -10,7 +10,12 @@ import type { Doc, Widget } from "./types";
  * What is wrong with one widget's display: each option of the wrong type for its kind, and
  * each option that names a value its query does not have (`displayEntryIssues`).
  */
-function widgetDisplayIssues(widget: Widget, path: Issue["path"], model?: Model): Issue[] {
+function widgetDisplayIssues(
+	widget: Widget,
+	path: Issue["path"],
+	model?: Model,
+	author = false,
+): Issue[] {
 	const issues = [
 		...displayIssues(widget.kind, widget.display, path),
 		...displayEntryIssues(widget, path),
@@ -20,14 +25,17 @@ function widgetDisplayIssues(widget: Widget, path: Issue["path"], model?: Model)
 	if (!comparisons || Object.keys(comparisons).length === 0) return issues;
 	return [
 		...issues,
-		...comparisonIssues(widget.queries["main"], comparisons, model, [...path, "comparisons"]),
+		...comparisonIssues(widget.queries["main"], comparisons, model, {
+			path: [...path, "comparisons"],
+			author,
+		}),
 	];
 }
 
 /** Check each widget's options. A host with a model also checks the drill fields its rows can open. */
 export function documentDisplayIssues(doc: Doc, model?: Model): Issue[] {
 	return Object.entries(doc.widgets).flatMap(([id, widget]) =>
-		widgetDisplayIssues(widget, ["widgets", id, "display"], model),
+		widgetDisplayIssues(widget, ["widgets", id, "display"], model, true),
 	);
 }
 

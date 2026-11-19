@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type KeyboardEvent, useState } from "react";
 import type { Bar } from "./Bars";
 
 const periodName = (bar: Bar) => (bar.note === undefined ? bar.name : `${bar.name} · ${bar.note}`);
@@ -7,8 +7,10 @@ function Column({
 	bar,
 	selection,
 	onOpen,
+	tabIndex,
 }: {
 	bar: Bar;
+	tabIndex: number;
 	selection: string | undefined;
 	onOpen: (selection: string) => void;
 }) {
@@ -22,11 +24,12 @@ function Column({
 	);
 	return selection === undefined ? (
 		// biome-ignore lint/a11y/noNoninteractiveTabindex: focusing an undrillable mark shows its value in the caption, just as hovering does.
-		<span role="img" aria-label={label} tabIndex={0}>
+		<span role="img" aria-label={label} tabIndex={tabIndex}>
 			{column}
 		</span>
 	) : (
 		<button
+			tabIndex={tabIndex}
 			type="button"
 			aria-label={label}
 			onClick={() => {
@@ -37,23 +40,63 @@ function Column({
 		</button>
 	);
 }
+function move(event: KeyboardEvent<HTMLOListElement>, tabbable: number, last: number) {
+	const backward = getComputedStyle(event.currentTarget).direction === "rtl" ? 1 : -1;
+	const destinations: Record<string, number> = {
+		ArrowLeft: tabbable + backward,
+		ArrowRight: tabbable - backward,
+		Home: 0,
+		End: last,
+	};
+	const next = destinations[event.key];
+	if (next === undefined) return;
+	event.preventDefault();
+	const row = event.currentTarget.children[Math.max(0, Math.min(last, next))];
+	row?.querySelector<HTMLElement>("[tabindex]")?.focus();
+}
+
+function usePeriods(bars: { bar: Bar }[]) {
+	const [hover, setHover] = useState<number>();
+	const [focus, setFocus] = useState<number>();
+	const [entry, setEntry] = useState<number>();
+	const last = bars.length - 1;
+	const complete = bars.findLastIndex(({ bar }) => bar.note === undefined);
+	const at = Math.min(hover ?? focus ?? (complete < 0 ? last : complete), last);
+	const active = bars[at]?.bar;
+	const tabbable = Math.min(entry ?? (complete < 0 ? last : complete), last);
+	return {
+		active,
+		at,
+		tabbable,
+		last,
+		setHover,
+		focusMark: (index: number) => {
+			setEntry(index);
+			setFocus(index);
+		},
+		clearFocus: () => {
+			setFocus(undefined);
+		},
+	};
+}
+
 /** Over time as columns, oldest to newest: each bucket a column to scale, a button when it goes deeper. */
 export function Columns(props: {
 	bars: { bar: Bar; selection?: string | undefined }[];
 	onOpen: (selection: string) => void;
 }) {
-	const [hover, setHover] = useState<number>();
-	const [focus, setFocus] = useState<number>();
-	const last = props.bars.length - 1;
-	const complete = props.bars.findLastIndex(({ bar }) => bar.note === undefined);
-	const at = Math.min(hover ?? focus ?? (complete < 0 ? last : complete), last);
-	const active = props.bars[at]?.bar;
+	const { active, at, tabbable, last, setHover, focusMark, clearFocus } = usePeriods(props.bars);
 	return (
 		<figure className="dd-drill-trend">
 			<figcaption>
 				{active && periodName(active)} <strong>{active?.text}</strong>
 			</figcaption>
-			<ol className="dd-drill-columns">
+			<ol
+				className="dd-drill-columns"
+				onKeyDown={(event) => {
+					move(event, tabbable, last);
+				}}
+			>
 				{props.bars.map(({ bar, selection }, i) => {
 					return (
 						<li
@@ -67,13 +110,16 @@ export function Columns(props: {
 								setHover(undefined);
 							}}
 							onFocus={() => {
-								setFocus(i);
+								focusMark(i);
 							}}
-							onBlur={() => {
-								setFocus(undefined);
-							}}
+							onBlur={clearFocus}
 						>
-							<Column bar={bar} selection={selection} onOpen={props.onOpen} />
+							<Column
+								tabIndex={i === tabbable ? 0 : -1}
+								bar={bar}
+								selection={selection}
+								onOpen={props.onOpen}
+							/>
 						</li>
 					);
 				})}

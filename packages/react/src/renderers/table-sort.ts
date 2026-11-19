@@ -1,5 +1,6 @@
-import { isMark, type ResultCell, type ResultColumn } from "@derive-to/dashboards-core";
+import type { ResultCell, ResultColumn } from "@derive-to/dashboards-core";
 import { isNumeric, isValue } from "../columns";
+import { rawCellText } from "../format";
 import { compareExact, digitsOf } from "./exact";
 import { isSummary } from "./table-scale";
 
@@ -45,13 +46,6 @@ const floatOf = (cell: ResultCell): number => {
 	return cell !== null && typeof cell === "object" && "v" in cell ? Number(cell.v) : Number.NaN;
 };
 
-/** A cell as words to sort by: text as it is, yes after no, an exact value by its digits. */
-function wordsOf(cell: ResultCell): string {
-	if (typeof cell === "string") return cell;
-	if (typeof cell === "number" || typeof cell === "boolean") return String(cell);
-	return cell === null || isMark(cell) ? "" : cell.v;
-}
-
 /** How the rows at two places stand in a column, smaller first. */
 type Compare = (a: number, b: number) => number;
 
@@ -78,7 +72,7 @@ function byNumber(cells: readonly ResultCell[], floats: readonly number[]): Comp
  * anything else as words in the reader's language.
  */
 function byWords(column: ResultColumn, cells: readonly ResultCell[], locale?: string): Compare {
-	const words = cells.map((cell) => wordsOf(cell));
+	const words = cells.map((cell) => rawCellText(cell) ?? "");
 	if (column.type === "time")
 		return (a, b) => (words[a] === words[b] ? 0 : (words[a] ?? "") < (words[b] ?? "") ? -1 : 1);
 	const collator = new Intl.Collator(locale, { numeric: true, sensitivity: "base" });

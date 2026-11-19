@@ -1,5 +1,6 @@
 import { assertType, describe, expectTypeOf, it } from "vitest";
 import {
+	type ComparisonFields,
 	type CreateDash,
 	createDashEndpoint,
 	type DashPlugin,
@@ -76,4 +77,14 @@ describe("options and what is inferred from them", () => {
 		// @ts-expect-error access.can is required
 		assertType<unknown>(deriveDashboards({ ...base, access: {} }));
 	});
+});
+
+it("can restrict comparison fields to the host's dimension names", () => {
+	type Fields = ComparisonFields<"offer.coupon" | "offer.plan">;
+	assertType<Fields>(["offer.coupon"]);
+	assertType<Fields>(["offer.coupon", "offer.plan"]);
+	// @ts-expect-error A second grouping cannot repeat the first one.
+	assertType<Fields>(["offer.coupon", "offer.coupon"]);
+	// @ts-expect-error The host's model has no field by this name.
+	assertType<Fields>(["offer.cupon"]);
 });

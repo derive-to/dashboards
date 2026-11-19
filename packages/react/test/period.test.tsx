@@ -6,6 +6,8 @@ import { fakeClient, receipt } from "./fake";
 
 const march = "2026-03-01T00:00:00-05:00";
 it.each([
+	["2025-06-01T04:00:00Z", "2026-11-20T05:00:00Z", "Jun 1, 2025 to Nov 19, 2026"],
+	["2025-12-31T23:50:00-05:00", "2026-01-01T05:00:00Z", "Dec 31 to Dec 31"],
 	[march, "2026-03-09T00:00:00-04:00", "Mar 1 to Mar 8"],
 	[march, "2026-03-09T00:00:00.000001-04:00", "Mar 1 to Mar 9"],
 	[march, march, "No data for this range"],

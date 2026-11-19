@@ -8,7 +8,7 @@ import {
 import { memo } from "react";
 import { isValue } from "../columns";
 import type { TileDrill } from "../drill/props";
-import { formatCell } from "../format";
+import { groupText, rawCellText } from "../format";
 import { Cell, type CellAt } from "./table-cells";
 import { isSummary, isTotal } from "./table-scale";
 
@@ -42,21 +42,12 @@ const markOf = (cells: readonly ResultCell[]) => {
 	return isSummary(cells) ? "other" : undefined;
 };
 
-function groupName(value: ResultCell | undefined) {
-	if (value === null || value === undefined || isMark(value)) return;
-	return typeof value === "object" ? value.v : String(value);
-}
-
 function selectionName(props: RowProps) {
 	return props.columns
 		.flatMap((column, i) => {
 			if (isValue(column)) return [];
 			const value = props.cells[i] ?? null;
-			return [
-				value === null
-					? props.format.messages.drillNone(column.label)
-					: formatCell(value, column, props.format),
-			];
+			return [groupText(value, column, props.format)];
 		})
 		.join(" · ");
 }
@@ -64,7 +55,7 @@ function selectionName(props: RowProps) {
 function compareLabel(props: RowProps) {
 	if (!props.comparisons || !props.drill?.compare || isSummary(props.cells)) return;
 	const place = props.columns.findIndex((c) => roleOf(c) === "dimension");
-	const name = groupName(props.cells[place]);
+	const name = rawCellText(props.cells[place]);
 	if (name === undefined || !Object.hasOwn(props.comparisons, name)) return;
 	const fields = props.comparisons[name];
 	if (!fields) return;

@@ -39,20 +39,28 @@ async function comparisonScope(
 async function fieldsFor(o: Opened, view: Comparison) {
 	const model = o.x.rt.options.model;
 	const offered = offeredMembers(model, o.x.query, pathFields(o.drill.steps), readableFor(o.x));
-	if (!offered.includes(view.member) || !(await mayRead(o, view.member)))
-		throw unavailable(view.member);
+	// Limit hints to groupings this viewer may read. An unavailable field always produces the same refusal.
+	const check = async (field: string) => {
+		if (offered.includes(field) && (await mayRead(o, field))) return;
+		const allowed = await Promise.all(offered.map((id) => mayRead(o, id)));
+		const choices = offered.filter((_id, at) => allowed[at] === true);
+		const hint =
+			choices.length > 0
+				? `Available breakdown fields: ${choices.join(", ")}.`
+				: "No breakdown fields are available.";
+		throw new EngineError(
+			"DRILL_UNSUPPORTED",
+			`Cannot group this selection by "${field}". ${hint}`,
+		);
+	};
+	await check(view.member);
 	const id = view.thenBy;
-	if (id === undefined || !(await mayRead(o, id))) return;
-	if (id === view.member || !offered.includes(id)) throw unavailable(id);
+	if (id === undefined) return;
+	if (id === view.member)
+		throw new EngineError("DRILL_UNSUPPORTED", "Choose a different field to expand the group.");
+	await check(id);
 	return labelledFields(o, [id])[0];
 }
-
-/** Name only the field the caller sent. The response says nothing about hidden model members. */
-const unavailable = (id: string) =>
-	new EngineError(
-		"DRILL_UNSUPPORTED",
-		`Cannot group this selection by "${id}". Choose an available breakdown field for this group.`,
-	);
 
 /** Regroup the selected rows. Every measure keeps its own filter and denominator. */
 export async function compareGroups(
