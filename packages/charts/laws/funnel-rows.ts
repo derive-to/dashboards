@@ -57,10 +57,12 @@ export const markedDrops = (scene: Scene): number[] =>
  * not nothing, below that least. Any other is the share to the tenth it is written to, and is
  * written as nothing only when it is nothing.
  */
-function closeTo(text: string, written: number, rate: number): boolean {
-	if (/<\d/u.test(text)) return rate > 0 && rate < written;
+function closeTo(text: string, written: number, part: number, whole: number): boolean {
+	const rate = part / whole;
+	// A positive count can survive even when division rounds its share to zero.
+	if (/<\d/u.test(text)) return written === 0.001 && part > 0 && rate < written;
 	const near = Math.abs(written - rate) <= 0.0005 * (1 + 1e-9) + 1e-9 * rate;
-	return near && (written > 0 || rate === 0);
+	return Number.isFinite(rate) && near && (written > 0 || part === 0);
 }
 
 /**
@@ -79,7 +81,7 @@ export function ratesMiswritten(scene: Scene, steps: readonly FunnelStep[]): str
 		const before = countOf(steps[i - 1]);
 		const written = percentIn(node.text);
 		if (value === null || before === null || before <= 0 || written === null) return [node.text];
-		const close = closeTo(node.text, written, value / before);
+		const close = closeTo(node.text, written, value, before);
 		return close && wayIn(node.text) === Math.sign(written - 1) ? [] : [node.text];
 	});
 }
