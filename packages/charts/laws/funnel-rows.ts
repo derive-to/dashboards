@@ -62,7 +62,8 @@ function closeTo(text: string, written: number, part: number, whole: number): bo
 	// A positive count can survive even when division rounds its share to zero.
 	if (/<\d/u.test(text)) return written === 0.001 && part > 0 && rate < written;
 	const near = Math.abs(written - rate) <= 0.0005 * (1 + 1e-9) + 1e-9 * rate;
-	return Number.isFinite(rate) && near && (written > 0 || part === 0);
+	const matchesZero = (written === 0) === (part === 0);
+	return Number.isFinite(rate) && near && matchesZero;
 }
 
 /**
