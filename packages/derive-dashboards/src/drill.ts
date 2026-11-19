@@ -23,7 +23,7 @@ import { explanationView } from "./drill-explain";
 import { drillItems } from "./drill-items";
 import { cutTo, type Opened, openDrill } from "./drill-open";
 import { abilities, holdsNoRows, type Summed, summarize } from "./drill-summary";
-import { chosenView, groupedView } from "./drill-views";
+import { chosenView, compareGroups, groupedView, type MetricView } from "./drill-views";
 import { type Runtime, wire } from "./execute";
 
 // A drill is more `where` on the tile's own query, composed by core's written rules: each
@@ -113,7 +113,7 @@ async function ready(o: Opened, body: DrillBody): Promise<Ready> {
 }
 
 /** The view as the drill shows it, and what it shows. */
-async function shownView(r: Ready, view: DrillView & { first?: true }, page: DrillBody["page"]) {
+async function shownView(r: Ready, view: MetricView & { first?: true }, page: DrillBody["page"]) {
 	const { o, set, line } = r;
 	if (view.by === "items") {
 		const entry = drillMeasure(set, o.drill) ?? "m1";
@@ -125,13 +125,7 @@ async function shownView(r: Ready, view: DrillView & { first?: true }, page: Dri
 			{ set, line, column, only: view.numerator === true },
 			page ?? {},
 		);
-		return {
-			shown,
-			view:
-				view.numerator === true
-					? { by: "items" as const, numerator: true as const }
-					: { by: "items" as const },
-		};
+		return { shown, view };
 	}
 	if (view.by === "explanation") {
 		const summed = r.summed ?? (await summarize(o, set, line, r.offered));
@@ -151,10 +145,10 @@ export async function runDrill(
 	request: Request,
 	body: DrillBody,
 ): Promise<DrillAnswer> {
-	const r = await ready(
-		await permitted(await openDrill({ rt, principal, request, state: body.state })),
-		body,
-	);
+	const opened = await permitted(await openDrill({ rt, principal, request, state: body.state }));
+	if (body.state.view.by === "comparison")
+		return compareGroups(opened, body.state, body.state.view);
+	const r = await ready(opened, body);
 	const can = r.summed?.summary.can ?? (await abilities(r.o, r.line, r.offered));
 	const choice = r.summed?.summary ?? { can, offered: r.offered };
 	const { shown, view } = await shownView(r, chosenView(body.state.view, choice), body.page);

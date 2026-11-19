@@ -13,17 +13,45 @@ export const valueColumn = (summary: DrillSummary) =>
 			}
 		: summary.column;
 
-/** For the period before: the note that these are its rows, with its dates. */
-function Earlier({ summary }: { summary: DrillSummary }) {
+/** Labels the included days of a half-open drill range in the dashboard's calendar. */
+export function drillPeriod(
+	range: NonNullable<DrillSummary["range"]>,
+	format: ReturnType<typeof useDashboards>,
+	zone: string | undefined,
+) {
+	const day = (at: string) => formatInstantAt(at, "day", format.locale, zone);
+	// An end with sub-millisecond digits still includes its truncated millisecond.
+	const end = Date.parse(range.to) - (/\.\d{3}\d*[1-9]\d*(?:Z|[+-])/u.test(range.to) ? 0 : 1);
+	return format.messages.drillRange(day(range.from), day(new Date(end).toISOString()));
+}
+
+/** Show a trend's window separately only when it differs from the selection. */
+export function TrendPeriod({
+	range,
+	summary,
+}: {
+	range: DrillSummary["range"];
+	summary: DrillSummary | undefined;
+}) {
+	const format = useDashboards();
+	const selected = summary?.range;
+	if (range === undefined || (range.from === selected?.from && range.to === selected.to))
+		return null;
+	return (
+		<span className="dd-drill-range">
+			{drillPeriod(range, format, summary?.receipt.calendar.timezone)}
+		</span>
+	);
+}
+
+function Period({ summary }: { summary: DrillSummary }) {
 	const format = useDashboards();
 	const { messages } = format;
-	const { range } = summary;
-	if (summary.previous !== true || range === undefined) return null;
-	const zone = summary.receipt.calendar.timezone;
-	const day = (at: string) => formatInstantAt(at, "day", format.locale, zone);
+	if (summary.range === undefined) return null;
+	const period = drillPeriod(summary.range, format, summary.receipt.calendar.timezone);
 	return (
 		<p className="dd-drill-period">
-			{messages.drillEarlier(messages.drillRange(day(range.from), day(range.to)))}
+			{summary.previous === true ? messages.drillEarlier(period) : period}
 		</p>
 	);
 }
@@ -47,7 +75,7 @@ export function Notes({
 		JSON.stringify(clicked) !== JSON.stringify(summary.value);
 	return (
 		<>
-			<Earlier summary={summary} />
+			<Period summary={summary} />
 			{moved ? (
 				<p className="dd-tile-note" role="status">
 					{messages.drillMoved(value, formatCell(clicked, valueColumn(summary), format))}{" "}

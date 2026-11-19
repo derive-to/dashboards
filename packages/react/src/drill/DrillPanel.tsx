@@ -6,7 +6,7 @@ import { Crumbs, crumbText, DrillHead, Value } from "./Header";
 import type { ItemOptions } from "./Items";
 import { Main, SeeRows } from "./PanelBody";
 import { useFocusReturn, usePeek } from "./panel-focus";
-import type { DrillChange } from "./state";
+import { type DrillChange, showsFields } from "./state";
 import { type DrillController, useDrill } from "./useDrill";
 
 export type PanelOptions = ItemOptions & {
@@ -41,6 +41,7 @@ function OwnController(
 /** Escape closes the drill; the dashboard's own Escape would close it again, so it stops here. */
 function closeOnEscape(event: KeyboardEvent, close: () => void) {
 	if (event.key !== "Escape") return;
+	event.preventDefault();
 	event.stopPropagation();
 	close();
 }
@@ -59,45 +60,71 @@ function parentText(
 const widgetOf = (state: DrillState | undefined) =>
 	state?.origin.kind === "dashboard" ? state.origin.widgetId : undefined;
 
-function Panel({ d, ...props }: PanelOptions & { d: DrillController }) {
+function rootLink(d: DrillController) {
+	if (d.path.every((c) => c.kind === "total")) return;
+	return () => {
+		d.goTo(0);
+	};
+}
+
+const isComparison = (d: DrillController) => d.view?.by === "comparison";
+const hasParent = (d: DrillController) => showsFields(d.state) || (d.state?.path.length ?? 0) > 1;
+
+function PanelHead({ d, title, close }: { d: DrillController; title: string; close: () => void }) {
 	const format = useDashboards();
-	const panel = useRef<HTMLElement>(null);
-	useFocusReturn(panel, widgetOf(d.state));
-	const [peek, expand] = usePeek();
-	if (d.state === undefined) return null;
-	const title = props.title ?? format.messages.drillTitle;
-	const close = props.onClose ?? d.close;
+	const comparison = isComparison(d);
 	const zone = d.summary?.receipt.calendar.timezone;
 	const parent = d.path.at(-2);
 	return (
-		<aside
-			ref={panel}
-			className="dd-panel dd-drill"
-			aria-label={title}
-			data-peek={peek}
-			onKeyDown={(event) => {
-				closeOnEscape(event, close);
-			}}
-		>
+		<>
 			<DrillHead
 				title={title}
-				step={JSON.stringify(d.state.path)}
-				onBack={d.back}
+				step={JSON.stringify(d.state?.path)}
+				onRoot={comparison ? undefined : rootLink(d)}
+				onBack={hasParent(d) ? d.back : undefined}
 				onClose={close}
-			/>
-			<Crumbs root={title} path={d.path} timeZone={zone} onGoTo={d.goTo} />
-			{d.summary === undefined ? null : (
+			>
+				{comparison ? null : <Crumbs path={d.path} timeZone={zone} onGoTo={d.goTo} />}
+			</DrillHead>
+			{d.summary === undefined || comparison ? null : (
 				<Value
 					summary={d.summary}
 					parent={parentText(parent, title, (c) => crumbText(c, format, zone))}
 					onRefresh={d.retry}
 				/>
 			)}
+		</>
+	);
+}
+
+function Panel({ d, ...props }: PanelOptions & { d: DrillController }) {
+	const format = useDashboards();
+	const panel = useRef<HTMLElement>(null);
+	useFocusReturn(panel, widgetOf(d.state));
+	const comparison = isComparison(d);
+	const wide = comparison || showsFields(d.state);
+	const [phonePeek, expand] = usePeek(wide);
+	const peek = phonePeek && !wide;
+	if (d.state === undefined) return null;
+	const title = props.title ?? format.messages.drillTitle;
+	const close = props.onClose ?? d.close;
+	return (
+		<aside
+			ref={panel}
+			className="dd-panel dd-drill"
+			aria-label={title}
+			data-peek={peek}
+			data-wide={wide || undefined}
+			onKeyDown={(event) => {
+				closeOnEscape(event, close);
+			}}
+		>
+			<PanelHead d={d} title={title} close={close} />
 			{peek ? (
 				<SeeRows d={d} onExpand={expand} />
 			) : (
 				<>
-					<Tabs d={d} />
+					{comparison ? null : <Tabs d={d} />}
 					<Main d={d} props={props} close={close} />
 					{props.actions === undefined ? null : (
 						<div className="dd-panel-foot">{props.actions}</div>

@@ -199,14 +199,24 @@ shows no drill and no Rows. `<Dashboard drill={false} />` turns it off for one d
 <Dashboard id="sales" drill={false} />                       // off
 ```
 
-The drill opens in the side panel review and history use, and is a full page with Back on a
-phone. It is part of the view (`view.drill`), so Share copies it and Back walks up a step when
+A mark opens a drawer over the dashboard. The chart and table keep their size while you inspect the selection. Escape, Close, or a click outside the drawer returns to the dashboard. On phones a tap shows the value first, with a button to open the details. It is part of the view (`view.drill`), so Share copies it and Back walks up a step when
 you push on `history: "push"`. The library never writes history itself. Rows on a tile opens its
-drill on Items. `<DashboardsProvider link={Link}>` makes every link the library draws use your
+drill on Records. The panel names the selected measure and shows the selected group, period, and share when available. Records shows how many rows are loaded and their sort order. Summary pairs each record name with one comparable field, using the measure when present and otherwise the first eligible field in model order. All fields expands the same records into a centered table, using the whole screen on a phone. The record name stays pinned while the other columns scroll. Back returns to the summary with the same loaded rows. `<DashboardsProvider link={Link}>` makes every link the library draws use your
 router's link component.
 
+A table can give a group label its own comparison. For example, set the widget's
+`display.comparisons` to `{ Discount: ["shown.coupon", "shown.plan"] }`. Clicking
+**Discount** groups all the tile's measures by coupon. Expanding one coupon groups its
+offers by plan. Clicking a number in the same row still opens that measure's usual drill.
+Keys match values in the first grouping column. Each configured field must be available
+for breakdown in the model (use the source's `drill.prefer` for a free-text field).
+Both levels keep the selected group's filters, dates and viewer permissions. They show
+the ten leading groups by the first measure, any remaining groups under Other, and a
+total computed over the selected rows. Calculations that require the original tile's total
+or previous period stay on the original tile.
+
 The panel loads the first time a drill opens, so a dashboard no one drills never loads it. In
-the panel, a Breakdown of a field with many values has a search box; a ratio's Items have an
+the panel, a Breakdown of a field with many values has a search box; a ratio's records have an
 "Only <numerator>" filter and a badge on each row in the numerator; a formula's Explanation opens
 each measure it reads; and on a tile with a comparison, the Breakdown shows now, before and the
 change. A number tile with a comparison shows the value before, and a click on it drills the
@@ -772,6 +782,20 @@ over it without `!important`. It uses logical properties (right to left works) a
 drill panel by its own width (container queries), not the window's. `theme.css` is optional: every class is `dd-*` and every value a `--dd-*` variable,
 light and dark.
 
+### Where dashboards live in a host app
+
+Give Analytics a route in the existing app. For example, `/analytics` can open your
+built-in report, and `/analytics/:id` can open a customer's saved dashboard. Put
+`DashboardList` behind a visible “Dashboards” switcher on that page. It lists the
+dashboards the viewer can access and includes the create action when permitted.
+
+Render both routes with the same `DashboardsProvider`, `Dashboard`, tile renderers and
+stylesheets. Configure the MCP server's `linkFor` to return the same dashboard URL.
+When a customer creates and publishes a dashboard through MCP, the link opens it inside
+your app with the same card surfaces, typography, spacing and chart palette. Set those
+defaults once in host CSS. A dashboard author can choose the measures, charts and layout
+without having to make any styling decisions.
+
 ### With Tailwind (or shadcn/ui)
 
 Tailwind 4 puts its reset in `@layer base`. Cascade layers rank in the order they are first
@@ -795,6 +819,9 @@ themes (shadcn's names shown):
 	--dd-accent: var(--primary);
 	--dd-accent-soft: var(--accent);
 	--dd-danger: var(--destructive);
-	--dd-font: inherit;
+	--dd-radius: var(--radius);
+	--dd-tooltip-radius: 5px;
+	--dd-series-1: var(--chart-1);
+	--dd-font: var(--font-sans, system-ui), sans-serif;
 }
 ```

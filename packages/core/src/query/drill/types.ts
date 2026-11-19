@@ -79,9 +79,10 @@ export type DrillOrigin =
 /** What a drill shows. */
 export type DrillView =
 	| { by: "breakdown"; member?: string; search?: string }
+	| { by: "comparison"; member: string; thenBy?: string }
 	| { by: "trend"; grain?: Grain }
 	/** `numerator`: a ratio's Items, only the rows its numerator counts. */
-	| { by: "items"; numerator?: true }
+	| { by: "items"; numerator?: true; fields?: true }
 	| { by: "explanation" };
 
 /**

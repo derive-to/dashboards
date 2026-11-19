@@ -148,6 +148,7 @@ export function Cell(props: {
 	cell: ResultCell;
 	column: ResultColumn | undefined;
 	span: number;
+	compare?: (() => void) | undefined;
 	at: CellAt;
 	marks: HTMLAttributes<HTMLTableCellElement> | undefined;
 }) {
@@ -157,6 +158,20 @@ export function Cell(props: {
 			<th scope="row" colSpan={props.span} role={at.cards ? "rowheader" : undefined}>
 				{formatCell(cell, column, at.format)}
 			</th>
+		);
+	if (props.compare)
+		return (
+			<td {...inCard(at)}>
+				<Label column={column} at={at} />
+				<button
+					type="button"
+					className="dd-compare-label"
+					aria-haspopup="dialog"
+					onClick={props.compare}
+				>
+					{formatCell(cell, column, at.format)} <span aria-hidden="true">↗</span>
+				</button>
+			</td>
 		);
 	// A group that is a number is written as a number is, never cut; one with no value is named as that.
 	return isValue(column) || (isNumeric(column) && cell !== null) ? (

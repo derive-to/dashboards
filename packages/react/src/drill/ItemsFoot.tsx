@@ -14,7 +14,7 @@ function listCount(view: DrillItemsView, summary: NonNullable<DrillController["s
 }
 
 /** Items' count and sort, then Show more while there are more, with a retry when a page fails. */
-export function ItemsFoot({ d }: { d: DrillController }) {
+export function RecordCount({ d }: { d: DrillController }) {
 	const format = useDashboards();
 	const { messages } = format;
 	const view = d.items.view;
@@ -23,10 +23,17 @@ export function ItemsFoot({ d }: { d: DrillController }) {
 	const total = count === undefined ? undefined : countText(count, format);
 	const sort = sortText(view, messages);
 	return (
+		<p className="dd-records-count" aria-live="polite">
+			{messages.drillShowing(d.items.items.length, total)} · {sort}
+		</p>
+	);
+}
+
+export function ItemsFoot({ d }: { d: DrillController }) {
+	const { messages } = useDashboards();
+	if (d.items.view === undefined) return null;
+	return (
 		<>
-			<p className="dd-records-count" aria-live="polite">
-				{messages.drillShowing(d.items.items.length, total)} · {sort}
-			</p>
 			{d.items.moreError === undefined ? null : (
 				<p className="dd-tile-error" role="alert">
 					{messages.drillFailed}

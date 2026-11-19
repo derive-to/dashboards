@@ -1,0 +1,56 @@
+import type { DrillItemsView, ItemColumn } from "@derive-to/dashboards-core";
+import { useDashboards } from "../context";
+import type { recordParts } from "./item-parts";
+
+export function RecordRow(props: {
+	parts: ReturnType<typeof recordParts>;
+	field?: ItemColumn | undefined;
+	value?: string | undefined;
+	date?: string | undefined;
+	opens: boolean;
+}) {
+	const { parts, field } = props;
+	return (
+		<>
+			<span className="dd-record-name">
+				<strong>{parts.title}</strong>
+				{props.opens ? <span aria-hidden="true"> ›</span> : null}
+				{parts.value === undefined ? null : (
+					<small>
+						<span className="dd-sr-only">{props.date} </span>
+						{parts.value}
+					</small>
+				)}
+				{parts.badge === undefined ? null : (
+					<span className="dd-item-badge" data-tone={parts.badge.tone}>
+						{parts.badge.text}
+					</span>
+				)}
+			</span>
+			{field === undefined ? null : (
+				<span className="dd-record-field">
+					<span className="dd-sr-only">{field.label} </span>
+					{props.value}
+				</span>
+			)}
+		</>
+	);
+}
+
+export function RecordHeading(props: {
+	view: DrillItemsView;
+	noun?: string | undefined;
+	field?: ItemColumn | undefined;
+}) {
+	const { messages } = useDashboards();
+	const name =
+		props.view.columns.find((c) => c.member === props.view.title)?.label ??
+		props.noun ??
+		messages.drillItem;
+	return (
+		<div className="dd-record-heading" aria-hidden="true">
+			<span>{name}</span>
+			{props.field === undefined ? null : <span>{props.field.label}</span>}
+		</div>
+	);
+}

@@ -1,5 +1,6 @@
 import type { DrillAnswer, DrillBody, DrillState } from "@derive-to/dashboards-core";
 import { act, cleanup, render, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { DashboardsProvider, type DrillController, useDrill } from "../src/index";
 import { fakeClient } from "./fake";
@@ -124,4 +125,34 @@ describe("Show more after Refresh", () => {
 		await act(() => held.d?.items.more());
 		expect(ids()).toEqual(["g2-1", "g2-2"]);
 	});
+});
+
+it("opening all record fields and going back preserves the loaded pages", async () => {
+	const held: { d?: DrillController } = {};
+	function Probe() {
+		const [current, set] = useState<DrillState | undefined>(state);
+		held.d = useDrill({ state: current, onStateChange: set });
+		return null;
+	}
+	const { client } = server();
+	render(
+		<DashboardsProvider client={client} locale="en-US">
+			<Probe />
+		</DashboardsProvider>,
+	);
+	const ids = () => held.d?.items.items.map((i) => i.id);
+	await waitFor(() => {
+		expect(ids()).toEqual(["g1-1"]);
+	});
+	await act(() => held.d?.items.more());
+	act(() => {
+		held.d?.setView({ by: "items", fields: true }, "push");
+	});
+	expect(held.d?.view).toEqual({ by: "items", fields: true });
+	expect(ids()).toEqual(["g1-1", "g1-2"]);
+	act(() => {
+		held.d?.back();
+	});
+	expect(held.d?.state).toEqual(state);
+	expect(ids()).toEqual(["g1-1", "g1-2"]);
 });

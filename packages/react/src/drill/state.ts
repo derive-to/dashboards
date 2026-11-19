@@ -79,6 +79,18 @@ export function onEntry(state: DrillState, entry: string): DrillState {
 	return { ...rest, entry, view: FIRST };
 }
 
+/** Full records and their summary share one read and one accumulated set of pages. */
+export function itemFields(state: DrillState, wide: boolean): DrillState {
+	if (state.view.by !== "items") return state;
+	const { fields: _fields, ...view } = state.view;
+	return { ...state, view: wide ? { ...view, fields: true } : view };
+}
+
+export const readState = (state: DrillState | undefined) => state && itemFields(state, false);
+
+export const showsFields = (state: DrillState | undefined) =>
+	state?.view.by === "items" && state.view.fields === true;
+
 /** A key that names a drill's state exactly, for caching its answer. */
 export const drillKey = (state: DrillState) => JSON.stringify(state);
 

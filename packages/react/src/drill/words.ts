@@ -15,6 +15,7 @@ export type DrillMessages = {
 	/** "396 tasks with Hours (57 without)": a value that counts only rows with its field set. */
 	drillWith: (rows: string, operand: string, without: string | undefined) => string;
 	/** "42% of the total" for a first step, "39% of Open" deeper. */
+	drillMetricTotal?: (metric: string) => string;
 	drillShare: (percent: string, of: string | undefined) => string;
 	/** The value now differs from the one the chart was drawn with (same viewer only). */
 	drillMoved: (now: string, then: string) => string;
@@ -30,6 +31,7 @@ export type DrillMessages = {
 	drillHint: string;
 	/** A Breakdown's field picker. */
 	drillBy: string;
+	drillGroupedBy?: (field: string) => string;
 	/** "Showing 12 of 36", or "Showing 12" when the total is not known. */
 	drillShowing: (shown: number, total?: string) => string;
 	drillSort: Record<"records" | "value" | "count", string>;
@@ -107,7 +109,7 @@ export const ENGLISH_DRILL: DrillMessages = {
 	drillViews: {
 		breakdown: "Breakdown",
 		trend: "Over time",
-		items: "Items",
+		items: "Records",
 		explanation: "Explanation",
 	},
 	drillBack: "Back",
@@ -115,7 +117,8 @@ export const ENGLISH_DRILL: DrillMessages = {
 	drillRows: (count) => `${count} rows`,
 	drillWith: (rows, operand, without) =>
 		`${rows} with ${operand}${without === undefined ? "" : ` (${without} without)`}`,
-	drillShare: (percent, of) => `${percent} of ${of ?? "the total"}`,
+	drillMetricTotal: (metric) => `the total for “${metric}”`,
+	drillShare: (percent, of) => `${percent} of ${of ?? "the tile total"}`,
 	drillMoved: (now, then) => `${now} now, ${then} when the chart loaded`,
 	drillRefresh: "Refresh",
 	drillYours: (noun) => `Counts include only ${noun} you can see.`,
@@ -123,14 +126,15 @@ export const ENGLISH_DRILL: DrillMessages = {
 	drillEarlier: (range) => `The period before · ${range}`,
 	drillHint: "Open details",
 	drillBy: "Break down by",
+	drillGroupedBy: (field) => `Grouped by ${field}`,
 	drillShowing: (shown, total) =>
 		total === undefined ? `Showing ${String(shown)}` : `Showing ${String(shown)} of ${total}`,
 	drillSort: { records: "in record order", value: "highest first", count: "most rows first" },
 	drillSorted: (field, dir, time) =>
 		time ? (dir === "desc" ? "newest first" : "oldest first") : `by ${field}`,
-	drillList: "List",
-	drillTable: "Table",
-	drillNoItems: "No items match.",
+	drillList: "Summary",
+	drillTable: "All fields",
+	drillNoItems: "No matching records.",
 	drillNoGroups: "Nothing to show here.",
 	drillNoMatch: "No values match the search.",
 	drillFailed: "Couldn't load.",
@@ -174,5 +178,5 @@ export const ENGLISH_DRILL: DrillMessages = {
 	},
 	drillReasons: { ...DRILL_REASONS },
 	drillOpenInBuilder: "Open in builder",
-	drillSee: (count) => `See ${count}`,
+	drillSee: () => "View details",
 };

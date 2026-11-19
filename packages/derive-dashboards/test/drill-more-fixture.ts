@@ -67,6 +67,20 @@ const doc: Doc = {
 	meta: { title: "Sales" },
 	tabs: [{ id: "main", title: "Main", layout: [] }],
 	widgets: {
+		outcomes: {
+			kind: "table",
+			title: "Outcomes",
+			queries: {
+				main: sale("won", {
+					measures: [
+						{ id: "won", measure: "sale.won" },
+						{ id: "deals", measure: "sale.deals" },
+						{ id: "rate", measure: "sale.winRate" },
+					],
+					time: { dimension: "sale.at", range: { from: "2026-11-08", to: "2026-11-15" } },
+				}),
+			},
+		},
 		revenue: { kind: "bar", title: "Revenue", queries: { main: sale("revenue") } },
 		buyers: { kind: "bar", title: "Buyers", queries: { main: sale("buyers") } },
 		winRate: { kind: "bar", title: "Win rate", queries: { main: sale("winRate") } },
@@ -160,7 +174,7 @@ export type Body = Record<string, unknown> & {
 	};
 };
 
-async function post(path: string, body: unknown): Promise<Body> {
+export async function post(path: string, body: unknown): Promise<Body> {
 	const response = await dash.handler(
 		new Request(`http://app.test/api/dashboards${path}`, {
 			method: "POST",

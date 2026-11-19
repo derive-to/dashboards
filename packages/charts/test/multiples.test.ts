@@ -70,7 +70,7 @@ describe("small multiples", () => {
 		expect([name.size, name.fill, name.weight]).toEqual([
 			TEXT.name.size,
 			TEXT.name.fill,
-			undefined,
+			TEXT.name.weight,
 		]);
 		expect([value.size, value.fill, value.weight]).toEqual([
 			TEXT.value.size,

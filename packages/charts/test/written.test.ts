@@ -49,9 +49,7 @@ describe("a funnel's share that is not nothing", () => {
 			{ measure: people },
 			env,
 		);
-		expect(stopsOf(scene)[1]?.items[0]?.aside).toBe(
-			"<0.1% of the first step, <0.1% of the step before",
-		);
+		expect(stopsOf(scene)[1]?.items[0]?.aside).toBe("<0.1% of the first step");
 		expect(scene.summary).not.toContain(" 0%");
 	});
 });

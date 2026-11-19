@@ -138,6 +138,18 @@ export type DrillGroupedView = {
 	rankedBy?: string;
 };
 
+/** The tile's measures grouped together within a sealed selection. */
+export type DrillComparisonView = {
+	by: "comparison";
+	answer: Omit<Result, "receipt"> & {
+		receipt: Omit<Receipt, "queryHash" | "filter"> & Partial<Pick<Receipt, "queryHash" | "filter">>;
+		unreadable?: true;
+	};
+	drill: SealedAnswer;
+	thenBy?: DrillField;
+	omitted?: true;
+};
+
 /** A record column as Items show it: with its number format when the model gives one. */
 export type ItemColumn = RecordColumn & { format?: NumberFormat; unit?: string };
 
@@ -189,9 +201,9 @@ export type DrillExplanationView = { by: "explanation"; operands: DrillOperand[]
 
 /** A drill's answer: its summary, its path as breadcrumbs, its state normalized, and its view. */
 export type DrillAnswer = {
-	/** Absent when the request said it already has it (`summary: false`). */
+	/** Absent for a group comparison or when the request said it already has it (`summary: false`). */
 	summary?: DrillSummary;
 	path: DrillCrumb[];
 	state: DrillState;
-	view: DrillGroupedView | DrillItemsView | DrillExplanationView;
+	view: DrillGroupedView | DrillComparisonView | DrillItemsView | DrillExplanationView;
 };

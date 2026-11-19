@@ -37,12 +37,25 @@ const openRow = async () => {
 };
 
 describe("<Dashboard> drills as is", () => {
-	it("opens a table row's drill beside the dashboard, titled by the tile and its value", async () => {
+	it("opens a table row's drill over the dashboard, titled by the tile and its value", async () => {
 		const drills = show();
 		const panel = await openRow();
+		expect(screen.getByRole("dialog", { name: "By status" }).contains(panel)).toBe(true);
 		expect(within(panel).getByRole("navigation").textContent).toContain("open");
 		expect(drills[0]?.state.path).toEqual(["status#0"]);
 		expect(await within(panel).findByText("Core")).toBeTruthy();
+	});
+
+	it("dismisses the drawer from its backdrop and keeps a press that started inside it", async () => {
+		show();
+		const panel = await openRow();
+		const drawer = screen.getByRole("dialog", { name: "By status" });
+		fireEvent.pointerDown(panel);
+		fireEvent.pointerUp(drawer);
+		expect(drawer.isConnected).toBe(true);
+		fireEvent.pointerDown(drawer);
+		fireEvent.pointerUp(drawer);
+		expect(screen.queryByRole("dialog")).toBeNull();
 	});
 
 	it("loads under Strict Mode, whose quick unmount and mount does not abort the read", async () => {
@@ -80,7 +93,7 @@ describe("<Dashboard> drills as is", () => {
 		expect(drills[0]?.state.path).toEqual(["num#0"]);
 	});
 
-	it("goes a step deeper from a Breakdown bar; Back walks up to the view it left, then closes", async () => {
+	it("goes a step deeper from a Breakdown bar; Back walks up to the view it left and Close returns to the board", async () => {
 		const changes: string[] = [];
 		show({
 			onViewChange: (view, { history }) => {
@@ -90,8 +103,8 @@ describe("<Dashboard> drills as is", () => {
 		const panel = await openRow();
 		fireEvent.click(await within(panel).findByRole("button", { name: /Core/u }));
 		expect(await within(panel).findByText("Fix login")).toBeTruthy();
-		fireEvent.click(within(panel).getByRole("button", { name: "‹ Back" }));
-		fireEvent.click(within(panel).getByRole("button", { name: "‹ Back" }));
+		fireEvent.click(within(panel).getByRole("button", { name: "Back" }));
+		fireEvent.click(within(panel).getByRole("button", { name: "Close" }));
 		expect(changes).toEqual([
 			"push:1",
 			"replace:1",
@@ -120,7 +133,7 @@ describe("<Dashboard> drills as is", () => {
 		const onItem = vi.fn<(item: unknown, context: unknown) => void>();
 		show({ itemHref: (item) => `/tasks/${item.id}`, onItem });
 		const panel = await openRow();
-		fireEvent.click(within(panel).getByRole("tab", { name: "Items" }));
+		fireEvent.click(within(panel).getByRole("tab", { name: "Records" }));
 		const link = await within(panel).findByRole("link", { name: /Fix login/u });
 		expect(link.getAttribute("href")).toBe("/tasks/t1");
 		fireEvent.click(link, { button: 0 });

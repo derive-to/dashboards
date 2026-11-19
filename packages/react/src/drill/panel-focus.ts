@@ -59,8 +59,8 @@ export function useFocusReturn(panel: RefObject<HTMLElement | null>, widgetId: s
  * On a phone, a tap first shows the value and a button to see the rows (Rules: no hover there),
  * then the full page. Elsewhere the panel opens whole.
  */
-export function usePeek(): [boolean, () => void] {
-	const [peek, setPeek] = useState(onPhone);
+export function usePeek(startFull: boolean): [boolean, () => void] {
+	const [peek, setPeek] = useState(() => !startFull && onPhone());
 	return [
 		peek,
 		() => {

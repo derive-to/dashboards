@@ -72,14 +72,13 @@ export function TableTile(props: TileRendererProps) {
 		if (hidden <= ROWS_DRAWN) table.current?.focus();
 		drawMore();
 	};
-	const compact = displayOf("table", props.widget.display).compact === true;
-	const onSort = sortable(rows) ? setSort : undefined;
+	const display = displayOf("table", props.widget.display);
 	return (
 		<>
 			<table
 				ref={table}
 				className="dd-table"
-				data-density={compact ? "compact" : undefined}
+				data-density={display.compact === true ? "compact" : undefined}
 				data-layout={fit === "columns" ? undefined : fit}
 				role={cards ? "table" : undefined}
 				tabIndex={-1}
@@ -88,7 +87,7 @@ export function TableTile(props: TileRendererProps) {
 				<Head
 					columns={columns}
 					sort={sort}
-					onSort={onSort}
+					onSort={sortable(rows) ? setSort : undefined}
 					cards={cards}
 					messages={props.messages}
 				/>
@@ -104,6 +103,7 @@ export function TableTile(props: TileRendererProps) {
 							cards={cards}
 							ruled={isTotal(rows[drawn[i + 1] ?? -1] ?? [])}
 							drill={props.drill}
+							comparisons={display.comparisons}
 						/>
 					))}
 				</tbody>

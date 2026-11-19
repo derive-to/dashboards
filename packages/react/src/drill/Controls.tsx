@@ -1,7 +1,8 @@
 import type { Grain } from "@derive-to/dashboards-core";
 import { useEffect, useState } from "react";
 import { useDashboards } from "../context";
-import { formatCell, formatInstantAt } from "../format";
+import { formatCell } from "../format";
+import { TrendPeriod } from "./Notes";
 import type { DrillController } from "./useDrill";
 
 /** Over time's range in words and its grain picker. */
@@ -10,16 +11,9 @@ function TrendControls({ d }: { d: DrillController }) {
 	const { messages } = format;
 	const shown = d.shown;
 	if (shown?.by !== "trend") return null;
-	const zone = d.summary?.receipt.calendar.timezone;
-	const range = shown.range;
-	const day = (text: string) => formatInstantAt(text, "day", format.locale, zone);
 	return (
 		<div className="dd-drill-controls">
-			{range === undefined ? null : (
-				<span className="dd-drill-range">
-					{messages.drillRange(day(range.from), day(range.to))}
-				</span>
-			)}
+			<TrendPeriod range={shown.range} summary={d.summary} />
 			{(shown.grains ?? []).length < 2 ? null : (
 				<label className="dd-drill-by">
 					<span className="dd-sr-only">{messages.drillViews.trend}</span>

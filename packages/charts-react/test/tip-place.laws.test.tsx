@@ -93,7 +93,7 @@ const BAR_PLACES = BAR_BOXES.flatMap((box) =>
 		return reach.flatMap((row) =>
 			[row.end, ...range(0, box.width, 40)].map((x) => {
 				const anchor = { x, y: (row.top + row.bottom) / 2, row, rows: reach };
-				return { box, tip, row, reach, place: tipPlace(anchor, tip, box) };
+				return { box, tip, row, reach, anchor, place: tipPlace(anchor, tip, box) };
 			}),
 		);
 	}),
@@ -118,6 +118,18 @@ describe("a ranked bar's tooltip", () => {
 
 	it("never covers its own row's bar, tick or number", () => {
 		expect(BAR_PLACES.filter((p) => covers(p.place, p.tip, inkOf(p.row)))).toEqual([]);
+	});
+
+	it("leaves space around the pointer on a ranked row", () => {
+		const nearPointer = BAR_PLACES.filter(({ anchor, place, tip }) =>
+			covers(place, tip, {
+				left: anchor.x - 8,
+				right: anchor.x + 8,
+				top: anchor.y - 8,
+				bottom: anchor.y + 8,
+			}),
+		);
+		expect(nearPointer.length).toBe(0);
 	});
 
 	it("on its row's line, covers no other row's ink either", () => {

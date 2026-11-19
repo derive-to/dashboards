@@ -168,7 +168,7 @@ describe("filters and rows", () => {
 		});
 	});
 
-	it("opens the rows behind a tile in the side panel, not a dialog, a page at a time", async () => {
+	it("opens the rows behind a tile in the drawer, a page at a time", async () => {
 		render(
 			<DashboardsProvider client={fakeClient([])} locale="en-US">
 				<Dashboard id="default:acme" />
@@ -177,8 +177,8 @@ describe("filters and rows", () => {
 		const rows = await screen.findByRole("button", { name: "Rows behind Open tasks" });
 		fireEvent.click(rows);
 		const panel = await screen.findByRole("complementary", { name: "Open tasks" });
-		expect(screen.queryByRole("dialog")).toBeNull();
-		fireEvent.click(within(panel).getByRole("tab", { name: "Items" }));
+		expect(screen.getByRole("dialog", { name: "Open tasks" }).contains(panel)).toBe(true);
+		fireEvent.click(within(panel).getByRole("tab", { name: "Records" }));
 		expect(await within(panel).findByText("Fix login")).toBeTruthy();
 		fireEvent.click(within(panel).getByRole("button", { name: "Show more" }));
 		expect(await within(panel).findByText("Ship export")).toBeTruthy();

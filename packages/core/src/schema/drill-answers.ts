@@ -146,5 +146,21 @@ export const drillAnswerSchema = z.looseObject({
 	summary: summary.exactOptional(),
 	path: z.array(crumb),
 	state: drillStateSchema,
-	view: z.union([grouped, items, explanation]),
+	view: z.union([
+		grouped,
+		items,
+		explanation,
+		z.looseObject({
+			by: z.literal("comparison"),
+			answer: grouped.shape.answer.extend({
+				receipt: receipt.extend({
+					queryHash: receipt.shape.queryHash.exactOptional(),
+					filter: receipt.shape.filter.exactOptional(),
+				}),
+			}),
+			drill: sealedAnswer,
+			thenBy: field.exactOptional(),
+			omitted: z.literal(true).exactOptional(),
+		}),
+	]),
 }) satisfies z.ZodType<DrillAnswer>;

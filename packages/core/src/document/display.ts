@@ -11,15 +11,19 @@ import type { Doc, Widget } from "./types";
 // here without the schema library, so the reducer and a browser read it too.
 
 /** The types an option may have. */
-type OptionType = "boolean" | "text" | "texts" | "colors";
+type OptionType = "boolean" | "text" | "texts" | "colors" | "comparisons";
 
-type ValueOf<T> = T extends "boolean"
-	? boolean
-	: T extends "text"
-		? string
-		: T extends "texts"
-			? readonly string[]
-			: Readonly<Record<string, string>>;
+type ComparisonFields = readonly [string] | readonly [string, string];
+
+type ValueOf<T> = T extends "comparisons"
+	? Readonly<Record<string, ComparisonFields>>
+	: T extends "boolean"
+		? boolean
+		: T extends "text"
+			? string
+			: T extends "texts"
+				? readonly string[]
+				: Readonly<Record<string, string>>;
 
 /** Options every widget takes. */
 const SHARED = { keepDateRange: "boolean", empty: "text" } as const;
@@ -28,7 +32,13 @@ const CHART = { ...SHARED, colors: "colors" } as const;
 /** The options of each kind of widget the library draws, and each option's type. */
 export const DISPLAY_OPTIONS = {
 	number: { ...SHARED, value: "text", secondary: "text" },
-	table: { ...SHARED, bars: "texts", heat: "texts", compact: "boolean" },
+	table: {
+		...SHARED,
+		bars: "texts",
+		heat: "texts",
+		compact: "boolean",
+		comparisons: "comparisons",
+	},
 	list: { ...SHARED, title: "text", subtitle: "texts", avatar: "text", meta: "text", href: "text" },
 	line: CHART,
 	bar: { ...CHART, against: "text" },
@@ -48,6 +58,8 @@ export const DISPLAY_HELP: Readonly<Record<string, string>> = {
 		"A query entry a number tile shows as a second, smaller figure under the number, beside its label.",
 	bars: "Query entries drawn with a bar in each cell, as long as the value is beside the column's largest.",
 	heat: "Query entries whose cells are shaded by their value, darker for more.",
+	comparisons:
+		"For a value of the first grouping column, name the drill field for its comparison table and optionally the field to expand each group by.",
 	compact: "Draw a table's rows closer together.",
 	colors: "A colour per series, by the series' label: any CSS colour.",
 	against:
@@ -90,6 +102,19 @@ const TYPES: Record<OptionType, OptionRule> = {
 	texts: {
 		fits: (v) => Array.isArray(v) && v.every((entry) => isText(entry)),
 		takes: "a list of texts",
+	},
+	comparisons: {
+		fits: (v) =>
+			isRecord(v) &&
+			Object.values(v).every(
+				(fields) =>
+					Array.isArray(fields) &&
+					fields.length > 0 &&
+					fields.length <= 2 &&
+					fields.every((field) => typeof field === "string" && field.trim().length > 0) &&
+					new Set(fields).size === fields.length,
+			),
+		takes: "one or two distinct drill fields for each group value",
 	},
 	colors: {
 		fits: (v) => isRecord(v) && Object.values(v).every((color) => isText(color)),

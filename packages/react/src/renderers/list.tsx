@@ -122,7 +122,7 @@ export function ListTile(props: TileRendererProps) {
 					lead: shown.avatar === undefined ? undefined : initials(text(line, shown.avatar)),
 					value: text(line, shown.meta),
 				};
-				const body = <RowBody row={row} family="lines" />;
+				const body = <RowBody row={row} />;
 				const href = shown.href === undefined ? undefined : linkOf(shown.href, line);
 				return (
 					<li key={JSON.stringify(cells)}>

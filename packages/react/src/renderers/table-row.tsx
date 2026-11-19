@@ -1,4 +1,10 @@
-import { isMark, type ResultCell, type ResultColumn } from "@derive-to/dashboards-core";
+import {
+	type DisplayOf,
+	isMark,
+	type ResultCell,
+	type ResultColumn,
+	roleOf,
+} from "@derive-to/dashboards-core";
 import { memo } from "react";
 import { isValue } from "../columns";
 import type { TileDrill } from "../drill/props";
@@ -25,6 +31,7 @@ export type RowProps = Pick<CellAt, "format" | "measured" | "place" | "cards"> &
 	columns: readonly ResultColumn[];
 	/** Whether the total is the next row: this one's rule is then drawn in full. */
 	ruled: boolean;
+	comparisons?: DisplayOf<"table">["comparisons"];
 	drill?: TileDrill | undefined;
 };
 
@@ -34,11 +41,34 @@ const markOf = (cells: readonly ResultCell[]) => {
 	return isSummary(cells) ? "other" : undefined;
 };
 
+function groupName(value: ResultCell | undefined) {
+	if (value === null || value === undefined || isMark(value)) return;
+	return typeof value === "object" ? value.v : String(value);
+}
+
+function compareLabel(props: RowProps) {
+	if (!props.comparisons || !props.drill?.compare || isSummary(props.cells)) return;
+	const place = props.columns.findIndex((c) => roleOf(c) === "dimension");
+	const name = groupName(props.cells[place]);
+	if (name === undefined || !Object.hasOwn(props.comparisons, name)) return;
+	const fields = props.comparisons[name];
+	if (!fields) return;
+	const [member, thenBy] = fields;
+	const open = props.drill.compare(props.cells, {
+		by: "comparison",
+		member,
+		...(thenBy !== undefined && { thenBy }),
+	});
+	return open && { open, place };
+}
+
 /** One table row. A row that folds dimensions is a summary, labelled where it folds them. */
-function RowOf({ cells, columns, ruled, drill, ...at }: RowProps) {
+function RowOf(props: RowProps) {
+	const { cells, columns, ruled, drill, ...at } = props;
+	const compare = compareLabel(props);
 	const mark = markOf(cells);
 	// One line: the row is the mark. Several: each value cell drills its own line.
-	const whole = drill?.props(cells);
+	const whole = compare ? undefined : drill?.props(cells);
 	const cellMarks = (column: ResultColumn | undefined) =>
 		whole === undefined && column !== undefined && isValue(column)
 			? drill?.props(cells, column.id)
@@ -62,6 +92,7 @@ function RowOf({ cells, columns, ruled, drill, ...at }: RowProps) {
 						span={span}
 						at={cellAt}
 						marks={cellMarks(column)}
+						compare={compare?.place === place ? compare.open : undefined}
 					/>
 				);
 			})}

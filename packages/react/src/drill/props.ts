@@ -31,6 +31,11 @@ export type DrillMarkProps = {
  */
 export type TileDrill = {
 	props: (row: number | readonly ResultCell[], entry?: string) => DrillMarkProps | undefined;
+	/** Open every measure of a group together, if the server sealed the row. */
+	compare?: (
+		row: readonly ResultCell[],
+		view: Extract<DrillView, { by: "comparison" }>,
+	) => (() => void) | undefined;
 	open: (row: number | readonly ResultCell[] | undefined, entry?: string) => void;
 	/** The whole tile, as its Rows button opens it: on Items unless another view is named. */
 	openAll: (entry?: string, view?: DrillView) => void;
@@ -91,7 +96,7 @@ export function tileDrill(a: {
 	const single = answer.columns.filter(isLine).length <= 1;
 	// A mark of an answer with more than one line must name its line: never guess the first.
 	const stateOf = (row: Row | undefined, entry?: string, view?: DrillView) =>
-		entry === undefined && !single
+		entry === undefined && !single && view?.by !== "comparison"
 			? undefined
 			: drillFrom(a.origin, answer.drill, {
 					...(row === undefined ? {} : { row: at(answer, row) }),
@@ -106,6 +111,14 @@ export function tileDrill(a: {
 	return {
 		open: (row, entry) => {
 			open(row, entry);
+		},
+		compare: (row, view) => {
+			const state = stateOf(row, undefined, view);
+			return state === undefined
+				? undefined
+				: () => {
+						a.onDrill(state);
+					};
 		},
 		openAll: (entry, view) => {
 			open(undefined, entry ?? (single ? undefined : firstLine), view ?? ITEMS);

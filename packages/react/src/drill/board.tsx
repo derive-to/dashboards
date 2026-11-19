@@ -1,10 +1,11 @@
 import type { DrillOrigin, DrillState } from "@derive-to/dashboards-core";
 import { type ReactNode, useMemo, useRef } from "react";
+import { useDashboards } from "../context";
 import type { TileSource } from "../tile-keys";
 import type { Board } from "../useBoard";
+import { DrillDrawer } from "./DrillDrawer";
 import { type DrillHost, DrillHostContext } from "./host";
 import type { ItemOptions } from "./Items";
-
 import { DrillPanel } from "./lazy";
 
 /** A drill about to open: the host may take it (`preventDefault`) and open it its own way. */
@@ -30,7 +31,7 @@ function documentOf(source: TileSource): Document {
 /**
  * The dashboard's drill host: where a drill into each tile starts (this dashboard, the picks
  * set, the document shown) and what a click does: tell the host (`onDrill`), then, unless it
- * took the drill, open it beside the dashboard as a step Back undoes. Null when drilling is off.
+ * took the drill, open its drawer as a step Back undoes. Null when drilling is off.
  */
 function useDrillHost(
 	dashboardId: string,
@@ -68,20 +69,29 @@ function useDrillHost(
 	}, [dashboardId, picks, source, props.drill]);
 }
 
-/** The drill open beside the dashboard, in the side slot review and history use. */
+/** Open details over the board so the originating chart keeps its scale and position. */
 export function DrillSide({ board, props }: { board: Board; props: DashboardDrillProps }) {
+	const { messages } = useDashboards();
 	const { drill } = board.view;
 	if (drill === undefined || drill.origin.kind !== "dashboard") return null;
 	const widget = board.shown?.doc.widgets[drill.origin.widgetId];
+	const title = widget?.title ?? messages.drillTitle;
 	return (
-		<DrillPanel
-			{...props}
-			state={drill}
-			title={widget?.title ?? ""}
-			onStateChange={(next, history) => {
-				board.view.setDrill(next, history);
+		<DrillDrawer
+			title={title}
+			close={() => {
+				board.view.setDrill(undefined, "push");
 			}}
-		/>
+		>
+			<DrillPanel
+				{...props}
+				state={drill}
+				title={title}
+				onStateChange={(next, history) => {
+					board.view.setDrill(next, history);
+				}}
+			/>
+		</DrillDrawer>
 	);
 }
 
@@ -105,7 +115,7 @@ export function DrillScope(props: {
 			<div
 				className="dd-dashboard"
 				data-editing={board.edit.draft !== undefined}
-				data-panel={panel !== undefined || drilling}
+				data-panel={panel !== undefined}
 				data-drill={panel === undefined && drilling}
 			>
 				{props.children}

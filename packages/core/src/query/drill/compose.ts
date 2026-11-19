@@ -16,6 +16,8 @@ export type DrillInput = {
 	drill: Drill;
 	readable: Readable;
 	clock: DrillClock;
+	/** A group comparison reads every line together. */
+	comparison?: true;
 };
 
 const refuse = (message: string): never => {
@@ -87,7 +89,7 @@ export function composeDrill(input: DrillInput): WireQuery {
 	const [only, ...more] = parts;
 	const around = aroundCalcs(query);
 	const calc = (query.calc ?? []).filter((c) => !around.has(c.id));
-	checkLine(query, drill);
+	if (!input.comparison || drill.measure !== undefined) checkLine(query, drill);
 	const time = drilledTime(input.model, query, drill.steps, input.clock);
 	return {
 		kind: query.kind,

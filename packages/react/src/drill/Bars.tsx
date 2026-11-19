@@ -2,6 +2,7 @@ import { type DrillGroupedView, isMark, type ResultCell, roleOf } from "@derive-
 import { useDashboards } from "../context";
 import { formatBucket, formatCell, plotValue } from "../format";
 import { rowEntry } from "./state";
+import { Columns } from "./Trend";
 
 type Format = ReturnType<typeof useDashboards>;
 
@@ -39,7 +40,7 @@ const lineAt = (view: DrillGroupedView, entry: string | undefined) => {
 	return named >= 0 ? named : view.answer.columns.findIndex((c) => roleOf(c) === "measure");
 };
 
-type Bar = { name: string; width: number; negative: boolean; text: string };
+export type Bar = { name: string; width: number; negative: boolean; text: string };
 
 /** A change with its sign: "+6" when it went up. */
 const signed = (text: string, size: number) =>
@@ -147,44 +148,6 @@ function changeLine(
 	return format.messages.drillVersus(
 		formatCell(total[before] ?? null, columns[at], format),
 		signed(formatCell(total[change] ?? null, columns[change], format), size),
-	);
-}
-
-/** Over time as columns, oldest to newest: each bucket a column to scale, a button when it goes deeper. */
-function Columns(props: { bars: ReturnType<typeof barsOf>; onOpen: (selection: string) => void }) {
-	return (
-		<ol className="dd-drill-columns">
-			{props.bars.map(({ bar, selection }, i) => {
-				const label = `${bar.name}, ${bar.text}`;
-				const column = (
-					<span
-						className="dd-drill-column"
-						data-negative={bar.negative}
-						style={{ blockSize: `${Math.max(bar.width, 2)}%` }}
-					/>
-				);
-				return (
-					// biome-ignore lint/suspicious/noArrayIndexKey: buckets are in time order; a bucket's place is its identity.
-					<li key={i} title={label}>
-						{selection === undefined ? (
-							<span role="img" aria-label={label}>
-								{column}
-							</span>
-						) : (
-							<button
-								type="button"
-								aria-label={label}
-								onClick={() => {
-									props.onOpen(selection);
-								}}
-							>
-								{column}
-							</button>
-						)}
-					</li>
-				);
-			})}
-		</ol>
 	);
 }
 

@@ -123,7 +123,13 @@ export function Tip({ scene, stop, pointer, hint, chosen, noValue, more }: TipAt
 		tip.style.transform = `translate(${String(Math.round(place.left))}px, ${String(Math.round(place.top))}px)`;
 	}, [scene, stop, pointer, hint, chosen, noValue, rows]);
 	return (
-		<div ref={ref} className="dd-c-tip" aria-hidden="true" style={TIP}>
+		<div
+			ref={ref}
+			className="dd-c-tip"
+			data-single={stop.items.length === 1 || undefined}
+			aria-hidden="true"
+			style={TIP}
+		>
 			<div className="dd-c-tip-title">
 				{stop.title}
 				{stop.note === undefined ? null : <span className="dd-c-tip-note">{stop.note}</span>}

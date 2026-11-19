@@ -18,11 +18,11 @@ import {
 } from "@derive-to/dashboards-core/engine";
 import { clockOf, drillRead } from "./drill-access";
 import { otherChange } from "./drill-change";
-import { pathDigest } from "./drill-identity";
+import { sealedView } from "./drill-group-seal";
 import type { Opened } from "./drill-open";
-import { drawnOf, sealAnswer } from "./drill-seal";
 import { numberOf } from "./drill-totals";
-import type { Answered } from "./execute";
+
+export { compareGroups } from "./drill-comparison";
 
 /** A group of this many rows or fewer opens on its items. */
 const SMALL_GROUP = 20;
@@ -35,6 +35,7 @@ const unsupported = (reason: string): never => {
 };
 
 /** What decides the view a drill opens on: what it can show, how many rows, the fields offered. */
+export type MetricView = Exclude<DrillView, { by: "comparison" }>;
 type Choice = Pick<DrillSummary, "can" | "itemCount" | "offered">;
 
 /**
@@ -42,7 +43,7 @@ type Choice = Pick<DrillSummary, "can" | "itemCount" | "offered">;
  * a formula's Explanation, else Items for a small group, else Breakdown by the first offered field (`first` lets a Breakdown
  * that finds one value try the next), else Over time, else Items.
  */
-function firstView(summary: Choice): DrillView & { first?: true } {
+function firstView(summary: Choice): MetricView & { first?: true } {
 	// A formula opens on what it is made of.
 	if (summary.can.explanation.ok) return { by: "explanation" };
 	const count = summary.itemCount === undefined ? undefined : numberOf(summary.itemCount);
@@ -57,7 +58,7 @@ function firstView(summary: Choice): DrillView & { first?: true } {
  * The view a drill shows, normalized: Breakdown with no field picks the first view by the rules;
  * a view the drill cannot show is refused with its reason.
  */
-export function chosenView(view: DrillView, summary: Choice): DrillView & { first?: true } {
+export function chosenView(view: MetricView, summary: Choice): MetricView & { first?: true } {
 	const chosen = view.by === "breakdown" && view.member === undefined ? firstView(summary) : view;
 	const can = summary.can[chosen.by];
 	if (!can.ok) unsupported(can.reason);
@@ -82,20 +83,6 @@ function grainsFor(range: { from: string; to: string } | undefined): Grain[] {
 		["year", 365],
 	];
 	return sizes.filter(([, d]) => days / d >= 2 && days / d <= 400).map(([g]) => g);
-}
-
-/** An answer of a view sealed once, under this drill's execution and path. */
-async function sealedView(
-	o: Opened,
-	answer: Answered,
-	extra: { limited?: boolean; search?: { member: string; text: string } },
-) {
-	const parent = await pathDigest(o.drill.steps);
-	const range = answer.receipt.range;
-	return sealAnswer(o.scope, drawnOf(answer, answer.rows, range, extra), {
-		exec: o.pinned.id,
-		parent,
-	});
 }
 
 /** Over time: the line's population by its time field, at a grain that fits, its range and grains. */
