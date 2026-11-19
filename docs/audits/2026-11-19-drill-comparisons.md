@@ -1,0 +1,48 @@
+# Embedded dashboard styling and drill comparisons
+
+**Release held.** The final candidate was `4a43d97497b5b1d43928b8ca40e8cbeda7e6e356`, compared with `a6d28c9ef9feef0128bf63a9384f638a7556de73`. All nine engineering gates passed, including 2,603 runtime tests. Five reviews reached 90. Performance scored 83. No final reviewer reported a blocker. The [full audit](../../.agents/skills/full-audit/SKILL.md) requires 90 in every review and ends after three rounds in fix mode. No feature branch was pushed or package published as part of this audit.
+
+| Review | Round 1 | Round 2 | Round 3 | Final blockers | Local reviewer report |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Engineering | 84 | 91 | 92 | 0 | `.audit/eng.md` |
+| Developer experience | 80 | 86 | 91 | 0 | `.audit/dx.md` |
+| User experience | 68 | 82 | 90 | 0 | `.audit/ux.md` |
+| Performance | 91 | 84 | **83** | 0 | `.audit/perf.md` |
+| Specification, Opus | 88 | 97 | 97 | 0 | `.audit/spec.md` |
+| Specification, Sol | Incomplete | 88 | 95 | 0 | `.audit/sol.md` |
+
+All rounds used [the same rubric](../../.agents/skills/full-audit/references/bar.md), blob `97d9a4cb52fd80a4028b6fe24c8586f44169ad1c`. Scores belong to the indicated commits. Each round used fresh reviewers. The candidate is on the local branch `design/embedded-dashboard-styling`. The set of measured workloads grew to include one million source rows and 850 already-loaded records in the final round.
+
+## What held the release
+
+| Workload | Final candidate | Independent check and repair to evaluate |
+| --- | --- | --- |
+| Group comparison on a large source | The server issues a total query, a top-groups query and a query for Other. In PGlite the reviewer measured median request times of 78 ms at 100,000 source rows and 738 ms at one million. | The rerun at 100,000 rows took 76 ms and emitted three queries. A separate million-row SQL benchmark took 638 ms for the three-query shape and 314 ms for a prototype that ranked the groups and aggregated once more. Its equality join drops null coupon keys. A replacement must preserve null groups, exact and filtered totals, distinct counts, ratios and viewer scope. [Comparison query](../../packages/derive-dashboards/src/drill-comparison.ts) |
+| Opening All fields after loading many pages | The full table mounts every loaded row. With 850 records, the dialog held 7,684 elements. | Five switches to All fields took 13–17 ms at 250 records and 37–49 ms at 850 in T3’s built-in browser. Rendering only the visible rows would need to preserve keyboard navigation, screen-reader access, pinned record names and previously loaded pages. [Records table](../../packages/react/src/drill/Items.tsx) |
+| Moving across a long trend | Every column rerenders when the active period changes. At 2,000 periods the test-DOM benchmark measured about 18 ms of React render time per hover step. | Reusing unchanged columns brought React time to 10.5 ms. Median time for the whole hover step fell from 28.5 to 14.2 ms in the scratch build. At 30 periods the candidate took 1.75 ms per step. [Trend columns](../../packages/react/src/drill/Trend.tsx) |
+
+The SQL fixtures ran locally against synthetic data. The table measurements used a browser at 1280 × 800. The trend measurements used React’s profiler and a test DOM. The three workloads measure different costs. The prototype changes are outside the candidate.
+
+## Viewer and host findings
+
+**Rows on a phone.** Opus verified 35 of 36 claims. Sol recorded 34 of 34 numbered statements as passing. They differed on “Rows on a tile opens Records.” The underlying view is `items`, but the phone initially shows the value and a **View details** button. An independent Chromium check with touch input at 375 × 812 found zero visible records after the first tap and 50 after the second. Tapping a metric also opened its intended preview. The explicit Rows action should open Records on the first tap. On desktop it already does. [Panel](../../packages/react/src/drill/DrillPanel.tsx)
+
+**Phone layout and keyboard access.** At 375 px, “Acceptance rate” split after “Acceptan” in a 71 px column. Expanded plan names also wrapped mid-word. The comparison needs column widths that leave room for headings while keeping numbers aligned when a group expands. The three drill tabs lack associated tab panels, an existing accessibility gap. The empty-state wording and a 4.24:1 accent-on-tint token pair remain leads. Reviewers did not observe unreadable text using that pair. [Theme](../../packages/react/theme.css) · [Tabs](../../packages/react/src/drill/DrillTabs.tsx)
+
+**Ranking.** The first displayed measure determines the ten named comparison groups. With acceptance rate first, a coupon accepted once in one offer ranked first. A coupon accepted seven times in twenty offers fell under Other. The total still included all 132 offers. The comparison follows the documented rule. The standard Breakdown instead ranks a rate by the number of underlying rows. [Table contract](../react.md) · [Comparison query](../../packages/derive-dashboards/src/drill-comparison.ts)
+
+**Host errors and integration.** Invalid code-defined dashboards fail at startup with field-level issues, but the outer `400 BODY_INVALID` code describes an HTTP request error. A malformed field tuple omits the affected group key. A custom renderer has to retain the original answer row for `drill.compare`, and a copied row gives no action. The endpoint guide documents the comparison response without a summary. The changeset omits that detail for direct API consumers. The short agent guides omit the custom-renderer method and theme tokens. Startup validation and runtime field selection implement overlapping eligibility checks, and validation of an older document relies on matching the previous issue text. The current fixtures passed in both paths. The server correctly refuses unavailable fields, though a comparison button can still appear for a field the viewer cannot read. A separately tested out-of-range row index is refused by the server with an inaccurate stale-link message. [Validation](../../packages/core/src/document/display-comparisons.ts) · [Renderer API](../../packages/react/src/drill/props.ts) · [Endpoint guide](../endpoints.md)
+
+**Cost of the default theme.** The change added about 1.9 KiB of compressed shared CSS. Drill styles load with the dashboard. The DX reviewer also measured 18.6 KiB of deferred JavaScript with Recharts in the workspace benchmark. The esbuild module list showed two copies of the panel, one from source and one from the built package. A clean app using the candidate tarball emitted one 9,550-byte deferred chunk with Recharts and a 9,549-byte chunk with React alone. The double count is specific to the workspace benchmark.
+
+## Fix rounds and evidence
+
+| Round | Reviewed commit | Change since prior candidate | Corrections and verification |
+| --- | --- | --- | --- |
+| 1 | `7268404` | 61 files, +2,028 / −641 against base | The main blocker was a palette with 13 colour pairs below ΔE 10 in colour-vision simulations. Runtime probes also found a mismatched inclusive end date and an invalid comparison that passed registration. |
+| 2 | `df666ef` | 54 files, +1,006 / −276 | `2e8bd9a` added T3’s built-in browser to the audit instructions. `df666ef` added model-aware validation and clarified selection and date ranges. Tests covered palette separation, half-open date boundaries, missing comparison fields, viewer scope and totals. Recharts still used the card radius, the table scanned rows repeatedly, and cross-year labels omitted years. |
+| 3 | `4a43d97` | 33 files, +480 / −204 | `6af5c9a` fixed cross-year ranges, keyboard trend navigation, accessible parent names and group-field errors. `4a43d97` indexed original rows and made both renderer families honor the tooltip radius. The 20,000-row comparison setup fell from 52.5 to 2.5 ms. Repeated original rows and equal-looking rows from different periods have a regression test. |
+
+The graded diff spans 100 files, +3,236 / −843. It builds and installs from a packed tarball with React 18.2 and 19. Tests confirmed that a scoped viewer sees their own comparison totals, ratios are recomputed from their components, and returning from All fields preserves previously loaded pages. At phone width the record name stayed at x=18 through 218 px of horizontal scrolling. Opening the dialog preserved all six measured tile dimensions. Each chart family used the independent tooltip-radius setting. The revised palette's closest tested pair was ΔE 12.9.
+
+The local reviewer reports, scripts and raw outputs are under `.audit/`. Independent reruns are under `.audit/orchestrator/`, including `perf-validation/records-browser.json`, `perf-validation/results.tsv`, `perf-validation/sql-prototype.log`, `ux-touch.log` and `dx-lazy.json`. To repeat the server workload, run `node ../perf/server.mjs 100000` from `.audit/orchestrator/`. The script imports the pinned package and writes its measurements in the current directory. The [Derive audit hub](https://derive.to/artifacts/derive-dashboards-audits-0hk33gg4) could not be updated. The signed-in account has access to the PerThirtySix workspace and the audit artifact returned 404.
