@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import type { TileDrill } from "../src/drill/props";
+import { type TileDrill, tileDrill } from "../src/drill/props";
 import { formatCell } from "../src/format";
 import { ENGLISH } from "../src/messages";
 import { TableTile } from "../src/renderers/index";
@@ -133,4 +133,28 @@ it("names the full row when several groups share a comparison key", () => {
 	fireEvent.click(screen.getByRole("button", { name: /Ada.*Basic.*compare/iu }));
 	fireEvent.click(screen.getByRole("button", { name: /Ada.*Pro.*compare/iu }));
 	expect(opened).toEqual(["Basic", "Pro"]);
+});
+
+it("opens the first original row in its own period, even when equal rows are reused", () => {
+	const current = answer.rows[0];
+	const previous = [...current];
+	const opened: string[][] = [];
+	const drill = tileDrill({
+		answer: {
+			...answer,
+			rows: [current, current],
+			compare: { rows: [previous, previous, current] },
+			drill: { answer: "now", execution: "exec", previous: { answer: "then" } },
+		},
+		format: { messages: ENGLISH },
+		origin: { kind: "dashboard", dashboardId: "work", widgetId: "byAssignee", picks: {} },
+		onDrill: (state) => {
+			opened.push([...state.path]);
+		},
+	});
+	const view = { by: "comparison", member: "task.team" } as const;
+	drill?.compare?.(current, view)?.();
+	drill?.compare?.(previous, view)?.();
+	expect(drill?.compare?.([...current], view)).toBeUndefined();
+	expect(opened).toEqual([["now#0"], ["then#p0"]]);
 });

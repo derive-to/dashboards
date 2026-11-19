@@ -39,12 +39,15 @@ function measure(
 	};
 }
 
+const NO_MEASURES: ReadonlyMap<string, Measured> = new Map();
+
 /**
  * The value columns a widget draws beyond their numbers, by column id. `display.bars` and
  * `display.heat` name entries as the widget's query does, or as the answer does.
  */
 export function measuredOf(asked: Asked): ReadonlyMap<string, Measured> {
 	const display = displayOf("table", asked.widget.display);
+	if ((display.bars?.length ?? 0) === 0 && (display.heat?.length ?? 0) === 0) return NO_MEASURES;
 	const answerId = answerIds(asked.widget);
 	const bars = new Set((display.bars ?? []).map((entry) => answerId(entry)));
 	const heat = new Set((display.heat ?? []).map((entry) => answerId(entry)));

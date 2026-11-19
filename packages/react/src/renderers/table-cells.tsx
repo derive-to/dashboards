@@ -171,10 +171,7 @@ export function Cell(props: {
 					aria-haspopup="dialog"
 					onClick={props.compare.open}
 				>
-					{text}{" "}
-					<span className="dd-direction" aria-hidden="true">
-						↗
-					</span>
+					{text}
 				</button>
 			</td>
 		);

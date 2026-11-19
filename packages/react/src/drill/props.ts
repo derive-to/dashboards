@@ -74,11 +74,27 @@ function markLabel(
 	return format.messages.drillMark(text);
 }
 
-/** A row of the answer by its place, or a row of the comparison period, read in that period. */
-function at(answer: Answer, row: number | readonly ResultCell[]): number | { previous: number } {
+/** Find a renderer’s original row by identity, indexing each answer only when a renderer passes a row. */
+const positions = new WeakMap<Answer["rows"], Map<readonly ResultCell[], number>>();
+
+function position(rows: Answer["rows"], row: readonly ResultCell[]): number | undefined {
+	let index = positions.get(rows);
+	if (!index) {
+		index = new Map();
+		// Keep the first occurrence, as indexOf does when a caller reuses the same array.
+		for (const [place, cells] of rows.entries()) {
+			if (!index.has(cells)) index.set(cells, place);
+		}
+		positions.set(rows, index);
+	}
+	return index.get(row);
+}
+
+function at(answer: Answer, row: Row): number | { previous: number } {
 	if (typeof row === "number") return row;
-	const own = answer.rows.indexOf(row);
-	return own >= 0 ? own : { previous: answer.compare?.rows.indexOf(row) ?? -1 };
+	const own = position(answer.rows, row);
+	if (own !== undefined) return own;
+	return { previous: answer.compare ? (position(answer.compare.rows, row) ?? -1) : -1 };
 }
 
 /**

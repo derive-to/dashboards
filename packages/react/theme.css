@@ -2743,7 +2743,13 @@
 		text-align: start;
 		cursor: pointer;
 	}
-	.dd-compare-label span,
+	.dd-compare-label::after {
+		content: "↗";
+	}
+	.dd-compare-label:dir(rtl)::after {
+		scale: -1 1;
+	}
+	.dd-compare-label::after,
 	.dd-disclosure {
 		color: var(--dd-muted);
 	}
