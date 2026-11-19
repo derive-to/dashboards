@@ -70,7 +70,7 @@ Change it only in a PR of its own; a score moves only when the code moves.
 | --- | --- |
 | `eng-audit` | Engineering out of 100 plus a proof bonus: key rules checked, untangled, safe by construction, standard and lean, legible contract |
 | `dx-audit` | Adopting the packages from a fresh host app, timed: install, own rows, SSR, `<Dashboard>`, theming, wrong input, docs, types, bundle |
-| `ux-audit` | Real renders in Aside: themes, phone, hostile data, keyboard, screen reader, touch, computed contrast, colour blindness, states |
+| `ux-audit` | Real renders in T3 Code’s built-in browser or Aside covering themes, phone, hostile data, keyboard, screen reader, touch, computed contrast, colour blindness, states |
 | `perf-audit` | Measured median and p95 at realistic and large sizes, profiles, complexity, render counts, bundle, a 12-tile dashboard |
 | `spec-audit` | Every claim in a named spec tried against hostile valid input, PASS or FAIL with a repro |
 | `full-audit` | All of the above as independent reviewers in parallel (plus Sol on the spec), grade only or `--fix`, report and hub update |
@@ -78,7 +78,7 @@ Change it only in a PR of its own; a score moves only when the code moves.
 Run `full-audit` on a PR before it merges and on the whole codebase at the end of each
 milestone; run `eng-audit` alone on a change before pushing to main. Reviewers follow
 `.agents/skills/full-audit/references/brief.md`: grade only, scratch in `.audit/`
-(git-ignored), scoped tests, Aside for the browser, every deduction with file:line, a repro and
+(git-ignored), scoped tests, the built-in browser or Aside, every deduction with file:line, a repro and
 the fix, nothing planned credited. Reports go in `docs/audits/`; how to run one is in
 [docs/audits/README.md](docs/audits/README.md). Proofs are a bonus: the base engineering grade
 asks that the key rules (access, filters, exact numbers, time, grouping, input) are checked by

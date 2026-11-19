@@ -49,7 +49,8 @@ the code moves; changing the bar is a PR of its own.
 ## What it needs
 
 - `pnpm install` and `pnpm build` working in the repository.
-- Aside for the UX review's renders (`aside guide`). No other browser.
+- T3 Code’s built-in browser or Aside for on-screen checks. Either can supply the screenshots,
+  accessibility tree and measurements for a full review. See the [browser workflow](../../.agents/skills/ux-audit/SKILL.md#browser).
 - For Sol's spec review: T3 Code with the Codex provider (`~/.t3/runtime/versions/0.1.5/t3`).
   Without it, the Opus spec review runs alone and the report says so.
 - Access to the Derive workspace to update the hub. Without it, the report is still written

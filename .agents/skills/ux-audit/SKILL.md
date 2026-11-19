@@ -1,7 +1,7 @@
 ---
 name: ux-audit
 description: >
-  Grade Derive Dashboards' UX out of 100 from real renders in Aside: light and dark, desktop and
+  Grade Derive Dashboards' UX out of 100 from real browser renders: light and dark, desktop and
   375 px, hostile data, keyboard, the screen-reader tree, touch, reduced motion, WCAG contrast
   computed, colour-blind safety, empty and error states, and every spec claim checked on screen.
   Held to Metabase, Lightdash, Superset, Evidence, Rill and drizzle-cube for the app, and
@@ -21,11 +21,17 @@ its target block. Your name is `ux`.
 
 ## Browser
 
-Aside only. Run `aside guide` and `aside guide repl` once, then drive pages with
-`aside repl --file .audit/ux/<step>.js`: one page per call, under 120 s each, `console.log` what
-you need, close every tab. Recipes are in [aside.md](references/aside.md). Never Chrome,
-Playwright, Puppeteer or Lighthouse. Screenshots go to `.audit/ux/shots/` with names that say
-theme, size and case (`h-dark-375-line-empty.png`).
+Use T3 Code’s built-in browser or Aside. Run the same cases and collect the same evidence with
+either one. Serve the harness on loopback, save screenshots in `.audit/ux/shots/` by theme,
+size and case (for example, `h-dark-375-line-empty.png`), and close the tabs you opened.
+
+- In T3 Code, start with `preview_status`. Open your harness with `preview_open` using its
+  environment port and `reuseExistingTab: false`. Pass the returned tab ID to subsequent calls.
+  Use `preview_resize` and `preview_set_appearance` for the matrix, `preview_act` for input,
+  `preview_snapshot` for the accessibility tree and screenshots, and `preview_evaluate` for
+  computed colours, focus and layout. Close the tab with `t3_preview_close`.
+- In Aside, run `aside guide` and `aside guide repl`, then follow the [Aside recipes](references/aside.md).
+  Keep each REPL call to one page and under 120 seconds.
 
 ## What to render
 
@@ -49,7 +55,7 @@ theme, size and case (`h-dark-375-line-empty.png`).
    under ΔE 10, and good/bad pairs that separate only by hue.
 3. **Keyboard.** Tab order, one stop per widget, visible focus, arrows, Home, End, Escape, Enter;
    every action reachable without a pointer. Read the live region after each step.
-4. **Screen-reader tree.** `snapshot(page)` on each surface: roles, accessible names, real tables
+4. **Screen-reader tree.** Inspect the accessibility tree on each surface: roles, accessible names, real tables
    with headers, nothing important `aria-hidden`, no duplicate announcements.
 5. **Touch.** Emulate a 375 px touch viewport; tap, scrub and long-press. A tap must preview
    before it commits; a horizontal scrub must not scroll the page.

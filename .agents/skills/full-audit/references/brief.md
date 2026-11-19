@@ -28,10 +28,10 @@ Bar:      .agents/skills/full-audit/references/bar.md at <bar.md blob SHA>
   are allowed in this repo. No e2e suites, no full `pnpm check` unless you are eng.
 - **One GitHub read**, made by the orchestrator: the PR body is in `.audit/pr.md`. Do not call
   `gh` yourself. Never poll anything.
-- **Browser: Aside only** (`aside guide`, then `aside guide repl`, then `aside repl --file
-  <script>`). One page per call, each call under 120 s. Never Chrome, Playwright, Puppeteer,
-  agent-browser or Lighthouse. Serve files with `python3 -m http.server <free port>` from the
-  checkout and stop it when done. Close every tab you open.
+- **Browser.** Use T3 Code’s built-in browser or Aside for on-screen checks. Follow the
+  [browser workflow](../../ux-audit/SKILL.md#browser). Serve local fixtures on a free loopback
+  port, use your own tab, save evidence in your scratch directory, and stop your server and
+  close your tab when finished.
 - **Make it fail by running it.** Write small scripts against the public API (the built `dist`,
   as a host would import it) with hostile valid data: empty, one row, null, NaN, Infinity,
   negative, huge, subnormal, strings where numbers come from a driver, long labels, many series,
