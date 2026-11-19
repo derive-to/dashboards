@@ -2,7 +2,7 @@ import { type Doc, defineModel, type Viewer } from "@derive-to/dashboards-core";
 import { foldFunctionSql } from "@derive-to/dashboards-core/engine";
 import { answerSchemas } from "@derive-to/dashboards-core/schema";
 import { PGlite } from "@electric-sql/pglite";
-import { beforeAll, describe, expect, it } from "vitest";
+import { assert, beforeAll, describe, expect, it } from "vitest";
 import { deriveDashboards, postgresConnection } from "../src/index";
 
 /**
@@ -143,7 +143,16 @@ describe("a link drawn by a viewer who sees more", () => {
 		expect(response).not.toContain("Secret Merger Co");
 		const answer = answerSchemas["/dashboards/drill"].parse(JSON.parse(response));
 		expect(answer.state.path).toEqual([]);
-		expect(answer.view).toMatchObject({ by: "comparison", omitted: true });
+		expect(answer.view).toMatchObject({ by: "comparison", omitted: true, foreign: true });
+		assert(answer.view.by === "comparison");
+		expect(answer.view.answer.receipt).not.toHaveProperty("filter");
+		expect(answer.view.answer.receipt).not.toHaveProperty("queryHash");
+		const own = answerSchemas["/dashboards/drill"].parse(
+			JSON.parse(await post("/dashboards/drill", "admin", { state })),
+		);
+		expect(own.view).not.toHaveProperty("foreign");
+		assert(own.view.by === "comparison");
+		expect(own.view.answer.receipt).toHaveProperty("queryHash");
 	});
 
 	it("still opens the group for the admin who drew it", async () => {

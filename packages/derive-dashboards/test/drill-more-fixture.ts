@@ -50,6 +50,7 @@ const model = defineModel({
 			key: ["id"],
 			measures: { hits: { kind: "count", merge: "sum" } },
 			dimensions: { path: { kind: "string", column: "path", collation: "binary" } },
+			drill: { prefer: ["path"] },
 		},
 	},
 });

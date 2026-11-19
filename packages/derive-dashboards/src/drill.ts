@@ -2,7 +2,6 @@ import {
 	type DrillAnswer,
 	type DrillBody,
 	type DrillField,
-	type DrillState,
 	type DrillView,
 	type Principal,
 	resultColumns,
@@ -11,14 +10,11 @@ import {
 import {
 	composeDrill,
 	drillMeasure,
-	lineFilter,
 	lineSemantics,
-	offeredMembers,
-	pathFields,
 	stepMembers,
 } from "@derive-to/dashboards-core/engine";
-import { clockOf, mayRead, readableFor } from "./drill-access";
-import { crumbs, forOpener } from "./drill-crumbs";
+import { clockOf, mayRead, offeredFields, readableFor } from "./drill-access";
+import { crumbs, forOpener, normalizedDrillState } from "./drill-crumbs";
 import { explanationView } from "./drill-explain";
 import { drillItems } from "./drill-items";
 import { cutTo, type Opened, openDrill } from "./drill-open";
@@ -42,27 +38,6 @@ function composed(o: Opened) {
 		clock: clockOf(o.x),
 	});
 	return { set, line: lineSemantics(model, set, o.drill) };
-}
-
-/**
- * The fields Breakdown offers this viewer at this step, each labelled as a column of the tile
- * would read it: the model's preferred and small-valued fields the tile, the path and the line's
- * own measure do not fix, the field an Other was cut on first, each one the viewer may read.
- */
-async function offeredFields(o: Opened, set: WireQuery): Promise<DrillField[]> {
-	const { model } = o.x.rt.options;
-	const where = lineFilter(model, set, o.drill, { operand: false });
-	const path = { ...pathFields(o.drill.steps), where };
-	const ids = offeredMembers(model, o.x.query, path, readableFor(o.x));
-	const allowed = await Promise.all(ids.map((id) => mayRead(o, id)));
-	const kept = ids.filter((_id, i) => allowed[i] === true);
-	// Labelled together, so two fields through one join read apart ("Assignee name", "Assignee team").
-	const dimensions = kept.map((member, i) => ({ id: `d${i + 1}` as const, member }));
-	const columns = resultColumns(model, { ...o.x.query, dimensions });
-	return kept.map((id, i) => ({
-		id,
-		label: columns.find((c) => c.id === `d${i + 1}`)?.label ?? id,
-	}));
 }
 
 /**
@@ -153,14 +128,7 @@ export async function runDrill(
 	const choice = r.summed?.summary ?? { can, offered: r.offered };
 	const { shown, view } = await shownView(r, chosenView(body.state.view, choice), body.page);
 	const { first: _first, ...plain }: DrillView & { first?: true } = view;
-	const views = body.state.views?.slice(0, Math.max(0, r.o.path.length - 1));
-	const { views: _v, ...rest } = body.state;
-	const state: DrillState = {
-		...rest,
-		path: r.o.path,
-		view: plain,
-		...(views === undefined || views.length === 0 ? {} : { views }),
-	};
+	const state = normalizedDrillState(body.state, r.o.path, plain);
 	return forOpener(
 		{
 			...(r.summed === undefined ? {} : { summary: r.summed.summary }),

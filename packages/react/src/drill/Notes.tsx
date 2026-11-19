@@ -1,6 +1,7 @@
 import type { DrillSummary } from "@derive-to/dashboards-core";
 import { useDashboards } from "../context";
-import { formatCell, formatInstantAt } from "../format";
+import { formatCell } from "../format";
+import { formatPeriod } from "../format-time";
 
 /** The value as the line reads it: a ratio as a percent when its column says so. */
 export const valueColumn = (summary: DrillSummary) =>
@@ -12,18 +13,6 @@ export const valueColumn = (summary: DrillSummary) =>
 				type: "float" as const,
 			}
 		: summary.column;
-
-/** Labels the included days of a half-open drill range in the dashboard's calendar. */
-export function drillPeriod(
-	range: NonNullable<DrillSummary["range"]>,
-	format: ReturnType<typeof useDashboards>,
-	zone: string | undefined,
-) {
-	const day = (at: string) => formatInstantAt(at, "day", format.locale, zone);
-	// An end with sub-millisecond digits still includes its truncated millisecond.
-	const end = Date.parse(range.to) - (/\.\d{3}\d*[1-9]\d*(?:Z|[+-])/u.test(range.to) ? 0 : 1);
-	return format.messages.drillRange(day(range.from), day(new Date(end).toISOString()));
-}
 
 /** Show a trend's window separately only when it differs from the selection. */
 export function TrendPeriod({
@@ -39,7 +28,7 @@ export function TrendPeriod({
 		return null;
 	return (
 		<span className="dd-drill-range">
-			{drillPeriod(range, format, summary?.receipt.calendar.timezone)}
+			{formatPeriod(range, format, summary?.receipt.calendar.timezone)}
 		</span>
 	);
 }
@@ -48,7 +37,7 @@ function Period({ summary }: { summary: DrillSummary }) {
 	const format = useDashboards();
 	const { messages } = format;
 	if (summary.range === undefined) return null;
-	const period = drillPeriod(summary.range, format, summary.receipt.calendar.timezone);
+	const period = formatPeriod(summary.range, format, summary.receipt.calendar.timezone);
 	return (
 		<p className="dd-drill-period">
 			{summary.previous === true ? messages.drillEarlier(period) : period}

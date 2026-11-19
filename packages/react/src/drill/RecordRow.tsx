@@ -14,7 +14,12 @@ export function RecordRow(props: {
 		<>
 			<span className="dd-record-name">
 				<strong>{parts.title}</strong>
-				{props.opens ? <span aria-hidden="true"> ›</span> : null}
+				{props.opens ? (
+					<span className="dd-direction" aria-hidden="true">
+						{" "}
+						›
+					</span>
+				) : null}
 				{parts.value === undefined ? null : (
 					<small>
 						<span className="dd-sr-only">{props.date} </span>

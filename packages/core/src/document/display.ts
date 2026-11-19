@@ -1,7 +1,4 @@
 import type { Issue } from "../types/primitives";
-import { canonical } from "../value/canonical";
-import { displayEntryIssues } from "./display-entries";
-import type { Doc, Widget } from "./types";
 
 // What each kind of widget the library draws reads from `display`, typed. In a document
 // `display` stays a loose bag: a host's own renderer keeps its own options there, and an option
@@ -13,7 +10,8 @@ import type { Doc, Widget } from "./types";
 /** The types an option may have. */
 type OptionType = "boolean" | "text" | "texts" | "colors" | "comparisons";
 
-type ComparisonFields = readonly [string] | readonly [string, string];
+/** The first field groups the selected row; the second optionally groups its children. */
+export type ComparisonFields = readonly [string] | readonly [string, string];
 
 type ValueOf<T> = T extends "comparisons"
 	? Readonly<Record<string, ComparisonFields>>
@@ -81,7 +79,7 @@ export type DisplayOf<K extends DisplayKind> = {
 	readonly [P in keyof (typeof DISPLAY_OPTIONS)[K]]?: ValueOf<(typeof DISPLAY_OPTIONS)[K][P]>;
 };
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
 	typeof value === "object" && value !== null && !Array.isArray(value);
 const isText = (value: unknown) => typeof value === "string";
 
@@ -164,21 +162,6 @@ export function displayIssues(kind: string, display: unknown, path: Issue["path"
 }
 
 /**
- * What is wrong with one widget's display: each option of the wrong type for its kind, and
- * each option that names a value its query does not have (`displayEntryIssues`).
- */
-function widgetDisplayIssues(widget: Widget, path: Issue["path"]): Issue[] {
-	return [...displayIssues(widget.kind, widget.display, path), ...displayEntryIssues(widget, path)];
-}
-
-/** Every widget of a document whose display does not fit its kind or its query, at `widgets.<id>.display`. */
-export function documentDisplayIssues(doc: Doc): Issue[] {
-	return Object.entries(doc.widgets).flatMap(([id, widget]) =>
-		widgetDisplayIssues(widget, ["widgets", id, "display"]),
-	);
-}
-
-/**
  * A widget's options as its kind reads them: each option it knows, when it is of its type. A
  * stored option of the wrong type (written before options were checked, or by hand) is left
  * out, never guessed at, so a renderer needs no check of its own; of a map of colours, the
@@ -198,30 +181,6 @@ function read(options: Readonly<Record<string, OptionType>>, display: unknown) {
 			return value === undefined ? [] : [[name, value]];
 		}),
 	);
-}
-
-/** An option as an object holds it: none when it has no such option, which is not the same as holding null. */
-const held = (display: Record<string, unknown>, option: string) =>
-	Object.hasOwn(display, option) ? { is: display[option] ?? null } : null;
-
-/**
- * What an edit did wrong to a display: each option of the wrong type that the edit set or
- * changed, at `widgets.<id>.display.<option>`. Only what the edit touched is checked: an option
- * stored before options were typed stays as it is, so it never blocks an edit of something
- * else, and replaying a draft's own commands never refuses one that was accepted.
- */
-export function editedDisplayIssues(before: Doc, after: Doc): Issue[] {
-	return Object.entries(after.widgets).flatMap(([id, widget]) => {
-		const was: unknown = before.widgets[id]?.display;
-		const old = isRecord(was) ? was : {};
-		const now: unknown = widget.display;
-		return widgetDisplayIssues(widget, ["widgets", id, "display"]).filter((found) => {
-			// An issue names one option, or the display itself when it is not an object at all.
-			const option = String(found.path.at(-1));
-			const [set, had] = isRecord(now) ? [held(now, option), held(old, option)] : [now, was];
-			return canonical(set ?? null) !== canonical(had ?? null);
-		});
-	});
 }
 
 /** The options every widget takes, whatever draws it. */

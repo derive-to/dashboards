@@ -71,3 +71,66 @@ describe("a ratio read as a percent", () => {
 		expect(formatCell(0.5, { ...rate, type: "float" }, { locale: "en-US" })).toBe("50%");
 	});
 });
+
+it("names the comparison action separately from the individual metric cells", () => {
+	const opened: string[] = [];
+	render(
+		<TableTile
+			answer={answer as never}
+			widget={{
+				kind: "table",
+				title: "Hours",
+				queries: {},
+				display: { comparisons: { Ada: ["task.team"] } },
+			}}
+			messages={ENGLISH}
+			drill={{
+				...namedOnly(opened),
+				compare: () => () => {
+					opened.push("compare");
+				},
+			}}
+		/>,
+	);
+	fireEvent.click(screen.getByRole("button", { name: /compare.*Ada|Ada.*compare/iu }));
+	expect(opened).toEqual(["compare"]);
+});
+
+it("names the full row when several groups share a comparison key", () => {
+	const opened: string[] = [];
+	const groups = {
+		...answer,
+		columns: [
+			answer.columns[0],
+			{ ...answer.columns[0], id: "d2", label: "Plan", member: "task.plan" },
+			...answer.columns.slice(1),
+		],
+		rows: [
+			["Ada", "Basic", 12, 3],
+			["Ada", "Pro", 15, 2],
+		],
+	};
+	render(
+		<TableTile
+			answer={groups as never}
+			widget={{
+				kind: "table",
+				title: "Hours",
+				queries: {},
+				display: { comparisons: { Ada: ["task.team"] } },
+			}}
+			messages={ENGLISH}
+			drill={{
+				...namedOnly(opened),
+				compare:
+					([, plan = null]) =>
+					() => {
+						opened.push(formatCell(plan));
+					},
+			}}
+		/>,
+	);
+	fireEvent.click(screen.getByRole("button", { name: /Ada.*Basic.*compare/iu }));
+	fireEvent.click(screen.getByRole("button", { name: /Ada.*Pro.*compare/iu }));
+	expect(opened).toEqual(["Basic", "Pro"]);
+});

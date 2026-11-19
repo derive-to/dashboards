@@ -4,7 +4,7 @@ import { useDashboards } from "./context";
 import { useTileDrill } from "./drill/host";
 import type { TileDrill } from "./drill/props";
 import { ExportButton } from "./export/ExportButton";
-import { formatInstantAt } from "./format";
+import { formatPeriod } from "./format-time";
 import { SeriesSlotsContext } from "./scope";
 import { seriesSlots } from "./series-slots";
 
@@ -140,10 +140,7 @@ export function Span({ result, shared }: { result: Props["result"]; shared?: str
 	const range = result.receipt.range;
 	if (range === undefined || (shared !== undefined && spanKey(result) === shared)) return null;
 	const zone = result.receipt.calendar.timezone;
-	const day = (at: string) => formatInstantAt(at, "day", format.locale, zone);
-	return (
-		<p className="dd-tile-span">{format.messages.drillRange(day(range.from), day(range.to))}</p>
-	);
+	return <p className="dd-tile-span">{formatPeriod(range, format, zone)}</p>;
 }
 
 /**

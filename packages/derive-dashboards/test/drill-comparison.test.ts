@@ -1,7 +1,7 @@
 import { answerSchemas } from "@derive-to/dashboards-core/schema";
 import { assert, describe, expect, it } from "vitest";
 import { ref } from "./drill-fixture";
-import { open, post } from "./drill-more-fixture";
+import { open, post, tile } from "./drill-more-fixture";
 
 const member = "sale.dd_bucket_qty";
 const count = (v: string) => ({ t: "int", v });
@@ -38,15 +38,39 @@ describe("a table group's comparison", () => {
 		]);
 	});
 
-	it("refuses an unavailable grouping and omits an unavailable expansion", async () => {
+	it("refuses an unknown field in either position", async () => {
 		const blocked = await open("outcomes", "north", {
 			view: { by: "comparison", member: "sale.buyer" },
 		});
 		expect(blocked.error?.code).toBe("DRILL_UNSUPPORTED");
-		const allowed = await open("outcomes", "north", {
+		const expansion = await open("outcomes", "north", {
 			view: { by: "comparison", member, thenBy: "sale.buyer" },
 		});
-		expect(allowed.view?.["by"]).toBe("comparison");
-		expect(allowed.view).not.toHaveProperty("thenBy");
+		expect(expansion.error?.code).toBe("DRILL_UNSUPPORTED");
+		expect(expansion.error?.message).toContain("sale.buyer");
 	});
+});
+
+it("keeps ten groups and accounts for every other hit exactly once", async () => {
+	const t = await tile("paths");
+	const state = {
+		origin: { kind: "dashboard", dashboardId: "default:sales", widgetId: "paths", picks: {} },
+		execution: t.drill?.execution,
+		path: [],
+		view: { by: "comparison", member: "hit.path" },
+	};
+	const answer = answerSchemas["/dashboards/drill"].parse(
+		await post("/dashboards/drill", { state }),
+	);
+	assert(answer.view.by === "comparison");
+	// 1,200 unique paths have one hit each. Ten are named, the other 1,190 belong to Other.
+	const rows = answer.view.answer.rows;
+	expect(rows).toHaveLength(12);
+	expect(rows.slice(0, 10).map((row) => row[1])).toEqual(
+		Array.from({ length: 10 }, () => count("1")),
+	);
+	expect(rows.slice(-2)).toEqual([
+		[{ mark: "other" }, count("1190")],
+		[{ mark: "all" }, count("1200")],
+	]);
 });

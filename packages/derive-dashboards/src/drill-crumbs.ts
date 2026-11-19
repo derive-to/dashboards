@@ -1,4 +1,4 @@
-import type { DrillAnswer } from "@derive-to/dashboards-core";
+import type { DrillAnswer, DrillState, DrillView } from "@derive-to/dashboards-core";
 import {
 	type DrillCrumb,
 	type DrillStep,
@@ -110,6 +110,21 @@ function openerReceipts(value: unknown): unknown {
  * rows and counts are already theirs.
  */
 export function forOpener(answer: DrillAnswer, foreign: boolean): DrillAnswer {
-	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the same answer, receipts trimmed
-	return foreign ? (openerReceipts(answer) as DrillAnswer) : answer;
+	if (!foreign) return answer;
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the allowlist removes only private receipt fields
+	const trimmed = openerReceipts(answer) as DrillAnswer;
+	return trimmed.view.by === "comparison"
+		? { ...trimmed, view: { ...trimmed.view, foreign: true } }
+		: trimmed;
+}
+
+/** Keep only the navigation history for the steps this viewer can still open. */
+export function normalizedDrillState(
+	state: DrillState,
+	path: Opened["path"],
+	view: DrillView,
+): DrillState {
+	const { views, ...rest } = state;
+	const kept = views?.slice(0, Math.max(0, path.length - 1));
+	return { ...rest, path, view, ...(kept !== undefined && kept.length > 0 && { views: kept }) };
 }

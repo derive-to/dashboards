@@ -1,5 +1,13 @@
-import { type DrillGroupedView, isMark, type ResultCell, roleOf } from "@derive-to/dashboards-core";
+import {
+	type DrillGroupedView,
+	isMark,
+	parseTextTime,
+	type ResultCell,
+	roleOf,
+	type TimeBucket,
+} from "@derive-to/dashboards-core";
 import { useDashboards } from "../context";
+import { ENGLISH } from "../english";
 import { formatBucket, formatCell, plotValue } from "../format";
 import { rowEntry } from "./state";
 import { Columns } from "./Trend";
@@ -40,13 +48,55 @@ const lineAt = (view: DrillGroupedView, entry: string | undefined) => {
 	return named >= 0 ? named : view.answer.columns.findIndex((c) => roleOf(c) === "measure");
 };
 
-export type Bar = { name: string; width: number; negative: boolean; text: string };
+export type Bar = {
+	name: string;
+	note?: string | undefined;
+	width: number;
+	negative: boolean;
+	text: string;
+};
 
 /** A change with its sign: "+6" when it went up. */
 const signed = (text: string, size: number) =>
 	size > 0 && !text.startsWith("+") ? `+${text}` : text;
 
 const isAll = (row: readonly ResultCell[]) => row.some((c) => isMark(c) && c.mark === "all");
+
+/** Use the reporting instant, so a clipped historical month has a different label from this month. */
+function isRunning(bucket: TimeBucket, now: number | undefined) {
+	const from = parseTextTime(bucket.from);
+	const to = parseTextTime(bucket.to);
+	return (
+		bucket.partial !== "start" &&
+		now !== undefined &&
+		from !== undefined &&
+		to !== undefined &&
+		from <= now &&
+		now < to
+	);
+}
+
+/** A range ending before the reporting instant is clipped, even if both instants name the same month. */
+function runningAt(view: DrillGroupedView) {
+	const receipt = view.answer.receipt;
+	const now = parseTextTime(receipt.computedAt);
+	const end = view.range?.to ?? receipt.range?.to;
+	const until = end === undefined ? undefined : parseTextTime(end);
+	return now !== undefined && until !== undefined && now <= until ? now : undefined;
+}
+
+function partialNotes(view: DrillGroupedView, { messages }: Format) {
+	const notes = new Map<string, string>();
+	const now = runningAt(view);
+	for (const bucket of view.answer.time?.buckets ?? []) {
+		if (bucket.partial)
+			notes.set(
+				bucket.label,
+				isRunning(bucket, now) ? messages.soFar : (messages.chartPartial ?? ENGLISH.chartPartial),
+			);
+	}
+	return notes;
+}
 
 /**
  * Each row as a bar: sized by its value, or for a Breakdown of the change by its change, and
@@ -66,10 +116,12 @@ function barsOf(view: DrillGroupedView, entry: string | undefined, format: Forma
 	const max = Math.max(0, ...rows.map(({ row }) => Math.abs(plotValue(row[sized] ?? null) ?? 0)));
 	const text = (row: readonly ResultCell[], i: number) =>
 		formatCell(row[i] ?? null, columns[i], format);
+	const notes = partialNotes(view, format);
 	return rows.map(({ row, selection }) => {
 		const size = plotValue(row[sized] ?? null) ?? 0;
 		const bar: Bar = {
 			name: rowName(view, row, format),
+			note: typeof row[0] === "string" ? notes.get(row[0]) : undefined,
 			width: max === 0 ? 0 : (Math.abs(size) / max) * 100,
 			negative: size < 0,
 			text:

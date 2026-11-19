@@ -201,15 +201,20 @@ shows no drill and no Rows. `<Dashboard drill={false} />` turns it off for one d
 
 A mark opens a drawer over the dashboard. The chart and table keep their size while you inspect the selection. Escape, Close, or a click outside the drawer returns to the dashboard. On phones a tap shows the value first, with a button to open the details. It is part of the view (`view.drill`), so Share copies it and Back walks up a step when
 you push on `history: "push"`. The library never writes history itself. Rows on a tile opens its
-drill on Records. The panel names the selected measure and shows the selected group, period, and share when available. Records shows how many rows are loaded and their sort order. Summary pairs each record name with one comparable field, using the measure when present and otherwise the first eligible field in model order. All fields expands the same records into a centered table, using the whole screen on a phone. The record name stays pinned while the other columns scroll. Back returns to the summary with the same loaded rows. `<DashboardsProvider link={Link}>` makes every link the library draws use your
+drill on Records (`by: "items"` in the API). The panel names the selected measure and shows the selected group, period, and share when available. Records shows how many rows are loaded and their sort order. Summary pairs each record name with one comparable field, using the measure when present and otherwise the first eligible field in model order. All fields expands the same records into a centered table, using the whole screen on a phone. The record name stays pinned while the other columns scroll. Back returns to the summary with the same loaded rows. `<DashboardsProvider link={Link}>` makes every link the library draws use your
 router's link component.
 
 A table can give a group label its own comparison. For example, set the widget's
 `display.comparisons` to `{ Discount: ["shown.coupon", "shown.plan"] }`. Clicking
 **Discount** groups all the tile's measures by coupon. Expanding one coupon groups its
 offers by plan. Clicking a number in the same row still opens that measure's usual drill.
-Keys match values in the first grouping column. Each configured field must be available
-for breakdown in the model (use the source's `drill.prefer` for a free-text field).
+Keys match raw values in the first grouping column exactly, including case. A key may be absent
+from the current results. Each comparison uses the entire selected row. On a table grouped by
+offer type and plan, **Discount · Basic** compares coupons for discount offers on Basic.
+Both fields must be available for breakdown and differ from the row’s grouping fields.
+For free-text dimensions, set `drill: { prefer: ["coupon", "plan"] }` on the `shown` source.
+In a standalone TypeScript variable, use `as const` on the field tuple or annotate it with
+`ComparisonFields` from `derive-dashboards/core`.
 Both levels keep the selected group's filters, dates and viewer permissions. They show
 the ten leading groups by the first measure, any remaining groups under Other, and a
 total computed over the selected rows. Calculations that require the original tile's total
@@ -283,6 +288,14 @@ function MyBars({ answer, drill }: TileRendererProps) {
 `derive-dashboards/recharts` re-exports them) map any chart kit's point back to its row:
 `toSeries(answer).rowAt(point, seriesKey)`. `drill.open(row, entry)` then opens it from that
 kit's own event, ECharts, Nivo or Visx alike.
+
+A custom table can open all of a row’s measures together. Pass the original answer row to
+`drill.compare`. It returns a click handler when the server supplied a selection for that row.
+
+```tsx
+const compare = drill?.compare?.(row, { by: "comparison", member: "shown.coupon", thenBy: "shown.plan" });
+return compare ? <button type="button" onClick={compare}>Compare coupons</button> : null;
+```
 
 What `toSeries` draws, so a kit of your own draws the same: key columns in any order give the x
 axis (the first) and the series (the rest, combined: "Design · High"); points and series are
@@ -512,8 +525,8 @@ replaces "No data" when its answer has no rows, and a line or bar chart's `displ
 The options of the built-in kinds are typed (`DISPLAY_OPTIONS` in `derive-dashboards/core`):
 every kind takes `keepDateRange` and `empty`; `line`, `bar`, `area` and `multiples` take
 `colors`; `bar` takes `against`, `area` takes `share` and `multiples` takes `ownScales` (see
-[Charts](#charts)); `number` takes `value` and `secondary`; `table` takes `bars`, `heat` and
-`compact`; `list` takes `title`, `subtitle`, `avatar`, `meta` and `href`. An edit that sets or changes one to the wrong
+[Charts](#charts)); `number` takes `value` and `secondary`; `table` takes `bars`, `heat`,
+`compact` and `comparisons`; `list` takes `title`, `subtitle`, `avatar`, `meta` and `href`. An edit that sets or changes one to the wrong
 type is refused (`EDIT_REFUSED`, with a `DISPLAY_INVALID` issue naming the option), and a
 dashboard defined in code with one stops the server. An option stored before options were
 typed is left as it is and never blocks an edit of something else;
@@ -569,13 +582,14 @@ query's. A group that is a number is written as one, to the right and never cut,
 one; a number a driver hands over as text sorts by its size too, and a cell that is no number
 is last either way. A table with a subtotal between its groups is not sorted.
 
-Three options on a table widget's `display`:
+A table widget accepts the following `display` options.
 
 | Option | Does |
 | --- | --- |
 | `bars: ["revenue"]` | Draws a bar in each cell of those query entries, as long as the value is beside the column's largest. A percent no row takes past the whole is measured against the whole. Other's bar is grey, a value below zero is in the warning colour, and the total has none. A column with an amount too large for any float (past about 1.8 × 10^308) draws none. |
 | `heat: ["rate"]` | Shades each cell of those entries by where its value stands between the column's least and most, darker for more. |
 | `compact: true` | Draws the rows closer together. |
+| `comparisons: { Discount: ["shown.coupon", "shown.plan"] }` | Opens the selected row grouped by coupon. The optional second field expands each coupon by plan. |
 
 ```ts
 {
@@ -821,6 +835,7 @@ themes (shadcn's names shown):
 	--dd-danger: var(--destructive);
 	--dd-radius: var(--radius);
 	--dd-tooltip-radius: 5px;
+	--dd-card-shadow: var(--shadow-sm, none);
 	--dd-series-1: var(--chart-1);
 	--dd-font: var(--font-sans, system-ui), sans-serif;
 }

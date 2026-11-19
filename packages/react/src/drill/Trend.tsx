@@ -1,6 +1,8 @@
 import { useState } from "react";
 import type { Bar } from "./Bars";
 
+const periodName = (bar: Bar) => (bar.note === undefined ? bar.name : `${bar.name} · ${bar.note}`);
+
 function Column({
 	bar,
 	selection,
@@ -10,7 +12,7 @@ function Column({
 	selection: string | undefined;
 	onOpen: (selection: string) => void;
 }) {
-	const label = `${bar.name}, ${bar.text}`;
+	const label = `${periodName(bar)}, ${bar.text}`;
 	const column = (
 		<span
 			className="dd-drill-column"
@@ -19,7 +21,8 @@ function Column({
 		/>
 	);
 	return selection === undefined ? (
-		<span role="img" aria-label={label}>
+		// biome-ignore lint/a11y/noNoninteractiveTabindex: focusing an undrillable mark shows its value in the caption, just as hovering does.
+		<span role="img" aria-label={label} tabIndex={0}>
 			{column}
 		</span>
 	) : (
@@ -42,12 +45,13 @@ export function Columns(props: {
 	const [hover, setHover] = useState<number>();
 	const [focus, setFocus] = useState<number>();
 	const last = props.bars.length - 1;
-	const at = Math.min(hover ?? focus ?? last, last);
+	const complete = props.bars.findLastIndex(({ bar }) => bar.note === undefined);
+	const at = Math.min(hover ?? focus ?? (complete < 0 ? last : complete), last);
 	const active = props.bars[at]?.bar;
 	return (
 		<figure className="dd-drill-trend">
 			<figcaption>
-				{active?.name} <strong>{active?.text}</strong>
+				{active && periodName(active)} <strong>{active?.text}</strong>
 			</figcaption>
 			<ol className="dd-drill-columns">
 				{props.bars.map(({ bar, selection }, i) => {

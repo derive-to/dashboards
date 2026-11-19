@@ -70,7 +70,9 @@ export function DrillHead(
 					title={messages.drillBack}
 					onClick={props.onBack}
 				>
-					<span aria-hidden="true">‹</span>
+					<span className="dd-direction" aria-hidden="true">
+						‹
+					</span>
 				</button>
 			)}
 			<div className="dd-drill-trail">

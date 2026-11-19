@@ -14,8 +14,9 @@ export type DrillMessages = {
 	drillRows: (count: string) => string;
 	/** "396 tasks with Hours (57 without)": a value that counts only rows with its field set. */
 	drillWith: (rows: string, operand: string, without: string | undefined) => string;
-	/** "42% of the total" for a first step, "39% of Open" deeper. */
+	/** A metric denominator identified by its own name. */
 	drillMetricTotal?: (metric: string) => string;
+	/** "42% of the total" for a first step, "39% of Open" deeper. */
 	drillShare: (percent: string, of: string | undefined) => string;
 	/** The value now differs from the one the chart was drawn with (same viewer only). */
 	drillMoved: (now: string, then: string) => string;
@@ -31,6 +32,9 @@ export type DrillMessages = {
 	drillHint: string;
 	/** A Breakdown's field picker. */
 	drillBy: string;
+	/** Accessible action name on a table group that opens a comparison. */
+	drillCompareGroup?: (group: string) => string;
+	/** Heading under the selected group, for example "Grouped by Coupon". */
 	drillGroupedBy?: (field: string) => string;
 	/** "Showing 12 of 36", or "Showing 12" when the total is not known. */
 	drillShowing: (shown: number, total?: string) => string;
@@ -104,6 +108,8 @@ export type DrillMessages = {
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
+export const compareGroupLabel = (group: string) => `${group} · Compare groups`;
+
 export const ENGLISH_DRILL: DrillMessages = {
 	drillTitle: "Analysis",
 	drillViews: {
@@ -126,6 +132,7 @@ export const ENGLISH_DRILL: DrillMessages = {
 	drillEarlier: (range) => `The period before · ${range}`,
 	drillHint: "Open details",
 	drillBy: "Break down by",
+	drillCompareGroup: compareGroupLabel,
 	drillGroupedBy: (field) => `Grouped by ${field}`,
 	drillShowing: (shown, total) =>
 		total === undefined ? `Showing ${String(shown)}` : `Showing ${String(shown)} of ${total}`,

@@ -1,4 +1,10 @@
-import type { Grain } from "@derive-to/dashboards-core";
+import {
+	type Grain,
+	lastIncludedMillisecond,
+	type ResolvedRange,
+} from "@derive-to/dashboards-core";
+
+import type { Messages } from "./messages";
 
 // Times as a person reads them: a bucket's label, an instant, and the bucket an instant starts.
 
@@ -77,4 +83,19 @@ export function formatInstantAt(
 		...options,
 		...(timeZone === undefined ? {} : { timeZone }),
 	}).format(date);
+}
+
+/** The included calendar days in a receipt, shared by tiles and every drill view. */
+export function formatPeriod(
+	range: ResolvedRange,
+	format: { locale?: string | undefined; messages: Messages },
+	timeZone: string | undefined,
+): string {
+	const last = lastIncludedMillisecond(range);
+	if (last === undefined) return format.messages.noData;
+	const day = dateFormat(format.locale, { ...BUCKET_FORMATS.day, timeZone });
+	return format.messages.drillRange(
+		formatInstantAt(range.from, "day", format.locale, timeZone),
+		day.format(last),
+	);
 }

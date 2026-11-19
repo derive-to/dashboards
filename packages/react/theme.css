@@ -33,6 +33,7 @@
 	@media (prefers-color-scheme: dark) {
 		:root[data-theme="system"] {
 			--dd-bg: #09090b;
+			--dd-card-shadow: 0 1px 2px rgb(0 0 0 / 24%);
 			--dd-surface: #18181b;
 			--dd-ink: #fafafa;
 			--dd-muted: #a1a1aa;
@@ -44,11 +45,11 @@
 			--dd-good-soft: #14321f;
 			--dd-warn: #fbbf24;
 			--dd-warn-soft: #3a2a0a;
-			--dd-series-1: #8fa9d7;
-			--dd-series-2: #d6a184;
-			--dd-series-3: #7fb4a8;
-			--dd-series-4: #c8b07b;
-			--dd-series-5: #d497ad;
+			--dd-series-1: #91bcf5;
+			--dd-series-2: #d0947b;
+			--dd-series-3: #6ea59b;
+			--dd-series-4: #d9c68e;
+			--dd-series-5: #e8aeca;
 			--dd-series-6: #ae9dc9;
 			--dd-other: #93939e;
 		}
@@ -56,6 +57,7 @@
 	:root[data-theme="dark"],
 	:root.dark:not([data-theme="light"]) {
 		--dd-bg: #09090b;
+		--dd-card-shadow: 0 1px 2px rgb(0 0 0 / 24%);
 		--dd-surface: #18181b;
 		--dd-ink: #fafafa;
 		--dd-muted: #a1a1aa;
@@ -67,11 +69,11 @@
 		--dd-good-soft: #14321f;
 		--dd-warn: #fbbf24;
 		--dd-warn-soft: #3a2a0a;
-		--dd-series-1: #8fa9d7;
-		--dd-series-2: #d6a184;
-		--dd-series-3: #7fb4a8;
-		--dd-series-4: #c8b07b;
-		--dd-series-5: #d497ad;
+		--dd-series-1: #91bcf5;
+		--dd-series-2: #d0947b;
+		--dd-series-3: #6ea59b;
+		--dd-series-4: #d9c68e;
+		--dd-series-5: #e8aeca;
 		--dd-series-6: #ae9dc9;
 		--dd-other: #93939e;
 	}
@@ -1065,13 +1067,13 @@
 		color: var(--dd-muted);
 	}
 	:root {
-		/* Series keep the same order across themes and in exported charts. */
-		--dd-series-1: #526ca7;
-		--dd-series-2: #a46645;
-		--dd-series-3: #477a73;
-		--dd-series-4: #836c38;
-		--dd-series-5: #a35e77;
-		--dd-series-6: #786598;
+		/* The palette law checks each pair in normal and simulated colour vision, in both themes. */
+		--dd-series-1: #4c6ba7;
+		--dd-series-2: #a3664c;
+		--dd-series-3: #2d5b51;
+		--dd-series-4: #675522;
+		--dd-series-5: #946379;
+		--dd-series-6: #6e5b86;
 	}
 	.dd-tile-note {
 		margin: 6px 0 0;
@@ -2320,7 +2322,7 @@
 	.dd-drill-column[data-negative="true"] {
 		background: var(--dd-negative, var(--dd-other));
 	}
-	.dd-drill-columns button:is(:hover, :focus-visible) .dd-drill-column {
+	.dd-drill-columns :is(button, [role="img"]):is(:hover, :focus-visible) .dd-drill-column {
 		outline: 2px solid var(--dd-ink);
 	}
 	.dd-drill[data-peek="true"] {
@@ -2750,11 +2752,29 @@
 	.dd-comparison header {
 		margin: 8px 0 22px;
 	}
-	.dd-comparison h2 {
+	.dd-comparison h4 {
+		color: var(--dd-ink);
+		text-transform: none;
 		margin: 0;
 		font-size: clamp(22px, 3vw, 30px);
 		line-height: 1.2;
 		letter-spacing: -0.035em;
+	}
+	.dd-comparison h4 small {
+		display: block;
+		margin-block-end: 4px;
+		font-size: 12px;
+		font-weight: 550;
+		letter-spacing: normal;
+		color: var(--dd-muted);
+	}
+	.dd-direction {
+		display: inline-block;
+		direction: ltr;
+		unicode-bidi: isolate;
+	}
+	:is(button, .dd-record-name):dir(rtl) > .dd-direction {
+		scale: -1 1;
 	}
 	.dd-comparison header p {
 		margin: 6px 0 0;

@@ -141,14 +141,19 @@ export type DrillGroupedView = {
 /** The tile's measures grouped together within a sealed selection. */
 export type DrillComparisonView = {
 	by: "comparison";
-	answer: Omit<Result, "receipt"> & {
-		receipt: Omit<Receipt, "queryHash" | "filter"> & Partial<Pick<Receipt, "queryHash" | "filter">>;
-		unreadable?: true;
-	};
 	drill: SealedAnswer;
 	thenBy?: DrillField;
 	omitted?: true;
-};
+} & (
+	| { foreign?: never; answer: Result & { unreadable?: true } }
+	| {
+			foreign: true;
+			answer: Omit<Result, "receipt"> & {
+				receipt: Omit<Receipt, "queryHash" | "filter">;
+				unreadable?: true;
+			};
+	  }
+);
 
 /** A record column as Items show it: with its number format when the model gives one. */
 export type ItemColumn = RecordColumn & { format?: NumberFormat; unit?: string };

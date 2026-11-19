@@ -8,6 +8,7 @@ import {
 import { memo } from "react";
 import { isValue } from "../columns";
 import type { TileDrill } from "../drill/props";
+import { formatCell } from "../format";
 import { Cell, type CellAt } from "./table-cells";
 import { isSummary, isTotal } from "./table-scale";
 
@@ -46,6 +47,20 @@ function groupName(value: ResultCell | undefined) {
 	return typeof value === "object" ? value.v : String(value);
 }
 
+function selectionName(props: RowProps) {
+	return props.columns
+		.flatMap((column, i) => {
+			if (isValue(column)) return [];
+			const value = props.cells[i] ?? null;
+			return [
+				value === null
+					? props.format.messages.drillNone(column.label)
+					: formatCell(value, column, props.format),
+			];
+		})
+		.join(" · ");
+}
+
 function compareLabel(props: RowProps) {
 	if (!props.comparisons || !props.drill?.compare || isSummary(props.cells)) return;
 	const place = props.columns.findIndex((c) => roleOf(c) === "dimension");
@@ -59,7 +74,7 @@ function compareLabel(props: RowProps) {
 		member,
 		...(thenBy !== undefined && { thenBy }),
 	});
-	return open && { open, place };
+	return open && { open, place, label: selectionName(props) };
 }
 
 /** One table row. A row that folds dimensions is a summary, labelled where it folds them. */
@@ -92,7 +107,7 @@ function RowOf(props: RowProps) {
 						span={span}
 						at={cellAt}
 						marks={cellMarks(column)}
-						compare={compare?.place === place ? compare.open : undefined}
+						compare={compare?.place === place ? compare : undefined}
 					/>
 				);
 			})}

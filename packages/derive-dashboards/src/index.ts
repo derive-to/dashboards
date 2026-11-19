@@ -29,7 +29,7 @@ import { isSource } from "./reading";
  * Code-defined dashboards are checked when the handler is made, not when a viewer opens one: an
  * invalid document stops the server with every problem named, and a layout is repaired once.
  */
-function checkedDashboards(options: DashOptions): CodeDashboard[] {
+function checkedDashboards(options: DashOptions, model: DashOptions["model"]): CodeDashboard[] {
 	return (options.dashboards ?? []).map((d) => {
 		const loaded = loadDocument(d.document);
 		if (!loaded.ok) {
@@ -39,7 +39,7 @@ function checkedDashboards(options: DashOptions): CodeDashboard[] {
 		// A code-defined dashboard is the host's own code: an option of the wrong type, or one that
 		// names a value its query does not have, is a mistake to fix, so it stops the server too.
 		// A stored one is read as it is (`displayOf`).
-		const wrong = documentDisplayIssues(loaded.doc);
+		const wrong = documentDisplayIssues(loaded.doc, model);
 		if (wrong.length > 0) {
 			const problems = wrong.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
 			throw new Error(`The dashboard "${d.key}" has display options to fix: ${problems}`);
@@ -149,13 +149,14 @@ export function deriveDashboards<const O extends DashOptions>(
 	defineModel(options.model);
 	checkConnections(options);
 	checkItemLinks(options);
-	const checked = { ...options, dashboards: checkedDashboards(options) };
+	const model = drillModel(options.model);
+	const checked = { ...options, dashboards: checkedDashboards(options, model) };
 	const rt = {
 		options: checked,
 		cache: createCache(checked),
 		cursorKey: cursorKey(options.secret),
 		macKey: macKey(options.secret),
-		drillModel: drillModel(checked.model),
+		drillModel: model,
 		warned: { secret: false },
 	};
 	warnSecretAtStart(rt);

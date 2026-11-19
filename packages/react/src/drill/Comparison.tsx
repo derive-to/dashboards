@@ -9,8 +9,8 @@ import {
 import { type ReactNode, useState } from "react";
 import { useDashboards } from "../context";
 import { formatCell } from "../format";
+import { formatPeriod } from "../format-time";
 import { crumbText } from "./Header";
-import { drillPeriod } from "./Notes";
 import { rowEntry } from "./state";
 import { useDrill } from "./useDrill";
 
@@ -37,7 +37,7 @@ function GroupRow({
 						aria-expanded={toggle.expanded}
 						onClick={toggle.click}
 					>
-						<span className="dd-disclosure" aria-hidden="true">
+						<span className="dd-disclosure dd-direction" aria-hidden="true">
 							›
 						</span>
 						{label}
@@ -149,6 +149,67 @@ function Group(props: RowProps & { state: DrillState; index: number }) {
 	);
 }
 
+function ComparisonTable({
+	label,
+	view,
+	state,
+}: {
+	label: string;
+	view: DrillComparisonView;
+	state: DrillState;
+}) {
+	const { columns, rows } = view.answer;
+	return (
+		<div className="dd-comparison-scroll">
+			<table aria-label={label}>
+				<thead>
+					<tr>
+						{columns.map((c) => (
+							<th scope="col" key={c.id}>
+								{c.label}
+							</th>
+						))}
+					</tr>
+				</thead>
+				<tbody>
+					{rows.map((row, index) => (
+						<Group key={JSON.stringify(row[0])} row={row} index={index} view={view} state={state} />
+					))}
+				</tbody>
+			</table>
+		</div>
+	);
+}
+
+function ComparisonHeading({
+	answer,
+	label,
+	by,
+	receipt,
+}: {
+	answer: DrillAnswer;
+	label: string;
+	by: string;
+	receipt: DrillComparisonView["answer"]["receipt"];
+}) {
+	const format = useDashboards();
+	const last = answer.path.at(-1);
+	return (
+		<header>
+			<h4>
+				{last?.kind === "group" && !last.parts && last.value !== null ? (
+					<small>{last.label} </small>
+				) : null}
+				{label}
+			</h4>
+			<p>
+				{by}
+				{receipt.range && <> · {formatPeriod(receipt.range, format, receipt.calendar.timezone)}</>}
+			</p>
+		</header>
+	);
+}
+
 export function Comparison({ answer, view }: { answer: DrillAnswer; view: DrillComparisonView }) {
 	const format = useDashboards();
 	const { messages } = format;
@@ -156,45 +217,16 @@ export function Comparison({ answer, view }: { answer: DrillAnswer; view: DrillC
 	const last = answer.path.at(-1);
 	const label = last ? crumbText(last, format, receipt.calendar.timezone) : messages.total;
 	const field = columns[0]?.label ?? "";
-	const by = messages.drillGroupedBy?.(field) ?? `${messages.drillBy} ${field}`;
+	const by = messages.drillGroupedBy?.(field) ?? field;
 	if (view.answer.unreadable) return <p role="status">{messages.noAccess}</p>;
 	return (
 		<section className="dd-comparison">
-			<header>
-				<h2>{label}</h2>
-				<p>
-					{by}
-					{receipt.range && <> · {drillPeriod(receipt.range, format, receipt.calendar.timezone)}</>}
-				</p>
-			</header>
+			<ComparisonHeading answer={answer} label={label} by={by} receipt={receipt} />
 			{view.omitted && <p role="status">{messages.drillOmitted}</p>}
 			{rows.length === 0 ? (
 				<p>{messages.drillNoGroups}</p>
 			) : (
-				<div className="dd-comparison-scroll">
-					<table aria-label={`${label} · ${by}`}>
-						<thead>
-							<tr>
-								{columns.map((c) => (
-									<th scope="col" key={c.id}>
-										{c.label}
-									</th>
-								))}
-							</tr>
-						</thead>
-						<tbody>
-							{rows.map((row, index) => (
-								<Group
-									key={JSON.stringify(row[0])}
-									row={row}
-									index={index}
-									view={view}
-									state={answer.state}
-								/>
-							))}
-						</tbody>
-					</table>
-				</div>
+				<ComparisonTable label={`${label} · ${by}`} view={view} state={answer.state} />
 			)}
 		</section>
 	);

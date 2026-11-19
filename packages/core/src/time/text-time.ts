@@ -56,7 +56,7 @@ function dayStart(year: number, month: number, date: number): number | undefined
 }
 
 /** The instant a text time names, or undefined when it does not fit the grammar exactly. */
-export function parseTextTime(text: string): Micros | undefined {
+function exactMicros(text: string): bigint | undefined {
 	const match = matchTime(text, true);
 	if (match === undefined) return undefined;
 	const n = (i: number) => Number(match[i] ?? "0");
@@ -64,7 +64,23 @@ export function parseTextTime(text: string): Micros | undefined {
 	if (start === undefined) return undefined;
 	const offset = (match[8]?.startsWith("-") === true ? -1 : 1) * (n(9) * 60 + n(10));
 	const millis = start + ((n(4) * 60 + n(5) - offset) * 60 + n(6)) * 1000;
-	// Whole microseconds, then one rounding to a number: past what a float holds exactly, the
-	// instant is the nearest one, as the calendar library's own is.
-	return Number(BigInt(millis) * 1000n + BigInt((match[7] ?? "").padEnd(6, "0")));
+	return BigInt(millis) * 1000n + BigInt((match[7] ?? "").padEnd(6, "0"));
+}
+
+/** A text instant at the engine's numeric precision. */
+export function parseTextTime(text: string): Micros | undefined {
+	const micros = exactMicros(text);
+	return micros === undefined ? undefined : Number(micros);
+}
+
+/** The last millisecond containing an included instant, for Intl to format in the viewer's zone.
+ * The bounds are already resolved instants. No day arithmetic is involved, even across DST.
+ */
+export function lastIncludedMillisecond(range: { from: string; to: string }): number | undefined {
+	const from = exactMicros(range.from);
+	const until = exactMicros(range.to);
+	if (from === undefined || until === undefined || from >= until) return undefined;
+	const last = until - 1n;
+	// BigInt division truncates toward zero; milliseconds before the epoch must round down.
+	return Number(last / 1000n) - Number(last % 1000n < 0n);
 }

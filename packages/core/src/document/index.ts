@@ -9,17 +9,17 @@ export {
 	widgetDiff,
 } from "./diff";
 export {
+	type ComparisonFields,
 	DISPLAY_HELP,
 	DISPLAY_OPTIONS,
 	type DisplayKind,
 	type DisplayOf,
 	displayIssues,
 	displayOf,
-	documentDisplayIssues,
-	editedDisplayIssues,
 	type SharedDisplay,
 	sharedDisplay,
 } from "./display";
+export { documentDisplayIssues, editedDisplayIssues } from "./display-validation";
 export {
 	closeGaps,
 	closeGapsCommands,

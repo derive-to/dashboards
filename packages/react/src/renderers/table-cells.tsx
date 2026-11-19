@@ -1,6 +1,7 @@
 import { isMark, type ResultCell, type ResultColumn } from "@derive-to/dashboards-core";
 import type { CSSProperties, HTMLAttributes } from "react";
 import { isNumeric, isValue } from "../columns";
+import { compareGroupLabel } from "../drill/words";
 import { formatCell, plotValue } from "../format";
 import type { CellFormat, Messages } from "../messages";
 import { depthOf, reachOf } from "./table-scale";
@@ -148,7 +149,7 @@ export function Cell(props: {
 	cell: ResultCell;
 	column: ResultColumn | undefined;
 	span: number;
-	compare?: (() => void) | undefined;
+	compare?: { open: () => void; label: string } | undefined;
 	at: CellAt;
 	marks: HTMLAttributes<HTMLTableCellElement> | undefined;
 }) {
@@ -159,20 +160,28 @@ export function Cell(props: {
 				{formatCell(cell, column, at.format)}
 			</th>
 		);
-	if (props.compare)
+	if (props.compare) {
+		const text = formatCell(cell, column, at.format);
+		const name = (at.format.messages.drillCompareGroup ?? compareGroupLabel)(props.compare.label);
 		return (
 			<td {...inCard(at)}>
 				<Label column={column} at={at} />
 				<button
 					type="button"
 					className="dd-compare-label"
+					aria-label={name}
+					title={name}
 					aria-haspopup="dialog"
-					onClick={props.compare}
+					onClick={props.compare.open}
 				>
-					{formatCell(cell, column, at.format)} <span aria-hidden="true">↗</span>
+					{text}{" "}
+					<span className="dd-direction" aria-hidden="true">
+						↗
+					</span>
 				</button>
 			</td>
 		);
+	}
 	// A group that is a number is written as a number is, never cut; one with no value is named as that.
 	return isValue(column) || (isNumeric(column) && cell !== null) ? (
 		<ValueCell cell={cell} column={column} at={at} marks={props.marks} />

@@ -1,9 +1,4 @@
-import {
-	type DrillAnswer,
-	type DrillState,
-	type DrillView,
-	resultColumns,
-} from "@derive-to/dashboards-core";
+import type { DrillAnswer, DrillState, DrillView } from "@derive-to/dashboards-core";
 import {
 	breakdownQuery,
 	composeDrill,
@@ -12,8 +7,8 @@ import {
 	offeredMembers,
 	pathFields,
 } from "@derive-to/dashboards-core/engine";
-import { clockOf, drillRead, mayRead, readableFor } from "./drill-access";
-import { crumbs, forOpener } from "./drill-crumbs";
+import { clockOf, drillRead, labelledFields, mayRead, readableFor } from "./drill-access";
+import { crumbs, forOpener, normalizedDrillState } from "./drill-crumbs";
 import { sealedView } from "./drill-group-seal";
 import { cutTo, type Opened } from "./drill-open";
 import { numberOf } from "./drill-totals";
@@ -44,14 +39,20 @@ async function comparisonScope(
 async function fieldsFor(o: Opened, view: Comparison) {
 	const model = o.x.rt.options.model;
 	const offered = offeredMembers(model, o.x.query, pathFields(o.drill.steps), readableFor(o.x));
-	const allows = (id: string) => offered.includes(id) && mayRead(o, id);
-	if (!(await allows(view.member)))
-		throw new EngineError("DRILL_UNSUPPORTED", "This grouping is unavailable.");
+	if (!offered.includes(view.member) || !(await mayRead(o, view.member)))
+		throw unavailable(view.member);
 	const id = view.thenBy;
-	if (id === undefined || id === view.member || !(await allows(id))) return;
-	const columns = resultColumns(model, { ...o.x.query, dimensions: [{ id: "d1", member: id }] });
-	return { id, label: columns.find((c) => c.id === "d1")?.label ?? id };
+	if (id === undefined || !(await mayRead(o, id))) return;
+	if (id === view.member || !offered.includes(id)) throw unavailable(id);
+	return labelledFields(o, [id])[0];
 }
+
+/** Name only the field the caller sent. The response says nothing about hidden model members. */
+const unavailable = (id: string) =>
+	new EngineError(
+		"DRILL_UNSUPPORTED",
+		`Cannot group this selection by "${id}". Choose an available breakdown field for this group.`,
+	);
 
 /** Regroup the selected rows. Every measure keeps its own filter and denominator. */
 export async function compareGroups(
@@ -68,16 +69,9 @@ export async function compareGroups(
 	};
 	const query = breakdownQuery(set, view.member, { steps: [] });
 	const answer = await drillRead(o, { ...query, total: true }, [view.member]);
-	const { views, ...rest } = state;
-	const kept = views?.slice(0, Math.max(0, o.path.length - 1));
 	return forOpener(
 		{
-			state: {
-				...rest,
-				path: o.path,
-				view,
-				...(kept !== undefined && kept.length > 0 && { views: kept }),
-			},
+			state: normalizedDrillState(state, o.path, view),
 			path: crumbs(o),
 			view: {
 				by: "comparison",
