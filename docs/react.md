@@ -391,6 +391,11 @@ legend shows each line's dash, and every value is in the chart's table. Bars dif
 place in the stack, in the legend's order. A chart that needs more than four lines to tell apart
 without colour reads better as a table widget.
 
+Because a series is always named in words beside it, the built-in palette holds each colour at
+2:1 on the card and the first at 3:1. A viewer whose system asks for more contrast
+(`prefers-contrast: more`) gets a palette that holds 3:1 for all six. A palette of your own
+replaces both.
+
 Every chart carries a visually hidden table of what it draws, with a caption ("Weekly work, a
 line chart of 12 points"), a header per series and each value formatted from its exact cell, so a
 screen reader reads the chart with its table keys. The drawn picture is hidden from screen
@@ -864,6 +869,26 @@ themes (shadcn's names shown):
 	--dd-tooltip-radius: 5px;
 	--dd-card-shadow: var(--shadow-sm, none);
 	--dd-font: var(--font-sans, system-ui), sans-serif;
+}
+```
+
+A dashboard that is being read draws its tiles as one ruled sheet: they share hairline rules,
+with no room between, and `--dd-card-shadow` falls under the whole sheet. While editing, tiles
+are separate cards. To keep separate cards when reading too, undo the sheet in your own
+stylesheet:
+
+```css
+.dd-dashboard[data-editing="false"] .dd-grid {
+	gap: var(--dd-gap);
+	background: none;
+	border: 0;
+	box-shadow: none;
+	overflow: visible;
+}
+.dd-dashboard[data-editing="false"] .dd-grid .dd-tile {
+	border: 1px solid var(--dd-line);
+	border-radius: var(--dd-radius);
+	box-shadow: var(--dd-card-shadow);
 }
 ```
 

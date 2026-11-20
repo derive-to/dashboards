@@ -2,30 +2,31 @@
 @layer derive-dashboards {
 	/* Derive Dashboards: an optional theme. Every class is dd-*, every value a variable you can override. */
 	:root {
-		--dd-bg: #f7f8fa;
+		--dd-bg: #f6f7f9;
 		--dd-surface: #ffffff;
-		--dd-ink: #18181b;
-		--dd-muted: #626571;
-		--dd-line: #e4e4e7;
-		--dd-accent: #2563eb;
-		--dd-accent-soft: #dbeafe;
-		--dd-danger: #b91c1c;
-		--dd-good: #15803d;
-		--dd-good-soft: #dcfce7;
-		--dd-warn: #b45309;
-		--dd-warn-soft: #fef3c7;
+		--dd-ink: #111620;
+		--dd-muted: #646974;
+		--dd-line: #e2e4e8;
+		--dd-accent: #1d5fd3;
+		--dd-accent-soft: #e2ebff;
+		--dd-danger: #c0282d;
+		--dd-good: #19793f;
+		--dd-good-soft: #dcf5e4;
+		--dd-warn: #a85a06;
+		--dd-warn-soft: #fdf0cf;
 		--dd-panel: 320px;
-		--dd-radius: 10px;
-		--dd-tooltip-radius: 5px;
-		--dd-card-shadow: 0 1px 2px rgb(20 27 40 / 5%);
+		--dd-radius: 12px;
+		--dd-tooltip-radius: 8px;
+		--dd-card-shadow: none;
 		--dd-gap: 16px;
-		--dd-row: 72px;
+		/* A row of the grid. Tiles share their rules with no room between, so a row is its whole height. */
+		--dd-row: 84px;
 		--dd-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 		/* A rule at half strength, between a table's rows; the wash under a pointer; a table cell's padding. */
 		--dd-line-soft: color-mix(in srgb, var(--dd-line) 50%, transparent);
 		--dd-hover: rgb(127 127 127 / 6%);
 		--dd-table-pad-x: 12px;
-		--dd-table-pad-y: 8px;
+		--dd-table-pad-y: 11px;
 	}
 	/* Light by default, so an embedded dashboard always reads on a light page. The host opts in:
 	   data-theme="dark" on <html> forces dark, data-theme="system" follows the viewer's OS, and
@@ -33,51 +34,51 @@
 	@media (prefers-color-scheme: dark) {
 		:root[data-theme="system"] {
 			color-scheme: dark;
-			--dd-bg: #09090b;
-			--dd-card-shadow: 0 1px 2px rgb(0 0 0 / 24%);
-			--dd-surface: #18181b;
-			--dd-ink: #fafafa;
-			--dd-muted: #a1a1aa;
-			--dd-line: #27272a;
-			--dd-accent: #60a5fa;
-			--dd-accent-soft: #1e3a5f;
-			--dd-danger: #f87171;
-			--dd-good: #4ade80;
-			--dd-good-soft: #14321f;
-			--dd-warn: #fbbf24;
-			--dd-warn-soft: #3a2a0a;
-			--dd-series-1: #91bcf5;
-			--dd-series-2: #d0947b;
-			--dd-series-3: #6ea59b;
-			--dd-series-4: #d9c68e;
-			--dd-series-5: #e8aeca;
-			--dd-series-6: #ae9dc9;
-			--dd-other: #93939e;
+			--dd-bg: #0a0c11;
+			--dd-card-shadow: none;
+			--dd-surface: #13151b;
+			--dd-ink: #eef0f4;
+			--dd-muted: #969ba6;
+			--dd-line: #262a32;
+			--dd-accent: #79a2fd;
+			--dd-accent-soft: #1b2a4f;
+			--dd-danger: #f47c7c;
+			--dd-good: #4fd487;
+			--dd-good-soft: #12301f;
+			--dd-warn: #f2b84b;
+			--dd-warn-soft: #38290a;
+			--dd-series-1: #5589f2;
+			--dd-series-2: #eb6834;
+			--dd-series-3: #1baf7a;
+			--dd-series-4: #eda100;
+			--dd-series-5: #e87ba4;
+			--dd-series-6: #0c8a0c;
+			--dd-other: #7b818d;
 		}
 	}
 	:root[data-theme="dark"],
 	:root.dark:not([data-theme="light"]) {
 		color-scheme: dark;
-		--dd-bg: #09090b;
-		--dd-card-shadow: 0 1px 2px rgb(0 0 0 / 24%);
-		--dd-surface: #18181b;
-		--dd-ink: #fafafa;
-		--dd-muted: #a1a1aa;
-		--dd-line: #27272a;
-		--dd-accent: #60a5fa;
-		--dd-accent-soft: #1e3a5f;
-		--dd-danger: #f87171;
-		--dd-good: #4ade80;
-		--dd-good-soft: #14321f;
-		--dd-warn: #fbbf24;
-		--dd-warn-soft: #3a2a0a;
-		--dd-series-1: #91bcf5;
-		--dd-series-2: #d0947b;
-		--dd-series-3: #6ea59b;
-		--dd-series-4: #d9c68e;
-		--dd-series-5: #e8aeca;
-		--dd-series-6: #ae9dc9;
-		--dd-other: #93939e;
+		--dd-bg: #0a0c11;
+		--dd-card-shadow: none;
+		--dd-surface: #13151b;
+		--dd-ink: #eef0f4;
+		--dd-muted: #969ba6;
+		--dd-line: #262a32;
+		--dd-accent: #79a2fd;
+		--dd-accent-soft: #1b2a4f;
+		--dd-danger: #f47c7c;
+		--dd-good: #4fd487;
+		--dd-good-soft: #12301f;
+		--dd-warn: #f2b84b;
+		--dd-warn-soft: #38290a;
+		--dd-series-1: #5589f2;
+		--dd-series-2: #eb6834;
+		--dd-series-3: #1baf7a;
+		--dd-series-4: #eda100;
+		--dd-series-5: #e87ba4;
+		--dd-series-6: #0c8a0c;
+		--dd-other: #7b818d;
 	}
 	.dd-dashboard {
 		background: var(--dd-bg);
@@ -220,9 +221,10 @@
 	}
 	/* The dashboard's title ends in an ellipsis before the header's buttons, and keeps a few words. */
 	.dd-title {
-		font-size: clamp(22px, 2vw, 28px);
-		letter-spacing: -0.03em;
-		font-weight: 600;
+		font-size: 25px;
+		line-height: 1.2;
+		letter-spacing: -0.028em;
+		font-weight: 620;
 		margin: 0;
 		flex: 1 1 12ch;
 		min-width: min(12ch, 100%);
@@ -254,9 +256,11 @@
 		cursor: pointer;
 		border-bottom: 2px solid transparent;
 	}
+	/* The tab that is open is said in ink: the accent is kept for the data. */
 	.dd-tabs button[aria-selected="true"] {
 		color: var(--dd-ink);
-		border-bottom-color: var(--dd-accent);
+		font-weight: 600;
+		border-bottom-color: var(--dd-ink);
 	}
 	.dd-filters {
 		display: flex;
@@ -398,8 +402,27 @@
 		background: var(--dd-surface);
 		border: 1px solid var(--dd-line);
 		border-radius: var(--dd-radius);
-		padding: 15px 18px;
+		padding: 18px 22px 20px;
 		box-shadow: var(--dd-card-shadow);
+	}
+	/*
+	 * A dashboard that is being read is one ruled sheet: its tiles share their rules, so none is
+	 * boxed twice and none floats. The grid's own colour shows through a hair of gap as the
+	 * rules, which needs every row full, as a viewer's layout is (`viewLayout`). While editing,
+	 * tiles are cards with room between them to drag into.
+	 */
+	.dd-dashboard[data-editing="false"] .dd-grid {
+		gap: 1px;
+		background: var(--dd-line);
+		border: 1px solid var(--dd-line);
+		border-radius: var(--dd-radius);
+		box-shadow: var(--dd-card-shadow);
+		overflow: hidden;
+	}
+	.dd-dashboard[data-editing="false"] .dd-grid .dd-tile {
+		border: 0;
+		border-radius: 0;
+		box-shadow: none;
 	}
 	.dd-tile[aria-busy="true"] .dd-tile-body {
 		opacity: 0.6;
@@ -414,7 +437,7 @@
 		flex-wrap: wrap;
 		align-items: baseline;
 		gap: 4px 8px;
-		margin-bottom: 8px;
+		margin-bottom: 10px;
 	}
 	.dd-tile-rows,
 	.dd-records-more {
@@ -446,9 +469,9 @@
 		margin-inline-start: auto;
 	}
 	.dd-tile-title {
-		font-size: 17px;
+		font-size: 15px;
 		line-height: 1.35;
-		letter-spacing: -0.015em;
+		letter-spacing: -0.012em;
 		font-weight: 600;
 		color: var(--dd-ink);
 		margin: 0;
@@ -461,23 +484,22 @@
 	.dd-cell[data-kind="number"] .dd-tile {
 		justify-content: center;
 	}
-	/* A metric has a label and a value. Lighter framing sets it apart from plots and records. */
+	/* A metric has a label and a value, set from the top of its cell. */
 	.dd-dashboard[data-editing="false"] .dd-cell[data-kind="number"] .dd-tile {
-		background: transparent;
-		border-color: transparent;
-		border-radius: 0;
-		box-shadow: none;
 		justify-content: start;
-		padding-block-start: 20px;
 	}
 	.dd-cell[data-kind="number"] .dd-tile-body {
 		flex: 0 1 auto;
 	}
 	.dd-cell[data-kind="number"] .dd-tile-title {
 		font-size: 13px;
+		font-weight: 500;
 		color: var(--dd-muted);
 		letter-spacing: 0;
 		white-space: normal;
+	}
+	.dd-cell[data-kind="number"] .dd-tile-header {
+		margin-bottom: 4px;
 	}
 	.dd-tile-span {
 		font-size: 12px;
@@ -489,10 +511,13 @@
 		font-size: 12px;
 		margin: -4px 0 0;
 	}
+	/* A body longer than its tile scrolls under a thin, quiet bar. */
 	.dd-tile-body {
 		flex: 1;
 		min-height: 0;
 		overflow: auto;
+		scrollbar-width: thin;
+		scrollbar-color: var(--dd-line) transparent;
 	}
 	.dd-tile-state {
 		height: 100%;
@@ -524,10 +549,10 @@
 		container-type: inline-size;
 	}
 	.dd-number-value {
-		font-size: clamp(20px, 14cqi, 32px);
-		line-height: 1.15;
-		letter-spacing: -0.035em;
-		font-weight: 600;
+		font-size: clamp(22px, 15cqi, 38px);
+		line-height: 1.1;
+		letter-spacing: -0.04em;
+		font-weight: 620;
 		font-variant-numeric: tabular-nums;
 		white-space: nowrap;
 		overflow: hidden;
@@ -563,7 +588,7 @@
 		background: var(--dd-surface);
 		color: var(--dd-muted);
 		font-size: 12px;
-		font-weight: 600;
+		font-weight: 500;
 		line-height: 1.3;
 		vertical-align: bottom;
 		border-bottom-color: var(--dd-line);
@@ -581,9 +606,11 @@
 	}
 	/* The browser shares the row between its actual headings and values. Long names may wrap. */
 	.dd-table tbody :is(td, th[scope="row"]):first-child:not([data-numeric="true"]) {
-		font-weight: 600;
+		font-weight: 560;
 	}
+	/* A row's name keeps room for a few words before the numbers squeeze it into a column of letters. */
 	.dd-table:not([data-layout="cards"]) tbody :is(td, th[scope="row"]):first-child .dd-table-text {
+		min-inline-size: min(16ch, 100%);
 		max-inline-size: 26ch;
 		white-space: normal;
 		overflow-wrap: anywhere;
@@ -599,7 +626,6 @@
 	}
 	/* A number is never broken over two lines; a long header may be, before the table outgrows its tile. */
 	.dd-table td[data-numeric="true"] {
-		font-weight: 500;
 		white-space: nowrap;
 	}
 	.dd-table [data-empty="true"] {
@@ -1082,13 +1108,46 @@
 		color: var(--dd-muted);
 	}
 	:root {
-		/* The palette law checks each pair in normal and simulated colour vision, in both themes. */
-		--dd-series-1: #4c6ba7;
-		--dd-series-2: #a3664c;
-		--dd-series-3: #2d5b51;
-		--dd-series-4: #675522;
-		--dd-series-5: #946379;
-		--dd-series-6: #6e5b86;
+		/* The palette law checks each pair in normal and simulated colour vision, in both themes.
+		   A series is named in words beside it (legend, tooltip, table), so its colour holds 2:1
+		   on the surface and the first, which draws a lone series, holds 3:1. */
+		--dd-series-1: #1d5fd3;
+		--dd-series-2: #eb6834;
+		--dd-series-3: #1baf7a;
+		--dd-series-4: #eda100;
+		--dd-series-5: #e87ba4;
+		--dd-series-6: #008300;
+	}
+	/* A viewer who asks their system for more contrast gets a palette where every series holds
+	   3:1 on the surface, drawn as a line or as a filled area. */
+	@media (prefers-contrast: more) {
+		:root {
+			--dd-series-1: #4c6ba7;
+			--dd-series-2: #a3664c;
+			--dd-series-3: #2d5b51;
+			--dd-series-4: #675522;
+			--dd-series-5: #946379;
+			--dd-series-6: #6e5b86;
+		}
+		:root[data-theme="dark"],
+		:root.dark:not([data-theme="light"]) {
+			--dd-series-1: #91bcf5;
+			--dd-series-2: #d0947b;
+			--dd-series-3: #6ea59b;
+			--dd-series-4: #d9c68e;
+			--dd-series-5: #e8aeca;
+			--dd-series-6: #ae9dc9;
+		}
+	}
+	@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+		:root[data-theme="system"] {
+			--dd-series-1: #91bcf5;
+			--dd-series-2: #d0947b;
+			--dd-series-3: #6ea59b;
+			--dd-series-4: #d9c68e;
+			--dd-series-5: #e8aeca;
+			--dd-series-6: #ae9dc9;
+		}
 	}
 	.dd-tile-note {
 		margin: 6px 0 0;
@@ -1583,7 +1642,7 @@
 		align-self: flex-start;
 	}
 	:root {
-		--dd-other: #737380;
+		--dd-other: #8b909b;
 	}
 
 	/* The dashboard list: one column the host places, a sidebar or a page. */
