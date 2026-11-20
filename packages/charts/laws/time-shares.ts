@@ -24,8 +24,12 @@ export function asShares(table: TimeTable): TimeTable {
 		const parts = table.series.map((s) => at(s.values, i) ?? 0);
 		return parts.some((part) => part < 0) ? 0 : parts.reduce((sum, part) => sum + part, 0);
 	});
-	const share = (value: number | null, whole: number) =>
-		value === null || whole <= 0 ? null : value / whole;
+	// A part above zero is a share above zero, as a chart draws it: the smallest float over a
+	// whole underflows to zero, and a value that is something is never read as nothing.
+	const share = (value: number | null, whole: number) => {
+		if (value === null || whole <= 0) return null;
+		return value > 0 && value / whole === 0 ? Number.MIN_VALUE : value / whole;
+	};
 	return {
 		...table,
 		series: table.series.map((s) => ({
