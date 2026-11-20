@@ -129,8 +129,16 @@ describe("the statements a query runs", () => {
 		const { columns: _columns, ...expected } = evaluate({ ...input, data: { line: rows } });
 		expect(answer).toEqual(expected);
 		// The rows by hour with their groups: the text parsed once, in a lateral subquery whose
-		// value the range and every clock-change arm read.
-		expect(texts.map((t) => t.split('"f"."at" ~').length - 1)).toEqual([1]);
+		// value the range and every clock-change arm read. Then the count of texts that do not
+		// read, over the rows without the range: parsed once there too.
+		expect(texts.map((t) => t.split('"f"."at" ~').length - 1)).toEqual([1, 1]);
+	});
+
+	it("counts the time values that do not read in one statement, and none for a typed column", async () => {
+		const text = await statements(db, q(["line.count"], { time: { ...AT, grain: "day" } }));
+		expect(text.unread).toBe(1);
+		const untimed = await statements(db, q(["line.count"]));
+		expect(untimed.unread).toBe(0);
 	});
 
 	it("runs a statement once when two levels are the same statement", async () => {

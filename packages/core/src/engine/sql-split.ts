@@ -43,7 +43,8 @@ export const splitState = (split: Split): SplitState => ({
 });
 
 /** A level of one period as a key: the whole level, in its canonical form. */
-const levelKey = (span: Span | undefined, l: Level): string => canonical([span ?? null, l]);
+const levelKey = (span: Span | undefined, l: Level): string =>
+	canonical([span === undefined ? null : [String(span.from), String(span.to)], l]);
 
 /** A grouped level of every row, ranked or not: one the split reads for both queries. */
 const splits = (l: Level): boolean =>

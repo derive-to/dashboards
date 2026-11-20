@@ -1,4 +1,5 @@
-import { formatExact, storedExact } from "../../exact/decimal";
+import { storedExact } from "../../exact/stored";
+import { formatExact } from "../../exact/text";
 import { parseMemberId } from "../../model/member";
 import type { DimensionDef, MeasureDef, Model, Numeric, SourceDef } from "../../model/types";
 import { memberLabel } from "../../result/columns";

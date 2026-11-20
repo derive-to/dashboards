@@ -4,7 +4,7 @@ import { type CalcRefs, valueRow } from "../result/calc";
 import { comparator, compareKeys, type Group, type Key } from "../result/order";
 import { zeroValues } from "../result/zero";
 import { bucketLabels, epochDayLabel } from "../time/bucket";
-import { formatTextTime } from "../time/instant";
+import { formatTextTime, wholeMicros } from "../time/instant";
 import type { Span } from "../time/range";
 import type { Primitive } from "../types/primitives";
 import { canonical } from "../value/canonical";
@@ -37,9 +37,10 @@ export type Decoded = {
 };
 
 function bucketLabel(raw: unknown, grain: Grain | undefined): Primitive {
-	const value = primitive(raw);
-	if (value === null || grain === undefined) return null;
-	return grain === "hour" ? formatTextTime(Number(value)) : epochDayLabel(Number(value));
+	if (raw === null || raw === undefined || grain === undefined) return null;
+	return grain === "hour"
+		? formatTextTime(wholeMicros(raw))
+		: epochDayLabel(Number(primitive(raw)));
 }
 
 export function decodeRow(layout: Layout, raw: readonly unknown[]): Decoded {

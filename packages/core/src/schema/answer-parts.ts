@@ -97,7 +97,7 @@ export const result = z.looseObject({
 	compare: z
 		.looseObject({ rows, range: resolvedRange, time: timeAxis.exactOptional() })
 		.exactOptional(),
-	status: z.enum(["complete", "truncated"]),
+	status: z.enum(["complete", "truncated", "partial"]),
 	receipt,
 }) satisfies z.ZodType<Result>;
 

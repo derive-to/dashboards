@@ -55,7 +55,7 @@ export function timeAxis(
 				? []
 				: [{ label, from, to: nextBucketStart(from, grain, calendar) }];
 		})
-		.toSorted((a, b) => a.from - b.from)
+		.toSorted((a, b) => Number(a.from > b.from) - Number(a.from < b.from))
 		.map(
 			(b): TimeBucket => ({
 				label: b.label,

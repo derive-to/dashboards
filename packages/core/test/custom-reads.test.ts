@@ -8,7 +8,9 @@ import { type DataRow, evaluate } from "../src/oracle/index";
 /**
  * How many reads a query asks of a custom source, and how many it has in flight at once: the
  * NaN count rides on the first level that reads every row, and independent levels (totals and
- * groups, the kept rows and Other's) are asked together. Answers are checked by the laws.
+ * groups, the kept rows and Other's) are asked together. A query that reads an exact or time
+ * column also asks, after its answer, one count of the values that do not read (`customUnread`).
+ * Answers are checked by the laws.
  */
 const model = defineModel({
 	version: 1,
@@ -91,7 +93,7 @@ const q = (measures: string[], more: Partial<WireQuery> = {}): WireQuery => ({
 
 describe("the reads a query asks of a custom source", () => {
 	it("counts NaN in the first level that reads every row, not a read of its own", async () => {
-		expect(await reads(q(["line.amount"]))).toEqual({ reads: 1, most: 1 });
+		expect(await reads(q(["line.amount"]))).toEqual({ reads: 2, most: 1 });
 	});
 
 	it("still refuses a NaN that read counts", async () => {
@@ -118,7 +120,7 @@ describe("the reads a query asks of a custom source", () => {
 			total: true,
 		});
 		// The totals (counting NaN) and the groups beside them; Other is the total less the kept.
-		expect(await reads(query)).toEqual({ reads: 2, most: 2 });
+		expect(await reads(query)).toEqual({ reads: 3, most: 2 });
 	});
 
 	it("asks for the total beside the groups when Other is the total less the kept groups", async () => {
@@ -128,7 +130,7 @@ describe("the reads a query asks of a custom source", () => {
 			other: true,
 		});
 		// Other is void alone, whose amount is no value: its sum is null, not zero.
-		expect(await reads(query)).toEqual({ reads: 2, most: 2 });
+		expect(await reads(query)).toEqual({ reads: 3, most: 2 });
 	});
 
 	it("asks for a cut's kept rows and Other's at once", async () => {

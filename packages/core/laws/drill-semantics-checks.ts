@@ -9,6 +9,7 @@ import {
 } from "../src/engine/index";
 import {
 	type Drill,
+	formatTextTime,
 	type ResultRows,
 	resolveRange,
 	resultColumns,
@@ -33,12 +34,14 @@ export function drawnOf(
 	zone: string,
 	range?: { from: string; to: string },
 ): Drawn {
-	const span = range === undefined ? undefined : resolveRange(range, 0, calendarOf(zone));
+	const span = range === undefined ? undefined : resolveRange(range, 0n, calendarOf(zone));
 	return {
 		columns: resultColumns(model, tile),
 		rows,
 		calendar: calendarOf(zone),
-		...(span === undefined ? {} : { span }),
+		...(span === undefined
+			? {}
+			: { range: { from: formatTextTime(span.from), to: formatTextTime(span.to) } }),
 	};
 }
 

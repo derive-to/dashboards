@@ -7,6 +7,7 @@ import type { Reader } from "./reader";
 import { sqlBase } from "./sql-pass";
 import { sqlRecords } from "./sql-records";
 import { readsOf, type SplitState, splitState } from "./sql-split";
+import { sqlUnread } from "./sql-unread";
 
 const keyOf = (s: Sql): string =>
 	JSON.stringify([s.text, s.params.map((p) => (p instanceof Uint8Array ? { bytes: [...p] } : p))]);
@@ -39,6 +40,7 @@ function readerOn(session: ReadSession, dialect: Dialect, split?: SplitState): R
 				reads: (query, span) => readsOf(base, query, span, split),
 				sources: () => [...base.b.relations.keys()].toSorted(),
 				records: (ask) => sqlRecords(base, ask),
+				unread: (query) => sqlUnread(base, query),
 				// The ranks read the query's own range: `rankQuery` keeps it.
 				keptBySets: (query) => keptBySets(base, query, spanOf(input, query)),
 			};

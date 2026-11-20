@@ -1,11 +1,12 @@
 // The reference custom source, part two: one aggregate over a group's rows.
 
 import type { HostCell, ReadMeasure, ReadOperand } from "../../engine/custom/request";
-import { formatExact, storedExact } from "../../exact/decimal";
+import { storedExact } from "../../exact/stored";
+import { formatExact } from "../../exact/text";
 import type { Numeric } from "../../model/types";
 import type { Primitive } from "../../types/primitives";
 import { canonical } from "../../value/canonical";
-import { evalExpr, holds, type Row, type Store } from "./rows";
+import { columnOf, evalExpr, holds, type Row, type Store } from "./rows";
 
 type Exact = Exclude<Numeric, "float">;
 
@@ -15,17 +16,19 @@ function exactValue(row: Row, of: ReadOperand, numeric: Exact): bigint | null {
 		"terms" in of ? of.terms : "column" in of ? [{ column: of.column, coefficient: 1 }] : [];
 	let total = 0n;
 	for (const t of terms) {
-		const v = storedExact(row[t.column] ?? null, numeric.stored, numeric.scale);
+		const v = storedExact(row[t.column], numeric.stored, numeric.scale);
 		if (v === null) return null;
 		total += BigInt(t.coefficient) * v;
 	}
 	return terms.length === 0 ? null : total;
 }
 
-/** A float operand on a row: a finite number, else null. */
+/** A float operand on a row: a finite number (an `int8` read as a `bigint` too), else null. */
 function floatValue(store: Store, row: Row, of: ReadOperand): number | null {
+	const stored = "column" in of ? row[of.column] : undefined;
+	if (typeof stored === "bigint") return Number(stored);
 	const v: Primitive =
-		"column" in of ? (row[of.column] ?? null) : "expr" in of ? evalExpr(store, row, of.expr) : null;
+		"column" in of ? columnOf(row, of.column) : "expr" in of ? evalExpr(store, row, of.expr) : null;
 	return typeof v === "number" && Number.isFinite(v) ? v : null;
 }
 
@@ -49,7 +52,10 @@ function counted(
 	if (m.distinct !== undefined) {
 		const column = m.distinct;
 		const seen = new Set(
-			rows.flatMap((r) => ((r[column] ?? null) === null ? [] : [canonical(r[column])])),
+			rows.flatMap((r) => {
+				const value = columnOf(r, column);
+				return value === null ? [] : [canonical(value)];
+			}),
 		);
 		return int(seen.size);
 	}

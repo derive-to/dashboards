@@ -142,6 +142,8 @@ export const QUERY_REFUSALS = {
 /** A result that answered, with something the viewer should know. Carried in the receipt. */
 export const RESULT_WARNINGS = {
 	ROW_CAP: "The answer has more groups or rows than the row cap; it is cut and marked truncated.",
+	VALUE_UNREAD:
+		"Some stored values do not read as their column's storage; their rows are left out, counted by column, and the answer is marked partial.",
 } as const;
 
 /**

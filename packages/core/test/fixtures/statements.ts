@@ -63,6 +63,9 @@ export const calendar = { timezone: "UTC", weekStart: 1, fiscalYearStartMonth: 1
 export const NOW = new Date("2026-11-11T00:00:00Z");
 
 /** Runs a query on `db` as a viewer of `org`: its answer, statements, and each one's reads of the fact. */
+/** What only the statement that counts unread time values tests. */
+const UNREAD_TEST = "IS NOT NULL AND NOT COALESCE(";
+
 export async function statements(db: PGlite, query: WireQuery, org = "o1") {
 	const texts: string[] = [];
 	const inner = session(db);
@@ -80,9 +83,13 @@ export async function statements(db: PGlite, query: WireQuery, org = "o1") {
 		calendar,
 	};
 	const answer = (await runQuery(input, s)).answer;
+	// The count of time values that do not read (`sqlUnread`) is its own statement, apart
+	// from the levels these pin: `unread` counts them.
+	const unread = texts.filter((t) => t.includes(UNREAD_TEST)).length;
+	const levels = texts.filter((t) => !t.includes(UNREAD_TEST));
 	// Each statement's reads of the fact's relation, past its definition in WITH.
-	const reads = texts.map((t) => t.split('FROM "v_line"').length - 1);
-	return { answer, reads, texts };
+	const reads = levels.map((t) => t.split('FROM "v_line"').length - 1);
+	return { answer, reads, texts: levels, unread };
 }
 
 export const q = (measures: string[], more: Partial<WireQuery> = {}): WireQuery => ({

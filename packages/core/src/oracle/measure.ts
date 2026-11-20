@@ -1,4 +1,4 @@
-import { storedExact } from "../exact/decimal";
+import { storedExact } from "../exact/stored";
 import { sumLinear } from "../exact/sum";
 import type { MeasureDef, Numeric, SourceDef } from "../model/types";
 import { exprLinearTerms } from "../model/validate/expr";

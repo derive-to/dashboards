@@ -74,5 +74,7 @@ export function rangeSql(b: Build, dim: TimeDim, span: Span, at: Fragment | unde
 		return sql`${column} >= CAST(${from} AS timestamptz) AND ${column} < CAST(${to} AS timestamptz)`;
 	}
 	const instant = at ?? instantSql(b, alias, dim);
-	return sql`${instant} >= ${span.from} AND ${instant} < ${span.to}`;
+	// Instants are exact bigints; they go as their digits, which the bigint comparison reads.
+	const [from, to] = [String(span.from), String(span.to)];
+	return sql`${instant} >= CAST(${from} AS bigint) AND ${instant} < CAST(${to} AS bigint)`;
 }

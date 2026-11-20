@@ -3,8 +3,16 @@ import { roleOf } from "../../result/columns";
 import { isMark } from "../../result/marks";
 import type { ResultCell, ResultColumn, ResultRows } from "../../result/types";
 import { labelStart, nextBucketStart } from "../../time/bucket";
-import { formatTextTime } from "../../time/instant";
+import { earliest, formatTextTime, latest, parseTextTime } from "../../time/instant";
 import type { Span } from "../../time/range";
+
+/** A resolved range's instants; none when it is absent or does not read. */
+function spanOf(range: Drawn["range"]): Span | undefined {
+	const from = range === undefined ? undefined : parseTextTime(range.from);
+	const to = range === undefined ? undefined : parseTextTime(range.to);
+	return from === undefined || to === undefined ? undefined : { from, to };
+}
+
 import type { Primitive } from "../../types/primitives";
 import type { Calendar, Cell } from "../types";
 import { type Cuts, type DrillStep, MAX_KEPT_GROUPS, type Selection } from "./types";
@@ -16,7 +24,11 @@ type DrawnColumn = Omit<ResultColumn, "role"> & { role?: ResultColumn["role"] };
 export type Drawn = {
 	columns: readonly DrawnColumn[];
 	rows: ResultRows;
-	span?: Span;
+	/**
+	 * The answer's resolved range (its receipt's), as text time: sealed into a drill token as
+	 * text, so an instant keeps every microsecond through JSON.
+	 */
+	range?: { from: string; to: string };
 	calendar: Calendar;
 	/** The query has a limit of its own with Other: an all-Other row is that limit's Other. */
 	limited?: boolean;
@@ -41,8 +53,9 @@ function bucketStep(drawn: Read, column: ResultColumn, cell: ResultCell): DrillS
 	const start = labelStart(cell, column.grain, drawn.calendar);
 	if (start === undefined) return undefined;
 	const end = nextBucketStart(start, column.grain, drawn.calendar);
-	const from = Math.max(start, drawn.span?.from ?? start);
-	const to = Math.min(end, drawn.span?.to ?? end);
+	const span = spanOf(drawn.range);
+	const from = latest(start, span?.from ?? start);
+	const to = earliest(end, span?.to ?? end);
 	return {
 		bucket: {
 			member: column.member,

@@ -1,6 +1,6 @@
 import type { Calendar, DateRange } from "../query/types";
 import { bucketStart, shiftBucket } from "./bucket";
-import { type Micros, parseDate, parseTextTime } from "./instant";
+import { latest, type Micros, parseDate, parseTextTime } from "./instant";
 import { startOfDate } from "./zone";
 
 /** A resolved range: `from` included, `to` excluded. */
@@ -28,7 +28,7 @@ export function resolveRange(
 	range: DateRange,
 	now: Micros,
 	calendar: Calendar,
-	quantum: Micros = 1,
+	quantum: Micros = 1n,
 ): Span | undefined {
 	if ("from" in range) {
 		const from = rangeEnd(range.from, calendar);
@@ -40,7 +40,7 @@ export function resolveRange(
 	return {
 		from: shiftBucket(current, range.unit, -back, calendar),
 		to: range.includeCurrent
-			? Math.max(now - (((now % quantum) + quantum) % quantum), current)
+			? latest(now - (((now % quantum) + quantum) % quantum), current)
 			: current,
 	};
 }

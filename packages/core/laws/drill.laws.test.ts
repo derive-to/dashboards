@@ -12,6 +12,7 @@ import {
 } from "../src/engine/index";
 import {
 	type Drill,
+	formatTextTime,
 	markedRows,
 	type ResultRows,
 	resolveRange,
@@ -86,8 +87,10 @@ function cutsOf(data: ReturnType<typeof dataOf>, query: WireQuery) {
 
 /** The tile's resolved range, as the server pins it when it draws the answer. */
 function spanOf(tile: WireQuery) {
-	const span = tile.time === undefined ? undefined : resolveRange(tile.time.range, 0, calendar);
-	return span === undefined ? {} : { span };
+	const span = tile.time === undefined ? undefined : resolveRange(tile.time.range, 0n, calendar);
+	return span === undefined
+		? {}
+		: { range: { from: formatTextTime(span.from), to: formatTextTime(span.to) } };
 }
 
 /** How many rows a drill on one line lists, by the oracle. */

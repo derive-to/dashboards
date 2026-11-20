@@ -19,7 +19,7 @@ describe("the hard days", () => {
 
 	it("make the New York spring-forward day 23 hours with no 2 AM", () => {
 		const start = bucketStart(at("2026-03-08T12:00:00Z"), "day", ny);
-		expect(nextBucketStart(start, "day", ny) - start).toBe(23 * MICROS_PER_HOUR);
+		expect(nextBucketStart(start, "day", ny) - start).toBe(23n * MICROS_PER_HOUR);
 		expect(bucketLabel(at("2026-03-08T06:59:59Z"), "hour", ny)).toBe("2026-03-08T06:00:00.000000Z");
 		expect(bucketLabel(at("2026-03-08T07:00:00Z"), "hour", ny)).toBe("2026-03-08T07:00:00.000000Z");
 		expect(zonedAt(at("2026-03-08T07:00:00Z"), "America/New_York").hour).toBe(3);
@@ -27,7 +27,7 @@ describe("the hard days", () => {
 
 	it("make the New York fall-back day 25 hours with two 1 AM buckets", () => {
 		const start = bucketStart(at("2026-11-01T12:00:00Z"), "day", ny);
-		expect(nextBucketStart(start, "day", ny) - start).toBe(25 * MICROS_PER_HOUR);
+		expect(nextBucketStart(start, "day", ny) - start).toBe(25n * MICROS_PER_HOUR);
 		expect(bucketLabel(at("2026-11-01T05:30:00Z"), "hour", ny)).toBe("2026-11-01T05:00:00.000000Z");
 		expect(bucketLabel(at("2026-11-01T06:30:00Z"), "hour", ny)).toBe("2026-11-01T06:00:00.000000Z");
 	});
@@ -138,7 +138,7 @@ describe("offset segments", () => {
 				fc.integer({ min: 1, max: 400 }),
 				fc.constantFrom(...ZONES),
 				(from, days, zone) => {
-					const span = { from, to: from + days * 24 * MICROS_PER_HOUR };
+					const span = { from, to: from + BigInt(days) * 24n * MICROS_PER_HOUR };
 					const segments = offsetSegments(span, zone);
 					const tiled = segments.every(
 						(s, i) => s.from === (segments[i - 1]?.to ?? span.from) && s.from < s.to,
@@ -146,7 +146,7 @@ describe("offset segments", () => {
 					const exact = segments.every(
 						(s) =>
 							offsetAt(s.from, zone) / 60_000_000 === s.offsetMinutes &&
-							offsetAt(s.to - 1, zone) / 60_000_000 === s.offsetMinutes,
+							offsetAt(s.to - 1n, zone) / 60_000_000 === s.offsetMinutes,
 					);
 					return tiled && exact && segments.at(-1)?.to === span.to;
 				},

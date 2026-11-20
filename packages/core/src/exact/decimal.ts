@@ -1,5 +1,4 @@
 import { Big } from "big.js";
-import { parseExact } from "./text";
 
 // The text forms are in `text.ts`, which needs no decimal library; they are named here too for
 // the code that reads exact values where it divides them.
@@ -34,22 +33,4 @@ export function divideExact(numerator: Exact, denominator: Exact, places: number
 	const D = decimalAt(places);
 	const quotient = D(numerator).div(D(denominator));
 	return BigInt(quotient.times(D(10).pow(places)).toFixed(0));
-}
-
-/**
- * A stored exact value as minor units. `minor_units` columns hold whole numbers (as a number
- * or, past 2^53, as digit text); `decimal` columns hold decimal text at the declared scale.
- * Anything else is null: it is not an exact value of that column.
- */
-export function storedExact(
-	value: string | number | boolean | null,
-	stored: "decimal" | "minor_units",
-	scale: number,
-): Exact | null {
-	if (stored === "minor_units") {
-		if (typeof value === "number") return Number.isSafeInteger(value) ? BigInt(value) : null;
-		return typeof value === "string" && /^-?\d+$/u.test(value) ? BigInt(value) : null;
-	}
-	if (typeof value !== "string" && typeof value !== "number") return null;
-	return parseExact(String(value), scale) ?? null;
 }

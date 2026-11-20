@@ -64,9 +64,17 @@ function splitting(
 
 /**
  * Answers a query through a reader with the answer the oracle gives on the same rows. A
- * dimension with a limit of its own runs as the queries `query/segments` defines.
+ * dimension with a limit of its own runs as the queries `query/segments` defines. Stored
+ * values that do not read as their column's storage are left out and counted (`unread`).
  */
 export async function readQuery(input: EngineInput, reader: Reader): Promise<Ran> {
+	const ran = await readRows(input, reader);
+	if (ran.answer.unreadable === true) return ran;
+	const unread = await startBase(input, reader).store.unread(input.query);
+	return unread.length === 0 ? ran : { ...ran, answer: { ...ran.answer, unread } };
+}
+
+async function readRows(input: EngineInput, reader: Reader): Promise<Ran> {
 	if (!hasSegments(input.query)) return runPlain(input, reader);
 	const { query } = input;
 	const rank = (q: Query) => runPlain({ ...input, query: q }, reader);
