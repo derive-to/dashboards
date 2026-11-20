@@ -12,7 +12,7 @@ function engineStatus(error: EngineError): number {
 }
 
 /** A thrown value as the caller receives it: an engine refusal as its `HttpError`, the rest as it is. */
-export function refusal(error: unknown): unknown {
+function refusal(error: unknown): unknown {
 	if (!(error instanceof EngineError)) return error;
 	return new HttpError(engineStatus(error), error.code, error.message);
 }

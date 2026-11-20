@@ -233,4 +233,4 @@ export type CoreContract = {
  * than reading a shape it does not know. A test recomputes it from the answer schemas, so a
  * change to an answer fails until this is updated.
  */
-export const CONTRACT_VERSION = "6d0f85339a162bc7";
+export const CONTRACT_VERSION = "ace2bbca309b94f3";

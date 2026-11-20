@@ -235,17 +235,7 @@ export type {
 	VersionEntry,
 	Where,
 } from "./types/store";
-export {
-	type CanFn,
-	type Channel,
-	type Principal,
-	principalTenant,
-	type Resource,
-	type TenantKeysOf,
-	type Verb,
-	type Viewer,
-	type ViewerFor,
-} from "./types/viewer";
+export * from "./types/viewer";
 export { canonical } from "./value/canonical";
 export { fold, foldingPairs } from "./value/casefold";
 export type { Reading, StoredValue, Unread } from "./value/stored";
