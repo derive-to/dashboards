@@ -1,11 +1,14 @@
 import {
+	type CodeDashboard,
 	type CoreContract,
 	createDashEndpoint,
 	type DashEndpoint,
 	type DashPlugin,
+	defineDashboard,
 	defineErrorCodes,
 	defineModel,
 	type HeadersLike,
+	type LibraryWidgetKind,
 	type Viewer,
 	type ViewerFor,
 } from "@derive-to/dashboards-core";
@@ -131,5 +134,96 @@ describe("the MCP tools' viewer is typed from the server's model", () => {
 		expectTypeOf(addDashboardTools<typeof dash>)
 			.parameter(2)
 			.toHaveProperty("viewer");
+	});
+});
+
+describe("the options are exactly DashOptions", () => {
+	const secret = "s".repeat(44);
+	it("does not compile a misspelt option", () => {
+		// @ts-expect-error `secrt` is not an option (`secret` is)
+		deriveDashboards({ ...options, secrt: secret });
+		// @ts-expect-error `dashbaords` is not an option (`dashboards` is)
+		deriveDashboards({ ...options, dashbaords: [] });
+		expectTypeOf(deriveDashboards({ ...options, secret })).toHaveProperty("handler");
+	});
+});
+
+describe("code dashboards are typed from the model", () => {
+	const model = options.model;
+	const base = {
+		specVersion: 1,
+		meta: { title: "T" },
+		tabs: [{ id: "main", title: "Main", layout: [] }],
+		controls: [],
+		scope: { bySource: {} },
+	} as const;
+	const count = [{ id: "n", measure: "task.count" }] as const;
+	const day = { last: 7, unit: "day", includeCurrent: true } as const;
+	const main = {
+		kind: "aggregate",
+		source: "task",
+		measures: count,
+		dimensions: [{ id: "s", member: "task.status" }],
+		time: { dimension: "task.createdAt", grain: "day", range: day },
+	} as const;
+	const control = {
+		id: "s",
+		label: "Status",
+		kind: "filter",
+		member: "task.status",
+		ops: ["equals"],
+		multi: false,
+	} as const;
+
+	it("takes the model's sources, members and the library's kinds", () => {
+		const widgets = { n: { kind: "number", title: "N", queries: { main } } } as const;
+		const document = defineDashboard(model, { ...base, controls: [control], widgets });
+		deriveDashboards({ ...options, dashboards: [{ key: "tasks", document }] });
+		expectTypeOf(document.widgets["n"]?.kind).toEqualTypeOf<LibraryWidgetKind | undefined>();
+	});
+
+	it("does not compile a misspelt kind, source or member", () => {
+		const kind = { w: { kind: "nmber", title: "W", queries: {} } } as const;
+		const taks = { kind: "aggregate", source: "taks", measures: count } as const;
+		const source = { w: { kind: "bar", title: "W", queries: { main: taks } } } as const;
+		const cuont = [{ id: "n", measure: "task.cuont" }] as const;
+		const member = {
+			w: { kind: "bar", title: "W", queries: { main: { ...main, measures: cuont } } },
+		} as const;
+		const asMeasure = [{ id: "n", measure: "task.status" }] as const;
+		const dimension = {
+			w: { kind: "bar", title: "W", queries: { main: { ...main, measures: asMeasure } } },
+		} as const;
+		const filter = { ...control, member: "task.statsu" } as const;
+		// @ts-expect-error "nmber" is no widget kind
+		defineDashboard(model, { ...base, widgets: kind });
+		// @ts-expect-error "taks" is not a source of the model
+		defineDashboard(model, { ...base, widgets: source });
+		// @ts-expect-error "task.cuont" is not a measure of task
+		defineDashboard(model, { ...base, widgets: member });
+		// @ts-expect-error a dimension named as a measure
+		const typed: CodeDashboard<typeof model>["document"] = { ...base, widgets: dimension };
+		// @ts-expect-error a filter control on a dimension the model lacks
+		defineDashboard(model, { ...base, controls: [filter], widgets: {} });
+		const inPlace = [{ key: "t", document: { ...base, widgets: kind } }] as const;
+		// @ts-expect-error a document not typed as the wide `Doc` is typed by the model too
+		deriveDashboards({ ...options, dashboards: inPlace });
+		expectTypeOf(typed).toEqualTypeOf<CodeDashboard<typeof model>["document"]>();
+	});
+
+	it("takes a host's own kind once widgetKinds names it", () => {
+		const widgets = { g: { kind: "gauge", title: "G", queries: {} } } as const;
+		const document = defineDashboard<typeof model, "gauge">(model, { ...base, widgets });
+		const withGauge = deriveDashboards({
+			...options,
+			widgetKinds: ["gauge"],
+			dashboards: [{ key: "g", document }],
+		});
+		expectTypeOf(withGauge).toHaveProperty("handler");
+		expectTypeOf(document.widgets["g"]?.kind).toEqualTypeOf<
+			LibraryWidgetKind | "gauge" | undefined
+		>();
+		// @ts-expect-error "gauge" is drawn by no renderer the server knows of
+		deriveDashboards({ ...options, dashboards: [{ key: "g", document }] });
 	});
 });

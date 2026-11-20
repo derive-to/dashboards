@@ -1,10 +1,13 @@
 import {
 	type Awaitable,
 	BASE_ERROR_CODES,
+	type CodeDashboard,
 	type Dash,
 	type DashEndpoint,
 	type DashOptions,
 	type DashPlugin,
+	type Doc,
+	dashOptionProblems,
 	defineModel,
 	type ItemLinksFor,
 	linkTemplateIssues,
@@ -12,6 +15,7 @@ import {
 	type SourceName,
 	type UniqueIds,
 	type ViewerFor,
+	widgetKindProblems,
 } from "@derive-to/dashboards-core";
 import { drillModel } from "@derive-to/dashboards-core/engine";
 import { createCache } from "./cache";
@@ -20,9 +24,10 @@ import { checkedDashboards } from "./dashboard-documents";
 import { warnSecretAtStart } from "./drill-secret";
 import { coreEndpoints } from "./endpoints/index";
 import { createHandler, serverCall } from "./handler";
-import { HttpError } from "./http";
+import { HttpError, isAsyncIterable } from "./http";
 import { isSource } from "./reading";
 
+export { defineDashboard } from "@derive-to/dashboards-core";
 export { DashboardDocumentError } from "./dashboard-documents";
 
 /**
@@ -59,20 +64,6 @@ function checkPluginIds(options: DashOptions, taken: readonly string[]): void {
 		throw new Error(`A plugin's id "${clash}" is a name the library uses under \`api\`.`);
 }
 
-/** Whether an endpoint's answer is a stream of lines (`ndjson`) rather than one value. */
-function isStream(output: unknown): output is AsyncIterable<unknown> {
-	return (
-		typeof output === "object" &&
-		output !== null &&
-		typeof Reflect.get(output, Symbol.asyncIterator) === "function"
-	);
-}
-
-/**
- * Each `itemLinks` template names a source of the model and only parts its items have: `{id}`,
- * or `{key.<column>}` for a column of the source's key. A misspelled source or column would
- * otherwise only show as links that never appear: refuse to start.
- */
 /**
  * Each `itemLinks` template names a source of the model and is one core's link filler reads:
  * it starts with "/" or a scheme, and names only {id} and {key.<column>} of that source's key. A
@@ -88,6 +79,48 @@ function checkItemLinks(options: DashOptions): void {
 	}
 }
 
+/** Start-up problems found together, one per line, or the server starts. */
+function refuseProblems(problems: readonly string[]): void {
+	if (problems.length > 0) throw new Error(problems.join("\n"));
+}
+
+/**
+ * The options checked as the server starts: every key one `DashOptions` has (a misspelt one
+ * named with the one meant), the secret long enough to be a key, the model, the connections,
+ * the item links and the code dashboards, each widget of a kind a renderer draws.
+ */
+function checkedOptions(options: DashOptions) {
+	refuseProblems(dashOptionProblems(options));
+	defineModel(options.model);
+	checkConnections(options);
+	checkItemLinks(options);
+	const model = drillModel(options.model);
+	const checked = { ...options, dashboards: checkedDashboards(options, model) };
+	refuseProblems(widgetKindProblems(checked));
+	return { checked, model };
+}
+
+/** The kinds `widgetKinds` names. */
+type KindsOf<O extends DashOptions> = O["widgetKinds"] extends readonly (infer K extends string)[]
+	? K
+	: never;
+
+/**
+ * Code dashboards typed by the model: a document written in place, or typed with
+ * `defineDashboard`, names only the model's sources and members and the kinds there are. One
+ * typed as the wide `Doc` passes here and is checked when the server starts.
+ */
+type DashboardsFor<O extends DashOptions, L = NonNullable<O["dashboards"]>> = {
+	readonly [I in keyof L]: L[I] extends { document: infer D }
+		? Doc extends D
+			? L[I]
+			: CodeDashboard<O["model"], KindsOf<O>>
+		: L[I];
+};
+
+/** An option `DashOptions` does not have: a misspelt `secrt` does not compile. */
+type NoOtherOptions<O> = { readonly [K in Exclude<keyof O, keyof DashOptions>]: never };
+
 /** One endpoint by path; a streamed answer is read to its end and comes back as its lines. */
 async function callPath(
 	byPath: ReadonlyMap<string, (input?: ServerCallInput) => Promise<unknown>>,
@@ -98,7 +131,7 @@ async function callPath(
 	if (call === undefined)
 		throw new HttpError(404, "NOT_FOUND", `There is no endpoint at ${path}. routes lists them.`);
 	const output = await call(input);
-	if (!isStream(output)) return output;
+	if (!isAsyncIterable(output)) return output;
 	const lines: unknown[] = [];
 	for await (const line of output) lines.push(line);
 	return lines;
@@ -109,7 +142,9 @@ export type DashServer<O extends DashOptions> = Dash<O, ReturnType<typeof coreEn
 
 /**
  * Embedded dashboards for your product. Pass the model, how to read the viewer, who may see
- * what, and the connections the model reads; mount the returned handler. Everything it
+ * what, and the connections the model reads; mount the returned handler. An option it does
+ * not have, a secret too short to be a key, or a dashboard that does not fit the model is
+ * refused, at compile time where the type can say it and when the server starts. Everything it
  * returns is typed from the options: `$Infer.Member` and `$Infer.Query` from the model,
  * `$ERROR_CODES` from the plugins, and `api`: every endpoint, the library's by name and each
  * plugin's under its id, as a server-side call.
@@ -121,13 +156,11 @@ export function deriveDashboards<const O extends DashOptions>(
 		viewer: (request: Request) => Awaitable<ViewerFor<O["model"]> | null>;
 		/** Typed from the model: a template per source, and no source the model lacks. */
 		itemLinks?: ItemLinksFor<O["model"], O["itemLinks"]>;
-	},
+		/** Typed from the model: each document's sources, members and widget kinds. */
+		dashboards?: DashboardsFor<O>;
+	} & NoOtherOptions<O>,
 ): DashServer<O> {
-	defineModel(options.model);
-	checkConnections(options);
-	checkItemLinks(options);
-	const model = drillModel(options.model);
-	const checked = { ...options, dashboards: checkedDashboards(options, model) };
+	const { checked, model } = checkedOptions(options);
 	const rt = {
 		options: checked,
 		cache: createCache(checked),
