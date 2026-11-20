@@ -94,9 +94,12 @@ describe("titles", () => {
 });
 
 describe("a dashboard that is read", () => {
+	// The sheet's ground is the surface and each cell rules its own edge, so a place the layout
+	// leaves without a tile is bare sheet, never a block in the rule's colour.
 	it("joins its tiles as one sheet only where the host has not asked for cards, and never while editing", () => {
 		const sheet = '.dd-dashboard[data-editing="false"][data-tiles="sheet"] .dd-grid';
-		expect(rule(sheet)).toMatch(/gap: 1px;/u);
+		expect(rule(sheet)).toMatch(/gap: 1px;\s+background: var\(--dd-surface\);/u);
+		expect(rule(`${sheet} .dd-cell`)).toContain("box-shadow: 0 0 0 1px var(--dd-line);");
 		expect(rule(`${sheet} .dd-tile`)).toMatch(/border: 0;\s+border-radius: 0;/u);
 		expect(theme).not.toMatch(/\[data-editing="false"\] \.dd-grid/u);
 	});

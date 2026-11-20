@@ -61,6 +61,7 @@ export {
 export {
 	formatBucket,
 	formatCell,
+	formatHeadline,
 	formatInstant,
 	formatInstantAt,
 	formatTick,

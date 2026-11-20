@@ -122,15 +122,13 @@ describe("the theme's colors", () => {
 	const darkAt = theme.indexOf(':root[data-theme="dark"],');
 	const dark = tokens(theme.slice(darkAt, theme.indexOf("}", darkAt)));
 
-	// A series is named in words beside it, so 2:1 keeps it visible; the first draws a lone
-	// series and a table's bars, and holds the 3:1 of any other mark.
-	it("keeps all six series visible on each surface, and the first at 3:1", () => {
+	// No series colour is used for text: each is a mark, and holds a mark's 3:1.
+	it("keeps all six series visible on each surface, at a mark's 3:1", () => {
 		const start = theme.indexOf(":root {", theme.indexOf(".dd-chart-legend"));
 		const lightSeries = tokens(theme.slice(start, theme.indexOf("}", start)));
 		for (const ratios of [seriesOn(lightSeries, light), seriesOn(dark, dark)]) {
 			expect(ratios).toHaveLength(6);
-			expect(Math.min(...ratios)).toBeGreaterThanOrEqual(2);
-			expect(ratios[0]).toBeGreaterThanOrEqual(3);
+			expect(Math.min(...ratios)).toBeGreaterThanOrEqual(3);
 		}
 	});
 

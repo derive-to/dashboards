@@ -60,8 +60,8 @@ function figures(display: Record<string, unknown>, given = answer, queries = {})
 	];
 }
 
-/** A large amount: set in whole units, with its exact value kept for a pointer. */
-it("sets a large amount in whole units and keeps the exact amount as its title", () => {
+/** One amount, as a number tile draws it for a widget's display options. */
+function amount(display: Record<string, unknown>) {
 	const { container } = render(
 		<NumberTile
 			answer={
@@ -70,15 +70,33 @@ it("sets a large amount in whole units and keeps the exact amount as its title",
 					rows: [[{ t: "decimal", v: "1487340.03" }]],
 				} as unknown as TileAnswer
 			}
-			widget={{ kind: "number", title: "Boosted revenue", queries: {} }}
+			widget={{ kind: "number", title: "Boosted revenue", queries: {}, display }}
 			locale="en-US"
 			messages={ENGLISH}
+			drill={
+				{
+					props: () => ({ "aria-label": "$1,487,340.03. Open what is behind it." }),
+				} as never
+			}
 		/>,
 	);
 	const value = container.querySelector(".dd-number-value");
-	expect([value?.textContent, value?.getAttribute("title")]).toEqual([
+	return [value?.textContent, value?.getAttribute("title"), value?.getAttribute("aria-label")];
+}
+
+it("sets a large amount in whole units, keeps it in full as its title, and names it as it is seen", () => {
+	expect(amount({})).toEqual([
 		"$1,487,340",
 		"$1,487,340.03",
+		"$1,487,340. Open what is behind it.",
+	]);
+});
+
+it("writes a large amount in full where the widget asks for it exact", () => {
+	expect(amount({ exact: true })).toEqual([
+		"$1,487,340.03",
+		"$1,487,340.03",
+		"$1,487,340.03. Open what is behind it.",
 	]);
 });
 

@@ -51,8 +51,7 @@ size and case (for example, `h-dark-375-line-empty.png`), and close the tabs you
    (true minus), units, "so far" on a running period, names on every series, honest baselines.
 2. **Colour.** Compute contrast for every token pair actually drawn, both themes, with
    [contrast.py](references/contrast.py): text 4.5:1 (1.4.3), marks and focus rings 3:1
-   (1.4.11). A chart series is named in words beside it, so its colour holds 2:1 (the first
-   3:1), and 3:1 for all six under `prefers-contrast: more`: check both. Simulate deutan, protan and tritan (same script) and flag any two series colours
+   (1.4.11). Simulate deutan, protan and tritan (same script) and flag any two series colours
    under ΔE 10, and good/bad pairs that separate only by hue.
 3. **Keyboard.** Tab order, one stop per widget, visible focus, arrows, Home, End, Escape, Enter;
    every action reachable without a pointer. Read the live region after each step.

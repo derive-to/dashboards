@@ -12,7 +12,7 @@
 		--dd-danger: #c0282d;
 		--dd-good: #19793f;
 		--dd-good-soft: #dcf5e4;
-		--dd-warn: #a85a06;
+		--dd-warn: #a35705;
 		--dd-warn-soft: #fdf0cf;
 		--dd-panel: 320px;
 		--dd-radius: 12px;
@@ -49,9 +49,9 @@
 			--dd-series-1: #5589f2;
 			--dd-series-2: #eb6834;
 			--dd-series-3: #1baf7a;
-			--dd-series-4: #eda100;
-			--dd-series-5: #e87ba4;
-			--dd-series-6: #0c8a0c;
+			--dd-series-4: #b7a1f7;
+			--dd-series-5: #ea8dcc;
+			--dd-series-6: #d5dcf7;
 			--dd-other: #7b818d;
 		}
 	}
@@ -74,9 +74,9 @@
 		--dd-series-1: #5589f2;
 		--dd-series-2: #eb6834;
 		--dd-series-3: #1baf7a;
-		--dd-series-4: #eda100;
-		--dd-series-5: #e87ba4;
-		--dd-series-6: #0c8a0c;
+		--dd-series-4: #b7a1f7;
+		--dd-series-5: #ea8dcc;
+		--dd-series-6: #d5dcf7;
 		--dd-other: #7b818d;
 	}
 	.dd-dashboard {
@@ -280,10 +280,10 @@
 		cursor: pointer;
 		border-bottom: 2px solid transparent;
 	}
-	/* The tab that is open is said in ink: the accent is kept for the data. */
+	/* The tab that is open is said in ink, at the weight of the others so the row never shifts:
+	   the accent is kept for the data. */
 	.dd-tabs button[aria-selected="true"] {
 		color: var(--dd-ink);
-		font-weight: 600;
 		border-bottom-color: var(--dd-ink);
 	}
 	.dd-filters {
@@ -431,21 +431,31 @@
 	}
 	/*
 	 * A dashboard that is being read is one ruled sheet: its tiles share their rules, so none is
-	 * boxed twice and none floats. The grid's own colour shows through a hair of gap as the
-	 * rules, which needs every row full, as a viewer's layout is (`viewLayout`). While editing,
-	 * and where the host asks for cards (`tiles="cards"`), tiles are cards with room between.
+	 * boxed twice and none floats. Each cell rules its own edge by a hair into the gap, where its
+	 * neighbour's hair lies over it, so a place with no tile is bare sheet, not a block of rule.
+	 * While editing, and where the host asks for cards (`tiles="cards"`), tiles are cards with
+	 * room between.
 	 */
 	.dd-dashboard[data-editing="false"][data-tiles="sheet"] .dd-grid {
 		gap: 1px;
-		background: var(--dd-line);
+		background: var(--dd-surface);
 		border: 1px solid var(--dd-line);
 		border-radius: var(--dd-radius);
 		box-shadow: var(--dd-card-shadow);
 		overflow: hidden;
 	}
+	.dd-dashboard[data-editing="false"][data-tiles="sheet"] .dd-grid .dd-cell {
+		box-shadow: 0 0 0 1px var(--dd-line);
+	}
 	.dd-dashboard[data-editing="false"][data-tiles="sheet"] .dd-grid .dd-tile {
 		border: 0;
 		border-radius: 0;
+		box-shadow: none;
+	}
+	/* A tab with no tile has no sheet to draw. */
+	.dd-dashboard[data-editing="false"][data-tiles="sheet"] .dd-grid:not(:has(.dd-cell)) {
+		border: 0;
+		background: none;
 		box-shadow: none;
 	}
 	/* Where tiles sit side by side, a row keeps about the height it has as a card with room
@@ -580,7 +590,7 @@
 		container-type: inline-size;
 	}
 	.dd-number-value {
-		font-size: clamp(22px, 15cqi, 38px);
+		font-size: clamp(22px, 13cqi, 38px);
 		line-height: 1.1;
 		letter-spacing: -0.04em;
 		font-weight: 620;
@@ -1140,27 +1150,14 @@
 		color: var(--dd-muted);
 	}
 	:root {
-		/* The palette law checks each pair in normal and simulated colour vision, in both themes.
-		   A series is named in words beside it (legend, tooltip, table), so its colour holds 2:1
-		   on the surface and the first, which draws a lone series, holds 3:1. */
+		/* The palette law holds each colour at 3:1 on the surface and checks each pair, Other
+		   among them, in normal and simulated colour vision, in both themes. */
 		--dd-series-1: #1d5fd3;
 		--dd-series-2: #eb6834;
-		--dd-series-3: #1baf7a;
-		--dd-series-4: #eda100;
-		--dd-series-5: #e87ba4;
-		--dd-series-6: #008300;
-	}
-	/* A viewer who asks their system for more contrast gets a light palette where every series
-	   holds 3:1 on the surface. The dark palette holds it as it is. */
-	@media (prefers-contrast: more) {
-		:root {
-			--dd-series-1: #4c6ba7;
-			--dd-series-2: #a3664c;
-			--dd-series-3: #2d5b51;
-			--dd-series-4: #675522;
-			--dd-series-5: #946379;
-			--dd-series-6: #6e5b86;
-		}
+		--dd-series-3: #1da766;
+		--dd-series-4: #8986fa;
+		--dd-series-5: #ee58c0;
+		--dd-series-6: #33477f;
 	}
 	.dd-tile-note {
 		margin: 6px 0 0;
@@ -1655,7 +1652,7 @@
 		align-self: flex-start;
 	}
 	:root {
-		--dd-other: #8b909b;
+		--dd-other: #737984;
 	}
 
 	/* The dashboard list: one column the host places, a sidebar or a page. */
@@ -3017,6 +3014,12 @@
 	 * A chart's marks as buttons for the keyboard: always out of sight and out of the layout;
 	 * the chart outlines the mark that has focus instead.
 	 */
+	/* Pinned to the top of its chart: left where it falls in the flow, a hidden list reaches a
+	   hair past its tile, and the tile scrolls for nothing. */
+	.dd-chart-marks {
+		inset-block-start: 0;
+		inset-inline-start: 0;
+	}
 	.dd-chart-marks,
 	.dd-sr-only {
 		position: absolute;

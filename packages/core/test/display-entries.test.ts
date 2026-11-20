@@ -39,7 +39,7 @@ describe("an option that names a value of the widget's query", () => {
 
 	it("may name a measure or a calc by its own id, or by the id its column has in an answer", () => {
 		expect(issuesOf("table", { bars: ["n", "m2"], heat: ["rate", "c1"] })).toEqual([]);
-		expect(issuesOf("number", { value: "revenue", secondary: "m1" })).toEqual([]);
+		expect(issuesOf("number", { value: "revenue", secondary: "m1", exact: true })).toEqual([]);
 		expect(issuesOf("bar", { against: "revenue" })).toEqual([]);
 	});
 

@@ -28,38 +28,26 @@ const SERIES = Object.keys(THEMES.light).filter((key) => key.startsWith("--dd-se
 const declared = (name: string) =>
 	[...css.matchAll(new RegExp(`${name}: (#[0-9a-f]+);`, "gu"))].map((match) => String(match[1]));
 
-interface Palette {
-	readonly surface: string;
-	readonly series: Readonly<Record<string, string>>;
-}
-
-/** The six series a theme exports, on its surface. */
-const exported = (theme: Readonly<Record<string, string>>): Palette => ({
-	surface: String(theme["--dd-surface"]),
-	series: Object.fromEntries(SERIES.map((name) => [name, String(theme[name])])),
-});
-
-/** The six series the stylesheet declares at one place in its order, on a surface. */
-const written = (surface: string, at: number): Palette => ({
-	surface,
-	series: Object.fromEntries(SERIES.map((name) => [name, String(declared(name).at(at))])),
-});
-
 /**
- * A palette as the audit reads it: its six colours as marks held to a floor, every pair
- * compared in normal and simulated colour vision, and the first alone at the audit's 3:1. A
- * line, a column and a band's edge are all drawn in these colours at full strength; a band's
- * fill is a tint of its edge, which says where the band reaches, not which it is.
+ * A theme as the audit reads it: its six series and Other as marks at 3:1 on the surface,
+ * every pair of them compared in normal and simulated colour vision. A line, a column and a
+ * band's edge are drawn in these colours at full strength; a band's fill is a tint of its
+ * edge, which says where the band reaches, not which it is.
  */
-function drawn(name: string, { surface, series }: Palette, floor: number) {
+function drawn(theme: Readonly<Record<string, string>>) {
+	const names = [...SERIES, "--dd-other"];
 	return {
-		[`${name} series`]: { surface, marks: series, floor, series: Object.keys(series) },
-		[`${name} lone series`]: {
-			surface,
-			marks: Object.fromEntries(Object.entries(series).slice(0, 1)),
-		},
+		surface: String(theme["--dd-surface"]),
+		marks: Object.fromEntries(names.map((name) => [name, String(theme[name])])),
+		series: names,
 	};
 }
+
+/** A heat cell at its deepest with a number on it: the first series over the surface, and the ink read on it. */
+const deepestCell = (theme: Readonly<Record<string, string>>) => ({
+	surface: composite(String(theme["--dd-series-1"]), String(theme["--dd-surface"]), MARK.deepest),
+	text: { "--dd-ink": String(theme["--dd-ink"]) },
+});
 
 /** What the colour audit says of these themes. */
 function audited(themes: Readonly<Record<string, unknown>>) {
@@ -73,52 +61,24 @@ function audited(themes: Readonly<Record<string, unknown>>) {
 	}
 }
 
-// A series is named in words beside it (legend, tooltip, table), so its colour need not carry
-// the reading alone: 2:1 keeps it visible, and the first, which draws a lone series, keeps 3:1.
-it("keeps the six series apart in every colour vision, each at 2:1 and the first at 3:1", () => {
+it("holds the six series and Other at 3:1 and keeps every pair apart in every colour vision", () => {
+	const result = audited({ light: drawn(THEMES.light), dark: drawn(THEMES.dark) });
+	expect(result).toMatch(/\n0 failure\(s\)/u);
+});
+
+it("keeps a heat cell's number readable on its deepest shade, in both themes", () => {
 	const result = audited({
-		...drawn("light", exported(THEMES.light), 2),
-		...drawn("dark", exported(THEMES.dark), 2),
+		"light deepest cell": deepestCell(THEMES.light),
+		"dark deepest cell": deepestCell(THEMES.dark),
 	});
 	expect(result).toMatch(/\n0 failure\(s\)/u);
 });
 
-// The dark palette holds 3:1 as it is, so only the light one has a stronger twin.
-it("holds every series at 3:1 for a viewer who asks for more contrast", () => {
-	const result = audited({
-		...drawn("light", written(THEMES.light["--dd-surface"], 3), 3),
-		...drawn("dark", exported(THEMES.dark), 3),
-	});
-	expect(result).toMatch(/\n0 failure\(s\)/u);
-});
-
-/** A heat cell at its deepest with a number on it: the first series over the surface, and the ink read on it. */
-const deepestCell = (name: string, theme: Readonly<Record<string, string>>, hue: string) => ({
-	[`${name} deepest cell`]: {
-		surface: composite(hue, String(theme["--dd-surface"]), MARK.deepest),
-		text: { "--dd-ink": String(theme["--dd-ink"]) },
-	},
-});
-
-it("keeps a heat cell's number readable on its deepest shade, in every built-in palette", () => {
-	const result = audited({
-		...deepestCell("light", THEMES.light, THEMES.light["--dd-series-1"]),
-		...deepestCell("dark", THEMES.dark, THEMES.dark["--dd-series-1"]),
-		...deepestCell("light, more contrast", THEMES.light, String(declared("--dd-series-1").at(3))),
-	});
-	expect(result).toMatch(/\n0 failure\(s\)/u);
-});
-
-it("uses the exported palette in the dashboard's themes, then the more-contrast light palette", () => {
-	for (const name of SERIES) {
-		const [systemDark, dark, light, strong] = declared(name);
+it("uses the exported palette in the light, system-dark and explicit-dark dashboard themes", () => {
+	for (const name of [...SERIES, "--dd-other"]) {
+		const light = Object.entries(THEMES.light).find(([key]) => key === name)?.[1];
+		const dark = Object.entries(THEMES.dark).find(([key]) => key === name)?.[1];
 		// The system and explicit dark overrides precede the light :root palette.
-		expect([systemDark, dark, light]).toEqual([
-			exported(THEMES.dark).series[name],
-			exported(THEMES.dark).series[name],
-			exported(THEMES.light).series[name],
-		]);
-		expect(declared(name)).toHaveLength(4);
-		expect(strong).not.toBe(light);
+		expect(declared(name)).toEqual([dark, dark, light]);
 	}
 });

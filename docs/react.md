@@ -392,10 +392,8 @@ legend shows each line's dash, and every value is in the chart's table. Bars dif
 place in the stack, in the legend's order. A chart that needs more than four lines to tell apart
 without colour reads better as a table widget.
 
-Because a series is always named in words beside it, the built-in palette holds each colour at
-2:1 on the card and the first at 3:1. A viewer whose system asks for more contrast
-(`prefers-contrast: more`) gets a palette that holds 3:1 for all six. A palette of your own
-replaces both.
+The built-in palette holds each of its six colours, and Other's grey, at 3:1 on the card in both
+themes, and keeps every pair apart in normal and simulated colour vision.
 
 Every chart carries a visually hidden table of what it draws, with a caption ("Weekly work, a
 line chart of 12 points"), a header per series and each value formatted from its exact cell, so a
@@ -544,7 +542,7 @@ replaces "No data" when its answer has no rows, and a line or bar chart's `displ
 The options of the built-in kinds are typed (`DISPLAY_OPTIONS` in `derive-dashboards/core`):
 every kind takes `keepDateRange` and `empty`; `line`, `bar`, `area` and `multiples` take
 `colors`; `bar` takes `against`, `area` takes `share` and `multiples` takes `ownScales` (see
-[Charts](#charts)); `number` takes `value` and `secondary`; `table` takes `bars`, `heat`,
+[Charts](#charts)); `number` takes `value`, `secondary` and `exact`; `table` takes `bars`, `heat`,
 `compact` and `comparisons`; `list` takes `title`, `subtitle`, `avatar`, `meta` and `href`. An edit that sets or changes one to the wrong
 type is refused (`EDIT_REFUSED`, with a `DISPLAY_INVALID` issue naming the option), and a
 dashboard defined in code with one stops the server. At startup, the error carries
@@ -570,8 +568,12 @@ label, so one tile reads "5,838" with "30% Save rate" beneath it where two tiles
 before.
 
 The large value is a headline: an amount or a plain number of a thousand or more is set in
-whole units, rounded ("$1,487,340" for 1,487,340.03), and its exact value is its `title`.
-Smaller values, percents and durations are written as everywhere else.
+whole units, rounded ("$1,487,340" for 1,487,340.03). Its `title` is the value in full, as a
+table writes it, and what opens its rows is named by the number as it is seen. Smaller values,
+percents and durations are written as everywhere else. `display.exact: true` writes the large
+value in full whatever its size, for a unit price whose cents matter. A tile of your own can
+write a headline the same way with `formatHeadline(cell, column, format)`, exported beside
+`formatCell`.
 
 ```ts
 {
@@ -833,6 +835,19 @@ When translating the drill, supply these entries in the provider’s `messages`.
 | `drillGroupedBy(field)` | Names the field under the selected group in the comparison dialog. |
 | `drillRecordPages` | An object with `previous` and `next` button labels and `range(first, last, loaded, total?)` for the visible records. The total can be unknown. |
 
+### One sheet, or cards
+
+A dashboard that is being read draws its tiles as one ruled sheet: they share hairline rules,
+with no room between, and `--dd-card-shadow` falls under the whole sheet. A place the layout
+leaves without a tile is bare sheet. To keep each tile a card of its own, with `--dd-gap`
+between, say so on the dashboard:
+
+```tsx
+<Dashboard id="revenue" tiles="cards" />
+```
+
+While editing, tiles are always cards, with room to drag into.
+
 ### Where dashboards live in a host app
 
 Give Analytics a route in the existing app. For example, `/analytics` can open your
@@ -876,15 +891,5 @@ themes (shadcn's names shown):
 	--dd-font: var(--font-sans, system-ui), sans-serif;
 }
 ```
-
-A dashboard that is being read draws its tiles as one ruled sheet: they share hairline rules,
-with no room between, and `--dd-card-shadow` falls under the whole sheet. To keep each tile a
-card of its own, with `--dd-gap` between, say so on the dashboard:
-
-```tsx
-<Dashboard id="revenue" tiles="cards" />
-```
-
-While editing, tiles are always cards, with room to drag into.
 
 This mapping uses the built-in chart palette in both themes. To supply a brand palette, set `--dd-series-1` through `--dd-series-6` together and check their contrast on your card background in each theme.

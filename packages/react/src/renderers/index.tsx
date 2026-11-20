@@ -78,25 +78,48 @@ function Secondary(
 }
 
 /**
+ * What opens the rows behind the headline, named by the number as it is written large, so what
+ * is seen is what a screen reader says and what a voice command names.
+ */
+const headlineMarks = <M extends { "aria-label": string }>(
+	marks: M | undefined,
+	full: string,
+	shown: string,
+) =>
+	marks === undefined
+		? undefined
+		: { ...marks, "aria-label": marks["aria-label"].replace(full, shown) };
+
+/**
+ * The large number: its row (the total row when there is one, else the first), how it is
+ * written in full and how it is written large, and what opens the rows behind it. It is
+ * written large in whole units from a thousand up, unless its widget asks for it exact.
+ */
+function headlineOf(props: TileRendererProps, index: number) {
+	const { answer } = props;
+	const row = answer.rows.find((cells) => cells.some((cell) => isAll(cell))) ?? answer.rows[0];
+	const cell = row?.[index] ?? null;
+	const column = answer.columns[index];
+	const full = formatCell(cell, column, props);
+	const exact = displayOf("number", props.widget.display).exact === true;
+	const shown = exact ? full : formatHeadline(cell, column, props);
+	const opens = row === undefined ? undefined : props.drill?.props(row, column?.id);
+	return { row, full, shown, marks: headlineMarks(opens, full, shown) };
+}
+
+/**
  * One value, large, from the total row when there is one, else the first row; a change calc (a
  * signed column) sits under it, then a second figure when the widget names one.
  */
 export function NumberTile(props: TileRendererProps) {
 	const { answer } = props;
 	const { index, second, change } = figuresOf(props);
-	const row = answer.rows.find((cells) => cells.some((cell) => isAll(cell))) ?? answer.rows[0];
-	const cell = row?.[index] ?? null;
-	const entry = answer.columns[index]?.id;
-	const marks = row === undefined ? undefined : props.drill?.props(row, entry);
+	const { row, full, shown, marks } = headlineOf(props, index);
 	return (
 		<div className="dd-number">
-			{/* The exact value on hover: a large amount is set in whole units, and a narrow tile may clip it. */}
-			<span
-				className="dd-number-value"
-				title={formatCell(cell, answer.columns[index], props)}
-				{...marks}
-			>
-				{formatHeadline(cell, answer.columns[index], props)}
+			{/* The value in full on hover: a large amount is set in whole units, and a narrow tile may clip it. */}
+			<span className="dd-number-value" title={full} {...marks}>
+				{shown}
 			</span>
 			{change === -1 ? null : (
 				<span className="dd-number-change">
