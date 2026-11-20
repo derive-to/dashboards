@@ -40,6 +40,13 @@ describe("a chart", () => {
 		expect(chart().tabIndex).toBe(0);
 	});
 
+	it("never holds its parent open: in a host's grid or flex row it may shrink below its picture", () => {
+		// The picture's width attribute is a min-content width; a grid item's least width is
+		// that by default, so a `1fr` track would never narrow past the last picture drawn.
+		render(<Chart draw={draw} height={100} />);
+		expect(chart().style.minWidth).toMatch(/^0(px)?$/u);
+	});
+
 	it("is an empty stage of its height before it knows its width", () => {
 		const { container } = render(<Chart draw={draw} height={100} />);
 		expect(container.querySelector("svg")).toBeNull();
