@@ -36,6 +36,14 @@ export function valueAxis(values: readonly number[], rule: AxisRule): ValueAxis 
 	return roundAxis(low, high, rule.count);
 }
 
+/**
+ * The round numbers between two ends: none where the span is too small for a float to step.
+ * D3 has no step for such a span and throws rather than name a number, so it is not asked: the
+ * axis then keeps its values' own ends.
+ */
+const stepped = (from: number, to: number, count: number): readonly number[] =>
+	tickStep(from, to, count) > 0 ? spanTicks(from, to, count) : [];
+
 /** Whether a span has zero in it: the rule kept it, or the values lie on both sides. */
 const holdsZero = (low: number, high: number) => low <= 0 && high >= 0;
 
@@ -59,7 +67,7 @@ function roundAxis(low: number, high: number, count: number): ValueAxis {
 		const [from, to] = niceSpan(low, high, ask);
 		// Rounding the ends never lets a value fall off the axis.
 		const ends = { min: Math.min(from, low), max: Math.max(to, high) };
-		const ticks = spanTicks(from, to, ask);
+		const ticks = stepped(from, to, ask);
 		const fits = ticks.length >= 2 && ticks.length <= count + 1;
 		if (
 			fits &&
@@ -84,7 +92,7 @@ const SPARE = 3;
  */
 function ownEnds(low: number, high: number, count: number): ValueAxis {
 	for (let ask = 1; ask <= count + SPARE; ask++) {
-		const ticks = spanTicks(low, high, ask);
+		const ticks = stepped(low, high, ask);
 		if (ticks.length >= 2) return { min: low, max: high, ticks };
 	}
 	// A span too small for the float to round keeps its own ends.
