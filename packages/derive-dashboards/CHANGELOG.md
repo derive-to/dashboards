@@ -1,30 +1,5 @@
 # derive-dashboards
 
-## Unreleased
-
-### Changes
-
-- A query's own filters (and each measure's `filter`, a lock, a required filter) can name the signed-in viewer: `{ member: "deal.owner", op: "equals", viewer: "id" }` answers "my deals". The viewer's values are bound on the server, as a row policy's are; a missing value (a public link, a viewer without the attribute) matches no rows, never more. The bound query keys the cache, the receipt and a records cursor, so two viewers never share an answer.
-- Percent measures read as percents on chart axes (50%, not 0.5).
-- `format: "duration"` on a sum, min, max, avg or percentile: its values are seconds, shown as "3.7 days" or "2 hr" in tiles, axes and drills.
-- Charts: the tooltip and the hover band follow the theme (no white box or gray slab in dark mode).
-- Editing: with no changes, Discard reads "Done" and leaves without asking "Discard all 0 changes?".
-- A number tile leaves out "Before: –" when the period before has no value.
-- Percents read as whole numbers from 10% (67%, not 66.67%) and with one decimal below it (4.5%).
-- Count axes tick in whole numbers; a percent axis over all-zero values reaches 100%, not 400%.
-- The chosen filter chip is filled, so an active filter reads at a glance.
-- Edit says Edit, not "Resume editing", when the open draft has no changes.
-- A number tile shows its change against the period before ("+17 from 0", "No change from 12"), not "Before: 0".
-- Whole amounts read without ".00" (1,168,000); amounts with cents keep two places.
-- Percent axes tick on round steps just past the data (0, 5, 10… 25%; 0, 20… 100%), never 6.5%.
-- `dashboards_query` answers show percents and durations as people read them (64.3%, 3.5 d); the structured answer keeps the raw values.
-- Share is hidden while editing: a link opens the published dashboard, not the draft.
-- Docs: React → With Tailwind: the layer order and the `--dd-*` token mapping for a Tailwind or shadcn/ui host.
-
-### Fixes
-
-- A free query's ids are its entries' positions (`m1`, `d1`, the second dimension `d2`), checked when it arrives (`QUERY_INVALID`, naming the path), so a query, its answer and its drill share one id space. `dashboards_query` takes any ids an agent gives and renumbers them, and no longer documents `m0`/`d0`. Before, `order: [{ by: "d0" }]` reached Postgres as `ORDER BY 0`.
-
 ## 0.7.1
 
 ### Patch Changes
@@ -213,6 +188,29 @@ Not published by itself: 0.5.1 is the first release with these changes.
   - **The date range most tiles share is shown once,** under the filters. A tile shows its own range only when it differs.
   - **The dashboard list opens again:** Copy link no longer covers its row. Rows are links, so Cmd-click opens a new tab, and each shows its description. The list response carries `description`.
   - Larger headline numbers. The Draft label beside a long name is never cut off.
+
+### Changes
+
+- A query's own filters (and each measure's `filter`, a lock, a required filter) can name the signed-in viewer: `{ member: "deal.owner", op: "equals", viewer: "id" }` answers "my deals". The viewer's values are bound on the server, as a row policy's are; a missing value (a public link, a viewer without the attribute) matches no rows, never more. The bound query keys the cache, the receipt and a records cursor, so two viewers never share an answer.
+- Percent measures read as percents on chart axes (50%, not 0.5).
+- `format: "duration"` on a sum, min, max, avg or percentile: its values are seconds, shown as "3.7 days" or "2 hr" in tiles, axes and drills.
+- Charts: the tooltip and the hover band follow the theme (no white box or gray slab in dark mode).
+- Editing: with no changes, Discard reads "Done" and leaves without asking "Discard all 0 changes?".
+- A number tile leaves out "Before: –" when the period before has no value.
+- Percents read as whole numbers from 10% (67%, not 66.67%) and with one decimal below it (4.5%).
+- Count axes tick in whole numbers; a percent axis over all-zero values reaches 100%, not 400%.
+- The chosen filter chip is filled, so an active filter reads at a glance.
+- Edit says Edit, not "Resume editing", when the open draft has no changes.
+- A number tile shows its change against the period before ("+17 from 0", "No change from 12"), not "Before: 0".
+- Whole amounts read without ".00" (1,168,000); amounts with cents keep two places.
+- Percent axes tick on round steps just past the data (0, 5, 10… 25%; 0, 20… 100%), never 6.5%.
+- `dashboards_query` answers show percents and durations as people read them (64.3%, 3.5 d); the structured answer keeps the raw values.
+- Share is hidden while editing: a link opens the published dashboard, not the draft.
+- Docs: React → With Tailwind: the layer order and the `--dd-*` token mapping for a Tailwind or shadcn/ui host.
+
+### Fixes
+
+- A free query's ids are its entries' positions (`m1`, `d1`, the second dimension `d2`), checked when it arrives (`QUERY_INVALID`, naming the path), so a query, its answer and its drill share one id space. `dashboards_query` takes any ids an agent gives and renumbers them, and no longer documents `m0`/`d0`. Before, `order: [{ by: "d0" }]` reached Postgres as `ORDER BY 0`.
 
 ## 0.1.1
 
