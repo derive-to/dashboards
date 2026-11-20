@@ -15,6 +15,7 @@ import {
 import { authorizeFree } from "./authorize";
 import { editorOf, storedId, storeFor } from "./editing";
 import type { Runtime } from "./execute";
+import { allows } from "./grant";
 import { HttpError } from "./http";
 import { dashboardResource } from "./owner";
 
@@ -58,7 +59,7 @@ export async function checkCommands(
 		commands.flatMap((c) => (c.type === "control.add" ? [c.control] : [])),
 	);
 	if (commands.some((c) => c.type === "lock.set" || c.type === "lock.remove")) {
-		const can = await rt.options.access.can(viewer, "manage", dashboard);
+		const can = await allows(rt.options.access, viewer, "manage", dashboard);
 		if (!can) throw new HttpError(403, "FORBIDDEN", "Changing a dashboard's lock needs manage.");
 	}
 }
@@ -80,7 +81,7 @@ async function checkFilters(rt: Runtime, viewer: Viewer, controls: readonly Cont
 				`A filter names "${member}", which is not a field of the model.`,
 			);
 		// oxlint-disable-next-line no-await-in-loop -- one check per filter, in order
-		const can = await rt.options.access.can(viewer, "view", { kind: "member", id: member });
+		const can = await allows(rt.options.access, viewer, "view", { kind: "member", id: member });
 		if (!can) throw new HttpError(403, "FORBIDDEN", `A filter on "${member}" needs view on it.`);
 	}
 }
@@ -122,7 +123,7 @@ export async function checkDocument(
 	for (const query of queries) await authorizeFree(rt.options, viewer, wireOf(query));
 	await checkFilters(rt, viewer, doc.controls);
 	if (current !== undefined && lockChanged(current, doc)) {
-		const can = await rt.options.access.can(viewer, "manage", dashboard);
+		const can = await allows(rt.options.access, viewer, "manage", dashboard);
 		if (!can)
 			throw new HttpError(
 				403,
@@ -144,7 +145,7 @@ export async function versionDoc(
 	ref: { dashboardId: string; version: number },
 ) {
 	const resource = await dashboardResource(rt.options, request, user, ref.dashboardId);
-	if (!(await rt.options.access.can(user.viewer, "edit", resource)))
+	if (!(await allows(rt.options.access, user.viewer, "edit", resource)))
 		throw new HttpError(403, "FORBIDDEN", "Reading an earlier version needs edit.");
 	const id = await storedId(rt, request, user, ref.dashboardId);
 	const store = storeFor(rt, request);
@@ -160,7 +161,7 @@ export async function versionDoc(
 		);
 	const current = await store.get({ tenant, ref: { id } });
 	const lockDiffers = current !== null && lockChanged(current.doc, old.doc);
-	if (lockDiffers && !(await rt.options.access.can(user.viewer, "manage", resource)))
+	if (lockDiffers && !(await allows(rt.options.access, user.viewer, "manage", resource)))
 		throw new HttpError(
 			403,
 			"FORBIDDEN",

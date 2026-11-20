@@ -4,9 +4,12 @@ import {
 	principalTenant,
 	type Resource,
 	type Row,
+	type Verb,
+	type Viewer,
 } from "@derive-to/dashboards-core";
 import { parseDashboardId } from "./dashboard-id";
 import { adapterFor } from "./dashboards";
+import { allows } from "./grant";
 import { requestDashboardRow } from "./request-rows";
 
 /** Who made a stored dashboard, as `can` receives it. */
@@ -33,4 +36,15 @@ export async function dashboardResource(
 	// A built-in's stored copy belongs to nobody: it was made by whoever first pressed Edit.
 	if (row === null || row.default_of !== null) return { kind: "dashboard", id };
 	return { kind: "dashboard", id, owner: ownerOf(row) };
+}
+
+/** Whether the host grants this viewer the verb on a dashboard, as `can` sees it (`allows`). */
+export async function allowsOnDashboard(
+	options: DashOptions,
+	request: Request,
+	user: Principal & { viewer: Viewer },
+	ask: { id: string; verb: Verb },
+): Promise<boolean> {
+	const resource = await dashboardResource(options, request, user, ask.id);
+	return allows(options.access, user.viewer, ask.verb, resource);
 }

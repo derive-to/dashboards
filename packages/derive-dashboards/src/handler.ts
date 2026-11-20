@@ -13,6 +13,7 @@ import { EngineError } from "@derive-to/dashboards-core/engine";
 import { addRoute, createRouter, findRoute } from "rou3";
 import { coreEndpoints } from "./endpoints/index";
 import type { Runtime } from "./execute";
+import { allows } from "./grant";
 import { errorResponse, HttpError, json, ndjson } from "./http";
 import { dashboardResource } from "./owner";
 import { checkTenant, principalOf } from "./principal";
@@ -38,7 +39,7 @@ async function authorize(
 		named.kind === "dashboard"
 			? await dashboardResource(options, ctx.request, ctx.principal, named.id)
 			: named;
-	const allowed = await options.access.can(ctx.principal.viewer, access.verb, resource);
+	const allowed = await allows(options.access, ctx.principal.viewer, access.verb, resource);
 	if (!allowed) throw new HttpError(403, "FORBIDDEN", BASE_ERROR_CODES.FORBIDDEN.message);
 }
 

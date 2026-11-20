@@ -1,8 +1,9 @@
+import type { Doc } from "@derive-to/dashboards-core";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { coreEndpoints } from "../src/endpoints/index";
-import { DashboardDocumentError, deriveDashboards } from "../src/index";
-import { call, fixtureOptions } from "./fixture";
+import { AccessOptionError, DashboardDocumentError, deriveDashboards } from "../src/index";
+import { call, doc, fixtureOptions } from "./fixture";
 
 /** What a host gets wrong first, named when the server starts; and what an agent builds its tools from. */
 
@@ -30,10 +31,49 @@ describe("starting the server", () => {
 		expect(() =>
 			deriveDashboards({ ...options, itemLinks: { task: "/t/{nope}" } } as never),
 		).toThrow(/names \{nope\}: a template names \{id\} or \{key.<column>\} only/u);
-		expect(() =>
-			deriveDashboards({ ...options, itemLinks: { task: "tasks/{id}" } } as never),
-		).toThrow(/a link starts with "\/" or a scheme/u);
+		for (const template of ["tasks/{id}", "//evil.example/{id}", "https://{id}"])
+			expect(() =>
+				deriveDashboards({ ...options, itemLinks: { task: template } } as never),
+			).toThrow(/a link is a path starting with one "\/" .* or an http\(s\) URL with its host/u);
 	});
+
+	it.each([
+		["no access", {}, "access"],
+		["a null access", { access: null }, "access"],
+		["an access without can", { access: {} }, "access.can"],
+		["a can that is not a function", { access: { can: true } }, "access.can"],
+		[
+			"a sensitive that is not a function",
+			{ access: { can: () => true, sensitive: "yes" } },
+			"access.sensitive",
+		],
+	])("refuses to start with %s, naming the option", (_name, given, option) => {
+		const { access: _access, ...without } = fixtureOptions().options;
+		const start = () => deriveDashboards({ ...without, ...given } as never);
+		expect(start).toThrow(AccessOptionError);
+		expect(start).toThrow(expect.objectContaining({ option }));
+	});
+
+	it.each([
+		["a lock at the root", (d: Doc) => ({ ...d, lock: [] }), /: Unknown key "lock"\./u],
+		[
+			"scope.locks",
+			(d: Doc) => ({ ...d, scope: { bySource: {}, locks: [] } }),
+			/scope: Unknown key "locks"\. Did you mean "lock"\?/u,
+		],
+	])(
+		"refuses a code-defined dashboard with %s, naming the key it meant",
+		(_name, misplace, says) => {
+			const { options } = fixtureOptions();
+			const start = () =>
+				deriveDashboards({
+					...options,
+					dashboards: [{ key: "tasks", document: misplace(doc) }],
+				} as never);
+			expect(start).toThrow(DashboardDocumentError);
+			expect(start).toThrow(says);
+		},
+	);
 
 	it("refuses a code-defined dashboard whose display option is of the wrong type, naming it", () => {
 		const { options } = fixtureOptions();

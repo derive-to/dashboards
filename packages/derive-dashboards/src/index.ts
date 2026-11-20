@@ -24,6 +24,7 @@ import { HttpError } from "./http";
 import { isSource } from "./reading";
 
 export { DashboardDocumentError } from "./dashboard-documents";
+export { AccessOptionError } from "./grant";
 
 /**
  * Every connection the model's sources read is given, and each one given as it is (not per
