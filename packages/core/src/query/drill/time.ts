@@ -1,7 +1,13 @@
 import { EngineError } from "../../error/refusal";
 import { resolveDimension } from "../../model/member";
 import type { Model } from "../../model/types";
-import { formatTextTime, MICROS_PER_DAY } from "../../time/instant";
+import {
+	earliest,
+	formatTextTime,
+	latest,
+	MICROS_PER_DAY,
+	quantumMicros,
+} from "../../time/instant";
 import { resolveRange, type Span } from "../../time/range";
 import { type Moment, momentMicros } from "../../time/temporal";
 import type { Calendar, Grain, WireQuery } from "../types";
@@ -17,7 +23,7 @@ const refuse = (message: string): never => {
 
 /** A window's instants; refused unless both ends read and `from` is before `to`. */
 function windowSpan(step: { from: string; to: string }, calendar: Calendar): Span {
-	const span = resolveRange(step, 0, calendar);
+	const span = resolveRange(step, 0n, calendar);
 	if (span === undefined || span.from >= span.to) return refuse("A time step has no span.");
 	return span;
 }
@@ -38,14 +44,18 @@ export function drilledTime(
 		return own === undefined ? undefined : { dimension: own.dimension, range: own.range };
 	const dimension = trendDimension(model, query) ?? refuse("This source has no time field.");
 	if (buckets.some((b) => b.member !== dimension)) refuse(`A time step is on "${dimension}".`);
-	const quantum = clock.quantumSeconds * 1_000_000 || 1;
+	const quantum = quantumMicros(clock.quantumSeconds);
 	const tile =
 		own === undefined
-			? []
-			: [resolveRange(own.range, momentMicros(clock.now), clock.calendar, quantum)];
-	const spans = [...tile, ...buckets.map((b) => windowSpan(b, clock.calendar))];
-	const from = Math.max(...spans.map((s) => s?.from ?? -Infinity));
-	const to = Math.max(from, Math.min(...spans.map((s) => s?.to ?? Infinity)));
+			? undefined
+			: resolveRange(own.range, momentMicros(clock.now), clock.calendar, quantum);
+	const windows = buckets.map((b) => windowSpan(b, clock.calendar));
+	const spans = tile === undefined ? windows : [tile, ...windows];
+	const from = spans.map((s) => s.from).reduce((a, b) => latest(a, b));
+	const to = latest(
+		from,
+		spans.map((s) => s.to).reduce((a, b) => earliest(a, b)),
+	);
 	return { dimension, range: { from: formatTextTime(from), to: formatTextTime(to) } };
 }
 
@@ -68,7 +78,7 @@ export function trendQuery(
 		trendDimension(model, set) ?? refuse("This source has no time field to draw over time.");
 	const range = set.time?.range ?? { last: 12, unit: "month" as const, includeCurrent: true };
 	const span = resolveRange(range, momentMicros(clock.now), clock.calendar);
-	const days = span === undefined ? 0 : (span.to - span.from) / MICROS_PER_DAY;
+	const days = span === undefined ? 0 : Number(span.to - span.from) / Number(MICROS_PER_DAY);
 	const def = resolveDimension(model, set.source, dimension)?.dimension;
 	const dateOnly = def?.kind === "time" && def.storage === "date";
 	return {

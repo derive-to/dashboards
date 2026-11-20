@@ -1,5 +1,5 @@
 import * as fc from "fast-check";
-import { type Calendar, type Grain, parseTextTime } from "../src/index";
+import { type Calendar, type Grain, INSTANTS, type Micros, parseTextTime } from "../src/index";
 import { zonedAt } from "../src/time/temporal";
 
 /**
@@ -21,11 +21,18 @@ export const ZONES = [
 ] as const;
 export const WHOLE_HOUR_SHIFTS = ZONES.filter((z) => z !== "Australia/Lord_Howe");
 
-export const at = (text: string) => parseTextTime(text) ?? Number.NaN;
-export const instant = fc.integer({
+/** A text time's instant; a law's own text that does not read is a fault in the law. */
+export function at(text: string): Micros {
+	const micros = parseTextTime(text);
+	if (micros === undefined) throw new TypeError(`"${text}" is not text time.`);
+	return micros;
+}
+export const instant = fc.bigInt({
 	min: at("1970-01-01T00:00:00Z"),
 	max: at("2060-01-01T00:00:00Z"),
 });
+/** Any instant the library holds: years 1 to 9999. */
+export const anyInstant = fc.bigInt({ min: INSTANTS.from, max: INSTANTS.to - 1n });
 export const grain = fc.constantFrom<Grain>("hour", "day", "week", "month", "quarter", "year");
 export const calendarIn = (
 	timezone: string,
@@ -43,5 +50,5 @@ export const calendar = fc
 		fc.integer({ min: 1, max: 12 }),
 	)
 	.map(([zone, week, fiscal]) => calendarIn(zone, week, fiscal));
-export const offsetAt = (t: number, zone: string) => zonedAt(t, zone).offsetNanoseconds / 1000;
+export const offsetAt = (t: Micros, zone: string) => zonedAt(t, zone).offsetNanoseconds / 1000;
 export const RUNS = { numRuns: 3000 };

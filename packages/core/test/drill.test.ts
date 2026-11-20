@@ -190,8 +190,8 @@ describe("what a click on a row selects", () => {
 	});
 
 	it("a window cut to the tile's range, a total, and Other with the exact groups kept", () => {
-		const span = { from: Date.UTC(2026, 10, 1, 12) * 1000, to: Date.UTC(2026, 10, 3) * 1000 };
-		expect(steps(rowSelection({ ...drawn, span }, rows[3]))).toEqual([
+		const range = { from: "2026-11-01T12:00:00Z", to: "2026-11-03T00:00:00Z" };
+		expect(steps(rowSelection({ ...drawn, range }, rows[3]))).toEqual([
 			{
 				bucket: {
 					member: "task.createdAt",

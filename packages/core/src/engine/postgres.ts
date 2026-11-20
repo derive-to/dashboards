@@ -33,8 +33,9 @@ const TYPES: Record<SqlType, string> = {
 	timestamptz: "timestamptz",
 };
 
+// The grammar of `time/text-time.ts`, which `laws/stored.laws.test.ts` holds this reading to.
 const SHAPE_WITH_OFFSET =
-	"^[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{1,6})?(Z|[+-][0-9]{2}:[0-9]{2})$";
+	"^[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{1,6})?(Z|[+-][0-9]{2}(:[0-9]{2})?)$";
 const SHAPE_NAIVE = "^[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{1,6})?$";
 
 const digits = (text: Fragment, from: number, length: number) =>
@@ -53,7 +54,12 @@ function fieldsValid(text: Fragment): Fragment {
 function offsetValid(text: Fragment): Fragment {
 	const tail = sql`right(${text}, 5)`;
 	const [hours, minutes] = [digits(tail, 1, 2), digits(tail, 4, 2)];
-	return sql`(right(${text}, 1) = 'Z' OR (${hours} * 60 + ${minutes} <= 840 AND ${minutes} <= 59))`;
+	const whole = sql`${digits(sql`right(${text}, 2)`, 1, 2)} <= 14`;
+	const full = sql`(${hours} * 60 + ${minutes} <= 840 AND ${minutes} <= 59)`;
+	// The shape is checked already: a sign third from the end is an offset of whole hours, as
+	// Postgres prints one (`+00`, `-08`); else it is `+hh:mm`.
+	const hoursOnly = sql`left(right(${text}, 3), 1) IN ('+', '-')`;
+	return sql`(right(${text}, 1) = 'Z' OR CASE WHEN ${hoursOnly} THEN ${whole} ELSE ${full} END)`;
 }
 
 const micros = (value: Fragment) => sql`(extract(epoch FROM ${value}) * 1000000)::bigint`;

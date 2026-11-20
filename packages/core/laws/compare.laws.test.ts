@@ -7,11 +7,11 @@ import {
 	resolveRange,
 	shiftInstant,
 } from "../src/index";
+import { at } from "./time-setup";
 
 describe("comparison spans", () => {
 	const calendar = { timezone: "UTC", weekStart: 1, fiscalYearStartMonth: 1 } as const;
-	const at = (text: string) => parseTextTime(text) ?? Number.NaN;
-	const instant = fc.integer({ min: at("1990-01-01T00:00:00Z"), max: at("2060-01-01T00:00:00Z") });
+	const instant = fc.bigInt({ min: at("1990-01-01T00:00:00Z"), max: at("2060-01-01T00:00:00Z") });
 	const unit = fc.constantFrom("day", "week", "month", "quarter", "year" as const);
 
 	it("format text time that parses back to the same instant", () => {
@@ -41,7 +41,7 @@ describe("comparison spans", () => {
 
 	it("give an explicit range with no grain the same length, ending where it starts", () => {
 		fc.assert(
-			fc.property(instant, fc.integer({ min: 1, max: 10 ** 12 }), (from, length) => {
+			fc.property(instant, fc.bigInt({ min: 1n, max: 10n ** 12n }), (from, length) => {
 				const span = { from, to: from + length };
 				const time = {
 					dimension: "x.t",

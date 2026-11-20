@@ -1,5 +1,12 @@
 import type { Calendar, Grain } from "../query/types";
-import { formatTextTime, MICROS_PER_HOUR, type Micros, parseDate, parseTextTime } from "./instant";
+import {
+	formatTextTime,
+	latest,
+	MICROS_PER_HOUR,
+	type Micros,
+	parseDate,
+	parseTextTime,
+} from "./instant";
 import { Temporal, zonedAt } from "./temporal";
 import { lastChange, nextChange, startOfDate } from "./zone";
 
@@ -41,7 +48,7 @@ function startDate(
 
 /** An instant's local wall time floored to the hour, at the instant's own offset. */
 function wallHour(instant: Micros, zone: string): Micros {
-	const local = instant + zonedAt(instant, zone).offsetNanoseconds / 1000;
+	const local = instant + BigInt(zonedAt(instant, zone).offsetNanoseconds / 1000);
 	return instant - (((local % MICROS_PER_HOUR) + MICROS_PER_HOUR) % MICROS_PER_HOUR);
 }
 
@@ -56,7 +63,7 @@ export function hourStart(instant: Micros, zone: string): Micros {
 	const floored = wallHour(instant, zone);
 	const change = lastChange(instant, zone);
 	if (change === undefined || floored >= change) return floored;
-	return floored === hourStart(change - 1, zone) ? floored : change;
+	return floored === hourStart(change - 1n, zone) ? floored : change;
 }
 
 /** The next hour bucket's start: the next wall hour, or a clock change before it that starts a bucket. */
@@ -90,7 +97,8 @@ export function shiftBucket(start: Micros, grain: Grain, n: number, calendar: Ca
 	const zone = calendar.timezone;
 	if (grain === "hour") {
 		let at = hourStart(start, zone);
-		for (let i = 0; i < Math.abs(n); i++) at = n > 0 ? nextHour(at, zone) : hourStart(at - 1, zone);
+		for (let i = 0; i < Math.abs(n); i++)
+			at = n > 0 ? nextHour(at, zone) : hourStart(at - 1n, zone);
 		return at;
 	}
 	const date = zonedAt(start, zone).toPlainDate().add(times(UNIT[grain], n));
@@ -123,7 +131,7 @@ export function bucketLabels(
 ): string[] {
 	const labels: string[] = [];
 	for (let at = bucketStart(span.from, grain, calendar); at < span.to; ) {
-		labels.push(bucketLabel(Math.max(at, span.from), grain, calendar));
+		labels.push(bucketLabel(latest(at, span.from), grain, calendar));
 		at = nextBucketStart(at, grain, calendar);
 	}
 	return labels;
