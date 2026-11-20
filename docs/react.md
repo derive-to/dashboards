@@ -281,9 +281,17 @@ The panel is exported lazily: it loads the first time it renders.
 #### Your own chart
 
 A renderer of your own gets `drill` in its props when drilling is on; spread
-`drill.props(row, entry)` on a mark (it gives `onClick`, `onKeyDown`, `role`, `tabIndex` and an
-`aria-label`, or undefined for a mark that does not drill). `entry` names the line (`m1`) when
-the answer has more than one.
+`drill.props(row, entry)` on a mark (it gives `onClick`, `onKeyDown`, `role`, `tabIndex`,
+`data-roving` and an `aria-label`, or undefined for a mark that does not drill). `entry` names
+the line (`m1`) when the answer has more than one.
+
+A tile's marks are one tab stop together, as a grid is in React Aria, whatever drew them: a
+table, a list, a number and its period before, or a renderer of your own that spreads
+`drill.props`. Tab reaches one mark and leaves the tile on the next press; the arrow keys move
+between marks (Up and Down by row in a table, Left and Right along it), Home and End go to the
+first and the last, Enter or Space opens one, and Tab comes back to the mark last moved to. The
+tile's body does this (`Roving`, exported for a page of your own); each mark comes with
+`tabIndex: -1` and the body makes one of them reachable.
 
 ```tsx
 function MyBars({ answer, drill }: TileRendererProps) {

@@ -5,6 +5,7 @@ import { useTileDrill } from "./drill/host";
 import type { TileDrill } from "./drill/props";
 import { ExportButton } from "./export/ExportButton";
 import { formatPeriod } from "./format-time";
+import { Roving } from "./roving";
 import { SeriesSlotsContext } from "./scope";
 import { seriesSlots } from "./series-slots";
 
@@ -199,14 +200,14 @@ export const Tile = memo(function Tile(props: Props) {
 				</span>
 			</header>
 			<Span result={props.result} shared={props.sharedSpan} />
-			<div className="dd-tile-body">
+			<Roving className="dd-tile-body">
 				<Body
 					widget={props.widget}
 					result={props.result}
 					loading={props.result === undefined && props.loading}
 					drill={drill}
 				/>
-			</div>
+			</Roving>
 			<Notes {...props} />
 		</section>
 	);

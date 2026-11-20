@@ -12,12 +12,17 @@ import { formatCell, groupText } from "../format";
 import type { CellFormat, Messages } from "../messages";
 import { drillFrom } from "./state";
 
-/** What a drillable mark spreads on its element: a button a click or Enter opens. */
+/**
+ * What a drillable mark spreads on its element: a button a click or Enter opens. It is one of
+ * its tile's marks, which are one tab stop together (`roving.tsx`): the tile makes one of them
+ * reachable by Tab and moves between them with the arrow keys.
+ */
 export type DrillMarkProps = {
 	role: "button";
-	tabIndex: 0;
+	tabIndex: -1;
 	"aria-label": string;
 	"data-drill": "";
+	"data-roving": "";
 	onClick: (event: MouseEvent) => void;
 	onKeyDown: (event: KeyboardEvent) => void;
 };
@@ -175,9 +180,10 @@ const ITEMS: DrillView = { by: "items" };
 /** A mark's props: a button by role, named, that opens on a click, Enter or Space. */
 const markProps = (label: string, open: () => void): DrillMarkProps => ({
 	role: "button",
-	tabIndex: 0,
+	tabIndex: -1,
 	"aria-label": label,
 	"data-drill": "",
+	"data-roving": "",
 	onClick: open,
 	onKeyDown: (event) => {
 		if (event.key !== "Enter" && event.key !== " ") return;

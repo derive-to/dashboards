@@ -71,6 +71,7 @@ export { formatHeadline } from "./headline";
 export { type CellFormat, type ChartKind, ENGLISH, type Messages } from "./messages";
 export { ChangeList, Panel } from "./Panel";
 export { ReviewPanel } from "./ReviewPanel";
+export { Roving } from "./roving";
 export type { ClientSchemas } from "./read";
 export { answerIds } from "./renderers/entries";
 export {
