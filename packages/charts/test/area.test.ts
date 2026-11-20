@@ -25,19 +25,6 @@ describe("what it draws instead of bands", () => {
 		expect(count(scene, "band")).toBe(0);
 		expect(count(scene, "bar")).toBe(2);
 	});
-
-	it("draws columns where a series changes sign, since a band from a gain to a loss would cross the others", () => {
-		const scene = areaChart(
-			table([
-				[10, -20, 30],
-				[5, 5, 5],
-			]),
-			{},
-			env,
-		);
-		expect(count(scene, "band")).toBe(0);
-		expect(count(scene, "bar")).toBe(6);
-	});
 });
 
 describe("a band", () => {

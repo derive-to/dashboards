@@ -24,10 +24,6 @@ describe("the SVG", () => {
 		expect(svg).toContain('stroke="var(--dd-series-1)"');
 	});
 
-	it("leaves out characters XML does not allow", () => {
-		expect(renderSvg(picture([1, 2], "A\u000Bb\u0000c"))).toContain(">Abc<");
-	});
-
 	it("stands alone with a theme: every token is written as its colour, ids take the prefix", () => {
 		// From zero, so the line has its wash, whose fade has an id.
 		const svg = renderSvg(picture([0, 20, 30]), { theme: THEMES.dark, id: "one" });

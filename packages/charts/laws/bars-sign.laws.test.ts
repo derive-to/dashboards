@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { barChart, measure, type Scene, tableMeasure } from "../src/index";
-import { of } from "./scene";
+import { flat, of } from "./scene";
 
 // Law: a bar that is below zero is never drawn as one above it. However small the chart, every
 // bar it draws carries its number, in full where there is room and short where there is not,
@@ -63,18 +63,26 @@ describe("law: a bar below zero is never drawn as one above it", () => {
 		);
 	});
 
-	it("at 160 by 100, tells −$205.35 from $0.004 by its number", () => {
-		const given = [
-			{ key: "a", label: "a", value: 1_487_340.03 },
-			{ key: "b", label: "b", value: 0.004 },
-			{ key: "c", label: "c", value: -205.35 },
-		];
-		const scene = barChart(
-			given,
-			{ measure: dollars },
-			{ width: 160, height: 100, measure: tableMeasure },
-		);
-		expect(of(scene, "value", "text").length).toBe(3);
-		expect(untold(scene, given)).toEqual([]);
-	});
+	it.each([
+		[160, 100],
+		[240, 120],
+		[320, 160],
+		[480, 180],
+	])(
+		"at %d by %d, tells −$205.35 from $0.004 by its number, and $0.004 is not $0",
+		(width, height) => {
+			const given = [
+				{ key: "a", label: "a", value: 1_487_340.03 },
+				{ key: "b", label: "b", value: 0.004 },
+				{ key: "c", label: "c", value: -205.35 },
+			];
+			const scene = barChart(given, { measure: dollars }, { width, height, measure: tableMeasure });
+			const numbers = of(scene, "value", "text").map((t) => t.text);
+			expect(numbers.length).toBe(3);
+			expect(untold(scene, given)).toEqual([]);
+			expect(numbers).toContain("$0.004");
+			const written = flat(scene.nodes).flatMap((n) => (n.kind === "text" ? [n.text] : []));
+			expect(written.filter((t) => /^[−-]?\$0(?:\.0+)?$/u.test(t))).toEqual([]);
+		},
+	);
 });

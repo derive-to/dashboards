@@ -126,7 +126,7 @@ export function meanIn(
  * The series as their columns are drawn: one value a column, the average of the column's
  * buckets. With every bucket in a column of its own, the series as they are.
  */
-export function mergedSeries(series: readonly Series[], merge: Merge, stack: boolean): Series[] {
+function mergedSeries(series: readonly Series[], merge: Merge, stack: boolean): Series[] {
 	if (merge.size <= 1) return [...series];
 	const over = merge.slots.map((slot) => (stack ? valuedIn(series, slot) : undefined));
 	return series.map((one) => {
