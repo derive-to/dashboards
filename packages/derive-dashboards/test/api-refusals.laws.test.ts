@@ -103,5 +103,6 @@ describe("every api call refuses as the handler does", () => {
 	it("throws HttpError with the handler's status and code, for every endpoint, viewer and body", async () => {
 		expect(endpoints()).toHaveLength(dash.routes.length);
 		expect(await disagreements()).toEqual([]);
-	});
+		// Every endpoint by three viewers and twelve bodies, both ways in: seconds, not the default 5.
+	}, 60_000);
 });
