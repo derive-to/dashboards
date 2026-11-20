@@ -25,9 +25,18 @@ export function resolveNaive(time: Temporal.PlainDateTime, rule: NaiveRule): Mic
 	return rule.nonexistent === "exclude" ? null : microsOf(later);
 }
 
-/** The first instant of a calendar day in a zone: usually midnight, later on a day that skips it. */
+/**
+ * The first instant of a calendar day in a zone: usually midnight, later on a day that skips
+ * it. Where the clocks fall back across midnight, midnight comes twice with the end of the day
+ * before in between: the day starts at the later one, so no two days overlap. Where both
+ * midnights are the day's own (clocks set back from 01:00), it starts at the first.
+ */
 export function startOfDate(date: Temporal.PlainDate, zone: string): Micros {
-	return microsOf(date.toZonedDateTime(zone));
+	const first = date.toZonedDateTime(zone);
+	const again = date.toPlainDateTime().toZonedDateTime(zone, { disambiguation: "later" });
+	if (again.epochNanoseconds <= first.epochNanoseconds) return microsOf(first);
+	const before = again.subtract({ microseconds: 1 }).toPlainDate();
+	return microsOf(before.equals(date) ? first : again);
 }
 
 /** One stretch of time with a single UTC offset, in minutes east of UTC. */
