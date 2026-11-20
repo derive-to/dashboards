@@ -40,6 +40,19 @@ describe("what it draws instead of bands", () => {
 	});
 });
 
+describe("a band", () => {
+	it("is a tint under an edge in its series' own colour at full strength, which is what tells it from the next", () => {
+		const scene = areaChart(table(two), {}, env);
+		const bands = of(scene, "band", "path");
+		const edges = of(scene, "edge", "path");
+		expect(bands.map((band) => band.opacity)).toEqual([MARK.areaFill, MARK.areaFill]);
+		expect(edges.map((edge) => [edge.stroke, edge.opacity, edge.strokeWidth])).toEqual(
+			bands.map((band) => [band.fill, undefined, MARK.context]),
+		);
+		expect(new Set(edges.map((edge) => edge.stroke)).size).toBe(2);
+	});
+});
+
 describe("a bucket the data skips", () => {
 	it("breaks the stacked bands, as it breaks a line", () => {
 		const gapped = table(

@@ -9,8 +9,7 @@ tokens.json maps a theme name to its tokens, as computed in the browser (hex col
    "dark": {...}}
 "text" needs 4.5:1 on the surface (WCAG 1.4.3), "marks" 3:1 (1.4.11). A theme may set "floor"
 to hold its marks to another ratio: a chart series, named in words beside it, holds 2:1 and
-takes 3:1 when the viewer asks for more contrast. "fills" are large filled areas: no floor of
-their own, compared as series. "series" are compared
+takes 3:1 when the viewer asks for more contrast. "series" are compared
 pairwise under normal vision and deutan, protan and tritan simulation (Machado 2009, severity 1);
 any pair under dE 10 is flagged. "pairs" lists meaning pairs (good and bad) that must separate
 by lightness too, not hue alone.
@@ -67,7 +66,7 @@ def main(path):
     failures = 0
     for name, t in themes.items():
         surface = t["surface"]
-        colours = {**t.get("text", {}), **t.get("marks", {}), **t.get("fills", {})}
+        colours = {**t.get("text", {}), **t.get("marks", {})}
         print(f"\n== {name} (surface {surface}) ==")
         for group, need in (("text", 4.5), ("marks", t.get("floor", 3.0))):
             for key, hex_ in t.get(group, {}).items():

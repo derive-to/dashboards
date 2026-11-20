@@ -25,6 +25,7 @@ props:
 | --- | --- |
 | `id` | The dashboard: `default:<key>` for one defined in code, else its own id. |
 | `editable` | `false` shows it read-only, whatever the viewer may do. |
+| `tiles` | How tiles sit when the dashboard is read: `"sheet"` (the default) joins them as one ruled sheet, `"cards"` keeps each a card with room between. |
 | `view`, `onViewChange` | The tab, filters and drill, when you keep them (in your URL, say). `onViewChange(view, { history })` says `push` for a step Back should undo. |
 | `linkFor` | The link Share copies for a view; by default this page's address with the view. |
 | `linkDropped` | What `decodeView` could not read from a link, so the page says it was left out. |
@@ -877,23 +878,13 @@ themes (shadcn's names shown):
 ```
 
 A dashboard that is being read draws its tiles as one ruled sheet: they share hairline rules,
-with no room between, and `--dd-card-shadow` falls under the whole sheet. While editing, tiles
-are separate cards. To keep separate cards when reading too, undo the sheet in your own
-stylesheet:
+with no room between, and `--dd-card-shadow` falls under the whole sheet. To keep each tile a
+card of its own, with `--dd-gap` between, say so on the dashboard:
 
-```css
-.dd-dashboard[data-editing="false"] .dd-grid {
-	gap: var(--dd-gap);
-	background: none;
-	border: 0;
-	box-shadow: none;
-	overflow: visible;
-}
-.dd-dashboard[data-editing="false"] .dd-grid .dd-tile {
-	border: 1px solid var(--dd-line);
-	border-radius: var(--dd-radius);
-	box-shadow: var(--dd-card-shadow);
-}
+```tsx
+<Dashboard id="revenue" tiles="cards" />
 ```
+
+While editing, tiles are always cards, with room to drag into.
 
 This mapping uses the built-in chart palette in both themes. To supply a brand palette, set `--dd-series-1` through `--dd-series-6` together and check their contrast on your card background in each theme.

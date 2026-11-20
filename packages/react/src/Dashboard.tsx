@@ -35,6 +35,12 @@ export type DashboardProps = {
 	linkDropped?: readonly string[];
 	/** The link Share copies for a view; by default, this page's address with the view in it. */
 	linkFor?: (view: ViewState) => string;
+	/**
+	 * How tiles sit when the dashboard is read: "sheet" (the default) joins them as one ruled
+	 * sheet, sharing hairline rules; "cards" keeps each a card of its own, with room between.
+	 * While editing they are always cards, with room to drag into.
+	 */
+	tiles?: "sheet" | "cards";
 } & DashboardEvents &
 	DashboardDrillProps;
 
@@ -131,7 +137,7 @@ function Board(props: DashboardProps) {
 		<ScopeContext.Provider
 			value={{ dashboardId: props.id, picks: view.picks, ...(editing ? { draft: true } : {}) }}
 		>
-			<DrillScope id={props.id} board={board} drill={props}>
+			<DrillScope id={props.id} board={board} drill={props} tiles={props.tiles ?? "sheet"}>
 				<div className="dd-board">
 					<Bars board={board} props={props} />
 					{board.unreachable ? <Unreachable /> : null}

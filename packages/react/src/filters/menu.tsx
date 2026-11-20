@@ -42,7 +42,6 @@ function MenuButton({
 			</span>
 			{words.filter}
 			{more === undefined ? null : <span className="dd-fb-count">{more}</span>}
-			<kbd aria-hidden>F</kbd>
 		</button>
 	);
 }

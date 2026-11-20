@@ -50,7 +50,7 @@ export const LINE = {
  * value is drawn at (a column's height, a cell's side), so a value is never drawn as nothing; the surface ring that parts a
  * dot from what is under it, and a hollow dot's own stroke; how strong the zero line is; how
  * faint a mark that is not the point is drawn (a period still running, a comparison), and how
- * strong a partial fill and a background wash are; and the dashes: of a line the data is read against, of a
+ * strong a band's tint, a partial fill and a background wash are; and the dashes: of a line the data is read against, of a
  * marked moment (finer, since it marks a time and not a value), of the comparison period's
  * line, and of a step into or out of a period that is not whole.
  */
@@ -64,7 +64,7 @@ export const MARK = {
 	hollow: 2,
 	zero: 0.4,
 	faint: 0.88,
-	areaFill: 0.85,
+	areaFill: 0.3,
 	partialFill: 0.55,
 	wash: 0.2,
 	dash: "4 4",

@@ -19,8 +19,7 @@
 		--dd-tooltip-radius: 8px;
 		--dd-card-shadow: none;
 		--dd-gap: 16px;
-		/* A row of the grid. Tiles share their rules with no room between, so a row is its whole height. */
-		--dd-row: 84px;
+		--dd-row: 72px;
 		--dd-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 		/* A rule at half strength, between a table's rows; the wash under a pointer; a table cell's padding. */
 		--dd-line-soft: color-mix(in srgb, var(--dd-line) 50%, transparent);
@@ -90,15 +89,40 @@
 	}
 	.dd-header-row {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
-		justify-content: space-between;
-		gap: 12px;
+		gap: 10px 16px;
+	}
+	/* The filters and the header's buttons end the title's row, and move under it as one when
+	   there is no room beside it. */
+	.dd-header-controls {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 8px 12px;
+		margin-inline-start: auto;
+		min-width: 0;
+		max-width: 100%;
 	}
 	.dd-header-actions {
 		display: flex;
 		align-items: center;
 		gap: 8px;
 		flex-shrink: 0;
+	}
+	/* On a phone the filters are one row that scrolls: it takes a line of its own, and the
+	   buttons stay beside the title. */
+	.dd-header-controls:has(> .dd-fb-bar[data-narrow]) {
+		display: contents;
+	}
+	.dd-header-controls > .dd-fb-bar[data-narrow] {
+		order: 3;
+		flex: 1 1 100%;
+		min-width: 0;
+	}
+	.dd-header-controls:has(> .dd-fb-bar[data-narrow]) > .dd-header-actions {
+		margin-inline-start: auto;
 	}
 	.dd-draft-bar {
 		display: flex;
@@ -219,15 +243,15 @@
 		border-color: var(--dd-danger);
 		color: #fff;
 	}
-	/* The dashboard's title ends in an ellipsis before the header's buttons, and keeps a few words. */
+	/* The dashboard's title keeps its words: the filters and buttons move under it before it is cut, and it ends in an ellipsis only when it is longer than the page. */
 	.dd-title {
 		font-size: 25px;
 		line-height: 1.2;
 		letter-spacing: -0.028em;
 		font-weight: 620;
 		margin: 0;
-		flex: 1 1 12ch;
-		min-width: min(12ch, 100%);
+		flex: 1 0 auto;
+		max-width: 100%;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
@@ -409,9 +433,9 @@
 	 * A dashboard that is being read is one ruled sheet: its tiles share their rules, so none is
 	 * boxed twice and none floats. The grid's own colour shows through a hair of gap as the
 	 * rules, which needs every row full, as a viewer's layout is (`viewLayout`). While editing,
-	 * tiles are cards with room between them to drag into.
+	 * and where the host asks for cards (`tiles="cards"`), tiles are cards with room between.
 	 */
-	.dd-dashboard[data-editing="false"] .dd-grid {
+	.dd-dashboard[data-editing="false"][data-tiles="sheet"] .dd-grid {
 		gap: 1px;
 		background: var(--dd-line);
 		border: 1px solid var(--dd-line);
@@ -419,10 +443,17 @@
 		box-shadow: var(--dd-card-shadow);
 		overflow: hidden;
 	}
-	.dd-dashboard[data-editing="false"] .dd-grid .dd-tile {
+	.dd-dashboard[data-editing="false"][data-tiles="sheet"] .dd-grid .dd-tile {
 		border: 0;
 		border-radius: 0;
 		box-shadow: none;
+	}
+	/* Where tiles sit side by side, a row keeps about the height it has as a card with room
+	   under it, so a dashboard is as tall read as edited. */
+	@media (min-width: 721px) {
+		.dd-dashboard[data-editing="false"][data-tiles="sheet"] .dd-grid {
+			grid-auto-rows: calc(var(--dd-row) + var(--dd-gap) - 4px);
+		}
 	}
 	.dd-tile[aria-busy="true"] .dd-tile-body {
 		opacity: 0.6;
@@ -610,7 +641,7 @@
 	}
 	/* A row's name keeps room for a few words before the numbers squeeze it into a column of letters. */
 	.dd-table:not([data-layout="cards"]) tbody :is(td, th[scope="row"]):first-child .dd-table-text {
-		min-inline-size: min(16ch, 100%);
+		min-inline-size: 14ch;
 		max-inline-size: 26ch;
 		white-space: normal;
 		overflow-wrap: anywhere;
@@ -1119,7 +1150,7 @@
 		--dd-series-6: #008300;
 	}
 	/* A viewer who asks their system for more contrast gets a palette where every series holds
-	   3:1 on the surface, drawn as a line or as a filled area. */
+	   3:1 on the surface. */
 	@media (prefers-contrast: more) {
 		:root {
 			--dd-series-1: #4c6ba7;
@@ -3100,8 +3131,8 @@
 	   Every part is a dd-fb-* class and every size or color a variable, so a host restyles it
 	   with plain CSS: this layer always loses to the host's own rules. */
 	.dd-fb {
-		--dd-fb-height: 30px;
-		--dd-fb-radius: calc(var(--dd-radius) - 3px);
+		--dd-fb-height: 32px;
+		--dd-fb-radius: 8px;
 		--dd-fb-font: 13px;
 		--dd-fb-gap: 6px;
 		--dd-fb-hover: color-mix(in srgb, var(--dd-ink) 6%, transparent);
@@ -3160,30 +3191,38 @@
 		background: var(--dd-surface);
 		overflow: hidden;
 	}
+	/* A chip reads as one phrase, "Plan is Pro": its parts share one box with no rules between,
+	   the field said quietly and its value in ink. */
 	.dd-fb-seg {
 		display: inline-flex;
 		align-items: center;
 		gap: 6px;
-		padding: 0 9px;
+		padding: 0 5px;
 		white-space: nowrap;
 	}
-	.dd-fb-seg + .dd-fb-seg {
-		border-inline-start: 1px solid var(--dd-line);
+	.dd-fb-seg:first-child {
+		padding-inline-start: 11px;
+	}
+	.dd-fb-seg:last-child {
+		padding-inline-end: 11px;
 	}
 	.dd-fb-seg:hover {
 		background: var(--dd-fb-hover);
 	}
-	.dd-fb-field {
-		font-weight: 600;
-	}
+	.dd-fb-field,
 	.dd-fb-op,
-	.dd-fb-remove,
-	.dd-fb-value[data-unset] {
+	.dd-fb-remove {
 		color: var(--dd-muted);
 	}
-	.dd-fb-value {
+	.dd-fb-field {
 		font-weight: 500;
+	}
+	.dd-fb-value {
+		font-weight: 560;
 		max-width: 260px;
+	}
+	.dd-fb-value[data-unset] {
+		font-weight: 500;
 	}
 	.dd-fb-value-text,
 	.dd-fb-option-text {
@@ -3192,39 +3231,39 @@
 		white-space: nowrap;
 	}
 	.dd-fb-remove {
-		padding: 0 8px;
 		font-size: 15px;
 	}
+	/* A filter with nothing set, and Filter itself, are buttons of the same box as a chip. */
 	.dd-fb-unset,
 	.dd-fb-add {
 		display: inline-flex;
 		align-items: center;
 		gap: 6px;
 		height: var(--dd-fb-height);
-		padding: 0 10px;
+		padding: 0 11px;
+		border: 1px solid var(--dd-line);
 		border-radius: var(--dd-fb-radius);
+		background: var(--dd-surface);
+		font-weight: 500;
 		white-space: nowrap;
-		color: var(--dd-muted);
 	}
 	.dd-fb-unset {
-		border: 1px dashed var(--dd-line);
+		color: var(--dd-muted);
 	}
 	.dd-fb-unset:hover,
 	.dd-fb-add:hover {
 		color: var(--dd-ink);
-		background: var(--dd-fb-hover);
-		border-color: var(--dd-muted);
+		background: color-mix(in srgb, var(--dd-ink) 4%, var(--dd-surface));
+		border-color: color-mix(in srgb, var(--dd-ink) 22%, var(--dd-line));
 	}
 	.dd-fb-add-icon {
 		font-size: 15px;
 		line-height: 1;
+		color: var(--dd-muted);
 	}
 	.dd-fb-count {
-		font-size: 11px;
-		padding: 1px 6px;
-		border-radius: 999px;
-		background: var(--dd-fb-hover);
-		color: var(--dd-ink);
+		font-size: 12px;
+		color: var(--dd-muted);
 	}
 	.dd-fb kbd {
 		display: inline-flex;

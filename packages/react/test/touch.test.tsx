@@ -80,11 +80,25 @@ describe("the theme", () => {
 
 describe("titles", () => {
 	it("end in an ellipsis before the badge and buttons, keeping a few letters", () => {
-		for (const selector of [".dd-tile-title", ".dd-title"]) {
-			expect(rule(selector)).toContain("text-overflow: ellipsis");
-			expect(rule(selector)).toMatch(/min-width: min\(\d+ch, 100%\)/u);
-		}
+		expect(rule(".dd-tile-title")).toContain("text-overflow: ellipsis");
+		expect(rule(".dd-tile-title")).toMatch(/min-width: min\(\d+ch, 100%\)/u);
 		expect(rule(".dd-tile-header")).toContain("flex-wrap: wrap");
+	});
+
+	it("keep a dashboard's name whole: the filters and buttons move under it, and it is cut only at the page's width", () => {
+		expect(rule(".dd-title")).toContain("text-overflow: ellipsis");
+		expect(rule(".dd-title")).toMatch(/flex: 1 0 auto;\s+max-width: 100%;/u);
+		expect(rule(".dd-header-row")).toContain("flex-wrap: wrap");
+		expect(rule(".dd-header-controls")).toContain("max-width: 100%");
+	});
+});
+
+describe("a dashboard that is read", () => {
+	it("joins its tiles as one sheet only where the host has not asked for cards, and never while editing", () => {
+		const sheet = '.dd-dashboard[data-editing="false"][data-tiles="sheet"] .dd-grid';
+		expect(rule(sheet)).toMatch(/gap: 1px;/u);
+		expect(rule(`${sheet} .dd-tile`)).toMatch(/border: 0;\s+border-radius: 0;/u);
+		expect(theme).not.toMatch(/\[data-editing="false"\] \.dd-grid/u);
 	});
 });
 

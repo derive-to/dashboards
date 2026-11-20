@@ -4,23 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
-import { MARK, THEMES } from "../src/theme";
+import { THEMES } from "../src/theme";
 
 const root = new URL("../../../", import.meta.url);
 const audit = fileURLToPath(new URL(".agents/skills/ux-audit/references/contrast.py", root));
 const css = readFileSync(new URL("packages/react/theme.css", root), "utf8");
-
-/** The colour of a translucent area over its theme's surface, in displayed sRGB. */
-function composite(color: string, surface: string, alpha: number) {
-	const channels = [1, 3, 5].map((at) => {
-		const ink = Number.parseInt(color.slice(at, at + 2), 16);
-		const bg = Number.parseInt(surface.slice(at, at + 2), 16);
-		return Math.round(ink * alpha + bg * (1 - alpha))
-			.toString(16)
-			.padStart(2, "0");
-	});
-	return "#" + channels.join("");
-}
 
 const SERIES = Object.keys(THEMES.light).filter((key) => key.startsWith("--dd-series-"));
 
@@ -46,23 +34,14 @@ const written = (surface: string, at: number): Palette => ({
 });
 
 /**
- * A palette as the audit reads it: its lines held to a floor, its filled areas held to the
- * same floor ("marks") or to none ("fills"), and the first series alone at the audit's 3:1.
- * Every pair is compared in each, in normal and simulated colour vision.
+ * A palette as the audit reads it: its six colours as marks held to a floor, every pair
+ * compared in normal and simulated colour vision, and the first alone at the audit's 3:1. A
+ * line, a column and a band's edge are all drawn in these colours at full strength; a band's
+ * fill is a tint of its edge, which says where the band reaches, not which it is.
  */
-function drawn(name: string, { surface, series }: Palette, areas: "marks" | "fills") {
-	const keys = Object.keys(series);
-	const filled = Object.fromEntries(
-		Object.entries(series).map(([key, color]) => [key, composite(color, surface, MARK.areaFill)]),
-	);
+function drawn(name: string, { surface, series }: Palette, floor: number) {
 	return {
-		[`${name} lines`]: {
-			surface,
-			marks: series,
-			floor: { marks: 3, fills: 2 }[areas],
-			series: keys,
-		},
-		[`${name} areas`]: { surface, [areas]: filled, series: keys },
+		[`${name} series`]: { surface, marks: series, floor, series: Object.keys(series) },
 		[`${name} lone series`]: {
 			surface,
 			marks: Object.fromEntries(Object.entries(series).slice(0, 1)),
@@ -84,18 +63,18 @@ function audited(themes: Readonly<Record<string, unknown>>) {
 
 // A series is named in words beside it (legend, tooltip, table), so its colour need not carry
 // the reading alone: 2:1 keeps it visible, and the first, which draws a lone series, keeps 3:1.
-it("keeps the six series apart as lines and filled areas, each at 2:1 and the first at 3:1", () => {
+it("keeps the six series apart in every colour vision, each at 2:1 and the first at 3:1", () => {
 	const result = audited({
-		...drawn("light", exported(THEMES.light), "fills"),
-		...drawn("dark", exported(THEMES.dark), "fills"),
+		...drawn("light", exported(THEMES.light), 2),
+		...drawn("dark", exported(THEMES.dark), 2),
 	});
 	expect(result).toMatch(/\n0 failure\(s\)/u);
 });
 
-it("holds every series at 3:1, line or filled area, for a viewer who asks for more contrast", () => {
+it("holds every series at 3:1 for a viewer who asks for more contrast", () => {
 	const result = audited({
-		...drawn("light", written(THEMES.light["--dd-surface"], 3), "marks"),
-		...drawn("dark", written(THEMES.dark["--dd-surface"], 4), "marks"),
+		...drawn("light", written(THEMES.light["--dd-surface"], 3), 3),
+		...drawn("dark", written(THEMES.dark["--dd-surface"], 4), 3),
 	});
 	expect(result).toMatch(/\n0 failure\(s\)/u);
 });
