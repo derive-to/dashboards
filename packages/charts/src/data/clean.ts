@@ -48,7 +48,8 @@ const listOf =
 	(item: Check): Check =>
 	(value, field) => {
 		if (!Array.isArray(value)) throw new ChartInputError(field, "Expected a list.");
-		for (const [i, one] of value.entries()) item(one, at(field, i));
+		// A list of values is checked value by value as it is read (`drawable`), not here.
+		if (item !== ANY) for (const [i, one] of value.entries()) item(one, at(field, i));
 	};
 const shape =
 	(needs: Record<string, Check>, may: Record<string, Check> = {}): Check =>
@@ -202,8 +203,24 @@ function cleanSeries(series: Series, index: number, buckets: number): Series {
 	};
 }
 
-/** Each bucket must cover a finite interval and follow the previous one. Calendar gaps are valid. */
+/** Each table cleaned once: a chart drawn again for a new size (a resize) reads it again as it was. */
+const CLEANED = new WeakMap<TimeTable, TimeTable>();
+
+/**
+ * Each bucket must cover a finite interval and follow the previous one. Calendar gaps are valid.
+ * A table is read as it was given, once: new data is a new table.
+ */
 export function cleanTable(table: TimeTable): TimeTable {
+	const known = CLEANED.get(table);
+	if (known !== undefined) return known;
+	const cleaned = cleanedOf(table);
+	CLEANED.set(table, cleaned);
+	CLEANED.set(cleaned, cleaned);
+	return cleaned;
+}
+
+/** The table cleaned. */
+function cleanedOf(table: TimeTable): TimeTable {
 	let end = -Infinity;
 	for (const [i, bucket] of table.x.buckets.entries()) {
 		if (

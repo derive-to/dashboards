@@ -24,12 +24,23 @@ export type Bin = { from: number; to: number; count: number };
 /** A bar is at least this wide: the histogram's own floor, so a bin is never a sliver. */
 const THINNEST = 6;
 
+// What does not change with the width (the values that can be drawn, sorted) is worked out
+// once a list of values: a chart drawn again for a new size (a resize) bins them again, and
+// does not read and sort them again. A list is read as it was given: new values are a new list.
+const FINITE = new WeakMap<readonly Value[], readonly number[]>();
+const SORTED = new WeakMap<readonly number[], Sorted>();
+
 /** The values that can be drawn: missing and non-finite values are left out. */
-export const finiteOf = (values: readonly Value[]): number[] =>
-	values.flatMap((v, i) => {
+export function finiteOf(values: readonly Value[]): readonly number[] {
+	const known = FINITE.get(values);
+	if (known !== undefined) return known;
+	const finite = values.flatMap((v, i) => {
 		const value = drawable(v, "values[#]", i);
 		return value === null ? [] : [value];
 	});
+	FINITE.set(values, finite);
+	return finite;
+}
 
 /**
  * Values to bin, sorted once: the least and the greatest as the data has them (so a -0 stays
@@ -39,22 +50,36 @@ export const finiteOf = (values: readonly Value[]): number[] =>
 export type Sorted = { low: number; high: number; sorted: Float64Array };
 
 /** Values ready to bin. */
-export const sortedOf = (values: readonly number[]): Sorted => ({
-	low: least(values),
-	high: most(values),
-	// oxlint-disable-next-line unicorn/no-array-sort -- sorts its own fresh copy in place: one copy, not two
-	sorted: Float64Array.from(values).sort(),
-});
+export function sortedOf(values: readonly number[]): Sorted {
+	const known = SORTED.get(values);
+	if (known !== undefined) return known;
+	const sorted = {
+		low: least(values),
+		high: most(values),
+		// oxlint-disable-next-line unicorn/no-array-sort -- sorts its own fresh copy in place: one copy, not two
+		sorted: Float64Array.from(values).sort(),
+	};
+	SORTED.set(values, sorted);
+	return sorted;
+}
+
+/**
+ * d3-array reads any array-like at run time; its types ask for an Array. A typed array is read
+ * in place, so the values are not copied a second time to satisfy the type.
+ */
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- read-only, indexed like an Array
+const asArray = (sorted: Float64Array) => sorted as unknown as readonly number[] as number[];
+
+/** The values' median, read off their one sorted copy (`sortedOf`), never sorted again. */
+export const medianOf = (values: readonly number[]): number | undefined =>
+	quantileSorted(asArray(sortedOf(values).sorted), 0.5);
 
 /**
  * About how many bins the data asks for: Freedman–Diaconis (D3's `thresholdFreedmanDiaconis`,
  * read off the sorted values), or Sturges when the middle half is flat.
  */
 function wanted({ low, high, sorted }: Sorted): number {
-	// d3-array reads any array-like at run time; its types ask for an Array. A typed array is
-	// read in place, so the values are not copied a second time to satisfy the type.
-	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- read-only, indexed like an Array
-	const values = sorted as unknown as readonly number[] as number[];
+	const values = asArray(sorted);
 	const iqr = (quantileSorted(values, 0.75) ?? 0) - (quantileSorted(values, 0.25) ?? 0);
 	const n = sorted.length;
 	const spread = n > 0 && iqr !== 0 ? Math.ceil((high - low) / (2 * iqr * n ** (-1 / 3))) : 1;

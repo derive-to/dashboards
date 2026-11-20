@@ -121,3 +121,49 @@ describe("benchmark guards: ten times the data takes at most about ten times the
 		expect(large).toBeLessThanOrEqual(GROWTH * small);
 	});
 });
+
+// A resize draws a chart again at a new width: what does not change with the width (the data
+// cleaned, its values sorted, its buckets' names) is worked out once a table or a list.
+const atWidth = (width: number) => ({ ...env, width });
+const RESIZED: [name: string, draw: () => (width: number) => Scene][] = [
+	[
+		"line",
+		() =>
+			(
+				(t) => (w: number) =>
+					lineChart(t, {}, atWidth(w))
+			)(days(6, 365)),
+	],
+	[
+		"area",
+		() =>
+			(
+				(t) => (w: number) =>
+					areaChart(t, {}, atWidth(w))
+			)(days(6, 365)),
+	],
+	[
+		"columns",
+		() =>
+			(
+				(t) => (w: number) =>
+					columnChart(t, {}, atWidth(w))
+			)(days(6, 365)),
+	],
+	[
+		"histogram",
+		() =>
+			(
+				(v) => (w: number) =>
+					histogramChart(v, { measure: visits }, atWidth(w))
+			)(counted(numbers(10_000, 9).map((x) => x * 1000))),
+	],
+];
+
+describe("benchmark guards: a chart drawn again at a new width reads its data no more", () => {
+	it.each(RESIZED)("%s", (_name, make) => {
+		const draw = make();
+		expect(work(() => draw(600))).toBeGreaterThan(0);
+		expect(work(() => draw(640))).toBe(0);
+	});
+});
