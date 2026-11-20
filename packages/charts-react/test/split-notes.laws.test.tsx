@@ -1,4 +1,5 @@
-import { ENGLISH, type ResultColumn, type ResultRows } from "@derive-to/dashboards-react";
+import type { ResultColumn, ResultRows } from "@derive-to/dashboards-core";
+import { ENGLISH } from "@derive-to/dashboards-react";
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { BarTile } from "../src/index";

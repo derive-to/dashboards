@@ -1,18 +1,24 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
+	type BarRow,
 	barChart,
 	ChartInputError,
+	type DumbbellRow,
 	dumbbellChart,
+	type FunnelStep,
 	funnelChart,
 	gridChart,
 	histogramChart,
 	lineChart,
 	measure,
+	type ScatterPoint,
 	scatterChart,
 	type TimeTable,
 	tableMeasure,
 	timeBuckets,
+	type Value,
+	type WaterfallStep,
 	waterfallChart,
 } from "../src/index";
 
@@ -52,7 +58,9 @@ const CASES: [string, (at: number) => [() => unknown, string]][] = [
 		(at) => [
 			() =>
 				barChart(
-					withText(ROWS, at).map((value, i) => loosely({ key: `r${i}`, label: `R${i}`, value })),
+					withText(ROWS, at).map((value, i) =>
+						loosely<BarRow>({ key: `r${i}`, label: `R${i}`, value }),
+					),
 					{ measure: visits },
 					env,
 				),
@@ -65,7 +73,7 @@ const CASES: [string, (at: number) => [() => unknown, string]][] = [
 			() =>
 				dumbbellChart(
 					withText(ROWS, at).map((from, i) =>
-						loosely({ key: `r${i}`, label: `R${i}`, from, to: 1 }),
+						loosely<DumbbellRow>({ key: `r${i}`, label: `R${i}`, from, to: 1 }),
 					),
 					{ measure: visits, fromLabel: "A", toLabel: "B" },
 					env,
@@ -78,7 +86,9 @@ const CASES: [string, (at: number) => [() => unknown, string]][] = [
 		(at) => [
 			() =>
 				funnelChart(
-					withText(ROWS, at).map((value, i) => loosely({ key: `s${i}`, label: `S${i}`, value })),
+					withText(ROWS, at).map((value, i) =>
+						loosely<FunnelStep>({ key: `s${i}`, label: `S${i}`, value }),
+					),
 					{ measure: visits },
 					env,
 				),
@@ -90,7 +100,9 @@ const CASES: [string, (at: number) => [() => unknown, string]][] = [
 		(at) => [
 			() =>
 				waterfallChart(
-					withText(ROWS, at).map((value, i) => loosely({ key: `s${i}`, label: `S${i}`, value })),
+					withText(ROWS, at).map((value, i) =>
+						loosely<WaterfallStep>({ key: `s${i}`, label: `S${i}`, value }),
+					),
 					{ measure: visits },
 					env,
 				),
@@ -100,7 +112,7 @@ const CASES: [string, (at: number) => [() => unknown, string]][] = [
 	[
 		"histogram",
 		(at) => [
-			() => histogramChart(loosely(withText(ROWS, at)), { measure: visits }, env),
+			() => histogramChart(loosely<Value[]>(withText(ROWS, at)), { measure: visits }, env),
 			`values[${at}]`,
 		],
 	],
@@ -109,7 +121,9 @@ const CASES: [string, (at: number) => [() => unknown, string]][] = [
 		(at) => [
 			() =>
 				scatterChart(
-					withText(ROWS, at).map((y, i) => loosely({ key: `p${i}`, label: `P${i}`, x: i, y })),
+					withText(ROWS, at).map((y, i) =>
+						loosely<ScatterPoint>({ key: `p${i}`, label: `P${i}`, x: i, y }),
+					),
 					{ x: visits, y: visits },
 					env,
 				),
@@ -124,7 +138,7 @@ const CASES: [string, (at: number) => [() => unknown, string]][] = [
 					{
 						rows: [0, 1].map((r) => ({ key: `r${r}`, label: `R${r}` })),
 						columns: Array.from({ length: ROWS }, (_c, c) => ({ key: `c${c}`, label: `C${c}` })),
-						values: [withText(ROWS, -1), withText(ROWS, at)].map((row) => loosely(row)),
+						values: [withText(ROWS, -1), withText(ROWS, at)].map((row) => loosely<Value[]>(row)),
 					},
 					{ measure: visits },
 					env,
@@ -141,7 +155,7 @@ const CASES: [string, (at: number) => [() => unknown, string]][] = [
 					key: `s${s}`,
 					label: `S${s}`,
 					measure: visits,
-					values: loosely(values),
+					values: loosely<Value[]>(values),
 				})),
 			};
 			return [() => lineChart(table, {}, env), `series[1].values[${at}]`];
