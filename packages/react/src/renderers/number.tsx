@@ -95,11 +95,24 @@ function headlineOf(props: TileRendererProps, index: number) {
 	const full = formatCell(cell, column, props);
 	const inFull = displayOf("number", props.widget.display).full === true;
 	const shown = (inFull ? formatCell : formatHeadline)(cell, column, props);
-	const marks = row === undefined ? undefined : props.drill?.props(row, column?.id, shown);
-	// Named by its measure and the number as it is written large: what is seen is what a
-	// screen reader says, with what it is a number of ("Revenue $1,487,340").
-	const name = props.messages.drillMark(`${column?.label ?? ""} ${shown}`.trim());
-	return { row, full, shown, marks: marks && { ...marks, "aria-label": name } };
+	return { row, full, shown, marks: headlineMarks(props, row, column, shown) };
+}
+
+/**
+ * What opens the rows behind the headline, named by its measure and the number as it is
+ * written large: what is seen is what a screen reader says, with what it is a number of
+ * ("Revenue $1,487,340").
+ */
+function headlineMarks(
+	props: TileRendererProps,
+	row: readonly ResultCell[] | undefined,
+	column: ResultColumn | undefined,
+	shown: string,
+) {
+	if (row === undefined || column === undefined) return;
+	const marks = props.drill?.props(row, column.id, shown);
+	const name = props.messages.drillMark(`${column.label} ${shown}`);
+	return marks && { ...marks, "aria-label": name };
 }
 
 /**
@@ -128,7 +141,13 @@ export function NumberTile(props: TileRendererProps) {
 	return (
 		<div className="dd-number">
 			{/* The value in full on hover, and in the page for touch and keyboard: a large amount is set in whole units. */}
-			<span className="dd-number-value" title={full} style={fitted(shown)} {...described} {...marks}>
+			<span
+				className="dd-number-value"
+				title={full}
+				style={fitted(shown)}
+				{...described}
+				{...marks}
+			>
 				{shown}
 			</span>
 			<Full id={id} full={full} shown={shown} />

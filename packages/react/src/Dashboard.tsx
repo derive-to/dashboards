@@ -1,12 +1,11 @@
 import type { ViewState } from "@derive-to/dashboards-core";
 import { useState } from "react";
 import { Canvas } from "./Canvas";
-import { useDashboards } from "./context";
 import { type DashboardDrillProps, DrillScope, type ViewChange } from "./drill/board";
 import { BuildPage } from "./Editing";
 import { Bars, Side } from "./Parts";
 import { ScopeContext, SeriesSlotsContext, useSeriesSlots } from "./scope";
-import { DashboardLoading } from "./TileState";
+import { DashboardLoading, DashboardMissing, LoadFailed, Unreachable } from "./TileState";
 import { useBoard } from "./useBoard";
 import type { DashboardEvents } from "./useDashboard";
 
@@ -58,43 +57,6 @@ function focusOpener(widgetId: string | undefined) {
 	});
 }
 
-/** The dashboard could not be read and there is nothing to show: say so, and offer to try again. */
-function LoadFailed({
-	onRetry,
-	failure,
-}: {
-	onRetry: () => void;
-	failure: { status: number; code: string; message: string } | undefined;
-}) {
-	const { messages } = useDashboards();
-	// A refusal (403, 400) will not pass on a retry: say why instead, with the handler's own words.
-	const refused = failure !== undefined && failure.status >= 400 && failure.status < 500;
-	return (
-		<div className="dd-tile-error" role="alert">
-			{messages.dashboardFailed}{" "}
-			{refused ? (
-				<span className="dd-tile-note">
-					{failure.message} ({failure.code})
-				</span>
-			) : (
-				<button type="button" className="dd-button dd-quiet" onClick={onRetry}>
-					{messages.drillRetry}
-				</button>
-			)}
-		</div>
-	);
-}
-
-/** The dashboard stays while the server cannot be reached, and says so quietly. */
-function Unreachable() {
-	const { messages } = useDashboards();
-	return (
-		<p className="dd-tile-note" role="status">
-			{messages.dashboardUnreachable}
-		</p>
-	);
-}
-
 /**
  * One dashboard. Everything drawn in it, the builder's preview too, shares one book of series
  * colours, kept for as long as this dashboard is shown.
@@ -109,12 +71,11 @@ export function Dashboard(props: DashboardProps) {
 }
 
 function Board(props: DashboardProps) {
-	const { messages } = useDashboards();
 	const board = useBoard(props);
 	const [building, setBuilding] = useState<{ widgetId?: string }>();
 	const [fresh, setFresh] = useState<string>();
 	const { error, edit, shown, view } = board;
-	if (board.missing) return <div className="dd-tile-state">{messages.dashboardMissing}</div>;
+	if (board.missing) return <DashboardMissing />;
 	if (error) return <LoadFailed onRetry={board.refresh} failure={board.failure} />;
 	if (shown?.tab === undefined) return <DashboardLoading />;
 	const tab = shown.tab;

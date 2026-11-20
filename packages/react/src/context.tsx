@@ -98,7 +98,9 @@ export const dashboardKey = (id: string) => ["dd-dashboard", id] as const;
 function useCacheConfig(dashboards: DashboardsProviderProps["dashboards"]) {
 	return useMemo(() => {
 		const read = Object.entries(dashboards ?? {});
-		const fallback = Object.fromEntries(read.map(([id, d]) => [unstable_serialize(dashboardKey(id)), d]));
+		const fallback = Object.fromEntries(
+			read.map(([id, d]) => [unstable_serialize(dashboardKey(id)), d]),
+		);
 		return { ...ownCache, fallback };
 	}, [dashboards]);
 }

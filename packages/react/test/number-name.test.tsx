@@ -41,30 +41,43 @@ function tile() {
 describe("a number tile's headline", () => {
 	it("is named by its measure and the number as seen", () => {
 		tile();
-		expect(screen.getByRole("button", { name: "Revenue $1,487,340. Open what is behind it." })).toBeTruthy();
+		expect(
+			screen.getByRole("button", { name: "Revenue $1,487,340. Open what is behind it." }),
+		).toBeTruthy();
 	});
 
 	it("names its period before by the measure too", () => {
 		tile();
 		expect(
-			screen.getByRole("button", { name: "Revenue +$340.03 from $1,487,000. Open what is behind it." }),
+			screen.getByRole("button", {
+				name: "Revenue +$340.03 from $1,487,000. Open what is behind it.",
+			}),
 		).toBeTruthy();
 	});
 
 	it("is described by its value in full, which is in the page and not only a title", () => {
 		tile();
 		const headline = screen.getByRole("button", { name: /^Revenue \$1,487,340\./u });
-		const by = headline.getAttribute("aria-describedby") ?? "";
-		expect(document.getElementById(by)?.textContent).toBe("$1,487,340.03");
+		const by = String(headline.getAttribute("aria-describedby"));
+		expect(document.querySelector(`[id="${by}"]`)?.textContent).toBe("$1,487,340.03");
 		fireEvent.focus(headline);
 		expect(screen.getByText("$1,487,340.03")).toBeTruthy();
 	});
 
 	it("adds no description when the number is written in full already", () => {
 		cleanup();
-		const small = { ...answer, rows: [[{ t: "decimal", v: "205.35" }]], compare: undefined } as unknown as TileAnswer;
+		const small = {
+			...answer,
+			rows: [[{ t: "decimal", v: "205.35" }]],
+			compare: undefined,
+		} as unknown as TileAnswer;
 		render(
-			<NumberTile answer={small} widget={{ kind: "number", title: "Revenue", queries: {} }} locale="en-US" messages={ENGLISH} />,
+			<NumberTile
+				answer={small}
+				widget={{ kind: "number", title: "Revenue", queries: {} }}
+				locale="en-US"
+				messages={ENGLISH}
+			/>,
 		);
 		expect(document.querySelector("[aria-describedby]")).toBeNull();
 	});

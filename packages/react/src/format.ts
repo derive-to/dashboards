@@ -8,7 +8,6 @@ import { digitsOf } from "./renderers/exact";
 // A cell as text for a person. Numbers are written by `numbers.ts`, the one place the kit
 // writes a number; this picks what kind of cell it is and its words for nothing and marks.
 
-export { currencyOf, placesOf } from "./numbers";
 
 /**
  * A number for drawing. Exact values stay strings everywhere else; a chart needs a number

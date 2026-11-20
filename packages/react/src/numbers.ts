@@ -108,7 +108,8 @@ function percentText(
 
 /** Decimal text as Intl's percent takes it: a fraction as it is, points two places down. */
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- decimal text, with an exponent Intl reads
-const shifted = (digits: string, fraction: boolean) => `${digits}${fraction ? "" : "E-2"}` as `${number}`;
+const shifted = (digits: string, fraction: boolean) =>
+	`${digits}${fraction ? "" : "E-2"}` as `${number}`;
 
 /**
  * A cell's value as a float, for choosing its digits only. An exact text too small for a
@@ -146,7 +147,11 @@ function exactText(text: string, currency: string | undefined, locale?: string):
 	const cents = text.split(".")[1] ?? "";
 	// Whole amounts read without ".00" (1,168,000); anything with cents keeps its currency's places.
 	const most = placesOf(currency, locale);
-	const places = /^0*$/u.test(cents) ? 0 : currency === undefined ? Math.min(cents.length, most) : most;
+	const places = /^0*$/u.test(cents)
+		? 0
+		: currency === undefined
+			? Math.min(cents.length, most)
+			: most;
 	// The float only chooses how many digits are kept; the digits written are the text's own.
 	const size = Math.abs(weigh({ v: text }));
 	const fraction =

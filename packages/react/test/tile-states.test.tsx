@@ -16,7 +16,10 @@ afterEach(cleanup);
 const read = { id: "default:acme", version: 0, document: doc, can: { edit: false, manage: false } };
 
 /** A client whose dashboard never arrives: the first load, held. */
-const waiting = (): DashboardsClient => ({ ...fakeClient([]), getDashboard: () => new Promise(() => {}) });
+const waiting = (): DashboardsClient => ({
+	...fakeClient([]),
+	getDashboard: () => new Promise(() => {}),
+});
 
 describe("the first load", () => {
 	it("says it is loading, visibly and to a screen reader, in the browser", () => {
@@ -46,12 +49,17 @@ describe("the first load", () => {
 			</DashboardsProvider>,
 		);
 		for (const title of ["Open tasks", "By status", "Revenue"]) expect(html).toContain(title);
-		expect(html.match(/class="dd-tile-state"[^>]*aria-busy="true"[^>]*>Loading</gu)).toHaveLength(3);
+		expect(html.match(/class="dd-tile-state"[^>]*aria-busy="true"[^>]*>Loading</gu)).toHaveLength(
+			3,
+		);
 	});
 });
 
 describe("a tile of a kind no renderer draws", () => {
-	const typo: Doc = { ...doc, widgets: { ...doc.widgets, byStatus: { kind: "bra", title: "By status", queries: {} } } };
+	const typo: Doc = {
+		...doc,
+		widgets: { ...doc.widgets, byStatus: { kind: "bra", title: "By status", queries: {} } },
+	};
 	const client = (): DashboardsClient => ({
 		...fakeClient([]),
 		getDashboard: (id) => Promise.resolve({ ...read, id, document: typo }),
@@ -65,7 +73,9 @@ describe("a tile of a kind no renderer draws", () => {
 			</DashboardsProvider>,
 		);
 		const said = await screen.findByText(/No renderer draws "bra"/u);
-		expect(said.textContent).toBe('No renderer draws "bra". This dashboard draws: number, table, list.');
+		expect(said.textContent).toBe(
+			'No renderer draws "bra". This dashboard draws: number, table, list.',
+		);
 		expect(said.closest(".dd-tile")?.querySelector("table")).toBeNull();
 		expect(warn.mock.calls.filter(([m]) => String(m).includes('"bra"'))).toHaveLength(1);
 		warn.mockRestore();

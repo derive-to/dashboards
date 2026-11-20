@@ -29,7 +29,7 @@ function readBack(text: string): number {
 	const bare = text
 		.replaceAll("−", "-")
 		.replace(/\b[A-Z]{3}\b/u, "")
-		.replace(/[$,%+\s ]/gu, "");
+		.replaceAll(/[$,%+\s ]/gu, "");
 	const scale = scales[bare.at(-1) ?? ""];
 	return scale === undefined ? Number(bare) : Number(bare.slice(0, -1)) * scale;
 }
@@ -42,7 +42,11 @@ const column = (shape: Partial<ResultColumn>): ResultColumn => ({
 	...shape,
 });
 
-const cellWriter = (name: string, shape: Partial<ResultColumn>, cell = (v: number): ResultCell => v): Writer => ({
+const cellWriter = (
+	name: string,
+	shape: Partial<ResultColumn>,
+	cell = (v: number): ResultCell => v,
+): Writer => ({
 	name,
 	write: (v) => formatCell(cell(v), column(shape), EN),
 	read: readBack,
@@ -63,13 +67,29 @@ const WRITERS: Writer[] = [
 		read: (text) => readBack(text) / 100,
 	},
 	{ name: "an axis tick", write: (v) => formatTick(v, column({}), "en-US"), read: readBack },
-	{ name: "a money tick", write: (v) => formatTick(v, column({ unit: "USD" }), "en-US"), read: readBack },
+	{
+		name: "a money tick",
+		write: (v) => formatTick(v, column({ unit: "USD" }), "en-US"),
+		read: readBack,
+	},
 	{
 		name: "a headline",
 		write: (v) => formatHeadline({ t: "decimal", v: plainOf(v) }, column({ unit: "USD" }), EN),
 		read: readBack,
 	},
 ];
+
+/** Pairs of neighbours, the larger first: each value and one within a few percent of it, either side of any rounding line near it. */
+function neighbours(of: readonly number[]): [number, number][] {
+	const random = seeded(11);
+	return of.map((value) => {
+		const one = Math.abs(value);
+		const other = Number(
+			(one * (1 + (random() - 0.5) * 0.1 * (1 + below(random, 3)))).toPrecision(6),
+		);
+		return one >= other ? [one, other] : [other, one];
+	});
+}
 
 const values = (() => {
 	const random = seeded(7);
@@ -87,13 +107,8 @@ describe.each(WRITERS)("$name", ({ write, read }) => {
 	});
 
 	it("keeps order, and never writes two numbers further apart than they are by more than rounding allows", () => {
-		const random = seeded(11);
 		const most = (1 + MOST_MOVED) / (1 - MOST_MOVED);
-		for (let i = 0; i < CASES; i++) {
-			const one = Math.abs(values[i] ?? 1);
-			// A neighbour: within a few percent of it, either side of any rounding line near it.
-			const other = Number((one * (1 + (random() - 0.5) * 0.1 * (1 + below(random, 3)))).toPrecision(6));
-			const [a, b] = one >= other ? [one, other] : [other, one];
+		for (const [a, b] of neighbours(values)) {
 			const [x, y] = [read(write(a)), read(write(b))];
 			expect(x, `${a} ${write(a)} vs ${b} ${write(b)}`).toBeGreaterThanOrEqual(y);
 			expect(x / y, `${a} ${write(a)} vs ${b} ${write(b)}`).toBeLessThanOrEqual((a / b) * most);
@@ -119,7 +134,9 @@ describe("what the audit found", () => {
 	it("writes a heatmap's cells as its axis does: 0.003, 0.006, 0.009, 0.012", () => {
 		const rate = column({});
 		const cells = [0.003, 0.006, 0.009, 0.012];
-		expect(cells.map((v) => formatCell(v, rate, EN))).toEqual(cells.map((v) => formatTick(v, rate, "en-US")));
+		expect(cells.map((v) => formatCell(v, rate, EN))).toEqual(
+			cells.map((v) => formatTick(v, rate, "en-US")),
+		);
 	});
 });
 

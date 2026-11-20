@@ -72,7 +72,6 @@ export { formatHeadline } from "./headline";
 export { type CellFormat, type ChartKind, ENGLISH, type Messages } from "./messages";
 export { ChangeList, Panel } from "./Panel";
 export { ReviewPanel } from "./ReviewPanel";
-export { Roving } from "./roving";
 export type { ClientSchemas } from "./read";
 export { answerIds } from "./renderers/entries";
 export {
@@ -85,6 +84,7 @@ export {
 export { type ListDisplay, ListTile } from "./renderers/list";
 export { type Moved, type Review, useReview } from "./review";
 export { ENGLISH_REVIEW, type ReviewMessages } from "./review-words";
+export { Roving } from "./roving";
 export { SeriesSlotsContext } from "./scope";
 export {
 	type Drawn,

@@ -16,7 +16,7 @@ import {
 // mark itself where it is not in a table, so a list moves one row at a time.
 
 /** The attribute a mark carries to be one of its tile's stops. */
-export const ROVING = "data-roving";
+const ROVING = "data-roving";
 
 /** The marks of a group, in reading order: not those of a group inside it. */
 function itemsOf(root: HTMLElement): HTMLElement[] {
@@ -38,35 +38,33 @@ function linesOf(items: readonly HTMLElement[]): HTMLElement[][] {
 	return lines;
 }
 
-/** The mark one line up or down from `from`, at its place along the line or the line's last. */
-function byLine(items: readonly HTMLElement[], from: HTMLElement, way: 1 | -1) {
+/** The mark one line up or down from the one at `at`, at its place along the line or the line's last. */
+function byLine(items: readonly HTMLElement[], at: number, way: 1 | -1) {
+	const from = items[at];
 	const lines = linesOf(items);
-	const at = lines.findIndex((line) => line.includes(from));
-	const place = lines[at]?.indexOf(from) ?? 0;
-	const line = lines[at + way];
+	const on = lines.findIndex((line) => from !== undefined && line.includes(from));
+	const place = from === undefined ? 0 : (lines[on]?.indexOf(from) ?? 0);
+	const line = lines[on + way];
 	return line?.[Math.min(place, line.length - 1)];
 }
 
+type Move = (items: readonly HTMLElement[], at: number) => HTMLElement | undefined;
+
+/** Where each key moves focus from the mark at `at`: undefined at an end. */
+const MOVES: Readonly<Record<string, Move>> = {
+	ArrowRight: (items, at) => items[at + 1],
+	ArrowLeft: (items, at) => items[at - 1],
+	ArrowDown: (items, at) => byLine(items, at, 1),
+	ArrowUp: (items, at) => byLine(items, at, -1),
+	Home: (items) => items[0],
+	End: (items) => items.at(-1),
+};
+
 /** Where a key moves focus from a mark: undefined for a key that does not move it, or at an end. */
-export function nextItem(items: readonly HTMLElement[], from: HTMLElement, key: string) {
+function nextItem(items: readonly HTMLElement[], from: HTMLElement, key: string) {
 	const at = items.indexOf(from);
-	if (at === -1) return undefined;
-	switch (key) {
-		case "ArrowRight":
-			return items[at + 1];
-		case "ArrowLeft":
-			return items[at - 1];
-		case "ArrowDown":
-			return byLine(items, from, 1);
-		case "ArrowUp":
-			return byLine(items, from, -1);
-		case "Home":
-			return items[0];
-		case "End":
-			return items.at(-1);
-		default:
-			return undefined;
-	}
+	const move = Object.hasOwn(MOVES, key) ? MOVES[key] : undefined;
+	return at === -1 || move === undefined ? undefined : move(items, at);
 }
 
 /**
@@ -80,7 +78,8 @@ export function Roving({ children, className }: { children: ReactNode; className
 		const group = root.current;
 		if (group === null) return;
 		const items = itemsOf(group);
-		if (active.current === null || !items.includes(active.current)) active.current = items[0] ?? null;
+		if (active.current === null || !items.includes(active.current))
+			active.current = items[0] ?? null;
 		for (const item of items) {
 			const stop = item === active.current ? 0 : -1;
 			if (item.tabIndex !== stop) item.tabIndex = stop;
@@ -111,7 +110,14 @@ export function Roving({ children, className }: { children: ReactNode; className
 		next.focus();
 	};
 	return (
-		<div ref={root} className={className} data-roving-group="" onFocus={onFocus} onKeyDown={onKeyDown}>
+		// biome-ignore lint/a11y/noStaticElementInteractions: the keys and focus come from the marks inside, which are buttons; the body itself is never focused.
+		<div
+			ref={root}
+			className={className}
+			data-roving-group=""
+			onFocus={onFocus}
+			onKeyDown={onKeyDown}
+		>
 			{children}
 		</div>
 	);

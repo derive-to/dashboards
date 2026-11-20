@@ -11,11 +11,12 @@ import { decimalText, seeded } from "./generate";
 const CASES = 2000;
 const placesOf = (text: string) => text.split(".")[1]?.length ?? 0;
 
-/** a − b by core: minor units at the longer scale, subtracted. */
+/** a − b by core: minor units at the longer scale, subtracted; its sign, and its size as text. */
 function coreDifference(a: string, b: string) {
 	const scale = Math.max(placesOf(a), placesOf(b));
 	const d = (parseExact(a, scale) ?? 0n) - (parseExact(b, scale) ?? 0n);
-	return { d, scale };
+	const sign = Number(d > 0n) - Number(d < 0n);
+	return { sign, size: formatExact(d < 0n ? -d : d, scale) };
 }
 
 describe("exact arithmetic in the browser is core's", () => {
@@ -24,9 +25,7 @@ describe("exact arithmetic in the browser is core's", () => {
 
 	it("a change is core's exact subtraction, its sign and its size", () => {
 		for (const [a = "0", b = "0"] of pairs) {
-			const { d, scale } = coreDifference(a, b);
-			const sign = d === 0n ? 0 : d > 0n ? 1 : -1;
-			const size = formatExact(d < 0n ? -d : d, scale);
+			const { sign, size } = coreDifference(a, b);
 			expect(exactDifference(a, b, "decimal"), `${a} − ${b}`).toEqual({
 				sign,
 				size: { t: "decimal", v: size },
@@ -36,8 +35,7 @@ describe("exact arithmetic in the browser is core's", () => {
 
 	it("two amounts compare as core's subtraction signs them", () => {
 		for (const [a = "0", b = "0"] of pairs) {
-			const { d } = coreDifference(a, b);
-			expect(compareExact(a, b), `${a} vs ${b}`).toBe(d === 0n ? 0 : d > 0n ? 1 : -1);
+			expect(compareExact(a, b), `${a} vs ${b}`).toBe(coreDifference(a, b).sign);
 		}
 	});
 

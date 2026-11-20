@@ -18,8 +18,7 @@ const MINUTE = 1e-6;
  * half a unit of the last place is at most that fraction of it. 0.05 holds two places; 0.045
  * does not ("0.05" would move it by a ninth), nor 0.0051 ("0.01" would nearly double it).
  */
-export const holds = (size: number, places: number) =>
-	size >= (0.5 / MOST_MOVED) * 10 ** -places;
+export const holds = (size: number, places: number) => size >= (0.5 / MOST_MOVED) * 10 ** -places;
 
 /** A number too small for its places: its first two figures (0.0049), and under a millionth those and its power of ten (5.6E-17). Two figures move it by a twentieth at most. */
 export const fine = (size: number, minute = MINUTE): Intl.NumberFormatOptions =>

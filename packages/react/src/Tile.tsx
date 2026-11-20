@@ -1,14 +1,10 @@
-import { sharedDisplay, type TileResult, type Widget } from "@derive-to/dashboards-core";
-import { memo, type ReactNode, useContext, useState } from "react";
+import type { TileResult, Widget } from "@derive-to/dashboards-core";
+import { memo, type ReactNode } from "react";
 import { useDashboards } from "./context";
 import { useTileDrill } from "./drill/host";
-import type { TileDrill } from "./drill/props";
 import { ExportButton } from "./export/ExportButton";
 import { formatPeriod } from "./format-time";
-import { Roving } from "./roving";
-import { rendererOf, TileState, Unrendered } from "./TileState";
-import { SeriesSlotsContext } from "./scope";
-import { seriesSlots } from "./series-slots";
+import { drawable, TileBody } from "./TileBody";
 
 type Props = {
 	widgetId: string;
@@ -24,48 +20,6 @@ type Props = {
 	/** The span most tiles cover (`spanKey`), said once for the dashboard, not on each tile. */
 	sharedSpan?: string | undefined;
 };
-
-/** Whether an answer has rows to draw. */
-const drawable = (
-	result: TileResult | undefined,
-): result is Extract<TileResult, { rows: unknown }> =>
-	result !== undefined &&
-	!("error" in result) &&
-	result.unreadable !== true &&
-	result.rows.length > 0;
-
-/** The answer drawn: a memo of its own, so a change to the tile's buttons or badge never draws the chart again. */
-const Body = memo(function Body({
-	widget,
-	result,
-	loading,
-	drill,
-}: Pick<Props, "widget" | "result" | "loading"> & { drill: TileDrill | undefined }) {
-	const { renderers, locale, messages, link } = useDashboards();
-	// Outside a dashboard (one tile on a page of the host's) the tile keeps a book of its own, so
-	// a filter still repaints no series of it.
-	const shared = useContext(SeriesSlotsContext);
-	const [own] = useState(seriesSlots);
-	const slots = shared ?? own;
-	if (!drawable(result)) {
-		const { empty } = sharedDisplay(widget.display);
-		return <TileState result={result} loading={loading} empty={empty ?? messages.noData} />;
-	}
-	const Renderer = rendererOf(renderers, widget.kind);
-	return Renderer === undefined ? (
-		<Unrendered kind={widget.kind} />
-	) : (
-		<Renderer
-			answer={result}
-			widget={widget}
-			messages={messages}
-			{...(locale === undefined ? {} : { locale })}
-			{...(drill === undefined ? {} : { drill })}
-			{...(link === undefined ? {} : { link })}
-			slots={slots}
-		/>
-	);
-});
 
 /** Notes under a tile: a viewer's filter that could not apply, or an answer cut at the row cap. */
 function Notes({ result, controlLabels }: Props) {
@@ -170,14 +124,12 @@ export const Tile = memo(function Tile(props: Props) {
 				</span>
 			</header>
 			<Span result={props.result} shared={props.sharedSpan} />
-			<Roving className="dd-tile-body">
-				<Body
-					widget={props.widget}
-					result={props.result}
-					loading={props.result === undefined && props.loading}
-					drill={drill}
-				/>
-			</Roving>
+			<TileBody
+				widget={props.widget}
+				result={props.result}
+				loading={props.result === undefined && props.loading}
+				drill={drill}
+			/>
 			<Notes {...props} />
 		</section>
 	);

@@ -52,7 +52,8 @@ function table() {
 }
 
 const mark = (name: string) => screen.getByRole("button", { name: new RegExp(`^${name}\\.`, "u") });
-const stops = () => [...document.querySelectorAll<HTMLElement>("[data-drill]")].filter((m) => m.tabIndex === 0);
+const stops = () =>
+	[...document.querySelectorAll<HTMLElement>("[data-drill]")].filter((m) => m.tabIndex === 0);
 
 describe("a tile's marks are one tab stop", () => {
 	it("has one mark Tab reaches, the first", () => {
@@ -104,11 +105,16 @@ describe("a dashboard", () => {
 			</DashboardsProvider>,
 		);
 		await screen.findByRole("button", { name: /^open, 3\. Open what is behind it\.$/u });
-		for (const tile of document.querySelectorAll(".dd-tile")) {
+		const tiles = [...document.querySelectorAll<HTMLElement>(".dd-tile")].map((tile) => {
 			const marks = [...tile.querySelectorAll<HTMLElement>("[data-drill]")];
-			expect(marks.filter((m) => m.tabIndex === 0).length, tile.getAttribute("data-widget") ?? "").toBe(
-				marks.length === 0 ? 0 : 1,
-			);
-		}
+			const reached = marks.filter((m) => m.tabIndex === 0).length;
+			return { tile: tile.dataset["widget"], marks: Math.min(marks.length, 2), stops: reached };
+		});
+		// The number has two marks (its value and its period before), the table two rows.
+		expect(tiles).toEqual([
+			{ tile: "open", marks: 2, stops: 1 },
+			{ tile: "byStatus", marks: 2, stops: 1 },
+			{ tile: "revenue", marks: 0, stops: 0 },
+		]);
 	});
 });
