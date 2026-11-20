@@ -1,6 +1,8 @@
 import type { Series } from "../data/types";
 import { zeroIn } from "../marks/axes";
-import { pointsOf, seriesLine } from "../marks/series-line";
+import { thinningStep } from "../marks/budget";
+import { linePoints, pointsOf, seriesLine } from "../marks/series-line";
+import { LINE_KEPT } from "../marks/thin";
 import type { Paint, SceneNode } from "../scene/types";
 import type { Curve, Painted, TimePlot } from "./time-chart";
 
@@ -17,8 +19,13 @@ export type LineAt = { frame: TimePlot; curve?: Curve | undefined; wash?: boolea
 export function lineNodes(drawn: readonly LineSeries[], at: LineAt): Painted {
 	const { frame } = at;
 	const { plot, place, time } = frame;
-	const where = { buckets: frame.buckets, center: time.center, place };
 	const washed = at.wash ?? drawn.length === 1;
+	const step = thinningStep(
+		drawn.reduce((sum, d) => sum + linePoints(d.series, washed && !d.quiet), 0),
+		LINE_KEPT,
+		frame.buckets.length / Math.max(1, plot.width),
+	);
+	const where = { buckets: frame.buckets, center: time.center, place, step };
 	const base = zeroIn(plot, place);
 	const order = [...drawn.filter((d) => d.quiet), ...drawn.filter((d) => !d.quiet).toReversed()];
 	const nodes = order.map(

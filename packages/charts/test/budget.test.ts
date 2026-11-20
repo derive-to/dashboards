@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+	areaChart,
+	columnChart,
 	type GridData,
 	gridChart,
 	histogramChart,
@@ -7,23 +9,37 @@ import {
 	measure,
 	multiplesChart,
 	type Scene,
+	scatterChart,
 	type TimeTable,
 	tableMeasure,
 	timeBuckets,
 } from "../src/index";
 
 // Benchmark guards: the large charts the perf audit measured grow no faster than their data.
-// Ten times the data may take at most about ten times as long (twenty, for noise and a log
-// factor): a change that makes a chart's cost grow with buckets × series, or with its values
-// squared, fails here. Comparing a chart to itself at two sizes holds on any machine. The work
-// a chart must not do at all (writing every stop's value to draw it) is held by a count, in
-// `laws/lazy.laws.test.ts`, which no timing can blur.
+// Ten times the data may take at most about ten times the work (twenty, for a log factor): a
+// change that makes a chart's cost grow with buckets × series, or with its values squared,
+// fails here. The work is counted, not timed, so no load on the machine can blur it: every read
+// of a value the chart is given is a unit of work, counted by a proxy over the data. The work a
+// chart must not do at all (writing every stop's value to draw it) is held by a count too, in
+// `laws/lazy.laws.test.ts`.
 
 const visits = measure("Visits");
 const env = { width: 640, height: 320, measure: tableMeasure };
 
-/** How much longer ten times the data may take. */
+/** How much more work ten times the data may take. */
 const GROWTH = 20;
+
+/** Reads of the data's values so far: what a chart's work is counted in. */
+let reads = 0;
+
+/** An array whose every element read is counted. */
+const counted = <T>(values: T[]): T[] =>
+	new Proxy(values, {
+		get(target, key, receiver) {
+			if (typeof key === "string" && /^\d+$/u.test(key)) reads += 1;
+			return Reflect.get(target, key, receiver) as unknown;
+		},
+	});
 
 /** A seeded run of numbers, the same on every run. */
 function numbers(count: number, seed: number): number[] {
@@ -34,15 +50,11 @@ function numbers(count: number, seed: number): number[] {
 	});
 }
 
-/** The median time of some runs of a task, in milliseconds. */
-function median(task: () => unknown, runs = 7): number {
+/** How many of its data's values a task reads. */
+function work(task: () => unknown): number {
+	reads = 0;
 	task();
-	const times = Array.from({ length: runs }, () => {
-		const start = performance.now();
-		task();
-		return performance.now() - start;
-	}).toSorted((a, b) => a - b);
-	return times[Math.floor(runs / 2)] ?? 0;
+	return reads;
 }
 
 function days(series: number, count: number): TimeTable {
@@ -53,7 +65,7 @@ function days(series: number, count: number): TimeTable {
 			key: `s${s}`,
 			label: `Series ${s}`,
 			measure: visits,
-			values: all.slice(s * count, (s + 1) * count).map((v) => Math.round(v * 1000)),
+			values: counted(all.slice(s * count, (s + 1) * count).map((v) => Math.round(v * 1000))),
 		})),
 	};
 }
@@ -64,7 +76,7 @@ function grid(rows: number, columns: number): GridData {
 		rows: Array.from({ length: rows }, (_r, r) => ({ key: `r${r}`, label: `Row ${r}` })),
 		columns: Array.from({ length: columns }, (_c, c) => ({ key: `c${c}`, label: `C${c}` })),
 		values: Array.from({ length: rows }, (_r, r) =>
-			all.slice(r * columns, (r + 1) * columns).map((v) => Math.round(v * 1000)),
+			counted(all.slice(r * columns, (r + 1) * columns).map((v) => Math.round(v * 1000))),
 		),
 	};
 }
@@ -79,22 +91,33 @@ const ready =
 const CASES: [name: string, at: (n: number) => () => Scene, n: number][] = [
 	["line, buckets", (n) => ready(days(12, n), (t) => lineChart(t, {}, env)), 400],
 	["multiples, buckets", (n) => ready(days(12, n), (t) => multiplesChart(t, {}, env)), 400],
+	["area, buckets", (n) => ready(days(12, n), (t) => areaChart(t, {}, env)), 400],
+	["columns, buckets", (n) => ready(days(12, n), (t) => columnChart(t, {}, env)), 400],
+	[
+		"scatter, points",
+		(n) =>
+			ready(
+				counted(numbers(n, 4).map((v, i) => ({ key: `p${i}`, label: `P${i}`, x: v, y: i % 97 }))),
+				(p) => scatterChart(p, { x: visits, y: visits }, env),
+			),
+		2000,
+	],
 	["heatmap, rows", (n) => ready(grid(n, 500), (g) => gridChart(g, { measure: visits }, env)), 20],
 	[
 		"histogram, values",
 		(n) =>
-			ready(
-				numbers(n, 9).map((x) => x * 1000),
-				(v) => histogramChart(v, { measure: visits }, env),
+			ready(counted(numbers(n, 9).map((x) => x * 1000)), (v) =>
+				histogramChart(v, { measure: visits }, env),
 			),
 		10_000,
 	],
 ];
 
-describe("benchmark guards: ten times the data takes at most about ten times as long", () => {
+describe("benchmark guards: ten times the data takes at most about ten times the work", () => {
 	it.each(CASES)("%s", (_name, at, n) => {
-		const small = median(at(n));
-		const large = median(at(n * 10));
+		const small = work(at(n));
+		const large = work(at(n * 10));
+		expect(small).toBeGreaterThan(0);
 		expect(large).toBeLessThanOrEqual(GROWTH * small);
 	});
 });

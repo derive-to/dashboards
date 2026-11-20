@@ -1,9 +1,10 @@
 import { cleanTable } from "../data/clean";
 import { addsUp, asShares, levelsOfShares, stackOrder } from "../data/shares";
 import type { Env, Header, Series, TimeTable } from "../data/types";
+import { columnWidth } from "../marks/budget";
 import type { Scene } from "../scene/types";
 import { paintsOf } from "../theme";
-import { heightsOf, type Merge, mergedSeries } from "./columns-data";
+import { type DrawnColumns, drawnIn, FILL, heightsOf, type Merge } from "./columns-data";
 import { columnsFor } from "./columns-layout";
 import { columnAt, groupedBars, mergedTargets, stackedBars } from "./columns-marks";
 import { mergedWords } from "./columns-words";
@@ -48,8 +49,12 @@ function arranged(table: TimeTable, options: ColumnOptions, env: Env): Arranged 
 	return { series: asShares(series, table.x.buckets.length, env.locale), stack: true, share: true };
 }
 
-/** What a bucket's own column must be wide to be drawn: a pixel, or side by side a pixel a series. */
-const neededOf = (shape: Arranged) => (shape.stack ? 1 : Math.max(1, shape.series.length));
+/**
+ * What a bucket's own column must be wide to be drawn: a pixel, or side by side a pixel a
+ * series; and wide enough for its segments to keep to the mark budget.
+ */
+const neededOf = (shape: Arranged) =>
+	Math.max(shape.stack ? 1 : shape.series.length, columnWidth(shape.series.length, FILL));
 
 /** A column chart of series over time. */
 export function columnChart(given: TimeTable, options: ColumnOptions, env: Env): Scene {
@@ -78,15 +83,19 @@ export function columnChart(given: TimeTable, options: ColumnOptions, env: Env):
 		zero: "always",
 		bands: true,
 	};
+	// Each way of drawing the buckets in columns is averaged and stacked once: the axis that
+	// frames it and the marks drawn in that frame read the same columns.
+	const made = new Map<Merge, DrawnColumns>();
+	const drawnOf = (merge: Merge) => {
+		const known = made.get(merge) ?? drawnIn(shape.series, merge, shape.stack);
+		made.set(merge, known);
+		return known;
+	};
 	/** The plan with its buckets drawn in some columns: the axis reaches the columns' heights. */
 	const planOf = (merge: Merge, gutter: number): TimePlan => ({
 		...base,
 		...mergedWords(merge, table.x, env),
-		values: heightsOf(
-			mergedSeries(shape.series, merge, shape.stack),
-			shape.stack,
-			merge.slots.length,
-		),
+		values: heightsOf(drawnOf(merge)),
 		gutter,
 	});
 	const { merge, gutter, room } = columnsFor(table.x, neededOf(shape), (tried, left) =>
@@ -94,8 +103,13 @@ export function columnChart(given: TimeTable, options: ColumnOptions, env: Env):
 	);
 	const paint = (frame: TimePlot) => {
 		const at = columnAt(frame, paints, { given: shape.series, merge });
-		const drawn = mergedSeries(shape.series, merge, shape.stack);
-		return mergedTargets(shape.stack ? stackedBars(drawn, at) : groupedBars(drawn, at), merge);
+		const drawn = drawnOf(merge);
+		return mergedTargets(
+			drawn.stack === undefined
+				? groupedBars(drawn.series, at)
+				: stackedBars({ series: drawn.series, stack: drawn.stack }, at),
+			merge,
+		);
 	};
 	return framedChart(planOf(merge, gutter), env, { room, paint });
 }

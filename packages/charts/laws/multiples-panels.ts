@@ -155,17 +155,23 @@ function panelOf(scene: Scene, group: SceneNode, table: TimeTable, options: Mult
 export function misplaced(scene: Scene, table: TimeTable, options: MultiplesOptions): string[] {
 	const references = options.references ?? [];
 	const panels = panelsIn(scene).map((group) => panelOf(scene, group, table, options));
-	// The comparison period is read off its path, whose numbers are written to a thousandth.
+	// The comparison period is read off its path, whose numbers are written to a tenth.
 	const ruleOf = (series: readonly Series[], ticks: readonly Tick[]) => {
 		const reads = series[0]?.measure;
 		const span = reach([...withBefore(series), ...references.map((r) => r.value)], {
 			zero: false,
 			reads,
 		});
-		return { span, slack: PATH_SLACK, ...(reads === undefined ? {} : { axis: { ticks, reads } }) };
+		return {
+			span,
+			slack: 2 * PATH_SLACK,
+			...(reads === undefined ? {} : { axis: { ticks, reads } }),
+		};
 	};
 	const outside = panels.flatMap((p) =>
-		p.marks.some((m) => m.at > 0.01 || m.at < -p.room - 0.01) ? [`${p.name}: off its plot`] : [],
+		p.marks.some((m) => m.at > PATH_SLACK || m.at < -p.room - PATH_SLACK)
+			? [`${p.name}: off its plot`]
+			: [],
 	);
 	const pools =
 		options.shared === false

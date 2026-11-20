@@ -1,5 +1,5 @@
 import { defs, ids } from "./defs";
-import { type Attrs, attrs, escapeText, round, stamp } from "./markup";
+import { type Attrs, attrs, escapeText, pathRound, round, stamp } from "./markup";
 import { paintCss, SURFACE } from "./paint";
 import type {
 	Box,
@@ -184,16 +184,16 @@ function cornered(box: Box, radius: Corners): string {
 	const [tl, tr, br, bl] = [fit(radius[0]), fit(radius[1]), fit(radius[2]), fit(radius[3])];
 	const { x, y, width: w, height: h } = box;
 	const arc = (r: number, dx: number, dy: number) =>
-		`a${round(r)},${round(r)} 0 0 1 ${round(dx)},${round(dy)}`;
+		`a${pathRound(r)},${pathRound(r)} 0 0 1 ${pathRound(dx)},${pathRound(dy)}`;
 	return [
-		`M${round(x + tl)},${round(y)}`,
-		`h${round(w - tl - tr)}`,
+		`M${pathRound(x + tl)},${pathRound(y)}`,
+		`h${pathRound(w - tl - tr)}`,
 		arc(tr, tr, tr),
-		`v${round(h - tr - br)}`,
+		`v${pathRound(h - tr - br)}`,
 		arc(br, -br, br),
-		`h${round(-(w - br - bl))}`,
+		`h${pathRound(-(w - br - bl))}`,
 		arc(bl, -bl, -bl),
-		`v${round(-(h - bl - tl))}`,
+		`v${pathRound(-(h - bl - tl))}`,
 		arc(tl, tl, -tl),
 		"Z",
 	].join("");

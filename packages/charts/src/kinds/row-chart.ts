@@ -51,6 +51,8 @@ export type RowRule = {
 	most?: number;
 	/** Other words the names' column holds: a title over it. */
 	also?: readonly string[];
+	/** The most rows that may be drawn, whatever room there is: what a kind's marks allow. */
+	cap?: number;
 	/**
 	 * The labels of the rows drawn, given how many are: the first, unless the kind keeps others
 	 * (a row in focus, a closing total). The names' column is as wide as these need, not as wide
@@ -66,7 +68,7 @@ export function rowFrame(labels: readonly string[], rule: RowRule, env: Env): Ro
 	const room = Math.max(0, box.height - (rule.above ?? 0) - (rule.below ?? 0));
 	const tallest = rule.most ?? ROW.most;
 	const rowHeight = Math.max(ROW.least, Math.min(tallest, room / Math.max(1, labels.length)));
-	const fit = Math.floor(room / rowHeight);
+	const fit = Math.min(Math.floor(room / rowHeight), rule.cap ?? Number.POSITIVE_INFINITY);
 	// How many rows fit does not depend on their names, so the names measured are the drawn ones'.
 	const shown = labels.length <= fit ? labels.length : Math.max(0, fit - 1);
 	const words = [...(rule.labelsOf?.(shown) ?? labels.slice(0, shown)), ...(rule.also ?? [])];

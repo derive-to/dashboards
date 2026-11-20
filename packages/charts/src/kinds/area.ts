@@ -1,7 +1,7 @@
 import { cleanTable } from "../data/clean";
 import { addsUp, asShares, levelsOfShares, stackOrder } from "../data/shares";
 import type { Env, Header, TimeTable, Value } from "../data/types";
-import { stackHeights } from "../layout/stack";
+import { stackOf } from "../layout/stack";
 import type { Scene } from "../scene/types";
 import { paintsOf } from "../theme";
 import { bandsIn } from "./area-marks";
@@ -75,6 +75,11 @@ export function areaChart(given: TimeTable, options: AreaOptions, env: Env): Sce
 	const share = options.arrange === "share";
 	const series = share ? asShares(ordered, places, env.locale) : ordered;
 	const paints = paintsOf(series);
+	// Stacked once: the axis reaches the stack's ends, and the bands are drawn along it.
+	const stack = stackOf(
+		series.map((one) => one.values),
+		places,
+	);
 	return timeChart(
 		{
 			what: "Stacked area chart",
@@ -90,14 +95,11 @@ export function areaChart(given: TimeTable, options: AreaOptions, env: Env): Sce
 				header: options,
 				env,
 			}),
-			values: stackHeights(
-				series.map((one) => one.values),
-				places,
-			),
+			values: stack.reach,
 			zero: "always",
 			bands: false,
 		},
 		env,
-		(frame) => bandsIn(frame, series, { paints, curve: options.curve ?? "straight" }),
+		(frame) => bandsIn(frame, { series, stack }, { paints, curve: options.curve ?? "straight" }),
 	);
 }

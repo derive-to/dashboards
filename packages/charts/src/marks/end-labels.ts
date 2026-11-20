@@ -1,4 +1,5 @@
 import { dodge, roomFor } from "../layout/dodge";
+import { pathRound } from "../scene/markup";
 import type { Box, Paint, SceneNode } from "../scene/types";
 import { fitOrNone, type TextMeasurer, wholeOf } from "../text/measure";
 import { LINE, MARK, TEXT } from "../theme";
@@ -160,7 +161,7 @@ function leader(at: {
 		{
 			kind: "path",
 			part: "leader",
-			d: `M${String(at.from)},${String(at.y)}L${String(at.to)},${String(at.moved)}`,
+			d: `M${pathRound(at.from)},${pathRound(at.y)}L${pathRound(at.to)},${pathRound(at.moved)}`,
 			stroke: at.color,
 			opacity: MARK.faint,
 		},

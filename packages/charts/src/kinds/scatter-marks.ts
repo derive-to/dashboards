@@ -1,6 +1,7 @@
 import type { Env } from "../data/types";
 import { placeLabels } from "../layout/place-labels";
 import { valueGrid, X_ROOM, zeroLine } from "../marks/axes";
+import { shapesFor } from "../marks/budget";
 import { dot } from "../marks/dot";
 import { levelNotes, marked, uprightNotes } from "../marks/notes";
 import { xGrid } from "../marks/x-axis";
@@ -102,24 +103,45 @@ export function notesOf(layout: ScatterLayout, at: { rule: ScatterRule; env: Env
 }
 
 /**
+ * The dots drawn, each with how many it stands for. Past the mark budget, dots of one look
+ * (colour, size to the pixel, hollow or not) in one square are drawn as one, the square a pixel
+ * and doubling until they fit: they lie on top of each other already.
+ */
+function piled(dots: readonly ScatterDot[], at: ScatterAt) {
+	let drawn = dots.map((one) => ({ dot: one, count: 1 }));
+	const across = Math.max(at.env.width, at.env.height);
+	for (let square = 1; drawn.length > shapesFor(at.env.width) && square < across; square *= 2) {
+		const spots = new Map<string, { dot: ScatterDot; count: number }>();
+		for (const d of dots) {
+			const look = [d.x, d.y].map((v) => Math.floor(v / square));
+			const spot = JSON.stringify([...look, Math.round(d.r), d.hollow, colorOf(d.point, at)]);
+			const known = spots.get(spot);
+			if (known === undefined) spots.set(spot, { dot: d, count: 1 });
+			else known.count += 1;
+		}
+		drawn = [...spots.values()];
+	}
+	return drawn;
+}
+
+/**
  * Dots, largest drawn first so the small ones stay on top and can be reached; a dot with no size
- * in a sized chart hollow, ringed in its colour.
+ * in a sized chart hollow, ringed in its colour; a pile drawn as one as dark as the pile.
  */
 export function dotNodes(dots: readonly ScatterDot[], at: ScatterAt): SceneNode[] {
-	return dots
-		.toSorted((a, b) => b.r - a.r || a.index - b.index)
-		.map((d) =>
-			dot({
-				x: d.x,
-				y: d.y,
-				r: d.r,
-				color: colorOf(d.point, at),
-				hollow: d.hollow,
-				part: "dot",
-				key: d.key,
-				opacity: SEE_THROUGH,
-			}),
-		);
+	const ordered = dots.toSorted((a, b) => b.r - a.r || a.index - b.index);
+	return piled(ordered, at).map(({ dot: first, count }) =>
+		dot({
+			x: first.x,
+			y: first.y,
+			r: first.r,
+			color: colorOf(first.point, at),
+			hollow: first.hollow,
+			part: "dot",
+			key: first.key,
+			opacity: 1 - (1 - SEE_THROUGH) ** count,
+		}),
+	);
 }
 
 /**

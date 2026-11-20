@@ -25,6 +25,8 @@ export type MultiplesAt = {
 	references: readonly Reference[];
 	own: Paint;
 	env: Env;
+	/** How many pixels wide a panel's line is thinned in: the mark budget's say (`marks/budget.ts`). */
+	step: number;
 };
 
 /**
@@ -79,7 +81,7 @@ export function panelNodes(at: PanelPlace, look: MultiplesAt): SceneNode[] {
 	const base = zeroIn(plot, place);
 	const line = seriesLine(
 		series,
-		{ buckets: look.x.buckets, center: at.time.center, place },
+		{ buckets: look.x.buckets, center: at.time.center, place, step: look.step },
 		{ color: colorOf(series, look), curve: look.curve, washTo: base },
 	);
 	const notes = levels(at, look);

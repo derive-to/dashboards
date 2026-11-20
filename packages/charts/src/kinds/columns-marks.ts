@@ -1,10 +1,14 @@
 import { pairKey } from "../data/rows";
 import type { Series } from "../data/types";
-import { type Span, stacked } from "../layout/stack";
+import { type Stack, stackedAt } from "../layout/stack";
 import { zeroIn } from "../marks/axes";
 import type { Box, Paint, SceneNode } from "../scene/types";
 import { MARK, paintAt, roundedEnd } from "../theme";
 import { FILL, type Merge } from "./columns-data";
+
+/** Where a value stands in its stack: from where the ones before it ended, to where it ends. */
+type Span = { from: number; to: number };
+
 import type { Painted, TimePlot } from "./time-chart";
 
 // A column chart's marks: one column per bucket, its series stacked with a hair of surface
@@ -106,34 +110,48 @@ function segment(
 	};
 }
 
+/** A series' span at a place of a stack; nothing where it has no value. */
+const spanIn = (stack: Stack, s: number, i: number): Span | undefined =>
+	stackedAt(stack, s, i) ? { from: stack.from[s]?.[i] ?? 0, to: stack.to[s]?.[i] ?? 0 } : undefined;
+
+/**
+ * At each place, the last series that stacks up from zero and the last that stacks down (a value
+ * of nothing counts as down): the one whose segment is its stack's outer end that way.
+ */
+function outerEnds(stack: Stack, series: number) {
+	const up = new Int32Array(stack.places).fill(-1);
+	const down = new Int32Array(stack.places).fill(-1);
+	for (let s = 0; s < series; s++)
+		for (let i = 0; i < stack.places; i++) {
+			const span = spanIn(stack, s, i);
+			if (span !== undefined) (span.to > span.from ? up : down)[i] = s;
+		}
+	return (s: number, i: number, rising: boolean) => (rising ? up : down)[i] === s;
+}
+
 /**
  * One column per bucket, its series stacked. Each series is named beside its last segment.
- * `series` are the series as drawn: a value a column.
+ * `series` are the series as drawn (a value a column), and `stack` their one stack.
  */
-export function stackedBars(series: readonly Series[], at: ColumnAt): Painted {
+export function stackedBars(
+	drawn: { series: readonly Series[]; stack: Stack },
+	at: ColumnAt,
+): Painted {
+	const { series, stack } = drawn;
 	const places = at.stands.length;
-	const spans = stacked(
-		series.map((s) => s.values),
-		places,
-	);
 	// A segment is its stack's outer end when no later series stacks further the same way.
-	const outer = (s: number, i: number, up: boolean) =>
-		spans.slice(s + 1).every((later) => {
-			const span = later[i];
-			return span === undefined || span.to > span.from !== up;
-		});
-	const nodes = spans.flatMap((row, s) =>
-		row.flatMap((span, i) => {
-			const [one, stand] = [series[s], at.stands[i]];
-			if (span === undefined || one === undefined || stand === undefined) return [];
-			if (span.from === span.to) return [];
+	const outer = outerEnds(stack, series.length);
+	const nodes = series.flatMap((one, s) =>
+		at.stands.flatMap((stand, i) => {
+			const span = spanIn(stack, s, i);
+			if (span === undefined || span.from === span.to) return [];
 			const end = outer(s, i, span.to > span.from);
 			const fill = paintAt(at.paints, s);
 			return [segment(span, { frame: at.frame, fill, series: one, stand, outer: end })];
 		}),
 	);
 	const middle = (s: number, i: number) => {
-		const span = spans[s]?.[i];
+		const span = spanIn(stack, s, i);
 		return span === undefined ? undefined : at.frame.place((span.from + span.to) / 2);
 	};
 	return {
@@ -142,8 +160,8 @@ export function stackedBars(series: readonly Series[], at: ColumnAt): Painted {
 		labelY: (s) => middle(s, places - 1),
 		// Each segment of a stack is found at its own middle: a pointer in it means its value.
 		markAt: (one, i) => {
-			const drawn = drawnAt(at, one, i);
-			const y = drawn === undefined ? undefined : middle(drawn.place, drawn.slot);
+			const found = drawnAt(at, one, i);
+			const y = found === undefined ? undefined : middle(found.place, found.slot);
 			return y === undefined ? undefined : { x: at.frame.time.center(i), y };
 		},
 	};
