@@ -732,7 +732,7 @@ What a chart does not draw is named under it, never dropped without a word: a va
 second unit, the measures after the first on a chart of one value, a row with no time bucket.
 A chart with no drawable values displays the widget's `display.empty` or the dashboard's `noData` message. If the plot needs more room, the tile asks the viewer to enlarge it. In a share chart, a period with zero total has no percentage. When every total is zero, the tile draws the original zeros.
 
-The small-multiples table has a row per period and a column per visible panel. Heat grids use the same row and column headings on screen and in the accessible table. Arrow keys move in both directions across the grid. Day and week labels include the year when the chart crosses a year boundary.
+The small-multiples table has a row per period and a column per visible panel. Heatmaps use the same row and column headings on screen and in the accessible table. Arrow keys move in both directions across the grid. Day and week labels include the year when the chart crosses a year boundary.
 
 Known gaps: past six series a chart's colours repeat (limit a split with `limit` and `other`);
 a name written right to left beside a value can draw the value's sign on the wrong side in an

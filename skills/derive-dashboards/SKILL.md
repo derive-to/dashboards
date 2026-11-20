@@ -37,7 +37,7 @@ Check, and say what you found:
 5. UI: import `derive-dashboards/react/theme.css`; `createDashboardsClient<typeof dashboards>()`
    (import the server's type only); `<DashboardsProvider client renderers={RECHARTS_RENDERERS}
    viewerKey={user.id}><Dashboard id="default:overview" /></DashboardsProvider>`. For more kinds
-   of chart (area, small multiples, heat grid, funnel) and no `recharts` to install, pass
+   of chart (area, small multiples, heatmap, funnel) and no `recharts` to install, pass
    `CHARTS_RENDERERS` from `derive-dashboards/charts-react` instead and import its `chart.css`
    (`docs/react.md`, Charts). Use `display.against` on category bars, `display.share` on stacked areas, and `display.ownScales` for independent panel scales.
 6. `npx derive-dashboards doctor` prints each piece of the setup as `ok` or `fix` with its one

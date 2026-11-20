@@ -81,7 +81,7 @@ export const ENGLISH_BUILDER: BuilderMessages = {
 	shortRange: (r) => `${String(r.last)}${r.unit.charAt(0).toUpperCase()}`,
 	fromDay: "From",
 	toDay: "To",
-	breakdown: "Breakdown",
+	breakdown: "Group dates by",
 	timeRange: "Range",
 	rolling: "Rolling",
 	betweenDates: "Between dates",

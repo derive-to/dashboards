@@ -233,10 +233,10 @@ describe("the chart tiles", () => {
 	});
 
 	it.each([
-		["heatmap", byStatusAndPriority, "Tasks, a heat grid of 6 points"],
+		["heatmap", byStatusAndPriority, "Tasks, a heatmap of 6 points"],
 		["funnel", steps, "Tasks, a funnel of 3 points"],
 		["area", weeklyByStatus, "Tasks, an area chart of 2 points"],
-		["multiples", weeklyByStatus, "Tasks, a set of small charts of 2 points"],
+		["multiples", weeklyByStatus, "Tasks, a set of small multiples of 2 points"],
 	] as const)("name a %s to a screen reader by what it is", (kind, of, caption) => {
 		const Tile = CHARTS_RENDERERS[kind];
 		render(<Tile {...tileProps(of, kind)} />);

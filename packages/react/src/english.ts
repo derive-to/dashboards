@@ -9,8 +9,8 @@ const CHART_NAMES: Record<ChartKind, string> = {
 	line: "a line chart",
 	bar: "a bar chart",
 	area: "an area chart",
-	multiples: "a set of small charts",
-	heatmap: "a heat grid",
+	multiples: "a set of small multiples",
+	heatmap: "a heatmap",
 	funnel: "a funnel",
 };
 
@@ -63,7 +63,7 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 	noGroups: "Nothing yet. Add a field to split it.",
 	noFilters: "Every row you can see.",
 	noCalculations: "Share, change or difference.",
-	allTime: "No breakdown",
+	allTime: "Whole period",
 	grains: {
 		hour: "hour",
 		day: "day",
@@ -79,8 +79,8 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 		table: "Table",
 		list: "List",
 		area: "Area",
-		multiples: "Small charts",
-		heatmap: "Heat grid",
+		multiples: "Small multiples",
+		heatmap: "Heatmap",
 		funnel: "Funnel",
 	},
 	topValues: (n) => `top ${n}`,
@@ -117,7 +117,7 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 	copied: "Copied",
 	refOf: { total: "all rows", bucket: "its period", previous: "previous period" },
 	removedCalcs: (names) =>
-		`Removed ${names.join(", ")}: a change compares the whole range with the one before, so it needs no breakdown and a comparison.`,
+		`Removed ${names.join(", ")}: a change requires the whole period and a previous period to compare with.`,
 	noMainQuery: (title) =>
 		`${title} has no main query, so the builder cannot edit it. Change it where it was made (in code, or by its plugin).`,
 	notDrawn: (labels) =>
