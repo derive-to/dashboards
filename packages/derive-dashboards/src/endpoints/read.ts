@@ -3,6 +3,7 @@ import { bodies, parseWith } from "../body";
 import { listDashboards, loadDashboard } from "../dashboards";
 import { hasOpenDraft, ownUnpublished, unpublishedFor } from "../editing";
 import type { Runtime } from "../execute";
+import { allows } from "../grant";
 import { HttpError } from "../http";
 import { dashboardResource } from "../owner";
 import { userOf } from "../request";
@@ -35,19 +36,17 @@ async function listFor(rt: Runtime, request: Request, user: ReturnType<typeof us
 	const all = await listDashboards(options, request, user);
 	const allowed = await Promise.all(
 		all.map(({ owner, ...d }) =>
-			Promise.resolve(
-				options.access.can(viewer, "view", {
-					kind: "dashboard",
-					id: d.id,
-					...(owner === undefined ? {} : { owner }),
-				}),
-			),
+			allows(options.access, viewer, "view", {
+				kind: "dashboard",
+				id: d.id,
+				...(owner === undefined ? {} : { owner }),
+			}),
 		),
 	);
 	const own = await ownUnpublished(rt, request, user);
 	const create =
 		options.database !== undefined &&
-		(await options.access.can(viewer, "edit", { kind: "tenant" }));
+		(await allows(options.access, viewer, "edit", { kind: "tenant" }));
 	return {
 		dashboards: [
 			...all.filter((_d, i) => allowed[i] === true).map(({ owner: _o, ...d }) => d),
@@ -76,8 +75,8 @@ export function readEndpoints(rt: Runtime) {
 				const loaded = await loadOrDraft(rt, request, user, body.dashboardId);
 				const resource = await dashboardResource(options, request, user, body.dashboardId);
 				const [edit, manage] = await Promise.all([
-					options.access.can(user.viewer, "edit", resource),
-					options.access.can(user.viewer, "manage", resource),
+					allows(options.access, user.viewer, "edit", resource),
+					allows(options.access, user.viewer, "manage", resource),
 				]);
 				const canEdit = edit && options.database !== undefined;
 				const waiting = canEdit && (await hasOpenDraft(rt, request, user, body.dashboardId));

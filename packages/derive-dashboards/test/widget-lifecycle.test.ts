@@ -6,21 +6,32 @@ beforeAll(() => ready);
 
 const main = { kind: "aggregate", source: "task", measures: [{ id: "n", measure: "task.count" }] };
 
-/** A plugin's widget: its own kind, display settings, a second query and a field of its own. */
-const funnel = {
+/**
+ * A plugin's widget: its own kind, a second query, and settings of its own. Those live in
+ * `display`, the renderer's options, which the document keeps as they are; a key the widget's
+ * shape does not have is refused, so a typo is never stored and silently ignored.
+ */
+const funnel: Widget = {
 	kind: "funnel",
 	title: "Steps",
 	queries: { main, compare: { ...main, measures: [{ id: "n2", measure: "task.count" }] } },
-	display: { colors: { Steps: "#7c3aed" } },
-	plugin: { stages: ["open", "done"] },
-} as unknown as Widget;
+	display: { colors: { Steps: "#7c3aed" }, stages: ["open", "done"] },
+};
 
 describe("a custom widget through edit, review and publish", () => {
-	it("keeps its kind, display, other queries and own fields when the builder saves it", async () => {
+	it("keeps its kind, display, other queries and own settings when the builder saves it", async () => {
 		const dashboardId = idOf((await ask("/dashboards/new", "admin", { title: "Funnels" })).body);
 		await ask("/dashboards/draft/start", "admin", { dashboardId });
 		const at = { x: 0, y: 0, w: 6, h: 3 };
 		const add = { commandId: "a1", type: "widget.add", tab: "main", id: "f", widget: funnel, at };
+		const stray = { ...add, commandId: "a0", widget: { ...funnel, plugin: { stages: [] } } };
+		const refused = await ask("/dashboards/draft/apply", "admin", {
+			dashboardId,
+			expectedRevision: 0,
+			commands: [stray],
+		});
+		expect(refused.status).toBe(400);
+		expect(refused.body.error?.message).toContain('Unknown key "plugin"');
 		await ask("/dashboards/draft/apply", "admin", {
 			dashboardId,
 			expectedRevision: 0,

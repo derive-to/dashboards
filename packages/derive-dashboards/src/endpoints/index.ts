@@ -1,4 +1,5 @@
 import type { Runtime } from "../execute";
+import { checkAccess } from "../grant";
 import { dashboardEndpoints } from "./dashboards";
 import { draftEndpoints } from "./drafts";
 import { drillEndpoints } from "./drill";
@@ -8,8 +9,12 @@ import { readEndpoints } from "./read";
 import { reviewEndpoints } from "./review";
 import { versionEndpoints } from "./versions";
 
-/** The endpoints every install has, by name. Each declares who may call it. */
+/**
+ * The endpoints every install has, by name. Each declares who may call it and asks the host's
+ * `access`, so they are not made without one that can answer (`AccessOptionError` at start).
+ */
 export function coreEndpoints(rt: Runtime) {
+	checkAccess(rt.options);
 	const meta = metaEndpoints(rt);
 	const dashboards = { ...readEndpoints(rt), ...dashboardEndpoints(rt) };
 	const drafts = { ...draftEndpoints(rt), ...reviewEndpoints(rt) };

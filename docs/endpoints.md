@@ -1,9 +1,13 @@
 # Endpoints
 
 The handler from `deriveDashboards(options)` serves these under `basePath` (default
-`/api/dashboards`). Every endpoint declares who may call it; there is no default. Bodies are
-checked against a strict schema, so an unknown key is a 400. Wire types are in
-`derive-dashboards/core` (`types/api.ts`).
+`/api/dashboards`). Every endpoint declares who may call it; there is no default. Only `true`
+from `access.can` grants: `"yes"`, `1` or any other answer refuses, the same on every endpoint,
+and a server made without an `access.can` function does not start (`AccessOptionError`, naming
+the option). Bodies are checked against a strict schema at every depth (a widget, a query, a
+filter, a lock entry inside a command), so an unknown key is a 400 that names it and the key it
+most likely meant: `commands.0.entry: Unknown key "troughh". Did you mean "through"?`. Wire
+types are in `derive-dashboards/core` (`types/api.ts`).
 
 | Path | Method | Access | Returns |
 | --- | --- | --- | --- |

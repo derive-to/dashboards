@@ -5,13 +5,17 @@ import {
 	type JsonSchema,
 	jsonSchema,
 	picksSchema,
+	strict,
 	wireQuerySchema,
 	withNullOpValues,
 } from "@derive-to/dashboards-core/schema";
 import { z } from "zod";
 import { HttpError } from "./http";
 
-/** The request bodies every endpoint checks before anything reads them. Unknown keys are refused. */
+/**
+ * The request bodies every endpoint checks before anything reads them, each object `strict` as
+ * every schema of input is: an unknown key is refused at any depth, with the key it most likely meant.
+ */
 
 const id = z.string().min(1).max(200);
 const picks = picksSchema;
@@ -42,13 +46,13 @@ const tileRef = {
 };
 
 export const bodies = {
-	dashboard: z.strictObject({ dashboardId: id }),
-	tile: z.strictObject(tileRef),
-	tiles: z.strictObject({
+	dashboard: strict({ dashboardId: id }),
+	tile: strict(tileRef),
+	tiles: strict({
 		dashboardId: id,
 		version: z.int().min(0).exactOptional(),
 		tiles: z
-			.array(z.strictObject({ widgetId: id, query: z.string().max(100).exactOptional() }))
+			.array(strict({ widgetId: id, query: z.string().max(100).exactOptional() }))
 			.min(1)
 			.max(50),
 		picks: picks.exactOptional(),
@@ -56,65 +60,66 @@ export const bodies = {
 		merged: z.literal(true).exactOptional(),
 		at: z.int().min(1).exactOptional(),
 	}),
-	records: z.strictObject({ ...tileRef, ...page }),
-	drill: z.strictObject({
+	records: strict({ ...tileRef, ...page }),
+	drill: strict({
 		state: drillStateSchema,
-		page: z
-			.strictObject({ after: page.after, limit: z.int().min(1).max(200).exactOptional() })
-			.exactOptional(),
+		page: strict({
+			after: page.after,
+			limit: z.int().min(1).max(200).exactOptional(),
+		}).exactOptional(),
 		summary: z.literal(false).exactOptional(),
 	}),
-	controlValues: z.strictObject({
+	controlValues: strict({
 		dashboardId: id,
 		controlId: id,
 		search: z.string().max(200).exactOptional(),
 		limit: page.limit,
 		draft: z.literal(true).exactOptional(),
 	}),
-	memberValues: z.strictObject({
+	memberValues: strict({
 		member: id,
 		search: z.string().max(200).exactOptional(),
 		limit: page.limit,
 	}),
-	query: z.strictObject({ query: wireQuerySchema }),
-	queryBatch: z.strictObject({ queries: z.array(wireQuerySchema).min(1).max(50) }),
-	queryRecords: z.strictObject({ query: wireQuerySchema, ...page }),
-	list: z.strictObject({}),
-	newDashboard: z.strictObject({
+	query: strict({ query: wireQuerySchema }),
+	queryBatch: strict({ queries: z.array(wireQuerySchema).min(1).max(50) }),
+	queryRecords: strict({ query: wireQuerySchema, ...page }),
+	list: strict({}),
+	newDashboard: strict({
 		title: z.string().min(1).max(500),
 		/** The client's id for this create, so a retry makes one dashboard. */
 		requestId: z.string().min(1).max(200).exactOptional(),
 		/** Start from a published version of another dashboard, as a copy. */
-		from: z.strictObject({ dashboardId: id, version: z.int().min(1) }).exactOptional(),
+		from: strict({ dashboardId: id, version: z.int().min(1) }).exactOptional(),
 	}),
-	applyDraft: z.strictObject({
+	applyDraft: strict({
 		dashboardId: id,
 		expectedRevision: z.int().min(0),
 		commands: z.array(commands).min(1).max(100).readonly(),
 	}),
-	publishDraft: z.strictObject({
+	publishDraft: strict({
 		dashboardId: id,
 		expectedRevision: z.int().min(0),
 		requestId: id,
 		/** The version the review was on top of: another one published since refuses it. */
 		head: z.int().min(0),
 	}),
-	undo: z.strictObject({ dashboardId: id, expectedRevision: z.int().min(0) }),
-	rebase: z.strictObject({
+	undo: strict({ dashboardId: id, expectedRevision: z.int().min(0) }),
+	rebase: strict({
 		dashboardId: id,
 		expectedRevision: z.int().min(0),
 		head: z.int().min(0),
 		drop: z.array(id).max(100).readonly().exactOptional(),
 		restore: z.array(id).max(100).readonly().exactOptional(),
 	}),
-	version: z.strictObject({ dashboardId: id, version: z.int().min(1) }),
-	versions: z.strictObject({ dashboardId: id, before: z.int().min(1).exactOptional() }),
-	restore: z.strictObject({
+	version: strict({ dashboardId: id, version: z.int().min(1) }),
+	versions: strict({ dashboardId: id, before: z.int().min(1).exactOptional() }),
+	restore: strict({
 		dashboardId: id,
 		version: z.number().int().min(1),
 		requestId: z.string().min(1).max(200),
 	}),
-	discardDraft: z.strictObject({ dashboardId: id, expectedRevision: z.int().min(0) }),
+	discardDraft: strict({ dashboardId: id, expectedRevision: z.int().min(0) }),
 };
 
 /** Every endpoint that takes a body, by path, and the body it takes; a test holds it complete. */

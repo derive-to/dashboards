@@ -2,6 +2,7 @@ import { canonical, type Primitive, type WireQuery } from "@derive-to/dashboards
 import { KEY_FIELD, ROW_COUNT } from "@derive-to/dashboards-core/engine";
 import { drillRead, mayList } from "./drill-access";
 import type { Opened } from "./drill-open";
+import { allows } from "./grant";
 import { HttpError } from "./http";
 
 /**
@@ -11,10 +12,9 @@ import { HttpError } from "./http";
 export async function mayLink(o: Opened, source: string): Promise<boolean> {
 	const { principal } = o.scope;
 	if (principal.channel !== "user") return false;
-	const can = o.x.rt.options.access.can;
 	const [records, own] = await Promise.all([
 		mayList(o, source),
-		Promise.resolve(can(principal.viewer, "view", { kind: "source", id: source })),
+		allows(o.x.rt.options.access, principal.viewer, "view", { kind: "source", id: source }),
 	]);
 	return records && own;
 }

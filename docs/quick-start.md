@@ -126,8 +126,12 @@ export const overview: CodeDashboard["document"] = {
 ```
 
 A query in a dashboard names its measures and dimensions with any ids (`"r"` here); a free
-query from the builder or `/query/run` names them by position: `m1`, `m2`… `d1`, `d2`… `c1`… (the second dimension is `d2`). `dashboards_query` also takes any ids an agent gives and renumbers them. A document that does
-not fit the schema stops the server at start, with every problem named; a member the model lacks is refused when its tile runs, with the member named. `examples/acme/src/dashboards.ts` has a fuller one: filters, groups, shares.
+query from the builder or `/query/run` names them by position: `m1`, `m2`… `d1`, `d2`… `c1`… (the second dimension is `d2`). `dashboards_query` also takes any ids an agent gives, or none, and renumbers them by position. A document that does
+not fit the schema stops the server at start, with every problem named: a key it does not have, at
+any depth, is one (a `lock` at the root rather than in `scope` says `Unknown key "lock"`, and
+`scope.locks` says `Did you mean "lock"?`), so a misplaced lock never leaves a dashboard unlocked.
+A widget's `display` options are the renderer's, and a plugin's data goes in `ext`; both keep
+keys of their own. A member the model lacks is refused when its tile runs, with the member named. `examples/acme/src/dashboards.ts` has a fuller one: filters, groups, shares.
 
 ## 4. Mount the handler
 
@@ -221,6 +225,10 @@ export const dashboards = deriveDashboards({
 
 app.all("/api/dashboards/*", (c) => dashboards.handler(c.req.raw));
 ```
+
+`access.can` grants only when it answers `true` (or a promise of `true`); any other answer
+refuses. Without an `access.can` function the server does not start: `deriveDashboards` throws
+`AccessOptionError`, naming the option.
 
 `secret` is the key the server seals drill links, drill answers and records cursors with. Set
 it to the same long random value on every instance. Without it each process makes its own

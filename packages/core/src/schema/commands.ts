@@ -12,6 +12,7 @@ import {
 } from "./document";
 import { withNullOpValues } from "./null-ops";
 import { idSchema } from "./query";
+import { strict } from "./strict";
 
 const commandId = nameSchema;
 
@@ -31,13 +32,13 @@ const newWidget = widgetSchema
  * unknown kind or key is refused with its path before any draft is touched.
  */
 export const commandSchema = z.discriminatedUnion("type", [
-	z.strictObject({
+	strict({
 		commandId,
 		type: z.literal("meta.set"),
 		title: z.string().max(500).exactOptional(),
 		description: z.string().max(5000).exactOptional(),
 	}),
-	z.strictObject({
+	strict({
 		commandId,
 		type: z.literal("widget.add"),
 		tab: nameSchema,
@@ -45,15 +46,15 @@ export const commandSchema = z.discriminatedUnion("type", [
 		widget: newWidget,
 		at: placeSchema,
 	}),
-	z.strictObject({ commandId, type: z.literal("widget.remove"), id: nameSchema }),
-	z.strictObject({
+	strict({ commandId, type: z.literal("widget.remove"), id: nameSchema }),
+	strict({
 		commandId,
 		type: z.literal("widget.setQuery"),
 		id: nameSchema,
 		name: nameSchema,
 		query: storedQuerySchema,
 	}),
-	z.strictObject({
+	strict({
 		commandId,
 		type: z.literal("widget.update"),
 		id: nameSchema,
@@ -61,34 +62,34 @@ export const commandSchema = z.discriminatedUnion("type", [
 		kind: nameSchema.exactOptional(),
 		display: displaySchema.exactOptional(),
 	}),
-	z.strictObject({
+	strict({
 		commandId,
 		type: z.literal("widget.move"),
 		id: nameSchema,
 		tab: nameSchema,
 		at: placeSchema,
 	}),
-	z.strictObject({
+	strict({
 		commandId,
 		type: z.literal("tab.add"),
 		id: idSchema,
 		title: z.string().max(500),
 		at: z.int().min(0).max(100).exactOptional(),
 	}),
-	z.strictObject({
+	strict({
 		commandId,
 		type: z.literal("tab.update"),
 		id: nameSchema,
 		title: z.string().max(500),
 	}),
-	z.strictObject({
+	strict({
 		commandId,
 		type: z.literal("tab.move"),
 		id: nameSchema,
 		to: z.int().min(0).max(100),
 	}),
-	z.strictObject({ commandId, type: z.literal("tab.remove"), id: nameSchema }),
-	z.strictObject({
+	strict({ commandId, type: z.literal("tab.remove"), id: nameSchema }),
+	strict({
 		commandId,
 		type: z.literal("control.add"),
 		control: controlSchema.refine((c) => idSchema.safeParse(c.id).success, {
@@ -96,9 +97,9 @@ export const commandSchema = z.discriminatedUnion("type", [
 			path: ["id"],
 		}),
 	}),
-	z.strictObject({ commandId, type: z.literal("control.remove"), id: nameSchema }),
-	z.strictObject({ commandId, type: z.literal("lock.set"), entry: lockEntrySchema }),
-	z.strictObject({ commandId, type: z.literal("lock.remove"), id: nameSchema }),
+	strict({ commandId, type: z.literal("control.remove"), id: nameSchema }),
+	strict({ commandId, type: z.literal("lock.set"), entry: lockEntrySchema }),
+	strict({ commandId, type: z.literal("lock.remove"), id: nameSchema }),
 ]) satisfies z.ZodType<Command>;
 
 /** A command's body without its id, as an answer carries one back (an undone edit, a refused one). */

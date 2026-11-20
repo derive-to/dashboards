@@ -59,6 +59,16 @@ describe("a link opened by another viewer", () => {
 		expect(cut.body.summary?.omitted).toBe(true);
 		expect(JSON.stringify(cut.body.summary)).not.toMatch(/clicked/u);
 	});
+
+	it("does not open in another tenant, says why honestly, and shows nothing of the sender's", async () => {
+		const state = await stateFor("a", "byStatus", "open");
+		const theirs = await drill("b", state);
+		expect(theirs.status).toBe(400);
+		expect(theirs.body.error?.code).toBe("SELECTION_INVALID");
+		expect(theirs.body.error?.message).toMatch(/made in another tenant/u);
+		expect(theirs.body.error?.message).not.toMatch(/out of date/u);
+		expect(Object.keys(theirs.body)).toEqual(["error"]);
+	});
 });
 
 describe("what a drill reads", () => {

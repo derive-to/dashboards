@@ -131,7 +131,7 @@ export const dash = deriveDashboards(fixtureOptions().options);
 
 export type Body = {
 	results: { rows?: unknown; columns?: unknown; error?: { code: string } }[];
-	error?: { code: string };
+	error?: { code: string; message?: string };
 	sources?: unknown;
 	dashboards?: unknown;
 	values?: unknown;

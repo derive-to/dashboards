@@ -6,6 +6,7 @@ import {
 	type Viewer,
 	type WireQuery,
 } from "@derive-to/dashboards-core";
+import { allows, allowsSensitive } from "./grant";
 import { HttpError } from "./http";
 
 /** Whether the model marks a closure member (`source.name`) sensitive. */
@@ -19,7 +20,7 @@ function isSensitive(options: DashOptions, id: string): boolean {
 /** A member the model marks sensitive is refused unless the host's `sensitive` says yes. */
 function sensitiveAllowed(options: DashOptions, viewer: Viewer | undefined, id: string): boolean {
 	if (!isSensitive(options, id)) return true;
-	return viewer !== undefined && options.access.sensitive?.(viewer, id) === true;
+	return viewer !== undefined && allowsSensitive(options.access, viewer, id);
 }
 
 /**
@@ -64,9 +65,7 @@ export async function authorizeFree(
 		...closure.sources.map((id) => ({ kind: "source" as const, id })),
 		...closure.members.map((id) => ({ kind: "member" as const, id })),
 	];
-	const answers = await Promise.all(
-		checks.map((r) => Promise.resolve(options.access.can(viewer, "view", r))),
-	);
+	const answers = await Promise.all(checks.map((r) => allows(options.access, viewer, "view", r)));
 	const refused = checks.find((_r, i) => answers[i] !== true);
 	if (refused !== undefined)
 		throw new HttpError(403, "FORBIDDEN", `You cannot read the ${refused.kind} "${refused.id}".`);
