@@ -16,11 +16,18 @@
 		--dd-warn-soft: #fdf0cf;
 		--dd-panel: 320px;
 		--dd-radius: 12px;
-		--dd-tooltip-radius: 8px;
+		/* The corners of what is smaller than a tile follow the tile's: a button or a chip, a small
+		   box, and a pill, which is square where the tile is. Set `--dd-radius` and all three follow. */
+		--dd-radius-control: min(8px, var(--dd-radius));
+		--dd-radius-small: min(6px, var(--dd-radius));
+		--dd-radius-pill: calc(var(--dd-radius) * 99);
+		--dd-tooltip-radius: min(8px, var(--dd-radius));
 		--dd-card-shadow: none;
 		--dd-gap: 16px;
 		--dd-row: 72px;
 		--dd-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+		/* `--dd-font-display`, when a host sets it, is the face of the dashboard's name, a tile's
+		   title and a number tile's large value. Without it they are set in `--dd-font`. */
 		/* A rule at half strength, between a table's rows; the wash under a pointer; a table cell's padding. */
 		--dd-line-soft: color-mix(in srgb, var(--dd-line) 50%, transparent);
 		--dd-hover: rgb(127 127 127 / 6%);
@@ -97,13 +104,18 @@
 	   there is no room beside it. */
 	.dd-header-controls {
 		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
 		justify-content: flex-end;
 		gap: 8px 12px;
 		margin-inline-start: auto;
 		min-width: 0;
 		max-width: 100%;
+	}
+	/* The bar gives way inside the group, its chips wrapping, so the buttons stay on its line. */
+	.dd-header-controls > .dd-fb-bar {
+		flex: 0 1 auto;
+		min-width: 0;
+		justify-content: flex-end;
 	}
 	.dd-header-actions {
 		display: flex;
@@ -151,7 +163,7 @@
 		white-space: nowrap;
 		padding: 2px 10px;
 		border: 1px solid var(--dd-line);
-		border-radius: 999px;
+		border-radius: var(--dd-radius-pill);
 		background: var(--dd-surface);
 		color: var(--dd-ink);
 		cursor: pointer;
@@ -245,6 +257,7 @@
 	}
 	/* The dashboard's title keeps its words: the filters and buttons move under it before it is cut, and it ends in an ellipsis only when it is longer than the page. */
 	.dd-title {
+		font-family: var(--dd-font-display, var(--dd-font));
 		font-size: 25px;
 		line-height: 1.2;
 		letter-spacing: -0.028em;
@@ -308,7 +321,7 @@
 		font: inherit;
 		font-size: 13px;
 		padding: 4px 10px;
-		border-radius: 999px;
+		border-radius: var(--dd-radius-pill);
 		border: 1px solid var(--dd-line);
 		background: var(--dd-surface);
 		color: var(--dd-ink);
@@ -516,7 +529,7 @@
 		color: var(--dd-muted);
 		background: none;
 		border: 1px solid var(--dd-line);
-		border-radius: 6px;
+		border-radius: var(--dd-radius-small);
 		padding: 2px 8px;
 		cursor: pointer;
 	}
@@ -539,6 +552,7 @@
 		margin-inline-start: auto;
 	}
 	.dd-tile-title {
+		font-family: var(--dd-font-display, var(--dd-font));
 		font-size: 15px;
 		line-height: 1.35;
 		letter-spacing: -0.012em;
@@ -560,6 +574,11 @@
 	}
 	.dd-cell[data-kind="number"] .dd-tile-body {
 		flex: 0 1 auto;
+	}
+	/* A chart fills its tile and has nothing to scroll to: its body cannot be left scrolled by a
+	   hair after a resize, with an axis cut. */
+	.dd-tile-body:has(.dd-chart) {
+		overflow: clip;
 	}
 	.dd-cell[data-kind="number"] .dd-tile-title {
 		font-size: 13px;
@@ -619,16 +638,16 @@
 		container-type: inline-size;
 	}
 	/* As large as its tile's width and its own length allow: a long amount is set smaller, down
-	   to a size still read, before it is ever cut. */
+	   to a size still read. Past that it goes onto a second line: a number is never cut, since a
+	   cut number reads as another number. */
 	.dd-number-value {
+		font-family: var(--dd-font-display, var(--dd-font));
 		font-size: clamp(14px, min(16cqi, calc(100cqi / (var(--dd-chars, 8) * 0.6))), 38px);
 		line-height: 1.1;
 		letter-spacing: -0.04em;
 		font-weight: 620;
 		font-variant-numeric: tabular-nums;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
+		overflow-wrap: anywhere;
 	}
 	.dd-number-label {
 		color: var(--dd-muted);
@@ -783,11 +802,14 @@
 		gap: 8px;
 		margin-inline-start: 4px;
 	}
+	/* A bar's track is a tint of the bar's own colour: the whole it is a part of, in the same
+	   hue, whatever a host makes its rules. */
 	.dd-table-bar-track {
 		inline-size: 56px;
 		block-size: 6px;
-		border-radius: 999px;
-		background: var(--dd-line);
+		border-radius: var(--dd-radius-pill);
+		color: var(--dd-series-1, var(--dd-accent));
+		background: color-mix(in srgb, currentColor 16%, transparent);
 		overflow: hidden;
 	}
 	.dd-table-bar-track::before {
@@ -795,15 +817,15 @@
 		display: block;
 		block-size: 100%;
 		inline-size: var(--dd-fill);
-		border-radius: 999px;
-		background: var(--dd-series-1, var(--dd-accent));
+		border-radius: var(--dd-radius-pill);
+		background: currentColor;
 	}
 	/* The muted ink, not the lighter grey a chart draws Other in: on its track a bar must stand at 3 to 1. */
-	.dd-table-bar[data-tone="other"] .dd-table-bar-track::before {
-		background: var(--dd-muted);
+	.dd-table-bar[data-tone="other"] .dd-table-bar-track {
+		color: var(--dd-muted);
 	}
-	.dd-table-bar[data-tone="negative"] .dd-table-bar-track::before {
-		background: var(--dd-warn);
+	.dd-table-bar[data-tone="negative"] .dd-table-bar-track {
+		color: var(--dd-warn);
 	}
 	/* A digit is one `ch` wide; a percent sign or a currency sign is a little wider, so the room has some to spare. */
 	.dd-table-bar-value {
@@ -835,7 +857,7 @@
 		display: inline-flex;
 		align-items: center;
 		padding: 1px 8px;
-		border-radius: 6px;
+		border-radius: var(--dd-radius-small);
 		font-size: 12px;
 		font-weight: 500;
 		line-height: 18px;
@@ -855,7 +877,7 @@
 		margin: 8px auto;
 		padding: 4px 12px;
 		border: 1px solid var(--dd-line);
-		border-radius: 6px;
+		border-radius: var(--dd-radius-small);
 		background: none;
 		color: var(--dd-ink);
 		font: inherit;
@@ -1037,7 +1059,7 @@
 		line-height: 1.4;
 		color: inherit;
 		text-decoration: none;
-		border-radius: 6px;
+		border-radius: var(--dd-radius-small);
 	}
 	.dd-lines-row:is(a, [role="button"]):hover {
 		background: var(--dd-hover, rgb(127 127 127 / 8%));
@@ -1255,7 +1277,7 @@
 		font: inherit;
 		font-size: 13px;
 		padding: 6px 12px;
-		border-radius: 8px;
+		border-radius: var(--dd-radius-control);
 		border: 1px solid var(--dd-line);
 		background: var(--dd-surface);
 		color: var(--dd-ink);
@@ -1361,7 +1383,7 @@
 		align-items: center;
 		gap: 6px;
 		border: 1px solid var(--dd-line);
-		border-radius: 8px;
+		border-radius: var(--dd-radius-control);
 		padding: 5px 8px;
 	}
 	.dd-entry[data-open="true"] {
@@ -1419,7 +1441,7 @@
 		font: inherit;
 		padding: 2px 6px;
 		border: 1px solid var(--dd-line);
-		border-radius: 6px;
+		border-radius: var(--dd-radius-small);
 		background: var(--dd-surface);
 		color: var(--dd-ink);
 	}
@@ -1437,7 +1459,7 @@
 	.dd-seg {
 		display: inline-flex;
 		border: 1px solid var(--dd-line);
-		border-radius: 6px;
+		border-radius: var(--dd-radius-small);
 		overflow: hidden;
 	}
 	.dd-seg > button {
@@ -1461,7 +1483,7 @@
 		font-size: 13px;
 		padding: 3px 6px;
 		border: 1px solid var(--dd-line);
-		border-radius: 6px;
+		border-radius: var(--dd-radius-small);
 		background: var(--dd-surface);
 		color: var(--dd-ink);
 	}
@@ -1489,7 +1511,7 @@
 		font: inherit;
 		font-size: 13px;
 		border: 1px solid var(--dd-line);
-		border-radius: 6px;
+		border-radius: var(--dd-radius-small);
 		background-color: var(--dd-surface);
 		color: var(--dd-ink);
 	}
@@ -1521,7 +1543,7 @@
 		gap: 8px;
 		padding: 10px;
 		border: 1px solid var(--dd-line);
-		border-radius: 8px;
+		border-radius: var(--dd-radius-control);
 		background: var(--dd-bg);
 	}
 	.dd-custom-row {
@@ -1576,7 +1598,7 @@
 		font-size: 13px;
 		padding: 6px 9px;
 		border: 1px solid var(--dd-line);
-		border-radius: 8px;
+		border-radius: var(--dd-radius-control);
 		background: var(--dd-surface);
 		color: var(--dd-ink);
 	}
@@ -1587,7 +1609,7 @@
 	}
 	.dd-picker-list {
 		border: 1px solid var(--dd-line);
-		border-radius: 8px;
+		border-radius: var(--dd-radius-control);
 		margin-top: 6px;
 		max-height: 320px;
 		overflow: auto;
@@ -1732,7 +1754,7 @@
 		color: var(--dd-ink);
 		background: none;
 		border: 0;
-		border-radius: 6px;
+		border-radius: var(--dd-radius-small);
 		padding: 8px 10px;
 		cursor: pointer;
 	}
@@ -1792,7 +1814,7 @@
 		color: var(--dd-ink);
 		background: transparent;
 		border: 1px dashed var(--dd-line);
-		border-radius: 6px;
+		border-radius: var(--dd-radius-small);
 		padding: 2px 6px;
 		margin: -3px -7px;
 		flex: 1;
@@ -1878,7 +1900,7 @@
 		width: 100%;
 		padding: 6px 8px 6px 18px;
 		border: 0;
-		border-radius: 6px;
+		border-radius: var(--dd-radius-small);
 		background: transparent;
 		color: var(--dd-ink);
 		font: inherit;
@@ -1913,7 +1935,7 @@
 	.dd-merge {
 		padding: 10px 12px;
 		border: 1px solid var(--dd-warn);
-		border-radius: 8px;
+		border-radius: var(--dd-radius-control);
 		background: var(--dd-warn-soft);
 	}
 	.dd-merge p {
@@ -1925,7 +1947,7 @@
 		gap: 8px;
 		padding: 10px 12px;
 		border: 1px solid var(--dd-warn);
-		border-radius: 8px;
+		border-radius: var(--dd-radius-control);
 	}
 	.dd-refused p {
 		margin: 0;
@@ -1934,7 +1956,7 @@
 	.dd-mark {
 		flex-shrink: 0;
 		padding: 1px 8px;
-		border-radius: 999px;
+		border-radius: var(--dd-radius-pill);
 		font-size: 11px;
 		font-weight: 600;
 		background: var(--dd-accent-soft);
@@ -2059,7 +2081,7 @@
 		width: 100%;
 		padding: 8px 10px;
 		border: 0;
-		border-radius: 6px;
+		border-radius: var(--dd-radius-small);
 		background: transparent;
 		color: var(--dd-ink);
 		font: inherit;
@@ -2183,7 +2205,7 @@
 		transform: translateY(-50%);
 		padding: 2px 8px;
 		border: 1px solid var(--dd-line);
-		border-radius: 6px;
+		border-radius: var(--dd-radius-small);
 		background: var(--dd-surface);
 		color: var(--dd-muted);
 		font: inherit;
@@ -2205,7 +2227,7 @@
 		box-sizing: border-box;
 		padding: 6px 10px;
 		border: 1px solid var(--dd-line);
-		border-radius: 8px;
+		border-radius: var(--dd-radius-control);
 		background: var(--dd-surface);
 		color: var(--dd-ink);
 		font: inherit;
@@ -2311,7 +2333,7 @@
 		place-items: center;
 		flex: none;
 		border: 0;
-		border-radius: 6px;
+		border-radius: var(--dd-radius-small);
 		inline-size: 36px;
 		block-size: 36px;
 		padding: 0;
@@ -2339,7 +2361,7 @@
 		padding-block: 4px;
 		padding-inline: 8px;
 		border: 1px solid var(--dd-line);
-		border-radius: 6px;
+		border-radius: var(--dd-radius-small);
 		background: var(--dd-surface);
 		color: var(--dd-ink);
 		font: inherit;
@@ -2349,7 +2371,7 @@
 		padding-block: 2px;
 		padding-inline: 10px;
 		border: 1px solid var(--dd-line);
-		border-radius: 999px;
+		border-radius: var(--dd-radius-pill);
 		background: var(--dd-surface);
 		color: var(--dd-ink);
 		font: inherit;
@@ -2630,7 +2652,7 @@
 		max-inline-size: 100%;
 		padding: 5px 8px;
 		border: 1px solid var(--dd-line);
-		border-radius: 6px;
+		border-radius: var(--dd-radius-small);
 		background: var(--dd-surface);
 		color: var(--dd-ink);
 	}
@@ -2678,7 +2700,7 @@
 		color: var(--dd-ink);
 		background: none;
 		border: 0;
-		border-radius: 6px;
+		border-radius: var(--dd-radius-small);
 	}
 	button.dd-drill-bar-row {
 		cursor: pointer;
@@ -2773,7 +2795,7 @@
 	}
 	.dd-item-badge {
 		padding: 1px 8px;
-		border-radius: 999px;
+		border-radius: var(--dd-radius-pill);
 		font-size: 12px;
 		background: var(--dd-line);
 	}
@@ -2789,7 +2811,7 @@
 
 	.dd-drill-skeleton li {
 		block-size: 28px;
-		border-radius: 6px;
+		border-radius: var(--dd-radius-small);
 		background: var(--dd-line);
 	}
 	.dd-drill-body {
@@ -3094,7 +3116,7 @@
 		font-size: 12px;
 		padding: 2px 6px;
 		border: 1px solid var(--dd-line);
-		border-radius: 6px;
+		border-radius: var(--dd-radius-small);
 		background: var(--dd-surface);
 		color: var(--dd-ink);
 	}
@@ -3113,7 +3135,7 @@
 		padding-block: 2px;
 		padding-inline: 8px;
 		border: 1px solid var(--dd-line);
-		border-radius: 6px;
+		border-radius: var(--dd-radius-small);
 		background: var(--dd-surface);
 		color: var(--dd-accent);
 		font: inherit;
@@ -3163,7 +3185,7 @@
 	   with plain CSS: this layer always loses to the host's own rules. */
 	.dd-fb {
 		--dd-fb-height: 32px;
-		--dd-fb-radius: 8px;
+		--dd-fb-radius: var(--dd-radius-control);
 		--dd-fb-font: 13px;
 		--dd-fb-gap: 6px;
 		--dd-fb-hover: color-mix(in srgb, var(--dd-ink) 6%, transparent);
@@ -3308,6 +3330,13 @@
 		font: 500 10px / 1 var(--dd-font);
 		color: var(--dd-muted);
 	}
+	/* The key that opens Filter, said quietly on the button for whoever uses keys. */
+	.dd-fb-add kbd {
+		border: 0;
+		min-width: 0;
+		padding: 0;
+		font-size: 11px;
+	}
 	.dd-fb-icon {
 		width: 14px;
 		height: 14px;
@@ -3338,7 +3367,7 @@
 	.dd-fb-dot {
 		width: 8px;
 		height: 8px;
-		border-radius: 999px;
+		border-radius: var(--dd-radius-pill);
 		flex: none;
 		background: var(--dd-muted);
 		box-shadow: 0 0 0 1.5px var(--dd-surface);
@@ -3702,7 +3731,7 @@
 		height: var(--dd-fb-height);
 		padding: 0 10px;
 		border: 1px solid var(--dd-line);
-		border-radius: 999px;
+		border-radius: var(--dd-radius-pill);
 		white-space: nowrap;
 		background: var(--dd-surface);
 	}

@@ -79,6 +79,9 @@ export const runningLabel = (props: TileRendererProps, points: readonly { x: str
 	lastBucketOpen(props.answer) ? points.at(-1)?.x : undefined;
 
 /** The tooltip in the theme's colors, light and dark; the hover band a soft wash, not a gray slab. */
+/** A plot's gridlines: the softer of the theme's two rules, so a host's heavy border leaves a plot quiet. */
+export const GRID = "var(--dd-line-soft, var(--dd-line))";
+
 export const TOOLTIP = {
 	separator: ": ",
 	contentStyle: {
