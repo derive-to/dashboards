@@ -59,7 +59,7 @@ export function formatBucket(
  * A time bucket's label in a cell's format: an hour as its date and clock time in the zone the
  * format carries (the one the answer's days are cut in), any other bucket by its date. An hour
  * with no zone to read it in stays as sent: read in whatever zone the code runs in, a server
- * and a browser would write it differently.
+ * and a browser would write it differently. So does an hour in a zone that is none.
  */
 export function bucketText(
 	label: string,
@@ -67,10 +67,25 @@ export function bucketText(
 	format: { locale?: string | undefined; timeZone?: string | undefined },
 ): string {
 	if (grain !== "hour") return formatBucket(label, grain, format.locale);
-	return format.timeZone === undefined
-		? label
-		: formatInstantAt(label, grain, format.locale, format.timeZone);
+	if (format.timeZone === undefined) return label;
+	try {
+		return formatInstantAt(hourInstant(label), grain, format.locale, format.timeZone);
+	} catch (failure) {
+		// A zone that is none (Intl refuses it): the hour as sent, not a tile that does not draw.
+		if (failure instanceof RangeError) return label;
+		throw failure;
+	}
 }
+
+/** A label that says its own zone: "Z", or an offset from UTC. */
+const ZONED = /(?:Z|[+-]\d{2}(?::?\d{2})?)$/iu;
+
+/**
+ * An hour's label as an instant. One that names no zone of its own ("2026-03-11 12:00:00", as
+ * a host's own rows may carry) is read as UTC: read on the wall of the machine that draws it, a
+ * server and a browser would write different hours.
+ */
+const hourInstant = (label: string) => (ZONED.test(label) ? label : `${label.replace(" ", "T")}Z`);
 
 const HOUR_MS = 3_600_000;
 

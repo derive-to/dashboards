@@ -75,6 +75,9 @@ export const chartWords = (messages: Messages): Words => ({
 	histogram: ENGLISH.histogram,
 });
 
+/** Whether a tile's chart is as tall as its picture asks: the tile is told to fit, and the chart is rows lying down. */
+const fits = (props: TileRendererProps, plan: Plan) => props.fit === true && plan.lying === true;
+
 /**
  * A tile's chart, filling its box, with what it does not draw named under the picture, inside
  * the chart's box. The chart lays the picture over the note inline, so it holds without any
@@ -115,7 +118,7 @@ export function Tile({ props, plan: planned }: { props: TileRendererProps; plan:
 	return (
 		<Chart
 			draw={plan.draw}
-			fit={props.fit === true}
+			fit={fits(props, plan)}
 			markKeys={false}
 			{...(messages.chartTablePages === undefined ? {} : { tablePages: messages.chartTablePages })}
 			noPlot={messages.chartTooSmall ?? DASHBOARD_WORDS.chartTooSmall}

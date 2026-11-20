@@ -13,6 +13,7 @@ import { RowBody } from "../RowBody";
 import { answerIds } from "./entries";
 import type { TileRendererProps } from "./index";
 import { MoreRows, useRowLimit } from "./more-rows";
+import { fitted } from "./props";
 
 /**
  * How a list draws its rows, by the query's entry ids. Every key is optional: with none, the
@@ -117,12 +118,7 @@ export function ListTile(props: TileRendererProps) {
 	const list = useRef<HTMLUListElement>(null);
 	return (
 		<>
-			<ul
-				ref={list}
-				className="dd-lines"
-				data-fit={props.fit === true ? "content" : undefined}
-				tabIndex={-1}
-			>
+			<ul ref={list} className="dd-lines" {...fitted(props.fit)} tabIndex={-1}>
 				{rows.slice(0, limit).map((cells) => (
 					<ListRow key={JSON.stringify(cells)} line={{ cells, at, props }} shown={shown} />
 				))}
@@ -132,6 +128,7 @@ export function ListTile(props: TileRendererProps) {
 				of={rows.length}
 				onMore={drawMore}
 				rows={list}
+				row=":scope > li"
 				tile={props}
 				className="dd-lines-more"
 			/>

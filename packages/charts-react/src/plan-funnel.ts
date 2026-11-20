@@ -101,6 +101,7 @@ export function funnelPlan(props: TileRendererProps, drawn: Drawn, from: From): 
 	return {
 		drawn,
 		drew: bars ? "bar" : "funnel",
+		lying: true,
 		draw: (env) =>
 			bars
 				? barChart(steps.steps, { measure, sort: "given", ...slot }, env)

@@ -123,12 +123,15 @@ describe("a table's rows", () => {
 		expect(screen.queryByRole("button", { name: /more of/u })).toBeNull();
 	});
 
-	it("give the table the focus the button held, when the last press takes the button away", () => {
+	it("give the first row just drawn the focus the button held, when the last press takes the button away", () => {
+		// Not the table's top: a keyboard goes on from where the rows stopped.
 		render(tile({ rows: long(ROWS_DRAWN + 100) }));
 		const more = screen.getByRole("button", { name: "Show 100 more of 600 rows" });
 		more.focus();
 		fireEvent.click(more);
-		expect(document.activeElement).toBe(screen.getByRole("table"));
+		const first = screen.getByRole("table").querySelectorAll("tbody tr")[ROWS_DRAWN];
+		expect(first?.contains(document.activeElement)).toBe(true);
+		expect(document.activeElement).not.toBe(document.body);
 	});
 
 	it("are the first of the viewer's order, not of the answer's, when a long table is sorted", () => {

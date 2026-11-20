@@ -3,11 +3,11 @@ import { bare, headerNodes } from "../layout/frame";
 import type { Scene } from "../scene/types";
 import { MARK, seriesPaint } from "../theme";
 import { cleaned, colorsOf, type GridData } from "./grid-data";
-import { layoutOf } from "./grid-layout";
+import { layoutOf, rowRule } from "./grid-layout";
 import { cellNodes, emptyNodes, type GridAt, heads, sides } from "./grid-marks";
 import { fitTimeGrid } from "./grid-time";
 import { describeGrid, matrixOf, stopsOf } from "./grid-words";
-import { hasRoom, leftOf, leftOut, rowsMore } from "./row-chart";
+import { hasRoom, leftOf, leftOut, rowsMore, sizingOf } from "./row-chart";
 
 // A grid of values, each cell shaded by its value: retention by cohort and month, activity by
 // weekday and hour. One hue, light to dark. A cell says its number only when the number fits,
@@ -35,6 +35,11 @@ export type GridOptions = Header & {
 /** A heatmap of one measure by two fields. */
 export function gridChart(given: GridData, options: GridOptions, env: Env): Scene {
 	const clean = cleaned(given);
+	if (env.sizing === true) {
+		// Fitting a grid over time to a width merges its columns, never its rows.
+		const drawn = clean.values.some((row) => row.some((value) => value !== null));
+		return sizingOf(env, rowRule(options), { count: clean.rows.length, drawn });
+	}
 	const data = options.time === undefined ? clean : fitTimeGrid(clean, options.time, env);
 	const layout = layoutOf(data, options, env);
 	const { measure } = options;

@@ -5,6 +5,7 @@ import useSWRInfinite from "swr/infinite";
 import { CancelRestore } from "./CancelRestore";
 import { useDashboards } from "./context";
 import { LIST_KEY } from "./DashboardList";
+import { failureWords } from "./failure-words";
 import { formatInstant } from "./format";
 import { Panel } from "./Panel";
 import { ReadFailed } from "./ReadFailed";
@@ -120,7 +121,7 @@ export function HistoryPanel(props: {
 
 /** Restoring and copying a version: one request at a time, its failure kept to show. */
 function useVersionActions(dashboardId: string) {
-	const { client } = useDashboards();
+	const { client, messages } = useDashboards();
 	const { mutate } = useSWRConfig();
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string>();
@@ -130,7 +131,7 @@ function useVersionActions(dashboardId: string) {
 		try {
 			await work();
 		} catch (failure) {
-			setError(failure instanceof Error ? failure.message : String(failure));
+			setError(failureWords(failure, messages));
 		} finally {
 			setBusy(false);
 		}

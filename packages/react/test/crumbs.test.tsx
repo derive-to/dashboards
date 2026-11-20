@@ -18,9 +18,10 @@ describe("a breadcrumb step for the whole of a tile", () => {
 });
 
 describe("a breadcrumb step over several fields", () => {
+	const part = (label: string, value: string | number | null) =>
+		({ label, value, kind: "group" }) as const;
+
 	it("names each field's value as that field reads, an empty one by its field and never as null", () => {
-		const part = (label: string, value: string | number | null) =>
-			({ label, value, kind: "group" }) as const;
 		expect(
 			crumbText(
 				{
@@ -37,6 +38,18 @@ describe("a breadcrumb step over several fields", () => {
 				"UTC",
 			),
 		).toBe("Discount · HALF_OFF_1M · No pause months");
+	});
+
+	it("names an empty text by its field too, as the row it was opened from does", () => {
+		const coupon = { label: "Offer type · Coupon", value: null, kind: "group" as const };
+		expect(
+			crumbText(
+				{ ...coupon, parts: [part("Offer type", "Discount"), part("Coupon", "")] },
+				format,
+				"UTC",
+			),
+		).toBe("Discount · No coupon");
+		expect(crumbText(part("Coupon", ""), format, "UTC")).toBe("No coupon");
 	});
 });
 

@@ -41,6 +41,20 @@ describe("an hour's bucket", () => {
 		expect(spaced(formatCell(instant, { type: "time", grain: "hour" }, format))).toBe(written);
 	});
 
+	it("is read as UTC when its label names no zone of its own, never in the zone the code runs in", () => {
+		// A host's own rows may carry an hour with no zone ("2026-03-11 12:00:00"): read on the
+		// wall of whatever machine draws it, a server and a browser would write different hours.
+		const at = (label: string) =>
+			spaced(bucketText(label, "hour", { locale: "en-US", timeZone: "America/New_York" }));
+		expect(at("2026-03-11 12:00:00")).toBe("Mar 11, 2026, 8:00 AM");
+		expect(at("2026-03-11T12:00:00.000000")).toBe("Mar 11, 2026, 8:00 AM");
+		expect(at("2026-03-11T12:00:00+02:00")).toBe("Mar 11, 2026, 6:00 AM");
+	});
+
+	it("is left as sent for a zone that is none, in place of throwing", () => {
+		expect(bucketText(NOON, "hour", { locale: "en-US", timeZone: "Not/A_Zone" })).toBe(NOON);
+	});
+
 	it("reads so in a cell, in the zone its format carries", () => {
 		const column = { type: "time", grain: "hour" } as const;
 		const format = { locale: "en-US", timeZone: "America/New_York" };

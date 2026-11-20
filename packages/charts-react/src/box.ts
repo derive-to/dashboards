@@ -28,11 +28,11 @@ const SCRUBBED = { ...STAGE, touchAction: "pan-y pinch-zoom" } as const;
 const FIT_MOST = "var(--dd-fit-most, 560px)";
 
 /**
- * The height the picture asks for, when the chart is told to fit and its kind says one: read off
- * the scene drawn, and before the box is measured off the one laid out to be read.
+ * The height the picture asks for (`asked`), when the chart is told to fit and its kind says
+ * one; a height the chart is given is kept instead.
  */
-const fittedOf = (props: ChartProps, said: Scene | undefined) =>
-	props.fit === true && props.height === undefined ? said?.natural : undefined;
+const fittedOf = (props: ChartProps, asked: number | undefined) =>
+	props.fit === true && props.height === undefined ? asked : undefined;
 
 /**
  * The stage, of a fixed height when one is given or asked for: the picture's own, not shared
@@ -40,11 +40,11 @@ const fittedOf = (props: ChartProps, said: Scene | undefined) =>
  */
 export function stageOf(
 	props: ChartProps,
-	at: { scene: Scene | undefined; said: Scene | undefined },
+	at: { scene: Scene | undefined; asked: number | undefined },
 ) {
 	const stage = (at.scene?.hover?.stops.length ?? 0) > 0 ? SCRUBBED : STAGE;
 	if (props.height !== undefined) return { ...stage, flex: "none", height: props.height };
-	const fitted = fittedOf(props, at.said);
+	const fitted = fittedOf(props, at.asked);
 	if (fitted === undefined) return stage;
 	return { ...stage, flex: "none", height: Math.ceil(fitted), maxHeight: FIT_MOST };
 }
@@ -61,13 +61,15 @@ export function stageOf(
 export function boxOf(at: {
 	props: ChartProps;
 	said: Scene | undefined;
+	/** The height the picture asks for, when its kind says one. */
+	asked: number | undefined;
 	drillable: boolean;
 	open: boolean;
 	described: string | undefined;
 }) {
 	const { props, described } = at;
 	const stops = at.said?.hover?.stops.length ?? 0;
-	const fitted = fittedOf(props, at.said);
+	const fitted = fittedOf(props, at.asked);
 	const own = props.height !== undefined || fitted !== undefined;
 	return {
 		className: props.className === undefined ? "dd-chart" : `dd-chart ${props.className}`,

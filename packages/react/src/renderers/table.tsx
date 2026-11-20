@@ -1,7 +1,7 @@
 import { displayOf } from "@derive-to/dashboards-core";
 import { useMemo, useState } from "react";
 import { MoreRows, useRowLimit } from "./more-rows";
-import type { TileRendererProps } from "./props";
+import { fitted, type TileRendererProps } from "./props";
 import { nameCut, useFit } from "./table-fit";
 import { Head } from "./table-head";
 import { drawnOf, measuredOf } from "./table-measure";
@@ -57,7 +57,7 @@ export function TableTile(props: TileRendererProps) {
 				className="dd-table"
 				data-density={compact === true ? "compact" : undefined}
 				data-layout={fit === "columns" ? undefined : fit}
-				data-fit={props.fit === true ? "content" : undefined}
+				{...fitted(props.fit)}
 				role={cards ? "table" : undefined}
 				tabIndex={-1}
 				onPointerOver={nameCut}
@@ -87,7 +87,7 @@ export function TableTile(props: TileRendererProps) {
 					))}
 				</tbody>
 			</table>
-			<MoreRows {...more} rows={table} tile={props} className="dd-table-more" />
+			<MoreRows {...more} rows={table} row="tbody > tr" tile={props} className="dd-table-more" />
 		</>
 	);
 }

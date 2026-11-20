@@ -6,7 +6,7 @@ import { type BarRow, type BarSort, cleaned, ordered } from "./bars-data";
 import { layoutOf } from "./bars-layout";
 import { rowNodes } from "./bars-marks";
 import { describeBars, stopOf } from "./bars-words";
-import { hasRoom, leftOf, leftOut, rowsMore, rowsZero } from "./row-chart";
+import { hasRoom, leftOf, leftOut, rowsMore, rowsZero, sizingOf } from "./row-chart";
 
 // Ranked bars: one row per category, lying down so every name has room to be read, sorted by
 // value, each bar with its number at its end. There is no axis to look across to: the numbers
@@ -32,6 +32,10 @@ export type BarOptions = Header & {
 export function barChart(rows: readonly BarRow[], options: BarOptions, env: Env): Scene {
 	const { measure, focus } = options;
 	const all = ordered(cleaned(rows), options.sort);
+	if (env.sizing === true) {
+		const drawn = all.some((row) => row.value !== null);
+		return sizingOf(env, { header: options }, { count: all.length, drawn });
+	}
 	const layout = layoutOf(all, options, env);
 	const { frame, reach, x, kept, moreSlot, drawn, write, plot } = layout;
 	// With nothing to draw, or no room for a row, the chart is its header and its words, and

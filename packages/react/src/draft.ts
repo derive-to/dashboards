@@ -2,6 +2,7 @@ import type { CommandBody, DraftResponse, PublishResponse } from "@derive-to/das
 import { useRef, useState } from "react";
 import { DashboardsError } from "./client";
 import { useDashboards } from "./context";
+import { failureWords } from "./failure-words";
 import { isShifted } from "./marks";
 import type { Messages } from "./messages";
 
@@ -10,12 +11,11 @@ function failureText(failure: unknown, messages: Messages): string {
 	// fetch itself failed (offline, server down): the request never arrived, and the draft is as
 	// the server last saved it.
 	if (failure instanceof TypeError) return messages.unreachable;
-	if (!(failure instanceof DashboardsError))
-		return failure instanceof Error ? failure.message : String(failure);
+	if (!(failure instanceof DashboardsError)) return failureWords(failure, messages);
 	if (failure.code === "DRAFT_CONFLICT") return messages.draftChanged;
 	if (failure.code === "DRAFT_CLOSED") return messages.draftClosed;
 	if (failure.code === "REPLAY_REFUSED") return messages.replayRefused(failure.message);
-	return failure.message;
+	return failureWords(failure, messages);
 }
 
 /** How a draft request is going: running, or failed with what to tell the editor. */

@@ -2,11 +2,11 @@ import type { Env, Header } from "../data/types";
 import { bare, headerNodes } from "../layout/frame";
 import type { Scene } from "../scene/types";
 import { seriesPaint } from "../theme";
-import { cleaned, type DumbbellRow, type DumbbellSort, ordered } from "./dumbbell-data";
-import { layoutOf } from "./dumbbell-layout";
+import { anyValue, cleaned, type DumbbellRow, type DumbbellSort, ordered } from "./dumbbell-data";
+import { keyOver, layoutOf, rowRule } from "./dumbbell-layout";
 import { axisNodes, type DumbbellAt, rowNodes } from "./dumbbell-marks";
 import { describeDumbbell, stopOf, type Wording } from "./dumbbell-words";
-import { hasRoom, leftOf, leftOut, rowsMore } from "./row-chart";
+import { hasRoom, leftOf, leftOut, rowsMore, sizingOf } from "./row-chart";
 
 // A dumbbell: each thing's value then and now, one row per thing, lying down like ranked bars
 // so every name has room. The hollow dot is where it was, the filled dot where it is, and the
@@ -31,6 +31,11 @@ export function dumbbellChart(
 	env: Env,
 ): Scene {
 	const all = ordered(cleaned(rows), options.sort ?? "value");
+	if (env.sizing === true)
+		return sizingOf(env, rowRule(options, keyOver(options, env)), {
+			count: all.length,
+			drawn: anyValue(all),
+		});
 	const layout = layoutOf(all, options, env);
 	const { frame, plot, x, kept, zero } = layout;
 	// With nothing to draw, or no room for a row across or down, the chart is its header and its

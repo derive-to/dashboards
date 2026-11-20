@@ -1,4 +1,4 @@
-import type { Picks } from "@derive-to/dashboards-core";
+import type { Picks, TileResult } from "@derive-to/dashboards-core";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import { DashboardsProvider } from "../src/index";
@@ -40,14 +40,16 @@ it.each([
 // tile that reads every date whatever is picked (lifetime figures) says so, once dates are
 // picked: until then there is nothing for it to differ from.
 const everyDate = { widgetId: "w", columns: [], rows: [], status: "complete" as const, receipt };
-const spanIn = (picks: Picks) =>
+const spanOf = (result: TileResult, picks: Picks, shared?: string) =>
 	renderToStaticMarkup(
 		<DashboardsProvider locale="en-US" client={fakeClient([])}>
 			<ScopeContext.Provider value={{ dashboardId: "d", picks }}>
-				<Span result={everyDate} />
+				<Span result={result} shared={shared} />
 			</ScopeContext.Provider>
 		</DashboardsProvider>,
 	);
+const spanIn = (picks: Picks) => spanOf(everyDate, picks);
+const MONTH = { range: { last: 30, unit: "day", includeCurrent: true } } as const;
 
 it("says a tile that reads every date does, once the viewer has picked dates", () => {
 	const picked = spanIn({ range: { last: 30, unit: "day", includeCurrent: true } });
@@ -57,4 +59,14 @@ it("says a tile that reads every date does, once the viewer has picked dates", (
 it("says nothing of a tile's dates while no dates are picked, nor for a pick that is not of dates", () => {
 	expect(spanIn({})).toBe("");
 	expect(spanIn({ status: { op: "equals", values: ["open"] } })).toBe("");
+});
+
+it("says so too wherever the dashboard says dates of its own: beside them, a tile that says none is taken to share them", () => {
+	expect(spanOf(everyDate, {}, "2026-08-23T00:00:00Z|2026-11-21T00:00:00Z")).toContain(
+		'<p class="dd-tile-span">All time</p>',
+	);
+});
+
+it("does not say a tile reads every date when it read none: one the viewer may not see", () => {
+	expect(spanOf({ ...everyDate, unreadable: true }, MONTH)).toBe("");
 });

@@ -47,7 +47,10 @@ export type ChartProps = {
 	 * unless a theme says otherwise), past which its rows close up and then are counted. The box
 	 * then says so (`data-fit="content"`), for whatever sizes itself by what it holds. A chart
 	 * that fills any height it is given (over time, a grid of panels) asks for none and still
-	 * fills its box, as does one with no room to draw a row.
+	 * fills its box, as does one with no room to draw a row. So that its box is that tall before
+	 * it is measured, `draw` is first asked only for the height (`env.sizing`), which a chart of
+	 * rows answers without laying a row out; pass `fit` for a chart of rows, since any other is
+	 * laid out once more for nothing.
 	 */
 	fit?: boolean;
 	/**
@@ -138,7 +141,7 @@ function useDrillable(props: ChartProps, scene: Scene | undefined) {
  */
 export function Chart(props: ChartProps) {
 	const stage = useRef<HTMLDivElement>(null);
-	const { scene, said } = useScenes(props, stage);
+	const { scene, said, asked } = useScenes(props, stage);
 	const { lit, stop, handlers } = useChartEvents(scene, props, stage);
 	const open = offers(props, lit, stop);
 	const spoken = spokenOf(props, lit, stop);
@@ -151,10 +154,10 @@ export function Chart(props: ChartProps) {
 		<div
 			role="group"
 			aria-roledescription="chart"
-			{...boxOf({ props, said, drillable, open, described })}
+			{...boxOf({ props, said, asked, drillable, open, described })}
 			{...handlers}
 		>
-			<div ref={stage} className="dd-c-stage" style={stageOf(props, { scene, said })}>
+			<div ref={stage} className="dd-c-stage" style={stageOf(props, { scene, asked })}>
 				<Picture scene={scene} noPlot={props.noPlot} markKeys={props.markKeys !== false} />
 				{scene === undefined ? null : (
 					<LitLayer

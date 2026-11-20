@@ -3359,8 +3359,12 @@
 		font-weight: 560;
 		max-width: 260px;
 	}
-	.dd-fb-value[data-unset] {
+	/* With nothing picked the chip says the dashboard's dates, quieter than a pick, so it is
+	   not taken for one. */
+	.dd-fb-value[data-unset],
+	.dd-fb-pill [data-unset] {
 		font-weight: 500;
+		color: var(--dd-muted);
 	}
 	.dd-fb-value-text,
 	.dd-fb-option-text {

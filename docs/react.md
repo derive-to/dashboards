@@ -463,7 +463,8 @@ if (state) setDrill(state);
 
 ```tsx
 const d = useDrill({ state, onStateChange: (next, history) => setDrill(next) });
-// d.summary (value, clicked value, item count, share, what it can show), d.path (breadcrumbs),
+// d.summary (value, clicked value, item count, share, what it can show), d.path (breadcrumbs;
+// a step over several fields has `value: null` and one crumb per field in `parts`),
 // d.view, d.setView(view), d.open(selection), d.back(), d.goTo(step), d.close(),
 // d.shown (the view's answer), d.items { items, more(), hasMore, loadingMore }, d.status, d.retry(),
 // d.openEntry(entry) (a formula's measure, as its own drill)
@@ -991,7 +992,7 @@ While editing, tiles are always cards, with room to drag into.
 ### How tall a tile is
 
 A dashboard that is being read sizes a tile by what it holds, so no row is cut where nobody can
-see it is and no tile sits half empty:
+see it is, and a tile on its own rows is no taller than what is in it:
 
 - **A table** draws its first 12 rows, with Other and the total still under them, and a button
   for the rest ("Show 5 more of 17 rows"). **A list** draws its first 12 the same way; it has
@@ -1003,18 +1004,54 @@ see it is and no tile sits half empty:
 - **A chart over time** (a line, columns, an area, small multiples) has no height of its own:
   it keeps the rows its tile was given on the grid (`h`).
 
-Tiles side by side are as tall as the tallest of them. Until a tile's answer comes it has the
-rows it was given, so the page moves once, when it is drawn. While editing, every tile is the
-box you gave it on the grid, and what does not fit scrolls inside it.
+Tiles side by side are as tall as the tallest of them, since they share the grid's rows: a
+short chart beside a long table, or beside two tiles stacked, has bare room under what it
+holds. Put tiles of like height side by side, and give a short chart a row of its own, where
+that room would be large. Until a tile's answer comes it has the rows it was given, so the page
+moves once, when it is drawn. While editing, every tile is the box you gave it on the grid, and
+what does not fit scrolls inside it.
+
+A chart of many rows and a table of many rows hold back differently: the table draws 12 and a
+button for the rest; the chart closes its rows up to `--dd-fit-most` and then counts the ones
+left out under it ("Not drawn here: ..."), with no button. Known gap: a chart has no way to
+draw the rest in place; its rows are all in the table view and its CSV.
 
 A renderer of your own is told when to size itself: `fit` in its props is true on a dashboard
-that is being read. One that draws as much as it has then says so on its root element,
-`data-fit="content"`, and its tile is as tall as it; one that does not fills the rows its tile
-was given, as before.
+that is being read. One that draws as much as it has then says so on its root element by
+spreading `fitted(fit)` there (it is `data-fit="content"`, which the theme sizes a tile by, or
+nothing when the tile fills its box), and its tile is as tall as it; one that does not fills
+the rows its tile was given, as before.
 
 ```tsx
+import { fitted, type TileRendererProps } from "derive-dashboards/react";
+
 function MyRows({ answer, fit }: TileRendererProps) {
-	return <ol data-fit={fit ? "content" : undefined}>{/* every row */}</ol>;
+	return <ol {...fitted(fit)}>{/* every row */}</ol>;
+}
+```
+
+A renderer that draws with `<Chart>` passes `fit` on, for a chart of rows lying down (ranked
+bars, a funnel, a dumbbell, a waterfall, a heatmap): the chart is then as tall as its rows ask
+(`Scene.natural`, the height the kind says it wants with every row at its fullest), up to
+`--dd-fit-most`, and marks its own box. A chart that fills any height (a line, columns) asks
+for none; leave `fit` off it.
+
+```tsx
+import { barChart, type Env, measure } from "derive-dashboards/charts";
+import { Chart } from "derive-dashboards/charts-react";
+import type { TileRendererProps } from "derive-dashboards/react";
+
+const revenue = measure("Revenue", { currency: "USD" });
+const PLANS = [
+	{ label: "Pro", value: 30 },
+	{ label: "Team", value: 12 },
+	{ label: "Starter", value: 5 },
+];
+// A stable function: the chart is laid out again only when its size or `draw` changes.
+const draw = (env: Env) => barChart(PLANS, { measure: revenue }, env);
+
+function MyBars({ fit }: TileRendererProps) {
+	return <Chart draw={draw} fit={fit === true} />;
 }
 ```
 
@@ -1028,12 +1065,19 @@ do about it:
 - **Something in front of the handler turned the viewer away** (a 401 or a 403 with no handler
   behind it, which is what a session that ended while the page was open looks like): "Your
   session may have ended. Sign in again, then reload." (`messages.dashboardSignedOut`).
-- **Anything else** (the network, a 500, a path nothing answers): a "Try again" button.
+- **Nothing is mounted where the page asks** (a 404, or any other refusal, with no handler
+  behind it): "This page is not set up to load it. The browser's console says why."
+  (`messages.dashboardSetup`), and no "Try again", which could never pass.
+- **Anything that may pass on another try** (the network, a 500 or a 502 from anywhere, a
+  handler's 408, 425 or 429): a "Try again" button.
 
 When no handler answered, the client's own account of it (`NO_HANDLER`: where to mount the
-handler, which header to expose) is for whoever set the page up, so it is written to the
-browser's console and never shown on the page. To send a signed-out viewer to your sign-in page
-yourself, give the client your own `fetch` and act on the 401 there:
+handler, which header to expose, or that a sign-in layer answered in its place) is for whoever
+set the page up, so it is written to the browser's console and never shown on the page. That
+holds wherever a request can fail, not only while a dashboard loads: making a dashboard,
+restoring a version, saving a draft. There the page says the same viewer's words, or "Can't
+reach the server. Try again." (`messages.serverUnreachable`). To send a signed-out viewer to
+your sign-in page yourself, give the client your own `fetch` and act on the 401 there:
 
 ```ts
 const client = createDashboardsClient({

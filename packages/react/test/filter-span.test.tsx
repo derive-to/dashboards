@@ -1,9 +1,17 @@
 import type { Doc, Picks, TileAnswer } from "@derive-to/dashboards-core";
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
-import { Dashboard, type DashboardsClient, DashboardsProvider, FilterBar } from "../src/index";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+	type Components,
+	Dashboard,
+	type DashboardsClient,
+	DashboardsProvider,
+	FilterBar,
+	type FilterBarProps,
+	useSaysDates,
+} from "../src/index";
 import { doc, fakeClient, receipt } from "./fake";
-import { CONTROLS } from "./filter-fixtures";
+import { CONTROLS, phone } from "./filter-fixtures";
 
 afterEach(cleanup);
 
@@ -61,37 +69,111 @@ describe("the date control", () => {
 	});
 });
 
-describe("a dashboard with a date control", () => {
-	/** Two tiles answering for the same days. */
-	const ranged = (widgetId: string): TileAnswer => ({
-		widgetId,
-		columns: [{ id: "m1", role: "measure", label: "Open", type: "int" }],
-		rows: [[{ t: "int", v: "3" }]],
-		status: "complete",
-		receipt: {
-			...receipt,
-			range: { from: "2026-08-23T00:00:00Z", to: "2026-11-21T00:00:00Z" },
-		},
-	});
-	const both: Doc = {
-		...doc,
-		tabs: [{ id: "main", title: "Overview", layout: (doc.tabs[0]?.layout ?? []).slice(0, 2) }],
-	};
-	const client: DashboardsClient = {
-		...fakeClient([]),
-		getDashboard: (id) =>
-			Promise.resolve({ id, version: 0, document: both, can: { edit: false, manage: false } }),
-		async *tiles() {
-			await Promise.resolve();
-			yield { i: 0, ok: true, result: ranged("open") };
-			yield { i: 1, ok: true, result: ranged("byStatus") };
-			yield { done: true };
-		},
-	};
+/** Two tiles answering for the same days. */
+const ranged = (widgetId: string): TileAnswer => ({
+	widgetId,
+	columns: [{ id: "m1", role: "measure", label: "Open", type: "int" }],
+	rows: [[{ t: "int", v: "3" }]],
+	status: "complete",
+	receipt: {
+		...receipt,
+		range: { from: "2026-08-23T00:00:00Z", to: "2026-11-21T00:00:00Z" },
+	},
+});
+const both: Doc = {
+	...doc,
+	tabs: [{ id: "main", title: "Overview", layout: (doc.tabs[0]?.layout ?? []).slice(0, 2) }],
+};
+const datedClient = (): DashboardsClient => ({
+	...fakeClient([]),
+	getDashboard: (id) =>
+		Promise.resolve({ id, version: 0, document: both, can: { edit: false, manage: false } }),
+	async *tiles() {
+		await Promise.resolve();
+		yield { i: 0, ok: true, result: ranged("open") };
+		yield { i: 1, ok: true, result: ranged("byStatus") };
+		yield { done: true };
+	},
+});
 
+describe("the date control on a phone", () => {
+	const WEEK = { range: { last: 7, unit: "day", includeCurrent: true } } as const;
+	const onPhone = (picks: Picks, span?: string | null) => {
+		vi.stubGlobal("matchMedia", phone);
+		return bar(picks, span);
+	};
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	it("says the dates in the row, with nothing picked: the row is where the dashboard's dates are read", () => {
+		onPhone({}, SPAN);
+		expect(screen.getByRole("button", { name: `Created ${SPAN}` }).textContent).toBe(
+			`Created${SPAN}`,
+		);
+	});
+
+	it("says them beside a pick that names no dates of its own", () => {
+		const { container } = onPhone(WEEK, SPAN);
+		expect(screen.getByRole("button", { name: `Created Last 7 days, ${SPAN}` })).toBeTruthy();
+		expect(container.querySelector(".dd-fb-pill .dd-fb-span")?.textContent).toBe(SPAN);
+	});
+
+	it("says them in the sheet of every filter too, in place of each widget's own", () => {
+		onPhone({}, SPAN);
+		fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+		const row = within(screen.getByRole("dialog")).getByRole("button", { name: /Created/u });
+		expect(row.textContent).toBe(`Created${SPAN}`);
+		expect(screen.queryByText("Each widget's own")).toBeNull();
+	});
+
+	it("says each widget has its own when the tiles share none", () => {
+		onPhone({});
+		expect(screen.getByRole("button", { name: "Created Each widget's own" })).toBeTruthy();
+	});
+});
+
+describe("a bar of the host's own", () => {
+	const Own = () => <div data-testid="own-bar" />;
+	const Saying = () => {
+		useSaysDates();
+		return <div data-testid="own-bar" />;
+	};
+	/** The built-in bar with an option of the host's, as a host passes one. */
+	const Wrapped = (props: FilterBarProps) => <FilterBar {...props} pinned={0} />;
+	const shown = (Bar: Components["FilterBar"]) =>
+		render(
+			<DashboardsProvider client={datedClient()} locale="en-US" components={{ FilterBar: Bar }}>
+				<Dashboard id="default:acme" />
+			</DashboardsProvider>,
+		);
+
+	it("leaves the dates under the tabs, where they were: it may not say them", async () => {
+		const { container } = shown(Own);
+		await screen.findByTestId("own-bar");
+		await waitFor(() => {
+			expect(container.querySelector(".dd-span-all")?.textContent).toBe(SPAN);
+		});
+	});
+
+	it("that says it says the dates is the one place they are said", async () => {
+		const { container } = shown(Saying);
+		await screen.findByTestId("own-bar");
+		await screen.findAllByText("3");
+		expect(container.querySelector(".dd-span-all")).toBeNull();
+	});
+
+	it("that wraps the built-in bar says them as it does, with nothing more to say so", async () => {
+		const { container } = shown(Wrapped);
+		expect(await screen.findByRole("button", { name: `Change Created: ${SPAN}` })).toBeTruthy();
+		expect(container.querySelector(".dd-span-all")).toBeNull();
+	});
+});
+
+describe("a dashboard with a date control", () => {
 	it("says its tiles' dates in the control, once, and not again under the tabs", async () => {
 		const { container } = render(
-			<DashboardsProvider client={client} locale="en-US">
+			<DashboardsProvider client={datedClient()} locale="en-US">
 				<Dashboard id="default:acme" />
 			</DashboardsProvider>,
 		);

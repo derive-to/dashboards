@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 import useSWR from "swr";
 import { useDashboards } from "./context";
 import { Row } from "./DashboardListRow";
+import { failureWords } from "./failure-words";
 
 /** The SWR key of the dashboard list, refreshed whenever a dashboard is made, published or discarded. */
 export const LIST_KEY = "dd-list";
@@ -23,7 +24,7 @@ function useCreate(onOpen: (id: string) => void, refresh: () => Promise<void>) {
 			await refresh();
 			onOpen(draft.dashboardId);
 		} catch (failure) {
-			setError(failure instanceof Error ? failure.message : String(failure));
+			setError(failureWords(failure, messages));
 		} finally {
 			setMaking(false);
 		}

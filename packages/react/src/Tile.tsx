@@ -109,6 +109,12 @@ function TileBody(props: BodyProps) {
 	);
 }
 
+/** Whether a tile's answer was read: not refused, and not one the viewer may not see. */
+const wasRead = (
+	result: TileResult,
+): result is Exclude<TileResult, { error: unknown }> & { unreadable?: never } =>
+	!("error" in result) && result.unreadable !== true;
+
 /** The time a tile's answer covers, as a key two tiles share when they cover the same days. */
 export const spanKey = (result: TileResult | undefined): string | undefined => {
 	if (result === undefined || "error" in result) return undefined;
@@ -125,36 +131,41 @@ function useDatesPicked(): boolean {
 /**
  * The time a tile's answer covers, as it read it ("Oct 15 to Nov 14"), so a reader knows its
  * window. A tile covering the span most tiles do leaves it to the dashboard, which says it once.
- * A tile that reads every date says nothing of dates, until the viewer picks some: then it says
- * "All time", so a tile their pick does not move is not taken for one that is broken.
+ * A tile that reads every date says "All time" wherever a reader would take it to cover other
+ * dates: once the viewer picks some, so a tile their pick does not move is not taken for one
+ * that is broken, and wherever the dashboard says dates of its own (`shared`). A tile that read
+ * nothing (one the viewer may not see) says nothing of dates.
  */
 export function Span({ result, shared }: { result: Props["result"]; shared?: string | undefined }) {
 	const format = useDashboards();
 	const picked = useDatesPicked();
-	if (result === undefined || "error" in result) return null;
+	if (result === undefined || !wasRead(result)) return null;
 	const range = result.receipt.range;
 	if (range === undefined)
-		return picked ? <p className="dd-tile-span">{format.messages.tileAllTime}</p> : null;
+		return picked || shared !== undefined ? (
+			<p className="dd-tile-span">{format.messages.tileAllTime}</p>
+		) : null;
 	if (shared !== undefined && spanKey(result) === shared) return null;
 	const zone = result.receipt.calendar.timezone;
 	return <p className="dd-tile-span">{formatPeriod(range, format, zone)}</p>;
 }
 
 /**
- * The span most of the tiles cover, when at least two do and they are most of them: the
- * dashboard says it once and those tiles leave it out. None when the tiles disagree.
+ * The span most of the tiles cover: more than half of the tiles that read their data, those
+ * that read every date among them. The dashboard says it once and the tiles that cover it
+ * leave it out. None when the tiles disagree, or when most read every date.
  */
 export function sharedSpan(results: ReadonlyMap<string, TileResult>): string | undefined {
 	const counts = new Map<string, number>();
-	let spans = 0;
+	let read = 0;
 	for (const result of results.values()) {
+		if (!wasRead(result)) continue;
+		read += 1;
 		const key = spanKey(result);
-		if (key === undefined) continue;
-		spans += 1;
-		counts.set(key, (counts.get(key) ?? 0) + 1);
+		if (key !== undefined) counts.set(key, (counts.get(key) ?? 0) + 1);
 	}
 	const [top] = [...counts].toSorted((a, b) => b[1] - a[1]);
-	return top !== undefined && top[1] >= 2 && top[1] * 2 > spans ? top[0] : undefined;
+	return top !== undefined && top[1] * 2 > read ? top[0] : undefined;
 }
 
 /**

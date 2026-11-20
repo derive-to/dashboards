@@ -1,6 +1,6 @@
 import type { Env, Header } from "../data/types";
-import { aroundHeight, contentBox, LEAST_PLOT } from "../layout/frame";
-import type { Box } from "../scene/types";
+import { aroundHeight, bare, contentBox, LEAST_PLOT } from "../layout/frame";
+import type { Box, Scene } from "../scene/types";
 import { widest } from "../text/measure";
 import { SPACE, TEXT } from "../theme";
 
@@ -64,6 +64,28 @@ export type RowRule = {
 	labelsOf?: (shown: number) => readonly string[];
 };
 
+/**
+ * The height some rows ask for under a kind's rule: the header and the source, what the kind
+ * keeps above and below, and every row at its fullest. It turns on how many rows there are,
+ * never on the room given.
+ */
+const naturalOf = (rule: RowRule, count: number) =>
+	aroundHeight(rule.header) +
+	(rule.above ?? 0) +
+	count * (rule.most ?? ROW.most) +
+	(rule.below ?? 0);
+
+/**
+ * A chart of rows asked only how tall it would be (`Env.sizing`): its header alone, with the
+ * height its rows ask for when it has a value to draw. No row is laid out and nothing is said
+ * of them: this scene sizes a box, and is not one to read or to show.
+ */
+export function sizingOf(env: Env, rule: RowRule, rows: { count: number; drawn: boolean }): Scene {
+	const scene = bare(env, rule.header, "");
+	if (!rows.drawn || rows.count === 0) return scene;
+	return { ...scene, natural: naturalOf(rule, rows.count) };
+}
+
 /** Where the rows named by some labels go. */
 export function rowFrame(labels: readonly string[], rule: RowRule, env: Env): RowFrame {
 	const box = contentBox(env, rule.header);
@@ -85,7 +107,7 @@ export function rowFrame(labels: readonly string[], rule: RowRule, env: Env): Ro
 		rowHeight,
 		fit,
 		shown,
-		natural: aroundHeight(rule.header) + above + labels.length * tallest + below,
+		natural: naturalOf(rule, labels.length),
 		middle: (slot) => top + (slot + 0.5) * rowHeight,
 		band: (slot) => ({ x: 0, y: top + slot * rowHeight, width: env.width, height: rowHeight }),
 	};

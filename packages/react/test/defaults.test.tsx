@@ -66,6 +66,10 @@ const over = (from: string, to: string) =>
 		receipt: { range: { from, to } },
 	}) as unknown as TileResult;
 
+/** A tile answer that reads every date. */
+// SAFETY: sharedSpan reads only the receipt's range; the rest of an answer is not needed.
+const lifetime = { widgetId: "w", rows: [], columns: [], receipt: {} } as unknown as TileResult;
+
 describe("the span a dashboard says once", () => {
 	it("is the span most tiles cover", () => {
 		const results = new Map([
@@ -76,7 +80,7 @@ describe("the span a dashboard says once", () => {
 		expect(sharedSpan(results)).toBe("2026-10-18|2026-11-16");
 	});
 
-	it("is none when the tiles disagree or only one tile has a span", () => {
+	it("is none when the tiles disagree", () => {
 		expect(
 			sharedSpan(
 				new Map([
@@ -85,7 +89,32 @@ describe("the span a dashboard says once", () => {
 				]),
 			),
 		).toBeUndefined();
-		expect(sharedSpan(new Map([["a", over("2026-10-18", "2026-11-16")]]))).toBeUndefined();
+	});
+
+	it("is a lone tile's span: it is every tile there is", () => {
+		expect(sharedSpan(new Map([["a", over("2026-10-18", "2026-11-16")]]))).toBe(
+			"2026-10-18|2026-11-16",
+		);
+	});
+
+	it("is none when most tiles read every date: two of five tiles do not speak for the dashboard", () => {
+		const results = new Map([
+			["a", over("2026-10-18", "2026-11-16")],
+			["b", over("2026-10-18", "2026-11-16")],
+			["c", lifetime],
+			["d", lifetime],
+			["e", lifetime],
+		]);
+		expect(sharedSpan(results)).toBeUndefined();
+	});
+
+	it("does not count a tile that read nothing: one refused, or one the viewer may not see", () => {
+		const results = new Map([
+			["a", over("2026-10-18", "2026-11-16")],
+			["b", { ...lifetime, unreadable: true as const }],
+			["c", { widgetId: "w", error: { code: "FORBIDDEN", message: "No." } } as TileResult],
+		]);
+		expect(sharedSpan(results)).toBe("2026-10-18|2026-11-16");
 	});
 });
 

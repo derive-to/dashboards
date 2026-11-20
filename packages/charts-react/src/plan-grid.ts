@@ -116,6 +116,7 @@ export function gridPlan(props: TileRendererProps, drawn: Drawn, from: From): Pl
 	return {
 		drawn,
 		drew: "heatmap",
+		lying: true,
 		draw: (env) =>
 			gridChart(
 				grid.data,

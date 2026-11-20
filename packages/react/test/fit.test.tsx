@@ -71,6 +71,16 @@ describe("a table as tall as what it holds", () => {
 		expect(screen.queryByRole("button", { name: /more of/u })).toBeNull();
 	});
 
+	it("moves a keyboard to the first row it drew when its button goes: reading goes on from where it stopped", () => {
+		render(tableOf(long(ROWS_FITTED + 5), true));
+		const more = screen.getByRole("button", { name: "Show 5 more of 17 rows" });
+		more.focus();
+		fireEvent.click(more);
+		const first = screen.getByRole("table").querySelectorAll("tbody tr")[ROWS_FITTED];
+		expect(first?.children[0]?.textContent).toBe(`Row ${String(ROWS_FITTED)}`);
+		expect(first?.contains(document.activeElement)).toBe(true);
+	});
+
 	it("draws a table of as many rows or fewer whole, with no button", () => {
 		render(tableOf(long(ROWS_FITTED - 2), true));
 		expect(names()).toHaveLength(ROWS_FITTED);
@@ -93,6 +103,16 @@ describe("a list as tall as what it holds", () => {
 		expect(container.querySelector("ul")?.dataset["fit"]).toBe("content");
 		fireEvent.click(screen.getByRole("button", { name: "Show 3 more of 15 rows" }));
 		expect(container.querySelectorAll("li")).toHaveLength(ROWS_FITTED + 3);
+	});
+
+	it("moves a keyboard to the first row it drew when its button goes, not back to its top", () => {
+		const { container } = render(listOf(long(ROWS_FITTED + 3), true));
+		const more = screen.getByRole("button", { name: "Show 3 more of 15 rows" });
+		more.focus();
+		fireEvent.click(more);
+		const first = container.querySelectorAll("li")[ROWS_FITTED];
+		expect(first?.textContent).toContain(`Row ${String(ROWS_FITTED)}`);
+		expect(first?.contains(document.activeElement)).toBe(true);
 	});
 
 	it("that fills its box draws every row", () => {

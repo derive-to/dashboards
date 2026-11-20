@@ -13,6 +13,19 @@ export type ClientSchemas = {
 };
 
 /**
+ * What the client says of a failure no handler sent, to whoever set the page up. A 401 or a 403
+ * is most often a sign-in layer in front of the handler, turning away a session that ended; any
+ * other is most often nothing mounted at the path.
+ */
+function noHandler(response: Response): string {
+	const path = new URL(response.url || "http://x/").pathname;
+	const status = String(response.status);
+	if (response.status === 401 || response.status === 403)
+		return `Something in front of the dashboards handler answered ${path} (${status}): most often a sign-in layer turning away a session that ended. If the viewer is signed in, check that the handler is mounted at that path and that requests to it pass that layer.`;
+	return `No dashboards handler answered ${path} (${status}). Mount the handler at that path, or set the client's baseURL to where it is mounted. A server on another origin must also expose the dd-contract header.`;
+}
+
+/**
  * A server from another release: its answers are not read, whatever they hold. An answer with
  * no fingerprint is refused too when nothing else checks it (no schemas), so a proxy that strips
  * the header, or a cross-origin server that does not expose it, cannot turn the check off
@@ -25,7 +38,7 @@ export function checkContract(response: Response, schemas: ClientSchemas | undef
 	if (sent === null && !response.ok)
 		throw new DashboardsError(response.status, {
 			code: "NO_HANDLER",
-			message: `No dashboards handler answered ${new URL(response.url || "http://x/").pathname} (${String(response.status)}). Mount the handler at that path, or set the client's baseURL to where it is mounted. A server on another origin must also expose the dd-contract header.`,
+			message: noHandler(response),
 		});
 	if (sent === null && schemas === undefined)
 		throw new DashboardsError(502, {

@@ -23,6 +23,7 @@ import {
 	filterRules,
 	useControlValues,
 	useFilterFields,
+	useSaysDates,
 } from "derive-dashboards/react";
 import {
 	ArrowLeft,
@@ -740,30 +741,47 @@ function NumberPicker({
 
 type OpenProps = { open: boolean; setOpen: (open: boolean) => void };
 
+/**
+ * What the date chip says of the dashboard's dates (`span`): in place of a pick when there is
+ * none, and beside one that names no dates itself ("Last 30 days"). While the tiles' answers
+ * are on their way (`null`) a pick stands alone, and with none the chip says it is waiting.
+ */
+function datesSaid(pick: DateRange | undefined, span: string | null | undefined) {
+	if (pick === undefined)
+		return { text: span === null ? "…" : (span ?? NO_DATES), beside: undefined };
+	return { text: rangeLabel(pick), beside: "last" in pick ? (span ?? undefined) : undefined };
+}
+
 function DateChip({
 	control,
 	pick,
+	span,
 	onPick,
 	open,
 	setOpen,
 }: {
 	control: DateControl;
 	pick: DateRange | undefined;
+	span: string | null | undefined;
 	onPick: (r?: DateRange) => void;
 } & OpenProps) {
-	const text = pick === undefined ? NO_DATES : rangeLabel(pick);
+	const { text, beside } = datesSaid(pick, span);
+	const spoken = beside === undefined ? text : `${text}, ${beside}`;
 	return (
 		<Popover open={open} onOpenChange={setOpen}>
 			<ChipFrame
 				icon={CalendarDays}
 				label={control.label}
-				summary={`${control.label}: ${text}`}
-				valueLabel={`Change ${control.label} dates: ${text}`}
+				summary={`${control.label}: ${spoken}`}
+				valueLabel={`Change ${control.label} dates: ${spoken}`}
 				value={
 					<>
 						<span className={pick === undefined ? "font-normal text-muted-foreground" : ""}>
 							{text}
 						</span>
+						{beside === undefined ? null : (
+							<span className="font-normal text-muted-foreground">{beside}</span>
+						)}
 						<ChevronDown className="size-3 text-muted-foreground" aria-hidden />
 					</>
 				}
@@ -1208,8 +1226,12 @@ export function DashboardFilterBar({
 	picks,
 	onChange,
 	timezone,
+	span,
 	...options
 }: FilterBarProps & DashboardFilterBarOptions) {
+	// Its date chip says the dashboard's dates (`span`), so the dashboard leaves them out under
+	// its tabs.
+	useSaysDates();
 	const fields = useFilterFields(controls);
 	const [adding, setAdding] = useState(false);
 	// One picker open at a time, kept open while its chip turns from empty to set.
@@ -1284,6 +1306,7 @@ export function DashboardFilterBar({
 						<DateChip
 							control={date}
 							pick={datePick}
+							span={span}
 							{...openProps(date.id)}
 							onPick={(r) => {
 								setPick(date.id, r);

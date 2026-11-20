@@ -113,7 +113,8 @@ export function crumbText(c: DrillCrumb, format: Format, timeZone: string | unde
 			.join(" · ");
 	const marked = markedText(c, messages);
 	if (marked !== undefined) return marked;
-	if (c.value === null) return messages.drillNone(c.label);
+	// No value, or an empty text: named by its field, as the row it was opened from names it.
+	if (c.value === null || c.value === "") return messages.drillNone(c.label);
 	if (c.kind === "time" && typeof c.value === "string") {
 		const date = formatInstantAt(c.value, c.grain ?? "day", format.locale, timeZone);
 		return c.grain === "week" ? messages.drillWeekOf(date) : date;
@@ -140,7 +141,7 @@ export function Crumbs(props: {
 						>
 							{i === props.path.length - 1 ? (
 								<span>
-									{c.kind === "group" && !c.parts && c.value !== null ? (
+									{c.kind === "group" && !c.parts && c.value !== null && c.value !== "" ? (
 										<small className="dd-sr-only">{c.label} </small>
 									) : null}
 									{crumbText(c, format, props.timeZone)}

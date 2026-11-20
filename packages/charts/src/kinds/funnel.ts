@@ -4,10 +4,10 @@ import { bare, headerNodes } from "../layout/frame";
 import type { Scene } from "../scene/types";
 import { seriesPaint } from "../theme";
 import { cleaned, type FunnelStep, flowOf } from "./funnel-data";
-import { layoutOf } from "./funnel-layout";
+import { layoutOf, rowRule } from "./funnel-layout";
 import { type FunnelAt, rateNodes, ratesWritten, rowNodes } from "./funnel-marks";
 import { describeFunnel, stopOf } from "./funnel-words";
-import { hasRoom, leftOf, leftOut, rowsMore, rowsZero } from "./row-chart";
+import { hasRoom, leftOf, leftOut, rowsMore, rowsZero, sizingOf } from "./row-chart";
 
 // A funnel as honest lengths: one bar per step, every bar starting at the same edge, its length
 // the step's value on a scale from zero. Behind each bar, a pale bar as long as the step before
@@ -27,6 +27,10 @@ export type FunnelOptions = Header & {
 export function funnelChart(given: readonly FunnelStep[], options: FunnelOptions, env: Env): Scene {
 	const { measure } = options;
 	const steps = cleaned(given);
+	if (env.sizing === true) {
+		const drawn = steps.some((step) => step.value !== null);
+		return sizingOf(env, rowRule(options), { count: steps.length, drawn });
+	}
 	const percent = percentText(env.locale);
 	const flow = flowOf(
 		steps.map((s) => s.value),

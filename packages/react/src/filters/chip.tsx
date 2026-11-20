@@ -2,6 +2,7 @@ import type { Control } from "@derive-to/dashboards-core";
 import { useRef } from "react";
 import { rangeOf, useBar, useSummary, useWords, valuePickOf } from "./context";
 import { DatePicker } from "./dates";
+import { datesSentence, useDates } from "./dates-said";
 import { chosenOf, flipped, isNumber, toggled } from "./logic";
 import { NumberPicker } from "./number";
 import { OperatorMenu } from "./operator";
@@ -56,31 +57,6 @@ export function Picker({
 			}}
 		/>
 	);
-}
-
-/** In place of dates not known yet: the tiles' answers are on their way. */
-const WAITING = "…";
-
-/** What a date control with no pick says: the dates most tiles cover, a mark while they are not known, or that there are none. */
-function unpicked(dates: string | null | undefined, none: string): string {
-	if (dates === null) return WAITING;
-	return dates ?? none;
-}
-
-/**
- * What a date control says of the dashboard's dates: the dates most tiles cover (`span`), in
- * place of a pick when there is none, and beside one that names no dates itself ("Last 30
- * days"). A pick of dates says them already; while the dates are not known yet a pick stands
- * alone.
- */
-function useDates(control: Control, said: string | undefined) {
-	const { picks, span } = useBar();
-	const words = useWords();
-	const dates = control.kind === "date_range" ? span : undefined;
-	if (said === undefined) return { text: unpicked(dates, words.widgetDates), beside: undefined };
-	const range = rangeOf(picks, control.id);
-	const relative = range !== undefined && "last" in range;
-	return { text: said, beside: relative ? (dates ?? undefined) : undefined };
 }
 
 /** What a chip's value segment shows: the chosen values with their marks, or the pick in words. */
@@ -156,8 +132,7 @@ function SetChip({
 	const { fields, picks, setPick } = useBar();
 	const pick = valuePickOf(picks, control.id);
 	const operator = control.kind === "filter" && pick !== undefined && !isNumber(control, fields);
-	const { text, beside } = useDates(control, said);
-	const now = beside === undefined ? text : `${text}, ${beside}`;
+	const now = datesSentence(useDates(control, said));
 	return (
 		<fieldset className="dd-fb-chip" aria-label={`${control.label} ${now}`}>
 			<FieldSegment control={control} open={open} toggle={toggle} />

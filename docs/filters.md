@@ -61,9 +61,13 @@ of its tiles cover ("Aug 23 to Nov 20") in place of "Each widget's own", which i
 the tiles share none; beside a preset, the dates it came to ("Last 30 days", then "Oct 22 to Nov
 20" in quieter type). Those are the dates of the answers the tiles have now: after a pick of
 other dates the control says the pick alone until the tiles answer, never the dates of the pick
-before, and a filter's pick, which changes no dates, leaves them as they are. A tile that covers
-other dates says its own under its title, and once
-dates are picked a tile that reads every date whatever is picked says "All time"
+before, and a filter's pick, which changes no dates, leaves them as they are. On a phone the
+control is the first pill of the filter row, set or not, and says the same there and in the
+sheet of every filter. "Most" is more than half of the tiles that read their data, the tiles
+that read every date among them: a dashboard of one tile says that tile's dates, and one where
+most tiles read every date says "Each widget's own". A tile that covers
+other dates says its own under its title, and wherever the dashboard says dates of its own, or
+dates are picked, a tile that reads every date whatever is picked says "All time"
 (`messages.tileAllTime`). Calendar picks travel as plain days (`2026-10-01`) and the server reads them in the
 dashboard's time zone, which the picker names ("Days in America/New York"); "today" is today
 there too, so a range never shifts by a day. Future days can be picked, for scheduled work.
@@ -262,7 +266,21 @@ put your changes back from the diff).
 `components.FilterBar` takes any component with `FilterBarProps` (`controls`, `picks`,
 `onChange`, `timezone`, and `span`: the dates most tiles cover, as text, for your date control
 to say; undefined when the tiles share none, and null while their answers to another tab or to
-other dates are still on their way, when it should say neither). It is mounted where the built-in bar is: in the header, in
+other dates are still on their way, when it should say neither). A bar that says `span` tells
+the dashboard so with `useSaysDates()`, and the dashboard then leaves the dates out under its
+tabs; a bar that does not keeps that line, so the dates are always said somewhere, and once:
+
+```tsx
+import { type FilterBarProps, useSaysDates } from "derive-dashboards/react";
+
+function MyBar({ controls, picks, onChange, span }: FilterBarProps) {
+	useSaysDates();
+	/* a date control that reads `span` */
+}
+```
+
+The built-in bar calls it, so a bar that only wraps the built-in one to pass options need not;
+the shadcn copy calls it too. It is mounted where the built-in bar is: in the header, in
 `.dd-header-controls`, at the end of the title's row beside Share and Edit, as wide as its
 content. A bar of yours that wants a line of its own takes one with a rule of yours:
 

@@ -32,6 +32,12 @@ export type FunnelLayout = {
 	plot: Box;
 };
 
+/** A funnel's rows: a row may grow by the room the words between two bars take, past a bar row's most. */
+export const rowRule = (options: FunnelOptions) => ({
+	header: options,
+	most: ROW.most + TALKING - ROW.between,
+});
+
 /** Where the steps go and which of them are drawn. */
 export function layoutOf(
 	steps: readonly FunnelStep[],
@@ -39,11 +45,9 @@ export function layoutOf(
 	env: Env,
 ): FunnelLayout {
 	const values = steps.flatMap((s) => (s.value === null ? [] : [s.value]));
-	// A funnel row may grow by the room the words between two bars take, past a bar row's most.
-	const most = ROW.most + TALKING - ROW.between;
 	const frame = rowFrame(
 		steps.map((s) => s.label),
-		{ header: options, most },
+		rowRule(options),
 		env,
 	);
 	const written = steps.filter((s) => s.value !== null).map((s) => stepText(s, options.measure));

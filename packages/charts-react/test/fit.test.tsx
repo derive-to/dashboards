@@ -3,6 +3,7 @@ import { barChart, lineChart, measure, timeBuckets } from "@derive-to/dashboards
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { Chart } from "../src/index";
+import { stubResizeObserver } from "./stubs";
 
 afterEach(cleanup);
 
@@ -61,6 +62,29 @@ describe("a chart told to fit", () => {
 		const { container } = render(<Chart draw={bars} width={480} height={200} fit />);
 		expect(stage(container)?.style.height).toBe("200px");
 		expect(screen.getByRole("group").dataset["fit"]).toBeUndefined();
+	});
+});
+
+describe("a chart told to fit, mounted in a browser", () => {
+	// The test page has no observer of its own: the stub is taken away again.
+	afterEach(() => {
+		Reflect.deleteProperty(globalThis, "ResizeObserver");
+	});
+
+	it("lays its rows out once: it asks only how tall it would be before its box is measured", () => {
+		const envs: Env[] = [];
+		const counted = (env: Env) => {
+			envs.push(env);
+			return bars(env);
+		};
+		// The stage is as tall as the rows ask before it is measured, so that is the box measured.
+		stubResizeObserver(480, 102);
+		const { container } = render(<Chart draw={counted} fit />);
+		expect(stage(container)?.style.height).toBe("102px");
+		expect(container.querySelector("svg")).not.toBeNull();
+		const laidOut = envs.filter((env) => env.sizing !== true);
+		expect(laidOut.map(({ width, height }) => [width, height])).toEqual([[480, 102]]);
+		expect(envs.filter((env) => env.sizing === true)).toHaveLength(1);
 	});
 });
 

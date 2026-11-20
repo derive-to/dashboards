@@ -2,6 +2,7 @@ import type { Control } from "@derive-to/dashboards-core";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { useDashboards } from "../context";
+import { useSaysDates } from "../says-dates";
 import { Chip } from "./chip";
 import { BarContext, type BarState, type FilterBarOptions, useBar, useWords } from "./context";
 import { type FilterBarProps, useFilterFields } from "./hooks";
@@ -116,6 +117,9 @@ export function FilterBar({
 	span,
 	...options
 }: FilterBarProps & FilterBarOptions) {
+	// Its date control says the dashboard's dates at every width, so the dashboard says them
+	// nowhere else.
+	useSaysDates();
 	const fields = useFilterFields(controls);
 	const narrow = useNarrow();
 	const { setPick, removeLast, reset, undo, takeBack } = useBarPicks(controls, picks, onChange);

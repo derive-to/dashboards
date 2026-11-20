@@ -1,7 +1,8 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	Dashboard,
+	DashboardList,
 	type DashboardsClient,
 	DashboardsError,
 	DashboardsProvider,
@@ -20,8 +21,9 @@ afterEach(() => {
 // host's sign-in layer answers in the handler's place, so it goes to the console, and the page
 // says what a viewer can do.
 
-const SETUP =
-	"No dashboards handler answered /api/dashboards/dashboards/get (401). Mount the handler at that path.";
+/** The client's account of a path nothing answered at. Each is told to the console once, so each test has its own. */
+const setup = (path: string) =>
+	`No dashboards handler answered ${path} (401). Mount the handler at that path.`;
 
 const failing = (status: number, code: string, message: string): DashboardsClient => ({
 	...fakeClient([]),
@@ -38,7 +40,7 @@ const board = (client: DashboardsClient) =>
 describe("a dashboard no handler answered for", () => {
 	it("tells a viewer whose session ended to sign in again, and keeps the setup advice for the console", async () => {
 		const logged = vi.spyOn(console, "error").mockImplementation(() => {});
-		board(failing(401, "NO_HANDLER", SETUP));
+		board(failing(401, "NO_HANDLER", setup("/a/get")));
 		const alert = await screen.findByRole("alert");
 		expect(alert.textContent).toContain("This dashboard could not be loaded.");
 		expect(alert.textContent).toContain("Your session may have ended. Sign in again, then reload.");
@@ -47,11 +49,52 @@ describe("a dashboard no handler answered for", () => {
 		expect(logged.mock.calls.flat().join(" ")).toContain("Mount the handler at that path");
 	});
 
-	it("offers to try again where the answer was not about who is asking", async () => {
+	it("says the page is not set up, and offers no retry that could never pass, where nothing is mounted at the path", async () => {
+		const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+		board(failing(404, "NO_HANDLER", setup("/b/get")));
+		const alert = await screen.findByRole("alert");
+		expect(alert.textContent).toContain(
+			"This page is not set up to load it. The browser's console says why.",
+		);
+		expect(alert.textContent).not.toContain("Mount the handler");
+		expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+		expect(logged.mock.calls.flat().join(" ")).toContain("Mount the handler at that path");
+	});
+
+	it("offers to try again where the answer was a server's that may pass", async () => {
 		vi.spyOn(console, "error").mockImplementation(() => {});
-		board(failing(404, "NO_HANDLER", SETUP));
+		board(failing(502, "NO_HANDLER", setup("/c/get")));
 		const alert = await screen.findByRole("alert");
 		expect(alert.textContent).not.toContain("Mount the handler");
+		expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+	});
+});
+
+describe("an action no handler answered for", () => {
+	it("tells a signed-out editor to sign in again, not where to mount the handler", async () => {
+		const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+		const client: DashboardsClient = {
+			...fakeClient([]),
+			listDashboards: () => Promise.resolve({ dashboards: [], can: { create: true } }),
+			newDashboard: () =>
+				Promise.reject(new DashboardsError(401, { code: "NO_HANDLER", message: setup("/d/new") })),
+		};
+		render(
+			<DashboardsProvider client={client} locale="en-US">
+				<DashboardList onOpen={() => {}} />
+			</DashboardsProvider>,
+		);
+		fireEvent.click(await screen.findByRole("button", { name: "+ New dashboard" }));
+		const alert = await screen.findByRole("alert");
+		expect(alert.textContent).toBe("Your session may have ended. Sign in again, then reload.");
+		expect(logged.mock.calls.flat().join(" ")).toContain("Mount the handler at that path");
+	});
+});
+
+describe("a dashboard the handler could not answer for just now", () => {
+	it("offers to try again: a refusal for asking too often passes later", async () => {
+		board(failing(429, "RATE_LIMITED", "Too many requests."));
+		await screen.findByRole("alert");
 		expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
 	});
 });

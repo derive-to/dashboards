@@ -95,7 +95,9 @@ export type DrillSummary = {
 /**
  * One selection of the path as a breadcrumb reads it: its fields and its values. A total (the
  * whole tile, a row's or a column's) is `total`, with no label of its own. A selection of more
- * than one step (a segment and its Other) lists each in `parts`.
+ * than one field (a row of several fields, a segment and its Other) lists each in `parts`, one
+ * level deep, each with its own label and value; the crumb itself then has `value: null` and a
+ * label that joins its parts' ("Offer type · Coupon"). Read `parts` where there are any.
  */
 export type DrillCrumb = {
 	label: string;

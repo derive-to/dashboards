@@ -1,5 +1,6 @@
 import type { TileAnswer } from "@derive-to/dashboards-core";
 import { type RefObject, useState } from "react";
+import { flushSync } from "react-dom";
 import { formatCell } from "../format";
 import type { TileRendererProps } from "./props";
 import { ROWS_DRAWN, ROWS_FITTED } from "./table-measure";
@@ -32,26 +33,44 @@ type MoreProps = {
 	hidden: number;
 	of: number;
 	onMore: () => void;
-	/** What takes focus when the last rows are drawn and this button goes. */
+	/** What holds the rows, and which of its elements are rows (a CSS selector), in their order. */
 	rows: RefObject<HTMLElement | null>;
+	row: string;
 	tile: TileRendererProps;
 	className: string;
 };
 
+/**
+ * Focus for a row: the row itself where it takes focus (one that opens), else the first thing
+ * in it that does (its link), else the row, made to take it.
+ */
+function focusRow(row: HTMLElement): void {
+	const inside = row.matches("[tabindex]")
+		? row
+		: row.querySelector<HTMLElement>("a[href], button, [tabindex]");
+	if (inside === null) row.tabIndex = -1;
+	(inside ?? row).focus();
+}
+
 /** Under rows of which only the first are drawn: the button that draws more. Nothing under rows drawn whole. */
-export function MoreRows({ hidden, of, onMore, rows, tile, className }: MoreProps) {
+export function MoreRows({ hidden, of, onMore, rows, row, tile, className }: MoreProps) {
 	if (hidden <= 0) return null;
 	const written = (count: number) => formatCell(count, { type: "int" }, tile);
+	const press = () => {
+		if (hidden > ROWS_DRAWN) {
+			onMore();
+			return;
+		}
+		// The final page removes this button, and focus with it. It goes to the first row just
+		// drawn, where reading stopped, not back to the top: so the rows are drawn at once.
+		const drawn = of - hidden;
+		flushSync(onMore);
+		const first = rows.current?.querySelectorAll<HTMLElement>(row)[drawn];
+		if (first === undefined) rows.current?.focus();
+		else focusRow(first);
+	};
 	return (
-		<button
-			type="button"
-			className={className}
-			onClick={() => {
-				// Return focus to the rows when the final page removes this button.
-				if (hidden <= ROWS_DRAWN) rows.current?.focus();
-				onMore();
-			}}
-		>
+		<button type="button" className={className} onClick={press}>
 			{tile.messages.showMoreRows(written(Math.min(hidden, ROWS_DRAWN)), written(of))}
 		</button>
 	);

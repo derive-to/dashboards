@@ -46,6 +46,14 @@ export type Messages = ReviewMessages &
 		 * most often a session that ended while the page was open.
 		 */
 		dashboardSignedOut: string;
+		/**
+		 * After `dashboardFailed`, when nothing is mounted where the page asks (a 404 with no
+		 * handler behind it): the page is set up wrong, which a retry does not change. What is
+		 * missing is written to the browser's console.
+		 */
+		dashboardSetup: string;
+		/** An action that never reached the server, or met a server that could not answer just now. */
+		serverUnreachable: string;
 		/** A dashboard already shown, while the server cannot be reached. */
 		dashboardUnreachable: string;
 		/** A dashboard this viewer cannot find: never published, removed, or not shared with them. */

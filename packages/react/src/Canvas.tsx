@@ -5,6 +5,7 @@ import type { DashboardProps } from "./Dashboard";
 import { datesKey, datesShown, sharedAnswer, useDatesKept } from "./dates-shown";
 import { Grid } from "./Grid";
 import { Header } from "./Header";
+import { SaysDatesContext, useDatesSaid } from "./says-dates";
 import { Span } from "./Tile";
 import type { Board } from "./useBoard";
 import { linkTo } from "./view";
@@ -72,7 +73,7 @@ function answeredZone(results: ReadonlyMap<string, TileResult>): string | undefi
 	return undefined;
 }
 
-/** Whether the dashboard has a control that picks its dates: it is then where the dates are said. */
+/** Whether the dashboard has a control that picks its dates. */
 const pickedDates = (doc: Doc) => doc.controls.some((control) => control.kind === "date_range");
 
 /**
@@ -96,11 +97,11 @@ function Filters({ board, doc, tab }: { board: Board; doc: Doc; tab: Tab }) {
 }
 
 /**
- * The span most tiles cover, said once over the grid, on a dashboard with no control that picks
- * its dates (one with such a control says it there); the tiles that cover it leave it out.
+ * The span most tiles cover, said once over the grid, unless the date control says it; the
+ * tiles that cover it leave it out.
  */
-function DashboardSpan({ results }: { results: ReadonlyMap<string, TileResult> }) {
-	const one = sharedAnswer(results);
+function DashboardSpan(props: { inControl: boolean; results: ReadonlyMap<string, TileResult> }) {
+	const one = props.inControl ? undefined : sharedAnswer(props.results);
 	return one === undefined ? null : (
 		<div className="dd-span-all">
 			<Span result={one} />
@@ -121,8 +122,11 @@ export function Canvas(props: {
 	const add = () => {
 		props.onBuild({});
 	};
+	// The dates are said in the date control when the bar drawing it says it says them, and
+	// under the tabs when no bar does: always somewhere, and once.
+	const dates = useDatesSaid();
 	return (
-		<>
+		<SaysDatesContext.Provider value={dates.claim}>
 			<Header
 				doc={shown.doc}
 				version={board.version}
@@ -138,7 +142,10 @@ export function Canvas(props: {
 			/>
 			<Dropped names={view.dropped} />
 			<Tabs doc={shown.doc} current={shown.tab} onSelect={view.setTab} />
-			{pickedDates(shown.doc) ? null : <DashboardSpan results={board.tiles.results} />}
+			<DashboardSpan
+				inControl={pickedDates(shown.doc) && dates.said}
+				results={board.tiles.results}
+			/>
 			{edit.draft === undefined || !emptyTab(shown) ? null : <EmptyTab onAdd={add} />}
 			<Grid
 				doc={shown.doc}
@@ -155,6 +162,6 @@ export function Canvas(props: {
 					props.onBuild({ widgetId });
 				}}
 			/>
-		</>
+		</SaysDatesContext.Provider>
 	);
 }

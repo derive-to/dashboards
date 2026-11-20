@@ -45,14 +45,15 @@ const fits = (cell: Cell, measure: Measure, env: Env) =>
 	env.measure(measure.tick(cell.value), TEXT.value) <= cell.box.width - INSET.across &&
 	cell.box.height >= TEXT.value.size + INSET.down;
 
+/** A grid's rows: the columns' names over them, and a cell no taller than reads as one. */
+export const rowRule = (options: GridOptions) => ({ header: options, above: HEAD, most: TALLEST });
+
 /** Where the rows, the sizes and the cells go. */
 export function layoutOf(data: GridData, options: GridOptions, env: Env): GridLayout {
 	const frame = rowFrame(
 		data.rows.map((row) => row.label),
 		{
-			header: options,
-			above: HEAD,
-			most: TALLEST,
+			...rowRule(options),
 			...(options.rowTitle === undefined ? {} : { also: [options.rowTitle] }),
 		},
 		env,

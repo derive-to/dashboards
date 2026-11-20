@@ -14,7 +14,10 @@ import { revenue } from "./every-kind-cases";
  * - the height it asks for does not depend on the height it was given;
  * - drawn at that height, it leaves no row out, and asks for the same height again;
  * - given more than it asks for, its rows grow no further: the plot is as tall as at its own;
- * - a chart that fills whatever height it is given (over time, a stat, dots, bins) asks for none.
+ * - a chart that fills whatever height it is given (over time, a stat, dots, bins) asks for none;
+ * - asked only how tall it would be (`Env.sizing`), it says the same height as when it is laid
+ *   out with room for a row, and none when it has nothing to draw: a box sized by that answer
+ *   is the box its picture then asks for.
  */
 const ROWS = ["ranked bars", "dumbbell", "funnel", "waterfall", "grid"] as const;
 const FILLS = ["line", "column", "area", "multiples", "stat", "scatter", "histogram"] as const;
@@ -65,6 +68,20 @@ describe("a chart of rows says the height its rows ask for", () => {
 				expect(draw(given, width, asked + spare).plot.height).toBe(
 					draw(given, width, asked).plot.height,
 				);
+			}),
+		);
+	});
+
+	it.each(ROWS)("%s: asked only how tall, it says what it asks for laid out", (kind) => {
+		const found = KINDS[kind];
+		if (found === undefined) throw new Error(`no kind ${kind}`);
+		fc.assert(
+			fc.property(fc.array(numbers, { maxLength: 40 }), widths, (given, width) => {
+				const room = sized(width, 320);
+				const asked = found.from(given, revenue, { ...room, sizing: true });
+				expect(asked.natural).toBe(found.from(given, revenue, room).natural);
+				// It lays no row out: its header alone.
+				expect(asked.hover).toBeUndefined();
 			}),
 		);
 	});

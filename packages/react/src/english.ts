@@ -36,6 +36,8 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 	tileAllTime: "All time",
 	dashboardFailed: "This dashboard could not be loaded.",
 	dashboardSignedOut: "Your session may have ended. Sign in again, then reload.",
+	dashboardSetup: "This page is not set up to load it. The browser's console says why.",
+	serverUnreachable: "Can't reach the server. Try again.",
 	dashboardUnreachable:
 		"Can't reach the server. Showing what was last loaded; it updates when the connection is back.",
 	dashboardMissing: "This dashboard isn't here. It may not be published yet, or it was removed.",

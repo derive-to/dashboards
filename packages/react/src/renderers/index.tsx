@@ -18,6 +18,7 @@ import type { TileRenderer, TileRendererProps } from "./props";
 import { TableTile } from "./table";
 
 export { exactDigits } from "./exact";
+export { fitted } from "./props";
 export { TableTile } from "./table";
 export type { TileRenderer, TileRendererProps };
 
