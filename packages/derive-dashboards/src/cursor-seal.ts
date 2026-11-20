@@ -29,19 +29,37 @@ export async function macKey(secret: string | undefined): Promise<SealKey> {
 	return crypto.subtle.importKey("raw", raw, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
 }
 
+/** Bytes turned into a string at a time: few strings, and well under any engine's argument limit. */
+const PIECE = 0x1000;
+
+/**
+ * Bytes as one character each (a binary string, what `btoa` reads), a piece at a time: one
+ * string per byte cost 6 to 12 times as long (`examples/acme/bench/README.md`).
+ */
+function binary(bytes: Uint8Array): string {
+	const pieces: string[] = [];
+	for (let at = 0; at < bytes.length; at += PIECE) {
+		const piece = bytes.subarray(at, at + PIECE);
+		// Bytes are code units below 256, which `fromCodePoint` would only range-check, at twice
+		// the cost; `apply` reads any array-like of numbers, a Uint8Array included.
+		// oxlint-disable-next-line unicorn/prefer-code-point, typescript/no-unsafe-type-assertion
+		pieces.push(String.fromCharCode.apply(null, piece as unknown as number[]));
+	}
+	return pieces.join("");
+}
+
+/** Bytes as URL-safe base64 with no padding (RFC 4648 section 5), in every runtime. */
 export const base64url = (bytes: Uint8Array) =>
-	btoa(Array.from(bytes, (b) => String.fromCodePoint(b)).join(""))
-		.replaceAll("+", "-")
-		.replaceAll("/", "_")
-		.replace(/=+$/u, "");
+	btoa(binary(bytes)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/u, "");
 
-const fromBase64url = (text: string) =>
-	Uint8Array.from(
-		atob(text.replaceAll("-", "+").replaceAll("_", "/")),
-		(c) => c.codePointAt(0) ?? 0,
-	);
+/** URL-safe base64 read back to its bytes. */
+export function fromBase64url(text: string): Uint8Array<ArrayBuffer> {
+	const raw = atob(text.replaceAll("-", "+").replaceAll("_", "/"));
+	const bytes = new Uint8Array(raw.length);
+	for (let at = 0; at < raw.length; at++) bytes[at] = raw.codePointAt(at) ?? 0;
+	return bytes;
+}
 
-/** A text's HMAC under the key, as 22 URL-safe characters (128 bits): stable, and not reversible without the key. */
 /**
  * A keyed digest in hex: what a receipt names its query by. Keyed, so a person who can guess the
  * query's hidden parts (an Other step's kept names) cannot test a guess against it offline.
@@ -51,6 +69,7 @@ export async function macHex(key: SealKey, text: string): Promise<string> {
 	return Array.from(new Uint8Array(signed), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+/** A text's HMAC under the key, as 22 URL-safe characters (128 bits): stable, and not reversible without the key. */
 export async function mac(key: SealKey, text: string): Promise<string> {
 	const signed = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(text));
 	return base64url(new Uint8Array(signed).slice(0, 16));
