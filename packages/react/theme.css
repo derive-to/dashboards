@@ -597,6 +597,27 @@
 		font-size: 13px;
 		text-align: center;
 	}
+	/* A dashboard whose document is not read yet: the word Loading over three tile shapes. */
+	.dd-dashboard-loading {
+		display: grid;
+		gap: var(--dd-gap);
+		padding: var(--dd-gap);
+	}
+	.dd-dashboard-loading > .dd-tile-state {
+		height: auto;
+		justify-items: start;
+	}
+	.dd-skeleton {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+		gap: var(--dd-gap);
+	}
+	.dd-skeleton > span {
+		height: calc(var(--dd-row) * 2);
+		border-radius: var(--dd-radius);
+		background: var(--dd-surface);
+		border: 1px solid var(--dd-line);
+	}
 	.dd-tile-error {
 		color: var(--dd-danger);
 	}
@@ -633,6 +654,25 @@
 	.dd-number-label {
 		color: var(--dd-muted);
 		font-size: 13px;
+	}
+	/* The value in full under a headline that rounds it: read as its description, and shown while
+	   the headline has focus, so touch and keyboard reach what a pointer reads in its title. */
+	.dd-number-full {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+	.dd-number-value:focus-visible + .dd-number-full {
+		position: static;
+		width: auto;
+		height: auto;
+		clip-path: none;
+		color: var(--dd-muted);
+		font-size: 12px;
+		font-variant-numeric: tabular-nums;
 	}
 	/*
 	 * A table. Its header is compact and muted, so it reads as a label and the

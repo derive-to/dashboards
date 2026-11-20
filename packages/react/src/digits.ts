@@ -1,33 +1,42 @@
-// How many digits a number is written in. One rule runs through every kind of number a tile
-// writes (a plain one, money, a percent, a duration, an axis tick): a number that is not zero
-// is never written as zero, and never as a row of zeros.
+// How many digits a number is written in: the one rounding rule of every number the kit writes
+// (a plain one, money, a percent, a duration, an axis tick, a headline). Rounding never moves a
+// number that is not zero by more than a tenth of itself (`MOST_MOVED`). A number keeps the
+// places its column is written to while half a unit of the last of them is within that tenth;
+// a smaller number keeps its first two figures instead. So 0.0049 and 0.0051 read "0.0049" and
+// "0.0051", never "0.0049" and "0.01"; nothing that is not zero reads as zero or as a row of
+// zeros; and, since the places only grow as a number shrinks, a larger number never reads as
+// the smaller. `test/digits.laws.test.tsx` holds every writer to this.
+
+/** The most rounding moves a number that is not zero, as a fraction of itself. */
+export const MOST_MOVED = 0.1;
 
 /** Under this size a number that is not zero is written by its power of ten: a row of zeros is not read. */
 const MINUTE = 1e-6;
 
-/** A number too small for its places by its first two figures (0.0004), and under a millionth by those and its power of ten (5.6E-17). */
+/**
+ * Whether `places` after the point write a number of this size within `MOST_MOVED` of itself:
+ * half a unit of the last place is at most that fraction of it. 0.05 holds two places; 0.045
+ * does not ("0.05" would move it by a ninth), nor 0.0051 ("0.01" would nearly double it).
+ */
+export const holds = (size: number, places: number) => size >= (0.5 / MOST_MOVED) * 10 ** -places;
+
+/** A number too small for its places: its first two figures (0.0049), and under a millionth those and its power of ten (5.6E-17). Two figures move it by a twentieth at most. */
 export const fine = (size: number, minute = MINUTE): Intl.NumberFormatOptions =>
 	size < minute
 		? { notation: "scientific", maximumSignificantDigits: 2 }
 		: { maximumSignificantDigits: 2 };
 
-/**
- * How many digits a number keeps: `places` after the point, unless that would write a number
- * that is not zero as zero. Then it keeps its first figures (`fine`), so a value never reads
- * as nothing while it is something, nor as a row of zeros.
- */
-/** Whether a number that is not zero would be written as zero with `places` after the point. */
-export const lost = (value: number, places: number) =>
-	value !== 0 && Math.abs(value) < 0.5 * 10 ** -places;
-
+/** The digits a number is written in: `places` after the point while they hold it, else its first figures. */
 export const digitsFor = (value: number, places: number): Intl.NumberFormatOptions =>
-	lost(value, places) ? fine(Math.abs(value)) : { maximumFractionDigits: places };
+	value === 0 || holds(Math.abs(value), places)
+		? { maximumFractionDigits: places }
+		: fine(Math.abs(value));
 
 /**
  * The digits an axis tick is written in, for a value and the whole it is a part of (1, or 100
  * for percent points). Three figures hold every round step an axis takes (0.025, 12.5, 1.25K),
- * where one decimal wrote 0.05, 0.1 and 0.15 all as 0.1. Under a millionth of the whole the
- * figures come with their power of ten.
+ * where one decimal wrote 0.05, 0.1 and 0.15 all as 0.1, and move a tick by a two-hundredth of
+ * itself at most. Under a millionth of the whole the figures come with their power of ten.
  */
 export const tickDigits = (value: number, whole: number): Intl.NumberFormatOptions =>
 	value !== 0 && (Math.abs(value) < MINUTE * whole || Math.abs(value) >= 1e15 * whole)
@@ -37,13 +46,13 @@ export const tickDigits = (value: number, whole: number): Intl.NumberFormatOptio
 /**
  * The digits a percent is written in, from its value and the whole it is a part of (1 for a
  * fraction, 100 for points). Whole percents read cleanly (67%); below 10% one decimal keeps
- * small rates apart (4.5%); under a twentieth of a percent a value that is not zero keeps its
- * first figures (`fine`), never "0.0%". The value is weighed against the whole, never divided
- * by it: the smallest float divided by a hundred is zero.
+ * small rates apart (4.5%); a percent one decimal would move by more than a tenth of itself
+ * (under 0.5%) keeps its first figures (`fine`), never "0.1%" for 0.06%. The value is weighed
+ * against the whole, never divided by it: the smallest float divided by a hundred is zero.
  */
 export function percentDigits(value: number, whole: number): Intl.NumberFormatOptions {
-	const size = Math.abs(value);
-	if (value !== 0 && size < 0.0005 * whole) return fine(size, MINUTE * 0.01 * whole);
-	const places = size >= 0.1 * whole || value === 0 ? 0 : 1;
+	const points = Math.abs(value) * (100 / whole);
+	const places = points >= 10 || value === 0 ? 0 : 1;
+	if (value !== 0 && !holds(points, places)) return fine(Math.abs(value), MINUTE * 0.01 * whole);
 	return { minimumFractionDigits: places, maximumFractionDigits: places };
 }

@@ -26,6 +26,8 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 	sortBy: (column) => `Sort by ${column}`,
 	showMoreRows: (more, of) => `Show ${more} more of ${of} rows`,
 	loading: "Loading",
+	noRenderer: (kind, kinds) =>
+		`No renderer draws "${kind}". This dashboard draws: ${kinds.join(", ")}.`,
 	noAccess: "You don't have access to this data",
 	noData: "No data for this range",
 	noRows: "No rows",
@@ -117,7 +119,7 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 	copied: "Copied",
 	refOf: { total: "all rows", bucket: "its period", previous: "previous period" },
 	removedCalcs: (names) =>
-		`Removed ${names.join(", ")}. To use these calculations, choose Whole period and a period to compare with.`,
+		`Removed ${names.join(", ")}. To use these calculations, choose Whole period and a period before to read.`,
 	noMainQuery: (title) =>
 		`${title} has no main query, so the builder cannot edit it. Change it where it was made (in code, or by its plugin).`,
 	notDrawn: (labels) =>

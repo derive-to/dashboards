@@ -178,7 +178,7 @@ function rowsLine(summary: DrillSummary, format: Format): string | undefined {
 function shareText(summary: DrillSummary, parent: string | undefined, format: Format) {
 	const share = summary.share;
 	if (share === undefined) return null;
-	const percent = new Intl.NumberFormat(format.locale, { style: "percent" }).format(share.value);
+	const percent = formatCell(share.value, { format: "percent", fraction: true }, format);
 	const metric = summary.column?.label;
 	const tile = metric === undefined ? undefined : format.messages.drillMetricTotal?.(metric);
 	return format.messages.drillShare(percent, share.of === "parent" ? parent : tile);

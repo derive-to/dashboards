@@ -32,6 +32,28 @@ props:
 | `onPublish`, `onRemoved`, `onCopied` | A publish happened; an unpublished dashboard was discarded; a version was copied into a new dashboard (its id). |
 | `drill`, `onDrill`, `itemLinks`, `itemHref`, `onItem`, `renderItem` | Drill-in, below. |
 
+Until its document arrives, a dashboard says "Loading" (`role="status"`, seen and announced)
+over three tile shapes. Give the provider a dashboard already read and it is drawn as its layout
+at once, each tile saying "Loading" until its answer comes, on the server as in the browser
+(React 18 and 19); the browser reads it again when it mounts:
+
+```tsx
+// On the server, with the request the page is for, so the read is that viewer's:
+const read = await dashboards.api.getDashboard({
+	body: { dashboardId: "default:overview" },
+	request,
+});
+
+<DashboardsProvider client={client} dashboards={{ "default:overview": read }}>
+	<Dashboard id="default:overview" />
+</DashboardsProvider>;
+```
+
+A widget whose kind no renderer draws (a typo, or `area` with only the Recharts kit's kinds
+given) says so in its tile, `No renderer draws "area". This dashboard draws: number, table, list,
+…`, in `messages.noRenderer(kind, kinds)`, and a development build warns of it once in the
+console. It is never drawn as a table in the chart's place.
+
 ## Keep the view in your URL
 
 A link carries the tab, the filters and the drill open, never who is looking: the person who
@@ -207,13 +229,13 @@ router's link component.
 
 For an all-time metric, Over time initially charts the last twelve months and labels that window separately from the all-time headline. Set `messages.drillTrendWindow` to translate this caption. In Over time, arrow keys move between periods. On a touch screen, tap a period to read its value. If details are available, tap again or choose Open details. Trends with more than 400 periods open on the latest page. Earlier pages retain the same grain and vertical scale. All periods can be inspected. Only the first 1,000 rows of an answer are eligible for a deeper drill. For longer answers, the trend prompts the viewer to narrow the filters.
 
-A table can give a group label its own comparison. At registration the host gets a warning if a key falls outside a string dimension’s declared choices. Other values may still occur in the data and are matched exactly. For example, set the widget's
+A table can give a group label its own group comparison: every measure of the row, regrouped by other fields. (This is not the period before, which a query reads with `time.compare` and a number tile shows under its value.) At registration the host gets a warning if a key falls outside a string dimension’s declared choices. Other values may still occur in the data and are matched exactly. For example, set the widget's
 `display.comparisons` to `{ Discount: ["shown.coupon", "shown.plan"] }`. Clicking
 **Discount** groups all the tile's measures by coupon. Expanding one coupon groups its
 offers by plan. Clicking a number in the same row still opens that measure's usual drill.
 Keys match raw values in the first grouping column exactly, including case. Boolean keys are `"true"` and `"false"`. JavaScript numbers use `String(value)`: `1200` matches `"1200"`, and `0.0000001` matches `"1e-7"`. If the driver supplies decimal text `"1200.0"`, that row matches `"1200.0"`. Exact-number cells use the digits in their `v` field. A key may be absent
 from the current results. Rows with a missing grouping value or an unconfigured value have a plain
-group label. Their measure cells keep their usual drill actions. Each comparison uses the entire selected row.
+group label. Their measure cells keep their usual drill actions. Each group comparison uses the entire selected row.
 On a table grouped by offer type and plan, **Discount · Basic** compares coupons for discount offers on Basic.
 Both fields must be available for breakdown and differ from the row’s grouping fields.
 For free-text dimensions, set `drill: { prefer: ["coupon", "plan"] }` on the `shown` source.
@@ -230,9 +252,9 @@ or previous period stay on the original tile.
 The panel loads the first time a drill opens, so a dashboard no one drills never loads it. In
 the panel, a Breakdown of a field with many values has a search box; a ratio's records have an
 "Only <numerator>" filter and a badge on each row in the numerator; a formula's Explanation opens
-each measure it reads; and on a tile with a comparison, the Breakdown shows now, before and the
-change. A number tile with a comparison shows the value before, and a click on it drills the
-period before.
+each measure it reads; and on a tile that reads the period before, the Breakdown shows now,
+before and the change. A number tile that reads the period before shows that value, and a click on
+it drills the period before.
 
 ### 2. Place the parts
 
@@ -281,9 +303,17 @@ The panel is exported lazily: it loads the first time it renders.
 #### Your own chart
 
 A renderer of your own gets `drill` in its props when drilling is on; spread
-`drill.props(row, entry)` on a mark (it gives `onClick`, `onKeyDown`, `role`, `tabIndex` and an
-`aria-label`, or undefined for a mark that does not drill). `entry` names the line (`m1`) when
-the answer has more than one.
+`drill.props(row, entry)` on a mark (it gives `onClick`, `onKeyDown`, `role`, `tabIndex`,
+`data-roving` and an `aria-label`, or undefined for a mark that does not drill). `entry` names
+the line (`m1`) when the answer has more than one.
+
+A tile's marks are one tab stop together, as a grid is in React Aria, whatever drew them: a
+table, a list, a number and its period before, or a renderer of your own that spreads
+`drill.props`. Tab reaches one mark and leaves the tile on the next press; the arrow keys move
+between marks (Up and Down by row in a table, Left and Right along it), Home and End go to the
+first and the last, Enter or Space opens one, and Tab comes back to the mark last moved to. The
+tile's body does this (`Roving`, exported for a page of your own); each mark comes with
+`tabIndex: -1` and the body makes one of them reachable.
 
 ```tsx
 function MyBars({ answer, drill }: TileRendererProps) {
@@ -296,10 +326,10 @@ function MyBars({ answer, drill }: TileRendererProps) {
 `toSeries(answer).rowAt(point, seriesKey)`. `drill.open(row, entry)` then opens it from that
 kit's own event, ECharts, Nivo or Visx alike.
 
-A custom table can open all of a row’s measures together. Pass the original answer row or its zero-based index in `answer.rows` to `drill.compare`. When copying, filtering or sorting rows for display, keep the source index. For a previous-period row, pass the original row from `answer.compare.rows`. Equal values can occur in both periods. A closed row returns `undefined`.
+A custom table can open a group comparison, all of a row’s measures together. Pass the original answer row or its zero-based index in `answer.rows` to `drill.compareGroups`. When copying, filtering or sorting rows for display, keep the source index. For a previous-period row, pass the original row from `answer.compare.rows`. Equal values can occur in both periods. A closed row returns `undefined`.
 
 ```tsx
-const compare = drill?.compare?.(row, { by: "comparison", member: "shown.coupon", thenBy: "shown.plan" });
+const compare = drill?.compareGroups?.(row, { by: "comparison", member: "shown.coupon", thenBy: "shown.plan" });
 return compare ? <button type="button" onClick={compare}>Compare coupons</button> : null;
 ```
 
@@ -408,7 +438,7 @@ order. A renderer of your own can do the same with `drill.props` and its own tab
 
 To make a drill's state from an answer yourself (a chart outside `<Dashboard>`, a link of your
 own), call `drillFrom(origin, answer.drill, { row, entry })`. Use a row index, or `{ previous: i }`
-for a row from the comparison period. For a group comparison, supply its view in the same options.
+for a row from the period before. For a group comparison, supply its view in the same options.
 A closed row returns `undefined`.
 
 ```tsx
@@ -568,9 +598,12 @@ label, so one tile reads "5,838" with "30% Save rate" beneath it where two tiles
 before.
 
 The large value is a headline: an amount or a plain number of a thousand or more is set in
-whole units, rounded ("$1,487,340" for 1,487,340.03). Its `title` is the value as a table
-writes it (an amount with cents to two places, a whole amount with none), and what opens its rows is named by the number
-as it is seen. Smaller values,
+whole units, rounded ("$1,487,340" for 1,487,340.03). The value as a table writes it (an
+amount with cents to two places, a whole amount with none) is its `title`, and, when the
+headline rounds it, also in the page (`.dd-number-full`): the headline's description for a
+screen reader, shown under it while it has focus. What opens its rows is named by its measure
+and the number as it is seen ("Revenue $1,487,340"), and its period before by the measure too
+("Revenue +$340.03 from $1,487,000"). Smaller values,
 percents, durations and a currency written to three places are written as everywhere else. `display.full: true` writes the large
 value in full whatever its size, for a unit price whose cents matter. A tile of your own can
 write a headline the same way with `formatHeadline`, exported beside `formatCell`. Both take a
@@ -598,6 +631,16 @@ function Headline(props: TileRendererProps) {
 
 An entry is named as the widget's query names it (`"rate"`), or by the id its column has in an
 answer (`"c1"`); a name that is both is the query's own. Only a measure or a calc is a figure.
+
+Every number the kit writes, in a headline, a table, a chart's labels, tooltip and live text,
+its reader table and its axis, is written by one rule. A number is written to its column's
+places (two, or its currency's own) while rounding to them moves it by no more than a tenth of
+itself; a smaller one keeps its first two figures, so 0.0049 reads "0.0049" and 0.0051 reads
+"0.0051", never "0.01". A number that is not zero is never written as zero, and a larger
+number never reads as the smaller. A percent is whole from 10%, has one decimal down to 0.5%,
+and keeps its first two figures below that (0.06%). Every negative is written with a true minus
+(−12.5, −$205.35), in the place the locale writes its sign. `formatCell`, `formatTick` and
+`formatHeadline` follow both rules.
 Naming the query's one calc as `secondary` leaves the measure large. A change against the
 period before (a calc that reads `previous`) is written once, under the number: it is not
 drawn again as the second figure.
@@ -783,9 +826,9 @@ const svg = renderSvg(
 // In React: the chart measures its box and draws for the size it has.
 <Chart draw={(env) => barChart(rows, { measure: revenue, sort: "value" }, env)} height={200} />;
 ```
- Called on their own they do not yet refuse input a tile never
-makes (a series longer than its buckets, buckets out of order, numbers sent as text): pass
-them clean data.
+The chart functions, called on their own, refuse input a tile never makes: more values than buckets,
+buckets out of order and numbers sent as text each raise a `ChartInputError`, whose `field`
+names the input to fix. Pass numbers or null, and buckets in time order.
 
 ## Export
 
@@ -842,7 +885,7 @@ When translating the drill, supply these entries in the provider’s `messages`.
 | --- | --- |
 | `drillMetricTotal(metric)` | Names the denominator when a share refers to a metric total. |
 | `drillCompareGroup(group)` | Accessible name of the button that opens a group comparison. |
-| `drillGroupedBy(field)` | Names the field under the selected group in the comparison dialog. |
+| `drillGroupedBy(field)` | Names the field under the selected group in the group comparison dialog. |
 | `drillRecordPages` | An object with `previous` and `next` button labels and `range(first, last, loaded, total?)` for the visible records. The total can be unknown. |
 
 ### One sheet, or cards

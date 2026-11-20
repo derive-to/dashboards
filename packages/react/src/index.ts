@@ -17,6 +17,7 @@ export {
 } from "./client";
 export {
 	type Components,
+	type DashboardRead,
 	DashboardsProvider,
 	type DashboardsProviderProps,
 	type LinkComponent,
@@ -83,6 +84,7 @@ export {
 export { type ListDisplay, ListTile } from "./renderers/list";
 export { type Moved, type Review, useReview } from "./review";
 export { ENGLISH_REVIEW, type ReviewMessages } from "./review-words";
+export { Roving } from "./roving";
 export { SeriesSlotsContext } from "./scope";
 export {
 	type Drawn,

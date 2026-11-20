@@ -12,7 +12,7 @@ describe("formatCell", () => {
 		expect(formatCell(12.5, { type: "float", format: "percent" }, EN)).toBe("13%");
 		const change = { ...percent, signed: true as const };
 		expect(formatCell({ t: "decimal", v: "3.170000" }, change, EN)).toBe("+3.2%");
-		expect(formatCell({ t: "decimal", v: "-8.420000" }, change, EN)).toBe("-8.4%");
+		expect(formatCell({ t: "decimal", v: "-8.420000" }, change, EN)).toBe("−8.4%");
 	});
 
 	it("reads a duration calc in seconds, in the largest unit at one or more", () => {
@@ -25,7 +25,7 @@ describe("formatCell", () => {
 	it("never writes a number that is not zero as zero: one too small for its places keeps its first two figures", () => {
 		const float = { type: "float" as const };
 		expect(formatCell(0.0004, float, EN)).toBe("0.0004");
-		expect(formatCell(-0.00123, float, EN)).toBe("-0.0012");
+		expect(formatCell(-0.00123, float, EN)).toBe("−0.0012");
 		expect(formatCell(0.004, { ...float, unit: "USD" }, EN)).toBe("$0.004");
 		expect(formatCell({ t: "decimal", v: "0.0004" }, { type: "decimal" }, EN)).toBe("0.0004");
 		expect(formatCell(0.02, { ...float, format: "percent" }, EN)).toBe("0.02%");
@@ -36,16 +36,16 @@ describe("formatCell", () => {
 	it("writes a number under a millionth by its first figures and its power of ten, never as a row of zeros", () => {
 		const float = { type: "float" as const };
 		// What is left of 0.1 + 0.2 - 0.3 in floats.
-		expect(formatCell(5.551115123125783e-17, float, EN)).toBe("5.6E-17");
-		expect(formatCell(-2.5e-9, float, EN)).toBe("-2.5E-9");
+		expect(formatCell(5.551115123125783e-17, float, EN)).toBe("5.6E−17");
+		expect(formatCell(-2.5e-9, float, EN)).toBe("−2.5E−9");
 		// The smallest float, by the digits JavaScript writes it in.
-		expect(formatCell(5e-324, float, EN)).toBe("5E-324");
-		expect(formatCell(5e-9, { ...float, unit: "USD" }, EN)).toBe("$5E-9");
+		expect(formatCell(5e-324, float, EN)).toBe("5E−324");
+		expect(formatCell(5e-9, { ...float, unit: "USD" }, EN)).toBe("$5E−9");
 		expect(formatCell({ t: "decimal", v: "0.000000000012" }, { type: "decimal" }, EN)).toBe(
-			"1.2E-11",
+			"1.2E−11",
 		);
-		expect(formatCell(5e-324, { ...float, format: "percent" }, EN)).toBe("5E-324%");
-		expect(formatCell(2e-10, { ...float, format: "percent", fraction: true }, EN)).toBe("2E-8%");
+		expect(formatCell(5e-324, { ...float, format: "percent" }, EN)).toBe("5E−324%");
+		expect(formatCell(2e-10, { ...float, format: "percent", fraction: true }, EN)).toBe("2E−8%");
 		expect(formatCell(1e-6, float, EN)).toBe("0.000001");
 	});
 
@@ -67,7 +67,7 @@ describe("formatCell", () => {
 			"45.8K",
 		]);
 		expect(formatTick(0.0002, float, "en-US")).toBe("0.0002");
-		expect(formatTick(2.5e-9, float, "en-US")).toBe("2.5E-9");
+		expect(formatTick(2.5e-9, float, "en-US")).toBe("2.5E−9");
 		expect(formatTick(1250, { ...float, unit: "USD" }, "en-US")).toBe("$1.25K");
 	});
 
@@ -81,7 +81,7 @@ describe("formatCell", () => {
 			"100%",
 		]);
 		expect(formatTick(0.125, { ...points, fraction: true }, "en-US")).toBe("12.5%");
-		expect(formatTick(5e-324, points, "en-US")).toBe("5E-324%");
+		expect(formatTick(5e-324, points, "en-US")).toBe("5E−324%");
 		const wait = { ...rate, format: "duration" as const };
 		expect([75, 0.25, 7200].map((tick) => formatTick(tick, wait, "en-US"))).toEqual([
 			"1.25 min",
@@ -92,19 +92,21 @@ describe("formatCell", () => {
 
 	it("never takes an exact amount for zero because a float is too coarse to hold it", () => {
 		const tiny = { t: "decimal" as const, v: `0.${"0".repeat(399)}1` };
-		expect(formatCell(tiny, { type: "decimal" }, EN)).toBe("1E-400");
-		expect(formatCell(tiny, { type: "decimal", unit: "USD" }, EN)).toBe("$1E-400");
-		expect(formatCell(tiny, { type: "decimal", format: "percent" }, EN)).toBe("1E-400%");
+		expect(formatCell(tiny, { type: "decimal" }, EN)).toBe("1E−400");
+		expect(formatCell(tiny, { type: "decimal", unit: "USD" }, EN)).toBe("$1E−400");
+		expect(formatCell(tiny, { type: "decimal", format: "percent" }, EN)).toBe("1E−400%");
 		expect(formatCell({ t: "decimal", v: "0.000" }, { type: "decimal" }, EN)).toBe("0");
 	});
 
-	it("writes zero, and a number its places hold, as before", () => {
+	it("writes zero, and a number its places hold, as before; one they would move by more than a tenth keeps its figures", () => {
 		const float = { type: "float" as const };
 		expect(formatCell(0, float, EN)).toBe("0");
-		expect(formatCell(0.005, float, EN)).toBe("0.01");
+		expect(formatCell(0.005, float, EN)).toBe("0.005");
+		expect(formatCell(0.05, float, EN)).toBe("0.05");
 		expect(formatCell(1234.567, float, EN)).toBe("1,234.57");
 		expect(formatCell(0, { ...float, format: "percent" }, EN)).toBe("0%");
-		expect(formatCell(0.06, { ...float, format: "percent" }, EN)).toBe("0.1%");
+		expect(formatCell(0.06, { ...float, format: "percent" }, EN)).toBe("0.06%");
+		expect(formatCell(0.5, { ...float, format: "percent" }, EN)).toBe("0.5%");
 		expect(formatCell(0, { ...float, unit: "USD" }, EN)).toBe("$0.00");
 		expect(formatCell(12.5, { ...float, unit: "USD" }, EN)).toBe("$12.50");
 	});

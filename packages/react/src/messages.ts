@@ -27,6 +27,8 @@ export type Messages = ReviewMessages &
 		/** Under a long table that draws its first rows only: "Show 500 more of 5,000 rows". Both counts are already written for the reader. */
 		showMoreRows: (more: string, of: string) => string;
 		loading: string;
+		/** A tile of a kind no renderer draws: the kind, and the kinds the provider has renderers for. */
+		noRenderer: (kind: string, kinds: readonly string[]) => string;
 		noAccess: string;
 		noData: string;
 		noRows: string;

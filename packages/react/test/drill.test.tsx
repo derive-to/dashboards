@@ -104,7 +104,7 @@ describe("<Dashboard> drills as is", () => {
 
 	it("opens a number at the root of its tile, with Enter as with a click", async () => {
 		const drills = show();
-		const number = await screen.findByRole("button", { name: /^1,234\. Open/u });
+		const number = await screen.findByRole("button", { name: /^Open 1,234\. Open/u });
 		fireEvent.keyDown(number, { key: "Enter" });
 		expect(await screen.findByRole("dialog", { name: "Open tasks" })).toBeTruthy();
 		expect(drills[0]?.state.path).toEqual(["num#0"]);
