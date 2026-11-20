@@ -1,22 +1,35 @@
 import { describe, expect, it } from "vitest";
-import { formatCell, formatHeadline } from "../src/format";
+import { formatCell } from "../src/format";
+import { formatHeadline } from "../src/headline";
 
 // How a tile's large number is written, and how a number a driver sent as text is read: one
 // case for each side of each line the rule draws.
 
 const EN = { locale: "en-US" };
 
-describe("a number a driver sent as its text", () => {
+describe("a value a driver sent as its text", () => {
+	const amount = { role: "measure" as const, type: "decimal" as const, unit: "USD" };
 	it.each([
+		["an amount, as any amount", "1487340.03", amount, "$1,487,340.03"],
 		[
-			"an amount, as any amount",
-			"1487340.03",
-			{ type: "decimal" as const, unit: "USD" },
-			"$1,487,340.03",
+			"a count, with its groups",
+			" 16685 ",
+			{ role: "calc" as const, type: "int" as const },
+			"16,685",
 		],
-		["a count, with its groups", " 16685 ", { type: "int" as const }, "16,685"],
-		["a text column's text, as it is", "1487340.03", { type: "string" as const }, "1487340.03"],
-		["what is no number, as it is", "n/a", { type: "decimal" as const }, "n/a"],
+		[
+			"a group that is a number, as the name it is",
+			"2024",
+			{ role: "dimension" as const, type: "int" as const },
+			"2024",
+		],
+		[
+			"a text column's text, as it is",
+			"1487340.03",
+			{ role: "measure" as const, type: "string" as const },
+			"1487340.03",
+		],
+		["what is no number, as it is", "n/a", amount, "n/a"],
 	])("writes %s", (_what, cell, column, text) => {
 		expect(formatCell(cell, column, EN)).toBe(text);
 	});
@@ -49,13 +62,19 @@ describe("a headline", () => {
 			{ type: "decimal" as const, format: "number" as const },
 			"16,685",
 		],
-		["a negative amount by its size", decimal("-2500.75"), usd, "-$2,501"],
 		["a small amount with its cents", decimal("205.35"), usd, "$205.35"],
 		["just under a thousand with its cents", decimal("999.99"), usd, "$999.99"],
 		["the most that two places write under a thousand", decimal("999.994"), usd, "$999.99"],
 		["a large plain number whole", decimal("16685.25"), { type: "decimal" as const }, "16,685"],
 		["a float amount whole", 1487340.03, { type: "float" as const, unit: "USD" }, "$1,487,340"],
-		["an amount a driver sent as text", "1487340.03", usd, "$1,487,340"],
+		[
+			"an amount a driver sent as text",
+			"1487340.03",
+			{ ...usd, role: "measure" as const },
+			"$1,487,340",
+		],
+		["a negative amount by its size", decimal("-2500.75"), usd, "−$2,501"],
+		["a small negative amount with a true minus too", decimal("-205.35"), usd, "−$205.35"],
 		[
 			"an amount past a float's digits by its own",
 			decimal("12345678901234567890.55"),

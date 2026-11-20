@@ -8,12 +8,14 @@ A dashboard that is being read draws its tiles as one ruled sheet: the tiles sha
 
 The filter bar sits in the header, at the end of the title's row beside Share and Edit, and moves under the title when there is no room. A host's own `components.FilterBar` is mounted there too, as wide as its content; `docs/filters.md` has the rule that gives it a line of its own. A chip reads as one phrase, its field quiet and its value in ink, with no rules between its parts. Filter and a filter with nothing set are buttons of the same box. The Filter button no longer shows its F key, which still works. A long title keeps its words: the filters and buttons move under it before it is cut.
 
-The built-in chart palette is brighter: blue, orange, green, violet, pink and a deep slate blue. Each colour, and Other's grey, holds 3:1 on the card in both themes, and every pair of them stays apart in normal and simulated colour vision. Earlier each was held to the 4.5:1 of text, though no series colour is used for text.
+The built-in chart palette is brighter: blue, orange, green, violet, pink and a slate blue, which is deep on the light theme and pale on the dark one. Each colour, and Other's grey, holds 3:1 on the card in both themes, and every pair of them stays apart (a CIE76 ΔE of 10 or more) in normal and simulated colour vision. Earlier each was held to the 4.5:1 of text, though no series colour is used for text.
 
-A stacked area draws each band as a light tint under an edge in the series' own colour, where it drew six near-solid fills. The edge tells one band from the next, and the grid shows through the tint.
+A stacked area draws each band as a light tint, with every band's upper edge over the tints in the series' own colour, where it drew six near-solid fills. The edge tells one band from the next, and the grid shows through the tint.
 
 A heat grid and a table's heat cells run from a faint tint to a much deeper shade (72% of the hue in a grid with its numbers written, 58% in a table, where both stopped near a third or a half). A grid told to wear another colour of the palette (`slot`) stops at 44%. The ink of a cell's number holds 4.5:1 on the deepest cell of every colour, in both themes.
 
-The neutral colours take a slight cool tint and dark mode a deeper surface. Cards have no shadow by default. Titles, headline numbers and tables have new sizes and weights: a tile's title is 15px, a number's label is quiet above a larger value, the chosen tab is in ink at the weight of the others, and a table's numbers are regular weight beside a heavier first column. A row's name keeps room for a few words in a narrow table, and a tile that scrolls shows a thin, quiet bar.
+The neutral colours take a slight cool tint and dark mode a deeper surface. Cards have no shadow by default. Titles, headline numbers and tables have new sizes and weights: a tile's title is 15px, a number's label is quiet above a larger value, the chosen tab is in ink at the weight of the others, and a table's numbers, heat cells among them, are regular weight beside a heavier first column. A row's name keeps room for a few words in a narrow table, and a tile that scrolls shows a thin, quiet bar.
 
 `THEMES` in `derive-dashboards/charts` carries the same colours for charts drawn outside a page.
+
+On a phone a tile's padding is smaller, so a chart keeps the width. A dashboard's title and the Filter button have tooltips: the name in full, and the F key.

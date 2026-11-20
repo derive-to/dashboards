@@ -1,11 +1,11 @@
 import { isMark, type ResultCell, type ResultColumn } from "@derive-to/dashboards-core";
-import { isNumberType } from "./columns";
+import { isNumberValue } from "./columns";
 import { digitsFor, fine, lost, percentDigits, tickDigits } from "./digits";
 import { formatBucket, formatInstant } from "./format-time";
 import { type CellFormat, ENGLISH, type Messages } from "./messages";
-import { compareExact, digitsOf, plainOf, plainText } from "./renderers/exact";
+import { digitsOf, plainOf, plainText } from "./renderers/exact";
 
-function currencyOf(unit: string | undefined): string | undefined {
+export function currencyOf(unit: string | undefined): string | undefined {
 	return unit !== undefined && /^[A-Z]{3}$/u.test(unit) ? unit : undefined;
 }
 
@@ -21,7 +21,10 @@ export function plotValue(cell: ResultCell): number | null {
 }
 
 /** What formatting reads of a column: its type, and a time bucket's grain or a money unit. */
-type Shape = Pick<ResultColumn, "type" | "grain" | "unit" | "format" | "signed" | "fraction">;
+export type Shape = Pick<
+	ResultColumn,
+	"role" | "type" | "grain" | "unit" | "format" | "signed" | "fraction"
+>;
 
 /** The unformatted key used for group matching, lexical sorting and template links. */
 export function rawCellText(cell: ResultCell | undefined): string | undefined {
@@ -59,56 +62,20 @@ export function formatCell(
 	return numberText(sent, column, locale);
 }
 
-/** A number a driver sent as its text, in a column of numbers: its digits, to be written as any number is. */
-function numberSent(text: string, column: Partial<Shape> | undefined): { v: string } | undefined {
-	const digits = isNumberType(column?.type ?? "") ? digitsOf(text) : undefined;
+/** A value a driver sent as its text, in a measure or a calc of numbers: its digits, to be written as any number is. */
+export function numberSent(
+	text: string,
+	column: Partial<Shape> | undefined,
+): { v: string } | undefined {
+	const digits = isNumberValue(column) ? digitsOf(text) : undefined;
 	return digits === undefined ? undefined : { v: digits };
-}
-
-/**
- * From this size a headline is written in whole units: $205.35 reads as an amount, the cents
- * of $1,487,340.03 as noise. It is the least amount two places write as a thousand, so no
- * headline reads "$1,000.00" beside one that reads "$1,000".
- */
-const WHOLE_FROM = "999.995";
-
-/** A headline's digits when it is written whole: a plain number or an amount of that size, never a percent or a duration. */
-function wholeDigits(cell: ResultCell, column: Partial<Shape> | undefined): string | undefined {
-	if (column?.format === "percent" || column?.format === "duration") return undefined;
-	const digits = typeof cell === "string" ? numberSent(cell, column)?.v : digitsOf(cell);
-	// Compared as decimal text, so an amount a float would round across the line stays on its side.
-	return digits !== undefined && compareExact(digits.replace("-", ""), WHOLE_FROM) >= 0
-		? digits
-		: undefined;
-}
-
-/**
- * A cell as a tile's headline, the one number it is read by. An amount or a plain number of a
- * thousand or more is written in whole units, rounded: $1,487,340 for 1487340.03. Anything
- * else is written as `formatCell` writes it, which is also how a headline is written in full.
- */
-export function formatHeadline(
-	cell: ResultCell,
-	column?: Partial<Shape>,
-	format: CellFormat = {},
-): string {
-	const digits = wholeDigits(cell, column);
-	if (digits === undefined) return formatCell(cell, column, format);
-	const currency = currencyOf(column?.unit);
-	const style = currency === undefined ? {} : { style: "currency" as const, currency };
-	const whole = { minimumFractionDigits: 0, maximumFractionDigits: 0 };
-	// Intl rounds decimal text exactly (ES2023 NumberFormat v3); the type only lacks the brand.
-	// oxlint-disable-next-line typescript/no-unsafe-type-assertion
-	const written = numberFormat(format.locale, { ...whole, ...style }).format(digits as `${number}`);
-	// An amount past what Intl holds is written as infinite: its own digits are the truth.
-	return written.includes("∞") ? formatCell(cell, column, format) : written;
 }
 
 /** Number formats by locale and style: making one costs fifty times a format, and a table or a chart would make one for every cell. */
 const FORMATS = new Map<string, Intl.NumberFormat>();
 
 /** The number format for a locale and a style, made once. */
-function numberFormat(locale: string | undefined, style: Intl.NumberFormatOptions) {
+export function numberFormat(locale: string | undefined, style: Intl.NumberFormatOptions) {
 	const key = `${locale ?? ""}|${JSON.stringify(style)}`;
 	const made =
 		FORMATS.get(key) ?? new Intl.NumberFormat(locale, { signDisplay: "negative", ...style });

@@ -26,31 +26,38 @@ function bandsOf(spans: readonly (readonly (Span | undefined)[])[], frame: TimeP
 	return { tops: edge((span) => span.to), bottoms: edge((span) => span.from) };
 }
 
-/** The bands, each a tint under its upper edge, which is drawn in its own colour. */
+/**
+ * The bands, each a tint, then their upper edges over all of them, each in its band's own
+ * colour: drawn last, no edge lies under the tint of the band above it.
+ */
 function bandNodes(bands: Bands, look: AreaAt): SceneNode[] {
 	// A band stops where the data skips a bucket, as a line does, and is thinned as a line is:
 	// its two edges together, so a long series draws a few places to a pixel column.
 	const gapped = (points: readonly Point[]) => broken(points, look.buckets);
-	return bands.tops.flatMap((top, s): SceneNode[] => {
-		const edges = thinnedBand(gapped(top), gapped(bands.bottoms[s] ?? []));
-		return [
-			{
+	const drawn = bands.tops.map((top, s) =>
+		thinnedBand(gapped(top), gapped(bands.bottoms[s] ?? [])),
+	);
+	return [
+		...drawn.map(
+			(edges, s): SceneNode => ({
 				kind: "path",
 				part: "band",
 				...(look.keys[s] === undefined ? {} : { key: look.keys[s] }),
 				d: bandPath(edges.top, edges.bottom, look.curve),
 				fill: paintAt(look.paints, s),
 				opacity: MARK.areaFill,
-			},
-			{
+			}),
+		),
+		...drawn.map(
+			(edges, s): SceneNode => ({
 				kind: "path",
 				part: "edge",
 				d: linePath(edges.top, look.curve),
 				stroke: paintAt(look.paints, s),
 				strokeWidth: look.dense ? MARK.hair : MARK.context,
-			},
-		];
-	});
+			}),
+		),
+	];
 }
 
 /** What the bands are drawn with: each one's colour and series, how they bend, and the buckets they run over. */

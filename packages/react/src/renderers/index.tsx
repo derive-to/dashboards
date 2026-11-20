@@ -6,7 +6,8 @@ import {
 	roleOf,
 } from "@derive-to/dashboards-core";
 import { isValue } from "../columns";
-import { formatCell, formatHeadline } from "../format";
+import { formatCell } from "../format";
+import { formatHeadline } from "../headline";
 import { answerIds } from "./entries";
 import { exactDigits, unitsOf } from "./exact";
 import { ListTile } from "./list";

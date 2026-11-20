@@ -17,7 +17,13 @@ function Title({ doc, edit, isNew }: { doc: Doc; edit: DraftEditor; isNew: boole
 	useEffect(() => {
 		if (isNew && editing) field.current?.select();
 	}, [isNew, editing]);
-	if (!editing) return <h2 className="dd-title">{doc.meta.title}</h2>;
+	// Its own tooltip: a name longer than the page ends in an ellipsis.
+	if (!editing)
+		return (
+			<h2 className="dd-title" title={doc.meta.title}>
+				{doc.meta.title}
+			</h2>
+		);
 	const save = () => {
 		const title = typed?.trim();
 		setTyped(undefined);

@@ -34,6 +34,7 @@ function MenuButton({
 			aria-haspopup="dialog"
 			aria-expanded={open}
 			aria-keyshortcuts="F"
+			title={`${words.filter} (F)`}
 			aria-label={more === undefined ? words.filter : `${words.filter} (${more})`}
 			onClick={onClick}
 		>

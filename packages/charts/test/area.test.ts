@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { areaChart } from "../src/index";
+import { areaChart, renderSvg, THEMES } from "../src/index";
 import { MARK } from "../src/theme";
 import { count, env, first, of, stopsOf, table, texts, times } from "./helpers";
 
@@ -50,6 +50,12 @@ describe("a band", () => {
 			bands.map((band) => [band.fill, undefined, MARK.context]),
 		);
 		expect(new Set(edges.map((edge) => edge.stroke)).size).toBe(2);
+	});
+
+	it("has its edge drawn over every tint, so none lies under the band above it", () => {
+		const svg = renderSvg(areaChart(table(two), {}, env), { theme: THEMES.light, id: "a" });
+		const drawn = [...svg.matchAll(/data-part="(band|edge)"/gu)].map((part) => part[1]);
+		expect(drawn).toEqual(["band", "band", "edge", "edge"]);
 	});
 });
 
