@@ -10,7 +10,7 @@ import { isValue } from "../columns";
 import { formatCell } from "../format";
 import { formatFigure, formatHeadline } from "../headline";
 import { answerIds } from "./entries";
-import { exactDigits, unitsOf } from "./exact";
+import { type Difference, exactDifference, exactDigits } from "./exact";
 import { ListTile } from "./list";
 import type { TileRenderer, TileRendererProps } from "./props";
 import { TableTile } from "./table";
@@ -138,22 +138,11 @@ const numberOf = (cell: ResultCell | undefined): number | undefined => {
 	return undefined;
 };
 
-type Difference = { sign: number; size: ResultCell };
-
 /** now − was in floats, for values that are not exact digits. */
 function floatDifference(now: ResultCell | undefined, was: ResultCell): Difference | undefined {
 	const [x, y] = [numberOf(now), numberOf(was)];
 	if (x === undefined || y === undefined) return undefined;
 	return { sign: Math.sign(x - y), size: Math.abs(x - y) };
-}
-
-/** a − b of two decimal strings, exactly, as a cell of `type`. */
-function exactDifference(a: string, b: string, type: "int" | "decimal"): Difference {
-	const scale = Math.max(a.split(".")[1]?.length ?? 0, b.split(".")[1]?.length ?? 0);
-	const d = unitsOf(a, scale) - unitsOf(b, scale);
-	const abs = (d < 0n ? -d : d).toString().padStart(scale + 1, "0");
-	const v = scale === 0 ? abs : `${abs.slice(0, -scale)}.${abs.slice(-scale)}`;
-	return { sign: d === 0n ? 0 : d > 0n ? 1 : -1, size: { t: type, v } };
 }
 
 /**

@@ -1,12 +1,15 @@
-import type { ResultCell } from "@derive-to/dashboards-core";
+import { formatExact, parseExact, type ResultCell } from "@derive-to/dashboards-core";
 
-// Which cells keep every digit, and how two of them compare without a float between them. An
-// amount past 2^53 that moved by one moved by one, and sorts one place from its neighbour.
-// Core's `exact/` owns exact values on the server, where they are rounded and divided; a
-// browser only compares two and moves a point, which whole numbers and text do with no decimal
-// library to load.
+// Which cells keep every digit, and how two of them compare and differ without a float between
+// them. An amount past 2^53 that moved by one moved by one, and sorts one place from its
+// neighbour. How exact values are read and written is core's (`exact/text.ts`, which brings no
+// decimal library): this only lines two of them up at one scale.
 
-const PLAIN_DECIMAL = /^-?\d+(\.\d+)?$/u;
+/** How many places after the point a decimal text has. */
+const placesOf = (digits: string) => digits.split(".")[1]?.length ?? 0;
+
+/** Whether a text is a plain decimal, the one form core reads (no exponent, no bare point). */
+const isDecimal = (text: string) => parseExact(text, placesOf(text)) !== undefined;
 
 /**
  * A cell's exact digits ("12.50"), when it has them: exact cells written as plain decimals, and
@@ -15,25 +18,29 @@ const PLAIN_DECIMAL = /^-?\d+(\.\d+)?$/u;
 export const exactDigits = (cell: ResultCell | undefined): string | undefined => {
 	if (typeof cell === "number") return Number.isSafeInteger(cell) ? String(cell) : undefined;
 	if (cell !== null && typeof cell === "object" && "v" in cell && typeof cell.v === "string")
-		return PLAIN_DECIMAL.test(cell.v) ? cell.v : undefined;
+		return isDecimal(cell.v) ? cell.v : undefined;
 	return undefined;
 };
 
-/** A decimal as an integer of `scale` fraction digits: "12.5" at scale 2 is 1250n. */
-export const unitsOf = (digits: string, scale: number) => {
-	const negative = digits.startsWith("-");
-	const [whole = "0", fraction = ""] = digits.replace("-", "").split(".");
-	return BigInt(`${negative ? "-" : ""}${whole}${fraction.padEnd(scale, "0")}`);
-};
+/** a − b of two plain decimals in minor units at the longer scale of the two, by core. */
+function minus(a: string, b: string) {
+	const scale = Math.max(placesOf(a), placesOf(b));
+	const units = (text: string) => parseExact(text, scale) ?? 0n;
+	return { d: units(a) - units(b), scale };
+}
 
-/** How many places after the point a decimal text has. */
-const placesOf = (digits: string) => digits.split(".")[1]?.length ?? 0;
+const signOf = (d: bigint) => (d === 0n ? 0 : d > 0n ? 1 : -1);
 
 /** Which of two exact decimals is the larger: below zero when the first is smaller, zero when they are equal. */
-export function compareExact(a: string, b: string): number {
-	const scale = Math.max(placesOf(a), placesOf(b));
-	const d = unitsOf(a, scale) - unitsOf(b, scale);
-	return d === 0n ? 0 : d > 0n ? 1 : -1;
+export const compareExact = (a: string, b: string): number => signOf(minus(a, b).d);
+
+/** A change: which way it went, and its size as a cell to format. */
+export type Difference = { sign: number; size: ResultCell };
+
+/** a − b of two plain decimals, exactly, as a cell of `type`. */
+export function exactDifference(a: string, b: string, type: "int" | "decimal"): Difference {
+	const { d, scale } = minus(a, b);
+	return { sign: signOf(d), size: { t: type, v: formatExact(d < 0n ? -d : d, scale) } };
 }
 
 /**
@@ -62,7 +69,7 @@ const MOST_POWER = 400;
  * when it has one ("1e-7" is "0.0000001"). Undefined for a text that is no number.
  */
 export function plainText(text: string): string | undefined {
-	if (PLAIN_DECIMAL.test(text)) return text;
+	if (isDecimal(text)) return text;
 	const found = EXPONENT.exec(text)?.groups;
 	const power = Number(found?.["power"]);
 	if (found === undefined || Math.abs(power) > MOST_POWER) return undefined;
