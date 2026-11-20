@@ -56,8 +56,15 @@ export function hoverOf(
 				: { ...fields, key, y: point.y, plot, cell: [row, column] };
 		});
 	});
-	const columns = panels.map(({ series }) => ({ key: series.key, label: series.label }));
-	return { snap: "nearest", stops, matrix: { rows, columns } };
+	// The table holds every series: those drawn, then those the chart had no room for.
+	const drawn = new Set(panels.map((panel) => panel.series));
+	const all = [...drawn, ...table.series.filter((series) => !drawn.has(series))];
+	const columns = all.map(({ key, label }) => ({ key, label }));
+	const cell = (row: number, column: number) => {
+		const series = all[column];
+		return series === undefined ? undefined : textAt(series, row);
+	};
+	return { snap: "nearest", stops, matrix: { rows, columns, cell } };
 }
 
 /**

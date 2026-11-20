@@ -7,13 +7,10 @@ import { TEXT } from "../theme";
 
 // When a chart has no room for everything it was given, it says so: one small grey line where
 // the next row, panel or legend entry would have gone. A chart that leaves things out (rows,
-// panels) names them there, the first few by name and the rest counted, and lists them in its
+// panels) names them there, as many by name as fit and the rest counted, and lists them in its
 // scene (`Scene.left`): the one description of what it did not draw, which the picture's line,
 // a host and the laws all read. A legend that has no room to name every series counts them:
 // their marks are drawn, only their names are not.
-
-/** How many of the things left out the line names; the rest it counts. */
-const NAMED = 2;
 
 /** One line of grey words, its middle at `y`, cut to the width. */
 const line = (text: string, at: { x?: number; y: number; width: number; env: Env }): SceneNode => ({
@@ -42,19 +39,28 @@ export function leftOut(all: readonly Named[], drawn: readonly Named[]): HoverCo
 	);
 }
 
-/** The words that name what was left out: the first few by name, the rest counted. */
-const leftText = (left: readonly HoverColumn[], env: Env) =>
-	wordsOf(env).notShown(
-		left.slice(0, NAMED).map((thing) => thing.label),
-		Math.max(0, left.length - NAMED),
-	);
+/**
+ * The words that name what was left out in a width: as many by name as fit there, the rest
+ * counted; the first alone, cut, when even that does not fit.
+ */
+function leftText(left: readonly HoverColumn[], at: { width: number; env: Env }): string {
+	const said = (named: number) =>
+		wordsOf(at.env).notShown(
+			left.slice(0, named).map((thing) => thing.label),
+			left.length - named,
+		);
+	const fits = (named: number) => at.env.measure(said(named), TEXT.tick) <= at.width;
+	let named = left.length;
+	while (named > 1 && !fits(named)) named -= 1;
+	return said(named);
+}
 
 /** The line that names what was left out, its middle at `y`; nothing when everything is drawn. */
 export function leftLine(
 	left: readonly HoverColumn[],
 	at: { x?: number; y: number; width: number; env: Env },
 ): SceneNode[] {
-	return left.length === 0 ? [] : [line(leftText(left, at.env), at)];
+	return left.length === 0 ? [] : [line(leftText(left, at), at)];
 }
 
 /** A scene's list of what it left out: none when it drew everything. */
