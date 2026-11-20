@@ -93,7 +93,9 @@ it("advertises and checks the same tuple lengths, text values and uniqueness in 
 			},
 		},
 	});
-	for (const fields of [[], [""], [" \t"], ["a", "a"], ["a", "b", "c"], [false]]) {
+	const sparse: string[] = [];
+	sparse[1] = "offer.plan";
+	for (const fields of [sparse, [], [""], [" \t"], ["a", "a"], ["a", "b", "c"], [false]]) {
 		expect(displayIssues("table", { comparisons: { Discount: fields } })).toMatchObject([
 			{ path: ["comparisons", "Discount"] },
 		]);

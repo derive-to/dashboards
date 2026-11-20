@@ -18,7 +18,8 @@ const OVER = LINE.tick / 2;
  * hue, so the ink a cell's number is written in reads on every cell, in a light and a dark theme.
  */
 const PALEST = 0.08;
-const DEEPEST = 0.51;
+const DEEPEST_WITH_TEXT = 0.51;
+const DEEPEST_WITHOUT_TEXT = 0.85;
 
 type Word = { text: string; x: number; anchor: "start" | "middle" | "end" };
 
@@ -137,10 +138,10 @@ export const colorOf = (cell: Cell, at: Pick<GridAt, "own" | "negative" | "mixed
 	at.mixed && cell.value < 0 ? at.negative : at.own;
 
 /** How a cell is filled: its colour, as strong as its value is high. */
-const shadeOf = (cell: Cell, at: GridAt) => ({
-	fill: colorOf(cell, at),
-	opacity: PALEST + (DEEPEST - PALEST) * at.shade(cell.value),
-});
+function shadeOf(cell: Cell, at: GridAt) {
+	const deepest = at.layout.numbers ? DEEPEST_WITH_TEXT : DEEPEST_WITHOUT_TEXT;
+	return { fill: colorOf(cell, at), opacity: PALEST + (deepest - PALEST) * at.shade(cell.value) };
+}
 
 /**
  * A cell: its shade, and its number when the cells' numbers are written. They are written in

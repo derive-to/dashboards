@@ -95,6 +95,7 @@ function RowOf(props: RowProps) {
 		whole === undefined && column !== undefined && isValue(column)
 			? drill?.props(cells, column.id)
 			: undefined;
+	const heading = columns.findIndex((column) => roleOf(column) === "dimension");
 	const cellAt = { ...at, total: mark === "all", other: mark === "other" };
 	return (
 		<tr
@@ -112,7 +113,7 @@ function RowOf(props: RowProps) {
 						cell={cell}
 						column={column}
 						span={span}
-						at={cellAt}
+						at={{ ...cellAt, heading: place === heading }}
 						marks={cellMarks(column)}
 						compare={compare?.place === place ? compare : undefined}
 					/>

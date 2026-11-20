@@ -82,7 +82,7 @@ export function cellsOffData(scene: Scene, data: GridData): string[] {
 		offScale(
 			cells.map((cell) => ({ key: cell.key, at: at(cell) })),
 			given.map((d) => ({ key: d.key, value: value(d) })),
-			span === undefined ? {} : { span },
+			span === undefined ? {} : { span, preserveSubnormals: true },
 		);
 	return [
 		...shown.astray,

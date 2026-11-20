@@ -94,13 +94,13 @@ function at(answer: Answer, row: Row): number | { previous: number } {
 	return previous === undefined ? -1 : { previous };
 }
 
-let warnedAboutCopy = false;
+const warnedAboutCopy = new WeakSet<Answer>();
 
 /** Copies can match more than one period or selection. Tell custom renderers how to identify the row. */
 function comparisonRow(answer: Answer, row: Row) {
 	const place = at(answer, row);
-	if (place === -1 && typeof row !== "number" && !warnedAboutCopy) {
-		warnedAboutCopy = true;
+	if (place === -1 && typeof row !== "number" && !warnedAboutCopy.has(answer)) {
+		warnedAboutCopy.add(answer);
 		// oxlint-disable-next-line no-console -- an invalid renderer argument has no on-screen error surface.
 		console.warn(
 			"drill.compare needs an original answer row or its index in answer.rows. Keep the index when copying or sorting rows.",

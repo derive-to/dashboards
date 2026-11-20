@@ -580,10 +580,10 @@
 		font-weight: 500;
 	}
 	/* The browser shares the row between its actual headings and values. Long names may wrap. */
-	.dd-table tbody td:first-child:not([data-numeric="true"]) {
+	.dd-table tbody :is(td, th[scope="row"]):first-child:not([data-numeric="true"]) {
 		font-weight: 600;
 	}
-	.dd-table:not([data-layout="cards"]) tbody td:first-child .dd-table-text {
+	.dd-table:not([data-layout="cards"]) tbody :is(td, th[scope="row"]):first-child .dd-table-text {
 		max-inline-size: 26ch;
 		white-space: normal;
 		overflow-wrap: anywhere;
@@ -776,20 +776,26 @@
 	 * fits every table. Where its columns do not fit a tile that is not narrow, it scrolls
 	 * sideways under its first column, which stays in sight with a rule at its edge.
 	 */
-	.dd-table[data-layout="scroll"] :is(thead th, tbody td, tbody th[colspan="1"]):first-child {
+	.dd-table[data-layout="scroll"]
+	:is(thead th, tbody td, tbody th[scope="row"]:not([colspan]), tbody th[colspan="1"]):first-child {
 		position: sticky;
 		inset-inline-start: 0;
 		background: var(--dd-surface);
 		border-inline-end: 1px solid var(--dd-line);
 	}
 	/* The pinned cells are over the cells that pass under them, and the pinned header over both. */
-	.dd-table[data-layout="scroll"] tbody :is(td, th[colspan="1"]):first-child {
+	.dd-table[data-layout="scroll"]
+		tbody
+		:is(td, th[scope="row"]:not([colspan]), th[colspan="1"]):first-child {
 		z-index: 1;
 	}
 	.dd-table[data-layout="scroll"] thead th:first-child {
 		z-index: 2;
 	}
-	.dd-table[data-layout="scroll"] tbody tr:hover > :is(td, th[colspan="1"]):first-child {
+	.dd-table[data-layout="scroll"]
+		tbody
+		tr:hover
+		> :is(td, th[scope="row"]:not([colspan]), th[colspan="1"]):first-child {
 		background: linear-gradient(var(--dd-hover), var(--dd-hover)) var(--dd-surface);
 	}
 	/*
@@ -849,7 +855,9 @@
 		border: 0;
 		white-space: normal;
 	}
-	.dd-table[data-layout="cards"] tbody td:first-child:not([data-numeric="true"]) {
+	.dd-table[data-layout="cards"]
+		tbody
+		:is(td, th[scope="row"]):first-child:not([data-numeric="true"]) {
 		inline-size: auto;
 		max-inline-size: none;
 		font-weight: 600;
@@ -864,7 +872,10 @@
 		font-weight: 400;
 		text-align: start;
 	}
-	.dd-table[data-layout="cards"] tbody td:first-child:not([data-numeric="true"]) .dd-table-label {
+	.dd-table[data-layout="cards"]
+		tbody
+		:is(td, th[scope="row"]):first-child:not([data-numeric="true"])
+		.dd-table-label {
 		display: none;
 	}
 	/* A value sits at the end of its line, on the next when its name leaves it no room, and breaks before it is cut. */
@@ -876,7 +887,7 @@
 		overflow-wrap: anywhere;
 		text-align: end;
 	}
-	.dd-table[data-layout="cards"] tbody td:first-child .dd-table-text {
+	.dd-table[data-layout="cards"] tbody :is(td, th[scope="row"]):first-child .dd-table-text {
 		margin-inline-start: 0;
 		text-align: start;
 	}
@@ -2853,7 +2864,7 @@
 		background: linear-gradient(var(--dd-hover), var(--dd-hover)) var(--dd-surface);
 	}
 	.dd-comparison thead th:first-child {
-		width: clamp(13ch, 34%, 24ch);
+		width: clamp(16ch, 34%, 24ch);
 	}
 	.dd-comparison :is(td, th, button) {
 		overflow-wrap: anywhere;

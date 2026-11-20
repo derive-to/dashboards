@@ -105,6 +105,8 @@ export type DrillMessages = {
 	drillPercentile: (p: number, value: string) => string;
 	/** Over time: the range drawn and its grain picker. */
 	drillRange: (from: string, to: string) => string;
+	/** Distinguishes a bounded trend from an all-time headline. */
+	drillTrendWindow?: (period: string) => string;
 	drillGrains: Record<"hour" | "day" | "week" | "month" | "quarter" | "year", string>;
 	/** Why a view cannot show, by its code. */
 	drillReasons: Record<DrillReason, string>;
@@ -117,6 +119,9 @@ export type DrillMessages = {
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 export const compareGroupLabel = (group: string) => `${group} · Compare groups`;
+
+export const trendWindowLabel = (period: string) =>
+	`Chart covers ${period}. The total above covers all dates.`;
 
 export const ENGLISH_DRILL: DrillMessages = {
 	drillTitle: "Analysis",
@@ -183,6 +188,7 @@ export const ENGLISH_DRILL: DrillMessages = {
 	drillYes: "Yes",
 	drillNo: "No",
 	drillPercentile: (p, value) => `${String(p)}% are at or below ${value}`,
+	drillTrendWindow: trendWindowLabel,
 	drillRange: (from, to) => `${from} to ${to}`,
 	drillGrains: {
 		hour: "Hour",

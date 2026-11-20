@@ -64,7 +64,7 @@ takes `bars`, `heat`, `compact` and `comparisons`. For example, `comparisons: { 
 raw group values exactly. Put free-text fields in the source’s `drill.prefer`. An option
 names a query entry by its own id, and a wrong name stops the server with the names it could
 be. On a dashboard in code, `display: { ... } satisfies DisplayOf<"table">` has the compiler
-check an option's name and type. Every tile with rows has a CSV button;
+check an option's name and type. A custom renderer opens the group with `drill.compare`. A host can catch `DashboardDocumentError` to read startup validation issues. Every tile with rows has a CSV button;
 `<DashboardsProvider csv={false}>` leaves it out, and `downloadCsv(title, csvOf(answer, messages))`
 saves the same file from a button of your own.
 

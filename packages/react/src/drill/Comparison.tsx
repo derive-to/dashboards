@@ -6,16 +6,27 @@ import {
 	MAX_DRILL_STEPS,
 	type ResultCell,
 } from "@derive-to/dashboards-core";
-import { type ReactNode, useId, useState } from "react";
+import { Fragment, type ReactNode, useId, useState } from "react";
 import { useDashboards } from "../context";
 import { formatCell, groupText } from "../format";
 import { formatPeriod } from "../format-time";
+import { isTotal } from "../renderers/table-scale";
 import { crumbText } from "./Header";
 import { rowEntry } from "./state";
 import { useDrill } from "./useDrill";
 
 type RowProps = { view: DrillComparisonView; row: readonly ResultCell[] };
 type Toggle = { controls: string; expanded: boolean; label: string; click: () => void };
+
+function GroupName({ label }: { label: string }) {
+	return label.split(/(?<=[_-])/u).map((part, i) => (
+		// biome-ignore lint/suspicious/noArrayIndexKey: fragments are the ordered parts of a single text label.
+		<Fragment key={i}>
+			{i > 0 && <wbr />}
+			{part}
+		</Fragment>
+	));
+}
 
 function GroupRow({
 	view,
@@ -45,10 +56,10 @@ function GroupRow({
 						<span className="dd-disclosure dd-direction" aria-hidden="true">
 							›
 						</span>
-						{label}
+						<GroupName label={label} />
 					</button>
 				) : (
-					label
+					<GroupName label={label} />
 				)}
 			</th>
 			{metrics.map((column, i) => (
@@ -87,9 +98,7 @@ function Children(props: { state: DrillState; columns: number; label: string; pa
 		return <InlineNote columns={props.columns}>{messages.loading}</InlineNote>;
 	if (view.answer.unreadable || view.omitted)
 		return <InlineNote columns={props.columns}>{messages.noAccess}</InlineNote>;
-	const rows = view.answer.rows.filter(
-		(r) => !r.some((cell) => isMark(cell) && cell.mark === "all"),
-	);
+	const rows = view.answer.rows.filter((row) => !isTotal(row));
 	if (rows.length === 0)
 		return <InlineNote columns={props.columns}>{messages.drillNoGroups}</InlineNote>;
 	return (

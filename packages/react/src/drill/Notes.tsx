@@ -2,6 +2,7 @@ import type { DrillSummary } from "@derive-to/dashboards-core";
 import { useDashboards } from "../context";
 import { formatCell } from "../format";
 import { formatPeriod } from "../format-time";
+import { trendWindowLabel } from "./words";
 
 /** The value as the line reads it: a ratio as a percent when its column says so. */
 export const valueColumn = (summary: DrillSummary) =>
@@ -26,11 +27,9 @@ export function TrendPeriod({
 	const selected = summary?.range;
 	if (range === undefined || (range.from === selected?.from && range.to === selected.to))
 		return null;
-	return (
-		<span className="dd-drill-range">
-			{formatPeriod(range, format, summary?.receipt.calendar.timezone)}
-		</span>
-	);
+	const period = formatPeriod(range, format, summary?.receipt.calendar.timezone);
+	const window = format.messages.drillTrendWindow ?? trendWindowLabel;
+	return <span className="dd-drill-range">{summary && !selected ? window(period) : period}</span>;
 }
 
 function Period({ summary }: { summary: DrillSummary }) {

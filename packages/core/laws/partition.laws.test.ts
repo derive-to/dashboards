@@ -26,10 +26,21 @@ const data = {
 			...fields,
 			id: `${n}-${i}`,
 			org_id: String(n),
-			at: null,
+			at: i % 5 === 0 ? null : `2026-11-0${String(1 + (i % 9))}T10:00:00Z`,
 		})),
 	),
 };
+const ranges = fc.constantFrom<WireQuery["time"]>(
+	undefined,
+	{ dimension: "line.at", range: { from: "2026-11-05", to: "2026-11-09" } },
+	{
+		dimension: "line.at",
+		range: { from: "2026-11-05", to: "2026-11-09" },
+		compare: "previous_period",
+	},
+);
+const teamFilter = { member: "line.team", op: "equals", values: ["x"] } as const;
+
 /** Each generated tenant has its own population, with null keys and people shared by multiple groups. */
 it("ranked groups, Other and the distinct total equal the oracle across generated populations", async () => {
 	const db = await fixtureDatabase(model, data);
@@ -41,9 +52,12 @@ it("ranked groups, Other and the distinct total equal the oracle across generate
 					keys: fc.uniqueArray(grouping, { minLength: 1, maxLength: 2 }),
 					limit: fc.integer({ min: 1, max: 7 }),
 					by: orderBy,
+					time: ranges,
+					filterQuery: fc.boolean(),
+					filterMeasure: fc.boolean(),
 					dir: fc.constantFrom<"asc" | "desc">("asc", "desc"),
 				}),
-				async ({ tenant, keys, limit, by, dir }) => {
+				async ({ tenant, keys, limit, by, dir, time, filterQuery, filterMeasure }) => {
 					const org = String(tenant);
 					const dimensions: WireQuery["dimensions"] = keys.map((member, i) => ({
 						id: `d${i + 1}`,
@@ -51,6 +65,15 @@ it("ranked groups, Other and the distinct total equal the oracle across generate
 					}));
 					const query = q(["line.count", "line.people", "line.amount"], {
 						dimensions,
+						...(time && { time }),
+						...(filterQuery && { filters: teamFilter }),
+						...(filterMeasure && {
+							measures: [
+								{ id: "m1", measure: "line.count", filter: teamFilter },
+								{ id: "m2", measure: "line.people" },
+								{ id: "m3", measure: "line.amount" },
+							],
+						}),
 						limit,
 						order: [{ by, dir }],
 						other: true,
@@ -65,8 +88,7 @@ it("ranked groups, Other and the distinct total equal the oracle across generate
 						now: NOW,
 						calendar,
 					});
-					expect(texts).toHaveLength(1);
-					expect(texts[0]).toContain("GROUPING SETS");
+					expect(texts.filter((text) => text.includes("GROUPING SETS"))).toHaveLength(1);
 					expect(answer).toEqual(expected);
 				},
 			),

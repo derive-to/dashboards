@@ -96,7 +96,7 @@ const isComparisonFields = (fields: unknown) =>
 	Array.isArray(fields) &&
 	fields.length > 0 &&
 	fields.length <= 2 &&
-	fields.every((field) => typeof field === "string" && field.trim().length > 0) &&
+	Array.from(fields).every((field) => typeof field === "string" && field.trim().length > 0) &&
 	new Set(fields).size === fields.length;
 
 /**

@@ -77,7 +77,7 @@ it("names the comparison action separately from the individual metric cells", ()
 	const opened: string[] = [];
 	render(
 		<TableTile
-			answer={answer as never}
+			answer={{ ...answer, rows: [...answer.rows, ["Bea", 3, 1]] } as never}
 			widget={{
 				kind: "table",
 				title: "Hours",
@@ -93,6 +93,7 @@ it("names the comparison action separately from the individual metric cells", ()
 			}}
 		/>,
 	);
+	expect(screen.getAllByRole("rowheader").map((th) => th.textContent)).toEqual(["Ada", "Bea"]);
 	fireEvent.click(screen.getByRole("button", { name: /compare.*Ada|Ada.*compare/iu }));
 	expect(opened).toEqual(["compare"]);
 });

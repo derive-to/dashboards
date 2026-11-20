@@ -9,13 +9,6 @@ import { noValueSaid, of, stopsOf } from "./scene";
 import { type Drawn, sceneLaws } from "./scene-laws";
 import { paintsOff, palette } from "./scene-reads";
 
-/**
- * A grid keeps every law of a chart, for any rows and columns: none, one, more rows than fit,
- * labels that repeat, some known by a key, values missing or below zero, a range to shade by,
- * a column of sizes, and any palette place (`grid-cases.ts`). Each cell is in its row and
- * column, as deep as its value and in the chart's own colour, each cell with no value is an
- * outline, and the grid says what had no value.
- */
 /** The keys of the cells a grid must draw: those with a value, in the rows it had room for. */
 function valuedCells(data: GridData, shown: number): string[] {
 	return data.rows
@@ -87,6 +80,16 @@ describe("a grid chart", () => {
 				// Shaded by the data's own range, so no value is held at either end of it.
 				const scene = gridChart(data(false), unranged, env);
 				expect(cellsOffData(scene, data(false))).toEqual([]);
+			}),
+		);
+	});
+
+	it("distinguishes zero from the adjacent negative value on the heat scale", () => {
+		const data = { ...TWO_BY_ONE, values: [[0], [-Number.MIN_VALUE]] };
+		const measure = { label: "Count", tick: String, text: String };
+		fc.assert(
+			fc.property(roomyEnvs, (env) => {
+				expect(cellsOffData(gridChart(data, { measure }, env), data)).toEqual([]);
 			}),
 		);
 	});
