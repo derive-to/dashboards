@@ -2,7 +2,7 @@ import type { Reads } from "../data/types";
 import type { Place, ValueAxis } from "../scale/value";
 import type { Box, SceneNode } from "../scene/types";
 import type { TextMeasurer } from "../text/measure";
-import { RULE, TEXT } from "../theme";
+import { MARK, RULE, TEXT } from "../theme";
 import { tickTexts, tickUnder, writtenOf } from "./axes";
 
 // A value axis along the bottom, for a chart whose x is a measure (a scatter, a dumbbell): an
@@ -43,6 +43,7 @@ export function xGrid(axis: ValueAxis, at: XAxisAt): SceneNode[] {
 			y1: plot.y,
 			y2: plot.y + plot.height,
 			stroke: RULE,
+			opacity: MARK.grid,
 		}),
 	);
 	return [...lines, ...writtenTicks(axis, at).map((tick) => tickUnder(tick, plot))];

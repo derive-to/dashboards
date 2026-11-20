@@ -853,14 +853,14 @@ a `dd-*` class.
 
 | Variables | What they change |
 | --- | --- |
-| `--dd-bg`, `--dd-surface`, `--dd-line` | The page behind the tiles, a tile's own ground, and every rule and border. |
+| `--dd-bg`, `--dd-surface`, `--dd-line` | The page behind the tiles, a tile's own ground, and every rule and border. A chart's gridlines are drawn in the line's colour at part strength, so a heavy border leaves a plot quiet. |
 | `--dd-ink`, `--dd-muted` | Text, and quieter text: labels, axes, a table's header. |
 | `--dd-accent`, `--dd-accent-soft` | Focus rings, links and what is chosen; its tint behind them. |
 | `--dd-good`, `--dd-warn`, `--dd-danger` and their `-soft` tints | Better, caution and worse, wherever they are said. |
-| `--dd-series-1` to `--dd-series-6`, `--dd-other` | The chart palette. The first also draws a lone series, a table's bars and heat cells. |
+| `--dd-series-1` to `--dd-series-6`, `--dd-other` | The chart palette. The first also draws a lone series, a table's bars (each on a track that is a tint of its own colour) and heat cells. |
 | `--dd-radius` | A tile's corners. Buttons, chips, small boxes and pills follow it (`--dd-radius-control`, `--dd-radius-small`, `--dd-radius-pill`), so `0px` squares everything. |
 | `--dd-gap`, `--dd-row`, `--dd-card-shadow` | The room between cards, a grid row's height, and the shadow under a card or the sheet. |
-| `--dd-font` | Every word and number. |
+| `--dd-font`, `--dd-font-display` | Every word and number; and, when you set the second, the face of the dashboard's name, a tile's title and a number tile's large value. |
 | `--dd-table-pad-x`, `--dd-table-pad-y` | A table cell's padding: how dense a table is. |
 
 An editorial skin, for example: serif type, square corners, cream stock.

@@ -26,6 +26,8 @@
 		--dd-gap: 16px;
 		--dd-row: 72px;
 		--dd-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+		/* `--dd-font-display`, when a host sets it, is the face of the dashboard's name, a tile's
+		   title and a number tile's large value. Without it they are set in `--dd-font`. */
 		/* A rule at half strength, between a table's rows; the wash under a pointer; a table cell's padding. */
 		--dd-line-soft: color-mix(in srgb, var(--dd-line) 50%, transparent);
 		--dd-hover: rgb(127 127 127 / 6%);
@@ -255,6 +257,7 @@
 	}
 	/* The dashboard's title keeps its words: the filters and buttons move under it before it is cut, and it ends in an ellipsis only when it is longer than the page. */
 	.dd-title {
+		font-family: var(--dd-font-display, var(--dd-font));
 		font-size: 25px;
 		line-height: 1.2;
 		letter-spacing: -0.028em;
@@ -549,6 +552,7 @@
 		margin-inline-start: auto;
 	}
 	.dd-tile-title {
+		font-family: var(--dd-font-display, var(--dd-font));
 		font-size: 15px;
 		line-height: 1.35;
 		letter-spacing: -0.012em;
@@ -637,6 +641,7 @@
 	   to a size still read. Past that it goes onto a second line: a number is never cut, since a
 	   cut number reads as another number. */
 	.dd-number-value {
+		font-family: var(--dd-font-display, var(--dd-font));
 		font-size: clamp(14px, min(16cqi, calc(100cqi / (var(--dd-chars, 8) * 0.6))), 38px);
 		line-height: 1.1;
 		letter-spacing: -0.04em;
@@ -797,11 +802,14 @@
 		gap: 8px;
 		margin-inline-start: 4px;
 	}
+	/* A bar's track is a tint of the bar's own colour: the whole it is a part of, in the same
+	   hue, whatever a host makes its rules. */
 	.dd-table-bar-track {
 		inline-size: 56px;
 		block-size: 6px;
 		border-radius: var(--dd-radius-pill);
-		background: var(--dd-line);
+		color: var(--dd-series-1, var(--dd-accent));
+		background: color-mix(in srgb, currentColor 16%, transparent);
 		overflow: hidden;
 	}
 	.dd-table-bar-track::before {
@@ -810,14 +818,14 @@
 		block-size: 100%;
 		inline-size: var(--dd-fill);
 		border-radius: var(--dd-radius-pill);
-		background: var(--dd-series-1, var(--dd-accent));
+		background: currentColor;
 	}
 	/* The muted ink, not the lighter grey a chart draws Other in: on its track a bar must stand at 3 to 1. */
-	.dd-table-bar[data-tone="other"] .dd-table-bar-track::before {
-		background: var(--dd-muted);
+	.dd-table-bar[data-tone="other"] .dd-table-bar-track {
+		color: var(--dd-muted);
 	}
-	.dd-table-bar[data-tone="negative"] .dd-table-bar-track::before {
-		background: var(--dd-warn);
+	.dd-table-bar[data-tone="negative"] .dd-table-bar-track {
+		color: var(--dd-warn);
 	}
 	/* A digit is one `ch` wide; a percent sign or a currency sign is a little wider, so the room has some to spare. */
 	.dd-table-bar-value {

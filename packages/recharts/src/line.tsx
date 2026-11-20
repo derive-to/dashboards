@@ -15,6 +15,7 @@ import { type Focused, openPoint } from "./marks";
 import {
 	CHART,
 	dashOf,
+	GRID,
 	legendText,
 	runningLabel,
 	seriesColors,
@@ -84,7 +85,7 @@ export function LineTile(props: TileRendererProps) {
 			<div className="dd-chart-picture" aria-hidden="true">
 				<ResponsiveContainer>
 					<LineChart {...CHART} data={points} {...(drill === undefined ? {} : { onClick })}>
-						<CartesianGrid stroke="var(--dd-line)" vertical={false} />
+						<CartesianGrid stroke={GRID} vertical={false} />
 						<XAxis
 							dataKey="x"
 							tickLine={false}

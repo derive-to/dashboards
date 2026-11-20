@@ -51,6 +51,7 @@ export const LINE = {
  * dot from what is under it, and a hollow dot's own stroke; how strong the zero line is; how
  * faint a mark that is not the point is drawn (a period still running, a comparison), and how
  * strong a band's tint, a partial fill and a background wash are; how strong the hue is in a
+ * gridline is beside a border in the same colour, so a host's heavy border leaves a plot quiet; how strong the hue is in a
  * heat grid's palest cell and its deepest (with its number on it, in the palette's first two
  * colours and in any of them, and with no number); and the dashes: of a line the data is read against, of a
  * marked moment (finer, since it marks a time and not a value), of the comparison period's
@@ -67,6 +68,7 @@ export const MARK = {
 	zero: 0.4,
 	faint: 0.88,
 	areaFill: 0.3,
+	grid: 0.6,
 	palest: 0.08,
 	deepest: 0.72,
 	deepestAny: 0.44,
