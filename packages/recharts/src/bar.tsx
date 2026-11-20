@@ -1,5 +1,10 @@
 import { addsUp } from "@derive-to/dashboards-core";
-import type { Drawn, TileRendererProps } from "@derive-to/dashboards-react";
+import {
+	type Drawn,
+	isRunning,
+	type TileRendererProps,
+	useTapPreview,
+} from "@derive-to/dashboards-react";
 import { useState } from "react";
 import {
 	Bar,
@@ -14,12 +19,14 @@ import {
 	YAxis,
 } from "recharts";
 import { axisWidth, endRoom, yAxis } from "./axis";
-import { type Focused, openPoint } from "./marks";
+import { type Focused, type Mark, openPoint, sameMark } from "./marks";
+
+type Tap = (mark: Mark, open: () => void) => void;
+
 import {
 	CHART,
 	GRID,
 	legendText,
-	runningLabel,
 	seriesColors,
 	TOOLTIP,
 	tooltipFormat,
@@ -39,26 +46,27 @@ const cut = (label: unknown) => {
 const labelWidth = (points: readonly { x: string }[]) =>
 	Math.min(180, Math.max(48, 12 + 7 * Math.max(0, ...points.map((p) => cut(p.x).length))));
 
-/** A click on a bar opens the row behind it, with its series' line. */
-const barClick = (
-	drill: TileRendererProps["drill"],
-	drawn: ReturnType<typeof toSeries>,
-	s: Series,
-) =>
+/** A tap or click on a bar opens the row behind it, with its series' line, by the touch model. */
+const barClick = (drill: TileRendererProps["drill"], drawn: Drawn, s: Series, tap: Tap) =>
 	drill === undefined
 		? {}
 		: {
 				onClick: (_bar: unknown, point: number) => {
-					openPoint(drill, drawn, { point, series: s });
+					tap({ point, key: s.key }, () => {
+						openPoint(drill, drawn, { point, series: s });
+					});
 				},
 			};
 
-/** A bar's shape: outlined when the keyboard is on it, faint when its bucket is still running. */
-const barShape = (focused: Focused, key: string, running: number) => (props: BarShapeProps) => (
+/** A bucket still running: faint, and outlined in its own colour, dashed, so it stands at 3:1. */
+const RUNNING = { fillOpacity: 0.45, strokeWidth: 1.5, strokeDasharray: "4 3" } as const;
+
+/** A bar's shape: ringed when the keyboard or a finger is on it, faint and dashed while its bucket runs. */
+const barShape = (ringed: Focused, key: string, drawn: Drawn) => (props: BarShapeProps) => (
 	<Rectangle
 		{...props}
-		{...(props.index === running ? { fillOpacity: 0.45 } : {})}
-		{...(focused?.key === key && focused.point === props.index
+		{...(isRunning(drawn.buckets?.[props.index]) ? { ...RUNNING, stroke: props.fill } : {})}
+		{...(ringed?.key === key && ringed.point === props.index
 			? { className: "dd-chart-focus", stroke: "var(--dd-ink)", strokeWidth: 2 }
 			: {})}
 	/>
@@ -129,15 +137,15 @@ export function stacksSplit(drawn: Pick<Drawn, "split" | "series">): boolean {
 export function BarTile(props: TileRendererProps) {
 	const { answer, locale, drill } = props;
 	const [focused, setFocused] = useState<Focused>(null);
+	const tap = useTapPreview(sameMark);
 	const drawn = toSeries(answer, props, props.slots);
 	const { points, series } = drawn;
 	const split = stacksSplit(drawn);
 	const painted = seriesColors(props, series);
 	const overTime = answer.columns[0]?.type === "time" || answer.columns[0]?.grain !== undefined;
-	const running = overTime ? runningLabel(props, points) : undefined;
 	const values = yAxis(series, points, locale, split);
 	return (
-		<div className="dd-chart" data-drillable={drill !== undefined}>
+		<div className="dd-chart" data-drillable={drill !== undefined} {...tap.handlers}>
 			<div className="dd-chart-picture" aria-hidden="true">
 				<ResponsiveContainer>
 					<BarChart
@@ -151,7 +159,7 @@ export function BarTile(props: TileRendererProps) {
 						<Tooltip
 							{...TOOLTIP}
 							formatter={tooltipFormat(props, drawn)}
-							labelFormatter={tooltipLabel(props, running)}
+							labelFormatter={tooltipLabel(props, drawn)}
 						/>
 						{series.length > 1 ? <Legend itemSorter={null} formatter={legendText} /> : null}
 						{painted.map(({ series: s, color }, i) => (
@@ -165,8 +173,8 @@ export function BarTile(props: TileRendererProps) {
 									: {})}
 								radius={barRadius(split && i < series.length - 1, overTime)}
 								isAnimationActive={false}
-								{...barClick(drill, drawn, s)}
-								shape={barShape(focused, s.key, running === undefined ? -1 : points.length - 1)}
+								{...barClick(drill, drawn, s, tap.tap)}
+								shape={barShape(focused ?? tap.shown, s.key, drawn)}
 							/>
 						))}
 					</BarChart>

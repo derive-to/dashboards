@@ -1,6 +1,7 @@
 import type { TileResult } from "@derive-to/dashboards-core";
 import { useDashboards } from "./context";
 import type { TileRenderer } from "./renderers/props";
+import { FAILED, RETRY } from "./tile-store";
 
 // What a tile, the builder's preview or a whole dashboard shows before its answer, or instead
 // of one: loading, refused, unreadable, empty, of a kind no renderer draws, missing, failed or
@@ -34,10 +35,25 @@ export function TileState({
 	// No answer yet, or a refusal that passes once the dashboard is read again: it is on its way.
 	if (result === undefined || ("error" in result && PASSING.has(result.error.code)))
 		return <Loading busy={result !== undefined || loading} />;
-	// The request for every tile failed at once (offline, say): each says so quietly, not as
-	// one alert per tile.
-	if ("error" in result && result.error.code === "TILES_FAILED")
-		return <div className="dd-tile-state dd-tile-error">{messages.tileUnreachable}</div>;
+	// The request for every tile failed at once (offline, or a 500): each says which quietly, not
+	// as one alert per tile, and offers to ask again.
+	if ("error" in result && FAILED.has(result.error.code))
+		return (
+			<div className="dd-tile-state dd-tile-error">
+				{result.error.code === "TILES_SERVER"
+					? messages.tileServerFailed
+					: messages.tileUnreachable}{" "}
+				<button
+					type="button"
+					className="dd-button dd-quiet"
+					onClick={() => {
+						globalThis.dispatchEvent(new Event(RETRY));
+					}}
+				>
+					{messages.drillRetry}
+				</button>
+			</div>
+		);
 	if ("error" in result) return <Refused message={result.error.message} />;
 	if (result.unreadable === true) return <div className="dd-tile-state">{messages.noAccess}</div>;
 	return <div className="dd-tile-state">{empty}</div>;

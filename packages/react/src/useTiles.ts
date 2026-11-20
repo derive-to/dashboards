@@ -9,7 +9,7 @@ import {
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useDashboards } from "./context";
 import { type TileSource, tileKeys } from "./tile-keys";
-import { createTileStore, type Flight, launch } from "./tile-store";
+import { createTileStore, type Flight, launch, RETRY } from "./tile-store";
 
 export type { TileSource } from "./tile-keys";
 
@@ -70,9 +70,8 @@ function collect(keys: ReadonlyMap<string, string>, store: ReturnType<typeof cre
 }
 
 /**
- * Tiles whose request never reached the server ask again when the browser is back online, when
- * the window is focused, and every 15 seconds while any is still failing: a dropped connection
- * heals without a reload.
+ * Tiles whose request got no answer ask again when the browser is back online, when the window
+ * is focused, on a tile's Try again, and every 15 seconds while any is still failing.
  */
 function useRetry(store: ReturnType<typeof createTileStore>, again: () => void) {
 	const latest = useRef(again);
@@ -83,12 +82,11 @@ function useRetry(store: ReturnType<typeof createTileStore>, again: () => void) 
 			store.retry();
 			latest.current();
 		};
-		globalThis.addEventListener("online", retry);
-		globalThis.addEventListener("focus", retry);
+		const events = ["online", "focus", RETRY];
+		for (const name of events) globalThis.addEventListener(name, retry);
 		const timer = setInterval(retry, 15_000);
 		return () => {
-			globalThis.removeEventListener("online", retry);
-			globalThis.removeEventListener("focus", retry);
+			for (const name of events) globalThis.removeEventListener(name, retry);
 			clearInterval(timer);
 		};
 	}, [store]);

@@ -8,7 +8,7 @@ import {
 } from "@derive-to/dashboards-core";
 import { type CSSProperties, useId } from "react";
 import { isValue } from "../columns";
-import { formatCell } from "../format";
+import { formatCell, formatTick, plotValue } from "../format";
 import { formatHeadline } from "../headline";
 import { answerIds } from "./entries";
 import { type Difference, exactDifference, exactDigits } from "./exact";
@@ -136,6 +136,9 @@ export function NumberTile(props: TileRendererProps) {
 	const { answer } = props;
 	const { index, second, change } = figuresOf(props);
 	const { row, full, shown, marks } = headlineOf(props, index);
+	// Past its least size a headline is written compact (`.dd-number-compact`), never cut.
+	const at = plotValue(row?.[index] ?? null);
+	const compact = at === null ? shown : formatTick(at, answer.columns[index], props.locale);
 	const id = useId();
 	const described = full === shown ? {} : { "aria-describedby": id };
 	return (
@@ -148,7 +151,12 @@ export function NumberTile(props: TileRendererProps) {
 				{...described}
 				{...marks}
 			>
-				{shown}
+				<span className="dd-number-whole">{shown}</span>
+				{compact.length >= shown.length ? null : (
+					<span className="dd-number-compact" aria-hidden="true">
+						{compact}
+					</span>
+				)}
 			</span>
 			<Full id={id} full={full} shown={shown} />
 			{change === -1 ? null : (

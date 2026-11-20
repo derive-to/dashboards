@@ -41,18 +41,6 @@ describe("a row's height while a dashboard is read", () => {
 	});
 });
 
-describe("a number tile's large value", () => {
-	it("is sized by its tile's width and its own length, and goes onto a second line before it is ever cut", () => {
-		expect(rule(".dd-number-value")).toContain(
-			"font-size: clamp(14px, min(16cqi, calc(100cqi / (var(--dd-chars, 8) * 0.6))), 38px);",
-		);
-		expect(rule(".dd-number-value")).toContain("overflow-wrap: anywhere;");
-		expect(rule(".dd-number-value")).not.toMatch(
-			/text-overflow|white-space: nowrap|overflow: hidden/u,
-		);
-	});
-});
-
 describe("a chart's tile", () => {
 	it("cannot scroll, so it is never left scrolled by a hair with an axis cut", () => {
 		expect(rule(".dd-tile-body:has(.dd-chart)")).toContain("overflow: clip;");

@@ -55,7 +55,7 @@ function figures(display: Record<string, unknown>, given = answer, queries = {})
 		/>,
 	);
 	return [
-		container.querySelector(".dd-number-value")?.textContent,
+		container.querySelector(".dd-number-whole")?.textContent,
 		container.querySelector(".dd-number-secondary")?.textContent,
 	];
 }
@@ -84,7 +84,7 @@ function amount(display: Record<string, unknown>) {
 	);
 	const value = container.querySelector<HTMLElement>(".dd-number-value");
 	return [
-		value?.textContent,
+		value?.querySelector(".dd-number-whole")?.textContent,
 		value?.getAttribute("title"),
 		value?.getAttribute("aria-label"),
 		value?.style.getPropertyValue("--dd-chars"),

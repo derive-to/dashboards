@@ -53,13 +53,14 @@ function notAnApp(cwd: string): string | undefined {
 export const BASES = new Set(["radix", "base"]);
 
 /**
- * Which primitive library a shadcn app is on, from components.json: its `base`, else the prefix of
- * its `style` ("radix-nova", "base-nova"), else Radix for older apps that name neither.
+ * Which primitive library a shadcn app is on, from components.json: its `base`, else a style's
+ * base prefix ("radix-nova", "base-nova", "aria-nova"), else Radix: every other style
+ * ("default", "new-york", "new-york-v4") is on Radix.
  */
 export function shadcnBase(cwd: string): string {
 	try {
 		const config = readJson(join(cwd, "components.json"), ComponentsJson);
-		return config.base ?? /^([a-z]+)-/u.exec(config.style ?? "")?.[1] ?? "radix";
+		return config.base ?? /^(radix|base|aria)-/u.exec(config.style ?? "")?.[1] ?? "radix";
 	} catch {
 		return "radix";
 	}

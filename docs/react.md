@@ -34,8 +34,10 @@ props:
 
 Until its document arrives, a dashboard says "Loading" (`role="status"`, seen and announced)
 over three tile shapes. Give the provider a dashboard already read and it is drawn as its layout
-at once, each tile saying "Loading" until its answer comes, on the server as in the browser
-(React 18 and 19); the browser reads it again when it mounts:
+at once, on the server as in the browser (React 18 and 19); the browser reads it again when it
+mounts. Tile answers are not server-rendered: in the server's HTML every tile says "Loading",
+and each fills in once the browser has read it. For a picture in the server's HTML (an email, a
+report), draw it with the chart functions and `renderSvg`, below.
 
 ```tsx
 // On the server, with the request the page is for, so the read is that viewer's:
@@ -222,7 +224,7 @@ shows no drill and no Rows. `<Dashboard drill={false} />` turns it off for one d
 <Dashboard id="sales" drill={false} />                       // off
 ```
 
-A mark opens a dialog over the dashboard. The chart and table keep their size while you inspect the selection. Escape, Close, or a click outside the dialog returns to the dashboard. On phones a tap shows the value first, with a button to open the details. It is part of the view (`view.drill`), so Share copies it and Back walks up a step when
+A mark opens a dialog over the dashboard. The chart and table keep their size while you inspect the selection. Escape, Close, or a click outside the dialog returns to the dashboard. On phones a tap shows the value first, with a button to open the details; a second tap on the same mark opens it. This is one rule in every kit (`tapOpens`), the Recharts tiles included; a mouse click or a key opens at once. It is part of the view (`view.drill`), so Share copies it and Back walks up a step when
 you push on `history: "push"`. The library never writes history itself. Rows on a tile opens its
 drill on Records (`by: "items"` in the API). The panel names the selected measure and shows the selected group, period, and share when available. Records shows how many rows are loaded and their sort order. Summary pairs each record name with one comparable field, using the measure when present and otherwise the first eligible field in Records column order (the host can set `records.columns`). All fields expands the same records into a centered table, using the whole screen on a phone. The record name stays pinned while the other columns scroll. Back returns to the summary on the same page. Once more than 100 records are loaded, both layouts show up to 100 at a time. Previous page and Next page browse loaded records without fetching. Show more fetches the next batch and reveals its first new record. `<DashboardsProvider link={Link}>` makes every link the library draws use your
 router's link component.
@@ -811,7 +813,7 @@ picture or a kit of your own. Data in, a scene out, `renderSvg` to draw it; `Cha
 `derive-dashboards/charts-react` draws the same scene with its tooltip, keyboard and table:
 
 ```tsx
-import { barChart, measure, renderSvg, tableMeasure } from "derive-dashboards/charts";
+import { barChart, measure, renderSvg, tableMeasure, THEMES } from "derive-dashboards/charts";
 import { Chart } from "derive-dashboards/charts-react";
 
 const revenue = measure("Revenue", { currency: "USD" });
@@ -821,14 +823,48 @@ const rows = [
 	{ label: "Starter", value: 9_400 },
 ];
 
-// On a server, or anywhere with no DOM: the picture as SVG text.
+// On a server, or anywhere with no DOM: the picture as SVG text. Its colours are the theme's
+// variables (`var(--dd-ink)`), which a page with the theme's stylesheet fills in. For a picture
+// that stands alone (an <img>, an email, a PDF), give it the colours: THEMES.light or THEMES.dark.
 const svg = renderSvg(
 	barChart(rows, { measure: revenue, sort: "value" }, { width: 480, height: 200, measure: tableMeasure }),
+	{ theme: THEMES.light },
 );
 
 // In React: the chart measures its box and draws for the size it has.
 <Chart draw={(env) => barChart(rows, { measure: revenue, sort: "value" }, env)} height={200} />;
 ```
+A time chart (`lineChart`, `areaChart`, `columnChart`, `multiplesChart`) reads a `TimeTable`:
+its buckets (`timeBuckets` makes them) and one list of values per series, a value for each
+bucket in order, `null` for a bucket with none. From your own rows, one per month:
+
+```tsx
+import { lineChart, measure, renderSvg, tableMeasure, THEMES, timeBuckets } from "derive-dashboards/charts";
+
+const rows = [
+	{ month: "2026-09-01", signups: 412 },
+	{ month: "2026-10-01", signups: 455 },
+	{ month: "2026-11-01", signups: 160 },
+];
+// Twelve months back from November, the last still running, so it is drawn as "so far".
+const x = timeBuckets("2025-12-01", { grain: "month", count: 12, running: true });
+const byMonth = new Map(rows.map((r) => [r.month, r.signups]));
+const table = {
+	x,
+	series: [
+		{
+			key: "signups",
+			label: "Signups",
+			measure: measure("Signups"),
+			values: x.buckets.map((b) => byMonth.get(b.label) ?? null),
+		},
+	],
+};
+const svg = renderSvg(lineChart(table, {}, { width: 480, height: 200, measure: tableMeasure }), {
+	theme: THEMES.light,
+});
+```
+
 The chart functions, called on their own, refuse input a tile never makes: more values than buckets,
 buckets out of order and numbers sent as text each raise a `ChartInputError`, whose `field`
 names the input to fix. Pass numbers or null, and buckets in time order.

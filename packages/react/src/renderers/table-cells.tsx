@@ -1,8 +1,15 @@
-import { isMark, type ResultCell, type ResultColumn } from "@derive-to/dashboards-core";
-import type { CSSProperties, HTMLAttributes } from "react";
+import {
+	isMark,
+	type ResultCell,
+	type ResultColumn,
+	type TileAnswer,
+} from "@derive-to/dashboards-core";
+import type { CSSProperties, ReactNode } from "react";
+import { groupName } from "../bucket-name";
 import { isNumeric, isValue } from "../columns";
+import type { DrillMarkProps } from "../drill/props";
 import { compareGroupLabel } from "../drill/words";
-import { formatCell, groupText, plotValue } from "../format";
+import { formatCell, plotValue } from "../format";
 import type { CellFormat, Messages } from "../messages";
 import { depthOf, reachOf } from "./table-scale";
 
@@ -10,6 +17,30 @@ import { depthOf, reachOf } from "./table-scale";
 // or no as a quiet badge, a value with a bar as long as it stands beside its column's largest,
 // or a cell shaded by its value. What a cell says is always the answer's own cell as its
 // column writes it; the bar and the shade are drawn beside that.
+
+// A drill mark goes on a button inside its cell, never on the cell or the row: a role given to
+// a cell or a row replaces its own, and the table would lose its rows and headers.
+
+/** A mark as a cell's button carries it: a button has its role of itself. */
+export type CellMark = Omit<DrillMarkProps, "role" | "onClick"> &
+	Partial<Pick<DrillMarkProps, "onClick">>;
+
+/** A row that opens whole: the row takes a click anywhere, the button in its heading cell the keyboard. */
+export function rowMark(marks: DrillMarkProps | undefined) {
+	if (marks === undefined) return { row: undefined, button: undefined };
+	const { role: _role, onClick, ...button } = marks;
+	return { row: { onClick, "data-drill": "" }, button };
+}
+
+/** A cell's content, inside the button that opens it when the cell is a mark. */
+function Marked({ mark, children }: { mark: CellMark | undefined; children: ReactNode }) {
+	if (mark === undefined) return <>{children}</>;
+	return (
+		<button type="button" className="dd-cell-mark" {...mark}>
+			{children}
+		</button>
+	);
+}
 
 /** How a column of values is drawn beyond its numbers. */
 export type Measured = {
@@ -38,6 +69,8 @@ export type CellAt = {
 	total: boolean;
 	/** Whether the row is the rest, as Other: its bar is the grey of context. */
 	other: boolean;
+	/** The answer's time buckets, so a bucket still running is named so (`groupName`). */
+	time: TileAnswer["time"];
 };
 
 type Vars = CSSProperties & Record<`--dd-${string}`, string>;
@@ -101,9 +134,9 @@ function ValueCell(props: {
 	cell: ResultCell;
 	column: ResultColumn;
 	at: CellAt;
-	marks: HTMLAttributes<HTMLTableCellElement> | undefined;
+	mark: CellMark | undefined;
 }) {
-	const { cell, column, at, marks } = props;
+	const { cell, column, at, mark } = props;
 	const Tag = at.heading ? "th" : "td";
 	// A total, and a cell with no value, are drawn plain: no bar, no shade.
 	const how = at.total || cell === null ? undefined : at.measured.get(column.id);
@@ -116,33 +149,42 @@ function ValueCell(props: {
 			data-heat={shade === undefined ? undefined : "true"}
 			style={shade}
 			{...semantics(at)}
-			{...marks}
 		>
 			<Label column={column} at={at} />
-			{valueBody(text, cell, at, how)}
+			<Marked mark={mark}>{valueBody(text, cell, at, how)}</Marked>
 		</Tag>
 	);
 }
 
 /** A cell of words: yes or no as a badge, anything else on one line, cut where it has no room. */
-function WordCell({ cell, column, at }: { cell: ResultCell; column: ResultColumn; at: CellAt }) {
+function WordCell(props: {
+	cell: ResultCell;
+	column: ResultColumn;
+	at: CellAt;
+	mark: CellMark | undefined;
+}) {
+	const { cell, column, at, mark } = props;
 	const Tag = at.heading ? "th" : "td";
 	if (typeof cell === "boolean") {
 		return (
 			<Tag {...semantics(at)}>
 				<Label column={column} at={at} />
-				<span className="dd-badge" data-tone={cell ? "accent" : "neutral"}>
-					{formatCell(cell, column, at.format)}
-				</span>
+				<Marked mark={mark}>
+					<span className="dd-badge" data-tone={cell ? "accent" : "neutral"}>
+						{formatCell(cell, column, at.format)}
+					</span>
+				</Marked>
 			</Tag>
 		);
 	}
 	// A dimension with no value on a row is named as that ("No owner"), in the muted colour.
-	const text = groupText(cell, column, at.format);
+	const text = groupName(at, { cell, column }, at.format);
 	return (
 		<Tag data-empty={cell === null ? "true" : undefined} {...semantics(at)}>
 			<Label column={column} at={at} />
-			<span className="dd-table-text">{text}</span>
+			<Marked mark={mark}>
+				<span className="dd-table-text">{text}</span>
+			</Marked>
 		</Tag>
 	);
 }
@@ -154,13 +196,14 @@ export function Cell(props: {
 	span: number;
 	compare?: { open: () => void; label: string } | undefined;
 	at: CellAt;
-	marks: HTMLAttributes<HTMLTableCellElement> | undefined;
+	/** What opens from this cell: its own line, or the whole row's from its heading cell. */
+	mark: CellMark | undefined;
 }) {
-	const { cell, column, at } = props;
+	const { cell, column, at, mark } = props;
 	if (isMark(cell) || column === undefined)
 		return (
 			<th scope="row" colSpan={props.span} role={at.cards ? "rowheader" : undefined}>
-				{formatCell(cell, column, at.format)}
+				<Marked mark={mark}>{formatCell(cell, column, at.format)}</Marked>
 			</th>
 		);
 	if (props.compare) {
@@ -184,8 +227,8 @@ export function Cell(props: {
 	}
 	// A group that is a number is written as a number is, never cut; one with no value is named as that.
 	return isValue(column) || (isNumeric(column) && cell !== null) ? (
-		<ValueCell cell={cell} column={column} at={at} marks={props.marks} />
+		<ValueCell cell={cell} column={column} at={at} mark={mark} />
 	) : (
-		<WordCell cell={cell} column={column} at={at} />
+		<WordCell cell={cell} column={column} at={at} mark={mark} />
 	);
 }
