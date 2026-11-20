@@ -37,7 +37,7 @@ function keyCol(b: Build, m: MemberSql, rows: Rows, i: number): KeyCol {
 }
 
 /** The fact's rows the query reads: its scope with the joins its members need, and its WHERE. */
-function factRows(b: Build, query: WireQuery, span: Span | undefined): Rows {
+export function factRows(b: Build, query: WireQuery, span?: Span): Rows {
 	const measures = queryMeasures(b, query);
 	const filter = bound(query.filters);
 	const members = [

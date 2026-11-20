@@ -1,0 +1,45 @@
+import type { Column, Primitive, SourceName } from "../types/primitives";
+
+/**
+ * A value as a source's column holds it: what a driver or a host's own rows give. Beside the
+ * plain values, a `bigint` (node-postgres and most drivers give `int8` so) and a `Date` (a
+ * `timestamptz` read by node-postgres).
+ */
+export type StoredValue = Primitive | bigint | Date;
+
+/**
+ * A stored value read by its column's declared storage: its value (null for a stored null), or
+ * the reason it is not a value of that storage. A value that does not read is never guessed and
+ * never silently null: the answer leaves its row out and counts it (`Unread`).
+ */
+export type Reading<T> = { readonly value: T | null } | { readonly unread: string };
+
+/** The value a reading gives the rows it places: null for a stored null and for an unread one. */
+export const readValue = <T>(reading: Reading<T>): T | null =>
+	"value" in reading ? reading.value : null;
+
+/** Whether a stored value is there but does not read as a value of its column's storage. */
+export const isUnread = <T>(reading: Reading<T>): boolean => "unread" in reading;
+
+/**
+ * Values of one column the answer's rows hold that do not read as that column's storage: left
+ * out of the answer, counted here, and named in its warnings. `column` is the stored column.
+ */
+export type Unread = {
+	readonly source: SourceName;
+	readonly column: Column;
+	readonly count: number;
+};
+
+/**
+ * A stored value as a plain value, for a column read as it is (a dimension, a filter): a
+ * `bigint` as its digits, a `Date` as its instant's text and a NaN as `"NaN"`, the forms a SQL
+ * source gives them (so a NaN in a decimal column is refused, as Postgres's `numeric` NaN is).
+ */
+export function plainStored(value: StoredValue | undefined): Primitive {
+	if (value === undefined) return null;
+	if (typeof value === "bigint") return value.toString();
+	if (typeof value === "number" && Number.isNaN(value)) return "NaN";
+	if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value.toISOString();
+	return value;
+}

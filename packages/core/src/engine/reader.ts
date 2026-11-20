@@ -3,6 +3,7 @@ import type { Kept } from "../query/segments";
 import type { WireQuery } from "../query/types";
 import type { Span } from "../time/range";
 import type { Primitive, SourceName } from "../types/primitives";
+import type { Unread } from "../value/stored";
 import type { AccessPlan } from "./plan";
 import type { RecordPage } from "./record-layout";
 import type { Decoded } from "./shape";
@@ -87,6 +88,11 @@ export type Store = {
 	sources(): SourceName[];
 	/** The rows of a records page, `limit` and one more, as cells by column. */
 	records(ask: RecordsAsk): Promise<RecordRows>;
+	/**
+	 * The stored values a query's answer leaves out because they do not read as their column's
+	 * storage, by column (`readColumns`): what the oracle's `unread` counts on the same rows.
+	 */
+	unread(query: WireQuery): Promise<Unread[]>;
 	/** Every limited dimension's kept values in one read, when the store can rank them so. */
 	keptBySets?(query: WireQuery): Promise<{ kept: Kept; truncated: boolean } | undefined>;
 };

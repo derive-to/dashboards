@@ -11,12 +11,21 @@ import {
 import type { OracleInput } from "./data";
 import { evaluatePlain, type OracleResult } from "./evaluate";
 import { unreadable } from "./facts";
+import { unreadOf } from "./unread";
 
 /**
  * The reference answer to a query over plain rows. Every engine must give the same answer.
- * A dimension with a limit of its own runs as the queries `query/segments` defines.
+ * A dimension with a limit of its own runs as the queries `query/segments` defines. Stored
+ * values that do not read are left out and counted (`unread`).
  */
 export function evaluate(input: OracleInput): OracleResult {
+	const result = evaluateRows(input);
+	if (result.unreadable === true) return result;
+	const unread = unreadOf(input);
+	return unread.length === 0 ? result : { ...result, unread };
+}
+
+function evaluateRows(input: OracleInput): OracleResult {
 	if (!hasSegments(input.query) || unreadable(input)) return evaluatePlain(input);
 	const { query } = input;
 	const kept: Kept = new Map(

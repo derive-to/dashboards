@@ -13,14 +13,21 @@ import type { ExprFunction } from "../../model/types";
 import { datePart } from "../../oracle/expr";
 import { evaluateLeaf } from "../../oracle/filter";
 import type { Calendar } from "../../query/types";
-import type { Micros } from "../../time/instant";
-import { parseTextTime } from "../../time/instant";
+import { type Micros, parseTextTime } from "../../time/instant";
 import { timeValue } from "../../time/stored";
 import type { Primitive } from "../../types/primitives";
 import { fold } from "../../value/casefold";
+import { plainStored, type StoredValue } from "../../value/stored";
 
-/** A stored row: its columns, by name. */
-export type Row = Readonly<Record<string, Primitive>>;
+/**
+ * A stored row: its columns, by name, as a driver gives them: plain values, a `bigint` (an
+ * `int8`) or a `Date` (a `timestamptz`). Time and exact columns are read by their storage
+ * (`readTime`, `readExact`); any other column as its plain value (`plainStored`).
+ */
+export type Row = Readonly<Record<string, StoredValue>>;
+
+/** A stored column's plain value on a row. */
+export const columnOf = (row: Row, column: string): Primitive => plainStored(row[column]);
 
 /** What reading a row needs: every table's rows, and the request's calendar. */
 export type Store = { tables: Readonly<Record<string, readonly Row[]>>; calendar: Calendar };
@@ -29,15 +36,15 @@ export type Store = { tables: Readonly<Record<string, readonly Row[]>>; calendar
 function reached(store: Store, row: Row, join: ReadJoin): readonly Row[] {
 	return (store.tables[join.table ?? join.to] ?? []).filter((target) =>
 		join.on.every(([local, foreign]) => {
-			const value = row[local] ?? null;
-			return value !== null && value === (target[foreign] ?? null);
+			const value = columnOf(row, local);
+			return value !== null && value === columnOf(target, foreign);
 		}),
 	);
 }
 
-/** A time column's instant on a row, or null when it does not parse. */
+/** A time column's instant on a row: null when stored null or unread (counted by `unread`). */
 export const instant = (store: Store, row: Row, time: ReadTime): Micros | null =>
-	timeValue(time.storage, row[time.column] ?? null, store.calendar);
+	timeValue(time.storage, row[time.column], store.calendar);
 
 const num = (v: Primitive) => (typeof v === "number" ? v : null);
 
@@ -65,7 +72,7 @@ function timeExpr(store: Store, row: Row, expr: TimeExpr): Primitive {
 	}
 	const start = instant(store, row, expr.elapsed.start);
 	const end = instant(store, row, expr.elapsed.end);
-	return start === null || end === null ? null : end - start;
+	return start === null || end === null ? null : Number(end - start);
 }
 
 /** The first branch whose condition holds, else the expression's `else`. */
@@ -79,7 +86,7 @@ function caseValue(store: Store, row: Row, expr: Extract<ReadExpr, { case: unkno
 /** An expression on one row; null in, null out. */
 export function evalExpr(store: Store, row: Row, expr: ReadExpr): Primitive {
 	const of = (e: ReadExpr) => evalExpr(store, row, e);
-	if ("col" in expr) return row[expr.col] ?? null;
+	if ("col" in expr) return columnOf(row, expr.col);
 	if ("lit" in expr) return expr.lit;
 	if ("op" in expr) return arithmetic(expr.op, of(expr.args[0]), of(expr.args[1]));
 	if ("fn" in expr) return FUNCTIONS[expr.fn](expr.args.map((arg) => of(arg)));
@@ -95,9 +102,9 @@ function bucketValue(value: Extract<ReadValue, { kind: "bucket" }>, raw: Primiti
 
 /** A value read from a row of its own source. */
 function ownValue(store: Store, row: Row, value: ReadValue): Primitive {
-	if (value.kind === "bucket") return bucketValue(value, row[value.of] ?? null);
+	if (value.kind === "bucket") return bucketValue(value, columnOf(row, value.of));
 	if (value.kind === "expr") return evalExpr(store, row, value.expr);
-	return row[value.column] ?? null;
+	return columnOf(row, value.column);
 }
 
 /** A field's value on a row: through its join, the one seen row it reaches, or null. */
@@ -117,11 +124,11 @@ type Leaf = Extract<ReadFilter, { op: unknown } | { range: unknown }>;
 function leaf(store: Store, row: Row, filter: Leaf): boolean {
 	if ("range" in filter) {
 		const { time, from, to } = filter.range;
-		const at = instant(store, row, time);
-		const [start, end] = [parseTextTime(from) ?? Infinity, parseTextTime(to) ?? -Infinity];
-		return at !== null && at >= start && at < end;
+		const [at, start, end] = [instant(store, row, time), parseTextTime(from), parseTextTime(to)];
+		return at !== null && start !== undefined && end !== undefined && at >= start && at < end;
 	}
-	if ("column" in filter) return evaluateLeaf(row[filter.column] ?? null, filter.op, filter.values);
+	if ("column" in filter)
+		return evaluateLeaf(columnOf(row, filter.column), filter.op, filter.values);
 	const collation = isCi(filter.field) ? "ci" : "binary";
 	return evaluateLeaf(fieldValue(store, row, filter.field), filter.op, filter.values, collation);
 }

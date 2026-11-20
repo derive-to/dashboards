@@ -1,7 +1,8 @@
 import type { TimeStorage } from "../model/types";
 import type { Calendar } from "../query/types";
-import type { Primitive } from "../types/primitives";
+import { type Reading, readValue, type StoredValue } from "../value/stored";
 import {
+	isInstant,
 	MICROS_PER_SECOND,
 	type Micros,
 	parseDate,
@@ -10,38 +11,81 @@ import {
 } from "./instant";
 import { resolveNaive, startOfDate } from "./zone";
 
-function epochValue(storage: "epoch_ms" | "epoch_s", raw: Primitive): Micros | null {
-	if (typeof raw !== "number" || !Number.isFinite(raw)) return null;
-	return Math.round(raw * (storage === "epoch_ms" ? 1000 : MICROS_PER_SECOND));
+// The one reader of a stored time value, for every source: the oracle, the reference memory
+// source and a host's rows all read through it, and the SQL engine's own reading
+// (`engine/postgres.ts`) is held to it by `laws/stored.laws.test.ts`. A value reads as an
+// instant or is unread with its reason; it is never null unless it was stored null.
+
+type Epoch = "epoch_ms" | "epoch_s";
+
+const unread = (why: string): Reading<Micros> => ({ unread: why });
+
+/** An instant, when it is one the library holds. */
+const instant = (micros: Micros): Reading<Micros> =>
+	isInstant(micros) ? { value: micros } : unread("is outside years 1 to 9999");
+
+/** Seconds or milliseconds since the epoch: a whole number exactly, a fraction to the microsecond. */
+function epochValue(storage: Epoch, raw: StoredValue): Reading<Micros> {
+	const per = storage === "epoch_ms" ? 1000n : MICROS_PER_SECOND;
+	if (typeof raw === "bigint") return instant(raw * per);
+	if (typeof raw === "string" && /^-?\d{1,20}$/u.test(raw)) return instant(BigInt(raw) * per);
+	if (typeof raw !== "number" || !Number.isFinite(raw)) return unread("is not a finite number");
+	if (Number.isSafeInteger(raw)) return instant(BigInt(raw) * per);
+	const micros = Math.round(raw * Number(per));
+	return Number.isSafeInteger(micros) ? instant(BigInt(micros)) : unread("is past 2^53 µs");
+}
+
+/** A `Date` is an instant: read as one by the storages that hold instants, refused by the rest. */
+function dateObject(storage: Exclude<TimeStorage, Epoch>, raw: Date): Reading<Micros> {
+	const millis = raw.getTime();
+	if (Number.isNaN(millis)) return unread("is an invalid Date");
+	if (storage === "date" || (typeof storage === "object" && "timestamp" in storage))
+		return unread("is a Date, which is an instant; give this column's value as text");
+	return instant(BigInt(millis) * 1000n);
 }
 
 function textValue(
-	storage: Exclude<TimeStorage, "epoch_ms" | "epoch_s">,
+	storage: Exclude<TimeStorage, Epoch>,
 	raw: string,
-	calendar: Pick<Calendar, "timezone">,
-): Micros | null {
+	zone: string,
+): Reading<Micros> {
 	if (storage === "date") {
 		const date = parseDate(raw);
-		return date === undefined ? null : startOfDate(date, calendar.timezone);
+		return date === undefined
+			? unread("is not a YYYY-MM-DD date")
+			: instant(startOfDate(date, zone));
 	}
 	if (typeof storage === "object" && "timestamp" in storage) {
 		const naive = parseNaiveTime(raw);
-		return naive === undefined ? null : resolveNaive(naive, storage.timestamp);
+		if (naive === undefined) return unread("is not a wall-clock time");
+		const at = resolveNaive(naive, storage.timestamp);
+		return at === null ? unread("is a wall-clock time its column's rule excludes") : instant(at);
 	}
-	return parseTextTime(raw) ?? null;
+	const at = parseTextTime(raw);
+	return at === undefined ? unread("is not a time with an offset") : instant(at);
 }
 
 /**
- * The instant a stored time value means, by its declared storage. A date is its first instant
- * in the request's zone, so it buckets as its own date in any zone. A value that does not parse,
- * or a naive time its column's rule excludes, is null: excluded and counted, never guessed.
+ * A stored time value read by its declared storage. A date is its first instant in the
+ * request's zone, so it buckets as its own date in any zone. Text time is RFC 3339 with `T` or
+ * a space (as Postgres prints it, `2026-11-20 10:00:00+00`); a `Date` is its instant; an epoch
+ * column takes a number, a `bigint` or digit text. Anything else is unread, with its reason.
  */
-export function timeValue(
+export function readTime(
 	storage: TimeStorage,
-	raw: Primitive,
+	raw: StoredValue | undefined,
 	calendar: Pick<Calendar, "timezone">,
-): Micros | null {
-	if (raw === null) return null;
+): Reading<Micros> {
+	if (raw === null || raw === undefined) return { value: null };
 	if (storage === "epoch_ms" || storage === "epoch_s") return epochValue(storage, raw);
-	return typeof raw === "string" ? textValue(storage, raw, calendar) : null;
+	if (raw instanceof Date) return dateObject(storage, raw);
+	if (typeof raw !== "string") return unread(`is a ${typeof raw}, not text`);
+	return textValue(storage, raw, calendar.timezone);
 }
+
+/** The instant a stored time value places its row at: null when stored null or unread. */
+export const timeValue = (
+	storage: TimeStorage,
+	raw: StoredValue | undefined,
+	calendar: Pick<Calendar, "timezone">,
+): Micros | null => readValue(readTime(storage, raw, calendar));

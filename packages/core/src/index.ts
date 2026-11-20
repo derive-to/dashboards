@@ -246,3 +246,4 @@ export {
 } from "./types/viewer";
 export { canonical } from "./value/canonical";
 export { fold, foldingPairs } from "./value/casefold";
+export type { Reading, StoredValue, Unread } from "./value/stored";
