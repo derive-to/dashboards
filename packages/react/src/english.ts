@@ -26,6 +26,7 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 	sortBy: (column) => `Sort by ${column}`,
 	showMoreRows: (more, of) => `Show ${more} more of ${of} rows`,
 	loading: "Loading",
+	noRenderer: (kind, kinds) => `No renderer draws "${kind}". This dashboard draws: ${kinds.join(", ")}.`,
 	noAccess: "You don't have access to this data",
 	noData: "No data for this range",
 	noRows: "No rows",

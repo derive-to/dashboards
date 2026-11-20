@@ -597,6 +597,27 @@
 		font-size: 13px;
 		text-align: center;
 	}
+	/* A dashboard whose document is not read yet: the word Loading over three tile shapes. */
+	.dd-dashboard-loading {
+		display: grid;
+		gap: var(--dd-gap);
+		padding: var(--dd-gap);
+	}
+	.dd-dashboard-loading > .dd-tile-state {
+		height: auto;
+		justify-items: start;
+	}
+	.dd-skeleton {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+		gap: var(--dd-gap);
+	}
+	.dd-skeleton > span {
+		height: calc(var(--dd-row) * 2);
+		border-radius: var(--dd-radius);
+		background: var(--dd-surface);
+		border: 1px solid var(--dd-line);
+	}
 	.dd-tile-error {
 		color: var(--dd-danger);
 	}

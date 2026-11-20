@@ -17,6 +17,7 @@ export {
 } from "./client";
 export {
 	type Components,
+	type DashboardRead,
 	DashboardsProvider,
 	type DashboardsProviderProps,
 	type LinkComponent,

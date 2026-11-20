@@ -32,6 +32,28 @@ props:
 | `onPublish`, `onRemoved`, `onCopied` | A publish happened; an unpublished dashboard was discarded; a version was copied into a new dashboard (its id). |
 | `drill`, `onDrill`, `itemLinks`, `itemHref`, `onItem`, `renderItem` | Drill-in, below. |
 
+Until its document arrives, a dashboard says "Loading" (`role="status"`, seen and announced)
+over three tile shapes. Give the provider a dashboard already read and it is drawn as its layout
+at once, each tile saying "Loading" until its answer comes, on the server as in the browser
+(React 18 and 19); the browser reads it again when it mounts:
+
+```tsx
+// On the server, with the request the page is for, so the read is that viewer's:
+const read = await dashboards.api.getDashboard({
+	body: { dashboardId: "default:overview" },
+	request,
+});
+
+<DashboardsProvider client={client} dashboards={{ "default:overview": read }}>
+	<Dashboard id="default:overview" />
+</DashboardsProvider>;
+```
+
+A widget whose kind no renderer draws (a typo, or `area` with only the Recharts kit's kinds
+given) says so in its tile, `No renderer draws "area". This dashboard draws: number, table, list,
+…`, in `messages.noRenderer(kind, kinds)`, and a development build warns of it once in the
+console. It is never drawn as a table in the chart's place.
+
 ## Keep the view in your URL
 
 A link carries the tab, the filters and the drill open, never who is looking: the person who

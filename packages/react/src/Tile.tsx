@@ -6,6 +6,7 @@ import type { TileDrill } from "./drill/props";
 import { ExportButton } from "./export/ExportButton";
 import { formatPeriod } from "./format-time";
 import { Roving } from "./roving";
+import { rendererOf, TileState, Unrendered } from "./TileState";
 import { SeriesSlotsContext } from "./scope";
 import { seriesSlots } from "./series-slots";
 
@@ -23,39 +24,6 @@ type Props = {
 	/** The span most tiles cover (`spanKey`), said once for the dashboard, not on each tile. */
 	sharedSpan?: string | undefined;
 };
-
-/** Refusals that last only until the dashboard is read again, never shown as errors. */
-const PASSING: ReadonlySet<string> = new Set(["VERSION_CONFLICT", "TILE_UNKNOWN"]);
-
-/** The answer's state when there is nothing to draw yet or instead: waiting, refused, unreadable, empty. */
-function TileState({
-	result,
-	loading,
-	empty,
-}: Pick<Props, "result" | "loading"> & { empty: string }) {
-	const { messages } = useDashboards();
-	// No answer yet, or a refusal that passes once the dashboard is read again: it is on its way.
-	if (result === undefined || ("error" in result && PASSING.has(result.error.code))) {
-		const busy = result !== undefined || loading;
-		return (
-			<div className="dd-tile-state" aria-busy={busy}>
-				{busy ? messages.loading : ""}
-			</div>
-		);
-	}
-	// The request for every tile failed at once (offline, say): each says so quietly, not as
-	// one alert per tile.
-	if ("error" in result && result.error.code === "TILES_FAILED")
-		return <div className="dd-tile-state dd-tile-error">{messages.tileUnreachable}</div>;
-	if ("error" in result)
-		return (
-			<div className="dd-tile-state dd-tile-error" role="alert">
-				{result.error.message}
-			</div>
-		);
-	if (result.unreadable === true) return <div className="dd-tile-state">{messages.noAccess}</div>;
-	return <div className="dd-tile-state">{empty}</div>;
-}
 
 /** Whether an answer has rows to draw. */
 const drawable = (
@@ -83,8 +51,10 @@ const Body = memo(function Body({
 		const { empty } = sharedDisplay(widget.display);
 		return <TileState result={result} loading={loading} empty={empty ?? messages.noData} />;
 	}
-	const Renderer = renderers[widget.kind] ?? renderers.table;
-	return Renderer === undefined ? null : (
+	const Renderer = rendererOf(renderers, widget.kind);
+	return Renderer === undefined ? (
+		<Unrendered kind={widget.kind} />
+	) : (
 		<Renderer
 			answer={result}
 			widget={widget}

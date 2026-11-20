@@ -7,7 +7,7 @@ import {
 	useContext,
 	useMemo,
 } from "react";
-import { SWRConfig } from "swr";
+import { SWRConfig, unstable_serialize } from "swr";
 import type { DashboardsClient } from "./client";
 import { FilterBar, type FilterBarProps } from "./FilterBar";
 import { ENGLISH, type Messages } from "./messages";
@@ -79,8 +79,29 @@ export type DashboardsProviderProps = {
 	 * (`npx shadcn@latest add ./node_modules/derive-dashboards/dist/registry/filter-bar.json`).
 	 */
 	components?: Partial<Components>;
+	/**
+	 * Dashboards already read, by id (`api.getDashboard` on the server, say): each is drawn as
+	 * its layout at once, its tiles loading, on the server too, and read again in the browser.
+	 * Without one, a dashboard says it is loading until its document arrives.
+	 */
+	dashboards?: Readonly<Record<string, DashboardRead>>;
 	children: ReactNode;
 };
+
+/** A dashboard as `client.getDashboard` reads it. */
+export type DashboardRead = Awaited<ReturnType<DashboardsClient["getDashboard"]>>;
+
+/** The key a dashboard is cached by, which `useDashboard` reads it with. */
+export const dashboardKey = (id: string) => ["dd-dashboard", id] as const;
+
+/** The provider's cache settings: a cache of its own, and the dashboards given as already read. */
+function useCacheConfig(dashboards: DashboardsProviderProps["dashboards"]) {
+	return useMemo(() => {
+		const read = Object.entries(dashboards ?? {});
+		const fallback = Object.fromEntries(read.map(([id, d]) => [unstable_serialize(dashboardKey(id)), d]));
+		return { ...ownCache, fallback };
+	}, [dashboards]);
+}
 
 /** The parts a host may draw itself. Each defaults to the library's own. */
 export type Components = { FilterBar: ComponentType<FilterBarProps> };
@@ -92,6 +113,7 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 	const { client, renderers, locale, messages, viewerKey, authorName, link, components, children } =
 		props;
 	const csv = props.csv !== false;
+	const cache = useCacheConfig(props.dashboards);
 	const cacheScope = `${viewerKey ?? ""}:${String(clientId(client))}`;
 	const value = useMemo(
 		() => ({
@@ -108,7 +130,7 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 		[client, cacheScope, renderers, locale, messages, csv, authorName, link, components],
 	);
 	return (
-		<SWRConfig key={cacheScope} value={ownCache}>
+		<SWRConfig key={cacheScope} value={cache}>
 			<Context.Provider value={value}>{children}</Context.Provider>
 		</SWRConfig>
 	);
