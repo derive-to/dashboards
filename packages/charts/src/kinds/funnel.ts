@@ -6,7 +6,7 @@ import { cleaned, type FunnelStep, flowOf, sharePercent } from "./funnel-data";
 import { layoutOf } from "./funnel-layout";
 import { type FunnelAt, rateNodes, ratesWritten, rowNodes } from "./funnel-marks";
 import { describeFunnel, stopOf } from "./funnel-words";
-import { hasRoom, rowsMore, rowsZero } from "./row-chart";
+import { hasRoom, leftOf, leftOut, rowsMore, rowsZero } from "./row-chart";
 
 // A funnel as honest lengths: one bar per step, every bar starting at the same edge, its length
 // the step's value on a scale from zero. Behind each bar, a pale bar as long as the step before
@@ -45,11 +45,13 @@ export function funnelChart(given: readonly FunnelStep[], options: FunnelOptions
 	const drawn = { layout, flow, own, measure, percent, env };
 	const at: FunnelAt = { ...drawn, rates: ratesWritten(drawn) };
 	const placed = kept.map((step, slot) => ({ step, slot, nodes: rowNodes(step, slot, at) }));
+	const left = leftOut(steps, kept);
 	return {
 		width: env.width,
 		height: env.height,
 		plot,
 		summary,
+		...leftOf(left),
 		nodes: [
 			...headerNodes(env, options),
 			...placed.flatMap(({ slot, nodes }) => [...rateNodes(slot, at), ...nodes]),
@@ -57,7 +59,7 @@ export function funnelChart(given: readonly FunnelStep[], options: FunnelOptions
 				placed.map(({ slot }) => slot),
 				{ frame, x: layout.x, plot },
 			),
-			...rowsMore(steps.length - placed.length, { frame, env }),
+			...rowsMore(left, { frame, env }),
 		],
 		hover: {
 			snap: "y",

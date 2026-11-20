@@ -6,7 +6,7 @@ import { type BarRow, type BarSort, cleaned, ordered } from "./bars-data";
 import { layoutOf } from "./bars-layout";
 import { rowNodes } from "./bars-marks";
 import { describeBars, stopOf } from "./bars-words";
-import { hasRoom, rowsMore, rowsZero } from "./row-chart";
+import { hasRoom, leftOf, leftOut, rowsMore, rowsZero } from "./row-chart";
 
 // Ranked bars: one row per category, lying down so every name has room to be read, sorted by
 // value, each bar with its number at its end. There is no axis to look across to: the numbers
@@ -33,22 +33,28 @@ export function barChart(rows: readonly BarRow[], options: BarOptions, env: Env)
 	const { measure, focus } = options;
 	const all = ordered(cleaned(rows), options.sort);
 	const layout = layoutOf(all, options, env);
-	const { frame, reach, x, kept, moreSlot, drawn, numbers, plot } = layout;
+	const { frame, reach, x, kept, moreSlot, drawn, write, plot } = layout;
 	// With nothing to draw, or no room for a row, the chart is its header and its words, and
 	// says of its rows only how many it was given.
-	const roomy = hasRoom(frame, reach, drawn);
+	// A bar is drawn only with its number: a chart with room for none draws none.
+	const roomy = hasRoom(frame, reach, drawn) && write !== undefined;
 	const summary = describeBars(all, { shown: roomy ? kept.length : 0, measure, focus });
 	if (!roomy) return bare(env, options, summary);
 	const own = seriesPaint(options.slot ?? 0);
 	const tones = paintsOf(all, own);
 	const paints = new Map(all.map((row, i) => [row, tones[i] ?? own]));
-	const at = { frame, x, measure, focus, own, paints, numbers, env };
+	const at = { frame, x, measure, focus, own, paints, write, env };
 	const placed = kept.map(({ row, slot }) => ({ row, slot, nodes: rowNodes(row, slot, at) }));
+	const left = leftOut(
+		all,
+		placed.map(({ row }) => row),
+	);
 	return {
 		width: env.width,
 		height: env.height,
 		plot,
 		summary,
+		...leftOf(left),
 		nodes: [
 			...headerNodes(env, options),
 			...placed.flatMap(({ nodes }) => nodes),
@@ -56,7 +62,7 @@ export function barChart(rows: readonly BarRow[], options: BarOptions, env: Env)
 				placed.map(({ slot }) => slot),
 				{ frame, x, plot },
 			),
-			...rowsMore(all.length - placed.length, { frame, env, slot: moreSlot }),
+			...rowsMore(left, { frame, env, slot: moreSlot }),
 		],
 		hover: {
 			snap: "y",

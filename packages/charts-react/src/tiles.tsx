@@ -66,6 +66,10 @@ export const chartWords = (messages: Messages): Words => ({
 	averaged: messages.chartAveraged ?? ENGLISH.averaged,
 	merged: messages.chartMerged ?? ENGLISH.merged,
 	more: messages.moreRows,
+	// What the picture had no room for is said as the note under it says what it does not draw:
+	// in the dashboards' own words, the first few by name and the rest counted.
+	notShown: (named, more) =>
+		messages.notDrawn([...named, ...(more > 0 ? [messages.moreRows(more)] : [])]),
 	funnel: messages.chartFunnel ?? ENGLISH.funnel,
 	waterfall: ENGLISH.waterfall,
 	histogram: ENGLISH.histogram,

@@ -2,7 +2,7 @@ import { textAt } from "../data/format";
 import { lastAt } from "../data/rows";
 import type { Env } from "../data/types";
 import type { SceneNode } from "../scene/types";
-import { fitOrNone } from "../text/measure";
+import { fitOrNone, wholeOf } from "../text/measure";
 import { SPACE, TEXT } from "../theme";
 import type { PanelPlace } from "./multiples-layout";
 
@@ -40,6 +40,7 @@ export function headNodes(at: PanelPlace, env: Env): SceneNode[] {
 						part: "name" as const,
 						x: head.x,
 						text: name,
+						...wholeOf(name, series.label),
 						...TEXT.name,
 						...top,
 					},

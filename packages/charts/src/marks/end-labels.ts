@@ -1,6 +1,6 @@
 import { dodge, roomFor } from "../layout/dodge";
 import type { Box, Paint, SceneNode } from "../scene/types";
-import { fitOrNone, type TextMeasurer } from "../text/measure";
+import { fitOrNone, type TextMeasurer, wholeOf } from "../text/measure";
 import { LINE, MARK, TEXT } from "../theme";
 import { END_REACH } from "./series-line";
 
@@ -97,12 +97,7 @@ export function endLabels(
 		// A value is never cut: a label whose value has no room is left out. A name is cut to
 		// the room left, and left out when that is too little to say anything.
 		if (LEAD + valueWidth > at.room + 0.5) return [];
-		const nameRoom = at.room - LEAD - BETWEEN - valueWidth;
-		const name =
-			label.name === undefined
-				? undefined
-				: fitOrNone(label.name, { width: nameRoom, least: LEAST_NAME, font: TEXT.name, measure });
-		const runs = runsOf(name, label.value);
+		const { runs, shown, whole } = wordsIn(label, at.room - LEAD - BETWEEN - valueWidth, measure);
 		const ends = Math.min(edge, label.x ?? edge);
 		return [
 			...leader({
@@ -119,7 +114,8 @@ export function endLabels(
 				key: label.key,
 				x,
 				y,
-				text: runs.map((run) => run.text).join(""),
+				text: shown,
+				...wholeOf(shown, whole),
 				runs,
 				...TEXT.name,
 				baseline: "middle",
@@ -127,6 +123,24 @@ export function endLabels(
 			},
 		];
 	});
+}
+
+/**
+ * A label's words for the room its name has: its runs, the text they make, and the whole text,
+ * the name uncut. The name is cut to the room, and left out when that is too little to say anything.
+ */
+function wordsIn(
+	label: { name?: string | undefined; value: string },
+	room: number,
+	measure: TextMeasurer,
+) {
+	const name =
+		label.name === undefined
+			? undefined
+			: fitOrNone(label.name, { width: room, least: LEAST_NAME, font: TEXT.name, measure });
+	const runs = runsOf(name, label.value);
+	const text = (of: readonly { text: string }[]) => of.map((run) => run.text).join("");
+	return { runs, shown: text(runs), whole: text(runsOf(label.name, label.value)) };
 }
 
 /**

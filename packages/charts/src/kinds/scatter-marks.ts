@@ -5,7 +5,7 @@ import { dot } from "../marks/dot";
 import { levelNotes, marked, uprightNotes } from "../marks/notes";
 import { xGrid } from "../marks/x-axis";
 import type { Box, Paint, SceneNode } from "../scene/types";
-import { fitText } from "../text/measure";
+import { fitted } from "../text/measure";
 import { OTHER, TEXT } from "../theme";
 import {
 	clearOf,
@@ -75,7 +75,7 @@ export function axisNames(layout: ScatterLayout, at: { rule: ScatterRule; env: E
 	const name = (text: string, place: { x: number; y: number; anchor: "start" | "end" }) => ({
 		kind: "text" as const,
 		part: "axis-name" as const,
-		text: fitText(text, place.anchor === "end" ? right : env.width, TEXT.tick, env.measure),
+		...fitted(text, place.anchor === "end" ? right : env.width, TEXT.tick, env.measure),
 		...TEXT.tick,
 		baseline: "hanging" as const,
 		...place,
@@ -135,10 +135,10 @@ export function nameNodes(
 	const { dots, plot } = layout;
 	const chosen = at.chosen.flatMap((i) => dots[i] ?? []);
 	const widest = Math.max(NARROWEST, plot.width * WIDEST);
-	const texts = chosen.map((d) => fitText(d.point.label, widest, TEXT.name, env.measure));
+	const texts = chosen.map((d) => fitted(d.point.label, widest, TEXT.name, env.measure));
 	const wanted = chosen.map((d, i) => ({
 		...clearOf(d),
-		width: env.measure(texts[i] ?? "", TEXT.name),
+		width: env.measure(texts[i]?.text ?? "", TEXT.name),
 		height: NAME_BOX,
 	}));
 	const spots = placeLabels(wanted, plot, { dots: dots.map((d) => clearOf(d)), taken: at.taken });
@@ -152,7 +152,7 @@ export function nameNodes(
 						part: "name",
 						key: d.key,
 						...spot,
-						text: texts[i] ?? "",
+						...(texts[i] ?? { text: "" }),
 						...TEXT.name,
 						baseline: "middle",
 						halo: true,

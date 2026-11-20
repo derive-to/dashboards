@@ -1,7 +1,7 @@
 import { panelTable } from "../data/clean";
 import type { Env, Header, Reference, TimeTable } from "../data/types";
 import { bare, headerNodes } from "../layout/frame";
-import { moreLine } from "../marks/more";
+import { leftLine, leftOf, leftOut } from "../marks/more";
 import type { Scene } from "../scene/types";
 import { seriesPaint } from "../theme";
 import { layoutOf } from "./multiples-layout";
@@ -46,12 +46,16 @@ export type MultiplesOptions = Header & {
 /** Small multiples of series over time: one panel each, on one axis unless told otherwise. */
 export function multiplesChart(given: TimeTable, options: MultiplesOptions, env: Env): Scene {
 	const table = panelTable(given);
-	const { panels, plot, hidden, moreY } = layoutOf(table, options, env);
+	const { panels, plot, moreY } = layoutOf(table, options, env);
 	const summary = describeMultiples(table, {
 		...wordingOf(table, options, env),
 		shown: panels.length,
 	});
 	if (panels.length === 0) return bare(env, options, summary);
+	const left = leftOut(
+		table.series,
+		panels.map((panel) => panel.series),
+	);
 	const at: MultiplesAt = {
 		x: table.x,
 		curve: options.curve ?? "straight",
@@ -64,10 +68,11 @@ export function multiplesChart(given: TimeTable, options: MultiplesOptions, env:
 		height: env.height,
 		plot,
 		summary,
+		...leftOf(left),
 		nodes: [
 			...headerNodes(env, options),
 			...panels.flatMap((panel) => panelNodes(panel, at)),
-			...moreLine(hidden, { y: moreY, width: env.width, env }),
+			...leftLine(left, { y: moreY, width: env.width, env }),
 		],
 		hover: hoverOf(table, panels, at),
 	};
