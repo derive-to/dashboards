@@ -734,7 +734,9 @@ the provider can draw, so a dashboard's editor picks an area chart or a funnel a
 line. Every chart has a tooltip under the pointer and the keyboard, a hidden table for a
 screen reader, and opens the row behind a value where drill is on, as the Recharts tiles do.
 On a touch screen the first tap on a value lights it and shows its tooltip, and a second tap
-on the same value opens it.
+on the same value opens it. Past the palette, a series whose colour an earlier one wears is told
+apart by a second cue, in the picture and in its legend: its line and its band's edge are
+dashed, and its columns are hollow, ringed in a dash of its colour.
 
 What each kind draws, by the shape of its widget's answer:
 

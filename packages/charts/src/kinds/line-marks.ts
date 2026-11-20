@@ -4,6 +4,7 @@ import { thinningStep } from "../marks/budget";
 import { linePoints, pointsOf, seriesLine } from "../marks/series-line";
 import { LINE_KEPT } from "../marks/thin";
 import type { Paint, SceneNode } from "../scene/types";
+import { MARK, OTHER, repeatsOf } from "../theme";
 import type { Curve, Painted, TimePlot } from "./time-chart";
 
 // A line chart's marks: one line per series, the grey context under the series in colour, and
@@ -29,16 +30,18 @@ export function lineNodes(drawn: readonly LineSeries[], at: LineAt): Painted {
 	// A wash fills down to zero, or is not drawn: filled to a floor above zero, it would say that floor is nothing.
 	const base = zeroOn(frame.axis, place);
 	const order = [...drawn.filter((d) => d.quiet), ...drawn.filter((d) => !d.quiet).toReversed()];
+	const repeats = repeatsOf(drawn.map((d) => (d.quiet ? OTHER : d.color)));
 	const nodes = order.map(
-		({ series, color, quiet }): SceneNode => ({
+		(d): SceneNode => ({
 			kind: "group",
 			part: "series",
-			key: series.key,
-			children: seriesLine(series, where, {
-				color,
+			key: d.series.key,
+			children: seriesLine(d.series, where, {
+				color: d.color,
 				curve: at.curve ?? "straight",
-				...(quiet ? { quiet } : {}),
-				...(washed && !quiet && base !== undefined ? { washTo: base } : {}),
+				...(d.quiet ? { quiet: true } : {}),
+				...(repeats[drawn.indexOf(d)] === true ? { dash: MARK.repeat } : {}),
+				...(washed && !d.quiet && base !== undefined ? { washTo: base } : {}),
 			}),
 		}),
 	);

@@ -5,7 +5,7 @@ import { thinningStep } from "../marks/budget";
 import { bandPath, linePath, type Point } from "../marks/lines";
 import { BAND_KEPT, thin } from "../marks/thin";
 import type { Paint, SceneNode } from "../scene/types";
-import { MARK, MUTED, paintAt } from "../theme";
+import { MARK, MUTED, paintAt, repeatsOf } from "../theme";
 import type { Curve, Painted, TimePlot } from "./time-chart";
 
 // A stacked area chart's marks: one band a series, a tint under an edge in the series' own
@@ -55,6 +55,7 @@ function edgesOf(stack: Stack, s: number, at: { frame: TimePlot; step: number })
  * colour: drawn last, no edge lies under the tint of the band above it.
  */
 function bandNodes(drawn: readonly Edges[], look: AreaAt): SceneNode[] {
+	const repeats = repeatsOf(drawn.map((_edges, s) => paintAt(look.paints, s)));
 	return [
 		...drawn.map(
 			(edges, s): SceneNode => ({
@@ -70,7 +71,9 @@ function bandNodes(drawn: readonly Edges[], look: AreaAt): SceneNode[] {
 			(edges, s): SceneNode => ({
 				kind: "path",
 				part: "edge",
+				...(look.keys[s] === undefined ? {} : { key: look.keys[s] }),
 				d: linePath(edges.top, look.curve),
+				...(repeats[s] === true ? { dash: MARK.repeat } : {}),
 				stroke: paintAt(look.paints, s),
 				strokeWidth: look.dense ? MARK.hair : MARK.context,
 			}),

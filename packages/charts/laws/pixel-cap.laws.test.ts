@@ -191,8 +191,8 @@ function marksIn(scene: Scene): { points: number; shapes: number; words: number 
 	return count;
 }
 
-/** The most bytes of SVG a pixel column: its points' numbers and its shapes' attributes. */
-const BYTES_PER_COLUMN = 16 * POINTS_PER_COLUMN + 160 * SHAPES_PER_COLUMN;
+/** The most bytes of SVG a pixel column: its points' numbers, and its shapes' attributes (an outlined, dashed bar the most). */
+const BYTES_PER_COLUMN = 16 * POINTS_PER_COLUMN + 200 * SHAPES_PER_COLUMN;
 
 /** The most words a picture writes, whatever its data: its header, axes, names and notes. */
 const WORDS = 400;

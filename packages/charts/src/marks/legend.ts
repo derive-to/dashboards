@@ -2,7 +2,7 @@ import type { Env, Header } from "../data/types";
 import { headerHeight } from "../layout/frame";
 import type { Paint, SceneNode } from "../scene/types";
 import { fitted, type TextMeasurer } from "../text/measure";
-import { LINE, MARK, TEXT } from "../theme";
+import { LINE, MARK, repeatsOf, SURFACE, TEXT } from "../theme";
 import { dot, dotReach } from "./dot";
 import { moreLine } from "./more";
 
@@ -49,7 +49,9 @@ const SWATCH_ROOM = SWATCH + AFTER;
 export type Legend = { nodes: SceneNode[]; height: number };
 
 /** An entry's swatch, its left edge at `x`, its middle at `mid`. */
-function swatch(item: LegendItem, x: number, mid: number): SceneNode {
+function swatch(item: LegendItem, x: number, mid: number, repeats: boolean): SceneNode {
+	// A colour an earlier entry wears is told apart as its marks are: dashed, or hollow and dashed.
+	const cue = repeats ? { dash: MARK.repeat } : {};
 	if (item.shape === "line")
 		return {
 			kind: "line",
@@ -61,6 +63,7 @@ function swatch(item: LegendItem, x: number, mid: number): SceneNode {
 			y2: mid,
 			stroke: item.color,
 			strokeWidth: MARK.line,
+			...cue,
 		};
 	if (item.shape === "dot" || item.shape === "ring") {
 		// The dot with its ring fills the swatch's square: the half of its stroke that lies
@@ -86,6 +89,7 @@ function swatch(item: LegendItem, x: number, mid: number): SceneNode {
 		height: SWATCH,
 		radius: CORNER,
 		fill: item.color,
+		...(repeats ? { fill: SURFACE, stroke: item.color, strokeWidth: MARK.hair, ...cue } : {}),
 	};
 }
 
@@ -103,7 +107,8 @@ export function legend(
 ): Legend {
 	let left = 0;
 	let row = 0;
-	const nodes = items.flatMap((item): SceneNode[] => {
+	const repeats = repeatsOf(items.map((item) => item.color));
+	const nodes = items.flatMap((item, i): SceneNode[] => {
 		// A long name is cut, so one name never takes a row to itself or runs off the picture.
 		const room = Math.min(NAME_MOST, at.width - SWATCH_ROOM);
 		const { text: label, full } = fitted(item.label, room, TEXT.name, at.measure);
@@ -116,7 +121,7 @@ export function legend(
 		const mid = at.y + row * LEGEND_LINE + LEGEND_LINE / 2;
 		left += width + BETWEEN;
 		return [
-			swatch(item, x, mid),
+			swatch(item, x, mid, repeats[i] === true),
 			{
 				kind: "text",
 				part: "legend",

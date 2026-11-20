@@ -19,6 +19,8 @@ export type LineLook = {
 	washTo?: number;
 	/** Grey context: thinner, and with no dots. */
 	quiet?: boolean;
+	/** A second cue for a colour an earlier series wears (`repeatsOf`). */
+	dash?: string;
 };
 
 export type LinePlace = {
@@ -100,7 +102,7 @@ export function seriesLine(series: Series, at: LinePlace, look: LineLook): Scene
 	return [
 		...wash(thinned(broken(points, at.buckets), at.step), look),
 		...ghost(series, at, look),
-		...path(linePath(parts.settled, look.curve)),
+		...path(linePath(parts.settled, look.curve), look.dash),
 		...path(linePath(parts.head, "straight"), MARK.step),
 		...path(linePath(parts.tail, "straight"), MARK.step),
 		...dots(quiet ? [] : alone(parts.settled), look.color),

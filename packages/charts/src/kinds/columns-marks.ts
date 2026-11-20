@@ -3,7 +3,7 @@ import type { Series } from "../data/types";
 import { type Stack, stackedAt } from "../layout/stack";
 import { zeroIn } from "../marks/axes";
 import type { Box, Paint, SceneNode } from "../scene/types";
-import { MARK, paintAt, roundedEnd } from "../theme";
+import { MARK, paintAt, repeatsOf, roundedEnd, SURFACE } from "../theme";
 import { FILL, type Merge } from "./columns-data";
 
 /** Where a value stands in its stack: from where the ones before it ended, to where it ends. */
@@ -67,6 +67,10 @@ function barKey(series: Series, stand: Stand | undefined): { key?: string } {
 	return stand === undefined ? {} : { key: pairKey(series.key, stand.label) };
 }
 
+/** A series whose colour an earlier one wears: its bars hollow, ringed in a dash of its colour. */
+const cued = (repeats: boolean, color: Paint) =>
+	repeats ? { fill: SURFACE, stroke: color, strokeWidth: MARK.hair, dash: MARK.repeat } : {};
+
 /** A column the data covers only part of, at either end, is drawn faint. */
 const faint = (stand: Stand, color: Paint) =>
 	stand.faint
@@ -86,7 +90,14 @@ function drawnAt(at: ColumnAt, one: Series, bucket: number) {
 /** One segment of a stack: a hair of surface under it, and its outer end rounded when it is the last. */
 function segment(
 	span: Span,
-	at: { frame: TimePlot; fill: Paint; series: Series; stand: Stand; outer: boolean },
+	at: {
+		frame: TimePlot;
+		fill: Paint;
+		series: Series;
+		stand: Stand;
+		outer: boolean;
+		repeats: boolean;
+	},
 ): SceneNode {
 	const { frame, stand } = at;
 	const top = frame.place(Math.max(span.from, span.to));
@@ -107,6 +118,7 @@ function segment(
 		fill: at.fill,
 		...(at.outer ? { radius: roundedEnd(up ? "up" : "down") } : {}),
 		...faint(stand, at.fill),
+		...cued(at.repeats, at.fill),
 	};
 }
 
@@ -141,13 +153,15 @@ export function stackedBars(
 	const places = at.stands.length;
 	// A segment is its stack's outer end when no later series stacks further the same way.
 	const outer = outerEnds(stack, series.length);
+	const repeats = repeatsOf(series.map((_one, s) => paintAt(at.paints, s)));
 	const nodes = series.flatMap((one, s) =>
 		at.stands.flatMap((stand, i) => {
 			const span = spanIn(stack, s, i);
 			if (span === undefined || span.from === span.to) return [];
 			const end = outer(s, i, span.to > span.from);
 			const fill = paintAt(at.paints, s);
-			return [segment(span, { frame: at.frame, fill, series: one, stand, outer: end })];
+			const look = { fill, series: one, stand, outer: end, repeats: repeats[s] === true };
+			return [segment(span, { frame: at.frame, ...look })];
 		}),
 	);
 	const middle = (s: number, i: number) => {
@@ -174,6 +188,7 @@ export function stackedBars(
 export function groupedBars(series: readonly Series[], at: ColumnAt): Painted {
 	const { frame } = at;
 	const zero = zeroIn(frame.plot, frame.place);
+	const repeats = repeatsOf(series.map((_one, n) => paintAt(at.paints, n)));
 	const count = Math.max(1, series.length);
 	/** A series' bar in a column: its left edge and its width. */
 	const barIn = (stand: Stand, place: number) => {
@@ -200,6 +215,7 @@ export function groupedBars(series: readonly Series[], at: ColumnAt): Painted {
 					fill: paintAt(at.paints, n),
 					radius: roundedEnd(value >= 0 ? "up" : "down"),
 					...faint(stand, paintAt(at.paints, n)),
+					...cued(repeats[n] === true, paintAt(at.paints, n)),
 				},
 			];
 		}),
