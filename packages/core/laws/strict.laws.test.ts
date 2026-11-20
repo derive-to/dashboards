@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { displaySchema, extEntrySchema, parseDocument } from "../src/schema/document";
 import * as inputs from "../src/schema/index";
+import { MAP_GUARD } from "../src/schema/strict";
 import { fullDocument } from "./strict-fixtures";
-import { isStrict, mapsIn, objectsIn } from "./strict-walk";
+import { guardedMapsIn, isStrict, mapsIn, objectsIn } from "./strict-walk";
 
 /**
  * Strictness, by construction: every schema of input core exports is built of objects made by
@@ -47,6 +48,54 @@ describe("every schema of input", () => {
 	it("keys every map by a name that is never one JavaScript objects reserve", () => {
 		expect(exported.flatMap(([, schema]) => mapsIn(schema)).length).toBeGreaterThan(3);
 		expect(unsafeMaps()).toEqual([]);
+	});
+
+	it("reads every map through `map`, whose guard sees a key zod's record skips", () => {
+		const unguarded = exported.flatMap(([name, schema]) => {
+			const guarded = new Set(guardedMapsIn(schema, MAP_GUARD).map((m) => m.record));
+			return mapsIn(schema)
+				.filter((record) => !guarded.has(record))
+				.map(() => name);
+		});
+		expect(unguarded).toEqual([]);
+	});
+
+	it.each(RESERVED)("refuses %s as a key of every map, from JSON too, at its path", (reserved) => {
+		const accepted = exported.flatMap(([name, schema]) =>
+			guardedMapsIn(schema, MAP_GUARD)
+				.filter(({ map }) => {
+					const parsed = map.safeParse(JSON.parse(`{${JSON.stringify(reserved)}: null}`));
+					return parsed.success || !parsed.error.issues.some((i) => i.path[0] === reserved);
+				})
+				.map(() => name),
+		);
+		expect(guardedMapsIn(inputs.documentSchema, MAP_GUARD).length).toBeGreaterThan(3);
+		expect(accepted).toEqual([]);
+	});
+});
+
+describe("a JSON `__proto__` key in a map of a document or of picks", () => {
+	const json = (text: string): unknown => JSON.parse(text);
+	const widget = JSON.stringify(fullDocument.widgets.w);
+	const filter = JSON.stringify(fullDocument.scope.bySource.job);
+	it.each([
+		["widgets", { widgets: json(`{"__proto__": ${widget}}`) }, ["widgets", "__proto__"]],
+		[
+			"scope.bySource",
+			{ scope: { bySource: json(`{"__proto__": ${filter}}`) } },
+			["scope", "bySource", "__proto__"],
+		],
+		["ext", { ext: json('{"__proto__": {"v": 1}}') }, ["ext", "__proto__"]],
+	])("refuses one in %s, at its path, never dropping it", (_name, change, path) => {
+		expect(refusal({ ...fullDocument, ...change }, path)).toContain("is reserved");
+	});
+
+	it("refuses one in picks", () => {
+		const parsed = inputs.picksSchema.safeParse(
+			json('{"__proto__": {"op": "equals", "values": ["x"]}}'),
+		);
+		expect(parsed.success).toBe(false);
+		expect(parsed.error?.issues[0]?.path).toEqual(["__proto__"]);
 	});
 });
 

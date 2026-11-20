@@ -1,6 +1,7 @@
 import { tenantKeys, untiedSource } from "../model/defaults";
 import { decimalColumns } from "../model/storage";
 import type { Calendar } from "../query/types";
+import { parseWireQuery } from "../schema/query";
 import { isZone } from "../time/temporal";
 import { principalTenant } from "../types/viewer";
 import { OracleError, type OracleInput, type SourceRow } from "./data";
@@ -35,6 +36,27 @@ function checkTenant(input: OracleInput): void {
 			`The request has no value for the tenant key "${missing}": viewer() must return it in the viewer's tenant.`,
 		);
 	}
+}
+
+/** Each source whose data is not a list of rows, or the data itself when it is not rows by source. */
+function dataProblems(data: unknown): string[] {
+	if (typeof data !== "object" || data === null) return ["data: rows by source, as an object."];
+	return Object.entries(data)
+		.filter(([, rows]: [string, unknown]) => !Array.isArray(rows))
+		.map(([source]) => `data.${source}: a source's data is a list of rows.`);
+}
+
+/**
+ * Refuses a query `/query/run` would refuse, with the same schema and the same code
+ * (QUERY_INVALID), and data that is not a list of rows per source. The oracle is called from a
+ * host's JavaScript and from tests, where a wrong shape would otherwise be a TypeError from
+ * inside or an empty answer.
+ */
+export function checkInput(input: OracleInput): void {
+	const parsed = parseWireQuery(input.query);
+	const query = parsed.ok ? [] : parsed.issues.map((i) => `${i.path.join(".")}: ${i.message}`);
+	const problems = [...query, ...dataProblems(input.data)];
+	if (problems.length > 0) throw new OracleError("QUERY_INVALID", problems.join("; "));
 }
 
 /** Refuses a request the engine would refuse before planning: a missing tenant, a bad calendar. */

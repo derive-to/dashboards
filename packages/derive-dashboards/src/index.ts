@@ -21,7 +21,13 @@ import { createHandler, serverCall } from "./handler";
 import { HttpError, isAsyncIterable } from "./http";
 import { checkedOptions, checkPluginIds } from "./start-checks";
 
-export { defineDashboard } from "@derive-to/dashboards-core";
+export {
+	defineDashboard,
+	START_REFUSALS,
+	StartError,
+	type StartIssue,
+	type StartRefusalCode,
+} from "@derive-to/dashboards-core";
 export { DashboardDocumentError } from "./dashboard-documents";
 export { AccessOptionError } from "./grant";
 
@@ -32,14 +38,15 @@ type KindsOf<O extends DashOptions> = O["widgetKinds"] extends readonly (infer K
 
 /**
  * Code dashboards typed by the model: a document written in place, or typed with
- * `defineDashboard`, names only the model's sources and members and the kinds there are. One
+ * `defineDashboard`, names only the model's sources and members, the kinds there are and its own
+ * widgets in its layout. One
  * typed as the wide `Doc` passes here and is checked when the server starts.
  */
 type DashboardsFor<O extends DashOptions, L = NonNullable<O["dashboards"]>> = {
 	readonly [I in keyof L]: L[I] extends { document: infer D }
 		? Doc extends D
 			? L[I]
-			: CodeDashboard<O["model"], KindsOf<O>>
+			: CodeDashboard<O["model"], KindsOf<O>, keyof D["widgets" & keyof D] & string>
 		: L[I];
 };
 

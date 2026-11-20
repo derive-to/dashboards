@@ -73,7 +73,8 @@ export type DashOptions = {
 	/**
 	 * The result cache: off unless given. A result is fresh for `ttl` seconds and served stale,
 	 * while it refreshes, for `staleTtl` more. A range that includes the current unit ends at
-	 * now floored to `quantum` seconds (default 60), so equal requests share one answer.
+	 * now floored to `quantum` seconds (default 60; a whole number of seconds, 1 or more), so
+	 * equal requests share one answer.
 	 * `api.cache.invalidate` drops a tenant's results for the sources that changed.
 	 */
 	cache?: { ttl?: number; staleTtl?: number; quantum?: number };

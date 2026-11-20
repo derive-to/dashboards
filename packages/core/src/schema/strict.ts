@@ -66,6 +66,8 @@ export function either<const T extends readonly [z.core.SomeType, ...z.core.Some
 /** Names JavaScript objects reserve: as a key they would set or shadow an object's prototype. */
 export const RESERVED_KEY = /^(?:__proto__|constructor|prototype)$/u;
 
+const reserved = (text: string) => `"${text}" is reserved and cannot be a key; pick another name.`;
+
 /** A name: 1 to 200 characters. */
 export const name = z.string().min(1).max(200);
 
@@ -75,8 +77,24 @@ export const name = z.string().min(1).max(200);
  * keeping. Every `z.record` of input is keyed by it; the strictness law holds that.
  */
 export const key = name.refine((text) => !RESERVED_KEY.test(text), {
-	error: (issue) => `"${String(issue.input)}" is reserved and cannot be a key; pick another name.`,
+	error: (issue) => reserved(String(issue.input)),
 });
 
-/** A map of input, keyed by `key`. */
-export const map = <V extends z.ZodType>(value: V) => z.record(key, value);
+/**
+ * Refuses an own `__proto__` key before a record reads the map: zod's record skips that key
+ * without running `key` on it, so a map from `JSON.parse` would lose the entry with no word.
+ */
+function ownProto(input: unknown, ctx: z.RefinementCtx): unknown {
+	if (typeof input === "object" && input !== null && Object.hasOwn(input, "__proto__"))
+		ctx.addIssue({ code: "custom", message: reserved("__proto__"), path: ["__proto__"], input });
+	return input;
+}
+
+/**
+ * A map of input, keyed by `key`: every key a reserved name refuses is refused at its path,
+ * `__proto__` from JSON too. The strictness law holds every map of input to be one of these.
+ */
+export const map = <V extends z.ZodType>(value: V) => z.preprocess(ownProto, z.record(key, value));
+
+/** The step every `map` takes before its record, for the strictness law to find. */
+export const MAP_GUARD = ownProto;
