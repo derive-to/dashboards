@@ -131,6 +131,14 @@ describe("a row's height while a dashboard is read", () => {
 	});
 });
 
+describe("a number tile's large value", () => {
+	it("is sized by its tile's width and its own length, so a long amount is set smaller before it is cut", () => {
+		expect(rule(".dd-number-value")).toContain(
+			"font-size: clamp(14px, min(16cqi, calc(100cqi / (var(--dd-chars, 8) * 0.6))), 38px);",
+		);
+	});
+});
+
 describe("on a phone or by keyboard", () => {
 	it("keeps tile actions reachable: faded only on wide hover screens, never removed", () => {
 		const hiding = media("(hover: hover) and (min-width: 721px)").join("");

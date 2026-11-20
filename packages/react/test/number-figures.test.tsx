@@ -82,8 +82,13 @@ function amount(display: Record<string, unknown>) {
 			}
 		/>,
 	);
-	const value = container.querySelector(".dd-number-value");
-	return [value?.textContent, value?.getAttribute("title"), value?.getAttribute("aria-label")];
+	const value = container.querySelector<HTMLElement>(".dd-number-value");
+	return [
+		value?.textContent,
+		value?.getAttribute("title"),
+		value?.getAttribute("aria-label"),
+		value?.style.getPropertyValue("--dd-chars"),
+	];
 }
 
 it("sets a large amount in whole units, keeps it in full as its title, and names it as it is seen", () => {
@@ -91,6 +96,8 @@ it("sets a large amount in whole units, keeps it in full as its title, and names
 		"$1,487,340",
 		"$1,487,340.03",
 		"$1,487,340. Open what is behind it.",
+		// Its length, which the theme sizes it by so it fits its tile.
+		"10",
 	]);
 });
 
@@ -99,6 +106,7 @@ it("writes a large amount in full where the widget asks for it", () => {
 		"$1,487,340.03",
 		"$1,487,340.03",
 		"$1,487,340.03. Open what is behind it.",
+		"13",
 	]);
 });
 

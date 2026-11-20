@@ -571,7 +571,7 @@ The large value is a headline: an amount or a plain number of a thousand or more
 whole units, rounded ("$1,487,340" for 1,487,340.03). Its `title` is the value as a table
 writes it (an amount with cents to two places), and what opens its rows is named by the number
 as it is seen. Smaller values,
-percents and durations are written as everywhere else. `display.full: true` writes the large
+percents, durations and a currency written to three places are written as everywhere else. `display.full: true` writes the large
 value in full whatever its size, for a unit price whose cents matter. A tile of your own can
 write a headline the same way with `formatHeadline`, exported beside `formatCell`. Both take a
 cell, its column from the answer, and the renderer's own props for the locale and words:

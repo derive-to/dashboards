@@ -8,4 +8,6 @@ A number tile sets a large value in whole units. An amount or a plain number of 
 
 A value a driver sends as its text, in a measure or a calc of numbers, is written as any number of that column is: grouped, with its unit, to the places the column is written in. It was written as the raw text. A group that is a number (a year, an id) is still written as its text.
 
-A headline's negative is written with a true minus, as the change under it is.
+Every figure of a number tile writes a negative with a true minus, in the place the locale writes its sign: the large value, the change under it and the second figure. A currency written to three places keeps them as a headline.
+
+The large value is sized by its tile's width and its own length (`--dd-chars`, set on it), so a long amount is set smaller, down to 14px, before it is cut.

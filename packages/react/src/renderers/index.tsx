@@ -5,9 +5,10 @@ import {
 	type ResultColumn,
 	roleOf,
 } from "@derive-to/dashboards-core";
+import type { CSSProperties } from "react";
 import { isValue } from "../columns";
 import { formatCell } from "../format";
-import { formatHeadline, headlineInFull } from "../headline";
+import { formatFigure, formatHeadline } from "../headline";
 import { answerIds } from "./entries";
 import { exactDigits, unitsOf } from "./exact";
 import { ListTile } from "./list";
@@ -71,12 +72,20 @@ function Secondary(
 	return (
 		<span className="dd-number-secondary">
 			<span className="dd-number-secondary-value">
-				{formatCell(props.row?.[props.at] ?? null, column, props)}
+				{formatFigure(props.row?.[props.at] ?? null, column, props)}
 			</span>{" "}
 			{column.label}
 		</span>
 	);
 }
+
+/**
+ * How many characters the headline is, for the theme to size it by: a long amount is set
+ * smaller so it fits its tile, where a fixed size would cut it off.
+ */
+const fitted = (shown: string): CSSProperties & Record<"--dd-chars", number> => ({
+	"--dd-chars": shown.length,
+});
 
 /**
  * The large number: its row (the total row when there is one, else the first), how it is
@@ -90,7 +99,7 @@ function headlineOf(props: TileRendererProps, index: number) {
 	const column = answer.columns[index];
 	const full = formatCell(cell, column, props);
 	const inFull = displayOf("number", props.widget.display).full === true;
-	const shown = (inFull ? headlineInFull : formatHeadline)(cell, column, props);
+	const shown = (inFull ? formatFigure : formatHeadline)(cell, column, props);
 	// Named by the number as it is written large: what is seen is what a screen reader says.
 	const marks = row === undefined ? undefined : props.drill?.props(row, column?.id, shown);
 	return { row, full, shown, marks };
@@ -106,13 +115,13 @@ export function NumberTile(props: TileRendererProps) {
 	const { row, full, shown, marks } = headlineOf(props, index);
 	return (
 		<div className="dd-number">
-			{/* The value in full on hover: a large amount is set in whole units, and a narrow tile may clip it. */}
-			<span className="dd-number-value" title={full} {...marks}>
+			{/* The value in full on hover: a large amount is set in whole units. */}
+			<span className="dd-number-value" title={full} style={fitted(shown)} {...marks}>
 				{shown}
 			</span>
 			{change === -1 ? null : (
 				<span className="dd-number-change">
-					{formatCell(row?.[change] ?? null, answer.columns[change], props)}
+					{formatFigure(row?.[change] ?? null, answer.columns[change], props)}
 				</span>
 			)}
 			{/* The period before is the large number's, so it stands with it, over the second figure. */}

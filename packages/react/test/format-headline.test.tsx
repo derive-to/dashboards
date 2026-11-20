@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatCell } from "../src/format";
-import { formatHeadline, headlineInFull } from "../src/headline";
+import { formatFigure, formatHeadline } from "../src/headline";
 
 // How a tile's large number is written, and how a number a driver sent as text is read: one
 // case for each side of each line the rule draws.
@@ -104,8 +104,16 @@ describe("a headline", () => {
 		expect(formatHeadline(cell, column, { locale })).toMatch(text);
 	});
 
-	it("signs a headline written in full the same way, cents and all", () => {
-		expect(headlineInFull(decimal("-2500.75"), usd, EN)).toBe("−$2,500.75");
+	it("signs every figure of a number tile the same way: in full, a change, a second figure", () => {
+		expect(formatFigure(decimal("-2500.75"), usd, EN)).toBe("−$2,500.75");
+		const change = { type: "decimal" as const, format: "percent" as const, signed: true as const };
+		expect(formatFigure(decimal("-4.2"), change, EN)).toBe("−4.2%");
+	});
+
+	it("keeps the places of a currency written to three: a thousandth of it is not a cent", () => {
+		expect(formatHeadline(decimal("1234.567"), { type: "decimal", unit: "KWD" }, EN)).toBe(
+			formatCell(decimal("1234.567"), { type: "decimal", unit: "KWD" }, EN),
+		);
 	});
 
 	it("leaves a text that starts with a hyphen as it is", () => {
