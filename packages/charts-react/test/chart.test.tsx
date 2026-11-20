@@ -230,7 +230,7 @@ describe("a chart", () => {
 		);
 		keys("ArrowRight", "ArrowRight");
 		expect(tip(container)).toBe("FebNo value");
-		expect(container.querySelector("[aria-live]")?.textContent).toBe("Feb. No value");
+		expect(container.querySelector("[aria-live]")?.textContent).toBe("Feb. Signups No value");
 		expect(texts("tbody tr")).toEqual(["Jan120", "FebNo value", "Mar90"]);
 		keys("Enter");
 		expect(onSelect).not.toHaveBeenCalled();
