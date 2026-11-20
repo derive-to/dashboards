@@ -131,10 +131,12 @@ describe.each(Object.entries(KINDS))("a %s chart", (_name, kind) => {
 		},
 	);
 
-	it("among values too close to write apart names no highest, no rise or fall, and no good or bad", () => {
+	// A waterfall writes each change between the values by its own figures (+$0.0004), as every
+	// number that is not zero is written, so its changes are rises the way they read.
+	it("among values too close to write apart names no highest, and no rise or fall, good or bad, but a change it writes", () => {
 		const scene = kind.from(CLOSE, dollars, env);
 		expect(scene.summary).not.toMatch(RANKED);
-		expect(judged(scene)).toEqual([]);
+		expect(judged(scene).length > 0).toBe(_name === "waterfall");
 	});
 });
 

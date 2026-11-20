@@ -23,6 +23,13 @@ export {
 	type RuntimeErrorCode,
 } from "./error/codes";
 export * from "./exact/index";
+export {
+	currencyOf,
+	MINUS,
+	type NumberShape,
+	type NumberWriter,
+	numberWriters,
+} from "./format/index";
 export { checkCatalog } from "./model/catalog/check";
 export { describeQueries } from "./model/catalog/queries";
 export { policyBinding } from "./model/defaults";

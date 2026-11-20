@@ -1,33 +1,33 @@
 import {
 	type Cell,
+	cellDigits,
+	decimalPlaces,
 	formatExact,
 	isMark,
 	parseExact,
-	plainDecimal,
 	type ResultCell,
 } from "@derive-to/dashboards-core";
 import type { Answered } from "./execute";
 
 /**
- * A cell's number as plain decimal text: an exact cell's digits, or a float's shortest digits
- * with any exponent written out (core's `plainDecimal`: a float's shortest decimal text is
- * exact, 1.15 is "1.15", where multiplying it is not). Undefined for anything else.
+ * A cell's number as whole units of 10^-scale, or undefined for anything else. Its digits are
+ * read by core's one reader (`cellDigits`): a float's shortest decimal text is exact, 1.15 is
+ * "1.15", where multiplying it is not.
  */
-function digitsOf(cell: ResultCell | undefined): string | undefined {
-	if (typeof cell === "number") return plainDecimal(cell);
-	if (typeof cell === "object" && cell !== null && "v" in cell) return cell.v;
-	return undefined;
-}
-
-/** A cell's number as whole units of 10^-scale, or undefined for anything else. */
 function units(cell: ResultCell | undefined, scale: number): bigint | undefined {
-	const digits = digitsOf(cell);
+	const digits = cellDigits(cell);
 	return digits === undefined ? undefined : parseExact(digits, scale);
 }
 
 /** The places a set of cells needs to be added exactly: the most any of them has. */
 const placesOf = (cells: readonly (ResultCell | undefined)[]) =>
-	Math.max(0, ...cells.map((c) => digitsOf(c)?.split(".")[1]?.length ?? 0));
+	Math.max(
+		0,
+		...cells.flatMap((c) => {
+			const digits = cellDigits(c);
+			return digits === undefined ? [] : [decimalPlaces(digits)];
+		}),
+	);
 
 /**
  * A sum of units at a scale as a cell like the inputs: exact text, or the float nearest the

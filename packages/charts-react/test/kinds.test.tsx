@@ -71,9 +71,9 @@ describe("an area tile", () => {
 		]);
 	});
 
-	it("draws each band as its share of the whole when its widget asks: 7 of 9 is 77.8%", () => {
+	it("draws each band as its share of the whole when its widget asks: 7 of 9 is 78%", () => {
 		expect(drawnBy(weeklyByStatus, "area", { share: true }).summary).toBe(
-			"Stacked area chart of Tasks, share of total, 2 series, Nov 9 to Nov 16. open went from 77.8% to 75% so far; Other went from 22.2% to 25% so far.",
+			"Stacked area chart of Tasks, share of total, 2 series, Nov 9 to Nov 16. open went from 78% to 75% so far; Other went from 22% to 25% so far.",
 		);
 	});
 
@@ -147,9 +147,9 @@ describe("a funnel tile", () => {
 	it("takes each value of an answer with no field to group by as a step, and a step opens its own value", () => {
 		const { drew, summary, rows } = drawnBy(steps, "funnel");
 		expect(drew).toBe("funnel");
-		// 25 of 100 went the whole way; the largest drop is 60 to 25, where 41.7% went on.
+		// 25 of 100 went the whole way; the largest drop is 60 to 25, where 42% went on.
 		expect(summary).toBe(
-			"Funnel of Tasks, 3 steps. Overall: Started to Saved, 25% continue. Largest drop: Saw an offer to Saved, 41.7% continue.",
+			"Funnel of Tasks, 3 steps. Overall: Started to Saved, 25% continue. Largest drop: Saw an offer to Saved, 42% continue.",
 		);
 		expect(rows).toEqual([
 			["Started", 0],

@@ -162,7 +162,7 @@ describe("a funnel", () => {
 
 	it.each([
 		{ counts: [2, Number.MIN_VALUE, 0], largest: [2] },
-		{ counts: [1e10, 1e-318, Number.MIN_VALUE], largest: [] },
+		{ counts: [1e10, 1e-318, Number.MIN_VALUE], largest: [1] },
 	])(
 		"distinguishes zero from a positive share below float range in $counts",
 		({ counts, largest }) => {

@@ -13,7 +13,6 @@ import {
 	type TimeTable,
 	tableMeasure,
 	timeBuckets,
-	type Value,
 	waterfallChart,
 } from "../src/index";
 
@@ -102,7 +101,7 @@ const CASES: [string, (at: number) => [() => unknown, string]][] = [
 	[
 		"histogram",
 		(at) => [
-			() => histogramChart(loosely<Value[]>(withText(ROWS, at)), { measure: visits }, env),
+			() => histogramChart(loosely(withText(ROWS, at)), { measure: visits }, env),
 			`values[${at}]`,
 		],
 	],
@@ -126,7 +125,7 @@ const CASES: [string, (at: number) => [() => unknown, string]][] = [
 					{
 						rows: [0, 1].map((r) => ({ key: `r${r}`, label: `R${r}` })),
 						columns: Array.from({ length: ROWS }, (_c, c) => ({ key: `c${c}`, label: `C${c}` })),
-						values: [withText(ROWS, -1), withText(ROWS, at)].map((row) => loosely<Value[]>(row)),
+						values: [withText(ROWS, -1), withText(ROWS, at)].map((row) => loosely(row)),
 					},
 					{ measure: visits },
 					env,
@@ -143,7 +142,7 @@ const CASES: [string, (at: number) => [() => unknown, string]][] = [
 					key: `s${s}`,
 					label: `S${s}`,
 					measure: visits,
-					values: loosely<Value[]>(values),
+					values: loosely(values),
 				})),
 			};
 			return [() => lineChart(table, {}, env), `series[1].values[${at}]`];

@@ -1,5 +1,5 @@
 import { drawable, finiteOrNone } from "../data/clean";
-import { orderAsWritten, type Percent, percentText, said, topAsWritten } from "../data/format";
+import { orderAsWritten, type Percent, said, topAsWritten } from "../data/format";
 import type { Named } from "../data/rows";
 import type { Measure, Value } from "../data/types";
 
@@ -35,16 +35,6 @@ export type FunnelFlow = {
 	 */
 	leak: number | null;
 };
-
-/**
- * A share as a funnel writes it. A share that is not nothing is never written as nothing: three
- * of a million who went on are "<0.1%", not "0%", which would say that no one did.
- */
-export function sharePercent(locale?: string): Percent {
-	const percent = percentText(locale);
-	const least = `<${percent(0.001)}`;
-	return (share) => (share > 0 && percent(share) === percent(0) ? least : percent(share));
-}
 
 /** What a funnel's drops are judged by, as its numbers read: its measure, and its percent writer. */
 export type Says = { measure: Measure; percent: Percent };

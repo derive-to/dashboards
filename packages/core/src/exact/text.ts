@@ -1,3 +1,4 @@
+import type { ResultCell } from "../result/types";
 import type { Exact } from "./decimal";
 
 // Exact values as decimal text, and back. Whole numbers and text do both exactly, so a browser
@@ -67,4 +68,20 @@ export function parseExact(text: string, scale: number): Exact | undefined {
 	if (/[1-9]/u.test(fraction.slice(scale))) return undefined;
 	const units = BigInt(`${whole}${fraction.slice(0, scale).padEnd(scale, "0")}`);
 	return text.startsWith("-") ? -units : units;
+}
+
+/** How many places after the point a plain decimal has: "12.50" has two, "12" none. */
+export const decimalPlaces = (digits: string): number => digits.split(".")[1]?.length ?? 0;
+
+/**
+ * A cell's number as plain decimal text: an exact cell's digits (an exponent written out), the
+ * digits a float is written in, or a text that is a number's (a driver may hand a number over
+ * as its text). Undefined for a cell that is not a finite number: a float that is not one, a
+ * text that is no number, a mark, a yes or no, or nothing. The one reader of a cell's digits.
+ */
+export function cellDigits(cell: ResultCell | undefined): string | undefined {
+	if (typeof cell === "number") return plainDecimal(cell);
+	if (typeof cell === "string") return plainDecimalText(cell.trim());
+	if (cell !== null && typeof cell === "object" && "v" in cell) return plainDecimalText(cell.v);
+	return undefined;
 }

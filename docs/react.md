@@ -633,14 +633,17 @@ An entry is named as the widget's query names it (`"rate"`), or by the id its co
 answer (`"c1"`); a name that is both is the query's own. Only a measure or a calc is a figure.
 
 Every number the kit writes, in a headline, a table, a chart's labels, tooltip and live text,
-its reader table and its axis, is written by one rule. A number is written to its column's
+its reader table and its axis, is written by one rule, core's one writer of numbers, which the
+plain charts (`derive-dashboards/charts`) write by too. A number is written to its column's
 places (two, or its currency's own) while rounding to them moves it by no more than a tenth of
 itself; a smaller one keeps its first two figures, so 0.0049 reads "0.0049" and 0.0051 reads
 "0.0051", never "0.01". A number that is not zero is never written as zero, and a larger
-number never reads as the smaller. A percent is whole from 10%, has one decimal down to 0.5%,
-and keeps its first two figures below that (0.06%). Every negative is written with a true minus
-(−12.5, −$205.35), in the place the locale writes its sign. `formatCell`, `formatTick` and
-`formatHeadline` follow both rules.
+number never reads as the smaller. An amount with no cents drops them ($1,200, $4.50). A
+percent is whole from 10%, has one decimal down to 0.5%, and keeps its first two figures below
+that (0.06%). An axis tick has three figures, short (1.25K, $1.5M); money stays short at any
+size ($15,000T), where a plain number past a thousand trillion is written by its power of ten.
+Every negative is written with a true minus (−12.5, −$205.35), in the place the locale writes
+its sign. `formatCell`, `formatTick` and `formatHeadline` follow both rules.
 Naming the query's one calc as `secondary` leaves the measure large. A change against the
 period before (a calc that reads `previous`) is written once, under the number: it is not
 drawn again as the second figure.
@@ -752,7 +755,7 @@ values a step, in the query's order: three counts of one source read "Started", 
 offer", "Saved". The steps are the values read in the first one's unit: an amount beside counts
 is named under the chart, not drawn as a step. A query grouped by one field makes each group a
 step, in the answer's order (so order the query), by its first value. A negative or rising step switches the tile to bars in step order. This preserves values such as refunds and avoids describing an increase in separate counts as a continuation rate. A share that is not nothing is never written as nothing: three of a
-million read "<0.1%".
+million read "0.0003%", by its own figures as every number is.
 
 A chart over time takes a query with a time grain; the bucket is the x axis and a second field
 splits the series:
