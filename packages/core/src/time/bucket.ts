@@ -69,12 +69,18 @@ function nextHour(start: Micros, zone: string): Micros {
 
 /**
  * The first instant of the bucket an instant falls in, in the calendar's zone. A day bucket
- * starts at the day's first instant, so it lasts 23 or 25 hours across a clock change.
+ * starts at the day's first instant (`startOfDate`), so it lasts 23 or 25 hours across a clock
+ * change, and every instant is in exactly one.
  */
 export function bucketStart(instant: Micros, grain: Grain, calendar: Calendar): Micros {
 	const zone = calendar.timezone;
 	if (grain === "hour") return hourStart(instant, zone);
-	return startOfDate(startDate(zonedAt(instant, zone).toPlainDate(), grain, calendar), zone);
+	const date = zonedAt(instant, zone).toPlainDate();
+	const start = startOfDate(startDate(date, grain, calendar), zone);
+	if (start <= instant) return start;
+	// The moment after a midnight the clocks then fall back across: its day starts at the later
+	// midnight, so it is in the bucket of the day before.
+	return startOfDate(startDate(date.subtract({ days: 1 }), grain, calendar), zone);
 }
 
 /**
