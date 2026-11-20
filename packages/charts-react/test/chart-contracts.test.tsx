@@ -56,7 +56,7 @@ describe("the numbers and names read from a chart tile", () => {
 		fireEvent.keyDown(chart, { key: "ArrowUp" });
 		expect(chart.querySelector("[aria-live]")?.textContent).toContain("open 7");
 	});
-	it("reads a heat grid by row and column, and moves down to the same period", () => {
+	it("reads a heatmap by row and column, and moves down to the same period", () => {
 		render(<HeatmapTile {...tileProps(weeklyByStatus, "heatmap")} />);
 		expect(rows()).toEqual([
 			["7", "3"],

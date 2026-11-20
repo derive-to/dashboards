@@ -44,9 +44,10 @@ describe("the builder's time", () => {
 		const runs: WireQuery[] = [];
 		await started(runs);
 		openSection(/^Over time/u);
+		expect(screen.getByRole("option", { name: "Whole period", selected: true })).toBeTruthy();
 		for (const g of ["hour", "quarter", "year"])
 			expect(screen.getByRole("option", { name: new RegExp(`^${g}$`, "iu") })).toBeTruthy();
-		fireEvent.change(screen.getByRole("combobox", { name: "Breakdown" }), {
+		fireEvent.change(screen.getByRole("combobox", { name: "Group dates by" }), {
 			target: { value: "quarter" },
 		});
 		await expect.poll(() => runs.at(-1)?.time?.grain).toBe("quarter");
@@ -65,7 +66,7 @@ describe("the builder's time", () => {
 		const runs: WireQuery[] = [];
 		await started(runs);
 		openSection(/^Over time/u);
-		fireEvent.change(screen.getByRole("combobox", { name: "Breakdown" }), {
+		fireEvent.change(screen.getByRole("combobox", { name: "Group dates by" }), {
 			target: { value: "day" },
 		});
 		fireEvent.click(screen.getByRole("button", { name: "Last 12 months" }));

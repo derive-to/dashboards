@@ -1354,7 +1354,7 @@
 	/* A labelled form: muted labels on the left, controls of one height on the right. */
 	.dd-form {
 		display: grid;
-		grid-template-columns: 72px minmax(0, 1fr);
+		grid-template-columns: fit-content(40%) minmax(0, 1fr);
 		gap: 6px 10px;
 		align-items: center;
 	}

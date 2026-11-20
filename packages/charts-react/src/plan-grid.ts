@@ -16,7 +16,7 @@ import { type From, measureOf, timeTableOf } from "./from-answer";
 import { leftOut, noValue, type Plan } from "./plan-parts";
 import { keyedPoints } from "./point-keys";
 
-// A heat grid: one value by two fields, each cell shaded by its value. Over time the buckets
+// A heatmap: one value by two fields, each cell shaded by its value. Over time the buckets
 // run across and the other field's values down; with no time axis the first field's values
 // run down and the second's across. A cell is one row of the answer, which a click opens.
 
@@ -102,7 +102,7 @@ function rowTitleOf(props: TileRendererProps, timed: boolean): string | undefine
 	return keys[timed ? 1 : 0]?.label;
 }
 
-/** A heat grid of the answer's first value by its two fields. None for an answer with no value. */
+/** A heatmap of the answer's first value by its two fields. None for an answer with no value. */
 export function gridPlan(props: TileRendererProps, drawn: Drawn, from: From): Plan | undefined {
 	const [first] = drawn.series;
 	if (first === undefined) return undefined;

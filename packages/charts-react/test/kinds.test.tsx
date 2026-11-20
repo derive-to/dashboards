@@ -106,7 +106,7 @@ describe("a heatmap tile", () => {
 		const { drew, summary, rows } = drawnBy(byStatusAndPriority, "heatmap");
 		expect(drew).toBe("heatmap");
 		expect(summary).toBe(
-			"Grid of Tasks, 3 rows, 2 columns. Highest: done · high, 5. No value: 3 cells.",
+			"Heatmap of Tasks, 3 rows, 2 columns. Highest: done · high, 5. No value: 3 cells.",
 		);
 		// done · low has no row in the answer; the blocked cells have rows with no value, so nothing to open.
 		expect(rows).toEqual([
@@ -121,7 +121,7 @@ describe("a heatmap tile", () => {
 
 	it("runs the buckets across and the other field down when the answer is over time", () => {
 		const { summary, rows } = drawnBy(weeklyByStatus, "heatmap");
-		expect(summary).toBe("Grid of Tasks, 2 rows, 2 columns. Highest: open · Nov 9, 7.");
+		expect(summary).toBe("Heatmap of Tasks, 2 rows, 2 columns. Highest: open · Nov 9, 7.");
 		expect(rows).toEqual([
 			["open · Nov 9", 0],
 			["open · Nov 16", 2],
@@ -132,13 +132,13 @@ describe("a heatmap tile", () => {
 
 	it("draws the first of several values, and names the rest under the chart", () => {
 		const { summary, notDrawn } = drawnBy(tasksAndHoursByStatus, "heatmap");
-		expect(summary).toBe("Grid of Tasks, 2 rows, 1 column. Highest: done · Tasks, 9.");
+		expect(summary).toBe("Heatmap of Tasks, 2 rows, 1 column. Highest: done · Tasks, 9.");
 		expect(notDrawn).toEqual(["Hours"]);
 	});
 
 	it("shades a rate as it shades a count: the cells are never summed", () => {
 		expect(drawnBy(doneByStatusAndPriority, "heatmap").summary).toBe(
-			"Grid of Done, 2 rows, 2 columns. Highest: done · high, 100%. No value: 1 cell.",
+			"Heatmap of Done, 2 rows, 2 columns. Highest: done · high, 100%. No value: 1 cell.",
 		);
 	});
 });
@@ -233,10 +233,10 @@ describe("the chart tiles", () => {
 	});
 
 	it.each([
-		["heatmap", byStatusAndPriority, "Tasks, a heat grid of 6 points"],
+		["heatmap", byStatusAndPriority, "Tasks, a heatmap of 6 points"],
 		["funnel", steps, "Tasks, a funnel of 3 points"],
 		["area", weeklyByStatus, "Tasks, an area chart of 2 points"],
-		["multiples", weeklyByStatus, "Tasks, a set of small charts of 2 points"],
+		["multiples", weeklyByStatus, "Tasks, a small-multiples chart of 2 points"],
 	] as const)("name a %s to a screen reader by what it is", (kind, of, caption) => {
 		const Tile = CHARTS_RENDERERS[kind];
 		render(<Tile {...tileProps(of, kind)} />);

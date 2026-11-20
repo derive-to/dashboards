@@ -53,12 +53,12 @@ Large reader tables page in both directions to keep at most 512 data cells mount
 
 ## What a tile draws
 
-An area tile, a small-multiples tile, a heat grid and a funnel are described in `docs/react.md`
+An area tile, a small-multiples tile, a heatmap and a funnel are described in `docs/react.md`
 (Charts). A tile with no value to draw says `noData`: it is never an empty box. A tile's
 caption names the picture drawn, not the kind asked for: an area tile draws lines of a rate
 and of separate measures, and columns of one period; a funnel tile draws columns of an answer
 over time and ordered bars when a step is negative or rises. A funnel's steps are the values read in one
-unit. A heat grid over more periods than its picture has room for shares columns, each cell
+unit. A heatmap over more periods than its picture has room for shares columns, each cell
 the average of its periods, and such a cell opens nothing. A bar tile's
 `display.against` is drawn as a tick on each bar only where it is read in the bars' own unit
 and a bar is left to stand on. With more periods than the plot has pixels, a line keeps the

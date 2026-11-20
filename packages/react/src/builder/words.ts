@@ -9,13 +9,14 @@ export type RangeUnit = Exclude<Grain, "hour">;
 export type BuilderMessages = {
 	/** The chip that opens the custom range editor. */
 	customRange: string;
-	/** The names of the time row's two selects: how time splits, and which days it covers. */
+	/** Label for the date field used to group and filter the query. */
 	timeField: string;
 	/** A quick range's short name on its button: "7D", "12M". */
 	shortRange: (r: { last: number; unit: string }) => string;
 	/** The labels of a fixed range's first and last day. */
 	fromDay: string;
 	toDay: string;
+	/** Label for choosing the time grain, such as day or week. */
 	breakdown: string;
 	timeRange: string;
 	/** A range that moves with today: "Last 6 months". */
@@ -81,7 +82,7 @@ export const ENGLISH_BUILDER: BuilderMessages = {
 	shortRange: (r) => `${String(r.last)}${r.unit.charAt(0).toUpperCase()}`,
 	fromDay: "From",
 	toDay: "To",
-	breakdown: "Breakdown",
+	breakdown: "Group dates by",
 	timeRange: "Range",
 	rolling: "Rolling",
 	betweenDates: "Between dates",

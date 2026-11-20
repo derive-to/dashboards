@@ -121,7 +121,7 @@ describe("a funnel tile", () => {
 	});
 });
 
-describe("a heat grid", () => {
+describe("a heatmap", () => {
 	it("names a row with no time bucket under the chart, as a line tile does", () => {
 		expect(drawnBy(weeklyWithNoWeek, "heatmap").notDrawn).toEqual(
 			drawnBy(weeklyWithNoWeek, "line").notDrawn,
@@ -158,7 +158,7 @@ function daily(days: number): TileAnswer {
 	});
 }
 
-/** A heat grid's stops for some days, and the point each opens. */
+/** A heatmap's stops for some days, and the point each opens. */
 function gridOf(days: number, of = daily(days)) {
 	const plan = planOf(tileProps(of, "heatmap"), "heatmap");
 	const scene = plan?.draw(ENV);
@@ -166,7 +166,7 @@ function gridOf(days: number, of = daily(days)) {
 	return { summary: scene?.summary, stops, opens: stops.map((stop) => plan?.pointOf(stop)) };
 }
 
-describe("a heat grid over more days than it has room for", () => {
+describe("a heatmap over more days than it has room for", () => {
 	const { stops, opens, summary } = gridOf(1200);
 
 	it("draws neighbouring days in one column, never more columns than pixels", () => {

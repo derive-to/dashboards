@@ -135,7 +135,7 @@ function GrainSelect({ b, time }: { b: Builder; time: Time }) {
 	);
 }
 
-/** Over time: the time field, no breakdown or a grain, the range, and any comparison. */
+/** Over time: the time field, the whole period or a time grain, the range, and any comparison. */
 export function TimeSection({ b }: SectionProps) {
 	const { messages, locale } = useDashboards();
 	const time = b.state.query?.time;

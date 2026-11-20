@@ -75,7 +75,7 @@ export function describeGrid(data: GridData, at: Wording & { shown: number }): s
 	);
 	return summary(
 		[
-			`Grid of ${at.measure.label}`,
+			`Heatmap of ${at.measure.label}`,
 			shownOf(data.rows.length, at.shown, "row"),
 			counted(data.columns.length, "column"),
 		],
