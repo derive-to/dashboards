@@ -1,9 +1,13 @@
 import type { Issue, RuntimeErrorCode } from "@derive-to/dashboards-core";
+import type { EngineErrorCode } from "@derive-to/dashboards-core/engine";
 
-/** A refusal the handler turns into a JSON error response. */
+/**
+ * A refusal: the handler answers it as a JSON error with its status, and `api.<name>` throws it.
+ * An engine refusal arrives as one too, with its own code (`refusal.ts`).
+ */
 export class HttpError extends Error {
 	readonly status: number;
-	readonly code: RuntimeErrorCode;
+	readonly code: RuntimeErrorCode | EngineErrorCode;
 	readonly issues: readonly Issue[] | undefined;
 	/**
 	 * `issues`: what was wrong, item by item. `cause`: what only the host should see (a
@@ -37,7 +41,8 @@ export function errorResponse(error: HttpError): Response {
 	return json(error.status, { error: { code: error.code, message: error.message, ...issues } });
 }
 
-function isAsyncIterable(value: unknown): value is AsyncIterable<unknown> {
+/** Whether an answer is a stream of lines (`ndjson`) rather than one value. */
+export function isAsyncIterable(value: unknown): value is AsyncIterable<unknown> {
 	return typeof value === "object" && value !== null && Symbol.asyncIterator in value;
 }
 

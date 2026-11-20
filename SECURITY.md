@@ -15,4 +15,7 @@ issue. Include what you found, how to reproduce it, and the version or commit.
 
 ## Status
 
-Pre-1.0. Published on npm as `derive-dashboards` (0.1.1 at the time of writing); report issues against the latest version. The defences and their checks are in [THREAT-MODEL.md](THREAT-MODEL.md).
+Pre-1.0, published on npm as `derive-dashboards`. Only the latest release (npm's `latest`
+tag, `npm view derive-dashboards version`) gets security fixes: before 1.0 a fix ships in a new
+release, not as a backport. Report issues against that version. The defences and their checks
+are in [THREAT-MODEL.md](THREAT-MODEL.md).

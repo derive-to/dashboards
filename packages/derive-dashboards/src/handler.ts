@@ -9,19 +9,13 @@ import {
 	type Principal,
 	type Viewer,
 } from "@derive-to/dashboards-core";
-import { EngineError } from "@derive-to/dashboards-core/engine";
 import { addRoute, createRouter, findRoute } from "rou3";
 import { coreEndpoints } from "./endpoints/index";
 import type { Runtime } from "./execute";
 import { errorResponse, HttpError, json, ndjson } from "./http";
 import { dashboardResource } from "./owner";
 import { checkTenant, principalOf } from "./principal";
-
-/** Engine refusals the caller can fix are 400s; a plan that fails its own check is a 500. */
-function engineStatus(error: EngineError): number {
-	if (error.code === "PLAN_ASSERTION" || error.code === "NUMERIC_STORAGE") return 500;
-	return error.code === "TENANT_MISSING" ? 403 : 400;
-}
+import { refusalBoundary } from "./refusal";
 
 async function authorize(
 	options: DashOptions,
@@ -78,7 +72,7 @@ async function runHooks(hooks: readonly DashHook[], path: string, ctx: HookConte
 }
 
 /** One endpoint for one request: the viewer, access, the body, hooks, then the handler's answer. */
-async function run(
+async function answer(
 	rt: Runtime,
 	hooks: Hooks,
 	endpoint: DashEndpoint,
@@ -99,6 +93,9 @@ async function run(
 	await runHooks(hooks.after, endpoint.path, answered);
 	return output;
 }
+
+/** `answer` behind the one boundary every refusal passes, over HTTP and as `api.<name>` alike. */
+const run = refusalBoundary(answer);
 
 async function dispatch(
 	rt: Runtime,
@@ -143,7 +140,8 @@ export function serverCall(rt: Runtime, endpoint: DashEndpoint) {
 }
 
 /**
- * A refusal answers with its own code; what it keeps for the host alone goes to `onError`.
+ * A refusal (`run` has made every one an `HttpError`) answers with its own code; what it keeps
+ * for the host alone goes to `onError`.
  * Anything else is the library's or the host's bug: it
  * goes to `onError` (the console by default) and answers 500 `INTERNAL`, never a stack.
  */
@@ -153,8 +151,6 @@ function errorOf(rt: Runtime, error: unknown, request: Request): Response {
 		if (error.cause !== undefined) (rt.options.onError ?? console.error)(error.cause, request);
 		return errorResponse(error);
 	}
-	if (error instanceof EngineError)
-		return json(engineStatus(error), { error: { code: error.code, message: error.message } });
 	// A request nobody waits for any more is not a fault: its statements were cancelled, and
 	// logging every one would bury real errors when a busy page is closed.
 	if (request.signal.aborted)

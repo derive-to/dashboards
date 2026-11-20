@@ -162,9 +162,11 @@ export * from "./time/index";
 // Every wire type, and everything the entry function infers.
 export type * from "./types/api";
 export { CONTRACT_VERSION } from "./types/api";
+export * from "./types/dashboard";
 export type * from "./types/drill-api";
 export type * from "./types/infer";
-export type { CodeDashboard, DashOptions, SecondaryStorage } from "./types/options";
+export * from "./types/options";
+export * from "./types/options-check";
 export {
 	createDashEndpoint,
 	type DashEndpoint,
