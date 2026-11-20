@@ -129,6 +129,8 @@ export type DrillGroupedView = {
 	/** Over time: the range it draws, and the grains it may be drawn at. */
 	range?: ResolvedRange;
 	grains?: Grain[];
+	/** A rolling trend ends at the reporting cutoff, which can precede the receipt's timestamp. */
+	throughNow?: boolean;
 	/** A Breakdown of the change: each group now (the line), before (`c1`) and its change (`c2`). */
 	change?: true;
 	/** The field has more values than a Breakdown draws: a search narrows them. */

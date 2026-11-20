@@ -46,3 +46,14 @@ it("bounds both record layouts, keeps the page on a view switch, and reveals app
 	fireEvent.click(screen.getByRole("button", { name: "Previous page" }));
 	expect(screen.getByRole("rowheader", { name: "Task 701" })).toBeTruthy();
 });
+
+it.each([false, true])(
+	"focuses the first appended record in either layout (fields %s)",
+	(fields) => {
+		const r = render(show(fields, 50));
+		for (const length of [100, 150]) {
+			r.rerender(show(fields, length));
+			expect(document.activeElement?.textContent).toBe(`Task ${length - 49}`);
+		}
+	},
+);

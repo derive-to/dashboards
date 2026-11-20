@@ -201,14 +201,14 @@ shows no drill and no Rows. `<Dashboard drill={false} />` turns it off for one d
 
 A mark opens a drawer over the dashboard. The chart and table keep their size while you inspect the selection. Escape, Close, or a click outside the drawer returns to the dashboard. On phones a tap shows the value first, with a button to open the details. It is part of the view (`view.drill`), so Share copies it and Back walks up a step when
 you push on `history: "push"`. The library never writes history itself. Rows on a tile opens its
-drill on Records (`by: "items"` in the API). The panel names the selected measure and shows the selected group, period, and share when available. Records shows how many rows are loaded and their sort order. Summary pairs each record name with one comparable field, using the measure when present and otherwise the first eligible field in model order. All fields expands the same records into a centered table, using the whole screen on a phone. The record name stays pinned while the other columns scroll. Back returns to the summary on the same page. Once more than 100 records are loaded, both layouts show up to 100 at a time. Previous page and Next page browse loaded records without fetching. Show more fetches the next batch and reveals its first new record. `<DashboardsProvider link={Link}>` makes every link the library draws use your
+drill on Records (`by: "items"` in the API). The panel names the selected measure and shows the selected group, period, and share when available. Records shows how many rows are loaded and their sort order. Summary pairs each record name with one comparable field, using the measure when present and otherwise the first eligible field in Records column order (the host can set `records.columns`). All fields expands the same records into a centered table, using the whole screen on a phone. The record name stays pinned while the other columns scroll. Back returns to the summary on the same page. Once more than 100 records are loaded, both layouts show up to 100 at a time. Previous page and Next page browse loaded records without fetching. Show more fetches the next batch and reveals its first new record. `<DashboardsProvider link={Link}>` makes every link the library draws use your
 router's link component.
 
 A table can give a group label its own comparison. For example, set the widget's
 `display.comparisons` to `{ Discount: ["shown.coupon", "shown.plan"] }`. Clicking
 **Discount** groups all the tile's measures by coupon. Expanding one coupon groups its
 offers by plan. Clicking a number in the same row still opens that measure's usual drill.
-Keys match raw values in the first grouping column exactly, including case. A key may be absent
+Keys match raw values in the first grouping column exactly, including case. Boolean keys are `"true"` and `"false"`. Numeric keys use the unformatted value, such as `"1200"`. A key may be absent
 from the current results. Rows with a missing grouping value or an unconfigured value have a plain
 group label. Their measure cells keep their usual drill actions. Each comparison uses the entire selected row.
 On a table grouped by offer type and plan, **Discount · Basic** compares coupons for discount offers on Basic.
@@ -608,9 +608,13 @@ A table widget accepts the following `display` options.
 	queries: { main: { kind: "aggregate", source: "order", dimensions: [{ id: "plan", member: "order.plan" }],
 		measures: [{ id: "revenue", measure: "order.revenue" }, { id: "orders", measure: "order.count" }],
 		total: true } },
-	display: { bars: ["revenue"], heat: ["orders"], compact: true },
+	display: { bars: ["revenue"], heat: ["orders"], compact: true,
+		comparisons: { Pro: ["order.region"] } },
 }
 ```
+
+The example groups Pro orders by region when the viewer clicks **Pro**. For a free-text region,
+include `"region"` in the order source’s `drill.prefer`.
 
 `bars`, `heat`, and a number's `value` and `secondary` name a measure or a calc of the
 widget's query, by its own id or by the id its column has in an answer (`"m1"`, `"c1"`). A name

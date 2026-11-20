@@ -161,7 +161,7 @@ export function Cell(props: {
 		const text = formatCell(cell, column, at.format);
 		const name = (at.format.messages.drillCompareGroup ?? compareGroupLabel)(props.compare.label);
 		return (
-			<td {...inCard(at)}>
+			<th scope="row" role={at.cards ? "rowheader" : undefined}>
 				<Label column={column} at={at} />
 				<button
 					type="button"
@@ -173,7 +173,7 @@ export function Cell(props: {
 				>
 					{text}
 				</button>
-			</td>
+			</th>
 		);
 	}
 	// A group that is a number is written as a number is, never cut; one with no value is named as that.

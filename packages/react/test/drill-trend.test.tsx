@@ -7,11 +7,17 @@ import { DashboardsProvider } from "../src/index";
 import { fakeClient, receipt } from "./fake";
 
 afterEach(cleanup);
-it.each([
-	[receipt.computedAt, "so far"],
-	["2026-11-03T00:00:00Z", "part of the period"],
-])("opens on the completed month and names the partial period ending %s", (end, note) => {
-	const october = { label: "2026-10-01", from: "2026-10-01T00:00:00Z", to: "2026-11-01T00:00:00Z" };
+it.each<[string, string, Pick<DrillGroupedView, "throughNow">]>([
+	[receipt.computedAt, "so far", {}],
+	["2026-11-10T23:45:00Z", "so far", { throughNow: true }],
+	["2026-11-10T23:45:00Z", "part of the period", { throughNow: false }],
+	["2026-11-03T00:00:00Z", "part of the period", {}],
+])("opens on the completed month and names the partial period ending %s", (end, note, cutoff) => {
+	const october = {
+		label: "2026-10-01",
+		from: "2026-10-01T00:00:00Z",
+		to: "2026-11-01T00:00:00Z",
+	};
 	const november = {
 		label: "2026-11-01",
 		from: october.to,
@@ -20,6 +26,7 @@ it.each([
 	};
 	const view: DrillGroupedView = {
 		by: "trend",
+		...cutoff,
 		grain: "month",
 		offered: [],
 		drill: { answer: "sealed" },

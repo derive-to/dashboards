@@ -5,7 +5,7 @@ import { Tabs } from "./DrillTabs";
 import { Crumbs, crumbText, DrillHead, Value } from "./Header";
 import type { ItemOptions } from "./Items";
 import { Main, SeeRows } from "./PanelBody";
-import { useFocusReturn, usePeek } from "./panel-focus";
+import { useFocusReturn, usePanelLandmark, usePeek } from "./panel-focus";
 import { type DrillChange, showsFields } from "./state";
 import { type DrillController, useDrill } from "./useDrill";
 
@@ -101,6 +101,8 @@ const explicitRecords = (d: DrillController) => d.state?.view?.by === "items";
 
 function Panel({ d, ...props }: PanelOptions & { d: DrillController }) {
 	const format = useDashboards();
+	const title = props.title ?? format.messages.drillTitle;
+	const landmark = usePanelLandmark(title);
 	const panel = useRef<HTMLElement>(null);
 	useFocusReturn(panel, widgetOf(d.state));
 	const comparison = isComparison(d);
@@ -108,13 +110,12 @@ function Panel({ d, ...props }: PanelOptions & { d: DrillController }) {
 	// An explicit Records request (including the tile's Rows action) opens the records immediately.
 	const [peek, expand] = usePeek(wide, explicitRecords(d));
 	if (d.state === undefined) return null;
-	const title = props.title ?? format.messages.drillTitle;
 	const close = props.onClose ?? d.close;
 	return (
 		<aside
 			ref={panel}
 			className="dd-panel dd-drill"
-			aria-label={title}
+			{...landmark}
 			data-peek={peek}
 			data-wide={wide || undefined}
 			onKeyDown={(event) => {

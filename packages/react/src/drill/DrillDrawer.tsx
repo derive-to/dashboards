@@ -1,4 +1,6 @@
-import { type ReactNode, useEffect, useRef } from "react";
+import { createContext, type ReactNode, useEffect, useRef } from "react";
+
+export const InDrillDrawer = createContext(false);
 
 /** The built-in inspector owns focus while open. A host placing DrillPanel itself owns its surface. */
 export function DrillDrawer(props: { title: string; close: () => void; children: ReactNode }) {
@@ -29,7 +31,7 @@ export function DrillDrawer(props: { title: string; close: () => void; children:
 				if (pressedOutside.current && event.target === event.currentTarget) props.close();
 			}}
 		>
-			{props.children}
+			<InDrillDrawer.Provider value={true}>{props.children}</InDrillDrawer.Provider>
 		</dialog>
 	);
 }

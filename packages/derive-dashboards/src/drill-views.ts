@@ -104,6 +104,7 @@ async function trendView(
 		...(time?.grain === undefined ? {} : { grain: time.grain }),
 		...(range === undefined ? {} : { range }),
 		grains: grainsFor(range),
+		throughNow: time !== undefined && "last" in time.range && time.range.includeCurrent,
 	};
 }
 

@@ -43,6 +43,7 @@ const headOf = (noun: string | undefined) =>
 function Table(props: PageProps) {
 	const format = useDashboards();
 	const { view } = props;
+	const body = useAppendedRow<HTMLTableSectionElement>(props);
 	const cell = { ...format, timeZone: props.timeZone };
 	const priority = (member: string) =>
 		member === view.sorted?.member ? 0 : view.fixed?.includes(member) === true ? 2 : 1;
@@ -68,9 +69,9 @@ function Table(props: PageProps) {
 						))}
 					</tr>
 				</thead>
-				<tbody>
+				<tbody ref={body}>
 					{props.items.map((item, i) => (
-						<tr key={item.id}>
+						<tr key={item.id} tabIndex={-1}>
 							<th scope="row">
 								<Opener item={item} options={props.options} className="dd-item-cell">
 									{itemTitle(named, item, { n: props.start + i + 1, noun: props.noun }, cell)}
@@ -117,19 +118,28 @@ type ListProps = {
 /** The items as a list: the default row, or the host's own (`renderItem`). After Show more, the first new row takes focus. */
 type PageProps = ListProps & { start: number; loaded: number };
 
+/** Reveal the first new record for keyboard and pointer users, including read-only records. */
+function useAppendedRow<T extends HTMLElement>({ loaded, start }: PageProps) {
+	const list = useRef<T>(null);
+	const seen = useRef(loaded);
+	useEffect(() => {
+		const before = seen.current;
+		seen.current = loaded;
+		if (loaded <= before || before === 0 || before < start) return;
+		const row = list.current?.children[before - start];
+		if (!(row instanceof HTMLElement)) return;
+		const target =
+			row.querySelector<HTMLElement>("a[href], button:not(:disabled), [tabindex]") ?? row;
+		target.focus({ preventScroll: true });
+		target.scrollIntoView({ block: "nearest", inline: "nearest" });
+	}, [loaded, start]);
+	return list;
+}
+
 function List(props: PageProps) {
 	const format = useDashboards();
 	const { view, options } = props;
-	const list = useRef<HTMLUListElement>(null);
-	const seen = useRef(props.loaded);
-	useEffect(() => {
-		const before = seen.current;
-		seen.current = props.loaded;
-		if (props.loaded <= before || before === 0 || before < props.start) return;
-		list.current?.children[before - props.start]
-			?.querySelector<HTMLElement>("a, button, [tabindex]")
-			?.focus();
-	}, [props.loaded, props.start]);
+	const list = useAppendedRow<HTMLUListElement>(props);
 	const cell = { ...format, timeZone: props.timeZone };
 	const field = recordField(view);
 	const sorted = sortDate(view);
@@ -140,7 +150,7 @@ function List(props: PageProps) {
 				const row = { n: props.start + i + 1, noun: props.noun };
 				const opens = hrefOf(options, item) !== undefined || options.onItem !== undefined;
 				return (
-					<li key={item.id}>
+					<li key={item.id} tabIndex={-1}>
 						{render === undefined ? (
 							<Opener item={item} options={options} className="dd-item">
 								<RecordRow

@@ -37,13 +37,13 @@ describe("the browser's Back to before a drill", () => {
 			name: /^open, 3\. Open what is behind it\.$/u,
 		});
 		fireEvent.click(row);
-		expect(await screen.findByRole("complementary", { name: "By status" })).toBeTruthy();
+		expect(await screen.findByRole("dialog", { name: "By status" })).toBeTruthy();
 		// Back: the address from before the drill, read as a page reads it.
 		act(() => {
 			back.to?.(decodeView([]).view);
 		});
 		await waitFor(() => {
-			expect(screen.queryByRole("complementary", { name: "By status" })).toBeNull();
+			expect(screen.queryByRole("dialog", { name: "By status" })).toBeNull();
 		});
 	});
 });

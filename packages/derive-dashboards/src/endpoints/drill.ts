@@ -6,9 +6,8 @@ import { HttpError } from "../http";
 
 /** The dashboard a drill body starts from, before its schema checks it. */
 function dashboardOf(body: unknown): Resource {
-	const parsed = bodies.drill.safeParse(body);
-	const origin = parsed.success ? parsed.data.state.origin : undefined;
-	if (origin?.kind !== "dashboard")
+	const { origin } = parseWith(bodies.drill, body).state;
+	if (origin.kind !== "dashboard")
 		throw new HttpError(400, "BODY_INVALID", "state.origin: a dashboard's tile is required here.");
 	return { kind: "dashboard", id: origin.dashboardId };
 }

@@ -1,6 +1,6 @@
 # Embedded dashboard styling and drill comparisons
 
-**Release held.** The final candidate was `4a43d97497b5b1d43928b8ca40e8cbeda7e6e356`, compared with `a6d28c9ef9feef0128bf63a9384f638a7556de73`. All nine engineering gates passed, including 2,603 runtime tests. Five reviews reached 90. Performance scored 83. No final reviewer reported a blocker. The [full audit](../../.agents/skills/full-audit/SKILL.md) requires 90 in every review and ends after three rounds in fix mode. No feature branch was pushed or package published as part of this audit.
+**Initial three-round audit.** The candidate was `4a43d97497b5b1d43928b8ca40e8cbeda7e6e356`, compared with `a6d28c9ef9feef0128bf63a9384f638a7556de73`. All nine engineering gates passed, including 2,603 runtime tests. Five reviews reached 90. Performance scored 83. No final reviewer reported a blocker. The [full audit](../../.agents/skills/full-audit/SKILL.md) requires 90 in every review and ends after three rounds in fix mode. No feature branch was pushed or package published as part of this audit.
 
 | Review | Round 1 | Round 2 | Round 3 | Final blockers | Local reviewer report |
 | --- | ---: | ---: | ---: | ---: | --- |
@@ -12,6 +12,15 @@
 | Specification, Sol | Incomplete | 88 | 95 | 0 | `.audit/sol.md` |
 
 All rounds used [the same rubric](../../.agents/skills/full-audit/references/bar.md), blob `97d9a4cb52fd80a4028b6fe24c8586f44169ad1c`. Scores belong to the indicated commits. Each round used fresh reviewers. The candidate is on the local branch `design/embedded-dashboard-styling`. The set of measured workloads grew to include one million source rows and 850 already-loaded records in the final round.
+
+## Performance repair and independent recheck
+
+The performance review rose from **83 to 92** on `478b140ebba9052b0946a55db3b703c83b252624`. Engineering scored 93 with one generality blocker, DX 89, UX 77 and Opus spec 97 (36 of 37 claims). Sol verified 23 and left 14 unverified. Its provisional 80 is an incomplete review. The audit reports and replay scripts for this round are in the local `dashboards-wt/audit-drill-perf-repair/.audit/` checkout.
+
+- **PostgreSQL.** A single statement returns the named groups, Other and the exact distinct-customer total. A local million-row comparison using the public handler and PGlite fell from 854 to 459 ms median over five warm requests. The independent reviewer measured 460 ms on that workload, including 452 ms in the database. Engineering compared 800 generated queries with the oracle.
+- **Records.** Both layouts draw a page of at most 100 records. Switching layouts with 850 loaded went from 38–53 ms to 4–6 ms in the built-in browser. Dialog element count fell from 7,684 to 487. The independent review found that loading a batch left read-only rows offscreen. The follow-up focuses and scrolls the first new record in both layouts. Browser measurements placed record 51 in view in the summary and record 101 in view in All fields.
+- **Trend.** At 2,000 periods the test-DOM median for a pointer step fell from 28.7 ms to 0.12 ms. At 365 periods the reviewer measured 0.15 ms per hover and 3.6 ms median per arrow-key step. A separate correctness fix carries the rolling range's reporting cutoff from the server. The sample showed “so far” on the current week and “part of the period” on its clipped first week.
+- **Release findings.** The generality ledger now records when a comparison is available on a group label, including new and null groups. Startup config errors use `DOCUMENT_INVALID`. Malformed drill requests identify the affected view field. The Records guide follows the configured column order. The follow-up also corrects focus indicators, shared breakdown scales and wrapping in the phone comparison.
 
 ## What held the release
 

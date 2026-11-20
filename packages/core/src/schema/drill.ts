@@ -10,7 +10,7 @@ import { picksSchema } from "./picks";
 import { grain, name, primitive, wireQuerySchema } from "./query";
 
 /** What a drill shows. */
-export const drillViewSchema = z.union([
+export const drillViewSchema = z.discriminatedUnion("by", [
 	z.strictObject({
 		by: z.literal("breakdown"),
 		member: name.exactOptional(),

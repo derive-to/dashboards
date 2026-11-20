@@ -176,9 +176,9 @@ describe("filters and rows", () => {
 		);
 		const rows = await screen.findByRole("button", { name: "Rows behind Open tasks" });
 		fireEvent.click(rows);
-		const panel = await screen.findByRole("complementary", { name: "Open tasks" });
-		expect(screen.getByRole("dialog", { name: "Open tasks" }).contains(panel)).toBe(true);
-		fireEvent.click(within(panel).getByRole("tab", { name: "Records" }));
+		const panel = await screen.findByRole("dialog", { name: "Open tasks" });
+		expect(within(panel).queryByRole("complementary")).toBeNull();
+		fireEvent.click(await within(panel).findByRole("tab", { name: "Records" }));
 		expect(await within(panel).findByText("Fix login")).toBeTruthy();
 		fireEvent.click(within(panel).getByRole("button", { name: "Show more" }));
 		expect(await within(panel).findByText("Ship export")).toBeTruthy();

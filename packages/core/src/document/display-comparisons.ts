@@ -63,7 +63,7 @@ export function comparisonIssues(
 			.map((field) => {
 				const hint = author
 					? authorHint(model, query.source, field, { fixed, choices })
-					: "Choose an available breakdown field for this source.";
+					: "Open Breakdown on this source to see the fields available to you.";
 				return {
 					code: "DISPLAY_INVALID" as const,
 					path,

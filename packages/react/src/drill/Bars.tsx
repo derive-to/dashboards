@@ -82,6 +82,7 @@ function runningAt(view: DrillGroupedView) {
 	const now = parseTextTime(receipt.computedAt);
 	const end = view.range?.to ?? receipt.range?.to;
 	const until = end === undefined ? undefined : parseTextTime(end);
+	if (view.throughNow !== undefined) return view.throughNow ? until : undefined;
 	return now !== undefined && until !== undefined && now <= until ? now : undefined;
 }
 

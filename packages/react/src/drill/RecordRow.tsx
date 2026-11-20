@@ -1,4 +1,5 @@
 import type { DrillItemsView, ItemColumn } from "@derive-to/dashboards-core";
+import { isNumberType } from "../columns";
 import { useDashboards } from "../context";
 import type { recordParts } from "./item-parts";
 
@@ -33,7 +34,7 @@ export function RecordRow(props: {
 				)}
 			</span>
 			{field === undefined ? null : (
-				<span className="dd-record-field">
+				<span className="dd-record-field" data-numeric={isNumberType(field.type)}>
 					<span className="dd-sr-only">{field.label} </span>
 					{props.value}
 				</span>
@@ -55,7 +56,9 @@ export function RecordHeading(props: {
 	return (
 		<div className="dd-record-heading" aria-hidden="true">
 			<span>{name}</span>
-			{props.field === undefined ? null : <span>{props.field.label}</span>}
+			{props.field === undefined ? null : (
+				<span data-numeric={isNumberType(props.field.type)}>{props.field.label}</span>
+			)}
 		</div>
 	);
 }

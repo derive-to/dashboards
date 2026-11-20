@@ -63,6 +63,7 @@ const grouped = z.looseObject({
 	grain: grain.exactOptional(),
 	range: range.exactOptional(),
 	grains: z.array(grain).exactOptional(),
+	throughNow: z.boolean().exactOptional(),
 	rankedBy: z.string().exactOptional(),
 	change: z.literal(true).exactOptional(),
 	searchable: z.literal(true).exactOptional(),

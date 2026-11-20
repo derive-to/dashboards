@@ -2325,8 +2325,12 @@
 	.dd-drill-column[data-negative="true"] {
 		background: var(--dd-negative, var(--dd-other));
 	}
-	.dd-drill-columns :is(button, [role="img"]):is(:hover, :focus-visible) .dd-drill-column {
-		outline: 2px solid var(--dd-ink);
+	.dd-drill-column[data-partial] {
+		background-image: repeating-linear-gradient(
+			135deg,
+			transparent 0 3px,
+			var(--dd-surface) 3px 4px
+		);
 	}
 	.dd-drill[data-peek="true"] {
 		position: fixed;
@@ -2525,10 +2529,21 @@
 		padding: 0;
 		list-style: none;
 	}
+	.dd-drill-bars {
+		display: grid;
+		grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) minmax(0, max-content);
+		column-gap: 8px;
+	}
+	.dd-drill-bars > li {
+		display: grid;
+		grid-template-columns: subgrid;
+		grid-column: 1 / -1;
+	}
 	.dd-drill-bar-row {
 		display: grid;
 		box-sizing: border-box;
-		grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto;
+		grid-template-columns: subgrid;
+		grid-column: 1 / -1;
 		align-items: center;
 		gap: 8px;
 		inline-size: 100%;
@@ -2694,7 +2709,7 @@
 		background: var(--dd-surface);
 	}
 	@container dd-drill (max-width: 420px) {
-		.dd-drill-bar-row {
+		.dd-drill-bars {
 			grid-template-columns: minmax(0, 1fr) auto;
 		}
 		.dd-drill-bar-track {
@@ -2739,6 +2754,16 @@
 	}
 	.dd-drill-drawer [data-wide] .dd-records-scroll {
 		max-block-size: min(58dvh, 680px);
+	}
+	.dd-compare-label:focus-visible,
+	.dd-drill :is(button, a, [tabindex]):focus-visible {
+		outline: 2px solid var(--dd-accent);
+		outline-offset: 2px;
+	}
+	.dd-record-field[data-numeric="true"],
+	.dd-record-heading [data-numeric="true"] {
+		text-align: end;
+		font-variant-numeric: tabular-nums;
 	}
 	.dd-compare-label,
 	.dd-comparison tbody button {

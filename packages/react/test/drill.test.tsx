@@ -33,15 +33,15 @@ function show(props: Partial<Parameters<typeof Dashboard>[0]> = {}) {
 const openRow = async () => {
 	const row = await screen.findByRole("button", { name: /^open, 3\. Open what is behind it\.$/u });
 	fireEvent.click(row);
-	return screen.findByRole("complementary", { name: "By status" });
+	return screen.findByRole("dialog", { name: "By status" });
 };
 
 describe("<Dashboard> drills as is", () => {
 	it("opens a table row's drill over the dashboard, titled by the tile and its value", async () => {
 		const drills = show();
 		const panel = await openRow();
-		expect(screen.getByRole("dialog", { name: "By status" }).contains(panel)).toBe(true);
-		expect(within(panel).getByRole("navigation").textContent).toContain("open");
+		expect(within(panel).queryByRole("complementary")).toBeNull();
+		expect((await within(panel).findByRole("navigation")).textContent).toContain("open");
 		expect(drills[0]?.state.path).toEqual(["status#0"]);
 		expect(await within(panel).findByText("Core")).toBeTruthy();
 	});
@@ -66,7 +66,7 @@ describe("<Dashboard> drills as is", () => {
 		show();
 		const panel = await openRow();
 		const drawer = screen.getByRole("dialog", { name: "By status" });
-		fireEvent.pointerDown(panel);
+		fireEvent.pointerDown(await within(panel).findByRole("navigation"));
 		fireEvent.pointerUp(drawer);
 		expect(drawer.isConnected).toBe(true);
 		fireEvent.pointerDown(drawer);
@@ -105,7 +105,7 @@ describe("<Dashboard> drills as is", () => {
 		const drills = show();
 		const number = await screen.findByRole("button", { name: /^1,234\. Open/u });
 		fireEvent.keyDown(number, { key: "Enter" });
-		expect(await screen.findByRole("complementary", { name: "Open tasks" })).toBeTruthy();
+		expect(await screen.findByRole("dialog", { name: "Open tasks" })).toBeTruthy();
 		expect(drills[0]?.state.path).toEqual(["num#0"]);
 	});
 
@@ -190,7 +190,7 @@ describe("placing the parts", () => {
 		fireEvent.click(await screen.findByRole("button", { name: /^open, 3\. Open/u }));
 		const drawer = screen.getByTestId("drawer");
 		expect(await within(drawer).findByRole("complementary", { name: "Drawer" })).toBeTruthy();
-		expect(screen.queryByRole("complementary", { name: "By status" })).toBeNull();
+		expect(screen.queryByRole("dialog", { name: "By status" })).toBeNull();
 	});
 
 	it("drives a drill headless with useDrill", async () => {

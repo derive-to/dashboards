@@ -44,7 +44,7 @@ export function itemTitle(
 		: formatCell(named, columnShape(titled), format);
 }
 
-/** The measure is the most informative field. The remaining fields follow the model's order. */
+/** The measure is the most informative field. The remaining fields follow the Records column order. */
 function detailColumns(view: DrillItemsView, date?: string) {
 	const excluded = new Set([
 		view.title,

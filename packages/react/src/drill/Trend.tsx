@@ -19,6 +19,7 @@ const Column = memo(function Column({
 		<span
 			className="dd-drill-column"
 			data-negative={bar.negative}
+			data-partial={bar.note !== undefined || undefined}
 			style={{ blockSize: `${Math.max(bar.width, 2)}%` }}
 		/>
 	);
