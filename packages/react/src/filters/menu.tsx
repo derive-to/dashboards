@@ -34,7 +34,6 @@ function MenuButton({
 			aria-haspopup="dialog"
 			aria-expanded={open}
 			aria-keyshortcuts="F"
-			title={`${words.filter} (F)`}
 			aria-label={more === undefined ? words.filter : `${words.filter} (${more})`}
 			onClick={onClick}
 		>
@@ -43,6 +42,7 @@ function MenuButton({
 			</span>
 			{words.filter}
 			{more === undefined ? null : <span className="dd-fb-count">{more}</span>}
+			<kbd aria-hidden>F</kbd>
 		</button>
 	);
 }

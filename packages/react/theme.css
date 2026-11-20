@@ -97,13 +97,18 @@
 	   there is no room beside it. */
 	.dd-header-controls {
 		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
 		justify-content: flex-end;
 		gap: 8px 12px;
 		margin-inline-start: auto;
 		min-width: 0;
 		max-width: 100%;
+	}
+	/* The bar gives way inside the group, its chips wrapping, so the buttons stay on its line. */
+	.dd-header-controls > .dd-fb-bar {
+		flex: 0 1 auto;
+		min-width: 0;
+		justify-content: flex-end;
 	}
 	.dd-header-actions {
 		display: flex;
@@ -561,6 +566,11 @@
 	.dd-cell[data-kind="number"] .dd-tile-body {
 		flex: 0 1 auto;
 	}
+	/* A chart fills its tile and has nothing to scroll to: its body cannot be left scrolled by a
+	   hair after a resize, with an axis cut. */
+	.dd-tile-body:has(.dd-chart) {
+		overflow: clip;
+	}
 	.dd-cell[data-kind="number"] .dd-tile-title {
 		font-size: 13px;
 		font-weight: 500;
@@ -619,16 +629,15 @@
 		container-type: inline-size;
 	}
 	/* As large as its tile's width and its own length allow: a long amount is set smaller, down
-	   to a size still read, before it is ever cut. */
+	   to a size still read. Past that it goes onto a second line: a number is never cut, since a
+	   cut number reads as another number. */
 	.dd-number-value {
 		font-size: clamp(14px, min(16cqi, calc(100cqi / (var(--dd-chars, 8) * 0.6))), 38px);
 		line-height: 1.1;
 		letter-spacing: -0.04em;
 		font-weight: 620;
 		font-variant-numeric: tabular-nums;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
+		overflow-wrap: anywhere;
 	}
 	.dd-number-label {
 		color: var(--dd-muted);
@@ -3307,6 +3316,13 @@
 		border-radius: 4px;
 		font: 500 10px / 1 var(--dd-font);
 		color: var(--dd-muted);
+	}
+	/* The key that opens Filter, said quietly on the button for whoever uses keys. */
+	.dd-fb-add kbd {
+		border: 0;
+		min-width: 0;
+		padding: 0;
+		font-size: 11px;
 	}
 	.dd-fb-icon {
 		width: 14px;

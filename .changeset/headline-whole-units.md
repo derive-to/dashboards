@@ -10,4 +10,4 @@ A value a driver sends as its text, in a measure or a calc of numbers, is writte
 
 Every figure of a number tile writes a negative with a true minus, in the place the locale writes its sign: the large value, the change under it and the second figure. A currency written to three places (a dinar) keeps them, as a headline and everywhere an amount with a fraction is written, where every currency was cut to two.
 
-The large value is sized by its tile's width and its own length (`--dd-chars`, set on it), so a long amount is set smaller, down to 14px, before it is cut.
+The large value is sized by its tile's width and its own length (`--dd-chars`, set on it), so a long amount is set smaller, down to 14px, and past that goes onto a second line. It is never cut.
