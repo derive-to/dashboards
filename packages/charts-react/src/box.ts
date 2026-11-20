@@ -1,0 +1,92 @@
+import type { Scene } from "@derive-to/dashboards-charts";
+import type { ChartProps } from "./Chart";
+
+// A chart's two boxes: the stage, which holds the picture and is measured, and the box around
+// it, which also holds what is under the picture. Their layout is inline, so a chart holds
+// without any stylesheet.
+
+/**
+ * The stage holds the picture and the layer over it, and takes the room the box has left over
+ * what is under it. No line box under the picture: an inline SVG would sit on a text baseline,
+ * a few pixels up.
+ */
+const STAGE = {
+	position: "relative",
+	lineHeight: 0,
+	flex: "1 1 0",
+	minHeight: 0,
+	overflow: "clip",
+} as const;
+
+/**
+ * A stage with stops to move through keeps a finger's sideways drag for itself, to move the
+ * tooltip along, and leaves the page its scroll up and down and its pinch.
+ */
+const SCRUBBED = { ...STAGE, touchAction: "pan-y pinch-zoom" } as const;
+
+/** The most a chart that fits its picture grows, where no theme says: about sixteen rows. */
+const FIT_MOST = "var(--dd-fit-most, 560px)";
+
+/**
+ * The height the picture asks for, when the chart is told to fit and its kind says one: read off
+ * the scene drawn, and before the box is measured off the one laid out to be read.
+ */
+const fittedOf = (props: ChartProps, said: Scene | undefined) =>
+	props.fit === true && props.height === undefined ? said?.natural : undefined;
+
+/**
+ * The stage, of a fixed height when one is given or asked for: the picture's own, not shared
+ * with what is under it. A height the picture asks for stops at the most a tile grows.
+ */
+export function stageOf(
+	props: ChartProps,
+	at: { scene: Scene | undefined; said: Scene | undefined },
+) {
+	const stage = (at.scene?.hover?.stops.length ?? 0) > 0 ? SCRUBBED : STAGE;
+	if (props.height !== undefined) return { ...stage, flex: "none", height: props.height };
+	const fitted = fittedOf(props, at.said);
+	if (fitted === undefined) return stage;
+	return { ...stage, flex: "none", height: Math.ceil(fitted), maxHeight: FIT_MOST };
+}
+
+/**
+ * The chart's box, named as the theme names a chart (`dd-chart`): named by the summary,
+ * described by how to move through its values that open when some do, one tab stop when it has
+ * stops to move through. Its stage has its height before anything is drawn in it, so the page
+ * does not jump. It is marked drillable as the theme marks a chart (`data-drillable`: some value of it
+ * opens), and `data-opens` while the value the lit stop means opens. It is a column: the
+ * stage, then what is shown under it (a tile's note), and in a column of its own it takes the
+ * room left.
+ */
+export function boxOf(at: {
+	props: ChartProps;
+	said: Scene | undefined;
+	drillable: boolean;
+	open: boolean;
+	described: string | undefined;
+}) {
+	const { props, described } = at;
+	const stops = at.said?.hover?.stops.length ?? 0;
+	const fitted = fittedOf(props, at.said);
+	const own = props.height !== undefined || fitted !== undefined;
+	return {
+		className: props.className === undefined ? "dd-chart" : `dd-chart ${props.className}`,
+		"aria-label": at.said?.summary,
+		"aria-describedby": described,
+		tabIndex: stops > 0 ? 0 : undefined,
+		"data-drillable": at.drillable,
+		"data-opens": at.open,
+		"data-fit": fitted === undefined ? undefined : "content",
+		style: {
+			position: "relative" as const,
+			display: "flex",
+			flexDirection: "column" as const,
+			flex: "1 1 auto",
+			minHeight: 0,
+			// A height of the picture's own, given or asked for, is the stage's, so the box is as
+			// tall as the picture and what is under it; measured, the box fills its parent.
+			height: own ? "auto" : "100%",
+			width: props.width,
+		},
+	};
+}

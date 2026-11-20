@@ -15,6 +15,8 @@ type BodyProps = {
 	result: TileResult | undefined;
 	loading: boolean;
 	drill: TileDrill | undefined;
+	/** Whether the tile is as tall as what it holds (`TileRendererProps.fit`). */
+	fit?: boolean | undefined;
 };
 
 /** Whether an answer has rows to draw. */
@@ -27,7 +29,7 @@ export const drawable = (
 	result.rows.length > 0;
 
 /** The answer drawn: a memo of its own, so a change to the tile's buttons or badge never draws the chart again. */
-const Body = memo(function Body({ widget, result, loading, drill }: BodyProps) {
+const Body = memo(function Body({ widget, result, loading, drill, fit }: BodyProps) {
 	const { renderers, locale, messages, link } = useDashboards();
 	// Outside a dashboard (one tile on a page of the host's) the tile keeps a book of its own, so
 	// a filter still repaints no series of it.
@@ -49,6 +51,7 @@ const Body = memo(function Body({ widget, result, loading, drill }: BodyProps) {
 			{...(locale === undefined ? {} : { locale })}
 			{...(drill === undefined ? {} : { drill })}
 			{...(link === undefined ? {} : { link })}
+			{...(fit === true ? { fit } : {})}
 			slots={slots}
 		/>
 	);

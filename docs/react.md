@@ -903,6 +903,7 @@ a `dd-*` class.
 | `--dd-series-1` to `--dd-series-6`, `--dd-other` | The chart palette. The first also draws a lone series, a table's bars (each on a track that is a tint of its own colour) and heat cells. |
 | `--dd-radius` | A tile's corners. Buttons, chips, small boxes and pills follow it (`--dd-radius-control`, `--dd-radius-small`, `--dd-radius-pill`), so `0px` squares everything. |
 | `--dd-gap`, `--dd-row`, `--dd-card-shadow` | The room between cards, a grid row's height, and the shadow under a card or the sheet. |
+| `--dd-fit-most` | The most a chart of rows grows to draw every row, on a dashboard that is being read ([How tall a tile is](#how-tall-a-tile-is)). |
 | `--dd-font`, `--dd-font-display` | Every word and number; and, when you set the second, the face of the dashboard's name, a tile's title and a number tile's large value. |
 | `--dd-table-pad-x`, `--dd-table-pad-y` | A table cell's padding: how dense a table is. |
 
@@ -939,6 +940,35 @@ between, say so on the dashboard:
 ```
 
 While editing, tiles are always cards, with room to drag into.
+
+### How tall a tile is
+
+A dashboard that is being read sizes a tile by what it holds, so no row is cut where nobody can
+see it is and no tile sits half empty:
+
+- **A table and a list** draw their first 12 rows, with Other and the total still under them,
+  and a button for the rest ("Show 5 more of 17 rows"). Nothing scrolls inside the tile.
+- **A chart of rows lying down** (ranked bars, a funnel, a heatmap) is as tall as its rows ask,
+  each at its fullest height, up to `--dd-fit-most` (560 pixels). Past that its rows close up,
+  and then the last line counts the ones left out.
+- **A number** is as tall as its lines.
+- **A chart over time** (a line, columns, an area, small multiples) has no height of its own:
+  it keeps the rows its tile was given on the grid (`h`).
+
+Tiles side by side are as tall as the tallest of them. Until a tile's answer comes it has the
+rows it was given, so the page moves once, when it is drawn. While editing, every tile is the
+box you gave it on the grid, and what does not fit scrolls inside it.
+
+A renderer of your own is told when to size itself: `fit` in its props is true on a dashboard
+that is being read. One that draws as much as it has then says so on its root element,
+`data-fit="content"`, and its tile is as tall as it; one that does not fills the rows its tile
+was given, as before.
+
+```tsx
+function MyRows({ answer, fit }: TileRendererProps) {
+	return <ol data-fit={fit ? "content" : undefined}>{/* every row */}</ol>;
+}
+```
 
 ### Where dashboards live in a host app
 

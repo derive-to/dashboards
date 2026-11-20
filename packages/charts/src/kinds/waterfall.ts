@@ -61,6 +61,7 @@ export function waterfallChart(
 		width: env.width,
 		height: env.height,
 		plot,
+		natural: frame.natural,
 		summary,
 		...leftOf(left),
 		nodes: [

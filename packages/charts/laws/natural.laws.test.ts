@@ -1,0 +1,83 @@
+import * as fc from "fast-check";
+import { describe, expect, it } from "vitest";
+
+import type { Scene } from "../src/index";
+import { numbers } from "./arbitraries";
+import { KINDS, sized } from "./every-kind";
+import { revenue } from "./every-kind-cases";
+
+/**
+ * A chart of rows lying down says how tall it would be with every row at its fullest height and
+ * none left out (`natural`), so a tile can be as tall as its chart asks instead of cutting rows
+ * or leaving room under them. The laws, for any values:
+ *
+ * - the height it asks for does not depend on the height it was given;
+ * - drawn at that height, it leaves no row out, and asks for the same height again;
+ * - given more than it asks for, its rows grow no further: the plot is as tall as at its own;
+ * - a chart that fills whatever height it is given (over time, a stat, dots, bins) asks for none.
+ */
+const ROWS = ["ranked bars", "dumbbell", "funnel", "waterfall", "grid"] as const;
+const FILLS = ["line", "column", "area", "multiples", "stat", "scatter", "histogram"] as const;
+
+/** A width with room for names, marks and numbers, so a row chart draws its rows. */
+const widths = fc.integer({ min: 360, max: 1400 });
+const heights = fc.integer({ min: 60, max: 900 });
+const values = fc.array(numbers, { minLength: 1, maxLength: 40 });
+
+const drawOf = (kind: string) => {
+	const found = KINDS[kind];
+	if (found === undefined) throw new Error(`no kind ${kind}`);
+	return (given: readonly number[], width: number, height: number): Scene =>
+		found.from(given, revenue, sized(width, height));
+};
+
+describe("a chart of rows says the height its rows ask for", () => {
+	it.each(ROWS)("%s: whatever height it is given", (kind) => {
+		const draw = drawOf(kind);
+		fc.assert(
+			fc.property(values, widths, heights, heights, (given, width, a, b) => {
+				// A chart with no room for a row is its header alone, and asks for nothing.
+				const asked = [draw(given, width, a).natural, draw(given, width, b).natural];
+				expect(new Set(asked.filter((height) => height !== undefined)).size).toBeLessThan(2);
+			}),
+		);
+	});
+
+	it.each(ROWS)("%s: at that height no row is left out, and it asks for the same", (kind) => {
+		const draw = drawOf(kind);
+		fc.assert(
+			fc.property(values, widths, (given, width) => {
+				const asked = draw(given, width, 320).natural;
+				fc.pre(asked !== undefined);
+				const at = draw(given, width, asked);
+				expect(at.left).toBeUndefined();
+				expect(at.natural).toBe(asked);
+			}),
+		);
+	});
+
+	it.each(ROWS)("%s: more room than it asks for grows no row", (kind) => {
+		const draw = drawOf(kind);
+		fc.assert(
+			fc.property(values, widths, fc.integer({ min: 1, max: 400 }), (given, width, spare) => {
+				const asked = draw(given, width, 320).natural;
+				fc.pre(asked !== undefined);
+				expect(draw(given, width, asked + spare).plot.height).toBe(
+					draw(given, width, asked).plot.height,
+				);
+			}),
+		);
+	});
+
+	it("a few bars under a title ask for the title, and a row of the fullest height each", () => {
+		// Hand-worked: a title's line (20) and the room under it (12), then three rows of 34.
+		const scene = drawOf("ranked bars")([30, 12, 5], 640, 320);
+		expect(scene.natural).toBe(20 + 12 + 3 * 34);
+	});
+});
+
+describe("a chart that fills its height asks for none", () => {
+	it.each(FILLS)("%s", (kind) => {
+		expect(drawOf(kind)([10, 12, 15, 9], 640, 320).natural).toBeUndefined();
+	});
+});

@@ -5,13 +5,14 @@ import {
 	type ResultColumn,
 	type Widget,
 } from "@derive-to/dashboards-core";
-import type { ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
 import { isValue } from "../columns";
 import type { LinkComponent } from "../context";
 import { formatCell, rawCellText } from "../format";
 import { RowBody } from "../RowBody";
 import { answerIds } from "./entries";
 import type { TileRendererProps } from "./index";
+import { MoreRows, useRowLimit } from "./more-rows";
 
 /**
  * How a list draws its rows, by the query's entry ids. Every key is optional: with none, the
@@ -105,40 +106,65 @@ function Anchor(props: { href: string; link: LinkComponent | undefined; children
 /**
  * Rows as a list: an avatar, a title, a subtitle and one number, each row a link into the
  * app (`display.href`) or, without one, a drill like a table row. Summary rows are left out.
+ * A long list draws its first rows, and more with each press of the button under them.
  */
 export function ListTile(props: TileRendererProps) {
 	const { answer } = props;
 	const shown = readDisplay(props.widget, answer.columns);
 	const at = (id: string | undefined) => answer.columns.findIndex((c) => c.id === id);
 	const rows = answer.rows.filter((cells) => !cells.some((cell) => isMark(cell)));
+	const { limit, drawMore } = useRowLimit(answer, props.fit);
+	const list = useRef<HTMLUListElement>(null);
 	return (
-		<ul className="dd-lines">
-			{rows.map((cells) => {
-				const line = { cells, at, props };
-				const title = text(line, shown.title);
-				const row = {
-					title: title || props.messages.empty,
-					meta: shown.subtitle.map((id) => text(line, id)).filter(Boolean),
-					lead: shown.avatar === undefined ? undefined : initials(text(line, shown.avatar)),
-					value: text(line, shown.meta),
-					valueLabel: answer.columns[at(shown.meta)]?.label,
-				};
-				const body = <RowBody row={row} />;
-				const href = shown.href === undefined ? undefined : linkOf(shown.href, line);
-				return (
-					<li key={JSON.stringify(cells)}>
-						{href === undefined ? (
-							<div className="dd-lines-row" {...props.drill?.props(cells, shown.meta)}>
-								{body}
-							</div>
-						) : (
-							<Anchor href={href} link={props.link}>
-								{body}
-							</Anchor>
-						)}
-					</li>
-				);
-			})}
-		</ul>
+		<>
+			<ul
+				ref={list}
+				className="dd-lines"
+				data-fit={props.fit === true ? "content" : undefined}
+				tabIndex={-1}
+			>
+				{rows.slice(0, limit).map((cells) => (
+					<ListRow key={JSON.stringify(cells)} line={{ cells, at, props }} shown={shown} />
+				))}
+			</ul>
+			<MoreRows
+				hidden={rows.length - limit}
+				of={rows.length}
+				onMore={drawMore}
+				rows={list}
+				tile={props}
+				className="dd-lines-more"
+			/>
+		</>
+	);
+}
+
+type Shown = ReturnType<typeof readDisplay>;
+
+/** One row of the list: a link into the app where the widget names one, else a drill. */
+function ListRow({ line, shown }: { line: Line; shown: Shown }) {
+	const { cells, at, props } = line;
+	const title = text(line, shown.title);
+	const row = {
+		title: title || props.messages.empty,
+		meta: shown.subtitle.map((id) => text(line, id)).filter(Boolean),
+		lead: shown.avatar === undefined ? undefined : initials(text(line, shown.avatar)),
+		value: text(line, shown.meta),
+		valueLabel: props.answer.columns[at(shown.meta)]?.label,
+	};
+	const body = <RowBody row={row} />;
+	const href = shown.href === undefined ? undefined : linkOf(shown.href, line);
+	return (
+		<li>
+			{href === undefined ? (
+				<div className="dd-lines-row" {...props.drill?.props(cells, shown.meta)}>
+					{body}
+				</div>
+			) : (
+				<Anchor href={href} link={props.link}>
+					{body}
+				</Anchor>
+			)}
+		</li>
 	);
 }

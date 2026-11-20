@@ -118,5 +118,8 @@ export function layoutOf(
 	env: Env,
 ): DumbbellLayout {
 	const keyed = arranged(rows, options, { env, legend: keyOver(options, env) });
-	return hasRoom(keyed.frame, keyed.reach, true) ? keyed : arranged(rows, options, { env });
+	if (hasRoom(keyed.frame, keyed.reach, true)) return keyed;
+	const unkeyed = arranged(rows, options, { env });
+	// What it asks for is the same either way: room for its key too, drawn where it has it.
+	return { ...unkeyed, frame: { ...unkeyed.frame, natural: keyed.frame.natural } };
 }

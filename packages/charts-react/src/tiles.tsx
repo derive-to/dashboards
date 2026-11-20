@@ -115,6 +115,7 @@ export function Tile({ props, plan: planned }: { props: TileRendererProps; plan:
 	return (
 		<Chart
 			draw={plan.draw}
+			fit={props.fit === true}
 			markKeys={false}
 			{...(messages.chartTablePages === undefined ? {} : { tablePages: messages.chartTablePages })}
 			noPlot={messages.chartTooSmall ?? DASHBOARD_WORDS.chartTooSmall}

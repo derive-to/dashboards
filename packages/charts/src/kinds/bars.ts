@@ -53,6 +53,7 @@ export function barChart(rows: readonly BarRow[], options: BarOptions, env: Env)
 		width: env.width,
 		height: env.height,
 		plot,
+		natural: frame.natural,
 		summary,
 		...leftOf(left),
 		nodes: [

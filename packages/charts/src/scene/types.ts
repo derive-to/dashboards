@@ -230,6 +230,13 @@ export type Scene = {
 	nodes: readonly SceneNode[];
 	hover?: Hover;
 	/**
+	 * How tall the picture would be with every row at its fullest height and none left out,
+	 * whatever height it was given: what a chart of rows lying down asks for, so a box can be as
+	 * tall as its chart instead of cutting rows or leaving room under them. Left out by a chart
+	 * that fills whatever height it is given, and by one with no room to draw a row.
+	 */
+	natural?: number;
+	/**
 	 * What the chart was given and had no room to draw (rows, panels), by key and name, in the
 	 * order given: no mark of the picture is keyed by one, and the picture names them where they
 	 * would have been ("Not shown: e"). Left out when everything given is drawn.

@@ -50,6 +50,7 @@ export function funnelChart(given: readonly FunnelStep[], options: FunnelOptions
 		width: env.width,
 		height: env.height,
 		plot,
+		natural: frame.natural,
 		summary,
 		...leftOf(left),
 		nodes: [

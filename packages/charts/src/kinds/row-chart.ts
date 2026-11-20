@@ -1,5 +1,5 @@
 import type { Env, Header } from "../data/types";
-import { contentBox, LEAST_PLOT } from "../layout/frame";
+import { aroundHeight, contentBox, LEAST_PLOT } from "../layout/frame";
 import type { Box } from "../scene/types";
 import { widest } from "../text/measure";
 import { SPACE, TEXT } from "../theme";
@@ -38,6 +38,11 @@ export type RowFrame = {
 	/** How many rows fit, and how many are drawn: all, else one less, the last line counting the rest. */
 	fit: number;
 	shown: number;
+	/**
+	 * The picture's height with every row at its fullest and none left out, whatever height the
+	 * picture was given: what the chart asks for (`Scene.natural`).
+	 */
+	natural: number;
 	/** The middle of the row in a slot, and the box of the whole row there. */
 	middle: (slot: number) => number;
 	band: (slot: number) => Box;
@@ -62,8 +67,10 @@ export type RowRule = {
 /** Where the rows named by some labels go. */
 export function rowFrame(labels: readonly string[], rule: RowRule, env: Env): RowFrame {
 	const box = contentBox(env, rule.header);
-	const top = box.y + (rule.above ?? 0);
-	const room = Math.max(0, box.height - (rule.above ?? 0) - (rule.below ?? 0));
+	const above = rule.above ?? 0;
+	const below = rule.below ?? 0;
+	const top = box.y + above;
+	const room = Math.max(0, box.height - above - below);
 	const tallest = rule.most ?? ROW.most;
 	const rowHeight = Math.max(ROW.least, Math.min(tallest, room / Math.max(1, labels.length)));
 	const fit = Math.floor(room / rowHeight);
@@ -78,6 +85,7 @@ export function rowFrame(labels: readonly string[], rule: RowRule, env: Env): Ro
 		rowHeight,
 		fit,
 		shown,
+		natural: aroundHeight(rule.header) + above + labels.length * tallest + below,
 		middle: (slot) => top + (slot + 0.5) * rowHeight,
 		band: (slot) => ({ x: 0, y: top + slot * rowHeight, width: env.width, height: rowHeight }),
 	};

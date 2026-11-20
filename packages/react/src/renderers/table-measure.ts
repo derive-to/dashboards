@@ -64,6 +64,12 @@ export function measuredOf(asked: Asked): ReadonlyMap<string, Measured> {
 export const ROWS_DRAWN = 500;
 
 /**
+ * The rows drawn at first by a table or a list that is as tall as what it holds (`fit`): enough
+ * to rank by, few enough that its tile stays about a screen's worth. Its button draws the rest.
+ */
+export const ROWS_FITTED = 12;
+
+/**
  * The rows drawn, of the rows in a viewer's order: all of a table of `limit` rows or fewer,
  * else the first `limit` of them, with the rows that fold dimensions (Other, a total) still
  * under them.

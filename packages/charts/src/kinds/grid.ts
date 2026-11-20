@@ -60,6 +60,7 @@ export function gridChart(given: GridData, options: GridOptions, env: Env): Scen
 		width: env.width,
 		height: env.height,
 		plot,
+		natural: frame.natural,
 		summary,
 		...leftOf(left),
 		nodes: [

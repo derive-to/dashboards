@@ -19,6 +19,8 @@ type Props = {
 	badge?: ReactNode;
 	/** The span most tiles cover (`spanKey`), said once for the dashboard, not on each tile. */
 	sharedSpan?: string | undefined;
+	/** Whether the tile is as tall as what it holds: on a dashboard that is being read. */
+	fit?: boolean | undefined;
 };
 
 /** Notes under a tile: a viewer's filter that could not apply, or an answer cut at the row cap. */
@@ -129,6 +131,7 @@ export const Tile = memo(function Tile(props: Props) {
 				result={props.result}
 				loading={props.result === undefined && props.loading}
 				drill={drill}
+				fit={props.fit}
 			/>
 			<Notes {...props} />
 		</section>

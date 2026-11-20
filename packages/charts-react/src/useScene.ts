@@ -1,7 +1,8 @@
 import { renderSvg, type Scene, tableMeasure } from "@derive-to/dashboards-charts";
 import { useId, useMemo, useState, useSyncExternalStore } from "react";
 import type { ChartProps } from "./Chart";
-import type { Size } from "./useSize";
+import type { Boxed } from "./pointer";
+import { type Size, useSize } from "./useSize";
 
 // The scene a chart shows, and the words it says before it has one. A scene is laid out for a
 // size, so a chart whose box is still to be measured has no picture. On a server that is all
@@ -58,14 +59,18 @@ const positiveOr = (value: number | undefined, fallback: number) =>
 	value !== undefined && value > 0 ? value : fallback;
 
 /**
- * A chart's scene for its size, and the scene whose words it says: its own, or before its box
- * is measured, on a server and over a server's markup, one laid out only to be read.
+ * A chart's scene for the size its stage is measured at, and the scene whose words it says: its
+ * own, or before its box is measured, on a server and over a server's markup, one laid out only
+ * to be read.
  */
-export function useScenes(props: ChartProps, size: Size | undefined) {
+export function useScenes(props: ChartProps, stage: Boxed<HTMLElement>) {
+	const size = useSize(stage, { width: props.width, height: props.height });
 	const collapsed = size !== undefined && (size.width <= 0 || size.height <= 0);
 	const scene = useDrawn(props, collapsed ? undefined : size);
 	const served = useServerMarkup();
-	const unread = scene === undefined && (served || collapsed);
+	// A chart told to fit its picture reads the height to ask for off a scene, so it lays one
+	// out to be read before its box is measured wherever it is mounted.
+	const unread = scene === undefined && (served || collapsed || props.fit === true);
 	const width = positiveOr(props.width, USUAL.width);
 	const height = positiveOr(props.height, USUAL.height);
 	const read = useDrawn(props, unread ? { width, height } : undefined);

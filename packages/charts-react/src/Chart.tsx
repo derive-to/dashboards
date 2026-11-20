@@ -7,6 +7,7 @@ import type {
 	Words,
 } from "@derive-to/dashboards-charts";
 import { type ReactNode, useId, useMemo, useRef } from "react";
+import { boxOf, stageOf } from "./box";
 import { useChartEvents } from "./events";
 import { LitLayer } from "./Overlay";
 import { offers, opensAny, spokenOf } from "./opens";
@@ -14,7 +15,6 @@ import { Picture } from "./Picture";
 import { Live, liveText, readerStyle, SceneTable } from "./Reader";
 import type { ReaderPages } from "./reader-page";
 import { useScenes } from "./useScene";
-import { useSize } from "./useSize";
 
 // A chart in React: it measures its box, asks `draw` for a scene of that size, and writes the
 // scene as one SVG string, the same markup a server renders. Over it, React draws only what
@@ -40,6 +40,16 @@ export type ChartProps = {
 	draw: (env: Env) => Scene;
 	/** The chart's height in pixels; the box's own height when left out. */
 	height?: number;
+	/**
+	 * As tall as its picture asks. A chart of rows lying down (ranked bars, a funnel, a grid)
+	 * says how tall it is with every row at its fullest and none left out (`Scene.natural`); told
+	 * to fit, its stage is that tall, up to the most a tile grows (`--dd-fit-most`, 560 pixels
+	 * unless a theme says otherwise), past which its rows close up and then are counted. The box
+	 * then says so (`data-fit="content"`), for whatever sizes itself by what it holds. A chart
+	 * that fills any height it is given (over time, a grid of panels) asks for none and still
+	 * fills its box, as does one with no room to draw a row.
+	 */
+	fit?: boolean;
 	/**
 	 * A fixed width in pixels: for tests and pictures made off screen. With `height` too, the box
 	 * is not measured at all, and a server draws the picture; alone, it stands for the measured
@@ -102,70 +112,6 @@ export type ChartProps = {
 };
 
 /**
- * The stage holds the picture and the layer over it, and takes the room the box has left over
- * what is under it. No line box under the picture: an inline SVG would sit on a text baseline,
- * a few pixels up.
- */
-const STAGE = {
-	position: "relative",
-	lineHeight: 0,
-	flex: "1 1 0",
-	minHeight: 0,
-	overflow: "clip",
-} as const;
-
-/**
- * A stage with stops to move through keeps a finger's sideways drag for itself, to move the
- * tooltip along, and leaves the page its scroll up and down and its pinch.
- */
-const SCRUBBED = { ...STAGE, touchAction: "pan-y pinch-zoom" } as const;
-
-/** The stage, of a fixed height when one is given: the picture's own, not shared with what is under it. */
-function stageOf(height: number | undefined, scene: Scene | undefined) {
-	const stage = (scene?.hover?.stops.length ?? 0) > 0 ? SCRUBBED : STAGE;
-	return height === undefined ? stage : { ...stage, flex: "none", height };
-}
-
-/**
- * The chart's box, named as the theme names a chart (`dd-chart`): named by the summary,
- * described by how to move through its values that open when some do, one tab stop when it has
- * stops to move through. Its stage has its height before anything is drawn in it, so the page
- * does not jump. It is marked drillable as the theme marks a chart (`data-drillable`: some value of it
- * opens), and `data-opens` while the value the lit stop means opens. It is a column: the
- * stage, then what is shown under it (a tile's note), and in a column of its own it takes the
- * room left.
- */
-function boxOf(at: {
-	props: ChartProps;
-	said: Scene | undefined;
-	drillable: boolean;
-	open: boolean;
-	described: string | undefined;
-}) {
-	const { props, described } = at;
-	const stops = at.said?.hover?.stops.length ?? 0;
-	return {
-		className: props.className === undefined ? "dd-chart" : `dd-chart ${props.className}`,
-		"aria-label": at.said?.summary,
-		"aria-describedby": described,
-		tabIndex: stops > 0 ? 0 : undefined,
-		"data-drillable": at.drillable,
-		"data-opens": at.open,
-		style: {
-			position: "relative" as const,
-			display: "flex",
-			flexDirection: "column" as const,
-			flex: "1 1 auto",
-			minHeight: 0,
-			// A fixed height is the picture's (the stage holds it), so the box is as tall as the
-			// picture and what is under it; measured, the box fills its parent.
-			height: props.height === undefined ? "100%" : "auto",
-			width: props.width,
-		},
-	};
-}
-
-/**
  * Whether some value of the scene opens, and then the id of the instruction that describes the
  * chart, when there is one; with nothing to open, nothing describes it.
  */
@@ -192,8 +138,7 @@ function useDrillable(props: ChartProps, scene: Scene | undefined) {
  */
 export function Chart(props: ChartProps) {
 	const stage = useRef<HTMLDivElement>(null);
-	const size = useSize(stage, { width: props.width, height: props.height });
-	const { scene, said } = useScenes(props, size);
+	const { scene, said } = useScenes(props, stage);
 	const { lit, stop, handlers } = useChartEvents(scene, props, stage);
 	const open = offers(props, lit, stop);
 	const spoken = spokenOf(props, lit, stop);
@@ -209,7 +154,7 @@ export function Chart(props: ChartProps) {
 			{...boxOf({ props, said, drillable, open, described })}
 			{...handlers}
 		>
-			<div ref={stage} className="dd-c-stage" style={stageOf(props.height, scene)}>
+			<div ref={stage} className="dd-c-stage" style={stageOf(props, { scene, said })}>
 				<Picture scene={scene} noPlot={props.noPlot} markKeys={props.markKeys !== false} />
 				{scene === undefined ? null : (
 					<LitLayer
