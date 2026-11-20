@@ -1,5 +1,7 @@
 # Embedded dashboard styling and drill comparisons
 
+**Release held after the third performance-repair review.** UX scored 84, performance 88, and engineering found a reproducible failing grid law. Two local follow-up commits fix the law, first-open delay and reported chart issues. The independent grades apply to the reviewed commit. [Final review and verification](#third-performance-repair-review)
+
 **Initial three-round audit.** The candidate was `4a43d97497b5b1d43928b8ca40e8cbeda7e6e356`, compared with `a6d28c9ef9feef0128bf63a9384f638a7556de73`. All nine engineering gates passed, including 2,603 runtime tests. Five reviews reached 90. Performance scored 83. No final reviewer reported a blocker. The [full audit](../../.agents/skills/full-audit/SKILL.md) requires 90 in every review and ends after three rounds in fix mode. No feature branch was pushed or package published as part of this audit.
 
 | Review | Round 1 | Round 2 | Round 3 | Final blockers | Local reviewer report |
@@ -76,3 +78,36 @@ Engineering compared the single-statement Postgres plan with the independent eva
 Replaying the first-open network trace on the reviewed build showed two drill requests for a comparison and two for a value cell. The server returned a normalized selection. The browser cached the answer under that selection and immediately asked for it again. The follow-up skips that specific revalidation. Opening either drill now sends one request. The explicit refresh action still calls the fetcher. The synthetic sample also reproduced a false change notice for two floating-point representations of $2,464.98. The notice now compares the values at the precision the viewer sees.
 
 On the reviewed build, Escape returned focus to an unmarked tile heading and Close returned to the Rows button. Both now return to the original button. The phone comparison keeps the group name in sight during horizontal scrolling. A finger can preview a trend value before committing to its drill. Keyboard navigation updates the focused periods, and a long trend pages without combining values or changing the scale. The performance fixture includes a 12-tile tab for desktop and phone testing.
+
+## Third performance-repair review
+
+Six reviewers graded `90f481894ce4ca8aea4e1935b2169e5b28dde0ea` against `a6d28c9ef9feef0128bf63a9384f638a7556de73` in fix mode. The rubric blob was `97d9a4cb52fd80a4028b6fe24c8586f44169ad1c`. This was the last of the three repair rounds allowed by the full-audit skill. The release missed the bar.
+
+| Review | Round 2 | Round 3 | Blockers or coverage |
+| --- | ---: | ---: | --- |
+| Engineering | 94 | 97 | One reproducible failing grid law |
+| Developer experience | 89 | 90 | None |
+| User experience | 84 | 84 | None |
+| Performance | 86 | 88 | None |
+| Specification, Opus | 98 | 91 | 43 of 46 claims passed |
+| Specification, Sol | 95 | 90 provisional | 40 passed, two failed, one unverified. Two claims share a caption defect. |
+
+The six reports and original repros are in the local checkout `dashboards-wt/drill-inspector-final/.audit/`, in `eng.md`, `dx.md`, `ux.md`, `perf.md`, `spec.md` and `sol.md`. The independent SQL checks matched the reference answers for limited groups, Other, distinct totals, null keys and restricted viewers. The performance reviewer measured 454 ms for a one-million-row comparison in one database statement. The rerun at 100,000 rows took 47 ms for the coupon comparison, including 44 ms in the database. Trend hover reused every column. Arrow keys updated two columns. Records paging reused the loaded records.
+
+### Repairs verified after the review
+
+- **Grid-law blocker (engineering).** Seed `-1822849583` failed on zero and the smallest negative double. The grid assigned different shades, but the test discarded the sign and magnitude of the subnormal value before fitting the scale. The heat law now retains that value. The shrunk example failed before the fix, and both the original seed and a dedicated property passed afterward. The product’s scale still distinguishes the two cells.
+- **First drill (performance).** On a fresh browser page, the React Suspense boundary delayed mounting the component that requests the records. The network trace showed the chunk arriving around 9 ms after clicking, with the query starting at 305–309 ms. The component still downloads on first use and now mounts when the import settles. In local Chrome on the same synthetic dashboard, median click-to-first-row fell from **349 to 74 ms** for Records (five fresh pages) and from **362 to 49 ms** for a comparison (seven). The corrected first Records request started at 17 ms median. No React internals or host settings were changed.
+- **Trend scope and selection (UX, Opus, Sol).** The lifetime revenue headline covers all dates. The chart underneath it covers the last twelve months. Its caption now gives the chart dates and explicitly names the headline’s wider scope. A stationary mouse no longer masks the caption when focus moves. A public API test checked every date, value and relative height in a 2,001-day trend over six pages. Paging issued zero additional requests. Following a valid target returned the original day and count. The follow-up also found and removed dead buttons on the 1,001 days beyond the server’s existing drill limit.
+- **Colour and table reading (UX).** A narrow heat grid with no printed values now uses a deeper maximum shade. In the two synthetic dashboard grids the contrast of the deepest cell against the surface rose from 2.06 to **3.77** in light mode and from 2.96 to **5.80** in dark mode. Labelled grids retain the lighter scale for text contrast. On desktop and at 375 px, every offer group now has a row header. A comparable group uses the same title position as its siblings on phone cards. Coupon and plan names can wrap at underscores and hyphens. Separate browser probes exercised the empty, unreadable and failed-request states using controlled responses and confirmed the retry action in the failed state.
+- **Configuration and evidence (engineering, DX, Opus).** Startup reports a warning when a comparison key falls outside the dimension’s declared choices. The reviewer’s own fixture contains both `Discount` and `discount`, so both remain valid when they occur. A sparse comparison tuple now raises `DashboardDocumentError` at startup. The public release notes show the named-metric share label and identify the host APIs. The endpoint guide explains the client layout flag. A generated partition law exercises query and measure filters, time ranges, and previous-period reads against the reference evaluator. The public table rendered on the server from fresh packed installs on React 18.2 and 19.2. The React 19 host also exercised startup diagnostics.
+
+The two follow-up commits are `b83f1d91b16cbc2053f732d7a49b2448b03e6ab1` (10 files, +71 / −23) and `5c35793bcea690a42d215e42a3e2ff4231ddcfbf` (25 files, +245 / −110). The latter passed the full workspace check with **2,627 runtime tests and 16 type tests**, the 10 consumer integration checks, the package and worker smoke checks, both package linters and a clean tarball installation. Local replay logs are in `.audit/final-followup/` and `.audit/repair-check-host/final-repair-suite.log`.
+
+### Remaining release evidence
+
+A 12-tile dashboard resize on the repaired build took 3.8 ms median and 4.1 ms p95 on desktop, and 12.9 ms median and **17.5 ms p95** at phone width in a local Chrome run. Disabling the document-level dialog selectors produced no repeatable improvement in the paired test. Content-visibility on whole cells improved one phone benchmark but introduces size and paint containment for host renderers. No such change was included. The query still reads the filtered population twice to retain an exact distinct total across groups. The reviewer also measured 18–21 ms for occasional 100-row records actions and a 6.8 kB gzip increase in the deferred Recharts bundle against main.
+
+API and MCP edit errors direct a caller to their permitted Breakdown fields. The generic store has no authenticated viewer’s list to return. Unknown host display extensions remain accepted for compatibility. The suggested Tailwind shadow fallback issue was unverified. The local sample’s card layout, colours and measurements were checked against synthetic Churnkey data.
+
+The audit hub returned HTTP 404 when read by artifact ID under the current account. This report records the results locally. No independent score has been issued on either follow-up commit. No feature branch, npm release or production deployment was published during these rounds.
