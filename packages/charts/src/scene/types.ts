@@ -207,7 +207,7 @@ export type Hover = {
 		rows: readonly HoverColumn[];
 		columns: readonly HoverColumn[];
 		heading?: string;
-		/** All cells are stops in row order, including empty cells (a navigable heat grid). */
+		/** All cells are stops in row order, including empty cells (a navigable heatmap). */
 		rowMajor?: boolean;
 	};
 };

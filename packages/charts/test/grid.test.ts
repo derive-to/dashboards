@@ -21,7 +21,7 @@ describe("rows that do not fit", () => {
 		const shown = count(scene, "name");
 		expect(shown).toBeLessThan(30);
 		expect(scene.summary).toBe(
-			`Grid of Revenue, 30 rows, ${String(shown)} shown, 2 columns. Highest: Cohort 29 · 2, $30.`,
+			`Heatmap of Revenue, 30 rows, ${String(shown)} shown, 2 columns. Highest: Cohort 29 · 2, $30.`,
 		);
 	});
 
@@ -31,7 +31,7 @@ describe("rows that do not fit", () => {
 			{ measure: usd, title: "Retention", subtitle: "By cohort" },
 			sized(300, 90),
 		);
-		expect(scene.summary).toBe("Grid of Revenue, 2 rows, 1 column. Highest: b · 1, $2.");
+		expect(scene.summary).toBe("Heatmap of Revenue, 2 rows, 1 column. Highest: b · 1, $2.");
 	});
 });
 

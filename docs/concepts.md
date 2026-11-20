@@ -6,7 +6,7 @@ Read the [quick start](quick-start.md) first.
 ## The model
 
 A model describes your tables as **sources**. A **measure** computes a value for each group,
-such as a count, sum, median or rate. A **dimension** is a field you group or filter by,
+such as a count, sum, percentile or ratio. A **dimension** is a field you group or filter by,
 such as plan, offer date or discount percentage. Ids are written
 `source.name`, or `source.join.name` for a dimension one join away, such as
 `job.agent.name`.
@@ -19,8 +19,8 @@ Consider a chart of weekly offer acceptance by plan over the last 90 days.
 | --- | --- |
 | Source grain | One row per offer shown in the source table. |
 | Time range | The last 90 days of offers. |
-| Time grain | Week (`time.grain: "week"`). |
-| Time bucket | One particular week, such as the week beginning November 2. |
+| Time grain | Choose **Week** under **Group dates by** (`time.grain: "week"`). |
+| Time bucket | One particular week, such as the week beginning November 2 on a Monday-start calendar. |
 | Result grain | One detail row per week and plan. |
 | Measure | Acceptance rate for that week and plan, calculated as offers accepted divided by offers shown. |
 | Series | One line per plan, showing its acceptance rate across weeks. |
@@ -30,7 +30,8 @@ grouping. Each detail row now gives one plan’s rate across the whole period.
 
 Within a week, accepted-offer counts are **additive across plans** if each offer belongs to
 exactly one plan. To get the weekly acceptance rate across those plans, divide the total
-accepted by the total shown.
+accepted by the total shown. The counts use `merge: "sum"`. The rate uses `kind: "ratio"`
+and `merge: "none"`. See [Measures](#measures) for the model syntax.
 
 ### A source of your own SQL
 

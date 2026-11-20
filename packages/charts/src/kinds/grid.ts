@@ -32,7 +32,7 @@ export type GridOptions = Header & {
 	slot?: number;
 };
 
-/** A heat grid of one measure by two fields. */
+/** A heatmap of one measure by two fields. */
 export function gridChart(given: GridData, options: GridOptions, env: Env): Scene {
 	const clean = cleaned(given);
 	const data = options.time === undefined ? clean : fitTimeGrid(clean, options.time, env);

@@ -72,6 +72,7 @@ export type Messages = ReviewMessages &
 		noGroups: string;
 		noFilters: string;
 		noCalculations: string;
+		/** Time-grain option that keeps the selected date range without splitting it into buckets. */
 		allTime: string;
 		grains: Record<"hour" | "day" | "week" | "month" | "quarter" | "year", string>;
 		kinds: Record<string, string>;
