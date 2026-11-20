@@ -2,6 +2,7 @@ import { columnsLess } from "./numbers";
 import { measureLayout, readLevel } from "./read";
 import type { Reads } from "./reader";
 import { type Decoded, decodeCells } from "./shape";
+import { readPartition } from "./sql-partition";
 import type { SqlPass } from "./sql-pass";
 
 /**
@@ -11,6 +12,7 @@ import type { SqlPass } from "./sql-pass";
  */
 export function sqlReads(pass: SqlPass): Reads {
 	const { p } = pass;
+	const additive = p.measures.every((m) => m.additive === true);
 	const lessKept = (total: Decoded, kept: readonly (readonly unknown[])[]): Decoded => {
 		const raw = columnsLess(total.raw, kept);
 		return { ...total, raw, cells: decodeCells(measureLayout(p), raw) };
@@ -19,7 +21,10 @@ export function sqlReads(pass: SqlPass): Reads {
 		level: (level) => readLevel(pass, level),
 		ranks: (index) => p.measures[index]?.order !== undefined,
 		windowTotals: p.measures.every((m) => m.parts !== undefined),
+		...(pass.b.dialect.id === "postgres" && p.staged === undefined && !additive
+			? { partition: (order, limit) => readPartition(pass, order, limit) }
+			: {}),
 		narrows: p.nan === undefined,
-		...(p.measures.every((m) => m.additive === true) ? { lessKept } : {}),
+		...(additive ? { lessKept } : {}),
 	};
 }

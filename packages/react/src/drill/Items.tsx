@@ -3,7 +3,6 @@ import { type ComponentType, type MouseEvent, type ReactNode, useEffect, useRef 
 import { isNumberType } from "../columns";
 import { useDashboards } from "../context";
 import { formatCell } from "../format";
-import type { Item } from "../index";
 import { hrefOf, Opener } from "./ItemLink";
 import {
 	columnShape,
@@ -14,8 +13,9 @@ import {
 	recordParts,
 	sortDate,
 } from "./item-parts";
-import { asItem } from "./item-type";
+import { asItem, type Item } from "./item-type";
 import { RecordHeading, RecordRow } from "./RecordRow";
+import { RecordPager, useRecordPage } from "./record-page";
 
 /** What a host's own item row is given: the item's link and parts, and how to open it. */
 export type ItemHelpers = ItemParts & { href?: string; open?: () => void; view: DrillItemsView };
@@ -40,7 +40,7 @@ const headOf = (noun: string | undefined) =>
  * (its title, or "Task 12" when no field names it) and opens the item; the title's own column is
  * not repeated.
  */
-function Table(props: ListProps) {
+function Table(props: PageProps) {
 	const format = useDashboards();
 	const { view } = props;
 	const cell = { ...format, timeZone: props.timeZone };
@@ -73,7 +73,7 @@ function Table(props: ListProps) {
 						<tr key={item.id}>
 							<th scope="row">
 								<Opener item={item} options={props.options} className="dd-item-cell">
-									{itemTitle(named, item, { n: i + 1, noun: props.noun }, cell)}
+									{itemTitle(named, item, { n: props.start + i + 1, noun: props.noun }, cell)}
 								</Opener>
 							</th>
 							{rest.map((c) => (
@@ -115,17 +115,21 @@ type ListProps = {
 };
 
 /** The items as a list: the default row, or the host's own (`renderItem`). After Show more, the first new row takes focus. */
-function List(props: ListProps) {
+type PageProps = ListProps & { start: number; loaded: number };
+
+function List(props: PageProps) {
 	const format = useDashboards();
 	const { view, options } = props;
 	const list = useRef<HTMLUListElement>(null);
-	const seen = useRef(props.items.length);
+	const seen = useRef(props.loaded);
 	useEffect(() => {
 		const before = seen.current;
-		seen.current = props.items.length;
-		if (props.items.length <= before || before === 0) return;
-		list.current?.children[before]?.querySelector<HTMLElement>("a, button, [tabindex]")?.focus();
-	}, [props.items.length]);
+		seen.current = props.loaded;
+		if (props.loaded <= before || before === 0 || before < props.start) return;
+		list.current?.children[before - props.start]
+			?.querySelector<HTMLElement>("a, button, [tabindex]")
+			?.focus();
+	}, [props.loaded, props.start]);
 	const cell = { ...format, timeZone: props.timeZone };
 	const field = recordField(view);
 	const sorted = sortDate(view);
@@ -133,7 +137,7 @@ function List(props: ListProps) {
 		<ul className="dd-items" ref={list}>
 			{props.items.map((item, i) => {
 				const render = options.renderItem;
-				const row = { n: i + 1, noun: props.noun };
+				const row = { n: props.start + i + 1, noun: props.noun };
 				const opens = hrefOf(options, item) !== undefined || options.onItem !== undefined;
 				return (
 					<li key={item.id}>
@@ -176,7 +180,7 @@ function useReturnToSummary(fields: boolean) {
 /** The same page of records as a summary list or a full table. */
 export function Items(
 	props: ListProps & {
-		count: ReactNode;
+		count: (range?: { first: number; last: number }) => ReactNode;
 		fields: boolean;
 		switchMode: () => void;
 		Empty?: ComponentType | undefined;
@@ -185,6 +189,8 @@ export function Items(
 	const format = useDashboards();
 	const { view, Empty } = props;
 	const toggle = useReturnToSummary(props.fields);
+	const page = useRecordPage(props.items);
+	const visible = { ...props, start: page.start, items: page.items, loaded: props.items.length };
 	if (props.items.length === 0)
 		return Empty === undefined ? (
 			<p className="dd-tile-state">{format.messages.drillNoItems}</p>
@@ -194,7 +200,7 @@ export function Items(
 	return (
 		<>
 			<div className="dd-drill-records-head">
-				{props.count}
+				{props.count(page.paged ? { first: page.start + 1, last: page.end } : undefined)}
 				<button
 					className="dd-records-switch"
 					ref={toggle}
@@ -205,10 +211,11 @@ export function Items(
 					{props.fields ? format.messages.drillList : format.messages.drillTable}
 				</button>
 			</div>
+			{page.paged && <RecordPager page={page} loaded={props.items.length} />}
 			{!props.fields && props.options.renderItem === undefined ? (
 				<RecordHeading view={view} noun={props.noun} field={recordField(view)} />
 			) : null}
-			{props.fields ? <Table {...props} /> : <List {...props} />}
+			{props.fields ? <Table {...visible} /> : <List {...visible} />}
 		</>
 	);
 }

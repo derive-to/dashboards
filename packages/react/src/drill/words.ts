@@ -1,5 +1,12 @@
 import { DRILL_REASONS, type DrillReason } from "@derive-to/dashboards-core";
 
+export const RECORD_PAGES = {
+	previous: "Previous page",
+	next: "Next page",
+	range: (first: string, last: string, loaded: string, total?: string) =>
+		`Rows ${first}–${last} · ${total === undefined ? loaded : `${loaded} of ${total}`} loaded`,
+};
+
 /** Every word the drill panel shows; `ENGLISH_DRILL` holds the defaults. */
 export type DrillMessages = {
 	/** The panel's name, over the path. */
@@ -36,6 +43,7 @@ export type DrillMessages = {
 	drillCompareGroup?: (group: string) => string;
 	/** Heading under the selected group, for example "Grouped by Coupon". */
 	drillGroupedBy?: (field: string) => string;
+	drillRecordPages?: typeof RECORD_PAGES;
 	/** "Showing 12 of 36", or "Showing 12" when the total is not known. */
 	drillShowing: (shown: number, total?: string) => string;
 	drillSort: Record<"records" | "value" | "count", string>;
@@ -134,6 +142,7 @@ export const ENGLISH_DRILL: DrillMessages = {
 	drillBy: "Break down by",
 	drillCompareGroup: compareGroupLabel,
 	drillGroupedBy: (field) => `Grouped by ${field}`,
+	drillRecordPages: RECORD_PAGES,
 	drillShowing: (shown, total) =>
 		total === undefined ? `Showing ${String(shown)}` : `Showing ${String(shown)} of ${total}`,
 	drillSort: { records: "in record order", value: "highest first", count: "most rows first" },

@@ -3,7 +3,7 @@ import { readsTotal } from "../result/calc";
 import type { Key } from "../result/order";
 import { canonical } from "../value/canonical";
 import { otherOf, restriction } from "./other";
-import { type Groups, type Ranked, ranked, readGroups, readSeries } from "./rank";
+import { type Groups, type Ranked, ranked, rankOrder, readGroups, readSeries } from "./rank";
 import { both, levelRows, type Pass } from "./reader";
 import { bucketRefs, type Refs, refsOf, totalRefs } from "./refs";
 import { type Decoded, fill, perBucketRows, sortSplit, withCalcs } from "./shape";
@@ -109,6 +109,10 @@ export type Answered = { answer: Answer; groups?: readonly Key[] };
 export async function answered(pass: Pass): Promise<Answered> {
 	const { query } = pass;
 	const grouped = (query.dimensions ?? []).length > 0;
+	if (grouped) {
+		const combined = await partitioned(pass);
+		if (combined !== undefined) return combined;
+	}
 	if (grouped && totalsInGroups(pass)) {
 		const read = await readGroups(pass, true);
 		const { refs, own, ...totals } = await totalsFrom(
@@ -127,6 +131,32 @@ export async function answered(pass: Pass): Promise<Answered> {
 		return { answer: { rows: [onlyRow(pass, refs, read.only)], ...totals } };
 	const { answer, groups } = await groupedRows(pass, read, refs, own);
 	return { answer: { ...answer, ...totals }, ...(grouped ? { groups } : {}) };
+}
+
+/** A limited, uncut breakdown whose ranking, Other and total cover the same population. */
+function partitionLimit({ query, whole, within, input }: Pass) {
+	if (whole !== undefined || within !== undefined || query.time?.grain !== undefined) return;
+	const capped = query.limit !== undefined && query.limit <= (input.maxRows ?? Infinity);
+	return query.total === true && query.other === true && capped ? query.limit : undefined;
+}
+
+async function partitioned(pass: Pass): Promise<Answered | undefined> {
+	const { query, reads } = pass;
+	const limit = partitionLimit(pass);
+	if (reads.partition === undefined || limit === undefined) return;
+	const order = rankOrder(pass);
+	if (order === undefined) return;
+	const parts = await reads.partition(order, limit);
+	const { refs, totals } = await totalsFrom(pass, parts.total === undefined ? [] : [parts.total]);
+	const r = await ranked(pass, refs, { groups: parts.rows, order });
+	const other =
+		parts.other === undefined
+			? {}
+			: { other: perBucketRows(query, [parts.other], (b) => bucketRefs(refs, b, false)) };
+	return {
+		answer: { rows: keptRows(r), ...(totals === undefined ? {} : { totals }), ...other },
+		groups: r.kept.map((g) => g.key),
+	};
 }
 
 type RowsRead = { groups?: Groups; series?: Decoded[]; only?: Decoded[] };

@@ -46,6 +46,22 @@ describe("<Dashboard> drills as is", () => {
 		expect(await within(panel).findByText("Core")).toBeTruthy();
 	});
 
+	it("opens Records directly when a phone user chooses Rows", async () => {
+		vi.stubGlobal("matchMedia", (query: string) => ({
+			matches: query === "(max-width: 640px)",
+			addEventListener: () => {},
+			removeEventListener: () => {},
+		}));
+		try {
+			show();
+			fireEvent.click(await screen.findByRole("button", { name: "Rows behind By status" }));
+			expect(await screen.findByText("Fix login")).toBeTruthy();
+			expect(screen.queryByRole("button", { name: "View details" })).toBeNull();
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
 	it("dismisses the drawer from its backdrop and keeps a press that started inside it", async () => {
 		show();
 		const panel = await openRow();

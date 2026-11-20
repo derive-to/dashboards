@@ -25,7 +25,7 @@ export function ItemsBody(a: { d: DrillController; view: DrillItemsView; props: 
 				</p>
 			)}
 			<Items
-				count={<RecordCount d={d} />}
+				count={(range) => <RecordCount d={d} range={range} />}
 				fields={showsFields(d.state)}
 				switchMode={() => {
 					if (d.state) d.setView(itemFields(d.state, !showsFields(d.state)).view, "push");

@@ -2288,7 +2288,8 @@
 		border-top: 1px solid var(--dd-line);
 		padding-top: 5px;
 	}
-	.dd-drill-columns li[data-active="true"] .dd-drill-column {
+	.dd-drill-columns:not([data-hovering]) li[data-active="true"] .dd-drill-column,
+	.dd-drill-columns[data-hovering] li:hover .dd-drill-column {
 		outline: 1px solid var(--dd-ink);
 	}
 	.dd-drill-columns {
@@ -2443,6 +2444,7 @@
 		border-block-end: 1px solid var(--dd-line);
 	}
 	.dd-drill-tabs button,
+	.dd-record-pager button,
 	.dd-records-switch {
 		font: 550 14px / 1.35 var(--dd-font);
 		padding: 8px;
@@ -2462,6 +2464,15 @@
 	.dd-drill-tabs button:disabled {
 		cursor: not-allowed;
 		opacity: 0.5;
+	}
+	.dd-record-pager {
+		display: flex;
+		justify-content: flex-end;
+		gap: 8px;
+	}
+	.dd-record-pager button[aria-disabled="true"] {
+		opacity: 0.55;
+		cursor: default;
 	}
 	.dd-drill-records-head {
 		display: flex;
@@ -2868,6 +2879,7 @@
 	@media (pointer: coarse) {
 		.dd-drill-icon,
 		.dd-drill-tabs button,
+		.dd-record-pager button,
 		.dd-records-switch,
 		.dd-drill-by select,
 		.dd-item,

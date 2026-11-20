@@ -1,8 +1,10 @@
 import type { DrillItemsView } from "@derive-to/dashboards-core";
 import { useDashboards } from "../context";
+import { formatCell } from "../format";
 import type { Messages } from "../messages";
 import { countText } from "./counts";
 import type { DrillController } from "./useDrill";
+import { RECORD_PAGES } from "./words";
 
 /**
  * How many items the list holds: under "Only <numerator>" the numerator's rows; a distinct
@@ -14,7 +16,13 @@ function listCount(view: DrillItemsView, summary: NonNullable<DrillController["s
 }
 
 /** Items' count and sort, then Show more while there are more, with a retry when a page fails. */
-export function RecordCount({ d }: { d: DrillController }) {
+export function RecordCount({
+	d,
+	range,
+}: {
+	d: DrillController;
+	range?: { first: number; last: number } | undefined;
+}) {
 	const format = useDashboards();
 	const { messages } = format;
 	const view = d.items.view;
@@ -22,9 +30,18 @@ export function RecordCount({ d }: { d: DrillController }) {
 	const count = listCount(view, d.summary);
 	const total = count === undefined ? undefined : countText(count, format);
 	const sort = sortText(view, messages);
+	const number = (n: number) => formatCell(n, { type: "int" }, format);
 	return (
 		<p className="dd-records-count" aria-live="polite">
-			{messages.drillShowing(d.items.items.length, total)} · {sort}
+			{range === undefined
+				? messages.drillShowing(d.items.items.length, total)
+				: (messages.drillRecordPages ?? RECORD_PAGES).range(
+						number(range.first),
+						number(range.last),
+						number(d.items.items.length),
+						total,
+					)}{" "}
+			· {sort}
 		</p>
 	);
 }

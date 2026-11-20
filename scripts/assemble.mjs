@@ -7,6 +7,7 @@
 // ESM only and every resolution a host uses, node16 and bundler, resolves it.)
 import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { transform } from "esbuild";
 
 const root = new URL("..", import.meta.url).pathname;
 const target = join(root, "packages/derive-dashboards/dist");
@@ -73,11 +74,12 @@ async function sheet(source, part) {
 	const css = await readFile(join(root, source), "utf8");
 	const inner = /@layer derive-dashboards \{\n(?<body>[\s\S]*)\}\s*$/u.exec(css)?.groups?.body;
 	if (inner === undefined) throw new Error(`${source} no longer wraps its rules in one layer`);
-	await writeFile(join(target, part, `${name}.css`), css);
-	await writeFile(
-		join(target, part, `${name}-unlayered.css`),
-		`/* derive-dashboards/${part}/${name}.css without its cascade layer. */\n${inner}`,
-	);
+	/** @param {string} text */
+	const minify = async (text) =>
+		(await transform(text, { loader: "css", minifyWhitespace: true, legalComments: "inline" }))
+			.code;
+	await writeFile(join(target, part, `${name}.css`), await minify(css));
+	await writeFile(join(target, part, `${name}-unlayered.css`), await minify(inner));
 	await writeFile(join(target, part, `${name}.css.d.ts`), "export {};\n");
 	await writeFile(join(target, part, `${name}-unlayered.css.d.ts`), "export {};\n");
 }

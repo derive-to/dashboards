@@ -97,14 +97,16 @@ function PanelHead({ d, title, close }: { d: DrillController; title: string; clo
 	);
 }
 
+const explicitRecords = (d: DrillController) => d.state?.view?.by === "items";
+
 function Panel({ d, ...props }: PanelOptions & { d: DrillController }) {
 	const format = useDashboards();
 	const panel = useRef<HTMLElement>(null);
 	useFocusReturn(panel, widgetOf(d.state));
 	const comparison = isComparison(d);
 	const wide = comparison || showsFields(d.state);
-	const [phonePeek, expand] = usePeek(wide);
-	const peek = phonePeek && !wide;
+	// An explicit Records request (including the tile's Rows action) opens the records immediately.
+	const [peek, expand] = usePeek(wide, explicitRecords(d));
 	if (d.state === undefined) return null;
 	const title = props.title ?? format.messages.drillTitle;
 	const close = props.onClose ?? d.close;

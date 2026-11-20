@@ -1,6 +1,8 @@
 import type { Cell, DrillItem, Primitive } from "@derive-to/dashboards-core";
 import type { Item } from "../index";
 
+export type { Item };
+
 /** A source's key as an item carries it: one value per key column. */
 type KeyOf<D> = D extends { key: readonly (infer C extends string)[] }
 	? Record<C, Primitive>
