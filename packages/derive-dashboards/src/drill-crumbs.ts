@@ -16,6 +16,23 @@ function fieldLabel(o: Opened, member: string): string {
 	return columns.find((c) => c.id === "d1")?.label ?? member;
 }
 
+/**
+ * A step over some fields as a breadcrumb. One field is that field and its value. Several (a row
+ * of a tile grouped by two or more) are listed as parts, each with its own value, so the page
+ * names each as its field reads: an empty one by its field ("No coupon"), a number or a flag in
+ * the reader's words. Joined into one text here, an empty value read "null".
+ */
+export function groupCrumb(fields: readonly Pick<DrillCrumb, "label" | "value">[]): DrillCrumb {
+	const [only] = fields;
+	if (fields.length === 1 && only !== undefined) return { ...only, kind: "group" };
+	return {
+		label: fields.map((field) => field.label).join(" · "),
+		value: null,
+		kind: "group",
+		parts: fields.map((field) => ({ ...field, kind: "group" })),
+	};
+}
+
 /** One step as a breadcrumb: its fields and its values; a time point with its grain. */
 function crumbOf(o: Opened, step: DrillStep): DrillCrumb {
 	if ("bucket" in step) {
@@ -35,16 +52,7 @@ function crumbOf(o: Opened, step: DrillStep): DrillCrumb {
 		};
 	if ("search" in step)
 		return { label: fieldLabel(o, step.search.member), value: step.search.text, kind: "search" };
-	const [only] = step.group;
-	const value =
-		step.group.length === 1 && only !== undefined
-			? only.value
-			: step.group.map((g) => String(g.value)).join(" · ");
-	return {
-		label: step.group.map((g) => fieldLabel(o, g.member)).join(" · "),
-		value,
-		kind: "group",
-	};
+	return groupCrumb(step.group.map((g) => ({ label: fieldLabel(o, g.member), value: g.value })));
 }
 
 /** One selection as a breadcrumb: its one step, its steps as parts, or a total. */

@@ -23,6 +23,12 @@ export type TileRendererProps = {
 	 */
 	slots?: SeriesSlots;
 	/**
+	 * The zone the answer's days are cut in (`answer.receipt.calendar.timezone`). `formatCell`
+	 * reads it off these props, so an instant and an hour's bucket are written in the
+	 * dashboard's zone on a tile, as they are in its drill.
+	 */
+	timeZone?: string;
+	/**
 	 * Whether the tile is as tall as what it holds, which it is while a dashboard is read: a
 	 * table then draws its first rows and a button for the rest, a list likewise, and a chart of
 	 * rows lying down as many as it has, and the tile's row on the grid is as tall as that. A

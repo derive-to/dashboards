@@ -35,6 +35,12 @@ export type Messages = ReviewMessages &
 		/** Beside the last time bucket while it is still running: its value is not final yet. */
 		soFar: string;
 		dashboardFailed: string;
+		/**
+		 * After `dashboardFailed`, when something in front of the handler answered that the
+		 * viewer is not signed in or may not ask (a 401 or a 403 with no handler behind it):
+		 * most often a session that ended while the page was open.
+		 */
+		dashboardSignedOut: string;
 		/** A dashboard already shown, while the server cannot be reached. */
 		dashboardUnreachable: string;
 		/** A dashboard this viewer cannot find: never published, removed, or not shared with them. */

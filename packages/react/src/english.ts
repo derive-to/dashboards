@@ -34,6 +34,7 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 	soFar: "so far",
 	chartPartial: "part of the period",
 	dashboardFailed: "This dashboard could not be loaded.",
+	dashboardSignedOut: "Your session may have ended. Sign in again, then reload.",
 	dashboardUnreachable:
 		"Can't reach the server. Showing what was last loaded; it updates when the connection is back.",
 	dashboardMissing: "This dashboard isn't here. It may not be published yet, or it was removed.",

@@ -17,6 +17,29 @@ describe("a breadcrumb step for the whole of a tile", () => {
 	});
 });
 
+describe("a breadcrumb step over several fields", () => {
+	it("names each field's value as that field reads, an empty one by its field and never as null", () => {
+		const part = (label: string, value: string | number | null) =>
+			({ label, value, kind: "group" }) as const;
+		expect(
+			crumbText(
+				{
+					label: "Offer type · Coupon · Pause months",
+					value: null,
+					kind: "group",
+					parts: [
+						part("Offer type", "Discount"),
+						part("Coupon", "HALF_OFF_1M"),
+						part("Pause months", null),
+					],
+				},
+				format,
+				"UTC",
+			),
+		).toBe("Discount · HALF_OFF_1M · No pause months");
+	});
+});
+
 describe("a count, wherever it shows", () => {
 	it("reads in full up to 10,000, and as 10,000+ past it", () => {
 		expect(countText({ t: "int", v: "9876" }, format)).toBe("9,876");

@@ -2,6 +2,7 @@ import type { DrillCrumb, DrillSummary } from "@derive-to/dashboards-core";
 import { type ReactNode, useEffect, useRef } from "react";
 import { useDashboards } from "../context";
 import { formatCell, formatInstantAt } from "../format";
+import { formatHeadline } from "../headline";
 import { countOf, countText } from "./counts";
 import { Notes, valueColumn } from "./Notes";
 
@@ -196,6 +197,9 @@ export function Value({
 }) {
 	const format = useDashboards();
 	const value = formatCell(summary.value, valueColumn(summary), format);
+	// The panel's large number is a headline, as the tile's it was opened from: an amount of a
+	// thousand or more in whole units, and in full a pointer away.
+	const headline = formatHeadline(summary.value, valueColumn(summary), format);
 	const rows = rowsLine(summary, format);
 	const share = shareText(summary, parent, format);
 	const counted = sameCount(summary);
@@ -203,7 +207,7 @@ export function Value({
 	return (
 		<div className="dd-drill-value">
 			<p className="dd-drill-stat">
-				<strong>{value}</strong>
+				<strong title={headline === value ? undefined : value}>{headline}</strong>
 				{label === undefined ? null : <span>{label}</span>}
 			</p>
 			{rows !== undefined && !counted ? <p>{rows}</p> : null}

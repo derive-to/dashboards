@@ -37,7 +37,9 @@ function dateFormat(locale: string | undefined, style: keyof typeof STYLES, time
 /**
  * A time bucket's label for a person: "Nov 2" for a day or week, "Jun 2026" for a month or
  * the month a (possibly fiscal) quarter starts. The label names a calendar date, so it is formatted as that date,
- * not as an instant in any zone. Hour labels stay as sent.
+ * not as an instant in any zone. An hour's label is the instant it starts, never a date: it is
+ * written as its date and clock time, here in the reader's own zone. `bucketText` writes it in
+ * the zone the answer's days are cut in, which is what a dashboard shows.
  */
 export function formatBucket(
 	label: string,
@@ -45,12 +47,26 @@ export function formatBucket(
 	locale?: string,
 	withYear = false,
 ): string {
-	if (grain === "hour" || !DATE_LABEL.test(label)) return label;
+	if (grain === "hour") return formatInstantAt(label, grain, locale);
+	if (!DATE_LABEL.test(label)) return label;
 	const [year = 0, month = 1, day = 1] = label.split("-").map(Number);
 	const date = new Date(0);
 	date.setUTCFullYear(year, month - 1, day);
 	return dateFormat(locale, styleFor(grain, withYear), "UTC").format(date);
 }
+
+/**
+ * A time bucket's label in a cell's format: an hour as its date and clock time in the zone the
+ * format carries (the one the answer's days are cut in), any other bucket by its date.
+ */
+export const bucketText = (
+	label: string,
+	grain: Grain,
+	format: { locale?: string | undefined; timeZone?: string | undefined },
+): string =>
+	grain === "hour"
+		? formatInstantAt(label, grain, format.locale, format.timeZone)
+		: formatBucket(label, grain, format.locale);
 
 /** An instant (text time to the microsecond) as a date and time, in a zone (the dashboard's) or the viewer's own. */
 export function formatInstant(text: string, locale?: string, timeZone?: string): string {

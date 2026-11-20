@@ -52,6 +52,7 @@ const Body = memo(function Body({ widget, result, loading, drill, fit }: BodyPro
 			{...(drill === undefined ? {} : { drill })}
 			{...(link === undefined ? {} : { link })}
 			{...(fit === true ? { fit } : {})}
+			timeZone={result.receipt.calendar.timezone}
 			slots={slots}
 		/>
 	);

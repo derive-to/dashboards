@@ -1,6 +1,6 @@
 import { isMark, type ResultCell, type ResultColumn } from "@derive-to/dashboards-core";
 import { isNumberValue } from "./columns";
-import { formatBucket, formatInstant } from "./format-time";
+import { bucketText, formatInstant } from "./format-time";
 import { type CellFormat, ENGLISH, type Messages } from "./messages";
 import { numberText, tickText } from "./numbers";
 import { digitsOf } from "./renderers/exact";
@@ -85,7 +85,7 @@ function formatText(
 	locale?: string,
 	timeZone?: string,
 ): string {
-	if (column?.grain !== undefined) return formatBucket(text, column.grain, locale);
+	if (column?.grain !== undefined) return bucketText(text, column.grain, { locale, timeZone });
 	return column?.type === "time" ? formatInstant(text, locale, timeZone) : text;
 }
 
@@ -97,4 +97,4 @@ export function formatTick(value: number, column?: ResultColumn, locale?: string
 	return tickText(value, column, locale);
 }
 
-export { formatBucket, formatInstant, formatInstantAt } from "./format-time";
+export { bucketText, formatBucket, formatInstant, formatInstantAt } from "./format-time";

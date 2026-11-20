@@ -356,6 +356,9 @@ Helpers for that, all from `derive-dashboards/react`:
 - `formatInstantAt(text, grain, locale, timeZone)` names the bucket an instant starts, at its
   grain, in a zone: "Nov 9" for a day or week, "Jul 2026" for a month, a date and clock time
   for an hour.
+- A renderer's props carry `timeZone`, the zone its answer's days are cut in. Pass the props as
+  `formatCell`'s format and an instant, and an hour's bucket, are written in that zone, as the
+  tile's drill writes them: "Mar 11, 2026, 8:00 AM", never the instant as it was sent.
 
 Four things a renderer reads and never works out:
 
@@ -968,6 +971,33 @@ was given, as before.
 function MyRows({ answer, fit }: TileRendererProps) {
 	return <ol data-fit={fit ? "content" : undefined}>{/* every row */}</ol>;
 }
+```
+
+### When the dashboard cannot be loaded
+
+The page says "This dashboard could not be loaded." and then what the person looking at it can
+do about it:
+
+- **The handler refused** (a 403, a 400): why, in the handler's own words and with its code,
+  "Only admins can see this dashboard. (FORBIDDEN)". Those words are written for a viewer.
+- **Something in front of the handler turned the viewer away** (a 401 or a 403 with no handler
+  behind it, which is what a session that ended while the page was open looks like): "Your
+  session may have ended. Sign in again, then reload." (`messages.dashboardSignedOut`).
+- **Anything else** (the network, a 500, a path nothing answers): a "Try again" button.
+
+When no handler answered, the client's own account of it (`NO_HANDLER`: where to mount the
+handler, which header to expose) is for whoever set the page up, so it is written to the
+browser's console and never shown on the page. To send a signed-out viewer to your sign-in page
+yourself, give the client your own `fetch` and act on the 401 there:
+
+```ts
+const client = createDashboardsClient({
+	fetch: async (input, init) => {
+		const response = await fetch(input, init);
+		if (response.status === 401) location.assign("/sign-in");
+		return response;
+	},
+});
 ```
 
 ### Where dashboards live in a host app
