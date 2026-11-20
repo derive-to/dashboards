@@ -1,24 +1,19 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
-	type BarRow,
 	barChart,
 	ChartInputError,
-	type DumbbellRow,
 	dumbbellChart,
-	type FunnelStep,
 	funnelChart,
 	gridChart,
 	histogramChart,
 	lineChart,
 	measure,
-	type ScatterPoint,
 	scatterChart,
 	type TimeTable,
 	tableMeasure,
 	timeBuckets,
 	type Value,
-	type WaterfallStep,
 	waterfallChart,
 } from "../src/index";
 
@@ -49,7 +44,8 @@ const withText = (count: number, at: number): unknown[] =>
 const place = (count: number) => fc.integer({ min: 0, max: count - 1 });
 
 /** Input is typed by what a caller means to send; this law sends what a driver does send. */
-const loosely = <T>(given: unknown): T => given as T;
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the law's point: input the types forbid
+const loosely = (given: unknown): never => given as never;
 
 const ROWS = 6;
 const CASES: [string, (at: number) => [() => unknown, string]][] = [
@@ -58,9 +54,7 @@ const CASES: [string, (at: number) => [() => unknown, string]][] = [
 		(at) => [
 			() =>
 				barChart(
-					withText(ROWS, at).map((value, i) =>
-						loosely<BarRow>({ key: `r${i}`, label: `R${i}`, value }),
-					),
+					withText(ROWS, at).map((value, i) => loosely({ key: `r${i}`, label: `R${i}`, value })),
 					{ measure: visits },
 					env,
 				),
@@ -73,7 +67,7 @@ const CASES: [string, (at: number) => [() => unknown, string]][] = [
 			() =>
 				dumbbellChart(
 					withText(ROWS, at).map((from, i) =>
-						loosely<DumbbellRow>({ key: `r${i}`, label: `R${i}`, from, to: 1 }),
+						loosely({ key: `r${i}`, label: `R${i}`, from, to: 1 }),
 					),
 					{ measure: visits, fromLabel: "A", toLabel: "B" },
 					env,
@@ -86,9 +80,7 @@ const CASES: [string, (at: number) => [() => unknown, string]][] = [
 		(at) => [
 			() =>
 				funnelChart(
-					withText(ROWS, at).map((value, i) =>
-						loosely<FunnelStep>({ key: `s${i}`, label: `S${i}`, value }),
-					),
+					withText(ROWS, at).map((value, i) => loosely({ key: `s${i}`, label: `S${i}`, value })),
 					{ measure: visits },
 					env,
 				),
@@ -100,9 +92,7 @@ const CASES: [string, (at: number) => [() => unknown, string]][] = [
 		(at) => [
 			() =>
 				waterfallChart(
-					withText(ROWS, at).map((value, i) =>
-						loosely<WaterfallStep>({ key: `s${i}`, label: `S${i}`, value }),
-					),
+					withText(ROWS, at).map((value, i) => loosely({ key: `s${i}`, label: `S${i}`, value })),
 					{ measure: visits },
 					env,
 				),
@@ -121,9 +111,7 @@ const CASES: [string, (at: number) => [() => unknown, string]][] = [
 		(at) => [
 			() =>
 				scatterChart(
-					withText(ROWS, at).map((y, i) =>
-						loosely<ScatterPoint>({ key: `p${i}`, label: `P${i}`, x: i, y }),
-					),
+					withText(ROWS, at).map((y, i) => loosely({ key: `p${i}`, label: `P${i}`, x: i, y })),
 					{ x: visits, y: visits },
 					env,
 				),

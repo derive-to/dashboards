@@ -47,9 +47,10 @@ const drill: TileDrill = {
 	openAll: () => {},
 	props: (row) => ({
 		role: "button",
-		tabIndex: 0,
+		tabIndex: -1,
 		"aria-label": `row ${JSON.stringify(row)}`,
 		"data-drill": "",
+		"data-roving": "",
 		onClick: () => {},
 		onKeyDown: () => {},
 	}),

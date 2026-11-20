@@ -57,7 +57,9 @@ async function overHttp(
 async function overApi(call: unknown, viewer: string | null, body: unknown): Promise<string> {
 	if (typeof call !== "function") return "not a call";
 	try {
-		const output: unknown = await call({ body, headers: headersOf(viewer) });
+		const output: unknown = await Reflect.apply(call, undefined, [
+			{ body, headers: headersOf(viewer) },
+		]);
 		if (typeof output === "object" && output !== null && Symbol.asyncIterator in output)
 			for await (const _ of output as AsyncIterable<unknown>);
 		return "answered";

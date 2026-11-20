@@ -37,8 +37,11 @@ async function libraryBytes(entry) {
 	);
 }
 
-const found = await Promise.all(ENTRIES.map(async (entry) => [entry, await libraryBytes(entry)]));
-const bad = found.filter(([, paths]) => paths.length > 0);
-for (const [entry, paths] of bad) console.error(`${entry} bundles ${paths.join(", ")}`);
+/** @type {{ entry: string, paths: string[] }[]} */
+const found = await Promise.all(
+	ENTRIES.map(async (entry) => ({ entry, paths: await libraryBytes(entry) })),
+);
+const bad = found.filter(({ paths }) => paths.length > 0);
+for (const { entry, paths } of bad) console.error(`${entry} bundles ${paths.join(", ")}`);
 if (bad.length > 0) process.exit(1);
 console.log(`No browser entry bundles Temporal or big.js (${ENTRIES.join(", ")}).`);

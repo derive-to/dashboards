@@ -79,7 +79,10 @@ function changed(
 ): unknown {
 	const [head, ...rest] = path;
 	if (head === undefined) return isObject(value) ? change(value) : value;
-	if (Array.isArray(value)) return value.map((v, i) => (i === head ? changed(v, rest, change) : v));
+	if (Array.isArray(value))
+		return Array.from<unknown, unknown>(value, (v, i) =>
+			i === head ? changed(v, rest, change) : v,
+		);
 	return isObject(value) ? { ...value, [head]: changed(value[head], rest, change) } : value;
 }
 

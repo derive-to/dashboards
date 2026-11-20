@@ -1,10 +1,14 @@
-import type { Widget } from "@derive-to/dashboards-core";
+import type { StoredQuery, Widget } from "@derive-to/dashboards-core";
 import { beforeAll, describe, expect, it } from "vitest";
 import { ask, idOf, ready } from "./draft-fixture";
 
 beforeAll(() => ready);
 
-const main = { kind: "aggregate", source: "task", measures: [{ id: "n", measure: "task.count" }] };
+const main: StoredQuery = {
+	kind: "aggregate",
+	source: "task",
+	measures: [{ id: "n", measure: "task.count" }],
+};
 
 /**
  * A plugin's widget: its own kind, a second query, and settings of its own. Those live in

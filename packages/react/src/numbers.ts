@@ -107,8 +107,8 @@ function percentText(
 }
 
 /** Decimal text as Intl's percent takes it: a fraction as it is, points two places down. */
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- decimal text, with an exponent Intl reads
 const shifted = (digits: string, fraction: boolean) =>
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- decimal text, with an exponent Intl reads
 	`${digits}${fraction ? "" : "E-2"}` as `${number}`;
 
 /**

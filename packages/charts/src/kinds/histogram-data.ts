@@ -51,7 +51,11 @@ export const sortedOf = (values: readonly number[]): Sorted => ({
  * read off the sorted values), or Sturges when the middle half is flat.
  */
 function wanted({ low, high, sorted }: Sorted): number {
-	const iqr = (quantileSorted(sorted, 0.75) ?? 0) - (quantileSorted(sorted, 0.25) ?? 0);
+	// d3-array reads any array-like at run time; its types ask for an Array. A typed array is
+	// read in place, so the values are not copied a second time to satisfy the type.
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- read-only, indexed like an Array
+	const values = sorted as unknown as readonly number[] as number[];
+	const iqr = (quantileSorted(values, 0.75) ?? 0) - (quantileSorted(values, 0.25) ?? 0);
 	const n = sorted.length;
 	const spread = n > 0 && iqr !== 0 ? Math.ceil((high - low) / (2 * iqr * n ** (-1 / 3))) : 1;
 	return Number.isFinite(spread) && spread > 1 ? spread : thresholdSturges(sorted);

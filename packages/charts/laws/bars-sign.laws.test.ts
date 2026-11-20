@@ -1,6 +1,6 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { barChart, keyOf, measure, type Scene, tableMeasure } from "../src/index";
+import { barChart, measure, type Scene, tableMeasure } from "../src/index";
 import { of } from "./scene";
 
 // Law: a bar that is below zero is never drawn as one above it. However small the chart, every
@@ -36,7 +36,7 @@ function untold(scene: Scene, given: readonly { key: string; value: number }[]):
 	const bars = of(scene, "bar", "rect");
 	const values = of(scene, "value", "text");
 	return bars.flatMap((bar) => {
-		const row = given.find((r) => keyOf(r) === bar.key);
+		const row = given.find((r) => r.key === bar.key);
 		if (row === undefined) return [];
 		const number = values.find((v) => Math.abs(v.y - (bar.y + bar.height / 2)) < 1);
 		if (number === undefined) return [`${row.key}: no number`];

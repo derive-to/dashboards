@@ -53,7 +53,7 @@ console.log("The built package loads and answers: 12.35.");
 
 /** @type {import("../packages/derive-dashboards/dist/core/index.mjs").Calendar} */
 const newYork = { timezone: "America/New_York", weekStart: 1, fiscalYearStartMonth: 1 };
-const secondOneAm = bucketLabel(parseTextTime("2026-11-01T06:30:00Z") ?? 0, "hour", newYork);
+const secondOneAm = bucketLabel(parseTextTime("2026-11-01T06:30:00Z") ?? 0n, "hour", newYork);
 if (secondOneAm !== "2026-11-01T06:00:00.000000Z") {
 	throw new Error(`Expected the second 1 AM bucket, got ${secondOneAm}`);
 }

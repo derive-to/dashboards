@@ -96,7 +96,7 @@ export function dashOptionProblems(options: unknown): string[] {
 		const parents = issue.path.slice(0, -1);
 		return parents.length === 0 ? issue.message : `${parents.join(".")}: ${issue.message}`;
 	});
-	const secret =
+	const secret: unknown =
 		typeof options === "object" && options !== null ? Reflect.get(options, "secret") : undefined;
 	return [...fieldProblems, ...secretProblems(secret)];
 }

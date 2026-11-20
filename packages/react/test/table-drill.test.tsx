@@ -34,9 +34,10 @@ function namedOnly(opened: string[]): TileDrill {
 				? undefined
 				: {
 						role: "button",
-						tabIndex: 0,
+						tabIndex: -1,
 						"aria-label": `open ${entry}`,
 						"data-drill": "",
+						"data-roving": "",
 						onClick: () => {
 							opened.push(entry);
 						},

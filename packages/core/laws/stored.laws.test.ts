@@ -129,7 +129,12 @@ describe("the reference memory source", () => {
 				key: ["id"],
 				policy: "all",
 				measures: {
-					revenue: { kind: "sum", of: "amount", numeric: { stored: "minor_units", scale: 2 } },
+					revenue: {
+						kind: "sum",
+						of: "amount",
+						numeric: { stored: "minor_units", scale: 2 },
+						merge: "sum",
+					},
 				},
 				dimensions: { at: { kind: "time", column: "at", storage: "timestamptz" } },
 			},
@@ -169,7 +174,12 @@ describe("the reference memory source", () => {
 				orders: {
 					...model.sources.orders,
 					measures: {
-						revenue: { kind: "sum", of: "amount", numeric: { stored: "decimal", scale: 2 } },
+						revenue: {
+							kind: "sum",
+							of: "amount",
+							numeric: { stored: "decimal", scale: 2 },
+							merge: "sum",
+						},
 					},
 				},
 			},

@@ -22,9 +22,10 @@ export function fakeDrill(
 		},
 		props: (row, entry) => ({
 			role: "button",
-			tabIndex: 0,
+			tabIndex: -1,
 			"aria-label": named(row),
 			"data-drill": "",
+			"data-roving": "",
 			onClick: () => {
 				opened.push([row, entry]);
 			},

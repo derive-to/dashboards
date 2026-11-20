@@ -153,6 +153,7 @@
 		"zod": "catalog:"
 	},
 	"devDependencies": {
+		"@types/big.js": "catalog:",
 		"@derive-to/dashboards-core": "workspace:*",
 		"@electric-sql/pglite": "catalog:",
 		"vitest": "catalog:",

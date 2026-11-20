@@ -14,7 +14,10 @@ function children(schema: z.ZodType): unknown[] {
 	if (schema instanceof z.ZodLazy) return [schema.def.getter()];
 	const shape: unknown[] = schema instanceof z.ZodObject ? Object.values(schema.shape) : [];
 	const parts: unknown[] = Object.values(schema.def);
-	return [...shape, ...parts.flatMap((part) => (Array.isArray(part) ? part : [part]))];
+	return [
+		...shape,
+		...parts.flatMap((part) => (Array.isArray(part) ? Array.from<unknown>(part) : [part])),
+	];
 }
 
 /** Every schema a schema reaches, itself first, each once. */

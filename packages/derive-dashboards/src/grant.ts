@@ -17,12 +17,15 @@ export async function allows(
 	verb: Verb,
 	resource: Resource,
 ): Promise<boolean> {
-	return (await access.can(viewer, verb, resource)) === true;
+	// Typed boolean, but a host's code answers what it answers: only `true` itself grants.
+	const answer: unknown = await access.can(viewer, verb, resource);
+	return answer === true;
 }
 
 /** Whether the host lets this viewer read a member the model marks sensitive: `sensitive` answered `true`. */
 export function allowsSensitive(access: Access, viewer: Viewer, member: string): boolean {
-	return access.sensitive?.(viewer, member) === true;
+	const answer: unknown = access.sensitive?.(viewer, member);
+	return answer === true;
 }
 
 /** The `access` option is not one the server can ask: it names the option and what it must be. */

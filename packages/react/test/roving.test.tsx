@@ -33,7 +33,7 @@ const answer = {
 
 function table() {
 	const drill = tileDrill({
-		answer: answer as never,
+		answer,
 		format: { messages: ENGLISH, locale: "en-US" },
 		origin: { kind: "dashboard", dashboardId: "work", widgetId: "byAssignee", picks: {} },
 		onDrill: () => {},
