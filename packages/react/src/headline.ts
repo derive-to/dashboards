@@ -1,5 +1,5 @@
 import type { ResultCell } from "@derive-to/dashboards-core";
-import { currencyOf, formatCell, numberFormat, numberSent, type Shape } from "./format";
+import { currencyOf, formatCell, numberFormat, numberSent, placesOf, type Shape } from "./format";
 import type { CellFormat } from "./messages";
 import { compareExact, digitsOf } from "./renderers/exact";
 
@@ -23,15 +23,6 @@ function wholeDigits(cell: ResultCell, column: Partial<Shape> | undefined): stri
 }
 
 /**
- * Whether a unit's smallest part is a hundredth or it has none: a plain number, or a currency
- * of two places or fewer. A currency written to three places (a dinar's fils) keeps them.
- */
-const centsOrNone = (currency: string | undefined, locale: string | undefined) =>
-	currency === undefined ||
-	(numberFormat(locale, { style: "currency", currency }).resolvedOptions().maximumFractionDigits ??
-		2) <= 2;
-
-/**
  * A cell as a tile's headline, the one number it is read by. An amount or a plain number of a
  * thousand or more is written in whole units, rounded: $1,487,340 for 1487340.03. Anything
  * else is written as `formatCell` writes it, which is also how a headline is written in full.
@@ -42,7 +33,8 @@ export function formatHeadline(
 	format: CellFormat = {},
 ): string {
 	const currency = currencyOf(column?.unit);
-	const digits = centsOrNone(currency, format.locale) ? wholeDigits(cell, column) : undefined;
+	// A currency written to three places keeps them: a thousandth of it is not a cent's part.
+	const digits = placesOf(currency, format.locale) <= 2 ? wholeDigits(cell, column) : undefined;
 	if (digits === undefined) return formatFigure(cell, column, format);
 	const style = currency === undefined ? {} : { style: "currency" as const, currency };
 	const whole = { minimumFractionDigits: 0, maximumFractionDigits: 0 };

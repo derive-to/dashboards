@@ -30,6 +30,11 @@ describe("a value a driver sent as its text", () => {
 			"1487340.03",
 		],
 		["what is no number, as it is", "n/a", amount, "n/a"],
+		["a bare point, as it is", ".", amount, "."],
+		["a fraction with no digit before its point", ".5", amount, "$0.50"],
+		["a negative one", "-.5", amount, "-$0.50"],
+		["a number with a plus before it", "+1234.5", amount, "$1,234.50"],
+		["a number with a point after it", "5.", amount, "$5"],
 	])("writes %s", (_what, cell, column, text) => {
 		expect(formatCell(cell, column, EN)).toBe(text);
 	});
@@ -110,10 +115,12 @@ describe("a headline", () => {
 		expect(formatFigure(decimal("-4.2"), change, EN)).toBe("−4.2%");
 	});
 
-	it("keeps the places of a currency written to three: a thousandth of it is not a cent", () => {
-		expect(formatHeadline(decimal("1234.567"), { type: "decimal", unit: "KWD" }, EN)).toBe(
-			formatCell(decimal("1234.567"), { type: "decimal", unit: "KWD" }, EN),
-		);
+	it("keeps the places of a currency written to three: a thousandth of it is not a cent's part", () => {
+		const dinar = { type: "decimal" as const, unit: "KWD" };
+		expect(formatHeadline(decimal("1234.567"), dinar, EN)).toBe("KWD\u00A01,234.567");
+		expect(formatCell(decimal("1234.567"), dinar, EN)).toBe("KWD\u00A01,234.567");
+		expect(formatCell(1234.567, { type: "float", unit: "KWD" }, EN)).toBe("KWD\u00A01,234.567");
+		expect(formatCell(decimal("999.50"), { type: "decimal", unit: "JPY" }, EN)).toBe("¥999.50");
 	});
 
 	it("leaves a text that starts with a hyphen as it is", () => {

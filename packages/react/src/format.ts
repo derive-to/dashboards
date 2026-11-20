@@ -62,12 +62,20 @@ export function formatCell(
 	return numberText(sent, column, locale);
 }
 
+/** Decimal text as a driver may write it: a plus before it, a point with no digit before or after it. */
+const plain = (text: string) =>
+	text
+		.trim()
+		.replace(/^\+/u, "")
+		.replace(/^(-?)\./u, "$10.")
+		.replace(/\.$/u, "");
+
 /** A value a driver sent as its text, in a measure or a calc of numbers: its digits, to be written as any number is. */
 export function numberSent(
 	text: string,
 	column: Partial<Shape> | undefined,
 ): { v: string } | undefined {
-	const digits = isNumberValue(column) ? digitsOf(text) : undefined;
+	const digits = isNumberValue(column) && /\d/u.test(text) ? digitsOf(plain(text)) : undefined;
 	return digits === undefined ? undefined : { v: digits };
 }
 
@@ -100,7 +108,10 @@ function numberText(
 	const currency = currencyOf(column?.unit);
 	const style = currency === undefined ? {} : { style: "currency" as const, currency };
 	if (typeof cell === "number") {
-		return numberFormat(locale, { ...digitsFor(cell, 2), ...style }).format(cell);
+		return numberFormat(locale, {
+			...digitsFor(cell, placesOf(currency, locale)),
+			...style,
+		}).format(cell);
 	}
 	return exactText(cell.v, currency, locale);
 }
@@ -172,12 +183,30 @@ function formatText(
 	return column?.type === "time" ? formatInstant(text, locale, timeZone) : text;
 }
 
+/**
+ * The places a number with a fraction is written to: two, or its currency's own where that
+ * has more, as a dinar has three. A thousandth of a dinar is not rounded away as a cent's part.
+ */
+export const placesOf = (currency: string | undefined, locale?: string) =>
+	currency === undefined
+		? 2
+		: Math.max(
+				2,
+				numberFormat(locale, { style: "currency", currency }).resolvedOptions()
+					.maximumFractionDigits ?? 2,
+			);
+
 /** Decimal text in the viewer's locale, exactly: Intl formats the digits, never a float. */
 function exactText(text: string, currency: string | undefined, locale?: string): string {
 	const cents = text.split(".")[1] ?? "";
 	const style = currency === undefined ? {} : { style: "currency" as const, currency };
-	// Whole amounts read without ".00" (1,168,000); anything with cents keeps two places.
-	const places = /^0*$/u.test(cents) ? 0 : currency === undefined ? Math.min(cents.length, 2) : 2;
+	// Whole amounts read without ".00" (1,168,000); anything with cents keeps its currency's places.
+	const most = placesOf(currency, locale);
+	const places = /^0*$/u.test(cents)
+		? 0
+		: currency === undefined
+			? Math.min(cents.length, most)
+			: most;
 	// The float only chooses how many digits are kept; the digits written are the text's own.
 	const size = Math.abs(weigh({ v: text }));
 	const fraction = lost(size, places)
