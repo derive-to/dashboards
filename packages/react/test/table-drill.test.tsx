@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type TileDrill, tileDrill } from "../src/drill/props";
+import { rowEntry } from "../src/drill/state";
 import { formatCell } from "../src/format";
 import { ENGLISH } from "../src/messages";
 import { TableTile } from "../src/renderers/index";
@@ -171,3 +172,15 @@ it("opens the first original row in its own period, even when equal rows are reu
 	warn.mockRestore();
 	expect(opened).toEqual([["now#0"], ["then#p0"], ["now#1"]]);
 });
+
+it.each([
+	[false, "answer#999"],
+	[true, "answer#p999"],
+] as const)(
+	"only offers rows the server sealed, including at the row cap (previous %s)",
+	(previous, expected) => {
+		const sealed = { answer: "answer" };
+		expect(rowEntry(sealed, 999, previous)).toBe(expected);
+		expect(rowEntry(sealed, 1000, previous)).toBeUndefined();
+	},
+);

@@ -5,6 +5,7 @@ import type {
 	DrillView,
 	SealedAnswer,
 } from "@derive-to/dashboards-core";
+import { MAX_DRILL_ROWS } from "@derive-to/dashboards-core";
 
 /** Whether a change to the drill is a step a Back button should undo (`push`) or not (`replace`). */
 export type DrillHistory = "push" | "replace";
@@ -40,7 +41,11 @@ export function drillFrom(
 /** A row of a sealed answer as a path entry, or undefined when the row does not open. */
 export function rowEntry(sealed: SealedAnswer | undefined, row: number, previous = false) {
 	const closed =
-		sealed === undefined || row < 0 || sealed.closed?.some((c) => c.row === row) === true;
+		sealed === undefined ||
+		!Number.isInteger(row) ||
+		row < 0 ||
+		row >= MAX_DRILL_ROWS ||
+		sealed.closed?.some((c) => c.row === row) === true;
 	return closed ? undefined : `${sealed.answer}#${previous ? "p" : ""}${String(row)}`;
 }
 

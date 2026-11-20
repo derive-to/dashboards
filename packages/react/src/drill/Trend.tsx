@@ -8,6 +8,7 @@ type TrendProps = {
 	bars: Period[];
 	onOpen: (selection: string) => void;
 	details?: string;
+	limitNote?: string | undefined;
 	pages?: Pick<typeof RECORD_PAGES, "previous" | "next"> | undefined;
 };
 
@@ -25,6 +26,9 @@ type MarkProps = Period & {
 /** Only the previously focused mark and the newly focused one change when an arrow is pressed. */
 const Mark = memo(function Mark(props: MarkProps) {
 	const { bar, selection, index } = props;
+	const inspect = (event: { pointerType: string }) => {
+		if (event.pointerType !== "touch") props.onHover(index);
+	};
 	const label = `${periodName(bar)}, ${bar.text}`;
 	const column = (
 		<span
@@ -41,9 +45,8 @@ const Mark = memo(function Mark(props: MarkProps) {
 			onFocus={() => {
 				props.onFocus(index);
 			}}
-			onPointerEnter={(e) => {
-				if (e.pointerType !== "touch") props.onHover(index);
-			}}
+			onPointerEnter={inspect}
+			onPointerMove={inspect}
 			onPointerLeave={() => {
 				props.onHover();
 			}}
@@ -100,11 +103,12 @@ function move(event: KeyboardEvent<HTMLOListElement>, entry: number, last: numbe
 		End: last,
 	};
 	const next = destinations[event.key];
-	if (next === undefined) return;
+	if (next === undefined) return false;
 	event.preventDefault();
 	event.currentTarget.children[Math.max(0, Math.min(last, next))]
 		?.querySelector<HTMLElement>("[tabindex]")
 		?.focus();
+	return true;
 }
 
 function usePeriods(bars: Period[]) {
@@ -123,6 +127,7 @@ function usePeriods(bars: Period[]) {
 		setHover,
 		setFocus,
 		focusMark: useCallback((index: number) => {
+			setHover(undefined);
 			setEntry(index);
 			setFocus(index);
 		}, []),
@@ -169,7 +174,7 @@ function TrendPage(props: TrendProps) {
 						p.setFocus(undefined);
 				}}
 				onKeyDown={(e) => {
-					move(e, p.entry, props.bars.length - 1);
+					if (move(e, p.entry, props.bars.length - 1)) p.setHover(undefined);
 				}}
 			>
 				<Marks
@@ -201,6 +206,7 @@ export function Columns(props: TrendProps) {
 	return (
 		<>
 			<TrendPage key={page} {...props} bars={bars} />
+			{props.limitNote !== undefined && <p className="dd-tile-note">{props.limitNote}</p>}
 			{last > 0 && (
 				<div className="dd-record-pager">
 					<button

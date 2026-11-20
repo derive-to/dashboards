@@ -3,6 +3,7 @@ import {
 	type ClosedRow,
 	DRILL_REASONS,
 	type DrillOrigin,
+	MAX_DRILL_ROWS,
 	type PinnedExecution,
 	type Principal,
 	parseTextTime,
@@ -22,9 +23,6 @@ import type { Answered, Runtime } from "./execute";
 // it), each answer once (its rows as drawn, so a click names a row), and each step of a path.
 // A client never writes a filter, a value or a time window, and a link keeps meaning what was
 // seen. Who drew a part travels inside it as a fingerprint of their access, never readable.
-
-/** An answer drills only when it is small enough to read row by row. */
-const MAX_SELECTIONS = 1000;
 
 /** Who asked and where the drill starts: what every sealed part is bound to. */
 export type DrillScope = { rt: Runtime; principal: Principal; origin: DrillOrigin };
@@ -65,7 +63,7 @@ const slim = (c: Drawn["columns"][number]): Drawn["columns"][number] => ({
 /** What a drawn answer's rows open to, and why the others do not. */
 function closedRows(drawn: Drawn): ClosedRow[] {
 	return drawn.rows.flatMap((row, i): ClosedRow[] => {
-		if (i >= MAX_SELECTIONS) return [];
+		if (i >= MAX_DRILL_ROWS) return [];
 		const picked = rowSelection(drawn, row);
 		return "refused" in picked
 			? [{ row: i, code: picked.refused, reason: DRILL_REASONS[picked.refused] }]
@@ -82,7 +80,7 @@ export async function sealAnswer(
 	const kept: Drawn = {
 		...drawn,
 		columns: drawn.columns.map((c) => slim(c)),
-		rows: drawn.rows.slice(0, MAX_SELECTIONS),
+		rows: drawn.rows.slice(0, MAX_DRILL_ROWS),
 	};
 	const body: SealedDrawn = { drawn: kept, ...at };
 	const answer = await seal(
@@ -171,7 +169,7 @@ export async function issueDrill(
 					previous: true,
 				}),
 	]);
-	const cut = answer.rows.length > MAX_SELECTIONS;
+	const cut = answer.rows.length > MAX_DRILL_ROWS;
 	return {
 		execution,
 		...sealed,

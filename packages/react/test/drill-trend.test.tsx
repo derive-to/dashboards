@@ -117,3 +117,25 @@ it("keeps every dated selection reachable while bounding the number of columns o
 	while (prev.getAttribute("aria-disabled") !== "true") fireEvent.click(prev);
 	expect(screen.getByRole("button", { name: "0, 1" })).toBeTruthy();
 });
+
+it("follows the most recent keyboard or pointer interaction when they inspect different periods", () => {
+	const bars = ["Jan", "Feb", "Mar"].map((name, i) => ({
+		bar: { name, text: String(i), width: 50, negative: false },
+		selection: name,
+	}));
+	const { container } = render(<Columns bars={bars} onOpen={() => {}} />);
+	const january = screen.getByRole("button", { name: "Jan, 0" });
+	const february = screen.getByRole("button", { name: "Feb, 1" });
+	const caption = () => container.querySelector("figcaption")?.textContent;
+	fireEvent.pointerOver(january, { pointerType: "mouse" });
+	expect(caption()).toBe("Jan 0");
+	fireEvent.focus(february);
+	expect(caption()).toBe("Feb 1");
+	fireEvent.pointerMove(january, { pointerType: "mouse" });
+	expect(caption()).toBe("Jan 0");
+	fireEvent.keyDown(february, { key: "End" });
+	expect(caption()).toBe("Mar 2");
+	fireEvent.pointerMove(january, { pointerType: "mouse" });
+	fireEvent.keyDown(screen.getByRole("button", { name: "Mar, 2" }), { key: "End" });
+	expect(caption()).toBe("Mar 2");
+});

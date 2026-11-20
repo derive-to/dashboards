@@ -1,6 +1,7 @@
 import {
 	type DrillGroupedView,
 	isMark,
+	MAX_DRILL_ROWS,
 	parseTextTime,
 	type ResultCell,
 	roleOf,
@@ -204,11 +205,7 @@ function changeLine(
 	);
 }
 
-/**
- * A Breakdown as a list of bars, or Over time as columns: each group or bucket with its value
- * to scale and, when it drills, a button that goes one step deeper. A total is not drawn; a
- * Breakdown of the change says the whole change first.
- */
+/** A breakdown shows groups and their changes. A trend shows the same values in time order. */
 export function Bars(props: {
 	view: DrillGroupedView;
 	entry?: string;
@@ -216,11 +213,12 @@ export function Bars(props: {
 }) {
 	const format = useDashboards();
 	const { view } = props;
+	const { messages } = format;
 	const bars = barsOf(view, props.entry, format);
 	if (bars.length === 0)
 		return (
 			<p className="dd-tile-state">
-				{view.search === undefined ? format.messages.drillNoGroups : format.messages.drillNoMatch}
+				{view.search === undefined ? messages.drillNoGroups : messages.drillNoMatch}
 			</p>
 		);
 	if (view.by === "trend")
@@ -228,8 +226,11 @@ export function Bars(props: {
 			<Columns
 				bars={bars}
 				onOpen={props.onOpen}
-				details={format.messages.drillHint}
-				pages={format.messages.drillRecordPages}
+				details={messages.drillHint}
+				pages={messages.drillRecordPages}
+				limitNote={
+					view.answer.rows.length > MAX_DRILL_ROWS ? messages.drillReasons.ROW_CAP : undefined
+				}
 			/>
 		);
 	const change = changeLine(view, props.entry, format);
