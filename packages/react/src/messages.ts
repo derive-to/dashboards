@@ -190,8 +190,9 @@ export type Messages = ReviewMessages &
 		unreachable: string;
 		/** Said when a tile is removed while editing. */
 		removedTile: (title: string) => string;
-		/** A tile whose request failed before any answer came. */
+		/** A tile whose request never reached the server, and one the server failed (5xx). */
 		tileUnreachable: string;
+		tileServerFailed: string;
 		/** A list (a field's values, the history) that could not be read; with drillRetry beside it. */
 		readFailed: string;
 		/** A field with no values this viewer can see (or none matching the search). */
