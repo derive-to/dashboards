@@ -1,5 +1,6 @@
 import { displayOf } from "@derive-to/dashboards-core";
 import { type RefObject, useMemo, useState } from "react";
+import { formatCell } from "../format";
 import type { TileRendererProps } from "./props";
 import { nameCut, useFit } from "./table-fit";
 import { Head } from "./table-head";
@@ -25,7 +26,7 @@ type MoreProps = {
 /** Under a long table that draws its first rows only: the button that draws more. Nothing under a table drawn whole. */
 function More({ hidden, of, onMore, table, tile }: MoreProps) {
 	if (hidden <= 0) return null;
-	const written = (count: number) => count.toLocaleString(tile.locale);
+	const written = (count: number) => formatCell(count, { type: "int" }, tile);
 	return (
 		<button
 			type="button"

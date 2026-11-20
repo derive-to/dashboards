@@ -1,9 +1,11 @@
 import type { ResultCell } from "@derive-to/dashboards-core";
-import { currencyOf, formatCell, numberFormat, numberSent, placesOf, type Shape } from "./format";
+import { formatCell, numberSent, type Shape } from "./format";
 import type { CellFormat } from "./messages";
+import { currencyOf, placesOf, writeNumber } from "./numbers";
 import { compareExact, digitsOf } from "./renderers/exact";
 
-// How a tile's large number is written: the one number the tile is read by.
+// How a tile's large number is written: the one number the tile is read by. It is written by
+// `numbers.ts` as every number is, with its sign and rounding rules; only its places differ.
 
 /**
  * From this size a headline is written in whole units: $205.35 reads as an amount, the cents
@@ -35,33 +37,11 @@ export function formatHeadline(
 	const currency = currencyOf(column?.unit);
 	// A currency written to three places keeps them: a thousandth of it is not a cent's part.
 	const digits = placesOf(currency, format.locale) <= 2 ? wholeDigits(cell, column) : undefined;
-	if (digits === undefined) return formatFigure(cell, column, format);
+	if (digits === undefined) return formatCell(cell, column, format);
 	const style = currency === undefined ? {} : { style: "currency" as const, currency };
 	const whole = { minimumFractionDigits: 0, maximumFractionDigits: 0 };
-	// Intl rounds decimal text exactly (ES2023 NumberFormat v3); the type only lacks the brand.
-	// oxlint-disable-next-line typescript/no-unsafe-type-assertion
-	const written = numberFormat(format.locale, { ...whole, ...style }).format(digits as `${number}`);
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- decimal text, which Intl rounds exactly
+	const written = writeNumber(format.locale, { ...whole, ...style }, digits as `${number}`);
 	// An amount past what Intl holds is written as infinite: its own digits are the truth.
-	const said = written.includes("∞") ? formatCell(cell, column, format) : written;
-	return signed(said, cell, format.locale);
-}
-
-/**
- * A figure of a number tile as `formatCell` writes it, with a true minus: the headline written
- * in full, the change under it, the second figure. One tile writes one sign.
- */
-export const formatFigure = (cell: ResultCell, column?: Partial<Shape>, format: CellFormat = {}) =>
-	signed(formatCell(cell, column, format), cell, format.locale);
-
-/**
- * A headline's sign as a true minus, as the change written under it has: at that size a hyphen
- * reads as a dash. The sign is the locale's own, wherever it writes it and with the marks it
- * writes around it, and only a number has one: a text that starts with a hyphen keeps it.
- */
-function signed(written: string, cell: ResultCell, locale: string | undefined): string {
-	if (typeof cell === "string" && digitsOf(cell) === undefined) return written;
-	const sign = numberFormat(locale, {})
-		.formatToParts(-1)
-		.find((part) => part.type === "minusSign")?.value;
-	return sign === undefined ? written : written.replace(sign, sign.replace("-", "−"));
+	return written.includes("∞") ? formatCell(cell, column, format) : written;
 }

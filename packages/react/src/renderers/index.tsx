@@ -8,7 +8,8 @@ import {
 import type { CSSProperties } from "react";
 import { isValue } from "../columns";
 import { formatCell } from "../format";
-import { formatFigure, formatHeadline } from "../headline";
+import { formatHeadline } from "../headline";
+import { MINUS } from "../numbers";
 import { answerIds } from "./entries";
 import { type Difference, exactDifference, exactDigits } from "./exact";
 import { ListTile } from "./list";
@@ -72,7 +73,7 @@ function Secondary(
 	return (
 		<span className="dd-number-secondary">
 			<span className="dd-number-secondary-value">
-				{formatFigure(props.row?.[props.at] ?? null, column, props)}
+				{formatCell(props.row?.[props.at] ?? null, column, props)}
 			</span>{" "}
 			{column.label}
 		</span>
@@ -99,7 +100,7 @@ function headlineOf(props: TileRendererProps, index: number) {
 	const column = answer.columns[index];
 	const full = formatCell(cell, column, props);
 	const inFull = displayOf("number", props.widget.display).full === true;
-	const shown = (inFull ? formatFigure : formatHeadline)(cell, column, props);
+	const shown = (inFull ? formatCell : formatHeadline)(cell, column, props);
 	// Named by the number as it is written large: what is seen is what a screen reader says.
 	const marks = row === undefined ? undefined : props.drill?.props(row, column?.id, shown);
 	return { row, full, shown, marks };
@@ -121,7 +122,7 @@ export function NumberTile(props: TileRendererProps) {
 			</span>
 			{change === -1 ? null : (
 				<span className="dd-number-change">
-					{formatFigure(row?.[change] ?? null, answer.columns[change], props)}
+					{formatCell(row?.[change] ?? null, answer.columns[change], props)}
 				</span>
 			)}
 			{/* The period before is the large number's, so it stands with it, over the second figure. */}
@@ -167,7 +168,7 @@ function beforeText(
 	const delta = difference(now, was);
 	if (delta === undefined) return props.messages.drillBefore(wasText);
 	if (delta.sign === 0) return props.messages.beforeSame(wasText);
-	const change = `${delta.sign > 0 ? "+" : "−"}${formatCell(delta.size, column, props)}`;
+	const change = `${delta.sign > 0 ? "+" : MINUS}${formatCell(delta.size, column, props)}`;
 	return props.messages.beforeChange(change, wasText);
 }
 

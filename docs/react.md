@@ -598,6 +598,16 @@ function Headline(props: TileRendererProps) {
 
 An entry is named as the widget's query names it (`"rate"`), or by the id its column has in an
 answer (`"c1"`); a name that is both is the query's own. Only a measure or a calc is a figure.
+
+Every number the kit writes, in a headline, a table, a chart's labels, tooltip and live text,
+its reader table and its axis, is written by one rule. A number is written to its column's
+places (two, or its currency's own) while rounding to them moves it by no more than a tenth of
+itself; a smaller one keeps its first two figures, so 0.0049 reads "0.0049" and 0.0051 reads
+"0.0051", never "0.01". A number that is not zero is never written as zero, and a larger
+number never reads as the smaller. A percent is whole from 10%, has one decimal down to 0.5%,
+and keeps its first two figures below that (0.06%). Every negative is written with a true minus
+(−12.5, −$205.35), in the place the locale writes its sign. `formatCell`, `formatTick` and
+`formatHeadline` follow both rules.
 Naming the query's one calc as `secondary` leaves the measure large. A change against the
 period before (a calc that reads `previous`) is written once, under the number: it is not
 drawn again as the second figure.
