@@ -9,6 +9,7 @@ import { useMemo } from "react";
 import { Chart } from "./Chart";
 import { type Kind, type Plan, planOf, rowOf } from "./plan";
 import { itemText } from "./Reader";
+import { noteOf } from "./words";
 
 // Chart tiles for Derive Dashboards, drawn by the charts package. Over time, a line tile
 // draws lines and a bar tile columns; when the x axis is a category, both draw bars. What a
@@ -92,10 +93,11 @@ function Tile({ props, kind }: { props: TileRendererProps; kind: Kind }) {
 		[answer, slots, locale, messages, widget, kind],
 	);
 	const words = useMemo(() => chartWords(messages), [messages]);
-	const note =
-		plan === undefined || plan.notDrawn.length === 0 ? null : (
-			<p className="dd-chart-note">{messages.notDrawn(plan.notDrawn)}</p>
-		);
+	const said =
+		plan === undefined
+			? ""
+			: noteOf({ summed: plan.summed ?? [], notDrawn: plan.notDrawn }, messages);
+	const note = said === "" ? null : <p className="dd-chart-note">{said}</p>;
 	// With no value to draw (an answer with no value column, or none with a value), a chart
 	// would be an empty box: the tile says so as the dashboards say it of an answer with no
 	// rows, in their words and their class for a tile's state. A tile is never blank.

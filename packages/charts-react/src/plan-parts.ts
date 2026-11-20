@@ -1,5 +1,6 @@
 import type { Env, HoverItem, HoverStop, Scene } from "@derive-to/dashboards-charts";
 import type { ChartKind, Drawn, Series, TileRendererProps } from "@derive-to/dashboards-react";
+import { namedFew } from "./words";
 
 // What every chart tile's plan is made of: the kinds, the plan itself, and the small parts the
 // plans of each shape share.
@@ -26,14 +27,16 @@ export type Plan = {
 	 * with no place on its axis (a row with no time bucket, by the dashboards' word for it).
 	 */
 	notDrawn: readonly string[];
+	/**
+	 * What each bar adds up, when a bar is the sum of a split's parts: drawn, inside the bar, and
+	 * so never among `notDrawn`. Left out when no mark sums several series.
+	 */
+	summed?: readonly string[];
 	/** How many points the chart is given: its buckets, its bars, its cells or its steps. */
 	points: number;
 	/** Whether no value of what the chart draws is there: a tile then says so, and draws no chart. */
 	empty: boolean;
 };
-
-/** How many of the things left out the note names; the rest it counts. */
-const NAMED = 3;
 
 /**
  * The note's labels: the series left out, then the values the answer itself does not draw, then
@@ -45,8 +48,7 @@ export function leftOut(
 	at: { drawn: Drawn; props: TileRendererProps; more?: readonly string[] },
 ): string[] {
 	const all = [...labels, ...at.drawn.notDrawn.map((c) => c.label), ...(at.more ?? [])];
-	if (all.length <= NAMED) return all;
-	return [...all.slice(0, NAMED), at.props.messages.moreRows(all.length - NAMED)];
+	return namedFew(all, at.props.messages);
 }
 
 /** The one series a plan draws, as every item's series, when it draws one. */

@@ -79,7 +79,9 @@ bars of one value per category: a bar tile ranks them, rows with no value after 
 (an ungrained time column preserves the answer’s order, so order the query by time for chronological bars); a line tile keeps the answer's order, a row with no value in its place.
 Other is last either way. A split of a measure that adds up is drawn as one bar per category,
 the sum of its parts: no one row stands behind such a bar, so it opens nothing, where the
-Recharts tile's stacked parts each open their own row. A tile with no value to draw at all
+Recharts tile's stacked parts each open their own row. The note under it says what each bar
+adds up ("Each bar adds up low, high and Other"), never that the parts are not drawn; only what
+is really left out (a second measure) is named as not drawn. A tile with no value to draw at all
 uses the widget's custom empty text or the dashboards' words (`noData`, in a `dd-tile-state`), as a tile with no rows does. A row with no time
 bucket has no place on a time axis: it is not drawn, and is named under the chart by the
 dashboards' word for it ("No week").
@@ -108,7 +110,8 @@ it.
   grain, zone or locale that does not exist throws from inside. There is no typed error yet.
 - **A name written right to left beside a value** can draw the value's sign or unit on the
   wrong side of its digits, in the picture's end labels.
-- **Chart summaries are English.** Hosts can translate the visible note under merged columns, per-period notes and the funnel’s labels through the optional chart fields on `Messages` (see `docs/react.md`).
+- **Chart summaries are English**, and so is the note under a bar that adds up a split ("Each
+  bar adds up …"): `Messages` has no field for it yet. Hosts can translate the visible note under merged columns, per-period notes and the funnel’s labels through the optional chart fields on `Messages` (see `docs/react.md`).
 - **A gap is said as the table writes it.** The dashboards have one word for a number with no
   value, the table's cell text (`noValue`, "–"), and no worded form ("No value"); `empty`
   ("None") names a group with no value, not a number. So a tile's tooltip and live text say

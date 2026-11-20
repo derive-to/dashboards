@@ -16,15 +16,21 @@ import { byKey, type Kind, leftOut, noValue, oneOf, type Plan } from "./plan-par
 type Split = "summed" | "first" | undefined;
 
 /**
- * What the bars leave to the table: a summed split's parts, or the series not drawn (the rest of
- * a split, or the measures after the first), the first few named and the rest counted.
+ * What the bars hold and what they leave to the table. A summed split's parts are each inside
+ * every bar: they are what it adds up, never left out. Otherwise the series after the first (the
+ * rest of a split, or the measures after the first) are not drawn, the first few named and the
+ * rest counted, as is every value the answer itself does not draw.
  */
-function barsLeftOut(
+function barsTold(
 	props: TileRendererProps,
 	at: { drawn: Drawn; series: readonly Series[]; split: Split },
-): string[] {
+) {
 	const labels = at.series.map((s) => s.label);
-	return leftOut(at.split === "summed" ? labels : labels.slice(1), { drawn: at.drawn, props });
+	const summed = at.split === "summed";
+	return {
+		...(summed ? { summed: labels } : {}),
+		notDrawn: leftOut(summed ? [] : labels.slice(1), { drawn: at.drawn, props }),
+	};
 }
 
 /**
@@ -92,7 +98,7 @@ export function byCategory(
 		draw: (env) => barChart(rows, { measure, sort: sortOf(props, kind), ...slot, ...against }, env),
 		pointOf: byKey(bars.pointOf),
 		...oneOf(series),
-		notDrawn: barsLeftOut(props, { drawn, series: rest, split }),
+		...barsTold(props, { drawn, series: rest, split }),
 		points: rows.length,
 		empty: rows.every((row) => noValue(row.value)),
 	};
