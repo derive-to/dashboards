@@ -8,6 +8,7 @@ import {
 	type DashPlugin,
 	defineModel,
 	documentDisplayIssues,
+	type Issue,
 	type ItemLinksFor,
 	linkTemplateIssues,
 	type ServerCallInput,
@@ -25,6 +26,15 @@ import { createHandler, serverCall } from "./handler";
 import { HttpError } from "./http";
 import { isSource } from "./reading";
 
+/** A host configuration error raised before the server handles any request. */
+function invalidDashboard(message: string, issues: readonly Issue[]) {
+	const problems = issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
+	return Object.assign(new Error(`${message}: ${problems}`), {
+		code: "DOCUMENT_INVALID" as const,
+		issues,
+	});
+}
+
 /**
  * Code-defined dashboards are checked when the handler is made, not when a viewer opens one: an
  * invalid document stops the server with every problem named, and a layout is repaired once.
@@ -32,28 +42,14 @@ import { isSource } from "./reading";
 function checkedDashboards(options: DashOptions, model: DashOptions["model"]): CodeDashboard[] {
 	return (options.dashboards ?? []).map((d) => {
 		const loaded = loadDocument(d.document);
-		if (!loaded.ok) {
-			const problems = loaded.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
-			throw new HttpError(
-				400,
-				"BODY_INVALID",
-				`The dashboard "${d.key}" is not a valid document: ${problems}`,
-				{ issues: loaded.issues },
-			);
-		}
+		if (!loaded.ok)
+			throw invalidDashboard(`The dashboard "${d.key}" is not a valid document`, loaded.issues);
 		// A code-defined dashboard is the host's own code: an option of the wrong type, or one that
 		// names a value its query does not have, is a mistake to fix, so it stops the server too.
 		// A stored one is read as it is (`displayOf`).
 		const wrong = documentDisplayIssues(loaded.doc, model);
-		if (wrong.length > 0) {
-			const problems = wrong.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
-			throw new HttpError(
-				400,
-				"BODY_INVALID",
-				`The dashboard "${d.key}" has display options to fix: ${problems}`,
-				{ issues: wrong },
-			);
-		}
+		if (wrong.length > 0)
+			throw invalidDashboard(`The dashboard "${d.key}" has display options to fix`, wrong);
 		return { key: d.key, document: loaded.doc };
 	});
 }

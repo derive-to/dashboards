@@ -209,8 +209,9 @@ A table can give a group label its own comparison. For example, set the widget's
 **Discount** groups all the tile's measures by coupon. Expanding one coupon groups its
 offers by plan. Clicking a number in the same row still opens that measure's usual drill.
 Keys match raw values in the first grouping column exactly, including case. A key may be absent
-from the current results. Each comparison uses the entire selected row. On a table grouped by
-offer type and plan, **Discount · Basic** compares coupons for discount offers on Basic.
+from the current results. Rows with a missing grouping value or an unconfigured value have a plain
+group label. Their measure cells keep their usual drill actions. Each comparison uses the entire selected row.
+On a table grouped by offer type and plan, **Discount · Basic** compares coupons for discount offers on Basic.
 Both fields must be available for breakdown and differ from the row’s grouping fields.
 For free-text dimensions, set `drill: { prefer: ["coupon", "plan"] }` on the `shown` source.
 In a standalone TypeScript variable, use `as const` on the field tuple or annotate it with
@@ -536,7 +537,8 @@ every kind takes `keepDateRange` and `empty`; `line`, `bar`, `area` and `multipl
 [Charts](#charts)); `number` takes `value` and `secondary`; `table` takes `bars`, `heat`,
 `compact` and `comparisons`; `list` takes `title`, `subtitle`, `avatar`, `meta` and `href`. An edit that sets or changes one to the wrong
 type is refused (`EDIT_REFUSED`, with a `DISPLAY_INVALID` issue naming the option), and a
-dashboard defined in code with one stops the server. An option stored before options were
+dashboard defined in code with one stops the server. At startup, the error carries
+`code: "DOCUMENT_INVALID"` and an `issues` list with the paths to fix. An option stored before options were
 typed is left as it is and never blocks an edit of something else;
 `displayOf(kind, widget.display)` gives a renderer the typed options and leaves out one stored
 with the wrong type (of `colors`, only the colours that are not text). An option the kind does

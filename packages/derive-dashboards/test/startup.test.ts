@@ -46,7 +46,15 @@ describe("starting the server", () => {
 		expect(() =>
 			deriveDashboards({ ...options, dashboards: [{ key: "tasks", document }] } as never),
 		).toThrow(
-			/The dashboard "tasks" has display options to fix: widgets\.byStatus\.display\.colors: A bar's colors is a colour for each series label, as text\./u,
+			expect.objectContaining({
+				code: "DOCUMENT_INVALID",
+				issues: expect.arrayContaining([
+					expect.objectContaining({ path: ["widgets", "byStatus", "display", "colors"] }),
+				]),
+				message: expect.stringMatching(
+					/The dashboard "tasks" has display options to fix: widgets\.byStatus\.display\.colors: A bar's colors is a colour for each series label, as text\./u,
+				),
+			}),
 		);
 	});
 

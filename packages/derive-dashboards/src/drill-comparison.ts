@@ -4,10 +4,16 @@ import {
 	composeDrill,
 	countQuery,
 	EngineError,
-	offeredMembers,
-	pathFields,
 } from "@derive-to/dashboards-core/engine";
-import { clockOf, drillRead, labelledFields, mayRead, readableFor } from "./drill-access";
+import {
+	clockOf,
+	drillRead,
+	labelledFields,
+	mayRead,
+	offeredIds,
+	readableFor,
+	readableIds,
+} from "./drill-access";
 import { crumbs, forOpener, normalizedDrillState } from "./drill-crumbs";
 import { sealedView } from "./drill-group-seal";
 import { cutTo, type Opened } from "./drill-open";
@@ -37,13 +43,11 @@ async function comparisonScope(
 }
 
 async function fieldsFor(o: Opened, view: Comparison) {
-	const model = o.x.rt.options.model;
-	const offered = offeredMembers(model, o.x.query, pathFields(o.drill.steps), readableFor(o.x));
+	const offered = offeredIds(o);
 	// Limit hints to groupings this viewer may read. An unavailable field always produces the same refusal.
 	const check = async (field: string) => {
 		if (offered.includes(field) && (await mayRead(o, field))) return;
-		const allowed = await Promise.all(offered.map((id) => mayRead(o, id)));
-		const choices = offered.filter((_id, at) => allowed[at] === true);
+		const choices = await readableIds(o, offered);
 		const hint =
 			choices.length > 0
 				? `Available breakdown fields: ${choices.join(", ")}.`
