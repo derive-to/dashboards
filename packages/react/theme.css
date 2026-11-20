@@ -325,10 +325,13 @@
 		color: var(--dd-muted);
 	}
 	.dd-grid {
+		/* A row's height and the room between two rows, for what sizes a tile by its rows. */
+		--dd-track: var(--dd-row);
+		--dd-between: var(--dd-gap);
 		display: grid;
 		grid-template-columns: repeat(12, minmax(0, 1fr));
-		grid-auto-rows: var(--dd-row);
-		gap: var(--dd-gap);
+		grid-auto-rows: var(--dd-track);
+		gap: var(--dd-between);
 	}
 	/* Every placed thing (a tile, a gap, a drop target) sits where its variables say. */
 	.dd-cell,
@@ -462,7 +465,32 @@
 	   under it, so a dashboard is as tall read as edited. */
 	@media (min-width: 721px) {
 		.dd-dashboard[data-editing="false"][data-tiles="sheet"] .dd-grid {
-			grid-auto-rows: calc(var(--dd-row) + var(--dd-gap) - 4px);
+			--dd-track: calc(var(--dd-row) + var(--dd-gap) - 4px);
+			--dd-between: 1px;
+		}
+	}
+	/*
+	 * A row that holds only numbers is as tall as they are. While a dashboard is read, a row's
+	 * height comes from its tiles and not from the grid: a tile asks for the rows it was given,
+	 * whatever is in it, and a number asks for the few lines it writes. Beside a taller tile a
+	 * number still fills its rows. A number keeps the least height its lines are likely to
+	 * need, so its row does not jump when its answer arrives.
+	 */
+	@media (min-width: 721px) {
+		.dd-dashboard[data-editing="false"] .dd-grid {
+			grid-auto-rows: auto;
+		}
+		.dd-dashboard[data-editing="false"] .dd-cell {
+			contain: size;
+			min-height: calc(
+				var(--dd-at-rows, 1) *
+				(var(--dd-track) + var(--dd-between)) -
+				var(--dd-between)
+			);
+		}
+		.dd-dashboard[data-editing="false"] .dd-cell[data-kind="number"] {
+			contain: none;
+			min-height: 116px;
 		}
 	}
 	.dd-tile[aria-busy="true"] .dd-tile-body {

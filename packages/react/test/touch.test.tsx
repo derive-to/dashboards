@@ -68,10 +68,11 @@ describe("the theme", () => {
 	});
 
 	it("places tiles by variables, never inline, so a phone stacks them in one column", () => {
-		expect(Object.keys(placeOf({ x: 3, y: 0, w: 3, h: 2 }))).toEqual([
-			"--dd-at-column",
-			"--dd-at-row",
-		]);
+		expect(placeOf({ x: 3, y: 0, w: 3, h: 2 })).toEqual({
+			"--dd-at-column": "4 / span 3",
+			"--dd-at-row": "1 / span 2",
+			"--dd-at-rows": "2",
+		});
 		expect(theme).toContain("grid-column: var(--dd-at-column, auto);");
 		const phone = theme.slice(theme.indexOf("@media (max-width: 720px)"));
 		expect(phone).toMatch(/\.dd-cell \{\s+grid-column: 1 \/ -1;/u);
@@ -101,7 +102,32 @@ describe("a dashboard that is read", () => {
 		expect(rule(sheet)).toMatch(/gap: 1px;\s+background: var\(--dd-surface\);/u);
 		expect(rule(`${sheet} .dd-cell`)).toContain("box-shadow: 0 0 0 1px var(--dd-line);");
 		expect(rule(`${sheet} .dd-tile`)).toMatch(/border: 0;\s+border-radius: 0;/u);
-		expect(theme).not.toMatch(/\[data-editing="false"\] \.dd-grid/u);
+		expect(rule('.dd-dashboard[data-editing="false"] .dd-grid')).toBe("");
+	});
+});
+
+describe("a row's height while a dashboard is read", () => {
+	const wide = media("(min-width: 721px)").join("");
+	const reading = '.dd-dashboard[data-editing="false"]';
+
+	it("comes from its tiles: each asks for the rows it was given, whatever is in it", () => {
+		expect(wide).toMatch(/\.dd-grid \{\s+grid-auto-rows: auto;/u);
+		const cell = wide.slice(wide.indexOf(`${reading} .dd-cell {`));
+		const asked = cell.slice(0, cell.indexOf("}")).replaceAll(/\s+/gu, " ");
+		expect(asked).toContain("contain: size;");
+		expect(asked).toContain(
+			"min-height: calc( var(--dd-at-rows, 1) * (var(--dd-track) + var(--dd-between)) - var(--dd-between) );",
+		);
+	});
+
+	it("lets a number ask only for its own lines, with a floor so its row does not jump when it loads", () => {
+		const number = wide.slice(wide.indexOf(`${reading} .dd-cell[data-kind="number"] {`));
+		expect(number.slice(0, number.indexOf("}"))).toMatch(/contain: none;\s+min-height: \d+px;/u);
+	});
+
+	it("is the grid's own while editing, where a drag is measured in rows", () => {
+		expect(rule(".dd-grid")).toContain("grid-auto-rows: var(--dd-track);");
+		expect(theme).not.toMatch(/data-editing="true"\][^{]*\{[^}]*grid-auto-rows/u);
 	});
 });
 

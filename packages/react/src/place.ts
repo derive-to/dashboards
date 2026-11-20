@@ -9,11 +9,13 @@ export const overlaps = (a: Box, b: Box) =>
 /**
  * Where a box is drawn on the 12-column CSS grid, as variables the theme places it by: a rule
  * (the one-column phone layout, or a host's own) can then place it otherwise, which an inline
- * grid position would always beat.
+ * grid position would always beat. The rows it spans are said alone too, for a rule that
+ * sizes it by them.
  */
 export const placeOf = (box: Box): CSSProperties & Record<`--dd-at-${string}`, string> => ({
 	"--dd-at-column": `${String(box.x + 1)} / span ${String(box.w)}`,
 	"--dd-at-row": `${String(box.y + 1)} / span ${String(box.h)}`,
+	"--dd-at-rows": String(box.h),
 });
 
 /** Brings an element into view when asked, without motion if the viewer asked for none. */
