@@ -12,7 +12,7 @@ afterEach(cleanup);
 // themselves were a line of small print under the tabs.
 
 const SPAN = "Aug 23 to Nov 20";
-const bar = (picks: Picks, span?: string) =>
+const bar = (picks: Picks, span?: string | null) =>
 	render(
 		<DashboardsProvider client={fakeClient([])} locale="en-US">
 			<FilterBar
@@ -43,6 +43,16 @@ describe("the date control", () => {
 			"Oct 5 to Oct 20",
 		);
 		expect(container.querySelector(".dd-fb-span")).toBeNull();
+	});
+
+	it("says neither while the tiles' answers are on their way: a pick alone, or with none a mark that it is waiting", () => {
+		const picked = bar({ range: { last: 7, unit: "day", includeCurrent: true } }, null);
+		expect(picked.container.querySelector(".dd-fb-span")).toBeNull();
+		expect(screen.getByRole("button", { name: "Change Created: Last 7 days" })).toBeTruthy();
+		picked.unmount();
+		bar({}, null);
+		expect(screen.getByRole("button", { name: "Change Created: …" }).textContent).toBe("…");
+		expect(screen.queryByText("Each widget's own")).toBeNull();
 	});
 
 	it("says each widget has its own when the tiles share none", () => {

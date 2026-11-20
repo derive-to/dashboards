@@ -22,8 +22,23 @@ describe("an hour's bucket", () => {
 		expect(spaced(at("UTC"))).toBe("Mar 11, 2026, 12:00 PM");
 	});
 
-	it("is never written as sent, whatever zone the reader is in", () => {
-		expect(formatBucket(NOON, "hour", "en-US")).not.toContain("T12:00");
+	it("is left as sent where there is no zone to read it in, the same on a server and in a browser", () => {
+		expect(bucketText(NOON, "hour", { locale: "en-US" })).toBe(NOON);
+		expect(formatCell(NOON, { type: "time", grain: "hour" }, { locale: "en-US" })).toBe(NOON);
+		// The public namer of a bucket's date has no zone to give: an hour is not a date.
+		expect(formatBucket(NOON, "hour", "en-US")).toBe(NOON);
+	});
+
+	// On November 1, 2026 New York's clocks go back at 2:00: 1:00 AM comes twice, an hour apart.
+	it.each([
+		["2026-11-01T04:00:00.000000Z", "Nov 1, 2026, 12:00 AM"],
+		["2026-11-01T05:00:00.000000Z", "Nov 1, 2026, 1:00 AM EDT"],
+		["2026-11-01T06:00:00.000000Z", "Nov 1, 2026, 1:00 AM EST"],
+		["2026-11-01T07:00:00.000000Z", "Nov 1, 2026, 2:00 AM"],
+	])("that a clock change repeats says which of the two it is: %s", (instant, written) => {
+		const format = { locale: "en-US", timeZone: "America/New_York" };
+		expect(spaced(bucketText(instant, "hour", format))).toBe(written);
+		expect(spaced(formatCell(instant, { type: "time", grain: "hour" }, format))).toBe(written);
 	});
 
 	it("reads so in a cell, in the zone its format carries", () => {

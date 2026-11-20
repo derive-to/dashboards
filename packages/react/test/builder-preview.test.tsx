@@ -1,7 +1,7 @@
 import type { Widget, WireQuery } from "@derive-to/dashboards-core";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { DashboardsProvider, WidgetBuilder } from "../src/index";
+import { DashboardsProvider, type TileRendererProps, WidgetBuilder } from "../src/index";
 import { client } from "./builder-client";
 import { rule } from "./stylesheet";
 
@@ -35,5 +35,24 @@ describe("the builder's preview", () => {
 		);
 		// What the header guards against: the title's own rule grows it.
 		expect(rule(".dd-tile-title")).toContain("flex: 1 1 8ch;");
+	});
+
+	it("gives its renderer the zone the answer's days are cut in, as a tile on a dashboard does", async () => {
+		const zones: (string | undefined)[] = [];
+		const Spy = (props: TileRendererProps) => {
+			zones.push(props.timeZone);
+			return <p>drawn</p>;
+		};
+		render(
+			<DashboardsProvider client={client([])} locale="en-US" renderers={{ number: Spy }}>
+				<WidgetBuilder backLabel="Team overview" onSave={noop} onCancel={noop} />
+			</DashboardsProvider>,
+		);
+		const search = await screen.findByRole("combobox");
+		await screen.findByText("Hours logged");
+		fireEvent.change(search, { target: { value: "hou" } });
+		fireEvent.keyDown(search, { key: "Enter" });
+		await screen.findByText("drawn");
+		expect(zones.at(-1)).toBe("America/New_York");
 	});
 });

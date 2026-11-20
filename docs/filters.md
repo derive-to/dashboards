@@ -59,7 +59,10 @@ value replaces it.
 range. The control says the dates the dashboard is showing: with nothing picked, the dates most
 of its tiles cover ("Aug 23 to Nov 20") in place of "Each widget's own", which it says only when
 the tiles share none; beside a preset, the dates it came to ("Last 30 days", then "Oct 22 to Nov
-20" in quieter type). A tile that covers other dates says its own under its title, and once
+20" in quieter type). Those are the dates of the answers the tiles have now: after a pick of
+other dates the control says the pick alone until the tiles answer, never the dates of the pick
+before, and a filter's pick, which changes no dates, leaves them as they are. A tile that covers
+other dates says its own under its title, and once
 dates are picked a tile that reads every date whatever is picked says "All time"
 (`messages.tileAllTime`). Calendar picks travel as plain days (`2026-10-01`) and the server reads them in the
 dashboard's time zone, which the picker names ("Days in America/New York"); "today" is today
@@ -258,7 +261,8 @@ put your changes back from the diff).
 
 `components.FilterBar` takes any component with `FilterBarProps` (`controls`, `picks`,
 `onChange`, `timezone`, and `span`: the dates most tiles cover, as text, for your date control
-to say). It is mounted where the built-in bar is: in the header, in
+to say; undefined when the tiles share none, and null while their answers to another tab or to
+other dates are still on their way, when it should say neither). It is mounted where the built-in bar is: in the header, in
 `.dd-header-controls`, at the end of the title's row beside Share and Edit, as wide as its
 content. A bar of yours that wants a line of its own takes one with a rule of yours:
 

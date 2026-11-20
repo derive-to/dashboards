@@ -28,6 +28,7 @@ function Body({
 			answer={tile}
 			widget={widget}
 			messages={messages}
+			timeZone={tile.receipt.calendar.timezone}
 			{...(locale === undefined ? {} : { locale })}
 		/>
 	);
@@ -51,6 +52,7 @@ function Data({ tile, widget }: { tile: TileAnswer; widget: Widget }) {
 					answer={first}
 					widget={widget}
 					messages={messages}
+					timeZone={tile.receipt.calendar.timezone}
 					{...(locale === undefined ? {} : { locale })}
 				/>
 				{more > 0 ? <p className="dd-muted">{messages.moreRows(more)}</p> : null}

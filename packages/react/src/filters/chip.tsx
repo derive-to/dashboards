@@ -58,18 +58,29 @@ export function Picker({
 	);
 }
 
+/** In place of dates not known yet: the tiles' answers are on their way. */
+const WAITING = "…";
+
+/** What a date control with no pick says: the dates most tiles cover, a mark while they are not known, or that there are none. */
+function unpicked(dates: string | null | undefined, none: string): string {
+	if (dates === null) return WAITING;
+	return dates ?? none;
+}
+
 /**
  * What a date control says of the dashboard's dates: the dates most tiles cover (`span`), in
  * place of a pick when there is none, and beside one that names no dates itself ("Last 30
- * days"). A pick of dates says them already.
+ * days"). A pick of dates says them already; while the dates are not known yet a pick stands
+ * alone.
  */
 function useDates(control: Control, said: string | undefined) {
 	const { picks, span } = useBar();
 	const words = useWords();
 	const dates = control.kind === "date_range" ? span : undefined;
-	if (said === undefined) return { text: dates ?? words.widgetDates, beside: undefined };
+	if (said === undefined) return { text: unpicked(dates, words.widgetDates), beside: undefined };
 	const range = rangeOf(picks, control.id);
-	return { text: said, beside: range !== undefined && "last" in range ? dates : undefined };
+	const relative = range !== undefined && "last" in range;
+	return { text: said, beside: relative ? (dates ?? undefined) : undefined };
 }
 
 /** What a chip's value segment shows: the chosen values with their marks, or the pick in words. */

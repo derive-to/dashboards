@@ -55,23 +55,26 @@ function crumbOf(o: Opened, step: DrillStep): DrillCrumb {
 	return groupCrumb(step.group.map((g) => ({ label: fieldLabel(o, g.member), value: g.value })));
 }
 
-/** One selection as a breadcrumb: its one step, its steps as parts, or a total. */
-function selectionCrumb(o: Opened, selection: Selection): DrillCrumb {
-	const previous = selection.previous === true ? { previous: true as const } : {};
-	const parts = selection.steps.map((step) => crumbOf(o, step));
-	const [only] = parts;
-	if (only === undefined) return { label: "", value: null, kind: "total", ...previous };
-	if (parts.length === 1) return { ...only, ...previous };
+/**
+ * The steps of one selection as one breadcrumb: its one step, its steps as parts, or a total.
+ * A crumb's parts are one level deep, so a step over several fields gives its fields as the
+ * selection's own parts, beside the other steps, never as parts inside a part.
+ */
+export function selectionOf(steps: readonly DrillCrumb[]): DrillCrumb {
+	const [only] = steps;
+	if (only === undefined) return { label: "", value: null, kind: "total" };
+	if (steps.length === 1) return only;
+	const parts = steps.flatMap((step) => step.parts ?? [step]);
 	const shown = parts.filter((p) => p.kind !== "search");
 	const [head] = shown;
-	if (shown.length === 1 && head !== undefined) return { ...head, parts, ...previous };
-	return {
-		label: shown.map((p) => p.label).join(" · "),
-		value: null,
-		kind: "group",
-		parts,
-		...previous,
-	};
+	if (shown.length === 1 && head !== undefined) return { ...head, parts };
+	return { label: shown.map((p) => p.label).join(" · "), value: null, kind: "group", parts };
+}
+
+/** One selection as a breadcrumb, marked when it is of the period before. */
+function selectionCrumb(o: Opened, selection: Selection): DrillCrumb {
+	const crumb = selectionOf(selection.steps.map((step) => crumbOf(o, step)));
+	return selection.previous === true ? { ...crumb, previous: true } : crumb;
 }
 
 /** The path as breadcrumbs, one per selection, in order. */

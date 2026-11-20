@@ -19,9 +19,10 @@ export type FilterBarProps = {
 	/**
 	 * The dates most of the tiles cover, as text ("Aug 23 to Nov 20"). The date control says
 	 * them: in place of "Each widget's own" when nothing is picked, and beside a pick that names
-	 * no dates itself ("Last 30 days"). Left out when the tiles share none.
+	 * no dates itself ("Last 30 days"). Left out when the tiles share none; null while their
+	 * answers are on their way, when the control says neither.
 	 */
-	span?: string | undefined;
+	span?: string | null | undefined;
 };
 
 const LOOKUP_LIMIT = 24;

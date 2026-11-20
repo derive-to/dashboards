@@ -18,6 +18,7 @@ const STYLES = {
 	month: { month: "short", year: "numeric" },
 	year: { year: "numeric" },
 	hour: { dateStyle: "medium", timeStyle: "short" },
+	zone: { timeZoneName: "short" },
 } as const;
 
 function styleFor(grain: Grain, withYear = false): keyof typeof STYLES {
@@ -37,9 +38,8 @@ function dateFormat(locale: string | undefined, style: keyof typeof STYLES, time
 /**
  * A time bucket's label for a person: "Nov 2" for a day or week, "Jun 2026" for a month or
  * the month a (possibly fiscal) quarter starts. The label names a calendar date, so it is formatted as that date,
- * not as an instant in any zone. An hour's label is the instant it starts, never a date: it is
- * written as its date and clock time, here in the reader's own zone. `bucketText` writes it in
- * the zone the answer's days are cut in, which is what a dashboard shows.
+ * not as an instant in any zone. An hour's label is the instant it starts, not a date, and
+ * there is no zone here to read it in: it stays as sent. `bucketText` writes it in a zone.
  */
 export function formatBucket(
 	label: string,
@@ -47,7 +47,7 @@ export function formatBucket(
 	locale?: string,
 	withYear = false,
 ): string {
-	if (grain === "hour") return formatInstantAt(label, grain, locale);
+	if (grain === "hour") return label;
 	if (!DATE_LABEL.test(label)) return label;
 	const [year = 0, month = 1, day = 1] = label.split("-").map(Number);
 	const date = new Date(0);
@@ -57,16 +57,43 @@ export function formatBucket(
 
 /**
  * A time bucket's label in a cell's format: an hour as its date and clock time in the zone the
- * format carries (the one the answer's days are cut in), any other bucket by its date.
+ * format carries (the one the answer's days are cut in), any other bucket by its date. An hour
+ * with no zone to read it in stays as sent: read in whatever zone the code runs in, a server
+ * and a browser would write it differently.
  */
-export const bucketText = (
+export function bucketText(
 	label: string,
 	grain: Grain,
 	format: { locale?: string | undefined; timeZone?: string | undefined },
-): string =>
-	grain === "hour"
-		? formatInstantAt(label, grain, format.locale, format.timeZone)
-		: formatBucket(label, grain, format.locale);
+): string {
+	if (grain !== "hour") return formatBucket(label, grain, format.locale);
+	return format.timeZone === undefined
+		? label
+		: formatInstantAt(label, grain, format.locale, format.timeZone);
+}
+
+const HOUR_MS = 3_600_000;
+
+/** The zone's short name at an instant ("EDT"), in the locale; none when Intl gives none. */
+const zoneName = (date: Date, locale?: string, timeZone?: string) =>
+	dateFormat(locale, "zone", timeZone)
+		.formatToParts(date)
+		.find((part) => part.type === "timeZoneName")?.value;
+
+/**
+ * An hour as its date and clock time on the wall. The hour a clock change repeats reads twice
+ * alike there ("Nov 1, 2026, 1:00 AM"), so each of the two also says its zone's short name at
+ * its instant ("1:00 AM EDT", "1:00 AM EST"); every other hour says the wall time alone.
+ */
+function hourText(date: Date, locale?: string, timeZone?: string): string {
+	const wall = dateFormat(locale, "hour", timeZone);
+	const text = wall.format(date);
+	const repeated = [-HOUR_MS, HOUR_MS].some(
+		(by) => wall.format(new Date(date.getTime() + by)) === text,
+	);
+	const zone = repeated ? zoneName(date, locale, timeZone) : undefined;
+	return zone === undefined ? text : `${text} ${zone}`;
+}
 
 /** An instant (text time to the microsecond) as a date and time, in a zone (the dashboard's) or the viewer's own. */
 export function formatInstant(text: string, locale?: string, timeZone?: string): string {
@@ -77,8 +104,9 @@ export function formatInstant(text: string, locale?: string, timeZone?: string):
 
 /**
  * The bucket an instant starts, named at its grain in a zone, as a chart names it: "Nov 9" for
- * a day or week, "Jul 2026" for a month, and a date with its clock time for an hour. A text
- * that is not a time is given back as it is, as `formatInstant` gives it.
+ * a day or week, "Jul 2026" for a month, and a date with its clock time for an hour, with its
+ * zone's short name where a clock change repeats that hour. A text that is not a time is given
+ * back as it is, as `formatInstant` gives it.
  */
 export function formatInstantAt(
 	text: string,
@@ -88,6 +116,7 @@ export function formatInstantAt(
 ): string {
 	const date = new Date(text.replace(/(\.\d{3})\d+/u, "$1"));
 	if (Number.isNaN(date.getTime())) return text;
+	if (grain === "hour") return hourText(date, locale, timeZone);
 	return dateFormat(locale, styleFor(grain), timeZone).format(date);
 }
 

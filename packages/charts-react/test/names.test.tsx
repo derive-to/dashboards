@@ -70,17 +70,20 @@ describe("a split of a measure that does not add up", () => {
 });
 
 describe("the hour a clock change repeats", () => {
-	it("is named twice apart by its zone's short name, every other hour as the dashboards name it", () => {
+	const night = ["07:00", "08:00", "09:00", "10:00"].map((at) => `2026-11-01T${at}:00Z`);
+
+	it("is named twice apart by its zone's short name, every other hour by its wall time alone", () => {
 		render(<LineTile {...tileProps(losAngelesNight, "line")} />);
 		expect(texts("tbody th")).toEqual([
-			hour("2026-11-01T07:00:00Z"),
-			`${hour("2026-11-01T08:00:00Z")} PDT`,
-			`${hour("2026-11-01T09:00:00Z")} PST`,
-			hour("2026-11-01T10:00:00Z"),
+			"Nov 1, 2026, 12:00 AM",
+			"Nov 1, 2026, 1:00 AM PDT",
+			"Nov 1, 2026, 1:00 AM PST",
+			"Nov 1, 2026, 2:00 AM",
 		]);
 	});
 
-	it("reads alike in the dashboards' own words, which is why the zone is added", () => {
-		expect(hour("2026-11-01T08:00:00Z")).toBe(hour("2026-11-01T09:00:00Z"));
+	it("is named by the dashboards' own hour namer, so a chart, a table and a drill say one hour one way", () => {
+		render(<LineTile {...tileProps(losAngelesNight, "line")} />);
+		expect(texts("tbody th")).toEqual(night.map((instant) => hour(instant)));
 	});
 });

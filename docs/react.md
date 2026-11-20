@@ -360,7 +360,12 @@ Helpers for that, all from `derive-dashboards/react`:
   for an hour.
 - A renderer's props carry `timeZone`, the zone its answer's days are cut in. Pass the props as
   `formatCell`'s format and an instant, and an hour's bucket, are written in that zone, as the
-  tile's drill writes them: "Mar 11, 2026, 8:00 AM", never the instant as it was sent.
+  tile's drill writes them: "Mar 11, 2026, 8:00 AM". The hour a clock change repeats says which
+  of the two it is, "1:00 AM EDT" and "1:00 AM EST", on a chart, in a table and in a drill
+  alike. With no zone in its format (`formatCell(cell, column)` on a page of your own), an
+  hour's bucket stays as it was sent, an instant: there is no zone to read it in that a server
+  and a browser would agree on. `formatBucket` names a bucket by its date and never had a zone,
+  so it leaves an hour as sent too.
 
 Four things a renderer reads and never works out:
 
@@ -988,8 +993,9 @@ While editing, tiles are always cards, with room to drag into.
 A dashboard that is being read sizes a tile by what it holds, so no row is cut where nobody can
 see it is and no tile sits half empty:
 
-- **A table and a list** draw their first 12 rows, with Other and the total still under them,
-  and a button for the rest ("Show 5 more of 17 rows"). Nothing scrolls inside the tile.
+- **A table** draws its first 12 rows, with Other and the total still under them, and a button
+  for the rest ("Show 5 more of 17 rows"). **A list** draws its first 12 the same way; it has
+  no Other or total row to keep. Nothing scrolls inside the tile.
 - **A chart of rows lying down** (ranked bars, a funnel, a heatmap) is as tall as its rows ask,
   each at its fullest height, up to `--dd-fit-most` (560 pixels). Past that its rows close up,
   and then the last line counts the ones left out.

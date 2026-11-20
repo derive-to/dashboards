@@ -2,10 +2,10 @@ import type { Doc, Tab, TileResult } from "@derive-to/dashboards-core";
 import type { Showing } from "./board";
 import { useDashboards } from "./context";
 import type { DashboardProps } from "./Dashboard";
-import { formatPeriod } from "./format-time";
+import { datesKey, datesShown, sharedAnswer, useDatesKept } from "./dates-shown";
 import { Grid } from "./Grid";
 import { Header } from "./Header";
-import { Span, sharedSpan, spanKey } from "./Tile";
+import { Span } from "./Tile";
 import type { Board } from "./useBoard";
 import { linkTo } from "./view";
 
@@ -72,14 +72,6 @@ function answeredZone(results: ReadonlyMap<string, TileResult>): string | undefi
 	return undefined;
 }
 
-/** The answer of a tile that covers the span most tiles do; none when the tiles share none. */
-function sharedAnswer(results: ReadonlyMap<string, TileResult>) {
-	const shared = sharedSpan(results);
-	return shared === undefined
-		? undefined
-		: [...results.values()].find((result) => spanKey(result) === shared);
-}
-
 /** Whether the dashboard has a control that picks its dates: it is then where the dates are said. */
 const pickedDates = (doc: Doc) => doc.controls.some((control) => control.kind === "date_range");
 
@@ -87,22 +79,18 @@ const pickedDates = (doc: Doc) => doc.controls.some((control) => control.kind ==
  * The host's filter bar (the built-in one by default), told the zone dates are read in and
  * the dates most tiles cover, which its date control says.
  */
-function Filters({ board, doc }: { board: Board; doc: Doc }) {
+function Filters({ board, doc, tab }: { board: Board; doc: Doc; tab: Tab }) {
 	const format = useDashboards();
 	const Bar = format.components.FilterBar;
-	const one = sharedAnswer(board.tiles.results);
-	const range = one === undefined || "error" in one ? undefined : one.receipt.range;
+	const { picks } = board.view;
+	const span = useDatesKept(datesShown(board.tiles, format), datesKey(tab.id, picks));
 	return (
 		<Bar
 			controls={doc.controls}
-			picks={board.view.picks}
+			picks={picks}
 			onChange={board.view.setPicks}
 			timezone={doc.scope.timezone ?? answeredZone(board.tiles.results)}
-			span={
-				one === undefined || "error" in one || range === undefined
-					? undefined
-					: formatPeriod(range, format, one.receipt.calendar.timezone)
-			}
+			span={span}
 		/>
 	);
 }
@@ -146,7 +134,7 @@ export function Canvas(props: {
 				onAdd={add}
 				onHistory={panels.toggleHistory}
 				link={() => linkTo(view.current, props.dashboard.linkFor)}
-				filters={<Filters board={board} doc={shown.doc} />}
+				filters={<Filters board={board} doc={shown.doc} tab={shown.tab} />}
 			/>
 			<Dropped names={view.dropped} />
 			<Tabs doc={shown.doc} current={shown.tab} onSelect={view.setTab} />

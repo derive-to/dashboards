@@ -47,8 +47,8 @@ export type BarState = {
 	fields: Fields;
 	options: FilterBarOptions;
 	timezone?: string | undefined;
-	/** The dates most tiles cover, as text, for the date control to say. */
-	span?: string | undefined;
+	/** The dates most tiles cover, as text, for the date control to say; null while not known yet. */
+	span?: string | null | undefined;
 	picks: Picks;
 	setPick: SetPick;
 };
