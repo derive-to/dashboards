@@ -569,7 +569,7 @@ before.
 
 The large value is a headline: an amount or a plain number of a thousand or more is set in
 whole units, rounded ("$1,487,340" for 1,487,340.03). Its `title` is the value as a table
-writes it (an amount with cents to two places), and what opens its rows is named by the number
+writes it (an amount with cents to two places, a whole amount with none), and what opens its rows is named by the number
 as it is seen. Smaller values,
 percents, durations and a currency written to three places are written as everywhere else. `display.full: true` writes the large
 value in full whatever its size, for a unit price whose cents matter. A tile of your own can
