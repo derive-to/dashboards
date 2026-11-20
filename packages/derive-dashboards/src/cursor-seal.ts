@@ -4,6 +4,9 @@ import { EngineError } from "@derive-to/dashboards-core/engine";
 /** The AES key WebCrypto gives, under any runtime's types. */
 type SealKey = Awaited<ReturnType<typeof crypto.subtle.importKey>>;
 
+/** One encoder for every text sealed, signed or hashed here. */
+const utf8 = new TextEncoder();
+
 // What the server hands a client to send back as it came: a records cursor (the last row's
 // order and key values), a drill's selection (the values of the mark clicked) and a drill's
 // execution (its pinned range). Each leaves sealed (AES-GCM), bound to what it was made for:
@@ -14,7 +17,7 @@ type SealKey = Awaited<ReturnType<typeof crypto.subtle.importKey>>;
 async function keyBytes(secret: string | undefined, use: string): Promise<Uint8Array<ArrayBuffer>> {
 	if (secret === undefined) return crypto.getRandomValues(new Uint8Array(32));
 	const text = use === "" ? secret : `${use}\u0000${secret}`;
-	return new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+	return new Uint8Array(await crypto.subtle.digest("SHA-256", utf8.encode(text)));
 }
 
 /** The key that seals: from `options.secret`, or one made for this process. */
@@ -29,28 +32,38 @@ export async function macKey(secret: string | undefined): Promise<SealKey> {
 	return crypto.subtle.importKey("raw", raw, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
 }
 
-/** Bytes turned into a string at a time: few strings, and well under any engine's argument limit. */
-const PIECE = 0x1000;
+// URL-safe base64 with no padding (RFC 4648 section 5). Written here, not through `btoa`: the
+// one encoder every runtime has takes a string of one character per byte and gives `+`, `/`
+// and padding to replace, and that is most of a seal's time (a sealed 4 KB answer: 120 us that
+// way, 3.5 us this). `test/cursor-seal.laws.test.ts` holds it to Node's own `base64url`.
 
-/**
- * Bytes as one character each (a binary string, what `btoa` reads), a piece at a time: one
- * string per byte cost 6 to 12 times as long (`examples/acme/bench/README.md`).
- */
-function binary(bytes: Uint8Array): string {
-	const pieces: string[] = [];
-	for (let at = 0; at < bytes.length; at += PIECE) {
-		const piece = bytes.subarray(at, at + PIECE);
-		// Bytes are code units below 256, which `fromCodePoint` would only range-check, at twice
-		// the cost; `apply` reads any array-like of numbers, a Uint8Array included.
-		// oxlint-disable-next-line unicorn/prefer-code-point, typescript/no-unsafe-type-assertion
-		pieces.push(String.fromCharCode.apply(null, piece as unknown as number[]));
+/** Each 6-bit value's character code in the URL-safe alphabet. */
+const ALPHABET = Uint8Array.from(
+	"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_",
+	(c) => c.codePointAt(0) ?? 0,
+);
+const ascii = new TextDecoder();
+
+/** The character code of 6 bits of a 24-bit group, the `k`th from the left. */
+const codeAt = (group: number, k: number) => ALPHABET[(group >> (18 - 6 * k)) & 63] ?? 0;
+
+/** Bytes as URL-safe base64 with no padding, in every runtime. */
+export function base64url(bytes: Uint8Array): string {
+	const out = new Uint8Array(Math.ceil((bytes.length * 4) / 3));
+	const whole = bytes.length - (bytes.length % 3);
+	for (let at = 0, to = 0; at < whole; at += 3, to += 4) {
+		const group = ((bytes[at] ?? 0) << 16) | ((bytes[at + 1] ?? 0) << 8) | (bytes[at + 2] ?? 0);
+		out[to] = codeAt(group, 0);
+		out[to + 1] = codeAt(group, 1);
+		out[to + 2] = codeAt(group, 2);
+		out[to + 3] = codeAt(group, 3);
 	}
-	return pieces.join("");
+	// The last one or two bytes, as two or three characters.
+	const rest = ((bytes[whole] ?? 0) << 16) | ((bytes[whole + 1] ?? 0) << 8);
+	const done = (whole / 3) * 4;
+	for (let k = 0; done + k < out.length; k++) out[done + k] = codeAt(rest, k);
+	return ascii.decode(out);
 }
-
-/** Bytes as URL-safe base64 with no padding (RFC 4648 section 5), in every runtime. */
-export const base64url = (bytes: Uint8Array) =>
-	btoa(binary(bytes)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/u, "");
 
 /** URL-safe base64 read back to its bytes. */
 export function fromBase64url(text: string): Uint8Array<ArrayBuffer> {
@@ -65,13 +78,13 @@ export function fromBase64url(text: string): Uint8Array<ArrayBuffer> {
  * query's hidden parts (an Other step's kept names) cannot test a guess against it offline.
  */
 export async function macHex(key: SealKey, text: string): Promise<string> {
-	const signed = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(text));
+	const signed = await crypto.subtle.sign("HMAC", key, utf8.encode(text));
 	return Array.from(new Uint8Array(signed), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 /** A text's HMAC under the key, as 22 URL-safe characters (128 bits): stable, and not reversible without the key. */
 export async function mac(key: SealKey, text: string): Promise<string> {
-	const signed = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(text));
+	const signed = await crypto.subtle.sign("HMAC", key, utf8.encode(text));
 	return base64url(new Uint8Array(signed).slice(0, 16));
 }
 
@@ -83,16 +96,14 @@ export type Binding = {
 };
 
 const boundTo = (b: Binding) =>
-	new TextEncoder().encode(
-		canonical({ purpose: b.purpose, tenant: principalTenant(b.principal), on: b.on }),
-	);
+	utf8.encode(canonical({ purpose: b.purpose, tenant: principalTenant(b.principal), on: b.on }));
 
 /** Sealed texts are padded to a whole number of blocks: a token's length says little of what is in it. */
 const PAD_BLOCK = 256;
 const PAD_MARK = "\u0000";
 
 function padded(text: string): Uint8Array<ArrayBuffer> {
-	const bytes = new TextEncoder().encode(`${text}${PAD_MARK}`);
+	const bytes = utf8.encode(`${text}${PAD_MARK}`);
 	const size = Math.ceil(bytes.length / PAD_BLOCK) * PAD_BLOCK;
 	const out = new Uint8Array(size).fill(0x20);
 	out.set(bytes);

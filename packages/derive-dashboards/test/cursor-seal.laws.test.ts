@@ -4,8 +4,8 @@ import { base64url, fromBase64url } from "../src/cursor-seal";
 
 /**
  * Laws of the URL-safe base64 every sealed text and MAC is written in: it is Node's own
- * `base64url` (RFC 4648 section 5, no padding) for bytes of every length, below, at and past the
- * size it is built in pieces of, and reading it back gives the same bytes.
+ * `base64url` (RFC 4648 section 5, no padding) for bytes of every length (each remainder of a
+ * 3-byte group, and sizes up to a megabyte), and reading it back gives the same bytes.
  */
 const SIZES = [
 	0,
