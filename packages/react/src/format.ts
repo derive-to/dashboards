@@ -2,7 +2,7 @@ import { isMark, type ResultCell, type ResultColumn } from "@derive-to/dashboard
 import { digitsFor, fine, lost, percentDigits, tickDigits } from "./digits";
 import { formatBucket, formatInstant } from "./format-time";
 import { type CellFormat, ENGLISH, type Messages } from "./messages";
-import { plainOf, plainText } from "./renderers/exact";
+import { digitsOf, plainOf, plainText } from "./renderers/exact";
 
 function currencyOf(unit: string | undefined): string | undefined {
 	return unit !== undefined && /^[A-Z]{3}$/u.test(unit) ? unit : undefined;
@@ -54,6 +54,32 @@ export function formatCell(
 	if (typeof cell === "string") return formatText(cell, column, locale, format.timeZone);
 	if (typeof cell === "boolean") return cell ? messages.drillYes : messages.drillNo;
 	return numberText(cell, column, locale);
+}
+
+/** From this size a headline is written in whole units: $205.35 reads as an amount, the cents of $1,487,340.03 as noise. */
+const WHOLE_FROM = 1000;
+
+/**
+ * A cell as a tile's headline, the one number it is read by. An amount or a plain number of a
+ * thousand or more is written in whole units, rounded: $1,487,340 for 1487340.03. Anything
+ * else is written as `formatCell` writes it, which also says a headline's exact value.
+ */
+export function formatHeadline(
+	cell: ResultCell,
+	column?: Partial<Shape>,
+	format: CellFormat = {},
+): string {
+	const digits = column?.format === undefined ? digitsOf(cell) : undefined;
+	if (typeof cell === "string" || digits === undefined || Math.abs(Number(digits)) < WHOLE_FROM)
+		return formatCell(cell, column, format);
+	const currency = currencyOf(column?.unit);
+	const style = currency === undefined ? {} : { style: "currency" as const, currency };
+	const whole = { minimumFractionDigits: 0, maximumFractionDigits: 0 };
+	// Intl rounds decimal text exactly (ES2023 NumberFormat v3); the type only lacks the brand.
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion
+	const written = numberFormat(format.locale, { ...whole, ...style }).format(digits as `${number}`);
+	// An amount past what Intl holds is written as infinite: its own digits are the truth.
+	return written.includes("∞") ? formatCell(cell, column, format) : written;
 }
 
 /** Number formats by locale and style: making one costs fifty times a format, and a table or a chart would make one for every cell. */

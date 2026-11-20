@@ -563,6 +563,10 @@ instead, and `display.secondary` puts a second, smaller figure under it beside t
 label, so one tile reads "5,838" with "30% Save rate" beneath it where two tiles were needed
 before.
 
+The large value is a headline: an amount or a plain number of a thousand or more is set in
+whole units, rounded ("$1,487,340" for 1,487,340.03), and its exact value is its `title`.
+Smaller values, percents and durations are written as everywhere else.
+
 ```ts
 {
 	kind: "number",
