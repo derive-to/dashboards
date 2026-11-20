@@ -20,8 +20,8 @@ const MRR: WaterfallStep[] = [
 /** A change too small to be written as anything but zero, each way. */
 const CENTS: WaterfallStep[] = [
 	{ label: "Start", value: 100, kind: "total" },
-	{ label: "Refund", value: -0.003 },
-	{ label: "Tip", value: 0.002 },
+	{ label: "Refund", value: -0 },
+	{ label: "Tip", value: 0 },
 ];
 
 /** Where each bar's two ends are, in units of the first bar's value. */
@@ -45,7 +45,7 @@ describe("a waterfall", () => {
 		});
 	});
 
-	it("writes a change that rounds to zero with no sign, in grey among green and red", () => {
+	it("writes a change of zero with no sign, in grey among green and red", () => {
 		const cents = waterfallChart([...CENTS, { label: "New", value: 5 }], { measure: better }, env);
 		expect(texts(cents, "value")).toEqual(["$100", "$0", "$0", "+$5"]);
 		expect(of(cents, "bar", "rect").map((r) => r.fill)).toEqual([
@@ -118,17 +118,17 @@ describe("a waterfall's words", () => {
 			"Waterfall of MRR, 2 steps. Net change: zero to $15, +$15. Largest rise: New, +$20. Largest fall: Churned, −$5.",
 		],
 		[
-			"names no rise or fall, and says there was no net change, for changes written as zero",
+			"names no rise or fall, and says there was no net change, for changes of zero",
 			CENTS,
 			"Waterfall of MRR, 3 steps. Net change: Start $100 to $100, no change.",
 		],
 		[
-			"says a net change by its ends alone when they read apart and the change between them reads as none",
+			"writes a small net change by its own figures, never as none",
 			[
 				{ label: "Item 1", value: 0.004, kind: "total" as const },
 				{ label: "Item 2", value: 0.002 },
 			],
-			"Waterfall of MRR, 2 steps. Net change: Item 1 $0 to $0.01.",
+			"Waterfall of MRR, 2 steps. Net change: Item 1 $0.004 to $0.006, +$0.002.",
 		],
 		[
 			"names no largest rise among rises that read alike",

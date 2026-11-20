@@ -98,7 +98,7 @@ describe("formatCell", () => {
 		expect(formatCell({ t: "decimal", v: "0.000" }, { type: "decimal" }, EN)).toBe("0");
 	});
 
-	it("writes zero, and a number its places hold, as before; one they would move by more than a tenth keeps its figures", () => {
+	it("writes zero, and a number its places hold, as before (a whole amount without cents, as an exact one); one they would move by more than a tenth keeps its figures", () => {
 		const float = { type: "float" as const };
 		expect(formatCell(0, float, EN)).toBe("0");
 		expect(formatCell(0.005, float, EN)).toBe("0.005");
@@ -107,7 +107,8 @@ describe("formatCell", () => {
 		expect(formatCell(0, { ...float, format: "percent" }, EN)).toBe("0%");
 		expect(formatCell(0.06, { ...float, format: "percent" }, EN)).toBe("0.06%");
 		expect(formatCell(0.5, { ...float, format: "percent" }, EN)).toBe("0.5%");
-		expect(formatCell(0, { ...float, unit: "USD" }, EN)).toBe("$0.00");
+		expect(formatCell(0, { ...float, unit: "USD" }, EN)).toBe("$0");
+		expect(formatCell(1200, { ...float, unit: "USD" }, EN)).toBe("$1,200");
 		expect(formatCell(12.5, { ...float, unit: "USD" }, EN)).toBe("$12.50");
 	});
 

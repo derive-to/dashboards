@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { measure } from "../src/index";
 
-// One case for each rule of how a number is written: a true minus sign, never a minus on a
-// value that rounds to nothing, and money in full with its cents only when it has any.
+// One case for each rule of how a number is written: a true minus sign, never a minus on zero,
+// a value that is not zero never written as zero, and money in full with its cents only when it
+// has any. Every rule is core's one writer's (`core/laws/numbers.ts` holds them all).
 
 const percent = measure("Change", { percent: true });
 const money = measure("Revenue", { currency: "USD" });
@@ -18,10 +19,12 @@ describe("a number written by a measure", () => {
 	});
 
 	it.each([
-		["a percent", percent.text(-0.0001), "0%"],
-		["a percent, short", percent.tick(-0.00001), "0%"],
-		["money", money.text(-0.001), "$0"],
-	])("that rounds to nothing has no minus: %s", (_name, written, expected) => {
+		["a percent of zero below it", percent.text(-0), "0%"],
+		["money of zero below it", money.text(-0), "$0"],
+		["a percent", percent.text(-0.0001), "−0.01%"],
+		["a percent, short", percent.tick(-0.00001), "−0.001%"],
+		["money", money.text(-0.001), "−$0.001"],
+	])("is zero with no minus, and never zero when it is not: %s", (_name, written, expected) => {
 		expect(written).toBe(expected);
 	});
 

@@ -1,7 +1,7 @@
-import type { ResultCell, ResultColumn } from "@derive-to/dashboards-core";
+import { cellDigits, type ResultCell, type ResultColumn } from "@derive-to/dashboards-core";
 import { isNumeric, isValue } from "../columns";
 import { rawCellText } from "../format";
-import { compareExact, digitsOf } from "./exact";
+import { compareExact } from "./exact";
 import { isSummary } from "./table-scale";
 
 // A viewer's own order for a table's rows: a click on a column's header sorts by it. It is the
@@ -61,7 +61,7 @@ function byNumber(cells: readonly ResultCell[], floats: readonly number[]): Comp
 		if (p !== q) return p < q ? -1 : 1;
 		// Two floats that are equal are equal: only an exact amount has digits a float lost.
 		if (typeof cells[a] === "number" && typeof cells[b] === "number") return 0;
-		const [x, y] = [digitsOf(cells[a]), digitsOf(cells[b])];
+		const [x, y] = [cellDigits(cells[a]), cellDigits(cells[b])];
 		return x !== undefined && y !== undefined ? compareExact(x, y) : 0;
 	};
 }

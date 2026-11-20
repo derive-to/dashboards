@@ -14,7 +14,7 @@ export function seeded(seed: number): () => number {
 }
 
 /** A whole number from 0 up to, not including, `n`. */
-export const below = (random: () => number, n: number) => Math.floor(random() * n);
+const below = (random: () => number, n: number) => Math.floor(random() * n);
 
 /** Decimal text as Postgres writes `numeric`: a sign, up to 30 whole digits, up to 6 places. */
 export function decimalText(random: () => number): string {
@@ -23,15 +23,4 @@ export function decimalText(random: () => number): string {
 	const places = below(random, 7);
 	const sign = random() < 0.4 ? "-" : "";
 	return `${sign}${whole}${places === 0 ? "" : `.${digits(places)}`}`;
-}
-
-/**
- * A float of any size a tile shows: a mantissa from 1 to 10 at a power of ten from 10^-9 to
- * 10^9, with a sign, and often one close to a rounding line (0.0049, 0.0051).
- */
-export function floatOf(random: () => number): number {
-	const power = below(random, 19) - 9;
-	const mantissa = random() < 0.3 ? 5 + (random() - 0.5) * 0.4 : 1 + random() * 9;
-	const sign = random() < 0.3 ? -1 : 1;
-	return sign * Number((mantissa * 10 ** power).toPrecision(6));
 }

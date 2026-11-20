@@ -19,10 +19,10 @@ export type Axis = { ticks: readonly Tick[]; reads: Pick<Measure, "text" | "tick
 /** The scale fitted from the marks: the places of the two anchors it was fitted through, and the value at a place. */
 export type Fitted = { from: number; to: number; value: (at: number) => number };
 
-/** Whether a tick's words are a number ("$1.2K", "−4.5%", "2026", "5E−7"), not a name ("Mar", "Q3"). */
+/** Whether a tick's words are a number ("$1.2K", "−4.5%", "5K%", "2026", "5E−7"), not a name ("Mar", "Q3"). */
 export const numeric = (text: string) =>
 	/\d/u.test(text) &&
-	!/\p{L}/u.test(text.replace(/[KMBT]$/u, "").replace(/(?<=\d)E(?=[−-]?\d)/u, ""));
+	!/\p{L}/u.test(text.replace(/[KMBT](?=%?$)/u, "").replace(/(?<=\d)E(?=[−-]?\d)/u, ""));
 
 /** Every text of some marks, a group's children too. */
 const textsIn = (nodes: readonly SceneNode[]) =>

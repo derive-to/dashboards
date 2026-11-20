@@ -1,12 +1,13 @@
 import {
+	cellDigits,
 	isMark,
+	movePoint,
 	type ResultCell,
 	type ResultColumn,
 	type TileAnswer,
 } from "@derive-to/dashboards-core";
 import { isNumeric } from "../columns";
 import type { Messages } from "../messages";
-import { digitsOf, moved } from "../renderers/exact";
 
 // A tile's answer as CSV: what the tile shows, as data a spreadsheet reads. Numbers are written
 // as their own digits, never as the tile formats them, so an exact amount keeps every digit
@@ -36,7 +37,9 @@ function headingOf(column: ResultColumn): string {
  * no value is put through a float on the way.
  */
 const written = (digits: string, column: ResultColumn) =>
-	column.format === "percent" ? `${column.fraction === true ? moved(digits, 2) : digits}%` : digits;
+	column.format === "percent"
+		? `${column.fraction === true ? movePoint(digits, 2) : digits}%`
+		: digits;
 
 /**
  * One cell: nothing for no value, the fold's word for a mark, true or false, a number's own
@@ -50,7 +53,7 @@ function cellText(cell: ResultCell, column: ResultColumn, words: Words): string 
 	// A fold's word is the host's own text, so it is guarded as any text is.
 	if (isMark(cell)) return guarded(cell.mark === "all" ? words.total : words.other);
 	if (typeof cell === "boolean") return String(cell);
-	const digits = typeof cell === "string" && !isNumeric(column) ? undefined : digitsOf(cell);
+	const digits = typeof cell === "string" && !isNumeric(column) ? undefined : cellDigits(cell);
 	if (digits !== undefined) return written(digits, column);
 	return guarded(typeof cell === "object" ? cell.v : String(cell));
 }

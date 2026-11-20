@@ -16,8 +16,10 @@ import { barsFromZero, paintsOff, palette, wayIn } from "./scene-reads";
  * the arbitraries give; the table of every kind checks a chart in another locale.
  */
 function percentIn(text: string): number | null {
-	const digits = /(\d[\d,]*(?:\.\d+)?)%/u.exec(text)?.[1];
-	return digits === undefined ? null : Number(digits.replaceAll(",", "")) / 100;
+	const found = /(\d[\d,]*(?:\.\d+)?)(?:E([−-]?\d+))?%/u.exec(text);
+	if (found === null) return null;
+	const power = Number((found[2] ?? "0").replace("−", "-"));
+	return Number(`${(found[1] ?? "").replaceAll(",", "")}e${String(power - 2)}`);
 }
 
 /**
@@ -53,24 +55,22 @@ export const markedDrops = (scene: Scene): number[] =>
 	of(scene, "leak", "text").map((node) => rowBelow(scene)(node.y));
 
 /**
- * Whether a share is written truly. One written as under a least ("<0.1%") is a share that is
- * not nothing, below that least. Any other is the share to the tenth it is written to, and is
- * written as nothing only when it is nothing.
+ * Whether a share is written truly: within a tenth of itself, as every number is (a share too
+ * small for a float is read by its parts), and written as nothing only when it is nothing.
  */
-function closeTo(text: string, written: number, part: number, whole: number): boolean {
+function closeTo(written: number, part: number, whole: number): boolean {
 	const rate = part / whole;
-	// A positive count can survive even when division rounds its share to zero.
-	if (/<\d/u.test(text)) return written === 0.001 && part > 0 && rate < written;
-	const near = Math.abs(written - rate) <= 0.0005 * (1 + 1e-9) + 1e-9 * rate;
+	const near =
+		Math.abs(written - rate) <= 0.1 * rate * (1 + 1e-9) || (rate === 0 && part > 0 && written > 0);
 	const matchesZero = (written === 0) === (part === 0);
 	return Number.isFinite(rate) && near && matchesZero;
 }
 
 /**
  * Every share written between two rows that is not the share the lower row's step kept of the
- * upper's, to the tenth of a percent it is written to, or whose arrow does not point the way its
+ * upper's as it is written, or whose arrow does not point the way its
  * own number reads against 100% (no arrow at 100%). A share that is not nothing is never
- * written as nothing: too small for a tenth of a percent, it is written as under one. A share
+ * written as nothing, and is within a tenth of itself, as every number is. A share
  * written where its two steps do not both have a value, the upper above zero, is wrong too.
  * Read from the drawn text alone.
  */
@@ -82,7 +82,7 @@ export function ratesMiswritten(scene: Scene, steps: readonly FunnelStep[]): str
 		const before = countOf(steps[i - 1]);
 		const written = percentIn(node.text);
 		if (value === null || before === null || before <= 0 || written === null) return [node.text];
-		const close = closeTo(node.text, written, value, before);
+		const close = closeTo(written, value, before);
 		return close && wayIn(node.text) === Math.sign(written - 1) ? [] : [node.text];
 	});
 }

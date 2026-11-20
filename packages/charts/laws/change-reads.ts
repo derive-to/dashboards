@@ -1,3 +1,4 @@
+import { numberWriters } from "@derive-to/dashboards-core";
 import { BAD, GOOD, type Measure, MUTED, type Points } from "../src/index";
 
 // How a change is written and read, as the laws state it apart from `src`: which way it reads
@@ -54,9 +55,10 @@ export function paintFor(way: number, better: "up" | "down" | undefined, neutral
 	return way > 0 === (better === "up") ? GOOD : BAD;
 }
 
-/** A percent as the laws write one, apart from `src`: to a tenth of a percent, in the laws' locale. */
-export const percentRead = (share: number) =>
-	new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 1 }).format(share);
+/** A percent as every writer of the library writes one (core's one writer), in the laws' locale. */
+const EN = numberWriters()("en-US");
+export const percentRead = (share: number): string =>
+	EN.text(share, { format: "percent", fraction: true });
 
 /** Each time a text says a change was better or worse, in the order it says them. */
 export const worthsIn = (text: string) =>

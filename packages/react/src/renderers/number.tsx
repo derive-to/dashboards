@@ -1,6 +1,7 @@
 import {
 	displayOf,
 	isMark,
+	MINUS,
 	type ResultCell,
 	type ResultColumn,
 	roleOf,
@@ -9,7 +10,6 @@ import { type CSSProperties, useId } from "react";
 import { isValue } from "../columns";
 import { formatCell } from "../format";
 import { formatHeadline } from "../headline";
-import { MINUS } from "../numbers";
 import { answerIds } from "./entries";
 import { type Difference, exactDifference, exactDigits } from "./exact";
 import type { TileRendererProps } from "./props";

@@ -1,11 +1,13 @@
+import { MINUS, type NumberShape, numberWriters } from "@derive-to/dashboards-core";
 import type { Measure, Series } from "./types";
 
 // How numbers are written, and what follows from how they are written. `measure` makes a
 // measure for data that comes with no semantic layer (inside Derive Dashboards a measure is
 // made from the answer's column instead, which already says its unit, whether it is a rate, and
-// how the product formats it). The rest reads numbers as a reader does: a host's own text for
-// a value, and which of two written numbers is the larger, so a chart never says of two
-// numbers that read alike that one is more.
+// how the product formats it). Both write by core's one writer of numbers, as the React kit
+// does. The rest reads numbers as a reader does: a host's own text for a value, and which of two
+// written numbers is the larger, so a chart never says of two numbers that read alike that one
+// is more.
 
 export type MeasureStyle = {
 	/** An ISO 4217 code: the values are money. */
@@ -18,81 +20,30 @@ export type MeasureStyle = {
 	locale?: string;
 };
 
-/** The minus sign a number is written with: the true one, as wide as a plus, not a hyphen. */
-const typeset = (text: string) => text.replace("-", "\u2212");
-
-/** What every form of a measure's numbers shares: its unit, and how nothing and whole numbers are written. */
-function unitOf(style: MeasureStyle): Intl.NumberFormatOptions {
-	const unit: Intl.NumberFormatOptions =
-		style.currency === undefined
-			? style.percent === true
-				? { style: "percent" }
-				: {}
-			: { style: "currency", currency: style.currency };
-	return {
-		...unit,
-		// A value that rounds to nothing is written as nothing, never as "-0%".
-		signDisplay: "negative",
-		// Stated outright: some runtimes give money two decimals in the short form unless told.
-		minimumFractionDigits: 0,
-	};
+/** What a measure's style says of how its numbers are written, as core's writer reads a column. */
+function shapeOf(style: MeasureStyle): NumberShape {
+	if (style.percent === true) return { format: "percent", fraction: true };
+	return style.currency === undefined ? {} : { unit: style.currency };
 }
 
-/** How a measure's numbers are written in full: money keeps its cents when it has any ($4.99), and drops them when it has none ($1,200). */
-function fullOf(style: MeasureStyle): Intl.NumberFormatOptions {
-	if (style.currency !== undefined)
-		return {
-			minimumFractionDigits: 2,
-			maximumFractionDigits: 2,
-			trailingZeroDisplay: "stripIfInteger",
-		};
-	return { maximumFractionDigits: style.percent === true ? 1 : 2 };
-}
-
-/** Below this a plain number has no figure left in two decimals: 0.0031 would be written "0". */
-const FINE = 0.1;
-/** Below this a number's leading zeros run long, and it is written by its power of ten. */
-const MINUTE = 1e-6;
+/** The charts' number writer for each locale, made once: every chart of a page writes by one. */
+export const writerIn = numberWriters();
 
 /**
- * How a plain number too small for two decimals is written: by its first two figures (0.0031,
- * never "0"), and by its power of ten when even those sit past a run of zeros (5E−324), so a
- * value that is not zero is never written as zero and a fall from 0.0042 to 0.0031 is not
- * called no change. Money keeps its cents and a percent its tenths, by their own conventions,
- * and whole things have no fractions: for those, and for any number a tenth or more, nothing.
+ * A measure whose values are plain numbers, money or percents, written by core's one writer of
+ * numbers, as the React kit writes a cell and a tick: to its places (two, or its currency's own)
+ * while they hold the value within a tenth of itself, else by its first figures, so nothing that
+ * is not zero reads as zero; every negative with a true minus; a tick in three figures, short.
  */
-function fineOf(style: MeasureStyle, unit: Intl.NumberFormatOptions) {
-	const plain = style.currency === undefined && style.percent !== true && style.whole !== true;
-	const figures = { ...unit, maximumSignificantDigits: 2 };
-	const small = new Intl.NumberFormat(style.locale, figures);
-	const minute = new Intl.NumberFormat(style.locale, { ...figures, notation: "scientific" });
-	return (value: number): string | undefined => {
-		const size = Math.abs(value);
-		if (!plain || !(size > 0) || size >= FINE) return undefined;
-		return (size < MINUTE ? minute : small).format(value);
-	};
-}
-
-/** A measure whose values are plain numbers, money or percents, formatted by the locale's rules. */
 export function measure(label: string, style: MeasureStyle = {}): Measure {
-	const unit = unitOf(style);
 	const percent = style.percent === true;
-	const compact = new Intl.NumberFormat(style.locale, {
-		...unit,
-		...(percent ? {} : { notation: "compact" as const }),
-		maximumFractionDigits: 1,
-	});
-	const whole = new Intl.NumberFormat(style.locale, { ...unit, maximumFractionDigits: 0 });
-	// Whole percents read cleanly (67%); below 10% one decimal keeps small rates apart (4.5%).
-	const short = (value: number) =>
-		percent && Math.abs(value) >= 0.1 ? whole.format(value) : compact.format(value);
-	const full = new Intl.NumberFormat(style.locale, { ...unit, ...fullOf(style) });
-	const fine = fineOf(style, unit);
+	const writer = writerIn(style.locale);
+	const shape = shapeOf(style);
 	return {
 		label,
 		...(percent ? { share: true } : {}),
-		tick: (value) => typeset(fine(value) ?? short(value)),
-		text: (value) => typeset(fine(value) ?? full.format(value)),
+		tick: (value) => writer.tick(value, shape),
+		text: (value) => writer.text(value, shape),
 		...(style.whole === undefined ? {} : { whole: style.whole }),
 		// A percent is a rate: it is never summed.
 		additive: style.additive ?? !percent,
@@ -105,7 +56,8 @@ export type Percent = (share: number) => string;
 
 /**
  * How a share of a whole is written wherever a chart says one (a step's share of the first, a
- * bin's share of all values, a change): the full form of a percent, 66.7%.
+ * bin's share of all values, a change): a percent in full, as every percent is written (67%,
+ * 4.5%, 0.06%).
  */
 export function percentText(locale?: string): Percent {
 	return measure("", { percent: true, ...(locale === undefined ? {} : { locale }) }).text;
@@ -129,8 +81,8 @@ export function textAt(series: Series, index: number): string | undefined {
 export type Points = (size: number) => string;
 
 /** A size with the sign of the way it went: "+4 pts", "−4 pts", and as it is for no change. */
-export const signed = (sign: number, size: string) =>
-	sign > 0 ? `+${size}` : sign < 0 ? `−${size}` : size;
+export const signed = (sign: number, size: string): string =>
+	sign > 0 ? `+${size}` : sign < 0 ? `${MINUS}${size}` : size;
 
 /** A change as it is written, with no sign, and which way it reads as having gone: above zero up, below it down, zero for no change. */
 export type Written = { text: string | undefined; sign: number };

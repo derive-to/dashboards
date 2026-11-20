@@ -103,3 +103,26 @@ describe("Other's change at the extremes", () => {
 		expect(filled).toEqual(expected);
 	});
 });
+
+describe("Other's change from exact cells", () => {
+	const exact = (v: string) => ({ t: "decimal" as const, v });
+	const line = (total: string, kept: string, other: string): Answered => ({
+		...breakdown(0, 0, 0),
+		rows: [
+			["Core", exact(kept), exact(kept), 0, 0],
+			[{ mark: "other" }, exact(other), null, null, null],
+			[{ mark: "all" }, exact(total), exact(total), 0, 0],
+		],
+	});
+
+	it("reads every cell's numbers by core's one reader, an exponent written out", () => {
+		const row = otherChange(line("1.5E+2", "100.25", "0.0000001")).rows[1];
+		expect(row).toEqual([
+			{ mark: "other" },
+			exact("0.0000001"),
+			exact("49.7500000"),
+			exact("-49.7499999"),
+			exact("49.7499999"),
+		]);
+	});
+});

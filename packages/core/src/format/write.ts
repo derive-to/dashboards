@@ -1,0 +1,70 @@
+// How a number becomes text once its digits are chosen: by Intl, in the reader's locale, with
+// the one sign rule. Every number the library writes goes through `writeStyled`.
+
+/** The minus sign every number is written with: the true one (U+2212), as wide as a plus, not a hyphen. */
+export const MINUS = "−";
+
+/** A number as Intl takes it: a float, or decimal text that Intl formats exactly (ES2023 NumberFormat v3). */
+export type Writable = number | `${number}`;
+
+/** Intl's number format for a style, made once by whoever holds the cache. */
+export type Formats = (style: Intl.NumberFormatOptions) => Intl.NumberFormat;
+
+/**
+ * Number formats in one locale, each made once: making one costs fifty times a format, and a
+ * table or a chart would make one for every cell. The cache is the caller's, never the module's.
+ */
+export function formatsIn(locale: string | undefined): Formats {
+	const made = new Map<string, Intl.NumberFormat>();
+	return (style) => {
+		const key = JSON.stringify(style);
+		const format =
+			made.get(key) ?? new Intl.NumberFormat(locale, { signDisplay: "negative", ...style });
+		made.set(key, format);
+		return format;
+	};
+}
+
+/** Whether a part of a written number is its sign, wherever the locale writes it, or its exponent's. */
+const isSign = (type: string) => type === "minusSign" || type === "exponentMinusSign";
+
+/**
+ * A number in a style, with the sign rule: a negative is written with a true minus, in the place
+ * and with the marks the locale writes its own sign. Only a negative pays for reading the parts.
+ */
+export function writeStyled(
+	formats: Formats,
+	style: Intl.NumberFormatOptions,
+	value: Writable,
+): string {
+	const format = formats(style);
+	const written = format.format(value);
+	if (!written.includes("-")) return written;
+	// Intl types `formatToParts` as taking a number or bigint; it reads decimal text as `format` does.
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion
+	const parts = format.formatToParts(value as number);
+	return parts.map((p) => (isSign(p.type) ? p.value.replace("-", MINUS) : p.value)).join("");
+}
+
+/** A unit that is an ISO 4217 currency code ("USD"); undefined for any other unit. */
+export function currencyOf(unit: string | undefined): string | undefined {
+	return unit !== undefined && /^[A-Z]{3}$/u.test(unit) ? unit : undefined;
+}
+
+/**
+ * The places a number with a fraction is written to: two, or its currency's own where that
+ * has more, as a dinar has three. A thousandth of a dinar is not rounded away as a cent's part.
+ */
+export const placesIn = (formats: Formats, currency: string | undefined): number =>
+	currency === undefined
+		? 2
+		: Math.max(
+				2,
+				formats({ style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2,
+			);
+
+/** The style of an amount of a currency, which drops its cents when it has none ($1,200, $4.50). */
+export const moneyOf = (currency: string | undefined): Intl.NumberFormatOptions =>
+	currency === undefined
+		? {}
+		: { style: "currency", currency, trailingZeroDisplay: "stripIfInteger" };
