@@ -67,3 +67,15 @@ export const byKey = (points: ReadonlyMap<string, number>) => (stop: HoverStop) 
  */
 export const noValue = (value: number | null | undefined) =>
 	value === null || value === undefined || !Number.isFinite(value);
+
+/**
+ * The row an item of a stop opens, with the series it is a value of: that series' row at the
+ * stop's point; none for an item no one row stands behind.
+ */
+export function rowOf(plan: Plan, stop: HoverStop, item: HoverItem) {
+	const point = plan.pointOf(stop);
+	const series = plan.seriesOf?.(item, stop);
+	const row =
+		point === undefined || series === undefined ? undefined : plan.drawn.rowAt(point, series.key);
+	return row === undefined || series === undefined ? undefined : { row, series };
+}

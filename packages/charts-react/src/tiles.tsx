@@ -7,7 +7,8 @@ import {
 } from "@derive-to/dashboards-react";
 import { useMemo } from "react";
 import { Chart } from "./Chart";
-import { type Kind, type Plan, planOf, rowOf } from "./plan";
+import type { Planner } from "./plan-of";
+import { type Plan, rowOf } from "./plan-parts";
 import { itemText } from "./Reader";
 import { noteOf } from "./words";
 
@@ -75,22 +76,19 @@ export const chartWords = (messages: Messages): Words => ({
  * the chart's box. The chart lays the picture over the note inline, so it holds without any
  * stylesheet; its look (the tooltip, the focus ring) is in `chart.css`, and its reader table stays out of layout even without the theme.
  */
-function Tile({ props, kind }: { props: TileRendererProps; kind: Kind }) {
+export function Tile({ props, plan: planned }: { props: TileRendererProps; plan: Planner }) {
 	const { answer, slots, locale, messages, widget } = props;
 	// The plan is made again only when the answer or how it reads changes, so its `draw` is stable.
 	const plan = useMemo(
 		() =>
-			planOf(
-				{
-					answer,
-					messages,
-					widget,
-					...(slots === undefined ? {} : { slots }),
-					...(locale === undefined ? {} : { locale }),
-				},
-				kind,
-			),
-		[answer, slots, locale, messages, widget, kind],
+			planned({
+				answer,
+				messages,
+				widget,
+				...(slots === undefined ? {} : { slots }),
+				...(locale === undefined ? {} : { locale }),
+			}),
+		[answer, slots, locale, messages, widget, planned],
 	);
 	const words = useMemo(() => chartWords(messages), [messages]);
 	const said =
@@ -129,31 +127,3 @@ function Tile({ props, kind }: { props: TileRendererProps; kind: Kind }) {
 		</Chart>
 	);
 }
-
-/** Values over time as lines; by category, bars in the answer's order. */
-export const LineTile = (props: TileRendererProps) => <Tile props={props} kind="line" />;
-
-/** Values over time as columns; by category, ranked bars, each with a tick where the widget names what it is read against. */
-export const BarTile = (props: TileRendererProps) => <Tile props={props} kind="bar" />;
-
-/** Values over time as a stacked area where they add up, lines where they do not; by category, bars. */
-export const AreaTile = (props: TileRendererProps) => <Tile props={props} kind="area" />;
-
-/** A small chart for each series over time, on one scale; by category, bars. */
-export const MultiplesTile = (props: TileRendererProps) => <Tile props={props} kind="multiples" />;
-
-/** One value by two fields, each cell shaded by its value. */
-export const HeatmapTile = (props: TileRendererProps) => <Tile props={props} kind="heatmap" />;
-
-/** Steps in order, each read against the first and the one before it. */
-export const FunnelTile = (props: TileRendererProps) => <Tile props={props} kind="funnel" />;
-
-/** The tiles drawn by the charts package: `<DashboardsProvider renderers={CHARTS_RENDERERS}>`. */
-export const CHARTS_RENDERERS = {
-	line: LineTile,
-	bar: BarTile,
-	area: AreaTile,
-	multiples: MultiplesTile,
-	heatmap: HeatmapTile,
-	funnel: FunnelTile,
-};
