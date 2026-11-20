@@ -3,6 +3,7 @@
 import type { DrillItem } from "@derive-to/dashboards-core";
 import type { ItemFor as ItemsOf } from "./drill/item-type";
 
+export { bucketName, isRunning } from "./bucket-name";
 export { WidgetPreview } from "./builder/Preview";
 export { type Builder, useBuilder } from "./builder/useBuilder";
 export { WidgetBuilder, type WidgetBuilderProps } from "./builder/WidgetBuilder";
@@ -98,6 +99,7 @@ export {
 export { pointCell, pointText, rowAt } from "./series-points";
 export { chartColors, type SeriesSlots, type SplitSeries, seriesSlots } from "./series-slots";
 export { Tile } from "./Tile";
+export { tapOpens, useTapPreview } from "./touch";
 // The layers <Dashboard> is made of, for a view of a host's own: the dashboard and its
 // current version, its tiles as they stream in, and the whole board (view, draft, review, panels).
 export { useBoard } from "./useBoard";

@@ -1,6 +1,6 @@
 import { type KeyboardEvent, memo, useCallback, useMemo, useState } from "react";
+import { useTapPreview } from "../touch";
 import type { Bar } from "./Bars";
-import { useTouchPreview } from "./trend-touch";
 import { ENGLISH_DRILL, RECORD_PAGES } from "./words";
 
 type Period = { bar: Bar; selection?: string | undefined };
@@ -17,6 +17,8 @@ const periodName = (bar: Bar) => (bar.note === undefined ? bar.name : `${bar.nam
 type MarkProps = Period & {
 	index: number;
 	onOpen: TrendProps["onOpen"];
+	/** The touch model (`touch.ts`): a finger's first tap shows the period, the second opens it. */
+	tap: (index: number, open: () => void) => void;
 	active: boolean;
 	tabIndex: number;
 	onFocus: (index: number) => void;
@@ -60,8 +62,11 @@ const Mark = memo(function Mark(props: MarkProps) {
 					type="button"
 					aria-label={label}
 					tabIndex={props.tabIndex}
-					onClick={() => {
-						props.onOpen(selection);
+					onClick={(event) => {
+						event.currentTarget.focus({ preventScroll: true });
+						props.tap(index, () => {
+							props.onOpen(selection);
+						});
 					}}
 				>
 					{column}
@@ -77,6 +82,7 @@ const Marks = memo(function Marks(
 		entry: number;
 		onFocus: MarkProps["onFocus"];
 		onHover: MarkProps["onHover"];
+		tap: MarkProps["tap"];
 	},
 ) {
 	return props.bars.map((period, i) => (
@@ -88,6 +94,7 @@ const Marks = memo(function Marks(
 			active={i === props.active}
 			tabIndex={i === props.entry ? 0 : -1}
 			onOpen={props.onOpen}
+			tap={props.tap}
 			onHover={props.onHover}
 			onFocus={props.onFocus}
 		/>
@@ -145,7 +152,7 @@ function Axis({ bars }: Pick<TrendProps, "bars">) {
 
 function TrendPage(props: TrendProps) {
 	const p = usePeriods(props.bars);
-	const { selected, handlers } = useTouchPreview();
+	const { shown: selected, handlers, tap } = useTapPreview<number>();
 	const touched = selected === null ? undefined : props.bars[selected];
 	const selection = touched?.bar === p.active ? touched?.selection : undefined;
 	return (
@@ -183,6 +190,7 @@ function TrendPage(props: TrendProps) {
 					entry={p.entry}
 					onHover={p.setHover}
 					onFocus={p.focusMark}
+					tap={tap}
 				/>
 			</ol>
 			<Axis bars={props.bars} />
