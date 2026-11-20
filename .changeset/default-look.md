@@ -18,4 +18,4 @@ The neutral colours take a slight cool tint and dark mode a deeper surface. Card
 
 `THEMES` in `derive-dashboards/charts` carries the same colours for charts drawn outside a page.
 
-On a phone a tile's padding is smaller, so a chart keeps the width. A dashboard's title and the Filter button have tooltips: the name in full, and the F key.
+On a phone a tile's padding is smaller and a tile that is not a number is at least four rows tall, so a chart keeps a plot worth reading. A dashboard's title and the Filter button have tooltips: the name in full, and the F key.
