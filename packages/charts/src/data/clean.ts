@@ -6,15 +6,33 @@ import type { Series, TimeTable, Value } from "./types";
 // chart can draw. Every kind reads its data through here, so such a number is treated as
 // missing: its place is left empty, and it never reaches a scale or a path.
 
-/** The value when it can be drawn, else none. */
-export function drawable(value: unknown): Value {
+/**
+ * A path from where a value was given: the field as the caller wrote it, with a `#` for each
+ * index, each replaced by the next index (`rows[#].value` and 3 is `rows[3].value`).
+ */
+const pathOf = (field: string, indices: readonly number[]) => {
+	let next = 0;
+	return field.replaceAll("#", () => String(indices[next++] ?? "#"));
+};
+
+/** A number worked out from drawn values when it can be drawn, else none: a quotient may be infinite. */
+export const finiteOrNone = (value: number): Value => (Number.isFinite(value) ? value : null);
+
+/**
+ * A value as given when it can be drawn, else none. A value that is not a number (a database
+ * string) is refused with a `ChartInputError` whose `field` is the value's own path, so the
+ * caller can find it (`series[1].values[0]`): `field` names where it was given, a `#` for each
+ * index, and the path is written only when a value is refused, never for the millions that are
+ * fine.
+ */
+export function drawable(value: unknown, field: string, i = -1, j = -1): Value {
 	if (value === null || value === undefined) return null;
 	if (typeof value !== "number")
 		throw new ChartInputError(
-			"value",
+			pathOf(field, [i, j]),
 			"Expected a number or null. Convert database strings before drawing.",
 		);
-	return Number.isFinite(value) ? value : null;
+	return finiteOrNone(value);
 }
 
 /** A series can omit trailing values. An extra value cannot be placed on the time axis. */
@@ -30,8 +48,12 @@ function cleanSeries(series: Series, index: number, buckets: number): Series {
 	}
 	return {
 		...rest,
-		values: series.values.map((value) => drawable(value)),
-		...(previous === undefined ? {} : { previous: previous.map((value) => drawable(value)) }),
+		values: series.values.map((value, i) => drawable(value, "series[#].values[#]", index, i)),
+		...(previous === undefined
+			? {}
+			: {
+					previous: previous.map((value, i) => drawable(value, "series[#].previous[#]", index, i)),
+				}),
 	};
 }
 

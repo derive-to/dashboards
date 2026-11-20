@@ -17,6 +17,11 @@ export type Words = {
 	/** Says how many rows, panels or series there was no room to draw. */
 	more: (count: number) => string;
 	/**
+	 * Names what there was no room to draw, where it would have been: the first few by name
+	 * (`named`), the rest counted (`more`, the count). English when left out.
+	 */
+	notShown?: (named: readonly string[], more: number) => string;
+	/**
 	 * Beside a period drawn in one column with others, in a chart of more periods than pixels:
 	 * how many periods the column is the average of. English when left out.
 	 */
@@ -55,6 +60,8 @@ export const ENGLISH: AllWords = {
 	versus: (what) => `vs ${what}`,
 	partial: "part of the period",
 	more: (count) => `and ${String(count)} more`,
+	notShown: (named, more) =>
+		`Not shown: ${[...named, ...(more > 0 ? [`${String(more)} more`] : [])].join(", ")}`,
 	averaged: (count) => `drawn as an average of ${String(count)}`,
 	merged: (count, grain, approximate) =>
 		"Each column is the average of " +

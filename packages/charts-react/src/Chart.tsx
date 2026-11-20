@@ -233,7 +233,7 @@ export function Chart(props: ChartProps) {
 					pages={props.tablePages}
 				/>
 			)}
-			<Live said={liveText(lit, stop, { said: spoken, noValue: props.noValue })} />
+			<Live said={liveText(lit, stop, { said: spoken, noValue: props.noValue, scene })} />
 			{described === undefined ? null : (
 				<div id={described} className="dd-sr-only" style={readerStyle}>
 					{props.instruction}

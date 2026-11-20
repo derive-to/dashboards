@@ -1,5 +1,5 @@
-import type { HoverColumn } from "@derive-to/dashboards-charts";
 import { type CSSProperties, useId, useState } from "react";
+import type { Table, TableRow } from "./table";
 
 /** Words for navigating a chart table that needs more than one page. */
 export type ReaderPages = {
@@ -13,29 +13,27 @@ const ENGLISH: ReaderPages = {
 	range: (first, last, total, axis) =>
 		`${axis === "rows" ? "Rows" : "Columns"} ${String(first)}–${String(last)} of ${String(total)}`,
 };
-type Data = {
-	rows: (HoverColumn & { cells: (string | undefined)[] })[];
-	columns: readonly HoverColumn[];
-	heading?: string | undefined;
-};
 type Props = {
-	data: Data;
+	table: Table;
 	caption: string | undefined;
 	noValue: string;
 	words: ReaderPages | undefined;
 	hidden: CSSProperties;
 };
 
-/** Bound the mounted cells in both directions. Each page is a rectangle of the original table. */
+/**
+ * Bound the mounted cells in both directions. Each page is a rectangle of the original table,
+ * and only its rows are made: a table of 10,000 rows writes the values of one page.
+ */
 const CELLS = 512;
 const WIDE = 32;
 const TALL = 100;
 
-function windowOf(data: Data, chosen: number) {
+function windowOf(data: Table, chosen: number) {
 	const width = Math.max(1, Math.min(WIDE, data.columns.length));
 	const height = Math.min(TALL, Math.floor(CELLS / width));
 	const across = Math.max(1, Math.ceil(data.columns.length / width));
-	const pages = across * Math.ceil(data.rows.length / height);
+	const pages = across * Math.ceil(data.size / height);
 	const page = Math.max(0, Math.min(chosen, pages - 1));
 	const left = (page % across) * width;
 	const top = Math.floor(page / across) * height;
@@ -45,7 +43,9 @@ function windowOf(data: Data, chosen: number) {
 		left,
 		top,
 		across,
-		rows: data.rows.slice(top, top + height),
+		rows: Array.from({ length: Math.max(0, Math.min(height, data.size - top)) }, (_r, i) =>
+			data.row(top + i),
+		).filter((row): row is TableRow => row !== undefined),
 		columns: data.columns.slice(left, left + width),
 	};
 }
@@ -94,16 +94,16 @@ function Grid({
 
 type Controls = {
 	view: Window;
-	data: Data;
+	data: Table;
 	words: ReaderPages;
 	choose: (page: number) => void;
 	focus: (focused: boolean) => void;
 	id: string;
 };
 
-function pageLabel(view: Window, data: Data, words: ReaderPages) {
+function pageLabel(view: Window, data: Table, words: ReaderPages) {
 	return [
-		words.range(view.top + 1, view.top + view.rows.length, data.rows.length, "rows"),
+		words.range(view.top + 1, view.top + view.rows.length, data.size, "rows"),
 		...(view.across === 1
 			? []
 			: [
@@ -157,7 +157,7 @@ function PageControls({ view, data, words, choose, focus, id }: Controls) {
 	);
 }
 
-export function ReaderPage({ data, caption, noValue, words = ENGLISH, hidden }: Props) {
+export function ReaderPage({ table: data, caption, noValue, words = ENGLISH, hidden }: Props) {
 	const [chosen, choose] = useState(0);
 	const [focused, focus] = useState(false);
 	const id = useId();

@@ -7,7 +7,7 @@ import { layoutOf } from "./grid-layout";
 import { cellNodes, emptyNodes, type GridAt, heads, sides } from "./grid-marks";
 import { fitTimeGrid } from "./grid-time";
 import { describeGrid, matrixOf, stopsOf } from "./grid-words";
-import { hasRoom, rowsMore } from "./row-chart";
+import { hasRoom, leftOf, leftOut, rowsMore } from "./row-chart";
 
 // A grid of values, each cell shaded by its value: retention by cohort and month, activity by
 // weekday and hour. One hue, light to dark. A cell says its number only when the number fits,
@@ -55,18 +55,20 @@ export function gridChart(given: GridData, options: GridOptions, env: Env): Scen
 		deepest: (options.slot ?? 0) === 0 ? MARK.deepest : MARK.deepestAny,
 		env,
 	};
+	const left = leftOut(data.rows, layout.kept);
 	return {
 		width: env.width,
 		height: env.height,
 		plot,
 		summary,
+		...leftOf(left),
 		nodes: [
 			...headerNodes(env, options),
 			...heads(data, options, at),
 			...sides(options, at),
 			...emptyNodes(layout),
 			...layout.filled.flatMap((cell) => cellNodes(cell, at)),
-			...rowsMore(data.rows.length - layout.kept.length, { frame, env }),
+			...rowsMore(left, { frame, env }),
 		],
 		hover: {
 			snap: "nearest",

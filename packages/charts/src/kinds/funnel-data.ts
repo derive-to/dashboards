@@ -1,4 +1,4 @@
-import { drawable } from "../data/clean";
+import { drawable, finiteOrNone } from "../data/clean";
 import { orderAsWritten, type Percent, percentText, said, topAsWritten } from "../data/format";
 import type { Named } from "../data/rows";
 import type { Measure, Value } from "../data/types";
@@ -54,8 +54,8 @@ export type Says = { measure: Measure; percent: Percent };
  * a count of people cannot be below zero, so it is a fault upstream, not a number to draw or say.
  */
 export const cleaned = (steps: readonly FunnelStep[]): FunnelStep[] =>
-	steps.map((step) => {
-		const value = drawable(step.value);
+	steps.map((step, i) => {
+		const value = drawable(step.value, "steps[#].value", i);
 		return { ...step, value: value !== null && value >= 0 ? value : null };
 	});
 
@@ -67,7 +67,7 @@ function ratio(part: Value, whole: Value | undefined): Value {
 	if (part === null || whole === undefined || whole === null || whole <= 0) return null;
 	const quotient = part / whole;
 	// Preserve positivity for the percent writer even below the smallest positive float.
-	return quotient === 0 && part > 0 ? Number.MIN_VALUE : drawable(quotient);
+	return quotient === 0 && part > 0 ? Number.MIN_VALUE : finiteOrNone(quotient);
 }
 
 /**

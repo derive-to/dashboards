@@ -1,7 +1,7 @@
 import type { Env, Header } from "../data/types";
 import { headerHeight } from "../layout/frame";
 import type { Paint, SceneNode } from "../scene/types";
-import { fitText, type TextMeasurer } from "../text/measure";
+import { fitted, type TextMeasurer } from "../text/measure";
 import { LINE, MARK, TEXT } from "../theme";
 import { dot, dotReach } from "./dot";
 import { moreLine } from "./more";
@@ -106,7 +106,7 @@ export function legend(
 	const nodes = items.flatMap((item): SceneNode[] => {
 		// A long name is cut, so one name never takes a row to itself or runs off the picture.
 		const room = Math.min(NAME_MOST, at.width - SWATCH_ROOM);
-		const label = fitText(item.label, room, TEXT.name, at.measure);
+		const { text: label, full } = fitted(item.label, room, TEXT.name, at.measure);
 		const width = SWATCH_ROOM + at.measure(label, TEXT.name);
 		if (left > 0 && left + width > at.width) {
 			left = 0;
@@ -123,6 +123,7 @@ export function legend(
 				x: x + SWATCH_ROOM,
 				y: mid,
 				text: label,
+				...(full === undefined ? {} : { full }),
 				...TEXT.name,
 				baseline: "middle",
 			},

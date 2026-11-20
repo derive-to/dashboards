@@ -4,6 +4,7 @@ import type { Box } from "../scene/types";
 import { widest } from "../text/measure";
 import { SPACE, TEXT } from "../theme";
 
+export { leftOf, leftOut } from "../marks/more";
 export {
 	rowBar,
 	rowName,
@@ -25,6 +26,8 @@ export const ROW = { most: 34, least: 20, thick: 18, between: 8 };
 /** The most of the width the names take, and the least the marks keep whatever the numbers ask. */
 const NAMES = 0.38;
 const LEAST_MARKS = 40;
+/** The least the marks keep in a chart too narrow for names: numbers come before long bars. */
+export const LEAST_BARE_MARKS = 24;
 
 export type RowFrame = {
 	/** The width the names take, and where the marks may start. */
@@ -90,18 +93,18 @@ export type Reach = { from: number; to: number; fits: boolean };
 /**
  * Where the marks run: from the names to the right edge, less the room kept past their ends for
  * the numbers written there, on the left too when a mark can run left of zero. The numbers
- * never squeeze the marks under a least width: numbers with no room are left out, and the
- * marks run the whole stretch.
+ * never squeeze the marks under a least width (`least`, 40 pixels unless a kind asks for less):
+ * numbers with no room are left out, and the marks run the whole stretch.
  */
 export function reachOf(
 	frame: RowFrame,
 	texts: readonly string[],
-	at: { env: Env; bothSides?: boolean },
+	at: { env: Env; bothSides?: boolean; least?: number },
 ): Reach {
 	const sides = at.bothSides === true ? 2 : 1;
 	// A number sits `SPACE.value` past its mark; a pixel more keeps it off the picture's edge.
 	const pad = SPACE.value + 1;
-	const cap = (at.env.width - frame.left - pad * sides - LEAST_MARKS) / sides;
+	const cap = (at.env.width - frame.left - pad * sides - (at.least ?? LEAST_MARKS)) / sides;
 	const wanted = Math.ceil(widest(texts, TEXT.value, at.env.measure));
 	// Numbers that have no room are not written, and keep none: the marks take it back.
 	const fits = wanted <= cap;

@@ -3,7 +3,7 @@ import type { Env, Header, Measure } from "../data/types";
 import { bare, headerNodes } from "../layout/frame";
 import type { Scene } from "../scene/types";
 import { seriesPaint } from "../theme";
-import { hasRoom, rowsMore, rowsZero } from "./row-chart";
+import { hasRoom, leftOf, leftOut, rowsMore, rowsZero } from "./row-chart";
 import { cleaned, type WaterfallStep, walked } from "./waterfall-data";
 import { layoutOf } from "./waterfall-layout";
 import { joinNodes, rowNodes, type WaterfallAt } from "./waterfall-marks";
@@ -53,11 +53,16 @@ export function waterfallChart(
 	const own = seriesPaint(options.slot ?? 0);
 	const at: WaterfallAt = { frame, x, measure, points, own, numbers, env };
 	const placed = kept.map(({ row, slot }) => ({ row, slot, nodes: rowNodes(row, slot, at) }));
+	const left = leftOut(
+		rows,
+		placed.map(({ row }) => row),
+	);
 	return {
 		width: env.width,
 		height: env.height,
 		plot,
 		summary,
+		...leftOf(left),
 		nodes: [
 			...headerNodes(env, options),
 			...joinNodes(kept, at),
@@ -66,7 +71,7 @@ export function waterfallChart(
 				kept.map(({ slot }) => slot),
 				{ frame, x, plot },
 			),
-			...rowsMore(rows.length - kept.length, { frame, env, slot: moreSlot }),
+			...rowsMore(left, { frame, env, slot: moreSlot }),
 		],
 		hover: {
 			snap: "y",

@@ -22,7 +22,8 @@ import {
 	settledTable,
 	tables,
 } from "./arbitraries";
-import { countsHidden, inRoom, misplaced, noneOverlap, unpanelled } from "./multiples-panels";
+import { countsHidden } from "./multiples-left";
+import { inRoom, misplaced, noneOverlap, unpanelled } from "./multiples-panels";
 import {
 	calendarNamed,
 	dotsPast,
@@ -124,11 +125,11 @@ describe("small multiples", () => {
 		),
 	);
 
-	it("draws a panel for each of the first series that fit, and counts the rest in one line", () => {
+	it("draws a panel for the series that reach highest that fit, never hiding a larger one, and names the rest in one line", () => {
 		fc.assert(
 			fc.property(charts, ({ table, env, options: chosen }) => {
 				const scene = multiplesChart(table, chosen, env);
-				expect(countsHidden(scene, table, env.measure)).toBe(true);
+				expect(countsHidden(scene, table)).toBe(true);
 			}),
 		);
 	});

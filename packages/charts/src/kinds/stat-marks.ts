@@ -2,7 +2,7 @@ import type { Env, Series, TimeTable } from "../data/types";
 import { wordsOf } from "../data/words";
 import { seriesLine } from "../marks/series-line";
 import type { Paint, SceneNode } from "../scene/types";
-import { fitText } from "../text/measure";
+import { fitted } from "../text/measure";
 import { INK, ownPaint, signPaint, TEXT } from "../theme";
 import { type Change, changeParts, type Stat } from "./stat-data";
 import { BIG, type StatLayout, TOPS } from "./stat-layout";
@@ -56,7 +56,7 @@ export function headNodes(at: StatAt): SceneNode[] {
 		part: "header",
 		x: 0,
 		y: TOPS.title,
-		text: fitText(stat.title, env.width, TEXT.subtitle, env.measure),
+		...fitted(stat.title, env.width, TEXT.subtitle, env.measure),
 		...TEXT.subtitle,
 		baseline: "hanging",
 	};

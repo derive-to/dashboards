@@ -216,8 +216,12 @@ function textSvg(node: TextNode, context: Context): string {
 		"stroke-width": halo ? HALO : undefined,
 		"stroke-linejoin": halo ? "round" : undefined,
 		"paint-order": halo ? "stroke" : undefined,
-	})}>${runsSvg(node, context)}</text>`;
+	})}>${titleSvg(node)}${runsSvg(node, context)}</text>`;
 }
+
+/** A cut text's whole, as its title: what a pointer resting on it reads. Nothing for a whole text. */
+const titleSvg = (node: TextNode) =>
+	node.full === undefined ? "" : `<title>${escapeText(node.full)}</title>`;
 
 /** The text's parts as spans, the browser setting each after the last; or the text itself. */
 function runsSvg(node: TextNode, context: Context): string {

@@ -6,6 +6,7 @@ import {
 	type Series,
 	type TileRendererProps,
 } from "@derive-to/dashboards-react";
+import { COLUMNS } from "./columns-picture";
 import { type From, measureOf } from "./from-answer";
 import { leftOut, noValue, type Plan } from "./plan-parts";
 import { overTime } from "./plan-time";
@@ -86,7 +87,7 @@ const ungrouped = (props: TileRendererProps, drawn: Drawn) =>
 export function funnelPlan(props: TileRendererProps, drawn: Drawn, from: From): Plan | undefined {
 	const [first] = drawn.series;
 	if (first === undefined) return undefined;
-	const timed = overTime(props, drawn, "bar", from);
+	const timed = overTime(props, drawn, COLUMNS, from);
 	if (timed !== undefined) return timed;
 	const steps = ungrouped(props, drawn)
 		? byMeasure(first, { drawn, from })

@@ -21,7 +21,11 @@ export type DumbbellSort = "value" | "change" | "given";
 
 /** The rows as they can be drawn: an end that is not a finite number is missing. */
 export const cleaned = (rows: readonly DumbbellRow[]): DumbbellRow[] =>
-	rows.map((row) => ({ ...row, from: drawable(row.from), to: drawable(row.to) }));
+	rows.map((row, i) => ({
+		...row,
+		from: drawable(row.from, "rows[#].from", i),
+		to: drawable(row.to, "rows[#].to", i),
+	}));
 
 /** What a row's change is read by: the measure, and the host's way of writing points for a share. */
 export type Says = {

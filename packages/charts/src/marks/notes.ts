@@ -2,7 +2,7 @@ import type { EventMark, Reference } from "../data/types";
 import { type Circle, firstFree } from "../layout/boxes";
 import type { Place } from "../scale/value";
 import type { Box, SceneNode } from "../scene/types";
-import { fitOrNone, fitText, type TextMeasurer } from "../text/measure";
+import { fitOrNone, fitText, type TextMeasurer, wholeOf } from "../text/measure";
 import { LINE, MARK, MUTED, TEXT } from "../theme";
 
 // What a chart is read against: a goal, an average or a median as a dashed grey line across the
@@ -75,6 +75,8 @@ export type Note = {
 	/** Where the line sits: its height when it is level, how far across when it stands upright. */
 	at: number;
 	text: string;
+	/** The whole of the line's words, when `text` is cut from them. */
+	full?: string;
 	spots: readonly NameSpot[];
 };
 
@@ -113,10 +115,15 @@ function wordsFor({ name, value }: Words, width: number, { measure }: NoteRoom):
 	return kept === undefined ? value : `${kept}${after}`;
 }
 
-/** A line's words cut to a width, and how wide they then are. */
+/** A line's words cut to a width, how wide they then are, and their whole when they were cut. */
 function cut(words: Words, width: number, room: NoteRoom) {
 	const text = wordsFor(words, width, room);
-	return { text, width: room.measure(text, TEXT.tick) };
+	const whole = words.value === undefined ? words.name : `${words.name} ${words.value}`;
+	return {
+		text,
+		width: room.measure(text, TEXT.tick),
+		whole: text === "" ? {} : wholeOf(text, whole),
+	};
 }
 
 /** The places a name may take: none when there is nothing to write, so its line stands unnamed. */
@@ -144,7 +151,7 @@ export function levelNotes(
 		const y = at.place(reference.value);
 		if (!within(y, plot.y, plot.height)) return [];
 		const words = { name: reference.label, value: at.text(reference.value) };
-		const { text, width } = cut(words, plot.width - 2 * OFF, room);
+		const { text, width, whole } = cut(words, plot.width - 2 * OFF, room);
 		const above = y - OFF - TEXT.tick.size;
 		const below = y + OFF;
 		const left = plot.x + OFF;
@@ -155,7 +162,7 @@ export function levelNotes(
 			spot(right, above, { width, end: true }),
 			spot(right, below, { width, end: true }),
 		]);
-		return [{ part: "reference", dash: MARK.dash, upright: false, at: y, text, spots }];
+		return [{ part: "reference", dash: MARK.dash, upright: false, at: y, text, ...whole, spots }];
 	});
 }
 
@@ -166,7 +173,7 @@ function upright(mark: { x: number; words: Words; part: Note["part"] }, room: No
 	const bounds = boundsOf(room);
 	const rightward = mark.x <= bounds.x + bounds.width / 2;
 	const space = rightward ? bounds.x + bounds.width - mark.x - OFF : mark.x - OFF - bounds.x;
-	const { text, width } = cut(mark.words, space, room);
+	const { text, width, whole } = cut(mark.words, space, room);
 	const top = room.lane === undefined ? plot.y + OFF / 2 : plot.y - room.lane;
 	const after = (line: number) => spot(mark.x + OFF, top + line * NOTE_LINE, { width, end: false });
 	const before = (line: number) =>
@@ -175,7 +182,8 @@ function upright(mark: { x: number; words: Words; part: Note["part"] }, room: No
 		rightward ? [after(line), before(line)] : [before(line), after(line)],
 	).flat();
 	const dash = mark.part === "event" ? MARK.moment : MARK.dash;
-	return [{ part: mark.part, dash, upright: true, at: mark.x, text, spots: spotsFor(text, spots) }];
+	const named = spotsFor(text, spots);
+	return [{ part: mark.part, dash, upright: true, at: mark.x, text, ...whole, spots: named }];
 }
 
 /** A dashed upright line for each reference value on an axis along the bottom. */
@@ -231,6 +239,7 @@ export function marked(notes: readonly Note[], room: NoteRoom): Marked {
 			x: found.x,
 			y: found.box.y + TEXT.tick.size / 2,
 			text: note.text,
+			...(note.full === undefined ? {} : { full: note.full }),
 			...TEXT.tick,
 			anchor: found.anchor,
 			baseline: "middle",

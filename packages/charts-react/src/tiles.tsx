@@ -7,8 +7,10 @@ import {
 } from "@derive-to/dashboards-react";
 import { useMemo } from "react";
 import { Chart } from "./Chart";
-import { type Kind, type Plan, planOf, rowOf } from "./plan";
+import type { Planner } from "./plan-of";
+import { type Plan, rowOf } from "./plan-parts";
 import { itemText } from "./Reader";
+import { noteOf } from "./words";
 
 // Chart tiles for Derive Dashboards, drawn by the charts package. Over time, a line tile
 // draws lines and a bar tile columns; when the x axis is a category, both draw bars. What a
@@ -64,6 +66,10 @@ export const chartWords = (messages: Messages): Words => ({
 	averaged: messages.chartAveraged ?? ENGLISH.averaged,
 	merged: messages.chartMerged ?? ENGLISH.merged,
 	more: messages.moreRows,
+	// What the picture had no room for is said as the note under it says what it does not draw:
+	// in the dashboards' own words, the first few by name and the rest counted.
+	notShown: (named, more) =>
+		messages.notDrawn([...named, ...(more > 0 ? [messages.moreRows(more)] : [])]),
 	funnel: messages.chartFunnel ?? ENGLISH.funnel,
 	waterfall: ENGLISH.waterfall,
 	histogram: ENGLISH.histogram,
@@ -74,28 +80,26 @@ export const chartWords = (messages: Messages): Words => ({
  * the chart's box. The chart lays the picture over the note inline, so it holds without any
  * stylesheet; its look (the tooltip, the focus ring) is in `chart.css`, and its reader table stays out of layout even without the theme.
  */
-function Tile({ props, kind }: { props: TileRendererProps; kind: Kind }) {
+export function Tile({ props, plan: planned }: { props: TileRendererProps; plan: Planner }) {
 	const { answer, slots, locale, messages, widget } = props;
 	// The plan is made again only when the answer or how it reads changes, so its `draw` is stable.
 	const plan = useMemo(
 		() =>
-			planOf(
-				{
-					answer,
-					messages,
-					widget,
-					...(slots === undefined ? {} : { slots }),
-					...(locale === undefined ? {} : { locale }),
-				},
-				kind,
-			),
-		[answer, slots, locale, messages, widget, kind],
+			planned({
+				answer,
+				messages,
+				widget,
+				...(slots === undefined ? {} : { slots }),
+				...(locale === undefined ? {} : { locale }),
+			}),
+		[answer, slots, locale, messages, widget, planned],
 	);
 	const words = useMemo(() => chartWords(messages), [messages]);
-	const note =
-		plan === undefined || plan.notDrawn.length === 0 ? null : (
-			<p className="dd-chart-note">{messages.notDrawn(plan.notDrawn)}</p>
-		);
+	const said =
+		plan === undefined
+			? ""
+			: noteOf({ summed: plan.summed ?? [], notDrawn: plan.notDrawn }, messages);
+	const note = said === "" ? null : <p className="dd-chart-note">{said}</p>;
 	// With no value to draw (an answer with no value column, or none with a value), a chart
 	// would be an empty box: the tile says so as the dashboards say it of an answer with no
 	// rows, in their words and their class for a tile's state. A tile is never blank.
@@ -127,31 +131,3 @@ function Tile({ props, kind }: { props: TileRendererProps; kind: Kind }) {
 		</Chart>
 	);
 }
-
-/** Values over time as lines; by category, bars in the answer's order. */
-export const LineTile = (props: TileRendererProps) => <Tile props={props} kind="line" />;
-
-/** Values over time as columns; by category, ranked bars, each with a tick where the widget names what it is read against. */
-export const BarTile = (props: TileRendererProps) => <Tile props={props} kind="bar" />;
-
-/** Values over time as a stacked area where they add up, lines where they do not; by category, bars. */
-export const AreaTile = (props: TileRendererProps) => <Tile props={props} kind="area" />;
-
-/** A small chart for each series over time, on one scale; by category, bars. */
-export const MultiplesTile = (props: TileRendererProps) => <Tile props={props} kind="multiples" />;
-
-/** One value by two fields, each cell shaded by its value. */
-export const HeatmapTile = (props: TileRendererProps) => <Tile props={props} kind="heatmap" />;
-
-/** Steps in order, each read against the first and the one before it. */
-export const FunnelTile = (props: TileRendererProps) => <Tile props={props} kind="funnel" />;
-
-/** The tiles drawn by the charts package: `<DashboardsProvider renderers={CHARTS_RENDERERS}>`. */
-export const CHARTS_RENDERERS = {
-	line: LineTile,
-	bar: BarTile,
-	area: AreaTile,
-	multiples: MultiplesTile,
-	heatmap: HeatmapTile,
-	funnel: FunnelTile,
-};

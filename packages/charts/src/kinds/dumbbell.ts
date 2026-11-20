@@ -6,7 +6,7 @@ import { cleaned, type DumbbellRow, type DumbbellSort, ordered } from "./dumbbel
 import { layoutOf } from "./dumbbell-layout";
 import { axisNodes, type DumbbellAt, rowNodes } from "./dumbbell-marks";
 import { describeDumbbell, stopOf, type Wording } from "./dumbbell-words";
-import { hasRoom, rowsMore } from "./row-chart";
+import { hasRoom, leftOf, leftOut, rowsMore } from "./row-chart";
 
 // A dumbbell: each thing's value then and now, one row per thing, lying down like ranked bars
 // so every name has room. The hollow dot is where it was, the filled dot where it is, and the
@@ -42,17 +42,19 @@ export function dumbbellChart(
 	const own = seriesPaint(options.slot ?? 0);
 	const at: DumbbellAt = { frame, x, zero, measure, points, written: layout.written, own, env };
 	const placed = kept.map((row, slot) => ({ row, slot, nodes: rowNodes(row, slot, at) }));
+	const left = leftOut(all, kept);
 	return {
 		width: env.width,
 		height: env.height,
 		plot,
 		summary,
+		...leftOf(left),
 		nodes: [
 			...headerNodes(env, options),
 			...(layout.legend?.nodes ?? []),
 			...axisNodes(layout, { measure, env }),
 			...placed.flatMap(({ nodes }) => nodes),
-			...rowsMore(all.length - placed.length, { frame, env, y: layout.moreY }),
+			...rowsMore(left, { frame, env, y: layout.moreY }),
 		],
 		hover: {
 			snap: "y",

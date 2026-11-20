@@ -38,9 +38,10 @@ export const inFocus = (row: BarRow, focus: readonly string[] | undefined) =>
 
 /** The rows as they can be drawn: a value or a tick that is not a finite number is none. */
 export function cleaned(rows: readonly BarRow[]): BarRow[] {
-	return rows.map((row) => {
+	return rows.map((row, i) => {
 		const { against, ...rest } = row;
-		const mark = against === undefined ? null : drawable(against);
-		return { ...rest, value: drawable(row.value), ...(mark === null ? {} : { against: mark }) };
+		const mark = against === undefined ? null : drawable(against, "rows[#].against", i);
+		const value = drawable(row.value, "rows[#].value", i);
+		return { ...rest, value, ...(mark === null ? {} : { against: mark }) };
 	});
 }

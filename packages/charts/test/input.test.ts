@@ -33,7 +33,7 @@ describe("standalone chart input", () => {
 	it("identifies a string from a database driver passed as a bar value", () => {
 		const rows = [{ label: "First", value: "3" }];
 		// @ts-expect-error JavaScript callers can pass a database string without converting it.
-		expect(() => barChart(rows, { measure: amount }, env)).toThrow(invalid("value"));
+		expect(() => barChart(rows, { measure: amount }, env)).toThrow(invalid("rows[0].value"));
 	});
 	it("identifies a time grid with a missing column at wide and narrow sizes", () => {
 		const data = { rows: [{ label: "A" }], columns: [{ label: "day" }], values: [[3]] };

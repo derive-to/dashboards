@@ -117,13 +117,15 @@ describe("a ranked bar chart's colours and room", () => {
 		);
 	});
 
-	it("writes no number when the widest has no room in any picture, and runs its bars to the right edge", () => {
+	it("writes each number short (its measure's tick) when the host's own text has no room in any picture", () => {
 		fc.assert(
 			fc.property(bars, roomyEnvs, ({ rows: given, options: { focus: _focus, ...plain } }, env) => {
 				const rows = given.map((row, i) => ({ ...row, key: `#${String(i)}`, text: WIDE }));
 				const scene = barChart(rows, plain, env);
-				expect(of(scene, "value", "text")).toEqual([]);
-				expect(shortOfEdge(scene, rows, env)).toEqual([]);
+				const ticks = new Set(
+					rows.flatMap((row) => (row.value === null ? [] : [plain.measure.tick(row.value)])),
+				);
+				expect(of(scene, "value", "text").filter((t) => !ticks.has(t.text))).toEqual([]);
 			}),
 			// Found by CI: one row of the smallest subnormal, which a scale places at zero.
 			{ seed: -595_615_407 },
