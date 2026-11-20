@@ -145,7 +145,7 @@ describe("every start-up refusal", () => {
 	});
 
 	it("is thrown as nothing else by the files that check the options at start", () => {
-		const files = ["start-checks.ts", "grant.ts", "dashboard-documents.ts"];
+		const files = ["index.ts", "grant.ts", "dashboard-documents.ts"];
 		const plain = files.filter((file) =>
 			/new (?:Type)?Error\(/u.test(
 				readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8"),

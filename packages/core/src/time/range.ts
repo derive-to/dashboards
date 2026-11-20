@@ -46,19 +46,13 @@ export function inSpan(instant: Micros, span: Span): boolean {
 const isQuantum = (value: unknown): value is number =>
 	typeof value === "number" && Number.isSafeInteger(value) && value > 0;
 
-/** What is wrong with `cache.quantum`: it is a whole number of seconds, 1 or more, or absent. */
-export const quantumProblems = (value: unknown): string[] =>
-	value === undefined || isQuantum(value)
-		? []
-		: [
-				`\`cache.quantum\` is ${typeof value === "number" ? value : typeof value}; it is a whole number of seconds, 1 or more.`,
-			];
-
 /** The one owner of now floored to the quantum, which the engine and the answer cache both read. */
 export function requestInstant(now: Moment, quantumSeconds?: number): Micros {
 	const at = momentMicros(now);
 	if (quantumSeconds === undefined) return at;
-	if (!isQuantum(quantumSeconds)) throw new RangeError(quantumProblems(quantumSeconds).join(""));
+	// The options schema refuses any other quantum at start (`schema/options.ts`); this only guards a caller.
+	if (!isQuantum(quantumSeconds))
+		throw new RangeError("`cache.quantum` is a whole number of seconds, 1 or more.");
 	const quantum = BigInt(quantumSeconds) * MICROS_PER_SECOND;
 	return at - (((at % quantum) + quantum) % quantum);
 }

@@ -148,19 +148,6 @@ type Bound = ReturnType<typeof bind>;
 export const reading = <T>(x: Execution, maxRows: number, fn: (reader: Reader) => Promise<T>) =>
 	withReader({ options: x.rt.options, request: x.request, source: x.query.source, maxRows }, fn);
 
-/** What an answer's receipt warns of: rows cut at the cap, and stored values that did not read. */
-function answerWarnings(
-	truncated: true | undefined,
-	unread: Parameters<typeof unreadWarnings>[0],
-	maxRows: number,
-): Issue[] {
-	const cut: Issue[] =
-		truncated === true
-			? [{ code: "ROW_CAP", message: `The answer was cut at ${maxRows} rows.`, path: [] }]
-			: [];
-	return [...cut, ...unreadWarnings(unread)];
-}
-
 /** Runs the engine and shapes its answer as the plan's `Result`, with a receipt of what was read. */
 async function compute(x: Execution, bound: Bound): Promise<Answered> {
 	const started = performance.now();
@@ -170,7 +157,11 @@ async function compute(x: Execution, bound: Bound): Promise<Answered> {
 	);
 	const cuts = value.cuts === undefined ? {} : { cuts: value.cuts };
 	const { truncated, unreadable, compare, unread, ...levels } = value.answer;
-	const warnings = answerWarnings(truncated, unread, bound.maxRows);
+	const cut: Issue[] =
+		truncated === true
+			? [{ code: "ROW_CAP", message: `The answer was cut at ${bound.maxRows} rows.`, path: [] }]
+			: [];
+	const warnings = [...cut, ...unreadWarnings(unread)];
 	const columns = resultColumns(x.rt.options.model, x.query);
 	const timed = (rows: Result["rows"], range: Result["receipt"]["range"]) =>
 		withTime(columns, rows, { range, calendar: x.calendar });

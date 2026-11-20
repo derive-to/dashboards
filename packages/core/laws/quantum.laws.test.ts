@@ -1,10 +1,11 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { INSTANTS, MICROS_PER_SECOND, quantumProblems, requestInstant } from "../src/index";
+import { INSTANTS, MICROS_PER_SECOND, requestInstant } from "../src/index";
+import { dashOptionIssues } from "../src/schema/index";
 
 // Law: "now floored to the quantum" has one owner, `requestInstant`. It is the floor of now to a
 // whole quantum, for every instant held and every quantum; a quantum that is not a whole number
-// of seconds, 1 or more, is refused by `quantumProblems` and never guessed. The server's cache key
+// of seconds, 1 or more, is refused at start by the options schema and never guessed. The server's cache key
 // and the engine both read this instant (`derive-dashboards/test/cache-now.laws.test.ts`).
 
 const moment = (micros: bigint) => ({ epochNanoseconds: micros * 1000n });
@@ -26,8 +27,12 @@ describe("a quantum", () => {
 			null,
 			60n,
 		];
-		expect(good.filter((q) => quantumProblems(q).length > 0)).toEqual([]);
-		expect(bad.filter((q) => quantumProblems(q).length !== 1)).toEqual([]);
+		const refused = (q: unknown) =>
+			dashOptionIssues({ cache: q === undefined ? {} : { quantum: q } }).some(
+				(issue) => issue.path.join(".") === "cache.quantum",
+			);
+		expect(good.filter((q) => refused(q))).toEqual([]);
+		expect(bad.filter((q) => !refused(q))).toEqual([]);
 		const thrown = bad
 			.filter((q): q is number => typeof q === "number")
 			.filter((q) => {

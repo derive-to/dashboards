@@ -496,7 +496,7 @@ URL:
 
 A key value that is empty builds no link either. `itemLinks` is checked when the server starts:
 a source the model lacks, a template that is neither a path starting with one `/` nor an `http(s)`
-URL with its host written out (so `//host/{id}`, `javascript:` and `data:` are refused), a part other than `{id}` or `{key.<column>}`, or a `{key.<column>}` not in that
+URL with its host written out (so `//host/{id}`, `javascript:`, `data:` and any space or control character are refused), a part other than `{id}` or `{key.<column>}`, or a `{key.<column>}` not in that
 source's key stops it with the problem named. `ItemLinksFor<typeof model>` (from `derive-dashboards/core`) types a map you keep
 elsewhere.
 

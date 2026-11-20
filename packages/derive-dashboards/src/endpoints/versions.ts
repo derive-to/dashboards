@@ -4,8 +4,9 @@ import { checkDocument, versionDoc } from "../checks";
 import { servedAs } from "../dashboard-id";
 import { editorOf, storedId, storeFor } from "../editing";
 import type { Runtime } from "../execute";
+import { allows } from "../grant";
 import { HttpError } from "../http";
-import { allowsOnDashboard, dashboardResource } from "../owner";
+import { dashboardResource } from "../owner";
 import { userOf } from "../request";
 import { editDashboard, viewDashboard } from "./access";
 
@@ -90,10 +91,8 @@ export function versionEndpoints(rt: Runtime) {
 				const last = versions.at(-1);
 				const next = versions.length === page && last !== undefined ? { next: last.version } : {};
 				// Who published is the host's people: shown to those who may edit, not to every viewer.
-				const editor = await allowsOnDashboard(rt.options, request, user, {
-					id: body.dashboardId,
-					verb: "edit",
-				});
+				const resource = await dashboardResource(rt.options, request, user, body.dashboardId);
+				const editor = await allows(rt.options.access, user.viewer, "edit", resource);
 				return {
 					versions: editor ? versions : versions.map(({ author: _a, ...v }) => v),
 					...next,

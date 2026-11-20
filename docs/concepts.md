@@ -495,7 +495,7 @@ React UI and for agents; given to the server, each item carries its `link`, so a
 needs no copy of the templates. `{id}` and `{key.<column>}` are in
 [React](react.md#item-links). `itemLinks` is checked when the server starts: a source the model
 lacks, a template that is neither a path starting with one `/` nor an `http(s)` URL with its host
-written out (so `//host/{id}`, `javascript:` and `data:` are refused), a part other than `{id}` or `{key.<column>}`, or a `{key.<column>}` not in that source's key
+written out (so `//host/{id}`, `javascript:`, `data:` and any space or control character are refused), a part other than `{id}` or `{key.<column>}`, or a `{key.<column>}` not in that source's key
 stops it.
 
 ### `secret`
