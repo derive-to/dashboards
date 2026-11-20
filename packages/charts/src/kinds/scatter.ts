@@ -1,3 +1,4 @@
+import { checkInput } from "../data/clean";
 import type { Env, Header, Measure, Reference } from "../data/types";
 import { bare, headerNodes, roomy as plotFits } from "../layout/frame";
 import type { Scene } from "../scene/types";
@@ -40,6 +41,7 @@ export function scatterChart(
 	options: ScatterOptions,
 	env: Env,
 ): Scene {
+	checkInput({ what: "points", data: points }, options, env, ["x", "y"]);
 	const all = cleaned(points);
 	const layout = layoutOf(all, options, env);
 	// With no point to place, or no room across or down, the chart is its header and its words,

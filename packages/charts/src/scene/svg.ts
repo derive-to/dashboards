@@ -1,3 +1,4 @@
+import { checkSize } from "../data/clean";
 import { defs, ids } from "./defs";
 import { type Attrs, attrs, escapeText, pathRound, round, stamp } from "./markup";
 import { paintCss, SURFACE } from "./paint";
@@ -80,6 +81,7 @@ export function renderNodes(nodes: readonly SceneNode[], options: SvgOptions = {
 
 /** The picture as SVG text. */
 export function renderSvg(scene: Scene, options: SvgOptions = {}): string {
+	checkSize(scene);
 	const root = attrs({
 		xmlns: "http://www.w3.org/2000/svg",
 		viewBox: `0 0 ${round(scene.width)} ${round(scene.height)}`,

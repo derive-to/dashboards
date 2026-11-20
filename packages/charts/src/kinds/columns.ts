@@ -1,4 +1,4 @@
-import { cleanTable } from "../data/clean";
+import { checkInput, cleanTable } from "../data/clean";
 import { addsUp, asShares, levelsOfShares, stackOrder } from "../data/shares";
 import type { Env, Header, Series, TimeTable } from "../data/types";
 import { columnWidth } from "../marks/budget";
@@ -58,6 +58,7 @@ const neededOf = (shape: Arranged) =>
 
 /** A column chart of series over time. */
 export function columnChart(given: TimeTable, options: ColumnOptions, env: Env): Scene {
+	checkInput({ what: "table", data: given }, options, env);
 	const table = cleanTable(given);
 	const shape = arranged(table, options, env);
 	const paints = paintsOf(shape.series);

@@ -1,4 +1,4 @@
-import { cleanTable } from "../data/clean";
+import { checkInput, cleanTable } from "../data/clean";
 import { addsUp, asShares, levelsOfShares, stackOrder } from "../data/shares";
 import type { Env, Header, TimeTable, Value } from "../data/types";
 import { stackOf } from "../layout/stack";
@@ -57,6 +57,7 @@ export function areaDraws(given: TimeTable): "area" | "lines" | "columns" {
 
 /** A stacked area chart of series over time. */
 export function areaChart(given: TimeTable, options: AreaOptions, env: Env): Scene {
+	checkInput({ what: "table", data: given }, options, env);
 	const table = cleanTable(given);
 	const draws = areaDraws(table);
 	if (draws === "lines") return lineChart(table, asLines(options), env);

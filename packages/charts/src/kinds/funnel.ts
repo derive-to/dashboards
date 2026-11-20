@@ -1,3 +1,4 @@
+import { checkInput } from "../data/clean";
 import type { Env, Header, Measure } from "../data/types";
 import { bare, headerNodes } from "../layout/frame";
 import type { Scene } from "../scene/types";
@@ -24,6 +25,7 @@ export type FunnelOptions = Header & {
 
 /** A funnel of steps in order, each read against the first and the one before it. */
 export function funnelChart(given: readonly FunnelStep[], options: FunnelOptions, env: Env): Scene {
+	checkInput({ what: "steps", data: given }, options, env, ["measure"]);
 	const { measure } = options;
 	const steps = cleaned(given);
 	const percent = sharePercent(env.locale);

@@ -826,9 +826,13 @@ const svg = renderSvg(
 // In React: the chart measures its box and draws for the size it has.
 <Chart draw={(env) => barChart(rows, { measure: revenue, sort: "value" }, env)} height={200} />;
 ```
-The chart functions, called on their own, refuse input a tile never makes: more values than buckets,
-buckets out of order and numbers sent as text each raise a `ChartInputError`, whose `field`
-names the input to fix. Pass numbers or null, and buckets in time order.
+The chart functions, called on their own, check their input before they read it and refuse what
+they cannot draw with a `ChartInputError`, whose `field` names the input to fix: a list that is
+not a list (`rows`), a measure left out (`measure`), a grain they do not know (`x.grain`), a
+`focus` key that names no series (`focus[0]`), a grid with more or fewer rows of values than rows
+(`values`), a size that is not a number of pixels above zero (`width`), more values than buckets,
+buckets out of order and numbers sent as text. `renderSvg` refuses a scene of no size the same way.
+Pass numbers or null, and buckets in time order.
 
 ## Export
 
