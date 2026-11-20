@@ -45,6 +45,13 @@ export function formatHeadline(
 	return signed(said, cell, format.locale);
 }
 
+/** A headline written in full, as `formatCell` writes its value, with a headline's sign. */
+export const headlineInFull = (
+	cell: ResultCell,
+	column?: Partial<Shape>,
+	format: CellFormat = {},
+) => signed(formatCell(cell, column, format), cell, format.locale);
+
 /**
  * A headline's sign as a true minus, as the change written under it has: at that size a hyphen
  * reads as a dash. The sign is the locale's own, wherever it writes it and with the marks it

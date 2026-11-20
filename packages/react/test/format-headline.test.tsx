@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatCell } from "../src/format";
-import { formatHeadline } from "../src/headline";
+import { formatHeadline, headlineInFull } from "../src/headline";
 
 // How a tile's large number is written, and how a number a driver sent as text is read: one
 // case for each side of each line the rule draws.
@@ -102,6 +102,10 @@ describe("a headline", () => {
 		],
 	])("writes a negative's sign as a true minus %s", (_what, locale, cell, column, text) => {
 		expect(formatHeadline(cell, column, { locale })).toMatch(text);
+	});
+
+	it("signs a headline written in full the same way, cents and all", () => {
+		expect(headlineInFull(decimal("-2500.75"), usd, EN)).toBe("−$2,500.75");
 	});
 
 	it("leaves a text that starts with a hyphen as it is", () => {

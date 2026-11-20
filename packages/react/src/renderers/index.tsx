@@ -7,7 +7,7 @@ import {
 } from "@derive-to/dashboards-core";
 import { isValue } from "../columns";
 import { formatCell } from "../format";
-import { formatHeadline } from "../headline";
+import { formatHeadline, headlineInFull } from "../headline";
 import { answerIds } from "./entries";
 import { exactDigits, unitsOf } from "./exact";
 import { ListTile } from "./list";
@@ -90,7 +90,7 @@ function headlineOf(props: TileRendererProps, index: number) {
 	const column = answer.columns[index];
 	const full = formatCell(cell, column, props);
 	const inFull = displayOf("number", props.widget.display).full === true;
-	const shown = inFull ? full : formatHeadline(cell, column, props);
+	const shown = (inFull ? headlineInFull : formatHeadline)(cell, column, props);
 	// Named by the number as it is written large: what is seen is what a screen reader says.
 	const marks = row === undefined ? undefined : props.drill?.props(row, column?.id, shown);
 	return { row, full, shown, marks };
