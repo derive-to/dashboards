@@ -1,5 +1,5 @@
 import type { Series } from "../data/types";
-import { zeroIn } from "../marks/axes";
+import { zeroOn } from "../marks/axes";
 import { thinningStep } from "../marks/budget";
 import { linePoints, pointsOf, seriesLine } from "../marks/series-line";
 import { LINE_KEPT } from "../marks/thin";
@@ -26,7 +26,8 @@ export function lineNodes(drawn: readonly LineSeries[], at: LineAt): Painted {
 		frame.buckets.length / Math.max(1, plot.width),
 	);
 	const where = { buckets: frame.buckets, center: time.center, place, step };
-	const base = zeroIn(plot, place);
+	// A wash fills down to zero, or is not drawn: filled to a floor above zero, it would say that floor is nothing.
+	const base = zeroOn(frame.axis, place);
 	const order = [...drawn.filter((d) => d.quiet), ...drawn.filter((d) => !d.quiet).toReversed()];
 	const nodes = order.map(
 		({ series, color, quiet }): SceneNode => ({
@@ -37,7 +38,7 @@ export function lineNodes(drawn: readonly LineSeries[], at: LineAt): Painted {
 				color,
 				curve: at.curve ?? "straight",
 				...(quiet ? { quiet } : {}),
-				...(washed && !quiet ? { washTo: base } : {}),
+				...(washed && !quiet && base !== undefined ? { washTo: base } : {}),
 			}),
 		}),
 	);

@@ -1,5 +1,5 @@
 import type { Env, Reference, Series, TimeX } from "../data/types";
-import { tickUnder, valueGrid, zeroIn, zeroLine } from "../marks/axes";
+import { tickUnder, valueGrid, zeroLine, zeroOn } from "../marks/axes";
 import { alongLine, levelNotes, marked } from "../marks/notes";
 import { pointsOf, seriesLine } from "../marks/series-line";
 import type { Paint, SceneNode } from "../scene/types";
@@ -78,11 +78,15 @@ function levels(at: PanelPlace, look: MultiplesAt) {
 export function panelNodes(at: PanelPlace, look: MultiplesAt): SceneNode[] {
 	const { plot, place, series } = at;
 	const grid = valueGrid(at.axis, { plot, place, reads: series.measure, numbers: at.ticks });
-	const base = zeroIn(plot, place);
+	const base = zeroOn(at.axis, place);
 	const line = seriesLine(
 		series,
 		{ buckets: look.x.buckets, center: at.time.center, place, step: look.step },
-		{ color: colorOf(series, look), curve: look.curve, washTo: base },
+		{
+			color: colorOf(series, look),
+			curve: look.curve,
+			...(base === undefined ? {} : { washTo: base }),
+		},
 	);
 	const notes = levels(at, look);
 	const children = [
