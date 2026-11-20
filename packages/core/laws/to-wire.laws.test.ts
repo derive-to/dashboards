@@ -71,13 +71,18 @@ describe("toWire", () => {
 	});
 
 	it("never lets a calc refer forward: every reference is to a measure or an earlier calc", () => {
+		const refsOf = (formula: unknown) =>
+			[...JSON.stringify(formula).matchAll(/"ref":"([^"]+)"/gu)].map((m) => m[1] ?? "");
 		fc.assert(
 			fc.property(shape, (s) => {
-				const { wire } = toWire(build(s, (slot) => slot));
+				const stored = build(s, (slot) => `id-${slot}`);
+				const { wire, aliasToId } = toWire(stored);
 				for (const [i, calc] of (wire.calc ?? []).entries()) {
-					const text = JSON.stringify(calc.formula);
-					const refs = [...text.matchAll(/"ref":"c(\d+)"/gu)].map((m) => Number(m[1]));
-					expect(refs.every((n) => n <= i)).toBe(true);
+					const refs = refsOf(calc.formula);
+					// Each reference names the entry the stored formula named, not merely an earlier one.
+					expect(refs.map((ref) => aliasToId[ref])).toEqual(refsOf(stored.calc?.[i]?.formula));
+					const calcs = refs.filter((ref) => ref.startsWith("c"));
+					expect(calcs.every((ref) => Number(ref.slice(1)) <= i)).toBe(true);
 				}
 			}),
 		);

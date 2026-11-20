@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { createTable } from "../src/store/ddl";
 import { type Field, TABLES, type TableDef } from "../src/store/schema";
 
 type Tables = Record<string, TableDef>;
@@ -126,5 +127,24 @@ describe("the schema between releases", () => {
 			"t: unique one_kind is new, and rows already there may break it",
 			"gone was removed",
 		]);
+	});
+});
+
+describe("a column with a default", () => {
+	const def = {
+		fields: {
+			id: { type: "string" },
+			kind: { type: "string", default: "user" },
+			on: { type: "boolean", default: false },
+		},
+		primaryKey: ["id"],
+	} as const;
+
+	it("is written NOT NULL DEFAULT, in each dialect's literals", () => {
+		const [pg] = createTable("postgres", "t", def);
+		const [lite] = createTable("sqlite", "t", def);
+		expect(pg).toContain(`"kind" text NOT NULL DEFAULT 'user'`);
+		expect(pg).toMatch(/"on" boolean NOT NULL DEFAULT false/u);
+		expect(lite).toMatch(/"on" integer NOT NULL DEFAULT 0/u);
 	});
 });

@@ -1,6 +1,14 @@
+import { Big } from "big.js";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { divideExact, formatExact, parseExact, rowValue, sumLinear } from "../src/index";
+import {
+	divideExact,
+	formatExact,
+	parseExact,
+	plainDecimal,
+	rowValue,
+	sumLinear,
+} from "../src/index";
 
 /** Exact numbers well past 64 bits, in both signs, and small ones where edge cases live. */
 const exact = fc.oneof(
@@ -20,7 +28,19 @@ describe("exact text", () => {
 	});
 
 	it("refuses text that is not a decimal or has too many places", () => {
-		for (const bad of ["", "1e5", "1.", ".5", "NaN", "Infinity", "1,000", " 1", "1.234"]) {
+		for (const bad of [
+			"",
+			"1e5",
+			"1e3",
+			"1.",
+			"5.",
+			".5",
+			"NaN",
+			"Infinity",
+			"1,000",
+			" 1",
+			"1.234",
+		]) {
 			expect(parseExact(bad, 2)).toBeUndefined();
 		}
 	});
@@ -70,6 +90,9 @@ describe("exact sums", () => {
 	it("are null for a group where no row contributes", () => {
 		expect(sumLinear([1n, 1n], [])).toEqual({ sum: null, count: 0 });
 		expect(sumLinear([1n, 1n], [[5n, null]])).toEqual({ sum: null, count: 0 });
+	});
+
+	it("take a row's value as its coefficients times its operands", () => {
 		expect(rowValue([2n, -1n], [10n, 3n])).toBe(17n);
 	});
 
@@ -85,5 +108,51 @@ describe("exact sums", () => {
 				],
 			).sum,
 		).toBe(1n);
+	});
+});
+
+/**
+ * Doubles at the extremes: 1e21 and past, where JavaScript writes an exponent even in
+ * `toFixed`, the largest double, the smallest subnormal, and the negatives.
+ */
+const EXTREMES = [
+	0, 1e-7, 1.25e-3, 123.456, 9007199254740992, 1e21, 1.5e21, 9.87654321e21, 1e22, 1e100, 1e300,
+	1.7976931348623157e308, 5e-324, 2.5e-300, -1e21, -1.7976931348623157e308, -5e-324,
+];
+
+/** Doubles from every exponent: a seeded walk over their bit patterns, no NaN or infinity. */
+function doubles(count: number): number[] {
+	const view = new DataView(new ArrayBuffer(8));
+	let seed = 0x2545f491;
+	const next = () => {
+		seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
+		return seed;
+	};
+	const out: number[] = [];
+	while (out.length < count) {
+		view.setUint32(0, next());
+		view.setUint32(4, next());
+		const value = view.getFloat64(0);
+		if (Number.isFinite(value) && !Object.is(value, -0)) out.push(value);
+	}
+	return out;
+}
+
+/** Big.js writing every number out in full: no exponent at any size a double reaches. */
+const Plain = Big();
+Plain.PE = 400;
+Plain.NE = -400;
+
+describe("a float's plain decimal text", () => {
+	it("is big.js's, with every exponent written out, for every double", () => {
+		const values = [...EXTREMES, ...doubles(4000)];
+		expect(values.map((x) => [x, plainDecimal(x)])).toEqual(
+			values.map((x) => [x, Plain(x).toString()]),
+		);
+		expect(plainDecimal(-0)).toBe("0");
+		expect([Number.NaN, Number.POSITIVE_INFINITY].map((x) => plainDecimal(x))).toEqual([
+			undefined,
+			undefined,
+		]);
 	});
 });

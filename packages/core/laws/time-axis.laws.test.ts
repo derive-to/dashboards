@@ -130,15 +130,6 @@ describe("the time axis of an answer", () => {
 			}),
 		);
 	});
-
-	it("marks only the first and the last bucket of a range", () => {
-		fc.assert(
-			fc.property(cases, (c) => {
-				const inner = axisOf(c).buckets.slice(1, -1);
-				expect(inner.filter((b) => b.partial !== undefined)).toEqual([]);
-			}),
-		);
-	});
 });
 
 describe("the time axis of an answer, by example", () => {

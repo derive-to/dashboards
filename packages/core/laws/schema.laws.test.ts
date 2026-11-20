@@ -106,19 +106,6 @@ describe("an agent's question", () => {
 		expect(asked(true)).toEqual(queries);
 	});
 
-	it("is refused, by its path, when a reference names an id no entry has", () => {
-		const parsed = agentQuerySchema.safeParse({
-			source: "job",
-			measures: [{ id: "revenue", measure: "job.count" }],
-			order: [{ by: "profit", dir: "desc" }],
-		});
-		expect(parsed.success).toBe(false);
-		expect(parsed.error?.issues[0]?.path).toEqual(["order", 0, "by"]);
-		expect(parsed.error?.issues[0]?.message).toBe(
-			'"profit" is not the id of an entry of this question. The ids are "revenue".',
-		);
-	});
-
 	// Two entries given one id leave a reference to it ambiguous: refused at both, never guessed.
 	it.each([
 		[
@@ -152,12 +139,13 @@ describe("an agent's question", () => {
 		expect(twice?.map((i) => i.path)).toEqual(paths);
 	});
 
-	it("names a missing id in a formula and in a rank, with the ids there are", () => {
+	it("names a missing id in a formula, a rank and an order, by its path, with the ids there are", () => {
 		const parsed = agentQuerySchema.safeParse({
 			source: "job",
 			measures: [m("a"), m("b")],
 			dimensions: [{ id: "s", member: "job.status", rankBy: { by: "zz", dir: "desc" } }],
 			calc: [{ id: "c", formula: { op: "+", args: [{ ref: "a" }, { ref: "nope" }] } }],
+			order: [order("profit")],
 		});
 		expect(parsed.error?.issues.map((i) => [i.path, i.message])).toEqual([
 			[
@@ -167,6 +155,10 @@ describe("an agent's question", () => {
 			[
 				["calc", 0, "formula", "args", 1, "ref"],
 				'"nope" is not the id of an entry of this question. The ids are "a", "b", "s", "c".',
+			],
+			[
+				["order", 0, "by"],
+				'"profit" is not the id of an entry of this question. The ids are "a", "b", "s", "c".',
 			],
 		]);
 	});

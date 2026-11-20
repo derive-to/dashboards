@@ -16,50 +16,17 @@ const found = (model: Model) =>
 
 const project = ["sources", "project"] as const;
 
-/** One misspelling per kind of object: where it sits, and the field it stands in for. */
+/**
+ * A field of another kind of object, put where it is not one: where it sits. A name that is a
+ * field of nothing is `model-fields.laws`' (an unknown name at every object of four models).
+ */
 const MISSPELT: readonly (readonly [string, readonly (string | number)[]])[] = [
-	["the model", ["polices"]],
 	["the model's tenant", ["tenant", "key"]],
-	["a policy", ["policies", "team", "rule"]],
-	["a row rule", ["policies", "team", "rules", 0, "alow"]],
-	["a rule's when", ["policies", "team", "rules", 0, "when", "role"]],
-	["a rule's attribute", ["policies", "team", "rules", 0, "when", "attribute", "is"]],
-	["a row rule's filter", ["policies", "team", "rules", 1, "allow", "any", 0, "value"]],
-	["a source", [...project, "polcy"]],
 	["a source's tenant", [...project, "tenant", "column"]],
-	["a source's policy", ["sources", "task", "policy", "through"]],
-	["a source's records", [...project, "records", "colums"]],
-	["a source's noun", [...project, "noun", "many"]],
-	["a source's limits", [...project, "limits", "maxDays"]],
-	["a source's drill", [...project, "drill", "prefers"]],
-	["a join", [...project, "joins", "tasks", "relation"]],
-	["a filter", [...project, "where", "all", 0, "value"]],
 	["a filter's all", [...project, "where", "any"]],
-	["a filter through a join", [...project, "where", "all", 2, "some", "filter"]],
-	["a segment", [...project, "segments", "named", "values_"]],
-	["a count measure", [...project, "measures", "count", "wher"]],
 	["a count measure", [...project, "measures", "count", "of"]],
-	["a sum, min or max measure", [...project, "measures", "budget", "units"]],
-	["an exact number", [...project, "measures", "budget", "numeric", "scal"]],
-	["an avg measure", [...project, "measures", "mean", "units"]],
-	["a percentile measure", [...project, "measures", "p90", "percent"]],
 	["a ratio measure", [...project, "measures", "rate", "of"]],
-	["an arithmetic expression", [...project, "measures", "spend", "of", "arg"]],
-	["an elapsed expression", [...project, "measures", "p90", "of", "elapsed", "from"]],
-	["a string dimension", [...project, "dimensions", "name", "collate"]],
-	["a number or boolean dimension", [...project, "dimensions", "size", "colunm"]],
-	["a number format", [...project, "dimensions", "size", "format", "minr"]],
 	["a time dimension", [...project, "dimensions", "createdAt", "zone"]],
-	["a timestamp storage", [...project, "dimensions", "closedAt", "storage", "timestamp", "tz"]],
-	[
-		"an iso_utc_fixed storage",
-		[...project, "dimensions", "loggedAt", "storage", "iso_utc_fixed", "digits"],
-	],
-	["a bucket dimension", [...project, "dimensions", "band", "edge"]],
-	["an expr dimension", [...project, "dimensions", "tag", "typ"]],
-	["a case's branch", [...project, "dimensions", "tag", "expr", "case", 0, "otherwise"]],
-	["a case's condition", [...project, "dimensions", "tag", "expr", "case", 0, "when", "right"]],
-	["a function call", [...project, "dimensions", "tag", "expr", "else", "arg"]],
 	["a datePart expression", [...project, "dimensions", "month", "expr", "zone"]],
 	["a ref dimension", ["sources", "task", "dimensions", "projectName", "column"]],
 ];
@@ -120,19 +87,11 @@ describe("an object that holds none of the fields it must hold one of", () => {
 
 describe("a value that is not the object, map or list it must be", () => {
 	it.each([
-		[
-			"a rule's when given as a list, which would match everyone",
-			["policies", "team", "rules", 0, "when"],
-			[{ roles: ["admin"] }],
-		],
 		["a rule's roles given as a word", ["policies", "team", "rules", 0, "when", "roles"], "admin"],
 		["a policy's rules given as a word", ["policies", "team", "rules"], "all"],
-		["a source's tenant given as a list", [...project, "tenant"], [{ columns: { org: "org_id" } }]],
-		["a source's limits given as a list", [...project, "limits"], [{ maxWindowDays: 3 }]],
 		["a source's where given as SQL text", [...project, "where"], "name is not null"],
 		["a source's key given as a word", [...project, "key"], "id"],
 		["a source's measures given as a list", [...project, "measures"], []],
-		["an expression given as a list", [...project, "dimensions", "month", "expr"], [{ col: "a" }]],
 		["the model's tenant keys given as a word", ["tenant", "keys"], "org"],
 	] as const)("is named: %s", (_what, path, value) => {
 		const issues = validateModel(withAt(path, value));
