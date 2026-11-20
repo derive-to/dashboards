@@ -1,6 +1,6 @@
 import { type Reading, readValue, type StoredValue } from "../value/stored";
 import type { Exact } from "./decimal";
-import { parseExact } from "./text";
+import { parseExact, plainDecimal } from "./text";
 
 // The one reader of stored exact values. Whole numbers and text do it exactly, so it needs no
 // decimal library, and a source that only reads values brings none.
@@ -19,9 +19,11 @@ function minorUnits(value: StoredValue): Reading<Exact> {
 /** Decimal text, a number or a `bigint`, at most at the declared scale. */
 function decimalUnits(value: StoredValue, scale: number): Reading<Exact> {
 	if (typeof value === "bigint") return { value: value * 10n ** BigInt(scale) };
-	if (typeof value === "number" && !Number.isFinite(value)) return unread("is not a finite number");
 	if (typeof value !== "string" && typeof value !== "number") return unread(`is a ${typeof value}`);
-	const units = parseExact(String(value), scale);
+	// A float's digits are written out by the one owner of that (1e-7 is "0.0000001").
+	const text = typeof value === "number" ? plainDecimal(value) : value;
+	if (text === undefined) return unread("is not a finite number");
+	const units = parseExact(text, scale);
 	return units === undefined
 		? unread(`is not a number with at most ${scale} places`)
 		: { value: units };
