@@ -16,7 +16,12 @@
 		--dd-warn-soft: #fdf0cf;
 		--dd-panel: 320px;
 		--dd-radius: 12px;
-		--dd-tooltip-radius: 8px;
+		/* The corners of what is smaller than a tile follow the tile's: a button or a chip, a small
+		   box, and a pill, which is square where the tile is. Set `--dd-radius` and all three follow. */
+		--dd-radius-control: min(8px, var(--dd-radius));
+		--dd-radius-small: min(6px, var(--dd-radius));
+		--dd-radius-pill: calc(var(--dd-radius) * 99);
+		--dd-tooltip-radius: min(8px, var(--dd-radius));
 		--dd-card-shadow: none;
 		--dd-gap: 16px;
 		--dd-row: 72px;
@@ -156,7 +161,7 @@
 		white-space: nowrap;
 		padding: 2px 10px;
 		border: 1px solid var(--dd-line);
-		border-radius: 999px;
+		border-radius: var(--dd-radius-pill);
 		background: var(--dd-surface);
 		color: var(--dd-ink);
 		cursor: pointer;
@@ -313,7 +318,7 @@
 		font: inherit;
 		font-size: 13px;
 		padding: 4px 10px;
-		border-radius: 999px;
+		border-radius: var(--dd-radius-pill);
 		border: 1px solid var(--dd-line);
 		background: var(--dd-surface);
 		color: var(--dd-ink);
@@ -521,7 +526,7 @@
 		color: var(--dd-muted);
 		background: none;
 		border: 1px solid var(--dd-line);
-		border-radius: 6px;
+		border-radius: var(--dd-radius-small);
 		padding: 2px 8px;
 		cursor: pointer;
 	}
@@ -795,7 +800,7 @@
 	.dd-table-bar-track {
 		inline-size: 56px;
 		block-size: 6px;
-		border-radius: 999px;
+		border-radius: var(--dd-radius-pill);
 		background: var(--dd-line);
 		overflow: hidden;
 	}
@@ -804,7 +809,7 @@
 		display: block;
 		block-size: 100%;
 		inline-size: var(--dd-fill);
-		border-radius: 999px;
+		border-radius: var(--dd-radius-pill);
 		background: var(--dd-series-1, var(--dd-accent));
 	}
 	/* The muted ink, not the lighter grey a chart draws Other in: on its track a bar must stand at 3 to 1. */
@@ -844,7 +849,7 @@
 		display: inline-flex;
 		align-items: center;
 		padding: 1px 8px;
-		border-radius: 6px;
+		border-radius: var(--dd-radius-small);
 		font-size: 12px;
 		font-weight: 500;
 		line-height: 18px;
@@ -864,7 +869,7 @@
 		margin: 8px auto;
 		padding: 4px 12px;
 		border: 1px solid var(--dd-line);
-		border-radius: 6px;
+		border-radius: var(--dd-radius-small);
 		background: none;
 		color: var(--dd-ink);
 		font: inherit;
@@ -1046,7 +1051,7 @@
 		line-height: 1.4;
 		color: inherit;
 		text-decoration: none;
-		border-radius: 6px;
+		border-radius: var(--dd-radius-small);
 	}
 	.dd-lines-row:is(a, [role="button"]):hover {
 		background: var(--dd-hover, rgb(127 127 127 / 8%));
@@ -1264,7 +1269,7 @@
 		font: inherit;
 		font-size: 13px;
 		padding: 6px 12px;
-		border-radius: 8px;
+		border-radius: var(--dd-radius-control);
 		border: 1px solid var(--dd-line);
 		background: var(--dd-surface);
 		color: var(--dd-ink);
@@ -1370,7 +1375,7 @@
 		align-items: center;
 		gap: 6px;
 		border: 1px solid var(--dd-line);
-		border-radius: 8px;
+		border-radius: var(--dd-radius-control);
 		padding: 5px 8px;
 	}
 	.dd-entry[data-open="true"] {
@@ -1428,7 +1433,7 @@
 		font: inherit;
 		padding: 2px 6px;
 		border: 1px solid var(--dd-line);
-		border-radius: 6px;
+		border-radius: var(--dd-radius-small);
 		background: var(--dd-surface);
 		color: var(--dd-ink);
 	}
@@ -1446,7 +1451,7 @@
 	.dd-seg {
 		display: inline-flex;
 		border: 1px solid var(--dd-line);
-		border-radius: 6px;
+		border-radius: var(--dd-radius-small);
 		overflow: hidden;
 	}
 	.dd-seg > button {
@@ -1470,7 +1475,7 @@
 		font-size: 13px;
 		padding: 3px 6px;
 		border: 1px solid var(--dd-line);
-		border-radius: 6px;
+		border-radius: var(--dd-radius-small);
 		background: var(--dd-surface);
 		color: var(--dd-ink);
 	}
@@ -1498,7 +1503,7 @@
 		font: inherit;
 		font-size: 13px;
 		border: 1px solid var(--dd-line);
-		border-radius: 6px;
+		border-radius: var(--dd-radius-small);
 		background-color: var(--dd-surface);
 		color: var(--dd-ink);
 	}
@@ -1530,7 +1535,7 @@
 		gap: 8px;
 		padding: 10px;
 		border: 1px solid var(--dd-line);
-		border-radius: 8px;
+		border-radius: var(--dd-radius-control);
 		background: var(--dd-bg);
 	}
 	.dd-custom-row {
@@ -1585,7 +1590,7 @@
 		font-size: 13px;
 		padding: 6px 9px;
 		border: 1px solid var(--dd-line);
-		border-radius: 8px;
+		border-radius: var(--dd-radius-control);
 		background: var(--dd-surface);
 		color: var(--dd-ink);
 	}
@@ -1596,7 +1601,7 @@
 	}
 	.dd-picker-list {
 		border: 1px solid var(--dd-line);
-		border-radius: 8px;
+		border-radius: var(--dd-radius-control);
 		margin-top: 6px;
 		max-height: 320px;
 		overflow: auto;
@@ -1741,7 +1746,7 @@
 		color: var(--dd-ink);
 		background: none;
 		border: 0;
-		border-radius: 6px;
+		border-radius: var(--dd-radius-small);
 		padding: 8px 10px;
 		cursor: pointer;
 	}
@@ -1801,7 +1806,7 @@
 		color: var(--dd-ink);
 		background: transparent;
 		border: 1px dashed var(--dd-line);
-		border-radius: 6px;
+		border-radius: var(--dd-radius-small);
 		padding: 2px 6px;
 		margin: -3px -7px;
 		flex: 1;
@@ -1887,7 +1892,7 @@
 		width: 100%;
 		padding: 6px 8px 6px 18px;
 		border: 0;
-		border-radius: 6px;
+		border-radius: var(--dd-radius-small);
 		background: transparent;
 		color: var(--dd-ink);
 		font: inherit;
@@ -1922,7 +1927,7 @@
 	.dd-merge {
 		padding: 10px 12px;
 		border: 1px solid var(--dd-warn);
-		border-radius: 8px;
+		border-radius: var(--dd-radius-control);
 		background: var(--dd-warn-soft);
 	}
 	.dd-merge p {
@@ -1934,7 +1939,7 @@
 		gap: 8px;
 		padding: 10px 12px;
 		border: 1px solid var(--dd-warn);
-		border-radius: 8px;
+		border-radius: var(--dd-radius-control);
 	}
 	.dd-refused p {
 		margin: 0;
@@ -1943,7 +1948,7 @@
 	.dd-mark {
 		flex-shrink: 0;
 		padding: 1px 8px;
-		border-radius: 999px;
+		border-radius: var(--dd-radius-pill);
 		font-size: 11px;
 		font-weight: 600;
 		background: var(--dd-accent-soft);
@@ -2068,7 +2073,7 @@
 		width: 100%;
 		padding: 8px 10px;
 		border: 0;
-		border-radius: 6px;
+		border-radius: var(--dd-radius-small);
 		background: transparent;
 		color: var(--dd-ink);
 		font: inherit;
@@ -2192,7 +2197,7 @@
 		transform: translateY(-50%);
 		padding: 2px 8px;
 		border: 1px solid var(--dd-line);
-		border-radius: 6px;
+		border-radius: var(--dd-radius-small);
 		background: var(--dd-surface);
 		color: var(--dd-muted);
 		font: inherit;
@@ -2214,7 +2219,7 @@
 		box-sizing: border-box;
 		padding: 6px 10px;
 		border: 1px solid var(--dd-line);
-		border-radius: 8px;
+		border-radius: var(--dd-radius-control);
 		background: var(--dd-surface);
 		color: var(--dd-ink);
 		font: inherit;
@@ -2320,7 +2325,7 @@
 		place-items: center;
 		flex: none;
 		border: 0;
-		border-radius: 6px;
+		border-radius: var(--dd-radius-small);
 		inline-size: 36px;
 		block-size: 36px;
 		padding: 0;
@@ -2348,7 +2353,7 @@
 		padding-block: 4px;
 		padding-inline: 8px;
 		border: 1px solid var(--dd-line);
-		border-radius: 6px;
+		border-radius: var(--dd-radius-small);
 		background: var(--dd-surface);
 		color: var(--dd-ink);
 		font: inherit;
@@ -2358,7 +2363,7 @@
 		padding-block: 2px;
 		padding-inline: 10px;
 		border: 1px solid var(--dd-line);
-		border-radius: 999px;
+		border-radius: var(--dd-radius-pill);
 		background: var(--dd-surface);
 		color: var(--dd-ink);
 		font: inherit;
@@ -2639,7 +2644,7 @@
 		max-inline-size: 100%;
 		padding: 5px 8px;
 		border: 1px solid var(--dd-line);
-		border-radius: 6px;
+		border-radius: var(--dd-radius-small);
 		background: var(--dd-surface);
 		color: var(--dd-ink);
 	}
@@ -2687,7 +2692,7 @@
 		color: var(--dd-ink);
 		background: none;
 		border: 0;
-		border-radius: 6px;
+		border-radius: var(--dd-radius-small);
 	}
 	button.dd-drill-bar-row {
 		cursor: pointer;
@@ -2782,7 +2787,7 @@
 	}
 	.dd-item-badge {
 		padding: 1px 8px;
-		border-radius: 999px;
+		border-radius: var(--dd-radius-pill);
 		font-size: 12px;
 		background: var(--dd-line);
 	}
@@ -2798,7 +2803,7 @@
 
 	.dd-drill-skeleton li {
 		block-size: 28px;
-		border-radius: 6px;
+		border-radius: var(--dd-radius-small);
 		background: var(--dd-line);
 	}
 	.dd-drill-body {
@@ -3103,7 +3108,7 @@
 		font-size: 12px;
 		padding: 2px 6px;
 		border: 1px solid var(--dd-line);
-		border-radius: 6px;
+		border-radius: var(--dd-radius-small);
 		background: var(--dd-surface);
 		color: var(--dd-ink);
 	}
@@ -3122,7 +3127,7 @@
 		padding-block: 2px;
 		padding-inline: 8px;
 		border: 1px solid var(--dd-line);
-		border-radius: 6px;
+		border-radius: var(--dd-radius-small);
 		background: var(--dd-surface);
 		color: var(--dd-accent);
 		font: inherit;
@@ -3172,7 +3177,7 @@
 	   with plain CSS: this layer always loses to the host's own rules. */
 	.dd-fb {
 		--dd-fb-height: 32px;
-		--dd-fb-radius: 8px;
+		--dd-fb-radius: var(--dd-radius-control);
 		--dd-fb-font: 13px;
 		--dd-fb-gap: 6px;
 		--dd-fb-hover: color-mix(in srgb, var(--dd-ink) 6%, transparent);
@@ -3354,7 +3359,7 @@
 	.dd-fb-dot {
 		width: 8px;
 		height: 8px;
-		border-radius: 999px;
+		border-radius: var(--dd-radius-pill);
 		flex: none;
 		background: var(--dd-muted);
 		box-shadow: 0 0 0 1.5px var(--dd-surface);
@@ -3718,7 +3723,7 @@
 		height: var(--dd-fb-height);
 		padding: 0 10px;
 		border: 1px solid var(--dd-line);
-		border-radius: 999px;
+		border-radius: var(--dd-radius-pill);
 		white-space: nowrap;
 		background: var(--dd-surface);
 	}

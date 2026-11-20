@@ -19,3 +19,5 @@ The neutral colours take a slight cool tint and dark mode a deeper surface. Card
 `THEMES` in `derive-dashboards/charts` carries the same colours for charts drawn outside a page.
 
 On a phone a tile's padding is smaller a tile that is not a number is at least four rows tall, so a chart keeps a plot worth reading, and a long dashboard name wraps. The word Loading is no longer dimmed with what it replaces, and every header button has the accent focus ring. A dashboard's title has a tooltip, its name in full. A chart's tile does not scroll, so it is never left scrolled by a hair with an axis cut.
+
+Buttons, filter chips, small boxes and pills take their corners from `--dd-radius` (`--dd-radius-control`, `--dd-radius-small`, `--dd-radius-pill`, each a variable of its own), where they were fixed at 8px, 6px and a full pill. A host that sets `--dd-radius: 0px` gets square controls too. `docs/react.md` has a new section on making a skin from variables alone.
