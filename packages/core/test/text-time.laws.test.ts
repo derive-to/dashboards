@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { lastIncludedMillisecond, parseTextTime } from "../src/index";
-import { Temporal } from "../src/time/temporal";
+import { microsOf, Temporal } from "../src/time/temporal";
+import { parseRangeEnd } from "../src/time/text-time";
 
 // Text time is read with its grammar and whole-number arithmetic, so a browser reads a bucket's
 // edge without a calendar library. The calendar library is the oracle: this law holds the
-// reader to it on every text of a small world: days that are and are not real, both
-// separators, clock times in and out of range, every length of fraction, and offsets at and
-// past their limits.
+// reader to it on every text of a small world: days that are and are not real, every
+// separator (RFC 3339 allows a lower-case `t` and `z`), clock times in and out of range, every
+// length of fraction (RFC 3339 allows any), and offsets at and past their limits.
 
 const DAYS = [
 	"2026-11-09",
@@ -33,7 +34,23 @@ const DAYS = [
 ];
 const BETWEEN = ["T", " ", "t", ""];
 const CLOCKS = ["00:00:00", "05:00:00", "23:59:59", "24:00:00", "12:60:00", "12:00:60"];
-const FRACTIONS = ["", ".0", ".5", ".123", ".123456", ".000001", ".999999", ".1234567", "."];
+const FRACTIONS = [
+	"",
+	".0",
+	".5",
+	".123",
+	".123456",
+	".000001",
+	".999999",
+	".1234567",
+	".0000001",
+	".9999999",
+	".123456000",
+	".123456789",
+	".1234567891",
+	".999999999999",
+	".",
+];
 const ZONES = [
 	"+00",
 	"-08",
@@ -66,20 +83,35 @@ const TEXTS = DAYS.flatMap((day) =>
 
 /** The grammar, written again for the oracle: what a text must be before the library reads it. */
 const GRAMMAR =
-	/^\d{4}-\d{2}-\d{2}[T ]([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d{1,6})?(Z|[+-](0\d|1[0-3])(:[0-5]\d)?|[+-]14(:00)?)$/u;
+	/^\d{4}-\d{2}-\d{2}[Tt ]([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d+)?([Zz]|[+-](0\d|1[0-3])(:[0-5]\d)?|[+-]14(:00)?)$/u;
+
+/** A fraction past nine digits cut to nine: the library reads nanoseconds, and RFC 3339 any length. */
+const toNanos = (text: string) => text.replace(/(\.\d{9})\d+/u, "$1");
 
 /** The instants text time names: years 1 to 9999 in UTC, and the instant after the last. */
 const FIRST = Temporal.Instant.from("0001-01-01T00:00:00Z").epochNanoseconds / 1000n;
 const END = Temporal.Instant.from("+010000-01-01T00:00:00Z").epochNanoseconds / 1000n;
 
 /**
- * The instant the calendar library reads in a text of the grammar, as exact whole microseconds
- * from its own bigint nanoseconds (never through a float); none where it reads none.
+ * The instant the calendar library reads in a text of the grammar, as the whole microsecond it
+ * falls in, from its own bigint nanoseconds (never through a float); none where it reads none.
  */
 function byLibrary(text: string): bigint | undefined {
 	try {
 		if (!GRAMMAR.test(text)) return undefined;
-		const micros = Temporal.Instant.from(text).epochNanoseconds / 1000n;
+		const micros = microsOf(Temporal.Instant.from(toNanos(text)));
+		return micros >= FIRST && micros <= END ? micros : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+/** The first whole microsecond at or after the instant the library reads; none where it reads none. */
+function endByLibrary(text: string): bigint | undefined {
+	try {
+		if (!GRAMMAR.test(text)) return undefined;
+		const nanos = Temporal.Instant.from(toNanos(text)).epochNanoseconds;
+		const micros = microsOf({ epochNanoseconds: nanos + 999n });
 		return micros >= FIRST && micros <= END ? micros : undefined;
 	} catch {
 		return undefined;
@@ -90,6 +122,19 @@ describe("a text time", () => {
 	it("is the instant the calendar library reads, or none where it reads none, for every text", () => {
 		expect(TEXTS.filter((text) => parseTextTime(text) !== byLibrary(text))).toEqual([]);
 		expect(TEXTS.filter((text) => parseTextTime(text) !== undefined).length).toBeGreaterThan(1000);
+	});
+
+	it("as a range's end is the first microsecond at or after the instant, as the library reads it", () => {
+		expect(TEXTS.filter((text) => parseRangeEnd(text) !== endByLibrary(text))).toEqual([]);
+	});
+
+	it("is cut, never rounded, to the microsecond a finer fraction falls in, before 1970 too", () => {
+		const five = BigInt(Date.UTC(2026, 10, 9, 5)) * 1000n;
+		expect(parseTextTime("2026-11-09t05:00:00.0000019z")).toBe(five + 1n);
+		expect(parseRangeEnd("2026-11-09T05:00:00.0000019Z")).toBe(five + 2n);
+		expect(parseRangeEnd("2026-11-09T05:00:00.000001000Z")).toBe(five + 1n);
+		expect(parseTextTime("1969-12-31T23:59:59.9999995Z")).toBe(-1n);
+		expect(parseRangeEnd("1969-12-31T23:59:59.9999995Z")).toBe(0n);
 	});
 
 	it("is read to the microsecond, whatever its offset", () => {
@@ -118,9 +163,10 @@ describe("a text time", () => {
 
 /** Temporal's half-open interval, at the precision Intl accepts. */
 function lastMillis(from: string, until: string) {
-	const end = Temporal.Instant.from(until);
-	return Temporal.Instant.compare(end, from) > 0
-		? end.subtract({ microseconds: 1 }).epochMilliseconds
+	const [start, end] = [endByLibrary(from), endByLibrary(until)];
+	const holds = start !== undefined && end !== undefined && end > start;
+	return holds
+		? Temporal.Instant.fromEpochNanoseconds((end - 1n) * 1000n).epochMilliseconds
 		: undefined;
 }
 

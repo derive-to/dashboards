@@ -150,16 +150,21 @@ loggedAt: {
 ```
 
 Instants are exact to the microsecond from year 1 to 9999 (they are held as `bigint`
-microseconds). Text time is RFC 3339 with `T` or a space, and Postgres's own form
-(`2026-11-20 10:00:00+00`) reads too. Rows from your own data layer may also hold a `Date`
-(node-postgres gives one for `timestamptz`) and, for an epoch column or an exact amount, a
-`bigint`.
+microseconds). Text time is RFC 3339 (section 5.6: `T` or `t`, `Z` or `z`, a fraction of any
+length) or a space for the `T`, and Postgres's own form (`2026-11-20 10:00:00+00`) reads too.
+A fraction past six digits is cut, never rounded, to the microsecond the instant falls in, so
+a stored time is in a range exactly when its instant is; a range's end written that finely is
+the first microsecond at or after it, for the same reason. Rows from your own data layer may
+also hold a `Date` (node-postgres gives one for `timestamptz`) and, for an epoch column or an
+exact amount, a `bigint`.
 
 A value that does not read for its storage is left out and counted, never guessed: the
 answer's `status` is `partial` and a `VALUE_UNREAD` warning names the column and the count.
 That holds for text that is not a time, a naive time its rule excludes, an instant outside
-years 1 to 9999, and an amount that is not a number of its storage (`"abc"`). A NaN amount is
-refused (`NUMERIC_STORAGE`). A `timestamptz` or `date` column is read by the database's own
+years 1 to 9999, an invalid `Date` (mysql2 gives one for a zero date), a NaN, an infinity or
+any other value that is not one of its storage (an object, a boolean), and an amount that is
+not a number of its storage (`"abc"`): every row is read, stored null, or counted. A NaN
+amount is refused (`NUMERIC_STORAGE`). A `timestamptz` or `date` column is read by the database's own
 type, so the SQL engine counts none there. An unknown zone name is refused.
 
 ### Joins

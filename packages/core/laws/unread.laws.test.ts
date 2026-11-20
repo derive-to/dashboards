@@ -10,7 +10,8 @@ import { customAnswer, oracleAnswer } from "./custom-engine";
 // One reader for every stored time value (`time/stored.ts`): the oracle, the reference memory
 // source and the SQL engine leave out exactly the same values and count them by column, so no
 // value drops out of an answer silently. The texts cover the whole documented range, years 1
-// to 9999, both separators, Postgres's whole-hour offsets, and what is not a time at all.
+// to 9999, every separator (RFC 3339's lower-case `t` and `z` too), fractions past the
+// microsecond, Postgres's whole-hour offsets, and what is not a time at all.
 
 const model = defineModel({
 	version: 1,
@@ -36,6 +37,10 @@ const stored = fc.oneof(
 	instant.map((t) => formatTextTime(t)),
 	instant.map((t) => formatTextTime(t).replace("T", " ").replace(".000000Z", "+00")),
 	instant.map((t) => formatTextTime(t).replace("Z", "-00:00")),
+	instant.map((t) => formatTextTime(t).replace("T", "t").replace("Z", "z")),
+	fc
+		.tuple(instant, fc.stringMatching(/^\d{1,9}$/u))
+		.map(([t, finer]) => formatTextTime(t).replace("Z", `${finer}+00`)),
 	fc.constantFrom(
 		"not a time",
 		"2026-13-45T99:00:00Z",

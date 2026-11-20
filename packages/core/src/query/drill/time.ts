@@ -1,15 +1,9 @@
 import { EngineError } from "../../error/refusal";
 import { resolveDimension } from "../../model/member";
 import type { Model } from "../../model/types";
-import {
-	earliest,
-	formatTextTime,
-	latest,
-	MICROS_PER_DAY,
-	quantumMicros,
-} from "../../time/instant";
-import { resolveRange, type Span } from "../../time/range";
-import { type Moment, momentMicros } from "../../time/temporal";
+import { earliest, formatTextTime, latest, MICROS_PER_DAY } from "../../time/instant";
+import { requestInstant, resolveRange, type Span } from "../../time/range";
+import type { Moment } from "../../time/temporal";
 import type { Calendar, Grain, WireQuery } from "../types";
 import { trendDimension } from "./fields";
 import type { DrillStep } from "./types";
@@ -44,11 +38,10 @@ export function drilledTime(
 		return own === undefined ? undefined : { dimension: own.dimension, range: own.range };
 	const dimension = trendDimension(model, query) ?? refuse("This source has no time field.");
 	if (buckets.some((b) => b.member !== dimension)) refuse(`A time step is on "${dimension}".`);
-	const quantum = quantumMicros(clock.quantumSeconds);
 	const tile =
 		own === undefined
 			? undefined
-			: resolveRange(own.range, momentMicros(clock.now), clock.calendar, quantum);
+			: resolveRange(own.range, requestInstant(clock.now, clock.quantumSeconds), clock.calendar);
 	const windows = buckets.map((b) => windowSpan(b, clock.calendar));
 	const spans = tile === undefined ? windows : [tile, ...windows];
 	const from = spans.map((s) => s.from).reduce((a, b) => latest(a, b));
@@ -77,7 +70,7 @@ export function trendQuery(
 	const dimension =
 		trendDimension(model, set) ?? refuse("This source has no time field to draw over time.");
 	const range = set.time?.range ?? { last: 12, unit: "month" as const, includeCurrent: true };
-	const span = resolveRange(range, momentMicros(clock.now), clock.calendar);
+	const span = resolveRange(range, requestInstant(clock.now, clock.quantumSeconds), clock.calendar);
 	const days = span === undefined ? 0 : Number(span.to - span.from) / Number(MICROS_PER_DAY);
 	const def = resolveDimension(model, set.source, dimension)?.dimension;
 	const dateOnly = def?.kind === "time" && def.storage === "date";
