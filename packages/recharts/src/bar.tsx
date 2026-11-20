@@ -17,6 +17,7 @@ import { axisWidth, endRoom, yAxis } from "./axis";
 import { type Focused, openPoint } from "./marks";
 import {
 	CHART,
+	GRID,
 	legendText,
 	runningLabel,
 	seriesColors,
@@ -145,7 +146,7 @@ export function BarTile(props: TileRendererProps) {
 						maxBarSize={overTime ? 56 : 28}
 						layout={overTime ? "horizontal" : "vertical"}
 					>
-						<CartesianGrid stroke="var(--dd-line)" vertical={!overTime} horizontal={overTime} />
+						<CartesianGrid stroke={GRID} vertical={!overTime} horizontal={overTime} />
 						{barAxes(overTime, values, points)}
 						<Tooltip
 							{...TOOLTIP}

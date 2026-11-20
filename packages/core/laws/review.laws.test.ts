@@ -123,7 +123,8 @@ describe("the change list", () => {
 				expect(named(["widget.edited"]).toSorted()).toEqual(edited.toSorted());
 			}
 		}
-	});
+		// Every pair of short sequences: seconds of work on a loaded runner, not the default five.
+	}, 60_000);
 });
 
 describe("a replay on a newer version", () => {

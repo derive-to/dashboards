@@ -67,6 +67,7 @@ export function valueGrid(axis: ValueAxis, at: ValueGridAt): SceneNode[] {
 			y1: place(one.value),
 			y2: place(one.value),
 			stroke: RULE,
+			opacity: MARK.grid,
 		},
 		...(written.has(one)
 			? [

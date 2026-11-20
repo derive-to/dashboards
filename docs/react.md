@@ -888,6 +888,45 @@ When translating the drill, supply these entries in the provider’s `messages`.
 | `drillGroupedBy(field)` | Names the field under the selected group in the group comparison dialog. |
 | `drillRecordPages` | An object with `previous` and `next` button labels and `range(first, last, loaded, total?)` for the visible records. The total can be unknown. |
 
+### A skin of your own
+
+`theme.css` alone is the default look: nothing else is needed. A skin is a block of `--dd-*`
+variables on `:root` and, if you want cards, the `tiles` prop. No rule of yours needs to name
+a `dd-*` class.
+
+| Variables | What they change |
+| --- | --- |
+| `--dd-bg`, `--dd-surface`, `--dd-line` | The page behind the tiles, a tile's own ground, and every rule and border. A chart's gridlines are drawn in the line's colour at part strength, so a heavy border leaves a plot quiet. |
+| `--dd-ink`, `--dd-muted` | Text, and quieter text: labels, axes, a table's header. |
+| `--dd-accent`, `--dd-accent-soft` | Focus rings, links and what is chosen; its tint behind them. |
+| `--dd-good`, `--dd-warn`, `--dd-danger` and their `-soft` tints | Better, caution and worse, wherever they are said. |
+| `--dd-series-1` to `--dd-series-6`, `--dd-other` | The chart palette. The first also draws a lone series, a table's bars (each on a track that is a tint of its own colour) and heat cells. |
+| `--dd-radius` | A tile's corners. Buttons, chips, small boxes and pills follow it (`--dd-radius-control`, `--dd-radius-small`, `--dd-radius-pill`), so `0px` squares everything. |
+| `--dd-gap`, `--dd-row`, `--dd-card-shadow` | The room between cards, a grid row's height, and the shadow under a card or the sheet. |
+| `--dd-font`, `--dd-font-display` | Every word and number; and, when you set the second, the face of the dashboard's name, a tile's title and a number tile's large value. |
+| `--dd-table-pad-x`, `--dd-table-pad-y` | A table cell's padding: how dense a table is. |
+
+An editorial skin, for example: serif type, square corners, cream stock.
+
+```css
+:root {
+	--dd-bg: #efe9dc;
+	--dd-surface: #f8f4ea;
+	--dd-ink: #1f1a14;
+	--dd-muted: #6d6456;
+	--dd-line: #d5ccb9;
+	--dd-accent: #8c1d18;
+	--dd-accent-soft: #f0d9d3;
+	--dd-radius: 0px;
+	--dd-font: "Iowan Old Style", Palatino, Georgia, serif;
+	--dd-series-1: #8c1d18;
+}
+```
+
+A dark skin starts from the library's own: put `data-theme="dark"` on `<html>` and set the
+same variables over it. The palette law holds only the built-in colours to their contrast
+and to staying apart for every colour vision: check a palette of your own.
+
 ### One sheet, or cards
 
 A dashboard that is being read draws its tiles as one ruled sheet: they share hairline rules,
@@ -939,7 +978,6 @@ themes (shadcn's names shown):
 	--dd-accent-soft: var(--accent);
 	--dd-danger: var(--destructive);
 	--dd-radius: var(--radius);
-	--dd-tooltip-radius: 5px;
 	--dd-card-shadow: var(--shadow-sm, none);
 	--dd-font: var(--font-sans, system-ui), sans-serif;
 }
