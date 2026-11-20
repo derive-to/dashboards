@@ -30,7 +30,12 @@ export type DrillMarkProps = {
  * (`m1`), needed when the answer has more than one.
  */
 export type TileDrill = {
-	props: (row: number | readonly ResultCell[], entry?: string) => DrillMarkProps | undefined;
+	/** `written` is how the tile writes the entry's value, when not as `formatCell` does: the mark is named by what is seen. */
+	props: (
+		row: number | readonly ResultCell[],
+		entry?: string,
+		written?: string,
+	) => DrillMarkProps | undefined;
 	/** Open every measure of a group together, if the server sealed the row. */
 	compare?: (row: Row, view: Extract<DrillView, { by: "comparison" }>) => (() => void) | undefined;
 	open: (row: number | readonly ResultCell[] | undefined, entry?: string) => void;
@@ -47,12 +52,15 @@ type Answer = {
 
 const isLine = (c: ResultColumn) => roleOf(c) === "measure" || roleOf(c) === "calc";
 
-/** A mark's name for a screen reader: its groups, then its value. */
+/** The line a mark is of, and how its tile writes that line's value when not as `formatCell` does. */
+type Marked = { entry?: string | undefined; written?: string | undefined };
+
+/** A mark's name for a screen reader: its groups, then its value, as the tile writes it. */
 function markLabel(
 	answer: Answer,
 	row: readonly ResultCell[],
 	format: CellFormat & { messages: Messages },
-	entry?: string,
+	{ entry, written }: Marked = {},
 ) {
 	// A named line: the row's groups, then that line by its label ("Ada, Hours 12.5"), so two
 	// cells of one row are told apart. Otherwise every column, as the row reads.
@@ -63,7 +71,7 @@ function markLabel(
 	const text = shown
 		.map(({ c, cell }) => {
 			if (!isLine(c)) return groupText(cell, c, format);
-			const value = formatCell(cell, c, format);
+			const value = c.id === entry && written !== undefined ? written : formatCell(cell, c, format);
 			return named !== undefined && isLine(c) ? `${c.label} ${value}` : value;
 		})
 		.join(", ");
@@ -151,10 +159,10 @@ export function tileDrill(a: {
 		openAll: (entry, view) => {
 			open(undefined, entry ?? (single ? undefined : firstLine), view ?? ITEMS);
 		},
-		props: (row, entry) => {
+		props: (row, entry, written) => {
 			const cells = typeof row === "number" ? answer.rows[row] : row;
 			if (cells === undefined || stateOf(row, entry) === undefined) return;
-			return markProps(markLabel(answer, cells, a.format, entry), () => {
+			return markProps(markLabel(answer, cells, a.format, { entry, written }), () => {
 				open(row, entry);
 			});
 		},

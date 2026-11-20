@@ -43,11 +43,24 @@ function drawn(theme: Readonly<Record<string, string>>) {
 	};
 }
 
-/** A heat cell at its deepest with a number on it: the first series over the surface, and the ink read on it. */
-const deepestCell = (theme: Readonly<Record<string, string>>) => ({
-	surface: composite(String(theme["--dd-series-1"]), String(theme["--dd-surface"]), MARK.deepest),
-	text: { "--dd-ink": String(theme["--dd-ink"]) },
-});
+/**
+ * Heat cells at their deepest with a number on them, as the audit reads them: a series over
+ * the surface at the strength a grid stops at, and the ink read on it. A grid's own colour and
+ * its negative are the palette's first two unless it is told a slot, and go deeper than the
+ * strength every colour of the six is held to.
+ */
+function deepestCells(name: string, theme: Readonly<Record<string, string>>) {
+	const cell = (series: string, strength: number) => ({
+		surface: composite(String(theme[series]), String(theme["--dd-surface"]), strength),
+		text: { "--dd-ink": String(theme["--dd-ink"]) },
+	});
+	return Object.fromEntries<ReturnType<typeof cell>>([
+		...SERIES.slice(0, 2).map(
+			(series) => [`${name} ${series} own`, cell(series, MARK.deepest)] as const,
+		),
+		...SERIES.map((series) => [`${name} ${series} any`, cell(series, MARK.deepestAny)] as const),
+	]);
+}
 
 /** What the colour audit says of these themes. */
 function audited(themes: Readonly<Record<string, unknown>>) {
@@ -66,19 +79,20 @@ it("holds the six series and Other at 3:1 and keeps every pair apart in every co
 	expect(result).toMatch(/\n0 failure\(s\)/u);
 });
 
-it("keeps a heat cell's number readable on its deepest shade, in both themes", () => {
+it("keeps a heat cell's number readable on its deepest shade, in every colour a grid may wear", () => {
 	const result = audited({
-		"light deepest cell": deepestCell(THEMES.light),
-		"dark deepest cell": deepestCell(THEMES.dark),
+		...deepestCells("light", THEMES.light),
+		...deepestCells("dark", THEMES.dark),
 	});
 	expect(result).toMatch(/\n0 failure\(s\)/u);
 });
 
-it("uses the exported palette in the light, system-dark and explicit-dark dashboard themes", () => {
-	for (const name of [...SERIES, "--dd-other"]) {
-		const light = Object.entries(THEMES.light).find(([key]) => key === name)?.[1];
+it("writes every colour of the exported themes in the stylesheet, light once and dark twice", () => {
+	for (const [name, light] of Object.entries(THEMES.light)) {
 		const dark = Object.entries(THEMES.dark).find(([key]) => key === name)?.[1];
-		// The system and explicit dark overrides precede the light :root palette.
-		expect(declared(name)).toEqual([dark, dark, light]);
+		// System dark and explicit dark each say it; a series and Other follow them, the rest lead.
+		expect(new Set(declared(name))).toEqual(new Set([dark, light]));
+		expect(declared(name).filter((color) => color === dark).length).toBeGreaterThanOrEqual(2);
+		expect(declared(name)).toHaveLength(3);
 	}
 });

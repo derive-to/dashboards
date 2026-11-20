@@ -75,7 +75,9 @@ function amount(display: Record<string, unknown>) {
 			messages={ENGLISH}
 			drill={
 				{
-					props: () => ({ "aria-label": "$1,487,340.03. Open what is behind it." }),
+					props: (_row: unknown, _entry: unknown, written: string) => ({
+						"aria-label": `${written}. Open what is behind it.`,
+					}),
 				} as never
 			}
 		/>,
@@ -92,8 +94,8 @@ it("sets a large amount in whole units, keeps it in full as its title, and names
 	]);
 });
 
-it("writes a large amount in full where the widget asks for it exact", () => {
-	expect(amount({ exact: true })).toEqual([
+it("writes a large amount in full where the widget asks for it", () => {
+	expect(amount({ full: true })).toEqual([
 		"$1,487,340.03",
 		"$1,487,340.03",
 		"$1,487,340.03. Open what is behind it.",

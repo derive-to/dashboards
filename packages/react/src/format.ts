@@ -1,4 +1,5 @@
 import { isMark, type ResultCell, type ResultColumn } from "@derive-to/dashboards-core";
+import { isNumberType } from "./columns";
 import { digitsFor, fine, lost, percentDigits, tickDigits } from "./digits";
 import { formatBucket, formatInstant } from "./format-time";
 import { type CellFormat, ENGLISH, type Messages } from "./messages";
@@ -58,12 +59,9 @@ export function formatCell(
 	return numberText(sent, column, locale);
 }
 
-/** The types of a column of numbers. */
-const NUMBERS: ReadonlySet<string | undefined> = new Set(["number", "int", "decimal", "float"]);
-
 /** A number a driver sent as its text, in a column of numbers: its digits, to be written as any number is. */
 function numberSent(text: string, column: Partial<Shape> | undefined): { v: string } | undefined {
-	const digits = NUMBERS.has(column?.type) ? plainText(text.trim()) : undefined;
+	const digits = isNumberType(column?.type ?? "") ? digitsOf(text) : undefined;
 	return digits === undefined ? undefined : { v: digits };
 }
 

@@ -542,7 +542,7 @@ replaces "No data" when its answer has no rows, and a line or bar chart's `displ
 The options of the built-in kinds are typed (`DISPLAY_OPTIONS` in `derive-dashboards/core`):
 every kind takes `keepDateRange` and `empty`; `line`, `bar`, `area` and `multiples` take
 `colors`; `bar` takes `against`, `area` takes `share` and `multiples` takes `ownScales` (see
-[Charts](#charts)); `number` takes `value`, `secondary` and `exact`; `table` takes `bars`, `heat`,
+[Charts](#charts)); `number` takes `value`, `secondary` and `full`; `table` takes `bars`, `heat`,
 `compact` and `comparisons`; `list` takes `title`, `subtitle`, `avatar`, `meta` and `href`. An edit that sets or changes one to the wrong
 type is refused (`EDIT_REFUSED`, with a `DISPLAY_INVALID` issue naming the option), and a
 dashboard defined in code with one stops the server. At startup, the error carries
@@ -570,10 +570,19 @@ before.
 The large value is a headline: an amount or a plain number of a thousand or more is set in
 whole units, rounded ("$1,487,340" for 1,487,340.03). Its `title` is the value in full, as a
 table writes it, and what opens its rows is named by the number as it is seen. Smaller values,
-percents and durations are written as everywhere else. `display.exact: true` writes the large
+percents and durations are written as everywhere else. `display.full: true` writes the large
 value in full whatever its size, for a unit price whose cents matter. A tile of your own can
-write a headline the same way with `formatHeadline(cell, column, format)`, exported beside
-`formatCell`.
+write a headline the same way with `formatHeadline`, exported beside `formatCell`. Both take a
+cell, its column from the answer, and the renderer's own props for the locale and words:
+
+```tsx
+import { formatHeadline, type TileRendererProps } from "derive-dashboards/react";
+
+function Headline(props: TileRendererProps) {
+	const column = props.answer.columns[0];
+	return <strong>{formatHeadline(props.answer.rows[0]?.[0] ?? null, column, props)}</strong>;
+}
+```
 
 ```ts
 {

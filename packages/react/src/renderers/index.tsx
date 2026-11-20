@@ -78,22 +78,9 @@ function Secondary(
 }
 
 /**
- * What opens the rows behind the headline, named by the number as it is written large, so what
- * is seen is what a screen reader says and what a voice command names.
- */
-const headlineMarks = <M extends { "aria-label": string }>(
-	marks: M | undefined,
-	full: string,
-	shown: string,
-) =>
-	marks === undefined
-		? undefined
-		: { ...marks, "aria-label": marks["aria-label"].replace(full, shown) };
-
-/**
  * The large number: its row (the total row when there is one, else the first), how it is
  * written in full and how it is written large, and what opens the rows behind it. It is
- * written large in whole units from a thousand up, unless its widget asks for it exact.
+ * written large in whole units from a thousand up, unless its widget asks for it in full.
  */
 function headlineOf(props: TileRendererProps, index: number) {
 	const { answer } = props;
@@ -101,10 +88,11 @@ function headlineOf(props: TileRendererProps, index: number) {
 	const cell = row?.[index] ?? null;
 	const column = answer.columns[index];
 	const full = formatCell(cell, column, props);
-	const exact = displayOf("number", props.widget.display).exact === true;
-	const shown = exact ? full : formatHeadline(cell, column, props);
-	const opens = row === undefined ? undefined : props.drill?.props(row, column?.id);
-	return { row, full, shown, marks: headlineMarks(opens, full, shown) };
+	const inFull = displayOf("number", props.widget.display).full === true;
+	const shown = inFull ? full : formatHeadline(cell, column, props);
+	// Named by the number as it is written large: what is seen is what a screen reader says.
+	const marks = row === undefined ? undefined : props.drill?.props(row, column?.id, shown);
+	return { row, full, shown, marks };
 }
 
 /**

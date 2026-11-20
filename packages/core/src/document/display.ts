@@ -35,7 +35,7 @@ const CHART = { ...SHARED, colors: "colors" } as const;
 
 /** The options of each kind of widget the library draws, and each option's type. */
 export const DISPLAY_OPTIONS = {
-	number: { ...SHARED, value: "text", secondary: "text", exact: "boolean" },
+	number: { ...SHARED, value: "text", secondary: "text", full: "boolean" },
 	table: {
 		...SHARED,
 		bars: "texts",
@@ -60,8 +60,7 @@ export const DISPLAY_HELP: Readonly<Record<string, string>> = {
 		"The query entry a number tile shows large. Without it: a calc when the query has one, else its first value.",
 	secondary:
 		"A query entry a number tile shows as a second, smaller figure under the number, beside its label.",
-	exact:
-		"Write a number tile's large value in full, where an amount of a thousand or more is otherwise rounded to whole units.",
+	full: "Write a number tile's large value in full, where an amount of a thousand or more is otherwise rounded to whole units.",
 	bars: "Query entries drawn with a bar in each cell, as long as the value is beside the column's largest.",
 	heat: "Query entries whose cells are shaded by their value, darker for more.",
 	comparisons:

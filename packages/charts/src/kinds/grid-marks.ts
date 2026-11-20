@@ -81,6 +81,8 @@ export type GridAt = {
 	shade: (value: number) => number;
 	/** The chart's own colour: the one hue every cell is a shade of. */
 	own: Paint;
+	/** How strong the hue is in the deepest cell with its number on it: as deep as the ink still reads on this colour. */
+	deepest: number;
 	negative: Paint;
 	mixed: boolean;
 	env: Env;
@@ -136,7 +138,7 @@ export const colorOf = (cell: Cell, at: Pick<GridAt, "own" | "negative" | "mixed
  * which the palette law holds it to.
  */
 function shadeOf(cell: Cell, at: GridAt) {
-	const deepest = at.layout.numbers ? MARK.deepest : MARK.deepestBare;
+	const deepest = at.layout.numbers ? at.deepest : MARK.deepestBare;
 	const opacity = MARK.palest + (deepest - MARK.palest) * at.shade(cell.value);
 	return { fill: colorOf(cell, at), opacity };
 }
