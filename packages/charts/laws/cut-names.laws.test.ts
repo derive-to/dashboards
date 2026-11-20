@@ -20,10 +20,12 @@ function unreadable(scene: Scene): string[] {
 	});
 }
 
-/** Whether a cut text carries its whole, begun as it is, written as its title. */
+/**
+ * Whether a cut text carries its whole, begun as what it shows before the ellipsis (a name cut
+ * before its value is followed by the value), written as its title.
+ */
 const carries = (node: TextNode, svg: string) =>
-	node.full !== undefined &&
-	node.full.startsWith(node.text.slice(0, -1).trimEnd()) &&
+	node.full?.startsWith(node.text.split("…")[0]?.trimEnd() ?? "") === true &&
 	svg.includes(`<title>${node.full}</title>`);
 
 describe.each(Object.entries(KINDS))("a %s chart", (_name, kind) => {
