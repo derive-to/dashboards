@@ -71,7 +71,7 @@ export const doc: Doc = {
 	scope: { bySource: {} },
 };
 
-export const VIEWERS: Record<string, ViewerFor<typeof model>> = {
+const VIEWERS: Record<string, ViewerFor<typeof model>> = {
 	admin: { id: "u1", tenant: { org: "a" }, roles: ["admin"] },
 	member: { id: "u2", tenant: { org: "a" }, roles: [] },
 	other: { id: "u9", tenant: { org: "b" }, roles: ["admin"] },
@@ -110,7 +110,6 @@ export function fixtureOptions() {
 			viewer: (request: Request) => VIEWERS[request.headers.get("x-viewer") ?? ""] ?? null,
 			access: {
 				can: (viewer: Viewer, _verb: string, resource: Resource) =>
-					viewer.id !== "blocked" &&
 					!(viewer.id === "u3" && resource.kind === "member" && resource.id === "task.status"),
 			},
 			connections: {

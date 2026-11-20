@@ -186,5 +186,12 @@ describe("a link another viewer drew, opened by someone the hidden rows are hidd
 		expect(text).not.toContain("Secret Merger Co");
 		expect(mask(b)).toEqual(mask(a));
 		expect(mask(c)).toEqual(mask(a));
+		// Not vacuous: the opener is answered, not refused, so the equality is of real answers.
+		const items = a?.[`qlimit/${JSON.stringify({ by: "items" })}/true`] as {
+			error?: unknown;
+			view?: { items?: unknown[] };
+		};
+		expect(items.error).toBeUndefined();
+		expect(items.view?.items?.length).toBeGreaterThan(0);
 	}, 60_000);
 });

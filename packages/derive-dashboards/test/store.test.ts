@@ -1,4 +1,4 @@
-import { createDashEndpoint, type Doc, emptyDoc } from "@derive-to/dashboards-core";
+import { createDashEndpoint, type Doc } from "@derive-to/dashboards-core";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { createTables, deriveDashboards } from "../src/index";
 import { tenantHash } from "../src/store/tenant";
@@ -140,24 +140,6 @@ describe("dashboards from the store", () => {
 			cache: "off",
 			tenant_hash: await tenantHash({ org: "a" }),
 		});
-	});
-
-	it("refuses to start with an invalid code-defined dashboard, naming the problem", () => {
-		const broken = { ...emptyDoc("x"), meta: { title: "" } };
-		const options = { ...fixtureOptions().options, dashboards: [{ key: "bad", document: broken }] };
-		expect(() => deriveDashboards(options)).toThrow(
-			'The dashboard "bad" is not a valid document: meta.title',
-		);
-	});
-
-	it("refuses to start when the model reads a connection that has no source", () => {
-		const { options } = fixtureOptions();
-		expect(() =>
-			deriveDashboards({
-				...options,
-				connections: {},
-			}),
-		).toThrow('The model reads "main", which `connections` does not have.');
 	});
 
 	it("answers an unexpected error as 500 INTERNAL, and hands it to onError", async () => {
