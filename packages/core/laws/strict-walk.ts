@@ -41,6 +41,17 @@ export const objectsIn = (root: unknown) =>
 export const mapsIn = (root: unknown) =>
 	schemasIn(root).filter((s): s is z.ZodRecord => s instanceof z.ZodRecord);
 
-/** Built by `strict`: no other key, and the message that names an unknown one and the key it meant. */
+/** Every map built by `map`: the record its `__proto__` guard reads before. */
+export const guardedMapsIn = (root: unknown, guard: unknown) =>
+	schemasIn(root).flatMap((s) =>
+		s instanceof z.ZodPipe &&
+		s.def.in instanceof z.ZodTransform &&
+		s.def.in.def.transform === guard &&
+		s.def.out instanceof z.ZodRecord
+			? [{ map: s, record: s.def.out }]
+			: [],
+	);
+
+/** Built by `strict`:no other key, and the message that names an unknown one and the key it meant. */
 export const isStrict = (object: z.ZodObject) =>
 	object.def.catchall instanceof z.ZodNever && object.def.error === UNKNOWN_KEYS;

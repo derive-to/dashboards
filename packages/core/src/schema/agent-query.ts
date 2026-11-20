@@ -7,64 +7,90 @@ import { wireQuerySchema } from "./query";
 // so the ids never show; every other rule of a query holds exactly as for `/query/run`.
 
 type Loose = Record<string, unknown>;
+type Path = (string | number)[];
+type Problem = { path: Path; message: string };
 const isObject = (v: unknown): v is Loose =>
 	typeof v === "object" && v !== null && !Array.isArray(v);
 
-/** Each id an entry was given, to its position's id: `revenue` in measures[0] to `m1`. */
-function positions(query: Loose): Map<string, string> {
-	const to = new Map<string, string>();
-	for (const [list, prefix] of LISTS) {
+/** Each id an entry was given, to its position's id (`revenue` in measures[0] to `m1`), and each id given twice, at every place. */
+function positions(query: Loose): { to: Map<string, string>; twice: Problem[] } {
+	const given = LISTS.flatMap(([list, prefix]) => {
 		const entries = query[list];
-		if (!Array.isArray(entries)) continue;
-		for (const [i, entry] of entries.entries())
-			if (isObject(entry) && typeof entry["id"] === "string")
-				to.set(entry["id"], `${prefix}${i + 1}`);
-	}
-	return to;
+		return Array.isArray(entries)
+			? entries.flatMap((entry: unknown, i) => {
+					const id: unknown = isObject(entry) ? entry["id"] : undefined;
+					return typeof id === "string"
+						? [{ id, position: `${prefix}${i + 1}`, path: [list, i, "id"] }]
+						: [];
+				})
+			: [];
+	});
+	const ids = given.map((g) => g.id);
+	const twice = given
+		.filter(({ id }) => ids.indexOf(id) !== ids.lastIndexOf(id))
+		.map(({ id, path }) => ({
+			path,
+			message: `"${id}" is the id of more than one entry; give each entry its own id.`,
+		}));
+	return { to: new Map(given.map((g) => [g.id, g.position])), twice };
 }
 
 /**
  * The query with each entry's id set to its position, given or not, and every reference to a
  * given id (a formula's `ref`, `rankBy.by`, `order.by`) following it. A reference to an id no
- * entry has is left as it is, for the query schema to refuse by its path. Not a query: what is
- * not the shape of one is passed on as it is, for the schema to name.
+ * entry has, and not a position, is refused at its path, naming the ids there are.
  */
-function renumbered(raw: unknown): unknown {
-	if (!isObject(raw)) return raw;
-	const to = positions(raw);
-	const alias = (ref: unknown) => (typeof ref === "string" ? (to.get(ref) ?? ref) : ref);
-	const formula = (node: unknown): unknown => {
+function renumbered(raw: Loose): { query: Loose; problems: Problem[] } {
+	const { to, twice } = positions(raw);
+	const dangling: Problem[] = [];
+	const ids = [...to.keys()].map((id) => `"${id}"`).join(", ");
+	const alias = (ref: unknown, path: Path) => {
+		if (typeof ref !== "string") return ref;
+		const position = to.get(ref);
+		if (position === undefined && !/^[mdc]\d+$/u.test(ref))
+			dangling.push({
+				path,
+				message: `"${ref}" is not the id of an entry of this question. ${ids === "" ? "No entry has an id." : `The ids are ${ids}.`}`,
+			});
+		return position ?? ref;
+	};
+	const formula = (node: unknown, at: Path): unknown => {
 		if (!isObject(node)) return node;
-		if ("ref" in node) return { ...node, ref: alias(node["ref"]) };
+		if ("ref" in node) return { ...node, ref: alias(node["ref"], [...at, "ref"]) };
 		const args = node["args"];
-		return Array.isArray(args) ? { ...node, args: args.map((arg: unknown) => formula(arg)) } : node;
+		return Array.isArray(args)
+			? { ...node, args: args.map((arg: unknown, i) => formula(arg, [...at, "args", i])) }
+			: node;
 	};
-	const rank = (entry: Loose) => {
-		const by = entry["rankBy"];
-		return isObject(by) ? { ...entry, rankBy: { ...by, by: alias(by["by"]) } } : entry;
-	};
-	const each = (list: string, prefix: string, more: (entry: Loose) => Loose = (e) => e) => {
+	const by = (entry: Loose, at: Path) => ({ ...entry, by: alias(entry["by"], [...at, "by"]) });
+	const each = (list: string, more: (entry: Loose, at: Path) => Loose, prefix = "") => {
 		const entries = raw[list];
 		if (!Array.isArray(entries)) return {};
 		const out = entries.map((e: unknown, i) =>
-			isObject(e) ? more({ ...e, id: `${prefix}${i + 1}` }) : e,
+			isObject(e) ? more(prefix === "" ? e : { ...e, id: `${prefix}${i + 1}` }, [list, i]) : e,
 		);
 		return { [list]: out };
 	};
-	const order = raw["order"];
-	return {
+	const rank = (d: Loose, at: Path) =>
+		isObject(d["rankBy"]) ? { ...d, rankBy: by(d["rankBy"], [...at, "rankBy"]) } : d;
+	const query = {
 		...raw,
-		...each("measures", "m"),
-		...each("dimensions", "d", rank),
-		...each("calc", "c", (c) => ({ ...c, formula: formula(c["formula"]) })),
-		...(Array.isArray(order)
-			? { order: order.map((o: unknown) => (isObject(o) ? { ...o, by: alias(o["by"]) } : o)) }
-			: {}),
+		...each("measures", (m) => m, "m"),
+		...each("dimensions", rank, "d"),
+		...each("calc", (c, at) => ({ ...c, formula: formula(c["formula"], [...at, "formula"]) }), "c"),
+		...each("order", by),
 	};
+	return { query, problems: [...twice, ...dangling] };
+}
+
+/** The question renumbered, or refused at the ids it gives twice and the references it leaves dangling. */
+function asQuery(raw: unknown, ctx: z.RefinementCtx): unknown {
+	if (!isObject(raw)) return raw;
+	const { query, problems } = renumbered({ kind: "aggregate", ...raw });
+	for (const { path, message } of problems)
+		ctx.addIssue({ code: "custom", path, message, input: raw });
+	return query;
 }
 
 /** A question as an agent's tool takes it: `kind` optional, since there is one, and any ids or none. */
-export const agentQuerySchema = z.preprocess(
-	(raw) => renumbered(isObject(raw) ? { kind: "aggregate", ...raw } : raw),
-	wireQuerySchema,
-);
+export const agentQuerySchema = z.preprocess(asQuery, wireQuerySchema);

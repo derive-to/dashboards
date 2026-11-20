@@ -33,13 +33,24 @@ export const LINK_PART = /\{(id|key\.[^{}]+)\}/gu;
 const SAFE_START = /^(?:\/(?![/\\])|https?:\/\/[^/\\?#{}\s@]+(?:[/?#]|$))/iu;
 
 /**
+ * What the URL parser strips or reads as a break before it reads a link: whitespace and control
+ * characters. Text checked with one inside is not the link a browser follows (`"/\t/evil.example"`
+ * is `//evil.example`), so a template holds none.
+ */
+const UNWRITTEN = /[\s\p{Cc}]/u;
+
+/**
  * What is wrong with a link template for a source with this key, in words; none when it is right.
  * A template is a path on the host's site ("/orders/{id}") or an http(s) URL with its host written
  * out ("https://crm.example.com/o/{id}"), and names only {id} and {key.<column>} of that key.
  */
 export function linkTemplateIssues(template: string, key: readonly string[]): string[] {
 	const issues: string[] = [];
-	if (!SAFE_START.test(template))
+	if (UNWRITTEN.test(template))
+		issues.push(
+			`${JSON.stringify(template)}: a link holds no space or control character, which a browser drops or reads as a break ("/\\t/evil.example" goes to evil.example); encode one as %20 or %09.`,
+		);
+	else if (!SAFE_START.test(template))
 		issues.push(
 			`"${template}": a link is a path starting with one "/" ("/orders/{id}") or an http(s) URL with its host written out ("https://crm.example.com/o/{id}").`,
 		);
