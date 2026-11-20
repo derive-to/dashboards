@@ -1,4 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { columnsOffData } from "../laws/drawn-columns";
+import { columnsOwed } from "../laws/merged";
+import { adding, asShares } from "../laws/time-shares";
 import { columnChart, nearestItem, nearestStop, pairKey } from "../src/index";
 import { MARK } from "../src/theme";
 import { count, env, first, of, sized, stopsOf, table, texts } from "./helpers";
@@ -192,3 +195,19 @@ it.each(["grouped", "stacked"] as const)(
 		for (const item of readings) expect(item).toMatchObject({ key: "s1", value: "$90" });
 	},
 );
+
+// Found by the share law on CI: a part so small that its share of the whole underflows to zero
+// (3e-323 of 12) is still a part. The column has a segment for it, and the shares the law
+// checks a chart against count it too.
+describe("a part too small for a float's share of its bucket", () => {
+	it("is a share above zero, with a segment of its own", () => {
+		const given = adding(table([[3e-323], [5], [7]]));
+		const scene = columnChart(given, { arrange: "share" }, env);
+		expect(asShares(given).series.map((part) => part.values[0] === 0)).toEqual([
+			false,
+			false,
+			false,
+		]);
+		expect(columnsOffData(scene, columnsOwed(asShares(given), scene, true), true)).toEqual([]);
+	});
+});
