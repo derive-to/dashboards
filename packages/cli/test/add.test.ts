@@ -2,6 +2,7 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { shadcnBase } from "../src/add";
 import { run } from "../src/cli";
 
 async function host(files: Record<string, string>) {
@@ -35,6 +36,22 @@ describe("add filter-bar", () => {
 		expect(await run(["add", "filter-bar", "--dry-run"], aria.io)).toBe(2);
 		expect(aria.err.join("\n")).toContain("on React Aria");
 		expect(aria.err.join("\n")).toContain("Keep the built-in bar");
+	});
+
+	it.each([
+		['{"style":"default"}', "radix"],
+		['{"style":"new-york"}', "radix"],
+		['{"style":"new-york-v4"}', "radix"],
+		['{"style":"radix-nova"}', "radix"],
+		['{"style":"radix-maia"}', "radix"],
+		['{"style":"base-nova"}', "base"],
+		['{"style":"base-vega"}', "base"],
+		['{"style":"aria-nova"}', "aria"],
+		['{"base":"aria","style":"new-york"}', "aria"],
+		["{}", "radix"],
+	])("reads %s as on %s", async (config, base) => {
+		const { io } = await host({ "components.json": config });
+		expect(shadcnBase(io.cwd)).toBe(base);
 	});
 
 	it("says the built-in bar is already there where the app has no shadcn", async () => {
