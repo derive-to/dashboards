@@ -5,8 +5,10 @@ right. These rules are enforced by CI; this file says what they are and why.
 
 ## Code shape
 
-- **Small files.** A source file stays at or under 250 lines. Split by responsibility.
-- **Small functions.** At most 50 lines, 4 parameters, 3 levels of nesting, complexity 10.
+- **Split by responsibility, not by size.** A file holds one responsibility and a function does
+  one thing; split when a second responsibility appears, never to meet a line count. There is no
+  line or import limit.
+- **Simple functions.** At most 4 parameters, 3 levels of nesting, complexity 10.
 - **Pure core.** `packages/core` has no I/O, no clock, no randomness, no module-level
   mutable state and no classes other than errors. Anything that varies is an argument.
   `pnpm lint:purity` checks this.
