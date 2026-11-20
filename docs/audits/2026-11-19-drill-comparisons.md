@@ -55,3 +55,24 @@ The SQL fixtures ran locally against synthetic data. The table measurements used
 The graded diff spans 100 files, +3,236 / −843. It builds and installs from a packed tarball with React 18.2 and 19. Tests confirmed that a scoped viewer sees their own comparison totals, ratios are recomputed from their components, and returning from All fields preserves previously loaded pages. At phone width the record name stayed at x=18 through 218 px of horizontal scrolling. Opening the dialog preserved all six measured tile dimensions. Each chart family used the independent tooltip-radius setting. The revised palette's closest tested pair was ΔE 12.9.
 
 The local reviewer reports, scripts and raw outputs are under `.audit/`. Independent reruns are under `.audit/orchestrator/`, including `perf-validation/records-browser.json`, `perf-validation/results.tsv`, `perf-validation/sql-prototype.log`, `ux-touch.log` and `dx-lazy.json`. To repeat the server workload, run `node ../perf/server.mjs 100000` from `.audit/orchestrator/`. The script imports the pinned package and writes its measurements in the current directory. The [Derive audit hub](https://derive.to/artifacts/derive-dashboards-audits-0hk33gg4) could not be updated. The signed-in account has access to the PerThirtySix workspace and the audit artifact returned 404.
+
+## Second independent review of the performance repair
+
+All six reviewers graded `538eda6b9c22341fab63915f4906063d3becb557` against the same base and rubric. None found a blocker. Three scores fell below the release threshold.
+
+| Review | First repair review | Second repair review |
+| --- | ---: | ---: |
+| Engineering | 93, one blocker | 94 |
+| Developer experience | 89 | 89 |
+| User experience | 77 | 84 |
+| Performance | 92 | 86 |
+| Specification, Opus | 97 | 98 |
+| Specification, Sol | 80 provisional | 95 |
+
+Sol verified all 37 numbered claims. Opus verified 46 of 47 claims including the changed docs. A numeric grouping of `0.0000001` matched the JavaScript spelling `"1e-7"`. The guide now gives that exact example and distinguishes numbers from decimal strings supplied by a driver. The public API probe returned the same spellings for very small and very large numbers.
+
+Engineering compared the single-statement Postgres plan with the independent evaluator. A separate run of 2,880 generated queries also matched, including ties, null groups and distinct customers across groups. The repo now tests this property in CI. A host integration probe published a custom dashboard through MCP and followed its link through the same dashboard route and React component as the stock dashboard. Commit `ed6b881` addresses the host and engineering findings, including the shadcn colour example, translation guide, typed configuration errors and a stable source-row index for custom renderers.
+
+Replaying the first-open network trace on the reviewed build showed two drill requests for a comparison and two for a value cell. The server returned a normalized selection. The browser cached the answer under that selection and immediately asked for it again. The follow-up skips that specific revalidation. Opening either drill now sends one request. The explicit refresh action still calls the fetcher. The synthetic sample also reproduced a false change notice for two floating-point representations of $2,464.98. The notice now compares the values at the precision the viewer sees.
+
+On the reviewed build, Escape returned focus to an unmarked tile heading and Close returned to the Rows button. Both now return to the original button. The phone comparison keeps the group name in sight during horizontal scrolling. A finger can preview a trend value before committing to its drill. Keyboard navigation updates the focused periods, and a long trend pages without combining values or changing the scale. The performance fixture includes a 12-tile tab for desktop and phone testing.

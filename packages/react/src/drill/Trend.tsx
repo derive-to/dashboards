@@ -1,19 +1,30 @@
 import { type KeyboardEvent, memo, useCallback, useMemo, useState } from "react";
 import type { Bar } from "./Bars";
+import { useTouchPreview } from "./trend-touch";
+import { ENGLISH_DRILL, RECORD_PAGES } from "./words";
+
+type Period = { bar: Bar; selection?: string | undefined };
+type TrendProps = {
+	bars: Period[];
+	onOpen: (selection: string) => void;
+	details?: string;
+	pages?: Pick<typeof RECORD_PAGES, "previous" | "next"> | undefined;
+};
 
 const periodName = (bar: Bar) => (bar.note === undefined ? bar.name : `${bar.name} · ${bar.note}`);
 
-const Column = memo(function Column({
-	bar,
-	selection,
-	onOpen,
-	tabIndex,
-}: {
-	bar: Bar;
+type MarkProps = Period & {
+	index: number;
+	onOpen: TrendProps["onOpen"];
+	active: boolean;
 	tabIndex: number;
-	selection: string | undefined;
-	onOpen: (selection: string) => void;
-}) {
+	onFocus: (index: number) => void;
+	onHover: (index?: number) => void;
+};
+
+/** Only the previously focused mark and the newly focused one change when an arrow is pressed. */
+const Mark = memo(function Mark(props: MarkProps) {
+	const { bar, selection, index } = props;
 	const label = `${periodName(bar)}, ${bar.text}`;
 	const column = (
 		<span
@@ -23,140 +34,195 @@ const Column = memo(function Column({
 			style={{ blockSize: `${Math.max(bar.width, 2)}%` }}
 		/>
 	);
-	return selection === undefined ? (
-		// biome-ignore lint/a11y/noNoninteractiveTabindex: focusing an undrillable mark shows its value in the caption, just as hovering does.
-		<span role="img" aria-label={label} tabIndex={tabIndex}>
-			{column}
-		</span>
-	) : (
-		<button
-			tabIndex={tabIndex}
-			type="button"
-			aria-label={label}
-			onClick={() => {
-				onOpen(selection);
+	return (
+		<li
+			data-index={index}
+			data-active={props.active}
+			onFocus={() => {
+				props.onFocus(index);
+			}}
+			onPointerEnter={(e) => {
+				if (e.pointerType !== "touch") props.onHover(index);
+			}}
+			onPointerLeave={() => {
+				props.onHover();
 			}}
 		>
-			{column}
-		</button>
+			{selection === undefined ? (
+				<span role="img" aria-label={label} tabIndex={props.tabIndex}>
+					{column}
+				</span>
+			) : (
+				<button
+					type="button"
+					aria-label={label}
+					tabIndex={props.tabIndex}
+					onClick={() => {
+						props.onOpen(selection);
+					}}
+				>
+					{column}
+				</button>
+			)}
+		</li>
 	);
 });
-function move(event: KeyboardEvent<HTMLOListElement>, tabbable: number, last: number) {
+
+const Marks = memo(function Marks(
+	props: TrendProps & {
+		active: number;
+		entry: number;
+		onFocus: MarkProps["onFocus"];
+		onHover: MarkProps["onHover"];
+	},
+) {
+	return props.bars.map((period, i) => (
+		<Mark
+			// biome-ignore lint/suspicious/noArrayIndexKey: a page's buckets are in time order.
+			key={i}
+			{...period}
+			index={i}
+			active={i === props.active}
+			tabIndex={i === props.entry ? 0 : -1}
+			onOpen={props.onOpen}
+			onHover={props.onHover}
+			onFocus={props.onFocus}
+		/>
+	));
+});
+
+function move(event: KeyboardEvent<HTMLOListElement>, entry: number, last: number) {
 	const backward = getComputedStyle(event.currentTarget).direction === "rtl" ? 1 : -1;
 	const destinations: Record<string, number> = {
-		ArrowLeft: tabbable + backward,
-		ArrowRight: tabbable - backward,
+		ArrowLeft: entry + backward,
+		ArrowRight: entry - backward,
 		Home: 0,
 		End: last,
 	};
 	const next = destinations[event.key];
 	if (next === undefined) return;
 	event.preventDefault();
-	const row = event.currentTarget.children[Math.max(0, Math.min(last, next))];
-	row?.querySelector<HTMLElement>("[tabindex]")?.focus();
+	event.currentTarget.children[Math.max(0, Math.min(last, next))]
+		?.querySelector<HTMLElement>("[tabindex]")
+		?.focus();
 }
 
-function usePeriods(bars: { bar: Bar }[]) {
+function usePeriods(bars: Period[]) {
 	const [hover, setHover] = useState<number>();
 	const [focus, setFocus] = useState<number>();
 	const [entry, setEntry] = useState<number>();
 	const last = bars.length - 1;
 	const complete = useMemo(() => bars.findLastIndex(({ bar }) => bar.note === undefined), [bars]);
-	const at = Math.min(focus ?? (complete < 0 ? last : complete), last);
-	const active = bars[Math.min(hover ?? at, last)]?.bar;
-	const tabbable = Math.min(entry ?? (complete < 0 ? last : complete), last);
+	const initial = complete < 0 ? last : complete;
+	const at = Math.min(focus ?? initial, last);
 	return {
-		active,
-		hovering: hover !== undefined,
+		active: bars[Math.min(hover ?? at, last)]?.bar,
 		at,
-		tabbable,
-		last,
+		hovering: hover !== undefined,
+		entry: Math.min(entry ?? initial, last),
 		setHover,
+		setFocus,
 		focusMark: useCallback((index: number) => {
 			setEntry(index);
 			setFocus(index);
 		}, []),
-		clearFocus: useCallback(() => {
-			setFocus(undefined);
-		}, []),
 	};
 }
 
-type TrendProps = {
-	bars: { bar: Bar; selection?: string | undefined }[];
-	onOpen: (selection: string) => void;
-};
-
-const Marks = memo(function Marks(
-	props: TrendProps &
-		Pick<
-			ReturnType<typeof usePeriods>,
-			"at" | "tabbable" | "setHover" | "focusMark" | "clearFocus"
-		>,
-) {
-	const { at, tabbable, setHover, focusMark, clearFocus } = props;
+function Axis({ bars }: Pick<TrendProps, "bars">) {
 	return (
-		<>
-			{props.bars.map(({ bar, selection }, i) => {
-				return (
-					<li
-						// biome-ignore lint/suspicious/noArrayIndexKey: buckets are in time order.
-						key={i}
-						data-active={i === at}
-						onPointerEnter={() => {
-							setHover(i);
-						}}
-						onPointerLeave={() => {
-							setHover(undefined);
-						}}
-						onFocus={() => {
-							focusMark(i);
-						}}
-						onBlur={clearFocus}
-					>
-						<Column
-							tabIndex={i === tabbable ? 0 : -1}
-							bar={bar}
-							selection={selection}
-							onOpen={props.onOpen}
-						/>
-					</li>
-				);
-			})}
-		</>
+		<div className="dd-drill-axis" aria-hidden="true">
+			<span>{bars[0]?.bar.name}</span>
+			{bars.length > 1 && <span>{bars.at(-1)?.bar.name}</span>}
+		</div>
 	);
-});
+}
 
-/** Over time as columns, oldest to newest: each bucket a column to scale, a button when it goes deeper. */
-export function Columns(props: TrendProps) {
-	const { active, hovering, at, tabbable, last, setHover, focusMark, clearFocus } = usePeriods(
-		props.bars,
-	);
+function TrendPage(props: TrendProps) {
+	const p = usePeriods(props.bars);
+	const { selected, handlers } = useTouchPreview();
+	const touched = selected === null ? undefined : props.bars[selected];
+	const selection = touched?.bar === p.active ? touched?.selection : undefined;
 	return (
 		<figure className="dd-drill-trend">
 			<figcaption>
-				{active && periodName(active)} <strong>{active?.text}</strong>
+				{p.active && periodName(p.active)} <strong>{p.active?.text}</strong>
+				{selection !== undefined && (
+					<button
+						type="button"
+						className="dd-button dd-quiet"
+						onClick={() => {
+							props.onOpen(selection);
+						}}
+					>
+						{props.details ?? ENGLISH_DRILL.drillHint}
+					</button>
+				)}
 			</figcaption>
 			<ol
 				className="dd-drill-columns"
-				data-hovering={hovering || undefined}
-				onKeyDown={(event) => {
-					move(event, tabbable, last);
+				style={{ columnGap: `min(2px, ${30 / Math.max(1, props.bars.length)}%)` }}
+				data-hovering={p.hovering || undefined}
+				{...handlers}
+				onBlur={(e) => {
+					if (!e.currentTarget.contains(e.relatedTarget) && selected === null)
+						p.setFocus(undefined);
+				}}
+				onKeyDown={(e) => {
+					move(e, p.entry, props.bars.length - 1);
 				}}
 			>
 				<Marks
 					{...props}
-					at={at}
-					tabbable={tabbable}
-					setHover={setHover}
-					focusMark={focusMark}
-					clearFocus={clearFocus}
+					active={p.at}
+					entry={p.entry}
+					onHover={p.setHover}
+					onFocus={p.focusMark}
 				/>
 			</ol>
-			<div className="dd-drill-axis" aria-hidden="true">
-				<span>{props.bars[0]?.bar.name}</span>
-				{props.bars.length > 1 ? <span>{props.bars.at(-1)?.bar.name}</span> : null}
-			</div>
+			<Axis bars={props.bars} />
 		</figure>
+	);
+}
+
+const PAGE_SIZE = 400;
+
+/** Show the latest periods first. Longer answers remain browsable at their original grain and scale. */
+export function Columns(props: TrendProps) {
+	const [back, setBack] = useState(0);
+	const last = Math.max(0, Math.ceil(props.bars.length / PAGE_SIZE) - 1);
+	const page = Math.max(0, last - back);
+	const end = props.bars.length - (last - page) * PAGE_SIZE;
+	const bars = useMemo(
+		() => (last === 0 ? props.bars : props.bars.slice(Math.max(0, end - PAGE_SIZE), end)),
+		[props.bars, end, last],
+	);
+	const words = props.pages ?? RECORD_PAGES;
+	return (
+		<>
+			<TrendPage key={page} {...props} bars={bars} />
+			{last > 0 && (
+				<div className="dd-record-pager">
+					<button
+						type="button"
+						aria-disabled={page === 0}
+						onClick={() => {
+							setBack(last - Math.max(0, page - 1));
+						}}
+					>
+						{words.previous}
+					</button>
+					<button
+						type="button"
+						aria-disabled={page === last}
+						onClick={() => {
+							setBack(last - Math.min(last, page + 1));
+						}}
+					>
+						{words.next}
+					</button>
+				</div>
+			)}
+		</>
 	);
 }

@@ -204,11 +204,13 @@ you push on `history: "push"`. The library never writes history itself. Rows on 
 drill on Records (`by: "items"` in the API). The panel names the selected measure and shows the selected group, period, and share when available. Records shows how many rows are loaded and their sort order. Summary pairs each record name with one comparable field, using the measure when present and otherwise the first eligible field in Records column order (the host can set `records.columns`). All fields expands the same records into a centered table, using the whole screen on a phone. The record name stays pinned while the other columns scroll. Back returns to the summary on the same page. Once more than 100 records are loaded, both layouts show up to 100 at a time. Previous page and Next page browse loaded records without fetching. Show more fetches the next batch and reveals its first new record. `<DashboardsProvider link={Link}>` makes every link the library draws use your
 router's link component.
 
+In Over time, arrow keys move between periods. On a touch screen, tap a period to read its value, then tap it again or choose Open details to drill into it. Trends with more than 400 periods open on the latest page. Earlier pages retain the same grain and vertical scale.
+
 A table can give a group label its own comparison. For example, set the widget's
 `display.comparisons` to `{ Discount: ["shown.coupon", "shown.plan"] }`. Clicking
 **Discount** groups all the tile's measures by coupon. Expanding one coupon groups its
 offers by plan. Clicking a number in the same row still opens that measure's usual drill.
-Keys match raw values in the first grouping column exactly, including case. Boolean keys are `"true"` and `"false"`. A JavaScript number `1200` matches `"1200"`. If the driver supplies decimal text `"1200.0"`, that row matches `"1200.0"`. Exact-number cells use the digits in their `v` field. A key may be absent
+Keys match raw values in the first grouping column exactly, including case. Boolean keys are `"true"` and `"false"`. JavaScript numbers use `String(value)`: `1200` matches `"1200"`, and `0.0000001` matches `"1e-7"`. If the driver supplies decimal text `"1200.0"`, that row matches `"1200.0"`. Exact-number cells use the digits in their `v` field. A key may be absent
 from the current results. Rows with a missing grouping value or an unconfigured value have a plain
 group label. Their measure cells keep their usual drill actions. Each comparison uses the entire selected row.
 On a table grouped by offer type and plan, **Discount · Basic** compares coupons for discount offers on Basic.

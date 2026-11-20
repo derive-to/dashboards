@@ -121,13 +121,14 @@ export function ListTile(props: TileRendererProps) {
 					meta: shown.subtitle.map((id) => text(line, id)).filter(Boolean),
 					lead: shown.avatar === undefined ? undefined : initials(text(line, shown.avatar)),
 					value: text(line, shown.meta),
+					valueLabel: answer.columns[at(shown.meta)]?.label,
 				};
 				const body = <RowBody row={row} />;
 				const href = shown.href === undefined ? undefined : linkOf(shown.href, line);
 				return (
 					<li key={JSON.stringify(cells)}>
 						{href === undefined ? (
-							<div className="dd-lines-row" {...props.drill?.props(cells)}>
+							<div className="dd-lines-row" {...props.drill?.props(cells, shown.meta)}>
 								{body}
 							</div>
 						) : (

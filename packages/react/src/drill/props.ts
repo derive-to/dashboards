@@ -56,8 +56,7 @@ function markLabel(
 ) {
 	// A named line: the row's groups, then that line by its label ("Ada, Hours 12.5"), so two
 	// cells of one row are told apart. Otherwise every column, as the row reads.
-	const several = answer.columns.filter(isLine).length > 1;
-	const named = several ? entry : undefined;
+	const named = answer.columns.length > 1 ? entry : undefined;
 	const shown = answer.columns
 		.map((c, i) => ({ c, cell: row[i] ?? null }))
 		.filter(({ c }) => named === undefined || !isLine(c) || c.id === named);

@@ -1,6 +1,6 @@
 import { type RefObject, useContext, useEffect, useRef, useState } from "react";
 
-import { InDrillDrawer } from "./DrillDrawer";
+import { InDrillDrawer } from "./drawer-context";
 
 /** A standalone panel is a named landmark. An embedded panel belongs to the named dialog. */
 export function usePanelLandmark(title: string) {
@@ -38,12 +38,17 @@ function returnTarget(back: Element | null, widgetId: string | undefined) {
  * the page scrolls back to the tile instead of its top. A close that moved focus elsewhere on
  * purpose keeps it there.
  */
-export function useFocusReturn(panel: RefObject<HTMLElement | null>, widgetId: string | undefined) {
+export function useFocusReturn(
+	panel: RefObject<HTMLElement | null>,
+	widgetId: string | undefined,
+	embedded = false,
+) {
 	const opener = useRef<Element | null>(null);
 	if (opener.current === null && typeof document !== "undefined") {
 		opener.current = document.activeElement;
 	}
 	useEffect(() => {
+		if (embedded) return;
 		const tile = tileOf(widgetId);
 		if (tile) tile.dataset.drilling = "";
 		const inside = panel.current;
@@ -59,7 +64,7 @@ export function useFocusReturn(panel: RefObject<HTMLElement | null>, widgetId: s
 					(tileOf(widgetId) ?? target)?.scrollIntoView({ block: "center" });
 				});
 		};
-	}, [panel, widgetId]);
+	}, [panel, widgetId, embedded]);
 }
 
 /**

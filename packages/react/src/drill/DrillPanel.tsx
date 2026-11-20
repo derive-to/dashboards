@@ -104,7 +104,7 @@ function Panel({ d, ...props }: PanelOptions & { d: DrillController }) {
 	const title = props.title ?? format.messages.drillTitle;
 	const landmark = usePanelLandmark(title);
 	const panel = useRef<HTMLElement>(null);
-	useFocusReturn(panel, widgetOf(d.state));
+	useFocusReturn(panel, widgetOf(d.state), landmark.role === "presentation");
 	const comparison = isComparison(d);
 	const wide = comparison || showsFields(d.state);
 	// An explicit Records request (including the tile's Rows action) opens the records immediately.

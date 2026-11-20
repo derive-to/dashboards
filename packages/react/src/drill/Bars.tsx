@@ -223,7 +223,15 @@ export function Bars(props: {
 				{view.search === undefined ? format.messages.drillNoGroups : format.messages.drillNoMatch}
 			</p>
 		);
-	if (view.by === "trend") return <Columns bars={bars} onOpen={props.onOpen} />;
+	if (view.by === "trend")
+		return (
+			<Columns
+				bars={bars}
+				onOpen={props.onOpen}
+				details={format.messages.drillHint}
+				pages={format.messages.drillRecordPages}
+			/>
+		);
 	const change = changeLine(view, props.entry, format);
 	return (
 		<>

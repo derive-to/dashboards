@@ -74,22 +74,40 @@ function useAsk(client: DashboardsClient, scope: string, known: Map<string, Dril
  * that fixed a field twice), the host is told, and the answer it already has serves the new
  * state too.
  */
-function useNormalized(
-	scope: string,
-	state: DrillState | undefined,
-	answer: DrillAnswer | undefined,
-	onChange: DrillChange,
-) {
+function useAnswer({
+	scope,
+	state,
+	ask,
+	onChange,
+}: {
+	state: DrillState | undefined;
+	scope: string;
+	ask: ReturnType<typeof useAsk>;
+	onChange: DrillChange;
+}) {
 	const { mutate } = useSWRConfig();
+	const read = readState(state);
+	const key = read === undefined ? null : (["dd-drill", scope, drillKey(read)] as const);
+	const seeded = useRef<{ scope: string; key: string } | undefined>(undefined);
+	const justAnswered = seeded.current?.scope === scope && seeded.current.key === key?.[2];
+	const asked = useSWR(
+		key,
+		() => (read === undefined ? Promise.reject(new Error("No drill.")) : ask(read)),
+		justAnswered ? { revalidateIfStale: false } : {},
+	);
 	const latest = useRef(onChange);
 	latest.current = onChange;
+	const answer = asked.data;
 	useEffect(() => {
+		seeded.current = undefined;
 		if (state === undefined || answer === undefined) return;
 		const normal = drillKey(answer.state);
 		if (normal === drillKey(itemFields(state, false))) return;
+		seeded.current = { scope, key: normal };
 		void mutate(["dd-drill", scope, normal], answer, { revalidate: false });
 		latest.current(itemFields(answer.state, showsFields(state)), "replace");
 	}, [scope, state, answer, mutate]);
+	return { asked, read, key };
 }
 
 export type DrillOptions = { state: DrillState | undefined; onStateChange: DrillChange };
@@ -149,13 +167,13 @@ export function useDrill({ state, onStateChange }: DrillOptions) {
 	const { client, cacheScope } = useDashboards();
 	const known = useRef(new Map<string, DrillSummary>());
 	const ask = useAsk(client, cacheScope, known.current);
-	const read = readState(state);
-	const key = read === undefined ? null : (["dd-drill", cacheScope, drillKey(read)] as const);
-	const asked = useSWR(key, () =>
-		read === undefined ? Promise.reject(new Error("No drill.")) : ask(read),
-	);
+	const { asked, read, key } = useAnswer({
+		scope: cacheScope,
+		state,
+		ask,
+		onChange: onStateChange,
+	});
 	const { answer, updating } = useSteady(state, asked.data);
-	useNormalized(cacheScope, state, asked.data, onStateChange);
 	const shown = answer?.view;
 	const itemsView = shown?.by === "items" ? shown : undefined;
 	const pages = useMorePages(`${cacheScope}|${key?.[2] ?? ""}`, read, itemsView, ask);

@@ -58,16 +58,17 @@ export function Notes({
 	const format = useDashboards();
 	const { messages } = format;
 	const clicked = summary.clicked;
-	const moved =
-		summary.foreign !== true &&
-		clicked !== undefined &&
-		JSON.stringify(clicked) !== JSON.stringify(summary.value);
+	const previous =
+		clicked === undefined || summary.foreign === true
+			? undefined
+			: formatCell(clicked, valueColumn(summary), format);
+
 	return (
 		<>
 			<Period summary={summary} />
-			{moved ? (
+			{previous !== undefined && previous !== value ? (
 				<p className="dd-tile-note" role="status">
-					{messages.drillMoved(value, formatCell(clicked, valueColumn(summary), format))}{" "}
+					{messages.drillMoved(value, previous)}{" "}
 					<button type="button" className="dd-button dd-quiet" onClick={onRefresh}>
 						{messages.drillRefresh}
 					</button>

@@ -78,6 +78,7 @@ export function DrillSide({ board, props }: { board: Board; props: DashboardDril
 	const title = widget?.title ?? messages.drillTitle;
 	return (
 		<DrillDrawer
+			widgetId={drill.origin.widgetId}
 			title={title}
 			close={() => {
 				board.view.setDrill(undefined, "push");

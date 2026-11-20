@@ -44,6 +44,7 @@ describe("<Dashboard> drills as is", () => {
 		expect((await within(panel).findByRole("navigation")).textContent).toContain("open");
 		expect(drills[0]?.state.path).toEqual(["status#0"]);
 		expect(await within(panel).findByText("Core")).toBeTruthy();
+		expect(drills).toHaveLength(1);
 	});
 
 	it("opens Records directly when a phone user chooses Rows", async () => {

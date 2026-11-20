@@ -171,7 +171,7 @@ function ComparisonTable({
 	const { columns, rows } = view.answer;
 	return (
 		<div className="dd-comparison-scroll">
-			<table aria-label={label} style={{ minWidth: `${24 + (columns.length - 1) * 12}ch` }}>
+			<table aria-label={label} style={{ minWidth: `${17 + (columns.length - 1) * 10}ch` }}>
 				<thead>
 					<tr>
 						{columns.map((c) => (

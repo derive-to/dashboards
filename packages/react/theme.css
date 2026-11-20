@@ -797,13 +797,15 @@
 	 * background, with a patch of the surface that rides on the table's last column and covers
 	 * the shade once that column is in sight.
 	 */
-	.dd-tile-body:has(> .dd-table[data-layout="scroll"]) {
+	.dd-tile-body:has(> .dd-table[data-layout="scroll"]),
+	.dd-comparison-scroll {
 		background:
 			linear-gradient(to left, var(--dd-surface) 40%, transparent) right / 40px 100% no-repeat local,
 			linear-gradient(to left, color-mix(in srgb, var(--dd-ink) 10%, transparent), transparent)
 			right / 14px 100% no-repeat scroll;
 	}
-	.dd-tile-body:has(> .dd-table[data-layout="scroll"]):dir(rtl) {
+	.dd-tile-body:has(> .dd-table[data-layout="scroll"]):dir(rtl),
+	.dd-comparison-scroll:dir(rtl) {
 		background:
 			linear-gradient(to right, var(--dd-surface) 40%, transparent) left / 40px 100% no-repeat local,
 			linear-gradient(to right, color-mix(in srgb, var(--dd-ink) 10%, transparent), transparent)
@@ -2248,13 +2250,11 @@
 	.dd-drill-head h3:focus {
 		outline: none;
 	}
-	.dd-drill-head h3:focus-visible {
+	.dd-drill-head h3:focus-visible,
+	.dd-tile-title:focus-visible {
 		outline: 2px solid var(--dd-accent);
 		outline-offset: 2px;
 		border-radius: 4px;
-	}
-	.dd-tile-title:focus {
-		outline: none;
 	}
 	.dd-tile[data-drilling] {
 		box-shadow: 0 0 0 2px var(--dd-accent);
@@ -2842,8 +2842,18 @@
 	.dd-comparison tr > :first-child {
 		text-align: start;
 	}
+	.dd-comparison :is(th[scope="col"], th[scope="row"]):first-child {
+		position: sticky;
+		inset-inline-start: 0;
+		z-index: 1;
+		background: var(--dd-surface);
+		border-inline-end: 1px solid var(--dd-line-soft);
+	}
+	.dd-comparison [data-child] th[scope="row"] {
+		background: linear-gradient(var(--dd-hover), var(--dd-hover)) var(--dd-surface);
+	}
 	.dd-comparison thead th:first-child {
-		width: 34%;
+		width: clamp(13ch, 34%, 24ch);
 	}
 	.dd-comparison :is(td, th, button) {
 		overflow-wrap: anywhere;

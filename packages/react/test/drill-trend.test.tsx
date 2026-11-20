@@ -78,3 +78,42 @@ it("lets a keyboard reader inspect a bucket with no drill target", () => {
 	fireEvent.keyDown(mark, { key: "Home" });
 	expect(document.activeElement).toBe(october);
 });
+
+it("previews a touched period before opening it", () => {
+	const opened: string[] = [];
+	const bars = ["Jan", "Feb"].map((name) => ({
+		bar: { name, text: "10", width: 100, negative: false },
+		selection: name,
+	}));
+	const { container } = render(
+		<Columns
+			bars={bars}
+			onOpen={(s) => {
+				opened.push(s);
+			}}
+		/>,
+	);
+	const january = screen.getByRole("button", { name: "Jan, 10" });
+	const tap = () => {
+		fireEvent.pointerDown(january, { pointerType: "touch" });
+		fireEvent.click(january, { detail: 1 });
+	};
+	tap();
+	expect(opened).toEqual([]);
+	expect(container.querySelector("figcaption")?.textContent).toContain("Jan");
+	tap();
+	expect(opened).toEqual(["Jan"]);
+});
+
+it("keeps every dated selection reachable while bounding the number of columns on screen", () => {
+	const bars = Array.from({ length: 2001 }, (_, i) => ({
+		bar: { name: String(i), text: "1", width: 100, negative: false },
+		selection: String(i),
+	}));
+	const { container } = render(<Columns bars={bars} onOpen={() => {}} />);
+	expect(container.querySelectorAll("ol li").length).toBe(400);
+	expect(screen.getByRole("button", { name: "2000, 1" })).toBeTruthy();
+	const prev = screen.getByRole("button", { name: "Previous page" });
+	while (prev.getAttribute("aria-disabled") !== "true") fireEvent.click(prev);
+	expect(screen.getByRole("button", { name: "0, 1" })).toBeTruthy();
+});

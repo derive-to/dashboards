@@ -9,3 +9,5 @@ The built-in drill opens over the dashboard and keeps the originating chart at i
 Large record sets page through 100 records at a time in either layout. Choosing Rows on a phone opens Records directly. Hovering a period updates the trend caption without redrawing the columns. For a PostgreSQL comparison ranked by count with a distinct-customer measure, the database can now compute the named groups, Other and the total in a single statement.
 
 The default English drill labels changed from Items to Records, List to Summary, Table to All fields, and See N to View details. The default share label now reads “of the tile total.” Hosts with label-based tests can update their selectors. Translations can set `drillMetricTotal`, `drillCompareGroup`, `drillGroupedBy` and `drillRecordPages` in the provider’s messages.
+
+Opening a drill reuses the server answer that identifies the selected row. The comparison table pins its group names when scrolling. Long trends keep at most 400 periods on screen, with earlier pages available at the same scale.
