@@ -33,7 +33,7 @@ export function formatHeadline(
 	format: CellFormat = {},
 ): string {
 	const digits = wholeDigits(cell, column);
-	if (digits === undefined) return minus(formatCell(cell, column, format));
+	if (digits === undefined) return signed(formatCell(cell, column, format), cell, format.locale);
 	const currency = currencyOf(column?.unit);
 	const style = currency === undefined ? {} : { style: "currency" as const, currency };
 	const whole = { minimumFractionDigits: 0, maximumFractionDigits: 0 };
@@ -41,8 +41,19 @@ export function formatHeadline(
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion
 	const written = numberFormat(format.locale, { ...whole, ...style }).format(digits as `${number}`);
 	// An amount past what Intl holds is written as infinite: its own digits are the truth.
-	return minus(written.includes("∞") ? formatCell(cell, column, format) : written);
+	const said = written.includes("∞") ? formatCell(cell, column, format) : written;
+	return signed(said, cell, format.locale);
 }
 
-/** A headline's sign as a true minus, as the change written under it has: at that size a hyphen reads as a dash. */
-const minus = (written: string) => written.replace(/^-/u, "−");
+/**
+ * A headline's sign as a true minus, as the change written under it has: at that size a hyphen
+ * reads as a dash. The sign is the locale's own, wherever it writes it and with the marks it
+ * writes around it, and only a number has one: a text that starts with a hyphen keeps it.
+ */
+function signed(written: string, cell: ResultCell, locale: string | undefined): string {
+	if (typeof cell === "string" && digitsOf(cell) === undefined) return written;
+	const sign = numberFormat(locale, {})
+		.formatToParts(-1)
+		.find((part) => part.type === "minusSign")?.value;
+	return sign === undefined ? written : written.replace(sign, sign.replace("-", "−"));
+}

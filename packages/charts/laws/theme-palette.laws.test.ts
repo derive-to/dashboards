@@ -87,12 +87,27 @@ it("keeps a heat cell's number readable on its deepest shade, in every colour a 
 	expect(result).toMatch(/\n0 failure\(s\)/u);
 });
 
-it("writes every colour of the exported themes in the stylesheet, light once and dark twice", () => {
+/**
+ * The order the stylesheet writes a token's colours in: system dark, then explicit dark, then
+ * light for a series and Other, whose light palette follows the dark overrides; light first
+ * for every other token.
+ */
+const written = (name: string, light: string, dark: string | undefined) =>
+	name.startsWith("--dd-series-") || name === "--dd-other"
+		? [dark, dark, light]
+		: [light, dark, dark];
+
+it("writes every colour of the exported themes in the stylesheet, each in its own theme's block", () => {
 	for (const [name, light] of Object.entries(THEMES.light)) {
 		const dark = Object.entries(THEMES.dark).find(([key]) => key === name)?.[1];
-		// System dark and explicit dark each say it; a series and Other follow them, the rest lead.
-		expect(new Set(declared(name))).toEqual(new Set([dark, light]));
-		expect(declared(name).filter((color) => color === dark).length).toBeGreaterThanOrEqual(2);
-		expect(declared(name)).toHaveLength(3);
+		expect(declared(name)).toEqual(written(name, light, dark));
 	}
+});
+
+it("shades a table's heat cells no deeper than a grid's, resting or under the pointer", () => {
+	const deepest = [...css.matchAll(/calc\((\d+)% \+ var\(--dd-heat\) \* (\d+)%\)/gu)].map(
+		(shade) => (Number(shade[1]) + Number(shade[2])) / 100,
+	);
+	expect(deepest.length).toBeGreaterThanOrEqual(3);
+	expect(Math.max(...deepest)).toBeLessThanOrEqual(MARK.deepest);
 });

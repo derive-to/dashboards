@@ -902,4 +902,4 @@ themes (shadcn's names shown):
 }
 ```
 
-This mapping uses the built-in chart palette in both themes. To supply a brand palette, set `--dd-series-1` through `--dd-series-6` together and check their contrast on your card background in each theme.
+This mapping uses the built-in chart palette in both themes. To supply a brand palette, set `--dd-series-1` through `--dd-series-6` together and check their contrast on your card background in each theme. A heat grid and a table's heat cells write their numbers in `--dd-ink` over `--dd-series-1` at up to 72% (another slot at up to 44%): the built-in palette holds 4.5:1 there, and a first colour of your own that is much darker or lighter than its blue should be checked at that strength too.

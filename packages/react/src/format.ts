@@ -23,7 +23,7 @@ export function plotValue(cell: ResultCell): number | null {
 /** What formatting reads of a column: its type, and a time bucket's grain or a money unit. */
 export type Shape = Pick<
 	ResultColumn,
-	"role" | "type" | "grain" | "unit" | "format" | "signed" | "fraction"
+	"id" | "role" | "type" | "grain" | "unit" | "format" | "signed" | "fraction"
 >;
 
 /** The unformatted key used for group matching, lexical sorting and template links. */

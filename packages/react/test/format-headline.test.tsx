@@ -86,6 +86,29 @@ describe("a headline", () => {
 	});
 
 	it.each([
+		[
+			"where the locale puts it after the amount",
+			"nl-NL",
+			decimal("-2500.75"),
+			usd,
+			/^US\$\s−2\.501$/u,
+		],
+		[
+			"as a locale that has one already writes it",
+			"sv-SE",
+			decimal("-2500.75"),
+			usd,
+			/^−2\s501\sUS\$$/u,
+		],
+	])("writes a negative's sign as a true minus %s", (_what, locale, cell, column, text) => {
+		expect(formatHeadline(cell, column, { locale })).toMatch(text);
+	});
+
+	it("leaves a text that starts with a hyphen as it is", () => {
+		expect(formatHeadline("-north", { type: "string" }, EN)).toBe("-north");
+	});
+
+	it.each([
 		["a percent", decimal("4250.5"), { type: "decimal" as const, format: "percent" as const }],
 		[
 			"a duration",
