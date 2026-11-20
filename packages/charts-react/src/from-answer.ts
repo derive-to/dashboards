@@ -61,7 +61,8 @@ export function measureOf(column: ResultColumn, format: CellFormat): Measure {
  */
 function millisOf(text: string): number | undefined {
 	const micros = parseTextTime(text);
-	return micros === undefined ? undefined : micros / 1000;
+	// A chart places to the millisecond: a Date holds no finer.
+	return micros === undefined ? undefined : Number(micros) / 1000;
 }
 
 /**

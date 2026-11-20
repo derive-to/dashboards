@@ -143,7 +143,6 @@
 		"big.js": "catalog:",
 		"canonicalize": "catalog:",
 		"d3-array": "catalog:",
-		"d3-scale": "catalog:",
 		"d3-shape": "catalog:",
 		"jiti": "catalog:",
 		"kysely": "catalog:",

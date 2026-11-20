@@ -75,6 +75,7 @@ export { ReviewPanel } from "./ReviewPanel";
 export type { ClientSchemas } from "./read";
 export { answerIds } from "./renderers/entries";
 export {
+	BUILTIN_RENDERERS,
 	exactDigits,
 	NumberTile,
 	TableTile,

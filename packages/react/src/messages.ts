@@ -128,6 +128,12 @@ export type Messages = ReviewMessages &
 		chartPartial?: string;
 		chartAveraged?: (count: number) => string;
 		chartMerged?: (count: number, grain: Grain, approximate: boolean) => string;
+		/**
+		 * Under a bar chart whose bars each add up a split: the parts, the first few by name and
+		 * the rest counted with `moreRows`. Default: "Each bar adds up low, high and Other. Show it
+		 * as a table to see each."
+		 */
+		chartSummed?: (parts: readonly string[]) => string;
 		chartFunnel?: {
 			continues: (percent: string) => string;
 			largestDrop: string;

@@ -1,3 +1,5 @@
+import type { LibraryWidgetKind } from "@derive-to/dashboards-core";
+import type { TileRenderer } from "@derive-to/dashboards-react";
 import { AreaTile } from "./kinds/area";
 import { BarTile } from "./kinds/bar";
 import { FunnelTile } from "./kinds/funnel";
@@ -16,4 +18,4 @@ export const CHARTS_RENDERERS = {
 	multiples: MultiplesTile,
 	heatmap: HeatmapTile,
 	funnel: FunnelTile,
-};
+} satisfies Partial<Record<LibraryWidgetKind, TileRenderer>>;

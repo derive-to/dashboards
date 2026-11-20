@@ -801,7 +801,7 @@ The small-multiples table has a row per period and a column per visible panel. H
 
 Known gaps: past six series a chart's colours repeat (limit a split with `limit` and `other`);
 a name written right to left beside a value can draw the value's sign on the wrong side in an
-end label. Chart summaries are English. A host can translate funnel labels, partial-period notes, per-value averaging notes and the visible column note through `messages.chartFunnel`, `chartPartial`, `chartAveraged` and `chartMerged`.
+end label. Chart summaries are English. A host can translate funnel labels, partial-period notes, per-value averaging notes, the visible column note and the note under bars that add up a split through `messages.chartFunnel`, `chartPartial`, `chartAveraged`, `chartMerged` and `chartSummed`.
 
 The charts themselves are plain functions with no React in them, for a server-rendered
 picture or a kit of your own. Data in, a scene out, `renderSvg` to draw it; `Chart` from

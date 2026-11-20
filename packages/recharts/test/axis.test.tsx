@@ -22,7 +22,9 @@ const round = (step: number) => {
 
 /** What a tick's label says, as a number: "1.25K" is 1250, "2.5E-9" is 0.0000000025. */
 function saidBy(label: string): number {
-	const found = /^(?<digits>[\d.,E+-]+)(?<unit>[KMBT]?)$/u.exec(label)?.groups;
+	const found = /^(?<digits>[\d.,E+-]+)(?<unit>[KMBT]?)$/u.exec(
+		label.replaceAll("\u2212", "-"),
+	)?.groups;
 	const scale = { "": 1, K: 1e3, M: 1e6, B: 1e9, T: 1e12 }[found?.["unit"] ?? ""] ?? Number.NaN;
 	return Number((found?.["digits"] ?? "").replaceAll(",", "")) * scale;
 }

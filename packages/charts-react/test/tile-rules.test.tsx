@@ -116,7 +116,7 @@ describe("a funnel tile", () => {
 		expect(drew).toBe("bar");
 		expect(values).toEqual([
 			["open", "12"],
-			["refunded", "-20"],
+			["refunded", "\u221220"],
 		]);
 	});
 });

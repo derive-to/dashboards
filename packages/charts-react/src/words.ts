@@ -18,18 +18,24 @@ export function namedFew(labels: readonly string[], messages: Pick<Messages, "mo
 const listed = (labels: readonly string[]) =>
 	labels.length < 2 ? labels.join("") : `${labels.slice(0, -1).join(", ")} and ${labels.at(-1)}`;
 
-/**
- * Under a bar tile that sums a split: what each bar adds up. Known gap: English, since the
- * dashboards' `Messages` has no word for it yet (README, Known gaps).
- */
-export const summedNote = (parts: readonly string[], messages: Pick<Messages, "moreRows">) =>
-	`Each bar adds up ${listed(namedFew(parts, messages))}. Show it as a table to see each.`;
+/** Under a bar tile that sums a split, in English: what each bar adds up. */
+const englishSummed = (parts: readonly string[]) =>
+	`Each bar adds up ${listed(parts)}. Show it as a table to see each.`;
+
+/** Under a bar tile that sums a split: what each bar adds up, in the host's words when it gives them. */
+export const summedNote = (
+	parts: readonly string[],
+	messages: Pick<Messages, "moreRows" | "chartSummed">,
+) => (messages.chartSummed ?? englishSummed)(namedFew(parts, messages));
 
 /** What a plan tells under its chart: the parts each bar adds up, and what is not drawn. */
 export type Told = { summed: readonly string[]; notDrawn: readonly string[] };
 
 /** The note under a chart, from what its plan tells; empty when everything is drawn as one series. */
-export function noteOf(told: Told, messages: Pick<Messages, "moreRows" | "notDrawn">): string {
+export function noteOf(
+	told: Told,
+	messages: Pick<Messages, "moreRows" | "notDrawn" | "chartSummed">,
+): string {
 	return [
 		...(told.summed.length > 0 ? [summedNote(told.summed, messages)] : []),
 		...(told.notDrawn.length > 0 ? [messages.notDrawn(told.notDrawn)] : []),

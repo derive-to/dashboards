@@ -34,13 +34,13 @@
 	},
 	"dependencies": {
 		"d3-array": "catalog:",
-		"d3-scale": "catalog:",
 		"d3-shape": "catalog:"
 	},
 	"devDependencies": {
 		"@types/d3-array": "catalog:",
 		"@types/d3-scale": "catalog:",
 		"@types/d3-shape": "catalog:",
+		"d3-scale": "catalog:",
 		"fast-check": "catalog:",
 		"jiti": "catalog:"
 	},

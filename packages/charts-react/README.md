@@ -112,8 +112,8 @@ it.
   or locale that does not exist throws the platform's own `RangeError` where it is read.
 - **A name written right to left beside a value** can draw the value's sign or unit on the
   wrong side of its digits, in the picture's end labels.
-- **Chart summaries are English**, and so is the note under a bar that adds up a split ("Each
-  bar adds up …"): `Messages` has no field for it yet. Hosts can translate the visible note under merged columns, per-period notes and the funnel’s labels through the optional chart fields on `Messages` (see `docs/react.md`).
+- **Chart summaries are English.** The note under a bar that adds up a split ("Each bar adds up
+  …") is translated with `messages.chartSummed`. Hosts can translate the visible note under merged columns, per-period notes and the funnel’s labels through the optional chart fields on `Messages` (see `docs/react.md`).
 - **A gap is said as the table writes it.** The dashboards have one word for a number with no
   value, the table's cell text (`noValue`, "–"), and no worded form ("No value"); `empty`
   ("None") names a group with no value, not a number. So a tile's tooltip and live text say
