@@ -6,7 +6,6 @@ import {
 	MAX_DRILL_ROWS,
 	type PinnedExecution,
 	type Principal,
-	parseTextTime,
 	type SealedAnswer,
 	type Selection,
 	type WireQuery,
@@ -34,13 +33,6 @@ const bindingOf = (scope: DrillScope, purpose: Purpose) => ({
 	principal: scope.principal,
 	on: scope.origin,
 });
-
-/** The instants of a resolved range, to cut a time point's window to it. */
-function spanOf(range: { from: string; to: string } | undefined) {
-	const from = range === undefined ? undefined : parseTextTime(range.from);
-	const to = range === undefined ? undefined : parseTextTime(range.to);
-	return from === undefined || to === undefined ? {} : { span: { from, to } };
-}
 
 /** An answer as a drill seals it: what a row's selection is read from, and where it was drawn. */
 type SealedDrawn = {
@@ -103,7 +95,7 @@ export function drawnOf(
 		columns: answer.columns,
 		rows,
 		calendar: answer.receipt.calendar,
-		...spanOf(range),
+		...(range === undefined ? {} : { range }),
 		...(answer.cuts === undefined ? {} : { cuts: answer.cuts }),
 		...(answer.status === "truncated" ? { truncated: true } : {}),
 		...extra,

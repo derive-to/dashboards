@@ -114,6 +114,8 @@ jobs:
         run: pnpm smoke
       - name: The built package bundles for Workers with no Node built-ins
         run: pnpm smoke:workers
+      - name: No Temporal or big.js in the browser bundles
+        run: pnpm lint:browser-libs
       - name: The packed package installs and imports every subpath and its CLI
         run: pnpm smoke:pack
       - name: The Acme sample answers its dashboard on Postgres
@@ -177,6 +179,8 @@ jobs:
         run: pnpm smoke
       - name: The built package bundles for Workers with no Node built-ins
         run: pnpm smoke:workers
+      - name: No Temporal or big.js in the browser bundles
+        run: pnpm lint:browser-libs
       - name: The packed package installs and imports every subpath and its CLI
         run: pnpm smoke:pack
       - name: The Acme sample answers its dashboard on Postgres

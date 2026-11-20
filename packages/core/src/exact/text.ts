@@ -13,32 +13,51 @@ export function formatExact(value: Exact, scale: number): string {
 	return `${value < 0n ? "-" : ""}${whole}${fraction}`;
 }
 
-/** How JavaScript writes a number with an exponent: one digit, maybe a fraction, then the power. */
-const EXPONENT_FORM = /^(?<sign>-?)(?<lead>\d)(?:\.(?<rest>\d+))?e(?<power>[+-]\d+)$/u;
+/** The one form of decimal text, as Postgres prints `numeric`: no exponent, no bare point. */
+const DECIMAL_TEXT = /^-?\d+(?:\.\d+)?$/u;
+
+/**
+ * A plain decimal with its point moved `by` places to the right (to the left when negative):
+ * "0.425" by 2 is "42.5". Only the point moves: every digit is kept, and no float is made.
+ */
+export function movePoint(digits: string, by: number): string {
+	const [whole = "0", part = ""] = digits.replace("-", "").split(".");
+	const all = `${whole}${part}`;
+	const at = whole.length + by;
+	const padded = at <= 0 ? `${"0".repeat(1 - at)}${all}` : all.padEnd(at, "0");
+	const cut = Math.max(at, 1);
+	const left = padded.slice(0, cut).replace(/^0+(?=\d)/u, "");
+	const right = padded.slice(cut);
+	const sign = digits.startsWith("-") && /[1-9]/u.test(all) ? "-" : "";
+	return `${sign}${left}${right === "" ? "" : `.${right}`}`;
+}
+
+/** Decimal text with an exponent: digits, maybe a fraction, then the power ("1.5e-7", "2E+3"). */
+const EXPONENT_TEXT = /^(?<digits>-?\d+(?:\.\d+)?)e(?<power>[+-]?\d+)$/iu;
+
+/** The largest power of ten written out: past it a text is not taken for a number worth its zeros. */
+const MOST_POWER = 400;
+
+/**
+ * Decimal text as a plain decimal: itself when it is one, and with its exponent written out
+ * when it has one ("1e-7" is "0.0000001"). Undefined for a text that is no number. The one
+ * place an exponent is written out.
+ */
+export function plainDecimalText(text: string): string | undefined {
+	if (DECIMAL_TEXT.test(text)) return text;
+	const found = EXPONENT_TEXT.exec(text)?.groups;
+	const power = Number(found?.["power"]);
+	if (found === undefined || Math.abs(power) > MOST_POWER) return undefined;
+	return movePoint(found["digits"] ?? "0", power);
+}
 
 /**
  * A float as plain decimal text: the shortest digits that read back as it (JavaScript's own),
  * with an exponent written out, so 1e21 is "1000000000000000000000" and 1e-7 is "0.0000001".
  * The one place a float becomes decimal text. Undefined for NaN and the infinities.
  */
-export function plainDecimal(value: number): string | undefined {
-	if (!Number.isFinite(value)) return undefined;
-	const text = String(value);
-	const found = EXPONENT_FORM.exec(text)?.groups;
-	if (found === undefined) return text;
-	const digits = `${found["lead"] ?? ""}${found["rest"] ?? ""}`;
-	const point = 1 + Number(found["power"]);
-	const plain =
-		point >= digits.length
-			? digits.padEnd(point, "0")
-			: point <= 0
-				? `0.${"0".repeat(-point)}${digits}`
-				: `${digits.slice(0, point)}.${digits.slice(point)}`;
-	return `${found["sign"] ?? ""}${plain}`;
-}
-
-/** The one form of decimal text, as Postgres prints `numeric`: no exponent, no bare point. */
-const DECIMAL_TEXT = /^-?\d+(?:\.\d+)?$/u;
+export const plainDecimal = (value: number): string | undefined =>
+	Number.isFinite(value) ? plainDecimalText(String(value)) : undefined;
 
 /** Decimal text as minor units. Undefined when it is not a number with at most `scale` places. */
 export function parseExact(text: string, scale: number): Exact | undefined {

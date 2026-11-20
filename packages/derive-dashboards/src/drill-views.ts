@@ -73,7 +73,7 @@ function grainsFor(range: { from: string; to: string } | undefined): Grain[] {
 	const from = parseTextTime(range.from);
 	const to = parseTextTime(range.to);
 	if (from === undefined || to === undefined) return ["month", "quarter"];
-	const days = (to - from) / 86_400_000_000;
+	const days = Number(to - from) / 86_400_000_000;
 	const sizes: [Grain, number][] = [
 		["hour", 1 / 24],
 		["day", 1],

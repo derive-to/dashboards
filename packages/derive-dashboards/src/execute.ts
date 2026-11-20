@@ -1,4 +1,5 @@
 import {
+	answerStatus,
 	type BoundFilter,
 	bindQueryViewer,
 	bindViewer,
@@ -15,6 +16,7 @@ import {
 	type Result,
 	resultColumns,
 	type ScopeCoverage,
+	unreadWarnings,
 	type WireFilter,
 	type WireQuery,
 	withTime,
@@ -152,11 +154,13 @@ async function compute(x: Execution, bound: Bound): Promise<Answered> {
 		readQuery(bound.input, reader),
 	);
 	const cuts = value.cuts === undefined ? {} : { cuts: value.cuts };
-	const { truncated, unreadable, compare, ...levels } = value.answer;
-	const warnings: Issue[] =
-		truncated === true
+	const { truncated, unreadable, compare, unread, ...levels } = value.answer;
+	const warnings: Issue[] = [
+		...(truncated === true
 			? [{ code: "ROW_CAP", message: `The answer was cut at ${bound.maxRows} rows.`, path: [] }]
-			: [];
+			: []),
+		...unreadWarnings(unread),
+	];
 	const columns = resultColumns(x.rt.options.model, x.query);
 	const timed = (rows: Result["rows"], range: Result["receipt"]["range"]) =>
 		withTime(columns, rows, { range, calendar: x.calendar });
@@ -168,7 +172,7 @@ async function compute(x: Execution, bound: Bound): Promise<Answered> {
 		columns,
 		...timed(markedRows(x.query, levels), value.range),
 		...(before === undefined ? {} : { compare: before }),
-		status: truncated === true ? "truncated" : "complete",
+		status: answerStatus(value.answer),
 		...(unreadable === true ? { unreadable } : {}),
 		...cuts,
 		receipt: {

@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { validateModel } from "@derive-to/dashboards-core";
+import { MIN_SECRET_BYTES, validateModel } from "@derive-to/dashboards-core";
 import { schemaDiff } from "derive-dashboards";
 import { BASES, shadcnBase } from "./add";
 import { introspects } from "./check";
@@ -110,9 +110,12 @@ function secret(env: NodeJS.ProcessEnv): Finding {
 			"DASHBOARDS_SECRET is not set",
 			"Set it to the same long random value on every instance (openssl rand -base64 32), and pass it as deriveDashboards({ secret }).",
 		);
-	return value.length >= 32
+	return new TextEncoder().encode(value).length >= MIN_SECRET_BYTES
 		? ok("DASHBOARDS_SECRET is set")
-		: bad("DASHBOARDS_SECRET is shorter than 32 characters", "Use openssl rand -base64 32.");
+		: bad(
+				`DASHBOARDS_SECRET is shorter than ${MIN_SECRET_BYTES} bytes`,
+				"Use openssl rand -base64 32.",
+			);
 }
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));

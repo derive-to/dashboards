@@ -2,6 +2,7 @@ import {
 	type DrillGroupedView,
 	isMark,
 	MAX_DRILL_ROWS,
+	type Micros,
 	parseTextTime,
 	type ResultCell,
 	roleOf,
@@ -64,7 +65,7 @@ const signed = (text: string, size: number) =>
 const isAll = (row: readonly ResultCell[]) => row.some((c) => isMark(c) && c.mark === "all");
 
 /** Use the reporting instant, so a clipped historical month has a different label from this month. */
-function isRunning(bucket: TimeBucket, now: number | undefined) {
+function isRunning(bucket: TimeBucket, now: Micros | undefined) {
 	const from = parseTextTime(bucket.from);
 	const to = parseTextTime(bucket.to);
 	return (

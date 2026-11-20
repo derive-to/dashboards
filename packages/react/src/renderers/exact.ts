@@ -1,4 +1,11 @@
-import { formatExact, parseExact, type ResultCell } from "@derive-to/dashboards-core";
+import {
+	formatExact,
+	movePoint,
+	parseExact,
+	plainDecimal,
+	plainDecimalText,
+	type ResultCell,
+} from "@derive-to/dashboards-core";
 
 // Which cells keep every digit, and how two of them compare and differ without a float between
 // them. An amount past 2^53 that moved by one moved by one, and sorts one place from its
@@ -43,44 +50,10 @@ export function exactDifference(a: string, b: string, type: "int" | "decimal"): 
 	return { sign: signOf(d), size: { t: type, v: formatExact(d < 0n ? -d : d, scale) } };
 }
 
-/**
- * A plain decimal with its point moved `by` places to the right (to the left when negative):
- * "0.425" by 2 is "42.5". Only the point moves: every digit is kept, and no float is made.
- */
-export function moved(digits: string, by: number): string {
-	const [whole = "0", part = ""] = digits.replace("-", "").split(".");
-	const all = `${whole}${part}`;
-	const at = whole.length + by;
-	const padded = at <= 0 ? `${"0".repeat(1 - at)}${all}` : all.padEnd(at, "0");
-	const cut = Math.max(at, 1);
-	const left = padded.slice(0, cut).replace(/^0+(?=\d)/u, "");
-	const right = padded.slice(cut);
-	const sign = digits.startsWith("-") && /[1-9]/u.test(all) ? "-" : "";
-	return `${sign}${left}${right === "" ? "" : `.${right}`}`;
-}
-
-const EXPONENT = /^(?<digits>-?\d+(?:\.\d+)?)e(?<power>[+-]?\d+)$/iu;
-
-/** The largest power of ten written out: past it a text is not taken for a number worth its zeros. */
-const MOST_POWER = 400;
-
-/**
- * Decimal text as a plain decimal: itself when it is one, and with its exponent written out
- * when it has one ("1e-7" is "0.0000001"). Undefined for a text that is no number.
- */
-export function plainText(text: string): string | undefined {
-	if (isDecimal(text)) return text;
-	const found = EXPONENT.exec(text)?.groups;
-	const power = Number(found?.["power"]);
-	if (found === undefined || Math.abs(power) > MOST_POWER) return undefined;
-	return moved(found["digits"] ?? "0", power);
-}
-
-/**
- * A finite number as plain decimal text: the digits JavaScript writes it in, with an exponent
- * written out, so it reads as a number wherever it is pasted.
- */
-export const plainOf = (value: number): string => plainText(String(value)) ?? String(value);
+/** Core's owners of decimal text, under the names this kit's modules use. */
+export const moved = movePoint;
+export const plainText = plainDecimalText;
+export const plainOf = (value: number): string => plainDecimal(value) ?? String(value);
 
 /**
  * A number's cell as plain decimal text: an exact cell's digits (an exponent written out),
