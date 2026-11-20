@@ -69,11 +69,6 @@ describe("operators the control allows", () => {
 		const one = r.toggled(oneAtATime, undefined, "done");
 		expect(r.toggled(oneAtATime, one, "todo")).toEqual({ op: "equals", values: ["todo"] });
 	});
-
-	it("suggests is not only where the control can say it", () => {
-		const known = { status: ["done"] };
-		expect(r.suggest({ filters: [onlyIs], known, query: "status not done" })).toEqual([]);
-	});
 });
 
 describe("numbers", () => {

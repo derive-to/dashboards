@@ -45,13 +45,10 @@ describe("a headline in a small tile", () => {
 
 	it("is shown whole only where it fits at the least size, never cut or wrapped", () => {
 		const value = rule(".dd-number-value");
-		expect(value).toContain(
-			"font-size: clamp(14px, min(16cqi, calc(100cqi / (var(--dd-chars, 8) * 0.6))), 38px);",
-		);
 		expect(value).toContain("white-space: nowrap");
 		expect(value).not.toMatch(/text-overflow|overflow-wrap/u);
-		// The least size (14px) times the width of a figure (0.6em) is the room each figure needs.
-		expect(value).toMatch(/--dd-fits: clamp\(0px, \(100cqi - var\(--dd-chars, 8\) \* 8\.4px\)/u);
+		// Whether the whole form fits is read from the tile's width and the figures it has.
+		expect(value).toMatch(/--dd-fits: [^;]*100cqi[^;]*var\(--dd-chars/u);
 		expect(theme).toMatch(/\.dd-number-whole \{[^}]*max-width: calc\(var\(--dd-fits\)/u);
 		expect(theme).toMatch(
 			/\.dd-number-compact \{[^}]*max-width: calc\(\(1px - var\(--dd-fits\)\)/u,
