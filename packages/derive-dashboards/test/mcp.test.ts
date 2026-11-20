@@ -78,6 +78,36 @@ describe("dashboards in an MCP server", () => {
 		expect(answer.text).toContain("| open | 1 |");
 	});
 
+	it("takes the calls docs/mcp.md shows: entries with no ids, or any ids, references following", async () => {
+		const query = {
+			source: "task",
+			measures: [{ measure: "Tasks" }],
+			dimensions: [{ member: "status" }],
+		};
+		const asked = await call("dashboards_query", { op: "ask", query });
+		expect(asked.error).toBe(false);
+		expect(asked.text).toContain("| done | 2 |");
+		const rows = await call("dashboards_query", {
+			op: "rows",
+			query: { source: "task", measures: [{ measure: "Tasks" }] },
+			limit: 20,
+		});
+		expect(rows.error).toBe(false);
+		const named = await call("dashboards_query", {
+			op: "ask",
+			query: {
+				...query,
+				measures: [{ id: "tasks", measure: "Tasks" }],
+				dimensions: [
+					{ id: "by", member: "status", limit: 1, rankBy: { by: "tasks", dir: "desc" } },
+				],
+			},
+		});
+		expect(named.error).toBe(false);
+		expect(named.text).toContain("| done | 2 |");
+		expect(named.text).not.toContain("| open |");
+	});
+
 	it("opens a dashboard by title, every tile answered, with its link", async () => {
 		const opened = await call("dashboards_query", { op: "open", dashboard: "Tasks" });
 		expect(opened.text).toContain("# Tasks\nhttps://app.test/d/default:tasks");

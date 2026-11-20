@@ -24,13 +24,18 @@ function withLayout(layout: Doc["tabs"][number]["layout"], widgets = ["a", "b"])
 }
 
 describe("loading a stored document", () => {
-	it("keeps a key it does not know, so a newer writer's data survives a round trip", () => {
-		const raw = {
-			...withLayout([{ widget: "a", x: 0, y: 0, w: 6, h: 4 }], ["a"]),
-			futureKey: { kept: true },
-		};
-		const loaded = loadDocument(raw);
-		expect(loaded).toMatchObject({ ok: true, upgraded: false, doc: { futureKey: { kept: true } } });
+	it("refuses a key it does not know, naming it; a plugin's data in ext is kept as it is", () => {
+		// A key one level off (a `lock` at the root) would otherwise be dropped and the dashboard run
+		// unlocked. A newer writer that adds a key raises specVersion (DOCUMENT_TOO_NEW below).
+		const doc = withLayout([{ widget: "a", x: 0, y: 0, w: 6, h: 4 }], ["a"]);
+		expect(loadDocument({ ...doc, futureKey: { kept: true } })).toMatchObject({
+			ok: false,
+			issues: [
+				{ code: "DOCUMENT_INVALID", path: [], message: expect.stringContaining('"futureKey"') },
+			],
+		});
+		const ext = { plugin: { v: 2, anything: { kept: true } } };
+		expect(loadDocument({ ...doc, ext })).toMatchObject({ ok: true, doc: { ext } });
 	});
 
 	it("refuses a document a newer library wrote, and names every problem in an invalid one", () => {

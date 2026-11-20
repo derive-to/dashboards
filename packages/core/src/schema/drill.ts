@@ -8,22 +8,23 @@ import {
 } from "../query/drill/types";
 import { picksSchema } from "./picks";
 import { grain, name, primitive, wireQuerySchema } from "./query";
+import { either, map, strict } from "./strict";
 
 /** What a drill shows. */
 export const drillViewSchema = z.discriminatedUnion("by", [
-	z.strictObject({
+	strict({
 		by: z.literal("breakdown"),
 		member: name.exactOptional(),
 		search: z.string().max(200).exactOptional(),
 	}),
-	z.strictObject({ by: z.literal("comparison"), member: name, thenBy: name.exactOptional() }),
-	z.strictObject({ by: z.literal("trend"), grain: grain.exactOptional() }),
-	z.strictObject({
+	strict({ by: z.literal("comparison"), member: name, thenBy: name.exactOptional() }),
+	strict({ by: z.literal("trend"), grain: grain.exactOptional() }),
+	strict({
 		by: z.literal("items"),
 		fields: z.literal(true).exactOptional(),
 		numerator: z.literal(true).exactOptional(),
 	}),
-	z.strictObject({ by: z.literal("explanation") }),
+	strict({ by: z.literal("explanation") }),
 ]) satisfies z.ZodType<DrillView>;
 
 const sealed = z.string().min(1).max(8000);
@@ -41,25 +42,23 @@ const pathEntry = z.union([
 		.regex(/^[\w.-]+#p?\d{1,6}$/u),
 ]);
 
-const origin = z.union([
-	z.strictObject({
+const origin = z.discriminatedUnion("kind", [
+	strict({
 		kind: z.literal("dashboard"),
 		dashboardId: name,
 		widgetId: name,
 		query: z.string().max(100).exactOptional(),
 		picks: picksSchema,
-		document: z
-			.union([
-				z.strictObject({ version: z.int().min(0) }),
-				z.strictObject({ draft: z.literal(true) }),
-			])
-			.exactOptional(),
+		document: either([
+			strict({ version: z.int().min(0) }),
+			strict({ draft: z.literal(true) }),
+		]).exactOptional(),
 	}),
-	z.strictObject({ kind: z.literal("query"), query: wireQuerySchema }),
+	strict({ kind: z.literal("query"), query: wireQuerySchema }),
 ]);
 
 /** A drill as plain data: its origin, line, sealed execution and path, and the view open. */
-export const drillStateSchema = z.strictObject({
+export const drillStateSchema = strict({
 	origin,
 	entry: z
 		.string()
@@ -71,47 +70,47 @@ export const drillStateSchema = z.strictObject({
 	views: z.array(drillViewSchema).max(MAX_DRILL_STEPS).readonly().exactOptional(),
 }) satisfies z.ZodType<DrillState>;
 
-const step = z.union([
-	z.strictObject({
-		group: z.array(z.strictObject({ member: name, value: primitive })).readonly(),
+const step = either([
+	strict({
+		group: z.array(strict({ member: name, value: primitive })).readonly(),
 	}),
-	z.strictObject({
-		bucket: z.strictObject({
+	strict({
+		bucket: strict({
 			member: name,
 			from: z.string(),
 			to: z.string(),
 			grain: grain.exactOptional(),
 		}),
 	}),
-	z.strictObject({
-		other: z.strictObject({
+	strict({
+		other: strict({
 			members: z.array(name).readonly(),
 			kept: z.array(z.array(primitive).readonly()).readonly(),
 		}),
 	}),
-	z.strictObject({ search: z.strictObject({ member: name, text: z.string().max(200) }) }),
+	strict({ search: strict({ member: name, text: z.string().max(200) }) }),
 ]);
 
-const cell = z.union([primitive, z.strictObject({ t: z.enum(["int", "decimal"]), v: z.string() })]);
+const cell = either([primitive, strict({ t: z.enum(["int", "decimal"]), v: z.string() })]);
 
 /** What a sealed selection opens to, checked again after it opens. */
-export const selectionSchema = z.strictObject({
+export const selectionSchema = strict({
 	steps: z.array(step).readonly(),
-	clicked: z.record(z.string(), cell).exactOptional(),
+	clicked: map(cell).exactOptional(),
 	previous: z.literal(true).exactOptional(),
 	exec: z.string().max(100).exactOptional(),
 	parent: z.string().max(100).exactOptional(),
 }) satisfies z.ZodType<Selection>;
 
 /** What a sealed execution opens to. */
-export const pinnedSchema = z.strictObject({
+export const pinnedSchema = strict({
 	id: z.string().max(100),
 	by: z.string().max(100),
 	revision: z.string().max(100).exactOptional(),
-	range: z.strictObject({ from: z.string(), to: z.string() }).exactOptional(),
-	compare: z.strictObject({ from: z.string(), to: z.string() }).exactOptional(),
+	range: strict({ from: z.string(), to: z.string() }).exactOptional(),
+	compare: strict({ from: z.string(), to: z.string() }).exactOptional(),
 	now: z.string().max(40).exactOptional(),
-	calendar: z.strictObject({
+	calendar: strict({
 		timezone: z.string(),
 		weekStart: z.union([z.literal(0), z.literal(1), z.literal(6)]),
 		fiscalYearStartMonth: z.int().min(1).max(12),
