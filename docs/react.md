@@ -739,7 +739,9 @@ the provider can draw, so a dashboard's editor picks an area chart or a funnel a
 line. Every chart has a tooltip under the pointer and the keyboard, a hidden table for a
 screen reader, and opens the row behind a value where drill is on, as the Recharts tiles do.
 On a touch screen the first tap on a value lights it and shows its tooltip, and a second tap
-on the same value opens it.
+on the same value opens it. Past the palette, a series whose colour an earlier one wears is told
+apart by a second cue, in the picture and in its legend: its line and its band's edge are
+dashed, and its columns are hollow, ringed in a dash of its colour.
 
 What each kind draws, by the shape of its widget's answer:
 
@@ -865,9 +867,13 @@ const svg = renderSvg(lineChart(table, {}, { width: 480, height: 200, measure: t
 });
 ```
 
-The chart functions, called on their own, refuse input a tile never makes: more values than buckets,
-buckets out of order and numbers sent as text each raise a `ChartInputError`, whose `field`
-names the input to fix. Pass numbers or null, and buckets in time order.
+The chart functions, called on their own, check their input before they read it and refuse what
+they cannot draw with a `ChartInputError`, whose `field` names the input to fix: a list that is
+not a list (`rows`), a measure left out (`measure`), a grain they do not know (`x.grain`), a
+`focus` key that names no series (`focus[0]`), a grid with more or fewer rows of values than rows
+(`values`), a size that is not a number of pixels above zero (`width`), more values than buckets,
+buckets out of order and numbers sent as text. `renderSvg` refuses a scene of no size the same way.
+Pass numbers or null, and buckets in time order.
 
 ## Export
 

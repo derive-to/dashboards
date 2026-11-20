@@ -1,4 +1,4 @@
-import { finiteRange } from "../data/clean";
+import { checkInput, finiteRange } from "../data/clean";
 import { percentText } from "../data/format";
 import type { Env, Header, Measure, Reference, Value } from "../data/types";
 import { bare, headerNodes, roomy as plotFits } from "../layout/frame";
@@ -32,6 +32,7 @@ export function histogramChart(
 	options: HistogramOptions,
 	env: Env,
 ): Scene {
+	checkInput({ what: "values", data: given }, options, env, ["measure"]);
 	const values = finiteOf(given);
 	const highlight = finiteRange(options.highlight);
 	const layout = layoutOf(values, options, env);

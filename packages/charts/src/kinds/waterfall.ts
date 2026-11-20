@@ -1,3 +1,4 @@
+import { checkInput } from "../data/clean";
 import type { Points } from "../data/format";
 import type { Env, Header, Measure } from "../data/types";
 import { bare, headerNodes } from "../layout/frame";
@@ -40,6 +41,7 @@ export function waterfallChart(
 	options: WaterfallOptions,
 	env: Env,
 ): Scene {
+	checkInput({ what: "steps", data: given }, options, env, ["measure"]);
 	const { measure } = options;
 	const rows = walked(cleaned(given));
 	const layout = layoutOf(rows, options, env);

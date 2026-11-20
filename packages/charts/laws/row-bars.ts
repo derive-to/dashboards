@@ -70,14 +70,18 @@ export const sameKeys = (a: readonly string[], b: readonly string[]) =>
 
 /**
  * Whether a line names what was left out, as the words are written out here and not read from
- * the code: "Not shown: " and the first two by name, then how many more; or, where the width
- * cut it, the start of that, ending in an ellipsis.
+ * the code: "Not shown: " and the first few by name (at least one, as many as the line has room
+ * for), then how many more; or, where the width cut even one name, the start of that, ending in
+ * an ellipsis.
  */
 export function namesLeft(text: string | undefined, left: readonly { label: string }[]): boolean {
-	const more = left.length - 2;
-	const whole = `Not shown: ${[...left.slice(0, 2).map((t) => t.label), ...(more > 0 ? [`${String(more)} more`] : [])].join(", ")}`;
+	const named = (count: number) => {
+		const more = left.length - count;
+		return `Not shown: ${[...left.slice(0, count).map((t) => t.label), ...(more > 0 ? [`${String(more)} more`] : [])].join(", ")}`;
+	};
 	if (text === undefined) return false;
-	return text === whole || (text.endsWith("…") && whole.startsWith(text.slice(0, -1)));
+	const whole = left.map((_t, i) => named(i + 1));
+	return whole.includes(text) || (text.endsWith("…") && named(1).startsWith(text.slice(0, -1)));
 }
 
 /** The line that counts what a chart left out, and how many rows sit under it. */

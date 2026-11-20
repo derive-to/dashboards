@@ -144,8 +144,13 @@ export function beforeAtStops(group: SceneNode, stops: readonly HoverStop[]) {
 	return runs
 		.flatMap((run) => run.vertices.filter((p, i) => !atOneX(p, run.vertices[i + 1])))
 		.flatMap((p) => {
-			const stop = stops.find((one) => Math.abs(one.x - p.x) <= PATH_SLACK);
-			return stop === undefined ? [] : [{ stop, y: p.y }];
+			// The nearest stop, within the path's rounding: a neighbour may be nearly as near.
+			const stop = stops.reduce<HoverStop | undefined>(
+				(best, one) =>
+					best === undefined || Math.abs(one.x - p.x) < Math.abs(best.x - p.x) ? one : best,
+				stops[0],
+			);
+			return stop === undefined || Math.abs(stop.x - p.x) > PATH_SLACK ? [] : [{ stop, y: p.y }];
 		});
 }
 
@@ -192,10 +197,11 @@ export function linesOffData(scene: Scene, table: TimeTable, curve?: Curve): str
 	const lineless = items.filter(({ item }) => !groups.some((g) => g.key === item.key));
 	const span = reach(withBefore(table.series), { reads: readsOf(table) });
 	return [
-		// The period before is read off a path, whose numbers are written to a thousandth.
+		// The period before is read off a path, whose numbers are written to a tenth: a scale
+		// that ends at such a point is off by that rounding too.
 		...offScale(marks, data, {
 			span,
-			slack: PATH_SLACK,
+			slack: 2 * PATH_SLACK,
 			...(zero === undefined ? {} : { zero: 0 }),
 			...axisUp(scene, base, readsOf(table)),
 		}),
@@ -223,7 +229,8 @@ export function bandsOffData(scene: Scene, table: TimeTable): string[] {
 	);
 	return offScale(marks, owed(scene, valuesOf(table, Math.abs)), {
 		zero: 0,
-		slack: 2 * PATH_SLACK,
+		// A thickness is two rounded heights apart, on a scale anchored at two more.
+		slack: 3 * PATH_SLACK,
 		span: stacksOf(table),
 		...axisUp(scene, zeroOf(scene), readsOf(table)),
 	});

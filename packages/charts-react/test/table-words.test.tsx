@@ -1,8 +1,16 @@
-import type { HoverStop, Scene } from "@derive-to/dashboards-charts";
+import {
+	type HoverStop,
+	measure,
+	multiplesChart,
+	type Scene,
+	tableMeasure,
+	timeBuckets,
+} from "@derive-to/dashboards-charts";
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { planOf } from "../src/plan";
 import { SceneTable, sameTable } from "../src/Reader";
+import { readTable } from "../src/table";
 import { tileEnv, tileProps } from "./answer-parts";
 import { weekly } from "./answers";
 import { SCENE } from "./scenes";
@@ -71,5 +79,28 @@ describe("the hidden table of a chart drawn again", () => {
 		expect(sameTable({ scene: at(480) }, { scene: at(520) })).toBe(false);
 		expect(sameTable({ scene, caption: "Tasks" }, { scene, caption: "Hours" })).toBe(false);
 		expect(sameTable({ scene }, { scene, noValue: "–" })).toBe(false);
+	});
+});
+
+describe("the hidden table of small multiples with no room for every series", () => {
+	it("holds every series, those not drawn with their values too", () => {
+		const visits = measure("Visits");
+		const scene = multiplesChart(
+			{
+				x: timeBuckets("2026-01-01", { grain: "month", count: 2 }),
+				series: Array.from({ length: 7 }, (_s, i) => ({
+					key: `s${i}`,
+					label: `Team ${i}`,
+					measure: visits,
+					values: [10 + i, 12 + i],
+				})),
+			},
+			{},
+			{ width: 400, height: 240, measure: tableMeasure },
+		);
+		expect(scene.left?.length).toBeGreaterThan(0);
+		const table = readTable(scene);
+		expect(table.columns).toHaveLength(7);
+		expect(table.row(0)?.cells.filter((cell) => cell !== undefined)).toHaveLength(7);
 	});
 });

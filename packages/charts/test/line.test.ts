@@ -70,6 +70,22 @@ describe("a value or a bucket that is missing", () => {
 	});
 });
 
+describe("the wash under a line", () => {
+	it("fills down to zero, and is not drawn where the axis leaves zero out", () => {
+		const low = lineChart(table([[0, 4, 12, 8]]), {}, env);
+		const zero = first(of(low, "zero", "line"));
+		const ys = [...first(of(low, "wash", "path")).d.matchAll(/,(-?[\d.]+)/gu)].map((m) =>
+			Number(m[1]),
+		);
+		const bottom = Math.max(...ys);
+		expect(bottom).toBeCloseTo(zero.y1, 0);
+		// Values far above zero: an axis from 900, where a wash to its floor would say 900 is nothing.
+		const high = lineChart(table([[950, 990, 1000, 960]]), {}, env);
+		expect(of(high, "zero", "line")).toHaveLength(0);
+		expect(of(high, "wash", "path")).toHaveLength(0);
+	});
+});
+
 describe("focus", () => {
 	it("draws every series out of focus in the Other grey, at full strength", () => {
 		const two = table([

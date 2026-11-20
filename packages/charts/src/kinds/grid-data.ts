@@ -1,4 +1,5 @@
 import { drawable, finiteRange } from "../data/clean";
+import { ChartInputError } from "../data/input-error";
 import { fractionAlong, least, most } from "../data/range";
 import type { Named } from "../data/rows";
 import type { Value } from "../data/types";
@@ -22,10 +23,25 @@ export type GridData = {
 };
 
 /** The grid as it can be drawn: a value that is not a finite number is none. */
-export const cleaned = (data: GridData): GridData => ({
-	...data,
-	values: data.values.map((row, r) => row.map((v, c) => drawable(v, "values[#][#]", r, c))),
-});
+export function cleaned(data: GridData): GridData {
+	// A row of values a row, none longer than the columns: a cell with no row or column has no place.
+	const { rows, columns, values } = data;
+	if (values.length !== rows.length)
+		throw new ChartInputError(
+			"values",
+			`Expected a list of values for each of the ${String(rows.length)} rows.`,
+		);
+	for (const [r, row] of values.entries())
+		if (row.length > columns.length)
+			throw new ChartInputError(
+				`values[${String(r)}]`,
+				`Expected at most ${String(columns.length)} values, one a column.`,
+			);
+	return {
+		...data,
+		values: values.map((row, r) => row.map((v, c) => drawable(v, "values[#][#]", r, c))),
+	};
+}
 
 /**
  * How dark a value's cell is, from 0 to 1 across the range given, else the data's own. A range

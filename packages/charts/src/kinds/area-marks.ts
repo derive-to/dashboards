@@ -1,42 +1,61 @@
-import { running, starting } from "../data/buckets";
+import { follows, running, starting } from "../data/buckets";
 import type { Series } from "../data/types";
-import { type Span, stacked } from "../layout/stack";
-import { bandPath, broken, linePath, type Point } from "../marks/lines";
-import { thinnedBand } from "../marks/thin";
+import { type Stack, stackedAt } from "../layout/stack";
+import { thinningStep } from "../marks/budget";
+import { bandPath, linePath, type Point } from "../marks/lines";
+import { BAND_KEPT, thin } from "../marks/thin";
 import type { Paint, SceneNode } from "../scene/types";
-import { MARK, MUTED, paintAt } from "../theme";
+import { MARK, MUTED, paintAt, repeatsOf } from "../theme";
 import type { Curve, Painted, TimePlot } from "./time-chart";
 
 // A stacked area chart's marks: one band a series, a tint under an edge in the series' own
 // colour. The edge at full strength is what tells one band from the next; the tint says where
 // it reaches, and lets the grid show through. What is not whole (a late start, a period still
-// running) is drawn faint.
+// running) is drawn faint. A band is thinned before any point of it is made: its places are
+// read straight from the stack, and only those a pixel column can show become points.
 
-type Bands = { tops: Point[][]; bottoms: Point[][] };
+/** A band's two edges, place for place, as drawn. */
+type Edges = { top: Point[]; bottom: Point[] };
 
-/** Each series' upper and lower edge, place for place. */
-function bandsOf(spans: readonly (readonly (Span | undefined)[])[], frame: TimePlot): Bands {
-	const edge = (pick: (span: Span) => number) =>
-		spans.map((row) =>
-			row.map(
-				(span, i): Point =>
-					span === undefined ? undefined : { x: frame.time.center(i), y: frame.place(pick(span)) },
-			),
-		);
-	return { tops: edge((span) => span.to), bottoms: edge((span) => span.from) };
+/**
+ * A series' places along its band, a break (nothing) wherever it has no value or the data skips
+ * a bucket, so a band stops there as a line does.
+ */
+function placesOf(stack: Stack, s: number, buckets: TimePlot["buckets"]): (number | undefined)[] {
+	const places: (number | undefined)[] = [];
+	for (let i = 0; i < stack.places; i++) {
+		if (i > 0 && !follows(buckets, i)) places.push(undefined);
+		places.push(stackedAt(stack, s, i) ? i : undefined);
+	}
+	return places;
+}
+
+/**
+ * A series' band thinned as a line is (`marks/thin.ts`): its two edges together, so a long
+ * series draws a few places to a thinning column; then each kept place made into its two points.
+ */
+function edgesOf(stack: Stack, s: number, at: { frame: TimePlot; step: number }): Edges {
+	const { frame, step } = at;
+	const [from, to] = [stack.from[s], stack.to[s]];
+	if (from === undefined || to === undefined) return { top: [], bottom: [] };
+	const top = (i: number) => frame.place(to[i] ?? 0);
+	const bottom = (i: number) => frame.place(from[i] ?? 0);
+	const kept = thin(placesOf(stack, s, frame.buckets), {
+		x: (i) => frame.time.center(i),
+		ys: [top, bottom],
+		step,
+	});
+	const point = (i: number | undefined, y: (i: number) => number): Point =>
+		i === undefined ? undefined : { x: frame.time.center(i), y: y(i) };
+	return { top: kept.map((i) => point(i, top)), bottom: kept.map((i) => point(i, bottom)) };
 }
 
 /**
  * The bands, each a tint, then their upper edges over all of them, each in its band's own
  * colour: drawn last, no edge lies under the tint of the band above it.
  */
-function bandNodes(bands: Bands, look: AreaAt): SceneNode[] {
-	// A band stops where the data skips a bucket, as a line does, and is thinned as a line is:
-	// its two edges together, so a long series draws a few places to a pixel column.
-	const gapped = (points: readonly Point[]) => broken(points, look.buckets);
-	const drawn = bands.tops.map((top, s) =>
-		thinnedBand(gapped(top), gapped(bands.bottoms[s] ?? [])),
-	);
+function bandNodes(drawn: readonly Edges[], look: AreaAt): SceneNode[] {
+	const repeats = repeatsOf(drawn.map((_edges, s) => paintAt(look.paints, s)));
 	return [
 		...drawn.map(
 			(edges, s): SceneNode => ({
@@ -52,7 +71,9 @@ function bandNodes(bands: Bands, look: AreaAt): SceneNode[] {
 			(edges, s): SceneNode => ({
 				kind: "path",
 				part: "edge",
+				...(look.keys[s] === undefined ? {} : { key: look.keys[s] }),
 				d: linePath(edges.top, look.curve),
+				...(repeats[s] === true ? { dash: MARK.repeat } : {}),
 				stroke: paintAt(look.paints, s),
 				strokeWidth: look.dense ? MARK.hair : MARK.context,
 			}),
@@ -67,7 +88,6 @@ type AreaAt = {
 	/** Each band's series, as the data names it. */
 	keys: readonly string[];
 	curve: Curve;
-	buckets: TimePlot["buckets"];
 };
 
 /**
@@ -129,29 +149,36 @@ function settledAndOpen(nodes: SceneNode[], frame: TimePlot): SceneNode[] {
 /** The stacked bands, each named at the middle of its right end. */
 export function bandsIn(
 	frame: TimePlot,
-	series: readonly Series[],
+	stacked: { series: readonly Series[]; stack: Stack },
 	look: { paints: readonly Paint[]; curve: Curve },
 ): Painted {
-	const spans = stacked(
-		series.map((s) => s.values),
-		frame.buckets.length,
+	const { series, stack } = stacked;
+	// A band goes through three points a place: its two edges, and the line along its top.
+	const step = thinningStep(
+		3 * series.length,
+		BAND_KEPT,
+		stack.places / Math.max(1, frame.plot.width),
 	);
-	const bands = bandsOf(spans, frame);
+	const drawn = series.map((_one, s) => edgesOf(stack, s, { frame, step }));
+	const at = (s: number, i: number) => {
+		const [from, to] = [stack.from[s]?.[i], stack.to[s]?.[i]];
+		return from === undefined || to === undefined || !stackedAt(stack, s, i)
+			? undefined
+			: { top: frame.place(to), bottom: frame.place(from) };
+	};
 	return {
 		nodes: settledAndOpen(
-			bandNodes(bands, {
+			bandNodes(drawn, {
 				...look,
 				dense: frame.time.band < 1,
 				keys: series.map((s) => s.key),
-				buckets: frame.buckets,
 			}),
 			frame,
 		),
 		labelY: (s) => {
-			const top = bands.tops[s]?.at(-1);
-			const bottom = bands.bottoms[s]?.at(-1);
-			return top === undefined || bottom === undefined ? undefined : (top.y + bottom.y) / 2;
+			const end = at(s, stack.places - 1);
+			return end === undefined ? undefined : (end.top + end.bottom) / 2;
 		},
-		dotY: (one, i) => bands.tops[series.indexOf(one)]?.[i]?.y,
+		dotY: (one, i) => at(series.indexOf(one), i)?.top,
 	};
 }

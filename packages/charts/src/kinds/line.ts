@@ -1,4 +1,5 @@
-import { cleanTable } from "../data/clean";
+import { checkInput, cleanTable } from "../data/clean";
+import { ChartInputError } from "../data/input-error";
 import type { Env, Header, TimeTable } from "../data/types";
 import type { Scene } from "../scene/types";
 import { OTHER, paintAt, paintsOf } from "../theme";
@@ -33,6 +34,14 @@ export type LineOptions = Header &
 function linesOf(table: TimeTable, options: LineOptions): LineSeries[] {
 	const paints = paintsOf(table.series);
 	const focus = options.focus;
+	// A key that names no series would grey every series: refused, with the keys there are.
+	const keys = table.series.map((s) => s.key);
+	for (const [i, key] of (focus ?? []).entries())
+		if (!keys.includes(key))
+			throw new ChartInputError(
+				`focus[${String(i)}]`,
+				`Expected a series key: ${keys.join(", ")}.`,
+			);
 	return table.series.map((series, i) => {
 		const quiet = focus !== undefined && !focus.includes(series.key);
 		return { series, quiet, color: quiet ? OTHER : paintAt(paints, i) };
@@ -41,6 +50,7 @@ function linesOf(table: TimeTable, options: LineOptions): LineSeries[] {
 
 /** A line chart of series over time. */
 export function lineChart(given: TimeTable, options: LineOptions, env: Env): Scene {
+	checkInput({ what: "table", data: given }, options, env);
 	const table = cleanTable(given);
 	const lines = linesOf(table, options);
 	const bright = lines.flatMap((d, i) => (d.quiet ? [] : [i]));

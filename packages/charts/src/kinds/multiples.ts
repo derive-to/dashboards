@@ -1,10 +1,13 @@
-import { panelTable } from "../data/clean";
+import { checkInput, panelTable } from "../data/clean";
 import type { Env, Header, Reference, TimeTable } from "../data/types";
 import { bare, headerNodes } from "../layout/frame";
+import { thinningStep } from "../marks/budget";
 import { leftLine, leftOf, leftOut } from "../marks/more";
+import { linePoints } from "../marks/series-line";
+import { LINE_KEPT } from "../marks/thin";
 import type { Scene } from "../scene/types";
 import { seriesPaint } from "../theme";
-import { layoutOf } from "./multiples-layout";
+import { layoutOf, type PanelPlace } from "./multiples-layout";
 import { type MultiplesAt, panelNodes } from "./multiples-marks";
 import { describeMultiples, hoverOf, wordingOf } from "./multiples-words";
 import type { Curve } from "./time-chart";
@@ -43,8 +46,18 @@ export type MultiplesOptions = Header & {
 	slot?: number;
 };
 
+/** How wide panels' washed lines are thinned in: those one above another share a pixel column. */
+const stepOf = (panels: readonly PanelPlace[], buckets: number): number =>
+	thinningStep(
+		new Set(panels.map((panel) => panel.plot.y)).size *
+			Math.max(...panels.map((panel) => linePoints(panel.series, true))),
+		LINE_KEPT,
+		buckets / Math.max(1, Math.min(...panels.map((panel) => panel.plot.width))),
+	);
+
 /** Small multiples of series over time: one panel each, on one axis unless told otherwise. */
 export function multiplesChart(given: TimeTable, options: MultiplesOptions, env: Env): Scene {
+	checkInput({ what: "table", data: given }, options, env);
 	const table = panelTable(given);
 	const { panels, plot, moreY } = layoutOf(table, options, env);
 	const summary = describeMultiples(table, {
@@ -62,6 +75,7 @@ export function multiplesChart(given: TimeTable, options: MultiplesOptions, env:
 		references: options.references ?? [],
 		own: seriesPaint(options.slot ?? 0),
 		env,
+		step: stepOf(panels, table.x.buckets.length),
 	};
 	return {
 		width: env.width,

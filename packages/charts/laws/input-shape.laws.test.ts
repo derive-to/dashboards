@@ -1,0 +1,148 @@
+import * as fc from "fast-check";
+import { describe, expect, it } from "vitest";
+import {
+	areaChart,
+	barChart,
+	ChartInputError,
+	columnChart,
+	dumbbellChart,
+	funnelChart,
+	gridChart,
+	histogramChart,
+	lineChart,
+	measure,
+	multiplesChart,
+	renderSvg,
+	scatterChart,
+	statChart,
+	tableMeasure,
+	timeBuckets,
+	waterfallChart,
+} from "../src/index";
+
+// Law: every public chart function draws or refuses. Give any of them a wrong shape anywhere (a
+// list that is an object, a measure left out, a grain misspelt, a size of zero or NaN, a focus
+// on a series that is not there, a grid's rows and values of different lengths) and it either
+// draws a picture or throws a `ChartInputError` whose `field` names where the input went
+// wrong; never a `TypeError` from deep inside, and never a picture of something it was not
+// given. The shapes are generated: each entry's good input with one part of it, at any depth,
+// replaced by anything.
+
+/** Input is typed by what a caller means to send; this law sends what a JS caller can send. */
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the law's point: input the types forbid
+const loosely = (given: unknown): never => given as never;
+
+const env = { width: 480, height: 240, measure: tableMeasure };
+const visits = measure("Visits", { additive: true });
+const x = timeBuckets("2026-01-01", { grain: "month", count: 3 });
+const series = (key: string) => ({ key, label: key, measure: visits, values: [1, 2, 3] });
+const table = { x, series: [series("a"), series("b")] };
+const rows = [
+	{ key: "a", label: "A", value: 1, from: 1, to: 2, x: 1, y: 2 },
+	{ key: "b", label: "B", value: 2, from: 2, to: 1, x: 2, y: 1 },
+];
+
+/** Each public entry, its three arguments given as plain data. */
+const ENTRIES: Record<string, [(...args: never[]) => unknown, unknown, unknown]> = {
+	line: [lineChart, table, { focus: ["a"] }],
+	area: [areaChart, table, {}],
+	column: [columnChart, table, {}],
+	multiples: [multiplesChart, table, {}],
+	stat: [statChart, table, { title: "T", measure: visits, value: 1 }],
+	bar: [barChart, rows, { measure: visits }],
+	dumbbell: [dumbbellChart, rows, { measure: visits, fromLabel: "Then", toLabel: "Now" }],
+	funnel: [funnelChart, rows, { measure: visits }],
+	waterfall: [waterfallChart, rows, { measure: visits }],
+	histogram: [histogramChart, [1, 2, 3], { measure: visits }],
+	scatter: [scatterChart, rows, { x: visits, y: visits }],
+	grid: [
+		gridChart,
+		{ rows: [{ label: "r" }], columns: [{ label: "c" }, { label: "d" }], values: [[1, 2]] },
+		{ measure: visits },
+	],
+};
+
+/** Every path into a plain value: each key and index, at any depth (functions are leaves). */
+function pathsOf(value: unknown, at: readonly (string | number)[] = []): (string | number)[][] {
+	if (value === null || typeof value !== "object") return [[...at]];
+	const keys: (string | number)[] = Array.isArray(value)
+		? value.map((_v, i) => i)
+		: Object.keys(value);
+	return [[...at], ...keys.flatMap((key) => pathsOf(Reflect.get(value, key), [...at, key]))];
+}
+
+/** A copy of a value with the thing at a path replaced. */
+function replaced(value: unknown, path: readonly (string | number)[], by: unknown): unknown {
+	const [head, ...rest] = path;
+	if (head === undefined) return by;
+	if (value === null || typeof value !== "object") return value;
+	const copy: unknown = Array.isArray(value) ? [...value] : { ...value };
+	Reflect.set(copy as object, head, replaced(Reflect.get(value, head), rest, by));
+	return copy;
+}
+
+/** What a call did: drew, or refused with a typed error; anything else is the error itself. */
+function outcome(call: () => unknown): string {
+	try {
+		const scene = call();
+		renderSvg(loosely(scene));
+		return "drew";
+	} catch (error) {
+		if (error instanceof ChartInputError && error.field.length > 0) return "refused";
+		return String(error);
+	}
+}
+
+const hostile = fc.oneof(
+	fc.anything(),
+	fc.constantFrom(Number.NaN, 0, -10, Number.POSITIVE_INFINITY, "daily", "zzz", [], {}, null),
+);
+
+describe("law: every public chart function draws or refuses with the path", () => {
+	it.each(Object.entries(ENTRIES))("%s", (_name, [draw, data, options]) => {
+		const args = [data, options, env];
+		const paths = pathsOf(args).filter((path) => path.length > 0);
+		fc.assert(
+			fc.property(fc.constantFrom(...paths), hostile, (path, by) => {
+				const given = replaced(args, path, by);
+				const [a, b, c] = Array.isArray(given) ? given : [];
+				expect(outcome(() => draw(loosely(a), loosely(b), loosely(c)))).toMatch(
+					/^(drew|refused)$/u,
+				);
+			}),
+			{ numRuns: 300 },
+		);
+	});
+
+	it("refuses the wrong shapes a caller is most likely to send, each at its path", () => {
+		const field = (call: () => unknown) => {
+			try {
+				call();
+			} catch (error) {
+				return error instanceof ChartInputError ? error.field : String(error);
+			}
+			return "drew";
+		};
+		expect(field(() => barChart(loosely({ A: 1 }), { measure: visits }, env))).toBe("rows");
+		expect(field(() => barChart(rows, loosely({}), env))).toBe("measure");
+		expect(
+			field(() => lineChart(loosely({ ...table, x: { ...x, grain: "daily" } }), {}, env)),
+		).toBe("x.grain");
+		expect(field(() => lineChart(table, { focus: ["zzz"] }, env))).toBe("focus[0]");
+		expect(field(() => barChart(rows, { measure: visits }, { ...env, width: 0 }))).toBe("width");
+		const scene = barChart(rows, { measure: visits }, env);
+		expect(field(() => renderSvg({ ...scene, width: -10 }))).toBe("width");
+		expect(field(() => barChart(rows, { measure: visits }, { ...env, height: Number.NaN }))).toBe(
+			"height",
+		);
+		expect(
+			field(() =>
+				gridChart(
+					{ rows: [{ label: "r" }, { label: "s" }], columns: [{ label: "c" }], values: [[1]] },
+					{ measure: visits },
+					env,
+				),
+			),
+		).toBe("values");
+	});
+});

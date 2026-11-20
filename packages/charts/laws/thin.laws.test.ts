@@ -1,6 +1,7 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { areaChart, lineChart, type Scene, type TimeTable } from "../src/index";
+import { POINTS_PER_COLUMN } from "../src/marks/budget";
 import { type Long, type LongChart, longCharts, unbroken } from "./long";
 import {
 	bandThinOff,
@@ -53,9 +54,25 @@ const cornered = (long: Long) => (long.curve === "step" ? 2 : 1);
 const lineMost = (long: Long, scene: Scene) =>
 	EACH * (unbroken(long.table) ? 1 : PIECES) * columnsOf(scene) * cornered(long);
 
-/** The most points a band's path may pass through: six places to a pixel column of each unbroken piece, on each of its two edges. */
+/**
+ * How many pixels wide a band keeps its least and most in: one while its places fit the mark
+ * budget, else as wide as six places of three points (two edges and a line) a band need.
+ */
+const bandStep = (long: Long, scene: Scene) => {
+	const points = 3 * long.table.series.length;
+	const density = long.table.x.buckets.length / Math.max(1, scene.plot.width);
+	return points * density > POINTS_PER_COLUMN
+		? Math.max(1, Math.ceil((points * EACH_BAND) / POINTS_PER_COLUMN))
+		: 1;
+};
+
+/** The most points a band's path may pass through: six places to a column of each unbroken piece, on each of its two edges. */
 const bandMost = (long: Long, scene: Scene) =>
-	2 * EACH_BAND * (unbroken(long.table) ? 1 : PIECES_BAND) * columnsOf(scene) * cornered(long);
+	2 *
+	EACH_BAND *
+	(unbroken(long.table) ? 1 : PIECES_BAND) *
+	(Math.ceil(columnsOf(scene) / bandStep(long, scene)) + 1) *
+	cornered(long);
 
 /** Every way the lines of a long chart are not thinned as they must be, series by series. */
 function linesOff(long: Long, scene: Scene): string[] {
@@ -65,7 +82,7 @@ function linesOff(long: Long, scene: Scene): string[] {
 
 /** Every way the bands of a long chart are not thinned as they must be, series by series. */
 function bandsOff(long: Long, scene: Scene): string[] {
-	const how = { curve: long.curve, most: bandMost(long, scene) };
+	const how = { curve: long.curve, most: bandMost(long, scene), step: bandStep(long, scene) };
 	return long.table.series.flatMap((s) => bandThinOff(scene, s.key, how));
 }
 

@@ -157,6 +157,9 @@ function boxOf(at: {
 			flexDirection: "column" as const,
 			flex: "1 1 auto",
 			minHeight: 0,
+			// In a host's grid or flex row the picture's width would hold the box open: it shrinks,
+			// and is measured and drawn again for the room it has.
+			minWidth: 0,
 			// A fixed height is the picture's (the stage holds it), so the box is as tall as the
 			// picture and what is under it; measured, the box fills its parent.
 			height: props.height === undefined ? "100%" : "auto",
