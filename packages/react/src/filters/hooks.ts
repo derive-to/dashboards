@@ -16,6 +16,12 @@ export type FilterBarProps = {
 	onChange: (picks: Picks) => void;
 	/** The dashboard's own time zone when it sets one; calendar days are read in it. */
 	timezone?: string | undefined;
+	/**
+	 * The dates most of the tiles cover, as text ("Aug 23 to Nov 20"). The date control says
+	 * them: in place of "Each widget's own" when nothing is picked, and beside a pick that names
+	 * no dates itself ("Last 30 days"). Left out when the tiles share none.
+	 */
+	span?: string | undefined;
 };
 
 const LOOKUP_LIMIT = 24;

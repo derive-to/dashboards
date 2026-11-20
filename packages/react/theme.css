@@ -3470,6 +3470,13 @@
 		color: var(--dd-muted);
 	}
 
+	/* The dates the tiles cover, beside a pick that names none of its own: quieter than the pick. */
+	.dd-fb-span {
+		margin-inline-start: 8px;
+		color: var(--dd-muted);
+		font-weight: 400;
+	}
+
 	/* popovers */
 	.dd-fb-pop {
 		z-index: 1000;

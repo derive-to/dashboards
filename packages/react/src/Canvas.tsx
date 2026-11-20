@@ -2,6 +2,7 @@ import type { Doc, Tab, TileResult } from "@derive-to/dashboards-core";
 import type { Showing } from "./board";
 import { useDashboards } from "./context";
 import type { DashboardProps } from "./Dashboard";
+import { formatPeriod } from "./format-time";
 import { Grid } from "./Grid";
 import { Header } from "./Header";
 import { Span, sharedSpan, spanKey } from "./Tile";
@@ -71,24 +72,48 @@ function answeredZone(results: ReadonlyMap<string, TileResult>): string | undefi
 	return undefined;
 }
 
-/** The host's filter bar (the built-in one by default), told the zone dates are read in. */
+/** The answer of a tile that covers the span most tiles do; none when the tiles share none. */
+function sharedAnswer(results: ReadonlyMap<string, TileResult>) {
+	const shared = sharedSpan(results);
+	return shared === undefined
+		? undefined
+		: [...results.values()].find((result) => spanKey(result) === shared);
+}
+
+/** Whether the dashboard has a control that picks its dates: it is then where the dates are said. */
+const pickedDates = (doc: Doc) => doc.controls.some((control) => control.kind === "date_range");
+
+/**
+ * The host's filter bar (the built-in one by default), told the zone dates are read in and
+ * the dates most tiles cover, which its date control says.
+ */
 function Filters({ board, doc }: { board: Board; doc: Doc }) {
-	const Bar = useDashboards().components.FilterBar;
+	const format = useDashboards();
+	const Bar = format.components.FilterBar;
+	const one = sharedAnswer(board.tiles.results);
+	const range = one === undefined || "error" in one ? undefined : one.receipt.range;
 	return (
 		<Bar
 			controls={doc.controls}
 			picks={board.view.picks}
 			onChange={board.view.setPicks}
 			timezone={doc.scope.timezone ?? answeredZone(board.tiles.results)}
+			span={
+				one === undefined || "error" in one || range === undefined
+					? undefined
+					: formatPeriod(range, format, one.receipt.calendar.timezone)
+			}
 		/>
 	);
 }
 
-/** The span most tiles cover, said once over the grid; the tiles that cover it leave it out. */
+/**
+ * The span most tiles cover, said once over the grid, on a dashboard with no control that picks
+ * its dates (one with such a control says it there); the tiles that cover it leave it out.
+ */
 function DashboardSpan({ results }: { results: ReadonlyMap<string, TileResult> }) {
-	const shared = sharedSpan(results);
-	const one = [...results.values()].find((result) => spanKey(result) === shared);
-	return shared === undefined || one === undefined ? null : (
+	const one = sharedAnswer(results);
+	return one === undefined ? null : (
 		<div className="dd-span-all">
 			<Span result={one} />
 		</div>
@@ -125,7 +150,7 @@ export function Canvas(props: {
 			/>
 			<Dropped names={view.dropped} />
 			<Tabs doc={shown.doc} current={shown.tab} onSelect={view.setTab} />
-			<DashboardSpan results={board.tiles.results} />
+			{pickedDates(shown.doc) ? null : <DashboardSpan results={board.tiles.results} />}
 			{edit.draft === undefined || !emptyTab(shown) ? null : <EmptyTab onAdd={add} />}
 			<Grid
 				doc={shown.doc}

@@ -33,6 +33,7 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 	noRows: "No rows",
 	soFar: "so far",
 	chartPartial: "part of the period",
+	tileAllTime: "All time",
 	dashboardFailed: "This dashboard could not be loaded.",
 	dashboardSignedOut: "Your session may have ended. Sign in again, then reload.",
 	dashboardUnreachable:

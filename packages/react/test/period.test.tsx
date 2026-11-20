@@ -1,6 +1,8 @@
+import type { Picks } from "@derive-to/dashboards-core";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import { DashboardsProvider } from "../src/index";
+import { ScopeContext } from "../src/scope";
 import { Span } from "../src/Tile";
 import { fakeClient, receipt } from "./fake";
 
@@ -32,4 +34,27 @@ it.each([
 			</DashboardsProvider>,
 		),
 	).toContain(expected);
+});
+
+// A viewer who picks dates and sees a tile stay as it was takes the dashboard for broken. A
+// tile that reads every date whatever is picked (lifetime figures) says so, once dates are
+// picked: until then there is nothing for it to differ from.
+const everyDate = { widgetId: "w", columns: [], rows: [], status: "complete" as const, receipt };
+const spanIn = (picks: Picks) =>
+	renderToStaticMarkup(
+		<DashboardsProvider locale="en-US" client={fakeClient([])}>
+			<ScopeContext.Provider value={{ dashboardId: "d", picks }}>
+				<Span result={everyDate} />
+			</ScopeContext.Provider>
+		</DashboardsProvider>,
+	);
+
+it("says a tile that reads every date does, once the viewer has picked dates", () => {
+	const picked = spanIn({ range: { last: 30, unit: "day", includeCurrent: true } });
+	expect(picked).toContain('<p class="dd-tile-span">All time</p>');
+});
+
+it("says nothing of a tile's dates while no dates are picked, nor for a pick that is not of dates", () => {
+	expect(spanIn({})).toBe("");
+	expect(spanIn({ status: { op: "equals", values: ["open"] } })).toBe("");
 });

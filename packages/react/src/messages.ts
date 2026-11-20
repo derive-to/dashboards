@@ -34,6 +34,11 @@ export type Messages = ReviewMessages &
 		noRows: string;
 		/** Beside the last time bucket while it is still running: its value is not final yet. */
 		soFar: string;
+		/**
+		 * In place of a tile's dates, once the viewer has picked dates, on a tile that reads every
+		 * date whatever is picked (a lifetime figure).
+		 */
+		tileAllTime: string;
 		dashboardFailed: string;
 		/**
 		 * After `dashboardFailed`, when something in front of the handler answered that the

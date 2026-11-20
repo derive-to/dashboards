@@ -1,4 +1,9 @@
-import { sharedDisplay, type TileResult, type Widget } from "@derive-to/dashboards-core";
+import {
+	isDateRange,
+	sharedDisplay,
+	type TileResult,
+	type Widget,
+} from "@derive-to/dashboards-core";
 import { memo, type ReactNode, useContext, useState } from "react";
 import { useDashboards } from "./context";
 import { useTileDrill } from "./drill/host";
@@ -6,7 +11,7 @@ import type { TileDrill } from "./drill/props";
 import { ExportButton } from "./export/ExportButton";
 import { formatPeriod } from "./format-time";
 import { Roving } from "./roving";
-import { SeriesSlotsContext } from "./scope";
+import { ScopeContext, SeriesSlotsContext } from "./scope";
 import { seriesSlots } from "./series-slots";
 import { rendererOf, TileState, Unrendered } from "./TileState";
 
@@ -111,15 +116,26 @@ export const spanKey = (result: TileResult | undefined): string | undefined => {
 	return range === undefined ? undefined : `${range.from}|${range.to}`;
 };
 
+/** Whether the viewer has picked dates on this dashboard: some pick of theirs is a range of them. */
+function useDatesPicked(): boolean {
+	const picks = useContext(ScopeContext)?.picks ?? {};
+	return Object.values(picks).some((pick) => isDateRange(pick));
+}
+
 /**
  * The time a tile's answer covers, as it read it ("Oct 15 to Nov 14"), so a reader knows its
  * window. A tile covering the span most tiles do leaves it to the dashboard, which says it once.
+ * A tile that reads every date says nothing of dates, until the viewer picks some: then it says
+ * "All time", so a tile their pick does not move is not taken for one that is broken.
  */
 export function Span({ result, shared }: { result: Props["result"]; shared?: string | undefined }) {
 	const format = useDashboards();
+	const picked = useDatesPicked();
 	if (result === undefined || "error" in result) return null;
 	const range = result.receipt.range;
-	if (range === undefined || (shared !== undefined && spanKey(result) === shared)) return null;
+	if (range === undefined)
+		return picked ? <p className="dd-tile-span">{format.messages.tileAllTime}</p> : null;
+	if (shared !== undefined && spanKey(result) === shared) return null;
 	const zone = result.receipt.calendar.timezone;
 	return <p className="dd-tile-span">{formatPeriod(range, format, zone)}</p>;
 }

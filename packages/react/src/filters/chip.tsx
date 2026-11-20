@@ -58,14 +58,33 @@ export function Picker({
 	);
 }
 
+/**
+ * What a date control says of the dashboard's dates: the dates most tiles cover (`span`), in
+ * place of a pick when there is none, and beside one that names no dates itself ("Last 30
+ * days"). A pick of dates says them already.
+ */
+function useDates(control: Control, said: string | undefined) {
+	const { picks, span } = useBar();
+	const words = useWords();
+	const dates = control.kind === "date_range" ? span : undefined;
+	if (said === undefined) return { text: dates ?? words.widgetDates, beside: undefined };
+	const range = rangeOf(picks, control.id);
+	return { text: said, beside: range !== undefined && "last" in range ? dates : undefined };
+}
+
 /** What a chip's value segment shows: the chosen values with their marks, or the pick in words. */
 function ChipValue({ control, said }: { control: Control; said: string | undefined }) {
 	const { fields, picks } = useBar();
-	const words = useWords();
 	const pick = valuePickOf(picks, control.id);
+	const { text, beside } = useDates(control, said);
 	if (control.kind === "filter" && pick !== undefined && !isNumber(control, fields))
 		return <ValuesSummary control={control} values={chosenOf(pick)} />;
-	return <>{said ?? words.widgetDates}</>;
+	return (
+		<>
+			{text}
+			{beside === undefined ? null : <span className="dd-fb-span">{beside}</span>}
+		</>
+	);
 }
 
 function FieldSegment({
@@ -126,7 +145,8 @@ function SetChip({
 	const { fields, picks, setPick } = useBar();
 	const pick = valuePickOf(picks, control.id);
 	const operator = control.kind === "filter" && pick !== undefined && !isNumber(control, fields);
-	const now = said ?? words.widgetDates;
+	const { text, beside } = useDates(control, said);
+	const now = beside === undefined ? text : `${text}, ${beside}`;
 	return (
 		<fieldset className="dd-fb-chip" aria-label={`${control.label} ${now}`}>
 			<FieldSegment control={control} open={open} toggle={toggle} />

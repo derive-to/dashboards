@@ -113,6 +113,7 @@ export function FilterBar({
 	picks,
 	onChange,
 	timezone,
+	span,
 	...options
 }: FilterBarProps & FilterBarOptions) {
 	const fields = useFilterFields(controls);
@@ -120,7 +121,7 @@ export function FilterBar({
 	const { setPick, removeLast, reset, undo, takeBack } = useBarPicks(controls, picks, onChange);
 	const linked = useFromLink(picks);
 	if (controls.length === 0) return null;
-	const bar: BarState = { fields, options, timezone, picks, setPick };
+	const bar: BarState = { fields, options, timezone, span, picks, setPick };
 	return (
 		<BarContext.Provider value={bar}>
 			{narrow ? (
