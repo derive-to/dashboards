@@ -8,6 +8,7 @@ import {
 } from "@derive-to/dashboards-core";
 import { EngineError, keptPath } from "@derive-to/dashboards-core/engine";
 import { fingerprint, pathDigest, revisionOf } from "./drill-identity";
+import { pinnedTo } from "./drill-pinned";
 import {
 	type DrillScope,
 	isRowRef,
@@ -64,40 +65,6 @@ async function originExecution(a: Asked, principal: Principal): Promise<Executio
 	});
 }
 
-/**
- * The execution as the answer was drawn: its pinned range and calendar, so the drill does not
- * move; for a mark of the period before, that period's range. It reads the drill's model: the
- * source's own fields and a drill's (`drillModel`).
- */
-/** Whether a query's range is relative to now ("last 30 days"). */
-const isRelative = (time: Execution["query"]["time"]) => time !== undefined && "last" in time.range;
-
-function pinnedTo(x: Execution, at: PinnedExecution, previous: boolean): Execution {
-	const options = { ...x.rt.options, model: x.rt.drillModel };
-	// A drill reads live, never from the answer cache: Refresh means now, and a cached total beside
-	// live rows would not add up.
-	const pinned = { ...x, rt: { ...x.rt, options, cache: undefined }, calendar: at.calendar };
-	const time = x.query.time;
-	// A relative range read again at the instant the tile was drawn gives its span, and its
-	// period before steps back as the tile's did (by calendar units, across a DST change too).
-	if (!previous && at.now !== undefined && isRelative(time))
-		return { ...pinned, now: new Date(at.now) };
-	const range = previous ? at.compare : at.range;
-	if (time === undefined || range === undefined) return pinned;
-	return {
-		...pinned,
-		query: {
-			...x.query,
-			time: {
-				dimension: time.dimension,
-				range,
-				...(time.grain === undefined ? {} : { grain: time.grain }),
-				...(previous || time.compare === undefined ? {} : { compare: time.compare }),
-			},
-		},
-	};
-}
-
 /** A settled read's value, or its error thrown. */
 function settled<T>(result: PromiseSettledResult<T>): T {
 	if (result.status === "fulfilled") return result.value;
@@ -122,6 +89,26 @@ const notThisView = () =>
 		"SELECTION_INVALID",
 		"This link's drill is out of date: open it again from the chart.",
 	);
+
+/**
+ * A link's execution that does not open for this viewer. Every sealed part of a drill is bound
+ * to the tenant it was drawn in, so a link from another tenant never opens: nothing of the
+ * sender's tenant is read or shown. The seal cannot say which of its bindings failed, so the
+ * refusal names each way a link stops opening, rather than calling it out of date.
+ */
+const notHere = () =>
+	new EngineError(
+		"SELECTION_INVALID",
+		"This drill link does not open here: it was made in another tenant, by a server with another secret, or it was changed. Open the chart and drill again.",
+	);
+
+/** The link's execution, or `notHere` when its seal does not open for this viewer. */
+function openedExecution(result: PromiseSettledResult<PinnedExecution>): PinnedExecution {
+	if (result.status === "fulfilled") return result.value;
+	const reason: unknown = result.reason;
+	if (reason instanceof EngineError && reason.code === "SELECTION_INVALID") throw notHere();
+	throw reason;
+}
 
 /**
  * Each step of the path opened: a sealed selection, or a row of a sealed answer (a click not yet
@@ -161,7 +148,8 @@ function resealed(scope: DrillScope, kept: readonly Selection[], entries: readon
  * (each sealed for this tenant and origin, each step bound to the execution and the steps
  * before it); its path normalized so it never fixes a field twice. A dashboard whose tile
  * changed since the drill was drawn (another version, an edited draft) is DRILL_STALE. A link
- * drawn by another viewer opens without anything they saw.
+ * drawn by another viewer in the same tenant opens without anything they saw; one drawn in another
+ * tenant does not open (`notHere`).
  */
 export async function openDrill(a: Asked): Promise<Opened> {
 	// Also here, so no path in (an agent's tool, a server call) drills while it is off.
@@ -188,7 +176,7 @@ export async function openDrill(a: Asked): Promise<Opened> {
 	]);
 	const x = settled(origin);
 	checkDrillable(a, x);
-	const at = settled(execution);
+	const at = openedExecution(execution);
 	if (at.revision !== undefined && at.revision !== (await revisionOf(x.query))) throw stale();
 	const all = await openPath(scope, a.state.path, at.id);
 	const foreign = at.by !== settled(by);

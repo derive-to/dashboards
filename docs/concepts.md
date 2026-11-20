@@ -435,7 +435,10 @@ never a grant.
 
 **Links opened by someone else.** A sealed path is bound to an access fingerprint (the tenant,
 the viewer's id, roles and attributes, and the agent, if any), to its execution and to the steps
-before it. A link opened by another viewer opens without what its issuer saw: no clicked value,
+before it. A link from another tenant never opens: its seals do not open there, so nothing of the
+sender's tenant is read, and the refusal (`SELECTION_INVALID`) says the link was made in another
+tenant, by a server with another secret, or changed. A link opened by another viewer in the same
+tenant opens without what its issuer saw: no clicked value,
 and counts of the rows this viewer can see (`summary.foreign`). It cuts back to the deepest step
 this viewer may open and says "Part of this link was left out" (`summary.omitted`), never how
 many rows. An Other step keeps the sender's cut: it is the rows outside the groups the sender's
