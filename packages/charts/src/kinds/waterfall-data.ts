@@ -25,7 +25,7 @@ export type WaterfallRow = WaterfallStep & { leg: Leg };
 
 /** The steps with every value that cannot be drawn taken as missing. */
 export const cleaned = (steps: readonly WaterfallStep[]): WaterfallStep[] =>
-	steps.map((s) => ({ ...s, value: drawable(s.value) }));
+	steps.map((s, i) => ({ ...s, value: drawable(s.value, "steps[#].value", i) }));
 
 /** Each step with its leg, walking the running total from zero. */
 export function walked(steps: readonly WaterfallStep[]): WaterfallRow[] {

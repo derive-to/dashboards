@@ -55,7 +55,7 @@ const ARROW = { up: arrowOf(1), down: arrowOf(-1), flat: "→" };
  * none; a share's change is written and read by the shared rule.
  */
 function changeOf(value: Value, given: Given, percent: Percent): Change | undefined {
-	const against = drawable(given.against ?? null);
+	const against = drawable(given.against ?? null, "against");
 	if (value === null || against === null) return undefined;
 	const written = changeWritten({ from: against, to: value }, given.measure, {
 		points: given.points,
@@ -80,7 +80,7 @@ function changeOf(value: Value, given: Given, percent: Percent): Change | undefi
 
 /** The stat cleaned, with its change worked out. */
 export function statOf(given: Given, percent: Percent): Stat {
-	const value = drawable(given.value);
+	const value = drawable(given.value, "value");
 	return {
 		title: given.title,
 		measure: given.measure,

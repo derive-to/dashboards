@@ -26,8 +26,8 @@ const THINNEST = 6;
 
 /** The values that can be drawn: missing and non-finite values are left out. */
 export const finiteOf = (values: readonly Value[]): number[] =>
-	values.flatMap((v) => {
-		const value = drawable(v);
+	values.flatMap((v, i) => {
+		const value = drawable(v, "values[#]", i);
 		return value === null ? [] : [value];
 	});
 

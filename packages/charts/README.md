@@ -25,4 +25,4 @@ const daily = {
 const svg = renderSvg(lineChart(daily, {}, { width: 480, height: 180, measure: tableMeasure }));
 ```
 
-The scene includes the chart summary and the stops used for interaction. Pass numbers or null for missing values. For a time series, supply chronological buckets and one value per bucket. Excess values, out-of-order buckets, and numeric strings raise a `ChartInputError`. Its `field` identifies the input to fix. The React entry renders the same scene with keyboard navigation, tooltips and an accessible table. [Chart examples and dashboard tiles](../../docs/react.md#charts).
+The scene includes the chart summary and the stops used for interaction. Pass numbers or null for missing values. For a time series, supply chronological buckets and one value per bucket. Excess values, out-of-order buckets, and numeric strings raise a `ChartInputError`. Its `field` is the path of the input to fix, as you passed it: `series[1].values[0]`, `rows[3].value`, `values[2][4]`. The React entry renders the same scene with keyboard navigation, tooltips and an accessible table. [Chart examples and dashboard tiles](../../docs/react.md#charts).

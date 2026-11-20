@@ -24,7 +24,7 @@ export type GridData = {
 /** The grid as it can be drawn: a value that is not a finite number is none. */
 export const cleaned = (data: GridData): GridData => ({
 	...data,
-	values: data.values.map((row) => row.map((v) => drawable(v))),
+	values: data.values.map((row, r) => row.map((v, c) => drawable(v, "values[#][#]", r, c))),
 });
 
 /**

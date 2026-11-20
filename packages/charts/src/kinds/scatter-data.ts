@@ -37,10 +37,10 @@ export type Placed = Omit<ScatterPoint, "x" | "y" | "size" | "key"> & {
 
 /** The points that can be drawn: a point missing either value, or with one not finite, has no place. */
 export function cleaned(points: readonly ScatterPoint[]): Placed[] {
-	return points.flatMap(({ x, y, size, ...rest }): Placed[] => {
-		const across = drawable(x);
-		const up = drawable(y);
-		const sized = drawable(size);
+	return points.flatMap(({ x, y, size, ...rest }, i): Placed[] => {
+		const across = drawable(x, "points[#].x", i);
+		const up = drawable(y, "points[#].y", i);
+		const sized = drawable(size, "points[#].size", i);
 		if (across === null || up === null) return [];
 		const key = keyOf(rest);
 		return [{ ...rest, key, x: across, y: up, ...(sized === null ? {} : { size: sized }) }];

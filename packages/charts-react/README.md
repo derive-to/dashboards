@@ -104,10 +104,12 @@ it.
   draws two of them in one colour, in one stack too, and with very many series some lines have
   no name at their end. The tooltip and the table name every series. Limit a split (a query's
   `limit` with `other`) to keep a chart inside the palette.
-- **The chart functions do not refuse input a tile never makes.** Called on their own
-  (`derive-dashboards/charts`), a series longer than its buckets, buckets out of order or twice,
-  two series with one key, or numbers sent as text are drawn as given or left empty, and a
-  grain, zone or locale that does not exist throws from inside. There is no typed error yet.
+- **The chart functions refuse most input a tile never makes, not all.** Called on their own
+  (`derive-dashboards/charts`), a series longer than its buckets, buckets out of order or
+  twice, a grain that does not exist and numbers sent as text throw a `ChartInputError`, whose
+  `field` is the path of the input to fix (`series[1].values[0]`, `rows[3].value`), as
+  `packages/charts/README.md` says. Two series with one key are still drawn as given, and a zone
+  or locale that does not exist throws the platform's own `RangeError` where it is read.
 - **A name written right to left beside a value** can draw the value's sign or unit on the
   wrong side of its digits, in the picture's end labels.
 - **Chart summaries are English**, and so is the note under a bar that adds up a split ("Each
