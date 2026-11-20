@@ -229,13 +229,13 @@ router's link component.
 
 For an all-time metric, Over time initially charts the last twelve months and labels that window separately from the all-time headline. Set `messages.drillTrendWindow` to translate this caption. In Over time, arrow keys move between periods. On a touch screen, tap a period to read its value. If details are available, tap again or choose Open details. Trends with more than 400 periods open on the latest page. Earlier pages retain the same grain and vertical scale. All periods can be inspected. Only the first 1,000 rows of an answer are eligible for a deeper drill. For longer answers, the trend prompts the viewer to narrow the filters.
 
-A table can give a group label its own comparison. At registration the host gets a warning if a key falls outside a string dimension’s declared choices. Other values may still occur in the data and are matched exactly. For example, set the widget's
+A table can give a group label its own group comparison: every measure of the row, regrouped by other fields. (This is not the period before, which a query reads with `time.compare` and a number tile shows under its value.) At registration the host gets a warning if a key falls outside a string dimension’s declared choices. Other values may still occur in the data and are matched exactly. For example, set the widget's
 `display.comparisons` to `{ Discount: ["shown.coupon", "shown.plan"] }`. Clicking
 **Discount** groups all the tile's measures by coupon. Expanding one coupon groups its
 offers by plan. Clicking a number in the same row still opens that measure's usual drill.
 Keys match raw values in the first grouping column exactly, including case. Boolean keys are `"true"` and `"false"`. JavaScript numbers use `String(value)`: `1200` matches `"1200"`, and `0.0000001` matches `"1e-7"`. If the driver supplies decimal text `"1200.0"`, that row matches `"1200.0"`. Exact-number cells use the digits in their `v` field. A key may be absent
 from the current results. Rows with a missing grouping value or an unconfigured value have a plain
-group label. Their measure cells keep their usual drill actions. Each comparison uses the entire selected row.
+group label. Their measure cells keep their usual drill actions. Each group comparison uses the entire selected row.
 On a table grouped by offer type and plan, **Discount · Basic** compares coupons for discount offers on Basic.
 Both fields must be available for breakdown and differ from the row’s grouping fields.
 For free-text dimensions, set `drill: { prefer: ["coupon", "plan"] }` on the `shown` source.
@@ -252,9 +252,9 @@ or previous period stay on the original tile.
 The panel loads the first time a drill opens, so a dashboard no one drills never loads it. In
 the panel, a Breakdown of a field with many values has a search box; a ratio's records have an
 "Only <numerator>" filter and a badge on each row in the numerator; a formula's Explanation opens
-each measure it reads; and on a tile with a comparison, the Breakdown shows now, before and the
-change. A number tile with a comparison shows the value before, and a click on it drills the
-period before.
+each measure it reads; and on a tile that reads the period before, the Breakdown shows now,
+before and the change. A number tile that reads the period before shows that value, and a click on
+it drills the period before.
 
 ### 2. Place the parts
 
@@ -326,10 +326,10 @@ function MyBars({ answer, drill }: TileRendererProps) {
 `toSeries(answer).rowAt(point, seriesKey)`. `drill.open(row, entry)` then opens it from that
 kit's own event, ECharts, Nivo or Visx alike.
 
-A custom table can open all of a row’s measures together. Pass the original answer row or its zero-based index in `answer.rows` to `drill.compare`. When copying, filtering or sorting rows for display, keep the source index. For a previous-period row, pass the original row from `answer.compare.rows`. Equal values can occur in both periods. A closed row returns `undefined`.
+A custom table can open a group comparison, all of a row’s measures together. Pass the original answer row or its zero-based index in `answer.rows` to `drill.compareGroups`. When copying, filtering or sorting rows for display, keep the source index. For a previous-period row, pass the original row from `answer.compare.rows`. Equal values can occur in both periods. A closed row returns `undefined`.
 
 ```tsx
-const compare = drill?.compare?.(row, { by: "comparison", member: "shown.coupon", thenBy: "shown.plan" });
+const compare = drill?.compareGroups?.(row, { by: "comparison", member: "shown.coupon", thenBy: "shown.plan" });
 return compare ? <button type="button" onClick={compare}>Compare coupons</button> : null;
 ```
 
@@ -438,7 +438,7 @@ order. A renderer of your own can do the same with `drill.props` and its own tab
 
 To make a drill's state from an answer yourself (a chart outside `<Dashboard>`, a link of your
 own), call `drillFrom(origin, answer.drill, { row, entry })`. Use a row index, or `{ previous: i }`
-for a row from the comparison period. For a group comparison, supply its view in the same options.
+for a row from the period before. For a group comparison, supply its view in the same options.
 A closed row returns `undefined`.
 
 ```tsx
@@ -826,9 +826,9 @@ const svg = renderSvg(
 // In React: the chart measures its box and draws for the size it has.
 <Chart draw={(env) => barChart(rows, { measure: revenue, sort: "value" }, env)} height={200} />;
 ```
- Called on their own they do not yet refuse input a tile never
-makes (a series longer than its buckets, buckets out of order, numbers sent as text): pass
-them clean data.
+The chart functions, called on their own, refuse input a tile never makes: more values than buckets,
+buckets out of order and numbers sent as text each raise a `ChartInputError`, whose `field`
+names the input to fix. Pass numbers or null, and buckets in time order.
 
 ## Export
 
@@ -885,7 +885,7 @@ When translating the drill, supply these entries in the provider’s `messages`.
 | --- | --- |
 | `drillMetricTotal(metric)` | Names the denominator when a share refers to a metric total. |
 | `drillCompareGroup(group)` | Accessible name of the button that opens a group comparison. |
-| `drillGroupedBy(field)` | Names the field under the selected group in the comparison dialog. |
+| `drillGroupedBy(field)` | Names the field under the selected group in the group comparison dialog. |
 | `drillRecordPages` | An object with `previous` and `next` button labels and `range(first, last, loaded, total?)` for the visible records. The total can be unknown. |
 
 ### One sheet, or cards

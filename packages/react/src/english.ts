@@ -118,7 +118,7 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 	copied: "Copied",
 	refOf: { total: "all rows", bucket: "its period", previous: "previous period" },
 	removedCalcs: (names) =>
-		`Removed ${names.join(", ")}. To use these calculations, choose Whole period and a period to compare with.`,
+		`Removed ${names.join(", ")}. To use these calculations, choose Whole period and a period before to read.`,
 	noMainQuery: (title) =>
 		`${title} has no main query, so the builder cannot edit it. Change it where it was made (in code, or by its plugin).`,
 	notDrawn: (labels) =>

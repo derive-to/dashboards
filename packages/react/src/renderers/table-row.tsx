@@ -54,8 +54,8 @@ export function useComparisons(
 ) {
 	const { locale, messages, timeZone } = format;
 	return useMemo(() => {
-		if (!groups || !drill?.compare) return;
-		const openGroup = drill.compare.bind(drill);
+		if (!groups || !drill?.compareGroups) return;
+		const openGroup = drill.compareGroups.bind(drill);
 		const place = columns.findIndex((c) => roleOf(c) === "dimension");
 		if (place < 0) return;
 		const labels = columns.flatMap((column, i) => (isValue(column) ? [] : [{ column, i }]));
