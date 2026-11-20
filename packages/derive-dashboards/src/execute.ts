@@ -7,6 +7,7 @@ import {
 	type Cuts,
 	canonical,
 	type DashOptions,
+	formatTextTime,
 	type Issue,
 	isBound,
 	type LockEntry,
@@ -14,6 +15,7 @@ import {
 	markedRows,
 	type Principal,
 	type Result,
+	requestInstant,
 	resultColumns,
 	type ScopeCoverage,
 	unreadWarnings,
@@ -232,7 +234,6 @@ function answered(x: Execution): Promise<Answered> {
 	const bound = bind(x);
 	const { cache, options } = x.rt;
 	if (cache === undefined) return compute(x, bound);
-	const quantum = (options.cache?.quantum ?? DEFAULT_QUANTUM) * 1000;
 	const on = [...bound.lock, ...bound.required].map((e) => e.on);
 	const key = {
 		principal: x.principal,
@@ -241,7 +242,7 @@ function answered(x: Execution): Promise<Answered> {
 		required: bound.required,
 		calendar: x.calendar,
 		maxRows: bound.maxRows,
-		now: x.now.getTime() - (x.now.getTime() % quantum),
+		now: formatTextTime(requestInstant(x.now, bound.input.quantumSeconds)),
 		sources: manifest(options.model, bound.input.query, on),
 	};
 	return cache.answer(key, () => compute(x, bound));

@@ -1,0 +1,60 @@
+import * as fc from "fast-check";
+import { describe, expect, it } from "vitest";
+import { INSTANTS, MICROS_PER_SECOND, quantumProblems, requestInstant } from "../src/index";
+
+// Law: "now floored to the quantum" has one owner, `requestInstant`. It is the floor of now to a
+// whole quantum, for every instant held and every quantum; a quantum that is not a whole number
+// of seconds, 1 or more, is refused by `quantumProblems` and never guessed. The server's cache key
+// and the engine both read this instant (`derive-dashboards/test/cache-now.laws.test.ts`).
+
+const moment = (micros: bigint) => ({ epochNanoseconds: micros * 1000n });
+const instant = fc.bigInt({ min: INSTANTS.from, max: INSTANTS.to - 1n });
+const quantum = fc.integer({ min: 1, max: 400 * 86_400 });
+
+describe("a quantum", () => {
+	it("is a whole number of seconds, 1 or more; anything else is refused, absent is the default", () => {
+		const good: unknown[] = [undefined, 1, 60, 86_400, Number.MAX_SAFE_INTEGER];
+		const bad: unknown[] = [
+			0,
+			-60,
+			0.5,
+			59.9,
+			Number.NaN,
+			Number.POSITIVE_INFINITY,
+			2 ** 53,
+			"60",
+			null,
+			60n,
+		];
+		expect(good.filter((q) => quantumProblems(q).length > 0)).toEqual([]);
+		expect(bad.filter((q) => quantumProblems(q).length !== 1)).toEqual([]);
+		const thrown = bad
+			.filter((q): q is number => typeof q === "number")
+			.filter((q) => {
+				try {
+					requestInstant(new Date(0), q);
+					return true;
+				} catch (error) {
+					return !(error instanceof RangeError);
+				}
+			});
+		expect(thrown).toEqual([]);
+	});
+});
+
+describe("the request's instant", () => {
+	it("is now floored to a whole quantum: at or before now, less than one quantum before", () => {
+		fc.assert(
+			fc.property(instant, quantum, (t, q) => {
+				const at = requestInstant(moment(t), q);
+				const size = BigInt(q) * MICROS_PER_SECOND;
+				return at <= t && t - at < size && ((at % size) + size) % size === 0n;
+			}),
+			{ numRuns: 5000 },
+		);
+	});
+
+	it("is now itself, to the microsecond, with no quantum", () => {
+		fc.assert(fc.property(instant, (t) => requestInstant(moment(t)) === t));
+	});
+});

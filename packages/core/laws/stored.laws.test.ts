@@ -22,7 +22,12 @@ describe("a stored time value", () => {
 			fc.property(instant, (t) => {
 				const library = Temporal.Instant.fromEpochNanoseconds(t * 1000n);
 				const text = library.toString({ fractionalSecondDigits: 6 });
-				const forms: StoredValue[] = [text, text.replace("T", " ").replace("Z", "+00")];
+				const forms: StoredValue[] = [
+					text,
+					text.replace("T", " ").replace("Z", "+00"),
+					text.replace("T", "t").replace("Z", "z"),
+					text.replace("Z", "999Z"),
+				];
 				return forms.every((raw) => {
 					const read = readAt(raw, "text_parseable");
 					return "value" in read && read.value === t;
