@@ -4,7 +4,7 @@ import type { Env, TimeTable } from "../data/types";
 import { coursesSaid, missingOf, openingOf, shownOf, soFar, summary } from "../describe";
 import { pointsOf } from "../marks/series-line";
 import { bucketTitles } from "../scale/calendar";
-import type { Hover, HoverStop } from "../scene/types";
+import type { Hover } from "../scene/types";
 import type { PanelPlace } from "./multiples-layout";
 import { colorOf, type MultiplesAt } from "./multiples-marks";
 import { timeStops } from "./time-chart";
@@ -37,19 +37,23 @@ export function hoverOf(
 			center: time.center,
 			place,
 		});
-		return timeStops({ x: table.x, series: [series] }, at.env, {
+		const stopsAt = {
 			plot,
 			center: time.center,
-			y: (_s, i) => points[i]?.y,
+			y: (_s: unknown, i: number) => points[i]?.y,
 			titles,
 			paints: [colorOf(series, at)],
-		}).flatMap((stop, row): HoverStop[] => {
+		};
+		return timeStops({ x: table.x, series: [series] }, at.env, stopsAt, (fields, row) => {
 			const heading = rows[row];
-			if (column === 0 && heading !== undefined && stop.note !== undefined)
-				heading.label += " (" + stop.note + ")";
-			const [item] = stop.items;
-			const key = pairKey(series.key, stop.key);
-			return item === undefined ? [] : [{ ...stop, key, y: item.y, plot, cell: [row, column] }];
+			if (column === 0 && heading !== undefined && fields.note !== undefined)
+				heading.label += " (" + fields.note + ")";
+			// A stop stands where the panel has a point (where the series has a value): on it.
+			const point = points[row];
+			const key = pairKey(series.key, fields.key);
+			return point === undefined
+				? undefined
+				: { ...fields, key, y: point.y, plot, cell: [row, column] };
 		});
 	});
 	const columns = panels.map(({ series }) => ({ key: series.key, label: series.label }));

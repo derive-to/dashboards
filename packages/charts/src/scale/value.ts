@@ -1,7 +1,7 @@
 import { tickStep } from "d3-array";
-import { scaleLinear } from "d3-scale";
 import { fractionAlong, least, most } from "../data/range";
 import type { Reads } from "../data/types";
+import { niceSpan, spanTicks } from "./linear";
 
 // The value axis: where it starts and ends, and the round numbers it names. Bars and areas
 // always start at zero, since their length is the value. A line may leave zero out when its
@@ -56,11 +56,10 @@ const stretched = (ends: { min: number; max: number }, low: number, high: number
  */
 function roundAxis(low: number, high: number, count: number): ValueAxis {
 	for (let ask = count; ask >= 1; ask--) {
-		const scale = scaleLinear().domain([low, high]).nice(ask);
-		const [from = low, to = high] = scale.domain();
+		const [from, to] = niceSpan(low, high, ask);
 		// Rounding the ends never lets a value fall off the axis.
 		const ends = { min: Math.min(from, low), max: Math.max(to, high) };
-		const ticks = scale.ticks(ask);
+		const ticks = spanTicks(from, to, ask);
 		const fits = ticks.length >= 2 && ticks.length <= count + 1;
 		if (
 			fits &&
@@ -84,9 +83,8 @@ const SPARE = 3;
  * are written, one with no room is left out and its hairline stays.
  */
 function ownEnds(low: number, high: number, count: number): ValueAxis {
-	const scale = scaleLinear().domain([low, high]);
 	for (let ask = 1; ask <= count + SPARE; ask++) {
-		const ticks = scale.ticks(ask);
+		const ticks = spanTicks(low, high, ask);
 		if (ticks.length >= 2) return { min: low, max: high, ticks };
 	}
 	// A span too small for the float to round keeps its own ends.

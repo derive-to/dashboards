@@ -1,6 +1,7 @@
 import { textAt } from "../data/format";
 import type { Bucket, Env, Series, TimeTable } from "../data/types";
 import { type AllWords, wordsOf } from "../data/words";
+import { lazyStop } from "../scene/lazy";
 import type { Box, HoverItem, HoverStop, Paint } from "../scene/types";
 import { paintAt } from "../theme";
 
@@ -44,45 +45,61 @@ const foundAt = (series: Series, index: number, at: StopPlace): { x: number; y: 
 		y: at.y?.(series, index) ?? at.plot.y,
 	};
 
-/** One stop per bucket, each with the series that have a value there. */
-export function timeStops(table: TimeTable, env: Env, at: StopPlace): HoverStop[] {
+/** The series that have a value at a bucket, each as a stop's item. */
+function itemsAt(table: TimeTable, i: number, at: StopPlace & { words: AllWords }): HoverItem[] {
+	return table.series.flatMap((series, s): HoverItem[] => {
+		const value = textAt(series, i);
+		if (value === undefined) return [];
+		const before = series.previous?.[i] ?? null;
+		return [
+			{
+				key: series.key,
+				label: series.label,
+				value,
+				color: paintAt(at.paints, s),
+				...foundAt(series, i, at),
+				...(before === null ? {} : { aside: at.words.before(series.measure.text(before)) }),
+			},
+		];
+	});
+}
+
+/** A stop's own fields, set by a kind that places its stops apart (a panel's): none to leave the bucket out. */
+type Shape = (
+	fields: Omit<HoverStop, "items">,
+	bucket: number,
+) => Omit<HoverStop, "items"> | undefined;
+
+/**
+ * One stop per bucket, each with the series that have a value there; a kind may `shape` each
+ * stop's fields, or leave a bucket out. A stop's values are written when it is first read
+ * (`lazyStop`): building the scene writes none.
+ */
+export function timeStops(table: TimeTable, env: Env, at: StopPlace, shape?: Shape): HoverStop[] {
 	const words = wordsOf(env);
-	return table.x.buckets.map((bucket, i): HoverStop => {
+	return table.x.buckets.flatMap((bucket, i): HoverStop[] => {
 		const x = at.center(i);
 		const span = at.spanAt?.(i);
-		const items = table.series.flatMap((series, s): HoverItem[] => {
-			const value = textAt(series, i);
-			if (value === undefined) return [];
-			const before = series.previous?.[i] ?? null;
-			return [
-				{
-					key: series.key,
-					label: series.label,
-					value,
-					color: paintAt(at.paints, s),
-					...foundAt(series, i, at),
-					...(before === null ? {} : { aside: words.before(series.measure.text(before)) }),
-				},
-			];
-		});
-		return {
+		const fields = {
 			key: bucket.label,
 			x,
 			y: at.plot.y,
 			title: at.titles[i] ?? bucket.label,
-			items,
 			...(span === undefined ? {} : { span }),
 			...noteOf([partOf(bucket.partial, words), at.noteAt?.(i)]),
-			...(at.band === undefined
-				? {}
-				: {
-						band: {
-							x: x - at.band / 2,
-							y: at.plot.y,
-							width: at.band,
-							height: at.plot.height,
-						},
-					}),
+			...(at.band === undefined ? {} : { band: bandAt(x, at.band, at.plot) }),
 		};
+		const shaped = shape === undefined ? fields : shape(fields, i);
+		return shaped === undefined
+			? []
+			: [lazyStop(shaped, () => itemsAt(table, i, { ...at, words }))];
 	});
 }
+
+/** The band a pointer lights at a bucket: its width, the plot's height. */
+const bandAt = (x: number, band: number, plot: Box): Box => ({
+	x: x - band / 2,
+	y: plot.y,
+	width: band,
+	height: plot.height,
+});

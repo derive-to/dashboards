@@ -210,12 +210,26 @@ export function topAsWritten<T>(
 	counts: (thing: T) => boolean = () => true,
 ): T | undefined {
 	if (things.length < 2) return undefined;
-	const [first, second] = things
-		.filter((thing) => counts(thing))
-		.toSorted((a, b) => value(b) - value(a));
+	const [first, second] = topTwo(things.filter((thing) => counts(thing)).map((t) => [t, value(t)]));
 	if (first === undefined) return undefined;
-	const tied = second !== undefined && orderAsWritten(value(first), value(second), text) === 0;
-	return tied ? undefined : first;
+	const tied = second !== undefined && orderAsWritten(first[1], second[1], text) === 0;
+	return tied ? undefined : first[0];
+}
+
+/**
+ * The two largest of some valued things in one pass, each value read once: the first of equals
+ * first, as a stable sort from the largest down would put them.
+ */
+function topTwo<T>(valued: readonly (readonly [T, number])[]) {
+	let first: readonly [T, number] | undefined;
+	let second: readonly [T, number] | undefined;
+	for (const one of valued) {
+		if (first === undefined || one[1] > first[1]) {
+			second = first;
+			first = one;
+		} else if (second === undefined || one[1] > second[1]) second = one;
+	}
+	return [first, second] as const;
 }
 
 /**
