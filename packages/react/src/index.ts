@@ -67,6 +67,7 @@ export {
 	plotValue,
 } from "./format";
 export { HistoryPanel, VersionBar } from "./History";
+export { formatHeadline } from "./headline";
 export { type CellFormat, type ChartKind, ENGLISH, type Messages } from "./messages";
 export { ChangeList, Panel } from "./Panel";
 export { ReviewPanel } from "./ReviewPanel";

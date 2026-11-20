@@ -84,7 +84,7 @@ function Filters({ board, doc }: { board: Board; doc: Doc }) {
 	);
 }
 
-/** The span most tiles cover, said once under the filters; the tiles that cover it leave it out. */
+/** The span most tiles cover, said once over the grid; the tiles that cover it leave it out. */
 function DashboardSpan({ results }: { results: ReadonlyMap<string, TileResult> }) {
 	const shared = sharedSpan(results);
 	const one = [...results.values()].find((result) => spanKey(result) === shared);
@@ -95,7 +95,7 @@ function DashboardSpan({ results }: { results: ReadonlyMap<string, TileResult> }
 	);
 }
 
-/** The canvas: header, tabs, filters, and the grid with its marks. */
+/** The canvas: the header with the filters in it, the tabs, and the grid with its marks. */
 export function Canvas(props: {
 	board: Board;
 	shown: Showing & { tab: Tab };
@@ -121,10 +121,10 @@ export function Canvas(props: {
 				onAdd={add}
 				onHistory={panels.toggleHistory}
 				link={() => linkTo(view.current, props.dashboard.linkFor)}
+				filters={<Filters board={board} doc={shown.doc} />}
 			/>
 			<Dropped names={view.dropped} />
 			<Tabs doc={shown.doc} current={shown.tab} onSelect={view.setTab} />
-			<Filters board={board} doc={shown.doc} />
 			<DashboardSpan results={board.tiles.results} />
 			{edit.draft === undefined || !emptyTab(shown) ? null : <EmptyTab onAdd={add} />}
 			<Grid

@@ -1,5 +1,5 @@
 import type { Doc } from "@derive-to/dashboards-core";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useSWRConfig } from "swr";
 import { useDashboards } from "./context";
 import { LIST_KEY } from "./DashboardList";
@@ -17,7 +17,13 @@ function Title({ doc, edit, isNew }: { doc: Doc; edit: DraftEditor; isNew: boole
 	useEffect(() => {
 		if (isNew && editing) field.current?.select();
 	}, [isNew, editing]);
-	if (!editing) return <h2 className="dd-title">{doc.meta.title}</h2>;
+	// Its own tooltip: a name longer than the page ends in an ellipsis.
+	if (!editing)
+		return (
+			<h2 className="dd-title" title={doc.meta.title}>
+				{doc.meta.title}
+			</h2>
+		);
 	const save = () => {
 		const title = typed?.trim();
 		setTyped(undefined);
@@ -95,6 +101,8 @@ type HeaderProps = {
 	onAdd: () => void;
 	onHistory: () => void;
 	link: () => string;
+	/** The filter bar, which sits with the header's buttons at the end of the title's row. */
+	filters: ReactNode;
 };
 
 export function Header(props: HeaderProps) {
@@ -105,21 +113,24 @@ export function Header(props: HeaderProps) {
 		<header className="dd-header">
 			<div className="dd-header-row">
 				<Title doc={doc} edit={edit} isNew={props.unpublished === true} />
-				<div className="dd-header-actions">
-					{/* Never published, a link opens for no one else: there is nothing to share yet. */}
-					{/* While editing, a link would open the published version, not this draft. */}
-					{props.unpublished === true || editing ? null : <ShareButton link={props.link} />}
-					{editing || version === 0 ? null : (
-						<button
-							type="button"
-							className="dd-button dd-quiet"
-							aria-expanded={props.historyOpen}
-							onClick={props.onHistory}
-						>
-							{messages.history}
-						</button>
-					)}
-					<EditButton edit={edit} canEdit={canEdit} waiting={waiting} onAdd={props.onAdd} />
+				<div className="dd-header-controls">
+					{props.filters}
+					<div className="dd-header-actions">
+						{/* Never published, a link opens for no one else: there is nothing to share yet. */}
+						{/* While editing, a link would open the published version, not this draft. */}
+						{props.unpublished === true || editing ? null : <ShareButton link={props.link} />}
+						{editing || version === 0 ? null : (
+							<button
+								type="button"
+								className="dd-button dd-quiet"
+								aria-expanded={props.historyOpen}
+								onClick={props.onHistory}
+							>
+								{messages.history}
+							</button>
+						)}
+						<EditButton edit={edit} canEdit={canEdit} waiting={waiting} onAdd={props.onAdd} />
+					</div>
 				</div>
 			</div>
 			{doc.meta.description === undefined ? null : (

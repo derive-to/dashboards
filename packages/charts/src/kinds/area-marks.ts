@@ -4,12 +4,13 @@ import { type Span, stacked } from "../layout/stack";
 import { bandPath, broken, linePath, type Point } from "../marks/lines";
 import { thinnedBand } from "../marks/thin";
 import type { Paint, SceneNode } from "../scene/types";
-import { MARK, MUTED, paintAt, SURFACE } from "../theme";
+import { MARK, MUTED, paintAt } from "../theme";
 import type { Curve, Painted, TimePlot } from "./time-chart";
 
-// A stacked area chart's marks: one band a series, each parted from the next by a hair of
-// surface along its upper edge, and what is not whole (a late start, a period still running)
-// drawn faint.
+// A stacked area chart's marks: one band a series, a tint under an edge in the series' own
+// colour. The edge at full strength is what tells one band from the next; the tint says where
+// it reaches, and lets the grid show through. What is not whole (a late start, a period still
+// running) is drawn faint.
 
 type Bands = { tops: Point[][]; bottoms: Point[][] };
 
@@ -25,31 +26,38 @@ function bandsOf(spans: readonly (readonly (Span | undefined)[])[], frame: TimeP
 	return { tops: edge((span) => span.to), bottoms: edge((span) => span.from) };
 }
 
-/** The bands, each with a hair of surface along its upper edge to part it from the next. */
+/**
+ * The bands, each a tint, then their upper edges over all of them, each in its band's own
+ * colour: drawn last, no edge lies under the tint of the band above it.
+ */
 function bandNodes(bands: Bands, look: AreaAt): SceneNode[] {
 	// A band stops where the data skips a bucket, as a line does, and is thinned as a line is:
 	// its two edges together, so a long series draws a few places to a pixel column.
 	const gapped = (points: readonly Point[]) => broken(points, look.buckets);
-	return bands.tops.flatMap((top, s): SceneNode[] => {
-		const edges = thinnedBand(gapped(top), gapped(bands.bottoms[s] ?? []));
-		return [
-			{
+	const drawn = bands.tops.map((top, s) =>
+		thinnedBand(gapped(top), gapped(bands.bottoms[s] ?? [])),
+	);
+	return [
+		...drawn.map(
+			(edges, s): SceneNode => ({
 				kind: "path",
 				part: "band",
 				...(look.keys[s] === undefined ? {} : { key: look.keys[s] }),
 				d: bandPath(edges.top, edges.bottom, look.curve),
 				fill: paintAt(look.paints, s),
 				opacity: MARK.areaFill,
-			},
-			{
+			}),
+		),
+		...drawn.map(
+			(edges, s): SceneNode => ({
 				kind: "path",
 				part: "edge",
 				d: linePath(edges.top, look.curve),
-				stroke: look.dense ? paintAt(look.paints, s) : SURFACE,
-				strokeWidth: MARK.hair,
-			},
-		];
-	});
+				stroke: paintAt(look.paints, s),
+				strokeWidth: look.dense ? MARK.hair : MARK.context,
+			}),
+		),
+	];
 }
 
 /** What the bands are drawn with: each one's colour and series, how they bend, and the buckets they run over. */

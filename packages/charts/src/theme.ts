@@ -50,7 +50,9 @@ export const LINE = {
  * value is drawn at (a column's height, a cell's side), so a value is never drawn as nothing; the surface ring that parts a
  * dot from what is under it, and a hollow dot's own stroke; how strong the zero line is; how
  * faint a mark that is not the point is drawn (a period still running, a comparison), and how
- * strong a partial fill and a background wash are; and the dashes: of a line the data is read against, of a
+ * strong a band's tint, a partial fill and a background wash are; how strong the hue is in a
+ * heat grid's palest cell and its deepest (with its number on it, in the palette's first two
+ * colours and in any of them, and with no number); and the dashes: of a line the data is read against, of a
  * marked moment (finer, since it marks a time and not a value), of the comparison period's
  * line, and of a step into or out of a period that is not whole.
  */
@@ -64,7 +66,11 @@ export const MARK = {
 	hollow: 2,
 	zero: 0.4,
 	faint: 0.88,
-	areaFill: 0.85,
+	areaFill: 0.3,
+	palest: 0.08,
+	deepest: 0.72,
+	deepestAny: 0.44,
+	deepestBare: 0.9,
 	partialFill: 0.55,
 	wash: 0.2,
 	dash: "4 4",
@@ -184,32 +190,32 @@ function placesOf(things: readonly Toned[], all: boolean): Map<number, number> {
 export const THEMES = {
 	light: {
 		"--dd-surface": "#ffffff",
-		"--dd-ink": "#18181b",
-		"--dd-muted": "#626571",
-		"--dd-line": "#e4e4e7",
-		"--dd-other": "#737380",
-		"--dd-good": "#15803d",
-		"--dd-danger": "#b91c1c",
-		"--dd-series-1": "#4c6ba7",
-		"--dd-series-2": "#a3664c",
-		"--dd-series-3": "#2d5b51",
-		"--dd-series-4": "#675522",
-		"--dd-series-5": "#946379",
-		"--dd-series-6": "#6e5b86",
+		"--dd-ink": "#111620",
+		"--dd-muted": "#646974",
+		"--dd-line": "#e2e4e8",
+		"--dd-other": "#737984",
+		"--dd-good": "#19793f",
+		"--dd-danger": "#c0282d",
+		"--dd-series-1": "#1d5fd3",
+		"--dd-series-2": "#eb6834",
+		"--dd-series-3": "#1da766",
+		"--dd-series-4": "#8986fa",
+		"--dd-series-5": "#ee58c0",
+		"--dd-series-6": "#33477f",
 	},
 	dark: {
-		"--dd-surface": "#18181b",
-		"--dd-ink": "#fafafa",
-		"--dd-muted": "#a1a1aa",
-		"--dd-line": "#27272a",
-		"--dd-other": "#93939e",
-		"--dd-good": "#4ade80",
-		"--dd-danger": "#f87171",
-		"--dd-series-1": "#91bcf5",
-		"--dd-series-2": "#d0947b",
-		"--dd-series-3": "#6ea59b",
-		"--dd-series-4": "#d9c68e",
-		"--dd-series-5": "#e8aeca",
-		"--dd-series-6": "#ae9dc9",
+		"--dd-surface": "#13151b",
+		"--dd-ink": "#eef0f4",
+		"--dd-muted": "#969ba6",
+		"--dd-line": "#262a32",
+		"--dd-other": "#7b818d",
+		"--dd-good": "#4fd487",
+		"--dd-danger": "#f47c7c",
+		"--dd-series-1": "#5589f2",
+		"--dd-series-2": "#eb6834",
+		"--dd-series-3": "#1baf7a",
+		"--dd-series-4": "#b7a1f7",
+		"--dd-series-5": "#ea8dcc",
+		"--dd-series-6": "#d5dcf7",
 	},
 } as const satisfies Record<string, Readonly<Record<string, string>>>;

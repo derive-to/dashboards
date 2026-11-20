@@ -25,6 +25,7 @@ props:
 | --- | --- |
 | `id` | The dashboard: `default:<key>` for one defined in code, else its own id. |
 | `editable` | `false` shows it read-only, whatever the viewer may do. |
+| `tiles` | How tiles sit when the dashboard is read: `"sheet"` (the default) joins them as one ruled sheet, `"cards"` keeps each a card with room between. |
 | `view`, `onViewChange` | The tab, filters and drill, when you keep them (in your URL, say). `onViewChange(view, { history })` says `push` for a step Back should undo. |
 | `linkFor` | The link Share copies for a view; by default this page's address with the view. |
 | `linkDropped` | What `decodeView` could not read from a link, so the page says it was left out. |
@@ -391,6 +392,9 @@ legend shows each line's dash, and every value is in the chart's table. Bars dif
 place in the stack, in the legend's order. A chart that needs more than four lines to tell apart
 without colour reads better as a table widget.
 
+The built-in palette holds each of its six colours, and Other's grey, at 3:1 on the card in both
+themes, and keeps every pair apart in normal and simulated colour vision.
+
 Every chart carries a visually hidden table of what it draws, with a caption ("Weekly work, a
 line chart of 12 points"), a header per series and each value formatted from its exact cell, so a
 screen reader reads the chart with its table keys. The drawn picture is hidden from screen
@@ -538,7 +542,7 @@ replaces "No data" when its answer has no rows, and a line or bar chart's `displ
 The options of the built-in kinds are typed (`DISPLAY_OPTIONS` in `derive-dashboards/core`):
 every kind takes `keepDateRange` and `empty`; `line`, `bar`, `area` and `multiples` take
 `colors`; `bar` takes `against`, `area` takes `share` and `multiples` takes `ownScales` (see
-[Charts](#charts)); `number` takes `value` and `secondary`; `table` takes `bars`, `heat`,
+[Charts](#charts)); `number` takes `value`, `secondary` and `full`; `table` takes `bars`, `heat`,
 `compact` and `comparisons`; `list` takes `title`, `subtitle`, `avatar`, `meta` and `href`. An edit that sets or changes one to the wrong
 type is refused (`EDIT_REFUSED`, with a `DISPLAY_INVALID` issue naming the option), and a
 dashboard defined in code with one stops the server. At startup, the error carries
@@ -562,6 +566,24 @@ rate, a share), else its first value. `display.value` names the query entry to s
 instead, and `display.secondary` puts a second, smaller figure under it beside that entry's
 label, so one tile reads "5,838" with "30% Save rate" beneath it where two tiles were needed
 before.
+
+The large value is a headline: an amount or a plain number of a thousand or more is set in
+whole units, rounded ("$1,487,340" for 1,487,340.03). Its `title` is the value as a table
+writes it (an amount with cents to two places, a whole amount with none), and what opens its rows is named by the number
+as it is seen. Smaller values,
+percents, durations and a currency written to three places are written as everywhere else. `display.full: true` writes the large
+value in full whatever its size, for a unit price whose cents matter. A tile of your own can
+write a headline the same way with `formatHeadline`, exported beside `formatCell`. Both take a
+cell, its column from the answer, and the renderer's own props for the locale and words:
+
+```tsx
+import { formatHeadline, type TileRendererProps } from "derive-dashboards/react";
+
+function Headline(props: TileRendererProps) {
+	const column = props.answer.columns[0];
+	return <strong>{formatHeadline(props.answer.rows[0]?.[0] ?? null, column, props)}</strong>;
+}
+```
 
 ```ts
 {
@@ -823,6 +845,19 @@ When translating the drill, supply these entries in the provider’s `messages`.
 | `drillGroupedBy(field)` | Names the field under the selected group in the comparison dialog. |
 | `drillRecordPages` | An object with `previous` and `next` button labels and `range(first, last, loaded, total?)` for the visible records. The total can be unknown. |
 
+### One sheet, or cards
+
+A dashboard that is being read draws its tiles as one ruled sheet: they share hairline rules,
+with no room between, and `--dd-card-shadow` falls under the whole sheet. A place the layout
+leaves without a tile is bare sheet. To keep each tile a card of its own, with `--dd-gap`
+between, say so on the dashboard:
+
+```tsx
+<Dashboard id="revenue" tiles="cards" />
+```
+
+While editing, tiles are always cards, with room to drag into.
+
 ### Where dashboards live in a host app
 
 Give Analytics a route in the existing app. For example, `/analytics` can open your
@@ -867,4 +902,4 @@ themes (shadcn's names shown):
 }
 ```
 
-This mapping uses the built-in chart palette in both themes. To supply a brand palette, set `--dd-series-1` through `--dd-series-6` together and check their contrast on your card background in each theme.
+This mapping uses the built-in chart palette in both themes. To supply a brand palette, set `--dd-series-1` through `--dd-series-6` together and check their contrast on your card background in each theme. A heat grid and a table's heat cells write their numbers in `--dd-ink` over `--dd-series-1` at up to 72% (another slot at up to 44%): the built-in palette holds 4.5:1 there, and a first colour of your own that is much darker or lighter than its blue should be checked at that strength too.

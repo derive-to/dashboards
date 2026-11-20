@@ -1,10 +1,11 @@
 import { isMark, type ResultCell, type ResultColumn } from "@derive-to/dashboards-core";
+import { isNumberValue } from "./columns";
 import { digitsFor, fine, lost, percentDigits, tickDigits } from "./digits";
 import { formatBucket, formatInstant } from "./format-time";
 import { type CellFormat, ENGLISH, type Messages } from "./messages";
-import { plainOf, plainText } from "./renderers/exact";
+import { digitsOf, plainOf, plainText } from "./renderers/exact";
 
-function currencyOf(unit: string | undefined): string | undefined {
+export function currencyOf(unit: string | undefined): string | undefined {
 	return unit !== undefined && /^[A-Z]{3}$/u.test(unit) ? unit : undefined;
 }
 
@@ -20,7 +21,10 @@ export function plotValue(cell: ResultCell): number | null {
 }
 
 /** What formatting reads of a column: its type, and a time bucket's grain or a money unit. */
-type Shape = Pick<ResultColumn, "type" | "grain" | "unit" | "format" | "signed" | "fraction">;
+export type Shape = Pick<
+	ResultColumn,
+	"id" | "role" | "type" | "grain" | "unit" | "format" | "signed" | "fraction"
+>;
 
 /** The unformatted key used for group matching, lexical sorting and template links. */
 export function rawCellText(cell: ResultCell | undefined): string | undefined {
@@ -51,16 +55,35 @@ export function formatCell(
 	const { locale, messages = ENGLISH } = format;
 	if (cell === null) return messages.noValue;
 	if (isMark(cell)) return cell.mark === "all" ? messages.total : messages.other;
-	if (typeof cell === "string") return formatText(cell, column, locale, format.timeZone);
 	if (typeof cell === "boolean") return cell ? messages.drillYes : messages.drillNo;
-	return numberText(cell, column, locale);
+	if (typeof cell !== "string") return numberText(cell, column, locale);
+	const sent = numberSent(cell, column);
+	if (sent === undefined) return formatText(cell, column, locale, format.timeZone);
+	return numberText(sent, column, locale);
+}
+
+/** Decimal text as a driver may write it: a plus before it, a point with no digit before or after it. */
+const plain = (text: string) =>
+	text
+		.trim()
+		.replace(/^\+/u, "")
+		.replace(/^(-?)\./u, "$10.")
+		.replace(/\.$/u, "");
+
+/** A value a driver sent as its text, in a measure or a calc of numbers: its digits, to be written as any number is. */
+export function numberSent(
+	text: string,
+	column: Partial<Shape> | undefined,
+): { v: string } | undefined {
+	const digits = isNumberValue(column) && /\d/u.test(text) ? digitsOf(plain(text)) : undefined;
+	return digits === undefined ? undefined : { v: digits };
 }
 
 /** Number formats by locale and style: making one costs fifty times a format, and a table or a chart would make one for every cell. */
 const FORMATS = new Map<string, Intl.NumberFormat>();
 
 /** The number format for a locale and a style, made once. */
-function numberFormat(locale: string | undefined, style: Intl.NumberFormatOptions) {
+export function numberFormat(locale: string | undefined, style: Intl.NumberFormatOptions) {
 	const key = `${locale ?? ""}|${JSON.stringify(style)}`;
 	const made =
 		FORMATS.get(key) ?? new Intl.NumberFormat(locale, { signDisplay: "negative", ...style });
@@ -85,7 +108,10 @@ function numberText(
 	const currency = currencyOf(column?.unit);
 	const style = currency === undefined ? {} : { style: "currency" as const, currency };
 	if (typeof cell === "number") {
-		return numberFormat(locale, { ...digitsFor(cell, 2), ...style }).format(cell);
+		return numberFormat(locale, {
+			...digitsFor(cell, placesOf(currency, locale)),
+			...style,
+		}).format(cell);
 	}
 	return exactText(cell.v, currency, locale);
 }
@@ -157,12 +183,30 @@ function formatText(
 	return column?.type === "time" ? formatInstant(text, locale, timeZone) : text;
 }
 
+/**
+ * The places a number with a fraction is written to: two, or its currency's own where that
+ * has more, as a dinar has three. A thousandth of a dinar is not rounded away as a cent's part.
+ */
+export const placesOf = (currency: string | undefined, locale?: string) =>
+	currency === undefined
+		? 2
+		: Math.max(
+				2,
+				numberFormat(locale, { style: "currency", currency }).resolvedOptions()
+					.maximumFractionDigits ?? 2,
+			);
+
 /** Decimal text in the viewer's locale, exactly: Intl formats the digits, never a float. */
 function exactText(text: string, currency: string | undefined, locale?: string): string {
 	const cents = text.split(".")[1] ?? "";
 	const style = currency === undefined ? {} : { style: "currency" as const, currency };
-	// Whole amounts read without ".00" (1,168,000); anything with cents keeps two places.
-	const places = /^0*$/u.test(cents) ? 0 : currency === undefined ? Math.min(cents.length, 2) : 2;
+	// Whole amounts read without ".00" (1,168,000); anything with cents keeps its currency's places.
+	const most = placesOf(currency, locale);
+	const places = /^0*$/u.test(cents)
+		? 0
+		: currency === undefined
+			? Math.min(cents.length, most)
+			: most;
 	// The float only chooses how many digits are kept; the digits written are the text's own.
 	const size = Math.abs(weigh({ v: text }));
 	const fraction = lost(size, places)

@@ -27,7 +27,8 @@ export function Dashboards() {
 }
 ```
 
-That dashboard has the full bar. It needs React 18.2 or later (18 or 19) and React DOM, and no UI kit; it is a client
+That dashboard has the full bar, in its header: at the end of the title's row beside Share and
+Edit, or under the title when there is no room beside it. It needs React 18.2 or later (18 or 19) and React DOM, and no UI kit; it is a client
 component (render it from a `"use client"` file in Next.js).
 
 ## How it behaves
@@ -251,7 +252,17 @@ put your changes back from the diff).
 ## Your own bar
 
 `components.FilterBar` takes any component with `FilterBarProps` (`controls`, `picks`,
-`onChange`, `timezone`). What the built-in bar uses is exported:
+`onChange`, `timezone`). It is mounted where the built-in bar is: in the header, in
+`.dd-header-controls`, at the end of the title's row beside Share and Edit, as wide as its
+content. A bar of yours that wants a line of its own takes one with a rule of yours:
+
+```css
+.dd-header-controls {
+	flex: 1 1 100%;
+	justify-content: space-between;
+}
+```
+ What the built-in bar uses is exported:
 
 - `useControlValues(control, { search, limit })`: a control's values, searched on the server.
 - `useFilterFields(controls)`: each control's field from the model: type, tones, buckets, unit.

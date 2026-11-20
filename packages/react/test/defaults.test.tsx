@@ -109,22 +109,27 @@ const contrast = (a: string, b: string) => {
 	return (Number(hi) + 0.05) / (Number(lo) + 0.05);
 };
 
+type Tokens = ReadonlyMap<string | undefined, string | undefined>;
+
+/** Each of the six series against the surface, as a contrast ratio. */
+const seriesOn = (series: Tokens, base: Tokens) =>
+	[1, 2, 3, 4, 5, 6].map((i) =>
+		contrast(String(series.get(`series-${String(i)}`)), String(base.get("surface"))),
+	);
+
 describe("the theme's colors", () => {
 	const light = tokens(theme.slice(theme.indexOf(":root {"), theme.indexOf("@media")));
 	const darkAt = theme.indexOf(':root[data-theme="dark"],');
 	const dark = tokens(theme.slice(darkAt, theme.indexOf("}", darkAt)));
 
-	it("keeps all six series readable on each surface", () => {
-		const start = theme.lastIndexOf("--dd-series-1:");
+	// No series colour is used for text: each is a mark, and holds a mark's 3:1.
+	it("keeps all six series visible on each surface, at a mark's 3:1", () => {
+		const start = theme.indexOf(":root {", theme.indexOf(".dd-chart-legend"));
 		const lightSeries = tokens(theme.slice(start, theme.indexOf("}", start)));
-		for (const [series, base] of [
-			[lightSeries, light],
-			[dark, dark],
-		] as const)
-			for (let i = 1; i <= 6; i++)
-				expect(
-					contrast(String(series.get(`series-${String(i)}`)), String(base.get("surface"))),
-				).toBeGreaterThanOrEqual(4.5);
+		for (const ratios of [seriesOn(lightSeries, light), seriesOn(dark, dark)]) {
+			expect(ratios).toHaveLength(6);
+			expect(Math.min(...ratios)).toBeGreaterThanOrEqual(3);
+		}
 	});
 
 	it.each([

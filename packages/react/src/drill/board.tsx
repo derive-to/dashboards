@@ -104,6 +104,8 @@ export function DrillScope(props: {
 	id: string;
 	board: Board;
 	drill: DashboardDrillProps;
+	/** How tiles sit when the dashboard is read: one ruled sheet, or cards with room between. */
+	tiles: "sheet" | "cards";
 	children: ReactNode;
 }) {
 	const { board } = props;
@@ -116,6 +118,7 @@ export function DrillScope(props: {
 			<div
 				className="dd-dashboard"
 				data-editing={board.edit.draft !== undefined}
+				data-tiles={props.tiles}
 				data-panel={panel !== undefined}
 				data-drill={panel === undefined && drilling}
 			>

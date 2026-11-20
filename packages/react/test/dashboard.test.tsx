@@ -33,6 +33,27 @@ describe("<Dashboard>", () => {
 	});
 });
 
+/** How the mounted dashboard says its tiles sit, and whether its filter bar is in its header. */
+const frame = () => [
+	document.querySelector<HTMLElement>(".dd-dashboard")?.dataset["tiles"],
+	document.querySelector(".dd-header .dd-header-controls > .dd-fb-bar") !== null,
+];
+
+describe("how a dashboard is framed", () => {
+	it.each([
+		["one ruled sheet unless the host asks", {}, "sheet"],
+		["cards with room between when the host asks", { tiles: "cards" as const }, "cards"],
+	])("draws its tiles as %s, its filters in its header", async (_what, props, tiles) => {
+		render(
+			<DashboardsProvider client={fakeClient([])} locale="en-US">
+				<Dashboard id="default:acme" {...props} />
+			</DashboardsProvider>,
+		);
+		await screen.findByText("Acme overview");
+		expect(frame()).toEqual([tiles, true]);
+	});
+});
+
 /** A client whose first read of the dashboard is behind the server, which is at `current`. */
 function behindOnce(calls: TilesRequest[], asked: (number | undefined)[], current: number) {
 	const base = fakeClient(calls);

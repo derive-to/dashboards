@@ -1,7 +1,7 @@
 import type { Env, Header, Measure, TimeX } from "../data/types";
 import { bare, headerNodes } from "../layout/frame";
 import type { Scene } from "../scene/types";
-import { seriesPaint } from "../theme";
+import { MARK, seriesPaint } from "../theme";
 import { cleaned, colorsOf, type GridData } from "./grid-data";
 import { layoutOf } from "./grid-layout";
 import { cellNodes, emptyNodes, type GridAt, heads, sides } from "./grid-marks";
@@ -50,6 +50,9 @@ export function gridChart(given: GridData, options: GridOptions, env: Env): Scen
 		...colorsOf(data, options.range, options.diverging),
 		negative: seriesPaint((options.slot ?? 0) + 1),
 		own: seriesPaint(options.slot ?? 0),
+		// The palette's first two colours, a grid's own and its negative unless it is told a
+		// slot, take the ink further than the palest and darkest of the six do.
+		deepest: (options.slot ?? 0) === 0 ? MARK.deepest : MARK.deepestAny,
 		env,
 	};
 	return {

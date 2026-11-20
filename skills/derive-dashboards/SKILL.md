@@ -58,7 +58,8 @@ app (Base UI or Radix), `npx derive-dashboards add filter-bar`.
 
 A widget's `kind` picks its tile (`number`, `table`, `list`, `line`, `bar`) and its `display`
 sets that tile's options, each typed (`docs/react.md`, Lists, Numbers and Tables). A number
-takes `value` and `secondary` (which entry is large, and a second figure under it); a table
+takes `value`, `secondary` and `full` (which entry is large, a second figure under it, and
+the large value in full where a thousand or more is otherwise rounded to whole units); a table
 takes `bars`, `heat`, `compact` and `comparisons`. For example, `comparisons: { Discount:
 ["shown.coupon", "shown.plan"] }` opens the selected row by coupon, then by plan. Keys match
 raw group values exactly. Put free-text fields in the source’s `drill.prefer`. An option

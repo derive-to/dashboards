@@ -60,6 +60,56 @@ function figures(display: Record<string, unknown>, given = answer, queries = {})
 	];
 }
 
+/** One amount, as a number tile draws it for a widget's display options. */
+function amount(display: Record<string, unknown>) {
+	const { container } = render(
+		<NumberTile
+			answer={
+				{
+					columns: [{ id: "boost", label: "Boosted revenue", type: "decimal", unit: "USD" }],
+					rows: [[{ t: "decimal", v: "1487340.03" }]],
+				} as unknown as TileAnswer
+			}
+			widget={{ kind: "number", title: "Boosted revenue", queries: {}, display }}
+			locale="en-US"
+			messages={ENGLISH}
+			drill={
+				{
+					props: (_row: unknown, _entry: unknown, written: string) => ({
+						"aria-label": `${written}. Open what is behind it.`,
+					}),
+				} as never
+			}
+		/>,
+	);
+	const value = container.querySelector<HTMLElement>(".dd-number-value");
+	return [
+		value?.textContent,
+		value?.getAttribute("title"),
+		value?.getAttribute("aria-label"),
+		value?.style.getPropertyValue("--dd-chars"),
+	];
+}
+
+it("sets a large amount in whole units, keeps it in full as its title, and names it as it is seen", () => {
+	expect(amount({})).toEqual([
+		"$1,487,340",
+		"$1,487,340.03",
+		"$1,487,340. Open what is behind it.",
+		// Its length, which the theme sizes it by so it fits its tile.
+		"10",
+	]);
+});
+
+it("writes a large amount in full where the widget asks for it", () => {
+	expect(amount({ full: true })).toEqual([
+		"$1,487,340.03",
+		"$1,487,340.03",
+		"$1,487,340.03. Open what is behind it.",
+		"13",
+	]);
+});
+
 /** The same answer beside the period before, when there were 5,000 sessions. */
 const compared = {
 	...answer,
@@ -81,7 +131,7 @@ describe("a number tile", () => {
 	it("shows the entry its widget names large, and a second one under it beside its label", () => {
 		expect(figures({ value: "m1", secondary: "c1" })).toEqual(["5,838", "30% Save rate"]);
 		cleanup();
-		expect(figures({ value: "m2", secondary: "m1" })).toEqual(["$132,137.75", "5,838 Sessions"]);
+		expect(figures({ value: "m2", secondary: "m1" })).toEqual(["$132,138", "5,838 Sessions"]);
 	});
 
 	it("shows no second figure for an entry the answer lacks, or for the number itself", () => {
@@ -101,7 +151,7 @@ describe("a number tile", () => {
 		]);
 		cleanup();
 		expect(figures({ value: "boost", secondary: "n" }, answer, OWN_IDS)).toEqual([
-			"$132,137.75",
+			"$132,138",
 			"5,838 Sessions",
 		]);
 	});
