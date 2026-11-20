@@ -1,24 +1,21 @@
-import {
-	type DrillItem,
-	type DrillItemsView,
-	type ItemLinks,
-	itemLink,
-} from "@derive-to/dashboards-core";
-import {
-	type ComponentType,
-	type MouseEvent,
-	type ReactNode,
-	useEffect,
-	useRef,
-	useState,
-} from "react";
+import type { DrillItem, DrillItemsView, ItemLinks } from "@derive-to/dashboards-core";
+import { type ComponentType, type MouseEvent, type ReactNode, useEffect, useRef } from "react";
 import { isNumberType } from "../columns";
 import { useDashboards } from "../context";
 import { formatCell } from "../format";
-import type { Item } from "../index";
-import { RowBody } from "../RowBody";
-import { columnShape, type ItemParts, itemParts, readMode, writeMode } from "./item-parts";
-import { asItem } from "./item-type";
+import { hrefOf, Opener } from "./ItemLink";
+import {
+	columnShape,
+	type ItemParts,
+	itemParts,
+	itemTitle,
+	recordField,
+	recordParts,
+	sortDate,
+} from "./item-parts";
+import { asItem, type Item } from "./item-type";
+import { RecordHeading, RecordRow } from "./RecordRow";
+import { RecordPager, useRecordPage } from "./record-page";
 
 /** What a host's own item row is given: the item's link and parts, and how to open it. */
 export type ItemHelpers = ItemParts & { href?: string; open?: () => void; view: DrillItemsView };
@@ -34,53 +31,6 @@ export type ItemOptions = {
 	renderItem?: (item: Item, helpers: ItemHelpers) => ReactNode;
 };
 
-const plainClick = (event: MouseEvent) =>
-	event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
-
-/**
- * An item's link: the host's `itemHref` when it gives one (its `undefined` turns the link off),
- * else its source's `itemLinks` template, else the server's. A hidden key never has one.
- */
-const hrefOf = (options: ItemOptions, item: DrillItem): string | undefined =>
-	options.itemHref === undefined
-		? (itemLink(options.itemLinks, item) ?? item.link)
-		: options.itemHref(asItem(item));
-
-/** How an item opens: as a link, a button, or not at all. */
-function Opener(props: {
-	item: DrillItem;
-	options: ItemOptions;
-	className: string;
-	children: ReactNode;
-}) {
-	const { link: Link = "a" } = useDashboards();
-	const { item, options } = props;
-	const href = hrefOf(options, item);
-	const onItem = options.onItem;
-	if (href === undefined && onItem === undefined)
-		return <div className={props.className}>{props.children}</div>;
-	if (href === undefined)
-		return (
-			<button
-				type="button"
-				className={props.className}
-				onClick={(event) => onItem?.(asItem(item), { event })}
-			>
-				{props.children}
-			</button>
-		);
-	const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
-		if (onItem === undefined || !plainClick(event)) return;
-		event.preventDefault();
-		onItem(asItem(item), { event });
-	};
-	return (
-		<Link href={href} className={props.className} onClick={onClick}>
-			{props.children}
-		</Link>
-	);
-}
-
 /** A noun as a column heading: "task" reads "Task". */
 const headOf = (noun: string | undefined) =>
 	noun === undefined ? undefined : `${noun.charAt(0).toLocaleUpperCase()}${noun.slice(1)}`;
@@ -90,20 +40,24 @@ const headOf = (noun: string | undefined) =>
  * (its title, or "Task 12" when no field names it) and opens the item; the title's own column is
  * not repeated.
  */
-function Table(props: {
-	view: DrillItemsView;
-	items: readonly DrillItem[];
-	options: ItemOptions;
-	noun?: string | undefined;
-	timeZone?: string | undefined;
-}) {
+function Table(props: PageProps) {
 	const format = useDashboards();
 	const { view } = props;
+	const body = useAppendedRow<HTMLTableSectionElement>(props);
 	const cell = { ...format, timeZone: props.timeZone };
-	const rest = view.columns.filter((c) => c.member !== view.title);
+	const priority = (member: string) =>
+		member === view.sorted?.member ? 0 : view.fixed?.includes(member) === true ? 2 : 1;
+	const rest = view.columns
+		.filter((c) => c.member !== view.title)
+		.toSorted((a, b) => priority(a.member) - priority(b.member));
 	const named = view.columns.find((c) => c.member === view.title);
 	return (
-		<div className="dd-records-scroll">
+		<section
+			className="dd-records-scroll"
+			// biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users scroll the table to reach its remaining columns.
+			tabIndex={0}
+			aria-label={format.messages.drillViews.items}
+		>
 			<table className="dd-table">
 				<thead>
 					<tr>
@@ -115,16 +69,16 @@ function Table(props: {
 						))}
 					</tr>
 				</thead>
-				<tbody>
+				<tbody ref={body}>
 					{props.items.map((item, i) => (
-						<tr key={item.id}>
+						<tr key={item.id} tabIndex={-1}>
 							<th scope="row">
 								<Opener item={item} options={props.options} className="dd-item-cell">
-									{itemParts(view, item, { n: i + 1, noun: props.noun }, cell).title}
+									{itemTitle(named, item, { n: props.start + i + 1, noun: props.noun }, cell)}
 								</Opener>
 							</th>
 							{rest.map((c) => (
-								<td key={c.member} data-numeric={isNumberType(c.type)}>
+								<td key={c.member} data-numeric={isNumberType(c.type)} data-type={c.type}>
 									{formatCell(item.values[c.member] ?? null, columnShape(c), cell)}
 								</td>
 							))}
@@ -132,7 +86,7 @@ function Table(props: {
 					))}
 				</tbody>
 			</table>
-		</div>
+		</section>
 	);
 }
 
@@ -162,32 +116,58 @@ type ListProps = {
 };
 
 /** The items as a list: the default row, or the host's own (`renderItem`). After Show more, the first new row takes focus. */
-function List(props: ListProps) {
-	const format = useDashboards();
-	const { view, options } = props;
-	const list = useRef<HTMLUListElement>(null);
-	const seen = useRef(props.items.length);
+type PageProps = ListProps & { start: number; loaded: number };
+
+/** Reveal the first new record for keyboard and pointer users, including read-only records. */
+function useAppendedRow<T extends HTMLElement>({ loaded, start }: PageProps) {
+	const list = useRef<T>(null);
+	const seen = useRef(loaded);
 	useEffect(() => {
 		const before = seen.current;
-		seen.current = props.items.length;
-		if (props.items.length <= before || before === 0) return;
-		list.current?.children[before]?.querySelector<HTMLElement>("a, button, [tabindex]")?.focus();
-	}, [props.items.length]);
+		seen.current = loaded;
+		if (loaded <= before || before === 0 || before < start) return;
+		const row = list.current?.children[before - start];
+		if (!(row instanceof HTMLElement)) return;
+		const target =
+			row.querySelector<HTMLElement>("a[href], button:not(:disabled), [tabindex]") ?? row;
+		target.focus({ preventScroll: true });
+		target.scrollIntoView({ block: "nearest", inline: "nearest" });
+	}, [loaded, start]);
+	return list;
+}
+
+function List(props: PageProps) {
+	const format = useDashboards();
+	const { view, options } = props;
+	const list = useAppendedRow<HTMLUListElement>(props);
 	const cell = { ...format, timeZone: props.timeZone };
+	const field = recordField(view);
+	const sorted = sortDate(view);
 	return (
 		<ul className="dd-items" ref={list}>
 			{props.items.map((item, i) => {
-				const parts = itemParts(view, item, { n: i + 1, noun: props.noun }, cell);
 				const render = options.renderItem;
+				const row = { n: props.start + i + 1, noun: props.noun };
 				const opens = hrefOf(options, item) !== undefined || options.onItem !== undefined;
 				return (
-					<li key={item.id}>
+					<li key={item.id} tabIndex={-1}>
 						{render === undefined ? (
 							<Opener item={item} options={options} className="dd-item">
-								<RowBody row={{ ...parts, opens }} family="item" />
+								<RecordRow
+									parts={recordParts(view, item, { ...row, date: sorted?.member }, cell)}
+									opens={opens}
+									date={sorted?.label}
+									field={field}
+									value={
+										field && formatCell(item.values[field.member] ?? null, columnShape(field), cell)
+									}
+								/>
 							</Opener>
 						) : (
-							render(asItem(item), helpersOf(options, item, { ...parts, view }))
+							render(
+								asItem(item),
+								helpersOf(options, item, { ...itemParts(view, item, row, cell), view }),
+							)
 						)}
 					</li>
 				);
@@ -196,11 +176,31 @@ function List(props: ListProps) {
 	);
 }
 
-/** The items as a list (the default) or a table, the choice kept in this browser. */
-export function Items(props: ListProps & { Empty?: ComponentType | undefined }) {
+/** The toggle survives both layouts and takes focus back when the wide table closes. */
+function useReturnToSummary(fields: boolean) {
+	const toggle = useRef<HTMLButtonElement>(null);
+	const previous = useRef(fields);
+	useEffect(() => {
+		if (previous.current && !fields) toggle.current?.focus({ preventScroll: true });
+		previous.current = fields;
+	}, [fields]);
+	return toggle;
+}
+
+/** The same page of records as a summary list or a full table. */
+export function Items(
+	props: ListProps & {
+		count: (range?: { first: number; last: number }) => ReactNode;
+		fields: boolean;
+		switchMode: () => void;
+		Empty?: ComponentType | undefined;
+	},
+) {
 	const format = useDashboards();
 	const { view, Empty } = props;
-	const [mode, setMode] = useState(() => readMode(view.source));
+	const toggle = useReturnToSummary(props.fields);
+	const page = useRecordPage(props.items);
+	const visible = { ...props, start: page.start, items: page.items, loaded: props.items.length };
 	if (props.items.length === 0)
 		return Empty === undefined ? (
 			<p className="dd-tile-state">{format.messages.drillNoItems}</p>
@@ -209,22 +209,23 @@ export function Items(props: ListProps & { Empty?: ComponentType | undefined }) 
 		);
 	return (
 		<>
-			<fieldset className="dd-drill-modes" aria-label={format.messages.drillViews.items}>
-				{(["list", "table"] as const).map((m) => (
-					<button
-						key={m}
-						type="button"
-						aria-pressed={mode === m}
-						onClick={() => {
-							setMode(m);
-							writeMode(view.source, m);
-						}}
-					>
-						{m === "list" ? format.messages.drillList : format.messages.drillTable}
-					</button>
-				))}
-			</fieldset>
-			{mode === "table" ? <Table {...props} /> : <List {...props} />}
+			<div className="dd-drill-records-head">
+				{props.count(page.paged ? { first: page.start + 1, last: page.end } : undefined)}
+				<button
+					className="dd-records-switch"
+					ref={toggle}
+					type="button"
+					onClick={props.switchMode}
+					aria-expanded={props.fields}
+				>
+					{props.fields ? format.messages.drillList : format.messages.drillTable}
+				</button>
+			</div>
+			{page.paged && <RecordPager page={page} loaded={props.items.length} />}
+			{!props.fields && props.options.renderItem === undefined ? (
+				<RecordHeading view={view} noun={props.noun} field={recordField(view)} />
+			) : null}
+			{props.fields ? <Table {...visible} /> : <List {...visible} />}
 		</>
 	);
 }

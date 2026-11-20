@@ -39,6 +39,7 @@ function bandNodes(bands: Bands, look: AreaAt): SceneNode[] {
 				...(look.keys[s] === undefined ? {} : { key: look.keys[s] }),
 				d: bandPath(edges.top, edges.bottom, look.curve),
 				fill: paintAt(look.paints, s),
+				opacity: MARK.areaFill,
 			},
 			{
 				kind: "path",

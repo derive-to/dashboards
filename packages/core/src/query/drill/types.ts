@@ -79,9 +79,10 @@ export type DrillOrigin =
 /** What a drill shows. */
 export type DrillView =
 	| { by: "breakdown"; member?: string; search?: string }
+	| { by: "comparison"; member: string; thenBy?: string }
 	| { by: "trend"; grain?: Grain }
 	/** `numerator`: a ratio's Items, only the rows its numerator counts. */
-	| { by: "items"; numerator?: true }
+	| { by: "items"; numerator?: true; fields?: true }
 	| { by: "explanation" };
 
 /**
@@ -110,6 +111,9 @@ export type Cuts = { segments: readonly (readonly [number, readonly Cell[]])[] }
 
 /** A path is at most this many selections; a deeper one is refused. */
 export const MAX_DRILL_STEPS = 8;
+
+/** Maximum number of rows a sealed answer can open, counted from the start of the answer. */
+export const MAX_DRILL_ROWS = 1000;
 
 /** Other is drillable only when its limit kept at most this many groups. */
 export const MAX_KEPT_GROUPS = 50;

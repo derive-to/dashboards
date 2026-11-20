@@ -1,4 +1,11 @@
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { type RefObject, useContext, useEffect, useRef, useState } from "react";
+
+import { InDrillDrawer } from "./drawer-context";
+
+/** A standalone panel is a named landmark. An embedded panel belongs to the named dialog. */
+export function usePanelLandmark(title: string) {
+	return useContext(InDrillDrawer) ? { role: "presentation" } : { "aria-label": title };
+}
 
 /** A phone-sized screen, where the drill is a page of its own. */
 const PHONE = "(max-width: 640px)";
@@ -31,12 +38,17 @@ function returnTarget(back: Element | null, widgetId: string | undefined) {
  * the page scrolls back to the tile instead of its top. A close that moved focus elsewhere on
  * purpose keeps it there.
  */
-export function useFocusReturn(panel: RefObject<HTMLElement | null>, widgetId: string | undefined) {
+export function useFocusReturn(
+	panel: RefObject<HTMLElement | null>,
+	widgetId: string | undefined,
+	embedded = false,
+) {
 	const opener = useRef<Element | null>(null);
 	if (opener.current === null && typeof document !== "undefined") {
 		opener.current = document.activeElement;
 	}
 	useEffect(() => {
+		if (embedded) return;
 		const tile = tileOf(widgetId);
 		if (tile) tile.dataset.drilling = "";
 		const inside = panel.current;
@@ -52,17 +64,18 @@ export function useFocusReturn(panel: RefObject<HTMLElement | null>, widgetId: s
 					(tileOf(widgetId) ?? target)?.scrollIntoView({ block: "center" });
 				});
 		};
-	}, [panel, widgetId]);
+	}, [panel, widgetId, embedded]);
 }
 
 /**
  * On a phone, a tap first shows the value and a button to see the rows (Rules: no hover there),
  * then the full page. Elsewhere the panel opens whole.
  */
-export function usePeek(): [boolean, () => void] {
-	const [peek, setPeek] = useState(onPhone);
+export function usePeek(wide: boolean, explicitRecords: boolean): [boolean, () => void] {
+	const startFull = wide || explicitRecords;
+	const [peek, setPeek] = useState(() => !startFull && onPhone());
 	return [
-		peek,
+		peek && !startFull,
 		() => {
 			setPeek(false);
 		},

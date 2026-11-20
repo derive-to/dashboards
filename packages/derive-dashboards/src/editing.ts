@@ -30,7 +30,7 @@ export function storeFor(rt: Runtime, request: Request): DashboardStore {
 			"STORE_REQUIRED",
 			"Editing dashboards needs a store: pass `database` to deriveDashboards.",
 		);
-	return createStore(adapter);
+	return createStore(adapter, rt.drillModel);
 }
 
 /**

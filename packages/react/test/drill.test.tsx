@@ -33,16 +33,46 @@ function show(props: Partial<Parameters<typeof Dashboard>[0]> = {}) {
 const openRow = async () => {
 	const row = await screen.findByRole("button", { name: /^open, 3\. Open what is behind it\.$/u });
 	fireEvent.click(row);
-	return screen.findByRole("complementary", { name: "By status" });
+	return screen.findByRole("dialog", { name: "By status" });
 };
 
 describe("<Dashboard> drills as is", () => {
-	it("opens a table row's drill beside the dashboard, titled by the tile and its value", async () => {
+	it("opens a table row's drill over the dashboard, titled by the tile and its value", async () => {
 		const drills = show();
 		const panel = await openRow();
-		expect(within(panel).getByRole("navigation").textContent).toContain("open");
+		expect(within(panel).queryByRole("complementary")).toBeNull();
+		expect((await within(panel).findByRole("navigation")).textContent).toContain("open");
 		expect(drills[0]?.state.path).toEqual(["status#0"]);
 		expect(await within(panel).findByText("Core")).toBeTruthy();
+		expect(drills).toHaveLength(1);
+	});
+
+	it("opens Records directly when a phone user chooses Rows", async () => {
+		vi.stubGlobal("matchMedia", (query: string) => ({
+			matches: query === "(max-width: 640px)",
+			addEventListener: () => {},
+			removeEventListener: () => {},
+		}));
+		try {
+			show();
+			fireEvent.click(await screen.findByRole("button", { name: "Rows behind By status" }));
+			expect(await screen.findByText("Fix login")).toBeTruthy();
+			expect(screen.queryByRole("button", { name: "View details" })).toBeNull();
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
+	it("dismisses the drawer from its backdrop and keeps a press that started inside it", async () => {
+		show();
+		const panel = await openRow();
+		const drawer = screen.getByRole("dialog", { name: "By status" });
+		fireEvent.pointerDown(await within(panel).findByRole("navigation"));
+		fireEvent.pointerUp(drawer);
+		expect(drawer.isConnected).toBe(true);
+		fireEvent.pointerDown(drawer);
+		fireEvent.pointerUp(drawer);
+		expect(screen.queryByRole("dialog")).toBeNull();
 	});
 
 	it("loads under Strict Mode, whose quick unmount and mount does not abort the read", async () => {
@@ -76,11 +106,11 @@ describe("<Dashboard> drills as is", () => {
 		const drills = show();
 		const number = await screen.findByRole("button", { name: /^1,234\. Open/u });
 		fireEvent.keyDown(number, { key: "Enter" });
-		expect(await screen.findByRole("complementary", { name: "Open tasks" })).toBeTruthy();
+		expect(await screen.findByRole("dialog", { name: "Open tasks" })).toBeTruthy();
 		expect(drills[0]?.state.path).toEqual(["num#0"]);
 	});
 
-	it("goes a step deeper from a Breakdown bar; Back walks up to the view it left, then closes", async () => {
+	it("goes a step deeper from a Breakdown bar; Back walks up to the view it left and Close returns to the board", async () => {
 		const changes: string[] = [];
 		show({
 			onViewChange: (view, { history }) => {
@@ -90,8 +120,8 @@ describe("<Dashboard> drills as is", () => {
 		const panel = await openRow();
 		fireEvent.click(await within(panel).findByRole("button", { name: /Core/u }));
 		expect(await within(panel).findByText("Fix login")).toBeTruthy();
-		fireEvent.click(within(panel).getByRole("button", { name: "‹ Back" }));
-		fireEvent.click(within(panel).getByRole("button", { name: "‹ Back" }));
+		fireEvent.click(within(panel).getByRole("button", { name: "Back" }));
+		fireEvent.click(within(panel).getByRole("button", { name: "Close" }));
 		expect(changes).toEqual([
 			"push:1",
 			"replace:1",
@@ -120,7 +150,7 @@ describe("<Dashboard> drills as is", () => {
 		const onItem = vi.fn<(item: unknown, context: unknown) => void>();
 		show({ itemHref: (item) => `/tasks/${item.id}`, onItem });
 		const panel = await openRow();
-		fireEvent.click(within(panel).getByRole("tab", { name: "Items" }));
+		fireEvent.click(within(panel).getByRole("tab", { name: "Records" }));
 		const link = await within(panel).findByRole("link", { name: /Fix login/u });
 		expect(link.getAttribute("href")).toBe("/tasks/t1");
 		fireEvent.click(link, { button: 0 });
@@ -161,7 +191,7 @@ describe("placing the parts", () => {
 		fireEvent.click(await screen.findByRole("button", { name: /^open, 3\. Open/u }));
 		const drawer = screen.getByTestId("drawer");
 		expect(await within(drawer).findByRole("complementary", { name: "Drawer" })).toBeTruthy();
-		expect(screen.queryByRole("complementary", { name: "By status" })).toBeNull();
+		expect(screen.queryByRole("dialog", { name: "By status" })).toBeNull();
 	});
 
 	it("drives a drill headless with useDrill", async () => {

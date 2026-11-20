@@ -59,10 +59,12 @@ app (Base UI or Radix), `npx derive-dashboards add filter-bar`.
 A widget's `kind` picks its tile (`number`, `table`, `list`, `line`, `bar`) and its `display`
 sets that tile's options, each typed (`docs/react.md`, Lists, Numbers and Tables). A number
 takes `value` and `secondary` (which entry is large, and a second figure under it); a table
-takes `bars`, `heat` and `compact`, and a viewer sorts it by a click on a header. An option
+takes `bars`, `heat`, `compact` and `comparisons`. For example, `comparisons: { Discount:
+["shown.coupon", "shown.plan"] }` opens the selected row by coupon, then by plan. Keys match
+raw group values exactly. Put free-text fields in the source’s `drill.prefer`. An option
 names a query entry by its own id, and a wrong name stops the server with the names it could
 be. On a dashboard in code, `display: { ... } satisfies DisplayOf<"table">` has the compiler
-check an option's name and type. Every tile with rows has a CSV button;
+check an option's name and type. A custom renderer opens the group with `drill.compare`. A host can catch `DashboardDocumentError` to read startup validation issues. Every tile with rows has a CSV button;
 `<DashboardsProvider csv={false}>` leaves it out, and `downloadCsv(title, csvOf(answer, messages))`
 saves the same file from a button of your own.
 

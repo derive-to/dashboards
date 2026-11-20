@@ -181,7 +181,7 @@ describe("tile answers", () => {
 		);
 		const row = screen.getByRole("link");
 		expect(row.getAttribute("href")).toBe("/a/ab%201");
-		expect(row.textContent).toBe("MCQ4 planMaya Chen312");
+		expect(row.textContent).toBe("MCQ4 planMaya ChenViews 312");
 		expect(links).toEqual(["/a/ab%201"]);
 	});
 

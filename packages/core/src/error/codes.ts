@@ -174,7 +174,7 @@ export const DRILL_REASONS = {
 export const DOCUMENT_REFUSALS = {
 	CONTROL_EXISTS: "A control with that id already exists.",
 	DOCUMENT_INVALID:
-		"A stored or code-defined dashboard document does not match the document schema.",
+		"A dashboard document does not match its schema, or a code-defined dashboard has a display option its widget or query cannot use.",
 	DOCUMENT_TOO_NEW:
 		"A dashboard document was written by a newer version of the library than this one.",
 	CONTROL_UNKNOWN: "The edit names a control that does not exist.",

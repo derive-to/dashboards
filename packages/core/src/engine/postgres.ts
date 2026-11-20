@@ -116,6 +116,7 @@ const recheck = (test: Fragment) => sql`(nullif(${test}, FALSE) IS NOT NULL)`;
 
 export const postgres: Dialect = {
 	id: "postgres",
+	groupingSets: true,
 	compile: compilePostgres,
 	cast: (value, type) => sql`CAST(${value} AS ${keyword(TYPES[type])})`,
 	fold: (text) => sql`${keyword(FOLD_FUNCTION)}(${text})`,

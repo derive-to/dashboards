@@ -1,4 +1,4 @@
-import type { DashAdapter, DashboardStore } from "@derive-to/dashboards-core";
+import type { DashAdapter, DashboardStore, Model } from "@derive-to/dashboards-core";
 import { applyDraft } from "./apply";
 import { discardDraft } from "./discard";
 import { startDraft } from "./drafts";
@@ -12,7 +12,7 @@ type Editing = Pick<
 >;
 
 /** A person's or an agent's own draft: opened, edited, stepped back, dropped. */
-export function draftMethods(db: DashAdapter): Editing {
+export function draftMethods(db: DashAdapter, model?: Model): Editing {
 	return {
 		getDraft: async (a) => {
 			const dashboard = await dashboardRow(db, a.tenant, { id: a.id });
@@ -20,7 +20,7 @@ export function draftMethods(db: DashAdapter): Editing {
 			return row === null || row.state !== "open" ? null : draftOf(row);
 		},
 		startDraft: (a) => startDraft(db, a),
-		applyDraft: (a) => applyDraft(db, a),
+		applyDraft: (a) => applyDraft(db, a, model),
 		discardDraft: (a) => discardDraft(db, a),
 		unpublished: (a) => unpublished(db, a),
 		undo: (a) => undo(db, a),

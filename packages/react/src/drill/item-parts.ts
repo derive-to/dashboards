@@ -16,13 +16,11 @@ export const columnShape = (c: ItemColumn) => ({
  * One value as a list shows it, labelled so a row reads on its own: a time as "Created Nov 9" in
  * the dashboard's zone, a number with its unit and label, a true field by its name.
  */
-function valueText(cell: Cell, column: ItemColumn, format: Format): string | undefined {
-	if (cell === null || cell === "") return undefined;
-	if (column.type === "time" && typeof cell === "string")
-		return `${column.label} ${formatInstantAt(cell, "day", format.locale, format.timeZone)}`;
-	if (typeof cell === "boolean") return cell ? column.label : undefined;
-	const text = formatCell(cell, columnShape(column), format);
-	return typeof cell === "string" ? text : `${column.label} ${text}`;
+function fieldMeta(cell: Cell, column: ItemColumn, value: string, format: Format) {
+	if (typeof cell === "boolean") return column.label;
+	if (typeof cell !== "string") return `${column.label} ${value}`;
+	if (column.type !== "time") return value;
+	return `${column.label} ${formatInstantAt(cell, "day", format.locale, format.timeZone)}`;
 }
 
 /** What a list row shows of an item: its title, up to three other values, its badge. */
@@ -32,36 +30,83 @@ export type ItemParts = Pick<RowContent, "title" | "meta" | "badge">;
 const untitled = (item: DrillItem, n: number, noun: string | undefined, format: Format) =>
 	format.messages.drillUntitled(item.key === undefined ? n : item.id, noun);
 
-/** An item's parts for a list, by the view's title and badge fields (Rules, section 7). */
+type RowAt = { n: number; noun?: string | undefined; date?: string | undefined };
+
+export function itemTitle(
+	titled: ItemColumn | undefined,
+	item: DrillItem,
+	row: RowAt,
+	format: Format,
+) {
+	const named = titled === undefined ? null : (item.values[titled.member] ?? null);
+	return titled === undefined || named === null || named === ""
+		? untitled(item, row.n, row.noun, format)
+		: formatCell(named, columnShape(titled), format);
+}
+
+/** The measure is the most informative field. The remaining fields follow the Records column order. */
+function detailColumns(view: DrillItemsView, date?: string) {
+	const excluded = new Set([
+		view.title,
+		view.badge?.member,
+		view.numerator?.flag,
+		date,
+		...(view.fixed ?? []),
+	]);
+	return view.columns
+		.filter((column) => !excluded.has(column.member))
+		.toSorted((a, b) => Number(b.member === view.value) - Number(a.member === view.value));
+}
+
+/** The compact record list compares the same field on every row, including where it is missing. */
+export function recordField(view: DrillItemsView) {
+	return detailColumns(view, sortDate(view)?.member)[0];
+}
+
+export function recordParts(view: DrillItemsView, item: DrillItem, row: RowAt, format: Format) {
+	const titled = view.columns.find((c) => c.member === view.title);
+	const title = itemTitle(titled, item, row, format);
+	const badge = badgeOf(
+		view,
+		item,
+		view.columns.find((c) => c.member === view.badge?.member),
+	);
+	return { title, ...(badge ? { badge } : {}), ...dateOf(row.date, titled, item, format) };
+}
+
+/** Additional values for hosts that supply their own record renderer. */
 export function itemParts(
 	view: DrillItemsView,
 	item: DrillItem,
-	row: { n: number; noun?: string | undefined },
+	row: RowAt,
 	format: Format,
 ): ItemParts {
-	const text = (c: ItemColumn) => valueText(item.values[c.member] ?? null, c, format);
-	const titled = view.columns.find((c) => c.member === view.title);
-	const named = titled === undefined ? null : (item.values[titled.member] ?? null);
-	const title =
-		titled === undefined || named === null || named === ""
-			? untitled(item, row.n, row.noun, format)
-			: formatCell(named, columnShape(titled), format);
-	const badgeColumn = view.columns.find((c) => c.member === view.badge?.member);
-	const fixed = new Set(view.fixed ?? []);
-	// The line's own value (a sum's, an average's) always shows, before the other fields.
-	const meta = view.columns
-		.filter(
-			(c) =>
-				c !== titled &&
-				c !== badgeColumn &&
-				c.member !== view.numerator?.flag &&
-				!fixed.has(c.member),
-		)
-		.toSorted((a, b) => Number(b.member === view.value) - Number(a.member === view.value))
-		.flatMap((c) => text(c) ?? [])
+	const meta = detailColumns(view)
+		.flatMap((c) => {
+			const cell = item.values[c.member];
+			if (cell === null || cell === undefined || cell === "" || cell === false) return [];
+			return [fieldMeta(cell, c, formatCell(cell, columnShape(c), format), format)];
+		})
 		.slice(0, 3);
-	const badge = badgeOf(view, item, badgeColumn);
-	return badge === undefined ? { title, meta } : { title, meta, badge };
+	return { ...recordParts(view, item, row, format), meta };
+}
+
+/** Only a visible time field can supply the date alongside a record name. */
+export function sortDate(view: DrillItemsView) {
+	const sorted = view.sorted;
+	if (sorted?.time !== true || sorted.member === view.title) return;
+	return view.columns.find((c) => c.member === sorted.member && c.type === "time");
+}
+
+/** The sort date beside a record title, unless the title already gives it. */
+function dateOf(
+	member: string | undefined,
+	titled: ItemColumn | undefined,
+	item: DrillItem,
+	format: Format,
+) {
+	const value = member === undefined || member === titled?.member ? undefined : item.values[member];
+	return typeof value === "string" ? { value: formatCell(value, { type: "time" }, format) } : {};
 }
 
 /** A ratio's numerator name, on a row its numerator counts. */
@@ -79,23 +124,4 @@ function badgeOf(view: DrillItemsView, item: DrillItem, column: ItemColumn | und
 	if (typeof value !== "string" || value === "") return;
 	const tone = view.badge?.tones?.[value];
 	return { text: value, ...(tone === undefined ? {} : { tone }) };
-}
-
-const MODE_KEY = "dd-items-mode:";
-
-/** The viewer's own choice of list or table for a source, kept in this browser only. */
-export function readMode(source: string): "list" | "table" {
-	try {
-		return globalThis.localStorage?.getItem(`${MODE_KEY}${source}`) === "table" ? "table" : "list";
-	} catch {
-		return "list";
-	}
-}
-
-export function writeMode(source: string, mode: "list" | "table"): void {
-	try {
-		globalThis.localStorage?.setItem(`${MODE_KEY}${source}`, mode);
-	} catch {
-		// A browser that keeps nothing (a private window) still shows the choice until reload.
-	}
 }

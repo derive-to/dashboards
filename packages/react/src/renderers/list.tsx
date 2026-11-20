@@ -8,7 +8,7 @@ import {
 import type { ReactNode } from "react";
 import { isValue } from "../columns";
 import type { LinkComponent } from "../context";
-import { formatCell } from "../format";
+import { formatCell, rawCellText } from "../format";
 import { RowBody } from "../RowBody";
 import { answerIds } from "./entries";
 import type { TileRendererProps } from "./index";
@@ -79,12 +79,12 @@ const text = ({ cells, at, props }: Line, id: string | undefined): string => {
 const linkOf = (template: string, line: Line): string | undefined => {
 	let missing = false;
 	const href = template.replaceAll(/\{([^}]+)\}/gu, (_, id: string) => {
-		const cell = line.cells[line.at(id)];
-		if (cell === undefined || cell === null || isMark(cell)) {
+		const raw = rawCellText(line.cells[line.at(id)]);
+		if (raw === undefined) {
 			missing = true;
 			return "";
 		}
-		return encodeURIComponent(typeof cell === "object" ? cell.v : String(cell));
+		return encodeURIComponent(raw);
 	});
 	return missing ? undefined : href;
 };
@@ -121,13 +121,14 @@ export function ListTile(props: TileRendererProps) {
 					meta: shown.subtitle.map((id) => text(line, id)).filter(Boolean),
 					lead: shown.avatar === undefined ? undefined : initials(text(line, shown.avatar)),
 					value: text(line, shown.meta),
+					valueLabel: answer.columns[at(shown.meta)]?.label,
 				};
-				const body = <RowBody row={row} family="lines" />;
+				const body = <RowBody row={row} />;
 				const href = shown.href === undefined ? undefined : linkOf(shown.href, line);
 				return (
 					<li key={JSON.stringify(cells)}>
 						{href === undefined ? (
-							<div className="dd-lines-row" {...props.drill?.props(cells)}>
+							<div className="dd-lines-row" {...props.drill?.props(cells, shown.meta)}>
 								{body}
 							</div>
 						) : (

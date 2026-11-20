@@ -22,6 +22,8 @@ export type SqlType =
  */
 export interface Dialect {
 	readonly id: "postgres" | "sqlite";
+	/** Supports GROUPING SETS and GROUPING() for one-statement top groups, Other and the total. */
+	readonly groupingSets?: true;
 	compile(fragment: Fragment): Sql;
 	cast(value: Fragment, type: SqlType): Fragment;
 	/** Unicode simple case folding, from core's table. */

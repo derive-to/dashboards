@@ -84,7 +84,7 @@ export const TOOLTIP = {
 	contentStyle: {
 		background: "var(--dd-surface)",
 		border: "1px solid var(--dd-line)",
-		borderRadius: "var(--dd-radius)",
+		borderRadius: "var(--dd-tooltip-radius, 5px)",
 		color: "var(--dd-ink)",
 	},
 	labelStyle: { color: "var(--dd-muted)" },

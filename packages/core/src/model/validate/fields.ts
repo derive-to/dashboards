@@ -31,7 +31,7 @@ function distance(a: string, b: string): number {
 }
 
 /** The known field a misspelled one most likely meant: at most two edits away, and under half its letters. */
-function nearest(key: string, known: readonly string[]): string | undefined {
+export function nearest(key: string, known: readonly string[]): string | undefined {
 	const scored = known.map((name) => ({
 		name,
 		edits: distance(key.toLowerCase(), name.toLowerCase()),

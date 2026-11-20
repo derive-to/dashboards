@@ -2,10 +2,10 @@
 @layer derive-dashboards {
 	/* Derive Dashboards: an optional theme. Every class is dd-*, every value a variable you can override. */
 	:root {
-		--dd-bg: #ffffff;
+		--dd-bg: #f7f8fa;
 		--dd-surface: #ffffff;
 		--dd-ink: #18181b;
-		--dd-muted: #71717a;
+		--dd-muted: #626571;
 		--dd-line: #e4e4e7;
 		--dd-accent: #2563eb;
 		--dd-accent-soft: #dbeafe;
@@ -16,6 +16,8 @@
 		--dd-warn-soft: #fef3c7;
 		--dd-panel: 320px;
 		--dd-radius: 10px;
+		--dd-tooltip-radius: 5px;
+		--dd-card-shadow: 0 1px 2px rgb(20 27 40 / 5%);
 		--dd-gap: 16px;
 		--dd-row: 72px;
 		--dd-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -30,7 +32,9 @@
 	   class="dark" on <html> (next-themes, shadcn, Tailwind's class strategy) is dark too. */
 	@media (prefers-color-scheme: dark) {
 		:root[data-theme="system"] {
+			color-scheme: dark;
 			--dd-bg: #09090b;
+			--dd-card-shadow: 0 1px 2px rgb(0 0 0 / 24%);
 			--dd-surface: #18181b;
 			--dd-ink: #fafafa;
 			--dd-muted: #a1a1aa;
@@ -42,18 +46,20 @@
 			--dd-good-soft: #14321f;
 			--dd-warn: #fbbf24;
 			--dd-warn-soft: #3a2a0a;
-			--dd-series-1: #3987e5;
-			--dd-series-2: #f07544;
-			--dd-series-3: #199e70;
-			--dd-series-4: #c98500;
-			--dd-series-5: #ec406a;
-			--dd-series-6: #a885d7;
+			--dd-series-1: #91bcf5;
+			--dd-series-2: #d0947b;
+			--dd-series-3: #6ea59b;
+			--dd-series-4: #d9c68e;
+			--dd-series-5: #e8aeca;
+			--dd-series-6: #ae9dc9;
 			--dd-other: #93939e;
 		}
 	}
 	:root[data-theme="dark"],
 	:root.dark:not([data-theme="light"]) {
+		color-scheme: dark;
 		--dd-bg: #09090b;
+		--dd-card-shadow: 0 1px 2px rgb(0 0 0 / 24%);
 		--dd-surface: #18181b;
 		--dd-ink: #fafafa;
 		--dd-muted: #a1a1aa;
@@ -65,15 +71,16 @@
 		--dd-good-soft: #14321f;
 		--dd-warn: #fbbf24;
 		--dd-warn-soft: #3a2a0a;
-		--dd-series-1: #3987e5;
-		--dd-series-2: #f07544;
-		--dd-series-3: #199e70;
-		--dd-series-4: #c98500;
-		--dd-series-5: #ec406a;
-		--dd-series-6: #a885d7;
+		--dd-series-1: #91bcf5;
+		--dd-series-2: #d0947b;
+		--dd-series-3: #6ea59b;
+		--dd-series-4: #d9c68e;
+		--dd-series-5: #e8aeca;
+		--dd-series-6: #ae9dc9;
 		--dd-other: #93939e;
 	}
 	.dd-dashboard {
+		background: var(--dd-bg);
 		font-family: var(--dd-font);
 		color: var(--dd-ink);
 		display: flex;
@@ -213,7 +220,8 @@
 	}
 	/* The dashboard's title ends in an ellipsis before the header's buttons, and keeps a few words. */
 	.dd-title {
-		font-size: 20px;
+		font-size: clamp(22px, 2vw, 28px);
+		letter-spacing: -0.03em;
 		font-weight: 600;
 		margin: 0;
 		flex: 1 1 12ch;
@@ -228,21 +236,27 @@
 	}
 	.dd-tabs {
 		display: flex;
-		gap: 4px;
+		overflow-x: auto;
+		scrollbar-width: thin;
+		gap: 8px;
 		border-bottom: 1px solid var(--dd-line);
 	}
 	.dd-tabs button {
 		background: none;
 		border: 0;
-		padding: 8px 12px;
+		padding: 9px 8px;
+		flex: none;
 		color: var(--dd-muted);
-		font: inherit;
+		font-family: var(--dd-font);
+		font-size: 14px;
+		font-weight: 500;
+		line-height: 1.4;
 		cursor: pointer;
 		border-bottom: 2px solid transparent;
 	}
 	.dd-tabs button[aria-selected="true"] {
 		color: var(--dd-ink);
-		border-bottom-color: var(--dd-ink);
+		border-bottom-color: var(--dd-accent);
 	}
 	.dd-filters {
 		display: flex;
@@ -384,7 +398,8 @@
 		background: var(--dd-surface);
 		border: 1px solid var(--dd-line);
 		border-radius: var(--dd-radius);
-		padding: 14px 16px;
+		padding: 15px 18px;
+		box-shadow: var(--dd-card-shadow);
 	}
 	.dd-tile[aria-busy="true"] .dd-tile-body {
 		opacity: 0.6;
@@ -431,9 +446,11 @@
 		margin-inline-start: auto;
 	}
 	.dd-tile-title {
-		font-size: 13px;
+		font-size: 17px;
+		line-height: 1.35;
+		letter-spacing: -0.015em;
 		font-weight: 600;
-		color: var(--dd-muted);
+		color: var(--dd-ink);
 		margin: 0;
 		flex: 1 1 8ch;
 		min-width: min(8ch, 100%);
@@ -441,8 +458,29 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
+	.dd-cell[data-kind="number"] .dd-tile {
+		justify-content: center;
+	}
+	/* A metric has a label and a value. Lighter framing sets it apart from plots and records. */
+	.dd-dashboard[data-editing="false"] .dd-cell[data-kind="number"] .dd-tile {
+		background: transparent;
+		border-color: transparent;
+		border-radius: 0;
+		box-shadow: none;
+		justify-content: start;
+		padding-block-start: 20px;
+	}
+	.dd-cell[data-kind="number"] .dd-tile-body {
+		flex: 0 1 auto;
+	}
+	.dd-cell[data-kind="number"] .dd-tile-title {
+		font-size: 13px;
+		color: var(--dd-muted);
+		letter-spacing: 0;
+		white-space: normal;
+	}
 	.dd-tile-span {
-		font-size: 11px;
+		font-size: 12px;
 		color: var(--dd-muted);
 		margin: 0 0 4px;
 	}
@@ -486,7 +524,9 @@
 		container-type: inline-size;
 	}
 	.dd-number-value {
-		font-size: clamp(20px, 16cqi, 40px);
+		font-size: clamp(20px, 14cqi, 32px);
+		line-height: 1.15;
+		letter-spacing: -0.035em;
 		font-weight: 600;
 		font-variant-numeric: tabular-nums;
 		white-space: nowrap;
@@ -498,7 +538,7 @@
 		font-size: 13px;
 	}
 	/*
-	 * A table. Its header is small, set in capitals and muted, so it reads as a label and the
+	 * A table. Its header is compact and muted, so it reads as a label and the
 	 * rows as the data; it stays in sight while the tile scrolls. Rows are parted by a rule at
 	 * half the header rule's strength and washed under the pointer. Words keep to one line and
 	 * are cut with an ellipsis (a cut text's whole self is its title); numbers are never cut.
@@ -507,7 +547,7 @@
 		width: 100%;
 		border-collapse: separate;
 		border-spacing: 0;
-		font-size: 13px;
+		font-size: 14px;
 		font-variant-numeric: tabular-nums;
 	}
 	.dd-table th,
@@ -522,10 +562,9 @@
 		z-index: 1;
 		background: var(--dd-surface);
 		color: var(--dd-muted);
-		font-size: 11px;
+		font-size: 12px;
 		font-weight: 600;
-		letter-spacing: 0.05em;
-		text-transform: uppercase;
+		line-height: 1.3;
 		vertical-align: bottom;
 		border-bottom-color: var(--dd-line);
 		/* A name keeps to one line; a long one (`data-long`) breaks over lines of even length before the table outgrows its tile. */
@@ -540,20 +579,14 @@
 		color: var(--dd-ink);
 		font-weight: 500;
 	}
-	/*
-	 * The first column of words names the row: it is a little heavier, and it takes the room the
-	 * other columns leave, cut to that room, so the numbers keep theirs and stay in sight.
-	 */
-	.dd-table tbody td:first-child:not([data-numeric="true"]) {
-		inline-size: 100%;
-		max-inline-size: 0;
-		font-weight: 500;
+	/* The browser shares the row between its actual headings and values. Long names may wrap. */
+	.dd-table tbody :is(td, th[scope="row"]):first-child:not([data-numeric="true"]) {
+		font-weight: 600;
 	}
-	.dd-table tbody td:first-child:not([data-numeric="true"]) .dd-table-text {
-		max-inline-size: none;
-	}
-	.dd-table thead th:first-child:not([data-numeric="true"]) {
-		min-inline-size: 14ch;
+	.dd-table:not([data-layout="cards"]) tbody :is(td, th[scope="row"]):first-child .dd-table-text {
+		max-inline-size: 26ch;
+		white-space: normal;
+		overflow-wrap: anywhere;
 	}
 	.dd-table tbody tr:last-child > * {
 		border-bottom: 0;
@@ -566,6 +599,7 @@
 	}
 	/* A number is never broken over two lines; a long header may be, before the table outgrows its tile. */
 	.dd-table td[data-numeric="true"] {
+		font-weight: 500;
 		white-space: nowrap;
 	}
 	.dd-table [data-empty="true"] {
@@ -649,8 +683,7 @@
 		align-items: center;
 		justify-content: flex-end;
 		gap: 8px;
-		/* Room before the bar, three times what parts it from its number, so it reads as that number's and not the last column's. */
-		margin-inline-start: 24px;
+		margin-inline-start: 4px;
 	}
 	.dd-table-bar-track {
 		inline-size: 56px;
@@ -684,16 +717,18 @@
 	 * series' colour, from a faint tint to a shade never so deep that the ink on it is hard to read.
 	 */
 	.dd-table td[data-heat="true"] {
+		color: var(--dd-ink);
+		font-weight: 600;
 		background: color-mix(
 			in srgb,
-			var(--dd-series-1, var(--dd-accent)) calc(6% + var(--dd-heat) * 38%),
+			var(--dd-series-1, var(--dd-accent)) calc(5% + var(--dd-heat) * 29%),
 			transparent
 		);
 	}
 	.dd-table tbody tr:hover > td[data-heat="true"] {
 		background: color-mix(
 			in srgb,
-			var(--dd-series-1, var(--dd-accent)) calc(11% + var(--dd-heat) * 38%),
+			var(--dd-series-1, var(--dd-accent)) calc(9% + var(--dd-heat) * 29%),
 			transparent
 		);
 	}
@@ -741,20 +776,26 @@
 	 * fits every table. Where its columns do not fit a tile that is not narrow, it scrolls
 	 * sideways under its first column, which stays in sight with a rule at its edge.
 	 */
-	.dd-table[data-layout="scroll"] :is(thead th, tbody td, tbody th[colspan="1"]):first-child {
+	.dd-table[data-layout="scroll"]
+	:is(thead th, tbody td, tbody th[scope="row"]:not([colspan]), tbody th[colspan="1"]):first-child {
 		position: sticky;
 		inset-inline-start: 0;
 		background: var(--dd-surface);
 		border-inline-end: 1px solid var(--dd-line);
 	}
 	/* The pinned cells are over the cells that pass under them, and the pinned header over both. */
-	.dd-table[data-layout="scroll"] tbody :is(td, th[colspan="1"]):first-child {
+	.dd-table[data-layout="scroll"]
+		tbody
+		:is(td, th[scope="row"]:not([colspan]), th[colspan="1"]):first-child {
 		z-index: 1;
 	}
 	.dd-table[data-layout="scroll"] thead th:first-child {
 		z-index: 2;
 	}
-	.dd-table[data-layout="scroll"] tbody tr:hover > :is(td, th[colspan="1"]):first-child {
+	.dd-table[data-layout="scroll"]
+		tbody
+		tr:hover
+		> :is(td, th[scope="row"]:not([colspan]), th[colspan="1"]):first-child {
 		background: linear-gradient(var(--dd-hover), var(--dd-hover)) var(--dd-surface);
 	}
 	/*
@@ -762,13 +803,15 @@
 	 * background, with a patch of the surface that rides on the table's last column and covers
 	 * the shade once that column is in sight.
 	 */
-	.dd-tile-body:has(> .dd-table[data-layout="scroll"]) {
+	.dd-tile-body:has(> .dd-table[data-layout="scroll"]),
+	.dd-comparison-scroll {
 		background:
 			linear-gradient(to left, var(--dd-surface) 40%, transparent) right / 40px 100% no-repeat local,
 			linear-gradient(to left, color-mix(in srgb, var(--dd-ink) 10%, transparent), transparent)
 			right / 14px 100% no-repeat scroll;
 	}
-	.dd-tile-body:has(> .dd-table[data-layout="scroll"]):dir(rtl) {
+	.dd-tile-body:has(> .dd-table[data-layout="scroll"]):dir(rtl),
+	.dd-comparison-scroll:dir(rtl) {
 		background:
 			linear-gradient(to right, var(--dd-surface) 40%, transparent) left / 40px 100% no-repeat local,
 			linear-gradient(to right, color-mix(in srgb, var(--dd-ink) 10%, transparent), transparent)
@@ -812,7 +855,9 @@
 		border: 0;
 		white-space: normal;
 	}
-	.dd-table[data-layout="cards"] tbody td:first-child:not([data-numeric="true"]) {
+	.dd-table[data-layout="cards"]
+		tbody
+		:is(td, th[scope="row"]):first-child:not([data-numeric="true"]) {
 		inline-size: auto;
 		max-inline-size: none;
 		font-weight: 600;
@@ -827,7 +872,10 @@
 		font-weight: 400;
 		text-align: start;
 	}
-	.dd-table[data-layout="cards"] tbody td:first-child:not([data-numeric="true"]) .dd-table-label {
+	.dd-table[data-layout="cards"]
+		tbody
+		:is(td, th[scope="row"]):first-child:not([data-numeric="true"])
+		.dd-table-label {
 		display: none;
 	}
 	/* A value sits at the end of its line, on the next when its name leaves it no room, and breaks before it is cut. */
@@ -839,7 +887,7 @@
 		overflow-wrap: anywhere;
 		text-align: end;
 	}
-	.dd-table[data-layout="cards"] tbody td:first-child .dd-table-text {
+	.dd-table[data-layout="cards"] tbody :is(td, th[scope="row"]):first-child .dd-table-text {
 		margin-inline-start: 0;
 		text-align: start;
 	}
@@ -868,25 +916,27 @@
 		border-radius: 4px;
 		background: color-mix(
 			in srgb,
-			var(--dd-series-1, var(--dd-accent)) calc(6% + var(--dd-heat) * 38%),
+			var(--dd-series-1, var(--dd-accent)) calc(5% + var(--dd-heat) * 29%),
 			transparent
 		);
 	}
 	.dd-lines {
+		container: dd-list / inline-size;
 		list-style: none;
 		margin: 0;
 		padding: 0;
 		font-size: 13px;
 	}
 	.dd-lines li + li {
-		border-top: 1px solid var(--dd-line);
+		border-top: 1px solid var(--dd-line-soft);
 	}
 	.dd-lines-row {
 		display: grid;
 		grid-template-columns: auto minmax(0, 1fr) auto;
 		align-items: center;
-		gap: 10px;
-		padding: 7px 2px;
+		gap: 3px 8px;
+		padding: 9px 2px;
+		line-height: 1.4;
 		color: inherit;
 		text-decoration: none;
 		border-radius: 6px;
@@ -918,7 +968,7 @@
 		text-overflow: ellipsis;
 	}
 	.dd-lines-title {
-		font-weight: normal;
+		font-weight: 600;
 	}
 	.dd-lines-sub {
 		color: var(--dd-muted);
@@ -929,9 +979,33 @@
 	}
 	.dd-lines-meta {
 		grid-column: 3;
+		font-size: 12px;
 		color: var(--dd-muted);
 		font-variant-numeric: tabular-nums;
 		white-space: nowrap;
+	}
+	.dd-lines-row:not(:has(.dd-lines-avatar)) .dd-lines-text {
+		grid-column: 1 / 3;
+	}
+	@container dd-list (max-width: 23rem) {
+		.dd-lines-meta {
+			grid-column: 2 / -1;
+			grid-row: 2;
+			white-space: normal;
+			overflow-wrap: anywhere;
+		}
+		.dd-lines-row:not(:has(.dd-lines-avatar)) .dd-lines-meta {
+			grid-column: 1 / -1;
+		}
+		.dd-lines-text {
+			grid-column-end: -1;
+		}
+		.dd-lines-row:not(:has(.dd-lines-avatar)) .dd-lines-text {
+			grid-column-end: -1;
+		}
+	}
+	.dd-lines-meta:empty {
+		display: none;
 	}
 	/* Move up and Move down stand in for the grip where tiles stack. */
 	.dd-phone-only {
@@ -968,6 +1042,15 @@
 		.dd-cell[data-kind="number"] {
 			min-height: 0;
 		}
+		.dd-number {
+			flex-flow: row wrap;
+			align-items: baseline;
+			gap: 3px 12px;
+		}
+		.dd-number-value {
+			max-width: 100%;
+			font-size: clamp(20px, 12cqi, 26px);
+		}
 	}
 	fieldset.dd-control {
 		border: 0;
@@ -999,14 +1082,13 @@
 		color: var(--dd-muted);
 	}
 	:root {
-		/* A fixed order checked for color-blind separation (adjacent pairs) on a light surface:
-		   blue, orange, aqua, yellow, magenta, green. The dark steps sit in the dark blocks. */
-		--dd-series-1: #0074d6;
-		--dd-series-2: #ac3700;
-		--dd-series-3: #007c55;
-		--dd-series-4: #734219;
-		--dd-series-5: #ce397c;
-		--dd-series-6: #714fad;
+		/* The palette law checks each pair in normal and simulated colour vision, in both themes. */
+		--dd-series-1: #4c6ba7;
+		--dd-series-2: #a3664c;
+		--dd-series-3: #2d5b51;
+		--dd-series-4: #675522;
+		--dd-series-5: #946379;
+		--dd-series-6: #6e5b86;
 	}
 	.dd-tile-note {
 		margin: 6px 0 0;
@@ -1304,7 +1386,7 @@
 		padding-inline-end: 26px;
 		text-align: start;
 		cursor: pointer;
-		background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2371717a' stroke-width='1.5'/%3E%3C/svg%3E");
+		background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23626571' stroke-width='1.5'/%3E%3C/svg%3E");
 		background-repeat: no-repeat;
 		background-position: right 9px center;
 	}
@@ -2023,14 +2105,62 @@
 		}
 	}
 
-	/*
-	 * Drill-in: the rows behind a mark, in the side panel review and history use, wider for its
-	 * lists. A mark that opens shows a pointer and a focus ring; on a phone the panel is the page.
-	 */
-	@media (min-width: 901px) {
-		.dd-dashboard[data-drill="true"] {
-			grid-template-columns: minmax(0, 1fr) var(--dd-drill-panel, 400px);
-		}
+	/* The native dialog takes focus without changing the board's available width. */
+	html:has(.dd-drill-drawer:modal) {
+		overflow: hidden;
+		scrollbar-gutter: auto;
+	}
+	body:has(.dd-drill-drawer[data-gutter]:modal) {
+		overflow: hidden;
+		scrollbar-gutter: stable;
+	}
+	.dd-drill-drawer {
+		position: fixed;
+		inset: 0;
+		box-sizing: border-box;
+		inline-size: 100%;
+		block-size: 100%;
+		max-inline-size: none;
+		max-block-size: none;
+		border: 0;
+		margin: 0;
+		padding: 0;
+		background: transparent;
+		color: var(--dd-ink);
+		font-family: var(--dd-font);
+	}
+	.dd-drill-drawer::backdrop {
+		background: rgb(22 25 32 / 24%);
+	}
+	.dd-drill-drawer > .dd-drill {
+		position: relative;
+		inset: auto;
+		inline-size: min(100%, var(--dd-drill-panel, 496px));
+		block-size: 100%;
+		max-block-size: none;
+		margin-inline-start: auto;
+		padding: 0 clamp(18px, 3vw, 32px) 28px;
+		border: 0;
+		border-inline-start: 1px solid var(--dd-line);
+		border-radius: 0;
+		box-shadow: -8px 0 32px rgb(0 0 0 / 8%);
+		overscroll-behavior: contain;
+		scrollbar-gutter: stable;
+	}
+	.dd-drill-drawer .dd-drill-head {
+		position: sticky;
+		inset-block-start: 0;
+		z-index: 3;
+		min-block-size: 60px;
+		background: var(--dd-surface);
+		border-block-end: 1px solid var(--dd-line-soft);
+	}
+	.dd-drill-drawer .dd-drill-value {
+		padding-block: 14px 12px;
+	}
+	.dd-drill-drawer .dd-drill .dd-items {
+		max-block-size: none;
+		overflow: visible;
 	}
 	[data-drill]:is(tr, div, rect, path, g) {
 		cursor: pointer;
@@ -2045,9 +2175,43 @@
 	}
 	.dd-drill {
 		container: dd-drill / inline-size;
+		box-sizing: border-box;
+		padding: 18px;
+		gap: 12px;
+		box-shadow: var(--dd-card-shadow);
 	}
 	.dd-drill-head {
+		justify-content: flex-start;
 		gap: 8px;
+	}
+	.dd-drill-trail {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		min-inline-size: 0;
+		gap: 2px 8px;
+		overflow-wrap: anywhere;
+	}
+	.dd-drill-icon {
+		display: inline-grid;
+		place-items: center;
+		flex: none;
+		border: 0;
+		border-radius: 6px;
+		inline-size: 36px;
+		block-size: 36px;
+		padding: 0;
+		font: 400 23px / 1 var(--dd-font);
+		color: var(--dd-muted);
+		background: transparent;
+		cursor: pointer;
+	}
+	.dd-drill-icon:hover {
+		color: var(--dd-ink);
+		background: var(--dd-hover);
+	}
+	.dd-drill-close {
+		margin-inline-start: auto;
 	}
 	.dd-drill-controls {
 		display: flex;
@@ -2097,13 +2261,11 @@
 	.dd-drill-head h3:focus {
 		outline: none;
 	}
-	.dd-drill-head h3:focus-visible {
+	.dd-drill-head h3:focus-visible,
+	.dd-tile-title:focus-visible {
 		outline: 2px solid var(--dd-accent);
 		outline-offset: 2px;
 		border-radius: 4px;
-	}
-	.dd-tile-title:focus {
-		outline: none;
 	}
 	.dd-tile[data-drilling] {
 		box-shadow: 0 0 0 2px var(--dd-accent);
@@ -2116,6 +2278,30 @@
 		color: var(--dd-muted);
 		font-size: 12px;
 		margin: 0;
+	}
+	.dd-drill-trend {
+		margin: 0;
+	}
+	.dd-drill-trend figcaption,
+	.dd-drill-axis {
+		display: flex;
+		gap: 8px;
+		align-items: baseline;
+		color: var(--dd-muted);
+		font-size: 12px;
+	}
+	.dd-drill-trend figcaption strong {
+		color: var(--dd-ink);
+		font-size: 15px;
+	}
+	.dd-drill-axis {
+		justify-content: space-between;
+		border-top: 1px solid var(--dd-line);
+		padding-top: 5px;
+	}
+	.dd-drill-columns:not([data-hovering]) li[data-active="true"] .dd-drill-column,
+	.dd-drill-columns[data-hovering] li:hover .dd-drill-column {
+		outline: 1px solid var(--dd-ink);
 	}
 	.dd-drill-columns {
 		display: flex;
@@ -2150,8 +2336,12 @@
 	.dd-drill-column[data-negative="true"] {
 		background: var(--dd-negative, var(--dd-other));
 	}
-	.dd-drill-columns button:is(:hover, :focus-visible) .dd-drill-column {
-		outline: 2px solid var(--dd-ink);
+	.dd-drill-column[data-partial] {
+		background-image: repeating-linear-gradient(
+			135deg,
+			transparent 0 3px,
+			var(--dd-surface) 3px 4px
+		);
 	}
 	.dd-drill[data-peek="true"] {
 		position: fixed;
@@ -2169,19 +2359,16 @@
 	a.dd-item-cell {
 		color: var(--dd-accent);
 	}
-	.dd-item-lead {
-		display: none;
-	}
-	.dd-item-value {
-		color: var(--dd-muted);
-		font-variant-numeric: tabular-nums;
-	}
+
 	.dd-drill-head h3 {
-		flex: 1;
+		font-size: 14px;
+		font-weight: 550;
+		color: var(--dd-muted);
+		overflow-wrap: anywhere;
+	}
+	.dd-drill-crumbs {
 		min-inline-size: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		font-size: 14px;
 	}
 	.dd-drill-crumbs ol {
 		display: flex;
@@ -2192,9 +2379,10 @@
 		list-style: none;
 		color: var(--dd-muted);
 	}
-	.dd-drill-crumbs li + li::before {
-		content: "›";
-		margin-inline-end: 4px;
+	.dd-drill-crumbs li::before {
+		content: "/";
+		color: var(--dd-muted);
+		margin-inline-end: 8px;
 	}
 	.dd-drill-crumbs button {
 		font: inherit;
@@ -2208,49 +2396,125 @@
 		color: var(--dd-ink);
 		font-weight: 600;
 	}
+	.dd-drill-root {
+		background: none;
+		border: 0;
+		color: inherit;
+		cursor: pointer;
+		font: inherit;
+		max-width: 100%;
+		overflow: hidden;
+		padding: 0;
+		text-overflow: ellipsis;
+		white-space: normal;
+		text-align: start;
+	}
+	.dd-drill-root:hover {
+		text-decoration: underline;
+	}
+	.dd-drill-crumbs small {
+		color: var(--dd-muted);
+		font-size: inherit;
+	}
+	.dd-drill-value {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 4px 12px;
+	}
 	.dd-drill-value p {
 		margin: 0;
+		font-weight: 475;
 		color: var(--dd-muted);
+		line-height: 1.45;
 	}
-	.dd-drill-value strong {
-		font-size: 22px;
-		color: var(--dd-ink);
+	.dd-drill-value > :is(.dd-drill-stat, .dd-tile-note) {
+		flex-basis: 100%;
 	}
-	.dd-drill-tabs,
-	.dd-drill-modes {
+	.dd-drill-value .dd-drill-stat {
+		margin-block-end: 5px;
+		font-size: 20px;
 		display: flex;
+		align-items: baseline;
+		flex-wrap: wrap;
+		gap: 2px 8px;
+		color: var(--dd-ink);
+		font-weight: 600;
+	}
+	.dd-drill-value p:not(.dd-drill-stat) + .dd-drill-period {
+		padding-inline-start: 12px;
+		border-inline-start: 1px solid var(--dd-line);
+	}
+	.dd-drill-stat strong {
+		font-size: 38px;
+		font-weight: 600;
+		line-height: 1.15;
+		letter-spacing: -0.03em;
+		font-variant-numeric: tabular-nums;
+	}
+	.dd-drill-tabs {
+		display: flex;
+		flex-wrap: wrap;
 		gap: 4px;
 		border-block-end: 1px solid var(--dd-line);
 	}
 	.dd-drill-tabs button,
-	.dd-drill-modes button {
-		font: inherit;
-		padding: 6px 8px;
+	.dd-record-pager button,
+	.dd-records-switch {
+		font: 550 14px / 1.35 var(--dd-font);
+		padding: 8px;
 		color: var(--dd-muted);
 		background: none;
 		border: 0;
-		border-block-end: 2px solid transparent;
 		cursor: pointer;
 	}
-	.dd-drill-tabs [aria-selected="true"],
-	.dd-drill-modes [aria-pressed="true"] {
+	.dd-drill-tabs button {
+		min-block-size: 42px;
+		border-block-end: 2px solid transparent;
+	}
+	.dd-drill-tabs [aria-selected="true"] {
 		color: var(--dd-ink);
-		border-block-end-color: var(--dd-ink);
+		border-block-end-color: var(--dd-accent);
 	}
 	.dd-drill-tabs button:disabled {
 		cursor: not-allowed;
 		opacity: 0.5;
 	}
-	.dd-drill-modes {
-		border: 0;
-		margin: 0;
-		padding: 0;
-		min-inline-size: 0;
+	.dd-record-pager {
+		display: flex;
 		justify-content: flex-end;
+		gap: 8px;
+	}
+	.dd-record-pager button[aria-disabled="true"] {
+		opacity: 0.55;
+		cursor: default;
+	}
+	.dd-drill-records-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 6px;
+		margin-block: 2px 10px;
+	}
+	.dd-records-switch {
+		color: var(--dd-accent);
+		font-size: 13px;
+		padding-inline: 4px;
+	}
+	.dd-records-switch:hover {
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+	.dd-drill-records-head .dd-records-count {
+		margin: 0;
+		color: var(--dd-muted);
+		font-size: 12px;
 	}
 	.dd-drill-by select {
-		font: inherit;
-		padding: 2px 6px;
+		font: 550 14px / 1.4 var(--dd-font);
+		max-inline-size: 100%;
+		padding: 5px 8px;
 		border: 1px solid var(--dd-line);
 		border-radius: 6px;
 		background: var(--dd-surface);
@@ -2258,7 +2522,11 @@
 	}
 	.dd-drill-bars,
 	.dd-items,
-	.dd-drill-operands,
+	.dd-drill-operands {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+	}
 	.dd-drill-body[data-updating] {
 		opacity: 0.55;
 		transition: opacity 120ms;
@@ -2272,15 +2540,26 @@
 		padding: 0;
 		list-style: none;
 	}
+	.dd-drill-bars {
+		display: grid;
+		grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) minmax(0, max-content);
+		column-gap: 8px;
+	}
+	.dd-drill-bars > li {
+		display: grid;
+		grid-template-columns: subgrid;
+		grid-column: 1 / -1;
+	}
 	.dd-drill-bar-row {
 		display: grid;
 		box-sizing: border-box;
-		grid-template-columns: minmax(0, 9em) minmax(0, 1fr) auto;
+		grid-template-columns: subgrid;
+		grid-column: 1 / -1;
 		align-items: center;
 		gap: 8px;
 		inline-size: 100%;
-		padding: 6px;
-		font: inherit;
+		padding: 9px 4px;
+		font: 500 14px / 1.4 var(--dd-font);
 		text-align: start;
 		color: var(--dd-ink);
 		background: none;
@@ -2295,22 +2574,20 @@
 		background: var(--dd-accent-soft);
 	}
 	.dd-drill-bar-name {
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		overflow-wrap: anywhere;
 	}
 	.dd-drill-bar-track {
-		block-size: 10px;
-		background: var(--dd-line);
-		border-radius: 5px;
+		block-size: 5px;
 		overflow: hidden;
 	}
 	.dd-drill-bar {
+		border-radius: 2px;
 		display: block;
 		block-size: 100%;
 		background: var(--dd-series-1, var(--dd-accent));
 	}
 	.dd-drill-bar-value {
+		font-weight: 600;
 		font-variant-numeric: tabular-nums;
 	}
 	.dd-item {
@@ -2337,21 +2614,48 @@
 	.dd-item:focus-visible {
 		background: var(--dd-accent-soft);
 	}
-	.dd-item-text {
-		display: flex;
-		flex: 1;
-		flex-direction: column;
-		min-inline-size: 0;
+	.dd-item,
+	.dd-record-heading {
+		display: grid;
+		grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+		align-items: baseline;
+		gap: 6px 16px;
+		text-align: start;
+		overflow-wrap: anywhere;
 	}
-	.dd-item-title,
-	.dd-item-meta {
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+	.dd-item {
+		padding: 12px 2px;
+		border-color: var(--dd-line-soft);
+		font-size: 14px;
+		line-height: 1.4;
 	}
-	.dd-item-meta {
+	.dd-record-name {
+		display: block;
+	}
+	.dd-record-name strong {
+		font-weight: 575;
+	}
+	.dd-record-name small {
+		display: block;
 		color: var(--dd-muted);
 		font-size: 12px;
+		font-weight: 450;
+		line-height: 1.5;
+		font-variant-numeric: tabular-nums;
+	}
+	.dd-record-name:only-child,
+	.dd-record-heading > :only-child {
+		grid-column: 1 / -1;
+	}
+	.dd-record-name .dd-item-badge {
+		display: inline-block;
+		margin-block-start: 3px;
+	}
+	.dd-record-heading {
+		padding: 8px 2px;
+		border-block-end: 1px solid var(--dd-line);
+		color: var(--dd-muted);
+		font: 550 12px / 1.4 var(--dd-font);
 	}
 	.dd-item-badge {
 		padding: 1px 8px;
@@ -2368,33 +2672,273 @@
 		background: var(--dd-warn-soft);
 		color: var(--dd-warn);
 	}
-	.dd-item-go {
-		color: var(--dd-muted);
-	}
+
 	.dd-drill-skeleton li {
 		block-size: 28px;
 		border-radius: 6px;
 		background: var(--dd-line);
+	}
+	.dd-drill-body {
+		min-inline-size: 0;
+	}
+	.dd-drill .dd-records-scroll,
+	.dd-drill .dd-items {
+		max-block-size: min(52dvh, 520px);
+		overflow: auto;
+	}
+	.dd-drill .dd-records-scroll table {
+		width: max-content;
+		min-width: 100%;
+	}
+	.dd-drill .dd-records-scroll :is(td, th) {
+		padding: 7px 9px;
+		line-height: 1.4;
+		vertical-align: top;
+	}
+	.dd-drill .dd-records-scroll td {
+		max-inline-size: 32ch;
+		overflow-wrap: anywhere;
+	}
+	.dd-drill .dd-records-scroll td[data-type="time"] {
+		max-inline-size: none;
+		white-space: nowrap;
+	}
+	.dd-drill .dd-records-scroll tr > th:first-child {
+		position: sticky;
+		inset-inline-start: 0;
+		max-inline-size: 22ch;
+		overflow-wrap: anywhere;
+		background: var(--dd-surface);
+		border-inline-end: 1px solid var(--dd-line-soft);
+	}
+	.dd-drill .dd-records-scroll thead th:first-child {
+		z-index: 2;
 	}
 	.dd-drill .dd-records-scroll table thead th {
 		position: sticky;
 		inset-block-start: 0;
 		background: var(--dd-surface);
 	}
-	/* On a phone the drill is a full page with Back, and the dashboard waits behind it. */
-	@media (max-width: 720px) {
-		.dd-dashboard[data-drill="true"] .dd-board {
+	@container dd-drill (max-width: 420px) {
+		.dd-drill-bars {
+			grid-template-columns: minmax(0, 1fr) auto;
+		}
+		.dd-drill-bar-track {
+			grid-column: 1 / -1;
+			grid-row: 2;
+		}
+	}
+	/* Hosts can place the standalone panel in a narrower column than a phone. */
+	@container dd-drill (max-width: 300px) {
+		.dd-record-heading {
 			display: none;
 		}
-		.dd-dashboard[data-drill="true"] .dd-drill {
-			position: static;
-			max-block-size: none;
-			border: 0;
-			padding-inline: 0;
+		.dd-item {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 3px;
 		}
-		.dd-item,
-		.dd-drill-bar-row {
+		.dd-record-field .dd-sr-only {
+			position: static;
+			inline-size: auto;
+			block-size: auto;
+			margin: 0;
+			clip-path: none;
+			white-space: normal;
+			color: var(--dd-muted);
+		}
+	}
+	@media (min-width: 641px) {
+		.dd-drill-drawer[open]:has(> [data-wide]) {
+			display: grid;
+			place-items: center;
+			padding: clamp(16px, 4vh, 48px) clamp(16px, 3vw, 48px);
+		}
+		.dd-drill-drawer > .dd-drill[data-wide] {
+			inline-size: min(100%, 1080px);
+			block-size: auto;
+			max-block-size: 100%;
+			margin: 0;
+			border: 1px solid var(--dd-line);
+			border-radius: var(--dd-radius);
+			box-shadow: 0 18px 64px rgb(0 0 0 / 16%);
+		}
+	}
+	.dd-drill-drawer [data-wide] .dd-records-scroll {
+		max-block-size: min(58dvh, 680px);
+	}
+	.dd-compare-label:focus-visible,
+	.dd-drill :is(button, a, [tabindex]):focus-visible {
+		outline: 2px solid var(--dd-accent);
+		outline-offset: 2px;
+	}
+	.dd-record-field[data-numeric="true"],
+	.dd-record-heading [data-numeric="true"] {
+		text-align: end;
+		font-variant-numeric: tabular-nums;
+	}
+	.dd-compare-label,
+	.dd-comparison tbody button {
+		display: inline-flex;
+		align-items: center;
+		gap: 7px;
+		border: 0;
+		padding: 3px 0;
+		color: inherit;
+		background: transparent;
+		font: inherit;
+		font-weight: 600;
+		text-align: start;
+		cursor: pointer;
+	}
+	.dd-compare-label::after {
+		content: "↗";
+	}
+	.dd-compare-label:dir(rtl)::after {
+		scale: -1 1;
+	}
+	.dd-compare-label::after,
+	.dd-disclosure {
+		color: var(--dd-muted);
+	}
+	.dd-compare-label:hover,
+	.dd-comparison button:hover {
+		color: var(--dd-accent);
+	}
+	.dd-comparison header {
+		margin: 8px 0 22px;
+	}
+	.dd-comparison h4 {
+		color: var(--dd-ink);
+		text-transform: none;
+		margin: 0;
+		font-size: clamp(22px, 3vw, 30px);
+		line-height: 1.2;
+		letter-spacing: -0.035em;
+	}
+	.dd-comparison h4 small {
+		display: block;
+		margin-block-end: 4px;
+		font-size: 12px;
+		font-weight: 550;
+		letter-spacing: normal;
+		color: var(--dd-muted);
+	}
+	.dd-direction {
+		display: inline-block;
+		direction: ltr;
+		unicode-bidi: isolate;
+	}
+	:is(button, .dd-record-name):dir(rtl) > .dd-direction {
+		scale: -1 1;
+	}
+	.dd-comparison header p {
+		margin: 6px 0 0;
+		color: var(--dd-muted);
+	}
+	.dd-comparison-scroll {
+		overflow: auto;
+	}
+	.dd-comparison table {
+		table-layout: fixed;
+		width: 100%;
+		border-collapse: collapse;
+		line-height: 1.4;
+		font-variant-numeric: tabular-nums;
+	}
+	.dd-comparison :is(td, th) {
+		padding: 9px clamp(4px, 1.4vw, 16px);
+		text-align: end;
+		border-bottom: 1px solid var(--dd-line-soft);
+	}
+	.dd-comparison tr > :first-child {
+		text-align: start;
+	}
+	.dd-comparison :is(th[scope="col"], th[scope="row"]):first-child {
+		position: sticky;
+		inset-inline-start: 0;
+		z-index: 1;
+		background: var(--dd-surface);
+		border-inline-end: 1px solid var(--dd-line-soft);
+	}
+	.dd-comparison [data-child] th[scope="row"] {
+		background: linear-gradient(var(--dd-hover), var(--dd-hover)) var(--dd-surface);
+	}
+	.dd-comparison thead th:first-child {
+		width: clamp(16ch, 34%, 24ch);
+	}
+	.dd-comparison :is(td, th, button) {
+		overflow-wrap: anywhere;
+	}
+	.dd-comparison thead th {
+		color: var(--dd-muted);
+		font-weight: 600;
+		font-size: 12px;
+		vertical-align: bottom;
+	}
+	.dd-comparison th[scope="row"] {
+		font-weight: 550;
+		overflow-wrap: anywhere;
+	}
+	.dd-comparison tr[data-mark="all"] {
+		font-weight: 650;
+		border-top: 1px solid var(--dd-line);
+	}
+	.dd-comparison :is([data-child], .dd-comparison-subhead) {
+		background: var(--dd-hover);
+	}
+	.dd-comparison :is([data-child], .dd-comparison-subhead) > :first-child {
+		padding-inline-start: clamp(18px, 4vw, 48px);
+	}
+	.dd-comparison-subhead th {
+		padding-block: 6px;
+		color: var(--dd-muted);
+		font-size: 12px;
+	}
+	.dd-disclosure {
+		display: inline-block;
+		font-size: 18px;
+		line-height: 1;
+	}
+	[aria-expanded="true"] > .dd-disclosure {
+		transform: rotate(90deg);
+	}
+	@media (pointer: coarse) {
+		.dd-compare-label,
+		.dd-comparison tbody button {
 			min-block-size: 44px;
+		}
+	}
+	@media (max-width: 640px) {
+		.dd-drill-drawer > .dd-drill {
+			inline-size: 100%;
+			border: 0;
+			padding-block-end: max(18px, env(safe-area-inset-bottom));
+		}
+		.dd-drill-drawer > .dd-drill[data-peek="true"] {
+			position: absolute;
+			inset: auto 0 0;
+			block-size: auto;
+			max-block-size: 65%;
+			border-radius: 16px 16px 0 0;
+		}
+	}
+	@media (pointer: coarse) {
+		.dd-drill-icon,
+		.dd-drill-tabs button,
+		.dd-record-pager button,
+		.dd-records-switch,
+		.dd-drill-by select,
+		.dd-item,
+		.dd-drill-bar-row,
+		.dd-drill-see {
+			min-block-size: 44px;
+		}
+		.dd-drill-icon {
+			min-inline-size: 44px;
+		}
+		.dd-drill-search,
+		.dd-drill-by select {
+			font-size: 16px;
 		}
 	}
 	/*
@@ -2453,16 +2997,6 @@
 		color: var(--dd-accent);
 		font: inherit;
 		cursor: pointer;
-	}
-	/* A narrow panel (a drawer, a phone): a bar's track goes under its name and value. */
-	@container dd-drill (max-width: 420px) {
-		.dd-drill-bar-row {
-			grid-template-columns: minmax(0, 1fr) auto;
-		}
-		.dd-drill-bar-track {
-			grid-column: 1 / -1;
-			grid-row: 2;
-		}
 	}
 	/* A tile reloading under new filters keeps its answer and shows a thin moving line on top,
 	   only after 150 ms, so quick answers never flicker. */

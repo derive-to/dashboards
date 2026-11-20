@@ -34,6 +34,8 @@ export type Datum = { key: string; value: number };
 export type ScaleRule = {
 	/** Where a value of zero sits, when the scale passes through it (a length from zero). */
 	zero?: number;
+	/** A heat scale can resolve adjacent subnormal values without an axis. */
+	preserveSubnormals?: boolean;
 	/**
 	 * The least distance from `zero` a mark is drawn at, however small its value. A mark that
 	 * near zero need only stand for a value no further from it.
@@ -72,7 +74,7 @@ const placeable = (value: number) => (Math.abs(value) < NORMAL ? 0 : value);
  * they pair smallest with smallest. A mark with no datum, a datum with no mark, and a mark with
  * no key are each a failure.
  */
-function paired(marks: readonly Placed[], data: readonly Datum[]) {
+function paired(marks: readonly Placed[], data: readonly Datum[], rule: ScaleRule) {
 	const drawn = byKey(marks);
 	const given = byKey(data);
 	const keyless = marks.filter((mark) => mark.key === undefined).map(() => "a mark with no key");
@@ -80,7 +82,9 @@ function paired(marks: readonly Placed[], data: readonly Datum[]) {
 	const failures = [...keyless];
 	const pairs = keys.flatMap((key): Pair[] => {
 		const ats = (drawn.get(key) ?? []).map((m) => m.at).toSorted((a, b) => a - b);
-		const values = (given.get(key) ?? []).map((d) => placeable(d.value)).toSorted((a, b) => a - b);
+		const values = (given.get(key) ?? [])
+			.map((d) => (rule.preserveSubnormals === true ? d.value : placeable(d.value)))
+			.toSorted((a, b) => a - b);
 		if (ats.length !== values.length)
 			failures.push(`${key}: ${String(ats.length)} marks for ${String(values.length)} values`);
 		return values.flatMap((value, i) => {
@@ -174,7 +178,7 @@ export function offScale(
 	data: readonly Datum[],
 	rule: ScaleRule = {},
 ): string[] {
-	const { pairs, failures } = paired(marks, data);
+	const { pairs, failures } = paired(marks, data, rule);
 	const slack = slackOf(pairs, rule);
 	const free = pairs.filter((pair) => !atLeast(pair, rule, slack));
 	const scale = scaleOf(free, rule);

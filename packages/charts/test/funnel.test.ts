@@ -75,7 +75,7 @@ describe("a funnel", () => {
 		[
 			"in the tick's style, and neither, when no way is better",
 			{},
-			{ fill: MUTED, weight: undefined },
+			{ fill: MUTED, weight: TEXT.tick.weight },
 			"20% continue.",
 		],
 	])("colours and says the largest drop %s", (_name, style, look, said) => {
@@ -91,7 +91,7 @@ describe("a funnel", () => {
 		expect(setIn(narrow)).toContainEqual({
 			text: "↓ 20% continue",
 			fill: MUTED,
-			weight: undefined,
+			weight: TEXT.tick.weight,
 		});
 	});
 
@@ -101,7 +101,7 @@ describe("a funnel", () => {
 		expect(stops.map((s) => s.items[0]?.key)).toEqual(["value", "value", "value", "value"]);
 		expect(stops.map((s) => s.items[0]?.aside)).toEqual([
 			undefined,
-			"50% of the first step, 50% of the step before",
+			"50% of the first step",
 			"10% of the first step, 20% of the step before",
 			"8% of the first step, 80% of the step before",
 		]);

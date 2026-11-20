@@ -1,5 +1,12 @@
 import { DRILL_REASONS, type DrillReason } from "@derive-to/dashboards-core";
 
+export const RECORD_PAGES = {
+	previous: "Previous page",
+	next: "Next page",
+	range: (first: string, last: string, loaded: string, total?: string) =>
+		`Rows ${first}–${last} · ${total === undefined ? loaded : `${loaded} of ${total}`} loaded`,
+};
+
 /** Every word the drill panel shows; `ENGLISH_DRILL` holds the defaults. */
 export type DrillMessages = {
 	/** The panel's name, over the path. */
@@ -14,6 +21,8 @@ export type DrillMessages = {
 	drillRows: (count: string) => string;
 	/** "396 tasks with Hours (57 without)": a value that counts only rows with its field set. */
 	drillWith: (rows: string, operand: string, without: string | undefined) => string;
+	/** A metric denominator identified by its own name. */
+	drillMetricTotal?: (metric: string) => string;
 	/** "42% of the total" for a first step, "39% of Open" deeper. */
 	drillShare: (percent: string, of: string | undefined) => string;
 	/** The value now differs from the one the chart was drawn with (same viewer only). */
@@ -30,6 +39,11 @@ export type DrillMessages = {
 	drillHint: string;
 	/** A Breakdown's field picker. */
 	drillBy: string;
+	/** Accessible action name on a table group that opens a comparison. */
+	drillCompareGroup?: (group: string) => string;
+	/** Heading under the selected group, for example "Grouped by Coupon". */
+	drillGroupedBy?: (field: string) => string;
+	drillRecordPages?: typeof RECORD_PAGES;
 	/** "Showing 12 of 36", or "Showing 12" when the total is not known. */
 	drillShowing: (shown: number, total?: string) => string;
 	drillSort: Record<"records" | "value" | "count", string>;
@@ -91,6 +105,8 @@ export type DrillMessages = {
 	drillPercentile: (p: number, value: string) => string;
 	/** Over time: the range drawn and its grain picker. */
 	drillRange: (from: string, to: string) => string;
+	/** Distinguishes a bounded trend from an all-time headline. */
+	drillTrendWindow?: (period: string) => string;
 	drillGrains: Record<"hour" | "day" | "week" | "month" | "quarter" | "year", string>;
 	/** Why a view cannot show, by its code. */
 	drillReasons: Record<DrillReason, string>;
@@ -102,12 +118,17 @@ export type DrillMessages = {
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
+export const compareGroupLabel = (group: string) => `${group} · Compare groups`;
+
+export const trendWindowLabel = (period: string) =>
+	`Chart covers ${period}. The total above covers all dates.`;
+
 export const ENGLISH_DRILL: DrillMessages = {
 	drillTitle: "Analysis",
 	drillViews: {
 		breakdown: "Breakdown",
 		trend: "Over time",
-		items: "Items",
+		items: "Records",
 		explanation: "Explanation",
 	},
 	drillBack: "Back",
@@ -115,7 +136,8 @@ export const ENGLISH_DRILL: DrillMessages = {
 	drillRows: (count) => `${count} rows`,
 	drillWith: (rows, operand, without) =>
 		`${rows} with ${operand}${without === undefined ? "" : ` (${without} without)`}`,
-	drillShare: (percent, of) => `${percent} of ${of ?? "the total"}`,
+	drillMetricTotal: (metric) => `the total for “${metric}”`,
+	drillShare: (percent, of) => `${percent} of ${of ?? "the tile total"}`,
 	drillMoved: (now, then) => `${now} now, ${then} when the chart loaded`,
 	drillRefresh: "Refresh",
 	drillYours: (noun) => `Counts include only ${noun} you can see.`,
@@ -123,14 +145,17 @@ export const ENGLISH_DRILL: DrillMessages = {
 	drillEarlier: (range) => `The period before · ${range}`,
 	drillHint: "Open details",
 	drillBy: "Break down by",
+	drillCompareGroup: compareGroupLabel,
+	drillGroupedBy: (field) => `Grouped by ${field}`,
+	drillRecordPages: RECORD_PAGES,
 	drillShowing: (shown, total) =>
 		total === undefined ? `Showing ${String(shown)}` : `Showing ${String(shown)} of ${total}`,
 	drillSort: { records: "in record order", value: "highest first", count: "most rows first" },
 	drillSorted: (field, dir, time) =>
 		time ? (dir === "desc" ? "newest first" : "oldest first") : `by ${field}`,
-	drillList: "List",
-	drillTable: "Table",
-	drillNoItems: "No items match.",
+	drillList: "Summary",
+	drillTable: "All fields",
+	drillNoItems: "No matching records.",
 	drillNoGroups: "Nothing to show here.",
 	drillNoMatch: "No values match the search.",
 	drillFailed: "Couldn't load.",
@@ -163,6 +188,7 @@ export const ENGLISH_DRILL: DrillMessages = {
 	drillYes: "Yes",
 	drillNo: "No",
 	drillPercentile: (p, value) => `${String(p)}% are at or below ${value}`,
+	drillTrendWindow: trendWindowLabel,
 	drillRange: (from, to) => `${from} to ${to}`,
 	drillGrains: {
 		hour: "Hour",
@@ -174,5 +200,5 @@ export const ENGLISH_DRILL: DrillMessages = {
 	},
 	drillReasons: { ...DRILL_REASONS },
 	drillOpenInBuilder: "Open in builder",
-	drillSee: (count) => `See ${count}`,
+	drillSee: () => "View details",
 };

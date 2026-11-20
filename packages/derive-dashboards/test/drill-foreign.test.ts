@@ -1,7 +1,8 @@
 import { type Doc, defineModel, type Viewer } from "@derive-to/dashboards-core";
 import { foldFunctionSql } from "@derive-to/dashboards-core/engine";
+import { answerSchemas } from "@derive-to/dashboards-core/schema";
 import { PGlite } from "@electric-sql/pglite";
-import { beforeAll, describe, expect, it } from "vitest";
+import { assert, beforeAll, describe, expect, it } from "vitest";
 import { deriveDashboards, postgresConnection } from "../src/index";
 
 /**
@@ -35,6 +36,7 @@ const model = defineModel({
 				status: { kind: "string", column: "status", collation: "binary" },
 				createdAt: { kind: "time", column: "created_at", storage: "timestamptz" },
 			},
+			drill: { prefer: ["status"] },
 			records: { order: [["createdAt", "desc"]], columns: ["status"] },
 		},
 	},
@@ -133,6 +135,24 @@ describe("a link drawn by a viewer who sees more", () => {
 		expect(withSummary).not.toContain("Secret Merger Co");
 		expect(without).not.toContain("Secret Merger Co");
 		expect(withSummary).toContain(`"omitted":true`);
+	});
+
+	it("regroups only the opener's visible rows and redacts the shared comparison receipt", async () => {
+		const state = { ...(await adminLink()), view: { by: "comparison", member: "task.status" } };
+		const response = await post("/dashboards/drill", "member", { state });
+		expect(response).not.toContain("Secret Merger Co");
+		const answer = answerSchemas["/dashboards/drill"].parse(JSON.parse(response));
+		expect(answer.state.path).toEqual([]);
+		expect(answer.view).toMatchObject({ by: "comparison", omitted: true, foreign: true });
+		assert(answer.view.by === "comparison");
+		expect(answer.view.answer.receipt).not.toHaveProperty("filter");
+		expect(answer.view.answer.receipt).not.toHaveProperty("queryHash");
+		const own = answerSchemas["/dashboards/drill"].parse(
+			JSON.parse(await post("/dashboards/drill", "admin", { state })),
+		);
+		expect(own.view).not.toHaveProperty("foreign");
+		assert(own.view.by === "comparison");
+		expect(own.view.answer.receipt).toHaveProperty("queryHash");
 	});
 
 	it("still opens the group for the admin who drew it", async () => {

@@ -1,10 +1,10 @@
 import { displayOf } from "@derive-to/dashboards-core";
-import { useMemo, useState } from "react";
+import { type RefObject, useMemo, useState } from "react";
 import type { TileRendererProps } from "./props";
 import { nameCut, useFit } from "./table-fit";
 import { Head } from "./table-head";
 import { drawnOf, measuredOf, ROWS_DRAWN } from "./table-measure";
-import { Row } from "./table-row";
+import { Row, useComparisons } from "./table-row";
 import { isSummary, isTotal } from "./table-scale";
 import { orderOf, type Sort, sortable } from "./table-sort";
 
@@ -14,14 +14,28 @@ import { orderOf, type Sort, sortable } from "./table-sort";
 // Where its columns do not fit its tile, each row is drawn as a card in a narrow tile, and the
 // table scrolls sideways under its first column in a wider one.
 
-type MoreProps = { hidden: number; of: number; onMore: () => void; tile: TileRendererProps };
+type MoreProps = {
+	hidden: number;
+	of: number;
+	onMore: () => void;
+	table: RefObject<HTMLTableElement | null>;
+	tile: TileRendererProps;
+};
 
 /** Under a long table that draws its first rows only: the button that draws more. Nothing under a table drawn whole. */
-function More({ hidden, of, onMore, tile }: MoreProps) {
+function More({ hidden, of, onMore, table, tile }: MoreProps) {
 	if (hidden <= 0) return null;
 	const written = (count: number) => count.toLocaleString(tile.locale);
 	return (
-		<button type="button" className="dd-table-more" onClick={onMore}>
+		<button
+			type="button"
+			className="dd-table-more"
+			onClick={() => {
+				// Return focus to the table when the final page removes this button.
+				if (hidden <= ROWS_DRAWN) table.current?.focus();
+				onMore();
+			}}
+		>
 			{tile.messages.showMoreRows(written(Math.min(hidden, ROWS_DRAWN)), written(of))}
 		</button>
 	);
@@ -67,19 +81,14 @@ export function TableTile(props: TileRendererProps) {
 	const [table, fit] = useFit(props.answer);
 	const cards = fit === "cards";
 	const { measured, drawn, drawMore, plain, hidden } = useRows(props, sort);
-	const onMore = () => {
-		// The last press takes the button away: the table takes the focus it held.
-		if (hidden <= ROWS_DRAWN) table.current?.focus();
-		drawMore();
-	};
-	const compact = displayOf("table", props.widget.display).compact === true;
-	const onSort = sortable(rows) ? setSort : undefined;
+	const { compact, comparisons } = displayOf("table", props.widget.display);
+	const comparison = useComparisons(columns, comparisons, props.drill, props);
 	return (
 		<>
 			<table
 				ref={table}
 				className="dd-table"
-				data-density={compact ? "compact" : undefined}
+				data-density={compact === true ? "compact" : undefined}
 				data-layout={fit === "columns" ? undefined : fit}
 				role={cards ? "table" : undefined}
 				tabIndex={-1}
@@ -88,7 +97,7 @@ export function TableTile(props: TileRendererProps) {
 				<Head
 					columns={columns}
 					sort={sort}
-					onSort={onSort}
+					onSort={sortable(rows) ? setSort : undefined}
 					cards={cards}
 					messages={props.messages}
 				/>
@@ -104,11 +113,12 @@ export function TableTile(props: TileRendererProps) {
 							cards={cards}
 							ruled={isTotal(rows[drawn[i + 1] ?? -1] ?? [])}
 							drill={props.drill}
+							comparison={comparison}
 						/>
 					))}
 				</tbody>
 			</table>
-			<More hidden={hidden} of={plain} onMore={onMore} tile={props} />
+			<More hidden={hidden} of={plain} onMore={drawMore} table={table} tile={props} />
 		</>
 	);
 }

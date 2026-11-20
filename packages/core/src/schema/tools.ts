@@ -36,6 +36,16 @@ const OPTION_TYPES: Record<string, JsonSchema> = {
 	boolean: { type: "boolean" },
 	text: { type: "string" },
 	texts: { type: "array", items: { type: "string" } },
+	comparisons: {
+		type: "object",
+		additionalProperties: {
+			type: "array",
+			minItems: 1,
+			maxItems: 2,
+			uniqueItems: true,
+			items: { type: "string", pattern: "\\S" },
+		},
+	},
 	colors: { type: "object", additionalProperties: { type: "string" } },
 };
 

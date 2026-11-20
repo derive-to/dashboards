@@ -5,6 +5,7 @@ import type {
 	DrillView,
 	SealedAnswer,
 } from "@derive-to/dashboards-core";
+import { MAX_DRILL_ROWS } from "@derive-to/dashboards-core";
 
 /** Whether a change to the drill is a step a Back button should undo (`push`) or not (`replace`). */
 export type DrillHistory = "push" | "replace";
@@ -40,7 +41,11 @@ export function drillFrom(
 /** A row of a sealed answer as a path entry, or undefined when the row does not open. */
 export function rowEntry(sealed: SealedAnswer | undefined, row: number, previous = false) {
 	const closed =
-		sealed === undefined || row < 0 || sealed.closed?.some((c) => c.row === row) === true;
+		sealed === undefined ||
+		!Number.isInteger(row) ||
+		row < 0 ||
+		row >= MAX_DRILL_ROWS ||
+		sealed.closed?.some((c) => c.row === row) === true;
 	return closed ? undefined : `${sealed.answer}#${previous ? "p" : ""}${String(row)}`;
 }
 
@@ -78,6 +83,18 @@ export function onEntry(state: DrillState, entry: string): DrillState {
 	const { views: _views, ...rest } = state;
 	return { ...rest, entry, view: FIRST };
 }
+
+/** Full records and their summary share one read and one accumulated set of pages. */
+export function itemFields(state: DrillState, wide: boolean): DrillState {
+	if (state.view.by !== "items") return state;
+	const { fields: _fields, ...view } = state.view;
+	return { ...state, view: wide ? { ...view, fields: true } : view };
+}
+
+export const readState = (state: DrillState | undefined) => state && itemFields(state, false);
+
+export const showsFields = (state: DrillState | undefined) =>
+	state?.view.by === "items" && state.view.fields === true;
 
 /** A key that names a drill's state exactly, for caching its answer. */
 export const drillKey = (state: DrillState) => JSON.stringify(state);

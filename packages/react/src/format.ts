@@ -1,7 +1,7 @@
 import { isMark, type ResultCell, type ResultColumn } from "@derive-to/dashboards-core";
 import { digitsFor, fine, lost, percentDigits, tickDigits } from "./digits";
 import { formatBucket, formatInstant } from "./format-time";
-import { type CellFormat, ENGLISH } from "./messages";
+import { type CellFormat, ENGLISH, type Messages } from "./messages";
 import { plainOf, plainText } from "./renderers/exact";
 
 function currencyOf(unit: string | undefined): string | undefined {
@@ -21,6 +21,23 @@ export function plotValue(cell: ResultCell): number | null {
 
 /** What formatting reads of a column: its type, and a time bucket's grain or a money unit. */
 type Shape = Pick<ResultColumn, "type" | "grain" | "unit" | "format" | "signed" | "fraction">;
+
+/** The unformatted key used for group matching, lexical sorting and template links. */
+export function rawCellText(cell: ResultCell | undefined): string | undefined {
+	if (cell === undefined || cell === null || isMark(cell)) return undefined;
+	return typeof cell === "object" ? cell.v : String(cell);
+}
+
+/** A dimension label identifies the missing field in tables and drill selections alike. */
+export function groupText(
+	cell: ResultCell,
+	column: ResultColumn | undefined,
+	format: CellFormat & { messages: Messages },
+) {
+	return cell === null
+		? format.messages.drillNone(column?.label ?? "")
+		: formatCell(cell, column, format);
+}
 
 /**
  * A cell as text for a person, in their locale and words. A renderer can pass its own props as

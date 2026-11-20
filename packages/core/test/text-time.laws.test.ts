@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseTextTime } from "../src/index";
+import { lastIncludedMillisecond, parseTextTime } from "../src/index";
 import { microsOf, Temporal } from "../src/time/temporal";
 
 // Text time is read with its grammar and whole-number arithmetic, so a browser reads a bucket's
@@ -87,4 +87,19 @@ describe("a text time", () => {
 		const texts = ["2026-11-09", "2026-11-09T05:00:00", "2026-02-30T00:00:00Z", "soon"];
 		expect(texts.filter((text) => parseTextTime(text) !== undefined)).toEqual([]);
 	});
+});
+
+/** Temporal's half-open interval, at the precision Intl accepts. */
+function lastMillis(from: string, until: string) {
+	const end = Temporal.Instant.from(until);
+	return Temporal.Instant.compare(end, from) > 0
+		? end.subtract({ microseconds: 1 }).epochMilliseconds
+		: undefined;
+}
+
+it("formats the millisecond of the last included microsecond as Temporal does", () => {
+	const from = "0001-01-01T00:00:00Z";
+	for (const to of TEXTS.filter((text) => byLibrary(text) !== undefined)) {
+		expect(lastIncludedMillisecond({ from, to })).toBe(lastMillis(from, to));
+	}
 });

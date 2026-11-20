@@ -1,5 +1,5 @@
 import type { DrillCrumb, DrillSummary } from "@derive-to/dashboards-core";
-import { useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { useDashboards } from "../context";
 import { formatCell, formatInstantAt } from "../format";
 import { countOf, countText } from "./counts";
@@ -29,13 +29,9 @@ function nounOnly(summary: DrillSummary, format: Format): string {
 	return n === 1 ? summary.noun.one : summary.noun.other;
 }
 
-/** The panel's head: Back, its title, Close. The title takes focus whenever the step changes. */
-export function DrillHead(props: {
-	title: string;
-	step: string;
-	onBack: () => void;
-	onClose: () => void;
-}) {
+type TrailTitle = { title: string; step: string; onRoot?: (() => void) | undefined };
+
+function FocusTitle(props: TrailTitle) {
 	const { messages } = useDashboards();
 	const heading = useRef<HTMLHeadingElement>(null);
 	const { step } = props;
@@ -43,20 +39,55 @@ export function DrillHead(props: {
 		if (step !== "") heading.current?.focus({ preventScroll: true });
 	}, [step]);
 	return (
+		<h3 ref={heading} tabIndex={-1}>
+			{props.onRoot === undefined ? (
+				props.title
+			) : (
+				<button type="button" className="dd-drill-root" onClick={props.onRoot}>
+					{messages.drillRoot(props.title)}
+				</button>
+			)}
+		</h3>
+	);
+}
+
+/** The panel's head: Back, its title, Close. The title takes focus whenever the step changes. */
+export function DrillHead(
+	props: TrailTitle & {
+		onBack?: (() => void) | undefined;
+		children: ReactNode;
+		onClose: () => void;
+	},
+) {
+	const { messages } = useDashboards();
+	return (
 		<header className="dd-panel-head dd-drill-head">
-			<button type="button" className="dd-button dd-quiet" onClick={props.onBack}>
-				‹ {messages.drillBack}
-			</button>
-			<h3 ref={heading} tabIndex={-1}>
-				{props.title}
-			</h3>
+			{props.onBack === undefined ? null : (
+				<button
+					type="button"
+					className="dd-drill-icon"
+					aria-label={messages.drillBack}
+					title={messages.drillBack}
+					onClick={props.onBack}
+				>
+					<span className="dd-direction" aria-hidden="true">
+						‹
+					</span>
+				</button>
+			)}
+			<div className="dd-drill-trail">
+				<FocusTitle {...props} />
+				{props.children}
+			</div>
 			<button
 				type="button"
-				className="dd-button dd-quiet"
+				className="dd-drill-icon dd-drill-close"
+				aria-label={messages.close}
+				title={messages.close}
 				aria-keyshortcuts="Escape"
 				onClick={props.onClose}
 			>
-				{messages.close}
+				<span aria-hidden="true">×</span>
 			</button>
 		</header>
 	);
@@ -91,25 +122,15 @@ export function crumbText(c: DrillCrumb, format: Format, timeZone: string | unde
 
 /** The path as breadcrumbs: the tile, then each step, each going back to it. */
 export function Crumbs(props: {
-	root: string;
 	path: readonly DrillCrumb[];
 	timeZone: string | undefined;
 	onGoTo: (steps: number) => void;
 }) {
 	const format = useDashboards();
+	if (props.path.every((c) => c.kind === "total")) return null;
 	return (
 		<nav className="dd-drill-crumbs" aria-label={format.messages.drillTitle}>
 			<ol>
-				<li>
-					<button
-						type="button"
-						onClick={() => {
-							props.onGoTo(0);
-						}}
-					>
-						{format.messages.drillRoot(props.root)}
-					</button>
-				</li>
 				{props.path.map((c, i) =>
 					c.kind === "total" ? null : (
 						<li
@@ -117,7 +138,12 @@ export function Crumbs(props: {
 							aria-current={i === props.path.length - 1 ? "step" : undefined}
 						>
 							{i === props.path.length - 1 ? (
-								<span>{crumbText(c, format, props.timeZone)}</span>
+								<span>
+									{c.kind === "group" && !c.parts && c.value !== null ? (
+										<small className="dd-sr-only">{c.label} </small>
+									) : null}
+									{crumbText(c, format, props.timeZone)}
+								</span>
 							) : (
 								<button
 									type="button"
@@ -149,6 +175,15 @@ function rowsLine(summary: DrillSummary, format: Format): string | undefined {
 	return format.messages.drillWith(rows, summary.operand, missing);
 }
 
+function shareText(summary: DrillSummary, parent: string | undefined, format: Format) {
+	const share = summary.share;
+	if (share === undefined) return null;
+	const percent = new Intl.NumberFormat(format.locale, { style: "percent" }).format(share.value);
+	const metric = summary.column?.label;
+	const tile = metric === undefined ? undefined : format.messages.drillMetricTotal?.(metric);
+	return format.messages.drillShare(percent, share.of === "parent" ? parent : tile);
+}
+
 /** The value, the rows behind it when they differ, its share, and what the viewer should know about it. */
 export function Value({
 	summary,
@@ -162,27 +197,17 @@ export function Value({
 	const format = useDashboards();
 	const value = formatCell(summary.value, valueColumn(summary), format);
 	const rows = rowsLine(summary, format);
-	const share =
-		summary.share === undefined
-			? undefined
-			: new Intl.NumberFormat(format.locale, { style: "percent" }).format(summary.share.value);
+	const share = shareText(summary, parent, format);
+	const counted = sameCount(summary);
+	const label = summary.column?.label ?? (counted ? nounOnly(summary, format) : undefined);
 	return (
 		<div className="dd-drill-value">
-			<p>
+			<p className="dd-drill-stat">
 				<strong>{value}</strong>
-				{rows === undefined ? null : sameCount(summary) ? (
-					<span> {nounOnly(summary, format)}</span>
-				) : (
-					<span> · {rows}</span>
-				)}
-				{share === undefined ? null : (
-					<span>
-						{" "}
-						·{" "}
-						{format.messages.drillShare(share, summary.share?.of === "parent" ? parent : undefined)}
-					</span>
-				)}
+				{label === undefined ? null : <span>{label}</span>}
 			</p>
+			{rows !== undefined && !counted ? <p>{rows}</p> : null}
+			{share === null ? null : <p>{share}</p>}
 			<Notes summary={summary} value={value} onRefresh={onRefresh} />
 		</div>
 	);

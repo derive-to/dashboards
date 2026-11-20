@@ -10,14 +10,19 @@ import { picksSchema } from "./picks";
 import { grain, name, primitive, wireQuerySchema } from "./query";
 
 /** What a drill shows. */
-export const drillViewSchema = z.union([
+export const drillViewSchema = z.discriminatedUnion("by", [
 	z.strictObject({
 		by: z.literal("breakdown"),
 		member: name.exactOptional(),
 		search: z.string().max(200).exactOptional(),
 	}),
+	z.strictObject({ by: z.literal("comparison"), member: name, thenBy: name.exactOptional() }),
 	z.strictObject({ by: z.literal("trend"), grain: grain.exactOptional() }),
-	z.strictObject({ by: z.literal("items"), numerator: z.literal(true).exactOptional() }),
+	z.strictObject({
+		by: z.literal("items"),
+		fields: z.literal(true).exactOptional(),
+		numerator: z.literal(true).exactOptional(),
+	}),
 	z.strictObject({ by: z.literal("explanation") }),
 ]) satisfies z.ZodType<DrillView>;
 

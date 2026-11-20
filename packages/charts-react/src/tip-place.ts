@@ -45,9 +45,9 @@ export function anchorOf(hover: Hover, stop: HoverStop, pointer?: { x: number })
 }
 
 /** The room between a stop and its tooltip, in pixels. */
-const GAP = 12;
+const GAP = 20;
 /** The room between a row and the tooltip over or under it. */
-const UNDER = 4;
+const UNDER = 10;
 
 type Extent = { width: number; height: number };
 type Row = NonNullable<Anchor["row"]>;
@@ -57,9 +57,16 @@ const within = (value: number, low: number, high: number) => Math.max(low, Math.
 
 /** Beside the anchor: to its right, or to its left when it would cross the right edge. */
 function beside(anchor: Anchor, tip: Extent, box: Extent) {
+	const top = anchor.y - tip.height / 2;
 	const right = anchor.x + GAP;
-	const left = right + tip.width > box.width ? anchor.x - GAP - tip.width : right;
-	return { left, top: anchor.y - tip.height / 2 };
+	if (right + tip.width <= box.width) return { left: right, top };
+	const left = anchor.x - tip.width - GAP;
+	if (left >= 0) return { left, top };
+	const above = anchor.y - tip.height - UNDER;
+	return {
+		left: anchor.x - tip.width / 2,
+		top: above >= 0 ? above : anchor.y + UNDER,
+	};
 }
 
 /** The tops a tooltip on a row's line may take: centred on it, hanging from it, standing on it. */
@@ -70,22 +77,23 @@ const linesOf = (anchor: Anchor, row: Row, tip: Extent) => [
 ];
 
 /**
- * On the row's own line, right of the pointer and clear of the reach of every row it lies over;
- * undefined when the box has no room there. Centred on the row first; else hanging down from
+ * On the row's own line, clear of the pointer and the reach of every row it lies over;
+ * null when the box has no room there. Centred on the row first; else hanging down from
  * it or standing up on it, whichever passes the shorter bars beside it.
  */
 function onLine(anchor: Anchor, row: Row, tip: Extent, box: Extent) {
 	const rows = anchor.rows ?? [{ ...row, end: anchor.x }];
 	const high = box.width - tip.width;
-	const places = linesOf(anchor, row, tip).map((wanted) => {
+	for (const wanted of linesOf(anchor, row, tip)) {
 		const top = within(wanted, 0, box.height - tip.height);
 		const over = rows.filter((r) => r.bottom > top && r.top < top + tip.height);
-		return { top, low: Math.max(0, ...over.map((r) => r.end)) + GAP };
-	});
-	const found = places.find((place) => place.low <= high);
-	return found === undefined
-		? found
-		: { left: within(anchor.x + GAP, found.low, high), top: found.top };
+		const low = Math.max(0, ...over.map((r) => r.end)) + GAP;
+		const right = Math.max(low, anchor.x + GAP);
+		if (right <= high) return { left: right, top };
+		const left = Math.min(high, anchor.x - GAP - tip.width);
+		if (left >= low) return { left, top };
+	}
+	return null;
 }
 
 /** Over the row, or under it when there is no room over it; centred on the anchor. */

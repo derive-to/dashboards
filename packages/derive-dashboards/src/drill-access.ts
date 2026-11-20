@@ -1,7 +1,16 @@
-import { type DimensionDef, queryClosure, type WireQuery } from "@derive-to/dashboards-core";
+import {
+	type DimensionDef,
+	type DrillField,
+	queryClosure,
+	resultColumns,
+	type WireQuery,
+} from "@derive-to/dashboards-core";
 import {
 	type DrillClock,
 	drillOwner,
+	lineFilter,
+	offeredMembers,
+	pathFields,
 	type Readable,
 	stepMembers,
 } from "@derive-to/dashboards-core/engine";
@@ -116,4 +125,42 @@ export function mayList(o: Opened, source: string): Promise<boolean> {
 	if (principal.channel !== "user") return Promise.resolve(false);
 	const can = o.x.rt.options.access.can;
 	return Promise.resolve(can(principal.viewer, "view", { kind: "records", source }));
+}
+
+/** Label the offered dimensions in the same context as the result columns. */
+export function labelledFields(o: Opened, kept: string[]) {
+	const model = o.x.rt.options.model;
+	// Labelled together, so two fields through one join read apart ("Assignee name", "Assignee team").
+	const dimensions = kept.map((member, i) => ({ id: `d${i + 1}` as const, member }));
+	const columns = resultColumns(model, { ...o.x.query, dimensions });
+	return kept.map((id, i) => ({
+		id,
+		label: columns.find((c) => c.id === `d${i + 1}`)?.label ?? id,
+	}));
+}
+
+/** A comparison reads all measures. A single-measure breakdown also excludes fields fixed by that line. */
+export function offeredIds(o: Opened, set?: WireQuery): string[] {
+	const model = o.x.rt.options.model;
+	const where = set && lineFilter(model, set, o.drill, { operand: false });
+	return offeredMembers(
+		model,
+		o.x.query,
+		{ ...pathFields(o.drill.steps), where },
+		readableFor(o.x),
+	);
+}
+
+export async function readableIds(o: Opened, ids: readonly string[]): Promise<string[]> {
+	const allowed = await Promise.all(ids.map((id) => mayRead(o, id)));
+	return ids.filter((_id, i) => allowed[i] === true);
+}
+
+/**
+ * The fields Breakdown offers this viewer at this step, each labelled as a column of the tile
+ * would read it: the model's preferred and small-valued fields the tile, the path and the line's
+ * own measure do not fix, the field an Other was cut on first, each one the viewer may read.
+ */
+export async function offeredFields(o: Opened, set: WireQuery): Promise<DrillField[]> {
+	return labelledFields(o, await readableIds(o, offeredIds(o, set)));
 }

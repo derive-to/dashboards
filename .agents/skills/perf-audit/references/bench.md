@@ -68,8 +68,8 @@ console.table(rows);
 
 ## React render counts
 
-Mount the component with `react-dom/client` under `happy-dom` or in Aside (the ux-audit Aside
-recipes apply), wrap it in `<Profiler id="x" onRender={(id, phase, actual) => log.push([phase, actual])}>`,
+Mount the component with `react-dom/client` under `happy-dom` or in a browser using the
+[UX browser workflow](../../ux-audit/SKILL.md#browser), wrap it in `<Profiler id="x" onRender={(id, phase, actual) => log.push([phase, actual])}>`,
 then dispatch pointer moves across N stops and one resize. Report renders and commit ms per step.
 
 ## Bundle
@@ -87,4 +87,4 @@ gzip -9 -c .audit/perf/out/line.js | wc -c
 Lay out 12 tiles of mixed kinds at realistic sizes in one process: time the cold first layout
 and render of all 12, then the cost of one resize step (every tile at a new width). Repeat 30
 times for median and p95. In the browser, confirm with `performance.measure` around a forced
-resize in Aside.
+resize.

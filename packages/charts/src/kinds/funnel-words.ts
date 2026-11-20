@@ -21,7 +21,7 @@ export function stopOf(
 	const rate = flow.rate[slot] ?? null;
 	const aside = [
 		...(share === null || slot === 0 ? [] : [words.ofFirstStep(at.percent(share))]),
-		...(rate === null ? [] : [words.ofStepBefore(at.percent(rate))]),
+		...(rate === null || slot === 1 ? [] : [words.ofStepBefore(at.percent(rate))]),
 	].join(", ");
 	const items =
 		step.value === null

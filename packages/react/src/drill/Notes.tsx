@@ -1,6 +1,8 @@
 import type { DrillSummary } from "@derive-to/dashboards-core";
 import { useDashboards } from "../context";
-import { formatCell, formatInstantAt } from "../format";
+import { formatCell } from "../format";
+import { formatPeriod } from "../format-time";
+import { trendWindowLabel } from "./words";
 
 /** The value as the line reads it: a ratio as a percent when its column says so. */
 export const valueColumn = (summary: DrillSummary) =>
@@ -13,17 +15,31 @@ export const valueColumn = (summary: DrillSummary) =>
 			}
 		: summary.column;
 
-/** For the period before: the note that these are its rows, with its dates. */
-function Earlier({ summary }: { summary: DrillSummary }) {
+/** Show a trend's window separately only when it differs from the selection. */
+export function TrendPeriod({
+	range,
+	summary,
+}: {
+	range: DrillSummary["range"];
+	summary: DrillSummary | undefined;
+}) {
+	const format = useDashboards();
+	const selected = summary?.range;
+	if (range === undefined || (range.from === selected?.from && range.to === selected.to))
+		return null;
+	const period = formatPeriod(range, format, summary?.receipt.calendar.timezone);
+	const window = format.messages.drillTrendWindow ?? trendWindowLabel;
+	return <span className="dd-drill-range">{summary && !selected ? window(period) : period}</span>;
+}
+
+function Period({ summary }: { summary: DrillSummary }) {
 	const format = useDashboards();
 	const { messages } = format;
-	const { range } = summary;
-	if (summary.previous !== true || range === undefined) return null;
-	const zone = summary.receipt.calendar.timezone;
-	const day = (at: string) => formatInstantAt(at, "day", format.locale, zone);
+	if (summary.range === undefined) return null;
+	const period = formatPeriod(summary.range, format, summary.receipt.calendar.timezone);
 	return (
 		<p className="dd-drill-period">
-			{messages.drillEarlier(messages.drillRange(day(range.from), day(range.to)))}
+			{summary.previous === true ? messages.drillEarlier(period) : period}
 		</p>
 	);
 }
@@ -41,16 +57,17 @@ export function Notes({
 	const format = useDashboards();
 	const { messages } = format;
 	const clicked = summary.clicked;
-	const moved =
-		summary.foreign !== true &&
-		clicked !== undefined &&
-		JSON.stringify(clicked) !== JSON.stringify(summary.value);
+	const previous =
+		clicked === undefined || summary.foreign === true
+			? undefined
+			: formatCell(clicked, valueColumn(summary), format);
+
 	return (
 		<>
-			<Earlier summary={summary} />
-			{moved ? (
+			<Period summary={summary} />
+			{previous !== undefined && previous !== value ? (
 				<p className="dd-tile-note" role="status">
-					{messages.drillMoved(value, formatCell(clicked, valueColumn(summary), format))}{" "}
+					{messages.drillMoved(value, previous)}{" "}
 					<button type="button" className="dd-button dd-quiet" onClick={onRefresh}>
 						{messages.drillRefresh}
 					</button>

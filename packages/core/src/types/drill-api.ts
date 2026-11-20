@@ -129,6 +129,8 @@ export type DrillGroupedView = {
 	/** Over time: the range it draws, and the grains it may be drawn at. */
 	range?: ResolvedRange;
 	grains?: Grain[];
+	/** A rolling trend ends at the reporting cutoff, which can precede the receipt's timestamp. */
+	throughNow?: boolean;
 	/** A Breakdown of the change: each group now (the line), before (`c1`) and its change (`c2`). */
 	change?: true;
 	/** The field has more values than a Breakdown draws: a search narrows them. */
@@ -137,6 +139,23 @@ export type DrillGroupedView = {
 	/** A Breakdown of a line that does not add up ranks its groups by their rows (`m<n>`). */
 	rankedBy?: string;
 };
+
+/** The tile's measures grouped together within a sealed selection. */
+export type DrillComparisonView = {
+	by: "comparison";
+	drill: SealedAnswer;
+	thenBy?: DrillField;
+	omitted?: true;
+} & (
+	| { foreign?: never; answer: Result & { unreadable?: true } }
+	| {
+			foreign: true;
+			answer: Omit<Result, "receipt"> & {
+				receipt: Omit<Receipt, "queryHash" | "filter">;
+				unreadable?: true;
+			};
+	  }
+);
 
 /** A record column as Items show it: with its number format when the model gives one. */
 export type ItemColumn = RecordColumn & { format?: NumberFormat; unit?: string };
@@ -189,9 +208,9 @@ export type DrillExplanationView = { by: "explanation"; operands: DrillOperand[]
 
 /** A drill's answer: its summary, its path as breadcrumbs, its state normalized, and its view. */
 export type DrillAnswer = {
-	/** Absent when the request said it already has it (`summary: false`). */
+	/** Absent for a group comparison or when the request said it already has it (`summary: false`). */
 	summary?: DrillSummary;
 	path: DrillCrumb[];
 	state: DrillState;
-	view: DrillGroupedView | DrillItemsView | DrillExplanationView;
+	view: DrillGroupedView | DrillComparisonView | DrillItemsView | DrillExplanationView;
 };

@@ -63,6 +63,7 @@ const grouped = z.looseObject({
 	grain: grain.exactOptional(),
 	range: range.exactOptional(),
 	grains: z.array(grain).exactOptional(),
+	throughNow: z.boolean().exactOptional(),
 	rankedBy: z.string().exactOptional(),
 	change: z.literal(true).exactOptional(),
 	searchable: z.literal(true).exactOptional(),
@@ -141,10 +142,31 @@ const crumbPart = z.looseObject({
 });
 const crumb = crumbPart.extend({ parts: z.array(crumbPart).exactOptional() });
 
+const comparison = z.looseObject({
+	by: z.literal("comparison"),
+	drill: sealedAnswer,
+	thenBy: field.exactOptional(),
+	omitted: z.literal(true).exactOptional(),
+});
+
 /** A drill's answer: its summary, breadcrumbs, normalized state and view. */
 export const drillAnswerSchema = z.looseObject({
 	summary: summary.exactOptional(),
 	path: z.array(crumb),
 	state: drillStateSchema,
-	view: z.union([grouped, items, explanation]),
+	view: z.union([
+		grouped,
+		items,
+		explanation,
+		comparison.extend({ foreign: z.never().exactOptional(), answer: grouped.shape.answer }),
+		comparison.extend({
+			foreign: z.literal(true),
+			answer: grouped.shape.answer.extend({
+				receipt: receipt.extend({
+					queryHash: z.never().exactOptional(),
+					filter: z.never().exactOptional(),
+				}),
+			}),
+		}),
+	]),
 }) satisfies z.ZodType<DrillAnswer>;

@@ -39,10 +39,10 @@ describe("a widget's display options", () => {
 		);
 		for (const { kind, option, value } of cases) {
 			const display = { [option]: value };
-			const named = displayIssues(kind, display).map((i) => i.path.join("."));
+			const named = [...new Set(displayIssues(kind, display).map((issue) => issue.path[0]))];
 			const accepted = named.length === 0;
 			const read = displayOf(kind, display);
-			// The check names the option itself, or nothing.
+			// Every reported path starts at the option it refuses, including errors inside a group map.
 			expect(named).toEqual(accepted ? [] : [option]);
 			// Accepted, it is read as written. Refused, the reader keeps only a part the check accepts.
 			expect(accepted ? read : {}).toEqual(accepted ? display : {});

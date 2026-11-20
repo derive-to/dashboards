@@ -31,7 +31,7 @@ function entryOrder(pass: Pass, entry: Entry): OrderBy | undefined {
  * entry, nulls last, then the keys. Undefined when an entry is an avg, ratio, percentile or
  * calc, which rank from their operands in the shape step.
  */
-function rankOrder(pass: Pass): OrderBy[] | undefined {
+export function rankOrder(pass: Pass): OrderBy[] | undefined {
 	const { query } = pass;
 	const entries: readonly Entry[] =
 		query.order ?? (query.limit === undefined ? [] : [{ by: "m1", dir: "desc" }]);

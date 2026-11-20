@@ -1,7 +1,14 @@
-import { isMark, type ResultCell, type ResultColumn } from "@derive-to/dashboards-core";
-import { memo } from "react";
+import {
+	type DisplayOf,
+	isMark,
+	type ResultCell,
+	type ResultColumn,
+	roleOf,
+} from "@derive-to/dashboards-core";
+import { memo, useMemo } from "react";
 import { isValue } from "../columns";
 import type { TileDrill } from "../drill/props";
+import { groupText, rawCellText } from "../format";
 import { Cell, type CellAt } from "./table-cells";
 import { isSummary, isTotal } from "./table-scale";
 
@@ -25,6 +32,7 @@ export type RowProps = Pick<CellAt, "format" | "measured" | "place" | "cards"> &
 	columns: readonly ResultColumn[];
 	/** Whether the total is the next row: this one's rule is then drawn in full. */
 	ruled: boolean;
+	comparison: ReturnType<typeof useComparisons>;
 	drill?: TileDrill | undefined;
 };
 
@@ -34,15 +42,60 @@ const markOf = (cells: readonly ResultCell[]) => {
 	return isSummary(cells) ? "other" : undefined;
 };
 
+type Comparison = { open: () => void; place: number; label: string };
+type Cells = readonly ResultCell[];
+
+/** Keep a comparable row’s accessible name and action when sorting or resizing the table. */
+export function useComparisons(
+	columns: readonly ResultColumn[],
+	groups: DisplayOf<"table">["comparisons"],
+	drill: TileDrill | undefined,
+	format: CellAt["format"],
+) {
+	const { locale, messages, timeZone } = format;
+	return useMemo(() => {
+		if (!groups || !drill?.compare) return;
+		const openGroup = drill.compare.bind(drill);
+		const place = columns.findIndex((c) => roleOf(c) === "dimension");
+		if (place < 0) return;
+		const labels = columns.flatMap((column, i) => (isValue(column) ? [] : [{ column, i }]));
+		const known = new WeakMap<Cells, Comparison>();
+		return (cells: Cells) => {
+			const cached = known.get(cells);
+			if (cached) return cached;
+			const name = rawCellText(cells[place]);
+			if (name === undefined || !Object.hasOwn(groups, name) || isSummary(cells)) return;
+			const fields = groups[name];
+			if (!fields) return;
+			const [member, thenBy] = fields;
+			const open = openGroup(cells, {
+				by: "comparison",
+				member,
+				...(thenBy !== undefined && { thenBy }),
+			});
+			if (!open) return;
+			const label = labels
+				.map(({ column, i }) => groupText(cells[i] ?? null, column, { locale, messages, timeZone }))
+				.join(" · ");
+			const action = { open, place, label };
+			known.set(cells, action);
+			return action;
+		};
+	}, [columns, groups, drill, locale, messages, timeZone]);
+}
+
 /** One table row. A row that folds dimensions is a summary, labelled where it folds them. */
-function RowOf({ cells, columns, ruled, drill, ...at }: RowProps) {
+function RowOf(props: RowProps) {
+	const { cells, columns, ruled, drill, ...at } = props;
+	const compare = props.comparison?.(cells);
 	const mark = markOf(cells);
 	// One line: the row is the mark. Several: each value cell drills its own line.
-	const whole = drill?.props(cells);
+	const whole = compare ? undefined : drill?.props(cells);
 	const cellMarks = (column: ResultColumn | undefined) =>
 		whole === undefined && column !== undefined && isValue(column)
 			? drill?.props(cells, column.id)
 			: undefined;
+	const heading = columns.findIndex((column) => roleOf(column) === "dimension");
 	const cellAt = { ...at, total: mark === "all", other: mark === "other" };
 	return (
 		<tr
@@ -60,8 +113,9 @@ function RowOf({ cells, columns, ruled, drill, ...at }: RowProps) {
 						cell={cell}
 						column={column}
 						span={span}
-						at={cellAt}
+						at={{ ...cellAt, heading: place === heading }}
 						marks={cellMarks(column)}
+						compare={compare?.place === place ? compare : undefined}
 					/>
 				);
 			})}

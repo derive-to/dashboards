@@ -48,6 +48,11 @@ export type Reads = {
 	 * and a time series its groups (`Level.series`).
 	 */
 	windowTotals: boolean;
+	/** Named groups, Other and the whole population aggregated directly from the contributing rows. */
+	partition?: (
+		order: readonly OrderBy[],
+		limit: number,
+	) => Promise<LevelRead & { other?: Decoded }>;
 	/** Other as the total less the kept groups, column by column, when every measure adds up. */
 	lessKept?: (total: Decoded, kept: readonly (readonly unknown[])[]) => Decoded;
 	/**

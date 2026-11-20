@@ -228,3 +228,15 @@ export function cutTo(o: Opened, steps: number): Opened {
 		omitted: true,
 	};
 }
+
+/** A shared link opens at the deepest selection containing rows visible to its new viewer. */
+export async function visibleSelection<T>(
+	scope: Opened,
+	read: (opened: Opened, checkRows: boolean) => Promise<{ value: T; empty: boolean }>,
+): Promise<T> {
+	const checkRows = scope.foreign && scope.selections.length > 0;
+	const { value, empty } = await read(scope, checkRows);
+	return checkRows && empty
+		? visibleSelection(cutTo(scope, scope.selections.length - 1), read)
+		: value;
+}

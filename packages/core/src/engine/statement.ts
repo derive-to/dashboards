@@ -74,14 +74,16 @@ function plainMatch(b: Build, p: Prepared, keys: Keys): Fragment {
 	return sql`EXISTS (SELECT 1 FROM (VALUES ${join(rows)}) AS kept(${join(names)}) WHERE ${and(match)})`;
 }
 
+export const keyFill = (b: Build, type: KeyCol["type"]) =>
+	b.dialect.cast(sql`${FILL[type]}`, TYPES[type]);
+
 function hashedMatch(b: Build, p: Prepared, keys: Keys): Fragment {
-	const fill = (type: KeyCol["type"]) => b.dialect.cast(sql`${FILL[type]}`, TYPES[type]);
 	const rows = keys.map((key) => {
 		const cells = p.keys.flatMap((k, i) => {
 			const value = key[i] ?? null;
 			return [
 				value === null ? sql`TRUE` : sql`FALSE`,
-				value === null ? fill(k.type) : b.dialect.cast(sql`${value}`, TYPES[k.type]),
+				value === null ? keyFill(b, k.type) : b.dialect.cast(sql`${value}`, TYPES[k.type]),
 			];
 		});
 		return sql`(${join(cells)})`;
@@ -89,7 +91,7 @@ function hashedMatch(b: Build, p: Prepared, keys: Keys): Fragment {
 	const names = p.keys.flatMap((_k, i) => [ident(`n${i}`), ident(`k${i}`)]);
 	const match = p.keys.flatMap((k, i) => [
 		sql`${ident("kept", `n${i}`)} = (${k.sql} IS NULL)`,
-		sql`${ident("kept", `k${i}`)} = COALESCE(${k.sql}, ${fill(k.type)})`,
+		sql`${ident("kept", `k${i}`)} = COALESCE(${k.sql}, ${keyFill(b, k.type)})`,
 	]);
 	return sql`EXISTS (SELECT 1 FROM (VALUES ${join(rows)}) AS kept(${join(names)}) WHERE ${and(match)})`;
 }
@@ -99,7 +101,7 @@ export type { Level };
 const DIR = { asc: keyword("ASC NULLS LAST"), desc: keyword("DESC NULLS LAST") } as const;
 
 /** An order entry as SQL: a group key by its position, a measure by the aggregate it ranks by. */
-function orderSql(p: Prepared, entry: OrderBy): Fragment {
+export function orderSql(p: Prepared, entry: OrderBy): Fragment {
 	if ("dimension" in entry.by)
 		return sql`${keyword(String(entry.by.dimension + 1))} ${DIR[entry.dir]}`;
 	const order = p.measures[entry.by.measure]?.order;

@@ -8,7 +8,7 @@ import {
 	roleOf,
 } from "@derive-to/dashboards-core";
 import type { KeyboardEvent, MouseEvent } from "react";
-import { formatCell } from "../format";
+import { formatCell, groupText } from "../format";
 import type { CellFormat, Messages } from "../messages";
 import { drillFrom } from "./state";
 
@@ -31,6 +31,8 @@ export type DrillMarkProps = {
  */
 export type TileDrill = {
 	props: (row: number | readonly ResultCell[], entry?: string) => DrillMarkProps | undefined;
+	/** Open every measure of a group together, if the server sealed the row. */
+	compare?: (row: Row, view: Extract<DrillView, { by: "comparison" }>) => (() => void) | undefined;
 	open: (row: number | readonly ResultCell[] | undefined, entry?: string) => void;
 	/** The whole tile, as its Rows button opens it: on Items unless another view is named. */
 	openAll: (entry?: string, view?: DrillView) => void;
@@ -54,14 +56,13 @@ function markLabel(
 ) {
 	// A named line: the row's groups, then that line by its label ("Ada, Hours 12.5"), so two
 	// cells of one row are told apart. Otherwise every column, as the row reads.
-	const several = answer.columns.filter(isLine).length > 1;
-	const named = several ? entry : undefined;
+	const named = answer.columns.length > 1 ? entry : undefined;
 	const shown = answer.columns
 		.map((c, i) => ({ c, cell: row[i] ?? null }))
 		.filter(({ c }) => named === undefined || !isLine(c) || c.id === named);
 	const text = shown
 		.map(({ c, cell }) => {
-			if (cell === null && !isLine(c)) return format.messages.drillNone(c.label);
+			if (!isLine(c)) return groupText(cell, c, format);
 			const value = formatCell(cell, c, format);
 			return named !== undefined && isLine(c) ? `${c.label} ${value}` : value;
 		})
@@ -69,11 +70,43 @@ function markLabel(
 	return format.messages.drillMark(text);
 }
 
-/** A row of the answer by its place, or a row of the comparison period, read in that period. */
-function at(answer: Answer, row: number | readonly ResultCell[]): number | { previous: number } {
-	if (typeof row === "number") return row;
-	const own = answer.rows.indexOf(row);
-	return own >= 0 ? own : { previous: answer.compare?.rows.indexOf(row) ?? -1 };
+/** Find a renderer’s original row by identity, indexing each answer only when a renderer passes a row. */
+const positions = new WeakMap<Answer["rows"], Map<readonly ResultCell[], number>>();
+
+function position(rows: Answer["rows"], row: readonly ResultCell[]): number | undefined {
+	let index = positions.get(rows);
+	if (!index) {
+		index = new Map();
+		// Keep the first occurrence, as indexOf does when a caller reuses the same array.
+		for (const [place, cells] of rows.entries()) {
+			if (!index.has(cells)) index.set(cells, place);
+		}
+		positions.set(rows, index);
+	}
+	return index.get(row);
+}
+
+function at(answer: Answer, row: Row): number | { previous: number } {
+	if (typeof row === "number") return Number.isInteger(row) && row < answer.rows.length ? row : -1;
+	const own = position(answer.rows, row);
+	if (own !== undefined) return own;
+	const previous = answer.compare && position(answer.compare.rows, row);
+	return previous === undefined ? -1 : { previous };
+}
+
+const warnedAboutCopy = new WeakSet<Answer>();
+
+/** Copies can match more than one period or selection. Tell custom renderers how to identify the row. */
+function comparisonRow(answer: Answer, row: Row) {
+	const place = at(answer, row);
+	if (place === -1 && typeof row !== "number" && !warnedAboutCopy.has(answer)) {
+		warnedAboutCopy.add(answer);
+		// oxlint-disable-next-line no-console -- an invalid renderer argument has no on-screen error surface.
+		console.warn(
+			"drill.compare needs an original answer row or its index in answer.rows. Keep the index when copying or sorting rows.",
+		);
+	}
+	return place;
 }
 
 /**
@@ -91,7 +124,7 @@ export function tileDrill(a: {
 	const single = answer.columns.filter(isLine).length <= 1;
 	// A mark of an answer with more than one line must name its line: never guess the first.
 	const stateOf = (row: Row | undefined, entry?: string, view?: DrillView) =>
-		entry === undefined && !single
+		entry === undefined && !single && view?.by !== "comparison"
 			? undefined
 			: drillFrom(a.origin, answer.drill, {
 					...(row === undefined ? {} : { row: at(answer, row) }),
@@ -106,6 +139,14 @@ export function tileDrill(a: {
 	return {
 		open: (row, entry) => {
 			open(row, entry);
+		},
+		compare: (row, view) => {
+			const state = drillFrom(a.origin, answer.drill, { row: comparisonRow(answer, row), view });
+			return state === undefined
+				? undefined
+				: () => {
+						a.onDrill(state);
+					};
 		},
 		openAll: (entry, view) => {
 			open(undefined, entry ?? (single ? undefined : firstLine), view ?? ITEMS);

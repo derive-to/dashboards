@@ -1,7 +1,4 @@
 import type { Issue } from "../types/primitives";
-import { canonical } from "../value/canonical";
-import { displayEntryIssues } from "./display-entries";
-import type { Doc, Widget } from "./types";
 
 // What each kind of widget the library draws reads from `display`, typed. In a document
 // `display` stays a loose bag: a host's own renderer keeps its own options there, and an option
@@ -11,15 +8,26 @@ import type { Doc, Widget } from "./types";
 // here without the schema library, so the reducer and a browser read it too.
 
 /** The types an option may have. */
-type OptionType = "boolean" | "text" | "texts" | "colors";
+type OptionType = "boolean" | "text" | "texts" | "colors" | "comparisons";
 
-type ValueOf<T> = T extends "boolean"
-	? boolean
-	: T extends "text"
-		? string
-		: T extends "texts"
-			? readonly string[]
-			: Readonly<Record<string, string>>;
+/** The first field groups the selected row; the second optionally groups its children. */
+type DistinctPair<First extends string, All extends string = First> = First extends unknown
+	? readonly [First, Exclude<All, First>]
+	: never;
+
+export type ComparisonFields<Field extends string = string> =
+	| readonly [Field]
+	| (string extends Field ? readonly [Field, Field] : DistinctPair<Field>);
+
+type ValueOf<T, Field extends string = string> = T extends "comparisons"
+	? Readonly<Record<string, ComparisonFields<Field>>>
+	: T extends "boolean"
+		? boolean
+		: T extends "text"
+			? string
+			: T extends "texts"
+				? readonly string[]
+				: Readonly<Record<string, string>>;
 
 /** Options every widget takes. */
 const SHARED = { keepDateRange: "boolean", empty: "text" } as const;
@@ -28,7 +36,13 @@ const CHART = { ...SHARED, colors: "colors" } as const;
 /** The options of each kind of widget the library draws, and each option's type. */
 export const DISPLAY_OPTIONS = {
 	number: { ...SHARED, value: "text", secondary: "text" },
-	table: { ...SHARED, bars: "texts", heat: "texts", compact: "boolean" },
+	table: {
+		...SHARED,
+		bars: "texts",
+		heat: "texts",
+		compact: "boolean",
+		comparisons: "comparisons",
+	},
 	list: { ...SHARED, title: "text", subtitle: "texts", avatar: "text", meta: "text", href: "text" },
 	line: CHART,
 	bar: { ...CHART, against: "text" },
@@ -48,6 +62,8 @@ export const DISPLAY_HELP: Readonly<Record<string, string>> = {
 		"A query entry a number tile shows as a second, smaller figure under the number, beside its label.",
 	bars: "Query entries drawn with a bar in each cell, as long as the value is beside the column's largest.",
 	heat: "Query entries whose cells are shaded by their value, darker for more.",
+	comparisons:
+		"For a value of the first grouping column, name the drill field for its comparison table and optionally the field to expand each group by.",
 	compact: "Draw a table's rows closer together.",
 	colors: "A colour per series, by the series' label: any CSS colour.",
 	against:
@@ -65,13 +81,23 @@ export const DISPLAY_HELP: Readonly<Record<string, string>> = {
 /** A kind of widget the library draws. A host's own kind is not here: its options are its own. */
 export type DisplayKind = keyof typeof DISPLAY_OPTIONS;
 /** The options a kind of widget reads, each of its type. */
-export type DisplayOf<K extends DisplayKind> = {
-	readonly [P in keyof (typeof DISPLAY_OPTIONS)[K]]?: ValueOf<(typeof DISPLAY_OPTIONS)[K][P]>;
+export type DisplayOf<K extends DisplayKind, Field extends string = string> = {
+	readonly [P in keyof (typeof DISPLAY_OPTIONS)[K]]?: ValueOf<
+		(typeof DISPLAY_OPTIONS)[K][P],
+		Field
+	>;
 };
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
 	typeof value === "object" && value !== null && !Array.isArray(value);
 const isText = (value: unknown) => typeof value === "string";
+
+const isComparisonFields = (fields: unknown) =>
+	Array.isArray(fields) &&
+	fields.length > 0 &&
+	fields.length <= 2 &&
+	Array.from(fields).every((field) => typeof field === "string" && field.trim().length > 0) &&
+	new Set(fields).size === fields.length;
 
 /**
  * Each option type: whether a value is of it, what it takes in words, and the part of a stored
@@ -90,6 +116,10 @@ const TYPES: Record<OptionType, OptionRule> = {
 	texts: {
 		fits: (v) => Array.isArray(v) && v.every((entry) => isText(entry)),
 		takes: "a list of texts",
+	},
+	comparisons: {
+		fits: (v) => isRecord(v) && Object.values(v).every((fields) => isComparisonFields(fields)),
+		takes: "one or two distinct drill fields for each group value",
 	},
 	colors: {
 		fits: (v) => isRecord(v) && Object.values(v).every((color) => isText(color)),
@@ -131,26 +161,25 @@ export function displayIssues(kind: string, display: unknown, path: Issue["path"
 	if (display === undefined || options === undefined) return [];
 	if (!isRecord(display))
 		return [{ code: "DISPLAY_INVALID", message: "display is an object of options.", path }];
-	return misfits(options, display).map(([name, type]) => ({
-		code: "DISPLAY_INVALID",
-		message: `A ${kind}'s ${name} is ${TYPES[type].takes}.`,
-		path: [...path, name],
-	}));
-}
-
-/**
- * What is wrong with one widget's display: each option of the wrong type for its kind, and
- * each option that names a value its query does not have (`displayEntryIssues`).
- */
-function widgetDisplayIssues(widget: Widget, path: Issue["path"]): Issue[] {
-	return [...displayIssues(widget.kind, widget.display, path), ...displayEntryIssues(widget, path)];
-}
-
-/** Every widget of a document whose display does not fit its kind or its query, at `widgets.<id>.display`. */
-export function documentDisplayIssues(doc: Doc): Issue[] {
-	return Object.entries(doc.widgets).flatMap(([id, widget]) =>
-		widgetDisplayIssues(widget, ["widgets", id, "display"]),
-	);
+	return misfits(options, display).flatMap(([name, type]) => {
+		const value = display[name];
+		const pathToOption = [...path, name];
+		if (type === "comparisons" && isRecord(value))
+			return Object.keys(value)
+				.filter((key) => !isComparisonFields(value[key]))
+				.map((key) => ({
+					code: "DISPLAY_INVALID" as const,
+					message: `The comparison for "${key}" needs one or two distinct drill fields.`,
+					path: [...pathToOption, key],
+				}));
+		return [
+			{
+				code: "DISPLAY_INVALID" as const,
+				message: `A ${kind}'s ${name} is ${TYPES[type].takes}.`,
+				path: pathToOption,
+			},
+		];
+	});
 }
 
 /**
@@ -173,30 +202,6 @@ function read(options: Readonly<Record<string, OptionType>>, display: unknown) {
 			return value === undefined ? [] : [[name, value]];
 		}),
 	);
-}
-
-/** An option as an object holds it: none when it has no such option, which is not the same as holding null. */
-const held = (display: Record<string, unknown>, option: string) =>
-	Object.hasOwn(display, option) ? { is: display[option] ?? null } : null;
-
-/**
- * What an edit did wrong to a display: each option of the wrong type that the edit set or
- * changed, at `widgets.<id>.display.<option>`. Only what the edit touched is checked: an option
- * stored before options were typed stays as it is, so it never blocks an edit of something
- * else, and replaying a draft's own commands never refuses one that was accepted.
- */
-export function editedDisplayIssues(before: Doc, after: Doc): Issue[] {
-	return Object.entries(after.widgets).flatMap(([id, widget]) => {
-		const was: unknown = before.widgets[id]?.display;
-		const old = isRecord(was) ? was : {};
-		const now: unknown = widget.display;
-		return widgetDisplayIssues(widget, ["widgets", id, "display"]).filter((found) => {
-			// An issue names one option, or the display itself when it is not an object at all.
-			const option = String(found.path.at(-1));
-			const [set, had] = isRecord(now) ? [held(now, option), held(old, option)] : [now, was];
-			return canonical(set ?? null) !== canonical(had ?? null);
-		});
-	});
 }
 
 /** The options every widget takes, whatever draws it. */

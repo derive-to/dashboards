@@ -22,4 +22,4 @@ export type {
 	PinnedExecution,
 	Selection,
 } from "./types";
-export { MAX_DRILL_STEPS } from "./types";
+export { MAX_DRILL_ROWS, MAX_DRILL_STEPS } from "./types";

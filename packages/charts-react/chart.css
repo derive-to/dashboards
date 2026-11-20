@@ -32,22 +32,22 @@
 
 	.dd-c-tip {
 		display: grid;
-		grid-template-columns: auto minmax(3ch, 1fr) minmax(0, auto);
-		row-gap: 3px;
+		grid-template-columns: auto minmax(0, 1fr) minmax(0, auto);
+		row-gap: 4px;
 		align-items: center;
 		box-sizing: border-box;
-		min-width: min(132px, 100%);
+		min-width: min(146px, 100%);
 		max-width: min(304px, 100%);
 		max-height: 100%;
 		overflow: auto;
-		padding: 8px 11px 9px;
+		padding: 9px 12px;
 		background: var(--dd-surface);
 		color: var(--dd-ink);
 		border: 1px solid var(--dd-line);
-		border-radius: var(--dd-radius);
+		border-radius: var(--dd-tooltip-radius, 5px);
 		box-shadow:
 			0 1px 2px rgb(0 0 0 / 0.06),
-			0 8px 24px -6px rgb(0 0 0 / 0.18);
+			0 5px 14px -4px rgb(0 0 0 / 0.16);
 		font-family: var(--dd-font, system-ui, sans-serif);
 		font-size: 12px;
 		line-height: 16px;
@@ -89,7 +89,7 @@
 	/* The value a click or Enter opens: the one nearest the pointer, or chosen by the keyboard. */
 	.dd-c-tip-row[data-chosen] .dd-c-tip-label {
 		color: var(--dd-ink);
-		text-decoration: underline;
+		font-weight: 600;
 	}
 	.dd-c-tip-value {
 		grid-column: 3;
@@ -98,10 +98,27 @@
 		text-align: right;
 	}
 	.dd-c-tip-aside {
-		grid-column: 2 / -1;
-		padding-left: 8px;
+		grid-column: 1 / -1;
 		color: var(--dd-muted);
-		text-align: right;
+		text-align: start;
+	}
+	/* A single value reads beside its stop name. The measure and context follow below. */
+	.dd-c-tip[data-single] .dd-c-tip-title {
+		grid-column: 1 / 3;
+		grid-row: 1;
+		margin: 0;
+	}
+	.dd-c-tip[data-single] .dd-c-tip-value {
+		grid-row: 1;
+		font-size: 13px;
+	}
+	.dd-c-tip[data-single] .dd-c-swatch,
+	.dd-c-tip[data-single] .dd-c-tip-label {
+		grid-row: 2;
+	}
+	.dd-c-tip[data-single] .dd-c-tip-label {
+		grid-column: 2 / -1;
+		white-space: normal;
 	}
 	/* A stop with no value (a gap): the word for it under the title. */
 	.dd-c-tip-empty {
@@ -115,7 +132,9 @@
 	}
 	.dd-c-tip-hint {
 		grid-column: 1 / -1;
-		margin-top: 4px;
+		margin-top: 2px;
+		padding-top: 5px;
+		border-top: 1px solid var(--dd-line-soft, var(--dd-line));
 		color: var(--dd-muted);
 	}
 }

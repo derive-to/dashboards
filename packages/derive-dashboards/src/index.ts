@@ -1,13 +1,11 @@
 import {
 	type Awaitable,
 	BASE_ERROR_CODES,
-	type CodeDashboard,
 	type Dash,
 	type DashEndpoint,
 	type DashOptions,
 	type DashPlugin,
 	defineModel,
-	documentDisplayIssues,
 	type ItemLinksFor,
 	linkTemplateIssues,
 	type ServerCallInput,
@@ -16,37 +14,16 @@ import {
 	type ViewerFor,
 } from "@derive-to/dashboards-core";
 import { drillModel } from "@derive-to/dashboards-core/engine";
-import { loadDocument } from "@derive-to/dashboards-core/schema";
 import { createCache } from "./cache";
 import { cursorKey, macKey } from "./cursor-seal";
+import { checkedDashboards } from "./dashboard-documents";
 import { warnSecretAtStart } from "./drill-secret";
 import { coreEndpoints } from "./endpoints/index";
 import { createHandler, serverCall } from "./handler";
 import { HttpError } from "./http";
 import { isSource } from "./reading";
 
-/**
- * Code-defined dashboards are checked when the handler is made, not when a viewer opens one: an
- * invalid document stops the server with every problem named, and a layout is repaired once.
- */
-function checkedDashboards(options: DashOptions): CodeDashboard[] {
-	return (options.dashboards ?? []).map((d) => {
-		const loaded = loadDocument(d.document);
-		if (!loaded.ok) {
-			const problems = loaded.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
-			throw new Error(`The dashboard "${d.key}" is not a valid document: ${problems}`);
-		}
-		// A code-defined dashboard is the host's own code: an option of the wrong type, or one that
-		// names a value its query does not have, is a mistake to fix, so it stops the server too.
-		// A stored one is read as it is (`displayOf`).
-		const wrong = documentDisplayIssues(loaded.doc);
-		if (wrong.length > 0) {
-			const problems = wrong.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
-			throw new Error(`The dashboard "${d.key}" has display options to fix: ${problems}`);
-		}
-		return { key: d.key, document: loaded.doc };
-	});
-}
+export { DashboardDocumentError } from "./dashboard-documents";
 
 /**
  * Every connection the model's sources read is given, and each one given as it is (not per
@@ -149,13 +126,14 @@ export function deriveDashboards<const O extends DashOptions>(
 	defineModel(options.model);
 	checkConnections(options);
 	checkItemLinks(options);
-	const checked = { ...options, dashboards: checkedDashboards(options) };
+	const model = drillModel(options.model);
+	const checked = { ...options, dashboards: checkedDashboards(options, model) };
 	const rt = {
 		options: checked,
 		cache: createCache(checked),
 		cursorKey: cursorKey(options.secret),
 		macKey: macKey(options.secret),
-		drillModel: drillModel(checked.model),
+		drillModel: model,
 		warned: { secret: false },
 	};
 	warnSecretAtStart(rt);

@@ -15,7 +15,7 @@ const CHART_NAMES: Record<ChartKind, string> = {
 };
 
 /** Every word the built-in components show, in English: the default `messages`. */
-export const ENGLISH: Messages & { chartTooSmall: string } = {
+export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string } = {
 	...ENGLISH_REVIEW,
 	...ENGLISH_DRILL,
 	...ENGLISH_BUILDER,
@@ -30,6 +30,7 @@ export const ENGLISH: Messages & { chartTooSmall: string } = {
 	noData: "No data for this range",
 	noRows: "No rows",
 	soFar: "so far",
+	chartPartial: "part of the period",
 	dashboardFailed: "This dashboard could not be loaded.",
 	dashboardUnreachable:
 		"Can't reach the server. Showing what was last loaded; it updates when the connection is back.",

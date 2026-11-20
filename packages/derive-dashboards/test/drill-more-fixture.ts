@@ -40,6 +40,7 @@ const model = defineModel({
 			dimensions: {
 				region: { kind: "string", column: "region", collation: "binary" },
 				closedWon: { kind: "boolean", column: "won" },
+				protectedPlan: { kind: "boolean", column: "won" },
 				qty: { kind: "number", column: "qty", buckets: [2, 5] },
 				at: { kind: "time", column: "at", storage: "timestamptz" },
 			},
@@ -50,6 +51,7 @@ const model = defineModel({
 			key: ["id"],
 			measures: { hits: { kind: "count", merge: "sum" } },
 			dimensions: { path: { kind: "string", column: "path", collation: "binary" } },
+			drill: { prefer: ["path"] },
 		},
 	},
 });
@@ -67,6 +69,20 @@ const doc: Doc = {
 	meta: { title: "Sales" },
 	tabs: [{ id: "main", title: "Main", layout: [] }],
 	widgets: {
+		outcomes: {
+			kind: "table",
+			title: "Outcomes",
+			queries: {
+				main: sale("won", {
+					measures: [
+						{ id: "won", measure: "sale.won" },
+						{ id: "deals", measure: "sale.deals" },
+						{ id: "rate", measure: "sale.winRate" },
+					],
+					time: { dimension: "sale.at", range: { from: "2026-11-08", to: "2026-11-15" } },
+				}),
+			},
+		},
 		revenue: { kind: "bar", title: "Revenue", queries: { main: sale("revenue") } },
 		buyers: { kind: "bar", title: "Buyers", queries: { main: sale("buyers") } },
 		winRate: { kind: "bar", title: "Win rate", queries: { main: sale("winRate") } },
@@ -128,7 +144,10 @@ const dash = deriveDashboards({
 	drill: true,
 	model,
 	viewer: () => viewer,
-	access: { can: () => true },
+	access: {
+		can: (_viewer, _action, resource) =>
+			resource.kind !== "member" || resource.id !== "sale.protectedPlan",
+	},
 	connections: {
 		main: postgresConnection({
 			run: async (text, params) =>
@@ -160,7 +179,7 @@ export type Body = Record<string, unknown> & {
 	};
 };
 
-async function post(path: string, body: unknown): Promise<Body> {
+export async function post(path: string, body: unknown): Promise<Body> {
 	const response = await dash.handler(
 		new Request(`http://app.test/api/dashboards${path}`, {
 			method: "POST",

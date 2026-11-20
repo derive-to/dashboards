@@ -130,3 +130,37 @@ describe("what a drill reads", () => {
 		expect(ids(body)).toEqual(["t2", "t1"]);
 	});
 });
+
+it.each([{ by: "comparison" }, { by: "trend", grain: "daily" }, { by: "unknown" }])(
+	"identifies an invalid drill view in a valid dashboard origin",
+	async (view) => {
+		const state = await stateFor("a", "byStatus", "open");
+		const result = await drill("a", { ...state, view });
+		expect(result.status).toBe(400);
+		expect(result.body.error).toMatchObject({
+			code: "BODY_INVALID",
+			message: expect.stringContaining("state.view"),
+		});
+	},
+);
+
+it.each([
+	[{ last: 6, unit: "year", includeCurrent: true }, true],
+	[{ from: "2026-11-01", to: "2026-11-05" }, false],
+])("carries the reporting cutoff from a trend's query", async (range, throughNow) => {
+	const query = {
+		kind: "aggregate",
+		source: "task",
+		measures: [{ id: "m1", measure: "task.count" }],
+		time: { dimension: "task.createdAt", range },
+	};
+	const { body } = await post("/query/run", "a", { query });
+	const state = {
+		origin: { kind: "query", query },
+		execution: body.drill?.execution,
+		path: [ref(body.drill, 0)],
+		view: { by: "trend" },
+	};
+	const answer = await post("/query/drill", "a", { state });
+	expect(answer.body.view).toMatchObject({ by: "trend", throughNow });
+});

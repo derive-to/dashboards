@@ -338,8 +338,7 @@ To let an agent ask and edit, add two tools to your MCP server: [MCP](mcp.md).
 ## 6. Drill in
 
 Drill-in needs no setup. A click on a bar, a point, a table row or a number opens what is
-behind it in a side panel: broken down by another field, over time, or as its items. Rows on a
-tile opens the same panel on Items. Four optional settings make it read like your app:
+behind it in a dialog over the dashboard. You can break the value down by another field, follow it over time, or inspect the contributing records. Rows opens the dialog on Records. Four optional settings make it read like your app:
 
 ```ts
 // The server: where an item's page is, by source. Plain data, so a Server Component or the
@@ -366,7 +365,7 @@ order: {
 - `itemLinks` turns each item into a link (`{id}` is the key's value; [the template
   reference](react.md#item-links) covers compound and hidden keys).
 - `noun` makes the panel say "14 orders" rather than "14 rows".
-- `records.title` is the field that names an item in a list. Without `records`, Items show up
+- `records.title` is the field that names an item in a list. Without `records`, records appear
   to 12 safe fields, newest first.
 - `secret` (step 4) is required in production and whenever more than one instance serves the
   app: a drill link sealed by one instance must open on another.

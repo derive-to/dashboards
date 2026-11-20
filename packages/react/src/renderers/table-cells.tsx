@@ -1,7 +1,8 @@
 import { isMark, type ResultCell, type ResultColumn } from "@derive-to/dashboards-core";
 import type { CSSProperties, HTMLAttributes } from "react";
 import { isNumeric, isValue } from "../columns";
-import { formatCell, plotValue } from "../format";
+import { compareGroupLabel } from "../drill/words";
+import { formatCell, groupText, plotValue } from "../format";
 import type { CellFormat, Messages } from "../messages";
 import { depthOf, reachOf } from "./table-scale";
 
@@ -25,6 +26,7 @@ export type Measured = {
 
 /** What every cell of a row is drawn with. */
 export type CellAt = {
+	heading: boolean;
 	format: CellFormat & { messages: Messages };
 	/** The columns drawn beyond their numbers, by column id. */
 	measured: ReadonlyMap<string, Measured>;
@@ -73,7 +75,10 @@ function shadeOf(cell: ResultCell, how: Measured | undefined): Vars | undefined 
  * and its column's name is written before it for the eye alone, the header still naming it
  * for a screen reader.
  */
-const inCard = (at: CellAt) => (at.cards ? ({ role: "cell" } as const) : {});
+const semantics = (at: CellAt) => {
+	if (at.heading) return { scope: "row", role: at.cards ? "rowheader" : undefined } as const;
+	return at.cards ? ({ role: "cell" } as const) : {};
+};
 
 /** The column's name before a card's cell. */
 function Label({ column, at }: { column: ResultColumn; at: CellAt }) {
@@ -99,47 +104,46 @@ function ValueCell(props: {
 	marks: HTMLAttributes<HTMLTableCellElement> | undefined;
 }) {
 	const { cell, column, at, marks } = props;
+	const Tag = at.heading ? "th" : "td";
 	// A total, and a cell with no value, are drawn plain: no bar, no shade.
 	const how = at.total || cell === null ? undefined : at.measured.get(column.id);
 	const text = how?.texts.get(at.place) ?? formatCell(cell, column, at.format);
 	const shade = shadeOf(cell, how);
 	return (
-		<td
+		<Tag
 			data-numeric="true"
 			data-empty={cell === null ? "true" : undefined}
 			data-heat={shade === undefined ? undefined : "true"}
 			style={shade}
-			{...inCard(at)}
+			{...semantics(at)}
 			{...marks}
 		>
 			<Label column={column} at={at} />
 			{valueBody(text, cell, at, how)}
-		</td>
+		</Tag>
 	);
 }
 
 /** A cell of words: yes or no as a badge, anything else on one line, cut where it has no room. */
 function WordCell({ cell, column, at }: { cell: ResultCell; column: ResultColumn; at: CellAt }) {
+	const Tag = at.heading ? "th" : "td";
 	if (typeof cell === "boolean") {
 		return (
-			<td {...inCard(at)}>
+			<Tag {...semantics(at)}>
 				<Label column={column} at={at} />
 				<span className="dd-badge" data-tone={cell ? "accent" : "neutral"}>
 					{formatCell(cell, column, at.format)}
 				</span>
-			</td>
+			</Tag>
 		);
 	}
 	// A dimension with no value on a row is named as that ("No owner"), in the muted colour.
-	const text =
-		cell === null
-			? at.format.messages.drillNone(column.label)
-			: formatCell(cell, column, at.format);
+	const text = groupText(cell, column, at.format);
 	return (
-		<td data-empty={cell === null ? "true" : undefined} {...inCard(at)}>
+		<Tag data-empty={cell === null ? "true" : undefined} {...semantics(at)}>
 			<Label column={column} at={at} />
 			<span className="dd-table-text">{text}</span>
-		</td>
+		</Tag>
 	);
 }
 
@@ -148,6 +152,7 @@ export function Cell(props: {
 	cell: ResultCell;
 	column: ResultColumn | undefined;
 	span: number;
+	compare?: { open: () => void; label: string } | undefined;
 	at: CellAt;
 	marks: HTMLAttributes<HTMLTableCellElement> | undefined;
 }) {
@@ -158,6 +163,25 @@ export function Cell(props: {
 				{formatCell(cell, column, at.format)}
 			</th>
 		);
+	if (props.compare) {
+		const text = formatCell(cell, column, at.format);
+		const name = (at.format.messages.drillCompareGroup ?? compareGroupLabel)(props.compare.label);
+		return (
+			<th scope="row" role={at.cards ? "rowheader" : undefined}>
+				<Label column={column} at={at} />
+				<button
+					type="button"
+					className="dd-compare-label"
+					aria-label={name}
+					title={name}
+					aria-haspopup="dialog"
+					onClick={props.compare.open}
+				>
+					{text}
+				</button>
+			</th>
+		);
+	}
 	// A group that is a number is written as a number is, never cut; one with no value is named as that.
 	return isValue(column) || (isNumeric(column) && cell !== null) ? (
 		<ValueCell cell={cell} column={column} at={at} marks={props.marks} />
