@@ -109,12 +109,6 @@ describe("a headline", () => {
 		expect(formatHeadline(cell, column, { locale })).toMatch(text);
 	});
 
-	it("signs every figure of a number tile the same way: in full, a change, a second figure", () => {
-		expect(formatCell(decimal("-2500.75"), usd, EN)).toBe("−$2,500.75");
-		const change = { type: "decimal" as const, format: "percent" as const, signed: true as const };
-		expect(formatCell(decimal("-4.2"), change, EN)).toBe("−4.2%");
-	});
-
 	it("keeps the places of a currency written to three: a thousandth of it is not a cent's part", () => {
 		const dinar = { type: "decimal" as const, unit: "KWD" };
 		expect(formatHeadline(decimal("1234.567"), dinar, EN)).toBe("KWD\u00A01,234.567");

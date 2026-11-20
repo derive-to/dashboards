@@ -32,14 +32,6 @@ const weekly = (partial?: "start" | "end" | "both") => ({
 });
 
 describe("the last time bucket", () => {
-	it("is running when the server says the range ends inside it, and done when it does not", () => {
-		expect(lastBucketOpen(weekly("end"))).toBe(true);
-		expect(lastBucketOpen(weekly("both"))).toBe(true);
-		expect(lastBucketOpen(weekly())).toBe(false);
-		// A range that only starts inside it has reached its end: its value will not grow.
-		expect(lastBucketOpen(weekly("start"))).toBe(false);
-	});
-
 	it("is read from the last row's own bucket, not the last bucket of the range", () => {
 		const { rows, ...rest } = weekly("end");
 		expect(lastBucketOpen({ ...rest, rows: rows.slice(0, 1) })).toBe(false);

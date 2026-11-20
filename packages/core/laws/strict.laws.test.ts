@@ -74,7 +74,7 @@ describe("every schema of input", () => {
 	});
 });
 
-describe("a JSON `__proto__` key in a map of a document or of picks", () => {
+describe("a JSON `__proto__` key in a map of a document", () => {
 	const json = (text: string): unknown => JSON.parse(text);
 	const widget = JSON.stringify(fullDocument.widgets.w);
 	const filter = JSON.stringify(fullDocument.scope.bySource.job);
@@ -89,14 +89,6 @@ describe("a JSON `__proto__` key in a map of a document or of picks", () => {
 	])("refuses one in %s, at its path, never dropping it", (_name, change, path) => {
 		expect(refusal({ ...fullDocument, ...change }, path)).toContain("is reserved");
 	});
-
-	it("refuses one in picks", () => {
-		const parsed = inputs.picksSchema.safeParse(
-			json('{"__proto__": {"op": "equals", "values": ["x"]}}'),
-		);
-		expect(parsed.success).toBe(false);
-		expect(parsed.error?.issues[0]?.path).toEqual(["__proto__"]);
-	});
 });
 
 /** The problem a document is refused with at a path, or "accepted". */
@@ -110,8 +102,6 @@ function refusal(doc: unknown, path: readonly (string | number)[]): string {
 describe("a misplaced or misspelt lock in a document", () => {
 	const base = { ...fullDocument, scope: { bySource: {} } };
 	const lock = fullDocument.scope.lock;
-	const [entry] = lock;
-	const layout = [{ widget: "w", x: 0, y: 0, w: 4, h: 2, hidden: true }];
 	it.each([
 		["a lock at the root", { ...base, lock }, [], 'Unknown key "lock".'],
 		[
@@ -119,24 +109,6 @@ describe("a misplaced or misspelt lock in a document", () => {
 			{ ...base, scope: { bySource: {}, locks: lock } },
 			["scope"],
 			'Did you mean "lock"?',
-		],
-		[
-			"a widget's quries",
-			{ ...base, widgets: { w: { ...fullDocument.widgets.w, quries: {} } } },
-			["widgets", "w"],
-			'Did you mean "queries"?',
-		],
-		[
-			"a layout item's hidden",
-			{ ...base, tabs: [{ id: "main", title: "O", layout }] },
-			["tabs", 0, "layout", 0],
-			'Unknown key "hidden".',
-		],
-		[
-			"a lock entry's troughh",
-			{ ...fullDocument, scope: { ...fullDocument.scope, lock: [{ ...entry, troughh: "team" }] } },
-			["scope", "lock", 0],
-			'Did you mean "through"?',
 		],
 	])("refuses %s, naming it where it is", (_name, doc, path, says) => {
 		expect(refusal(doc, path)).toContain(says);

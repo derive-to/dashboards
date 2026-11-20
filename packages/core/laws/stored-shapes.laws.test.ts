@@ -105,17 +105,14 @@ describe("every stored shape", () => {
 					expect(answer).toEqual(oracleAnswer(input));
 				},
 			),
-			{ numRuns: 400 },
+			// First, an invalid Date in every storage: counted unread, so the sum fails if it reads as null.
+			{
+				numRuns: 400,
+				examples: STORAGES.map((storage): [TimeStorage, unknown[]] => [
+					storage,
+					[new Date(Number.NaN)],
+				]),
+			},
 		);
-	});
-
-	it("counts an invalid Date unread in every storage, never as null", async () => {
-		const wrong: string[] = [];
-		for (const storage of STORAGES) {
-			// oxlint-disable-next-line no-await-in-loop -- one storage at a time, in order
-			const answer = await customAnswer(inputOf(storage, [new Date(Number.NaN)]));
-			if (tally(answer)[1] !== 1) wrong.push(JSON.stringify(storage));
-		}
-		expect(wrong).toEqual([]);
 	});
 });

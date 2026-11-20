@@ -63,10 +63,19 @@ describe("an app of one tenant", () => {
 			kind: "aggregate",
 			source: "task",
 			measures: [{ id: "r", measure: "task.count" }],
+			dimensions: [{ id: "q", member: "task.status" }],
 		};
 		const bad = await call("/query/run", "u1", { query }, { handler: dash.handler });
-		expect(bad.status).toBe(400);
-		expect(JSON.stringify(bad.body)).not.toContain(".;");
+		expect(bad).toMatchObject({
+			status: 400,
+			body: {
+				error: {
+					code: "QUERY_INVALID",
+					message:
+						"query.measures.0.id: A measure's id in a query is m and a number: m1, m2. query.dimensions.0.id: A dimension's id in a query is d and a number: d1, d2.",
+				},
+			},
+		});
 	});
 });
 

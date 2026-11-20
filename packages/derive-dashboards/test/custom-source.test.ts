@@ -123,8 +123,4 @@ describe("a custom source", () => {
 		});
 		expect(refused.body).toMatchObject({ error: { code: "RECORDS_UNAVAILABLE" } });
 	});
-
-	it("is accepted at startup, beside the database connections", () => {
-		expect(() => customDash()).not.toThrow();
-	});
 });

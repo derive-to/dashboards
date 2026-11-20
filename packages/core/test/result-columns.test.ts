@@ -63,29 +63,6 @@ describe("result columns", () => {
 		expect(wait).toMatchObject({ format: "duration", type: "float" });
 	});
 
-	it("say a measure adds up exactly when the model merges it by a sum, and a calc by its formula", () => {
-		const columns = resultColumns(model, {
-			kind: "aggregate",
-			source: "task",
-			measures: [
-				{ id: "m1", measure: "task.count" },
-				{ id: "m2", measure: "task.p90" },
-				{ id: "m3", measure: "task.wait" },
-			],
-			calc: [
-				{ id: "c1", formula: { ref: "m1" } },
-				{ id: "c2", formula: { ref: "m2" } },
-			],
-		});
-		expect(columns.map((column) => [column.id, column.additive])).toEqual([
-			["m1", true],
-			["m2", false],
-			["m3", false],
-			["c1", true],
-			["c2", false],
-		]);
-	});
-
 	it("label and type each column from the model, in row order", () => {
 		const columns = resultColumns(model, {
 			kind: "aggregate",

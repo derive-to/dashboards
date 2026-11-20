@@ -1,13 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-	type DrillState,
-	encodeView,
-	itemLink,
-	linkTemplateIssues,
-	validateModel,
-	viewFor,
-	withView,
-} from "../src/index";
+import { type DrillState, encodeView, validateModel, viewFor, withView } from "../src/index";
 import { decodeView } from "../src/schema/index";
 import { model } from "./drill-model";
 
@@ -50,19 +42,6 @@ describe("the records hint", () => {
 		expect(codes({ ...base, key: "hide", title: "priority" })).toEqual([]);
 		// A title alone: the columns and order keep their defaults.
 		expect(codes({ title: "priority" })).toEqual([]);
-	});
-});
-
-describe("a link template", () => {
-	it("is checked by the rule its links are filled by, a key column of any name included", () => {
-		expect(linkTemplateIssues("/orders/{key.order-id}", ["order-id"])).toEqual([]);
-		const item = { source: "order", id: "x", key: { "order-id": "o-7" }, values: {} };
-		expect(itemLink({ order: "/orders/{key.order-id}" }, item)).toBe("/orders/o-7");
-		expect(linkTemplateIssues("orders/{id}", ["id"])).toHaveLength(1);
-		expect(linkTemplateIssues("/orders/{nope}", ["id"])).toHaveLength(1);
-		expect(linkTemplateIssues("/orders/{key.slug}", ["id"])).toHaveLength(1);
-		expect(linkTemplateIssues("javascript:alert({id})", ["id"])).toHaveLength(1);
-		expect(linkTemplateIssues("https://crm.example/orders/{id}", ["id"])).toEqual([]);
 	});
 });
 

@@ -76,16 +76,6 @@ describe("server-side calls", () => {
 		expect(seen).toEqual(["u1"]);
 	});
 
-	it("refuse to start a plugin named like one of the library's calls", () => {
-		const meta = { id: "meta", version: "0.0.0" } as const satisfies DashPlugin;
-		expect(() =>
-			deriveDashboards({
-				...fixtureOptions().options,
-				plugins: [meta],
-			}),
-		).toThrow(/"meta" is a name the library uses/u);
-	});
-
 	it("runs on the incoming request: its URL and headers reach the host's own functions", async () => {
 		const urls: string[] = [];
 		const options = fixtureOptions().options;

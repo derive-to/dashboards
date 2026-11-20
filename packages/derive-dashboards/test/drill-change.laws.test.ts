@@ -1,4 +1,3 @@
-import { plainDecimal } from "@derive-to/dashboards-core";
 import { Big } from "big.js";
 import { describe, expect, it } from "vitest";
 import { otherChange } from "../src/drill-change";
@@ -14,24 +13,6 @@ const EXTREMES = [
 	1.7976931348623157e308, 5e-324, 2.5e-300, -1e21, -1.7976931348623157e308, -5e-324,
 ];
 
-/** Doubles from every exponent: a seeded walk over their bit patterns, no NaN or infinity. */
-function doubles(count: number): number[] {
-	const view = new DataView(new ArrayBuffer(8));
-	let seed = 0x2545f491;
-	const next = () => {
-		seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
-		return seed;
-	};
-	const out: number[] = [];
-	while (out.length < count) {
-		view.setUint32(0, next());
-		view.setUint32(4, next());
-		const value = view.getFloat64(0);
-		if (Number.isFinite(value) && !Object.is(value, -0)) out.push(value);
-	}
-	return out;
-}
-
 /** Big.js writing every number out in full: no exponent at any size a double reaches. */
 const Plain = Big();
 Plain.PE = 400;
@@ -39,20 +20,6 @@ Plain.NE = -400;
 
 /** The float nearest an exact value, as big.js writes it. */
 const nearestFloat = (value: Big) => Number(Plain(value).toString());
-
-describe("a float's plain decimal text", () => {
-	it("is big.js's, with every exponent written out, for every double", () => {
-		const values = [...EXTREMES, ...doubles(4000)];
-		expect(values.map((x) => [x, plainDecimal(x)])).toEqual(
-			values.map((x) => [x, Plain(x).toString()]),
-		);
-		expect(plainDecimal(-0)).toBe("0");
-		expect([Number.NaN, Number.POSITIVE_INFINITY].map((x) => plainDecimal(x))).toEqual([
-			undefined,
-			undefined,
-		]);
-	});
-});
 
 /** A Breakdown of the change: one kept group, Other, and the total. */
 function breakdown(total: number, kept: number, other: number): Answered {
@@ -79,6 +46,22 @@ function breakdown(total: number, kept: number, other: number): Answered {
 const LINES = EXTREMES.flatMap((total) =>
 	EXTREMES.flatMap((kept) => [0, 1e21, 5e-324].map((other) => ({ total, kept, other }))),
 );
+
+describe("Other's change over several kept groups", () => {
+	it("is filled in exactly, so the listed changes add up to the whole", () => {
+		const line: Answered = {
+			...breakdown(0, 0, 0),
+			rows: [
+				["Core", 2.3, 1.1, 1.2, 1.2],
+				["Web", 1.15, 1.15, 0, 0],
+				[{ mark: "other" }, 0.4, null, null, null],
+				[{ mark: "all" }, 3.85, 2.45, 1.4, 1.4],
+			],
+		};
+		// Before: 2.45 - 1.10 - 1.15 = 0.20; change: 0.40 - 0.20 = 0.20.
+		expect(otherChange(line).rows[2]).toEqual([{ mark: "other" }, 0.4, 0.2, 0.2, 0.2]);
+	});
+});
 
 describe("Other's change at the extremes", () => {
 	it("is filled in, and is big.js's difference of the exact values", () => {

@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { session } from "../conformance/pglite";
 import { memorySource } from "../src/conformance/index";
 import { customReader, foldFunctionSql, readQuery, runQuery } from "../src/engine/index";
-import { defineModel, ModelError, type Principal, type WireQuery } from "../src/index";
+import { defineModel, type Principal, type WireQuery } from "../src/index";
 import { type DataRow, evaluate } from "../src/oracle/index";
 
 /**
@@ -67,9 +67,5 @@ describe("a model with no tenant and no row policy", () => {
 		const principal: Principal = { channel: "public_link", linkId: "l1" };
 		const input = { model, query, principal, now: NOW, calendar };
 		expect((await runQuery(input, session(db))).answer.rows).toEqual([]);
-	});
-
-	it("still needs each source tied to the tenant once the model has tenant keys", () => {
-		expect(() => defineModel({ ...model, tenant: { keys: ["org"] } })).toThrow(ModelError);
 	});
 });

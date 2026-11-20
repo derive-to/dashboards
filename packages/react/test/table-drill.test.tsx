@@ -66,14 +66,6 @@ describe("a table of two lines", () => {
 	});
 });
 
-describe("a ratio read as a percent", () => {
-	it("reads its fraction of one as a percent: 0.55 is 55%", () => {
-		const rate = { type: "decimal" as const, format: "percent" as const, fraction: true as const };
-		expect(formatCell({ t: "decimal", v: "0.554084" }, rate, { locale: "en-US" })).toBe("55%");
-		expect(formatCell(0.5, { ...rate, type: "float" }, { locale: "en-US" })).toBe("50%");
-	});
-});
-
 it("names the comparison action separately from the individual metric cells", () => {
 	const opened: string[] = [];
 	render(

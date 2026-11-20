@@ -17,8 +17,8 @@ describe("history", () => {
 			versions: () =>
 				Promise.resolve({
 					versions: [
-						{ version: 2, createdAt: "2026-11-12T10:00:00Z" },
-						{ version: 1, createdAt: "2026-11-11T10:00:00Z" },
+						{ version: 2, author: { id: "u1" }, createdAt: "2026-11-12T10:00:00Z", basedOn: 1 },
+						{ version: 1, author: { id: "u1" }, createdAt: "2026-11-11T10:00:00Z" },
 					],
 				}),
 			version: () => Promise.resolve({ version: 1, document: without }),
@@ -27,9 +27,16 @@ describe("history", () => {
 				return Promise.resolve({ dashboardId: "default:acme", version: 3 });
 			},
 		});
-		show(client);
+		render(
+			<DashboardsProvider client={client} locale="en-US" authorName={() => "Ada"}>
+				<Dashboard id="default:acme" />
+			</DashboardsProvider>,
+		);
 		fireEvent.click(await screen.findByRole("button", { name: "History" }));
 		const panel = await screen.findByRole("complementary", { name: "History" });
+		// Each version names its author in the host's words, and the current one says so.
+		expect(await within(panel).findByText("Current")).toBeTruthy();
+		expect(within(panel).getAllByText(/· Ada$/u)).toHaveLength(2);
 		fireEvent.click(await within(panel).findByRole("button", { name: /Version 1/u }));
 		expect(await screen.findByText(/Viewing version 1/u)).toBeTruthy();
 		await expect.poll(() => tiles.at(-1)).toMatchObject({ at: 1 });

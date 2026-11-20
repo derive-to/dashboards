@@ -196,6 +196,38 @@ const BROKEN: [string, (m: LooseModel) => unknown, string][] = [
 		"EXACT_EXPR_TERMS",
 	],
 	["shared dimensions", (m) => Object.assign(m, { dimensions: {} }), "SHARED_DIMENSIONS_RESERVED"],
+	[
+		"a snapshot measure, until the engines compute the last value per partition",
+		(m) =>
+			Object.assign(m.sources.ticket, {
+				measures: { balance: { ...sum(col("balance")).m, partitionBy: "id" } },
+			}),
+		"PARTITION_UNSUPPORTED",
+	],
+	[
+		"a row rule's operator that does not exist",
+		(m) =>
+			Object.assign(m.sources.ticket, {
+				policy: { rules: [{ allow: { column: "owner_id", op: "eq", viewer: "id" } }] },
+			}),
+		"FILTER_OP_UNKNOWN",
+	],
+	[
+		"a model filter's operator that does not exist",
+		(m) =>
+			Object.assign(m.sources.ticket, {
+				where: { member: "ticket.status", op: "is", values: ["open"] },
+			}),
+		"FILTER_OP_UNKNOWN",
+	],
+	[
+		"a viewer value that does not exist",
+		(m) =>
+			Object.assign(m.sources.ticket, {
+				policy: { rules: [{ allow: { column: "owner_id", op: "equals", viewer: "userId" } }] },
+			}),
+		"POLICY_VIEWER_REF_INVALID",
+	],
 ];
 
 describe("validateModel", () => {
@@ -218,10 +250,13 @@ describe("validateModel", () => {
 		expect(loops.map((i) => i.message)).toEqual([expect.stringMatching(/team -> ticket -> team/u)]);
 	});
 
-	it("accepts a filter one join away and an exact linear expression", () => {
+	it("accepts a filter one join away, a viewer attribute and an exact linear expression", () => {
 		const model = base();
 		Object.assign(model.sources.ticket, {
 			where: { member: "ticket.team.name", op: "equals", values: ["Core"] },
+			policy: {
+				rules: [{ allow: { column: "region", op: "equals", viewer: "attributes.region" } }],
+			},
 			measures: sum({ op: "-", args: [{ op: "*", args: [{ lit: 2 }, col("a")] }, col("b")] }),
 		});
 		expect(issuesOf(model)).toEqual([]);

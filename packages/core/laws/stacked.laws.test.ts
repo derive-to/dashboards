@@ -24,7 +24,7 @@ const layoutOf = (list: readonly { w: number; h: number }[]) =>
 const orderOf = (layout: readonly LayoutItem[]) => readingOrder(layout).map((i) => i.widget);
 
 describe("a step where tiles stack", () => {
-	it("swaps the tile with its neighbour and keeps every other tile's turn", () => {
+	it("passes the tile over its neighbour", () => {
 		fc.assert(
 			fc.property(sizes, fc.nat(), fc.boolean(), (list, pick, up) => {
 				const layout = layoutOf(list);
