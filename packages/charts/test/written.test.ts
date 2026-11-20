@@ -40,7 +40,7 @@ describe("a value the host has its own text for", () => {
 });
 
 describe("a funnel's share that is not nothing", () => {
-	it("is never written as nothing: three of a million went on, not 0%", () => {
+	it("is never written as nothing: three of a million went on, not 0%, but 0.0003%", () => {
 		const scene = funnelChart(
 			[
 				{ label: "Visited", value: 1_000_000 },
@@ -49,7 +49,7 @@ describe("a funnel's share that is not nothing", () => {
 			{ measure: people },
 			env,
 		);
-		expect(stopsOf(scene)[1]?.items[0]?.aside).toBe("<0.1% of the first step");
+		expect(stopsOf(scene)[1]?.items[0]?.aside).toBe("0.0003% of the first step");
 		expect(scene.summary).not.toContain(" 0%");
 	});
 });

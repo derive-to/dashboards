@@ -1,6 +1,7 @@
-import type { Doc, Scope, Widget } from "../document/types";
-import type { DimensionId, MeasureId, OwnDimensionId, SourceNameOf } from "../model/define";
+import type { Doc, LayoutItem, Scope, Tab, Widget } from "../document/types";
+import type { DimensionId, MeasureId, SourceNameOf } from "../model/define";
 import type { Model } from "../model/types";
+import type { StoredLockEntry } from "../query/compose";
 import type { Leaf, NodeId, StoredFilter } from "../query/filter";
 import type { Control, DimensionCut, EntryId, StoredQuery } from "../query/types";
 import type { JoinName } from "./primitives";
@@ -30,7 +31,7 @@ export const LIBRARY_WIDGET_KINDS = [
 export type LibraryWidgetKind = (typeof LIBRARY_WIDGET_KINDS)[number];
 
 /** A stored filter whose leaves name only dimensions source `S` can reach. */
-export type StoredFilterFor<M extends Model, S extends SourceNameOf<M>> = { id: NodeId } & (
+type StoredFilterFor<M extends Model, S extends SourceNameOf<M>> = { id: NodeId } & (
 	| { all: readonly StoredFilterFor<M, S>[] }
 	| { any: readonly StoredFilterFor<M, S>[] }
 	| { not: StoredFilterFor<M, S> }
@@ -39,8 +40,27 @@ export type StoredFilterFor<M extends Model, S extends SourceNameOf<M>> = { id: 
 	| { none: { join: JoinName; where: StoredFilter } }
 );
 
+/** `source.dimension` for a time dimension source `S` owns: what a query's time can name. */
+type TimeDimensionId<M extends Model, S extends SourceNameOf<M> = SourceNameOf<M>> = {
+	[K in S]: `${K}.${{
+		[D in keyof M["sources"][K]["dimensions"] & string]: M["sources"][K]["dimensions"][D] extends {
+			kind: "time";
+		}
+			? D
+			: never;
+	}[keyof M["sources"][K]["dimensions"] & string]}`;
+}[S];
+
+/** A lock entry on one source of the model, its filter naming only members that source reaches. */
+type LockFor<M extends Model> = {
+	[S in SourceNameOf<M>]: Omit<StoredLockEntry, "on" | "filter"> & {
+		on: S;
+		filter: StoredFilterFor<M, S>;
+	};
+}[SourceNameOf<M>];
+
 /** A stored query on one source of the model, naming only that source's members. */
-export type StoredQueryFor<M extends Model> = {
+type StoredQueryFor<M extends Model> = {
 	[S in SourceNameOf<M>]: Omit<
 		StoredQuery,
 		"source" | "measures" | "dimensions" | "time" | "filters"
@@ -54,14 +74,14 @@ export type StoredQueryFor<M extends Model> = {
 		}[];
 		dimensions?: readonly ({ id: EntryId; member: DimensionId<M, S> } & DimensionCut<EntryId>)[];
 		time?: Omit<NonNullable<StoredQuery["time"]>, "dimension"> & {
-			dimension: OwnDimensionId<M, S>;
+			dimension: TimeDimensionId<M, S>;
 		};
 		filters?: StoredFilterFor<M, S>;
 	};
 }[SourceNameOf<M>];
 
 /** A widget whose kind is one of `K` and whose queries are typed by the model. */
-export type WidgetFor<M extends Model, K extends string> = Omit<Widget, "kind" | "queries"> & {
+type WidgetFor<M extends Model, K extends string> = Omit<Widget, "kind" | "queries"> & {
 	kind: K;
 	queries: Record<string, StoredQueryFor<M>>;
 };
@@ -73,40 +93,59 @@ type ControlFor<M extends Model> = Control extends infer C
 		: C
 	: never;
 
-/** A document typed by the model, its widgets drawn by the kinds in `K`. */
-export type TypedDoc<M extends Model, K extends string> = Omit<
+/** A tab whose layout places only the widgets `W`: an entry for a widget the document lacks does not compile. */
+type TabFor<W extends string> = Omit<Tab, "layout"> & {
+	layout: readonly (Omit<LayoutItem, "widget"> & { widget: NoInfer<W> })[];
+};
+
+/**
+ * A document typed by the model, its widgets drawn by the kinds in `K`: its queries, filters,
+ * time dimensions and locks name only what the model has, and its layout only its widgets `W`.
+ */
+type TypedDoc<M extends Model, K extends string, W extends string = string> = Omit<
 	Doc,
-	"widgets" | "controls" | "scope"
+	"widgets" | "controls" | "scope" | "tabs"
 > & {
-	widgets: Record<string, WidgetFor<M, K>>;
+	tabs: readonly TabFor<W>[];
+	widgets: Record<W, WidgetFor<M, K>>;
 	controls: readonly ControlFor<M>[];
-	scope: Omit<Scope, "bySource"> & {
+	scope: Omit<Scope, "bySource" | "lock"> & {
 		bySource: { readonly [S in SourceNameOf<M>]?: StoredFilterFor<M, S> };
+		lock?: readonly LockFor<M>[];
 	};
 };
 
 /**
- * A dashboard document for the model `M`, its widgets of the library's kinds or of `K`. With
- * no model (the wide `Model`), any document: it is checked when the server starts.
+ * A dashboard document for the model `M`, its widgets of the library's kinds or of `K`, laid
+ * out by id from `W`. With no model (the wide `Model`), any document: it is checked when the
+ * server starts.
  */
-export type DashboardDoc<M extends Model = Model, K extends string = never> = Model extends M
-	? Doc
-	: TypedDoc<M, LibraryWidgetKind | K>;
+type DashboardDoc<
+	M extends Model = Model,
+	K extends string = never,
+	W extends string = string,
+> = Model extends M ? Doc : TypedDoc<M, LibraryWidgetKind | K, W>;
 
 /** A dashboard defined in code, with a stable key and stable widget and control ids. */
-export type CodeDashboard<M extends Model = Model, K extends string = never> = {
+export type CodeDashboard<
+	M extends Model = Model,
+	K extends string = never,
+	W extends string = string,
+> = {
 	key: string;
-	document: DashboardDoc<M, K>;
+	document: DashboardDoc<M, K, W>;
 };
 
 /**
- * A dashboard document typed by the model, so a misspelt source, member or widget kind does
- * not compile. Kinds besides the library's are named as the second type argument:
- * `defineDashboard<typeof model, "gauge">(model, {...})`.
+ * A dashboard document typed by the model, so a misspelt source, member, time dimension, lock
+ * member, widget kind or layout entry does not compile. Kinds besides the library's are named as
+ * the second type argument: `defineDashboard<typeof model, "gauge">(model, {...})` (then the
+ * layout is checked when the server starts).
  */
-export function defineDashboard<M extends Model, K extends string = never>(
-	_model: M,
-	document: DashboardDoc<M, NoInfer<K>>,
-): DashboardDoc<M, K> {
+export function defineDashboard<
+	M extends Model,
+	K extends string = never,
+	W extends string = string,
+>(_model: M, document: DashboardDoc<M, NoInfer<K>, W>): DashboardDoc<M, K> {
 	return document;
 }

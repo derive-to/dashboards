@@ -1,9 +1,21 @@
-import { formatCell, pointText, type TileRendererProps } from "@derive-to/dashboards-react";
+import {
+	bucketName,
+	formatCell,
+	pointText,
+	type TileRendererProps,
+} from "@derive-to/dashboards-react";
 import { NotDrawn } from "./axes";
 import { type Focused, Marks } from "./marks";
 import type { Series, toSeries } from "./series";
 
 type Drawn = ReturnType<typeof toSeries>;
+
+/**
+ * A point's name wherever the kit writes it (its tooltip, its data table), by the React kit's
+ * one rule for a bucket's name: "Nov 2026 (so far)" for a time bucket still running.
+ */
+export const pointName = (props: TileRendererProps, drawn: Drawn, place: number): string =>
+	bucketName(drawn.points[place]?.x ?? "", drawn.buckets?.[place], props.messages);
 
 /**
  * The answer's own cell behind a point of a series, formatted in its column, so an exact amount
@@ -61,7 +73,7 @@ function ChartTable({
 				<tbody>
 					{points.map((point, place) => (
 						<tr key={point.x}>
-							<th scope="row">{point.x}</th>
+							<th scope="row">{pointName(props, drawn, place)}</th>
 							{series.map((s) => (
 								<td key={s.key}>
 									{cellText(props, drawn, { place, series: s, value: point[s.key] })}

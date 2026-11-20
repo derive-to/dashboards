@@ -1,4 +1,10 @@
-import type { DashOptions, Resource, Verb, Viewer } from "@derive-to/dashboards-core";
+import {
+	type DashOptions,
+	type Resource,
+	StartError,
+	type Verb,
+	type Viewer,
+} from "@derive-to/dashboards-core";
 
 /**
  * The one rule of access: a grant is the answer `true`, and nothing else. `"yes"`, `1`, an object
@@ -28,36 +34,15 @@ export function allowsSensitive(access: Access, viewer: Viewer, member: string):
 	return answer === true;
 }
 
-/** The `access` option is not one the server can ask: it names the option and what it must be. */
-export class AccessOptionError extends Error {
+/**
+ * The `access` option is not one the server can ask: it names the option and what it must be. A
+ * kind of `StartError`, code ACCESS_INVALID.
+ */
+export class AccessOptionError extends StartError {
 	readonly option: "access" | "access.can" | "access.sensitive";
 	constructor(option: AccessOptionError["option"], message: string) {
-		super(message);
+		super("ACCESS_INVALID", [{ path: option.split("."), message }], { message });
 		this.name = "AccessOptionError";
 		this.option = option;
 	}
-}
-
-/**
- * The `access` option checked when the server is made, so a host that forgot it learns at start
- * which option is missing, not from a 500 on every request. Access is never open by default.
- */
-export function checkAccess(options: { access?: unknown }): void {
-	const { access } = options;
-	if (typeof access !== "object" || access === null)
-		throw new AccessOptionError(
-			"access",
-			"deriveDashboards needs `access: { can(viewer, verb, resource) }`: it decides who may do what, and there is no default.",
-		);
-	if (typeof Reflect.get(access, "can") !== "function")
-		throw new AccessOptionError(
-			"access.can",
-			"`access.can` must be a function (viewer, verb, resource) that answers true to grant; anything else refuses.",
-		);
-	const sensitive: unknown = Reflect.get(access, "sensitive");
-	if (sensitive !== undefined && typeof sensitive !== "function")
-		throw new AccessOptionError(
-			"access.sensitive",
-			"`access.sensitive` is optional, and when given must be a function (viewer, member) that answers true to allow a sensitive member.",
-		);
 }

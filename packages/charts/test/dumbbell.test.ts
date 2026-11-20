@@ -61,7 +61,7 @@ describe("a dumbbell", () => {
 		const slight = [{ label: "Slight", from: 0.5, to: 0.504 }];
 		const told = dumbbellChart(slight, { ...OPTIONS, points: pts }, env);
 		expect(first(stopsOf(told)).items.map((i) => i.aside)).toEqual([undefined, "0 pts"]);
-		expect(texts(told, "value")).toEqual(["50.4%", "50%"]);
+		expect(texts(told, "value")).toEqual(["50%", "50%"]);
 		expect(of(told, "to", "circle").map((d) => d.fill)).toEqual([MUTED]);
 		expect(told.summary).not.toContain("Moved most");
 	});

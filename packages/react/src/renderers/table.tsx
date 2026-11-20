@@ -76,6 +76,7 @@ export function TableTile(props: TileRendererProps) {
 							cells={rows[place] ?? []}
 							columns={columns}
 							format={props}
+							time={props.answer.time}
 							measured={measured}
 							place={place}
 							cards={cards}

@@ -1,4 +1,4 @@
-import type { TileRendererProps } from "@derive-to/dashboards-react";
+import { type TileRendererProps, useTapPreview } from "@derive-to/dashboards-react";
 import { useState } from "react";
 import {
 	CartesianGrid,
@@ -11,7 +11,7 @@ import {
 	XAxis,
 } from "recharts";
 import { yAxes } from "./axes";
-import { type Focused, openPoint } from "./marks";
+import { type Focused, type Mark, openPoint, sameMark } from "./marks";
 import {
 	CHART,
 	dashOf,
@@ -23,7 +23,7 @@ import {
 	tooltipFormat,
 	tooltipLabel,
 } from "./parts";
-import { toSeries } from "./series";
+import { type Drawn, toSeries } from "./series";
 import { Beside } from "./table";
 
 /** A line's dots: only the one the keyboard is on, ringed. */
@@ -37,13 +37,19 @@ const lineDot = (focused: Focused, key: string) =>
 				)
 		: false;
 
-/** A click on a single line opens the point under it; with several, each opens from its own list. */
-function lineClick(drill: TileRendererProps["drill"], drawn: ReturnType<typeof toSeries>) {
+/** A tap or click on a single line opens the point under it, by the touch model; with several, each opens from its own list. */
+function lineClick(
+	drill: TileRendererProps["drill"],
+	drawn: Drawn,
+	tap: (mark: Mark, open: () => void) => void,
+) {
 	const [only] = drawn.series;
 	return (state: { activeTooltipIndex?: number | string | null | undefined }) => {
 		const point = Number(state.activeTooltipIndex);
 		if (only !== undefined && drawn.series.length === 1 && Number.isInteger(point))
-			openPoint(drill, drawn, { point, series: only });
+			tap({ point, key: only.key }, () => {
+				openPoint(drill, drawn, { point, series: only });
+			});
 	};
 }
 
@@ -51,9 +57,9 @@ function lineClick(drill: TileRendererProps["drill"], drawn: ReturnType<typeof t
  * The bucket still running, shaded and saying so, so its low value reads as unfinished, not as
  * a fall.
  */
-function runningArea(props: TileRendererProps, points: readonly { x: string }[]) {
-	const running = runningLabel(props, points);
-	const before = points.at(-2)?.x;
+function runningArea(props: TileRendererProps, drawn: Drawn) {
+	const running = runningLabel(drawn);
+	const before = drawn.points.at(-2)?.x;
 	return running === undefined || before === undefined ? null : (
 		<ReferenceArea
 			yAxisId="left"
@@ -75,13 +81,12 @@ function runningArea(props: TileRendererProps, points: readonly { x: string }[])
 export function LineTile(props: TileRendererProps) {
 	const { answer, locale, drill } = props;
 	const [focused, setFocused] = useState<Focused>(null);
+	const tap = useTapPreview(sameMark);
 	const drawn = toSeries(answer, props, props.slots);
 	const { points, series } = drawn;
-	const painted = seriesColors(props, series);
-	const onClick = lineClick(drill, drawn);
-	const running = runningLabel(props, points);
+	const onClick = lineClick(drill, drawn, tap.tap);
 	return (
-		<div className="dd-chart" data-drillable={drill !== undefined}>
+		<div className="dd-chart" data-drillable={drill !== undefined} {...tap.handlers}>
 			<div className="dd-chart-picture" aria-hidden="true">
 				<ResponsiveContainer>
 					<LineChart {...CHART} data={points} {...(drill === undefined ? {} : { onClick })}>
@@ -97,11 +102,11 @@ export function LineTile(props: TileRendererProps) {
 						<Tooltip
 							{...TOOLTIP}
 							formatter={tooltipFormat(props, drawn)}
-							labelFormatter={tooltipLabel(props, running)}
+							labelFormatter={tooltipLabel(props, drawn)}
 						/>
-						{runningArea(props, points)}
+						{runningArea(props, drawn)}
 						{series.length > 1 ? <Legend itemSorter={null} formatter={legendText} /> : null}
-						{painted.map(({ series: s, color }, i) => (
+						{seriesColors(props, series).map(({ series: s, color }, i) => (
 							<Line
 								key={s.key}
 								dataKey={s.key}
@@ -111,7 +116,7 @@ export function LineTile(props: TileRendererProps) {
 								strokeWidth={2}
 								{...dashOf(i)}
 								legendType="plainline"
-								dot={lineDot(focused, s.key)}
+								dot={lineDot(focused ?? tap.shown, s.key)}
 								isAnimationActive={false}
 							/>
 						))}

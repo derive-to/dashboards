@@ -33,10 +33,14 @@ const TYPES: Record<SqlType, string> = {
 	timestamptz: "timestamptz",
 };
 
-// The grammar of `time/text-time.ts`, which `laws/stored.laws.test.ts` holds this reading to.
+// The grammar of `time/text-time.ts`, which `laws/unread.laws.test.ts` holds this reading to.
 const SHAPE_WITH_OFFSET =
-	"^[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{1,6})?(Z|[+-][0-9]{2}(:[0-9]{2})?)$";
-const SHAPE_NAIVE = "^[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{1,6})?$";
+	"^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt ][0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?([Zz]|[+-][0-9]{2}(:[0-9]{2})?)$";
+const SHAPE_NAIVE = "^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt ][0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?$";
+
+// Digits past the microsecond cut, as text time reads them; Postgres would round them.
+const toMicros = (text: Fragment) =>
+	sql`regexp_replace(${text}, ${"([.][0-9]{6})[0-9]+"}, ${"\\1"})`;
 
 const digits = (text: Fragment, from: number, length: number) =>
 	sql`substr(${text}, ${keyword(String(from))}, ${keyword(String(length))})::int`;
@@ -59,7 +63,7 @@ function offsetValid(text: Fragment): Fragment {
 	// The shape is checked already: a sign third from the end is an offset of whole hours, as
 	// Postgres prints one (`+00`, `-08`); else it is `+hh:mm`.
 	const hoursOnly = sql`left(right(${text}, 3), 1) IN ('+', '-')`;
-	return sql`(right(${text}, 1) = 'Z' OR CASE WHEN ${hoursOnly} THEN ${whole} ELSE ${full} END)`;
+	return sql`(upper(right(${text}, 1)) = 'Z' OR CASE WHEN ${hoursOnly} THEN ${whole} ELSE ${full} END)`;
 }
 
 const micros = (value: Fragment) => sql`(extract(epoch FROM ${value}) * 1000000)::bigint`;
@@ -149,10 +153,10 @@ export const postgres: Dialect = {
 	startsWith: (text, part) => sql`starts_with(${text}, ${part})`,
 	textMicros: (text) =>
 		sql`CASE WHEN ${text} ~ ${SHAPE_WITH_OFFSET} THEN CASE WHEN ${fieldsValid(text)} AND ${offsetValid(text)}
-			THEN ${micros(sql`CAST(${text} AS timestamptz)`)} END END`,
+			THEN ${micros(sql`CAST(${toMicros(text)} AS timestamptz)`)} END END`,
 	naiveMicros: (text, rule) =>
 		sql`CASE WHEN ${text} ~ ${SHAPE_NAIVE} THEN CASE WHEN ${fieldsValid(text)}
-			THEN ${micros(resolveNaive(sql`CAST(${text} AS timestamp)`, rule))} END END`,
+			THEN ${micros(resolveNaive(sql`CAST(${toMicros(text)} AS timestamp)`, rule))} END END`,
 	timestamptzMicros: micros,
 	dateMicros: (value, zone) => micros(sql`(CAST(${value} AS timestamp) AT TIME ZONE ${zone})`),
 	dateEpochDay: (value) => sql`(${value} - ${EPOCH_DATE})`,

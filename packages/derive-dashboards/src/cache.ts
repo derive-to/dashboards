@@ -74,8 +74,8 @@ type CacheKey = {
 	required: unknown;
 	calendar: unknown;
 	maxRows: number;
-	/** `now` floored to the quantum; only a relative range reads it. */
-	now: number;
+	/** The engine's `requestInstant` (now floored to the quantum); only a relative range reads it. */
+	now: string;
 	/** The sources whose epochs the entry depends on. */
 	sources: readonly SourceName[];
 };

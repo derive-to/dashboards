@@ -7,6 +7,7 @@ import {
 	type Cuts,
 	canonical,
 	type DashOptions,
+	formatTextTime,
 	type Issue,
 	isBound,
 	type LockEntry,
@@ -14,6 +15,7 @@ import {
 	markedRows,
 	type Principal,
 	type Result,
+	requestInstant,
 	resultColumns,
 	type ScopeCoverage,
 	unreadWarnings,
@@ -146,19 +148,6 @@ type Bound = ReturnType<typeof bind>;
 export const reading = <T>(x: Execution, maxRows: number, fn: (reader: Reader) => Promise<T>) =>
 	withReader({ options: x.rt.options, request: x.request, source: x.query.source, maxRows }, fn);
 
-/** What an answer's receipt warns of: rows cut at the cap, and stored values that did not read. */
-function answerWarnings(
-	truncated: true | undefined,
-	unread: Parameters<typeof unreadWarnings>[0],
-	maxRows: number,
-): Issue[] {
-	const cut: Issue[] =
-		truncated === true
-			? [{ code: "ROW_CAP", message: `The answer was cut at ${maxRows} rows.`, path: [] }]
-			: [];
-	return [...cut, ...unreadWarnings(unread)];
-}
-
 /** Runs the engine and shapes its answer as the plan's `Result`, with a receipt of what was read. */
 async function compute(x: Execution, bound: Bound): Promise<Answered> {
 	const started = performance.now();
@@ -168,7 +157,11 @@ async function compute(x: Execution, bound: Bound): Promise<Answered> {
 	);
 	const cuts = value.cuts === undefined ? {} : { cuts: value.cuts };
 	const { truncated, unreadable, compare, unread, ...levels } = value.answer;
-	const warnings = answerWarnings(truncated, unread, bound.maxRows);
+	const cut: Issue[] =
+		truncated === true
+			? [{ code: "ROW_CAP", message: `The answer was cut at ${bound.maxRows} rows.`, path: [] }]
+			: [];
+	const warnings = [...cut, ...unreadWarnings(unread)];
 	const columns = resultColumns(x.rt.options.model, x.query);
 	const timed = (rows: Result["rows"], range: Result["receipt"]["range"]) =>
 		withTime(columns, rows, { range, calendar: x.calendar });
@@ -232,7 +225,6 @@ function answered(x: Execution): Promise<Answered> {
 	const bound = bind(x);
 	const { cache, options } = x.rt;
 	if (cache === undefined) return compute(x, bound);
-	const quantum = (options.cache?.quantum ?? DEFAULT_QUANTUM) * 1000;
 	const on = [...bound.lock, ...bound.required].map((e) => e.on);
 	const key = {
 		principal: x.principal,
@@ -241,7 +233,7 @@ function answered(x: Execution): Promise<Answered> {
 		required: bound.required,
 		calendar: x.calendar,
 		maxRows: bound.maxRows,
-		now: x.now.getTime() - (x.now.getTime() % quantum),
+		now: formatTextTime(requestInstant(x.now, bound.input.quantumSeconds)),
 		sources: manifest(options.model, bound.input.query, on),
 	};
 	return cache.answer(key, () => compute(x, bound));

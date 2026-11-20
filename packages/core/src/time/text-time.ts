@@ -5,14 +5,17 @@ import type { Micros } from "./instant";
 // moves times between zones with. `test/text-time.laws.test.ts` holds this reader to that
 // library's on every text of a small world.
 
+export const MICROS_PER_SECOND = 1_000_000n;
+export const MICROS_PER_HOUR = 3600n * MICROS_PER_SECOND;
+export const MICROS_PER_DAY = 24n * MICROS_PER_HOUR;
+
 /**
- * The one grammar for text time, a contract with every SQL dialect: `YYYY-MM-DD`, `T` or a
- * space, `hh:mm:ss`, an optional fraction of 1 to 6 digits, then `Z`, `+hh:mm` / `-hh:mm`, or
- * `+hh` / `-hh` as Postgres prints a whole-hour offset (`2026-11-20 10:00:00+00`). A naive time
- * is the same without the offset.
+ * The one grammar for text time, a contract with every SQL dialect: RFC 3339 section 5.6 (`T`,
+ * `t` or a space, a fraction of any length, `Z` or `z`) and Postgres's `+hh` offset of whole
+ * hours (`2026-11-20 10:00:00+00`). A naive time is the same without the offset.
  */
 const TEXT_TIME =
-	/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,6}))?(Z|[+-](\d{2})(?::(\d{2}))?)?$/u;
+	/^(\d{4})-(\d{2})-(\d{2})[Tt ](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?([Zz]|[+-](\d{2})(?::(\d{2}))?)?$/u;
 
 /** The grammar's own limits on a clock time and an offset: second 60 is no second. */
 function inGrammar(match: RegExpExecArray): boolean {
@@ -33,9 +36,11 @@ const MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 /** Whether a year has a 29 February, in the one calendar every year is counted in. */
 const isLeap = (year: number) => (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
 
-/** How many days a month of a year has; none for a month that is not one. */
-const daysIn = (year: number, month: number) =>
-	month === 2 && isLeap(year) ? 29 : (MONTH_DAYS[month - 1] ?? 0);
+/** Whether a day is real (no 30 February): the one owner of month lengths (`laws/calendar-day`). */
+export function isRealDay(year: number, month: number, date: number): boolean {
+	const days = month === 2 && isLeap(year) ? 29 : (MONTH_DAYS[month - 1] ?? 0);
+	return Number.isInteger(date) && date >= 1 && date <= days;
+}
 
 /**
  * The days from 1970-01-01 to a calendar day, by counting: years in eras of 400, which all
@@ -49,8 +54,6 @@ function daysFromEpoch(year: number, month: number, date: number): number {
 	const days = inEra * 365 + Math.floor(inEra / 4) - Math.floor(inEra / 100) + inYear;
 	return era * 146_097 + days - 719_468;
 }
-
-const MICROS_PER_DAY = 86_400_000_000n;
 
 /**
  * The instants the library holds: from the first of year 1 to the end of year 9999, UTC, `to`
@@ -74,12 +77,12 @@ const isNamed = (micros: Micros): boolean => isInstant(micros) || micros === INS
 
 /** A calendar day's first microsecond in UTC; undefined for a day that is not real (30 February). */
 function dayStart(year: number, month: number, date: number): bigint | undefined {
-	const real = date >= 1 && date <= daysIn(year, month);
+	const real = isRealDay(year, month, date);
 	return real ? BigInt(daysFromEpoch(year, month, date)) * MICROS_PER_DAY : undefined;
 }
 
-/** The instant a text time names, or undefined when it does not fit the grammar exactly. */
-function exactMicros(text: string): Micros | undefined {
+/** The microsecond a text time's instant falls in, its fraction past six digits cut. */
+function textMicros(text: string): Micros | undefined {
 	const match = matchTime(text, true);
 	if (match === undefined) return undefined;
 	const n = (i: number) => Number(match[i] ?? "0");
@@ -87,21 +90,30 @@ function exactMicros(text: string): Micros | undefined {
 	if (start === undefined) return undefined;
 	const offset = (match[8]?.startsWith("-") === true ? -1 : 1) * (n(9) * 60 + n(10));
 	const seconds = (n(4) * 60 + n(5) - offset) * 60 + n(6);
-	const micros = start + BigInt(seconds) * 1_000_000n + BigInt((match[7] ?? "").padEnd(6, "0"));
-	return isNamed(micros) ? micros : undefined;
+	const fraction = BigInt((match[7] ?? "").slice(0, 6).padEnd(6, "0"));
+	return start + BigInt(seconds) * MICROS_PER_SECOND + fraction;
 }
 
-/** A text instant as exact whole microseconds; undefined when it names none (`INSTANTS`). */
+/** A text instant as the whole microsecond it falls in (cut, never rounded); none outside `INSTANTS`. */
 export function parseTextTime(text: string): Micros | undefined {
-	return exactMicros(text);
+	const micros = textMicros(text);
+	return micros !== undefined && isNamed(micros) ? micros : undefined;
+}
+
+/** A range's end: the first whole microsecond at or after its instant, so the range stays exact. */
+export function parseRangeEnd(text: string): Micros | undefined {
+	const micros = textMicros(text);
+	if (micros === undefined) return undefined;
+	const up = micros + BigInt(/\.\d{6}\d*[1-9]/u.test(text));
+	return isNamed(up) ? up : undefined;
 }
 
 /** The last millisecond containing an included instant, for Intl to format in the viewer's zone.
  * The bounds are already resolved instants. No day arithmetic is involved, even across DST.
  */
 export function lastIncludedMillisecond(range: { from: string; to: string }): number | undefined {
-	const from = exactMicros(range.from);
-	const until = exactMicros(range.to);
+	const from = parseRangeEnd(range.from);
+	const until = parseRangeEnd(range.to);
 	if (from === undefined || until === undefined || from >= until) return undefined;
 	const last = until - 1n;
 	// BigInt division truncates toward zero; milliseconds before the epoch must round down.

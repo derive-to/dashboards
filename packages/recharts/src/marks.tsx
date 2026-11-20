@@ -51,6 +51,10 @@ function usePressing() {
 /** The mark a keyboard is on: its point and series. */
 export type Focused = { point: number; key: string } | null;
 
+/** A mark: a point of a series. One is another when both are the same, for the touch model. */
+export type Mark = NonNullable<Focused>;
+export const sameMark = (a: Mark, b: Mark): boolean => a.point === b.point && a.key === b.key;
+
 /** Where an arrow key moves along `count` marks from `at`; undefined for any other key. */
 export function nextMark(key: string, at: number, count: number): number | undefined {
 	if (key === "ArrowRight" || key === "ArrowDown") return Math.min(at + 1, count - 1);
@@ -59,12 +63,12 @@ export function nextMark(key: string, at: number, count: number): number | undef
 	return key === "End" ? count - 1 : undefined;
 }
 
-type Mark = { key: string; point: number; series: string; props: Record<string, unknown> };
+type Opener = { key: string; point: number; series: string; props: Record<string, unknown> };
 
 /** The marks that open a row, in reading order: by point, then by series. */
 function marksOf(drill: NonNullable<TileRendererProps["drill"]>, drawn: Drawn, rows: number) {
 	return drawn.points.flatMap((_p, i) =>
-		drawn.series.flatMap((s): Mark[] => {
+		drawn.series.flatMap((s): Opener[] => {
 			const row = drawn.rowAt(i, s.key);
 			const props = row === undefined || row >= rows ? undefined : drill.props(row, entryOf(s));
 			if (props === undefined) return [];

@@ -1,11 +1,10 @@
-import type { ResultCell } from "@derive-to/dashboards-core";
-import { formatCell, numberSent, type Shape } from "./format";
+import { cellDigits, currencyOf, type ResultCell } from "@derive-to/dashboards-core";
+import { formatCell, numberSent, type Shape, writerIn } from "./format";
 import type { CellFormat } from "./messages";
-import { currencyOf, placesOf, writeNumber } from "./numbers";
-import { compareExact, digitsOf } from "./renderers/exact";
+import { compareExact } from "./renderers/exact";
 
 // How a tile's large number is written: the one number the tile is read by. It is written by
-// `numbers.ts` as every number is, with its sign and rounding rules; only its places differ.
+// core's one writer as every number is, with its sign and rounding rules; only its places differ.
 
 /**
  * From this size a headline is written in whole units: $205.35 reads as an amount, the cents
@@ -17,7 +16,7 @@ const WHOLE_FROM = "999.995";
 /** A headline's digits when it is written whole: a plain number or an amount of that size, never a percent or a duration. */
 function wholeDigits(cell: ResultCell, column: Partial<Shape> | undefined): string | undefined {
 	if (column?.format === "percent" || column?.format === "duration") return undefined;
-	const digits = typeof cell === "string" ? numberSent(cell, column)?.v : digitsOf(cell);
+	const digits = typeof cell === "string" ? numberSent(cell, column)?.v : cellDigits(cell);
 	// Compared as decimal text, so an amount a float would round across the line stays on its side.
 	return digits !== undefined && compareExact(digits.replace("-", ""), WHOLE_FROM) >= 0
 		? digits
@@ -35,13 +34,14 @@ export function formatHeadline(
 	format: CellFormat = {},
 ): string {
 	const currency = currencyOf(column?.unit);
+	const writer = writerIn(format.locale);
 	// A currency written to three places keeps them: a thousandth of it is not a cent's part.
-	const digits = placesOf(currency, format.locale) <= 2 ? wholeDigits(cell, column) : undefined;
+	const digits = writer.places(currency) <= 2 ? wholeDigits(cell, column) : undefined;
 	if (digits === undefined) return formatCell(cell, column, format);
 	const style = currency === undefined ? {} : { style: "currency" as const, currency };
 	const whole = { minimumFractionDigits: 0, maximumFractionDigits: 0 };
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- decimal text, which Intl rounds exactly
-	const written = writeNumber(format.locale, { ...whole, ...style }, digits as `${number}`);
+	const written = writer.styled({ ...whole, ...style }, digits as `${number}`);
 	// An amount past what Intl holds is written as infinite: its own digits are the truth.
 	return written.includes("∞") ? formatCell(cell, column, format) : written;
 }

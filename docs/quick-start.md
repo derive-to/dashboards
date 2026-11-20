@@ -127,7 +127,9 @@ export const overview = defineDashboard(model, {
 ```
 
 `defineDashboard` types the document by the model: a source, measure or dimension the model
-lacks, or a widget kind no renderer draws, does not compile. (`CodeDashboard<typeof model>["document"]`
+lacks, a lock or filter member it lacks, a query time that is not a time dimension, a layout
+entry for a widget the document does not have, or a widget kind no renderer draws, does not
+compile. (`CodeDashboard<typeof model>["document"]`
 is the same type, for a document you annotate instead.) A widget kind of your own renderer goes
 in `widgetKinds` on `deriveDashboards`; any other kind stops the server at start, naming the
 kinds there are, rather than drawing as a table.
@@ -239,8 +241,11 @@ refuses. Without an `access.can` function the server does not start: `deriveDash
 
 `secret` is the key the server seals drill links, drill answers and records cursors with. Set
 it to the same long random value on every instance, at least 32 bytes (`openssl rand -base64 32`):
-a shorter one stops the server at start, as does an option `deriveDashboards` does not have
-(`secrt` names `secret` as the one meant, and is a type error too). Without it each process makes its own
+a shorter one stops the server at start, as does an option `deriveDashboards` does not have at
+any depth (`secrt` names `secret` as the one meant, and is a type error too) or one of the wrong
+value (`cache.quantum` is a whole number of seconds, 1 or more). Every start-up refusal is a
+`StartError` with a `code` from [the errors list](errors.md#start-up-refusals) and each problem
+at its path in `issues`; `AccessOptionError` and `DashboardDocumentError` are kinds of it. Without it each process makes its own
 key: links break across instances, serverless invocations and restarts. The server warns when
 it starts in production (`NODE_ENV=production`), and elsewhere the first time it issues a drill.
 

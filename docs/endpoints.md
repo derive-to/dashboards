@@ -214,6 +214,8 @@ read again. Publishing or restoring a dashboard never clears it: an answer is ke
 question itself, so a changed widget asks a new one. Entries live in `secondaryStorage` when
 given, otherwise in the process.
 
-A range that includes the current unit ends at now floored to `cache.quantum` seconds
-(default 60), so equal requests within it share one answer. Every answer's receipt says
+A range that includes the current unit is resolved from now floored to `cache.quantum`
+seconds (a whole number, 1 or more; default 60): the cache keys the answer by that same
+instant, so equal requests within one quantum bind the same range and share one answer. Near
+a unit's start the unit before stays current until its quantum ends. Every answer's receipt says
 `cache: "hit" | "stale" | "miss" | "off"`.

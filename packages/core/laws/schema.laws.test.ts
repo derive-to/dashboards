@@ -114,5 +114,63 @@ describe("an agent's question", () => {
 		});
 		expect(parsed.success).toBe(false);
 		expect(parsed.error?.issues[0]?.path).toEqual(["order", 0, "by"]);
+		expect(parsed.error?.issues[0]?.message).toBe(
+			'"profit" is not the id of an entry of this question. The ids are "revenue".',
+		);
+	});
+
+	// Two entries given one id leave a reference to it ambiguous: refused at both, never guessed.
+	it.each([
+		[
+			"two measures",
+			{ measures: [m("x"), m("x")] },
+			[
+				["measures", 0, "id"],
+				["measures", 1, "id"],
+			],
+		],
+		[
+			"a measure and a dimension",
+			{ measures: [m("x")], dimensions: [{ id: "x", member: "job.status" }] },
+			[
+				["measures", 0, "id"],
+				["dimensions", 0, "id"],
+			],
+		],
+		[
+			"a measure and a calculation",
+			{ measures: [m("x")], calc: [{ id: "x", formula: { lit: 1 } }] },
+			[
+				["measures", 0, "id"],
+				["calc", 0, "id"],
+			],
+		],
+	])("is refused when %s have one id, at each", (_name, lists, paths) => {
+		const parsed = agentQuerySchema.safeParse({ source: "job", ...lists, order: [order("x")] });
+		expect(parsed.success).toBe(false);
+		const twice = parsed.error?.issues.filter((i) => i.message.includes('"x" is the id of'));
+		expect(twice?.map((i) => i.path)).toEqual(paths);
+	});
+
+	it("names a missing id in a formula and in a rank, with the ids there are", () => {
+		const parsed = agentQuerySchema.safeParse({
+			source: "job",
+			measures: [m("a"), m("b")],
+			dimensions: [{ id: "s", member: "job.status", rankBy: { by: "zz", dir: "desc" } }],
+			calc: [{ id: "c", formula: { op: "+", args: [{ ref: "a" }, { ref: "nope" }] } }],
+		});
+		expect(parsed.error?.issues.map((i) => [i.path, i.message])).toEqual([
+			[
+				["dimensions", 0, "rankBy", "by"],
+				'"zz" is not the id of an entry of this question. The ids are "a", "b", "s", "c".',
+			],
+			[
+				["calc", 0, "formula", "args", 1, "ref"],
+				'"nope" is not the id of an entry of this question. The ids are "a", "b", "s", "c".',
+			],
+		]);
 	});
 });
+
+const m = (id: string) => ({ id, measure: "job.count" });
+const order = (by: string) => ({ by, dir: "desc" });

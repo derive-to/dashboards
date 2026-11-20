@@ -33,13 +33,14 @@ export type Unread = {
 
 /**
  * A stored value as a plain value, for a column read as it is (a dimension, a filter): a
- * `bigint` as its digits, a `Date` as its instant's text and a NaN as `"NaN"`, the forms a SQL
- * source gives them (so a NaN in a decimal column is refused, as Postgres's `numeric` NaN is).
+ * `bigint` as its digits, a `Date` as its text (an invalid one too, so it is counted unread, never null) and a NaN as
+ * `"NaN"`, the forms a SQL source gives them (a NaN in a decimal column is refused, as in Postgres).
  */
 export function plainStored(value: StoredValue | undefined): Primitive {
 	if (value === undefined) return null;
 	if (typeof value === "bigint") return value.toString();
 	if (typeof value === "number" && Number.isNaN(value)) return "NaN";
-	if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value.toISOString();
+	if (value instanceof Date)
+		return Number.isNaN(value.getTime()) ? "Invalid Date" : value.toISOString();
 	return value;
 }

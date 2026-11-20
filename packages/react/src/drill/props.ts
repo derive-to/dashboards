@@ -6,9 +6,11 @@ import {
 	type ResultCell,
 	type ResultColumn,
 	roleOf,
+	type TileAnswer,
 } from "@derive-to/dashboards-core";
 import type { KeyboardEvent, MouseEvent } from "react";
-import { formatCell, groupText } from "../format";
+import { groupName } from "../bucket-name";
+import { formatCell } from "../format";
 import type { CellFormat, Messages } from "../messages";
 import { drillFrom } from "./state";
 
@@ -57,6 +59,7 @@ export type TileDrill = {
 type Answer = {
 	columns: readonly ResultColumn[];
 	rows: readonly (readonly ResultCell[])[];
+	time?: TileAnswer["time"];
 	compare?: { rows: readonly (readonly ResultCell[])[] };
 	drill?: AnswerDrill;
 };
@@ -81,7 +84,7 @@ function markLabel(
 		.filter(({ c }) => named === undefined || !isLine(c) || c.id === named);
 	const text = shown
 		.map(({ c, cell }) => {
-			if (!isLine(c)) return groupText(cell, c, format);
+			if (!isLine(c)) return groupName(answer, { cell, column: c }, format);
 			const value = c.id === entry && written !== undefined ? written : formatCell(cell, c, format);
 			return named !== undefined && isLine(c) ? `${c.label} ${value}` : value;
 		})

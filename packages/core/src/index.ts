@@ -21,8 +21,17 @@ export {
 	type RawError,
 	type ResultWarningCode,
 	type RuntimeErrorCode,
+	START_REFUSALS,
+	type StartRefusalCode,
 } from "./error/codes";
 export * from "./exact/index";
+export {
+	currencyOf,
+	MINUS,
+	type NumberShape,
+	type NumberWriter,
+	numberWriters,
+} from "./format/index";
 export { checkCatalog } from "./model/catalog/check";
 export { describeQueries } from "./model/catalog/queries";
 export { policyBinding } from "./model/defaults";
@@ -162,11 +171,24 @@ export * from "./time/index";
 // Every wire type, and everything the entry function infers.
 export type * from "./types/api";
 export { CONTRACT_VERSION } from "./types/api";
-export * from "./types/dashboard";
+export {
+	type CodeDashboard,
+	defineDashboard,
+	LIBRARY_WIDGET_KINDS,
+	type LibraryWidgetKind,
+} from "./types/dashboard";
 export type * from "./types/drill-api";
 export type * from "./types/infer";
-export * from "./types/options";
-export * from "./types/options-check";
+export type { DashOptions, SecondaryStorage } from "./types/options";
+export {
+	dashboardKeyIssues,
+	layoutWidgetIssues,
+	MIN_SECRET_BYTES,
+	refuseStart,
+	StartError,
+	type StartIssue,
+	widgetKindIssues,
+} from "./types/options-check";
 export {
 	createDashEndpoint,
 	type DashEndpoint,
@@ -235,7 +257,17 @@ export type {
 	VersionEntry,
 	Where,
 } from "./types/store";
-export * from "./types/viewer";
+export {
+	type CanFn,
+	type Channel,
+	type Principal,
+	principalTenant,
+	type Resource,
+	type TenantKeysOf,
+	type Verb,
+	type Viewer,
+	type ViewerFor,
+} from "./types/viewer";
 export { canonical } from "./value/canonical";
 export { fold, foldingPairs } from "./value/casefold";
 export type { Reading, StoredValue, Unread } from "./value/stored";

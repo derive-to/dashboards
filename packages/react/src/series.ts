@@ -7,6 +7,7 @@ import {
 	type TileAnswer,
 	type TimeBucket,
 } from "@derive-to/dashboards-core";
+import { bucketOf, isRunning } from "./bucket-name";
 import { isValue } from "./columns";
 import { formatCell, plotValue } from "./format";
 import { type CellFormat, ENGLISH } from "./messages";
@@ -232,6 +233,5 @@ function splitKey(cells: readonly ResultCell[]): string {
 export function lastBucketOpen(answer: Pick<TileAnswer, "columns" | "rows" | "time">): boolean {
 	const at = answer.columns.findIndex((c) => roleOf(c) === "time");
 	const last = answer.rows.findLast((row) => typeof row[at] === "string")?.[at];
-	const bucket = answer.time?.buckets.find((b) => b.label === last);
-	return bucket?.partial === "end" || bucket?.partial === "both";
+	return isRunning(bucketOf(answer, last));
 }

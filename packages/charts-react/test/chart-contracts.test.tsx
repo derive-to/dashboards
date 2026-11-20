@@ -26,7 +26,9 @@ describe("the numbers and names read from a chart tile", () => {
 	});
 	it("keeps a strictly positive continuation visible even when division underflows", () => {
 		const of = answer([TASKS, HOURS], [[1e308, Number.MIN_VALUE]]);
-		expect(planOf(tileProps(of, "funnel"), "funnel")?.draw(env).summary).toContain("<0.1%");
+		expect(planOf(tileProps(of, "funnel"), "funnel")?.draw(env).summary).toContain(
+			"5E−322% continue",
+		);
 	});
 	it("shows original zeros when there is no total to divide", () => {
 		const of = {

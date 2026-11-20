@@ -3,7 +3,14 @@ import { INSTANTS, matchTime } from "./text-time";
 
 // The reader of text time is in `text-time.ts`, which needs no calendar library; it is named
 // here too, beside the readers that do.
-export { INSTANTS, isInstant, parseTextTime } from "./text-time";
+export {
+	INSTANTS,
+	isInstant,
+	MICROS_PER_DAY,
+	MICROS_PER_HOUR,
+	MICROS_PER_SECOND,
+	parseTextTime,
+} from "./text-time";
 
 /**
  * Microseconds since 1970-01-01T00:00:00Z, as a whole `bigint`: exact for every instant from
@@ -11,10 +18,6 @@ export { INSTANTS, isInstant, parseTextTime } from "./text-time";
  * cannot be passed where an instant is expected; read one with `parseTextTime` or `momentMicros`.
  */
 export type Micros = bigint;
-
-export const MICROS_PER_SECOND: Micros = 1_000_000n;
-export const MICROS_PER_HOUR: Micros = 3600n * MICROS_PER_SECOND;
-export const MICROS_PER_DAY: Micros = 24n * MICROS_PER_HOUR;
 
 /**
  * Whole microseconds as a database returns a `bigint` column: a `bigint`, its digits as text
@@ -33,18 +36,12 @@ export const latest = (a: Micros, b: Micros): Micros => (a > b ? a : b);
 /** The earlier of two instants. */
 export const earliest = (a: Micros, b: Micros): Micros => (a < b ? a : b);
 
-/** A whole number of seconds as microseconds: the quantum a range's end floors to, 1 µs if none. */
-export function quantumMicros(seconds: number | undefined): Micros {
-	return seconds !== undefined && Number.isSafeInteger(seconds) && seconds > 0
-		? BigInt(seconds) * MICROS_PER_SECOND
-		: 1n;
-}
-
-/** A wall-clock time with no offset, as a naive timestamp column stores it. */
+/** A wall-clock time with no offset, as a naive timestamp column stores it, to the microsecond. */
 export function parseNaiveTime(text: string): Temporal.PlainDateTime | undefined {
 	if (matchTime(text, false) === undefined) return undefined;
 	try {
-		return Temporal.PlainDateTime.from(text, { overflow: "reject" });
+		const cut = text.replace(/(\.\d{6})\d+/u, "$1");
+		return Temporal.PlainDateTime.from(cut, { overflow: "reject" });
 	} catch {
 		return undefined;
 	}

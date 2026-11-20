@@ -22,7 +22,12 @@ describe("a stored time value", () => {
 			fc.property(instant, (t) => {
 				const library = Temporal.Instant.fromEpochNanoseconds(t * 1000n);
 				const text = library.toString({ fractionalSecondDigits: 6 });
-				const forms: StoredValue[] = [text, text.replace("T", " ").replace("Z", "+00")];
+				const forms: StoredValue[] = [
+					text,
+					text.replace("T", " ").replace("Z", "+00"),
+					text.replace("T", "t").replace("Z", "z"),
+					text.replace("Z", "999Z"),
+				];
 				return forms.every((raw) => {
 					const read = readAt(raw, "text_parseable");
 					return "value" in read && read.value === t;
@@ -93,6 +98,24 @@ describe("a stored exact value", () => {
 				);
 			}),
 		);
+	});
+
+	it("reads a float in a decimal column as the decimal library reads it, at any scale that holds its digits", () => {
+		const floats = fc.oneof(
+			fc.double({ noNaN: true, noDefaultInfinity: true }),
+			fc.constantFrom(1e-7, -2.5e-9, 1e21, 1.25e22, 5e-324, 0.1, -0),
+		);
+		fc.assert(
+			fc.property(floats, fc.integer({ min: 0, max: 3 }), (v, more) => {
+				const plain = new Big(v).toFixed();
+				const scale = (plain.split(".")[1]?.length ?? 0) + more;
+				const library = BigInt(new Big(v).times(new Big(10).pow(scale)).toFixed(0));
+				const read = readExact(v, "decimal", scale);
+				return "value" in read && read.value === library;
+			}),
+		);
+		expect(readExact(1e-7, "decimal", 7)).toEqual({ value: 1n });
+		expect(readExact(1e21, "decimal", 0)).toEqual({ value: 10n ** 21n });
 	});
 
 	it("is unread, with a reason, when it is no value of its storage; null only when null", () => {

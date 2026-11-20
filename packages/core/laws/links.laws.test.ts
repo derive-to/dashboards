@@ -34,7 +34,27 @@ const HOSTILE = [
 	"orders/{id}",
 	"{id}",
 	"",
+	"/\t/evil.example/{id}",
+	"/\n/evil.example/{id}",
+	"/\r/evil.example/{id}",
+	"/orders/{id}\u0000",
+	"/orders /{id}",
+	"https://crm.example.com/o/\t{id}",
 ];
+
+/** A character the URL parser drops or reads as a separator: ASCII whitespace and controls. */
+const STRIPPED = fc.constantFrom(
+	"\t",
+	"\n",
+	"\r",
+	" ",
+	"\f",
+	"\v",
+	"\u0000",
+	"\u001F",
+	"\u007F",
+	"\u00A0",
+);
 
 const SAFE = [
 	"/orders/{id}",
@@ -55,6 +75,16 @@ function landing(link: string): string {
 describe("an item link template", () => {
 	it.each(HOSTILE)("refuses %j, which could send a person off the host's own links", (template) => {
 		expect(linkTemplateIssues(template, KEY).length).toBeGreaterThan(0);
+	});
+
+	it("refuses a template with any whitespace or control character, wherever it is", () => {
+		fc.assert(
+			fc.property(fc.constantFrom(...SAFE), STRIPPED, fc.nat(), (template, char, at) => {
+				const i = at % (template.length + 1);
+				const spoiled = `${template.slice(0, i)}${char}${template.slice(i)}`;
+				expect(linkTemplateIssues(spoiled, KEY).length).toBeGreaterThan(0);
+			}),
+		);
 	});
 
 	it.each(SAFE)("takes %j", (template) => {

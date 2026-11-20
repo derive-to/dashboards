@@ -211,6 +211,29 @@ describe("code dashboards are typed from the model", () => {
 		expectTypeOf(typed).toEqualTypeOf<CodeDashboard<typeof model>["document"]>();
 	});
 
+	it("does not compile a misspelt lock member, a time that is not a time, or a layout entry for no widget", () => {
+		const lock = <const T extends string>(member: T) =>
+			[{ id: "L", on: "task", filter: { id: "f", member, op: "equals", values: ["o"] } }] as const;
+		const widgets = { n: { kind: "number", title: "N", queries: { main } } } as const;
+		const tabs = <const W extends string>(widget: W) =>
+			[{ id: "t", title: "T", layout: [{ widget, x: 0, y: 0, w: 6, h: 4 }] }] as const;
+		const scope = { bySource: {}, lock: lock("task.status") } as const;
+		const typed = defineDashboard(model, { ...base, widgets, scope, tabs: tabs("n") });
+		expectTypeOf(typed).toHaveProperty("scope");
+		const misspelt = { bySource: {}, lock: lock("task.statsu") } as const;
+		// @ts-expect-error "task.statsu" is not a member of the lock's source
+		defineDashboard(model, { ...base, widgets, scope: misspelt });
+		const byStatus = { ...main, time: { ...main.time, dimension: "task.status" } } as const;
+		const untimed = { n: { ...widgets.n, queries: { main: byStatus } } } as const;
+		// @ts-expect-error "task.status" is not a time dimension
+		defineDashboard(model, { ...base, widgets: untimed });
+		// @ts-expect-error "m" is not a widget of the document
+		defineDashboard(model, { ...base, widgets, tabs: tabs("m") });
+		const inPlace = [{ key: "t", document: { ...base, widgets, tabs: tabs("m") } }] as const;
+		// @ts-expect-error a document written in place is laid out by its own widgets too
+		deriveDashboards({ ...options, dashboards: inPlace });
+	});
+
 	it("takes a host's own kind once widgetKinds names it", () => {
 		const widgets = { g: { kind: "gauge", title: "G", queries: {} } } as const;
 		const document = defineDashboard<typeof model, "gauge">(model, { ...base, widgets });

@@ -48,7 +48,7 @@ The filter tree has seven kinds of node. `{ all: [] }` is true and `{ any: [] }`
 | --- | --- |
 | `all`, `any`, `not` | As in logic. |
 | `{ field, op, values }` | The dimension's value passes `op` (`equals`, `in`, `contains`, `startsWith`, `gt`, `set`, ...). A `"ci"` string compares after Unicode case folding. |
-| `{ column, op, values }` | The stored column passes `op`, compared as stored (tenant and row policy). |
+| `{ column, op, values }` | The stored column passes `op`, compared as stored (tenant and row policy). Only a stored null is not `set`: a value that does not read as its storage (text that is no time, an invalid `Date`) is set, so the library counts it as unread. |
 | `{ range: { time, from, to } }` | The time column's instant is at or after `from` and before `to`. |
 | `{ exists: { join, where } }` | Some stored row the join reaches (its `on` columns equal and not null) passes `where`. A row's tenant and policy through a parent, a lock on another source, and `some`/`none` filters are all this. |
 

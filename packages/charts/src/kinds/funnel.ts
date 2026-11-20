@@ -1,8 +1,9 @@
+import { percentText } from "../data/format";
 import type { Env, Header, Measure } from "../data/types";
 import { bare, headerNodes } from "../layout/frame";
 import type { Scene } from "../scene/types";
 import { seriesPaint } from "../theme";
-import { cleaned, type FunnelStep, flowOf, sharePercent } from "./funnel-data";
+import { cleaned, type FunnelStep, flowOf } from "./funnel-data";
 import { layoutOf } from "./funnel-layout";
 import { type FunnelAt, rateNodes, ratesWritten, rowNodes } from "./funnel-marks";
 import { describeFunnel, stopOf } from "./funnel-words";
@@ -26,7 +27,7 @@ export type FunnelOptions = Header & {
 export function funnelChart(given: readonly FunnelStep[], options: FunnelOptions, env: Env): Scene {
 	const { measure } = options;
 	const steps = cleaned(given);
-	const percent = sharePercent(env.locale);
+	const percent = percentText(env.locale);
 	const flow = flowOf(
 		steps.map((s) => s.value),
 		{ measure, percent },

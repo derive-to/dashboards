@@ -1,12 +1,19 @@
-import { isMark, type ResultCell, type ResultColumn } from "@derive-to/dashboards-core";
+import {
+	cellDigits,
+	isMark,
+	numberWriters,
+	type ResultCell,
+	type ResultColumn,
+} from "@derive-to/dashboards-core";
 import { isNumberValue } from "./columns";
 import { bucketText, formatInstant } from "./format-time";
 import { type CellFormat, ENGLISH, type Messages } from "./messages";
-import { numberText, tickText } from "./numbers";
-import { digitsOf } from "./renderers/exact";
 
-// A cell as text for a person. Numbers are written by `numbers.ts`, the one place the kit
-// writes a number; this picks what kind of cell it is and its words for nothing and marks.
+// A cell as text for a person. Numbers are written by core's one writer of numbers, as the
+// charts write theirs; this picks what kind of cell it is and its words for nothing and marks.
+
+/** The kit's number writer for each locale, made once: a table writes every cell by one. */
+export const writerIn = numberWriters();
 
 /**
  * A number for drawing. Exact values stay strings everywhere else; a chart needs a number
@@ -55,10 +62,10 @@ export function formatCell(
 	if (cell === null) return messages.noValue;
 	if (isMark(cell)) return cell.mark === "all" ? messages.total : messages.other;
 	if (typeof cell === "boolean") return cell ? messages.drillYes : messages.drillNo;
-	if (typeof cell !== "string") return numberText(cell, column, locale);
+	if (typeof cell !== "string") return writerIn(locale).text(cell, column);
 	const sent = numberSent(cell, column);
 	if (sent === undefined) return formatText(cell, column, locale, format.timeZone);
-	return numberText(sent, column, locale);
+	return writerIn(locale).text(sent, column);
 }
 
 /** Decimal text as a driver may write it: a plus before it, a point with no digit before or after it. */
@@ -74,7 +81,7 @@ export function numberSent(
 	text: string,
 	column: Partial<Shape> | undefined,
 ): { v: string } | undefined {
-	const digits = isNumberValue(column) && /\d/u.test(text) ? digitsOf(plain(text)) : undefined;
+	const digits = isNumberValue(column) && /\d/u.test(text) ? cellDigits(plain(text)) : undefined;
 	return digits === undefined ? undefined : { v: digits };
 }
 
@@ -94,7 +101,7 @@ function formatText(
  * every round step an axis takes, so no two ticks read alike and none reads off its line.
  */
 export function formatTick(value: number, column?: ResultColumn, locale?: string): string {
-	return tickText(value, column, locale);
+	return writerIn(locale).tick(value, column);
 }
 
 export { bucketText, formatBucket, formatInstant, formatInstantAt } from "./format-time";

@@ -1,8 +1,7 @@
 import type { TileResult } from "@derive-to/dashboards-core";
-import { useEffect } from "react";
 import { useDashboards } from "./context";
-import type { Messages } from "./messages";
 import type { TileRenderer } from "./renderers/props";
+import { FAILED, RETRY } from "./tile-store";
 
 // What a tile, the builder's preview or a whole dashboard shows before its answer, or instead
 // of one: loading, refused, unreadable, empty, of a kind no renderer draws, missing, failed or
@@ -36,10 +35,25 @@ export function TileState({
 	// No answer yet, or a refusal that passes once the dashboard is read again: it is on its way.
 	if (result === undefined || ("error" in result && PASSING.has(result.error.code)))
 		return <Loading busy={result !== undefined || loading} />;
-	// The request for every tile failed at once (offline, say): each says so quietly, not as
-	// one alert per tile.
-	if ("error" in result && result.error.code === "TILES_FAILED")
-		return <div className="dd-tile-state dd-tile-error">{messages.tileUnreachable}</div>;
+	// The request for every tile failed at once (offline, or a 500): each says which quietly, not
+	// as one alert per tile, and offers to ask again.
+	if ("error" in result && FAILED.has(result.error.code))
+		return (
+			<div className="dd-tile-state dd-tile-error">
+				{result.error.code === "TILES_SERVER"
+					? messages.tileServerFailed
+					: messages.tileUnreachable}{" "}
+				<button
+					type="button"
+					className="dd-button dd-quiet"
+					onClick={() => {
+						globalThis.dispatchEvent(new Event(RETRY));
+					}}
+				>
+					{messages.drillRetry}
+				</button>
+			</div>
+		);
 	if ("error" in result) return <Refused message={result.error.message} />;
 	if (result.unreadable === true) return <div className="dd-tile-state">{messages.noAccess}</div>;
 	return <div className="dd-tile-state">{empty}</div>;
@@ -113,86 +127,5 @@ export function DashboardLoading() {
 				<span />
 			</div>
 		</div>
-	);
-}
-
-/** A dashboard this viewer cannot find: never published, removed, or not shared with them. */
-export function DashboardMissing() {
-	const { messages } = useDashboards();
-	return <div className="dd-tile-state">{messages.dashboardMissing}</div>;
-}
-
-type Failure = { status: number; code: string; message: string };
-
-/**
- * Failures the client words for whoever set the page up, not for the person looking at it: no
- * handler answered at the path, so the message says where to mount one and which header to
- * expose. A viewer meets it when their session ends and the host's sign-in layer answers in the
- * handler's place.
- */
-const FOR_SETUP: ReadonlySet<string> = new Set(["NO_HANDLER"]);
-
-/** The setup advice already told, so each is told once, not on every draw. */
-const told = new Set<string>();
-
-/** Tells setup advice where its reader looks: the console. */
-function useSetupAdvice(failure: Failure | undefined) {
-	const advice = failure !== undefined && FOR_SETUP.has(failure.code) ? failure.message : undefined;
-	useEffect(() => {
-		if (advice === undefined || told.has(advice)) return;
-		told.add(advice);
-		// oxlint-disable-next-line no-console -- setup advice has no other surface: the page shows a viewer what a viewer can do.
-		console.error(`derive-dashboards: ${advice}`);
-	}, [advice]);
-	return advice !== undefined;
-}
-
-/**
- * What follows "This dashboard could not be loaded.": why, in the handler's own words, for a
- * refusal that will not pass on a retry (403, 400); a way to sign in again where something in
- * front of the handler turned the viewer away; else nothing, and the page offers to try again.
- */
-function reasonOf(
-	failure: Failure | undefined,
-	setup: boolean,
-	messages: Messages,
-): string | undefined {
-	if (failure === undefined || failure.status < 400 || failure.status >= 500) return undefined;
-	if (!setup) return `${failure.message} (${failure.code})`;
-	if (failure.status === 401 || failure.status === 403) return messages.dashboardSignedOut;
-	return undefined;
-}
-
-/** The dashboard could not be read and there is nothing to show: say so, and why or offer to try again. */
-export function LoadFailed({
-	onRetry,
-	failure,
-}: {
-	onRetry: () => void;
-	failure: Failure | undefined;
-}) {
-	const { messages } = useDashboards();
-	const reason = reasonOf(failure, useSetupAdvice(failure), messages);
-	return (
-		<div className="dd-tile-error" role="alert">
-			{messages.dashboardFailed}{" "}
-			{reason === undefined ? (
-				<button type="button" className="dd-button dd-quiet" onClick={onRetry}>
-					{messages.drillRetry}
-				</button>
-			) : (
-				<span className="dd-tile-note">{reason}</span>
-			)}
-		</div>
-	);
-}
-
-/** The dashboard stays while the server cannot be reached, and says so quietly. */
-export function Unreachable() {
-	const { messages } = useDashboards();
-	return (
-		<p className="dd-tile-note" role="status">
-			{messages.dashboardUnreachable}
-		</p>
 	);
 }

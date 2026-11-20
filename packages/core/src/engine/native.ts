@@ -1,3 +1,4 @@
+import { isRealDay } from "../time/text-time";
 import type { Fragment } from "./sql";
 
 /**
@@ -17,14 +18,6 @@ const SHAPES = {
 	timestamptz: new RegExp(`${DATE.source}${CLOCK.source}${OFFSET.source}`, "u"),
 } as const;
 
-const leap = (y: number) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
-const DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-
-function dateValid(y: number, m: number, d: number): boolean {
-	const days = m === 2 && leap(y) ? 29 : (DAYS[m - 1] ?? 0);
-	return y >= 1 && m >= 1 && m <= 12 && d >= 1 && d <= days;
-}
-
 const within = (parts: readonly (string | undefined)[], max: readonly number[]) =>
 	parts.every((p, i) => p === undefined || Number(p) <= (max[i] ?? 0));
 
@@ -38,7 +31,7 @@ export function readsAs(type: Native["type"], text: string): boolean {
 	const match = SHAPES[type].exec(text);
 	if (match === null) return false;
 	const [, y, mo, d, h, mi, s, , oh, om, os] = match;
-	if (!dateValid(Number(y), Number(mo), Number(d))) return false;
+	if (Number(y) < 1 || !isRealDay(Number(y), Number(mo), Number(d))) return false;
 	if (type === "date") return true;
 	return within([h, mi, s], [23, 59, 59]) && within([oh, om, os], [15, 59, 59]);
 }

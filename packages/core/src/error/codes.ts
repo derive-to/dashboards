@@ -191,6 +191,23 @@ export const DOCUMENT_REFUSALS = {
 	WIDGET_UNKNOWN: "The edit names a widget that does not exist.",
 } as const;
 
+/**
+ * Why `deriveDashboards` refuses to start. Each is thrown as a `StartError` with this code and every problem at its path; a code
+ * dashboard's document is refused as DOCUMENT_INVALID (`DashboardDocumentError`).
+ */
+export const START_REFUSALS = {
+	ACCESS_INVALID: "The access option is missing, or its can or sensitive is not a function.",
+	CONNECTIONS_INVALID: "The model reads a connection that is missing, or one given is not one.",
+	DASHBOARD_KEY_DUPLICATE: "Two code dashboards have the same key.",
+	ITEM_LINK_INVALID:
+		"An item link names a source or key part that does not exist, holds a space or control character, or does not start with one / or an http(s) host.",
+	MODEL_INVALID: "The model is not valid; the issues are the model check's.",
+	OPTIONS_INVALID:
+		"An option that does not exist at any depth, or of the wrong type or value: a secret under 32 bytes, a cache quantum that is not a whole number of seconds.",
+	PLUGIN_ID_INVALID: "Two plugins have one id, or a plugin's id is a name the library uses.",
+	WIDGET_KIND_UNKNOWN: "A code dashboard's widget is of a kind no renderer draws.",
+} as const;
+
 /** Returned to a client by the request handler. Plugins add their own with `defineErrorCodes`. */
 export const BASE_ERROR_CODES = defineErrorCodes({
 	QUERY_INVALID: "The query is not valid.",
@@ -233,6 +250,10 @@ export type ModelIssueCode = keyof typeof MODEL_ISSUES;
 export type CatalogIssueCode = keyof typeof CATALOG_ISSUES;
 export type QueryRefusalCode = keyof typeof QUERY_REFUSALS;
 export type DocumentRefusalCode = keyof typeof DOCUMENT_REFUSALS;
+/** A check `deriveDashboards` makes as it starts. */
+export type StartCheckCode = keyof typeof START_REFUSALS;
+/** Why `deriveDashboards` refused to start: `StartError.code`. */
+export type StartRefusalCode = StartCheckCode | "DOCUMENT_INVALID";
 export type ResultWarningCode = keyof typeof RESULT_WARNINGS;
 /** Why a drill cannot show a view, or a mark does not open. */
 export type DrillReason = keyof typeof DRILL_REASONS;
