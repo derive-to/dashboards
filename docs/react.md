@@ -576,9 +576,12 @@ label, so one tile reads "5,838" with "30% Save rate" beneath it where two tiles
 before.
 
 The large value is a headline: an amount or a plain number of a thousand or more is set in
-whole units, rounded ("$1,487,340" for 1,487,340.03). Its `title` is the value as a table
-writes it (an amount with cents to two places, a whole amount with none), and what opens its rows is named by the number
-as it is seen. Smaller values,
+whole units, rounded ("$1,487,340" for 1,487,340.03). The value as a table writes it (an
+amount with cents to two places, a whole amount with none) is its `title`, and, when the
+headline rounds it, also in the page (`.dd-number-full`): the headline's description for a
+screen reader, shown under it while it has focus. What opens its rows is named by its measure
+and the number as it is seen ("Revenue $1,487,340"), and its period before by the measure too
+("Revenue +$340.03 from $1,487,000"). Smaller values,
 percents, durations and a currency written to three places are written as everywhere else. `display.full: true` writes the large
 value in full whatever its size, for a unit price whose cents matter. A tile of your own can
 write a headline the same way with `formatHeadline`, exported beside `formatCell`. Both take a
