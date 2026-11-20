@@ -641,7 +641,7 @@
 	}
 	/* A row's name keeps room for a few words before the numbers squeeze it into a column of letters. */
 	.dd-table:not([data-layout="cards"]) tbody :is(td, th[scope="row"]):first-child .dd-table-text {
-		min-inline-size: 14ch;
+		min-inline-size: 12ch;
 		max-inline-size: 26ch;
 		white-space: normal;
 		overflow-wrap: anywhere;
@@ -771,21 +771,22 @@
 	}
 	/*
 	 * A cell shaded by where its value stands between its column's least and most: the first
-	 * series' colour, from a faint tint to a shade never so deep that the ink on it is hard to read.
+	 * series' colour, from a faint tint to a shade never so deep that the ink on it is hard to
+	 * read (the palette law holds ink at 4.5:1 on a 72% cell; a table stops at 58%).
 	 */
 	.dd-table td[data-heat="true"] {
 		color: var(--dd-ink);
-		font-weight: 600;
+		font-weight: 560;
 		background: color-mix(
 			in srgb,
-			var(--dd-series-1, var(--dd-accent)) calc(5% + var(--dd-heat) * 29%),
+			var(--dd-series-1, var(--dd-accent)) calc(6% + var(--dd-heat) * 52%),
 			transparent
 		);
 	}
 	.dd-table tbody tr:hover > td[data-heat="true"] {
 		background: color-mix(
 			in srgb,
-			var(--dd-series-1, var(--dd-accent)) calc(9% + var(--dd-heat) * 29%),
+			var(--dd-series-1, var(--dd-accent)) calc(10% + var(--dd-heat) * 52%),
 			transparent
 		);
 	}
@@ -973,7 +974,7 @@
 		border-radius: 4px;
 		background: color-mix(
 			in srgb,
-			var(--dd-series-1, var(--dd-accent)) calc(5% + var(--dd-heat) * 29%),
+			var(--dd-series-1, var(--dd-accent)) calc(6% + var(--dd-heat) * 52%),
 			transparent
 		);
 	}
@@ -1149,8 +1150,8 @@
 		--dd-series-5: #e87ba4;
 		--dd-series-6: #008300;
 	}
-	/* A viewer who asks their system for more contrast gets a palette where every series holds
-	   3:1 on the surface. */
+	/* A viewer who asks their system for more contrast gets a light palette where every series
+	   holds 3:1 on the surface. The dark palette holds it as it is. */
 	@media (prefers-contrast: more) {
 		:root {
 			--dd-series-1: #4c6ba7;
@@ -1159,25 +1160,6 @@
 			--dd-series-4: #675522;
 			--dd-series-5: #946379;
 			--dd-series-6: #6e5b86;
-		}
-		:root[data-theme="dark"],
-		:root.dark:not([data-theme="light"]) {
-			--dd-series-1: #91bcf5;
-			--dd-series-2: #d0947b;
-			--dd-series-3: #6ea59b;
-			--dd-series-4: #d9c68e;
-			--dd-series-5: #e8aeca;
-			--dd-series-6: #ae9dc9;
-		}
-	}
-	@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
-		:root[data-theme="system"] {
-			--dd-series-1: #91bcf5;
-			--dd-series-2: #d0947b;
-			--dd-series-3: #6ea59b;
-			--dd-series-4: #d9c68e;
-			--dd-series-5: #e8aeca;
-			--dd-series-6: #ae9dc9;
 		}
 	}
 	.dd-tile-note {

@@ -4,11 +4,23 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
-import { THEMES } from "../src/theme";
+import { MARK, THEMES } from "../src/theme";
 
 const root = new URL("../../../", import.meta.url);
 const audit = fileURLToPath(new URL(".agents/skills/ux-audit/references/contrast.py", root));
 const css = readFileSync(new URL("packages/react/theme.css", root), "utf8");
+
+/** A colour at some strength over a surface, in displayed sRGB. */
+function composite(color: string, surface: string, alpha: number) {
+	const channels = [1, 3, 5].map((at) => {
+		const ink = Number.parseInt(color.slice(at, at + 2), 16);
+		const bg = Number.parseInt(surface.slice(at, at + 2), 16);
+		return Math.round(ink * alpha + bg * (1 - alpha))
+			.toString(16)
+			.padStart(2, "0");
+	});
+	return "#" + channels.join("");
+}
 
 const SERIES = Object.keys(THEMES.light).filter((key) => key.startsWith("--dd-series-"));
 
@@ -71,25 +83,42 @@ it("keeps the six series apart in every colour vision, each at 2:1 and the first
 	expect(result).toMatch(/\n0 failure\(s\)/u);
 });
 
+// The dark palette holds 3:1 as it is, so only the light one has a stronger twin.
 it("holds every series at 3:1 for a viewer who asks for more contrast", () => {
 	const result = audited({
 		...drawn("light", written(THEMES.light["--dd-surface"], 3), 3),
-		...drawn("dark", written(THEMES.dark["--dd-surface"], 4), 3),
+		...drawn("dark", exported(THEMES.dark), 3),
 	});
 	expect(result).toMatch(/\n0 failure\(s\)/u);
 });
 
-it("uses the exported palette in the dashboard's themes, then the more-contrast palettes", () => {
+/** A heat cell at its deepest with a number on it: the first series over the surface, and the ink read on it. */
+const deepestCell = (name: string, theme: Readonly<Record<string, string>>, hue: string) => ({
+	[`${name} deepest cell`]: {
+		surface: composite(hue, String(theme["--dd-surface"]), MARK.deepest),
+		text: { "--dd-ink": String(theme["--dd-ink"]) },
+	},
+});
+
+it("keeps a heat cell's number readable on its deepest shade, in every built-in palette", () => {
+	const result = audited({
+		...deepestCell("light", THEMES.light, THEMES.light["--dd-series-1"]),
+		...deepestCell("dark", THEMES.dark, THEMES.dark["--dd-series-1"]),
+		...deepestCell("light, more contrast", THEMES.light, String(declared("--dd-series-1").at(3))),
+	});
+	expect(result).toMatch(/\n0 failure\(s\)/u);
+});
+
+it("uses the exported palette in the dashboard's themes, then the more-contrast light palette", () => {
 	for (const name of SERIES) {
-		const [systemDark, dark, light, strong, strongDark, strongSystemDark] = declared(name);
+		const [systemDark, dark, light, strong] = declared(name);
 		// The system and explicit dark overrides precede the light :root palette.
 		expect([systemDark, dark, light]).toEqual([
 			exported(THEMES.dark).series[name],
 			exported(THEMES.dark).series[name],
 			exported(THEMES.light).series[name],
 		]);
-		expect(strongSystemDark).toBe(strongDark);
-		expect(declared(name)).toHaveLength(6);
+		expect(declared(name)).toHaveLength(4);
 		expect(strong).not.toBe(light);
 	}
 });
