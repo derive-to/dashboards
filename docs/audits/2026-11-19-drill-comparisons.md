@@ -111,3 +111,20 @@ A 12-tile dashboard resize on the repaired build took 3.8 ms median and 4.1 ms p
 API and MCP edit errors direct a caller to their permitted Breakdown fields. The generic store has no authenticated viewer’s list to return. Unknown host display extensions remain accepted for compatibility. The suggested Tailwind shadow fallback issue was unverified. The local sample’s card layout, colours and measurements were checked against synthetic Churnkey data.
 
 The audit hub returned HTTP 404 when read by artifact ID under the current account. This report records the results locally. No independent score has been issued on either follow-up commit. No feature branch, npm release or production deployment was published during these rounds.
+
+## Release decision after the additional independent round
+
+The maintainers approved shipping commit `5c35793bcea690a42d215e42a3e2ff4231ddcfbf` with the remaining UX findings. The review used rubric `97d9a4cb52fd80a4028b6fe24c8586f44169ad1c` against base `a6d28c9ef9feef0128bf63a9384f638a7556de73`. Normal CI and package publication checks still apply.
+
+| Review | Score at release decision | Blockers reported |
+| --- | ---: | ---: |
+| Engineering | 94 | 0 |
+| Developer experience | 90 | 0 |
+| UX | 84 | 0 |
+| Performance | Pending at decision | |
+| Build against spec | 96 | 0 |
+| Independent second spec review | 95 | 0 |
+
+Both spec reviews verified all 46 numbered release claims. One also checked two further claims from the documentation. Engineering passed the full workspace check, Node and Workers smoke checks, and package validation. The independent consumer installed the tarball and rendered the comparison on React 18 and 19.
+
+UX came in six points below the usual release threshold. In the default light palette, series five and Other were close under a protan simulation (ΔE 3.3). Empty-string coupons rendered with an unnamed row, while null coupons showed “No coupon”. The comparison correctly ranked ten coupon groups by the first measure but left the ranking and the contents of Other unexplained. At 375 px a long group name occupied a 189 px tall row. These findings were reproduced on the candidate and accepted for this release.
