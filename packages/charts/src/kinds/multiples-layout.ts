@@ -110,7 +110,7 @@ const peakOf = (series: Series) =>
  * The series that get a panel when only `shown` fit, each with its place: those that reach
  * highest (a series with no value last, the first of equals first), in the order given.
  */
-export function keptOf(series: readonly Series[], shown: number) {
+function keptOf(series: readonly Series[], shown: number) {
 	return series
 		.map((one, at) => ({ series: one, at, peak: peakOf(one) }))
 		.toSorted((a, b) => b.peak - a.peak || a.at - b.at)

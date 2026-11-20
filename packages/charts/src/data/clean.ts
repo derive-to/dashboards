@@ -10,7 +10,7 @@ import type { Series, TimeTable, Value } from "./types";
  * A path from where a value was given: the field as the caller wrote it, with a `#` for each
  * index, each replaced by the next index (`rows[#].value` and 3 is `rows[3].value`).
  */
-export const pathOf = (field: string, indices: readonly number[]) => {
+const pathOf = (field: string, indices: readonly number[]) => {
 	let next = 0;
 	return field.replaceAll("#", () => String(indices[next++] ?? "#"));
 };

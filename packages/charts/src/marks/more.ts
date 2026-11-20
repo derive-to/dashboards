@@ -43,7 +43,7 @@ export function leftOut(all: readonly Named[], drawn: readonly Named[]): HoverCo
 }
 
 /** The words that name what was left out: the first few by name, the rest counted. */
-export const leftText = (left: readonly HoverColumn[], env: Env) =>
+const leftText = (left: readonly HoverColumn[], env: Env) =>
 	wordsOf(env).notShown(
 		left.slice(0, NAMED).map((thing) => thing.label),
 		Math.max(0, left.length - NAMED),

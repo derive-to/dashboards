@@ -34,7 +34,7 @@ const rowTitle = (stop: HoverStop) =>
  * is headed by the label of its first item. No two items of a stop share a key, so a cell
  * holds one value.
  */
-export function columnsOf(hover: NonNullable<Scene["hover"]>): readonly HoverColumn[] {
+function columnsOf(hover: NonNullable<Scene["hover"]>): readonly HoverColumn[] {
 	if (hover.columns !== undefined) return hover.columns;
 	const columns = new Map<string, HoverColumn>();
 	for (const item of hover.stops.flatMap((stop) => stop.items))

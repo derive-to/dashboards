@@ -21,7 +21,7 @@ const anyLoss = (data: TimeTable) =>
  * tile names the picture that is drawn, not the one asked for. Shares are read only of parts
  * none of which is a loss: a share of a whole with a loss in it is no share.
  */
-export const AREA: OverTime = {
+const AREA: OverTime = {
 	picture: (props, drawn, data) => {
 		if (!drawn.split && data.series.length > 1)
 			return { drew: "line", draw: (table, env) => lineChart(table, {}, env) };

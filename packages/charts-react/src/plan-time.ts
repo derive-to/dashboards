@@ -9,10 +9,10 @@ import { byKey, type Kind, leftOut, noValue, type Plan } from "./plan-parts";
 // chart, so a tile of one kind bundles that kind alone.
 
 /** A picture of a table over time, and the kind of chart it is, which the tile's caption names. */
-export type Picture = { drew: Kind; draw: (data: TimeTable, env: Env) => Scene };
+type Picture = { drew: Kind; draw: (data: TimeTable, env: Env) => Scene };
 
 /** How a kind pictures a table over time, from the tile and what it draws. */
-export type PictureOf = (props: TileRendererProps, drawn: Drawn, data: TimeTable) => Picture;
+type PictureOf = (props: TileRendererProps, drawn: Drawn, data: TimeTable) => Picture;
 
 /** How a kind over time draws: its picture, and whether a stop is keyed by series and bucket (a small chart's). */
 export type OverTime = { picture: PictureOf; panels?: boolean };

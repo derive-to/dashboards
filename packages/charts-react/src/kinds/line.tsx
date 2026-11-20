@@ -8,7 +8,7 @@ import { Tile } from "../tiles";
 // A line tile: lines over time; by category, bars in the answer's order.
 
 /** Lines over time, each series on the first unit's axis. */
-export const LINES: OverTime = {
+const LINES: OverTime = {
 	picture: () => ({ drew: "line", draw: (table, env) => lineChart(table, {}, env) }),
 };
 

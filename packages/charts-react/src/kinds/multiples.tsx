@@ -10,7 +10,7 @@ import { Tile } from "../tiles";
 // asks for each its own; by category, bars.
 
 /** A small chart per series; a stop is keyed by its series and its bucket. */
-export const PANELS: OverTime = {
+const PANELS: OverTime = {
 	panels: true,
 	picture: (props) => {
 		const own = displayOf("multiples", props.widget.display).ownScales === true;

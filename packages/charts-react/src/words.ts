@@ -6,7 +6,7 @@ import type { Messages } from "@derive-to/dashboards-react";
 // it is inside.
 
 /** How many of the things a note lists it names; the rest it counts. */
-export const NAMED = 3;
+const NAMED = 3;
 
 /** Names the first few of a list and counts the rest, the count always last. */
 export function namedFew(labels: readonly string[], messages: Pick<Messages, "moreRows">) {
