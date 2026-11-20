@@ -51,9 +51,20 @@ export function formatCell(
 	const { locale, messages = ENGLISH } = format;
 	if (cell === null) return messages.noValue;
 	if (isMark(cell)) return cell.mark === "all" ? messages.total : messages.other;
-	if (typeof cell === "string") return formatText(cell, column, locale, format.timeZone);
 	if (typeof cell === "boolean") return cell ? messages.drillYes : messages.drillNo;
-	return numberText(cell, column, locale);
+	if (typeof cell !== "string") return numberText(cell, column, locale);
+	const sent = numberSent(cell, column);
+	if (sent === undefined) return formatText(cell, column, locale, format.timeZone);
+	return numberText(sent, column, locale);
+}
+
+/** The types of a column of numbers. */
+const NUMBERS: ReadonlySet<string | undefined> = new Set(["number", "int", "decimal", "float"]);
+
+/** A number a driver sent as its text, in a column of numbers: its digits, to be written as any number is. */
+function numberSent(text: string, column: Partial<Shape> | undefined): { v: string } | undefined {
+	const digits = NUMBERS.has(column?.type) ? plainText(text.trim()) : undefined;
+	return digits === undefined ? undefined : { v: digits };
 }
 
 /**
@@ -65,9 +76,8 @@ const WHOLE_FROM = "999.995";
 
 /** A headline's digits when it is written whole: a plain number or an amount of that size, never a percent or a duration. */
 function wholeDigits(cell: ResultCell, column: Partial<Shape> | undefined): string | undefined {
-	if (typeof cell === "string" || column?.format === "percent" || column?.format === "duration")
-		return undefined;
-	const digits = digitsOf(cell);
+	if (column?.format === "percent" || column?.format === "duration") return undefined;
+	const digits = typeof cell === "string" ? numberSent(cell, column)?.v : digitsOf(cell);
 	// Compared as decimal text, so an amount a float would round across the line stays on its side.
 	return digits !== undefined && compareExact(digits.replace("-", ""), WHOLE_FROM) >= 0
 		? digits

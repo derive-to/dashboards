@@ -70,7 +70,8 @@ describe("a chart without drill", () => {
 			);
 			expect(cells[0]).toEqual(["", "Tasks", "Hours"]);
 			expect(cells[1]?.[0]).toBe("W1");
-			expect(cells[1]?.[2]).toBe("9007199254740993");
+			// Every digit of a number past what a float holds, written as any number is.
+			expect(cells[1]?.[2]).toBe("9,007,199,254,740,993");
 			expect(host.querySelector(".dd-chart-picture")?.getAttribute("aria-hidden")).toBe("true");
 			expect(host.querySelectorAll("[tabindex='0'], button")).toHaveLength(0);
 		});
