@@ -21,7 +21,7 @@ export function sqlReads(pass: SqlPass): Reads {
 		level: (level) => readLevel(pass, level),
 		ranks: (index) => p.measures[index]?.order !== undefined,
 		windowTotals: p.measures.every((m) => m.parts !== undefined),
-		...(pass.b.dialect.id === "postgres" && p.staged === undefined && !additive
+		...(pass.b.dialect.groupingSets === true && p.staged === undefined && !additive
 			? { partition: (order, limit) => readPartition(pass, order, limit) }
 			: {}),
 		narrows: p.nan === undefined,

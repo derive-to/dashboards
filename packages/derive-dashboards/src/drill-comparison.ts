@@ -16,30 +16,28 @@ import {
 } from "./drill-access";
 import { crumbs, forOpener, normalizedDrillState } from "./drill-crumbs";
 import { sealedView } from "./drill-group-seal";
-import { cutTo, type Opened } from "./drill-open";
+import { type Opened, visibleSelection } from "./drill-open";
 import { numberOf } from "./drill-totals";
 import { wire } from "./execute";
 
 type Comparison = Extract<DrillView, { by: "comparison" }>;
 
 /** A shared group must contain rows visible to its opener before its name can be shown. */
-async function comparisonScope(
-	o: Opened,
+function comparisonScope(
+	scope: Opened,
 ): Promise<{ o: Opened; set: ReturnType<typeof composeDrill> }> {
-	const set = composeDrill({
-		model: o.x.rt.options.model,
-		query: o.x.query,
-		drill: o.drill,
-		comparison: true,
-		readable: readableFor(o.x),
-		clock: clockOf(o.x),
+	return visibleSelection(scope, async (o, checkRows) => {
+		const set = composeDrill({
+			model: o.x.rt.options.model,
+			query: o.x.query,
+			drill: o.drill,
+			comparison: true,
+			readable: readableFor(o.x),
+			clock: clockOf(o.x),
+		});
+		const count = checkRows ? await drillRead(o, countQuery(set)) : undefined;
+		return { value: { o, set }, empty: (numberOf(count?.rows[0]?.[0]) ?? 0) <= 0 };
 	});
-	if (o.foreign && o.selections.length > 0) {
-		const count = await drillRead(o, countQuery(set));
-		if ((numberOf(count.rows[0]?.[0]) ?? 0) <= 0)
-			return comparisonScope(cutTo(o, o.selections.length - 1));
-	}
-	return { o, set };
 }
 
 async function fieldsFor(o: Opened, view: Comparison) {

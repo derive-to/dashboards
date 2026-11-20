@@ -58,17 +58,16 @@ export function comparisonIssues(
 	const fixed = new Set(groups.map((group) => group.member));
 	const choices = offered.filter((field) => !fixed.has(field));
 	return Object.entries(comparisons).flatMap(([key, fields]) =>
-		fields
-			.filter((field) => !choices.includes(field))
-			.map((field) => {
-				const hint = author
-					? authorHint(model, query.source, field, { fixed, choices })
-					: "Open Breakdown on this source to see the fields available to you.";
-				return {
-					code: "DISPLAY_INVALID" as const,
-					path,
-					message: `The comparison for "${key}" cannot group by "${field}". ${hint}`,
-				};
-			}),
+		fields.flatMap((field, index) => {
+			if (choices.includes(field)) return [];
+			const hint = author
+				? authorHint(model, query.source, field, { fixed, choices })
+				: "Open Breakdown on this source to see the fields available to you.";
+			return {
+				code: "DISPLAY_INVALID" as const,
+				path: [...path, key, index],
+				message: `The comparison for "${key}" cannot group by "${field}". ${hint}`,
+			};
+		}),
 	);
 }

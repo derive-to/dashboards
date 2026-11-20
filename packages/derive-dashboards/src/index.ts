@@ -27,12 +27,17 @@ import { HttpError } from "./http";
 import { isSource } from "./reading";
 
 /** A host configuration error raised before the server handles any request. */
-function invalidDashboard(message: string, issues: readonly Issue[]) {
-	const problems = issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
-	return Object.assign(new Error(`${message}: ${problems}`), {
-		code: "DOCUMENT_INVALID" as const,
-		issues,
-	});
+export class DashboardDocumentError extends Error {
+	readonly code = "DOCUMENT_INVALID";
+	constructor(
+		readonly dashboardKey: string,
+		reason: string,
+		readonly issues: readonly Issue[],
+	) {
+		const problems = issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
+		super(`The dashboard "${dashboardKey}" ${reason}: ${problems}`);
+		this.name = "DashboardDocumentError";
+	}
 }
 
 /**
@@ -43,13 +48,13 @@ function checkedDashboards(options: DashOptions, model: DashOptions["model"]): C
 	return (options.dashboards ?? []).map((d) => {
 		const loaded = loadDocument(d.document);
 		if (!loaded.ok)
-			throw invalidDashboard(`The dashboard "${d.key}" is not a valid document`, loaded.issues);
+			throw new DashboardDocumentError(d.key, "is not a valid document", loaded.issues);
 		// A code-defined dashboard is the host's own code: an option of the wrong type, or one that
 		// names a value its query does not have, is a mistake to fix, so it stops the server too.
 		// A stored one is read as it is (`displayOf`).
 		const wrong = documentDisplayIssues(loaded.doc, model);
 		if (wrong.length > 0)
-			throw invalidDashboard(`The dashboard "${d.key}" has display options to fix`, wrong);
+			throw new DashboardDocumentError(d.key, "has display options to fix", wrong);
 		return { key: d.key, document: loaded.doc };
 	});
 }

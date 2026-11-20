@@ -199,7 +199,7 @@ shows no drill and no Rows. `<Dashboard drill={false} />` turns it off for one d
 <Dashboard id="sales" drill={false} />                       // off
 ```
 
-A mark opens a drawer over the dashboard. The chart and table keep their size while you inspect the selection. Escape, Close, or a click outside the drawer returns to the dashboard. On phones a tap shows the value first, with a button to open the details. It is part of the view (`view.drill`), so Share copies it and Back walks up a step when
+A mark opens a dialog over the dashboard. The chart and table keep their size while you inspect the selection. Escape, Close, or a click outside the dialog returns to the dashboard. On phones a tap shows the value first, with a button to open the details. It is part of the view (`view.drill`), so Share copies it and Back walks up a step when
 you push on `history: "push"`. The library never writes history itself. Rows on a tile opens its
 drill on Records (`by: "items"` in the API). The panel names the selected measure and shows the selected group, period, and share when available. Records shows how many rows are loaded and their sort order. Summary pairs each record name with one comparable field, using the measure when present and otherwise the first eligible field in Records column order (the host can set `records.columns`). All fields expands the same records into a centered table, using the whole screen on a phone. The record name stays pinned while the other columns scroll. Back returns to the summary on the same page. Once more than 100 records are loaded, both layouts show up to 100 at a time. Previous page and Next page browse loaded records without fetching. Show more fetches the next batch and reveals its first new record. `<DashboardsProvider link={Link}>` makes every link the library draws use your
 router's link component.
@@ -208,14 +208,17 @@ A table can give a group label its own comparison. For example, set the widget's
 `display.comparisons` to `{ Discount: ["shown.coupon", "shown.plan"] }`. Clicking
 **Discount** groups all the tile's measures by coupon. Expanding one coupon groups its
 offers by plan. Clicking a number in the same row still opens that measure's usual drill.
-Keys match raw values in the first grouping column exactly, including case. Boolean keys are `"true"` and `"false"`. Numeric keys use the unformatted value, such as `"1200"`. A key may be absent
+Keys match raw values in the first grouping column exactly, including case. Boolean keys are `"true"` and `"false"`. A JavaScript number `1200` matches `"1200"`. If the driver supplies decimal text `"1200.0"`, that row matches `"1200.0"`. Exact-number cells use the digits in their `v` field. A key may be absent
 from the current results. Rows with a missing grouping value or an unconfigured value have a plain
 group label. Their measure cells keep their usual drill actions. Each comparison uses the entire selected row.
 On a table grouped by offer type and plan, **Discount · Basic** compares coupons for discount offers on Basic.
 Both fields must be available for breakdown and differ from the row’s grouping fields.
 For free-text dimensions, set `drill: { prefer: ["coupon", "plan"] }` on the `shown` source.
 In a standalone TypeScript variable, use `as const` on the field tuple or annotate it with
-`ComparisonFields` from `derive-dashboards/core`. With a typed model, use `ComparisonFields<DimensionId<typeof model, "shown">>` to check names and require distinct fields when assigning a tuple.
+`ComparisonFields` from `derive-dashboards/core`. With a typed model, use `ComparisonFields<DimensionId<typeof model, "shown">>` to check names and require distinct fields when assigning a tuple. To check an entire inline display, use `satisfies DisplayOf<"table", DimensionId<typeof model, "shown">>` on the object.
+
+When registering a dashboard in server code, catch `DashboardDocumentError` from `derive-dashboards`. Its `dashboardKey` identifies the dashboard, and each entry in `issues` gives a path and message. A misspelled field in the first Discount grouping, for example, points to `widgets.<id>.display.comparisons.Discount.0`.
+
 Both levels keep the selected group's filters, dates and viewer permissions. They show
 the ten leading groups by the first measure, any remaining groups under Other, and a
 total computed over the selected rows. Calculations that require the original tile's total
@@ -290,8 +293,7 @@ function MyBars({ answer, drill }: TileRendererProps) {
 `toSeries(answer).rowAt(point, seriesKey)`. `drill.open(row, entry)` then opens it from that
 kit's own event, ECharts, Nivo or Visx alike.
 
-A custom table can open all of a row’s measures together. Pass the original answer row to
-`drill.compare`. It returns a click handler when the server supplied a selection for that row.
+A custom table can open all of a row’s measures together. Pass the original answer row or its zero-based index in `answer.rows` to `drill.compare`. When copying, filtering or sorting rows for display, keep the source index. For a previous-period row, pass the original row from `answer.compare.rows`. Equal values can occur in both periods. A closed row returns `undefined`.
 
 ```tsx
 const compare = drill?.compare?.(row, { by: "comparison", member: "shown.coupon", thenBy: "shown.plan" });
@@ -810,6 +812,15 @@ over it without `!important`. It uses logical properties (right to left works) a
 drill panel by its own width (container queries), not the window's. `theme.css` is optional: every class is `dd-*` and every value a `--dd-*` variable,
 light and dark.
 
+When translating the drill, supply these entries in the provider’s `messages`. The defaults are English. The paging functions receive formatted strings, including any grouping separators your locale uses.
+
+| Message | Where it appears |
+| --- | --- |
+| `drillMetricTotal(metric)` | Names the denominator when a share refers to a metric total. |
+| `drillCompareGroup(group)` | Accessible name of the button that opens a group comparison. |
+| `drillGroupedBy(field)` | Names the field under the selected group in the comparison dialog. |
+| `drillRecordPages` | An object with `previous` and `next` button labels and `range(first, last, loaded, total?)` for the visible records. The total can be unknown. |
+
 ### Where dashboards live in a host app
 
 Give Analytics a route in the existing app. For example, `/analytics` can open your
@@ -850,7 +861,8 @@ themes (shadcn's names shown):
 	--dd-radius: var(--radius);
 	--dd-tooltip-radius: 5px;
 	--dd-card-shadow: var(--shadow-sm, none);
-	--dd-series-1: var(--chart-1);
 	--dd-font: var(--font-sans, system-ui), sans-serif;
 }
 ```
+
+This mapping uses the built-in chart palette in both themes. To supply a brand palette, set `--dd-series-1` through `--dd-series-6` together and check their contrast on your card background in each theme.

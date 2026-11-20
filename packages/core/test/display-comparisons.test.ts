@@ -54,7 +54,10 @@ describe("comparison fields on code dashboards and edited dashboards", () => {
 		"refuses %s in either position",
 		(field) => {
 			for (const fields of [[field], ["offer.coupon", field]]) {
-				expect(documentDisplayIssues(doc(fields), model)[0]?.message).toContain(field);
+				expect(documentDisplayIssues(doc(fields), model)[0]).toMatchObject({
+					message: expect.stringContaining(field),
+					path: ["widgets", "w", "display", "comparisons", "Discount", fields.indexOf(field)],
+				});
 				expect(
 					editedDisplayIssues(doc(["offer.coupon"]), doc(fields), model)[0]?.message,
 				).toContain(field);
@@ -91,7 +94,9 @@ it("advertises and checks the same tuple lengths, text values and uniqueness in 
 		},
 	});
 	for (const fields of [[], [""], [" \t"], ["a", "a"], ["a", "b", "c"], [false]]) {
-		expect(displayIssues("table", { comparisons: { Discount: fields } })).toHaveLength(1);
+		expect(displayIssues("table", { comparisons: { Discount: fields } })).toMatchObject([
+			{ path: ["comparisons", "Discount"] },
+		]);
 	}
 	for (const fields of [["a"], ["a", "b"]])
 		expect(displayIssues("table", { comparisons: { Discount: fields } })).toEqual([]);

@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { type TileDrill, tileDrill } from "../src/drill/props";
 import { formatCell } from "../src/format";
 import { ENGLISH } from "../src/messages";
@@ -96,6 +96,9 @@ it("names the comparison action separately from the individual metric cells", ()
 	expect(opened).toEqual(["compare"]);
 });
 
+const planLabel = (row: Parameters<NonNullable<TileDrill["compare"]>>[0]) =>
+	formatCell(typeof row === "number" ? null : (row[1] ?? null));
+
 it("names the full row when several groups share a comparison key", () => {
 	const opened: string[] = [];
 	const groups = {
@@ -122,11 +125,9 @@ it("names the full row when several groups share a comparison key", () => {
 			messages={ENGLISH}
 			drill={{
 				...namedOnly(opened),
-				compare:
-					([, plan = null]) =>
-					() => {
-						opened.push(formatCell(plan));
-					},
+				compare: (row) => () => {
+					opened.push(planLabel(row));
+				},
 			}}
 		/>,
 	);
@@ -134,6 +135,11 @@ it("names the full row when several groups share a comparison key", () => {
 	fireEvent.click(screen.getByRole("button", { name: /Ada.*Pro.*compare/iu }));
 	expect(opened).toEqual(["Basic", "Pro"]);
 });
+
+function requireCompare(drill: TileDrill | undefined) {
+	if (!drill?.compare) throw new Error("Fixture needs an open comparison");
+	return drill.compare;
+}
 
 it("opens the first original row in its own period, even when equal rows are reused", () => {
 	const current = answer.rows[0];
@@ -152,9 +158,16 @@ it("opens the first original row in its own period, even when equal rows are reu
 			opened.push([...state.path]);
 		},
 	});
+	const compare = requireCompare(drill);
+	const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 	const view = { by: "comparison", member: "task.team" } as const;
-	drill?.compare?.(current, view)?.();
-	drill?.compare?.(previous, view)?.();
-	expect(drill?.compare?.([...current], view)).toBeUndefined();
-	expect(opened).toEqual([["now#0"], ["then#p0"]]);
+	compare(current, view)?.();
+	compare(previous, view)?.();
+	compare(1, view)?.();
+	expect(compare(2, view)).toBeUndefined();
+	expect(compare(0.5, view)).toBeUndefined();
+	expect(compare([...current], view)).toBeUndefined();
+	expect(warn).toHaveBeenCalledWith(expect.stringContaining("index in answer.rows"));
+	warn.mockRestore();
+	expect(opened).toEqual([["now#0"], ["then#p0"], ["now#1"]]);
 });

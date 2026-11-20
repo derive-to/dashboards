@@ -19,8 +19,8 @@ export type ComparisonFields<Field extends string = string> =
 	| readonly [Field]
 	| (string extends Field ? readonly [Field, Field] : DistinctPair<Field>);
 
-type ValueOf<T> = T extends "comparisons"
-	? Readonly<Record<string, ComparisonFields>>
+type ValueOf<T, Field extends string = string> = T extends "comparisons"
+	? Readonly<Record<string, ComparisonFields<Field>>>
 	: T extends "boolean"
 		? boolean
 		: T extends "text"
@@ -81,13 +81,23 @@ export const DISPLAY_HELP: Readonly<Record<string, string>> = {
 /** A kind of widget the library draws. A host's own kind is not here: its options are its own. */
 export type DisplayKind = keyof typeof DISPLAY_OPTIONS;
 /** The options a kind of widget reads, each of its type. */
-export type DisplayOf<K extends DisplayKind> = {
-	readonly [P in keyof (typeof DISPLAY_OPTIONS)[K]]?: ValueOf<(typeof DISPLAY_OPTIONS)[K][P]>;
+export type DisplayOf<K extends DisplayKind, Field extends string = string> = {
+	readonly [P in keyof (typeof DISPLAY_OPTIONS)[K]]?: ValueOf<
+		(typeof DISPLAY_OPTIONS)[K][P],
+		Field
+	>;
 };
 
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
 	typeof value === "object" && value !== null && !Array.isArray(value);
 const isText = (value: unknown) => typeof value === "string";
+
+const isComparisonFields = (fields: unknown) =>
+	Array.isArray(fields) &&
+	fields.length > 0 &&
+	fields.length <= 2 &&
+	fields.every((field) => typeof field === "string" && field.trim().length > 0) &&
+	new Set(fields).size === fields.length;
 
 /**
  * Each option type: whether a value is of it, what it takes in words, and the part of a stored
@@ -108,16 +118,7 @@ const TYPES: Record<OptionType, OptionRule> = {
 		takes: "a list of texts",
 	},
 	comparisons: {
-		fits: (v) =>
-			isRecord(v) &&
-			Object.values(v).every(
-				(fields) =>
-					Array.isArray(fields) &&
-					fields.length > 0 &&
-					fields.length <= 2 &&
-					fields.every((field) => typeof field === "string" && field.trim().length > 0) &&
-					new Set(fields).size === fields.length,
-			),
+		fits: (v) => isRecord(v) && Object.values(v).every((fields) => isComparisonFields(fields)),
 		takes: "one or two distinct drill fields for each group value",
 	},
 	colors: {
@@ -160,11 +161,25 @@ export function displayIssues(kind: string, display: unknown, path: Issue["path"
 	if (display === undefined || options === undefined) return [];
 	if (!isRecord(display))
 		return [{ code: "DISPLAY_INVALID", message: "display is an object of options.", path }];
-	return misfits(options, display).map(([name, type]) => ({
-		code: "DISPLAY_INVALID",
-		message: `A ${kind}'s ${name} is ${TYPES[type].takes}.`,
-		path: [...path, name],
-	}));
+	return misfits(options, display).flatMap(([name, type]) => {
+		const value = display[name];
+		const pathToOption = [...path, name];
+		if (type === "comparisons" && isRecord(value))
+			return Object.keys(value)
+				.filter((key) => !isComparisonFields(value[key]))
+				.map((key) => ({
+					code: "DISPLAY_INVALID" as const,
+					message: `The comparison for "${key}" needs one or two distinct drill fields.`,
+					path: [...pathToOption, key],
+				}));
+		return [
+			{
+				code: "DISPLAY_INVALID" as const,
+				message: `A ${kind}'s ${name} is ${TYPES[type].takes}.`,
+				path: pathToOption,
+			},
+		];
+	});
 }
 
 /**

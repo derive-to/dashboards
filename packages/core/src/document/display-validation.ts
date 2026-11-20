@@ -60,11 +60,12 @@ export function editedDisplayIssues(before: Doc, after: Doc, model?: Model): Iss
 		const previous = prior ? widgetDisplayIssues(prior, path, model) : [];
 		return widgetDisplayIssues(widget, path, model).filter((found) => {
 			// An issue names one option, or the display itself when it is not an object at all.
-			const option = String(found.path.at(-1));
+			const option = String(found.path[path.length] ?? "display");
 			const [set, had] = isRecord(now) ? [held(now, option), held(old, option)] : [now, was];
 			return (
 				canonical(set ?? null) !== canonical(had ?? null) ||
-				(option === "comparisons" && !previous.some((issue) => issue.message === found.message))
+				(option === "comparisons" &&
+					!previous.some((issue) => canonical(issue.path) === canonical(found.path)))
 			);
 		});
 	});

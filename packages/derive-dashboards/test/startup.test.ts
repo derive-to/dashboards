@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { coreEndpoints } from "../src/endpoints/index";
-import { deriveDashboards } from "../src/index";
+import { DashboardDocumentError, deriveDashboards } from "../src/index";
 import { call, fixtureOptions } from "./fixture";
 
 /** What a host gets wrong first, named when the server starts; and what an agent builds its tools from. */
@@ -43,10 +43,12 @@ describe("starting the server", () => {
 			...board?.document,
 			widgets: { byStatus: { ...byStatus, display: { colors: "red" } } },
 		};
-		expect(() =>
-			deriveDashboards({ ...options, dashboards: [{ key: "tasks", document }] } as never),
-		).toThrow(
+		const start = () =>
+			deriveDashboards({ ...options, dashboards: [{ key: "tasks", document }] } as never);
+		expect(start).toThrow(DashboardDocumentError);
+		expect(start).toThrow(
 			expect.objectContaining({
+				dashboardKey: "tasks",
 				code: "DOCUMENT_INVALID",
 				issues: expect.arrayContaining([
 					expect.objectContaining({ path: ["widgets", "byStatus", "display", "colors"] }),

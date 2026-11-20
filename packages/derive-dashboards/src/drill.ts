@@ -17,7 +17,7 @@ import { clockOf, mayRead, offeredFields, readableFor } from "./drill-access";
 import { crumbs, forOpener, normalizedDrillState } from "./drill-crumbs";
 import { explanationView } from "./drill-explain";
 import { drillItems } from "./drill-items";
-import { cutTo, type Opened, openDrill } from "./drill-open";
+import { cutTo, type Opened, openDrill, visibleSelection } from "./drill-open";
 import { abilities, holdsNoRows, type Summed, summarize } from "./drill-summary";
 import { chosenView, compareGroups, groupedView, type MetricView } from "./drill-views";
 import { type Runtime, wire } from "./execute";
@@ -74,17 +74,17 @@ type Ready = {
  * holds no row this viewer can see, so nothing about rows they cannot see is shown, not even
  * that there are some.
  */
-async function ready(o: Opened, body: DrillBody): Promise<Ready> {
-	const { set, line } = composed(o);
-	const offered = await offeredFields(o, set);
-	// A link drawn by another viewer is always counted, so a step they cannot see is cut back
-	// even when the client asked for no summary.
-	const summed =
-		o.foreign || needsSummary(body) ? await summarize(o, set, line, offered) : undefined;
-	const empty = summed !== undefined && holdsNoRows(summed.summary);
-	return o.foreign && empty && o.selections.length > 0
-		? ready(cutTo(o, o.selections.length - 1), body)
-		: { o, set, line, offered, ...(summed === undefined ? {} : { summed }) };
+function ready(scope: Opened, body: DrillBody): Promise<Ready> {
+	return visibleSelection(scope, async (o) => {
+		const { set, line } = composed(o);
+		const offered = await offeredFields(o, set);
+		// A link drawn by another viewer is always counted, so a step they cannot see is cut back
+		// even when the client asked for no summary.
+		const summed =
+			o.foreign || needsSummary(body) ? await summarize(o, set, line, offered) : undefined;
+		const empty = summed !== undefined && holdsNoRows(summed.summary);
+		return { value: { o, set, line, offered, ...(summed === undefined ? {} : { summed }) }, empty };
+	});
 }
 
 /** The view as the drill shows it, and what it shows. */

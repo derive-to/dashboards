@@ -132,7 +132,7 @@ An edit the document reducer refuses.
 | `CONTROL_EXISTS` | A control with that id already exists. |
 | `CONTROL_UNKNOWN` | The edit names a control that does not exist. |
 | `DISPLAY_INVALID` | An edit sets a widget's display option to the wrong type for its kind (a line's colors that is not a map of colours). Named in the issues of EDIT_REFUSED; the reducer itself applies any display, so a draft's stored commands replay. |
-| `DOCUMENT_INVALID` | A stored or code-defined dashboard document does not match the document schema. |
+| `DOCUMENT_INVALID` | A dashboard document does not match its schema, or a code-defined dashboard has a display option its widget or query cannot use. |
 | `DOCUMENT_TOO_NEW` | A dashboard document was written by a newer version of the library than this one. |
 | `LOCK_UNKNOWN` | The edit names a lock that does not exist. |
 | `TAB_EXISTS` | A tab with that id already exists. |

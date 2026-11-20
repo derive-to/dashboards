@@ -32,10 +32,7 @@ export type DrillMarkProps = {
 export type TileDrill = {
 	props: (row: number | readonly ResultCell[], entry?: string) => DrillMarkProps | undefined;
 	/** Open every measure of a group together, if the server sealed the row. */
-	compare?: (
-		row: readonly ResultCell[],
-		view: Extract<DrillView, { by: "comparison" }>,
-	) => (() => void) | undefined;
+	compare?: (row: Row, view: Extract<DrillView, { by: "comparison" }>) => (() => void) | undefined;
 	open: (row: number | readonly ResultCell[] | undefined, entry?: string) => void;
 	/** The whole tile, as its Rows button opens it: on Items unless another view is named. */
 	openAll: (entry?: string, view?: DrillView) => void;
@@ -91,10 +88,26 @@ function position(rows: Answer["rows"], row: readonly ResultCell[]): number | un
 }
 
 function at(answer: Answer, row: Row): number | { previous: number } {
-	if (typeof row === "number") return row;
+	if (typeof row === "number") return Number.isInteger(row) && row < answer.rows.length ? row : -1;
 	const own = position(answer.rows, row);
 	if (own !== undefined) return own;
-	return { previous: answer.compare ? (position(answer.compare.rows, row) ?? -1) : -1 };
+	const previous = answer.compare && position(answer.compare.rows, row);
+	return previous === undefined ? -1 : { previous };
+}
+
+let warnedAboutCopy = false;
+
+/** Copies can match more than one period or selection. Tell custom renderers how to identify the row. */
+function comparisonRow(answer: Answer, row: Row) {
+	const place = at(answer, row);
+	if (place === -1 && typeof row !== "number" && !warnedAboutCopy) {
+		warnedAboutCopy = true;
+		// oxlint-disable-next-line no-console -- an invalid renderer argument has no on-screen error surface.
+		console.warn(
+			"drill.compare needs an original answer row or its index in answer.rows. Keep the index when copying or sorting rows.",
+		);
+	}
+	return place;
 }
 
 /**
@@ -129,7 +142,7 @@ export function tileDrill(a: {
 			open(row, entry);
 		},
 		compare: (row, view) => {
-			const state = stateOf(row, undefined, view);
+			const state = drillFrom(a.origin, answer.drill, { row: comparisonRow(answer, row), view });
 			return state === undefined
 				? undefined
 				: () => {
