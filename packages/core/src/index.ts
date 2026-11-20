@@ -21,6 +21,8 @@ export {
 	type RawError,
 	type ResultWarningCode,
 	type RuntimeErrorCode,
+	START_REFUSALS,
+	type StartRefusalCode,
 } from "./error/codes";
 export * from "./exact/index";
 export { checkCatalog } from "./model/catalog/check";

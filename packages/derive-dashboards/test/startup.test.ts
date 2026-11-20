@@ -123,7 +123,7 @@ describe("starting the server", () => {
 				...options,
 				model: { ...options.model, sources },
 			} as never),
-		).toThrow(/The model is not valid/u);
+		).toThrow(/^model\.sources\.bad/mu);
 	});
 });
 
