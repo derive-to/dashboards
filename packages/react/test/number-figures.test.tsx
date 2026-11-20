@@ -60,6 +60,28 @@ function figures(display: Record<string, unknown>, given = answer, queries = {})
 	];
 }
 
+/** A large amount: set in whole units, with its exact value kept for a pointer. */
+it("sets a large amount in whole units and keeps the exact amount as its title", () => {
+	const { container } = render(
+		<NumberTile
+			answer={
+				{
+					columns: [{ id: "boost", label: "Boosted revenue", type: "decimal", unit: "USD" }],
+					rows: [[{ t: "decimal", v: "1487340.03" }]],
+				} as unknown as TileAnswer
+			}
+			widget={{ kind: "number", title: "Boosted revenue", queries: {} }}
+			locale="en-US"
+			messages={ENGLISH}
+		/>,
+	);
+	const value = container.querySelector(".dd-number-value");
+	expect([value?.textContent, value?.getAttribute("title")]).toEqual([
+		"$1,487,340",
+		"$1,487,340.03",
+	]);
+});
+
 /** The same answer beside the period before, when there were 5,000 sessions. */
 const compared = {
 	...answer,
@@ -81,7 +103,7 @@ describe("a number tile", () => {
 	it("shows the entry its widget names large, and a second one under it beside its label", () => {
 		expect(figures({ value: "m1", secondary: "c1" })).toEqual(["5,838", "30% Save rate"]);
 		cleanup();
-		expect(figures({ value: "m2", secondary: "m1" })).toEqual(["$132,137.75", "5,838 Sessions"]);
+		expect(figures({ value: "m2", secondary: "m1" })).toEqual(["$132,138", "5,838 Sessions"]);
 	});
 
 	it("shows no second figure for an entry the answer lacks, or for the number itself", () => {
@@ -101,7 +123,7 @@ describe("a number tile", () => {
 		]);
 		cleanup();
 		expect(figures({ value: "boost", secondary: "n" }, answer, OWN_IDS)).toEqual([
-			"$132,137.75",
+			"$132,138",
 			"5,838 Sessions",
 		]);
 	});

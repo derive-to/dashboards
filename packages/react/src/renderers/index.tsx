@@ -6,7 +6,7 @@ import {
 	roleOf,
 } from "@derive-to/dashboards-core";
 import { isValue } from "../columns";
-import { formatCell } from "../format";
+import { formatCell, formatHeadline } from "../format";
 import { answerIds } from "./entries";
 import { exactDigits, unitsOf } from "./exact";
 import { ListTile } from "./list";
@@ -90,13 +90,13 @@ export function NumberTile(props: TileRendererProps) {
 	const marks = row === undefined ? undefined : props.drill?.props(row, entry);
 	return (
 		<div className="dd-number">
-			{/* The full value on hover, should the tile ever be too narrow for it. */}
+			{/* The exact value on hover: a large amount is set in whole units, and a narrow tile may clip it. */}
 			<span
 				className="dd-number-value"
 				title={formatCell(cell, answer.columns[index], props)}
 				{...marks}
 			>
-				{formatCell(cell, answer.columns[index], props)}
+				{formatHeadline(cell, answer.columns[index], props)}
 			</span>
 			{change === -1 ? null : (
 				<span className="dd-number-change">
