@@ -105,9 +105,10 @@ A dashboard is a document: its widgets, each with a stored query over the model,
 each sits on a 12-column grid. One with a single number:
 
 ```ts
-import type { CodeDashboard } from "derive-dashboards/core";
+import { defineDashboard } from "derive-dashboards/core";
+import { model } from "./model";
 
-export const overview: CodeDashboard["document"] = {
+export const overview = defineDashboard(model, {
 	specVersion: 1,
 	meta: { title: "Overview" },
 	tabs: [{ id: "main", title: "Overview", layout: [{ widget: "revenue", x: 0, y: 0, w: 4, h: 2 }] }],
@@ -122,8 +123,14 @@ export const overview: CodeDashboard["document"] = {
 	},
 	controls: [],
 	scope: { bySource: {} },
-};
+});
 ```
+
+`defineDashboard` types the document by the model: a source, measure or dimension the model
+lacks, or a widget kind no renderer draws, does not compile. (`CodeDashboard<typeof model>["document"]`
+is the same type, for a document you annotate instead.) A widget kind of your own renderer goes
+in `widgetKinds` on `deriveDashboards`; any other kind stops the server at start, naming the
+kinds there are, rather than drawing as a table.
 
 A query in a dashboard names its measures and dimensions with any ids (`"r"` here); a free
 query from the builder or `/query/run` names them by position: `m1`, `m2`… `d1`, `d2`… `c1`… (the second dimension is `d2`). `dashboards_query` also takes any ids an agent gives, or none, and renumbers them by position. A document that does
@@ -231,7 +238,9 @@ refuses. Without an `access.can` function the server does not start: `deriveDash
 `AccessOptionError`, naming the option.
 
 `secret` is the key the server seals drill links, drill answers and records cursors with. Set
-it to the same long random value on every instance. Without it each process makes its own
+it to the same long random value on every instance, at least 32 bytes (`openssl rand -base64 32`):
+a shorter one stops the server at start, as does an option `deriveDashboards` does not have
+(`secrt` names `secret` as the one meant, and is a type error too). Without it each process makes its own
 key: links break across instances, serverless invocations and restarts. The server warns when
 it starts in production (`NODE_ENV=production`), and elsewhere the first time it issues a drill.
 
