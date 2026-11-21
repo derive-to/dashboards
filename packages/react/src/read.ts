@@ -12,16 +12,23 @@ export type ClientSchemas = {
 	tileLine: { parse(input: unknown): TileLine };
 };
 
+/** Statuses a server or a proxy answers with when it cannot answer just now, whatever is mounted. */
+const AWAY: ReadonlySet<number> = new Set([408, 425, 429]);
+
 /**
  * What the client says of a failure no handler sent, to whoever set the page up. A 401 or a 403
- * is most often a sign-in layer in front of the handler, turning away a session that ended; any
- * other is most often nothing mounted at the path.
+ * is most often a sign-in layer in front of the handler, turning away a session that ended. A
+ * server's own failure (a 500, a 502) or a refusal for now (a 429) is most often a proxy or a
+ * server that could not answer, with the mount as it should be. Any other is most often nothing
+ * mounted at the path.
  */
 function noHandler(response: Response): string {
 	const path = new URL(response.url || "http://x/").pathname;
 	const status = String(response.status);
 	if (response.status === 401 || response.status === 403)
 		return `Something in front of the dashboards handler answered ${path} (${status}): most often a sign-in layer turning away a session that ended. If the viewer is signed in, check that the handler is mounted at that path and that requests to it pass that layer.`;
+	if (response.status >= 500 || AWAY.has(response.status))
+		return `Something in front of the dashboards handler answered ${path} (${status}): most often a proxy or a server that could not answer just now. The page offers to try again. If it keeps happening, check the server behind that path before the mount.`;
 	return `No dashboards handler answered ${path} (${status}). Mount the handler at that path, or set the client's baseURL to where it is mounted. A server on another origin must also expose the dd-contract header.`;
 }
 

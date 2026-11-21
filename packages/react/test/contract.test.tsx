@@ -27,6 +27,23 @@ describe("reading the server's answers", () => {
 		expect(String(failure)).toMatch(/Mount the handler at that path, or set the client's baseURL/u);
 	});
 
+	it.each([
+		[401, /sign-in layer turning away a session that ended/u],
+		[403, /sign-in layer turning away a session that ended/u],
+		[429, /could not answer just now/u],
+		[502, /could not answer just now/u],
+	])(
+		"does not send whoever set the page up to fix a mount that is fine: a %s",
+		async (status, says) => {
+			const other = () => Promise.resolve(new Response("<h1>No</h1>", { status }));
+			const client = createDashboardsClient({ baseURL: "/api/dash", fetch: other });
+			const failure: unknown = await client.listDashboards().catch((error: unknown) => error);
+			expect(failure).toMatchObject({ code: "NO_HANDLER", status });
+			expect(String(failure)).toMatch(says);
+			expect(String(failure)).not.toMatch(/Mount the handler at that path, or set/u);
+		},
+	);
+
 	it("reads an answer that fits, with schemas and without", async () => {
 		const checked = createDashboardsClient({ fetch: server(listed), schemas });
 		await expect(checked.listDashboards()).resolves.toEqual(listed);

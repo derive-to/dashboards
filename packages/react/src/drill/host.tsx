@@ -24,7 +24,8 @@ export function useTileDrill(
 		return tileDrill({
 			answer: result,
 			origin: host.origin(widgetId),
-			format,
+			// A mark is named as its cell reads: a time in the zone the answer's days are cut in.
+			format: { ...format, timeZone: result.receipt.calendar.timezone },
 			onDrill: host.onDrill,
 		});
 	}, [host, result, widgetId, format]);

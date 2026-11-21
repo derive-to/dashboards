@@ -29,10 +29,14 @@ const FIT_MOST = "var(--dd-fit-most, 560px)";
 
 /**
  * The height the picture asks for (`asked`), when the chart is told to fit and its kind says
- * one; a height the chart is given is kept instead.
+ * one; a height the chart is given is kept instead. A `draw` of the host's own may say a
+ * height that is none (not a number, not finite, nothing or less): the chart then fills its
+ * box, as one that asks for no height does.
  */
-const fittedOf = (props: ChartProps, asked: number | undefined) =>
-	props.fit === true && props.height === undefined ? asked : undefined;
+function fittedOf(props: ChartProps, asked: number | undefined): number | undefined {
+	if (props.fit !== true || props.height !== undefined || asked === undefined) return undefined;
+	return Number.isFinite(asked) && asked > 0 ? asked : undefined;
+}
 
 /**
  * The stage, of a fixed height when one is given or asked for: the picture's own, not shared

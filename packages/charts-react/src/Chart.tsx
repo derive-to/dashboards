@@ -47,7 +47,10 @@ export type ChartProps = {
 	 * unless a theme says otherwise), past which its rows close up and then are counted. The box
 	 * then says so (`data-fit="content"`), for whatever sizes itself by what it holds. A chart
 	 * that fills any height it is given (over time, a grid of panels) asks for none and still
-	 * fills its box, as does one with no room to draw a row. So that its box is that tall before
+	 * fills its box, as does one with no room to draw a row. A `height` given is kept, and `fit`
+	 * then does nothing. A chart told to fit is always measured, with a `width` given too: its
+	 * most is the theme's to say, so a server writes its box at the height asked for, with the
+	 * chart's words in it, and the picture comes in the browser. So that its box is that tall before
 	 * it is measured, `draw` is first asked only for the height (`env.sizing`), which a chart of
 	 * rows answers without laying a row out; pass `fit` for a chart of rows, since any other is
 	 * laid out once more for nothing.

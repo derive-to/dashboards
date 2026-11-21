@@ -1,10 +1,15 @@
-import type { DrillGroupedView } from "@derive-to/dashboards-core";
+import type { Doc, DrillGroupedView, TileAnswer } from "@derive-to/dashboards-core";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { Bars } from "../src/drill/Bars";
 import { bucketText, formatBucket, formatCell } from "../src/format";
-import { Dashboard, DashboardsProvider, type TileRendererProps } from "../src/index";
-import { fakeClient, receipt } from "./fake";
+import {
+	Dashboard,
+	type DashboardsClient,
+	DashboardsProvider,
+	type TileRendererProps,
+} from "../src/index";
+import { doc, fakeClient, receipt } from "./fake";
 
 afterEach(cleanup);
 
@@ -136,5 +141,50 @@ describe("a tile's renderer", () => {
 		);
 		await screen.findByText("drawn");
 		expect(seen.at(-1)).toBe(receipt.calendar.timezone);
+	});
+});
+
+describe("a mark that opens an hour's rows", () => {
+	const hourly: TileAnswer = {
+		widgetId: "open",
+		columns: [
+			{ id: "d1", role: "dimension", label: "Hour", type: "time", grain: "hour" },
+			{ id: "m1", role: "measure", label: "Orders", type: "int" },
+		],
+		rows: [[NOON, { t: "int", v: "1" }]],
+		status: "complete",
+		receipt: { ...receipt, calendar: { ...receipt.calendar, timezone: "America/New_York" } },
+		drill: { execution: "e", answer: "a" },
+	};
+	const one: Doc = {
+		...doc,
+		widgets: { ...doc.widgets, open: { kind: "table", title: "Orders by hour", queries: {} } },
+		tabs: [{ id: "main", title: "Overview", layout: (doc.tabs[0]?.layout ?? []).slice(0, 1) }],
+	};
+	const client: DashboardsClient = {
+		...fakeClient([]),
+		getDashboard: (id) =>
+			Promise.resolve({ id, version: 0, document: one, can: { edit: false, manage: false } }),
+		async *tiles() {
+			await Promise.resolve();
+			yield { i: 0, ok: true, result: hourly };
+			yield { done: true };
+		},
+	};
+
+	it("is named by the hour as its cell reads it, in the answer's zone, not as it was sent", async () => {
+		render(
+			<DashboardsProvider client={client} locale="en-US">
+				<Dashboard id="default:acme" />
+			</DashboardsProvider>,
+		);
+		const cell = await screen.findByText((text) => spaced(text) === "Mar 11, 2026, 8:00 AM");
+		const marks = [...document.querySelectorAll("[data-drill][aria-label]")];
+		expect(cell).toBeTruthy();
+		expect(marks.length).toBeGreaterThan(0);
+		for (const mark of marks) {
+			expect(mark.getAttribute("aria-label")).not.toContain("2026-03-11T12:00");
+			expect(spaced(mark.getAttribute("aria-label"))).toContain("Mar 11, 2026, 8:00 AM");
+		}
 	});
 });

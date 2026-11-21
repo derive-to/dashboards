@@ -58,6 +58,16 @@ describe("a chart told to fit", () => {
 		expect(screen.getByRole("group").style.height).toBe("100%");
 	});
 
+	it.each([Number.NaN, Number.POSITIVE_INFINITY, 0, -40])(
+		"fills its box when a draw of the host's own asks for a height that is none: %s",
+		(natural) => {
+			const odd = (env: Env) => ({ ...bars(env), natural });
+			const { container } = render(<Chart draw={odd} fit />);
+			expect(stage(container)?.style.height).toBe("");
+			expect(screen.getByRole("group").dataset["fit"]).toBeUndefined();
+		},
+	);
+
 	it("keeps a height it is given", () => {
 		const { container } = render(<Chart draw={bars} width={480} height={200} fit />);
 		expect(stage(container)?.style.height).toBe("200px");
