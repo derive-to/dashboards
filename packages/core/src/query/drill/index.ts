@@ -6,7 +6,6 @@ export {
 	type ItemLinks,
 	type ItemLinksFor,
 	itemLink,
-	LINK_PART,
 	linkTemplateIssues,
 } from "./links";
 export type {

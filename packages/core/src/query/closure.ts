@@ -1,5 +1,6 @@
 import { parseMemberId, resolveDimension, resolveMeasure } from "../model/member";
-import type { MeasureDef, Model } from "../model/types";
+import type { MeasureDef, MemberMeta, Model } from "../model/types";
+import { didYouMean } from "../model/validate/fields";
 import type { Issue, SourceName } from "../types/primitives";
 import { derivedIssues } from "./derived-rules";
 import type { WireFilter } from "./filter";
@@ -20,11 +21,24 @@ function issue(w: Walk, message: string, path: readonly (string | number)[]): vo
 	w.issues.push({ code: "QUERY_INVALID", message, path });
 }
 
+/**
+ * The member a mistyped id most likely meant, among the source's own members of that kind that
+ * the model shows: never a hidden or sensitive one, which no catalog names either.
+ */
+function shownMeant(id: string, source: string, defs: Readonly<Record<string, MemberMeta>> = {}) {
+	const shown = Object.entries(defs).filter(([, d]) => d.hidden !== true && d.sensitive !== true);
+	return didYouMean(
+		id,
+		shown.map(([name]) => `${source}.${name}`),
+	);
+}
+
 /** A dimension id seen from `source`: own or one join away, recorded as its target's own member. */
 function dimension(w: Walk, source: string, id: string, path: readonly (string | number)[]) {
 	const resolved = resolveDimension(w.model, source, id);
 	if (resolved === undefined) {
-		issue(w, `"${id}" is not a dimension of "${source}".`, path);
+		const near = shownMeant(id, source, w.model.sources[source]?.dimensions);
+		issue(w, `"${id}" is not a dimension of "${source}".${near}`, path);
 		return resolved;
 	}
 	const name = parseMemberId(id)?.name ?? id;
@@ -36,7 +50,8 @@ function dimension(w: Walk, source: string, id: string, path: readonly (string |
 function measure(w: Walk, source: string, id: string, path: readonly (string | number)[]): void {
 	const def = resolveMeasure(w.model, source, id);
 	if (def === undefined) {
-		issue(w, `"${id}" is not a measure of "${source}".`, path);
+		const near = shownMeant(id, source, w.model.sources[source]?.measures);
+		issue(w, `"${id}" is not a measure of "${source}".${near}`, path);
 		return;
 	}
 	w.members.add(id);

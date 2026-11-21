@@ -1,6 +1,6 @@
 import type { Doc } from "../document/types";
 import type { StartCheckCode, StartRefusalCode } from "../error/codes";
-import { nearest } from "../model/validate/fields";
+import { didYouMean } from "../model/validate/fields";
 import { LIBRARY_WIDGET_KINDS } from "./dashboard";
 import type { DashOptions } from "./options";
 import type { Issue } from "./primitives";
@@ -74,8 +74,7 @@ export function layoutWidgetIssues(doc: Doc): Issue[] {
 	return doc.tabs.flatMap((tab, t) =>
 		tab.layout.flatMap(({ widget }, at): Issue[] => {
 			if (Object.hasOwn(doc.widgets, widget)) return [];
-			const near = nearest(widget, ids);
-			const meant = near === undefined ? "" : ` Did you mean "${near}"?`;
+			const meant = didYouMean(widget, ids);
 			const there = ids.length === 0 ? "It has none." : `Its widgets are ${ids.join(", ")}.`;
 			return [
 				{
@@ -98,8 +97,7 @@ export function widgetKindIssues(options: DashOptions): StartIssue[] {
 		Object.entries(doc.widgets)
 			.filter(([, widget]) => !kinds.includes(widget.kind))
 			.map(([id, { kind }]) => {
-				const near = nearest(kind, kinds);
-				const meant = near === undefined ? "" : ` Did you mean "${near}"?`;
+				const meant = didYouMean(kind, kinds);
 				return {
 					path: ["dashboards", at, "document", "widgets", id, "kind"],
 					message: `The dashboard "${key}" has a widget "${id}" of kind "${kind}", which no renderer draws.${meant} The kinds are ${kinds.join(", ")}; add your own renderers' kinds to \`widgetKinds\`.`,

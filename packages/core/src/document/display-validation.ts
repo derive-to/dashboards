@@ -1,7 +1,7 @@
 import type { Model } from "../model/types";
 import type { Issue } from "../types/primitives";
 import { canonical } from "../value/canonical";
-import { displayIssues, displayOf, isRecord } from "./display";
+import { displayIssues, displayOf, isRecord, unknownDisplayIssues } from "./display";
 import { comparisonIssues } from "./display-comparisons";
 import { displayEntryIssues } from "./display-entries";
 import type { Doc, Widget } from "./types";
@@ -32,11 +32,19 @@ function widgetDisplayIssues(
 	];
 }
 
-/** Check each widget's options. A host with a model also checks the drill fields its rows can open. */
+/**
+ * Check each widget's options, a code dashboard's at start: strictly, so an option a built-in
+ * kind does not take is named too. A host with a model also checks the drill fields its rows
+ * can open. An edit (`editedDisplayIssues`) leaves an unknown option alone.
+ */
 export function documentDisplayIssues(doc: Doc, model?: Model): Issue[] {
-	return Object.entries(doc.widgets).flatMap(([id, widget]) =>
-		widgetDisplayIssues(widget, ["widgets", id, "display"], model, true),
-	);
+	return Object.entries(doc.widgets).flatMap(([id, widget]) => {
+		const path = ["widgets", id, "display"];
+		return [
+			...unknownDisplayIssues(widget.kind, widget.display, path),
+			...widgetDisplayIssues(widget, path, model, true),
+		];
+	});
 }
 
 /** An option as an object holds it: none when it has no such option, which is not the same as holding null. */

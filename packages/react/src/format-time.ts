@@ -46,15 +46,26 @@ function instantOf(text: string): Date | undefined {
 	return Number.isNaN(date.getTime()) ? undefined : date;
 }
 
+/** The hour format in a zone; none when the runtime's zone database does not know the zone. */
+function hourClock(locale: string | undefined, timeZone: string | undefined) {
+	try {
+		return dateFormat(locale, STYLES.hour, timeZone);
+	} catch (error) {
+		if (error instanceof RangeError) return null;
+		throw error;
+	}
+}
+
 /**
  * An hour bucket's name in a zone: its date and clock time, plus the zone's short name at it
  * ("1:00 AM PDT", "1:00 AM PST") when the zone's clock reads that hour twice, as at the hour a
- * clock change repeats (core makes it two buckets), so the two never read alike.
+ * clock change repeats (core makes it two buckets), so the two never read alike. In a zone the
+ * runtime does not know, the label (a UTC instant) is given back as sent.
  */
 function nameHour(label: string, locale: string | undefined, timeZone: string | undefined) {
 	const date = instantOf(label);
-	if (date === undefined) return label;
-	const clock = dateFormat(locale, STYLES.hour, timeZone);
+	const clock = hourClock(locale, timeZone);
+	if (date === undefined || clock === null) return label;
 	const name = clock.format(date);
 	const at = date.getTime();
 	if (clock.format(at - HOUR_MS) !== name && clock.format(at + HOUR_MS) !== name) return name;

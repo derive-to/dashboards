@@ -1,14 +1,8 @@
 import { Big } from "big.js";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import {
-	divideExact,
-	formatExact,
-	parseExact,
-	plainDecimal,
-	rowValue,
-	sumLinear,
-} from "../src/index";
+import { divideExact } from "../src/exact/decimal";
+import { formatExact, parseExact, plainDecimal, rowValue, sumLinear } from "../src/index";
 
 /** Exact numbers well past 64 bits, in both signs, and small ones where edge cases live. */
 const exact = fc.oneof(

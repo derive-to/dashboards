@@ -17,6 +17,15 @@ const client = createDashboardsClient<typeof dashboards>();
 </DashboardsProvider>;
 ```
 
+`createDashboardsClient(options)` takes:
+
+| Option | What it does |
+| --- | --- |
+| `baseURL` | Where the handler is mounted. Default `"/api/dashboards"`. |
+| `fetch` | The `fetch` it calls, for a runtime or test that brings its own. Default the global one. |
+| `headers` | `() => ({ authorization: ... })`: headers sent with every request, for a host that signs in by header. |
+| `schemas` | `{ answers: answerSchemas, tileLine: tileLineSchema }` from `derive-dashboards/core/schema`: check every answer against the contract before reading it. Off by default, so the schema library stays out of the bundle. |
+
 `<Dashboard>` gives editors Edit, the edit bar (change count, Undo and Redo, Discard, Review
 and publish), the review panel, History with in-place preview and Restore, and Share. Its
 props:
@@ -581,8 +590,10 @@ dashboard defined in code with one stops the server. At startup, the error carri
 `code: "DOCUMENT_INVALID"` and an `issues` list with the paths to fix. An option stored before options were
 typed is left as it is and never blocks an edit of something else;
 `displayOf(kind, widget.display)` gives a renderer the typed options and leaves out one stored
-with the wrong type (of `colors`, only the colours that are not text). An option the kind does
-not know is left alone, and a kind of your own keeps its own options, unchecked.
+with the wrong type (of `colors`, only the colours that are not text). In a dashboard defined
+in code an option a built-in kind does not take (`agaist`) does not compile and stops the
+server, naming the one it most likely meant; an edit leaves one alone. A kind of your own keeps
+its own options, unchecked.
 `sharedDisplay(display)` gives the two options every kind takes,
 `answerIds(widget)` (from `derive-dashboards/react`) turns a name a display option gives an
 entry into the id its column has in the answer, and
@@ -966,7 +977,7 @@ An editorial skin, for example: serif type, square corners, cream stock.
 ```
 
 A dark skin starts from the library's own: put `data-theme="dark"` on `<html>` and set the
-same variables over it. The palette law holds only the built-in colours to their contrast
+same variables over it. `data-theme="system"` follows the viewer's OS (`prefers-color-scheme`). The palette law holds only the built-in colours to their contrast
 and to staying apart for every colour vision: check a palette of your own.
 
 ### One sheet, or cards

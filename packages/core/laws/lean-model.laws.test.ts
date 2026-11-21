@@ -1,16 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import {
-	type AccessParts,
-	type BoundFilter,
-	effectiveFilter,
-	NEGATIVE_OPS,
-	NULL_OPS,
-	type Op,
-	POSITIVE_OPS,
-} from "../src/index";
+import { type AccessParts, type BoundFilter, effectiveFilter, type Op } from "../src/index";
 import { evaluateLeaf } from "../src/oracle/filter";
 import { evaluateFilter, type RowReader } from "../src/oracle/tree";
+import { NEGATIVE_OPS, NULL_OPS, POSITIVE_OPS } from "../src/query/filter";
 import { OPERAND_LISTS, VALUES_DOMAIN } from "./domain";
 
 /**

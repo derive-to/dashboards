@@ -28,7 +28,7 @@ function bindAll(
  * reference has no value: a missing value must never make a negated leaf true, so the whole
  * rule is refused instead.
  */
-export function bindFilter(
+function bindFilter(
 	filter: PolicyFilter,
 	viewer: Viewer | undefined,
 ): BoundPolicyFilter | undefined {

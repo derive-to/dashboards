@@ -163,6 +163,13 @@ describe("the options are exactly DashOptions", () => {
 		deriveDashboards({ ...options, dashbaords: [] });
 		expectTypeOf(deriveDashboards({ ...options, secret })).toHaveProperty("handler");
 	});
+
+	it("names its connections by the model's `in`", () => {
+		const { main } = options.connections;
+		// @ts-expect-error `mian` is not a connection the model reads (`main` is)
+		deriveDashboards({ ...options, connections: { mian: main } });
+		expectTypeOf(deriveDashboards({ ...options, connections: { main } })).toHaveProperty("handler");
+	});
 });
 
 describe("code dashboards are typed from the model", () => {
@@ -258,6 +265,24 @@ describe("code dashboards are typed from the model", () => {
 		const inPlace = [{ key: "t", document: { ...base, widgets, tabs: tabs("m") } }] as const;
 		// @ts-expect-error a document written in place is laid out by its own widgets too
 		deriveDashboards({ ...options, dashboards: inPlace });
+	});
+
+	it("types a built-in kind's display options, and leaves a host's own kind's free", () => {
+		const bar = defineDashboard(model, {
+			...base,
+			widgets: { b: { kind: "bar", title: "B", display: { against: "n" }, queries: { main } } },
+		});
+		defineDashboard(model, {
+			...base,
+			// @ts-expect-error a bar has no option `agaist` (`against` is)
+			widgets: { b: { kind: "bar", title: "B", display: { agaist: "n" }, queries: { main } } },
+		});
+		const gauge = defineDashboard<typeof model, "gauge">(model, {
+			...base,
+			widgets: { g: { kind: "gauge", title: "G", display: { needle: "n" }, queries: {} } },
+		});
+		expectTypeOf(bar).toHaveProperty("widgets");
+		expectTypeOf(gauge).toHaveProperty("widgets");
 	});
 
 	it("takes a host's own kind once widgetKinds names it", () => {

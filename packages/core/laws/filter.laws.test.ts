@@ -1,13 +1,7 @@
 import { describe, expect, it } from "vitest";
-import {
-	NEGATION_OF,
-	NEGATIVE_OPS,
-	NULL_OPS,
-	type Op,
-	POSITIVE_OPS,
-	type Primitive,
-} from "../src/index";
+import type { Op, Primitive } from "../src/index";
 import { evaluateLeaf } from "../src/oracle/filter";
+import { NEGATION_OF, NEGATIVE_OPS, NULL_OPS, POSITIVE_OPS } from "../src/query/filter";
 import { fold } from "../src/value/casefold";
 import { compareValues as compare } from "../src/value/compare";
 import { forAll, OPERAND_LISTS, VALUES_DOMAIN } from "./domain";
