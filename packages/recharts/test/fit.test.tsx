@@ -83,6 +83,24 @@ describe("bars by category told to fit", () => {
 		},
 	);
 
+	it("give a row of bars side by side the room its bars need: ten in a row of 34 pixels were hairlines", () => {
+		// Parts that do not add up stand side by side. Each keeps about six pixels, with two between.
+		const names = Array.from({ length: 10 }, (_x, i) => `Plan ${i + 1}`);
+		const answer: TileAnswer = {
+			...segmented,
+			rows: ["open", "done", "late"].flatMap((status) =>
+				names.map((name, i) => [status, name, i + 1]),
+			),
+		};
+		drawn = draw(BarTile, { answer, fit: true });
+		const { picture } = parts(drawn.host);
+		// 4 above, three rows of 100 for ten bars each, the axis's 30.
+		expect(lyingHeight(3, 10)).toBe(334);
+		expect(picture?.style.height).toBe("334px");
+		// Up to three side by side fit the row every chart of rows has; stacked, one bar a row.
+		expect([lyingHeight(3, 1), lyingHeight(3, 3), lyingHeight(3, 4)]).toEqual([136, 136, 154]);
+	});
+
 	it("keep every row's room when a split's names wrap to many lines: ten long names took all of it", () => {
 		// Three categories split ten ways. The legend inside a picture of 160 pixels wrapped to
 		// 163 on a phone, and Recharts drew no bar and no category at all.

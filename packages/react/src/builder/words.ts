@@ -1,5 +1,5 @@
 // The widget builder's words beyond the basics in messages.ts: custom ranges and typed filters.
-import type { Grain, Op } from "@derive-to/dashboards-core";
+import type { DisplayOptionName, Grain, Op } from "@derive-to/dashboards-core";
 import type { GroupMode } from "./filter-tree";
 import type { FormulaProblem } from "./formula-parse";
 
@@ -57,16 +57,21 @@ export type BuilderMessages = {
 	formulaUses: (names: readonly string[]) => string;
 	formulaProblem: (problem: FormulaProblem) => string;
 	addCalculation: string;
-	/** The short name of each display option the builder sets: "Second figure", "Bars". */
-	optionNames: Readonly<Record<string, string>>;
-	/** What each display option does, the quiet line under its name. */
-	optionHelp: Readonly<Record<string, string>>;
+	/**
+	 * The short name of each display option the builder sets: "Second figure", "Bars". An option
+	 * left out keeps its English name.
+	 */
+	optionNames: Readonly<Partial<Record<DisplayOptionName, string>>>;
+	/** What each display option does, the quiet line under its name; one left out keeps its English. */
+	optionHelp: Readonly<Partial<Record<DisplayOptionName, string>>>;
 	/** A one-entry option's first choice when the tile then picks for itself: "Automatic". */
 	optionAutomatic: string;
 	/** A one-entry option's first choice when the tile then shows nothing there: "None". */
 	optionNone: string;
 	/** Options, for a kind with no option of its own beyond the two every kind has. */
 	nothingToSet: string;
+	/** Said in Options after a change cleared display options that no longer fit, by their names. */
+	optionsCleared: (names: readonly string[]) => string;
 };
 
 const ENGLISH_OPS: Record<Op, string> = {
@@ -175,4 +180,6 @@ export const ENGLISH_BUILDER: BuilderMessages = {
 	optionAutomatic: "Automatic",
 	optionNone: "None",
 	nothingToSet: "Nothing to set for this kind",
+	optionsCleared: (names) =>
+		`Cleared ${names.join(", ")}: ${names.length === 1 ? "it no longer fits" : "they no longer fit"} this tile.`,
 };

@@ -65,7 +65,7 @@ A widget's `kind` picks its tile (`number`, `table`, `list`, `line`, `bar`, and 
 sets that tile's options, each typed (`docs/react.md`, Lists, Numbers and Tables). A number
 takes `value`, `secondary` and `full` (which entry is large, a second figure under it, and
 the large value in full where a thousand or more is otherwise rounded to whole units); a table
-takes `bars`, `heat`, `compact` and `comparisons`. For example, `comparisons: { Discount:
+takes `bars`, `heat`, `compact`, `full` (every amount with its cents) and `comparisons`. For example, `comparisons: { Discount:
 ["shown.coupon", "shown.plan"] }` opens the selected row by coupon, then by plan. Keys match
 raw group values exactly. Put free-text fields in the source’s `drill.prefer`. An option
 names a query entry by its own id, and a wrong name stops the server with the names it could

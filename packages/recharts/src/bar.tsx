@@ -20,7 +20,7 @@ import {
 	YAxis,
 } from "recharts";
 import { axisWidth, endRoom, yAxis } from "./axis";
-import { FIT_MOST, lyingHeight } from "./fit";
+import { BAR_GAP, FIT_MOST, lyingHeight } from "./fit";
 import { type Focused, type Mark, openPoint, sameMark } from "./marks";
 
 type Tap = (mark: Mark, open: () => void) => void;
@@ -118,7 +118,9 @@ const chartOf = (overTime: boolean, axis: ReturnType<typeof yAxis>) =>
  */
 function sizeOf(fits: boolean, drawn: Drawn) {
 	if (!fits) return { root: {}, picture: undefined };
-	const height = lyingHeight(drawn.points.length);
+	// Parts that stack are one bar a row; parts that do not stand side by side in it.
+	const beside = stacksSplit(drawn) ? 1 : drawn.series.length;
+	const height = lyingHeight(drawn.points.length, beside);
 	return {
 		root: { ...fitted(true), style: { height: "auto" } },
 		picture: { flex: "none", height, maxHeight: FIT_MOST },
@@ -193,6 +195,7 @@ export function BarTile(props: TileRendererProps) {
 						{...chartOf(overTime, values)}
 						data={points}
 						maxBarSize={overTime ? 56 : 28}
+						barGap={overTime ? 4 : BAR_GAP}
 						layout={overTime ? "horizontal" : "vertical"}
 					>
 						<CartesianGrid stroke={GRID} vertical={!overTime} horizontal={overTime} />

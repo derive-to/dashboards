@@ -1,5 +1,5 @@
 import type { ResultCell, ResultColumn } from "@derive-to/dashboards-core";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { ENGLISH } from "../src/messages";
 import { TableTile } from "../src/renderers/index";
@@ -22,28 +22,38 @@ const columns: ResultColumn[] = [
 	{ id: "m4", role: "measure", label: "Score", type: "decimal" },
 ];
 
+const first: ResultCell[] = ["Discount", usd("821015.54"), usd("306.92"), 83.4, usd("16685.25")];
+
 const rows: ResultCell[][] = [
-	["Discount", usd("821015.54"), usd("306.92"), 83.4, usd("16685.25")],
+	first,
 	["Pause", usd("183842.23"), usd("1255.34"), 53.2, usd("2400.5")],
 	["Redirect", usd("0"), usd("628.77"), 75, usd("1000")],
 	[{ mark: "all" }, usd("1004857.77"), usd("297.94"), 69.1, usd("20085.75")],
 ];
 
-const draw = (given: { rows?: ResultCell[][]; display?: Record<string, unknown> } = {}) =>
-	render(
-		<TableTile
-			answer={{ columns, rows: given.rows ?? rows } as never}
-			widget={{ kind: "table", queries: {}, display: given.display ?? {} } as never}
-			messages={ENGLISH}
-			locale="en-US"
-		/>,
-	);
+type Given = { rows?: ResultCell[][]; display?: Record<string, unknown> };
 
-/** A column's cells as read, top to bottom, and each one's title. */
+const tile = (given: Given = {}) => (
+	<TableTile
+		answer={{ columns, rows: given.rows ?? rows } as never}
+		widget={{ kind: "table", queries: {}, display: given.display ?? {} } as never}
+		messages={ENGLISH}
+		locale="en-US"
+	/>
+);
+
+const draw = (given: Given = {}) => render(tile(given));
+
+/** A column's cells, top to bottom. */
+const cellsOf = (at: number) => [
+	...screen.getByRole("table").querySelectorAll(`tbody tr > :nth-child(${String(at + 1)})`),
+];
+
+/** A column's cells as read, top to bottom, and each one's title once the pointer is over it. */
 const column = (at: number) =>
-	[...screen.getByRole("table").querySelectorAll("tbody tr")].map((row) => {
-		const cell = row.children[at];
-		return [cell?.textContent, cell?.getAttribute("title")];
+	cellsOf(at).map((cell) => {
+		fireEvent.pointerMove(cell);
+		return [cell.textContent, cell.getAttribute("title")];
 	});
 
 describe("a table's column of amounts", () => {
@@ -91,6 +101,34 @@ describe("a table's column of amounts", () => {
 				(value) => value.textContent,
 			),
 		).toEqual(["$821,016", "$183,842", "$0"]);
+	});
+
+	it("writes an amount in full only as the pointer comes over its cell, not for every cell drawn", () => {
+		draw();
+		expect(cellsOf(1).map((cell) => cell.getAttribute("title"))).toEqual([null, null, null, null]);
+		fireEvent.pointerMove(cellsOf(1)[1] as Element);
+		expect(cellsOf(1).map((cell) => cell.getAttribute("title"))).toEqual([
+			null,
+			"$183,842.23",
+			null,
+			null,
+		]);
+	});
+
+	it("says in full the amount the cell holds now, after a new answer under the pointer", () => {
+		const drawn = draw();
+		expect(column(1)[0]).toEqual(["$821,016", "$821,015.54"]);
+		drawn.rerender(
+			tile({ rows: [["Discount", usd("5000"), ...first.slice(2)], ...rows.slice(1)] }),
+		);
+		expect(cellsOf(1)[0]?.textContent).toBe("$5,000");
+		expect(column(1)[0]).toEqual(["$5,000", null]);
+	});
+
+	it("keeps its cents beside an amount too small for a float to hold, which is not nothing", () => {
+		const tiny = usd(`0.${"0".repeat(399)}1`);
+		draw({ rows: [first, ["Pause", tiny, usd("1"), 1, usd("1")]] });
+		expect(cellsOf(1)[0]?.textContent).toBe("$821,015.54");
 	});
 
 	it("is not whole for a column with no large amount at all", () => {

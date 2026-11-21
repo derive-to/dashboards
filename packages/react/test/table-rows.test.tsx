@@ -430,6 +430,23 @@ describe("a table whose columns do not fit its tile", () => {
 		expect(screen.getByRole("table").dataset.layout).toBe("cards");
 	});
 
+	it("does not try tighter where the columns are far wider than the box: each try is a whole layout of the rows", () => {
+		// Tighter saves about a fifth. Columns of 900 in a box of 426 were drawn tight, measured,
+		// and only then given up: one more draw and layout on every answer.
+		const drawn = new Set<string | undefined>();
+		vi.restoreAllMocks();
+		vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function needs(
+			this: HTMLElement,
+		) {
+			drawn.add(this.querySelector<HTMLElement>("table")?.dataset["layout"]);
+			return 900;
+		});
+		vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(426);
+		render(tileOf(answer));
+		expect(screen.getByRole("table").dataset.layout).toBe("cards");
+		expect(drawn.has("tight")).toBe(false);
+	});
+
 	it("comes back from cards to tighter columns when the box has the room they took", () => {
 		boxBy({ columns: 470, tight: 440, inside: 426 });
 		const view = render(tileOf(answer));
@@ -461,10 +478,12 @@ describe("a table whose columns do not fit its tile", () => {
 		expect(layout()).toEqual({ cards: false, sorts: 3, labels: [], roles: new Set([null]) });
 	});
 
-	it("stays cards while its box is narrower than the columns were", () => {
-		boxOf({ needs: 470, inside: 300 });
+	it("stays cards while its box is narrower than the columns were, tighter too", () => {
+		// Too narrow by far at first, so tighter was not tried; then nearly wide enough, where it
+		// is tried and still does not fit.
+		boxBy({ columns: 470, tight: 465, inside: 300 });
 		const view = render(tileOf(answer));
-		boxOf({ needs: 460, inside: 460 });
+		boxBy({ columns: 470, tight: 465, inside: 460 });
 		view.rerender(tileOf(answer));
 		expect(layout().cards).toBe(true);
 	});

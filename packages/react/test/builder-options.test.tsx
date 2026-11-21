@@ -20,6 +20,14 @@ const GROUPED: StoredQuery = {
 	dimensions: [{ id: "status", member: "task.status" }],
 };
 
+const LISTED: StoredQuery = {
+	...TWO_MEASURES,
+	dimensions: [
+		{ id: "status", member: "task.status" },
+		{ id: "created", member: "task.createdAt" },
+	],
+};
+
 const widgetOf = (kind: string, main: StoredQuery, display?: Widget["display"]): Widget => ({
 	kind,
 	title: "Tasks",
@@ -105,6 +113,29 @@ describe("the builder's display options", () => {
 			screen.getByRole<HTMLInputElement>("textbox", { name: "When there is no data" }).value,
 		).toBe("No tasks yet");
 		expect(save()).toEqual(made);
+	});
+
+	it("ticks what a list writes under its title by itself, and saves the line cleared", async () => {
+		const { save } = await opened(widgetOf("list", LISTED));
+		const under = screen.getByRole("group", { name: "Under the title" });
+		const box = (name: string) => within(under).getByRole<HTMLInputElement>("checkbox", { name });
+		expect([box("Status").checked, box("Created").checked]).toEqual([false, true]);
+		fireEvent.click(box("Created"));
+		expect([box("Status").checked, box("Created").checked]).toEqual([false, false]);
+		expect(save()?.display).toEqual({ subtitle: [] });
+	});
+
+	it("says which options a change of kind cleared, until the next change", async () => {
+		await opened(widgetOf("table", GROUPED, { bars: ["count"], compact: true }));
+		expect(screen.queryByText(/^Cleared/u)).toBeNull();
+		const kinds = screen.getByRole("group", { name: "Chart" });
+		fireEvent.click(within(kinds).getByRole("button", { name: "Number" }));
+		const said = await screen.findByText(
+			"Cleared Bars, Closer rows: they no longer fit this tile.",
+		);
+		expect(said.closest('[role="status"]')).not.toBeNull();
+		fireEvent.click(screen.getByRole("checkbox", { name: "Keep its own dates" }));
+		expect(screen.queryByText(/^Cleared/u)).toBeNull();
 	});
 
 	it("saves a text when it changes, trimmed", async () => {

@@ -2,7 +2,7 @@ import type { Control, StoredQuery, Widget } from "@derive-to/dashboards-core";
 import { useEffect, useRef, useState } from "react";
 import { useDashboards } from "../context";
 import { CalcSection } from "./Calcs";
-import { DisplayOptions } from "./DisplayOptions";
+import { ClearedOptions, DisplayOptions } from "./DisplayOptions";
 import { FilterSection } from "./Filters";
 import { GroupSection } from "./Groups";
 import { Preview } from "./Preview";
@@ -211,6 +211,7 @@ export function WidgetBuilder({
 					<Kinds b={b} />
 					<DashboardNote b={b} controls={controls} />
 					<KeptNote b={b} />
+					<ClearedOptions b={b} />
 					<Preview b={b} data />
 				</div>
 			</div>

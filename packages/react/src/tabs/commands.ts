@@ -25,6 +25,18 @@ export function renameTab(tab: Tab, text: string): CommandBody | undefined {
 		: { type: "tab.update", id: tab.id, title };
 }
 
+/**
+ * Why a name typed for a tab cannot be kept: it is empty, or another tab has it, which would
+ * leave two tabs and their menus reading the same. A tab's own name is no problem.
+ */
+export function nameProblem(doc: Doc, tab: Tab, text: string): "empty" | "taken" | undefined {
+	const title = text.trim();
+	if (title === "") return "empty";
+	return doc.tabs.some((other) => other.id !== tab.id && other.title === title)
+		? "taken"
+		: undefined;
+}
+
 /** One place left (-1) or right (1), or nothing at an end. */
 export function moveTab(doc: Doc, id: string, way: -1 | 1): CommandBody | undefined {
 	const at = doc.tabs.findIndex((tab) => tab.id === id);

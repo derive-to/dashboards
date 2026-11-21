@@ -10,6 +10,7 @@ import { isValue } from "../columns";
 import { formatCell } from "../format";
 import { digitsOf, takesWhole, wholeDigits, wholeText } from "../headline";
 import type { CellFormat } from "../messages";
+import { compareExact } from "./exact";
 
 // Which of a table's value columns are written in whole units, as a headline is. The cents of
 // $821,015.54 are noise beside $326,403.17, and a total of $1,491,463.97 under a headline of
@@ -19,9 +20,16 @@ import type { CellFormat } from "../messages";
 
 const NONE: ReadonlySet<string> = new Set();
 
+/**
+ * Whether digits are nothing at all (0). A float says so first, then the digits themselves: an
+ * amount too small for a float to hold is still an amount, and a smaller one than a thousand.
+ */
+const isNothing = (digits: string | undefined) =>
+	digits !== undefined && Number(digits) === 0 && compareExact(digits, "0") === 0;
+
 /** Whether a cell holds no amount to weigh: no value, a fold's mark, or nothing at all (0). */
 const weighsNothing = (cell: ResultCell, column: ResultColumn) =>
-	cell === null || isMark(cell) || Number(digitsOf(cell, column) ?? Number.NaN) === 0;
+	cell === null || isMark(cell) || isNothing(digitsOf(cell, column));
 
 /** Whether every amount in a column is large, and there is one: read as digits, no number is formatted. */
 function allLarge(rows: TileAnswer["rows"], at: number, column: ResultColumn): boolean {

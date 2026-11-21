@@ -219,7 +219,8 @@ export function setDisplay(
 	name: string,
 	value: unknown,
 ): BuilderState {
-	return { ...state, display: setOption(displayIn(state), name, value) };
+	const { dropped: _last, ...rest } = state;
+	return { ...rest, display: setOption(displayIn(state), name, value) };
 }
 
 /** Ticks or unticks one entry of an option that names several (a table's bars, a list's subtitle). */
@@ -228,5 +229,6 @@ export function toggleDisplay(
 	state: BuilderState,
 	change: { name: string; entry: EntryId; on: boolean },
 ): BuilderState {
-	return { ...state, display: toggleEntry(displayIn(state), state.query, change) };
+	const { dropped: _last, ...rest } = state;
+	return { ...rest, display: toggleEntry(displayIn(state), state.query, change) };
 }

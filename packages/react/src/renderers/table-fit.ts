@@ -35,12 +35,24 @@ function needAfter(known: Need, drawn: { of: unknown; layout: string | undefined
 }
 
 /**
+ * How much wider than its box a table's columns may be for tighter to be worth a try. Tighter
+ * saves about a fifth of their width, and a try is a draw and a whole layout of the rows: past
+ * a third over, it could not fit, and the try would only be paid for on every answer.
+ */
+const TIGHT_REACH = 1.34;
+
+/** Whether a table drawn tighter fits its box, or is still worth drawing so to find out. */
+const tightFits = (need: Need, width: number) =>
+	need.tight === undefined ? need.columns <= width * TIGHT_REACH : need.tight <= width;
+
+/**
  * How a table is drawn in a box, from what its columns take. Tighter is tried (drawn, then
- * measured) before the columns are given up; it is kept where it fits and plain columns do not.
+ * measured) before the columns are given up, where it could fit (`TIGHT_REACH`); it is kept
+ * where it fits and plain columns do not.
  */
 const fitOf = (need: Need, width: number): Fit => {
 	if (need.columns <= width) return "columns";
-	if (need.tight === undefined || need.tight <= width) return "tight";
+	if (tightFits(need, width)) return "tight";
 	return width < CARDS_UNDER ? "cards" : "scroll";
 };
 

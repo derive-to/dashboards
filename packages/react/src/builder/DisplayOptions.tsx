@@ -1,7 +1,17 @@
+import type { DisplayOptionName } from "@derive-to/dashboards-core";
 import { type ReactNode, useId } from "react";
 import { useDashboards } from "../context";
-import { choosesItself, chosen, type Display, hasOwnOptions, type Offer, offers } from "./display";
+import {
+	choosesItself,
+	chosen,
+	type Display,
+	drawn,
+	hasOwnOptions,
+	type Offer,
+	offers,
+} from "./display";
 import type { Builder } from "./useBuilder";
+import { type BuilderMessages, ENGLISH_BUILDER } from "./words";
 
 // The tile's look in the builder's Options section: one real form control per display option
 // the kind takes, each named and described, in the order Tab reaches them. A change redraws the
@@ -9,11 +19,46 @@ import type { Builder } from "./useBuilder";
 
 type OptionProps = { b: Builder; offer: Offer; display: Display };
 
-/** An option's name and its quiet line of help, which the control is described by. */
+/** Whether a name is one of the options the words name, so it may look them up. */
+const isOptionName = (name: string): name is DisplayOptionName =>
+	Object.hasOwn(ENGLISH_BUILDER.optionNames, name);
+
+/**
+ * An option's name and its quiet line of help, which the control is described by. A host's
+ * words may name only some options, since they replace the whole map: the others keep their
+ * English words, and an option no words name is called by its own name.
+ */
 function useWords(name: string) {
 	const { messages } = useDashboards();
 	const help = useId();
-	return { label: messages.optionNames[name] ?? name, help, text: messages.optionHelp[name] };
+	if (!isOptionName(name)) return { label: name, help, text: undefined };
+	const text = messages.optionHelp[name] ?? ENGLISH_BUILDER.optionHelp[name];
+	return { label: labelOf(messages, name), help, text };
+}
+
+/** An option's short name in the host's words, in English where they leave it out, else its own name. */
+function labelOf(messages: Pick<BuilderMessages, "optionNames">, name: string): string {
+	if (!isOptionName(name)) return name;
+	return messages.optionNames[name] ?? ENGLISH_BUILDER.optionNames[name] ?? name;
+}
+
+/**
+ * What the last change cleared: an option whose entry left the query, or that the new kind does
+ * not take, is gone from Options, so one line beside the preview says which. Its region is
+ * always there, empty until then, so a screen reader hears the line as it comes.
+ */
+export function ClearedOptions({ b }: { b: Builder }) {
+	const { messages } = useDashboards();
+	const names = b.state.dropped;
+	return (
+		<div className="dd-builder-said" role="status">
+			{names === undefined ? null : (
+				<p className="dd-builder-note">
+					{messages.optionsCleared(names.map((name) => labelOf(messages, name)))}
+				</p>
+			)}
+		</div>
+	);
 }
 
 /** The quiet line under an option's name; none when the words have no help for it. */
@@ -57,10 +102,10 @@ function EntrySelect({ b, offer, display }: OptionProps) {
 	);
 }
 
-/** Several entries, a checkbox each in the query's order. */
+/** Several entries, a checkbox each in the query's order, ticked where the tile draws the entry. */
 function EntryChecks({ b, offer, display }: OptionProps) {
 	const words = useWords(offer.name);
-	const on = chosen(display, b.state.query, offer.name);
+	const on = drawn(display, b.state.query, offer.name);
 	return (
 		<fieldset className="dd-option" aria-describedby={words.help}>
 			<legend className="dd-option-name">{words.label}</legend>

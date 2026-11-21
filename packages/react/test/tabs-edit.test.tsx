@@ -1,4 +1,4 @@
-import type { CommandBody, Doc } from "@derive-to/dashboards-core";
+import { type CommandBody, type Doc, TITLE_MOST } from "@derive-to/dashboards-core";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { Dashboard, type DashboardsClient, DashboardsProvider } from "../src/index";
@@ -55,12 +55,23 @@ function openMenu(title: string) {
 }
 const item = (name: string) => screen.getByRole("menuitem", { name });
 
+/**
+ * The question Remove asks, which must be heard as it appears: an alert of its own, outside the
+ * menu (which may hold only items), that also describes the item.
+ */
+function asked() {
+	const alert = screen.getByRole("alert");
+	expect(screen.getByRole("menu").contains(alert)).toBe(false);
+	expect(item("Remove tab").getAttribute("aria-describedby")).toBe(alert.id);
+	return alert.textContent;
+}
+
 /** The ids of the tabs the applies added. */
 const addedIds = (applied: readonly CommandBody[][]) =>
 	applied.flat().flatMap((command) => (command.type === "tab.add" ? [command.id] : []));
 
 describe("the tab strip, while an older version is looked at", () => {
-	it("offers no change to its tabs: they are that version's, and the draft's are not in sight", () => {
+	it("offers no change to its tabs: they are that version's, and the draft's are not in sight", async () => {
 		// SAFETY: the strip reads only whether there is a draft and whether a request runs.
 		const edit = { draft: {}, busy: false, apply: () => Promise.resolve(true) } as never;
 		const strip = (readOnly: boolean) => (
@@ -73,7 +84,7 @@ describe("the tab strip, while an older version is looked at", () => {
 		expect(screen.queryByRole("button", { name: "Add tab" })).toBeNull();
 		expect(screen.queryByRole("button", { name: /^Tab options/u })).toBeNull();
 		view.rerender(strip(false));
-		expect(screen.getByRole("button", { name: "Add tab" })).toBeTruthy();
+		expect(await screen.findByRole("button", { name: "Add tab" })).toBeTruthy();
 	});
 });
 
@@ -147,6 +158,14 @@ describe("renaming a tab", () => {
 			.toBe(true);
 	});
 
+	it("takes no more characters than a title may hold, so no name is refused after the field has closed", async () => {
+		await editing();
+		fireEvent.doubleClick(tab("Offers"));
+		// SAFETY: the field is the strip's own text input.
+		expect((field() as HTMLInputElement).maxLength).toBe(TITLE_MOST);
+		expect(TITLE_MOST).toBe(500);
+	});
+
 	it("sends nothing on Escape, for an unchanged name, or for an empty one", async () => {
 		const { applied } = await editing();
 		fireEvent.doubleClick(tab("Offers"));
@@ -167,6 +186,25 @@ describe("renaming a tab", () => {
 			`#${CSS.escape(String(field().getAttribute("aria-describedby")))}`,
 		);
 		expect(said?.textContent).toBe("A tab needs a name");
+		expect(applied).toEqual([]);
+	});
+
+	it("refuses a name another tab has, and keeps a tab's own name by sending nothing", async () => {
+		const { applied } = await editing();
+		fireEvent.doubleClick(tab("Offers"));
+		fireEvent.change(field(), { target: { value: " Notes  " } });
+		fireEvent.keyDown(field(), { key: "Enter" });
+		fireEvent.blur(field());
+		expect(field().getAttribute("aria-invalid")).toBe("true");
+		const said = document.querySelector(
+			`#${CSS.escape(String(field().getAttribute("aria-describedby")))}`,
+		);
+		expect(said?.getAttribute("role")).toBe("alert");
+		expect(said?.textContent).toBe("Another tab is named Notes.");
+		fireEvent.change(field(), { target: { value: "Offers " } });
+		expect(field().getAttribute("aria-invalid")).toBe("false");
+		fireEvent.keyDown(field(), { key: "Enter" });
+		expect(screen.queryByRole("textbox", { name: "Tab name" })).toBeNull();
 		expect(applied).toEqual([]);
 	});
 
@@ -223,9 +261,11 @@ describe("removing a tab", () => {
 	it("asks first, naming the tab and its tiles, then sends tab.remove", async () => {
 		const { applied } = await editing();
 		openMenu("Overview");
+		expect(screen.queryByRole("alert")).toBeNull();
 		fireEvent.click(item("Remove tab"));
 		expect(applied).toEqual([]);
-		fireEvent.click(item('Remove "Overview" and its 3 tiles?'));
+		expect(asked()).toBe('Remove "Overview" and its 3 tiles?');
+		fireEvent.click(item("Remove tab"));
 		await expect.poll(() => applied.length).toBe(1);
 		expect(applied[0]).toEqual([expect.objectContaining({ type: "tab.remove", id: "main" })]);
 		// The first tab was shown, so the next one is now.
@@ -238,11 +278,12 @@ describe("removing a tab", () => {
 		fireEvent.click(tab("Notes"));
 		openMenu("Offers");
 		fireEvent.click(item("Remove tab"));
-		expect(item('Remove "Offers" and its 1 tile?')).toBeTruthy();
+		expect(asked()).toBe('Remove "Offers" and its 1 tile?');
 		fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
 		openMenu("Notes");
 		fireEvent.click(item("Remove tab"));
-		fireEvent.click(item('Remove "Notes"?'));
+		expect(asked()).toBe('Remove "Notes"?');
+		fireEvent.click(item("Remove tab"));
 		await expect.poll(() => applied.length).toBe(1);
 		await expect.poll(selected).toEqual(["Offers"]);
 	});

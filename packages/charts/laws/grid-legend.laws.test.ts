@@ -49,9 +49,16 @@ function endsOf(data: GridData, range: GridOptions["range"]): [number, number] |
 	return all.length === 0 ? undefined : [Math.min(...all), Math.max(...all)];
 }
 
-/** Whether a legend is owed by its ends: two values that the measure writes apart. */
-const telling = (ends: [number, number] | undefined, tick: (value: number) => string) =>
-	ends !== undefined && ends[0] !== ends[1] && tick(ends[0]) !== tick(ends[1]);
+type Write = (value: number) => string;
+
+/**
+ * Whether a legend is owed by its ends: two values that the measure writes apart, short as a
+ * tick is or, where those read alike, in full.
+ */
+const telling = (ends: [number, number] | undefined, measure: { tick: Write; text: Write }) =>
+	ends !== undefined &&
+	ends[0] !== ends[1] &&
+	[measure.tick, measure.text].some((write) => write(ends[0]) !== write(ends[1]));
 
 /** A grid drawn at the height it asks for, or as given when it asks for none. */
 function atNatural(data: GridData, options: GridOptions, env: Env): Scene {
@@ -128,15 +135,20 @@ function rowsBottom(scene: Scene, env: Env): number {
 const levelOf = (scene: Scene) => legendOf(scene).texts.length;
 
 describe("a grid chart's legend", () => {
-	it("writes the ends of the range its shade runs between, as the measure's tick writes them", () => {
+	it("writes the ends of the range its shade runs between, as the measure's tick writes them, or in full where those read alike", () => {
 		fc.assert(
 			fc.property(grids, fc.boolean(), ({ data, env, options }, diverging) => {
 				const scene = gridChart(data(false), { ...options, diverging }, env);
 				const { texts } = legendOf(scene);
 				const ends = endsOf(data(true), options.range);
 				fc.pre(texts.length > 0 && ends !== undefined);
-				const { tick } = options.measure;
-				expect(texts.slice(0, 2).map((text) => text.text)).toEqual(ends?.map((end) => tick(end)));
+				const { tick, text } = options.measure;
+				const short = ends?.map((end) => tick(end));
+				const full = ends?.map((end) => text(end));
+				// Never two ends that read alike, and always in one of the measure's two writings.
+				const drawn = texts.slice(0, 2).map((node) => node.text);
+				expect(drawn[0]).not.toBe(drawn[1]);
+				expect([short, full]).toContainEqual(drawn);
 			}),
 		);
 	});
@@ -197,7 +209,7 @@ describe("a grid chart's legend", () => {
 				fc.pre(asked !== undefined);
 				const at = gridChart(given, options, { ...env, height: asked });
 				expect(at.left).toBeUndefined();
-				const owed = telling(endsOf(data(true), options.range), options.measure.tick);
+				const owed = telling(endsOf(data(true), options.range), options.measure);
 				expect(levelOf(at)).toBe(owed ? 3 : 0);
 				expect(gridChart(given, options, { ...env, sizing: true }).natural).toBe(asked);
 			}),
@@ -209,8 +221,7 @@ describe("a grid chart's legend", () => {
 			fc.property(grids, numbers, ({ data, env, options }, one) => {
 				const scene = gridChart(data(false), options, env);
 				const ends = endsOf(data(true), options.range);
-				const owedNone =
-					of(scene, "cell", "rect").length === 0 || !telling(ends, options.measure.tick);
+				const owedNone = of(scene, "cell", "rect").length === 0 || !telling(ends, options.measure);
 				expect(owedNone ? legendBoxes(scene, env) : []).toEqual([]);
 				const { range: _range, ...unranged } = options;
 				const flat = { ...data(true), values: data(true).values.map((row) => row.map(() => one)) };
