@@ -128,13 +128,15 @@ export function textOf(value: NumberValue, shape: NumberShape, formats: Formats)
 export function tickOf(value: number, shape: NumberShape, formats: Formats): string {
 	const plain = plainDecimal(value);
 	if (plain === undefined) return NO_NUMBER;
+	// A tick of a change says which way it is from nothing, as the change itself does.
+	const sign = signOf(shape);
 	if (shape.format === "percent") {
 		const fraction = shape.fraction === true;
 		const style = { style: "percent" as const, ...tickDigits(value, fraction ? 1 : 100, false) };
-		return writeStyled(formats, style, shifted(plain, fraction));
+		return writeStyled(formats, { ...style, ...sign }, shifted(plain, fraction));
 	}
-	if (shape.format === "duration") return durationText(formats, value, { tick: true });
+	if (shape.format === "duration") return durationText(formats, value, { tick: true, sign });
 	const currency = currencyOf(shape.unit);
 	const digits = tickDigits(value, 1, currency !== undefined);
-	return writeStyled(formats, { ...digits, ...moneyOf(currency) }, value);
+	return writeStyled(formats, { ...digits, ...moneyOf(currency), ...sign }, value);
 }
