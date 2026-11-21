@@ -58,7 +58,8 @@ value replaces it.
 **Dates.** Presets beside a two-month calendar. "Each widget's own" leaves every widget its own
 range. The control says the dates the dashboard is showing: with nothing picked, the dates most
 of its tiles cover ("Aug 23 to Nov 20") in place of "Each widget's own", which it says only when
-the tiles share none; beside a preset, the dates it came to ("Last 30 days", then "Oct 22 to Nov
+the tiles share none (quieter than a pick to the eye, and "showing Aug 23 to Nov 20" to a screen
+reader, `messages.filterBar.datesShowing`, so they are not taken for one); beside a preset, the dates it came to ("Last 30 days", then "Oct 22 to Nov
 20" in quieter type). Those are the dates of the answers the tiles have now: after a pick of
 other dates the control says it is waiting where the dates will be ("…" to the eye, "loading
 dates" to a screen reader, `messages.filterBar.datesLoading`) until most of the tiles have

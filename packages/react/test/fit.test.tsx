@@ -69,10 +69,15 @@ describe("a table as tall as what it holds", () => {
 
 	it("draws the rest at a press of its button, which then folds them back to the first", () => {
 		render(tableOf(long(ROWS_FITTED + 5), true));
-		fireEvent.click(screen.getByRole("button", { name: "Show 5 more of 17 rows" }));
+		const more = screen.getByRole("button", { name: "Show 5 more of 17 rows" });
+		// A toggle says its state: folded, then drawn whole.
+		expect(more.getAttribute("aria-expanded")).toBe("false");
+		fireEvent.click(more);
 		expect(names()).toHaveLength(ROWS_FITTED + 5 + 2 + 1);
 		expect(screen.queryByRole("button", { name: /more of/u })).toBeNull();
-		fireEvent.click(screen.getByRole("button", { name: "Show the first 12 rows only" }));
+		const fold = screen.getByRole("button", { name: "Show the first 12 rows only" });
+		expect(fold.getAttribute("aria-expanded")).toBe("true");
+		fireEvent.click(fold);
 		expect(names()).toHaveLength(ROWS_FITTED + 2 + 1);
 		expect(screen.getByRole("button", { name: "Show 5 more of 17 rows" })).toBeTruthy();
 	});

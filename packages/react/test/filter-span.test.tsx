@@ -35,7 +35,9 @@ const bar = (picks: Picks, span?: string | null) =>
 describe("the date control", () => {
 	it("says the dates most tiles cover when nothing is picked", () => {
 		bar({}, SPAN);
-		expect(screen.getByRole("button", { name: `Change Created: ${SPAN}` }).textContent).toBe(SPAN);
+		expect(
+			screen.getByRole("button", { name: `Change Created: showing ${SPAN}` }).textContent,
+		).toBe(SPAN);
 	});
 
 	it("says them beside a pick that names no dates of its own", () => {
@@ -113,7 +115,7 @@ describe("the date control on a phone", () => {
 
 	it("says the dates in the row, with nothing picked: the row is where the dashboard's dates are read", () => {
 		onPhone({}, SPAN);
-		expect(screen.getByRole("button", { name: `Created ${SPAN}` }).textContent).toBe(
+		expect(screen.getByRole("button", { name: `Created showing ${SPAN}` }).textContent).toBe(
 			`Created${SPAN}`,
 		);
 	});
@@ -147,7 +149,7 @@ describe("the date control on a phone", () => {
 		const pills = [...document.querySelectorAll(".dd-fb-pill")].map((pill) =>
 			pill.getAttribute("aria-label"),
 		);
-		expect(pills[0]).toBe(`Created ${SPAN}`);
+		expect(pills[0]).toBe(`Created showing ${SPAN}`);
 		expect(pills).toHaveLength(2);
 	});
 
@@ -217,7 +219,9 @@ describe("a bar of the host's own", () => {
 
 	it("that wraps the built-in bar says them as it does, with nothing more to say so", async () => {
 		const { container } = shown(Wrapped);
-		expect(await screen.findByRole("button", { name: `Change Created: ${SPAN}` })).toBeTruthy();
+		expect(
+			await screen.findByRole("button", { name: `Change Created: showing ${SPAN}` }),
+		).toBeTruthy();
 		expect(container.querySelector(".dd-span-all")).toBeNull();
 	});
 });
@@ -229,7 +233,9 @@ describe("a dashboard with a date control", () => {
 				<Dashboard id="default:acme" />
 			</DashboardsProvider>,
 		);
-		expect(await screen.findByRole("button", { name: `Change Created: ${SPAN}` })).toBeTruthy();
+		expect(
+			await screen.findByRole("button", { name: `Change Created: showing ${SPAN}` }),
+		).toBeTruthy();
 		expect(container.querySelector(".dd-span-all")).toBeNull();
 		expect(container.querySelector(".dd-tile-span")).toBeNull();
 	});

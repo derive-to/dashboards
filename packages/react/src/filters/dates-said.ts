@@ -15,6 +15,20 @@ type Said = { text: string | undefined; beside: string | undefined; spoken: stri
 const datesOf = (span: string | null | undefined, loading: string) =>
 	span === null ? { seen: WAITING, heard: loading } : { seen: span, heard: span };
 
+type Words = ReturnType<typeof useWords>;
+
+/**
+ * What a date control with no pick says: the dashboard's dates, or that each widget has its
+ * own. To the ear the dates shown are said as shown ("showing Aug 23 to Nov 20"), not as a
+ * pick, which would read the same.
+ */
+function unpicked(span: string | null | undefined, words: Words): Said {
+	const dates = datesOf(span, words.datesLoading);
+	const heard = typeof span === "string" ? words.datesShowing(span) : dates.heard;
+	const none = words.widgetDates;
+	return { text: dates.seen ?? none, beside: undefined, spoken: heard ?? none };
+}
+
 /**
  * What a control says, given its pick in words (`said`). A date control says the dashboard's
  * dates (`span`): in place of a pick when there is none, and beside one that names no dates
@@ -26,11 +40,8 @@ export function useDates(control: Control, said: string | undefined): Said {
 	const { picks, span } = useBar();
 	const words = useWords();
 	if (control.kind !== "date_range") return { text: said, beside: undefined, spoken: said ?? "" };
+	if (said === undefined) return unpicked(span, words);
 	const dates = datesOf(span, words.datesLoading);
-	if (said === undefined) {
-		const none = words.widgetDates;
-		return { text: dates.seen ?? none, beside: undefined, spoken: dates.heard ?? none };
-	}
 	const range = rangeOf(picks, control.id);
 	if (range === undefined || !("last" in range) || dates.seen === undefined)
 		return { text: said, beside: undefined, spoken: said };

@@ -1008,9 +1008,10 @@ see it is, and a tile on its own rows is no taller than what is in it:
   draws, where they were (under the rows, or between its groups), and the grand total. **A list** draws its first 12 the same way; it has no Other or
   total row to keep. No row scrolls inside the tile; a table too wide for its tile still
   scrolls sideways.
-- **A chart of rows lying down** (ranked bars, a funnel, a heatmap) is as tall as its rows ask,
-  each at its fullest height, up to `--dd-fit-most` (560 pixels). Past that its rows close up,
-  and then the last line counts the ones left out.
+- **A chart of rows lying down** (ranked bars, a funnel, a heatmap), drawn by the charts kit
+  (`CHARTS_RENDERERS`), is as tall as its rows ask, each at its fullest height, up to
+  `--dd-fit-most` (560 pixels). Past that its rows close up, and then the last line counts the
+  ones left out. The Recharts kit's charts keep the rows their tile was given: known gap.
 - **A number** is as tall as its lines.
 - **A chart over time** (a line, columns, an area, small multiples) has no height of its own:
   it keeps the rows its tile was given on the grid (`h`).

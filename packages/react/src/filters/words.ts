@@ -29,6 +29,11 @@ export type FilterWords = {
 	widgetDates: string;
 	/** What a screen reader hears in place of the dates while the tiles' answers are on their way. */
 	datesLoading: string;
+	/**
+	 * What a screen reader hears for the dates the dashboard shows with nothing picked, so they
+	 * are not taken for a pick: "showing Aug 23 to Nov 20".
+	 */
+	datesShowing: (dates: string) => string;
 	customRange: string;
 	pickDays: string;
 	previousMonth: string;
@@ -97,6 +102,7 @@ export const ENGLISH_FILTERS: FilterWords = {
 	filterBy: (label) => `Filter by ${label}`,
 	widgetDates: "Each widget's own",
 	datesLoading: "loading dates",
+	datesShowing: (dates) => `showing ${dates}`,
 	customRange: "Custom range",
 	pickDays: "Pick a first and a last day",
 	previousMonth: "Previous month",

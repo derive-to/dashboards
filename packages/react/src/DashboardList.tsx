@@ -197,10 +197,11 @@ export function DashboardList({
 					{error}
 				</p>
 			)}
-			{/* A list already shown stays through a failed refresh; the dashboard says the server is away. */}
+			{/* A list already shown stays through a failed refresh; the dashboard says the server is away.
+			    Said with its reason, and politely: the dashboard beside it raises the alert. */}
 			{list.error === undefined || list.data !== undefined ? null : (
-				<p className="dd-draft-error" role="alert">
-					{messages.listFailed}
+				<p className="dd-draft-error" role="status">
+					{messages.listFailed} {failureWords(list.error, messages)}
 				</p>
 			)}
 			<Search all={all} search={search} setSearch={setSearch} shown={shown.length} />

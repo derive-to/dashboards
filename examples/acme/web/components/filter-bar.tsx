@@ -750,8 +750,10 @@ type OpenProps = { open: boolean; setOpen: (open: boolean) => void };
 function datesSaid(pick: DateRange | undefined, span: string | null | undefined) {
 	const seen = span === null ? "…" : span;
 	const heard = span === null ? "loading dates" : span;
+	// To the ear the dates shown are said as shown, not as a pick, which reads the same.
+	const shown = typeof span === "string" ? `showing ${span}` : heard;
 	if (pick === undefined)
-		return { text: seen ?? NO_DATES, beside: undefined, spoken: heard ?? NO_DATES };
+		return { text: seen ?? NO_DATES, beside: undefined, spoken: shown ?? NO_DATES };
 	const text = rangeLabel(pick);
 	if (!("last" in pick) || seen === undefined) return { text, beside: undefined, spoken: text };
 	return { text, beside: seen, spoken: `${text}, ${heard ?? ""}` };

@@ -81,7 +81,12 @@ export function MoreRows(props: MoreProps) {
 		if (next !== undefined) focusRow(next);
 	};
 	return (
-		<button type="button" className={props.className} onClick={hidden > 0 ? more : props.onFirst}>
+		<button
+			type="button"
+			className={props.className}
+			aria-expanded={hidden <= 0}
+			onClick={hidden > 0 ? more : props.onFirst}
+		>
 			{hidden > 0
 				? tile.messages.showMoreRows(written(Math.min(hidden, ROWS_DRAWN)), written(of))
 				: tile.messages.showFirstRows(written(first))}
