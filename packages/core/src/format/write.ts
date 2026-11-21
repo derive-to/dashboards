@@ -49,11 +49,11 @@ export function writeStyled(
 }
 
 /** The ISO 4217 codes the runtime knows. Three capitals alone (RPM, SKU) are no currency. */
-const CURRENCIES: ReadonlySet<string> = new Set(Intl.supportedValuesOf("currency"));
+const CURRENCIES: readonly string[] = Object.freeze(Intl.supportedValuesOf("currency"));
 
 /** A unit that is an ISO 4217 currency code ("USD"); undefined for any other unit. */
 export function currencyOf(unit: string | undefined): string | undefined {
-	return unit !== undefined && CURRENCIES.has(unit) ? unit : undefined;
+	return unit !== undefined && CURRENCIES.includes(unit) ? unit : undefined;
 }
 
 /**
