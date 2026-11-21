@@ -1,5 +1,11 @@
 import { defineModel } from "derive-dashboards/core";
 
+/** From opened to closed in seconds, which a duration is read in (`elapsed` is microseconds). */
+const CYCLE_SECONDS = {
+	op: "*",
+	args: [{ elapsed: { start: "createdAt", end: "closedAt" } }, { lit: 0.000_001 }],
+} as const;
+
 /**
  * Acme Tasks, a made-up project tool. Each workspace is a tenant. Admins see everything in
  * their workspace; everyone else sees the projects of their own team, and the tasks in them.
@@ -97,9 +103,18 @@ export const acmeModel = defineModel({
 					merge: "none",
 					label: "Hours per task",
 				},
+				cycleP50: {
+					kind: "percentile",
+					of: CYCLE_SECONDS,
+					format: "duration",
+					p: 50,
+					merge: "none",
+					label: "Median cycle time",
+				},
 				cycleP90: {
 					kind: "percentile",
-					of: { elapsed: { start: "createdAt", end: "closedAt" } },
+					of: CYCLE_SECONDS,
+					format: "duration",
 					p: 90,
 					merge: "none",
 					label: "Cycle time, 90th percentile",

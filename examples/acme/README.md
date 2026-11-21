@@ -8,7 +8,11 @@ people, projects, tasks and invoices (the same data every run), and serves the f
 pnpm build && pnpm --filter example-acme build:web && pnpm --filter example-acme serve
 ```
 
-Open http://localhost:4317 and sign in as one of four:
+Open http://localhost:4317. The app's clock stands on the day the
+data was made (11 November 2026), so every run shows the same numbers. Four dashboards are built
+in: Overview (work in and out, what is open, revenue), Delivery (throughput, time to close, how
+far tasks get), Workload (who has what, week by week) and Projects and people (tables, with every
+task filter). Sign in as one of four:
 
 - Ada, an admin at Acme, sees all of Acme and edits: drafts, undo and redo, review before
   publish, history, links.
@@ -20,6 +24,6 @@ Open http://localhost:4317 and sign in as one of four:
 `pnpm --filter example-acme db:reset` starts the data over. `pnpm --filter example-acme start`
 prints one dashboard's tiles as three viewers, in the terminal, with no browser.
 
-The model is in `src/model.ts`, the dashboard's queries in `src/dashboard.ts`, the host's
+The model is in `src/model.ts`, the dashboards in `src/dashboards/`, the host's
 own tables and fake rows in `src/seed.ts`. Nothing here is specific to dashboards except
 the model: the tables are what any app would have.
