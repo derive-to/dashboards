@@ -282,6 +282,69 @@ describe("code dashboards are typed from the model", () => {
 		deriveDashboards({ ...options, dashboards: inPlace });
 	});
 
+	it("takes in a filter's `also` only fields holding the same type of value as its own", () => {
+		const plans = defineModel({
+			version: 1,
+			sources: {
+				customer: {
+					in: "main",
+					key: ["id"],
+					measures: { count: { kind: "count", merge: "sum" } },
+					dimensions: {
+						plan: { kind: "string", column: "plan", collation: "binary" },
+						seats: { kind: "number", column: "seats" },
+					},
+				},
+				invoice: {
+					in: "main",
+					key: ["id"],
+					joins: {
+						customer: { to: "customer", on: [["customer_id", "id"]], relationship: "many_to_one" },
+					},
+					measures: { count: { kind: "count", merge: "sum" } },
+					dimensions: {
+						plan: { kind: "ref", join: "customer", label: "plan" },
+						band: { kind: "bucket", of: "total", edges: [100], labels: ["small", "large"] },
+						lower: {
+							kind: "expr",
+							expr: { fn: "lower_fold", args: [{ col: "p" }] },
+							type: "string",
+						},
+						seats: { kind: "number", column: "seats" },
+					},
+				},
+			},
+		});
+		const filter = {
+			id: "p",
+			label: "Plan",
+			kind: "filter",
+			ops: ["equals"],
+			multi: false,
+		} as const;
+		const doc = <const C>(one: C) => ({ meta: { title: "T" }, widgets: {}, controls: [one] });
+		const joined = defineDashboard(
+			plans,
+			doc({ ...filter, member: "customer.plan", also: ["invoice.plan"] }),
+		);
+		expectTypeOf(joined).toHaveProperty("controls");
+		defineDashboard(plans, doc({ ...filter, member: "customer.plan", also: ["invoice.band"] }));
+		defineDashboard(plans, doc({ ...filter, member: "customer.plan", also: ["invoice.lower"] }));
+		defineDashboard(plans, doc({ ...filter, member: "customer.seats", also: ["invoice.seats"] }));
+		// A field one join away is typed as the source's own are.
+		defineDashboard(
+			plans,
+			doc({ ...filter, member: "customer.plan", also: ["invoice.customer.plan"] }),
+		);
+		// @ts-expect-error "invoice.seats" holds numbers, and "customer.plan" text
+		defineDashboard(plans, doc({ ...filter, member: "customer.plan", also: ["invoice.seats"] }));
+		const seats = doc({ ...filter, member: "invoice.plan", also: ["invoice.customer.seats"] });
+		// @ts-expect-error "invoice.customer.seats" holds numbers, and "invoice.plan" text
+		defineDashboard(plans, seats);
+		// @ts-expect-error "invoice.plann" is not a dimension of the model
+		defineDashboard(plans, doc({ ...filter, member: "customer.plan", also: ["invoice.plann"] }));
+	});
+
 	it("types a built-in kind's display options, and leaves a host's own kind's free", () => {
 		const bar = defineDashboard(model, {
 			...base,

@@ -81,6 +81,33 @@ describe("composeTile", () => {
 		});
 	});
 
+	it("applies a pick through the control's field on the tile's own source, where it names one there too", () => {
+		// One control for a field that several sources each carry: a tile is narrowed through
+		// the one of them its source can read, and the pick is dropped only where none can be.
+		const both = doc({
+			controls: [
+				{
+					id: "status",
+					label: "Status",
+					kind: "filter",
+					member: "job.status",
+					also: ["artifact.kind"],
+					ops: ["equals", "in"],
+					multi: false,
+				},
+			],
+		});
+		const pick = { status: { op: "equals" as const, values: ["done"] } };
+		expect(compose("jobs", both, pick)).toMatchObject({
+			query: { filters: { member: "job.status", op: "equals", values: ["done"] } },
+			coverage: { applied: ["status"], dropped: [] },
+		});
+		expect(compose("artifacts", both, pick)).toMatchObject({
+			query: { filters: { member: "artifact.kind", op: "equals", values: ["done"] } },
+			coverage: { applied: ["status"], dropped: [] },
+		});
+	});
+
 	it("takes an empty pick for set and notSet: the leaf tests null itself", () => {
 		const pick = { status: { op: "notSet" as const, values: [] } };
 		expect(compose("jobs", doc(), pick).query.filters).toEqual({

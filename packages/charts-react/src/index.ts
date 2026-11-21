@@ -6,4 +6,5 @@ export { FunnelTile } from "./kinds/funnel";
 export { HeatmapTile } from "./kinds/heatmap";
 export { LineTile } from "./kinds/line";
 export { MultiplesTile } from "./kinds/multiples";
+export { NumberTile } from "./kinds/number";
 export { CHARTS_RENDERERS } from "./renderers";

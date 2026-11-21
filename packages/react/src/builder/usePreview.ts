@@ -4,6 +4,7 @@ import useSWR from "swr";
 import { DashboardsError } from "../client";
 import { useDashboards } from "../context";
 import { useDebounced } from "../debounce";
+import { failureWords } from "../failure-words";
 import type { Messages } from "../messages";
 import type { BuilderState } from "./base";
 
@@ -27,7 +28,8 @@ function previewProblem(error: unknown, messages: Messages): string | undefined 
 	if (error.code === "QUERY_INVALID" || error.code === "QUERY_REFERENCE")
 		return messages.previewInvalid(error.message);
 	if (error.code === "RETRYABLE" || error.code === "INTERNAL") return messages.previewFailed;
-	return error.message;
+	// Anything else by the one rule for the page: setup advice goes to the console.
+	return failureWords(error, messages);
 }
 
 /**

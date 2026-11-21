@@ -49,7 +49,9 @@ describe("the filter bar", () => {
 	it("keeps unset filters past `pinned` in the Filter menu, and F with typed words sets one", async () => {
 		const seen = draw({ pinned: 2 });
 		expect(screen.queryByRole("button", { name: "Filter by Project" })).toBeNull();
-		expect(screen.getByRole("button", { name: "Filter (+3)" })).toBeTruthy();
+		// Its count says what it counts: to the ear in its name, to a pointer in its title.
+		const filter = screen.getByRole("button", { name: "Filter, 3 more filters" });
+		expect(filter.querySelector(".dd-fb-count")?.getAttribute("title")).toBe("3 more filters");
 		fireEvent.keyDown(document.body, { key: "f" });
 		const search = await screen.findByRole("combobox", { name: "Filter" });
 		fireEvent.change(search, { target: { value: "proj beta" } });
@@ -160,5 +162,37 @@ describe("the filter bar", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Apply" }));
 		expect(seen.at(-1)).toEqual({ hours: { op: "equals", values: [6] } });
 		expect(box).toBeTruthy();
+	});
+});
+
+describe("the filter bar's keys, on a page with keys of its own", () => {
+	const page = (shortcuts?: boolean) =>
+		render(
+			<DashboardsProvider client={fakeClient([])} locale="en-US">
+				<FilterBar
+					controls={CONTROLS}
+					picks={{}}
+					onChange={() => {}}
+					{...(shortcuts === undefined ? {} : { shortcuts })}
+				/>
+			</DashboardsProvider>,
+		);
+
+	it("are on unless the host turns them off: F opens the Filter menu, and the button shows the key", () => {
+		page();
+		const filter = screen.getByRole("button", { name: /^Filter(,|$)/u });
+		expect(filter.getAttribute("aria-keyshortcuts")).toBe("F");
+		expect(filter.querySelector("kbd")?.textContent).toBe("F");
+		fireEvent.keyDown(document.body, { key: "f" });
+		expect(screen.getByRole("dialog", { name: "Filter" })).toBeTruthy();
+	});
+
+	it("turned off, F is the page's own key again, and the button shows none", () => {
+		page(false);
+		const filter = screen.getByRole("button", { name: /^Filter(,|$)/u });
+		expect(filter.getAttribute("aria-keyshortcuts")).toBeNull();
+		expect(filter.querySelector("kbd")).toBeNull();
+		fireEvent.keyDown(document.body, { key: "f" });
+		expect(screen.queryByRole("dialog", { name: "Filter" })).toBeNull();
 	});
 });

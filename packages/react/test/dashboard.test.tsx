@@ -1,10 +1,24 @@
 import type { TilesRequest } from "@derive-to/dashboards-core";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Dashboard, DashboardsProvider } from "../src/index";
+import { Dashboard, DashboardsError, DashboardsProvider } from "../src/index";
 import { fakeClient } from "./fake";
 
 afterEach(cleanup);
+
+describe("<Dashboard filterBar>", () => {
+	it("hands its filter bar the host's options, with no wrapper to write: the bar's keys turned off", async () => {
+		render(
+			<DashboardsProvider client={fakeClient([])} locale="en-US">
+				<Dashboard id="default:acme" filterBar={{ shortcuts: false }} />
+			</DashboardsProvider>,
+		);
+		const filter = await screen.findByRole("button", { name: /^Filter(,|$)/u });
+		expect(filter.getAttribute("aria-keyshortcuts")).toBeNull();
+		fireEvent.keyDown(document.body, { key: "f" });
+		expect(screen.queryByRole("dialog", { name: "Filter" })).toBeNull();
+	});
+});
 
 describe("<Dashboard>", () => {
 	it("draws each tile's answer, a refusal on its own tile, and sends picks", async () => {
@@ -21,7 +35,8 @@ describe("<Dashboard>", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Filter by Status" }));
 		fireEvent.click(await screen.findByRole("option", { name: "Done" }));
 		fireEvent.keyDown(document, { key: "Escape" });
-		fireEvent.click(screen.getByRole("button", { name: "Change Created: Each widget's own" }));
+		// Its tiles read every date, and its date control says so.
+		fireEvent.click(screen.getByRole("button", { name: "Change Created: showing All time" }));
 		fireEvent.click(await screen.findByRole("button", { name: "Last 7 days" }));
 		await screen.findByRole("button", { name: "Reset" });
 		await expect
@@ -111,7 +126,7 @@ describe("messages", () => {
 		);
 		expect(await screen.findByText("Gesamt")).toBeTruthy();
 		expect(screen.getAllByText("Zeilen").length).toBeGreaterThan(0);
-		fireEvent.click(screen.getByRole("button", { name: "Change Created: Each widget's own" }));
+		fireEvent.click(screen.getByRole("button", { name: /^Change Created: /u }));
 		fireEvent.click(await screen.findByRole("button", { name: "Letzte 7 Tage" }));
 		expect(await screen.findByRole("button", { name: "Zurücksetzen" })).toBeTruthy();
 	});
@@ -158,6 +173,24 @@ describe("filters and rows", () => {
 			await screen.findByText("Could not load the values.", {}, { timeout: 3000 }),
 		).toBeTruthy();
 		expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+	});
+
+	it("says to sign in where a lookup found the viewer signed out, with no Retry that could never pass", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const away = new DashboardsError(401, { code: "UNAUTHORIZED", message: "Sign in first." });
+		const client = { ...fakeClient([]), controlValues: () => Promise.reject(away) };
+		render(
+			<DashboardsProvider client={client} locale="en-US">
+				<Dashboard id="default:acme" />
+			</DashboardsProvider>,
+		);
+		fireEvent.click(await screen.findByRole("button", { name: "Filter by Priority" }));
+		expect(
+			await screen.findByText("Sign in again to load the values.", {}, { timeout: 3000 }),
+		).toBeTruthy();
+		expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+		// Nothing was typed, so nothing is said not to match: the line above says why the list is empty.
+		expect(screen.queryByText(/matches “”/u)).toBeNull();
 	});
 
 	it("says a lookup failed beside the values it still shows, and in the Filter menu", async () => {

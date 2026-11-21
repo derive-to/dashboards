@@ -28,6 +28,7 @@ export { ENGLISH, type Words } from "./data/words";
 export { type AreaOptions, areaChart, areaDraws } from "./kinds/area";
 export { type BarOptions, type BarRow, type BarSort, barChart } from "./kinds/bars";
 export { type ColumnOptions, columnChart } from "./kinds/columns";
+export { type CourseOptions, courseChart } from "./kinds/course";
 export {
 	type DumbbellOptions,
 	type DumbbellRow,
@@ -39,6 +40,8 @@ export { type GridData, type GridOptions, gridChart } from "./kinds/grid";
 export { type HistogramOptions, histogramChart } from "./kinds/histogram";
 export { type LineOptions, lineChart } from "./kinds/line";
 export { type MultiplesOptions, multiplesChart } from "./kinds/multiples";
+// What a row of a chart of rows measures, for another kit that draws rows beside these.
+export { ROW as ROW_SIZES } from "./kinds/row-chart";
 export {
 	type ScatterNamed,
 	type ScatterOptions,

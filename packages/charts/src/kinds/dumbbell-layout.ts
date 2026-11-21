@@ -73,13 +73,20 @@ function reachFor(rows: readonly DumbbellRow[], frame: RowFrame, at: { says: Say
  * The key over the rows: a ring for then and a dot for now. It is grey on purpose: it explains
  * the two shapes, not a colour, since the rows are coloured by their change. Do not colour it.
  */
-function keyOver(options: DumbbellOptions, env: Env): Legend {
+export function keyOver(options: DumbbellOptions, env: Env): Legend {
 	const items = [
 		{ key: "from", label: options.fromLabel, color: MUTED, shape: "ring" as const },
 		{ key: "to", label: options.toLabel, color: MUTED, shape: "dot" as const },
 	];
 	return legend(items, { ...underHeader(options, env), measure: env.measure });
 }
+
+/** A dumbbell's rows: under its key when it has one, over the axis that gives the scale. */
+export const rowRule = (options: DumbbellOptions, key?: Legend) => ({
+	header: options,
+	above: key?.height ?? 0,
+	below: X_ROOM,
+});
 
 /** Where the rows go under a key of this height, and where a value sits along a row. */
 function arranged(
@@ -88,9 +95,8 @@ function arranged(
 	at: { env: Env; legend?: Legend },
 ) {
 	const { env } = at;
-	const above = at.legend?.height ?? 0;
 	const labels = rows.map((r) => r.label);
-	const frame = rowFrame(labels, { header: options, above, below: X_ROOM }, env);
+	const frame = rowFrame(labels, rowRule(options, at.legend), env);
 	const { written, reach } = reachFor(rows, frame, { says: options, env });
 	const values = rows.flatMap((r) => [r.from, r.to].filter((v): v is number => v !== null));
 	// The dots at the axis's ends are drawn whole, inside the plot; ticks are counted over what the
@@ -118,5 +124,8 @@ export function layoutOf(
 	env: Env,
 ): DumbbellLayout {
 	const keyed = arranged(rows, options, { env, legend: keyOver(options, env) });
-	return hasRoom(keyed.frame, keyed.reach, true) ? keyed : arranged(rows, options, { env });
+	if (hasRoom(keyed.frame, keyed.reach, true)) return keyed;
+	const unkeyed = arranged(rows, options, { env });
+	// What it asks for is the same either way: room for its key too, drawn where it has it.
+	return { ...unkeyed, frame: { ...unkeyed.frame, natural: keyed.frame.natural } };
 }

@@ -1,7 +1,7 @@
-import type { TilesRequest } from "@derive-to/dashboards-core";
+import type { TilesRequest, ViewState } from "@derive-to/dashboards-core";
 import { act, cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
-import { Dashboard, DashboardsError, DashboardsProvider } from "../src/index";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Dashboard, DashboardsError, DashboardsProvider, ENGLISH } from "../src/index";
 import { fakeClient } from "./fake";
 
 afterEach(cleanup);
@@ -37,6 +37,40 @@ function failing(net: { failing: boolean }) {
 				: real.tiles(request, signal),
 	};
 }
+
+/** A sign-in layer that answers every tiles request in the handler's place, as the client reports it. */
+function signedOut() {
+	const real = fakeClient([]);
+	return {
+		...real,
+		tiles: () =>
+			(async function* () {
+				await Promise.resolve();
+				yield* [];
+				throw new DashboardsError(401, {
+					code: "NO_HANDLER",
+					message: "Something in front of the dashboards handler answered /api/t (401).",
+				});
+			})(),
+	};
+}
+
+describe("tiles a sign-in layer answered for", () => {
+	it("say the session may have ended, and tell whoever set the page up in the console", async () => {
+		const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+		render(
+			<DashboardsProvider client={signedOut()} locale="en-US">
+				<Dashboard id="default:acme" />
+			</DashboardsProvider>,
+		);
+		const said = await screen.findAllByText(/Your session may have ended/u);
+		expect(said.length).toBeGreaterThan(0);
+		expect(screen.queryByText(/can't be reached/u)).toBeNull();
+		expect(screen.queryByText(/in front of the dashboards handler/u)).toBeNull();
+		expect(logged.mock.calls.flat().join(" ")).toContain("in front of the dashboards handler");
+		logged.mockRestore();
+	});
+});
 
 describe("tiles the server failed", () => {
 	it("say the server failed, not the connection, and each offers Try again, which asks again", async () => {
@@ -78,4 +112,64 @@ describe("tiles after a dropped connection", () => {
 		expect(await screen.findByText("1,234")).toBeTruthy();
 		expect(screen.queryByText(/Couldn't load this tile/u)).toBeNull();
 	});
+});
+
+/** A client whose tiles fail the way `how` says once told to, and the switch that tells it. */
+const BROKEN = {
+	"the connection dropped": () => {
+		const net = { offline: false };
+		const fail = (down: boolean) => {
+			net.offline = down;
+		};
+		return { client: flaky(net), fail };
+	},
+	"the server failed": () => {
+		const net = { failing: false };
+		const fail = (down: boolean) => {
+			net.failing = down;
+		};
+		return { client: failing(net), fail };
+	},
+};
+
+const picked: ViewState = { picks: { priority: { op: "equals", values: ["high"] } } };
+
+describe("tiles whose answer to a new pick did not arrive", () => {
+	// The tiles kept the numbers of the filters before under the new pick's chip, and nothing
+	// said so until the next try, fifteen seconds on, brought the answer.
+	it.each(["the connection dropped", "the server failed"] as const)(
+		"say they are not updated yet when %s, and stop saying it once the answer is in",
+		async (how) => {
+			const { client, fail } = BROKEN[how]();
+			const board = (view: ViewState) => (
+				<DashboardsProvider client={client} locale="en-US">
+					<Dashboard id="default:acme" view={view} />
+				</DashboardsProvider>
+			);
+			const shown = render(board({ picks: {} }));
+			expect(await screen.findByText("1,234")).toBeTruthy();
+			fail(true);
+			shown.rerender(board(picked));
+			const notes = await screen.findAllByText(ENGLISH.tileNotUpdatedYet);
+			expect(notes.length).toBeGreaterThan(0);
+			// A tile's note is read only when the tile is reached: one line for the whole board
+			// says it as it happens, in a region a screen reader hears.
+			const said = screen.getByText(ENGLISH.tilesNotUpdatedYet(notes.length));
+			expect(said.getAttribute("role")).toBe("status");
+			const tile = screen.getByText("1,234").closest<HTMLElement>(".dd-tile");
+			expect(tile?.dataset.notUpdated).toBe("");
+			// It is not the viewer's session: nothing says to sign in.
+			expect(screen.queryAllByText(ENGLISH.tileNotUpdated)).toEqual([]);
+			fail(false);
+			act(() => {
+				globalThis.dispatchEvent(new Event("online"));
+			});
+			await vi.waitFor(() => {
+				expect(screen.queryAllByText(ENGLISH.tileNotUpdatedYet)).toEqual([]);
+			});
+			// The region stays, empty, for the next time.
+			expect(said.isConnected).toBe(true);
+			expect(said.textContent).toBe("");
+		},
+	);
 });

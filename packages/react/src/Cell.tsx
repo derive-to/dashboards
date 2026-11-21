@@ -128,6 +128,8 @@ export const Cell = memo(function Cell(props: CellProps) {
 				actions={actions}
 				badge={badge}
 				sharedSpan={props.sharedSpan}
+				// Read, a tile is as tall as what it holds; edited, it fills the rows it was given.
+				fit={!editing}
 			/>
 		</div>
 	);

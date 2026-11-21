@@ -7,7 +7,7 @@ import { linePoints } from "../marks/series-line";
 import { LINE_KEPT } from "../marks/thin";
 import type { Scene } from "../scene/types";
 import { seriesPaint } from "../theme";
-import { layoutOf, type PanelPlace } from "./multiples-layout";
+import { layoutOf, naturalOf, type PanelPlace } from "./multiples-layout";
 import { type MultiplesAt, panelNodes } from "./multiples-marks";
 import { describeMultiples, hoverOf, wordingOf } from "./multiples-words";
 import type { Curve } from "./time-chart";
@@ -22,7 +22,9 @@ import type { Curve } from "./time-chart";
 // (`slot`): they are named, so colour would tell nothing more. A series that brings its own
 // colour keeps it, and Other with none is the quiet grey; a series' own `slot` is not read. The
 // panels are read against levels (a goal, an average) as a line chart is, but not against
-// marked moments (`events`): a panel has no room for their names.
+// marked moments (`events`): a panel has no room for their names. The chart asks for a height
+// (`Scene.natural`): the one at which every series has a panel at its best shape. Asked only
+// for that (`Env.sizing`), it answers with its header and the height, and places no panel.
 
 /**
  * What small multiples are drawn with. They take the notes a line chart takes, all but its
@@ -55,6 +57,10 @@ const stepOf = (panels: readonly PanelPlace[], buckets: number): number =>
 		buckets / Math.max(1, Math.min(...panels.map((panel) => panel.plot.width))),
 	);
 
+/** A scene with the height it asks for, when it asks for one. */
+const asking = (scene: Scene, natural: number | undefined): Scene =>
+	natural === undefined ? scene : { ...scene, natural };
+
 /** The keys multiplesChart takes: any other is refused, with the one it most likely meant. */
 const KEYS = keysOf<MultiplesOptions>({
 	...HEADER,
@@ -74,12 +80,13 @@ export function multiplesChart(
 ): Scene {
 	checkInput({ what: "table", data: given }, options, env, { known: KEYS });
 	const table = panelTable(given);
-	const { panels, plot, moreY } = layoutOf(table, options, env);
+	if (env.sizing === true) return asking(bare(env, options, ""), naturalOf(table, options, env));
+	const { panels, plot, moreY, natural } = layoutOf(table, options, env);
 	const summary = describeMultiples(table, {
 		...wordingOf(table, options, env),
 		shown: panels.length,
 	});
-	if (panels.length === 0) return bare(env, options, summary);
+	if (panels.length === 0) return asking(bare(env, options, summary), natural);
 	const left = leftOut(
 		table.series,
 		panels.map((panel) => panel.series),
@@ -96,6 +103,7 @@ export function multiplesChart(
 		width: env.width,
 		height: env.height,
 		plot,
+		...(natural === undefined ? {} : { natural }),
 		summary,
 		...leftOf(left),
 		nodes: [

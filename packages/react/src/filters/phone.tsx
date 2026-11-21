@@ -1,31 +1,43 @@
-import type { Control } from "@derive-to/dashboards-core";
+import type { Control, Picks } from "@derive-to/dashboards-core";
 import { useState } from "react";
-import { rangeOf, useBar, useRangeText, useSummary, useWords, valuePickOf } from "./context";
+import { useBar, useSummary, useWords, valuePickOf } from "./context";
+import { useDates } from "./dates-said";
 import { chosenOf, isNegative, isNumber } from "./logic";
 import { numberText } from "./numbers";
 import { Sheet } from "./sheet";
 import { useShortcuts } from "./state";
 import { ValuesSummary } from "./values";
 
-/** A date range or a number filter's pick, said short. */
-function PickText({ control }: { control: Control }) {
+/**
+ * A date control's pick, or with none the dashboard's dates, and those dates beside a pick that
+ * names none; a number filter's pick, said short.
+ */
+function PickText({ control, said }: { control: Control; said: string | undefined }) {
 	const { fields, picks } = useBar();
-	const rangeText = useRangeText();
-	if (control.kind === "date_range") {
-		const range = rangeOf(picks, control.id);
-		return <span>{range === undefined ? null : rangeText(range)}</span>;
-	}
+	const { text, beside } = useDates(control, said);
+	if (control.kind === "date_range")
+		return (
+			<>
+				<span data-unset={said === undefined || undefined}>{text}</span>
+				{beside === undefined ? null : <span className="dd-fb-span">{beside}</span>}
+			</>
+		);
 	const pick = valuePickOf(picks, control.id);
 	return (
 		<span>{pick === undefined ? null : numberText(pick, fields[control.id]?.unit ?? "")}</span>
 	);
 }
 
-/** A filter in use on the phone row: its label and its pick, which opens it in the sheet. */
+/**
+ * A filter in use on the phone row: its label and its pick, which opens it in the sheet. The
+ * date control is always there, set or not, as on a wide screen: it is where the dashboard's
+ * dates are read.
+ */
 function Pill({ control, onOpen }: { control: Control; onOpen: () => void }) {
 	const { fields, picks } = useBar();
 	const words = useWords();
 	const said = useSummary()(control);
+	const { spoken } = useDates(control, said);
 	const pick = valuePickOf(picks, control.id);
 	const values = control.kind === "filter" && pick !== undefined && !isNumber(control, fields);
 	return (
@@ -33,7 +45,7 @@ function Pill({ control, onOpen }: { control: Control; onOpen: () => void }) {
 		<button
 			type="button"
 			className="dd-fb-pill"
-			aria-label={`${control.label} ${said ?? ""}`}
+			aria-label={`${control.label} ${spoken}`}
 			onClick={onOpen}
 		>
 			<span className="dd-fb-quiet">{control.label}</span>
@@ -43,30 +55,27 @@ function Pill({ control, onOpen }: { control: Control; onOpen: () => void }) {
 			{values ? (
 				<ValuesSummary control={control} values={chosenOf(pick)} />
 			) : (
-				<PickText control={control} />
+				<PickText control={control} said={said} />
 			)}
 		</button>
 	);
 }
 
-/** The phone row: Filters with how many are set, then a pill per filter in use. */
+/** The phone row: Filters with how many are set, then the date control and a pill per filter in use. */
 function PhoneRow({
+	set,
 	inUse,
 	sheetOpen,
 	onOpen,
 }: {
+	set: number;
 	inUse: readonly Control[];
 	sheetOpen: boolean;
 	onOpen: (id: string | null) => void;
 }) {
 	const words = useWords();
 	return (
-		<div
-			className="dd-fb dd-fb-bar"
-			data-narrow
-			role="toolbar"
-			aria-label={words.filters(inUse.length)}
-		>
+		<div className="dd-fb dd-fb-bar" data-narrow role="toolbar" aria-label={words.filters(set)}>
 			<button
 				type="button"
 				className="dd-fb-add"
@@ -76,7 +85,7 @@ function PhoneRow({
 					onOpen(null);
 				}}
 			>
-				{words.filters(inUse.length)}
+				{words.filters(set)}
 			</button>
 			<div className="dd-fb-scroll">
 				{inUse.map((c) => (
@@ -91,6 +100,16 @@ function PhoneRow({
 			</div>
 		</div>
 	);
+}
+
+/**
+ * The pills of the phone row: the date control first, set or not, as on a wide screen, then the
+ * filters in use in the order the dashboard lists them.
+ */
+function shownOf(controls: readonly Control[], picks: Picks): Control[] {
+	const dates = controls.filter((c) => c.kind === "date_range");
+	const set = controls.filter((c) => c.kind !== "date_range" && picks[c.id] !== undefined);
+	return [...dates, ...set];
 }
 
 /** On a phone: the filters in use in one row, and Filters, which opens the sheet of every filter. */
@@ -116,7 +135,8 @@ export function PhoneBar({
 	return (
 		<>
 			<PhoneRow
-				inUse={controls.filter((c) => picks[c.id] !== undefined)}
+				set={controls.filter((c) => picks[c.id] !== undefined).length}
+				inUse={shownOf(controls, picks)}
 				sheetOpen={sheet}
 				onOpen={open}
 			/>

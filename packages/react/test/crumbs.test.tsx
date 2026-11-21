@@ -1,3 +1,4 @@
+import type { DrillCrumb } from "@derive-to/dashboards-core";
 import { describe, expect, it } from "vitest";
 import { countText } from "../src/drill/counts";
 import { crumbText } from "../src/drill/Header";
@@ -14,6 +15,83 @@ describe("a breadcrumb step for the whole of a tile", () => {
 		expect(crumbText({ label: "Assignee", value: null, kind: "group" }, format, "UTC")).toBe(
 			"No assignee",
 		);
+	});
+});
+
+describe("a breadcrumb step over several fields", () => {
+	const part = (label: string, value: string | number | null) =>
+		({ label, value, kind: "group" }) as const;
+
+	it("names each field's value as that field reads, an empty one by its field and never as null", () => {
+		expect(
+			crumbText(
+				{
+					label: "Offer type · Coupon · Pause months",
+					value: null,
+					kind: "group",
+					parts: [
+						part("Offer type", "Discount"),
+						part("Coupon", "HALF_OFF_1M"),
+						part("Pause months", null),
+					],
+				},
+				format,
+				"UTC",
+			),
+		).toBe("Discount · HALF_OFF_1M · No pause months");
+	});
+
+	it("says the field of a part that is a number, which reads as nothing alone", () => {
+		const crumb = {
+			label: "Offer type · Pause months",
+			value: null,
+			kind: "group" as const,
+			parts: [part("Offer type", "Pause"), part("Pause months", 1)],
+		};
+		expect(crumbText(crumb, format, "UTC")).toBe("Pause · Pause months: 1");
+	});
+
+	it("says the field of a number however it was sent: as text by a driver, or as an exact amount", () => {
+		const of = (value: DrillCrumb["value"]) =>
+			crumbText(
+				{
+					label: "Offer type · Pause months",
+					value: null,
+					kind: "group",
+					parts: [part("Offer type", "Pause"), { label: "Pause months", value, kind: "group" }],
+				},
+				format,
+				"UTC",
+			);
+		expect(of("1")).toBe("Pause · Pause months: 1");
+		expect(of({ t: "int", v: "3" })).toBe("Pause · Pause months: 3");
+		// A text that is not a number names itself.
+		expect(of("3 months")).toBe("Pause · 3 months");
+	});
+
+	it("names a time by its field until the zone its days are cut in is known, never in the reader's own", () => {
+		const day = {
+			label: "Created",
+			value: "2026-11-09T05:00:00Z",
+			kind: "time",
+			grain: "day",
+		} as const;
+		expect(crumbText(day, format, "America/New_York")).toBe("Nov 9");
+		// The answer has not come: its zone is not known yet.
+		const answer: { timeZone?: string } = {};
+		expect(crumbText(day, format, answer.timeZone)).toBe("Created");
+	});
+
+	it("names an empty text by its field too, as the row it was opened from does", () => {
+		const coupon = { label: "Offer type · Coupon", value: null, kind: "group" as const };
+		expect(
+			crumbText(
+				{ ...coupon, parts: [part("Offer type", "Discount"), part("Coupon", "")] },
+				format,
+				"UTC",
+			),
+		).toBe("Discount · No coupon");
+		expect(crumbText(part("Coupon", ""), format, "UTC")).toBe("No coupon");
 	});
 });
 

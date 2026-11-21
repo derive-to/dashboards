@@ -1,5 +1,11 @@
-import { mergesBySum, parseMemberId, resolveDimension, resolveMeasure } from "../model/member";
-import type { DimensionDef, MeasureDef, Model } from "../model/types";
+import {
+	dimensionValueType,
+	mergesBySum,
+	parseMemberId,
+	resolveDimension,
+	resolveMeasure,
+} from "../model/member";
+import type { Better, DimensionDef, MeasureDef, Model } from "../model/types";
 import { idRole } from "../query/alias";
 import { formulaRefs } from "../query/formulas";
 import type { FormulaNode, WireQuery } from "../query/types";
@@ -21,6 +27,10 @@ const words = (name: string) => {
 export function memberLabel(id: string, label?: string): string {
 	return label ?? words(parseMemberId(id)?.name ?? id);
 }
+
+/** Which way is better, as its owner says it: a measure's definition or a calc's own entry. */
+const betterOf = (said: { better?: Better } | undefined): { better?: Better } =>
+	said?.better === undefined ? {} : { better: said.better };
 
 /** Whether a measure is over an `elapsed` alone: its values are the microseconds between two times. */
 const overElapsed = (def: MeasureDef | undefined) =>
@@ -46,6 +56,7 @@ function readsAs(def: MeasureDef | undefined) {
 		...(unit === undefined ? {} : { unit }),
 		...(percent ? { format: "percent" as const, fraction: true as const } : {}),
 		...(duration ? { format: "duration" as const } : {}),
+		...betterOf(def),
 	};
 }
 
@@ -65,12 +76,9 @@ function measureType(model: Model, source: string, def: MeasureDef): ColumnType 
 	return def.numeric === "float" ? "float" : "decimal";
 }
 
-function dimensionType(def: DimensionDef | undefined): ColumnType {
-	if (def === undefined) return "string";
-	if (def.kind === "number" || def.kind === "boolean" || def.kind === "time") return def.kind;
-	if (def.kind === "expr") return def.type;
-	return "string";
-}
+/** A dimension column's type: the value type its dimension holds (`dimensionValueType`). */
+const dimensionType = (def: DimensionDef | undefined): ColumnType =>
+	def === undefined ? "string" : dimensionValueType(def);
 
 /** A calc is exact only when every operand is exact (any float operand makes it float). */
 function formulaType(node: FormulaNode, types: ReadonlyMap<string, ColumnType>): ColumnType {
@@ -182,6 +190,7 @@ export function resultColumns(model: Model, query: WireQuery): ResultColumn[] {
 			type,
 			additive,
 			...(c.format === undefined ? {} : { format: c.format }),
+			...betterOf(c),
 			...(formulaRefs(c.formula).some((r) => r.of === "previous") ? { signed: true as const } : {}),
 			...(unit === undefined ? {} : { unit }),
 		};

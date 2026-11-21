@@ -48,6 +48,14 @@ export function valueAxis(values: readonly number[], rule: AxisRule): ValueAxis 
 }
 
 /**
+ * The round numbers between two ends: none where the span is too small for a float to step.
+ * D3 has no step for such a span and throws rather than name a number, so it is not asked: the
+ * axis then keeps its values' own ends.
+ */
+const stepped = (from: number, to: number, count: number): readonly number[] =>
+	tickStep(from, to, count) > 0 ? spanTicks(from, to, count) : [];
+
+/**
  * For a measure counted in several units (a duration), the axis in the largest unit whose
  * round steps are whole: 0 to 14 days by 2, where in seconds it stepped by 200,000 and read
  * 2.31, 4.63, 6.94 days. None when even the smallest unit would step in fractions.
@@ -88,7 +96,7 @@ function roundAxis(low: number, high: number, count: number): ValueAxis {
 	for (let ask = count; ask >= 1; ask--) {
 		const [from, to] = niceSpan(low, high, ask);
 		// Rounding the ends never lets a value fall off the axis, and the top is a tick.
-		const ticks = toppedOff(spanTicks(from, to, ask), Math.max(to, high));
+		const ticks = toppedOff(stepped(from, to, ask), Math.max(to, high));
 		const ends = { min: Math.min(from, low), max: Math.max(to, high, ticks.at(-1) ?? high) };
 		const fits = ticks.length >= 2 && ticks.length <= count + 1;
 		if (
@@ -129,7 +137,7 @@ function toppedOff(ticks: readonly number[], high: number): readonly number[] {
 function ownEnds(low: number, high: number, count: number): ValueAxis {
 	let first: ValueAxis | undefined;
 	for (let ask = 1; ask <= count + SPARE; ask++) {
-		const ticks = spanTicks(low, high, ask);
+		const ticks = stepped(low, high, ask);
 		if (ticks.length < 2) continue;
 		first ??= { min: low, max: high, ticks };
 		const topped = [ticks, everyOther(ticks)].map((some) => toppedOff(some, high));

@@ -63,6 +63,7 @@ export const query: fc.Arbitrary<WireQuery> = fc
 				compare: fc.option(fc.constantFrom("previous_period" as const, "previous_year" as const), {
 					nil: undefined,
 				}),
+				whole: fc.boolean(),
 			}),
 			{ nil: undefined },
 		),
@@ -161,6 +162,8 @@ export const query: fc.Arbitrary<WireQuery> = fc
 						...(r.time.grain === undefined ? {} : { grain: r.time.grain }),
 						range: r.time.range,
 						...(r.time.compare === undefined ? {} : { compare: r.time.compare }),
+						// The whole needs a grain, which a previous value takes away.
+						...(r.time.whole && r.time.grain !== undefined ? { whole: true as const } : {}),
 					},
 				}),
 		// c1: a calc over the first two measures, exact unless one of them is a float.
@@ -205,7 +208,9 @@ type Drawn = {
 	measures: readonly string[];
 	dims: readonly string[];
 	around: (typeof AROUND)[number] | undefined;
-	time: { grain?: "day" | "week" | "month" | undefined; compare?: unknown } | undefined;
+	time:
+		| { grain?: "day" | "week" | "month" | undefined; compare?: unknown; whole?: boolean }
+		| undefined;
 };
 
 /** Whether an order or ranking entry names a measure, dimension or calc the query has. */

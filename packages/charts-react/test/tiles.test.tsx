@@ -110,6 +110,32 @@ describe("the tiles", () => {
 		expect(props.drill.opened).toEqual([]);
 	});
 
+	it("heads a heatmap's table as its picture is headed: the field down in the corner, the field across over its columns", () => {
+		// The picture wrote "Status" over the rows' names and "Priority" over the columns'; the
+		// table read by a screen reader had the measure in its corner as a plain cell, and no word
+		// for the columns at all.
+		render(<HeatmapTile {...tileProps(byStatusAndPriority, "heatmap")} />);
+		const head = [...screen.getByRole("table").querySelectorAll("thead tr")].map((row) =>
+			[...row.children].map((cell) => ({
+				tag: cell.tagName,
+				scope: cell.getAttribute("scope"),
+				span: cell.getAttribute("colspan"),
+				text: cell.textContent,
+			})),
+		);
+		expect(head).toEqual([
+			[
+				{ tag: "TD", scope: null, span: null, text: "" },
+				{ tag: "TH", scope: "colgroup", span: "2", text: "Priority" },
+			],
+			[
+				{ tag: "TH", scope: "col", span: null, text: "Status" },
+				{ tag: "TH", scope: "col", span: null, text: "high" },
+				{ tag: "TH", scope: "col", span: null, text: "low" },
+			],
+		]);
+	});
+
 	it.each([
 		["a bar tile's bars", BarTile, "bar", weekly, "bar", 2],
 		["a line tile's lines", LineTile, "line", weekly, "line", 2],

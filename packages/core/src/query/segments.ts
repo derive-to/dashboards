@@ -2,6 +2,7 @@ import type { Primitive } from "../types/primitives";
 import { aliasPart } from "./alias";
 import type { Cuts } from "./drill/types";
 import type { WireFilter } from "./filter";
+import { withoutGrain } from "./fold";
 import { formulaRefs } from "./formulas";
 import type { Cell, WireQuery } from "./types";
 
@@ -47,8 +48,9 @@ const plain = ({ id, member }: Dimension) => ({ id, member });
  * period (`previous`), which a ranking by it needs and which needs the comparison.
  */
 function rankTime(query: WireQuery): WireQuery["time"] {
-	if (query.time === undefined) return undefined;
-	const { grain: _grain, compare, ...rest } = query.time;
+	const time = withoutGrain(query).time;
+	if (time === undefined) return undefined;
+	const { compare, ...rest } = time;
 	const previous = (query.calc ?? []).some((c) =>
 		formulaRefs(c.formula).some((r) => r.of === "previous"),
 	);
@@ -193,11 +195,67 @@ function segmentOtherRow(query: WireQuery, row: readonly Cell[]): Cell[] {
 
 type Rows = readonly (readonly Cell[])[];
 
+/** Levels that may hold a segment Other: an answer's, its whole's, its comparison's. */
+type Segmented = { segmentOther?: Cell[][] };
+
+/** An answer as the segment-Other rows are placed in it: its own, its whole's, its comparison's. */
+type Placing = Segmented & {
+	whole?: Segmented;
+	compare?: Segmented & { whole?: Segmented };
+};
+
+/** The answer to `segmentOtherQuery`, and with `time.whole` its whole and its comparison's. */
+type Folded = {
+	rows: Rows;
+	whole?: { rows: Rows };
+	compare?: { rows: Rows; whole?: { rows: Rows } };
+};
+
+const segmentOf = (rows: Cell[][] | undefined) =>
+	rows === undefined ? {} : { segmentOther: rows };
+
+/** The answer to `segmentOtherQuery`'s whole, as an answer of its own. */
+function foldedWhole(folded: Folded | undefined): Folded | undefined {
+	if (folded?.whole === undefined) return undefined;
+	const before = folded.compare?.whole;
+	return { rows: folded.whole.rows, ...(before === undefined ? {} : { compare: before }) };
+}
+
+/**
+ * The kept query's answer with Other's rows (`folded`, the answer to `segmentOtherQuery`), now
+ * and in the comparison period, and with `time.whole` in each whole, in its own layout: the
+ * query without its grain. A level the answer does not have gets none.
+ */
+export function withSegmentOthers<A extends Placing>(
+	query: WireQuery,
+	answer: A,
+	folded: Folded | undefined,
+): A {
+	const rows = segmentOthers(query, folded);
+	const wholes = segmentOthers(withoutGrain(query), foldedWhole(folded));
+	const { whole, compare } = answer;
+	const before = compare?.whole;
+	return {
+		...answer,
+		...segmentOf(rows.now),
+		...(whole === undefined ? {} : { whole: { ...whole, ...segmentOf(wholes.now) } }),
+		...(compare === undefined
+			? {}
+			: {
+					compare: {
+						...compare,
+						...segmentOf(rows.before),
+						...(before === undefined ? {} : { whole: { ...before, ...segmentOf(wholes.before) } }),
+					},
+				}),
+	};
+}
+
 /**
  * The segment-Other rows of an answer and of its comparison period, in the query's layout,
  * from the answer to `segmentOtherQuery`. Each is absent when it has no row.
  */
-export function segmentOthers(
+function segmentOthers(
 	query: WireQuery,
 	folded: { rows: Rows; compare?: { rows: Rows } } | undefined,
 ): { now?: Cell[][]; before?: Cell[][] } {

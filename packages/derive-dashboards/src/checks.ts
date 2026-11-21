@@ -1,8 +1,12 @@
 import {
 	type Command,
 	type Control,
+	controlFieldIssues,
+	controlFieldOffers,
 	type Doc,
+	type Issue,
 	lockChanged,
+	type Offer,
 	type Principal,
 	parseMemberId,
 	QueryReferenceError,
@@ -15,7 +19,7 @@ import {
 import { authorizeFree } from "./authorize";
 import { editorOf, storedId, storeFor } from "./editing";
 import type { Runtime } from "./execute";
-import { allows } from "./grant";
+import { allows, allowsEach } from "./grant";
 import { HttpError } from "./http";
 import { dashboardResource } from "./owner";
 
@@ -56,7 +60,9 @@ export async function checkCommands(
 	await checkFilters(
 		rt,
 		viewer,
-		commands.flatMap((c) => (c.type === "control.add" ? [c.control] : [])),
+		commands.flatMap((c, at) =>
+			c.type === "control.add" ? [{ control: c.control, path: ["commands", at, "control"] }] : [],
+		),
 	);
 	if (commands.some((c) => c.type === "lock.set" || c.type === "lock.remove")) {
 		const can = await allows(rt.options.access, viewer, "manage", dashboard);
@@ -64,26 +70,99 @@ export async function checkCommands(
 	}
 }
 
+/** A control an edit brings, and where it is in the edit's body. */
+type Placed = { control: Control; path: Issue["path"] };
+
+/** Every field the filters among `placed` name. */
+const filterFields = (placed: readonly Placed[]) =>
+	placed.flatMap(({ control: c }) => (c.kind === "filter" ? [c.member, ...(c.also ?? [])] : []));
+
+/** What the host has said of members so far in one check, by id: each is asked of it once. */
+type Granted = ReadonlyMap<string, boolean>;
+
 /**
- * Every filter a batch adds narrows a field the model has and the editor may read: a filter on
- * a field that does not exist would never apply, and one on a hidden field would show its values.
+ * The members a refusal of these controls may name that this editor may read: the field a typo
+ * most likely meant, or a name that is a measure. The host is asked only when a filter has a
+ * problem, and only about the few members such a refusal could name (`controlFieldOffers`),
+ * never about every member of the model, nor again about one it has answered for (`granted`):
+ * a valid edit costs no extra grants, and a mistyped one a handful.
  */
-async function checkFilters(rt: Runtime, viewer: Viewer, controls: readonly Control[]) {
-	const members = controls.flatMap((c) => (c.kind === "filter" ? [c.member] : []));
-	for (const member of members) {
-		const ref = parseMemberId(member);
-		const known =
-			ref !== undefined && resolveDimension(rt.options.model, ref.source, member) !== undefined;
-		if (!known)
-			throw new HttpError(
-				400,
-				"QUERY_REFERENCE",
-				`A filter names "${member}", which is not a field of the model.`,
-			);
-		// oxlint-disable-next-line no-await-in-loop -- one check per filter, in order
-		const can = await allows(rt.options.access, viewer, "view", { kind: "member", id: member });
-		if (!can) throw new HttpError(403, "FORBIDDEN", `A filter on "${member}" needs view on it.`);
-	}
+async function readableOffers(
+	rt: Runtime,
+	viewer: Viewer,
+	at: { placed: readonly Placed[]; granted: Granted },
+): Promise<Offer> {
+	const { model, access } = rt.options;
+	const asked = { access, viewer, verb: "view" as const };
+	const controls = at.placed.map(({ control }) => control);
+	const offers = controlFieldOffers(controls, model).filter((id) => !at.granted.has(id));
+	const sources = [...new Set(offers.flatMap((id) => parseMemberId(id)?.source ?? []))];
+	const seen = await allowsEach(
+		asked,
+		sources.map((id) => ({ kind: "source", id })),
+	);
+	const open = new Set(sources.filter((_name, i) => seen[i] === true));
+	const ids = offers.filter((id) => open.has(parseMemberId(id)?.source ?? ""));
+	const answers = await allowsEach(
+		asked,
+		ids.map((id) => ({ kind: "member", id })),
+	);
+	const readable = new Set(ids.filter((_id, i) => answers[i] === true));
+	return (id) => readable.has(id) || at.granted.get(id) === true;
+}
+
+/** What is wrong with each placed control's fields, at its place in the edit. */
+function placedIssues(rt: Runtime, placed: readonly Placed[], offer?: Offer): Issue[] {
+	return placed.flatMap(({ control, path }) =>
+		controlFieldIssues([control], rt.options.model, offer).map((found) => ({
+			...found,
+			path: [...path, ...found.path.slice(1)],
+		})),
+	);
+}
+
+/** The fields among `fields` the model has, each once, in the order first named. */
+const knownFields = (rt: Runtime, fields: readonly string[]) =>
+	[...new Set(fields)].filter((member) => {
+		const source = parseMemberId(member)?.source;
+		return source !== undefined && resolveDimension(rt.options.model, source, member) !== undefined;
+	});
+
+/**
+ * Whether the editor may read each field named, by id. The host is asked about the fields
+ * together (`allowsEach`): its check may read its own database, and a document names many
+ * fields, so asked in turn a save waited for each answer.
+ */
+async function grantsOf(rt: Runtime, viewer: Viewer, fields: readonly string[]): Promise<Granted> {
+	const known = knownFields(rt, fields);
+	const answers = await allowsEach(
+		{ access: rt.options.access, viewer, verb: "view" },
+		known.map((id) => ({ kind: "member", id })),
+	);
+	return new Map(known.map((id, i) => [id, answers[i] === true]));
+}
+
+/**
+ * Every filter an edit adds narrows a field the model has, that the editor may read, and that
+ * could ever apply (`controlFieldIssues`): a filter on a field that does not exist would never
+ * apply, and one on a hidden field would show its values. Read access is asked first, so a
+ * refusal never describes a field the editor may not read. The first field refused in the
+ * order named is the one reported, whichever answer came first, so the same edit is always
+ * refused for the same field. A wrong field refuses the edit as EDIT_REFUSED, each issue
+ * CONTROL_FIELD at its place, as a code dashboard is refused at start.
+ */
+async function checkFilters(rt: Runtime, viewer: Viewer, placed: readonly Placed[]) {
+	const granted = await grantsOf(rt, viewer, filterFields(placed));
+	const refused = [...granted].find(([, may]) => !may)?.[0];
+	if (refused !== undefined)
+		throw new HttpError(403, "FORBIDDEN", `A filter on "${refused}" needs view on it.`);
+	// Nothing wrong is the usual case, and is known without asking the host anything more.
+	if (placedIssues(rt, placed).length === 0) return;
+	// Something is: it is said with the name a typo most likely meant, which is offered only
+	// when this editor may read it, and so only now asked of the host.
+	const issues = placedIssues(rt, placed, await readableOffers(rt, viewer, { placed, granted }));
+	const [first] = issues;
+	if (first !== undefined) throw new HttpError(400, "EDIT_REFUSED", first.message, { issues });
 }
 
 /** Widgets brought back whole (a put-back on review): every query in them must be one the editor may read. */
@@ -121,7 +200,11 @@ export async function checkDocument(
 	const queries = Object.values(doc.widgets).flatMap((w) => Object.values(w.queries));
 	// oxlint-disable-next-line no-await-in-loop -- one check per query, in order
 	for (const query of queries) await authorizeFree(rt.options, viewer, wireOf(query));
-	await checkFilters(rt, viewer, doc.controls);
+	await checkFilters(
+		rt,
+		viewer,
+		doc.controls.map((control, at) => ({ control, path: ["controls", at] })),
+	);
 	if (current !== undefined && lockChanged(current, doc)) {
 		const can = await allows(rt.options.access, viewer, "manage", dashboard);
 		if (!can)

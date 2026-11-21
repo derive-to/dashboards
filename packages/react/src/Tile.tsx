@@ -1,14 +1,21 @@
-import { sharedDisplay, type TileResult, type Widget } from "@derive-to/dashboards-core";
-import { memo, type ReactNode, useContext, useState } from "react";
+import {
+	isDateRange,
+	sharedDisplay,
+	type TileResult,
+	type Widget,
+} from "@derive-to/dashboards-core";
+import { memo, type ReactNode, useContext, useId, useMemo, useState } from "react";
 import { useDashboards } from "./context";
+import { EVERY_DATE, spanKey, wasRead } from "./dates-shown";
 import { useTileDrill } from "./drill/host";
-import type { TileDrill } from "./drill/props";
+import { describedBy, type TileDrill } from "./drill/props";
 import { ExportButton } from "./export/ExportButton";
 import { formatPeriod } from "./format-time";
 import { useRoving } from "./roving";
-import { SeriesSlotsContext } from "./scope";
+import { ScopeContext, SeriesSlotsContext } from "./scope";
 import { seriesSlots } from "./series-slots";
 import { rendererOf, TileState, Unrendered } from "./TileState";
+import { NotUpdatedContext } from "./useTiles";
 
 type Props = {
 	widgetId: string;
@@ -23,13 +30,21 @@ type Props = {
 	badge?: ReactNode;
 	/** The span most tiles cover (`spanKey`), said once for the dashboard, not on each tile. */
 	sharedSpan?: string | undefined;
+	/** Whether the tile is as tall as what it holds: on a dashboard that is being read. */
+	fit?: boolean | undefined;
 };
 
-/** Notes under a tile: a viewer's filter that could not apply, or an answer cut at the row cap. */
-function Notes({ result, controlLabels }: Props) {
+/**
+ * Notes under a tile: a viewer's filter that could not apply, or an answer cut at the row cap.
+ * A tile not updated (`stale`) does not say which filters did not reach it: that is of the
+ * picks its answer was made for, and the note above it says the answer is not for these.
+ */
+function Notes({ result, controlLabels, stale }: Props & { stale: boolean }) {
 	const { messages } = useDashboards();
 	if (result === undefined || "error" in result) return null;
-	const dropped = result.receipt.coverage.dropped.map((id) => controlLabels?.get(id) ?? id);
+	const dropped = stale
+		? []
+		: result.receipt.coverage.dropped.map((id) => controlLabels?.get(id) ?? id);
 	return (
 		<>
 			{dropped.length === 0 ? null : (
@@ -50,6 +65,8 @@ type BodyProps = {
 	result: TileResult | undefined;
 	loading: boolean;
 	drill: TileDrill | undefined;
+	/** Whether the tile is as tall as what it holds (`TileRendererProps.fit`). */
+	fit?: boolean | undefined;
 };
 
 /** Whether an answer has rows to draw. */
@@ -62,7 +79,7 @@ const drawable = (
 	result.rows.length > 0;
 
 /** The answer drawn: a memo of its own, so a change to the tile's buttons or badge never draws the chart again. */
-const Body = memo(function Body({ widget, result, loading, drill }: BodyProps) {
+const Body = memo(function Body({ widget, result, loading, drill, fit }: BodyProps) {
 	const { renderers, locale, messages, link } = useDashboards();
 	// Outside a dashboard (one tile on a page of the host's) the tile keeps a book of its own, so
 	// a filter still repaints no series of it.
@@ -84,6 +101,8 @@ const Body = memo(function Body({ widget, result, loading, drill }: BodyProps) {
 			{...(locale === undefined ? {} : { locale })}
 			{...(drill === undefined ? {} : { drill })}
 			{...(link === undefined ? {} : { link })}
+			{...(fit === true ? { fit } : {})}
+			timeZone={result.receipt.calendar.timezone}
 			slots={slots}
 		/>
 	);
@@ -98,41 +117,33 @@ function TileBody(props: BodyProps) {
 	);
 }
 
-/** The time a tile's answer covers, as a key two tiles share when they cover the same days. */
-export const spanKey = (result: TileResult | undefined): string | undefined => {
-	if (result === undefined || "error" in result) return undefined;
-	const range = result.receipt.range;
-	return range === undefined ? undefined : `${range.from}|${range.to}`;
-};
+/** Whether the viewer has picked dates on this dashboard: some pick of theirs is a range of them. */
+function useDatesPicked(): boolean {
+	const picks = useContext(ScopeContext)?.picks ?? {};
+	return Object.values(picks).some((pick) => isDateRange(pick));
+}
 
 /**
  * The time a tile's answer covers, as it read it ("Oct 15 to Nov 14"), so a reader knows its
  * window. A tile covering the span most tiles do leaves it to the dashboard, which says it once.
+ * A tile that reads every date says "All time" wherever a reader would take it to cover other
+ * dates: once the viewer picks some, so a tile their pick does not move is not taken for one
+ * that is broken, and wherever the dashboard says dates of its own (`shared`). A tile that read
+ * nothing (one the viewer may not see) says nothing of dates.
  */
 export function Span({ result, shared }: { result: Props["result"]; shared?: string | undefined }) {
 	const format = useDashboards();
-	if (result === undefined || "error" in result) return null;
+	const picked = useDatesPicked();
+	if (result === undefined || !wasRead(result)) return null;
 	const range = result.receipt.range;
-	if (range === undefined || (shared !== undefined && spanKey(result) === shared)) return null;
+	// Where the dashboard says it shows all time (`EVERY_DATE`), that is said once, there.
+	if (range === undefined)
+		return picked || (shared !== undefined && shared !== EVERY_DATE) ? (
+			<p className="dd-tile-span">{format.messages.tileAllTime}</p>
+		) : null;
+	if (shared !== undefined && spanKey(result) === shared) return null;
 	const zone = result.receipt.calendar.timezone;
 	return <p className="dd-tile-span">{formatPeriod(range, format, zone)}</p>;
-}
-
-/**
- * The span most of the tiles cover, when at least two do and they are most of them: the
- * dashboard says it once and those tiles leave it out. None when the tiles disagree.
- */
-export function sharedSpan(results: ReadonlyMap<string, TileResult>): string | undefined {
-	const counts = new Map<string, number>();
-	let spans = 0;
-	for (const result of results.values()) {
-		const key = spanKey(result);
-		if (key === undefined) continue;
-		spans += 1;
-		counts.set(key, (counts.get(key) ?? 0) + 1);
-	}
-	const [top] = [...counts].toSorted((a, b) => b[1] - a[1]);
-	return top !== undefined && top[1] >= 2 && top[1] * 2 > spans ? top[0] : undefined;
 }
 
 /**
@@ -141,7 +152,17 @@ export function sharedSpan(results: ReadonlyMap<string, TileResult>): string | u
  */
 export const Tile = memo(function Tile(props: Props) {
 	const { messages } = useDashboards();
-	const drill = useTileDrill(props.widgetId, props.result);
+	const own = useTileDrill(props.widgetId, props.result);
+	// Its answer is to the filters picked before: the one for these did not come, the viewer
+	// being signed out or the request having failed.
+	const stale = useContext(NotUpdatedContext).get(props.widgetId);
+	const notUpdated = stale !== undefined;
+	// Each mark is read with the note, so a value reached by Tab is not heard as the answer to these.
+	const noteId = useId();
+	const drill = useMemo(
+		() => (own === undefined || !notUpdated ? own : describedBy(own, noteId)),
+		[own, notUpdated, noteId],
+	);
 	// Its marks, then its Rows and CSV, are one tab stop with arrow keys between them.
 	const roving = useRoving<HTMLElement>();
 	return (
@@ -151,6 +172,7 @@ export const Tile = memo(function Tile(props: Props) {
 			aria-busy={props.loading}
 			data-kind={props.widget.kind}
 			data-widget={props.widgetId}
+			{...(notUpdated ? { "data-not-updated": "" } : {})}
 		>
 			<header className="dd-tile-header">
 				<h3 className="dd-tile-title" title={props.widget.title} tabIndex={-1}>
@@ -179,13 +201,19 @@ export const Tile = memo(function Tile(props: Props) {
 				</span>
 			</header>
 			<Span result={props.result} shared={props.sharedSpan} />
+			{notUpdated ? (
+				<p id={noteId} className="dd-tile-note dd-not-updated">
+					{stale === "signedOut" ? messages.tileNotUpdated : messages.tileNotUpdatedYet}
+				</p>
+			) : null}
 			<TileBody
 				widget={props.widget}
 				result={props.result}
 				loading={props.result === undefined && props.loading}
 				drill={drill}
+				fit={props.fit}
 			/>
-			<Notes {...props} />
+			<Notes {...props} stale={notUpdated} />
 		</section>
 	);
 });

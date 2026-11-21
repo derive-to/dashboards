@@ -26,6 +26,8 @@ export type Messages = ReviewMessages &
 		sortBy: (column: string) => string;
 		/** Under a long table that draws its first rows only: "Show 500 more of 5,000 rows". Both counts are already written for the reader. */
 		showMoreRows: (more: string, of: string) => string;
+		/** On the same button once every row is drawn: folds a long table or list back to its first rows. */
+		showFirstRows: (first: string) => string;
 		loading: string;
 		/** A tile of a kind no renderer draws: the kind, and the kinds the provider has renderers for. */
 		noRenderer: (kind: string, kinds: readonly string[]) => string;
@@ -34,9 +36,52 @@ export type Messages = ReviewMessages &
 		noRows: string;
 		/** Beside the last time bucket while it is still running: its value is not final yet. */
 		soFar: string;
+		/**
+		 * In place of a tile's dates, once the viewer has picked dates, on a tile that reads every
+		 * date whatever is picked (a lifetime figure).
+		 */
+		tileAllTime: string;
 		dashboardFailed: string;
+		/**
+		 * After `dashboardFailed`, when something in front of the handler answered that the
+		 * viewer is not signed in or may not ask (a 401 or a 403 with no handler behind it):
+		 * most often a session that ended while the page was open.
+		 */
+		dashboardSignedOut: string;
+		/**
+		 * After `dashboardFailed`, when nothing is mounted where the page asks (a 404 with no
+		 * handler behind it): the page is set up wrong, which a retry does not change. What is
+		 * missing is written to the browser's console.
+		 */
+		dashboardSetup: string;
+		/** After `dashboardFailed`, with "Try again": the server said to wait (a 429, a 503). */
+		dashboardBusy: string;
+		/** After `dashboardFailed`, with "Try again": the server failed (a 500). */
+		dashboardServerFailed: string;
+		/** An action that never reached the server, or met a server that could not answer just now. */
+		serverUnreachable: string;
 		/** A dashboard already shown, while the server cannot be reached. */
 		dashboardUnreachable: string;
+		/**
+		 * A dashboard already shown, when reading it again met a sign-in layer turning the viewer
+		 * away (a 401, a 403 or a redirect with no handler behind it): the session may have ended.
+		 * It does not update until the viewer signs in again.
+		 */
+		dashboardSignedOutShown: string;
+		/**
+		 * On a tile that still shows its answer to the filters picked before, because a sign-in
+		 * layer turned away its request for the filters picked now.
+		 */
+		tileNotUpdated: string;
+		/**
+		 * On a tile that still shows its answer to the filters picked before, because the request
+		 * for the filters picked now did not arrive or the server failed it: it is asked for again.
+		 */
+		tileNotUpdatedYet: string;
+		/** Said once for the whole dashboard, to a screen reader: how many tiles are not updated yet. */
+		tilesNotUpdatedYet: (tiles: number) => string;
+		/** Share, where the clipboard is refused: the line over the link to copy by hand. */
+		shareCopyByHand: string;
 		/** A dashboard this viewer cannot find: never published, removed, or not shared with them. */
 		dashboardMissing: string;
 		rowsFailed: string;
@@ -141,7 +186,7 @@ export type Messages = ReviewMessages &
 			ofFirstStep: (percent: string) => string;
 			ofStepBefore: (percent: string) => string;
 		};
-		/** What the builder keeps as it was, though it cannot edit it. */
+		/** What the builder keeps as it was, though it cannot edit it: `display` is a display option it does not offer for the kind. */
 		keptAside: (kept: {
 			display: boolean;
 			queries: readonly string[];
@@ -180,6 +225,28 @@ export type Messages = ReviewMessages &
 		discardAsk: (changes: number) => string;
 		/** A tab with no widgets yet, while editing. */
 		emptyTab: string;
+		/** After the last tab while editing: adds a tab. */
+		addTab: string;
+		/** A new tab's name: "New tab", then "New tab 2" when that is taken. */
+		newTab: (n: number) => string;
+		/** The field a tab's name is edited in, and what it says when left empty. */
+		tabName: string;
+		tabNameEmpty: string;
+		/** What the name field says of a name another tab already has, with that tab's name as it writes it. */
+		tabNameTaken: (title: string) => string;
+		/** Screen-reader name of the button that opens a tab's menu, which says which tab. */
+		tabOptions: (title: string) => string;
+		/** A tab's menu: Rename, Move left, Move right, Remove tab. */
+		renameTab: string;
+		moveTabLeft: string;
+		moveTabRight: string;
+		removeTab: string;
+		/** Remove tab while it asks, naming the tab and how many tiles go with it. */
+		removeTabAsk: (title: string, tiles: number) => string;
+		/** What Remove tab reads while its question is asked: the answer that removes the tab. */
+		removeTabYes: string;
+		/** Why the only tab cannot be removed. */
+		lastTab: string;
 		/** The button that confirms a discard, so it never reads the same as the one that asked. */
 		discardConfirm: string;
 		/** Discard on a dashboard never published, which goes with its draft. */

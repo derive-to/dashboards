@@ -1,7 +1,7 @@
 import { drawable, finiteRange, readValues } from "../data/clean";
 import { said } from "../data/format";
 import { ChartInputError } from "../data/input-error";
-import { fractionAlong, least, most } from "../data/range";
+import { fractionAlong } from "../data/range";
 import type { Named } from "../data/rows";
 import type { Measure, Value, ValueIn } from "../data/types";
 
@@ -75,17 +75,41 @@ function shadeOf(from: number, to: number): (value: number) => number {
 	return (value) => Math.max(0, Math.min(1, fraction(value)));
 }
 
-/** A shared zero and equal strength at equal distances from it on a mixed-sign heatmap. */
+/**
+ * The least and the most of a grid's values, read once each with no list made of them: a grid's
+ * height is asked before every layout, and its legend's room is part of the answer.
+ */
+function endsOf(values: GridData["values"]): readonly [number, number] {
+	let low = Number.POSITIVE_INFINITY;
+	let high = Number.NEGATIVE_INFINITY;
+	for (const row of values)
+		for (const value of row) {
+			if (value === null) continue;
+			low = Math.min(low, value);
+			high = Math.max(high, value);
+		}
+	return [low, high];
+}
+
+/**
+ * How a grid is shaded: how dark each value is, whether below zero takes a second hue (a shared
+ * zero and equal strength at equal distances from it on a mixed-sign heatmap), and the ends of
+ * the range the shade runs between, which its legend writes.
+ */
 export function colorsOf(
 	data: GridData,
 	range: readonly [number, number] | undefined,
 	diverging = false,
 ) {
-	const all = data.values.flat().filter((v) => v !== null);
-	const [low, high] = finiteRange(range) ?? [least(all), most(all)];
+	const ends = finiteRange(range) ?? endsOf(data.values);
+	const [low, high] = ends;
 	if (diverging && low < 0 && high > 0) {
 		const magnitude = Math.max(-low, high);
-		return { mixed: true, shade: (value: number) => Math.min(1, Math.abs(value) / magnitude) };
+		return {
+			mixed: true,
+			shade: (value: number) => Math.min(1, Math.abs(value) / magnitude),
+			ends,
+		};
 	}
-	return { mixed: false, shade: shadeOf(low, high) };
+	return { mixed: false, shade: shadeOf(low, high), ends };
 }

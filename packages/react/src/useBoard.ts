@@ -40,7 +40,19 @@ export function useBoard(props: DashboardProps) {
 			if (view.drill !== undefined) view.setDrill(undefined, "push");
 		},
 	});
-	return { ...loaded, review, panels, view, shown, tiles, notice, setNotice };
+	return {
+		...loaded,
+		// The session may have ended where the dashboard's read or its tiles' was turned away: a
+		// pick after it ended asks only for tiles, and the page says so at once.
+		signedOut: loaded.signedOut || tiles.signedOut,
+		review,
+		panels,
+		view,
+		shown,
+		tiles,
+		notice,
+		setNotice,
+	};
 }
 
 export type Board = ReturnType<typeof useBoard>;

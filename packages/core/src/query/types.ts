@@ -1,5 +1,5 @@
 import type { DimensionId, MeasureId, OwnDimensionId, SourceNameOf } from "../model/define";
-import type { Model } from "../model/types";
+import type { Better, Model } from "../model/types";
 import type {
 	IanaZone,
 	IsoInstant,
@@ -55,6 +55,19 @@ export type FormulaNode = Formula<MeasureAlias | CalcAlias>;
 export type Format = "number" | "percent" | "currency" | "duration";
 
 /**
+ * A calc: its formula, how its value reads, its label, and which way a change of it is for the
+ * better. A calc's `better` is its own, never read from the measures it uses: a formula can turn
+ * the sign around (previous minus current).
+ */
+export type CalcEntry<Id extends string, F> = {
+	id: Id;
+	formula: F;
+	format?: Format;
+	label?: string;
+	better?: Better;
+};
+
+/**
  * A dimension's own top N (a chart's segments), ranked alone over the whole range by `rankBy`
  * (default: the first measure, descending); with `other`, the rest return marked Other.
  */
@@ -87,9 +100,15 @@ export type WireQuery = {
 		grain?: Grain;
 		range: DateRange;
 		compare?: "previous_period" | "previous_year";
+		/**
+		 * With a grain: also answer the query without its grain, over the same range and in the
+		 * same read, beside the rows (`Result.whole`): each group over the whole range, as a
+		 * headline beside its weeks. Refused without a grain.
+		 */
+		whole?: true;
 	};
 	filters?: WireFilter;
-	calc?: readonly { id: CalcAlias; formula: FormulaNode; format?: Format; label?: string }[];
+	calc?: readonly CalcEntry<CalcAlias, FormulaNode>[];
 	/** With a limit and no order, the default is the first measure descending, then the keys. */
 	order?: readonly { by: MeasureAlias | CalcAlias | DimensionAlias; dir: "asc" | "desc" }[];
 	/** The top N groups of the non-time dimensions, ranked over the whole range. */
@@ -127,6 +146,7 @@ export type TypedQuery<M extends Model> = {
 			grain?: Grain;
 			range: DateRange;
 			compare?: "previous_period" | "previous_year";
+			whole?: true;
 		};
 		filters?: TypedFilter<M, S>;
 	};
@@ -150,7 +170,7 @@ export type StoredQuery = {
 	dimensions?: readonly ({ id: EntryId; member: string } & DimensionCut<EntryId>)[];
 	time?: WireQuery["time"];
 	filters?: StoredFilter;
-	calc?: readonly { id: EntryId; formula: StoredFormulaNode; format?: Format; label?: string }[];
+	calc?: readonly CalcEntry<EntryId, StoredFormulaNode>[];
 	order?: readonly { id: EntryId; by: EntryId; dir: "asc" | "desc" }[];
 	limit?: number;
 	other?: boolean;
@@ -167,6 +187,14 @@ export type Control = { id: ControlId; label: string } & (
 	| {
 			kind: "filter";
 			member: string;
+			/**
+			 * The same field on other sources, where several each carry their own (a plan on
+			 * sessions, on invoices, on saves). A pick narrows a tile through the first of
+			 * `member` and these that the tile's source can read, so one control reaches the
+			 * tiles of every source that has the field, and is dropped only where none does.
+			 * The control's values, its type and its label are `member`'s.
+			 */
+			also?: readonly string[];
 			ops: readonly Op[];
 			values?: "lookup" | readonly Primitive[];
 			multi: boolean;

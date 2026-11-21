@@ -38,6 +38,7 @@ function childQuery(source: Child): fc.Arbitrary<WireQuery> {
 			total: fc.boolean(),
 			grain: fc.option(fc.constantFrom("day" as const, "week" as const), { nil: undefined }),
 			compare: fc.boolean(),
+			whole: fc.boolean(),
 		})
 		.map(
 			(r): WireQuery => ({
@@ -57,6 +58,7 @@ function childQuery(source: Child): fc.Arbitrary<WireQuery> {
 					...(r.grain === undefined ? {} : { grain: r.grain }),
 					range: { from: "2026-11-01T00:00:00Z", to: "2026-11-04T00:00:00Z" },
 					...(r.compare ? { compare: "previous_period" as const } : {}),
+					...(r.whole && r.grain !== undefined ? { whole: true as const } : {}),
 				},
 			}),
 		);

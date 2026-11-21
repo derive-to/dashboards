@@ -14,6 +14,9 @@ export type TableRow = HoverColumn & { cells: readonly (string | undefined)[] };
 /** A chart's table: its columns, how many rows it has, and each row, made when read. */
 export type Table = {
 	heading?: string | undefined;
+	/** A grid's words over its rows' names and over its columns', as its picture writes them. */
+	down?: string | undefined;
+	across?: string | undefined;
 	columns: readonly HoverColumn[];
 	size: number;
 	row: (index: number) => TableRow | undefined;
@@ -79,6 +82,8 @@ function matrixTable(
 	return {
 		columns: matrix.columns,
 		heading: matrix.heading,
+		down: matrix.down,
+		across: matrix.across,
 		size: matrix.rows.length,
 		row: rowsOnce(matrix.rows.length, row),
 	};

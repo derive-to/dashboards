@@ -4,7 +4,9 @@ import {
 	movePoint,
 	type ResultCell,
 	type ResultColumn,
+	roleOf,
 	type TileAnswer,
+	wholeAnswer,
 } from "@derive-to/dashboards-core";
 import { isNumeric } from "../columns";
 import type { Messages } from "../messages";
@@ -15,7 +17,7 @@ import type { Messages } from "../messages";
 // heading instead (the currency, seconds). Fields are quoted as RFC 4180 asks, and a text that
 // begins as a formula does is led by an apostrophe, so no cell of a host's data runs as one.
 
-type Answer = Pick<TileAnswer, "columns" | "rows">;
+type Answer = Pick<TileAnswer, "columns" | "rows"> & { whole?: TileAnswer["whole"] };
 type Words = Pick<Messages, "other" | "total">;
 
 /** A text a spreadsheet must not take for a formula: one that begins as a formula does is led by an apostrophe. */
@@ -59,13 +61,35 @@ function cellText(cell: ResultCell, column: ResultColumn, words: Words): string 
 	return guarded(typeof cell === "object" ? cell.v : String(cell));
 }
 
-/** The answer as rows of texts: its headings, then each row, every cell as it is exported. `words` name Other and a total. */
+/**
+ * The whole's rows (`time.whole`) in the answer's columns: each cell read by its column's id,
+ * since the whole has no time column, and the time cell holding the word a total row's group
+ * holds, so the file adds up as the tile reads. None when the answer has no whole.
+ */
+function wholeRows(answer: Answer, words: Words): string[][] {
+	const whole = wholeAnswer(answer);
+	if (whole === undefined) return [];
+	const places = answer.columns.map((column) => whole.columns.findIndex((c) => c.id === column.id));
+	return whole.rows.map((cells) =>
+		answer.columns.map((column, at) =>
+			roleOf(column) === "time"
+				? guarded(words.total)
+				: cellText(cells[places[at] ?? -1] ?? null, column, words),
+		),
+	);
+}
+
+/**
+ * The answer as rows of texts: its headings, then each row, every cell as it is exported, then
+ * the whole's rows when it has one. `words` name Other and a total.
+ */
 export function exportRows(answer: Answer, words: Words): string[][] {
 	return [
 		answer.columns.map((column) => headingOf(column)),
 		...answer.rows.map((cells) =>
 			answer.columns.map((column, at) => cellText(cells[at] ?? null, column, words)),
 		),
+		...wholeRows(answer, words),
 	];
 }
 

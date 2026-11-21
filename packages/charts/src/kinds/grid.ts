@@ -4,15 +4,17 @@ import { bare, headerNodes } from "../layout/frame";
 import type { Scene } from "../scene/types";
 import { MARK, seriesPaint } from "../theme";
 import { cleaned, colorsOf, type GridData as Given } from "./grid-data";
-import { layoutOf } from "./grid-layout";
+import { layoutOf, rowRule } from "./grid-layout";
+import { legendNodes } from "./grid-legend";
 import { cellNodes, emptyNodes, type GridAt, heads, sides } from "./grid-marks";
 import { fitTimeGrid } from "./grid-time";
 import { describeGrid, matrixOf, stopsOf } from "./grid-words";
-import { hasRoom, leftOf, leftOut, rowsMore, wantsOf } from "./row-chart";
+import { hasRoom, leftOf, leftOut, rowsMore, sizingOf, wantsOf } from "./row-chart";
 
 // A grid of values, each cell shaded by its value: retention by cohort and month, activity by
 // weekday and hour. One hue, light to dark. A cell says its number only when the number fits,
-// and a cell with no value is left empty, never drawn as zero.
+// and a cell with no value is left empty, never drawn as zero. Under the rows, a legend says
+// what light and dark mean, from the least value to the most.
 
 /** A grid as a host gives it: each value a number, decimal text, or null. */
 export type GridData<V extends ValueIn = ValueIn> = Given<V>;
@@ -28,6 +30,8 @@ export type GridOptions = Header & {
 	sizeTitle?: string;
 	/** The word over the row names. */
 	rowTitle?: string;
+	/** The word over the column names, on a line of its own from the first cell's left edge. */
+	columnTitle?: string;
 	/** The values the shade runs between; the data's own lowest and highest when left out. */
 	range?: readonly [number, number];
 	/** The palette place of the grid's one colour. */
@@ -43,6 +47,7 @@ const KEYS = keysOf<GridOptions>({
 	sizes: true,
 	sizeTitle: true,
 	rowTitle: true,
+	columnTitle: true,
 	range: true,
 	slot: true,
 });
@@ -52,7 +57,15 @@ export function gridChart(given: GridData, options: GridOptions, env: Env): Scen
 	checkInput({ what: "grid", data: given }, options, env, { known: KEYS, needs: ["measure"] });
 	const clean = cleaned(given, options.measure);
 	const data = options.time === undefined ? clean : fitTimeGrid(clean, options.time, env);
-	const layout = layoutOf(data, options, env);
+	if (env.sizing === true) {
+		// The rows it would draw are those its columns leave cells for, so it is asked of the
+		// columns it would draw: a grid over time merges them to fit its width.
+		const drawn = data.values.some((row) => row.some((value) => value !== null));
+		return sizingOf(env, rowRule(options, data, env), { count: data.rows.length, drawn });
+	}
+	// The range the shade runs between is found once, for the cells' colours and the legend's ends.
+	const colors = colorsOf(data, options.range, options.diverging);
+	const layout = layoutOf(data, options, env, colors.ends);
 	const { measure } = options;
 	const { frame, plot } = layout;
 	// With no cell to draw, or no room for a row of them, the grid is its header alone, and
@@ -63,7 +76,7 @@ export function gridChart(given: GridData, options: GridOptions, env: Env): Scen
 	const at: GridAt = {
 		layout,
 		measure,
-		...colorsOf(data, options.range, options.diverging),
+		...colors,
 		negative: seriesPaint((options.slot ?? 0) + 1),
 		own: seriesPaint(options.slot ?? 0),
 		// The palette's first two colours, a grid's own and its negative unless it is told a
@@ -72,10 +85,13 @@ export function gridChart(given: GridData, options: GridOptions, env: Env): Scen
 		env,
 	};
 	const left = leftOut(data.rows, layout.kept);
+	// The legend stands under the last row drawn, or under the line that counts the rest.
+	const under = plot.y + plot.height + (left.length > 0 ? frame.rowHeight : 0);
 	return {
 		width: env.width,
 		height: env.height,
 		plot,
+		natural: frame.natural,
 		summary,
 		...leftOf(left),
 		...wantsOf(frame),
@@ -86,11 +102,16 @@ export function gridChart(given: GridData, options: GridOptions, env: Env): Scen
 			...emptyNodes(layout),
 			...layout.filled.flatMap((cell) => cellNodes(cell, at)),
 			...rowsMore(left, { frame, env }),
+			...legendNodes(at, under),
 		],
 		hover: {
 			snap: "nearest",
 			stops: stopsOf(layout, data, at),
-			matrix: matrixOf(data, layout.kept, measure.label),
+			matrix: matrixOf(data, layout.kept, {
+				heading: measure.label,
+				down: options.rowTitle,
+				across: options.columnTitle,
+			}),
 		},
 	};
 }

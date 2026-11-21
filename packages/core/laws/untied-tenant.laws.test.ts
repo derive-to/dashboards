@@ -22,7 +22,19 @@ import { deriveModel } from "../test/fixtures/derive-model";
 const NOW = new Date("2026-11-13T00:00:00Z");
 const calendar = { timezone: "UTC", weekStart: 1, fiscalYearStartMonth: 1 } as const;
 const context = { signal: new AbortController().signal, deadline: Number.POSITIVE_INFINITY };
-const query = q("job", ["job.count"]);
+/** A count, and the same by day with its whole: a fold is refused as its query is. */
+const QUERIES = [
+	q("job", ["job.count"]),
+	{
+		...q("job", ["job.count"]),
+		time: {
+			dimension: "job.createdAt",
+			grain: "day" as const,
+			range: { from: "2026-11-01T00:00:00Z", to: "2026-11-08T00:00:00Z" },
+			whole: true as const,
+		},
+	},
+];
 const db = new PGlite();
 afterAll(() => db.close());
 
@@ -43,11 +55,17 @@ describe("a keyed model with a source tied to no tenant key", () => {
 	for (const source of Object.keys(deriveModel.sources)) {
 		it(`is refused everywhere when "${source}" loses its binding`, async () => {
 			const model = untied(source);
-			const input = { model, query, principal: OWNER, now: NOW, calendar };
-			await expect(runQuery(input, session(db))).rejects.toMatchObject({ code: "PLAN_ASSERTION" });
-			const custom = customReader(memorySource(DERIVE_ROWS), context);
-			await expect(readQuery(input, custom)).rejects.toMatchObject({ code: "PLAN_ASSERTION" });
-			expect(() => evaluate({ ...input, data: DERIVE_ROWS })).toThrow(/not tied to the model/u);
+			for (const query of QUERIES) {
+				const input = { model, query, principal: OWNER, now: NOW, calendar };
+				// oxlint-disable-next-line no-await-in-loop -- two queries, one after the other
+				await expect(runQuery(input, session(db))).rejects.toMatchObject({
+					code: "PLAN_ASSERTION",
+				});
+				const custom = customReader(memorySource(DERIVE_ROWS), context);
+				// oxlint-disable-next-line no-await-in-loop -- two queries, one after the other
+				await expect(readQuery(input, custom)).rejects.toMatchObject({ code: "PLAN_ASSERTION" });
+				expect(() => evaluate({ ...input, data: DERIVE_ROWS })).toThrow(/not tied to the model/u);
+			}
 			// The plan the planner built for the sound model, checked against the untied one.
 			const plan = planAccess(
 				{ model: deriveModel, principal: OWNER, locks: [], required: [] },
@@ -70,6 +88,7 @@ describe("a viewer whose tenant value is empty", () => {
 			channel: "user",
 			viewer: { id: "u1", tenant: { org: "" }, roles: [] },
 		} as const;
+		const [query = q("job", ["job.count"])] = QUERIES;
 		const input = { model: deriveModel, query, principal, now: NOW, calendar };
 		await expect(runQuery(input, session(db))).rejects.toMatchObject({ code: "TENANT_MISSING" });
 		const custom = customReader(memorySource(DERIVE_ROWS), context);

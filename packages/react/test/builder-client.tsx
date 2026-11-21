@@ -2,7 +2,10 @@ import type { QueryAnswer, Receipt, WireQuery } from "@derive-to/dashboards-core
 import type { DashboardsClient } from "../src/index";
 import { META } from "./fixtures";
 
-const receipt = {} as Receipt;
+// The preview reads the zone its answer's days are cut in off the receipt, to write times in.
+const receipt = {
+	calendar: { timezone: "America/New_York", weekStart: 1, fiscalYearStartMonth: 1 },
+} as Receipt;
 
 /** Answers every query with one row per group, so the preview has something to draw. */
 export function client(runs: WireQuery[]): DashboardsClient {

@@ -20,10 +20,10 @@ function Collect({
 }) {
 	const { grammar } = useWords();
 	const read = useControlValues(control, { search: searchTerm(control, query, grammar) });
-	const { values, failed, retry } = read;
+	const { values, failed, signedOut, retry } = read;
 	useEffect(() => {
-		onValues(control.id, values, failed ? retry : null);
-	}, [control.id, values, failed, retry, onValues]);
+		onValues(control.id, values, failed ? { retry, signedOut } : null);
+	}, [control.id, values, failed, signedOut, retry, onValues]);
 	return null;
 }
 
@@ -60,18 +60,22 @@ function searchTerm(control: FilterControl, query: string, grammar: Grammar): st
 }
 
 /** The values each text filter has, as the menu reads them, for its typed suggestions. */
-/** Hands one control's values to the menu, with a retry while its read fails. */
-type OnValues = (id: string, values: readonly Primitive[], retry: (() => void) | null) => void;
+/** A read of one control's values that failed: how to ask again, and whether the viewer is signed out. */
+type Failed = { retry: () => void; signedOut: boolean };
+
+/** Hands one control's values to the menu, with its failure while its read fails. */
+type OnValues = (id: string, values: readonly Primitive[], failed: Failed | null) => void;
 
 function useKnown() {
 	const [known, setKnown] = useState<Known>({});
-	const [failed, setFailed] = useState<Readonly<Record<string, () => void>>>({});
+	const [failed, setFailed] = useState<Readonly<Record<string, Failed>>>({});
 	const onValues: OnValues = useCallback((id, values, retry) => {
 		setKnown((k) =>
 			JSON.stringify(k[id]) === JSON.stringify(values) ? k : { ...k, [id]: values },
 		);
 		setFailed((f) => {
-			if ((f[id] === undefined) === (retry === null)) return f;
+			// The same failure as before, or still none: the same record, so nothing draws again.
+			if (f[id]?.signedOut === retry?.signedOut) return f;
 			const { [id]: _, ...rest } = f;
 			return retry === null ? rest : { ...rest, [id]: retry };
 		});
@@ -79,22 +83,28 @@ function useKnown() {
 	return { known, failed: Object.values(failed), onValues };
 }
 
-/** Some fields' values could not be read, so suggestions may be missing: say so, with Retry. */
-function MenuFailed({ retries }: { retries: readonly (() => void)[] }) {
+/**
+ * Some fields' values could not be read, so suggestions may be missing: say so, with Retry.
+ * Where the viewer is signed out the line says to sign in, with no Retry that could never pass.
+ */
+function MenuFailed({ failed }: { failed: readonly Failed[] }) {
 	const words = useWords();
-	if (retries.length === 0) return null;
+	if (failed.length === 0) return null;
+	const signedOut = failed.some((one) => one.signedOut);
 	return (
 		<div className="dd-fb-foot dd-fb-error" role="alert">
-			<span>{words.valuesFailed}</span>
-			<button
-				type="button"
-				className="dd-fb-link"
-				onClick={() => {
-					for (const retry of retries) retry();
-				}}
-			>
-				{words.retry}
-			</button>
+			<span>{signedOut ? words.valuesSignedOut : words.valuesFailed}</span>
+			{signedOut ? null : (
+				<button
+					type="button"
+					className="dd-fb-link"
+					onClick={() => {
+						for (const one of failed) one.retry();
+					}}
+				>
+					{words.retry}
+				</button>
+			)}
 		</div>
 	);
 }
@@ -223,7 +233,7 @@ export function MenuSearch({ controls, steps }: { controls: readonly Control[]; 
 				options={options}
 				empty={words.menuNoMatch}
 			/>
-			<MenuFailed retries={failed} />
+			<MenuFailed failed={failed} />
 			<Keys />
 		</>
 	);

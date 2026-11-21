@@ -28,6 +28,7 @@ function Body({
 			answer={tile}
 			widget={widget}
 			messages={messages}
+			timeZone={tile.receipt.calendar.timezone}
 			{...(locale === undefined ? {} : { locale })}
 		/>
 	);
@@ -51,6 +52,7 @@ function Data({ tile, widget }: { tile: TileAnswer; widget: Widget }) {
 					answer={first}
 					widget={widget}
 					messages={messages}
+					timeZone={tile.receipt.calendar.timezone}
 					{...(locale === undefined ? {} : { locale })}
 				/>
 				{more > 0 ? <p className="dd-muted">{messages.moreRows(more)}</p> : null}
@@ -75,7 +77,10 @@ export function Preview({ b, data = false }: { b: Builder; data?: boolean }) {
 	return (
 		<>
 			<div className="dd-tile dd-builder-preview" aria-busy={b.preview.loading}>
-				<h3 className="dd-tile-title">{b.state.title || messages.untitledWidget}</h3>
+				{/* A tile's header, as on a dashboard: the title grows along it, not down the tile. */}
+				<header className="dd-tile-header">
+					<h3 className="dd-tile-title">{b.state.title || messages.untitledWidget}</h3>
+				</header>
 				<div className="dd-tile-body">
 					<Body b={b} tile={tile} widget={widget} />
 				</div>

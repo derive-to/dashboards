@@ -94,6 +94,14 @@ measures: {
   and a percentile. Every tile then writes its values as amounts ("$347.01") when the unit is
   an ISO 4217 currency code; any other unit ("RPM") writes no money. A count and a ratio have
   none.
+- A measure can say which way is better, `better: "higher"` or `better: "lower"`, on any kind.
+  A change of it against the period before is then drawn for the better or the worse: green
+  and red, and said in words. More churn is worse, so a count of cancellations takes
+  `churned: { kind: "count", where: ..., merge: "sum", better: "lower" }`. Without it nothing
+  is coloured: the library never guesses, since more revenue is good and more churn is not. A
+  ratio's `better` is its own, never its numerator's. A query's calc takes the same `better`,
+  read from the calc alone, since a formula can turn the sign around; a query's measure entry
+  does not, its measure's is the model's. Any other value is refused (`MODEL_SHAPE`).
 
 ### Exact numbers
 
@@ -781,6 +789,23 @@ time grain the answer also names its buckets as instants (`time.buckets`: `label
 `to`), by the request's calendar, and marks one the range covers only part of (`partial`:
 `"start"`, `"end"` or `"both"`), so a chart draws time and the week still running without
 working either out; `compare.time` is the same for the period before.
+
+A query with a grain can also ask for its whole (`time.whole: true`): the answer of the same
+query without its grain, over the same range, read in the same session as its rows. It comes
+back as `whole.rows`, in the layout of the answer's columns without the time column (read it
+with `wholeAnswer(answer)`): each group over the whole range, then a dimension's Other, then
+Other, then totals, as `rows` orders them. This is how a number shows its headline beside its
+weeks: a rate or a distinct count over the range cannot be worked out from its buckets, so the
+database answers both, from one snapshot. With a comparison, `compare.whole.rows` is the whole
+of the comparison period, beside the groups the whole has; the comparison still reads its rows
+by bucket. For a measure that adds up, each group's buckets add up to its whole row, the
+partial first and last buckets included, and a group's whole is the same whatever the grain,
+week start or zone. The whole stays complete when the row cap cuts the rows by bucket (the
+answer is then `truncated`), unless it has more groups than the cap itself. `time.whole`
+without a grain is refused (`QUERY_INVALID`). Known gap: the whole is one more statement per
+period, read after the rows, even where the engine already read each group over the range to
+rank it or the whole itself for a calc that reads the total; reusing those reads is a later
+change under the same laws.
 
 Every answer carries a receipt: the sources read, the resolved range and calendar, the
 filters that decided it, the consistency of its read, how long it took, and a hash of the

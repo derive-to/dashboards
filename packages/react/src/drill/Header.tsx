@@ -1,8 +1,9 @@
 import type { DrillCrumb, DrillSummary, ResolvedRange } from "@derive-to/dashboards-core";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useId, useRef } from "react";
 import { bucketName } from "../bucket-name";
 import { useDashboards } from "../context";
 import { formatCell, formatInstantAt } from "../format";
+import { formatFull, formatHeadline } from "../headline";
 import { countOf, countText } from "./counts";
 import { Notes, valueColumn } from "./Notes";
 
@@ -104,17 +105,45 @@ function markedText(c: DrillCrumb, messages: Format["messages"]): string | undef
 	return undefined;
 }
 
+/**
+ * One field of a step over several: its value as that field reads. A text names itself
+ * ("Discount"); a number or a yes or no beside other fields' values does not ("1"), so it says
+ * its field ("Pause months: 1").
+ */
+function partText(part: DrillCrumb, format: Format, timeZone: string | undefined): string {
+	const text = crumbText(part, format, timeZone);
+	const bare = part.kind === "group" || part.kind === undefined;
+	return bare && isFigure(part.value) ? `${part.label}: ${text}` : text;
+}
+
+/** A text that is a number as a driver writes one: digits, a sign, a decimal point. */
+const DIGITS = /^-?\d+(?:\.\d+)?$/u;
+
+/**
+ * Whether a value reads as nothing alone beside other fields' values: a number, however it was
+ * sent (a number, an exact amount, the text of one), or a yes or no.
+ */
+function isFigure(value: DrillCrumb["value"]): boolean {
+	if (typeof value === "number" || typeof value === "boolean") return true;
+	if (typeof value === "string") return DIGITS.test(value);
+	return value !== null && "v" in value;
+}
+
 export function crumbText(c: DrillCrumb, format: Format, timeZone: string | undefined): string {
 	const { messages } = format;
 	if (c.parts !== undefined)
 		return c.parts
 			.filter((p) => p.kind !== "search")
-			.map((p) => crumbText(p, format, timeZone))
+			.map((p) => partText(p, format, timeZone))
 			.join(" · ");
 	const marked = markedText(c, messages);
 	if (marked !== undefined) return marked;
-	if (c.value === null) return messages.drillNone(c.label);
+	// No value, or an empty text: named by its field, as the row it was opened from names it.
+	if (c.value === null || c.value === "") return messages.drillNone(c.label);
 	if (c.kind === "time" && typeof c.value === "string") {
+		// Its day is cut in the answer's zone, which is not known until the answer comes: until
+		// then the step is named by its field, never by a day read in the reader's own zone.
+		if (timeZone === undefined) return c.label;
 		const date = formatInstantAt(c.value, c.grain ?? "day", format.locale, timeZone);
 		return bucketName(c.grain === "week" ? messages.drillWeekOf(date) : date, c.bucket, messages);
 	}
@@ -140,7 +169,7 @@ export function Crumbs(props: {
 						>
 							{i === props.path.length - 1 ? (
 								<span>
-									{c.kind === "group" && !c.parts && c.value !== null ? (
+									{c.kind === "group" && !c.parts && c.value !== null && c.value !== "" ? (
 										<small className="dd-sr-only">{c.label} </small>
 									) : null}
 									{crumbText(c, format, props.timeZone)}
@@ -185,6 +214,25 @@ function shareText(summary: DrillSummary, parent: string | undefined, format: Fo
 	return format.messages.drillShare(percent, share.of === "parent" ? parent : tile);
 }
 
+/**
+ * The panel's large number. Where it is rounded, the amount in full is a pointer away (its
+ * `title`) and in the page too, where a screen reader finds it: a `title` is a pointer's alone.
+ */
+function Headline({ shown, full }: { shown: string; full: string }) {
+	const id = useId();
+	if (shown === full) return <strong>{shown}</strong>;
+	return (
+		<>
+			<strong title={full} aria-describedby={id}>
+				{shown}
+			</strong>
+			<span id={id} className="dd-sr-only">
+				{full}
+			</span>
+		</>
+	);
+}
+
 /** The range of the time step a path reads in, the last one: the bucket's own, so far. */
 export const pathPeriod = (path: readonly DrillCrumb[]): ResolvedRange | undefined =>
 	path.flatMap((c) => [c, ...(c.parts ?? [])]).findLast((c) => c.bucket !== undefined)?.bucket;
@@ -205,7 +253,10 @@ export function Value({
 	onRefresh: () => void;
 }) {
 	const format = useDashboards();
-	const value = formatCell(summary.value, valueColumn(summary), format);
+	const value = formatFull(summary.value, valueColumn(summary), format);
+	// The panel's large number is a headline, as the tile's it was opened from: an amount of a
+	// thousand or more in whole units, and in full a pointer away.
+	const headline = formatHeadline(summary.value, valueColumn(summary), format);
 	const rows = rowsLine(summary, format);
 	const share = shareText(summary, parent, format);
 	const counted = sameCount(summary);
@@ -213,7 +264,7 @@ export function Value({
 	return (
 		<div className="dd-drill-value">
 			<p className="dd-drill-stat">
-				<strong>{value}</strong>
+				<Headline shown={headline} full={value} />
 				{label === undefined ? null : <span>{label}</span>}
 			</p>
 			{rows !== undefined && !counted ? <p>{rows}</p> : null}

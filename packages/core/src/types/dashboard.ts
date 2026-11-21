@@ -1,6 +1,7 @@
 import type { DisplayKind, DisplayOf } from "../document/display";
 import type { Display, Doc, LayoutItem, Scope, Tab, Widget } from "../document/types";
 import type { DimensionId, MeasureId, SourceNameOf } from "../model/define";
+import type { DimensionValueType } from "../model/member";
 import type { Model } from "../model/types";
 import type { StoredLockEntry } from "../query/compose";
 import type { Leaf, NodeId, StoredFilter } from "../query/filter";
@@ -107,6 +108,51 @@ type WidgetFor<M extends Model, K extends string> = K extends unknown
 		}
 	: never;
 
+/**
+ * Whether a dimension's definition holds values of type `T`, as `dimensionValueType` reads it: a
+ * number, a boolean or a time as declared, an expression as its `type`, and text for the rest.
+ * A definition the type checker does not know exactly may hold any.
+ */
+type Holds<D, T extends DimensionValueType> = T extends (
+	D extends { kind: infer K extends "number" | "boolean" | "time" }
+		? K
+		: D extends { kind: "expr"; type: infer E }
+			? E
+			: "string"
+)
+	? true
+	: false;
+
+/** The names of the dimensions in `Dims` that hold values of type `T`. */
+type NamesHolding<Dims, T extends DimensionValueType> = {
+	[D in keyof Dims & string]: Holds<Dims[D], T> extends true ? D : never;
+}[keyof Dims & string];
+
+/** Each source's dimensions that hold values of type `T`, by name. */
+type NamesHoldingIn<M extends Model, T extends DimensionValueType> = {
+	[K in SourceNameOf<M>]: NamesHolding<M["sources"][K]["dimensions"], T>;
+};
+
+/** A dimension id of the model, own or one join away, whose dimension holds values of type `T`. */
+type DimensionIdHolding<M extends Model, T extends DimensionValueType> = DimensionId<
+	M,
+	SourceNameOf<M>,
+	NamesHoldingIn<M, T>
+>;
+
+/**
+ * A filter control's fields: a dimension of the model, and the same field on other sources, each
+ * holding the same type of value, so one pick narrows every one of them. The types hold each
+ * field to the model and to one type of value. That each is on a source of its own they do not
+ * say: a second field on a source is refused when the server starts (`CONTROL_FIELD`).
+ */
+type FilterFields<M extends Model> = {
+	[T in DimensionValueType]: {
+		member: DimensionIdHolding<M, T>;
+		also?: readonly DimensionIdHolding<M, T>[];
+	};
+}[DimensionValueType];
+
 /** A control as it may be written: a date range's presets and bounds may leave `includeCurrent` out, as a query's range may. */
 type ControlWritten = Control extends infer C
 	? C extends { kind: "date_range" }
@@ -118,10 +164,13 @@ type ControlWritten = Control extends infer C
 		: C
 	: never;
 
-/** A control as it may be written; a filter control names a dimension of the model. */
+/**
+ * A control as it may be written; a filter control names a dimension of the model, and the same
+ * field on other sources.
+ */
 type ControlFor<M extends Model> = ControlWritten extends infer C
 	? C extends { kind: "filter" }
-		? Omit<C, "member"> & { member: DimensionId<M> }
+		? Omit<C, "member" | "also"> & FilterFields<M>
 		: C
 	: never;
 

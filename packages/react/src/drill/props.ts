@@ -7,12 +7,13 @@ import {
 	type ResultColumn,
 	roleOf,
 	type TileAnswer,
+	wholeAnswer,
 } from "@derive-to/dashboards-core";
 import type { KeyboardEvent, MouseEvent } from "react";
 import { groupName } from "../bucket-name";
 import { formatCell, isTotal } from "../format";
 import type { CellFormat, Messages } from "../messages";
-import { drillFrom } from "./state";
+import { drillFrom, type RowPlace } from "./state";
 
 /**
  * What a drillable mark spreads on its element: a button a click or Enter opens. It is one of
@@ -23,6 +24,8 @@ export type DrillMarkProps = {
 	role: "button";
 	tabIndex: -1;
 	"aria-label": string;
+	/** A note the mark is read with: on a tile not updated for these filters, the note that says so. */
+	"aria-describedby"?: string;
 	"data-drill": "";
 	"data-roving": "";
 	onClick: (event: MouseEvent) => void;
@@ -56,11 +59,15 @@ export type TileDrill = {
 	openAll: (entry?: string, view?: DrillView) => void;
 };
 
+type Rows = readonly (readonly ResultCell[])[];
+
 type Answer = {
 	columns: readonly ResultColumn[];
-	rows: readonly (readonly ResultCell[])[];
+	rows: Rows;
 	time?: TileAnswer["time"];
-	compare?: { rows: readonly (readonly ResultCell[])[] };
+	/** With `time.whole`: the whole range's rows, whose rows a number tile's figures are. */
+	whole?: { rows: Rows };
+	compare?: { rows: Rows; whole?: { rows: Rows } };
 	drill?: AnswerDrill;
 };
 
@@ -108,12 +115,30 @@ function position(rows: Answer["rows"], row: readonly ResultCell[]): number | un
 	return index.get(row);
 }
 
-function at(answer: Answer, row: Row): number | { previous: number } {
-	if (typeof row === "number") return Number.isInteger(row) && row < answer.rows.length ? row : -1;
-	const own = position(answer.rows, row);
-	if (own !== undefined) return own;
+/** A row found by identity among the rows sealed beside the answer's: the period before's, the whole's, or the period before's whole. */
+function besidePlace(answer: Answer, row: readonly ResultCell[]): RowPlace | undefined {
 	const previous = answer.compare && position(answer.compare.rows, row);
-	return previous === undefined ? -1 : { previous };
+	if (previous !== undefined) return { previous };
+	const whole = answer.whole && position(answer.whole.rows, row);
+	if (whole !== undefined) return { whole };
+	const before = answer.compare?.whole && position(answer.compare.whole.rows, row);
+	return before === undefined ? undefined : { previousWhole: before };
+}
+
+function at(answer: Answer, row: Row): RowPlace {
+	if (typeof row === "number") return Number.isInteger(row) && row < answer.rows.length ? row : -1;
+	return position(answer.rows, row) ?? besidePlace(answer, row) ?? -1;
+}
+
+/**
+ * The answer a row is named by: a whole row's cells are in the whole's columns, which have no
+ * time column, so it is named by those; any other row by the answer's own.
+ */
+function namedBy(answer: Answer, row: Row): Answer {
+	const place = at(answer, row);
+	const whole = typeof place === "object" && !("previous" in place);
+	const columns = whole ? wholeAnswer(answer)?.columns : undefined;
+	return columns === undefined ? answer : { ...answer, columns };
 }
 
 const warnedAboutCopy = new WeakSet<Answer>();
@@ -176,9 +201,24 @@ export function tileDrill(a: {
 		props: (row, entry, written) => {
 			const cells = typeof row === "number" ? answer.rows[row] : row;
 			if (cells === undefined || stateOf(row, entry) === undefined) return;
-			return markProps(markLabel(answer, cells, a.format, { entry, written }), () => {
+			return markProps(markLabel(namedBy(answer, row), cells, a.format, { entry, written }), () => {
 				open(row, entry);
 			});
+		},
+	};
+}
+
+/**
+ * The same drill, each mark it makes read with the element `id` names: the note of a tile not
+ * updated for these filters, so a screen reader moving from mark to mark hears that the value
+ * is from before, as a sighted reader sees the note above it.
+ */
+export function describedBy(drill: TileDrill, id: string): TileDrill {
+	return {
+		...drill,
+		props: (row, entry, written) => {
+			const marks = drill.props(row, entry, written);
+			return marks === undefined ? undefined : { ...marks, "aria-describedby": id };
 		},
 	};
 }

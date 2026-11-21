@@ -6,10 +6,10 @@ import {
 	type TileResult,
 	type TilesRequest,
 } from "@derive-to/dashboards-core";
-import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { createContext, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useDashboards } from "./context";
 import { type TileSource, tileKeys } from "./tile-keys";
-import { createTileStore, type Flight, launch, RETRY } from "./tile-store";
+import { createTileStore, type Flight, launch, RETRY, type Stale } from "./tile-store";
 
 export type { TileSource } from "./tile-keys";
 
@@ -58,6 +58,31 @@ function refreshNow(a: {
 }
 
 /**
+ * The widgets whose answer shown is not the one for the filters picked now, and why: the viewer
+ * is signed out, or the request failed and is asked again. A tile reads it here, so the
+ * dashboard's grid passes nothing new down to it.
+ */
+export const NotUpdatedContext = createContext<ReadonlyMap<string, Stale>>(new Map());
+
+/** No tile is stale: one map for every render. */
+const NOTHING_STALE: ReadonlyMap<string, Stale> = new Map();
+
+/**
+ * The same map as the render before while it holds the same widgets for the same reasons, so a
+ * tile that reads it draws again only when what it says changes, not each time the board draws.
+ */
+function useSameStale(stale: ReadonlyMap<string, Stale>): ReadonlyMap<string, Stale> {
+	const held = useRef({ text: "", stale: NOTHING_STALE });
+	const text = [...stale]
+		.map(([id, why]) => `${id}\u0000${why}`)
+		.toSorted()
+		.join("\u0001");
+	if (held.current.text !== text)
+		held.current = { text, stale: stale.size === 0 ? NOTHING_STALE : stale };
+	return held.current.stale;
+}
+
+/**
  * The answers read on the server for the tiles first shown, each under its key: only for the
  * live dashboard, which is what they were read for.
  */
@@ -74,21 +99,26 @@ function servedFor(
 	});
 }
 
-/** Each widget's answer to show, and which are still on their way. */
+/** Each widget's answer to show, which are still on their way, and which are not updated. */
 function collect(keys: ReadonlyMap<string, string>, store: ReturnType<typeof createTileStore>) {
 	const results = new Map<string, TileResult>();
 	const pending = new Set<string>();
+	const notUpdated = new Map<string, Stale>();
 	for (const [widgetId, key] of keys) {
 		const shown = store.shown(widgetId, key);
 		if (shown !== undefined) results.set(widgetId, shown);
 		if (!store.answered(key)) pending.add(widgetId);
+		const stale = store.stale(widgetId, key);
+		if (stale !== undefined) notUpdated.set(widgetId, stale);
 	}
-	return { results, pending };
+	return { results, pending, notUpdated };
 }
 
 /**
  * Tiles whose request got no answer ask again when the browser is back online, when the window
- * is focused, on a tile's Try again, and every 15 seconds while any is still failing.
+ * is focused, on a tile's Try again, and every 15 seconds while any failure may heal by waiting.
+ * The timer asks again only for those: a sign-in layer's refusal waits for the viewer to come
+ * back, signed in again, however many other tiles the timer asks for.
  */
 function useRetry(store: ReturnType<typeof createTileStore>, again: () => void) {
 	const latest = useRef(again);
@@ -96,12 +126,15 @@ function useRetry(store: ReturnType<typeof createTileStore>, again: () => void) 
 	useEffect(() => {
 		const retry = () => {
 			if (!store.hasFailed()) return;
-			store.retry();
+			store.forgetFailed();
 			latest.current();
+		};
+		const tick = () => {
+			if (store.forgetHealing()) latest.current();
 		};
 		const events = ["online", "focus", RETRY];
 		for (const name of events) globalThis.addEventListener(name, retry);
-		const timer = setInterval(retry, 15_000);
+		const timer = setInterval(tick, 15_000);
 		return () => {
 			for (const name of events) globalThis.removeEventListener(name, retry);
 			clearInterval(timer);
@@ -177,7 +210,9 @@ export function useTiles(a: {
 		};
 	}, [store]);
 	useRetry(store, again);
-	const { results, pending } = collect(keys, store);
+	const { results, pending, notUpdated } = collect(keys, store);
+	const sameNotUpdated = useSameStale(notUpdated);
 	useStaleCheck(results, signature, a.onStale);
-	return { results, pending };
+	/** A sign-in layer turned away some tile's request: the viewer's session may have ended. */
+	return { results, pending, notUpdated: sameNotUpdated, signedOut: store.signedOut() };
 }

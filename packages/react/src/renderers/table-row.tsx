@@ -27,7 +27,10 @@ function spans(cells: readonly ResultCell[]): { cell: ResultCell; at: number; sp
 	return out;
 }
 
-export type RowProps = Pick<CellAt, "format" | "measured" | "place" | "cards" | "time"> & {
+export type RowProps = Pick<
+	CellAt,
+	"format" | "measured" | "whole" | "place" | "cards" | "time"
+> & {
 	cells: readonly ResultCell[];
 	columns: readonly ResultColumn[];
 	/** Whether the total is the next row: this one's rule is then drawn in full. */

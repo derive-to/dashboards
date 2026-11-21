@@ -86,9 +86,45 @@ export type DrillMessages = {
 	drillCut: string;
 	/** A number's value in the period before: "Before: 30". */
 	drillBefore: (value: string) => string;
-	/** A number tile's change against the period before: "+17 from 0", or no change. */
-	beforeChange: (change: string, before: string) => string;
-	beforeSame: (before: string) => string;
+	/**
+	 * A number tile's change against the period before, in parts: which way it moved, said to a
+	 * screen reader beside the arrow ("up", "down"); a rate's change in points ("2.2 pts"); what
+	 * it moved from ("from 3,189"); that with the period's length when it is the period just
+	 * before ("3,189 in the 13 weeks before"); and no change.
+	 */
+	changeUp: string;
+	changeDown: string;
+	/**
+	 * A change for the better or the worse, where the model or the query says which way is
+	 * better: said beside the change, so its colour is never the only thing that says it.
+	 */
+	changeBetter: string;
+	changeWorse: string;
+	changePoints: (size: string) => string;
+	/** A move too small to write, by the least that is written: "less than 0.01 pts". */
+	changeUnder: (least: string) => string;
+	/**
+	 * The line under a headline number when it moved, as it is seen after its arrow: how far
+	 * (`size`), from what (`was`), and over which period when that is the one just before
+	 * (`days`, its length). A whole sentence, so a language can put its parts in its own order;
+	 * the size is set apart wherever the sentence puts it.
+	 */
+	changeSeen: (moved: { size: string; was: string; days: number | undefined }) => string;
+	/**
+	 * The same line in words alone, for a screen reader: which way it went too, the exact
+	 * change (`exact`, "+462") when the size is not it already, and whether that was for the
+	 * better or the worse (`better`) when the column says which way is better.
+	 */
+	changeSaid: (moved: {
+		way: "up" | "down";
+		size: string;
+		exact: string | undefined;
+		was: string;
+		days: number | undefined;
+		better?: "better" | "worse";
+	}) => string;
+	/** The line when the number did not move. */
+	changeNone: (same: { was: string; days: number | undefined }) => string;
 	/** A step that is the whole of the period before, in the breadcrumb. */
 	drillPeriodBefore: string;
 	/** The Items table's first column when the source names no noun. */
@@ -123,6 +159,27 @@ export const compareGroupLabel = (group: string) => `${group} · Compare groups`
 
 export const trendWindowLabel = (period: string) =>
 	`Chart covers ${period}. The total above covers all dates.`;
+
+/**
+ * What is said in brackets after a change's size: its exact amount where the size is not it,
+ * and whether it was for the better or the worse ("(+462, better)"); nothing where neither is.
+ */
+function aside(exact: string | undefined, better: "better" | "worse" | undefined): string {
+	const said = [exact, better].filter((part) => part !== undefined);
+	return said.length === 0 ? "" : ` (${said.join(", ")})`;
+}
+
+/** What a number moved from, and over which period when that is the one just before: "from 3,189 in the 13 weeks before". */
+const fromBefore = (was: string, days: number | undefined) =>
+	days === undefined ? `from ${was}` : `from ${was} ${spanBefore(days)}`;
+
+/** The period just before, by its length: whole weeks where it is, else days. */
+function spanBefore(days: number): string {
+	if (days === 1) return "the day before";
+	if (days === 365 || days === 366) return "in the year before";
+	if (days % 7 === 0 && days >= 14) return `in the ${String(days / 7)} weeks before`;
+	return `in the ${String(days)} days before`;
+}
 
 export const ENGLISH_DRILL: DrillMessages = {
 	drillTitle: "Analysis",
@@ -178,8 +235,16 @@ export const ENGLISH_DRILL: DrillMessages = {
 	drillSearch: "Search",
 	drillOnly: (numerator, count) => `Only ${numerator} (${count})`,
 	drillBefore: (value) => `Before: ${value}`,
-	beforeChange: (change, before) => `${change} from ${before}`,
-	beforeSame: (before) => `No change from ${before}`,
+	changeUp: "up",
+	changeDown: "down",
+	changeBetter: "better",
+	changeWorse: "worse",
+	changePoints: (size) => `${size} pts`,
+	changeUnder: (least) => `less than ${least}`,
+	changeSeen: ({ size, was, days }) => `${size} ${fromBefore(was, days)}`,
+	changeSaid: ({ way, size, exact, was, days, better }) =>
+		`${way} ${size}${aside(exact, better)} ${fromBefore(was, days)}`,
+	changeNone: ({ was, days }) => `No change ${fromBefore(was, days)}`,
 	drillPeriodBefore: "The period before",
 	drillItem: "Item",
 	drillCut: "Only the first rows of this answer open; narrow the filters to open the rest.",

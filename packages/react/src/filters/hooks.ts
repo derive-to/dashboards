@@ -9,6 +9,7 @@ import {
 import { useContext, useEffect, useMemo, useState } from "react";
 import useSWR from "swr";
 import { useDashboards } from "../context";
+import { signedOut } from "../failure-words";
 import { ScopeContext } from "../scope";
 
 export type FilterBarProps = {
@@ -17,6 +18,15 @@ export type FilterBarProps = {
 	onChange: (picks: Picks) => void;
 	/** The dashboard's own time zone when it sets one; calendar days are read in it. */
 	timezone?: string | undefined;
+	/**
+	 * The dates most of the tiles cover, as text: a range ("Aug 23 to Nov 20"), or
+	 * `messages.tileAllTime` ("All time") when most of them read every date, so it is words to
+	 * show, never dates to parse. The date control says them: in place of "Each widget's own"
+	 * when nothing is picked, and beside a pick that names no dates itself ("Last 30 days"). Left
+	 * out when the tiles share none; null while their answers are on their way, when the control
+	 * says neither.
+	 */
+	span?: string | null | undefined;
 };
 
 const LOOKUP_LIMIT = 24;
@@ -28,6 +38,8 @@ export type ValuesState = {
 	loading: boolean;
 	/** The last read failed (earlier values may still be shown); `retry` asks again. */
 	failed: boolean;
+	/** It failed because the viewer is signed out: asking again cannot pass until they sign in. */
+	signedOut: boolean;
 	retry: () => void;
 };
 const NONE: readonly Primitive[] = [];
@@ -77,11 +89,13 @@ export function useControlValues(
 	const search = options.search ?? "";
 	const fetched = useLookup(control, search, options.limit ?? LOOKUP_LIMIT);
 	const ownValues = useOwnValues(control.values, search);
-	if (ownValues !== null) return { values: ownValues, loading: false, failed: false, retry: noop };
+	if (ownValues !== null)
+		return { values: ownValues, loading: false, failed: false, signedOut: false, retry: noop };
 	return {
 		values: fetched.data?.values ?? NONE,
 		loading: fetched.isLoading,
 		failed: fetched.error !== undefined,
+		signedOut: signedOut(fetched.error),
 		retry: () => {
 			void fetched.mutate();
 		},

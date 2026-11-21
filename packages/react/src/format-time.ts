@@ -2,6 +2,7 @@ import {
 	type Grain,
 	isDateOnly,
 	lastIncludedMillisecond,
+	parseTextTime,
 	type ResolvedRange,
 	textMillis,
 } from "@derive-to/dashboards-core";
@@ -27,13 +28,23 @@ export function dateFormat(
 	return made;
 }
 
-const HOUR_MS = 3_600_000;
+const DATE_LABEL = /^\d{4}-\d{2}-\d{2}$/u;
 const STYLES = {
 	day: { month: "short", day: "numeric" },
 	dated: { month: "short", day: "numeric", year: "numeric" },
 	month: { month: "short", year: "numeric" },
 	year: { year: "numeric" },
 	hour: { dateStyle: "medium", timeStyle: "short" },
+	zone: { timeZoneName: "short" },
+	wall: {
+		year: "numeric",
+		month: "numeric",
+		day: "numeric",
+		hour: "numeric",
+		minute: "numeric",
+		second: "numeric",
+		hourCycle: "h23",
+	},
 } as const;
 
 function styleFor(grain: Grain, withYear = false): Intl.DateTimeFormatOptions {
@@ -42,41 +53,125 @@ function styleFor(grain: Grain, withYear = false): Intl.DateTimeFormatOptions {
 }
 
 /**
- * Text time as the millisecond it falls in, read as core reads it (`parseTextTime`, through
- * `textMillis`); none for what core refuses (no "2026-02-30") and for a time with no offset.
+ * An hour's label as an instant, read by the one grammar text time has (`parseTextTime`). A
+ * label that names no zone of its own ("2026-03-11 12:00:00", as a host's own rows may carry)
+ * is read as UTC: read on the wall of the machine that draws it, a server and a browser would
+ * write different hours. A label that is not a time is no instant, and stays as sent.
  */
-export function instantOf(text: string): Date | undefined {
-	const read = textMillis(text);
-	return read === undefined || read.wall ? undefined : new Date(read.ms);
-}
-
-/** The hour format in a zone; none when the runtime's zone database does not know the zone. */
-function hourClock(locale: string | undefined, timeZone: string | undefined) {
-	try {
-		return dateFormat(locale, STYLES.hour, timeZone);
-	} catch (error) {
-		if (error instanceof RangeError) return null;
-		throw error;
-	}
+function hourInstant(label: string): Date | undefined {
+	const micros = parseTextTime(label) ?? parseTextTime(`${label}Z`);
+	return micros === undefined ? undefined : new Date(Number(micros / 1000n));
 }
 
 /**
- * An hour bucket's name in a zone: its date and clock time, plus the zone's short name at it
- * ("1:00 AM PDT", "1:00 AM PST") when the zone's clock reads that hour twice, as at the hour a
- * clock change repeats (core makes it two buckets), so the two never read alike. In a zone the
- * runtime does not know, the label (a UTC instant) is given back as sent.
+ * A text as an instant, for every namer here: a time by the one grammar text time has, one
+ * that names no zone read as UTC (`hourInstant`); else a calendar date alone, which is its
+ * first instant in UTC, read as core reads a date (`textMillis`). Anything else is no instant:
+ * what core refuses ("2026-02-30") comes back as it was sent.
  */
-function nameHour(label: string, locale: string | undefined, timeZone: string | undefined) {
-	const date = instantOf(label);
-	const clock = hourClock(locale, timeZone);
-	if (date === undefined || clock === null) return label;
-	const name = clock.format(date);
-	const at = date.getTime();
-	if (clock.format(at - HOUR_MS) !== name && clock.format(at + HOUR_MS) !== name) return name;
-	const zone = dateFormat(locale, { timeZoneName: "short" }, timeZone)
+export function instantOf(text: string): Date | undefined {
+	const timed = hourInstant(text);
+	if (timed !== undefined || !DATE_LABEL.test(text)) return timed;
+	const day = textMillis(text);
+	return day === undefined ? undefined : new Date(day.ms);
+}
+
+const DAY_MS = 86_400_000;
+
+/** A zone's offset from UTC at an instant, in milliseconds, read off the wall clock Intl gives there. */
+function offsetAt(date: Date, timeZone?: string): number {
+	const parts = dateFormat("en-US", STYLES.wall, timeZone).formatToParts(date);
+	const read = (type: Intl.DateTimeFormatPartTypes) =>
+		Number(parts.find((part) => part.type === type)?.value ?? 0);
+	const wall = Date.UTC(
+		read("year"),
+		read("month") - 1,
+		read("day"),
+		read("hour"),
+		read("minute"),
+		read("second"),
+	);
+	return wall - Math.floor(date.getTime() / 1000) * 1000;
+}
+
+/** Whether each UTC day asked of a zone is steady (`steady`), kept: every hour of a day asks the same. */
+const STEADY = new Map<string, Map<number, boolean>>();
+const DAYS_KEPT = 4096;
+
+/**
+ * Whether no clock changes within a day either side of an instant: its zone's offset is the
+ * same at the midnights around it. Nearly every hour of a year is so, and is named by one
+ * format of its own with no look at its neighbours.
+ */
+function steady(date: Date, timeZone?: string): boolean {
+	const day = Math.floor(date.getTime() / DAY_MS);
+	const zone = timeZone ?? "";
+	const days = STEADY.get(zone) ?? new Map<number, boolean>();
+	const kept = days.get(day);
+	if (kept !== undefined) return kept;
+	const [first = 0, ...rest] = [day - 1, day, day + 1, day + 2].map((other) =>
+		offsetAt(new Date(other * DAY_MS), timeZone),
+	);
+	const calm = rest.every((offset) => offset === first);
+	if (days.size >= DAYS_KEPT) days.clear();
+	days.set(day, calm);
+	STEADY.set(zone, days);
+	return calm;
+}
+
+/**
+ * Where an instant's twin would be, if a clock change repeats its wall time: as far before it
+ * as the clock was set back in the day before, and as far after it as the clock is set back in
+ * the day after. Whatever the zone sets its clock back by: an hour nearly everywhere, half an
+ * hour on Lord Howe Island, two hours at Troll station. No clock change near, no twin.
+ */
+function twinsOf(date: Date, timeZone?: string): Date[] {
+	const at = offsetAt(date, timeZone);
+	const before = offsetAt(new Date(date.getTime() - DAY_MS), timeZone) - at;
+	const after = at - offsetAt(new Date(date.getTime() + DAY_MS), timeZone);
+	return [-Math.max(0, before), Math.max(0, after)]
+		.filter((by) => by !== 0)
+		.map((by) => new Date(date.getTime() + by));
+}
+
+/** The zone's short name at an instant ("EDT"), in the locale; none when Intl gives none. */
+const zoneName = (date: Date, locale?: string, timeZone?: string) =>
+	dateFormat(locale, STYLES.zone, timeZone)
 		.formatToParts(date)
 		.find((part) => part.type === "timeZoneName")?.value;
-	return zone === undefined ? name : `${name} ${zone}`;
+
+/**
+ * An hour as its date and clock time on the wall. The hour a clock change repeats reads twice
+ * alike there ("Nov 1, 2026, 1:00 AM"), so each of the two also says its zone's short name at
+ * its instant ("1:00 AM EDT", "1:00 AM EST"), however far the clock is set back; every other
+ * hour says the wall time alone.
+ */
+function hourText(date: Date, locale?: string, timeZone?: string): string {
+	const wall = dateFormat(locale, STYLES.hour, timeZone);
+	const text = wall.format(date);
+	if (steady(date, timeZone)) return text;
+	const repeated = twinsOf(date, timeZone).some((twin) => wall.format(twin) === text);
+	const zone = repeated ? zoneName(date, locale, timeZone) : undefined;
+	return zone === undefined ? text : `${text} ${zone}`;
+}
+
+/**
+ * An hour bucket's name in a zone, the one name every table, list, drill and chart gives it:
+ * its date and clock time there, with the zone's short name where a clock change repeats the
+ * hour (`hourText`). With no zone to read it in it stays as sent: read in whatever zone the
+ * code runs in, a server and a browser would write it differently. So does an hour in a zone
+ * that is none, and a label that is not a time.
+ */
+function nameHour(label: string, locale: string | undefined, timeZone: string | undefined) {
+	const instant = timeZone === undefined ? undefined : hourInstant(label);
+	if (instant === undefined) return label;
+	try {
+		return hourText(instant, locale, timeZone);
+	} catch (failure) {
+		// A zone that is none (Intl refuses it): the hour as sent, not a tile that does not draw.
+		if (failure instanceof RangeError) return label;
+		throw failure;
+	}
 }
 
 /** How a bucket is named: in the dashboard's zone (an hour), and with its year (a day or week). */
@@ -86,7 +181,8 @@ export type BucketAt = { timeZone?: string | undefined; withYear?: boolean };
  * A time bucket's label for a person, the one name every table and chart gives it: "Nov 2" for
  * a day or week, "Jun 2026" for a month or the month a (possibly fiscal) quarter starts. A date
  * label names a calendar date, so it is formatted as that date, not as an instant in any zone.
- * An hour's label is an instant, named in the zone (the viewer's when none) by `nameHour`.
+ * An hour's label is an instant, named in the zone given by `nameHour`, and left as sent with
+ * none.
  */
 export function formatBucket(
 	label: string,
@@ -110,8 +206,10 @@ export function formatInstant(text: string, locale?: string, timeZone?: string):
 
 /**
  * The bucket an instant starts, named at its grain in a zone, as a chart names it: "Nov 9" for
- * a day or week, "Jul 2026" for a month, and a date with its clock time for an hour. A text
- * that is not a time is given back as it is, as `formatInstant` gives it.
+ * a day or week, "Jul 2026" for a month, and a date with its clock time for an hour, with its
+ * zone's short name where a clock change repeats that hour. A time that names no zone of its
+ * own is read as UTC, never in the zone the code runs in. A text that is not a time is given
+ * back as it is, as `formatInstant` gives it.
  */
 export function formatInstantAt(
 	text: string,
@@ -120,10 +218,15 @@ export function formatInstantAt(
 	timeZone?: string,
 ): string {
 	const date = instantOf(text);
-	return date === undefined ? text : dateFormat(locale, styleFor(grain), timeZone).format(date);
+	if (date === undefined) return text;
+	if (grain === "hour") return hourText(date, locale, timeZone);
+	return dateFormat(locale, styleFor(grain), timeZone).format(date);
 }
 
-/** The included calendar days in a receipt, shared by tiles and every drill view. */
+/**
+ * The included calendar days in a receipt, shared by tiles and every drill view: its first day
+ * to its last, or the one day when it is one ("Nov 1", not "Nov 1 to Nov 1").
+ */
 export function formatPeriod(
 	range: ResolvedRange,
 	format: { locale?: string | undefined; messages: Messages },
@@ -135,5 +238,6 @@ export function formatPeriod(
 	const year = dateFormat(format.locale, STYLES.year, timeZone);
 	const crossesYear = year.format(first) !== year.format(last);
 	const day = dateFormat(format.locale, styleFor("day", crossesYear), timeZone);
-	return format.messages.drillRange(day.format(first), day.format(last));
+	const [from, to] = [day.format(first), day.format(last)];
+	return from === to ? from : format.messages.drillRange(from, to);
 }

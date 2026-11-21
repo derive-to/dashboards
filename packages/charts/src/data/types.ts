@@ -132,6 +132,17 @@ export type Env = {
 	measure: TextMeasurer;
 	locale?: string;
 	words?: Words;
+	/**
+	 * Only the height the picture asks for is wanted (`Scene.natural`), to size a box that cannot
+	 * be measured yet. A chart of rows lying down then lays no row out: it answers with its
+	 * header alone and that height, and says nothing of its rows. It is the height the chart asks
+	 * for laid out wherever it has room across for its rows; whether a width has that room is
+	 * known only by laying it out, so a chart too narrow to draw a row is still asked for its
+	 * rows' height here. A grid's answer turns on the width asked at, since its width sets how
+	 * many rows its cells allow, and so does small multiples', since their width sets how many
+	 * panels stand across. A chart that fills any height asks for none, and is laid out as ever.
+	 */
+	sizing?: boolean;
 };
 
 /** What a chart says of itself, drawn inside it so a saved picture stands alone. */

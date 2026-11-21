@@ -1,7 +1,8 @@
 import { renderSvg, type Scene, tableMeasure } from "@derive-to/dashboards-charts";
 import { useId, useMemo, useState, useSyncExternalStore } from "react";
 import type { ChartProps } from "./Chart";
-import type { Size } from "./useSize";
+import type { Boxed } from "./pointer";
+import { type Size, useSize } from "./useSize";
 
 // The scene a chart shows, and the words it says before it has one. A scene is laid out for a
 // size, so a chart whose box is still to be measured has no picture. On a server that is all
@@ -15,11 +16,15 @@ import type { Size } from "./useSize";
 /** What a scene is drawn from: the chart's `draw`, and how its text is measured and worded. */
 type Drawing = Pick<ChartProps, "draw" | "measure" | "locale" | "words">;
 
+/** A size to lay a scene out for, or to ask only how tall the picture would be (`Env.sizing`). */
+type Room = Size & { sizing?: true };
+
 /** The scene for a size, none for no size; made again only when the size, `draw` or how text is read changes. */
-function useDrawn(props: Drawing, size: Size | undefined) {
+function useDrawn(props: Drawing, room: Room | undefined) {
 	const { draw, measure = tableMeasure, locale, words } = props;
-	const width = size?.width;
-	const height = size?.height;
+	const width = room?.width;
+	const height = room?.height;
+	const sizing = room?.sizing === true;
 	return useMemo(
 		() =>
 			width === undefined || height === undefined
@@ -30,8 +35,9 @@ function useDrawn(props: Drawing, size: Size | undefined) {
 						measure,
 						...(locale === undefined ? {} : { locale }),
 						...(words === undefined ? {} : { words }),
+						...(sizing ? { sizing } : {}),
 					}),
-		[draw, width, height, measure, locale, words],
+		[draw, width, height, measure, locale, words, sizing],
 	);
 }
 
@@ -57,19 +63,45 @@ function useServerMarkup() {
 const positiveOr = (value: number | undefined, fallback: number) =>
 	value !== undefined && value > 0 ? value : fallback;
 
+/** The room a chart is laid out for before its box is measured: the size given, a usual tile's for what was not. */
+const roomOf = (props: ChartProps): Size => ({
+	width: positiveOr(props.width, USUAL.width),
+	height: positiveOr(props.height, USUAL.height),
+});
+
+/** Whether a box was measured to have no room: a chart in a hidden tab. */
+const isCollapsed = (size: Size | undefined) =>
+	size !== undefined && (size.width <= 0 || size.height <= 0);
+
 /**
- * A chart's scene for its size, and the scene whose words it says: its own, or before its box
- * is measured, on a server and over a server's markup, one laid out only to be read.
+ * The height a chart told to fit asks for before it has a scene to read it off: its kind is
+ * asked only how tall it would be (`Env.sizing`), which lays no row out.
  */
-export function useScenes(props: ChartProps, size: Size | undefined) {
-	const collapsed = size !== undefined && (size.width <= 0 || size.height <= 0);
+function useAsked(props: ChartProps, said: Scene | undefined) {
+	const unsized = props.fit === true && said === undefined;
+	const sized = useDrawn(props, unsized ? { ...roomOf(props), sizing: true } : undefined);
+	return (said ?? sized)?.natural;
+}
+
+/**
+ * A chart's scene for the size its stage is measured at; the scene whose words it says: its
+ * own, or before its box is measured, on a server and over a server's markup, one laid out only
+ * to be read; and the height its picture asks for (`Scene.natural`), when its kind says one.
+ *
+ * A chart told to fit is as tall as its picture asks from its first paint, so the page does not
+ * jump when the picture comes. Mounted in a browser, it has no scene to read that height off
+ * before its box is measured, so it asks its kind for the height alone. Its stage is then that
+ * tall when it is measured, and the one scene laid out is the one drawn.
+ */
+export function useScenes(props: ChartProps, stage: Boxed<HTMLElement>) {
+	const size = useSize(stage, { width: props.width, height: props.height });
+	const collapsed = isCollapsed(size);
 	const scene = useDrawn(props, collapsed ? undefined : size);
 	const served = useServerMarkup();
 	const unread = scene === undefined && (served || collapsed);
-	const width = positiveOr(props.width, USUAL.width);
-	const height = positiveOr(props.height, USUAL.height);
-	const read = useDrawn(props, unread ? { width, height } : undefined);
-	return { scene, said: scene ?? read };
+	const read = useDrawn(props, unread ? roomOf(props) : undefined);
+	const said = scene ?? read;
+	return { scene, said, asked: useAsked(props, said) };
 }
 
 /** The picture as SVG text, its ids named under this chart's own, so two never share one. */

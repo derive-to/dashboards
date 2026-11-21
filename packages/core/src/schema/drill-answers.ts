@@ -21,6 +21,8 @@ export const queryDrill = sealedAnswer
 	.extend({
 		execution: z.string(),
 		previous: sealedAnswer.exactOptional(),
+		whole: sealedAnswer.exactOptional(),
+		previousWhole: sealedAnswer.exactOptional(),
 		code: reason.exactOptional(),
 		reason: z.string().exactOptional(),
 	})

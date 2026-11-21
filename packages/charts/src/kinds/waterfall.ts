@@ -4,7 +4,7 @@ import type { Env, Header, Measure, ValueIn } from "../data/types";
 import { bare, headerNodes } from "../layout/frame";
 import type { Scene } from "../scene/types";
 import { seriesPaint } from "../theme";
-import { hasRoom, leftOf, leftOut, rowsMore, rowsZero, wantsOf } from "./row-chart";
+import { hasRoom, leftOf, leftOut, rowsMore, rowsZero, sizingOf, wantsOf } from "./row-chart";
 import { cleaned, type WaterfallStep as Given, walked } from "./waterfall-data";
 import { layoutOf } from "./waterfall-layout";
 import { joinNodes, rowNodes, type WaterfallAt } from "./waterfall-marks";
@@ -48,6 +48,10 @@ export function waterfallChart(
 	checkInput({ what: "steps", data: given }, options, env, { known: KEYS, needs: ["measure"] });
 	const { measure } = options;
 	const rows = walked(cleaned(given));
+	if (env.sizing === true) {
+		const drawn = rows.some(({ leg }) => leg.known);
+		return sizingOf(env, { header: options }, { count: rows.length, drawn });
+	}
 	const layout = layoutOf(rows, options, env);
 	const { frame, reach, x, kept, moreSlot, drawn, numbers, plot } = layout;
 	const { points } = options;
@@ -67,6 +71,7 @@ export function waterfallChart(
 		width: env.width,
 		height: env.height,
 		plot,
+		natural: frame.natural,
 		summary,
 		...leftOf(left),
 		...wantsOf(frame),

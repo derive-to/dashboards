@@ -39,6 +39,26 @@ picker, × removes it. An unset filter is a quiet dashed chip, "Status"; click i
 only offers what the control's `ops` allow: no "is not" without `notEquals`/`notIn`, one value at
 a time without `in`, no "is not None" without `set`.
 
+**One filter, several sources.** A filter narrows the tiles whose source has its field
+(`member`), and each other tile says "Not filtered by Plan" under its title. Where several
+sources each carry the same field (a plan on sessions, on invoices and on saves), name them all
+on the one control, and it reaches the tiles of each:
+
+```ts
+{ id: "plan", label: "Plan", kind: "filter", member: "session.plan", also: ["invoice.plan", "save.plan"],
+	ops: ["equals", "in"], values: "lookup", multi: true },
+```
+
+A tile is narrowed through the first of `member` and `also` that its source can read, so their
+order is the precedence; a tile whose source reads none of them reports the pick dropped. The
+control's label, type and listed values are `member`'s, so put first the source that has every
+value. Each name must be a field of the model, on a source no other name of the control is on,
+and hold the same type of value as `member` (a text field read through a join, a bucket's labels
+and a text expression all hold text, so they mix with a text field). With `defineDashboard`, an
+`also` field of another type does not compile. A dashboard in code that gets one wrong stops the
+server (`DOCUMENT_INVALID`), and an edit that adds one is refused (`EDIT_REFUSED`), each naming
+the field with the issue `CONTROL_FIELD` and, for a typo, the field it most likely meant.
+
 **Lots of filters.** The first four filters the dashboard declares stay on the bar (`pinned`); the
 rest wait in the **Filter** menu, which shows how many it holds (`+3`). A filter set from the menu
 joins the bar and stays for the visit, even after it is cleared, so chips never jump while someone
@@ -56,9 +76,25 @@ field is empty ("is not None", with `set`: rows where it has a value). None stan
 value replaces it.
 
 **Dates.** Presets beside a two-month calendar. "Each widget's own" leaves every widget its own
-range. Calendar picks travel as plain days (`2026-10-01`) and the server reads them in the
+range. The control says the dates the dashboard is showing: with nothing picked, the dates most
+of its tiles cover ("Aug 23 to Nov 20") in place of "Each widget's own", which it says only when
+the tiles share none (quieter than a pick to the eye, and "showing Aug 23 to Nov 20" to a screen
+reader, `messages.filterBar.datesShowing`, so they are not taken for one); beside a preset, the dates it came to ("Last 30 days", then "Oct 22 to Nov
+20" in quieter type). Those are the dates of the answers the tiles have now: after a pick of
+other dates the control says it is waiting where the dates will be ("…" to the eye, "loading
+dates" to a screen reader, `messages.filterBar.datesLoading`) until most of the tiles have
+answered alike, never the dates of the pick before and never the first tile's alone; a
+filter's pick, which changes no dates, leaves them as they are. On a phone the
+control is the first pill of the filter row, set or not, and says the same there and in the
+sheet of every filter. "Most" is more than half of the tiles that read their data, the tiles
+that read every date among them: a dashboard of one tile says that tile's dates, and one where
+most tiles read every date (lifetime figures) says "All time", once, in the same place. A tile
+that covers other dates says its own under its title, and wherever the dashboard says a range
+of dates, or dates are picked, a tile that reads every date whatever is picked says "All time"
+(`messages.tileAllTime`). Calendar picks travel as plain days (`2026-10-01`) and the server reads them in the
 dashboard's time zone, which the picker names ("Days in America/New York"); "today" is today
-there too, so a range never shifts by a day. Future days can be picked, for scheduled work.
+there too, so a range never shifts by a day. A day after today cannot be picked, unless the bar
+is given `futureDays` for a dashboard of scheduled work (see the options below).
 
 **Numbers.** Quick picks from the field's `buckets` and a min and max, checked before they apply:
 finite numbers only, and only the boxes the control's `ops` give (a minimum for `gte`/`gt`, a
@@ -166,7 +202,14 @@ reset's element rules, and your own rules on `dd-*` classes win when they come l
 
 ## Options
 
-`FilterBar` takes options beside its props. Wrap it once and give it to the provider:
+`FilterBar` takes options beside its props. Pass them on the dashboard, with nothing to wrap:
+
+```tsx
+<Dashboard id="default:acme" filterBar={{ shortcuts: false, pinned: 6 }} />
+```
+
+Or, for every dashboard at once and for options that are components, wrap the bar and give it
+to the provider:
 
 ```tsx
 import { FilterBar, type FilterBarProps } from "derive-dashboards/react";
@@ -193,6 +236,13 @@ function MyFilterBar(props: FilterBarProps) {
 
 - `pinned`: how many filters, in the dashboard's order, show as chips before the rest wait in the
   menu. Default 4. `0` keeps every unset filter in the menu; `Infinity` shows them all.
+- `shortcuts`: whether the bar takes its two keys, F to open the Filter menu and Shift+F to
+  remove the last filter. On by default; pass `false` on a page with keys of its own, and the
+  Filter button shows no key.
+- `futureDays`: whether a day after today can be picked in the date control's calendar. Off by
+  default: days to come are dimmed, the arrow keys stop at today, and there is no month to turn
+  to past this one. Today is the dashboard's, in the zone its days are read in. Pass `true` for a
+  dashboard of what is planned (renewals, bookings).
 - `icons`: an icon per control id: any component taking `className`, such as one from
   lucide-react. None by default.
 - `renderMark`: what sits before a value, such as an avatar. Return `undefined` to keep the
@@ -204,8 +254,10 @@ function MyFilterBar(props: FilterBarProps) {
 
 Every word the bar shows is in `messages`. Date presets use `messages.range`, Reset uses
 `messages.reset`, and the bar's own words are `messages.filterBar` (any of `ENGLISH_FILTERS`):
-operators, None, Yes and No, number quick picks, Undo lines, errors, and the menu's `grammar` (the
-typed words for "not" and for dates). Dates and calendar names follow the provider's `locale`.
+operators, None, Yes and No, number quick picks, Undo lines, errors, the count on the Filter
+button (`moreFilters`), what a list of values says when it could not be read (`valuesFailed`,
+and `valuesSignedOut` where the viewer is signed out, with no Retry) or has none (`noValues`),
+and the menu's `grammar` (the typed words for "not" and for dates). Dates and calendar names follow the provider's `locale`.
 
 ```tsx
 <DashboardsProvider
@@ -241,7 +293,9 @@ npx derive-dashboards add filter-bar
 It needs a shadcn/ui app (a `components.json`) on Base UI or Radix; it reads which from
 `components.json` and says so, refuses a React Aria app with the alternatives, and elsewhere says the
 built-in bar is already there. It writes `components/filter-bar.tsx`, which is your code from then on, and prints the
-one line to add: `components={{ FilterBar: DashboardFilterBar }}`. It takes the same options and
+one line to add: `components={{ FilterBar: DashboardFilterBar }}`. It takes options of its own
+(`icons`, `renderMark`, `formatValue`) and `futureDays`, which `<Dashboard filterBar>` reaches it
+with as it does the built-in bar; its calendar reads today in the dashboard's zone. It
 makes picks through the same `filterRules`, so the operators, None, numbers and suggestions behave
 alike. Its look is shadcn's (Button, Popover, Command, Calendar), its words are English in the
 file (edit them there; `messages.filterBar` is for the built-in bar), and its overlays are
@@ -252,7 +306,24 @@ put your changes back from the diff).
 ## Your own bar
 
 `components.FilterBar` takes any component with `FilterBarProps` (`controls`, `picks`,
-`onChange`, `timezone`). It is mounted where the built-in bar is: in the header, in
+`onChange`, `timezone`, and `span`: the dates most tiles cover, as text, for your date control
+to say (a range, or "All time", `messages.tileAllTime`, when most tiles read every date: words
+to show, never dates to parse); undefined when the tiles share none, and null while their answers to another tab or to
+other dates are still on their way, when it should say neither). A bar that says `span` tells
+the dashboard so with `useSaysDates()`, and the dashboard then leaves the dates out under its
+tabs; a bar that does not keeps that line, so the dates are always said somewhere, and once:
+
+```tsx
+import { type FilterBarProps, useSaysDates } from "derive-dashboards/react";
+
+function MyBar({ controls, picks, onChange, span }: FilterBarProps) {
+	useSaysDates();
+	/* a date control that reads `span` */
+}
+```
+
+The built-in bar calls it, so a bar that only wraps the built-in one to pass options need not;
+the shadcn copy calls it too. It is mounted where the built-in bar is: in the header, in
 `.dd-header-controls`, at the end of the title's row beside Share and Edit, as wide as its
 content. A bar of yours that wants a line of its own takes one with a rule of yours:
 
@@ -264,7 +335,9 @@ content. A bar of yours that wants a line of its own takes one with a rule of yo
 ```
  What the built-in bar uses is exported:
 
-- `useControlValues(control, { search, limit })`: a control's values, searched on the server.
+- `useControlValues(control, { search, limit })`: a control's values, searched on the server,
+  with `failed` and `retry`, and `signedOut` where the read found the viewer signed out, when
+  asking again cannot pass.
 - `useFilterFields(controls)`: each control's field from the model: type, tones, buckets, unit.
 - `filterRules`: the bar's rules apart from its look, all aware of each control's `ops`:
   `toggled`, `flipped`, `canFlip`, `nonePick`, `numberDraft`, `numberSides`, `daysPick`,

@@ -1,4 +1,4 @@
-import { formatCell, formatInstantAt } from "@derive-to/dashboards-react";
+import { formatCell } from "@derive-to/dashboards-react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { BarTile, LineTile } from "../src/index";
@@ -20,9 +20,6 @@ const texts = (selector: string) =>
 		cell.textContent.replaceAll(/\s/gu, " "),
 	);
 const tip = (container: HTMLElement) => container.querySelector(".dd-c-tip")?.textContent;
-/** An hour of the Los Angeles night as the dashboards name it, spaces made plain. */
-const hour = (instant: string) =>
-	formatInstantAt(instant, "hour", "en-US", "America/Los_Angeles").replaceAll(/\s/gu, " ");
 
 describe("a rate split by category", () => {
 	it("names its measure by its column and then the part drawn, in the summary, table and tooltip", () => {
@@ -70,13 +67,13 @@ describe("a split of a measure that does not add up", () => {
 });
 
 describe("the hour a clock change repeats", () => {
-	it("is named twice apart by its zone's short name, every other hour as the dashboards name it", () => {
+	it("is named twice apart by its zone's short name, every other hour by its wall time alone", () => {
 		render(<LineTile {...tileProps(losAngelesNight, "line")} />);
 		expect(texts("tbody th")).toEqual([
-			hour("2026-11-01T07:00:00Z"),
-			`${hour("2026-11-01T08:00:00Z")} PDT`,
-			`${hour("2026-11-01T09:00:00Z")} PST`,
-			hour("2026-11-01T10:00:00Z"),
+			"Nov 1, 2026, 12:00 AM",
+			"Nov 1, 2026, 1:00 AM PDT",
+			"Nov 1, 2026, 1:00 AM PST",
+			"Nov 1, 2026, 2:00 AM",
 		]);
 	});
 

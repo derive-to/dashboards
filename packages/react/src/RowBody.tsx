@@ -12,7 +12,12 @@ export type RowContent = {
 	/** After the text: one number. */
 	value?: string | undefined;
 	valueLabel?: string | undefined;
+	/** The value in full, a pointer away, where it is written short ("41 min. ago"). */
+	valueTitle?: string | undefined;
 };
+
+/** A value of this many characters or fewer keeps its place at the end of a narrow row. */
+const BRIEF = 12;
 
 /** A list tile can carry a leading avatar and a trailing measure beside its title. */
 export function RowBody({ row }: { row: RowContent }): ReactNode {
@@ -25,10 +30,16 @@ export function RowBody({ row }: { row: RowContent }): ReactNode {
 			)}
 			<span className="dd-lines-text">
 				<strong className="dd-lines-title">{row.title}</strong>
-				<span className="dd-lines-sub">{row.meta.join(" · ")}</span>
+				{row.meta.length === 0 ? null : (
+					<span className="dd-lines-sub">{row.meta.join(" · ")}</span>
+				)}
 			</span>
 			{row.value === undefined ? null : (
-				<span className="dd-lines-meta">
+				<span
+					className="dd-lines-meta"
+					title={row.valueTitle}
+					data-brief={row.value.length <= BRIEF ? "true" : undefined}
+				>
 					{row.valueLabel !== undefined && <span className="dd-sr-only">{row.valueLabel} </span>}
 					{row.value}
 				</span>

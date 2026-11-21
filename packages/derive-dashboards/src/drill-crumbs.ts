@@ -19,6 +19,23 @@ function fieldLabel(o: Opened, member: string): string {
 }
 
 /**
+ * A step over some fields as a breadcrumb. One field is that field and its value. Several (a row
+ * of a tile grouped by two or more) are listed as parts, each with its own value, so the page
+ * names each as its field reads: an empty one by its field ("No coupon"), a number or a flag in
+ * the reader's words. Joined into one text here, an empty value read "null".
+ */
+export function groupCrumb(fields: readonly Pick<DrillCrumb, "label" | "value">[]): DrillCrumb {
+	const [only] = fields;
+	if (fields.length === 1 && only !== undefined) return { ...only, kind: "group" };
+	return {
+		label: fields.map((field) => field.label).join(" · "),
+		value: null,
+		kind: "group",
+		parts: fields.map((field) => ({ ...field, kind: "group" })),
+	};
+}
+
+/**
  * One step as a breadcrumb: its fields and its values; a time point with its grain and the part
  * of it the window reads (`range`), so the panel says "so far" of a week still running.
  */
@@ -41,36 +58,33 @@ function crumbOf(o: Opened, step: DrillStep, range: ResolvedRange | undefined): 
 		};
 	if ("search" in step)
 		return { label: fieldLabel(o, step.search.member), value: step.search.text, kind: "search" };
-	const [only] = step.group;
-	const value =
-		step.group.length === 1 && only !== undefined
-			? only.value
-			: step.group.map((g) => String(g.value)).join(" · ");
-	return {
-		label: step.group.map((g) => fieldLabel(o, g.member)).join(" · "),
-		value,
-		kind: "group",
-	};
+	return groupCrumb(step.group.map((g) => ({ label: fieldLabel(o, g.member), value: g.value })));
 }
 
-/** One selection as a breadcrumb: its one step, its steps as parts, or a total. */
-function selectionCrumb(o: Opened, selection: Selection): DrillCrumb {
-	const previous = selection.previous === true ? { previous: true as const } : {};
-	const range = selection.previous === true ? o.pinned.compare : o.pinned.range;
-	const parts = selection.steps.map((step) => crumbOf(o, step, range));
-	const [only] = parts;
-	if (only === undefined) return { label: "", value: null, kind: "total", ...previous };
-	if (parts.length === 1) return { ...only, ...previous };
+/**
+ * The steps of one selection as one breadcrumb: its one step, its steps as parts, or a total.
+ * A crumb's parts are one level deep, so a step over several fields gives its fields as the
+ * selection's own parts, beside the other steps, never as parts inside a part.
+ */
+export function selectionOf(steps: readonly DrillCrumb[]): DrillCrumb {
+	const [only] = steps;
+	if (only === undefined) return { label: "", value: null, kind: "total" };
+	if (steps.length === 1) return only;
+	const parts = steps.flatMap((step) => step.parts ?? [step]);
 	const shown = parts.filter((p) => p.kind !== "search");
 	const [head] = shown;
-	if (shown.length === 1 && head !== undefined) return { ...head, parts, ...previous };
-	return {
-		label: shown.map((p) => p.label).join(" · "),
-		value: null,
-		kind: "group",
-		parts,
-		...previous,
-	};
+	if (shown.length === 1 && head !== undefined) return { ...head, parts };
+	return { label: shown.map((p) => p.label).join(" · "), value: null, kind: "group", parts };
+}
+
+/**
+ * One selection as a breadcrumb, marked when it is of the period before. A time step reads the
+ * part of its bucket that selection's own window covers.
+ */
+function selectionCrumb(o: Opened, selection: Selection): DrillCrumb {
+	const range = selection.previous === true ? o.pinned.compare : o.pinned.range;
+	const crumb = selectionOf(selection.steps.map((step) => crumbOf(o, step, range)));
+	return selection.previous === true ? { ...crumb, previous: true } : crumb;
 }
 
 /** The path as breadcrumbs, one per selection, in order. */

@@ -5,6 +5,7 @@ import { dashboardKey, useDashboards } from "./context";
 import { LIST_KEY } from "./DashboardList";
 import { type DraftClosed, useDraft } from "./draft";
 import { DashboardsError } from "./errors";
+import { signedOut } from "./failure-words";
 
 /**
  * The dashboard as stored, and the viewer's draft of it once they start editing. The viewer's
@@ -62,7 +63,11 @@ export function useDashboard(
 ) {
 	const { client } = useDashboards();
 	const { mutate } = useSWRConfig();
-	const loaded = useSWR(dashboardKey(id), () => client.getDashboard(id));
+	// A viewer who is signed out stays so until they sign in again, so the read is not asked
+	// again on a timer; coming back to the page or online still asks.
+	const loaded = useSWR(dashboardKey(id), () => client.getDashboard(id), {
+		shouldRetryOnError: (error) => !signedOut(error),
+	});
 	const refresh = () => {
 		void loaded.mutate();
 		void mutate(LIST_KEY);
@@ -79,6 +84,8 @@ export function useDashboard(
 		/** Why it failed, when the handler said: its code and message, for whoever can act on it. */
 		failure: failureOf(loaded),
 		unreachable: loaded.error !== undefined && loaded.data !== undefined,
+		/** It could not be read again because the viewer is signed out. */
+		signedOut: signedOut(loaded.error),
 		/** The dashboard is not there for this viewer: not published yet, removed, or not theirs. */
 		missing: loaded.error instanceof DashboardsError && loaded.error.code === "NOT_FOUND",
 		doc: edit.draft?.doc ?? loaded.data?.document,

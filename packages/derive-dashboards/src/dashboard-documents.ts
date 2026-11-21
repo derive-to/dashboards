@@ -1,4 +1,5 @@
 import {
+	controlFieldIssues,
 	type DashOptions,
 	type Doc,
 	dashboardKeyIssues,
@@ -91,6 +92,13 @@ export function checkedDashboards(
 		const wrong = documentDisplayIssues(loaded.doc, model);
 		if (wrong.length > 0)
 			throw new DashboardDocumentError(d.key, "has display options to fix", wrong);
+		// A filter on a field the model does not have narrows nothing and says nothing: a
+		// mistake to fix too. The host wrote the model, so a typo is offered any field it shows.
+		const fields = controlFieldIssues(loaded.doc.controls, model, () => true).map((found) => ({
+			...found,
+			path: ["controls", ...found.path],
+		}));
+		if (fields.length > 0) throw new DashboardDocumentError(d.key, "has filters to fix", fields);
 		for (const hint of comparisonKeyHints(loaded.doc, model)) {
 			// oxlint-disable-next-line no-console -- a nonfatal setup diagnostic for the host registering this dashboard.
 			console.warn(`Dashboard "${d.key}": ${hint}`);

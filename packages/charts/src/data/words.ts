@@ -18,7 +18,10 @@ export type Words = {
 	more: (count: number) => string;
 	/**
 	 * Names what there was no room to draw, where it would have been: the first few by name
-	 * (`named`), the rest counted (`more`, the count). English when left out.
+	 * (`named`), the rest counted (`more`, the count). English when left out. A chart finds how
+	 * many names fit by search, not by trying every count, so write it so the line grows as it
+	 * names more: part two names by something wider than a digit (", ", " · "), as every
+	 * language's list does. Whatever it writes, the line drawn fits.
 	 */
 	notShown?: (named: readonly string[], more: number) => string;
 	/**

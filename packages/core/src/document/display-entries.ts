@@ -1,4 +1,5 @@
-import { entryAliases } from "../query/to-wire";
+import { entryAliases, entryNamed } from "../query/to-wire";
+import type { EntryId, StoredQuery } from "../query/types";
 import type { Issue } from "../types/primitives";
 import type { Widget } from "./types";
 
@@ -13,6 +14,13 @@ const NAMES_VALUES: Readonly<Record<string, readonly string[]>> = {
 	bar: ["against"],
 };
 
+/** The options of a kind that name values; none for a host's own kind. */
+const valueOptions = (kind: string): readonly string[] =>
+	Object.hasOwn(NAMES_VALUES, kind) ? (NAMES_VALUES[kind] ?? []) : [];
+
+/** Whether an option of a kind names values of the widget's query: a measure or a calc. */
+export const namesValues = (kind: string, option: string) => valueOptions(kind).includes(option);
+
 /** The names an option holds: its text, or each text of its list; none for a value of another type, which its type check refuses. */
 function namesIn(value: unknown): string[] {
 	if (typeof value === "string") return [value];
@@ -23,19 +31,27 @@ function namesIn(value: unknown): string[] {
 type Values = { has: (name: string) => boolean; names: readonly string[] };
 
 /**
+ * The entries of a query an option's value names, by their own ids, in the order named; a name
+ * the query does not have is left out. Names are read by `entryNamed`.
+ */
+export function entriesNamed(query: StoredQuery | undefined, value: unknown): EntryId[] {
+	if (query === undefined) return [];
+	return namesIn(value).flatMap((name) => entryNamed(query, name) ?? []);
+}
+
+/**
  * The names a display may give a value of the widget's query: each measure and calc by its
- * own id, and by the id its column has in an answer (m1, c1). A name is read as a renderer
- * reads it: as an entry's own id first, so a group whose own id is "m1" is that group, and no
- * value.
+ * own id, and by the id its column has in an answer (m1, c1). A name is read as `entryNamed`
+ * reads it, so a group whose own id is "m1" is that group, and no value.
  */
 function valuesOf(widget: Widget): Values | undefined {
 	const query = widget.queries["main"];
 	if (query === undefined) return undefined;
 	const ids = [...query.measures, ...(query.calc ?? [])].map((entry) => entry.id);
 	const aliases = entryAliases(query);
-	const answered = new Set<string>(ids.flatMap((id) => aliases.get(id) ?? []));
+	const answered = ids.flatMap((id) => aliases.get(id) ?? []);
 	return {
-		has: (name) => answered.has(aliases.get(name) ?? name),
+		has: (name) => ids.includes(entryNamed(query, name) ?? ""),
 		names: [...new Set([...ids, ...answered])],
 	};
 }
@@ -50,7 +66,7 @@ export function displayEntryIssues(widget: Widget, path: Issue["path"]): Issue[]
 	const known = valuesOf(widget);
 	const display: unknown = widget.display;
 	if (known === undefined || typeof display !== "object" || display === null) return [];
-	const options = NAMES_VALUES[widget.kind] ?? [];
+	const options = valueOptions(widget.kind);
 	const held: Readonly<Record<string, unknown>> = { ...display };
 	return options.flatMap((option) =>
 		namesIn(held[option])
@@ -62,3 +78,11 @@ export function displayEntryIssues(widget: Widget, path: Issue["path"]): Issue[]
 			})),
 	);
 }
+
+/**
+ * The options of a widget's display that name what is no value of its query, each by its name
+ * once: what an editor drops before it saves, so it never saves a display this check refuses.
+ */
+export const refusedDisplayOptions = (widget: Widget): string[] => [
+	...new Set(displayEntryIssues(widget, []).map((issue) => String(issue.path[0]))),
+];

@@ -1,5 +1,5 @@
 // The widget builder's words beyond the basics in messages.ts: custom ranges and typed filters.
-import type { Grain, Op } from "@derive-to/dashboards-core";
+import type { DisplayOptionName, Grain, Op } from "@derive-to/dashboards-core";
 import type { GroupMode } from "./filter-tree";
 import type { FormulaProblem } from "./formula-parse";
 
@@ -57,6 +57,21 @@ export type BuilderMessages = {
 	formulaUses: (names: readonly string[]) => string;
 	formulaProblem: (problem: FormulaProblem) => string;
 	addCalculation: string;
+	/**
+	 * The short name of each display option the builder sets: "Second figure", "Bars". An option
+	 * left out keeps its English name.
+	 */
+	optionNames: Readonly<Partial<Record<DisplayOptionName, string>>>;
+	/** What each display option does, the quiet line under its name; one left out keeps its English. */
+	optionHelp: Readonly<Partial<Record<DisplayOptionName, string>>>;
+	/** A one-entry option's first choice when the tile then picks for itself: "Automatic". */
+	optionAutomatic: string;
+	/** A one-entry option's first choice when the tile then shows nothing there: "None". */
+	optionNone: string;
+	/** Options, for a kind with no option of its own beyond the two every kind has. */
+	nothingToSet: string;
+	/** Said in Options after a change cleared display options that no longer fit, by their names. */
+	optionsCleared: (names: readonly string[]) => string;
 };
 
 const ENGLISH_OPS: Record<Op, string> = {
@@ -122,4 +137,49 @@ export const ENGLISH_BUILDER: BuilderMessages = {
 		return `Expected a number, a measure or a bracket at character ${String(p.at)}.`;
 	},
 	addCalculation: "Add calculation",
+	optionNames: {
+		value: "Main figure",
+		secondary: "Second figure",
+		full: "Write amounts in full",
+		bars: "Bars",
+		heat: "Shade by value",
+		compact: "Closer rows",
+		title: "Row title",
+		subtitle: "Under the title",
+		avatar: "Avatar",
+		meta: "Number at the end",
+		href: "Link",
+		against: "Read against",
+		share: "Show as shares",
+		ownScales: "A scale for each chart",
+		keepDateRange: "Keep its own dates",
+		empty: "When there is no data",
+	},
+	// Written for the person at the builder. Core's own lines (`DISPLAY_HELP`) are for an agent
+	// reading a tool's definition, and speak of query entries.
+	optionHelp: {
+		value:
+			"The figure shown large. Automatic picks a calculation when there is one, else the first value.",
+		secondary: "A second, smaller figure under the number, beside its name.",
+		full: "Write every amount in full. Without it, amounts of a thousand or more are rounded to whole units.",
+		bars: "Draw a bar beside each value, its length measured against the column's largest value.",
+		heat: "Shade each cell by its value, darker for more.",
+		compact: "Draw the rows closer together.",
+		title: "What each row is titled by.",
+		subtitle: "What is written under the title.",
+		avatar: "Whose initials make the row's avatar.",
+		meta: "What ends each row: a number, or how long ago.",
+		href: "A link for each row. {entry} becomes that entry's value, as in /tasks/{id}.",
+		against: "A value each bar is read against (a goal, an average), drawn as a tick on the bar.",
+		share: "Draw each band as its share of the whole.",
+		ownScales:
+			"Give each small chart its own scale. Without it they share one, so their heights compare.",
+		keepDateRange: "Keep this tile's own dates, whatever period the dashboard or a viewer picks.",
+		empty: "What the tile says when there is nothing to show.",
+	},
+	optionAutomatic: "Automatic",
+	optionNone: "None",
+	nothingToSet: "Nothing to set for this kind",
+	optionsCleared: (names) =>
+		`Cleared ${names.join(", ")}: ${names.length === 1 ? "it no longer fits" : "they no longer fit"} this tile.`,
 };

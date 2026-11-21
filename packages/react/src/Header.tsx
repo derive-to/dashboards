@@ -1,10 +1,11 @@
-import type { Doc } from "@derive-to/dashboards-core";
+import { type Doc, TITLE_MOST } from "@derive-to/dashboards-core";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useSWRConfig } from "swr";
 import { useDashboards } from "./context";
 import { LIST_KEY } from "./DashboardList";
 import type { DraftEditor } from "./draft";
 import { EditButton } from "./Editing";
+import { ShareButton } from "./Share";
 
 /** The title: words to read, or while editing a field to rename the dashboard in place. */
 function Title({ doc, edit, isNew }: { doc: Doc; edit: DraftEditor; isNew: boolean }) {
@@ -35,7 +36,7 @@ function Title({ doc, edit, isNew }: { doc: Doc; edit: DraftEditor; isNew: boole
 			ref={field}
 			className="dd-title dd-title-input"
 			aria-label={messages.dashboardTitle}
-			maxLength={500}
+			maxLength={TITLE_MOST}
 			value={typed ?? doc.meta.title}
 			onChange={(event) => {
 				setTyped(event.target.value);
@@ -46,42 +47,6 @@ function Title({ doc, edit, isNew }: { doc: Doc; edit: DraftEditor; isNew: boole
 				if (event.key === "Escape") setTyped(undefined);
 			}}
 		/>
-	);
-}
-
-/** Share: copies a link to this dashboard with its tab and filters, and says so. */
-function ShareButton({ link }: { link: () => string }) {
-	const { messages } = useDashboards();
-	const [said, setSaid] = useState<string>();
-	// "Link copied" goes after a few seconds; a link to copy by hand stays until the next press.
-	useEffect(() => {
-		if (said !== messages.linkCopied) return;
-		const wait = setTimeout(() => {
-			setSaid(undefined);
-		}, 4000);
-		return () => {
-			clearTimeout(wait);
-		};
-	}, [said, messages.linkCopied]);
-	const share = async () => {
-		const url = link();
-		try {
-			await navigator.clipboard.writeText(url);
-			setSaid(messages.linkCopied);
-		} catch {
-			// Without clipboard access, the link is shown to copy by hand.
-			setSaid(url);
-		}
-	};
-	return (
-		<>
-			<button type="button" className="dd-button dd-quiet" onClick={() => void share()}>
-				{messages.share}
-			</button>
-			<span className="dd-share-said" role="status">
-				{said ?? ""}
-			</span>
-		</>
 	);
 }
 

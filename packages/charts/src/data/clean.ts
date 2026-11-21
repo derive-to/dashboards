@@ -125,6 +125,7 @@ const OPTIONS: Record<string, Check> = {
 	toLabel: TEXT,
 	againstLabel: TEXT,
 	rowTitle: TEXT,
+	columnTitle: TEXT,
 	sizeTitle: TEXT,
 	measure: MEASURE,
 	x: MEASURE,

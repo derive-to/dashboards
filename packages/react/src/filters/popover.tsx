@@ -8,21 +8,23 @@ import {
 	useState,
 } from "react";
 import { createPortal } from "react-dom";
-
-const GAP = 6;
-const MARGIN = 8;
+import { type Place, placeOf } from "./place";
 
 type Anchor = RefObject<HTMLElement | null>;
 type Panel = RefObject<HTMLDivElement | null>;
-type Place = { top: number; left: number; up: boolean };
 
-/** Where the panel goes: under its anchor, above when there is no room, inside the viewport. */
-function placeOf(a: DOMRect, p: DOMRect): Place {
-	const below = window.innerHeight - a.bottom - GAP;
-	const up = below < p.height + MARGIN && a.top > below;
-	const top = up ? Math.max(MARGIN, a.top - GAP - p.height) : a.bottom + GAP;
-	const left = Math.min(Math.max(MARGIN, a.left), window.innerWidth - p.width - MARGIN);
-	return { top, left: Math.max(MARGIN, left), up };
+/**
+ * The room a panel may take: the window less a scrollbar that takes room (Windows, and macOS
+ * set to always show one), which is the root element's box. The window's own size counts that
+ * scrollbar in, and a panel placed by it ends under the bar. Where the root has no box, the
+ * window's size.
+ */
+function viewportOf(): { width: number; height: number } {
+	const root = document.documentElement;
+	return {
+		width: root.clientWidth > 0 ? root.clientWidth : window.innerWidth,
+		height: root.clientHeight > 0 ? root.clientHeight : window.innerHeight,
+	};
 }
 
 /** The panel's place while open, kept up to date as it resizes and the page scrolls. */
@@ -30,8 +32,11 @@ function usePlace(open: boolean, anchor: Anchor, panel: Panel): Place | null {
 	const [place, setPlace] = useState<Place | null>(null);
 	const measure = useCallback(() => {
 		const a = anchor.current?.getBoundingClientRect();
-		const p = panel.current?.getBoundingClientRect();
-		if (a !== undefined && p !== undefined) setPlace(placeOf(a, p));
+		const p = panel.current;
+		if (a === undefined || p === null) return;
+		// Its layout size: its drawn box is smaller while it scales in.
+		const size = { width: p.offsetWidth, height: p.offsetHeight };
+		setPlace(placeOf(a, size, viewportOf()));
 	}, [anchor, panel]);
 	useLayoutEffect(() => {
 		if (!open) {

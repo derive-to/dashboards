@@ -77,21 +77,108 @@ describe("retries and reuse", () => {
 describe("what an edit may add", () => {
 	it("refuses a filter on a field the model does not have, or one the editor may not read", async () => {
 		const id = await published("Filters", 1);
-		const filter = (member: string) => ({
-			commandId: `f-${member}`,
+		const filter = (member: string, also?: readonly string[]) => ({
+			commandId: `f-${member}-${String(also)}`,
 			type: "control.add",
-			control: { id: "f", label: "F", kind: "filter", member, ops: ["equals"], multi: true },
+			control: { id: "f", label: "F", kind: "filter", member, also, ops: ["equals"], multi: true },
 		});
-		const apply = (who: string, member: string) =>
+		const apply = (who: string, member: string, also?: readonly string[]) =>
 			ask("/dashboards/draft/apply", who, {
 				dashboardId: id,
 				expectedRevision: 0,
-				commands: [filter(member)],
+				commands: [add("w", "w"), filter(member, also)],
 			});
+		/** The answer's code, and each issue's code, place and words. */
+		const refusal = (r: { status: number; body: unknown }) => {
+			// SAFETY: a refusal's body is `{ error: { code, message, issues } }` (`errorResponse`).
+			const { error } = r.body as {
+				error?: { code: string; issues?: { code: string; path: unknown[]; message: string }[] };
+			};
+			const issues = error?.issues?.map((i) => [i.code, i.path.join("."), i.message]);
+			return [r.status, error?.code, issues];
+		};
 		await draftOf(id);
-		expect(codeOf(await apply("admin", "task.ghost"))).toEqual([400, "QUERY_REFERENCE"]);
+		// One mistake, one code: an edit is refused with the same issue a code dashboard is at start.
+		expect(refusal(await apply("admin", "task.ghost"))).toEqual([
+			400,
+			"EDIT_REFUSED",
+			[["CONTROL_FIELD", "commands.1.control.member", '"task.ghost" is not a field of the model.']],
+		]);
+		expect(refusal(await apply("admin", "task.status", ["task.createdAt"]))).toEqual([
+			400,
+			"EDIT_REFUSED",
+			[
+				[
+					"CONTROL_FIELD",
+					"commands.1.control.also.0",
+					'"task.createdAt" is on "task", which "task.status" already covers: a tile on "task" would never use it.',
+				],
+			],
+		]);
+		// What every object inherits is not a field, as a field or as a source.
+		const inherited = ["task.toString", "task.__proto__", "constructor.status"];
+		const answers = await Promise.all(inherited.map((member) => apply("admin", member)));
+		expect(answers.map((r) => refusal(r)[1])).toEqual(inherited.map(() => "EDIT_REFUSED"));
 		await ask("/dashboards/draft/start", "narrow", { dashboardId: id });
 		expect(codeOf(await apply("narrow", "task.status"))).toEqual([403, "FORBIDDEN"]);
+	});
+
+	it("offers the field a mistyped filter meant, only when the editor may read it", async () => {
+		const id = await published("Typos", 1);
+		const apply = (who: string) =>
+			ask("/dashboards/draft/apply", who, {
+				dashboardId: id,
+				expectedRevision: 0,
+				commands: [
+					{
+						commandId: "typo",
+						type: "control.add",
+						control: {
+							id: "f",
+							label: "F",
+							kind: "filter",
+							member: "task.statsu",
+							ops: ["equals"],
+							multi: true,
+						},
+					},
+				],
+			});
+		await draftOf(id);
+		expect((await apply("admin")).body.error?.message).toBe(
+			'"task.statsu" is not a field of the model. Did you mean "task.status"?',
+		);
+		await ask("/dashboards/draft/start", "narrow", { dashboardId: id });
+		expect((await apply("narrow")).body.error?.message).toBe(
+			'"task.statsu" is not a field of the model.',
+		);
+	});
+
+	it("says a measure named as a filter's field is a measure, to an editor who may read it", async () => {
+		const id = await published("Measures", 1);
+		const apply = (who: string) =>
+			ask("/dashboards/draft/apply", who, {
+				dashboardId: id,
+				expectedRevision: 0,
+				commands: [
+					{
+						commandId: "measure",
+						type: "control.add",
+						control: {
+							id: "f",
+							label: "F",
+							kind: "filter",
+							member: "task.count",
+							ops: ["equals"],
+							multi: true,
+						},
+					},
+				],
+			});
+		await draftOf(id);
+		expect((await apply("admin")).body.error?.message).toBe(
+			'"task.count" is a measure, and a filter narrows by a dimension: a field of the rows themselves.',
+		);
 	});
 
 	it("refuses an unsafe id and a widget with no main query, saying why", async () => {

@@ -213,6 +213,9 @@ export type Hover = {
 		rows: readonly HoverColumn[];
 		columns: readonly HoverColumn[];
 		heading?: string;
+		/** The words the picture writes over its rows' names and over its columns', which head the table too. */
+		down?: string | undefined;
+		across?: string | undefined;
 		/** All cells are stops in row order, including empty cells (a navigable heatmap). */
 		rowMajor?: boolean;
 		/** A cell no stop holds (a series the chart had no room to draw), its value written when read. */
@@ -237,6 +240,17 @@ export type Scene = {
 	wants?: number;
 	nodes: readonly SceneNode[];
 	hover?: Hover;
+	/**
+	 * How tall the picture would be with every row at its fullest height and none left out for
+	 * want of height, whatever height it was given: what a chart of rows lying down asks for, so a
+	 * box can be as tall as its chart instead of cutting rows or leaving room under them. A grid
+	 * draws no more rows than its marks' budget has cells for (16 a pixel column of its width):
+	 * past that it asks for the rows it draws, and counts the rest however tall it is. Small
+	 * multiples ask too: the height at which every series has a panel, each at the shape a panel
+	 * is best at for the columns its width gives. Left out by a chart that fills whatever height
+	 * it is given, and by one with no room to draw a row.
+	 */
+	natural?: number;
 	/**
 	 * What the chart was given and had no room to draw (rows, panels), by key and name, in the
 	 * order given: no mark of the picture is keyed by one, and the picture names them where they

@@ -37,6 +37,18 @@ export type FilterBarOptions = {
 	formatValue?: (control: Control, value: Primitive) => string | undefined;
 	/** How many unset filters show as chips before the rest wait in the Filter menu. Default 4. */
 	pinned?: number;
+	/**
+	 * Whether the bar takes its two keys: F opens the Filter menu and Shift+F removes the last
+	 * filter, anywhere on the page but in a field. On by default. A page with keys of its own
+	 * turns them off, and the Filter button then shows no key.
+	 */
+	shortcuts?: boolean;
+	/**
+	 * Whether a day after today can be picked in the calendar. Off by default: a dashboard of what
+	 * happened has nothing there, and a range that runs into next month reads as a chart that
+	 * broke. A dashboard of what is planned (renewals, bookings) turns it on.
+	 */
+	futureDays?: boolean;
 };
 
 /** Sets one control's pick; undefined removes it. */
@@ -47,6 +59,8 @@ export type BarState = {
 	fields: Fields;
 	options: FilterBarOptions;
 	timezone?: string | undefined;
+	/** The dates most tiles cover, as text, for the date control to say; null while not known yet. */
+	span?: string | null | undefined;
 	picks: Picks;
 	setPick: SetPick;
 };

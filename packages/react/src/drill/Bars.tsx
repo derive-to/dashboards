@@ -7,9 +7,11 @@ import {
 	roleOf,
 	type TimeBucket,
 } from "@derive-to/dashboards-core";
+import { signedChange } from "../change-text";
 import { useDashboards } from "../context";
 import { ENGLISH } from "../english";
 import { formatCell, plotValue } from "../format";
+import { formatFull } from "../headline";
 import { rowEntry } from "./state";
 import { Columns } from "./Trend";
 
@@ -21,7 +23,7 @@ function rowName(view: DrillGroupedView, row: readonly ResultCell[], format: For
 	const [column] = view.answer.columns;
 	return isMark(cell) || cell === null || cell === ""
 		? markName(cell, column?.label ?? "", format)
-		: formatCell(cell, column, format);
+		: formatCell(cell, column, { ...format, timeZone: view.answer.receipt.calendar.timezone });
 }
 
 /** Other, Total, or "No assignee" for a group with no value. */
@@ -45,10 +47,6 @@ export type Bar = {
 	negative: boolean;
 	text: string;
 };
-
-/** A change with its sign: "+6" when it went up. */
-const signed = (text: string, size: number) =>
-	size > 0 && !text.startsWith("+") ? `+${text}` : text;
 
 const isAll = (row: readonly ResultCell[]) => row.some((c) => isMark(c) && c.mark === "all");
 
@@ -105,8 +103,10 @@ function barsOf(view: DrillGroupedView, entry: string | undefined, format: Forma
 	const compared = view.change === true && rows.some(({ row }) => (row[change] ?? null) !== null);
 	const sized = compared ? change : at;
 	const max = Math.max(0, ...rows.map(({ row }) => Math.abs(plotValue(row[sized] ?? null) ?? 0)));
+	// A value is written as the panel's headline is in full: a rate with its tenth of a point, so
+	// a value, what it was and the change between them add up; an amount with its cents.
 	const text = (row: readonly ResultCell[], i: number) =>
-		formatCell(row[i] ?? null, columns[i], format);
+		formatFull(row[i] ?? null, columns[i], format);
 	const notes = partialNotes(view, format);
 	return rows.map(({ row, selection }) => {
 		const size = plotValue(row[sized] ?? null) ?? 0;
@@ -119,8 +119,8 @@ function barsOf(view: DrillGroupedView, entry: string | undefined, format: Forma
 				compared && (row[before] ?? null) !== null
 					? format.messages.drillChange(
 							text(row, at),
-							formatCell(row[before] ?? null, columns[at], format),
-							signed(text(row, sized), size),
+							formatFull(row[before] ?? null, columns[at], format),
+							signedChange(row[change] ?? null, columns[at], format),
 						)
 					: text(row, at),
 		};
@@ -176,7 +176,7 @@ function comparedTotal(view: DrillGroupedView) {
 	return (total[before] ?? null) === null ? undefined : { total, before, change };
 }
 
-/** The whole change in a Breakdown of the change: "vs 169, +33", from its total row. */
+/** The whole change in a Breakdown of the change: "vs 169, +33", from its total row, written as the line is (`signedChange`). */
 function changeLine(
 	view: DrillGroupedView,
 	entry: string | undefined,
@@ -187,10 +187,9 @@ function changeLine(
 	const { total, before, change } = compared;
 	const { columns } = view.answer;
 	const at = lineAt(view, entry);
-	const size = plotValue(total[change] ?? null) ?? 0;
 	return format.messages.drillVersus(
-		formatCell(total[before] ?? null, columns[at], format),
-		signed(formatCell(total[change] ?? null, columns[change], format), size),
+		formatFull(total[before] ?? null, columns[at], format),
+		signedChange(total[change] ?? null, columns[at], format),
 	);
 }
 

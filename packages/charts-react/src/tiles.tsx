@@ -72,6 +72,13 @@ export const chartWords = (messages: Messages): Words => ({
 });
 
 /**
+ * Whether a tile's chart is as tall as its picture asks: the tile is told to fit, and the chart
+ * is rows lying down or small multiples, the kinds that say how tall they are.
+ */
+const fits = (props: TileRendererProps, plan: Plan) =>
+	props.fit === true && (plan.lying === true || plan.panels === true);
+
+/**
  * A tile's chart, filling its box, with what it does not draw named under the picture, inside
  * the chart's box. The chart lays the picture over the note inline, so it holds without any
  * stylesheet; its look (the tooltip, the focus ring) is in `chart.css`, and its reader table stays out of layout even without the theme.
@@ -111,6 +118,7 @@ export function Tile({ props, plan: planned }: { props: TileRendererProps; plan:
 	return (
 		<Chart
 			draw={plan.draw}
+			fit={fits(props, plan)}
 			markKeys={false}
 			{...(messages.chartTablePages === undefined ? {} : { tablePages: messages.chartTablePages })}
 			// The provider fills every word a host leaves out, so a tile brings none of the catalog.

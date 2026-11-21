@@ -49,10 +49,24 @@ function unitShape(unit: unknown, path: Path): Issue[] {
 		: [shape([...path, "unit"], 'A measure unit is a string, such as "USD".')];
 }
 
+const BETTER = ["higher", "lower"];
+
+/** Which way is better, when a measure says: a renderer colours a change by it, so it must be one it reads. */
+function betterShape(better: unknown, path: Path): Issue[] {
+	return better === undefined || known(BETTER, better)
+		? []
+		: [shape([...path, "better"], 'A measure\'s better is "higher" or "lower".')];
+}
+
 function measureShape(m: unknown, path: Path): Issue[] {
 	if (!isObject(m)) return [shape(path, "A measure is an object.")];
 	const kind = oneOfField(m, MEASURE_KIND, path);
 	if (kind.length > 0) return kind;
+	return [...kindShape(m, path), ...betterShape(m["better"], path)];
+}
+
+/** The fields a measure's kind needs, and the values they may take. */
+function kindShape(m: Loose, path: Path): Issue[] {
 	if (m["kind"] === "ratio") return needs(m, ["numerator", "denominator"], path);
 	const merge = oneOfField(m, MERGE, path);
 	if (m["kind"] === "count") return merge;

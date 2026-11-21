@@ -5,7 +5,7 @@ import { formatsIn, placesIn, type Writable, writeStyled } from "./write";
 // this one (a cell, a headline, a tick, a label, a tooltip, a summary): one rounding rule
 // (`digits.ts`), one sign (`write.ts`), so no two parts of a page write a value two ways.
 
-export { durationUnits, type NumberShape } from "./number";
+export { durationUnits, type NumberShape, signOf } from "./number";
 export { currencyOf, MINUS } from "./write";
 
 /** How numbers are written in one locale. */
@@ -27,11 +27,18 @@ export function numberWriters(): (locale?: string) => NumberWriter {
 		const found = made.get(locale ?? "");
 		if (found !== undefined) return found;
 		const formats = formatsIn(locale);
+		// A currency's places are read from Intl once: a table asks them of every cell it writes.
+		const places = new Map<string | undefined, number>();
+		const placesOf = (currency: string | undefined) => {
+			const known = places.get(currency) ?? placesIn(formats, currency);
+			places.set(currency, known);
+			return known;
+		};
 		const writer: NumberWriter = {
 			text: (value, shape = {}) => textOf(value, shape, formats),
 			tick: (value, shape = {}) => tickOf(value, shape, formats),
 			styled: (style, value) => writeStyled(formats, style, value),
-			places: (currency) => placesIn(formats, currency),
+			places: placesOf,
 		};
 		made.set(locale ?? "", writer);
 		return writer;

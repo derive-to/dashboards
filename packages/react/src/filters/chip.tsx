@@ -2,6 +2,7 @@ import type { Control } from "@derive-to/dashboards-core";
 import { useRef } from "react";
 import { rangeOf, useBar, useSummary, useWords, valuePickOf } from "./context";
 import { DatePicker } from "./dates";
+import { useDates } from "./dates-said";
 import { chosenOf, flipped, isNumber, toggled } from "./logic";
 import { NumberPicker } from "./number";
 import { OperatorMenu } from "./operator";
@@ -61,11 +62,16 @@ export function Picker({
 /** What a chip's value segment shows: the chosen values with their marks, or the pick in words. */
 function ChipValue({ control, said }: { control: Control; said: string | undefined }) {
 	const { fields, picks } = useBar();
-	const words = useWords();
 	const pick = valuePickOf(picks, control.id);
+	const { text, beside } = useDates(control, said);
 	if (control.kind === "filter" && pick !== undefined && !isNumber(control, fields))
 		return <ValuesSummary control={control} values={chosenOf(pick)} />;
-	return <>{said ?? words.widgetDates}</>;
+	return (
+		<>
+			{text}
+			{beside === undefined ? null : <span className="dd-fb-span">{beside}</span>}
+		</>
+	);
 }
 
 function FieldSegment({
@@ -126,7 +132,7 @@ function SetChip({
 	const { fields, picks, setPick } = useBar();
 	const pick = valuePickOf(picks, control.id);
 	const operator = control.kind === "filter" && pick !== undefined && !isNumber(control, fields);
-	const now = said ?? words.widgetDates;
+	const now = useDates(control, said).spoken;
 	return (
 		<fieldset className="dd-fb-chip" aria-label={`${control.label} ${now}`}>
 			<FieldSegment control={control} open={open} toggle={toggle} />

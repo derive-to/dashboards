@@ -9,7 +9,7 @@ import {
 } from "react";
 import { SWRConfig, unstable_serialize } from "swr";
 import type { DashboardsClient } from "./client";
-import { FilterBar, type FilterBarProps } from "./FilterBar";
+import { FilterBar, type FilterBarOptions, type FilterBarProps } from "./FilterBar";
 import { ENGLISH, type Messages } from "./messages";
 import { BUILTIN_RENDERERS, type TileRenderer } from "./renderers/index";
 
@@ -118,7 +118,8 @@ function useCacheConfig(dashboards: DashboardsProviderProps["dashboards"]) {
 }
 
 /** The parts a host may draw itself. Each defaults to the library's own. */
-export type Components = { FilterBar: ComponentType<FilterBarProps> };
+/** The filter bar is handed the dashboard's `filterBar` options beside its own props. */
+export type Components = { FilterBar: ComponentType<FilterBarProps & FilterBarOptions> };
 
 /** A cache of the provider's own, so answers never mix with the host's or another viewer's. */
 const ownCache = { provider: () => new Map() };

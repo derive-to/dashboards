@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { durationUnits, numberWriters } from "../src/index";
 
 // Hand-worked cases of the one writer of numbers (`src/format/`), beside its laws in
@@ -16,6 +16,52 @@ describe("a number as text", () => {
 		const change = { ...percent, signed: true as const };
 		expect(en.text({ v: "3.170000" }, change)).toBe("+3.2%");
 		expect(en.text({ v: "-8.420000" }, change)).toBe("−8.4%");
+	});
+
+	it("writes a change with its sign whatever it is a change of: a number, an amount, a time", () => {
+		// A calc that reads the period before is a change (`signed`): which way it went is half of
+		// what it says. It was said only of a percent; a change in points read "2.32".
+		const change = { signed: true as const };
+		expect(en.text(2.32, change)).toBe("+2.32");
+		expect(en.text(-0.72, change)).toBe("−0.72");
+		expect(en.text(0, change)).toBe("0");
+		expect(en.text({ v: "462" }, change)).toBe("+462");
+		expect(en.text({ v: "-2.25" }, change)).toBe("−2.25");
+		expect(en.text({ v: "340.03" }, { ...change, unit: "USD" })).toBe("+$340.03");
+		expect(en.text(1250.5, { ...change, unit: "USD" })).toBe("+$1,250.50");
+		expect(en.text(90, { ...change, format: "duration" })).toBe("+1.5 min");
+		// What is no change has no plus.
+		expect(en.text(2.32)).toBe("2.32");
+	});
+
+	it("keeps the sign of a change too large for the number writer, whose own digits are written", () => {
+		// A numeric of 401 digits is a valid amount. Past what Intl holds its digits are the truth,
+		// and they were written bare: a rise with no plus, a fall with a hyphen for its minus.
+		const huge = `1${"0".repeat(400)}`;
+		const change = { signed: true as const };
+		expect(en.text({ v: huge }, change)).toBe(`+${huge}`);
+		expect(en.text({ v: `-${huge}` }, change)).toBe(`−${huge}`);
+		expect(en.text({ v: `-${huge}` })).toBe(`−${huge}`);
+		expect(en.text({ v: huge })).toBe(huge);
+	});
+
+	it("reads a currency's places once a writer: a table asks them of every cell", () => {
+		const fresh = numberWriters()("en-US");
+		const read = vi.spyOn(Intl.NumberFormat.prototype, "resolvedOptions");
+		expect([fresh.places("USD"), fresh.places("USD"), fresh.places("KWD")]).toEqual([2, 2, 3]);
+		expect(fresh.places("KWD")).toBe(3);
+		expect(read).toHaveBeenCalledTimes(2);
+		read.mockRestore();
+	});
+
+	it("writes a tick of a change with its sign too, as the change itself is written", () => {
+		const change = { signed: true as const };
+		expect([-2, 0, 2.32].map((tick) => en.tick(tick, change))).toEqual(["−2", "0", "+2.32"]);
+		expect(en.tick(1250, { ...change, unit: "USD" })).toBe("+$1.25K");
+		expect(en.tick(12.5, { ...change, format: "percent" })).toBe("+12.5%");
+		expect(en.tick(90, { ...change, format: "duration" })).toBe("+1.5 min");
+		// What is no change has no plus.
+		expect(en.tick(2.32)).toBe("2.32");
 	});
 
 	it("reads a percent fraction whole from 10%, one decimal below it", () => {

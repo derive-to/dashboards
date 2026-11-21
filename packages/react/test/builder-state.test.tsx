@@ -134,3 +134,49 @@ describe("the builder's state", () => {
 		expect(fieldOptions(meta, "task").map((o) => o.id)).toEqual(["task.status"]);
 	});
 });
+
+describe("a number over time asks for its whole", () => {
+	const weeklyNumber = () => b.setTime(META, b.setKind(start(), "number"), { grain: "week" });
+
+	it("asks for the whole range beside the weeks when a number has a grain", () => {
+		const state = weeklyNumber();
+		expect(state.query?.time).toMatchObject({ grain: "week", whole: true });
+		expect(parseWireQuery(toWire(must(state.query)).wire)).toMatchObject({ ok: true });
+		// Another change to the time keeps it.
+		const monthly = b.setTime(META, state, { grain: "month" });
+		expect(monthly.query?.time?.whole).toBe(true);
+	});
+
+	it("drops it when the kind changes away from number, or the grain goes", () => {
+		expect(b.setKind(weeklyNumber(), "line").query?.time?.whole).toBeUndefined();
+		const total = b.setTime(META, weeklyNumber(), { grain: "total" });
+		expect(total.query?.time).not.toHaveProperty("whole");
+		expect(b.setKind(b.setKind(weeklyNumber(), "line"), "number").query?.time?.whole).toBe(true);
+	});
+
+	it("never asks for it on a number with no grain or on another kind", () => {
+		expect(start().query?.time).not.toHaveProperty("whole");
+		const table = b.setTime(META, b.setKind(start(), "table"), { grain: "week" });
+		expect(table.query?.time).not.toHaveProperty("whole");
+		// A kind that follows the query: a grain makes it a line, which has no whole.
+		expect(b.setTime(META, start(), { grain: "week" }).query?.time).not.toHaveProperty("whole");
+	});
+
+	it("leaves a widget opened from code as it was until a change touches its time or kind", () => {
+		const time = {
+			dimension: "task.createdAt",
+			range: { last: 7, unit: "day", includeCurrent: true },
+			grain: "week",
+		} as const;
+		const query = {
+			kind: "aggregate",
+			source: "task",
+			measures: [{ id: "count", measure: "task.count" }],
+			time,
+		} as const;
+		const opened = b.emptyBuilder({ kind: "number", title: "Tasks", queries: { main: query } });
+		const grouped = b.addMeasure(META, opened, "task.hours");
+		expect(grouped.query?.time).toEqual(time);
+		expect(b.setTime(META, grouped, { grain: "day" }).query?.time?.whole).toBe(true);
+	});
+});

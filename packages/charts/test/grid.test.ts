@@ -1,11 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { gridChart, measure, type Named } from "../src/index";
-import { TEXT } from "../src/theme";
+import { fromJanuary } from "../laws/every-kind-cases";
+import {
+	ChartInputError,
+	gridChart,
+	measure,
+	type Named,
+	type Scene,
+	type TimeX,
+} from "../src/index";
+import { LINE, RULE, TEXT } from "../src/theme";
 import { count, env, first, of, sized, stopsOf, table, texts, usd } from "./helpers";
 
 // One case for each rule a grid keeps that a law over all data cannot say: what its summary
 // says of rows that do not fit, how the size column is set, columns too many to give a cell its
-// gap, and labels that hold a separator.
+// gap, labels that hold a separator, and the word over the columns.
+
+/** The height a grid asks for; not a number when it asks for none, so no difference is made of it. */
+const askedOf = (scene: Scene) => scene.natural ?? Number.NaN;
+
+/** The numbers a path is written with, in order. */
+const numbersIn = (d: string) =>
+	[...d.matchAll(/-?\d+(?:\.\d+)?/gu)].map(([found]) => Number(found));
 
 /** Rows or columns known by their labels alone. */
 const labelled = (labels: readonly string[]): Named[] => labels.map((label) => ({ label }));
@@ -21,7 +36,7 @@ describe("rows that do not fit", () => {
 		const shown = count(scene, "name");
 		expect(shown).toBeLessThan(30);
 		expect(scene.summary).toBe(
-			`Heatmap of Revenue, 30 rows, ${String(shown)} shown, 2 columns. Highest: Cohort 29 · 2, $30.`,
+			`Heatmap of Revenue, 30 rows, ${String(shown)} shown, 2 columns. Highest: Cohort 29 · 2, $30. Lowest: Cohort 0 · 1, $0.`,
 		);
 	});
 
@@ -42,7 +57,85 @@ describe("rows that do not fit", () => {
 			{ measure: usd, title: "Retention", subtitle: "By cohort" },
 			sized(300, 90),
 		);
-		expect(scene.summary).toBe("Heatmap of Revenue, 2 rows, 1 column. Highest: b · 1, $2.");
+		expect(scene.summary).toBe(
+			"Heatmap of Revenue, 2 rows, 1 column. Highest: b · 1, $2. Lowest: a · 1, $1.",
+		);
+	});
+});
+
+describe("a grid's highest and lowest cells in its summary", () => {
+	const cells = (written?: (string | undefined)[][]) =>
+		gridChart(
+			{
+				rows: labelled(["a", "b"]),
+				columns: labelled(["x", "y"]),
+				values: [
+					[1, 2],
+					[3, 4],
+				],
+				...(written === undefined ? {} : { texts: written }),
+			},
+			{ measure: usd },
+			env,
+		).summary;
+
+	it("are named where each reads alone", () => {
+		expect(cells()).toBe(
+			"Heatmap of Revenue, 2 rows, 2 columns. Highest: b · y, $4. Lowest: a · x, $1.",
+		);
+	});
+
+	it("are not named among cells the host's own words write alike", () => {
+		// The cells were told apart by the measure's text and then written in the host's: "Lowest:
+		// a · x, equal" beside three more cells that read "equal".
+		expect(
+			cells([
+				["equal", "equal"],
+				["equal", "equal"],
+			]),
+		).toBe("Heatmap of Revenue, 2 rows, 2 columns.");
+		expect(
+			cells([
+				["low", "mid"],
+				["mid", "top"],
+			]),
+		).toBe("Heatmap of Revenue, 2 rows, 2 columns. Highest: b · y, top. Lowest: a · x, low.");
+		expect(
+			cells([
+				["low", "low"],
+				["mid", "top"],
+			]),
+		).toBe("Heatmap of Revenue, 2 rows, 2 columns. Highest: b · y, top.");
+	});
+});
+
+describe("the numbers in a grid's cells", () => {
+	// $1,000,001, $1,000,400, $1,000,200 and $1,000,300 all write "$1M" short: four cells of four
+	// values read the same. With room they are written in full; short only where full does not fit.
+	const close = (at = sized(900, 300)) =>
+		of(
+			gridChart(
+				{
+					rows: labelled(["a", "b"]),
+					columns: labelled(["x", "y"]),
+					values: [
+						[1_000_001, 1_000_400],
+						[1_000_200, 1_000_300],
+					],
+				},
+				{ measure: usd },
+				at,
+			),
+			"value",
+			"text",
+		).map((node) => node.text);
+
+	it("are written in full, as the table writes them, where every cell has the room", () => {
+		expect(close()).toEqual([1_000_001, 1_000_400, 1_000_200, 1_000_300].map((v) => usd.text(v)));
+	});
+
+	it("stay short where a cell has no room for its number in full", () => {
+		expect(new Set(close(sized(130, 300)))).toEqual(new Set([usd.tick(1_000_001)]));
 	});
 });
 
@@ -94,6 +187,238 @@ describe("a row and a column whose labels hold a separator", () => {
 		const keys = of(scene, "cell", "rect").map((cell) => cell.key);
 		expect(keys).toHaveLength(2);
 		expect(new Set(keys).size).toBe(2);
+	});
+});
+
+describe("the word over the columns", () => {
+	/** A grid of discounts across and lengths down, with the word over its columns or without. */
+	const discounts = (columnTitle?: string, at = env) =>
+		gridChart(
+			{
+				rows: labelled(["1", "2"]),
+				columns: labelled(["10", "20", "30"]),
+				values: [
+					[0.14, 0.2, 0.31],
+					[0.22, 0.4, 0.49],
+				],
+			},
+			{
+				measure: usd,
+				rowTitle: "Length, months",
+				...(columnTitle === undefined ? {} : { columnTitle }),
+			},
+			at,
+		);
+	const titled = (scene: ReturnType<typeof gridChart>, text: string) =>
+		of(scene, "column", "text").filter((node) => (node.full ?? node.text) === text);
+
+	it("is drawn on a line of its own over the column names, from the first cell's left edge", () => {
+		const scene = discounts("Discount");
+		const word = first(titled(scene, "Discount"));
+		const cells = of(scene, "cell", "rect");
+		expect(word.x).toBe(Math.min(...cells.map((cell) => cell.x)));
+		expect(word.anchor).toBe("start");
+		expect([word.size, word.fill]).toEqual([TEXT.tick.size, TEXT.tick.fill]);
+		const names = of(scene, "column", "text").filter((node) => node !== word);
+		expect(names.map((name) => name.y - word.y)).toEqual(names.map(() => LINE.tick));
+	});
+
+	it("is not drawn when not given, and takes no room", () => {
+		const bare = discounts();
+		expect(of(bare, "column", "text").map((node) => node.text)).toEqual([
+			"Length, months",
+			"10",
+			"20",
+			"30",
+		]);
+		expect(discounts("Discount").plot.y - bare.plot.y).toBe(LINE.tick);
+	});
+
+	it("counts its line in the height the grid asks for", () => {
+		expect(askedOf(discounts("Discount")) - askedOf(discounts())).toBe(LINE.tick);
+	});
+
+	it("is cut with an ellipsis when wider than the cells' stretch, and keeps its whole words", () => {
+		const long = "Discount offered at the moment of cancellation, as a share of the price";
+		const scene = discounts(long, sized(260, 300));
+		const word = first(titled(scene, long));
+		expect(word.full).toBe(long);
+		expect(word.text.endsWith("…")).toBe(true);
+		expect(env.measure(word.text, TEXT.tick)).toBeLessThanOrEqual(scene.plot.width);
+	});
+
+	it.each([
+		["a number", 42],
+		["nothing", null],
+		["a list", ["Discount"]],
+	])(
+		"is checked before it is read, as the rows' word is: %s is refused by name",
+		(_what, given) => {
+			// SAFETY: what a JavaScript host can pass. It drew a list as words and threw a raw
+			// TypeError for a number.
+			const wrong = () => discounts(given as unknown as string);
+			expect(wrong).toThrow(ChartInputError);
+			expect(wrong).toThrow(/columnTitle/u);
+		},
+	);
+});
+
+describe("a grid's legend where its ends are close", () => {
+	// 1,001 and 1,004 both write "1K" short. The legend was dropped, as if they were one value.
+	const close = (values: number[][], at = sized(640, 300)) =>
+		gridChart(
+			{
+				rows: [{ label: "a" }, { label: "b" }],
+				columns: [{ label: "x" }, { label: "y" }],
+				values,
+			},
+			{ measure: usd },
+			at,
+		);
+	const words = (scene: Scene) =>
+		of(scene, "legend", "text")
+			.toSorted((a, b) => a.x - b.x)
+			.map((node) => node.text);
+
+	it("writes them in full, so they read apart", () => {
+		const ends = words(
+			close([
+				[1001, 1002],
+				[1003, 1004],
+			]),
+		);
+		expect(ends.slice(0, 2)).toEqual([usd.text(1001), usd.text(1004)]);
+		expect(ends[0]).not.toBe(ends[1]);
+	});
+
+	it("frames its ramp with a hairline, so the palest step is seen on any surface", () => {
+		// On a dark tile the first steps measured 1.1 and 1.4 to 1 against it: the scale seemed to
+		// start partway along.
+		const scene = close([
+			[1, 20],
+			[40, 90],
+		]);
+		const steps = of(scene, "legend", "rect");
+		const frame = first(of(scene, "legend", "path"));
+		expect(frame.stroke).toBe(RULE);
+		expect(frame.fill).toBeUndefined();
+		// The frame's corners, as its path writes them: left, top, right, bottom.
+		const [left, top, right, bottom] = numbersIn(frame.d);
+		const edges = {
+			left: Math.min(...steps.map((step) => step.x)),
+			right: Math.max(...steps.map((step) => step.x + step.width)),
+			top: first(steps).y,
+			bottom: first(steps).y + first(steps).height,
+		};
+		expect(left).toBeCloseTo(edges.left, 1);
+		expect(top).toBeCloseTo(edges.top, 1);
+		expect(right).toBeCloseTo(edges.right, 1);
+		expect(bottom).toBeCloseTo(edges.bottom, 1);
+	});
+
+	it("is not drawn where they read alike even in full, or are one value", () => {
+		expect(
+			words(
+				close([
+					[5, 5],
+					[5, 5],
+				]),
+			),
+		).toEqual([]);
+	});
+});
+
+describe("a grid's legend in a narrow picture", () => {
+	// Long row names leave little room beside them. On a phone a weekly grid then had cells too
+	// small for their numbers and no legend: its shades meant nothing.
+	const regions = ["North America, enterprise", "Europe and the Middle East", "Asia Pacific"];
+	const weekly = (width: number) =>
+		gridChart(
+			{
+				rows: regions.map((label) => ({ label })),
+				columns: Array.from({ length: 13 }, (_x, week) => ({ label: `W${String(week + 1)}` })),
+				values: regions.map((_region, r) =>
+					Array.from({ length: 13 }, (_x, week) => 827_000 + (r * 13 + week) * 32_000),
+				),
+			},
+			{ measure: usd },
+			sized(width, 300),
+		);
+	const legend = (scene: Scene) => of(scene, "legend", "text").toSorted((a, b) => a.x - b.x);
+
+	/** Where a legend starts at a width: under the cells, at the picture's edge, or nowhere. */
+	function startOf(width: number): "cells" | "edge" | "none" | "elsewhere" {
+		const scene = weekly(width);
+		const [low] = legend(scene);
+		if (low === undefined) return "none";
+		if (low.x === scene.plot.x) return "cells";
+		return low.x === 0 ? "edge" : "elsewhere";
+	}
+
+	it("is drawn wherever the whole width has room for its numbers, from the picture's left edge when not beside the row names", () => {
+		// From 220 pixels a picture holds two short amounts and the ramp between them.
+		const starts = Array.from({ length: 12 }, (_x, step) => startOf(220 + step * 20));
+		expect(starts).not.toContain("none");
+		expect(starts).not.toContain("elsewhere");
+		// The narrow ones start at the edge, the wide ones under the cells.
+		expect(starts[0]).toBe("edge");
+		expect(starts.at(-1)).toBe("cells");
+	});
+
+	it("starts under the cells' left edge where it fits there", () => {
+		const scene = weekly(900);
+		expect(first(legend(scene)).x).toBe(scene.plot.x);
+	});
+
+	it("is not drawn where even the whole width has no room for its numbers", () => {
+		expect(legend(weekly(60))).toEqual([]);
+	});
+});
+
+describe("a grid's column names where they do not fit their columns", () => {
+	/** Two regions down and some plans across, in a phone's tile. */
+	const byPlan = (plans: readonly string[], time?: TimeX) =>
+		gridChart(
+			{
+				rows: labelled(["EU", "US"]),
+				columns: labelled(plans),
+				values: [plans.map((_p, i) => i + 1), plans.map((_p, i) => i + 5)],
+			},
+			{ measure: usd, columnTitle: "Plan", ...(time === undefined ? {} : { time }) },
+			sized(300, 260),
+		);
+	/** The names over the columns: what each shows, and its whole name. */
+	const names = (scene: Scene) =>
+		of(scene, "column", "text")
+			.filter((node) => (node.full ?? node.text) !== "Plan")
+			.map((node) => ({ shown: node.text, whole: node.full ?? node.text }));
+
+	it("names every column of a grid by two fields, each cut to its column, its whole name kept", () => {
+		const plans = ["Basic", "Enterprise plus", "Professional", "Tiny"];
+		const drawn = names(byPlan(plans));
+		expect(drawn.map((name) => name.whole)).toEqual(plans);
+		expect(drawn.filter((name) => name.shown !== name.whole).map((name) => name.whole)).toEqual([
+			"Enterprise plus",
+			"Professional",
+		]);
+		expect(drawn.every((name) => name.shown.replace("…", "").length >= 3)).toBe(true);
+	});
+
+	it("names the first and the last alone where two cut names would read alike", () => {
+		const plans = ["Basic", "Enterprise plus", "Enterprise max", "Tiny"];
+		expect(names(byPlan(plans)).map((name) => name.whole)).toEqual(["Basic", "Tiny"]);
+	});
+
+	it("names the first and the last alone where a column has no room for three letters", () => {
+		const plans = Array.from({ length: 12 }, (_v, i) => `Enterprise ${String(i)}`);
+		expect(names(byPlan(plans)).map((name) => name.whole)).toEqual([plans[0], plans.at(-1)]);
+	});
+
+	it("names the first and the last date alone over time: a date cut short says no date", () => {
+		const months = fromJanuary([[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]]).x;
+		const plans = months.buckets.map((bucket) => `${bucket.label} of the year`);
+		const drawn = names(byPlan(plans, months));
+		expect(drawn.length).toBeLessThanOrEqual(2);
 	});
 });
 

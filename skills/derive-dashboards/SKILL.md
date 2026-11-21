@@ -28,14 +28,16 @@ Check, and say what you found:
    Then `npx derive-dashboards check` must pass.
 3. Server: `deriveDashboards({ model, viewer, access, connections: { main: connection },
    dashboards, secret })` with `nodePostgres(pool)` for `connection` and `store`. Mount
-   `dashboards.handler` at `/api/dashboards/*` (one line per framework, like better-auth). Set
+   `dashboards.handler` at `/api/dashboards/*` (one line per framework, like better-auth); on
+   Express or plain `node:http`, `app.use("/api/dashboards", nodeHandler(dashboards))` from
+   `derive-dashboards/node`. Set
    `secret` (`DASHBOARDS_SECRET`) in production. Editing needs the store's tables:
    `npx derive-dashboards generate --orm drizzle --out db/dashboards.ts` (or `--orm sql`), or
    `npx derive-dashboards create-tables` for an app with no schema tool.
 4. A dashboard in code: a document of widgets, each with a stored query over the model, on a
    12-column grid, plus `controls` for filters (`docs/filters.md`). Open it as `default:<key>`.
 5. UI: import `derive-dashboards/react/theme.css`; `createDashboardsClient<typeof dashboards>()`
-   (import the server's type only); `<DashboardsProvider client renderers={RECHARTS_RENDERERS}
+   (import the server's type only; `{ onSignedOut }` sends a viewer whose session ended to sign in); `<DashboardsProvider client renderers={RECHARTS_RENDERERS}
    viewerKey={user.id}><Dashboard id="default:overview" /></DashboardsProvider>`. For more kinds
    of chart (area, small multiples, heatmap, funnel) and no `recharts` to install, pass
    `CHARTS_RENDERERS` from `derive-dashboards/charts-react` instead and import its `chart.css`
@@ -50,8 +52,10 @@ Check, and say what you found:
 
 Every dashboard draws a filter bar from its `controls`; nothing to install. Theme it with CSS
 (`--dd-*` and `--dd-fb-*` variables, `.dd-fb-*` classes; the theme is in a cascade layer so the
-app's CSS wins). Options: wrap `FilterBar` with `pinned`, `icons`, `renderMark`, `formatValue` and
-pass it as `components={{ FilterBar }}`. Words: `messages.filterBar`. To own the code in a shadcn
+app's CSS wins). Options go on the dashboard: `<Dashboard filterBar={{ pinned, shortcuts, icons,
+renderMark, formatValue }} />`; wrap `FilterBar` and pass it as `components={{ FilterBar }}` only
+to replace the bar itself. A filter over tiles of several sources names the same field on each
+in the control's `also`. Words: `messages.filterBar`. To own the code in a shadcn
 app (Base UI or Radix), `npx derive-dashboards add filter-bar`.
 
 ## Tiles
@@ -61,12 +65,16 @@ A widget's `kind` picks its tile (`number`, `table`, `list`, `line`, `bar`, and 
 sets that tile's options, each typed (`docs/react.md`, Lists, Numbers and Tables). A number
 takes `value`, `secondary` and `full` (which entry is large, a second figure under it, and
 the large value in full where a thousand or more is otherwise rounded to whole units); a table
-takes `bars`, `heat`, `compact` and `comparisons`. For example, `comparisons: { Discount:
+takes `bars`, `heat`, `compact`, `full` (every amount with its cents) and `comparisons`. For example, `comparisons: { Discount:
 ["shown.coupon", "shown.plan"] }` opens the selected row by coupon, then by plan. Keys match
 raw group values exactly. Put free-text fields in the source’s `drill.prefer`. An option
 names a query entry by its own id, and a wrong name stops the server with the names it could
 be. On a dashboard in code, `display: { ... } satisfies DisplayOf<"table">` has the compiler
-check an option's name and type. A custom renderer opens the group with `drill.compareGroups`. A host can catch `DashboardDocumentError` to read startup validation issues. Every tile with rows has a CSV button;
+check an option's name and type. A custom renderer opens the group with `drill.compareGroups`,
+spreads `fitted(props.fit)` on its root element so its tile is as tall as what it draws (pass
+`fit` to `<Chart>` for a chart of rows), and formats with `formatCell(cell, column, props)` so
+times are written in the dashboard's zone (`props.timeZone`). A filter bar of your own reads
+the dashboard's dates from `span` and calls `useSaysDates()`. A host can catch `DashboardDocumentError` to read startup validation issues. Every tile with rows has a CSV button;
 `<DashboardsProvider csv={false}>` leaves it out, and `downloadCsv(title, csvOf(answer, messages))`
 saves the same file from a button of your own.
 

@@ -1,14 +1,17 @@
 import { describe, expect, it } from "vitest";
+import { fromJanuary } from "../laws/every-kind-cases";
 import {
 	type HoverStop,
 	litNodes,
+	measure,
 	multiplesChart,
 	pairKey,
 	type Scene,
 	type Series,
 	type TimeTable,
 } from "../src/index";
-import { MARK, TEXT } from "../src/theme";
+import { PANEL } from "../src/kinds/multiples-grid";
+import { LINE, MARK, TEXT } from "../src/theme";
 import { env, first, of, sized, stopsOf, table, texts } from "./helpers";
 
 // One case for each rule small multiples keep that a law over all data cannot say: where the
@@ -192,5 +195,69 @@ describe("small multiples", () => {
 		// The last column is the last series left out, Series 3: its first value is 12.
 		expect(matrix?.columns.at(-1)?.label).toBe("Series 3");
 		expect(matrix?.cell?.(0, 6)).toBe("$12");
+	});
+});
+
+/** Why customers leave, by month: eight reasons, some too long to share a narrow panel's line. */
+const REASONS = [
+	"Too expensive",
+	"Missing features",
+	"Only needed it for a project",
+	"Switching to another product",
+	"Not using it enough",
+	"Technical issues",
+	"Customer service",
+	"Other reasons",
+];
+const reasons = fromJanuary(
+	REASONS.map((_r, i) => [0.05, 0.06 + i * 0.01, 0.07, 0.09]),
+	{
+		measure: measure("Share", { percent: true }),
+		named: REASONS.map((label, i) => ({ key: `r${String(i)}`, label })),
+	},
+);
+
+/** The height the reasons ask for in a tile of some width. */
+const askedAt = (width: number) => multiplesChart(reasons, {}, sized(width, 110)).natural ?? 0;
+
+/** The height the reasons ask for on a phone's tile, 340 wide. */
+const asked = () => askedAt(340);
+
+/** Each value's place against its panel's name: how far under it, and whether set from the same left. */
+const underName = (scene: Scene) => {
+	const names = of(scene, "name", "text");
+	return of(scene, "value", "text").map((value, i) => ({
+		down: value.y - (names[i]?.y ?? 0),
+		left: value.x === names[i]?.x && value.anchor === "start",
+	}));
+};
+
+describe("small multiples on a phone's tile", () => {
+	it.each([
+		["the height they ask for", asked],
+		["the most a tile grows", () => Math.min(asked(), 560)],
+	])("draw eight series in two columns of four rows at %s", (_at, height) => {
+		const scene = multiplesChart(reasons, {}, sized(340, height()));
+		const plots = stopsOf(scene).map((stop) => plotIn(stop));
+		expect(new Set(plots.map((p) => p.x)).size).toBe(2);
+		expect(new Set(plots.map((p) => p.y)).size).toBe(4);
+		expect(scene.left).toBeUndefined();
+	});
+
+	it.each([300, 280, 260])(
+		"still stand two across on a narrower phone's tile, %d wide, no plot thinner than the least",
+		(width) => {
+			const scene = multiplesChart(reasons, {}, sized(width, askedAt(width)));
+			const plots = stopsOf(scene).map((stop) => plotIn(stop));
+			expect(new Set(plots.map((p) => p.x)).size).toBe(2);
+			expect(new Set(plots.map((p) => `${String(p.x)},${String(p.y)}`)).size).toBe(REASONS.length);
+			expect(Math.min(...plots.map((p) => p.width))).toBeGreaterThanOrEqual(PANEL.thinnest);
+			expect(scene.left).toBeUndefined();
+		},
+	);
+
+	it("give every name a line of its own, the value under it, when one does not fit beside its value", () => {
+		const scene = multiplesChart(reasons, {}, sized(340, 560));
+		expect(underName(scene)).toEqual(REASONS.map(() => ({ down: LINE.name, left: true })));
 	});
 });

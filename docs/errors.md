@@ -127,11 +127,12 @@ An answer that came back, with something the viewer should know. In the receipt'
 
 ## Dashboard edits
 
-An edit the document reducer refuses.
+Why an edit to a dashboard is refused: by the document reducer, or, for a display option or a filter's fields (`DISPLAY_INVALID`, `CONTROL_FIELD`), as an issue inside `EDIT_REFUSED`.
 
 | Code | Cause |
 | --- | --- |
 | `CONTROL_EXISTS` | A control with that id already exists. |
+| `CONTROL_FIELD` | A filter control names a field the model does not have, a second field on a source it already covers, or a field holding another type of value than its own. Named in the issues of EDIT_REFUSED on an edit or a restore, and of DOCUMENT_INVALID when a code dashboard starts; the reducer itself does not read the model, so a draft's stored commands replay. |
 | `CONTROL_UNKNOWN` | The edit names a control that does not exist. |
 | `DISPLAY_INVALID` | An edit sets a widget's display option to the wrong type for its kind (a line's colors that is not a map of colours). Named in the issues of EDIT_REFUSED; the reducer itself applies any display, so a draft's stored commands replay. |
 | `DOCUMENT_INVALID` | A dashboard document does not match its schema, or a code-defined dashboard has a display option its widget or query cannot use. |

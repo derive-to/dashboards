@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { TileResult } from "@derive-to/dashboards-core";
 import { describe, expect, it } from "vitest";
+import { EVERY_DATE, sharedSpan } from "../src/dates-shown";
 import { lastBucketOpen } from "../src/series";
-import { sharedSpan } from "../src/Tile";
 
 /** A weekly answer whose last row is the week of Nov 16, as the server names its buckets. */
 const weekly = (partial?: "start" | "end" | "both") => ({
@@ -66,6 +66,10 @@ const over = (from: string, to: string) =>
 		receipt: { range: { from, to } },
 	}) as unknown as TileResult;
 
+/** A tile answer that reads every date. */
+// SAFETY: sharedSpan reads only the receipt's range; the rest of an answer is not needed.
+const lifetime = { widgetId: "w", rows: [], columns: [], receipt: {} } as unknown as TileResult;
+
 describe("the span a dashboard says once", () => {
 	it("is the span most tiles cover", () => {
 		const results = new Map([
@@ -76,7 +80,7 @@ describe("the span a dashboard says once", () => {
 		expect(sharedSpan(results)).toBe("2026-10-18|2026-11-16");
 	});
 
-	it("is none when the tiles disagree or only one tile has a span", () => {
+	it("is none when the tiles disagree", () => {
 		expect(
 			sharedSpan(
 				new Map([
@@ -85,7 +89,32 @@ describe("the span a dashboard says once", () => {
 				]),
 			),
 		).toBeUndefined();
-		expect(sharedSpan(new Map([["a", over("2026-10-18", "2026-11-16")]]))).toBeUndefined();
+	});
+
+	it("is a lone tile's span: it is every tile there is", () => {
+		expect(sharedSpan(new Map([["a", over("2026-10-18", "2026-11-16")]]))).toBe(
+			"2026-10-18|2026-11-16",
+		);
+	});
+
+	it("is every date when most tiles read every date: two of five tiles do not speak for the dashboard", () => {
+		const results = new Map([
+			["a", over("2026-10-18", "2026-11-16")],
+			["b", over("2026-10-18", "2026-11-16")],
+			["c", lifetime],
+			["d", lifetime],
+			["e", lifetime],
+		]);
+		expect(sharedSpan(results)).toBe(EVERY_DATE);
+	});
+
+	it("does not count a tile that read nothing: one refused, or one the viewer may not see", () => {
+		const results = new Map([
+			["a", over("2026-10-18", "2026-11-16")],
+			["b", { ...lifetime, unreadable: true as const }],
+			["c", { widgetId: "w", error: { code: "FORBIDDEN", message: "No." } } as TileResult],
+		]);
+		expect(sharedSpan(results)).toBe("2026-10-18|2026-11-16");
 	});
 });
 
@@ -135,7 +164,7 @@ describe("the theme's colors", () => {
 	it.each([
 		["light", light],
 		["dark", dark],
-	])("read on their surfaces in %s: text 4.5:1, accents and status 3:1", (_mode, colors) => {
+	])("read on their surfaces in %s: text 4.5:1, accents and warnings 3:1", (_mode, colors) => {
 		expect([...colors.keys()]).toEqual(
 			expect.arrayContaining(["ink", "muted", "surface", "bg", "accent", "danger", "good", "warn"]),
 		);
@@ -146,8 +175,9 @@ describe("the theme's colors", () => {
 			["ink", "bg", 4.5],
 			["muted", "bg", 4.5],
 			["accent", "surface", 3],
-			["danger", "surface", 3],
-			["good", "surface", 3],
+			// A change for the better or the worse is text in these colours.
+			["danger", "surface", 4.5],
+			["good", "surface", 4.5],
 			["warn", "surface", 3],
 		]
 			.map(([fg, bg, least]) => ({

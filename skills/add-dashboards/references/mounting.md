@@ -37,26 +37,44 @@ app.on(["GET", "POST"], "/api/dashboards/*", (c) => dashboards.handler(c.req.raw
 
 ## Express, Fastify, plain Node
 
-These hand you Node's request, not a fetch `Request`. Use the adapter the app already has for
-another fetch handler (many apps mount better-auth with `toNodeHandler` from `better-auth/node`,
-or use `@hono/node-server`'s `getRequestListener`). Without one, convert in the route: build a
-`Request` from the method, the full URL and the headers, pass the body for POST, and stream the
-`Response` body back. Keep every `Set-Cookie` header.
+These hand you Node's request, not a fetch `Request`. Use `nodeHandler` from
+`derive-dashboards/node`: it builds the `Request` (the full URL, every header, the body whether
+it is still a stream or `express.json()` already read it onto `req.body`), streams the answer
+back a tile at a time, and stops the queries when the client goes away. Do not convert by hand.
+
+```ts
+import { nodeHandler } from "derive-dashboards/node";
+
+app.use("/api/dashboards", nodeHandler(dashboards)); // Express
+createServer(nodeHandler(dashboards)); // node:http
+```
+
+Behind a proxy you run that sets `x-forwarded-proto` and `x-forwarded-host`, pass
+`{ trustProxy: true }`; without it those headers are ignored, since any client can send them
+and the handler compares the URL's origin with the browser's. Where the app's own middleware
+has already signed the user in (`req.user`, `req.session`), `viewer(request)` reads it off the
+Node request with `nodeRequest(request)` from the same entry, instead of checking the session
+again. `nodeHandler` has been run on Express 4 and 5 and on `node:http`. On Fastify, which
+parses the body onto its own request and not Node's, use the adapter the app already has for
+another fetch handler, or build the `Request` in the route from the method, the full URL, the
+headers and `request.body`, and stream the `Response` back with every `Set-Cookie` header.
 
 ## NestJS
 
-A controller with one catch-all route for every method, which turns Express's request into a
-fetch `Request` (method, full URL, headers, the raw body for POST), awaits
-`dashboards.handler`, and streams the `Response` back with its status and every header. Guard
-it with the same guard the app's other controllers use, and put the signed-in user the guard
-found where `viewer(request)` can read it: the controller builds the fetch `Request`, so keep
-the user in a `WeakMap` keyed by that `Request` and read it back in `viewer` (see
-`examples/hoppscotch.md`), or call `dashboards.api` with `viewer` directly. The package is ESM; a CommonJS Nest app imports it as usual on Node 22.
+A controller with one catch-all route for every method, which hands Express's request and
+response to `nodeHandler(dashboards)` from `derive-dashboards/node` (`@Req() req, @Res() res`;
+it builds the fetch `Request` and streams the answer back with its status and every header).
+Guard it with the same guard the app's other controllers use. The guard leaves the signed-in
+user on Express's request (`req.user`), and `viewer(request)` reads it there with
+`nodeRequest(request)?.user` (`nodeRequest` is exported beside `nodeHandler`); or call
+`dashboards.api` with `viewer` directly. (`examples/hoppscotch.md` predates `nodeHandler`: its
+controller builds the fetch `Request` by hand and keeps the user in a `WeakMap` keyed by it.) The package is ESM; a CommonJS Nest app imports it as usual on Node 22.
 
 ## Next.js Pages Router
 
-`pages/api/dashboards/[...all].ts`, with `export const config = { api: { bodyParser: false } }`
-and the Node conversion above.
+`pages/api/dashboards/[...all].ts`, exporting `nodeHandler(dashboards)` from
+`derive-dashboards/node` as the route's default. The body parser may stay on (the handler reads
+`req.body`) or be turned off with `export const config = { api: { bodyParser: false } }`.
 
 ## A front end that is not React
 
@@ -103,4 +121,7 @@ calls `/api/dashboards` on the page's origin. When the app keeps the current cus
 URL, send it: `createDashboardsClient({ headers: () => ({ "x-tenant": orgId }) })`. The client
 sends the browser's cookies and nothing else: when the app's own pages call its API with a
 token instead (a bearer token kept in local storage, say), send that too, the way its own API
-client does, or every tile answers UNAUTHORIZED.
+client does, or every tile answers UNAUTHORIZED. To send a viewer whose session ended to the
+app's sign-in page, pass `onSignedOut`: `createDashboardsClient({ onSignedOut: () =>
+location.assign("/sign-in") })`. It is called once when a request finds the viewer signed out
+(the handler's own 401, or a sign-in layer's redirect in front of it).

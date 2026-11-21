@@ -38,6 +38,9 @@ export function headerHeight(header: Header): number {
 /** The room the source line takes at the bottom; nothing for a chart with none. */
 const footHeight = (header: Header) => (linesOf(header).source === undefined ? 0 : SOURCE_ROOM);
 
+/** The room a header and a source take between them: what a picture is taller by than its content. */
+export const aroundHeight = (header: Header) => headerHeight(header) + footHeight(header);
+
 /**
  * The room between the header and the source line, the picture's full width: where a chart with
  * no axis down its side (rows lying down, a grid of panels) lays itself out.

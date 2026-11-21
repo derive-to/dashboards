@@ -46,21 +46,52 @@ export function leftOut(all: readonly Named[], drawn: readonly Named[]): HoverCo
 }
 
 /**
- * The words that name what was left out in a width: every one when all fit, else as many by
- * name as fit there and the rest counted; the first alone, cut, when even that does not fit.
- * Counted from the first up, so naming what fits costs what fits, not all that was left out.
+ * The words that name what was left out in a width: as many by name as fit there, the rest
+ * counted; the first alone, cut, when even that does not fit. That is the most names whose
+ * line fits, found by doubling from one name and then halving, rather than by trying every
+ * count: a chart of thousands of rows measures a few dozen short lines, not thousands of long
+ * ones.
+ *
+ * The search assumes a line grows as it names more, and it nearly does. Naming them all drops
+ * the count, so that line is tried first on its own. And naming one more can make a line
+ * narrower by one step: an empty name adds only ", ", narrower than the digit the count loses
+ * going from ten to nine. The step after it adds a whole ", " again, so a count that does not
+ * fit rules out every count two or more past it; the two counts past the one the search
+ * settles on are tried too, and the answer is the one counting down from every name would
+ * give. A law holds it to that for the built-in words, and for a host's own (`notShown`) of
+ * the same shape: names parted by more than a digit is wide, then the count, written the same
+ * way whatever its number. Words that part names by nothing, or whose count changes its form
+ * with its number (", another" for one, ", 14 more not included" for more), can get narrower
+ * as they name more: there the line may name fewer than counting down would, and still fits.
  */
 function leftText(left: readonly HoverColumn[], at: { width: number; env: Env }): string {
-	const said = (named: number) =>
-		wordsOf(at.env).notShown(
-			left.slice(0, named).map((thing) => thing.label),
-			left.length - named,
-		);
+	const labels = left.map((thing) => thing.label);
+	const notShown = wordsOf(at.env).notShown;
+	const said = (named: number) => notShown(labels.slice(0, named), labels.length - named);
 	const fits = (named: number) => at.env.measure(said(named), TEXT.tick) <= at.width;
-	if (fits(left.length)) return said(left.length);
-	let named = 1;
-	while (named + 1 < left.length && fits(named + 1)) named += 1;
-	return said(named);
+	const all = labels.length;
+	if (all <= 1 || fits(all)) return said(all);
+	return said(mostThatFit(fits, all - 1));
+}
+
+/**
+ * The most of `most` names that `fits` allows, at least one. It doubles from one name until a
+ * count does not fit, so the lines measured are about as long as the answer however many names
+ * there are; halves between the last that fit and the one that did not; then tries the two
+ * counts past where it settles.
+ */
+function mostThatFit(fits: (named: number) => boolean, most: number): number {
+	let low = 1;
+	while (low * 2 <= most && fits(low * 2)) low *= 2;
+	// The first doubling that did not fit rules itself out; past `most` there is nothing to name.
+	let high = Math.min(most, low * 2 - 1);
+	while (low < high) {
+		const middle = Math.ceil((low + high) / 2);
+		if (fits(middle)) low = middle;
+		else high = middle - 1;
+	}
+	const past = [low + 2, low + 1].filter((named) => named <= most);
+	return past.find((named) => fits(named)) ?? low;
 }
 
 /** The line that names what was left out, its middle at `y`; nothing when everything is drawn. */

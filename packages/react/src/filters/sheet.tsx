@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { useDashboards } from "../context";
 import { Icon, Picker } from "./chip";
 import { useBar, useSummary, useWords, valuePickOf } from "./context";
+import { useDates } from "./dates-said";
 import { flipped, isNumber } from "./logic";
 import { OperatorToggle } from "./operator";
 
@@ -148,7 +149,8 @@ function SheetItem({
 }) {
 	const words = useWords();
 	const said = useSummary()(control);
-	const unset = control.kind === "date_range" ? words.widgetDates : words.anyValue;
+	// A date control says the dashboard's dates here as it does in the row and on a wide screen.
+	const dates = useDates(control, said);
 	return (
 		<div className="dd-fb-sheet-item" data-open={open || undefined}>
 			<button
@@ -162,7 +164,8 @@ function SheetItem({
 				<Icon control={control} />
 				<span className="dd-fb-sheet-label">{control.label}</span>
 				<span className="dd-fb-sheet-said" data-unset={said === undefined || undefined}>
-					{said ?? unset}
+					{dates.text ?? words.anyValue}
+					{dates.beside === undefined ? null : <span className="dd-fb-span">{dates.beside}</span>}
 				</span>
 			</button>
 			{open ? (

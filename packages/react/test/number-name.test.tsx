@@ -1,7 +1,7 @@
 import type { TileAnswer } from "@derive-to/dashboards-core";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { tileDrill } from "../src/drill/props";
+import { describedBy, tileDrill } from "../src/drill/props";
 import { ENGLISH, NumberTile } from "../src/index";
 
 // What a number tile's headline is called and says. A screen reader hears the measure with the
@@ -10,6 +10,12 @@ import { ENGLISH, NumberTile } from "../src/index";
 // and shown under it while it has focus.
 
 afterEach(cleanup);
+
+/** A value that is there, or the test stops. */
+function must<T>(value: T | undefined): T {
+	if (value === undefined) throw new Error("expected a value");
+	return value;
+}
 
 const answer = {
 	columns: [{ id: "m1", role: "measure", label: "Revenue", type: "decimal", unit: "USD" }],
@@ -20,13 +26,15 @@ const answer = {
 	drill: { execution: "exec", answer: "now", previous: { answer: "then" } },
 } as unknown as TileAnswer;
 
-function tile() {
-	const drill = tileDrill({
+/** The tile, its marks read with the element `note` names when one is given (a tile not updated). */
+function tile(note?: string) {
+	const own = tileDrill({
 		answer,
 		format: { messages: ENGLISH, locale: "en-US" },
 		origin: { kind: "dashboard", dashboardId: "work", widgetId: "revenue", picks: {} },
 		onDrill: () => {},
 	});
+	const drill = own === undefined || note === undefined ? own : describedBy(own, note);
 	render(
 		<NumberTile
 			answer={answer}
@@ -50,7 +58,37 @@ describe("a number tile's headline", () => {
 		tile();
 		expect(
 			screen.getByRole("button", {
-				name: "Revenue +$340 from $1,487,000. Open what is behind it.",
+				name: "Revenue up $340.03 from $1,487,000. Open what is behind it.",
+			}),
+		).toBeTruthy();
+	});
+
+	it("names a period before that did not move as a sentence, the measure set off from it", () => {
+		cleanup();
+		const same = {
+			...answer,
+			compare: { rows: [[{ t: "decimal", v: "1487340.03" }]] },
+		} as unknown as TileAnswer;
+		render(
+			<NumberTile
+				answer={same}
+				widget={{ kind: "number", title: "Revenue", queries: {} }}
+				locale="en-US"
+				messages={ENGLISH}
+				drill={must(
+					tileDrill({
+						answer: same,
+						format: { messages: ENGLISH, locale: "en-US" },
+						origin: { kind: "dashboard", dashboardId: "work", widgetId: "revenue", picks: {} },
+						onDrill: () => {},
+					}),
+				)}
+			/>,
+		);
+		// "Revenue No change from …" ran the measure into a sentence that starts with a capital.
+		expect(
+			screen.getByRole("button", {
+				name: "Revenue: No change from $1,487,340. Open what is behind it.",
 			}),
 		).toBeTruthy();
 	});
@@ -62,6 +100,14 @@ describe("a number tile's headline", () => {
 		expect(document.querySelector(`[id="${by}"]`)?.textContent).toBe("$1,487,340.03");
 		fireEvent.focus(headline);
 		expect(screen.getByText("$1,487,340.03")).toBeTruthy();
+	});
+
+	it("is read with its tile's note as well as its value in full, when its tile is not updated", () => {
+		tile("stale-note");
+		const headline = screen.getByRole("button", { name: /^Revenue \$1,487,340\./u });
+		const [full, note, ...more] = String(headline.getAttribute("aria-describedby")).split(" ");
+		expect(document.querySelector(`[id="${String(full)}"]`)?.textContent).toBe("$1,487,340.03");
+		expect([note, more]).toEqual(["stale-note", []]);
 	});
 
 	it("adds no description when the number is written in full already", () => {

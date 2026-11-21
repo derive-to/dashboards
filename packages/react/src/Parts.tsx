@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useDashboards } from "./context";
 import type { DashboardProps } from "./Dashboard";
 import { DrillSide } from "./drill/board";
+import { failureWords } from "./failure-words";
 import { lazyPart } from "./lazy";
 import { PublishedNotice } from "./Notice";
 import type { Board } from "./useBoard";
@@ -15,7 +16,7 @@ export const VersionBar = lazyPart(async () => (await import("./History")).Versi
 
 /** The notice after a publish; its Undo restores the version before as the next one. */
 function Published({ board, props }: { board: Board; props: DashboardProps }) {
-	const { client } = useDashboards();
+	const { client, messages } = useDashboards();
 	const [failed, setFailed] = useState<string>();
 	const { notice } = board;
 	if (notice === undefined) return null;
@@ -31,7 +32,7 @@ function Published({ board, props }: { board: Board; props: DashboardProps }) {
 			board.setNotice({ version: made.version, restored });
 			board.refresh();
 		} catch (failure) {
-			setFailed(failure instanceof Error ? failure.message : String(failure));
+			setFailed(failureWords(failure, messages));
 		}
 	};
 	return (

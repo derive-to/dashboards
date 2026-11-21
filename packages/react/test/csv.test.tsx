@@ -231,3 +231,52 @@ describe("an answer as CSV", () => {
 		]);
 	});
 });
+
+describe("an answer over time with its whole, as CSV", () => {
+	const week: ResultColumn = {
+		id: "t",
+		role: "time",
+		label: "Week",
+		type: "time",
+		member: "task.createdAt",
+		grain: "week",
+	};
+	const rows: ResultCell[][] = [
+		["2026-10-26", "Pro", { t: "int", v: "3" }],
+		["2026-11-02", "Pro", { t: "int", v: "2" }],
+	];
+
+	it("writes the rows by bucket, then the whole's rows under the word a total is written with", () => {
+		const whole = { rows: [["Pro", { t: "int", v: "4" }]] as ResultCell[][] };
+		expect(exportRows({ columns: [week, reason, sessions], rows, whole }, ENGLISH)).toEqual([
+			["Week", "Reason", "Sessions"],
+			["2026-10-26", "Pro", "3"],
+			["2026-11-02", "Pro", "2"],
+			["Total", "Pro", "4"],
+		]);
+	});
+
+	it("reads each of the whole's cells by its column, which has no time column, and guards the word", () => {
+		const whole = {
+			rows: [
+				["Pro", { t: "int", v: "4" }],
+				[{ mark: "all" }, { t: "int", v: "9" }],
+			] as ResultCell[][],
+		};
+		const words = { other: "Other", total: "=Sum" };
+		expect(
+			exportRows({ columns: [reason, week, sessions], rows: [], whole }, words).slice(1),
+		).toEqual([
+			["Pro", "'=Sum", "4"],
+			["'=Sum", "'=Sum", "9"],
+		]);
+	});
+
+	it("writes exactly the rows by bucket when there is no whole", () => {
+		expect(exportRows({ columns: [week, reason, sessions], rows }, ENGLISH)).toEqual([
+			["Week", "Reason", "Sessions"],
+			["2026-10-26", "Pro", "3"],
+			["2026-11-02", "Pro", "2"],
+		]);
+	});
+});

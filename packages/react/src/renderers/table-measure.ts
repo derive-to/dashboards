@@ -1,10 +1,16 @@
-import { displayOf, type ResultCell, type ResultColumn } from "@derive-to/dashboards-core";
+import {
+	displayOf,
+	isMark,
+	type ResultCell,
+	type ResultColumn,
+	roleOf,
+} from "@derive-to/dashboards-core";
 import { isValue } from "../columns";
-import { formatCell } from "../format";
 import { answerIds } from "./entries";
 import type { TileRendererProps } from "./props";
 import type { Measured } from "./table-cells";
 import { isSummary, measurable, rangeOf, scaleOf } from "./table-scale";
+import { valueText } from "./table-whole";
 
 // What a table's widget asks of its value columns beyond their numbers (a bar, a shade), worked
 // out once for an answer and the rows drawn: what each such column is measured against, and
@@ -14,6 +20,8 @@ type Asked = Pick<TileRendererProps, "answer" | "widget" | "messages"> & {
 	locale: string | undefined;
 	/** The places of the rows drawn, when they are not all of them: only those are written out. */
 	drawn: readonly number[] | undefined;
+	/** The columns written in whole units (`wholeColumns`). */
+	whole: ReadonlySet<string>;
 };
 
 /** One column's measure: its scale over every row, and the values of the rows drawn as written, with the room the longest takes. */
@@ -25,8 +33,9 @@ function measure(
 ): Measured {
 	const { rows } = asked.answer;
 	const places = asked.drawn ?? rows.map((_, place) => place);
+	const how = { whole: asked.whole, format: asked };
 	const texts = new Map(
-		places.map((place) => [place, formatCell(rows[place]?.[at] ?? null, column, asked)]),
+		places.map((place) => [place, valueText(rows[place]?.[at] ?? null, column, how)]),
 	);
 	const scale = scaleOf(rows, at, column);
 	return {
@@ -64,16 +73,48 @@ export function measuredOf(asked: Asked): ReadonlyMap<string, Measured> {
 export const ROWS_DRAWN = 500;
 
 /**
+ * The rows drawn at first by a table or a list that is as tall as what it holds (`fit`): enough
+ * to rank by, few enough that its tile stays about a screen's worth. Its button draws the rest.
+ */
+export const ROWS_FITTED = 12;
+
+type Rows = readonly (readonly ResultCell[])[];
+
+/**
+ * Whether a row that folds dimensions (Other, a total) is of the rows drawn: the groups it
+ * does not fold (its month, its outer group) are those of some row drawn. One that folds every
+ * dimension, the grand total, is of them all. Only a group names a row: what a measure or a
+ * calculation comes to in a fold is a value of its own, never a row's.
+ */
+function foldsDrawn(fold: readonly ResultCell[], drawn: Rows, columns: readonly ResultColumn[]) {
+	const kept = columns.flatMap((column, at) =>
+		roleOf(column) === "dimension" && !isMark(fold[at] ?? null) ? [at] : [],
+	);
+	return drawn.some((row) => kept.every((at) => same(row[at], fold[at])));
+}
+
+/** Whether two cells hold one value: exact values are told by their text. */
+const same = (a: ResultCell | undefined, b: ResultCell | undefined) =>
+	a === b || JSON.stringify(a) === JSON.stringify(b);
+
+/**
  * The rows drawn, of the rows in a viewer's order: all of a table of `limit` rows or fewer,
- * else the first `limit` of them, with the rows that fold dimensions (Other, a total) still
- * under them.
+ * Other and totals not counted, else its first `limit` rows with the rows that fold their
+ * dimensions (Other, a total) where they were, under them or between them. A table by month and
+ * plan has an Other and a total a month: only those of the months drawn are kept, so no total
+ * stands under rows that are not there.
  */
 export function drawnOf(
 	order: readonly number[],
-	rows: readonly (readonly ResultCell[])[],
+	rows: Rows,
 	limit: number,
+	columns: readonly ResultColumn[],
 ): readonly number[] {
-	if (order.length <= limit) return order;
-	const folds = order.slice(limit).filter((place) => isSummary(rows[place] ?? []));
-	return [...order.slice(0, limit), ...folds];
+	const plain = order.filter((place) => !isSummary(rows[place] ?? []));
+	if (plain.length <= limit) return order;
+	const first = new Set(plain.slice(0, limit));
+	const drawn = [...first].map((place) => rows[place] ?? []);
+	return order.filter((place) =>
+		isSummary(rows[place] ?? []) ? foldsDrawn(rows[place] ?? [], drawn, columns) : first.has(place),
+	);
 }

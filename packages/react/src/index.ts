@@ -77,6 +77,8 @@ export type { ClientSchemas } from "./read";
 export { answerIds } from "./renderers/entries";
 export {
 	BUILTIN_RENDERERS,
+	fitted,
+	headlineColumn,
 	NumberTile,
 	TableTile,
 	type TileRenderer,
@@ -86,6 +88,7 @@ export { type ListDisplay, ListTile } from "./renderers/list";
 export { type Moved, type Review, useReview } from "./review";
 export { ENGLISH_REVIEW, type ReviewMessages } from "./review-words";
 export { Roving } from "./roving";
+export { useSaysDates } from "./says-dates";
 export { SeriesSlotsContext } from "./scope";
 export {
 	type Drawn,

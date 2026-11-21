@@ -95,12 +95,19 @@ function byRows(drawn: Drawn, from: From): Grid {
 	return { data: { rows, columns, values, texts }, cells };
 }
 
-/** The word over the row names: the label of the field whose values run down. */
-function rowTitleOf(props: TileRendererProps, timed: boolean): string | undefined {
-	const keys = props.answer.columns.filter(
-		(c) => roleOf(c) === "time" || roleOf(c) === "dimension",
-	);
-	return keys[timed ? 1 : 0]?.label;
+/**
+ * The words over the row names and the column names: the labels of the fields whose values run
+ * down and across. Over time the columns are dates, which need no word over them.
+ */
+function titlesOf(props: TileRendererProps, timed: boolean) {
+	const [first, second] = props.answer.columns
+		.filter((c) => roleOf(c) === "time" || roleOf(c) === "dimension")
+		.map((c) => c.label);
+	const [rowTitle, columnTitle] = timed ? [second] : [first, second];
+	return {
+		...(rowTitle === undefined ? {} : { rowTitle }),
+		...(columnTitle === undefined ? {} : { columnTitle }),
+	};
 }
 
 /** A heatmap of the answer's first value by its two fields. None for an answer with no value. */
@@ -110,13 +117,14 @@ export function gridPlan(props: TileRendererProps, drawn: Drawn, from: From): Pl
 	const timed = overTime(props, drawn, from);
 	const grid = timed ?? byRows(drawn, from);
 	const measure = measureOf(first.column, props);
-	const rowTitle = rowTitleOf(props, timed !== undefined);
+	const titles = titlesOf(props, timed !== undefined);
 	const others = drawn.series.filter((s) => s.column.id !== first.column.id).map((s) => s.label);
 	const slot = drawn.split || first.slot === undefined ? {} : { slot: first.slot };
 	const cellOf = (stop: HoverStop) => grid.cells.get(stop.key);
 	return {
 		drawn,
 		drew: "heatmap",
+		lying: true,
 		draw: (env) =>
 			gridChart(
 				grid.data,
@@ -124,7 +132,7 @@ export function gridPlan(props: TileRendererProps, drawn: Drawn, from: From): Pl
 					measure,
 					diverging: true,
 					...(grid.time === undefined ? {} : { time: grid.time }),
-					...(rowTitle === undefined ? {} : { rowTitle }),
+					...titles,
 					...slot,
 				},
 				env,

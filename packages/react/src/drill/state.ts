@@ -13,19 +13,30 @@ export type DrillHistory = "push" | "replace";
 /** How a drill tells its host its next state: undefined when it closed. */
 export type DrillChange = (next: DrillState | undefined, history: DrillHistory) => void;
 
+/**
+ * Where a clicked row is: its index in the answer's rows, or in one of the rows sealed beside
+ * them: the period before's (`compare.rows`), the whole's (`whole.rows`) or the period
+ * before's whole (`compare.whole.rows`).
+ */
+export type RowPlace =
+	| number
+	| { previous: number }
+	| { whole: number }
+	| { previousWhole: number };
+
 /** The view a fresh step opens on: the server picks it by its rules (Breakdown with no field). */
 const FIRST: DrillView = { by: "breakdown" };
 
 /**
  * A drill's state from a click on an answer: its origin, the line clicked, the execution the
- * answer ran under, and the clicked row of the sealed answer (none for the whole tile; a row of
- * the period before by `{ previous: i }`), which the server answers with a sealed path.
+ * answer ran under, and the clicked row of the sealed answer (none for the whole tile; a row
+ * sealed beside the answer's by its `RowPlace`), which the server answers with a sealed path.
  * Undefined when the answer does not drill, or the row does not.
  */
 export function drillFrom(
 	origin: DrillOrigin,
 	drill: AnswerDrill | undefined,
-	at: { row?: number | { previous: number }; entry?: string; view?: DrillView } = {},
+	at: { row?: RowPlace; entry?: string; view?: DrillView } = {},
 ): DrillState | undefined {
 	const path = drill === undefined || at.row === undefined ? [] : pick(drill, at.row);
 	if (drill === undefined || path === undefined) return undefined;
@@ -49,10 +60,19 @@ export function rowEntry(sealed: SealedAnswer | undefined, row: number, previous
 	return closed ? undefined : `${sealed.answer}#${previous ? "p" : ""}${String(row)}`;
 }
 
+/**
+ * A row sealed beside the answer's as a path entry: the period before's and its whole's are
+ * placed `#p`, the whole's as the answer's own rows are.
+ */
+function besideEntry(drill: AnswerDrill, row: Exclude<RowPlace, number>) {
+	if ("previous" in row) return rowEntry(drill.previous, row.previous, true);
+	if ("whole" in row) return rowEntry(drill.whole, row.whole);
+	return rowEntry(drill.previousWhole, row.previousWhole, true);
+}
+
 /** A row's place in the sealed answer as a path of one, or undefined when the row does not open. */
-function pick(drill: AnswerDrill, row: number | { previous: number }) {
-	const entry =
-		typeof row === "number" ? rowEntry(drill, row) : rowEntry(drill.previous, row.previous, true);
+function pick(drill: AnswerDrill, row: RowPlace) {
+	const entry = typeof row === "number" ? rowEntry(drill, row) : besideEntry(drill, row);
 	return entry === undefined ? undefined : [entry];
 }
 

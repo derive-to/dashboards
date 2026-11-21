@@ -11,6 +11,8 @@ export type FilterWords = {
 	fields: string;
 	/** How many more filters the menu holds than the bar shows. */
 	more: (count: number) => string;
+	/** What the count on the Filter button counts, for its title and its name: "5 more filters". */
+	moreFilters: (count: number) => string;
 	search: (label: string) => string;
 	searching: string;
 	noMatch: (label: string, query: string) => string;
@@ -27,6 +29,13 @@ export type FilterWords = {
 	filterBy: (label: string) => string;
 	/** No date picked: each widget keeps the range it was built with. */
 	widgetDates: string;
+	/** What a screen reader hears in place of the dates while the tiles' answers are on their way. */
+	datesLoading: string;
+	/**
+	 * What a screen reader hears for the dates the dashboard shows with nothing picked, so they
+	 * are not taken for a pick: "showing Aug 23 to Nov 20".
+	 */
+	datesShowing: (dates: string) => string;
 	customRange: string;
 	pickDays: string;
 	previousMonth: string;
@@ -68,6 +77,10 @@ export type FilterWords = {
 	grammar: { not: readonly string[]; skip: readonly string[]; dates: readonly string[] };
 	/** A list of values that could not be read. */
 	valuesFailed: string;
+	/** A lookup found the viewer signed out: asking again cannot pass until they sign in. */
+	valuesSignedOut: string;
+	/** A list with no value to pick, where nothing was typed to search by. */
+	noValues: string;
 	retry: string;
 };
 
@@ -79,6 +92,7 @@ export const ENGLISH_FILTERS: FilterWords = {
 	suggestions: "Suggestions",
 	fields: "Fields",
 	more: (count) => `+${String(count)}`,
+	moreFilters: (count) => (count === 1 ? "1 more filter" : `${String(count)} more filters`),
 	search: (label) => `Search ${label.toLowerCase()}…`,
 	searching: "Searching…",
 	noMatch: (label, query) => `No ${label.toLowerCase()} matches “${query}”`,
@@ -94,6 +108,8 @@ export const ENGLISH_FILTERS: FilterWords = {
 	remove: (label) => `Remove ${label} filter`,
 	filterBy: (label) => `Filter by ${label}`,
 	widgetDates: "Each widget's own",
+	datesLoading: "loading dates",
+	datesShowing: (dates) => `showing ${dates}`,
 	customRange: "Custom range",
 	pickDays: "Pick a first and a last day",
 	previousMonth: "Previous month",
@@ -126,5 +142,7 @@ export const ENGLISH_FILTERS: FilterWords = {
 	value: "Value",
 	grammar: { not: ["not"], skip: ["is"], dates: ["date", "dates", "when", "time", "range"] },
 	valuesFailed: "Could not load the values.",
+	valuesSignedOut: "Sign in again to load the values.",
+	noValues: "No values",
 	retry: "Retry",
 };

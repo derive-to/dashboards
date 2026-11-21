@@ -14,19 +14,49 @@ import { rowName } from "./row-chart";
 /** How far over the cells the middle of their columns' names sits: half a line of them. */
 const OVER = LINE.tick / 2;
 
-type Word = { text: string; x: number; anchor: "start" | "middle" | "end" };
+type Word = { text: string; x: number; y?: number; anchor: "start" | "middle" | "end" };
+
+/** The fewest letters a cut name keeps before its ellipsis: fewer name nothing. */
+const LEAST_LETTERS = 3;
 
 /**
- * The columns' names over the cells: every one when they fit side by side, else the first at
- * the left and the last at the right, each cut to its half, so no two ever touch.
+ * Every column's name cut to its own column, for columns that are categories: a plan cannot be
+ * inferred from its neighbours as a date can. Nothing where a column has no room for the first
+ * letters of its name, or where two cut names would read alike, since a name that reads as
+ * another names neither.
  */
-function columnNames(data: GridData, layout: GridLayout, env: Env): Word[] {
+function cutNames(names: readonly string[], room: number, env: Env): string[] | undefined {
+	const reads = (cut: string, name: string) =>
+		cut === name || cut.slice(0, cut.indexOf("…")).length >= LEAST_LETTERS;
+	const cuts = names.flatMap((name) => {
+		const cut = fitOrNone(name, { width: room, font: TEXT.tick, measure: env.measure });
+		return cut !== undefined && reads(cut, name) ? [cut] : [];
+	});
+	const all = cuts.length === names.length && new Set(cuts).size === cuts.length;
+	return all ? cuts : undefined;
+}
+
+/**
+ * The columns' names over the cells: every one when they fit side by side; for categories,
+ * every one cut to its column while each still reads (`cutNames`); else the first at the left
+ * and the last at the right, each cut to its half, so no two ever touch.
+ */
+function columnNames(
+	data: GridData,
+	layout: GridLayout,
+	at: { env: Env; categories: boolean },
+): Word[] {
 	const { plot, step } = layout;
+	const { env } = at;
 	const wide = (text: string) => env.measure(text, TEXT.tick);
 	const names = data.columns.map((column) => column.label);
-	if (names.every((name) => wide(name) <= step - MARK.hair))
-		return names.map((text, i) => ({
+	const room = step - MARK.hair;
+	const fits = names.every((name) => wide(name) <= room);
+	const each = fits ? names : at.categories ? cutNames(names, room, env) : undefined;
+	if (each !== undefined)
+		return each.map((text, i) => ({
 			text,
+			...wholeOf(text, names[i] ?? text),
 			x: plot.x + (i + 0.5) * step,
 			anchor: "middle",
 		}));
@@ -61,12 +91,26 @@ function columnNames(data: GridData, layout: GridLayout, env: Env): Word[] {
 	];
 }
 
-/** The words over the grid: the title over the names, the one over the sizes, and the columns' names. */
+/**
+ * The words over the grid: the title over the names, the one over the sizes, the columns' names,
+ * and the word over those on a line of its own, from the first cell's left edge.
+ */
 export function heads(data: GridData, options: GridOptions, at: GridAt): SceneNode[] {
 	const { layout, env } = at;
 	const { names } = layout.frame;
+	const { plot } = layout;
 	const fit = (text: string, room: number) => fitted(text, room, TEXT.tick, env.measure);
 	const titles: Word[] = [
+		...(options.columnTitle === undefined
+			? []
+			: [
+					{
+						...fit(options.columnTitle, plot.width),
+						x: plot.x,
+						y: plot.y - OVER - LINE.tick,
+						anchor: "start" as const,
+					},
+				]),
 		...(options.rowTitle === undefined
 			? []
 			: [{ ...fit(options.rowTitle, names), x: 0, anchor: "start" as const }]),
@@ -80,12 +124,14 @@ export function heads(data: GridData, options: GridOptions, at: GridAt): SceneNo
 					},
 				]),
 	];
-	return [...titles, ...columnNames(data, layout, env)]
+	// Columns over time are dates, which their neighbours imply; any others are categories.
+	const categories = options.time === undefined;
+	return [...titles, ...columnNames(data, layout, { env, categories })]
 		.filter((word) => word.text !== "")
 		.map((word) => ({
 			kind: "text",
 			part: "column",
-			y: layout.plot.y - OVER,
+			y: plot.y - OVER,
 			...TEXT.tick,
 			...word,
 		}));
@@ -147,8 +193,10 @@ export const emptyNodes = (layout: GridLayout): SceneNode[] =>
 	}));
 
 /** A cell's colour: the grid's one hue, whatever its value. What its stop's swatch wears too. */
-export const colorOf = (cell: Cell, at: Pick<GridAt, "own" | "negative" | "mixed">): Paint =>
-	at.mixed && cell.value < 0 ? at.negative : at.own;
+export const colorOf = (
+	cell: Pick<Cell, "value">,
+	at: Pick<GridAt, "own" | "negative" | "mixed">,
+): Paint => (at.mixed && cell.value < 0 ? at.negative : at.own);
 
 /**
  * How strong a cell's hue is, from the palest to `deepest`, for its shade from 0 to 1: eased
@@ -160,11 +208,11 @@ export const strengthOf = (shade: number, deepest: number) =>
 	MARK.palest + (deepest - MARK.palest) * shade ** MARK.heatEase;
 
 /**
- * How a cell is filled: its colour, as strong as its value is high. A cell with its number on
- * it stops short of the full hue, so the ink reads on every cell in a light and a dark theme,
- * which the palette law holds it to.
+ * How a cell holding a value is filled: its colour, as strong as its value is high. A cell with
+ * its number on it stops short of the full hue, so the ink reads on every cell in a light and a
+ * dark theme, which the palette law holds it to. The legend's steps are filled by this too.
  */
-function shadeOf(cell: Cell, at: GridAt) {
+export function fillOf(cell: Pick<Cell, "value">, at: GridAt) {
 	const deepest = at.layout.write === undefined ? MARK.deepestBare : at.deepest;
 	return { fill: colorOf(cell, at), opacity: strengthOf(at.shade(cell.value), deepest) };
 }
@@ -177,7 +225,7 @@ export function cellNodes(cell: Cell, at: GridAt): SceneNode[] {
 	const { box } = cell;
 	const { write } = at.layout;
 	return [
-		{ kind: "rect", part: "cell", key: cell.key, ...box, radius: MARK.round, ...shadeOf(cell, at) },
+		{ kind: "rect", part: "cell", key: cell.key, ...box, radius: MARK.round, ...fillOf(cell, at) },
 		...(write === undefined
 			? []
 			: [

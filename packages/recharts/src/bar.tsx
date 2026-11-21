@@ -1,5 +1,10 @@
 import { addsUp, isRunning } from "@derive-to/dashboards-core";
-import { type Drawn, type TileRendererProps, useTapPreview } from "@derive-to/dashboards-react";
+import {
+	type Drawn,
+	fitted,
+	type TileRendererProps,
+	useTapPreview,
+} from "@derive-to/dashboards-react";
 import { useState } from "react";
 import {
 	Bar,
@@ -14,6 +19,7 @@ import {
 	YAxis,
 } from "recharts";
 import { axisWidth, endRoom, yAxis } from "./axis";
+import { BAR_GAP, FIT_MOST, lyingHeight } from "./fit";
 import { type Focused, type Mark, openPoint, sameMark } from "./marks";
 
 type Tap = (mark: Mark, open: () => void) => void;
@@ -104,6 +110,52 @@ const chartOf = (overTime: boolean, axis: ReturnType<typeof yAxis>) =>
 	overTime ? CHART : { ...CHART, margin: { ...CHART.margin, right: endRoom(axis) } };
 
 /**
+ * What the tile and its picture are given to be as tall as their rows ask: only bars by
+ * category told to fit. The picture, which Recharts measures, is of that height and does not
+ * stretch, up to the most a tile grows; the tile is as tall as it and says so (`data-fit`), so
+ * its row on the grid follows. Otherwise both fill the box they were given.
+ */
+function sizeOf(fits: boolean, drawn: Drawn) {
+	if (!fits) return { root: {}, picture: undefined };
+	// Parts that stack are one bar a row; parts that do not stand side by side in it.
+	const beside = stacksSplit(drawn) ? 1 : drawn.series.length;
+	const height = lyingHeight(drawn.points.length, beside);
+	return {
+		root: { ...fitted(true), style: { height: "auto" } },
+		picture: { flex: "none", height, maxHeight: FIT_MOST },
+	};
+}
+
+/**
+ * A split's legend under a picture that is as tall as its rows, outside it: however many lines
+ * its names wrap to, they add to the tile's height and take none of the bars'. Inside the
+ * picture, ten names on a phone left Recharts no plot at all. It is for the eye, as the
+ * picture is: the chart's table names every series.
+ */
+function SplitKey({
+	painted,
+	shown,
+}: {
+	painted: ReturnType<typeof seriesColors>;
+	shown: boolean;
+}) {
+	if (!shown || painted.length < 2) return null;
+	return (
+		<ul className="dd-chart-key" aria-hidden="true">
+			{painted.map(({ series, color }) => (
+				<li key={series.key}>
+					<span className="dd-chart-key-swatch" style={{ background: color }} />
+					{series.label}
+				</li>
+			))}
+		</ul>
+	);
+}
+
+/** Whether a legend is drawn in the picture: for several series, unless it is drawn under it (`SplitKey`). */
+const legendInside = (series: number, fits: boolean) => series > 1 && !fits;
+
+/**
  * Whether a split's parts stack into a whole: only where the answer says its measure adds up,
  * which core's `addsUp` reads. The parts of an average or a rate stand side by side, since a
  * column of one on another would reach a total that means nothing; so do the parts of an
@@ -118,7 +170,8 @@ export function stacksSplit(drawn: Pick<Drawn, "split" | "series">): boolean {
  * Bars per x value; when a second field splits them, its values stack where the measure adds
  * up (Other on top) and stand side by side where it does not. Bars over
  * time stand up, the bucket still running drawn faint; bars by category lie down, so every
- * name has room to be read and none is skipped.
+ * name has room to be read and none is skipped. Told to fit, bars by category are as tall as
+ * their rows ask; bars over time keep the box they were given.
  */
 export function BarTile(props: TileRendererProps) {
 	const { answer, locale, drill } = props;
@@ -130,14 +183,18 @@ export function BarTile(props: TileRendererProps) {
 	const painted = seriesColors(props, series);
 	const overTime = answer.columns[0]?.type === "time" || answer.columns[0]?.grain !== undefined;
 	const values = yAxis(series, points, locale, { zero: "always", stacked: split });
+	const fits = props.fit === true && !overTime;
+	const size = sizeOf(fits, drawn);
+	const legend = legendInside(series.length, fits);
 	return (
-		<div className="dd-chart" data-drillable={drill !== undefined} {...tap.handlers}>
-			<div className="dd-chart-picture" aria-hidden="true">
+		<div className="dd-chart" data-drillable={drill !== undefined} {...size.root} {...tap.handlers}>
+			<div className="dd-chart-picture" aria-hidden="true" style={size.picture}>
 				<ResponsiveContainer>
 					<BarChart
 						{...chartOf(overTime, values)}
 						data={points}
 						maxBarSize={overTime ? 56 : 28}
+						barGap={overTime ? 4 : BAR_GAP}
 						layout={overTime ? "horizontal" : "vertical"}
 					>
 						<CartesianGrid stroke={GRID} vertical={!overTime} horizontal={overTime} />
@@ -147,7 +204,7 @@ export function BarTile(props: TileRendererProps) {
 							formatter={tooltipFormat(props, drawn)}
 							labelFormatter={tooltipLabel(props, drawn)}
 						/>
-						{series.length > 1 ? <Legend itemSorter={null} formatter={legendText} /> : null}
+						{legend ? <Legend itemSorter={null} formatter={legendText} /> : null}
 						{painted.map(({ series: s, color }, i) => (
 							<Bar
 								key={s.key}
@@ -166,6 +223,7 @@ export function BarTile(props: TileRendererProps) {
 					</BarChart>
 				</ResponsiveContainer>
 			</div>
+			<SplitKey painted={painted} shown={fits} />
 			<Beside drawn={drawn} props={props} kind="bar" onFocusMark={setFocused} />
 		</div>
 	);

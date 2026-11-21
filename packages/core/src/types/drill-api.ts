@@ -27,6 +27,14 @@ export type AnswerDrill = SealedAnswer & {
 	execution: string;
 	/** The comparison period's rows (`compare.rows`), when there is one. */
 	previous?: SealedAnswer;
+	/**
+	 * With `time.whole`: the answer's whole (`whole.rows`), sealed under the same execution. A
+	 * whole row opens the rows its row in the answer without the grain opens: its groups over
+	 * the whole range.
+	 */
+	whole?: SealedAnswer;
+	/** The comparison period's whole (`compare.whole.rows`), when there is one. */
+	previousWhole?: SealedAnswer;
 	/** Why some rows do not open (`code` for a client to word it, `reason` in English). */
 	code?: DrillReason;
 	reason?: string;
@@ -95,7 +103,9 @@ export type DrillSummary = {
 /**
  * One selection of the path as a breadcrumb reads it: its fields and its values. A total (the
  * whole tile, a row's or a column's) is `total`, with no label of its own. A selection of more
- * than one step (a segment and its Other) lists each in `parts`.
+ * than one field (a row of several fields, a segment and its Other) lists each in `parts`, one
+ * level deep, each with its own label and value; the crumb itself then has `value: null` and a
+ * label that joins its parts' ("Offer type · Coupon"). Read `parts` where there are any.
  */
 export type DrillCrumb = {
 	label: string;

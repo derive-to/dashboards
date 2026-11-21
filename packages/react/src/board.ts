@@ -64,7 +64,7 @@ function useReviewFollowsDraft(
 	useEffect(() => {
 		if (!open) return;
 		if (revision === undefined) latest.current.close();
-		else void latest.current.review.open();
+		else void latest.current.review.follow();
 	}, [open, revision]);
 }
 

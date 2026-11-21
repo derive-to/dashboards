@@ -57,6 +57,12 @@ function drawnBy(of: TileAnswer, kind: Kind, display: Record<string, unknown> = 
 	};
 }
 
+/** The words a heatmap tile writes over its cells: the titles and the columns' names. */
+const columnWords = (of: TileAnswer) =>
+	(planFor(of, "heatmap")?.draw(ENV).nodes ?? []).flatMap((node) =>
+		node.kind === "text" && node.part === "column" ? [node.text] : [],
+	);
+
 /** Three counts of one source with no field to group by: the steps of a funnel. */
 const steps = answer(
 	[
@@ -110,7 +116,7 @@ describe("a heatmap tile", () => {
 		const { drew, summary, rows } = drawnBy(byStatusAndPriority, "heatmap");
 		expect(drew).toBe("heatmap");
 		expect(summary).toBe(
-			"Heatmap of Tasks, 3 rows, 2 columns. Highest: done · high, 5. No value: 3 cells.",
+			"Heatmap of Tasks, 3 rows, 2 columns. Highest: done · high, 5. Lowest: open · high, 2. No value: 3 cells.",
 		);
 		// done · low has no row in the answer; the blocked cells have rows with no value, so nothing to open.
 		expect(rows).toEqual([
@@ -125,7 +131,9 @@ describe("a heatmap tile", () => {
 
 	it("runs the buckets across and the other field down when the answer is over time", () => {
 		const { summary, rows } = drawnBy(weeklyByStatus, "heatmap");
-		expect(summary).toBe("Heatmap of Tasks, 2 rows, 2 columns. Highest: open · Nov 9, 7.");
+		expect(summary).toBe(
+			"Heatmap of Tasks, 2 rows, 2 columns. Highest: open · Nov 9, 7. Lowest: Other · Nov 16, 1.",
+		);
 		expect(rows).toEqual([
 			["open · Nov 9", 0],
 			["open · Nov 16", 2],
@@ -136,13 +144,20 @@ describe("a heatmap tile", () => {
 
 	it("draws the first of several values, and names the rest under the chart", () => {
 		const { summary, notDrawn } = drawnBy(tasksAndHoursByStatus, "heatmap");
-		expect(summary).toBe("Heatmap of Tasks, 2 rows, 1 column. Highest: done · Tasks, 9.");
+		expect(summary).toBe(
+			"Heatmap of Tasks, 2 rows, 1 column. Highest: done · Tasks, 9. Lowest: open · Tasks, 4.",
+		);
 		expect(notDrawn).toEqual(["Hours"]);
+	});
+
+	it("names the field across over its columns, and over dates no word", () => {
+		expect(columnWords(byStatusAndPriority)).toEqual(["Priority", "Status", "high", "low"]);
+		expect(columnWords(weeklyByStatus)).toEqual(["Status", "Nov 9", "Nov 16"]);
 	});
 
 	it("shades a rate as it shades a count: the cells are never summed", () => {
 		expect(drawnBy(doneByStatusAndPriority, "heatmap").summary).toBe(
-			"Heatmap of Done, 2 rows, 2 columns. Highest: done · high, 100%. No value: 1 cell.",
+			"Heatmap of Done, 2 rows, 2 columns. Highest: done · high, 100%. Lowest: open · high, 25%. No value: 1 cell.",
 		);
 	});
 });
@@ -214,8 +229,12 @@ describe("a bar tile that names what its bars are read against", () => {
 	});
 });
 
+// The number is the dashboards' own tile with a course beside it: with no value it writes its
+// dash, as it does without the kit (`number.test.tsx` holds what it draws then).
+const { number: _number, ...CHART_TILES } = CHARTS_RENDERERS;
+
 describe("the chart tiles", () => {
-	it.each(Object.entries(CHARTS_RENDERERS))(
+	it.each(Object.entries(CHART_TILES))(
 		"say there is no data, never nothing, for an answer with no value to draw: %s",
 		(kind, Tile) => {
 			// SAFETY: the keys of `CHARTS_RENDERERS` are the kinds.

@@ -33,6 +33,7 @@ export const column = z.looseObject({
 	values: z.array(z.string()).readonly().exactOptional(),
 	format: z.enum(["number", "percent", "currency", "duration"]).exactOptional(),
 	signed: z.literal(true).exactOptional(),
+	better: z.enum(["higher", "lower"]).exactOptional(),
 	fraction: z.literal(true).exactOptional(),
 	additive: z.boolean().exactOptional(),
 }) satisfies z.ZodType<ResultColumn>;
@@ -90,8 +91,14 @@ export const result = z.looseObject({
 	rows,
 	columns: z.array(column).readonly(),
 	time: timeAxis.exactOptional(),
+	whole: z.looseObject({ rows }).exactOptional(),
 	compare: z
-		.looseObject({ rows, range: resolvedRange, time: timeAxis.exactOptional() })
+		.looseObject({
+			rows,
+			range: resolvedRange,
+			time: timeAxis.exactOptional(),
+			whole: z.looseObject({ rows }).exactOptional(),
+		})
 		.exactOptional(),
 	status: z.enum(["complete", "truncated", "partial"]),
 	receipt,

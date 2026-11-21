@@ -8,7 +8,7 @@ import { type BarSort, cleaned, type BarRow as Given, ordered } from "./bars-dat
 import { layoutOf } from "./bars-layout";
 import { rowNodes } from "./bars-marks";
 import { describeBars, stopOf } from "./bars-words";
-import { hasRoom, leftOf, leftOut, rowsMore, rowsZero, wantsOf } from "./row-chart";
+import { hasRoom, leftOf, leftOut, rowsMore, rowsZero, sizingOf, wantsOf } from "./row-chart";
 
 // Ranked bars: one row per category, lying down so every name has room to be read, sorted by
 // value, each bar with its number at its end. There is no axis to look across to: the numbers
@@ -48,6 +48,10 @@ export function barChart(rows: readonly BarRow[], options: BarOptions, env: Env)
 	checkInput({ what: "rows", data: rows }, options, env, { known: KEYS, needs: ["measure"] });
 	const { measure, focus } = options;
 	const all = ordered(cleaned(rows, measure), options.sort);
+	if (env.sizing === true) {
+		const drawn = all.some((row) => row.value !== null);
+		return sizingOf(env, { header: options }, { count: all.length, drawn });
+	}
 	const layout = layoutOf(all, options, env);
 	const { frame, reach, x, kept, moreSlot, drawn, write, plot } = layout;
 	// With nothing to draw, or no room for a row, the chart is its header and its words, and
@@ -72,6 +76,7 @@ export function barChart(rows: readonly BarRow[], options: BarOptions, env: Env)
 		width: env.width,
 		height: env.height,
 		plot,
+		natural: frame.natural,
 		summary,
 		...(marked && againstLabel !== undefined
 			? { footnote: wordsOf(env).against(againstLabel) }

@@ -32,6 +32,7 @@ export {
 	type NumberShape,
 	type NumberWriter,
 	numberWriters,
+	signOf,
 } from "./format/index";
 export { checkCatalog } from "./model/catalog/check";
 export { describeQueries } from "./model/catalog/queries";
@@ -53,8 +54,10 @@ export {
 	type ResolvedDimension,
 	recordDimensions,
 	resolveDimension,
+	sourceOf,
 } from "./model/member";
 export type {
+	Better,
 	DatePart,
 	DimensionDef,
 	Expr,
@@ -126,9 +129,16 @@ export {
 } from "./query/filter";
 export { changeOf, type FormulaRef, formulaRefs, shareOf } from "./query/formulas";
 export { isDateRange, isValuePick, pickProblem } from "./query/picks";
-export { type Alias, entryAliases, QueryReferenceError, toWire } from "./query/to-wire";
+export {
+	type Alias,
+	entryAliases,
+	entryNamed,
+	QueryReferenceError,
+	toWire,
+} from "./query/to-wire";
 export type {
 	CalcAlias,
+	CalcEntry,
 	Calendar,
 	Cell,
 	Control,

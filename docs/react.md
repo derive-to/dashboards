@@ -25,6 +25,7 @@ const client = createDashboardsClient<typeof dashboards>();
 | `fetch` | The `fetch` it calls, for a runtime or test that brings its own. Default the global one. |
 | `headers` | `() => ({ authorization: ... })`: headers sent with every request, for a host that signs in by header. |
 | `schemas` | `{ answers: answerSchemas, tileLine: tileLineSchema }` from `derive-dashboards/core/schema`: check every answer of the library's endpoints against the contract before reading it, through its named methods and `call` alike (a plugin's answer is typed from its endpoint, not checked). Off by default, so the schema library stays out of the bundle. |
+| `onSignedOut` | `() => void`, called when a request finds the viewer signed out: the handler's own 401 (your `viewer` found no one), or something in front of the handler turning them away (a sign-in layer's redirect, its 401 or 403). Once, until a request is answered again; never for a stopped request or the handler's own 403. Send the viewer to sign in here. |
 
 `<Dashboard>` gives editors Edit, the edit bar (change count, Undo and Redo, Discard, Review
 and publish), the review panel, History with in-place preview and Restore, and Share. Its
@@ -35,11 +36,19 @@ props:
 | `id` | The dashboard: `default:<key>` for one defined in code, else its own id. |
 | `editable` | `false` shows it read-only, whatever the viewer may do. |
 | `tiles` | How tiles sit when the dashboard is read: `"sheet"` (the default) joins them as one ruled sheet, `"cards"` keeps each a card with room between. |
+| `filterBar` | Options for the dashboard's filter bar: `{ shortcuts: false }` on a page with keys of its own, `{ pinned: 6 }`, and the rest in [Filters](filters.md#options). |
 | `view`, `onViewChange` | The tab, filters and drill, when you keep them (in your URL, say). `onViewChange(view, { history })` says `push` for a step Back should undo. |
-| `linkFor` | The link Share copies for a view; by default this page's address with the view. |
+| `linkFor` | The link Share copies for a view; by default this page's address with the view. Where the clipboard is refused (an iframe without `clipboard-write`, plain http), Share opens a small panel with the link selected in a field to copy by hand, its start in view; Escape, Close, a press outside, focus moving out of it, or Share again closes it. Its words are `messages.linkCopied` and `messages.shareCopyByHand`. |
 | `linkDropped` | What `decodeView` could not read from a link, so the page says it was left out. |
 | `onPublish`, `onRemoved`, `onCopied` | A publish happened; an unpublished dashboard was discarded; a version was copied into a new dashboard (its id). |
 | `drill`, `onDrill`, `itemLinks`, `itemHref`, `onItem`, `renderItem` | Drill-in, below. |
+
+While editing, the tab strip shows even for one tab. Add tab (after the last tab) adds one
+named "New tab" and opens its name to type. Double-click a tab's name, or use the menu
+button beside it, to rename it, move it left or right, or remove it; removing asks first and
+says how many tiles go with the tab, and the only tab cannot be removed. Each is a draft
+edit (`tab.add`, `tab.update`, `tab.move`, `tab.remove`), so Undo, Redo and the review list
+cover it.
 
 Until its document arrives, a dashboard says "Loading" (`role="status"`, seen and announced)
 over three tile shapes. Give the provider a dashboard already read and it is drawn as its layout
@@ -273,8 +282,45 @@ The panel loads the first time a drill opens, so a dashboard no one drills never
 the panel, a Breakdown of a field with many values has a search box; a ratio's records have an
 "Only <numerator>" filter and a badge on each row in the numerator; a formula's Explanation opens
 each measure it reads; and on a tile that reads the period before, the Breakdown shows now,
-before and the change. A number tile that reads the period before shows that value, and a click on
-it drills the period before.
+before and the change. A number tile that reads the period before says how the number moved
+against it, under the number: which way (an arrow, and the word for a screen reader), by how
+much, from what, and over which period when it is the one just before ("↑ 14% from 3,189 in the
+13 weeks before"). An amount's change is said as a share of where it was, a rate's in points
+("↑ 2.2 pts from 41.8%"), and from nothing, or where the share is under a twentieth of a percent
+or a hundredfold and more (10,000%), as the amount ("↑ 17 from 0"). A rate's change is to a
+tenth of a point, a smaller move to a hundredth ("↑ 0.01 pts"), and one smaller than that reads
+"↑ less than 0.01 pts", never "0 pts". Where the measure (or the calc) says which way is
+better (`better: "higher"` or `"lower"` in the model), the arrow and the size are in the good
+colour for a change for the better and the danger colour for the worse, marked
+`data-better="true"` or `"false"`, and the word is said too: the arrow's `title`, and in the
+mark's name ("Sales up 14% (+462, better) from 3,189"). Where it does not, they stay in ink. The change as it is, is a pointer away and in the
+mark's name: an exact amount's with every digit it holds ("+462", "+1.23456789" where a cell
+would write 1.23, "+$27,000.50"), a rate's in points ("+2.2345 pts" where the line says 2.2),
+and a float's by the digits its two values are written in, rounded to the twelve figures a
+float keeps (0.30000000000000004 less 0.1 is 0.2) and written by its power of ten under a
+trillionth. A column of floats is held to those twelve figures though its values be whole
+numbers; a count or an exact amount is exact however large. Two floats that differ only past
+their twelfth figure did not move ("No change from 0.3"). What the number was is written as
+the headline over it is, in whole units from a thousand up, so the two read on one scale. A
+number a custom source sent as text is read as the headline reads it. A value that is no
+number (NaN, an infinity), a move past what a float holds, or a rate's move that no float
+holds, gets no arrow: the line says only what the value was ("Before: 5"), and nothing when
+that is no number either. The mark's name sets the measure off from a line that did not move
+("Revenue: No change from 3,189"). The
+period is named only when it is the one just before, which is the answer's own period moved
+back a whole number of days: it ends where the answer's starts, or, for an answer that runs
+to now and so stops partway through its last day, as far short of there as the answer is
+short of whole days (yesterday up to this hour, against today so far). A period that stops
+short of an answer that is whole is not named, nor one of another length (four days before a
+single day, 91 days before 92); only a month, of 28 to 31 days, may differ from the month
+before it, by up to three days. A click
+on the line drills the period before. Its words are whole sentences a translator can reorder:
+`messages.changeSeen({ size, was, days })` is the line after its arrow, with the size set apart
+wherever the sentence puts it; `changeSaid({ way, size, exact, was, days })` is the same for a
+screen reader, with `better` (`"better"` or `"worse"`) when the measure says which way is
+better; `changeNone({ was, days })` is the line when nothing moved; `changeUp`,
+`changeDown`, `changeBetter`, `changeWorse`, `changePoints` and `changeUnder` are the words
+inside them.
 
 ### 2. Place the parts
 
@@ -379,6 +425,15 @@ Helpers for that, all from `derive-dashboards/react`:
   grain, in a zone: "Nov 9" for a day or week, "Jul 2026" for a month, a date and clock time
   for an hour. It reads text time as core does (`parseTextTime`); a text core refuses
   ("2026-02-30") comes back as it was sent, as does `formatInstant`'s.
+- A renderer's props carry `timeZone`, the zone its answer's days are cut in. Pass the props as
+  `formatCell`'s format and an instant, and an hour's bucket, are written in that zone, as the
+  tile's drill writes them: "Mar 11, 2026, 8:00 AM". The hour a clock change repeats says which
+  of the two it is, "1:00 AM EDT" and "1:00 AM EST", on a chart, in a table and in a drill
+  alike. With no zone in its format (`formatCell(cell, column)` on a page of your own), an
+  hour's bucket stays as it was sent, an instant: there is no zone to read it in that a server
+  and a browser would agree on. `formatBucket(label, grain, locale, { timeZone })` is the one
+  namer of a bucket behind it: given the zone it names an hour the same way, and with none it
+  leaves an hour as sent too.
 
 Four things a renderer reads and never works out:
 
@@ -476,7 +531,8 @@ if (state) setDrill(state);
 
 ```tsx
 const d = useDrill({ state, onStateChange: (next, history) => setDrill(next) });
-// d.summary (value, clicked value, item count, share, what it can show), d.path (breadcrumbs),
+// d.summary (value, clicked value, item count, share, what it can show), d.path (breadcrumbs;
+// a step over several fields has `value: null` and one crumb per field in `parts`),
 // d.view, d.setView(view), d.open(selection), d.back(), d.goTo(step), d.close(),
 // d.shown (the view's answer), d.items { items, more(), hasMore, loadingMore }, d.status, d.retry(),
 // d.openEntry(entry) (a formula's measure, as its own drill)
@@ -572,6 +628,30 @@ editing parts (`EditBar`, `ReviewPanel`, `HistoryPanel`, `VersionBar`, `WidgetBu
 `DrillPanel` load their code on first mount, so a viewer who only reads never downloads them:
 each draws nothing on the server or until its code arrives.
 
+`WidgetBuilder` also sets how a tile looks, under Options: a number's main and second figure,
+a table's bars, shading and closer rows, a list row's parts and link, a bar's mark to read
+against, an area's shares, small multiples' own scales, amounts in full, the tile's own dates
+and what it says with no data. It offers only the entries the server lets each option name,
+and drops an option whose entry is removed from the query or that a new kind does not take:
+colours go with a change to a kind that draws none, and a table's comparisons with a change to
+any other kind, or where the server would refuse them. So the widget it saves, copied as JSON
+into a dashboard in code, starts. A host's own `display` keys are kept as they are, and a
+host's own kind keeps every option but the ones the builder edits for other kinds.
+
+An editor of your own reads the same rules, from `derive-dashboards/core`, so it never restates
+them:
+
+| Export | What it says |
+| --- | --- |
+| `displayOptionsOf(kind)` | A kind's options and each one's type (`"boolean"`, `"text"`, `"texts"`, `"colors"`, `"comparisons"`). A kind the library does not draw, a misspelt one among them, has only the shared options: check the kind against `DISPLAY_OPTIONS` first. |
+| `SHARED_OPTIONS` | The names of the options every kind takes. |
+| `namesValues(kind, option)` | Whether an option names a measure or a calc of the widget's query. |
+| `entryNamed(query, name)`, `entriesNamed(query, value)` | The entry a name means, and the entries an option's value names, read as the tiles and the server read them: an entry's own id first, else the id its column has in an answer. |
+| `comparisonsByQuery(query, comparisons)` | Whether a table's query takes comparisons at all, and which of them it refuses. |
+| `refusedDisplayOptions(widget)` | The options that name what is no value of the widget's query. |
+| `TITLE_MOST` | The most characters a dashboard's, a widget's or a tab's title holds. |
+| `signOf(column)` | The `Intl.NumberFormat` sign option a column's numbers are written with, for a number writer of your own. |
+
 ## Lists
 
 A `list` widget draws each group of its answer as a line: an avatar, a title, a subtitle and one
@@ -590,8 +670,15 @@ read yet", "waiting on you"). `display` names the query's entries; every key is 
 ```
 
 With no `display`, the first group is the title, the other groups the subtitle, and the last
-value the number. `href` replaces each `{entry}` with that row's value; a row without one drills
-like a table row. Links go through `<DashboardsProvider link>`. Any widget's `display.empty`
+value the number. A `display` that names no `subtitle` gets every group the row does not show
+elsewhere (as its title, its `meta` or its `avatar`), so a time said at the row's end is not
+written again under its name; `subtitle: []` is a row with nothing under its title. `href` replaces each `{entry}` with that row's value; a row without one drills
+like a table row. Links go through `<DashboardsProvider link>`. A row that ends in a time
+(`meta` naming a time dimension with no grain, such as when a session was saved) says how long
+ago it was, in the reader's language ("41 min. ago", "3 days ago"), kept up each minute, with
+the time itself as its `title`; from a week away it is the date and time as written anywhere.
+In a narrow tile a brief end (a number, "41 min. ago") keeps its place at the end of its row,
+and a long one goes under the row's words. Any widget's `display.empty`
 replaces "No data" when its answer has no rows, and a line or bar chart's `display.colors`
 (`{ Failed: "var(--red)" }`) colors a series by its label.
 
@@ -599,7 +686,7 @@ The options of the built-in kinds are typed (`DISPLAY_OPTIONS` in `derive-dashbo
 every kind takes `keepDateRange` and `empty`; `line`, `bar`, `area` and `multiples` take
 `colors`; `bar` takes `against`, `area` takes `share` and `multiples` takes `ownScales` (see
 [Charts](#charts)); `number` takes `value`, `secondary` and `full`; `table` takes `bars`, `heat`,
-`compact` and `comparisons`; `list` takes `title`, `subtitle`, `avatar`, `meta` and `href`. An edit that sets or changes one to the wrong
+`compact`, `comparisons` and `full`; `list` takes `title`, `subtitle`, `avatar`, `meta` and `href`. An edit that sets or changes one to the wrong
 type is refused (`EDIT_REFUSED`, with a `DISPLAY_INVALID` issue naming the option), and a
 dashboard defined in code with one stops the server. At startup, the error carries
 `code: "DOCUMENT_INVALID"` and an `issues` list with the paths to fix. An option stored before options were
@@ -626,14 +713,18 @@ label, so one tile reads "5,838" with "30% Save rate" beneath it where two tiles
 before.
 
 The large value is a headline: an amount or a plain number of a thousand or more is set in
-whole units, rounded ("$1,487,340" for 1,487,340.03). The value as a table writes it (an
-amount with cents to two places, a whole amount with none) is its `title`, and, when the
+whole units, rounded ("$1,487,340" for 1,487,340.03). The value in full (an amount with
+cents to two places, a whole amount with none) is its `title`, and, when the
 headline rounds it, also in the page (`.dd-number-full`): the headline's description for a
 screen reader, shown under it while it has focus. What opens its rows is named by its measure
 and the number as it is seen ("Revenue $1,487,340"), and its period before by the measure too
-("Revenue +$340.03 from $1,487,000"). Smaller values,
-percents, durations and a currency written to three places are written as everywhere else. `display.full: true` writes the large
-value in full whatever its size, for a unit price whose cents matter. A tile of your own can
+("Revenue up $340.03 from $1,487,000"). A rate from ten percent to under a thousand keeps a
+tenth of a point ("25.2%", where a table's cell reads "25%"; a whole rate stays "25%"), since a
+tile's rate is read against what it was and half a point is a change to see. What the value
+was in the period before is written the same way as the headline ("down 0.5 pts from 25.7%",
+"up 14% from $1,300,001"). Smaller values, durations and a currency written to three places
+are written as everywhere else. `display.full: true` writes the large value in full whatever
+its size, for a unit price whose cents matter. A tile of your own can
 write a headline the same way with `formatHeadline`, exported beside `formatCell`. Both take a
 cell, its column from the answer, and the renderer's own props for the locale and words:
 
@@ -671,11 +762,29 @@ percent is whole from 10%, has one decimal down to 0.5%, and keeps its first two
 that (0.06%). An axis tick has three figures, short (1.25K, $1.5M); money stays short at any
 size ($15,000T), where a plain number past a thousand trillion is written by its power of ten.
 Every negative is written with a true minus (−12.5, −$205.35), in the place the locale writes
-its sign. `formatCell`, `formatTick` and `formatHeadline` follow both rules.
+its sign. A change (a calc that reads the period before) is written with its sign whatever it
+is a change of: +3.2%, +2.32, +$340.03, and nothing as 0. An answer's column says so as
+`signed: true`, beside its `format` and not inside it, so a column of your own writes a change
+with `formatCell(2.32, { ...column, signed: true }, props)`.
+`formatCell`, `formatTick` and `formatHeadline` follow both rules.
 A tie rounds half away from zero (0.125 at two places reads "0.13", −0.125 "−0.13"), on screen and in every exact quotient the server computes.
 Naming the query's one calc as `secondary` leaves the measure large. A change against the
 period before (a calc that reads `previous`) is written once, under the number: it is not
 drawn again as the second figure.
+
+A number over time asks for its whole: `time: { grain: "week", whole: true }` (the widget
+builder sets `whole` on a number with a grain). The tile then reads every figure (the large
+value, its second figure, its change and what it was in the period before) from the whole
+range, `answer.whole` and `compare.whole`, and the large value opens the whole's rows. Before,
+a number with a grain showed its first bucket. Its rows by bucket are left for a small trend
+beside the number: `NumberTile` takes a `course` (any React node), laid at the right of the
+large number in `.dd-number-course`, at its middle (under it in a tile under 280px wide), with
+the lines under the number at the tile's whole width, and
+`headlineColumn(props)` gives the column shown large as a column of the rows by bucket, with
+its index, for the trend to draw. The chart kit's trend takes the widget's own colour for its
+measure, as a chart of it does: `display: { colors: { "Offers shown": "var(--dd-series-2)" } }`,
+by the measure's label. A tile's CSV writes the whole's rows after the rows by bucket, under
+the word for a total.
 
 ## Tables
 
@@ -683,7 +792,20 @@ A table tile draws the rows and columns of its answer: the groups, then Other an
 under them. Its header is small and muted and stays in sight while the tile scrolls; words keep
 to one line and are cut with an ellipsis (a cut text's whole self is its title), and numbers
 are never cut. The first column of words takes the room the numbers leave. Yes and no are
-quiet badges, and a value that is missing is muted.
+quiet badges, and a value that is missing is muted. A group with no value is named as that
+where it is the row's name ("No owner"). In any other column it is a dash, so the words do
+not repeat down the column; they are the cell's `title` and what a screen reader is told.
+
+A column of amounts or plain numbers is set in whole units, as a headline is, when every value
+in it is a thousand or more (or nothing): "$821,016" over "$326,403", and a total that reads
+as the headline above it does. The value in full is the cell's `title` once the pointer is over it, and a CSV keeps every
+digit. A column with any smaller amount is not rounded at all, so no small amount loses its
+cents and no amount is whole beside one that is not: each is written as a cell writes it
+anywhere, an amount with no cents without them ($1,200 beside $19.99); percents, durations and a currency written to three places
+are written as everywhere. `display.full: true` writes every column in full. A cell of a
+column of changes (a calc that reads `previous`) whose calc says which way is better is marked
+`data-better="true"` or `"false"` by its own sign and drawn in the good or the danger colour,
+with the word for a screen reader after the value; no change and no value are left plain.
 
 A click on a column's header sorts by it for that viewer: values largest first, words A to Z,
 then the other way round, then the answer's own order again. Other and the total stay under
@@ -724,13 +846,17 @@ start, an edit when it sets the option), with the names it could be; one stored 
 ignored by the tile. On a dashboard written in code, `display: { ... } satisfies DisplayOf<"table">`
 has the compiler catch a misspelt option or one of the wrong type.
 
-A table fits the room it has, which it measures, since no width fits every table. Where its
-columns do not fit a tile under 480px wide, each row becomes a small card: its first cell as
-its name, then each value beside its column's label, words broken over lines and nothing cut.
-A table as cards has no header in sight, so it keeps the order it had. In a wider tile the
-table keeps its columns and scrolls sideways under its first column, which stays in sight,
-with a shade at the far edge while there are more columns that way. A table is measured in the
-browser: one rendered on a server is columns until then.
+A table fits the room it has, which it measures, since no width fits every table. One a little
+too wide for its tile is first drawn tighter, still in columns: its column names break over
+lines, its words break before they push the numbers out, and its bars are shorter. Where its
+columns do not fit even so, in a tile under 480px wide each row becomes a small card: its
+first cell as its name, then each value beside its column's label, words broken over lines and
+nothing cut. A table as cards has no header in sight, so it keeps the order it had. In a wider
+tile the table keeps its columns and scrolls sideways under its first column, which stays in
+sight, with a shade at the far edge while there are more columns that way. A table is measured
+in the browser: one rendered on a server is columns until then. The table says how it is drawn
+in `data-layout` (`tight`, `cards` or `scroll`; none for plain columns), for a host's own
+styles.
 
 A table of more than 500 rows draws its first 500, in the viewer's order, with Other and the
 total still under them and a button that draws 500 more at each press. A CSV has every row
@@ -748,7 +874,7 @@ plain record of kind to component).
 | Import | Kinds | Needs |
 | --- | --- | --- |
 | `derive-dashboards/recharts` (`RECHARTS_RENDERERS`) | `line`, `bar` | `recharts` installed |
-| `derive-dashboards/charts-react` (`CHARTS_RENDERERS`) | `line`, `bar`, `area`, `multiples`, `heatmap`, `funnel` | nothing more: its scales come with the package |
+| `derive-dashboards/charts-react` (`CHARTS_RENDERERS`) | `line`, `bar`, `area`, `multiples`, `heatmap`, `funnel`, `number` | nothing more: its scales come with the package |
 
 ```tsx
 import "derive-dashboards/react/theme.css";
@@ -780,6 +906,13 @@ What each kind draws, by the shape of its widget's answer:
 | `multiples` | a small chart per series, on one shared scale so their heights compare; `display.ownScales: true` gives each its own | bars, in the answer's order |
 | `heatmap` | a grid: time buckets across, the values of the second field down, each cell shaded by its value; with more buckets than the picture has room for, neighbouring buckets share a column, each cell their average | the first field's values down, the second's across |
 | `funnel` | columns over time: a funnel has no time axis | steps in order, each with its share of the first and of the one before |
+
+A `number` tile from the chart kit is the dashboards' own number with its course beside it: when
+its query has a time grain and the answer carries the whole range, the value it shows large is
+drawn week by week (or by whatever grain) in a small box at its right, with no axis or words.
+A count is drawn as columns standing on zero and a rate as a line ending in a dot; the period
+still running is lighter or dotted, and each column or point has a tooltip and opens its rows
+like any chart's. The chart alone is `courseChart` in `derive-dashboards/charts`.
 
 A funnel's steps are said one of two ways. A query with no field to group by makes each of its
 values a step, in the query's order: three counts of one source read "Started", "Saw an
@@ -831,7 +964,7 @@ What a chart does not draw is named under it, never dropped without a word: a va
 second unit, the measures after the first on a chart of one value, a row with no time bucket.
 A chart with no drawable values displays the widget's `display.empty` or the dashboard's `noData` message. If the plot needs more room, the tile asks the viewer to enlarge it. In a share chart, a period with zero total has no percentage. When every total is zero, the tile draws the original zeros.
 
-The small-multiples table has a row per period and a column per visible panel. Heatmaps use the same row and column headings on screen and in the accessible table. Arrow keys move in both directions across the grid. Day and week labels include the year when the chart crosses a year boundary.
+The small-multiples table has a row per period and a column per visible panel. Heatmaps use the same row and column headings on screen and in the accessible table, the words over the rows' names and over the columns' among them. A heatmap's cells write their numbers in full, as its table does, where every cell has the room, else short. A heatmap draws a legend under its rows, from its least value to its most, whether or not its cells have room for their numbers; a narrow tile starts it at the picture's edge, under the row names, then drops the measure's name from it, then the whole legend. Its two numbers are written short, as an axis tick is, or in full where short they would read alike; a range of one value has no legend. Its summary names the highest and the lowest cell, each where one cell alone reads so. A heatmap by two fields writes the second field's name over its columns, and names every column even where the names must be cut to fit (the whole name is the cut one's title); over time the columns are dates, have no such word, and are named by the first and the last where they do not all fit. Arrow keys move in both directions across the grid. Day and week labels include the year when the chart crosses a year boundary.
 
 Known gaps: past six series a chart's colours repeat (limit a split with `limit` and `other`);
 a name written right to left beside a value can draw the value's sign on the wrong side in an
@@ -864,6 +997,34 @@ const svg = renderSvg(
 // A server draws its picture only when given `width` and `height`; otherwise only its words.
 <Chart draw={(env) => barChart(rows, { measure: revenue, sort: "value" }, env)} height={200} />;
 ```
+A grid (`gridChart`) reads its rows, its columns and a value for each pair, and takes a word
+for each side:
+
+```tsx
+import { gridChart, measure, renderSvg, tableMeasure } from "derive-dashboards/charts";
+
+const rate = measure("Save rate", { percent: true });
+const env = { width: 400, height: 240, measure: tableMeasure };
+
+const grid = gridChart(
+	{
+		rows: [{ label: "1" }, { label: "3" }],
+		columns: [{ label: "10" }, { label: "20" }, { label: "30" }],
+		values: [
+			[0.14, 0.2, 0.31],
+			[0.22, 0.4, 0.49],
+		],
+	},
+	{ measure: rate, rowTitle: "Length, months", columnTitle: "Discount, %" },
+	env,
+);
+const svg = renderSvg(grid);
+```
+
+`rowTitle` stands over the rows' names and `columnTitle` on a line of its own over the columns',
+cut with an ellipsis where it is wider than the cells. Both are checked as every option is: a
+value that is no text is refused with `ChartInputError`, naming the option.
+
 A time chart (`lineChart`, `areaChart`, `columnChart`, `multiplesChart`) reads a `TimeTable`:
 its buckets and one list of values per series, a value for each bucket in order, `null` for a
 bucket with none. `timeBuckets` makes the buckets, and given your own rows with a date field
@@ -961,6 +1122,21 @@ When translating the drill, supply these entries in the provider’s `messages`.
 | `drillGroupedBy(field)` | Names the field under the selected group in the group comparison dialog. |
 | `drillRecordPages` | An object with `previous` and `next` button labels and `range(first, last, loaded, total?)` for the visible records. The total can be unknown. |
 
+The editor's tab strip and the widget builder's Options have words of their own, in the same
+`messages`:
+
+| Message | Where it appears |
+| --- | --- |
+| `addTab`, `newTab(n)` | The button after the tabs, and the name a new tab is given ("New tab", "New tab 2"). |
+| `tabName`, `tabNameEmpty`, `tabNameTaken(title)` | The name field a tab becomes while it is renamed, and what it says of an empty name or of a name another tab has. |
+| `tabOptions(title)` | The name of the menu button on each tab. |
+| `renameTab`, `moveTabLeft`, `moveTabRight`, `removeTab` | The menu's items. |
+| `removeTabAsk(title, tiles)`, `removeTabYes`, `lastTab` | The question before a tab and its tiles are removed, what the Remove item reads while it asks ("Yes, remove"), and why the only tab cannot be. |
+| `optionNames`, `optionHelp` | A short name and a line of help for each display option the builder sets, by the option's name (`{ secondary: "Second figure" }`). Give only the ones you translate: the rest stay English. |
+| `optionAutomatic`, `optionNone` | A one-entry option's first choice: the tile picks for itself, or shows nothing there. |
+| `nothingToSet` | Said for a kind with no option of its own. |
+| `optionsCleared(names)` | Said beside the preview after a change cleared options the tile no longer takes, by their short names. |
+
 ### A skin of your own
 
 `theme.css` alone is the default look: nothing else is needed. A skin is a block of `--dd-*`
@@ -976,6 +1152,8 @@ a `dd-*` class.
 | `--dd-series-1` to `--dd-series-6`, `--dd-other` | The chart palette. The first also draws a lone series, a table's bars (each on a track that is a tint of its own colour) and heat cells. |
 | `--dd-radius` | A tile's corners. Buttons, chips, small boxes and pills follow it (`--dd-radius-control`, `--dd-radius-small`, `--dd-radius-pill`), so `0px` squares everything. |
 | `--dd-gap`, `--dd-row`, `--dd-card-shadow` | The room between cards, a grid row's height, and the shadow under a card or the sheet. |
+| `--dd-pop-shadow` | The shadow under what floats over the page: a filter's popover (`--dd-fb-shadow` follows it), the Share note and its panel, and the line that says the dashboard cannot be read again. `none` for a flat skin. |
+| `--dd-fit-most` | The most a chart of rows grows to draw every row, on a dashboard that is being read ([How tall a tile is](#how-tall-a-tile-is)). |
 | `--dd-font`, `--dd-font-display` | Every word and number; and, when you set the second, the face of the dashboard's name, a tile's title and a number tile's large value. |
 | `--dd-table-pad-x`, `--dd-table-pad-y` | A table cell's padding: how dense a table is. |
 
@@ -1012,6 +1190,154 @@ between, say so on the dashboard:
 ```
 
 While editing, tiles are always cards, with room to drag into.
+
+### How tall a tile is
+
+A dashboard that is being read sizes a tile by what it holds, so no row is cut where nobody can
+see it is, and a tile on its own rows is no taller than what is in it:
+
+- **A table** draws its first 12 rows, with Other and the total still under them, and a button
+  for the rest ("Show 5 more of 17 rows"). The button is where those rows would be, over Other
+  and the total, which count them too: what is read down the table adds up. Once every row is
+  drawn the same button folds them back ("Show the first 12 rows only"). A table by more than
+  one field, or over time, has an Other and a total a group: it keeps those of the groups it
+  draws, where they were (under the rows, or between its groups), and the grand total. **A list** draws its first 12 the same way; it has no Other or
+  total row to keep. No row scrolls inside the tile; a table too wide for its tile still
+  scrolls sideways.
+- **A chart of rows lying down** (ranked bars, a funnel, a heatmap) is as tall as its rows ask,
+  each at its fullest height, up to `--dd-fit-most` (560 pixels). Past that the charts kit
+  (`CHARTS_RENDERERS`) closes its rows up, and then the last line counts the ones left out. The
+  Recharts kit (`RECHARTS_RENDERERS`) sizes its bars by category the same way, 34 pixels a
+  row; past the most it draws every row thinner and counts none, so give such a chart a top N.
+- **A number** is as tall as its lines.
+- **Small multiples** are as tall as a panel for every series asks, each panel a little wider
+  than tall, up to `--dd-fit-most`. The tile's width says how many panels stand across: two on
+  a phone, so its series are all drawn there too. Past the most, the panels grow lower, and
+  only then is a series left out and named under them. Where a panel's name does not fit beside
+  its value, every panel writes its name on a line of its own and the value under it.
+- **A chart over time** (a line, columns, an area) has no height of its own: it keeps the rows
+  its tile was given on the grid (`h`).
+
+Tiles side by side are as tall as the tallest of them, since they share the grid's rows: a
+short chart beside a long table, or beside two tiles stacked, has bare room under what it
+holds. Put tiles of like height side by side, and give a short chart a row of its own, where
+that room would be large. Until a tile's answer comes it has the rows it was given, so the page
+moves once, when it is drawn. While editing, every tile is the box you gave it on the grid, and
+what does not fit scrolls inside it.
+
+A chart of many rows and a table of many rows hold back differently: the table draws 12 and a
+button for the rest; the chart closes its rows up to `--dd-fit-most` and then counts the ones
+left out under it ("Not drawn here: ..."), with no button. Known gap: a chart has no way to
+draw the rest in place. Every row is in the tile's CSV; the table a screen reader is given
+for the chart holds the rows it draws. Show the widget as a table to read them all on the page.
+
+A renderer of your own is told when to size itself: `fit` in its props is true on a dashboard
+that is being read. One that draws as much as it has then says so on its root element by
+spreading `fitted(fit)` there (it is `data-fit="content"`, which the theme sizes a tile by, or
+nothing when the tile fills its box), and its tile is as tall as it; one that does not fills
+the rows its tile was given, as before.
+
+```tsx
+import { fitted, type TileRendererProps } from "derive-dashboards/react";
+
+function MyRows({ answer, fit }: TileRendererProps) {
+	return <ol {...fitted(fit)}>{/* every row */}</ol>;
+}
+```
+
+A renderer that draws with `<Chart>` passes `fit` on, for a chart of rows lying down (ranked
+bars, a funnel, a dumbbell, a waterfall, a heatmap): the chart is then as tall as its rows ask
+(`Scene.natural`, the height the kind says it wants with every row at its fullest; a heatmap
+draws no more rows than its cells allow at its width, and asks for those), up to
+`--dd-fit-most`, and marks its own box. A chart that fills any height (a line, columns) asks
+for none; leave `fit` off it.
+
+```tsx
+import { barChart, type Env, measure } from "derive-dashboards/charts";
+import { Chart } from "derive-dashboards/charts-react";
+import type { TileRendererProps } from "derive-dashboards/react";
+
+const revenue = measure("Revenue", { currency: "USD" });
+const PLANS = [
+	{ label: "Pro", value: 30 },
+	{ label: "Team", value: 12 },
+	{ label: "Starter", value: 5 },
+];
+// A stable function: the chart is laid out again only when its size or `draw` changes.
+const draw = (env: Env) => barChart(PLANS, { measure: revenue }, env);
+
+function MyBars({ fit }: TileRendererProps) {
+	return <Chart draw={draw} fit={fit === true} />;
+}
+```
+
+### When the dashboard cannot be loaded
+
+The page says "This dashboard could not be loaded." and then what the person looking at it can
+do about it:
+
+- **The handler refused** (a 403, a 400): why, in the handler's own words and with its code,
+  "Only admins can see this dashboard. (FORBIDDEN)". Those words are written for a viewer.
+- **Something in front of the handler turned the viewer away** (a 401 or a 403 with no handler
+  behind it, which is what a session that ended while the page was open looks like): "Your
+  session may have ended. Sign in again, then reload." (`messages.dashboardSignedOut`). Most
+  sign-in layers do not answer 401: they redirect to a sign-in page. The client asks without
+  following redirects and follows one once to see whose answer is behind it, so a redirect to a
+  sign-in page on the same origin or on another (Okta, Auth0, a cloud's access proxy) is read
+  the same way, and says the same. So is the handler's own 401, which is its answer when your
+  `viewer` finds no one signed in. The handler's own answer behind a redirect that keeps the
+  method (a 307 or 308, or any redirect of a GET, as a trailing slash may be) is read as usual,
+  and asked for where the redirect led from then on, so it costs one request a call. A 301, 302 or 303 in
+  front of a POST turns it into a GET, which the handler refuses; the page says it is not set
+  up, and the console names the redirect and how to fix it (`baseURL`, or a 307 or 308). A web
+  page (HTML or XHTML) answered with an error status (a proxy's 503 page) keeps its status and
+  its retry advice, also where a redirect led to it. A dashboard already on screen keeps what it last loaded and says
+  "Your session may have ended. Showing what was last loaded; sign in again, then reload to
+  update it." (`messages.dashboardSignedOutShown`), also when only its tiles were turned away
+  (a pick after the session ended); it does not ask again on a timer.
+- **Nothing is mounted where the page asks** (a 404, or any other refusal, with no handler
+  behind it): "This page is not set up to load it. The browser's console says why."
+  (`messages.dashboardSetup`), and no "Try again", which could never pass. A web page answered
+  with success that no redirect led to reads this way too: most often it is the app's own
+  page, which a single-page app sends for every path nothing is mounted at, and signing in
+  again would only bring it back. So does a 413: something in front of the handler refused the
+  body as too large, most often a body parser's limit, which the console says.
+- **Anything that may pass on another try**: a "Try again" button, and whether waiting helps.
+  A 408, 425, 429 or 503 says "The server is busy. Try again in a moment."
+  (`messages.dashboardBusy`); any other failure of a server's own (a 500, a 502) says
+  "Something went wrong on the server." (`messages.dashboardServerFailed`); the network, of
+  which nothing is known, has the button alone.
+
+When no handler answered, the client's own account of it (`NO_HANDLER`: where to mount the
+handler, which header to expose, or that a sign-in layer answered in its place) is for whoever
+set the page up, so it is written to the browser's console and never shown on the page. That
+holds wherever a request can fail, not only while a dashboard loads: making a dashboard,
+restoring a version, saving or reviewing a draft, previewing a tile, the tiles' own answers,
+a drill. There the page says the same viewer's words: to sign in again, that the server is
+busy or failed, or, where the request never arrived, "Can't reach the server. Try again."
+(`messages.serverUnreachable`). A tile whose answer found the viewer signed out says "Your
+session may have ended. Sign in again, then reload." with its "Try again"; one that still shows
+its answer to the filters picked before has its number and chart dimmed and says "Not updated
+for these filters. Sign in again to see it." (`messages.tileNotUpdated`), and no longer says
+which filters did not reach it, until the viewer comes back to the page and it is asked for
+again. A tile whose answer to a new pick did not arrive, or that the server failed, is marked
+the same way and says "Not updated for these filters yet. Trying again."
+(`messages.tileNotUpdatedYet`) until its own answer is in, and the dashboard says how many
+tiles are so once, to a screen reader (`messages.tilesNotUpdatedYet(tiles)`): it never shows the answer to the
+filters before as the answer to these. A filter's list of values that found the viewer signed out says "Sign in again to load
+the values." with no Retry. To send a signed-out viewer to your sign-in page yourself, give
+the client `onSignedOut`:
+
+```ts
+const client = createDashboardsClient({ onSignedOut: () => location.assign("/sign-in") });
+```
+
+It is called once when a request finds the viewer signed out (every case above that says "Your
+session may have ended": the handler's own 401, or a sign-in layer turning the viewer away in
+front of it), and not again until a request has been answered; never for the handler's own
+403, a page that is not set up, a request that never arrived, or a stopped one. A `fetch` of
+your own never sees a sign-in layer's redirect as a 401: the client asks with
+`redirect: "manual"`.
 
 ### Where dashboards live in a host app
 

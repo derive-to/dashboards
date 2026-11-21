@@ -8,7 +8,9 @@ import { CHARTS_RENDERERS } from "../src/renderers";
 // as "no renderer", and a kind a kit draws that the server refuses could never be placed.
 describe("the library's widget kinds", () => {
 	it("are exactly the kinds the built-in tiles and the chart kit draw", () => {
-		const drawn = [...Object.keys(BUILTIN_RENDERERS), ...Object.keys(CHARTS_RENDERERS)].toSorted();
-		expect(drawn).toEqual([...LIBRARY_WIDGET_KINDS].toSorted());
+		// A kind both draw is one kind: the chart kit's number is the built-in one with the
+		// course of its value beside it.
+		const drawn = new Set([...Object.keys(BUILTIN_RENDERERS), ...Object.keys(CHARTS_RENDERERS)]);
+		expect([...drawn].toSorted()).toEqual([...LIBRARY_WIDGET_KINDS].toSorted());
 	});
 });

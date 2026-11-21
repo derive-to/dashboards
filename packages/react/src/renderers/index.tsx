@@ -1,22 +1,22 @@
 import {
-	cellDigits,
 	displayOf,
 	type LibraryWidgetKind,
-	MINUS,
 	type ResultCell,
 	type ResultColumn,
 	roleOf,
 } from "@derive-to/dashboards-core";
-import { type CSSProperties, useId } from "react";
+import { type CSSProperties, type ReactNode, useId } from "react";
 import { isValue } from "../columns";
-import { formatCell, formatTick, isTotal, plotValue, type Shape } from "../format";
-import { formatHeadline } from "../headline";
+import { formatCell, formatTick, isTotal, plotValue } from "../format";
+import { formatFull, headlineWriterOf } from "../headline";
 import { answerIds } from "./entries";
-import { type Difference, exactDifference } from "./exact";
 import { ListTile } from "./list";
+import { Before } from "./number-before";
+import { figuresAnswer } from "./number-whole";
 import type { TileRenderer, TileRendererProps } from "./props";
 import { TableTile } from "./table";
 
+export { fitted } from "./props";
 export { TableTile } from "./table";
 export type { TileRenderer, TileRendererProps };
 
@@ -82,7 +82,7 @@ function Secondary(
  * How many characters the headline is, for the theme to size it by: a long amount is set
  * smaller so it fits its tile, where a fixed size would cut it off.
  */
-const fitted = (shown: string): CSSProperties & Record<"--dd-chars", number> => ({
+const sizedTo = (shown: string): CSSProperties & Record<"--dd-chars", number> => ({
 	"--dd-chars": shown.length,
 });
 
@@ -96,21 +96,10 @@ function headlineOf(props: TileRendererProps, index: number) {
 	const row = answer.rows.find((cells) => cells.some((cell) => isTotal(cell))) ?? answer.rows[0];
 	const cell = row?.[index] ?? null;
 	const column = answer.columns[index];
-	const full = formatCell(cell, column, props);
-	const shown = asHeadline(props, cell)(cell, column);
+	const shown = headlineWriterOf(props.widget)(cell, column, props);
+	const full = formatFull(cell, column, props);
 	return { row, full, shown, marks: headlineMarks(props, row, column, shown) };
 }
-
-/**
- * How the headline's figures are written: in full when its widget asks, else in the places of
- * `headline`, so a change and the period before add up to what the headline reads.
- */
-const asHeadline =
-	(props: TileRendererProps, headline: ResultCell) =>
-	(cell: ResultCell, column: Partial<Shape> | undefined) =>
-		displayOf("number", props.widget.display).full === true
-			? formatCell(cell, column, props)
-			: formatHeadline(cell, column, props, headline);
 
 /**
  * What opens the rows behind the headline, named by its measure and the number as it is
@@ -142,37 +131,84 @@ function Full({ id, full, shown }: { id: string; full: string; shown: string }) 
 	);
 }
 
+/** The elements one is read with, as its one attribute; none when there are none. */
+function readWith(...ids: (string | undefined)[]) {
+	const given = ids.filter((id) => id !== undefined);
+	return given.length === 0 ? {} : { "aria-describedby": given.join(" ") };
+}
+
 /**
- * One value, large, from the total row when there is one, else the first row; a change calc (a
- * signed column) sits under it, then a second figure when the widget names one.
+ * The value a number tile shows large, as a column of its answer by bucket: what a small trend
+ * beside the number draws. Undefined when the answer has no whole, no buckets, or the tile
+ * shows no value. `index` is the column's place in `answer.columns`, so a caller reads
+ * `answer.rows[i][index]`; the tile itself reads the whole, whose columns have no time column.
  */
-export function NumberTile(props: TileRendererProps) {
+export function headlineColumn(
+	props: TileRendererProps,
+): { column: ResultColumn; index: number } | undefined {
 	const { answer } = props;
+	if (answer.whole === undefined || (answer.time?.buckets.length ?? 0) === 0) return undefined;
+	const read = figuresAnswer(answer);
+	const shown = read.columns[figuresOf({ ...props, answer: read }).index];
+	if (shown === undefined) return undefined;
+	// By id: the whole's columns are the answer's without the time column, so places differ.
+	const index = answer.columns.findIndex((c) => c.id === shown.id);
+	const column = answer.columns[index];
+	return column === undefined ? undefined : { column, index };
+}
+
+/**
+ * The large number with the small trend beside it (`course`): the trend stands at the number's
+ * own height, and the number is sized by its own box (`.dd-number-lead`), so the trend takes
+ * none of the room the number reads. With no course the number is as it was.
+ */
+function Lead({ course, children }: { course: ReactNode; children: ReactNode }) {
+	if (course === undefined || course === null) return children;
+	return (
+		<div className="dd-number-head">
+			<div className="dd-number-lead">{children}</div>
+			<div className="dd-number-course">{course}</div>
+		</div>
+	);
+}
+
+/**
+ * What a number tile writes: one value, large, from the total row when there is one, else the
+ * first row; a change calc (a signed column) under it, the period before, then a second figure
+ * when the widget names one. It is handed the answer its figures are read from. A course is
+ * laid beside the large value alone: the lines under it keep the tile's whole width.
+ */
+function Figures(props: TileRendererProps & { course: ReactNode }) {
+	const { answer, course } = props;
 	const { index, second, change } = figuresOf(props);
 	const { row, full, shown, marks } = headlineOf(props, index);
 	// Past its least size a headline is written compact (`.dd-number-compact`), never cut.
 	const at = plotValue(row?.[index] ?? null);
 	const compact = at === null ? shown : formatTick(at, answer.columns[index], props.locale);
 	const id = useId();
-	const described = full === shown ? {} : { "aria-describedby": id };
+	// Read with its value in full where it is written short, and with what its mark is read
+	// with already (the note of a tile not updated), both.
+	const described = readWith(full === shown ? undefined : id, marks?.["aria-describedby"]);
 	return (
-		<div className="dd-number">
-			{/* The value in full on hover, and in the page for touch and keyboard: a large amount is set in whole units. */}
-			<span
-				className="dd-number-value"
-				title={full}
-				style={fitted(shown)}
-				{...described}
-				{...marks}
-			>
-				<span className="dd-number-whole">{shown}</span>
-				{compact.length >= shown.length ? null : (
-					<span className="dd-number-compact" aria-hidden="true">
-						{compact}
-					</span>
-				)}
-			</span>
-			<Full id={id} full={full} shown={shown} />
+		<>
+			<Lead course={course}>
+				{/* The value in full on hover, and in the page for touch and keyboard: a large amount is set in whole units. */}
+				<span
+					className="dd-number-value"
+					title={full}
+					style={sizedTo(shown)}
+					{...marks}
+					{...described}
+				>
+					<span className="dd-number-whole">{shown}</span>
+					{compact.length >= shown.length ? null : (
+						<span className="dd-number-compact" aria-hidden="true">
+							{compact}
+						</span>
+					)}
+				</span>
+				<Full id={id} full={full} shown={shown} />
+			</Lead>
 			{change === -1 ? null : (
 				<span className="dd-number-change">
 					{formatCell(row?.[change] ?? null, answer.columns[change], props)}
@@ -181,73 +217,21 @@ export function NumberTile(props: TileRendererProps) {
 			{/* The period before is the large number's, so it stands with it, over the second figure. */}
 			<Before {...props} index={index} />
 			<Secondary {...props} row={row} at={second} shown={index} />
-		</div>
+		</>
 	);
 }
 
-/** A cell as a number, for the change against the period before. */
-const numberOf = (cell: ResultCell | undefined): number | undefined => {
-	if (typeof cell === "number") return cell;
-	if (cell !== null && typeof cell === "object" && "v" in cell) return Number(cell.v);
-	return undefined;
-};
-
-/** now − was in floats, for values that are not exact digits. */
-function floatDifference(now: ResultCell | undefined, was: ResultCell): Difference | undefined {
-	const [x, y] = [numberOf(now), numberOf(was)];
-	if (x === undefined || y === undefined) return undefined;
-	return { sign: Math.sign(x - y), size: Math.abs(x - y) };
-}
-
 /**
- * now − was, exactly when both are exact (a 2^53 amount that moved by 1 moved by 1), else in
- * floats; its sign and its size as a cell to format. Undefined when either is not a number.
+ * One value, large, with how it moved and a second figure (`Figures`). With a whole
+ * (`time.whole`) every figure is the whole range's, never a bucket's. A chart kit may hand it a
+ * small trend (`course`), which it lays beside the large value, or under it in a narrow tile.
  */
-function difference(now: ResultCell | undefined, was: ResultCell): Difference | undefined {
-	const [a, b] = [cellDigits(now), cellDigits(was)];
-	if (a === undefined || b === undefined) return floatDifference(now, was);
-	const type = typeof now === "object" && now !== null && "t" in now ? now.t : "decimal";
-	return exactDifference(a, b, type);
-}
-
-/** What the period before says: "+17 from 0", "No change from 12", or the bare value when it is not a number. */
-function beforeText(
-	props: TileRendererProps,
-	column: ResultColumn,
-	now: ResultCell | undefined,
-	was: ResultCell,
-): string {
-	const write = asHeadline(props, now ?? null);
-	const wasText = write(was, column);
-	const delta = difference(now, was);
-	if (delta === undefined) return props.messages.drillBefore(wasText);
-	if (delta.sign === 0) return props.messages.beforeSame(wasText);
-	// Written in the unit of the value it stands beside: "+0.8 days", never "+19.2 hr" by "4.8 days".
-	const shownNow = numberOf(now);
-	const beside = shownNow === undefined ? column : { ...column, beside: shownNow };
-	const change = `${delta.sign > 0 ? "+" : MINUS}${write(delta.size, beside)}`;
-	return props.messages.beforeChange(change, wasText);
-}
-
-/**
- * The change against the period before, when the answer compares ("+17 from 0"): it opens that
- * period's rows. No value before (a rate over no rows) says nothing, so it is left out.
- */
-function Before(props: TileRendererProps & { index: number }) {
-	const { answer, index } = props;
-	const before = answer.compare?.rows[0];
-	const column = answer.columns[index];
-	const was = before?.[index] ?? null;
-	if (before === undefined || column === undefined || was === null) return null;
-	const marks = props.drill?.props(before, column.id);
-	const text = beforeText(props, column, answer.rows[0]?.[index], was);
-	// Its name says it is the period before of the measure ("Revenue +17 from 0. Open what is behind it."), not a bare 0.
-	const name = props.messages.drillMark(`${column.label} ${text}`);
-	const named = marks === undefined ? marks : { ...marks, "aria-label": name };
+export function NumberTile({ course, ...props }: TileRendererProps & { course?: ReactNode }) {
+	const given = course !== undefined && course !== null;
 	return (
-		<span className="dd-number-before" {...named}>
-			{text}
-		</span>
+		<div className="dd-number" {...(given ? { "data-course": "true" } : {})}>
+			<Figures {...props} answer={figuresAnswer(props.answer)} course={course} />
+		</div>
 	);
 }
 

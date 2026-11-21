@@ -95,6 +95,7 @@ export function byCategory(
 	return {
 		drawn,
 		drew: "bar",
+		lying: true,
 		draw: (env) => barChart(rows, { measure, sort: sortOf(props, kind), ...slot, ...against }, env),
 		pointOf: byKey(bars.pointOf),
 		...oneOf(series),

@@ -9,6 +9,7 @@ import {
 	type SealedAnswer,
 	type Selection,
 	type WireQuery,
+	wholeAnswer,
 } from "@derive-to/dashboards-core";
 import { EngineError } from "@derive-to/dashboards-core/engine";
 import { type Drawn, rowSelection } from "@derive-to/dashboards-core/internal";
@@ -162,14 +163,52 @@ export async function issueDrill(
 					previous: true,
 				}),
 	]);
-	const cut = answer.rows.length > MAX_DRILL_ROWS;
+	const wholes = await sealWholes(scope, answer, { exec: pinned.id, parent: root, own });
+	const cut = [answer.rows, answer.whole?.rows ?? []].some((rows) => rows.length > MAX_DRILL_ROWS);
 	return {
 		execution,
 		...sealed,
 		...(previous === undefined ? {} : { previous }),
+		...wholes,
 		...(cut ? { code: "ROW_CAP" as const, reason: DRILL_REASONS.ROW_CAP } : {}),
 	};
 }
+
+/**
+ * An answer's whole and its comparison's whole (`time.whole`), each sealed under the same
+ * execution as the answer, in the whole's columns: the answer's without the time column. A
+ * whole row's selection has no time step, so it opens its groups over the pinned range, or
+ * the comparison's: the rows its row in the answer without the grain opens.
+ */
+async function sealWholes(
+	scope: DrillScope,
+	answer: Answered,
+	at: { exec: string; parent: string; own: Pick<Drawn, "limited"> },
+): Promise<Pick<AnswerDrill, "whole" | "previousWhole">> {
+	const { compare } = answer;
+	const now = wholeAnswer(answer);
+	const before =
+		compare === undefined
+			? undefined
+			: wholeAnswer({ columns: answer.columns, whole: compare.whole });
+	const drawn = (whole: { columns: Drawn["columns"]; rows: Drawn["rows"] }, range?: Range) => ({
+		...drawnOf(answer, whole.rows, range, at.own),
+		columns: whole.columns,
+	});
+	const place = { exec: at.exec, parent: at.parent };
+	const [whole, previousWhole] = await Promise.all([
+		now === undefined ? undefined : sealAnswer(scope, drawn(now, answer.receipt.range), place),
+		before === undefined || compare === undefined
+			? undefined
+			: sealAnswer(scope, drawn(before, compare.range), { ...place, previous: true }),
+	]);
+	return {
+		...(whole === undefined ? {} : { whole }),
+		...(previousWhole === undefined ? {} : { previousWhole }),
+	};
+}
+
+type Range = { from: string; to: string };
 
 const invalid = () =>
 	new EngineError(

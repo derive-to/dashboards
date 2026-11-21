@@ -1,6 +1,6 @@
 import { type Doc, type LayoutItem, type TileResult, viewLayout } from "@derive-to/dashboards-core";
 import { useMemo } from "react";
-import { sharedSpan } from "./Tile";
+import { sharedSpan } from "./dates-shown";
 
 /**
  * The grid as a viewer sees it. The layout holds only the tiles there are widgets for, each at

@@ -23,6 +23,7 @@ import {
 	filterRules,
 	useControlValues,
 	useFilterFields,
+	useSaysDates,
 } from "derive-dashboards/react";
 import {
 	ArrowLeft,
@@ -123,7 +124,30 @@ export type DashboardFilterBarOptions = {
 	renderMark?: (control: Control, value: Primitive) => ReactNode;
 	/** A value as words. By default yes or no for booleans, and the value with a capital first. */
 	formatValue?: (control: Control, value: Primitive) => string | undefined;
+	/**
+	 * Lets the calendar pick days after today, for a dashboard of what is planned (renewals,
+	 * bookings). Left out, days to come are off, as on the built-in bar; `<Dashboard
+	 * filterBar={{ futureDays: true }}>` reaches this bar too.
+	 */
+	futureDays?: boolean;
 };
+
+/** Today in the dashboard's time zone (the viewer's when it names none), as a day of the calendar. */
+function todayIn(zone: string | undefined): Date {
+	try {
+		const parts = new Intl.DateTimeFormat("en-CA", {
+			timeZone: zone,
+			year: "numeric",
+			month: "2-digit",
+			day: "2-digit",
+		}).format(new Date());
+		const [year = 1970, month = 1, day = 1] = parts.split("-").map(Number);
+		// Noon, so no zone moves it to the day before or after.
+		return new Date(year, month - 1, day, 12);
+	} catch {
+		return new Date();
+	}
+}
 
 /* ---------------------------------------------------------------- what the model says */
 
@@ -585,8 +609,10 @@ function DatePicker({
 	onPick: (r?: DateRange) => void;
 }) {
 	const narrow = useNarrow();
-	const { timezone } = useBar();
+	const { timezone, options } = useBar();
 	const zone = timezone === undefined ? "the dashboard's time zone" : timezone.replaceAll("_", " ");
+	// Today is the dashboard's own, in the zone its days are read in, as the built-in bar reads it.
+	const today = todayIn(timezone);
 	const zoneLine = `Days in ${zone}`;
 	const [initial] = useState(() => pickedDays(pick));
 	const [days, setDays] = useState<DayRange | undefined>(initial);
@@ -602,8 +628,8 @@ function DatePicker({
 					numberOfMonths={narrow ? 1 : 2}
 					selected={days}
 					onSelect={setDays}
-					defaultMonth={initial?.from ?? addDays(new Date(), narrow ? 0 : -30)}
-					disabled={{ after: new Date() }}
+					defaultMonth={initial?.from ?? addDays(today, narrow ? 0 : -30)}
+					{...(options.futureDays === true ? {} : { disabled: { after: today } })}
 				/>
 				<div className="flex items-center justify-between gap-3 border-border border-t px-3 py-2 text-[12px] text-muted-foreground">
 					<span role="status" className="flex flex-col">
@@ -740,30 +766,53 @@ function NumberPicker({
 
 type OpenProps = { open: boolean; setOpen: (open: boolean) => void };
 
+/**
+ * What the date chip says of the dashboard's dates (`span`): in place of a pick when there is
+ * none, and beside one that names no dates itself ("Last 30 days"). While the tiles' answers
+ * are on their way (`null`) it says so where the dates will be: a mark to the eye, a word to
+ * the ear.
+ */
+function datesSaid(pick: DateRange | undefined, span: string | null | undefined) {
+	const seen = span === null ? "…" : span;
+	const heard = span === null ? "loading dates" : span;
+	// To the ear the dates shown are said as shown, not as a pick, which reads the same.
+	const shown = typeof span === "string" ? `showing ${span}` : heard;
+	if (pick === undefined)
+		return { text: seen ?? NO_DATES, beside: undefined, spoken: shown ?? NO_DATES };
+	const text = rangeLabel(pick);
+	if (!("last" in pick) || seen === undefined) return { text, beside: undefined, spoken: text };
+	return { text, beside: seen, spoken: `${text}, ${heard ?? ""}` };
+}
+
 function DateChip({
 	control,
 	pick,
+	span,
 	onPick,
 	open,
 	setOpen,
 }: {
 	control: DateControl;
 	pick: DateRange | undefined;
+	span: string | null | undefined;
 	onPick: (r?: DateRange) => void;
 } & OpenProps) {
-	const text = pick === undefined ? NO_DATES : rangeLabel(pick);
+	const { text, beside, spoken } = datesSaid(pick, span);
 	return (
 		<Popover open={open} onOpenChange={setOpen}>
 			<ChipFrame
 				icon={CalendarDays}
 				label={control.label}
-				summary={`${control.label}: ${text}`}
-				valueLabel={`Change ${control.label} dates: ${text}`}
+				summary={`${control.label}: ${spoken}`}
+				valueLabel={`Change ${control.label} dates: ${spoken}`}
 				value={
 					<>
 						<span className={pick === undefined ? "font-normal text-muted-foreground" : ""}>
 							{text}
 						</span>
+						{beside === undefined ? null : (
+							<span className="font-normal text-muted-foreground">{beside}</span>
+						)}
 						<ChevronDown className="size-3 text-muted-foreground" aria-hidden />
 					</>
 				}
@@ -1208,8 +1257,12 @@ export function DashboardFilterBar({
 	picks,
 	onChange,
 	timezone,
+	span,
 	...options
 }: FilterBarProps & DashboardFilterBarOptions) {
+	// Its date chip says the dashboard's dates (`span`), so the dashboard leaves them out under
+	// its tabs.
+	useSaysDates();
 	const fields = useFilterFields(controls);
 	const [adding, setAdding] = useState(false);
 	// One picker open at a time, kept open while its chip turns from empty to set.
@@ -1284,6 +1337,7 @@ export function DashboardFilterBar({
 						<DateChip
 							control={date}
 							pick={datePick}
+							span={span}
 							{...openProps(date.id)}
 							onPick={(r) => {
 								setPick(date.id, r);

@@ -4,11 +4,15 @@ import { Canvas } from "./Canvas";
 import { useDashboards } from "./context";
 import { type DashboardDrillProps, DrillScope, type ViewChange } from "./drill/board";
 import { BuildPage } from "./Editing";
+import type { FilterBarOptions } from "./FilterBar";
+import { LoadFailed } from "./LoadFailed";
 import { Bars, Side } from "./Parts";
 import { ScopeContext, SeriesSlotsContext, useSeriesSlots } from "./scope";
 import { DashboardLoading } from "./TileState";
+import type { Stale } from "./tile-store";
 import { useBoard } from "./useBoard";
 import type { DashboardEvents } from "./useDashboard";
+import { NotUpdatedContext } from "./useTiles";
 
 /**
  * A dashboard by id: its title, filter bar and tiles on a 12-column grid. Picks change the
@@ -42,6 +46,12 @@ export type DashboardProps = {
 	 * While editing they are always cards, with room to drag into.
 	 */
 	tiles?: "sheet" | "cards";
+	/**
+	 * Options for the dashboard's filter bar, the built-in one's (`pinned`, `shortcuts`, `icons`,
+	 * ...): `filterBar={{ shortcuts: false }}` on a page with keys of its own. A bar of your own
+	 * (`components.FilterBar`) is handed them as props too.
+	 */
+	filterBar?: FilterBarOptions;
 } & DashboardEvents &
 	DashboardDrillProps;
 
@@ -58,39 +68,33 @@ function focusOpener(widgetId: string | undefined) {
 	});
 }
 
-/** The dashboard could not be read and there is nothing to show: say so, and offer to try again. */
-function LoadFailed({
-	onRetry,
-	failure,
-}: {
-	onRetry: () => void;
-	failure: { status: number; code: string; message: string } | undefined;
-}) {
+/**
+ * How many tiles still show their answer to the filters before, while theirs is asked for
+ * again: said once for the whole board, for a screen reader, which reads a tile's own note only
+ * when it reaches the tile. The region is always there, empty while every tile is current, so
+ * the line is heard as it comes. Tiles a sign-in layer turned away are said by the line under it.
+ */
+function NotUpdatedSaid({ tiles }: { tiles: ReadonlyMap<string, Stale> }) {
 	const { messages } = useDashboards();
-	// A refusal (403, 400) will not pass on a retry: say why instead, with the handler's own words.
-	const refused = failure !== undefined && failure.status >= 400 && failure.status < 500;
+	const trying = [...tiles.values()].filter((why) => why === "failed").length;
 	return (
-		<div className="dd-tile-error" role="alert">
-			{messages.dashboardFailed}{" "}
-			{refused ? (
-				<span className="dd-tile-note">
-					{failure.message} ({failure.code})
-				</span>
-			) : (
-				<button type="button" className="dd-button dd-quiet" onClick={onRetry}>
-					{messages.drillRetry}
-				</button>
-			)}
-		</div>
+		<p className="dd-sr-only" role="status">
+			{trying === 0 ? "" : messages.tilesNotUpdatedYet(trying)}
+		</p>
 	);
 }
 
-/** The dashboard stays while the server cannot be reached, and says so quietly. */
-function Unreachable() {
+/**
+ * The dashboard stays while it cannot be read again, and says why quietly: the server cannot be
+ * reached, or a sign-in layer turned the viewer away, where waiting for a connection does not help.
+ * It is the board's last child, held at the foot of the view, so its coming moves nothing above.
+ */
+function Unreachable({ unreachable, signedOut }: { unreachable: boolean; signedOut: boolean }) {
 	const { messages } = useDashboards();
+	if (!unreachable && !signedOut) return null;
 	return (
-		<p className="dd-tile-note" role="status">
-			{messages.dashboardUnreachable}
+		<p className="dd-tile-note dd-unreachable" role="status">
+			{signedOut ? messages.dashboardSignedOutShown : messages.dashboardUnreachable}
 		</p>
 	);
 }
@@ -141,14 +145,17 @@ function Board(props: DashboardProps) {
 			<DrillScope id={props.id} board={board} drill={props} tiles={props.tiles ?? "sheet"}>
 				<div className="dd-board">
 					<Bars board={board} props={props} />
-					{board.unreachable ? <Unreachable /> : null}
-					<Canvas
-						board={board}
-						shown={{ ...shown, tab }}
-						fresh={fresh}
-						onBuild={setBuilding}
-						dashboard={props}
-					/>
+					<NotUpdatedContext.Provider value={board.tiles.notUpdated}>
+						<Canvas
+							board={board}
+							shown={{ ...shown, tab }}
+							fresh={fresh}
+							onBuild={setBuilding}
+							dashboard={props}
+						/>
+					</NotUpdatedContext.Provider>
+					<NotUpdatedSaid tiles={board.tiles.notUpdated} />
+					<Unreachable unreachable={board.unreachable} signedOut={board.signedOut} />
 				</div>
 				<Side board={board} props={props} />
 			</DrillScope>

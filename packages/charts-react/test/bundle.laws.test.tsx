@@ -31,6 +31,7 @@ const TILES: Record<string, Own> = {
 		charts: ["funnel", "columns", "time", "value", "bars", "row"],
 		plans: ["funnel"],
 	},
+	NumberTile: { charts: ["course", "columns", "time"], plans: ["number"] },
 };
 
 /** The modules that put bytes in a bundle of one export, as paths. */

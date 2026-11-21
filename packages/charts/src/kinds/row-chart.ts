@@ -1,6 +1,6 @@
 import type { Env, Header } from "../data/types";
-import { contentBox, LEAST_PLOT } from "../layout/frame";
-import type { Box } from "../scene/types";
+import { aroundHeight, bare, contentBox, LEAST_PLOT } from "../layout/frame";
+import type { Box, Scene } from "../scene/types";
 import { widest } from "../text/measure";
 import { SPACE, TEXT } from "../theme";
 
@@ -38,6 +38,11 @@ export type RowFrame = {
 	/** How many rows fit, and how many are drawn: all, else one less, the last line counting the rest. */
 	fit: number;
 	shown: number;
+	/**
+	 * The picture's height with every row at its fullest and none left out, whatever height the
+	 * picture was given: what the chart asks for (`Scene.natural`).
+	 */
+	natural: number;
 	/** The height that draws every row, the same at any height; none when the kind caps the rows. */
 	wants?: number;
 	/** The middle of the row in a slot, and the box of the whole row there. */
@@ -64,6 +69,32 @@ export type RowRule = {
 };
 
 /**
+ * The height some rows ask for under a kind's rule: the header and the source, what the kind
+ * keeps above and below, and every row at its fullest, as many as the kind's marks allow
+ * (`cap`). It turns on how many rows there are, never on the height given.
+ */
+const naturalOf = (rule: RowRule, count: number) =>
+	aroundHeight(rule.header) +
+	(rule.above ?? 0) +
+	Math.min(count, rule.cap ?? Number.POSITIVE_INFINITY) * (rule.most ?? ROW.most) +
+	(rule.below ?? 0);
+
+/**
+ * A chart of rows asked only how tall it would be (`Env.sizing`): its header alone, with the
+ * height its rows ask for when it has a value to draw. No row is laid out and nothing is said
+ * of them: this scene sizes a box, and is not one to read or to show.
+ */
+export function sizingOf(env: Env, rule: RowRule, rows: { count: number; drawn: boolean }): Scene {
+	const scene = bare(env, rule.header, "");
+	if (!rows.drawn || rows.count === 0) return scene;
+	return { ...scene, natural: naturalOf(rule, rows.count) };
+}
+
+/** How wide the names' column is for some words: as wide as the widest, never past its share of the width. */
+export const namesWidth = (words: readonly string[], env: Env) =>
+	Math.min(env.width * NAMES, Math.ceil(widest(words, TEXT.name, env.measure)));
+
+/**
  * The height that draws every row, whatever the height now: the same at every height, so a box
  * that grows to it draws them all and stays. None when the kind's cap leaves rows out.
  */
@@ -73,16 +104,20 @@ const wantsFor = (count: number, at: { room: number; cap: number; env: Env }) =>
 /** Where the rows named by some labels go. */
 export function rowFrame(labels: readonly string[], rule: RowRule, env: Env): RowFrame {
 	const box = contentBox(env, rule.header);
-	const top = box.y + (rule.above ?? 0);
-	const room = Math.max(0, box.height - (rule.above ?? 0) - (rule.below ?? 0));
+	const above = rule.above ?? 0;
+	const below = rule.below ?? 0;
+	const top = box.y + above;
+	const room = Math.max(0, box.height - above - below);
 	const tallest = rule.most ?? ROW.most;
 	const rowHeight = Math.max(ROW.least, Math.min(tallest, room / Math.max(1, labels.length)));
 	const cap = rule.cap ?? Number.POSITIVE_INFINITY;
 	const fit = Math.min(Math.floor(room / rowHeight), cap);
 	// How many rows fit does not depend on their names, so the names measured are the drawn ones'.
 	const shown = labels.length <= fit ? labels.length : Math.max(0, fit - 1);
-	const words = [...(rule.labelsOf?.(shown) ?? labels.slice(0, shown)), ...(rule.also ?? [])];
-	const names = Math.min(env.width * NAMES, Math.ceil(widest(words, TEXT.name, env.measure)));
+	const names = namesWidth(
+		[...(rule.labelsOf?.(shown) ?? labels.slice(0, shown)), ...(rule.also ?? [])],
+		env,
+	);
 	return {
 		names,
 		left: names + SPACE.names,
@@ -90,6 +125,7 @@ export function rowFrame(labels: readonly string[], rule: RowRule, env: Env): Ro
 		rowHeight,
 		fit,
 		shown,
+		natural: naturalOf(rule, labels.length),
 		...wantsFor(labels.length, { room, cap, env }),
 		middle: (slot) => top + (slot + 0.5) * rowHeight,
 		band: (slot) => ({ x: 0, y: top + slot * rowHeight, width: env.width, height: rowHeight }),
