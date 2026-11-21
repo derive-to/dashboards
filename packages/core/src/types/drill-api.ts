@@ -27,6 +27,14 @@ export type AnswerDrill = SealedAnswer & {
 	execution: string;
 	/** The comparison period's rows (`compare.rows`), when there is one. */
 	previous?: SealedAnswer;
+	/**
+	 * With `time.whole`: the answer's whole (`whole.rows`), sealed under the same execution. A
+	 * whole row opens the rows its row in the answer without the grain opens: its groups over
+	 * the whole range.
+	 */
+	whole?: SealedAnswer;
+	/** The comparison period's whole (`compare.whole.rows`), when there is one. */
+	previousWhole?: SealedAnswer;
 	/** Why some rows do not open (`code` for a client to word it, `reason` in English). */
 	code?: DrillReason;
 	reason?: string;

@@ -4,7 +4,7 @@ import type { StoredFilter } from "../query/filter";
 import type { Control, StoredFormulaNode, StoredQuery } from "../query/types";
 import type { Issue } from "../types/primitives";
 import { withNullOpValues } from "./null-ops";
-import { grain, name, op, primitive, range, viewerRef } from "./query";
+import { grain, name, op, primitive, range, time, viewerRef } from "./query";
 import { either, map, open, strict } from "./strict";
 
 // Documents. Every node of a stored filter has an id, and every query entry has one, so edits
@@ -65,12 +65,7 @@ const storedQuery = strict({
 		)
 		.readonly()
 		.exactOptional(),
-	time: strict({
-		dimension: name,
-		grain: grain.exactOptional(),
-		range,
-		compare: z.enum(["previous_period", "previous_year"]).exactOptional(),
-	}).exactOptional(),
+	time: time.exactOptional(),
 	filters: storedFilter.exactOptional(),
 	calc: z
 		.array(

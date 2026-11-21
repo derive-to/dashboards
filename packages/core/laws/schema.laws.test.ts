@@ -30,6 +30,13 @@ describe("the query schema", () => {
 				},
 				["time", "range", "from"],
 			],
+			[
+				{
+					...base,
+					time: { dimension: "job.createdAt", range: { last: 7, unit: "day" }, whole: true },
+				},
+				["time", "whole"],
+			],
 			[{ ...base, limit: -1 }, ["limit"]],
 			[
 				{

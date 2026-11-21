@@ -85,6 +85,22 @@ export const range = either([
 	strict({ from: rangeEnd, to: rangeEnd }),
 ]);
 
+/**
+ * A query's time: its dimension, grain, range and comparison, and with a grain its whole. The
+ * whole is the query without its grain, so a query with none has nothing to add it to.
+ */
+export const time = strict({
+	dimension: name,
+	grain: grain.exactOptional(),
+	range,
+	compare: z.enum(["previous_period", "previous_year"]).exactOptional(),
+	whole: z.literal(true).exactOptional(),
+}).refine((t) => t.whole === undefined || t.grain !== undefined, {
+	error:
+		"The whole of a query is the query without its grain: give it a grain, or leave whole out.",
+	path: ["whole"],
+});
+
 /** The query's fields, before its ids are checked against each other. */
 const wireQueryShape = strict({
 	kind: z.literal("aggregate"),
@@ -117,12 +133,7 @@ const wireQueryShape = strict({
 		.max(10)
 		.readonly()
 		.exactOptional(),
-	time: strict({
-		dimension: name,
-		grain: grain.exactOptional(),
-		range,
-		compare: z.enum(["previous_period", "previous_year"]).exactOptional(),
-	}).exactOptional(),
+	time: time.exactOptional(),
 	filters: filter.exactOptional(),
 	calc: z
 		.array(

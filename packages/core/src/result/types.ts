@@ -62,6 +62,10 @@ export type Receipt = {
 	computedAt: IsoInstant;
 	consistency: "snapshot" | "statement" | "mixed";
 	durationMs: number;
+	/**
+	 * The groups the answer returns: its rows less Other and totals, and with `time.whole` its
+	 * whole's groups too. The comparison period's rows are not counted.
+	 */
 	rowsReturned: number;
 	filter: BoundFilter;
 	coverage: ScopeCoverage;
@@ -108,8 +112,24 @@ export type Result = {
 	columns: readonly ResultColumn[];
 	/** With a time grain: the buckets the rows name, as instants. */
 	time?: TimeAxis;
-	/** The comparison period's rows, in the same layout, and with a time grain its own buckets. */
-	compare?: { rows: ResultRows; range: ResolvedRange; time?: TimeAxis };
+	/**
+	 * With `time.whole`: the answer of this query without its grain, over the same range and
+	 * read in the same session, in the layout of the columns without the time column: each
+	 * group over the whole range, then a dimension's Other, then Other, then totals. A headline
+	 * beside its weeks reads it, never a sum or an average of the buckets. Read it with
+	 * `wholeAnswer`. Complete even when the rows are cut at the row cap.
+	 */
+	whole?: { rows: ResultRows };
+	/**
+	 * The comparison period's rows, in the same layout, and with a time grain its own buckets.
+	 * With `time.whole`, its whole too, cut to the groups the answer's whole has.
+	 */
+	compare?: {
+		rows: ResultRows;
+		range: ResolvedRange;
+		time?: TimeAxis;
+		whole?: { rows: ResultRows };
+	};
 	/**
 	 * `truncated`: cut at the row cap (`ROW_CAP`). `partial`: every row read, but some stored
 	 * values did not read as their column's storage and are read as no value (`VALUE_UNREAD`).

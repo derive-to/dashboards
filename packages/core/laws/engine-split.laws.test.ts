@@ -85,10 +85,12 @@ describe("a split read of the kept rows and Other's", () => {
 				await engine(full, apart(db, separate.session));
 				// Each statement of the kept rows reads Other's too: with Other's rows, fewer run. A
 				// formula of the earlier period reads its groups by key, and read apart, the narrowed
-				// earlier period can be that same statement again, which runs once.
+				// earlier period can be that same statement again, which runs once. The whole
+				// (`time.whole`) is read apart by both, and read apart one of its statements can be
+				// one the kept query ran already, which runs once: the split saves none of them.
 				const folded = answer !== null && typeof answer === "object" && "segmentOther" in answer;
 				const previous = JSON.stringify(q.calc ?? []).includes('"of":"previous"');
-				const fewer = folded && !previous ? 1 : 0;
+				const fewer = folded && !previous && q.time?.whole !== true ? 1 : 0;
 				expect(together.count() + fewer).toBeLessThanOrEqual(separate.count());
 			}),
 			{ numRuns: 200 },

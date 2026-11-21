@@ -6,9 +6,9 @@ import {
 	rankQuery,
 	segmentCuts,
 	segmentOtherQuery,
-	segmentOthers,
 	segmentSplit,
 	uncutQuery,
+	withSegmentOthers,
 } from "../query/segments";
 import type { Cell } from "../query/types";
 import type { ReadSession } from "../types/source";
@@ -94,24 +94,19 @@ async function readRows(input: EngineInput, reader: Reader): Promise<Ran> {
 	return { ...withSegmentOther(query, ran, folded, truncated), cuts: segmentCuts(query, kept) };
 }
 
-/** The kept query's answer with Other's rows, now and in the comparison period. */
+/** The kept query's answer with Other's rows, now and in the comparison period, and each whole's. */
 function withSegmentOther(
 	query: Query,
 	main: Ran,
 	folded: Ran | undefined,
 	truncated: boolean,
 ): Ran {
-	const { now, before } = segmentOthers(query, folded?.answer);
-	const { compare } = main.answer;
+	const answer = withSegmentOthers(query, main.answer, folded?.answer);
 	return {
 		...main,
 		answer: {
-			...main.answer,
+			...answer,
 			...(truncated ? { truncated: true as const } : {}),
-			...(now === undefined ? {} : { segmentOther: now }),
-			...(compare === undefined || before === undefined
-				? {}
-				: { compare: { ...compare, segmentOther: before } }),
 		},
 	};
 }

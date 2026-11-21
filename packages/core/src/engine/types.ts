@@ -27,16 +27,31 @@ export type EngineInput = {
 	quantumSeconds?: number;
 };
 
+/**
+ * With `time.whole`: the answer of the query without its grain (`withoutGrain`), read in the
+ * same session. Rows are `[...dimensions, ...measures, ...calcs]`; Other and totals one row each.
+ */
+export type Whole = {
+	rows: Cell[][];
+	other?: Cell[][];
+	totals?: Cell[][];
+	segmentOther?: Cell[][];
+};
+
 /** Rows are `[bucket?, ...dimensions, ...measures, ...calcs]`, the layout the oracle uses. */
 export type Answer = {
 	rows: Cell[][];
 	other?: Cell[][];
 	totals?: Cell[][];
+	/** With `time.whole`: the answer of the query without its grain. */
+	whole?: Whole;
 	compare?: {
 		rows: Cell[][];
 		totals?: Cell[][];
 		segmentOther?: Cell[][];
 		range: { from: string; to: string };
+		/** With `time.whole`: the comparison's whole, cut to the groups the main whole has. */
+		whole?: Omit<Whole, "other">;
 	};
 	/** With a dimension's `other`: the values its limit left out. */
 	segmentOther?: Cell[][];

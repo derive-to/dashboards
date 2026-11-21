@@ -146,6 +146,7 @@ export const query: fc.Arbitrary<WireQuery> = fc
 		share: fc.boolean(),
 		cuts: fc.tuple(cut, cut),
 		grain: fc.option(fc.constant("day" as const), { nil: undefined }),
+		whole: fc.boolean(),
 	})
 	.map((r) => ({
 		kind: "aggregate" as const,
@@ -175,6 +176,7 @@ export const query: fc.Arbitrary<WireQuery> = fc
 						dimension: "task.at",
 						grain: r.grain,
 						range: { from: "2026-11-01T00:00:00Z", to: "2026-11-08T00:00:00Z" },
+						...(r.whole ? { whole: true as const } : {}),
 					},
 				}),
 	}));

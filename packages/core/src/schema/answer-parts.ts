@@ -94,8 +94,14 @@ export const result = z.looseObject({
 	rows,
 	columns: z.array(column).readonly(),
 	time: timeAxis.exactOptional(),
+	whole: z.looseObject({ rows }).exactOptional(),
 	compare: z
-		.looseObject({ rows, range: resolvedRange, time: timeAxis.exactOptional() })
+		.looseObject({
+			rows,
+			range: resolvedRange,
+			time: timeAxis.exactOptional(),
+			whole: z.looseObject({ rows }).exactOptional(),
+		})
 		.exactOptional(),
 	status: z.enum(["complete", "truncated", "partial"]),
 	receipt,

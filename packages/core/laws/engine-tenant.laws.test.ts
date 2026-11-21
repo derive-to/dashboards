@@ -24,7 +24,10 @@ const model = defineModel({
 			tenant: { columns: { org: "org" } },
 			policy: { rules: [{ allow: { column: "owner", op: "equals", viewer: "id" } }] },
 			measures: { count: { kind: "count", merge: "sum" } },
-			dimensions: { team: { kind: "string", column: "team", collation: "binary" } },
+			dimensions: {
+				team: { kind: "string", column: "team", collation: "binary" },
+				at: { kind: "time", column: "at", storage: "timestamptz" },
+			},
 		},
 		item: {
 			table: "item",
@@ -34,7 +37,10 @@ const model = defineModel({
 			policy: { via: "line" },
 			joins: { line: { to: "line", on: [["line_id", "id"]], relationship: "many_to_one" } },
 			measures: { count: { kind: "count", merge: "sum" } },
-			dimensions: { kind: { kind: "string", column: "kind", collation: "binary" } },
+			dimensions: {
+				kind: { kind: "string", column: "kind", collation: "binary" },
+				at: { kind: "time", column: "at", storage: "timestamptz" },
+			},
 		},
 	},
 });
@@ -68,8 +74,16 @@ const COLUMNS: Record<string, Column> = {
 
 const LOOSE = `CREATE COLLATION loose (provider = icu, locale = 'und@colStrength=primary', deterministic = false)`;
 
-type Line = { id: string; org: string; owner: string; team: string };
-type Item = { id: string; line_id: string; kind: string };
+type Line = { id: string; org: string; owner: string; team: string; at: string };
+type Item = { id: string; line_id: string; kind: string; at: string };
+
+/** Instants in a week, the week before it, and outside both. */
+const AT = [
+	"2026-11-03T10:00:00Z",
+	"2026-11-05T23:00:00Z",
+	"2026-10-29T08:00:00Z",
+	"2026-09-01T00:00:00Z",
+];
 
 const rowsOf = (column: Column) =>
 	fc
@@ -78,6 +92,7 @@ const rowsOf = (column: Column) =>
 				org: fc.constantFrom(...column.stored),
 				owner: fc.constantFrom("u1", "u2"),
 				team: fc.constantFrom("red", "blue"),
+				at: fc.constantFrom(...AT),
 			}),
 			{ maxLength: 8 },
 		)
@@ -87,6 +102,7 @@ const rowsOf = (column: Column) =>
 					fc.record({
 						line: fc.nat({ max: Math.max(0, lines.length) }),
 						kind: fc.constantFrom("a", "b"),
+						at: fc.constantFrom(...AT),
 					}),
 					{ maxLength: 10 },
 				)
@@ -94,7 +110,12 @@ const rowsOf = (column: Column) =>
 					lines: lines.map((l, i): Line => ({ id: `l${i}`, ...l })),
 					// An item whose line is past the last has no parent: it is never visible.
 					items: items.map(
-						(entry, i): Item => ({ id: `i${i}`, line_id: `l${entry.line}`, kind: entry.kind }),
+						(entry, i): Item => ({
+							id: `i${i}`,
+							line_id: `l${entry.line}`,
+							kind: entry.kind,
+							at: entry.at,
+						}),
 					),
 				})),
 		);
@@ -113,6 +134,23 @@ const QUERIES: WireQuery[] = [
 		dimensions: [{ id: "d1", member: "item.kind" }],
 		total: true,
 	},
+	// By day, with each group's whole and the week before's: a fold reads only what its query reads.
+	...(["line", "item"] as const).map(
+		(source): WireQuery => ({
+			kind: "aggregate",
+			source,
+			measures: [{ id: "m1", measure: `${source}.count` }],
+			dimensions: [{ id: "d1", member: source === "line" ? "line.team" : "item.kind" }],
+			time: {
+				dimension: `${source}.at`,
+				grain: "day",
+				range: { from: "2026-11-02T00:00:00Z", to: "2026-11-09T00:00:00Z" },
+				compare: "previous_period",
+				whole: true,
+			},
+			total: true,
+		}),
+	),
 ];
 
 const NOW = new Date(Date.UTC(2026, 10, 11));
@@ -143,9 +181,9 @@ describe.each(Object.entries(COLUMNS))("A %s tenant column", (_name, column) => 
 		db = new PGlite();
 		await db.exec(foldFunctionSql());
 		if (column.type.includes("loose")) await db.exec(LOOSE);
-		await db.exec(`CREATE TABLE line (id text PRIMARY KEY, org ${column.type}, owner text, team text);
+		await db.exec(`CREATE TABLE line (id text PRIMARY KEY, org ${column.type}, owner text, team text, at timestamptz);
 			CREATE INDEX ON line (org);
-			CREATE TABLE item (id text PRIMARY KEY, line_id text, kind text);`);
+			CREATE TABLE item (id text PRIMARY KEY, line_id text, kind text, at timestamptz);`);
 	});
 	afterAll(() => db.close());
 
@@ -183,19 +221,21 @@ describe.each(Object.entries(COLUMNS))("A %s tenant column", (_name, column) => 
 					await db.exec("DELETE FROM line; DELETE FROM item");
 					for (const l of lines) {
 						// oxlint-disable-next-line no-await-in-loop -- rows are few
-						await db.query("INSERT INTO line VALUES ($1, $2, $3, $4)", [
+						await db.query("INSERT INTO line VALUES ($1, $2, $3, $4, $5)", [
 							l.id,
 							l.org,
 							l.owner,
 							l.team,
+							l.at,
 						]);
 					}
 					for (const item of items) {
 						// oxlint-disable-next-line no-await-in-loop -- rows are few
-						await db.query("INSERT INTO item VALUES ($1, $2, $3)", [
+						await db.query("INSERT INTO item VALUES ($1, $2, $3, $4)", [
 							item.id,
 							item.line_id,
 							item.kind,
+							item.at,
 						]);
 					}
 					const principal: Principal = {
@@ -215,8 +255,8 @@ describe.each(Object.entries(COLUMNS))("A %s tenant column", (_name, column) => 
 describe("A child whose tenant and policy are both its parent's", () => {
 	it("tests the parent once, for both", async () => {
 		const db = new PGlite();
-		await db.exec(`CREATE TABLE line (id text PRIMARY KEY, org text, owner text, team text);
-			CREATE TABLE item (id text PRIMARY KEY, line_id text, kind text);`);
+		await db.exec(`CREATE TABLE line (id text PRIMARY KEY, org text, owner text, team text, at timestamptz);
+			CREATE TABLE item (id text PRIMARY KEY, line_id text, kind text, at timestamptz);`);
 		const texts: string[] = [];
 		const principal: Principal = { channel: "user", viewer: { id: "u1", tenant: { org: "o1" } } };
 		const input = { model, query: QUERIES[1] as WireQuery, principal, now: NOW, calendar };
@@ -234,7 +274,9 @@ describe("A child whose tenant and policy are both its parent's", () => {
 describe("A viewer's tenant the column's type cannot read", () => {
 	it("is refused by the database, not read as no rows", async () => {
 		const db = new PGlite();
-		await db.exec("CREATE TABLE line (id text PRIMARY KEY, org integer, owner text, team text)");
+		await db.exec(
+			"CREATE TABLE line (id text PRIMARY KEY, org integer, owner text, team text, at timestamptz)",
+		);
 		const principal: Principal = { channel: "user", viewer: { id: "u1", tenant: { org: "acme" } } };
 		const input = { model, query: QUERIES[0] as WireQuery, principal, now: NOW, calendar };
 		await expect(runQuery(input, session(db))).rejects.toThrow(/integer/u);

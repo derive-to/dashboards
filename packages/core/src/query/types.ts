@@ -87,6 +87,12 @@ export type WireQuery = {
 		grain?: Grain;
 		range: DateRange;
 		compare?: "previous_period" | "previous_year";
+		/**
+		 * With a grain: also answer the query without its grain, over the same range and in the
+		 * same read, beside the rows (`Result.whole`): each group over the whole range, as a
+		 * headline beside its weeks. Refused without a grain.
+		 */
+		whole?: true;
 	};
 	filters?: WireFilter;
 	calc?: readonly { id: CalcAlias; formula: FormulaNode; format?: Format; label?: string }[];
@@ -127,6 +133,7 @@ export type TypedQuery<M extends Model> = {
 			grain?: Grain;
 			range: DateRange;
 			compare?: "previous_period" | "previous_year";
+			whole?: true;
 		};
 		filters?: TypedFilter<M, S>;
 	};
