@@ -1,7 +1,8 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { MICROS_PER_SECOND, requestInstant } from "../src/index";
+import { requestInstant } from "../src/index";
 import { dashOptionIssues } from "../src/schema/index";
+import { MICROS_PER_SECOND } from "../src/time/instant";
 import { INSTANTS } from "../src/time/text-time";
 
 // Law: "now floored to the quantum" has one owner, `requestInstant`. It is the floor of now to a

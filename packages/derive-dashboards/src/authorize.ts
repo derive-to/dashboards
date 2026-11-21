@@ -1,5 +1,6 @@
 import {
 	type DashOptions,
+	type Offer,
 	type Principal,
 	parseMemberId,
 	queryClosure,
@@ -27,8 +28,8 @@ function sensitiveAllowed(options: DashOptions, viewer: Viewer | undefined, id: 
  * The closure of a query, refused with every problem when it is not valid. The message is the
  * first problem itself, so a person or an agent reads the fix without opening the issues.
  */
-function closureOf(options: DashOptions, query: WireQuery) {
-	const closure = queryClosure(options.model, query);
+function closureOf(options: DashOptions, query: WireQuery, offer?: Offer) {
+	const closure = queryClosure(options.model, query, offer);
 	const [first, ...rest] = closure.issues;
 	if (first !== undefined) {
 		const more = rest.length === 0 ? "" : ` (and ${rest.length} more)`;
@@ -52,6 +53,30 @@ export function checkSensitive(options: DashOptions, principal: Principal, query
 }
 
 /**
+ * The members of a query's source this viewer may read, for naming the one a typo meant: asked
+ * of the host only when the query has a problem, so a valid query costs no extra grants.
+ */
+export async function readableOffer(
+	options: DashOptions,
+	viewer: Viewer,
+	query: WireQuery,
+): Promise<Offer | undefined> {
+	if (queryClosure(options.model, query).issues.length === 0) return undefined;
+	const source = options.model.sources[query.source];
+	if (source === undefined) return undefined;
+	if (!(await allows(options.access, viewer, "view", { kind: "source", id: query.source })))
+		return undefined;
+	const ids = [...Object.keys(source.measures), ...Object.keys(source.dimensions)].map(
+		(name) => `${query.source}.${name}`,
+	);
+	const granted = await Promise.all(
+		ids.map((id) => allows(options.access, viewer, "view", { kind: "member", id })),
+	);
+	const readable = new Set(ids.filter((_id, i) => granted[i] === true));
+	return (id) => readable.has(id);
+}
+
+/**
  * A free query (the widget builder's preview, an agent's question) is a different grant from viewing a dashboard: the
  * viewer needs `view` on every source and every member it reads.
  */
@@ -60,7 +85,7 @@ export async function authorizeFree(
 	viewer: Viewer,
 	query: WireQuery,
 ): Promise<void> {
-	const closure = closureOf(options, query);
+	const closure = closureOf(options, query, await readableOffer(options, viewer, query));
 	const checks = [
 		...closure.sources.map((id) => ({ kind: "source" as const, id })),
 		...closure.members.map((id) => ({ kind: "member" as const, id })),

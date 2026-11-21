@@ -82,6 +82,12 @@ const DAY_MICROS = 86_400_000_000;
 /** Whole days between two instants, to the nearest: a clock change shifts an end by an hour, not a day. */
 const daysBetween = (from: bigint, to: bigint) => Math.round(Number(to - from) / DAY_MICROS);
 
+/** A range's two ends as instants; none when there is no range, or an end is not a time. */
+function endsOf(range: { from: string; to: string } | undefined) {
+	const [from, to] = [range?.from, range?.to].map((text) => parseTextTime(text ?? ""));
+	return from === undefined || to === undefined ? undefined : { from, to };
+}
+
 /** How far two periods of about a month may differ in length and still be one after the other: a month is 28 to 31 days. */
 const MONTH_SLACK = 3;
 
@@ -93,16 +99,12 @@ const MONTH_SLACK = 3;
  * period a year before, which is not before in that sense, and none where a range is not known.
  */
 function daysBefore(answer: TileAnswer): number | undefined {
-	const before = answer.compare?.range;
-	const own = before === undefined ? undefined : answer.receipt.range;
+	const before = endsOf(answer.compare?.range);
+	const own = before === undefined ? undefined : endsOf(answer.receipt.range);
 	if (before === undefined || own === undefined) return undefined;
-	const [from, to, start, end] = [before.from, before.to, own.from, own.to].map((text) =>
-		parseTextTime(text),
-	);
-	if (from === undefined || to === undefined || start === undefined || end === undefined)
-		return undefined;
-	const [apart, long] = [daysBetween(from, start), Math.ceil(Number(end - start) / DAY_MICROS)];
-	return to <= start && Math.abs(apart - long) <= MONTH_SLACK ? apart : undefined;
+	const apart = daysBetween(before.from, own.from);
+	const long = Math.ceil(Number(own.to - own.from) / DAY_MICROS);
+	return before.to <= own.from && Math.abs(apart - long) <= MONTH_SLACK ? apart : undefined;
 }
 
 /** What follows the change: what it was, and over which period when that is the one just before. */

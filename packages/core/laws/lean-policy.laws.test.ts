@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { bindPolicy, type PolicyRule, type Principal, selectRule } from "../src/index";
+import { bindPolicy, type PolicyRule, type Principal } from "../src/index";
+import { selectRule } from "../src/policy/match";
 
 /**
  * Differential test of row-policy binding against the Lean model (`lean/Kernel/Policy.lean`,

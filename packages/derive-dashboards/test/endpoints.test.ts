@@ -90,6 +90,19 @@ describe("members and free queries", () => {
 		expect(refused).toMatchObject({ status: 403, body: { error: { code: "FORBIDDEN" } } });
 	});
 
+	it("names the member a typo meant only to a viewer who may read it", async () => {
+		const typo = { ...byStatus, dimensions: [{ id: "d1", member: "task.stauts" }] };
+		const meant = "Did you mean";
+		const said = async (path: string, viewer: string) =>
+			JSON.stringify((await call(path, viewer, { query: typo })).body);
+		expect(await said("/query/run", "admin")).toContain(meant);
+		expect(await said("/query/validate", "admin")).toContain(meant);
+		// u3 may not read task.status: the refusal is the same, with no name in it.
+		expect(await said("/query/run", "narrow")).not.toContain("task.status");
+		expect(await said("/query/validate", "narrow")).not.toContain("task.status");
+		expect(await said("/query/run", "narrow")).toContain("task.stauts");
+	});
+
 	it("refuses a sensitive member on every path", async () => {
 		const owners = { ...byStatus, dimensions: [{ id: "d1", member: "task.owner" }] };
 		const forbidden = { status: 403, body: { error: { code: "FORBIDDEN" } } };

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { type Doc, emptyDoc, repairLayout } from "../src/index";
+import { repairLayout } from "../src/document/layout";
+import { type Doc, emptyDoc } from "../src/index";
 import { loadDocument } from "../src/schema/index";
 
 const widget = (title: string) => ({

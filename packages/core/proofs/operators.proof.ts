@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { NEGATION_OF, NEGATIVE_OPS, type Op, POSITIVE_OPS } from "../src/index";
+import type { Op } from "../src/index";
 import { leaf } from "../src/oracle/logic";
+import { NEGATION_OF, NEGATIVE_OPS, POSITIVE_OPS } from "../src/query/filter";
 import { type Sym, startSolver } from "./solver";
 
 /**

@@ -52,7 +52,6 @@ export {
 	type ResolvedDimension,
 	recordDimensions,
 	resolveDimension,
-	resolveMeasure,
 } from "./model/member";
 export type {
 	DatePart,
@@ -76,32 +75,27 @@ export type {
 	Unit,
 	ViewerMatch,
 } from "./model/types";
-export { EXPR_FUNCTIONS } from "./model/types";
-export { type LinearTerm, linearTerms } from "./model/validate/expr";
+export type { LinearTerm } from "./model/validate/expr";
 export { validateModel } from "./model/validate/index";
 export { viaJoins } from "./model/validate/via";
 export {
 	type BoundRule,
-	bindFilter,
 	bindPolicy,
 	namedPolicy,
-	viewerValues,
 } from "./policy/bind";
 export { bindQueryViewer, bindViewer } from "./policy/bind-query";
-export { ruleMatches, selectRule } from "./policy/match";
-export { type Closure, queryClosure } from "./query/closure";
-export {
-	type AssertionContext,
-	type BoundPolicy,
-	type BoundPolicyFilter,
-	type ComposeCtx,
-	type ComposeDelta,
-	type ComposedQuery,
-	type CompositionPolicy,
-	DEFAULT_COMPOSITION_POLICY,
-	type LockEntry,
-	type RequiredEntry,
-	type StoredLockEntry,
+export { type Closure, type Offer, queryClosure } from "./query/closure";
+export type {
+	AssertionContext,
+	BoundPolicy,
+	BoundPolicyFilter,
+	ComposeCtx,
+	ComposeDelta,
+	ComposedQuery,
+	CompositionPolicy,
+	LockEntry,
+	RequiredEntry,
+	StoredLockEntry,
 } from "./query/compose";
 export {
 	type ComposedTile,
@@ -115,19 +109,13 @@ export { type AccessParts, effectiveFilter } from "./query/effective";
 export {
 	type BoundFilter,
 	isBound,
-	isLeaf,
 	type Leaf,
-	NEGATION_OF,
-	NEGATIVE_OPS,
 	type NegativeOp,
 	type NodeId,
-	NULL_OPS,
 	type NullOp,
 	type Op,
-	POSITIVE_OPS,
 	type PositiveOp,
 	type StoredFilter,
-	stripIds,
 	type ValueLeaf,
 	type VariableLeaf,
 	type ViewerLeaf,
@@ -269,5 +257,5 @@ export {
 	type ViewerFor,
 } from "./types/viewer";
 export { canonical } from "./value/canonical";
-export { fold, foldingPairs } from "./value/casefold";
+export { fold } from "./value/casefold";
 export type { Reading, StoredValue, Unread } from "./value/stored";

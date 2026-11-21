@@ -1,6 +1,7 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { freeSpot, type LayoutItem, placeItem, readingOrder, stepMoves } from "../src/index";
+import { stepMoves } from "../src/document/stacked";
+import { freeSpot, type LayoutItem, placeItem, readingOrder } from "../src/index";
 
 /**
  * Moving a tile up or down where tiles stack (a phone) always passes it over its neighbour.

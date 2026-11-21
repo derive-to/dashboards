@@ -22,7 +22,7 @@ export type ItemLinksFor<M, L = unknown> = Readonly<Partial<Record<SourcesOf<M>,
 };
 
 /** The parts a link template may name: `{id}` and `{key.<column>}`. */
-export const LINK_PART = /\{(id|key\.[^{}]+)\}/gu;
+const LINK_PART = /\{(id|key\.[^{}]+)\}/gu;
 
 /**
  * Where a link may go: a path on the host's own site (one "/", then not a second "/" or "\",

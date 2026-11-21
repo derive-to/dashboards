@@ -1,6 +1,8 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { comparisonSpan, formatTextTime, resolveRange, shiftInstant } from "../src/index";
+import { formatTextTime } from "../src/index";
+import { comparisonSpan, shiftInstant } from "../src/time/compare";
+import { resolveRange } from "../src/time/range";
 import { at } from "./time-setup";
 
 describe("comparison spans", () => {

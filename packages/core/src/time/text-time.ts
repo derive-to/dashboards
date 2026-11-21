@@ -81,10 +81,8 @@ function dayStart(year: number, month: number, date: number): bigint | undefined
 	return real ? BigInt(daysFromEpoch(year, month, date)) * MICROS_PER_DAY : undefined;
 }
 
-/** The microsecond a text time's instant falls in, its fraction past six digits cut. */
-function textMicros(text: string): Micros | undefined {
-	const match = matchTime(text, true);
-	if (match === undefined) return undefined;
+/** The microsecond a matched text time falls in, its fraction past six digits cut; a naive one as at UTC. */
+function microsOf(match: RegExpExecArray): Micros | undefined {
 	const n = (i: number) => Number(match[i] ?? "0");
 	const start = dayStart(n(1), n(2), n(3));
 	if (start === undefined) return undefined;
@@ -92,6 +90,31 @@ function textMicros(text: string): Micros | undefined {
 	const seconds = (n(4) * 60 + n(5) - offset) * 60 + n(6);
 	const fraction = BigInt((match[7] ?? "").slice(0, 6).padEnd(6, "0"));
 	return start + BigInt(seconds) * MICROS_PER_SECOND + fraction;
+}
+
+/** The microsecond a text time's instant falls in, its fraction past six digits cut. */
+function textMicros(text: string): Micros | undefined {
+	const match = matchTime(text, true);
+	return match === undefined ? undefined : microsOf(match);
+}
+
+/** Microseconds as the millisecond they fall in, rounded down before the epoch as after it. */
+const millisOf = (micros: Micros): number => Number(micros / 1000n) - Number(micros % 1000n < 0n);
+
+/** A date with no time, as a `date` column gives it (`2026-09-30`). */
+export const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/u;
+
+/**
+ * Text as milliseconds a browser can place, by the grammar alone: a text time's instant, or the
+ * wall time a naive time or a date (its midnight) names, held as if it were UTC, with `wall` set
+ * so the reader places it in its zone. None for text the grammar refuses or no real day.
+ */
+export function textMillis(text: string): { ms: number; wall: boolean } | undefined {
+	const instant = parseTextTime(text);
+	if (instant !== undefined) return { ms: millisOf(instant), wall: false };
+	const match = matchTime(DATE_ONLY.test(text) ? `${text}T00:00:00` : text, false);
+	const wall = match === undefined ? undefined : microsOf(match);
+	return wall === undefined ? undefined : { ms: millisOf(wall), wall: true };
 }
 
 /** A text instant as the whole microsecond it falls in (cut, never rounded); none outside `INSTANTS`. */
@@ -115,7 +138,5 @@ export function lastIncludedMillisecond(range: { from: string; to: string }): nu
 	const from = parseRangeEnd(range.from);
 	const until = parseRangeEnd(range.to);
 	if (from === undefined || until === undefined || from >= until) return undefined;
-	const last = until - 1n;
-	// BigInt division truncates toward zero; milliseconds before the epoch must round down.
-	return Number(last / 1000n) - Number(last % 1000n < 0n);
+	return millisOf(until - 1n);
 }
