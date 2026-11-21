@@ -102,6 +102,30 @@ describe("a list whose rows end in a time", () => {
 		expect(under?.split("Nov 3, 2026")).toHaveLength(2);
 	});
 
+	it("writes under the name every other group but those the row already shows, whichever group is the name", () => {
+		// The second group named as the title: the line under it was that same group again.
+		const { container } = render(
+			<ListTile
+				messages={ENGLISH}
+				locale="en-US"
+				timeZone="UTC"
+				widget={{ kind: "list", title: "By plan", queries: {}, display: { title: "d2" } }}
+				answer={
+					{
+						columns: [
+							{ id: "d1", role: "dimension", label: "Who", type: "string" },
+							{ id: "d2", role: "dimension", label: "Plan", type: "string" },
+							{ id: "m1", role: "measure", label: "Sessions", type: "int" },
+						],
+						rows: [["ada@example.com", "Pro", 3]],
+					} as never
+				}
+			/>,
+		);
+		expect(container.querySelector(".dd-lines-title")?.textContent).toBe("Pro");
+		expect(container.querySelector(".dd-lines-sub")?.textContent).toBe("ada@example.com");
+	});
+
 	it("keeps up with the clock while it is shown", () => {
 		const { container } = render(tile("d2"));
 		act(() => {

@@ -633,7 +633,9 @@ read yet", "waiting on you"). `display` names the query's entries; every key is 
 ```
 
 With no `display`, the first group is the title, the other groups the subtitle, and the last
-value the number. `href` replaces each `{entry}` with that row's value; a row without one drills
+value the number. A `display` that names no `subtitle` gets every group the row does not show
+elsewhere (as its title, its `meta` or its `avatar`), so a time said at the row's end is not
+written again under its name; `subtitle: []` is a row with nothing under its title. `href` replaces each `{entry}` with that row's value; a row without one drills
 like a table row. Links go through `<DashboardsProvider link>`. A row that ends in a time
 (`meta` naming a time dimension with no grain, such as when a session was saved) says how long
 ago it was, in the reader's language ("41 min. ago", "3 days ago"), kept up each minute, with
