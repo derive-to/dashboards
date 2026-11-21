@@ -164,7 +164,7 @@ describe("the theme's colors", () => {
 	it.each([
 		["light", light],
 		["dark", dark],
-	])("read on their surfaces in %s: text 4.5:1, accents and status 3:1", (_mode, colors) => {
+	])("read on their surfaces in %s: text 4.5:1, accents and warnings 3:1", (_mode, colors) => {
 		expect([...colors.keys()]).toEqual(
 			expect.arrayContaining(["ink", "muted", "surface", "bg", "accent", "danger", "good", "warn"]),
 		);
@@ -175,8 +175,9 @@ describe("the theme's colors", () => {
 			["ink", "bg", 4.5],
 			["muted", "bg", 4.5],
 			["accent", "surface", 3],
-			["danger", "surface", 3],
-			["good", "surface", 3],
+			// A change for the better or the worse is text in these colours.
+			["danger", "surface", 4.5],
+			["good", "surface", 4.5],
 			["warn", "surface", 3],
 		]
 			.map(([fg, bg, least]) => ({

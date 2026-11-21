@@ -168,3 +168,28 @@ export function signedChange(
 	const text = pointsFigure(size, line, format);
 	return size === 0 ? text : `${size > 0 ? "+" : MINUS}${text}`;
 }
+
+/** Whether a change was for the better or the worse, as `wentFor` says it. */
+export type Went = "better" | "worse";
+
+/**
+ * How what shows a change is marked for the theme to colour: the good colour for the better,
+ * the danger colour for the worse. Nothing where the column does not say which way is better.
+ */
+export const betterMark = (went: Went | undefined) =>
+	went === undefined ? {} : { "data-better": String(went === "better") };
+
+/**
+ * Whether a change of a column was for the better or the worse, by which way it went: a rise
+ * is better where higher is, a fall where lower is. Nothing where the column does not say
+ * which way is better: the library never guesses it, since more revenue is good and more churn
+ * is not.
+ */
+export function wentFor(
+	column: Pick<ResultColumn, "better"> | undefined,
+	way: "up" | "down",
+): Went | undefined {
+	const better = column?.better;
+	if (better === undefined) return undefined;
+	return (way === "up") === (better === "higher") ? "better" : "worse";
+}

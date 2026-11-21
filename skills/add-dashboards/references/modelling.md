@@ -56,6 +56,9 @@ map:
   `storage: { timestamp: { zone: "UTC", ambiguous: "earlier", nonexistent: "shift_forward" } }`.
   Ask only if the app writes local times itself. Check the database session's `TimeZone`
   matches what the app assumes (Prisma assumes UTC); a mismatch shifts every time.
+- Say which way is better on measures people judge: `better: "higher"` on revenue, sign-ups or
+  completed tasks, `better: "lower"` on churn, failures or overdue items. A change of it is then
+  drawn green or red; leave it off where neither is plainly better.
 - Leave out, or set `hidden: true` on, anything a customer should never chart or filter by:
   tokens, hashes, secrets, raw email bodies, internal ids. Mark personal data `sensitive: true`
   and decide in `access.sensitive` who may see it.

@@ -1,5 +1,5 @@
 import type { DimensionId, MeasureId, OwnDimensionId, SourceNameOf } from "../model/define";
-import type { Model } from "../model/types";
+import type { Better, Model } from "../model/types";
 import type {
 	IanaZone,
 	IsoInstant,
@@ -55,6 +55,19 @@ export type FormulaNode = Formula<MeasureAlias | CalcAlias>;
 export type Format = "number" | "percent" | "currency" | "duration";
 
 /**
+ * A calc: its formula, how its value reads, its label, and which way a change of it is for the
+ * better. A calc's `better` is its own, never read from the measures it uses: a formula can turn
+ * the sign around (previous minus current).
+ */
+export type CalcEntry<Id extends string, F> = {
+	id: Id;
+	formula: F;
+	format?: Format;
+	label?: string;
+	better?: Better;
+};
+
+/**
  * A dimension's own top N (a chart's segments), ranked alone over the whole range by `rankBy`
  * (default: the first measure, descending); with `other`, the rest return marked Other.
  */
@@ -95,7 +108,7 @@ export type WireQuery = {
 		whole?: true;
 	};
 	filters?: WireFilter;
-	calc?: readonly { id: CalcAlias; formula: FormulaNode; format?: Format; label?: string }[];
+	calc?: readonly CalcEntry<CalcAlias, FormulaNode>[];
 	/** With a limit and no order, the default is the first measure descending, then the keys. */
 	order?: readonly { by: MeasureAlias | CalcAlias | DimensionAlias; dir: "asc" | "desc" }[];
 	/** The top N groups of the non-time dimensions, ranked over the whole range. */
@@ -157,7 +170,7 @@ export type StoredQuery = {
 	dimensions?: readonly ({ id: EntryId; member: string } & DimensionCut<EntryId>)[];
 	time?: WireQuery["time"];
 	filters?: StoredFilter;
-	calc?: readonly { id: EntryId; formula: StoredFormulaNode; format?: Format; label?: string }[];
+	calc?: readonly CalcEntry<EntryId, StoredFormulaNode>[];
 	order?: readonly { id: EntryId; by: EntryId; dir: "asc" | "desc" }[];
 	limit?: number;
 	other?: boolean;

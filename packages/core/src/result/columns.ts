@@ -5,7 +5,7 @@ import {
 	resolveDimension,
 	resolveMeasure,
 } from "../model/member";
-import type { DimensionDef, MeasureDef, Model } from "../model/types";
+import type { Better, DimensionDef, MeasureDef, Model } from "../model/types";
 import { idRole } from "../query/alias";
 import { formulaRefs } from "../query/formulas";
 import type { FormulaNode, WireQuery } from "../query/types";
@@ -28,6 +28,10 @@ export function memberLabel(id: string, label?: string): string {
 	return label ?? words(parseMemberId(id)?.name ?? id);
 }
 
+/** Which way is better, as its owner says it: a measure's definition or a calc's own entry. */
+const betterOf = (said: { better?: Better } | undefined): { better?: Better } =>
+	said?.better === undefined ? {} : { better: said.better };
+
 /** How a measure's values read: its unit, a ratio the model reads as a percent of one, a duration in seconds. */
 function readsAs(def: MeasureDef | undefined) {
 	const unit = def !== undefined && "unit" in def ? def.unit : undefined;
@@ -38,6 +42,7 @@ function readsAs(def: MeasureDef | undefined) {
 		...(unit === undefined ? {} : { unit }),
 		...(percent ? { format: "percent" as const, fraction: true as const } : {}),
 		...(duration ? { format: "duration" as const } : {}),
+		...betterOf(def),
 	};
 }
 
@@ -171,6 +176,7 @@ export function resultColumns(model: Model, query: WireQuery): ResultColumn[] {
 			type,
 			additive,
 			...(c.format === undefined ? {} : { format: c.format }),
+			...betterOf(c),
 			...(formulaRefs(c.formula).some((r) => r.of === "previous") ? { signed: true as const } : {}),
 			...(unit === undefined ? {} : { unit }),
 		};

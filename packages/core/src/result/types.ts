@@ -1,4 +1,4 @@
-import type { Unit } from "../model/types";
+import type { Better, Unit } from "../model/types";
 import type { BoundFilter } from "../query/filter";
 import type { Calendar, Cell, Format, Grain, ResolvedRange, ScopeCoverage } from "../query/types";
 import type { IsoInstant, Issue, SourceName } from "../types/primitives";
@@ -29,6 +29,12 @@ export type ResultColumn = {
 	format?: Format;
 	/** On a calc that reads the comparison period: a change, shown with its sign (+3.2%). */
 	signed?: true;
+	/**
+	 * On a measure or a calc that says which way is better: whether a rise is for the better
+	 * (`higher`) or the worse (`lower`). A measure's comes from the model, a calc's from the calc
+	 * itself; absent, a change of it is never coloured.
+	 */
+	better?: Better;
 	/** On a ratio read as a percent: its values are fractions of one (0.55 reads 55%), not points. */
 	fraction?: true;
 	/**

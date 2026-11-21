@@ -33,6 +33,7 @@ export const column = z.looseObject({
 	values: z.array(z.string()).readonly().exactOptional(),
 	format: z.enum(["number", "percent", "currency", "duration"]).exactOptional(),
 	signed: z.literal(true).exactOptional(),
+	better: z.enum(["higher", "lower"]).exactOptional(),
 	fraction: z.literal(true).exactOptional(),
 	additive: z.boolean().exactOptional(),
 }) satisfies z.ZodType<ResultColumn>;

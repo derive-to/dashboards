@@ -142,6 +142,7 @@ const wireQueryShape = strict({
 				formula,
 				format: z.enum(["number", "percent", "currency", "duration"]).exactOptional(),
 				label: z.string().min(1).max(200).exactOptional(),
+				better: z.enum(["higher", "lower"]).exactOptional(),
 			}),
 		)
 		.max(20)

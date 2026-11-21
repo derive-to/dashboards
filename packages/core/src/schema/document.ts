@@ -74,6 +74,7 @@ const storedQuery = strict({
 				formula: storedFormula,
 				format: z.enum(["number", "percent", "currency", "duration"]).exactOptional(),
 				label: z.string().min(1).max(200).exactOptional(),
+				better: z.enum(["higher", "lower"]).exactOptional(),
 			}),
 		)
 		.readonly()

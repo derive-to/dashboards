@@ -55,6 +55,7 @@ export {
 	sourceOf,
 } from "./model/member";
 export type {
+	Better,
 	DatePart,
 	DimensionDef,
 	Expr,
@@ -128,6 +129,7 @@ export { isDateRange, isValuePick, pickProblem } from "./query/picks";
 export { type Alias, entryAliases, QueryReferenceError, toWire } from "./query/to-wire";
 export type {
 	CalcAlias,
+	CalcEntry,
 	Calendar,
 	Cell,
 	Control,

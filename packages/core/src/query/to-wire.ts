@@ -159,6 +159,7 @@ export function toWire(stored: StoredQuery): {
 				formula: rewriteFormula(entry.formula, aliases, i, `Calc "${entry.id}"`),
 				format: entry.format,
 				label: entry.label,
+				better: entry.better,
 			}),
 		),
 		order: orderOf(stored, aliases),

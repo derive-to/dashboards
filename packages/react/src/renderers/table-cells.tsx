@@ -6,6 +6,7 @@ import {
 } from "@derive-to/dashboards-core";
 import type { CSSProperties, ReactNode } from "react";
 import { groupName } from "../bucket-name";
+import { betterMark, type Went, wentFor } from "../change-text";
 import { isNumeric, isValue } from "../columns";
 import type { DrillMarkProps } from "../drill/props";
 import { compareGroupLabel } from "../drill/words";
@@ -144,6 +145,28 @@ function valueBody(text: string, cell: ResultCell, at: CellAt, how: Measured | u
 	return at.cards ? <span className="dd-table-value">{text}</span> : text;
 }
 
+/**
+ * Whether a cell of a column of changes is for the better or the worse, by its own value's
+ * sign, where the column says which way is better. None for no change, no value, or a column
+ * that is no change: a level is never good or bad by itself.
+ */
+function wentOf(cell: ResultCell, column: ResultColumn): Went | undefined {
+	if (column.signed !== true) return undefined;
+	const sign = Math.sign(plotValue(cell) ?? 0);
+	if (sign !== 1 && sign !== -1) return undefined;
+	return wentFor(column, sign === 1 ? "up" : "down");
+}
+
+/** For a screen reader, after the value: the colour of a change is never the only thing that says it. */
+function WentWord({ went, messages }: { went: Went | undefined; messages: Messages }) {
+	if (went === undefined) return null;
+	return (
+		<span className="dd-sr-only">
+			{went === "better" ? messages.changeBetter : messages.changeWorse}
+		</span>
+	);
+}
+
 /** A cell of a column of values: its number, with its bar or its shade when the column draws one. */
 function ValueCell(props: {
 	cell: ResultCell;
@@ -159,9 +182,11 @@ function ValueCell(props: {
 	// An amount written in whole units is in full a pointer away.
 	const full = at.whole.has(column.id) ? formatCell(cell, column, at.format) : text;
 	const shade = shadeOf(cell, how);
+	const went = wentOf(cell, column);
 	return (
 		<Tag
 			data-numeric="true"
+			{...betterMark(went)}
 			title={full === text ? undefined : full}
 			data-empty={cell === null ? "true" : undefined}
 			data-heat={shade === undefined ? undefined : "true"}
@@ -170,6 +195,7 @@ function ValueCell(props: {
 		>
 			<Marked mark={mark} label={<Label column={column} at={at} />}>
 				{valueBody(text, cell, at, how)}
+				<WentWord went={went} messages={at.format.messages} />
 			</Marked>
 		</Tag>
 	);

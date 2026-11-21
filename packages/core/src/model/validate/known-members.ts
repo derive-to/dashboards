@@ -10,6 +10,8 @@ type Dimension<K extends DimensionDef["kind"]> = Extract<DimensionDef, { kind: K
 type Stored<K extends string> = Extract<TimeStorage, Record<K, unknown>>[K];
 
 const META = ["label", "description", "sensitive", "hidden"] as const;
+// A measure says which way is better; a dimension does not, so its fields stay `META`.
+const MEASURE_META = [...META, "better"] as const;
 const HINTS = ["drill", "format", "buckets", "tones"] as const;
 const OVER = ["of", "where", "format", "partitionBy"] as const;
 
@@ -26,14 +28,14 @@ const SUMMED = fields(
 		"numeric",
 		"unit",
 		...OVER,
-		...META,
+		...MEASURE_META,
 	]),
 	over,
 );
 export const MEASURE = byKind("a measure", {
 	count: fields(
 		"a count measure",
-		fieldsOf<Measure<"count">>()(["kind", "merge", "distinct", "where", ...META]),
+		fieldsOf<Measure<"count">>()(["kind", "merge", "distinct", "where", ...MEASURE_META]),
 		{ where: filter },
 	),
 	sum: SUMMED,
@@ -41,17 +43,24 @@ export const MEASURE = byKind("a measure", {
 	max: SUMMED,
 	avg: fields(
 		"an avg measure",
-		fieldsOf<Measure<"avg">>()(["kind", "merge", "numeric", "unit", ...OVER, ...META]),
+		fieldsOf<Measure<"avg">>()(["kind", "merge", "numeric", "unit", ...OVER, ...MEASURE_META]),
 		over,
 	),
 	percentile: fields(
 		"a percentile measure",
-		fieldsOf<Measure<"percentile">>()(["kind", "merge", "p", "unit", ...OVER, ...META]),
+		fieldsOf<Measure<"percentile">>()(["kind", "merge", "p", "unit", ...OVER, ...MEASURE_META]),
 		over,
 	),
 	ratio: fields(
 		"a ratio measure",
-		fieldsOf<Measure<"ratio">>()(["kind", "merge", "numerator", "denominator", "format", ...META]),
+		fieldsOf<Measure<"ratio">>()([
+			"kind",
+			"merge",
+			"numerator",
+			"denominator",
+			"format",
+			...MEASURE_META,
+		]),
 	),
 });
 

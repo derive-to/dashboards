@@ -2861,6 +2861,22 @@
 		font-weight: 600;
 		font-variant-numeric: tabular-nums;
 	}
+	/* Where the model or the query says which way is better for a measure, a change of it is in
+	   the good colour when it is for the better and the danger colour when it is for the worse:
+	   under a number, its arrow and its size; in a table, a cell of a column of changes. It is
+	   said in words too, so the colour is never alone. Both hold 4.5:1 on the surface in both
+	   themes. A tile not updated keeps them, as it keeps the rest of its change line. A shaded
+	   cell keeps its ink, which the shade is made to hold. */
+	.dd-number-way[data-better="true"],
+	.dd-number-moved[data-better="true"],
+	.dd-table td[data-better="true"]:not([data-heat="true"]) {
+		color: var(--dd-good);
+	}
+	.dd-number-way[data-better="false"],
+	.dd-number-moved[data-better="false"],
+	.dd-table td[data-better="false"]:not([data-heat="true"]) {
+		color: var(--dd-danger);
+	}
 	.dd-number-value[data-drill],
 	.dd-number-before[data-drill] {
 		cursor: pointer;

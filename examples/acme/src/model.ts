@@ -79,6 +79,8 @@ export const acmeModel = defineModel({
 					where: { member: "task.status", op: "equals", values: ["done"] },
 					merge: "sum",
 					label: "Done",
+					// More tasks done is plainly better, so a change of it is drawn green or red.
+					better: "higher",
 				},
 				// A ratio: its drill lists every task, each done one marked, with "Only Done".
 				doneRate: {
@@ -88,6 +90,7 @@ export const acmeModel = defineModel({
 					merge: "none",
 					label: "Done rate",
 					format: "percent",
+					better: "higher",
 				},
 				hours: {
 					kind: "sum",
@@ -165,6 +168,7 @@ export const acmeModel = defineModel({
 					unit: "USD",
 					merge: "sum",
 					label: "Revenue",
+					better: "higher",
 				},
 			},
 			dimensions: {

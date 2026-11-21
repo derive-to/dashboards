@@ -5,7 +5,14 @@ import {
 	type ResultColumn,
 	type TileAnswer,
 } from "@derive-to/dashboards-core";
-import { amountExact, pointsExact, pointsText } from "../change-text";
+import {
+	amountExact,
+	betterMark,
+	pointsExact,
+	pointsText,
+	type Went,
+	wentFor,
+} from "../change-text";
 import { formatCell, numberSent } from "../format";
 import { headlineWriterOf } from "../headline";
 import { type Difference, exactDifference, exactDigits } from "./exact";
@@ -153,6 +160,8 @@ type Moved = {
 	/** How far, as a reader takes it in ("14.5%"), and as the exact amount with its sign ("+462"). */
 	size: string;
 	exact: string;
+	/** For the better or the worse, where the column says which way is better. */
+	went?: Went;
 };
 
 /**
@@ -179,14 +188,21 @@ function movedOf(
 	// The size is written without a sign of its own, even of a column that is itself a change:
 	// the line says which way with its arrow and its word, and the exact amount with one sign.
 	const { signed: _signed, ...plain } = at.column;
+	const way = up ? "up" : "down";
+	const went = wentFor(at.column, way);
 	return {
-		way: up ? "up" : "down",
+		way,
 		size: movedText(delta, was, { column: plain, props: at.props }),
 		exact: `${up ? "+" : MINUS}${exactText(delta, plain, at.props)}`,
+		...(went === undefined ? {} : { went }),
 	};
 }
 
 const ARROW = { up: "↑", down: "↓" } as const;
+
+/** The word for a change for the better or the worse, in the host's words. */
+const wentWord = (went: Went, props: TileRendererProps) =>
+	went === "better" ? props.messages.changeBetter : props.messages.changeWorse;
 
 /** What the line is said from: what the value was, and the period before's length when it is the one just before. */
 type From = { was: string; days: number | undefined };
@@ -220,23 +236,36 @@ function sizeAt(sentence: string, size: string, was: string): number {
  */
 function MovedLine({ moved, from, props }: { moved: Moved; from: From; props: TileRendererProps }) {
 	const word = moved.way === "up" ? props.messages.changeUp : props.messages.changeDown;
+	const went = moved.went === undefined ? undefined : wentWord(moved.went, props);
 	const sentence = props.messages.changeSeen({ size: moved.size, ...from });
 	const at = sizeAt(sentence, moved.size, from.was);
 	const [lead, rest] =
 		at === -1 ? [sentence, ""] : [sentence.slice(0, at), sentence.slice(at + moved.size.length)];
 	return (
 		<>
-			<span className="dd-number-way" data-way={moved.way} aria-hidden="true">
+			<span
+				className="dd-number-way"
+				data-way={moved.way}
+				{...betterMark(moved.went)}
+				title={went}
+				aria-hidden="true"
+			>
 				{ARROW[moved.way]}
 			</span>{" "}
 			<span className="dd-sr-only">{word} </span>
 			{lead}
 			{at === -1 ? null : (
-				<span className="dd-number-moved" data-way={moved.way} title={moved.exact}>
+				<span
+					className="dd-number-moved"
+					data-way={moved.way}
+					{...betterMark(moved.went)}
+					title={moved.exact}
+				>
 					{moved.size}
 				</span>
 			)}
 			{rest}
+			{went === undefined ? null : <span className="dd-sr-only"> ({went})</span>}
 		</>
 	);
 }
@@ -246,7 +275,10 @@ function spokenOf(moved: Moved | undefined, from: From, props: TileRendererProps
 	if (moved === undefined) return props.messages.changeNone(from);
 	// The exact change is said only where the size is not it already.
 	const exact = moved.size === moved.exact.slice(1) ? undefined : moved.exact;
-	return props.messages.changeSaid({ way: moved.way, size: moved.size, exact, ...from });
+	const said = { way: moved.way, size: moved.size, exact, ...from };
+	return props.messages.changeSaid(
+		moved.went === undefined ? said : { ...said, better: moved.went },
+	);
 }
 
 /** The period before of a number tile's large value: its row, its column and what the value was. */

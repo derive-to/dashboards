@@ -280,7 +280,11 @@ much, from what, and over which period when it is the one just before ("↑ 14% 
 ("↑ 2.2 pts from 41.8%"), and from nothing, or where the share is under a twentieth of a percent
 or a hundredfold and more (10,000%), as the amount ("↑ 17 from 0"). A rate's change is to a
 tenth of a point, a smaller move to a hundredth ("↑ 0.01 pts"), and one smaller than that reads
-"↑ less than 0.01 pts", never "0 pts". The change as it is, is a pointer away and in the
+"↑ less than 0.01 pts", never "0 pts". Where the measure (or the calc) says which way is
+better (`better: "higher"` or `"lower"` in the model), the arrow and the size are in the good
+colour for a change for the better and the danger colour for the worse, marked
+`data-better="true"` or `"false"`, and the word is said too: the arrow's `title`, and in the
+mark's name ("Sales up 14% (+462, better) from 3,189"). Where it does not, they stay in ink. The change as it is, is a pointer away and in the
 mark's name: an exact amount's with every digit it holds ("+462", "+1.23456789" where a cell
 would write 1.23, "+$27,000.50"), a rate's in points ("+2.2345 pts" where the line says 2.2),
 and a float's by the digits its two values are written in, rounded to the twelve figures a
@@ -304,8 +308,10 @@ before it, by up to three days. A click
 on the line drills the period before. Its words are whole sentences a translator can reorder:
 `messages.changeSeen({ size, was, days })` is the line after its arrow, with the size set apart
 wherever the sentence puts it; `changeSaid({ way, size, exact, was, days })` is the same for a
-screen reader; `changeNone({ was, days })` is the line when nothing moved; `changeUp`,
-`changeDown`, `changePoints` and `changeUnder` are the words inside them.
+screen reader, with `better` (`"better"` or `"worse"`) when the measure says which way is
+better; `changeNone({ was, days })` is the line when nothing moved; `changeUp`,
+`changeDown`, `changeBetter`, `changeWorse`, `changePoints` and `changeUnder` are the words
+inside them.
 
 ### 2. Place the parts
 
@@ -759,7 +765,10 @@ in it is a thousand or more (or nothing): "$821,016" over "$326,403", and a tota
 as the headline above it does. The value in full is the cell's `title`, and a CSV keeps every
 digit. A column with any smaller amount keeps its cents throughout, so no small amount loses
 its own and no column is ragged; percents, durations and a currency written to three places
-are written as everywhere. `display.full: true` writes every column in full.
+are written as everywhere. `display.full: true` writes every column in full. A cell of a
+column of changes (a calc that reads `previous`) whose calc says which way is better is marked
+`data-better="true"` or `"false"` by its own sign and drawn in the good or the danger colour,
+with the word for a screen reader after the value; no change and no value are left plain.
 
 A click on a column's header sorts by it for that viewer: values largest first, words A to Z,
 then the other way round, then the answer's own order again. Other and the total stay under

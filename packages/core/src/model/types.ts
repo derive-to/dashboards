@@ -139,6 +139,9 @@ export type SourceDef = SourceRelation & {
 	drill?: false | { prefer: readonly string[] };
 };
 
+/** Which way a measure's or a calc's change is for the better. */
+export type Better = "higher" | "lower";
+
 export type MemberMeta = {
 	label?: string;
 	description?: string;
@@ -170,6 +173,12 @@ type OverColumn = {
 export type MeasureDef = MemberMeta & {
 	/** How partial results combine. `none` means they cannot be combined. */
 	merge: "sum" | "min" | "max" | "none";
+	/**
+	 * Which way a change of it is for the better: more revenue is better, more churn is worse.
+	 * A change is coloured only where this is said; the library never guesses it. A ratio's is
+	 * its own, never its numerator's.
+	 */
+	better?: Better;
 } & (
 		| { kind: "count"; distinct?: Column; where?: WireFilter }
 		| ({ kind: "sum" | "min" | "max"; numeric: Numeric; unit?: Unit } & OverColumn)

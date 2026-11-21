@@ -93,6 +93,14 @@ measures: {
 - A measure over a column can carry a `unit` (`unit: "USD"`): a sum, a min, a max, an average
   and a percentile. Every tile then writes its values as amounts ("$347.01"). A count and a
   ratio have none.
+- A measure can say which way is better, `better: "higher"` or `better: "lower"`, on any kind.
+  A change of it against the period before is then drawn for the better or the worse: green
+  and red, and said in words. More churn is worse, so a count of cancellations takes
+  `churned: { kind: "count", where: ..., merge: "sum", better: "lower" }`. Without it nothing
+  is coloured: the library never guesses, since more revenue is good and more churn is not. A
+  ratio's `better` is its own, never its numerator's. A query's calc takes the same `better`,
+  read from the calc alone, since a formula can turn the sign around; a query's measure entry
+  does not, its measure's is the model's. Any other value is refused (`MODEL_SHAPE`).
 
 ### Exact numbers
 
