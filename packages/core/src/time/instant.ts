@@ -1,5 +1,5 @@
 import { instantAt, Temporal } from "./temporal";
-import { INSTANTS, matchTime } from "./text-time";
+import { DATE_ONLY, INSTANTS, matchTime } from "./text-time";
 
 // The reader of text time is in `text-time.ts`, which needs no calendar library; it is named
 // here too, beside the readers that do.
@@ -46,8 +46,6 @@ export function parseNaiveTime(text: string): Temporal.PlainDateTime | undefined
 		return undefined;
 	}
 }
-
-const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/u;
 
 /** A `date` value: a calendar day. Undefined when it is not a real day. */
 export function parseDate(text: string): Temporal.PlainDate | undefined {

@@ -6,5 +6,5 @@ export {
 } from "./instant";
 export { requestInstant, type Span } from "./range";
 export type { Moment } from "./temporal";
-export { lastIncludedMillisecond, parseTextTime } from "./text-time";
+export { lastIncludedMillisecond, parseTextTime, textMillis } from "./text-time";
 export type { NaiveRule, OffsetSegment } from "./zone";
