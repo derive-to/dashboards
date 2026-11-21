@@ -12,6 +12,7 @@ import { compareGroupLabel } from "../drill/words";
 import { formatCell, plotValue } from "../format";
 import type { CellFormat, Messages } from "../messages";
 import { depthOf, reachOf } from "./table-scale";
+import { valueText } from "./table-whole";
 
 // One cell of a table, by what it holds: words cut to one line, a number set to the right, yes
 // or no as a quiet badge, a value with a bar as long as it stands beside its column's largest,
@@ -73,6 +74,8 @@ export type CellAt = {
 	format: CellFormat & { messages: Messages };
 	/** The columns drawn beyond their numbers, by column id. */
 	measured: ReadonlyMap<string, Measured>;
+	/** The value columns written in whole units, by column id (`wholeColumns`). */
+	whole: ReadonlySet<string>;
 	/** The row's place in the answer. */
 	place: number;
 	/** Whether the table is drawn as cards: each cell then says it is one, and is led by its column's name. */
@@ -152,11 +155,14 @@ function ValueCell(props: {
 	const Tag = at.heading ? "th" : "td";
 	// A total, and a cell with no value, are drawn plain: no bar, no shade.
 	const how = at.total || cell === null ? undefined : at.measured.get(column.id);
-	const text = how?.texts.get(at.place) ?? formatCell(cell, column, at.format);
+	const text = how?.texts.get(at.place) ?? valueText(cell, column, at);
+	// An amount written in whole units is in full a pointer away.
+	const full = at.whole.has(column.id) ? formatCell(cell, column, at.format) : text;
 	const shade = shadeOf(cell, how);
 	return (
 		<Tag
 			data-numeric="true"
+			title={full === text ? undefined : full}
 			data-empty={cell === null ? "true" : undefined}
 			data-heat={shade === undefined ? undefined : "true"}
 			style={shade}

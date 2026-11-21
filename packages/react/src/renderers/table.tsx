@@ -8,6 +8,7 @@ import { drawnOf, measuredOf } from "./table-measure";
 import { Row, useComparisons } from "./table-row";
 import { isSummary, isTotal } from "./table-scale";
 import { orderOf, type Sort, sortable } from "./table-sort";
+import { wholeColumns } from "./table-whole";
 
 // The table tile: every row and column of an answer, the groups first, then Other and the total
 // under them. A header sorts its column for the viewer; a widget may ask for bars or shading in
@@ -31,9 +32,11 @@ function useRows(tile: TileRendererProps, sort: Sort | undefined) {
 	const drawn = useMemo(() => drawnOf(order, rows, limit, columns), [order, rows, limit, columns]);
 	// A table drawn whole writes every value once, whatever its order; a long one only the rows drawn.
 	const written = drawn.length < rows.length ? drawn : undefined;
+	// Which columns of amounts are large throughout, and so written in whole units.
+	const whole = useMemo(() => wholeColumns({ answer, widget, locale }), [answer, widget, locale]);
 	const measured = useMemo(
-		() => measuredOf({ answer, widget, locale, messages, drawn: written }),
-		[answer, widget, locale, messages, written],
+		() => measuredOf({ answer, widget, locale, messages, drawn: written, whole }),
+		[answer, widget, locale, messages, written, whole],
 	);
 	// The rows a reader counts: Other and a total are not among them, drawn or not.
 	const plain = useMemo(() => rows.filter((cells) => !isSummary(cells)).length, [rows]);
@@ -48,7 +51,7 @@ function useRows(tile: TileRendererProps, sort: Sort | undefined) {
 		[drawn, rows],
 	);
 	const more = { hidden: plain - shown, of: plain, first, onMore: drawMore, onFirst: drawFirst };
-	return { measured, drawn, until, more };
+	return { measured, whole, drawn, until, more };
 }
 
 /** A table's rows that are not folds (Other, a total) nor its button's own: the rows a reader counts. */
@@ -60,7 +63,7 @@ export function TableTile(props: TileRendererProps) {
 	const [sort, setSort] = useState<Sort>();
 	const [table, fit] = useFit(props.answer);
 	const cards = fit === "cards";
-	const { measured, drawn, until, more } = useRows(props, sort);
+	const { measured, whole, drawn, until, more } = useRows(props, sort);
 	const { compact, comparisons } = displayOf("table", props.widget.display);
 	const comparison = useComparisons(columns, comparisons, props.drill, props);
 	const row = (place: number, i: number) => (
@@ -71,6 +74,7 @@ export function TableTile(props: TileRendererProps) {
 			format={props}
 			time={props.answer.time}
 			measured={measured}
+			whole={whole}
 			place={place}
 			cards={cards}
 			ruled={isTotal(rows[drawn[i + 1] ?? -1] ?? [])}

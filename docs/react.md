@@ -605,7 +605,7 @@ The options of the built-in kinds are typed (`DISPLAY_OPTIONS` in `derive-dashbo
 every kind takes `keepDateRange` and `empty`; `line`, `bar`, `area` and `multiples` take
 `colors`; `bar` takes `against`, `area` takes `share` and `multiples` takes `ownScales` (see
 [Charts](#charts)); `number` takes `value`, `secondary` and `full`; `table` takes `bars`, `heat`,
-`compact` and `comparisons`; `list` takes `title`, `subtitle`, `avatar`, `meta` and `href`. An edit that sets or changes one to the wrong
+`compact`, `comparisons` and `full`; `list` takes `title`, `subtitle`, `avatar`, `meta` and `href`. An edit that sets or changes one to the wrong
 type is refused (`EDIT_REFUSED`, with a `DISPLAY_INVALID` issue naming the option), and a
 dashboard defined in code with one stops the server. At startup, the error carries
 `code: "DOCUMENT_INVALID"` and an `issues` list with the paths to fix. An option stored before options were
@@ -632,8 +632,8 @@ label, so one tile reads "5,838" with "30% Save rate" beneath it where two tiles
 before.
 
 The large value is a headline: an amount or a plain number of a thousand or more is set in
-whole units, rounded ("$1,487,340" for 1,487,340.03). The value as a table writes it (an
-amount with cents to two places, a whole amount with none) is its `title`, and, when the
+whole units, rounded ("$1,487,340" for 1,487,340.03). The value in full (an amount with
+cents to two places, a whole amount with none) is its `title`, and, when the
 headline rounds it, also in the page (`.dd-number-full`): the headline's description for a
 screen reader, shown under it while it has focus. What opens its rows is named by its measure
 and the number as it is seen ("Revenue $1,487,340"), and its period before by the measure too
@@ -642,8 +642,8 @@ tenth of a point ("25.2%", where a table's cell reads "25%"; a whole rate stays 
 tile's rate is read against what it was and half a point is a change to see. What the value
 was in the period before is written the same way as the headline ("down 0.5 pts from 25.7%",
 "up 14% from $1,300,001"). Smaller values, durations and a currency written to three places
-are written as everywhere else. `display.full: true` writes the large value as a table's cell
-does whatever its size, for a unit price whose cents matter. A tile of your own can
+are written as everywhere else. `display.full: true` writes the large value in full whatever
+its size, for a unit price whose cents matter. A tile of your own can
 write a headline the same way with `formatHeadline`, exported beside `formatCell`. Both take a
 cell, its column from the answer, and the renderer's own props for the locale and words:
 
@@ -693,6 +693,13 @@ under them. Its header is small and muted and stays in sight while the tile scro
 to one line and are cut with an ellipsis (a cut text's whole self is its title), and numbers
 are never cut. The first column of words takes the room the numbers leave. Yes and no are
 quiet badges, and a value that is missing is muted.
+
+A column of amounts or plain numbers is set in whole units, as a headline is, when every value
+in it is a thousand or more (or nothing): "$821,016" over "$326,403", and a total that reads
+as the headline above it does. The value in full is the cell's `title`, and a CSV keeps every
+digit. A column with any smaller amount keeps its cents throughout, so no small amount loses
+its own and no column is ragged; percents, durations and a currency written to three places
+are written as everywhere. `display.full: true` writes every column in full.
 
 A click on a column's header sorts by it for that viewer: values largest first, words A to Z,
 then the other way round, then the answer's own order again. Other and the total stay under

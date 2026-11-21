@@ -43,6 +43,7 @@ export const DISPLAY_OPTIONS = {
 		heat: "texts",
 		compact: "boolean",
 		comparisons: "comparisons",
+		full: "boolean",
 	},
 	list: { ...SHARED, title: "text", subtitle: "texts", avatar: "text", meta: "text", href: "text" },
 	line: CHART,
@@ -61,7 +62,7 @@ export const DISPLAY_HELP: Readonly<Record<string, string>> = {
 		"The query entry a number tile shows large. Without it: a calc when the query has one, else its first value.",
 	secondary:
 		"A query entry a number tile shows as a second, smaller figure under the number, beside its label.",
-	full: "Write a number tile's large value in full, where an amount of a thousand or more is otherwise rounded to whole units.",
+	full: "Write amounts in full: a number tile's large value, and a table's column of amounts that are all a thousand or more, are otherwise rounded to whole units.",
 	bars: "Query entries drawn with a bar in each cell, as long as the value is beside the column's largest.",
 	heat: "Query entries whose cells are shaded by their value, darker for more.",
 	comparisons:

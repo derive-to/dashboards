@@ -19,9 +19,11 @@ import { compareExact } from "./renderers/exact";
  */
 const WHOLE_FROM = "999.995";
 
-/** A headline's digits when it is written whole: a plain number or an amount of that size, never a percent or a duration. */
-function wholeDigits(cell: ResultCell, column: Partial<Shape> | undefined): string | undefined {
-	if (column?.format === "percent" || column?.format === "duration") return undefined;
+/** A number's digits when it is of the size written whole: a thousand or more, either side of nothing. */
+export function wholeDigits(
+	cell: ResultCell,
+	column: Partial<Shape> | undefined,
+): string | undefined {
 	const digits = digitsOf(cell, column);
 	// Compared as decimal text, so an amount a float would round across the line stays on its side.
 	return digits !== undefined && compareExact(digits.replace("-", ""), WHOLE_FROM) >= 0
@@ -30,7 +32,7 @@ function wholeDigits(cell: ResultCell, column: Partial<Shape> | undefined): stri
 }
 
 /** A cell's digits as decimal text, a number a driver sent as text among them; none for what is no number. */
-const digitsOf = (cell: ResultCell, column: Partial<Shape> | undefined) =>
+export const digitsOf = (cell: ResultCell, column: Partial<Shape> | undefined) =>
 	typeof cell === "string" ? numberSent(cell, column)?.v : cellDigits(cell);
 
 /**
@@ -71,6 +73,33 @@ function rateText(cell: ResultCell, column: Partial<Shape>, writer: NumberWriter
 	return written.includes("∞") ? null : written;
 }
 
+/** Whether a column's numbers can be written in whole units at all: not a percent or a duration, nor a currency of three places. */
+export const takesWhole = (column: Partial<Shape> | undefined, locale: string | undefined) =>
+	column?.format !== "percent" &&
+	column?.format !== "duration" &&
+	// A currency written to three places keeps them: a thousandth of it is not a cent's part.
+	writerIn(locale).places(currencyOf(column?.unit)) <= 2;
+
+/**
+ * A cell in whole units, rounded, when it is an amount or a plain number of a thousand or
+ * more: $1,487,340 for 1487340.03. Null for anything else, and for an amount past what Intl
+ * holds, whose own digits are the truth.
+ */
+export function wholeText(
+	cell: ResultCell,
+	column: Partial<Shape> | undefined,
+	format: CellFormat,
+): string | null {
+	const digits = takesWhole(column, format.locale) ? wholeDigits(cell, column) : undefined;
+	if (digits === undefined) return null;
+	const currency = currencyOf(column?.unit);
+	const style = currency === undefined ? {} : { style: "currency" as const, currency };
+	const whole = { minimumFractionDigits: 0, maximumFractionDigits: 0 };
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- decimal text, which Intl rounds exactly
+	const written = writerIn(format.locale).styled({ ...whole, ...style }, digits as `${number}`);
+	return written.includes("∞") ? null : written;
+}
+
 /**
  * A cell as a tile's headline, the one number it is read by. An amount or a plain number of a
  * thousand or more is written in whole units, rounded: $1,487,340 for 1487340.03. A rate of
@@ -82,18 +111,9 @@ export function formatHeadline(
 	column?: Partial<Shape>,
 	format: CellFormat = {},
 ): string {
-	const currency = currencyOf(column?.unit);
-	const writer = writerIn(format.locale);
-	// A currency written to three places keeps them: a thousandth of it is not a cent's part.
-	const digits = writer.places(currency) <= 2 ? wholeDigits(cell, column) : undefined;
-	const rate = column?.format === "percent" ? rateText(cell, column, writer) : null;
-	if (digits === undefined) return rate ?? formatCell(cell, column, format);
-	const style = currency === undefined ? {} : { style: "currency" as const, currency };
-	const whole = { minimumFractionDigits: 0, maximumFractionDigits: 0 };
-	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- decimal text, which Intl rounds exactly
-	const written = writer.styled({ ...whole, ...style }, digits as `${number}`);
-	// An amount past what Intl holds is written as infinite: its own digits are the truth.
-	return written.includes("∞") ? formatCell(cell, column, format) : written;
+	const rate =
+		column?.format === "percent" ? rateText(cell, column, writerIn(format.locale)) : null;
+	return wholeText(cell, column, format) ?? rate ?? formatCell(cell, column, format);
 }
 
 /**
