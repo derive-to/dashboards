@@ -3816,9 +3816,14 @@
 		font-size: 18px;
 		color: var(--dd-muted);
 	}
-	.dd-fb-icon-button:hover {
+	.dd-fb-icon-button:hover:not(:disabled) {
 		background: var(--dd-fb-hover);
 		color: var(--dd-ink);
+	}
+	/* No month to turn to: the last one with a day to pick is in sight. */
+	.dd-fb-icon-button:disabled {
+		opacity: 0.3;
+		cursor: default;
 	}
 	.dd-fb-months {
 		display: flex;

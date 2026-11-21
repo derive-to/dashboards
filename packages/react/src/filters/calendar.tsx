@@ -17,6 +17,8 @@ type Days = {
 	to: Date | undefined;
 	focus: Date;
 	today: Date;
+	/** The last day that can be picked: today, or none where the dashboard holds days to come. */
+	last: Date | undefined;
 	locale: string | undefined;
 	onFocus: (d: Date) => void;
 	onPick: (d: Date) => void;
@@ -84,6 +86,8 @@ function Day({ d, days }: { d: Date; days: Days }) {
 				className="dd-fb-day"
 				{...marks.day}
 				aria-pressed={marks.edge}
+				// A day to come cannot be picked: every day is at noon, so a later one is a later day.
+				disabled={days.last !== undefined && d > days.last}
 				tabIndex={focused ? 0 : -1}
 				aria-label={dateFormat(days.locale, { dateStyle: "full" }).format(d)}
 				ref={(el) => {
@@ -146,16 +150,24 @@ const sameDayIn = (d: Date, month: Date) =>
 		12,
 	);
 
+/** A day, or the last day that can be picked when it is after that one. */
+const upTo = (d: Date, last: Date | undefined) => (last !== undefined && d > last ? last : d);
+
 function useRange(initial: { from: Date; to: Date } | undefined, narrow: boolean) {
 	// "Today" is the dashboard's: its zone is the one calendar days are read in.
-	const today = todayIn(useBar().timezone);
+	const bar = useBar();
+	const today = todayIn(bar.timezone);
+	// A dashboard of what happened has nothing after today; one of what is planned says so.
+	const last = bar.options.futureDays === true ? undefined : today;
 	const [range, setRange] = useState<{ from?: Date; to?: Date }>(initial ?? {});
 	const [month, setMonth] = useState(() =>
 		monthStart(initial?.from ?? today, initial === undefined && !narrow ? -1 : 0),
 	);
 	const [focus, setFocus] = useState(initial?.from ?? today);
 	const shown = narrow ? [month] : [month, monthStart(month, 1)];
-	const onFocus = (d: Date) => {
+	// The keyboard's day stops at the last day that can be picked: it never rests on one that cannot.
+	const onFocus = (to: Date) => {
+		const d = upTo(to, last);
 		setFocus(d);
 		if (d < month) setMonth(monthStart(month, -1));
 		else if (d > monthEnd(shown.at(-1) ?? month)) setMonth(monthStart(month, 1));
@@ -175,12 +187,14 @@ function useRange(initial: { from: Date; to: Date } | undefined, narrow: boolean
 	// The month buttons carry the keyboard's day along, so a day can always take focus.
 	const turn = (by: number) => {
 		setMonth(monthStart(month, by));
-		setFocus(sameDayIn(focus, monthStart(focus, by)));
+		setFocus(upTo(sameDayIn(focus, monthStart(focus, by)), last));
 	};
-	return { today, range, month, turn, focus, shown, onFocus, pickDay };
+	// With the last month that holds a day to pick in sight, there is no month to turn to.
+	const ended = last !== undefined && monthEnd(shown.at(-1) ?? month) >= last;
+	return { today, last, range, month, turn, ended, focus, shown, onFocus, pickDay };
 }
 
-function MonthNav({ onTurn }: { onTurn: (by: number) => void }) {
+function MonthNav({ onTurn, ended }: { onTurn: (by: number) => void; ended: boolean }) {
 	const words = useWords();
 	return (
 		<div className="dd-fb-cal-nav">
@@ -198,6 +212,7 @@ function MonthNav({ onTurn }: { onTurn: (by: number) => void }) {
 				type="button"
 				className="dd-fb-icon-button"
 				aria-label={words.nextMonth}
+				disabled={ended}
 				onClick={() => {
 					onTurn(1);
 				}}
@@ -225,6 +240,7 @@ export function Calendar({
 		to: cal.range.to,
 		focus: cal.focus,
 		today: cal.today,
+		last: cal.last,
 		locale,
 		onFocus: cal.onFocus,
 		onPick: (d) => {
@@ -233,7 +249,7 @@ export function Calendar({
 	};
 	return (
 		<div className="dd-fb-cal">
-			<MonthNav onTurn={cal.turn} />
+			<MonthNav onTurn={cal.turn} ended={cal.ended} />
 			<div className="dd-fb-months">
 				{cal.shown.map((m) => (
 					<Month key={isoDay(m)} month={m} days={days} />

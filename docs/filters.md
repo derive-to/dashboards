@@ -227,6 +227,10 @@ function MyFilterBar(props: FilterBarProps) {
 - `shortcuts`: whether the bar takes its two keys, F to open the Filter menu and Shift+F to
   remove the last filter. On by default; pass `false` on a page with keys of its own, and the
   Filter button shows no key.
+- `futureDays`: whether a day after today can be picked in the date control's calendar. Off by
+  default: days to come are dimmed, the arrow keys stop at today, and there is no month to turn
+  to past this one. Today is the dashboard's, in the zone its days are read in. Pass `true` for a
+  dashboard of what is planned (renewals, bookings).
 - `icons`: an icon per control id: any component taking `className`, such as one from
   lucide-react. None by default.
 - `renderMark`: what sits before a value, such as an avatar. Return `undefined` to keep the

@@ -43,6 +43,12 @@ export type FilterBarOptions = {
 	 * turns them off, and the Filter button then shows no key.
 	 */
 	shortcuts?: boolean;
+	/**
+	 * Whether a day after today can be picked in the calendar. Off by default: a dashboard of what
+	 * happened has nothing there, and a range that runs into next month reads as a chart that
+	 * broke. A dashboard of what is planned (renewals, bookings) turns it on.
+	 */
+	futureDays?: boolean;
 };
 
 /** Sets one control's pick; undefined removes it. */
