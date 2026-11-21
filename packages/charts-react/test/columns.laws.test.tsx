@@ -1,8 +1,7 @@
 import type { Scene } from "@derive-to/dashboards-charts";
 import type { TileAnswer } from "@derive-to/dashboards-core";
 import { describe, expect, it } from "vitest";
-import { planOf } from "../src/plan";
-import { tileEnv, tileProps } from "./answer-parts";
+import { planOf, tileEnv, tileProps } from "./answer-parts";
 import * as answers from "./answers";
 import { offValue, valueTicks } from "./column-ends";
 

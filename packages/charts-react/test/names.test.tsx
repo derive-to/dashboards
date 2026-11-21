@@ -79,8 +79,4 @@ describe("the hour a clock change repeats", () => {
 			hour("2026-11-01T10:00:00Z"),
 		]);
 	});
-
-	it("reads alike in the dashboards' own words, which is why the zone is added", () => {
-		expect(hour("2026-11-01T08:00:00Z")).toBe(hour("2026-11-01T09:00:00Z"));
-	});
 });

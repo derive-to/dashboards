@@ -8,10 +8,9 @@ import {
 } from "@derive-to/dashboards-charts";
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { planOf } from "../src/plan";
 import { SceneTable, sameTable } from "../src/Reader";
 import { readTable } from "../src/table";
-import { tileEnv, tileProps } from "./answer-parts";
+import { planOf, tileEnv, tileProps } from "./answer-parts";
 import { weekly } from "./answers";
 import { SCENE } from "./scenes";
 

@@ -177,6 +177,16 @@ describe("a funnel", () => {
 		},
 	);
 
+	it("says in its summary that a share below float range continues, not none: 5E−322%", () => {
+		const steps = [1e308, Number.MIN_VALUE].map((value, i) => ({
+			label: `Step ${String(i)}`,
+			value,
+		}));
+		const reads = measureOf("Value", { locale: "en-US" });
+		const env = { width: 640, height: 320, measure: tableMeasure, locale: "en-US" };
+		expect(funnelChart(steps, { measure: reads }, env).summary).toContain("5E−322% continue");
+	});
+
 	it("writes a number beside every bar or beside none, and a rate between every two steps that have one or between none", () => {
 		fc.assert(
 			fc.property(funnels, (given) => {
