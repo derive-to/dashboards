@@ -181,6 +181,23 @@ describe("the change against the period before", () => {
 		).toBe("↑ up 10% from 10 the day before");
 	});
 
+	it("lets only a month differ from the month before it: a quarter a day longer than the last is not named", () => {
+		// November to January is 92 days, August to October 91: three days of slack at every
+		// length from four weeks up called the shorter one "the 13 weeks before".
+		const own = { from: "2026-11-01T00:00:00Z", to: "2027-02-01T00:00:00Z" };
+		const before = { from: "2026-08-02T00:00:00Z", to: "2026-11-01T00:00:00Z" };
+		expect(said(REVENUE, decimal("11"), { was: decimal("10"), range: before, own }).text).toBe(
+			"↑ up 10% from 10",
+		);
+		cleanup();
+		// Sixty days against the sixty-three that end where they start.
+		const sixty = { from: "2026-09-22T00:00:00Z", to: "2026-11-21T00:00:00Z" };
+		const longer = { from: "2026-07-21T00:00:00Z", to: "2026-09-22T00:00:00Z" };
+		expect(
+			said(REVENUE, decimal("11"), { was: decimal("10"), range: longer, own: sixty }).text,
+		).toBe("↑ up 10% from 10");
+	});
+
 	it("names a year as a year", () => {
 		const own = { from: "2026-01-01T00:00:00Z", to: "2027-01-01T00:00:00Z" };
 		const before = { from: "2025-01-01T00:00:00Z", to: "2026-01-01T00:00:00Z" };
@@ -257,6 +274,56 @@ describe("a change too small, or of values that are no numbers", () => {
 		const line = said(REVENUE, "120", { was: "90" });
 		expect(line.text).toBe("↑ up 33% from 90");
 		expect(line.moved?.getAttribute("title")).toBe("+30");
+	});
+
+	it.each([
+		["a sum of floats", 0.30000000000000004, 0.1, "+0.2"],
+		["a product of floats", 2.675 * 3, 8, "+0.025"],
+		// The least a float holds: by its power of ten, where every digit would be 323 zeros.
+		["the smallest floats", 1e-323, 5e-324, "+5E−324"],
+	])(
+		"writes a float's change as it is to the twelve figures a float keeps, never its noise: %s",
+		(_what, now, was, title) => {
+			const average: ResultColumn = { id: "m1", role: "measure", label: "Average", type: "float" };
+			expect(said(average, now, { was }).moved?.getAttribute("title")).toBe(title);
+		},
+	);
+
+	it("says only what a rate was where its move is past what a float holds: never an infinite percent", () => {
+		// A decimal rate of 1 and 310 zeros is valid exact text, and no float.
+		const vast = decimal(`1${"0".repeat(310)}`);
+		const line = said({ ...RATE, type: "decimal" }, vast, { was: decimal("0") });
+		expect(line.text).toBe("Before: 0%");
+		expect(line.moved).toBeNull();
+	});
+
+	it("holds a column of floats to a float's figures though its values are whole numbers", () => {
+		const average: ResultColumn = { id: "m1", role: "measure", label: "Average", type: "float" };
+		// They differ at the thirteenth figure, which a float column does not keep.
+		expect(said(average, 1_000_000_000_001, { was: 1_000_000_000_000 }).text).toBe(
+			"No change from 1,000,000,000,000",
+		);
+		cleanup();
+		// A count is exact however large: the same two numbers moved by one.
+		const count: ResultColumn = { id: "m1", role: "measure", label: "Count", type: "int" };
+		expect(said(count, 1_000_000_000_001, { was: 1_000_000_000_000 }).text).toMatch(
+			/^↑ up 1 from /u,
+		);
+	});
+
+	it("rounds a rate's move by its written digits, whatever the rate it moved from", () => {
+		// Half a tenth of a point is a tenth: as floats, 0.9005 less 0.9 falls just under it.
+		expect(said(RATE, 0.9005, { was: 0.9 }).text).toBe("↑ up 0.1 pts from 90%");
+		cleanup();
+		expect(said(RATE, 0.4205, { was: 0.42 }).text).toBe("↑ up 0.1 pts from 42%");
+	});
+
+	it("writes what the number was as the headline is written, so the two read on one scale", () => {
+		// A headline is written in whole units from a thousand up: with what it was written to
+		// the cent under it, "$27,001" stood over "from $26,999.99", which does not add up.
+		const money = { ...REVENUE, unit: "USD" };
+		const line = said(money, decimal("27000.50"), { was: decimal("26999.99") });
+		expect(line.text).toBe("↑ up $0.51 from $27,000");
 	});
 
 	it("says No change for two floats that differ only past their twelfth figure: one number, written twice", () => {

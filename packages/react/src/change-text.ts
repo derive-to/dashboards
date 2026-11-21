@@ -9,6 +9,9 @@ import { exactDigits } from "./renderers/exact";
 
 type Format = CellFormat & { messages: Messages };
 
+/** How a change is written as it is: `float` where it is two floats' change, not exact digits'. */
+type AsItIs = Format & { float?: boolean };
+
 /** The least move in points written to a tenth: under it a tenth would read as no move at all. */
 const LEAST_TENTH = 0.05;
 
@@ -48,6 +51,26 @@ export function pointsText(
  */
 const FLOAT_FIGURES = { maximumSignificantDigits: 12 };
 
+/** Under this size a float's change is written by its power of ten: a row of zeros is not read. */
+const MINUTE = 1e-12;
+
+/**
+ * A float's change as it is: to the twelve figures a float keeps, so 0.30000000000000004 less
+ * 0.1 is 0.2, and by its power of ten where it is too small to write out (4.94E−324, not 323
+ * zeros). `digits` is decimal text or a float; Intl rounds either.
+ */
+function floatFigures(
+	digits: string | number,
+	style: Intl.NumberFormatOptions,
+	locale: string | undefined,
+): string {
+	const size = Math.abs(Number(digits));
+	const tiny = size !== 0 && size < MINUTE ? { notation: "scientific" as const } : {};
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- decimal text or a float, either of which Intl reads
+	const value = digits as number | `${number}`;
+	return writerIn(locale).styled({ ...FLOAT_FIGURES, ...tiny, ...style }, value);
+}
+
 /** The most places after the point Intl writes: a number of more is written as its own digits. */
 const MOST_PLACES = 100;
 
@@ -70,41 +93,46 @@ function everyDigit({ digits, places, style }: Written, locale: string | undefin
 
 /**
  * The size of a rate's change in points as it is, for whoever asks: 2.2345 pts where the line
- * says 2.2. Exact digits keep every one, their point moved by the two places of a percent; a
- * float keeps the figures a float holds.
+ * says 2.2. Exact digits keep every one, their point moved by the two places of a percent; two
+ * floats' change keeps the figures a float holds.
  */
 export function pointsExact(
 	size: ResultCell,
 	column: Pick<ResultColumn, "fraction">,
-	format: Format,
+	format: AsItIs,
 ): string {
 	const digits = exactDigits(size);
 	const shift = column.fraction === true ? 2 : 0;
-	if (digits !== undefined) {
-		const places = Math.max(0, placesKept(digits) - shift);
-		const points = everyDigit({ digits: `${digits}E${String(shift)}`, places }, format.locale);
-		return format.messages.changePoints(points);
+	if (digits === undefined) {
+		const points = pointsOf(typeof size === "number" ? size : Number.NaN, column);
+		return format.messages.changePoints(floatFigures(points, {}, format.locale));
 	}
-	const points = pointsOf(typeof size === "number" ? size : Number.NaN, column);
-	return format.messages.changePoints(writerIn(format.locale).styled(FLOAT_FIGURES, points));
+	const moved = `${digits}E${String(shift)}`;
+	const places = Math.max(0, placesKept(digits) - shift);
+	const points =
+		format.float === true
+			? floatFigures(moved, {}, format.locale)
+			: everyDigit({ digits: moved, places }, format.locale);
+	return format.messages.changePoints(points);
 }
 
 /**
  * The size of an amount's change as it is, for whoever asks: exact digits with every one they
  * hold (1.23456789 where a cell would write 1.23), money with cents to its currency's places
- * ($27,000.50), and a float to the figures a float keeps. A length of time is written as its
- * cell is.
+ * ($27,000.50), and two floats' change to the figures a float keeps. A length of time is
+ * written as its cell is.
  */
-export function amountExact(size: ResultCell, column: ResultColumn, format: Format): string {
+export function amountExact(size: ResultCell, column: ResultColumn, format: AsItIs): string {
 	if (column.format === "duration") return formatCell(size, column, format);
 	const currency = currencyOf(column.unit);
 	const style = currency === undefined ? {} : { style: "currency" as const, currency };
 	const digits = exactDigits(size);
-	if (digits !== undefined) {
-		const kept = placesKept(digits);
-		const places = kept === 0 ? 0 : Math.max(kept, writerIn(format.locale).places(currency));
-		return everyDigit({ digits, places, style }, format.locale);
-	}
-	if (typeof size !== "number") return formatCell(size, column, format);
-	return writerIn(format.locale).styled({ ...FLOAT_FIGURES, ...style }, size);
+	if (digits === undefined)
+		return typeof size === "number"
+			? floatFigures(size, style, format.locale)
+			: formatCell(size, column, format);
+	if (format.float === true) return floatFigures(digits, style, format.locale);
+	const kept = placesKept(digits);
+	const places = kept === 0 ? 0 : Math.max(kept, writerIn(format.locale).places(currency));
+	return everyDigit({ digits, places, style }, format.locale);
 }

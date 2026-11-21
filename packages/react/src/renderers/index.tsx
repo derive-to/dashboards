@@ -9,7 +9,7 @@ import {
 import { type CSSProperties, useId } from "react";
 import { isValue } from "../columns";
 import { formatCell, formatTick, plotValue } from "../format";
-import { formatHeadline } from "../headline";
+import { headlineWriterOf } from "../headline";
 import { answerIds } from "./entries";
 import { ListTile } from "./list";
 import { Before } from "./number-before";
@@ -100,8 +100,7 @@ function headlineOf(props: TileRendererProps, index: number) {
 	const cell = row?.[index] ?? null;
 	const column = answer.columns[index];
 	const full = formatCell(cell, column, props);
-	const inFull = displayOf("number", props.widget.display).full === true;
-	const shown = (inFull ? formatCell : formatHeadline)(cell, column, props);
+	const shown = headlineWriterOf(props.widget)(cell, column, props);
 	return { row, full, shown, marks: headlineMarks(props, row, column, shown) };
 }
 

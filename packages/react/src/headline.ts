@@ -1,4 +1,4 @@
-import { cellDigits, currencyOf, type ResultCell } from "@derive-to/dashboards-core";
+import { cellDigits, currencyOf, displayOf, type ResultCell } from "@derive-to/dashboards-core";
 import { formatCell, numberSent, type Shape, writerIn } from "./format";
 import type { CellFormat } from "./messages";
 import { compareExact } from "./renderers/exact";
@@ -45,3 +45,10 @@ export function formatHeadline(
 	// An amount past what Intl holds is written as infinite: its own digits are the truth.
 	return written.includes("∞") ? formatCell(cell, column, format) : written;
 }
+
+/**
+ * How a number tile writes its large value, and what that value is read against (the period
+ * before): in full where its widget asks (`display.full`), else as a headline.
+ */
+export const headlineWriterOf = (widget: { display?: unknown }) =>
+	displayOf("number", widget.display).full === true ? formatCell : formatHeadline;
