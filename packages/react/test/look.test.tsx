@@ -65,6 +65,30 @@ describe("a row's height", () => {
 	});
 });
 
+describe("the edit bar", () => {
+	// It stays in view at the top of a wide page (`top: 0`). Pinned to the bottom of a phone's
+	// screen it kept that top too, and so stretched over the whole screen: an editor on a phone
+	// saw a blank page with the bar's buttons in the middle of it.
+	it("is pinned to the bottom of a phone's screen and let go of its top", () => {
+		expect(rule(".dd-draft-bar")).toMatch(/position: sticky;\s+top: 0;/u);
+		const phone = media("(max-width: 720px)").join("");
+		const bar = phone.slice(phone.indexOf(".dd-draft-bar {"));
+		const pinned = bar.slice(0, bar.indexOf("}")).replaceAll(/\s+/gu, " ");
+		expect(pinned).toContain("position: fixed;");
+		expect(pinned).toContain("top: auto;");
+		expect(pinned).toContain("bottom: 0;");
+	});
+});
+
+describe("a tile's title while editing on a phone", () => {
+	// Its five buttons (CSV, up, down, Edit, Remove) left "Lifetime boosted…" of a title.
+	it("has a line of its own, over the tile's buttons", () => {
+		const phone = media("(max-width: 720px)").join("");
+		const title = phone.slice(phone.indexOf('.dd-dashboard[data-editing="true"] .dd-tile-title {'));
+		expect(title.slice(0, title.indexOf("}"))).toContain("flex-basis: 100%;");
+	});
+});
+
 describe("a chart's tile", () => {
 	it("cannot scroll, so it is never left scrolled by a hair with an axis cut", () => {
 		expect(rule(".dd-tile-body:has(.dd-chart)")).toContain("overflow: clip;");

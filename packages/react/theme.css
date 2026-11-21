@@ -2675,6 +2675,8 @@
 			position: fixed;
 			inset-inline-start: 0;
 			inset-inline-end: 0;
+			/* Not its top too, which a wide page pins it by: both would stretch it over the screen. */
+			top: auto;
 			bottom: 0;
 			z-index: 10;
 			flex-wrap: nowrap;
@@ -2721,6 +2723,14 @@
 			padding: 4px 8px;
 			font-size: 13px;
 			border-color: transparent;
+		}
+		/* While editing a tile has five buttons, which left its title a few letters beside
+		   them: the title has a line of its own, and the buttons the next, from its start. */
+		.dd-dashboard[data-editing="true"] .dd-tile-title {
+			flex-basis: 100%;
+		}
+		.dd-dashboard[data-editing="true"] .dd-tile-actions {
+			margin-inline-start: -8px;
 		}
 		/* The tabs scroll sideways under the header, never wrap; their buttons are big enough to
 		   tap, and a tab's name is typed at 16px so the phone does not zoom in on it. */
