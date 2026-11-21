@@ -114,7 +114,7 @@ export function ListTile(props: TileRendererProps) {
 	const shown = readDisplay(props.widget, answer.columns);
 	const at = (id: string | undefined) => answer.columns.findIndex((c) => c.id === id);
 	const rows = answer.rows.filter((cells) => !cells.some((cell) => isMark(cell)));
-	const { limit, drawMore } = useRowLimit(answer, props.fit);
+	const { limit, first, drawMore, drawFirst } = useRowLimit(answer, props.fit);
 	const list = useRef<HTMLUListElement>(null);
 	return (
 		<>
@@ -124,9 +124,11 @@ export function ListTile(props: TileRendererProps) {
 				))}
 			</ul>
 			<MoreRows
-				hidden={rows.length - limit}
+				hidden={Math.max(0, rows.length - limit)}
 				of={rows.length}
+				first={first}
 				onMore={drawMore}
+				onFirst={drawFirst}
 				rows={list}
 				row=":scope > li"
 				tile={props}

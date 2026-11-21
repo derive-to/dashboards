@@ -956,6 +956,26 @@
 	:is(.dd-table-more, .dd-lines-more):hover {
 		background: var(--dd-hover);
 	}
+	/* A table's button sits where the rows not drawn would be: in a row of its own over Other and
+	   the total. In a table that scrolls sideways it stays in sight, at the start. */
+	.dd-table tbody .dd-table-more-row > td {
+		padding: 0;
+		text-align: center;
+	}
+	.dd-table[data-layout="scroll"] tbody .dd-table-more-row > td {
+		position: static;
+		border-inline-end: 0;
+		text-align: start;
+	}
+	.dd-table[data-layout="scroll"] .dd-table-more {
+		display: inline-block;
+		position: sticky;
+		inset-inline-start: 12px;
+		margin-inline: 12px;
+	}
+	.dd-table[data-layout="cards"] tbody .dd-table-more-row {
+		padding: 0;
+	}
 	:is(.dd-table-more, .dd-lines-more):focus-visible {
 		outline: 2px solid var(--dd-accent);
 		outline-offset: 2px;

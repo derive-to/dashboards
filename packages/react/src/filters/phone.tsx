@@ -1,7 +1,7 @@
-import type { Control } from "@derive-to/dashboards-core";
+import type { Control, Picks } from "@derive-to/dashboards-core";
 import { useState } from "react";
 import { useBar, useSummary, useWords, valuePickOf } from "./context";
-import { datesSentence, useDates } from "./dates-said";
+import { useDates } from "./dates-said";
 import { chosenOf, isNegative, isNumber } from "./logic";
 import { numberText } from "./numbers";
 import { Sheet } from "./sheet";
@@ -37,7 +37,7 @@ function Pill({ control, onOpen }: { control: Control; onOpen: () => void }) {
 	const { fields, picks } = useBar();
 	const words = useWords();
 	const said = useSummary()(control);
-	const spoken = datesSentence(useDates(control, said));
+	const { spoken } = useDates(control, said);
 	const pick = valuePickOf(picks, control.id);
 	const values = control.kind === "filter" && pick !== undefined && !isNumber(control, fields);
 	return (
@@ -102,6 +102,16 @@ function PhoneRow({
 	);
 }
 
+/**
+ * The pills of the phone row: the date control first, set or not, as on a wide screen, then the
+ * filters in use in the order the dashboard lists them.
+ */
+function shownOf(controls: readonly Control[], picks: Picks): Control[] {
+	const dates = controls.filter((c) => c.kind === "date_range");
+	const set = controls.filter((c) => c.kind !== "date_range" && picks[c.id] !== undefined);
+	return [...dates, ...set];
+}
+
 /** On a phone: the filters in use in one row, and Filters, which opens the sheet of every filter. */
 export function PhoneBar({
 	controls,
@@ -126,7 +136,7 @@ export function PhoneBar({
 		<>
 			<PhoneRow
 				set={controls.filter((c) => picks[c.id] !== undefined).length}
-				inUse={controls.filter((c) => c.kind === "date_range" || picks[c.id] !== undefined)}
+				inUse={shownOf(controls, picks)}
 				sheetOpen={sheet}
 				onOpen={open}
 			/>

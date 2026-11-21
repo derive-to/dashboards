@@ -60,8 +60,10 @@ range. The control says the dates the dashboard is showing: with nothing picked,
 of its tiles cover ("Aug 23 to Nov 20") in place of "Each widget's own", which it says only when
 the tiles share none; beside a preset, the dates it came to ("Last 30 days", then "Oct 22 to Nov
 20" in quieter type). Those are the dates of the answers the tiles have now: after a pick of
-other dates the control says the pick alone until the tiles answer, never the dates of the pick
-before, and a filter's pick, which changes no dates, leaves them as they are. On a phone the
+other dates the control says it is waiting where the dates will be ("…" to the eye, "loading
+dates" to a screen reader, `messages.filterBar.datesLoading`) until most of the tiles have
+answered alike, never the dates of the pick before and never the first tile's alone; a
+filter's pick, which changes no dates, leaves them as they are. On a phone the
 control is the first pill of the filter row, set or not, and says the same there and in the
 sheet of every filter. "Most" is more than half of the tiles that read their data, the tiles
 that read every date among them: a dashboard of one tile says that tile's dates, and one where

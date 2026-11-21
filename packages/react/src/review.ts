@@ -3,6 +3,7 @@ import { useState } from "react";
 import { DashboardsError } from "./client";
 import { useDashboards } from "./context";
 import type { DraftEditor } from "./draft";
+import { failureWords } from "./failure-words";
 
 /** Why the review is showing a fresh result: someone published while the person was reviewing. */
 export type Moved = { from: number; to: number };
@@ -21,13 +22,10 @@ function usePreview(dashboardId: string) {
 			setPreview(next);
 			return next;
 		} catch (failure) {
-			// fetch itself failed (offline): plain words, never the browser's own.
+			// fetch itself failed (offline): plain words, never the browser's own. Any other
+			// failure by the one rule for the page: setup advice goes to the console.
 			setFailed(
-				failure instanceof TypeError
-					? messages.unreachable
-					: failure instanceof Error
-						? failure.message
-						: String(failure),
+				failure instanceof TypeError ? messages.unreachable : failureWords(failure, messages),
 			);
 			return null;
 		} finally {

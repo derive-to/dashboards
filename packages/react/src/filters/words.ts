@@ -27,6 +27,8 @@ export type FilterWords = {
 	filterBy: (label: string) => string;
 	/** No date picked: each widget keeps the range it was built with. */
 	widgetDates: string;
+	/** What a screen reader hears in place of the dates while the tiles' answers are on their way. */
+	datesLoading: string;
 	customRange: string;
 	pickDays: string;
 	previousMonth: string;
@@ -94,6 +96,7 @@ export const ENGLISH_FILTERS: FilterWords = {
 	remove: (label) => `Remove ${label} filter`,
 	filterBy: (label) => `Filter by ${label}`,
 	widgetDates: "Each widget's own",
+	datesLoading: "loading dates",
 	customRange: "Custom range",
 	pickDays: "Pick a first and a last day",
 	previousMonth: "Previous month",

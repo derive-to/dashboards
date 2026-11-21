@@ -49,8 +49,9 @@ const tileOf = (answer: object, { display = {}, queries = {} }: Omit<Given, "row
 const tile = ({ rows, ...rest }: Given) => tileOf({ columns, rows }, rest);
 
 /** Each body row as read: its name and its amount. */
+/** The table's rows as read: its button's own row, over Other and the total, is not one of them. */
 const read = () =>
-	[...screen.getByRole("table").querySelectorAll("tbody tr")].map(
+	[...screen.getByRole("table").querySelectorAll("tbody tr:not(.dd-table-more-row)")].map(
 		(row) => `${row.children[0]?.textContent ?? ""}${row.children[1]?.textContent ?? ""}`,
 	);
 
@@ -122,7 +123,7 @@ describe("a table's rows", () => {
 		expect(screen.queryByRole("button", { name: /more of/u })).toBeNull();
 	});
 
-	it("give the first row just drawn the focus the button held, when the last press takes the button away", () => {
+	it("give the first row just drawn the focus the button held, when the last press draws the last rows", () => {
 		// Not the table's top: a keyboard goes on from where the rows stopped.
 		render(tile({ rows: long(ROWS_DRAWN + 100) }));
 		const more = screen.getByRole("button", { name: "Show 100 more of 600 rows" });
@@ -153,11 +154,51 @@ describe("a table's rows", () => {
 		expect(read()).toHaveLength(ROWS_DRAWN + 2);
 	});
 
+	it("keep under the first rows only the Other and the total of the groups drawn, and the grand total", () => {
+		// By month and plan: each month has its own Other and its own total, all after the
+		// groups. Cut to two months' rows, the table keeps those two months' folds, not all six.
+		const byMonth: ResultColumn[] = [
+			{ id: "t", role: "dimension", label: "Month", type: "time", grain: "month" },
+			{ id: "d1", role: "dimension", label: "Plan", type: "string" },
+			{ id: "m1", role: "measure", label: "Amount", type: "int" },
+		];
+		const months = [
+			"2026-01-01",
+			"2026-02-01",
+			"2026-03-01",
+			"2026-04-01",
+			"2026-05-01",
+			"2026-06-01",
+		];
+		const rows: ResultCell[][] = [
+			...months.flatMap((month): ResultCell[][] => [
+				[month, "Pro", 10],
+				[month, "Team", 11],
+			]),
+			...months.map((month): ResultCell[] => [month, { mark: "other" }, 1]),
+			...months.map((month): ResultCell[] => [month, { mark: "all" }, 22]),
+			[{ mark: "all" }, { mark: "all" }, 132],
+		];
+		const order = rows.map((_, place) => place);
+		const drawn = drawnOf(order, rows, 4, byMonth).map((place) => rows[place]);
+		expect(drawn).toEqual([
+			["2026-01-01", "Pro", 10],
+			["2026-01-01", "Team", 11],
+			["2026-02-01", "Pro", 10],
+			["2026-02-01", "Team", 11],
+			["2026-01-01", { mark: "other" }, 1],
+			["2026-02-01", { mark: "other" }, 1],
+			["2026-01-01", { mark: "all" }, 22],
+			["2026-02-01", { mark: "all" }, 22],
+			[{ mark: "all" }, { mark: "all" }, 132],
+		]);
+	});
+
 	it("are every row of a table at the limit", () => {
 		const rows = long(ROWS_DRAWN - 2);
 		const order = rows.map((_, place) => place);
-		expect(drawnOf(order, rows, ROWS_DRAWN)).toEqual(order);
-		expect(drawnOf(order, rows, 10)).toHaveLength(12);
+		expect(drawnOf(order, rows, ROWS_DRAWN, columns)).toEqual(order);
+		expect(drawnOf(order, rows, 10, columns)).toHaveLength(12);
 	});
 });
 

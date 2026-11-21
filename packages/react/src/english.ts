@@ -25,6 +25,7 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 	noValue: "–",
 	sortBy: (column) => `Sort by ${column}`,
 	showMoreRows: (more, of) => `Show ${more} more of ${of} rows`,
+	showFirstRows: (first) => `Show the first ${first} rows only`,
 	loading: "Loading",
 	noRenderer: (kind, kinds) =>
 		`No renderer draws "${kind}". This dashboard draws: ${kinds.join(", ")}.`,
@@ -37,6 +38,8 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 	dashboardFailed: "This dashboard could not be loaded.",
 	dashboardSignedOut: "Your session may have ended. Sign in again, then reload.",
 	dashboardSetup: "This page is not set up to load it. The browser's console says why.",
+	dashboardBusy: "The server is busy. Try again in a moment.",
+	dashboardServerFailed: "Something went wrong on the server.",
 	serverUnreachable: "Can't reach the server. Try again.",
 	dashboardUnreachable:
 		"Can't reach the server. Showing what was last loaded; it updates when the connection is back.",

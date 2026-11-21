@@ -92,9 +92,18 @@ describe("an action no handler answered for", () => {
 });
 
 describe("a dashboard the handler could not answer for just now", () => {
-	it("offers to try again: a refusal for asking too often passes later", async () => {
+	it("offers to try again and says waiting helps: a refusal for asking too often passes later", async () => {
 		board(failing(429, "RATE_LIMITED", "Too many requests."));
-		await screen.findByRole("alert");
+		const alert = await screen.findByRole("alert");
+		expect(alert.textContent).toContain("The server is busy. Try again in a moment.");
+		expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+	});
+
+	it("offers to try again and says the fault is the server's, for a failure of its own", async () => {
+		board(failing(500, "INTERNAL", "boom"));
+		const alert = await screen.findByRole("alert");
+		expect(alert.textContent).toContain("Something went wrong on the server.");
+		expect(alert.textContent).not.toContain("boom");
 		expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
 	});
 });

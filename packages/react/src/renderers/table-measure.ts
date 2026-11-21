@@ -1,4 +1,4 @@
-import { displayOf, type ResultCell, type ResultColumn } from "@derive-to/dashboards-core";
+import { displayOf, isMark, type ResultCell, type ResultColumn } from "@derive-to/dashboards-core";
 import { isValue } from "../columns";
 import { formatCell } from "../format";
 import { answerIds } from "./entries";
@@ -69,17 +69,43 @@ export const ROWS_DRAWN = 500;
  */
 export const ROWS_FITTED = 12;
 
+type Rows = readonly (readonly ResultCell[])[];
+
+/**
+ * Whether a row that folds dimensions (Other, a total) is of the rows drawn: the groups it
+ * does not fold (its month, its outer group) are those of some row drawn. One that folds every
+ * dimension, the grand total, is of them all.
+ */
+function foldsDrawn(fold: readonly ResultCell[], drawn: Rows, columns: readonly ResultColumn[]) {
+	const kept = columns.flatMap((column, at) =>
+		column.role === "measure" || isMark(fold[at] ?? null) ? [] : [at],
+	);
+	return drawn.some((row) => kept.every((at) => same(row[at], fold[at])));
+}
+
+/** Whether two cells hold one value: exact values are told by their text. */
+const same = (a: ResultCell | undefined, b: ResultCell | undefined) =>
+	a === b || JSON.stringify(a) === JSON.stringify(b);
+
 /**
  * The rows drawn, of the rows in a viewer's order: all of a table of `limit` rows or fewer,
- * else the first `limit` of them, with the rows that fold dimensions (Other, a total) still
- * under them.
+ * else the first `limit` of them, with the rows that fold their dimensions (Other, a total)
+ * still under them. A table by month and plan has an Other and a total a month: only those of
+ * the months drawn are kept, so no total stands under rows that are not there.
  */
 export function drawnOf(
 	order: readonly number[],
-	rows: readonly (readonly ResultCell[])[],
+	rows: Rows,
 	limit: number,
+	columns: readonly ResultColumn[],
 ): readonly number[] {
 	if (order.length <= limit) return order;
-	const folds = order.slice(limit).filter((place) => isSummary(rows[place] ?? []));
-	return [...order.slice(0, limit), ...folds];
+	const first = order.slice(0, limit);
+	const drawn = first.map((place) => rows[place] ?? []);
+	const folds = order
+		.slice(limit)
+		.filter(
+			(place) => isSummary(rows[place] ?? []) && foldsDrawn(rows[place] ?? [], drawn, columns),
+		);
+	return [...first, ...folds];
 }

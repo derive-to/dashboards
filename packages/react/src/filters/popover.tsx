@@ -13,6 +13,20 @@ import { type Place, placeOf } from "./place";
 type Anchor = RefObject<HTMLElement | null>;
 type Panel = RefObject<HTMLDivElement | null>;
 
+/**
+ * The room a panel may take: the window less a scrollbar that takes room (Windows, and macOS
+ * set to always show one), which is the root element's box. The window's own size counts that
+ * scrollbar in, and a panel placed by it ends under the bar. Where the root has no box, the
+ * window's size.
+ */
+function viewportOf(): { width: number; height: number } {
+	const root = document.documentElement;
+	return {
+		width: root.clientWidth > 0 ? root.clientWidth : window.innerWidth,
+		height: root.clientHeight > 0 ? root.clientHeight : window.innerHeight,
+	};
+}
+
 /** The panel's place while open, kept up to date as it resizes and the page scrolls. */
 function usePlace(open: boolean, anchor: Anchor, panel: Panel): Place | null {
 	const [place, setPlace] = useState<Place | null>(null);
@@ -22,7 +36,7 @@ function usePlace(open: boolean, anchor: Anchor, panel: Panel): Place | null {
 		if (a === undefined || p === null) return;
 		// Its layout size: its drawn box is smaller while it scales in.
 		const size = { width: p.offsetWidth, height: p.offsetHeight };
-		setPlace(placeOf(a, size, { width: window.innerWidth, height: window.innerHeight }));
+		setPlace(placeOf(a, size, viewportOf()));
 	}, [anchor, panel]);
 	useLayoutEffect(() => {
 		if (!open) {

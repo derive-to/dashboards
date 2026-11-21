@@ -40,6 +40,16 @@ describe("a breadcrumb step over several fields", () => {
 		).toBe("Discount · HALF_OFF_1M · No pause months");
 	});
 
+	it("says the field of a part that is a number, which reads as nothing alone", () => {
+		const crumb = {
+			label: "Offer type · Pause months",
+			value: null,
+			kind: "group" as const,
+			parts: [part("Offer type", "Pause"), part("Pause months", 1)],
+		};
+		expect(crumbText(crumb, format, "UTC")).toBe("Pause · Pause months: 1");
+	});
+
 	it("names an empty text by its field too, as the row it was opened from does", () => {
 		const coupon = { label: "Offer type · Coupon", value: null, kind: "group" as const };
 		expect(

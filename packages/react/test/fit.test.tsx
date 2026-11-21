@@ -56,19 +56,25 @@ const names = () =>
 describe("a table as tall as what it holds", () => {
 	it("draws its first rows, with Other and the total still under them, and says it sizes itself", () => {
 		render(tableOf(long(ROWS_FITTED + 5), true));
+		// The button is where the rows not drawn would be: over Other and the total, which
+		// count those rows too, so what is read down the table adds up.
 		expect(names()).toEqual([
 			...Array.from({ length: ROWS_FITTED }, (_, i) => `Row ${String(i)}`),
+			"Show 5 more of 17 rows",
 			"Other",
 			"Total",
 		]);
 		expect(screen.getByRole("table").dataset["fit"]).toBe("content");
 	});
 
-	it("draws the rest at a press of its button, which then goes", () => {
+	it("draws the rest at a press of its button, which then folds them back to the first", () => {
 		render(tableOf(long(ROWS_FITTED + 5), true));
 		fireEvent.click(screen.getByRole("button", { name: "Show 5 more of 17 rows" }));
-		expect(names()).toHaveLength(ROWS_FITTED + 5 + 2);
+		expect(names()).toHaveLength(ROWS_FITTED + 5 + 2 + 1);
 		expect(screen.queryByRole("button", { name: /more of/u })).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: "Show the first 12 rows only" }));
+		expect(names()).toHaveLength(ROWS_FITTED + 2 + 1);
+		expect(screen.getByRole("button", { name: "Show 5 more of 17 rows" })).toBeTruthy();
 	});
 
 	it("moves a keyboard to the first row it drew when its button goes: reading goes on from where it stopped", () => {
@@ -103,6 +109,8 @@ describe("a list as tall as what it holds", () => {
 		expect(container.querySelector("ul")?.dataset["fit"]).toBe("content");
 		fireEvent.click(screen.getByRole("button", { name: "Show 3 more of 15 rows" }));
 		expect(container.querySelectorAll("li")).toHaveLength(ROWS_FITTED + 3);
+		fireEvent.click(screen.getByRole("button", { name: "Show the first 12 rows only" }));
+		expect(container.querySelectorAll("li")).toHaveLength(ROWS_FITTED);
 	});
 
 	it("moves a keyboard to the first row it drew when its button goes, not back to its top", () => {

@@ -68,6 +68,19 @@ describe("an hour's bucket", () => {
 		expect(at("2026-04-04T12:30:00Z")).toBe("Apr 4, 2026, 11:30 PM");
 	});
 
+	it("says its zone where a clock set back two hours repeats it, as at Troll station", () => {
+		// 25 October 2026, 3:00 AM at +02:00 is set back to 1:00 AM at +00:00: 1:00 and 2:00
+		// are each read twice.
+		const at = (label: string) =>
+			spaced(bucketText(label, "hour", { locale: "en-US", timeZone: "Antarctica/Troll" }));
+		const ones = [at("2026-10-24T23:00:00Z"), at("2026-10-25T01:00:00Z")];
+		const twos = [at("2026-10-25T00:00:00Z"), at("2026-10-25T02:00:00Z")];
+		for (const one of ones) expect(one).toMatch(/^Oct 25, 2026, 1:00 AM \S+/u);
+		for (const two of twos) expect(two).toMatch(/^Oct 25, 2026, 2:00 AM \S+/u);
+		expect(new Set([...ones, ...twos]).size).toBe(4);
+		expect(at("2026-10-25T03:00:00Z")).toBe("Oct 25, 2026, 3:00 AM");
+	});
+
 	it("is left as sent when its label is not a time at all, whatever it holds", () => {
 		const at = (label: string) =>
 			bucketText(label, "hour", { locale: "en-US", timeZone: "America/New_York" });

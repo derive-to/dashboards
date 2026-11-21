@@ -42,6 +42,24 @@ describe("the dates a dashboard says it is showing", () => {
 		expect(datesShown({ results: new Map(), pending: new Set(["a", "b"]) }, format)).toBeNull();
 	});
 
+	it("are not known while the tiles still waiting could outvote the ones that have answered", () => {
+		// One of five has answered: the other four may read other dates, or every date.
+		const one = new Map([["a", answered("a", ...OCTOBER)]]);
+		const early = { results: one, pending: new Set(["b", "c", "d", "e"]) };
+		expect(datesShown(early, format)).toBeNull();
+	});
+
+	it("are said as soon as most of the tiles have answered alike, whatever the rest say", () => {
+		const most = new Map([
+			["a", answered("a", ...OCTOBER)],
+			["b", answered("b", ...OCTOBER)],
+			["c", answered("c", ...OCTOBER)],
+		]);
+		expect(datesShown({ results: most, pending: new Set(["d", "e"]) }, format)).toBe(
+			"Oct 22 to Nov 20",
+		);
+	});
+
 	it("are none once every tile has answered and they share none", () => {
 		const apart = new Map([
 			["a", answered("a", ...AUGUST)],

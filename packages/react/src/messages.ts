@@ -26,6 +26,8 @@ export type Messages = ReviewMessages &
 		sortBy: (column: string) => string;
 		/** Under a long table that draws its first rows only: "Show 500 more of 5,000 rows". Both counts are already written for the reader. */
 		showMoreRows: (more: string, of: string) => string;
+		/** On the same button once every row is drawn: folds a long table or list back to its first rows. */
+		showFirstRows: (first: string) => string;
 		loading: string;
 		/** A tile of a kind no renderer draws: the kind, and the kinds the provider has renderers for. */
 		noRenderer: (kind: string, kinds: readonly string[]) => string;
@@ -52,6 +54,10 @@ export type Messages = ReviewMessages &
 		 * missing is written to the browser's console.
 		 */
 		dashboardSetup: string;
+		/** After `dashboardFailed`, with "Try again": the server said to wait (a 429, a 503). */
+		dashboardBusy: string;
+		/** After `dashboardFailed`, with "Try again": the server failed (a 500). */
+		dashboardServerFailed: string;
 		/** An action that never reached the server, or met a server that could not answer just now. */
 		serverUnreachable: string;
 		/** A dashboard already shown, while the server cannot be reached. */

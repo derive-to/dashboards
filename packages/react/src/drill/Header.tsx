@@ -1,5 +1,5 @@
 import type { DrillCrumb, DrillSummary } from "@derive-to/dashboards-core";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useId, useRef } from "react";
 import { useDashboards } from "../context";
 import { formatCell, formatInstantAt } from "../format";
 import { formatHeadline } from "../headline";
@@ -104,12 +104,24 @@ function markedText(c: DrillCrumb, messages: Format["messages"]): string | undef
 	return undefined;
 }
 
+/**
+ * One field of a step over several: its value as that field reads. A text names itself
+ * ("Discount"); a number or a yes or no beside other fields' values does not ("1"), so it says
+ * its field ("Pause months: 1").
+ */
+function partText(part: DrillCrumb, format: Format, timeZone: string | undefined): string {
+	const text = crumbText(part, format, timeZone);
+	const bare = part.kind === "group" || part.kind === undefined;
+	const named = typeof part.value === "number" || typeof part.value === "boolean";
+	return bare && named ? `${part.label}: ${text}` : text;
+}
+
 export function crumbText(c: DrillCrumb, format: Format, timeZone: string | undefined): string {
 	const { messages } = format;
 	if (c.parts !== undefined)
 		return c.parts
 			.filter((p) => p.kind !== "search")
-			.map((p) => crumbText(p, format, timeZone))
+			.map((p) => partText(p, format, timeZone))
 			.join(" · ");
 	const marked = markedText(c, messages);
 	if (marked !== undefined) return marked;
@@ -186,6 +198,25 @@ function shareText(summary: DrillSummary, parent: string | undefined, format: Fo
 	return format.messages.drillShare(percent, share.of === "parent" ? parent : tile);
 }
 
+/**
+ * The panel's large number. Where it is rounded, the amount in full is a pointer away (its
+ * `title`) and in the page too, where a screen reader finds it: a `title` is a pointer's alone.
+ */
+function Headline({ shown, full }: { shown: string; full: string }) {
+	const id = useId();
+	if (shown === full) return <strong>{shown}</strong>;
+	return (
+		<>
+			<strong title={full} aria-describedby={id}>
+				{shown}
+			</strong>
+			<span id={id} className="dd-sr-only">
+				{full}
+			</span>
+		</>
+	);
+}
+
 /** The value, the rows behind it when they differ, its share, and what the viewer should know about it. */
 export function Value({
 	summary,
@@ -208,7 +239,7 @@ export function Value({
 	return (
 		<div className="dd-drill-value">
 			<p className="dd-drill-stat">
-				<strong title={headline === value ? undefined : value}>{headline}</strong>
+				<Headline shown={headline} full={value} />
 				{label === undefined ? null : <span>{label}</span>}
 			</p>
 			{rows !== undefined && !counted ? <p>{rows}</p> : null}

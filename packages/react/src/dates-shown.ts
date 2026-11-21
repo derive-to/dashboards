@@ -24,11 +24,13 @@ export const spanKey = (result: TileResult | undefined): string | undefined => {
 /**
  * The span most of the tiles cover: more than half of the tiles that read their data, those
  * that read every date among them. The dashboard says it once and the tiles that cover it
- * leave it out. None when the tiles disagree, or when most read every date.
+ * leave it out. None when the tiles disagree, or when most read every date. Tiles still
+ * `waiting` for their answer count against it, since any of them may cover other dates: a span
+ * is most tiles' only once it would stay so whatever they answer.
  */
-export function sharedSpan(results: Results): string | undefined {
+export function sharedSpan(results: Results, waiting = 0): string | undefined {
 	const counts = new Map<string, number>();
-	let read = 0;
+	let read = waiting;
 	for (const result of results.values()) {
 		if (!wasRead(result)) continue;
 		read += 1;
@@ -43,8 +45,8 @@ export function sharedSpan(results: Results): string | undefined {
 type Tiles = { results: Results; pending: ReadonlySet<string> };
 
 /** The answer of a tile that covers the span most tiles do; none when the tiles share none. */
-export function sharedAnswer(results: Results): TileResult | undefined {
-	const shared = sharedSpan(results);
+export function sharedAnswer(results: Results, waiting = 0): TileResult | undefined {
+	const shared = sharedSpan(results, waiting);
 	return shared === undefined
 		? undefined
 		: [...results.values()].find((result) => spanKey(result) === shared);
@@ -53,15 +55,17 @@ export function sharedAnswer(results: Results): TileResult | undefined {
 /**
  * The dates most tiles cover, as the date control says them ("Aug 23 to Nov 20"). A tile still
  * waiting holds its last answer, which is of the picks before, so only the tiles that have
- * answered say. Undefined when they share none. Null while a tile that could say is still
- * waiting: the control then says neither the dates of the picks before nor that there are none.
+ * answered say, and they say once they are most of the tiles whatever the rest answer: the
+ * first tile to answer does not speak for a dashboard of five. Undefined when the tiles share
+ * none. Null while a tile that could say is still waiting: the control then says neither the
+ * dates of the picks before nor that there are none.
  */
 export function datesShown(
 	tiles: Tiles,
 	format: { locale?: string | undefined; messages: Messages },
 ): string | null | undefined {
 	const answered = new Map([...tiles.results].filter(([widget]) => !tiles.pending.has(widget)));
-	const one = sharedAnswer(answered);
+	const one = sharedAnswer(answered, tiles.pending.size);
 	const range = one === undefined || "error" in one ? undefined : one.receipt.range;
 	if (one === undefined || "error" in one || range === undefined)
 		return tiles.pending.size > 0 ? null : undefined;

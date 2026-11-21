@@ -11,8 +11,8 @@ import { ROWS_DRAWN, ROWS_FITTED } from "./table-measure";
 // can see it is; one that scrolls inside its box draws many.
 
 /**
- * How many rows are drawn: the first, and more with each press. Another answer, or another way
- * of sizing the tile, is drawn from its first rows again.
+ * How many rows are drawn: the first, and more with each press, or the first again. Another
+ * answer, or another way of sizing the tile, is drawn from its first rows again.
  */
 export function useRowLimit(answer: TileAnswer, fit: boolean | undefined) {
 	const first = fit === true ? ROWS_FITTED : ROWS_DRAWN;
@@ -25,14 +25,21 @@ export function useRowLimit(answer: TileAnswer, fit: boolean | undefined) {
 	const drawMore = () => {
 		setLimit((now) => now + ROWS_DRAWN);
 	};
-	return { limit, drawMore };
+	const drawFirst = () => {
+		setLimit(first);
+	};
+	return { limit, first, drawMore, drawFirst };
 }
 
-type MoreProps = {
-	/** The rows not drawn yet, and how many there are in all. */
-	hidden: number;
-	of: number;
+/** The rows a button under them stands for: those not drawn yet, all there are, and those drawn at first. */
+export type Held = { hidden: number; of: number; first: number };
+
+/** Whether rows have a button under them: some are not drawn, or more than the first are and can be folded back. */
+export const holdsRows = ({ hidden, of, first }: Held) => hidden > 0 || of > first;
+
+type MoreProps = Held & {
 	onMore: () => void;
+	onFirst: () => void;
 	/** What holds the rows, and which of its elements are rows (a CSS selector), in their order. */
 	rows: RefObject<HTMLElement | null>;
 	row: string;
@@ -52,26 +59,32 @@ function focusRow(row: HTMLElement): void {
 	(inside ?? row).focus();
 }
 
-/** Under rows of which only the first are drawn: the button that draws more. Nothing under rows drawn whole. */
-export function MoreRows({ hidden, of, onMore, rows, row, tile, className }: MoreProps) {
-	if (hidden <= 0) return null;
+/**
+ * Under rows of which only the first are drawn: the button that draws more, and once they are
+ * all drawn the same button folds them back to the first, so a long table need not stay a long
+ * page. Nothing under rows that were drawn whole from the start.
+ */
+export function MoreRows(props: MoreProps) {
+	const { hidden, of, first, rows, row, tile } = props;
+	if (!holdsRows(props)) return null;
 	const written = (count: number) => formatCell(count, { type: "int" }, tile);
-	const press = () => {
+	const more = () => {
 		if (hidden > ROWS_DRAWN) {
-			onMore();
+			props.onMore();
 			return;
 		}
-		// The final page removes this button, and focus with it. It goes to the first row just
-		// drawn, where reading stopped, not back to the top: so the rows are drawn at once.
+		// The last rows are drawn at once, and focus goes to the first of them, where reading
+		// stopped, not back to the top.
 		const drawn = of - hidden;
-		flushSync(onMore);
-		const first = rows.current?.querySelectorAll<HTMLElement>(row)[drawn];
-		if (first === undefined) rows.current?.focus();
-		else focusRow(first);
+		flushSync(props.onMore);
+		const next = rows.current?.querySelectorAll<HTMLElement>(row)[drawn];
+		if (next !== undefined) focusRow(next);
 	};
 	return (
-		<button type="button" className={className} onClick={press}>
-			{tile.messages.showMoreRows(written(Math.min(hidden, ROWS_DRAWN)), written(of))}
+		<button type="button" className={props.className} onClick={hidden > 0 ? more : props.onFirst}>
+			{hidden > 0
+				? tile.messages.showMoreRows(written(Math.min(hidden, ROWS_DRAWN)), written(of))
+				: tile.messages.showFirstRows(written(first))}
 		</button>
 	);
 }

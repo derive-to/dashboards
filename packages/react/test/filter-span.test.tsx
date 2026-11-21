@@ -53,13 +53,18 @@ describe("the date control", () => {
 		expect(container.querySelector(".dd-fb-span")).toBeNull();
 	});
 
-	it("says neither while the tiles' answers are on their way: a pick alone, or with none a mark that it is waiting", () => {
+	it("says it is waiting while the tiles' answers are on their way: a mark to the eye, a word to the ear", () => {
 		const picked = bar({ range: { last: 7, unit: "day", includeCurrent: true } }, null);
-		expect(picked.container.querySelector(".dd-fb-span")).toBeNull();
-		expect(screen.getByRole("button", { name: "Change Created: Last 7 days" })).toBeTruthy();
+		// Beside a pick that names no dates, where the dates will be.
+		expect(picked.container.querySelector(".dd-fb-span")?.textContent).toBe("…");
+		expect(
+			screen.getByRole("button", { name: "Change Created: Last 7 days, loading dates" }),
+		).toBeTruthy();
 		picked.unmount();
 		bar({}, null);
-		expect(screen.getByRole("button", { name: "Change Created: …" }).textContent).toBe("…");
+		expect(screen.getByRole("button", { name: "Change Created: loading dates" }).textContent).toBe(
+			"…",
+		);
 		expect(screen.queryByText("Each widget's own")).toBeNull();
 	});
 
@@ -125,6 +130,25 @@ describe("the date control on a phone", () => {
 		const row = within(screen.getByRole("dialog")).getByRole("button", { name: /Created/u });
 		expect(row.textContent).toBe(`Created${SPAN}`);
 		expect(screen.queryByText("Each widget's own")).toBeNull();
+	});
+
+	it("is the first pill of the row, wherever the dashboard lists its date control", () => {
+		vi.stubGlobal("matchMedia", phone);
+		render(
+			<DashboardsProvider client={fakeClient([])} locale="en-US">
+				<FilterBar
+					controls={CONTROLS.toReversed()}
+					picks={{ status: { op: "equals", values: ["todo"] } }}
+					onChange={() => {}}
+					span={SPAN}
+				/>
+			</DashboardsProvider>,
+		);
+		const pills = [...document.querySelectorAll(".dd-fb-pill")].map((pill) =>
+			pill.getAttribute("aria-label"),
+		);
+		expect(pills[0]).toBe(`Created ${SPAN}`);
+		expect(pills).toHaveLength(2);
 	});
 
 	it("says each widget has its own when the tiles share none", () => {

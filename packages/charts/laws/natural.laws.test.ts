@@ -17,8 +17,10 @@ import { revenue } from "./every-kind-cases";
  * - given more than it asks for, its rows grow no further: the plot is as tall as at its own;
  * - a chart that fills whatever height it is given (over time, a stat, dots, bins) asks for none;
  * - asked only how tall it would be (`Env.sizing`), it says the same height as when it is laid
- *   out with room for a row, and none when it has nothing to draw: a box sized by that answer
- *   is the box its picture then asks for.
+ *   out with room for its rows and their marks, and none when it has nothing to draw: a box
+ *   sized by that answer is the box its picture then asks for. It is asked before its width is
+ *   known, so it cannot say that a width has no room: a chart too narrow to draw a row, or one
+ *   whose numbers leave its marks none, is asked for its rows' height and then asks for none.
  */
 const ROWS = ["ranked bars", "dumbbell", "funnel", "waterfall", "grid"] as const;
 const FILLS = ["line", "column", "area", "multiples", "stat", "scatter", "histogram"] as const;

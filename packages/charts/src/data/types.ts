@@ -107,8 +107,10 @@ export type Env = {
 	/**
 	 * Only the height the picture asks for is wanted (`Scene.natural`), to size a box that cannot
 	 * be measured yet. A chart of rows lying down then lays no row out: it answers with its
-	 * header alone and that height, and says nothing of its rows. A chart that fills any height
-	 * asks for none, and is laid out as ever.
+	 * header alone and that height, and says nothing of its rows. It is the height the chart asks
+	 * for laid out wherever it has room across for its rows; whether a width has that room is
+	 * known only by laying it out, so a chart too narrow to draw a row is still asked for its
+	 * rows' height here. A chart that fills any height asks for none, and is laid out as ever.
 	 */
 	sizing?: boolean;
 };

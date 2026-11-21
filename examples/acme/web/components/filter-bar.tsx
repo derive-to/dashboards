@@ -744,12 +744,17 @@ type OpenProps = { open: boolean; setOpen: (open: boolean) => void };
 /**
  * What the date chip says of the dashboard's dates (`span`): in place of a pick when there is
  * none, and beside one that names no dates itself ("Last 30 days"). While the tiles' answers
- * are on their way (`null`) a pick stands alone, and with none the chip says it is waiting.
+ * are on their way (`null`) it says so where the dates will be: a mark to the eye, a word to
+ * the ear.
  */
 function datesSaid(pick: DateRange | undefined, span: string | null | undefined) {
+	const seen = span === null ? "…" : span;
+	const heard = span === null ? "loading dates" : span;
 	if (pick === undefined)
-		return { text: span === null ? "…" : (span ?? NO_DATES), beside: undefined };
-	return { text: rangeLabel(pick), beside: "last" in pick ? (span ?? undefined) : undefined };
+		return { text: seen ?? NO_DATES, beside: undefined, spoken: heard ?? NO_DATES };
+	const text = rangeLabel(pick);
+	if (!("last" in pick) || seen === undefined) return { text, beside: undefined, spoken: text };
+	return { text, beside: seen, spoken: `${text}, ${heard ?? ""}` };
 }
 
 function DateChip({
@@ -765,8 +770,7 @@ function DateChip({
 	span: string | null | undefined;
 	onPick: (r?: DateRange) => void;
 } & OpenProps) {
-	const { text, beside } = datesSaid(pick, span);
-	const spoken = beside === undefined ? text : `${text}, ${beside}`;
+	const { text, beside, spoken } = datesSaid(pick, span);
 	return (
 		<Popover open={open} onOpenChange={setOpen}>
 			<ChipFrame

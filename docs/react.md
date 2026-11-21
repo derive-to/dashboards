@@ -1001,8 +1001,13 @@ A dashboard that is being read sizes a tile by what it holds, so no row is cut w
 see it is, and a tile on its own rows is no taller than what is in it:
 
 - **A table** draws its first 12 rows, with Other and the total still under them, and a button
-  for the rest ("Show 5 more of 17 rows"). **A list** draws its first 12 the same way; it has
-  no Other or total row to keep. Nothing scrolls inside the tile.
+  for the rest ("Show 5 more of 17 rows"). The button is where those rows would be, over Other
+  and the total, which count them too: what is read down the table adds up. Once every row is
+  drawn the same button folds them back ("Show the first 12 rows only"). A table by more than
+  one field, or over time, has an Other and a total a group: it keeps those of the groups it
+  draws, and the grand total. **A list** draws its first 12 the same way; it has no Other or
+  total row to keep. No row scrolls inside the tile; a table too wide for its tile still
+  scrolls sideways.
 - **A chart of rows lying down** (ranked bars, a funnel, a heatmap) is as tall as its rows ask,
   each at its fullest height, up to `--dd-fit-most` (560 pixels). Past that its rows close up,
   and then the last line counts the ones left out.
@@ -1074,14 +1079,17 @@ do about it:
 - **Nothing is mounted where the page asks** (a 404, or any other refusal, with no handler
   behind it): "This page is not set up to load it. The browser's console says why."
   (`messages.dashboardSetup`), and no "Try again", which could never pass.
-- **Anything that may pass on another try** (the network, a 500 or a 502 from anywhere, a
-  handler's 408, 425 or 429): a "Try again" button.
+- **Anything that may pass on another try**: a "Try again" button, and whether waiting helps.
+  A 408, 425, 429 or 503 says "The server is busy. Try again in a moment."
+  (`messages.dashboardBusy`); any other failure of a server's own (a 500, a 502) says
+  "Something went wrong on the server." (`messages.dashboardServerFailed`); the network, of
+  which nothing is known, has the button alone.
 
 When no handler answered, the client's own account of it (`NO_HANDLER`: where to mount the
 handler, which header to expose, or that a sign-in layer answered in its place) is for whoever
 set the page up, so it is written to the browser's console and never shown on the page. That
 holds wherever a request can fail, not only while a dashboard loads: making a dashboard,
-restoring a version, saving a draft. There the page says the same viewer's words, or "Can't
+restoring a version, saving or reviewing a draft, previewing a tile. There the page says the same viewer's words, or "Can't
 reach the server. Try again." (`messages.serverUnreachable`). To send a signed-out viewer to
 your sign-in page yourself, give the client your own `fetch` and act on the 401 there:
 

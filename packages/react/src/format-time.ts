@@ -20,6 +20,15 @@ const STYLES = {
 	year: { year: "numeric" },
 	hour: { dateStyle: "medium", timeStyle: "short" },
 	zone: { timeZoneName: "short" },
+	wall: {
+		year: "numeric",
+		month: "numeric",
+		day: "numeric",
+		hour: "numeric",
+		minute: "numeric",
+		second: "numeric",
+		hourCycle: "h23",
+	},
 } as const;
 
 function styleFor(grain: Grain, withYear = false): keyof typeof STYLES {
@@ -91,11 +100,63 @@ function hourInstant(label: string): Date | undefined {
 	return micros === undefined ? undefined : new Date(Number(micros / 1000n));
 }
 
+const DAY_MS = 86_400_000;
+
+/** A zone's offset from UTC at an instant, in milliseconds, read off the wall clock Intl gives there. */
+function offsetAt(date: Date, timeZone?: string): number {
+	const parts = dateFormat("en-US", "wall", timeZone).formatToParts(date);
+	const read = (type: Intl.DateTimeFormatPartTypes) =>
+		Number(parts.find((part) => part.type === type)?.value ?? 0);
+	const wall = Date.UTC(
+		read("year"),
+		read("month") - 1,
+		read("day"),
+		read("hour"),
+		read("minute"),
+		read("second"),
+	);
+	return wall - Math.floor(date.getTime() / 1000) * 1000;
+}
+
+/** Whether each UTC day asked of a zone is steady (`steady`), kept: every hour of a day asks the same. */
+const STEADY = new Map<string, Map<number, boolean>>();
+const DAYS_KEPT = 4096;
+
 /**
- * How far a clock is ever set back: an hour nearly everywhere, half an hour on Lord Howe
- * Island. A wall time read again that much earlier or later is one a clock change repeats.
+ * Whether no clock changes within a day either side of an instant: its zone's offset is the
+ * same at the midnights around it. Nearly every hour of a year is so, and is named by one
+ * format of its own with no look at its neighbours.
  */
-const SET_BACK_MS = [3_600_000, 1_800_000].flatMap((by) => [-by, by]);
+function steady(date: Date, timeZone?: string): boolean {
+	const day = Math.floor(date.getTime() / DAY_MS);
+	const zone = timeZone ?? "";
+	const days = STEADY.get(zone) ?? new Map<number, boolean>();
+	const kept = days.get(day);
+	if (kept !== undefined) return kept;
+	const [first = 0, ...rest] = [day - 1, day, day + 1, day + 2].map((other) =>
+		offsetAt(new Date(other * DAY_MS), timeZone),
+	);
+	const calm = rest.every((offset) => offset === first);
+	if (days.size >= DAYS_KEPT) days.clear();
+	days.set(day, calm);
+	STEADY.set(zone, days);
+	return calm;
+}
+
+/**
+ * Where an instant's twin would be, if a clock change repeats its wall time: as far before it
+ * as the clock was set back in the day before, and as far after it as the clock is set back in
+ * the day after. Whatever the zone sets its clock back by: an hour nearly everywhere, half an
+ * hour on Lord Howe Island, two hours at Troll station. No clock change near, no twin.
+ */
+function twinsOf(date: Date, timeZone?: string): Date[] {
+	const at = offsetAt(date, timeZone);
+	const before = offsetAt(new Date(date.getTime() - DAY_MS), timeZone) - at;
+	const after = at - offsetAt(new Date(date.getTime() + DAY_MS), timeZone);
+	return [-Math.max(0, before), Math.max(0, after)]
+		.filter((by) => by !== 0)
+		.map((by) => new Date(date.getTime() + by));
+}
 
 /** The zone's short name at an instant ("EDT"), in the locale; none when Intl gives none. */
 const zoneName = (date: Date, locale?: string, timeZone?: string) =>
@@ -106,12 +167,14 @@ const zoneName = (date: Date, locale?: string, timeZone?: string) =>
 /**
  * An hour as its date and clock time on the wall. The hour a clock change repeats reads twice
  * alike there ("Nov 1, 2026, 1:00 AM"), so each of the two also says its zone's short name at
- * its instant ("1:00 AM EDT", "1:00 AM EST"); every other hour says the wall time alone.
+ * its instant ("1:00 AM EDT", "1:00 AM EST"), however far the clock is set back; every other
+ * hour says the wall time alone.
  */
 function hourText(date: Date, locale?: string, timeZone?: string): string {
 	const wall = dateFormat(locale, "hour", timeZone);
 	const text = wall.format(date);
-	const repeated = SET_BACK_MS.some((by) => wall.format(new Date(date.getTime() + by)) === text);
+	if (steady(date, timeZone)) return text;
+	const repeated = twinsOf(date, timeZone).some((twin) => wall.format(twin) === text);
 	const zone = repeated ? zoneName(date, locale, timeZone) : undefined;
 	return zone === undefined ? text : `${text} ${zone}`;
 }

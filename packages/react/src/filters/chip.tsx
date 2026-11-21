@@ -2,7 +2,7 @@ import type { Control } from "@derive-to/dashboards-core";
 import { useRef } from "react";
 import { rangeOf, useBar, useSummary, useWords, valuePickOf } from "./context";
 import { DatePicker } from "./dates";
-import { datesSentence, useDates } from "./dates-said";
+import { useDates } from "./dates-said";
 import { chosenOf, flipped, isNumber, toggled } from "./logic";
 import { NumberPicker } from "./number";
 import { OperatorMenu } from "./operator";
@@ -132,7 +132,7 @@ function SetChip({
 	const { fields, picks, setPick } = useBar();
 	const pick = valuePickOf(picks, control.id);
 	const operator = control.kind === "filter" && pick !== undefined && !isNumber(control, fields);
-	const now = datesSentence(useDates(control, said));
+	const now = useDates(control, said).spoken;
 	return (
 		<fieldset className="dd-fb-chip" aria-label={`${control.label} ${now}`}>
 			<FieldSegment control={control} open={open} toggle={toggle} />

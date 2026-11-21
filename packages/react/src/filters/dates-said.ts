@@ -5,31 +5,34 @@ import { rangeOf, useBar, useWords } from "./context";
 // wide screen, a pill in the phone's row, a row in the phone's sheet. One rule, so the dates
 // are said at every width.
 
-/** In place of dates not known yet: the tiles' answers are on their way. */
+/** In place of dates not known yet, to the eye: the tiles' answers are on their way. */
 const WAITING = "…";
 
-/** What a date control with no pick says: the dates most tiles cover, a mark while they are not known, or that there are none. */
-function unpicked(dates: string | null | undefined, none: string): string {
-	if (dates === null) return WAITING;
-	return dates ?? none;
-}
+/** What a control says: to the eye its pick and what goes beside it, and the two as one sentence to the ear. */
+type Said = { text: string | undefined; beside: string | undefined; spoken: string };
+
+/** What is seen and what is heard in place of the dashboard's dates: a mark and a word while they are not known. */
+const datesOf = (span: string | null | undefined, loading: string) =>
+	span === null ? { seen: WAITING, heard: loading } : { seen: span, heard: span };
 
 /**
  * What a control says, given its pick in words (`said`). A date control says the dashboard's
  * dates (`span`): in place of a pick when there is none, and beside one that names no dates
- * itself ("Last 30 days"). A pick of dates says them already; while the dates are not known yet
- * a pick stands alone. Any other control says its pick, and nothing with none.
+ * itself ("Last 30 days"). A pick of dates says them already. While the dates are not known
+ * yet (the tiles' answers are on their way) it says so where the dates will be: a mark to the
+ * eye, a word to the ear. Any other control says its pick, and nothing with none.
  */
-export function useDates(control: Control, said: string | undefined) {
+export function useDates(control: Control, said: string | undefined): Said {
 	const { picks, span } = useBar();
 	const words = useWords();
-	if (control.kind !== "date_range") return { text: said, beside: undefined };
-	if (said === undefined) return { text: unpicked(span, words.widgetDates), beside: undefined };
+	if (control.kind !== "date_range") return { text: said, beside: undefined, spoken: said ?? "" };
+	const dates = datesOf(span, words.datesLoading);
+	if (said === undefined) {
+		const none = words.widgetDates;
+		return { text: dates.seen ?? none, beside: undefined, spoken: dates.heard ?? none };
+	}
 	const range = rangeOf(picks, control.id);
-	const relative = range !== undefined && "last" in range;
-	return { text: said, beside: relative ? (span ?? undefined) : undefined };
+	if (range === undefined || !("last" in range) || dates.seen === undefined)
+		return { text: said, beside: undefined, spoken: said };
+	return { text: said, beside: dates.seen, spoken: `${said}, ${dates.heard ?? ""}` };
 }
-
-/** A control's pick and the dates beside it as one sentence, for a name read aloud. */
-export const datesSentence = (said: { text: string | undefined; beside: string | undefined }) =>
-	[said.text, said.beside].filter((part) => part !== undefined).join(", ");

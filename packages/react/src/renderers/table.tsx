@@ -1,6 +1,6 @@
 import { displayOf } from "@derive-to/dashboards-core";
 import { useMemo, useState } from "react";
-import { MoreRows, useRowLimit } from "./more-rows";
+import { holdsRows, MoreRows, useRowLimit } from "./more-rows";
 import { fitted, type TileRendererProps } from "./props";
 import { nameCut, useFit } from "./table-fit";
 import { Head } from "./table-head";
@@ -23,22 +23,26 @@ import { orderOf, type Sort, sortable } from "./table-sort";
 function useRows(tile: TileRendererProps, sort: Sort | undefined) {
 	const { answer, widget, locale, messages } = tile;
 	const { columns, rows } = answer;
-	const { limit, drawMore } = useRowLimit(answer, tile.fit);
+	const { limit, first, drawMore, drawFirst } = useRowLimit(answer, tile.fit);
 	const order = useMemo(
 		() => orderOf(rows, columns, { sort, locale }),
 		[rows, columns, sort, locale],
 	);
-	const drawn = useMemo(() => drawnOf(order, rows, limit), [order, rows, limit]);
+	const drawn = useMemo(() => drawnOf(order, rows, limit, columns), [order, rows, limit, columns]);
 	// A table drawn whole writes every value once, whatever its order; a long one only the rows drawn.
 	const written = drawn.length < rows.length ? drawn : undefined;
 	const measured = useMemo(
 		() => measuredOf({ answer, widget, locale, messages, drawn: written }),
 		[answer, widget, locale, messages, written],
 	);
-	// The rows a reader counts: Other and a total are not among them.
+	// The rows a reader counts: Other and a total are not among them, drawn or not.
 	const plain = useMemo(() => rows.filter((cells) => !isSummary(cells)).length, [rows]);
-	const more = { hidden: order.length - drawn.length, of: plain, onMore: drawMore };
-	return { measured, drawn, more };
+	const shown = useMemo(
+		() => drawn.filter((place) => !isSummary(rows[place] ?? [])).length,
+		[drawn, rows],
+	);
+	const more = { hidden: plain - shown, of: plain, first, onMore: drawMore, onFirst: drawFirst };
+	return { measured, drawn, shown, more };
 }
 
 /** Every row and column: the groups, then Other and the total under them. */
@@ -47,9 +51,24 @@ export function TableTile(props: TileRendererProps) {
 	const [sort, setSort] = useState<Sort>();
 	const [table, fit] = useFit(props.answer);
 	const cards = fit === "cards";
-	const { measured, drawn, more } = useRows(props, sort);
+	const { measured, drawn, shown, more } = useRows(props, sort);
 	const { compact, comparisons } = displayOf("table", props.widget.display);
 	const comparison = useComparisons(columns, comparisons, props.drill, props);
+	const row = (place: number, i: number) => (
+		<Row
+			key={place}
+			cells={rows[place] ?? []}
+			columns={columns}
+			format={props}
+			time={props.answer.time}
+			measured={measured}
+			place={place}
+			cards={cards}
+			ruled={isTotal(rows[drawn[i + 1] ?? -1] ?? [])}
+			drill={props.drill}
+			comparison={comparison}
+		/>
+	);
 	return (
 		<>
 			<table
@@ -70,24 +89,25 @@ export function TableTile(props: TileRendererProps) {
 					messages={props.messages}
 				/>
 				<tbody role={cards ? "rowgroup" : undefined}>
-					{drawn.map((place, i) => (
-						<Row
-							key={place}
-							cells={rows[place] ?? []}
-							columns={columns}
-							format={props}
-							time={props.answer.time}
-							measured={measured}
-							place={place}
-							cards={cards}
-							ruled={isTotal(rows[drawn[i + 1] ?? -1] ?? [])}
-							drill={props.drill}
-							comparison={comparison}
-						/>
-					))}
+					{drawn.slice(0, shown).map((place, i) => row(place, i))}
+					{/* Where the rows not drawn would be: over Other and the total, which count them
+					    too, so what is read down the table adds up. */}
+					{holdsRows(more) ? (
+						<tr className="dd-table-more-row" role={cards ? "row" : undefined}>
+							<td colSpan={columns.length} role={cards ? "cell" : undefined}>
+								<MoreRows
+									{...more}
+									rows={table}
+									row="tbody > tr"
+									tile={props}
+									className="dd-table-more"
+								/>
+							</td>
+						</tr>
+					) : null}
+					{drawn.slice(shown).map((place, i) => row(place, shown + i))}
 				</tbody>
 			</table>
-			<MoreRows {...more} rows={table} row="tbody > tr" tile={props} className="dd-table-more" />
 		</>
 	);
 }
