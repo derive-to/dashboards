@@ -51,10 +51,9 @@ type Tiles = { results: Results; pending: ReadonlySet<string> };
 /** The answer of a tile that covers the span most tiles do; none when the tiles share none. */
 function sharedAnswer(results: Results, waiting = 0) {
 	const shared = sharedSpan(results, waiting);
-	if (shared === undefined) return undefined;
-	for (const result of results.values())
-		if (wasRead(result) && (spanKey(result) ?? EVERY_DATE) === shared) return result;
-	return undefined;
+	const read = [...results.values()].flatMap((result) => (wasRead(result) ? [result] : []));
+	// With no span shared, no tile's key is it.
+	return read.find((result) => (spanKey(result) ?? EVERY_DATE) === shared);
 }
 
 /**
