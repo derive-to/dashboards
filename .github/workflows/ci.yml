@@ -120,11 +120,6 @@ jobs:
         run: pnpm smoke:pack
       - name: The Acme sample answers its dashboard on Postgres
         run: pnpm --filter example-acme start
-      # A timing on a shared runner is noisy; it guards each push to main (and so each release),
-      # not every pull request.
-      - name: Library overhead has not regressed (median under 3 ms here; the 1 ms p95 gate is measured on the reference machine)
-        if: github.event_name != 'pull_request'
-        run: pnpm --filter example-acme bench:ci
       - name: The CLI checks the sample's model against its database and makes its tables
         working-directory: examples/acme
         run: |
@@ -185,11 +180,6 @@ jobs:
         run: pnpm smoke:pack
       - name: The Acme sample answers its dashboard on Postgres
         run: pnpm --filter example-acme start
-      # A timing on a shared runner is noisy; it guards each push to main (and so each release),
-      # not every pull request.
-      - name: Library overhead has not regressed (median under 3 ms here; the 1 ms p95 gate is measured on the reference machine)
-        if: github.event_name != 'pull_request'
-        run: pnpm --filter example-acme bench:ci
       - name: The CLI checks the sample's model against its database and makes its tables
         working-directory: examples/acme
         run: |

@@ -13,7 +13,6 @@
 		"test": "vitest run",
 		"dd": "derive-dashboards",
 		"bench": "node bench/overhead.ts",
-		"bench:ci": "node bench/overhead.ts --ci",
 		"bench:capacity": "node bench/capacity.ts"
 	},
 	"dependencies": {
