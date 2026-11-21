@@ -21,12 +21,16 @@ export const spanKey = (result: TileResult | undefined): string | undefined => {
 	return range === undefined ? undefined : `${range.from}|${range.to}`;
 };
 
+/** What most tiles cover when most read every date: lifetime figures, which cover no range. */
+export const EVERY_DATE = "every date";
+
 /**
- * The span most of the tiles cover: more than half of the tiles that read their data, those
- * that read every date among them. The dashboard says it once and the tiles that cover it
- * leave it out. None when the tiles disagree, or when most read every date. Tiles still
- * `waiting` for their answer count against it, since any of them may cover other dates: a span
- * is most tiles' only once it would stay so whatever they answer.
+ * The span most of the tiles cover: more than half of the tiles that read their data. The
+ * dashboard says it once and the tiles that cover it leave it out. It is a range's key
+ * (`spanKey`), or `EVERY_DATE` when most read every date: a page of lifetime figures shows all
+ * time, and says so. None when the tiles disagree. Tiles still `waiting` for their answer count
+ * against it, since any of them may cover other dates: a span is most tiles' only once it would
+ * stay so whatever they answer.
  */
 export function sharedSpan(results: Results, waiting = 0): string | undefined {
 	const counts = new Map<string, number>();
@@ -34,8 +38,8 @@ export function sharedSpan(results: Results, waiting = 0): string | undefined {
 	for (const result of results.values()) {
 		if (!wasRead(result)) continue;
 		read += 1;
-		const key = spanKey(result);
-		if (key !== undefined) counts.set(key, (counts.get(key) ?? 0) + 1);
+		const key = spanKey(result) ?? EVERY_DATE;
+		counts.set(key, (counts.get(key) ?? 0) + 1);
 	}
 	const [top] = [...counts].toSorted((a, b) => b[1] - a[1]);
 	return top !== undefined && top[1] * 2 > read ? top[0] : undefined;
@@ -45,15 +49,17 @@ export function sharedSpan(results: Results, waiting = 0): string | undefined {
 type Tiles = { results: Results; pending: ReadonlySet<string> };
 
 /** The answer of a tile that covers the span most tiles do; none when the tiles share none. */
-function sharedAnswer(results: Results, waiting = 0): TileResult | undefined {
+function sharedAnswer(results: Results, waiting = 0) {
 	const shared = sharedSpan(results, waiting);
-	return shared === undefined
-		? undefined
-		: [...results.values()].find((result) => spanKey(result) === shared);
+	if (shared === undefined) return undefined;
+	for (const result of results.values())
+		if (wasRead(result) && (spanKey(result) ?? EVERY_DATE) === shared) return result;
+	return undefined;
 }
 
 /**
- * The dates most tiles cover, as the date control says them ("Aug 23 to Nov 20"). A tile still
+ * The dates most tiles cover, as the date control says them ("Aug 23 to Nov 20", or "All time"
+ * where most read every date). A tile still
  * waiting holds its last answer, which is of the picks before, so only the tiles that have
  * answered say, and they say once they are most of the tiles whatever the rest answer: the
  * first tile to answer does not speak for a dashboard of five. Undefined when the tiles share
@@ -66,9 +72,9 @@ export function datesShown(
 ): string | null | undefined {
 	const answered = new Map([...tiles.results].filter(([widget]) => !tiles.pending.has(widget)));
 	const one = sharedAnswer(answered, tiles.pending.size);
-	const range = one === undefined || "error" in one ? undefined : one.receipt.range;
-	if (one === undefined || "error" in one || range === undefined)
-		return tiles.pending.size > 0 ? null : undefined;
+	if (one === undefined) return tiles.pending.size > 0 ? null : undefined;
+	const range = one.receipt.range;
+	if (range === undefined) return format.messages.tileAllTime;
 	return formatPeriod(range, format, one.receipt.calendar.timezone);
 }
 

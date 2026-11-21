@@ -1,7 +1,7 @@
 import type { TileResult } from "@derive-to/dashboards-core";
 import { renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { datesKey, datesShown, useDatesKept } from "../src/dates-shown";
+import { datesKey, datesShown, EVERY_DATE, sharedSpan, useDatesKept } from "../src/dates-shown";
 import { ENGLISH } from "../src/messages";
 import { receipt } from "./fake";
 
@@ -17,6 +17,14 @@ const answered = (widgetId: string, from: string, to: string): TileResult => ({
 	rows: [],
 	status: "complete",
 	receipt: { ...receipt, range: { from, to } },
+});
+/** A tile that read every date: a lifetime figure, whose answer covers no range. */
+const everyDate = (widgetId: string): TileResult => ({
+	widgetId,
+	columns: [],
+	rows: [],
+	status: "complete",
+	receipt,
 });
 const AUGUST = ["2026-08-23T00:00:00Z", "2026-11-21T00:00:00Z"] as const;
 const OCTOBER = ["2026-10-22T00:00:00Z", "2026-11-21T00:00:00Z"] as const;
@@ -58,6 +66,27 @@ describe("the dates a dashboard says it is showing", () => {
 		expect(datesShown({ results: most, pending: new Set(["d", "e"]) }, format)).toBe(
 			"Oct 22 to Nov 20",
 		);
+	});
+
+	it("are every date, said as All time, when most of its tiles read every date", () => {
+		// Three lifetime figures and a table of all time, beside a chart of the last month.
+		const lifetime = new Map<string, TileResult>([
+			["a", everyDate("a")],
+			["b", everyDate("b")],
+			["c", everyDate("c")],
+			["d", answered("d", ...OCTOBER)],
+		]);
+		expect(sharedSpan(lifetime)).toBe(EVERY_DATE);
+		expect(datesShown({ results: lifetime, pending: new Set() }, format)).toBe("All time");
+	});
+
+	it("are not every date while half the tiles or more cover dates of their own", () => {
+		const half = new Map<string, TileResult>([
+			["a", everyDate("a")],
+			["b", answered("b", ...OCTOBER)],
+		]);
+		expect(sharedSpan(half)).toBeUndefined();
+		expect(datesShown({ results: half, pending: new Set() }, format)).toBeUndefined();
 	});
 
 	it("are none once every tile has answered and they share none", () => {

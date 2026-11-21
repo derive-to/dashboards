@@ -84,12 +84,13 @@ filter's pick, which changes no dates, leaves them as they are. On a phone the
 control is the first pill of the filter row, set or not, and says the same there and in the
 sheet of every filter. "Most" is more than half of the tiles that read their data, the tiles
 that read every date among them: a dashboard of one tile says that tile's dates, and one where
-most tiles read every date says "Each widget's own". A tile that covers
-other dates says its own under its title, and wherever the dashboard says dates of its own, or
-dates are picked, a tile that reads every date whatever is picked says "All time"
+most tiles read every date (lifetime figures) says "All time", once, in the same place. A tile
+that covers other dates says its own under its title, and wherever the dashboard says a range
+of dates, or dates are picked, a tile that reads every date whatever is picked says "All time"
 (`messages.tileAllTime`). Calendar picks travel as plain days (`2026-10-01`) and the server reads them in the
 dashboard's time zone, which the picker names ("Days in America/New York"); "today" is today
-there too, so a range never shifts by a day. Future days can be picked, for scheduled work.
+there too, so a range never shifts by a day. A day after today cannot be picked, unless the bar
+is given `futureDays` for a dashboard of scheduled work (see the options below).
 
 **Numbers.** Quick picks from the field's `buckets` and a min and max, checked before they apply:
 finite numbers only, and only the boxes the control's `ops` give (a minimum for `gte`/`gt`, a

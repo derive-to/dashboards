@@ -21,7 +21,8 @@ describe("<Dashboard>", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Filter by Status" }));
 		fireEvent.click(await screen.findByRole("option", { name: "Done" }));
 		fireEvent.keyDown(document, { key: "Escape" });
-		fireEvent.click(screen.getByRole("button", { name: "Change Created: Each widget's own" }));
+		// Its tiles read every date, and its date control says so.
+		fireEvent.click(screen.getByRole("button", { name: "Change Created: showing All time" }));
 		fireEvent.click(await screen.findByRole("button", { name: "Last 7 days" }));
 		await screen.findByRole("button", { name: "Reset" });
 		await expect
@@ -111,7 +112,7 @@ describe("messages", () => {
 		);
 		expect(await screen.findByText("Gesamt")).toBeTruthy();
 		expect(screen.getAllByText("Zeilen").length).toBeGreaterThan(0);
-		fireEvent.click(screen.getByRole("button", { name: "Change Created: Each widget's own" }));
+		fireEvent.click(screen.getByRole("button", { name: /^Change Created: /u }));
 		fireEvent.click(await screen.findByRole("button", { name: "Letzte 7 Tage" }));
 		expect(await screen.findByRole("button", { name: "Zurücksetzen" })).toBeTruthy();
 	});

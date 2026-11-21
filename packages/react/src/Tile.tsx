@@ -6,7 +6,7 @@ import {
 } from "@derive-to/dashboards-core";
 import { memo, type ReactNode, useContext, useState } from "react";
 import { useDashboards } from "./context";
-import { spanKey, wasRead } from "./dates-shown";
+import { EVERY_DATE, spanKey, wasRead } from "./dates-shown";
 import { useTileDrill } from "./drill/host";
 import type { TileDrill } from "./drill/props";
 import { ExportButton } from "./export/ExportButton";
@@ -129,8 +129,9 @@ export function Span({ result, shared }: { result: Props["result"]; shared?: str
 	const picked = useDatesPicked();
 	if (result === undefined || !wasRead(result)) return null;
 	const range = result.receipt.range;
+	// Where the dashboard says it shows all time (`EVERY_DATE`), that is said once, there.
 	if (range === undefined)
-		return picked || shared !== undefined ? (
+		return picked || (shared !== undefined && shared !== EVERY_DATE) ? (
 			<p className="dd-tile-span">{format.messages.tileAllTime}</p>
 		) : null;
 	if (shared !== undefined && spanKey(result) === shared) return null;
