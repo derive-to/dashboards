@@ -49,11 +49,15 @@ on the one control, and it reaches the tiles of each:
 	ops: ["equals", "in"], values: "lookup", multi: true },
 ```
 
-A tile is narrowed through the first of `member` and `also` that its source can read. The
+A tile is narrowed through the first of `member` and `also` that its source can read, so their
+order is the precedence; a tile whose source reads none of them reports the pick dropped. The
 control's label, type and listed values are `member`'s, so put first the source that has every
 value. Each name must be a field of the model, on a source no other name of the control is on,
-and of the same kind as `member`; a dashboard in code that gets one wrong stops the server with
-the name, and an edit that adds one is refused.
+and hold the same type of value as `member` (a text field read through a join, a bucket's labels
+and a text expression all hold text, so they mix with a text field). With `defineDashboard`, an
+`also` field of another type does not compile. A dashboard in code that gets one wrong stops the
+server (`DOCUMENT_INVALID`), and an edit that adds one is refused (`EDIT_REFUSED`), each naming
+the field with the issue `CONTROL_FIELD` and, for a typo, the field it most likely meant.
 
 **Lots of filters.** The first four filters the dashboard declares stay on the bar (`pinned`); the
 rest wait in the **Filter** menu, which shows how many it holds (`+3`). A filter set from the menu

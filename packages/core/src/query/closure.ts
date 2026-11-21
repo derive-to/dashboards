@@ -1,4 +1,10 @@
-import { parseMemberId, resolveDimension, resolveMeasure } from "../model/member";
+import {
+	ownEntry,
+	parseMemberId,
+	resolveDimension,
+	resolveMeasure,
+	sourceOf,
+} from "../model/member";
 import type { MeasureDef, MemberMeta, Model } from "../model/types";
 import { didYouMean } from "../model/validate/fields";
 import type { Issue, SourceName } from "../types/primitives";
@@ -54,7 +60,7 @@ function shownMeant(
 function dimension(w: Walk, source: string, id: string, path: readonly (string | number)[]) {
 	const resolved = resolveDimension(w.model, source, id);
 	if (resolved === undefined) {
-		const near = shownMeant(w, id, source, w.model.sources[source]?.dimensions);
+		const near = shownMeant(w, id, source, sourceOf(w.model, source)?.dimensions);
 		issue(w, `"${id}" is not a dimension of "${source}".${near}`, path);
 		return resolved;
 	}
@@ -67,7 +73,7 @@ function dimension(w: Walk, source: string, id: string, path: readonly (string |
 function measure(w: Walk, source: string, id: string, path: readonly (string | number)[]): void {
 	const def = resolveMeasure(w.model, source, id);
 	if (def === undefined) {
-		const near = shownMeant(w, id, source, w.model.sources[source]?.measures);
+		const near = shownMeant(w, id, source, sourceOf(w.model, source)?.measures);
 		issue(w, `"${id}" is not a measure of "${source}".${near}`, path);
 		return;
 	}
@@ -86,7 +92,7 @@ function childFilter(
 	node: { join: string; where: WireFilter },
 	path: readonly (string | number)[],
 ): void {
-	const target = w.model.sources[source]?.joins?.[node.join];
+	const target = ownEntry(sourceOf(w.model, source)?.joins, node.join);
 	if (target?.relationship !== "one_to_many") {
 		issue(w, `"${node.join}" is not a one-to-many join of "${source}".`, path);
 		return;
@@ -161,7 +167,8 @@ export function queryClosure(
 ): Closure & { issues: Issue[] } {
 	const w: Walk = { model, sources: new Set(), members: new Set(), issues: [], offer };
 	const { source } = query;
-	if (model.sources[source] === undefined) {
+	// Only a source the model declares: `constructor` names nothing here, though every object has one.
+	if (sourceOf(model, source) === undefined) {
 		issue(w, `There is no source "${source}".`, ["source"]);
 		return { sources: [], members: [], issues: w.issues };
 	}

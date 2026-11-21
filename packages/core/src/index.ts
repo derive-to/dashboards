@@ -52,6 +52,7 @@ export {
 	type ResolvedDimension,
 	recordDimensions,
 	resolveDimension,
+	sourceOf,
 } from "./model/member";
 export type {
 	DatePart,

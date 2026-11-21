@@ -1,4 +1,10 @@
-import { mergesBySum, parseMemberId, resolveDimension, resolveMeasure } from "../model/member";
+import {
+	dimensionValueType,
+	mergesBySum,
+	parseMemberId,
+	resolveDimension,
+	resolveMeasure,
+} from "../model/member";
 import type { DimensionDef, MeasureDef, Model } from "../model/types";
 import { idRole } from "../query/alias";
 import { formulaRefs } from "../query/formulas";
@@ -51,12 +57,9 @@ function measureType(model: Model, source: string, def: MeasureDef): ColumnType 
 	return def.numeric === "float" ? "float" : "decimal";
 }
 
-function dimensionType(def: DimensionDef | undefined): ColumnType {
-	if (def === undefined) return "string";
-	if (def.kind === "number" || def.kind === "boolean" || def.kind === "time") return def.kind;
-	if (def.kind === "expr") return def.type;
-	return "string";
-}
+/** A dimension column's type: the value type its dimension holds (`dimensionValueType`). */
+const dimensionType = (def: DimensionDef | undefined): ColumnType =>
+	def === undefined ? "string" : dimensionValueType(def);
 
 /** A calc is exact only when every operand is exact (any float operand makes it float). */
 function formulaType(node: FormulaNode, types: ReadonlyMap<string, ColumnType>): ColumnType {
