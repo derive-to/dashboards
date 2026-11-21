@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { TileResult } from "@derive-to/dashboards-core";
 import { describe, expect, it } from "vitest";
+import { sharedSpan } from "../src/dates-shown";
 import { lastBucketOpen } from "../src/series";
-import { sharedSpan } from "../src/Tile";
 
 /** A weekly answer whose last row is the week of Nov 16, as the server names its buckets. */
 const weekly = (partial?: "start" | "end" | "both") => ({

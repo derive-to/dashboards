@@ -37,12 +37,13 @@ export type GridOptions = Header & {
 export function gridChart(given: GridData, options: GridOptions, env: Env): Scene {
 	checkInput({ what: "grid", data: given }, options, env, ["measure"]);
 	const clean = cleaned(given);
-	if (env.sizing === true) {
-		// Fitting a grid over time to a width merges its columns, never its rows.
-		const drawn = clean.values.some((row) => row.some((value) => value !== null));
-		return sizingOf(env, rowRule(options), { count: clean.rows.length, drawn });
-	}
 	const data = options.time === undefined ? clean : fitTimeGrid(clean, options.time, env);
+	if (env.sizing === true) {
+		// The rows it would draw are those its columns leave cells for, so it is asked of the
+		// columns it would draw: a grid over time merges them to fit its width.
+		const drawn = data.values.some((row) => row.some((value) => value !== null));
+		return sizingOf(env, rowRule(options, data, env), { count: data.rows.length, drawn });
+	}
 	const layout = layoutOf(data, options, env);
 	const { measure } = options;
 	const { frame, plot } = layout;

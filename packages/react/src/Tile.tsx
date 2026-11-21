@@ -6,6 +6,7 @@ import {
 } from "@derive-to/dashboards-core";
 import { memo, type ReactNode, useContext, useState } from "react";
 import { useDashboards } from "./context";
+import { spanKey, wasRead } from "./dates-shown";
 import { useTileDrill } from "./drill/host";
 import type { TileDrill } from "./drill/props";
 import { ExportButton } from "./export/ExportButton";
@@ -109,19 +110,6 @@ function TileBody(props: BodyProps) {
 	);
 }
 
-/** Whether a tile's answer was read: not refused, and not one the viewer may not see. */
-const wasRead = (
-	result: TileResult,
-): result is Exclude<TileResult, { error: unknown }> & { unreadable?: never } =>
-	!("error" in result) && result.unreadable !== true;
-
-/** The time a tile's answer covers, as a key two tiles share when they cover the same days. */
-export const spanKey = (result: TileResult | undefined): string | undefined => {
-	if (result === undefined || "error" in result) return undefined;
-	const range = result.receipt.range;
-	return range === undefined ? undefined : `${range.from}|${range.to}`;
-};
-
 /** Whether the viewer has picked dates on this dashboard: some pick of theirs is a range of them. */
 function useDatesPicked(): boolean {
 	const picks = useContext(ScopeContext)?.picks ?? {};
@@ -148,24 +136,6 @@ export function Span({ result, shared }: { result: Props["result"]; shared?: str
 	if (shared !== undefined && spanKey(result) === shared) return null;
 	const zone = result.receipt.calendar.timezone;
 	return <p className="dd-tile-span">{formatPeriod(range, format, zone)}</p>;
-}
-
-/**
- * The span most of the tiles cover: more than half of the tiles that read their data, those
- * that read every date among them. The dashboard says it once and the tiles that cover it
- * leave it out. None when the tiles disagree, or when most read every date.
- */
-export function sharedSpan(results: ReadonlyMap<string, TileResult>): string | undefined {
-	const counts = new Map<string, number>();
-	let read = 0;
-	for (const result of results.values()) {
-		if (!wasRead(result)) continue;
-		read += 1;
-		const key = spanKey(result);
-		if (key !== undefined) counts.set(key, (counts.get(key) ?? 0) + 1);
-	}
-	const [top] = [...counts].toSorted((a, b) => b[1] - a[1]);
-	return top !== undefined && top[1] * 2 > read ? top[0] : undefined;
 }
 
 /**

@@ -86,7 +86,7 @@ function Secondary(
  * How many characters the headline is, for the theme to size it by: a long amount is set
  * smaller so it fits its tile, where a fixed size would cut it off.
  */
-const fitted = (shown: string): CSSProperties & Record<"--dd-chars", number> => ({
+const sizedTo = (shown: string): CSSProperties & Record<"--dd-chars", number> => ({
 	"--dd-chars": shown.length,
 });
 
@@ -155,7 +155,7 @@ export function NumberTile(props: TileRendererProps) {
 			<span
 				className="dd-number-value"
 				title={full}
-				style={fitted(shown)}
+				style={sizedTo(shown)}
 				{...described}
 				{...marks}
 			>

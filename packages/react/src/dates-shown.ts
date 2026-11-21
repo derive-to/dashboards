@@ -2,12 +2,42 @@ import { isDateRange, type Picks, type TileResult } from "@derive-to/dashboards-
 import { useState } from "react";
 import { formatPeriod } from "./format-time";
 import type { Messages } from "./messages";
-import { sharedSpan, spanKey } from "./Tile";
 
 // The dates a dashboard says it is showing: the span most of its tiles cover, from the answers
-// to the picks as they are now.
+// to the picks as they are now. The one owner of that rule: which tiles count, what most is.
 
 type Results = ReadonlyMap<string, TileResult>;
+
+/** Whether a tile's answer was read: not refused, and not one the viewer may not see. */
+export const wasRead = (
+	result: TileResult,
+): result is Exclude<TileResult, { error: unknown }> & { unreadable?: never } =>
+	!("error" in result) && result.unreadable !== true;
+
+/** The time a tile's answer covers, as a key two tiles share when they cover the same days. */
+export const spanKey = (result: TileResult | undefined): string | undefined => {
+	if (result === undefined || "error" in result) return undefined;
+	const range = result.receipt.range;
+	return range === undefined ? undefined : `${range.from}|${range.to}`;
+};
+
+/**
+ * The span most of the tiles cover: more than half of the tiles that read their data, those
+ * that read every date among them. The dashboard says it once and the tiles that cover it
+ * leave it out. None when the tiles disagree, or when most read every date.
+ */
+export function sharedSpan(results: Results): string | undefined {
+	const counts = new Map<string, number>();
+	let read = 0;
+	for (const result of results.values()) {
+		if (!wasRead(result)) continue;
+		read += 1;
+		const key = spanKey(result);
+		if (key !== undefined) counts.set(key, (counts.get(key) ?? 0) + 1);
+	}
+	const [top] = [...counts].toSorted((a, b) => b[1] - a[1]);
+	return top !== undefined && top[1] * 2 > read ? top[0] : undefined;
+}
 
 /** A dashboard's tiles: their answers, and the tiles still waiting for the answer to the picks as they are. */
 type Tiles = { results: Results; pending: ReadonlySet<string> };

@@ -7,7 +7,8 @@ import type { Messages } from "./messages";
 // the console, and the page says what a viewer can do. One rule, for every place a failure is
 // shown: loading a dashboard, making one, restoring a version.
 
-type Failure = { status: number; code: string; message: string };
+/** A request that failed, as the client says it: the status, the code and its own words. */
+export type Failure = { status: number; code: string; message: string };
 
 /**
  * Failures the client words for whoever set the page up, not for the person looking at it: no

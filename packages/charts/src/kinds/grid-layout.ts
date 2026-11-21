@@ -46,17 +46,23 @@ const fits = (cell: Cell, measure: Measure, env: Env) =>
 	env.measure(measure.tick(cell.value), TEXT.value) <= cell.box.width - INSET.across &&
 	cell.box.height >= TEXT.value.size + INSET.down;
 
-/** A grid's rows: the columns' names over them, and a cell no taller than reads as one. */
-export const rowRule = (options: GridOptions) => ({ header: options, above: HEAD, most: TALLEST });
+/**
+ * A grid's rows: the columns' names over them, a cell no taller than reads as one, and no more
+ * rows than the picture's mark budget has cells for, since a row draws a cell a column.
+ */
+export const rowRule = (options: GridOptions, data: GridData, env: Env) => ({
+	header: options,
+	above: HEAD,
+	most: TALLEST,
+	cap: Math.max(1, Math.floor(shapesFor(env.width) / Math.max(1, data.columns.length))),
+});
 
 /** Where the rows, the sizes and the cells go. */
 export function layoutOf(data: GridData, options: GridOptions, env: Env): GridLayout {
 	const frame = rowFrame(
 		data.rows.map((row) => row.label),
 		{
-			...rowRule(options),
-			// A row draws a cell a column: no more rows than the picture's mark budget has cells for.
-			cap: Math.max(1, Math.floor(shapesFor(env.width) / Math.max(1, data.columns.length))),
+			...rowRule(options, data, env),
 			...(options.rowTitle === undefined ? {} : { also: [options.rowTitle] }),
 		},
 		env,

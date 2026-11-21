@@ -1,7 +1,8 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
-import type { Scene } from "../src/index";
+import { type Env, gridChart, type Scene } from "../src/index";
+import { LINE } from "../src/theme";
 import { numbers } from "./arbitraries";
 import { KINDS, sized } from "./every-kind";
 import { revenue } from "./every-kind-cases";
@@ -84,6 +85,23 @@ describe("a chart of rows says the height its rows ask for", () => {
 				expect(asked.hover).toBeUndefined();
 			}),
 		);
+	});
+
+	it("a grid of more rows than its cells allow asks for the rows it draws, asked only how tall or laid out", () => {
+		// 600 columns in 360 pixels: the mark budget (16 shapes a pixel column) has cells for 9
+		// rows of the 40. The height asked for is theirs, not the 40's, and it is the same
+		// whether the grid is laid out or only asked.
+		const rows = Array.from({ length: 40 }, (_, i) => ({ label: `Row ${String(i)}` }));
+		const columns = Array.from({ length: 600 }, (_, i) => ({ label: String(i) }));
+		const cells = rows.map((_row, r) => columns.map((_column, c) => r + c));
+		const draw = (env: Env) =>
+			gridChart({ rows, columns, values: cells }, { measure: revenue }, env);
+		const room = sized(360, 320);
+		const laidOut = draw(room);
+		// The names over the columns (a tick's line and 6), then 9 rows of a cell's fullest 30.
+		expect(laidOut.natural).toBe(LINE.tick + 6 + 9 * 30);
+		expect(draw({ ...room, sizing: true }).natural).toBe(laidOut.natural);
+		expect(draw({ ...room, height: laidOut.natural ?? 0 }).natural).toBe(laidOut.natural);
 	});
 
 	it("a few bars under a title ask for the title, and a row of the fullest height each", () => {

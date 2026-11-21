@@ -1,12 +1,10 @@
 import { useEffect } from "react";
 import { useDashboards } from "./context";
-import { forSetup, mayPass, setupWords, tellSetup } from "./failure-words";
+import { type Failure, forSetup, mayPass, setupWords, tellSetup } from "./failure-words";
 import type { Messages } from "./messages";
 
 // A dashboard that could not be read, said to the person looking at it in words they can act
 // on (`failure-words.ts` has the rule).
-
-type Failure = { status: number; code: string; message: string };
 
 /** Tells setup advice where its reader looks, the console, and says whether there was any. */
 function useSetupAdvice(failure: Failure | undefined) {

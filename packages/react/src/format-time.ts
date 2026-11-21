@@ -1,6 +1,7 @@
 import {
 	type Grain,
 	lastIncludedMillisecond,
+	parseTextTime,
 	type ResolvedRange,
 } from "@derive-to/dashboards-core";
 
@@ -59,7 +60,8 @@ export function formatBucket(
  * A time bucket's label in a cell's format: an hour as its date and clock time in the zone the
  * format carries (the one the answer's days are cut in), any other bucket by its date. An hour
  * with no zone to read it in stays as sent: read in whatever zone the code runs in, a server
- * and a browser would write it differently. So does an hour in a zone that is none.
+ * and a browser would write it differently. So does an hour in a zone that is none, and a
+ * label that is not a time.
  */
 export function bucketText(
 	label: string,
@@ -67,9 +69,10 @@ export function bucketText(
 	format: { locale?: string | undefined; timeZone?: string | undefined },
 ): string {
 	if (grain !== "hour") return formatBucket(label, grain, format.locale);
-	if (format.timeZone === undefined) return label;
+	const instant = format.timeZone === undefined ? undefined : hourInstant(label);
+	if (instant === undefined) return label;
 	try {
-		return formatInstantAt(hourInstant(label), grain, format.locale, format.timeZone);
+		return hourText(instant, format.locale, format.timeZone);
 	} catch (failure) {
 		// A zone that is none (Intl refuses it): the hour as sent, not a tile that does not draw.
 		if (failure instanceof RangeError) return label;
@@ -77,17 +80,22 @@ export function bucketText(
 	}
 }
 
-/** A label that says its own zone: "Z", or an offset from UTC. */
-const ZONED = /(?:Z|[+-]\d{2}(?::?\d{2})?)$/iu;
+/**
+ * An hour's label as an instant, read by the one grammar text time has (`parseTextTime`). A
+ * label that names no zone of its own ("2026-03-11 12:00:00", as a host's own rows may carry)
+ * is read as UTC: read on the wall of the machine that draws it, a server and a browser would
+ * write different hours. A label that is not a time is no instant, and stays as sent.
+ */
+function hourInstant(label: string): Date | undefined {
+	const micros = parseTextTime(label) ?? parseTextTime(`${label}Z`);
+	return micros === undefined ? undefined : new Date(Number(micros / 1000n));
+}
 
 /**
- * An hour's label as an instant. One that names no zone of its own ("2026-03-11 12:00:00", as
- * a host's own rows may carry) is read as UTC: read on the wall of the machine that draws it, a
- * server and a browser would write different hours.
+ * How far a clock is ever set back: an hour nearly everywhere, half an hour on Lord Howe
+ * Island. A wall time read again that much earlier or later is one a clock change repeats.
  */
-const hourInstant = (label: string) => (ZONED.test(label) ? label : `${label.replace(" ", "T")}Z`);
-
-const HOUR_MS = 3_600_000;
+const SET_BACK_MS = [3_600_000, 1_800_000].flatMap((by) => [-by, by]);
 
 /** The zone's short name at an instant ("EDT"), in the locale; none when Intl gives none. */
 const zoneName = (date: Date, locale?: string, timeZone?: string) =>
@@ -103,9 +111,7 @@ const zoneName = (date: Date, locale?: string, timeZone?: string) =>
 function hourText(date: Date, locale?: string, timeZone?: string): string {
 	const wall = dateFormat(locale, "hour", timeZone);
 	const text = wall.format(date);
-	const repeated = [-HOUR_MS, HOUR_MS].some(
-		(by) => wall.format(new Date(date.getTime() + by)) === text,
-	);
+	const repeated = SET_BACK_MS.some((by) => wall.format(new Date(date.getTime() + by)) === text);
 	const zone = repeated ? zoneName(date, locale, timeZone) : undefined;
 	return zone === undefined ? text : `${text} ${zone}`;
 }

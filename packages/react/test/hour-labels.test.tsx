@@ -51,6 +51,26 @@ describe("an hour's bucket", () => {
 		expect(at("2026-03-11T12:00:00+02:00")).toBe("Mar 11, 2026, 6:00 AM");
 	});
 
+	it("says its zone where a clock set back half an hour repeats it, as on Lord Howe Island", () => {
+		// 5 April 2026, 2:00 AM at +11:00 is set back to 1:30 AM at +10:30: 1:30 is read twice.
+		const at = (label: string) =>
+			spaced(bucketText(label, "hour", { locale: "en-US", timeZone: "Australia/Lord_Howe" }));
+		const [first, second] = [at("2026-04-04T14:30:00Z"), at("2026-04-04T15:00:00Z")];
+		expect(first).toMatch(/^Apr 5, 2026, 1:30 AM \S+/u);
+		expect(second).toMatch(/^Apr 5, 2026, 1:30 AM \S+/u);
+		expect(first).not.toBe(second);
+		// An hour no clock change touches says its wall time alone.
+		expect(at("2026-04-04T12:30:00Z")).toBe("Apr 4, 2026, 11:30 PM");
+	});
+
+	it("is left as sent when its label is not a time at all, whatever it holds", () => {
+		const at = (label: string) =>
+			bucketText(label, "hour", { locale: "en-US", timeZone: "America/New_York" });
+		expect(at("not a time")).toBe("not a time");
+		expect(at("")).toBe("");
+		expect(at("2026-02-30 12:00:00")).toBe("2026-02-30 12:00:00");
+	});
+
 	it("is left as sent for a zone that is none, in place of throwing", () => {
 		expect(bucketText(NOON, "hour", { locale: "en-US", timeZone: "Not/A_Zone" })).toBe(NOON);
 	});
