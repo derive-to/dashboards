@@ -299,6 +299,21 @@ The request's URL comes from the Host header and the socket. Behind a proxy you 
 `x-forwarded-proto` and `x-forwarded-host`, pass `nodeHandler(dashboards, { trustProxy: true })`
 so the browser's origin matches; leave it off otherwise, since any client can send those headers.
 
+An Express app usually signs its users in with middleware that leaves them on the request
+(`req.user`, `req.session`). Your `viewer` is handed a fetch `Request`, which has neither:
+`nodeRequest(request)`, from the same entry, is the Node request it was built from, so `viewer`
+reads who signed in there and does not check the session a second time.
+
+```ts
+import { type NodeRequest, nodeRequest } from "derive-dashboards/node";
+
+viewer: (request) => {
+	const node: (NodeRequest & { user?: AppUser }) | undefined = nodeRequest(request);
+	const user = node?.user;
+	return user === undefined ? null : { id: user.id, tenant: { org: user.orgId } };
+},
+```
+
 `access.can` grants only when it answers `true` (or a promise of `true`); any other answer
 refuses. Without an `access.can` function the server does not start: `deriveDashboards` throws
 `AccessOptionError`, naming the option.

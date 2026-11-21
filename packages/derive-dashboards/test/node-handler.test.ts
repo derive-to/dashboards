@@ -12,7 +12,9 @@ import {
 	type FetchHandler,
 	type NodeHandler,
 	type NodeHandlerOptions,
+	type NodeRequest,
 	nodeHandler,
+	nodeRequest,
 } from "../src/node/index";
 import { dash, db, doc, fixtureOptions } from "./fixture";
 
@@ -128,6 +130,12 @@ const parsedFirst =
 		express.url = express.originalUrl.replace("/api/dashboards", "");
 		await handler(express, res);
 	};
+
+/** Who the app's middleware said signed in, read off the Node request behind a fetch `Request`. */
+function userOf(incoming: Request): string | undefined {
+	const node: (NodeRequest & { user?: string }) | undefined = nodeRequest(incoming);
+	return node?.user;
+}
 
 /** The handler behind an Express-style `next` that records the error and answers 502. */
 const withNext =
@@ -391,6 +399,21 @@ describe("nodeHandler on node:http", () => {
 		expect(handed.status).toBe(502);
 		expect(handed.headers.get("dd-contract")).toBeNull();
 		expect(seen).toEqual([new Error("no tile could be read")]);
+	});
+
+	it("lets the handler read what the app's middleware put on the Node request: who signed in", async () => {
+		// An Express app signs its users in with middleware that sets `req.user`. The handler is
+		// given a fetch `Request`, which has no such field: `nodeRequest` finds the Node request
+		// it was built from, so `viewer` need not check the session a second time.
+		const whoAsked: FetchHandler = {
+			handler: (incoming) => Promise.resolve(new Response(String(userOf(incoming)))),
+		};
+		const signedIn: Serve = (req, res) =>
+			nodeHandler(whoAsked)(Object.assign(req, { user: "ada" }), res);
+		const response = await fetch(`${await listen(signedIn)}/x`);
+		expect(await response.text()).toBe("ada");
+		// A request the Node handler did not build has none.
+		expect(nodeRequest(new Request("http://app.test/x"))).toBeUndefined();
 	});
 
 	it("cuts the connection and reports when the answer fails partway", async () => {

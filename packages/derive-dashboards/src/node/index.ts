@@ -14,7 +14,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { type NodeRequest, toRequest } from "./request";
 import { writeResponse } from "./response";
 
-export type { NodeRequest } from "./request";
+export { type NodeRequest, nodeRequest } from "./request";
 
 /** Anything with a fetch handler: what `deriveDashboards` returns. */
 export type FetchHandler = { handler: (request: Request) => Promise<Response> };
