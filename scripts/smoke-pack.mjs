@@ -45,8 +45,7 @@ const exports = exportsOf(
 );
 // `/testing` needs vitest (an optional peer); stylesheets, the manifest and llms.txt are not modules.
 const subpaths = Object.keys(exports).filter(
-	(p) =>
-		!p.endsWith(".css") && !p.endsWith(".txt") && p !== "./package.json" && p !== "./testing",
+	(p) => !p.endsWith(".css") && !p.endsWith(".txt") && p !== "./package.json" && p !== "./testing",
 );
 const SHEETS = [
 	"react/theme",
