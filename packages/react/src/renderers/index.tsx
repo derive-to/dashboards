@@ -9,7 +9,7 @@ import {
 import { type CSSProperties, useId } from "react";
 import { isValue } from "../columns";
 import { formatCell, formatTick, plotValue } from "../format";
-import { headlineWriterOf } from "../headline";
+import { formatFull, headlineWriterOf } from "../headline";
 import { answerIds } from "./entries";
 import { ListTile } from "./list";
 import { Before } from "./number-before";
@@ -100,8 +100,7 @@ function headlineOf(props: TileRendererProps, index: number) {
 	const cell = row?.[index] ?? null;
 	const column = answer.columns[index];
 	const shown = headlineWriterOf(props.widget)(cell, column, props);
-	// A rate's headline says more than a cell does (25.2% for 25%): it is its own value in full.
-	const full = column?.format === "percent" ? shown : formatCell(cell, column, props);
+	const full = formatFull(cell, column, props);
 	return { row, full, shown, marks: headlineMarks(props, row, column, shown) };
 }
 

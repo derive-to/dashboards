@@ -5,6 +5,7 @@ import {
 	type ResultColumn,
 	type TileAnswer,
 } from "@derive-to/dashboards-core";
+import { pointsText } from "../change-text";
 import { formatCell } from "../format";
 import { headlineWriterOf } from "../headline";
 import { type Difference, exactDifference, exactDigits } from "./exact";
@@ -40,13 +41,6 @@ function difference(now: ResultCell | undefined, was: ResultCell): Difference | 
 	return exactDifference(a, b, type);
 }
 
-/** A rate's change in points: the difference of two percents, which is no percent of anything. */
-function pointsText(size: ResultCell, column: ResultColumn, props: TileRendererProps): string {
-	const points = (numberOf(size) ?? 0) * (column.fraction === true ? 100 : 1);
-	const written = formatCell(Math.round(points * 10) / 10, { type: "float" }, props);
-	return props.messages.changePoints(written);
-}
-
 /** The least share worth writing: under a twentieth of a percent it would read as no change. */
 const LEAST_SHARE = 0.0005;
 
@@ -74,7 +68,8 @@ function movedText(
 	at: { column: ResultColumn; props: TileRendererProps },
 ) {
 	const { column, props } = at;
-	if (column.format === "percent") return pointsText(delta.size, column, props);
+	// A rate's change is in points (`pointsText`): the difference of two percents is no percent of anything.
+	if (column.format === "percent") return pointsText(numberOf(delta.size) ?? 0, column, props);
 	return shareText(delta.size, was, props) ?? formatCell(delta.size, column, props);
 }
 

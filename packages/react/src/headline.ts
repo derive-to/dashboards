@@ -117,6 +117,21 @@ export function formatHeadline(
 }
 
 /**
+ * A headline's value in full, a pointer away from it: as a cell writes it (an amount with its
+ * cents), except a rate, whose headline says more than a cell does (25.2% for 25%) and is its
+ * own value in full.
+ */
+export function formatFull(
+	cell: ResultCell,
+	column?: Partial<Shape>,
+	format: CellFormat = {},
+): string {
+	const rate =
+		column?.format === "percent" ? rateText(cell, column, writerIn(format.locale)) : null;
+	return rate ?? formatCell(cell, column, format);
+}
+
+/**
  * How a number tile writes its large value, and what that value is read against (the period
  * before): in full where its widget asks (`display.full`), else as a headline.
  */

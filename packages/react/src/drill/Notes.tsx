@@ -1,7 +1,7 @@
 import type { DrillSummary } from "@derive-to/dashboards-core";
 import { useDashboards } from "../context";
-import { formatCell } from "../format";
 import { formatPeriod } from "../format-time";
+import { formatFull } from "../headline";
 import { trendWindowLabel } from "./words";
 
 /** The value as the line reads it: a ratio as a percent when its column says so. */
@@ -57,10 +57,12 @@ export function Notes({
 	const format = useDashboards();
 	const { messages } = format;
 	const clicked = summary.clicked;
+	// The value clicked is written as the value beside it is (`formatFull`), so the two differ
+	// only when the value moved.
 	const previous =
 		clicked === undefined || summary.foreign === true
 			? undefined
-			: formatCell(clicked, valueColumn(summary), format);
+			: formatFull(clicked, valueColumn(summary), format);
 
 	return (
 		<>
