@@ -2330,12 +2330,17 @@
 		.dd-dashboard[data-editing="true"] {
 			padding-bottom: 72px;
 		}
-		/* Big enough to tap. */
+		/* Big enough to tap, and quiet: here they are on every tile and always in sight, so
+		   they are words without a box, closer together. */
+		.dd-tile-actions {
+			gap: 0;
+		}
 		.dd-tile-actions .dd-tile-rows {
 			min-height: 36px;
 			min-width: 36px;
-			padding: 4px 10px;
+			padding: 4px 8px;
 			font-size: 13px;
+			border-color: transparent;
 		}
 	}
 	.dd-list li {
