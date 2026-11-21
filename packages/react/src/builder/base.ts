@@ -115,15 +115,37 @@ function fitDisplay(before: StoredQuery | undefined, state: BuilderState): Build
 }
 
 /**
+ * Whether a widget asks for its whole beside its buckets (`time.whole`): a number over time,
+ * whose headline is the whole range's and never a bucket's.
+ */
+const wantsWhole = (kind: string, time: NonNullable<StoredQuery["time"]>) =>
+	kind === "number" && time.grain !== undefined;
+
+/** The state with its query's time asking for its whole exactly when its kind and grain want it. */
+function fitWhole(state: BuilderState): BuilderState {
+	const query = state.query;
+	const time = query?.time;
+	if (query === undefined || time === undefined) return state;
+	const wants = wantsWhole(state.kind, time);
+	if ((time.whole === true) === wants) return state;
+	const { whole: _had, ...without } = time;
+	return { ...state, query: { ...query, time: wants ? { ...without, whole: true } : without } };
+}
+
+/**
  * The state with its title and kind following the query where the person has not set them, and
- * its display kept to what that kind and query take.
+ * its display kept to what that kind and query take. A change to the kind or the time asks for
+ * the whole or drops it (`fitWhole`); any other change leaves the time as it was, so a widget
+ * opened from code keeps what it had.
  */
 function settle(meta: Meta, before: StoredQuery | undefined, state: BuilderState): BuilderState {
-	return fitDisplay(before, {
+	const next = {
 		...state,
 		...(state.titleSet ? {} : { title: fittingTitle(meta, state.query) }),
 		...(state.kindSet ? {} : { kind: fittingKind(state.query) }),
-	});
+	};
+	const touched = next.kind !== state.kind || before?.time !== state.query?.time;
+	return fitDisplay(before, touched ? fitWhole(next) : next);
 }
 
 export function withQuery(meta: Meta, state: BuilderState, query: StoredQuery): BuilderState {
@@ -143,7 +165,8 @@ export function defaultTime(meta: Meta, name: string): StoredQuery["time"] {
 }
 
 export function setKind(state: BuilderState, kind: string): BuilderState {
-	return fitDisplay(state.query, { ...state, kind, kindSet: true });
+	const next = { ...state, kind, kindSet: true };
+	return fitDisplay(state.query, kind === state.kind ? next : fitWhole(next));
 }
 
 export function setTitle(meta: Meta, state: BuilderState, title: string): BuilderState {

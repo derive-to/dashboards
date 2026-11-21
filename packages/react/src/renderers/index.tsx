@@ -6,13 +6,14 @@ import {
 	type ResultColumn,
 	roleOf,
 } from "@derive-to/dashboards-core";
-import { type CSSProperties, useId } from "react";
+import { type CSSProperties, type ReactNode, useId } from "react";
 import { isValue } from "../columns";
 import { formatCell, formatTick, plotValue } from "../format";
 import { formatFull, headlineWriterOf } from "../headline";
 import { answerIds } from "./entries";
 import { ListTile } from "./list";
 import { Before } from "./number-before";
+import { figuresAnswer } from "./number-whole";
 import type { TileRenderer, TileRendererProps } from "./props";
 import { TableTile } from "./table";
 
@@ -135,10 +136,31 @@ function Full({ id, full, shown }: { id: string; full: string; shown: string }) 
 }
 
 /**
- * One value, large, from the total row when there is one, else the first row; a change calc (a
- * signed column) sits under it, then a second figure when the widget names one.
+ * The value a number tile shows large, as a column of its answer by bucket: what a small trend
+ * beside the number draws. Undefined when the answer has no whole, no buckets, or the tile
+ * shows no value. `index` is the column's place in `answer.columns`, so a caller reads
+ * `answer.rows[i][index]`; the tile itself reads the whole, whose columns have no time column.
  */
-export function NumberTile(props: TileRendererProps) {
+export function headlineColumn(
+	props: TileRendererProps,
+): { column: ResultColumn; index: number } | undefined {
+	const { answer } = props;
+	if (answer.whole === undefined || (answer.time?.buckets.length ?? 0) === 0) return undefined;
+	const read = figuresAnswer(answer);
+	const shown = read.columns[figuresOf({ ...props, answer: read }).index];
+	if (shown === undefined) return undefined;
+	// By id: the whole's columns are the answer's without the time column, so places differ.
+	const index = answer.columns.findIndex((c) => c.id === shown.id);
+	const column = answer.columns[index];
+	return column === undefined ? undefined : { column, index };
+}
+
+/**
+ * What a number tile writes: one value, large, from the total row when there is one, else the
+ * first row; a change calc (a signed column) under it, the period before, then a second figure
+ * when the widget names one. It is handed the answer its figures are read from.
+ */
+function Figures(props: TileRendererProps) {
 	const { answer } = props;
 	const { index, second, change } = figuresOf(props);
 	const { row, full, shown, marks } = headlineOf(props, index);
@@ -148,7 +170,7 @@ export function NumberTile(props: TileRendererProps) {
 	const id = useId();
 	const described = full === shown ? {} : { "aria-describedby": id };
 	return (
-		<div className="dd-number">
+		<>
 			{/* The value in full on hover, and in the page for touch and keyboard: a large amount is set in whole units. */}
 			<span
 				className="dd-number-value"
@@ -173,6 +195,22 @@ export function NumberTile(props: TileRendererProps) {
 			{/* The period before is the large number's, so it stands with it, over the second figure. */}
 			<Before {...props} index={index} />
 			<Secondary {...props} row={row} at={second} shown={index} />
+		</>
+	);
+}
+
+/**
+ * One value, large, with how it moved and a second figure (`Figures`). With a whole
+ * (`time.whole`) every figure is the whole range's, never a bucket's. A chart kit may hand it a
+ * small trend (`course`), which it lays beside the figures, or under them in a narrow tile.
+ */
+export function NumberTile({ course, ...props }: TileRendererProps & { course?: ReactNode }) {
+	const figures = <Figures {...props} answer={figuresAnswer(props.answer)} />;
+	if (course === undefined || course === null) return <div className="dd-number">{figures}</div>;
+	return (
+		<div className="dd-number" data-course="true">
+			<div className="dd-number-figures">{figures}</div>
+			<div className="dd-number-course">{course}</div>
 		</div>
 	);
 }

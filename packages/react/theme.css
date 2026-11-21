@@ -828,6 +828,34 @@
 		font-size: 12px;
 		font-variant-numeric: tabular-nums;
 	}
+	/* A number with a small trend (its course): the figures at the left, the course at the right
+	   on the number's line. The figures keep at least about two thirds of the tile and are the
+	   box the number is sized by, so it is written smaller, then compact, never cut by the
+	   course. In a narrow tile the course goes under the figures, full width. */
+	.dd-number[data-course="true"] {
+		container: dd-number / inline-size;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) clamp(96px, 34%, 180px);
+		align-items: start;
+		gap: 6px 16px;
+	}
+	.dd-number-figures {
+		container-type: inline-size;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		min-width: 0;
+	}
+	.dd-number-course {
+		height: 44px;
+		min-width: 0;
+	}
+	@container dd-number (max-width: 280px) {
+		.dd-number-figures,
+		.dd-number-course {
+			grid-column: 1 / -1;
+		}
+	}
 	/*
 	 * A table. Its header is compact and muted, so it reads as a label and the
 	 * rows as the data; it stays in sight while the tile scrolls. Rows are parted by a rule at

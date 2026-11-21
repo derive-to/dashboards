@@ -79,6 +79,7 @@ export {
 	BUILTIN_RENDERERS,
 	exactDigits,
 	fitted,
+	headlineColumn,
 	NumberTile,
 	TableTile,
 	type TileRenderer,
