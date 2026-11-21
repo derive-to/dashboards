@@ -1231,6 +1231,15 @@
 			white-space: normal;
 			overflow-wrap: anywhere;
 		}
+		/* So does a tile's, beside its Rows and CSV buttons, to two lines: tiles are one to a row
+		   here, so a taller header moves no neighbour's. */
+		.dd-tile-title {
+			white-space: normal;
+			overflow-wrap: anywhere;
+			display: -webkit-box;
+			-webkit-box-orient: vertical;
+			-webkit-line-clamp: 2;
+		}
 		/* A phone has no width to give to a tile's margins: a chart keeps it. */
 		.dd-tile {
 			padding: 14px 16px 16px;

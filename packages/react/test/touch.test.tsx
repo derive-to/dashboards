@@ -84,6 +84,13 @@ describe("on a phone or by keyboard", () => {
 		expect(theme).not.toMatch(/\.dd-tile-actions[^{]*\{[^}]*(display: none|visibility: hidden)/u);
 	});
 
+	it("lets a tile's name wrap on a phone, where a cut name has no pointer to read it whole", () => {
+		const phone = media("(max-width: 720px)").join("");
+		const title = phone.slice(phone.indexOf(".dd-tile-title {"));
+		expect(phone).toContain(".dd-tile-title {");
+		expect(title.slice(0, title.indexOf("}"))).toMatch(/white-space: normal;/u);
+	});
+
 	it("pins a compact edit bar to the bottom of the screen", () => {
 		const phone = media("(max-width: 720px)").join("");
 		const bar = phone.slice(phone.indexOf(".dd-draft-bar {"));
