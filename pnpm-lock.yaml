@@ -61,14 +61,14 @@ catalogs:
       specifier: ^5.1.0
       version: 5.1.0
     d3-array:
-      specifier: ^3.2.4
-      version: 3.2.5
+      specifier: 3.2.4
+      version: 3.2.4
     d3-scale:
       specifier: ^4.0.2
       version: 4.0.3
     d3-shape:
-      specifier: ^3.2.0
-      version: 3.2.1
+      specifier: 3.2.0
+      version: 3.2.0
     drizzle-orm:
       specifier: 0.45.4
       version: 0.45.4
@@ -275,10 +275,10 @@ importers:
         version: link:../core
       d3-array:
         specifier: 'catalog:'
-        version: 3.2.5
+        version: 3.2.4
       d3-shape:
         specifier: 'catalog:'
-        version: 3.2.1
+        version: 3.2.0
     devDependencies:
       '@types/d3-array':
         specifier: 'catalog:'
@@ -402,10 +402,10 @@ importers:
         version: 5.1.0
       d3-array:
         specifier: 'catalog:'
-        version: 3.2.5
+        version: 3.2.4
       d3-shape:
         specifier: 'catalog:'
-        version: 3.2.1
+        version: 3.2.0
       jiti:
         specifier: 'catalog:'
         version: 2.7.0
@@ -2715,8 +2715,8 @@ packages:
   csstype@3.2.3:
     resolution: {integrity: sha512-z1HGKcYy2xA8AGQfwrn0PAy+PB7X/GSj3UVJW9qKyn43xWa+gl5nXmU4qqLMRzWVLFC8KusUX8T/0kCiOYpAIQ==}
 
-  d3-array@3.2.5:
-    resolution: {integrity: sha512-Th8qGXoBalmWsstpkuhmBuTsBQIFqYOJtjlBvNVvBfJ8E3uYusBUwUR8HU20U0qKKQkgCvKyR1YjiozWadk5QA==}
+  d3-array@3.2.4:
+    resolution: {integrity: sha512-tdQAmyA18i4J7wprpYq8ClcxZy3SC31QMeByyCFyRt7BVHdREQZ5lpzoe5mFEYZUWe+oq8HBvk9JjpibyEV4Jg==}
     engines: {node: '>=12'}
 
   d3-color@3.1.1:
@@ -2743,8 +2743,8 @@ packages:
     resolution: {integrity: sha512-66cWobCNzcMvlfoaDHCxuIv9TBUWG1BLOWdv9kHHFuCr1JdqAWPvTmsaEYDD5NRMyWZ5+7u0GqiCDfMXMqh3hg==}
     engines: {node: '>=12'}
 
-  d3-shape@3.2.1:
-    resolution: {integrity: sha512-dm2o+lbKdzg9tY7GEag/dB9hcbodLfwkE/DkvqbELJXaMz0yKzWWhZqhbI7CKubukA7HnRyz0avdtvi7EPxPvw==}
+  d3-shape@3.2.0:
+    resolution: {integrity: sha512-SaLBuwGm3MOViRq2ABk3eLoxwZELpH6zhl3FbAoJ7Vm1gofKx6El1Ib5z23NUEhF9AsGl7y+dzLe5Cw2AArGTA==}
     engines: {node: '>=12'}
 
   d3-time-format@4.1.1:
@@ -6150,7 +6150,7 @@ snapshots:
 
   csstype@3.2.3: {}
 
-  d3-array@3.2.5:
+  d3-array@3.2.4:
     dependencies:
       internmap: 2.0.3
 
@@ -6168,13 +6168,13 @@ snapshots:
 
   d3-scale@4.0.3:
     dependencies:
-      d3-array: 3.2.5
+      d3-array: 3.2.4
       d3-format: 3.1.3
       d3-interpolate: 3.0.2
       d3-time: 3.1.1
       d3-time-format: 4.1.1
 
-  d3-shape@3.2.1:
+  d3-shape@3.2.0:
     dependencies:
       d3-path: 3.1.1
 
@@ -6184,7 +6184,7 @@ snapshots:
 
   d3-time@3.1.1:
     dependencies:
-      d3-array: 3.2.5
+      d3-array: 3.2.4
 
   d3-timer@3.0.2: {}
 
@@ -7330,11 +7330,11 @@ snapshots:
       '@types/d3-shape': 3.2.0
       '@types/d3-time': 3.0.4
       '@types/d3-timer': 3.0.2
-      d3-array: 3.2.5
+      d3-array: 3.2.4
       d3-ease: 3.0.2
       d3-interpolate: 3.0.2
       d3-scale: 4.0.3
-      d3-shape: 3.2.1
+      d3-shape: 3.2.0
       d3-time: 3.1.1
       d3-timer: 3.0.2
 

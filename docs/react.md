@@ -834,12 +834,14 @@ const svg = renderSvg(
 );
 
 // In React: the chart measures its box and draws for the size it has.
+// A server draws its picture only when given `width` and `height`; otherwise only its words.
 <Chart draw={(env) => barChart(rows, { measure: revenue, sort: "value" }, env)} height={200} />;
 ```
 A time chart (`lineChart`, `areaChart`, `columnChart`, `multiplesChart`) reads a `TimeTable`:
 its buckets and one list of values per series, a value for each bucket in order, `null` for a
 bucket with none. `timeBuckets` makes the buckets, and given your own rows with a date field
-(one row per bucket at most, the date as a `Date` or ISO 8601 text), the whole table. Each
+(one row per bucket at most, the date as a `Date` or text: `2026-09-30`, or a time to the
+second, `2026-09-30T23:30:00` or `2026-09-30T23:30:00Z`; a number is refused), the whole table. Each
 bucket starts at midnight in `timezone` (an IANA zone, UTC when left out), and a date or time
 with no offset (`2026-09-30T23:30:00`, as a `timestamp` column gives it) is read as the wall
 time there, so the same rows make the same chart on any server. `timezone: "America/New_York"`
@@ -865,7 +867,8 @@ const svg = renderSvg(lineChart(table, {}, { width: 480, height: 200, measure: t
 The chart functions, called on their own, check their input before they read it and refuse what
 they cannot draw with a `ChartInputError`, whose `field` names the input to fix: a list that is
 not a list (`rows`), a measure left out (`measure`), a grain they do not know (`x.grain`), a
-`focus` key that names no series (`focus[0]`), a grid with more or fewer rows of values than rows
+`focus` key that names no series (`focus[0]`), a `timeBuckets` series key no row has
+(`series.signups`), a grid with more or fewer rows of values than rows
 (`values`), a size that is not a number of pixels above zero (`width`), more or fewer values than
 buckets, buckets out of order, numbers sent as text, an infinity, a currency that is no ISO 4217
 code (`currency`, in any case) and a locale that is not one (`locale`). `renderSvg` refuses a

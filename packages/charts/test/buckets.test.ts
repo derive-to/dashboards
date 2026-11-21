@@ -98,6 +98,20 @@ describe("a refused row", () => {
 		);
 	});
 
+	it("dated by a bare number is told to send a Date or text, not read as epoch milliseconds", () => {
+		expect(() => valuesOf([{ d: Date.parse("2026-09-02"), signups: 5 }])).toThrow(
+			expect.objectContaining({ field: "rows[0].d", message: expect.stringMatching(/a Date/u) }),
+		);
+	});
+
+	it("is not a reason to draw nothing when the series names a field no row has", () => {
+		const series = { sigups: measure("Signups") } as Record<string, ReturnType<typeof measure>>;
+		const rows: Record<string, unknown>[] = [{ d: "2026-09-02", signups: 5 }];
+		expect(() =>
+			timeBuckets("2026-09-01", { grain: "month", count: 2, rows, at: "d", series }),
+		).toThrow(expect.objectContaining({ field: "series.sigups" }));
+	});
+
 	it("with a bigint value is told to convert it to a number", () => {
 		expect(() => valuesOf([{ d: "2026-09-01", signups: 5n }])).toThrow(
 			expect.objectContaining({
