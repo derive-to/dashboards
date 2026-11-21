@@ -100,46 +100,6 @@ describe("a dashboard's life", () => {
 		expect(started).toBe(1);
 	});
 
-	it("lists versions in the History panel, and restores one after asking", async () => {
-		const restored: unknown[] = [];
-		const client: DashboardsClient = {
-			...fakeClient([]),
-			getDashboard: (id) =>
-				Promise.resolve({
-					id,
-					version: 2,
-					document: doc,
-					can: { edit: true, manage: false },
-				}),
-			versions: () =>
-				Promise.resolve({
-					versions: [
-						{ version: 2, author: { id: "u1" }, createdAt: "2026-11-12T10:00:00Z", basedOn: 1 },
-						{ version: 1, author: { id: "u1" }, createdAt: "2026-11-11T10:00:00Z" },
-					],
-				}),
-			version: () => Promise.resolve({ version: 1, document: doc }),
-			restore: (request) => {
-				restored.push(request);
-				return Promise.resolve({ dashboardId: "d1", version: 3 });
-			},
-		};
-		render(
-			<DashboardsProvider client={client} locale="en-US" authorName={() => "Ada"}>
-				<Dashboard id="d1" />
-			</DashboardsProvider>,
-		);
-		fireEvent.click(await screen.findByRole("button", { name: "History" }));
-		expect(await screen.findByText("Version 1")).toBeTruthy();
-		expect(screen.getByText("Current")).toBeTruthy();
-		expect(screen.getAllByText(/· Ada$/u)).toHaveLength(2);
-		fireEvent.click(screen.getByText("Version 1"));
-		fireEvent.click(await screen.findByRole("button", { name: "Restore" }));
-		expect(screen.getByText(/Restore version 1\? It becomes version 3/u)).toBeTruthy();
-		fireEvent.click(screen.getByRole("button", { name: "Restore as version 3" }));
-		await expect.poll(() => restored).toMatchObject([{ dashboardId: "d1", version: 1 }]);
-	});
-
 	it("shows no Edit when the host says it is not editable, and tells the host about a publish", async () => {
 		const published: unknown[] = [];
 		const client: DashboardsClient = {

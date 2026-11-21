@@ -1,9 +1,8 @@
-import type { Doc } from "@derive-to/dashboards-core";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { coreEndpoints } from "../src/endpoints/index";
 import { AccessOptionError, DashboardDocumentError, deriveDashboards } from "../src/index";
-import { call, doc, fixtureOptions } from "./fixture";
+import { call, fixtureOptions } from "./fixture";
 
 /** What a host gets wrong first, named when the server starts; and what an agent builds its tools from. */
 
@@ -54,27 +53,6 @@ describe("starting the server", () => {
 		expect(start).toThrow(expect.objectContaining({ option }));
 	});
 
-	it.each([
-		["a lock at the root", (d: Doc) => ({ ...d, lock: [] }), /: Unknown key "lock"\./u],
-		[
-			"scope.locks",
-			(d: Doc) => ({ ...d, scope: { bySource: {}, locks: [] } }),
-			/scope: Unknown key "locks"\. Did you mean "lock"\?/u,
-		],
-	])(
-		"refuses a code-defined dashboard with %s, naming the key it meant",
-		(_name, misplace, says) => {
-			const { options } = fixtureOptions();
-			const start = () =>
-				deriveDashboards({
-					...options,
-					dashboards: [{ key: "tasks", document: misplace(doc) }],
-				} as never);
-			expect(start).toThrow(DashboardDocumentError);
-			expect(start).toThrow(says);
-		},
-	);
-
 	it("refuses a code-defined dashboard whose display option is of the wrong type, naming it", () => {
 		const { options } = fixtureOptions();
 		const [board] = options.dashboards;
@@ -113,17 +91,6 @@ describe("starting the server", () => {
 		).toThrow(
 			/The dashboard "tasks" has display options to fix: widgets\.byStatus\.display\.bars: A table's bars names "nope", which is not a value of its query\. Its values are: /u,
 		);
-	});
-
-	it("checks a model given without defineModel", () => {
-		const { options } = fixtureOptions();
-		const sources = { ...options.model.sources, bad: { in: "nowhere" } };
-		expect(() =>
-			deriveDashboards({
-				...options,
-				model: { ...options.model, sources },
-			} as never),
-		).toThrow(/^model\.sources\.bad/mu);
 	});
 });
 

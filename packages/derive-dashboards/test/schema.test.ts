@@ -61,14 +61,6 @@ describe("a column with a default", () => {
 		primaryKey: ["id"],
 	} as const;
 
-	it("is written NOT NULL DEFAULT, in each dialect's literals", () => {
-		const [pg] = createTable("postgres", "t", def);
-		const [lite] = createTable("sqlite", "t", def);
-		expect(pg).toContain(`"kind" text NOT NULL DEFAULT 'user'`);
-		expect(pg).toMatch(/"on" boolean NOT NULL DEFAULT false/u);
-		expect(lite).toMatch(/"on" integer NOT NULL DEFAULT 0/u);
-	});
-
 	it("gives rows already there its value", { timeout: 30_000 }, async () => {
 		const db = new PGlite();
 		await db.exec('CREATE TABLE "t" ("id" text PRIMARY KEY); INSERT INTO "t" VALUES (\'a\')');

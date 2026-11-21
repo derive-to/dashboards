@@ -1,3 +1,4 @@
+import { checkInput } from "../data/clean";
 import { type Points, percentText } from "../data/format";
 import type { Env, Measure, TimeTable, Value } from "../data/types";
 import type { Scene } from "../scene/types";
@@ -39,6 +40,7 @@ export type StatOptions = {
 
 /** A stat: a number, its change, and (given a series) its course underneath. */
 export function statChart(given: TimeTable | undefined, options: StatOptions, env: Env): Scene {
+	checkInput({ what: "course", data: given }, options, env, ["measure", "title"]);
 	const stat = statOf(options, percentText(env.locale));
 	const table = settled(given);
 	const layout = layoutOf(stat, table, env);

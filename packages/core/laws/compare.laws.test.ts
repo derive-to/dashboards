@@ -1,25 +1,12 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import {
-	comparisonSpan,
-	formatTextTime,
-	parseTextTime,
-	resolveRange,
-	shiftInstant,
-} from "../src/index";
+import { comparisonSpan, formatTextTime, resolveRange, shiftInstant } from "../src/index";
 import { at } from "./time-setup";
 
 describe("comparison spans", () => {
 	const calendar = { timezone: "UTC", weekStart: 1, fiscalYearStartMonth: 1 } as const;
 	const instant = fc.bigInt({ min: at("1990-01-01T00:00:00Z"), max: at("2060-01-01T00:00:00Z") });
 	const unit = fc.constantFrom("day", "week", "month", "quarter", "year" as const);
-
-	it("format text time that parses back to the same instant", () => {
-		fc.assert(
-			fc.property(instant, (t) => parseTextTime(formatTextTime(t)) === t),
-			{ numRuns: 5000 },
-		);
-	});
 
 	it("put the previous period of a relative range directly before it, same number of units", () => {
 		fc.assert(

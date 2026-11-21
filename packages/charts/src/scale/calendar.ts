@@ -76,13 +76,13 @@ export type DateWriter = {
 
 /** A writer of calendar parts in a locale; the runtime's own when left out. */
 export function dateWriter(locale?: string): DateWriter {
-	const made = new Map<string, Intl.DateTimeFormat>();
+	// Each form is one of the few written below, so the form itself is the key.
+	const made = new Map<Intl.DateTimeFormatOptions, Intl.DateTimeFormat>();
 	const formatOf = (options: Intl.DateTimeFormatOptions) => {
-		const key = JSON.stringify(options);
-		const kept = made.get(key);
+		const kept = made.get(options);
 		if (kept !== undefined) return kept;
 		const format = new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" });
-		made.set(key, format);
+		made.set(options, format);
 		return format;
 	};
 	return {
@@ -90,6 +90,17 @@ export function dateWriter(locale?: string): DateWriter {
 		range: (from, to, options) => formatOf(options).formatRange(asDate(from), to),
 	};
 }
+
+/** The forms a date is written in: each one object, which a writer keeps its formatter by. */
+const FORMS = {
+	year: { year: "numeric" },
+	month: { month: "short" },
+	monthYear: { month: "short", year: "numeric" },
+	day: { day: "numeric" },
+	monthDay: { month: "short", day: "numeric" },
+	hour: { hour: "numeric" },
+	week: { month: "short", day: "numeric", year: "numeric" },
+} as const satisfies Record<string, Intl.DateTimeFormatOptions>;
 
 /** How fine a tick's label is: an hour, a day, a month or a year. */
 export type TickKind = "hour" | "day" | "month" | "year";
@@ -106,14 +117,10 @@ export function tickText(
 	const { parts, before } = at;
 	const newYear = before === undefined || before.year !== parts.year;
 	const newMonth = newYear || before.month !== parts.month;
-	if (kind === "year") return write.text(parts, { year: "numeric" });
-	if (kind === "month")
-		return write.text(parts, newYear ? { month: "short", year: "numeric" } : { month: "short" });
-	if (kind === "day")
-		return write.text(parts, newMonth ? { month: "short", day: "numeric" } : { day: "numeric" });
-	return parts.hour === 0
-		? write.text(parts, { month: "short", day: "numeric" })
-		: write.text(parts, { hour: "numeric" });
+	if (kind === "year") return write.text(parts, FORMS.year);
+	if (kind === "month") return write.text(parts, newYear ? FORMS.monthYear : FORMS.month);
+	if (kind === "day") return write.text(parts, newMonth ? FORMS.monthDay : FORMS.day);
+	return write.text(parts, parts.hour === 0 ? FORMS.monthDay : FORMS.hour);
 }
 
 const DAY = 86_400_000;
@@ -141,19 +148,30 @@ function bucketTitle(
 		grain === "week"
 			? new Date(asDate(parts).getTime() + 6 * DAY)
 			: asDate({ ...parts, month: parts.month + 2, day: 1 });
-	const options: Intl.DateTimeFormatOptions =
-		grain === "week"
-			? { month: "short", day: "numeric", year: "numeric" }
-			: { month: "short", year: "numeric" };
+	const options = grain === "week" ? FORMS.week : FORMS.monthYear;
 	return bucket.to > bucket.from ? write.range(parts, end, options) : write.text(parts, options);
 }
+
+/** Each axis's buckets' names, by locale: written once, however often the chart is drawn again (a resize). */
+const TITLED = new WeakMap<TimeX, Map<string, readonly string[]>>();
 
 /**
  * Every bucket's whole name, for a tooltip and a summary: the host's own for it when it gave
  * one, else the calendar's, read from the bucket's label when that is a date and from its first
- * instant when it is not.
+ * instant when it is not. Written once an axis and a locale: an axis is read as it was given.
  */
-export function bucketTitles(x: TimeX, locale?: string): string[] {
+export function bucketTitles(x: TimeX, locale?: string): readonly string[] {
+	const known = TITLED.get(x) ?? new Map<string, readonly string[]>();
+	TITLED.set(x, known);
+	const kept = known.get(locale ?? "");
+	if (kept !== undefined) return kept;
+	const titles = titlesOf(x, locale);
+	known.set(locale ?? "", titles);
+	return titles;
+}
+
+/** Every bucket's whole name, written. */
+function titlesOf(x: TimeX, locale: string | undefined): string[] {
 	const parts = partsOf(x);
 	const write = dateWriter(locale);
 	return x.buckets.map((bucket, i) => {

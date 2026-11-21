@@ -26,6 +26,7 @@ const model = defineModel({
 				billed: { kind: "sum", of: "billed", numeric: exact, merge: "sum" },
 				avgHours: { kind: "avg", of: "hours", numeric: exact, merge: "none" },
 				held: { kind: "sum", of: "held", numeric: exact, merge: "none" },
+				p90: { kind: "percentile", of: "hours", p: 90, merge: "none" },
 			},
 			dimensions: { status: { kind: "string", column: "status", collation: "binary" } },
 		},
@@ -77,6 +78,17 @@ const CALCS: [string, FormulaNode, boolean][] = [
 	["a previous value: a group of then may be gone now", { ref: "m1", of: "previous" }, false],
 	["a change from the previous period", changeOf("m1"), false],
 ];
+
+describe("a measure's column", () => {
+	it("says it adds up exactly when the model merges it by a sum", () => {
+		const columns = resultColumns(model, {
+			...query,
+			measures: [...query.measures, { id: "m5", measure: "task.p90" }],
+		});
+		// Sums merged by a sum add up; an average, a sum the model will not merge and a percentile do not.
+		expect(columns.map((column) => column.additive)).toEqual([true, true, false, false, false]);
+	});
+});
 
 describe("a calc's column", () => {
 	it.each(CALCS)("says whether it adds up, from its formula: %s", (_what, formula, adds) => {

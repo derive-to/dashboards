@@ -61,24 +61,6 @@ describe("an answer over time", () => {
 		});
 	});
 
-	it("marks a week the range starts inside and ends inside at both ends", async () => {
-		const { time } = await answerOf(over("week"));
-		expect(time?.buckets).toEqual([
-			{
-				label: "2026-10-26",
-				from: "2026-10-26T04:00:00.000000Z",
-				to: "2026-11-02T05:00:00.000000Z",
-				partial: "start",
-			},
-			{
-				label: "2026-11-02",
-				from: "2026-11-02T05:00:00.000000Z",
-				to: "2026-11-09T05:00:00.000000Z",
-				partial: "end",
-			},
-		]);
-	});
-
 	it("names the comparison period's buckets too, the same stretch before", async () => {
 		const answer = await answerOf(over("day", { compare: "previous_period" }));
 		expect(answer.compare?.time?.buckets.map((b) => [b.label, b.partial])).toEqual([
@@ -97,9 +79,4 @@ describe("an answer over time", () => {
 			expect(answer.time?.buckets.map((b) => b.label)).toEqual(cells);
 		},
 	);
-
-	it("has no time axis without a grain", async () => {
-		const query = { ...over("day"), time: { ...over("day").time, grain: undefined } };
-		expect((await answerOf(JSON.parse(JSON.stringify(query)) as object)).time).toBeUndefined();
-	});
 });

@@ -1,3 +1,4 @@
+import { checkInput } from "../data/clean";
 import type { Env, Header } from "../data/types";
 import { bare, headerNodes } from "../layout/frame";
 import type { Scene } from "../scene/types";
@@ -30,6 +31,7 @@ export function dumbbellChart(
 	options: DumbbellOptions,
 	env: Env,
 ): Scene {
+	checkInput({ what: "rows", data: rows }, options, env, ["measure", "fromLabel", "toLabel"]);
 	const all = ordered(cleaned(rows), options.sort ?? "value");
 	if (env.sizing === true)
 		return sizingOf(env, rowRule(options, keyOver(options, env)), {

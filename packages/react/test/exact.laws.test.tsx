@@ -1,31 +1,40 @@
-import { formatExact, parseExact } from "@derive-to/dashboards-core";
 import { describe, expect, it } from "vitest";
 import { compareExact, exactDifference } from "../src/renderers/exact";
 import { decimalText, seeded } from "./generate";
 
-// Law: the browser's exact arithmetic is core's. A number tile's change against the period
-// before, and the order a table sorts amounts in, are core's exact subtraction (`exact/text.ts`,
-// read and written by `parseExact` and `formatExact`) on every generated pair of decimals, so
-// the two can never drift apart.
+// Law: the browser's arithmetic on exact decimals is exact. A number tile's change against the
+// period before, and the order a table sorts amounts in, equal a subtraction worked here by hand
+// on the digits (BigInt over the text with its point taken out), on every generated pair, so
+// neither can drift from the exact answer.
 
 const CASES = 2000;
 const placesOf = (text: string) => text.split(".")[1]?.length ?? 0;
 
-/** a − b by core: minor units at the longer scale, subtracted; its sign, and its size as text. */
-function coreDifference(a: string, b: string) {
-	const scale = Math.max(placesOf(a), placesOf(b));
-	const d = (parseExact(a, scale) ?? 0n) - (parseExact(b, scale) ?? 0n);
-	const sign = Number(d > 0n) - Number(d < 0n);
-	return { sign, size: formatExact(d < 0n ? -d : d, scale) };
+/** A decimal's digits as a whole number of units at `scale` places: its point taken out, zeros put on. */
+const unitsAt = (text: string, scale: number) =>
+	BigInt(text.replace(".", "") + "0".repeat(scale - placesOf(text)));
+
+/** A whole number of units written back with `scale` places. */
+function written(units: bigint, scale: number): string {
+	const digits = units.toString().padStart(scale + 1, "0");
+	return scale === 0 ? digits : `${digits.slice(0, -scale)}.${digits.slice(-scale)}`;
 }
 
-describe("exact arithmetic in the browser is core's", () => {
+/** a − b by hand: units at the longer scale, subtracted; its sign, and its size as text. */
+function difference(a: string, b: string) {
+	const scale = Math.max(placesOf(a), placesOf(b));
+	const d = unitsAt(a, scale) - unitsAt(b, scale);
+	const sign = Number(d > 0n) - Number(d < 0n);
+	return { sign, size: written(d < 0n ? -d : d, scale) };
+}
+
+describe("exact arithmetic in the browser", () => {
 	const random = seeded(20261120);
 	const pairs = Array.from({ length: CASES }, () => [decimalText(random), decimalText(random)]);
 
-	it("a change is core's exact subtraction, its sign and its size", () => {
+	it("a change is the exact subtraction, its sign and its size", () => {
 		for (const [a = "0", b = "0"] of pairs) {
-			const { sign, size } = coreDifference(a, b);
+			const { sign, size } = difference(a, b);
 			expect(exactDifference(a, b, "decimal"), `${a} − ${b}`).toEqual({
 				sign,
 				size: { t: "decimal", v: size },
@@ -33,16 +42,9 @@ describe("exact arithmetic in the browser is core's", () => {
 		}
 	});
 
-	it("two amounts compare as core's subtraction signs them", () => {
+	it("two amounts compare as the exact subtraction signs them", () => {
 		for (const [a = "0", b = "0"] of pairs) {
-			expect(compareExact(a, b), `${a} vs ${b}`).toBe(coreDifference(a, b).sign);
+			expect(compareExact(a, b), `${a} vs ${b}`).toBe(difference(a, b).sign);
 		}
-	});
-
-	it("an amount past 2^53 that moved by one moved by one", () => {
-		expect(exactDifference("9007199254740993", "9007199254740992", "int")).toEqual({
-			sign: 1,
-			size: { t: "int", v: "1" },
-		});
 	});
 });

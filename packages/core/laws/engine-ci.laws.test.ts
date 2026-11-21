@@ -2,7 +2,8 @@ import type { PGlite } from "@electric-sql/pglite";
 import * as fc from "fast-check";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fixtureDatabase, session } from "../conformance/pglite";
-import { EngineError, runQuery } from "../src/engine/index";
+import { EngineError, type Reader, readQuery, sqlReader } from "../src/engine/index";
+import type { ReadSession } from "../src/index";
 import { type DataRow, evaluate, OracleError, type OracleInput } from "../src/oracle/index";
 import { AGENTS, EXAMPLES, query, SOME_TASK, tasks } from "./engine-ci-domain";
 import { ciModel as model } from "./engine-ci-model";
@@ -66,9 +67,19 @@ function oracle(input: OracleInput) {
 	}
 }
 
-async function engine(db: PGlite, input: OracleInput) {
+/** The SQL reader without the split: every level read apart. */
+const apart = (s: ReadSession): Reader => {
+	const reader = sqlReader(s);
+	return { open: (input, plan) => reader.open(input, plan) };
+};
+
+async function engine(
+	db: PGlite,
+	input: OracleInput & { maxRows?: number },
+	reader: (s: ReadSession) => Reader = sqlReader,
+) {
 	try {
-		return (await runQuery(input, session(db))).answer;
+		return (await readQuery(input, reader(session(db)))).answer;
 	} catch (error) {
 		if (error instanceof EngineError) return { error: error.code };
 		throw error;
@@ -98,15 +109,20 @@ describe.each([
 		);
 	}, 120_000);
 
+	// Under a row cap, which the oracle has none of, the one read equals the reads made apart: a
+	// key without case, a distinct count through the fold join, and kept rows crowding Other's out.
 	it("cut with Other, its kept rows and Other's in one read (`engine-split.laws`)", async () => {
-		const split = splitQueries(query);
+		const split = splitQueries(query, 3);
+		const cap = fc.integer({ min: 1, max: 4 });
 		await fc.assert(
-			fc.asyncProperty(tasks, split, async (rows, q) => {
+			fc.asyncProperty(tasks, split, cap, async (rows, q, maxRows) => {
 				const withIds = rows.map((r, i) => ({ id: `t${i}`, ...r }));
 				await load(db, withIds);
 				const data = { task: withIds, agent: AGENTS };
 				const input = { model, data, query: q, principal, now: NOW, calendar };
 				expect(rounded(await engine(db, input))).toEqual(rounded(oracle(input)));
+				const capped = { ...input, maxRows };
+				expect(rounded(await engine(db, capped))).toEqual(rounded(await engine(db, capped, apart)));
 			}),
 			{ numRuns: 150 },
 		);

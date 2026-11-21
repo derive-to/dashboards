@@ -137,14 +137,6 @@ describe("a text time", () => {
 		expect(parseRangeEnd("1969-12-31T23:59:59.9999995Z")).toBe(0n);
 	});
 
-	it("is read to the microsecond, whatever its offset", () => {
-		const five = BigInt(Date.UTC(2026, 10, 9, 5)) * 1000n;
-		expect(parseTextTime("2026-11-09T05:00:00.000000Z")).toBe(five);
-		expect(parseTextTime("2026-11-09T05:00:00.000250Z")).toBe(five + 250n);
-		expect(parseTextTime("2026-11-09 00:00:00-05:00")).toBe(five);
-		expect(parseTextTime("2026-11-09 00:00:00-05")).toBe(five);
-	});
-
 	it("is exact to the microsecond across years 1 to 9999, where a float is not", () => {
 		// Hand-worked: 2300-01-01 is 330 years and 80 leap days, 120 530 days, after the epoch; 10000-01-01 is 2 932 897.
 		const day = 86_400_000_000n;
@@ -155,8 +147,18 @@ describe("a text time", () => {
 		expect(parseTextTime("0001-01-01T00:00:00+00:01")).toBeUndefined();
 	});
 
-	it("names no instant as a date alone, a time with no offset, or a day that is not real", () => {
-		const texts = ["2026-11-09", "2026-11-09T05:00:00", "2026-02-30T00:00:00Z", "soon"];
+	it("names no instant as a date alone, a time with no offset or seconds, a day that is not real, or year 0", () => {
+		const texts = [
+			"2026-11-09",
+			"2026-11-09T05:00:00",
+			"2026-01-01T12:30",
+			"2026-02-30T00:00:00Z",
+			"2026-1-01T00:00:00Z",
+			"0000-12-31T23:59:59Z",
+			"01/02/2026",
+			"infinity",
+			"soon",
+		];
 		expect(texts.filter((text) => parseTextTime(text) !== undefined)).toEqual([]);
 	});
 });

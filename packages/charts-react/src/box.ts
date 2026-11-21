@@ -85,6 +85,9 @@ export function boxOf(at: {
 			flexDirection: "column" as const,
 			flex: "1 1 auto",
 			minHeight: 0,
+			// In a host's grid or flex row the picture's width would hold the box open: it shrinks,
+			// and is measured and drawn again for the room it has.
+			minWidth: 0,
 			// A height of the picture's own, given or asked for, is the stage's, so the box is as
 			// tall as the picture and what is under it; measured, the box fills its parent.
 			height: own ? "auto" : "100%",

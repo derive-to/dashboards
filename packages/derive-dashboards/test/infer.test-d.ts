@@ -71,6 +71,21 @@ describe("deriveDashboards is typed from its options", () => {
 		// @ts-expect-error two plugins with the id "variables"
 		assertType<unknown>(deriveDashboards({ ...options, plugins: [variables, variables] }));
 	});
+
+	it("has no endpoints for a plugin that is not installed", () => {
+		const sharing = { id: "sharing", version: "0.0.0" } as const satisfies DashPlugin;
+		const dash = deriveDashboards({ ...options, plugins: [sharing] });
+		// @ts-expect-error variables is not among the plugins
+		assertType<unknown>(dash.api.variables);
+	});
+
+	it("requires an access rule on every endpoint and a can function in the options", () => {
+		// @ts-expect-error an endpoint must declare its access
+		const open = createDashEndpoint("/x", { method: "GET", parse: (i) => i, handler: () => 1 });
+		assertType<unknown>(open);
+		// @ts-expect-error access.can is required
+		assertType<unknown>(deriveDashboards({ ...options, access: {} }));
+	});
 });
 
 /** The server's own endpoints, as a typed client sees them. */

@@ -7,9 +7,8 @@ import { defineModel, type ReadSession, type WireQuery } from "../src/index";
 import { type DataRow, evaluate } from "../src/oracle/index";
 
 /**
- * A segmented query's kept rows and Other's, read in one statement per level: equal to the
- * oracle, and under a row cap to the reads made apart, also when the kept rows crowd Other's
- * out of the rows the statement reads and Other reads its own.
+ * A segmented query's kept rows and Other's, read in one statement per level, equal to the
+ * oracle. Under a row cap they equal the reads made apart (`engine-split.laws`, `engine-ci.laws`).
  */
 const model = defineModel({
 	version: 1,
@@ -71,11 +70,6 @@ function counted(): { reader: Reader; texts: string[] } {
 	return { reader: sqlReader(s), texts };
 }
 
-const apart = (): Reader => {
-	const reader = sqlReader(session(db));
-	return { open: (input, plan) => reader.open(input, plan) };
-};
-
 const query = (measure: string, limit: number, more: Partial<WireQuery> = {}): WireQuery => ({
 	kind: "aggregate",
 	source: "line",
@@ -87,13 +81,12 @@ const query = (measure: string, limit: number, more: Partial<WireQuery> = {}): W
 	...more,
 });
 
-const input = (q: WireQuery, maxRows?: number) => ({
+const input = (q: WireQuery) => ({
 	model,
 	query: q,
 	principal,
 	now: NOW,
 	calendar,
-	...(maxRows === undefined ? {} : { maxRows }),
 });
 
 const DAYS = {
@@ -103,12 +96,6 @@ const DAYS = {
 		range: { from: "2026-11-01T00:00:00Z", to: "2026-11-04T00:00:00Z" },
 	},
 };
-
-const CASES = ["line.count", "line.people"].flatMap((measure) =>
-	Array.from({ length: 5 }, (_l, l) =>
-		Array.from({ length: 12 }, (_c, c) => input(query(measure, l + 1), c + 1)),
-	).flat(),
-);
 
 describe("a split read of the kept rows and Other's", () => {
 	it.each([
@@ -131,14 +118,4 @@ describe("a split read of the kept rows and Other's", () => {
 			expect(texts).toHaveLength(1 + levels);
 		},
 	);
-
-	it("equals the reads made apart under every row cap and cut", async () => {
-		const answers = await Promise.all(
-			CASES.map(async (i) => ({
-				split: await readQuery(i, sqlReader(session(db))),
-				separate: await readQuery(i, apart()),
-			})),
-		);
-		expect(answers.map((a) => a.split)).toEqual(answers.map((a) => a.separate));
-	});
 });

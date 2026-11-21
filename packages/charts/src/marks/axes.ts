@@ -113,6 +113,10 @@ function across(place: number, at: ZeroAt) {
 export const zeroIn = (plot: Box, place: Place) =>
 	Math.min(plot.y + plot.height, Math.max(plot.y, place(0)));
 
+/** Where zero sits, when it is on the axis: what a wash under a line fills down to, else none. */
+export const zeroOn = (axis: Pick<ValueAxis, "min" | "max">, place: Place): number | undefined =>
+	axis.min > 0 || axis.max < 0 ? undefined : place(0);
+
 /** The zero line, when zero is on the axis: drawn over the marks that stand on it. */
 export function zeroLine(axis: Pick<ValueAxis, "min" | "max">, at: ZeroAt): SceneNode[] {
 	if (axis.min > 0 || axis.max < 0) return [];

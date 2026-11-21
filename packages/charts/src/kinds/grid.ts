@@ -1,3 +1,4 @@
+import { checkInput } from "../data/clean";
 import type { Env, Header, Measure, TimeX } from "../data/types";
 import { bare, headerNodes } from "../layout/frame";
 import type { Scene } from "../scene/types";
@@ -34,6 +35,7 @@ export type GridOptions = Header & {
 
 /** A heatmap of one measure by two fields. */
 export function gridChart(given: GridData, options: GridOptions, env: Env): Scene {
+	checkInput({ what: "grid", data: given }, options, env, ["measure"]);
 	const clean = cleaned(given);
 	if (env.sizing === true) {
 		// Fitting a grid over time to a width merges its columns, never its rows.

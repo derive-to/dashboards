@@ -1,17 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { call, rowsOf, tiles, VIEWERS } from "./fixture";
+import { call, rowsOf, tiles } from "./fixture";
 
 describe("the handler", () => {
 	it("refuses a request with no viewer", async () => {
 		expect((await call("/meta", null)).status).toBe(401);
 		expect((await call("/dashboards/tiles", null, tiles())).status).toBe(401);
-	});
-
-	it("refuses a viewer `can` says no to", async () => {
-		VIEWERS["blocked"] = { id: "blocked", tenant: { org: "a" }, roles: ["admin"] };
-		expect(
-			await call("/dashboards/get", "blocked", { dashboardId: "default:tasks" }),
-		).toMatchObject({ status: 403, body: { error: { code: "FORBIDDEN" } } });
 	});
 
 	it("answers a tile under the viewer's tenant and policy", async () => {

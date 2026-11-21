@@ -1,7 +1,7 @@
 import type { TilesRequest } from "@derive-to/dashboards-core";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Dashboard, DashboardsProvider, formatCell } from "../src/index";
+import { Dashboard, DashboardsProvider } from "../src/index";
 import { fakeClient } from "./fake";
 
 afterEach(cleanup);
@@ -203,18 +203,5 @@ describe("filters and rows", () => {
 		expect(await within(panel).findByText("Fix login")).toBeTruthy();
 		fireEvent.click(within(panel).getByRole("button", { name: "Show more" }));
 		expect(await within(panel).findByText("Ship export")).toBeTruthy();
-	});
-});
-
-describe("formatCell", () => {
-	it("formats exact values from their digits, past what a float holds", () => {
-		expect(
-			formatCell(
-				{ t: "decimal", v: "12345678901234567.89" },
-				{ type: "decimal", unit: "USD" },
-				{ locale: "en-US" },
-			),
-		).toBe("$12,345,678,901,234,567.89");
-		expect(formatCell(null)).toBe("–");
 	});
 });

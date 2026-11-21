@@ -10,11 +10,19 @@ import type { Point } from "./lines";
 
 type At = { x: number; y: number };
 
-/** How a thing along a path is read: where it stands across, and each height it has (a line's point has one, a band's place two). */
-type Read<T> = { x: (item: T) => number; ys: readonly ((item: T) => number)[] };
+/**
+ * How a thing along a path is read: where it stands across, each height it has (a line's point
+ * has one, a band's place two), and how many pixels wide a thinning column is: one, unless the
+ * mark budget asks for wider (`marks/budget.ts`).
+ */
+export type Read<T> = {
+	x: (item: T) => number;
+	ys: readonly ((item: T) => number)[];
+	step?: number;
+};
 
-/** The pixel column a thing stands in. */
-const columnOf = <T>(item: T, read: Read<T>) => Math.floor(read.x(item));
+/** The thinning column a thing stands in. */
+const columnOf = <T>(item: T, read: Read<T>) => Math.floor(read.x(item) / (read.step ?? 1));
 
 /** The runs of things between breaks, in order. */
 function runsIn<T>(items: readonly (T | undefined)[]): T[][] {
@@ -122,8 +130,12 @@ function shown<T>(runs: readonly T[][], read: Read<T>): T[][] {
 	return [...out, ...reaching(inside, read)];
 }
 
-/** Things in their order across, a break (nothing) between two runs, thinned to what the pixels can show. */
-function thin<T>(items: readonly (T | undefined)[], read: Read<T>): (T | undefined)[] {
+/**
+ * Things in their order across, a break (nothing) between two runs, thinned to what the pixels
+ * can show. The one thinning every path goes through: points, a band's paired edges, or places
+ * read straight from a stack before any point is made of them.
+ */
+export function thin<T>(items: readonly (T | undefined)[], read: Read<T>): (T | undefined)[] {
 	const runs = shown(
 		runsIn(items).map((run) => thinnedRun(run, read)),
 		read,
@@ -131,36 +143,16 @@ function thin<T>(items: readonly (T | undefined)[], read: Read<T>): (T | undefin
 	return runs.flatMap((run, i): (T | undefined)[] => (i === 0 ? run : [undefined, ...run]));
 }
 
-const POINT: Read<At> = { x: (point) => point.x, ys: [(point) => point.y] };
-
 /**
  * The points a path is drawn through, for points in their order across with a break (nothing)
- * wherever a line stops: in each pixel column each unbroken piece keeps its first, least, most
- * and last points. A line with no more than two points to a pixel column comes back whole.
+ * wherever a line stops: in each thinning column (a pixel wide, or `step`) each unbroken piece
+ * keeps its first, least, most and last points. A line with no more than two points to a column
+ * comes back whole.
  */
-export const thinned = (points: readonly Point[]): Point[] => thin(points, POINT);
+export const thinned = (points: readonly Point[], step = 1): Point[] =>
+	thin(points, { x: (point: At) => point.x, ys: [(point: At) => point.y], step });
 
-/** A place along a band: its upper and its lower edge there. */
-type Edges = { top: At; bottom: At };
-
-const EDGES: Read<Edges> = {
-	x: (place) => place.top.x,
-	ys: [(place) => place.top.y, (place) => place.bottom.y],
-};
-
-/**
- * A band's two edges, place for place, thinned together so they still pair: in each pixel
- * column each unbroken piece keeps its first and last places and the least and the most of
- * each edge. A place where either edge is missing is a break.
- */
-export function thinnedBand(
-	top: readonly Point[],
-	bottom: readonly Point[],
-): { top: Point[]; bottom: Point[] } {
-	const places = top.map((upper, i): Edges | undefined => {
-		const lower = bottom[i];
-		return upper === undefined || lower === undefined ? undefined : { top: upper, bottom: lower };
-	});
-	const kept = thin(places, EDGES);
-	return { top: kept.map((place) => place?.top), bottom: kept.map((place) => place?.bottom) };
-}
+/** The most places a line keeps in a thinning column: its first, least, most and last. */
+export const LINE_KEPT = 4;
+/** The most places a band keeps in a thinning column: its first and last, and the least and most of each edge. */
+export const BAND_KEPT = 6;

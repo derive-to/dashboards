@@ -1,5 +1,6 @@
 import { keyOf, type Named, pairKey } from "../data/rows";
 import type { Env, Measure } from "../data/types";
+import { shapesFor } from "../marks/budget";
 import type { Box } from "../scene/types";
 import { widest } from "../text/measure";
 import { LINE, MARK, TEXT } from "../theme";
@@ -54,6 +55,8 @@ export function layoutOf(data: GridData, options: GridOptions, env: Env): GridLa
 		data.rows.map((row) => row.label),
 		{
 			...rowRule(options),
+			// A row draws a cell a column: no more rows than the picture's mark budget has cells for.
+			cap: Math.max(1, Math.floor(shapesFor(env.width) / Math.max(1, data.columns.length))),
 			...(options.rowTitle === undefined ? {} : { also: [options.rowTitle] }),
 		},
 		env,

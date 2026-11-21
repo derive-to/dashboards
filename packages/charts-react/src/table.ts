@@ -72,6 +72,8 @@ function matrixTable(
 			const [item] = stop.items;
 			if (stop.cell !== undefined && item !== undefined) cells[stop.cell[1]] = cellText(item);
 		}
+		// A series not drawn has no stops, and its values are written as the row is read.
+		for (const c of matrix.columns.keys()) cells[c] ??= matrix.cell?.(r, c);
 		return { ...head, cells };
 	};
 	return {

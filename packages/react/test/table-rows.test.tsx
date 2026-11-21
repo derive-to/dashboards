@@ -3,7 +3,6 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ENGLISH } from "../src/messages";
 import { TableTile } from "../src/renderers/index";
-import { CARDS_UNDER, fitOf } from "../src/renderers/table-fit";
 import { drawnOf, ROWS_DRAWN } from "../src/renderers/table-measure";
 
 afterEach(() => {
@@ -157,7 +156,7 @@ describe("a table's rows", () => {
 	it("are every row of a table at the limit", () => {
 		const rows = long(ROWS_DRAWN - 2);
 		const order = rows.map((_, place) => place);
-		expect(drawnOf(order, rows, ROWS_DRAWN)).toBe(order);
+		expect(drawnOf(order, rows, ROWS_DRAWN)).toEqual(order);
 		expect(drawnOf(order, rows, 10)).toHaveLength(12);
 	});
 });
@@ -177,6 +176,15 @@ describe("a table whose columns do not fit its tile", () => {
 		boxOf({ needs: 470, inside: 470 });
 		view.rerender(tileOf(answer));
 		expect(layout()).toEqual({ cards: false, sorts: 3, labels: [], roles: new Set([null]) });
+	});
+
+	it.each([
+		[479, "cards"],
+		[480, "scroll"],
+	])("is drawn, in a box %i wide, as %s", (inside, fit) => {
+		boxOf({ needs: 900, inside });
+		render(tileOf(answer));
+		expect(screen.getByRole("table").dataset.layout).toBe(fit);
 	});
 
 	it("keeps its columns in a tile that is not narrow, and says it scrolls sideways", () => {
@@ -219,17 +227,5 @@ describe("a table's bars and shading", () => {
 		cleanup();
 		render(tile({ rows, display: { bars: ["m1"], heat: ["m2"] }, queries: OWN_IDS }));
 		expect(drawn()).toEqual({ bars: 2, shaded: 2 });
-	});
-});
-
-describe("how a table is drawn in its room", () => {
-	it.each([
-		[false, 200, "columns"],
-		[false, 900, "columns"],
-		[true, 479, "cards"],
-		[true, CARDS_UNDER, "scroll"],
-		[true, 1200, "scroll"],
-	] as const)("columns wider than the box: %s, in a box %i wide, is %s", (over, width, fit) => {
-		expect(fitOf(over, width)).toBe(fit);
 	});
 });

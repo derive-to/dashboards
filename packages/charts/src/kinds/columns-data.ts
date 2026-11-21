@@ -1,6 +1,6 @@
 import { least } from "../data/range";
 import type { Series, TimeX, Value } from "../data/types";
-import { stackHeights } from "../layout/stack";
+import { type Stack, stackOf } from "../layout/stack";
 
 // More buckets than pixels. A column narrower than a pixel cannot be drawn: ten thousand of
 // them would lie over one another. So where a bucket's own column would be under a pixel wide,
@@ -136,10 +136,20 @@ export function mergedSeries(series: readonly Series[], merge: Merge, stack: boo
 	});
 }
 
+/** The series as their columns are drawn (a value a column), and their stack when they stack. */
+export type DrawnColumns = { series: Series[]; stack: Stack | undefined };
+
+/** The series drawn in some columns, stacked once when they stack. */
+export function drawnIn(series: readonly Series[], merge: Merge, stack: boolean): DrawnColumns {
+	const drawn = mergedSeries(series, merge, stack);
+	const values = drawn.map((s) => s.values);
+	return { series: drawn, stack: stack ? stackOf(values, merge.slots.length) : undefined };
+}
+
 /** Every height the axis must reach: the stacks' ends, or each bar's own value. */
-export function heightsOf(series: readonly Series[], stack: boolean, places: number): number[] {
-	const values = series.map((s) => s.values);
-	return stack ? stackHeights(values, places) : values.flat().filter((v) => v !== null);
+export function heightsOf(drawn: DrawnColumns): number[] {
+	if (drawn.stack !== undefined) return [...drawn.stack.reach];
+	return drawn.series.flatMap((s) => s.values).filter((v) => v !== null);
 }
 
 /** How many buckets a column holds, when every column holds as many; nothing when they differ. */

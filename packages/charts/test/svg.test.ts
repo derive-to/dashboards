@@ -29,15 +29,16 @@ describe("the SVG", () => {
 	});
 
 	it("stands alone with a theme: every token is written as its colour, ids take the prefix", () => {
-		const svg = renderSvg(picture([10, 20, 30]), { theme: THEMES.dark, id: "one" });
+		// From zero, so the line has its wash, whose fade has an id.
+		const svg = renderSvg(picture([0, 20, 30]), { theme: THEMES.dark, id: "one" });
 		expect(svg).not.toContain("var(--dd-");
 		expect(svg).toContain(THEMES.dark["--dd-series-1"]);
 		expect(svg).toContain('id="one-f0"');
 	});
 
 	it("gives two pictures with no prefix their own ids, and the same picture the same ones", () => {
-		const one = renderSvg(picture([1, 2, 3]));
-		expect(idOf(one)).not.toBe(idOf(renderSvg(picture([3, 2, 1]))));
-		expect(renderSvg(picture([1, 2, 3]))).toBe(one);
+		const one = renderSvg(picture([0, 2, 3]));
+		expect(idOf(one)).not.toBe(idOf(renderSvg(picture([3, 2, 0]))));
+		expect(renderSvg(picture([0, 2, 3]))).toBe(one);
 	});
 });

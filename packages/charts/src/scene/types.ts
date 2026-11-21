@@ -215,6 +215,8 @@ export type Hover = {
 		heading?: string;
 		/** All cells are stops in row order, including empty cells (a navigable heatmap). */
 		rowMajor?: boolean;
+		/** A cell no stop holds (a series the chart had no room to draw), its value written when read. */
+		cell?: (row: number, column: number) => string | undefined;
 	};
 };
 

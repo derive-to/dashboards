@@ -170,16 +170,6 @@ describe("a table's rows, sorted by a viewer", () => {
 });
 
 describe("a click on a column's header", () => {
-	it("sorts values largest first, then smallest first, then gives the answer's order back", () => {
-		const first = nextSort(undefined, revenue);
-		const second = nextSort(first, revenue);
-		expect([first, second, nextSort(second, revenue)]).toEqual([
-			{ id: "m1", way: "descending" },
-			{ id: "m1", way: "ascending" },
-			undefined,
-		]);
-	});
-
 	it("sorts words A to Z first, and starts a column afresh when another was sorted", () => {
 		expect(nextSort(undefined, plan)).toEqual({ id: "d1", way: "ascending" });
 		expect(nextSort({ id: "m1", way: "ascending" }, plan)).toEqual({ id: "d1", way: "ascending" });

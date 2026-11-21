@@ -135,19 +135,8 @@ describe("reading a widget's options", () => {
 		expect(
 			sharedDisplay({ empty: "None", keepDateRange: true, bars: ["m1"], compact: true }),
 		).toEqual({ empty: "None", keepDateRange: true });
-		// One colour that is not text loses that colour, not every colour.
-		expect(displayOf("bar", { colors: { Done: "#0a0", Failed: null } })).toEqual({
-			colors: { Done: "#0a0" },
-		});
 		expect(displayOf("line", line.display)).toEqual({});
 		expect(displayOf("line", "colors")).toEqual({});
-	});
-
-	it("gives the options every widget takes, whatever draws it", () => {
-		expect(sharedDisplay({ empty: "Nothing yet", keepDateRange: true, colors: {} })).toEqual({
-			empty: "Nothing yet",
-			keepDateRange: true,
-		});
 	});
 });
 

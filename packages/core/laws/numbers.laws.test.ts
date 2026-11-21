@@ -72,6 +72,7 @@ describe("a tick of money", () => {
 
 	it("reads $15,000T for fifteen thousand trillion dollars, where a plain number reads 1.5E16", () => {
 		expect(en.tick(1.5e16, { unit: "USD" })).toBe("$15,000T");
+		expect(en.tick(5e15, { unit: "USD" })).toBe("$5000T");
 		expect(en.tick(1.5e16)).toBe("1.5E16");
 	});
 });

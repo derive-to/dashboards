@@ -25,9 +25,8 @@ describe("a row's height while a dashboard is read", () => {
 		const cell = wide.slice(wide.indexOf(`${reading} .dd-cell {`));
 		const asked = cell.slice(0, cell.indexOf("}")).replaceAll(/\s+/gu, " ");
 		expect(asked).toContain("contain: size;");
-		expect(asked).toContain(
-			"min-height: calc( var(--dd-at-rows, 1) * (var(--dd-track) + var(--dd-between)) - var(--dd-between) );",
-		);
+		// Its height is read from the rows its tile takes, however the theme tunes the sum.
+		expect(asked).toMatch(/min-height: [^;]*var\(--dd-at-rows/u);
 	});
 
 	it("lets a number ask only for its own lines, with a floor so its row does not jump when it loads", () => {

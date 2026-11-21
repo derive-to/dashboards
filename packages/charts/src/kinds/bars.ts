@@ -1,3 +1,4 @@
+import { checkInput } from "../data/clean";
 import type { Env, Header, Measure } from "../data/types";
 import { bare, headerNodes } from "../layout/frame";
 import type { Scene } from "../scene/types";
@@ -30,6 +31,7 @@ export type BarOptions = Header & {
 
 /** Ranked bars of one measure by category. */
 export function barChart(rows: readonly BarRow[], options: BarOptions, env: Env): Scene {
+	checkInput({ what: "rows", data: rows }, options, env, ["measure"]);
 	const { measure, focus } = options;
 	const all = ordered(cleaned(rows), options.sort);
 	if (env.sizing === true) {

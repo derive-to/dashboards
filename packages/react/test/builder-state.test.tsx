@@ -19,7 +19,7 @@ function must<T>(value: T | undefined): T {
 const start = () => b.addMeasure(META, b.emptyBuilder(), "task.count");
 
 describe("the builder's state", () => {
-	it("starts a query on the first measure's source, over its time field's last 30 days", () => {
+	it("starts a query on the first measure's source, over its time field's last 7 days", () => {
 		const state = start();
 		expect(state.query).toEqual({
 			kind: "aggregate",

@@ -106,8 +106,3 @@ export type ServerCallInput = {
 	request?: Request;
 	viewer?: Viewer;
 };
-
-/** The shape of the entry function, `deriveDashboards(options)`. */
-export type CreateDash = <const O extends DashOptions>(
-	options: O & { plugins?: UniqueIds<O["plugins"]> },
-) => Dash<O>;

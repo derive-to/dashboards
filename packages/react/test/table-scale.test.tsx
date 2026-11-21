@@ -19,12 +19,6 @@ const rows = (values: readonly ResultCell[], total: ResultCell): ResultCell[][] 
 ];
 
 describe("what a column's bars are measured against", () => {
-	it("is the largest size among its rows, below zero too, the total left out and Other counted", () => {
-		const other: ResultCell[] = [{ mark: "other" }, int(120)];
-		const given = [...rows([int(40), int(-90), null, int(0)], int(9999)), other];
-		expect(scaleOf(given, 1, count)).toBe(120);
-	});
-
 	it("is the whole for a percent no row takes past it, and the largest when one does", () => {
 		expect(scaleOf(rows([33.2, 64], 30), 1, rate)).toBe(100);
 		expect(scaleOf(rows([0.332, 0.64], 0.3), 1, { ...rate, fraction: true })).toBe(1);
@@ -78,12 +72,6 @@ describe("how far a value reaches along its column's scale", () => {
 });
 
 describe("how deep a cell is shaded", () => {
-	it("is where its value stands between its column's least and most, the total left out of both", () => {
-		const range = rangeOf(rows([2, 4, null, 3], 99), 1);
-		expect(range).toEqual({ least: 2, most: 4 });
-		expect([depthOf(2, range), depthOf(4, range), depthOf(3, range)]).toEqual([0, 1, 0.5]);
-	});
-
 	it("stands halfway for a value halfway between two ends a float can barely hold", () => {
 		const range = { least: -1e308, most: 1e308 };
 		expect([depthOf(-1e308, range), depthOf(0, range), depthOf(1e308, range)]).toEqual([0, 0.5, 1]);

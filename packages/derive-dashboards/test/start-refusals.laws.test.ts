@@ -21,8 +21,17 @@ const plugin = (id: string) => ({ id, version: "0.0.0" });
 const layout = [{ widget: "byStaus", x: 0, y: 0, w: 6, h: 4 }];
 const tabs = [{ id: "main", title: "Overview", layout }];
 
-/** One way to get each start check wrong, the code it is refused with, and a path it names. */
-const CASES: [string, Record<string, unknown>, string, readonly (string | number)[]][] = [
+/**
+ * One way to get each start check wrong, the code it is refused with, a path it names, and where
+ * a host reads it, the words it says.
+ */
+const CASES: [
+	string,
+	Record<string, unknown>,
+	string,
+	readonly (string | number)[],
+	(string | RegExp)?,
+][] = [
 	["a misspelt option", { secrt: "x".repeat(40) }, "OPTIONS_INVALID", []],
 	["a nested misspelt option", { cache: { quantm: 60 } }, "OPTIONS_INVALID", ["cache"]],
 	["a cache quantum of 0", { cache: { quantum: 0 } }, "OPTIONS_INVALID", ["cache", "quantum"]],
@@ -33,7 +42,13 @@ const CASES: [string, Record<string, unknown>, string, readonly (string | number
 		"MODEL_INVALID",
 		["model", "sources"],
 	],
-	["a missing connection", { connections: {} }, "CONNECTIONS_INVALID", ["connections", "main"]],
+	[
+		"a missing connection",
+		{ connections: {} },
+		"CONNECTIONS_INVALID",
+		["connections", "main"],
+		'The model reads "main", which `connections` does not have.',
+	],
 	[
 		"a connection that is not one",
 		{ connections: { main: { query: 1 } } },
@@ -60,9 +75,10 @@ const CASES: [string, Record<string, unknown>, string, readonly (string | number
 	],
 	[
 		"a plugin named like a call",
-		{ plugins: [plugin("cache")] },
+		{ plugins: [plugin("meta")] },
 		"PLUGIN_ID_INVALID",
 		["plugins", 0, "id"],
+		/"meta" is a name the library uses/u,
 	],
 	[
 		"two dashboards with one key",
@@ -86,6 +102,13 @@ const CASES: [string, Record<string, unknown>, string, readonly (string | number
 		{ dashboards: [{ key: "o", document: { ...doc, lock: [] } }] },
 		"DOCUMENT_INVALID",
 		[],
+	],
+	[
+		"a document with a blank title",
+		{ dashboards: [{ key: "bad", document: { ...doc, meta: { title: "" } } }] },
+		"DOCUMENT_INVALID",
+		["meta", "title"],
+		'The dashboard "bad" is not a valid document: meta.title',
 	],
 	[
 		"a widget of no renderer's kind",
@@ -120,7 +143,7 @@ const REGISTERED = new Set([...Object.keys(START_REFUSALS), "DOCUMENT_INVALID"])
 describe("every start-up refusal", () => {
 	it.each(CASES)(
 		"%s: is a StartError with a registered code, naming the path",
-		(_name, extra, code, path) => {
+		(_name, extra, code, path, says = "") => {
 			const error = thrown(extra);
 			expect(error).toBeInstanceOf(StartError);
 			expect(REGISTERED.has(code)).toBe(true);
@@ -129,6 +152,7 @@ describe("every start-up refusal", () => {
 				// oxlint-disable-next-line typescript/no-unsafe-assignment -- an asymmetric matcher is typed any by Vitest
 				issues: expect.arrayContaining([expect.objectContaining({ path })]),
 			});
+			expect(String(error)).toMatch(says);
 		},
 	);
 
