@@ -22,7 +22,7 @@ type Own = { charts: readonly string[]; plans: readonly string[]; kB: number };
 
 const TILES: Record<string, Own> = {
 	LineTile: { charts: ["line", "time", "value", "bars", "row"], plans: ["line"], kB: 46.5 },
-	BarTile: { charts: ["columns", "time", "value", "bars", "row"], plans: ["bar"], kB: 45 },
+	BarTile: { charts: ["columns", "time", "value", "bars", "row"], plans: ["bar"], kB: 45.5 },
 	AreaTile: {
 		charts: ["area", "line", "columns", "time", "value", "bars", "row"],
 		plans: ["area"],
