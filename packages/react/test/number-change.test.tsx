@@ -133,6 +133,37 @@ describe("the change against the period before", () => {
 		);
 	});
 
+	it("does not name a period longer than the answer's own as the one just before it", () => {
+		// Three days of slack, which a month needs, called four days "the 4 days before" a single day.
+		const day = { from: "2026-11-20T00:00:00Z", to: "2026-11-21T00:00:00Z" };
+		const four = { from: "2026-11-16T00:00:00Z", to: "2026-11-20T00:00:00Z" };
+		expect(said(REVENUE, decimal("11"), { was: decimal("10"), range: four, own: day }).text).toBe(
+			"↑ up 10% from 10",
+		);
+		cleanup();
+		const week = { from: "2026-11-14T00:00:00Z", to: "2026-11-21T00:00:00Z" };
+		const ten = { from: "2026-11-04T00:00:00Z", to: "2026-11-14T00:00:00Z" };
+		expect(said(REVENUE, decimal("11"), { was: decimal("10"), range: ten, own: week }).text).toBe(
+			"↑ up 10% from 10",
+		);
+	});
+
+	it("names the day before a day the clocks made an hour longer, and the month before a longer month", () => {
+		// New York's 1 November 2026 is 25 hours long.
+		const long = { from: "2026-11-01T04:00:00Z", to: "2026-11-02T05:00:00Z" };
+		const eve = { from: "2026-10-31T04:00:00Z", to: "2026-11-01T04:00:00Z" };
+		expect(said(REVENUE, decimal("11"), { was: decimal("10"), range: eve, own: long }).text).toBe(
+			"↑ up 10% from 10 the day before",
+		);
+		cleanup();
+		// March is three days longer than the February before it.
+		const march = { from: "2026-03-01T00:00:00Z", to: "2026-04-01T00:00:00Z" };
+		const february = { from: "2026-02-01T00:00:00Z", to: "2026-03-01T00:00:00Z" };
+		expect(
+			said(REVENUE, decimal("11"), { was: decimal("10"), range: february, own: march }).text,
+		).toBe("↑ up 10% from 10 in the 4 weeks before");
+	});
+
 	it("names a year as a year", () => {
 		const own = { from: "2026-01-01T00:00:00Z", to: "2027-01-01T00:00:00Z" };
 		const before = { from: "2025-01-01T00:00:00Z", to: "2026-01-01T00:00:00Z" };
@@ -146,10 +177,11 @@ describe("a change too small, or of values that are no numbers", () => {
 	it.each([
 		["a hundredth of a point", 0.4201, 0.42, "↑ up 0.01 pts from 42%"],
 		["four hundredths down", 0.4196, 0.42, "↓ down 0.04 pts from 42%"],
-		["a thousandth of a point", 0.42001, 0.42, "↑ up 0.001 pts from 42%"],
+		["a thousandth of a point", 0.42001, 0.42, "↑ up less than 0.01 pts from 42%"],
+		["a ten-millionth of a point", 0.440000001, 0.44, "↑ up less than 0.01 pts from 44%"],
 		["a twentieth, the least written to a tenth", 0.4205, 0.42, "↑ up 0.1 pts from 42%"],
 	])(
-		"writes a rate's move of %s to the figures that show it, never as 0 pts",
+		"writes a rate's move of %s to the figures a reader takes in, never as 0 pts and never as 1E−7 pts",
 		(_what, now, was, text) => {
 			expect(said(RATE, now, { was }).text).toBe(text);
 		},
@@ -159,6 +191,19 @@ describe("a change too small, or of values that are no numbers", () => {
 		const { moved } = said(RATE, 0.442, { was: 0.42 });
 		expect(moved?.getAttribute("title")).toBe("+2.2 pts");
 	});
+
+	it.each([
+		["past a tenth", 0.4427, 0.42, "↑ up 2.3 pts from 42%", "+2.27 pts"],
+		["too small to write", 0.42001, 0.42, "↑ up less than 0.01 pts from 42%", "+0.001 pts"],
+		["a ten-millionth", 0.440000001, 0.44, "↑ up less than 0.01 pts from 44%", "+0.0000001 pts"],
+	])(
+		"keeps a rate's exact change, %s, a pointer away: the line rounds it, its title does not",
+		(_what, now, was, text, title) => {
+			const line = said(RATE, now, { was });
+			expect(line.text).toBe(text);
+			expect(line.moved?.getAttribute("title")).toBe(title);
+		},
+	);
 
 	it("says No change for two floats that differ only past their twelfth figure: one number, written twice", () => {
 		const average: ResultColumn = { id: "m1", role: "measure", label: "Average", type: "float" };
@@ -179,6 +224,19 @@ describe("a change too small, or of values that are no numbers", () => {
 	it("draws no line when what it was is no number", () => {
 		const average: ResultColumn = { id: "m1", role: "measure", label: "Average", type: "float" };
 		expect(said(average, 5, { was: Number.NaN }).text).toBeUndefined();
+	});
+
+	it("says the amount where the share is a hundredfold or more, which no reader takes in as a percent", () => {
+		// 9,900% is still a share a reader can hold; from there on the amount says more.
+		expect(said(REVENUE, decimal("100"), { was: decimal("1") }).text).toBe("↑ up 9,900% from 1");
+		cleanup();
+		expect(said(REVENUE, decimal("101"), { was: decimal("1") }).text).toBe("↑ up 100 from 1");
+		cleanup();
+		const average: ResultColumn = { id: "m1", role: "measure", label: "Average", type: "float" };
+		// A move from next to nothing was written as a percent of 300 digits.
+		const line = said(average, 1, { was: 1e-300 });
+		expect(line.text).toMatch(/^↑ up 1 from /u);
+		expect(line.text).not.toContain("%");
 	});
 
 	it("says the amount where the share is past what a number holds", () => {
@@ -210,5 +268,26 @@ describe("the change line's words", () => {
 		expect(line?.textContent).toBe("↑ up gegenüber 3,189: 14%");
 		// The size is still the part set apart, wherever the sentence puts it.
 		expect(line?.querySelector(".dd-number-moved")?.textContent).toBe("14%");
+	});
+
+	it("set the size apart, not its figures inside what the number moved from", () => {
+		// From −17 to nothing moved by 17: the sentence says "−17" first, which holds "17" too.
+		const messages = {
+			...ENGLISH,
+			changeSeen: (m: { size: string; was: string }) => `gegenüber ${m.was}: ${m.size}`,
+		};
+		const { container } = render(
+			<NumberTile
+				answer={answer(REVENUE, decimal("0"), { was: decimal("-17") })}
+				widget={{ kind: "number", title: "Revenue", queries: {} }}
+				locale="en-US"
+				messages={messages}
+			/>,
+		);
+		const line = container.querySelector(".dd-number-before");
+		expect(line?.textContent).toBe("↑ up gegenüber −17: 17");
+		const moved = line?.querySelector(".dd-number-moved");
+		expect(moved?.textContent).toBe("17");
+		expect(moved?.previousSibling?.textContent).toBe("gegenüber −17: ");
 	});
 });

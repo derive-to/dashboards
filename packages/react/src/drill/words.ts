@@ -95,6 +95,8 @@ export type DrillMessages = {
 	changeUp: string;
 	changeDown: string;
 	changePoints: (size: string) => string;
+	/** A move too small to write, by the least that is written: "less than 0.01 pts". */
+	changeUnder: (least: string) => string;
 	/**
 	 * The line under a headline number when it moved, as it is seen after its arrow: how far
 	 * (`size`), from what (`was`), and over which period when that is the one just before
@@ -150,11 +152,11 @@ export const compareGroupLabel = (group: string) => `${group} · Compare groups`
 export const trendWindowLabel = (period: string) =>
 	`Chart covers ${period}. The total above covers all dates.`;
 
-/** The period just before, by its length: whole weeks where it is, else days. */
 /** What a number moved from, and over which period when that is the one just before: "from 3,189 in the 13 weeks before". */
 const fromBefore = (was: string, days: number | undefined) =>
 	days === undefined ? `from ${was}` : `from ${was} ${spanBefore(days)}`;
 
+/** The period just before, by its length: whole weeks where it is, else days. */
 function spanBefore(days: number): string {
 	if (days === 1) return "the day before";
 	if (days === 365 || days === 366) return "in the year before";
@@ -219,6 +221,7 @@ export const ENGLISH_DRILL: DrillMessages = {
 	changeUp: "up",
 	changeDown: "down",
 	changePoints: (size) => `${size} pts`,
+	changeUnder: (least) => `less than ${least}`,
 	changeSeen: ({ size, was, days }) => `${size} ${fromBefore(was, days)}`,
 	changeSaid: ({ way, size, exact, was, days }) =>
 		`${way} ${size}${exact === undefined ? "" : ` (${exact})`} ${fromBefore(was, days)}`,

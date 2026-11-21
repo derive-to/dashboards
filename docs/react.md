@@ -269,20 +269,23 @@ before and the change. A number tile that reads the period before says how the n
 against it, under the number: which way (an arrow, and the word for a screen reader), by how
 much, from what, and over which period when it is the one just before ("↑ 14% from 3,189 in the
 13 weeks before"). An amount's change is said as a share of where it was, a rate's in points
-("↑ 2.2 pts from 42%"), and from nothing, or where the share is too small or too large to
-write, as the amount ("↑ 17 from 0"). A rate's change is to a tenth of a point, and a smaller
-move is written to the figures that show it ("↑ 0.01 pts"), never as "0 pts". The exact change
-is a pointer away and in the mark's name: an amount's as an amount ("+462"), a rate's in points
-too. Two floats that differ only past their twelfth figure did not move ("No change from 0.3").
-A value that is no number (NaN, an infinity), or a move past what a float holds, gets no arrow:
-the line says only what the value was ("Before: 5"), and nothing when that is no number either.
-The period is named only when it is the one just before: about as long as the answer's own and
-ending where that starts, or up to a day short for an answer that runs to now. A click on the
-line drills the period before. Its words are whole sentences a translator can reorder:
+("↑ 2.2 pts from 42%"), and from nothing, or where the share is under a twentieth of a percent
+or a hundredfold and more (10,000%), as the amount ("↑ 17 from 0"). A rate's change is to a
+tenth of a point, a smaller move to a hundredth ("↑ 0.01 pts"), and one smaller than that reads
+"↑ less than 0.01 pts", never "0 pts". The exact change is a pointer away and in the mark's
+name: an amount's as an amount ("+462"), a rate's in points to six figures ("+2.27 pts" where
+the line says 2.3). Two floats that differ only past their twelfth figure did not move ("No
+change from 0.3"). A value that is no number (NaN, an infinity), or a move past what a float
+holds, gets no arrow: the line says only what the value was ("Before: 5"), and nothing when
+that is no number either. The period is named only when it is the one just before: it ends
+where the answer's own starts (up to a day short for an answer that runs to now), and the
+answer is as many days long as lie between their starts, to the day under four weeks and
+within three days from there up, as one month is to the next. A click on the line drills the
+period before. Its words are whole sentences a translator can reorder:
 `messages.changeSeen({ size, was, days })` is the line after its arrow, with the size set apart
 wherever the sentence puts it; `changeSaid({ way, size, exact, was, days })` is the same for a
 screen reader; `changeNone({ was, days })` is the line when nothing moved; `changeUp`,
-`changeDown` and `changePoints` are the words inside them.
+`changeDown`, `changePoints` and `changeUnder` are the words inside them.
 
 ### 2. Place the parts
 
