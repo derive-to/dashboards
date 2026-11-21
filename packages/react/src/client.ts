@@ -162,14 +162,15 @@ export function createDashboardsClient<S extends DashboardsServer = DashboardsSe
 	const doFetch = options.fetch ?? globalThis.fetch.bind(globalThis);
 	const reader = readerOf(options.schemas);
 	const request = async (path: string, body: unknown, signal?: AbortSignal) => {
-		const response = await doFetch(`${base}${path}`, {
+		const url = `${base}${path}`;
+		const response = await doFetch(url, {
 			method: body === undefined ? "GET" : "POST",
 			credentials: "same-origin",
 			headers: { "content-type": "application/json", ...options.headers?.() },
 			...(body === undefined ? {} : { body: JSON.stringify(body) }),
 			...(signal === undefined ? {} : { signal }),
 		});
-		checkContract(response, options.schemas);
+		checkContract(response, options.schemas, url);
 		return response;
 	};
 	async function fetchJson(path: string, body?: unknown, signal?: AbortSignal): Promise<unknown> {

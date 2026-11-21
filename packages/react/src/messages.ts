@@ -62,6 +62,12 @@ export type Messages = ReviewMessages &
 		serverUnreachable: string;
 		/** A dashboard already shown, while the server cannot be reached. */
 		dashboardUnreachable: string;
+		/**
+		 * A dashboard already shown, when reading it again met a sign-in layer turning the viewer
+		 * away (a 401, a 403 or a redirect with no handler behind it): the session may have ended.
+		 * It does not update until the viewer signs in again.
+		 */
+		dashboardSignedOutShown: string;
 		/** A dashboard this viewer cannot find: never published, removed, or not shared with them. */
 		dashboardMissing: string;
 		rowsFailed: string;

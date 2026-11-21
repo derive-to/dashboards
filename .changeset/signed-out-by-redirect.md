@@ -1,0 +1,7 @@
+---
+"derive-dashboards": patch
+---
+
+A viewer whose session ended is told so, also where the sign-in layer redirects instead of answering 401. Most sign-in layers send a signed-out request to a sign-in page, which the browser follows, so the client got that page back: a 200 of HTML with no `dd-contract` header. It was read as a proxy stripping the header (`CONTRACT_MISMATCH`), or, with `schemas`, as an answer that did not parse, and the viewer was offered a "Try again" that could never pass. An answer with no `dd-contract` header that was redirected, that is a redirect `fetch` did not follow (`redirect: "manual"`, an opaque redirect, a 3xx), or that is a web page (`text/html`) is now a `NO_HANDLER` failure with status 401, like a sign-in layer's own 401: the page says "Your session may have ended. Sign in again, then reload." wherever it does for a 401, and the console says which request was redirected, and to where. A handler's answer behind a redirect, such as a trailing slash, carries the header and is read as before.
+
+A dashboard already shown that cannot be read again because a sign-in layer turned the viewer away no longer says "Can't reach the server … it updates when the connection is back". It says "Your session may have ended. Showing what was last loaded; sign in again, then reload to update it." (`messages.dashboardSignedOutShown`). Neither the dashboard nor its turned-away tiles are asked for again on a timer any more; they are asked again when the viewer comes back to the page, comes back online, or presses a tile's "Try again".

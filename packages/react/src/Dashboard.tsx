@@ -59,12 +59,15 @@ function focusOpener(widgetId: string | undefined) {
 	});
 }
 
-/** The dashboard stays while the server cannot be reached, and says so quietly. */
-function Unreachable() {
+/**
+ * The dashboard stays while it cannot be read again, and says why quietly: the server cannot be
+ * reached, or a sign-in layer turned the viewer away, where waiting for a connection does not help.
+ */
+function Unreachable({ signedOut }: { signedOut: boolean }) {
 	const { messages } = useDashboards();
 	return (
 		<p className="dd-tile-note" role="status">
-			{messages.dashboardUnreachable}
+			{signedOut ? messages.dashboardSignedOutShown : messages.dashboardUnreachable}
 		</p>
 	);
 }
@@ -115,7 +118,7 @@ function Board(props: DashboardProps) {
 			<DrillScope id={props.id} board={board} drill={props} tiles={props.tiles ?? "sheet"}>
 				<div className="dd-board">
 					<Bars board={board} props={props} />
-					{board.unreachable ? <Unreachable /> : null}
+					{board.unreachable ? <Unreachable signedOut={board.signedOut} /> : null}
 					<Canvas
 						board={board}
 						shown={{ ...shown, tab }}

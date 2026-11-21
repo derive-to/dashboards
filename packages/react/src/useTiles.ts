@@ -71,7 +71,8 @@ function collect(keys: ReadonlyMap<string, string>, store: ReturnType<typeof cre
 
 /**
  * Tiles whose request got no answer ask again when the browser is back online, when the window
- * is focused, on a tile's Try again, and every 15 seconds while any is still failing.
+ * is focused, on a tile's Try again, and every 15 seconds while any failure may heal by waiting.
+ * A sign-in layer's refusal does not: it waits for the viewer to come back, signed in again.
  */
 function useRetry(store: ReturnType<typeof createTileStore>, again: () => void) {
 	const latest = useRef(again);
@@ -82,9 +83,12 @@ function useRetry(store: ReturnType<typeof createTileStore>, again: () => void) 
 			store.retry();
 			latest.current();
 		};
+		const tick = () => {
+			if (store.mayHeal()) retry();
+		};
 		const events = ["online", "focus", RETRY];
 		for (const name of events) globalThis.addEventListener(name, retry);
-		const timer = setInterval(retry, 15_000);
+		const timer = setInterval(tick, 15_000);
 		return () => {
 			for (const name of events) globalThis.removeEventListener(name, retry);
 			clearInterval(timer);

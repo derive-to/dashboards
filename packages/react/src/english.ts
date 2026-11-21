@@ -43,6 +43,8 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 	serverUnreachable: "Can't reach the server. Try again.",
 	dashboardUnreachable:
 		"Can't reach the server. Showing what was last loaded; it updates when the connection is back.",
+	dashboardSignedOutShown:
+		"Your session may have ended. Showing what was last loaded; sign in again, then reload to update it.",
 	dashboardMissing: "This dashboard isn't here. It may not be published yet, or it was removed.",
 	rowsFailed: "These rows could not be loaded.",
 	rows: "Rows",

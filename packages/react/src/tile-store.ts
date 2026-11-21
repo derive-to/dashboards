@@ -2,12 +2,14 @@ import type { TileResult, TilesRequest } from "@derive-to/dashboards-core";
 import { type DashboardsClient, DashboardsError } from "./client";
 import { forSetup, tellSetup, turnedAway } from "./failure-words";
 
-/** A request with no answer: the server unreachable, or failing (5xx). Both heal on a retry. */
-export const FAILED: ReadonlySet<string> = new Set([
-	"TILES_FAILED",
-	"TILES_SERVER",
-	"TILES_SIGNED_OUT",
-]);
+/** The tile error of a request a sign-in layer turned away. */
+const SIGNED_OUT = "TILES_SIGNED_OUT";
+
+/**
+ * A request with no answer: the server unreachable or failing (5xx), which heal on a retry, or a
+ * sign-in layer turning the viewer away, which heals once they sign in again.
+ */
+export const FAILED: ReadonlySet<string> = new Set(["TILES_FAILED", "TILES_SERVER", SIGNED_OUT]);
 /** The event that asks again for every tile with no answer: a tile's Try again. */
 export const RETRY = "dd-tiles-retry";
 
@@ -61,8 +63,13 @@ export function createTileStore(onDraw: () => void) {
 			cancel ??= nextFrame(draw);
 		},
 		has: (key: string) => answers.has(key) || queued.has(key) || failed.has(key),
-		/** Whether any tile's request never reached the server. */
+		/** Whether any tile's request got no answer. */
 		hasFailed: () => failed.size > 0,
+		/**
+		 * Whether any tile's request got no answer that waiting may bring: not every one was
+		 * turned away by a sign-in layer, which asking again on a timer only asks again.
+		 */
+		mayHeal: () => [...failed.values()].some((r) => "error" in r && r.error.code !== SIGNED_OUT),
 		/** Forgets the requests that never arrived, so the next refresh asks for them again. */
 		retry: () => {
 			failed.clear();
@@ -86,7 +93,7 @@ export type Flight = { keys: ReadonlySet<string>; controller: AbortController };
 
 /** Which way a request for tiles failed: turned away by a sign-in layer, a server's failure, or never arriving. */
 function failureCode(error: unknown): string {
-	if (turnedAway(error)) return "TILES_SIGNED_OUT";
+	if (turnedAway(error)) return SIGNED_OUT;
 	return error instanceof DashboardsError && error.status >= 500 ? "TILES_SERVER" : "TILES_FAILED";
 }
 
