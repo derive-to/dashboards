@@ -25,7 +25,7 @@ const client = createDashboardsClient<typeof dashboards>();
 | `fetch` | The `fetch` it calls, for a runtime or test that brings its own. Default the global one. |
 | `headers` | `() => ({ authorization: ... })`: headers sent with every request, for a host that signs in by header. |
 | `schemas` | `{ answers: answerSchemas, tileLine: tileLineSchema }` from `derive-dashboards/core/schema`: check every answer against the contract before reading it. Off by default, so the schema library stays out of the bundle. |
-| `onSignedOut` | `() => void`, called when a request finds the viewer turned away by something in front of the handler (a sign-in layer's redirect, its 401 or 403, or its sign-in page): once, until the handler answers again, and never for a stopped request. Send the viewer to sign in here. |
+| `onSignedOut` | `() => void`, called when a request finds the viewer signed out: the handler's own 401 (your `viewer` found no one), or something in front of the handler turning them away (a sign-in layer's redirect, its 401 or 403). Once, until a request is answered again; never for a stopped request or the handler's own 403. Send the viewer to sign in here. |
 
 `<Dashboard>` gives editors Edit, the edit bar (change count, Undo and Redo, Discard, Review
 and publish), the review panel, History with in-place preview and Restore, and Share. Its
@@ -38,7 +38,7 @@ props:
 | `tiles` | How tiles sit when the dashboard is read: `"sheet"` (the default) joins them as one ruled sheet, `"cards"` keeps each a card with room between. |
 | `filterBar` | Options for the dashboard's filter bar: `{ shortcuts: false }` on a page with keys of its own, `{ pinned: 6 }`, and the rest in [Filters](filters.md#options). |
 | `view`, `onViewChange` | The tab, filters and drill, when you keep them (in your URL, say). `onViewChange(view, { history })` says `push` for a step Back should undo. |
-| `linkFor` | The link Share copies for a view; by default this page's address with the view. Where the clipboard is refused (an iframe without `clipboard-write`, plain http), Share opens a small panel with the link selected in a field to copy by hand, its start in view; Escape, Close, a press outside, focus moving out of it, or Share again closes it. |
+| `linkFor` | The link Share copies for a view; by default this page's address with the view. Where the clipboard is refused (an iframe without `clipboard-write`, plain http), Share opens a small panel with the link selected in a field to copy by hand, its start in view; Escape, Close, a press outside, focus moving out of it, or Share again closes it. Its words are `messages.linkCopied` and `messages.shareCopyByHand`. |
 | `linkDropped` | What `decodeView` could not read from a link, so the page says it was left out. |
 | `onPublish`, `onRemoved`, `onCopied` | A publish happened; an unpublished dashboard was discarded; a version was copied into a new dashboard (its id). |
 | `drill`, `onDrill`, `itemLinks`, `itemHref`, `onItem`, `renderItem` | Drill-in, below. |
@@ -283,17 +283,24 @@ tenth of a point, a smaller move to a hundredth ("↑ 0.01 pts"), and one smalle
 "↑ less than 0.01 pts", never "0 pts". The change as it is, is a pointer away and in the
 mark's name: an exact amount's with every digit it holds ("+462", "+1.23456789" where a cell
 would write 1.23, "+$27,000.50"), a rate's in points ("+2.2345 pts" where the line says 2.2),
-and a float's by the digits its two values are written in, to the twelve figures a float
-keeps. Two floats that differ only past their twelfth figure did not move ("No change from
-0.3"). A number a custom source sent as text is read as the headline reads it. A value that
-is no number (NaN, an infinity), or a move past what a float holds, gets no arrow: the line
-says only what the value was ("Before: 5"), and nothing when that is no number either. The
+and a float's by the digits its two values are written in, rounded to the twelve figures a
+float keeps (0.30000000000000004 less 0.1 is 0.2) and written by its power of ten under a
+trillionth. A column of floats is held to those twelve figures though its values be whole
+numbers; a count or an exact amount is exact however large. Two floats that differ only past
+their twelfth figure did not move ("No change from 0.3"). What the number was is written as
+the headline over it is, in whole units from a thousand up, so the two read on one scale. A
+number a custom source sent as text is read as the headline reads it. A value that is no
+number (NaN, an infinity), a move past what a float holds, or a rate's move that no float
+holds, gets no arrow: the line says only what the value was ("Before: 5"), and nothing when
+that is no number either. The mark's name sets the measure off from a line that did not move
+("Revenue: No change from 3,189"). The
 period is named only when it is the one just before, which is the answer's own period moved
 back a whole number of days: it ends where the answer's starts, or, for an answer that runs
 to now and so stops partway through its last day, as far short of there as the answer is
 short of whole days (yesterday up to this hour, against today so far). A period that stops
 short of an answer that is whole is not named, nor one of another length (four days before a
-single day); only a month may differ from the month before it, by up to three days. A click
+single day, 91 days before 92); only a month, of 28 to 31 days, may differ from the month
+before it, by up to three days. A click
 on the line drills the period before. Its words are whole sentences a translator can reorder:
 `messages.changeSeen({ size, was, days })` is the line after its arrow, with the size set apart
 wherever the sentence puts it; `changeSaid({ way, size, exact, was, days })` is the same for a
@@ -1035,6 +1042,7 @@ a `dd-*` class.
 | `--dd-series-1` to `--dd-series-6`, `--dd-other` | The chart palette. The first also draws a lone series, a table's bars (each on a track that is a tint of its own colour) and heat cells. |
 | `--dd-radius` | A tile's corners. Buttons, chips, small boxes and pills follow it (`--dd-radius-control`, `--dd-radius-small`, `--dd-radius-pill`), so `0px` squares everything. |
 | `--dd-gap`, `--dd-row`, `--dd-card-shadow` | The room between cards, a grid row's height, and the shadow under a card or the sheet. |
+| `--dd-pop-shadow` | The shadow under what floats over the page: a filter's popover (`--dd-fb-shadow` follows it), the Share note and its panel, and the line that says the dashboard cannot be read again. `none` for a flat skin. |
 | `--dd-fit-most` | The most a chart of rows grows to draw every row, on a dashboard that is being read ([How tall a tile is](#how-tall-a-tile-is)). |
 | `--dd-font`, `--dd-font-display` | Every word and number; and, when you set the second, the face of the dashboard's name, a tile's title and a number tile's large value. |
 | `--dd-table-pad-x`, `--dd-table-pad-y` | A table cell's padding: how dense a table is. |
@@ -1165,10 +1173,11 @@ do about it:
   session may have ended. Sign in again, then reload." (`messages.dashboardSignedOut`). Most
   sign-in layers do not answer 401: they redirect to a sign-in page. The client asks without
   following redirects and follows one once to see whose answer is behind it, so a redirect to a
-  sign-in page on the same origin or on another (Okta, Auth0, a cloud's access proxy), or a web
-  page answered with success (2xx) where the handler was asked, is read the same way, and says
-  the same. The handler's own answer behind a redirect that keeps the method (a 307 or 308, or
-  any redirect of a GET, as a trailing slash may be) is read as usual. A 301, 302 or 303 in
+  sign-in page on the same origin or on another (Okta, Auth0, a cloud's access proxy) is read
+  the same way, and says the same. So is the handler's own 401, which is its answer when your
+  `viewer` finds no one signed in. The handler's own answer behind a redirect that keeps the
+  method (a 307 or 308, or any redirect of a GET, as a trailing slash may be) is read as usual,
+  and asked for where the redirect led from then on, so it costs one request a call. A 301, 302 or 303 in
   front of a POST turns it into a GET, which the handler refuses; the page says it is not set
   up, and the console names the redirect and how to fix it (`baseURL`, or a 307 or 308). A web
   page (HTML or XHTML) answered with an error status (a proxy's 503 page) keeps its status and
@@ -1178,7 +1187,11 @@ do about it:
   (a pick after the session ended); it does not ask again on a timer.
 - **Nothing is mounted where the page asks** (a 404, or any other refusal, with no handler
   behind it): "This page is not set up to load it. The browser's console says why."
-  (`messages.dashboardSetup`), and no "Try again", which could never pass.
+  (`messages.dashboardSetup`), and no "Try again", which could never pass. A web page answered
+  with success that no redirect led to reads this way too: most often it is the app's own
+  page, which a single-page app sends for every path nothing is mounted at, and signing in
+  again would only bring it back. So does a 413: something in front of the handler refused the
+  body as too large, most often a body parser's limit, which the console says.
 - **Anything that may pass on another try**: a "Try again" button, and whether waiting helps.
   A 408, 425, 429 or 503 says "The server is busy. Try again in a moment."
   (`messages.dashboardBusy`); any other failure of a server's own (a 500, a 502) says
@@ -1192,21 +1205,24 @@ holds wherever a request can fail, not only while a dashboard loads: making a da
 restoring a version, saving or reviewing a draft, previewing a tile, the tiles' own answers,
 a drill. There the page says the same viewer's words: to sign in again, that the server is
 busy or failed, or, where the request never arrived, "Can't reach the server. Try again."
-(`messages.serverUnreachable`). A tile whose answer a sign-in layer turned away says "Your
+(`messages.serverUnreachable`). A tile whose answer found the viewer signed out says "Your
 session may have ended. Sign in again, then reload." with its "Try again"; one that still shows
-its answer to the filters picked before has its number and chart dimmed and says "Not updated for these filters. Sign
-in again to see it." (`messages.tileNotUpdated`), until the viewer comes back to the page and
-it is asked for again. To send a signed-out viewer to your sign-in page yourself, give the
-client `onSignedOut`:
+its answer to the filters picked before has its number and chart dimmed and says "Not updated
+for these filters. Sign in again to see it." (`messages.tileNotUpdated`), and no longer says
+which filters did not reach it, until the viewer comes back to the page and it is asked for
+again. A filter's list of values that found the viewer signed out says "Sign in again to load
+the values." with no Retry. To send a signed-out viewer to your sign-in page yourself, give
+the client `onSignedOut`:
 
 ```ts
 const client = createDashboardsClient({ onSignedOut: () => location.assign("/sign-in") });
 ```
 
-It is called once when a request finds the viewer turned away in front of the handler (every
-case above that says "Your session may have ended"), and not again until the handler has
-answered a request; never for the handler's own 401 or 403, a request that never arrived, or a
-stopped one. A `fetch` of your own never sees that 401: the client asks with
+It is called once when a request finds the viewer signed out (every case above that says "Your
+session may have ended": the handler's own 401, or a sign-in layer turning the viewer away in
+front of it), and not again until a request has been answered; never for the handler's own
+403, a page that is not set up, a request that never arrived, or a stopped one. A `fetch` of
+your own never sees a sign-in layer's redirect as a 401: the client asks with
 `redirect: "manual"`.
 
 ### Where dashboards live in a host app

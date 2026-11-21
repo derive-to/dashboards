@@ -30,8 +30,12 @@ const turnedAway = () =>
 		message: "Something in front of the dashboards handler answered /tiles (401).",
 	});
 
-/** A client whose tiles are turned away once `session.ended`, counting the tiles requests. */
-function ending(session: { ended: boolean }) {
+/** What the handler itself answers when the host's `viewer` finds nobody signed in. */
+const ownRefusal = () =>
+	new DashboardsError(401, { code: "UNAUTHORIZED", message: "Sign in first." });
+
+/** A client whose tiles are turned away (`refusal`) once `session.ended`, counting the tiles requests. */
+function ending(session: { ended: boolean }, refusal: () => DashboardsError = turnedAway) {
 	const real = fakeClient([]);
 	const asked = { tiles: 0 };
 	const client: DashboardsClient = {
@@ -42,7 +46,7 @@ function ending(session: { ended: boolean }) {
 			return (async function* () {
 				await Promise.resolve();
 				yield* [];
-				throw turnedAway();
+				throw refusal();
 			})();
 		},
 	};
@@ -58,11 +62,11 @@ const board = (client: DashboardsClient, view: ViewState) => (
 );
 
 /** Shows the dashboard, ends the session, then picks a filter: only the tiles are asked for. */
-async function pickAfterTheSessionEnded() {
+async function pickAfterTheSessionEnded(refusal?: () => DashboardsError) {
 	vi.useFakeTimers({ shouldAdvanceTime: true });
 	vi.spyOn(console, "error").mockImplementation(() => {});
 	const session = { ended: false };
-	const { client, asked } = ending(session);
+	const { client, asked } = ending(session, refusal);
 	const shown = render(board(client, { picks: {} }));
 	expect(await screen.findByText("1,234")).toBeTruthy();
 	session.ended = true;
@@ -103,6 +107,53 @@ describe("tiles a sign-in layer turned away after a new pick", () => {
 		expect(screen.queryAllByText(ENGLISH.tileNotUpdated)).toEqual([]);
 		expect(screen.queryByText(ENGLISH.dashboardSignedOutShown)).toBeNull();
 		expect(tileOf("1,234")?.dataset.notUpdated).toBeUndefined();
+	});
+});
+
+/** The same client, each tile's answer saying the Priority filter did not reach it. */
+function unreached(client: DashboardsClient): DashboardsClient {
+	return {
+		...client,
+		tiles: async function* (request: TilesRequest, signal?: AbortSignal) {
+			for await (const line of client.tiles(request, signal)) {
+				if ("done" in line || !line.ok) yield line;
+				else {
+					const receipt = {
+						...line.result.receipt,
+						coverage: { applied: [], dropped: ["priority"] },
+					};
+					yield { ...line, result: { ...line.result, receipt } };
+				}
+			}
+		},
+	};
+}
+
+describe("a tile not updated whose last answer said a filter did not reach it", () => {
+	it("no longer says so: that was of the picks before, and the note says it is not for these", async () => {
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const session = { ended: false };
+		const client = unreached(ending(session).client);
+		const shown = render(board(client, picked));
+		expect((await screen.findAllByText("Not filtered by Priority")).length).toBeGreaterThan(0);
+		session.ended = true;
+		shown.rerender(board(client, { picks: {} }));
+		await screen.findAllByText(ENGLISH.tileNotUpdated);
+		expect(screen.queryAllByText("Not filtered by Priority")).toEqual([]);
+	});
+});
+
+describe("tiles the handler itself refused with its 401, the host's viewer having found no one", () => {
+	// The quick-start's own setup: `viewer` answers null once the session is over, so the
+	// handler says 401 itself. The tiles kept the old numbers under the new pick with no word.
+	it("say they are not updated, under the same banner, and are not asked for again on a timer", async () => {
+		const { asked } = await pickAfterTheSessionEnded(ownRefusal);
+		expect(screen.getByText(ENGLISH.dashboardSignedOutShown)).toBeTruthy();
+		expect(tileOf("1,234")?.dataset.notUpdated).toBe("");
+		const before = asked.tiles;
+		await act(() => vi.advanceTimersByTimeAsync(10 * 60_000));
+		expect(asked.tiles).toBe(before);
 	});
 });
 

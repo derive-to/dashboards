@@ -1,7 +1,7 @@
 import type { Control, Primitive } from "@derive-to/dashboards-core";
 import { type ReactNode, useMemo, useState } from "react";
 import { useBar, useFormat, useWords } from "./context";
-import { useControlValues, useDebounced } from "./hooks";
+import { useControlValues, useDebounced, type ValuesState } from "./hooks";
 import { Combobox } from "./listbox";
 import {
 	chosenOf,
@@ -95,19 +95,36 @@ function ValueFoot({
 	);
 }
 
-/** An empty list: still searching, nothing matches, or the values could not be read (with Retry). */
-/** The values could not be read: said beside whatever the list still shows, with Retry. */
-function ValuesFailed({ retry }: { retry: () => void }) {
+/**
+ * The values could not be read: said beside whatever the list still shows, with Retry. Where
+ * the viewer is signed out there is no Retry, which could never pass: the line says to sign in.
+ */
+function ValuesFailed({ read }: { read: Pick<ValuesState, "signedOut" | "retry"> }) {
 	const words = useWords();
 	return (
 		<div className="dd-fb-foot dd-fb-error" role="alert">
-			<span>{words.valuesFailed}</span>
-			<button type="button" className="dd-fb-link" onClick={retry}>
-				{words.retry}
-			</button>
+			<span>{read.signedOut ? words.valuesSignedOut : words.valuesFailed}</span>
+			{read.signedOut ? null : (
+				<button type="button" className="dd-fb-link" onClick={read.retry}>
+					{words.retry}
+				</button>
+			)}
 		</div>
 	);
 }
+
+/**
+ * What an empty list says: that it is still searching; that nothing matches what was typed;
+ * that there are no values, where nothing was typed; and nothing where the read failed, since
+ * the line under the list says why it is empty.
+ */
+function emptyWords(words: ReturnType<typeof useWords>, list: Empty): string | null {
+	if (list.pending) return words.searching;
+	if (list.failed) return null;
+	return list.query.trim() === "" ? words.noValues : words.noMatch(list.label, list.query);
+}
+
+type Empty = { pending: boolean; failed: boolean; label: string; query: string };
 
 function ValueRow({ control, value }: { control: Control; value: Primitive }) {
 	const format = useFormat();
@@ -168,10 +185,10 @@ export function ValueList({
 				busy={pending}
 				{...(onBack === undefined ? {} : { onBack })}
 				before={before}
-				empty={pending ? words.searching : words.noMatch(control.label, query)}
+				empty={emptyWords(words, { pending, failed: read.failed, label: control.label, query })}
 				options={options}
 			/>
-			{read.failed ? <ValuesFailed retry={read.retry} /> : null}
+			{read.failed ? <ValuesFailed read={read} /> : null}
 			<ValueFoot count={chosen.length} searching={pending && shown.length > 0} onClear={onClear} />
 		</div>
 	);

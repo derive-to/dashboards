@@ -77,6 +77,10 @@ export type FilterWords = {
 	grammar: { not: readonly string[]; skip: readonly string[]; dates: readonly string[] };
 	/** A list of values that could not be read. */
 	valuesFailed: string;
+	/** A lookup found the viewer signed out: asking again cannot pass until they sign in. */
+	valuesSignedOut: string;
+	/** A list with no value to pick, where nothing was typed to search by. */
+	noValues: string;
 	retry: string;
 };
 
@@ -138,5 +142,7 @@ export const ENGLISH_FILTERS: FilterWords = {
 	value: "Value",
 	grammar: { not: ["not"], skip: ["is"], dates: ["date", "dates", "when", "time", "range"] },
 	valuesFailed: "Could not load the values.",
+	valuesSignedOut: "Sign in again to load the values.",
+	noValues: "No values",
 	retry: "Retry",
 };

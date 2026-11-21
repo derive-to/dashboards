@@ -267,10 +267,14 @@ createServer(nodeHandler(dashboards)).listen(3000);
 
 The path you mount at is the handler's `basePath`, `/api/dashboards` unless you set it: mounted
 at `/internal/boards`, pass `deriveDashboards({ basePath: "/internal/boards", … })`, or every
-request is answered `404 NOT_FOUND … outside basePath`. A body parser before the mount is fine
-when it is `express.json()`, `express.text()` or `express.raw()`. A form another parser read
-(`express.urlencoded()`) is refused with `BODY_INVALID`, as the form itself is: the handler
-reads JSON only.
+request is answered `404 NOT_FOUND … outside basePath`. `nodeHandler` takes what
+`deriveDashboards` returned, or its `handler`; anything else is refused as the mount is made.
+A body parser before the mount is fine when it is `express.json()`, `express.text()` or
+`express.raw()`, within its size limit: `express.json()` refuses a body over 100 kB with its
+own 413, which a large edit or drill can pass, so mount the handler before the parser or raise
+the limit for its path (`express.json({ limit: "1mb" })`). The page's console says when that
+happened. A form another parser read (`express.urlencoded()`) is refused with `BODY_INVALID`,
+as the form itself is: the handler reads JSON only.
 
 The request's URL comes from the Host header and the socket. Behind a proxy you run that sets
 `x-forwarded-proto` and `x-forwarded-host`, pass `nodeHandler(dashboards, { trustProxy: true })`

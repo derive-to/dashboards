@@ -30,6 +30,8 @@ function noHandler(response: Response): string {
 	const status = String(response.status);
 	if (response.status === 401 || response.status === 403)
 		return `Something in front of the dashboards handler answered ${path} (${status}): most often a sign-in layer turning away a session that ended. If the viewer is signed in, check that the handler is mounted at that path and that requests to it pass that layer.`;
+	if (response.status === 413)
+		return `Something in front of the dashboards handler refused the request to ${path} as too large (413): most often a body parser's limit (express.json() takes 100 kB unless told otherwise). Mount the handler before that parser, or raise its limit for that path.`;
 	if (response.status >= 500 || AWAY.has(response.status))
 		return `Something in front of the dashboards handler answered ${path} (${status}): most often a proxy or a server that could not answer just now. The page offers to try again. If it keeps happening, check the server behind that path before the mount.`;
 	return `No dashboards handler answered ${path} (${status}). Mount the handler at that path, or set the client's baseURL to where it is mounted. A server on another origin must also expose the dd-contract header.`;
@@ -38,9 +40,6 @@ function noHandler(response: Response): string {
 /** Whether an answer is a redirect nobody followed: an opaque redirect in a browser, a 3xx elsewhere. */
 const leftUnfollowed = (response: Response) =>
 	response.type === "opaqueredirect" || (response.status >= 300 && response.status < 400);
-
-/** Whether an answer is a redirect: followed by the browser, or left for the caller (`redirect: "manual"`). */
-const redirect = (response: Response) => response.redirected || leftUnfollowed(response);
 
 /**
  * Whether an answer is a redirect that fetch left for the caller (`redirect: "manual"`), not
@@ -113,33 +112,43 @@ function sentTo(response: Response): string | undefined {
 }
 
 /**
- * What the client says, to whoever set the page up, of a redirect or a web page answered where
- * the handler was asked: most often a sign-in layer sending a viewer whose session ended to its
- * sign-in page, the way most of them turn a viewer away.
+ * What the client says, to whoever set the page up, of a redirect answered where the handler
+ * was asked: most often a sign-in layer sending a viewer whose session ended to its sign-in
+ * page, the way most of them turn a viewer away.
  */
 function signInPage(response: Response, asked: string): string {
-	const check =
-		"If the viewer is signed in, check that requests to that path reach the dashboards handler without one.";
-	if (!redirect(response))
-		return `The request to ${asked} was answered with a web page, not by the dashboards handler: most often a sign-in page shown in place of a session that ended, or a site's own page where nothing is mounted at that path. ${check}`;
 	const to = sentTo(response);
 	const where =
 		to === undefined ? "redirected, and the browser does not say where" : `redirected to ${to}`;
-	return `The request to ${asked} was ${where}: most often a sign-in page turning away a session that ended. ${check}`;
+	return `The request to ${asked} was ${where}: most often a sign-in page turning away a session that ended. If the viewer is signed in, check that requests to that path reach the dashboards handler without one.`;
 }
 
 /**
  * Whether an answer with no fingerprint is a viewer turned away to a sign-in page: a redirect
- * left unfollowed, or an answer of success that is a web page or that a redirect led to (the
- * sign-in page itself). A redirect that led to an error is that error: a host's own redirect
- * to a proxy's 503 page is an outage, which waiting may mend, not a session that ended.
+ * left unfollowed, or an answer of success a redirect led to (the sign-in page itself). A
+ * redirect that led to an error is that error: a host's own redirect to a proxy's 503 page is
+ * an outage, which waiting may mend, not a session that ended.
  */
 const turnedToSignIn = (response: Response) =>
-	leftUnfollowed(response) || (response.ok && (response.redirected || webPage(response)));
+	leftUnfollowed(response) || (response.ok && response.redirected);
+
+/**
+ * A web page answered with success that no redirect led to: most often the app's own page,
+ * which a single-page app sends for every path nothing else answers, the handler's included
+ * until it is mounted. That is a setup to change, so it is said to whoever set the page up and
+ * never read as a session that ended: signing in again would bring the same page back.
+ */
+function ownPage(response: Response, asked: string): DashboardsError | undefined {
+	if (!webPage(response)) return undefined;
+	return new DashboardsError(404, {
+		code: "NO_HANDLER",
+		message: `The request to ${asked} was answered with a web page, not by the dashboards handler: most often the app's own page, sent for any path nothing is mounted at. Mount the handler at that path, or set the client's baseURL to where it is mounted. A sign-in layer that shows its page in place, without a redirect, answers the same.`,
+	});
+}
 
 /**
  * Why an answer with no fingerprint is not the handler's, or nothing where it may be. A redirect
- * or a web page is a viewer turned away, as a sign-in layer's 401 is, so the page says the same.
+ * is a viewer turned away, as a sign-in layer's 401 is, so the page says the same.
  */
 function notTheHandler(response: Response, asked: string): DashboardsError | undefined {
 	if (turnedToSignIn(response))
@@ -149,7 +158,7 @@ function notTheHandler(response: Response, asked: string): DashboardsError | und
 			code: "NO_HANDLER",
 			message: noHandler(response),
 		});
-	return undefined;
+	return ownPage(response, asked);
 }
 
 /**

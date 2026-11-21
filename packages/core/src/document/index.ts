@@ -1,4 +1,4 @@
-export { controlFieldIssues } from "./control-fields";
+export { controlFieldIssues, controlFieldOffers } from "./control-fields";
 export {
 	type Change,
 	changedWidget,

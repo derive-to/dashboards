@@ -101,6 +101,19 @@ function bodyOf(req: NodeRequest, headers: Headers): RequestInit["body"] {
 }
 
 /**
+ * A request's target as a path and query. It is sent so (`/path?query`) by every browser; a
+ * client or a forward proxy may send it in absolute form (`GET http://host/path`), which a
+ * server must accept (RFC 9112 3.2.2), and of which only the path and query are kept: the
+ * origin is the Host header's, never one the request line names.
+ */
+function targetOf(req: NodeRequest): string {
+	const target = req.originalUrl ?? req.url ?? "/";
+	if (target.startsWith("/") || !URL.canParse(target)) return target;
+	const { pathname, search } = new URL(target);
+	return `${pathname}${search}`;
+}
+
+/**
  * The fetch `Request` for a Node request: its method, its full URL, every header, its body and
  * a signal that aborts when the client goes away. The URL is the origin followed by the path as
  * sent, never the path resolved against the origin, so a path starting `//other.host` cannot
@@ -112,7 +125,7 @@ export function toRequest(
 ): Request {
 	const headers = headersOf(req.rawHeaders);
 	const body = bodyOf(req, headers);
-	const url = `${originOf(req, how.trustProxy)}${req.originalUrl ?? req.url ?? "/"}`;
+	const url = `${originOf(req, how.trustProxy)}${targetOf(req)}`;
 	const request = new Request(url, {
 		method: req.method ?? "GET",
 		headers,

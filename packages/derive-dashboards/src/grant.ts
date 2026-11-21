@@ -28,6 +28,32 @@ export async function allows(
 	return answer === true;
 }
 
+/** The most questions asked of a host at once: a pool of connections is not handed a whole document's fields. */
+const MOST_AT_ONCE = 16;
+
+/**
+ * Whether the host grants this viewer the verb on each of `resources`, in their order. They are
+ * asked together, since a host's check may read its own database and a document names many
+ * fields, but at most sixteen at a time: every field at once would queue behind a host's pool,
+ * or open a query for each where there is none.
+ */
+export async function allowsEach(
+	asked: { access: Access; viewer: Viewer; verb: Verb },
+	resources: readonly Resource[],
+): Promise<boolean[]> {
+	const granted: boolean[] = [];
+	const todo = resources.entries();
+	// Each worker takes the next resource when its last answer is in; the workers run together.
+	const work = async () => {
+		for (const [at, resource] of todo) {
+			// oxlint-disable-next-line no-await-in-loop -- one at a time for each worker, by design
+			granted[at] = await allows(asked.access, asked.viewer, asked.verb, resource);
+		}
+	};
+	await Promise.all(Array.from({ length: Math.min(MOST_AT_ONCE, resources.length) }, work));
+	return granted;
+}
+
 /** Whether the host lets this viewer read a member the model marks sensitive: `sensitive` answered `true`. */
 export function allowsSensitive(access: Access, viewer: Viewer, member: string): boolean {
 	const answer: unknown = access.sensitive?.(viewer, member);

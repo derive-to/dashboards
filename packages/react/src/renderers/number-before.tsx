@@ -71,22 +71,45 @@ function floatDifference(now: ResultCell | undefined, was: ResultCell): Differen
 }
 
 /**
- * now − was, exactly when both are exact (a 2^53 amount that moved by 1 moved by 1), else in
- * floats; its sign and its size as a cell to format. Undefined when either is not a number.
+ * now − was exactly, where both are exact digits and their column is not one of floats (a 2^53
+ * amount that moved by 1 moved by 1). A column of floats is held to a float's figures though
+ * its values be whole numbers: 1,000,000,000,001 did not move from 1,000,000,000,000 there.
  */
-function difference(now: ResultCell | undefined, was: ResultCell): Difference | undefined {
+function exactOf(
+	now: ResultCell | undefined,
+	was: ResultCell,
+	column: ResultColumn,
+): Difference | undefined {
 	const [a, b] = [exactDigits(now), exactDigits(was)];
-	if (a === undefined || b === undefined) return floatDifference(now, was);
+	if (column.type === "float" || a === undefined || b === undefined) return undefined;
 	const type = typeof now === "object" && now !== null && "t" in now ? now.t : "decimal";
 	return exactDifference(a, b, type);
 }
 
 /**
+ * now − was, exactly where it can be (`exactOf`), else in floats; its sign and its size as a
+ * cell to format. Undefined when either is not a number, and for a rate whose move no float
+ * holds (exact digits past a float's range): its points cannot be written, and as an amount it
+ * would read as an infinite percent, so the line says only what it was.
+ */
+function difference(
+	now: ResultCell | undefined,
+	was: ResultCell,
+	column: ResultColumn,
+): Difference | undefined {
+	const delta = exactOf(now, was, column) ?? floatDifference(now, was);
+	const unwritable = column.format === "percent" && numberOf(delta?.size) === undefined;
+	return unwritable ? undefined : delta;
+}
+
+/**
  * The size of a rate's change, as its column holds its values (a fraction of one, or points).
+ * Two floats' change is read from their written digits, so half a tenth of a point is that
+ * whatever rate it moved from, where the floats' own difference falls a hair to either side.
  * None for a column that is no rate.
  */
 const rateSize = (delta: Difference, column: ResultColumn): number | undefined =>
-	column.format === "percent" ? numberOf(delta.size) : undefined;
+	column.format === "percent" ? numberOf(delta.written ?? delta.size) : undefined;
 
 /** The least share worth writing: under a twentieth of a percent it would read as no change. */
 const LEAST_SHARE = 0.0005;
@@ -137,10 +160,12 @@ type Moved = {
  * of a percent; an amount's with every digit it holds, where the line itself rounds.
  */
 function exactText(delta: Difference, column: ResultColumn, props: TileRendererProps) {
+	// Two floats' change is by their written digits, to the figures a float keeps.
+	const float = delta.written !== undefined;
 	const size = delta.written ?? delta.size;
 	return rateSize(delta, column) === undefined
-		? amountExact(size, column, props)
-		: pointsExact(size, column, props);
+		? amountExact(size, column, { ...props, float })
+		: pointsExact(size, column, { ...props, float });
 }
 
 /** How the number moved from what it was, or undefined when it did not. */
@@ -247,11 +272,11 @@ function lineOf(props: TileRendererProps, before: Was, index: number) {
 	const { column, was } = before;
 	// What it was is read against the headline, so it is written as the headline is.
 	const wasText = headlineWriterOf(props.widget)(was, column, props);
-	const delta = difference(readOf(props.answer.rows[0]?.[index], column), was);
+	const delta = difference(readOf(props.answer.rows[0]?.[index], column), was, column);
 	// Values that cannot be compared as numbers at all: the line says only what it was.
 	if (delta === undefined) {
 		const only = props.messages.drillBefore(wasText);
-		return { seen: only, spoken: only };
+		return { seen: only, spoken: only, moved: false };
 	}
 	const moved = movedOf(delta, was, { column, props });
 	const from: From = { was: wasText, days: daysBefore(props.answer) };
@@ -261,7 +286,7 @@ function lineOf(props: TileRendererProps, before: Was, index: number) {
 		) : (
 			<MovedLine moved={moved} from={from} props={props} />
 		);
-	return { seen, spoken: spokenOf(moved, from, props) };
+	return { seen, spoken: spokenOf(moved, from, props), moved: moved !== undefined };
 }
 
 /**
@@ -272,11 +297,12 @@ function lineOf(props: TileRendererProps, before: Was, index: number) {
 export function Before(props: TileRendererProps & { index: number }) {
 	const before = wasOf(props.answer, props.index);
 	if (before === undefined) return null;
-	const { seen, spoken } = lineOf(props, before, props.index);
+	const { seen, spoken, moved } = lineOf(props, before, props.index);
 	const marks = props.drill?.props(before.row, before.column.id);
 	// Its name says it is the period before of the measure ("Revenue up 14% (+462) from 3,189.
-	// Open what is behind it."), not a bare number.
-	const name = props.messages.drillMark(`${before.column.label} ${spoken}`);
+	// Open what is behind it."), not a bare number. Where it did not move, what is said is a
+	// sentence of its own, so the measure is set off from it ("Revenue: No change from 3,189").
+	const name = props.messages.drillMark(`${before.column.label}${moved ? "" : ":"} ${spoken}`);
 	const named = marks === undefined ? marks : { ...marks, "aria-label": name };
 	return (
 		<span className="dd-number-before" {...named}>

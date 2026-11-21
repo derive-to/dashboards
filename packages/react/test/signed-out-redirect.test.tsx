@@ -106,16 +106,24 @@ describe("answers beside a redirected sign-in page", () => {
 		);
 	});
 
-	it("takes a web page answered in the handler's place, not redirected, for a viewer turned away", async () => {
+	it("takes a web page no redirect led to for a page not set up, not a viewer turned away", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		// An app's fallback page (a single-page app answers every unknown path with index.html)
+		// is what a host meets before the handler is mounted. Read as signed out, it sent the
+		// viewer to sign in for a page that signing in does not change.
 		const page = () =>
 			Promise.resolve(
-				new Response("<html>Sign in</html>", { headers: { "content-type": "text/html" } }),
+				new Response("<html><div id=root></div></html>", {
+					headers: { "content-type": "text/html" },
+				}),
 			);
 		const failure = await failureOf(
 			createDashboardsClient({ baseURL: "/api/page", fetch: page }).listDashboards(),
 		);
-		expect(failure).toMatchObject({ code: "NO_HANDLER", status: 401 });
+		expect(failure).toMatchObject({ code: "NO_HANDLER", status: 404 });
 		expect(String(failure)).toMatch(/\/api\/page\/dashboards\/list was answered with a web page/u);
+		expect(String(failure)).toMatch(/Mount the handler at that path/u);
+		expect(failureWords(failure, ENGLISH)).toBe(ENGLISH.dashboardSetup);
 	});
 
 	it("still reads a JSON answer with no header where schemas check it", async () => {
