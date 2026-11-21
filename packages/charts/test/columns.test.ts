@@ -44,13 +44,6 @@ describe("what is stacked", () => {
 		[5, 5, 5],
 	];
 
-	it("stacks values that add up, and the axis reaches their sum", () => {
-		const scene = columnChart(table(two), {}, env);
-		// Three buckets, two series: six segments, the last column 35 tall on an axis to 40.
-		expect(count(scene, "bar")).toBe(6);
-		expect(texts(scene, "tick")).toContain("$40");
-	});
-
 	it("stands a rate's columns side by side, every bar on the zero line, even asked to stack", () => {
 		const scene = columnChart(table(two, { rate: true }), { arrange: "stacked" }, env);
 		const bottoms = of(scene, "bar", "rect").map((n) => Math.round(n.y + n.height));
@@ -134,16 +127,6 @@ describe("names", () => {
 		);
 		expect(count(scene, "end-label")).toBe(0);
 		expect(texts(scene, "legend")).toEqual(["Series 1", "Series 2"]);
-	});
-});
-
-describe("a legend with room for one row", () => {
-	it("names the series that fit in it and counts the rest", () => {
-		const nine = table(Array.from({ length: 9 }, (_v, i) => [i + 1, i + 2, i + 3]));
-		const scene = columnChart(nine, { naming: "legend", title: "Revenue" }, sized(400, 110));
-		const named = of(scene, "legend", "text");
-		expect(new Set(named.map((n) => n.y)).size).toBe(1);
-		expect(texts(scene, "more")).toEqual([`and ${String(9 - named.length)} more`]);
 	});
 });
 

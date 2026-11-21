@@ -2,7 +2,6 @@ import { ENGLISH } from "@derive-to/dashboards-react";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { BarTile, LineTile } from "../src/index";
-import { summedNote } from "../src/words";
 import { tileProps } from "./answer-parts";
 import {
 	byStatusAndPriority,
@@ -53,7 +52,7 @@ describe("what a tile does not draw", () => {
 	it("is, for a split that adds up and is drawn whole, what each bar adds up: never 'not drawn'", () => {
 		const { container } = render(<BarTile {...tileProps(byStatusAndPriority, "bar")} />);
 		expect([columnNames(), cells()]).toEqual([["Tasks"], ["6", "5", ENGLISH.noValue]]);
-		expect(note(container)).toBe(summedNote(["high", "low"], ENGLISH));
+		expect(note(container)).toBe("Each bar adds up high and low. Show it as a table to see each.");
 	});
 
 	it.each([

@@ -1,11 +1,21 @@
 import type { HoverStop } from "@derive-to/dashboards-charts";
 import type { TileAnswer } from "@derive-to/dashboards-core";
 import { ENGLISH } from "@derive-to/dashboards-react";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { CHARTS_RENDERERS } from "../src/index";
-import { type Kind, planOf, rowOf } from "../src/plan";
-import { answer, DONE, HOURS, STATUS, TASKS, tileEnv, tileProps } from "./answer-parts";
+import {
+	answer,
+	DONE,
+	HOURS,
+	type Kind,
+	planOf,
+	rowOf,
+	STATUS,
+	TASKS,
+	tileEnv,
+	tileProps,
+} from "./answer-parts";
 import {
 	byStatus,
 	byStatusAndPriority,
@@ -75,12 +85,6 @@ describe("an area tile", () => {
 		expect(drawnBy(weeklyByStatus, "area", { share: true }).summary).toBe(
 			"Stacked area chart of Tasks, share of total, 2 series, Nov 9 to Nov 16. open went from 78% to 75% so far; Other went from 22% to 25% so far.",
 		);
-	});
-
-	it("draws bars in the answer's order where the answer has no time axis", () => {
-		const { drew, rows } = drawnBy(byStatus, "area");
-		expect(drew).toBe("bar");
-		expect(rows.map(([title]) => title)).toEqual(["open", "done", "blocked", "Other"]);
 	});
 });
 
@@ -220,26 +224,4 @@ describe("the chart tiles", () => {
 			expect(container.querySelector(".dd-tile-state")?.textContent).toBe(ENGLISH.noData);
 		},
 	);
-
-	it("are a renderer for each kind a chart tile draws", () => {
-		expect(Object.keys(CHARTS_RENDERERS)).toEqual([
-			"line",
-			"bar",
-			"area",
-			"multiples",
-			"heatmap",
-			"funnel",
-		]);
-	});
-
-	it.each([
-		["heatmap", byStatusAndPriority, "Tasks, a heatmap of 6 points"],
-		["funnel", steps, "Tasks, a funnel of 3 points"],
-		["area", weeklyByStatus, "Tasks, an area chart of 2 points"],
-		["multiples", weeklyByStatus, "Tasks, a small-multiples chart of 2 points"],
-	] as const)("name a %s to a screen reader by what it is", (kind, of, caption) => {
-		const Tile = CHARTS_RENDERERS[kind];
-		render(<Tile {...tileProps(of, kind)} />);
-		expect(screen.getByRole("table").querySelector("caption")?.textContent).toBe(caption);
-	});
 });

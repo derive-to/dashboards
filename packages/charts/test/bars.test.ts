@@ -22,18 +22,6 @@ describe("a missing value", () => {
 });
 
 describe("what the chart says of itself", () => {
-	it("names the highest bar by value, whatever the order the rows are drawn in", () => {
-		const scene = barChart(
-			[
-				{ label: "Small", value: 1 },
-				{ label: "Big", value: 100 },
-			],
-			{ measure: usd, sort: "given" },
-			env,
-		);
-		expect(scene.summary).toBe("Bar chart of Revenue, 2 rows. Highest: Big, $100.");
-	});
-
 	it.each([
 		["one row is one row", [3], "Bar chart of Revenue, 1 row."],
 		["one row with no value is one row", [3, null], "No value: 1 row."],

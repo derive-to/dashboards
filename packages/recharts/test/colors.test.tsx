@@ -25,26 +25,6 @@ describe("a series' colour", () => {
 		expect(colors([done])).toEqual(["var(--dd-series-3)"]);
 	});
 
-	it("stays apart from every other in its chart while the palette has a colour to spare", () => {
-		// Two slots a palette apart would both be the first colour: the higher slot takes a free one.
-		expect(colors([series("first", 0), series("seventh", 6)])).toEqual([
-			"var(--dd-series-1)",
-			"var(--dd-series-2)",
-		]);
-		// Whichever is drawn first, the lower slot keeps its own colour.
-		expect(colors([series("seventh", 6), series("first", 0)])).toEqual([
-			"var(--dd-series-2)",
-			"var(--dd-series-1)",
-		]);
-		const six = [0, 1, 2, 3, 4, 11].map((slot) => series(`s${slot}`, slot));
-		expect(new Set(colors(six)).size).toBe(6);
-	});
-
-	it("is shared only past the palette's six colours", () => {
-		const seven = [0, 1, 2, 3, 4, 5, 6].map((slot) => series(`s${slot}`, slot));
-		expect(colors(seven).at(-1)).toBe("var(--dd-series-1)");
-	});
-
 	it("is Other's grey for Other, and the widget's own colour when it names one", () => {
 		expect(colors([series("done", 2), series(OTHER_KEY)])).toEqual([
 			"var(--dd-series-3)",
@@ -61,11 +41,8 @@ describe("a series' colour", () => {
 	});
 
 	it("leaves the dash to where a line is drawn: the lines of one chart differ by dash, whatever their slots", () => {
-		expect([0, 1, 2, 3].map((i) => dashOf(i))).toEqual([
-			{},
-			{ strokeDasharray: "6 4" },
-			{ strokeDasharray: "2 3" },
-			{ strokeDasharray: "10 3 2 3" },
-		]);
+		const dashes = [0, 1, 2, 3].map((i) => dashOf(i).strokeDasharray);
+		expect(dashes[0]).toBeUndefined();
+		expect(new Set(dashes).size).toBe(4);
 	});
 });

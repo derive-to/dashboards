@@ -63,6 +63,25 @@ export const monthly: TileAnswer = {
 	drill: { execution: "e", answer: "a" },
 };
 
+/** Tasks by status and priority: a segmented bar, Other on top, a total not drawn. */
+export const segmented: TileAnswer = {
+	widgetId: "w",
+	columns: [
+		{ id: "d1", role: "dimension", label: "Status", type: "string", member: "task.status" },
+		{ id: "d2", role: "dimension", label: "Priority", type: "string", member: "task.priority" },
+		{ id: "m1", role: "measure", label: "Tasks", type: "int" },
+	],
+	rows: [
+		["open", "high", 2],
+		["open", { mark: "other" }, 1],
+		["done", "high", 4],
+		[{ mark: "all" }, { mark: "all" }, 7],
+	],
+	status: "complete",
+	receipt,
+	drill: { execution: "e", answer: "a" },
+};
+
 /** A drill that records what opens, with a mark for every row named as the kit names it. */
 export function recordingDrill(): TileDrill & { opened: unknown[] } {
 	const opened: unknown[] = [];
@@ -98,9 +117,13 @@ export function draw(
 	Tile: ComponentType<TileRendererProps>,
 	props: Pick<TileRendererProps, "answer"> & Partial<TileRendererProps>,
 ) {
+	// A legend is a line high, not the whole box, or it would leave the plot no room.
 	const box = vi
 		.spyOn(HTMLElement.prototype, "getBoundingClientRect")
-		.mockReturnValue(DOMRect.fromRect({ x: 0, y: 0, width: 480, height: 240 }));
+		.mockImplementation(function boxOf(this: HTMLElement) {
+			const legend = this.classList.contains("recharts-legend-wrapper");
+			return DOMRect.fromRect({ x: 0, y: 0, width: 480, height: legend ? 20 : 240 });
+		});
 	const host = document.createElement("div");
 	document.body.append(host);
 	const root = createRoot(host);

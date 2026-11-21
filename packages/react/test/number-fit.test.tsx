@@ -49,6 +49,16 @@ describe("a headline in a small tile", () => {
 		expect(value).not.toMatch(/text-overflow|overflow-wrap/u);
 		// Whether the whole form fits is read from the tile's width and the figures it has.
 		expect(value).toMatch(/--dd-fits: [^;]*100cqi[^;]*var\(--dd-chars/u);
+		// The room a figure needs to fit is that of a figure at the least size the value is set
+		// at: the clamp's floor times the width a figure takes for its size. Any retune keeps it.
+		const size =
+			/font-size: clamp\((\d+(?:\.\d+)?)px,[^;]*var\(--dd-chars, \d+\) \* (\d*\.?\d+)\)/u.exec(
+				value,
+			);
+		const room = /--dd-fits: [^;]*var\(--dd-chars, \d+\) \* (\d*\.?\d+)px/u.exec(value);
+		expect(size).not.toBeNull();
+		expect(room).not.toBeNull();
+		expect(Number(room?.[1])).toBeCloseTo(Number(size?.[1]) * Number(size?.[2]), 6);
 		expect(theme).toMatch(/\.dd-number-whole \{[^}]*max-width: calc\(var\(--dd-fits\)/u);
 		expect(theme).toMatch(
 			/\.dd-number-compact \{[^}]*max-width: calc\(\(1px - var\(--dd-fits\)\)/u,

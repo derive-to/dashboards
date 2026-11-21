@@ -172,6 +172,10 @@ describe("the colours of one chart", () => {
 				}
 	});
 
+	it("are shared only past the palette: a seventh series takes the first colour again", () => {
+		expect(chartColors(slots([0, 1, 2, 3, 4, 5, 6]), 6).at(-1)).toBe(0);
+	});
+
 	it("keep the lower slot on its own colour and move the higher, whichever is drawn first", () => {
 		expect(chartColors(slots([6, 0]), 6)).toEqual([1, 0]);
 		expect(chartColors(slots([0, 6]), 6)).toEqual([0, 1]);

@@ -3,10 +3,18 @@ import type { TileAnswer } from "@derive-to/dashboards-core";
 import { ENGLISH, formatCell } from "@derive-to/dashboards-react";
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { type Kind, type Plan, planOf, rowOf } from "../src/plan";
 import { liveText, SceneTable } from "../src/Reader";
 import { selectOf } from "../src/tiles";
-import { rawNamedProps, sealedProps, tileEnv, tileProps } from "./answer-parts";
+import {
+	type Kind,
+	type Plan,
+	planOf,
+	rawNamedProps,
+	rowOf,
+	sealedProps,
+	tileEnv,
+	tileProps,
+} from "./answer-parts";
 import * as answers from "./answers";
 
 // Laws over a small world: every hand-written answer, as a line and a bar tile, at a size with

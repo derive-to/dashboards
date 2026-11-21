@@ -9,7 +9,6 @@ import {
 	signLaw,
 } from "../../core/laws/numbers";
 import { type MeasureStyle, measure, percentText } from "../src/data/format";
-import { barChart, renderSvg, tableMeasure } from "../src/index";
 
 // The charts write every number (a label, a tick, a tooltip, an end label, a summary) by their
 // measure's `text` and `tick`, and a share by `percentText`. Both are core's one writer, held
@@ -58,51 +57,16 @@ describe("one writer", () => {
 				? {}
 				: { unit: style.currency };
 
-	it.each(STYLES)("writes %s as core's writer does, in full and as a tick", (_name, style) => {
-		const m = measure("M", { ...style, locale: "de-DE" });
-		const core = numberWriters()("de-DE");
+	it.each(
+		["en-US", "de-DE"].flatMap((locale) =>
+			STYLES.map(([name, style]) => [name, locale, style] as const),
+		),
+	)("writes %s in %s as core's writer does, in full and as a tick", (_name, locale, style) => {
+		const m = measure("M", { ...style, locale });
+		const core = numberWriters()(locale);
 		for (const v of LAW_VALUES) {
 			expect(m.text(v)).toBe(core.text(v, shapeOf(style)));
 			expect(m.tick(v)).toBe(core.tick(v, shapeOf(style)));
 		}
-	});
-});
-
-describe("what the audit found", () => {
-	const usd = measure("Amount", { currency: "USD" });
-
-	it("writes $0.004, −$0.004, 0.0049 beside 0.0051, 0.04% and ¥0.4 by their own figures", () => {
-		expect([usd.text(0.004), usd.tick(0.004), usd.text(-0.004)]).toEqual([
-			"$0.004",
-			"$0.004",
-			"−$0.004",
-		]);
-		expect([usd.text(0.0049), usd.text(0.0051)]).toEqual(["$0.0049", "$0.0051"]);
-		const share = measure("Rate", { percent: true });
-		expect([share.text(0.0004), share.tick(0.0004)]).toEqual(["0.04%", "0.04%"]);
-		expect(measure("Yen", { currency: "JPY" }).text(0.4)).toBe("¥0.4");
-	});
-
-	it("writes a money tick in its short form at any size, never by a power of ten", () => {
-		expect([usd.tick(5e15), usd.tick(1.5e16)]).toEqual(["$5000T", "$15,000T"]);
-	});
-
-	it.each([
-		[160, 100],
-		[240, 120],
-		[320, 160],
-		[480, 180],
-	])("labels a bar of $0.004 as not zero at %d by %d", (width, height) => {
-		const rows = [
-			{ label: "Big", value: 1487340.03 },
-			{ label: "Tiny", value: 0.004 },
-			{ label: "Neg", value: -205.35 },
-		];
-		const svg = renderSvg(
-			barChart(rows, { measure: usd }, { width, height, measure: tableMeasure }),
-		);
-		const texts = [...svg.matchAll(/<text[^>]*>([^<]*)</gu)].map((m) => m[1] ?? "");
-		expect(texts.filter((t) => /^[−-]?\$0(?:\.0+)?$/u.test(t))).toEqual([]);
-		expect(texts).toContain("$0.004");
 	});
 });

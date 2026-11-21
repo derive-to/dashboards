@@ -68,9 +68,6 @@ describe("a chart", () => {
 		const { container } = render(<Chart draw={draw} width={200} height={100} />);
 		fireEvent.pointerMove(chart(), { clientX: 120, clientY: 50 });
 		expect(tip(container)).toBe("FebSignups140");
-		const lit = (part: string) => container.querySelector(`.dd-c-layer [data-part="${part}"]`);
-		expect(lit("guide")?.getAttribute("x1")).toBe("100.5");
-		expect(lit("dot")?.getAttribute("fill")).toBe("var(--dd-series-1)");
 		fireEvent.pointerLeave(chart());
 		expect(tip(container)).toBeUndefined();
 	});

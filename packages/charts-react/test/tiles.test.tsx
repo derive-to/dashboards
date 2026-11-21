@@ -1,10 +1,19 @@
 import { ENGLISH, formatBucket } from "@derive-to/dashboards-react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { BarTile, LineTile } from "../src/index";
+import {
+	AreaTile,
+	BarTile,
+	CHARTS_RENDERERS,
+	FunnelTile,
+	HeatmapTile,
+	LineTile,
+	MultiplesTile,
+} from "../src/index";
 import { answer, sealedProps, TASKS, tileProps, WEEK } from "./answer-parts";
 import {
 	byStatus,
+	byStatusAndPriority,
 	exactByStatus,
 	exactSplit,
 	exactWeekly,
@@ -12,7 +21,6 @@ import {
 	tokyoDaily,
 	weekly,
 	weeklyByStatus,
-	weeklyNewestFirst,
 	weeklyTasksAndHours,
 	weeklyWithNoWeek,
 } from "./answers";
@@ -42,6 +50,15 @@ const keys = (...names: string[]) => {
 	for (const key of names) fireEvent.keyDown(group(), { key });
 };
 const BIG = "12,345,678,901,234,567.89";
+/** Three counts of one source with no field to group by: the steps of a funnel. */
+const steps = answer(
+	[
+		{ ...TASKS, label: "Started" },
+		{ ...TASKS, id: "m2", label: "Saw an offer" },
+		{ ...TASKS, id: "m3", label: "Saved" },
+	],
+	[[100, 60, 25]],
+);
 /** What the chart is described by. */
 const description = () =>
 	document.querySelector(`[id="${String(group().getAttribute("aria-describedby"))}"]`)?.textContent;
@@ -97,6 +114,10 @@ describe("the tiles", () => {
 		["a bar tile's bars", BarTile, "bar", weekly, "bar", 2],
 		["a line tile's lines", LineTile, "line", weekly, "line", 2],
 		["a line tile's bars by category", LineTile, "line", byStatus, "bar", 4],
+		["a heatmap tile's cells", HeatmapTile, "heatmap", byStatusAndPriority, "heatmap", 6],
+		["a funnel tile's steps", FunnelTile, "funnel", steps, "funnel", 3],
+		["an area tile's bands", AreaTile, "area", weeklyByStatus, "area", 2],
+		["a multiples tile's panels", MultiplesTile, "multiples", weeklyByStatus, "multiples", 2],
 	] as const)("caption %s by the chart drawn", (_case, Kind, kind, of, drew, points) => {
 		render(<Kind {...tileProps(of, kind)} />);
 		expect(screen.getByRole("table").querySelector("caption")?.textContent).toBe(
@@ -113,6 +134,7 @@ describe("the tiles", () => {
 			`done. ${ENGLISH.drillMark("Tasks 9")}`,
 		);
 		expect(description()).toBe(ENGLISH.chartPoints);
+		expect(group().dataset.drillable).toBe("true");
 	});
 });
 
@@ -123,11 +145,6 @@ describe("time", () => {
 			formatBucket("2026-11-09", "week", "en-US"),
 			`${formatBucket("2026-11-16", "week", "en-US")} (${ENGLISH.soFar})`,
 		]);
-	});
-
-	it("is summed up in time order when the rows come newest first", () => {
-		render(<LineTile {...tileProps(weeklyNewestFirst, "line")} />);
-		expect(summary()).toContain("from 12 to 5");
 	});
 });
 
@@ -148,12 +165,18 @@ describe("a line tile", () => {
 		expect(rowNames()).toEqual(["Nov 9", "Nov 16 (so far)"]);
 		expect(note(container)).toBe(ENGLISH.notDrawn([ENGLISH.drillNone("Week")]));
 	});
+});
 
-	it("with no time axis draws bars in the answer's own order, not ranked", () => {
-		render(<LineTile {...tileProps(byStatus, "line")} />);
-		expect(summary()).toMatch(/^Bar chart/u);
-		expect(rowNames()).toEqual(["open", "done", "blocked", "Other"]);
-	});
+describe("a tile of a kind other than bar", () => {
+	it.each(["line", "area", "multiples"] as const)(
+		"with no time axis draws bars in the answer's own order, not ranked: %s",
+		(kind) => {
+			const Tile = CHARTS_RENDERERS[kind];
+			render(<Tile {...tileProps(byStatus, kind)} />);
+			expect(summary()).toMatch(/^Bar chart/u);
+			expect(rowNames()).toEqual(["open", "done", "blocked", "Other"]);
+		},
+	);
 });
 
 /** Tasks and hours per week with every hour missing: a series with no value at all. */

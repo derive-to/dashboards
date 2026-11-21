@@ -110,7 +110,8 @@ describe.each([
 	}, 120_000);
 
 	// Under a row cap, which the oracle has none of, the one read equals the reads made apart: a
-	// key without case, a distinct count through the fold join, and kept rows crowding Other's out.
+	// key without case and a distinct count through the fold join. These rows are too few for the
+	// kept rows to crowd Other's out; `engine-split.test` reads that case under every cap.
 	it("cut with Other, its kept rows and Other's in one read (`engine-split.laws`)", async () => {
 		const split = splitQueries(query, 3);
 		const cap = fc.integer({ min: 1, max: 4 });

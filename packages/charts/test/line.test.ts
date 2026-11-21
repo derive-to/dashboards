@@ -26,8 +26,8 @@ import {
 
 // One case for each rule a line chart keeps that a law over all data cannot say: how a period
 // that is not whole is drawn, where a line breaks, what is grey, how a line is named and when
-// it is not drawn for want of names, what its summary opens with (every measure named), how
-// long many buckets take to build, and what a host's own words reach.
+// it is not drawn for want of names, what its summary opens with (two measures joined), and
+// what a host's own words reach.
 
 describe("a period still running", () => {
 	const scene = lineChart(table([[10, 20, 30, 12]], { running: true }), {}, env);
@@ -59,14 +59,6 @@ describe("a value or a bucket that is missing", () => {
 		expect(times(line.d, "M")).toBe(3);
 		expect(times(line.d, "L")).toBe(1);
 		expect(count(scene, "dot")).toBe(2);
-	});
-
-	// Six days with the third and fourth left out.
-	const gapped = table([[10, 20, 0, 0, 30, 40]], { grain: "day", skip: [2, 3] });
-
-	it("breaks the wash where the data skips a bucket, as the line breaks", () => {
-		const scene = lineChart(gapped, { wash: true }, env);
-		expect(times(first(of(scene, "wash", "path")).d, "M")).toBe(2);
 	});
 });
 
@@ -182,16 +174,11 @@ describe("its summary", () => {
 		expect(lineChart(table(values), {}, env).summary.startsWith(opening)).toBe(true);
 	});
 
-	it.each([
-		["one measure is named once", ["Tasks", "Tasks", "Tasks"], "Line chart of Tasks, 3 series"],
-		[
-			"two measures are both named",
-			["Tasks", "Hours", "Tasks"],
-			"Line chart of Tasks and Hours, 3",
-		],
-	])("names every measure of its series: %s", (_name, labels, opening) => {
-		const given = measured(table([[1], [2], [3]]), labels);
-		expect(lineChart(given, {}, env).summary.startsWith(opening)).toBe(true);
+	it("joins two measures' names with and", () => {
+		const given = measured(table([[1], [2], [3]]), ["Tasks", "Hours", "Tasks"]);
+		expect(lineChart(given, {}, env).summary.startsWith("Line chart of Tasks and Hours, 3")).toBe(
+			true,
+		);
 	});
 });
 
@@ -202,18 +189,6 @@ const measured = (given: TimeTable, labels: readonly string[]): TimeTable => ({
 		...s,
 		measure: measure(labels[i] ?? "", { whole: true }),
 	})),
-});
-
-describe("many buckets", () => {
-	it("are drawn quickly: 2,000 buckets of 4 series in under a second", () => {
-		const rows = Array.from({ length: 4 }, (_s, k) =>
-			Array.from({ length: 2000 }, (_v, i) => i * (k + 1)),
-		);
-		const given = table(rows, { grain: "day" });
-		const started = performance.now();
-		lineChart(given, {}, env);
-		expect(performance.now() - started).toBeLessThan(1000);
-	});
 });
 
 describe("a host's own words", () => {

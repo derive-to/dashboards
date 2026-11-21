@@ -62,6 +62,8 @@ describe("deriveDashboards is typed from its options", () => {
 			(typeof dash.$Infer.Endpoints)["/dashboards/get"]["method"]
 		>().toEqualTypeOf<"POST">();
 		assertType<"VARIABLE_UNKNOWN">(dash.$ERROR_CODES.VARIABLE_UNKNOWN.code);
+		// The library's own codes ride beside each plugin's, typed.
+		assertType<"QUERY_INVALID">(dash.$ERROR_CODES.QUERY_INVALID.code);
 		assertType<typeof dash.$Infer.Member>("task.count");
 		// @ts-expect-error not a member of the model
 		assertType<typeof dash.$Infer.Member>("task.cuont");

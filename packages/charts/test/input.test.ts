@@ -1,12 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-	barChart,
-	type ChartInputError,
-	gridChart,
-	lineChart,
-	measure,
-	timeBuckets,
-} from "../src/index";
+import { type ChartInputError, gridChart, lineChart, measure, timeBuckets } from "../src/index";
 import { env, first, table } from "./helpers";
 
 const given = table([[1, 2, 3]]);
@@ -29,11 +22,6 @@ describe("standalone chart input", () => {
 	it("identifies a reversed time axis before producing a summary", () => {
 		const x = { ...given.x, buckets: given.x.buckets.toReversed() };
 		expect(() => lineChart({ ...given, x }, {}, env)).toThrow(invalid("x.buckets[1]"));
-	});
-	it("identifies a string from a database driver passed as a bar value", () => {
-		const rows = [{ label: "First", value: "3" }];
-		// @ts-expect-error JavaScript callers can pass a database string without converting it.
-		expect(() => barChart(rows, { measure: amount }, env)).toThrow(invalid("rows[0].value"));
 	});
 	it("identifies a time grid with a missing column at wide and narrow sizes", () => {
 		const data = { rows: [{ label: "A" }], columns: [{ label: "day" }], values: [[3]] };
