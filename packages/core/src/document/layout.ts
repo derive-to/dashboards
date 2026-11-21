@@ -3,7 +3,9 @@ import type { CommandBody, Doc, LayoutItem, Tab } from "./types";
 /** The grid is 12 columns wide; rows are as many as the widgets need. */
 export const GRID_COLUMNS = 12;
 const MAX_HEIGHT = 48;
+/** A widget on no tab is placed at a size by its kind: a number is small, anything else half the width. */
 const ORPHAN = { w: 6, h: 4 };
+const NUMBER_TILE = { w: 3, h: 2 };
 
 const clamp = (n: number, low: number, high: number) =>
 	Math.min(Math.max(Math.trunc(n), low), high);
@@ -200,11 +202,11 @@ export function repairLayout(doc: Doc): Doc {
 	const last = tabs.at(-1);
 	if (orphans.length === 0 || last === undefined) return { ...doc, tabs };
 	const bottom = Math.max(0, ...last.layout.map((i) => i.y + i.h));
-	const added = orphans.map((widget, i) => ({
-		widget,
-		...ORPHAN,
-		x: (i % 2) * ORPHAN.w,
-		y: bottom + Math.floor(i / 2) * ORPHAN.h,
-	}));
+	const placed: LayoutItem[] = [];
+	for (const widget of orphans) {
+		const size = doc.widgets[widget]?.kind === "number" ? NUMBER_TILE : ORPHAN;
+		placed.push({ widget, ...freeSpot(placed, size) });
+	}
+	const added = placed.map((item) => ({ ...item, y: bottom + item.y }));
 	return { ...doc, tabs: [...tabs.slice(0, -1), { ...last, layout: [...last.layout, ...added] }] };
 }

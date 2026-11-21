@@ -2,9 +2,10 @@ import { Big } from "big.js";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { OPERAND_LIMIT, readExact } from "../src/exact/stored";
-import { INSTANTS, type StoredValue, type WireQuery } from "../src/index";
+import type { StoredValue, WireQuery } from "../src/index";
 import { readTime } from "../src/time/stored";
 import { Temporal } from "../src/time/temporal";
+import { INSTANTS } from "../src/time/text-time";
 import { customAnswer } from "./custom-engine";
 
 // The one reader of every stored shape a source gives (`time/stored.ts`, `exact/stored.ts`):

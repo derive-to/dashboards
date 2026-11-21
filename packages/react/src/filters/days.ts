@@ -1,18 +1,9 @@
 // Dates for the bar: plain days, ranges in words, and what a calendar pick sends.
 import type { DateRange } from "@derive-to/dashboards-core";
+import { dateFormat } from "../format-time";
 import type { RelativeRange } from "./logic";
 
-const formats = new Map<string, Intl.DateTimeFormat>();
-/** A date format for a locale (the viewer's when none), made once. */
-export function dateFormat(locale: string | undefined, options: Intl.DateTimeFormatOptions) {
-	const key = `${locale ?? ""}|${JSON.stringify(options)}`;
-	let f = formats.get(key);
-	if (f === undefined) {
-		f = new Intl.DateTimeFormat(locale, options);
-		formats.set(key, f);
-	}
-	return f;
-}
+export { dateFormat } from "../format-time";
 export const DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/u;
 
 /** A local date as a plain day, "2026-10-01". */
@@ -67,12 +58,7 @@ export function rangeLabel(r: DateRange, locale?: string): string {
 export function todayIn(zone: string | undefined, now = new Date()): Date {
 	try {
 		return fromIsoDay(
-			dateFormat("en-CA", {
-				timeZone: zone,
-				year: "numeric",
-				month: "2-digit",
-				day: "2-digit",
-			}).format(now),
+			dateFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }, zone).format(now),
 		);
 	} catch {
 		return fromIsoDay(isoDay(now));

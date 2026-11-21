@@ -112,7 +112,7 @@ export type Result = {
 	compare?: { rows: ResultRows; range: ResolvedRange; time?: TimeAxis };
 	/**
 	 * `truncated`: cut at the row cap (`ROW_CAP`). `partial`: every row read, but some stored
-	 * values did not read as their column's storage and their rows are left out (`VALUE_UNREAD`).
+	 * values did not read as their column's storage and are read as no value (`VALUE_UNREAD`).
 	 */
 	status: "complete" | "truncated" | "partial";
 	receipt: Receipt;

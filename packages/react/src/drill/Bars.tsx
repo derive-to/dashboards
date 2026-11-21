@@ -9,7 +9,7 @@ import {
 } from "@derive-to/dashboards-core";
 import { useDashboards } from "../context";
 import { ENGLISH } from "../english";
-import { formatBucket, formatCell, plotValue } from "../format";
+import { formatCell, plotValue } from "../format";
 import { rowEntry } from "./state";
 import { Columns } from "./Trend";
 
@@ -21,7 +21,7 @@ function rowName(view: DrillGroupedView, row: readonly ResultCell[], format: For
 	const [column] = view.answer.columns;
 	return isMark(cell) || cell === null || cell === ""
 		? markName(cell, column?.label ?? "", format)
-		: valueName(cell, column, format);
+		: formatCell(cell, column, format);
 }
 
 /** Other, Total, or "No assignee" for a group with no value. */
@@ -31,17 +31,6 @@ const markName = (cell: ResultCell, label: string, format: Format) =>
 			? format.messages.other
 			: format.messages.total
 		: format.messages.drillNone(label);
-
-/** A group's value as the tile names it: a time bucket at its grain, else the formatted value. */
-function valueName(
-	cell: ResultCell,
-	column: DrillGroupedView["answer"]["columns"][number] | undefined,
-	format: Format,
-) {
-	if (column?.grain !== undefined && typeof cell === "string")
-		return formatBucket(cell, column.grain, format.locale);
-	return formatCell(cell, column, format);
-}
 
 /** The line's column: the one named, else the first value column. */
 const lineAt = (view: DrillGroupedView, entry: string | undefined) => {

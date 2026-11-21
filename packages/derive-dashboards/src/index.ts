@@ -22,7 +22,7 @@ import { drillModel } from "@derive-to/dashboards-core/internal";
 import { dashOptionIssues } from "@derive-to/dashboards-core/schema";
 import { createCache } from "./cache";
 import { cursorKey, macKey } from "./cursor-seal";
-import { checkedDashboards } from "./dashboard-documents";
+import { type CheckedDashboard, checkedDashboards } from "./dashboard-documents";
 import { warnSecretAtStart } from "./drill-secret";
 import { coreEndpoints } from "./endpoints/index";
 import { AccessOptionError } from "./grant";
@@ -124,7 +124,7 @@ function refuseAccess(options: { access?: unknown }, issues: readonly StartIssue
  * a renderer draws.
  */
 function checkedOptions(options: DashOptions): {
-	checked: DashOptions;
+	dashboards: CheckedDashboard[];
 	model: ReturnType<typeof drillModel>;
 } {
 	const issues = dashOptionIssues(options);
@@ -140,9 +140,9 @@ function checkedOptions(options: DashOptions): {
 	refuseStart("CONNECTIONS_INVALID", connectionIssues(options));
 	refuseStart("ITEM_LINK_INVALID", itemLinkIssues(options));
 	const model = drillModel(options.model);
-	const checked = { ...options, dashboards: checkedDashboards(options, model) };
-	refuseStart("WIDGET_KIND_UNKNOWN", widgetKindIssues(checked));
-	return { checked, model };
+	const dashboards = checkedDashboards(options, model);
+	refuseStart("WIDGET_KIND_UNKNOWN", widgetKindIssues({ ...options, dashboards }));
+	return { dashboards, model };
 }
 
 /** The kinds `widgetKinds` names. */
@@ -206,10 +206,11 @@ export function deriveDashboards<const O extends DashOptions>(
 		dashboards?: DashboardsFor<O>;
 	} & NoOtherOptions<O>,
 ): DashServer<O> {
-	const { checked, model } = checkedOptions(options);
+	const { dashboards, model } = checkedOptions(options);
 	const rt = {
-		options: checked,
-		cache: createCache(checked),
+		options,
+		dashboards,
+		cache: createCache(options),
 		cursorKey: cursorKey(options.secret),
 		macKey: macKey(options.secret),
 		drillModel: model,

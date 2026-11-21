@@ -1,4 +1,4 @@
-import { formatInstantAt } from "@derive-to/dashboards-react";
+import { formatCell, formatInstantAt } from "@derive-to/dashboards-react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { BarTile, LineTile } from "../src/index";
@@ -78,5 +78,14 @@ describe("the hour a clock change repeats", () => {
 			`${hour("2026-11-01T09:00:00Z")} PST`,
 			hour("2026-11-01T10:00:00Z"),
 		]);
+	});
+
+	it("is named by a tile as a dashboard table names its cell, every hour of the answer", () => {
+		render(<LineTile {...tileProps(losAngelesNight, "line")} />);
+		const at = { locale: "en-US", timeZone: "America/Los_Angeles" };
+		const column = losAngelesNight.columns[0];
+		const hours = ["07", "08", "09", "10"].map((h) => `2026-11-01T${h}:00:00.000000Z`);
+		const cells = hours.map((label) => formatCell(label, column, at));
+		expect(texts("tbody th")).toEqual(cells.map((cell) => cell.replaceAll(/\s/gu, " ")));
 	});
 });

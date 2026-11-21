@@ -1,5 +1,4 @@
 import {
-	type CodeDashboard,
 	type DashOptions,
 	type Doc,
 	dashboardKeyIssues,
@@ -76,7 +75,7 @@ function missingWidgets(document: unknown): Issue[] {
 export function checkedDashboards(
 	options: DashOptions,
 	model: DashOptions["model"],
-): CodeDashboard[] {
+): CheckedDashboard[] {
 	const dashboards = options.dashboards ?? [];
 	refuseStart("DASHBOARD_KEY_DUPLICATE", dashboardKeyIssues(dashboards));
 	return dashboards.map((d) => {
@@ -100,13 +99,9 @@ export function checkedDashboards(
 	});
 }
 
-/**
- * A code dashboard's document by key, as the server checked it at start: loaded, with every
- * default filled in. None when no code dashboard has the key.
- */
-export function codeDocument(options: DashOptions, key: string): Doc | undefined {
-	const found = (options.dashboards ?? []).find((d) => d.key === key);
-	// `checkedDashboards` replaced each document with the whole `Doc` it loaded.
-	// oxlint-disable-next-line typescript/no-unsafe-type-assertion
-	return found?.document as Doc | undefined;
-}
+/** A code dashboard as the server checked it at start: its document loaded, every default filled in. */
+export type CheckedDashboard = { key: string; document: Doc };
+
+/** A checked code dashboard's document by key; none when no code dashboard has the key. */
+export const codeDocument = (dashboards: readonly CheckedDashboard[], key: string) =>
+	dashboards.find((d) => d.key === key)?.document;

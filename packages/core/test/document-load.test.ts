@@ -121,7 +121,18 @@ describe("repairing a layout", () => {
 		);
 		expect(repairLayout(doc).tabs[0]?.layout).toEqual([
 			{ widget: "a", x: 0, y: 0, w: 6, h: 4 },
-			{ widget: "b", x: 0, y: 4, w: 6, h: 4 },
+			{ widget: "b", x: 0, y: 4, w: 3, h: 2 },
+		]);
+	});
+
+	it("sizes a widget on no tab by its kind: a number small, anything else half the width", () => {
+		const doc = withLayout([], ["a", "b"]);
+		const line = { ...widget("c"), kind: "line" };
+		const layout = repairLayout({ ...doc, widgets: { ...doc.widgets, c: line } }).tabs[0]?.layout;
+		expect(layout).toEqual([
+			{ widget: "a", x: 0, y: 0, w: 3, h: 2 },
+			{ widget: "b", x: 3, y: 0, w: 3, h: 2 },
+			{ widget: "c", x: 6, y: 0, w: 6, h: 4 },
 		]);
 	});
 });
