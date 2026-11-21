@@ -2525,6 +2525,7 @@
 	}
 	/* Which way the number moved and how far, in ink: it is the line's news. What it moved from
 	   stays quiet beside it. */
+	.dd-number-way,
 	.dd-number-moved {
 		color: var(--dd-ink);
 		font-weight: 600;
