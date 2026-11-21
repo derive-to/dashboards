@@ -47,7 +47,7 @@ const SIZE = is(
 	`a size in pixels above zero and at most ${String(LARGEST)}`,
 );
 const oneOf = (...values: readonly string[]) =>
-	is((v) => values.includes(String(v)), values.join(", "));
+	is((v) => typeof v === "string" && values.includes(v), values.join(", "));
 const listOf =
 	(item: Check): Check =>
 	(value, field) => {
