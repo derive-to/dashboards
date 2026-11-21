@@ -1,6 +1,6 @@
 import * as fc from "fast-check";
-import { drillModel } from "../src/engine/index";
 import { defineModel, type Principal, type WireQuery } from "../src/index";
+import { drillModel } from "../src/query/drill/internal";
 
 /**
  * The list is the number: for every row of an answer (a group of text, text without case, a

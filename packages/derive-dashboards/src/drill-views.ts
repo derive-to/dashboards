@@ -10,13 +10,13 @@ import {
 	resolveDimension,
 	type WireQuery,
 } from "@derive-to/dashboards-core";
+import { EngineError } from "@derive-to/dashboards-core/engine";
 import {
 	breakdownQuery,
-	EngineError,
 	type LineSemantics,
 	population,
 	trendQuery,
-} from "@derive-to/dashboards-core/engine";
+} from "@derive-to/dashboards-core/internal";
 import { clockOf, drillRead } from "./drill-access";
 import { otherChange } from "./drill-change";
 import { sealedView } from "./drill-group-seal";

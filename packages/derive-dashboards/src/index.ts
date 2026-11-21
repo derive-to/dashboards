@@ -18,7 +18,7 @@ import {
 	validateModel,
 	widgetKindIssues,
 } from "@derive-to/dashboards-core";
-import { drillModel } from "@derive-to/dashboards-core/engine";
+import { drillModel } from "@derive-to/dashboards-core/internal";
 import { dashOptionIssues } from "@derive-to/dashboards-core/schema";
 import { createCache } from "./cache";
 import { cursorKey, macKey } from "./cursor-seal";

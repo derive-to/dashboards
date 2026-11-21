@@ -5,6 +5,7 @@ import type { PlanContext } from "./assert";
 import type { Build } from "./build";
 import type { Dialect } from "./dialect";
 import { relationBody } from "./filter";
+import type { Seen } from "./nan";
 import type { AccessPlan } from "./plan";
 import type { Prepared } from "./statement";
 import type { EngineInput } from "./types";
@@ -18,6 +19,8 @@ export type SqlPass = {
 	query: WireQuery;
 	span: Span | undefined;
 	p: Prepared;
+	/** Whether a statement of this request met a stored exact value that is no operand. */
+	seen: Seen;
 };
 
 /** What every statement of one request shares: the build its relations accumulate in. */
@@ -27,7 +30,7 @@ export type SqlBase = Omit<SqlPass, "query" | "span" | "p">;
 export function sqlBase(
 	input: EngineInput,
 	plan: AccessPlan,
-	session: ReadSession,
+	{ session, seen }: Pick<SqlBase, "session" | "seen">,
 	dialect: Dialect,
 ): SqlBase {
 	const b: Build = {
@@ -44,5 +47,5 @@ export function sqlBase(
 		expectedLocks: input.locks ?? [],
 		expectedRequired: input.required ?? [],
 	};
-	return { b, session, input, ctx };
+	return { b, session, input, ctx, seen };
 }

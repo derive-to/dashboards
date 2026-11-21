@@ -1,13 +1,5 @@
 import { expect } from "vitest";
 import {
-	composeDrill,
-	countQuery,
-	type Drawn,
-	distinctQuery,
-	population,
-	rowSelection,
-} from "../src/engine/index";
-import {
 	type Drill,
 	formatTextTime,
 	type ResultRows,
@@ -16,6 +8,14 @@ import {
 	type Selection,
 	type WireQuery,
 } from "../src/index";
+import {
+	composeDrill,
+	countQuery,
+	type Drawn,
+	distinctQuery,
+	population,
+	rowSelection,
+} from "../src/query/drill/internal";
 
 /**
  * Each kind of number lists the rows behind it (Rules, section 2), checked against the oracle

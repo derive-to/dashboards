@@ -4,7 +4,7 @@ import {
 	resultColumns,
 	type WireQuery,
 } from "@derive-to/dashboards-core";
-import { drillMeasure, type LineSemantics, parentQuery } from "@derive-to/dashboards-core/engine";
+import { drillMeasure, type LineSemantics, parentQuery } from "@derive-to/dashboards-core/internal";
 import { drillRead } from "./drill-access";
 import type { Opened } from "./drill-open";
 import { composedOn, lineValue } from "./drill-summary";

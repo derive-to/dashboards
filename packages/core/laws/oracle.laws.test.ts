@@ -2,7 +2,7 @@ import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { CASES, OWNER } from "../conformance/cases";
 import { DERIVE_ROWS } from "../conformance/derive-rows";
-import { principalTenant, type WireQuery } from "../src/index";
+import { defineModel, principalTenant, type WireQuery } from "../src/index";
 import { type DataRow, evaluate, type OracleInput } from "../src/oracle/index";
 import { deriveModel } from "../test/fixtures/derive-model";
 
@@ -147,6 +147,83 @@ describe("the oracle, on any data", () => {
 				const reversed = { ...data, job: [...data.job].toReversed() };
 				const query = { ...counted, dimensions: [{ id: "d1" as const, member: "job.status" }] };
 				expect(run(reversed, query)).toEqual(run(data, query));
+			}),
+		);
+	});
+});
+
+describe("a lock on a joined source (rule L1)", () => {
+	// A lock restricts the facts through its own join (rule L2), and hides its rows behind every
+	// other join to its source too: a label read through another join is null for a row the lock
+	// hides, never that row's name.
+	const counter = { count: { kind: "count", merge: "sum" } } as const;
+	const twoJoins = defineModel({
+		version: 1,
+		sources: {
+			agent: {
+				table: "agent",
+				in: "main",
+				key: ["id"],
+				policy: "all",
+				measures: counter,
+				dimensions: { name: { kind: "string", column: "name", collation: "binary" } },
+			},
+			job: {
+				table: "job",
+				in: "main",
+				key: ["id"],
+				policy: "all",
+				measures: counter,
+				dimensions: {},
+				joins: {
+					agent: { to: "agent", on: [["agent_id", "id"]], relationship: "many_to_one" },
+					reviewer: { to: "agent", on: [["reviewer_id", "id"]], relationship: "many_to_one" },
+				},
+			},
+		},
+	});
+	const ids = ["ag1", "ag2", "ag3", "gone"] as const;
+	const agents = fc.tuple(
+		...ids.slice(0, 3).map((id) => fc.constantFrom("a", "b").map((name) => ({ id, name }))),
+	);
+	const jobRows = fc.array(fc.tuple(fc.constantFrom(...ids), fc.constantFrom(...ids)), {
+		maxLength: 12,
+	});
+	const lock = {
+		id: "L",
+		on: "agent",
+		through: "agent",
+		filter: { id: "lf", member: "agent.name", op: "equals" as const, values: ["a"] },
+	};
+	const query: WireQuery = {
+		kind: "aggregate",
+		source: "job",
+		measures: [{ id: "m1", measure: "job.count" }],
+		dimensions: [{ id: "d1", member: "job.reviewer.name" }],
+	};
+
+	it("reads a hidden row's label as null through every join, by hand", () => {
+		fc.assert(
+			fc.property(agents, jobRows, (agent, list) => {
+				const name = new Map<string, string>(agent.map((a) => [a.id, a.name]));
+				const data = {
+					agent,
+					job: list.map(([by, reviewer], i) => ({
+						id: `j${i}`,
+						agent_id: by,
+						reviewer_id: reviewer,
+					})),
+				};
+				const shown = (id: string) => (name.get(id) === "a" ? "a" : null);
+				const expected = new Map<string | null, number>();
+				for (const [, reviewer] of list.filter(([by]) => shown(by) !== null)) {
+					expected.set(shown(reviewer), (expected.get(shown(reviewer)) ?? 0) + 1);
+				}
+				const answer = evaluate({ ...base, model: twoJoins, data, query, locks: [lock] });
+				const got = new Map(
+					answer.rows.map(([label, n]) => [label, Number((n as { v: string }).v)]),
+				);
+				expect(got).toEqual(expected);
 			}),
 		);
 	});

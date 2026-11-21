@@ -1,5 +1,4 @@
 import * as fc from "fast-check";
-import { drillModel } from "../src/engine/index";
 import {
 	defineModel,
 	markedRows,
@@ -8,6 +7,7 @@ import {
 	type WireQuery,
 } from "../src/index";
 import { type DataRow, evaluate, OracleError } from "../src/oracle/index";
+import { drillModel } from "../src/query/drill/internal";
 
 /**
  * Each kind of number lists the rows behind it (Rules, section 2), checked against the oracle

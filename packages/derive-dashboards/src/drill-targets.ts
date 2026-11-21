@@ -1,5 +1,5 @@
 import { canonical, type Primitive, type WireQuery } from "@derive-to/dashboards-core";
-import { KEY_FIELD, ROW_COUNT } from "@derive-to/dashboards-core/engine";
+import { KEY_FIELD, ROW_COUNT } from "@derive-to/dashboards-core/internal";
 import { drillRead, mayList } from "./drill-access";
 import type { Opened } from "./drill-open";
 import { allows } from "./grant";

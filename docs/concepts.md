@@ -105,6 +105,9 @@ Exact values are summed without rounding and returned as **text** in a cell like
 `{ t: "decimal", v: "1234.56" }`, so they never pass through a floating-point number. An
 exact measure's `of` may be a column, a sum or difference of columns, or a column times a
 whole number. Anything else, such as price times quantity, must be declared `"float"`.
+A stored value must be below 10^38 minor units, the bound under which no sum can overflow;
+a larger one, like a value with more places than the scale, is left out and counted in the
+answer's `unread`.
 
 ### Dimensions
 
