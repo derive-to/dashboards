@@ -46,6 +46,8 @@ const WIDTHS: Readonly<Record<string, number>> = {
 	"–": 556,
 	"—": 1000,
 	"…": 1000,
+	// A right-to-left mark sets nothing: it only says which way what is beside it reads.
+	"\u200F": 0,
 	"’": 222,
 	"€": 610,
 	"£": 610,
@@ -111,6 +113,28 @@ export function widest(texts: readonly string[], font: Font, measure: TextMeasur
 
 const SLACK = 0.01;
 
+/** A letter of any script, and a letter of a script read right to left. */
+const LETTER = /\p{L}/u;
+const RIGHT_TO_LEFT =
+	/[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}\p{Script=Adlam}]/u;
+
+/** Whether the last letter of a text is read right to left; digits and spaces after it do not count. */
+function endsRightToLeft(text: string): boolean {
+	const last = Array.from(text).findLast((char) => LETTER.test(char));
+	return last !== undefined && RIGHT_TO_LEFT.test(last);
+}
+
+/**
+ * The start of a text that is kept, and the ellipsis that says the rest was cut. After letters
+ * read right to left the ellipsis is followed by a right-to-left mark (no width): alone at the
+ * end of a line read left to right it would be set at the far right, where such a name begins,
+ * and say its start was cut.
+ */
+function cutOff(chars: readonly string[], keep: number): string {
+	const kept = chars.slice(0, keep).join("").trimEnd();
+	return endsRightToLeft(kept) ? `${kept}…\u200F` : `${kept}…`;
+}
+
 /**
  * A text cut to a width, ending in an ellipsis when it was cut; the whole text when it fits.
  * Cut no shorter than two characters and the ellipsis (a shorter text that does not fit is cut
@@ -122,9 +146,8 @@ export function fitText(text: string, width: number, font: Font, measure: TextMe
 	if (measure(text, font) <= width + SLACK) return text;
 	const chars = Array.from(text);
 	let keep = chars.length - 1;
-	while (keep > 2 && measure(`${chars.slice(0, keep).join("").trimEnd()}…`, font) > width + SLACK)
-		keep--;
-	return `${chars.slice(0, keep).join("").trimEnd()}…`;
+	while (keep > 2 && measure(cutOff(chars, keep), font) > width + SLACK) keep--;
+	return cutOff(chars, keep);
 }
 
 /**

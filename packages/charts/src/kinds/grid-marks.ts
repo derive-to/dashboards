@@ -27,7 +27,7 @@ const LEAST_LETTERS = 3;
  */
 function cutNames(names: readonly string[], room: number, env: Env): string[] | undefined {
 	const reads = (cut: string, name: string) =>
-		cut === name || cut.replace("…", "").length >= LEAST_LETTERS;
+		cut === name || cut.slice(0, cut.indexOf("…")).length >= LEAST_LETTERS;
 	const cuts = names.flatMap((name) => {
 		const cut = fitOrNone(name, { width: room, font: TEXT.tick, measure: env.measure });
 		return cut !== undefined && reads(cut, name) ? [cut] : [];
