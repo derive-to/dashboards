@@ -10,6 +10,7 @@ import {
 	type Series,
 	type TimeTable,
 } from "../src/index";
+import { PANEL } from "../src/kinds/multiples-grid";
 import { LINE, MARK, TEXT } from "../src/theme";
 import { env, first, of, sized, stopsOf, table, texts } from "./helpers";
 
@@ -210,8 +211,11 @@ const reasons = fromJanuary(
 	},
 );
 
+/** The height the reasons ask for in a tile of some width. */
+const askedAt = (width: number) => multiplesChart(reasons, {}, sized(width, 110)).natural ?? 0;
+
 /** The height the reasons ask for on a phone's tile, 340 wide. */
-const asked = () => multiplesChart(reasons, {}, sized(340, 110)).natural ?? 0;
+const asked = () => askedAt(340);
 
 /** Each value's place against its panel's name: how far under it, and whether set from the same left. */
 const underName = (scene: Scene) => {
@@ -233,6 +237,18 @@ describe("small multiples on a phone's tile", () => {
 		expect(new Set(plots.map((p) => p.y)).size).toBe(4);
 		expect(scene.left).toBeUndefined();
 	});
+
+	it.each([300, 280, 260])(
+		"still stand two across on a narrower phone's tile, %d wide, no plot thinner than the least",
+		(width) => {
+			const scene = multiplesChart(reasons, {}, sized(width, askedAt(width)));
+			const plots = stopsOf(scene).map((stop) => plotIn(stop));
+			expect(new Set(plots.map((p) => p.x)).size).toBe(2);
+			expect(new Set(plots.map((p) => `${String(p.x)},${String(p.y)}`)).size).toBe(REASONS.length);
+			expect(Math.min(...plots.map((p) => p.width))).toBeGreaterThanOrEqual(PANEL.thinnest);
+			expect(scene.left).toBeUndefined();
+		},
+	);
 
 	it("give every name a line of its own, the value under it, when one does not fit beside its value", () => {
 		const scene = multiplesChart(reasons, {}, sized(340, 560));

@@ -22,7 +22,8 @@ export const GAP = { x: 20, y: 26 };
  * columns may give. These are small multiples' own: a panel holds a name, a value and a line,
  * and is read beside others, so it is smaller than any other kind's plot. At its narrowest two
  * panels stand side by side on a phone's tile, about 280 pixels beside the numbers, since a
- * name too long to share its line with the value takes a line of its own. No plot is lower than
+ * name too long to share its line with the value takes a line of its own; in a narrower tile
+ * still, two stand across while each plot is no thinner than its thinnest. No plot is lower than
  * its least: a picture with no room for one is left a panel short, and says which.
  */
 export const PANEL = { narrowest: 130, widest: 320, lowest: 38, thinnest: 48 };
@@ -71,7 +72,9 @@ function choices(count: number, width: number, at: Ask): number[] {
 	if (across !== undefined && Number.isFinite(across))
 		return [Math.max(1, Math.min(wide, room, Math.round(across)))];
 	const narrowest = Math.max(PANEL.narrowest, PANEL.thinnest + inset);
-	const many = Math.max(1, Math.floor((width + GAP.x) / (narrowest + GAP.x)));
+	// Two stand side by side wherever each plot is still no thinner than a plot may be: the
+	// narrowest phone's tile draws its series two across, never as one long column.
+	const many = Math.max(Math.min(2, room), Math.floor((width + GAP.x) / (narrowest + GAP.x)));
 	// Never more columns than series: a few series take the whole width, each panel wider than
 	// a panel of many would be, sooner than leave most of the picture empty.
 	const few = Math.min(
