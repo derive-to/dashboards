@@ -66,13 +66,21 @@ const valuedCells = (data: GridData) =>
 		}),
 	);
 
+type Valued = ReturnType<typeof valuedCells>;
+
 /**
- * The cell with the highest value (`way` 1) or the lowest (`way` -1), named as a pointer finds
- * it; nothing when the two at that end read alike. The two are the ends the shades run between.
+ * The cell with the highest value (`way` 1) or the lowest (`way` -1) among `cells`, named as a
+ * pointer finds it; nothing when the two at that end read alike. The two are the ends the
+ * shades run between.
  */
-function endOf(data: GridData, measure: Measure, way: 1 | -1): string | undefined {
+function endOf(
+	cells: Valued,
+	at: { data: GridData; measure: Measure },
+	way: 1 | -1,
+): string | undefined {
+	const { data, measure } = at;
 	const end = topAsWritten(
-		valuedCells(data),
+		cells,
 		(cell) => way * cell.value,
 		(value) => measure.text(way * value),
 	);
@@ -86,6 +94,8 @@ export function describeGrid(data: GridData, at: Wording & { shown: number }): s
 	const cells = data.rows.flatMap((_row, r) =>
 		data.columns.map((_column, c) => data.values[r]?.[c] ?? null),
 	);
+	// The cells with a value are gathered once, for the highest and the lowest alike.
+	const valued = valuedCells(data);
 	return summary(
 		[
 			`Heatmap of ${at.measure.label}`,
@@ -94,8 +104,8 @@ export function describeGrid(data: GridData, at: Wording & { shown: number }): s
 		],
 		[
 			data.mergeNote,
-			endOf(data, at.measure, 1),
-			endOf(data, at.measure, -1),
+			endOf(valued, { data, measure: at.measure }, 1),
+			endOf(valued, { data, measure: at.measure }, -1),
 			noValue(cells.filter((v) => v === null).length, "cell"),
 		],
 	);

@@ -163,7 +163,9 @@ export function signedChange(
 	format: Format,
 ): string {
 	const size = plotValue(change) ?? undefined;
-	if (line?.format !== "percent" || size === undefined)
+	// A change that is no number (a float engine may answer NaN, or an infinity) has no points
+	// to write: it is written as any cell of no number is.
+	if (line?.format !== "percent" || size === undefined || !Number.isFinite(size))
 		return formatCell(change, { ...line, signed: true }, format);
 	const text = pointsFigure(size, line, format);
 	return size === 0 ? text : `${size > 0 ? "+" : MINUS}${text}`;

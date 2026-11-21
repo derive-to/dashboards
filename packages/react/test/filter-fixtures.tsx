@@ -43,8 +43,8 @@ export const CONTROLS: Control[] = [
 ];
 
 /** The bar with its picks in state, as a dashboard holds them; `seen` gets every change. */
-function Bar({ seen, ...options }: FilterBarOptions & { seen: Picks[] }) {
-	const [picks, setPicks] = useState<Picks>({});
+function Bar({ seen, initial, ...options }: FilterBarOptions & { seen: Picks[]; initial: Picks }) {
+	const [picks, setPicks] = useState<Picks>(initial);
 	return (
 		<FilterBar
 			controls={CONTROLS}
@@ -58,11 +58,11 @@ function Bar({ seen, ...options }: FilterBarOptions & { seen: Picks[] }) {
 	);
 }
 
-export function draw(options: FilterBarOptions = {}) {
+export function draw(options: FilterBarOptions = {}, initial: Picks = {}) {
 	const seen: Picks[] = [];
 	render(
 		<DashboardsProvider client={fakeClient([])} locale="en-US">
-			<Bar seen={seen} {...options} />
+			<Bar seen={seen} initial={initial} {...options} />
 		</DashboardsProvider>,
 	);
 	return seen;

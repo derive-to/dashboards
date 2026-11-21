@@ -4,6 +4,7 @@ import {
 	displayOf,
 	type NumberWriter,
 	type ResultCell,
+	signOf,
 } from "@derive-to/dashboards-core";
 import { formatCell, numberSent, type Shape, writerIn } from "./format";
 import type { CellFormat } from "./messages";
@@ -36,11 +37,12 @@ export const digitsOf = (cell: ResultCell, column: Partial<Shape> | undefined) =
 	typeof cell === "string" ? numberSent(cell, column)?.v : cellDigits(cell);
 
 /**
- * The percents whose headline keeps a tenth of a point: from the least a tenth writes as ten,
- * to under a thousand. Below ten every percent is written to a tenth, or to its first figures,
- * already; from a thousand a tenth of a point is noise, as cents are from a thousand dollars.
+ * The percents whose headline keeps a tenth of a point: from ten to under a thousand. Below
+ * ten every percent is written to a tenth, or to its first figures, already, and so is one
+ * that rounds up to ten (9.96 is "10.0%" in a cell, which a headline must not say less than);
+ * from a thousand a tenth of a point is noise, as cents are from a thousand dollars.
  */
-const TENTHS = { from: 9.95, under: 999.95 };
+const TENTHS = { from: 10, under: 999.95 };
 
 /** Whether a percent's headline keeps a tenth of a point (`TENTHS`), by its digits. */
 function keepsTenth(digits: string, fraction: boolean): boolean {
@@ -94,7 +96,8 @@ export function wholeText(
 	if (digits === undefined) return null;
 	const currency = currencyOf(column?.unit);
 	const style = currency === undefined ? {} : { style: "currency" as const, currency };
-	const whole = { minimumFractionDigits: 0, maximumFractionDigits: 0 };
+	// In whole units a change still says which way it went: a rise keeps its plus (core's `signOf`).
+	const whole = { minimumFractionDigits: 0, maximumFractionDigits: 0, ...signOf(column ?? {}) };
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- decimal text, which Intl rounds exactly
 	const written = writerIn(format.locale).styled({ ...whole, ...style }, digits as `${number}`);
 	return written.includes("∞") ? null : written;
@@ -133,7 +136,9 @@ export function formatFull(
 
 /**
  * How a number tile writes its large value, and what that value is read against (the period
- * before): in full where its widget asks (`display.full`), else as a headline.
+ * before): in full where its widget asks (`display.full`), else as a headline. In full is
+ * `formatFull`: an amount with its cents, and a rate with the tenth its headline has, never the
+ * whole percent of a cell, which says less than the headline does.
  */
 export const headlineWriterOf = (widget: { display?: unknown }) =>
-	displayOf("number", widget.display).full === true ? formatCell : formatHeadline;
+	displayOf("number", widget.display).full === true ? formatFull : formatHeadline;

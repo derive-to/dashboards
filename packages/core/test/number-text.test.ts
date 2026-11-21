@@ -34,6 +34,16 @@ describe("a number as text", () => {
 		expect(en.text(2.32)).toBe("2.32");
 	});
 
+	it("writes a tick of a change with its sign too, as the change itself is written", () => {
+		const change = { signed: true as const };
+		expect([-2, 0, 2.32].map((tick) => en.tick(tick, change))).toEqual(["−2", "0", "+2.32"]);
+		expect(en.tick(1250, { ...change, unit: "USD" })).toBe("+$1.25K");
+		expect(en.tick(12.5, { ...change, format: "percent" })).toBe("+12.5%");
+		expect(en.tick(90, { ...change, format: "duration" })).toBe("+1.5 min");
+		// What is no change has no plus.
+		expect(en.tick(2.32)).toBe("2.32");
+	});
+
 	it("reads a percent fraction whole from 10%, one decimal below it", () => {
 		const rate = { format: "percent" as const, fraction: true as const };
 		expect(en.text({ v: "0.666667" }, rate)).toBe("67%");

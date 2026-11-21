@@ -160,10 +160,14 @@ function useRange(initial: { from: Date; to: Date } | undefined, narrow: boolean
 	// A dashboard of what happened has nothing after today; one of what is planned says so.
 	const last = bar.options.futureDays === true ? undefined : today;
 	const [range, setRange] = useState<{ from?: Date; to?: Date }>(initial ?? {});
+	// The keyboard's day starts where the range picked starts, or at the last day that can be
+	// picked when the range starts after it (a shared link, a default in code): it never rests
+	// on a day that cannot be pressed, and the months shown are the ones that hold it.
+	const start = upTo(initial?.from ?? today, last);
 	const [month, setMonth] = useState(() =>
-		monthStart(initial?.from ?? today, initial === undefined && !narrow ? -1 : 0),
+		monthStart(start, initial === undefined && !narrow ? -1 : 0),
 	);
-	const [focus, setFocus] = useState(initial?.from ?? today);
+	const [focus, setFocus] = useState(start);
 	const shown = narrow ? [month] : [month, monthStart(month, 1)];
 	// The keyboard's day stops at the last day that can be picked: it never rests on one that cannot.
 	const onFocus = (to: Date) => {

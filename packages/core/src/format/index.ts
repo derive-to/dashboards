@@ -6,6 +6,7 @@ import { formatsIn, placesIn, type Writable, writeStyled } from "./write";
 // (`digits.ts`), one sign (`write.ts`), so no two parts of a page write a value two ways.
 
 export type { NumberShape } from "./number";
+export { signOf } from "./number";
 export { currencyOf, MINUS } from "./write";
 
 /** How numbers are written in one locale. */

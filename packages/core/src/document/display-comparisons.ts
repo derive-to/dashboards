@@ -24,7 +24,7 @@ function authorHint(
 	model: Model,
 	source: string,
 	field: string,
-	groups: { fixed: Set<string>; choices: string[] },
+	groups: { fixed: ReadonlySet<string>; choices: string[] },
 ) {
 	const { fixed, choices } = groups;
 	const why = fixed.has(field)
@@ -37,6 +37,30 @@ function authorHint(
 	return [why, offered].filter(Boolean).join(" ");
 }
 
+/**
+ * What a table's comparisons cannot be by its query alone, with no model: any at all when the
+ * query groups by nothing, since a comparison opens from a row's group; else a comparison by a
+ * field the query groups by, since a row's selection fixes it. `fixed` is the fields the query
+ * groups by, and `refused` each comparison key with one of them, in the order given.
+ */
+export type ByQuery =
+	| { grouped: false }
+	| { grouped: true; fixed: ReadonlySet<string>; refused: readonly string[] };
+
+/** The comparisons a table's query alone refuses, as `ByQuery` says. */
+export function comparisonsByQuery(
+	query: StoredQuery | undefined,
+	comparisons: Readonly<Record<string, ComparisonFields>>,
+): ByQuery {
+	const groups = query?.dimensions ?? [];
+	if (groups.length === 0) return { grouped: false };
+	const fixed = new Set(groups.map((group) => group.member));
+	const refused = Object.keys(comparisons).filter((key) =>
+		(comparisons[key] ?? []).some((field) => fixed.has(field)),
+	);
+	return { grouped: true, fixed, refused };
+}
+
 /** A row's sealed selection fixes its grouping fields. Its comparison needs another breakdown field. */
 export function comparisonIssues(
 	query: StoredQuery | undefined,
@@ -45,8 +69,8 @@ export function comparisonIssues(
 	options: { path: Issue["path"]; author: boolean },
 ): Issue[] {
 	const { path, author } = options;
-	const groups = query?.dimensions ?? [];
-	if (!query || groups.length === 0)
+	const byQuery = comparisonsByQuery(query, comparisons);
+	if (!query || !byQuery.grouped)
 		return [
 			{
 				code: "DISPLAY_INVALID",
@@ -55,7 +79,7 @@ export function comparisonIssues(
 			},
 		];
 	const offered = drillMembers(model, query.source, () => true);
-	const fixed = new Set(groups.map((group) => group.member));
+	const { fixed } = byQuery;
 	const choices = offered.filter((field) => !fixed.has(field));
 	return Object.entries(comparisons).flatMap(([key, fields]) =>
 		fields.flatMap((field, index) => {

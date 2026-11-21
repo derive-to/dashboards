@@ -9,7 +9,7 @@ import type { Issue } from "../types/primitives";
 // here without the schema library, so the reducer and a browser read it too.
 
 /** The types an option may have. */
-type OptionType = "boolean" | "text" | "texts" | "colors" | "comparisons";
+export type OptionType = "boolean" | "text" | "texts" | "colors" | "comparisons";
 
 /** The first field groups the selected row; the second optionally groups its children. */
 type DistinctPair<First extends string, All extends string = First> = First extends unknown
@@ -33,6 +33,9 @@ type ValueOf<T, Field extends string = string> = T extends "comparisons"
 /** Options every widget takes. */
 const SHARED = { keepDateRange: "boolean", empty: "text" } as const;
 const CHART = { ...SHARED, colors: "colors" } as const;
+
+/** The names of the options every widget takes, a host's own kind's too. */
+export const SHARED_OPTIONS: readonly string[] = Object.keys(SHARED);
 
 /** The options of each kind of widget the library draws, and each option's type. */
 export const DISPLAY_OPTIONS = {
@@ -83,6 +86,10 @@ export const DISPLAY_HELP: Readonly<Record<string, string>> = {
 
 /** A kind of widget the library draws. A host's own kind is not here: its options are its own. */
 export type DisplayKind = keyof typeof DISPLAY_OPTIONS;
+/** The name of an option of any kind of widget the library draws, the shared ones among them. */
+export type DisplayOptionName = {
+	[K in DisplayKind]: keyof (typeof DISPLAY_OPTIONS)[K];
+}[DisplayKind];
 /** The options a kind of widget reads, each of its type. */
 export type DisplayOf<K extends DisplayKind, Field extends string = string> = {
 	readonly [P in keyof (typeof DISPLAY_OPTIONS)[K]]?: ValueOf<
@@ -147,6 +154,10 @@ function optionsOf(kind: string): Readonly<Record<string, OptionType>> | undefin
 			DISPLAY_OPTIONS[kind as DisplayKind]
 		: undefined;
 }
+
+/** The options a kind takes, each with its type: a host's own kind takes the ones every kind does. */
+export const displayOptionsOf = (kind: string): Readonly<Record<string, OptionType>> =>
+	optionsOf(kind) ?? SHARED;
 
 /** The options a display sets that are not of their type, by name. */
 function misfits(options: Readonly<Record<string, OptionType>>, display: Record<string, unknown>) {

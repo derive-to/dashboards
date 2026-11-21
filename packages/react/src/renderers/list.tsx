@@ -6,7 +6,7 @@ import {
 	type ResultColumn,
 	type Widget,
 } from "@derive-to/dashboards-core";
-import { type ReactNode, useRef } from "react";
+import { memo, type ReactNode, useMemo, useRef } from "react";
 import { agoText } from "../ago";
 import { isValue } from "../columns";
 import type { LinkComponent } from "../context";
@@ -15,6 +15,7 @@ import { useNow } from "../now";
 import { RowBody } from "../RowBody";
 import { answerIds } from "./entries";
 import type { TileRendererProps } from "./index";
+import { listParts } from "./list-parts";
 import { MoreRows, useRowLimit } from "./more-rows";
 import { fitted } from "./props";
 
@@ -43,23 +44,24 @@ const initials = (text: string) =>
 		.map((word) => word[0]?.toUpperCase())
 		.join("");
 
-/** With no display, the first group is the title, the others the subtitle, the last value the number. */
-function defaults(columns: readonly ResultColumn[]) {
-	const groups = columns.filter((c) => !isValue(c)).map((c) => c.id);
-	const meta = columns.findLast((c) => isValue(c))?.id;
-	return { title: groups[0], subtitle: groups.slice(1), meta };
-}
-
 function readDisplay(widget: Widget, columns: readonly ResultColumn[]) {
 	const display = displayOf("list", widget.display);
 	const answerId = answerIds(widget);
 	const id = (entry: string | undefined) => (entry === undefined ? undefined : answerId(entry));
-	const fallback = defaults(columns);
+	const parts = listParts(
+		{
+			title: id(display.title),
+			subtitle: display.subtitle?.map((entry) => id(entry) ?? entry),
+			avatar: id(display.avatar),
+			meta: id(display.meta),
+		},
+		{
+			groups: columns.filter((c) => !isValue(c)).map((c) => c.id),
+			value: columns.findLast((c) => isValue(c))?.id,
+		},
+	);
 	return {
-		title: id(display.title) ?? fallback.title,
-		subtitle: display.subtitle?.map((entry) => id(entry) ?? entry) ?? fallback.subtitle,
-		avatar: id(display.avatar),
-		meta: id(display.meta) ?? fallback.meta,
+		...parts,
 		href: display.href?.replaceAll(
 			/\{([^}]+)\}/gu,
 			(_, entry: string) => `{${id(entry) ?? entry}}`,
@@ -100,13 +102,17 @@ function instantOf(cell: ResultCell | undefined, column: ResultColumn | undefine
  */
 function endOf(line: Line, id: string | undefined): { value: string; valueTitle?: string } {
 	const value = text(line, id);
+	const ago = agoOf(line, id);
+	return ago === undefined ? { value } : { value: ago, valueTitle: value };
+}
+
+/** How long ago a row's end was, in words, when it is an instant and the clock is read; none otherwise. */
+function agoOf(line: Line, id: string | undefined): string | undefined {
 	const index = line.at(id);
 	const instant = instantOf(line.cells[index], line.props.answer.columns[index]);
-	const ago =
-		instant === undefined || line.now === undefined
-			? undefined
-			: agoText(instant, line.now, line.props.locale);
-	return ago === undefined ? { value } : { value: ago, valueTitle: value };
+	return instant === undefined || line.now === undefined
+		? undefined
+		: agoText(instant, line.now, line.props.locale);
 }
 
 /** A row's link: each `{entry}` in the template becomes that entry's raw value, encoded. */
@@ -143,7 +149,11 @@ function Anchor(props: { href: string; link: LinkComponent | undefined; children
  */
 export function ListTile(props: TileRendererProps) {
 	const { answer } = props;
-	const shown = readDisplay(props.widget, answer.columns);
+	// Read once for an answer, so a row can tell that nothing it draws from has changed.
+	const shown = useMemo(
+		() => readDisplay(props.widget, answer.columns),
+		[props.widget, answer.columns],
+	);
 	const at = (id: string | undefined) => answer.columns.findIndex((c) => c.id === id);
 	const rows = answer.rows.filter((cells) => !cells.some((cell) => isMark(cell)));
 	const { limit, first, drawMore, drawFirst } = useRowLimit(answer, props.fit);
@@ -174,8 +184,22 @@ export function ListTile(props: TileRendererProps) {
 
 type Shown = ReturnType<typeof readDisplay>;
 
+type RowProps = { line: Line; shown: Shown };
+
+/**
+ * Whether a row drawn before would be drawn the same now: the same cells of the same tile, read
+ * the same way, and the same words for how long ago. The clock ticks each minute for a list
+ * that ends in times, and most of its rows say then what they said before ("3 hr. ago", a date
+ * from last month): only the rows whose words the minute changed are drawn again.
+ */
+const sameRow = (a: RowProps, b: RowProps) =>
+	a.shown === b.shown &&
+	a.line.cells === b.line.cells &&
+	a.line.props === b.line.props &&
+	agoOf(a.line, a.shown.meta) === agoOf(b.line, b.shown.meta);
+
 /** One row of the list: a link into the app where the widget names one, else a drill. */
-function ListRow({ line, shown }: { line: Line; shown: Shown }) {
+const ListRow = memo(function ListRow({ line, shown }: RowProps) {
 	const { cells, at, props } = line;
 	const title = text(line, shown.title);
 	const row = {
@@ -200,4 +224,4 @@ function ListRow({ line, shown }: { line: Line; shown: Shown }) {
 			)}
 		</li>
 	);
-}
+}, sameRow);

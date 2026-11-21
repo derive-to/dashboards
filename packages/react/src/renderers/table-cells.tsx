@@ -167,6 +167,20 @@ function WentWord({ went, messages }: { went: Went | undefined; messages: Messag
 	);
 }
 
+/**
+ * An amount written in whole units is in full a pointer away. It is written as the pointer moves over
+ * the cell, never for every cell drawn, and again on each move, so it is the amount the cell holds now.
+ */
+function fullOn(text: string, props: { cell: ResultCell; column: ResultColumn; at: CellAt }) {
+	const { cell, column, at } = props;
+	if (!at.whole.has(column.id)) return;
+	return ({ currentTarget }: { currentTarget: HTMLElement }) => {
+		const full = formatCell(cell, column, at.format);
+		if (full === text) currentTarget.removeAttribute("title");
+		else currentTarget.title = full;
+	};
+}
+
 /** A cell of a column of values: its number, with its bar or its shade when the column draws one. */
 function ValueCell(props: {
 	cell: ResultCell;
@@ -179,15 +193,13 @@ function ValueCell(props: {
 	// A total, and a cell with no value, are drawn plain: no bar, no shade.
 	const how = at.total || cell === null ? undefined : at.measured.get(column.id);
 	const text = how?.texts.get(at.place) ?? valueText(cell, column, at);
-	// An amount written in whole units is in full a pointer away.
-	const full = at.whole.has(column.id) ? formatCell(cell, column, at.format) : text;
 	const shade = shadeOf(cell, how);
 	const went = wentOf(cell, column);
 	return (
 		<Tag
 			data-numeric="true"
 			{...betterMark(went)}
-			title={full === text ? undefined : full}
+			onPointerMove={fullOn(text, props)}
 			data-empty={cell === null ? "true" : undefined}
 			data-heat={shade === undefined ? undefined : "true"}
 			style={shade}

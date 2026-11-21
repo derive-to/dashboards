@@ -28,9 +28,10 @@ export function legendNodes(at: GridAt, y: number): SceneNode[] {
 		baseline: "middle",
 	});
 	const after = (words: string, x: number) => x + env.measure(words, TEXT.tick) + SPACE.value;
-	const least = measure.tick(low);
-	const most = measure.tick(high);
-	const from = after(least, layout.across.from);
+	const [least, most] = legend.words;
+	// Under the cells' left edge, or from the picture's own where the row names leave no room.
+	const start = legend.edge ? 0 : layout.across.from;
+	const from = after(least, start);
 	const width = RAMP.width / RAMP.steps;
 	// Even steps of value from the least to the most, each end exactly as its own cell is filled.
 	const steps = Array.from({ length: RAMP.steps }, (_v, i): SceneNode => {
@@ -47,7 +48,7 @@ export function legendNodes(at: GridAt, y: number): SceneNode[] {
 	});
 	const end = from + RAMP.width + SPACE.value;
 	return [
-		text(least, layout.across.from),
+		text(least, start),
 		...steps,
 		text(most, end),
 		...(legend.named ? [text(measure.label, after(most, end))] : []),

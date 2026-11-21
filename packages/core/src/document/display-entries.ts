@@ -13,6 +13,13 @@ const NAMES_VALUES: Readonly<Record<string, readonly string[]>> = {
 	bar: ["against"],
 };
 
+/** The options of a kind that name values; none for a host's own kind. */
+const valueOptions = (kind: string): readonly string[] =>
+	Object.hasOwn(NAMES_VALUES, kind) ? (NAMES_VALUES[kind] ?? []) : [];
+
+/** Whether an option of a kind names values of the widget's query: a measure or a calc. */
+export const namesValues = (kind: string, option: string) => valueOptions(kind).includes(option);
+
 /** The names an option holds: its text, or each text of its list; none for a value of another type, which its type check refuses. */
 function namesIn(value: unknown): string[] {
 	if (typeof value === "string") return [value];
@@ -50,7 +57,7 @@ export function displayEntryIssues(widget: Widget, path: Issue["path"]): Issue[]
 	const known = valuesOf(widget);
 	const display: unknown = widget.display;
 	if (known === undefined || typeof display !== "object" || display === null) return [];
-	const options = NAMES_VALUES[widget.kind] ?? [];
+	const options = valueOptions(widget.kind);
 	const held: Readonly<Record<string, unknown>> = { ...display };
 	return options.flatMap((option) =>
 		namesIn(held[option])

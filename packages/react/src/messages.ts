@@ -73,6 +73,11 @@ export type Messages = ReviewMessages &
 		 * layer turned away its request for the filters picked now.
 		 */
 		tileNotUpdated: string;
+		/**
+		 * On a tile that still shows its answer to the filters picked before, because the request
+		 * for the filters picked now did not arrive or the server failed it: it is asked for again.
+		 */
+		tileNotUpdatedYet: string;
 		/** Share, where the clipboard is refused: the line over the link to copy by hand. */
 		shareCopyByHand: string;
 		/** A dashboard this viewer cannot find: never published, removed, or not shared with them. */
@@ -225,6 +230,8 @@ export type Messages = ReviewMessages &
 		/** The field a tab's name is edited in, and what it says when left empty. */
 		tabName: string;
 		tabNameEmpty: string;
+		/** What the name field says of a name another tab already has. */
+		tabNameTaken: (title: string) => string;
 		/** Screen-reader name of the button that opens a tab's menu, which says which tab. */
 		tabOptions: (title: string) => string;
 		/** A tab's menu: Rename, Move left, Move right, Remove tab. */
