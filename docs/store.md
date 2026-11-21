@@ -100,8 +100,8 @@ refused by name (`SchemaMismatchError`): there is no value to give the rows alre
 For `default:<key>`, the handler serves the tenant's customized copy when it has one, and the
 code-defined document at version 0 otherwise. A stored dashboard is pinned at its current
 version for the whole request. Every stored document is read through `loadDocument`: brought
-up to the current spec version one step at a time, checked against the schema (unknown keys
-survive), and its layout repaired. A document a newer library wrote is refused rather than
+up to the current spec version one step at a time, checked against the schema (an unknown key is
+refused and named, except inside a widget's `display` and a plugin's `ext`), and its layout repaired. A document a newer library wrote is refused rather than
 guessed at. Code-defined dashboards are checked the same way when the handler is made, so an
 invalid one stops the server with every problem named.
 

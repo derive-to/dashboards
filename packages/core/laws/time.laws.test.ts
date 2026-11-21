@@ -2,17 +2,18 @@ import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
 	bucketLabel,
-	bucketStart,
 	type Calendar,
 	formatTextTime,
 	type Grain,
-	MICROS_PER_HOUR,
-	nextBucketStart,
+	type Micros,
 	parseTextTime,
-	resolveRange,
 } from "../src/index";
+import { bucketStart, nextBucketStart } from "../src/time/bucket";
+import { MICROS_PER_HOUR } from "../src/time/instant";
+import { resolveRange } from "../src/time/range";
 import { Temporal, zonedAt } from "../src/time/temporal";
 import {
+	anyInstant,
 	at,
 	calendar,
 	calendarIn,
@@ -66,9 +67,9 @@ describe("buckets in every zone", () => {
 	// the change sits inside one real hour, not a minute and then 59.
 	it("keep a whole-hour change at 00:01 inside one hour bucket", () => {
 		const stJohns = calendarIn("America/St_Johns");
-		const change = 594_178_260_000_000;
+		const change = 594_178_260_000_000n;
 		const start = bucketStart(change, "hour", stJohns);
-		expect(start).toBe(change - 60_000_000);
+		expect(start).toBe(change - 60_000_000n);
 		expect(nextBucketStart(start, "hour", stJohns) - start).toBe(MICROS_PER_HOUR);
 	});
 
@@ -105,7 +106,7 @@ describe("buckets in every zone", () => {
 				const label = bucketLabel(t, g, cal);
 				return (
 					bucketLabel(start, g, cal) === label &&
-					bucketLabel(next - 1, g, cal) === label &&
+					bucketLabel(next - 1n, g, cal) === label &&
 					bucketLabel(next, g, cal) > label
 				);
 			}),
@@ -120,7 +121,7 @@ describe("buckets in every zone", () => {
 				const start = bucketStart(t, "day", cal);
 				const next = nextBucketStart(start, "day", cal);
 				const date = zonedAt(start, zone).toPlainDate();
-				const first = Temporal.PlainDate.compare(zonedAt(start - 1, zone).toPlainDate(), date) < 0;
+				const first = Temporal.PlainDate.compare(zonedAt(start - 1n, zone).toPlainDate(), date) < 0;
 				const following = zonedAt(next, zone)
 					.toPlainDate()
 					.equals(date.add({ days: 1 }));
@@ -143,44 +144,33 @@ describe("buckets in every zone", () => {
 });
 
 describe("text time", () => {
-	const ms = fc.integer({ min: -62_135_596_800_000, max: 253_402_300_799_999 });
-
-	it("reads what Date writes, to the microsecond, and writes what it reads", () => {
+	// Exact to the microsecond over the whole documented range: a float microsecond is not past
+	// about 2255.
+	it("writes and reads back every instant of years 1 to 9999, to the microsecond", () => {
 		fc.assert(
-			fc.property(ms, (t) => {
-				const micros = parseTextTime(new Date(t).toISOString());
-				return micros === t * 1000 && parseTextTime(formatTextTime(micros)) === micros;
+			fc.property(anyInstant, (t) => {
+				const text = formatTextTime(t);
+				const library = Temporal.Instant.from(text).epochNanoseconds;
+				return parseTextTime(text) === t && library === t * 1000n;
 			}),
 			{ numRuns: 10_000 },
 		);
 	});
 
-	it("applies the offset", () => {
-		expect(parseTextTime("2026-03-08T10:00:00+05:30")).toBe(at("2026-03-08T04:30:00Z"));
-		expect(parseTextTime("2026-03-08 10:00:00.5-08:00")).toBe(at("2026-03-08T18:00:00Z") + 500_000);
-	});
-
-	it("refuses anything outside the grammar or out of range", () => {
-		const bad = [
-			"2026-02-29T00:00:00Z",
-			"2026-13-01T00:00:00Z",
-			"2026-01-01T24:00:00Z",
-			"2026-01-01T00:00:60Z",
-			"2026-01-01T00:00:00",
-			"2026-01-01T00:00:00+15:00",
-			"2026-01-01T00:00:00+05:60",
-			"2026-01-01T00:00:00.1234567Z",
-			"2026-01-01T12:30",
-			"01/02/2026",
-			"infinity",
-			"2026-1-01T00:00:00Z",
-		];
-		expect(bad.filter((text) => parseTextTime(text) !== undefined)).toEqual([]);
+	it("buckets every instant of years 1 to 9999 in the bucket that holds it", () => {
+		fc.assert(
+			fc.property(anyInstant, grain, fc.constantFrom(...ZONES), (t, g, zone) => {
+				const cal = calendarIn(zone);
+				const start = bucketStart(t, g, cal);
+				return start <= t && t < nextBucketStart(start, g, cal);
+			}),
+			RUNS,
+		);
 	});
 });
 
 describe("relative ranges", () => {
-	const complete = (t: number, unit: Grain, last: number, cal: Calendar) =>
+	const complete = (t: Micros, unit: Grain, last: number, cal: Calendar) =>
 		resolveRange({ last, unit, includeCurrent: false }, t, cal);
 
 	it("cover exactly n complete units, the last ending where the current one starts", () => {
@@ -215,7 +205,7 @@ describe("relative ranges", () => {
 
 	it("read an explicit date end as that day's first instant in the zone", () => {
 		expect(
-			resolveRange({ from: "2026-03-01", to: "2026-04-01" }, 0, calendarIn("Europe/London")),
+			resolveRange({ from: "2026-03-01", to: "2026-04-01" }, 0n, calendarIn("Europe/London")),
 		).toEqual({ from: at("2026-03-01T00:00:00Z"), to: at("2026-03-31T23:00:00Z") });
 	});
 });

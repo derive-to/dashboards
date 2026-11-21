@@ -6,7 +6,7 @@ import {
 	resultColumns,
 	type Selection,
 } from "@derive-to/dashboards-core";
-import { formulaParts, type Scope, scopeSteps } from "@derive-to/dashboards-core/engine";
+import { formulaParts, type Scope, scopeSteps } from "@derive-to/dashboards-core/internal";
 import { pathDigest } from "./drill-identity";
 import type { Opened } from "./drill-open";
 import { sealSelection } from "./drill-seal";

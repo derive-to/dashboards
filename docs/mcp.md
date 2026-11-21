@@ -61,8 +61,14 @@ from the `drill` of an answer the agent was given (`ask`, or a tile of `open`). 
 drill a person opens, with the same checks, and each row carries its link in your app when the
 server's `itemLinks` (or the tools' own `itemLinks` option) gives a template for its source.
 
-A field the tool does not take is refused by name, so `dashboardId` in place of `dashboard` says
-so rather than opening nothing. `dashboards_api` takes `{ "path": "/dashboards/draft/apply",
+A question's measures, dimensions and calcs need no ids. Any ids given (`"revenue"`, `"m0"`) are
+renumbered by position, `m1`, `d1`, `c1`…, and a reference to one (`order`, `rankBy`, a formula's
+`ref`) follows it. Two entries given one id are refused at both, never guessed between, and a
+reference to an id no entry has is refused at its path, naming the ids there are.
+
+A field the tool does not take is refused by name, with the field it most likely meant, so
+`dashboardId` in place of `dashboard` says `Did you mean "dashboard"?` rather than opening
+nothing. `dashboards_api` takes `{ "path": "/dashboards/draft/apply",
 "body": { ... } }`, any path the server answers.
 
 ## What an agent sees

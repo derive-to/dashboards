@@ -120,9 +120,22 @@ const STAGE = {
  */
 const SCRUBBED = { ...STAGE, touchAction: "pan-y pinch-zoom" } as const;
 
+/**
+ * The least height of a chart of rows' stage: the height that draws every row where a stylesheet
+ * lets the chart grow (`--dd-chart-grow: 1`, as the theme sets on a dashboard's tile on a phone),
+ * else none.
+ */
+const grownOf = (scene: Scene | undefined) =>
+	scene?.wants === undefined
+		? {}
+		: { minHeight: `calc(var(--dd-chart-grow, 0) * ${String(scene.wants)}px)` };
+
 /** The stage, of a fixed height when one is given: the picture's own, not shared with what is under it. */
 function stageOf(height: number | undefined, scene: Scene | undefined) {
-	const stage = (scene?.hover?.stops.length ?? 0) > 0 ? SCRUBBED : STAGE;
+	const stage = {
+		...((scene?.hover?.stops.length ?? 0) > 0 ? SCRUBBED : STAGE),
+		...grownOf(scene),
+	};
 	return height === undefined ? stage : { ...stage, flex: "none", height };
 }
 
@@ -131,7 +144,8 @@ function stageOf(height: number | undefined, scene: Scene | undefined) {
  * described by how to move through its values that open when some do, one tab stop when it has
  * stops to move through. Its stage has its height before anything is drawn in it, so the page
  * does not jump. It is marked drillable as the theme marks a chart (`data-drillable`: some value of it
- * opens), and `data-opens` while the value the lit stop means opens. It is a column: the
+ * opens), and `data-opens` while the value the lit stop means opens; `data-rows` when it is a
+ * chart of rows, with a height of its own to be sized to. It is a column: the
  * stage, then what is shown under it (a tile's note), and in a column of its own it takes the
  * room left.
  */
@@ -151,12 +165,17 @@ function boxOf(at: {
 		tabIndex: stops > 0 ? 0 : undefined,
 		"data-drillable": at.drillable,
 		"data-opens": at.open,
+		// A chart of rows has a height of its own (`Scene.wants`): a stylesheet sizes its box to it.
+		"data-rows": at.said?.wants === undefined ? undefined : true,
 		style: {
 			position: "relative" as const,
 			display: "flex",
 			flexDirection: "column" as const,
 			flex: "1 1 auto",
 			minHeight: 0,
+			// In a host's grid or flex row the picture's width would hold the box open: it shrinks,
+			// and is measured and drawn again for the room it has.
+			minWidth: 0,
 			// A fixed height is the picture's (the stage holds it), so the box is as tall as the
 			// picture and what is under it; measured, the box fills its parent.
 			height: props.height === undefined ? "100%" : "auto",
@@ -233,7 +252,7 @@ export function Chart(props: ChartProps) {
 					pages={props.tablePages}
 				/>
 			)}
-			<Live said={liveText(lit, stop, { said: spoken, noValue: props.noValue })} />
+			<Live said={liveText(lit, stop, { said: spoken, noValue: props.noValue, scene })} />
 			{described === undefined ? null : (
 				<div id={described} className="dd-sr-only" style={readerStyle}>
 					{props.instruction}

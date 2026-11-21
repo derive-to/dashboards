@@ -1,8 +1,8 @@
-import { displayOf } from "@derive-to/dashboards-core";
+import { displayOf, isRunning } from "@derive-to/dashboards-core";
 import type { TileRendererProps } from "@derive-to/dashboards-react";
-import { chartColors, lastBucketOpen } from "@derive-to/dashboards-react";
-import { OTHER_KEY, type Series, type toSeries } from "./series";
-import { cellText } from "./table";
+import { chartColors } from "@derive-to/dashboards-react";
+import { type Drawn, OTHER_KEY, type Series, type toSeries } from "./series";
+import { cellText, pointName } from "./table";
 
 /** Legend words in the text color: a series' hue marks its swatch, never its name. */
 export const legendText = (value: string) => <span className="dd-chart-legend">{value}</span>;
@@ -61,22 +61,26 @@ export const dashOf = (i: number) => {
 	return dash === undefined ? {} : { strokeDasharray: dash };
 };
 
-/**
- * A tooltip's title: the point's name, "so far" on a time bucket still running, and what a
- * click does when the chart drills.
- */
-export const tooltipLabel = (props: TileRendererProps, running?: string) => (label: unknown) =>
-	[
-		String(label),
-		running !== undefined && String(label) === running ? props.messages.soFar : undefined,
-		props.drill === undefined ? undefined : props.messages.drillHint,
-	]
-		.filter((part) => part !== undefined)
-		.join(" · ");
+/** The place of the point a tooltip is of, which the point itself carries (`#`). */
+const placeIn = (payload: readonly { payload?: unknown }[] | undefined): number | undefined => {
+	const point = payload?.[0]?.payload;
+	const place =
+		typeof point === "object" && point !== null && "#" in point ? point["#"] : undefined;
+	return typeof place === "number" ? place : undefined;
+};
+
+/** A tooltip's title: the point's name (`pointName`), and what a click does when the chart drills. */
+export const tooltipLabel =
+	(props: TileRendererProps, drawn: Drawn) =>
+	(label: unknown, payload?: readonly { payload?: unknown }[]) => {
+		const place = placeIn(payload);
+		const name = place === undefined ? String(label) : pointName(props, drawn, place);
+		return props.drill === undefined ? name : `${name} · ${props.messages.drillHint}`;
+	};
 
 /** The x label of the last point when its time bucket is still running. */
-export const runningLabel = (props: TileRendererProps, points: readonly { x: string }[]) =>
-	lastBucketOpen(props.answer) ? points.at(-1)?.x : undefined;
+export const runningLabel = (drawn: Drawn): string | undefined =>
+	isRunning(drawn.buckets?.at(-1)) ? drawn.points.at(-1)?.x : undefined;
 
 /** The tooltip in the theme's colors, light and dark; the hover band a soft wash, not a gray slab. */
 /** A plot's gridlines: the softer of the theme's two rules, so a host's heavy border leaves a plot quiet. */

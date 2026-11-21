@@ -1,15 +1,15 @@
-import { drawable } from "../data/clean";
-import { orderAsWritten, type Percent, percentText, said, topAsWritten } from "../data/format";
+import { drawable, finiteOrNone, writtenOf } from "../data/clean";
+import { orderAsWritten, type Percent, said, topAsWritten } from "../data/format";
 import type { Named } from "../data/rows";
-import type { Measure, Value } from "../data/types";
+import type { Measure, Value, ValueIn } from "../data/types";
 
 // How a funnel's people flow from step to step, as numbers before any of it is drawn: what each
 // step is read against (the step before it and the first), and which step loses the most. A step
 // with no value breaks the chain: no rate is worked out across it, so no rate is ever a guess.
 
 /** A step of a funnel: how many reached it. */
-export type FunnelStep = Named & {
-	value: Value;
+export type FunnelStep<V extends ValueIn = Value> = Named & {
+	value: V;
 	/**
 	 * The value as the host writes it, when it has its own text for it (an exact amount keeps
 	 * every digit a float would lose); the measure's text when left out.
@@ -36,27 +36,20 @@ export type FunnelFlow = {
 	leak: number | null;
 };
 
-/**
- * A share as a funnel writes it. A share that is not nothing is never written as nothing: three
- * of a million who went on are "<0.1%", not "0%", which would say that no one did.
- */
-export function sharePercent(locale?: string): Percent {
-	const percent = percentText(locale);
-	const least = `<${percent(0.001)}`;
-	return (share) => (share > 0 && percent(share) === percent(0) ? least : percent(share));
-}
-
 /** What a funnel's drops are judged by, as its numbers read: its measure, and its percent writer. */
 export type Says = { measure: Measure; percent: Percent };
 
 /**
  * The steps as they can be drawn. A value that is not finite is missing. So is a negative one:
  * a count of people cannot be below zero, so it is a fault upstream, not a number to draw or say.
+ * A value given as decimal text is written with every digit.
  */
-export const cleaned = (steps: readonly FunnelStep[]): FunnelStep[] =>
-	steps.map((step) => {
-		const value = drawable(step.value);
-		return { ...step, value: value !== null && value >= 0 ? value : null };
+export const cleaned = (steps: readonly FunnelStep<ValueIn>[], measure: Measure): FunnelStep[] =>
+	steps.map((step, i) => {
+		const value = drawable(step.value, "steps[#].value", i);
+		const drawn = value !== null && value >= 0 ? value : null;
+		const text = drawn === null ? undefined : (step.text ?? writtenOf(step.value, measure));
+		return { ...step, value: drawn, ...(text === undefined ? {} : { text }) };
 	});
 
 /**
@@ -67,7 +60,7 @@ function ratio(part: Value, whole: Value | undefined): Value {
 	if (part === null || whole === undefined || whole === null || whole <= 0) return null;
 	const quotient = part / whole;
 	// Preserve positivity for the percent writer even below the smallest positive float.
-	return quotient === 0 && part > 0 ? Number.MIN_VALUE : drawable(quotient);
+	return quotient === 0 && part > 0 ? Number.MIN_VALUE : finiteOrNone(quotient);
 }
 
 /**

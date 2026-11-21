@@ -1,5 +1,7 @@
 import {
 	type Cell,
+	cellDigits,
+	decimalPlaces,
 	formatExact,
 	isMark,
 	parseExact,
@@ -7,47 +9,34 @@ import {
 } from "@derive-to/dashboards-core";
 import type { Answered } from "./execute";
 
-/** A cell's number as whole units of 10^-scale, or undefined for anything else. */
+/**
+ * A cell's number as whole units of 10^-scale, or undefined for anything else. Its digits are
+ * read by core's one reader (`cellDigits`): a float's shortest decimal text is exact, 1.15 is
+ * "1.15", where multiplying it is not.
+ */
 function units(cell: ResultCell | undefined, scale: number): bigint | undefined {
-	// A float's shortest decimal text is exact (1.15 is "1.15"); multiplying it is not (114.99999).
-	if (typeof cell === "number")
-		return Number.isFinite(cell) ? parseExact(plainText(cell), scale) : undefined;
-	if (typeof cell === "object" && cell !== null && "v" in cell) return parseExact(cell.v, scale);
-	return undefined;
-}
-
-/** A float's shortest decimal text, written out where JavaScript would use an exponent (1e-7). */
-const plainText = (n: number) => {
-	const text = String(n);
-	return /e/iu.test(text) ? n.toFixed(Math.min(decimalsOf(text), 100)) : text;
-};
-
-/** The decimal places a number's text holds, an exponent's included ("1e-7" has 7, "1.25e-3" has 5). */
-function decimalsOf(text: string): number {
-	const [mantissa = "", exponent = "0"] = text.toLowerCase().split("e");
-	const places = mantissa.includes(".") ? (mantissa.split(".")[1]?.length ?? 0) : 0;
-	return Math.max(0, places - Number(exponent));
+	const digits = cellDigits(cell);
+	return digits === undefined ? undefined : parseExact(digits, scale);
 }
 
 /** The places a set of cells needs to be added exactly: the most any of them has. */
 const placesOf = (cells: readonly (ResultCell | undefined)[]) =>
 	Math.max(
 		0,
-		...cells.map((c) => {
-			const text =
-				typeof c === "object" && c !== null && "v" in c
-					? c.v
-					: typeof c === "number"
-						? String(c)
-						: "";
-			return decimalsOf(text);
+		...cells.flatMap((c) => {
+			const digits = cellDigits(c);
+			return digits === undefined ? [] : [decimalPlaces(digits)];
 		}),
 	);
 
-/** A sum of units at a scale as a cell like the inputs: a number, or exact text. */
+/**
+ * A sum of units at a scale as a cell like the inputs: exact text, or the float nearest the
+ * exact value (read from its text, so no power of ten overflows or rounds twice).
+ */
 function cellAt(value: bigint, scale: number, exact: boolean): Cell {
-	if (!exact) return Number(value) / 10 ** scale;
-	return { t: scale === 0 ? "int" : "decimal", v: formatExact(value, scale) };
+	const text = formatExact(value, scale);
+	if (!exact) return Number(text);
+	return { t: scale === 0 ? "int" : "decimal", v: text };
 }
 
 const isOther = (row: readonly ResultCell[]) => row.some((c) => isMark(c) && c.mark === "other");

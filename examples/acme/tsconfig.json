@@ -9,7 +9,6 @@
 			"derive-dashboards/core": ["../../packages/core/src/index.ts"],
 			"derive-dashboards/core/*": ["../../packages/core/src/*/index.ts"],
 			"derive-dashboards/react": ["../../packages/react/src/index.ts"],
-			"derive-dashboards/recharts": ["../../packages/recharts/src/index.ts"],
 			"derive-dashboards/cli": ["../../packages/cli/src/index.ts"]
 		}
 	},

@@ -55,7 +55,7 @@ function figures(display: Record<string, unknown>, given = answer, queries = {})
 		/>,
 	);
 	return [
-		container.querySelector(".dd-number-value")?.textContent,
+		container.querySelector(".dd-number-whole")?.textContent,
 		container.querySelector(".dd-number-secondary")?.textContent,
 	];
 }
@@ -84,7 +84,7 @@ function amount(display: Record<string, unknown>) {
 	);
 	const value = container.querySelector<HTMLElement>(".dd-number-value");
 	return [
-		value?.textContent,
+		value?.querySelector(".dd-number-whole")?.textContent,
 		value?.getAttribute("title"),
 		value?.getAttribute("aria-label"),
 		value?.style.getPropertyValue("--dd-chars"),
@@ -95,7 +95,7 @@ it("sets a large amount in whole units, keeps it in full as its title, and names
 	expect(amount({})).toEqual([
 		"$1,487,340",
 		"$1,487,340.03",
-		"$1,487,340. Open what is behind it.",
+		"Boosted revenue $1,487,340. Open what is behind it.",
 		// Its length, which the theme sizes it by so it fits its tile.
 		"10",
 	]);
@@ -105,7 +105,7 @@ it("writes a large amount in full where the widget asks for it", () => {
 	expect(amount({ full: true })).toEqual([
 		"$1,487,340.03",
 		"$1,487,340.03",
-		"$1,487,340.03. Open what is behind it.",
+		"Boosted revenue $1,487,340.03. Open what is behind it.",
 		"13",
 	]);
 });

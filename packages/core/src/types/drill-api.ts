@@ -3,7 +3,7 @@ import type { Noun, NumberFormat, Tone } from "../model/hints";
 import type { ItemsOrder } from "../query/drill/items";
 import type { DrillCan, DrillField, DrillSemantics, DrillState } from "../query/drill/types";
 import type { Cell, Grain, ResolvedRange } from "../query/types";
-import type { Receipt, RecordColumn, Result, ResultColumn } from "../result/types";
+import type { Receipt, RecordColumn, Result, ResultColumn, TimeBucket } from "../result/types";
 import type { Primitive } from "./primitives";
 
 /** Rows of an answer that do not open, each with why (a code a host can translate, and its text). */
@@ -103,6 +103,8 @@ export type DrillCrumb = {
 	kind?: "group" | "time" | "other" | "total" | "search";
 	/** A time step's grain, to name it as the chart does ("Week of Nov 9"). */
 	grain?: Grain;
+	/** A time step's part read: its own range, marked `partial` as `TimeBucket`s are ("so far"). */
+	bucket?: ResolvedRange & Pick<TimeBucket, "partial">;
 	parts?: DrillCrumb[];
 	/** A mark of the period before. */
 	previous?: true;

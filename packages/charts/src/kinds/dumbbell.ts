@@ -1,19 +1,23 @@
-import type { Env, Header } from "../data/types";
+import { checkInput, HEADER, keysOf } from "../data/clean";
+import type { Env, Header, ValueIn } from "../data/types";
 import { bare, headerNodes } from "../layout/frame";
 import type { Scene } from "../scene/types";
 import { seriesPaint } from "../theme";
-import { cleaned, type DumbbellRow, type DumbbellSort, ordered } from "./dumbbell-data";
+import { cleaned, type DumbbellSort, type DumbbellRow as Given, ordered } from "./dumbbell-data";
 import { layoutOf } from "./dumbbell-layout";
 import { axisNodes, type DumbbellAt, rowNodes } from "./dumbbell-marks";
 import { describeDumbbell, stopOf, type Wording } from "./dumbbell-words";
-import { hasRoom, rowsMore } from "./row-chart";
+import { hasRoom, leftOf, leftOut, rowsMore, wantsOf } from "./row-chart";
 
 // A dumbbell: each thing's value then and now, one row per thing, lying down like ranked bars
 // so every name has room. The hollow dot is where it was, the filled dot where it is, and the
 // link between them is the change, coloured by whether it went the way the measure wants. A key
 // over the rows names the two dots; a light axis under the rows gives the scale.
 
-export type { DumbbellRow, DumbbellSort } from "./dumbbell-data";
+export type { DumbbellSort } from "./dumbbell-data";
+
+/** A row of a dumbbell as a host gives it: each end a number, decimal text, or null. */
+export type DumbbellRow<V extends ValueIn = ValueIn> = Given<V>;
 
 /** A dumbbell's words (its measure, the names of its two ends, its points), and how it is drawn. */
 export type DumbbellOptions = Header &
@@ -24,12 +28,27 @@ export type DumbbellOptions = Header &
 		slot?: number;
 	};
 
+/** The keys dumbbellChart takes: any other is refused, with the one it most likely meant. */
+const KEYS = keysOf<DumbbellOptions>({
+	...HEADER,
+	measure: true,
+	points: true,
+	fromLabel: true,
+	toLabel: true,
+	sort: true,
+	slot: true,
+});
+
 /** Each thing's value then and now, as a dot and a dot joined by the change. */
 export function dumbbellChart(
 	rows: readonly DumbbellRow[],
 	options: DumbbellOptions,
 	env: Env,
 ): Scene {
+	checkInput({ what: "rows", data: rows }, options, env, {
+		known: KEYS,
+		needs: ["measure", "fromLabel", "toLabel"],
+	});
 	const all = ordered(cleaned(rows), options.sort ?? "value");
 	const layout = layoutOf(all, options, env);
 	const { frame, plot, x, kept, zero } = layout;
@@ -42,17 +61,20 @@ export function dumbbellChart(
 	const own = seriesPaint(options.slot ?? 0);
 	const at: DumbbellAt = { frame, x, zero, measure, points, written: layout.written, own, env };
 	const placed = kept.map((row, slot) => ({ row, slot, nodes: rowNodes(row, slot, at) }));
+	const left = leftOut(all, kept);
 	return {
 		width: env.width,
 		height: env.height,
 		plot,
 		summary,
+		...leftOf(left),
+		...wantsOf(frame),
 		nodes: [
 			...headerNodes(env, options),
 			...(layout.legend?.nodes ?? []),
 			...axisNodes(layout, { measure, env }),
 			...placed.flatMap(({ nodes }) => nodes),
-			...rowsMore(all.length - placed.length, { frame, env, y: layout.moreY }),
+			...rowsMore(left, { frame, env, y: layout.moreY }),
 		],
 		hover: {
 			snap: "y",

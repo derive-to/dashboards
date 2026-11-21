@@ -2,6 +2,7 @@
 // and each plugin's endpoints, with nothing to keep in step: the paths come from the server,
 // and GET /meta/schemas gives each body's JSON Schema when the agent needs it.
 import type { Viewer } from "@derive-to/dashboards-core";
+import { strict } from "@derive-to/dashboards-core/schema";
 import { z } from "zod";
 import { ok, type ToolResult } from "./format";
 import type { Callable } from "./query";
@@ -16,7 +17,7 @@ export function apiInput(routes: ApiServer["routes"]) {
 	const paths = routes.map((r) => r.path);
 	const [first, ...rest] = paths;
 	if (first === undefined) throw new Error("The dashboards server has no endpoints.");
-	return z.object({
+	return strict({
 		path: z.enum([first, ...rest]).describe("The endpoint to call."),
 		body: z
 			.record(z.string(), z.unknown())

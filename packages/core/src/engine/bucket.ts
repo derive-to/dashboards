@@ -1,7 +1,7 @@
 import { EngineError } from "../error/refusal";
 import type { Grain } from "../query/types";
 import { hourStart } from "../time/bucket";
-import { MICROS_PER_DAY, MICROS_PER_HOUR } from "../time/instant";
+import { MICROS_PER_DAY, MICROS_PER_HOUR, type Micros } from "../time/instant";
 import type { Span } from "../time/range";
 import { lastChange, type OffsetSegment, offsetSegments } from "../time/zone";
 import type { Build } from "./build";
@@ -19,11 +19,12 @@ function bySegment(
 	instant: Fragment,
 	segments: readonly OffsetSegment[],
 	span: ZonedSpan,
-	value: (change: number) => number,
+	value: (change: Micros) => Micros,
 ): Fragment {
-	const none = Number.MIN_SAFE_INTEGER;
+	// Before any change ever: far below any instant, so every row's wall hour is at or after it.
+	const none: Micros = -(2n ** 62n);
 	const first = lastChange(span.from, span.zone) ?? none;
-	const of = (change: number) => keyword(String(change === none ? none : value(change)));
+	const of = (change: Micros) => keyword(String(change === none ? none : value(change)));
 	const arms = segments.map(
 		(s, i) => sql`WHEN ${instant} < ${keyword(String(s.to))} THEN ${of(i === 0 ? first : s.from)}`,
 	);
@@ -48,7 +49,7 @@ function hourSql(
 }
 
 /** `a` divided by `d` (above zero), rounded down, in bigint: `/` alone rounds toward zero. */
-function floorDiv(a: Fragment, d: number): Fragment {
+function floorDiv(a: Fragment, d: Micros): Fragment {
 	const by = keyword(String(d));
 	return sql`(${a} / ${by} - CAST(${a} % ${by} < 0 AS int))`;
 }

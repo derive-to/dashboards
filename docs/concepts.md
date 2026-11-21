@@ -91,8 +91,9 @@ measures: {
   percentile or a ratio, which take only `none`, `PERCENTILE_MERGE` and `RATIO_MERGE`).
 - A measure can carry its own `where` filter, for example "failed jobs".
 - A measure over a column can carry a `unit` (`unit: "USD"`): a sum, a min, a max, an average
-  and a percentile. Every tile then writes its values as amounts ("$347.01"). A count and a
-  ratio have none.
+  and a percentile. Every tile then writes its values as amounts ("$347.01") when the unit is
+  an ISO 4217 currency code; any other unit ("RPM") writes no money. A count and a ratio have
+  none.
 
 ### Exact numbers
 
@@ -105,6 +106,9 @@ Exact values are summed without rounding and returned as **text** in a cell like
 `{ t: "decimal", v: "1234.56" }`, so they never pass through a floating-point number. An
 exact measure's `of` may be a column, a sum or difference of columns, or a column times a
 whole number. Anything else, such as price times quantity, must be declared `"float"`.
+A stored value must be below 10^38 minor units, the bound under which no sum can overflow;
+a larger one, like a value with more places than the scale, is left out and counted in the
+answer's `unread`.
 
 ### Dimensions
 
@@ -149,8 +153,23 @@ loggedAt: {
 },
 ```
 
-A value that does not parse for its storage is left out and counted, never guessed. An
-unknown zone name is refused.
+Instants are exact to the microsecond from year 1 to 9999 (they are held as `bigint`
+microseconds). Text time is RFC 3339 (section 5.6: `T` or `t`, `Z` or `z`, a fraction of any
+length) or a space for the `T`, and Postgres's own form (`2026-11-20 10:00:00+00`) reads too.
+A fraction past six digits is cut, never rounded, to the microsecond the instant falls in, so
+a stored time is in a range exactly when its instant is; a range's end written that finely is
+the first microsecond at or after it, for the same reason. Rows from your own data layer may
+also hold a `Date` (node-postgres gives one for `timestamptz`) and, for an epoch column or an
+exact amount, a `bigint`.
+
+A value that does not read for its storage is left out and counted, never guessed: the
+answer's `status` is `partial` and a `VALUE_UNREAD` warning names the column and the count.
+That holds for text that is not a time, a naive time its rule excludes, an instant outside
+years 1 to 9999, an invalid `Date` (mysql2 gives one for a zero date), a NaN, an infinity or
+any other value that is not one of its storage (an object, a boolean), and an amount that is
+not a number of its storage (`"abc"`): every row is read, stored null, or counted. A NaN
+amount is refused (`NUMERIC_STORAGE`). A `timestamptz` or `date` column is read by the database's own
+type, so the SQL engine counts none there. An unknown zone name is refused.
 
 ### Joins
 
@@ -435,7 +454,10 @@ never a grant.
 
 **Links opened by someone else.** A sealed path is bound to an access fingerprint (the tenant,
 the viewer's id, roles and attributes, and the agent, if any), to its execution and to the steps
-before it. A link opened by another viewer opens without what its issuer saw: no clicked value,
+before it. A link from another tenant never opens: its seals do not open there, so nothing of the
+sender's tenant is read, and the refusal (`SELECTION_INVALID`) says the link was made in another
+tenant, by a server with another secret, or changed. A link opened by another viewer in the same
+tenant opens without what its issuer saw: no clicked value,
 and counts of the rows this viewer can see (`summary.foreign`). It cuts back to the deepest step
 this viewer may open and says "Part of this link was left out" (`summary.omitted`), never how
 many rows. An Other step keeps the sender's cut: it is the rows outside the groups the sender's
@@ -476,8 +498,8 @@ never builds a link. `itemLinks` (`{ order: "/orders/{id}" }`) turns items into 
 React UI and for agents; given to the server, each item carries its `link`, so a browser client
 needs no copy of the templates. `{id}` and `{key.<column>}` are in
 [React](react.md#item-links). `itemLinks` is checked when the server starts: a source the model
-lacks, a template that is not a path or an absolute URL, a `javascript:` or `data:` scheme, a
-part other than `{id}` or `{key.<column>}`, or a `{key.<column>}` not in that source's key
+lacks, a template that is neither a path starting with one `/` nor an `http(s)` URL with its host
+written out (so `//host/{id}`, `javascript:`, `data:` and any space or control character are refused), a part other than `{id}` or `{key.<column>}`, or a `{key.<column>}` not in that source's key
 stops it.
 
 ### `secret`

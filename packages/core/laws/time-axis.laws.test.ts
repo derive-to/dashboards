@@ -1,8 +1,10 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { type Calendar, type Grain, type ResultColumn, timeAxis } from "../src/index";
+import type { Calendar, Grain, ResultColumn } from "../src/index";
+import { bucketWithin, timeAxis } from "../src/result/time-axis";
 import { bucketLabel, bucketLabels } from "../src/time/bucket";
-import { formatTextTime, MICROS_PER_HOUR, parseTextTime } from "../src/time/instant";
+import { formatTextTime, MICROS_PER_HOUR, type Micros } from "../src/time/instant";
+import { at } from "./time-setup";
 
 /**
  * The time axis of an answer is the engine's own buckets, as instants. A chart draws time from
@@ -40,8 +42,8 @@ const HOURS: Record<Grain, number> = {
 	year: 8784,
 };
 
-const START = Date.UTC(2024, 0, 1) * 1000;
-const YEARS_3 = 3 * 366 * 24 * MICROS_PER_HOUR;
+const START = BigInt(Date.UTC(2024, 0, 1)) * 1000n;
+const YEARS_3 = 3 * 366 * 24 * 3600;
 
 const cases = fc
 	.record({
@@ -49,7 +51,7 @@ const cases = fc
 		grain: fc.constantFrom(...GRAINS),
 		weekStart: fc.constantFrom(0 as const, 1 as const, 6 as const),
 		fiscalYearStartMonth: fc.integer({ min: 1, max: 12 }),
-		from: fc.integer({ min: 0, max: YEARS_3 / 1_000_000 }).map((s) => START + s * 1_000_000),
+		from: fc.integer({ min: 0, max: YEARS_3 }).map((s) => START + BigInt(s) * 1_000_000n),
 		width: fc.double({ min: 0.01, max: 1, noNaN: true }),
 	})
 	.map((c) => {
@@ -58,7 +60,8 @@ const cases = fc
 			weekStart: c.weekStart,
 			fiscalYearStartMonth: c.fiscalYearStartMonth,
 		};
-		const length = Math.ceil(c.width * WIDEST[c.grain] * HOURS[c.grain] * MICROS_PER_HOUR);
+		const hours = c.width * WIDEST[c.grain] * HOURS[c.grain];
+		const length = BigInt(Math.ceil(hours * Number(MICROS_PER_HOUR)));
 		return { calendar, grain: c.grain, span: { from: c.from, to: c.from + length } };
 	});
 
@@ -68,15 +71,15 @@ const columnsOf = (grain: Grain): ResultColumn[] => [
 ];
 
 /** The axis of an answer with a row for every bucket of the span, as an engine's zero fill gives. */
-function axisOf(c: { calendar: Calendar; grain: Grain; span: { from: number; to: number } }) {
+function axisOf(c: { calendar: Calendar; grain: Grain; span: { from: Micros; to: Micros } }) {
 	const labels = bucketLabels(c.span, c.grain, c.calendar);
 	const range = { from: formatTextTime(c.span.from), to: formatTextTime(c.span.to) };
 	const rows = labels.map((label) => [label, 1] as const);
 	const axis = timeAxis({ columns: columnsOf(c.grain), rows }, range, c.calendar);
 	const buckets = (axis?.buckets ?? []).map((b) => ({
 		...b,
-		start: parseTextTime(b.from) ?? Number.NaN,
-		end: parseTextTime(b.to) ?? Number.NaN,
+		start: at(b.from),
+		end: at(b.to),
 	}));
 	return { labels, buckets };
 }
@@ -97,7 +100,7 @@ describe("the time axis of an answer", () => {
 				for (const b of axisOf(c).buckets) {
 					expect(b.end).toBeGreaterThan(b.start);
 					expect(bucketLabel(b.start, c.grain, c.calendar)).toBe(b.label);
-					expect(bucketLabel(b.end - 1, c.grain, c.calendar)).toBe(b.label);
+					expect(bucketLabel(b.end - 1n, c.grain, c.calendar)).toBe(b.label);
 				}
 			}),
 		);
@@ -129,11 +132,16 @@ describe("the time axis of an answer", () => {
 		);
 	});
 
-	it("marks only the first and the last bucket of a range", () => {
+	it("reads one bucket as the axis does: marked alike, its range the part of it the range covers", () => {
 		fc.assert(
 			fc.property(cases, (c) => {
-				const inner = axisOf(c).buckets.slice(1, -1);
-				expect(inner.filter((b) => b.partial !== undefined)).toEqual([]);
+				const range = { from: formatTextTime(c.span.from), to: formatTextTime(c.span.to) };
+				for (const b of axisOf(c).buckets) {
+					const read = bucketWithin({ from: b.from, to: b.to }, range);
+					expect(read.partial).toBe(b.partial);
+					expect(at(read.from)).toBe(b.start > c.span.from ? b.start : c.span.from);
+					expect(at(read.to)).toBe(b.end < c.span.to ? b.end : c.span.to);
+				}
 			}),
 		);
 	});

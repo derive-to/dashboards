@@ -3,6 +3,10 @@
 /** A number as SVG writes it: two decimals at most. */
 export const round = (value: number) => String(Math.round(value * 100) / 100);
 
+/** A path's numbers are written to the tenth of a pixel: a picture shows no finer. */
+export const PATH_DIGITS = 1;
+export const pathRound = (value: number) => String(Math.round(value * 10) / 10);
+
 /** Whether XML allows a character: tab, line feed and carriage return and nothing else below a space, and no half of a pair. */
 function allowed(char: string): boolean {
 	const code = char.codePointAt(0) ?? 0;

@@ -9,11 +9,12 @@ import { createTables } from "derive-dashboards";
 import { Hono } from "hono";
 import { getCookie, setCookie } from "hono/cookie";
 import { acmeDashboards, acmeStore, PEOPLE } from "./app.ts";
-import { openDatabase } from "./db.ts";
+import { openDatabase, SEED_DAY } from "./db.ts";
 
 const db = await openDatabase();
 await createTables(acmeStore(db));
-const dashboards = acmeDashboards(db);
+// The clock stands on the day the fake data was made, so every run shows the same numbers.
+const dashboards = acmeDashboards(db, () => new Date(SEED_DAY));
 
 const app = new Hono();
 app.all("/api/dashboards/*", (c) => dashboards.handler(c.req.raw));

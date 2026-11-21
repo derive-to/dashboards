@@ -1,10 +1,11 @@
 import type { TileAnswer } from "@derive-to/dashboards-core";
 import { describe, expect, it } from "vitest";
-import { type Kind, planOf } from "../src/plan";
 import {
 	answer,
 	DONE,
 	HOURS,
+	type Kind,
+	planOf,
 	REVENUE,
 	STATUS,
 	TASKS,
@@ -65,11 +66,22 @@ describe("an area tile", () => {
 });
 
 describe("a funnel tile", () => {
-	it("takes steps in one unit: a value in another is named under the chart, not read as a step", () => {
-		const { values, notDrawn } = drawnBy(mixedSteps, "funnel");
-		expect(values.map(([title]) => title)).toEqual(["Tasks", "Saved"]);
-		expect(notDrawn).toEqual(["Revenue"]);
-	});
+	it.each([
+		["two counts and an amount", mixedSteps, ["Tasks", "Saved"], ["Revenue"]],
+		[
+			"three units, the counts apart",
+			answer([TASKS, REVENUE, HOURS, DONE], [[100, 999, 40, 0.32]]),
+			["Tasks", "Hours"],
+			["Revenue", "Done"],
+		],
+	] as const)(
+		"takes steps in one unit: a value in another is named under the chart, not read as a step (%s)",
+		(_name, of, steps, left) => {
+			const { values, notDrawn } = drawnBy(of, "funnel");
+			expect(values.map(([title]) => title)).toEqual(steps);
+			expect(notDrawn).toEqual(left);
+		},
+	);
 
 	it("names a grouped answer's values by their measure, and separate values by the widget", () => {
 		expect(
@@ -116,7 +128,7 @@ describe("a funnel tile", () => {
 		expect(drew).toBe("bar");
 		expect(values).toEqual([
 			["open", "12"],
-			["refunded", "-20"],
+			["refunded", "\u221220"],
 		]);
 	});
 });
@@ -127,16 +139,6 @@ describe("a heatmap", () => {
 			drawnBy(weeklyWithNoWeek, "line").notDrawn,
 		);
 		expect(drawnBy(weeklyWithNoWeek, "line").notDrawn).not.toEqual([]);
-	});
-});
-
-describe("hours beside tasks", () => {
-	it("are a second measure, so the sample answer is what these cases need", () => {
-		expect(weeklyTasksAndHours.columns.map((c) => c.label)).toEqual([
-			"Week",
-			TASKS.label,
-			HOURS.label,
-		]);
 	});
 });
 

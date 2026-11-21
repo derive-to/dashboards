@@ -2,7 +2,7 @@ import type { Cell } from "../query/types";
 import { readsPrevious } from "../result/calc";
 import { comparator, type Key } from "../result/order";
 import { canonical } from "../value/canonical";
-import type { OracleInput, SourceRow } from "./data";
+import type { OracleInput, SourceRow, Unread } from "./data";
 import { factRows, unreadable } from "./facts";
 import { groupLabels } from "./groups";
 import { levels } from "./levels";
@@ -26,6 +26,8 @@ export type OracleResult = {
 	};
 	/** Set when the principal can read no row of the fact source: no rows, not zeros. */
 	unreadable?: true;
+	/** Stored values left out because they do not read as their column's storage, by column. */
+	unread?: readonly Unread[];
 };
 
 function columnsOf(input: OracleInput, grain: boolean): string[] {

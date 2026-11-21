@@ -34,9 +34,10 @@ function namedOnly(opened: string[]): TileDrill {
 				? undefined
 				: {
 						role: "button",
-						tabIndex: 0,
+						tabIndex: -1,
 						"aria-label": `open ${entry}`,
 						"data-drill": "",
+						"data-roving": "",
 						onClick: () => {
 							opened.push(entry);
 						},
@@ -65,14 +66,6 @@ describe("a table of two lines", () => {
 	});
 });
 
-describe("a ratio read as a percent", () => {
-	it("reads its fraction of one as a percent: 0.55 is 55%", () => {
-		const rate = { type: "decimal" as const, format: "percent" as const, fraction: true as const };
-		expect(formatCell({ t: "decimal", v: "0.554084" }, rate, { locale: "en-US" })).toBe("55%");
-		expect(formatCell(0.5, { ...rate, type: "float" }, { locale: "en-US" })).toBe("50%");
-	});
-});
-
 it("names the comparison action separately from the individual metric cells", () => {
 	const opened: string[] = [];
 	render(
@@ -87,7 +80,7 @@ it("names the comparison action separately from the individual metric cells", ()
 			messages={ENGLISH}
 			drill={{
 				...namedOnly(opened),
-				compare: () => () => {
+				compareGroups: () => () => {
 					opened.push("compare");
 				},
 			}}
@@ -98,7 +91,7 @@ it("names the comparison action separately from the individual metric cells", ()
 	expect(opened).toEqual(["compare"]);
 });
 
-const planLabel = (row: Parameters<NonNullable<TileDrill["compare"]>>[0]) =>
+const planLabel = (row: Parameters<NonNullable<TileDrill["compareGroups"]>>[0]) =>
 	formatCell(typeof row === "number" ? null : (row[1] ?? null));
 
 it("names the full row when several groups share a comparison key", () => {
@@ -127,7 +120,7 @@ it("names the full row when several groups share a comparison key", () => {
 			messages={ENGLISH}
 			drill={{
 				...namedOnly(opened),
-				compare: (row) => () => {
+				compareGroups: (row) => () => {
 					opened.push(planLabel(row));
 				},
 			}}
@@ -139,8 +132,8 @@ it("names the full row when several groups share a comparison key", () => {
 });
 
 function requireCompare(drill: TileDrill | undefined) {
-	if (!drill?.compare) throw new Error("Fixture needs an open comparison");
-	return drill.compare;
+	if (!drill?.compareGroups) throw new Error("Fixture needs an open group comparison");
+	return drill.compareGroups;
 }
 
 it("opens the first original row in its own period, even when equal rows are reused", () => {

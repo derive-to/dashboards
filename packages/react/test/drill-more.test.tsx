@@ -48,17 +48,22 @@ function answer(body: DrillBody): DrillAnswer {
 					{ member: "deal.name", label: "Name", type: "string" },
 					{ member: "deal.dd_flag_rate", label: "Won", type: "boolean" },
 				],
+				// Under "Only Won", the server lists only the rows the numerator counts.
 				items: [
 					{
 						source: "deal",
 						id: "d1",
 						values: { "deal.name": "Acme renewal", "deal.dd_flag_rate": true },
 					},
-					{
-						source: "deal",
-						id: "d2",
-						values: { "deal.name": "Globex pilot", "deal.dd_flag_rate": false },
-					},
+					...(view.numerator === true
+						? []
+						: [
+								{
+									source: "deal",
+									id: "d2",
+									values: { "deal.name": "Globex pilot", "deal.dd_flag_rate": false },
+								},
+							]),
 				],
 				sort: "records",
 				title: "deal.name",
@@ -150,7 +155,7 @@ describe("the panel's controls", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Only Won (1)" }));
 		await expect.poll(() => asked.at(-1)?.state.view).toEqual({ by: "items", numerator: true });
 		// The list is now the numerator's rows, so its count is theirs.
-		expect(await screen.findByText(/Showing 2 of 1 ·/u)).toBeTruthy();
+		expect(await screen.findByText(/Showing 1 of 1 ·/u)).toBeTruthy();
 	});
 
 	it("opens each part of a formula as its own drill", async () => {

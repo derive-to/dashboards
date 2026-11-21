@@ -1,5 +1,5 @@
-import { running } from "./data/buckets";
-import { betterWay, textAt } from "./data/format";
+import { isRunning } from "@derive-to/dashboards-core";
+import { betterWay, textAt, writerIn } from "./data/format";
 import { lastAt } from "./data/rows";
 import type { Bucket, Measure, Series, TimeTable } from "./data/types";
 
@@ -12,11 +12,11 @@ import type { Bucket, Measure, Series, TimeTable } from "./data/types";
  * How a count is written in a summary: the sentences are English, so its grouping is too. A
  * value the data gave is written by its measure, in the host's locale, as it is in the picture.
  */
-const COUNT = new Intl.NumberFormat("en-US");
+const COUNT = writerIn("en-US");
 
 /** A count with its noun: "1 row", "4 rows", "300,000 values". */
 export const counted = (count: number, one: string, many = `${one}s`) =>
-	`${COUNT.format(count)} ${count === 1 ? one : many}`;
+	`${COUNT.text(count)} ${count === 1 ? one : many}`;
 
 /**
  * How many series a chart over time has, said only of several: one series is the chart itself,
@@ -32,7 +32,7 @@ const seriesSaid = (count: number) => (count > 1 ? counted(count, "series", "ser
 export const shownOf = (all: number, shown: number, one: string, many?: string) =>
 	shown >= all || shown === 0
 		? counted(all, one, many)
-		: `${counted(all, one, many)}, ${COUNT.format(shown)} shown`;
+		: `${counted(all, one, many)}, ${COUNT.text(shown)} shown`;
 
 /**
  * A summary: its opening ("Bar chart of Revenue", then what it is over and how much of it there
@@ -57,7 +57,7 @@ export const focusSaid = (labels: readonly string[]) =>
 	labels.length > 0 ? `In focus: ${labels.join(", ")}` : undefined;
 
 /** Said after a value whose period is still running; nothing after one that is final. */
-export const soFar = (bucket: Bucket | undefined) => (running(bucket) ? " so far" : "");
+export const soFar = (bucket: Bucket | undefined) => (isRunning(bucket) ? " so far" : "");
 
 /** What a time axis runs over: its first bucket to its last, or its one bucket. */
 export function periodOf(titles: readonly string[]): string | undefined {

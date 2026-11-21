@@ -6,6 +6,7 @@ import type { Calendar, Cell, ResolvedRange, WireQuery } from "../query/types";
 import type { Moment } from "../time/temporal";
 import type { SourceName } from "../types/primitives";
 import type { Principal } from "../types/viewer";
+import type { Unread } from "../value/stored";
 
 export type EngineInput = {
 	model: Model;
@@ -43,6 +44,8 @@ export type Answer = {
 	unreadable?: true;
 	/** Set when the answer hit `maxRows` and is not every row. */
 	truncated?: true;
+	/** Stored values left out because they do not read as their column's storage, by column. */
+	unread?: readonly Unread[];
 };
 
 /** An answer, and what was read to give it: every source the plan touched and the resolved range. */

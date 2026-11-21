@@ -27,6 +27,8 @@ export type Messages = ReviewMessages &
 		/** Under a long table that draws its first rows only: "Show 500 more of 5,000 rows". Both counts are already written for the reader. */
 		showMoreRows: (more: string, of: string) => string;
 		loading: string;
+		/** A tile of a kind no renderer draws: the kind, and the kinds the provider has renderers for. */
+		noRenderer: (kind: string, kinds: readonly string[]) => string;
 		noAccess: string;
 		noData: string;
 		noRows: string;
@@ -126,6 +128,12 @@ export type Messages = ReviewMessages &
 		chartPartial?: string;
 		chartAveraged?: (count: number) => string;
 		chartMerged?: (count: number, grain: Grain, approximate: boolean) => string;
+		/**
+		 * Under a bar chart whose bars each add up a split: the parts, the first few by name and
+		 * the rest counted with `moreRows`. Default: "Each bar adds up low, high and Other. Show it
+		 * as a table to see each."
+		 */
+		chartSummed?: (parts: readonly string[]) => string;
 		chartFunnel?: {
 			continues: (percent: string) => string;
 			largestDrop: string;
@@ -182,8 +190,9 @@ export type Messages = ReviewMessages &
 		unreachable: string;
 		/** Said when a tile is removed while editing. */
 		removedTile: (title: string) => string;
-		/** A tile whose request failed before any answer came. */
+		/** A tile whose request never reached the server, and one the server failed (5xx). */
 		tileUnreachable: string;
+		tileServerFailed: string;
 		/** A list (a field's values, the history) that could not be read; with drillRetry beside it. */
 		readFailed: string;
 		/** A field with no values this viewer can see (or none matching the search). */

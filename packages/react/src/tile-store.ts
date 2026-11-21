@@ -1,5 +1,10 @@
 import type { TileResult, TilesRequest } from "@derive-to/dashboards-core";
-import type { DashboardsClient } from "./client";
+import { type DashboardsClient, DashboardsError } from "./client";
+
+/** A request with no answer: the server unreachable, or failing (5xx). Both heal on a retry. */
+export const FAILED: ReadonlySet<string> = new Set(["TILES_FAILED", "TILES_SERVER"]);
+/** The event that asks again for every tile with no answer: a tile's Try again. */
+export const RETRY = "dd-tiles-retry";
 
 /** Runs `run` on the next animation frame (or soon, where there are none); returns its cancel. */
 function nextFrame(run: () => void): () => void {
@@ -27,10 +32,11 @@ export function createTileStore(onDraw: () => void) {
 	const failed = new Map<string, TileResult>();
 	const queued = new Map<string, { widgetId: string; result: TileResult }>();
 	let cancel: (() => void) | undefined;
+	let seeded = false;
 	const draw = () => {
 		cancel = undefined;
 		for (const [key, { widgetId, result }] of queued) {
-			if ("error" in result && result.error.code === "TILES_FAILED") {
+			if ("error" in result && FAILED.has(result.error.code)) {
 				failed.set(key, result);
 				continue;
 			}
@@ -51,6 +57,18 @@ export function createTileStore(onDraw: () => void) {
 			cancel ??= nextFrame(draw);
 		},
 		has: (key: string) => answers.has(key) || queued.has(key) || failed.has(key),
+		/**
+		 * Holds answers already read (on the server) as answered, once: a store takes them only
+		 * before it has asked for anything, for the tiles it first shows.
+		 */
+		seed: (given: readonly (readonly [string, string, TileResult])[]) => {
+			if (seeded) return;
+			seeded = true;
+			for (const [widgetId, key, result] of given) {
+				answers.set(key, result);
+				last.set(widgetId, result);
+			}
+		},
 		/** Whether any tile's request never reached the server. */
 		hasFailed: () => failed.size > 0,
 		/** Forgets the requests that never arrived, so the next refresh asks for them again. */
@@ -77,7 +95,7 @@ export type Flight = { keys: ReadonlySet<string>; controller: AbortController };
 const failed = (widgetId: string, error: unknown): TileResult => ({
 	widgetId,
 	error: {
-		code: "TILES_FAILED",
+		code: error instanceof DashboardsError && error.status >= 500 ? "TILES_SERVER" : "TILES_FAILED",
 		message: error instanceof Error ? error.message : String(error),
 	},
 });

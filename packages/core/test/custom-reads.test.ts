@@ -2,13 +2,17 @@ import { describe, expect, it } from "vitest";
 import { tablesOf } from "../src/conformance/dataset";
 import { memorySource } from "../src/conformance/memory/source";
 import { type CustomSource, customReader, EngineError, readQuery } from "../src/engine/index";
+import { primitive } from "../src/engine/shape";
 import { defineModel, type WireQuery } from "../src/index";
 import { type DataRow, evaluate } from "../src/oracle/index";
+import { wholeMicros } from "../src/time/instant";
 
 /**
  * How many reads a query asks of a custom source, and how many it has in flight at once: the
  * NaN count rides on the first level that reads every row, and independent levels (totals and
- * groups, the kept rows and Other's) are asked together. Answers are checked by the laws.
+ * groups, the kept rows and Other's) are asked together. A query that reads an exact or time
+ * column also asks, after its answer, one count of the values that do not read (`customUnread`).
+ * Answers are checked by the laws.
  */
 const model = defineModel({
 	version: 1,
@@ -91,7 +95,7 @@ const q = (measures: string[], more: Partial<WireQuery> = {}): WireQuery => ({
 
 describe("the reads a query asks of a custom source", () => {
 	it("counts NaN in the first level that reads every row, not a read of its own", async () => {
-		expect(await reads(q(["line.amount"]))).toEqual({ reads: 1, most: 1 });
+		expect(await reads(q(["line.amount"]))).toEqual({ reads: 2, most: 1 });
 	});
 
 	it("still refuses a NaN that read counts", async () => {
@@ -118,7 +122,7 @@ describe("the reads a query asks of a custom source", () => {
 			total: true,
 		});
 		// The totals (counting NaN) and the groups beside them; Other is the total less the kept.
-		expect(await reads(query)).toEqual({ reads: 2, most: 2 });
+		expect(await reads(query)).toEqual({ reads: 3, most: 2 });
 	});
 
 	it("asks for the total beside the groups when Other is the total less the kept groups", async () => {
@@ -128,7 +132,7 @@ describe("the reads a query asks of a custom source", () => {
 			other: true,
 		});
 		// Other is void alone, whose amount is no value: its sum is null, not zero.
-		expect(await reads(query)).toEqual({ reads: 2, most: 2 });
+		expect(await reads(query)).toEqual({ reads: 3, most: 2 });
 	});
 
 	it("asks for a cut's kept rows and Other's at once", async () => {
@@ -167,8 +171,8 @@ describe("the tenant a custom read carries", () => {
 	});
 });
 
-describe("a malformed answer from a host", () => {
-	it("names the source and the read it came from", async () => {
+describe("a malformed answer from a host or its driver", () => {
+	it("is ANSWER_INVALID, naming the source, the read and the column it came in", async () => {
 		const wrong: CustomSource = {
 			kind: "custom",
 			// One cell, as wide as asked, but not a count.
@@ -181,8 +185,52 @@ describe("a malformed answer from a host", () => {
 			measures: [{ id: "m1", measure: "line.count" }],
 		};
 		const input = { model, query, principal, now: NOW, calendar };
-		await expect(readQuery(input, customReader(wrong, context))).rejects.toThrow(
-			/In its answer to a grouped read of "line": /u,
+		const refused = readQuery(input, customReader(wrong, context));
+		await expect(refused).rejects.toBeInstanceOf(EngineError);
+		await expect(refused).rejects.toMatchObject({
+			code: "ANSWER_INVALID",
+			message: expect.stringMatching(
+				/^In its answer to a grouped read of "line": Column "line.count": /u,
+			) as unknown,
+		});
+	});
+
+	const principal = { channel: "user" as const, viewer: { id: "u1", tenant: { org: "o1" } } };
+	const counted = (answered: unknown) => {
+		// A host written without types: whatever it answers, the engine checks.
+		const source = { kind: "custom", answer: () => Promise.resolve(answered) } as CustomSource;
+		const query: WireQuery = {
+			kind: "aggregate",
+			source: "line",
+			measures: [{ id: "m1", measure: "line.count" }],
+		};
+		return readQuery(
+			{ model, query, principal, now: NOW, calendar },
+			customReader(source, context),
 		);
+	};
+
+	it.each([
+		["no count", [[null]], 'Column "line.count": .* answered null where a whole number'],
+		["a NaN count", [[Number.NaN]], 'Column "line.count": .* answered NaN where'],
+		["a missing count", [[]], "a row that does not have 1 cells"],
+		["nothing (a forgotten return)", undefined, "with undefined, not a list of rows"],
+		["null", null, "with null, not a list of rows"],
+		["text", "nope", 'with "nope", not a list of rows'],
+		["a number", 3, "with 3, not a list of rows"],
+		["an object of rows", { rows: [[1]] }, "with an object, not a list of rows"],
+		["a list of cells", [1], "with a list with a row that is not a list"],
+	])("is ANSWER_INVALID for %s, saying what it was", async (_what, answered, message) => {
+		await expect(counted(answered)).rejects.toMatchObject({
+			code: "ANSWER_INVALID",
+			message: expect.stringMatching(new RegExp(message, "u")) as unknown,
+		});
+	});
+
+	it("names the column a driver's value came in", () => {
+		const invalid = { code: "ANSWER_INVALID" };
+		expect(() => primitive({}, "dimension 1")).toThrow(/^Column "dimension 1": /u);
+		expect(() => primitive({}, "dimension 1")).toThrow(expect.objectContaining(invalid));
+		expect(() => wholeMicros(1.5, "line.at")).toThrow(expect.objectContaining(invalid));
 	});
 });

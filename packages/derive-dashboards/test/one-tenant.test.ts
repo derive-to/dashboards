@@ -63,10 +63,19 @@ describe("an app of one tenant", () => {
 			kind: "aggregate",
 			source: "task",
 			measures: [{ id: "r", measure: "task.count" }],
+			dimensions: [{ id: "q", member: "task.status" }],
 		};
 		const bad = await call("/query/run", "u1", { query }, { handler: dash.handler });
-		expect(bad.status).toBe(400);
-		expect(JSON.stringify(bad.body)).not.toContain(".;");
+		expect(bad).toMatchObject({
+			status: 400,
+			body: {
+				error: {
+					code: "QUERY_INVALID",
+					message:
+						"query.measures.0.id: A measure's id in a query is m and a number: m1, m2. query.dimensions.0.id: A dimension's id in a query is d and a number: d1, d2.",
+				},
+			},
+		});
 	});
 });
 
@@ -80,6 +89,19 @@ describe("a model with tenant keys", () => {
 		for (const path of ["/dashboards/list", "/meta"]) {
 			// oxlint-disable-next-line no-await-in-loop -- one path at a time
 			const refused = await call(path, "u1", undefined, { handler: keyed.handler });
+			expect(refused.status).toBe(403);
+			expect(JSON.stringify(refused.body)).toContain("TENANT_MISSING");
+		}
+	});
+
+	it("counts an empty tenant value as missing, as core does", async () => {
+		const empty = deriveDashboards({
+			...fixtureOptions().options,
+			viewer: () => ({ id: "u1", roles: ["admin"], tenant: { org: "" } }),
+		});
+		for (const path of ["/dashboards/list", "/meta"]) {
+			// oxlint-disable-next-line no-await-in-loop -- one path at a time
+			const refused = await call(path, "u1", undefined, { handler: empty.handler });
 			expect(refused.status).toBe(403);
 			expect(JSON.stringify(refused.body)).toContain("TENANT_MISSING");
 		}

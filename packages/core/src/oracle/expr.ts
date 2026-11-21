@@ -1,4 +1,5 @@
 import type { DatePart, Expr, ExprCondition, ExprFunction } from "../model/types";
+import type { Micros } from "../time/instant";
 import { timeValue } from "../time/stored";
 import { zonedAt } from "../time/temporal";
 import type { Primitive } from "../types/primitives";
@@ -35,14 +36,14 @@ const FUNCTIONS: Record<ExprFunction, (args: readonly Primitive[]) => Primitive>
 	lower_fold: ofText(fold),
 };
 
-function instantOf(ctx: Ctx, dimension: string): number | null {
+function instantOf(ctx: Ctx, dimension: string): Micros | null {
 	const dim = sourceOf(ctx.input.model, ctx.row.source).dimensions[dimension];
 	if (dim?.kind !== "time") return null;
 	return timeValue(dim.storage, ctx.row.data[dim.column] ?? null, ctx.input.calendar);
 }
 
 /** A part of an instant in the request's zone. `week` is the ISO week; `dow` is 0 for Sunday. */
-export function datePart(part: DatePart, micros: number, zone: string): number {
+export function datePart(part: DatePart, micros: Micros, zone: string): number {
 	const local = zonedAt(micros, zone);
 	const parts: Record<DatePart, number> = {
 		year: local.year,
@@ -76,7 +77,7 @@ function timeExpr(
 	}
 	const start = instantOf(ctx, expr.elapsed.start);
 	const end = instantOf(ctx, expr.elapsed.end);
-	return start === null || end === null ? null : end - start;
+	return start === null || end === null ? null : Number(end - start);
 }
 
 /** The value of a model expression on one row. Null in, null out, as in SQL. */

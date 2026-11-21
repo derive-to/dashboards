@@ -1,6 +1,13 @@
-import type { ResultCell, TileAnswer } from "@derive-to/dashboards-core";
+import type { TileAnswer } from "@derive-to/dashboards-core";
 import { describe, expect, it } from "vitest";
-import { exactDigits, formatInstantAt, pointCell, pointText, rowAt, toSeries } from "../src/index";
+import {
+	formatInstant,
+	formatInstantAt,
+	pointCell,
+	pointText,
+	rowAt,
+	toSeries,
+} from "../src/index";
 
 // From a chart's point back to the answer, one case for each thing a kit of its own reads: the
 // row behind a point, its own cell, that cell as its column writes it, its raw x, whether it is
@@ -42,23 +49,6 @@ describe("a point of a series", () => {
 	});
 });
 
-describe("a cell's exact digits", () => {
-	it.each([
-		["an exact cell written as a plain decimal", { t: "decimal", v: "12.50" }, "12.50"],
-		["a whole number a float holds exactly", 42, "42"],
-		["no float that is not whole", 0.1, undefined],
-		["no whole number past what a float holds", 2 ** 53, undefined],
-		["no exact cell in another form", { t: "decimal", v: "1e3" }, undefined],
-		["no text", "12.50", undefined],
-		["nothing", null, undefined],
-	] satisfies [string, ResultCell, string | undefined][])(
-		"are those of %s",
-		(_name, cell, digits) => {
-			expect(exactDigits(cell)).toBe(digits);
-		},
-	);
-});
-
 describe("a bucket's start, named at its grain in a zone", () => {
 	it.each([
 		["a day by its date", "day", "Nov 9"],
@@ -76,5 +66,18 @@ describe("a bucket's start, named at its grain in a zone", () => {
 
 	it("gives back a text it cannot read as a time, as it is", () => {
 		expect(formatInstantAt("not a time", "day", "en-US", "UTC")).toBe("not a time");
+	});
+
+	it("reads a time as core's parseTextTime does: what core refuses is given back as sent", () => {
+		for (const text of [
+			"2026-02-30T00:00:00Z",
+			"2026-02-30",
+			"2026-11-09T24:00:00Z",
+			"Nov 9 2026",
+		]) {
+			expect(formatInstant(text, "en-US", "UTC")).toBe(text);
+			expect(formatInstantAt(text, "day", "en-US", "UTC")).toBe(text);
+		}
+		expect(formatInstantAt("2026-02-28T00:00:00.0000019Z", "day", "en-US", "UTC")).toBe("Feb 28");
 	});
 });

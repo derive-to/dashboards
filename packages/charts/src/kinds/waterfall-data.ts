@@ -1,14 +1,17 @@
 import { drawable } from "../data/clean";
 import { changeWritten, type Points, signAsWritten, signed, type Written } from "../data/format";
 import type { Named } from "../data/rows";
-import type { Measure, Value } from "../data/types";
+import type { Measure, Value, ValueIn } from "../data/types";
 
 // The running total down a waterfall, worked out before anything is drawn. A total sets the
 // running total to its own value, so the data's word is trusted over the sum; a change moves it.
 // A step with no value (or one that is not finite) changes nothing and has no bar.
 
 /** A step of a waterfall: a total, or a change to the running total (the default). */
-export type WaterfallStep = Named & { value: Value; kind?: "total" | "change" };
+export type WaterfallStep<V extends ValueIn = Value> = Named & {
+	value: V;
+	kind?: "total" | "change";
+};
 
 /**
  * A step's leg of the walk: the running total it starts from and the one it ends at (a total
@@ -24,8 +27,8 @@ export type Says = { measure: Measure; points: Points | undefined };
 export type WaterfallRow = WaterfallStep & { leg: Leg };
 
 /** The steps with every value that cannot be drawn taken as missing. */
-export const cleaned = (steps: readonly WaterfallStep[]): WaterfallStep[] =>
-	steps.map((s) => ({ ...s, value: drawable(s.value) }));
+export const cleaned = (steps: readonly WaterfallStep<ValueIn>[]): WaterfallStep[] =>
+	steps.map((s, i) => ({ ...s, value: drawable(s.value, "steps[#].value", i) }));
 
 /** Each step with its leg, walking the running total from zero. */
 export function walked(steps: readonly WaterfallStep[]): WaterfallRow[] {

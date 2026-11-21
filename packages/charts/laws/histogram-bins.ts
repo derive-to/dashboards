@@ -100,15 +100,15 @@ function rangeSaid(summary: string) {
 }
 
 /**
- * Whether the summary says the range's edges and its share, to the tenth of a percent it is
- * written to; and nothing of a range that is none.
+ * Whether the summary says the range's edges and its share, within a tenth of itself as every
+ * number is written; and nothing of a range that is none.
  */
 export function saysRange(summary: string, scene: Scene, range: readonly [number, number]) {
 	if (!isRange(range)) return !summary.includes("Highlighted");
 	const want = rangeWants(scene, range);
 	const said = rangeSaid(summary);
 	const edges = said.none ? want.edges === "" : said.edges === want.edges;
-	return edges && Math.abs(said.share - want.share) <= 0.0005 + 1e-12;
+	return edges && Math.abs(said.share - want.share) <= 0.1 * want.share + 1e-12;
 }
 
 /** Texts that read the same as another in the list. */

@@ -1,8 +1,8 @@
 import { quantile } from "d3-array";
-import { scaleSqrt } from "d3-scale";
 import { drawable } from "../data/clean";
 import { keyOf, type Named } from "../data/rows";
-import type { Tint, Value } from "../data/types";
+import type { Tint, Value, ValueIn } from "../data/types";
+import { sqrtScale } from "../scale/linear";
 
 // What a scatter's dots are before they are placed: the points that can be drawn, the groups
 // they fall into, each one's radius (its area is its size, when it has one) and which of them
@@ -14,12 +14,12 @@ import type { Tint, Value } from "../data/types";
  * one asked for by the first of its points that asks. A point in no group wears the chart's
  * own colour, or grey beside groups.
  */
-export type ScatterPoint = Named &
+export type ScatterPoint<V extends ValueIn = Value> = Named &
 	Tint & {
-		x: Value;
-		y: Value;
+		x: V;
+		y: V;
 		/** The value the dot's area shows, when the chart is given a size measure. */
-		size?: Value;
+		size?: V;
 		/** The dots of a group share a colour, and the groups are named in a legend. */
 		group?: string;
 	};
@@ -36,11 +36,11 @@ export type Placed = Omit<ScatterPoint, "x" | "y" | "size" | "key"> & {
 };
 
 /** The points that can be drawn: a point missing either value, or with one not finite, has no place. */
-export function cleaned(points: readonly ScatterPoint[]): Placed[] {
-	return points.flatMap(({ x, y, size, ...rest }): Placed[] => {
-		const across = drawable(x);
-		const up = drawable(y);
-		const sized = drawable(size);
+export function cleaned(points: readonly ScatterPoint<ValueIn>[]): Placed[] {
+	return points.flatMap(({ x, y, size, ...rest }, i): Placed[] => {
+		const across = drawable(x, "points[#].x", i);
+		const up = drawable(y, "points[#].y", i);
+		const sized = drawable(size, "points[#].size", i);
 		if (across === null || up === null) return [];
 		const key = keyOf(rest);
 		return [{ ...rest, key, x: across, y: up, ...(sized === null ? {} : { size: sized }) }];
@@ -105,10 +105,7 @@ export function radiiOf(
 	if (!at.sized) return points.map(() => DOT);
 	const sizes = points.flatMap((p) => sizeOf(p) ?? []).toSorted((a, b) => a - b);
 	const cap = quantile(sizes, CAP) ?? 0;
-	const scale = scaleSqrt()
-		.domain([0, cap > 0 ? cap : 1])
-		.range([SMALLEST, at.biggest])
-		.clamp(true);
+	const scale = sqrtScale([0, cap > 0 ? cap : 1], [SMALLEST, at.biggest]);
 	return points.map((p) => {
 		const size = sizeOf(p);
 		return size === undefined ? DOT : scale(size);

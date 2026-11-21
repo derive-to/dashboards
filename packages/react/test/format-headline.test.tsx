@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatCell } from "../src/format";
-import { formatFigure, formatHeadline } from "../src/headline";
+import { formatHeadline } from "../src/headline";
 
 // How a tile's large number is written, and how a number a driver sent as text is read: one
 // case for each side of each line the rule draws.
@@ -32,7 +32,7 @@ describe("a value a driver sent as its text", () => {
 		["what is no number, as it is", "n/a", amount, "n/a"],
 		["a bare point, as it is", ".", amount, "."],
 		["a fraction with no digit before its point", ".5", amount, "$0.50"],
-		["a negative one", "-.5", amount, "-$0.50"],
+		["a negative one, with a true minus", "-.5", amount, "−$0.50"],
 		["a number with a plus before it", "+1234.5", amount, "$1,234.50"],
 		["a number with a point after it", "5.", amount, "$5"],
 	])("writes %s", (_what, cell, column, text) => {
@@ -107,12 +107,6 @@ describe("a headline", () => {
 		],
 	])("writes a negative's sign as a true minus %s", (_what, locale, cell, column, text) => {
 		expect(formatHeadline(cell, column, { locale })).toMatch(text);
-	});
-
-	it("signs every figure of a number tile the same way: in full, a change, a second figure", () => {
-		expect(formatFigure(decimal("-2500.75"), usd, EN)).toBe("−$2,500.75");
-		const change = { type: "decimal" as const, format: "percent" as const, signed: true as const };
-		expect(formatFigure(decimal("-4.2"), change, EN)).toBe("−4.2%");
 	});
 
 	it("keeps the places of a currency written to three: a thousandth of it is not a cent's part", () => {

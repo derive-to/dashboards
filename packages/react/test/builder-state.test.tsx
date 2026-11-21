@@ -19,7 +19,7 @@ function must<T>(value: T | undefined): T {
 const start = () => b.addMeasure(META, b.emptyBuilder(), "task.count");
 
 describe("the builder's state", () => {
-	it("starts a query on the first measure's source, over its time field's last 30 days", () => {
+	it("starts a query on the first measure's source, over its time field's last 7 days", () => {
 		const state = start();
 		expect(state.query).toEqual({
 			kind: "aggregate",
@@ -123,5 +123,14 @@ describe("the builder's state", () => {
 		]);
 		expect(fieldOptions(META, "task", true).map((o) => o.id)).toEqual(["task.createdAt"]);
 		expect(b.labelOf(META, "task.assignee.name")).toBe("Assignee › Name");
+	});
+
+	it("never shows an id core's parseMemberId refuses as a field", () => {
+		expect(b.labelOf(META, "task.assignee.name.extra")).toBe("task.assignee.name.extra");
+		const odd = { id: "person..name", label: "Odd", type: "string" as const };
+		// The first "person" is the one a join finds.
+		const person = { name: "person", label: "Person", measures: [], dimensions: [odd], joins: [] };
+		const meta = { ...META, sources: [person, ...META.sources] };
+		expect(fieldOptions(meta, "task").map((o) => o.id)).toEqual(["task.status"]);
 	});
 });

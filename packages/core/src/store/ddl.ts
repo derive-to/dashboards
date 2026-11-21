@@ -61,11 +61,6 @@ export function createTable(
 	return [table, ...unique, ...indexes];
 }
 
-/** Every statement of the library's schema, in order: what `createTables` runs and `generate` writes. */
-export function schemaStatements(dialect: StoreDialect): string[] {
-	return Object.entries(TABLES).flatMap(([name, def]) => createTable(dialect, name, def));
-}
-
 /**
  * Reads the `dd_` columns a database has, from its own catalog, as rows of
  * `{ table, column, schema }`, each table where the store's queries find it (on Postgres, through

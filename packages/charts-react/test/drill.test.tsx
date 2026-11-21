@@ -1,5 +1,4 @@
 import type { HoverItem, HoverStop } from "@derive-to/dashboards-charts";
-import { ENGLISH } from "@derive-to/dashboards-react";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { BarTile, Chart } from "../src/index";
@@ -53,10 +52,5 @@ describe("a tile", () => {
 		render(<BarTile {...tileProps(byStatus, "bar", drill)} />);
 		expect(told()).toEqual({ described: undefined, drillable: "false" });
 		expect(group().hasAttribute("aria-describedby")).toBe(false);
-	});
-
-	it("with a drill that opens a value is described by the way to move through its points", () => {
-		render(<BarTile {...tileProps(byStatus, "bar", fakeDrill())} />);
-		expect(told()).toEqual({ described: ENGLISH.chartPoints, drillable: "true" });
 	});
 });

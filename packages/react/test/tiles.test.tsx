@@ -123,7 +123,7 @@ describe("tile answers", () => {
 		const openDrawn = drawn.filter((t) => t === "Open tasks").length;
 		fireEvent.keyDown(grip, { key: "ArrowRight" });
 		await expect.poll(() => applied.length).toBe(1);
-		const undo = screen.getByRole("button", { name: "Undo" });
+		const undo = await screen.findByRole("button", { name: "Undo" });
 		await expect.poll(() => undo.hasAttribute("disabled")).toBe(false);
 		fireEvent.click(undo);
 		await expect.poll(() => applied.length).toBe(0);

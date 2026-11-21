@@ -2,9 +2,9 @@ import { most } from "../data/range";
 import type { Env } from "../data/types";
 import { rightOf } from "../layout/extent";
 import { zeroLine } from "../marks/axes";
-import { moreLine } from "../marks/more";
-import type { Box, Fill, HoverItem, HoverStop, SceneNode } from "../scene/types";
-import { fitText } from "../text/measure";
+import { leftLine } from "../marks/more";
+import type { Box, Fill, HoverColumn, HoverItem, HoverStop, SceneNode } from "../scene/types";
+import { fitted } from "../text/measure";
 import { roundedEnd, SPACE, TEXT } from "../theme";
 import type { RowFrame } from "./row-chart";
 
@@ -23,7 +23,7 @@ export function rowName(
 		key: at.key,
 		x: 0,
 		y: at.frame.middle(at.slot),
-		text: fitText(label, at.frame.names, TEXT.name, at.env.measure),
+		...fitted(label, at.frame.names, TEXT.name, at.env.measure),
 		...TEXT.name,
 		baseline: "middle",
 	};
@@ -154,14 +154,14 @@ export function rowStop(title: string, at: StopAt): HoverStop {
 }
 
 /**
- * The line that counts the rows left out, in the slot after the last row drawn unless a place
+ * The line that names the rows left out, in the slot after the last row drawn unless a place
  * is given. Nothing when every row is drawn, or when there is no room for even one.
  */
 export function rowsMore(
-	left: number,
+	left: readonly HoverColumn[],
 	at: { frame: RowFrame; env: Env; slot?: number; y?: number },
 ): SceneNode[] {
 	if (at.frame.fit < 1) return [];
 	const y = at.y ?? at.frame.middle(at.slot ?? at.frame.shown);
-	return moreLine(left, { y, width: at.env.width, env: at.env });
+	return leftLine(left, { y, width: at.env.width, env: at.env });
 }

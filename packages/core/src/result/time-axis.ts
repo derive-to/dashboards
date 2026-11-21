@@ -21,6 +21,35 @@ function partialOf(bucket: Span, range: Span | undefined): Pick<TimeBucket, "par
 	return end ? { partial: "end" } : {};
 }
 
+/**
+ * The part of one bucket a range reads, marked as `timeAxis` marks it: "Nov 9 to Nov 11" and
+ * running for the week of Nov 9 read through Nov 11. Its own instants when no range reads.
+ */
+export function bucketWithin(
+	bucket: ResolvedRange,
+	range: ResolvedRange | undefined,
+): ResolvedRange & Pick<TimeBucket, "partial"> {
+	const own = spanOf(bucket);
+	const span = spanOf(range);
+	if (range === undefined || own === undefined || span === undefined) return bucket;
+	return {
+		from: span.from > own.from ? range.from : bucket.from,
+		to: span.to < own.to ? range.to : bucket.to,
+		...partialOf(own, span),
+	};
+}
+
+/** A bucket as far as its wholeness goes: the answer's, or one a chart made of its own. */
+type Partial = { partial?: TimeBucket["partial"] | undefined } | undefined;
+
+/** Whether a bucket is still running: its value stops part of the way through, "so far". */
+export const isRunning = (bucket: Partial): boolean =>
+	bucket?.partial === "end" || bucket?.partial === "both";
+
+/** Whether a bucket's value starts part of the way into it: the range begins inside it. */
+export const isStarting = (bucket: Partial): boolean =>
+	bucket?.partial === "start" || bucket?.partial === "both";
+
 /** The bucket labels the rows name, each once, in the order they first appear. */
 function labelsOf(rows: ResultRows, at: number): string[] {
 	const cells = rows.flatMap((row) => {
@@ -55,7 +84,7 @@ export function timeAxis(
 				? []
 				: [{ label, from, to: nextBucketStart(from, grain, calendar) }];
 		})
-		.toSorted((a, b) => a.from - b.from)
+		.toSorted((a, b) => Number(a.from > b.from) - Number(a.from < b.from))
 		.map(
 			(b): TimeBucket => ({
 				label: b.label,

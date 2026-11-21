@@ -1,8 +1,9 @@
-import type { Env, Header, Measure, Reference } from "../data/types";
+import { checkInput, HEADER, keysOf } from "../data/clean";
+import type { Env, Header, Measure, Reference, ValueIn } from "../data/types";
 import { bare, headerNodes, roomy as plotFits } from "../layout/frame";
 import type { Scene } from "../scene/types";
 import { seriesPaint } from "../theme";
-import { chosenOf, cleaned, type ScatterNamed, type ScatterPoint } from "./scatter-data";
+import { chosenOf, cleaned, type ScatterPoint as Given, type ScatterNamed } from "./scatter-data";
 import { layoutOf } from "./scatter-layout";
 import {
 	axisNames,
@@ -19,7 +20,10 @@ import { describeScatter, stopOf } from "./scatter-words";
 // and a name with no free spot around its dot is left out. By default only the notable dots
 // are named: the extremes on each axis and the largest.
 
-export type { ScatterNamed, ScatterPoint } from "./scatter-data";
+export type { ScatterNamed } from "./scatter-data";
+
+/** A point of a scatter as a host gives it: each value a number, decimal text, or null. */
+export type ScatterPoint<V extends ValueIn = ValueIn> = Given<V>;
 
 export type ScatterOptions = Header & {
 	x: Measure;
@@ -34,12 +38,24 @@ export type ScatterOptions = Header & {
 	slot?: number;
 };
 
+/** The keys scatterChart takes: any other is refused, with the one it most likely meant. */
+const KEYS = keysOf<ScatterOptions>({
+	...HEADER,
+	x: true,
+	y: true,
+	size: true,
+	named: true,
+	references: true,
+	slot: true,
+});
+
 /** A scatter of things by two measures, optionally sized by a third and coloured by group. */
 export function scatterChart(
 	points: readonly ScatterPoint[],
 	options: ScatterOptions,
 	env: Env,
 ): Scene {
+	checkInput({ what: "points", data: points }, options, env, { known: KEYS, needs: ["x", "y"] });
 	const all = cleaned(points);
 	const layout = layoutOf(all, options, env);
 	// With no point to place, or no room across or down, the chart is its header and its words,

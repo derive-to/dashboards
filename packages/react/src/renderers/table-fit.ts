@@ -13,10 +13,10 @@ const useLayout = typeof document === "undefined" ? useEffect : useLayoutEffect;
 export type Fit = "columns" | "cards" | "scroll";
 
 /** The width under which a table whose columns do not fit is drawn as cards. */
-export const CARDS_UNDER = 480;
+const CARDS_UNDER = 480;
 
 /** How a table is drawn, from whether its columns are wider than its box and how wide the box is. */
-export const fitOf = (over: boolean, width: number): Fit => {
+const fitOf = (over: boolean, width: number): Fit => {
 	if (!over) return "columns";
 	return width < CARDS_UNDER ? "cards" : "scroll";
 };

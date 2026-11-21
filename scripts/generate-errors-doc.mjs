@@ -11,13 +11,18 @@ import {
 	MODEL_ISSUES,
 	QUERY_REFUSALS,
 	RESULT_WARNINGS,
+	START_REFUSALS,
 } from "../packages/core/src/error/codes.ts";
 
 const OUT = "docs/errors.md";
 
 /** @type {[string, string, Record<string, string>][]} */
 const SECTIONS = [
-	["Model checks", "Returned by `validateModel` and thrown by `defineModel`.", MODEL_ISSUES],
+	[
+		"Model checks",
+		"Returned by `validateModel`, and thrown by `defineModel` as a `ModelError` whose `issues` lists them.",
+		MODEL_ISSUES,
+	],
 	[
 		"Catalog checks",
 		"Returned by `checkCatalog` and `derive-dashboards check`: the model against the database.",
@@ -34,6 +39,11 @@ const SECTIONS = [
 		RESULT_WARNINGS,
 	],
 	["Dashboard edits", "An edit the document reducer refuses.", DOCUMENT_REFUSALS],
+	[
+		"Start-up refusals",
+		"Why `deriveDashboards` refuses to start: `StartError.code`, with every problem at its path in `issues`. A code dashboard's document is refused as `DOCUMENT_INVALID` (`DashboardDocumentError`, a kind of `StartError`).",
+		START_REFUSALS,
+	],
 	[
 		"Drill reasons",
 		"Why a drill cannot show a view, or a mark does not open: `DrillCan.code`. Not an error; the panel shows the reason.",

@@ -1,8 +1,8 @@
 import { EngineError } from "../error/refusal";
-import { tenantKeys, untiedSource } from "../model/defaults";
+import { missingTenantKey, untiedSource } from "../model/defaults";
 import type { WireQuery } from "../query/types";
-import { resolveRange, type Span } from "../time/range";
-import { isZone, momentMicros } from "../time/temporal";
+import { requestInstant, resolveRange, type Span } from "../time/range";
+import { isZone } from "../time/temporal";
 import { principalTenant } from "../types/viewer";
 import type { EngineInput } from "./types";
 
@@ -14,8 +14,7 @@ export function check(input: EngineInput): void {
 			"PLAN_ASSERTION",
 			`"${untied}" is not tied to the model's tenant keys, so no query reads the model. Check it with defineModel.`,
 		);
-	const values = principalTenant(input.principal);
-	const missing = tenantKeys(input.model).find((key) => (values[key] ?? "") === "");
+	const missing = missingTenantKey(input.model, principalTenant(input.principal));
 	if (missing !== undefined) {
 		throw new EngineError(
 			"TENANT_MISSING",
@@ -36,8 +35,8 @@ export function check(input: EngineInput): void {
 
 export function spanOf(input: EngineInput, query: WireQuery): Span | undefined {
 	if (query.time === undefined) return undefined;
-	const quantum = (input.quantumSeconds ?? 0) * 1_000_000 || 1;
-	const span = resolveRange(query.time.range, momentMicros(input.now), input.calendar, quantum);
+	const now = requestInstant(input.now, input.quantumSeconds);
+	const span = resolveRange(query.time.range, now, input.calendar);
 	if (span === undefined) throw new EngineError("RANGE_INVALID", "The date range is not valid.");
 	return span;
 }

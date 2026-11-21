@@ -34,6 +34,7 @@ that is neither (a raw pool, say) is refused by name.
 | `check --conformance <module>` | Runs the conformance kit against a custom data layer: the module exports `source` (a `customSource`) and `load(dataset)`, which fills a scratch copy of its store with the kit's rows. Every case is compared with the oracle; exit code 1 with each case that differs and both answers. Needs no config. See [A custom data layer](custom-data-layer.md). |
 | `generate --orm drizzle\|sql\|kysely [--dialect postgres\|sqlite] --out file` | Writes the library's `dd_` tables for your own tool: Drizzle tables with every key and index (for drizzle-kit), the SQL statements, or Kysely types beside the SQL. Commit the file and regenerate after upgrading: a release only adds tables, and columns that are nullable or have a default. With `--orm sql --diff`, it reads the config's `database` and writes only the statements that database lacks, for a SQL migration. SQLite tables generate today; a SQLite store comes next. |
 | `create-tables` | For a host with no schema tool: makes the `dd_` tables, keys and indexes that are missing, and adds to older tables the columns a newer release added. Safe on every deploy. Use this or `generate`, not both. |
+| `add filter-bar [--cwd <folder>] [--overwrite] [--dry-run]` | Copies the filter bar into a shadcn app as its own code, to change as it likes. See [Own the code](filters.md#own-the-code-shadcnui). |
 
 The Acme sample has a config: `pnpm --filter example-acme dd check`.
 

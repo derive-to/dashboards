@@ -1,4 +1,5 @@
-import { follows, running, starting } from "../data/buckets";
+import { isRunning, isStarting } from "@derive-to/dashboards-core";
+import { follows } from "../data/buckets";
 import type { Bucket, Series, Value } from "../data/types";
 import type { Paint, SceneNode } from "../scene/types";
 import { MARK } from "../theme";
@@ -19,13 +20,21 @@ export type LineLook = {
 	washTo?: number;
 	/** Grey context: thinner, and with no dots. */
 	quiet?: boolean;
+	/** A second cue for a colour an earlier series wears (`repeatsOf`). */
+	dash?: string;
 };
 
 export type LinePlace = {
 	buckets: readonly Bucket[];
 	center: (index: number) => number;
 	place: (value: number) => number;
+	/** How many pixels wide a thinning column is: one, unless the mark budget asks for wider (`marks/budget.ts`). */
+	step?: number;
 };
+
+/** How many points a series' line goes through at each place: its line, its wash's two edges, and its comparison period's line. */
+export const linePoints = (series: Series, washed: boolean): number =>
+	1 + (washed ? 2 : 0) + (series.previous === undefined ? 0 : 1);
 
 /** The radius of the dot at a line's end. */
 const END = 3.5;
@@ -52,11 +61,12 @@ type Parted = {
 };
 
 /** The line in its parts: what is final, and the dotted steps at an end that is not whole. */
-function parted(points: readonly Point[], buckets: readonly Bucket[]): Parted {
+function parted(points: readonly Point[], at: LinePlace): Parted {
+	const { buckets } = at;
 	const first = points.findIndex((p) => p !== undefined);
 	const last = points.findLastIndex((p) => p !== undefined);
-	const open = last !== -1 && running(buckets[last]);
-	const late = first !== -1 && first !== last && starting(buckets[first]);
+	const open = last !== -1 && isRunning(buckets[last]);
+	const late = first !== -1 && first !== last && isStarting(buckets[first]);
 	// A dotted step is drawn only to a neighbour with a value: never across a bucket the data
 	// skips, nor to a value that is missing. A late first value with no such neighbour stays in
 	// the line, where it shows as a point of its own: no value is ever left undrawn.
@@ -65,7 +75,7 @@ function parted(points: readonly Point[], buckets: readonly Bucket[]): Parted {
 		(open && i === last) || (stepsIn && i === first) ? undefined : p,
 	);
 	return {
-		settled: thinned(broken(whole, buckets)),
+		settled: thinned(broken(whole, buckets), at.step),
 		open,
 		head: stepsIn ? [points[first], points[first + 1]] : [],
 		tail: open && follows(buckets, last) ? [points[last - 1], points[last]] : [],
@@ -75,7 +85,7 @@ function parted(points: readonly Point[], buckets: readonly Bucket[]): Parted {
 /** The marks of one series' line. */
 export function seriesLine(series: Series, at: LinePlace, look: LineLook): SceneNode[] {
 	const points = pointsOf(series.values, at);
-	const parts = parted(points, at.buckets);
+	const parts = parted(points, at);
 	const quiet = look.quiet === true;
 	const path = (d: string, dash?: string): SceneNode[] =>
 		d === ""
@@ -91,9 +101,9 @@ export function seriesLine(series: Series, at: LinePlace, look: LineLook): Scene
 					},
 				];
 	return [
-		...wash(thinned(broken(points, at.buckets)), look),
+		...wash(thinned(broken(points, at.buckets), at.step), look),
 		...ghost(series, at, look),
-		...path(linePath(parts.settled, look.curve)),
+		...path(linePath(parts.settled, look.curve), look.dash),
 		...path(linePath(parts.head, "straight"), MARK.step),
 		...path(linePath(parts.tail, "straight"), MARK.step),
 		...dots(quiet ? [] : alone(parts.settled), look.color),
@@ -112,7 +122,7 @@ function wash(points: readonly Point[], look: LineLook): SceneNode[] {
 /** The comparison period, place for place, behind the line. */
 function ghost(series: Series, at: LinePlace, look: LineLook): SceneNode[] {
 	if (series.previous === undefined) return [];
-	const before = thinned(broken(pointsOf(series.previous, at), at.buckets));
+	const before = thinned(broken(pointsOf(series.previous, at), at.buckets), at.step);
 	const d = linePath(before, look.curve);
 	return d === ""
 		? []

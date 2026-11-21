@@ -1,12 +1,13 @@
-// The drill's server side: composition, populations, semantics, selections. Exported from the
-// engine entry only, so it is not part of the public surface a host builds on.
-export { composeDrill, type DrillInput } from "./compose";
+// The drill's server side: composition, populations, semantics, selections, for the server
+// package alone. The published package reaches it by its private `#core/internal` (its `imports`),
+// which no host can import, so it is no public contract. It exports only what the server imports.
+export { composeDrill } from "./compose";
 export {
 	offeredMembers,
 	type Readable,
 	trendDimension,
 } from "./fields";
-export { type ItemsOrder, itemsShape } from "./items";
+export { itemsShape } from "./items";
 export { drillMeasure, type LineSemantics, lineSemantics } from "./line";
 export {
 	formulaParts,
@@ -16,7 +17,7 @@ export {
 	scopedLines,
 	scopeSteps,
 } from "./scopes";
-export { type Drawn, type Picked, rowSelection } from "./selection";
+export { type Drawn, rowSelection } from "./selection";
 export { keptPath, pathFields, stepMembers } from "./steps";
 export { drillModel, drillOwner, flagCell, KEY_FIELD, ROW_COUNT, storedCell } from "./synthetic";
 export { type DrillClock, trendQuery } from "./time";

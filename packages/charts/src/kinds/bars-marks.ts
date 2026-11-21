@@ -4,6 +4,7 @@ import type { Place } from "../scale/value";
 import type { Paint, SceneNode } from "../scene/types";
 import { INK, MARK, OTHER, SPACE, SURFACE, TEXT } from "../theme";
 import { type BarRow, inFocus, textOf } from "./bars-data";
+import type { Write } from "./bars-layout";
 import { barThick, type RowFrame, rowBar, rowName, rowValue } from "./row-chart";
 
 // One ranked bar's marks: its name, its bar from zero, the tick at what it is read against,
@@ -19,8 +20,8 @@ export type BarAt = {
 	own: Paint;
 	/** Each row's colour before focus: its own, Other's grey, its slot's place in the palette, or the chart's. */
 	paints: ReadonlyMap<BarRow, Paint>;
-	/** Whether the bars' numbers are written: all of them, or none when the widest has no room. */
-	numbers: boolean;
+	/** How the bars' numbers are written: in full, or short where full ones have no room. */
+	write: Write | undefined;
 	env: Env;
 };
 
@@ -71,18 +72,19 @@ function barNodes(row: BarRow, value: number, slot: number, at: BarAt): SceneNod
 	const end = at.x(value);
 	const up = value >= 0;
 	const mark = row.against === undefined ? end : at.x(row.against);
-	const text = textOf(row, value, at.measure);
+	const text = at.write?.(row, value) ?? textOf(row, value, at.measure);
 	const from = numberFrom(text, { end, mark, up }, at);
-	const number = at.numbers
-		? rowValue(text, {
-				left: Math.min(zero, from),
-				right: Math.max(zero, from),
-				toRight: up,
-				y: mid,
-				frame,
-				env: at.env,
-			})
-		: [];
+	const number =
+		at.write === undefined
+			? []
+			: rowValue(text, {
+					left: Math.min(zero, from),
+					right: Math.max(zero, from),
+					toRight: up,
+					y: mid,
+					frame,
+					env: at.env,
+				});
 	return [
 		rowBar({ from: zero, to: end, mid, thick, fill: colorOf(row, at), key: keyOf(row) }),
 		...(row.against === undefined ? [] : tick(mark, mid, thick)),
@@ -92,6 +94,10 @@ function barNodes(row: BarRow, value: number, slot: number, at: BarAt): SceneNod
 
 /** One row: its name, and its bar when it has a value. */
 export function rowNodes(row: BarRow, slot: number, at: BarAt): SceneNode[] {
-	const name = rowName(row.label, { frame: at.frame, slot, env: at.env, key: keyOf(row) });
-	return row.value === null ? [name] : [name, ...barNodes(row, row.value, slot, at)];
+	// With no room for names, a row is named by its tooltip and the table, not beside its bar.
+	const name =
+		at.frame.names > 0
+			? [rowName(row.label, { frame: at.frame, slot, env: at.env, key: keyOf(row) })]
+			: [];
+	return row.value === null ? name : [...name, ...barNodes(row, row.value, slot, at)];
 }

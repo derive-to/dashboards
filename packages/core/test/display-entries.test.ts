@@ -54,6 +54,16 @@ describe("an option that names a value of the widget's query", () => {
 		]);
 	});
 
+	it("names each value once, a measure whose own id is its column's id too", () => {
+		const main = { ...queried.queries["main"], measures: [{ id: "m1", measure: "count" }] };
+		const own: Widget = { ...queried, kind: "bar", queries: { main } as never };
+		const [issue] = documentDisplayIssues({
+			...start,
+			widgets: { w: { ...own, display: { against: "x" } } },
+		});
+		expect(issue?.message).toMatch(/Its values are: m1, rate, c1\.$/u);
+	});
+
 	it.each([
 		["bar", { against: "plan" }, "against"],
 		["table", { heat: ["plan"] }, "heat"],

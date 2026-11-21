@@ -1,10 +1,13 @@
-import { panelTable } from "../data/clean";
-import type { Env, Header, Reference, TimeTable } from "../data/types";
+import { checkInput, HEADER, keysOf, panelTable } from "../data/clean";
+import type { Env, Header, Reference, TimeTable, ValueIn } from "../data/types";
 import { bare, headerNodes } from "../layout/frame";
-import { moreLine } from "../marks/more";
+import { thinningStep } from "../marks/budget";
+import { leftLine, leftOf, leftOut } from "../marks/more";
+import { linePoints } from "../marks/series-line";
+import { LINE_KEPT } from "../marks/thin";
 import type { Scene } from "../scene/types";
 import { seriesPaint } from "../theme";
-import { layoutOf } from "./multiples-layout";
+import { layoutOf, type PanelPlace } from "./multiples-layout";
 import { type MultiplesAt, panelNodes } from "./multiples-marks";
 import { describeMultiples, hoverOf, wordingOf } from "./multiples-words";
 import type { Curve } from "./time-chart";
@@ -43,31 +46,62 @@ export type MultiplesOptions = Header & {
 	slot?: number;
 };
 
+/** How wide panels' washed lines are thinned in: those one above another share a pixel column. */
+const stepOf = (panels: readonly PanelPlace[], buckets: number): number =>
+	thinningStep(
+		new Set(panels.map((panel) => panel.plot.y)).size *
+			Math.max(...panels.map((panel) => linePoints(panel.series, true))),
+		LINE_KEPT,
+		buckets / Math.max(1, Math.min(...panels.map((panel) => panel.plot.width))),
+	);
+
+/** The keys multiplesChart takes: any other is refused, with the one it most likely meant. */
+const KEYS = keysOf<MultiplesOptions>({
+	...HEADER,
+	references: true,
+	curve: true,
+	shared: true,
+	across: true,
+	zero: true,
+	slot: true,
+});
+
 /** Small multiples of series over time: one panel each, on one axis unless told otherwise. */
-export function multiplesChart(given: TimeTable, options: MultiplesOptions, env: Env): Scene {
+export function multiplesChart(
+	given: TimeTable<ValueIn>,
+	options: MultiplesOptions,
+	env: Env,
+): Scene {
+	checkInput({ what: "table", data: given }, options, env, { known: KEYS });
 	const table = panelTable(given);
-	const { panels, plot, hidden, moreY } = layoutOf(table, options, env);
+	const { panels, plot, moreY } = layoutOf(table, options, env);
 	const summary = describeMultiples(table, {
 		...wordingOf(table, options, env),
 		shown: panels.length,
 	});
 	if (panels.length === 0) return bare(env, options, summary);
+	const left = leftOut(
+		table.series,
+		panels.map((panel) => panel.series),
+	);
 	const at: MultiplesAt = {
 		x: table.x,
 		curve: options.curve ?? "straight",
 		references: options.references ?? [],
 		own: seriesPaint(options.slot ?? 0),
 		env,
+		step: stepOf(panels, table.x.buckets.length),
 	};
 	return {
 		width: env.width,
 		height: env.height,
 		plot,
 		summary,
+		...leftOf(left),
 		nodes: [
 			...headerNodes(env, options),
 			...panels.flatMap((panel) => panelNodes(panel, at)),
-			...moreLine(hidden, { y: moreY, width: env.width, env }),
+			...leftLine(left, { y: moreY, width: env.width, env }),
 		],
 		hover: hoverOf(table, panels, at),
 	};

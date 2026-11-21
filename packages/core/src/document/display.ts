@@ -1,3 +1,4 @@
+import { didYouMean } from "../model/validate/fields";
 import type { Issue } from "../types/primitives";
 
 // What each kind of widget the library draws reads from `display`, typed. In a document
@@ -181,6 +182,23 @@ export function displayIssues(kind: string, display: unknown, path: Issue["path"
 			},
 		];
 	});
+}
+
+/**
+ * Each option a display sets that its kind does not take, at its path, with the option it most
+ * likely meant. None for a kind the library does not draw: a host's own kind keeps its own.
+ */
+export function unknownDisplayIssues(kind: string, display: unknown, path: Issue["path"]) {
+	const options = optionsOf(kind);
+	if (options === undefined || !isRecord(display)) return [];
+	const known = Object.keys(options);
+	return Object.keys(display)
+		.filter((name) => !Object.hasOwn(options, name))
+		.map((name) => ({
+			code: "DISPLAY_INVALID" as const,
+			message: `A ${kind} has no option "${name}".${didYouMean(name, known)} Its options are ${known.join(", ")}.`,
+			path: [...path, name],
+		}));
 }
 
 /**

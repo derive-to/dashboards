@@ -1,6 +1,7 @@
 import type { Env } from "../data/types";
 import { bare } from "../layout/frame";
-import { zeroLine } from "../marks/axes";
+import { X_ROOM, zeroLine } from "../marks/axes";
+import { leftLine, leftOf, MORE_ROOM } from "../marks/more";
 import { bucketTitles } from "../scale/calendar";
 import type { Scene } from "../scene/types";
 import { endNames, type Framed, framedOrNone } from "./time-frame";
@@ -14,6 +15,7 @@ import { timeStops } from "./time-stops";
 export type { Curve } from "../marks/lines";
 export type { Framed } from "./time-frame";
 export {
+	inFirstUnit,
 	type Naming,
 	namingOf,
 	type Painted,
@@ -54,6 +56,7 @@ export function framedChart(
 	const summary = describePlan(given, titles);
 	// With no value to draw, or no room for a plot, the chart is its header and its words.
 	const { room } = how;
+	const left = given.left ?? [];
 	if (room === undefined) return bare(env, given.header, summary);
 	const { plan, frame, legend } = room;
 	const painted = how.paint(frame);
@@ -65,6 +68,7 @@ export function framedChart(
 		plot,
 		summary,
 		...(plan.footnote === undefined ? {} : { footnote: plan.footnote }),
+		...leftOf(left),
 		nodes: [
 			...frame.base,
 			...(legend === undefined ? [] : legend.nodes),
@@ -75,6 +79,11 @@ export function framedChart(
 			...notes.levels.names,
 			...notes.moments.names,
 			...endNames(room, painted, env),
+			...leftLine(left, {
+				y: plot.y + plot.height + X_ROOM + MORE_ROOM / 2,
+				width: env.width,
+				env,
+			}),
 		],
 		hover: {
 			snap: "x",
@@ -85,6 +94,7 @@ export function framedChart(
 				titles,
 				paints: plan.paints,
 				noteAt: plan.noteAt,
+				topFirst: plan.stacked,
 				...(painted.dotY === undefined ? {} : { y: painted.dotY }),
 				...(painted.markAt === undefined ? {} : { markAt: painted.markAt }),
 				...(painted.spanAt === undefined ? {} : { spanAt: painted.spanAt }),

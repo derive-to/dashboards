@@ -1,7 +1,7 @@
 import type { DashboardResponse, PublishResponse } from "@derive-to/dashboards-core";
 import { useEffect, useRef } from "react";
 import useSWR, { useSWRConfig } from "swr";
-import { useDashboards } from "./context";
+import { dashboardKey, useDashboards } from "./context";
 import { LIST_KEY } from "./DashboardList";
 import { type DraftClosed, useDraft } from "./draft";
 import { DashboardsError } from "./errors";
@@ -62,7 +62,7 @@ export function useDashboard(
 ) {
 	const { client } = useDashboards();
 	const { mutate } = useSWRConfig();
-	const loaded = useSWR(["dd-dashboard", id], () => client.getDashboard(id));
+	const loaded = useSWR(dashboardKey(id), () => client.getDashboard(id));
 	const refresh = () => {
 		void loaded.mutate();
 		void mutate(LIST_KEY);

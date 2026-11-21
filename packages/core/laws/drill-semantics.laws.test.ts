@@ -1,14 +1,14 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { type Drill, markedRows, type Selection, type WireQuery } from "../src/index";
+import { evaluate } from "../src/oracle/index";
 import {
 	breakdownQuery,
 	countQuery,
 	keptPath,
 	population,
 	rowSelection,
-} from "../src/engine/index";
-import { type Drill, markedRows, type Selection, type WireQuery } from "../src/index";
-import { evaluate } from "../src/oracle/index";
+} from "../src/query/drill/internal";
 import {
 	answer,
 	calendarOf,

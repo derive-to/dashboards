@@ -1,4 +1,4 @@
-import type { Grain } from "./types";
+import type { Bucket, Grain } from "./types";
 // The few words a chart draws itself. A host that speaks another language passes its own, and
 // every word a chart draws comes from here. A word that goes with a value is a function of
 // the value's text, so a language places the two in its own order; `more` is given the count
@@ -17,12 +17,22 @@ export type Words = {
 	/** Says how many rows, panels or series there was no room to draw. */
 	more: (count: number) => string;
 	/**
+	 * Names what there was no room to draw, where it would have been: the first few by name
+	 * (`named`), the rest counted (`more`, the count). English when left out.
+	 */
+	notShown?: (named: readonly string[], more: number) => string;
+	/**
 	 * Beside a period drawn in one column with others, in a chart of more periods than pixels:
 	 * how many periods the column is the average of. English when left out.
 	 */
 	averaged?: (count: number) => string;
 	/** Visible explanation when the plotted columns average several periods. */
 	merged?: (count: number, grain: Grain, approximate: boolean) => string;
+	/**
+	 * Under ranked bars, names what the line on each bar marks (`againstLabel`): "The line on
+	 * each bar: 90th percentile". English when left out.
+	 */
+	against?: (what: string) => string;
 	funnel: {
 		/** Between two steps: the share of the step above that went on, written as a percent. */
 		continues: (percent: string) => string;
@@ -55,6 +65,8 @@ export const ENGLISH: AllWords = {
 	versus: (what) => `vs ${what}`,
 	partial: "part of the period",
 	more: (count) => `and ${String(count)} more`,
+	notShown: (named, more) =>
+		`Not shown: ${[...named, ...(more > 0 ? [`${String(more)} more`] : [])].join(", ")}`,
 	averaged: (count) => `drawn as an average of ${String(count)}`,
 	merged: (count, grain, approximate) =>
 		"Each column is the average of " +
@@ -63,6 +75,7 @@ export const ENGLISH: AllWords = {
 		" " +
 		grain +
 		(count === 1 ? "" : "s"),
+	against: (what) => `The line on each bar: ${what}`,
 	funnel: {
 		continues: (percent) => `${percent} continue`,
 		largestDrop: "largest drop",
@@ -79,3 +92,14 @@ export const ENGLISH: AllWords = {
  * host wrote its own is optional there, and is English until the host gives it.
  */
 export const wordsOf = (env: { words?: Words }): AllWords => ({ ...ENGLISH, ...env.words });
+
+/**
+ * What is said beside a bucket the data covers only part of, wherever its name is written: a
+ * stop's, a heatmap's column, a table's row.
+ */
+export const periodNote = (bucket: Bucket | undefined, words: AllWords) =>
+	bucket?.partial === undefined
+		? undefined
+		: bucket.partial === "start"
+			? words.partial
+			: words.soFar;

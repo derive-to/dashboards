@@ -1,6 +1,9 @@
+import { isRunning } from "@derive-to/dashboards-core";
 import { textAt } from "../data/format";
+import { lastAt } from "../data/rows";
 import type { Bucket, Env, Series, TimeTable } from "../data/types";
-import { type AllWords, wordsOf } from "../data/words";
+import { type AllWords, periodNote, wordsOf } from "../data/words";
+import { lazyStop } from "../scene/lazy";
 import type { Box, HoverItem, HoverStop, Paint } from "../scene/types";
 import { paintAt } from "../theme";
 
@@ -22,11 +25,20 @@ export type StopPlace = {
 	band?: number;
 	/** What the kind says beside a bucket's name, by the bucket's place: that its column is an average. */
 	noteAt?: ((bucket: number) => string | undefined) | undefined;
+	/** The series are stacked: their items are listed from the top of the stack down, as it reads. */
+	topFirst?: boolean | undefined;
 };
 
-/** What a stop says of a bucket the data covers only part of. */
-const partOf = (partial: Bucket["partial"], words: AllWords) =>
-	partial === undefined ? undefined : partial === "start" ? words.partial : words.soFar;
+/**
+ * A series' last value as it is written beside its name (an end label, a legend, a panel's
+ * head), "so far" after one whose period is still running, as a pointer and the summary say it.
+ */
+export function lastSaid(series: Series, buckets: readonly Bucket[], words: AllWords) {
+	const last = lastAt(series.values);
+	const text = textAt(series, last);
+	const running = text !== undefined && isRunning(buckets[last]);
+	return { last, running, value: running ? `${text} ${words.soFar}` : text };
+}
 
 /** What a stop says beside its bucket's name: that the data covers only part of it, then what the kind says of it. */
 function noteOf(said: readonly (string | undefined)[]): { note?: string } {
@@ -44,45 +56,62 @@ const foundAt = (series: Series, index: number, at: StopPlace): { x: number; y: 
 		y: at.y?.(series, index) ?? at.plot.y,
 	};
 
-/** One stop per bucket, each with the series that have a value there. */
-export function timeStops(table: TimeTable, env: Env, at: StopPlace): HoverStop[] {
+/** The series that have a value at a bucket, each as a stop's item. */
+function itemsAt(table: TimeTable, i: number, at: StopPlace & { words: AllWords }): HoverItem[] {
+	const items = table.series.flatMap((series, s): HoverItem[] => {
+		const value = textAt(series, i);
+		if (value === undefined) return [];
+		const before = series.previous?.[i] ?? null;
+		return [
+			{
+				key: series.key,
+				label: series.label,
+				value,
+				color: paintAt(at.paints, s),
+				...foundAt(series, i, at),
+				...(before === null ? {} : { aside: at.words.before(series.measure.text(before)) }),
+			},
+		];
+	});
+	return at.topFirst === true ? items.toReversed() : items;
+}
+
+/** A stop's own fields, set by a kind that places its stops apart (a panel's): none to leave the bucket out. */
+type Shape = (
+	fields: Omit<HoverStop, "items">,
+	bucket: number,
+) => Omit<HoverStop, "items"> | undefined;
+
+/**
+ * One stop per bucket, each with the series that have a value there; a kind may `shape` each
+ * stop's fields, or leave a bucket out. A stop's values are written when it is first read
+ * (`lazyStop`): building the scene writes none.
+ */
+export function timeStops(table: TimeTable, env: Env, at: StopPlace, shape?: Shape): HoverStop[] {
 	const words = wordsOf(env);
-	return table.x.buckets.map((bucket, i): HoverStop => {
+	return table.x.buckets.flatMap((bucket, i): HoverStop[] => {
 		const x = at.center(i);
 		const span = at.spanAt?.(i);
-		const items = table.series.flatMap((series, s): HoverItem[] => {
-			const value = textAt(series, i);
-			if (value === undefined) return [];
-			const before = series.previous?.[i] ?? null;
-			return [
-				{
-					key: series.key,
-					label: series.label,
-					value,
-					color: paintAt(at.paints, s),
-					...foundAt(series, i, at),
-					...(before === null ? {} : { aside: words.before(series.measure.text(before)) }),
-				},
-			];
-		});
-		return {
+		const fields = {
 			key: bucket.label,
 			x,
 			y: at.plot.y,
 			title: at.titles[i] ?? bucket.label,
-			items,
 			...(span === undefined ? {} : { span }),
-			...noteOf([partOf(bucket.partial, words), at.noteAt?.(i)]),
-			...(at.band === undefined
-				? {}
-				: {
-						band: {
-							x: x - at.band / 2,
-							y: at.plot.y,
-							width: at.band,
-							height: at.plot.height,
-						},
-					}),
+			...noteOf([periodNote(bucket, words), at.noteAt?.(i)]),
+			...(at.band === undefined ? {} : { band: bandAt(x, at.band, at.plot) }),
 		};
+		const shaped = shape === undefined ? fields : shape(fields, i);
+		return shaped === undefined
+			? []
+			: [lazyStop(shaped, () => itemsAt(table, i, { ...at, words }))];
 	});
 }
+
+/** The band a pointer lights at a bucket: its width, the plot's height. */
+const bandAt = (x: number, band: number, plot: Box): Box => ({
+	x: x - band / 2,
+	y: plot.y,
+	width: band,
+	height: plot.height,
+});

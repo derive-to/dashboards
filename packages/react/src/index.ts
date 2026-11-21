@@ -3,9 +3,10 @@
 import type { DrillItem } from "@derive-to/dashboards-core";
 import type { ItemFor as ItemsOf } from "./drill/item-type";
 
+export { bucketName } from "./bucket-name";
 export { WidgetPreview } from "./builder/Preview";
 export { type Builder, useBuilder } from "./builder/useBuilder";
-export { WidgetBuilder, type WidgetBuilderProps } from "./builder/WidgetBuilder";
+export type { WidgetBuilderProps } from "./builder/WidgetBuilder";
 export {
 	type ClientOptions,
 	createDashboardsClient,
@@ -17,10 +18,12 @@ export {
 } from "./client";
 export {
 	type Components,
+	type DashboardRead,
 	DashboardsProvider,
 	type DashboardsProviderProps,
 	type LinkComponent,
 	type LinkProps,
+	type ServedTiles,
 	useDashboards,
 } from "./context";
 export { Dashboard, type DashboardProps } from "./Dashboard";
@@ -42,7 +45,7 @@ export type { DrillMarkProps, TileDrill } from "./drill/props";
 export { type DrillChange, type DrillHistory, drillFrom } from "./drill/state";
 export { type DrillController, type DrillOptions, useDrill } from "./drill/useDrill";
 export { type DrillMessages, ENGLISH_DRILL } from "./drill/words";
-export { EditBar } from "./EditBar";
+export { WidgetBuilder } from "./Editing";
 export { csvOf, exportRows } from "./export/csv";
 export { downloadCsv } from "./export/download";
 export {
@@ -66,15 +69,14 @@ export {
 	formatTick,
 	plotValue,
 } from "./format";
-export { HistoryPanel, VersionBar } from "./History";
 export { formatHeadline } from "./headline";
 export { type CellFormat, type ChartKind, ENGLISH, type Messages } from "./messages";
 export { ChangeList, Panel } from "./Panel";
-export { ReviewPanel } from "./ReviewPanel";
+export { EditBar, HistoryPanel, ReviewPanel, VersionBar } from "./Parts";
 export type { ClientSchemas } from "./read";
 export { answerIds } from "./renderers/entries";
 export {
-	exactDigits,
+	BUILTIN_RENDERERS,
 	NumberTile,
 	TableTile,
 	type TileRenderer,
@@ -83,6 +85,7 @@ export {
 export { type ListDisplay, ListTile } from "./renderers/list";
 export { type Moved, type Review, useReview } from "./review";
 export { ENGLISH_REVIEW, type ReviewMessages } from "./review-words";
+export { Roving } from "./roving";
 export { SeriesSlotsContext } from "./scope";
 export {
 	type Drawn,
@@ -95,6 +98,7 @@ export {
 export { pointCell, pointText, rowAt } from "./series-points";
 export { chartColors, type SeriesSlots, type SplitSeries, seriesSlots } from "./series-slots";
 export { Tile } from "./Tile";
+export { tapOpens, useTapPreview } from "./touch";
 // The layers <Dashboard> is made of, for a view of a host's own: the dashboard and its
 // current version, its tiles as they stream in, and the whole board (view, draft, review, panels).
 export { useBoard } from "./useBoard";

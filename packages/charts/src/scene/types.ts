@@ -135,6 +135,12 @@ export type TextNode = Shared & {
 	 * its value. `text` is the whole of it.
 	 */
 	runs?: readonly TextRun[];
+	/**
+	 * The whole text, when `text` is cut to fit its room ("A very long category n…"): written as
+	 * the text's `<title>`, so a pointer resting on a cut name reads all of it. Left out when the
+	 * text is whole.
+	 */
+	full?: string;
 };
 
 export type TextRun = { text: string; fill?: Paint; weight?: number };
@@ -209,6 +215,8 @@ export type Hover = {
 		heading?: string;
 		/** All cells are stops in row order, including empty cells (a navigable heatmap). */
 		rowMajor?: boolean;
+		/** A cell no stop holds (a series the chart had no room to draw), its value written when read. */
+		cell?: (row: number, column: number) => string | undefined;
 	};
 };
 
@@ -221,6 +229,18 @@ export type Scene = {
 	summary: string;
 	/** Context to show beside the picture, such as the period covered by a merged column. */
 	footnote?: string;
+	/**
+	 * For a chart of rows (ranked bars, a heatmap), the height that draws every row, the same
+	 * at any height: a box that can grow, as a dashboard's tile on a phone does, takes it when
+	 * it has less, and draws them all.
+	 */
+	wants?: number;
 	nodes: readonly SceneNode[];
 	hover?: Hover;
+	/**
+	 * What the chart was given and had no room to draw (rows, panels), by key and name, in the
+	 * order given: no mark of the picture is keyed by one, and the picture names them where they
+	 * would have been ("Not shown: e"). Left out when everything given is drawn.
+	 */
+	left?: readonly HoverColumn[];
 };

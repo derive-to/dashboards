@@ -1,20 +1,21 @@
 import { expect } from "vitest";
 import {
+	type Drill,
+	formatTextTime,
+	type ResultRows,
+	resultColumns,
+	type Selection,
+	type WireQuery,
+} from "../src/index";
+import {
 	composeDrill,
 	countQuery,
 	type Drawn,
 	distinctQuery,
 	population,
 	rowSelection,
-} from "../src/engine/index";
-import {
-	type Drill,
-	type ResultRows,
-	resolveRange,
-	resultColumns,
-	type Selection,
-	type WireQuery,
-} from "../src/index";
+} from "../src/query/drill/internal";
+import { resolveRange } from "../src/time/range";
 
 /**
  * Each kind of number lists the rows behind it (Rules, section 2), checked against the oracle
@@ -33,12 +34,14 @@ export function drawnOf(
 	zone: string,
 	range?: { from: string; to: string },
 ): Drawn {
-	const span = range === undefined ? undefined : resolveRange(range, 0, calendarOf(zone));
+	const span = range === undefined ? undefined : resolveRange(range, 0n, calendarOf(zone));
 	return {
 		columns: resultColumns(model, tile),
 		rows,
 		calendar: calendarOf(zone),
-		...(span === undefined ? {} : { span }),
+		...(span === undefined
+			? {}
+			: { range: { from: formatTextTime(span.from), to: formatTextTime(span.to) } }),
 	};
 }
 

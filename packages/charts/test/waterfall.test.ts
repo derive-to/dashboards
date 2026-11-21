@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { measure, type Scene, type WaterfallStep, waterfallChart } from "../src/index";
+import { measure, type Scene, type Value, type WaterfallStep, waterfallChart } from "../src/index";
 import { env, of, sized, stopsOf, texts } from "./helpers";
 
 // One case for each rule of a waterfall that a law over all data cannot say: where a total
@@ -10,7 +10,7 @@ import { env, of, sized, stopsOf, texts } from "./helpers";
 const mrr = measure("MRR", { currency: "USD" });
 const better = measure("MRR", { currency: "USD", better: "up" });
 
-const MRR: WaterfallStep[] = [
+const MRR: WaterfallStep<Value>[] = [
 	{ label: "Start", value: 100_000, kind: "total" },
 	{ label: "New", value: 20_000 },
 	{ label: "Churned", value: -5000 },
@@ -18,10 +18,10 @@ const MRR: WaterfallStep[] = [
 ];
 
 /** A change too small to be written as anything but zero, each way. */
-const CENTS: WaterfallStep[] = [
+const CENTS: WaterfallStep<Value>[] = [
 	{ label: "Start", value: 100, kind: "total" },
-	{ label: "Refund", value: -0.003 },
-	{ label: "Tip", value: 0.002 },
+	{ label: "Refund", value: -0 },
+	{ label: "Tip", value: 0 },
 ];
 
 /** Where each bar's two ends are, in units of the first bar's value. */
@@ -45,7 +45,7 @@ describe("a waterfall", () => {
 		});
 	});
 
-	it("writes a change that rounds to zero with no sign, in grey among green and red", () => {
+	it("writes a change of zero with no sign, in grey among green and red", () => {
 		const cents = waterfallChart([...CENTS, { label: "New", value: 5 }], { measure: better }, env);
 		expect(texts(cents, "value")).toEqual(["$100", "$0", "$0", "+$5"]);
 		expect(of(cents, "bar", "rect").map((r) => r.fill)).toEqual([
@@ -67,7 +67,7 @@ describe("a waterfall", () => {
 });
 
 /** Twenty rows: an opening total, eighteen changes and a closing total. */
-const LONG: WaterfallStep[] = [
+const LONG: WaterfallStep<Value>[] = [
 	{ label: "Start", value: 1000, kind: "total" },
 	...Array.from({ length: 18 }, (_v, i) => ({ label: `Change ${String(i + 1)}`, value: 10 })),
 	{ label: "End", value: 1180, kind: "total" },
@@ -118,17 +118,17 @@ describe("a waterfall's words", () => {
 			"Waterfall of MRR, 2 steps. Net change: zero to $15, +$15. Largest rise: New, +$20. Largest fall: Churned, −$5.",
 		],
 		[
-			"names no rise or fall, and says there was no net change, for changes written as zero",
+			"names no rise or fall, and says there was no net change, for changes of zero",
 			CENTS,
 			"Waterfall of MRR, 3 steps. Net change: Start $100 to $100, no change.",
 		],
 		[
-			"says a net change by its ends alone when they read apart and the change between them reads as none",
+			"writes a small net change by its own figures, never as none",
 			[
 				{ label: "Item 1", value: 0.004, kind: "total" as const },
 				{ label: "Item 2", value: 0.002 },
 			],
-			"Waterfall of MRR, 2 steps. Net change: Item 1 $0 to $0.01.",
+			"Waterfall of MRR, 2 steps. Net change: Item 1 $0.004 to $0.006, +$0.002.",
 		],
 		[
 			"names no largest rise among rises that read alike",
@@ -169,7 +169,7 @@ describe("a waterfall's words", () => {
 
 /** A margin, a share, from 40% to 44%: up six points, down two. */
 const margin = measure("Margin", { percent: true, better: "up" });
-const MARGIN: WaterfallStep[] = [
+const MARGIN: WaterfallStep<Value>[] = [
 	{ label: "Start", value: 0.4, kind: "total" },
 	{ label: "Pricing", value: 0.06 },
 	{ label: "Churn", value: -0.02 },

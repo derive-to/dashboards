@@ -1,25 +1,24 @@
 import {
+	cellDigits,
 	displayOf,
-	isMark,
+	type LibraryWidgetKind,
+	MINUS,
 	type ResultCell,
 	type ResultColumn,
 	roleOf,
 } from "@derive-to/dashboards-core";
-import type { CSSProperties } from "react";
+import { type CSSProperties, useId } from "react";
 import { isValue } from "../columns";
-import { formatCell } from "../format";
-import { formatFigure, formatHeadline } from "../headline";
+import { formatCell, formatTick, isTotal, plotValue, type Shape } from "../format";
+import { formatHeadline } from "../headline";
 import { answerIds } from "./entries";
-import { exactDigits, unitsOf } from "./exact";
+import { type Difference, exactDifference } from "./exact";
 import { ListTile } from "./list";
 import type { TileRenderer, TileRendererProps } from "./props";
 import { TableTile } from "./table";
 
-export { exactDigits } from "./exact";
 export { TableTile } from "./table";
 export type { TileRenderer, TileRendererProps };
-
-const isAll = (cell: ResultCell) => isMark(cell) && cell.mark === "all";
 
 /**
  * The column a number tile shows large: the entry its widget names, else a calc that is not a
@@ -72,7 +71,7 @@ function Secondary(
 	return (
 		<span className="dd-number-secondary">
 			<span className="dd-number-secondary-value">
-				{formatFigure(props.row?.[props.at] ?? null, column, props)}
+				{formatCell(props.row?.[props.at] ?? null, column, props)}
 			</span>{" "}
 			{column.label}
 		</span>
@@ -94,15 +93,53 @@ const fitted = (shown: string): CSSProperties & Record<"--dd-chars", number> => 
  */
 function headlineOf(props: TileRendererProps, index: number) {
 	const { answer } = props;
-	const row = answer.rows.find((cells) => cells.some((cell) => isAll(cell))) ?? answer.rows[0];
+	const row = answer.rows.find((cells) => cells.some((cell) => isTotal(cell))) ?? answer.rows[0];
 	const cell = row?.[index] ?? null;
 	const column = answer.columns[index];
 	const full = formatCell(cell, column, props);
-	const inFull = displayOf("number", props.widget.display).full === true;
-	const shown = (inFull ? formatFigure : formatHeadline)(cell, column, props);
-	// Named by the number as it is written large: what is seen is what a screen reader says.
-	const marks = row === undefined ? undefined : props.drill?.props(row, column?.id, shown);
-	return { row, full, shown, marks };
+	const shown = asHeadline(props, cell)(cell, column);
+	return { row, full, shown, marks: headlineMarks(props, row, column, shown) };
+}
+
+/**
+ * How the headline's figures are written: in full when its widget asks, else in the places of
+ * `headline`, so a change and the period before add up to what the headline reads.
+ */
+const asHeadline =
+	(props: TileRendererProps, headline: ResultCell) =>
+	(cell: ResultCell, column: Partial<Shape> | undefined) =>
+		displayOf("number", props.widget.display).full === true
+			? formatCell(cell, column, props)
+			: formatHeadline(cell, column, props, headline);
+
+/**
+ * What opens the rows behind the headline, named by its measure and the number as it is
+ * written large: what is seen is what a screen reader says, with what it is a number of
+ * ("Revenue $1,487,340").
+ */
+function headlineMarks(
+	props: TileRendererProps,
+	row: readonly ResultCell[] | undefined,
+	column: ResultColumn | undefined,
+	shown: string,
+) {
+	if (row === undefined || column === undefined) return;
+	const marks = props.drill?.props(row, column.id, shown);
+	const name = props.messages.drillMark(`${column.label} ${shown}`);
+	return marks && { ...marks, "aria-label": name };
+}
+
+/**
+ * The value in full when the headline rounds it: in the page, not only in a `title` that touch
+ * and keyboard never reach. It describes the headline to a screen reader, and the theme shows
+ * it under the headline while the headline has focus.
+ */
+function Full({ id, full, shown }: { id: string; full: string; shown: string }) {
+	return full === shown ? null : (
+		<span className="dd-number-full" id={id}>
+			{full}
+		</span>
+	);
 }
 
 /**
@@ -113,15 +150,32 @@ export function NumberTile(props: TileRendererProps) {
 	const { answer } = props;
 	const { index, second, change } = figuresOf(props);
 	const { row, full, shown, marks } = headlineOf(props, index);
+	// Past its least size a headline is written compact (`.dd-number-compact`), never cut.
+	const at = plotValue(row?.[index] ?? null);
+	const compact = at === null ? shown : formatTick(at, answer.columns[index], props.locale);
+	const id = useId();
+	const described = full === shown ? {} : { "aria-describedby": id };
 	return (
 		<div className="dd-number">
-			{/* The value in full on hover: a large amount is set in whole units. */}
-			<span className="dd-number-value" title={full} style={fitted(shown)} {...marks}>
-				{shown}
+			{/* The value in full on hover, and in the page for touch and keyboard: a large amount is set in whole units. */}
+			<span
+				className="dd-number-value"
+				title={full}
+				style={fitted(shown)}
+				{...described}
+				{...marks}
+			>
+				<span className="dd-number-whole">{shown}</span>
+				{compact.length >= shown.length ? null : (
+					<span className="dd-number-compact" aria-hidden="true">
+						{compact}
+					</span>
+				)}
 			</span>
+			<Full id={id} full={full} shown={shown} />
 			{change === -1 ? null : (
 				<span className="dd-number-change">
-					{formatFigure(row?.[change] ?? null, answer.columns[change], props)}
+					{formatCell(row?.[change] ?? null, answer.columns[change], props)}
 				</span>
 			)}
 			{/* The period before is the large number's, so it stands with it, over the second figure. */}
@@ -138,8 +192,6 @@ const numberOf = (cell: ResultCell | undefined): number | undefined => {
 	return undefined;
 };
 
-type Difference = { sign: number; size: ResultCell };
-
 /** now − was in floats, for values that are not exact digits. */
 function floatDifference(now: ResultCell | undefined, was: ResultCell): Difference | undefined {
 	const [x, y] = [numberOf(now), numberOf(was)];
@@ -147,21 +199,12 @@ function floatDifference(now: ResultCell | undefined, was: ResultCell): Differen
 	return { sign: Math.sign(x - y), size: Math.abs(x - y) };
 }
 
-/** a − b of two decimal strings, exactly, as a cell of `type`. */
-function exactDifference(a: string, b: string, type: "int" | "decimal"): Difference {
-	const scale = Math.max(a.split(".")[1]?.length ?? 0, b.split(".")[1]?.length ?? 0);
-	const d = unitsOf(a, scale) - unitsOf(b, scale);
-	const abs = (d < 0n ? -d : d).toString().padStart(scale + 1, "0");
-	const v = scale === 0 ? abs : `${abs.slice(0, -scale)}.${abs.slice(-scale)}`;
-	return { sign: d === 0n ? 0 : d > 0n ? 1 : -1, size: { t: type, v } };
-}
-
 /**
  * now − was, exactly when both are exact (a 2^53 amount that moved by 1 moved by 1), else in
  * floats; its sign and its size as a cell to format. Undefined when either is not a number.
  */
 function difference(now: ResultCell | undefined, was: ResultCell): Difference | undefined {
-	const [a, b] = [exactDigits(now), exactDigits(was)];
+	const [a, b] = [cellDigits(now), cellDigits(was)];
 	if (a === undefined || b === undefined) return floatDifference(now, was);
 	const type = typeof now === "object" && now !== null && "t" in now ? now.t : "decimal";
 	return exactDifference(a, b, type);
@@ -174,11 +217,15 @@ function beforeText(
 	now: ResultCell | undefined,
 	was: ResultCell,
 ): string {
-	const wasText = formatCell(was, column, props);
+	const write = asHeadline(props, now ?? null);
+	const wasText = write(was, column);
 	const delta = difference(now, was);
 	if (delta === undefined) return props.messages.drillBefore(wasText);
 	if (delta.sign === 0) return props.messages.beforeSame(wasText);
-	const change = `${delta.sign > 0 ? "+" : "−"}${formatCell(delta.size, column, props)}`;
+	// Written in the unit of the value it stands beside: "+0.8 days", never "+19.2 hr" by "4.8 days".
+	const shownNow = numberOf(now);
+	const beside = shownNow === undefined ? column : { ...column, beside: shownNow };
+	const change = `${delta.sign > 0 ? "+" : MINUS}${write(delta.size, beside)}`;
 	return props.messages.beforeChange(change, wasText);
 }
 
@@ -194,9 +241,9 @@ function Before(props: TileRendererProps & { index: number }) {
 	if (before === undefined || column === undefined || was === null) return null;
 	const marks = props.drill?.props(before, column.id);
 	const text = beforeText(props, column, answer.rows[0]?.[index], was);
-	// Its name says it is the period before ("+17 from 0. Open what is behind it."), not a bare 0.
-	const named =
-		marks === undefined ? marks : { ...marks, "aria-label": props.messages.drillMark(text) };
+	// Its name says it is the period before of the measure ("Revenue +17 from 0. Open what is behind it."), not a bare 0.
+	const name = props.messages.drillMark(`${column.label} ${text}`);
+	const named = marks === undefined ? marks : { ...marks, "aria-label": name };
 	return (
 		<span className="dd-number-before" {...named}>
 			{text}
@@ -204,8 +251,9 @@ function Before(props: TileRendererProps & { index: number }) {
 	);
 }
 
-export const BUILTIN_RENDERERS: Record<string, TileRenderer> = {
+/** The renderers every dashboard has: a number, a table and a list. */
+export const BUILTIN_RENDERERS = {
 	number: NumberTile,
 	table: TableTile,
 	list: ListTile,
-};
+} satisfies Partial<Record<LibraryWidgetKind, TileRenderer>>;

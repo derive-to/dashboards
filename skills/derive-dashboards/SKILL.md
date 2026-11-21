@@ -56,7 +56,8 @@ app (Base UI or Radix), `npx derive-dashboards add filter-bar`.
 
 ## Tiles
 
-A widget's `kind` picks its tile (`number`, `table`, `list`, `line`, `bar`) and its `display`
+A widget's `kind` picks its tile (`number`, `table`, `list`, `line`, `bar`, and with
+`CHARTS_RENDERERS` also `area`, `multiples`, `heatmap`, `funnel`) and its `display`
 sets that tile's options, each typed (`docs/react.md`, Lists, Numbers and Tables). A number
 takes `value`, `secondary` and `full` (which entry is large, a second figure under it, and
 the large value in full where a thousand or more is otherwise rounded to whole units); a table
@@ -65,9 +66,15 @@ takes `bars`, `heat`, `compact` and `comparisons`. For example, `comparisons: { 
 raw group values exactly. Put free-text fields in the source’s `drill.prefer`. An option
 names a query entry by its own id, and a wrong name stops the server with the names it could
 be. On a dashboard in code, `display: { ... } satisfies DisplayOf<"table">` has the compiler
-check an option's name and type. A custom renderer opens the group with `drill.compare`. A host can catch `DashboardDocumentError` to read startup validation issues. Every tile with rows has a CSV button;
+check an option's name and type. A custom renderer opens the group with `drill.compareGroups`. A host can catch `DashboardDocumentError` to read startup validation issues. Every tile with rows has a CSV button;
 `<DashboardsProvider csv={false}>` leaves it out, and `downloadCsv(title, csvOf(answer, messages))`
 saves the same file from a button of your own.
+
+Your own rows, not the model: `timeBuckets(start, { grain, count, rows, at, series })` from
+`derive-dashboards/charts` makes the `TimeTable` a `lineChart` or `columnChart` draws (`docs/react.md`, Charts).
+Server rendering: pass a dashboard and its first tab's tile answers read on the server
+(`dashboards.api.getDashboard`, `dashboards.api.tile`) to `<DashboardsProvider dashboards={{ id:
+read }} tiles={{ id: answers }}>` and its tiles are drawn in the HTML, then hydrate with no refetch.
 
 ## Agents
 
@@ -82,6 +89,6 @@ Two MCP tools let an agent ask questions and edit as itself: `docs/mcp.md`.
 
 ## Upgrading
 
-Read the changelog for the new version. Regenerate the store schema (`generate --orm … --out …`) and apply it with your migration tool, or run `create-tables`, which adds what a newer release needs.
+Read the changelog for the new version (`node_modules/derive-dashboards/CHANGELOG.md`). Regenerate the store schema (`generate --orm … --out …`) and apply it with your migration tool, or run `create-tables`, which adds what a newer release needs.
 An owned filter-bar copy: commit, `npx derive-dashboards add filter-bar --overwrite`, then put
 the app's own changes back from `git diff`.

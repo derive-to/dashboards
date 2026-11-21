@@ -1,5 +1,6 @@
-import type { DrillCrumb, DrillSummary } from "@derive-to/dashboards-core";
+import type { DrillCrumb, DrillSummary, ResolvedRange } from "@derive-to/dashboards-core";
 import { type ReactNode, useEffect, useRef } from "react";
+import { bucketName } from "../bucket-name";
 import { useDashboards } from "../context";
 import { formatCell, formatInstantAt } from "../format";
 import { countOf, countText } from "./counts";
@@ -115,7 +116,7 @@ export function crumbText(c: DrillCrumb, format: Format, timeZone: string | unde
 	if (c.value === null) return messages.drillNone(c.label);
 	if (c.kind === "time" && typeof c.value === "string") {
 		const date = formatInstantAt(c.value, c.grain ?? "day", format.locale, timeZone);
-		return c.grain === "week" ? messages.drillWeekOf(date) : date;
+		return bucketName(c.grain === "week" ? messages.drillWeekOf(date) : date, c.bucket, messages);
 	}
 	return formatCell(c.value, {}, format);
 }
@@ -178,19 +179,28 @@ function rowsLine(summary: DrillSummary, format: Format): string | undefined {
 function shareText(summary: DrillSummary, parent: string | undefined, format: Format) {
 	const share = summary.share;
 	if (share === undefined) return null;
-	const percent = new Intl.NumberFormat(format.locale, { style: "percent" }).format(share.value);
+	const percent = formatCell(share.value, { format: "percent", fraction: true }, format);
 	const metric = summary.column?.label;
 	const tile = metric === undefined ? undefined : format.messages.drillMetricTotal?.(metric);
 	return format.messages.drillShare(percent, share.of === "parent" ? parent : tile);
 }
 
-/** The value, the rows behind it when they differ, its share, and what the viewer should know about it. */
+/** The range of the time step a path reads in, the last one: the bucket's own, so far. */
+export const pathPeriod = (path: readonly DrillCrumb[]): ResolvedRange | undefined =>
+	path.flatMap((c) => [c, ...(c.parts ?? [])]).findLast((c) => c.bucket !== undefined)?.bucket;
+
+/**
+ * The value, the rows behind it when they differ, its share, and what the viewer should know
+ * about it. It is dated by `period` when it is one time step's (`pathPeriod`), else the tile's.
+ */
 export function Value({
 	summary,
+	period,
 	parent,
 	onRefresh,
 }: {
 	summary: DrillSummary;
+	period?: ResolvedRange | undefined;
 	parent: string | undefined;
 	onRefresh: () => void;
 }) {
@@ -208,7 +218,7 @@ export function Value({
 			</p>
 			{rows !== undefined && !counted ? <p>{rows}</p> : null}
 			{share === null ? null : <p>{share}</p>}
-			<Notes summary={summary} value={value} onRefresh={onRefresh} />
+			<Notes summary={summary} period={period} value={value} onRefresh={onRefresh} />
 		</div>
 	);
 }

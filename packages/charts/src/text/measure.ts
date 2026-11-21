@@ -128,6 +128,25 @@ export function fitText(text: string, width: number, font: Font, measure: TextMe
 }
 
 /**
+ * A text node's words for a width: the text cut to fit (`fitText`), and, when it was cut, the
+ * whole of it (`full`), which the picture writes as the text's title. Every text a chart cuts
+ * to fit is set through this, so no cut name is left with no way to read it whole.
+ */
+export function fitted(
+	text: string,
+	width: number,
+	font: Font,
+	measure: TextMeasurer,
+): { text: string; full?: string } {
+	const cut = fitText(text, width, font, measure);
+	return { text: cut, ...wholeOf(cut, text) };
+}
+
+/** A text node's whole text, when what it shows was cut from it; nothing for a text shown whole. */
+export const wholeOf = (shown: string, whole: string): { full?: string } =>
+	shown === whole ? {} : { full: whole };
+
+/**
  * A text for a width: whole when it fits; else cut, when the width is at least `least` and the
  * cut fits (a cut never goes below two letters, so it can still be too wide); else nothing. A
  * layout that would rather leave a name out than run it over something asks this.

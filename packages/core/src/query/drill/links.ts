@@ -22,19 +22,38 @@ export type ItemLinksFor<M, L = unknown> = Readonly<Partial<Record<SourcesOf<M>,
 };
 
 /** The parts a link template may name: `{id}` and `{key.<column>}`. */
-export const LINK_PART = /\{(id|key\.[^{}]+)\}/gu;
+const LINK_PART = /\{(id|key\.[^{}]+)\}/gu;
+
+/**
+ * Where a link may go: a path on the host's own site (one "/", then not a second "/" or "\",
+ * which a browser reads as another host), or an http(s) URL whose host is written out in the
+ * template. Every part an item fills in comes after it and is encoded, so no item can choose
+ * where its link goes, and no link runs script (`javascript:`) or carries inline data (`data:`).
+ */
+const SAFE_START = /^(?:\/(?![/\\])|https?:\/\/[^/\\?#{}\s@]+(?:[/?#]|$))/iu;
+
+/**
+ * What the URL parser strips or reads as a break before it reads a link: whitespace and control
+ * characters. Text checked with one inside is not the link a browser follows (`"/\t/evil.example"`
+ * is `//evil.example`), so a template holds none.
+ */
+const UNWRITTEN = /[\s\p{Cc}]/u;
 
 /**
  * What is wrong with a link template for a source with this key, in words; none when it is right.
- * A template starts with "/" or a scheme, and names only {id} and {key.<column>} of that key.
+ * A template is a path on the host's site ("/orders/{id}") or an http(s) URL with its host written
+ * out ("https://crm.example.com/o/{id}"), and names only {id} and {key.<column>} of that key.
  */
 export function linkTemplateIssues(template: string, key: readonly string[]): string[] {
 	const issues: string[] = [];
-	if (!/^(?:\/|[a-z][a-z\d+.-]*:)/iu.test(template))
-		issues.push(`"${template}": a link starts with "/" or a scheme ("https://").`);
-	// A link a person clicks never runs script: the schemes a browser executes are refused.
-	if (/^\s*(?:javascript|vbscript|data):/iu.test(template))
-		issues.push(`"${template}": a link cannot run script or carry inline data.`);
+	if (UNWRITTEN.test(template))
+		issues.push(
+			`${JSON.stringify(template)}: a link holds no space or control character, which a browser drops or reads as a break ("/\\t/evil.example" goes to evil.example); encode one as %20 or %09.`,
+		);
+	else if (!SAFE_START.test(template))
+		issues.push(
+			`"${template}": a link is a path starting with one "/" ("/orders/{id}") or an http(s) URL with its host written out ("https://crm.example.com/o/{id}").`,
+		);
 	for (const [, part = ""] of template.matchAll(/\{([^{}]*)\}/gu)) {
 		const column = part.startsWith("key.") ? part.slice(4) : undefined;
 		if (part !== "id" && column === undefined)

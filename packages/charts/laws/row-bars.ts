@@ -53,6 +53,37 @@ function inOrder(some: readonly string[], all: readonly string[]): boolean {
 	});
 }
 
+/** The keys of `all` not among `drawn`, each as many times as it is owed and not drawn. */
+function notDrawn(all: readonly string[], drawn: readonly string[]): string[] {
+	const left = [...drawn];
+	return all.filter((key) => {
+		const at = left.indexOf(key);
+		if (at === -1) return true;
+		left.splice(at, 1);
+		return false;
+	});
+}
+
+/** Whether two lists hold the same keys, as many times each. */
+export const sameKeys = (a: readonly string[], b: readonly string[]) =>
+	JSON.stringify(a.toSorted()) === JSON.stringify(b.toSorted());
+
+/**
+ * Whether a line names what was left out, as the words are written out here and not read from
+ * the code: "Not shown: " and the first few by name (at least one, as many as the line has room
+ * for), then how many more; or, where the width cut even one name, the start of that, ending in
+ * an ellipsis.
+ */
+export function namesLeft(text: string | undefined, left: readonly { label: string }[]): boolean {
+	const named = (count: number) => {
+		const more = left.length - count;
+		return `Not shown: ${[...left.slice(0, count).map((t) => t.label), ...(more > 0 ? [`${String(more)} more`] : [])].join(", ")}`;
+	};
+	if (text === undefined) return false;
+	const whole = left.map((_t, i) => named(i + 1));
+	return whole.includes(text) || (text.endsWith("…") && named(1).startsWith(text.slice(0, -1)));
+}
+
 /** The line that counts what a chart left out, and how many rows sit under it. */
 function moreLine(scene: Scene) {
 	const lines = of(scene, "more", "text");
@@ -63,9 +94,22 @@ function moreLine(scene: Scene) {
 }
 
 /**
+ * Whether what a scene says it left out (`left`) is what it did not draw, row for row, and its
+ * line names it.
+ */
+function listsLeft(scene: Scene, keys: readonly string[], text: string | undefined) {
+	const listed = (scene.left ?? []).map((thing) => thing.key);
+	const owed = notDrawn(
+		keys,
+		(scene.hover?.stops ?? []).map((stop) => stop.key),
+	);
+	return sameKeys(listed, owed) && namesLeft(text, scene.left ?? []);
+}
+
+/**
  * Whether a chart of rows says honestly what it left out. The rows drawn are among the rows
  * given, in their order; when some are left out and any is drawn, one line says exactly how
- * many, in the chart's own words, and stands where the rows were cut: under the rows drawn
+ * many, naming the first few, and stands where the rows were cut: under the rows drawn
  * that come before the first row left out, and over every row kept from further down (a row
  * in focus, a closing total). Otherwise there is no such line.
  */
@@ -79,8 +123,7 @@ export function countsTheRest(scene: Scene, keys: readonly string[]): boolean {
 	);
 	// With nothing left out, or nothing drawn, there is no line; else exactly one, well placed.
 	const none = left === 0 || stops.length === 0;
-	// The words written out, not the code's own: a law is not judged by what it tests.
-	const said = more.count === 1 && more.text === `and ${String(left)} more`;
+	const said = more.count === 1 && listsLeft(scene, keys, more.text);
 	const placed = cutsOf(
 		stops.map((stop) => stop.key),
 		keys,

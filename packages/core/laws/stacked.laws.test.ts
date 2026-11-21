@@ -1,6 +1,7 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { freeSpot, type LayoutItem, placeItem, readingOrder, stepMoves } from "../src/index";
+import { stepMoves } from "../src/document/stacked";
+import { freeSpot, type LayoutItem, placeItem, readingOrder } from "../src/index";
 
 /**
  * Moving a tile up or down where tiles stack (a phone) always passes it over its neighbour.
@@ -24,7 +25,7 @@ const layoutOf = (list: readonly { w: number; h: number }[]) =>
 const orderOf = (layout: readonly LayoutItem[]) => readingOrder(layout).map((i) => i.widget);
 
 describe("a step where tiles stack", () => {
-	it("swaps the tile with its neighbour and keeps every other tile's turn", () => {
+	it("passes the tile over its neighbour", () => {
 		fc.assert(
 			fc.property(sizes, fc.nat(), fc.boolean(), (list, pick, up) => {
 				const layout = layoutOf(list);

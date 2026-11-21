@@ -10,6 +10,7 @@ import {
 import { toolSchemas } from "@derive-to/dashboards-core/schema";
 import { bodies, bodySchemas, parseWith } from "../body";
 import type { Runtime } from "../execute";
+import { allows, allowsSensitive } from "../grant";
 import { nowOf, userOf } from "../request";
 import { viewMember } from "./access";
 import { memberValues } from "./values";
@@ -84,9 +85,9 @@ function staticValues(def: DimensionDef): Pick<MetaMember, "values"> {
 async function metaFor(rt: Runtime, viewer: Viewer) {
 	const { options } = rt;
 	const can = (kind: "source" | "member", id: string) =>
-		Promise.resolve(options.access.can(viewer, "view", { kind, id }));
+		allows(options.access, viewer, "view", { kind, id });
 	const shown = (id: string, m: { hidden?: boolean; sensitive?: boolean }) =>
-		m.hidden !== true && (m.sensitive !== true || options.access.sensitive?.(viewer, id) === true);
+		m.hidden !== true && (m.sensitive !== true || allowsSensitive(options.access, viewer, id));
 	const sources = await Promise.all(
 		Object.entries(options.model.sources).map(async ([name, source]) => {
 			if (!(await can("source", name))) return null;

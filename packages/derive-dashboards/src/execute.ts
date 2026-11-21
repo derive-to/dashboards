@@ -1,4 +1,5 @@
 import {
+	answerStatus,
 	type BoundFilter,
 	bindQueryViewer,
 	bindViewer,
@@ -6,6 +7,7 @@ import {
 	type Cuts,
 	canonical,
 	type DashOptions,
+	formatTextTime,
 	type Issue,
 	isBound,
 	type LockEntry,
@@ -13,8 +15,10 @@ import {
 	markedRows,
 	type Principal,
 	type Result,
+	requestInstant,
 	resultColumns,
 	type ScopeCoverage,
+	unreadWarnings,
 	type WireFilter,
 	type WireQuery,
 	withTime,
@@ -28,6 +32,7 @@ import {
 import { checkSensitive } from "./authorize";
 import { type Cache, manifest } from "./cache";
 import { type cursorKey, macHex, type macKey } from "./cursor-seal";
+import type { CheckedDashboard } from "./dashboard-documents";
 import { adapterFor } from "./dashboards";
 import { withReader } from "./reading";
 import { logQuery } from "./store/log";
@@ -35,6 +40,8 @@ import { logQuery } from "./store/log";
 /** The runtime's state for one handler: its options and its result cache. */
 export type Runtime = {
 	options: DashOptions;
+	/** The code dashboards, as checked at start (`checkedDashboards`). */
+	dashboards: readonly CheckedDashboard[];
 	cache: Cache | undefined;
 	/** Seals records cursors and a drill's parts (`cursor-seal`). */
 	cursorKey: ReturnType<typeof cursorKey>;
@@ -152,11 +159,12 @@ async function compute(x: Execution, bound: Bound): Promise<Answered> {
 		readQuery(bound.input, reader),
 	);
 	const cuts = value.cuts === undefined ? {} : { cuts: value.cuts };
-	const { truncated, unreadable, compare, ...levels } = value.answer;
-	const warnings: Issue[] =
+	const { truncated, unreadable, compare, unread, ...levels } = value.answer;
+	const cut: Issue[] =
 		truncated === true
 			? [{ code: "ROW_CAP", message: `The answer was cut at ${bound.maxRows} rows.`, path: [] }]
 			: [];
+	const warnings = [...cut, ...unreadWarnings(unread)];
 	const columns = resultColumns(x.rt.options.model, x.query);
 	const timed = (rows: Result["rows"], range: Result["receipt"]["range"]) =>
 		withTime(columns, rows, { range, calendar: x.calendar });
@@ -168,7 +176,7 @@ async function compute(x: Execution, bound: Bound): Promise<Answered> {
 		columns,
 		...timed(markedRows(x.query, levels), value.range),
 		...(before === undefined ? {} : { compare: before }),
-		status: truncated === true ? "truncated" : "complete",
+		status: answerStatus(value.answer),
 		...(unreadable === true ? { unreadable } : {}),
 		...cuts,
 		receipt: {
@@ -220,7 +228,6 @@ function answered(x: Execution): Promise<Answered> {
 	const bound = bind(x);
 	const { cache, options } = x.rt;
 	if (cache === undefined) return compute(x, bound);
-	const quantum = (options.cache?.quantum ?? DEFAULT_QUANTUM) * 1000;
 	const on = [...bound.lock, ...bound.required].map((e) => e.on);
 	const key = {
 		principal: x.principal,
@@ -229,7 +236,7 @@ function answered(x: Execution): Promise<Answered> {
 		required: bound.required,
 		calendar: x.calendar,
 		maxRows: bound.maxRows,
-		now: x.now.getTime() - (x.now.getTime() % quantum),
+		now: formatTextTime(requestInstant(x.now, bound.input.quantumSeconds)),
 		sources: manifest(options.model, bound.input.query, on),
 	};
 	return cache.answer(key, () => compute(x, bound));

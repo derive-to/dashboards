@@ -14,13 +14,16 @@ export const X_ROOM = SPACE.under + LINE.tick;
 import type { Reads } from "../data/types";
 
 /**
- * How an axis's ticks read: the measure's short form, unless that reads two ticks alike (1M, 1M
- * for values a few hundred apart), in which case its full form.
+ * How an axis's ticks read: the measure's short form, in the unit the axis steps in when it
+ * names one, unless that reads two ticks alike (1M, 1M for values a few hundred apart), in
+ * which case its full form.
  */
 export function tickTexts(axis: ValueAxis, reads: Reads | undefined): (value: number) => string {
 	if (reads === undefined) return String;
-	const short = axis.ticks.map((t) => reads.tick(t));
-	return new Set(short).size === short.length ? reads.tick : reads.text;
+	const { unit } = axis;
+	const tick = (value: number) => reads.tick(value, unit);
+	const short = axis.ticks.map((t) => tick(t));
+	return new Set(short).size === short.length ? tick : reads.text;
 }
 
 /** The left margin a value axis needs: its widest label and the gutter. */
@@ -112,6 +115,10 @@ function across(place: number, at: ZeroAt) {
  */
 export const zeroIn = (plot: Box, place: Place) =>
 	Math.min(plot.y + plot.height, Math.max(plot.y, place(0)));
+
+/** Where zero sits, when it is on the axis: what a wash under a line fills down to, else none. */
+export const zeroOn = (axis: Pick<ValueAxis, "min" | "max">, place: Place): number | undefined =>
+	axis.min > 0 || axis.max < 0 ? undefined : place(0);
 
 /** The zero line, when zero is on the axis: drawn over the marks that stand on it. */
 export function zeroLine(axis: Pick<ValueAxis, "min" | "max">, at: ZeroAt): SceneNode[] {

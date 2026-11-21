@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type DumbbellRow, dumbbellChart, MUTED, measure, SURFACE } from "../src/index";
+import { type DumbbellRow, dumbbellChart, MUTED, measure, SURFACE, type Value } from "../src/index";
 import { count, env, first, of, sized, stopsOf, texts } from "./helpers";
 
 // One case for each rule of a dumbbell that a law over all data cannot say: what the key shows
@@ -8,7 +8,7 @@ import { count, env, first, of, sized, stopsOf, texts } from "./helpers";
 
 const retention = measure("Retention", { percent: true, better: "up" });
 const revenue = measure("Revenue", { currency: "USD" });
-const ROWS: readonly DumbbellRow[] = [
+const ROWS: readonly DumbbellRow<Value>[] = [
 	{ label: "Rose", from: 0.7, to: 0.8 },
 	{ label: "Fell", from: 0.9, to: 0.6 },
 	{ label: "New", from: null, to: 0.5 },
@@ -26,7 +26,7 @@ const scene = dumbbellChart(ROWS, OPTIONS, env);
 const pts = (size: number) => `${String(Math.round(size * 100))} pts`;
 
 /** Rows at some values, each risen by a hundredth. */
-const spread = (values: readonly number[]): DumbbellRow[] =>
+const spread = (values: readonly number[]): DumbbellRow<Value>[] =>
 	values.map((v, i) => ({ label: `R${String(i)}`, from: v, to: v * 1.01 }));
 
 describe("a dumbbell", () => {
@@ -61,7 +61,7 @@ describe("a dumbbell", () => {
 		const slight = [{ label: "Slight", from: 0.5, to: 0.504 }];
 		const told = dumbbellChart(slight, { ...OPTIONS, points: pts }, env);
 		expect(first(stopsOf(told)).items.map((i) => i.aside)).toEqual([undefined, "0 pts"]);
-		expect(texts(told, "value")).toEqual(["50.4%", "50%"]);
+		expect(texts(told, "value")).toEqual(["50%", "50%"]);
 		expect(of(told, "to", "circle").map((d) => d.fill)).toEqual([MUTED]);
 		expect(told.summary).not.toContain("Moved most");
 	});

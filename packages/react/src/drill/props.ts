@@ -6,26 +6,33 @@ import {
 	type ResultCell,
 	type ResultColumn,
 	roleOf,
+	type TileAnswer,
 } from "@derive-to/dashboards-core";
 import type { KeyboardEvent, MouseEvent } from "react";
-import { formatCell, groupText } from "../format";
+import { groupName } from "../bucket-name";
+import { formatCell, isTotal } from "../format";
 import type { CellFormat, Messages } from "../messages";
 import { drillFrom } from "./state";
 
-/** What a drillable mark spreads on its element: a button a click or Enter opens. */
+/**
+ * What a drillable mark spreads on its element: a button a click or Enter opens. It is one of
+ * its tile's marks, which are one tab stop together (`roving.tsx`): the tile makes one of them
+ * reachable by Tab and moves between them with the arrow keys.
+ */
 export type DrillMarkProps = {
 	role: "button";
-	tabIndex: 0;
+	tabIndex: -1;
 	"aria-label": string;
 	"data-drill": "";
+	"data-roving": "";
 	onClick: (event: MouseEvent) => void;
 	onKeyDown: (event: KeyboardEvent) => void;
 };
 
 /**
  * What a renderer drills its answer with; absent where drilling is off. `props(row, entry)`
- * gives the props a mark spreads, or undefined for a row that does not drill (a comparison, a
- * row the server sealed no selection for). `open(row, entry)` opens it from a chart kit's own
+ * gives the props a mark spreads, or undefined for a row that does not drill (a row the server
+ * sealed no selection for). `open(row, entry)` opens it from a chart kit's own
  * event. A row is its index in `answer.rows` or the row itself; `entry` is the line clicked
  * (`m1`), needed when the answer has more than one.
  */
@@ -36,8 +43,14 @@ export type TileDrill = {
 		entry?: string,
 		written?: string,
 	) => DrillMarkProps | undefined;
-	/** Open every measure of a group together, if the server sealed the row. */
-	compare?: (row: Row, view: Extract<DrillView, { by: "comparison" }>) => (() => void) | undefined;
+	/**
+	 * A group comparison: every measure of a row's group, regrouped by the view's fields, if the
+	 * server sealed the row. Not the period before, which a row of `answer.compare` opens.
+	 */
+	compareGroups?: (
+		row: Row,
+		view: Extract<DrillView, { by: "comparison" }>,
+	) => (() => void) | undefined;
 	open: (row: number | readonly ResultCell[] | undefined, entry?: string) => void;
 	/** The whole tile, as its Rows button opens it: on Items unless another view is named. */
 	openAll: (entry?: string, view?: DrillView) => void;
@@ -46,6 +59,7 @@ export type TileDrill = {
 type Answer = {
 	columns: readonly ResultColumn[];
 	rows: readonly (readonly ResultCell[])[];
+	time?: TileAnswer["time"];
 	compare?: { rows: readonly (readonly ResultCell[])[] };
 	drill?: AnswerDrill;
 };
@@ -65,12 +79,12 @@ function markLabel(
 	// A named line: the row's groups, then that line by its label ("Ada, Hours 12.5"), so two
 	// cells of one row are told apart. Otherwise every column, as the row reads.
 	const named = answer.columns.length > 1 ? entry : undefined;
-	const shown = answer.columns
-		.map((c, i) => ({ c, cell: row[i] ?? null }))
-		.filter(({ c }) => named === undefined || !isLine(c) || c.id === named);
-	const text = shown
+	// A total folds every group it spans into one, so it reads "Total" once, not once for each.
+	const text = answer.columns
+		.map((c, i) => ({ c, cell: row[i] ?? null, folded: isTotal(row[i]) && isTotal(row[i - 1]) }))
+		.filter(({ c, folded }) => (isLine(c) ? named === undefined || c.id === named : !folded))
 		.map(({ c, cell }) => {
-			if (!isLine(c)) return groupText(cell, c, format);
+			if (!isLine(c)) return groupName(answer, { cell, column: c }, format);
 			const value = c.id === entry && written !== undefined ? written : formatCell(cell, c, format);
 			return named !== undefined && isLine(c) ? `${c.label} ${value}` : value;
 		})
@@ -111,7 +125,7 @@ function comparisonRow(answer: Answer, row: Row) {
 		warnedAboutCopy.add(answer);
 		// oxlint-disable-next-line no-console -- an invalid renderer argument has no on-screen error surface.
 		console.warn(
-			"drill.compare needs an original answer row or its index in answer.rows. Keep the index when copying or sorting rows.",
+			"drill.compareGroups needs an original answer row or its index in answer.rows. Keep the index when copying or sorting rows.",
 		);
 	}
 	return place;
@@ -148,7 +162,7 @@ export function tileDrill(a: {
 		open: (row, entry) => {
 			open(row, entry);
 		},
-		compare: (row, view) => {
+		compareGroups: (row, view) => {
 			const state = drillFrom(a.origin, answer.drill, { row: comparisonRow(answer, row), view });
 			return state === undefined
 				? undefined
@@ -175,9 +189,10 @@ const ITEMS: DrillView = { by: "items" };
 /** A mark's props: a button by role, named, that opens on a click, Enter or Space. */
 const markProps = (label: string, open: () => void): DrillMarkProps => ({
 	role: "button",
-	tabIndex: 0,
+	tabIndex: -1,
 	"aria-label": label,
 	"data-drill": "",
+	"data-roving": "",
 	onClick: open,
 	onKeyDown: (event) => {
 		if (event.key !== "Enter" && event.key !== " ") return;

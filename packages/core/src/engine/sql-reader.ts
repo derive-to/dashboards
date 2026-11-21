@@ -1,12 +1,14 @@
 import type { ReadSession, Sql } from "../types/source";
 import { spanOf } from "./checks";
 import type { Dialect } from "./dialect";
+import type { Seen } from "./nan";
 import { postgres } from "./postgres";
 import { keptBySets } from "./rank-sets";
 import type { Reader } from "./reader";
 import { sqlBase } from "./sql-pass";
 import { sqlRecords } from "./sql-records";
 import { readsOf, type SplitState, splitState } from "./sql-split";
+import { sqlUnread } from "./sql-unread";
 
 const keyOf = (s: Sql): string =>
 	JSON.stringify([s.text, s.params.map((p) => (p instanceof Uint8Array ? { bytes: [...p] } : p))]);
@@ -29,21 +31,25 @@ function once(session: ReadSession): ReadSession {
 	};
 }
 
-/** The reader on a session that already runs each statement once: a split's is its parent's. */
-function readerOn(session: ReadSession, dialect: Dialect, split?: SplitState): Reader {
+/**
+ * The reader on a session that already runs each statement once: a split's is its parent's,
+ * and so is what its statements have seen of the stored values.
+ */
+function readerOn(session: ReadSession, dialect: Dialect, seen: Seen, split?: SplitState): Reader {
 	return {
 		...(session.concurrent === true ? { concurrent: true } : {}),
 		open(input, plan) {
-			const base = sqlBase(input, plan, session, dialect);
+			const base = sqlBase(input, plan, { session, seen }, dialect);
 			return {
 				reads: (query, span) => readsOf(base, query, span, split),
 				sources: () => [...base.b.relations.keys()].toSorted(),
 				records: (ask) => sqlRecords(base, ask),
+				unread: (query) => sqlUnread(base, query),
 				// The ranks read the query's own range: `rankQuery` keeps it.
 				keptBySets: (query) => keptBySets(base, query, spanOf(input, query)),
 			};
 		},
-		split: (s) => readerOn(session, dialect, splitState(s)),
+		split: (s) => readerOn(session, dialect, seen, splitState(s)),
 	};
 }
 
@@ -54,5 +60,5 @@ function readerOn(session: ReadSession, dialect: Dialect, split?: SplitState): R
  * statement per level, in the period asked and in its comparison period.
  */
 export function sqlReader(given: ReadSession, dialect: Dialect = postgres): Reader {
-	return readerOn(once(given), dialect);
+	return readerOn(once(given), dialect, { unread: false });
 }

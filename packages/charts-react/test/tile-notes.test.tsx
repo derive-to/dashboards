@@ -49,14 +49,13 @@ describe("what a tile does not draw", () => {
 		expect(note(container)).toBeUndefined();
 	});
 
+	it("is, for a split that adds up and is drawn whole, what each bar adds up: never 'not drawn'", () => {
+		const { container } = render(<BarTile {...tileProps(byStatusAndPriority, "bar")} />);
+		expect([columnNames(), cells()]).toEqual([["Tasks"], ["6", "5", ENGLISH.noValue]]);
+		expect(note(container)).toBe("Each bar adds up high and low. Show it as a table to see each.");
+	});
+
 	it.each([
-		[
-			"a split that adds up, drawn whole",
-			byStatusAndPriority,
-			["Tasks"],
-			["6", "5", ENGLISH.noValue],
-			["high", "low"],
-		],
 		[
 			"the rest of a split that does not add up",
 			doneByStatusAndPriority,

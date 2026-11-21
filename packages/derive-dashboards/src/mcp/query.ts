@@ -2,10 +2,10 @@
 // can be asked, a question, the rows behind it, which dashboards there are, and one read out.
 import type { DashOptions, ItemLinks, TileLine, Viewer } from "@derive-to/dashboards-core";
 import {
+	agentQuerySchema,
 	drillStateSchema,
 	picksSchema,
-	positional,
-	wireQueryShape,
+	strict,
 } from "@derive-to/dashboards-core/schema";
 import { z } from "zod";
 import { HttpError } from "../http";
@@ -28,23 +28,17 @@ export type QueryContext = {
 	linkFor?: ((dashboardId: string) => string) | undefined;
 };
 
-/** A question, with `kind` optional since there is only one kind. */
-// Any ids an agent gives (m0, revenue) are renumbered to positions; its answers are text, so they never show.
-const question = wireQueryShape
-	.extend({ kind: z.literal("aggregate").optional() })
-	.transform((query) => positional({ ...query, kind: "aggregate" as const }));
-
 // Strict: a field this tool does not take (`dashboardId` for `dashboard`, say) is named, not dropped.
-export const queryInput = z.strictObject({
+export const queryInput = strict({
 	op: z
 		.enum(["describe", "ask", "rows", "list", "open"])
 		.describe(
 			"describe: what can be asked (sources, measures, fields). ask: answer a question. rows: the records behind a question, or behind a mark (drill). list: the dashboards. open: one dashboard, every tile answered.",
 		),
-	query: question
+	query: agentQuerySchema
 		.optional()
 		.describe(
-			"For ask and rows. Sources, measures and fields may be named by id or label. Give each measure, dimension and calc an id (m1, d1, c1...) and use those ids in order, rankBy and formulas.",
+			"For ask and rows. Sources, measures and fields may be named by id or label. An entry's id is optional: any ids given are renumbered by position (m1, d1, c1...), and references to them in order, rankBy and formulas follow.",
 		),
 	source: z.string().optional().describe("For describe: one source only."),
 	dashboard: z.string().optional().describe("For open: the dashboard's title or id."),

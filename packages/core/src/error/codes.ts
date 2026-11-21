@@ -130,6 +130,8 @@ export const QUERY_REFUSALS = {
 		"The drill asks for a view its line cannot show (a formula's items, a snapshot measure, a field it cannot be broken down by); the message says why.",
 	CURSOR_INVALID:
 		"A records page names a cursor that is not the `next` an earlier page of the same view gave.",
+	QUANTUM_INVALID:
+		"The request's quantum (`cache.quantum`) is not a whole number of seconds, 1 or more; the options schema refuses it at start.",
 	RANGE_INVALID: "The date range is not valid.",
 	RECORDS_UNAVAILABLE:
 		"The source reads through a custom data layer that does not serve the rows behind an answer.",
@@ -142,6 +144,8 @@ export const QUERY_REFUSALS = {
 /** A result that answered, with something the viewer should know. Carried in the receipt. */
 export const RESULT_WARNINGS = {
 	ROW_CAP: "The answer has more groups or rows than the row cap; it is cut and marked truncated.",
+	VALUE_UNREAD:
+		"Some stored values do not read as their column's storage; each is read as no value (its row stays, and counts in every measure that does not read it), counted by column, and the answer is marked partial.",
 } as const;
 
 /**
@@ -189,17 +193,39 @@ export const DOCUMENT_REFUSALS = {
 	WIDGET_UNKNOWN: "The edit names a widget that does not exist.",
 } as const;
 
+/**
+ * Why `deriveDashboards` refuses to start. Each is thrown as a `StartError` with this code and every problem at its path; a code
+ * dashboard's document is refused as DOCUMENT_INVALID (`DashboardDocumentError`).
+ */
+export const START_REFUSALS = {
+	ACCESS_INVALID: "The access option is missing, or its can or sensitive is not a function.",
+	CONNECTIONS_INVALID: "The model reads a connection that is missing, or one given is not one.",
+	DASHBOARD_KEY_DUPLICATE: "Two code dashboards have the same key.",
+	ITEM_LINK_INVALID:
+		"An item link names a source or key part that does not exist, holds a space or control character, or does not start with one / or an http(s) host.",
+	MODEL_INVALID:
+		"The model is not valid; the issues are the model check's. defineModel throws it as a ModelError.",
+	OPTIONS_INVALID:
+		"An option that does not exist at any depth, or of the wrong type or value: a secret under 32 bytes, a cache quantum that is not a whole number of seconds.",
+	PLUGIN_ID_INVALID: "Two plugins have one id, or a plugin's id is a name the library uses.",
+	WIDGET_KIND_UNKNOWN: "A code dashboard's widget is of a kind no renderer draws.",
+} as const;
+
 /** Returned to a client by the request handler. Plugins add their own with `defineErrorCodes`. */
 export const BASE_ERROR_CODES = defineErrorCodes({
 	QUERY_INVALID: "The query is not valid.",
 	QUERY_REFERENCE: "The query refers to an entry that does not exist.",
 	TENANT_MISSING: "The request has no value for a tenant key.",
 	UNAUTHORIZED: "The request has no signed-in viewer.",
+	VIEWER_INVALID:
+		"The host's viewer() returned something that is neither a viewer nor null; the message names the field.",
 	FORBIDDEN: "You do not have access to this.",
 	NOT_FOUND: "There is no such endpoint, dashboard or control.",
 	PLAN_ASSERTION: "The query plan is missing a required tenant, policy or lock filter.",
 	LOCK_NOT_APPLICABLE: "A lock on this dashboard cannot be applied to this tile.",
 	NUMERIC_STORAGE: "A column declared as an exact number holds a value that is not one.",
+	ANSWER_INVALID:
+		"A custom source or a database driver answered a value that breaks the contract, a bug in the host; the message names the column.",
 	VERSION_CONFLICT: "The dashboard changed since this draft was started.",
 	DRAFT_CONFLICT: "The draft changed since this edit was made. Reload the draft and try again.",
 	DRAFT_CLOSED: "The draft was published or discarded. Start a new edit.",
@@ -231,6 +257,10 @@ export type ModelIssueCode = keyof typeof MODEL_ISSUES;
 export type CatalogIssueCode = keyof typeof CATALOG_ISSUES;
 export type QueryRefusalCode = keyof typeof QUERY_REFUSALS;
 export type DocumentRefusalCode = keyof typeof DOCUMENT_REFUSALS;
+/** A check `deriveDashboards` makes as it starts. */
+export type StartCheckCode = keyof typeof START_REFUSALS;
+/** Why `deriveDashboards` refused to start: `StartError.code`. */
+export type StartRefusalCode = StartCheckCode | "DOCUMENT_INVALID";
 export type ResultWarningCode = keyof typeof RESULT_WARNINGS;
 /** Why a drill cannot show a view, or a mark does not open. */
 export type DrillReason = keyof typeof DRILL_REASONS;

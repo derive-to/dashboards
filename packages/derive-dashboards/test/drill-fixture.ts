@@ -59,7 +59,7 @@ const dash = deriveDashboards({
 });
 
 type Body = Record<string, unknown> & {
-	error?: { code: string };
+	error?: { code: string; message?: string };
 	drill?: { execution: string; answer: string; closed?: { row: number; code: string }[] };
 	rows?: unknown[][];
 	summary?: Record<string, unknown> & { can?: Record<string, { ok: boolean }> };

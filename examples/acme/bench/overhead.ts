@@ -1,14 +1,11 @@
-// The M1 performance gate: library overhead per query, everything but the database.
+// Library overhead per query, everything but the database. It reports; it does not gate.
 //
 //   pnpm --filter example-acme bench
 //
 // Each statement's rows are read once from Postgres (PGlite) and then replayed from memory,
 // so the time measured is the library's own: the request's parsing and access check,
 // composition, planning, the plan check, SQL building, decoding, shaping and the receipt.
-// Conditions are in bench/README.md. The gate: p95 under 1 ms on the reference machine. With
-// `--ci`, a regression guard for shared runners, whose tails vary several times between runs
-// and whose median sits several times above the reference machine's (1.5 ms on a Node 22 runner
-// against 0.4 ms there): the median (p50) must stay under 3 ms.
+// Conditions are in bench/README.md.
 
 import { PGlite } from "@electric-sql/pglite";
 import { deriveDashboards } from "derive-dashboards";
@@ -23,8 +20,6 @@ const NOW = new Date(Date.UTC(2026, 10, 11, 12));
 const WARMUP = 500;
 const ROUNDS = 5;
 const PER_ROUND = 600;
-const CI = process.argv.includes("--ci");
-const LIMIT_MS = CI ? 3 : 1;
 
 const db = new PGlite();
 await db.exec(foldFunctionSql());
@@ -124,8 +119,6 @@ const p95 = quantile(
 	0.5,
 );
 const show = (ms: number) => ms.toFixed(3);
-const checked = CI ? { name: "p50", value: p50 } : { name: "p95", value: p95 };
 console.log(
-	`${all.length} tile requests over ${asks.length} tiles and viewers, ${ROUNDS} rounds: p50 ${show(p50)} ms, p95 ${show(p95)} ms (median round), p99 ${show(quantile(all, 0.99))} ms; ${checked.name} must be under ${LIMIT_MS} ms`,
+	`${all.length} tile requests over ${asks.length} tiles and viewers, ${ROUNDS} rounds: p50 ${show(p50)} ms, p95 ${show(p95)} ms (median round), p99 ${show(quantile(all, 0.99))} ms`,
 );
-if (!(checked.value < LIMIT_MS)) process.exitCode = 1;

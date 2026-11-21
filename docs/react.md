@@ -17,6 +17,15 @@ const client = createDashboardsClient<typeof dashboards>();
 </DashboardsProvider>;
 ```
 
+`createDashboardsClient(options)` takes:
+
+| Option | What it does |
+| --- | --- |
+| `baseURL` | Where the handler is mounted. Default `"/api/dashboards"`. |
+| `fetch` | The `fetch` it calls, for a runtime or test that brings its own. Default the global one. |
+| `headers` | `() => ({ authorization: ... })`: headers sent with every request, for a host that signs in by header. |
+| `schemas` | `{ answers: answerSchemas, tileLine: tileLineSchema }` from `derive-dashboards/core/schema`: check every answer of the library's endpoints against the contract before reading it, through its named methods and `call` alike (a plugin's answer is typed from its endpoint, not checked). Off by default, so the schema library stays out of the bundle. |
+
 `<Dashboard>` gives editors Edit, the edit bar (change count, Undo and Redo, Discard, Review
 and publish), the review panel, History with in-place preview and Restore, and Share. Its
 props:
@@ -31,6 +40,39 @@ props:
 | `linkDropped` | What `decodeView` could not read from a link, so the page says it was left out. |
 | `onPublish`, `onRemoved`, `onCopied` | A publish happened; an unpublished dashboard was discarded; a version was copied into a new dashboard (its id). |
 | `drill`, `onDrill`, `itemLinks`, `itemHref`, `onItem`, `renderItem` | Drill-in, below. |
+
+Until its document arrives, a dashboard says "Loading" (`role="status"`, seen and announced)
+over three tile shapes. Give the provider a dashboard already read and it is drawn as its layout
+at once, on the server as in the browser (React 18 and 19); the browser reads it again when it
+mounts. Give it the tile answers you read too (`tiles`, by dashboard id) and each of those tiles
+is drawn with its answer in the server's HTML, and the browser takes them over as they are,
+with no request for them; a tile you leave out says "Loading" until the browser reads it. The
+answers are for the view the page opens with: the published dashboard, its first tab, no picks.
+For a picture outside a dashboard (an email, a report), draw it with the chart functions and
+`renderSvg`, below.
+
+```tsx
+// On the server, with the request the page is for, so each read is that viewer's:
+const dashboardId = "default:overview";
+const read = await dashboards.api.getDashboard({ body: { dashboardId }, request });
+const widgetIds = read.document.tabs[0]?.layout.map((item) => item.widget) ?? [];
+const answers = await Promise.all(
+	widgetIds.map((widgetId) => dashboards.api.tile({ body: { dashboardId, widgetId }, request })),
+);
+
+<DashboardsProvider
+	client={client}
+	dashboards={{ [dashboardId]: read }}
+	tiles={{ [dashboardId]: answers }}
+>
+	<Dashboard id={dashboardId} />
+</DashboardsProvider>;
+```
+
+A widget whose kind no renderer draws (a typo, or `area` with only the Recharts kit's kinds
+given) says so in its tile, `No renderer draws "area". This dashboard draws: number, table, list,
+…`, in `messages.noRenderer(kind, kinds)`, and a development build warns of it once in the
+console. It is never drawn as a table in the chart's place.
 
 ## Keep the view in your URL
 
@@ -200,20 +242,20 @@ shows no drill and no Rows. `<Dashboard drill={false} />` turns it off for one d
 <Dashboard id="sales" drill={false} />                       // off
 ```
 
-A mark opens a dialog over the dashboard. The chart and table keep their size while you inspect the selection. Escape, Close, or a click outside the dialog returns to the dashboard. On phones a tap shows the value first, with a button to open the details. It is part of the view (`view.drill`), so Share copies it and Back walks up a step when
+A mark opens a dialog over the dashboard. The chart and table keep their size while you inspect the selection. Escape, Close, or a click outside the dialog returns to the dashboard. On phones a tap shows the value first, with a button to open the details; a second tap on the same mark opens it. This is one rule in every kit (`tapOpens`), the Recharts tiles included; a mouse click or a key opens at once. It is part of the view (`view.drill`), so Share copies it and Back walks up a step when
 you push on `history: "push"`. The library never writes history itself. Rows on a tile opens its
 drill on Records (`by: "items"` in the API). The panel names the selected measure and shows the selected group, period, and share when available. Records shows how many rows are loaded and their sort order. Summary pairs each record name with one comparable field, using the measure when present and otherwise the first eligible field in Records column order (the host can set `records.columns`). All fields expands the same records into a centered table, using the whole screen on a phone. The record name stays pinned while the other columns scroll. Back returns to the summary on the same page. Once more than 100 records are loaded, both layouts show up to 100 at a time. Previous page and Next page browse loaded records without fetching. Show more fetches the next batch and reveals its first new record. `<DashboardsProvider link={Link}>` makes every link the library draws use your
 router's link component.
 
 For an all-time metric, Over time initially charts the last twelve months and labels that window separately from the all-time headline. Set `messages.drillTrendWindow` to translate this caption. In Over time, arrow keys move between periods. On a touch screen, tap a period to read its value. If details are available, tap again or choose Open details. Trends with more than 400 periods open on the latest page. Earlier pages retain the same grain and vertical scale. All periods can be inspected. Only the first 1,000 rows of an answer are eligible for a deeper drill. For longer answers, the trend prompts the viewer to narrow the filters.
 
-A table can give a group label its own comparison. At registration the host gets a warning if a key falls outside a string dimension’s declared choices. Other values may still occur in the data and are matched exactly. For example, set the widget's
+A table can give a group label its own group comparison: every measure of the row, regrouped by other fields. (This is not the period before, which a query reads with `time.compare` and a number tile shows under its value.) At registration the host gets a warning if a key falls outside a string dimension’s declared choices. Other values may still occur in the data and are matched exactly. For example, set the widget's
 `display.comparisons` to `{ Discount: ["shown.coupon", "shown.plan"] }`. Clicking
 **Discount** groups all the tile's measures by coupon. Expanding one coupon groups its
 offers by plan. Clicking a number in the same row still opens that measure's usual drill.
 Keys match raw values in the first grouping column exactly, including case. Boolean keys are `"true"` and `"false"`. JavaScript numbers use `String(value)`: `1200` matches `"1200"`, and `0.0000001` matches `"1e-7"`. If the driver supplies decimal text `"1200.0"`, that row matches `"1200.0"`. Exact-number cells use the digits in their `v` field. A key may be absent
 from the current results. Rows with a missing grouping value or an unconfigured value have a plain
-group label. Their measure cells keep their usual drill actions. Each comparison uses the entire selected row.
+group label. Their measure cells keep their usual drill actions. Each group comparison uses the entire selected row.
 On a table grouped by offer type and plan, **Discount · Basic** compares coupons for discount offers on Basic.
 Both fields must be available for breakdown and differ from the row’s grouping fields.
 For free-text dimensions, set `drill: { prefer: ["coupon", "plan"] }` on the `shown` source.
@@ -230,9 +272,9 @@ or previous period stay on the original tile.
 The panel loads the first time a drill opens, so a dashboard no one drills never loads it. In
 the panel, a Breakdown of a field with many values has a search box; a ratio's records have an
 "Only <numerator>" filter and a badge on each row in the numerator; a formula's Explanation opens
-each measure it reads; and on a tile with a comparison, the Breakdown shows now, before and the
-change. A number tile with a comparison shows the value before, and a click on it drills the
-period before.
+each measure it reads; and on a tile that reads the period before, the Breakdown shows now,
+before and the change. A number tile that reads the period before shows that value, and a click on
+it drills the period before.
 
 ### 2. Place the parts
 
@@ -281,9 +323,19 @@ The panel is exported lazily: it loads the first time it renders.
 #### Your own chart
 
 A renderer of your own gets `drill` in its props when drilling is on; spread
-`drill.props(row, entry)` on a mark (it gives `onClick`, `onKeyDown`, `role`, `tabIndex` and an
-`aria-label`, or undefined for a mark that does not drill). `entry` names the line (`m1`) when
-the answer has more than one.
+`drill.props(row, entry)` on a mark (it gives `onClick`, `onKeyDown`, `role`, `tabIndex`,
+`data-roving` and an `aria-label`, or undefined for a mark that does not drill). `entry` names
+the line (`m1`) when the answer has more than one.
+
+A tile's marks are one tab stop together, as a grid is in React Aria, whatever drew them: a
+table, a list, a number and its period before, or a renderer of your own that spreads
+`drill.props`. Tab reaches one mark and leaves the tile on the next press; the arrow keys move
+between marks (Up and Down by row in a table, Left and Right along it), Home and End go to the
+first and the last of a table row (Ctrl+Home and Ctrl+End to the table's), Enter or Space opens
+one, and Tab comes back to the mark last moved to. The tile's Rows and CSV buttons are its last
+line, one arrow press past its data, so a tile is one tab stop. The tile does this (`Roving`,
+exported for a page of your own); each mark comes with `tabIndex: -1` and the tile makes one of
+them reachable.
 
 ```tsx
 function MyBars({ answer, drill }: TileRendererProps) {
@@ -296,10 +348,10 @@ function MyBars({ answer, drill }: TileRendererProps) {
 `toSeries(answer).rowAt(point, seriesKey)`. `drill.open(row, entry)` then opens it from that
 kit's own event, ECharts, Nivo or Visx alike.
 
-A custom table can open all of a row’s measures together. Pass the original answer row or its zero-based index in `answer.rows` to `drill.compare`. When copying, filtering or sorting rows for display, keep the source index. For a previous-period row, pass the original row from `answer.compare.rows`. Equal values can occur in both periods. A closed row returns `undefined`.
+A custom table can open a group comparison, all of a row’s measures together. Pass the original answer row or its zero-based index in `answer.rows` to `drill.compareGroups`. When copying, filtering or sorting rows for display, keep the source index. For a previous-period row, pass the original row from `answer.compare.rows`. Equal values can occur in both periods. A closed row returns `undefined`.
 
 ```tsx
-const compare = drill?.compare?.(row, { by: "comparison", member: "shown.coupon", thenBy: "shown.plan" });
+const compare = drill?.compareGroups?.(row, { by: "comparison", member: "shown.coupon", thenBy: "shown.plan" });
 return compare ? <button type="button" onClick={compare}>Compare coupons</button> : null;
 ```
 
@@ -317,15 +369,16 @@ Helpers for that, all from `derive-dashboards/react`:
 - `pointText(answer, drawn, { point, series }, format)` is the answer's own cell behind a point,
   written as its column writes it; `pointCell(answer, drawn, { point, series })` is the cell
   itself. Both are undefined where no row stands behind the point.
-- `exactDigits(cell)` gives a cell's digits when they are exact ("12.50"): an exact cell written
-  as a plain decimal, or a whole number a float holds. Undefined for any other float. Use it to
-  add cells up without a float.
+- `cellDigits(cell)`, from `derive-dashboards/core`, gives a cell's number as plain decimal text
+  ("12.50"): an exact cell's digits, a float's shortest digits, or a driver's decimal text.
+  Undefined for a cell that is no number. Use it to add cells up without a float.
 - `toSeries(answer).xAt(point)` is a point's raw x cell (what the point is of, however it
   reads), and `.isOther(point)` says whether the point is the values a limit folded together,
   to draw it grey and last.
 - `formatInstantAt(text, grain, locale, timeZone)` names the bucket an instant starts, at its
   grain, in a zone: "Nov 9" for a day or week, "Jul 2026" for a month, a date and clock time
-  for an hour.
+  for an hour. It reads text time as core does (`parseTextTime`); a text core refuses
+  ("2026-02-30") comes back as it was sent, as does `formatInstant`'s.
 
 Four things a renderer reads and never works out:
 
@@ -408,7 +461,7 @@ order. A renderer of your own can do the same with `drill.props` and its own tab
 
 To make a drill's state from an answer yourself (a chart outside `<Dashboard>`, a link of your
 own), call `drillFrom(origin, answer.drill, { row, entry })`. Use a row index, or `{ previous: i }`
-for a row from the comparison period. For a group comparison, supply its view in the same options.
+for a row from the period before. For a group comparison, supply its view in the same options.
 A closed row returns `undefined`.
 
 ```tsx
@@ -463,8 +516,8 @@ URL:
 | Hidden (`records.key: "hide"`, or a sensitive or hidden field reads a key column) | An opaque id sealed by the server; no link is built | No link is built |
 
 A key value that is empty builds no link either. `itemLinks` is checked when the server starts:
-a source the model lacks, a template that is not a path or an absolute URL, a `javascript:` or
-`data:` scheme, a part other than `{id}` or `{key.<column>}`, or a `{key.<column>}` not in that
+a source the model lacks, a template that is neither a path starting with one `/` nor an `http(s)`
+URL with its host written out (so `//host/{id}`, `javascript:`, `data:` and any space or control character are refused), a part other than `{id}` or `{key.<column>}`, or a `{key.<column>}` not in that
 source's key stops it with the problem named. `ItemLinksFor<typeof model>` (from `derive-dashboards/core`) types a map you keep
 elsewhere.
 
@@ -514,7 +567,10 @@ function MyEditor({ id }: { id: string }) {
 | `publish()` | Publish exactly what the preview showed. If someone published in between, the preview refreshes in place and `moved` says so. |
 
 The pieces `<Dashboard>` uses are exported too: `EditBar`, `ReviewPanel`, `HistoryPanel`,
-`VersionBar`, `Panel`, `ChangeList`, `FilterBar`, `Tile`, `WidgetBuilder`, `DrillPanel`.
+`VersionBar`, `Panel`, `ChangeList`, `FilterBar`, `Tile`, `WidgetBuilder`, `DrillPanel`. The
+editing parts (`EditBar`, `ReviewPanel`, `HistoryPanel`, `VersionBar`, `WidgetBuilder`) and
+`DrillPanel` load their code on first mount, so a viewer who only reads never downloads them:
+each draws nothing on the server or until its code arrives.
 
 ## Lists
 
@@ -549,8 +605,10 @@ dashboard defined in code with one stops the server. At startup, the error carri
 `code: "DOCUMENT_INVALID"` and an `issues` list with the paths to fix. An option stored before options were
 typed is left as it is and never blocks an edit of something else;
 `displayOf(kind, widget.display)` gives a renderer the typed options and leaves out one stored
-with the wrong type (of `colors`, only the colours that are not text). An option the kind does
-not know is left alone, and a kind of your own keeps its own options, unchecked.
+with the wrong type (of `colors`, only the colours that are not text). In a dashboard defined
+in code an option a built-in kind does not take (`agaist`) does not compile and stops the
+server, naming the one it most likely meant; an edit leaves one alone. A kind of your own keeps
+its own options, unchecked.
 `sharedDisplay(display)` gives the two options every kind takes,
 `answerIds(widget)` (from `derive-dashboards/react`) turns a name a display option gives an
 entry into the id its column has in the answer, and
@@ -568,9 +626,12 @@ label, so one tile reads "5,838" with "30% Save rate" beneath it where two tiles
 before.
 
 The large value is a headline: an amount or a plain number of a thousand or more is set in
-whole units, rounded ("$1,487,340" for 1,487,340.03). Its `title` is the value as a table
-writes it (an amount with cents to two places, a whole amount with none), and what opens its rows is named by the number
-as it is seen. Smaller values,
+whole units, rounded ("$1,487,340" for 1,487,340.03). The value as a table writes it (an
+amount with cents to two places, a whole amount with none) is its `title`, and, when the
+headline rounds it, also in the page (`.dd-number-full`): the headline's description for a
+screen reader, shown under it while it has focus. What opens its rows is named by its measure
+and the number as it is seen ("Revenue $1,487,340"), and its period before by the measure too
+("Revenue +$340.03 from $1,487,000"). Smaller values,
 percents, durations and a currency written to three places are written as everywhere else. `display.full: true` writes the large
 value in full whatever its size, for a unit price whose cents matter. A tile of your own can
 write a headline the same way with `formatHeadline`, exported beside `formatCell`. Both take a
@@ -598,6 +659,20 @@ function Headline(props: TileRendererProps) {
 
 An entry is named as the widget's query names it (`"rate"`), or by the id its column has in an
 answer (`"c1"`); a name that is both is the query's own. Only a measure or a calc is a figure.
+
+Every number the kit writes, in a headline, a table, a chart's labels, tooltip and live text,
+its reader table and its axis, is written by one rule, core's one writer of numbers, which the
+plain charts (`derive-dashboards/charts`) write by too. A number is written to its column's
+places (two, or its currency's own) while rounding to them moves it by no more than a tenth of
+itself; a smaller one keeps its first two figures, so 0.0049 reads "0.0049" and 0.0051 reads
+"0.0051", never "0.01". A number that is not zero is never written as zero, and a larger
+number never reads as the smaller. An amount with no cents drops them ($1,200, $4.50). A
+percent is whole from 10%, has one decimal down to 0.5%, and keeps its first two figures below
+that (0.06%). An axis tick has three figures, short (1.25K, $1.5M); money stays short at any
+size ($15,000T), where a plain number past a thousand trillion is written by its power of ten.
+Every negative is written with a true minus (−12.5, −$205.35), in the place the locale writes
+its sign. `formatCell`, `formatTick` and `formatHeadline` follow both rules.
+A tie rounds half away from zero (0.125 at two places reads "0.13", −0.125 "−0.13"), on screen and in every exact quotient the server computes.
 Naming the query's one calc as `secondary` leaves the measure large. A change against the
 period before (a calc that reads `previous`) is written once, under the number: it is not
 drawn again as the second figure.
@@ -691,7 +766,9 @@ the provider can draw, so a dashboard's editor picks an area chart or a funnel a
 line. Every chart has a tooltip under the pointer and the keyboard, a hidden table for a
 screen reader, and opens the row behind a value where drill is on, as the Recharts tiles do.
 On a touch screen the first tap on a value lights it and shows its tooltip, and a second tap
-on the same value opens it.
+on the same value opens it. Past the palette, a series whose colour an earlier one wears is told
+apart by a second cue, in the picture and in its legend: its line and its band's edge are
+dashed, and its columns are hollow, ringed in a dash of its colour.
 
 What each kind draws, by the shape of its widget's answer:
 
@@ -709,7 +786,7 @@ values a step, in the query's order: three counts of one source read "Started", 
 offer", "Saved". The steps are the values read in the first one's unit: an amount beside counts
 is named under the chart, not drawn as a step. A query grouped by one field makes each group a
 step, in the answer's order (so order the query), by its first value. A negative or rising step switches the tile to bars in step order. This preserves values such as refunds and avoids describing an increase in separate counts as a continuation rate. A share that is not nothing is never written as nothing: three of a
-million read "<0.1%".
+million read "0.0003%", by its own figures as every number is.
 
 A chart over time takes a query with a time grain; the bucket is the x axis and a second field
 splits the series:
@@ -721,7 +798,7 @@ splits the series:
 	queries: { main: { kind: "aggregate", source: "offer",
 		measures: [{ id: "shown", measure: "offer.count" }],
 		dimensions: [{ id: "type", member: "offer.type" }],
-		time: { dimension: "offer.shownAt", grain: "week", range: { last: 13, unit: "week", includeCurrent: false } },
+		time: { dimension: "offer.shownAt", grain: "week", range: { last: 13, unit: "week" } },
 		fill: "zero" } },
 }
 ```
@@ -758,14 +835,14 @@ The small-multiples table has a row per period and a column per visible panel. H
 
 Known gaps: past six series a chart's colours repeat (limit a split with `limit` and `other`);
 a name written right to left beside a value can draw the value's sign on the wrong side in an
-end label. Chart summaries are English. A host can translate funnel labels, partial-period notes, per-value averaging notes and the visible column note through `messages.chartFunnel`, `chartPartial`, `chartAveraged` and `chartMerged`.
+end label. Chart summaries are English. A host can translate funnel labels, partial-period notes, per-value averaging notes, the visible column note and the note under bars that add up a split through `messages.chartFunnel`, `chartPartial`, `chartAveraged`, `chartMerged` and `chartSummed`.
 
 The charts themselves are plain functions with no React in them, for a server-rendered
 picture or a kit of your own. Data in, a scene out, `renderSvg` to draw it; `Chart` from
 `derive-dashboards/charts-react` draws the same scene with its tooltip, keyboard and table:
 
 ```tsx
-import { barChart, measure, renderSvg, tableMeasure } from "derive-dashboards/charts";
+import { barChart, measure, renderSvg, tableMeasure, THEMES } from "derive-dashboards/charts";
 import { Chart } from "derive-dashboards/charts-react";
 
 const revenue = measure("Revenue", { currency: "USD" });
@@ -775,17 +852,56 @@ const rows = [
 	{ label: "Starter", value: 9_400 },
 ];
 
-// On a server, or anywhere with no DOM: the picture as SVG text.
+// On a server, or anywhere with no DOM: the picture as SVG text. Its colours are the theme's
+// variables (`var(--dd-ink)`), which a page with the theme's stylesheet fills in. For a picture
+// that stands alone (an <img>, an email, a PDF), give it the colours: THEMES.light or THEMES.dark.
 const svg = renderSvg(
 	barChart(rows, { measure: revenue, sort: "value" }, { width: 480, height: 200, measure: tableMeasure }),
+	{ theme: THEMES.light },
 );
 
 // In React: the chart measures its box and draws for the size it has.
+// A server draws its picture only when given `width` and `height`; otherwise only its words.
 <Chart draw={(env) => barChart(rows, { measure: revenue, sort: "value" }, env)} height={200} />;
 ```
- Called on their own they do not yet refuse input a tile never
-makes (a series longer than its buckets, buckets out of order, numbers sent as text): pass
-them clean data.
+A time chart (`lineChart`, `areaChart`, `columnChart`, `multiplesChart`) reads a `TimeTable`:
+its buckets and one list of values per series, a value for each bucket in order, `null` for a
+bucket with none. `timeBuckets` makes the buckets, and given your own rows with a date field
+(one row per bucket at most, the date as a `Date` or text: `2026-09-30`, or a time to the
+second, `2026-09-30T23:30:00` or `2026-09-30T23:30:00Z`; a number is refused), the whole table. Each
+bucket starts at midnight in `timezone` (an IANA zone, UTC when left out), and a date or time
+with no offset (`2026-09-30T23:30:00`, as a `timestamp` column gives it) is read as the wall
+time there, so the same rows make the same chart on any server. `timezone: "America/New_York"`
+puts `2026-09-30T22:00:00-04:00` in September:
+
+```tsx
+import { lineChart, measure, renderSvg, tableMeasure, THEMES, timeBuckets } from "derive-dashboards/charts";
+
+const rows = [
+	{ month: "2026-09-01", signups: 412 },
+	{ month: "2026-10-01", signups: 455 },
+	{ month: "2026-11-01", signups: 160 },
+];
+// Twelve months back from November, the last still running, so it is drawn as "so far".
+const table = timeBuckets("2025-12-01", {
+	grain: "month", count: 12, running: true, rows, at: "month", series: { signups: measure("Signups") },
+});
+const svg = renderSvg(lineChart(table, {}, { width: 480, height: 200, measure: tableMeasure }), {
+	theme: THEMES.light,
+});
+```
+
+The chart functions, called on their own, check their input before they read it and refuse what
+they cannot draw with a `ChartInputError` (code `CHART_INPUT`), whose `field` names the input to
+fix: a list that is not a list (`rows`), a measure left out (`measure`), a grain they do not know
+(`x.grain`), a `focus` key that names no series (`focus[0]`), two series with one key
+(`series[1].key`), a `timeBuckets` series key no row has (`series.signups`), a grid with more or
+fewer rows of values than rows (`values`), a size that is not a number of pixels above zero
+(`width`), more or fewer values than buckets, buckets out of order, text that is no number, an
+infinity, a currency that is no ISO 4217 code (`currency`, in any case) and a locale that is not
+one (`locale`). `renderSvg` refuses a scene of no size the same way. Pass numbers, decimal text
+as a driver sends a numeric (`"31900.50"`, drawn as its number and written with every digit by a
+`measure`), or null (NaN is drawn as no value), and buckets in time order.
 
 ## Export
 
@@ -842,7 +958,7 @@ When translating the drill, supply these entries in the provider’s `messages`.
 | --- | --- |
 | `drillMetricTotal(metric)` | Names the denominator when a share refers to a metric total. |
 | `drillCompareGroup(group)` | Accessible name of the button that opens a group comparison. |
-| `drillGroupedBy(field)` | Names the field under the selected group in the comparison dialog. |
+| `drillGroupedBy(field)` | Names the field under the selected group in the group comparison dialog. |
 | `drillRecordPages` | An object with `previous` and `next` button labels and `range(first, last, loaded, total?)` for the visible records. The total can be unknown. |
 
 ### A skin of your own
@@ -881,7 +997,7 @@ An editorial skin, for example: serif type, square corners, cream stock.
 ```
 
 A dark skin starts from the library's own: put `data-theme="dark"` on `<html>` and set the
-same variables over it. The palette law holds only the built-in colours to their contrast
+same variables over it. `data-theme="system"` follows the viewer's OS (`prefers-color-scheme`). The palette law holds only the built-in colours to their contrast
 and to staying apart for every colour vision: check a palette of your own.
 
 ### One sheet, or cards

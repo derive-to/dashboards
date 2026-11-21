@@ -16,7 +16,7 @@ import {
 	type LineSemantics,
 	population,
 	storedCell,
-} from "@derive-to/dashboards-core/engine";
+} from "@derive-to/dashboards-core/internal";
 import { drillRead, readableColumns, running } from "./drill-access";
 import { distinctItems, ITEMS_LIMIT } from "./drill-distinct";
 import { fingerprint } from "./drill-identity";

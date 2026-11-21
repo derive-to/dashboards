@@ -8,6 +8,7 @@ import type {
 } from "@derive-to/dashboards-charts";
 import {
 	addsUp,
+	durationUnits,
 	parseTextTime,
 	type ResultColumn,
 	type TileAnswer,
@@ -45,9 +46,13 @@ import { keyedPoints } from "./point-keys";
  * split are summed or stacked only where it says so, never for an answer that does not say.
  */
 export function measureOf(column: ResultColumn, format: CellFormat): Measure {
+	const units = durationUnits(column);
 	return {
 		label: column.label,
-		tick: (value) => formatTick(value, column, format.locale),
+		tick: (value, beside) =>
+			formatTick(value, beside === undefined ? column : { ...column, beside }, format.locale),
+		// A duration's axis steps in whole days, hours, minutes or seconds.
+		...(units === undefined ? {} : { units }),
 		text: (value) => formatCell(value, column, format),
 		...(column.type === "int" ? { whole: true } : {}),
 		additive: addsUp(column),
@@ -61,7 +66,8 @@ export function measureOf(column: ResultColumn, format: CellFormat): Measure {
  */
 function millisOf(text: string): number | undefined {
 	const micros = parseTextTime(text);
-	return micros === undefined ? undefined : micros / 1000;
+	// A chart places to the millisecond: a Date holds no finer.
+	return micros === undefined ? undefined : Number(micros) / 1000;
 }
 
 /**
@@ -106,7 +112,8 @@ function chartSeries(
 		measure: measureOf(s.column, at.format),
 		values: at.points.map((i) => {
 			const value = drawn.points[i]?.[s.key];
-			return typeof value === "number" ? value : null;
+			// An answer's value that is not finite (a quotient by zero) is no value to draw.
+			return typeof value === "number" && Number.isFinite(value) ? value : null;
 		}),
 		texts: at.points.map((point) => pointText(at.answer, drawn, { point, series: s }, at.format)),
 		...(s.slot === undefined ? {} : { slot: s.slot }),
@@ -203,11 +210,14 @@ function textOf(drawn: Drawn, point: number, at: From & { series: readonly Serie
  * colour is the series', not a row's: the row that is Other keeps its grey. A sum of several
  * series has no one colour.
  */
-export function barRowsOf(drawn: Drawn, at: From & { series: readonly Series[] }): Keyed<BarRow[]> {
+export function barRowsOf(
+	drawn: Drawn,
+	at: From & { series: readonly Series[] },
+): Keyed<BarRow<Value>[]> {
 	const [only] = at.series;
 	const own = only === undefined || at.series.length !== 1 ? undefined : at.colors?.[only.label];
 	const keyed = keyedPoints(drawn);
-	const data = keyed.map(({ point, i, key }): BarRow => {
+	const data = keyed.map(({ point, i, key }): BarRow<Value> => {
 		const other = drawn.isOther(i);
 		return {
 			key,

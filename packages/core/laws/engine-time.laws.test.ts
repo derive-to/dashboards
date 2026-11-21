@@ -27,7 +27,7 @@ const model = defineModel({
 });
 
 /** Changes the laws found: St John's set its clocks back two hours at 00:01 local, 30 Oct 1988. */
-const FOUND = [594_178_260_000_000];
+const FOUND = [594_178_260_000_000n];
 
 const changes = [
 	...FOUND,
@@ -36,15 +36,15 @@ const changes = [
 		const first = year.getTimeZoneTransition("next");
 		const second = first?.getTimeZoneTransition("next");
 		return [first, second].flatMap((t) =>
-			t === null || t === undefined ? [] : [Number(t.epochNanoseconds / 1000n)],
+			t === null || t === undefined ? [] : [t.epochNanoseconds / 1000n],
 		);
 	}),
 ];
-const HOUR = 3_600_000_000;
+const HOUR = 3_600_000_000n;
 const instants = fc.sample(
 	fc.oneof(
-		fc.integer({ min: at("2025-12-01T00:00:00Z"), max: at("2027-02-01T00:00:00Z") }),
-		fc.constantFrom(...changes).chain((c) => fc.integer({ min: c - 3 * HOUR, max: c + 3 * HOUR })),
+		fc.bigInt({ min: at("2025-12-01T00:00:00Z"), max: at("2027-02-01T00:00:00Z") }),
+		fc.constantFrom(...changes).chain((c) => fc.bigInt({ min: c - 3n * HOUR, max: c + 3n * HOUR })),
 	),
 	{ numRuns: 600, seed: 7 },
 );
@@ -66,10 +66,10 @@ describe("Postgres buckets time as the oracle does", () => {
 				fc.constantFrom<Grain>("hour", "day", "week", "month", "quarter"),
 				fc.constantFrom(...changes),
 				async (zone, grain, change) => {
-					const width = grain === "hour" ? 12 * HOUR : 400 * 24 * HOUR;
+					const width = grain === "hour" ? 12n * HOUR : 400n * 24n * HOUR;
 					const range = {
-						from: formatTextTime(change - width / 2),
-						to: formatTextTime(change + width / 2),
+						from: formatTextTime(change - width / 2n),
+						to: formatTextTime(change + width / 2n),
 					};
 					const query: WireQuery = {
 						kind: "aggregate",
@@ -83,7 +83,7 @@ describe("Postgres buckets time as the oracle does", () => {
 						data,
 						query,
 						principal,
-						now: new Date(change / 1000),
+						now: new Date(Number(change / 1000n)),
 						calendar: calendarIn(zone, 0, 4),
 					};
 					const { columns: _columns, ...expected } = evaluate(input);

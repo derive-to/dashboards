@@ -19,7 +19,7 @@ const FIRST: DrillView = { by: "breakdown" };
 /**
  * A drill's state from a click on an answer: its origin, the line clicked, the execution the
  * answer ran under, and the clicked row of the sealed answer (none for the whole tile; a row of
- * the comparison period by `{ previous: i }`), which the server answers with a sealed path.
+ * the period before by `{ previous: i }`), which the server answers with a sealed path.
  * Undefined when the answer does not drill, or the row does not.
  */
 export function drillFrom(

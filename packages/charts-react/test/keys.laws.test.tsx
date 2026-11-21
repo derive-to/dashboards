@@ -3,8 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { Chart } from "../src/Chart";
 import { stepItem, stepStop } from "../src/keys";
-import { planOf } from "../src/plan";
-import { tileEnv, tileProps } from "./answer-parts";
+import { planOf, tileEnv, tileProps } from "./answer-parts";
 import { byStatus, weeklyByStatus } from "./answers";
 
 // Laws over small worlds of every combination: the keys never step off the stops or the items,

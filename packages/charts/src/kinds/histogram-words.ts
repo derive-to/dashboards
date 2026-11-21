@@ -1,11 +1,10 @@
-import { median } from "d3-array";
 import type { Percent } from "../data/format";
 import { least, most } from "../data/range";
-import type { Measure, Value } from "../data/types";
+import type { Measure, ValueIn } from "../data/types";
 import { wordsOf } from "../data/words";
 import { counted, noValue, summary } from "../describe";
 import type { HoverStop } from "../scene/types";
-import { type Bin, countReads } from "./histogram-data";
+import { type Bin, countReads, medianOf } from "./histogram-data";
 import { type HistogramLayout, runOf } from "./histogram-layout";
 import { binKey, colorOf, type HistogramAt } from "./histogram-marks";
 
@@ -78,7 +77,7 @@ function spread(
 	const low = least(values);
 	if (at.point) return [`${values.length === 1 ? "Value" : "All values"}: ${at.text(low)}`];
 	return [
-		`Median: ${at.text(median(values) ?? low)}`,
+		`Median: ${at.text(medianOf(values) ?? low)}`,
 		`Range: ${at.text(low)} to ${at.text(most(values))}`,
 	];
 }
@@ -95,7 +94,7 @@ export type Wording = {
 
 /** What a histogram's summary speaks of: the values given, their bins, and the bins kept in colour. */
 export type Binned = {
-	given: readonly Value[];
+	given: readonly ValueIn[];
 	layout: Pick<HistogramLayout, "values" | "bins" | "point">;
 	lit: ReadonlySet<Bin>;
 };

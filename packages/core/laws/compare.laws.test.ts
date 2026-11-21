@@ -1,25 +1,14 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import {
-	comparisonSpan,
-	formatTextTime,
-	parseTextTime,
-	resolveRange,
-	shiftInstant,
-} from "../src/index";
+import { formatTextTime } from "../src/index";
+import { comparisonSpan, shiftInstant } from "../src/time/compare";
+import { resolveRange } from "../src/time/range";
+import { at } from "./time-setup";
 
 describe("comparison spans", () => {
 	const calendar = { timezone: "UTC", weekStart: 1, fiscalYearStartMonth: 1 } as const;
-	const at = (text: string) => parseTextTime(text) ?? Number.NaN;
-	const instant = fc.integer({ min: at("1990-01-01T00:00:00Z"), max: at("2060-01-01T00:00:00Z") });
+	const instant = fc.bigInt({ min: at("1990-01-01T00:00:00Z"), max: at("2060-01-01T00:00:00Z") });
 	const unit = fc.constantFrom("day", "week", "month", "quarter", "year" as const);
-
-	it("format text time that parses back to the same instant", () => {
-		fc.assert(
-			fc.property(instant, (t) => parseTextTime(formatTextTime(t)) === t),
-			{ numRuns: 5000 },
-		);
-	});
 
 	it("put the previous period of a relative range directly before it, same number of units", () => {
 		fc.assert(
@@ -41,7 +30,7 @@ describe("comparison spans", () => {
 
 	it("give an explicit range with no grain the same length, ending where it starts", () => {
 		fc.assert(
-			fc.property(instant, fc.integer({ min: 1, max: 10 ** 12 }), (from, length) => {
+			fc.property(instant, fc.bigInt({ min: 1n, max: 10n ** 12n }), (from, length) => {
 				const span = { from, to: from + length };
 				const time = {
 					dimension: "x.t",

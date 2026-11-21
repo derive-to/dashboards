@@ -1,4 +1,5 @@
 import { divideExact, EXACT_LIMIT, formatExact, parseExact } from "../exact/decimal";
+import { decimalPlaces } from "../exact/text";
 import type { Cell } from "../query/types";
 
 /**
@@ -20,7 +21,7 @@ export const exactNum = (minor: bigint, scale: number): Num => ({
 export function numOf(cell: Cell): Num | null {
 	if (cell === null || typeof cell === "string" || typeof cell === "boolean") return null;
 	if (typeof cell === "number") return { exact: false, x: cell };
-	const scale = cell.v.split(".")[1]?.length ?? 0;
+	const scale = decimalPlaces(cell.v);
 	const minor = parseExact(cell.v, scale);
 	return minor === undefined ? null : exactNum(minor, scale);
 }
@@ -50,7 +51,7 @@ export function divide(a: Num, b: Num): Num | null {
 }
 
 /**
- * The cell for a computed number. Exact values are rounded once, half to even, to
+ * The cell for a computed number. Exact values are rounded once, half away from zero, to
  * `max(scale, 6)` places for a quotient or their own scale otherwise. A value at or past
  * 10^100 is null: it is outside the exact domain.
  */

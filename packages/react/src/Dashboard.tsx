@@ -6,6 +6,7 @@ import { type DashboardDrillProps, DrillScope, type ViewChange } from "./drill/b
 import { BuildPage } from "./Editing";
 import { Bars, Side } from "./Parts";
 import { ScopeContext, SeriesSlotsContext, useSeriesSlots } from "./scope";
+import { DashboardLoading } from "./TileState";
 import { useBoard } from "./useBoard";
 import type { DashboardEvents } from "./useDashboard";
 
@@ -115,7 +116,7 @@ function Board(props: DashboardProps) {
 	const { error, edit, shown, view } = board;
 	if (board.missing) return <div className="dd-tile-state">{messages.dashboardMissing}</div>;
 	if (error) return <LoadFailed onRetry={board.refresh} failure={board.failure} />;
-	if (shown?.tab === undefined) return <div className="dd-dashboard" aria-busy="true" />;
+	if (shown?.tab === undefined) return <DashboardLoading />;
 	const tab = shown.tab;
 	if (building !== undefined && edit.draft !== undefined)
 		return (

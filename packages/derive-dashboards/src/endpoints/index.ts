@@ -8,7 +8,10 @@ import { readEndpoints } from "./read";
 import { reviewEndpoints } from "./review";
 import { versionEndpoints } from "./versions";
 
-/** The endpoints every install has, by name. Each declares who may call it. */
+/**
+ * The endpoints every install has, by name. Each declares who may call it and asks the host's
+ * `access`, which `deriveDashboards` checked first (`AccessOptionError` at start).
+ */
 export function coreEndpoints(rt: Runtime) {
 	const meta = metaEndpoints(rt);
 	const dashboards = { ...readEndpoints(rt), ...dashboardEndpoints(rt) };

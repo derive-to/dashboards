@@ -45,8 +45,11 @@ export function instantSql(b: Build, alias: string, dim: TimeDim): Fragment {
 	const d = b.dialect;
 	if (storage === "timestamptz") return d.timestamptzMicros(column);
 	if (storage === "date") return d.dateMicros(column, b.calendar.timezone);
-	if (storage === "epoch_ms") return sql`round(${d.cast(column, "numeric")} * 1000)`;
-	if (storage === "epoch_s") return sql`round(${d.cast(column, "numeric")} * 1000000)`;
+	// An epoch's shortest digits (a double cast straight to numeric keeps only 15), rounded half
+	// away from zero: the reading of `time/stored.ts`.
+	const digits = d.cast(d.cast(column, "text"), "numeric");
+	if (storage === "epoch_ms") return sql`round(${digits} * 1000)`;
+	if (storage === "epoch_s") return sql`round(${digits} * 1000000)`;
 	if (typeof storage === "object" && "timestamp" in storage) {
 		return d.naiveMicros(d.cast(column, "text"), storage.timestamp);
 	}
@@ -63,7 +66,11 @@ function timeDimension(model: Model, source: SourceName, name: string): TimeDim 
 const FUNCTIONS: Record<ExprFunction, (b: Build, args: readonly Fragment[]) => Fragment> = {
 	coalesce: (_b, args) => sql`coalesce(${join(args)})`,
 	abs: (b, [x = sql`NULL`]) => sql`abs(${b.dialect.cast(x, "float")})`,
-	round: (b, [x = sql`NULL`]) => sql`floor(${b.dialect.cast(x, "float")} + 0.5)`,
+	// `round` as `EXPR_FUNCTIONS` defines it.
+	round: (b, [x = sql`NULL`]) => {
+		const n = b.dialect.cast(x, "float");
+		return sql`CASE WHEN ${n} - floor(${n}) >= 0.5 THEN ceil(${n}) ELSE floor(${n}) END`;
+	},
 	length: (b, [x = sql`NULL`]) => sql`char_length(${b.dialect.cast(x, "text")})`,
 	lower_fold: (b, [x = sql`NULL`]) => b.dialect.fold(b.dialect.cast(x, "text")),
 };

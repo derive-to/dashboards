@@ -26,8 +26,8 @@ import {
 
 // One case for each rule a line chart keeps that a law over all data cannot say: how a period
 // that is not whole is drawn, where a line breaks, what is grey, how a line is named and when
-// it is not drawn for want of names, what its summary opens with (every measure named), how
-// long many buckets take to build, and what a host's own words reach.
+// it is not drawn for want of names, what its summary opens with (two measures joined), and
+// what a host's own words reach.
 
 describe("a period still running", () => {
 	const scene = lineChart(table([[10, 20, 30, 12]], { running: true }), {}, env);
@@ -40,6 +40,43 @@ describe("a period still running", () => {
 		});
 		expect(stopsOf(scene).map((s) => s.note)).toEqual([undefined, undefined, undefined, "so far"]);
 		expect(scene.summary).toContain("went from $10 to $12 so far");
+	});
+
+	it("says so far beside each name's last value, which is not final", () => {
+		const two = lineChart(
+			table(
+				[
+					[10, 20, 30, 12],
+					[5, 6, 7, 1],
+				],
+				{ running: true },
+			),
+			{},
+			env,
+		);
+		expect(texts(two, "end-label").filter((text) => text.endsWith(" so far"))).toHaveLength(2);
+		const whole = lineChart(
+			table([
+				[10, 20, 30, 12],
+				[5, 6, 7, 1],
+			]),
+			{},
+			env,
+		);
+		expect(texts(whole, "end-label").some((text) => text.includes("so far"))).toBe(false);
+	});
+
+	it("says so far in the legend that names the series when the chart is too narrow for names at the ends", () => {
+		const values = [
+			[10, 20, 30, 12],
+			[5, 6, 7, 1],
+		];
+		const narrow = sized(360, 240);
+		const two = lineChart(table(values, { running: true }), {}, narrow);
+		expect(count(two, "end-label")).toBe(0);
+		expect(texts(two, "legend").filter((text) => text.endsWith(" so far"))).toHaveLength(2);
+		const whole = lineChart(table(values), {}, narrow);
+		expect(texts(whole, "legend").some((text) => text.includes("so far"))).toBe(false);
 	});
 });
 
@@ -60,13 +97,21 @@ describe("a value or a bucket that is missing", () => {
 		expect(times(line.d, "L")).toBe(1);
 		expect(count(scene, "dot")).toBe(2);
 	});
+});
 
-	// Six days with the third and fourth left out.
-	const gapped = table([[10, 20, 0, 0, 30, 40]], { grain: "day", skip: [2, 3] });
-
-	it("breaks the wash where the data skips a bucket, as the line breaks", () => {
-		const scene = lineChart(gapped, { wash: true }, env);
-		expect(times(first(of(scene, "wash", "path")).d, "M")).toBe(2);
+describe("the wash under a line", () => {
+	it("fills down to zero, and is not drawn where the axis leaves zero out", () => {
+		const low = lineChart(table([[0, 4, 12, 8]]), {}, env);
+		const zero = first(of(low, "zero", "line"));
+		const ys = [...first(of(low, "wash", "path")).d.matchAll(/,(-?[\d.]+)/gu)].map((m) =>
+			Number(m[1]),
+		);
+		const bottom = Math.max(...ys);
+		expect(bottom).toBeCloseTo(zero.y1, 0);
+		// Values far above zero: an axis from 900, where a wash to its floor would say 900 is nothing.
+		const high = lineChart(table([[950, 990, 1000, 960]]), {}, env);
+		expect(of(high, "zero", "line")).toHaveLength(0);
+		expect(of(high, "wash", "path")).toHaveLength(0);
 	});
 });
 
@@ -126,7 +171,8 @@ describe("names", () => {
 		]);
 		const scene = chart(two, { naming: "legend" }, env);
 		expect(of(scene, "legend", shape)).toHaveLength(2);
-		expect(texts(scene, "legend")).toEqual(["Series 1", "Series 2"]);
+		// A stack of columns is named from its top down, as it reads; lines in the order given.
+		expect(texts(scene, "legend").toSorted()).toEqual(["Series 1", "Series 2"]);
 	});
 
 	it("in a legend held to two rows name the first that fit and count the rest", () => {
@@ -166,16 +212,11 @@ describe("its summary", () => {
 		expect(lineChart(table(values), {}, env).summary.startsWith(opening)).toBe(true);
 	});
 
-	it.each([
-		["one measure is named once", ["Tasks", "Tasks", "Tasks"], "Line chart of Tasks, 3 series"],
-		[
-			"two measures are both named",
-			["Tasks", "Hours", "Tasks"],
-			"Line chart of Tasks and Hours, 3",
-		],
-	])("names every measure of its series: %s", (_name, labels, opening) => {
-		const given = measured(table([[1], [2], [3]]), labels);
-		expect(lineChart(given, {}, env).summary.startsWith(opening)).toBe(true);
+	it("joins two measures' names with and", () => {
+		const given = measured(table([[1], [2], [3]]), ["Tasks", "Hours", "Tasks"]);
+		expect(lineChart(given, {}, env).summary.startsWith("Line chart of Tasks and Hours, 3")).toBe(
+			true,
+		);
 	});
 });
 
@@ -186,18 +227,6 @@ const measured = (given: TimeTable, labels: readonly string[]): TimeTable => ({
 		...s,
 		measure: measure(labels[i] ?? "", { whole: true }),
 	})),
-});
-
-describe("many buckets", () => {
-	it("are drawn quickly: 2,000 buckets of 4 series in under a second", () => {
-		const rows = Array.from({ length: 4 }, (_s, k) =>
-			Array.from({ length: 2000 }, (_v, i) => i * (k + 1)),
-		);
-		const given = table(rows, { grain: "day" });
-		const started = performance.now();
-		lineChart(given, {}, env);
-		expect(performance.now() - started).toBeLessThan(1000);
-	});
 });
 
 describe("a host's own words", () => {

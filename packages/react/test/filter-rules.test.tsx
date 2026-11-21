@@ -69,11 +69,6 @@ describe("operators the control allows", () => {
 		const one = r.toggled(oneAtATime, undefined, "done");
 		expect(r.toggled(oneAtATime, one, "todo")).toEqual({ op: "equals", values: ["todo"] });
 	});
-
-	it("suggests is not only where the control can say it", () => {
-		const known = { status: ["done"] };
-		expect(r.suggest({ filters: [onlyIs], known, query: "status not done" })).toEqual([]);
-	});
 });
 
 describe("numbers", () => {
@@ -168,6 +163,14 @@ describe("dates in a zone", () => {
 
 	it("writes explicit days in the given locale", () => {
 		expect(r.rangeLabel({ from: "2026-10-01", to: "2026-10-11" }, "de-DE")).toContain("Okt");
+	});
+
+	it("reads times as core reads them: no 30 February rolled into March", () => {
+		const label = r.rangeLabel(
+			{ from: "2026-02-30T00:00:00Z", to: "2026-03-02T00:00:00Z" },
+			"en-US",
+		);
+		expect(label).toMatch(/^2026-02-30T00:00:00Z – \w/u);
 	});
 });
 

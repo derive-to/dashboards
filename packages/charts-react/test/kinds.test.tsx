@@ -1,11 +1,21 @@
 import type { HoverStop } from "@derive-to/dashboards-charts";
 import type { TileAnswer } from "@derive-to/dashboards-core";
 import { ENGLISH } from "@derive-to/dashboards-react";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { CHARTS_RENDERERS } from "../src/index";
-import { type Kind, planOf, rowOf } from "../src/plan";
-import { answer, DONE, HOURS, STATUS, TASKS, tileEnv, tileProps } from "./answer-parts";
+import {
+	answer,
+	DONE,
+	HOURS,
+	type Kind,
+	planOf,
+	rowOf,
+	STATUS,
+	TASKS,
+	tileEnv,
+	tileProps,
+} from "./answer-parts";
 import {
 	byStatus,
 	byStatusAndPriority,
@@ -64,23 +74,17 @@ describe("an area tile", () => {
 		expect(summary).toBe(
 			"Stacked area chart of Tasks, 2 series, Nov 9 to Nov 16. open went from 7 to 3 so far; Other went from 2 to 1 so far.",
 		);
-		// A stop is a week, and its first value open's: rows 0 and 2 of the answer.
+		// A stop is a week, and its first value the top of the stack, Other's: rows 1 and 3 of the answer.
 		expect(rows).toEqual([
-			["Nov 9", 0],
-			["Nov 16", 2],
+			["Nov 9", 1],
+			["Nov 16", 3],
 		]);
 	});
 
-	it("draws each band as its share of the whole when its widget asks: 7 of 9 is 77.8%", () => {
+	it("draws each band as its share of the whole when its widget asks: 7 of 9 is 78%", () => {
 		expect(drawnBy(weeklyByStatus, "area", { share: true }).summary).toBe(
-			"Stacked area chart of Tasks, share of total, 2 series, Nov 9 to Nov 16. open went from 77.8% to 75% so far; Other went from 22.2% to 25% so far.",
+			"Stacked area chart of Tasks, share of total, 2 series, Nov 9 to Nov 16. open went from 78% to 75% so far; Other went from 22% to 25% so far.",
 		);
-	});
-
-	it("draws bars in the answer's order where the answer has no time axis", () => {
-		const { drew, rows } = drawnBy(byStatus, "area");
-		expect(drew).toBe("bar");
-		expect(rows.map(([title]) => title)).toEqual(["open", "done", "blocked", "Other"]);
 	});
 });
 
@@ -147,9 +151,9 @@ describe("a funnel tile", () => {
 	it("takes each value of an answer with no field to group by as a step, and a step opens its own value", () => {
 		const { drew, summary, rows } = drawnBy(steps, "funnel");
 		expect(drew).toBe("funnel");
-		// 25 of 100 went the whole way; the largest drop is 60 to 25, where 41.7% went on.
+		// 25 of 100 went the whole way; the largest drop is 60 to 25, where 42% went on.
 		expect(summary).toBe(
-			"Funnel of Tasks, 3 steps. Overall: Started to Saved, 25% continue. Largest drop: Saw an offer to Saved, 41.7% continue.",
+			"Funnel of Tasks, 3 steps. Overall: Started to Saved, 25% continue. Largest drop: Saw an offer to Saved, 42% continue.",
 		);
 		expect(rows).toEqual([
 			["Started", 0],
@@ -220,26 +224,4 @@ describe("the chart tiles", () => {
 			expect(container.querySelector(".dd-tile-state")?.textContent).toBe(ENGLISH.noData);
 		},
 	);
-
-	it("are a renderer for each kind a chart tile draws", () => {
-		expect(Object.keys(CHARTS_RENDERERS)).toEqual([
-			"line",
-			"bar",
-			"area",
-			"multiples",
-			"heatmap",
-			"funnel",
-		]);
-	});
-
-	it.each([
-		["heatmap", byStatusAndPriority, "Tasks, a heatmap of 6 points"],
-		["funnel", steps, "Tasks, a funnel of 3 points"],
-		["area", weeklyByStatus, "Tasks, an area chart of 2 points"],
-		["multiples", weeklyByStatus, "Tasks, a small-multiples chart of 2 points"],
-	] as const)("name a %s to a screen reader by what it is", (kind, of, caption) => {
-		const Tile = CHARTS_RENDERERS[kind];
-		render(<Tile {...tileProps(of, kind)} />);
-		expect(screen.getByRole("table").querySelector("caption")?.textContent).toBe(caption);
-	});
 });

@@ -1,19 +1,28 @@
 import { tickStep } from "d3-array";
-import { scaleLinear } from "d3-scale";
 import { fractionAlong, least, most } from "../data/range";
 import type { Reads } from "../data/types";
+import { niceSpan, spanTicks } from "./linear";
 
 // The value axis: where it starts and ends, and the round numbers it names. Bars and areas
 // always start at zero, since their length is the value. A line may leave zero out when its
 // values sit far above it, and keeps it when they sit near.
 
-export type ValueAxis = { min: number; max: number; ticks: readonly number[] };
+export type ValueAxis = {
+	min: number;
+	max: number;
+	ticks: readonly number[];
+	/** For a measure counted in several units (a duration): the one the ticks step in, and are written in. */
+	unit?: number;
+};
 
 export type AxisRule = {
 	/** `always` for lengths (bars, areas); `near` for positions (lines, dots). */
 	zero: "always" | "near";
-	/** How the axis's measure reads: counts step in whole numbers (no 2.5 tasks). */
-	reads: Pick<Reads, "whole"> | undefined;
+	/**
+	 * How the axis's measure reads: counts step in whole numbers (no 2.5 tasks), and a measure
+	 * counted in several units in whole numbers of one of them.
+	 */
+	reads: Pick<Reads, "whole" | "units"> | undefined;
 	/** About how many ticks the plot has room for. */
 	count: number;
 };
@@ -31,9 +40,30 @@ export type Place = (value: number) => number;
 export function valueAxis(values: readonly number[], rule: AxisRule): ValueAxis {
 	const [low, high] = spanOf(values, rule.zero);
 	if (!Number.isFinite(high - low)) return { min: low, max: high, ticks: [low, 0, high] };
+	const inUnit = unitAxis(low, high, rule);
+	if (inUnit !== undefined) return inUnit;
 	if (rule.reads?.whole === true && tickStep(low, high, rule.count) < 1)
 		return wholeAxis(low, high, rule.count);
 	return roundAxis(low, high, rule.count);
+}
+
+/**
+ * For a measure counted in several units (a duration), the axis in the largest unit whose
+ * round steps are whole: 0 to 14 days by 2, where in seconds it stepped by 200,000 and read
+ * 2.31, 4.63, 6.94 days. None when even the smallest unit would step in fractions.
+ */
+function unitAxis(low: number, high: number, rule: AxisRule): ValueAxis | undefined {
+	const unit = rule.reads?.units?.find(
+		(size) => tickStep(low / size, high / size, rule.count) >= 1,
+	);
+	if (unit === undefined) return undefined;
+	const counted = roundAxis(low / unit, high / unit, rule.count);
+	return {
+		min: Math.min(low, counted.min * unit),
+		max: Math.max(high, counted.max * unit),
+		ticks: counted.ticks.map((tick) => tick * unit),
+		unit,
+	};
 }
 
 /** Whether a span has zero in it: the rule kept it, or the values lie on both sides. */
@@ -56,11 +86,10 @@ const stretched = (ends: { min: number; max: number }, low: number, high: number
  */
 function roundAxis(low: number, high: number, count: number): ValueAxis {
 	for (let ask = count; ask >= 1; ask--) {
-		const scale = scaleLinear().domain([low, high]).nice(ask);
-		const [from = low, to = high] = scale.domain();
-		// Rounding the ends never lets a value fall off the axis.
-		const ends = { min: Math.min(from, low), max: Math.max(to, high) };
-		const ticks = scale.ticks(ask);
+		const [from, to] = niceSpan(low, high, ask);
+		// Rounding the ends never lets a value fall off the axis, and the top is a tick.
+		const ticks = toppedOff(spanTicks(from, to, ask), Math.max(to, high));
+		const ends = { min: Math.min(from, low), max: Math.max(to, high, ticks.at(-1) ?? high) };
 		const fits = ticks.length >= 2 && ticks.length <= count + 1;
 		if (
 			fits &&
@@ -78,19 +107,56 @@ function roundAxis(low: number, high: number, count: number): ValueAxis {
 const SPARE = 3;
 
 /**
- * An axis that ends where its values do, naming the round numbers between: for a plot too
+ * Round ticks with one more step on top where the last falls short of the highest value: the
+ * axis then ends on a number, so no value peaks above the last line a reader can read across to.
+ * One step more is less than the span the ticks lie in, so the axis is not stretched past twice it.
+ */
+function toppedOff(ticks: readonly number[], high: number): readonly number[] {
+	const [a, b] = ticks;
+	const last = ticks.at(-1);
+	if (a === undefined || b === undefined || last === undefined || last >= high) return ticks;
+	const step = b - a;
+	return [...ticks, Number((last + step).toPrecision(12))];
+}
+
+/**
+ * An axis that ends where its values do at its foot and on a round number at its top, naming
+ * the round numbers between: for a plot too
  * short for round ends that would not stretch the span. It takes the fewest round numbers that
  * are at least two, though that be one more than the plot has room to write: where numbers
  * are written, one with no room is left out and its hairline stays.
  */
 function ownEnds(low: number, high: number, count: number): ValueAxis {
-	const scale = scaleLinear().domain([low, high]);
+	let first: ValueAxis | undefined;
 	for (let ask = 1; ask <= count + SPARE; ask++) {
-		const ticks = scale.ticks(ask);
-		if (ticks.length >= 2) return { min: low, max: high, ticks };
+		const ticks = spanTicks(low, high, ask);
+		if (ticks.length < 2) continue;
+		first ??= { min: low, max: high, ticks };
+		const topped = [ticks, everyOther(ticks)].map((some) => toppedOff(some, high));
+		const fit = topped.find((some) => {
+			const top = some.at(-1) ?? high;
+			// Topped off, an axis that left zero out does not reach back to it.
+			const zeroBack = !holdsZero(low, high) && holdsZero(low, top);
+			return (
+				some.length >= 2 &&
+				some.length <= count + 1 &&
+				!zeroBack &&
+				!stretched({ min: low, max: top }, low, high)
+			);
+		});
+		if (fit !== undefined) return { min: low, max: Math.max(high, fit.at(-1) ?? high), ticks: fit };
 	}
+	if (first !== undefined) return first;
 	// A span too small for the float to round keeps its own ends.
 	return { min: low, max: high, ticks: [low, high] };
+}
+
+/** Round ticks twice as far apart: those on a whole number of the wider step, zero among them. */
+function everyOther(ticks: readonly number[]): readonly number[] {
+	const [a, b] = ticks;
+	if (a === undefined || b === undefined) return ticks;
+	const wide = 2 * (b - a);
+	return ticks.filter((t) => Math.abs(t / wide - Math.round(t / wide)) < 1e-9);
 }
 
 /**

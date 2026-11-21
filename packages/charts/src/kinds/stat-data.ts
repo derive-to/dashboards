@@ -1,5 +1,5 @@
-import { running, starting } from "../data/buckets";
-import { cleanTable, drawable } from "../data/clean";
+import { isRunning, isStarting } from "@derive-to/dashboards-core";
+import { cleanTable, drawable, writtenOf } from "../data/clean";
 import {
 	arrowed,
 	arrowOf,
@@ -8,7 +8,7 @@ import {
 	type Percent,
 	said,
 } from "../data/format";
-import type { Measure, TimeTable, Value } from "../data/types";
+import type { Measure, TimeTable, Value, ValueIn } from "../data/types";
 import type { StatOptions } from "./stat";
 
 // A stat's data before any of it is drawn: its number and what it is read against, cleaned; the
@@ -55,7 +55,7 @@ const ARROW = { up: arrowOf(1), down: arrowOf(-1), flat: "→" };
  * none; a share's change is written and read by the shared rule.
  */
 function changeOf(value: Value, given: Given, percent: Percent): Change | undefined {
-	const against = drawable(given.against ?? null);
+	const against = drawable(given.against ?? null, "against");
 	if (value === null || against === null) return undefined;
 	const written = changeWritten({ from: against, to: value }, given.measure, {
 		points: given.points,
@@ -80,12 +80,15 @@ function changeOf(value: Value, given: Given, percent: Percent): Change | undefi
 
 /** The stat cleaned, with its change worked out. */
 export function statOf(given: Given, percent: Percent): Stat {
-	const value = drawable(given.value);
+	const value = drawable(given.value, "value");
 	return {
 		title: given.title,
 		measure: given.measure,
 		value,
-		text: value === null ? undefined : (said(given.text) ?? given.measure.text(value)),
+		text:
+			value === null
+				? undefined
+				: (said(given.text) ?? writtenOf(given.value, given.measure) ?? given.measure.text(value)),
 		short: value === null ? undefined : given.measure.tick(value),
 		change: changeOf(value, given, percent),
 	};
@@ -103,12 +106,12 @@ export function changeParts(change: Change, versus: (what: string) => string) {
  * a point is unfinished, so a period still running, or one the data starts part of the way
  * into, is left out; and it is one line, the comparison period being said in the change.
  */
-export function settled(given: TimeTable | undefined): TimeTable | undefined {
+export function settled(given: TimeTable<ValueIn> | undefined): TimeTable | undefined {
 	if (given === undefined) return undefined;
 	const table = cleanTable(given);
 	const { buckets } = table.x;
-	const from = starting(buckets[0]) ? 1 : 0;
-	const to = buckets.length - (buckets.length > from && running(buckets.at(-1)) ? 1 : 0);
+	const from = isStarting(buckets[0]) ? 1 : 0;
+	const to = buckets.length - (buckets.length > from && isRunning(buckets.at(-1)) ? 1 : 0);
 	// Everything given place for place is cut with the buckets: the host's names for them, and
 	// its own words for the values.
 	const { titles } = table.x;

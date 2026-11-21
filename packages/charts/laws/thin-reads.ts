@@ -29,8 +29,8 @@ export const PIECES_BAND = 6;
 export const columnsOf = (scene: Scene) =>
 	Math.floor(scene.plot.x + scene.plot.width) - Math.floor(scene.plot.x) + 1;
 
-/** A place across as a path writes it: to a thousandth. */
-const written = (x: number) => Math.round(x * 1000);
+/** A place across as a path writes it: to a tenth. */
+const written = (x: number) => Math.round(x * 10);
 
 /** Some points by the place across a path writes them at. */
 function byPlace(points: readonly At[]): Map<number, At[]> {
@@ -94,11 +94,14 @@ function unowed(ds: readonly string[], values: readonly At[], curve: Curve): At[
 	);
 }
 
-/** The least and the most height of some points in each pixel column, by the column. */
-function reaches(points: readonly At[]): Map<number, { least: number; most: number }> {
+/** The least and the most height of some points in each column `step` pixels wide, by the column. */
+function reaches(
+	points: readonly At[],
+	step: number,
+): Map<number, { least: number; most: number }> {
 	const columns = new Map<number, { least: number; most: number }>();
 	for (const point of points) {
-		const column = Math.floor(point.x);
+		const column = Math.floor(point.x / step);
 		const so = columns.get(column) ?? { least: point.y, most: point.y };
 		columns.set(column, { least: Math.min(so.least, point.y), most: Math.max(so.most, point.y) });
 	}
@@ -110,9 +113,9 @@ function reaches(points: readonly At[]): Map<number, { least: number; most: numb
  * or its most is missing from the picture. `values` are all of a series' points, `drawn` those
  * of them a path passes through or a dot stands at.
  */
-function shortColumns(values: readonly At[], drawn: readonly At[]): string[] {
-	const shown = reaches(drawn);
-	return [...reaches(values)].flatMap(([column, due]) => {
+function shortColumns(values: readonly At[], drawn: readonly At[], step = 1): string[] {
+	const shown = reaches(drawn, step);
+	return [...reaches(values, step)].flatMap(([column, due]) => {
 		const got = shown.get(column);
 		const whole =
 			got !== undefined &&
@@ -134,8 +137,12 @@ function crowded(ds: readonly string[], most: number): string[] {
 	});
 }
 
-/** What a thinned mark is held to: how its line bends, and the most points one of its paths may pass through. */
-export type Thin = { curve: Curve; most: number };
+/**
+ * What a thinned mark is held to: how its line bends, the most points one of its paths may pass
+ * through, and how many pixels wide a column it keeps the least and most of is (one, unless the
+ * mark budget asks for wider).
+ */
+export type Thin = { curve: Curve; most: number; step?: number };
 
 /**
  * Every way a series' line breaks "a few points to a pixel column, each one a value's, and every
@@ -169,7 +176,7 @@ export function bandThinOff(scene: Scene, key: string, how: Thin): string[] {
 	const values = foundAt(scene, key);
 	const places = byPlace(passedBy(ds, []));
 	const drawn = values.filter((value) => holds(places, value));
-	return [...crowded(ds, how.most), ...shortColumns(values, drawn)];
+	return [...crowded(ds, how.most), ...shortColumns(values, drawn, how.step)];
 }
 
 /** A table over time as these laws read it. */

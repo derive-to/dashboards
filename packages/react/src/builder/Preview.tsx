@@ -2,6 +2,7 @@ import type { TileAnswer, Widget } from "@derive-to/dashboards-core";
 import type { ReactNode } from "react";
 import { useDashboards } from "../context";
 import { TableTile } from "../renderers/index";
+import { Loading, Refused, rendererOf, Unrendered } from "../TileState";
 import { type Builder, useBuilder } from "./useBuilder";
 
 /** What the preview's tile shows: the chart, or why there is none. */
@@ -15,13 +16,13 @@ function Body({
 	widget: Widget;
 }): ReactNode {
 	const { renderers, locale, messages } = useDashboards();
-	const Renderer = renderers[b.state.kind] ?? renderers.table;
 	const { error } = b.preview;
-	if (error !== undefined) return <div className="dd-tile-state dd-tile-error">{error}</div>;
-	if (tile === undefined) return <div className="dd-tile-state">{messages.loading}</div>;
+	if (error !== undefined) return <Refused message={error} />;
+	if (tile === undefined) return <Loading />;
 	if (tile.unreadable === true) return <div className="dd-tile-state">{messages.noAccess}</div>;
 	if (tile.rows.length === 0) return <div className="dd-tile-state">{messages.noData}</div>;
-	if (Renderer === undefined) return null;
+	const Renderer = rendererOf(renderers, b.state.kind);
+	if (Renderer === undefined) return <Unrendered kind={b.state.kind} />;
 	return (
 		<Renderer
 			answer={tile}

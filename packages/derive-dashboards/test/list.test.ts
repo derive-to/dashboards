@@ -1,3 +1,4 @@
+import type { Doc } from "@derive-to/dashboards-core";
 import { describe, expect, it } from "vitest";
 import { deriveDashboards } from "../src/index";
 import { call, fixtureOptions } from "./fixture";
@@ -5,7 +6,8 @@ import { call, fixtureOptions } from "./fixture";
 /** The fixture's dashboards, each described as given. */
 const describedAs = (description: string) => {
 	const { options } = fixtureOptions();
-	const dashboards = options.dashboards?.map((d) => ({
+	// Typed as the wide `Doc`: the description is checked when the server starts, as any document.
+	const dashboards: { key: string; document: Doc }[] | undefined = options.dashboards?.map((d) => ({
 		...d,
 		document: { ...d.document, meta: { ...d.document.meta, description } },
 	}));

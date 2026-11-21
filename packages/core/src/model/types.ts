@@ -160,7 +160,10 @@ export type Numeric = "float" | { scale: number; stored: "decimal" | "minor_unit
 type OverColumn = {
 	of: Column | Expr;
 	where?: WireFilter;
-	/** `duration`: the values are seconds, shown as "3.7 days", "2 h". */
+	/**
+	 * `duration`: the values are seconds, shown as "3.7 days", "2 h". A measure over an `elapsed`
+	 * alone is a duration without saying so, read in the microseconds it counts.
+	 */
 	format?: "duration";
 	/** Reserved for snapshot measures (the last value per partition). Refused by the model check until computed. */
 	partitionBy?: DimensionName;
@@ -217,6 +220,11 @@ export type DimensionDef = MemberMeta &
 		| { kind: "expr"; expr: Expr; type: "string" | "number" | "boolean" }
 	);
 
+/**
+ * `round` is to the nearest whole number, a half toward +∞ (JavaScript's `Math.round`): it is
+ * `floor(x)`, or `ceil(x)` when `x - floor(x) >= 0.5`, a difference that is exact in a double.
+ * Every engine writes it so; `floor(x + 0.5)` is not it, as that sum is itself rounded.
+ */
 export const EXPR_FUNCTIONS = ["coalesce", "abs", "round", "length", "lower_fold"] as const;
 export type ExprFunction = (typeof EXPR_FUNCTIONS)[number];
 

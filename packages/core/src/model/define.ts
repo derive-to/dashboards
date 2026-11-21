@@ -14,7 +14,9 @@ export function defineModel<const M extends Model>(model: M): M {
 	return model;
 }
 
+/** Thrown by `defineModel`: `code` is `MODEL_INVALID`, and each issue keeps its own code. */
 export class ModelError extends Error {
+	readonly code = "MODEL_INVALID";
 	readonly issues: readonly Issue[];
 	constructor(issues: readonly Issue[]) {
 		const lines = issues.map((i) => `  ${i.path.join(".")}: ${i.message} [${i.code}]`);

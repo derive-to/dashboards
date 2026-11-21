@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { BAD, type FunnelStep, funnelChart, GOOD, MUTED, measure, type Scene } from "../src/index";
+import {
+	BAD,
+	type FunnelStep,
+	funnelChart,
+	GOOD,
+	MUTED,
+	measure,
+	type Scene,
+	type Value,
+} from "../src/index";
 import { TEXT } from "../src/theme";
 import { env, first, of, sized, stopsOf, texts } from "./helpers";
 
@@ -9,7 +18,7 @@ import { env, first, of, sized, stopsOf, texts } from "./helpers";
 // zero, a rate that reads as 100% and a funnel with no value at all show.
 
 const people = measure("People", { whole: true });
-const draw = (steps: readonly FunnelStep[], room = env, how = people): Scene =>
+const draw = (steps: readonly FunnelStep<Value>[], room = env, how = people): Scene =>
 	funnelChart(steps, { measure: how }, room);
 
 /** The words between the rows: every conversion, the leak among them, top to bottom. */
@@ -103,7 +112,7 @@ describe("a funnel", () => {
 			undefined,
 			"50% of the first step",
 			"10% of the first step, 20% of the step before",
-			"8% of the first step, 80% of the step before",
+			"8.0% of the first step, 80% of the step before",
 		]);
 	});
 
@@ -142,18 +151,18 @@ describe("a funnel", () => {
 	it("marks no drop between steps whose numbers read alike, whatever their rates", () => {
 		const cents = draw(
 			[
-				{ label: "Item 1", value: 0.001 },
-				{ label: "Item 2", value: 0.004 },
-				{ label: "Item 3", value: 0.002 },
-				{ label: "Item 4", value: 0.003 },
+				{ label: "Item 1", value: 1000.001 },
+				{ label: "Item 2", value: 1000.004 },
+				{ label: "Item 3", value: 1000.002 },
+				{ label: "Item 4", value: 1000.003 },
 			],
 			env,
 			measure("Spend", { currency: "USD", better: "up" }),
 		);
-		expect(texts(cents, "value")).toEqual(["$0", "$0", "$0", "$0"]);
+		expect(texts(cents, "value")).toEqual(["$1,000", "$1,000", "$1,000", "$1,000"]);
 		expect(of(cents, "leak", "text")).toEqual([]);
 		expect(cents.summary).toBe(
-			"Funnel of Spend, 4 steps. Overall: Item 1 to Item 4, 300% continue.",
+			"Funnel of Spend, 4 steps. Overall: Item 1 to Item 4, 100% continue.",
 		);
 	});
 
@@ -161,7 +170,7 @@ describe("a funnel", () => {
 		const shares = of(draw(SIGNUPS), "share", "text").map((n) => [n.text, n.fill]);
 		expect(shares).toEqual([
 			["10% of all", TEXT.value.fill],
-			["8% of all", TEXT.tick.fill],
+			["8.0% of all", TEXT.tick.fill],
 		]);
 	});
 
@@ -201,7 +210,7 @@ describe("a funnel's summary", () => {
 		[
 			"names the overall share and the largest drop",
 			SIGNUPS,
-			"Funnel of People, 4 steps. Overall: Visited pricing to Paid, 8% continue. Largest drop: Started trial to Added a teammate, 20% continue.",
+			"Funnel of People, 4 steps. Overall: Visited pricing to Paid, 8.0% continue. Largest drop: Started trial to Added a teammate, 20% continue.",
 		],
 		["counts one step as one", [{ label: "Visited", value: 10 }], "Funnel of People, 1 step."],
 		[

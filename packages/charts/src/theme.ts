@@ -53,7 +53,8 @@ export const LINE = {
  * strong a band's tint, a partial fill and a background wash are; how strong the hue is in a
  * gridline is beside a border in the same colour, so a host's heavy border leaves a plot quiet; how strong the hue is in a
  * heat grid's palest cell and its deepest (with its number on it, in the palette's first two
- * colours and in any of them, and with no number); and the dashes: of a line the data is read against, of a
+ * colours and in any of them, and with no number), and the power a cell's shade is eased by on
+ * the way there (`kinds/grid-marks.ts`); and the dashes: of a line the data is read against, of a
  * marked moment (finer, since it marks a time and not a value), of the comparison period's
  * line, and of a step into or out of a period that is not whole.
  */
@@ -73,12 +74,14 @@ export const MARK = {
 	deepest: 0.72,
 	deepestAny: 0.44,
 	deepestBare: 0.9,
+	heatEase: 0.6,
 	partialFill: 0.55,
 	wash: 0.2,
 	dash: "4 4",
 	moment: "2 3",
 	before: "2 4",
 	step: "1 5",
+	repeat: "6 3",
 } as const;
 
 /** A bar's corners, clockwise from the top left: rounded at its data end, square where it stands. */
@@ -114,6 +117,14 @@ export function signPaint(sign: number, measure: Pick<Measure, "better">, own: P
 	if (way === 0) return MUTED;
 	return way > 0 ? GOOD : BAD;
 }
+
+/**
+ * Whether each colour repeats one an earlier thing wears: past the palette, such a thing wears
+ * a second cue, its line dashed or its shape hollow (`MARK.repeat`), so no two things are told
+ * apart by colour alone. Other's grey tells nothing apart, and is never cued.
+ */
+export const repeatsOf = (paints: readonly Paint[]): boolean[] =>
+	paints.map((paint, i) => paint !== OTHER && paints.indexOf(paint) < i);
 
 /** The palette's colour at a place. */
 export const seriesPaint = (place: number): Paint => `--dd-series-${String(placeOf(place) + 1)}`;
@@ -158,7 +169,7 @@ const slotted = (thing: Toned) => thing.other !== true && thing.slot !== undefin
  * value the model declares before one placed later, whatever order they are drawn in) and the
  * other takes the first place still free, as a thing with no slot does when `all` are placed.
  * A thing with its own colour still holds its slot's place, so no other is given the colour
- * it would have worn. Only past the palette's six do two things share a colour. The same rule
+ * it would have worn. Only past the palette's six do two things share a colour, and then the later wears a second cue (`repeatsOf`). The same rule
  * as the dashboards' own tiles, so a value wears one colour on every tile.
  */
 function placesOf(things: readonly Toned[], all: boolean): Map<number, number> {

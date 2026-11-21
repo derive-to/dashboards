@@ -1,20 +1,24 @@
+import { answerInvalid } from "../error/refusal";
 import type { Model } from "../model/types";
 import type { Calendar, Cell, Grain, WireQuery } from "../query/types";
 import { type CalcRefs, valueRow } from "../result/calc";
 import { comparator, compareKeys, type Group, type Key } from "../result/order";
 import { zeroValues } from "../result/zero";
 import { bucketLabels, epochDayLabel } from "../time/bucket";
-import { formatTextTime } from "../time/instant";
+import { formatTextTime, wholeMicros } from "../time/instant";
 import type { Span } from "../time/range";
 import type { Primitive } from "../types/primitives";
 import { canonical } from "../value/canonical";
 
 /** A value from the driver as a plain primitive; big integers arrive as text. */
-export function primitive(raw: unknown): Primitive {
+export function primitive(raw: unknown, column: string): Primitive {
 	if (raw === null || raw === undefined) return null;
 	if (typeof raw === "string" || typeof raw === "number" || typeof raw === "boolean") return raw;
 	if (typeof raw === "bigint") return raw.toString();
-	throw new TypeError(`The driver returned a ${typeof raw} where a plain value was expected.`);
+	throw answerInvalid(
+		column,
+		`the driver returned a ${typeof raw} where a plain value was expected.`,
+	);
 }
 
 /** How a row of a level is laid out: [bucket][keys][labels of ci keys][measure columns]. */
@@ -37,9 +41,10 @@ export type Decoded = {
 };
 
 function bucketLabel(raw: unknown, grain: Grain | undefined): Primitive {
-	const value = primitive(raw);
-	if (value === null || grain === undefined) return null;
-	return grain === "hour" ? formatTextTime(Number(value)) : epochDayLabel(Number(value));
+	if (raw === null || raw === undefined || grain === undefined) return null;
+	return grain === "hour"
+		? formatTextTime(wholeMicros(raw, "bucket"))
+		: epochDayLabel(Number(primitive(raw, "bucket")));
 }
 
 export function decodeRow(layout: Layout, raw: readonly unknown[]): Decoded {
@@ -50,8 +55,10 @@ export function decodeRow(layout: Layout, raw: readonly unknown[]): Decoded {
 		return part;
 	};
 	const bucket = layout.bucket ? bucketLabel(next(1)[0], layout.grain) : null;
-	const key = next(layout.keys).map((v) => primitive(v));
-	const labels = next(layout.labelled.filter(Boolean).length).map((v) => primitive(v));
+	const key = next(layout.keys).map((v, i) => primitive(v, `dimension ${i + 1}`));
+	const labels = next(layout.labelled.filter(Boolean).length).map((v, i) =>
+		primitive(v, `label ${i + 1}`),
+	);
 	const shown = key.map((k, i) => (layout.labelled[i] === true ? (labels.shift() ?? null) : k));
 	return { bucket, key, shown, cells: decodeCells(layout.measures, rest), raw: rest };
 }

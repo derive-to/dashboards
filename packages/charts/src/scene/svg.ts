@@ -1,5 +1,6 @@
+import { checkSize, keysOf, knownKeys } from "../data/clean";
 import { defs, ids } from "./defs";
-import { type Attrs, attrs, escapeText, round, stamp } from "./markup";
+import { type Attrs, attrs, escapeText, pathRound, round, stamp } from "./markup";
 import { paintCss, SURFACE } from "./paint";
 import type {
 	Box,
@@ -31,6 +32,9 @@ export type SvgOptions = {
 	font?: string;
 };
 
+/** The keys a picture is written with: any other is refused, with the one it most likely meant. */
+const SVG = keysOf<SvgOptions>({ markKeys: true, id: true, theme: true, font: true });
+
 /** The width of the surface ring behind a text that asks for a halo. */
 const HALO = 3;
 
@@ -56,6 +60,7 @@ const flat = (nodes: readonly SceneNode[]): SceneNode[] =>
  * them: for a layer drawn over a picture, such as what lights at a hover stop.
  */
 export function renderNodes(nodes: readonly SceneNode[], options: SvgOptions = {}): string {
+	knownKeys(options, SVG);
 	const all = flat(nodes);
 	const fillDefs = all.flatMap((n) => ("fill" in n && isFade(n.fill) ? [n.fill] : []));
 	const clipDefs = all.flatMap((n) => (n.kind === "group" && n.clip !== undefined ? [n.clip] : []));
@@ -80,6 +85,7 @@ export function renderNodes(nodes: readonly SceneNode[], options: SvgOptions = {
 
 /** The picture as SVG text. */
 export function renderSvg(scene: Scene, options: SvgOptions = {}): string {
+	checkSize(scene);
 	const root = attrs({
 		xmlns: "http://www.w3.org/2000/svg",
 		viewBox: `0 0 ${round(scene.width)} ${round(scene.height)}`,
@@ -184,16 +190,16 @@ function cornered(box: Box, radius: Corners): string {
 	const [tl, tr, br, bl] = [fit(radius[0]), fit(radius[1]), fit(radius[2]), fit(radius[3])];
 	const { x, y, width: w, height: h } = box;
 	const arc = (r: number, dx: number, dy: number) =>
-		`a${round(r)},${round(r)} 0 0 1 ${round(dx)},${round(dy)}`;
+		`a${pathRound(r)},${pathRound(r)} 0 0 1 ${pathRound(dx)},${pathRound(dy)}`;
 	return [
-		`M${round(x + tl)},${round(y)}`,
-		`h${round(w - tl - tr)}`,
+		`M${pathRound(x + tl)},${pathRound(y)}`,
+		`h${pathRound(w - tl - tr)}`,
 		arc(tr, tr, tr),
-		`v${round(h - tr - br)}`,
+		`v${pathRound(h - tr - br)}`,
 		arc(br, -br, br),
-		`h${round(-(w - br - bl))}`,
+		`h${pathRound(-(w - br - bl))}`,
 		arc(bl, -bl, -bl),
-		`v${round(-(h - bl - tl))}`,
+		`v${pathRound(-(h - bl - tl))}`,
 		arc(tl, tl, -tl),
 		"Z",
 	].join("");
@@ -216,8 +222,12 @@ function textSvg(node: TextNode, context: Context): string {
 		"stroke-width": halo ? HALO : undefined,
 		"stroke-linejoin": halo ? "round" : undefined,
 		"paint-order": halo ? "stroke" : undefined,
-	})}>${runsSvg(node, context)}</text>`;
+	})}>${titleSvg(node)}${runsSvg(node, context)}</text>`;
 }
+
+/** A cut text's whole, as its title: what a pointer resting on it reads. Nothing for a whole text. */
+const titleSvg = (node: TextNode) =>
+	node.full === undefined ? "" : `<title>${escapeText(node.full)}</title>`;
 
 /** The text's parts as spans, the browser setting each after the last; or the text itself. */
 function runsSvg(node: TextNode, context: Context): string {

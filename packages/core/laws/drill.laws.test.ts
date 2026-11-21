@@ -1,24 +1,23 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import {
-	breakdownQuery,
-	composeDrill,
-	countQuery,
-	limitedDimensions,
-	population,
-	rankQuery,
-	rowSelection,
-	segmentCuts,
-} from "../src/engine/index";
+import { limitedDimensions, rankQuery, segmentCuts } from "../src/engine/index";
 import {
 	type Drill,
+	formatTextTime,
 	markedRows,
 	type ResultRows,
-	resolveRange,
 	resultColumns,
 	type WireQuery,
 } from "../src/index";
 import { type DataRow, evaluate, OracleError } from "../src/oracle/index";
+import {
+	breakdownQuery,
+	composeDrill,
+	countQuery,
+	population,
+	rowSelection,
+} from "../src/query/drill/internal";
+import { resolveRange } from "../src/time/range";
 
 /**
  * The list is the number: for every row of an answer (a group of text, text without case, a
@@ -86,8 +85,10 @@ function cutsOf(data: ReturnType<typeof dataOf>, query: WireQuery) {
 
 /** The tile's resolved range, as the server pins it when it draws the answer. */
 function spanOf(tile: WireQuery) {
-	const span = tile.time === undefined ? undefined : resolveRange(tile.time.range, 0, calendar);
-	return span === undefined ? {} : { span };
+	const span = tile.time === undefined ? undefined : resolveRange(tile.time.range, 0n, calendar);
+	return span === undefined
+		? {}
+		: { range: { from: formatTextTime(span.from), to: formatTextTime(span.to) } };
 }
 
 /** How many rows a drill on one line lists, by the oracle. */

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { displayIssues } from "../src/document/display";
 import {
 	type Doc,
 	defineModel,
-	displayIssues,
 	documentDisplayIssues,
 	editedDisplayIssues,
 	emptyDoc,

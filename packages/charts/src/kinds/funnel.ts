@@ -1,12 +1,14 @@
-import type { Env, Header, Measure } from "../data/types";
+import { checkInput, HEADER, keysOf } from "../data/clean";
+import { percentText } from "../data/format";
+import type { Env, Header, Measure, ValueIn } from "../data/types";
 import { bare, headerNodes } from "../layout/frame";
 import type { Scene } from "../scene/types";
 import { seriesPaint } from "../theme";
-import { cleaned, type FunnelStep, flowOf, sharePercent } from "./funnel-data";
+import { cleaned, flowOf, type FunnelStep as Given } from "./funnel-data";
 import { layoutOf } from "./funnel-layout";
 import { type FunnelAt, rateNodes, ratesWritten, rowNodes } from "./funnel-marks";
 import { describeFunnel, stopOf } from "./funnel-words";
-import { hasRoom, rowsMore, rowsZero } from "./row-chart";
+import { hasRoom, leftOf, leftOut, rowsMore, rowsZero, wantsOf } from "./row-chart";
 
 // A funnel as honest lengths: one bar per step, every bar starting at the same edge, its length
 // the step's value on a scale from zero. Behind each bar, a pale bar as long as the step before
@@ -14,7 +16,8 @@ import { hasRoom, rowsMore, rowsZero } from "./row-chart";
 // the step that loses the most is marked, in colour and in words. When the steps do not all
 // fit, the last ones are left out and a line under the rest says how many.
 
-export type { FunnelStep } from "./funnel-data";
+/** A step of a funnel as a host gives it: its value a number, decimal text, or null. */
+export type FunnelStep<V extends ValueIn = ValueIn> = Given<V>;
 
 export type FunnelOptions = Header & {
 	measure: Measure;
@@ -22,11 +25,15 @@ export type FunnelOptions = Header & {
 	slot?: number;
 };
 
+/** The keys funnelChart takes: any other is refused, with the one it most likely meant. */
+const KEYS = keysOf<FunnelOptions>({ ...HEADER, measure: true, slot: true });
+
 /** A funnel of steps in order, each read against the first and the one before it. */
 export function funnelChart(given: readonly FunnelStep[], options: FunnelOptions, env: Env): Scene {
+	checkInput({ what: "steps", data: given }, options, env, { known: KEYS, needs: ["measure"] });
 	const { measure } = options;
-	const steps = cleaned(given);
-	const percent = sharePercent(env.locale);
+	const steps = cleaned(given, measure);
+	const percent = percentText(env.locale);
 	const flow = flowOf(
 		steps.map((s) => s.value),
 		{ measure, percent },
@@ -45,11 +52,14 @@ export function funnelChart(given: readonly FunnelStep[], options: FunnelOptions
 	const drawn = { layout, flow, own, measure, percent, env };
 	const at: FunnelAt = { ...drawn, rates: ratesWritten(drawn) };
 	const placed = kept.map((step, slot) => ({ step, slot, nodes: rowNodes(step, slot, at) }));
+	const left = leftOut(steps, kept);
 	return {
 		width: env.width,
 		height: env.height,
 		plot,
 		summary,
+		...leftOf(left),
+		...wantsOf(frame),
 		nodes: [
 			...headerNodes(env, options),
 			...placed.flatMap(({ slot, nodes }) => [...rateNodes(slot, at), ...nodes]),
@@ -57,7 +67,7 @@ export function funnelChart(given: readonly FunnelStep[], options: FunnelOptions
 				placed.map(({ slot }) => slot),
 				{ frame, x: layout.x, plot },
 			),
-			...rowsMore(steps.length - placed.length, { frame, env }),
+			...rowsMore(left, { frame, env }),
 		],
 		hover: {
 			snap: "y",

@@ -1,6 +1,6 @@
 import { assertPlan } from "./assert";
 import { withClause } from "./build";
-import { refuseNaN } from "./nan";
+import { checkStored } from "./nan";
 import type { Level, LevelRead } from "./reader";
 import { seriesGroups, seriesRows } from "./series";
 import { decodeCells, decodeRow, type Layout } from "./shape";
@@ -19,8 +19,9 @@ export async function read(
 }
 
 /**
- * Runs a statement whose rows end with a NaN count when `counted` (a window over every group,
- * before any LIMIT), and refuses when a decimal column the measures read holds NaN in any row.
+ * Runs a statement whose rows end with the worst stored exact value's level when `counted` (a
+ * window over every group, before any LIMIT): refuses when a decimal column the measures read
+ * holds NaN in any row, and notes a value that is no operand.
  */
 export async function readCounted(
 	pass: SqlBase,
@@ -28,7 +29,7 @@ export async function readCounted(
 	counted: boolean,
 ): Promise<readonly (readonly unknown[])[]> {
 	const rows = await read(pass, body);
-	if (counted) refuseNaN(rows[0]?.at(-1));
+	if (counted) checkStored(rows[0]?.at(-1), pass.seen);
 	return rows;
 }
 

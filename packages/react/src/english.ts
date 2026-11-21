@@ -1,6 +1,7 @@
 import { ENGLISH_BUILDER } from "./builder/words";
 import { ENGLISH_DRILL } from "./drill/words";
 import { relativeLabel } from "./filters/days";
+import { ENGLISH_CELL } from "./format";
 import type { ChartKind, Messages } from "./messages";
 import { ENGLISH_REVIEW } from "./review-words";
 
@@ -19,13 +20,12 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 	...ENGLISH_REVIEW,
 	...ENGLISH_DRILL,
 	...ENGLISH_BUILDER,
-	other: "Other",
-	total: "Total",
-	empty: "None",
-	noValue: "–",
+	...ENGLISH_CELL,
 	sortBy: (column) => `Sort by ${column}`,
 	showMoreRows: (more, of) => `Show ${more} more of ${of} rows`,
 	loading: "Loading",
+	noRenderer: (kind, kinds) =>
+		`No renderer draws "${kind}". This dashboard draws: ${kinds.join(", ")}.`,
 	noAccess: "You don't have access to this data",
 	noData: "No data for this range",
 	noRows: "No rows",
@@ -117,7 +117,7 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 	copied: "Copied",
 	refOf: { total: "all rows", bucket: "its period", previous: "previous period" },
 	removedCalcs: (names) =>
-		`Removed ${names.join(", ")}. To use these calculations, choose Whole period and a period to compare with.`,
+		`Removed ${names.join(", ")}. To use these calculations, choose Whole period and a period before to read.`,
 	noMainQuery: (title) =>
 		`${title} has no main query, so the builder cannot edit it. Change it where it was made (in code, or by its plugin).`,
 	notDrawn: (labels) =>
@@ -169,7 +169,8 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 	keepEditing: "Keep editing",
 	unreachable: "Can't reach the server. Your draft is safe as last saved; try again.",
 	removedTile: (title) => `Removed “${title}”. Undo brings it back.`,
-	tileUnreachable: "Couldn't load this tile. Check the connection and reload.",
+	tileUnreachable: "Couldn't load this tile: the server can't be reached.",
+	tileServerFailed: "The server couldn't load this tile.",
 	readFailed: "Could not load this list.",
 	noValues: "No values to pick.",
 	copyByHand: "The browser would not copy it. Select the text below and copy it.",

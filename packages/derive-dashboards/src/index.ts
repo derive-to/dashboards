@@ -1,49 +1,67 @@
 import {
 	type Awaitable,
 	BASE_ERROR_CODES,
+	type CodeDashboard,
 	type Dash,
 	type DashEndpoint,
 	type DashOptions,
 	type DashPlugin,
-	defineModel,
+	type Doc,
 	type ItemLinksFor,
 	linkTemplateIssues,
+	refuseStart,
 	type ServerCallInput,
 	type SourceName,
+	type StartIssue,
 	type UniqueIds,
 	type ViewerFor,
+	validateModel,
+	widgetKindIssues,
 } from "@derive-to/dashboards-core";
-import { drillModel } from "@derive-to/dashboards-core/engine";
+import { drillModel } from "@derive-to/dashboards-core/internal";
+import { dashOptionIssues } from "@derive-to/dashboards-core/schema";
 import { createCache } from "./cache";
 import { cursorKey, macKey } from "./cursor-seal";
-import { checkedDashboards } from "./dashboard-documents";
+import { type CheckedDashboard, checkedDashboards } from "./dashboard-documents";
 import { warnSecretAtStart } from "./drill-secret";
 import { coreEndpoints } from "./endpoints/index";
+import { AccessOptionError } from "./grant";
 import { createHandler, serverCall } from "./handler";
-import { HttpError } from "./http";
+import { HttpError, isAsyncIterable } from "./http";
 import { isSource } from "./reading";
 
+export {
+	defineDashboard,
+	START_REFUSALS,
+	StartError,
+	type StartIssue,
+	type StartRefusalCode,
+} from "@derive-to/dashboards-core";
 export { DashboardDocumentError } from "./dashboard-documents";
+export { AccessOptionError } from "./grant";
+
+// Everything checked as the server starts, in one place: a host learns at start what is wrong
+// with its options, all at once where it can be, never from a 500 on a request. Every refusal is
+// a `StartError` with a code from the registry (`START_REFUSALS`) and each problem at its path.
 
 /**
  * Every connection the model's sources read is given, and each one given as it is (not per
  * request) is a connection, or the server does not start.
  */
-function checkConnections(options: DashOptions): void {
-	const missing = [...new Set(Object.values(options.model.sources).map((s) => s.in))].filter(
-		(id) => !Object.hasOwn(options.connections, id),
-	);
-	if (missing.length > 0)
-		throw new Error(
-			`The model reads ${missing.map((m) => `"${m}"`).join(", ")}, which \`connections\` does not have. Add each as a key of \`connections\`.`,
-		);
-	const wrong = Object.entries(options.connections).find(
-		([, c]) => typeof c !== "function" && !isSource(c),
-	);
-	if (wrong !== undefined)
-		throw new Error(
-			`\`connections.${wrong[0]}\` is not a connection. Wrap your database client, postgresConnection({ run, transaction }), or your own data layer, customSource({ answer, records }).`,
-		);
+function connectionIssues(options: DashOptions): StartIssue[] {
+	const missing = [...new Set(Object.values(options.model.sources).map((s) => s.in))]
+		.filter((id) => !Object.hasOwn(options.connections, id))
+		.map((id) => ({
+			path: ["connections", id],
+			message: `The model reads "${id}", which \`connections\` does not have. Add it as a key of \`connections\`.`,
+		}));
+	const wrong = Object.entries(options.connections)
+		.filter(([, c]) => typeof c !== "function" && !isSource(c))
+		.map(([id]) => ({
+			path: ["connections", id],
+			message: `\`connections.${id}\` is not a connection. Wrap your database client, postgresConnection({ run, transaction }), or your own data layer, customSource({ answer, records }).`,
+		}));
+	return [...missing, ...wrong];
 }
 
 /**
@@ -52,41 +70,107 @@ function checkConnections(options: DashOptions): void {
  */
 function checkPluginIds(options: DashOptions, taken: readonly string[]): void {
 	const ids = (options.plugins ?? []).map((p) => p.id);
-	const twice = ids.find((id, i) => ids.indexOf(id) !== i);
-	if (twice !== undefined) throw new Error(`Two plugins have the id "${twice}".`);
-	const clash = ids.find((id) => taken.includes(id));
-	if (clash !== undefined)
-		throw new Error(`A plugin's id "${clash}" is a name the library uses under \`api\`.`);
+	const issues = ids.flatMap((id, at): StartIssue[] => {
+		const path = ["plugins", at, "id"];
+		if (ids.indexOf(id) !== at)
+			return [{ path, message: `Two plugins have the id "${id}"; each plugin has its own.` }];
+		return taken.includes(id)
+			? [{ path, message: `A plugin's id "${id}" is a name the library uses under \`api\`.` }]
+			: [];
+	});
+	refuseStart("PLUGIN_ID_INVALID", issues);
 }
 
-/** Whether an endpoint's answer is a stream of lines (`ndjson`) rather than one value. */
-function isStream(output: unknown): output is AsyncIterable<unknown> {
-	return (
-		typeof output === "object" &&
-		output !== null &&
-		typeof Reflect.get(output, Symbol.asyncIterator) === "function"
-	);
-}
-
-/**
- * Each `itemLinks` template names a source of the model and only parts its items have: `{id}`,
- * or `{key.<column>}` for a column of the source's key. A misspelled source or column would
- * otherwise only show as links that never appear: refuse to start.
- */
 /**
  * Each `itemLinks` template names a source of the model and is one core's link filler reads:
  * it starts with "/" or a scheme, and names only {id} and {key.<column>} of that source's key. A
  * misspelling would otherwise only show as links that never appear: refuse to start.
  */
-function checkItemLinks(options: DashOptions): void {
-	for (const [source, template] of Object.entries(options.itemLinks ?? {})) {
+function itemLinkIssues(options: DashOptions): StartIssue[] {
+	return Object.entries(options.itemLinks ?? {}).flatMap(([source, template]) => {
+		const path = ["itemLinks", source];
 		const def = options.model.sources[source];
 		if (def === undefined)
-			throw new Error(`itemLinks names "${source}", which is not a source of the model.`);
-		const [problem] = linkTemplateIssues(template, def.key);
-		if (problem !== undefined) throw new Error(`itemLinks.${source} ${problem}`);
-	}
+			return [
+				{ path, message: `itemLinks names "${source}", which is not a source of the model.` },
+			];
+		return linkTemplateIssues(template, def.key).map((message) => ({ path, message }));
+	});
 }
+
+/**
+ * Access first: with no way to answer who may do what, nothing else is worth checking. Its
+ * problem is refused as `AccessOptionError`, naming the option; access is never open by default.
+ */
+function refuseAccess(options: { access?: unknown }, issues: readonly StartIssue[]): void {
+	const at = issues.find(({ path }) => path[0] === "access");
+	if (at === undefined) return;
+	const [, part] = at.path;
+	if (part === "can" || part === "sensitive")
+		throw new AccessOptionError(`access.${part}`, at.message);
+	const none = typeof options.access !== "object" || options.access === null;
+	throw new AccessOptionError(
+		"access",
+		none
+			? "deriveDashboards needs `access: { can(viewer, verb, resource) }`: it decides who may do what, and there is no default."
+			: at.message,
+	);
+}
+
+/**
+ * The options checked as the server starts: every option against the one options schema (a
+ * misspelt key named with the one meant, a value of the wrong type, a secret too short to be a
+ * key), the model, the connections, the item links and the code dashboards, each widget of a kind
+ * a renderer draws.
+ */
+function checkedOptions(options: DashOptions): {
+	dashboards: CheckedDashboard[];
+	model: ReturnType<typeof drillModel>;
+} {
+	const issues = dashOptionIssues(options);
+	refuseAccess(options, issues);
+	refuseStart("OPTIONS_INVALID", issues);
+	refuseStart(
+		"MODEL_INVALID",
+		validateModel(options.model).map(({ path, message }) => ({
+			path: ["model", ...path],
+			message,
+		})),
+	);
+	refuseStart("CONNECTIONS_INVALID", connectionIssues(options));
+	refuseStart("ITEM_LINK_INVALID", itemLinkIssues(options));
+	const model = drillModel(options.model);
+	const dashboards = checkedDashboards(options, model);
+	refuseStart("WIDGET_KIND_UNKNOWN", widgetKindIssues({ ...options, dashboards }));
+	return { dashboards, model };
+}
+
+/** The kinds `widgetKinds` names. */
+type KindsOf<O extends DashOptions> = O["widgetKinds"] extends readonly (infer K extends string)[]
+	? K
+	: never;
+
+/**
+ * Code dashboards typed by the model: a document written in place, or typed with
+ * `defineDashboard`, names only the model's sources and members, the kinds there are and its own
+ * widgets in its layout. One
+ * typed as the wide `Doc` passes here and is checked when the server starts.
+ */
+type DashboardsFor<O extends DashOptions, L = NonNullable<O["dashboards"]>> = {
+	readonly [I in keyof L]: L[I] extends { document: infer D }
+		? Doc extends D
+			? L[I]
+			: CodeDashboard<O["model"], KindsOf<O>, keyof D["widgets" & keyof D] & string>
+		: L[I];
+};
+
+/** A connection for each name the model's sources read (`in`): a misspelt `mian` does not compile. */
+type ConnectionsFor<M extends DashOptions["model"]> = {
+	readonly [C in M["sources"][keyof M["sources"]]["in"]]: DashOptions["connections"][C];
+};
+
+/** An option `DashOptions` does not have: a misspelt `secrt` does not compile. */
+type NoOtherOptions<O> = { readonly [K in Exclude<keyof O, keyof DashOptions>]: never };
 
 /** One endpoint by path; a streamed answer is read to its end and comes back as its lines. */
 async function callPath(
@@ -98,7 +182,7 @@ async function callPath(
 	if (call === undefined)
 		throw new HttpError(404, "NOT_FOUND", `There is no endpoint at ${path}. routes lists them.`);
 	const output = await call(input);
-	if (!isStream(output)) return output;
+	if (!isAsyncIterable(output)) return output;
 	const lines: unknown[] = [];
 	for await (const line of output) lines.push(line);
 	return lines;
@@ -109,7 +193,9 @@ export type DashServer<O extends DashOptions> = Dash<O, ReturnType<typeof coreEn
 
 /**
  * Embedded dashboards for your product. Pass the model, how to read the viewer, who may see
- * what, and the connections the model reads; mount the returned handler. Everything it
+ * what, and the connections the model reads; mount the returned handler. An option it does
+ * not have, a secret too short to be a key, or a dashboard that does not fit the model is
+ * refused, at compile time where the type can say it and when the server starts. Everything it
  * returns is typed from the options: `$Infer.Member` and `$Infer.Query` from the model,
  * `$ERROR_CODES` from the plugins, and `api`: every endpoint, the library's by name and each
  * plugin's under its id, as a server-side call.
@@ -119,18 +205,18 @@ export function deriveDashboards<const O extends DashOptions>(
 		plugins?: UniqueIds<O["plugins"]>;
 		/** Typed from the model: with tenant keys, the viewer must carry a value for each. */
 		viewer: (request: Request) => Awaitable<ViewerFor<O["model"]> | null>;
+		connections: ConnectionsFor<O["model"]>;
 		/** Typed from the model: a template per source, and no source the model lacks. */
 		itemLinks?: ItemLinksFor<O["model"], O["itemLinks"]>;
-	},
+		/** Typed from the model: each document's sources, members and widget kinds. */
+		dashboards?: DashboardsFor<O>;
+	} & NoOtherOptions<O>,
 ): DashServer<O> {
-	defineModel(options.model);
-	checkConnections(options);
-	checkItemLinks(options);
-	const model = drillModel(options.model);
-	const checked = { ...options, dashboards: checkedDashboards(options, model) };
+	const { dashboards, model } = checkedOptions(options);
 	const rt = {
-		options: checked,
-		cache: createCache(checked),
+		options,
+		dashboards,
+		cache: createCache(options),
 		cursorKey: cursorKey(options.secret),
 		macKey: macKey(options.secret),
 		drillModel: model,

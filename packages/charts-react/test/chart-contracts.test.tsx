@@ -2,8 +2,7 @@ import { renderSvg } from "@derive-to/dashboards-charts";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { FunnelTile, HeatmapTile, LineTile, MultiplesTile } from "../src/index";
-import { type Kind, planOf } from "../src/plan";
-import { answer, DONE, HOURS, REVENUE, TASKS, tileEnv, tileProps, WEEK } from "./answer-parts";
+import { answer, HOURS, type Kind, planOf, TASKS, tileEnv, tileProps, WEEK } from "./answer-parts";
 import { weeklyByStatus, weeklyWithNoWeek } from "./answers";
 import { stubResizeObserver } from "./stubs";
 
@@ -19,15 +18,6 @@ const rows = () =>
 	);
 
 describe("the numbers and names read from a chart tile", () => {
-	it("keeps both counts of an ungrouped funnel when the answer has three units", () => {
-		const of = answer([TASKS, REVENUE, HOURS, DONE], [[100, 999, 40, 0.32]]);
-		const plan = planOf(tileProps(of, "funnel"), "funnel");
-		expect(plan?.draw(env).hover?.stops.map((s) => s.title)).toEqual(["Tasks", "Hours"]);
-	});
-	it("keeps a strictly positive continuation visible even when division underflows", () => {
-		const of = answer([TASKS, HOURS], [[1e308, Number.MIN_VALUE]]);
-		expect(planOf(tileProps(of, "funnel"), "funnel")?.draw(env).summary).toContain("<0.1%");
-	});
 	it("shows original zeros when there is no total to divide", () => {
 		const of = {
 			...weeklyByStatus,

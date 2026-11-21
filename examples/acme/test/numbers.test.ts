@@ -11,13 +11,14 @@ import { seed } from "../src/seed.ts";
  * host's own tables, with the access rules spelled out in the SQL. Nothing here calls the engine
  * to get an expected value.
  *
- * Now is 2026-11-11 12:00Z; the dashboard's zone is New York. "Last 30 days" with the current
- * day is [2026-10-13 00:00 New York, now): today's start is 2026-11-11 00:00 EST, back 29 days.
+ * Now is 2026-11-11 12:00Z; the dashboard's zone is New York. "Last 30 days" is whole days, so it
+ * ends where today starts: [2026-10-12 00:00 New York, 2026-11-11 00:00 New York).
  */
 const NOW = new Date(Date.UTC(2026, 10, 11, 12));
-const FROM = "(timestamp '2026-10-13 00:00' AT TIME ZONE 'America/New_York')";
-const TO = "timestamptz '2026-11-11T12:00:00Z'";
-const IN_RANGE = `t.created_at >= ${FROM} AND t.created_at < ${TO}`;
+const NEW_YORK = (day: string) => `(timestamp '${day} 00:00' AT TIME ZONE 'America/New_York')`;
+const opened = (from: string) =>
+	`t.created_at >= ${NEW_YORK(from)} AND t.created_at < ${NEW_YORK("2026-11-11")}`;
+const LAST_30 = opened("2026-10-12");
 /** Ada sees every Acme project; Grace sees the design team's. */
 const ADA = "p.org_id = 'acme'";
 const GRACE = "p.org_id = 'acme' AND p.team = 'design'";
@@ -32,15 +33,16 @@ beforeAll(async () => {
 });
 afterAll(() => db.close());
 
-async function tile(person: string, widgetId: string): Promise<TileAnswer> {
+async function tile(person: string, at: string): Promise<TileAnswer> {
+	const [dashboard, widgetId] = at.split(".");
 	const response = await dashboards.handler(
 		new Request("http://acme.test/api/dashboards/dashboards/tile", {
 			method: "POST",
 			headers: { cookie: `acme_person=${person}`, "content-type": "application/json" },
-			body: JSON.stringify({ dashboardId: "default:overview", widgetId }),
+			body: JSON.stringify({ dashboardId: `default:${dashboard ?? ""}`, widgetId }),
 		}),
 	);
-	if (!response.ok) throw new Error(`tile ${widgetId} failed: ${await response.text()}`);
+	if (!response.ok) throw new Error(`tile ${at} failed: ${await response.text()}`);
 	return (await response.json()) as TileAnswer;
 }
 
@@ -55,11 +57,17 @@ async function one(text: string, params: unknown[] = []): Promise<unknown[]> {
 	return row;
 }
 
-const rowsOf = (person: string, widgetId: string) => tile(person, widgetId);
-const int = (v: unknown) => ({ t: "int", v: String(v) });
-const dec = (v: unknown) => ({ t: "decimal", v: String(v) });
+const rowsOf = async (person: string, at: string) => (await tile(person, at)).rows;
+/** A hand query's number as its digits: Postgres sends a count or a numeric as text or a number. */
+function digits(v: unknown): string {
+	if (typeof v === "string" || typeof v === "number" || typeof v === "bigint") return String(v);
+	throw new Error(`Expected a number from the hand query, not ${typeof v}.`);
+}
+
+const int = (v: unknown) => ({ t: "int", v: digits(v) });
+const dec = (v: unknown) => (v === null ? null : { t: "decimal", v: digits(v) });
 const TASKS = "task t JOIN project p ON p.id = t.project_id";
-const OTHER = { mark: "other" };
+const ALL = { mark: "all" };
 
 /** part × 100 / whole, rounded half to even to six places, worked in integers. */
 function sharePercent(part: bigint, whole: bigint): string {
@@ -69,111 +77,98 @@ function sharePercent(part: bigint, whole: bigint): string {
 	const v = (up ? q + 1n : q).toString().padStart(7, "0");
 	return `${v.slice(0, -6)}.${v.slice(-6)}`;
 }
-const ALL = { mark: "all" };
 
-describe("Acme's dashboard equals hand-written SQL", () => {
+describe("Acme's dashboards equal hand-written SQL", () => {
 	it("open tasks, hours and hours per task for Ada, last 30 days", async () => {
 		const [open] = await one(
-			`SELECT count(*) FROM ${TASKS} WHERE ${ADA} AND ${IN_RANGE} AND t.status <> 'done'`,
+			`SELECT count(*) FROM ${TASKS} WHERE ${ADA} AND ${LAST_30} AND t.status <> 'done'`,
+		);
+		const [unassigned] = await one(
+			`SELECT count(*) FROM ${TASKS} WHERE ${ADA} AND ${LAST_30} AND t.status <> 'done' AND t.assignee_id IS NULL`,
 		);
 		const [hours, avg] = await one(
-			`SELECT sum(t.hours)::text, round(sum(t.hours) / count(t.hours), 6)::text FROM ${TASKS} WHERE ${ADA} AND ${IN_RANGE}`,
+			`SELECT sum(t.hours)::text, round(sum(t.hours) / count(t.hours), 6)::text FROM ${TASKS} WHERE ${ADA} AND ${LAST_30}`,
 		);
-		expect((await rowsOf("ada", "open")).rows).toEqual([[int(open)]]);
-		expect((await rowsOf("ada", "hours")).rows).toEqual([[dec(hours)]]);
-		expect((await rowsOf("ada", "avgHours")).rows).toEqual([[dec(avg)]]);
+		expect(await rowsOf("ada", "workload.open")).toEqual([[int(open)]]);
+		expect(await rowsOf("ada", "workload.unassigned")).toEqual([[int(unassigned)]]);
+		expect(await rowsOf("ada", "workload.hours")).toEqual([[dec(hours)]]);
+		expect(await rowsOf("ada", "workload.avgHours")).toEqual([[dec(avg)]]);
 	});
 
 	// With no order and no limit, groups come in key order (code point), as in the oracle.
 	it("tasks by status for Grace: only the design team's projects", async () => {
 		const expected = await sql(
-			`SELECT t.status, count(*) FROM ${TASKS} WHERE ${GRACE} AND ${IN_RANGE} GROUP BY t.status ORDER BY t.status COLLATE "C"`,
+			`SELECT t.status, count(*) FROM ${TASKS} WHERE ${GRACE} AND ${LAST_30} GROUP BY t.status ORDER BY t.status COLLATE "C"`,
 		);
-		const got = (await rowsOf("grace", "byStatus")).rows;
+		const got = await rowsOf("grace", "overview.byStatus");
 		expect(got).toEqual(expected.map(([status, n]) => [status, int(n)]));
 	});
 
-	it("hours by assignee for Ada: the top 5, Other and the total", async () => {
+	it("how far Grace's new tasks got: each step counts the tasks that reached it", async () => {
+		const steps = await one(
+			`SELECT count(*), count(*) FILTER (WHERE t.status IN ('doing', 'review', 'done')),
+			   count(*) FILTER (WHERE t.status IN ('review', 'done')), count(*) FILTER (WHERE t.status = 'done')
+			 FROM ${TASKS} WHERE ${GRACE} AND ${LAST_30}`,
+		);
+		expect(await rowsOf("grace", "delivery.funnel")).toEqual([steps.map((n) => int(n))]);
+	});
+
+	it("people for Ada, last 30 days: every assignee by hours, None among them, and the total", async () => {
 		const groups = await sql(
-			`SELECT a.name, sum(t.hours)::text, count(*) FROM ${TASKS} LEFT JOIN person a ON a.id = t.assignee_id
-			 WHERE ${ADA} AND ${IN_RANGE} GROUP BY a.name
-			 ORDER BY sum(t.hours) DESC NULLS LAST, a.name COLLATE "C" NULLS LAST`,
+			`SELECT a.name, a.team, count(*) FILTER (WHERE t.status <> 'done'), count(*) FILTER (WHERE t.status = 'done'),
+			   sum(t.hours)::text, round(sum(t.hours) / count(t.hours), 6)::text
+			 FROM ${TASKS} LEFT JOIN person a ON a.id = t.assignee_id WHERE ${ADA} AND ${LAST_30}
+			 GROUP BY a.name, a.team ORDER BY sum(t.hours) DESC NULLS LAST, a.name COLLATE "C" NULLS LAST`,
 		);
-		const top = groups.slice(0, 5).map(([name]) => name);
-		const [otherHours, otherCount] = await one(
-			`SELECT sum(t.hours)::text, count(*) FROM ${TASKS} LEFT JOIN person a ON a.id = t.assignee_id
-			 WHERE ${ADA} AND ${IN_RANGE}
-			 AND NOT EXISTS (SELECT 1 FROM unnest($1::text[]) AS k(name) WHERE k.name IS NOT DISTINCT FROM a.name)`,
-			[top],
+		const total = await one(
+			`SELECT count(*) FILTER (WHERE t.status <> 'done'), count(*) FILTER (WHERE t.status = 'done'),
+			   sum(t.hours)::text, round(sum(t.hours) / count(t.hours), 6)::text
+			 FROM ${TASKS} WHERE ${ADA} AND ${LAST_30}`,
 		);
-		const [totalHours, totalCount] = await one(
-			`SELECT sum(t.hours)::text, count(*) FROM ${TASKS} WHERE ${ADA} AND ${IN_RANGE}`,
-		);
-		const got = await rowsOf("ada", "byAssignee");
-		expect(got.rows).toEqual([
-			...groups.slice(0, 5).map(([name, h, n]) => [name, dec(h), int(n)]),
-			[OTHER, dec(otherHours), int(otherCount)],
-			[ALL, dec(totalHours), int(totalCount)],
+		const values = ([open, done, hours, avg]: unknown[]) => [
+			int(open),
+			int(done),
+			dec(hours),
+			dec(avg),
+		];
+		expect(groups.some(([name]) => name === null)).toBe(true);
+		expect(await rowsOf("ada", "projects.people")).toEqual([
+			...groups.map(([name, team, ...rest]) => [name, team, ...values(rest)]),
+			[ALL, ALL, ...values(total)],
 		]);
 	});
 
-	it("tasks by assignee and priority for Ada: each dimension's own top, and Other", async () => {
-		const assignees = (
-			await sql(
-				`SELECT a.name FROM ${TASKS} LEFT JOIN person a ON a.id = t.assignee_id
-				 WHERE ${ADA} AND ${IN_RANGE} GROUP BY a.name
-				 ORDER BY count(*) DESC, a.name COLLATE "C" NULLS LAST LIMIT 5`,
-			)
-		).map(([name]) => name);
-		const priorities = (
-			await sql(
-				`SELECT t.priority FROM ${TASKS} WHERE ${ADA} AND ${IN_RANGE} GROUP BY t.priority
-				 ORDER BY count(*) DESC, t.priority COLLATE "C" NULLS LAST LIMIT 2`,
-			)
-		).map(([p]) => p);
-		const kept = (column: string, n: number) =>
-			`EXISTS (SELECT 1 FROM unnest($${n}::text[]) AS k(v) WHERE k.v IS NOT DISTINCT FROM ${column})`;
-		const from = `${TASKS} LEFT JOIN person a ON a.id = t.assignee_id WHERE ${ADA} AND ${IN_RANGE} AND ${kept("a.name", 1)}`;
-		const rows = await sql(
-			`SELECT a.name, t.priority, count(*) FROM ${from} AND ${kept("t.priority", 2)}
-			 GROUP BY 1, 2 ORDER BY a.name COLLATE "C" NULLS LAST, t.priority COLLATE "C" NULLS LAST`,
-			[assignees, priorities],
+	it("projects for Grace: her team's projects by open work, each one's share of it", async () => {
+		const groups = await sql(
+			`SELECT p.name, p.team, count(*) FILTER (WHERE t.status <> 'done') FROM ${TASKS}
+			 WHERE ${GRACE} AND ${LAST_30} GROUP BY p.name, p.team
+			 ORDER BY 3 DESC, p.name COLLATE "C"`,
 		);
-		const other = await sql(
-			`SELECT a.name, count(*) FROM ${from} AND NOT ${kept("t.priority", 2)}
-			 GROUP BY 1 ORDER BY a.name COLLATE "C" NULLS LAST`,
-			[assignees, priorities],
-		);
-		const got = await rowsOf("ada", "workload");
-		expect(other.length).toBeGreaterThan(0);
-		expect(got.rows).toEqual([
-			...rows.map(([name, p, n]) => [name, p, int(n)]),
-			...other.map(([name, n]) => [name, OTHER, int(n)]),
+		const whole = groups.reduce((sum, [, , n]) => sum + BigInt(digits(n)), 0n);
+		const got = await rowsOf("grace", "projects.projects");
+		// The name, team, open tasks and share columns; the rate and the 90th percentile are
+		// checked by the engine's own laws.
+		const picked = got.map((row) => [row[0], row[1], row[2], row[6]]);
+		expect(picked).toEqual([
+			...groups.map(([name, team, n]) => [
+				name,
+				team,
+				int(n),
+				dec(sharePercent(BigInt(digits(n)), whole)),
+			]),
+			[ALL, ALL, int(whole), dec("100.000000")],
 		]);
 	});
 
-	it("share of tasks by status for Grace: each status of all her tasks", async () => {
-		const groups = await sql(
-			`SELECT t.status, count(*) FROM ${TASKS} WHERE ${GRACE} AND ${IN_RANGE}
-			 GROUP BY t.status ORDER BY t.status COLLATE "C"`,
-		);
-		const total = groups.reduce((sum, [, n]) => sum + BigInt(String(n)), 0n);
-		const got = (await rowsOf("grace", "statusShare")).rows;
-		expect(got).toEqual(
-			groups.map(([status, n]) => [status, int(n), dec(sharePercent(BigInt(String(n)), total))]),
-		);
-	});
-
-	it("revenue by month for Ada, last 6 months with zero fill; Grace has no access", async () => {
+	it("revenue by month and plan for Ada, last 6 months; Grace has no access", async () => {
 		const months = await sql(
-			`SELECT to_char(m, 'YYYY-MM-DD'), coalesce((SELECT sum(amount_cents) FROM invoice
-			   WHERE org_id = 'acme' AND date_trunc('month', issued_on) = m), 0)
-			 FROM generate_series(date '2026-06-01', date '2026-11-01', interval '1 month') AS m`,
+			`SELECT to_char(date_trunc('month', issued_on), 'YYYY-MM-DD'), plan, (sum(amount_cents) / 100.0)::numeric(14, 2)::text
+			 FROM invoice WHERE org_id = 'acme' AND issued_on >= date '2026-06-01'
+			 GROUP BY 1, 2 ORDER BY 1, plan COLLATE "C"`,
 		);
-		const cents = (c: unknown) => (Number(c) / 100).toFixed(2);
-		expect((await rowsOf("ada", "revenue")).rows).toEqual(
-			months.map(([m, c]) => [m, dec(cents(c))]),
+		expect(await rowsOf("ada", "overview.revenueByPlan")).toEqual(
+			months.map(([m, plan, amount]) => [m, plan, dec(amount)]),
 		);
-		expect(await tile("grace", "revenue")).toMatchObject({ rows: [], unreadable: true });
+		expect(await tile("grace", "overview.revenue")).toMatchObject({ rows: [], unreadable: true });
 	});
 });

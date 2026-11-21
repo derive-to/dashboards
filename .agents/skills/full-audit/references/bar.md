@@ -26,6 +26,11 @@ moved. This page exists so that it cannot move again by accident.
 - **Measured over remembered.** Where a comparable's behaviour matters to a deduction (a tick
   format, a bundle size, a contrast ratio), check it now (its docs, its source, its npm tarball)
   instead of quoting memory, and say what was checked.
+- **Size and speed by order, not by digits.** A bundle or a timing costs points only for a
+  structural problem: code a host does not use that does not tree-shake, a super-linear path, a
+  frame visibly dropped, or a gap of 2x or more to the best comparable built the same way. A few
+  kB or a few milliseconds either way, run-to-run noise, and a documented figure that drifted are
+  not deductions. Report the numbers; do not score their small differences.
 - **Blockers are listed apart.** A blocker does not change the arithmetic of a score; it fails
   the audit on its own. An area cannot pass with one open.
 - **Bands** (all areas): 95+ best in class, 90 to 94 pass, 80 to 89 good with named gaps,
@@ -152,8 +157,8 @@ lean 15, Legible contract 20, plus up to 10 bonus for proofs.
 | Output size (SVG/DOM nodes, payload bytes) or server and SQL when in scope | 10 |
 | Bundle and dependency weight (gz per entry) | 15 |
 
-- **95**: within 1.5x of the best comparable built the same way at every measured size, no
-  super-linear path in the scope, a 12-tile dashboard paints and resizes at 60 fps.
+- **95**: no super-linear path in the scope, large sizes degrade by design (decimation, caps), no
+  interaction visibly drops frames, and no size is 2x or more behind the best comparable.
 - **85**: realistic sizes are fast; large sizes degrade linearly with a known cap.
 - **70**: a realistic size takes visibly long (over 16 ms per frame of interaction) or a large
   size freezes the tab.

@@ -505,6 +505,28 @@
 			contain: none;
 			min-height: 116px;
 		}
+		/*
+		 * A tile whose height is its rows (a table, a list, a chart of rows) or a short state (a
+		 * refusal, no data) is as tall as what it draws, up to the rows it was given, as it is on a
+		 * phone: a row of such tiles is no taller than its tallest, and what is longer scrolls. A
+		 * tile still waiting for its first answer keeps its rows, so the page does not jump.
+		 */
+		.dd-dashboard[data-editing="false"]
+			.dd-cell:is(
+				[data-kind="table"],
+				[data-kind="list"],
+				:has(.dd-chart[data-rows]),
+				:has(.dd-tile-state:not([aria-busy]))
+			):not(:has(.dd-tile-state[aria-busy="true"])) {
+			contain: none;
+			min-height: 0;
+			max-height: calc(
+				var(--dd-at-rows, 1) *
+				(var(--dd-track) + var(--dd-between)) -
+				var(--dd-between)
+			);
+			--dd-chart-grow: 1;
+		}
 	}
 	/* What is already drawn dims while its next answer loads; the word "Loading" itself does not. */
 	.dd-tile[aria-busy="true"] .dd-tile-body:not(:has(.dd-tile-state)) {
@@ -565,11 +587,9 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
+	/* A metric has a label and a value, set from the top of its cell, read or edited: a row of
+	   numbers starts its titles on one line, whether or not each says a change under it. */
 	.dd-cell[data-kind="number"] .dd-tile {
-		justify-content: center;
-	}
-	/* A metric has a label and a value, set from the top of its cell. */
-	.dd-dashboard[data-editing="false"] .dd-cell[data-kind="number"] .dd-tile {
 		justify-content: start;
 	}
 	.dd-cell[data-kind="number"] .dd-tile-body {
@@ -616,6 +636,27 @@
 		font-size: 13px;
 		text-align: center;
 	}
+	/* A dashboard whose document is not read yet: the word Loading over three tile shapes. */
+	.dd-dashboard-loading {
+		display: grid;
+		gap: var(--dd-gap);
+		padding: var(--dd-gap);
+	}
+	.dd-dashboard-loading > .dd-tile-state {
+		height: auto;
+		justify-items: start;
+	}
+	.dd-skeleton {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+		gap: var(--dd-gap);
+	}
+	.dd-skeleton > span {
+		height: calc(var(--dd-row) * 2);
+		border-radius: var(--dd-radius);
+		background: var(--dd-surface);
+		border: 1px solid var(--dd-line);
+	}
 	.dd-tile-error {
 		color: var(--dd-danger);
 	}
@@ -633,25 +674,58 @@
 		clip-path: inset(50%);
 		white-space: nowrap;
 	}
-	/* A big number shrinks with its tile rather than losing digits; past that, it ends in "…". */
+	/* A big number shrinks with its tile rather than losing digits; past that, it is compact. */
 	.dd-number {
 		container-type: inline-size;
 	}
 	/* As large as its tile's width and its own length allow: a long amount is set smaller, down
-	   to a size still read. Past that it goes onto a second line: a number is never cut, since a
-	   cut number reads as another number. */
+	   to a size still read (14px, 8.4px a figure). Past that it is written in its compact form:
+	   a number is never cut, since a cut number reads as another number. `--dd-fits` is 1px
+	   where the whole number fits and 0 where it does not. */
 	.dd-number-value {
+		--dd-fits: clamp(0px, (100cqi - var(--dd-chars, 8) * 8.4px) * 999, 1px);
+		white-space: nowrap;
 		font-family: var(--dd-font-display, var(--dd-font));
 		font-size: clamp(14px, min(16cqi, calc(100cqi / (var(--dd-chars, 8) * 0.6))), 38px);
 		line-height: 1.1;
 		letter-spacing: -0.04em;
 		font-weight: 620;
 		font-variant-numeric: tabular-nums;
-		overflow-wrap: anywhere;
+	}
+	.dd-number-whole,
+	.dd-number-compact {
+		display: inline-block;
+		overflow: hidden;
+		vertical-align: bottom;
+	}
+	.dd-number-whole {
+		max-width: calc(var(--dd-fits) * 1e6);
+	}
+	.dd-number-compact {
+		max-width: calc((1px - var(--dd-fits)) * 1e6);
 	}
 	.dd-number-label {
 		color: var(--dd-muted);
 		font-size: 13px;
+	}
+	/* The value in full under a headline that rounds it: read as its description, and shown while
+	   the headline has focus, so touch and keyboard reach what a pointer reads in its title. */
+	.dd-number-full {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+	.dd-number-value:focus-visible + .dd-number-full {
+		position: static;
+		width: auto;
+		height: auto;
+		clip-path: none;
+		color: var(--dd-muted);
+		font-size: 12px;
+		font-variant-numeric: tabular-nums;
 	}
 	/*
 	 * A table. Its header is compact and muted, so it reads as a label and the
@@ -1011,6 +1085,23 @@
 		margin-inline-start: 0;
 		text-align: start;
 	}
+	/*
+	 * A value that opens its records is a button: in a card it takes the rest of its name's line,
+	 * not the whole width, so an opening value sits opposite its name as a plain one does, and
+	 * goes to the next line only when the two do not fit.
+	 */
+	.dd-table[data-layout="cards"] .dd-cell-mark {
+		display: flex;
+		flex: 1 1 auto;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 2px 16px;
+		inline-size: auto;
+	}
+	.dd-table[data-layout="cards"] tbody :is(td, th[scope="row"]):first-child .dd-cell-mark {
+		justify-content: flex-start;
+	}
 	/* A card has the room to write its words whole: they break over lines, and none is cut, since a tap shows no title. */
 	.dd-table[data-layout="cards"] .dd-table-text {
 		overflow: visible;
@@ -1164,13 +1255,20 @@
 		.dd-dashboard[data-editing="true"] .dd-resize {
 			display: none;
 		}
-		/* Tall enough that a chart keeps a plot under its title, its dates and its names. */
+		/*
+		 * Tall enough that a chart keeps a plot under its title, its dates and its names; and a
+		 * chart of rows (ranked bars, a heatmap) grows until it draws every row: a phone scrolls
+		 * down, and a stacked tile has no neighbour to keep in line with.
+		 */
 		.dd-cell {
 			grid-column: 1 / -1;
 			grid-row: auto;
 			min-height: calc(var(--dd-row) * 4);
+			--dd-chart-grow: 1;
 		}
-		.dd-cell[data-kind="number"] {
+		/* A number, and a short state (a refusal, no data), is as tall as its few lines. */
+		.dd-cell[data-kind="number"],
+		.dd-cell:has(.dd-tile-state:not([aria-busy])) {
 			min-height: 0;
 		}
 		.dd-number {
@@ -2302,8 +2400,24 @@
 		cursor: pointer;
 	}
 	tr[data-drill]:hover,
-	tr[data-drill]:focus-visible {
+	tr[data-drill]:has(.dd-cell-mark:focus-visible) {
 		background: var(--dd-accent-soft);
+	}
+	/* A table's drill mark: a button inside its cell (so the cell stays a cell to a screen
+	   reader), drawn as the cell's own content. */
+	.dd-cell-mark {
+		display: block;
+		inline-size: 100%;
+		min-inline-size: 0;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		letter-spacing: inherit;
+		text-align: inherit;
+		cursor: pointer;
 	}
 	[data-drill]:focus-visible {
 		outline: 2px solid var(--dd-accent);

@@ -27,7 +27,7 @@ export type Prepared = {
 	measures: readonly MeasureCols[];
 	/** The rows of a group. */
 	count: Fragment;
-	/** NaN in any decimal column the measures read, counted, when they read one. */
+	/** The worst stored exact value's level (`storedPart`), when the measures read an exact column. */
 	nan: Part | undefined;
 	staged: Staged | undefined;
 };

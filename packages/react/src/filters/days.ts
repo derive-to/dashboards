@@ -1,19 +1,9 @@
 // Dates for the bar: plain days, ranges in words, and what a calendar pick sends.
-import type { DateRange } from "@derive-to/dashboards-core";
+import { type DateRange, isDateOnly } from "@derive-to/dashboards-core";
+import { dateFormat, instantOf } from "../format-time";
 import type { RelativeRange } from "./logic";
 
-const formats = new Map<string, Intl.DateTimeFormat>();
-/** A date format for a locale (the viewer's when none), made once. */
-export function dateFormat(locale: string | undefined, options: Intl.DateTimeFormatOptions) {
-	const key = `${locale ?? ""}|${JSON.stringify(options)}`;
-	let f = formats.get(key);
-	if (f === undefined) {
-		f = new Intl.DateTimeFormat(locale, options);
-		formats.set(key, f);
-	}
-	return f;
-}
-export const DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/u;
+export { dateFormat } from "../format-time";
 
 /** A local date as a plain day, "2026-10-01". */
 export const isoDay = (d: Date) =>
@@ -46,7 +36,7 @@ export function explicitDays(r: Extract<DateRange, { from: string }>): { first: 
 }
 /** The days of a pick that a calendar can show: plain days only, else none. */
 export function pickedDays(r: DateRange | undefined): { from: Date; to: Date } | undefined {
-	if (r === undefined || !("from" in r) || !DAY_ONLY.test(r.from) || !DAY_ONLY.test(r.to))
+	if (r === undefined || !("from" in r) || !isDateOnly(r.from) || !isDateOnly(r.to))
 		return undefined;
 	const { first, last } = explicitDays(r);
 	return { from: first, to: last };
@@ -60,19 +50,19 @@ export function rangeLabel(r: DateRange, locale?: string): string {
 	const days = pickedDays(r);
 	if (days !== undefined) return daysLabel(days.from, days.to, locale);
 	const instant = dateFormat(locale, { dateStyle: "medium", timeStyle: "short" });
-	return `${instant.format(new Date(r.from))} – ${instant.format(new Date(r.to))}`;
+	// Read as core reads text time: what it refuses (a 30 February) is shown as written.
+	const write = (text: string) => {
+		const at = instantOf(text);
+		return at === undefined ? text : instant.format(at);
+	};
+	return `${write(r.from)} – ${write(r.to)}`;
 }
 
 /** Today as a plain day in a time zone (the viewer's when none), at noon so no zone moves it. */
 export function todayIn(zone: string | undefined, now = new Date()): Date {
 	try {
 		return fromIsoDay(
-			dateFormat("en-CA", {
-				timeZone: zone,
-				year: "numeric",
-				month: "2-digit",
-				day: "2-digit",
-			}).format(now),
+			dateFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }, zone).format(now),
 		);
 	} catch {
 		return fromIsoDay(isoDay(now));

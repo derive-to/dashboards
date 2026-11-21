@@ -7,6 +7,7 @@ import { queryOf } from "./query";
 import { customRecords } from "./records";
 import type { CustomSource, ReadContext } from "./request";
 import { binding } from "./seen";
+import { customUnread } from "./unread";
 
 /** Whether a level reads every row the query reads: no group left out, none cut. */
 const everyRow = (l: Level) => l.restrict === undefined && l.take === undefined;
@@ -65,6 +66,7 @@ export function customReader(source: CustomSource, context: ReadContext): Reader
 				reads: (query, span) => customReads(ask, query, span),
 				sources: () => [...ask.at.touched].toSorted(),
 				records: (records) => customRecords(ask, records),
+				unread: (query) => customUnread(ask, query),
 			};
 		},
 		// A host's reads are independent requests: the engine sends those it can at once.

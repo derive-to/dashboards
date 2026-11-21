@@ -1,14 +1,17 @@
 import {
-	type CodeDashboard,
 	type DashOptions,
 	type Doc,
+	dashboardKeyIssues,
 	displayOf,
 	documentDisplayIssues,
 	type Issue,
+	layoutWidgetIssues,
 	type Model,
+	refuseStart,
 	resolveDimension,
+	StartError,
 } from "@derive-to/dashboards-core";
-import { loadDocument } from "@derive-to/dashboards-core/schema";
+import { loadDocument, parseDocument } from "@derive-to/dashboards-core/schema";
 
 function declaredValues(
 	model: Model,
@@ -39,32 +42,49 @@ function comparisonKeyHints(doc: Doc, model: Model): string[] {
 	});
 }
 
-/** A host configuration error raised before the server handles any request. */
-export class DashboardDocumentError extends Error {
-	readonly code = "DOCUMENT_INVALID";
-	constructor(
-		readonly dashboardKey: string,
-		reason: string,
-		readonly issues: readonly Issue[],
-	) {
+/**
+ * A code dashboard's document the server cannot start with: a kind of `StartError`, code
+ * DOCUMENT_INVALID, its issues at their paths in the document.
+ */
+export class DashboardDocumentError extends StartError {
+	override readonly code = "DOCUMENT_INVALID";
+	override readonly issues: readonly Issue[];
+	readonly dashboardKey: string;
+	constructor(dashboardKey: string, reason: string, issues: readonly Issue[]) {
 		const problems = issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
-		super(`The dashboard "${dashboardKey}" ${reason}: ${problems}`);
+		super("DOCUMENT_INVALID", issues, {
+			message: `The dashboard "${dashboardKey}" ${reason}: ${problems}`,
+		});
 		this.name = "DashboardDocumentError";
+		this.issues = issues;
+		this.dashboardKey = dashboardKey;
 	}
+}
+
+/** Each layout entry naming a widget the document lacks, read before a layout is repaired. */
+function missingWidgets(document: unknown): Issue[] {
+	const parsed = parseDocument(document);
+	return parsed.ok ? layoutWidgetIssues(parsed.doc) : [];
 }
 
 /**
  * Code-defined dashboards are checked when the handler is made, not when a viewer opens one: an
- * invalid document stops the server with every problem named, and a layout is repaired once.
+ * invalid document, a layout entry for a widget it lacks, or a key another one has stops the
+ * server with every problem named.
  */
 export function checkedDashboards(
 	options: DashOptions,
 	model: DashOptions["model"],
-): CodeDashboard[] {
-	return (options.dashboards ?? []).map((d) => {
+): CheckedDashboard[] {
+	const dashboards = options.dashboards ?? [];
+	refuseStart("DASHBOARD_KEY_DUPLICATE", dashboardKeyIssues(dashboards));
+	return dashboards.map((d) => {
 		const loaded = loadDocument(d.document);
 		if (!loaded.ok)
 			throw new DashboardDocumentError(d.key, "is not a valid document", loaded.issues);
+		const missing = missingWidgets(d.document);
+		if (missing.length > 0)
+			throw new DashboardDocumentError(d.key, "lays out widgets it does not have", missing);
 		// A code-defined dashboard is the host's own code: an option of the wrong type, or one that
 		// names a value its query does not have, is a mistake to fix, so it stops the server too.
 		// A stored one is read as it is (`displayOf`).
@@ -78,3 +98,10 @@ export function checkedDashboards(
 		return { key: d.key, document: loaded.doc };
 	});
 }
+
+/** A code dashboard as the server checked it at start: its document loaded, every default filled in. */
+export type CheckedDashboard = { key: string; document: Doc };
+
+/** A checked code dashboard's document by key; none when no code dashboard has the key. */
+export const codeDocument = (dashboards: readonly CheckedDashboard[], key: string) =>
+	dashboards.find((d) => d.key === key)?.document;

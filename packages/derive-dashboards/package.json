@@ -17,10 +17,11 @@
 		"lint:package": "publint run --strict --pack false",
 		"typecheck": "tsc --project tsconfig.json",
 		"test": "vitest run",
-		"lint:types-package": "attw --pack . --exclude-entrypoints ./react/theme.css ./react/theme-unlayered.css ./charts-react/chart.css ./charts-react/chart-unlayered.css --ignore-rules internal-resolution-error cjs-resolves-to-esm"
+		"lint:types-package": "attw --pack . --exclude-entrypoints ./react/theme.css ./react/theme-unlayered.css ./charts-react/chart.css ./charts-react/chart-unlayered.css ./llms.txt --ignore-rules internal-resolution-error cjs-resolves-to-esm"
 	},
 	"files": [
-		"dist"
+		"dist",
+		"CHANGELOG.md"
 	],
 	"main": "./dist/index.mjs",
 	"module": "./dist/index.mjs",
@@ -63,6 +64,12 @@
 			"cli": [
 				"./dist/cli/index.d.mts"
 			]
+		}
+	},
+	"imports": {
+		"#core/internal": {
+			"types": "./dist/core/query/drill/internal.d.mts",
+			"default": "./dist/core/query/drill/internal.mjs"
 		}
 	},
 	"exports": {
@@ -137,13 +144,13 @@
 			"types": "./dist/cli/index.d.mts",
 			"default": "./dist/cli/index.mjs"
 		},
+		"./llms.txt": "./dist/llms.txt",
 		"./package.json": "./package.json"
 	},
 	"dependencies": {
 		"big.js": "catalog:",
 		"canonicalize": "catalog:",
 		"d3-array": "catalog:",
-		"d3-scale": "catalog:",
 		"d3-shape": "catalog:",
 		"jiti": "catalog:",
 		"kysely": "catalog:",
@@ -154,6 +161,7 @@
 		"zod": "catalog:"
 	},
 	"devDependencies": {
+		"@types/big.js": "catalog:",
 		"@derive-to/dashboards-core": "workspace:*",
 		"@electric-sql/pglite": "catalog:",
 		"vitest": "catalog:",
@@ -263,6 +271,7 @@
 				"types": "./dist/cli/index.d.mts",
 				"default": "./dist/cli/index.mjs"
 			},
+			"./llms.txt": "./dist/llms.txt",
 			"./package.json": "./package.json"
 		}
 	}

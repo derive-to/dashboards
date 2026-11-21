@@ -10,16 +10,21 @@ export { Temporal };
 const NANOS_PER_MICRO = 1000n;
 
 export function instantAt(micros: Micros): Temporal.Instant {
-	return Temporal.Instant.fromEpochNanoseconds(BigInt(micros) * NANOS_PER_MICRO);
+	return Temporal.Instant.fromEpochNanoseconds(micros * NANOS_PER_MICRO);
 }
 
 export function zonedAt(micros: Micros, zone: string): Temporal.ZonedDateTime {
 	return instantAt(micros).toZonedDateTimeISO(zone);
 }
 
-/** Every instant here is a whole number of microseconds, so the division is exact. */
+/**
+ * An instant as whole microseconds, rounded down: every instant the library makes is a whole
+ * number of them, and a host's own nanoseconds go to the microsecond they fall in.
+ */
 export function microsOf(value: { readonly epochNanoseconds: bigint }): Micros {
-	return Number(value.epochNanoseconds / NANOS_PER_MICRO);
+	const nanos = value.epochNanoseconds;
+	const whole = nanos / NANOS_PER_MICRO;
+	return nanos % NANOS_PER_MICRO < 0n ? whole - 1n : whole;
 }
 
 /** Whether the runtime's zone database knows this zone name. */
@@ -40,5 +45,5 @@ export type Moment = Date | { readonly epochNanoseconds: bigint };
 
 /** A moment as whole microseconds since the epoch. */
 export function momentMicros(moment: Moment): Micros {
-	return moment instanceof Date ? moment.getTime() * 1000 : microsOf(moment);
+	return moment instanceof Date ? BigInt(moment.getTime()) * 1000n : microsOf(moment);
 }

@@ -8,9 +8,11 @@ import {
 	principalTenant,
 	type Viewer,
 } from "@derive-to/dashboards-core";
+import { codeDocument } from "./dashboard-documents";
 import { expectServedAs, parseDashboardId } from "./dashboard-id";
 import { adapterFor } from "./dashboards";
 import type { Runtime } from "./execute";
+import { allows } from "./grant";
 import { HttpError } from "./http";
 import { dashboardResource } from "./owner";
 import { requestDashboardRow } from "./request-rows";
@@ -49,9 +51,9 @@ export async function targetOf(
 		return ref;
 	}
 	const { key } = ref;
-	const code = (rt.options.dashboards ?? []).find((d) => d.key === key);
+	const code = codeDocument(rt.dashboards, key);
 	if (code === undefined) throw new HttpError(404, "NOT_FOUND", `There is no dashboard "${id}".`);
-	return { builtIn: key, doc: code.document };
+	return { builtIn: key, doc: code };
 }
 
 /** Who edits, and in which tenant, from the request's principal: a person, or an agent and whom it acts for. */
@@ -98,7 +100,7 @@ export async function draftDoc(
 	a: { id: string; as: "draft" | "merged" },
 ): Promise<Doc> {
 	const resource = await dashboardResource(rt.options, request, user, a.id);
-	const can = await rt.options.access.can(user.viewer, "edit", resource);
+	const can = await allows(rt.options.access, user.viewer, "edit", resource);
 	if (!can) throw new HttpError(403, "FORBIDDEN", "Running a draft needs edit on its dashboard.");
 	const doc = await storeFor(rt, request).draftDocument({
 		...editorOf(user),

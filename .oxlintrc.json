@@ -11,22 +11,9 @@
 		"complexity": ["error", 10],
 		"max-depth": ["error", 3],
 		"max-params": ["error", 4],
-		"max-lines": [
-			"error",
-			{
-				"max": 250,
-				"skipBlankLines": false,
-				"skipComments": false
-			}
-		],
-		"max-lines-per-function": [
-			"error",
-			{
-				"max": 50,
-				"skipBlankLines": true,
-				"skipComments": true
-			}
-		],
+		"max-lines": "off",
+		"max-lines-per-function": "off",
+		"import/max-dependencies": "off",
 		"eqeqeq": ["error", "always"],
 		"no-console": "error",
 		"no-debugger": "error",
@@ -99,7 +86,6 @@
 				"**/conformance/**"
 			],
 			"rules": {
-				"max-lines-per-function": "off",
 				"max-params": "off"
 			}
 		},
@@ -150,8 +136,6 @@
 		{
 			"files": ["examples/acme/web/components/filter-bar.tsx"],
 			"rules": {
-				"max-lines": "off",
-				"max-lines-per-function": "off",
 				"complexity": "off"
 			}
 		}

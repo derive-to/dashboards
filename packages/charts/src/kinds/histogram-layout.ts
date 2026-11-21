@@ -13,6 +13,7 @@ import {
 	edgesOf,
 	levelsOf,
 	onePoint,
+	sortedOf,
 	spanAcross,
 } from "./histogram-data";
 import { valuePlot } from "./value-plot";
@@ -95,8 +96,9 @@ export function layoutOf(
 		reach: levels,
 		...(options.bins === undefined ? {} : { bins: options.bins }),
 	};
-	const first = plotFor(binsOf(values, { width: env.width, ...asked }), options, env);
-	const bins = binsOf(values, { width: first.plot.width, ...asked });
+	const sorted = sortedOf(values);
+	const first = plotFor(binsOf(sorted, { width: env.width, ...asked }), options, env);
+	const bins = binsOf(sorted, { width: first.plot.width, ...asked });
 	const point = onePoint(bins, options.measure.text);
 	const { plot, axis, place, grid, lane } = plotFor(bins, options, env);
 	const span = spanAcross(bins, { point, levels });

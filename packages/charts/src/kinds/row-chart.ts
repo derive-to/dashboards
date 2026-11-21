@@ -4,6 +4,7 @@ import type { Box } from "../scene/types";
 import { widest } from "../text/measure";
 import { SPACE, TEXT } from "../theme";
 
+export { leftOf, leftOut } from "../marks/more";
 export {
 	rowBar,
 	rowName,
@@ -25,6 +26,8 @@ export const ROW = { most: 34, least: 20, thick: 18, between: 8 };
 /** The most of the width the names take, and the least the marks keep whatever the numbers ask. */
 const NAMES = 0.38;
 const LEAST_MARKS = 40;
+/** The least the marks keep in a chart too narrow for names: numbers come before long bars. */
+export const LEAST_BARE_MARKS = 24;
 
 export type RowFrame = {
 	/** The width the names take, and where the marks may start. */
@@ -35,6 +38,8 @@ export type RowFrame = {
 	/** How many rows fit, and how many are drawn: all, else one less, the last line counting the rest. */
 	fit: number;
 	shown: number;
+	/** The height that draws every row, the same at any height; none when the kind caps the rows. */
+	wants?: number;
 	/** The middle of the row in a slot, and the box of the whole row there. */
 	middle: (slot: number) => number;
 	band: (slot: number) => Box;
@@ -48,6 +53,8 @@ export type RowRule = {
 	most?: number;
 	/** Other words the names' column holds: a title over it. */
 	also?: readonly string[];
+	/** The most rows that may be drawn, whatever room there is: what a kind's marks allow. */
+	cap?: number;
 	/**
 	 * The labels of the rows drawn, given how many are: the first, unless the kind keeps others
 	 * (a row in focus, a closing total). The names' column is as wide as these need, not as wide
@@ -56,6 +63,13 @@ export type RowRule = {
 	labelsOf?: (shown: number) => readonly string[];
 };
 
+/**
+ * The height that draws every row, whatever the height now: the same at every height, so a box
+ * that grows to it draws them all and stays. None when the kind's cap leaves rows out.
+ */
+const wantsFor = (count: number, at: { room: number; cap: number; env: Env }) =>
+	count <= at.cap ? { wants: Math.ceil(at.env.height - at.room + count * ROW.least) } : {};
+
 /** Where the rows named by some labels go. */
 export function rowFrame(labels: readonly string[], rule: RowRule, env: Env): RowFrame {
 	const box = contentBox(env, rule.header);
@@ -63,7 +77,8 @@ export function rowFrame(labels: readonly string[], rule: RowRule, env: Env): Ro
 	const room = Math.max(0, box.height - (rule.above ?? 0) - (rule.below ?? 0));
 	const tallest = rule.most ?? ROW.most;
 	const rowHeight = Math.max(ROW.least, Math.min(tallest, room / Math.max(1, labels.length)));
-	const fit = Math.floor(room / rowHeight);
+	const cap = rule.cap ?? Number.POSITIVE_INFINITY;
+	const fit = Math.min(Math.floor(room / rowHeight), cap);
 	// How many rows fit does not depend on their names, so the names measured are the drawn ones'.
 	const shown = labels.length <= fit ? labels.length : Math.max(0, fit - 1);
 	const words = [...(rule.labelsOf?.(shown) ?? labels.slice(0, shown)), ...(rule.also ?? [])];
@@ -75,6 +90,7 @@ export function rowFrame(labels: readonly string[], rule: RowRule, env: Env): Ro
 		rowHeight,
 		fit,
 		shown,
+		...wantsFor(labels.length, { room, cap, env }),
 		middle: (slot) => top + (slot + 0.5) * rowHeight,
 		band: (slot) => ({ x: 0, y: top + slot * rowHeight, width: env.width, height: rowHeight }),
 	};
@@ -90,18 +106,18 @@ export type Reach = { from: number; to: number; fits: boolean };
 /**
  * Where the marks run: from the names to the right edge, less the room kept past their ends for
  * the numbers written there, on the left too when a mark can run left of zero. The numbers
- * never squeeze the marks under a least width: numbers with no room are left out, and the
- * marks run the whole stretch.
+ * never squeeze the marks under a least width (`least`, 40 pixels unless a kind asks for less):
+ * numbers with no room are left out, and the marks run the whole stretch.
  */
 export function reachOf(
 	frame: RowFrame,
 	texts: readonly string[],
-	at: { env: Env; bothSides?: boolean },
+	at: { env: Env; bothSides?: boolean; least?: number },
 ): Reach {
 	const sides = at.bothSides === true ? 2 : 1;
 	// A number sits `SPACE.value` past its mark; a pixel more keeps it off the picture's edge.
 	const pad = SPACE.value + 1;
-	const cap = (at.env.width - frame.left - pad * sides - LEAST_MARKS) / sides;
+	const cap = (at.env.width - frame.left - pad * sides - (at.least ?? LEAST_MARKS)) / sides;
 	const wanted = Math.ceil(widest(texts, TEXT.value, at.env.measure));
 	// Numbers that have no room are not written, and keep none: the marks take it back.
 	const fits = wanted <= cap;
@@ -160,3 +176,7 @@ export const slotsOf = (kept: readonly Slotted<unknown>[]) => (kept.at(-1)?.slot
  */
 export const hasRoom = (frame: RowFrame, reach: { from: number; to: number }, drawn: boolean) =>
 	drawn && frame.shown > 0 && reach.to - reach.from >= LEAST_PLOT;
+
+/** What a row chart's scene says of the height that draws all its rows. */
+export const wantsOf = (frame: RowFrame): { wants?: number } =>
+	frame.wants === undefined ? {} : { wants: frame.wants };

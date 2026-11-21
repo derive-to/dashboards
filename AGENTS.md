@@ -5,8 +5,10 @@ right. These rules are enforced by CI; this file says what they are and why.
 
 ## Code shape
 
-- **Small files.** A source file stays at or under 250 lines. Split by responsibility.
-- **Small functions.** At most 50 lines, 4 parameters, 3 levels of nesting, complexity 10.
+- **Split by responsibility, not by size.** A file holds one responsibility and a function does
+  one thing; split when a second responsibility appears, never to meet a line count. There is no
+  line or import limit.
+- **Simple functions.** At most 4 parameters, 3 levels of nesting, complexity 10.
 - **Pure core.** `packages/core` has no I/O, no clock, no randomness, no module-level
   mutable state and no classes other than errors. Anything that varies is an argument.
   `pnpm lint:purity` checks this.
@@ -73,7 +75,7 @@ Change it only in a PR of its own; a score moves only when the code moves.
 | `ux-audit` | Real renders in T3 Code’s built-in browser or Aside covering themes, phone, hostile data, keyboard, screen reader, touch, computed contrast, colour blindness, states |
 | `perf-audit` | Measured median and p95 at realistic and large sizes, profiles, complexity, render counts, bundle, a 12-tile dashboard |
 | `spec-audit` | Every claim in a named spec tried against hostile valid input, PASS or FAIL with a repro |
-| `full-audit` | All of the above as independent reviewers in parallel (plus Sol on the spec), grade only or `--fix`, report and hub update |
+| `full-audit` | All of the above as independent reviewers on four models, one of each at a time, grade only or `--fix`, report and hub update |
 
 Run `full-audit` on a PR before it merges and on the whole codebase at the end of each
 milestone; run `eng-audit` alone on a change before pushing to main. Reviewers follow

@@ -1,10 +1,12 @@
-import { cleanTable } from "../data/clean";
-import type { Env, Header, TimeTable } from "../data/types";
+import { checkInput, cleanTable, HEADER, keysOf, NOTES } from "../data/clean";
+import { ChartInputError } from "../data/input-error";
+import type { Env, Header, TimeTable, ValueIn } from "../data/types";
 import type { Scene } from "../scene/types";
 import { OTHER, paintAt, paintsOf } from "../theme";
 import { type LineSeries, lineNodes } from "./line-marks";
 import {
 	type Curve,
+	inFirstUnit,
 	type Naming,
 	namingOf,
 	type TimeNotes,
@@ -33,21 +35,42 @@ export type LineOptions = Header &
 function linesOf(table: TimeTable, options: LineOptions): LineSeries[] {
 	const paints = paintsOf(table.series);
 	const focus = options.focus;
+	// A key that names no series would grey every series: refused, with the keys there are.
+	const keys = table.series.map((s) => s.key);
+	for (const [i, key] of (focus ?? []).entries())
+		if (!keys.includes(key))
+			throw new ChartInputError(
+				`focus[${String(i)}]`,
+				`Expected a series key: ${keys.join(", ")}.`,
+			);
 	return table.series.map((series, i) => {
 		const quiet = focus !== undefined && !focus.includes(series.key);
 		return { series, quiet, color: quiet ? OTHER : paintAt(paints, i) };
 	});
 }
 
+/** The keys lineChart takes: any other is refused, with the one it most likely meant. */
+const KEYS = keysOf<LineOptions>({
+	...HEADER,
+	...NOTES,
+	curve: true,
+	naming: true,
+	wash: true,
+	zero: true,
+	focus: true,
+});
+
 /** A line chart of series over time. */
-export function lineChart(given: TimeTable, options: LineOptions, env: Env): Scene {
-	const table = cleanTable(given);
+export function lineChart(given: TimeTable<ValueIn>, options: LineOptions, env: Env): Scene {
+	checkInput({ what: "table", data: given }, options, env, { known: KEYS });
+	const { table, left } = inFirstUnit(cleanTable(given));
 	const lines = linesOf(table, options);
 	const bright = lines.flatMap((d, i) => (d.quiet ? [] : [i]));
 	return timeChart(
 		{
 			what: "Line chart",
 			table,
+			left,
 			header: options,
 			notes: options,
 			paints: lines.map((d) => d.color),

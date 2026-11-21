@@ -1,6 +1,6 @@
-import { finiteRange } from "../data/clean";
+import { checkInput, finiteRange, HEADER, keysOf } from "../data/clean";
 import { percentText } from "../data/format";
-import type { Env, Header, Measure, Reference, Value } from "../data/types";
+import type { Env, Header, Measure, Reference, ValueIn } from "../data/types";
 import { bare, headerNodes, roomy as plotFits } from "../layout/frame";
 import type { Scene } from "../scene/types";
 import { seriesPaint } from "../theme";
@@ -26,12 +26,23 @@ export type HistogramOptions = Header & {
 	slot?: number;
 };
 
+/** The keys histogramChart takes: any other is refused, with the one it most likely meant. */
+const KEYS = keysOf<HistogramOptions>({
+	...HEADER,
+	measure: true,
+	bins: true,
+	references: true,
+	highlight: true,
+	slot: true,
+});
+
 /** A histogram of some values: how many fall in each bin of one measure. */
 export function histogramChart(
-	given: readonly Value[],
+	given: readonly ValueIn[],
 	options: HistogramOptions,
 	env: Env,
 ): Scene {
+	checkInput({ what: "values", data: given }, options, env, { known: KEYS, needs: ["measure"] });
 	const values = finiteOf(given);
 	const highlight = finiteRange(options.highlight);
 	const layout = layoutOf(values, options, env);

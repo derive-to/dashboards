@@ -1,4 +1,4 @@
-import type { DrillSummary } from "@derive-to/dashboards-core";
+import type { DrillSummary, ResolvedRange } from "@derive-to/dashboards-core";
 import { useDashboards } from "../context";
 import { formatCell } from "../format";
 import { formatPeriod } from "../format-time";
@@ -32,11 +32,11 @@ export function TrendPeriod({
 	return <span className="dd-drill-range">{summary && !selected ? window(period) : period}</span>;
 }
 
-function Period({ summary }: { summary: DrillSummary }) {
+function Period({ summary, range }: { summary: DrillSummary; range: ResolvedRange | undefined }) {
 	const format = useDashboards();
 	const { messages } = format;
-	if (summary.range === undefined) return null;
-	const period = formatPeriod(summary.range, format, summary.receipt.calendar.timezone);
+	if (range === undefined) return null;
+	const period = formatPeriod(range, format, summary.receipt.calendar.timezone);
 	return (
 		<p className="dd-drill-period">
 			{summary.previous === true ? messages.drillEarlier(period) : period}
@@ -47,10 +47,12 @@ function Period({ summary }: { summary: DrillSummary }) {
 /** The notes under the value: the period before, a moved value (the viewer's own link only), a shared link's limits. */
 export function Notes({
 	summary,
+	period,
 	value,
 	onRefresh,
 }: {
 	summary: DrillSummary;
+	period?: ResolvedRange | undefined;
 	value: string;
 	onRefresh: () => void;
 }) {
@@ -64,7 +66,7 @@ export function Notes({
 
 	return (
 		<>
-			<Period summary={summary} />
+			<Period summary={summary} range={period ?? summary.range} />
 			{previous !== undefined && previous !== value ? (
 				<p className="dd-tile-note" role="status">
 					{messages.drillMoved(value, previous)}{" "}

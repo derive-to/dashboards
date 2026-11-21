@@ -1,34 +1,105 @@
-import { describe, expect, it } from "vitest";
-import { planOf } from "../src/plan";
-import { sameTable } from "../src/Reader";
-import { tileEnv, tileProps } from "./answer-parts";
-import { weekly, weeklyByStatus } from "./answers";
+import {
+	type HoverStop,
+	measure,
+	multiplesChart,
+	type Scene,
+	tableMeasure,
+	timeBuckets,
+} from "@derive-to/dashboards-charts";
+import { cleanup, render } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { SceneTable, sameTable } from "../src/Reader";
+import { readTable } from "../src/table";
+import { planOf, tileEnv, tileProps } from "./answer-parts";
+import { weekly } from "./answers";
+import { SCENE } from "./scenes";
 
-// The hidden table is most of a chart's elements. A chart that changes size is drawn again, and
-// its table says the same words as before, so it is not made again: only a scene whose table
-// would read differently makes a new one.
+// The hidden table is most of a chart's elements. Law: drawing it costs one page, whatever the
+// size of the chart. A chart drawn again at a new size reads the values of the one page it shows
+// (at most 512 cells), never the whole table, and never compares the whole table with the last.
 
-/** A line tile's scene for an answer at a width. */
-function at(width: number, of = weekly) {
-	const plan = planOf(tileProps(of, "line"), "line");
-	if (plan === undefined) throw new Error("The answer has no value to draw.");
-	return plan.draw(tileEnv({ width, height: 280 }));
+afterEach(cleanup);
+
+/** A scene of so many stops of 12 series, counting how many stops' values are read. */
+function counted(stops: number) {
+	const reads = { count: 0 };
+	const columns = Array.from({ length: 12 }, (_c, i) => ({ key: `s${i}`, label: `Series ${i}` }));
+	const stop = (r: number): HoverStop => ({
+		key: String(r),
+		title: `Day ${r}`,
+		x: r,
+		y: 0,
+		get items() {
+			reads.count += 1;
+			return columns.map((c, i) => ({
+				...c,
+				value: String(r + i),
+				color: "--dd-series-1",
+				x: r,
+				y: i,
+			}));
+		},
+	});
+	const scene = (): Scene => ({
+		...SCENE,
+		hover: { snap: "x", columns, stops: Array.from({ length: stops }, (_s, r) => stop(r)) },
+	});
+	return { reads, scene };
 }
 
-/** Whether two tables would be made from the same words, one captioned "Tasks". */
-const same = (a: ReturnType<typeof at>, b: ReturnType<typeof at>, caption = "Tasks") =>
-	sameTable({ scene: a, caption }, { scene: b, caption: "Tasks" });
-
-describe("the hidden table of a chart drawn again", () => {
-	it("is the same table at another size: its words did not change", () => {
-		expect(at(480)).not.toBe(at(520));
-		expect(same(at(480), at(520))).toBe(true);
+describe("law: the hidden table costs one page", () => {
+	it.each([100, 10_000])("of %i stops, it reads the values of one page", (stops) => {
+		const { reads, scene } = counted(stops);
+		render(<SceneTable scene={scene()} caption="Visits" />);
+		// A page of 12 columns holds 512 / 12 = 42 rows.
+		expect(reads.count).toBeLessThanOrEqual(42);
 	});
 
-	it("is another table when its values, its caption or its word for no value change", () => {
-		expect(same(at(480), at(480, weeklyByStatus))).toBe(false);
-		expect(same(at(480), at(480), "Hours")).toBe(false);
+	it("drawn again for a new scene (a new size), reads one page again, not the table", () => {
+		const { reads, scene } = counted(10_000);
+		const { rerender } = render(<SceneTable scene={scene()} caption="Visits" />);
+		const first = reads.count;
+		rerender(<SceneTable scene={scene()} caption="Visits" />);
+		expect(reads.count - first).toBeLessThanOrEqual(42);
+	});
+});
+
+describe("the hidden table of a chart drawn again", () => {
+	/** A line tile's scene for an answer at a width. */
+	function at(width: number) {
+		const plan = planOf(tileProps(weekly, "line"), "line");
+		if (plan === undefined) throw new Error("The answer has no value to draw.");
+		return plan.draw(tileEnv({ width, height: 280 }));
+	}
+
+	it("is drawn again when its scene, its caption or its word for no value change", () => {
 		const scene = at(480);
+		expect(sameTable({ scene }, { scene })).toBe(true);
+		expect(sameTable({ scene: at(480) }, { scene: at(520) })).toBe(false);
+		expect(sameTable({ scene, caption: "Tasks" }, { scene, caption: "Hours" })).toBe(false);
 		expect(sameTable({ scene }, { scene, noValue: "–" })).toBe(false);
+	});
+});
+
+describe("the hidden table of small multiples with no room for every series", () => {
+	it("holds every series, those not drawn with their values too", () => {
+		const visits = measure("Visits");
+		const scene = multiplesChart(
+			{
+				x: timeBuckets("2026-01-01", { grain: "month", count: 2 }),
+				series: Array.from({ length: 7 }, (_s, i) => ({
+					key: `s${i}`,
+					label: `Team ${i}`,
+					measure: visits,
+					values: [10 + i, 12 + i],
+				})),
+			},
+			{},
+			{ width: 400, height: 240, measure: tableMeasure },
+		);
+		expect(scene.left?.length).toBeGreaterThan(0);
+		const table = readTable(scene);
+		expect(table.columns).toHaveLength(7);
+		expect(table.row(0)?.cells.filter((cell) => cell !== undefined)).toHaveLength(7);
 	});
 });

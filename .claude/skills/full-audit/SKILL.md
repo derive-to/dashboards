@@ -1,6 +1,6 @@
 ---
 name: full-audit
-description: Run the full Derive Dashboards audit: eng, dx, ux, perf and spec as independent reviewers in parallel (Opus subagents, plus Sol through t3 for the spec), held to one fixed bar; grade only by default, --fix to fix and regrade up to three rounds; writes docs/audits/ and updates the Derive audits hub. Use for "full audit", "audit PR 13", "grade everything", "is this ready to merge".
+description: Run the full Derive Dashboards audit: eng, dx, ux, perf and spec as independent reviewers on four models (Opus, Sonnet, Sol, Terra), one of each at a time, held to one fixed bar; grade only by default, --fix to fix and regrade up to three rounds; writes docs/audits/ and updates the Derive audits hub. Use for "full audit", "audit PR 13", "grade everything", "is this ready to merge".
 argument-hint: "[diff [base] | pr <n> | branch <name> | codebase] [--fix] [--spec <ref>]"
 ---
 

@@ -20,9 +20,12 @@ export const lastAt = (values: readonly (number | null)[]) =>
 
 /**
  * The identity of a thing in two parts: a series and a bucket, a row and a column. Written so
- * no two pairs can read alike, whatever is in their parts: a label may hold any character.
+ * no two pairs can read alike, whatever is in their parts: a label may hold any character. The
+ * first part's length leads ("2:r0c19"), so where it ends is known, and nothing is escaped: a
+ * picture writes the key on every cell.
  */
-export const pairKey = (first: string, second: string) => JSON.stringify([first, second]);
+export const pairKey = (first: string, second: string) =>
+	`${String(first.length)}:${first}${second}`;
 
 /**
  * Rows in ranked order: those with a value to rank by first, largest first, then those with

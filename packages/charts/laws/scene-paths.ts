@@ -58,8 +58,11 @@ function passes(run: Run, p: Vertex, slack: number): boolean {
 	});
 }
 
-/** How far a point may be from a path and be on it: a path's numbers are written to a thousandth. */
-export const PATH_SLACK = 1e-3;
+/**
+ * How far a point may be from a path and be on it: a path's numbers are written to a tenth, so
+ * each is off by at most a twentieth, and a point by that across and down.
+ */
+export const PATH_SLACK = 0.05 * Math.SQRT2 + 1e-9;
 
 /** The points no path passes through, nor any dot is centred on. */
 export function offPaths(
@@ -77,9 +80,10 @@ export function offPaths(
 
 /** Every point a path passes through, by the x it is at: what a band is made of at each stop. */
 export function verticesAt(d: string, x: number): number[] {
-	return runsOf(d).flatMap((run) =>
-		run.vertices.flatMap((v) => (Math.abs(v.x - x) <= PATH_SLACK ? [v.y] : [])),
-	);
+	const all = runsOf(d).flatMap((run) => run.vertices);
+	// The nearest place across the path writes, within its rounding: a neighbour may be nearly as near.
+	const near = Math.min(...all.map((v) => Math.abs(v.x - x)));
+	return near > PATH_SLACK ? [] : all.flatMap((v) => (Math.abs(v.x - x) === near ? [v.y] : []));
 }
 
 /** A piece of a run: the way from one point it passes through to the next, and the control points that bend it (none for a straight piece). */

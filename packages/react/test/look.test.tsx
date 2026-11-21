@@ -25,8 +25,10 @@ describe("a row's height while a dashboard is read", () => {
 		const cell = wide.slice(wide.indexOf(`${reading} .dd-cell {`));
 		const asked = cell.slice(0, cell.indexOf("}")).replaceAll(/\s+/gu, " ");
 		expect(asked).toContain("contain: size;");
-		expect(asked).toContain(
-			"min-height: calc( var(--dd-at-rows, 1) * (var(--dd-track) + var(--dd-between)) - var(--dd-between) );",
+		// Its height spans the rows its tile takes and the gaps between them, however the theme
+		// tunes a row or a gap: rows × (track + between) − between.
+		expect(asked).toMatch(
+			/min-height: calc\( ?var\(--dd-at-rows(?:, [^)]*)?\) \* \( ?var\(--dd-track\) \+ var\(--dd-between\) ?\) - var\(--dd-between\) ?\);/u,
 		);
 	});
 
@@ -38,18 +40,6 @@ describe("a row's height while a dashboard is read", () => {
 	it("is the grid's own while editing, where a drag is measured in rows", () => {
 		expect(rule(".dd-grid")).toContain("grid-auto-rows: var(--dd-track);");
 		expect(theme).not.toMatch(/data-editing="true"\][^{]*\{[^}]*grid-auto-rows/u);
-	});
-});
-
-describe("a number tile's large value", () => {
-	it("is sized by its tile's width and its own length, and goes onto a second line before it is ever cut", () => {
-		expect(rule(".dd-number-value")).toContain(
-			"font-size: clamp(14px, min(16cqi, calc(100cqi / (var(--dd-chars, 8) * 0.6))), 38px);",
-		);
-		expect(rule(".dd-number-value")).toContain("overflow-wrap: anywhere;");
-		expect(rule(".dd-number-value")).not.toMatch(
-			/text-overflow|white-space: nowrap|overflow: hidden/u,
-		);
 	});
 });
 

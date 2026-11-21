@@ -1,7 +1,7 @@
 import { keyOf } from "../data/rows";
 import type { Env, Measure } from "../data/types";
 import type { Paint, SceneNode } from "../scene/types";
-import { fitOrNone, fitText } from "../text/measure";
+import { fitOrNone, fitted, wholeOf } from "../text/measure";
 import { LINE, MARK, MUTED, SPACE, SURFACE, TEXT } from "../theme";
 import type { GridOptions } from "./grid";
 import type { GridData } from "./grid-data";
@@ -38,8 +38,26 @@ function columnNames(data: GridData, layout: GridLayout, env: Env): Word[] {
 	const first = cut(names[0]);
 	const last = cut(names.length > 1 ? names.at(-1) : undefined);
 	return [
-		...(first === undefined ? [] : [{ text: first, x: plot.x, anchor: "start" as const }]),
-		...(last === undefined ? [] : [{ text: last, x: plot.x + plot.width, anchor: "end" as const }]),
+		...(first === undefined
+			? []
+			: [
+					{
+						text: first,
+						...wholeOf(first, names[0] ?? first),
+						x: plot.x,
+						anchor: "start" as const,
+					},
+				]),
+		...(last === undefined
+			? []
+			: [
+					{
+						text: last,
+						...wholeOf(last, names.at(-1) ?? last),
+						x: plot.x + plot.width,
+						anchor: "end" as const,
+					},
+				]),
 	];
 }
 
@@ -47,16 +65,16 @@ function columnNames(data: GridData, layout: GridLayout, env: Env): Word[] {
 export function heads(data: GridData, options: GridOptions, at: GridAt): SceneNode[] {
 	const { layout, env } = at;
 	const { names } = layout.frame;
-	const fit = (text: string, room: number) => fitText(text, room, TEXT.tick, env.measure);
+	const fit = (text: string, room: number) => fitted(text, room, TEXT.tick, env.measure);
 	const titles: Word[] = [
 		...(options.rowTitle === undefined
 			? []
-			: [{ text: fit(options.rowTitle, names), x: 0, anchor: "start" as const }]),
+			: [{ ...fit(options.rowTitle, names), x: 0, anchor: "start" as const }]),
 		...(options.sizeTitle === undefined
 			? []
 			: [
 					{
-						text: fit(options.sizeTitle, layout.sizes - SIZE_ROOM),
+						...fit(options.sizeTitle, layout.sizes - SIZE_ROOM),
 						x: names + layout.sizes,
 						anchor: "end" as const,
 					},
@@ -133,14 +151,22 @@ export const colorOf = (cell: Cell, at: Pick<GridAt, "own" | "negative" | "mixed
 	at.mixed && cell.value < 0 ? at.negative : at.own;
 
 /**
+ * How strong a cell's hue is, from the palest to `deepest`, for its shade from 0 to 1: eased
+ * (`MARK.heatEase`), so low values lie further apart than high ones. A hue thinly laid over a
+ * surface, most of all a dark one, changes least where it is faintest, and a grid's low cells
+ * would otherwise read as one.
+ */
+export const strengthOf = (shade: number, deepest: number) =>
+	MARK.palest + (deepest - MARK.palest) * shade ** MARK.heatEase;
+
+/**
  * How a cell is filled: its colour, as strong as its value is high. A cell with its number on
  * it stops short of the full hue, so the ink reads on every cell in a light and a dark theme,
  * which the palette law holds it to.
  */
 function shadeOf(cell: Cell, at: GridAt) {
-	const deepest = at.layout.numbers ? at.deepest : MARK.deepestBare;
-	const opacity = MARK.palest + (deepest - MARK.palest) * at.shade(cell.value);
-	return { fill: colorOf(cell, at), opacity };
+	const deepest = at.layout.write === undefined ? MARK.deepestBare : at.deepest;
+	return { fill: colorOf(cell, at), opacity: strengthOf(at.shade(cell.value), deepest) };
 }
 
 /**
@@ -149,22 +175,22 @@ function shadeOf(cell: Cell, at: GridAt) {
  */
 export function cellNodes(cell: Cell, at: GridAt): SceneNode[] {
 	const { box } = cell;
-	const text = at.measure.tick(cell.value);
+	const { write } = at.layout;
 	return [
 		{ kind: "rect", part: "cell", key: cell.key, ...box, radius: MARK.round, ...shadeOf(cell, at) },
-		...(at.layout.numbers
-			? [
+		...(write === undefined
+			? []
+			: [
 					{
 						kind: "text" as const,
 						part: "value" as const,
 						x: box.x + box.width / 2,
 						y: box.y + box.height / 2,
-						text,
+						text: write(cell),
 						...TEXT.value,
 						anchor: "middle" as const,
 						baseline: "middle" as const,
 					},
-				]
-			: []),
+				]),
 	];
 }

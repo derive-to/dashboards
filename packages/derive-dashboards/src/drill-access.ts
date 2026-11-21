@@ -13,9 +13,10 @@ import {
 	pathFields,
 	type Readable,
 	stepMembers,
-} from "@derive-to/dashboards-core/engine";
+} from "@derive-to/dashboards-core/internal";
 import type { Opened } from "./drill-open";
 import { type Answered, DEFAULT_QUANTUM, type Execution, execute } from "./execute";
+import { allows } from "./grant";
 import { HttpError } from "./http";
 
 // Who may read what in a drill (Rules, section 4). A drill reads more than its tile showed: a
@@ -59,9 +60,7 @@ export function mayRead(o: Opened, member: string): Promise<boolean> {
 	const { principal } = o.scope;
 	const answer =
 		principal.channel === "user"
-			? Promise.resolve(
-					o.x.rt.options.access.can(principal.viewer, "view", { kind: "member", id: member }),
-				)
+			? allows(o.x.rt.options.access, principal.viewer, "view", { kind: "member", id: member })
 			: Promise.resolve(false);
 	o.reads.set(member, answer);
 	return answer;
@@ -123,8 +122,7 @@ export async function readableColumns(o: Opened, source: string, names: readonly
 export function mayList(o: Opened, source: string): Promise<boolean> {
 	const { principal } = o.scope;
 	if (principal.channel !== "user") return Promise.resolve(false);
-	const can = o.x.rt.options.access.can;
-	return Promise.resolve(can(principal.viewer, "view", { kind: "records", source }));
+	return allows(o.x.rt.options.access, principal.viewer, "view", { kind: "records", source });
 }
 
 /** Label the offered dimensions in the same context as the result columns. */

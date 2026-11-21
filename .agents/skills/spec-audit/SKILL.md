@@ -5,7 +5,7 @@ description: >
   (a Derive artifact, a PR body, a docs page, gallery captions), try to break each with hostile
   valid input through the public API, and record PASS or FAIL with a runnable repro for each.
   95 means every claim survives hostile valid input. Use for "spec audit", "build vs spec",
-  "does it do what the PR says", or as one reviewer of full-audit (run by Opus and by Sol).
+  "does it do what the PR says", or as one reviewer of full-audit (run by a subagent and by Sol).
 metadata:
   argument-hint: "[diff [base] | pr <n> | branch <name> | codebase] --spec <derive id | pr | path>"
 ---

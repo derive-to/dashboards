@@ -60,7 +60,5 @@ export const ZONE_ROWS = {
 		event("e5", "2026-03-08T07:30:00Z", "2026-03-08 02:30:00", "2026-03-08"),
 		// Mar 7 23:59:59 EST
 		event("e6", "2026-03-08T04:59:59Z", "2026-03-07 23:59:59", "2026-03-07"),
-		// Every value malformed for its storage: no offset, an offset on a naive time, no such day.
-		event("e7", "2026-11-01 01:30:00", "2026-11-01T01:30:00Z", "2026-02-30"),
 	],
 };

@@ -36,6 +36,12 @@ const model = defineModel({
 				hours: { kind: "sum", of: "hours", numeric: { scale: 2, stored: "decimal" }, merge: "sum" },
 				p90: { kind: "percentile", of: "hours", p: 90, merge: "none" },
 				wait: { kind: "percentile", of: "wait_seconds", p: 50, merge: "none", format: "duration" },
+				cycle: {
+					kind: "percentile",
+					of: { elapsed: { start: "createdAt", end: "closedAt" } },
+					p: 50,
+					merge: "none",
+				},
 				spend: {
 					kind: "sum",
 					of: "cents",
@@ -47,6 +53,7 @@ const model = defineModel({
 			},
 			dimensions: {
 				createdAt: { kind: "time", column: "created_at", storage: "timestamptz" },
+				closedAt: { kind: "time", column: "closed_at", storage: "timestamptz" },
 				done: { kind: "boolean", column: "done" },
 			},
 		},
@@ -61,29 +68,16 @@ describe("result columns", () => {
 			measures: [{ id: "m1", measure: "task.wait" }],
 		});
 		expect(wait).toMatchObject({ format: "duration", type: "float" });
+		expect(wait?.unit).toBeUndefined();
 	});
 
-	it("say a measure adds up exactly when the model merges it by a sum, and a calc by its formula", () => {
-		const columns = resultColumns(model, {
+	it("read a measure over an elapsed as a duration in the microseconds it counts", () => {
+		const [cycle] = resultColumns(model, {
 			kind: "aggregate",
 			source: "task",
-			measures: [
-				{ id: "m1", measure: "task.count" },
-				{ id: "m2", measure: "task.p90" },
-				{ id: "m3", measure: "task.wait" },
-			],
-			calc: [
-				{ id: "c1", formula: { ref: "m1" } },
-				{ id: "c2", formula: { ref: "m2" } },
-			],
+			measures: [{ id: "m1", measure: "task.cycle" }],
 		});
-		expect(columns.map((column) => [column.id, column.additive])).toEqual([
-			["m1", true],
-			["m2", false],
-			["m3", false],
-			["c1", true],
-			["c2", false],
-		]);
+		expect(cycle).toMatchObject({ format: "duration", unit: "microsecond" });
 	});
 
 	it("label and type each column from the model, in row order", () => {

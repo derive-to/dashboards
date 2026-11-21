@@ -1,4 +1,4 @@
-import { keyOf, type ScatterPoint, type Scene, SURFACE } from "../src/index";
+import { keyOf, type ScatterPoint, type Scene, SURFACE, type Value } from "../src/index";
 import { settled } from "./arbitraries";
 import { dots, plottable } from "./scatter-dots";
 import { noValueSaid } from "./scene";
@@ -20,14 +20,14 @@ const hollow = (d: Dot) => d.fill === SURFACE;
 const PLAIN = 4;
 
 /** Whether a point can be plotted and has no size: in a sized chart, a dot drawn hollow. */
-const sizeless = (p: ScatterPoint) => settled(p.size ?? null) === null;
+const sizeless = (p: ScatterPoint<Value>) => settled(p.size ?? null) === null;
 
 /**
  * Each sized point with the radius of a filled dot of its key: among points that share a key,
  * the smallest size with the smallest dot, so dots that share a key need not be told apart. A
  * point with no size is drawn hollow, apart from the sizes (`sizelessHollow`).
  */
-function sizesAndRadii(scene: Scene, points: readonly ScatterPoint[]) {
+function sizesAndRadii(scene: Scene, points: readonly ScatterPoint<Value>[]) {
 	const drawn = Map.groupBy(
 		dots(scene).filter((d) => !hollow(d)),
 		(d) => d.key,
@@ -47,7 +47,7 @@ function sizesAndRadii(scene: Scene, points: readonly ScatterPoint[]) {
  * given, the value 95% of the way along them in order, between two of them in proportion. One
  * for sizes that are all zero.
  */
-function capOf(points: readonly ScatterPoint[]): number {
+function capOf(points: readonly ScatterPoint<Value>[]): number {
 	const sizes = plottable(points)
 		.flatMap((p) => settled(p.size ?? null) ?? [])
 		.map((size) => Math.max(0, size))
@@ -66,7 +66,7 @@ function capOf(points: readonly ScatterPoint[]): number {
  * the rest are on are each a fault. A scatter that does not say so draws every dot one size
  * (`saysWhatItSizes`).
  */
-export function sizesOff(scene: Scene, points: readonly ScatterPoint[]): string[] {
+export function sizesOff(scene: Scene, points: readonly ScatterPoint<Value>[]): string[] {
 	if (!scene.summary.includes("sized by")) return [];
 	const cap = capOf(points);
 	const pairs = sizesAndRadii(scene, points);
@@ -86,7 +86,7 @@ export function sizesOff(scene: Scene, points: readonly ScatterPoint[]): string[
  * at the plain dot's radius (`PLAIN`), no point with a size is, and the summary counts them; where it does not, no dot is hollow and none is counted.
  * Each key whose dots break it, and the count the summary gives when it is not the count owed.
  */
-export function sizelessHollow(scene: Scene, points: readonly ScatterPoint[]): string[] {
+export function sizelessHollow(scene: Scene, points: readonly ScatterPoint<Value>[]): string[] {
 	const sized = scene.summary.includes("sized by");
 	const due = Map.groupBy(
 		plottable(points).filter((p) => sized && sizeless(p)),

@@ -11,7 +11,7 @@ const MONTHS: Partial<Record<Grain, number>> = { month: 1, quarter: 3, year: 12 
  * Months clamp to the end of a shorter month (March 31 back one month is the end of February).
  */
 export function shiftInstant(instant: Micros, unit: Grain, n: number, calendar: Calendar): Micros {
-	if (unit === "hour") return instant + n * MICROS_PER_HOUR;
+	if (unit === "hour") return instant + BigInt(n) * MICROS_PER_HOUR;
 	const local = zonedAt(instant, calendar.timezone);
 	const months = MONTHS[unit];
 	if (months !== undefined) return microsOf(local.add({ months: months * n }));

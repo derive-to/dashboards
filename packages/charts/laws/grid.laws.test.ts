@@ -1,6 +1,6 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { type GridData, gridChart, keyOf, pairKey, type Scene } from "../src/index";
+import { type GridData, gridChart, keyOf, pairKey, type Scene, type Value } from "../src/index";
 import { numbers, roomyEnvs, settled, unfinite } from "./arbitraries";
 import { cellsOffData, outlinesOff } from "./drawn-rows";
 import { grids } from "./grid-cases";
@@ -10,7 +10,7 @@ import { type Drawn, sceneLaws } from "./scene-laws";
 import { paintsOff, palette } from "./scene-reads";
 
 /** The keys of the cells a grid must draw: those with a value, in the rows it had room for. */
-function valuedCells(data: GridData, shown: number): string[] {
+function valuedCells(data: GridData<Value>, shown: number): string[] {
 	return data.rows
 		.slice(0, shown)
 		.flatMap((row, r) =>
@@ -21,7 +21,7 @@ function valuedCells(data: GridData, shown: number): string[] {
 }
 
 /** The keys of every place of the rows a grid had room for, row by row: valued or not. */
-const placesOf = (data: GridData, shown: number): string[] =>
+const placesOf = (data: GridData<Value>, shown: number): string[] =>
 	data.rows
 		.slice(0, shown)
 		.flatMap((row) => data.columns.map((column) => pairKey(keyOf(row), keyOf(column))));
@@ -30,7 +30,7 @@ const placesOf = (data: GridData, shown: number): string[] =>
  * A grid of as many rows as `firsts`, each with a value: its first cell's, the rest as given.
  * A grid given no columns is given one.
  */
-function fewRows(given: GridData, firsts: readonly number[]): GridData {
+function fewRows(given: GridData<Value>, firsts: readonly number[]): GridData<Value> {
 	return {
 		rows: firsts.map((_v, r) => ({ label: `Row ${String(r)}`, ...given.rows[r] })),
 		columns: given.columns.length === 0 ? [{ label: "One" }] : given.columns,
@@ -232,14 +232,14 @@ const oddRange = (end: number, odd: number, low: boolean): [number, number] =>
 	low ? [odd, end] : [end, odd];
 
 /** Whether a grid has a value in any of its cells. */
-const anyCell = (data: GridData) =>
+const anyCell = (data: GridData<Value>) =>
 	data.values.some((row) => row.some((value) => settled(value) !== null));
 
 /**
  * The grid with its first rows empty, all but the last that has a value: so its first rows to
  * fit may have none while a row past them does. `at` picks how many are emptied.
  */
-function blankedFirst(data: GridData, at: number): GridData {
+function blankedFirst(data: GridData<Value>, at: number): GridData<Value> {
 	const last = data.values.findLastIndex((row) => row.some((value) => settled(value) !== null));
 	const count = last <= 0 ? 0 : at % (last + 1);
 	return {

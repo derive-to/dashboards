@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { areaDraws, type FunnelStep, funnelChart, gridChart, measure } from "../src/index";
+import {
+	areaDraws,
+	type FunnelStep,
+	funnelChart,
+	gridChart,
+	measure,
+	type Value,
+} from "../src/index";
 import { env, stopsOf, table } from "./helpers";
 
 // What a chart writes of a value a float cannot hold, and of a share too small for its tenths:
@@ -10,7 +17,7 @@ const people = measure("People", { whole: true });
 
 /** Two amounts one float stands for (2 to the 53rd), each with the text its answer writes. */
 const EXACT = ["$9,007,199,254,740,993.25", "$9,007,199,254,740,992.75"] as const;
-const steps: FunnelStep[] = [
+const steps: FunnelStep<Value>[] = [
 	{ label: "Billed", value: 9_007_199_254_740_992, text: EXACT[0] },
 	{ label: "Paid", value: 9_007_199_254_740_992, text: EXACT[1] },
 ];
@@ -40,7 +47,7 @@ describe("a value the host has its own text for", () => {
 });
 
 describe("a funnel's share that is not nothing", () => {
-	it("is never written as nothing: three of a million went on, not 0%", () => {
+	it("is never written as nothing: three of a million went on, not 0%, but 0.0003%", () => {
 		const scene = funnelChart(
 			[
 				{ label: "Visited", value: 1_000_000 },
@@ -49,7 +56,7 @@ describe("a funnel's share that is not nothing", () => {
 			{ measure: people },
 			env,
 		);
-		expect(stopsOf(scene)[1]?.items[0]?.aside).toBe("<0.1% of the first step");
+		expect(stopsOf(scene)[1]?.items[0]?.aside).toBe("0.0003% of the first step");
 		expect(scene.summary).not.toContain(" 0%");
 	});
 });

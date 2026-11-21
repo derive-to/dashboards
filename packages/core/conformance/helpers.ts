@@ -5,6 +5,7 @@ import type {
 	LockEntry,
 	Model,
 	Principal,
+	Unread,
 	WireQuery,
 } from "../src/index";
 import type { DataRow } from "../src/oracle/index";
@@ -38,6 +39,8 @@ export type ConformanceCase = {
 					range: { from: string; to: string };
 				};
 				unreadable?: true;
+				/** Stored values the query read past because they did not read, by column. */
+				unread?: readonly Unread[];
 		  }
 		| { error: string };
 };

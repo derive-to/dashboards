@@ -2,11 +2,16 @@ import { useState } from "react";
 import { useDashboards } from "./context";
 import type { DashboardProps } from "./Dashboard";
 import { DrillSide } from "./drill/board";
-import { EditBar } from "./EditBar";
-import { HistoryPanel, VersionBar } from "./History";
+import { lazyPart } from "./lazy";
 import { PublishedNotice } from "./Notice";
-import { ReviewPanel } from "./ReviewPanel";
 import type { Board } from "./useBoard";
+
+// The parts an editor opens: a viewer who only reads never downloads them. The package exports
+// these, so a bundler keeps them out of the first load.
+export const EditBar = lazyPart(async () => (await import("./EditBar")).EditBar);
+export const ReviewPanel = lazyPart(async () => (await import("./ReviewPanel")).ReviewPanel);
+export const HistoryPanel = lazyPart(async () => (await import("./History")).HistoryPanel);
+export const VersionBar = lazyPart(async () => (await import("./History")).VersionBar);
 
 /** The notice after a publish; its Undo restores the version before as the next one. */
 function Published({ board, props }: { board: Board; props: DashboardProps }) {

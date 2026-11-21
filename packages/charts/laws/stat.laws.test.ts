@@ -1,6 +1,6 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { measure, type StatOptions, statChart, type TimeTable } from "../src/index";
+import { measure, type StatOptions, statChart, type TimeTable, type Value } from "../src/index";
 import {
 	anySlots,
 	envs,
@@ -63,15 +63,18 @@ const roomy = stats.filter(
 	({ table, env }) => whole(table) && env.width >= ROOMY && env.height >= ROOMY,
 );
 
+/** A stat's options as these laws give them: numbers, never decimal text. */
+type NumberStat = StatOptions & { value: Value; against?: Value };
+
 /** The stat's options with every number that is not finite taken as missing. */
-const settledStat = ({ against, ...options }: StatOptions): StatOptions => ({
+const settledStat = ({ against, ...options }: NumberStat): NumberStat => ({
 	...options,
 	value: settled(options.value),
 	...(against === undefined ? {} : { against: settled(against) }),
 });
 
 /** The ways a number may be written: the host's own text when it says something, else the measure's, whole or short. */
-function writings(options: StatOptions): string[] {
+function writings(options: NumberStat): string[] {
 	const value = settled(options.value);
 	if (value === null) return [];
 	const own = options.text === undefined || options.text === "" ? [] : [options.text];
@@ -198,4 +201,4 @@ const shares = fc.oneof(
 const SHARE = measure("Share", { percent: true });
 
 /** How many numbers the stat has none of: one when its number is missing. */
-const missingCount = (options: StatOptions) => (settled(options.value) === null ? 1 : 0);
+const missingCount = (options: NumberStat) => (settled(options.value) === null ? 1 : 0);

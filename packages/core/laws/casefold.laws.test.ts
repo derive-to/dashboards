@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { fold, foldingPairs } from "../src/index";
-import { foldingOnto } from "../src/value/casefold";
+import { fold } from "../src/index";
+import { foldingOnto, foldingPairs } from "../src/value/casefold";
 
 describe("Unicode simple case folding", () => {
 	it("is idempotent on every code point the table changes", () => {

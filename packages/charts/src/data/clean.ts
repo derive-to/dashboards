@@ -1,28 +1,266 @@
+import { cellDigits, didYouMean } from "@derive-to/dashboards-core";
 import { ChartInputError } from "./input-error";
 import { otherLast } from "./rows";
-import type { Series, TimeTable, Value } from "./types";
+import type { Measure, Series, TimeTable, Value, ValueIn } from "./types";
 
-// A number that is not finite (a division by zero upstream, a failed parse) is not a value a
-// chart can draw. Every kind reads its data through here, so such a number is treated as
-// missing: its place is left empty, and it never reaches a scale or a path.
+// Every kind reads its data through here. NaN (a failed parse upstream) is treated as missing:
+// its place is left empty. Any other number that is not finite is refused at its path, so it
+// never reaches a scale or a path, nor reads as "no value".
 
-/** The value when it can be drawn, else none. */
-export function drawable(value: unknown): Value {
-	if (value === null || value === undefined) return null;
-	if (typeof value !== "number")
+/**
+ * A path from where a value was given: the field as the caller wrote it, with a `#` for each
+ * index, each replaced by the next index (`rows[#].value` and 3 is `rows[3].value`).
+ */
+const pathOf = (field: string, indices: readonly number[]) => {
+	let next = 0;
+	return field.replaceAll("#", () => String(indices[next++] ?? "#"));
+};
+
+// The one input check, at every public entry: what a JS caller (or a cast) sends that is not the
+// shape a chart takes is refused here, with a `ChartInputError` naming the path to fix, before
+// any of it is read. Values are checked as they are read (`drawable`), where their path is.
+// Written here rather than in Zod, the input standard: the charts bundle no Zod (core's schemas
+// are the server's), and `zod/mini` for these shapes alone measured 15 kB minified, 5.3 kB
+// gzipped, more than three times this whole file (4.4 kB minified).
+
+/** A check of one part of the input, at its path. */
+type Check = (value: unknown, field: string) => void;
+
+const at = (field: string, key: string | number) =>
+	typeof key === "number" ? `${field}[${String(key)}]` : field === "" ? key : `${field}.${key}`;
+const is =
+	(test: (value: unknown) => boolean, what: string): Check =>
+	(value, field) => {
+		if (!test(value)) throw new ChartInputError(field, `Expected ${what}.`);
+	};
+const ANY: Check = () => {
+	// Anything: a value is checked where it is read (`drawable`).
+};
+const FUNCTION = is((v) => typeof v === "function", "a function");
+const TEXT = is((v) => typeof v === "string", "text");
+const NUMBER = is((v) => typeof v === "number", "a number");
+const FLAG = is((v) => typeof v === "boolean", "true or false");
+/** A picture is drawn a pixel column at a time: one past this is no screen's, and no page's. */
+const LARGEST = 100_000;
+const SIZE = is(
+	(v) => typeof v === "number" && v > 0 && v <= LARGEST,
+	`a size in pixels above zero and at most ${String(LARGEST)}`,
+);
+const oneOf = (...values: readonly string[]) =>
+	is((v) => typeof v === "string" && values.includes(v), values.join(", "));
+const listOf =
+	(item: Check): Check =>
+	(value, field) => {
+		if (!Array.isArray(value)) throw new ChartInputError(field, "Expected a list.");
+		// A list of values is checked value by value as it is read (`drawable`), not here.
+		if (item !== ANY) for (const [i, one] of value.entries()) item(one, at(field, i));
+	};
+const shape =
+	(needs: Record<string, Check>, may: Record<string, Check> = {}): Check =>
+	(value, field) => {
+		if (typeof value !== "object" || value === null || Array.isArray(value))
+			throw new ChartInputError(field, "Expected an object.");
+		for (const [key, check] of Object.entries(needs))
+			check(Reflect.get(value, key), at(field, key));
+		for (const [key, check] of Object.entries(may)) {
+			const one: unknown = Reflect.get(value, key);
+			if (one !== undefined) check(one, at(field, key));
+		}
+	};
+
+/** A check at the root of an input, an object there named by what it is (a list names itself). */
+const rooted =
+	(check: Check, name: string): Check =>
+	(value, field) => {
+		if (field === "" && (typeof value !== "object" || value === null || Array.isArray(value)))
+			throw new ChartInputError(name, "Expected an object.");
+		check(value, field);
+	};
+
+const TINT = { slot: NUMBER, color: TEXT, other: FLAG };
+const NAMED = shape({ label: TEXT }, { key: TEXT, ...TINT });
+const MEASURE = shape(
+	{ label: TEXT, tick: FUNCTION, text: FUNCTION },
+	{ whole: FLAG, additive: FLAG, share: FLAG, better: oneOf("up", "down"), unit: TEXT },
+);
+const LEVELS = listOf(shape({ value: NUMBER, label: TEXT }));
+const TIME = shape({
+	grain: oneOf("hour", "day", "week", "month", "quarter", "year"),
+	buckets: listOf(shape({ label: TEXT, from: NUMBER, to: NUMBER })),
+});
+
+const TABLE = shape({
+	x: TIME,
+	series: listOf(
+		shape(
+			{ key: TEXT, label: TEXT, values: listOf(ANY), measure: MEASURE },
+			{ previous: listOf(ANY), ...TINT },
+		),
+	),
+});
+
+/** What every public entry takes, by what it is given: rows, steps, points, values, a table or a grid. */
+const SHAPES = {
+	rows: listOf(NAMED),
+	steps: listOf(NAMED),
+	points: listOf(NAMED),
+	values: listOf(ANY),
+	table: rooted(TABLE, "table"),
+	// A stat's course, which it may be given none of.
+	course: (value, field) => {
+		if (value !== undefined) rooted(TABLE, "course")(value, field);
+	},
+	grid: rooted(
+		shape({ rows: listOf(NAMED), columns: listOf(NAMED), values: listOf(listOf(ANY)) }),
+		"grid",
+	),
+} satisfies Record<string, Check>;
+
+/** The options every kind may take, checked when given. */
+const OPTIONS: Record<string, Check> = {
+	title: TEXT,
+	subtitle: TEXT,
+	source: TEXT,
+	fromLabel: TEXT,
+	toLabel: TEXT,
+	againstLabel: TEXT,
+	rowTitle: TEXT,
+	sizeTitle: TEXT,
+	measure: MEASURE,
+	x: MEASURE,
+	y: MEASURE,
+	size: MEASURE,
+	focus: listOf(TEXT),
+	sort: oneOf("value", "given", "change"),
+	arrange: oneOf("stacked", "grouped", "share"),
+	curve: oneOf("straight", "smooth", "step"),
+	naming: oneOf("end", "legend", "none"),
+	// A scatter's levels are on either axis.
+	references: (v, f) => {
+		(Array.isArray(v) ? LEVELS : shape({}, { x: LEVELS, y: LEVELS }))(v, f);
+	},
+	events: listOf(shape({ at: NUMBER, label: TEXT })),
+};
+
+/** Every key of an options type, each once: a key the type gains that this lacks does not compile. */
+// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- `T` is named by the caller, never inferred: it is the type whose keys are listed
+export const keysOf = <T>(all: { readonly [K in keyof T]-?: true }): readonly string[] =>
+	Object.keys(all);
+
+/** The keys of what a chart says of itself (`Header`) and of the marks on a time axis (`TimeNotes`). */
+export const HEADER = { title: true, subtitle: true, source: true } as const;
+export const NOTES = { references: true, events: true } as const;
+
+/**
+ * Refuses a key an options object has that its entry does not take, by name, with the key it
+ * most likely meant (core's `didYouMean`, as the server says it): from JavaScript a misspelt
+ * `fokus` would otherwise be read as no option at all.
+ */
+export function knownKeys(given: unknown, known: readonly string[]): void {
+	if (typeof given !== "object" || given === null) return;
+	const unknown = Object.keys(given).find((key) => !known.includes(key));
+	if (unknown !== undefined)
 		throw new ChartInputError(
-			"value",
-			"Expected a number or null. Convert database strings before drawing.",
+			`options.${unknown}`,
+			`Unknown key "${unknown}".${didYouMean(unknown, known)} The keys here are ${known.join(", ")}.`,
 		);
-	return Number.isFinite(value) ? value : null;
 }
 
-/** A series can omit trailing values. An extra value cannot be placed on the time axis. */
-function cleanSeries(series: Series, index: number, buckets: number): Series {
+/**
+ * The input of a public entry checked: what it is given (by the name it is given under, which is
+ * the root of its paths: `rows[2].label`, or for a table `x.grain`), the options (measures named
+ * by their own field: `measure.tick`; only the keys the entry takes, `known`, and those it
+ * `needs`), and where it is drawn (`width`).
+ */
+export function checkInput(
+	given: { what: keyof typeof SHAPES; data: unknown },
+	options: unknown,
+	env: unknown,
+	keys: { known: readonly string[]; needs?: readonly string[] },
+): void {
+	const root = ["table", "course", "grid"].includes(given.what) ? "" : given.what;
+	SHAPES[given.what](given.data, root);
+	const needed = (keys.needs ?? []).map((field): [string, Check] => [
+		field,
+		OPTIONS[field] ?? MEASURE,
+	]);
+	rooted(shape(Object.fromEntries(needed), OPTIONS), "options")(options, "");
+	knownKeys(options, keys.known);
+	rooted(shape({ width: SIZE, height: SIZE, measure: FUNCTION }), "env")(env, "");
+}
+
+/** A picture's size checked before it is written: SVG of no size, or of NaN, is not a picture. */
+export function checkSize(scene: unknown): void {
+	rooted(shape({ width: SIZE, height: SIZE }), "scene")(scene, "");
+}
+
+/** A number worked out from drawn values when it can be drawn, else none: a quotient may be infinite. */
+export const finiteOrNone = (value: number): Value => (Number.isFinite(value) ? value : null);
+
+/**
+ * Decimal text as a driver sends a numeric ("412", "31900.50"): its plain digits, by core's one
+ * reader of them, as the dashboards read a driver's text; none for a number or other text.
+ */
+const digitsOf = (value: unknown) => (typeof value === "string" ? cellDigits(value) : undefined);
+
+/** Why a value that is not a finite number is refused, by what it is. */
+const refusal = (value: unknown) =>
+	typeof value === "number"
+		? "Expected a finite number or null."
+		: typeof value === "bigint"
+			? "Expected a number or null. Convert a bigint with Number() before drawing."
+			: "Expected a number, decimal text such as 12.50, or null.";
+
+/**
+ * A value as given: none for null, undefined or NaN (a failed parse upstream); decimal text (a
+ * driver's numeric) as its number. Anything else that is not a finite number (other text, an
+ * infinity) is refused with a `ChartInputError` whose `field` is the value's own path, so the
+ * caller can find it (`series[1].values[0]`): `field` names where it was given, a `#` for each
+ * index, and the path is written only when a value is refused, never for the millions that are
+ * fine.
+ */
+export function drawable(value: unknown, field: string, i = -1, j = -1): Value {
+	if (value === null || value === undefined || Number.isNaN(value)) return null;
+	const digits = digitsOf(value);
+	const number = digits === undefined ? value : Number(digits);
+	if (typeof number !== "number" || !Number.isFinite(number))
+		throw new ChartInputError(pathOf(field, [i, j]), refusal(value));
+	return number;
+}
+
+/**
+ * A value's own text when it was given as decimal text: every digit, by its measure's `exact`
+ * (core's writer, as a dashboard tile writes an exact cell); none for a number, which its
+ * measure writes.
+ */
+export function writtenOf(value: unknown, reads: Pick<Measure, "exact">): string | undefined {
+	const digits = digitsOf(value);
+	return digits === undefined ? undefined : reads.exact?.(digits);
+}
+
+/**
+ * Values as given, each drawn by `read` (which knows its path); when some were given as decimal
+ * text, their texts too, each written with every digit, a host's own text for a place first.
+ */
+export function readValues(
+	given: readonly unknown[],
+	read: (value: unknown, i: number) => Value,
+	how: { measure: Pick<Measure, "exact">; texts?: readonly (string | undefined)[] | undefined },
+): Pick<Series, "values" | "texts"> {
+	const values = given.map((value, i) => read(value, i));
+	if (!given.some((value) => typeof value === "string")) return { values };
+	return {
+		values,
+		texts: given.map((value, i) => how.texts?.[i] ?? writtenOf(value, how.measure)),
+	};
+}
+
+/** A series has one value per bucket, `null` where there is none, so every value has its place. */
+function cleanSeries(series: Series<ValueIn>, index: number, buckets: number): Series {
 	const { previous, ...rest } = series;
 	for (const field of ["values", "previous"] as const) {
-		const length = series[field]?.length ?? 0;
-		if (length > buckets)
+		const length = series[field]?.length ?? buckets;
+		if (length !== buckets)
 			throw new ChartInputError(
 				`series[${String(index)}].${field}`,
 				`Series "${series.key}" has ${String(length)} values for ${String(buckets)} time buckets.`,
@@ -30,13 +268,36 @@ function cleanSeries(series: Series, index: number, buckets: number): Series {
 	}
 	return {
 		...rest,
-		values: series.values.map((value) => drawable(value)),
-		...(previous === undefined ? {} : { previous: previous.map((value) => drawable(value)) }),
+		...readValues(series.values, (value, i) => drawable(value, "series[#].values[#]", index, i), {
+			measure: series.measure,
+			texts: series.texts,
+		}),
+		...(previous === undefined
+			? {}
+			: {
+					previous: previous.map((value, i) => drawable(value, "series[#].previous[#]", index, i)),
+				}),
 	};
 }
 
-/** Each bucket must cover a finite interval and follow the previous one. Calendar gaps are valid. */
-export function cleanTable(table: TimeTable): TimeTable {
+/** Each table cleaned once: a chart drawn again for a new size (a resize) reads it again as it was. */
+const CLEANED = new WeakMap<TimeTable<ValueIn>, TimeTable>();
+
+/**
+ * Each bucket must cover a finite interval and follow the previous one. Calendar gaps are valid.
+ * A table is read as it was given, once: new data is a new table.
+ */
+export function cleanTable(table: TimeTable<ValueIn>): TimeTable {
+	const known = CLEANED.get(table);
+	if (known !== undefined) return known;
+	const cleaned = cleanedOf(table);
+	CLEANED.set(table, cleaned);
+	CLEANED.set(cleaned, cleaned);
+	return cleaned;
+}
+
+/** The table cleaned. */
+function cleanedOf(table: TimeTable<ValueIn>): TimeTable {
 	let end = -Infinity;
 	for (const [i, bucket] of table.x.buckets.entries()) {
 		if (
@@ -50,6 +311,17 @@ export function cleanTable(table: TimeTable): TimeTable {
 				"Expected a non-overlapping time interval in chronological order.",
 			);
 		end = bucket.to;
+	}
+	// A series is found by its key (a focus, a hover, a colour): two with one key are refused.
+	const first = new Map<string, number>();
+	for (const [i, { key }] of table.series.entries()) {
+		const before = first.get(key);
+		if (before !== undefined)
+			throw new ChartInputError(
+				`series[${String(i)}].key`,
+				`Expected a key no other series has; series[${String(before)}] has "${key}".`,
+			);
+		first.set(key, i);
 	}
 	return {
 		x: table.x,
@@ -73,7 +345,7 @@ export function finiteRange(
  * A table cleaned for a chart of one panel per series: Other, the rest of the whole, is put
  * last wherever a host gave it, as every chart draws it last.
  */
-export function panelTable(table: TimeTable): TimeTable {
+export function panelTable(table: TimeTable<ValueIn>): TimeTable {
 	const cleaned = cleanTable(table);
 	return { ...cleaned, series: otherLast(cleaned.series) };
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { type Doc, emptyDoc, repairLayout } from "../src/index";
+import { repairLayout } from "../src/document/layout";
+import { type Doc, emptyDoc } from "../src/index";
 import { loadDocument } from "../src/schema/index";
 
 const widget = (title: string) => ({
@@ -24,13 +25,22 @@ function withLayout(layout: Doc["tabs"][number]["layout"], widgets = ["a", "b"])
 }
 
 describe("loading a stored document", () => {
-	it("keeps a key it does not know, so a newer writer's data survives a round trip", () => {
-		const raw = {
-			...withLayout([{ widget: "a", x: 0, y: 0, w: 6, h: 4 }], ["a"]),
-			futureKey: { kept: true },
-		};
-		const loaded = loadDocument(raw);
-		expect(loaded).toMatchObject({ ok: true, upgraded: false, doc: { futureKey: { kept: true } } });
+	it("refuses a key it does not know, naming it; a plugin's data in ext is kept as it is", () => {
+		// A key one level off (a `lock` at the root) would otherwise be dropped and the dashboard run
+		// unlocked. A newer writer that adds a key raises specVersion (DOCUMENT_TOO_NEW below).
+		const doc = withLayout([{ widget: "a", x: 0, y: 0, w: 6, h: 4 }], ["a"]);
+		expect(loadDocument({ ...doc, futureKey: { kept: true } })).toMatchObject({
+			ok: false,
+			issues: [
+				{
+					code: "DOCUMENT_INVALID",
+					path: ["futureKey"],
+					message: expect.stringContaining('"futureKey"'),
+				},
+			],
+		});
+		const ext = { plugin: { v: 2, anything: { kept: true } } };
+		expect(loadDocument({ ...doc, ext })).toMatchObject({ ok: true, doc: { ext } });
 	});
 
 	it("refuses a document a newer library wrote, and names every problem in an invalid one", () => {
@@ -43,6 +53,33 @@ describe("loading a stored document", () => {
 			ok: false,
 			issues: [{ path: ["meta", "title"] }, { path: ["tabs"] }],
 		});
+	});
+
+	it("fills in what has one obvious default: a one-number document is its title and widget", () => {
+		const range = { last: 7, unit: "day" };
+		const main = { ...widget("a").queries.main, time: { dimension: "job.at", range } };
+		const loaded = loadDocument({
+			meta: { title: "Jobs" },
+			widgets: { a: { ...widget("a"), queries: { main } } },
+		});
+		expect(loaded).toMatchObject({
+			ok: true,
+			doc: {
+				specVersion: 1,
+				tabs: [{ id: "main", title: "Overview", layout: [{ widget: "a", x: 0, y: 0 }] }],
+				controls: [],
+				scope: { bySource: {} },
+				widgets: {
+					a: { queries: { main: { time: { range: { ...range, includeCurrent: false } } } } },
+				},
+			},
+		});
+		const scoped = loadDocument({
+			meta: { title: "Jobs" },
+			widgets: {},
+			scope: { timezone: "UTC" },
+		});
+		expect(scoped).toMatchObject({ ok: true, doc: { scope: { bySource: {}, timezone: "UTC" } } });
 	});
 
 	it("brings an older document up one step at a time", () => {
@@ -89,7 +126,18 @@ describe("repairing a layout", () => {
 		);
 		expect(repairLayout(doc).tabs[0]?.layout).toEqual([
 			{ widget: "a", x: 0, y: 0, w: 6, h: 4 },
-			{ widget: "b", x: 0, y: 4, w: 6, h: 4 },
+			{ widget: "b", x: 0, y: 4, w: 3, h: 2 },
+		]);
+	});
+
+	it("sizes a widget on no tab by its kind: a number small, anything else half the width", () => {
+		const doc = withLayout([], ["a", "b"]);
+		const line = { ...widget("c"), kind: "line" };
+		const layout = repairLayout({ ...doc, widgets: { ...doc.widgets, c: line } }).tabs[0]?.layout;
+		expect(layout).toEqual([
+			{ widget: "a", x: 0, y: 0, w: 3, h: 2 },
+			{ widget: "b", x: 3, y: 0, w: 3, h: 2 },
+			{ widget: "c", x: 6, y: 0, w: 6, h: 4 },
 		]);
 	});
 });

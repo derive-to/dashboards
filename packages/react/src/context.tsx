@@ -1,4 +1,4 @@
-import type { Author } from "@derive-to/dashboards-core";
+import type { Author, TileResult } from "@derive-to/dashboards-core";
 import {
 	type ComponentType,
 	createContext,
@@ -7,7 +7,7 @@ import {
 	useContext,
 	useMemo,
 } from "react";
-import { SWRConfig } from "swr";
+import { SWRConfig, unstable_serialize } from "swr";
 import type { DashboardsClient } from "./client";
 import { FilterBar, type FilterBarProps } from "./FilterBar";
 import { ENGLISH, type Messages } from "./messages";
@@ -36,7 +36,12 @@ type Value = {
 	authorName?: (author: Author) => string | undefined;
 	/** Who answers and for whom: the viewer's key and the client, so no cache serves another viewer. */
 	cacheScope: string;
+	/** Tile answers already read, by dashboard id: drawn at once, and not asked for again. */
+	served?: ServedTiles;
 };
+
+/** Tile answers already read, by dashboard id, each list as the tiles endpoint answers. */
+export type ServedTiles = Readonly<Record<string, readonly TileResult[]>>;
 
 /** A stable number per client, so a new client starts its own caches. */
 const clientIds = new WeakMap<DashboardsClient, number>();
@@ -79,8 +84,38 @@ export type DashboardsProviderProps = {
 	 * (`npx shadcn@latest add ./node_modules/derive-dashboards/dist/registry/filter-bar.json`).
 	 */
 	components?: Partial<Components>;
+	/**
+	 * Dashboards already read, by id (`api.getDashboard` on the server, say): each is drawn as
+	 * its layout at once, its tiles loading, on the server too, and read again in the browser.
+	 * Without one, a dashboard says it is loading until its document arrives.
+	 */
+	dashboards?: Readonly<Record<string, DashboardRead>>;
+	/**
+	 * Tile answers already read, by dashboard id (`api.tile` for each tile of the tab it opens
+	 * on, on the server, say), for the view the page opens with: the published dashboard, its
+	 * first tab, no picks. Given with its dashboard, each tile is drawn with its answer at once,
+	 * on the server too, and the browser takes them over without asking for them again.
+	 */
+	tiles?: ServedTiles;
 	children: ReactNode;
 };
+
+/** A dashboard as `client.getDashboard` reads it. */
+export type DashboardRead = Awaited<ReturnType<DashboardsClient["getDashboard"]>>;
+
+/** The key a dashboard is cached by, which `useDashboard` reads it with. */
+export const dashboardKey = (id: string) => ["dd-dashboard", id] as const;
+
+/** The provider's cache settings: a cache of its own, and the dashboards given as already read. */
+function useCacheConfig(dashboards: DashboardsProviderProps["dashboards"]) {
+	return useMemo(() => {
+		const read = Object.entries(dashboards ?? {});
+		const fallback = Object.fromEntries(
+			read.map(([id, d]) => [unstable_serialize(dashboardKey(id)), d]),
+		);
+		return { ...ownCache, fallback };
+	}, [dashboards]);
+}
 
 /** The parts a host may draw itself. Each defaults to the library's own. */
 export type Components = { FilterBar: ComponentType<FilterBarProps> };
@@ -89,9 +124,10 @@ export type Components = { FilterBar: ComponentType<FilterBarProps> };
 const ownCache = { provider: () => new Map() };
 
 export function DashboardsProvider(props: DashboardsProviderProps) {
-	const { client, renderers, locale, messages, viewerKey, authorName, link, components, children } =
+	const { client, renderers, locale, messages, viewerKey, authorName, link, components, tiles } =
 		props;
 	const csv = props.csv !== false;
+	const cache = useCacheConfig(props.dashboards);
 	const cacheScope = `${viewerKey ?? ""}:${String(clientId(client))}`;
 	const value = useMemo(
 		() => ({
@@ -104,12 +140,13 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 			...(authorName === undefined ? {} : { authorName }),
 			...(link === undefined ? {} : { link }),
 			components: { FilterBar, ...components },
+			...(tiles === undefined ? {} : { served: tiles }),
 		}),
-		[client, cacheScope, renderers, locale, messages, csv, authorName, link, components],
+		[client, cacheScope, renderers, locale, messages, csv, authorName, link, components, tiles],
 	);
 	return (
-		<SWRConfig key={cacheScope} value={ownCache}>
-			<Context.Provider value={value}>{children}</Context.Provider>
+		<SWRConfig key={cacheScope} value={cache}>
+			<Context.Provider value={value}>{props.children}</Context.Provider>
 		</SWRConfig>
 	);
 }

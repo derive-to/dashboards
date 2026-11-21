@@ -1,9 +1,9 @@
-import { bin, thresholdFreedmanDiaconis, thresholdSturges } from "d3-array";
-import { scaleLinear } from "d3-scale";
+import { bisectLeft, quantileSorted, thresholdSturges } from "d3-array";
 import { drawable } from "../data/clean";
 import { measure as measureOf } from "../data/format";
 import { least, most } from "../data/range";
-import type { Env, Measure, Reference, Value } from "../data/types";
+import type { Env, Measure, Reference, ValueIn } from "../data/types";
+import { niceSpan, spanTicks } from "../scale/linear";
 
 /** How a value is written in full: the measure's text. */
 type Text = (value: number) => string;
@@ -24,17 +24,83 @@ export type Bin = { from: number; to: number; count: number };
 /** A bar is at least this wide: the histogram's own floor, so a bin is never a sliver. */
 const THINNEST = 6;
 
+// What does not change with the width (the values that can be drawn, sorted) is worked out
+// once a list of values: a chart drawn again for a new size (a resize) bins them again, and
+// does not read and sort them again. A list is read as it was given: new values are a new list.
+const FINITE = new WeakMap<readonly ValueIn[], readonly number[]>();
+const SORTED = new WeakMap<readonly number[], Sorted>();
+
 /** The values that can be drawn: missing and non-finite values are left out. */
-export const finiteOf = (values: readonly Value[]): number[] =>
-	values.flatMap((v) => {
-		const value = drawable(v);
+export function finiteOf(values: readonly ValueIn[]): readonly number[] {
+	const known = FINITE.get(values);
+	if (known !== undefined) return known;
+	const finite = values.flatMap((v, i) => {
+		const value = drawable(v, "values[#]", i);
 		return value === null ? [] : [value];
 	});
+	FINITE.set(values, finite);
+	return finite;
+}
 
-/** About how many bins the data asks for: Freedman–Diaconis, or Sturges when the middle half is flat. */
-function wanted(values: readonly number[], low: number, high: number): number {
-	const spread = thresholdFreedmanDiaconis(values, low, high);
-	return Number.isFinite(spread) && spread > 1 ? spread : thresholdSturges(values);
+/**
+ * Values to bin, sorted once: the least and the greatest as the data has them (so a -0 stays
+ * the -0 the data wrote), and every value in ascending order, which both the spread and every
+ * bin's count are read from without another copy.
+ */
+export type Sorted = { low: number; high: number; sorted: Float64Array };
+
+/** Values ready to bin. */
+export function sortedOf(values: readonly number[]): Sorted {
+	const known = SORTED.get(values);
+	if (known !== undefined) return known;
+	const sorted = {
+		low: least(values),
+		high: most(values),
+		// oxlint-disable-next-line unicorn/no-array-sort -- sorts its own fresh copy in place: one copy, not two
+		sorted: Float64Array.from(values).sort(),
+	};
+	SORTED.set(values, sorted);
+	return sorted;
+}
+
+/**
+ * d3-array reads any array-like at run time; its types ask for an Array. A typed array is read
+ * in place, so the values are not copied a second time to satisfy the type.
+ */
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- read-only, indexed like an Array
+const asArray = (sorted: Float64Array) => sorted as unknown as readonly number[] as number[];
+
+/** The values' median, read off their one sorted copy (`sortedOf`), never sorted again. */
+export const medianOf = (values: readonly number[]): number | undefined =>
+	quantileSorted(asArray(sortedOf(values).sorted), 0.5);
+
+/**
+ * About how many bins the data asks for: Freedman–Diaconis (D3's `thresholdFreedmanDiaconis`,
+ * read off the sorted values), or Sturges when the middle half is flat.
+ */
+function wanted({ low, high, sorted }: Sorted): number {
+	const values = asArray(sorted);
+	const iqr = (quantileSorted(values, 0.75) ?? 0) - (quantileSorted(values, 0.25) ?? 0);
+	const n = sorted.length;
+	const spread = n > 0 && iqr !== 0 ? Math.ceil((high - low) / (2 * iqr * n ** (-1 / 3))) : 1;
+	return Number.isFinite(spread) && spread > 1 ? spread : thresholdSturges(sorted);
+}
+
+/**
+ * Each bin's count, as D3's `bin` counts with these thresholds: a value goes in the bin after
+ * the last threshold at or below it. Read off the sorted values by where each threshold falls,
+ * so no bin holds an array of its values.
+ */
+function counted(values: Sorted, edges: readonly number[]): Bin[] {
+	const { sorted } = values;
+	const at = edges.slice(1, -1).map((t) => bisectLeft(sorted, t));
+	const starts = [0, ...at];
+	const ends = [...at, sorted.length];
+	return starts.map((start, i) => ({
+		from: edges[i] ?? values.low,
+		to: edges[i + 1] ?? values.high,
+		count: (ends[i] ?? start) - start,
+	}));
 }
 
 /** A spread too fine for D3 to split reliably into round bins can still have distinct labels. */
@@ -99,26 +165,19 @@ const fitting = (edges: readonly number[], at: Binning & { room: number }) =>
  * twice the bins asked for, or edges that read alike, so fewer are asked for until the edges
  * fit and read apart. Values that read alike are one bin, from the least to the greatest.
  */
-export function binsOf(values: readonly number[], at: Binning & { bins?: number }): Bin[] {
-	if (values.length === 0) return [];
-	const low = least(values);
-	const high = most(values);
-	const whole = [{ from: low, to: high, count: values.length }];
+export function binsOf(values: Sorted, at: Binning & { bins?: number }): Bin[] {
+	const { low, high, sorted } = values;
+	if (sorted.length === 0) return [];
+	const whole = [{ from: low, to: high, count: sorted.length }];
 	if (tooCloseToSplit(low, high) || readAlike(low, high, at.text)) return whole;
 	const room = Math.max(1, Math.floor(at.width / THINNEST));
-	const asked =
-		at.bins !== undefined && Number.isFinite(at.bins) ? at.bins : wanted(values, low, high);
+	const asked = at.bins !== undefined && Number.isFinite(at.bins) ? at.bins : wanted(values);
 	for (let ask = Math.max(1, Math.min(room, Math.round(asked))); ask >= 1; ask--) {
-		const scale = scaleLinear().domain([low, high]).nice(ask);
-		const [from = low, to = high] = scale.domain();
-		const thresholds = scale.ticks(ask).filter((t) => t > from && t < to);
+		const [from, to] = niceSpan(low, high, ask);
+		const thresholds = spanTicks(from, to, ask).filter((t) => t > from && t < to);
 		const edges = [Math.min(from, low), ...thresholds, Math.max(to, high)];
-		// The edges are known before the values are binned: only a set that fits is binned.
-		if (!fitting(edges, { room, ...at })) continue;
-		return bin()
-			.domain([Math.min(from, low), Math.max(to, high)])
-			.thresholds(thresholds)([...values])
-			.map((b) => ({ from: b.x0 ?? from, to: b.x1 ?? to, count: b.length }));
+		// The edges are known before the values are binned: only a set that fits is counted.
+		if (fitting(edges, { room, ...at })) return counted(values, edges);
 	}
 	// No round step is coarse enough, or reads apart: one bin holds every value.
 	return whole;

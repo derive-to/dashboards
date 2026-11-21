@@ -1,11 +1,16 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
+	areaChart,
 	type Curve,
+	columnChart,
 	lineChart,
+	measure as measureOf,
+	renderSvg,
 	type Scene,
 	type TextMeasurer,
 	type TimeTable,
+	tableMeasure,
 	timeBuckets,
 } from "../src/index";
 import { headers, numbers, roomyEnvs, settled } from "./arbitraries";
@@ -210,3 +215,81 @@ function tiedOff(leader: { from: At; to: At }, point: At, label: Bounds): string
 
 /** How far a leader may stop short of its point and its label: clear of the dot, clear of the words. */
 const LEAD_GAP = 10;
+
+describe("a chart over time given a series in a second unit", () => {
+	const x = timeBuckets("2026-01-01", { grain: "month", count: 4 });
+	const visits = {
+		key: "v",
+		label: "Visits",
+		measure: measureOf("Visits"),
+		values: [4, 9, 12, 15],
+	};
+	const dollars = measureOf("Revenue", { currency: "USD" });
+	const revenues = { key: "r", label: "Revenue", measure: dollars, values: [10, 14, 13, 16] };
+	const table = { x, series: [visits, revenues] };
+	const env = { width: 480, height: 240, measure: tableMeasure };
+
+	it.each([
+		["line", () => lineChart(table, {}, env)],
+		["column", () => columnChart(table, {}, env)],
+		["area", () => areaChart(table, {}, env)],
+	])("as a %s chart draws the first unit alone and names the other under the plot", (_k, draw) => {
+		const scene = draw();
+		expect(scene.left).toEqual([{ key: "r", label: "Revenue" }]);
+		const named = flat(scene.nodes).flatMap((n) =>
+			n.kind === "text" && n.part === "more" ? [n] : [],
+		);
+		expect(named.map((n) => n.text).join(" ")).toContain("Revenue");
+		expect(named.every((n) => n.y > scene.plot.y + scene.plot.height)).toBe(true);
+		expect(scene.summary).toContain("Revenue in another unit");
+		expect(renderSvg(scene)).toContain("Revenue");
+	});
+
+	it("draws two plain measures on one axis, as before", () => {
+		const hours = { ...revenues, measure: measureOf("Hours") };
+		expect(lineChart({ x, series: [visits, hours] }, {}, env).left).toBeUndefined();
+	});
+});
+
+/**
+ * Law: a name at a series' end is whole. Names that would not fit whole in the room beside the
+ * plot go to a legend, where each is written in full: a cut name ("90th percen…") reads as
+ * another series, and the room taken for it starves the plot.
+ */
+describe("a chart over time that names its series at their ends", () => {
+	it.each([
+		["line", lineChart],
+		["area", areaChart],
+		["column", columnChart],
+	] as const)(
+		"as a %s chart writes every end name whole, or names its series in a legend",
+		(_k, draw) => {
+			fc.assert(
+				fc.property(charts, ({ table, env, header }) => {
+					const scene = draw(table, header, env);
+					const cut = of(scene, "end-label", "text").flatMap((t) =>
+						t.full === undefined ? [] : [t.full],
+					);
+					expect(cut).toEqual([]);
+				}),
+			);
+		},
+	);
+
+	it("names two series of a half-width tile in a legend when one's name is long", () => {
+		const x = timeBuckets("2026-08-24", { grain: "week", count: 12 });
+		const one = (key: string, label: string, base: number) => ({
+			key,
+			label,
+			measure: measureOf("Days"),
+			values: Array.from({ length: 12 }, (_v, i) => base + (i % 3) + 0.25),
+		});
+		const table = {
+			x,
+			series: [one("p50", "Median", 4), one("p90", "Ninetieth percentile of time to close", 11)],
+		};
+		const scene = lineChart(table, {}, { width: 620, height: 380, measure: tableMeasure });
+		expect(of(scene, "end-label", "text").filter((t) => t.full !== undefined)).toEqual([]);
+		expect(scene.plot.width).toBeGreaterThan(620 * 0.7);
+	});
+});

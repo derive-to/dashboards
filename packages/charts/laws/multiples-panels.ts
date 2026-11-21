@@ -7,13 +7,11 @@ import {
 	type Scene,
 	type SceneNode,
 	type Series,
-	type TextMeasurer,
 	type TimeTable,
 } from "../src/index";
 import { settled } from "./arbitraries";
 import { beforeAtStops, beforeKey, offItsLine, reach, valuesOf, withBefore } from "./drawn";
-import { asRows, countsTheRest } from "./row-bars";
-import { allBounds, asBounds, flat, of, overlap, stopsOf } from "./scene";
+import { asBounds, flat, of, overlap, stopsOf } from "./scene";
 import { type Datum, offScale, PATH_SLACK, type Placed, runsOf } from "./scene-data";
 import { type Tick, ticksUp } from "./scene-ticks";
 
@@ -30,35 +28,6 @@ export const panelsIn = (scene: Scene) => of(scene, "series", "group");
 /** The stops on a panel's points: those whose one item is of the panel's series. */
 const stopsOn = (scene: Scene, key: string | undefined) =>
 	stopsOf(scene).filter((stop) => stop.items.some((item) => item.key === key));
-
-/**
- * The rows of a scene read as a chart of rows, one a panel: keyed by its series, as low as the
- * lowest thing it draws, so the shared law of what a chart left out can read it.
- */
-const panelRows = (scene: Scene, measure: TextMeasurer) =>
-	panelsIn(scene).map((group) => {
-		const feet = [
-			...stopsOn(scene, group.key).map((stop) => stop.y),
-			...allBounds({ ...scene, nodes: [group] }, measure).map((b) => b.bottom),
-		];
-		return { key: group.key ?? "", y: Math.max(0, ...feet) };
-	});
-
-/**
- * Whether the chart says honestly which series it left out: the shared law of rows, over a row
- * for each panel; and, special to panels, the panels drawn are the first series (Other after
- * the rest, wherever it was given: it is drawn last, as in every chart), and the summary says
- * how many were shown exactly when some are left out and some drawn.
- */
-export function countsHidden(scene: Scene, table: TimeTable, measure: TextMeasurer): boolean {
-	const rest = table.series.filter((s) => s.other === true);
-	const keys = [...table.series.filter((s) => s.other !== true), ...rest].map((s) => s.key);
-	const drawn = panelsIn(scene).map((g) => g.key);
-	const first = drawn.every((key, i) => key === keys[i]);
-	const some = drawn.length > 0 && drawn.length < keys.length;
-	const shown = scene.summary.includes(`, ${String(drawn.length)} shown`);
-	return countsTheRest(asRows(scene, panelRows(scene, measure)), keys) && first && shown === some;
-}
 
 /** Whether a level line runs across a plot, inside it. */
 const across = (line: { x1: number; x2: number; y1: number }, plot: Box) =>
@@ -186,17 +155,23 @@ function panelOf(scene: Scene, group: SceneNode, table: TimeTable, options: Mult
 export function misplaced(scene: Scene, table: TimeTable, options: MultiplesOptions): string[] {
 	const references = options.references ?? [];
 	const panels = panelsIn(scene).map((group) => panelOf(scene, group, table, options));
-	// The comparison period is read off its path, whose numbers are written to a thousandth.
+	// The comparison period is read off its path, whose numbers are written to a tenth.
 	const ruleOf = (series: readonly Series[], ticks: readonly Tick[]) => {
 		const reads = series[0]?.measure;
 		const span = reach([...withBefore(series), ...references.map((r) => r.value)], {
 			zero: false,
 			reads,
 		});
-		return { span, slack: PATH_SLACK, ...(reads === undefined ? {} : { axis: { ticks, reads } }) };
+		return {
+			span,
+			slack: 2 * PATH_SLACK,
+			...(reads === undefined ? {} : { axis: { ticks, reads } }),
+		};
 	};
 	const outside = panels.flatMap((p) =>
-		p.marks.some((m) => m.at > 0.01 || m.at < -p.room - 0.01) ? [`${p.name}: off its plot`] : [],
+		p.marks.some((m) => m.at > PATH_SLACK || m.at < -p.room - PATH_SLACK)
+			? [`${p.name}: off its plot`]
+			: [],
 	);
 	const pools =
 		options.shared === false

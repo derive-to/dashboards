@@ -110,6 +110,10 @@ export type Result = {
 	time?: TimeAxis;
 	/** The comparison period's rows, in the same layout, and with a time grain its own buckets. */
 	compare?: { rows: ResultRows; range: ResolvedRange; time?: TimeAxis };
-	status: "complete" | "truncated";
+	/**
+	 * `truncated`: cut at the row cap (`ROW_CAP`). `partial`: every row read, but some stored
+	 * values did not read as their column's storage and are read as no value (`VALUE_UNREAD`).
+	 */
+	status: "complete" | "truncated" | "partial";
 	receipt: Receipt;
 };

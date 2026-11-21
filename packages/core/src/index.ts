@@ -21,11 +21,21 @@ export {
 	type RawError,
 	type ResultWarningCode,
 	type RuntimeErrorCode,
+	START_REFUSALS,
+	type StartRefusalCode,
 } from "./error/codes";
 export * from "./exact/index";
+export {
+	currencyOf,
+	durationUnits,
+	MINUS,
+	type NumberShape,
+	type NumberWriter,
+	numberWriters,
+} from "./format/index";
 export { checkCatalog } from "./model/catalog/check";
 export { describeQueries } from "./model/catalog/queries";
-export { policyBinding } from "./model/defaults";
+export { missingTenantKey, policyBinding, tenantValues } from "./model/defaults";
 export {
 	type DimensionId,
 	defineModel,
@@ -43,7 +53,6 @@ export {
 	type ResolvedDimension,
 	recordDimensions,
 	resolveDimension,
-	resolveMeasure,
 } from "./model/member";
 export type {
 	DatePart,
@@ -67,32 +76,28 @@ export type {
 	Unit,
 	ViewerMatch,
 } from "./model/types";
-export { EXPR_FUNCTIONS } from "./model/types";
-export { type LinearTerm, linearTerms } from "./model/validate/expr";
+export type { LinearTerm } from "./model/validate/expr";
+export { didYouMean } from "./model/validate/fields";
 export { validateModel } from "./model/validate/index";
 export { viaJoins } from "./model/validate/via";
 export {
 	type BoundRule,
-	bindFilter,
 	bindPolicy,
 	namedPolicy,
-	viewerValues,
 } from "./policy/bind";
 export { bindQueryViewer, bindViewer } from "./policy/bind-query";
-export { ruleMatches, selectRule } from "./policy/match";
-export { type Closure, queryClosure } from "./query/closure";
-export {
-	type AssertionContext,
-	type BoundPolicy,
-	type BoundPolicyFilter,
-	type ComposeCtx,
-	type ComposeDelta,
-	type ComposedQuery,
-	type CompositionPolicy,
-	DEFAULT_COMPOSITION_POLICY,
-	type LockEntry,
-	type RequiredEntry,
-	type StoredLockEntry,
+export { type Closure, type Offer, queryClosure } from "./query/closure";
+export type {
+	AssertionContext,
+	BoundPolicy,
+	BoundPolicyFilter,
+	ComposeCtx,
+	ComposeDelta,
+	ComposedQuery,
+	CompositionPolicy,
+	LockEntry,
+	RequiredEntry,
+	StoredLockEntry,
 } from "./query/compose";
 export {
 	type ComposedTile,
@@ -106,19 +111,13 @@ export { type AccessParts, effectiveFilter } from "./query/effective";
 export {
 	type BoundFilter,
 	isBound,
-	isLeaf,
 	type Leaf,
-	NEGATION_OF,
-	NEGATIVE_OPS,
 	type NegativeOp,
 	type NodeId,
-	NULL_OPS,
 	type NullOp,
 	type Op,
-	POSITIVE_OPS,
 	type PositiveOp,
 	type StoredFilter,
-	stripIds,
 	type ValueLeaf,
 	type VariableLeaf,
 	type ViewerLeaf,
@@ -162,9 +161,24 @@ export * from "./time/index";
 // Every wire type, and everything the entry function infers.
 export type * from "./types/api";
 export { CONTRACT_VERSION } from "./types/api";
+export {
+	type CodeDashboard,
+	defineDashboard,
+	LIBRARY_WIDGET_KINDS,
+	type LibraryWidgetKind,
+} from "./types/dashboard";
 export type * from "./types/drill-api";
 export type * from "./types/infer";
-export type { CodeDashboard, DashOptions, SecondaryStorage } from "./types/options";
+export type { DashOptions, SecondaryStorage } from "./types/options";
+export {
+	dashboardKeyIssues,
+	layoutWidgetIssues,
+	MIN_SECRET_BYTES,
+	refuseStart,
+	StartError,
+	type StartIssue,
+	widgetKindIssues,
+} from "./types/options-check";
 export {
 	createDashEndpoint,
 	type DashEndpoint,
@@ -245,4 +259,5 @@ export {
 	type ViewerFor,
 } from "./types/viewer";
 export { canonical } from "./value/canonical";
-export { fold, foldingPairs } from "./value/casefold";
+export { fold } from "./value/casefold";
+export type { Reading, StoredValue, Unread } from "./value/stored";

@@ -1,8 +1,6 @@
 // The engine: answers a query on a database with the oracle's answer. Server-only.
 
-export { EngineError, type EngineErrorCode } from "../error/refusal";
-// The drill's server side (composition, populations, selections): not part of the public API.
-export * from "../query/drill/internal";
+export { answerInvalid, EngineError, type EngineErrorCode } from "../error/refusal";
 export { limitedDimensions, rankQuery, segmentCuts } from "../query/segments";
 export { assertPlan, type PlanContext } from "./assert";
 export { customReader } from "./custom/reader";

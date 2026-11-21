@@ -1,9 +1,10 @@
+import { EngineError } from "../../error/refusal";
 import { fold } from "../../value/casefold";
 import { refuseNaN } from "../nan";
 import type { Level, LevelRead, Reads } from "../reader";
 import type { Decoded } from "../shape";
-import { type Asking, checked } from "./ask";
-import { decodedFrom, intOf, keptCells, plainOf } from "./cells";
+import { type Asking, answer } from "./ask";
+import { decodedFrom, inColumn, intOf, keptCells, plainOf } from "./cells";
 import { emptyCell, type Planned } from "./measures";
 import type { Query } from "./query";
 import type { GroupedRead, HostCell, ReadFilter, ReadMeasure, ReadOrder } from "./request";
@@ -17,15 +18,18 @@ const startsOf = (measures: readonly Planned[]) =>
 /** A row of the host's answer as a decoded level row: a "ci" key is its label's fold. */
 function decodeRow(q: Query, shape: Shape, row: readonly HostCell[]): Decoded {
 	const at = shape.bucket ? 1 : 0;
-	const shown = Array.from({ length: shape.keys }, (_v, i) => plainOf(row[at + i]));
+	const shown = Array.from({ length: shape.keys }, (_v, i) =>
+		inColumn(q.dims[i]?.member ?? "", () => plainOf(row[at + i])),
+	);
 	const key = shown.map((v, i) => (typeof v === "string" && q.ci[i] === true ? fold(v) : v));
 	const starts = startsOf(q.measures).map((s) => s + at + shape.keys);
 	const cells = q.measures.map((m, i) => {
 		const start = starts[i] ?? 0;
-		return m.decode(row.slice(start, start + m.aggregates.length));
+		return inColumn(m.member, () => m.decode(row.slice(start, start + m.aggregates.length)));
 	});
 	const raw = row.slice(at + shape.keys);
-	return { bucket: shape.bucket ? plainOf(row[0]) : null, key, shown, cells, raw };
+	const bucket = shape.bucket ? inColumn("bucket", () => plainOf(row[0])) : null;
+	return { bucket, key, shown, cells, raw };
 }
 
 /**
@@ -86,7 +90,8 @@ function onlyRow(
 	request: GroupedRead,
 	rows: readonly (readonly HostCell[])[],
 ) {
-	if (rows.length > 1) throw new TypeError("The custom source answered two rows for no group.");
+	if (rows.length > 1)
+		throw new EngineError("ANSWER_INVALID", "The custom source answered two rows for no group.");
 	const [only] = rows;
 	// Ungrouped and nonEmpty, the request ends with the rows counted: none is no row.
 	if (level.nonEmpty === true && (only === undefined || intOf(only.at(-1)) === 0n)) return [];
@@ -116,14 +121,11 @@ export async function levelOf(
 	};
 	const request = requestOf(q, level, shape);
 	const counts: ReadMeasure[] = nan === undefined ? [] : [{ kind: "count", where: nanWhere(nan) }];
-	checked(ask);
-	const answered = await ask.source.answer(
-		{ ...request, measures: [...request.measures, ...counts] },
-		ask.context,
-	);
+	const answered = await answer(ask, { ...request, measures: [...request.measures, ...counts] });
 	const width = (shape.bucket ? 1 : 0) + shape.keys + request.measures.length + counts.length;
 	if (answered.some((row) => row.length !== width))
-		throw new TypeError(
+		throw new EngineError(
+			"ANSWER_INVALID",
 			`The custom source answered a read of "${request.source.name}" with a row that does not have ${width} cells: [bucket?, ...dimensions, ...measures].`,
 		);
 	const rows = answered.map((row) => row.slice(0, width - counts.length));
@@ -148,10 +150,10 @@ export async function levelOf(
  */
 export async function checkNaN(ask: Asking, q: Query, columns: readonly string[]): Promise<void> {
 	const { bucket: _bucket, ...base } = q.base;
-	checked(ask);
-	const [row] = await ask.source.answer(
-		{ ...base, dimensions: [], measures: [{ kind: "count", where: nanWhere(columns) }] },
-		ask.context,
-	);
+	const [row] = await answer(ask, {
+		...base,
+		dimensions: [],
+		measures: [{ kind: "count", where: nanWhere(columns) }],
+	});
 	refuseNaN(row === undefined ? 0 : intOf(row[0]));
 }

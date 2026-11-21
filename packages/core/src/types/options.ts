@@ -1,8 +1,8 @@
-import type { Doc } from "../document/types";
 import type { CustomSource } from "../engine/custom/request";
 import type { Model } from "../model/types";
 import type { CompositionPolicy } from "../query/compose";
 import type { ItemLinks } from "../query/drill/links";
+import type { CodeDashboard } from "./dashboard";
 import type { DashPlugin } from "./plugin";
 import type { Awaitable, ConnectionId, IanaZone, WeekStart } from "./primitives";
 import type { QueryConnection } from "./source";
@@ -20,9 +20,6 @@ export type SecondaryStorage = {
 	delete(key: string): Awaitable<void>;
 };
 
-/** A dashboard defined in code, with a stable key and stable widget and control ids. */
-export type CodeDashboard = { key: string; document: Doc };
-
 export type DashOptions = {
 	basePath?: string;
 	/**
@@ -33,8 +30,16 @@ export type DashOptions = {
 	database?: DashAdapter | ((request: Request) => DashAdapter);
 	/** Off by default. Writes one `dd_query_log` row per answered query, for `check --perf`. */
 	queryLog?: boolean;
-	/** Dashboards defined in code: every tenant sees them at version 0 until it customizes one. */
+	/**
+	 * Dashboards defined in code: every tenant sees them at version 0 until it customizes one.
+	 * Typed by the model (`defineDashboard`), and each widget's kind is checked at start.
+	 */
 	dashboards?: readonly CodeDashboard[];
+	/**
+	 * The kinds your own renderers draw, besides the library's (`LIBRARY_WIDGET_KINDS`): a code
+	 * dashboard's widget of any other kind is refused at start, naming the kinds there are.
+	 */
+	widgetKinds?: readonly string[];
 	model: Model;
 	/**
 	 * The connections the model's sources read, by the name each source gives (`in`): a
@@ -52,6 +57,8 @@ export type DashOptions = {
 	 * each process makes its own key, so a drill link or cursor opens only on the process that
 	 * gave it and stops working after a restart. Set one shared secret in production, and
 	 * whenever several instances serve the same app; the server warns at startup without one.
+	 * At least `MIN_SECRET_BYTES` (32) bytes, such as `openssl rand -base64 32`: it is hashed
+	 * into 256-bit keys, so a shorter one is a weaker key than they hold, and is refused.
 	 */
 	secret?: string;
 	/** `can` is required. Access is never open by default. */
@@ -66,7 +73,8 @@ export type DashOptions = {
 	/**
 	 * The result cache: off unless given. A result is fresh for `ttl` seconds and served stale,
 	 * while it refreshes, for `staleTtl` more. A range that includes the current unit ends at
-	 * now floored to `quantum` seconds (default 60), so equal requests share one answer.
+	 * now floored to `quantum` seconds (default 60; a whole number of seconds, 1 or more), so
+	 * equal requests share one answer.
 	 * `api.cache.invalidate` drops a tenant's results for the sources that changed.
 	 */
 	cache?: { ttl?: number; staleTtl?: number; quantum?: number };

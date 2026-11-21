@@ -1,119 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { formatCell, formatTick } from "../src/format";
+import { formatCell } from "../src/format";
+import { formatBucket } from "../src/format-time";
 import { ENGLISH } from "../src/messages";
 
-const EN = { locale: "en-US" };
+// How core writes a number is core's (`core/test/number-text.test.ts`); here, the viewer's words.
 
 describe("formatCell", () => {
-	it("reads a percent calc in percent points, exact digits without a float", () => {
-		const percent = { type: "decimal" as const, format: "percent" as const };
-		expect(formatCell({ t: "decimal", v: "42.857143" }, percent, EN)).toBe("43%");
-		expect(formatCell({ t: "decimal", v: "100.000000" }, percent, EN)).toBe("100%");
-		expect(formatCell(12.5, { type: "float", format: "percent" }, EN)).toBe("13%");
-		const change = { ...percent, signed: true as const };
-		expect(formatCell({ t: "decimal", v: "3.170000" }, change, EN)).toBe("+3.2%");
-		expect(formatCell({ t: "decimal", v: "-8.420000" }, change, EN)).toBe("-8.4%");
-	});
-
-	it("reads a duration calc in seconds, in the largest unit at one or more", () => {
-		const duration = { type: "decimal" as const, format: "duration" as const };
-		expect(formatCell({ t: "int", v: "45" }, duration, EN)).toBe("45 sec");
-		expect(formatCell({ t: "int", v: "90" }, duration, EN)).toBe("1.5 min");
-		expect(formatCell({ t: "int", v: "7200" }, duration, EN)).toBe("2 hr");
-	});
-
-	it("never writes a number that is not zero as zero: one too small for its places keeps its first two figures", () => {
-		const float = { type: "float" as const };
-		expect(formatCell(0.0004, float, EN)).toBe("0.0004");
-		expect(formatCell(-0.00123, float, EN)).toBe("-0.0012");
-		expect(formatCell(0.004, { ...float, unit: "USD" }, EN)).toBe("$0.004");
-		expect(formatCell({ t: "decimal", v: "0.0004" }, { type: "decimal" }, EN)).toBe("0.0004");
-		expect(formatCell(0.02, { ...float, format: "percent" }, EN)).toBe("0.02%");
-		expect(formatCell(0.0002, { ...float, format: "percent", fraction: true }, EN)).toBe("0.02%");
-		expect(formatCell(0.004, { ...float, format: "duration" }, EN)).toBe("0.004 sec");
-	});
-
-	it("writes a number under a millionth by its first figures and its power of ten, never as a row of zeros", () => {
-		const float = { type: "float" as const };
-		// What is left of 0.1 + 0.2 - 0.3 in floats.
-		expect(formatCell(5.551115123125783e-17, float, EN)).toBe("5.6E-17");
-		expect(formatCell(-2.5e-9, float, EN)).toBe("-2.5E-9");
-		// The smallest float, by the digits JavaScript writes it in.
-		expect(formatCell(5e-324, float, EN)).toBe("5E-324");
-		expect(formatCell(5e-9, { ...float, unit: "USD" }, EN)).toBe("$5E-9");
-		expect(formatCell({ t: "decimal", v: "0.000000000012" }, { type: "decimal" }, EN)).toBe(
-			"1.2E-11",
-		);
-		expect(formatCell(5e-324, { ...float, format: "percent" }, EN)).toBe("5E-324%");
-		expect(formatCell(2e-10, { ...float, format: "percent", fraction: true }, EN)).toBe("2E-8%");
-		expect(formatCell(1e-6, float, EN)).toBe("0.000001");
-	});
-
-	it("writes a tick in three figures, so the round steps of an axis read as they are and no two alike", () => {
-		const float = { id: "m1", role: "measure" as const, label: "Rate", type: "float" as const };
-		const ticks = [0, 0.025, 0.05, 0.075, 0.1, 0.125, 0.25, 0.75, 1.25, 12.5, 1250, 45_800];
-		expect(ticks.map((tick) => formatTick(tick, float, "en-US"))).toEqual([
-			"0",
-			"0.025",
-			"0.05",
-			"0.075",
-			"0.1",
-			"0.125",
-			"0.25",
-			"0.75",
-			"1.25",
-			"12.5",
-			"1.25K",
-			"45.8K",
-		]);
-		expect(formatTick(0.0002, float, "en-US")).toBe("0.0002");
-		expect(formatTick(2.5e-9, float, "en-US")).toBe("2.5E-9");
-		expect(formatTick(1250, { ...float, unit: "USD" }, "en-US")).toBe("$1.25K");
-	});
-
-	it("writes a percent tick and a duration tick the same way: 12.5%, 0.02%, 1.25 min", () => {
-		const rate = { id: "c1", role: "calc" as const, label: "Rate", type: "float" as const };
-		const points = { ...rate, format: "percent" as const };
-		expect([12.5, 0.02, 0, 100].map((tick) => formatTick(tick, points, "en-US"))).toEqual([
-			"12.5%",
-			"0.02%",
-			"0%",
-			"100%",
-		]);
-		expect(formatTick(0.125, { ...points, fraction: true }, "en-US")).toBe("12.5%");
-		expect(formatTick(5e-324, points, "en-US")).toBe("5E-324%");
-		const wait = { ...rate, format: "duration" as const };
-		expect([75, 0.25, 7200].map((tick) => formatTick(tick, wait, "en-US"))).toEqual([
-			"1.25 min",
-			"0.25 sec",
-			"2 hr",
-		]);
-	});
-
-	it("never takes an exact amount for zero because a float is too coarse to hold it", () => {
-		const tiny = { t: "decimal" as const, v: `0.${"0".repeat(399)}1` };
-		expect(formatCell(tiny, { type: "decimal" }, EN)).toBe("1E-400");
-		expect(formatCell(tiny, { type: "decimal", unit: "USD" }, EN)).toBe("$1E-400");
-		expect(formatCell(tiny, { type: "decimal", format: "percent" }, EN)).toBe("1E-400%");
-		expect(formatCell({ t: "decimal", v: "0.000" }, { type: "decimal" }, EN)).toBe("0");
-	});
-
-	it("writes zero, and a number its places hold, as before", () => {
-		const float = { type: "float" as const };
-		expect(formatCell(0, float, EN)).toBe("0");
-		expect(formatCell(0.005, float, EN)).toBe("0.01");
-		expect(formatCell(1234.567, float, EN)).toBe("1,234.57");
-		expect(formatCell(0, { ...float, format: "percent" }, EN)).toBe("0%");
-		expect(formatCell(0.06, { ...float, format: "percent" }, EN)).toBe("0.1%");
-		expect(formatCell(0, { ...float, unit: "USD" }, EN)).toBe("$0.00");
-		expect(formatCell(12.5, { ...float, unit: "USD" }, EN)).toBe("$12.50");
-	});
-
-	it("writes an exact amount past what a number format holds as its own digits, never as infinite", () => {
-		const huge = `1${"0".repeat(310)}`;
-		expect(formatCell({ t: "decimal", v: huge }, { type: "decimal" }, EN)).toBe(huge);
-	});
-
 	it("names a mark and a missing number in the viewer's words, English by default", () => {
 		expect(formatCell({ mark: "other" })).toBe("Other");
 		expect(formatCell({ mark: "all" })).toBe("Total");
@@ -125,63 +17,10 @@ describe("formatCell", () => {
 	});
 });
 
-describe("an axis tick", () => {
-	const ratio = {
-		id: "m1",
-		role: "measure",
-		member: "m1",
-		label: "Win rate",
-		type: "decimal",
-		format: "percent",
-		fraction: true,
-	} as const;
-	const points = {
-		id: "c1",
-		role: "calc",
-		member: "c1",
-		label: "Share",
-		type: "decimal",
-		format: "percent",
-	} as const;
-	it("reads a percent measure as a percent, fraction or points alike", () => {
-		expect(formatTick(0.5, ratio, "en-US")).toBe("50%");
-		expect(formatTick(1, ratio, "en-US")).toBe("100%");
-		expect(formatTick(42.5, points, "en-US")).toBe("42.5%");
-	});
-	it("shows whole amounts without .00, and cents when there are some", () => {
-		const money = {
-			id: "m1",
-			role: "measure",
-			member: "m1",
-			label: "Pipeline",
-			type: "decimal",
-		} as const;
-		expect(formatCell({ t: "decimal", v: "1168000.00" }, money, EN)).toBe("1,168,000");
-		expect(formatCell({ t: "decimal", v: "92.50" }, money, EN)).toBe("92.50");
-	});
-	it("shows whole percents from 10%, one decimal below it", () => {
-		const rate = {
-			id: "m1",
-			role: "measure",
-			member: "m1",
-			label: "Rate",
-			type: "decimal",
-			format: "percent",
-			fraction: true,
-		} as const;
-		expect(formatCell({ t: "decimal", v: "0.666667" }, rate, EN)).toBe("67%");
-		expect(formatCell({ t: "decimal", v: "0.045" }, rate, EN)).toBe("4.5%");
-		expect(formatCell({ t: "decimal", v: "0" }, rate, EN)).toBe("0%");
-	});
-	it("reads a duration in seconds in its largest whole unit", () => {
-		const wait = {
-			id: "m1",
-			role: "measure",
-			member: "m1",
-			label: "Wait",
-			type: "float",
-			format: "duration",
-		} as const;
-		expect(formatTick(7200, wait, "en-US")).toBe("2 hr");
+describe("formatBucket", () => {
+	it("gives an hour back as sent when the runtime does not know the zone", () => {
+		const hour = "2026-11-01T06:00:00Z";
+		expect(formatBucket(hour, "hour", "en-US", { timeZone: "Mars/Olympus" })).toBe(hour);
+		expect(formatBucket(hour, "hour", "en-US", { timeZone: "UTC" })).toBe("Nov 1, 2026, 6:00 AM");
 	});
 });

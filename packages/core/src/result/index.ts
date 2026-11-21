@@ -1,5 +1,6 @@
 export { addsUp } from "./additive";
 export { memberLabel, recordColumns, resultColumns, roleOf } from "./columns";
 export { isMark, markedRows } from "./marks";
-export { timeAxis, withTime } from "./time-axis";
+export { answerStatus, unreadWarnings } from "./status";
+export { bucketWithin, isRunning, isStarting, withTime } from "./time-axis";
 export type * from "./types";

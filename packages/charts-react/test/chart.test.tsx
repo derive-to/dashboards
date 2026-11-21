@@ -31,6 +31,20 @@ const keys = (...names: string[]) => {
 	for (const key of names) fireEvent.keyDown(chart(), { key });
 };
 
+describe("a chart with rows it had no room for", () => {
+	it("tells its box the height that draws them all, for a box that can grow to take", () => {
+		const { container } = render(
+			<Chart draw={() => ({ ...SCENE, wants: 320 })} width={200} height={100} />,
+		);
+		const stage = container.querySelector<HTMLElement>(".dd-c-stage");
+		expect(stage?.style.minHeight).toBe("calc(var(--dd-chart-grow, 0) * 320px)");
+		cleanup();
+		const all = render(<Chart draw={draw} width={200} height={100} />);
+		const whole = all.container.querySelector<HTMLElement>(".dd-c-stage");
+		expect(whole?.style.minHeight).toBe("0");
+	});
+});
+
 describe("a chart", () => {
 	it("draws the scene's picture, named by its summary", () => {
 		const { container } = render(<Chart draw={draw} width={200} height={100} />);
@@ -38,6 +52,13 @@ describe("a chart", () => {
 		expect(container.querySelector(".dd-chart-picture rect")).not.toBeNull();
 		expect(chart().getAttribute("aria-label")).toBe(SCENE.summary);
 		expect(chart().tabIndex).toBe(0);
+	});
+
+	it("never holds its parent open: in a host's grid or flex row it may shrink below its picture", () => {
+		// The picture's width attribute is a min-content width; a grid item's least width is
+		// that by default, so a `1fr` track would never narrow past the last picture drawn.
+		render(<Chart draw={draw} height={100} />);
+		expect(chart().style.minWidth).toMatch(/^0(px)?$/u);
 	});
 
 	it("is an empty stage of its height before it knows its width", () => {
@@ -61,9 +82,6 @@ describe("a chart", () => {
 		const { container } = render(<Chart draw={draw} width={200} height={100} />);
 		fireEvent.pointerMove(chart(), { clientX: 120, clientY: 50 });
 		expect(tip(container)).toBe("FebSignups140");
-		const lit = (part: string) => container.querySelector(`.dd-c-layer [data-part="${part}"]`);
-		expect(lit("guide")?.getAttribute("x1")).toBe("100.5");
-		expect(lit("dot")?.getAttribute("fill")).toBe("var(--dd-series-1)");
 		fireEvent.pointerLeave(chart());
 		expect(tip(container)).toBeUndefined();
 	});
@@ -230,7 +248,7 @@ describe("a chart", () => {
 		);
 		keys("ArrowRight", "ArrowRight");
 		expect(tip(container)).toBe("FebNo value");
-		expect(container.querySelector("[aria-live]")?.textContent).toBe("Feb. No value");
+		expect(container.querySelector("[aria-live]")?.textContent).toBe("Feb. Signups No value");
 		expect(texts("tbody tr")).toEqual(["Jan120", "FebNo value", "Mar90"]);
 		keys("Enter");
 		expect(onSelect).not.toHaveBeenCalled();

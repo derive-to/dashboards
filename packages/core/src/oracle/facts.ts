@@ -55,6 +55,16 @@ type Test = (row: SourceRow) => boolean;
  * in any of those rows refuses the query (NUMERIC_STORAGE).
  */
 export function factRows(input: OracleInput): SourceRow[] {
+	const facts = scopedRows(input, true);
+	checkStorage(input, facts);
+	return facts;
+}
+
+/**
+ * The fact rows a query reads, by the same tests, with or without its range: without it, the
+ * rows whose time could not be placed in or out of the range are among them.
+ */
+export function scopedRows(input: OracleInput, ranged: boolean): SourceRow[] {
 	checkRequest(input);
 	const filters = input.query.filters;
 	if (filters !== undefined && !isBound(filters)) {
@@ -80,14 +90,13 @@ export function factRows(input: OracleInput): SourceRow[] {
 		locks: (input.locks ?? []).map((e) => entry(e)),
 		required: [...where, ...(input.required ?? []).map((e) => entry(e))],
 		query: (row) =>
-			(filters === undefined || evaluateFilter(filters, row, reader)) && inRange(input, row),
+			(filters === undefined || evaluateFilter(filters, row, reader)) &&
+			(!ranged || inRange(input, row)),
 		deltas: [],
 	};
 	const tests = effectiveFilter(parts).all;
 	const rows = (input.data[source] ?? []).map((data) => ({ source, data }));
-	const facts = rows.filter((row) => tests.every((test) => test(row)));
-	checkStorage(input, facts);
-	return facts;
+	return rows.filter((row) => tests.every((test) => test(row)));
 }
 
 /** Checks the request like `factRows`, then says whether the principal can read no row of the fact. */

@@ -15,7 +15,7 @@ const count = (more: Parameters<typeof q>[2]) => q("event", ["event.count"], mor
 /** Time zones: each answer worked out by hand from the comments in zone-fixture.ts. */
 export const ZONE_CASES: readonly ConformanceCase[] = [
 	// Range = Oct 31 00:00 EDT to Nov 3 00:00 EST. e1 is Oct 31; e2, e3 and e4 are Nov 1, a
-	// 25-hour day. e7's instant has no offset, so it is excluded.
+	// 25-hour day. (A value that does not read is counted: `laws/unread.laws.test.ts`.)
 	{
 		name: "a fall-back day is one 25-hour bucket",
 		fixture,
@@ -127,8 +127,8 @@ export const ZONE_CASES: readonly ConformanceCase[] = [
 		},
 	},
 	// e2 and e3 both store 01:30 on Nov 1, which happened twice. "earlier" reads both as
-	// 05:30Z (EDT); "later" as 06:30Z (EST); "exclude" drops both. e7 has an offset, so it is
-	// not a naive time and is excluded.
+	// 05:30Z (EDT); "later" as 06:30Z (EST); "exclude" leaves both out and counts them
+	// (`unread`), as do the rows of a skipped time "exclude" leaves out.
 	{
 		name: "a naive repeated time read as the earlier instant",
 		fixture,
@@ -154,7 +154,8 @@ export const ZONE_CASES: readonly ConformanceCase[] = [
 		query: count({
 			time: time("wallExclude", undefined, "2026-11-01T04:00:00Z", "2026-11-01T08:00:00Z"),
 		}),
-		expect: { rows: [[int(0)]] },
+		// The "exclude" column leaves out e2 and e3 (repeated) and e5 (skipped), counted.
+		expect: { rows: [[int(0)]], unread: [{ source: "event", column: "wall", count: 3 }] },
 	},
 	// e5 stores 02:30 on Mar 8, which never happened. shift_forward reads it as 03:30 EDT,
 	// 07:30Z, as Postgres does; exclude drops it.
@@ -174,10 +175,10 @@ export const ZONE_CASES: readonly ConformanceCase[] = [
 		query: count({
 			time: time("wallExclude", undefined, "2026-03-08T07:00:00Z", "2026-03-08T08:00:00Z"),
 		}),
-		expect: { rows: [[int(0)]] },
+		// The "exclude" column leaves out e2 and e3 (repeated) and e5 (skipped), counted.
+		expect: { rows: [[int(0)]], unread: [{ source: "event", column: "wall", count: 3 }] },
 	},
-	// A date is a calendar day, so Tokyo and Los Angeles see the same buckets. e7's 2026-02-30
-	// is not a day and is excluded.
+	// A date is a calendar day, so Tokyo and Los Angeles see the same buckets.
 	{
 		name: "a date never shifts, in Tokyo",
 		fixture,

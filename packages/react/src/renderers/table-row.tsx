@@ -9,7 +9,7 @@ import { memo, useMemo } from "react";
 import { isValue } from "../columns";
 import type { TileDrill } from "../drill/props";
 import { groupText, rawCellText } from "../format";
-import { Cell, type CellAt } from "./table-cells";
+import { Cell, type CellAt, rowMark } from "./table-cells";
 import { isSummary, isTotal } from "./table-scale";
 
 // One row of a table: its cells, a run of marks that fold dimensions as one heading, and what
@@ -27,7 +27,7 @@ function spans(cells: readonly ResultCell[]): { cell: ResultCell; at: number; sp
 	return out;
 }
 
-export type RowProps = Pick<CellAt, "format" | "measured" | "place" | "cards"> & {
+export type RowProps = Pick<CellAt, "format" | "measured" | "place" | "cards" | "time"> & {
 	cells: readonly ResultCell[];
 	columns: readonly ResultColumn[];
 	/** Whether the total is the next row: this one's rule is then drawn in full. */
@@ -54,8 +54,8 @@ export function useComparisons(
 ) {
 	const { locale, messages, timeZone } = format;
 	return useMemo(() => {
-		if (!groups || !drill?.compare) return;
-		const openGroup = drill.compare.bind(drill);
+		if (!groups || !drill?.compareGroups) return;
+		const openGroup = drill.compareGroups.bind(drill);
 		const place = columns.findIndex((c) => roleOf(c) === "dimension");
 		if (place < 0) return;
 		const labels = columns.flatMap((column, i) => (isValue(column) ? [] : [{ column, i }]));
@@ -89,13 +89,16 @@ function RowOf(props: RowProps) {
 	const { cells, columns, ruled, drill, ...at } = props;
 	const compare = props.comparison?.(cells);
 	const mark = markOf(cells);
-	// One line: the row is the mark. Several: each value cell drills its own line.
-	const whole = compare ? undefined : drill?.props(cells);
-	const cellMarks = (column: ResultColumn | undefined) =>
-		whole === undefined && column !== undefined && isValue(column)
-			? drill?.props(cells, column.id)
-			: undefined;
+	// One line: the row opens whole, its heading cell holding the button. Several: each value
+	// cell drills its own line. Either way the button is inside a cell (`rowMark`).
+	const whole = rowMark(compare ? undefined : drill?.props(cells));
+	const placed = spans(cells);
 	const heading = columns.findIndex((column) => roleOf(column) === "dimension");
+	const holder = placed.some((s) => s.at === heading) ? heading : (placed[0]?.at ?? 0);
+	const markAt = (place: number, column: ResultColumn | undefined) => {
+		if (whole.button !== undefined) return place === holder ? whole.button : undefined;
+		return column !== undefined && isValue(column) ? drill?.props(cells, column.id) : undefined;
+	};
 	const cellAt = { ...at, total: mark === "all", other: mark === "other" };
 	return (
 		<tr
@@ -103,9 +106,9 @@ function RowOf(props: RowProps) {
 			data-mark={mark}
 			data-rule={ruled ? "full" : undefined}
 			role={at.cards ? "row" : undefined}
-			{...whole}
+			{...whole.row}
 		>
-			{spans(cells).map(({ cell, at: place, span }) => {
+			{placed.map(({ cell, at: place, span }) => {
 				const column = columns[place];
 				return (
 					<Cell
@@ -114,7 +117,7 @@ function RowOf(props: RowProps) {
 						column={column}
 						span={span}
 						at={{ ...cellAt, heading: place === heading }}
-						marks={cellMarks(column)}
+						mark={markAt(place, column)}
 						compare={compare?.place === place ? compare : undefined}
 					/>
 				);

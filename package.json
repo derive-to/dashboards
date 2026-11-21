@@ -24,6 +24,7 @@
 		"lint:casefold": "node scripts/generate-casefold.mjs --check",
 		"audit:facts": "node scripts/audit-facts.mjs",
 		"lint:errors": "node scripts/generate-errors-doc.mjs --check",
+		"lint:browser-libs": "node scripts/check-browser-libs.mjs",
 		"smoke": "node scripts/smoke-dist.mjs",
 		"smoke:workers": "esbuild packages/derive-dashboards/dist/core/index.mjs packages/derive-dashboards/dist/core/oracle/index.mjs packages/derive-dashboards/dist/core/schema/index.mjs packages/derive-dashboards/dist/core/engine/index.mjs --bundle --platform=neutral --conditions=workerd,worker,browser --format=esm --outdir=.cache/workers --log-level=warning",
 		"release": "changeset",

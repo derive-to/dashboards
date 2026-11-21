@@ -1,5 +1,5 @@
 import * as fc from "fast-check";
-import type { GridData, GridOptions, Named } from "../src/index";
+import type { GridData, GridOptions, Named, Value } from "../src/index";
 import {
 	anySlots,
 	envs,
@@ -40,7 +40,7 @@ export const grids = fc
 		{ requiredKeys: ["rows", "columns", "cells", "sized", "env", "header", "measure", "slot"] },
 	)
 	.map(({ rows: given, columns, cells, sized, env, header, ...rest }) => {
-		const data = (clean: boolean): GridData => ({
+		const data = (clean: boolean): GridData<Value> => ({
 			rows: given,
 			columns,
 			values: given.map((_row, r) =>

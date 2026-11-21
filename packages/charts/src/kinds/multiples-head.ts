@@ -1,13 +1,13 @@
-import { textAt } from "../data/format";
-import { lastAt } from "../data/rows";
-import type { Env } from "../data/types";
+import type { Bucket, Env } from "../data/types";
+import { wordsOf } from "../data/words";
 import type { SceneNode } from "../scene/types";
-import { fitOrNone } from "../text/measure";
+import { fitOrNone, wholeOf } from "../text/measure";
 import { SPACE, TEXT } from "../theme";
 import type { PanelPlace } from "./multiples-layout";
+import { lastSaid } from "./time-stops";
 
 // The head of a panel of small multiples: the series' name at its left and its last value at
-// its right, on the line over the panel's plot.
+// its right ("so far" while its period runs), on the line over the panel's plot.
 
 /** The name cut to a width, when even its cut form fits there; none for an empty name. */
 const nameIn = (label: string, width: number, env: Env) =>
@@ -17,9 +17,9 @@ const nameIn = (label: string, width: number, env: Env) =>
  * The name at the left of the panel's head and the last value at its right. The name comes
  * first: the value is left out when the name, cut to the room it leaves, would not fit.
  */
-export function headNodes(at: PanelPlace, env: Env): SceneNode[] {
+export function headNodes(at: PanelPlace, env: Env, buckets: readonly Bucket[]): SceneNode[] {
 	const { head, series } = at;
-	const value = textAt(series, lastAt(series.values));
+	const { value } = lastSaid(series, buckets, wordsOf(env));
 	const valueWidth = value === undefined ? 0 : env.measure(value, TEXT.value);
 	const beside =
 		value === undefined
@@ -40,6 +40,7 @@ export function headNodes(at: PanelPlace, env: Env): SceneNode[] {
 						part: "name" as const,
 						x: head.x,
 						text: name,
+						...wholeOf(name, series.label),
 						...TEXT.name,
 						...top,
 					},

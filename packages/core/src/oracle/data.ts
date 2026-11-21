@@ -7,6 +7,8 @@ import type { Moment } from "../time/temporal";
 import type { Column, Primitive, SourceName } from "../types/primitives";
 import type { Principal } from "../types/viewer";
 
+export type { Unread } from "../value/stored";
+
 /** One stored row of a source's table, by physical column. */
 export type DataRow = Readonly<Record<Column, Primitive>>;
 
@@ -30,7 +32,7 @@ export type OracleInput = {
 };
 
 export class OracleError extends Error {
-	readonly code: QueryRefusalCode | "NUMERIC_STORAGE" | "PLAN_ASSERTION";
+	readonly code: QueryRefusalCode | "NUMERIC_STORAGE" | "PLAN_ASSERTION" | "QUERY_INVALID";
 	constructor(code: OracleError["code"], message: string) {
 		super(message);
 		this.name = "OracleError";

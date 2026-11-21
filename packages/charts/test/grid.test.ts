@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { gridChart, type Named } from "../src/index";
+import { gridChart, measure, type Named } from "../src/index";
 import { TEXT } from "../src/theme";
-import { count, env, of, sized, usd } from "./helpers";
+import { count, env, first, of, sized, stopsOf, table, texts, usd } from "./helpers";
 
 // One case for each rule a grid keeps that a law over all data cannot say: what its summary
 // says of rows that do not fit, how the size column is set, columns too many to give a cell its
@@ -23,6 +23,17 @@ describe("rows that do not fit", () => {
 		expect(scene.summary).toBe(
 			`Heatmap of Revenue, 30 rows, ${String(shown)} shown, 2 columns. Highest: Cohort 29 · 2, $30.`,
 		);
+	});
+
+	it("say how tall the grid would draw them all, which a box that can grow takes", () => {
+		const rows = labelled(Array.from({ length: 13 }, (_v, i) => `Person ${String(i)}`));
+		const data = { rows, columns: labelled(["1", "2"]), values: rows.map((_r, i) => [i, i + 1]) };
+		const cut = gridChart(data, { measure: usd }, sized(375, 200));
+		expect(count(cut, "name")).toBeLessThan(13);
+		const grown = gridChart(data, { measure: usd }, sized(375, Number(cut.wants)));
+		expect(count(grown, "name")).toBe(13);
+		// The same at the height it asked for: a box that grew to it keeps it.
+		expect(grown.wants).toBe(cut.wants);
 	});
 
 	it("with no room for any are not said: the summary describes the data, not the room", () => {
@@ -83,5 +94,32 @@ describe("a row and a column whose labels hold a separator", () => {
 		const keys = of(scene, "cell", "rect").map((cell) => cell.key);
 		expect(keys).toHaveLength(2);
 		expect(new Set(keys).size).toBe(2);
+	});
+});
+
+describe("a cell's number", () => {
+	it("is written as its row of the table writes it: one writer for the picture and the table", () => {
+		const scene = gridChart(
+			{ rows: labelled(["a"]), columns: labelled(["1", "2"]), values: [[0.125, 0.5]] },
+			{ measure: measure("Rate") },
+			env,
+		);
+		const cells = texts(scene, "value");
+		expect(cells).toHaveLength(2);
+		expect(cells).toEqual(stopsOf(scene).map((stop) => first(stop.items).value));
+	});
+});
+
+describe("a column whose period is still running", () => {
+	it("says so far to a pointer and in the table's head", () => {
+		const { x } = table([[1, 2, 3]], { running: true });
+		const columns = x.buckets.map((bucket) => ({ label: bucket.label }));
+		const scene = gridChart(
+			{ rows: labelled(["a"]), columns, values: [[1, 2, 3]] },
+			{ measure: usd, time: x },
+			env,
+		);
+		expect(stopsOf(scene).map((stop) => stop.note)).toEqual([undefined, undefined, "so far"]);
+		expect(scene.hover?.matrix?.columns.at(-1)?.label).toContain("so far");
 	});
 });

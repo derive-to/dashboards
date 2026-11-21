@@ -55,7 +55,7 @@ export function offsetSegments(span: Span, zone: string): OffsetSegment[] {
 	let at = zonedAt(span.from, zone);
 	while (microsOf(at) < span.to) {
 		const next = at.getTimeZoneTransition("next");
-		const to = next === null ? span.to : Math.min(microsOf(next), span.to);
+		const to = next === null || microsOf(next) > span.to ? span.to : microsOf(next);
 		segments.push({ from: microsOf(at), to, offsetMinutes: offsetMinutes(at) });
 		at = zonedAt(to, zone);
 	}
@@ -70,7 +70,7 @@ export function firstDateFrom(instant: Micros, zone: string): string {
 
 /** The latest clock change at or before an instant, or undefined when the zone has none. */
 export function lastChange(instant: Micros, zone: string): Micros | undefined {
-	const change = zonedAt(instant + 1, zone).getTimeZoneTransition("previous");
+	const change = zonedAt(instant + 1n, zone).getTimeZoneTransition("previous");
 	return change === null ? undefined : microsOf(change);
 }
 

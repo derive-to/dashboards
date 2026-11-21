@@ -15,13 +15,6 @@ const byStatus = {
 const CURSOR: unknown = expect.any(String);
 
 describe("dashboards by reference", () => {
-	it("lists the dashboards a viewer may view", async () => {
-		expect((await call("/dashboards/list", "member")).body).toEqual({
-			dashboards: [{ id: dashboardId, title: "Tasks", version: 0 }],
-			can: { create: false },
-		});
-	});
-
 	it("refuses tiles against a version the dashboard is not at", async () => {
 		const stale = await call("/dashboards/tile", "admin", {
 			dashboardId,
@@ -97,12 +90,27 @@ describe("members and free queries", () => {
 		expect(refused).toMatchObject({ status: 403, body: { error: { code: "FORBIDDEN" } } });
 	});
 
+	it("names the member a typo meant only to a viewer who may read it", async () => {
+		const typo = { ...byStatus, dimensions: [{ id: "d1", member: "task.stauts" }] };
+		const meant = "Did you mean";
+		const said = async (path: string, viewer: string) =>
+			JSON.stringify((await call(path, viewer, { query: typo })).body);
+		expect(await said("/query/run", "admin")).toContain(meant);
+		expect(await said("/query/validate", "admin")).toContain(meant);
+		// u3 may not read task.status: the refusal is the same, with no name in it.
+		expect(await said("/query/run", "narrow")).not.toContain("task.status");
+		expect(await said("/query/validate", "narrow")).not.toContain("task.status");
+		expect(await said("/query/run", "narrow")).toContain("task.stauts");
+	});
+
 	it("refuses a sensitive member on every path", async () => {
 		const owners = { ...byStatus, dimensions: [{ id: "d1", member: "task.owner" }] };
-		expect(await call("/query/run", "admin", { query: owners })).toMatchObject({
-			status: 403,
-			body: { error: { code: "FORBIDDEN" } },
-		});
+		const forbidden = { status: 403, body: { error: { code: "FORBIDDEN" } } };
+		expect(await call("/query/run", "admin", { query: owners })).toMatchObject(forbidden);
+		expect(await call("/meta/values", "admin", { member: "task.owner" })).toMatchObject(forbidden);
+		const batch = await call("/query/batch", "admin", { queries: [byStatus, owners] });
+		expect(batch.body.results[1]).toMatchObject({ error: { code: "FORBIDDEN" } });
+		expect(batch.body.results[0]).toMatchObject({ rows: expect.any(Array) });
 	});
 
 	it("streams a batch, one line per query, a refused one on its own line", async () => {

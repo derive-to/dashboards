@@ -5,8 +5,10 @@ import { useTileDrill } from "./drill/host";
 import type { TileDrill } from "./drill/props";
 import { ExportButton } from "./export/ExportButton";
 import { formatPeriod } from "./format-time";
+import { useRoving } from "./roving";
 import { SeriesSlotsContext } from "./scope";
 import { seriesSlots } from "./series-slots";
+import { rendererOf, TileState, Unrendered } from "./TileState";
 
 type Props = {
 	widgetId: string;
@@ -22,79 +24,6 @@ type Props = {
 	/** The span most tiles cover (`spanKey`), said once for the dashboard, not on each tile. */
 	sharedSpan?: string | undefined;
 };
-
-/** Refusals that last only until the dashboard is read again, never shown as errors. */
-const PASSING: ReadonlySet<string> = new Set(["VERSION_CONFLICT", "TILE_UNKNOWN"]);
-
-/** The answer's state when there is nothing to draw yet or instead: waiting, refused, unreadable, empty. */
-function TileState({
-	result,
-	loading,
-	empty,
-}: Pick<Props, "result" | "loading"> & { empty: string }) {
-	const { messages } = useDashboards();
-	// No answer yet, or a refusal that passes once the dashboard is read again: it is on its way.
-	if (result === undefined || ("error" in result && PASSING.has(result.error.code))) {
-		const busy = result !== undefined || loading;
-		return (
-			<div className="dd-tile-state" aria-busy={busy}>
-				{busy ? messages.loading : ""}
-			</div>
-		);
-	}
-	// The request for every tile failed at once (offline, say): each says so quietly, not as
-	// one alert per tile.
-	if ("error" in result && result.error.code === "TILES_FAILED")
-		return <div className="dd-tile-state dd-tile-error">{messages.tileUnreachable}</div>;
-	if ("error" in result)
-		return (
-			<div className="dd-tile-state dd-tile-error" role="alert">
-				{result.error.message}
-			</div>
-		);
-	if (result.unreadable === true) return <div className="dd-tile-state">{messages.noAccess}</div>;
-	return <div className="dd-tile-state">{empty}</div>;
-}
-
-/** Whether an answer has rows to draw. */
-const drawable = (
-	result: TileResult | undefined,
-): result is Extract<TileResult, { rows: unknown }> =>
-	result !== undefined &&
-	!("error" in result) &&
-	result.unreadable !== true &&
-	result.rows.length > 0;
-
-/** The answer drawn: a memo of its own, so a change to the tile's buttons or badge never draws the chart again. */
-const Body = memo(function Body({
-	widget,
-	result,
-	loading,
-	drill,
-}: Pick<Props, "widget" | "result" | "loading"> & { drill: TileDrill | undefined }) {
-	const { renderers, locale, messages, link } = useDashboards();
-	// Outside a dashboard (one tile on a page of the host's) the tile keeps a book of its own, so
-	// a filter still repaints no series of it.
-	const shared = useContext(SeriesSlotsContext);
-	const [own] = useState(seriesSlots);
-	const slots = shared ?? own;
-	if (!drawable(result)) {
-		const { empty } = sharedDisplay(widget.display);
-		return <TileState result={result} loading={loading} empty={empty ?? messages.noData} />;
-	}
-	const Renderer = renderers[widget.kind] ?? renderers.table;
-	return Renderer === undefined ? null : (
-		<Renderer
-			answer={result}
-			widget={widget}
-			messages={messages}
-			{...(locale === undefined ? {} : { locale })}
-			{...(drill === undefined ? {} : { drill })}
-			{...(link === undefined ? {} : { link })}
-			slots={slots}
-		/>
-	);
-});
 
 /** Notes under a tile: a viewer's filter that could not apply, or an answer cut at the row cap. */
 function Notes({ result, controlLabels }: Props) {
@@ -116,12 +45,58 @@ function Notes({ result, controlLabels }: Props) {
 	);
 }
 
-/** Whether a tile has rows behind it to show: an answer the viewer can read. */
-const hasRows = (result: TileResult | undefined) =>
+type BodyProps = {
+	widget: Widget;
+	result: TileResult | undefined;
+	loading: boolean;
+	drill: TileDrill | undefined;
+};
+
+/** Whether an answer has rows to draw. */
+const drawable = (
+	result: TileResult | undefined,
+): result is Extract<TileResult, { rows: unknown }> =>
 	result !== undefined &&
 	!("error" in result) &&
 	result.unreadable !== true &&
 	result.rows.length > 0;
+
+/** The answer drawn: a memo of its own, so a change to the tile's buttons or badge never draws the chart again. */
+const Body = memo(function Body({ widget, result, loading, drill }: BodyProps) {
+	const { renderers, locale, messages, link } = useDashboards();
+	// Outside a dashboard (one tile on a page of the host's) the tile keeps a book of its own, so
+	// a filter still repaints no series of it.
+	const shared = useContext(SeriesSlotsContext);
+	const [own] = useState(seriesSlots);
+	const slots = shared ?? own;
+	if (!drawable(result)) {
+		const { empty } = sharedDisplay(widget.display);
+		return <TileState result={result} loading={loading} empty={empty ?? messages.noData} />;
+	}
+	const Renderer = rendererOf(renderers, widget.kind);
+	return Renderer === undefined ? (
+		<Unrendered kind={widget.kind} />
+	) : (
+		<Renderer
+			answer={result}
+			widget={widget}
+			messages={messages}
+			{...(locale === undefined ? {} : { locale })}
+			{...(drill === undefined ? {} : { drill })}
+			{...(link === undefined ? {} : { link })}
+			slots={slots}
+		/>
+	);
+});
+
+/** A tile's body: its answer or its state. */
+function TileBody(props: BodyProps) {
+	return (
+		<div className="dd-tile-body">
+			<Body {...props} />
+		</div>
+	);
+}
 
 /** The time a tile's answer covers, as a key two tiles share when they cover the same days. */
 export const spanKey = (result: TileResult | undefined): string | undefined => {
@@ -167,8 +142,11 @@ export function sharedSpan(results: ReadonlyMap<string, TileResult>): string | u
 export const Tile = memo(function Tile(props: Props) {
 	const { messages } = useDashboards();
 	const drill = useTileDrill(props.widgetId, props.result);
+	// Its marks, then its Rows and CSV, are one tab stop with arrow keys between them.
+	const roving = useRoving<HTMLElement>();
 	return (
 		<section
+			{...roving}
 			className="dd-tile"
 			aria-busy={props.loading}
 			data-kind={props.widget.kind}
@@ -179,11 +157,13 @@ export const Tile = memo(function Tile(props: Props) {
 					{props.widget.title}
 				</h3>
 				{props.badge}
-				<span className="dd-tile-actions">
-					{hasRows(props.result) && drill !== undefined ? (
+				<span className="dd-tile-actions" data-roving-actions="">
+					{drawable(props.result) && drill !== undefined ? (
 						<button
 							type="button"
 							className="dd-tile-rows"
+							data-roving=""
+							tabIndex={-1}
 							aria-label={messages.rowsBehind(props.widget.title)}
 							onClick={() => {
 								drill.openAll();
@@ -199,14 +179,12 @@ export const Tile = memo(function Tile(props: Props) {
 				</span>
 			</header>
 			<Span result={props.result} shared={props.sharedSpan} />
-			<div className="dd-tile-body">
-				<Body
-					widget={props.widget}
-					result={props.result}
-					loading={props.result === undefined && props.loading}
-					drill={drill}
-				/>
-			</div>
+			<TileBody
+				widget={props.widget}
+				result={props.result}
+				loading={props.result === undefined && props.loading}
+				drill={drill}
+			/>
 			<Notes {...props} />
 		</section>
 	);

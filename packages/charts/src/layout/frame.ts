@@ -1,7 +1,7 @@
 import { said } from "../data/format";
 import type { Env, Header } from "../data/types";
 import type { Box, Scene, SceneNode } from "../scene/types";
-import { fitText } from "../text/measure";
+import { fitted } from "../text/measure";
 import { LINE, SPACE, TEXT } from "../theme";
 
 // The room around a plot: the chart's own title, subtitle and source, and the margins its axis
@@ -80,7 +80,7 @@ export function headerNodes(env: Env, header: Header): SceneNode[] {
 		part: "header" as const,
 		x: 0,
 		y,
-		text: fitText(text, env.width, font, env.measure),
+		...fitted(text, env.width, font, env.measure),
 		baseline: "hanging" as const,
 		...font,
 	});

@@ -90,6 +90,12 @@ describe("small multiples", () => {
 		]);
 	});
 
+	it("says so far beside a panel's last value whose period is still running", () => {
+		const running = multiplesChart(table(TWO, { running: true }), {}, wide);
+		expect(texts(running, "value")).toEqual(["$5 so far", "$2 so far"]);
+		expect(texts(multiplesChart(table(TWO), {}, wide), "value")).toEqual(["$5", "$2"]);
+	});
+
 	it("tells a pointer the comparison period's value", () => {
 		const scene = multiplesChart(compared(table(TWO)), {}, wide);
 		const asides = stopsOf(scene).flatMap((s) => s.items.map((i) => i.aside));
@@ -176,5 +182,15 @@ describe("small multiples", () => {
 		expect(multiplesChart(table(TWO, { running: true }), {}, wide).summary).toContain(
 			"Highest at the end: Series 1, $5 so far. Lowest at the end: Series 2, $2 so far.",
 		);
+	});
+
+	it("keeps every series in its table, those left out with their values too", () => {
+		const seven = Array.from({ length: 7 }, (_v, i) => [10 + i, 12 + i]);
+		const scene = multiplesChart(table(seven), {}, sized(400, 240));
+		const matrix = scene.hover?.matrix;
+		expect(matrix?.columns.map((c) => c.key)).toHaveLength(7);
+		// The last column is the last series left out, Series 3: its first value is 12.
+		expect(matrix?.columns.at(-1)?.label).toBe("Series 3");
+		expect(matrix?.cell?.(0, 6)).toBe("$12");
 	});
 });

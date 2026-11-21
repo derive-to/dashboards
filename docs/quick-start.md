@@ -102,15 +102,16 @@ const typo: Member = "order.revenu";
 ## 3. A dashboard in code
 
 A dashboard is a document: its widgets, each with a stored query over the model, and where
-each sits on a 12-column grid. One with a single number:
+each sits on a 12-column grid. What has one obvious default may be left out: `specVersion`,
+`controls` (none), `scope` (none), `tabs` (one, its widgets placed in order) and a relative
+range's `includeCurrent` (false). One with a single number:
 
 ```ts
-import type { CodeDashboard } from "derive-dashboards/core";
+import { defineDashboard } from "derive-dashboards/core";
+import { model } from "./model";
 
-export const overview: CodeDashboard["document"] = {
-	specVersion: 1,
+export const overview = defineDashboard(model, {
 	meta: { title: "Overview" },
-	tabs: [{ id: "main", title: "Overview", layout: [{ widget: "revenue", x: 0, y: 0, w: 4, h: 2 }] }],
 	widgets: {
 		revenue: {
 			kind: "number",
@@ -120,14 +121,25 @@ export const overview: CodeDashboard["document"] = {
 			},
 		},
 	},
-	controls: [],
-	scope: { bySource: {} },
-};
+});
 ```
 
+`defineDashboard` types the document by the model: a source, measure or dimension the model
+lacks, a lock or filter member it lacks, a query time that is not a time dimension, a layout
+entry for a widget the document does not have, or a widget kind no renderer draws, does not
+compile. (`CodeDashboard<typeof model>["document"]`
+is the same type, for a document you annotate instead.) A widget kind of your own renderer goes
+in `widgetKinds`, on `deriveDashboards` and as `defineDashboard`'s third argument
+(`defineDashboard(model, document, { widgetKinds: ["gauge"] })`); any other kind stops the
+server at start, naming the kinds there are, rather than drawing as a table.
+
 A query in a dashboard names its measures and dimensions with any ids (`"r"` here); a free
-query from the builder or `/query/run` names them by position: `m1`, `m2`… `d1`, `d2`… `c1`… (the second dimension is `d2`). `dashboards_query` also takes any ids an agent gives and renumbers them. A document that does
-not fit the schema stops the server at start, with every problem named; a member the model lacks is refused when its tile runs, with the member named. `examples/acme/src/dashboards.ts` has a fuller one: filters, groups, shares.
+query from the builder or `/query/run` names them by position: `m1`, `m2`… `d1`, `d2`… `c1`… (the second dimension is `d2`). `dashboards_query` also takes any ids an agent gives, or none, and renumbers them by position. A document that does
+not fit the schema stops the server at start, with every problem named: a key it does not have, at
+any depth, is one (a `lock` at the root rather than in `scope` says `Unknown key "lock"`, and
+`scope.locks` says `Did you mean "lock"?`), so a misplaced lock never leaves a dashboard unlocked.
+A widget's `display` takes the options its kind lists (a kind of your own keeps any), and a
+plugin's data goes in `ext`, which keeps keys of its own. A member the model lacks is refused when its tile runs, with the member named. `examples/acme/src/dashboards/` has fuller ones: filters, groups, shares, every chart kind.
 
 ## 4. Mount the handler
 
@@ -218,12 +230,61 @@ export const dashboards = deriveDashboards({
 	time: { timezone: "America/New_York" }, // a dashboard's own zone wins; UTC when neither says
 	secret: process.env.DASHBOARDS_SECRET, // seals drill links and cursors; required in production
 });
-
-app.all("/api/dashboards/*", (c) => dashboards.handler(c.req.raw));
 ```
 
+`dashboards.handler` takes a Fetch `Request` and returns a `Response`, for `GET` and `POST`
+under `/api/dashboards`. Mount it in your framework:
+
+```ts
+// Hono
+app.all("/api/dashboards/*", (c) => dashboards.handler(c.req.raw));
+
+// Next.js: app/api/dashboards/[...path]/route.ts
+const handler = (request: Request) => dashboards.handler(request);
+export { handler as GET, handler as POST };
+```
+
+Express and `node:http` speak Node's request and response, so a few lines carry them across.
+The URL keeps the `Host` header's port: the handler checks a POST's `Origin` against it.
+
+```ts
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+
+async function serve(req: IncomingMessage, res: ServerResponse) {
+	const chunks: Buffer[] = [];
+	for await (const chunk of req) chunks.push(chunk as Buffer);
+	const response = await dashboards.handler(
+		new Request(new URL(req.url ?? "/", `http://${req.headers.host}`), {
+			method: req.method,
+			headers: req.headers as Record<string, string>,
+			body: chunks.length > 0 ? Buffer.concat(chunks) : undefined,
+		}),
+	);
+	res.writeHead(response.status, Object.fromEntries(response.headers));
+	res.end(Buffer.from(await response.arrayBuffer()));
+}
+
+// Express 5 (`/api/dashboards/*` in Express 4), before any body parser
+app.all("/api/dashboards/*path", serve);
+
+// node:http
+createServer((req, res) => {
+	if (req.url?.startsWith("/api/dashboards/")) void serve(req, res);
+	else yourApp(req, res);
+}).listen(3000);
+```
+
+`access.can` grants only when it answers `true` (or a promise of `true`); any other answer
+refuses. Without an `access.can` function the server does not start: `deriveDashboards` throws
+`AccessOptionError`, naming the option.
+
 `secret` is the key the server seals drill links, drill answers and records cursors with. Set
-it to the same long random value on every instance. Without it each process makes its own
+it to the same long random value on every instance, at least 32 bytes (`openssl rand -base64 32`):
+a shorter one stops the server at start, as does an option `deriveDashboards` does not have at
+any depth (`secrt` names `secret` as the one meant, and is a type error too) or one of the wrong
+value (`cache.quantum` is a whole number of seconds, 1 or more). Every start-up refusal is a
+`StartError` with a `code` from [the errors list](errors.md#start-up-refusals) and each problem
+at its path in `issues`; `AccessOptionError` and `DashboardDocumentError` are kinds of it. Without it each process makes its own
 key: links break across instances, serverless invocations and restarts. The server warns when
 it starts in production (`NODE_ENV=production`), and elsewhere the first time it issues a drill.
 
@@ -283,7 +344,7 @@ links never change. A dashboard people made has its own id, from the list or fro
 client is typed from `auth`: `client.call("/dashboards/get", { dashboardId })` takes each
 endpoint's body and gives its answer, your plugins' endpoints included, and a wrong path or
 body shape does not compile. Member names inside a free query (`/query/run`) are checked by the
-server, which names the ones that would work; `MemberId<typeof model>` types them in your code. Import the server's type only (`import type`), never its code.
+server, which names the member a typo most likely meant ("Did you mean ..."); `MemberId<typeof model>` types them in your code. Import the server's type only (`import type`), never its code.
 
 `<Dashboard>` takes `editable={false}` to show a dashboard read-only whatever the viewer may
 do, and `onPublish` to hear each publish (to log it or say so).
