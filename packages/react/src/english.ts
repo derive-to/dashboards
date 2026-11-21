@@ -174,6 +174,20 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 	undo: "Undo",
 	discardAsk: (n) => (n === 1 ? "Discard 1 change?" : `Discard all ${String(n)} changes?`),
 	emptyTab: "Nothing here yet. Add a widget to start.",
+	addTab: "Add tab",
+	newTab: (n) => (n < 2 ? "New tab" : `New tab ${String(n)}`),
+	tabName: "Tab name",
+	tabNameEmpty: "A tab needs a name",
+	tabOptions: (title) => `Tab options for ${title}`,
+	renameTab: "Rename",
+	moveTabLeft: "Move left",
+	moveTabRight: "Move right",
+	removeTab: "Remove tab",
+	removeTabAsk: (title, tiles) =>
+		tiles === 0
+			? `Remove "${title}"?`
+			: `Remove "${title}" and its ${String(tiles)} ${tiles === 1 ? "tile" : "tiles"}?`,
+	lastTab: "A dashboard needs at least one tab.",
 	discardConfirm: "Discard changes",
 	deleteNewAsk: "Delete this new dashboard? It was never published.",
 	deleteNewConfirm: "Delete dashboard",

@@ -41,6 +41,13 @@ props:
 | `onPublish`, `onRemoved`, `onCopied` | A publish happened; an unpublished dashboard was discarded; a version was copied into a new dashboard (its id). |
 | `drill`, `onDrill`, `itemLinks`, `itemHref`, `onItem`, `renderItem` | Drill-in, below. |
 
+While editing, the tab strip shows even for one tab. Add tab (after the last tab) adds one
+named "New tab" and opens its name to type. Double-click a tab's name, or use the menu
+button beside it, to rename it, move it left or right, or remove it; removing asks first and
+says how many tiles go with the tab, and the only tab cannot be removed. Each is a draft
+edit (`tab.add`, `tab.update`, `tab.move`, `tab.remove`), so Undo, Redo and the review list
+cover it.
+
 Until its document arrives, a dashboard says "Loading" (`role="status"`, seen and announced)
 over three tile shapes. Give the provider a dashboard already read and it is drawn as its layout
 at once, on the server as in the browser (React 18 and 19); the browser reads it again when it
