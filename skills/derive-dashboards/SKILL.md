@@ -28,7 +28,9 @@ Check, and say what you found:
    Then `npx derive-dashboards check` must pass.
 3. Server: `deriveDashboards({ model, viewer, access, connections: { main: connection },
    dashboards, secret })` with `nodePostgres(pool)` for `connection` and `store`. Mount
-   `dashboards.handler` at `/api/dashboards/*` (one line per framework, like better-auth). Set
+   `dashboards.handler` at `/api/dashboards/*` (one line per framework, like better-auth); on
+   Express or plain `node:http`, `app.use("/api/dashboards", nodeHandler(dashboards))` from
+   `derive-dashboards/node`. Set
    `secret` (`DASHBOARDS_SECRET`) in production. Editing needs the store's tables:
    `npx derive-dashboards generate --orm drizzle --out db/dashboards.ts` (or `--orm sql`), or
    `npx derive-dashboards create-tables` for an app with no schema tool.
@@ -50,8 +52,10 @@ Check, and say what you found:
 
 Every dashboard draws a filter bar from its `controls`; nothing to install. Theme it with CSS
 (`--dd-*` and `--dd-fb-*` variables, `.dd-fb-*` classes; the theme is in a cascade layer so the
-app's CSS wins). Options: wrap `FilterBar` with `pinned`, `icons`, `renderMark`, `formatValue` and
-pass it as `components={{ FilterBar }}`. Words: `messages.filterBar`. To own the code in a shadcn
+app's CSS wins). Options go on the dashboard: `<Dashboard filterBar={{ pinned, shortcuts, icons,
+renderMark, formatValue }} />`; wrap `FilterBar` and pass it as `components={{ FilterBar }}` only
+to replace the bar itself. A filter over tiles of several sources names the same field on each
+in the control's `also`. Words: `messages.filterBar`. To own the code in a shadcn
 app (Base UI or Radix), `npx derive-dashboards add filter-bar`.
 
 ## Tiles

@@ -45,9 +45,13 @@ beside a bar `w: 4, h: 4`, tables full width.
 
 A date range control on every dashboard with a time, and a filter control for each field
 people will want to narrow by (status, team, event type). `values: "lookup"` lists the
-values a viewer can see. A filter control only narrows tiles whose source can read its member
-(itself or through a join); on any other tile it does nothing. Put a filter only on dashboards
-where every tile's source reaches its member, or say on the dashboard which tiles it covers.
+values a viewer can see. A filter control narrows the tiles whose source can read its `member`
+(itself or through a join). Where the dashboard's tiles read several sources that each carry
+the field, name the others in `also`, one field a source:
+`{ kind: "filter", member: "session.plan", also: ["invoice.plan", "save.plan"], … }`. Each
+must hold the same type of value as `member`; a wrong name stops the server at start with
+`CONTROL_FIELD` and the place. A tile whose source reads none of them says "Not filtered by
+Plan", so leave a filter off a dashboard where most tiles would say that.
 
 ## The document
 

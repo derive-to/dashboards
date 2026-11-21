@@ -36,8 +36,12 @@ const signOf = (d: bigint) => (d === 0n ? 0 : d > 0n ? 1 : -1);
 /** Which of two exact decimals is the larger: below zero when the first is smaller, zero when they are equal. */
 export const compareExact = (a: string, b: string): number => signOf(minus(a, b).d);
 
-/** A change: which way it went, and its size as a cell to format. */
-export type Difference = { sign: number; size: ResultCell };
+/**
+ * A change: which way it went, and its size as a cell to format. The size of two floats'
+ * change is a float, with a float's noise in its last figures; `written` is then their change
+ * by the digits each is written in, for writing it as it is.
+ */
+export type Difference = { sign: number; size: ResultCell; written?: ResultCell };
 
 /** a − b of two plain decimals, exactly, as a cell of `type`. */
 export function exactDifference(a: string, b: string, type: "int" | "decimal"): Difference {

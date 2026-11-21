@@ -164,6 +164,23 @@ describe("the change against the period before", () => {
 		).toBe("↑ up 10% from 10 in the 4 weeks before");
 	});
 
+	it("lets the period before end short of the answer's start only as far as the answer is short of whole days", () => {
+		// A week that is over, against a period that stops half a day before it starts, was
+		// called "the 7 days before": only an answer that runs to now is read that way.
+		const week = { from: "2026-11-08T00:00:00Z", to: "2026-11-15T00:00:00Z" };
+		const short = { from: "2026-11-01T00:00:00Z", to: "2026-11-07T12:00:00Z" };
+		expect(said(REVENUE, decimal("11"), { was: decimal("10"), range: short, own: week }).text).toBe(
+			"↑ up 10% from 10",
+		);
+		cleanup();
+		// Today up to two in the afternoon, against yesterday up to two in the afternoon.
+		const today = { from: "2026-11-20T00:00:00Z", to: "2026-11-20T14:00:00Z" };
+		const yesterday = { from: "2026-11-19T00:00:00Z", to: "2026-11-19T14:00:00Z" };
+		expect(
+			said(REVENUE, decimal("11"), { was: decimal("10"), range: yesterday, own: today }).text,
+		).toBe("↑ up 10% from 10 the day before");
+	});
+
 	it("names a year as a year", () => {
 		const own = { from: "2026-01-01T00:00:00Z", to: "2027-01-01T00:00:00Z" };
 		const before = { from: "2025-01-01T00:00:00Z", to: "2026-01-01T00:00:00Z" };
@@ -204,6 +221,43 @@ describe("a change too small, or of values that are no numbers", () => {
 			expect(line.moved?.getAttribute("title")).toBe(title);
 		},
 	);
+
+	it.each([
+		[
+			"an exact amount's every digit",
+			REVENUE,
+			decimal("2.23456789"),
+			decimal("1.00000000"),
+			"+1.23456789",
+		],
+		[
+			"money with its cents",
+			{ ...REVENUE, unit: "USD" },
+			decimal("125000.50"),
+			decimal("98000"),
+			"+$27,000.50",
+		],
+		[
+			"whole money without them",
+			{ ...REVENUE, unit: "USD" },
+			decimal("125000.00"),
+			decimal("98000"),
+			"+$27,000",
+		],
+		["a float's own figures", { ...REVENUE, type: "float" }, 12.3456, 10, "+2.3456"],
+		["a rate's points past the tenth", RATE, 0.442345, 0.42, "+2.2345 pts"],
+	] as const)(
+		"keeps the change as it is a pointer away, %s: the line may round, its title does not",
+		(_what, column, now, was, title) => {
+			expect(said(column, now, { was }).moved?.getAttribute("title")).toBe(title);
+		},
+	);
+
+	it("reads a number a driver sent as text as the headline does: its change is not lost", () => {
+		const line = said(REVENUE, "120", { was: "90" });
+		expect(line.text).toBe("↑ up 33% from 90");
+		expect(line.moved?.getAttribute("title")).toBe("+30");
+	});
 
 	it("says No change for two floats that differ only past their twelfth figure: one number, written twice", () => {
 		const average: ResultColumn = { id: "m1", role: "measure", label: "Average", type: "float" };

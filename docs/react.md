@@ -272,16 +272,21 @@ much, from what, and over which period when it is the one just before ("↑ 14% 
 ("↑ 2.2 pts from 42%"), and from nothing, or where the share is under a twentieth of a percent
 or a hundredfold and more (10,000%), as the amount ("↑ 17 from 0"). A rate's change is to a
 tenth of a point, a smaller move to a hundredth ("↑ 0.01 pts"), and one smaller than that reads
-"↑ less than 0.01 pts", never "0 pts". The exact change is a pointer away and in the mark's
-name: an amount's as an amount ("+462"), a rate's in points to six figures ("+2.27 pts" where
-the line says 2.3). Two floats that differ only past their twelfth figure did not move ("No
-change from 0.3"). A value that is no number (NaN, an infinity), or a move past what a float
-holds, gets no arrow: the line says only what the value was ("Before: 5"), and nothing when
-that is no number either. The period is named only when it is the one just before: it ends
-where the answer's own starts (up to a day short for an answer that runs to now), and the
-answer is as many days long as lie between their starts, to the day under four weeks and
-within three days from there up, as one month is to the next. A click on the line drills the
-period before. Its words are whole sentences a translator can reorder:
+"↑ less than 0.01 pts", never "0 pts". The change as it is, is a pointer away and in the
+mark's name: an exact amount's with every digit it holds ("+462", "+1.23456789" where a cell
+would write 1.23, "+$27,000.50"), a rate's in points ("+2.2345 pts" where the line says 2.2),
+and a float's by the digits its two values are written in, to the twelve figures a float
+keeps. Two floats that differ only past their twelfth figure did not move ("No change from
+0.3"). A number a custom source sent as text is read as the headline reads it. A value that
+is no number (NaN, an infinity), or a move past what a float holds, gets no arrow: the line
+says only what the value was ("Before: 5"), and nothing when that is no number either. The
+period is named only when it is the one just before, which is the answer's own period moved
+back a whole number of days: it ends where the answer's starts, or, for an answer that runs
+to now and so stops partway through its last day, as far short of there as the answer is
+short of whole days (yesterday up to this hour, against today so far). A period that stops
+short of an answer that is whole is not named, nor one of another length (four days before a
+single day); only a month may differ from the month before it, by up to three days. A click
+on the line drills the period before. Its words are whole sentences a translator can reorder:
 `messages.changeSeen({ size, was, days })` is the line after its arrow, with the size set apart
 wherever the sentence puts it; `changeSaid({ way, size, exact, was, days })` is the same for a
 screen reader; `changeNone({ was, days })` is the line when nothing moved; `changeUp`,
