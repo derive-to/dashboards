@@ -81,6 +81,13 @@ const CASES: [
 		/"meta" is a name the library uses/u,
 	],
 	[
+		"a plugin named cache, where api.cache lives beside the calls",
+		{ plugins: [plugin("cache")] },
+		"PLUGIN_ID_INVALID",
+		["plugins", 0, "id"],
+		/"cache" is a name the library uses/u,
+	],
+	[
 		"two dashboards with one key",
 		{
 			dashboards: [

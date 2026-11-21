@@ -74,6 +74,11 @@ describe("a number as text", () => {
 		expect(en.text(0, { unit: "USD" })).toBe("$0");
 	});
 
+	it("writes an exact amount with no unit without .00 when whole, and with its own places, up to two, when not", () => {
+		expect(en.text({ v: "1168000.00" })).toBe("1,168,000");
+		expect(en.text({ v: "92.50" })).toBe("92.50");
+	});
+
 	it("writes an exact amount past what a float or a number format holds as its own digits", () => {
 		const huge = `1${"0".repeat(310)}`;
 		expect(en.text({ v: huge })).toBe(huge);

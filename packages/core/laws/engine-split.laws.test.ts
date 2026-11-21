@@ -20,7 +20,7 @@ import { counting, splitQueries } from "./split-queries";
 const NOW = new Date(Date.UTC(2026, 10, 11));
 
 const split = splitQueries(query);
-/** Wider cuts and small caps, so the kept rows can crowd Other's out of the rows read. */
+/** Wider cuts and small caps. The rows are too few to crowd Other's out: `engine-split.test`. */
 const capped = splitQueries(query, 3);
 
 function rounded(value: unknown): unknown {

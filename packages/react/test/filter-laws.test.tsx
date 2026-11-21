@@ -67,6 +67,16 @@ function suggestionPicks(control: r.FilterControl): r.ValuePick[] {
 	});
 }
 
+/** The menu's "is not" suggestions for a control that cannot say "is not" for one value. */
+function unsayable(control: r.FilterControl): string[] {
+	if (r.valueOp(control, true, 1) !== undefined) return [];
+	const known = { f: VALUES };
+	return ["field not b", "not none"]
+		.flatMap((query) => r.suggest({ filters: [control], known, query }))
+		.filter((s) => s.kind === "value" && s.negative)
+		.map(() => `is not from [${control.ops.join(",")}]`);
+}
+
 const TYPED: [string, string][] = [
 	["2", ""],
 	["", "8"],
@@ -132,6 +142,10 @@ describe("every pick the rules make is one the control allows", () => {
 	it("for the menu's suggestions, merged into what is picked", () => {
 		const bad = CONTROLS.flatMap((c) => suggestionPicks(c).flatMap((p) => wrongs(c, p)));
 		expect(bad).toEqual([]);
+	});
+
+	it("and the menu suggests is not only where the control can say it", () => {
+		expect(CONTROLS.flatMap((c) => unsayable(c))).toEqual([]);
 	});
 
 	it("for typed numbers, and a comparison keeps its kind through an edit", () => {

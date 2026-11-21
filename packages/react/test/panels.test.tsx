@@ -43,7 +43,7 @@ describe("history", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Restore" }));
 		expect(screen.getByText(/It becomes version 3 for everyone/u)).toBeTruthy();
 		fireEvent.click(screen.getByRole("button", { name: "Restore as version 3" }));
-		await expect.poll(() => restored).toMatchObject([{ version: 1 }]);
+		await expect.poll(() => restored).toMatchObject([{ dashboardId: "default:acme", version: 1 }]);
 	});
 });
 
