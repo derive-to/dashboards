@@ -9,6 +9,7 @@ import { LoadFailed } from "./LoadFailed";
 import { Bars, Side } from "./Parts";
 import { ScopeContext, SeriesSlotsContext, useSeriesSlots } from "./scope";
 import { DashboardLoading } from "./TileState";
+import type { Stale } from "./tile-store";
 import { useBoard } from "./useBoard";
 import type { DashboardEvents } from "./useDashboard";
 import { NotUpdatedContext } from "./useTiles";
@@ -65,6 +66,22 @@ function focusOpener(widgetId: string | undefined) {
 					);
 		(tile ?? document.querySelector<HTMLElement>("[data-focus-after]"))?.focus();
 	});
+}
+
+/**
+ * How many tiles still show their answer to the filters before, while theirs is asked for
+ * again: said once for the whole board, for a screen reader, which reads a tile's own note only
+ * when it reaches the tile. The region is always there, empty while every tile is current, so
+ * the line is heard as it comes. Tiles a sign-in layer turned away are said by the line under it.
+ */
+function NotUpdatedSaid({ tiles }: { tiles: ReadonlyMap<string, Stale> }) {
+	const { messages } = useDashboards();
+	const trying = [...tiles.values()].filter((why) => why === "failed").length;
+	return (
+		<p className="dd-sr-only" role="status">
+			{trying === 0 ? "" : messages.tilesNotUpdatedYet(trying)}
+		</p>
+	);
 }
 
 /**
@@ -137,6 +154,7 @@ function Board(props: DashboardProps) {
 							dashboard={props}
 						/>
 					</NotUpdatedContext.Provider>
+					<NotUpdatedSaid tiles={board.tiles.notUpdated} />
 					<Unreachable unreachable={board.unreachable} signedOut={board.signedOut} />
 				</div>
 				<Side board={board} props={props} />
