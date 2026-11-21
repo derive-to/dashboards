@@ -2,7 +2,6 @@ import {
 	displayOf,
 	isMark,
 	type LibraryWidgetKind,
-	MINUS,
 	type ResultCell,
 	type ResultColumn,
 	roleOf,
@@ -12,8 +11,8 @@ import { isValue } from "../columns";
 import { formatCell, formatTick, plotValue } from "../format";
 import { formatHeadline } from "../headline";
 import { answerIds } from "./entries";
-import { type Difference, exactDifference, exactDigits } from "./exact";
 import { ListTile } from "./list";
+import { Before } from "./number-before";
 import type { TileRenderer, TileRendererProps } from "./props";
 import { TableTile } from "./table";
 
@@ -176,68 +175,6 @@ export function NumberTile(props: TileRendererProps) {
 			<Before {...props} index={index} />
 			<Secondary {...props} row={row} at={second} shown={index} />
 		</div>
-	);
-}
-
-/** A cell as a number, for the change against the period before. */
-const numberOf = (cell: ResultCell | undefined): number | undefined => {
-	if (typeof cell === "number") return cell;
-	if (cell !== null && typeof cell === "object" && "v" in cell) return Number(cell.v);
-	return undefined;
-};
-
-/** now − was in floats, for values that are not exact digits. */
-function floatDifference(now: ResultCell | undefined, was: ResultCell): Difference | undefined {
-	const [x, y] = [numberOf(now), numberOf(was)];
-	if (x === undefined || y === undefined) return undefined;
-	return { sign: Math.sign(x - y), size: Math.abs(x - y) };
-}
-
-/**
- * now − was, exactly when both are exact (a 2^53 amount that moved by 1 moved by 1), else in
- * floats; its sign and its size as a cell to format. Undefined when either is not a number.
- */
-function difference(now: ResultCell | undefined, was: ResultCell): Difference | undefined {
-	const [a, b] = [exactDigits(now), exactDigits(was)];
-	if (a === undefined || b === undefined) return floatDifference(now, was);
-	const type = typeof now === "object" && now !== null && "t" in now ? now.t : "decimal";
-	return exactDifference(a, b, type);
-}
-
-/** What the period before says: "+17 from 0", "No change from 12", or the bare value when it is not a number. */
-function beforeText(
-	props: TileRendererProps,
-	column: ResultColumn,
-	now: ResultCell | undefined,
-	was: ResultCell,
-): string {
-	const wasText = formatCell(was, column, props);
-	const delta = difference(now, was);
-	if (delta === undefined) return props.messages.drillBefore(wasText);
-	if (delta.sign === 0) return props.messages.beforeSame(wasText);
-	const change = `${delta.sign > 0 ? "+" : MINUS}${formatCell(delta.size, column, props)}`;
-	return props.messages.beforeChange(change, wasText);
-}
-
-/**
- * The change against the period before, when the answer compares ("+17 from 0"): it opens that
- * period's rows. No value before (a rate over no rows) says nothing, so it is left out.
- */
-function Before(props: TileRendererProps & { index: number }) {
-	const { answer, index } = props;
-	const before = answer.compare?.rows[0];
-	const column = answer.columns[index];
-	const was = before?.[index] ?? null;
-	if (before === undefined || column === undefined || was === null) return null;
-	const marks = props.drill?.props(before, column.id);
-	const text = beforeText(props, column, answer.rows[0]?.[index], was);
-	// Its name says it is the period before of the measure ("Revenue +17 from 0. Open what is behind it."), not a bare 0.
-	const name = props.messages.drillMark(`${column.label} ${text}`);
-	const named = marks === undefined ? marks : { ...marks, "aria-label": name };
-	return (
-		<span className="dd-number-before" {...named}>
-			{text}
-		</span>
 	);
 }
 

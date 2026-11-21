@@ -85,8 +85,17 @@ export type DrillMessages = {
 	drillCut: string;
 	/** A number's value in the period before: "Before: 30". */
 	drillBefore: (value: string) => string;
-	/** A number tile's change against the period before: "+17 from 0", or no change. */
-	beforeChange: (change: string, before: string) => string;
+	/**
+	 * A number tile's change against the period before, in parts: which way it moved, said to a
+	 * screen reader beside the arrow ("up", "down"); a rate's change in points ("2.2 pts"); what
+	 * it moved from ("from 3,189"); that with the period's length when it is the period just
+	 * before ("3,189 in the 13 weeks before"); and no change.
+	 */
+	changeUp: string;
+	changeDown: string;
+	changePoints: (size: string) => string;
+	beforeFrom: (before: string) => string;
+	beforeWhen: (before: string, days: number) => string;
 	beforeSame: (before: string) => string;
 	/** A step that is the whole of the period before, in the breadcrumb. */
 	drillPeriodBefore: string;
@@ -122,6 +131,13 @@ export const compareGroupLabel = (group: string) => `${group} · Compare groups`
 
 export const trendWindowLabel = (period: string) =>
 	`Chart covers ${period}. The total above covers all dates.`;
+
+/** The period just before, by its length: whole weeks where it is, else days. */
+function spanBefore(days: number): string {
+	if (days === 1) return "the day before";
+	if (days % 7 === 0 && days >= 14) return `in the ${String(days / 7)} weeks before`;
+	return `in the ${String(days)} days before`;
+}
 
 export const ENGLISH_DRILL: DrillMessages = {
 	drillTitle: "Analysis",
@@ -177,7 +193,11 @@ export const ENGLISH_DRILL: DrillMessages = {
 	drillSearch: "Search",
 	drillOnly: (numerator, count) => `Only ${numerator} (${count})`,
 	drillBefore: (value) => `Before: ${value}`,
-	beforeChange: (change, before) => `${change} from ${before}`,
+	changeUp: "up",
+	changeDown: "down",
+	changePoints: (size) => `${size} pts`,
+	beforeFrom: (before) => `from ${before}`,
+	beforeWhen: (before, days) => `${before} ${spanBefore(days)}`,
 	beforeSame: (before) => `No change from ${before}`,
 	drillPeriodBefore: "The period before",
 	drillItem: "Item",
