@@ -162,12 +162,28 @@ export function headlineColumn(
 }
 
 /**
+ * The large number with the small trend beside it (`course`): the trend stands at the number's
+ * own height, and the number is sized by its own box (`.dd-number-lead`), so the trend takes
+ * none of the room the number reads. With no course the number is as it was.
+ */
+function Lead({ course, children }: { course: ReactNode; children: ReactNode }) {
+	if (course === undefined || course === null) return children;
+	return (
+		<div className="dd-number-head">
+			<div className="dd-number-lead">{children}</div>
+			<div className="dd-number-course">{course}</div>
+		</div>
+	);
+}
+
+/**
  * What a number tile writes: one value, large, from the total row when there is one, else the
  * first row; a change calc (a signed column) under it, the period before, then a second figure
- * when the widget names one. It is handed the answer its figures are read from.
+ * when the widget names one. It is handed the answer its figures are read from. A course is
+ * laid beside the large value alone: the lines under it keep the tile's whole width.
  */
-function Figures(props: TileRendererProps) {
-	const { answer } = props;
+function Figures(props: TileRendererProps & { course: ReactNode }) {
+	const { answer, course } = props;
 	const { index, second, change } = figuresOf(props);
 	const { row, full, shown, marks } = headlineOf(props, index);
 	// Past its least size a headline is written compact (`.dd-number-compact`), never cut.
@@ -179,22 +195,24 @@ function Figures(props: TileRendererProps) {
 	const described = readWith(full === shown ? undefined : id, marks?.["aria-describedby"]);
 	return (
 		<>
-			{/* The value in full on hover, and in the page for touch and keyboard: a large amount is set in whole units. */}
-			<span
-				className="dd-number-value"
-				title={full}
-				style={sizedTo(shown)}
-				{...marks}
-				{...described}
-			>
-				<span className="dd-number-whole">{shown}</span>
-				{compact.length >= shown.length ? null : (
-					<span className="dd-number-compact" aria-hidden="true">
-						{compact}
-					</span>
-				)}
-			</span>
-			<Full id={id} full={full} shown={shown} />
+			<Lead course={course}>
+				{/* The value in full on hover, and in the page for touch and keyboard: a large amount is set in whole units. */}
+				<span
+					className="dd-number-value"
+					title={full}
+					style={sizedTo(shown)}
+					{...marks}
+					{...described}
+				>
+					<span className="dd-number-whole">{shown}</span>
+					{compact.length >= shown.length ? null : (
+						<span className="dd-number-compact" aria-hidden="true">
+							{compact}
+						</span>
+					)}
+				</span>
+				<Full id={id} full={full} shown={shown} />
+			</Lead>
 			{change === -1 ? null : (
 				<span className="dd-number-change">
 					{formatCell(row?.[change] ?? null, answer.columns[change], props)}
@@ -210,15 +228,13 @@ function Figures(props: TileRendererProps) {
 /**
  * One value, large, with how it moved and a second figure (`Figures`). With a whole
  * (`time.whole`) every figure is the whole range's, never a bucket's. A chart kit may hand it a
- * small trend (`course`), which it lays beside the figures, or under them in a narrow tile.
+ * small trend (`course`), which it lays beside the large value, or under it in a narrow tile.
  */
 export function NumberTile({ course, ...props }: TileRendererProps & { course?: ReactNode }) {
-	const figures = <Figures {...props} answer={figuresAnswer(props.answer)} />;
-	if (course === undefined || course === null) return <div className="dd-number">{figures}</div>;
+	const given = course !== undefined && course !== null;
 	return (
-		<div className="dd-number" data-course="true">
-			<div className="dd-number-figures">{figures}</div>
-			<div className="dd-number-course">{course}</div>
+		<div className="dd-number" {...(given ? { "data-course": "true" } : {})}>
+			<Figures {...props} answer={figuresAnswer(props.answer)} course={course} />
 		</div>
 	);
 }

@@ -828,22 +828,25 @@
 		font-size: 12px;
 		font-variant-numeric: tabular-nums;
 	}
-	/* A number with a small trend (its course): the figures at the left, the course at the right
-	   on the number's line. The figures keep at least about two thirds of the tile and are the
-	   box the number is sized by, so it is written smaller, then compact, never cut by the
-	   course. In a narrow tile the course goes under the figures, full width. */
+	/* A number with a small trend (its course): the trend at the right of the large number, at
+	   its middle, and the lines under the number at the tile's whole width. The number keeps
+	   about two thirds of the tile and is sized by its own box, so it is written smaller, then
+	   compact, never cut by the course. In a narrow tile the course goes under the number. */
 	.dd-number[data-course="true"] {
 		container: dd-number / inline-size;
+	}
+	.dd-number-head {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) clamp(96px, 34%, 180px);
-		align-items: start;
+		align-items: center;
 		gap: 6px 16px;
+		/* Where a phone lays the figures in a row, the number and its course keep a row of their own. */
+		flex: 1 1 100%;
 	}
-	.dd-number-figures {
+	.dd-number-lead {
 		container-type: inline-size;
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
 		min-width: 0;
 	}
 	.dd-number-course {
@@ -851,9 +854,8 @@
 		min-width: 0;
 	}
 	@container dd-number (max-width: 280px) {
-		.dd-number-figures,
-		.dd-number-course {
-			grid-column: 1 / -1;
+		.dd-number-head {
+			grid-template-columns: minmax(0, 1fr);
 		}
 	}
 	/*
@@ -2841,6 +2843,8 @@
 	.dd-number-before {
 		color: var(--dd-muted);
 		font-size: 12px;
+		/* Where it takes two lines they are of a length: it never ends on a word alone. */
+		text-wrap: balance;
 	}
 	/* Which way the number moved and how far, in ink: it is the line's news. What it moved from
 	   stays quiet beside it. */

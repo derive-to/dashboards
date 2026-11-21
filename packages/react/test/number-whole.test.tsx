@@ -151,39 +151,49 @@ describe("a number over time", () => {
 });
 
 describe("a number tile's course", () => {
-	it("sits beside the figures when given", () => {
+	it("sits beside the number alone, and the lines under the number keep the tile's whole width", () => {
 		const { container } = draw(WEEKLY, { course: <svg data-trend="" /> });
 		const tile = must(container.querySelector<HTMLElement>(".dd-number"));
 		expect(tile.dataset["course"]).toBe("true");
-		expect([...tile.children].map((child) => child.className)).toEqual([
-			"dd-number-figures",
+		const head = must(tile.firstElementChild);
+		expect(head.className).toBe("dd-number-head");
+		expect([...head.children].map((child) => child.className)).toEqual([
+			"dd-number-lead",
 			"dd-number-course",
 		]);
-		expect(tile.querySelector(".dd-number-figures > .dd-number-value")).not.toBeNull();
-		expect(tile.querySelector(".dd-number-figures > .dd-number-before")).not.toBeNull();
-		expect(tile.querySelector(".dd-number-course > svg[data-trend]")).not.toBeNull();
+		expect(head.querySelector(".dd-number-lead > .dd-number-value")).not.toBeNull();
+		expect(head.querySelector(".dd-number-course > svg[data-trend]")).not.toBeNull();
+		// How it moved is under both, a child of the tile: beside the course it wrapped to two lines.
+		expect(tile.querySelector(":scope > .dd-number-before")).not.toBeNull();
+		expect(head.querySelector(".dd-number-before")).toBeNull();
 	});
 
 	it("leaves the markup as it was when not given", () => {
 		const { container } = draw(WEEKLY);
 		const tile = must(container.querySelector<HTMLElement>(".dd-number"));
 		expect(tile.dataset["course"]).toBeUndefined();
-		expect(container.querySelector(".dd-number-figures")).toBeNull();
+		expect(container.querySelector(".dd-number-head")).toBeNull();
 		expect(container.querySelector(".dd-number-course")).toBeNull();
 		expect(tile.firstElementChild?.className).toBe("dd-number-value");
 	});
 
-	it("is laid beside the figures, under them in a narrow tile, and never squeezes the number", () => {
-		expect(rule('.dd-number[data-course="true"]')).toContain("display: grid");
-		expect(rule(".dd-number-figures")).toContain("container-type: inline-size");
+	it("is laid beside the number at its middle, under it in a narrow tile, and never squeezes the number", () => {
+		expect(rule(".dd-number-head")).toContain("display: grid");
+		expect(rule(".dd-number-head")).toContain("align-items: center");
+		// The number is sized by its own box, so the course takes none of the room it reads.
+		expect(rule(".dd-number-lead")).toContain("container-type: inline-size");
 		expect(rule(".dd-number-course")).toContain("height: 44px");
 		const narrow = theme
 			.split("@container dd-number (max-width: 280px) {")
 			.slice(1)
 			.map((block) => block.slice(0, block.indexOf("\n\t}")));
 		expect(narrow).toHaveLength(1);
-		expect(narrow[0]).toContain(".dd-number-course");
-		expect(narrow[0]).toContain("grid-column: 1 / -1");
+		expect(narrow[0]).toContain(".dd-number-head");
+		expect(narrow[0]).toContain("grid-template-columns: minmax(0, 1fr)");
+	});
+
+	it("keeps the line under a number from ending on a word alone", () => {
+		expect(rule(".dd-number-before")).toContain("text-wrap: balance");
 	});
 });
 

@@ -1,4 +1,5 @@
 import { courseChart } from "@derive-to/dashboards-charts";
+import { displayOf } from "@derive-to/dashboards-core";
 import {
 	NumberTile as DashboardsNumber,
 	headlineColumn,
@@ -32,6 +33,8 @@ export function coursePlan(props: TileRendererProps): Plan | undefined {
 		format: props,
 		series,
 		zone: props.answer.receipt.calendar.timezone,
+		// The widget's own colour for its measure, as a chart of it takes one (`display.colors`).
+		colors: displayOf("number", props.widget.display).colors,
 	});
 	const [first] = timed?.data.series ?? [];
 	if (timed === undefined || first === undefined) return undefined;

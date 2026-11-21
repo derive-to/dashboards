@@ -729,10 +729,13 @@ value, its second figure, its change and what it was in the period before) from 
 range, `answer.whole` and `compare.whole`, and the large value opens the whole's rows. Before,
 a number with a grain showed its first bucket. Its rows by bucket are left for a small trend
 beside the number: `NumberTile` takes a `course` (any React node), laid at the right of the
-figures in `.dd-number-course` (under them in a tile under 280px wide), and
+large number in `.dd-number-course`, at its middle (under it in a tile under 280px wide), with
+the lines under the number at the tile's whole width, and
 `headlineColumn(props)` gives the column shown large as a column of the rows by bucket, with
-its index, for the trend to draw. A tile's CSV writes the whole's rows after the rows by bucket,
-under the word for a total.
+its index, for the trend to draw. The chart kit's trend takes the widget's own colour for its
+measure, as a chart of it does: `display: { colors: { "Offers shown": "var(--dd-series-2)" } }`,
+by the measure's label. A tile's CSV writes the whole's rows after the rows by bucket, under
+the word for a total.
 
 ## Tables
 

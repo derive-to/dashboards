@@ -36,7 +36,7 @@ const CHART = { ...SHARED, colors: "colors" } as const;
 
 /** The options of each kind of widget the library draws, and each option's type. */
 export const DISPLAY_OPTIONS = {
-	number: { ...SHARED, value: "text", secondary: "text", full: "boolean" },
+	number: { ...SHARED, value: "text", secondary: "text", full: "boolean", colors: "colors" },
 	table: {
 		...SHARED,
 		bars: "texts",

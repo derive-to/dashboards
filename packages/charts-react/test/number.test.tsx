@@ -69,6 +69,17 @@ describe("a number tile over time", () => {
 		expect(document.querySelector(".dd-number-value")).not.toBeNull();
 	});
 
+	it("draws its course in the widget's own colour for the measure, as a chart of it would be", () => {
+		const tint = "rgb(10, 20, 30)";
+		const widget = { ...number, display: { colors: { [TASKS.label]: tint } } };
+		render(
+			<NumberTile {...tileProps(byWeek(TASKS, SHOWN, 4874), "line", undefined, { widget })} />,
+		);
+		const bars = document.querySelectorAll('.dd-number-course [data-part="bar"]');
+		const fills = [...bars].map((bar) => bar.getAttribute("fill"));
+		expect(new Set(fills)).toEqual(new Set([tint]));
+	});
+
 	it("opens a week's rows from its column", () => {
 		const drill = fakeDrill();
 		const given = byWeek(TASKS, SHOWN, 4874);
