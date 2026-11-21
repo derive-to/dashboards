@@ -268,7 +268,7 @@ before and the change. A number tile that reads the period before says how the n
 against it, under the number: which way (an arrow, and the word for a screen reader), by how
 much, from what, and over which period when it is the one just before ("↑ 14% from 3,189 in the
 13 weeks before"). An amount's change is said as a share of where it was, a rate's in points
-("↑ 2.2 pts from 42%"), and from nothing, or where the share is too small to write, as the
+("↑ 2.2 pts from 41.8%"), and from nothing, or where the share is too small to write, as the
 amount ("↑ 17 from 0"). The change as an exact amount is a pointer away and in the mark's name.
 A click on the line drills the period before. Its words are `messages.changeUp`, `changeDown`,
 `changePoints`, `beforeFrom`, `beforeWhen` and `beforeSame`.
@@ -632,9 +632,13 @@ amount with cents to two places, a whole amount with none) is its `title`, and, 
 headline rounds it, also in the page (`.dd-number-full`): the headline's description for a
 screen reader, shown under it while it has focus. What opens its rows is named by its measure
 and the number as it is seen ("Revenue $1,487,340"), and its period before by the measure too
-("Revenue up $340.03 from $1,487,000"). Smaller values,
-percents, durations and a currency written to three places are written as everywhere else. `display.full: true` writes the large
-value in full whatever its size, for a unit price whose cents matter. A tile of your own can
+("Revenue up $340.03 from $1,487,000"). A rate from ten percent to under a thousand keeps a
+tenth of a point ("25.2%", where a table's cell reads "25%"; a whole rate stays "25%"), since a
+tile's rate is read against what it was and half a point is a change to see. What the value
+was in the period before is written the same way as the headline ("down 0.5 pts from 25.7%",
+"up 14% from $1,300,001"). Smaller values, durations and a currency written to three places
+are written as everywhere else. `display.full: true` writes the large value as a table's cell
+does whatever its size, for a unit price whose cents matter. A tile of your own can
 write a headline the same way with `formatHeadline`, exported beside `formatCell`. Both take a
 cell, its column from the answer, and the renderer's own props for the locale and words:
 

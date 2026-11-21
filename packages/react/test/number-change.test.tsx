@@ -71,7 +71,28 @@ describe("the change against the period before", () => {
 
 	it("says a rate's change in points, never as a percent of a percent", () => {
 		const { text } = said(RATE, 0.44, { was: 0.418 });
-		expect(text).toBe("↑ up 2.2 pts from 42%");
+		expect(text).toBe("↑ up 2.2 pts from 41.8%");
+	});
+
+	it("writes what a rate was as the headline writes the rate, so a change under a point is seen in both", () => {
+		// Written whole, this read "25%" over "down 0.5 pts from 25%".
+		const { container } = render(
+			<NumberTile
+				answer={answer(RATE, 0.2462, { was: 0.2512 })}
+				widget={{ kind: "number", title: "Acceptance rate", queries: {} }}
+				locale="en-US"
+				messages={ENGLISH}
+			/>,
+		);
+		expect(container.querySelector(".dd-number-whole")?.textContent).toBe("24.6%");
+		expect(container.querySelector(".dd-number-before")?.textContent).toBe(
+			"↓ down 0.5 pts from 25.1%",
+		);
+	});
+
+	it("writes what a large amount was in whole units, as its headline is", () => {
+		const { text } = said(REVENUE, decimal("1487340.03"), { was: decimal("1300000.55") });
+		expect(text).toBe("↑ up 14% from 1,300,001");
 	});
 
 	it("says the amount where a share says nothing: from nothing, or too small a share to write", () => {

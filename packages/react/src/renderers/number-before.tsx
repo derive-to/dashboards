@@ -6,6 +6,7 @@ import {
 	type TileAnswer,
 } from "@derive-to/dashboards-core";
 import { formatCell } from "../format";
+import { headlineWriterOf } from "../headline";
 import { type Difference, exactDifference, exactDigits } from "./exact";
 import type { TileRendererProps } from "./props";
 
@@ -189,7 +190,8 @@ function wasOf(answer: TileAnswer, index: number): Was | undefined {
 /** What the line says, to the eye and in the mark's name: how the number moved from what, or only what it was. */
 function lineOf(props: TileRendererProps, before: Was, index: number) {
 	const { column, was } = before;
-	const wasText = formatCell(was, column, props);
+	// What it was is read against the headline, so it is written as the headline is.
+	const wasText = headlineWriterOf(props.widget)(was, column, props);
 	if (!comparable(props.answer.rows[0]?.[index], was)) {
 		const only = props.messages.drillBefore(wasText);
 		return { seen: only, spoken: only };

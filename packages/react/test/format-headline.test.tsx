@@ -44,6 +44,26 @@ describe("a headline", () => {
 	const usd = { type: "decimal" as const, unit: "USD" };
 	const decimal = (v: string) => ({ t: "decimal" as const, v });
 
+	// A rate is the number a tile is read by, and is read against what it was: a tenth of a
+	// point is kept from ten percent up, where a table's cell keeps whole percents.
+	const points = { type: "float" as const, format: "percent" as const };
+	const share = { ...points, fraction: true as const };
+	it.each([
+		["a rate in points to a tenth", 25.24, points, "25.2%"],
+		["a rate held as a fraction to a tenth", 0.2524, share, "25.2%"],
+		["an exact rate by its own digits", decimal("42.857143"), points, "42.9%"],
+		["a whole rate without a zero after it", 25, points, "25%"],
+		["all of it", 1, share, "100%"],
+		["a rate under ten as everywhere", 8.24, points, "8.2%"],
+		["a tiny rate by its first figures, as everywhere", 0.06, points, "0.06%"],
+		["a fall with a true minus", -12.34, points, "−12.3%"],
+		["a signed rate with its plus", 12.34, { ...points, signed: true as const }, "+12.3%"],
+		["no rate at all", 0, points, "0%"],
+		["a rate of a thousand percent or more whole, as everywhere", 4250.5, points, "4,251%"],
+	])("writes %s", (_what, cell, column, text) => {
+		expect(formatHeadline(cell, column, EN)).toBe(text);
+	});
+
 	it.each([
 		["a large amount in whole units", decimal("1487340.03"), usd, "$1,487,340"],
 		["rounded, not cut", decimal("1487340.50"), usd, "$1,487,341"],
