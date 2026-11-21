@@ -20,41 +20,59 @@ export type Fit = "columns" | "tight" | "cards" | "scroll";
 const CARDS_UNDER = 480;
 
 /**
- * The width a table's columns take, by how they are drawn: as they are, and tighter once that
- * has been tried. Measured while drawn so, and kept while the table is drawn another way. The
- * answer they were measured for is kept with them: another answer's columns are other widths.
+ * What is known of the least width a table's columns take, drawn one way. A box never reads
+ * narrower than what is in it, so columns that fit their box read as wide as the box, and say
+ * only that they need no more: the narrowest box they were seen to fit (`fitsAt`). Columns that
+ * run over their box read as wide as they need: that is their width exactly (`exact`), in any
+ * box.
  */
-type Need = { of: unknown; columns: number; tight?: number };
+type Known = { exact?: number; fitsAt?: number };
 
-/** What is known of the widths after a draw of `of` in a layout whose columns took `width`. */
-function needAfter(known: Need, drawn: { of: unknown; layout: string | undefined; width: number }) {
-	const kept: Need = known.of === drawn.of ? known : { of: drawn.of, columns: 0 };
-	if (drawn.layout === "tight") return { ...kept, tight: drawn.width };
+/**
+ * What is known of a table's columns as they are, and drawn tighter. The answer they were
+ * measured for is kept with it: another answer's columns are other widths.
+ */
+type Need = { of: unknown; columns: Known; tight: Known };
+
+const nothingOf = (of: unknown): Need => ({ of, columns: {}, tight: {} });
+
+/** What a draw in a box teaches: the columns' exact width when they ran over it, else that they fit it. */
+function learned(known: Known, box: { needs: number; inside: number }): Known {
+	if (box.needs > box.inside) return { exact: box.needs };
+	return { ...known, fitsAt: Math.min(known.fitsAt ?? box.inside, box.inside) };
+}
+
+/** What is known of the widths after a draw of `of` in a layout, in a box. */
+function needAfter(
+	known: Need,
+	drawn: { of: unknown; layout: string | undefined; needs: number; inside: number },
+): Need {
+	const kept = known.of === drawn.of ? known : nothingOf(drawn.of);
 	// Cards have no columns to measure: what was measured before them stands.
-	return drawn.layout === "cards" ? kept : { ...kept, columns: drawn.width };
+	if (drawn.layout === "cards") return kept;
+	const way = drawn.layout === "tight" ? "tight" : "columns";
+	return { ...kept, [way]: learned(kept[way], drawn) };
+}
+
+/** Whether columns fit a box, by what is known of them; undefined until they are drawn in one that tells. */
+function fitsIn(known: Known, width: number): boolean | undefined {
+	if (known.exact !== undefined) return known.exact <= width;
+	return known.fitsAt !== undefined && known.fitsAt <= width ? true : undefined;
 }
 
 /**
- * How much wider than its box a table's columns may be for tighter to be worth a try. Tighter
- * saves about a fifth of their width, and a try is a draw and a whole layout of the rows: past
- * a third over, it could not fit, and the try would only be paid for on every answer.
+ * How a table is drawn in a box, from what is known of its columns. A layout not yet known to
+ * fit or not is drawn to find out: plain columns first, then tighter, and only when neither
+ * fits are the columns given up. Tighter is tried however much too wide the columns are: it
+ * breaks long words, so no share of their width says what it saves, and only a draw can. The
+ * try is paid once an answer, since what is known is true of the columns in any box; and so the
+ * layout a box ends in is its width's alone, whatever widths it had before.
  */
-const TIGHT_REACH = 1.34;
-
-/** Whether a table drawn tighter fits its box, or is still worth drawing so to find out. */
-const tightFits = (need: Need, width: number) =>
-	need.tight === undefined ? need.columns <= width * TIGHT_REACH : need.tight <= width;
-
-/**
- * How a table is drawn in a box, from what its columns take. Tighter is tried (drawn, then
- * measured) before the columns are given up, where it could fit (`TIGHT_REACH`); it is kept
- * where it fits and plain columns do not.
- */
-const fitOf = (need: Need, width: number): Fit => {
-	if (need.columns <= width) return "columns";
-	if (tightFits(need, width)) return "tight";
+function fitOf(need: Need, width: number): Fit {
+	if (fitsIn(need.columns, width) !== false) return "columns";
+	if (fitsIn(need.tight, width) !== false) return "tight";
 	return width < CARDS_UNDER ? "cards" : "scroll";
-};
+}
 
 /**
  * How a table fits the box around it, measured after every draw and whenever the box changes
@@ -63,7 +81,7 @@ const fitOf = (need: Need, width: number): Fit => {
  */
 export function useFit(of: unknown) {
 	const table = useRef<HTMLTableElement>(null);
-	const need = useRef<Need>({ of, columns: 0 });
+	const need = useRef<Need>(nothingOf(of));
 	const [fit, setFit] = useState<Fit>("columns");
 	const [seen, setSeen] = useState(of);
 	if (seen !== of) {
@@ -74,8 +92,9 @@ export function useFit(of: unknown) {
 		const box = table.current?.parentElement;
 		if (table.current === null || box === null || box === undefined) return;
 		const layout = table.current.dataset["layout"];
-		need.current = needAfter(need.current, { of, layout, width: box.scrollWidth });
-		setFit(fitOf(need.current, box.clientWidth));
+		const inside = box.clientWidth;
+		need.current = needAfter(need.current, { of, layout, needs: box.scrollWidth, inside });
+		setFit(fitOf(need.current, inside));
 	}, [of]);
 	useLayout(measure);
 	useLayout(() => {
