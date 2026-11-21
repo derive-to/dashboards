@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import { tablesOf } from "../src/conformance/dataset";
 import { memorySource } from "../src/conformance/memory/source";
 import { type CustomSource, customReader, EngineError, readQuery } from "../src/engine/index";
+import { primitive } from "../src/engine/shape";
 import { defineModel, type WireQuery } from "../src/index";
 import { type DataRow, evaluate } from "../src/oracle/index";
+import { wholeMicros } from "../src/time/instant";
 
 /**
  * How many reads a query asks of a custom source, and how many it has in flight at once: the
@@ -169,8 +171,8 @@ describe("the tenant a custom read carries", () => {
 	});
 });
 
-describe("a malformed answer from a host", () => {
-	it("names the source and the read it came from", async () => {
+describe("a malformed answer from a host or its driver", () => {
+	it("is ANSWER_INVALID, naming the source, the read and the column it came in", async () => {
 		const wrong: CustomSource = {
 			kind: "custom",
 			// One cell, as wide as asked, but not a count.
@@ -183,8 +185,20 @@ describe("a malformed answer from a host", () => {
 			measures: [{ id: "m1", measure: "line.count" }],
 		};
 		const input = { model, query, principal, now: NOW, calendar };
-		await expect(readQuery(input, customReader(wrong, context))).rejects.toThrow(
-			/In its answer to a grouped read of "line": /u,
-		);
+		const refused = readQuery(input, customReader(wrong, context));
+		await expect(refused).rejects.toBeInstanceOf(EngineError);
+		await expect(refused).rejects.toMatchObject({
+			code: "ANSWER_INVALID",
+			message: expect.stringMatching(
+				/^In its answer to a grouped read of "line": Column "line.count": /u,
+			) as unknown,
+		});
+	});
+
+	it("names the column a driver's value came in", () => {
+		const invalid = { code: "ANSWER_INVALID" };
+		expect(() => primitive({}, "dimension 1")).toThrow(/^Column "dimension 1": /u);
+		expect(() => primitive({}, "dimension 1")).toThrow(expect.objectContaining(invalid));
+		expect(() => wholeMicros(1.5, "line.at")).toThrow(expect.objectContaining(invalid));
 	});
 });

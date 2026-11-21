@@ -132,6 +132,16 @@ describe("dashboards in an MCP server", () => {
 		});
 		expect(wrong.error).toBe(true);
 		expect(wrong.text).toContain('There is no measure "Revenue". Use one of: Tasks (task.count)');
+		// An id core's `parseMemberId` refuses is not passed on as a field.
+		const deep = await call("dashboards_query", {
+			op: "ask",
+			query: {
+				source: "task",
+				measures: [{ id: "m0", measure: "Tasks" }],
+				dimensions: [{ id: "by", member: "task.a.b.c" }],
+			},
+		});
+		expect(deep.text).toContain('There is no field "task.a.b.c"');
 		signedIn = null;
 		const nobody = await call("dashboards_query", { op: "list" });
 		signedIn = admin;

@@ -1,4 +1,4 @@
-import { mergesBySum, resolveDimension, resolveMeasure } from "../model/member";
+import { mergesBySum, parseMemberId, resolveDimension, resolveMeasure } from "../model/member";
 import type { DimensionDef, MeasureDef, Model } from "../model/types";
 import { idRole } from "../query/alias";
 import { formulaRefs } from "../query/formulas";
@@ -17,11 +17,9 @@ const words = (name: string) => {
 	return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 };
 
-const lastPart = (id: string) => id.split(".").at(-1) ?? id;
-
 /** A member's label: the model's, or its name in words. */
 export function memberLabel(id: string, label?: string): string {
-	return label ?? words(lastPart(id));
+	return label ?? words(parseMemberId(id)?.name ?? id);
 }
 
 /** How a measure's values read: its unit, a ratio the model reads as a percent of one, a duration in seconds. */

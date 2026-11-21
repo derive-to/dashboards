@@ -1,8 +1,8 @@
 import { Big } from "big.js";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { plainDecimalText } from "../src/exact/text";
-import { cellDigits, formatExact, movePoint, parseExact, plainDecimal } from "../src/index";
+import { plainDecimal, plainDecimalText } from "../src/exact/text";
+import { cellDigits, formatExact, movePoint, parseExact } from "../src/index";
 
 // Exact values are written as decimal text, and read back, with whole numbers and text alone,
 // so a browser that reads a cell needs no decimal library. The decimal library is the oracle:

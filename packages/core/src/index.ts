@@ -34,7 +34,7 @@ export {
 } from "./format/index";
 export { checkCatalog } from "./model/catalog/check";
 export { describeQueries } from "./model/catalog/queries";
-export { policyBinding } from "./model/defaults";
+export { missingTenantKey, policyBinding, tenantValues } from "./model/defaults";
 export {
 	type DimensionId,
 	defineModel,
