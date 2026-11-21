@@ -1,5 +1,5 @@
 import type { Preview } from "@derive-to/dashboards-core";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { DashboardsError } from "./client";
 import { useDashboards } from "./context";
 import type { DraftEditor } from "./draft";
@@ -73,15 +73,24 @@ export function useReview(dashboardId: string, edit: DraftEditor) {
 	if (loaded !== undefined && loaded.head !== loaded.base && over?.preview !== loaded)
 		setOver({ preview: loaded, dropped: [] });
 	const preview = overThen(loaded, over);
-	const decide = async (decision: { drop?: string[]; restore?: string[] }) => {
-		if (preview === undefined) return;
+	// The draft revision the review last read, so following the draft reads it once: a decision
+	// reads the draft it left itself, and the panel's follow then has nothing more to read.
+	const readFor = useRef<number>(undefined);
+	const read = () => {
+		readFor.current = edit.current()?.revision;
+		return load();
+	};
+	const decided = async (
+		decision: { drop?: string[]; restore?: string[] },
+		shown: Preview,
+	): Promise<void> => {
 		const ok = await edit.run(async () => {
 			const draft = edit.current();
 			if (draft === undefined) return;
 			const rebased = await client.rebaseDraft({
 				dashboardId,
 				expectedRevision: draft.revision,
-				head: preview.head,
+				head: shown.head,
 				...decision,
 			});
 			edit.replace(rebased);
@@ -89,22 +98,47 @@ export function useReview(dashboardId: string, edit: DraftEditor) {
 		if (!ok) return;
 		if (over !== undefined)
 			setOver({ ...over, dropped: [...over.dropped, ...(decision.drop ?? [])] });
-		await load();
+		await read();
+	};
+	// A decision is in flight from the press until the review has read the draft it left: a
+	// second one pressed sooner would be made on the review before it, so it is not sent. The
+	// ref holds it at once, between presses that come before the page draws again.
+	const inFlight = useRef(false);
+	const [deciding, setDeciding] = useState(false);
+	const decide = async (decision: { drop?: string[]; restore?: string[] }) => {
+		if (preview === undefined || inFlight.current) return;
+		inFlight.current = true;
+		setDeciding(true);
+		try {
+			await decided(decision, preview);
+		} finally {
+			inFlight.current = false;
+			setDeciding(false);
+		}
 	};
 	const publish = async () => {
 		if (preview === undefined) return;
 		const done = await edit.publish(preview);
 		const refusal = !done.ok && done.failure instanceof DashboardsError ? done.failure : null;
 		if (refusal?.code !== "HEAD_MOVED") return;
-		const fresh = await load();
+		const fresh = await read();
 		if (fresh !== null) setMoved({ from: preview.head, to: fresh.head });
 	};
 	return {
 		preview,
 		moved,
+		/** True while a decision is on its way and the review has not yet read what it left. */
+		deciding,
 		loading,
 		error: failed ?? edit.error,
-		open: load,
+		open: read,
+		/**
+		 * Reads the review again for the draft as it is now (after Undo, say), unless it has
+		 * already read that revision: once a decision has read the draft it left, not again.
+		 */
+		follow: async () => {
+			if (readFor.current !== edit.current()?.revision) await read();
+		},
 		close: () => {
 			setPreview(undefined);
 			setMoved(undefined);
