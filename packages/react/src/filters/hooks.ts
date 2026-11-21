@@ -9,6 +9,7 @@ import {
 import { useContext, useEffect, useMemo, useState } from "react";
 import useSWR from "swr";
 import { useDashboards } from "../context";
+import { signedOut } from "../failure-words";
 import { ScopeContext } from "../scope";
 
 export type FilterBarProps = {
@@ -35,6 +36,8 @@ export type ValuesState = {
 	loading: boolean;
 	/** The last read failed (earlier values may still be shown); `retry` asks again. */
 	failed: boolean;
+	/** It failed because the viewer is signed out: asking again cannot pass until they sign in. */
+	signedOut: boolean;
 	retry: () => void;
 };
 const NONE: readonly Primitive[] = [];
@@ -84,11 +87,13 @@ export function useControlValues(
 	const search = options.search ?? "";
 	const fetched = useLookup(control, search, options.limit ?? LOOKUP_LIMIT);
 	const ownValues = useOwnValues(control.values, search);
-	if (ownValues !== null) return { values: ownValues, loading: false, failed: false, retry: noop };
+	if (ownValues !== null)
+		return { values: ownValues, loading: false, failed: false, signedOut: false, retry: noop };
 	return {
 		values: fetched.data?.values ?? NONE,
 		loading: fetched.isLoading,
 		failed: fetched.error !== undefined,
+		signedOut: signedOut(fetched.error),
 		retry: () => {
 			void fetched.mutate();
 		},

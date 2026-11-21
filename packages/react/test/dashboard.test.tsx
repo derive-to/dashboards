@@ -1,7 +1,7 @@
 import type { TilesRequest } from "@derive-to/dashboards-core";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Dashboard, DashboardsProvider } from "../src/index";
+import { Dashboard, DashboardsError, DashboardsProvider } from "../src/index";
 import { fakeClient } from "./fake";
 
 afterEach(cleanup);
@@ -172,6 +172,24 @@ describe("filters and rows", () => {
 			await screen.findByText("Could not load the values.", {}, { timeout: 3000 }),
 		).toBeTruthy();
 		expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+	});
+
+	it("says to sign in where a lookup found the viewer signed out, with no Retry that could never pass", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const away = new DashboardsError(401, { code: "UNAUTHORIZED", message: "Sign in first." });
+		const client = { ...fakeClient([]), controlValues: () => Promise.reject(away) };
+		render(
+			<DashboardsProvider client={client} locale="en-US">
+				<Dashboard id="default:acme" />
+			</DashboardsProvider>,
+		);
+		fireEvent.click(await screen.findByRole("button", { name: "Filter by Priority" }));
+		expect(
+			await screen.findByText("Sign in again to load the values.", {}, { timeout: 3000 }),
+		).toBeTruthy();
+		expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+		// Nothing was typed, so nothing is said not to match: the line above says why the list is empty.
+		expect(screen.queryByText(/matches “”/u)).toBeNull();
 	});
 
 	it("says a lookup failed beside the values it still shows, and in the Filter menu", async () => {

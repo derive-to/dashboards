@@ -46,6 +46,14 @@ const stoppedBehindRedirect = (_input: RequestInfo | URL, init?: RequestInit) =>
 
 const failureOf = (promise: Promise<unknown>) => promise.catch((error: unknown) => error);
 
+/** A sign-in page the browser was redirected to from wherever it asked. */
+function signInPage() {
+	const page = new Response("<html>Sign in</html>", { headers: { "content-type": "text/html" } });
+	Object.defineProperty(page, "redirected", { value: true });
+	Object.defineProperty(page, "url", { value: "https://app.example/login" });
+	return page;
+}
+
 describe("onSignedOut", () => {
 	it("is called when a request is redirected somewhere the page may not read", async () => {
 		const onSignedOut = vi.fn<() => void>();
@@ -80,10 +88,7 @@ describe("onSignedOut", () => {
 	it.each([
 		["a sign-in layer's 401", () => new Response("no", { status: 401 })],
 		["a sign-in layer's 403", () => new Response("no", { status: 403 })],
-		[
-			"a sign-in page",
-			() => new Response("<html>Sign in</html>", { headers: { "content-type": "text/html" } }),
-		],
+		["a sign-in page a redirect led to", () => signInPage()],
 	])("is called for %s, with no handler behind it", async (_name, answer) => {
 		const onSignedOut = vi.fn<() => void>();
 		const client = createDashboardsClient({ fetch: () => Promise.resolve(answer()), onSignedOut });
@@ -91,14 +96,42 @@ describe("onSignedOut", () => {
 		expect(onSignedOut).toHaveBeenCalledTimes(1);
 	});
 
-	it.each([401, 403])("is not called for the handler's own %i", async (status) => {
+	it("is called for the handler's own 401: the host's viewer found no one signed in", async () => {
 		const onSignedOut = vi.fn<() => void>();
-		const refusal = { error: { code: "UNAUTHORIZED", message: "Sign in." } };
+		const refusal = { error: { code: "UNAUTHORIZED", message: "Sign in first." } };
 		const client = createDashboardsClient({
-			fetch: () => Promise.resolve(own(status, refusal)),
+			fetch: () => Promise.resolve(own(401, refusal)),
 			onSignedOut,
 		});
-		await expect(client.listDashboards()).rejects.toMatchObject({ status });
+		await expect(client.listDashboards()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+		expect(onSignedOut).toHaveBeenCalledTimes(1);
+	});
+
+	it("is not called for the handler's own 403: the viewer is signed in, and may not see this", async () => {
+		const onSignedOut = vi.fn<() => void>();
+		const refusal = { error: { code: "FORBIDDEN", message: "Only admins." } };
+		const client = createDashboardsClient({
+			fetch: () => Promise.resolve(own(403, refusal)),
+			onSignedOut,
+		});
+		await expect(client.listDashboards()).rejects.toMatchObject({ status: 403 });
+		expect(onSignedOut).not.toHaveBeenCalled();
+	});
+
+	it("is not called for a web page no redirect led to: an app's own page where nothing is mounted", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		// A single-page app answers every unknown path with its index.html and 200. Sending the
+		// viewer to sign in for that would loop: sign in, come back, the same page.
+		const onSignedOut = vi.fn<() => void>();
+		const fallback = () =>
+			new Response("<html><div id=root></div></html>", {
+				headers: { "content-type": "text/html" },
+			});
+		const client = createDashboardsClient({
+			fetch: () => Promise.resolve(fallback()),
+			onSignedOut,
+		});
+		await failureOf(client.listDashboards());
 		expect(onSignedOut).not.toHaveBeenCalled();
 	});
 

@@ -58,6 +58,14 @@ export const turnedAway = (failure: unknown): failure is DashboardsError =>
 	(failure.status === 401 || failure.status === 403);
 
 /**
+ * Whether the viewer is signed out: the handler's own 401, its host's `viewer` having found no
+ * one, or something in front of the handler turning them away (`turnedAway`). Its own 403 is
+ * not: that viewer is signed in, and may not see what they asked for.
+ */
+export const signedOut = (failure: unknown): failure is DashboardsError =>
+	failure instanceof DashboardsError && (failure.status === 401 || turnedAway(failure));
+
+/**
  * What a viewer is told in place of setup advice: to sign in again where something in front of
  * the handler turned them away (a 401, a 403), else that the page is not set up, which only
  * whoever set it up can change.

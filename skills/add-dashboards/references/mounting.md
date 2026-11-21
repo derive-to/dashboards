@@ -121,4 +121,7 @@ calls `/api/dashboards` on the page's origin. When the app keeps the current cus
 URL, send it: `createDashboardsClient({ headers: () => ({ "x-tenant": orgId }) })`. The client
 sends the browser's cookies and nothing else: when the app's own pages call its API with a
 token instead (a bearer token kept in local storage, say), send that too, the way its own API
-client does, or every tile answers UNAUTHORIZED.
+client does, or every tile answers UNAUTHORIZED. To send a viewer whose session ended to the
+app's sign-in page, pass `onSignedOut`: `createDashboardsClient({ onSignedOut: () =>
+location.assign("/sign-in") })`. It is called once when a request finds the viewer signed out
+(the handler's own 401, or a sign-in layer's redirect in front of it).

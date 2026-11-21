@@ -249,8 +249,10 @@ function MyFilterBar(props: FilterBarProps) {
 
 Every word the bar shows is in `messages`. Date presets use `messages.range`, Reset uses
 `messages.reset`, and the bar's own words are `messages.filterBar` (any of `ENGLISH_FILTERS`):
-operators, None, Yes and No, number quick picks, Undo lines, errors, and the menu's `grammar` (the
-typed words for "not" and for dates). Dates and calendar names follow the provider's `locale`.
+operators, None, Yes and No, number quick picks, Undo lines, errors, the count on the Filter
+button (`moreFilters`), what a list of values says when it could not be read (`valuesFailed`,
+and `valuesSignedOut` where the viewer is signed out, with no Retry) or has none (`noValues`),
+and the menu's `grammar` (the typed words for "not" and for dates). Dates and calendar names follow the provider's `locale`.
 
 ```tsx
 <DashboardsProvider
@@ -325,7 +327,9 @@ content. A bar of yours that wants a line of its own takes one with a rule of yo
 ```
  What the built-in bar uses is exported:
 
-- `useControlValues(control, { search, limit })`: a control's values, searched on the server.
+- `useControlValues(control, { search, limit })`: a control's values, searched on the server,
+  with `failed` and `retry`, and `signedOut` where the read found the viewer signed out, when
+  asking again cannot pass.
 - `useFilterFields(controls)`: each control's field from the model: type, tones, buckets, unit.
 - `filterRules`: the bar's rules apart from its look, all aware of each control's `ops`:
   `toggled`, `flipped`, `canFlip`, `nonePick`, `numberDraft`, `numberSides`, `daysPick`,
