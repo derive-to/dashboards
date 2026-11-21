@@ -42,15 +42,20 @@ export function leftOut(all: readonly Named[], drawn: readonly Named[]): HoverCo
 /**
  * The words that name what was left out in a width: as many by name as fit there, the rest
  * counted; the first alone, cut, when even that does not fit. That is the most names whose
- * line fits, found by halving rather than by trying every count, so a chart of thousands of
- * rows measures its line a few dozen times, not thousands.
+ * line fits, found by doubling from one name and then halving, rather than by trying every
+ * count: a chart of thousands of rows measures a few dozen short lines, not thousands of long
+ * ones.
  *
- * Halving assumes a line grows as it names more, and it nearly does. Naming them all drops the
- * count, so that line is tried first on its own. And naming one more can make a line narrower
- * by one step: an empty name adds only ", ", narrower than the digit the count loses going from
- * ten to nine. The step after it adds a whole ", " again, so a count that does not fit rules
- * out every count two or more past it; the two counts past the one halving settles on are
- * tried too, and the answer is the one counting down from every name would give.
+ * The search assumes a line grows as it names more, and it nearly does. Naming them all drops
+ * the count, so that line is tried first on its own. And naming one more can make a line
+ * narrower by one step: an empty name adds only ", ", narrower than the digit the count loses
+ * going from ten to nine. The step after it adds a whole ", " again, so a count that does not
+ * fit rules out every count two or more past it; the two counts past the one the search
+ * settles on are tried too, and the answer is the one counting down from every name would
+ * give. A law holds it to that for the built-in words, and for a host's own (`notShown`) that
+ * part two names by more than a digit is wide. Words that part names by nothing can get
+ * narrower over many names: there the line may name fewer than counting down would, and still
+ * fits.
  */
 function leftText(left: readonly HoverColumn[], at: { width: number; env: Env }): string {
 	const labels = left.map((thing) => thing.label);
@@ -62,10 +67,17 @@ function leftText(left: readonly HoverColumn[], at: { width: number; env: Env })
 	return said(mostThatFit(fits, all - 1));
 }
 
-/** The most of `most` names that `fits` allows, at least one: halved, then the two past it tried. */
+/**
+ * The most of `most` names that `fits` allows, at least one. It doubles from one name until a
+ * count does not fit, so the lines measured are about as long as the answer however many names
+ * there are; halves between the last that fit and the one that did not; then tries the two
+ * counts past where it settles.
+ */
 function mostThatFit(fits: (named: number) => boolean, most: number): number {
 	let low = 1;
-	let high = most;
+	while (low * 2 <= most && fits(low * 2)) low *= 2;
+	// The first doubling that did not fit rules itself out; past `most` there is nothing to name.
+	let high = Math.min(most, low * 2 - 1);
 	while (low < high) {
 		const middle = Math.ceil((low + high) / 2);
 		if (fits(middle)) low = middle;
