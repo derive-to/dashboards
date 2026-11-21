@@ -36,4 +36,32 @@ describe("the change against the period before", () => {
 		tile("10.25", "12.5");
 		expect(screen.getByText(/^−2\.25 from/u)).toBeTruthy();
 	});
+
+	it("writes a duration's change in the unit of the value it stands beside", () => {
+		const day = 86_400_000_000;
+		const durations = {
+			columns: [
+				{
+					id: "m1",
+					role: "measure",
+					label: "Median",
+					type: "float",
+					format: "duration",
+					unit: "microsecond",
+				},
+			],
+			rows: [[4.8 * day]],
+			compare: { rows: [[4 * day]] },
+		} as unknown as TileAnswer;
+		render(
+			<NumberTile
+				answer={durations}
+				widget={{ kind: "number", title: "Median", queries: {} }}
+				locale="en-US"
+				messages={ENGLISH}
+			/>,
+		);
+		expect(screen.getByText("4.8 days")).toBeTruthy();
+		expect(screen.getByText("+0.8 days from 4 days")).toBeTruthy();
+	});
 });

@@ -27,6 +27,7 @@ export {
 export * from "./exact/index";
 export {
 	currencyOf,
+	durationUnits,
 	MINUS,
 	type NumberShape,
 	type NumberWriter,

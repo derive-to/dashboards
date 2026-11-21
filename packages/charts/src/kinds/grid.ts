@@ -8,7 +8,7 @@ import { layoutOf } from "./grid-layout";
 import { cellNodes, emptyNodes, type GridAt, heads, sides } from "./grid-marks";
 import { fitTimeGrid } from "./grid-time";
 import { describeGrid, matrixOf, stopsOf } from "./grid-words";
-import { hasRoom, leftOf, leftOut, rowsMore } from "./row-chart";
+import { hasRoom, leftOf, leftOut, rowsMore, wantsOf } from "./row-chart";
 
 // A grid of values, each cell shaded by its value: retention by cohort and month, activity by
 // weekday and hour. One hue, light to dark. A cell says its number only when the number fits,
@@ -78,6 +78,7 @@ export function gridChart(given: GridData, options: GridOptions, env: Env): Scen
 		plot,
 		summary,
 		...leftOf(left),
+		...wantsOf(frame),
 		nodes: [
 			...headerNodes(env, options),
 			...heads(data, options, at),

@@ -194,6 +194,29 @@ describe("the value axis", () => {
 			),
 		);
 	});
+
+	it("steps a duration in whole numbers of the one unit it names, for any span from a second to years", () => {
+		const units = [86_400, 3600, 60, 1];
+		fc.assert(
+			fc.property(
+				fc.array(fc.double({ min: 0, max: 3e7, noNaN: true }), { minLength: 1, maxLength: 20 }),
+				counts,
+				zeros,
+				(given, count, zero) => {
+					fc.pre(Math.max(...given) - Math.min(...given) >= 10);
+					const axis = valueAxis(given, { zero, count, reads: { units } });
+					expect(units).toContain(axis.unit);
+					const unit = axis.unit ?? 1;
+					for (const tick of axis.ticks)
+						expect(Math.abs(tick / unit - Math.round(tick / unit))).toBeLessThan(1e-9);
+					for (const value of given) {
+						expect(value).toBeGreaterThanOrEqual(axis.min);
+						expect(value).toBeLessThanOrEqual(axis.max);
+					}
+				},
+			),
+		);
+	});
 });
 
 const GRAINS: readonly Exclude<Grain, "hour">[] = ["day", "week", "month", "quarter", "year"];

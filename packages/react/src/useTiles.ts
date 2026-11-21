@@ -57,6 +57,23 @@ function refreshNow(a: {
 	});
 }
 
+/**
+ * The answers read on the server for the tiles first shown, each under its key: only for the
+ * live dashboard, which is what they were read for.
+ */
+function servedFor(
+	keys: ReadonlyMap<string, string>,
+	served: readonly TileResult[] | undefined,
+	source: TileSource,
+): (readonly [string, string, TileResult])[] {
+	if (served === undefined || source === undefined || !("version" in source)) return [];
+	const byWidget = new Map(served.map((result) => [result.widgetId, result]));
+	return [...keys].flatMap(([widgetId, key]) => {
+		const result = byWidget.get(widgetId);
+		return result === undefined ? [] : [[widgetId, key, result] as const];
+	});
+}
+
 /** Each widget's answer to show, and which are still on their way. */
 function collect(keys: ReadonlyMap<string, string>, store: ReturnType<typeof createTileStore>) {
 	const results = new Map<string, TileResult>();
@@ -124,7 +141,7 @@ export function useTiles(a: {
 	/** Called when a tile was refused because the dashboard moved on to a newer version. */
 	onStale?: () => void;
 }) {
-	const { client } = useDashboards();
+	const { client, served } = useDashboards();
 	const { dashboardId, doc, tab, picks } = a;
 	const sourceText = canonical(a.source ?? null);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: the source is read by its text, so an equal one made again is the same.
@@ -137,6 +154,9 @@ export function useTiles(a: {
 	);
 	const [, redraw] = useReducer((n: number) => n + 1, 0);
 	const [store] = useState(() => createTileStore(redraw));
+	// Answers read on the server are taken once, for the first tiles there are keys for, as
+	// they are drawn: on the server, which runs no effect, and in the browser over its HTML.
+	if (keys.size > 0) store.seed(servedFor(keys, served?.[dashboardId], a.source));
 	const flights = useRef(new Set<Flight>());
 	const latest = useRef({ keys, body: { dashboardId, picks, ...a.source } });
 	latest.current = { keys, body: { dashboardId, picks, ...a.source } };

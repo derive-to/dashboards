@@ -74,10 +74,10 @@ describe("an area tile", () => {
 		expect(summary).toBe(
 			"Stacked area chart of Tasks, 2 series, Nov 9 to Nov 16. open went from 7 to 3 so far; Other went from 2 to 1 so far.",
 		);
-		// A stop is a week, and its first value open's: rows 0 and 2 of the answer.
+		// A stop is a week, and its first value the top of the stack, Other's: rows 1 and 3 of the answer.
 		expect(rows).toEqual([
-			["Nov 9", 0],
-			["Nov 16", 2],
+			["Nov 9", 1],
+			["Nov 16", 3],
 		]);
 	});
 

@@ -1,6 +1,8 @@
+import { isRunning } from "@derive-to/dashboards-core";
 import { textAt } from "../data/format";
 import { lastAt } from "../data/rows";
-import type { Env } from "../data/types";
+import type { Env, Series } from "../data/types";
+import { wordsOf } from "../data/words";
 import { roomy } from "../layout/frame";
 import { type EndLabel, endLabels, endRoom } from "../marks/end-labels";
 import { cappedLegend, firstLegend, type Legend, underHeader } from "../marks/legend";
@@ -15,23 +17,34 @@ import { END_ROOM, type TimePlot, timePlot } from "./time-plot";
 // too small has no frame at all, and the chart is its header alone: only one series, which
 // needs no name, gives its legend up to keep its plot.
 
+/** A series' last value as its name's label writes it, "so far" after one whose period is still running. */
+function lastText(plan: TimePlan, series: Series, soFar: string) {
+	const last = lastAt(series.values);
+	const text = textAt(series, last);
+	const running = isRunning(plan.table.x.buckets[last]);
+	return { last, value: text === undefined || !running ? text : `${text}${soFar}` };
+}
+
 /**
  * The name beside each named series' end: the series (when there are several) and its last
- * value. `across` is where a bucket's marks stand, for a kind whose marks end at their last
+ * value, "so far" after a value whose period is still running, as a pointer and the summary
+ * say it. `across` is where a bucket's marks stand, for a kind whose marks end at their last
  * value (lines): a series that stops before the last bucket says how far across it ends.
  */
 function labelsOf(
 	plan: TimePlan,
-	painted?: Painted,
-	across?: (bucket: number) => number,
+	env: Env,
+	at: { painted?: Painted; across?: (bucket: number) => number } = {},
 ): EndLabel[] {
+	const { painted, across } = at;
 	const several = plan.table.series.length > 1;
+	const soFar = ` ${wordsOf(env).soFar}`;
 	return namedOf(plan).flatMap((i): EndLabel[] => {
 		const series = plan.table.series[i];
-		const last = series === undefined ? -1 : lastAt(series.values);
-		const value = series === undefined ? undefined : textAt(series, last);
+		if (series === undefined) return [];
+		const { last, value } = lastText(plan, series, soFar);
 		const y = painted === undefined ? 0 : painted.labelY(i);
-		if (series === undefined || value === undefined || y === undefined) return [];
+		if (value === undefined || y === undefined) return [];
 		const name = several ? { name: series.label } : {};
 		const x = across === undefined ? {} : { x: across(last) };
 		return [{ key: series.key, value, color: paintAt(plan.paints, i), y, ...name, ...x }];
@@ -41,7 +54,9 @@ function labelsOf(
 /** The legend over the plot, when that is how the series are named. */
 function legendOf(plan: TimePlan, env: Env, rows: number): Legend | undefined {
 	if (plan.naming !== "legend") return undefined;
-	const items = namedOf(plan).flatMap((i) => {
+	// A stack is named from its top down, as it reads.
+	const named = plan.stacked === true ? namedOf(plan).toReversed() : namedOf(plan);
+	const items = named.flatMap((i) => {
 		const series = plan.table.series[i];
 		return series === undefined
 			? []
@@ -86,7 +101,7 @@ function framed(plan: TimePlan, env: Env, rows: number): Framed {
 	const legend = legendOf(plan, env, rows);
 	const right =
 		plan.naming === "end"
-			? endRoom(labelsOf(plan), { measure: env.measure, most: env.width * ENDS })
+			? endRoom(labelsOf(plan, env), { measure: env.measure, most: env.width * ENDS })
 			: END_ROOM;
 	const frame = frameOf(plan, env, { top: legend === undefined ? 0 : legend.height, right });
 	return { plan, frame, legend, right };
@@ -120,9 +135,12 @@ export function endNames(room: Framed, painted: Painted, env: Env): SceneNode[] 
 	// A line ends at its last value's bucket, at the bucket's middle: short of the plot's edge
 	// when it stops before the last bucket, or when there is one bucket.
 	const across = room.plan.bands ? undefined : time.center;
-	return endLabels(labelsOf(room.plan, painted, across), {
-		plot,
-		room: room.right,
-		measure: env.measure,
-	});
+	return endLabels(
+		labelsOf(room.plan, env, { painted, ...(across === undefined ? {} : { across }) }),
+		{
+			plot,
+			room: room.right,
+			measure: env.measure,
+		},
+	);
 }

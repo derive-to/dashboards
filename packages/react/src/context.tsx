@@ -1,4 +1,4 @@
-import type { Author } from "@derive-to/dashboards-core";
+import type { Author, TileResult } from "@derive-to/dashboards-core";
 import {
 	type ComponentType,
 	createContext,
@@ -36,7 +36,12 @@ type Value = {
 	authorName?: (author: Author) => string | undefined;
 	/** Who answers and for whom: the viewer's key and the client, so no cache serves another viewer. */
 	cacheScope: string;
+	/** Tile answers already read, by dashboard id: drawn at once, and not asked for again. */
+	served?: ServedTiles;
 };
+
+/** Tile answers already read, by dashboard id, each list as the tiles endpoint answers. */
+export type ServedTiles = Readonly<Record<string, readonly TileResult[]>>;
 
 /** A stable number per client, so a new client starts its own caches. */
 const clientIds = new WeakMap<DashboardsClient, number>();
@@ -85,6 +90,13 @@ export type DashboardsProviderProps = {
 	 * Without one, a dashboard says it is loading until its document arrives.
 	 */
 	dashboards?: Readonly<Record<string, DashboardRead>>;
+	/**
+	 * Tile answers already read, by dashboard id (`api.tile` for each tile of the tab it opens
+	 * on, on the server, say), for the view the page opens with: the published dashboard, its
+	 * first tab, no picks. Given with its dashboard, each tile is drawn with its answer at once,
+	 * on the server too, and the browser takes them over without asking for them again.
+	 */
+	tiles?: ServedTiles;
 	children: ReactNode;
 };
 
@@ -112,7 +124,7 @@ export type Components = { FilterBar: ComponentType<FilterBarProps> };
 const ownCache = { provider: () => new Map() };
 
 export function DashboardsProvider(props: DashboardsProviderProps) {
-	const { client, renderers, locale, messages, viewerKey, authorName, link, components, children } =
+	const { client, renderers, locale, messages, viewerKey, authorName, link, components, tiles } =
 		props;
 	const csv = props.csv !== false;
 	const cache = useCacheConfig(props.dashboards);
@@ -128,12 +140,13 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 			...(authorName === undefined ? {} : { authorName }),
 			...(link === undefined ? {} : { link }),
 			components: { FilterBar, ...components },
+			...(tiles === undefined ? {} : { served: tiles }),
 		}),
-		[client, cacheScope, renderers, locale, messages, csv, authorName, link, components],
+		[client, cacheScope, renderers, locale, messages, csv, authorName, link, components, tiles],
 	);
 	return (
 		<SWRConfig key={cacheScope} value={cache}>
-			<Context.Provider value={value}>{children}</Context.Provider>
+			<Context.Provider value={value}>{props.children}</Context.Provider>
 		</SWRConfig>
 	);
 }

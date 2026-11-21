@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { numberWriters } from "../src/index";
+import { durationUnits, numberWriters } from "../src/index";
 
 // Hand-worked cases of the one writer of numbers (`src/format/`), beside its laws in
 // `laws/numbers.laws.test.ts`: the figures a person reads for percents, durations, tiny values,
@@ -30,6 +30,21 @@ describe("a number as text", () => {
 		expect(en.text({ v: "45" }, duration)).toBe("45 sec");
 		expect(en.text({ v: "90" }, duration)).toBe("1.5 min");
 		expect(en.text({ v: "7200" }, duration)).toBe("2 hr");
+	});
+
+	it("reads a duration in the unit of the value it is written beside, and an elapsed's microseconds as seconds", () => {
+		const duration = { format: "duration" as const };
+		const days = (n: number) => n * 86_400;
+		// A change beside its value: "+0.8 days from 4 days", never "+19.2 hr".
+		expect(en.text(days(0.8), { ...duration, beside: days(4.8) })).toBe("0.8 days");
+		expect(en.tick(days(2), { ...duration, beside: days(14) })).toBe("2 days");
+		expect(en.tick(0, { ...duration, beside: 3600 })).toBe("0 hr");
+		const elapsed = { ...duration, unit: "microsecond" };
+		expect(en.text(90_000_000, elapsed)).toBe("1.5 min");
+		expect(en.text({ v: "7200000000" }, elapsed)).toBe("2 hr");
+		expect(durationUnits(elapsed)).toEqual([86_400e6, 3600e6, 60e6, 1e6]);
+		expect(durationUnits(duration)).toEqual([86_400, 3600, 60, 1]);
+		expect(durationUnits({})).toBeUndefined();
 	});
 
 	it("never writes a number that is not zero as zero: one too small for its places keeps its first two figures", () => {

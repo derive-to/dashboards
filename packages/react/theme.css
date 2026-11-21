@@ -1218,11 +1218,16 @@
 		.dd-dashboard[data-editing="true"] .dd-resize {
 			display: none;
 		}
-		/* Tall enough that a chart keeps a plot under its title, its dates and its names. */
+		/*
+		 * Tall enough that a chart keeps a plot under its title, its dates and its names; and a
+		 * chart of rows (ranked bars, a heatmap) grows until it draws every row: a phone scrolls
+		 * down, and a stacked tile has no neighbour to keep in line with.
+		 */
 		.dd-cell {
 			grid-column: 1 / -1;
 			grid-row: auto;
 			min-height: calc(var(--dd-row) * 4);
+			--dd-chart-grow: 1;
 		}
 		.dd-cell[data-kind="number"] {
 			min-height: 0;

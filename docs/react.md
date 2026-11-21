@@ -44,19 +44,28 @@ props:
 Until its document arrives, a dashboard says "Loading" (`role="status"`, seen and announced)
 over three tile shapes. Give the provider a dashboard already read and it is drawn as its layout
 at once, on the server as in the browser (React 18 and 19); the browser reads it again when it
-mounts. Tile answers are not server-rendered: in the server's HTML every tile says "Loading",
-and each fills in once the browser has read it. For a picture in the server's HTML (an email, a
-report), draw it with the chart functions and `renderSvg`, below.
+mounts. Give it the tile answers you read too (`tiles`, by dashboard id) and each of those tiles
+is drawn with its answer in the server's HTML, and the browser takes them over as they are,
+with no request for them; a tile you leave out says "Loading" until the browser reads it. The
+answers are for the view the page opens with: the published dashboard, its first tab, no picks.
+For a picture outside a dashboard (an email, a report), draw it with the chart functions and
+`renderSvg`, below.
 
 ```tsx
-// On the server, with the request the page is for, so the read is that viewer's:
-const read = await dashboards.api.getDashboard({
-	body: { dashboardId: "default:overview" },
-	request,
-});
+// On the server, with the request the page is for, so each read is that viewer's:
+const dashboardId = "default:overview";
+const read = await dashboards.api.getDashboard({ body: { dashboardId }, request });
+const widgetIds = read.document.tabs[0]?.layout.map((item) => item.widget) ?? [];
+const answers = await Promise.all(
+	widgetIds.map((widgetId) => dashboards.api.tile({ body: { dashboardId, widgetId }, request })),
+);
 
-<DashboardsProvider client={client} dashboards={{ "default:overview": read }}>
-	<Dashboard id="default:overview" />
+<DashboardsProvider
+	client={client}
+	dashboards={{ [dashboardId]: read }}
+	tiles={{ [dashboardId]: answers }}
+>
+	<Dashboard id={dashboardId} />
 </DashboardsProvider>;
 ```
 

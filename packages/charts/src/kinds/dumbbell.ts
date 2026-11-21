@@ -7,7 +7,7 @@ import { cleaned, type DumbbellSort, type DumbbellRow as Given, ordered } from "
 import { layoutOf } from "./dumbbell-layout";
 import { axisNodes, type DumbbellAt, rowNodes } from "./dumbbell-marks";
 import { describeDumbbell, stopOf, type Wording } from "./dumbbell-words";
-import { hasRoom, leftOf, leftOut, rowsMore } from "./row-chart";
+import { hasRoom, leftOf, leftOut, rowsMore, wantsOf } from "./row-chart";
 
 // A dumbbell: each thing's value then and now, one row per thing, lying down like ranked bars
 // so every name has room. The hollow dot is where it was, the filled dot where it is, and the
@@ -68,6 +68,7 @@ export function dumbbellChart(
 		plot,
 		summary,
 		...leftOf(left),
+		...wantsOf(frame),
 		nodes: [
 			...headerNodes(env, options),
 			...(layout.legend?.nodes ?? []),

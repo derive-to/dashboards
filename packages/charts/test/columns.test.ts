@@ -97,7 +97,7 @@ describe("what is stacked", () => {
 			{ arrange: "share" },
 			env,
 		);
-		expect(stopsOf(scene).map((s) => s.items.map((i) => i.value))).toEqual([[], ["67%", "33%"]]);
+		expect(stopsOf(scene).map((s) => s.items.map((i) => i.value))).toEqual([[], ["33%", "67%"]]);
 	});
 
 	it("ends a scale of shares at the whole: a level marked inside it is drawn, one past it is not", () => {
@@ -115,6 +115,34 @@ describe("what is stacked", () => {
 	});
 });
 
+describe("one order for a stack and its names", () => {
+	const three = [
+		[10, 20],
+		[5, 5],
+		[3, 4],
+	];
+
+	it("lists a stack's parts from its top down, as its end names and its legend read", () => {
+		const stacked = columnChart(table(three), {}, env);
+		const order = ["Series 3", "Series 2", "Series 1"];
+		expect(stopsOf(stacked).map((s) => s.items.map((i) => i.label))).toEqual([order, order]);
+		// The end names, read from the top of the plot down.
+		const ends = of(stacked, "end-label", "text").toSorted((a, b) => a.y - b.y);
+		expect(ends.map((end) => end.key)).toEqual(["s2", "s1", "s0"]);
+		const legend = columnChart(table(three), { naming: "legend" }, env);
+		expect(texts(legend, "legend")).toEqual(order);
+	});
+
+	it("keeps the order given for columns side by side", () => {
+		const grouped = columnChart(table(three), { arrange: "grouped" }, env);
+		expect(stopsOf(grouped)[0]?.items.map((i) => i.label)).toEqual([
+			"Series 1",
+			"Series 2",
+			"Series 3",
+		]);
+	});
+});
+
 describe("names", () => {
 	it("go in a legend when a stacked series has no value at the last column", () => {
 		const scene = columnChart(
@@ -126,7 +154,7 @@ describe("names", () => {
 			env,
 		);
 		expect(count(scene, "end-label")).toBe(0);
-		expect(texts(scene, "legend")).toEqual(["Series 1", "Series 2"]);
+		expect(texts(scene, "legend")).toEqual(["Series 2", "Series 1"]);
 	});
 });
 

@@ -20,7 +20,6 @@
 			"ignoreDependencies": [
 				"@derive-to/dashboards-core",
 				"@derive-to/dashboards-react",
-				"@derive-to/dashboards-recharts",
 				"tailwindcss"
 			]
 		},

@@ -1,6 +1,7 @@
 import {
 	cellDigits,
 	isMark,
+	type NumberShape,
 	numberWriters,
 	type ResultCell,
 	type ResultColumn,
@@ -45,7 +46,8 @@ export function plotValue(cell: ResultCell): number | null {
 export type Shape = Pick<
 	ResultColumn,
 	"id" | "role" | "type" | "grain" | "unit" | "format" | "signed" | "fraction"
->;
+> &
+	Pick<NumberShape, "beside">;
 
 /** The unformatted key used for group matching, lexical sorting and template links. */
 export function rawCellText(cell: ResultCell | undefined): string | undefined {
@@ -115,7 +117,7 @@ function formatText(
  * A short axis label: 12K, $1.25M, 0.025. A tick is written in three figures, which hold
  * every round step an axis takes, so no two ticks read alike and none reads off its line.
  */
-export function formatTick(value: number, column?: ResultColumn, locale?: string): string {
+export function formatTick(value: number, column?: Partial<Shape>, locale?: string): string {
 	return writerIn(locale).tick(value, column);
 }
 

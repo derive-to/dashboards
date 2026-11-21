@@ -22,12 +22,26 @@ export function memberLabel(id: string, label?: string): string {
 	return label ?? words(parseMemberId(id)?.name ?? id);
 }
 
-/** How a measure's values read: its unit, a ratio the model reads as a percent of one, a duration in seconds. */
+/** Whether a measure is over an `elapsed` alone: its values are the microseconds between two times. */
+const overElapsed = (def: MeasureDef | undefined) =>
+	def !== undefined && "of" in def && typeof def.of === "object" && "elapsed" in def.of;
+
+/** What a measure's values count: an elapsed's microseconds, or the model's unit. */
+function unitOf(def: MeasureDef | undefined): string | undefined {
+	if (overElapsed(def)) return "microsecond";
+	return def !== undefined && "unit" in def ? def.unit : undefined;
+}
+
+/**
+ * How a measure's values read: its unit, a ratio the model reads as a percent of one, a
+ * duration in seconds, or, over an `elapsed` alone, a duration in the microseconds it counts,
+ * whether or not the model says so.
+ */
 function readsAs(def: MeasureDef | undefined) {
-	const unit = def !== undefined && "unit" in def ? def.unit : undefined;
+	const unit = unitOf(def);
 	const format = def !== undefined && "format" in def ? def.format : undefined;
 	const percent = def?.kind === "ratio" && format === "percent";
-	const duration = format === "duration";
+	const duration = format === "duration" || overElapsed(def);
 	return {
 		...(unit === undefined ? {} : { unit }),
 		...(percent ? { format: "percent" as const, fraction: true as const } : {}),

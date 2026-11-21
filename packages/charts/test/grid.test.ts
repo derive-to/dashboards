@@ -25,6 +25,17 @@ describe("rows that do not fit", () => {
 		);
 	});
 
+	it("say how tall the grid would draw them all, which a box that can grow takes", () => {
+		const rows = labelled(Array.from({ length: 13 }, (_v, i) => `Person ${String(i)}`));
+		const data = { rows, columns: labelled(["1", "2"]), values: rows.map((_r, i) => [i, i + 1]) };
+		const cut = gridChart(data, { measure: usd }, sized(375, 200));
+		expect(count(cut, "name")).toBeLessThan(13);
+		const grown = gridChart(data, { measure: usd }, sized(375, Number(cut.wants)));
+		expect(count(grown, "name")).toBe(13);
+		// The same at the height it asked for: a box that grew to it keeps it.
+		expect(grown.wants).toBe(cut.wants);
+	});
+
 	it("with no room for any are not said: the summary describes the data, not the room", () => {
 		const scene = gridChart(
 			{ rows: labelled(["a", "b"]), columns: labelled(["1"]), values: [[1], [2]] },

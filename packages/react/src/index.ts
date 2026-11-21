@@ -23,6 +23,7 @@ export {
 	type DashboardsProviderProps,
 	type LinkComponent,
 	type LinkProps,
+	type ServedTiles,
 	useDashboards,
 } from "./context";
 export { Dashboard, type DashboardProps } from "./Dashboard";

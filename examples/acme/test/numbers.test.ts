@@ -60,8 +60,14 @@ async function one(text: string, params: unknown[] = []): Promise<unknown[]> {
 }
 
 const rowsOf = async (person: string, at: string) => (await tile(person, at)).rows;
-const int = (v: unknown) => ({ t: "int", v: String(v) });
-const dec = (v: unknown) => (v === null ? null : { t: "decimal", v: String(v) });
+/** A hand query's number as its digits: Postgres sends a count or a numeric as text or a number. */
+function digits(v: unknown): string {
+	if (typeof v === "string" || typeof v === "number" || typeof v === "bigint") return String(v);
+	throw new Error(`Expected a number from the hand query, not ${typeof v}.`);
+}
+
+const int = (v: unknown) => ({ t: "int", v: digits(v) });
+const dec = (v: unknown) => (v === null ? null : { t: "decimal", v: digits(v) });
 const TASKS = "task t JOIN project p ON p.id = t.project_id";
 const ALL = { mark: "all" };
 
@@ -140,7 +146,7 @@ describe("Acme's dashboards equal hand-written SQL", () => {
 			 WHERE ${GRACE} AND ${LAST_90} GROUP BY p.name, p.team
 			 ORDER BY 3 DESC, p.name COLLATE "C"`,
 		);
-		const whole = groups.reduce((sum, [, , n]) => sum + BigInt(String(n)), 0n);
+		const whole = groups.reduce((sum, [, , n]) => sum + BigInt(digits(n)), 0n);
 		const got = await rowsOf("grace", "projects.projects");
 		// The name, team, open tasks and share columns; the rate and the 90th percentile are
 		// checked by the engine's own laws.
@@ -150,7 +156,7 @@ describe("Acme's dashboards equal hand-written SQL", () => {
 				name,
 				team,
 				int(n),
-				dec(sharePercent(BigInt(String(n)), whole)),
+				dec(sharePercent(BigInt(digits(n)), whole)),
 			]),
 			[ALL, ALL, int(whole), dec("100.000000")],
 		]);

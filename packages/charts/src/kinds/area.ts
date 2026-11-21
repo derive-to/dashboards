@@ -103,6 +103,7 @@ export function areaChart(given: TimeTable<ValueIn>, options: AreaOptions, env: 
 			values: stack.reach,
 			zero: "always",
 			bands: false,
+			stacked: true,
 		},
 		env,
 		(frame) => bandsIn(frame, { series, stack }, { paints, curve: options.curve ?? "straight" }),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { barChart, OTHER } from "../src/index";
+import { barChart, ENGLISH, OTHER } from "../src/index";
 import { count, env, first, of, stopsOf, texts, usd } from "./helpers";
 
 // One case for each rule ranked bars keep that a law over all data cannot say: a missing value,
@@ -34,6 +34,43 @@ describe("what the chart says of itself", () => {
 		const rows = Array.from({ length: 30 }, (_v, i) => ({ label: `Row ${String(i)}`, value: i }));
 		const scene = barChart(rows, { measure: usd }, env);
 		expect(scene.summary).toContain(`30 rows, ${String(count(scene, "bar"))} shown`);
+	});
+});
+
+describe("rows with no room", () => {
+	it("say how tall the chart would draw them all, which a box that can grow takes", () => {
+		const rows = Array.from({ length: 30 }, (_v, i) => ({ label: `Row ${String(i)}`, value: i }));
+		const cut = barChart(rows, { measure: usd }, env);
+		expect(count(cut, "bar")).toBeLessThan(30);
+		expect(cut.wants).toBeGreaterThan(env.height);
+		const grown = barChart(rows, { measure: usd }, { ...env, height: Number(cut.wants) });
+		expect(count(grown, "bar")).toBe(30);
+		// The same at the height it asked for: a box that grew to it keeps it.
+		expect(grown.wants).toBe(cut.wants);
+	});
+});
+
+describe("the mark each bar is read against", () => {
+	const rows = [
+		{ label: "low", value: 9, against: 14 },
+		{ label: "urgent", value: 1, against: 2 },
+	];
+
+	it("is named under the chart, so a line on a bar is never a mark with no name", () => {
+		const scene = barChart(rows, { measure: usd, againstLabel: "90th percentile" }, env);
+		expect(scene.footnote).toBe("The line on each bar: 90th percentile");
+		const translated = {
+			...env,
+			words: { ...ENGLISH, against: (what: string) => `Linie: ${what}` },
+		};
+		expect(barChart(rows, { measure: usd, againstLabel: "p90" }, translated).footnote).toBe(
+			"Linie: p90",
+		);
+	});
+
+	it("says nothing where no bar has one", () => {
+		const plain = rows.map(({ label, value }) => ({ label, value }));
+		expect(barChart(plain, { measure: usd, againstLabel: "p90" }, env).footnote).toBeUndefined();
 	});
 });
 

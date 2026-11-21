@@ -89,6 +89,14 @@ describe("a measure from its column", () => {
 		const money = measureOf({ ...column, unit: "USD" }, format);
 		expect([money.text(1234.5), money.tick(1_200_000)]).toEqual(["$1,234.50", "$1.2M"]);
 	});
+
+	it("steps a duration's axis in its units, each tick in the unit it is given", () => {
+		const day = 86_400e6;
+		const elapsed = measureOf({ ...column, format: "duration", unit: "microsecond" }, format);
+		expect(elapsed.units).toEqual([day, 3600e6, 60e6, 1e6]);
+		expect([elapsed.tick(day / 2), elapsed.tick(day / 2, day)]).toEqual(["12 hr", "0.5 days"]);
+		expect(measureOf(column, format).units).toBeUndefined();
+	});
 });
 
 describe("an answer by category", () => {

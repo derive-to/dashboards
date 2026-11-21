@@ -120,9 +120,22 @@ const STAGE = {
  */
 const SCRUBBED = { ...STAGE, touchAction: "pan-y pinch-zoom" } as const;
 
+/**
+ * The least height of a chart of rows' stage: the height that draws every row where a stylesheet
+ * lets the chart grow (`--dd-chart-grow: 1`, as the theme sets on a dashboard's tile on a phone),
+ * else none.
+ */
+const grownOf = (scene: Scene | undefined) =>
+	scene?.wants === undefined
+		? {}
+		: { minHeight: `calc(var(--dd-chart-grow, 0) * ${String(scene.wants)}px)` };
+
 /** The stage, of a fixed height when one is given: the picture's own, not shared with what is under it. */
 function stageOf(height: number | undefined, scene: Scene | undefined) {
-	const stage = (scene?.hover?.stops.length ?? 0) > 0 ? SCRUBBED : STAGE;
+	const stage = {
+		...((scene?.hover?.stops.length ?? 0) > 0 ? SCRUBBED : STAGE),
+		...grownOf(scene),
+	};
 	return height === undefined ? stage : { ...stage, flex: "none", height };
 }
 

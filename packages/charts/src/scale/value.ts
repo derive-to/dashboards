@@ -7,13 +7,22 @@ import { niceSpan, spanTicks } from "./linear";
 // always start at zero, since their length is the value. A line may leave zero out when its
 // values sit far above it, and keeps it when they sit near.
 
-export type ValueAxis = { min: number; max: number; ticks: readonly number[] };
+export type ValueAxis = {
+	min: number;
+	max: number;
+	ticks: readonly number[];
+	/** For a measure counted in several units (a duration): the one the ticks step in, and are written in. */
+	unit?: number;
+};
 
 export type AxisRule = {
 	/** `always` for lengths (bars, areas); `near` for positions (lines, dots). */
 	zero: "always" | "near";
-	/** How the axis's measure reads: counts step in whole numbers (no 2.5 tasks). */
-	reads: Pick<Reads, "whole"> | undefined;
+	/**
+	 * How the axis's measure reads: counts step in whole numbers (no 2.5 tasks), and a measure
+	 * counted in several units in whole numbers of one of them.
+	 */
+	reads: Pick<Reads, "whole" | "units"> | undefined;
 	/** About how many ticks the plot has room for. */
 	count: number;
 };
@@ -31,9 +40,30 @@ export type Place = (value: number) => number;
 export function valueAxis(values: readonly number[], rule: AxisRule): ValueAxis {
 	const [low, high] = spanOf(values, rule.zero);
 	if (!Number.isFinite(high - low)) return { min: low, max: high, ticks: [low, 0, high] };
+	const inUnit = unitAxis(low, high, rule);
+	if (inUnit !== undefined) return inUnit;
 	if (rule.reads?.whole === true && tickStep(low, high, rule.count) < 1)
 		return wholeAxis(low, high, rule.count);
 	return roundAxis(low, high, rule.count);
+}
+
+/**
+ * For a measure counted in several units (a duration), the axis in the largest unit whose
+ * round steps are whole: 0 to 14 days by 2, where in seconds it stepped by 200,000 and read
+ * 2.31, 4.63, 6.94 days. None when even the smallest unit would step in fractions.
+ */
+function unitAxis(low: number, high: number, rule: AxisRule): ValueAxis | undefined {
+	const unit = rule.reads?.units?.find(
+		(size) => tickStep(low / size, high / size, rule.count) >= 1,
+	);
+	if (unit === undefined) return undefined;
+	const counted = roundAxis(low / unit, high / unit, rule.count);
+	return {
+		min: Math.min(low, counted.min * unit),
+		max: Math.max(high, counted.max * unit),
+		ticks: counted.ticks.map((tick) => tick * unit),
+		unit,
+	};
 }
 
 /** Whether a span has zero in it: the rule kept it, or the values lie on both sides. */
