@@ -97,6 +97,7 @@ const DISPLAYS: readonly Display[] = [
 		{ subtitle: [entry] },
 	]),
 	{ bars: ["count", "hours", "share"], full: true },
+	{ colors: { Tasks: "#7c3aed" } },
 	...FIELDS.map((field) => ({ comparisons: { Done: [field] } })),
 	...FIELDS.flatMap((first) =>
 		FIELDS.filter((field) => field !== first).map((second) => ({
@@ -127,11 +128,12 @@ function refusedAfterEdits() {
 		KINDS.flatMap((next) =>
 			QUERIES.flatMap((after) => {
 				const kept = pruned(display, { kind: next, before, after });
-				const issues = editedDisplayIssues(
-					docOf(kind, before, display),
-					docOf(next, after, kept),
-					model,
-				);
+				const saved = docOf(next, after, kept);
+				// As an edit, and as a dashboard's own: the widget copied as JSON into code starts.
+				const issues = [
+					...editedDisplayIssues(docOf(kind, before, display), saved, model),
+					...documentDisplayIssues(saved, model),
+				];
 				return issues.length === 0 ? [] : [{ kind, next, display, kept, after, issues }];
 			}),
 		),

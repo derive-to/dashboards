@@ -23,7 +23,7 @@ export {
 	sharedDisplay,
 } from "./display";
 export { type ByQuery, comparisonsByQuery } from "./display-comparisons";
-export { displayEntryIssues, namesValues } from "./display-entries";
+export { entriesNamed, namesValues, refusedDisplayOptions } from "./display-entries";
 export { documentDisplayIssues, editedDisplayIssues } from "./display-validation";
 export {
 	closeGaps,

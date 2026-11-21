@@ -5,8 +5,10 @@ import {
 	comparisonsByQuery,
 	DISPLAY_OPTIONS,
 	defineModel,
-	displayEntryIssues,
+	entriesNamed,
+	entryNamed,
 	namesValues,
+	refusedDisplayOptions,
 	SHARED_OPTIONS,
 	type StoredQuery,
 } from "../src/index";
@@ -35,7 +37,7 @@ describe("an option that names values of the query", () => {
 				queries: { main: query },
 				display: { [option]: "plan" },
 			};
-			expect(displayEntryIssues(widget, []).length > 0).toBe(namesValues(kind, option));
+			expect(refusedDisplayOptions(widget).length > 0).toBe(namesValues(kind, option));
 		},
 	);
 
@@ -110,4 +112,38 @@ describe("the comparisons a table's query alone refuses", () => {
 			expect(refused.filter((key) => !named.has(key))).toEqual([]);
 		},
 	);
+});
+
+describe("the entry of a query a display's name means", () => {
+	// A group whose own id is the alias a measure's column has in an answer: the hard case.
+	const named: StoredQuery = {
+		kind: "aggregate",
+		source: "order",
+		measures: [
+			{ id: "count", measure: "order.count" },
+			{ id: "revenue", measure: "order.revenue" },
+		],
+		dimensions: [{ id: "m2", member: "order.plan" }],
+	};
+
+	it.each([
+		["an entry's own id is that entry", "revenue", "revenue"],
+		["an answer's alias is the entry whose column it is", "m1", "count"],
+		["an own id wins over the alias another entry has", "m2", "m2"],
+		["a group's alias is the group", "d1", "m2"],
+	])("%s", (_, name, entry) => {
+		expect(entryNamed(named, name)).toBe(entry);
+	});
+
+	it("is none for a name the query does not have, or one every object has", () => {
+		expect(entryNamed(named, "plan")).toBeUndefined();
+		expect(entryNamed(named, "toString")).toBeUndefined();
+	});
+
+	it("reads an option's value, a text or a list of them, leaving out what names nothing", () => {
+		expect(entriesNamed(named, "m1")).toEqual(["count"]);
+		expect(entriesNamed(named, ["revenue", "gone", "d1", 3])).toEqual(["revenue", "m2"]);
+		expect(entriesNamed(named, { a: 1 })).toEqual([]);
+		expect(entriesNamed(undefined, "count")).toEqual([]);
+	});
 });

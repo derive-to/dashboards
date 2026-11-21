@@ -62,6 +62,18 @@ export function entryAliases(stored: StoredQuery): ReadonlyMap<EntryId, Alias> {
 	return new Map(aliasPairs(stored));
 }
 
+/**
+ * The entry of a stored query a name means, by the entry's own id. A name is read as a renderer
+ * and the display's check read it: as an entry's own id first, so a group whose own id is "m1"
+ * is that group, else as the id an entry's column has in an answer (m1, d1, c1). None when the
+ * query has no such entry.
+ */
+export function entryNamed(stored: StoredQuery, name: string): EntryId | undefined {
+	const aliases = entryAliases(stored);
+	if (aliases.has(name)) return name;
+	return [...aliases].find(([, alias]) => alias === name)?.[0];
+}
+
 /** The aliases of a query that runs: as `entryAliases`, refusing two entries with one id. */
 function assignAliases(stored: StoredQuery): Aliases {
 	const pairs = aliasPairs(stored);
