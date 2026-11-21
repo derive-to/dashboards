@@ -2,7 +2,7 @@ import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { addsUp, type Cell, type ResultColumn, resultColumns, roleOf } from "../src/index";
 import { evaluate } from "../src/oracle/index";
-import { combine, type Num, numOf } from "../src/result/number";
+import { type Claim, type Fold, holds } from "./additive-claims";
 import {
 	accepted,
 	aliasOf,
@@ -43,49 +43,6 @@ const BASE = {
 
 /** The measures of the world the model check accepts. */
 const ACCEPTED = MEASURES.filter((m) => accepted(m));
-
-type Fold = "sum" | "min" | "max";
-const less = (a: Num, b: Num) => {
-	const off = combine("-", a, b);
-	return off.exact ? off.n < 0n : off.x < 0;
-};
-const FOLDS: Record<Fold, (a: Num, b: Num) => Num> = {
-	sum: (a, b) => combine("+", a, b),
-	min: (a, b) => (less(b, a) ? b : a),
-	max: (a, b) => (less(a, b) ? b : a),
-};
-
-const size = (value: Num) => (value.exact ? 0 : Math.abs(value.x));
-const magnitude = (n: bigint) => (n < 0n ? -n : n);
-
-/** Whether the parts, folded, are the whole: as the note above compares them. */
-function folds(fold: Fold, parts: readonly Num[], whole: Num): boolean {
-	const [first, ...rest] = parts;
-	if (first === undefined) return false;
-	const folded = rest.reduce((a, b) => FOLDS[fold](a, b), first);
-	const off = combine("-", folded, whole);
-	if (!off.exact)
-		return Math.abs(off.x) <= 1e-9 * Math.max(1, size(whole), ...parts.map((p) => size(p)));
-	const rounded = whole.exact && whole.scale >= 6;
-	return rounded ? magnitude(off.n) * 100_000n <= BigInt(parts.length) * off.d : off.n === 0n;
-}
-
-/** One group's cell in a column, and the cells of its parts. */
-type Claim = { column: string; whole: Cell; parts: readonly Cell[] };
-
-const isZero = (value: Num) => (value.exact ? value.n === 0n : value.x === 0);
-
-/**
- * Whether a claim holds, for a measure and a calc alike. The parts with no value add nothing;
- * a column with no part that has a value has none itself, or is the zero a sum of nothing is.
- */
-function holds(fold: Fold, claim: Claim): boolean {
-	const parts = claim.parts.map((cell) => numOf(cell));
-	const present = parts.flatMap((p) => (p === null ? [] : [p]));
-	const whole = numOf(claim.whole);
-	if (whole === null) return present.length === 0;
-	return present.length === 0 ? fold === "sum" && isZero(whole) : folds(fold, present, whole);
-}
 
 /** A split's two answers: each group's row of the whole query, with the rows of its parts. */
 type Answered = { columns: ResultColumn[]; groups: { whole: Cell[]; parts: Cell[][] }[] };
