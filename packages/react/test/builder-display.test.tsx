@@ -2,7 +2,14 @@ import type { StoredQuery, Widget } from "@derive-to/dashboards-core";
 import { describe, expect, it } from "vitest";
 import * as base from "../src/builder/base";
 import * as calc from "../src/builder/calc";
-import { type Display, offers, pruned, setOption, toggleEntry } from "../src/builder/display";
+import {
+	type Display,
+	drawn,
+	offers,
+	pruned,
+	setOption,
+	toggleEntry,
+} from "../src/builder/display";
 import * as ops from "../src/builder/state";
 import { META } from "./fixtures";
 
@@ -124,7 +131,76 @@ describe("setting and clearing an option", () => {
 	});
 });
 
-const KEPT = { colors: { Tasks: "#7c3aed" }, comparisons: { done: ["task.status"] }, mine: [1] };
+/** A list's query: two groups, so a row has one to name it and one for the line under its name. */
+const LISTED: StoredQuery = {
+	...QUERY,
+	dimensions: [
+		{ id: "status", member: "task.status" },
+		{ id: "created", member: "task.createdAt" },
+	],
+};
+
+describe("a list's line under its title, which the tile fills itself while it is unset", () => {
+	it.each<[string, Display, string[]]>([
+		["every group the row does not show elsewhere", {}, ["created"]],
+		["not the group the widget names as the title", { title: "created" }, ["status"]],
+		["not the group at the row's end", { meta: "created" }, []],
+		["not the group the picture is made of", { avatar: "created" }, []],
+		["what the widget names, when it names any", { subtitle: ["count"] }, ["count"]],
+		["nothing, when the widget says nothing", { subtitle: [] }, []],
+	])("draws %s", (_, display, expected) => {
+		expect(drawn(display, LISTED, "subtitle")).toEqual(expected);
+	});
+
+	it("is cleared by unticking what the tile drew, and stays cleared", () => {
+		const cleared = toggleEntry({}, LISTED, { name: "subtitle", entry: "created", on: false });
+		expect(cleared).toEqual({ subtitle: [] });
+		expect(drawn(cleared, LISTED, "subtitle")).toEqual([]);
+	});
+
+	it("is added to from what the tile drew, in the query's order", () => {
+		expect(toggleEntry({}, LISTED, { name: "subtitle", entry: "count", on: true })).toEqual({
+			subtitle: ["count", "created"],
+		});
+	});
+
+	it("leaves an option the tile does not fill as none while unset", () => {
+		expect(drawn({}, QUERY, "bars")).toEqual([]);
+		expect(
+			toggleEntry({ bars: ["share"] }, QUERY, { name: "bars", entry: "share", on: false }),
+		).toEqual({});
+	});
+});
+
+describe("an option a change cleared", () => {
+	const opened = (kind: string, display: Display) =>
+		base.emptyBuilder({ kind, title: "Tasks", queries: { main: QUERY }, display });
+
+	it("is named when its entry leaves the query, until the next change", () => {
+		const gone = ops.removeMeasure(
+			META,
+			opened("number", { secondary: "hours", full: true }),
+			"hours",
+		);
+		expect(gone.display).toEqual({ full: true });
+		expect(gone.dropped).toEqual(["secondary"]);
+		expect(ops.setDisplay(META, gone, "full", false).dropped).toBeUndefined();
+	});
+
+	it("is named when the kind stops taking it", () => {
+		const line = base.setKind(opened("table", { bars: ["count"], compact: true }), "line");
+		expect(line.dropped).toEqual(["bars", "compact"]);
+		expect(base.setKind(line, "bar").dropped).toBeUndefined();
+	});
+
+	it("is not named when the change cleared nothing", () => {
+		const less = ops.removeMeasure(META, opened("table", { bars: ["count", "hours"] }), "hours");
+		expect(less.display).toEqual({ bars: ["count"] });
+		expect(less.dropped).toBeUndefined();
+	});
+});
+
+const KEPT = { colors: { Tasks: "#7c3aed" }, comparisons: { done: ["task.priority"] }, mine: [1] };
 const without = (query: StoredQuery, change: Partial<StoredQuery>): StoredQuery => ({
 	...query,
 	...change,
@@ -196,6 +272,27 @@ describe("keeping a display valid as the query and the kind change", () => {
 			compact: true,
 			...rest,
 		});
+	});
+
+	it.each<[string, StoredQuery, Display]>([
+		[
+			"drops a comparison by a field the query now groups by, and keeps the others",
+			without(QUERY, {
+				dimensions: [
+					{ id: "status", member: "task.status" },
+					{ id: "p", member: "task.priority" },
+				],
+			}),
+			{ comparisons: { open: ["task.owner"] } },
+		],
+		[
+			"drops every comparison once the query reads another source",
+			{ ...QUERY, source: "invoice" },
+			{},
+		],
+	])("%s", (_, after, expected) => {
+		const display = { comparisons: { done: ["task.priority"], open: ["task.owner"] } };
+		expect(pruned(display, { kind: "table", before: QUERY, after })).toEqual(expected);
 	});
 });
 

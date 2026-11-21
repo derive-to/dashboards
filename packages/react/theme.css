@@ -1985,6 +1985,14 @@
 		font-size: 12px;
 		color: var(--dd-muted);
 	}
+	/* What the last change cleared. The region is always there, so a screen reader hears its line
+	   as it comes; while it is empty it takes no room, and gives back the gap it would add. */
+	.dd-builder-said > p {
+		margin: 0;
+	}
+	.dd-builder-said:empty {
+		margin-block-start: -12px;
+	}
 	.dd-number-change {
 		font-size: 13px;
 		font-weight: 600;

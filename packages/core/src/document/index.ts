@@ -14,10 +14,16 @@ export {
 	DISPLAY_OPTIONS,
 	type DisplayKind,
 	type DisplayOf,
+	type DisplayOptionName,
 	displayOf,
+	displayOptionsOf,
+	type OptionType,
+	SHARED_OPTIONS,
 	type SharedDisplay,
 	sharedDisplay,
 } from "./display";
+export { type ByQuery, comparisonsByQuery } from "./display-comparisons";
+export { displayEntryIssues, namesValues } from "./display-entries";
 export { documentDisplayIssues, editedDisplayIssues } from "./display-validation";
 export {
 	closeGaps,

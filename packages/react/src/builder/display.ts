@@ -1,15 +1,24 @@
 import {
+	type ComparisonFields,
+	comparisonsByQuery,
 	DISPLAY_OPTIONS,
+	displayEntryIssues,
+	displayOf,
+	displayOptionsOf,
 	type EntryId,
 	entryAliases,
+	namesValues,
+	type OptionType,
+	SHARED_OPTIONS,
 	type StoredQuery,
 } from "@derive-to/dashboards-core";
+import { listParts } from "../renderers/list-parts";
 
 // How a tile looks, as the builder edits it: which of a kind's display options it offers for a
 // query, setting and clearing one, and keeping the rest valid as the query or the kind changes.
-// Which entries an option may name follows the server's rule in core (`display-entries.ts`):
-// a number's value and second figure, a table's bars and shading and a bar's mark to read
-// against name a measure or a calc; a list's row parts have no such rule, so any entry.
+// Core owns what an option is: its type, whether it names a value of the query, which options
+// every kind takes, and which comparisons a query refuses. The builder reads each of those and
+// keeps only its own reading on top: which list parts name an entry, and when there is a choice.
 
 /** A widget's display as the builder holds it: options by name, a host's own among them. */
 export type Display = Readonly<Record<string, unknown>>;
@@ -20,57 +29,60 @@ type Shape = "entry" | "entries" | "boolean" | "text";
 /** The entries an option may name: the query's values (measures and calcs), or any entry. */
 type Names = "values" | "any";
 
-/**
- * How an option is set and, for one that names entries, which it may name and how many the query
- * needs before there is a choice to make (`least`, one unless said).
- */
-type Rule =
-	| { shape: "boolean" | "text" }
-	| { shape: "entry" | "entries"; names: Names; least?: number };
+/** How the builder edits an option: its shape and, for one that names entries, which. */
+type Rule = { shape: "boolean" | "text" } | { shape: "entry" | "entries"; names: Names };
 
 /**
- * The options the builder edits. A map of colours and a table's comparisons are not here: they
- * need editors of their own, so the builder keeps them as they are. A number's main and second
- * figure and a bar's mark to read against need two values: with one, the tile already shows it
- * and a second figure or a mark of the same value is never drawn.
+ * The parts of a list row that name an entry of the query, any entry. The server does not check
+ * them, since a list draws whatever entry it is given; this is how the list renderer reads them,
+ * so the builder offers a choice of entries rather than a line of text.
  */
-const RULES: Readonly<Record<string, Rule>> = {
-	value: { shape: "entry", names: "values", least: 2 },
-	secondary: { shape: "entry", names: "values", least: 2 },
-	against: { shape: "entry", names: "values", least: 2 },
-	bars: { shape: "entries", names: "values" },
-	heat: { shape: "entries", names: "values" },
-	title: { shape: "entry", names: "any" },
-	subtitle: { shape: "entries", names: "any" },
-	avatar: { shape: "entry", names: "any" },
-	meta: { shape: "entry", names: "any" },
-	href: { shape: "text" },
-	full: { shape: "boolean" },
-	compact: { shape: "boolean" },
-	share: { shape: "boolean" },
-	ownScales: { shape: "boolean" },
-	keepDateRange: { shape: "boolean" },
-	empty: { shape: "text" },
-};
+const NAMES_ANY: ReadonlySet<string> = new Set(["title", "subtitle", "avatar", "meta"]);
 
-/** The options every kind takes, a host's own kind too; offered after a kind's own. */
-const SHARED: readonly string[] = ["keepDateRange", "empty"];
+/**
+ * How many values a query needs before an option is a choice to make, one unless said. This is
+ * the editor's choice, not a rule the server checks: a number's main and second figure and a
+ * bar's mark to read against need two values, since with one the tile already shows it and a
+ * second figure or a mark of the same value is never drawn.
+ */
+const LEAST: Readonly<Record<string, number>> = { value: 2, secondary: 2, against: 2 };
 
-/** Whether a kind takes an option the builder edits beyond the two every kind has. */
+/** Which entries an option of a kind names: values by core's rule, any by the list's; else none. */
+function namesOf(kind: string, name: string): Names | undefined {
+	if (namesValues(kind, name)) return "values";
+	return NAMES_ANY.has(name) ? "any" : undefined;
+}
+
+/**
+ * How the builder edits an option of a kind, from its type in core. A map of colours and a
+ * table's comparisons have none: they need editors of their own, so the builder keeps them as
+ * they are, and so is a list of texts that names no entry.
+ */
+function ruleOf(kind: string, name: string, type: OptionType): Rule | undefined {
+	if (type === "boolean") return { shape: "boolean" };
+	if (type !== "text" && type !== "texts") return undefined;
+	const names = namesOf(kind, name);
+	if (names !== undefined) return { shape: type === "text" ? "entry" : "entries", names };
+	return type === "text" ? { shape: "text" } : undefined;
+}
+
+/** The options of a kind the builder edits, each with its rule: its own first, then the shared. */
+function editedRules(kind: string): [string, Rule][] {
+	const options = Object.entries(displayOptionsOf(kind));
+	const own = options.filter(([name]) => !SHARED_OPTIONS.includes(name));
+	const shared = options.filter(([name]) => SHARED_OPTIONS.includes(name));
+	return [...own, ...shared].flatMap(([name, type]): [string, Rule][] => {
+		const rule = ruleOf(kind, name, type);
+		return rule === undefined ? [] : [[name, rule]];
+	});
+}
+
+/** Whether a kind takes an option the builder edits beyond the ones every kind has. */
 export const hasOwnOptions = (kind: string) =>
-	editedOptions(kind).some((name) => !SHARED.includes(name));
+	editedRules(kind).some(([name]) => !SHARED_OPTIONS.includes(name));
 
 /** One option the builder offers: its name, how it is set, and the entries it may name in query order. */
 export type Offer = { name: string; shape: Shape; entries: readonly EntryId[] };
-
-/** The options a kind takes that the builder edits: its own first, then the two every kind has. */
-function editedOptions(kind: string): readonly string[] {
-	const own = Object.entries(DISPLAY_OPTIONS).find(([name]) => name === kind)?.[1] ?? {};
-	const mine = Object.keys(own).filter(
-		(name) => Object.hasOwn(RULES, name) && !SHARED.includes(name),
-	);
-	return [...mine, ...SHARED];
-}
 
 /** The entries of a query an option may name, in the query's order: measures, groups, calcs. */
 function entriesFor(names: Names, query: StoredQuery | undefined): EntryId[] {
@@ -86,12 +98,10 @@ function entriesFor(names: Names, query: StoredQuery | undefined): EntryId[] {
  * names entries is left out when the query has fewer than it needs to make a choice.
  */
 export function offers(kind: string, query: StoredQuery | undefined): Offer[] {
-	return editedOptions(kind).flatMap((name): Offer[] => {
-		const rule = RULES[name];
-		if (rule === undefined) return [];
+	return editedRules(kind).flatMap(([name, rule]): Offer[] => {
 		if (!("names" in rule)) return [{ name, shape: rule.shape, entries: [] }];
 		const entries = entriesFor(rule.names, query);
-		return entries.length < (rule.least ?? 1) ? [] : [{ name, shape: rule.shape, entries }];
+		return entries.length < (LEAST[name] ?? 1) ? [] : [{ name, shape: rule.shape, entries }];
 	});
 }
 
@@ -120,6 +130,30 @@ export function chosen(display: Display, query: StoredQuery | undefined, name: s
 	});
 }
 
+/**
+ * Whether a several-entry option, left unset, has the tile fill it for itself: a list row's line
+ * under its title. Cleared, such an option is kept as an empty list, which says "nothing there".
+ */
+const fillsItself = (name: string) => name === "subtitle";
+
+/**
+ * The entries a several-entry option draws: the ones it names, or, where the tile fills the
+ * option itself while it is unset, the ones the tile picks (`listParts`). It is what the
+ * builder ticks, so its Options say what the tile draws.
+ */
+export function drawn(display: Display, query: StoredQuery | undefined, name: string): EntryId[] {
+	if (!fillsItself(name) || display[name] !== undefined) return chosen(display, query, name);
+	const one = (part: string) => chosen(display, query, part)[0];
+	const named = {
+		title: one("title"),
+		subtitle: undefined,
+		avatar: one("avatar"),
+		meta: one("meta"),
+	};
+	const groups = (query?.dimensions ?? []).map((d) => d.id);
+	return [...listParts(named, { groups, value: entriesFor("values", query).at(-1) }).subtitle];
+}
+
 /** Whether a value is an option's default, which is stored as no option at all. */
 const isDefault = (value: unknown) =>
 	value === undefined ||
@@ -134,22 +168,25 @@ export function setOption(display: Display, name: string, value: unknown): Displ
 	return isDefault(set) ? rest : { ...rest, [name]: set };
 }
 
-/** The display with one entry of a several-entry option ticked or unticked, kept in query order. */
+/**
+ * The display with one entry of a several-entry option ticked or unticked, kept in query order.
+ * It starts from what the tile draws, so unticking a line the tile filled itself clears it.
+ */
 export function toggleEntry(
 	display: Display,
 	query: StoredQuery | undefined,
 	change: { name: string; entry: EntryId; on: boolean },
 ): Display {
-	const rule = RULES[change.name];
+	const rule = ruleAnywhere(change.name);
 	if (rule === undefined || !("names" in rule)) return display;
-	const picked = new Set(chosen(display, query, change.name));
+	const picked = new Set(drawn(display, query, change.name));
 	if (change.on) picked.add(change.entry);
 	else picked.delete(change.entry);
-	return setOption(
-		display,
-		change.name,
-		entriesFor(rule.names, query).filter((id) => picked.has(id)),
-	);
+	const kept = entriesFor(rule.names, query).filter((id) => picked.has(id));
+	// An option the tile fills itself is kept even when empty: removed, the tile would fill it again.
+	return fillsItself(change.name)
+		? { ...display, [change.name]: kept }
+		: setOption(display, change.name, kept);
 }
 
 /**
@@ -157,6 +194,16 @@ export function toggleEntry(
  * a list row's title and number) rather than show nothing there.
  */
 export const choosesItself = (name: string) => ["value", "title", "meta"].includes(name);
+
+/**
+ * How the builder edits an option, in whichever kind of the library takes it: an option's name
+ * means the same in every kind that has it.
+ */
+function ruleAnywhere(name: string): Rule | undefined {
+	return Object.keys(DISPLAY_OPTIONS)
+		.flatMap((kind) => editedRules(kind))
+		.find(([own]) => own === name)?.[1];
+}
 
 /** A query before and after a change, and the kind the widget has after it. */
 export type Fit = { kind: string; before: StoredQuery | undefined; after: StoredQuery | undefined };
@@ -183,31 +230,59 @@ function keptNames(value: unknown, names: Names, fit: Fit): unknown {
 }
 
 /**
+ * A table's comparisons after a change: none when the query reads another source now, since
+ * their fields are that source's, and else without each comparison core refuses for the query
+ * alone (all of them once it groups by nothing). A value core cannot read is left as it is.
+ */
+function fittedComparisons(value: unknown, fit: Fit): [string, unknown][] {
+	if (fit.before?.source !== fit.after?.source) return [];
+	const { comparisons } = displayOf("table", { comparisons: value });
+	if (comparisons === undefined) return [["comparisons", value]];
+	const byQuery = comparisonsByQuery(fit.after, comparisons);
+	if (!byQuery.grouped) return [];
+	if (byQuery.refused.length === 0) return [["comparisons", value]];
+	const kept: Record<string, ComparisonFields> = Object.fromEntries(
+		Object.entries(comparisons).filter(([key]) => !byQuery.refused.includes(key)),
+	);
+	return Object.keys(kept).length === 0 ? [] : [["comparisons", kept]];
+}
+
+/**
  * One option after a change, or none to drop it. Only an option the builder edits is touched:
  * dropped when the kind does not take it, and narrowed to the entries still there when it names
- * some, dropped once none are left.
+ * some, dropped once none are left. Comparisons are narrowed as core says.
  */
 function fitted(name: string, value: unknown, fit: Fit): [string, unknown][] {
-	const rule = RULES[name];
-	// Comparisons open from a table's groups: with no group left the server refuses them.
-	if (name === "comparisons" && (fit.after?.dimensions ?? []).length === 0) return [];
-	if (rule === undefined) return [[name, value]];
-	if (!editedOptions(fit.kind).includes(name)) return [];
+	if (name === "comparisons") return fittedComparisons(value, fit);
+	const rule = editedRules(fit.kind).find(([own]) => own === name)?.[1];
+	if (rule === undefined) return ruleAnywhere(name) === undefined ? [[name, value]] : [];
 	if (!("names" in rule)) return [[name, value]];
 	const kept = keptNames(value, rule.names, fit);
 	return isDefault(kept) && !isDefault(value) ? [] : [[name, kept]];
 }
 
+/** The display without each option core still refuses for naming what is no value of the query. */
+function withoutRefused(display: Display, fit: Fit): Display {
+	const queries = fit.after === undefined ? {} : { main: fit.after };
+	const widget = { kind: fit.kind, title: "", queries, display };
+	const refused = new Set(displayEntryIssues(widget, []).map((issue) => String(issue.path[0])));
+	if (refused.size === 0) return display;
+	return Object.fromEntries(Object.entries(display).filter(([name]) => !refused.has(name)));
+}
+
 /**
- * The display after the query or the kind changed: an option that names an entry the query no
- * longer has, or that the kind does not take, is dropped, so the builder never offers to save a
- * display the server would refuse. What the builder does not edit (a host's own option, colours,
- * comparisons) stays exactly as it was, but for comparisons on a query that groups by nothing.
+ * The display after the query or the kind changed. An option the builder edits is dropped when
+ * the kind does not take it, and narrowed to the entries the query still has; comparisons go
+ * where core refuses them for the query, or when the source changed; then whatever core's check
+ * of the names of values still refuses is dropped. What the builder does not edit (a host's own
+ * option, colours) stays exactly as it was. Core's checks that need the model (a comparison by a
+ * field no drill may read) are left to the server.
  */
 export function pruned(display: Display, fit: Fit): Display {
-	return Object.fromEntries(
+	const fittedDisplay = Object.fromEntries(
 		Object.entries(display).flatMap(([name, value]) => fitted(name, value, fit)),
 	);
+	return withoutRefused(fittedDisplay, fit);
 }
 
 /**

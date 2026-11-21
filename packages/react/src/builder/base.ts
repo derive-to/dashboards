@@ -31,6 +31,11 @@ export type BuilderState = {
 	/** Calcs the last change removed because they no longer fit, by name; cleared by the next. */
 	removed?: readonly string[];
 	/**
+	 * The display options the last change cleared because the query or the kind no longer takes
+	 * them, by option name; cleared by the next change.
+	 */
+	dropped?: readonly string[];
+	/**
 	 * The widget it opened, when it edits one: what the builder does not edit (other named
 	 * queries, a plugin's own fields) is saved back as it was.
 	 */
@@ -105,13 +110,16 @@ function fittingKind(query: StoredQuery | undefined): string {
 	return (query.calc ?? []).length > 0 ? "table" : "bar";
 }
 
-/** The state with its display fitted to its kind and query, after a change from `before`. */
-function fitDisplay(before: StoredQuery | undefined, state: BuilderState): BuilderState {
+/**
+ * The state with its display fitted to its kind and query, after a change from `before`, and
+ * the options that took away named (`dropped`), so the builder can say so.
+ */
+function fitDisplay(before: StoredQuery | undefined, given: BuilderState): BuilderState {
+	const { dropped: _last, ...state } = given;
 	if (state.display === undefined) return state;
-	return {
-		...state,
-		display: pruned(state.display, { kind: state.kind, before, after: state.query }),
-	};
+	const display = pruned(state.display, { kind: state.kind, before, after: state.query });
+	const gone = Object.keys(state.display).filter((name) => !Object.hasOwn(display, name));
+	return { ...state, display, ...(gone.length === 0 ? {} : { dropped: gone }) };
 }
 
 /**
