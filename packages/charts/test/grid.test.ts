@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fromJanuary } from "../laws/every-kind-cases";
 import { ChartInputError, gridChart, type Named, type Scene, type TimeX } from "../src/index";
-import { LINE, TEXT } from "../src/theme";
+import { LINE, RULE, TEXT } from "../src/theme";
 import { count, env, first, of, sized, usd } from "./helpers";
 
 // One case for each rule a grid keeps that a law over all data cannot say: what its summary
@@ -10,6 +10,10 @@ import { count, env, first, of, sized, usd } from "./helpers";
 
 /** The height a grid asks for; not a number when it asks for none, so no difference is made of it. */
 const askedOf = (scene: Scene) => scene.natural ?? Number.NaN;
+
+/** The numbers a path is written with, in order. */
+const numbersIn = (d: string) =>
+	[...d.matchAll(/-?\d+(?:\.\d+)?/gu)].map(([found]) => Number(found));
 
 /** Rows or columns known by their labels alone. */
 const labelled = (labels: readonly string[]): Named[] => labels.map((label) => ({ label }));
@@ -38,6 +42,52 @@ describe("rows that do not fit", () => {
 		expect(scene.summary).toBe(
 			"Heatmap of Revenue, 2 rows, 1 column. Highest: b · 1, $2. Lowest: a · 1, $1.",
 		);
+	});
+});
+
+describe("a grid's highest and lowest cells in its summary", () => {
+	const cells = (texts?: (string | undefined)[][]) =>
+		gridChart(
+			{
+				rows: labelled(["a", "b"]),
+				columns: labelled(["x", "y"]),
+				values: [
+					[1, 2],
+					[3, 4],
+				],
+				...(texts === undefined ? {} : { texts }),
+			},
+			{ measure: usd },
+			env,
+		).summary;
+
+	it("are named where each reads alone", () => {
+		expect(cells()).toBe(
+			"Heatmap of Revenue, 2 rows, 2 columns. Highest: b · y, $4. Lowest: a · x, $1.",
+		);
+	});
+
+	it("are not named among cells the host's own words write alike", () => {
+		// The cells were told apart by the measure's text and then written in the host's: "Lowest:
+		// a · x, equal" beside three more cells that read "equal".
+		expect(
+			cells([
+				["equal", "equal"],
+				["equal", "equal"],
+			]),
+		).toBe("Heatmap of Revenue, 2 rows, 2 columns.");
+		expect(
+			cells([
+				["low", "mid"],
+				["mid", "top"],
+			]),
+		).toBe("Heatmap of Revenue, 2 rows, 2 columns. Highest: b · y, top. Lowest: a · x, low.");
+		expect(
+			cells([
+				["low", "low"],
+				["mid", "top"],
+			]),
+		).toBe("Heatmap of Revenue, 2 rows, 2 columns. Highest: b · y, top.");
 	});
 });
 
@@ -191,6 +241,31 @@ describe("a grid's legend where its ends are close", () => {
 		);
 		expect(texts.slice(0, 2)).toEqual([usd.text(1001), usd.text(1004)]);
 		expect(texts[0]).not.toBe(texts[1]);
+	});
+
+	it("frames its ramp with a hairline, so the palest step is seen on any surface", () => {
+		// On a dark tile the first steps measured 1.1 and 1.4 to 1 against it: the scale seemed to
+		// start partway along.
+		const scene = close([
+			[1, 20],
+			[40, 90],
+		]);
+		const steps = of(scene, "legend", "rect");
+		const frame = first(of(scene, "legend", "path"));
+		expect(frame.stroke).toBe(RULE);
+		expect(frame.fill).toBeUndefined();
+		// The frame's corners, as its path writes them: left, top, right, bottom.
+		const [left, top, right, bottom] = numbersIn(frame.d);
+		const edges = {
+			left: Math.min(...steps.map((step) => step.x)),
+			right: Math.max(...steps.map((step) => step.x + step.width)),
+			top: first(steps).y,
+			bottom: first(steps).y + first(steps).height,
+		};
+		expect(left).toBeCloseTo(edges.left, 1);
+		expect(top).toBeCloseTo(edges.top, 1);
+		expect(right).toBeCloseTo(edges.right, 1);
+		expect(bottom).toBeCloseTo(edges.bottom, 1);
 	});
 
 	it("is not drawn where they read alike even in full, or are one value", () => {
