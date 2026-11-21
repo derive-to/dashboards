@@ -1,6 +1,15 @@
 // The handler for Express and plain `node:http`, whose requests are `IncomingMessage` and
 // `ServerResponse` rather than fetch's `Request` and `Response`. It is a subpath of its own so
 // the main entry stays free of Node's types for edge runtimes.
+//
+// Why this bridge is written here and not taken from `@hono/node-server` or
+// `@whatwg-node/server`, which do the same job: both read the request's body from the socket,
+// and an Express app has usually read it already (`express.json()` runs before the mount), so
+// the handler would be handed an empty body. Reusing `req.body` is the one thing this
+// bridge must do that they do not, and it is most of `request.ts`; the rest (the URL from
+// `originalUrl`, forwarded headers only when told to trust them, each `set-cookie` kept apart,
+// waiting on a full socket, aborting when the client goes) is small, has a test each over real
+// `node:http`, and adds no dependency to a package every host installs.
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { type NodeRequest, toRequest } from "./request";
 import { writeResponse } from "./response";
@@ -37,7 +46,9 @@ export type NodeHandler = (
 /**
  * An error the answer could not get past. Before any byte is sent it goes to `next`, or without
  * one is answered 500; once the answer has started, the connection is closed so the client sees
- * it cut short, never a whole-looking answer.
+ * it cut short, never a whole-looking answer. What goes out before any byte is not the handler's
+ * answer, so it carries none of the headers the handler's answer had set (its `dd-contract`,
+ * its caching): a client reads those as the handler speaking.
  */
 function failed(error: unknown, res: ServerResponse, next: NodeNext | undefined, report: NodeNext) {
 	if (res.headersSent) {
@@ -45,6 +56,8 @@ function failed(error: unknown, res: ServerResponse, next: NodeNext | undefined,
 		res.destroy();
 		return;
 	}
+	for (const name of res.getHeaderNames()) res.removeHeader(name);
+	res.statusMessage = "";
 	if (next !== undefined) {
 		next(error);
 		return;
