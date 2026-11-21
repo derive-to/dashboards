@@ -10,6 +10,7 @@ import { ScopeContext, SeriesSlotsContext, useSeriesSlots } from "./scope";
 import { DashboardLoading } from "./TileState";
 import { useBoard } from "./useBoard";
 import type { DashboardEvents } from "./useDashboard";
+import { NotUpdatedContext } from "./useTiles";
 
 /**
  * A dashboard by id: its title, filter bar and tiles on a 12-column grid. Picks change the
@@ -63,8 +64,9 @@ function focusOpener(widgetId: string | undefined) {
  * The dashboard stays while it cannot be read again, and says why quietly: the server cannot be
  * reached, or a sign-in layer turned the viewer away, where waiting for a connection does not help.
  */
-function Unreachable({ signedOut }: { signedOut: boolean }) {
+function Unreachable({ unreachable, signedOut }: { unreachable: boolean; signedOut: boolean }) {
 	const { messages } = useDashboards();
+	if (!unreachable && !signedOut) return null;
 	return (
 		<p className="dd-tile-note" role="status">
 			{signedOut ? messages.dashboardSignedOutShown : messages.dashboardUnreachable}
@@ -118,14 +120,16 @@ function Board(props: DashboardProps) {
 			<DrillScope id={props.id} board={board} drill={props} tiles={props.tiles ?? "sheet"}>
 				<div className="dd-board">
 					<Bars board={board} props={props} />
-					{board.unreachable ? <Unreachable signedOut={board.signedOut} /> : null}
-					<Canvas
-						board={board}
-						shown={{ ...shown, tab }}
-						fresh={fresh}
-						onBuild={setBuilding}
-						dashboard={props}
-					/>
+					<Unreachable unreachable={board.unreachable} signedOut={board.signedOut} />
+					<NotUpdatedContext.Provider value={board.tiles.notUpdated}>
+						<Canvas
+							board={board}
+							shown={{ ...shown, tab }}
+							fresh={fresh}
+							onBuild={setBuilding}
+							dashboard={props}
+						/>
+					</NotUpdatedContext.Provider>
 				</div>
 				<Side board={board} props={props} />
 			</DrillScope>

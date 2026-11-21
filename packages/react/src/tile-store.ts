@@ -10,6 +10,9 @@ const SIGNED_OUT = "TILES_SIGNED_OUT";
  * sign-in layer turning the viewer away, which heals once they sign in again.
  */
 export const FAILED: ReadonlySet<string> = new Set(["TILES_FAILED", "TILES_SERVER", SIGNED_OUT]);
+/** Whether a tile's answer is a sign-in layer turning its request away. */
+const turnedAwayTile = (result: TileResult | undefined) =>
+	result !== undefined && "error" in result && result.error.code === SIGNED_OUT;
 /** The event that asks again for every tile with no answer: a tile's Try again. */
 export const RETRY = "dd-tiles-retry";
 
@@ -69,7 +72,15 @@ export function createTileStore(onDraw: () => void) {
 		 * Whether any tile's request got no answer that waiting may bring: not every one was
 		 * turned away by a sign-in layer, which asking again on a timer only asks again.
 		 */
-		mayHeal: () => [...failed.values()].some((r) => "error" in r && r.error.code !== SIGNED_OUT),
+		mayHeal: () => [...failed.values()].some((r) => !turnedAwayTile(r)),
+		/** Whether a sign-in layer turned away some tile's request: the viewer's session may have ended. */
+		signedOut: () => [...failed.values()].some((result) => turnedAwayTile(result)),
+		/**
+		 * Whether the answer a widget shows is not the one for its key: a sign-in layer turned
+		 * away the request for this key, and the widget still shows the answer to an earlier one.
+		 */
+		notUpdated: (widgetId: string, key: string) =>
+			!answers.has(key) && last.has(widgetId) && turnedAwayTile(failed.get(key)),
 		/** Forgets the requests that never arrived, so the next refresh asks for them again. */
 		retry: () => {
 			failed.clear();

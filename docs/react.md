@@ -36,7 +36,7 @@ props:
 | `editable` | `false` shows it read-only, whatever the viewer may do. |
 | `tiles` | How tiles sit when the dashboard is read: `"sheet"` (the default) joins them as one ruled sheet, `"cards"` keeps each a card with room between. |
 | `view`, `onViewChange` | The tab, filters and drill, when you keep them (in your URL, say). `onViewChange(view, { history })` says `push` for a step Back should undo. |
-| `linkFor` | The link Share copies for a view; by default this page's address with the view. |
+| `linkFor` | The link Share copies for a view; by default this page's address with the view. Where the clipboard is refused (an iframe without `clipboard-write`, plain http), Share opens a small panel with the link selected in a field to copy by hand; Escape, Close or a press outside closes it. |
 | `linkDropped` | What `decodeView` could not read from a link, so the page says it was left out. |
 | `onPublish`, `onRemoved`, `onCopied` | A publish happened; an unpublished dashboard was discarded; a version was copied into a new dashboard (its id). |
 | `drill`, `onDrill`, `itemLinks`, `itemHref`, `onItem`, `renderItem` | Drill-in, below. |
@@ -1110,11 +1110,16 @@ do about it:
 - **Something in front of the handler turned the viewer away** (a 401 or a 403 with no handler
   behind it, which is what a session that ended while the page was open looks like): "Your
   session may have ended. Sign in again, then reload." (`messages.dashboardSignedOut`). Most
-  sign-in layers do not answer 401: they redirect to a sign-in page, which the browser follows.
-  An answer that was redirected, or that is a web page, where the handler was asked is read the
-  same way, and says the same. A dashboard already on screen keeps what it last loaded and says
+  sign-in layers do not answer 401: they redirect to a sign-in page. The client asks without
+  following redirects and follows one once to see whose answer is behind it, so a redirect to a
+  sign-in page on the same origin or on another (Okta, Auth0, a cloud's access proxy), or a web
+  page answered with success (2xx) where the handler was asked, is read the same way, and says
+  the same. The handler's own answer behind a redirect (a trailing slash) is read as usual. A
+  web page answered with an error status (a proxy's 503 page) keeps its status and its retry
+  advice. A dashboard already on screen keeps what it last loaded and says
   "Your session may have ended. Showing what was last loaded; sign in again, then reload to
-  update it." (`messages.dashboardSignedOutShown`); it does not ask again on a timer.
+  update it." (`messages.dashboardSignedOutShown`), also when only its tiles were turned away
+  (a pick after the session ended); it does not ask again on a timer.
 - **Nothing is mounted where the page asks** (a 404, or any other refusal, with no handler
   behind it): "This page is not set up to load it. The browser's console says why."
   (`messages.dashboardSetup`), and no "Try again", which could never pass.
@@ -1132,7 +1137,10 @@ restoring a version, saving or reviewing a draft, previewing a tile, the tiles' 
 a drill. There the page says the same viewer's words: to sign in again, that the server is
 busy or failed, or, where the request never arrived, "Can't reach the server. Try again."
 (`messages.serverUnreachable`). A tile whose answer a sign-in layer turned away says "Your
-session may have ended. Sign in again, then reload." with its "Try again". To send a signed-out viewer to
+session may have ended. Sign in again, then reload." with its "Try again"; one that still shows
+its answer to the filters picked before is dimmed and says "Not updated for these filters. Sign
+in again to see it." (`messages.tileNotUpdated`), until the viewer comes back to the page and
+it is asked for again. To send a signed-out viewer to
 your sign-in page yourself, give the client your own `fetch` and act on the 401 there:
 
 ```ts
