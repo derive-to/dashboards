@@ -2,11 +2,10 @@ import type { Doc, Tab, TileResult } from "@derive-to/dashboards-core";
 import type { Showing } from "./board";
 import { useDashboards } from "./context";
 import type { DashboardProps } from "./Dashboard";
-import { datesKey, datesShown, sharedAnswer, useDatesKept } from "./dates-shown";
+import { datesKey, datesShown, useDatesKept } from "./dates-shown";
 import { Grid } from "./Grid";
 import { Header } from "./Header";
 import { type DatesSaid, SaysDatesContext, useDatesSaid, useSaid } from "./says-dates";
-import { Span } from "./Tile";
 import type { Board } from "./useBoard";
 import { linkTo } from "./view";
 
@@ -77,40 +76,44 @@ function answeredZone(results: ReadonlyMap<string, TileResult>): string | undefi
 const pickedDates = (doc: Doc) => doc.controls.some((control) => control.kind === "date_range");
 
 /**
+ * The dates the dashboard says it is showing: those most of its tiles cover, of the answers to
+ * the picks as they are now. Null while they are not known yet; kept through a filter's pick,
+ * which changes no dates. One value, for the date control and for the line under the tabs.
+ */
+function useDatesText(board: Board, tab: Tab) {
+	const format = useDashboards();
+	return useDatesKept(datesShown(board.tiles, format), datesKey(tab.id, board.view.picks));
+}
+
+/**
  * The host's filter bar (the built-in one by default), told the zone dates are read in and
  * the dates most tiles cover, which its date control says.
  */
-function Filters({ board, doc, tab }: { board: Board; doc: Doc; tab: Tab }) {
-	const format = useDashboards();
-	const Bar = format.components.FilterBar;
-	const { picks } = board.view;
-	const span = useDatesKept(datesShown(board.tiles, format), datesKey(tab.id, picks));
+function Filters(props: { board: Board; doc: Doc; span: string | null | undefined }) {
+	const { board, doc } = props;
+	const Bar = useDashboards().components.FilterBar;
 	return (
 		<Bar
 			controls={doc.controls}
-			picks={picks}
+			picks={board.view.picks}
 			onChange={board.view.setPicks}
 			timezone={doc.scope.timezone ?? answeredZone(board.tiles.results)}
-			span={span}
+			span={props.span}
 		/>
 	);
 }
 
 /**
- * The span most tiles cover, said once over the grid, unless the date control says it; the
- * tiles that cover it leave it out.
+ * The dates most tiles cover, said once over the grid, unless the date control says them; the
+ * tiles that cover them leave them out. The same dates the control would say, known as it
+ * knows them: nothing while the tiles that could say are still waiting.
  */
-function DashboardSpan(props: {
-	doc: Doc;
-	dates: DatesSaid;
-	results: ReadonlyMap<string, TileResult>;
-}) {
+function DashboardSpan(props: { doc: Doc; dates: DatesSaid; span: string | null | undefined }) {
 	// Said in the date control when the dashboard has one and the bar drawing it says so.
 	const inControl = useSaid(props.dates) && pickedDates(props.doc);
-	const one = inControl ? undefined : sharedAnswer(props.results);
-	return one === undefined ? null : (
+	return inControl || typeof props.span !== "string" ? null : (
 		<div className="dd-span-all">
-			<Span result={one} />
+			<p className="dd-tile-span">{props.span}</p>
 		</div>
 	);
 }
@@ -131,6 +134,7 @@ export function Canvas(props: {
 	// The dates are said in the date control when the bar drawing it says it says them, and
 	// under the tabs when no bar does: always somewhere, and once.
 	const dates = useDatesSaid();
+	const span = useDatesText(board, shown.tab);
 	return (
 		<SaysDatesContext.Provider value={dates.claim}>
 			<Header
@@ -144,11 +148,11 @@ export function Canvas(props: {
 				onAdd={add}
 				onHistory={panels.toggleHistory}
 				link={() => linkTo(view.current, props.dashboard.linkFor)}
-				filters={<Filters board={board} doc={shown.doc} tab={shown.tab} />}
+				filters={<Filters board={board} doc={shown.doc} span={span} />}
 			/>
 			<Dropped names={view.dropped} />
 			<Tabs doc={shown.doc} current={shown.tab} onSelect={view.setTab} />
-			<DashboardSpan doc={shown.doc} dates={dates} results={board.tiles.results} />
+			<DashboardSpan doc={shown.doc} dates={dates} span={span} />
 			{edit.draft === undefined || !emptyTab(shown) ? null : <EmptyTab onAdd={add} />}
 			<Grid
 				doc={shown.doc}

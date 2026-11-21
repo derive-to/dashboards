@@ -45,7 +45,7 @@ export function sharedSpan(results: Results, waiting = 0): string | undefined {
 type Tiles = { results: Results; pending: ReadonlySet<string> };
 
 /** The answer of a tile that covers the span most tiles do; none when the tiles share none. */
-export function sharedAnswer(results: Results, waiting = 0): TileResult | undefined {
+function sharedAnswer(results: Results, waiting = 0): TileResult | undefined {
 	const shared = sharedSpan(results, waiting);
 	return shared === undefined
 		? undefined

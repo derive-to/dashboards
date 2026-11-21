@@ -157,6 +157,23 @@ describe("the date control on a phone", () => {
 	});
 });
 
+/** Three tiles, of which only the first ever answers. */
+const three: Doc = {
+	...doc,
+	tabs: [{ id: "main", title: "Overview", layout: (doc.tabs[0]?.layout ?? []).slice(0, 3) }],
+};
+const slow: DashboardsClient = {
+	...fakeClient([]),
+	getDashboard: (id) =>
+		Promise.resolve({ id, version: 0, document: three, can: { edit: false, manage: false } }),
+	async *tiles() {
+		await Promise.resolve();
+		yield { i: 0, ok: true, result: ranged(three.tabs[0]?.layout[0]?.widget ?? "open") };
+		// The other two never answer.
+		await new Promise(() => {});
+	},
+};
+
 describe("a bar of the host's own", () => {
 	const Own = () => <div data-testid="own-bar" />;
 	const Saying = () => {
@@ -178,6 +195,17 @@ describe("a bar of the host's own", () => {
 		await waitFor(() => {
 			expect(container.querySelector(".dd-span-all")?.textContent).toBe(SPAN);
 		});
+	});
+
+	it("leaves them unsaid under the tabs too until most tiles have answered: one of three does not speak for the dashboard", async () => {
+		const { container } = render(
+			<DashboardsProvider client={slow} locale="en-US" components={{ FilterBar: Own }}>
+				<Dashboard id="default:acme" />
+			</DashboardsProvider>,
+		);
+		await screen.findByTestId("own-bar");
+		await screen.findAllByText("3");
+		expect(container.querySelector(".dd-span-all")).toBeNull();
 	});
 
 	it("that says it says the dates is the one place they are said", async () => {
