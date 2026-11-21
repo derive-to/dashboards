@@ -31,6 +31,7 @@ export {
 	type NumberShape,
 	type NumberWriter,
 	numberWriters,
+	signOf,
 } from "./format/index";
 export { checkCatalog } from "./model/catalog/check";
 export { describeQueries } from "./model/catalog/queries";

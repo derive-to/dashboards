@@ -27,6 +27,7 @@ export {
 	GRID_COLUMNS,
 	layoutGaps,
 	placeItem,
+	TITLE_MOST,
 } from "./layout";
 export { lockChanged, type Outcome, reduce, reduceAll } from "./reduce";
 export { commandWidget, type Recorded, type Replayed, replay } from "./replay";

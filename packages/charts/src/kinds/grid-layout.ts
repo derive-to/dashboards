@@ -26,7 +26,12 @@ const LEGEND = SPACE.under + LINE.tick;
  * The legend a grid draws: the two ends of the range its shade runs between, and whether the
  * measure's name fits after them.
  */
-export type LegendFit = { ends: readonly [number, number]; named: boolean };
+export type LegendFit = {
+	ends: readonly [number, number];
+	/** The two ends as the legend writes them: short, or in full where short they read alike. */
+	words: readonly [string, string];
+	named: boolean;
+};
 
 /** The rows' frame, the room the sizes take, the plot (the box the cells fill) and one cell's width. */
 export type GridLayout = {
@@ -69,26 +74,43 @@ function sizesOf(options: GridOptions, env: Env): number {
 }
 
 /**
+ * The range's two ends as a legend writes them: short, as an axis tick is, or in full where
+ * short they read alike (1,001 and 1,004 are both "1K"). None when they are one value, or read
+ * alike even in full: a ramp between two of the same number says nothing.
+ */
+function endsWritten(
+	ends: readonly [number, number],
+	measure: Measure,
+): readonly [string, string] | undefined {
+	if (!(ends[0] < ends[1])) return undefined;
+	const written = [measure.tick, measure.text]
+		.map((write): readonly [string, string] => [write(ends[0]), write(ends[1])])
+		.find(([low, high]) => low !== high);
+	return written;
+}
+
+/**
  * How much of the legend fits from the cells' left edge: its numbers and ramp, then the
  * measure's name; nothing when even the numbers do not fit, or the range's ends are one value
- * or read alike. It is judged with the names of every row the grid has cells for, as at the
+ * or read alike even in full (`endsWritten`). It is judged with the names of every row the grid has cells for, as at the
  * height it asks for: fewer rows drawn only narrow the names, so what fits there fits at any
  * height, and the height it asks for does not turn on the height it is given.
  */
 function legendFit(options: GridOptions, data: GridData, env: Env): LegendFit | undefined {
 	const { ends } = colorsOf(data, options.range, options.diverging);
-	const { tick, label } = options.measure;
-	const [low, high] = ends.map((end) => tick(end));
-	if (!(ends[0] < ends[1]) || low === high) return undefined;
-	const words = data.rows.slice(0, capOf(data, env)).map((row) => row.label);
+	const { label } = options.measure;
+	const words = endsWritten(ends, options.measure);
+	if (words === undefined) return undefined;
+	const [low, high] = words;
+	const rows = data.rows.slice(0, capOf(data, env)).map((row) => row.label);
 	const names = namesWidth(
-		[...words, ...(options.rowTitle === undefined ? [] : [options.rowTitle])],
+		[...rows, ...(options.rowTitle === undefined ? [] : [options.rowTitle])],
 		env,
 	);
 	const room = env.width - names - SPACE.names - sizesOf(options, env);
 	const wide = (text = "") => env.measure(text, TEXT.tick) + SPACE.value;
 	const numbers = wide(low) + RAMP.width + wide(high);
-	return numbers > room ? undefined : { ends, named: numbers + wide(label) <= room };
+	return numbers > room ? undefined : { ends, words, named: numbers + wide(label) <= room };
 }
 
 /**

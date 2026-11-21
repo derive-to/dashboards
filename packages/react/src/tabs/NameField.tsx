@@ -1,3 +1,4 @@
+import { TITLE_MOST } from "@derive-to/dashboards-core";
 import { type KeyboardEvent, useId, useRef, useState } from "react";
 import { useDashboards } from "../context";
 
@@ -54,6 +55,8 @@ export function NameField(props: {
 				aria-invalid={empty}
 				aria-describedby={empty ? errorId : undefined}
 				size={Math.max(text.length, 4)}
+				// No more than a title may hold: a longer one is refused only once the field has closed.
+				maxLength={TITLE_MOST}
 				value={text}
 				onChange={(event) => {
 					setText(event.target.value);

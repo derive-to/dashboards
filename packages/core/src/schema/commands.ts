@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { TITLE_MOST } from "../document/layout";
 import type { Command, CommandBody } from "../document/types";
 import type { Issue } from "../types/primitives";
 import {
@@ -35,7 +36,7 @@ export const commandSchema = z.discriminatedUnion("type", [
 	strict({
 		commandId,
 		type: z.literal("meta.set"),
-		title: z.string().max(500).exactOptional(),
+		title: z.string().max(TITLE_MOST).exactOptional(),
 		description: z.string().max(5000).exactOptional(),
 	}),
 	strict({
@@ -58,7 +59,7 @@ export const commandSchema = z.discriminatedUnion("type", [
 		commandId,
 		type: z.literal("widget.update"),
 		id: nameSchema,
-		title: z.string().max(500).exactOptional(),
+		title: z.string().max(TITLE_MOST).exactOptional(),
 		kind: nameSchema.exactOptional(),
 		display: displaySchema.exactOptional(),
 	}),
@@ -73,14 +74,14 @@ export const commandSchema = z.discriminatedUnion("type", [
 		commandId,
 		type: z.literal("tab.add"),
 		id: idSchema,
-		title: z.string().max(500),
+		title: z.string().max(TITLE_MOST),
 		at: z.int().min(0).max(100).exactOptional(),
 	}),
 	strict({
 		commandId,
 		type: z.literal("tab.update"),
 		id: nameSchema,
-		title: z.string().max(500),
+		title: z.string().max(TITLE_MOST),
 	}),
 	strict({
 		commandId,

@@ -36,7 +36,7 @@ const digitsOf = (value: NumberValue): string | undefined =>
  * so a rise has its plus (+2.32, +$340.03) and nothing has neither; anything else has a sign
  * only when it is below nothing.
  */
-const signOf = (shape: NumberShape): Intl.NumberFormatOptions => ({
+export const signOf = (shape: NumberShape): Intl.NumberFormatOptions => ({
 	signDisplay: shape.signed === true ? "exceptZero" : "negative",
 });
 

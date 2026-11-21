@@ -1,4 +1,4 @@
-import type { CommandBody, Doc } from "@derive-to/dashboards-core";
+import { type CommandBody, type Doc, TITLE_MOST } from "@derive-to/dashboards-core";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { Dashboard, type DashboardsClient, DashboardsProvider } from "../src/index";
@@ -145,6 +145,13 @@ describe("renaming a tab", () => {
 		await expect
 			.poll(() => document.activeElement === screen.queryByRole("tab", { name: "Deals" }))
 			.toBe(true);
+	});
+
+	it("takes no more characters than a title may hold, so no name is refused after the field has closed", async () => {
+		await editing();
+		fireEvent.doubleClick(tab("Offers"));
+		expect(field().maxLength).toBe(TITLE_MOST);
+		expect(TITLE_MOST).toBe(500);
 	});
 
 	it("sends nothing on Escape, for an unchanged name, or for an empty one", async () => {

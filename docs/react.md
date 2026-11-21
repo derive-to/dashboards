@@ -897,7 +897,7 @@ What a chart does not draw is named under it, never dropped without a word: a va
 second unit, the measures after the first on a chart of one value, a row with no time bucket.
 A chart with no drawable values displays the widget's `display.empty` or the dashboard's `noData` message. If the plot needs more room, the tile asks the viewer to enlarge it. In a share chart, a period with zero total has no percentage. When every total is zero, the tile draws the original zeros.
 
-The small-multiples table has a row per period and a column per visible panel. Heatmaps use the same row and column headings on screen and in the accessible table. A heatmap draws a legend under its rows, from its least value to its most, whether or not its cells have room for their numbers; a narrow tile drops the measure's name from it first, then the whole legend. A heatmap by two fields writes the second field's name over its columns; over time the columns are dates and have no such word. Arrow keys move in both directions across the grid. Day and week labels include the year when the chart crosses a year boundary.
+The small-multiples table has a row per period and a column per visible panel. Heatmaps use the same row and column headings on screen and in the accessible table. A heatmap draws a legend under its rows, from its least value to its most, whether or not its cells have room for their numbers; a narrow tile drops the measure's name from it first, then the whole legend. Its two numbers are written short, as an axis tick is, or in full where short they would read alike; a range of one value has no legend. Its summary names the highest and the lowest cell, each where one cell alone reads so. A heatmap by two fields writes the second field's name over its columns; over time the columns are dates and have no such word. Arrow keys move in both directions across the grid. Day and week labels include the year when the chart crosses a year boundary.
 
 Known gaps: past six series a chart's colours repeat (limit a split with `limit` and `other`);
 a name written right to left beside a value can draw the value's sign on the wrong side in an
@@ -930,6 +930,28 @@ const svg = renderSvg(
 // A server draws its picture only when given `width` and `height`; otherwise only its words.
 <Chart draw={(env) => barChart(rows, { measure: revenue, sort: "value" }, env)} height={200} />;
 ```
+A grid (`gridChart`) reads its rows, its columns and a value for each pair, and takes a word
+for each side:
+
+```tsx
+const grid = gridChart(
+	{
+		rows: [{ label: "1" }, { label: "3" }],
+		columns: [{ label: "10" }, { label: "20" }, { label: "30" }],
+		values: [
+			[0.14, 0.2, 0.31],
+			[0.22, 0.4, 0.49],
+		],
+	},
+	{ measure: rate, rowTitle: "Length, months", columnTitle: "Discount, %" },
+	env,
+);
+```
+
+`rowTitle` stands over the rows' names and `columnTitle` on a line of its own over the columns',
+cut with an ellipsis where it is wider than the cells. Both are checked as every option is: a
+value that is no text is refused with `ChartInputError`, naming the option.
+
 A time chart (`lineChart`, `areaChart`, `columnChart`, `multiplesChart`) reads a `TimeTable`:
 its buckets and one list of values per series, a value for each bucket in order, `null` for a
 bucket with none. `timeBuckets` makes the buckets, and given your own rows with a date field
@@ -1026,6 +1048,20 @@ When translating the drill, supply these entries in the provider’s `messages`.
 | `drillCompareGroup(group)` | Accessible name of the button that opens a group comparison. |
 | `drillGroupedBy(field)` | Names the field under the selected group in the group comparison dialog. |
 | `drillRecordPages` | An object with `previous` and `next` button labels and `range(first, last, loaded, total?)` for the visible records. The total can be unknown. |
+
+The editor's tab strip and the widget builder's Options have words of their own, in the same
+`messages`:
+
+| Message | Where it appears |
+| --- | --- |
+| `addTab`, `newTab(n)` | The button after the tabs, and the name a new tab is given ("New tab", "New tab 2"). |
+| `tabName`, `tabNameEmpty` | The name field a tab becomes while it is renamed, and what it says of an empty name. |
+| `tabOptions(title)` | The name of the menu button on each tab. |
+| `renameTab`, `moveTabLeft`, `moveTabRight`, `removeTab` | The menu's items. |
+| `removeTabAsk(title, tiles)`, `lastTab` | The question before a tab and its tiles are removed, and why the only tab cannot be. |
+| `optionNames`, `optionHelp` | A short name and a line of help for each display option the builder sets, by the option's name (`{ secondary: "Second figure" }`). Give only the ones you translate: the rest stay English. |
+| `optionAutomatic`, `optionNone` | A one-entry option's first choice: the tile picks for itself, or shows nothing there. |
+| `nothingToSet` | Said for a kind with no option of its own. |
 
 ### A skin of your own
 

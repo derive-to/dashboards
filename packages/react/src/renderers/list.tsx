@@ -55,11 +55,16 @@ function readDisplay(widget: Widget, columns: readonly ResultColumn[]) {
 	const answerId = answerIds(widget);
 	const id = (entry: string | undefined) => (entry === undefined ? undefined : answerId(entry));
 	const fallback = defaults(columns);
+	const meta = id(display.meta) ?? fallback.meta;
 	return {
 		title: id(display.title) ?? fallback.title,
-		subtitle: display.subtitle?.map((entry) => id(entry) ?? entry) ?? fallback.subtitle,
+		// With no line named, it is the row's other groups, but for the one at the row's end: a
+		// time said there ("41 min. ago") is not written again in full under the name.
+		subtitle:
+			display.subtitle?.map((entry) => id(entry) ?? entry) ??
+			fallback.subtitle.filter((entry) => entry !== meta),
 		avatar: id(display.avatar),
-		meta: id(display.meta) ?? fallback.meta,
+		meta,
 		href: display.href?.replaceAll(
 			/\{([^}]+)\}/gu,
 			(_, entry: string) => `{${id(entry) ?? entry}}`,

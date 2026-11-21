@@ -69,6 +69,20 @@ describe("a day after today", () => {
 		).toEqual([day(TODAY)]);
 	});
 
+	it("is never where the keyboard rests, though the range picked runs past today: a shared link, or a default in code", async () => {
+		// Picked 25 November to 5 December, opened on the 20th: the one day Tab could reach was the
+		// 25th, which cannot be pressed, so the keyboard had no way into the grid.
+		draw({}, { range: { from: "2026-11-25", to: "2026-12-05" } });
+		fireEvent.click(screen.getByRole("button", { name: /^Change Created/u }));
+		await screen.findByRole("button", { name: TODAY });
+		// The calendar's days are named by their weekday; the chip that opened it is not.
+		const days = screen.queryAllByRole<HTMLButtonElement>("button", {
+			name: /day, \w+ \d+, 2026$/u,
+		});
+		expect(days.filter((b) => b.tabIndex === 0)).toEqual([day(TODAY)]);
+		expect(day(TODAY).disabled).toBe(false);
+	});
+
 	it("can be picked where the host says the dashboard holds days to come", async () => {
 		const seen = await opened({ futureDays: true });
 		expect(day(TOMORROW).disabled).toBe(false);

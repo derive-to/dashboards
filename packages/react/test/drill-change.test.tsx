@@ -1,8 +1,9 @@
 import type { DrillGroupedView, ResultCell, ResultColumn } from "@derive-to/dashboards-core";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { signedChange } from "../src/change-text";
 import { Bars } from "../src/drill/Bars";
-import { DashboardsProvider } from "../src/index";
+import { DashboardsProvider, ENGLISH } from "../src/index";
 import { fakeClient, receipt } from "./fake";
 
 afterEach(cleanup);
@@ -98,6 +99,16 @@ describe("a Breakdown of the change", () => {
 		]);
 		expect(values()).toEqual(["$821.50, was $700, +$121.50", "$183, was $200.25, −$17.25"]);
 		expect(screen.getByText("vs $900.25, +$104.25")).toBeTruthy();
+	});
+
+	it.each([
+		["not a number", Number.NaN],
+		["without end", Number.POSITIVE_INFINITY],
+		["without end below nothing", Number.NEGATIVE_INFINITY],
+	])("writes a rate's change that is %s as no value, never as points", (_what, size) => {
+		// A float engine can answer a change of no number: it read "−NaN pts" and "+∞ pts".
+		const rate: ResultColumn = { ...change("float"), format: "percent", fraction: true };
+		expect(signedChange(size, rate, { locale: "en-US", messages: ENGLISH })).toBe("–");
 	});
 
 	it("writes a count's change as before", () => {

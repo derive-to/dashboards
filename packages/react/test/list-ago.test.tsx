@@ -92,6 +92,16 @@ describe("a list whose rows end in a time", () => {
 		]);
 	});
 
+	it("does not write the time again in the line under the name, where the widget names no such line", () => {
+		// With no subtitle named, the line under a name is the row's other groups: the time at the
+		// row's end was among them, so the row said it twice, once in full on a line of its own.
+		const { container } = render(tile("d2"));
+		const under = container.querySelector(".dd-lines")?.textContent;
+		// Only the row a week old writes its time as it is, and once.
+		expect(under).not.toContain("Nov 20, 2026");
+		expect(under?.split("Nov 3, 2026")).toHaveLength(2);
+	});
+
 	it("keeps up with the clock while it is shown", () => {
 		const { container } = render(tile("d2"));
 		act(() => {

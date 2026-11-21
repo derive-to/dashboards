@@ -6,4 +6,8 @@ A heatmap now draws a legend under its rows: the least value, a ramp from the pa
 deepest, the most value and the measure's name, so a grid whose cells are too small for their
 numbers can still be read. A heatmap by two fields names the field across over its column
 names, as it already named the field down over its row names. Its summary now names the lowest
-cell as well as the highest.
+cell as well as the highest, each where one cell alone reads lowest or highest: among cells
+that read alike none is named, as no chart names a highest among equals. The legend's two
+numbers are written short, as an axis tick is, or in full where short they would read alike
+(1,001 and 1,004 are both "1K"); it is not drawn for a range of one value, or in a tile too
+narrow for its numbers. `gridChart` checks `columnTitle` as it checks `rowTitle`.

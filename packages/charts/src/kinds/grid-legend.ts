@@ -28,8 +28,7 @@ export function legendNodes(at: GridAt, y: number): SceneNode[] {
 		baseline: "middle",
 	});
 	const after = (words: string, x: number) => x + env.measure(words, TEXT.tick) + SPACE.value;
-	const least = measure.tick(low);
-	const most = measure.tick(high);
+	const [least, most] = legend.words;
 	const from = after(least, layout.across.from);
 	const width = RAMP.width / RAMP.steps;
 	// Even steps of value from the least to the most, each end exactly as its own cell is filled.

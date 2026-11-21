@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gridChart, type Named, type Scene } from "../src/index";
+import { ChartInputError, gridChart, type Named, type Scene } from "../src/index";
 import { LINE, TEXT } from "../src/theme";
 import { count, env, first, of, sized, usd } from "./helpers";
 
@@ -146,5 +146,60 @@ describe("the word over the columns", () => {
 		expect(word.full).toBe(long);
 		expect(word.text.endsWith("…")).toBe(true);
 		expect(env.measure(word.text, TEXT.tick)).toBeLessThanOrEqual(scene.plot.width);
+	});
+
+	it.each([
+		["a number", 42],
+		["nothing", null],
+		["a list", ["Discount"]],
+	])(
+		"is checked before it is read, as the rows' word is: %s is refused by name",
+		(_what, given) => {
+			// SAFETY: what a JavaScript host can pass. It drew a list as words and threw a raw
+			// TypeError for a number.
+			const wrong = () => discounts(given as unknown as string);
+			expect(wrong).toThrow(ChartInputError);
+			expect(wrong).toThrow(/columnTitle/u);
+		},
+	);
+});
+
+describe("a grid's legend where its ends are close", () => {
+	// 1,001 and 1,004 both write "1K" short. The legend was dropped, as if they were one value.
+	const close = (values: number[][], at = sized(640, 300)) =>
+		gridChart(
+			{
+				rows: [{ label: "a" }, { label: "b" }],
+				columns: [{ label: "x" }, { label: "y" }],
+				values,
+			},
+			{ measure: usd },
+			at,
+		);
+	const words = (scene: Scene) =>
+		of(scene, "legend", "text")
+			.toSorted((a, b) => a.x - b.x)
+			.map((node) => node.text);
+
+	it("writes them in full, so they read apart", () => {
+		const texts = words(
+			close([
+				[1001, 1002],
+				[1003, 1004],
+			]),
+		);
+		expect(texts.slice(0, 2)).toEqual([usd.text(1001), usd.text(1004)]);
+		expect(texts[0]).not.toBe(texts[1]);
+	});
+
+	it("is not drawn where they read alike even in full, or are one value", () => {
+		expect(
+			words(
+				close([
+					[5, 5],
+					[5, 5],
+				]),
+			),
+		).toEqual([]);
 	});
 });

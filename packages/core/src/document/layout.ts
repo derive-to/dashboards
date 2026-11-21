@@ -2,6 +2,12 @@ import type { CommandBody, Doc, LayoutItem, Tab } from "./types";
 
 /** The grid is 12 columns wide; rows are as many as the widgets need. */
 export const GRID_COLUMNS = 12;
+
+/**
+ * The most characters a title holds: a dashboard's, a widget's, a tab's. The command schema
+ * refuses a longer one, and a field that takes a title takes no more.
+ */
+export const TITLE_MOST = 500;
 const MAX_HEIGHT = 48;
 /** A widget on no tab is placed at a size by its kind: a number is small, anything else half the width. */
 const ORPHAN = { w: 6, h: 4 };
