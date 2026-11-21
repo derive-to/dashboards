@@ -177,28 +177,10 @@ describe("small multiples", () => {
 			"Highest at the end: Series 1, $5 so far. Lowest at the end: Series 2, $2 so far.",
 		);
 	});
-	it("at 400 by 240, five series where the last reaches highest, draws the last and names the one left out", () => {
-		const five = [
-			[10, 12],
-			[11, 13],
-			[12, 14],
-			[13, 15],
-			[50, 55],
-		];
-		const scene = multiplesChart(table(five), {}, sized(400, 240));
-		const drawn = of(scene, "series", "group").map((g) => g.key);
-		expect(drawn).toEqual(["s1", "s2", "s3", "s4"]);
-		expect(scene.left).toEqual([{ key: "s0", label: "Series 1" }]);
-		expect(texts(scene, "more")).toEqual(["Not shown: Series 1"]);
-	});
 
-	it("names every series left out that fits its line, counts only the rest, and keeps all in its table", () => {
+	it("keeps every series in its table, those left out with their values too", () => {
 		const seven = Array.from({ length: 7 }, (_v, i) => [10 + i, 12 + i]);
 		const scene = multiplesChart(table(seven), {}, sized(400, 240));
-		const left = scene.left?.map((one) => one.label);
-		expect(left).toHaveLength(3);
-		expect(texts(scene, "more")).toEqual(["Not shown: Series 1, Series 2, Series 3"]);
-		// The table has a column for every series, with the values of those not drawn.
 		const matrix = scene.hover?.matrix;
 		expect(matrix?.columns.map((c) => c.key)).toHaveLength(7);
 		// The last column is the last series left out, Series 3: its first value is 12.

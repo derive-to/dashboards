@@ -151,7 +151,7 @@ const CASES: Record<string, Case> = {
 		draw: (e) =>
 			histogramChart(
 				numbers(200_000, 9).map((v) => v * 1000),
-				{ measure: visits },
+				{ measure: visits, highlight: [100, 200] },
 				e,
 			),
 	},

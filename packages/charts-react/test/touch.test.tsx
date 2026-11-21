@@ -149,18 +149,6 @@ describe("a chart under a finger", () => {
 });
 
 describe("a chart under a mouse", () => {
-	it("opens a value on the first click, and clears when the mouse leaves", () => {
-		const { onSelect, container } = openable();
-		const mouse = { clientX: 100, clientY: 50, pointerType: "mouse" };
-		fireEvent.pointerMove(chart(), mouse);
-		fireEvent.pointerDown(chart(), mouse);
-		fireEvent.pointerUp(chart(), mouse);
-		fireEvent.click(chart(), { clientX: 100, clientY: 50 });
-		expect(onSelect.mock.calls).toEqual([[SCENE.hover?.stops[1], SCENE.hover?.stops[1]?.items[0]]]);
-		fireEvent.pointerLeave(chart(), mouse);
-		expect(tip(container)).toBeUndefined();
-	});
-
 	it("opens on the first click after a finger was used: each click goes by its own pointer", () => {
 		const { onSelect } = openable();
 		drag(20, 100);

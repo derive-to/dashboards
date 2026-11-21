@@ -89,6 +89,11 @@ describe("what the audits found", () => {
 		expect(en.text(0.4, { unit: "JPY" })).toBe("¥0.4");
 	});
 
+	it("writes zero below zero as zero, with no minus", () => {
+		expect(en.text(-0, { format: "percent", fraction: true })).toBe("0%");
+		expect(en.text(-0, { unit: "USD" })).toBe("$0");
+	});
+
 	it("drops a whole amount's cents, float or exact, and keeps them when it has some", () => {
 		const usd = { unit: "USD" };
 		expect([en.text(1200, usd), en.text({ v: "1200.00" }, usd)]).toEqual(["$1,200", "$1,200"]);

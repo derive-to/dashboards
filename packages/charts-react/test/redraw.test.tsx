@@ -5,20 +5,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Chart } from "../src/index";
 import { draw, ranked, SCENE } from "./scenes";
 
-// What a chart does again, and how often. A box that changes size is drawn again, at most once
-// a frame, at the size it ends the frame at: a drag that reports ten sizes in a frame draws one
-// picture, not ten. A pointer that moves without reaching another value draws nothing at all.
+// What a chart does again, and how often. A box that changes size is drawn at once the first
+// time, then again only once its size settles: a drag that reports ten sizes draws one picture
+// at the last, not ten. A pointer that moves without reaching another value draws nothing at all.
 // The hidden table, most of a chart's elements, is made once for a scene and not again as
 // stops light.
 
 type Watcher = { tell: ResizeObserverCallback; target: Element; self: ResizeObserver };
 
-/** The page's observers, each told its box's size by hand, and the frames it has asked for. */
-const page = {
-	watchers: [] as Watcher[],
-	frames: new Map<number, FrameRequestCallback>(),
-	asked: 0,
-};
+/** The page's observers, each told its box's size by hand. */
+const page = { watchers: [] as Watcher[] };
 
 class Told {
 	readonly #tell: ResizeObserverCallback;
@@ -36,14 +32,7 @@ class Told {
 
 beforeEach(() => {
 	page.watchers = [];
-	page.frames = new Map();
 	vi.stubGlobal("ResizeObserver", Told);
-	vi.stubGlobal("requestAnimationFrame", (run: FrameRequestCallback) => {
-		page.asked += 1;
-		page.frames.set(page.asked, run);
-		return page.asked;
-	});
-	vi.stubGlobal("cancelAnimationFrame", (id: number) => page.frames.delete(id));
 });
 afterEach(() => {
 	cleanup();
@@ -62,12 +51,10 @@ function resize(width: number, height = 100) {
 	});
 }
 
-/** The browser's next frame: every frame asked for so far is run. */
-function frame() {
+/** Time passes on the page's clock (fake timers). */
+function wait(ms: number) {
 	act(() => {
-		const due = [...page.frames.values()];
-		page.frames.clear();
-		for (const run of due) run(0);
+		vi.advanceTimersByTime(ms);
 	});
 }
 
@@ -93,34 +80,35 @@ describe("a chart whose box changes size", () => {
 		vi.useFakeTimers();
 		const { sizes } = measured();
 		resize(200);
-		frame();
 		resize(210);
 		resize(220);
 		resize(230);
 		expect(sizes).toEqual(["200x100"]);
-		act(() => {
-			vi.advanceTimersByTime(150);
-		});
+		wait(150);
 		expect(sizes).toEqual(["200x100", "230x100"]);
 	});
 
-	it("draws nothing for a frame in which its box kept its size", () => {
+	it("takes no notice of being told the size it already has: its wait to settle runs on", () => {
+		vi.useFakeTimers();
 		const { sizes } = measured();
 		resize(200);
-		frame();
 		resize(200);
-		frame();
-		frame();
-		expect(sizes).toEqual(["200x100"]);
+		resize(210);
+		wait(100);
+		// Told 210 again, 100 ms into a 120 ms wait: the wait is not started over.
+		resize(210);
+		wait(30);
+		expect(sizes).toEqual(["200x100", "210x100"]);
 	});
 
-	it("leaves no frame asked for, and draws no more, once it is gone", () => {
+	it("leaves no timer behind, and draws no more, once it is gone", () => {
+		vi.useFakeTimers();
 		const { sizes, unmount } = measured();
 		resize(200);
 		resize(210);
 		unmount();
-		expect(page.frames.size).toBe(0);
-		frame();
+		expect(vi.getTimerCount()).toBe(0);
+		wait(200);
 		expect(sizes).toEqual(["200x100"]);
 	});
 });

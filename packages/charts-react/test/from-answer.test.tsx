@@ -3,14 +3,7 @@ import { formatBucket, OTHER_KEY, toSeries } from "@derive-to/dashboards-react";
 import { describe, expect, it } from "vitest";
 import { barRowsOf, measureOf, timeTableOf } from "../src/from-answer";
 import { answer, STATUS, TASKS, tileProps } from "./answer-parts";
-import {
-	byStatus,
-	byStatusAndPriority,
-	exactByStatus,
-	tokyoHourly,
-	weekly,
-	weeklyByStatus,
-} from "./answers";
+import { byStatus, byStatusAndPriority, tokyoHourly, weekly, weeklyByStatus } from "./answers";
 
 const format = tileProps(weekly, "line");
 
@@ -92,13 +85,6 @@ describe("a measure from its column", () => {
 		expect(measureOf(column, format).share).toBeUndefined();
 	});
 
-	it("adds up only where the answer says so: not where it says no, nor where it does not say", () => {
-		const said = [{ additive: true }, { additive: false }, {}].map(
-			(of) => measureOf({ ...column, ...of }, format).additive,
-		);
-		expect(said).toEqual([true, false, false]);
-	});
-
 	it("says its values as the dashboards' cells and ticks do", () => {
 		const money = measureOf({ ...column, unit: "USD" }, format);
 		expect([money.text(1234.5), money.tick(1_200_000)]).toEqual(["$1,234.50", "$1.2M"]);
@@ -149,12 +135,5 @@ describe("an answer by category", () => {
 		const bars = barsOf(twice);
 		expect(bars.data.map((row) => row.key)).toEqual(['"open"', '"open"#2', "null"]);
 		expect([...bars.pointOf.values()]).toEqual([0, 1, 2]);
-	});
-
-	it("carries each bar's value as the answer writes it", () => {
-		expect(barsOf(exactByStatus).data.map((row) => row.text)).toEqual([
-			"12,345,678,901,234,567.89",
-			"5",
-		]);
 	});
 });

@@ -56,7 +56,7 @@ export type Mark = NonNullable<Focused>;
 export const sameMark = (a: Mark, b: Mark): boolean => a.point === b.point && a.key === b.key;
 
 /** Where an arrow key moves along `count` marks from `at`; undefined for any other key. */
-export function nextMark(key: string, at: number, count: number): number | undefined {
+function nextMark(key: string, at: number, count: number): number | undefined {
 	if (key === "ArrowRight" || key === "ArrowDown") return Math.min(at + 1, count - 1);
 	if (key === "ArrowLeft" || key === "ArrowUp") return Math.max(at - 1, 0);
 	if (key === "Home") return 0;

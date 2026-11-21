@@ -2,8 +2,7 @@ import { type HoverItem, OTHER, PALETTE, paintsOf, type Tint } from "@derive-to/
 import type { TileAnswer } from "@derive-to/dashboards-core";
 import { chartColors, OTHER_KEY } from "@derive-to/dashboards-react";
 import { describe, expect, it } from "vitest";
-import { type Kind, planOf } from "../src/plan";
-import { tileEnv, tileProps } from "./answer-parts";
+import { type Kind, planOf, tileEnv, tileProps } from "./answer-parts";
 import * as answers from "./answers";
 
 // Law: a value wears one colour on every tile. The charts' `paintsOf` and the dashboards' own

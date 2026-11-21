@@ -3,8 +3,7 @@ import type { TileAnswer } from "@derive-to/dashboards-core";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { CHARTS_RENDERERS } from "../src/index";
-import { type Kind, type Plan, planOf, rowOf } from "../src/plan";
-import { sealedProps, tileEnv } from "./answer-parts";
+import { type Kind, type Plan, planOf, rowOf, sealedProps, tileEnv } from "./answer-parts";
 import * as answers from "./answers";
 import { stubResizeObserver } from "./stubs";
 

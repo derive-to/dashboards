@@ -1,12 +1,37 @@
 import { type Env, tableMeasure } from "@derive-to/dashboards-charts";
 import type { ResultColumn, TileAnswer } from "@derive-to/dashboards-core";
 import { ENGLISH, type TileDrill, type TileRendererProps } from "@derive-to/dashboards-react";
-import type { Kind } from "../src/plan";
+import { areaPlan } from "../src/kinds/area";
+import { barPlan } from "../src/kinds/bar";
+import { funnelPlan } from "../src/kinds/funnel";
+import { heatmapPlan } from "../src/kinds/heatmap";
+import { linePlan } from "../src/kinds/line";
+import { multiplesPlan } from "../src/kinds/multiples";
+import type { Planner } from "../src/plan-of";
+import type { Kind, Plan } from "../src/plan-parts";
 import { chartWords } from "../src/tiles";
 import { fakeDrill, sealedDrill } from "./stubs";
 
 // What the hand-written answers are made of: a receipt, columns, two weeks of time, and a
-// tile's props for an answer.
+// tile's props for an answer. And every kind's planner by kind, for the laws that draw every
+// kind of every answer (a tile imports only its own kind's, so no module of the kit holds them
+// all).
+
+export type { Kind, Plan } from "../src/plan-parts";
+export { rowOf } from "../src/plan-parts";
+
+const PLANNERS: Record<Kind, Planner> = {
+	line: linePlan,
+	bar: barPlan,
+	area: areaPlan,
+	multiples: multiplesPlan,
+	heatmap: heatmapPlan,
+	funnel: funnelPlan,
+};
+
+/** How a tile of a kind is drawn. */
+export const planOf = (props: TileRendererProps, kind: Kind): Plan | undefined =>
+	PLANNERS[kind](props);
 
 export const receipt = {
 	queryHash: "0",
