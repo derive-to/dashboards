@@ -1,13 +1,14 @@
 import {
 	type DimensionValueType,
 	dimensionValueType,
+	memberIdOf,
 	parseMemberId,
 	resolveDimension,
 	resolveMeasure,
 	sourceOf,
 } from "../model/member";
 import type { Model } from "../model/types";
-import { didYouMean } from "../model/validate/fields";
+import { didYouMean, nearTo } from "../model/validate/fields";
 import type { Offer } from "../query/closure";
 import type { Control } from "../query/types";
 import type { Issue } from "../types/primitives";
@@ -36,18 +37,23 @@ const issue = (path: Issue["path"], message: string): Issue => ({
 	path,
 });
 
+/** The dimensions of a name's source that a refusal may offer: those the model shows, never a hidden or sensitive one. */
+function shownFields(model: Model, id: string): string[] {
+	const source = parseMemberId(id)?.source ?? "";
+	return Object.entries(sourceOf(model, source)?.dimensions ?? {})
+		.filter(([, d]) => d.hidden !== true && d.sensitive !== true)
+		.map(([name]) => memberIdOf(source, name));
+}
+
 /**
  * The field a mistyped one most likely meant, among its source's own dimensions the model shows
- * (never a hidden or sensitive one) and the asker may read (`offer`), as `didYouMean` words it.
+ * and the asker may read (`offer`), as `didYouMean` words it.
  */
-function meantField(model: Model, id: string, offer: Offer): string {
-	const source = parseMemberId(id)?.source ?? "";
-	const shown = Object.entries(sourceOf(model, source)?.dimensions ?? {})
-		.filter(([, d]) => d.hidden !== true && d.sensitive !== true)
-		.map(([name]) => `${source}.${name}`)
-		.filter((field) => offer(field));
-	return didYouMean(id, shown);
-}
+const meantField = (model: Model, id: string, offer: Offer): string =>
+	didYouMean(
+		id,
+		shownFields(model, id).filter((field) => offer(field)),
+	);
 
 /** Whether a name is a measure of the model: a number added up over rows, which no filter narrows by. */
 function isMeasure(model: Model, id: string): boolean {
@@ -124,6 +130,29 @@ function filterIssues(model: Model, control: Filter, path: Issue["path"], offer:
 		if (field !== undefined && !covered.has(field.source)) covered.set(field.source, id);
 	}
 	return issues;
+}
+
+/** The most fields a typo is weighed against where each costs a question of the host: its nearest. */
+const MOST_MEANT = 5;
+
+/** The members a refusal of one name may offer: itself when it is a measure, else the fields nearest it. */
+function offersOf(model: Model, id: string): string[] {
+	if (fieldOf(model, id) !== undefined) return [];
+	return isMeasure(model, id) ? [id] : nearTo(id, shownFields(model, id)).slice(0, MOST_MEANT);
+}
+
+/**
+ * The members a refusal of these controls' fields could name: for each name that is no field,
+ * the name itself when it is a measure, and the five fields nearest a typo. A caller whose
+ * `offer` asks its host asks about these alone, however many members the model has.
+ * `controlFieldIssues` says the same with only these offered as with every member offered,
+ * unless the asker may read none of a typo's five nearest: then it offers no name.
+ */
+export function controlFieldOffers(controls: readonly Control[], model: Model): string[] {
+	const named = controls.flatMap((control) =>
+		control.kind === "filter" ? [control.member, ...(control.also ?? [])] : [],
+	);
+	return [...new Set(named.flatMap((id) => offersOf(model, id)))];
 }
 
 /**

@@ -12,6 +12,9 @@ export function parseMemberId(id: string): MemberRef | undefined {
 	return third === undefined ? { source, name: second } : { source, join: second, name: third };
 }
 
+/** The id of a source's own member: the one place a member id is written from its parts. */
+export const memberIdOf = (source: string, name: string): string => `${source}.${name}`;
+
 /**
  * Whether a member id is on `source`: it starts with the source's name and a point. It says
  * nothing of whether the member exists; it only spares parsing an id that cannot be the

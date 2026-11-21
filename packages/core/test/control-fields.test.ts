@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Control, controlFieldIssues, type Model } from "../src/index";
+import { type Control, controlFieldIssues, controlFieldOffers, type Model } from "../src/index";
 import { deriveModel } from "./fixtures/derive-model";
 
 // A filter control names a field of the model, and may name the same field on other sources
@@ -120,5 +120,27 @@ describe("a filter control's fields", () => {
 		expect(issues(status({ member: "job.secrt" }), () => true)).toEqual([
 			'0.member: "job.secrt" is not a field of the model.',
 		]);
+	});
+
+	it("name the few members a refusal could offer, so a host is asked about those and not its whole model", () => {
+		// A typo may have meant only the names near it; a measure is itself; a right field, nothing.
+		const offers = (control: Control) => controlFieldOffers([control], model);
+		expect(offers(status())).toEqual([]);
+		expect(offers(status({ also: ["artifact.kinf"] }))).toEqual(["artifact.kind"]);
+		expect(offers(status({ also: ["artifact.count"] }))).toEqual(["artifact.count"]);
+		expect(offers(status({ member: "job.zzzzzzzz" }))).toEqual([]);
+		// Never a field the model hides, as the refusal never offers one.
+		expect(offers(status({ member: "job.secrt" }))).toEqual([]);
+	});
+
+	it("say the same with only those members offered as with every member offered", () => {
+		for (const control of [
+			status({ also: ["artifact.kinf"] }),
+			status({ also: ["artifact.count"] }),
+			status({ member: "job.statsu", also: ["artifact.kind", "artifact.kinf"] }),
+		]) {
+			const few = new Set(controlFieldOffers([control], model));
+			expect(issues(control, (id) => few.has(id))).toEqual(issues(control, () => true));
+		}
 	});
 });
