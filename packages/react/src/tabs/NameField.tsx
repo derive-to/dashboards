@@ -1,6 +1,7 @@
 import { TITLE_MOST } from "@derive-to/dashboards-core";
 import { type KeyboardEvent, useId, useRef, useState } from "react";
 import { useDashboards } from "../context";
+import type { NameProblem } from "./commands";
 
 /** Takes focus with the whole name selected, so typing replaces it. Once, as it is drawn. */
 const selectAll = (node: HTMLInputElement | null) => {
@@ -17,7 +18,7 @@ const selectAll = (node: HTMLInputElement | null) => {
 export function NameField(props: {
 	title: string;
 	/** Why a name cannot be kept, or nothing when it can. */
-	check: (text: string) => "empty" | "taken" | undefined;
+	check: (text: string) => NameProblem | undefined;
 	/** The name typed, and whether Enter kept it (so focus goes back to the tab) or leaving did. */
 	onCommit: (text: string, byKey: boolean) => void;
 	onCancel: () => void;
@@ -25,15 +26,15 @@ export function NameField(props: {
 	const { messages } = useDashboards();
 	const [text, setText] = useState(props.title);
 	// The name refused and why, said until the name is changed.
-	const [refused, setRefused] = useState<{ text: string; why: "empty" | "taken" }>();
+	const [refused, setRefused] = useState<NameProblem>();
 	// Enter, then the blur as the field goes, would otherwise keep the name twice.
 	const done = useRef(false);
 	const errorId = useId();
 	const commit = (byKey: boolean) => {
 		if (done.current) return;
-		const why = props.check(text);
-		if (why !== undefined) {
-			setRefused({ text: text.trim(), why });
+		const problem = props.check(text);
+		if (problem !== undefined) {
+			setRefused(problem);
 			return;
 		}
 		done.current = true;
@@ -74,7 +75,7 @@ export function NameField(props: {
 			/>
 			{refused === undefined ? null : (
 				<span id={errorId} className="dd-tab-error" role="alert">
-					{refused.why === "empty" ? messages.tabNameEmpty : messages.tabNameTaken(refused.text)}
+					{refused.why === "empty" ? messages.tabNameEmpty : messages.tabNameTaken(refused.title)}
 				</span>
 			)}
 		</span>

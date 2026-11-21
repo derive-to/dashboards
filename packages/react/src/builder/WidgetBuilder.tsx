@@ -1,4 +1,9 @@
-import type { Control, StoredQuery, Widget } from "@derive-to/dashboards-core";
+import {
+	type Control,
+	type StoredQuery,
+	TITLE_MOST,
+	type Widget,
+} from "@derive-to/dashboards-core";
 import { useEffect, useRef, useState } from "react";
 import { useDashboards } from "../context";
 import { CalcSection } from "./Calcs";
@@ -57,6 +62,8 @@ function Header({
 				className="dd-builder-title"
 				aria-label={messages.widgetTitle}
 				placeholder={messages.untitledWidget}
+				// No more than a title may hold: a longer one is refused only on Save.
+				maxLength={TITLE_MOST}
 				value={b.state.title}
 				onChange={(event) => {
 					b.setTitle(event.target.value);

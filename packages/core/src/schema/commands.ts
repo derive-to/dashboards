@@ -17,8 +17,15 @@ import { strict } from "./strict";
 
 const commandId = nameSchema;
 
-/** A widget a client adds: it runs a query named "main", and has at most 20 queries. */
+/**
+ * A widget a client adds: it runs a query named "main", has at most 20 queries, and a title no
+ * longer than a title it could be renamed to.
+ */
 const newWidget = widgetSchema
+	.refine((w) => w.title.length <= TITLE_MOST, {
+		error: `A title has at most ${String(TITLE_MOST)} characters.`,
+		path: ["title"],
+	})
 	.refine((w) => "main" in w.queries, {
 		error: 'A widget needs a query named "main"; its tile runs that one.',
 		path: ["queries"],

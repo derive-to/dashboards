@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { Dashboard, type DashboardsClient, DashboardsProvider } from "../src/index";
 import { TabStrip } from "../src/TabStrip";
+import { freeTitle, nameProblem, renameTab } from "../src/tabs/commands";
 import { doc as base } from "./fake";
 import { draftClient } from "./fake-draft";
 import { media, rule, theme } from "./stylesheet";
@@ -57,12 +58,14 @@ const item = (name: string) => screen.getByRole("menuitem", { name });
 
 /**
  * The question Remove asks, which must be heard as it appears: an alert of its own, outside the
- * menu (which may hold only items), that also describes the item.
+ * menu (which may hold only items), that also describes the item. While it asks, the item is
+ * the answer: it reads "Yes, remove", so nobody presses the same words twice to mean two things.
  */
 function asked() {
 	const alert = screen.getByRole("alert");
 	expect(screen.getByRole("menu").contains(alert)).toBe(false);
-	expect(item("Remove tab").getAttribute("aria-describedby")).toBe(alert.id);
+	expect(screen.queryByRole("menuitem", { name: "Remove tab" })).toBeNull();
+	expect(item("Yes, remove").getAttribute("aria-describedby")).toBe(alert.id);
 	return alert.textContent;
 }
 
@@ -257,6 +260,71 @@ describe("moving a tab", () => {
 	});
 });
 
+describe("a name typed for a tab, against the other tabs' names", () => {
+	const cafe: Doc = {
+		...three,
+		tabs: [...three.tabs, { id: "cafe", title: "Caf\u00E9", layout: [] }],
+	};
+	const offers = cafe.tabs.find((t) => t.id === "offers") ?? FIRST;
+
+	it.each([
+		["another tab's name", "Notes", "Notes"],
+		["another tab's name but for its case", "nOTES", "Notes"],
+		["another tab's name with spaces round it", "  Notes ", "Notes"],
+		["another tab's name, its letters written another way", "Cafe\u0301", "Caf\u00E9"],
+		["another tab's name in capitals", "OVERVIEW", "Overview"],
+	])("refuses %s, and says which tab has it", (_what, typed, taken) => {
+		expect(nameProblem(cafe, offers, typed)).toEqual({ why: "taken", title: taken });
+	});
+
+	it.each([
+		["its own name", "Offers"],
+		["its own name in another case", "OFFERS"],
+		["a name no tab has", "Plans"],
+	])("takes %s", (_what, typed) => {
+		expect(nameProblem(cafe, offers, typed)).toBeUndefined();
+	});
+
+	it.each([
+		["spaces", "   "],
+		["a space of no width", "\u200B"],
+		["marks that set nothing", "\u200E\u2060\uFEFF"],
+	])("refuses a name of %s, as no name at all", (_what, typed) => {
+		expect(nameProblem(cafe, offers, typed)).toEqual({ why: "empty" });
+		expect(renameTab(offers, typed)).toBeUndefined();
+	});
+
+	it("sends a name in one form, however its accented letters were typed", () => {
+		expect(renameTab(offers, " Cre\u0301dits ")).toEqual({
+			type: "tab.update",
+			id: "offers",
+			title: "Cr\u00E9dits",
+		});
+	});
+});
+
+describe("the name a new tab is given", () => {
+	const named = (titles: readonly string[]): Doc => ({
+		...three,
+		tabs: titles.map((title, i) => ({ id: `t${String(i)}`, title, layout: [] })),
+	});
+	const english = (n: number) => (n < 2 ? "New tab" : `New tab ${String(n)}`);
+
+	it("is the first of the host's names that no tab has, however a tab's is written", () => {
+		expect(freeTitle(named(["Overview"]), english)).toBe("New tab");
+		expect(freeTitle(named(["New tab", "new TAB 2"]), english)).toBe("New tab 3");
+	});
+
+	it("is still found where the host's words name every new tab alike, and never hangs", () => {
+		// A translation that leaves the number out is valid: the search for a free name ran for ever.
+		const constant = () => "\u65B0\u3057\u3044\u30BF\u30D6";
+		const title = constant();
+		expect(freeTitle(named(["Overview"]), constant)).toBe(title);
+		expect(freeTitle(named([title]), constant)).toBe(`${title} 2`);
+		expect(freeTitle(named([title, `${title} 2`]), constant)).toBe(`${title} 3`);
+	});
+});
+
 describe("removing a tab", () => {
 	it("asks first, naming the tab and its tiles, then sends tab.remove", async () => {
 		const { applied } = await editing();
@@ -265,7 +333,7 @@ describe("removing a tab", () => {
 		fireEvent.click(item("Remove tab"));
 		expect(applied).toEqual([]);
 		expect(asked()).toBe('Remove "Overview" and its 3 tiles?');
-		fireEvent.click(item("Remove tab"));
+		fireEvent.click(item("Yes, remove"));
 		await expect.poll(() => applied.length).toBe(1);
 		expect(applied[0]).toEqual([expect.objectContaining({ type: "tab.remove", id: "main" })]);
 		// The first tab was shown, so the next one is now.
@@ -283,7 +351,7 @@ describe("removing a tab", () => {
 		openMenu("Notes");
 		fireEvent.click(item("Remove tab"));
 		expect(asked()).toBe('Remove "Notes"?');
-		fireEvent.click(item("Remove tab"));
+		fireEvent.click(item("Yes, remove"));
 		await expect.poll(() => applied.length).toBe(1);
 		await expect.poll(selected).toEqual(["Offers"]);
 	});

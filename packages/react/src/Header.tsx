@@ -1,4 +1,4 @@
-import type { Doc } from "@derive-to/dashboards-core";
+import { type Doc, TITLE_MOST } from "@derive-to/dashboards-core";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useSWRConfig } from "swr";
 import { useDashboards } from "./context";
@@ -36,7 +36,7 @@ function Title({ doc, edit, isNew }: { doc: Doc; edit: DraftEditor; isNew: boole
 			ref={field}
 			className="dd-title dd-title-input"
 			aria-label={messages.dashboardTitle}
-			maxLength={500}
+			maxLength={TITLE_MOST}
 			value={typed ?? doc.meta.title}
 			onChange={(event) => {
 				setTyped(event.target.value);

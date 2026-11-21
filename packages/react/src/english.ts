@@ -185,6 +185,7 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 	moveTabLeft: "Move left",
 	moveTabRight: "Move right",
 	removeTab: "Remove tab",
+	removeTabYes: "Yes, remove",
 	removeTabAsk: (title, tiles) =>
 		tiles === 0
 			? `Remove "${title}"?`
