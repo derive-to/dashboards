@@ -1,7 +1,7 @@
-import type { TilesRequest } from "@derive-to/dashboards-core";
+import type { TilesRequest, ViewState } from "@derive-to/dashboards-core";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Dashboard, DashboardsError, DashboardsProvider } from "../src/index";
+import { Dashboard, DashboardsError, DashboardsProvider, ENGLISH } from "../src/index";
 import { fakeClient } from "./fake";
 
 afterEach(cleanup);
@@ -112,4 +112,57 @@ describe("tiles after a dropped connection", () => {
 		expect(await screen.findByText("1,234")).toBeTruthy();
 		expect(screen.queryByText(/Couldn't load this tile/u)).toBeNull();
 	});
+});
+
+/** A client whose tiles fail the way `how` says once told to, and the switch that tells it. */
+const BROKEN = {
+	"the connection dropped": () => {
+		const net = { offline: false };
+		const fail = (down: boolean) => {
+			net.offline = down;
+		};
+		return { client: flaky(net), fail };
+	},
+	"the server failed": () => {
+		const net = { failing: false };
+		const fail = (down: boolean) => {
+			net.failing = down;
+		};
+		return { client: failing(net), fail };
+	},
+};
+
+const picked: ViewState = { picks: { priority: { op: "equals", values: ["high"] } } };
+
+describe("tiles whose answer to a new pick did not arrive", () => {
+	// The tiles kept the numbers of the filters before under the new pick's chip, and nothing
+	// said so until the next try, fifteen seconds on, brought the answer.
+	it.each(["the connection dropped", "the server failed"] as const)(
+		"say they are not updated yet when %s, and stop saying it once the answer is in",
+		async (how) => {
+			const { client, fail } = BROKEN[how]();
+			const board = (view: ViewState) => (
+				<DashboardsProvider client={client} locale="en-US">
+					<Dashboard id="default:acme" view={view} />
+				</DashboardsProvider>
+			);
+			const shown = render(board({ picks: {} }));
+			expect(await screen.findByText("1,234")).toBeTruthy();
+			fail(true);
+			shown.rerender(board(picked));
+			const notes = await screen.findAllByText(ENGLISH.tileNotUpdatedYet);
+			expect(notes.length).toBeGreaterThan(0);
+			const tile = screen.getByText("1,234").closest<HTMLElement>(".dd-tile");
+			expect(tile?.dataset.notUpdated).toBe("");
+			// It is not the viewer's session: nothing says to sign in.
+			expect(screen.queryAllByText(ENGLISH.tileNotUpdated)).toEqual([]);
+			fail(false);
+			act(() => {
+				globalThis.dispatchEvent(new Event("online"));
+			});
+			await vi.waitFor(() => {
+				expect(screen.queryAllByText(ENGLISH.tileNotUpdatedYet)).toEqual([]);
+			});
+		},
+	);
 });

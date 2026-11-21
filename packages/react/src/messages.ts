@@ -73,6 +73,11 @@ export type Messages = ReviewMessages &
 		 * layer turned away its request for the filters picked now.
 		 */
 		tileNotUpdated: string;
+		/**
+		 * On a tile that still shows its answer to the filters picked before, because the request
+		 * for the filters picked now did not arrive or the server failed it: it is asked for again.
+		 */
+		tileNotUpdatedYet: string;
 		/** Share, where the clipboard is refused: the line over the link to copy by hand. */
 		shareCopyByHand: string;
 		/** A dashboard this viewer cannot find: never published, removed, or not shared with them. */
