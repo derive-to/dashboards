@@ -1,7 +1,4 @@
-import { isRunning } from "@derive-to/dashboards-core";
-import { textAt } from "../data/format";
-import { lastAt } from "../data/rows";
-import type { Env, Series } from "../data/types";
+import type { Env } from "../data/types";
 import { wordsOf } from "../data/words";
 import { roomy } from "../layout/frame";
 import { type EndLabel, endLabels, endRoom } from "../marks/end-labels";
@@ -11,19 +8,12 @@ import type { SceneNode } from "../scene/types";
 import { paintAt } from "../theme";
 import { awayFromEnds, fitted, namedOf, type Painted, type TimePlan } from "./time-plan";
 import { END_ROOM, type TimePlot, timePlot } from "./time-plot";
+import { lastSaid } from "./time-stops";
 
 // A plan over time put in its frame: the room its names take is measured (a legend above the
 // plot, or labels to the right of the marks' ends), and the plot gets what is left. A plot left
 // too small has no frame at all, and the chart is its header alone: only one series, which
 // needs no name, gives its legend up to keep its plot.
-
-/** A series' last value as its name's label writes it, "so far" after one whose period is still running. */
-function lastText(plan: TimePlan, series: Series, soFar: string) {
-	const last = lastAt(series.values);
-	const text = textAt(series, last);
-	const running = isRunning(plan.table.x.buckets[last]);
-	return { last, value: text === undefined || !running ? text : `${text}${soFar}` };
-}
 
 /**
  * The name beside each named series' end: the series (when there are several) and its last
@@ -38,11 +28,11 @@ function labelsOf(
 ): EndLabel[] {
 	const { painted, across } = at;
 	const several = plan.table.series.length > 1;
-	const soFar = ` ${wordsOf(env).soFar}`;
+	const words = wordsOf(env);
 	return namedOf(plan).flatMap((i): EndLabel[] => {
 		const series = plan.table.series[i];
 		if (series === undefined) return [];
-		const { last, value } = lastText(plan, series, soFar);
+		const { last, value } = lastSaid(series, plan.table.x.buckets, words);
 		const y = painted === undefined ? 0 : painted.labelY(i);
 		if (value === undefined || y === undefined) return [];
 		const name = several ? { name: series.label } : {};
@@ -51,23 +41,28 @@ function labelsOf(
 	});
 }
 
-/** The legend over the plot, when that is how the series are named. */
+/**
+ * The legend over the plot, when that is how the series are named. A series whose last period
+ * is still running is named with its last value, "so far", as a name at its end would be: a
+ * legend is the only place a narrow chart writes it.
+ */
 function legendOf(plan: TimePlan, env: Env, rows: number): Legend | undefined {
 	if (plan.naming !== "legend") return undefined;
 	// A stack is named from its top down, as it reads.
 	const named = plan.stacked === true ? namedOf(plan).toReversed() : namedOf(plan);
+	const words = wordsOf(env);
 	const items = named.flatMap((i) => {
 		const series = plan.table.series[i];
-		return series === undefined
-			? []
-			: [
-					{
-						key: series.key,
-						label: series.label,
-						color: paintAt(plan.paints, i),
-						...(plan.swatch === undefined ? {} : { shape: plan.swatch }),
-					},
-				];
+		if (series === undefined) return [];
+		const last = lastSaid(series, plan.table.x.buckets, words);
+		return [
+			{
+				key: series.key,
+				label: last.running ? `${series.label} ${last.value ?? ""}` : series.label,
+				color: paintAt(plan.paints, i),
+				...(plan.swatch === undefined ? {} : { shape: plan.swatch }),
+			},
+		];
 	});
 	return cappedLegend(items, { ...underHeader(plan.header, env), rows, env });
 }

@@ -1,4 +1,5 @@
 import { drawable, finiteRange, readValues } from "../data/clean";
+import { said } from "../data/format";
 import { ChartInputError } from "../data/input-error";
 import { fractionAlong, least, most } from "../data/range";
 import type { Named } from "../data/rows";
@@ -21,6 +22,17 @@ export type GridData<V extends ValueIn = Value> = {
 	 */
 	texts?: readonly (readonly (string | undefined)[])[];
 };
+
+/**
+ * A cell's value as it is written in full: the host's own text for it, else the measure's. The
+ * one writer of a cell for its stop, its row of the table and its number on the picture where
+ * that has room.
+ */
+export const cellText = (
+	data: GridData,
+	measure: Measure,
+	at: { row: number; column: number; value: number },
+) => said(data.texts?.[at.row]?.[at.column]) ?? measure.text(at.value);
 
 /**
  * The grid as it can be drawn: a value that is not a finite number is none, and one given as

@@ -1,6 +1,8 @@
+import { isRunning } from "@derive-to/dashboards-core";
 import { textAt } from "../data/format";
+import { lastAt } from "../data/rows";
 import type { Bucket, Env, Series, TimeTable } from "../data/types";
-import { type AllWords, wordsOf } from "../data/words";
+import { type AllWords, periodNote, wordsOf } from "../data/words";
 import { lazyStop } from "../scene/lazy";
 import type { Box, HoverItem, HoverStop, Paint } from "../scene/types";
 import { paintAt } from "../theme";
@@ -27,9 +29,16 @@ export type StopPlace = {
 	topFirst?: boolean | undefined;
 };
 
-/** What a stop says of a bucket the data covers only part of. */
-const partOf = (partial: Bucket["partial"], words: AllWords) =>
-	partial === undefined ? undefined : partial === "start" ? words.partial : words.soFar;
+/**
+ * A series' last value as it is written beside its name (an end label, a legend, a panel's
+ * head), "so far" after one whose period is still running, as a pointer and the summary say it.
+ */
+export function lastSaid(series: Series, buckets: readonly Bucket[], words: AllWords) {
+	const last = lastAt(series.values);
+	const text = textAt(series, last);
+	const running = text !== undefined && isRunning(buckets[last]);
+	return { last, running, value: running ? `${text} ${words.soFar}` : text };
+}
 
 /** What a stop says beside its bucket's name: that the data covers only part of it, then what the kind says of it. */
 function noteOf(said: readonly (string | undefined)[]): { note?: string } {
@@ -89,7 +98,7 @@ export function timeStops(table: TimeTable, env: Env, at: StopPlace, shape?: Sha
 			y: at.plot.y,
 			title: at.titles[i] ?? bucket.label,
 			...(span === undefined ? {} : { span }),
-			...noteOf([partOf(bucket.partial, words), at.noteAt?.(i)]),
+			...noteOf([periodNote(bucket, words), at.noteAt?.(i)]),
 			...(at.band === undefined ? {} : { band: bandAt(x, at.band, at.plot) }),
 		};
 		const shaped = shape === undefined ? fields : shape(fields, i);

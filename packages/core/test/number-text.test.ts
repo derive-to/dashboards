@@ -101,6 +101,14 @@ describe("a number as text", () => {
 			"$12,345,678,901,234,567.89",
 		);
 	});
+
+	it("writes money only for a currency: a unit of three capitals that is no currency (RPM, SKU) is no money", () => {
+		for (const unit of ["RPM", "SKU", "KWH"]) {
+			expect(en.text(1234.5, { unit })).toBe(en.text(1234.5));
+			expect(en.tick(1234.5, { unit })).toBe(en.tick(1234.5));
+		}
+		expect(en.text(1234.5, { unit: "EUR" })).toBe("€1,234.50");
+	});
 });
 
 describe("a number as a tick", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { barChart, ENGLISH, OTHER } from "../src/index";
-import { count, env, first, of, stopsOf, texts, usd } from "./helpers";
+import { count, env, first, of, sized, stopsOf, texts, usd } from "./helpers";
 
 // One case for each rule ranked bars keep that a law over all data cannot say: a missing value,
 // what the chart says of itself (one of a thing counted as one), the zero line, what is grey and
@@ -113,6 +113,20 @@ describe("the names' column, with rows left out for room", () => {
 		const cut = barChart([...short, long], { measure: usd }, env);
 		const drawn = barChart(short.slice(0, count(cut, "bar")), { measure: usd }, env);
 		expect(first(of(cut, "zero", "line")).x1).toBe(first(of(drawn, "zero", "line")).x1);
+	});
+
+	it("in a small box keeps every bar's name beside its number, cut to the room", () => {
+		const rows = [
+			{ label: "Refunds", value: -205 },
+			{ label: "Fees", value: 0.004 },
+			{ label: "Sales", value: 1200 },
+			{ label: "Tax", value: -30.5 },
+		];
+		const small = barChart(rows, { measure: usd }, sized(180, 100));
+		const bars = count(small, "bar");
+		expect(bars).toBeGreaterThan(0);
+		expect(texts(small, "value")).toHaveLength(bars);
+		expect(texts(small, "name").filter((name) => name !== "")).toHaveLength(bars);
 	});
 });
 

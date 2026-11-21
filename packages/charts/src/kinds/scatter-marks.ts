@@ -113,8 +113,9 @@ function piled(dots: readonly ScatterDot[], at: ScatterAt) {
 	for (let square = 1; drawn.length > shapesFor(at.env.width) && square < across; square *= 2) {
 		const spots = new Map<string, { dot: ScatterDot; count: number }>();
 		for (const d of dots) {
-			const look = [d.x, d.y].map((v) => Math.floor(v / square));
-			const spot = JSON.stringify([...look, Math.round(d.r), d.hollow, colorOf(d.point, at)]);
+			// Numbers and a flag first, the colour last: no two looks write alike.
+			const look = [Math.floor(d.x / square), Math.floor(d.y / square), Math.round(d.r), d.hollow];
+			const spot = `${look.join(" ")} ${colorOf(d.point, at)}`;
 			const known = spots.get(spot);
 			if (known === undefined) spots.set(spot, { dot: d, count: 1 });
 			else known.count += 1;

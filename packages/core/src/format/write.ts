@@ -46,9 +46,12 @@ export function writeStyled(
 	return parts.map((p) => (isSign(p.type) ? p.value.replace("-", MINUS) : p.value)).join("");
 }
 
+/** The ISO 4217 codes the runtime knows. Three capitals alone (RPM, SKU) are no currency. */
+const CURRENCIES: ReadonlySet<string> = new Set(Intl.supportedValuesOf("currency"));
+
 /** A unit that is an ISO 4217 currency code ("USD"); undefined for any other unit. */
 export function currencyOf(unit: string | undefined): string | undefined {
-	return unit !== undefined && /^[A-Z]{3}$/u.test(unit) ? unit : undefined;
+	return unit !== undefined && CURRENCIES.has(unit) ? unit : undefined;
 }
 
 /**

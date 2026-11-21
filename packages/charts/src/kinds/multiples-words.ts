@@ -1,13 +1,15 @@
 import { textAt, topAsWritten } from "../data/format";
 import { lastAt, pairKey, rankable } from "../data/rows";
 import type { Env, TimeTable } from "../data/types";
+import { periodNote, wordsOf } from "../data/words";
 import { coursesSaid, missingOf, openingOf, shownOf, soFar, summary } from "../describe";
 import { pointsOf } from "../marks/series-line";
 import { bucketTitles } from "../scale/calendar";
+import { lazyHover } from "../scene/lazy";
 import type { Hover } from "../scene/types";
 import type { PanelPlace } from "./multiples-layout";
 import { colorOf, type MultiplesAt } from "./multiples-marks";
-import { timeStops } from "./time-chart";
+import { timeStops } from "./time-stops";
 
 // What small multiples say: what a pointer finds at each point, and the summary. The summary
 // opens, and says what had no value, as every chart over time's does (`openingOf`,
@@ -19,6 +21,7 @@ import { timeStops } from "./time-chart";
  * series, each set at its value's place, so the nearest stop to a pointer is the point it is
  * over. Near a panel's edge, a point of the panel beside it may be nearer. A stop is keyed by
  * its series and its bucket, and carries its panel's plot, so the lit line runs down that panel.
+ * With a stop at each point of every panel, the stops are made when first read (`lazyHover`).
  */
 export function hoverOf(
 	table: TimeTable,
@@ -26,36 +29,36 @@ export function hoverOf(
 	at: Pick<MultiplesAt, "own" | "env">,
 ): Hover {
 	const titles = bucketTitles(table.x, at.env.locale);
-	const rows = table.x.buckets.map((bucket, i) => ({
-		key: bucket.label,
-		label: titles[i] ?? bucket.label,
-	}));
-	const stops = panels.flatMap(({ series, place, time, plot }, column) => {
-		// Each stop sits on the point the panel's line is drawn through.
-		const points = pointsOf(series.values, {
-			buckets: table.x.buckets,
-			center: time.center,
-			place,
-		});
-		const stopsAt = {
-			plot,
-			center: time.center,
-			y: (_s: unknown, i: number) => points[i]?.y,
-			titles,
-			paints: [colorOf(series, at)],
-		};
-		return timeStops({ x: table.x, series: [series] }, at.env, stopsAt, (fields, row) => {
-			const heading = rows[row];
-			if (column === 0 && heading !== undefined && fields.note !== undefined)
-				heading.label += " (" + fields.note + ")";
-			// A stop stands where the panel has a point (where the series has a value): on it.
-			const point = points[row];
-			const key = pairKey(series.key, fields.key);
-			return point === undefined
-				? undefined
-				: { ...fields, key, y: point.y, plot, cell: [row, column] };
-		});
+	const words = wordsOf(at.env);
+	const rows = table.x.buckets.map((bucket, i) => {
+		const label = titles[i] ?? bucket.label;
+		const note = panels.length === 0 ? undefined : periodNote(bucket, words);
+		return { key: bucket.label, label: note === undefined ? label : `${label} (${note})` };
 	});
+	const stops = () =>
+		panels.flatMap(({ series, place, time, plot }, column) => {
+			// Each stop sits on the point the panel's line is drawn through.
+			const points = pointsOf(series.values, {
+				buckets: table.x.buckets,
+				center: time.center,
+				place,
+			});
+			const stopsAt = {
+				plot,
+				center: time.center,
+				y: (_s: unknown, i: number) => points[i]?.y,
+				titles,
+				paints: [colorOf(series, at)],
+			};
+			return timeStops({ x: table.x, series: [series] }, at.env, stopsAt, (fields, row) => {
+				// A stop stands where the panel has a point (where the series has a value): on it.
+				const point = points[row];
+				const key = pairKey(series.key, fields.key);
+				return point === undefined
+					? undefined
+					: { ...fields, key, y: point.y, plot, cell: [row, column] };
+			});
+		});
 	// The table holds every series: those drawn, then those the chart had no room for.
 	const drawn = new Set(panels.map((panel) => panel.series));
 	const all = [...drawn, ...table.series.filter((series) => !drawn.has(series))];
@@ -64,7 +67,7 @@ export function hoverOf(
 		const series = all[column];
 		return series === undefined ? undefined : textAt(series, row);
 	};
-	return { snap: "nearest", stops, matrix: { rows, columns, cell } };
+	return lazyHover({ snap: "nearest", matrix: { rows, columns, cell } }, stops);
 }
 
 /**

@@ -4,8 +4,9 @@ import { itemText, liveText } from "../src/Reader";
 import { SCENE } from "./scenes";
 
 // Law: what a key reads out at a stop is that stop's row of the table. Every series is said,
-// in the table's order, a series with no value there by the word for no value; and what a value
-// that opens says to do comes last, after every value, never between two.
+// in the table's order (the legend's), a series with no value there by the word for no value,
+// the value that opens in its place too; and what that value says to do comes last, after
+// every value, never between two.
 
 const SERIES = ["open", "done", "late"].map((key) => ({ key, label: key }));
 const NO_VALUE = "–";
@@ -53,7 +54,10 @@ describe("law: a key reads out a stop's whole row", () => {
 			const said = liveText(lit, w.stop, { noValue: NO_VALUE, scene: w.scene, said: w.spoken });
 			expect(said.endsWith("Open what is behind it.")).toBe(true);
 			expect(said.split("Open what is behind it.")).toHaveLength(2);
-			for (const s of SERIES) expect(said).toContain(`${s.label} `);
+			// Every series said, first in the legend's order, the value that opens among them.
+			const at = SERIES.map((s) => said.indexOf(`${s.label} `));
+			expect(at.every((i) => i >= 0)).toBe(true);
+			expect(at).toEqual(at.toSorted((a, b) => a - b));
 		},
 	);
 });

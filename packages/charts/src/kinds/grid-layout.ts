@@ -5,7 +5,7 @@ import type { Box } from "../scene/types";
 import { widest } from "../text/measure";
 import { LINE, MARK, TEXT } from "../theme";
 import type { GridOptions } from "./grid";
-import type { GridData } from "./grid-data";
+import { cellText, type GridData } from "./grid-data";
 import { type RowFrame, rowFrame, rowPlot } from "./row-chart";
 
 // Where a grid's parts go: the rows' names in the shared row frame, the sizes beside them, and
@@ -34,17 +34,27 @@ export type GridLayout = {
 	across: { from: number; to: number };
 	/** Whether any cell has a value to draw, in a row drawn or not. */
 	drawn: boolean;
-	/** Whether the cells' numbers are written: all of them, or none when one has no room. */
-	numbers: boolean;
+	/**
+	 * How the cells' numbers are written: in full, as the table writes them, where every one has
+	 * room; else short (the measure's tick, "1B"); none when one has no room even so.
+	 */
+	write: ((cell: Cell) => string) | undefined;
 };
 
 /** The room a cell keeps around its number, across and down. */
 const INSET = { across: 6, down: 4 };
 
-/** Whether a cell's number fits inside it. */
-const fits = (cell: Cell, measure: Measure, env: Env) =>
-	env.measure(measure.tick(cell.value), TEXT.value) <= cell.box.width - INSET.across &&
+/** Whether a cell's number, so written, fits inside it. */
+const fits = (text: string, cell: Cell, env: Env) =>
+	env.measure(text, TEXT.value) <= cell.box.width - INSET.across &&
 	cell.box.height >= TEXT.value.size + INSET.down;
+
+/** How the cells' numbers are written: the first way every one of them fits. */
+function writing(filled: readonly Cell[], data: GridData, measure: Measure, env: Env) {
+	const full = (cell: Cell) => cellText(data, measure, cell);
+	const short = (cell: Cell) => measure.tick(cell.value);
+	return [full, short].find((write) => filled.every((cell) => fits(write(cell), cell, env)));
+}
 
 /** Where the rows, the sizes and the cells go. */
 export function layoutOf(data: GridData, options: GridOptions, env: Env): GridLayout {
@@ -80,7 +90,7 @@ export function layoutOf(data: GridData, options: GridOptions, env: Env): GridLa
 		filled,
 		empty: emptyOf(data, placed),
 		drawn: data.values.some((row) => row.some((value) => value !== null)),
-		numbers: filled.every((cell) => fits(cell, options.measure, env)),
+		write: writing(filled, data, options.measure, env),
 	};
 }
 

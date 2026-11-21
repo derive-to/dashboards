@@ -46,11 +46,13 @@ const colorOf = (node: SceneNode) =>
 			? JSON.stringify(node.fill)
 			: undefined;
 
-/** The series a mark's key names: its own key, or the first of a pair (a column's series and bucket). */
+/**
+ * The series a mark's key names: its own key, or the first of a pair (a column's series and
+ * bucket), which `pairKey` leads with its length.
+ */
 function seriesOf(key: string): string {
-	if (!key.startsWith("[")) return key;
-	const pair: unknown = JSON.parse(key);
-	return Array.isArray(pair) ? String(pair[0]) : key;
+	const pair = /^(\d+):/u.exec(key);
+	return pair === null ? key : key.slice(pair[0].length, pair[0].length + Number(pair[1]));
 }
 
 /** The colour each series' marks wear, and whether any of them has a second cue, by series. */

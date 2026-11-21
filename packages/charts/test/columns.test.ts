@@ -187,7 +187,7 @@ function sparseReadings(arrange: "grouped" | "stacked") {
 	const hover = scene.hover;
 	if (hover === undefined) throw new Error("Missing chart stops");
 	return of(scene, "bar", "rect")
-		.filter((rect) => rect.key?.startsWith('["s1",') === true)
+		.filter((rect) => rect.key?.startsWith(pairKey("s1", "")) === true)
 		.map((bar) => {
 			const at = { x: bar.x + bar.width / 2, y: bar.y + bar.height / 2 };
 			const stop = nearestStop(hover, at.x, at.y);
