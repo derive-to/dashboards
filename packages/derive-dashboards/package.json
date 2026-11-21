@@ -17,7 +17,7 @@
 		"lint:package": "publint run --strict --pack false",
 		"typecheck": "tsc --project tsconfig.json",
 		"test": "vitest run",
-		"lint:types-package": "attw --pack . --exclude-entrypoints ./react/theme.css ./react/theme-unlayered.css ./charts-react/chart.css ./charts-react/chart-unlayered.css --ignore-rules internal-resolution-error cjs-resolves-to-esm"
+		"lint:types-package": "attw --pack . --exclude-entrypoints ./core/internal ./react/theme.css ./react/theme-unlayered.css ./charts-react/chart.css ./charts-react/chart-unlayered.css --ignore-rules internal-resolution-error cjs-resolves-to-esm"
 	},
 	"files": [
 		"dist"
@@ -100,6 +100,10 @@
 		"./core/conformance": {
 			"types": "./dist/core/conformance/index.d.mts",
 			"default": "./dist/core/conformance/index.mjs"
+		},
+		"./core/internal": {
+			"types": "./dist/core/query/drill/internal.d.mts",
+			"default": "./dist/core/query/drill/internal.mjs"
 		},
 		"./react": {
 			"types": "./dist/react/index.d.mts",
@@ -226,6 +230,10 @@
 			"./core/conformance": {
 				"types": "./dist/core/conformance/index.d.mts",
 				"default": "./dist/core/conformance/index.mjs"
+			},
+			"./core/internal": {
+				"types": "./dist/core/query/drill/internal.d.mts",
+				"default": "./dist/core/query/drill/internal.mjs"
 			},
 			"./react": {
 				"types": "./dist/react/index.d.mts",

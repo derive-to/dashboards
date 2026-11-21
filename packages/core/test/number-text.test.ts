@@ -138,3 +138,21 @@ describe("a number as a tick", () => {
 		expect(cells.map((v) => en.text(v))).toEqual(cells.map((v) => en.tick(v)));
 	});
 });
+
+describe("a value that is no finite number", () => {
+	it("is written as the no-value text on every path, never NaN", () => {
+		const shapes = [
+			{},
+			{ format: "percent" as const },
+			{ format: "percent" as const, fraction: true as const },
+			{ format: "duration" as const },
+			{ unit: "USD" },
+		];
+		const values = [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY];
+		const texts = [...values, { v: "abc" }, { v: "" }, { v: "12.5.3" }, { v: "NaN" }].flatMap((v) =>
+			shapes.map((shape) => en.text(v, shape)),
+		);
+		const ticks = values.flatMap((v) => shapes.map((shape) => en.tick(v, shape)));
+		expect(new Set([...texts, ...ticks])).toEqual(new Set(["–"]));
+	});
+});

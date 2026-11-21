@@ -10,7 +10,8 @@ import {
 	type Selection,
 	type WireQuery,
 } from "@derive-to/dashboards-core";
-import { type Drawn, EngineError, rowSelection } from "@derive-to/dashboards-core/engine";
+import { EngineError } from "@derive-to/dashboards-core/engine";
+import { type Drawn, rowSelection } from "@derive-to/dashboards-core/internal";
 import { pinnedSchema, selectionSchema } from "@derive-to/dashboards-core/schema";
 import { base64url, seal, unseal } from "./cursor-seal";
 import { fingerprint, pathDigest, revisionOf } from "./drill-identity";

@@ -1,15 +1,6 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import {
-	breakdownQuery,
-	composeDrill,
-	countQuery,
-	limitedDimensions,
-	population,
-	rankQuery,
-	rowSelection,
-	segmentCuts,
-} from "../src/engine/index";
+import { limitedDimensions, rankQuery, segmentCuts } from "../src/engine/index";
 import {
 	type Drill,
 	formatTextTime,
@@ -20,6 +11,13 @@ import {
 	type WireQuery,
 } from "../src/index";
 import { type DataRow, evaluate, OracleError } from "../src/oracle/index";
+import {
+	breakdownQuery,
+	composeDrill,
+	countQuery,
+	population,
+	rowSelection,
+} from "../src/query/drill/internal";
 
 /**
  * The list is the number: for every row of an answer (a group of text, text without case, a

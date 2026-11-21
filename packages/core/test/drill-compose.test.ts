@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import { composeDrill } from "../src/engine/index";
 import type { WireQuery } from "../src/index";
+import { composeDrill } from "../src/query/drill/internal";
 import { model } from "./drill-model";
 
 it("compares all measures over the selected rows and refuses an unknown named measure", () => {

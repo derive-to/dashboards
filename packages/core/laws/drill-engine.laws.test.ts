@@ -2,15 +2,7 @@ import type { PGlite } from "@electric-sql/pglite";
 import * as fc from "fast-check";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fixtureDatabase, session } from "../conformance/pglite";
-import {
-	breakdownQuery,
-	composeDrill,
-	countQuery,
-	drillModel,
-	population,
-	rowSelection,
-	runQuery,
-} from "../src/engine/index";
+import { runQuery } from "../src/engine/index";
 import {
 	defineModel,
 	markedRows,
@@ -19,6 +11,14 @@ import {
 	type WireQuery,
 } from "../src/index";
 import { type DataRow, evaluate } from "../src/oracle/index";
+import {
+	breakdownQuery,
+	composeDrill,
+	countQuery,
+	drillModel,
+	population,
+	rowSelection,
+} from "../src/query/drill/internal";
 
 /**
  * Postgres equals the oracle on a drill's reads that touch many groups: a Breakdown of the

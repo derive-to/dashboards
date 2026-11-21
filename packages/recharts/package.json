@@ -33,6 +33,7 @@
 		}
 	},
 	"dependencies": {
+		"@derive-to/dashboards-charts": "workspace:*",
 		"@derive-to/dashboards-core": "workspace:*",
 		"@derive-to/dashboards-react": "workspace:*",
 		"recharts": "catalog:"

@@ -45,6 +45,21 @@ describe("a model with a wrong shape", () => {
 		]);
 	});
 
+	it("names a missing kind, merge or storage as missing, never as the text undefined", () => {
+		const messages = validateModel(
+			withSource(
+				{ a: { merge: "sum" }, b: { kind: "sum", of: "x", numeric: "float" } },
+				{ c: { column: "c" }, d: { kind: "time", column: "d" } },
+			),
+		).map((i) => i.message);
+		expect(messages).toEqual([
+			'"kind" is missing: one of "count", "sum", "min", "max", "avg", "percentile", "ratio".',
+			'"merge" is missing: one of "sum", "min", "max", "none".',
+			'"kind" is missing: one of "string", "number", "boolean", "time", "ref", "bucket", "expr".',
+			'A time needs "storage".',
+		]);
+	});
+
 	it("names a structured unit on every measure that accepts a unit", () => {
 		expect(shaped(withSource(badUnits))).toEqual(
 			unitKinds.map((kind) => ["MODEL_SHAPE", `sources.task.measures.${kind}.unit`]),

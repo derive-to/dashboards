@@ -1,4 +1,4 @@
-import { refuseNaN } from "./nan";
+import { checkStored } from "./nan";
 import { layoutOf, read } from "./read";
 import type { LevelRead, OrderBy } from "./reader";
 import { type Decoded, decodeRow } from "./shape";
@@ -36,7 +36,7 @@ export async function readPartition(pass: SqlPass, order: readonly OrderBy[], li
 	const result: LevelRead & { other?: Decoded } = { rows: [] };
 	const layout = layoutOf(pass, pass.p, { keys: true, bucket: false });
 	for (const raw of await read(pass, partitionSql(pass, order, limit))) {
-		if (pass.p.nan !== undefined) refuseNaN(raw.at(-1));
+		if (pass.p.nan !== undefined) checkStored(raw.at(-1), pass.seen);
 		const group = decodeRow(layout, raw.slice(2, pass.p.nan === undefined ? undefined : -1));
 		if (Number(raw[0]) === 1) result.total = group;
 		else if (raw[1] === null) result.other = group;

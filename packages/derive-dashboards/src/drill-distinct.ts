@@ -10,7 +10,8 @@ import {
 	resolveDimension,
 	type WireQuery,
 } from "@derive-to/dashboards-core";
-import { distinctQuery, EngineError } from "@derive-to/dashboards-core/engine";
+import { EngineError } from "@derive-to/dashboards-core/engine";
+import { distinctQuery } from "@derive-to/dashboards-core/internal";
 import { openCursor, sealCursor } from "./cursor-seal";
 import { drillRead, running } from "./drill-access";
 import { fingerprint } from "./drill-identity";

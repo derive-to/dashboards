@@ -18,6 +18,6 @@ export { withNullOpValues } from "./null-ops";
 export { dashOptionIssues, dashOptionsSchema } from "./options";
 export { picksSchema } from "./picks";
 export { type ParsedQuery, parseWireQuery, wireQuerySchema } from "./query";
-export { key as keySchema, strict } from "./strict";
+export { strict } from "./strict";
 export { type JsonSchema, jsonSchema, toolSchemas } from "./tools";
 export { decodeView } from "./view";

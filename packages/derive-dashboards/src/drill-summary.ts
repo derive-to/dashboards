@@ -11,10 +11,10 @@ import {
 	resultColumns,
 	type WireQuery,
 } from "@derive-to/dashboards-core";
+import { EngineError } from "@derive-to/dashboards-core/engine";
 import {
 	composeDrill,
 	drillMeasure,
-	EngineError,
 	type LineSemantics,
 	lineScopes,
 	measuresOnly,
@@ -23,7 +23,7 @@ import {
 	scopeSteps,
 	summaryQuery,
 	trendDimension,
-} from "@derive-to/dashboards-core/engine";
+} from "@derive-to/dashboards-core/internal";
 import { clockOf, drillRead, mayList, mayRead, readableFor } from "./drill-access";
 import type { Opened } from "./drill-open";
 import { operandLabel, parentOf, shareFrom } from "./drill-share";

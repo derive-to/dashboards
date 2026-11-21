@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { lineSemantics } from "../src/engine/index";
 import { defineModel } from "../src/index";
 import { drillMembers } from "../src/query/drill/fields";
+import { lineSemantics } from "../src/query/drill/internal";
 
 describe("which fields a drill offers with no setup", () => {
 	it("with no hint and no small field, offers no field, free text and ids included", () => {
