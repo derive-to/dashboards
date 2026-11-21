@@ -24,7 +24,7 @@ import { revenue } from "./every-kind-cases";
  */
 const ROWS = ["ranked bars", "dumbbell", "funnel", "waterfall", "grid"] as const;
 // Small multiples ask for the height of a panel for every series: `multiples-natural.laws` holds that.
-const FILLS = ["line", "column", "area", "stat", "scatter", "histogram"] as const;
+const FILLS = ["line", "column", "area", "stat", "course", "scatter", "histogram"] as const;
 
 /** A width with room for names, marks and numbers, so a row chart draws its rows. */
 const widths = fc.integer({ min: 360, max: 1400 });

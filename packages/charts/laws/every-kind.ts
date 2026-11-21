@@ -3,6 +3,7 @@ import {
 	type BarRow,
 	barChart,
 	columnChart,
+	courseChart,
 	type DumbbellRow,
 	dumbbellChart,
 	type Env,
@@ -23,7 +24,7 @@ import {
 } from "../src/index";
 import { HEADER, type Kind, months, revenue, rowKind, timeKind } from "./every-kind-cases";
 
-// The twelve kinds, each on one small input, for the laws every kind keeps: drawn as given,
+// The thirteen kinds, each on one small input, for the laws every kind keeps: drawn as given,
 // under any header, with every value missing, with no rows at all, with two things of one
 // label, and from any list of values in any measure. The inputs are small and fixed so a failure names the kind and
 // the case at once.
@@ -46,6 +47,9 @@ const stat = (title: string, e: Env) =>
 		{ title, measure: revenue, value: 15, against: 12, againstLabel: "Feb" },
 		e,
 	);
+
+/** A course of revenue over months, the last still running: columns, since revenue adds up. */
+const COURSE = [10, 12, 15, 9];
 
 /** A histogram's values, one missing. */
 const HISTOGRAM = [1, 2, 2, 3, 3, 3, 4, 8, null];
@@ -81,6 +85,14 @@ export const KINDS: Readonly<Record<string, Kind>> = {
 				{ title: of.label, measure: of, value: values.at(-1) ?? null, against: values[0] ?? null },
 				e,
 			),
+	},
+	course: {
+		// A course has no header: it draws and says the same under any.
+		headed: (_h, e) => courseChart(months([COURSE]), {}, e),
+		draw: (e) => courseChart(months([COURSE]), {}, e),
+		missing: (e) => courseChart(months([[null, null]]), {}, e),
+		empty: (e) => courseChart(months([[]]), {}, e),
+		from: (values, of, e) => courseChart(months([values], { measure: of }), {}, e),
 	},
 	"ranked bars": rowKind<BarRow>(
 		(rows, e, of = revenue, h = HEADER) =>

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	areaChart,
 	columnChart,
+	courseChart,
 	type GridData,
 	gridChart,
 	lineChart,
@@ -49,6 +50,8 @@ const KINDS: Record<string, (table: TimeTable) => Scene> = {
 	column: (t) => columnChart(t, {}, env),
 	area: (t) => areaChart(t, {}, env),
 	multiples: (t) => multiplesChart(t, {}, env),
+	"course of columns": (t) => courseChart(t, { shape: "columns" }, env),
+	"course of a line": (t) => courseChart(t, { shape: "line" }, env),
 };
 
 /** Values written to build a chart of so many buckets, and then to read every one of its stops. */

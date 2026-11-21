@@ -3,6 +3,7 @@ import {
 	areaChart,
 	barChart,
 	columnChart,
+	courseChart,
 	dumbbellChart,
 	type Env,
 	funnelChart,
@@ -110,6 +111,14 @@ const CASES: Record<string, Case> = {
 	"stat, 48,000 days": {
 		draw: (e) =>
 			statChart({ ...days(1, 48_000) }, { title: "Visits", measure: visits, value: 1 }, e),
+	},
+	"course of columns, 48,000 days": {
+		draw: (e) => courseChart(days(1, 48_000), {}, e),
+		reach: 48_000,
+	},
+	"course of a line, 48,000 days": {
+		draw: (e) => courseChart(days(1, 48_000, rate), {}, e),
+		reach: 48_000,
 	},
 	"scatter, 20,000 points in 5 groups": {
 		draw: (e) => {

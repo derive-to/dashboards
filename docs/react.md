@@ -714,6 +714,17 @@ Naming the query's one calc as `secondary` leaves the measure large. A change ag
 period before (a calc that reads `previous`) is written once, under the number: it is not
 drawn again as the second figure.
 
+A number over time asks for its whole: `time: { grain: "week", whole: true }` (the widget
+builder sets `whole` on a number with a grain). The tile then reads every figure (the large
+value, its second figure, its change and what it was in the period before) from the whole
+range, `answer.whole` and `compare.whole`, and the large value opens the whole's rows. Before,
+a number with a grain showed its first bucket. Its rows by bucket are left for a small trend
+beside the number: `NumberTile` takes a `course` (any React node), laid at the right of the
+figures in `.dd-number-course` (under them in a tile under 280px wide), and
+`headlineColumn(props)` gives the column shown large as a column of the rows by bucket, with
+its index, for the trend to draw. A tile's CSV writes the whole's rows after the rows by bucket,
+under the word for a total.
+
 ## Tables
 
 A table tile draws the rows and columns of its answer: the groups, then Other and the total
@@ -798,7 +809,7 @@ plain record of kind to component).
 | Import | Kinds | Needs |
 | --- | --- | --- |
 | `derive-dashboards/recharts` (`RECHARTS_RENDERERS`) | `line`, `bar` | `recharts` installed |
-| `derive-dashboards/charts-react` (`CHARTS_RENDERERS`) | `line`, `bar`, `area`, `multiples`, `heatmap`, `funnel` | nothing more: its scales come with the package |
+| `derive-dashboards/charts-react` (`CHARTS_RENDERERS`) | `line`, `bar`, `area`, `multiples`, `heatmap`, `funnel`, `number` | nothing more: its scales come with the package |
 
 ```tsx
 import "derive-dashboards/react/theme.css";
@@ -830,6 +841,13 @@ What each kind draws, by the shape of its widget's answer:
 | `multiples` | a small chart per series, on one shared scale so their heights compare; `display.ownScales: true` gives each its own | bars, in the answer's order |
 | `heatmap` | a grid: time buckets across, the values of the second field down, each cell shaded by its value; with more buckets than the picture has room for, neighbouring buckets share a column, each cell their average | the first field's values down, the second's across |
 | `funnel` | columns over time: a funnel has no time axis | steps in order, each with its share of the first and of the one before |
+
+A `number` tile from the chart kit is the dashboards' own number with its course beside it: when
+its query has a time grain and the answer carries the whole range, the value it shows large is
+drawn week by week (or by whatever grain) in a small box at its right, with no axis or words.
+A count is drawn as columns standing on zero and a rate as a line ending in a dot; the period
+still running is lighter or dotted, and each column or point has a tooltip and opens its rows
+like any chart's. The chart alone is `courseChart` in `derive-dashboards/charts`.
 
 A funnel's steps are said one of two ways. A query with no field to group by makes each of its
 values a step, in the query's order: three counts of one source read "Started", "Saw an

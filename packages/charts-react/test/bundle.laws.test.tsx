@@ -41,6 +41,7 @@ const TILES: Record<string, Own> = {
 		plans: ["funnel"],
 		kB: 39,
 	},
+	NumberTile: { charts: ["course", "columns", "time"], plans: ["number"], kB: 32 },
 };
 
 /** The modules that put bytes in a bundle of one export, as paths, and its kB gzipped. */

@@ -5,7 +5,7 @@ import { flat, pastHeader, stopsOf } from "./scene";
 import { doubled, outside } from "./scene-laws";
 
 /**
- * What every one of the twelve kinds keeps, on one small input each, side by side so no kind is
+ * What every one of the thirteen kinds keeps, on one small input each, side by side so no kind is
  * held to less than another: in a tiny room it draws nothing outside the picture, its header
  * too; with nothing to draw it is its header alone and still says what it is of; two things
  * with one label and different keys are two things to a pointer, both drawn; its summary is

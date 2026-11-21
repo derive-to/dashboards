@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
 	barChart,
 	ChartInputError,
+	courseChart,
 	dumbbellChart,
 	funnelChart,
 	gridChart,
@@ -156,6 +157,18 @@ const CASES: [string, (at: number, sent: unknown) => [() => unknown, string]][] 
 				})),
 			};
 			return [() => lineChart(table, {}, env), `series[1].values[${at}]`];
+		},
+	],
+	[
+		"course",
+		(at, sent) => {
+			const table: TimeTable = {
+				x: timeBuckets("2026-01-01", { grain: "day", count: ROWS }),
+				series: [
+					{ key: "s0", label: "S0", measure: visits, values: loosely(withText(ROWS, at, sent)) },
+				],
+			};
+			return [() => courseChart(table, {}, env), `series[0].values[${at}]`];
 		},
 	],
 ];
