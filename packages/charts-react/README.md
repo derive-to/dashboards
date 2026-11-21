@@ -116,6 +116,6 @@ it.
 - **Two things this package repeats.** The " · " that joins a split's measure to its part
   ("Done · high" in `src/plan-bars.ts`) is the one the dashboards' `toSeries` joins a split's names
   with, written again here. The focus ring on a chart's box repeats the theme's ring for what
-  opens, which does not reach a `.dd-chart`. (Which cells have exact digits, the cell behind a
-  point and a point's raw x are read from `@derive-to/dashboards-react`: `exactDigits`,
-  `pointCell`, `toSeries(answer).xAt`.)
+  opens, which does not reach a `.dd-chart`. (A cell's digits are core's `cellDigits`; the cell behind a
+  point and a point's raw x are read from `@derive-to/dashboards-react`: `pointCell`,
+  `toSeries(answer).xAt`.)

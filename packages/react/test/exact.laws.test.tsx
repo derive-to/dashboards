@@ -47,4 +47,11 @@ describe("exact arithmetic in the browser", () => {
 			expect(compareExact(a, b), `${a} vs ${b}`).toBe(difference(a, b).sign);
 		}
 	});
+
+	it("text that is not plain decimal is refused, never read as zero", () => {
+		for (const text of ["1e3", "", "12.", "abc"]) {
+			expect(() => compareExact(text, "0")).toThrow(TypeError);
+			expect(() => exactDifference("0", text, "decimal")).toThrow(TypeError);
+		}
+	});
 });

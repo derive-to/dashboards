@@ -1,6 +1,7 @@
 import type { Env, Series, TimeTable } from "../data/types";
 import { contentBox, LEAST_PLOT } from "../layout/frame";
 import { gutterOf, X_ROOM } from "../marks/axes";
+import { MORE_ROOM } from "../marks/more";
 import { type TimeScale, timeScale } from "../scale/time";
 import { type Place, placeOn, tickCount, type ValueAxis, valueAxis } from "../scale/value";
 import type { Box } from "../scene/types";
@@ -22,12 +23,6 @@ import { anyValueIn, END_ROOM, valuesOf } from "./time-chart";
  * multiples' own so the name reads as the panel's title and not as a label on its top grid line.
  */
 const HEAD = LINE.name + 4;
-
-/**
- * The room under the panels for the line that counts the rest: its line, and a gap of its own
- * that keeps it apart from the lowest panels' time.
- */
-const MORE = LINE.tick + 6;
 
 /** One panel: its series, its cell and plot, its scales, and what it names. */
 export type PanelPlace = {
@@ -140,7 +135,7 @@ function placed(
 	// With no value to draw, or a room too low for a name over a plot worth reading, no panel.
 	if (!anyValueIn(table) || !fits(whole, inset)) return none;
 	const all = panelGrid(count, whole, ask);
-	const room = all.shown < count ? { ...whole, height: whole.height - MORE } : whole;
+	const room = all.shown < count ? { ...whole, height: whole.height - MORE_ROOM } : whole;
 	const grid = all.shown < count ? panelGrid(count, room, ask) : all;
 	// Nor does one left too low by the line that counts the rest, or too narrow by the numbers.
 	if (!fits(room, inset) || grid.width - inset - END_ROOM < LEAST_PLOT) return none;
@@ -188,5 +183,5 @@ export function layoutOf(table: TimeTable, options: MultiplesOptions, env: Env):
 		panels.map((p) => p.plot),
 		room,
 	);
-	return { panels, plot, moreY: room.y + room.height + X_ROOM + MORE / 2 };
+	return { panels, plot, moreY: room.y + room.height + X_ROOM + MORE_ROOM / 2 };
 }

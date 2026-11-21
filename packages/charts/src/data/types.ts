@@ -8,6 +8,13 @@ import type { Words } from "./words";
 /** A value to draw; null where there is none, which leaves a gap and is never drawn as zero. */
 export type Value = number | null;
 
+/**
+ * A value as a host gives it: a number, decimal text as a driver sends a numeric ("31900.50"),
+ * drawn as its number and written with every digit, or null. Every row and table a chart takes
+ * reads its values as this; what it draws is `Value`.
+ */
+export type ValueIn = number | string | null;
+
 /** How a measure's values read and what they mean. */
 export type Measure = {
 	label: string;
@@ -31,6 +38,12 @@ export type Measure = {
 	share?: boolean;
 	/** Which way is good, so a change can be read as better or worse. */
 	better?: "up" | "down";
+	/**
+	 * What its values are counted in, when it is not a plain number: a currency's code, or "%".
+	 * A chart over time reads every series on its first series' axis, so a series in another
+	 * unit is not drawn there and is named under the chart (`Scene.left`).
+	 */
+	unit?: string;
 };
 
 /**
@@ -54,11 +67,12 @@ export type Toned = Tint & {
 	other?: boolean;
 };
 
-export type Series = Toned & {
+/** A series of a time chart: its values as given (`ValueIn`, decimal text too) or as drawn (`Value`). */
+export type Series<V extends ValueIn = Value> = Toned & {
 	key: string;
 	label: string;
 	/** One value per place on the x axis. */
-	values: readonly Value[];
+	values: readonly V[];
 	/**
 	 * Each value as the host writes it, place for place, when it has a more exact way than the
 	 * measure's (a decimal a float cannot hold). The picture is still placed by `values`.
@@ -66,7 +80,7 @@ export type Series = Toned & {
 	texts?: readonly (string | undefined)[];
 	measure: Measure;
 	/** The same series over the comparison period, place for place. */
-	previous?: readonly Value[];
+	previous?: readonly V[];
 };
 
 export type Grain = "hour" | "day" | "week" | "month" | "quarter" | "year";
@@ -100,7 +114,7 @@ export type TimeX = {
  * but they are read in one unit. Measures in different units belong in different charts, or in
  * small multiples with a scale each.
  */
-export type TimeTable = { x: TimeX; series: readonly Series[] };
+export type TimeTable<V extends ValueIn = Value> = { x: TimeX; series: readonly Series<V>[] };
 
 /** Where a chart is drawn: its size, how wide a text is, the reader's locale and words. */
 export type Env = {

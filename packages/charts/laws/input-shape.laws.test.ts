@@ -145,4 +145,57 @@ describe("law: every public chart function draws or refuses with the path", () =
 			),
 		).toBe("values");
 	});
+
+	it("refuses an option key the entry does not take, by name, with the key it likely meant", () => {
+		const refusal = (call: () => unknown) => {
+			try {
+				call();
+			} catch (error) {
+				return error instanceof ChartInputError ? [error.field, error.message] : [String(error)];
+			}
+			return ["drew"];
+		};
+		for (const [name, [draw, data, options]] of Object.entries(ENTRIES)) {
+			const [field] = refusal(() =>
+				draw(
+					loosely(data),
+					loosely({ ...(typeof options === "object" ? options : {}), zzz: 1 }),
+					loosely(env),
+				),
+			);
+			expect([name, field]).toEqual([name, "options.zzz"]);
+		}
+		expect(refusal(() => measure("Revenue", loosely({ curency: "USD" })))).toEqual([
+			"options.curency",
+			expect.stringContaining('Unknown key "curency". Did you mean "currency"?'),
+		]);
+		expect(refusal(() => lineChart(table, loosely({ fokus: ["a"] }), env))).toEqual([
+			"options.fokus",
+			expect.stringContaining('Did you mean "focus"?'),
+		]);
+		expect(
+			refusal(() => barChart(rows, loosely({ measure: visits, curve: "smooth" }), env))[0],
+		).toBe("options.curve");
+		expect(
+			refusal(() =>
+				timeBuckets("2026-01-01", loosely({ grian: "day", grain: "day", count: 1 })),
+			)[0],
+		).toBe("options.grian");
+		const scene = barChart(rows, { measure: visits }, env);
+		expect(refusal(() => renderSvg(scene, loosely({ markkeys: false })))).toEqual([
+			"options.markkeys",
+			expect.stringContaining('Did you mean "markKeys"?'),
+		]);
+	});
+
+	it("takes decimal text where it takes a value, as a driver sends a numeric, in its types too", () => {
+		const bars = barChart([{ label: "A", value: "31900.50" }], { measure: visits }, env);
+		const steps = funnelChart([{ label: "In", value: "412" }], { measure: visits }, env);
+		const course = lineChart(
+			{ x, series: [{ key: "a", label: "A", measure: visits, values: ["1.5", 2, null] }] },
+			{},
+			env,
+		);
+		expect([bars.summary, steps.summary, course.summary].every((s) => s.length > 0)).toBe(true);
+	});
 });

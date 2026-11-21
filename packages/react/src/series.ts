@@ -1,5 +1,6 @@
 import {
 	isMark,
+	isRunning,
 	type ResultCell,
 	type ResultColumn,
 	type ResultRows,
@@ -7,7 +8,7 @@ import {
 	type TileAnswer,
 	type TimeBucket,
 } from "@derive-to/dashboards-core";
-import { bucketOf, isRunning } from "./bucket-name";
+import { bucketOf } from "./bucket-name";
 import { isValue } from "./columns";
 import { ENGLISH_CELL, formatCell, plotValue } from "./format";
 import type { CellFormat } from "./messages";

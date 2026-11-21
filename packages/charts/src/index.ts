@@ -22,6 +22,7 @@ export type {
 	Tint,
 	Toned,
 	Value,
+	ValueIn,
 } from "./data/types";
 export { ENGLISH, type Words } from "./data/words";
 export { type AreaOptions, areaChart, areaDraws } from "./kinds/area";

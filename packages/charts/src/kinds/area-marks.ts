@@ -1,4 +1,5 @@
-import { follows, running, starting } from "../data/buckets";
+import { isRunning, isStarting } from "@derive-to/dashboards-core";
+import { follows } from "../data/buckets";
 import type { Series } from "../data/types";
 import { type Stack, stackedAt } from "../layout/stack";
 import { thinningStep } from "../marks/budget";
@@ -108,8 +109,8 @@ const partialEdges = (late: boolean, from: number, open: boolean, to: number) =>
  */
 function settledAndOpen(nodes: SceneNode[], frame: TimePlot): SceneNode[] {
 	const last = frame.buckets.length - 1;
-	const late = last >= 1 && starting(frame.buckets[0]);
-	const open = last >= 1 && running(frame.buckets[last]);
+	const late = last >= 1 && isStarting(frame.buckets[0]);
+	const open = last >= 1 && isRunning(frame.buckets[last]);
 	if (!late && !open) return nodes;
 	const { plot } = frame;
 	const from = late ? frame.time.center(1) : plot.x - CLIP_PAD;

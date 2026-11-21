@@ -1,6 +1,6 @@
 import type { Percent } from "../data/format";
 import { least, most } from "../data/range";
-import type { Measure, Value } from "../data/types";
+import type { Measure, ValueIn } from "../data/types";
 import { wordsOf } from "../data/words";
 import { counted, noValue, summary } from "../describe";
 import type { HoverStop } from "../scene/types";
@@ -94,7 +94,7 @@ export type Wording = {
 
 /** What a histogram's summary speaks of: the values given, their bins, and the bins kept in colour. */
 export type Binned = {
-	given: readonly Value[];
+	given: readonly ValueIn[];
 	layout: Pick<HistogramLayout, "values" | "bins" | "point">;
 	lit: ReadonlySet<Bin>;
 };

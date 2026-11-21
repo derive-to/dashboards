@@ -1,6 +1,6 @@
-import { displayOf } from "@derive-to/dashboards-core";
+import { displayOf, isRunning } from "@derive-to/dashboards-core";
 import type { TileRendererProps } from "@derive-to/dashboards-react";
-import { chartColors, isRunning } from "@derive-to/dashboards-react";
+import { chartColors } from "@derive-to/dashboards-react";
 import { type Drawn, OTHER_KEY, type Series, type toSeries } from "./series";
 import { cellText, pointName } from "./table";
 

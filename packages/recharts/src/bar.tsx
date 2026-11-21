@@ -1,10 +1,5 @@
-import { addsUp } from "@derive-to/dashboards-core";
-import {
-	type Drawn,
-	isRunning,
-	type TileRendererProps,
-	useTapPreview,
-} from "@derive-to/dashboards-react";
+import { addsUp, isRunning } from "@derive-to/dashboards-core";
+import { type Drawn, type TileRendererProps, useTapPreview } from "@derive-to/dashboards-react";
 import { useState } from "react";
 import {
 	Bar,

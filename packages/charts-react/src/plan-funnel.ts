@@ -1,4 +1,4 @@
-import { barChart, type FunnelStep, funnelChart } from "@derive-to/dashboards-charts";
+import { barChart, type FunnelStep, funnelChart, type Value } from "@derive-to/dashboards-charts";
 import { roleOf } from "@derive-to/dashboards-core";
 import {
 	type Drawn,
@@ -20,7 +20,7 @@ import { keyedPoints } from "./point-keys";
 
 /** A funnel's steps, and for each step's key the point and the series it is the value of. */
 type Steps = {
-	steps: FunnelStep[];
+	steps: FunnelStep<Value>[];
 	at: ReadonlyMap<string, { point: number; series: Series }>;
 	/** The series drawn, for what the tile leaves to the table. */
 	drew: readonly Series[];
@@ -36,7 +36,7 @@ function stepOf(
 ) {
 	const value = of.drawn.points[at.point]?.[at.series.key];
 	const text = pointText(of.from.answer, of.drawn, at, of.from.format);
-	const step: FunnelStep = { ...named, value: typeof value === "number" ? value : null };
+	const step: FunnelStep<Value> = { ...named, value: typeof value === "number" ? value : null };
 	return text === undefined ? step : { ...step, text };
 }
 
@@ -63,7 +63,7 @@ function byGroup(first: Series, of: Of): Steps {
 }
 
 /** Rising steps cannot describe the people continuing from an earlier step. */
-function needsBars(steps: readonly FunnelStep[]): boolean {
+function needsBars(steps: readonly FunnelStep<Value>[]): boolean {
 	let previous = Number.POSITIVE_INFINITY;
 	for (const { value } of steps) {
 		if (value === null) continue;

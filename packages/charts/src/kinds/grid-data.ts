@@ -2,19 +2,19 @@ import { drawable, finiteRange, readValues } from "../data/clean";
 import { ChartInputError } from "../data/input-error";
 import { fractionAlong, least, most } from "../data/range";
 import type { Named } from "../data/rows";
-import type { Measure, Value } from "../data/types";
+import type { Measure, Value, ValueIn } from "../data/types";
 
 // A grid's data before any of it is drawn: what it is given, cleaned, and how dark each value
 // is on the way from the lowest to the highest.
 
-export type GridData = {
+export type GridData<V extends ValueIn = Value> = {
 	/** The rows and the columns, each by its label and, when two may share one, its key. */
 	rows: readonly Named[];
 	/** How neighbouring time buckets were averaged across the grid, when applicable. */
 	mergeNote?: string;
 	columns: readonly (Named & { note?: string })[];
 	/** `values[row][column]`. */
-	values: readonly (readonly Value[])[];
+	values: readonly (readonly V[])[];
 	/**
 	 * `texts[row][column]`: a value as the host writes it, where it has its own text for it (an
 	 * exact amount keeps every digit a float would lose); the measure's text where left out.
@@ -26,7 +26,7 @@ export type GridData = {
  * The grid as it can be drawn: a value that is not a finite number is none, and one given as
  * decimal text is written with every digit.
  */
-export function cleaned(data: GridData, measure: Measure): GridData {
+export function cleaned(data: GridData<ValueIn>, measure: Measure): GridData {
 	// A row of values a row, none longer than the columns: a cell with no row or column has no place.
 	const { rows, columns, values } = data;
 	if (values.length !== rows.length)

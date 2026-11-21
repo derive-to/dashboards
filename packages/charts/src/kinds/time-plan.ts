@@ -4,7 +4,7 @@ import { plotBox } from "../layout/frame";
 import { X_ROOM } from "../marks/axes";
 import { endLines } from "../marks/end-labels";
 import type { AxisRule } from "../scale/value";
-import type { Box, Paint, SceneNode } from "../scene/types";
+import type { Box, HoverColumn, Paint, SceneNode } from "../scene/types";
 
 // What a kind over time hands the shared frame: its plan (the series, their colours, how they
 // are named, what the axis must reach) and, once framed, what it painted. Also what is the same
@@ -42,6 +42,8 @@ export type TimePlan = {
 	gutter?: number;
 	/** Sentences the kind adds to the summary, on how its marks stand for the data: buckets drawn several to a column. */
 	also?: readonly string[];
+	/** The series given and not drawn, in another unit than the first (`inFirstUnit`): named under the chart. */
+	left?: readonly HoverColumn[];
 	footnote?: string;
 	/** What is said beside a bucket's name where a pointer finds it, by the bucket's place: that its column is an average. */
 	noteAt?: (bucket: number) => string | undefined;
@@ -116,5 +118,27 @@ export function describePlan(plan: TimePlan, titles: readonly string[]): string 
 		focusSaid(plan.focusLabels ?? []),
 		...(plan.also ?? []),
 		...missingOf(table),
+		...unitLeft(plan.left ?? []),
 	]);
+}
+
+/** What the summary says of the series in another unit: that they are not drawn here. */
+const unitLeft = (left: readonly HoverColumn[]) =>
+	left.length === 0
+		? []
+		: [`${left.map((s) => s.label).join(", ")} in another unit, not drawn on this axis`];
+
+/**
+ * A table's series in its first series' unit (`Measure.unit`), and those in another, which its
+ * one value axis would read on the wrong scale: those are not drawn, and the chart names them
+ * under it (`Scene.left`), as a dashboard tile names a value in a second unit under its chart.
+ * The one owner of that rule for every chart over time drawn on one axis.
+ */
+export function inFirstUnit(table: TimeTable): { table: TimeTable; left: HoverColumn[] } {
+	const unit = table.series[0]?.measure.unit;
+	const left = table.series
+		.filter((s) => s.measure.unit !== unit)
+		.map((s) => ({ key: s.key, label: s.label }));
+	if (left.length === 0) return { table, left };
+	return { table: { ...table, series: table.series.filter((s) => s.measure.unit === unit) }, left };
 }

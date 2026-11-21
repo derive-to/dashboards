@@ -1,9 +1,9 @@
-import { checkInput } from "../data/clean";
-import type { Env, Header, Measure, TimeX } from "../data/types";
+import { checkInput, HEADER, keysOf } from "../data/clean";
+import type { Env, Header, Measure, TimeX, ValueIn } from "../data/types";
 import { bare, headerNodes } from "../layout/frame";
 import type { Scene } from "../scene/types";
 import { MARK, seriesPaint } from "../theme";
-import { cleaned, colorsOf, type GridData } from "./grid-data";
+import { cleaned, colorsOf, type GridData as Given } from "./grid-data";
 import { layoutOf } from "./grid-layout";
 import { cellNodes, emptyNodes, type GridAt, heads, sides } from "./grid-marks";
 import { fitTimeGrid } from "./grid-time";
@@ -14,7 +14,8 @@ import { hasRoom, leftOf, leftOut, rowsMore } from "./row-chart";
 // weekday and hour. One hue, light to dark. A cell says its number only when the number fits,
 // and a cell with no value is left empty, never drawn as zero.
 
-export type { GridData } from "./grid-data";
+/** A grid as a host gives it: each value a number, decimal text, or null. */
+export type GridData<V extends ValueIn = ValueIn> = Given<V>;
 
 export type GridOptions = Header & {
 	measure: Measure;
@@ -33,9 +34,22 @@ export type GridOptions = Header & {
 	slot?: number;
 };
 
+/** The keys gridChart takes: any other is refused, with the one it most likely meant. */
+const KEYS = keysOf<GridOptions>({
+	...HEADER,
+	measure: true,
+	time: true,
+	diverging: true,
+	sizes: true,
+	sizeTitle: true,
+	rowTitle: true,
+	range: true,
+	slot: true,
+});
+
 /** A heatmap of one measure by two fields. */
 export function gridChart(given: GridData, options: GridOptions, env: Env): Scene {
-	checkInput({ what: "grid", data: given }, options, env, ["measure"]);
+	checkInput({ what: "grid", data: given }, options, env, { known: KEYS, needs: ["measure"] });
 	const clean = cleaned(given, options.measure);
 	const data = options.time === undefined ? clean : fitTimeGrid(clean, options.time, env);
 	const layout = layoutOf(data, options, env);

@@ -1,15 +1,15 @@
 import { drawable, finiteOrNone, writtenOf } from "../data/clean";
 import { orderAsWritten, type Percent, said, topAsWritten } from "../data/format";
 import type { Named } from "../data/rows";
-import type { Measure, Value } from "../data/types";
+import type { Measure, Value, ValueIn } from "../data/types";
 
 // How a funnel's people flow from step to step, as numbers before any of it is drawn: what each
 // step is read against (the step before it and the first), and which step loses the most. A step
 // with no value breaks the chain: no rate is worked out across it, so no rate is ever a guess.
 
 /** A step of a funnel: how many reached it. */
-export type FunnelStep = Named & {
-	value: Value;
+export type FunnelStep<V extends ValueIn = Value> = Named & {
+	value: V;
 	/**
 	 * The value as the host writes it, when it has its own text for it (an exact amount keeps
 	 * every digit a float would lose); the measure's text when left out.
@@ -44,7 +44,7 @@ export type Says = { measure: Measure; percent: Percent };
  * a count of people cannot be below zero, so it is a fault upstream, not a number to draw or say.
  * A value given as decimal text is written with every digit.
  */
-export const cleaned = (steps: readonly FunnelStep[], measure: Measure): FunnelStep[] =>
+export const cleaned = (steps: readonly FunnelStep<ValueIn>[], measure: Measure): FunnelStep[] =>
 	steps.map((step, i) => {
 		const value = drawable(step.value, "steps[#].value", i);
 		const drawn = value !== null && value >= 0 ? value : null;

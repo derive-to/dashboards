@@ -1,11 +1,16 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
+	areaChart,
 	type Curve,
+	columnChart,
 	lineChart,
+	measure as measureOf,
+	renderSvg,
 	type Scene,
 	type TextMeasurer,
 	type TimeTable,
+	tableMeasure,
 	timeBuckets,
 } from "../src/index";
 import { headers, numbers, roomyEnvs, settled } from "./arbitraries";
@@ -210,3 +215,38 @@ function tiedOff(leader: { from: At; to: At }, point: At, label: Bounds): string
 
 /** How far a leader may stop short of its point and its label: clear of the dot, clear of the words. */
 const LEAD_GAP = 10;
+
+describe("a chart over time given a series in a second unit", () => {
+	const x = timeBuckets("2026-01-01", { grain: "month", count: 4 });
+	const visits = {
+		key: "v",
+		label: "Visits",
+		measure: measureOf("Visits"),
+		values: [4, 9, 12, 15],
+	};
+	const dollars = measureOf("Revenue", { currency: "USD" });
+	const revenues = { key: "r", label: "Revenue", measure: dollars, values: [10, 14, 13, 16] };
+	const table = { x, series: [visits, revenues] };
+	const env = { width: 480, height: 240, measure: tableMeasure };
+
+	it.each([
+		["line", () => lineChart(table, {}, env)],
+		["column", () => columnChart(table, {}, env)],
+		["area", () => areaChart(table, {}, env)],
+	])("as a %s chart draws the first unit alone and names the other under the plot", (_k, draw) => {
+		const scene = draw();
+		expect(scene.left).toEqual([{ key: "r", label: "Revenue" }]);
+		const named = flat(scene.nodes).flatMap((n) =>
+			n.kind === "text" && n.part === "more" ? [n] : [],
+		);
+		expect(named.map((n) => n.text).join(" ")).toContain("Revenue");
+		expect(named.every((n) => n.y > scene.plot.y + scene.plot.height)).toBe(true);
+		expect(scene.summary).toContain("Revenue in another unit");
+		expect(renderSvg(scene)).toContain("Revenue");
+	});
+
+	it("draws two plain measures on one axis, as before", () => {
+		const hours = { ...revenues, measure: measureOf("Hours") };
+		expect(lineChart({ x, series: [visits, hours] }, {}, env).left).toBeUndefined();
+	});
+});

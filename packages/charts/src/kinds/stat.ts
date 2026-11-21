@@ -1,6 +1,6 @@
-import { checkInput } from "../data/clean";
+import { checkInput, keysOf } from "../data/clean";
 import { type Points, percentText } from "../data/format";
-import type { Env, Measure, TimeTable, Value } from "../data/types";
+import type { Env, Measure, TimeTable, ValueIn } from "../data/types";
 import type { Scene } from "../scene/types";
 import { seriesPaint } from "../theme";
 import { settled, statOf } from "./stat-data";
@@ -18,7 +18,7 @@ export type StatOptions = {
 	title: string;
 	measure: Measure;
 	/** The number the stat is about. */
-	value: Value;
+	value: ValueIn;
 	/** The number as the host writes it, when it has a more exact way than the measure's. */
 	text?: string;
 	/**
@@ -26,7 +26,7 @@ export type StatOptions = {
 	 * value (a stat says "vs last month"; its value is said only when it has no name), where
 	 * ranked bars, which have room in a tooltip, say both.
 	 */
-	against?: Value;
+	against?: ValueIn;
 	againstLabel?: string;
 	/**
 	 * How a change is written when the values are shares: "4 pts" for a size of 4, with no sign
@@ -38,9 +38,28 @@ export type StatOptions = {
 	slot?: number;
 };
 
+/** The keys statChart takes: any other is refused, with the one it most likely meant. */
+const KEYS = keysOf<StatOptions>({
+	title: true,
+	measure: true,
+	value: true,
+	text: true,
+	against: true,
+	againstLabel: true,
+	points: true,
+	slot: true,
+});
+
 /** A stat: a number, its change, and (given a series) its course underneath. */
-export function statChart(given: TimeTable | undefined, options: StatOptions, env: Env): Scene {
-	checkInput({ what: "course", data: given }, options, env, ["measure", "title"]);
+export function statChart(
+	given: TimeTable<ValueIn> | undefined,
+	options: StatOptions,
+	env: Env,
+): Scene {
+	checkInput({ what: "course", data: given }, options, env, {
+		known: KEYS,
+		needs: ["measure", "title"],
+	});
 	const stat = statOf(options, percentText(env.locale));
 	const table = settled(given);
 	const layout = layoutOf(stat, table, env);

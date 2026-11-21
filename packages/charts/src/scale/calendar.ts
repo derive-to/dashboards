@@ -58,32 +58,6 @@ function zonedParts(zone: string | undefined): (ms: number) => Parts {
 	};
 }
 
-/** A zone's offset from UTC at an instant, in ms east; a zone the runtime does not know throws. */
-function offsetIn(zone: string): (ms: number) => number {
-	if (zone === "UTC") return () => 0;
-	const format = new Intl.DateTimeFormat("en-US", { timeZone: zone, timeZoneName: "longOffset" });
-	return (ms) => {
-		const name = format.formatToParts(new Date(ms)).find((p) => p.type === "timeZoneName");
-		const found = /([+-])(\d{2}):(\d{2})/u.exec(name?.value ?? "");
-		if (found === null) return 0;
-		return (found[1] === "-" ? -60_000 : 60_000) * (Number(found[2]) * 60 + Number(found[3]));
-	};
-}
-
-/**
- * The instant a wall time (held as if it were UTC) names in a zone, as core resolves a naive
- * time (`laws/buckets`): a time a clock change repeats is its first; one it skips is moved on by
- * the gap, so a day that skips its midnight starts when the clocks move.
- */
-export function wallInstants(zone: string): (wall: number) => number {
-	const offset = offsetIn(zone);
-	return (wall) => {
-		const named = [wall - offset(wall - DAY), wall - offset(wall + DAY)];
-		const real = named.filter((ms) => ms + offset(ms) === wall);
-		return real.length > 0 ? Math.min(...real) : Math.max(...named);
-	};
-}
-
 /** The parts as a date Intl can format: the wall time, held as if it were UTC. */
 function asDate(p: Omit<Parts, "weekday">): Date {
 	const date = new Date(0);

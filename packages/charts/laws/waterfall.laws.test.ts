@@ -1,6 +1,6 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { keyOf, type Measure, type WaterfallStep, waterfallChart } from "../src/index";
+import { keyOf, type Measure, type Value, type WaterfallStep, waterfallChart } from "../src/index";
 import {
 	anySlots,
 	envs,
@@ -46,7 +46,7 @@ import {
  * step with no value has no bar and no hairline into it or out of it, and the summary counts
  * it; and the rows drawn are the first that fit and a closing total, the rest counted in a line.
  */
-const step: fc.Arbitrary<WaterfallStep> = fc
+const step: fc.Arbitrary<WaterfallStep<Value>> = fc
 	.record({
 		label: names,
 		value: values,
@@ -62,7 +62,7 @@ const shares: fc.Arbitrary<Measure> = measures.filter((m) => m.share === true);
  * less: changes whose two running totals read alike while their points read as some, or as
  * none, are tried often.
  */
-const shareSteps: fc.Arbitrary<WaterfallStep[]> = fc
+const shareSteps: fc.Arbitrary<WaterfallStep<Value>[]> = fc
 	.tuple(
 		fc.record({
 			label: names,
@@ -83,7 +83,7 @@ const shareSteps: fc.Arbitrary<WaterfallStep[]> = fc
 
 /** Waterfalls of some steps read by some measures, in some sizes, written in points or not. */
 const waterfallsOf = (
-	steps: fc.Arbitrary<WaterfallStep[]>,
+	steps: fc.Arbitrary<WaterfallStep<Value>[]>,
 	read: fc.Arbitrary<Measure>,
 	env = envs,
 ) =>
@@ -133,7 +133,7 @@ const changeRead = ({ measure, points, slot }: Given): Read => ({
 });
 
 /** Whether any step has a value to draw. */
-const someValued = (steps: readonly WaterfallStep[]) =>
+const someValued = (steps: readonly WaterfallStep<Value>[]) =>
 	steps.some((s) => settled(s.value) !== null);
 
 describe("a waterfall", () => {
