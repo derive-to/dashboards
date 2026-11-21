@@ -6,7 +6,9 @@ import { describe, expect, it } from "vitest";
 // Law: a tile brings only its own kind into a browser bundle. Each tile, imported alone by
 // name, holds its own kind's planner and the charts it draws (by category every time kind
 // draws bars; a funnel over time draws columns), never another kind's planner or chart, never
-// d3-color, d3-interpolate, Temporal or big.js, and no more than its gzipped budget. What
+// d3-color, d3-interpolate, Temporal or big.js, never the React kit's catalog of words (a tile
+// writes a cell with the few words a cell takes; the provider fills the rest), and no more
+// than its gzipped budget. What
 // reaches the bundle is read from esbuild's metafile, by the bytes each module puts in it, from
 // the workspace's own source.
 
@@ -17,23 +19,23 @@ const PEERS = ["react", "react-dom", "react/jsx-runtime"];
 type Own = { charts: readonly string[]; plans: readonly string[]; kB: number };
 
 const TILES: Record<string, Own> = {
-	LineTile: { charts: ["line", "time", "value", "bars", "row"], plans: ["line"], kB: 46 },
-	BarTile: { charts: ["columns", "time", "value", "bars", "row"], plans: ["bar"], kB: 44.5 },
+	LineTile: { charts: ["line", "time", "value", "bars", "row"], plans: ["line"], kB: 38.5 },
+	BarTile: { charts: ["columns", "time", "value", "bars", "row"], plans: ["bar"], kB: 37 },
 	AreaTile: {
 		charts: ["area", "line", "columns", "time", "value", "bars", "row"],
 		plans: ["area"],
-		kB: 50,
+		kB: 42.5,
 	},
 	MultiplesTile: {
 		charts: ["multiples", "time", "value", "bars", "row"],
 		plans: ["multiples"],
-		kB: 44.5,
+		kB: 37,
 	},
-	HeatmapTile: { charts: ["grid", "columns", "row"], plans: ["heatmap", "grid"], kB: 32 },
+	HeatmapTile: { charts: ["grid", "columns", "row"], plans: ["heatmap", "grid"], kB: 24.5 },
 	FunnelTile: {
 		charts: ["funnel", "columns", "time", "value", "bars", "row"],
 		plans: ["funnel"],
-		kB: 45.5,
+		kB: 38,
 	},
 };
 
@@ -83,6 +85,11 @@ describe("law: each tile bundles only its own kind", () => {
 		expect([...plans].filter((kind) => !own.plans.includes(kind))).toEqual([]);
 		expect(
 			paths.filter((p) => /d3-(color|interpolate)|temporal-polyfill|big\.js/u.test(p)),
+		).toEqual([]);
+		expect(
+			paths.filter((p) =>
+				/react\/src\/(english|review-words|drill\/words|builder\/words)/u.test(p),
+			),
 		).toEqual([]);
 		expect(made.kB).toBeLessThanOrEqual(own.kB);
 	});

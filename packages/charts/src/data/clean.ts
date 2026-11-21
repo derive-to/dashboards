@@ -1,6 +1,7 @@
+import { cellDigits } from "@derive-to/dashboards-core";
 import { ChartInputError } from "./input-error";
 import { otherLast } from "./rows";
-import type { Series, TimeTable, Value } from "./types";
+import type { Measure, Series, TimeTable, Value } from "./types";
 
 // Every kind reads its data through here. NaN (a failed parse upstream) is treated as missing:
 // its place is left empty. Any other number that is not finite is refused at its path, so it
@@ -165,22 +166,61 @@ export function checkSize(scene: unknown): void {
 export const finiteOrNone = (value: number): Value => (Number.isFinite(value) ? value : null);
 
 /**
- * A value as given: none for null, undefined or NaN (a failed parse upstream). Anything else
- * that is not a finite number (a database string, an infinity) is refused with a
- * `ChartInputError` whose `field` is the value's own path, so the caller can find it
- * (`series[1].values[0]`): `field` names where it was given, a `#` for each index, and the path
- * is written only when a value is refused, never for the millions that are fine.
+ * Decimal text as a driver sends a numeric ("412", "31900.50"): its plain digits, by core's one
+ * reader of them, as the dashboards read a driver's text; none for a number or other text.
+ */
+const digitsOf = (value: unknown) => (typeof value === "string" ? cellDigits(value) : undefined);
+
+/** Why a value that is not a finite number is refused, by what it is. */
+const refusal = (value: unknown) =>
+	typeof value === "number"
+		? "Expected a finite number or null."
+		: typeof value === "bigint"
+			? "Expected a number or null. Convert a bigint with Number() before drawing."
+			: "Expected a number, decimal text such as 12.50, or null.";
+
+/**
+ * A value as given: none for null, undefined or NaN (a failed parse upstream); decimal text (a
+ * driver's numeric) as its number. Anything else that is not a finite number (other text, an
+ * infinity) is refused with a `ChartInputError` whose `field` is the value's own path, so the
+ * caller can find it (`series[1].values[0]`): `field` names where it was given, a `#` for each
+ * index, and the path is written only when a value is refused, never for the millions that are
+ * fine.
  */
 export function drawable(value: unknown, field: string, i = -1, j = -1): Value {
 	if (value === null || value === undefined || Number.isNaN(value)) return null;
-	if (typeof value !== "number" || !Number.isFinite(value))
-		throw new ChartInputError(
-			pathOf(field, [i, j]),
-			typeof value === "number"
-				? "Expected a finite number or null."
-				: `Expected a number or null. Convert ${typeof value === "bigint" ? "a bigint with Number()" : "database strings"} before drawing.`,
-		);
-	return value;
+	const digits = digitsOf(value);
+	const number = digits === undefined ? value : Number(digits);
+	if (typeof number !== "number" || !Number.isFinite(number))
+		throw new ChartInputError(pathOf(field, [i, j]), refusal(value));
+	return number;
+}
+
+/**
+ * A value's own text when it was given as decimal text: every digit, by its measure's `exact`
+ * (core's writer, as a dashboard tile writes an exact cell); none for a number, which its
+ * measure writes.
+ */
+export function writtenOf(value: unknown, reads: Pick<Measure, "exact">): string | undefined {
+	const digits = digitsOf(value);
+	return digits === undefined ? undefined : reads.exact?.(digits);
+}
+
+/**
+ * Values as given, each drawn by `read` (which knows its path); when some were given as decimal
+ * text, their texts too, each written with every digit, a host's own text for a place first.
+ */
+export function readValues(
+	given: readonly unknown[],
+	read: (value: unknown, i: number) => Value,
+	how: { measure: Pick<Measure, "exact">; texts?: readonly (string | undefined)[] | undefined },
+): Pick<Series, "values" | "texts"> {
+	const values = given.map((value, i) => read(value, i));
+	if (!given.some((value) => typeof value === "string")) return { values };
+	return {
+		values,
+		texts: given.map((value, i) => how.texts?.[i] ?? writtenOf(value, how.measure)),
+	};
 }
 
 /** A series has one value per bucket, `null` where there is none, so every value has its place. */
@@ -196,7 +236,10 @@ function cleanSeries(series: Series, index: number, buckets: number): Series {
 	}
 	return {
 		...rest,
-		values: series.values.map((value, i) => drawable(value, "series[#].values[#]", index, i)),
+		...readValues(series.values, (value, i) => drawable(value, "series[#].values[#]", index, i), {
+			measure: series.measure,
+			texts: series.texts,
+		}),
 		...(previous === undefined
 			? {}
 			: {
@@ -236,6 +279,17 @@ function cleanedOf(table: TimeTable): TimeTable {
 				"Expected a non-overlapping time interval in chronological order.",
 			);
 		end = bucket.to;
+	}
+	// A series is found by its key (a focus, a hover, a colour): two with one key are refused.
+	const first = new Map<string, number>();
+	for (const [i, { key }] of table.series.entries()) {
+		const before = first.get(key);
+		if (before !== undefined)
+			throw new ChartInputError(
+				`series[${String(i)}].key`,
+				`Expected a key no other series has; series[${String(before)}] has "${key}".`,
+			);
+		first.set(key, i);
 	}
 	return {
 		x: table.x,

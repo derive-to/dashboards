@@ -28,7 +28,7 @@ export type FunnelOptions = Header & {
 export function funnelChart(given: readonly FunnelStep[], options: FunnelOptions, env: Env): Scene {
 	checkInput({ what: "steps", data: given }, options, env, ["measure"]);
 	const { measure } = options;
-	const steps = cleaned(given);
+	const steps = cleaned(given, measure);
 	const percent = percentText(env.locale);
 	const flow = flowOf(
 		steps.map((s) => s.value),

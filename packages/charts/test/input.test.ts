@@ -5,6 +5,7 @@ import {
 	gridChart,
 	lineChart,
 	measure,
+	renderSvg,
 	timeBuckets,
 } from "../src/index";
 import { env, first, table } from "./helpers";
@@ -53,6 +54,35 @@ describe("standalone chart input", () => {
 		expect(measure("M", { currency: "usd" }).text(1234.5)).toBe("$1,234.50");
 		for (const currency of ["DOLLARS", "US", "$", "XQQ"])
 			expect(() => measure("M", { currency })).toThrow(invalid("currency"));
+	});
+	it("names a chart refusal by one code", () => {
+		const rows = [{ label: "a", value: Number.NaN }];
+		expect(() => barChart(rows, { measure: amount }, { ...env, width: 0 })).toThrow(
+			expect.objectContaining({ code: "CHART_INPUT", field: "width" }) as Error,
+		);
+	});
+	it("identifies a second series with a key another has", () => {
+		const again = { ...series, label: "Again" };
+		expect(() => lineChart({ ...given, series: [series, again] }, {}, env)).toThrow(
+			invalid("series[1].key"),
+		);
+	});
+	it("writes decimal text from a driver with every digit", () => {
+		const money = measure("Revenue", { currency: "USD" });
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- what a driver sends for a numeric
+		const value = "12345678901234567.89" as unknown as number;
+		const scene = barChart([{ label: "Pro", value }], { measure: money }, env);
+		expect(renderSvg(scene)).toContain("$12,345,678,901,234,567.89");
+		const made = timeBuckets("2026-01-01", {
+			grain: "month",
+			count: 2,
+			rows: [{ month: "2026-01-01", signups: "31900.50" }],
+			at: "month",
+			series: { signups: amount },
+		});
+		expect(made.series).toEqual([
+			expect.objectContaining({ values: [31_900.5, null], texts: ["31,900.50", undefined] }),
+		]);
 	});
 	it("identifies a locale that is not one", () => {
 		expect(() => measure("M", { locale: "xx-INVALID-zz" })).toThrow(invalid("locale"));

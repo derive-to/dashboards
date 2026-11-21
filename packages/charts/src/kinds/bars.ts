@@ -33,7 +33,7 @@ export type BarOptions = Header & {
 export function barChart(rows: readonly BarRow[], options: BarOptions, env: Env): Scene {
 	checkInput({ what: "rows", data: rows }, options, env, ["measure"]);
 	const { measure, focus } = options;
-	const all = ordered(cleaned(rows), options.sort);
+	const all = ordered(cleaned(rows, measure), options.sort);
 	const layout = layoutOf(all, options, env);
 	const { frame, reach, x, kept, moreSlot, drawn, write, plot } = layout;
 	// With nothing to draw, or no room for a row, the chart is its header and its words, and
