@@ -5,4 +5,4 @@
  * older code, or in an older shape, is never read. `test/engine-version.test.ts` checks it
  * against the files and prints the new value when they change.
  */
-export const ENGINE_VERSION = "6fa68030b9a7dbbb";
+export const ENGINE_VERSION = "0e54b51ac0f706a0";
