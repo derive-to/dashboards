@@ -34,6 +34,9 @@
 			"mcp": [
 				"./dist/mcp/index.d.mts"
 			],
+			"node": [
+				"./dist/node/index.d.mts"
+			],
 			"core": [
 				"./dist/core/index.d.mts"
 			],
@@ -87,6 +90,11 @@
 			"dev-source": "./src/mcp/index.ts",
 			"types": "./dist/mcp/index.d.mts",
 			"default": "./dist/mcp/index.mjs"
+		},
+		"./node": {
+			"dev-source": "./src/node/index.ts",
+			"types": "./dist/node/index.d.mts",
+			"default": "./dist/node/index.mjs"
 		},
 		"./core": {
 			"types": "./dist/core/index.d.mts",
@@ -213,6 +221,10 @@
 			"./mcp": {
 				"types": "./dist/mcp/index.d.mts",
 				"default": "./dist/mcp/index.mjs"
+			},
+			"./node": {
+				"types": "./dist/node/index.d.mts",
+				"default": "./dist/node/index.mjs"
 			},
 			"./core": {
 				"types": "./dist/core/index.d.mts",

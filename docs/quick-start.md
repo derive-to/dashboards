@@ -233,6 +233,32 @@ export const dashboards = deriveDashboards({
 app.all("/api/dashboards/*", (c) => dashboards.handler(c.req.raw));
 ```
 
+That last line is Hono's, which hands the handler a fetch `Request`. On Express or plain
+`node:http`, mount `nodeHandler` from `derive-dashboards/node`: it builds the `Request` (the body
+read from the stream, or taken from `req.body` when `express.json()` got there first), streams the
+answer back a line at a time as tiles finish, and stops the queries when the viewer leaves. An
+error before anything is sent goes to Express's `next`.
+
+```ts
+import express from "express";
+import { nodeHandler } from "derive-dashboards/node";
+
+const app = express();
+app.use("/api/dashboards", nodeHandler(dashboards));
+app.listen(3000);
+```
+
+```ts
+import { createServer } from "node:http";
+import { nodeHandler } from "derive-dashboards/node";
+
+createServer(nodeHandler(dashboards)).listen(3000);
+```
+
+The request's URL comes from the Host header and the socket. Behind a proxy you run that sets
+`x-forwarded-proto` and `x-forwarded-host`, pass `nodeHandler(dashboards, { trustProxy: true })`
+so the browser's origin matches; leave it off otherwise, since any client can send those headers.
+
 `access.can` grants only when it answers `true` (or a promise of `true`); any other answer
 refuses. Without an `access.can` function the server does not start: `deriveDashboards` throws
 `AccessOptionError`, naming the option.

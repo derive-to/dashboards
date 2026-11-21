@@ -1,0 +1,89 @@
+// The handler for Express and plain `node:http`, whose requests are `IncomingMessage` and
+// `ServerResponse` rather than fetch's `Request` and `Response`. It is a subpath of its own so
+// the main entry stays free of Node's types for edge runtimes.
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { type NodeRequest, toRequest } from "./request";
+import { writeResponse } from "./response";
+
+export type { NodeRequest } from "./request";
+
+/** Anything with a fetch handler: what `deriveDashboards` returns. */
+export type FetchHandler = { handler: (request: Request) => Promise<Response> };
+
+export type NodeHandlerOptions = {
+	/**
+	 * Build the request's URL from `x-forwarded-proto` and `x-forwarded-host`. Set it only behind a
+	 * proxy you run that sets both: any client can send them, and the handler compares the URL's
+	 * origin with the browser's to refuse requests from other sites. Default `false`.
+	 */
+	trustProxy?: boolean;
+	/**
+	 * Where an error goes when there is no `next` to hand it to, or when part of the answer has
+	 * already been sent. Default `console.error`.
+	 */
+	onError?: (error: unknown) => void;
+};
+
+/** Express's `next`: hands an error to the app's error handlers. */
+export type NodeNext = (error?: unknown) => void;
+
+/** The Node handler: Express middleware, or a `node:http` request listener. */
+export type NodeHandler = (
+	req: IncomingMessage,
+	res: ServerResponse,
+	next?: NodeNext,
+) => Promise<void>;
+
+/**
+ * An error the answer could not get past. Before any byte is sent it goes to `next`, or without
+ * one is answered 500; once the answer has started, the connection is closed so the client sees
+ * it cut short, never a whole-looking answer.
+ */
+function failed(error: unknown, res: ServerResponse, next: NodeNext | undefined, report: NodeNext) {
+	if (res.headersSent) {
+		report(error);
+		res.destroy();
+		return;
+	}
+	if (next !== undefined) {
+		next(error);
+		return;
+	}
+	report(error);
+	res.statusCode = 500;
+	res.setHeader("content-type", "text/plain; charset=utf-8");
+	res.end("Internal Server Error");
+}
+
+/**
+ * Mounts the dashboards' fetch handler on Express or `node:http`: it builds a `Request` from the
+ * Node request (its full URL, every header, the body whether still a stream or already parsed
+ * onto `req.body`) and streams the `Response` back, a chunk at a time and waiting when the socket
+ * is full. When the client goes away the request's signal aborts, which stops the queries it
+ * started.
+ *
+ * ```ts
+ * app.use("/api/dashboards", nodeHandler(dashboards));
+ * ```
+ */
+export function nodeHandler(
+	dashboards: FetchHandler,
+	options: NodeHandlerOptions = {},
+): NodeHandler {
+	const trustProxy = options.trustProxy === true;
+	// The default when the host gives no logger: an error must be seen somewhere.
+	// oxlint-disable-next-line no-console
+	const report = options.onError ?? console.error;
+	return async (req: NodeRequest, res, next) => {
+		const controller = new AbortController();
+		res.once("close", () => {
+			if (!res.writableFinished) controller.abort();
+		});
+		try {
+			const request = toRequest(req, { trustProxy, signal: controller.signal });
+			await writeResponse(await dashboards.handler(request), res, report);
+		} catch (error) {
+			failed(error, res, next, report);
+		}
+	};
+}
