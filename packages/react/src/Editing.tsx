@@ -10,8 +10,13 @@ import { useDashboards } from "./context";
 import type { DraftEditor } from "./draft";
 import { lazyPart } from "./lazy";
 
-/** The widget builder, loaded when an editor first opens it: a viewer who only reads never downloads it. */
-const WidgetBuilder = lazyPart(async () => (await import("./builder/WidgetBuilder")).WidgetBuilder);
+/**
+ * The widget builder, loaded when an editor first opens it: a viewer who only reads never
+ * downloads it. The package exports this one, so a bundler keeps it out of the first load.
+ */
+export const WidgetBuilder = lazyPart(
+	async () => (await import("./builder/WidgetBuilder")).WidgetBuilder,
+);
 
 /** Edit for those who may change the dashboard; while editing, + Add widget instead. */
 export function EditButton({

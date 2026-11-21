@@ -1,3 +1,4 @@
+import { tenantEntry } from "../../model/defaults";
 import { principalTenant } from "../../types/viewer";
 import { assertPlan, type PlanContext } from "../assert";
 import type { EngineInput } from "../types";
@@ -21,5 +22,7 @@ export function checked(ask: Asking): void {
 /** The viewer's tenant by the model's tenant keys, as every request carries it; `{}` with none. */
 export function tenantOf(ask: Asking): Readonly<Record<string, string>> {
 	const values = principalTenant(ask.input.principal);
-	return Object.fromEntries((ask.input.model.tenant?.keys ?? []).map((k) => [k, values[k] ?? ""]));
+	return Object.fromEntries(
+		(ask.input.model.tenant?.keys ?? []).map((k) => [k, tenantEntry(values, k) ?? ""]),
+	);
 }

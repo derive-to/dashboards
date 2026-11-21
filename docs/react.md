@@ -556,7 +556,10 @@ function MyEditor({ id }: { id: string }) {
 | `publish()` | Publish exactly what the preview showed. If someone published in between, the preview refreshes in place and `moved` says so. |
 
 The pieces `<Dashboard>` uses are exported too: `EditBar`, `ReviewPanel`, `HistoryPanel`,
-`VersionBar`, `Panel`, `ChangeList`, `FilterBar`, `Tile`, `WidgetBuilder`, `DrillPanel`.
+`VersionBar`, `Panel`, `ChangeList`, `FilterBar`, `Tile`, `WidgetBuilder`, `DrillPanel`. The
+editing parts (`EditBar`, `ReviewPanel`, `HistoryPanel`, `VersionBar`, `WidgetBuilder`) and
+`DrillPanel` load their code on first mount, so a viewer who only reads never downloads them:
+each draws nothing on the server or until its code arrives.
 
 ## Lists
 

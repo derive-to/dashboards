@@ -105,6 +105,7 @@ A query the engines refuse. The oracle refuses the same ones with `OracleError`.
 | `MEMBER_UNKNOWN` | The query names a member that does not exist. |
 | `MODEL_FILTER_NOT_BOUND` | A source's where holds a viewer value or a variable (the model check refuses it first). |
 | `PICK_INVALID` | A pick names a control the dashboard lacks, or an operator or value the control does not allow. |
+| `QUANTUM_INVALID` | The request's quantum (`cache.quantum`) is not a whole number of seconds, 1 or more; the options schema refuses it at start. |
 | `RANGE_INVALID` | The date range is not valid. |
 | `RECORDS_UNAVAILABLE` | The source reads through a custom data layer that does not serve the rows behind an answer. |
 | `SCOPE_UNFIT` | A dashboard filter names a member the tile's source cannot read. |

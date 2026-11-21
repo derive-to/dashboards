@@ -111,17 +111,21 @@ function checkTenant(
 		return;
 	}
 	for (const key of model.tenant?.keys ?? []) {
-		if (!hasTenantKey(terms, { key, column: tenant.columns[key], principal: ctx.principal })) {
+		if (!hasTenantKey(terms, { key, column: own(tenant.columns, key), principal: ctx.principal })) {
 			fail(`the tenant "${key}" on "${name}"`);
 		}
 	}
 }
 
+/** A tenant record's own entry: a key named `toString` is never the inherited function. */
+const own = (record: Readonly<Record<string, string>>, key: string): string | undefined =>
+	Object.hasOwn(record, key) ? record[key] : undefined;
+
 function hasTenantKey(
 	terms: readonly AccessTerm[],
 	want: { key: string; column: string | undefined; principal: Principal },
 ): boolean {
-	const value = principalTenant(want.principal)[want.key] ?? "";
+	const value = own(principalTenant(want.principal), want.key) ?? "";
 	return (
 		value !== "" &&
 		terms.some(

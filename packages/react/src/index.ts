@@ -6,7 +6,7 @@ import type { ItemFor as ItemsOf } from "./drill/item-type";
 export { bucketName, isRunning } from "./bucket-name";
 export { WidgetPreview } from "./builder/Preview";
 export { type Builder, useBuilder } from "./builder/useBuilder";
-export { WidgetBuilder, type WidgetBuilderProps } from "./builder/WidgetBuilder";
+export type { WidgetBuilderProps } from "./builder/WidgetBuilder";
 export {
 	type ClientOptions,
 	createDashboardsClient,
@@ -44,7 +44,7 @@ export type { DrillMarkProps, TileDrill } from "./drill/props";
 export { type DrillChange, type DrillHistory, drillFrom } from "./drill/state";
 export { type DrillController, type DrillOptions, useDrill } from "./drill/useDrill";
 export { type DrillMessages, ENGLISH_DRILL } from "./drill/words";
-export { EditBar } from "./EditBar";
+export { WidgetBuilder } from "./Editing";
 export { csvOf, exportRows } from "./export/csv";
 export { downloadCsv } from "./export/download";
 export {
@@ -68,11 +68,10 @@ export {
 	formatTick,
 	plotValue,
 } from "./format";
-export { HistoryPanel, VersionBar } from "./History";
 export { formatHeadline } from "./headline";
 export { type CellFormat, type ChartKind, ENGLISH, type Messages } from "./messages";
 export { ChangeList, Panel } from "./Panel";
-export { ReviewPanel } from "./ReviewPanel";
+export { EditBar, HistoryPanel, ReviewPanel, VersionBar } from "./Parts";
 export type { ClientSchemas } from "./read";
 export { answerIds } from "./renderers/entries";
 export {

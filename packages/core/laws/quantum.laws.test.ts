@@ -1,5 +1,6 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { EngineError } from "../src/engine/index";
 import { requestInstant } from "../src/index";
 import { dashOptionIssues } from "../src/schema/index";
 import { MICROS_PER_SECOND } from "../src/time/instant";
@@ -7,7 +8,8 @@ import { INSTANTS } from "../src/time/text-time";
 
 // Law: "now floored to the quantum" has one owner, `requestInstant`. It is the floor of now to a
 // whole quantum, for every instant held and every quantum; a quantum that is not a whole number
-// of seconds, 1 or more, is refused at start by the options schema and never guessed. The server's cache key
+// of seconds, 1 or more, is refused at start by the options schema and never guessed (a caller of
+// the engine that skips the schema meets `EngineError` QUANTUM_INVALID). The server's cache key
 // and the engine both read this instant (`derive-dashboards/test/cache-now.laws.test.ts`).
 
 const moment = (micros: bigint) => ({ epochNanoseconds: micros * 1000n });
@@ -42,7 +44,7 @@ describe("a quantum", () => {
 					requestInstant(new Date(0), q);
 					return true;
 				} catch (error) {
-					return !(error instanceof RangeError);
+					return !(error instanceof EngineError && error.code === "QUANTUM_INVALID");
 				}
 			});
 		expect(thrown).toEqual([]);

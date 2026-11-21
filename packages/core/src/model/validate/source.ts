@@ -1,5 +1,5 @@
 import type { Issue } from "../../types/primitives";
-import { tenantKeys } from "../defaults";
+import { tenantEntry, tenantKeys } from "../defaults";
 import type { Model, SourceDef } from "../types";
 import { drillIssues } from "./drill";
 import { modelFilterIssues } from "./filter";
@@ -103,7 +103,7 @@ function tenantIssues(model: Model, source: SourceDef, path: Path): Issue[] {
 	return [
 		...keys.flatMap((key) =>
 			when(
-				(tenant.columns[key] ?? "") === "",
+				(tenantEntry(tenant.columns, key) ?? "") === "",
 				"TENANT_COLUMN_MISSING",
 				[...path, "columns", key],
 				`No column is given for the tenant key "${key}".`,
