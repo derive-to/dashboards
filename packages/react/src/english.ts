@@ -44,6 +44,7 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 	dashboardSignedOutShown:
 		"Your session may have ended. Showing what was last loaded; sign in again, then reload to update it.",
 	tileNotUpdated: "Not updated for these filters. Sign in again to see it.",
+	tileNotUpdatedYet: "Not updated for these filters yet. Trying again.",
 	shareCopyByHand: "Copy this link to share this view.",
 	dashboardMissing: "This dashboard isn't here. It may not be published yet, or it was removed.",
 	rowsFailed: "These rows could not be loaded.",

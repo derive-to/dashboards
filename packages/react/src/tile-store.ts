@@ -19,6 +19,9 @@ function some<T>(map: ReadonlyMap<string, T>, test: (value: T) => boolean): bool
 	return false;
 }
 
+/** Why a tile still shows an earlier answer: the viewer is signed out, or its request failed. */
+export type Stale = "signedOut" | "failed";
+
 /** The event that asks again for every tile with no answer: a tile's Try again. */
 export const RETRY = "dd-tiles-retry";
 
@@ -77,11 +80,16 @@ export function createTileStore(onDraw: () => void) {
 		/** Whether a sign-in layer turned away some tile's request: the viewer's session may have ended. */
 		signedOut: () => some(failed, turnedAwayTile),
 		/**
-		 * Whether the answer a widget shows is not the one for its key: a sign-in layer turned
-		 * away the request for this key, and the widget still shows the answer to an earlier one.
+		 * Why the answer a widget shows is not the one for its key, when it is not: the request
+		 * for this key got no answer, and the widget still shows the answer to an earlier one.
+		 * The viewer is signed out, or the request never arrived or the server failed it (`failed`),
+		 * which the next try may mend.
 		 */
-		notUpdated: (widgetId: string, key: string) =>
-			!answers.has(key) && last.has(widgetId) && turnedAwayTile(failed.get(key)),
+		stale: (widgetId: string, key: string): Stale | undefined => {
+			const failure = failed.get(key);
+			if (answers.has(key) || !last.has(widgetId) || failure === undefined) return undefined;
+			return turnedAwayTile(failure) ? "signedOut" : "failed";
+		},
 		/**
 		 * Forgets every request that got no answer, so the next refresh asks for them all again:
 		 * when the viewer comes back (focus, online) or presses Try again, a sign-in layer's

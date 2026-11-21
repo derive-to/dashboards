@@ -1231,7 +1231,10 @@ session may have ended. Sign in again, then reload." with its "Try again"; one t
 its answer to the filters picked before has its number and chart dimmed and says "Not updated
 for these filters. Sign in again to see it." (`messages.tileNotUpdated`), and no longer says
 which filters did not reach it, until the viewer comes back to the page and it is asked for
-again. A filter's list of values that found the viewer signed out says "Sign in again to load
+again. A tile whose answer to a new pick did not arrive, or that the server failed, is marked
+the same way and says "Not updated for these filters yet. Trying again."
+(`messages.tileNotUpdatedYet`) until the next try brings it: it never shows the answer to the
+filters before as the answer to these. A filter's list of values that found the viewer signed out says "Sign in again to load
 the values." with no Retry. To send a signed-out viewer to your sign-in page yourself, give
 the client `onSignedOut`:
 

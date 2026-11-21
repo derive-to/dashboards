@@ -153,8 +153,10 @@ export function Span({ result, shared }: { result: Props["result"]; shared?: str
 export const Tile = memo(function Tile(props: Props) {
 	const { messages } = useDashboards();
 	const own = useTileDrill(props.widgetId, props.result);
-	// Its answer is to the filters picked before: a sign-in layer turned away the one for these.
-	const notUpdated = useContext(NotUpdatedContext).has(props.widgetId);
+	// Its answer is to the filters picked before: the one for these did not come, the viewer
+	// being signed out or the request having failed.
+	const stale = useContext(NotUpdatedContext).get(props.widgetId);
+	const notUpdated = stale !== undefined;
 	// Each mark is read with the note, so a value reached by Tab is not heard as the answer to these.
 	const noteId = useId();
 	const drill = useMemo(
@@ -196,7 +198,7 @@ export const Tile = memo(function Tile(props: Props) {
 			<Span result={props.result} shared={props.sharedSpan} />
 			{notUpdated ? (
 				<p id={noteId} className="dd-tile-note dd-not-updated">
-					{messages.tileNotUpdated}
+					{stale === "signedOut" ? messages.tileNotUpdated : messages.tileNotUpdatedYet}
 				</p>
 			) : null}
 			<TileBody
