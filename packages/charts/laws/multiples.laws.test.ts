@@ -8,7 +8,8 @@ import {
 	type Series,
 	type TimeTable,
 } from "../src/index";
-import { cellOf, panelGrid } from "../src/kinds/multiples-grid";
+import { cellOf, columnsOf, panelGrid } from "../src/kinds/multiples-grid";
+import { headRoom } from "../src/kinds/multiples-head";
 import {
 	anySlots,
 	colors,
@@ -216,7 +217,8 @@ const rooms = fc.record({
 
 /** The grid's panels for some series in a room, with how many across asked for when it is. */
 function cellsFor(count: number, room: Box, across: number | undefined) {
-	const grid = panelGrid(count, room, across === undefined ? {} : { across });
+	const columns = columnsOf(count, room.width, across === undefined ? {} : { across });
+	const grid = panelGrid(count, room, { columns, head: headRoom(1) });
 	return { grid, boxes: Array.from({ length: grid.shown }, (_v, i) => cellOf(grid, room, i)) };
 }
 

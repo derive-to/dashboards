@@ -1063,8 +1063,13 @@ see it is, and a tile on its own rows is no taller than what is in it:
   Recharts kit (`RECHARTS_RENDERERS`) sizes its bars by category the same way, 34 pixels a
   row; past the most it draws every row thinner and counts none, so give such a chart a top N.
 - **A number** is as tall as its lines.
-- **A chart over time** (a line, columns, an area, small multiples) has no height of its own:
-  it keeps the rows its tile was given on the grid (`h`).
+- **Small multiples** are as tall as a panel for every series asks, each panel a little wider
+  than tall, up to `--dd-fit-most`. The tile's width says how many panels stand across: two on
+  a phone, so its series are all drawn there too. Past the most, the panels grow lower, and
+  only then is a series left out and named under them. Where a panel's name does not fit beside
+  its value, every panel writes its name on a line of its own and the value under it.
+- **A chart over time** (a line, columns, an area) has no height of its own: it keeps the rows
+  its tile was given on the grid (`h`).
 
 Tiles side by side are as tall as the tallest of them, since they share the grid's rows: a
 short chart beside a long table, or beside two tiles stacked, has bare room under what it

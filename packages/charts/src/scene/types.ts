@@ -236,8 +236,10 @@ export type Scene = {
 	 * want of height, whatever height it was given: what a chart of rows lying down asks for, so a
 	 * box can be as tall as its chart instead of cutting rows or leaving room under them. A grid
 	 * draws no more rows than its marks' budget has cells for (16 a pixel column of its width):
-	 * past that it asks for the rows it draws, and counts the rest however tall it is. Left out by
-	 * a chart that fills whatever height it is given, and by one with no room to draw a row.
+	 * past that it asks for the rows it draws, and counts the rest however tall it is. Small
+	 * multiples ask too: the height at which every series has a panel, each at the shape a panel
+	 * is best at for the columns its width gives. Left out by a chart that fills whatever height
+	 * it is given, and by one with no room to draw a row.
 	 */
 	natural?: number;
 	/**

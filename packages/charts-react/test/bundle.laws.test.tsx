@@ -19,6 +19,7 @@ const PEERS = ["react", "react-dom", "react/jsx-runtime"];
 // The three that name what they left out also hold the search that measures that line a few
 // dozen times for thousands of rows, not once a row.
 // A heat grid also holds its legend and the word over its columns.
+// Small multiples also hold the grid that says how tall a panel for every series is.
 type Own = { charts: readonly string[]; plans: readonly string[]; kB: number };
 
 const TILES: Record<string, Own> = {
@@ -32,7 +33,7 @@ const TILES: Record<string, Own> = {
 	MultiplesTile: {
 		charts: ["multiples", "time", "value", "bars", "row"],
 		plans: ["multiples"],
-		kB: 45.5,
+		kB: 46,
 	},
 	HeatmapTile: { charts: ["grid", "columns", "row"], plans: ["heatmap", "grid"], kB: 33.5 },
 	FunnelTile: {

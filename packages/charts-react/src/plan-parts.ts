@@ -19,6 +19,12 @@ export type Plan = {
 	 * its rows ask it to be: a tile sized by what it holds lets such a chart fit.
 	 */
 	lying?: true;
+	/**
+	 * Whether the chart is small multiples, whose panels say how tall it is: a panel for every
+	 * series at its best shape. A tile sized by what it holds lets it fit as it lets rows lying
+	 * down.
+	 */
+	panels?: true;
 	/** The point behind a hover stop, by the stop's key: a bucket's label, a bar's row key, a grid's cell. */
 	pointOf: (stop: HoverStop) => number | undefined;
 	/**
