@@ -2,7 +2,7 @@ import { answerInvalid, EngineError } from "../../error/refusal";
 import type { Cell } from "../../query/types";
 import { formatTextTime, parseTextTime } from "../../time/instant";
 import type { RecordRows, RecordsAsk } from "../reader";
-import { type Asking, checked, tenantOf } from "./ask";
+import { type Asking, checked, listed, tenantOf } from "./ask";
 import { decodedFrom, inColumn, plainOf } from "./cells";
 import { fieldOf, sourceOf } from "./fields";
 import type { HostCell, ReadField, RecordsRead } from "./request";
@@ -49,7 +49,8 @@ export async function customRecords(ask: Asking, records: RecordsAsk): Promise<R
 		...(page.after === undefined ? {} : { after: page.after }),
 	};
 	checked(ask);
-	const rows = await read(request, ask.context);
+	const answered: unknown = await read(request, ask.context);
+	const rows = listed(answered, request.source.name, "records read");
 	const width = columns.length + request.order.length + request.key.length;
 	if (rows.some((row) => row.length !== width))
 		throw new EngineError(

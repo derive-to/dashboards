@@ -30,6 +30,16 @@ const unknownKeys: z.core.$ZodErrorMap = (issue) => {
 	return known.length === 0 ? named : `${named} The keys here are ${sentence(known)}.`;
 };
 
+/**
+ * Where a problem is, as every schema of input reports it: its path, and for one unknown key
+ * the key itself, so a key unknown at the root is not at `[]`. Several keys stay at their object.
+ */
+export function pathOf(problem: z.core.$ZodIssue): (string | number)[] {
+	const path = problem.path.map((key) => (typeof key === "number" ? key : String(key)));
+	if (problem.code !== "unrecognized_keys" || problem.keys.length !== 1) return path;
+	return [...path, ...problem.keys];
+}
+
 /** An object of exactly these keys: an unknown one is refused, by name, with the key it most likely meant. */
 export function strict<const S extends z.core.$ZodLooseShape>(shape: S) {
 	return z.strictObject(shape, { error: unknownKeys });

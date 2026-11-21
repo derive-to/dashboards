@@ -6,7 +6,7 @@ import { parseDate, parseTextTime } from "../time/instant";
 import type { Issue } from "../types/primitives";
 import { checkPositions } from "./aliases";
 import { withNullOpValues } from "./null-ops";
-import { either, name, strict } from "./strict";
+import { either, name, pathOf, strict } from "./strict";
 
 /**
  * The schemas a query from outside is checked against before anything reads it. Like every
@@ -167,7 +167,7 @@ export function parseWireQuery(input: unknown): ParsedQuery {
 		issues: result.error.issues.map((problem) => ({
 			code: "QUERY_INVALID",
 			message: problem.message,
-			path: problem.path.map((key) => (typeof key === "number" ? key : String(key))),
+			path: pathOf(problem),
 		})),
 	};
 }

@@ -3,6 +3,7 @@ import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { divideExact } from "../src/exact/decimal";
 import { plainDecimal } from "../src/exact/text";
+import { formatsIn, MINUS, writeStyled } from "../src/format/write";
 import { formatExact, parseExact, rowValue, sumLinear } from "../src/index";
 
 /** Exact numbers well past 64 bits, in both signs, and small ones where edge cases live. */
@@ -42,7 +43,7 @@ describe("exact text", () => {
 });
 
 describe("exact division", () => {
-	it("is the nearest value, and on a tie the even one", () => {
+	it("is the nearest value, and on a tie the one farther from zero", () => {
 		fc.assert(
 			fc.property(exact, exact, fc.integer({ min: 0, max: 8 }), (n, d, places) => {
 				const q = divideExact(n, d, places);
@@ -51,10 +52,29 @@ describe("exact division", () => {
 				// |n * 10^places - q * d| is the error times |d|. Nearest: twice it is at most |d|.
 				const error = abs(n * 10n ** BigInt(places) - q * d) * 2n;
 				const nearest = error <= abs(d);
-				const tieIsEven = error !== abs(d) || q % 2n === 0n;
-				return nearest && tieIsEven;
+				const tieAway = error !== abs(d) || abs(q * d) > abs(n * 10n ** BigInt(places));
+				return nearest && tieAway;
 			}),
 			{ numRuns: 5000 },
+		);
+	});
+
+	it("rounds as the screen writes a number to fewer places: one rule wherever a value is cut", () => {
+		const formats = formatsIn("en-US");
+		fc.assert(
+			fc.property(exact, fc.integer({ min: 0, max: 6 }), (n, places) => {
+				const style = {
+					minimumFractionDigits: places,
+					maximumFractionDigits: places,
+					useGrouping: false,
+				};
+				// Written from one more place than shown, so every last digit 5 is a tie.
+				const text = formatExact(n, places + 1);
+				// Decimal text Intl writes exactly; `Writable` types it as a number's text.
+				const written = writeStyled(formats, style, text as `${number}`).replace(MINUS, "-");
+				return written === formatExact(divideExact(n, 10n, 0) ?? 0n, places);
+			}),
+			{ numRuns: 2000 },
 		);
 	});
 });

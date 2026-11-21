@@ -10,6 +10,9 @@ export type Writable = number | `${number}`;
 /** Intl's number format for a style, made once by whoever holds the cache. */
 export type Formats = (style: Intl.NumberFormatOptions) => Intl.NumberFormat;
 
+/** Every number's sign rule, and a tie rounded half away from zero, as exact values are (`exact/decimal.ts`). */
+const EVERY_FORMAT = { signDisplay: "negative", roundingMode: "halfExpand" } as const;
+
 /**
  * Number formats in one locale, each made once: making one costs fifty times a format, and a
  * table or a chart would make one for every cell. The cache is the caller's, never the module's.
@@ -18,8 +21,7 @@ export function formatsIn(locale: string | undefined): Formats {
 	const made = new Map<string, Intl.NumberFormat>();
 	return (style) => {
 		const key = JSON.stringify(style);
-		const format =
-			made.get(key) ?? new Intl.NumberFormat(locale, { signDisplay: "negative", ...style });
+		const format = made.get(key) ?? new Intl.NumberFormat(locale, { ...EVERY_FORMAT, ...style });
 		made.set(key, format);
 		return format;
 	};

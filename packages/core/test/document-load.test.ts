@@ -32,7 +32,11 @@ describe("loading a stored document", () => {
 		expect(loadDocument({ ...doc, futureKey: { kept: true } })).toMatchObject({
 			ok: false,
 			issues: [
-				{ code: "DOCUMENT_INVALID", path: [], message: expect.stringContaining('"futureKey"') },
+				{
+					code: "DOCUMENT_INVALID",
+					path: ["futureKey"],
+					message: expect.stringContaining('"futureKey"'),
+				},
 			],
 		});
 		const ext = { plugin: { v: 2, anything: { kept: true } } };

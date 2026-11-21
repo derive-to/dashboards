@@ -3,7 +3,7 @@ import type { WireQuery } from "../../query/types";
 import { INSTANTS } from "../../time/instant";
 import type { Unread } from "../../value/stored";
 import { spanOf } from "../checks";
-import { type Asking, checked, tenantOf } from "./ask";
+import { type Asking, answer, tenantOf } from "./ask";
 import { intOf } from "./cells";
 import { sourceOf } from "./fields";
 import type { ReadFilter, ReadMeasure } from "./request";
@@ -39,18 +39,14 @@ export async function customUnread(ask: Asking, query: WireQuery): Promise<Unrea
 	if (columns.length === 0) return [];
 	const ranged = rangeWhere(ask.at, query, spanOf(ask.input, query));
 	const counts = columns.map((c) => countsOf(c, ranged));
-	checked(ask);
-	const [row] = await ask.source.answer(
-		{
-			source: sourceOf(ask.at.model, query.source),
-			tenant: tenantOf(ask),
-			calendar: ask.input.calendar,
-			where: factWhere(ask.at, query),
-			dimensions: [],
-			measures: counts.flat(),
-		},
-		ask.context,
-	);
+	const [row] = await answer(ask, {
+		source: sourceOf(ask.at.model, query.source),
+		tenant: tenantOf(ask),
+		calendar: ask.input.calendar,
+		where: factWhere(ask.at, query),
+		dimensions: [],
+		measures: counts.flat(),
+	});
 	// No row: no row the query reads, so none left out.
 	if (row === undefined) return [];
 	let at = 0;

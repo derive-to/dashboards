@@ -203,7 +203,8 @@ export const START_REFUSALS = {
 	DASHBOARD_KEY_DUPLICATE: "Two code dashboards have the same key.",
 	ITEM_LINK_INVALID:
 		"An item link names a source or key part that does not exist, holds a space or control character, or does not start with one / or an http(s) host.",
-	MODEL_INVALID: "The model is not valid; the issues are the model check's.",
+	MODEL_INVALID:
+		"The model is not valid; the issues are the model check's. defineModel throws it as a ModelError.",
 	OPTIONS_INVALID:
 		"An option that does not exist at any depth, or of the wrong type or value: a secret under 32 bytes, a cache quantum that is not a whole number of seconds.",
 	PLUGIN_ID_INVALID: "Two plugins have one id, or a plugin's id is a name the library uses.",

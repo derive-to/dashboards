@@ -1,4 +1,4 @@
-import { type Reading, readValue, type StoredValue } from "../value/stored";
+import { type Reading, readValue, type StoredValue, wholeNumber } from "../value/stored";
 import type { Exact } from "./decimal";
 import { parseExact, plainDecimal } from "./text";
 
@@ -13,13 +13,10 @@ export const OPERAND_LIMIT: Exact = 10n ** 38n;
 
 const unread = (why: string): Reading<Exact> => ({ unread: why });
 
-/** A whole number of minor units: a `bigint`, a safe integer, or digit text past 2^53. */
+/** A whole number of minor units. */
 function minorUnits(value: StoredValue): Reading<Exact> {
-	if (typeof value === "bigint") return { value };
-	if (typeof value === "number")
-		return Number.isSafeInteger(value) ? { value: BigInt(value) } : unread("is not a whole number");
-	if (typeof value === "string" && /^-?\d+$/u.test(value)) return { value: BigInt(value) };
-	return unread("is not a whole number of minor units");
+	const units = wholeNumber(value);
+	return units === undefined ? unread("is not a whole number of minor units") : { value: units };
 }
 
 /** Decimal text, a number or a `bigint`, at most at the declared scale. */
