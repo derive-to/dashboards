@@ -24,7 +24,7 @@ scopes:
 | `/full-audit pr 13 --only ux,perf` | A subset of the reviews |
 
 Each review also runs alone: `/eng-audit`, `/dx-audit`, `/ux-audit`, `/perf-audit`,
-`/spec-audit --spec <ref>`.
+`/spec-audit --spec <ref>`. Before a release, `/security-audit` runs a lightweight security review.
 
 ## What you get
 
