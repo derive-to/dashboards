@@ -2,13 +2,14 @@ import {
 	type ComparisonFields,
 	comparisonsByQuery,
 	DISPLAY_OPTIONS,
-	displayEntryIssues,
 	displayOf,
 	displayOptionsOf,
 	type EntryId,
-	entryAliases,
+	entriesNamed,
+	entryNamed,
 	namesValues,
 	type OptionType,
+	refusedDisplayOptions,
 	SHARED_OPTIONS,
 	type StoredQuery,
 } from "@derive-to/dashboards-core";
@@ -106,29 +107,11 @@ export function offers(kind: string, query: StoredQuery | undefined): Offer[] {
 }
 
 /**
- * The entry of a query a name means, read as the renderers and the server read it: an entry's
- * own id first, else the id its column has in an answer (m1, d1, c1).
+ * The entries an option names, as their own ids; a name the query does not have is left out.
+ * Core reads the names (`entriesNamed`), as the renderers and the server's check do.
  */
-function ownId(query: StoredQuery | undefined, name: string): EntryId | undefined {
-	if (query === undefined) return undefined;
-	const aliases = entryAliases(query);
-	if (aliases.has(name)) return name;
-	return [...aliases].find(([, alias]) => alias === name)?.[0];
-}
-
-/** The names an option holds: its text, or each text of its list. */
-function namesIn(value: unknown): string[] {
-	if (typeof value === "string") return [value];
-	return Array.isArray(value) ? value.filter((name) => typeof name === "string") : [];
-}
-
-/** The entries an option names, as their own ids; a name the query does not have is left out. */
-export function chosen(display: Display, query: StoredQuery | undefined, name: string): EntryId[] {
-	return namesIn(display[name]).flatMap((entry) => {
-		const id = ownId(query, entry);
-		return id === undefined ? [] : [id];
-	});
-}
+export const chosen = (display: Display, query: StoredQuery | undefined, name: string): EntryId[] =>
+	entriesNamed(query, display[name]);
 
 /**
  * Whether a several-entry option, left unset, has the tile fill it for itself: a list row's line
@@ -208,14 +191,18 @@ function ruleAnywhere(name: string): Rule | undefined {
 /** A query before and after a change, and the kind the widget has after it. */
 export type Fit = { kind: string; before: StoredQuery | undefined; after: StoredQuery | undefined };
 
+/** The entry a name means in a query, as core reads it; none with no query. */
+const entryIn = (query: StoredQuery | undefined, name: string) =>
+	query === undefined ? undefined : entryNamed(query, name);
+
 /**
  * A name kept across a change: as it was while it still means the same entry, as that entry's
  * own id when an alias now means another, and none when the entry is gone or may not be named.
  */
 function keptName(name: string, names: Names, fit: Fit): string | undefined {
-	const was = ownId(fit.before, name);
+	const was = entryIn(fit.before, name);
 	if (was === undefined || !entriesFor(names, fit.after).includes(was)) return undefined;
-	return ownId(fit.after, name) === was ? name : was;
+	return entryIn(fit.after, name) === was ? name : was;
 }
 
 /** An option that names entries, after a change; a value of another type is left as it is. */
@@ -247,12 +234,29 @@ function fittedComparisons(value: unknown, fit: Fit): [string, unknown][] {
 	return Object.keys(kept).length === 0 ? [] : [["comparisons", kept]];
 }
 
+/** Whether a kind is one the library draws, whose options core knows whole. */
+const isLibraryKind = (kind: string) => Object.hasOwn(DISPLAY_OPTIONS, kind);
+
+/** Whether some kind the library draws takes an option by this name. */
+const knownAnywhere = (name: string) =>
+	Object.keys(DISPLAY_OPTIONS).some((kind) => Object.hasOwn(displayOptionsOf(kind), name));
+
+/**
+ * Whether an option is one of the library's that this kind of the library's does not take
+ * (colours on a number, comparisons on a bar): core refuses it in a dashboard's own widget, so
+ * it goes with the change. A host's own option, and any option of a host's own kind, is not
+ * the library's to judge.
+ */
+const untaken = (kind: string, name: string) =>
+	isLibraryKind(kind) && knownAnywhere(name) && !Object.hasOwn(displayOptionsOf(kind), name);
+
 /**
  * One option after a change, or none to drop it. Only an option the builder edits is touched:
  * dropped when the kind does not take it, and narrowed to the entries still there when it names
  * some, dropped once none are left. Comparisons are narrowed as core says.
  */
 function fitted(name: string, value: unknown, fit: Fit): [string, unknown][] {
+	if (untaken(fit.kind, name)) return [];
 	if (name === "comparisons") return fittedComparisons(value, fit);
 	const rule = editedRules(fit.kind).find(([own]) => own === name)?.[1];
 	if (rule === undefined) return ruleAnywhere(name) === undefined ? [[name, value]] : [];
@@ -264,19 +268,19 @@ function fitted(name: string, value: unknown, fit: Fit): [string, unknown][] {
 /** The display without each option core still refuses for naming what is no value of the query. */
 function withoutRefused(display: Display, fit: Fit): Display {
 	const queries = fit.after === undefined ? {} : { main: fit.after };
-	const widget = { kind: fit.kind, title: "", queries, display };
-	const refused = new Set(displayEntryIssues(widget, []).map((issue) => String(issue.path[0])));
-	if (refused.size === 0) return display;
-	return Object.fromEntries(Object.entries(display).filter(([name]) => !refused.has(name)));
+	const refused = refusedDisplayOptions({ kind: fit.kind, title: "", queries, display });
+	if (refused.length === 0) return display;
+	return Object.fromEntries(Object.entries(display).filter(([name]) => !refused.includes(name)));
 }
 
 /**
- * The display after the query or the kind changed. An option the builder edits is dropped when
- * the kind does not take it, and narrowed to the entries the query still has; comparisons go
- * where core refuses them for the query, or when the source changed; then whatever core's check
- * of the names of values still refuses is dropped. What the builder does not edit (a host's own
- * option, colours) stays exactly as it was. Core's checks that need the model (a comparison by a
- * field no drill may read) are left to the server.
+ * The display after the query or the kind changed. An option of the library's is dropped when
+ * the kind does not take it (colours and comparisons among them), and one that names entries is
+ * narrowed to the entries the query still has; comparisons go where core refuses them for the
+ * query, or when the source changed; then whatever core's check of the names of values still
+ * refuses is dropped. A host's own option stays exactly as it was, and so do colours on a kind
+ * that takes them. Core's checks that need the model (a comparison by a field no drill may
+ * read) are left to the server.
  */
 export function pruned(display: Display, fit: Fit): Display {
 	const fittedDisplay = Object.fromEntries(

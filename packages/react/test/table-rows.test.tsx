@@ -90,6 +90,22 @@ function boxBy(widths: { columns: number; tight: number; inside: number }) {
 	vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(widths.inside);
 }
 
+/**
+ * A browser's box `inside` wide, around columns that need 900 as they are and 600 tighter; each
+ * measure of the tighter layout notes the box it was drawn in.
+ */
+function noting(tried: number[], inside: number) {
+	vi.restoreAllMocks();
+	vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function needs(
+		this: HTMLElement,
+	) {
+		const tight = this.querySelector<HTMLElement>("table")?.dataset["layout"] === "tight";
+		if (tight) tried.push(inside);
+		return Math.max(inside, tight ? 600 : 900);
+	});
+	vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(inside);
+}
+
 /** What the table shows of its layout: whether it is cards, its sort buttons, the column names written in its first row, and what its cells say they are. */
 const layout = () => {
 	const table = screen.getByRole("table");
@@ -430,21 +446,30 @@ describe("a table whose columns do not fit its tile", () => {
 		expect(screen.getByRole("table").dataset.layout).toBe("cards");
 	});
 
-	it("does not try tighter where the columns are far wider than the box: each try is a whole layout of the rows", () => {
-		// Tighter saves about a fifth. Columns of 900 in a box of 426 were drawn tight, measured,
-		// and only then given up: one more draw and layout on every answer.
-		const drawn = new Set<string | undefined>();
-		vi.restoreAllMocks();
-		vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function needs(
-			this: HTMLElement,
-		) {
-			drawn.add(this.querySelector<HTMLElement>("table")?.dataset["layout"]);
-			return 900;
-		});
-		vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(426);
+	it("tries tighter however much wider the columns are: long words that break save more than any share", () => {
+		// Offer type, Region, Count with long regions: 510 as columns, 340 once their words break.
+		// Tighter was tried only for columns up to a third too wide, so this table became cards.
+		boxBy({ columns: 510, tight: 340, inside: 340 });
 		render(tileOf(answer));
+		expect(screen.getByRole("table").dataset.layout).toBe("tight");
+	});
+
+	it("draws tighter once to find out, not again in every box it then has", () => {
+		const tried: number[] = [];
+		const box = (inside: number) => {
+			noting(tried, inside);
+		};
+		box(426);
+		const view = render(tileOf(answer));
 		expect(screen.getByRole("table").dataset.layout).toBe("cards");
-		expect(drawn.has("tight")).toBe(false);
+		expect(new Set(tried)).toEqual(new Set([426]));
+		// Narrower and wider boxes that still cannot hold 600: what is known says so, with no draw.
+		box(380);
+		view.rerender(tileOf(answer));
+		box(560);
+		view.rerender(tileOf(answer));
+		expect(screen.getByRole("table").dataset.layout).toBe("scroll");
+		expect(new Set(tried)).toEqual(new Set([426]));
 	});
 
 	it("comes back from cards to tighter columns when the box has the room they took", () => {
@@ -513,5 +538,73 @@ describe("a table's bars and shading", () => {
 		cleanup();
 		render(tile({ rows, display: { bars: ["m1"], heat: ["m2"] }, queries: OWN_IDS }));
 		expect(drawn()).toEqual({ bars: 2, shaded: 2 });
+	});
+});
+
+/**
+ * A box as a browser measures one: what is in it never reads narrower than the box, so a table
+ * that fits reads as wide as its box, whatever its columns need.
+ */
+function browserBox(needs: { columns: number; tight: number }, inside: number) {
+	vi.restoreAllMocks();
+	vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function wide(
+		this: HTMLElement,
+	) {
+		const drawn = this.querySelector<HTMLElement>("table")?.dataset["layout"];
+		return Math.max(inside, drawn === "tight" ? needs.tight : needs.columns);
+	});
+	vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(inside);
+}
+
+describe("law: a table's layout is its box's width's alone", () => {
+	// Columns that need 511 as they are and 430 tighter, in boxes either side of each.
+	const NEEDS = { columns: 511, tight: 430 };
+	const WIDTHS = [300, 420, 440, 505, 520, 700];
+	const answer = { columns, rows: long(2) };
+	const drawnAs = () => screen.getByRole("table").dataset["layout"] ?? "columns";
+
+	/** The layout in a box first drawn at this width. */
+	const alone = (inside: number) => {
+		browserBox(NEEDS, inside);
+		render(tileOf(answer));
+		const fit = drawnAs();
+		cleanup();
+		return fit;
+	};
+
+	/** The layout at the last of some widths, the box having had each before it in turn. */
+	const after = (path: readonly number[]) => {
+		browserBox(NEEDS, path[0] ?? 0);
+		const view = render(tileOf(answer));
+		for (const inside of path.slice(1)) {
+			browserBox(NEEDS, inside);
+			view.rerender(tileOf(answer));
+		}
+		const fit = drawnAs();
+		cleanup();
+		return fit;
+	};
+
+	/** Whether a box that had two widths before its last is drawn another way than one first drawn at the last. */
+	const differs = (path: { first: number; second: number; last: number }) =>
+		after([path.first, path.second, path.last]) !== alone(path.last);
+
+	it("is, at each width, what the columns' own needs say", () => {
+		expect(WIDTHS.map((inside) => alone(inside))).toEqual([
+			"cards",
+			"cards",
+			"tight",
+			"tight",
+			"columns",
+			"columns",
+		]);
+	});
+
+	it("is the same whichever widths the box had before: wider, narrower, or both", () => {
+		const paths = WIDTHS.flatMap((first) =>
+			WIDTHS.flatMap((second) => WIDTHS.map((last) => [first, second, last] as const)),
+		);
+		const differing = paths.filter(([first, second, last]) => differs({ first, second, last }));
+		expect(differing.slice(0, 5)).toEqual([]);
 	});
 });

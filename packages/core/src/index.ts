@@ -127,7 +127,13 @@ export {
 } from "./query/filter";
 export { changeOf, type FormulaRef, formulaRefs, shareOf } from "./query/formulas";
 export { isDateRange, isValuePick, pickProblem } from "./query/picks";
-export { type Alias, entryAliases, QueryReferenceError, toWire } from "./query/to-wire";
+export {
+	type Alias,
+	entryAliases,
+	entryNamed,
+	QueryReferenceError,
+	toWire,
+} from "./query/to-wire";
 export type {
 	CalcAlias,
 	CalcEntry,

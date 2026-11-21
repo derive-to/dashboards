@@ -102,6 +102,14 @@ describe("a list whose rows end in a time", () => {
 		expect(under?.split("Nov 3, 2026")).toHaveLength(2);
 	});
 
+	it("draws no line under a name where there is nothing to write on it", () => {
+		// The time is the row's end and the name its title: an empty line was drawn all the same,
+		// a box for a host that styles the line with padding or a border.
+		const { container } = render(tile("d2"));
+		expect(container.querySelectorAll(".dd-lines-title")).toHaveLength(2);
+		expect(container.querySelectorAll(".dd-lines-sub")).toHaveLength(0);
+	});
+
 	it("writes under the name every other group but those the row already shows, whichever group is the name", () => {
 		// The second group named as the title: the line under it was that same group again.
 		const { container } = render(

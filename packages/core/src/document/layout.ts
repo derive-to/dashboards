@@ -4,8 +4,9 @@ import type { CommandBody, Doc, LayoutItem, Tab } from "./types";
 export const GRID_COLUMNS = 12;
 
 /**
- * The most characters a title holds: a dashboard's, a widget's, a tab's. The command schema
- * refuses a longer one, and a field that takes a title takes no more.
+ * The most characters a title holds: a dashboard's, a widget's, a tab's. Every command that
+ * sets a title refuses a longer one, and a field a title is typed in takes no more. A document
+ * read from storage or made in code is not held to it: what was once kept is not refused.
  */
 export const TITLE_MOST = 500;
 const MAX_HEIGHT = 48;

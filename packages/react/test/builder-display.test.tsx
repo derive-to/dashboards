@@ -201,6 +201,19 @@ describe("an option a change cleared", () => {
 });
 
 const KEPT = { colors: { Tasks: "#7c3aed" }, comparisons: { done: ["task.priority"] }, mine: [1] };
+
+/**
+ * What of `KEPT` each kind keeps: a host's own option always, and an option of the library's
+ * only where the kind takes it (comparisons on a table, colours on a chart or a number). A host's own
+ * kind keeps them all, since its options are its own.
+ */
+const KEPT_BY: Readonly<Record<string, Display>> = {
+	table: { comparisons: KEPT.comparisons, mine: KEPT.mine },
+	// A number draws its course beside it, in the colours it is given.
+	number: { colors: KEPT.colors, mine: KEPT.mine },
+	list: { mine: KEPT.mine },
+	pie: KEPT,
+};
 const without = (query: StoredQuery, change: Partial<StoredQuery>): StoredQuery => ({
 	...query,
 	...change,
@@ -258,19 +271,28 @@ describe("keeping a display valid as the query and the kind change", () => {
 			{ keepDateRange: true },
 		],
 	])(
-		"%s, keeping colours, comparisons and a host's own option",
+		"%s, keeping a host's own option, and the library's where the kind takes them",
 		(_, display, after, kind, expected) => {
 			const fit = { kind, before: QUERY, after };
-			expect(pruned({ ...display, ...KEPT }, fit)).toEqual({ ...expected, ...KEPT });
+			expect(pruned({ ...display, ...KEPT }, fit)).toEqual({ ...expected, ...KEPT_BY[kind] });
 		},
 	);
 
+	it.each([
+		["bar", { colors: KEPT.colors }],
+		["line", { colors: KEPT.colors }],
+		["table", { comparisons: KEPT.comparisons }],
+		["list", {}],
+	])("a %s keeps of colours and comparisons what core takes on it", (kind, expected) => {
+		const { mine: _own, ...library } = KEPT;
+		expect(pruned(library, { kind, before: QUERY, after: QUERY })).toEqual(expected);
+	});
+
 	it("drops comparisons once the query groups by nothing: the server refuses a table of them with no group", () => {
 		const after = without(QUERY, { dimensions: [] });
-		const { comparisons: _gone, ...rest } = KEPT;
 		expect(pruned({ compact: true, ...KEPT }, { kind: "table", before: QUERY, after })).toEqual({
 			compact: true,
-			...rest,
+			mine: KEPT.mine,
 		});
 	});
 
@@ -301,7 +323,7 @@ const MADE_IN_CODE = {
 	kind: "table",
 	title: "Tasks",
 	queries: { main: QUERY },
-	display: { bars: ["count"], heat: ["share"], full: true, ...KEPT },
+	display: { bars: ["count"], heat: ["share"], full: true, ...KEPT_BY["table"] },
 } as unknown as Widget;
 
 describe("the display in the builder's state", () => {
@@ -325,7 +347,7 @@ describe("the display in the builder's state", () => {
 
 	it("prunes on removing a measure, a group and a calc, and on changing kind", () => {
 		// With its only group gone the table groups by nothing, and its comparisons go with it.
-		const { comparisons: _gone, ...others } = KEPT;
+		const others = { mine: KEPT.mine };
 		let state = base.emptyBuilder(MADE_IN_CODE);
 		state = ops.removeGroup(META, state, "status");
 		expect(state.display).toEqual({ bars: ["count"], heat: ["share"], full: true, ...others });

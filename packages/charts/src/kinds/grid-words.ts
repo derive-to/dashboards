@@ -85,8 +85,12 @@ function endOf(
 		(value) => measure.text(way * value),
 	);
 	if (end === undefined) return undefined;
-	const written = writtenAt(data, end.at) ?? measure.text(end.value);
-	return `${way > 0 ? "Highest" : "Lowest"}: ${end.row.label} · ${end.column.label}, ${written}`;
+	// A cell is written in the host's own words where it gives them, and it is by what is written
+	// that a cell reads alone: among cells written alike none is named, whatever their values.
+	const written = (cell: Valued[number]) => writtenAt(data, cell.at) ?? measure.text(cell.value);
+	const words = written(end);
+	if (cells.some((cell) => cell !== end && written(cell) === words)) return undefined;
+	return `${way > 0 ? "Highest" : "Lowest"}: ${end.row.label} · ${end.column.label}, ${words}`;
 }
 
 /** The grid in words: what it is of, its rows and how many have room, its columns, its highest and lowest cells, and how many cells are empty. */
@@ -111,10 +115,16 @@ export function describeGrid(data: GridData, at: Wording & { shown: number }): s
 	);
 }
 
-/** How the grid's one-cell stops are read as a table and traversed by keyboard. */
-export function matrixOf(data: GridData, rows: readonly Named[], heading: string) {
+/** The words that head a grid's table: what its values are, and the words over its rows and columns. */
+type Heads = { heading: string; down: string | undefined; across: string | undefined };
+
+/**
+ * How the grid's one-cell stops are read as a table and traversed by keyboard. The table is
+ * headed as the picture is: the word over the rows' names and the word over the columns'.
+ */
+export function matrixOf(data: GridData, rows: readonly Named[], heads: Heads) {
 	return {
-		heading,
+		...heads,
 		rowMajor: true,
 		rows: rows.map((row) => ({ key: keyOf(row), label: row.label })),
 		columns: data.columns.map((column) => ({

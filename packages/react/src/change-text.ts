@@ -1,4 +1,4 @@
-import { currencyOf, MINUS, type ResultCell, type ResultColumn } from "@derive-to/dashboards-core";
+import { currencyOf, type ResultCell, type ResultColumn, signOf } from "@derive-to/dashboards-core";
 import { formatCell, plotValue, writerIn } from "./format";
 import type { CellFormat, Messages } from "./messages";
 import { exactDigits } from "./renderers/exact";
@@ -24,11 +24,15 @@ const LEAST_HUNDREDTH = 0.005;
 const pointsOf = (size: number, column: Pick<ResultColumn, "fraction">) =>
 	Math.abs(size) * (column.fraction === true ? 100 : 1);
 
-/** A number of points to at most so many places after the point ("2.2 pts"). */
-const pointsTo = (places: number, points: number, { locale, messages }: Format) =>
-	messages.changePoints(
-		writerIn(locale).styled({ minimumFractionDigits: 0, maximumFractionDigits: places }, points),
-	);
+/** The digits of a number written to at most so many places after the point. */
+const upTo = (most: number): Intl.NumberFormatOptions => ({
+	minimumFractionDigits: 0,
+	maximumFractionDigits: most,
+});
+
+/** A number of points written by some rule of digits ("2.2 pts"). */
+const pointsTo = (digits: Intl.NumberFormatOptions, points: number, format: Format) =>
+	format.messages.changePoints(writerIn(format.locale).styled(digits, points));
 
 /**
  * The size of a rate's change in points as a reader takes it in ("4.1 pts"): to a tenth of a
@@ -42,9 +46,9 @@ export function pointsText(
 	format: Format,
 ): string {
 	const points = pointsOf(size, column);
-	if (points >= LEAST_TENTH) return pointsTo(1, points, format);
-	if (points >= LEAST_HUNDREDTH) return pointsTo(2, points, format);
-	return format.messages.changeUnder(pointsTo(2, 0.01, format));
+	if (points >= LEAST_TENTH) return pointsTo(upTo(1), points, format);
+	if (points >= LEAST_HUNDREDTH) return pointsTo(upTo(2), points, format);
+	return format.messages.changeUnder(pointsTo(upTo(2), 0.01, format));
 }
 
 /**
@@ -140,22 +144,11 @@ export function amountExact(size: ResultCell, column: ResultColumn, format: AsIt
 }
 
 /**
- * The size of a rate's change in points for a column of changes, where every row is a number
- * and none is words: to a tenth, and a smaller one to its first figure (0.04 pts, 0.001 pts),
- * never in the figures of a float (1E−7 pts). None at all is "0 pts".
- */
-function pointsFigure(size: number, column: Pick<ResultColumn, "fraction">, format: Format) {
-	const points = pointsOf(size, column);
-	const digits =
-		points >= LEAST_TENTH
-			? { minimumFractionDigits: 0, maximumFractionDigits: 1 }
-			: { maximumSignificantDigits: 1 };
-	return format.messages.changePoints(writerIn(format.locale).styled(digits, points));
-}
-
-/**
  * A change with its sign, written as the line it is a change of: "−4.1 pts" of a rate,
- * "+$121.50" of an amount, "+6" of a count. No change at all has no sign.
+ * "+$121.50" of an amount, "+6" of a count. No change at all has no sign. A rate's change is in
+ * points, every row a number and none words: to a tenth, and a smaller one to its first figure
+ * (0.04 pts, 0.001 pts), never in the figures of a float (1E−7 pts). The sign is the number
+ * writer's, by the one rule for a change (core's `signOf`), so it stands where the locale puts it.
  */
 export function signedChange(
 	change: ResultCell,
@@ -167,8 +160,9 @@ export function signedChange(
 	// to write: it is written as any cell of no number is.
 	if (line?.format !== "percent" || size === undefined || !Number.isFinite(size))
 		return formatCell(change, { ...line, signed: true }, format);
-	const text = pointsFigure(size, line, format);
-	return size === 0 ? text : `${size > 0 ? "+" : MINUS}${text}`;
+	const points = pointsOf(size, line);
+	const digits = points >= LEAST_TENTH ? upTo(1) : { maximumSignificantDigits: 1 };
+	return pointsTo({ ...digits, ...signOf({ signed: true }) }, Math.sign(size) * points, format);
 }
 
 /** Whether a change was for the better or the worse, as `wentFor` says it. */

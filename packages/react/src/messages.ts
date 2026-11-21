@@ -78,6 +78,8 @@ export type Messages = ReviewMessages &
 		 * for the filters picked now did not arrive or the server failed it: it is asked for again.
 		 */
 		tileNotUpdatedYet: string;
+		/** Said once for the whole dashboard, to a screen reader: how many tiles are not updated yet. */
+		tilesNotUpdatedYet: (tiles: number) => string;
 		/** Share, where the clipboard is refused: the line over the link to copy by hand. */
 		shareCopyByHand: string;
 		/** A dashboard this viewer cannot find: never published, removed, or not shared with them. */
@@ -230,7 +232,7 @@ export type Messages = ReviewMessages &
 		/** The field a tab's name is edited in, and what it says when left empty. */
 		tabName: string;
 		tabNameEmpty: string;
-		/** What the name field says of a name another tab already has. */
+		/** What the name field says of a name another tab already has, with that tab's name as it writes it. */
 		tabNameTaken: (title: string) => string;
 		/** Screen-reader name of the button that opens a tab's menu, which says which tab. */
 		tabOptions: (title: string) => string;
@@ -241,6 +243,8 @@ export type Messages = ReviewMessages &
 		removeTab: string;
 		/** Remove tab while it asks, naming the tab and how many tiles go with it. */
 		removeTabAsk: (title: string, tiles: number) => string;
+		/** What Remove tab reads while its question is asked: the answer that removes the tab. */
+		removeTabYes: string;
 		/** Why the only tab cannot be removed. */
 		lastTab: string;
 		/** The button that confirms a discard, so it never reads the same as the one that asked. */

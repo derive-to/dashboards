@@ -618,8 +618,25 @@ The pieces `<Dashboard>` uses are exported too: `EditBar`, `ReviewPanel`, `Histo
 a table's bars, shading and closer rows, a list row's parts and link, a bar's mark to read
 against, an area's shares, small multiples' own scales, amounts in full, the tile's own dates
 and what it says with no data. It offers only the entries the server lets each option name,
-and drops an option whose entry is removed from the query or that a new kind does not take. A
-widget's colours, a table's comparisons and a host's own `display` keys are kept as they are.
+and drops an option whose entry is removed from the query or that a new kind does not take:
+colours go with a change to a kind that draws none, and a table's comparisons with a change to
+any other kind, or where the server would refuse them. So the widget it saves, copied as JSON
+into a dashboard in code, starts. A host's own `display` keys are kept as they are, and a
+host's own kind keeps every option but the ones the builder edits for other kinds.
+
+An editor of your own reads the same rules, from `derive-dashboards/core`, so it never restates
+them:
+
+| Export | What it says |
+| --- | --- |
+| `displayOptionsOf(kind)` | A kind's options and each one's type (`"boolean"`, `"text"`, `"texts"`, `"colors"`, `"comparisons"`). A kind the library does not draw, a misspelt one among them, has only the shared options: check the kind against `DISPLAY_OPTIONS` first. |
+| `SHARED_OPTIONS` | The names of the options every kind takes. |
+| `namesValues(kind, option)` | Whether an option names a measure or a calc of the widget's query. |
+| `entryNamed(query, name)`, `entriesNamed(query, value)` | The entry a name means, and the entries an option's value names, read as the tiles and the server read them: an entry's own id first, else the id its column has in an answer. |
+| `comparisonsByQuery(query, comparisons)` | Whether a table's query takes comparisons at all, and which of them it refuses. |
+| `refusedDisplayOptions(widget)` | The options that name what is no value of the widget's query. |
+| `TITLE_MOST` | The most characters a dashboard's, a widget's or a tab's title holds. |
+| `signOf(column)` | The `Intl.NumberFormat` sign option a column's numbers are written with, for a number writer of your own. |
 
 ## Lists
 
@@ -731,8 +748,10 @@ percent is whole from 10%, has one decimal down to 0.5%, and keeps its first two
 that (0.06%). An axis tick has three figures, short (1.25K, $1.5M); money stays short at any
 size ($15,000T), where a plain number past a thousand trillion is written by its power of ten.
 Every negative is written with a true minus (−12.5, −$205.35), in the place the locale writes
-its sign. A change (a calc that reads the period before, `signed` on its column) is written
-with its sign whatever it is a change of: +3.2%, +2.32, +$340.03, and nothing as 0.
+its sign. A change (a calc that reads the period before) is written with its sign whatever it
+is a change of: +3.2%, +2.32, +$340.03, and nothing as 0. An answer's column says so as
+`signed: true`, beside its `format` and not inside it, so a column of your own writes a change
+with `formatCell(2.32, { ...column, signed: true }, props)`.
 `formatCell`, `formatTick` and `formatHeadline` follow both rules.
 Naming the query's one calc as `secondary` leaves the measure large. A change against the
 period before (a calc that reads `previous`) is written once, under the number: it is not
@@ -765,8 +784,9 @@ not repeat down the column; they are the cell's `title` and what a screen reader
 A column of amounts or plain numbers is set in whole units, as a headline is, when every value
 in it is a thousand or more (or nothing): "$821,016" over "$326,403", and a total that reads
 as the headline above it does. The value in full is the cell's `title` once the pointer is over it, and a CSV keeps every
-digit. A column with any smaller amount keeps its cents throughout, so no small amount loses
-its own and no column is ragged; percents, durations and a currency written to three places
+digit. A column with any smaller amount is not rounded at all, so no small amount loses its
+cents and no amount is whole beside one that is not: each is written as a cell writes it
+anywhere, an amount with no cents without them ($1,200 beside $19.99); percents, durations and a currency written to three places
 are written as everywhere. `display.full: true` writes every column in full. A cell of a
 column of changes (a calc that reads `previous`) whose calc says which way is better is marked
 `data-better="true"` or `"false"` by its own sign and drawn in the good or the danger colour,
@@ -929,7 +949,7 @@ What a chart does not draw is named under it, never dropped without a word: a va
 second unit, the measures after the first on a chart of one value, a row with no time bucket.
 A chart with no drawable values displays the widget's `display.empty` or the dashboard's `noData` message. If the plot needs more room, the tile asks the viewer to enlarge it. In a share chart, a period with zero total has no percentage. When every total is zero, the tile draws the original zeros.
 
-The small-multiples table has a row per period and a column per visible panel. Heatmaps use the same row and column headings on screen and in the accessible table. A heatmap draws a legend under its rows, from its least value to its most, whether or not its cells have room for their numbers; a narrow tile starts it at the picture's edge, under the row names, then drops the measure's name from it, then the whole legend. Its two numbers are written short, as an axis tick is, or in full where short they would read alike; a range of one value has no legend. Its summary names the highest and the lowest cell, each where one cell alone reads so. A heatmap by two fields writes the second field's name over its columns; over time the columns are dates and have no such word. Arrow keys move in both directions across the grid. Day and week labels include the year when the chart crosses a year boundary.
+The small-multiples table has a row per period and a column per visible panel. Heatmaps use the same row and column headings on screen and in the accessible table, the words over the rows' names and over the columns' among them. A heatmap's cells write their numbers short, or in full where short two different values would read alike and every cell has the room. A heatmap draws a legend under its rows, from its least value to its most, whether or not its cells have room for their numbers; a narrow tile starts it at the picture's edge, under the row names, then drops the measure's name from it, then the whole legend. Its two numbers are written short, as an axis tick is, or in full where short they would read alike; a range of one value has no legend. Its summary names the highest and the lowest cell, each where one cell alone reads so. A heatmap by two fields writes the second field's name over its columns, and names every column even where the names must be cut to fit (the whole name is the cut one's title); over time the columns are dates, have no such word, and are named by the first and the last where they do not all fit. Arrow keys move in both directions across the grid. Day and week labels include the year when the chart crosses a year boundary.
 
 Known gaps: past six series a chart's colours repeat (limit a split with `limit` and `other`);
 a name written right to left beside a value can draw the value's sign on the wrong side in an
@@ -966,6 +986,11 @@ A grid (`gridChart`) reads its rows, its columns and a value for each pair, and 
 for each side:
 
 ```tsx
+import { gridChart, measure, renderSvg, tableMeasure } from "derive-dashboards/charts";
+
+const rate = measure("Save rate", { percent: true });
+const env = { width: 400, height: 240, measure: tableMeasure };
+
 const grid = gridChart(
 	{
 		rows: [{ label: "1" }, { label: "3" }],
@@ -978,6 +1003,7 @@ const grid = gridChart(
 	{ measure: rate, rowTitle: "Length, months", columnTitle: "Discount, %" },
 	env,
 );
+const svg = renderSvg(grid);
 ```
 
 `rowTitle` stands over the rows' names and `columnTitle` on a line of its own over the columns',
@@ -1090,7 +1116,7 @@ The editor's tab strip and the widget builder's Options have words of their own,
 | `tabName`, `tabNameEmpty`, `tabNameTaken(title)` | The name field a tab becomes while it is renamed, and what it says of an empty name or of a name another tab has. |
 | `tabOptions(title)` | The name of the menu button on each tab. |
 | `renameTab`, `moveTabLeft`, `moveTabRight`, `removeTab` | The menu's items. |
-| `removeTabAsk(title, tiles)`, `lastTab` | The question before a tab and its tiles are removed, and why the only tab cannot be. |
+| `removeTabAsk(title, tiles)`, `removeTabYes`, `lastTab` | The question before a tab and its tiles are removed, what the Remove item reads while it asks ("Yes, remove"), and why the only tab cannot be. |
 | `optionNames`, `optionHelp` | A short name and a line of help for each display option the builder sets, by the option's name (`{ secondary: "Second figure" }`). Give only the ones you translate: the rest stay English. |
 | `optionAutomatic`, `optionNone` | A one-entry option's first choice: the tile picks for itself, or shows nothing there. |
 | `nothingToSet` | Said for a kind with no option of its own. |
@@ -1281,7 +1307,8 @@ for these filters. Sign in again to see it." (`messages.tileNotUpdated`), and no
 which filters did not reach it, until the viewer comes back to the page and it is asked for
 again. A tile whose answer to a new pick did not arrive, or that the server failed, is marked
 the same way and says "Not updated for these filters yet. Trying again."
-(`messages.tileNotUpdatedYet`) until the next try brings it: it never shows the answer to the
+(`messages.tileNotUpdatedYet`) until its own answer is in, and the dashboard says how many
+tiles are so once, to a screen reader (`messages.tilesNotUpdatedYet(tiles)`): it never shows the answer to the
 filters before as the answer to these. A filter's list of values that found the viewer signed out says "Sign in again to load
 the values." with no Retry. To send a signed-out viewer to your sign-in page yourself, give
 the client `onSignedOut`:

@@ -91,7 +91,11 @@ export function gridChart(given: GridData, options: GridOptions, env: Env): Scen
 		hover: {
 			snap: "nearest",
 			stops: stopsOf(layout, data, at),
-			matrix: matrixOf(data, layout.kept, measure.label),
+			matrix: matrixOf(data, layout.kept, {
+				heading: measure.label,
+				down: options.rowTitle,
+				across: options.columnTitle,
+			}),
 		},
 	};
 }
