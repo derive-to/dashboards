@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ChartInputError, gridChart, type Named, type Scene } from "../src/index";
+import { fromJanuary } from "../laws/every-kind-cases";
+import { ChartInputError, gridChart, type Named, type Scene, type TimeX } from "../src/index";
 import { LINE, TEXT } from "../src/theme";
 import { count, env, first, of, sized, usd } from "./helpers";
 
@@ -248,5 +249,52 @@ describe("a grid's legend in a narrow picture", () => {
 
 	it("is not drawn where even the whole width has no room for its numbers", () => {
 		expect(legend(weekly(60))).toEqual([]);
+	});
+});
+
+describe("a grid's column names where they do not fit their columns", () => {
+	/** Two regions down and some plans across, in a phone's tile. */
+	const byPlan = (plans: readonly string[], time?: TimeX) =>
+		gridChart(
+			{
+				rows: labelled(["EU", "US"]),
+				columns: labelled(plans),
+				values: [plans.map((_p, i) => i + 1), plans.map((_p, i) => i + 5)],
+			},
+			{ measure: usd, columnTitle: "Plan", ...(time === undefined ? {} : { time }) },
+			sized(300, 260),
+		);
+	/** The names over the columns: what each shows, and its whole name. */
+	const names = (scene: Scene) =>
+		of(scene, "column", "text")
+			.filter((node) => (node.full ?? node.text) !== "Plan")
+			.map((node) => ({ shown: node.text, whole: node.full ?? node.text }));
+
+	it("names every column of a grid by two fields, each cut to its column, its whole name kept", () => {
+		const plans = ["Basic", "Enterprise plus", "Professional", "Tiny"];
+		const drawn = names(byPlan(plans));
+		expect(drawn.map((name) => name.whole)).toEqual(plans);
+		expect(drawn.filter((name) => name.shown !== name.whole).map((name) => name.whole)).toEqual([
+			"Enterprise plus",
+			"Professional",
+		]);
+		expect(drawn.every((name) => name.shown.replace("…", "").length >= 3)).toBe(true);
+	});
+
+	it("names the first and the last alone where two cut names would read alike", () => {
+		const plans = ["Basic", "Enterprise plus", "Enterprise max", "Tiny"];
+		expect(names(byPlan(plans)).map((name) => name.whole)).toEqual(["Basic", "Tiny"]);
+	});
+
+	it("names the first and the last alone where a column has no room for three letters", () => {
+		const plans = Array.from({ length: 12 }, (_v, i) => `Enterprise ${String(i)}`);
+		expect(names(byPlan(plans)).map((name) => name.whole)).toEqual([plans[0], plans.at(-1)]);
+	});
+
+	it("names the first and the last date alone over time: a date cut short says no date", () => {
+		const months = fromJanuary([[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]]).x;
+		const plans = months.buckets.map((bucket) => `${bucket.label} of the year`);
+		const drawn = names(byPlan(plans, months));
+		expect(drawn.length).toBeLessThanOrEqual(2);
 	});
 });
