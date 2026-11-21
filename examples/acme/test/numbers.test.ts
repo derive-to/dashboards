@@ -61,7 +61,11 @@ async function one(text: string, params: unknown[] = []): Promise<unknown[]> {
 
 const rowsOf = async (person: string, at: string) => (await tile(person, at)).rows;
 const int = (v: unknown) => ({ t: "int", v: String(v) });
-const dec = (v: unknown) => (v === null ? null : { t: "decimal", v: String(v) });
+/** An exact amount a hand query returned, or none: written out before the check for none, while it is still any value. */
+function dec(v: unknown) {
+	const text = String(v);
+	return v === null ? null : { t: "decimal", v: text };
+}
 const TASKS = "task t JOIN project p ON p.id = t.project_id";
 const ALL = { mark: "all" };
 
