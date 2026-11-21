@@ -138,7 +138,7 @@ not fit the schema stops the server at start, with every problem named: a key it
 any depth, is one (a `lock` at the root rather than in `scope` says `Unknown key "lock"`, and
 `scope.locks` says `Did you mean "lock"?`), so a misplaced lock never leaves a dashboard unlocked.
 A widget's `display` options are the renderer's, and a plugin's data goes in `ext`; both keep
-keys of their own. A member the model lacks is refused when its tile runs, with the member named. `examples/acme/src/dashboards.ts` has a fuller one: filters, groups, shares.
+keys of their own. A member the model lacks is refused when its tile runs, with the member named. `examples/acme/src/dashboards/` has fuller ones: filters, groups, shares, every chart kind.
 
 ## 4. Mount the handler
 

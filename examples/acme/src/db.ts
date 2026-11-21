@@ -8,7 +8,7 @@ import { seed } from "./seed.ts";
 const DATA_DIR = join(import.meta.dirname, "..", ".data", "pg");
 
 /** The day the fake data is generated around, so every run shows the same numbers. */
-const SEED_DAY = Date.UTC(2026, 10, 11, 12);
+export const SEED_DAY = Date.UTC(2026, 10, 11, 12);
 
 export async function openDatabase(): Promise<PGlite> {
 	const fresh = !existsSync(DATA_DIR);

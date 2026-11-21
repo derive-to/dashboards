@@ -1,6 +1,8 @@
 import "./ui.css";
 import "derive-dashboards/react/theme.css";
+import "derive-dashboards/charts-react/chart.css";
 import "./app.css";
+import { CHARTS_RENDERERS } from "derive-dashboards/charts-react";
 import { encodeView, type ViewState } from "derive-dashboards/core";
 import { decodeView } from "derive-dashboards/core/schema";
 import {
@@ -9,7 +11,6 @@ import {
 	DashboardList,
 	DashboardsProvider,
 } from "derive-dashboards/react";
-import { RECHARTS_RENDERERS } from "derive-dashboards/recharts";
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { acmeDashboards } from "../src/app.ts";
@@ -182,7 +183,7 @@ function App() {
 				) : (
 					<DashboardsProvider
 						client={client}
-						renderers={RECHARTS_RENDERERS}
+						renderers={CHARTS_RENDERERS}
 						components={COMPONENTS}
 						locale="en-US"
 						viewerKey={person}
