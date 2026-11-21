@@ -13,6 +13,7 @@ import {
 	type LockEntry,
 	type Model,
 	markedRows,
+	markedWhole,
 	type Principal,
 	type Result,
 	requestInstant,
@@ -24,6 +25,7 @@ import {
 	withTime,
 } from "@derive-to/dashboards-core";
 import {
+	type Answer,
 	EngineError,
 	type EngineInput,
 	type Reader,
@@ -151,6 +153,32 @@ type Bound = ReturnType<typeof bind>;
 export const reading = <T>(x: Execution, maxRows: number, fn: (reader: Reader) => Promise<T>) =>
 	withReader({ options: x.rt.options, request: x.request, source: x.query.source, maxRows }, fn);
 
+/** A whole as the answer carries it (`Result.whole`), marked as its rows are; none when absent. */
+function wholeOf(query: WireQuery, whole: Answer["whole"]): Pick<Result, "whole"> {
+	const rows = markedWhole(query, whole);
+	return rows === undefined ? {} : { whole: { rows } };
+}
+
+/** Rows with the buckets they name, over a range (`withTime`). */
+type Timed = (
+	rows: Result["rows"],
+	range: Result["receipt"]["range"],
+) => ReturnType<typeof withTime>;
+
+/** The comparison period as the answer carries it: its rows marked and timed, its range, its whole. */
+function comparisonOf(
+	query: WireQuery,
+	compare: Answer["compare"],
+	timed: Timed,
+): Result["compare"] | undefined {
+	if (compare === undefined) return undefined;
+	return {
+		...timed(markedRows(query, compare), compare.range),
+		range: compare.range,
+		...wholeOf(query, compare.whole),
+	};
+}
+
 /** Runs the engine and shapes its answer as the plan's `Result`, with a receipt of what was read. */
 async function compute(x: Execution, bound: Bound): Promise<Answered> {
 	const started = performance.now();
@@ -159,7 +187,7 @@ async function compute(x: Execution, bound: Bound): Promise<Answered> {
 		readQuery(bound.input, reader),
 	);
 	const cuts = value.cuts === undefined ? {} : { cuts: value.cuts };
-	const { truncated, unreadable, compare, unread, ...levels } = value.answer;
+	const { truncated, unreadable, compare, unread, whole, ...levels } = value.answer;
 	const cut: Issue[] =
 		truncated === true
 			? [{ code: "ROW_CAP", message: `The answer was cut at ${bound.maxRows} rows.`, path: [] }]
@@ -168,13 +196,11 @@ async function compute(x: Execution, bound: Bound): Promise<Answered> {
 	const columns = resultColumns(x.rt.options.model, x.query);
 	const timed = (rows: Result["rows"], range: Result["receipt"]["range"]) =>
 		withTime(columns, rows, { range, calendar: x.calendar });
-	const before =
-		compare === undefined
-			? undefined
-			: { ...timed(markedRows(x.query, compare), compare.range), range: compare.range };
+	const before = comparisonOf(x.query, compare, timed);
 	return {
 		columns,
 		...timed(markedRows(x.query, levels), value.range),
+		...wholeOf(x.query, whole),
 		...(before === undefined ? {} : { compare: before }),
 		status: answerStatus(value.answer),
 		...(unreadable === true ? { unreadable } : {}),
@@ -196,7 +222,7 @@ async function compute(x: Execution, bound: Bound): Promise<Answered> {
 			computedAt,
 			consistency,
 			durationMs: Math.round(performance.now() - started),
-			rowsReturned: levels.rows.length,
+			rowsReturned: levels.rows.length + (whole?.rows.length ?? 0),
 			filter: receiptFilter(bound),
 			coverage: x.coverage,
 			warnings,
