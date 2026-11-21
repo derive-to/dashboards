@@ -4,6 +4,7 @@ import { Canvas } from "./Canvas";
 import { useDashboards } from "./context";
 import { type DashboardDrillProps, DrillScope, type ViewChange } from "./drill/board";
 import { BuildPage } from "./Editing";
+import type { FilterBarOptions } from "./FilterBar";
 import { LoadFailed } from "./LoadFailed";
 import { Bars, Side } from "./Parts";
 import { ScopeContext, SeriesSlotsContext, useSeriesSlots } from "./scope";
@@ -44,6 +45,12 @@ export type DashboardProps = {
 	 * While editing they are always cards, with room to drag into.
 	 */
 	tiles?: "sheet" | "cards";
+	/**
+	 * Options for the dashboard's filter bar, the built-in one's (`pinned`, `shortcuts`, `icons`,
+	 * ...): `filterBar={{ shortcuts: false }}` on a page with keys of its own. A bar of your own
+	 * (`components.FilterBar`) is handed them as props too.
+	 */
+	filterBar?: FilterBarOptions;
 } & DashboardEvents &
 	DashboardDrillProps;
 

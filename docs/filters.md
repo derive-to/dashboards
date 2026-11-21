@@ -201,7 +201,14 @@ reset's element rules, and your own rules on `dd-*` classes win when they come l
 
 ## Options
 
-`FilterBar` takes options beside its props. Wrap it once and give it to the provider:
+`FilterBar` takes options beside its props. Pass them on the dashboard, with nothing to wrap:
+
+```tsx
+<Dashboard id="default:acme" filterBar={{ shortcuts: false, pinned: 6 }} />
+```
+
+Or, for every dashboard at once and for options that are components, wrap the bar and give it
+to the provider:
 
 ```tsx
 import { FilterBar, type FilterBarProps } from "derive-dashboards/react";
