@@ -5,6 +5,7 @@ import {
 	type Points,
 	pairKey,
 	type Scene,
+	type Value,
 } from "../src/index";
 import { settled } from "./arbitraries";
 import { reach } from "./drawn";
@@ -27,7 +28,11 @@ import { ticksAlong } from "./scene-ticks";
  * given, drawn or not, in the measure that `reads` it: values far closer than that reach may
  * share a place. Each number written on the axis under the rows sits where that scale puts it.
  */
-export function offTheScale(scene: Scene, given: readonly DumbbellRow[], reads: Measure): string[] {
+export function offTheScale(
+	scene: Scene,
+	given: readonly DumbbellRow<Value>[],
+	reads: Measure,
+): string[] {
 	const ends = ["from", "to"] as const;
 	const shown = shownRows(given, scene);
 	const data = shown.rows.flatMap((row) =>
@@ -66,7 +71,7 @@ export type Read = {
  * Which way a row went, worked out from its two values given, apart from the chart, by the
  * library's one rule (`wayAsWritten`): none when an end is missing.
  */
-function wayOf(row: DumbbellRow, read: Read): number {
+function wayOf(row: DumbbellRow<Value>, read: Read): number {
 	const from = settled(row.from);
 	const to = settled(row.to);
 	return from === null || to === null ? 0 : wayAsWritten(from, to, read.measure, read.points);
@@ -89,7 +94,7 @@ const paintsAt = (scene: Scene, y: number) => [
  * good or bad by the way it went and the better way where that number is written with its
  * arrow; grey where it went no way or its number has no room.
  */
-function owedOf(row: DumbbellRow, written: readonly string[], read: Read) {
+function owedOf(row: DumbbellRow<Value>, written: readonly string[], read: Read) {
 	const way = wayOf(row, read);
 	const to = settled(row.to);
 	const bare = to === null ? undefined : read.measure.text(to);
@@ -106,7 +111,11 @@ function owedOf(row: DumbbellRow, written: readonly string[], read: Read) {
  * dot) in a colour other than its data owes. The way is worked out from the rows given, never
  * read back from the chart's own words.
  */
-export function dishonest(scene: Scene, given: readonly DumbbellRow[], read: Read): string[] {
+export function dishonest(
+	scene: Scene,
+	given: readonly DumbbellRow<Value>[],
+	read: Read,
+): string[] {
 	const shown = shownRows(given, scene);
 	const stops = stopsOf(scene);
 	const wrong = shown.rows.flatMap((row, i) => {
@@ -128,7 +137,7 @@ export function dishonest(scene: Scene, given: readonly DumbbellRow[], read: Rea
  * Whether a row owes its change in points beside its value now: a share whose chart is given a
  * points writer, in a row with both ends. Every other row owes none.
  */
-const owesPoints = (row: DumbbellRow, read: Read) =>
+const owesPoints = (row: DumbbellRow<Value>, read: Read) =>
 	read.measure.share === true &&
 	read.points !== undefined &&
 	settled(row.from) !== null &&
@@ -140,7 +149,11 @@ const owesPoints = (row: DumbbellRow, read: Read) =>
  * more than one sign (or the hyphen for a minus), or one signed other than the way its row's
  * data went ("+" up, "−" down, none for no way), worked out from the rows given.
  */
-export function missigned(scene: Scene, given: readonly DumbbellRow[], read: Read): string[] {
+export function missigned(
+	scene: Scene,
+	given: readonly DumbbellRow<Value>[],
+	read: Read,
+): string[] {
 	const shown = shownRows(given, scene);
 	return stopsOf(scene).flatMap((stop, i) => {
 		const aside = stop.items.find((item) => item.key === "to")?.aside;
@@ -158,7 +171,10 @@ export function missigned(scene: Scene, given: readonly DumbbellRow[], read: Rea
  * more with both ends (Other aside), the one whose two values are furthest apart among those
  * that went a way (`wayOf`); none when the two furthest read alike, or none of them moved.
  */
-function movedMostOwed(given: readonly DumbbellRow[], read: Read): DumbbellRow | undefined {
+function movedMostOwed(
+	given: readonly DumbbellRow<Value>[],
+	read: Read,
+): DumbbellRow<Value> | undefined {
 	const whole = given.flatMap((row) => {
 		const [from, to] = [settled(row.from), settled(row.to)];
 		return row.other === true || from === null || to === null
@@ -179,7 +195,11 @@ function movedMostOwed(given: readonly DumbbellRow[], read: Read): DumbbellRow |
  * worse other than its way and the measure owe (rule 56), right after its two values and its
  * change in points.
  */
-export function movedMostOff(summary: string, given: readonly DumbbellRow[], read: Read): string[] {
+export function movedMostOff(
+	summary: string,
+	given: readonly DumbbellRow<Value>[],
+	read: Read,
+): string[] {
 	const owed = movedMostOwed(given, read);
 	const count = summary.split("Moved most: ").length - 1;
 	if (owed === undefined) return count === 0 ? [] : [summary];
@@ -194,13 +214,13 @@ export function movedMostOff(summary: string, given: readonly DumbbellRow[], rea
 }
 
 /** How many rows given have no value at either end, and how many lack one end: what the summary counts. */
-export const endsMissing = (rows: readonly DumbbellRow[]) => ({
+export const endsMissing = (rows: readonly DumbbellRow<Value>[]) => ({
 	both: rows.filter((r) => settled(r.from) === null && settled(r.to) === null).length,
 	one: rows.filter((r) => (settled(r.from) === null) !== (settled(r.to) === null)).length,
 });
 
 /** What a row is ranked by: its value now, or its change from then to now; nothing when it has none. */
-function sizeOf(row: DumbbellRow, sort: "value" | "change"): number | null {
+function sizeOf(row: DumbbellRow<Value>, sort: "value" | "change"): number | null {
 	const [from, to] = [settled(row.from), settled(row.to)];
 	if (sort === "value") return to;
 	return from === null || to === null ? null : to - from;
@@ -212,14 +232,14 @@ function sizeOf(row: DumbbellRow, sort: "value" | "change"): number | null {
  * that have one. Other is last whatever the order, and rows alike keep the order they came in.
  */
 export function asOrdered(
-	rows: readonly DumbbellRow[],
+	rows: readonly DumbbellRow<Value>[],
 	sort: "value" | "change" | "given",
-): DumbbellRow[] {
-	const group = (row: DumbbellRow) => {
+): DumbbellRow<Value>[] {
+	const group = (row: DumbbellRow<Value>) => {
 		if (row.other === true) return 2;
 		return sort !== "given" && sizeOf(row, sort) === null ? 1 : 0;
 	};
-	const size = (row: DumbbellRow) => (sort === "given" ? 0 : (sizeOf(row, sort) ?? 0));
+	const size = (row: DumbbellRow<Value>) => (sort === "given" ? 0 : (sizeOf(row, sort) ?? 0));
 	return rows
 		.map((row, at) => ({ row, at }))
 		.toSorted((a, b) => group(a.row) - group(b.row) || size(b.row) - size(a.row) || a.at - b.at)

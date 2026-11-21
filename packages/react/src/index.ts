@@ -3,7 +3,7 @@
 import type { DrillItem } from "@derive-to/dashboards-core";
 import type { ItemFor as ItemsOf } from "./drill/item-type";
 
-export { bucketName, isRunning } from "./bucket-name";
+export { bucketName } from "./bucket-name";
 export { WidgetPreview } from "./builder/Preview";
 export { type Builder, useBuilder } from "./builder/useBuilder";
 export { WidgetBuilder, type WidgetBuilderProps } from "./builder/WidgetBuilder";
@@ -77,7 +77,6 @@ export type { ClientSchemas } from "./read";
 export { answerIds } from "./renderers/entries";
 export {
 	BUILTIN_RENDERERS,
-	exactDigits,
 	NumberTile,
 	TableTile,
 	type TileRenderer,

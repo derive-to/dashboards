@@ -1,17 +1,17 @@
 import { drawable } from "../data/clean";
 import { arrowed, changeWritten, movedAsWritten, type Points, type Written } from "../data/format";
 import { type Named, ranked } from "../data/rows";
-import type { Measure, Value } from "../data/types";
+import type { Measure, Value, ValueIn } from "../data/types";
 
 // The rows of a dumbbell before any is drawn: what a row is, cleaned, its change and which way
 // that change reads as written, the order the rows are drawn in, and how the value now is
 // written after the arrow that says which way it moved. The arrow, the colour, the sign of a
 // change in points and the row named as moved most all read the way a row went from `changeAsWritten`.
 
-export type DumbbellRow = Named & {
+export type DumbbellRow<V extends ValueIn = Value> = Named & {
 	/** Where it was, and where it is now. */
-	from: Value;
-	to: Value;
+	from: V;
+	to: V;
 	/** The rest of the rows, as one: it is put last and never named as having moved most. */
 	other?: boolean;
 };
@@ -20,7 +20,7 @@ export type DumbbellRow = Named & {
 export type DumbbellSort = "value" | "change" | "given";
 
 /** The rows as they can be drawn: an end that is not a finite number is missing. */
-export const cleaned = (rows: readonly DumbbellRow[]): DumbbellRow[] =>
+export const cleaned = (rows: readonly DumbbellRow<ValueIn>[]): DumbbellRow[] =>
 	rows.map((row, i) => ({
 		...row,
 		from: drawable(row.from, "rows[#].from", i),

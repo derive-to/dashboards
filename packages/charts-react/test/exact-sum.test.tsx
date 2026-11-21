@@ -27,14 +27,15 @@ describe("the exact sum of a split's parts", () => {
 		expect(exactSum([decimal("-0.05"), decimal("0.05")])).toEqual(decimal("0.00"));
 	});
 
-	it("takes a whole number a float holds exactly as its own digits", () => {
+	it("reads every cell by core's one reader of digits: a float's shortest digits, an exponent written out", () => {
 		expect(exactSum([3, decimal("0.5")])).toEqual(decimal("3.5"));
+		expect(exactSum([decimal("1"), 0.1])).toEqual(decimal("1.1"));
+		expect(exactSum([decimal("1"), decimal("1e3")])).toEqual(decimal("1001"));
 	});
 
-	it("is not known with no cells, or where a part has no exact digits", () => {
+	it("is not known with no cells, or where a part is no number", () => {
 		expect(exactSum([])).toBeUndefined();
-		expect(exactSum([decimal("1"), 0.1])).toBeUndefined();
 		expect(exactSum([decimal("1"), null])).toBeUndefined();
-		expect(exactSum([decimal("1"), decimal("1e3")])).toBeUndefined();
+		expect(exactSum([decimal("1"), { mark: "other" }])).toBeUndefined();
 	});
 });

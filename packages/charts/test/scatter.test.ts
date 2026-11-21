@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { INK, MUTED, measure, type ScatterPoint, type Scene, scatterChart } from "../src/index";
+import {
+	INK,
+	MUTED,
+	measure,
+	type ScatterPoint,
+	type Scene,
+	scatterChart,
+	type Value,
+} from "../src/index";
 import { count, env, first, of, sized, stopsOf, texts } from "./helpers";
 
 // One case for each rule of a scatter that a law over all data cannot say: which dots are named
@@ -21,26 +29,26 @@ const radii = (scene: Scene) =>
 const widths = (scene: Scene) => new Set(of(scene, "dot", "circle").map((d) => d.r)).size;
 
 /** Points on a line that rises, or one that wobbles with no direction. */
-const rising = (length: number): ScatterPoint[] =>
+const rising = (length: number): ScatterPoint<Value>[] =>
 	Array.from({ length }, (_v, i) => ({
 		label: `P${String(i)}`,
 		x: i * 10,
 		y: i * 100 + (i % 3) * 20,
 	}));
-const FLAT: ScatterPoint[] = [3, 9, 1, 8, 2, 9, 1, 7].map((y, i) => ({
+const FLAT: ScatterPoint<Value>[] = [3, 9, 1, 8, 2, 9, 1, 7].map((y, i) => ({
 	label: `F${String(i)}`,
 	x: i,
 	y,
 }));
 
 /** Twenty ordinary sizes and one huge one. */
-const withOutlier = (huge: number): ScatterPoint[] => [
+const withOutlier = (huge: number): ScatterPoint<Value>[] => [
 	...Array.from({ length: 20 }, (_v, i) => ({ label: `A${String(i)}`, x: i, y: i, size: 10 + i })),
 	{ label: "Huge", x: 30, y: 30, size: huge },
 ];
 
 /** Points in groups, by name. */
-const grouped = (groups: readonly string[]): ScatterPoint[] =>
+const grouped = (groups: readonly string[]): ScatterPoint<Value>[] =>
 	groups.map((group, i) => ({ label: `G${String(i)}`, x: i, y: i * i, group }));
 
 describe("a scatter", () => {
@@ -115,7 +123,7 @@ describe("a scatter", () => {
 	});
 
 	it("paints one group that holds every dot in the chart's own colour, unless the group asks for one", () => {
-		const fills = (points: readonly ScatterPoint[]) =>
+		const fills = (points: readonly ScatterPoint<Value>[]) =>
 			of(scatterChart(points, { ...plain, slot: 3 }, env), "dot", "circle").map((d) => d.fill);
 		const team = grouped(["Team", "Team"]);
 		expect(fills(team)).toEqual(["--dd-series-4", "--dd-series-4"]);
@@ -123,7 +131,7 @@ describe("a scatter", () => {
 	});
 
 	it("draws and keys a group in the colour its first point that asks for one brings", () => {
-		const points: ScatterPoint[] = [
+		const points: ScatterPoint<Value>[] = [
 			{ label: "T1", x: 1, y: 1, group: "Team" },
 			{ label: "T2", x: 2, y: 4, group: "Team", color: "#7c3aed", slot: 1 },
 			{ label: "T3", x: 3, y: 2, group: "Team", slot: 2 },
@@ -158,7 +166,7 @@ describe("a scatter", () => {
 	});
 
 	it("draws a size of zero smaller than a point with no size, counts the points with none, and tells a pointer no size for them", () => {
-		const points: ScatterPoint[] = [
+		const points: ScatterPoint<Value>[] = [
 			{ label: "None", x: 1, y: 10, size: null },
 			{ label: "Unsent", x: 2, y: 30 },
 			{ label: "Zero", x: 3, y: 20, size: 0 },

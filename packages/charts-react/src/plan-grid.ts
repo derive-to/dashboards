@@ -4,6 +4,7 @@ import {
 	type HoverStop,
 	pairKey,
 	type TimeX,
+	type Value,
 } from "@derive-to/dashboards-charts";
 import { roleOf } from "@derive-to/dashboards-core";
 import {
@@ -25,7 +26,7 @@ import { keyedPoints } from "./point-keys";
  * of the answer with no place in it (a row with no time bucket), by their names.
  */
 type Grid = {
-	data: GridData;
+	data: GridData<Value>;
 	time?: TimeX;
 	cells: ReadonlyMap<string, { point: number; series: Series }>;
 	unplaced?: readonly string[];

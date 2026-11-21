@@ -21,6 +21,17 @@ function partialOf(bucket: Span, range: Span | undefined): Pick<TimeBucket, "par
 	return end ? { partial: "end" } : {};
 }
 
+/** A bucket as far as its wholeness goes: the answer's, or one a chart made of its own. */
+type Partial = { partial?: TimeBucket["partial"] | undefined } | undefined;
+
+/** Whether a bucket is still running: its value stops part of the way through, "so far". */
+export const isRunning = (bucket: Partial): boolean =>
+	bucket?.partial === "end" || bucket?.partial === "both";
+
+/** Whether a bucket's value starts part of the way into it: the range begins inside it. */
+export const isStarting = (bucket: Partial): boolean =>
+	bucket?.partial === "start" || bucket?.partial === "both";
+
 /** The bucket labels the rows name, each once, in the order they first appear. */
 function labelsOf(rows: ResultRows, at: number): string[] {
 	const cells = rows.flatMap((row) => {

@@ -1,7 +1,7 @@
 import { quantile } from "d3-array";
 import { drawable } from "../data/clean";
 import { keyOf, type Named } from "../data/rows";
-import type { Tint, Value } from "../data/types";
+import type { Tint, Value, ValueIn } from "../data/types";
 import { sqrtScale } from "../scale/linear";
 
 // What a scatter's dots are before they are placed: the points that can be drawn, the groups
@@ -14,12 +14,12 @@ import { sqrtScale } from "../scale/linear";
  * one asked for by the first of its points that asks. A point in no group wears the chart's
  * own colour, or grey beside groups.
  */
-export type ScatterPoint = Named &
+export type ScatterPoint<V extends ValueIn = Value> = Named &
 	Tint & {
-		x: Value;
-		y: Value;
+		x: V;
+		y: V;
 		/** The value the dot's area shows, when the chart is given a size measure. */
-		size?: Value;
+		size?: V;
 		/** The dots of a group share a colour, and the groups are named in a legend. */
 		group?: string;
 	};
@@ -36,7 +36,7 @@ export type Placed = Omit<ScatterPoint, "x" | "y" | "size" | "key"> & {
 };
 
 /** The points that can be drawn: a point missing either value, or with one not finite, has no place. */
-export function cleaned(points: readonly ScatterPoint[]): Placed[] {
+export function cleaned(points: readonly ScatterPoint<ValueIn>[]): Placed[] {
 	return points.flatMap(({ x, y, size, ...rest }, i): Placed[] => {
 		const across = drawable(x, "points[#].x", i);
 		const up = drawable(y, "points[#].y", i);

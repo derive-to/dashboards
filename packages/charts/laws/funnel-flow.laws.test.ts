@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { percentText } from "../src/data/format";
-import type { FunnelStep, Measure } from "../src/index";
+import type { FunnelStep, Measure, Value } from "../src/index";
 import { cleaned, flowOf } from "../src/kinds/funnel-data";
 import { measures } from "./arbitraries";
 import { stepLists } from "./funnel-cases";
@@ -17,7 +17,7 @@ describe("the flow through a funnel", () => {
 	const lists = stepLists;
 
 	/** The flow the chart works out from some steps, as it is given them, read by a measure. */
-	const flowFrom = (list: readonly FunnelStep[], reads: Measure) =>
+	const flowFrom = (list: readonly FunnelStep<Value>[], reads: Measure) =>
 		flowOf(
 			cleaned(list, reads).map((s) => s.value),
 			{ measure: reads, percent: percentText("en-US") },

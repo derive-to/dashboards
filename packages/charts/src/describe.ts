@@ -1,4 +1,4 @@
-import { running } from "./data/buckets";
+import { isRunning } from "@derive-to/dashboards-core";
 import { betterWay, textAt, writerIn } from "./data/format";
 import { lastAt } from "./data/rows";
 import type { Bucket, Measure, Series, TimeTable } from "./data/types";
@@ -57,7 +57,7 @@ export const focusSaid = (labels: readonly string[]) =>
 	labels.length > 0 ? `In focus: ${labels.join(", ")}` : undefined;
 
 /** Said after a value whose period is still running; nothing after one that is final. */
-export const soFar = (bucket: Bucket | undefined) => (running(bucket) ? " so far" : "");
+export const soFar = (bucket: Bucket | undefined) => (isRunning(bucket) ? " so far" : "");
 
 /** What a time axis runs over: its first bucket to its last, or its one bucket. */
 export function periodOf(titles: readonly string[]): string | undefined {

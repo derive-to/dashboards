@@ -3,7 +3,7 @@ import type { Env } from "../data/types";
 import { wordsOf } from "../data/words";
 import type { HoverColumn, SceneNode } from "../scene/types";
 import { fitted } from "../text/measure";
-import { TEXT } from "../theme";
+import { LINE, TEXT } from "../theme";
 
 // When a chart has no room for everything it was given, it says so: one small grey line where
 // the next row, panel or legend entry would have gone. A chart that leaves things out (rows,
@@ -11,6 +11,12 @@ import { TEXT } from "../theme";
 // scene (`Scene.left`): the one description of what it did not draw, which the picture's line,
 // a host and the laws all read. A legend that has no room to name every series counts them:
 // their marks are drawn, only their names are not.
+
+/**
+ * The room under a plot for the line that names or counts what was left out: its line, and a
+ * gap of its own that keeps it apart from the time under the plot.
+ */
+export const MORE_ROOM = LINE.tick + 6;
 
 /** One line of grey words, its middle at `y`, cut to the width. */
 const line = (text: string, at: { x?: number; y: number; width: number; env: Env }): SceneNode => ({

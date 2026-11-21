@@ -1,7 +1,7 @@
-import { cellDigits } from "@derive-to/dashboards-core";
+import { cellDigits, didYouMean } from "@derive-to/dashboards-core";
 import { ChartInputError } from "./input-error";
 import { otherLast } from "./rows";
-import type { Measure, Series, TimeTable, Value } from "./types";
+import type { Measure, Series, TimeTable, Value, ValueIn } from "./types";
 
 // Every kind reads its data through here. NaN (a failed parse upstream) is treated as missing:
 // its place is left empty. Any other number that is not finite is refused at its path, so it
@@ -19,6 +19,9 @@ const pathOf = (field: string, indices: readonly number[]) => {
 // The one input check, at every public entry: what a JS caller (or a cast) sends that is not the
 // shape a chart takes is refused here, with a `ChartInputError` naming the path to fix, before
 // any of it is read. Values are checked as they are read (`drawable`), where their path is.
+// Written here rather than in Zod, the input standard: the charts bundle no Zod (core's schemas
+// are the server's), and `zod/mini` for these shapes alone measured 15 kB minified, 5.3 kB
+// gzipped, more than three times this whole file (4.4 kB minified).
 
 /** A check of one part of the input, at its path. */
 type Check = (value: unknown, field: string) => void;
@@ -78,7 +81,7 @@ const TINT = { slot: NUMBER, color: TEXT, other: FLAG };
 const NAMED = shape({ label: TEXT }, { key: TEXT, ...TINT });
 const MEASURE = shape(
 	{ label: TEXT, tick: FUNCTION, text: FUNCTION },
-	{ whole: FLAG, additive: FLAG, share: FLAG, better: oneOf("up", "down") },
+	{ whole: FLAG, additive: FLAG, share: FLAG, better: oneOf("up", "down"), unit: TEXT },
 );
 const LEVELS = listOf(shape({ value: NUMBER, label: TEXT }));
 const TIME = shape({
@@ -139,21 +142,50 @@ const OPTIONS: Record<string, Check> = {
 	events: listOf(shape({ at: NUMBER, label: TEXT })),
 };
 
+/** Every key of an options type, each once: a key the type gains that this lacks does not compile. */
+// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- `T` is named by the caller, never inferred: it is the type whose keys are listed
+export const keysOf = <T>(all: { readonly [K in keyof T]-?: true }): readonly string[] =>
+	Object.keys(all);
+
+/** The keys of what a chart says of itself (`Header`) and of the marks on a time axis (`TimeNotes`). */
+export const HEADER = { title: true, subtitle: true, source: true } as const;
+export const NOTES = { references: true, events: true } as const;
+
+/**
+ * Refuses a key an options object has that its entry does not take, by name, with the key it
+ * most likely meant (core's `didYouMean`, as the server says it): from JavaScript a misspelt
+ * `fokus` would otherwise be read as no option at all.
+ */
+export function knownKeys(given: unknown, known: readonly string[]): void {
+	if (typeof given !== "object" || given === null) return;
+	const unknown = Object.keys(given).find((key) => !known.includes(key));
+	if (unknown !== undefined)
+		throw new ChartInputError(
+			`options.${unknown}`,
+			`Unknown key "${unknown}".${didYouMean(unknown, known)} The keys here are ${known.join(", ")}.`,
+		);
+}
+
 /**
  * The input of a public entry checked: what it is given (by the name it is given under, which is
  * the root of its paths: `rows[2].label`, or for a table `x.grain`), the options (measures named
- * by their own field: `measure.tick`), and where it is drawn (`width`).
+ * by their own field: `measure.tick`; only the keys the entry takes, `known`, and those it
+ * `needs`), and where it is drawn (`width`).
  */
 export function checkInput(
 	given: { what: keyof typeof SHAPES; data: unknown },
 	options: unknown,
 	env: unknown,
-	needs: readonly string[] = [],
+	keys: { known: readonly string[]; needs?: readonly string[] },
 ): void {
 	const root = ["table", "course", "grid"].includes(given.what) ? "" : given.what;
 	SHAPES[given.what](given.data, root);
-	const needed = Object.fromEntries(needs.map((field) => [field, OPTIONS[field] ?? MEASURE]));
-	rooted(shape(needed, OPTIONS), "options")(options, "");
+	const needed = (keys.needs ?? []).map((field): [string, Check] => [
+		field,
+		OPTIONS[field] ?? MEASURE,
+	]);
+	rooted(shape(Object.fromEntries(needed), OPTIONS), "options")(options, "");
+	knownKeys(options, keys.known);
 	rooted(shape({ width: SIZE, height: SIZE, measure: FUNCTION }), "env")(env, "");
 }
 
@@ -224,7 +256,7 @@ export function readValues(
 }
 
 /** A series has one value per bucket, `null` where there is none, so every value has its place. */
-function cleanSeries(series: Series, index: number, buckets: number): Series {
+function cleanSeries(series: Series<ValueIn>, index: number, buckets: number): Series {
 	const { previous, ...rest } = series;
 	for (const field of ["values", "previous"] as const) {
 		const length = series[field]?.length ?? buckets;
@@ -249,13 +281,13 @@ function cleanSeries(series: Series, index: number, buckets: number): Series {
 }
 
 /** Each table cleaned once: a chart drawn again for a new size (a resize) reads it again as it was. */
-const CLEANED = new WeakMap<TimeTable, TimeTable>();
+const CLEANED = new WeakMap<TimeTable<ValueIn>, TimeTable>();
 
 /**
  * Each bucket must cover a finite interval and follow the previous one. Calendar gaps are valid.
  * A table is read as it was given, once: new data is a new table.
  */
-export function cleanTable(table: TimeTable): TimeTable {
+export function cleanTable(table: TimeTable<ValueIn>): TimeTable {
 	const known = CLEANED.get(table);
 	if (known !== undefined) return known;
 	const cleaned = cleanedOf(table);
@@ -265,7 +297,7 @@ export function cleanTable(table: TimeTable): TimeTable {
 }
 
 /** The table cleaned. */
-function cleanedOf(table: TimeTable): TimeTable {
+function cleanedOf(table: TimeTable<ValueIn>): TimeTable {
 	let end = -Infinity;
 	for (const [i, bucket] of table.x.buckets.entries()) {
 		if (
@@ -313,7 +345,7 @@ export function finiteRange(
  * A table cleaned for a chart of one panel per series: Other, the rest of the whole, is put
  * last wherever a host gave it, as every chart draws it last.
  */
-export function panelTable(table: TimeTable): TimeTable {
+export function panelTable(table: TimeTable<ValueIn>): TimeTable {
 	const cleaned = cleanTable(table);
 	return { ...cleaned, series: otherLast(cleaned.series) };
 }

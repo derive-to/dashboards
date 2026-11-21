@@ -6,7 +6,7 @@ import { bandsOffData } from "./drawn";
 import { columnsOffData } from "./drawn-columns";
 import { pastOther } from "./drawn-other";
 import { of } from "./scene";
-import { type Chart, charts, NOTES, nameLaws, timeLaws } from "./time";
+import { areaLook, type Chart, charts, NOTES, nameLaws, timeLaws } from "./time";
 import { adding, asShares, shareLaws } from "./time-shares";
 
 /**
@@ -17,10 +17,10 @@ import { adding, asShares, shareLaws } from "./time-shares";
  * each as tall as its value.
  */
 const shares: Chart = (table, options, env) =>
-	areaChart(table, { ...options, arrange: "share" }, env);
+	areaChart(table, { ...areaLook(options), arrange: "share" }, env);
 
 timeLaws({
-	area: (table, options, env) => areaChart(table, { ...options, ...NOTES }, env),
+	area: (table, options, env) => areaChart(table, { ...areaLook(options), ...NOTES }, env),
 });
 timeLaws({ "share area": shares }, { reads: asShares });
 
@@ -76,7 +76,7 @@ describe("an area chart", () => {
 		fc.assert(
 			fc.property(courses, ({ table, env, header, look }) => {
 				const given = adding(table);
-				const scene = areaChart(given, { ...header, ...unstepped(look) }, env);
+				const scene = areaChart(given, areaLook({ ...header, ...unstepped(look) }), env);
 				expect(bandsOffData(scene, given)).toEqual([]);
 			}),
 		);
@@ -86,7 +86,7 @@ describe("an area chart", () => {
 		fc.assert(
 			fc.property(crossings, ({ table, env, header, look }) => {
 				const given = adding(table);
-				const scene = areaChart(given, { ...header, ...look }, env);
+				const scene = areaChart(given, areaLook({ ...header, ...look }), env);
 				expect(given.series.some((s) => changesSign(s.values))).toBe(true);
 				expect(of(scene, "band", "path")).toEqual([]);
 				expect(columnsOffData(scene, given, true)).toEqual([]);
@@ -101,7 +101,7 @@ describe("an area chart with Other among its series", () => {
 			fc.property(courses, ({ table, env, header, look }) => {
 				const given = adding(table);
 				const options = { ...header, ...unstepped(look) };
-				expect(pastOther(areaChart(given, options, env), given, true)).toEqual([]);
+				expect(pastOther(areaChart(given, areaLook(options), env), given, true)).toEqual([]);
 				expect(pastOther(shares(given, options, env), given, true)).toEqual([]);
 			}),
 		);
@@ -134,6 +134,6 @@ describe("an area chart of shares", () => {
 });
 
 describe("an area chart of several series", () => {
-	nameLaws((table, options, env) => areaChart(table, options, env));
+	nameLaws((table, options, env) => areaChart(table, areaLook(options), env));
 	nameLaws(shares);
 });

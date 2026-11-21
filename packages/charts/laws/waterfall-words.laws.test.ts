@@ -1,6 +1,12 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { type Measure, type Points, type WaterfallStep, waterfallChart } from "../src/index";
+import {
+	type Measure,
+	type Points,
+	type Value,
+	type WaterfallStep,
+	waterfallChart,
+} from "../src/index";
 import { measures, pointsWriters, settled, values } from "./arbitraries";
 import { env } from "./every-kind-cases";
 import { wayAsWritten, worthFor, worthsIn } from "./scene-reads";
@@ -17,7 +23,7 @@ import { walk, wayOwed } from "./waterfall-rows";
  */
 
 /** Steps named by their place ("S3"): a name that holds no sentence of its own. */
-const steps: fc.Arbitrary<WaterfallStep[]> = fc
+const steps: fc.Arbitrary<WaterfallStep<Value>[]> = fc
 	.array(fc.record({ value: values, kind: fc.constantFrom("total" as const, "change" as const) }), {
 		minLength: 1,
 		maxLength: 8,
@@ -38,7 +44,7 @@ type Read = { measure: Measure; points: Points | undefined };
  * first step is a change) to the last running total, by the library's rule (`wayAsWritten`), a
  * share's off its two ends and any other measure's off the change between them.
  */
-function netWay(given: readonly WaterfallStep[], { measure, points }: Read): number {
+function netWay(given: readonly WaterfallStep<Value>[], { measure, points }: Read): number {
 	const [first] = given;
 	const start = first?.kind === "total" ? (settled(first.value) ?? 0) : 0;
 	const end = walk(given).after.at(-1) ?? 0;
@@ -52,7 +58,7 @@ function netWay(given: readonly WaterfallStep[], { measure, points }: Read): num
  * or more with a value, the one that went that way (`wayOwed`) by the most; none when the two
  * furthest that way read alike, or none went that way.
  */
-function largestOwed(given: readonly WaterfallStep[], read: Read, way: 1 | -1) {
+function largestOwed(given: readonly WaterfallStep<Value>[], read: Read, way: 1 | -1) {
 	const changes = given.flatMap((step, i) => {
 		const value = settled(step.value);
 		return step.kind === "total" || value === null ? [] : [{ step, i, value }];
@@ -66,7 +72,11 @@ function largestOwed(given: readonly WaterfallStep[], read: Read, way: 1 | -1) {
 }
 
 /** How a summary names its largest change one way other than it owes: the step owed, once; or none. */
-function largestOff(summary: string, word: string, owed: WaterfallStep | undefined): string[] {
+function largestOff(
+	summary: string,
+	word: string,
+	owed: WaterfallStep<Value> | undefined,
+): string[] {
 	const count = summary.split(`${word}: `).length - 1;
 	if (owed === undefined) return count === 0 ? [] : [`${word} said, none owed: ${summary}`];
 	return count === 1 && summary.includes(`${word}: ${owed.label}, `)
@@ -82,7 +92,7 @@ type Net = "moved" | "flat" | "unknown" | "none";
  * steps with no value; that it is not known when the opening total has no value; no change when
  * its two ends read alike; else the change.
  */
-function netOwed(given: readonly WaterfallStep[], { text }: Measure): Net {
+function netOwed(given: readonly WaterfallStep<Value>[], { text }: Measure): Net {
 	const [first] = given;
 	if (given.length < 2 || given.every((step) => settled(step.value) === null)) return "none";
 	const opening = first?.kind === "total" ? settled(first.value) : 0;
@@ -99,7 +109,7 @@ function netIn(summary: string): Net {
 }
 
 /** The worth each sentence of a summary owes, in the order a waterfall says them. */
-const worthsOwed = (plain: string, given: readonly WaterfallStep[], read: Read) =>
+const worthsOwed = (plain: string, given: readonly WaterfallStep<Value>[], read: Read) =>
 	[
 		...(netIn(plain) === "moved" ? [worthFor(netWay(given, read), read.measure.better)] : []),
 		...(plain.includes("Largest rise: ") ? [worthFor(1, read.measure.better)] : []),

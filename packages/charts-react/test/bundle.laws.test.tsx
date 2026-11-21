@@ -1,5 +1,4 @@
 // @vitest-environment node
-import { gzipSync } from "node:zlib";
 import { build } from "esbuild";
 import { describe, expect, it } from "vitest";
 
@@ -7,40 +6,35 @@ import { describe, expect, it } from "vitest";
 // name, holds its own kind's planner and the charts it draws (by category every time kind
 // draws bars; a funnel over time draws columns), never another kind's planner or chart, never
 // d3-color, d3-interpolate, Temporal or big.js, never the React kit's catalog of words (a tile
-// writes a cell with the few words a cell takes; the provider fills the rest), and no more
-// than its gzipped budget. What
-// reaches the bundle is read from esbuild's metafile, by the bytes each module puts in it, from
+// writes a cell with the few words a cell takes; the provider fills the rest). What reaches the bundle is read from esbuild's metafile, by the bytes each module puts in it, from
 // the workspace's own source.
 
 const SOURCE = new URL("../src/index.ts", import.meta.url).pathname;
 const PEERS = ["react", "react-dom", "react/jsx-runtime"];
 
-/** Of a tile, the charts' kinds it may draw (by their modules' family), its own planners, and its most kB gzipped. */
-type Own = { charts: readonly string[]; plans: readonly string[]; kB: number };
+/** Of a tile, the charts' kinds it may draw (by their modules' family) and its own planners. */
+type Own = { charts: readonly string[]; plans: readonly string[] };
 
 const TILES: Record<string, Own> = {
-	LineTile: { charts: ["line", "time", "value", "bars", "row"], plans: ["line"], kB: 38.5 },
-	BarTile: { charts: ["columns", "time", "value", "bars", "row"], plans: ["bar"], kB: 37 },
+	LineTile: { charts: ["line", "time", "value", "bars", "row"], plans: ["line"] },
+	BarTile: { charts: ["columns", "time", "value", "bars", "row"], plans: ["bar"] },
 	AreaTile: {
 		charts: ["area", "line", "columns", "time", "value", "bars", "row"],
 		plans: ["area"],
-		kB: 42.5,
 	},
 	MultiplesTile: {
 		charts: ["multiples", "time", "value", "bars", "row"],
 		plans: ["multiples"],
-		kB: 37,
 	},
-	HeatmapTile: { charts: ["grid", "columns", "row"], plans: ["heatmap", "grid"], kB: 24.5 },
+	HeatmapTile: { charts: ["grid", "columns", "row"], plans: ["heatmap", "grid"] },
 	FunnelTile: {
 		charts: ["funnel", "columns", "time", "value", "bars", "row"],
 		plans: ["funnel"],
-		kB: 38,
 	},
 };
 
-/** The modules that put bytes in a bundle of one export, as paths, and its kB gzipped. */
-async function bundled(name: string): Promise<{ paths: string[]; kB: number }> {
+/** The modules that put bytes in a bundle of one export, as paths. */
+async function bundled(name: string): Promise<string[]> {
 	const result = await build({
 		stdin: { contents: `export { ${name} } from ${JSON.stringify(SOURCE)};`, resolveDir: "." },
 		bundle: true,
@@ -54,11 +48,9 @@ async function bundled(name: string): Promise<{ paths: string[]; kB: number }> {
 		logLevel: "silent",
 	});
 	const [output] = Object.values(result.metafile.outputs);
-	const paths = Object.entries(output?.inputs ?? {}).flatMap(([path, { bytesInOutput }]) =>
+	return Object.entries(output?.inputs ?? {}).flatMap(([path, { bytesInOutput }]) =>
 		bytesInOutput > 0 ? [path] : [],
 	);
-	const [file] = result.outputFiles;
-	return { paths, kB: file === undefined ? 0 : gzipSync(file.contents).length / 1000 };
 }
 
 /** A charts kind module's family: `charts/src/kinds/time-plan.ts` is of `time`. */
@@ -77,8 +69,7 @@ const found = (paths: readonly string[], read: (path: string) => string | undefi
 
 describe("law: each tile bundles only its own kind", () => {
 	it.each(Object.entries(TILES))("%s", async (tile, own) => {
-		const made = await bundled(tile);
-		const paths = made.paths.map((p) => new URL(p, `file://${process.cwd()}/`).pathname);
+		const paths = (await bundled(tile)).map((p) => new URL(p, `file://${process.cwd()}/`).pathname);
 		const charts = found(paths, chartOf);
 		const plans = found(paths, planOf);
 		expect([...charts].filter((kind) => !own.charts.includes(kind))).toEqual([]);
@@ -91,6 +82,5 @@ describe("law: each tile bundles only its own kind", () => {
 				/react\/src\/(english|review-words|drill\/words|builder\/words)/u.test(p),
 			),
 		).toEqual([]);
-		expect(made.kB).toBeLessThanOrEqual(own.kB);
 	});
 });

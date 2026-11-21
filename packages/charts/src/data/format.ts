@@ -1,4 +1,5 @@
 import { MINUS, type NumberShape, numberWriters } from "@derive-to/dashboards-core";
+import { keysOf, knownKeys } from "./clean";
 import { ChartInputError } from "./input-error";
 import type { Measure, Series } from "./types";
 
@@ -20,6 +21,16 @@ export type MeasureStyle = {
 	better?: "up" | "down";
 	locale?: string;
 };
+
+/** The keys a measure's style takes: any other is refused, with the one it most likely meant. */
+const STYLE = keysOf<MeasureStyle>({
+	currency: true,
+	percent: true,
+	whole: true,
+	additive: true,
+	better: true,
+	locale: true,
+});
 
 /** The ISO 4217 codes Intl writes. */
 const CURRENCIES = new Set(Intl.supportedValuesOf("currency"));
@@ -59,6 +70,7 @@ export const writerIn = numberWriters();
  * is not zero reads as zero; every negative with a true minus; a tick in three figures, short.
  */
 export function measure(label: string, style: MeasureStyle = {}): Measure {
+	knownKeys(style, STYLE);
 	const percent = style.percent === true;
 	const shape = shapeOf(style);
 	const writer = writerIn(localeOf(style.locale));
@@ -72,6 +84,7 @@ export function measure(label: string, style: MeasureStyle = {}): Measure {
 		// A percent is a rate: it is never summed.
 		additive: style.additive ?? !percent,
 		...(style.better === undefined ? {} : { better: style.better }),
+		...(percent ? { unit: "%" } : shape.unit === undefined ? {} : { unit: shape.unit }),
 	};
 }
 

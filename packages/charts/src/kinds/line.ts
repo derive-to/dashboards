@@ -1,11 +1,12 @@
-import { checkInput, cleanTable } from "../data/clean";
+import { checkInput, cleanTable, HEADER, keysOf, NOTES } from "../data/clean";
 import { ChartInputError } from "../data/input-error";
-import type { Env, Header, TimeTable } from "../data/types";
+import type { Env, Header, TimeTable, ValueIn } from "../data/types";
 import type { Scene } from "../scene/types";
 import { OTHER, paintAt, paintsOf } from "../theme";
 import { type LineSeries, lineNodes } from "./line-marks";
 import {
 	type Curve,
+	inFirstUnit,
 	type Naming,
 	namingOf,
 	type TimeNotes,
@@ -48,16 +49,28 @@ function linesOf(table: TimeTable, options: LineOptions): LineSeries[] {
 	});
 }
 
+/** The keys lineChart takes: any other is refused, with the one it most likely meant. */
+const KEYS = keysOf<LineOptions>({
+	...HEADER,
+	...NOTES,
+	curve: true,
+	naming: true,
+	wash: true,
+	zero: true,
+	focus: true,
+});
+
 /** A line chart of series over time. */
-export function lineChart(given: TimeTable, options: LineOptions, env: Env): Scene {
-	checkInput({ what: "table", data: given }, options, env);
-	const table = cleanTable(given);
+export function lineChart(given: TimeTable<ValueIn>, options: LineOptions, env: Env): Scene {
+	checkInput({ what: "table", data: given }, options, env, { known: KEYS });
+	const { table, left } = inFirstUnit(cleanTable(given));
 	const lines = linesOf(table, options);
 	const bright = lines.flatMap((d, i) => (d.quiet ? [] : [i]));
 	return timeChart(
 		{
 			what: "Line chart",
 			table,
+			left,
 			header: options,
 			notes: options,
 			paints: lines.map((d) => d.color),

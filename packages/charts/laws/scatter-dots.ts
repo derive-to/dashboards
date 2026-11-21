@@ -6,6 +6,7 @@ import {
 	type ScatterPoint,
 	type Scene,
 	SURFACE,
+	type Value,
 } from "../src/index";
 import { ROOMY, settled } from "./arbitraries";
 import { owed, reach } from "./drawn";
@@ -36,14 +37,17 @@ export const givenSaid = (count: number) =>
 	`, ${String(count)} ${count === 1 ? "point" : "points"}`;
 
 /** The points that can be plotted: both values numbers. */
-export const plottable = (points: readonly ScatterPoint[]) =>
+export const plottable = (points: readonly ScatterPoint<Value>[]) =>
 	points.filter((p) => settled(p.x) !== null && settled(p.y) !== null);
 
 /**
  * How many dots a scatter may draw, read from the points given: one for every point that can be
  * plotted; with less room than `ROOMY` by `ROOMY`, that or none.
  */
-export function dotsOwed(points: readonly ScatterPoint[], env: Pick<Env, "width" | "height">) {
+export function dotsOwed(
+	points: readonly ScatterPoint<Value>[],
+	env: Pick<Env, "width" | "height">,
+) {
 	const all = plottable(points).length;
 	return env.width >= ROOMY && env.height >= ROOMY ? [all] : [0, all];
 }
@@ -55,7 +59,7 @@ export function dotsOwed(points: readonly ScatterPoint[], env: Pick<Env, "width"
  */
 export function namesUnasked(
 	scene: Scene,
-	points: readonly ScatterPoint[],
+	points: readonly ScatterPoint<Value>[],
 	named: ScatterNamed,
 ): string[] {
 	const listed = new Set(typeof named === "string" ? [] : named);
@@ -66,7 +70,7 @@ export function namesUnasked(
 }
 
 /** A point with every value that is not finite taken as missing. */
-export const settledPoint = ({ size, ...p }: ScatterPoint): ScatterPoint => ({
+export const settledPoint = ({ size, ...p }: ScatterPoint<Value>): ScatterPoint<Value> => ({
 	...p,
 	x: settled(p.x),
 	y: settled(p.y),
@@ -77,7 +81,11 @@ export const settledPoint = ({ size, ...p }: ScatterPoint): ScatterPoint => ({
 export type Scaled = { reads: Measure; levels: readonly number[] };
 
 /** One axis of a scatter as a law reads it: a point's value on it and a dot's place along it. */
-type Axis = { value: (p: ScatterPoint) => number | null; place: (d: Dot) => number; of: Scaled };
+type Axis = {
+	value: (p: ScatterPoint<Value>) => number | null;
+	place: (d: Dot) => number;
+	of: Scaled;
+};
 
 /**
  * The dots not at their points' places: on each axis one scale (rising across, and up the
@@ -88,7 +96,7 @@ type Axis = { value: (p: ScatterPoint) => number | null; place: (d: Dot) => numb
  */
 export function offTheirPoints(
 	scene: Scene,
-	points: readonly ScatterPoint[],
+	points: readonly ScatterPoint<Value>[],
 	axes: { x: Scaled; y: Scaled },
 ): string[] {
 	const drawn = dots(scene);

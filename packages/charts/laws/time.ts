@@ -79,6 +79,15 @@ const looks: fc.Arbitrary<Look> = fc.record(
 /** One way of drawing a kind over time. */
 export type Chart = (table: TimeTable, options: Header & Look, env: Env) => Scene;
 
+/** The look as an area chart takes it: no wash, and no zero (its bands stand on zero). */
+export const areaLook = ({ wash: _wash, zero: _zero, ...rest }: Header & Look) => rest;
+
+/** The look as a column chart takes it: an area's, and no curve. */
+export function columnLook(options: Header & Look) {
+	const { curve: _curve, ...rest } = areaLook(options);
+	return rest;
+}
+
 /**
  * The table with its first series in the palette slot given: a host may send one that is not a
  * finite number, which paints as the first place.

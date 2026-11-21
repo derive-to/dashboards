@@ -358,9 +358,9 @@ Helpers for that, all from `derive-dashboards/react`:
 - `pointText(answer, drawn, { point, series }, format)` is the answer's own cell behind a point,
   written as its column writes it; `pointCell(answer, drawn, { point, series })` is the cell
   itself. Both are undefined where no row stands behind the point.
-- `exactDigits(cell)` gives a cell's digits when they are exact ("12.50"): an exact cell written
-  as a plain decimal, or a whole number a float holds. Undefined for any other float. Use it to
-  add cells up without a float.
+- `cellDigits(cell)`, from `derive-dashboards/core`, gives a cell's number as plain decimal text
+  ("12.50"): an exact cell's digits, a float's shortest digits, or a driver's decimal text.
+  Undefined for a cell that is no number. Use it to add cells up without a float.
 - `toSeries(answer).xAt(point)` is a point's raw x cell (what the point is of, however it
   reads), and `.isOther(point)` says whether the point is the values a limit folded together,
   to draw it grey and last.

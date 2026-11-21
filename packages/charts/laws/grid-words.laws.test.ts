@@ -1,6 +1,14 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { type GridData, gridChart, keyOf, type Measure, pairKey, type Scene } from "../src/index";
+import {
+	type GridData,
+	gridChart,
+	keyOf,
+	type Measure,
+	pairKey,
+	type Scene,
+	type Value,
+} from "../src/index";
 import { settled } from "./arbitraries";
 import { grids } from "./grid-cases";
 import { stopsOf } from "./scene";
@@ -12,7 +20,7 @@ import { stopsOf } from "./scene";
  */
 
 /** Every cell with a value, highest first: its row, its column and its value. */
-function ranked(data: GridData) {
+function ranked(data: GridData<Value>) {
 	return data.rows
 		.flatMap((row, r) =>
 			data.columns.flatMap((column, c) => {
@@ -24,7 +32,7 @@ function ranked(data: GridData) {
 }
 
 /** What the summary must say of the highest cell: nothing of fewer than two cells, or when the top two read alike. */
-function highestOwed(data: GridData, measure: Measure): string | undefined {
+function highestOwed(data: GridData<Value>, measure: Measure): string | undefined {
 	const [top, next] = ranked(data);
 	if (top === undefined || next === undefined) return undefined;
 	if (measure.text(next.value) === measure.text(top.value)) return undefined;
@@ -37,7 +45,7 @@ function highestOwed(data: GridData, measure: Measure): string | undefined {
  * cell of the data shares its key (drawn or not: with more rows than fit, the one drawn may be
  * the other).
  */
-function foundOtherwise(scene: Scene, data: GridData, owed: string | undefined): string[] {
+function foundOtherwise(scene: Scene, data: GridData<Value>, owed: string | undefined): string[] {
 	const [top] = ranked(data);
 	if (top === undefined || owed === undefined) return [];
 	const key = pairKey(keyOf(top.row), keyOf(top.column));

@@ -1,7 +1,6 @@
-import type { ResultCell, TileAnswer } from "@derive-to/dashboards-core";
+import type { TileAnswer } from "@derive-to/dashboards-core";
 import { describe, expect, it } from "vitest";
 import {
-	exactDigits,
 	formatInstant,
 	formatInstantAt,
 	pointCell,
@@ -48,23 +47,6 @@ describe("a point of a series", () => {
 		expect([drawn.xAt(0), drawn.xAt(1), drawn.xAt(7)]).toEqual(["pro", { mark: "other" }, null]);
 		expect([drawn.isOther(0), drawn.isOther(1), drawn.isOther(7)]).toEqual([false, true, false]);
 	});
-});
-
-describe("a cell's exact digits", () => {
-	it.each([
-		["an exact cell written as a plain decimal", { t: "decimal", v: "12.50" }, "12.50"],
-		["a whole number a float holds exactly", 42, "42"],
-		["no float that is not whole", 0.1, undefined],
-		["no whole number past what a float holds", 2 ** 53, undefined],
-		["no exact cell in another form", { t: "decimal", v: "1e3" }, undefined],
-		["no text", "12.50", undefined],
-		["nothing", null, undefined],
-	] satisfies [string, ResultCell, string | undefined][])(
-		"are those of %s",
-		(_name, cell, digits) => {
-			expect(exactDigits(cell)).toBe(digits);
-		},
-	);
 });
 
 describe("a bucket's start, named at its grain in a zone", () => {

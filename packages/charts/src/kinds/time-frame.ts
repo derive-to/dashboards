@@ -4,6 +4,7 @@ import type { Env } from "../data/types";
 import { roomy } from "../layout/frame";
 import { type EndLabel, endLabels, endRoom } from "../marks/end-labels";
 import { cappedLegend, firstLegend, type Legend, underHeader } from "../marks/legend";
+import { MORE_ROOM } from "../marks/more";
 import type { SceneNode } from "../scene/types";
 import { paintAt } from "../theme";
 import { fitted, namedOf, type Painted, type TimePlan } from "./time-plan";
@@ -59,7 +60,7 @@ function legendOf(plan: TimePlan, env: Env, rows: number): Legend | undefined {
 /** The most of the width the names at the marks' ends take. */
 const ENDS = 0.4;
 
-/** The plot's frame, with room above for a legend and to the right for names. */
+/** The plot's frame, with room above for a legend, to the right for names, and under it for what was left out. */
 function frameOf(plan: TimePlan, env: Env, room: { top: number; right: number }): TimePlot {
 	const references = plan.notes.references ?? [];
 	return timePlot(plan.table, env, {
@@ -69,6 +70,7 @@ function frameOf(plan: TimePlan, env: Env, room: { top: number; right: number })
 		bands: plan.bands,
 		...(plan.gutter === undefined ? {} : { gutter: plan.gutter }),
 		...room,
+		...((plan.left?.length ?? 0) > 0 ? { bottom: MORE_ROOM } : {}),
 	});
 }
 

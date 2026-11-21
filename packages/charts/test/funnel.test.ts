@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { BAD, type FunnelStep, funnelChart, GOOD, MUTED, measure, type Scene } from "../src/index";
+import {
+	BAD,
+	type FunnelStep,
+	funnelChart,
+	GOOD,
+	MUTED,
+	measure,
+	type Scene,
+	type Value,
+} from "../src/index";
 import { TEXT } from "../src/theme";
 import { env, first, of, sized, stopsOf, texts } from "./helpers";
 
@@ -9,7 +18,7 @@ import { env, first, of, sized, stopsOf, texts } from "./helpers";
 // zero, a rate that reads as 100% and a funnel with no value at all show.
 
 const people = measure("People", { whole: true });
-const draw = (steps: readonly FunnelStep[], room = env, how = people): Scene =>
+const draw = (steps: readonly FunnelStep<Value>[], room = env, how = people): Scene =>
 	funnelChart(steps, { measure: how }, room);
 
 /** The words between the rows: every conversion, the leak among them, top to bottom. */

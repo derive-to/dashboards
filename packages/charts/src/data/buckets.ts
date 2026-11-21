@@ -1,14 +1,13 @@
-import { textMillis } from "@derive-to/dashboards-core";
-import { wallInstants } from "../scale/calendar";
-import { drawable, readValues } from "./clean";
+import { dateMillis, textMillis, wallClock } from "@derive-to/dashboards-core";
+import { drawable, keysOf, knownKeys, readValues } from "./clean";
 import { ChartInputError } from "./input-error";
 import type { Bucket, Grain, Measure, TimeTable, TimeX } from "./types";
 
 // Time buckets: how to make them for data that comes with no semantic layer (calendar steps
 // from a date in one zone, UTC unless one is given, each named by the date it starts on, as a
 // semantic layer names them; inside Derive Dashboards the answer brings its own, in the viewer's
-// calendar), and what a bucket says of itself: whether it follows the one before, and whether
-// its value is whole.
+// calendar), and whether a bucket follows the one before (whether its value is whole is
+// core's, `isRunning` and `isStarting`, as the dashboards read it).
 
 const DAY = 86_400_000;
 
@@ -16,16 +15,13 @@ const label = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
 /** The wall time (held as if it were UTC) the bucket `steps` after `start` starts at. */
 function step(start: number, grain: Exclude<Grain, "hour">, steps: number): number {
-	const date = new Date(start);
 	if (grain === "day") return start + steps * DAY;
 	if (grain === "week") return start + steps * 7 * DAY;
+	const date = new Date(start);
 	const months = { month: 1, quarter: 3, year: 12 }[grain] * steps;
-	const year = date.getUTCFullYear();
-	const month = date.getUTCMonth() + months;
 	// A start late in a month (the 31st) is held to the last day of a shorter one, so no month
 	// is skipped: January 31 steps to February 28, then March 31.
-	const last = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-	return Date.UTC(year, month, Math.min(date.getUTCDate(), last));
+	return dateMillis(date.getUTCFullYear(), date.getUTCMonth() + 1 + months, date.getUTCDate());
 }
 
 /** What a bucket's data covers only part of: its start, its end, or both when it is the only bucket. */
@@ -44,8 +40,8 @@ type Steps = {
 	timezone?: string;
 };
 
-/** A wall time's instant in the buckets' zone. */
-type InZone = (wall: number) => number;
+/** Wall time in the buckets' zone: a row's instant, and a day's first (core's `wallClock`). */
+type InZone = ReturnType<typeof wallClock>;
 
 /**
  * A host's own rows, at most one per bucket: `at` names each row's date field (a `Date`, or text
@@ -74,7 +70,7 @@ function instantOf(when: unknown, path: string, inZone: InZone): number {
 			path,
 			"Expected a Date, or text such as 2026-09-30, 2026-09-30T23:30:00 or 2026-09-30T23:30:00Z.",
 		);
-	return text.wall ? inZone(text.ms) : text.ms;
+	return text.wall ? inZone.instant(text.ms) : text.ms;
 }
 
 /**
@@ -122,6 +118,18 @@ function tableOf<R>(x: TimeX, given: Rows<R>, inZone: InZone): TimeTable {
 	};
 }
 
+/** The keys `timeBuckets` takes: any other is refused, with the one it most likely meant. */
+const HOW = keysOf<Steps & Rows<Record<string, unknown>>>({
+	grain: true,
+	count: true,
+	running: true,
+	late: true,
+	timezone: true,
+	rows: true,
+	at: true,
+	series: true,
+});
+
 /**
  * `count` buckets of a grain from a date (`2025-01-01`), each from its first day's midnight in
  * `timezone` (UTC when left out). With `running`, the last one's data stops part of the way
@@ -132,6 +140,7 @@ function tableOf<R>(x: TimeX, given: Rows<R>, inZone: InZone): TimeTable {
 export function timeBuckets(from: string, how: Steps): TimeX;
 export function timeBuckets<R>(from: string, how: Steps & Rows<R>): TimeTable;
 export function timeBuckets<R>(from: string, how: Steps & Partial<Rows<R>>): TimeX | TimeTable {
+	knownKeys(how, HOW);
 	const inZone = zoneOf(how.timezone ?? "UTC");
 	const x = bucketsOf(from, how, inZone);
 	const { rows, at, series = {} } = how;
@@ -142,7 +151,7 @@ export function timeBuckets<R>(from: string, how: Steps & Partial<Rows<R>>): Tim
 
 function zoneOf(timezone: string): InZone {
 	try {
-		return wallInstants(timezone);
+		return wallClock(timezone);
 	} catch {
 		throw new ChartInputError("timezone", "Expected an IANA time zone such as America/New_York.");
 	}
@@ -161,8 +170,8 @@ function bucketsOf(from: string, how: Steps, inZone: InZone): TimeX {
 		const at = step(start, how.grain, i);
 		return {
 			label: label(at),
-			from: inZone(at),
-			to: inZone(step(start, how.grain, i + 1)),
+			from: inZone.dayStart(at),
+			to: inZone.dayStart(step(start, how.grain, i + 1)),
 			...partOf(how.late === true && i === 0, how.running === true && i === how.count - 1),
 		};
 	});
@@ -177,11 +186,3 @@ export function follows(buckets: readonly Bucket[], index: number): boolean {
 	// A clock change moves a boundary by an hour; a missing bucket leaves a bucket's length.
 	return bucket.from - before.to < (bucket.to - bucket.from) / 2;
 }
-
-/** Whether a bucket's value is not whole at its start: the data begins part of the way into it. */
-export const starting = (bucket: Bucket | undefined) =>
-	bucket?.partial === "start" || bucket?.partial === "both";
-
-/** Whether a bucket's value is not whole at its end: the period still running. */
-export const running = (bucket: Bucket | undefined) =>
-	bucket?.partial === "end" || bucket?.partial === "both";

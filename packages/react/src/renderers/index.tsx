@@ -1,4 +1,5 @@
 import {
+	cellDigits,
 	displayOf,
 	isMark,
 	type LibraryWidgetKind,
@@ -12,12 +13,11 @@ import { isValue } from "../columns";
 import { formatCell, formatTick, plotValue } from "../format";
 import { formatHeadline } from "../headline";
 import { answerIds } from "./entries";
-import { type Difference, exactDifference, exactDigits } from "./exact";
+import { type Difference, exactDifference } from "./exact";
 import { ListTile } from "./list";
 import type { TileRenderer, TileRendererProps } from "./props";
 import { TableTile } from "./table";
 
-export { exactDigits } from "./exact";
 export { TableTile } from "./table";
 export type { TileRenderer, TileRendererProps };
 
@@ -197,7 +197,7 @@ function floatDifference(now: ResultCell | undefined, was: ResultCell): Differen
  * floats; its sign and its size as a cell to format. Undefined when either is not a number.
  */
 function difference(now: ResultCell | undefined, was: ResultCell): Difference | undefined {
-	const [a, b] = [exactDigits(now), exactDigits(was)];
+	const [a, b] = [cellDigits(now), cellDigits(was)];
 	if (a === undefined || b === undefined) return floatDifference(now, was);
 	const type = typeof now === "object" && now !== null && "t" in now ? now.t : "decimal";
 	return exactDifference(a, b, type);

@@ -12,6 +12,7 @@ import {
 	type TimeTable,
 	tableMeasure,
 	timeBuckets,
+	type Value,
 } from "../src/index";
 
 // Law: building a chart writes no value a pointer has not reached. Drawing a picture of N
@@ -72,7 +73,7 @@ describe("law: building a chart over time writes no stop's value", () => {
 
 describe("law: building a heatmap writes no cell's value", () => {
 	it("a grid ten times the size writes no more to draw", () => {
-		const grid = (rows: number): GridData => ({
+		const grid = (rows: number): GridData<Value> => ({
 			rows: Array.from({ length: rows }, (_r, r) => ({ key: `r${r}`, label: `Row ${r}` })),
 			columns: Array.from({ length: 40 }, (_c, c) => ({ key: `c${c}`, label: `C${c}` })),
 			values: Array.from({ length: rows }, (_r, r) =>

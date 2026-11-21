@@ -5,6 +5,7 @@ import {
 	measure,
 	type ScatterPoint,
 	scatterChart,
+	type Value,
 } from "../src/index";
 import type { Section } from "./page";
 import { quantile, stream } from "./sample";
@@ -27,10 +28,10 @@ const nameOf = (i: number) =>
 	`${FIRST[i % FIRST.length] ?? ""} ${SECOND[Math.floor(i / FIRST.length) % SECOND.length] ?? ""}`;
 
 /** Accounts of each plan: seats, monthly revenue near the plan's price, tickets with size. */
-function accounts(): ScatterPoint[] {
+function accounts(): ScatterPoint<Value>[] {
 	const next = stream(4242);
 	const made = PLANS.flatMap(({ plan, slot, seats, price }, p) =>
-		Array.from({ length: [16, 14, 10][p] ?? 0 }, (_v, i): ScatterPoint => {
+		Array.from({ length: [16, 14, 10][p] ?? 0 }, (_v, i): ScatterPoint<Value> => {
 			const seat = Math.round(seats[0] + (seats[1] - seats[0]) * next() ** 1.4);
 			const revenue = Math.round(seat * price * (0.8 + next() * 0.4));
 			const tickets = Math.round(seat ** 0.6 * (0.6 + next() * 0.8));
@@ -45,16 +46,16 @@ function accounts(): ScatterPoint[] {
 }
 
 /** Accounts by how many days they took to build a first dashboard, and the seats in use. */
-function onboarding(): ScatterPoint[] {
+function onboarding(): ScatterPoint<Value>[] {
 	const next = stream(977);
-	return Array.from({ length: 36 }, (_v, i): ScatterPoint => {
+	return Array.from({ length: 36 }, (_v, i): ScatterPoint<Value> => {
 		const days = Math.round(1 + next() ** 1.6 * 40);
 		const used = Math.min(0.98, Math.max(0.12, 0.92 - days * 0.014 + (next() - 0.5) * 0.3));
 		return { label: nameOf(i + 5), x: days, y: Math.round(used * 100) / 100 };
 	});
 }
 
-const RETENTION: readonly DumbbellRow[] = [
+const RETENTION: readonly DumbbellRow<Value>[] = [
 	{ label: "Starter", from: 0.71, to: 0.74 },
 	{ label: "Team", from: 0.83, to: 0.88 },
 	{ label: "Scale", from: 0.86, to: 0.84 },
@@ -63,7 +64,7 @@ const RETENTION: readonly DumbbellRow[] = [
 	{ label: "Nonprofit", from: 0.8, to: 0.82 },
 ];
 
-const RESPONSE: readonly DumbbellRow[] = [
+const RESPONSE: readonly DumbbellRow<Value>[] = [
 	{ label: "North America", from: 6.4, to: 3.1 },
 	{ label: "Western Europe", from: 7.9, to: 4.6 },
 	{ label: "Nordics", from: 5.2, to: 5.6 },

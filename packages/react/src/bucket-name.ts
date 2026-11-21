@@ -1,4 +1,5 @@
 import {
+	isRunning,
 	type ResultCell,
 	type ResultColumn,
 	roleOf,
@@ -9,13 +10,9 @@ import type { CellFormat, Messages } from "./messages";
 
 // A time bucket's name on every surface (a chart's points and data table, a mark's name, a
 // table's cell): one still running says so, "Nov 16 (so far)". The server says which is
-// running (`answer.time`); no client works it out again.
+// running (`answer.time`, read by core's `isRunning`); no client works it out again.
 
 type Bucket = { partial?: "start" | "end" | "both" | undefined } | undefined;
-
-/** Whether a bucket is still running: the answer's range ends before the bucket does. */
-export const isRunning = (bucket: Bucket): boolean =>
-	bucket?.partial === "end" || bucket?.partial === "both";
 
 /** A bucket's name with "so far" after it while it is still running. */
 export const bucketName = (
