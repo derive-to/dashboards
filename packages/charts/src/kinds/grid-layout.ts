@@ -31,6 +31,8 @@ export type LegendFit = {
 	/** The two ends as the legend writes them: short, or in full where short they read alike. */
 	words: readonly [string, string];
 	named: boolean;
+	/** Whether it starts at the picture's left edge, having no room from the cells' own. */
+	edge: boolean;
 };
 
 /** The rows' frame, the room the sizes take, the plot (the box the cells fill) and one cell's width. */
@@ -90,14 +92,21 @@ function endsWritten(
 }
 
 /**
- * How much of the legend fits from the cells' left edge: its numbers and ramp, then the
- * measure's name; nothing when even the numbers do not fit, or the range's ends are one value
- * or read alike even in full (`endsWritten`). It is judged with the names of every row the grid has cells for, as at the
- * height it asks for: fewer rows drawn only narrow the names, so what fits there fits at any
- * height, and the height it asks for does not turn on the height it is given.
+ * How much of the legend the picture has room for: its numbers and ramp, then the measure's
+ * name; nothing when even the numbers do not fit its whole width, or the range's ends are one
+ * value or read alike even in full (`endsWritten`). It starts under the cells' left edge where
+ * that leaves it room, and at the picture's own edge where long row names leave none: a grid
+ * whose cells are too small for their numbers is read by its legend alone. The room beside
+ * the names is judged with the names of every row the grid has cells for, as at the height it
+ * asks for: fewer rows drawn only narrow the names, so the height it asks for does not turn on
+ * the height it is given.
  */
-function legendFit(options: GridOptions, data: GridData, env: Env): LegendFit | undefined {
-	const { ends } = colorsOf(data, options.range, options.diverging);
+function legendFit(
+	options: GridOptions,
+	data: GridData,
+	env: Env,
+	ends = colorsOf(data, options.range, options.diverging).ends,
+): LegendFit | undefined {
 	const { label } = options.measure;
 	const words = endsWritten(ends, options.measure);
 	if (words === undefined) return undefined;
@@ -107,10 +116,15 @@ function legendFit(options: GridOptions, data: GridData, env: Env): LegendFit | 
 		[...rows, ...(options.rowTitle === undefined ? [] : [options.rowTitle])],
 		env,
 	);
-	const room = env.width - names - SPACE.names - sizesOf(options, env);
+	const beside = env.width - names - SPACE.names - sizesOf(options, env);
 	const wide = (text = "") => env.measure(text, TEXT.tick) + SPACE.value;
 	const numbers = wide(low) + RAMP.width + wide(high);
-	return numbers > room ? undefined : { ends, words, named: numbers + wide(label) <= room };
+	if (numbers > env.width) return undefined;
+	// As much as the whole width holds, the name with the numbers where it can; under the
+	// cells where that fits beside the row names, else from the picture's own edge.
+	const named = numbers + wide(label) <= env.width;
+	const needs = named ? numbers + wide(label) : numbers;
+	return { ends, words, named, edge: needs > beside };
 }
 
 /**
@@ -131,9 +145,17 @@ export const rowRule = (
 	cap: capOf(data, env),
 });
 
-/** Where the rows, the sizes and the cells go. */
-export function layoutOf(data: GridData, options: GridOptions, env: Env): GridLayout {
-	const legend = legendFit(options, data, env);
+/**
+ * Where the rows, the sizes and the cells go. `ends` are the ends of the range the shade runs
+ * between, when the caller has worked them out already: finding them reads every value.
+ */
+export function layoutOf(
+	data: GridData,
+	options: GridOptions,
+	env: Env,
+	ends?: readonly [number, number],
+): GridLayout {
+	const legend = legendFit(options, data, env, ends);
 	const frame = rowFrame(
 		data.rows.map((row) => row.label),
 		{

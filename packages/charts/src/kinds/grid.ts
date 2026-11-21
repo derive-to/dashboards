@@ -48,7 +48,9 @@ export function gridChart(given: GridData, options: GridOptions, env: Env): Scen
 		const drawn = data.values.some((row) => row.some((value) => value !== null));
 		return sizingOf(env, rowRule(options, data, env), { count: data.rows.length, drawn });
 	}
-	const layout = layoutOf(data, options, env);
+	// The range the shade runs between is found once, for the cells' colours and the legend's ends.
+	const colors = colorsOf(data, options.range, options.diverging);
+	const layout = layoutOf(data, options, env, colors.ends);
 	const { measure } = options;
 	const { frame, plot } = layout;
 	// With no cell to draw, or no room for a row of them, the grid is its header alone, and
@@ -59,7 +61,7 @@ export function gridChart(given: GridData, options: GridOptions, env: Env): Scen
 	const at: GridAt = {
 		layout,
 		measure,
-		...colorsOf(data, options.range, options.diverging),
+		...colors,
 		negative: seriesPaint((options.slot ?? 0) + 1),
 		own: seriesPaint(options.slot ?? 0),
 		// The palette's first two colours, a grid's own and its negative unless it is told a

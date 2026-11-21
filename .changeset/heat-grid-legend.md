@@ -10,4 +10,5 @@ cell as well as the highest, each where one cell alone reads lowest or highest: 
 that read alike none is named, as no chart names a highest among equals. The legend's two
 numbers are written short, as an axis tick is, or in full where short they would read alike
 (1,001 and 1,004 are both "1K"); it is not drawn for a range of one value, or in a tile too
-narrow for its numbers. `gridChart` checks `columnTitle` as it checks `rowTitle`.
+narrow for its numbers. Where it does not fit beside the row names it starts at the picture's
+edge, under them, so a phone's grid keeps its key. `gridChart` checks `columnTitle` as it checks `rowTitle`.

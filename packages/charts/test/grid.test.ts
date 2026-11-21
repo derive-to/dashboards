@@ -203,3 +203,50 @@ describe("a grid's legend where its ends are close", () => {
 		).toEqual([]);
 	});
 });
+
+describe("a grid's legend in a narrow picture", () => {
+	// Long row names leave little room beside them. On a phone a weekly grid then had cells too
+	// small for their numbers and no legend: its shades meant nothing.
+	const regions = ["North America, enterprise", "Europe and the Middle East", "Asia Pacific"];
+	const weekly = (width: number) =>
+		gridChart(
+			{
+				rows: regions.map((label) => ({ label })),
+				columns: Array.from({ length: 13 }, (_x, week) => ({ label: `W${String(week + 1)}` })),
+				values: regions.map((_region, r) =>
+					Array.from({ length: 13 }, (_x, week) => 827_000 + (r * 13 + week) * 32_000),
+				),
+			},
+			{ measure: usd },
+			sized(width, 300),
+		);
+	const legend = (scene: Scene) => of(scene, "legend", "text").toSorted((a, b) => a.x - b.x);
+
+	/** Where a legend starts at a width: under the cells, at the picture's edge, or nowhere. */
+	function startOf(width: number): "cells" | "edge" | "none" | "elsewhere" {
+		const scene = weekly(width);
+		const [low] = legend(scene);
+		if (low === undefined) return "none";
+		if (low.x === scene.plot.x) return "cells";
+		return low.x === 0 ? "edge" : "elsewhere";
+	}
+
+	it("is drawn wherever the whole width has room for its numbers, from the picture's left edge when not beside the row names", () => {
+		// From 220 pixels a picture holds two short amounts and the ramp between them.
+		const starts = Array.from({ length: 12 }, (_x, step) => startOf(220 + step * 20));
+		expect(starts).not.toContain("none");
+		expect(starts).not.toContain("elsewhere");
+		// The narrow ones start at the edge, the wide ones under the cells.
+		expect(starts[0]).toBe("edge");
+		expect(starts.at(-1)).toBe("cells");
+	});
+
+	it("starts under the cells' left edge where it fits there", () => {
+		const scene = weekly(900);
+		expect(first(legend(scene)).x).toBe(scene.plot.x);
+	});
+
+	it("is not drawn where even the whole width has no room for its numbers", () => {
+		expect(legend(weekly(60))).toEqual([]);
+	});
+});
