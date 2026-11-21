@@ -7,7 +7,7 @@ Fixes from the 20 Nov audit.
 Breaking:
 - `derive-dashboards/core`: `MICROS_PER_SECOND`, `MICROS_PER_HOUR`, `MICROS_PER_DAY` and `Micros` are `bigint`.
 - `derive-dashboards/core`: `bucketLabel`, `bucketLabels`, `bucketStart`, `nextBucketStart`, `shiftBucket`, `shiftInstant`, `inSpan` and `formatTextTime` take `bigint` microseconds.
-- `derive-dashboards/core`: `momentMicros`, `parseTextTime`, `startOfDate` and `resolveNaive` return `bigint` microseconds.
+- `derive-dashboards/core`: `momentMicros` and `parseTextTime` return `bigint` microseconds.
 - `derive-dashboards/core`: `resolveRange(range, now, calendar)` takes `now` as `bigint` and no `quantum`; use `requestInstant(now, quantumSeconds)`.
 - `derive-dashboards/core/conformance`: `timeValue` returns `bigint` microseconds.
 - `derive-dashboards/react`: `TileDrill.compare` is `TileDrill.compareGroups`.
@@ -18,7 +18,7 @@ Breaking:
 - A `viewer()` result that is neither a viewer nor `null` is refused as `VIEWER_INVALID`.
 - `derive-dashboards/core/engine`: the drill internals are removed (`KEY_FIELD`, `ROW_COUNT`, `breakdownQuery`, `composeDrill`, `countQuery`, `distinctQuery`, `drillMeasure`, `drillModel`, `drillOwner`, `flagCell`, `formulaParts`, `itemsShape`, `keptPath`, `lineFilter`, `lineScopes`, `lineSemantics`, `measuresOnly`, `offeredMembers`, `parentQuery`, `pathFields`, `population`, `rowSelection`, `scopeSteps`, `scopedLines`, `stepMembers`, `storedCell`, `summaryQuery`, `trendDimension`, `trendQuery` and their types).
 - `derive-dashboards/core/schema`: `keySchema` is removed.
-- `derive-dashboards/core`: `plainDecimalText`, `isInstant`, `INSTANTS`, `readTime` and `readExact` are removed; `readTime` and `readExact` stay on `derive-dashboards/core/conformance`.
+- `derive-dashboards/core`: `plainDecimalText`, `isInstant`, `INSTANTS`, `readTime`, `readExact`, `parseDate`, `parseNaiveTime`, `offsetSegments`, `resolveNaive`, `startOfDate` and `OffsetSegment` are removed; all but `plainDecimalText`, `isInstant`, `INSTANTS` and `OffsetSegment` stay on `derive-dashboards/core/conformance`, where `startOfDate` and `resolveNaive` return `bigint` microseconds.
 - `derive-dashboards/react`: `formatBucket(label, grain, locale, { timeZone, withYear })` takes an options object as its fourth argument, and names an hour in the zone.
 - `derive-dashboards/core/oracle`: a `data` key that names no source of the model is refused as `QUERY_INVALID`.
 

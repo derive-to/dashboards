@@ -6,7 +6,9 @@ import { describe, expect, it } from "vitest";
 // Law: a tile brings only its own kind into a browser bundle. Each tile, imported alone by
 // name, holds its own kind's planner and the charts it draws (by category every time kind
 // draws bars; a funnel over time draws columns), never another kind's planner or chart, never
-// d3-color, d3-interpolate, Temporal or big.js, and no more than its gzipped budget. What
+// d3-color, d3-interpolate, Temporal or big.js, never the React kit's catalog of words (a tile
+// writes a cell with the few words a cell takes; the provider fills the rest), and no more
+// than its gzipped budget. What
 // reaches the bundle is read from esbuild's metafile, by the bytes each module puts in it, from
 // the workspace's own source.
 
@@ -15,29 +17,27 @@ const PEERS = ["react", "react-dom", "react/jsx-runtime"];
 
 /** Of a tile, the charts' kinds it may draw (by their modules' family), its own planners, and its most kB gzipped. */
 // Each budget holds what a tile needs to say how tall its marks are (a tile as tall as what it
-// holds): under half a kB a tile, a whole one for a funnel, which sizes both of its charts.
-// The three that name what they left out also hold the search that measures that line a few
-// dozen times for thousands of rows, not once a row.
+// holds): under half a kB a tile.
 type Own = { charts: readonly string[]; plans: readonly string[]; kB: number };
 
 const TILES: Record<string, Own> = {
-	LineTile: { charts: ["line", "time", "value", "bars", "row"], plans: ["line"], kB: 46.5 },
-	BarTile: { charts: ["columns", "time", "value", "bars", "row"], plans: ["bar"], kB: 45 },
+	LineTile: { charts: ["line", "time", "value", "bars", "row"], plans: ["line"], kB: 39 },
+	BarTile: { charts: ["columns", "time", "value", "bars", "row"], plans: ["bar"], kB: 37.5 },
 	AreaTile: {
 		charts: ["area", "line", "columns", "time", "value", "bars", "row"],
 		plans: ["area"],
-		kB: 51,
+		kB: 43,
 	},
 	MultiplesTile: {
 		charts: ["multiples", "time", "value", "bars", "row"],
 		plans: ["multiples"],
-		kB: 45.5,
+		kB: 37.5,
 	},
-	HeatmapTile: { charts: ["grid", "columns", "row"], plans: ["heatmap", "grid"], kB: 33 },
+	HeatmapTile: { charts: ["grid", "columns", "row"], plans: ["heatmap", "grid"], kB: 25 },
 	FunnelTile: {
 		charts: ["funnel", "columns", "time", "value", "bars", "row"],
 		plans: ["funnel"],
-		kB: 46.5,
+		kB: 38.5,
 	},
 };
 
@@ -87,6 +87,11 @@ describe("law: each tile bundles only its own kind", () => {
 		expect([...plans].filter((kind) => !own.plans.includes(kind))).toEqual([]);
 		expect(
 			paths.filter((p) => /d3-(color|interpolate)|temporal-polyfill|big\.js/u.test(p)),
+		).toEqual([]);
+		expect(
+			paths.filter((p) =>
+				/react\/src\/(english|review-words|drill\/words|builder\/words)/u.test(p),
+			),
 		).toEqual([]);
 		expect(made.kB).toBeLessThanOrEqual(own.kB);
 	});

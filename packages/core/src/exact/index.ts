@@ -6,5 +6,4 @@ export {
 	formatExact,
 	movePoint,
 	parseExact,
-	plainDecimal,
 } from "./text";

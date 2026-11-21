@@ -1,4 +1,5 @@
 import { divideExact, EXACT_LIMIT, formatExact, parseExact } from "../exact/decimal";
+import { decimalPlaces } from "../exact/text";
 import type { Cell } from "../query/types";
 
 /**
@@ -20,7 +21,7 @@ export const exactNum = (minor: bigint, scale: number): Num => ({
 export function numOf(cell: Cell): Num | null {
 	if (cell === null || typeof cell === "string" || typeof cell === "boolean") return null;
 	if (typeof cell === "number") return { exact: false, x: cell };
-	const scale = cell.v.split(".")[1]?.length ?? 0;
+	const scale = decimalPlaces(cell.v);
 	const minor = parseExact(cell.v, scale);
 	return minor === undefined ? null : exactNum(minor, scale);
 }

@@ -1,4 +1,5 @@
 import { DRILL_REASONS, type DrillReason } from "@derive-to/dashboards-core";
+import { ENGLISH_CELL } from "../format";
 
 export const RECORD_PAGES = {
 	previous: "Previous page",
@@ -202,11 +203,11 @@ export const ENGLISH_DRILL: DrillMessages = {
 	drillPeriodBefore: "The period before",
 	drillItem: "Item",
 	drillCut: "Only the first rows of this answer open; narrow the filters to open the rest.",
-	drillNone: (field) => `No ${field.toLowerCase()}`,
+	drillNone: ENGLISH_CELL.drillNone,
 	drillOtherOf: (field) => `Other ${field.toLowerCase()}`,
 	drillWeekOf: (date) => `Week of ${date}`,
-	drillYes: "Yes",
-	drillNo: "No",
+	drillYes: ENGLISH_CELL.drillYes,
+	drillNo: ENGLISH_CELL.drillNo,
 	drillPercentile: (p, value) => `${String(p)}% are at or below ${value}`,
 	drillTrendWindow: trendWindowLabel,
 	drillRange: (from, to) => `${from} to ${to}`,

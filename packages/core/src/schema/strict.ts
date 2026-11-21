@@ -93,7 +93,14 @@ function ownProto(input: unknown, ctx: z.RefinementCtx): unknown {
  * A map of input, keyed by `key`: every key a reserved name refuses is refused at its path,
  * `__proto__` from JSON too. The strictness law holds every map of input to be one of these.
  */
-export const map = <V extends z.ZodType>(value: V) => z.preprocess(ownProto, z.record(key, value));
+export const map = <V extends z.ZodType>(value: V) =>
+	z.preprocess(
+		ownProto,
+		// A key refused says why (`reserved`), not zod's "Invalid key in record".
+		z.record(key, value, {
+			error: (issue) => (issue.code === "invalid_key" ? issue.issues[0]?.message : undefined),
+		}),
+	);
 
 /** The step every `map` takes before its record, for the strictness law to find. */
 export const MAP_GUARD = ownProto;

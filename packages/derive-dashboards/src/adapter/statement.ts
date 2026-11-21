@@ -6,6 +6,7 @@ import {
 	type TableName,
 	type Where,
 } from "@derive-to/dashboards-core";
+import { answerInvalid } from "@derive-to/dashboards-core/engine";
 
 /**
  * A statement: the text around the values, and the values, which are always parameters. Table
@@ -163,23 +164,30 @@ export function count(
 	return where(b, on, conditions).build();
 }
 
-function timestamp(value: unknown): string {
-	if (value instanceof Date) return value.toISOString();
-	if (typeof value === "string" || typeof value === "number") return new Date(value).toISOString();
-	throw new TypeError("A timestamp column returned something that is not a time.");
+/** A timestamp column's value as ISO text; anything the driver returns that is not a time is its fault. */
+function timestamp(at: string, value: unknown): string {
+	const date =
+		value instanceof Date || typeof value === "string" || typeof value === "number"
+			? new Date(value)
+			: undefined;
+	if (date !== undefined && !Number.isNaN(date.getTime())) return date.toISOString();
+	throw answerInvalid(at, `the driver returned ${String(value)} where a time was expected.`);
 }
 
-function decodeValue(type: FieldType | undefined, value: unknown): unknown {
+function decodeValue(at: string, type: FieldType | undefined, value: unknown): unknown {
 	if (value === null || value === undefined) return null;
 	if (type === "integer") return Number(value);
 	if (type === "boolean") return value === true || value === 1;
 	if (type === "json") return typeof value === "string" ? (JSON.parse(value) as unknown) : value;
-	return type === "timestamp" ? timestamp(value) : value;
+	return type === "timestamp" ? timestamp(at, value) : value;
 }
 
 /** A row as the store reads it: integers as numbers, JSON parsed, timestamps as ISO text. */
 export function decodeRow(table: TableName, raw: Row): Row {
 	return Object.fromEntries(
-		Object.entries(raw).map(([name, value]) => [name, decodeValue(typeOf(table, name), value)]),
+		Object.entries(raw).map(([name, value]) => [
+			name,
+			decodeValue(`${table}.${name}`, typeOf(table, name), value),
+		]),
 	);
 }
