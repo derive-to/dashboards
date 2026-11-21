@@ -3,6 +3,7 @@ import {
 	dimensionValueType,
 	parseMemberId,
 	resolveDimension,
+	resolveMeasure,
 	sourceOf,
 } from "../model/member";
 import type { Model } from "../model/types";
@@ -48,28 +49,26 @@ function meantField(model: Model, id: string, offer: Offer): string {
 	return didYouMean(id, shown);
 }
 
-const missing = (model: Model, named: Named, offer: Offer) =>
-	issue(
-		named.path,
-		`"${named.id}" is not a field of the model.${meantField(model, named.id, offer)}`,
-	);
+/** Whether a name is a measure of the model: a number added up over rows, which no filter narrows by. */
+function isMeasure(model: Model, id: string): boolean {
+	const source = parseMemberId(id)?.source;
+	return source !== undefined && resolveMeasure(model, source, id) !== undefined;
+}
 
-/** What is wrong with one more field of a control, given the fields named before it. */
-function alsoIssue(model: Model, named: Named, before: readonly string[], offer: Offer) {
-	const [first = ""] = before;
-	const field = fieldOf(model, named.id);
-	if (field === undefined) return missing(model, named, offer);
-	const covers = before.find((id) => fieldOf(model, id)?.source === field.source);
-	if (covers !== undefined)
+/**
+ * A name that is no field of the model. A measure the asker may read (`offer`) is said to be
+ * one: it is in the model, so "not a field" would read as a typo that is not there. Any other
+ * name is offered the field it most likely meant.
+ */
+function missing(model: Model, named: Named, offer: Offer): Issue {
+	if (isMeasure(model, named.id) && offer(named.id))
 		return issue(
 			named.path,
-			`"${named.id}" is on "${field.source}", which "${covers}" already covers: a tile on "${field.source}" would never use it.`,
+			`"${named.id}" is a measure, and a filter narrows by a dimension: a field of the rows themselves.`,
 		);
-	const type = fieldOf(model, first)?.type;
-	if (type === undefined || type === field.type) return;
 	return issue(
 		named.path,
-		`"${named.id}" is ${valueWords[field.type]}, and "${first}" is ${valueWords[type]}: one pick cannot narrow both.`,
+		`"${named.id}" is not a field of the model.${meantField(model, named.id, offer)}`,
 	);
 }
 
@@ -81,18 +80,50 @@ const valueWords: Record<DimensionValueType, string> = {
 	time: "a time",
 };
 
-/** What is wrong with one filter control's fields, at `path`. */
+/** What a control's fields named so far say of one more: the control's own field, and which field covers each source. */
+type Before = {
+	first: string;
+	type: DimensionValueType | undefined;
+	covered: ReadonlyMap<string, string>;
+};
+
+/** What is wrong with one more field of a control, given the fields named before it. */
+function alsoIssue(named: Named, field: Field, before: Before): Issue | undefined {
+	const covers = before.covered.get(field.source);
+	if (covers !== undefined)
+		return issue(
+			named.path,
+			`"${named.id}" is on "${field.source}", which "${covers}" already covers: a tile on "${field.source}" would never use it.`,
+		);
+	if (before.type === undefined || before.type === field.type) return;
+	return issue(
+		named.path,
+		`"${named.id}" is ${valueWords[field.type]}, and "${before.first}" is ${valueWords[before.type]}: one pick cannot narrow both.`,
+	);
+}
+
+/**
+ * What is wrong with one filter control's fields, at `path`. Each field is read from the model
+ * once, and the sources covered so far are kept by name, so a control over many sources costs
+ * as many lookups as it names fields.
+ */
 function filterIssues(model: Model, control: Filter, path: Issue["path"], offer: Offer) {
-	const own =
-		fieldOf(model, control.member) === undefined
+	const own = fieldOf(model, control.member);
+	const issues =
+		own === undefined
 			? [missing(model, { id: control.member, path: [...path, "member"] }, offer)]
 			: [];
-	const more = (control.also ?? []).flatMap((id, at) => {
-		const before = [control.member, ...(control.also ?? []).slice(0, at)];
-		const found = alsoIssue(model, { id, path: [...path, "also", at] }, before, offer);
-		return found === undefined ? [] : [found];
-	});
-	return [...own, ...more];
+	const covered = new Map<string, string>(own === undefined ? [] : [[own.source, control.member]]);
+	const before = { first: control.member, type: own?.type, covered };
+	for (const [at, id] of (control.also ?? []).entries()) {
+		const named = { id, path: [...path, "also", at] };
+		const field = fieldOf(model, id);
+		const found =
+			field === undefined ? missing(model, named, offer) : alsoIssue(named, field, before);
+		if (found !== undefined) issues.push(found);
+		if (field !== undefined && !covered.has(field.source)) covered.set(field.source, id);
+	}
+	return issues;
 }
 
 /**

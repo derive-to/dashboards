@@ -41,7 +41,8 @@ const TILES: Record<string, Own> = {
 		plans: ["funnel"],
 		kB: 39,
 	},
-	NumberTile: { charts: ["course", "columns", "time"], plans: ["number"], kB: 32 },
+	// The dashboards' own number is in it, with how a change is written as it is (32.43 kB).
+	NumberTile: { charts: ["course", "columns", "time"], plans: ["number"], kB: 33 },
 };
 
 /** The modules that put bytes in a bundle of one export, as paths, and its kB gzipped. */

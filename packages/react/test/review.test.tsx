@@ -193,7 +193,10 @@ describe("publishing over a newer version", () => {
 		expect(
 			within(panel).getByRole("button", { name: "Publish version 4" }).hasAttribute("disabled"),
 		).toBe(false);
-		fireEvent.click(within(panel).getByRole("button", { name: "Keep theirs" }));
+		// The panel takes the next decision once the first one's draft is read, however long that takes.
+		const keep = within(panel).getByRole("button", { name: "Keep theirs" });
+		await expect.poll(() => keep.getAttribute("aria-disabled")).toBe("false");
+		fireEvent.click(keep);
 		fireEvent.click(within(panel).getByRole("button", { name: /Drop it for good/u }));
 		await expect
 			.poll(() => rebased.at(-1))

@@ -1,7 +1,7 @@
 import type { TileAnswer } from "@derive-to/dashboards-core";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { tileDrill } from "../src/drill/props";
+import { describedBy, tileDrill } from "../src/drill/props";
 import { ENGLISH, NumberTile } from "../src/index";
 
 // What a number tile's headline is called and says. A screen reader hears the measure with the
@@ -20,13 +20,15 @@ const answer = {
 	drill: { execution: "exec", answer: "now", previous: { answer: "then" } },
 } as unknown as TileAnswer;
 
-function tile() {
-	const drill = tileDrill({
+/** The tile, its marks read with the element `note` names when one is given (a tile not updated). */
+function tile(note?: string) {
+	const own = tileDrill({
 		answer,
 		format: { messages: ENGLISH, locale: "en-US" },
 		origin: { kind: "dashboard", dashboardId: "work", widgetId: "revenue", picks: {} },
 		onDrill: () => {},
 	});
+	const drill = own === undefined || note === undefined ? own : describedBy(own, note);
 	render(
 		<NumberTile
 			answer={answer}
@@ -62,6 +64,14 @@ describe("a number tile's headline", () => {
 		expect(document.querySelector(`[id="${by}"]`)?.textContent).toBe("$1,487,340.03");
 		fireEvent.focus(headline);
 		expect(screen.getByText("$1,487,340.03")).toBeTruthy();
+	});
+
+	it("is read with its tile's note as well as its value in full, when its tile is not updated", () => {
+		tile("stale-note");
+		const headline = screen.getByRole("button", { name: /^Revenue \$1,487,340\./u });
+		const [full, note, ...more] = String(headline.getAttribute("aria-describedby")).split(" ");
+		expect(document.querySelector(`[id="${String(full)}"]`)?.textContent).toBe("$1,487,340.03");
+		expect([note, more]).toEqual(["stale-note", []]);
 	});
 
 	it("adds no description when the number is written in full already", () => {

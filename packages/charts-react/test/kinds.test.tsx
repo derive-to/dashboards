@@ -229,8 +229,12 @@ describe("a bar tile that names what its bars are read against", () => {
 	});
 });
 
+// The number is the dashboards' own tile with a course beside it: with no value it writes its
+// dash, as it does without the kit (`number.test.tsx` holds what it draws then).
+const { number: _number, ...CHART_TILES } = CHARTS_RENDERERS;
+
 describe("the chart tiles", () => {
-	it.each(Object.entries(CHARTS_RENDERERS))(
+	it.each(Object.entries(CHART_TILES))(
 		"say there is no data, never nothing, for an answer with no value to draw: %s",
 		(kind, Tile) => {
 			// SAFETY: the keys of `CHARTS_RENDERERS` are the kinds.

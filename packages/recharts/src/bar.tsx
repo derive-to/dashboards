@@ -118,12 +118,41 @@ const chartOf = (overTime: boolean, axis: ReturnType<typeof yAxis>) =>
  */
 function sizeOf(fits: boolean, drawn: Drawn) {
 	if (!fits) return { root: {}, picture: undefined };
-	const height = lyingHeight(drawn.points.length, drawn.series.length > 1);
+	const height = lyingHeight(drawn.points.length);
 	return {
 		root: { ...fitted(true), style: { height: "auto" } },
 		picture: { flex: "none", height, maxHeight: FIT_MOST },
 	};
 }
+
+/**
+ * A split's legend under a picture that is as tall as its rows, outside it: however many lines
+ * its names wrap to, they add to the tile's height and take none of the bars'. Inside the
+ * picture, ten names on a phone left Recharts no plot at all. It is for the eye, as the
+ * picture is: the chart's table names every series.
+ */
+function SplitKey({
+	painted,
+	shown,
+}: {
+	painted: ReturnType<typeof seriesColors>;
+	shown: boolean;
+}) {
+	if (!shown || painted.length < 2) return null;
+	return (
+		<ul className="dd-chart-key" aria-hidden="true">
+			{painted.map(({ series, color }) => (
+				<li key={series.key}>
+					<span className="dd-chart-key-swatch" style={{ background: color }} />
+					{series.label}
+				</li>
+			))}
+		</ul>
+	);
+}
+
+/** Whether a legend is drawn in the picture: for several series, unless it is drawn under it (`SplitKey`). */
+const legendInside = (series: number, fits: boolean) => series > 1 && !fits;
 
 /**
  * Whether a split's parts stack into a whole: only where the answer says its measure adds up,
@@ -153,7 +182,9 @@ export function BarTile(props: TileRendererProps) {
 	const painted = seriesColors(props, series);
 	const overTime = answer.columns[0]?.type === "time" || answer.columns[0]?.grain !== undefined;
 	const values = yAxis(series, points, locale, { zero: "always", stacked: split });
-	const size = sizeOf(props.fit === true && !overTime, drawn);
+	const fits = props.fit === true && !overTime;
+	const size = sizeOf(fits, drawn);
+	const legend = legendInside(series.length, fits);
 	return (
 		<div className="dd-chart" data-drillable={drill !== undefined} {...size.root} {...tap.handlers}>
 			<div className="dd-chart-picture" aria-hidden="true" style={size.picture}>
@@ -171,7 +202,7 @@ export function BarTile(props: TileRendererProps) {
 							formatter={tooltipFormat(props, drawn)}
 							labelFormatter={tooltipLabel(props, drawn)}
 						/>
-						{series.length > 1 ? <Legend itemSorter={null} formatter={legendText} /> : null}
+						{legend ? <Legend itemSorter={null} formatter={legendText} /> : null}
 						{painted.map(({ series: s, color }, i) => (
 							<Bar
 								key={s.key}
@@ -190,6 +221,7 @@ export function BarTile(props: TileRendererProps) {
 					</BarChart>
 				</ResponsiveContainer>
 			</div>
+			<SplitKey painted={painted} shown={fits} />
 			<Beside drawn={drawn} props={props} kind="bar" onFocusMark={setFocused} />
 		</div>
 	);

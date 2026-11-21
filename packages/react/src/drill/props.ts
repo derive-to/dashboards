@@ -24,6 +24,8 @@ export type DrillMarkProps = {
 	role: "button";
 	tabIndex: -1;
 	"aria-label": string;
+	/** A note the mark is read with: on a tile not updated for these filters, the note that says so. */
+	"aria-describedby"?: string;
 	"data-drill": "";
 	"data-roving": "";
 	onClick: (event: MouseEvent) => void;
@@ -202,6 +204,21 @@ export function tileDrill(a: {
 			return markProps(markLabel(namedBy(answer, row), cells, a.format, { entry, written }), () => {
 				open(row, entry);
 			});
+		},
+	};
+}
+
+/**
+ * The same drill, each mark it makes read with the element `id` names: the note of a tile not
+ * updated for these filters, so a screen reader moving from mark to mark hears that the value
+ * is from before, as a sighted reader sees the note above it.
+ */
+export function describedBy(drill: TileDrill, id: string): TileDrill {
+	return {
+		...drill,
+		props: (row, entry, written) => {
+			const marks = drill.props(row, entry, written);
+			return marks === undefined ? undefined : { ...marks, "aria-describedby": id };
 		},
 	};
 }

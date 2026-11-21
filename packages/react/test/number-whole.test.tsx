@@ -145,7 +145,8 @@ describe("a number over time", () => {
 		const { text } = draw(PLAIN, { display: { secondary: "m2" } });
 		expect(text(".dd-number-whole")).toBe("1,200");
 		expect(text(".dd-number-secondary")).toBe("$10 Revenue");
-		expect(text(".dd-number-before")).toBe("↑ up 13,233% from 9");
+		// A hundredfold and more is said as the amount, as under any headline.
+		expect(text(".dd-number-before")).toBe("↑ up 1,191 from 9");
 	});
 });
 

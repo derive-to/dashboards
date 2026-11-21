@@ -45,9 +45,7 @@ function parts(host: HTMLElement) {
 describe("the height bars by category ask for", () => {
 	it("is 34 pixels a row, with room above and for the value axis under them", () => {
 		// 4 above the plot, 3 rows of 34, the axis's 30 under them: 4 + 102 + 30.
-		expect(lyingHeight(3, false)).toBe(136);
-		// A legend under the axis takes a line of its own: 136 + 24.
-		expect(lyingHeight(3, true)).toBe(160);
+		expect(lyingHeight(3)).toBe(136);
 	});
 });
 
@@ -70,12 +68,36 @@ describe("bars by category told to fit", () => {
 	it.each([
 		["stacked", stacked],
 		["side by side", segmented],
-	] as const)("split %s count a row for each category, and the legend's line", (_how, answer) => {
+	] as const)(
+		"split %s count a row for each category, and keep their legend out of the picture",
+		(_how, answer) => {
+			drawn = draw(BarTile, { answer, fit: true });
+			const { root, picture } = parts(drawn.host);
+			expect(root?.dataset.fit).toBe("content");
+			// Two categories (open, done): the priorities' legend takes none of their room.
+			expect(picture?.style.height).toBe(`${lyingHeight(2)}px`);
+			expect(root?.querySelector(":scope > .dd-chart-key")).not.toBeNull();
+			expect(picture?.querySelector(".dd-chart-key")).toBeNull();
+			const names = [...drawn.host.querySelectorAll(".dd-chart-key li")];
+			expect(names.map((li) => li.textContent)).toEqual(["high", "Other"]);
+		},
+	);
+
+	it("keep every row's room when a split's names wrap to many lines: ten long names took all of it", () => {
+		// Three categories split ten ways. The legend inside a picture of 160 pixels wrapped to
+		// 163 on a phone, and Recharts drew no bar and no category at all.
+		const names = Array.from({ length: 10 }, (_x, i) => `A long name of a plan, number ${i + 1}`);
+		const answer: TileAnswer = {
+			...stacked,
+			rows: ["open", "done", "late"].flatMap((status) =>
+				names.map((name, i) => [status, name, i + 1]),
+			),
+		};
 		drawn = draw(BarTile, { answer, fit: true });
 		const { root, picture } = parts(drawn.host);
-		expect(root?.dataset.fit).toBe("content");
-		// Two categories (open, done) and a legend for the priorities.
-		expect(picture?.style.height).toBe(`${lyingHeight(2, true)}px`);
+		expect(picture?.style.height).toBe(`${lyingHeight(3)}px`);
+		expect(root?.querySelectorAll(".dd-chart-key li")).toHaveLength(10);
+		expect(picture?.querySelector(".recharts-legend-wrapper")).toBeNull();
 	});
 });
 
@@ -92,10 +114,15 @@ describe("bars that keep the box they were given", () => {
 		expect(picture?.style.height).toBe("");
 		expect(picture?.style.maxHeight).toBe("");
 	});
+
+	it("keep their legend in the picture, which is all the box there is", () => {
+		drawn = draw(BarTile, { answer: stacked });
+		expect(drawn.host.querySelector(".dd-chart-key")).toBeNull();
+	});
 });
 
 describe("a row of bars lying down", () => {
 	it("is as tall as the charts kit draws one, read from that kit and not written down again", () => {
-		expect(lyingHeight(8, false) - lyingHeight(7, false)).toBe(ROW_SIZES.most);
+		expect(lyingHeight(8) - lyingHeight(7)).toBe(ROW_SIZES.most);
 	});
 });

@@ -227,7 +227,7 @@ export function ReviewPanel(
 	const { messages } = useDashboards();
 	const { review, edit, onPoint } = props;
 	const { preview } = review;
-	const busy = edit.busy || review.loading;
+	const busy = edit.busy || review.loading || review.deciding;
 	return (
 		<Panel title={messages.reviewTitle} onClose={props.onClose}>
 			<Merged review={review} onPoint={onPoint} />

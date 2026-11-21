@@ -43,26 +43,46 @@ export type NodeHandler = (
 	next?: NodeNext,
 ) => Promise<void>;
 
+/** The headers a response holds, by name, as they were before the handler's answer was written. */
+type Held = ReturnType<ServerResponse["getHeaders"]>;
+
+/**
+ * Takes back what the handler's answer wrote on a response nothing of which has been sent: a
+ * header it added goes, and one it wrote over is the app's own again. The app's own headers
+ * (its request id, its CORS header) stay, so its error page still reaches the page that asked.
+ */
+function takeBack(res: ServerResponse, before: Held): void {
+	for (const name of res.getHeaderNames()) {
+		const was = before[name];
+		if (was === undefined) res.removeHeader(name);
+		else res.setHeader(name, was);
+	}
+	res.statusMessage = "";
+}
+
 /**
  * An error the answer could not get past. Before any byte is sent it goes to `next`, or without
  * one is answered 500; once the answer has started, the connection is closed so the client sees
  * it cut short, never a whole-looking answer. What goes out before any byte is not the handler's
- * answer, so it carries none of the headers the handler's answer had set (its `dd-contract`,
- * its caching): a client reads those as the handler speaking.
+ * answer, so it carries none of the headers that answer had set (its `dd-contract`, its
+ * caching): a client reads those as the handler speaking.
  */
-function failed(error: unknown, res: ServerResponse, next: NodeNext | undefined, report: NodeNext) {
+function failed(
+	error: unknown,
+	res: ServerResponse,
+	at: { next: NodeNext | undefined; report: NodeNext; before: Held },
+) {
 	if (res.headersSent) {
-		report(error);
+		at.report(error);
 		res.destroy();
 		return;
 	}
-	for (const name of res.getHeaderNames()) res.removeHeader(name);
-	res.statusMessage = "";
-	if (next !== undefined) {
-		next(error);
+	takeBack(res, at.before);
+	if (at.next !== undefined) {
+		at.next(error);
 		return;
 	}
-	report(error);
+	at.report(error);
 	res.statusCode = 500;
 	res.setHeader("content-type", "text/plain; charset=utf-8");
 	res.end("Internal Server Error");
@@ -92,11 +112,13 @@ export function nodeHandler(
 		res.once("close", () => {
 			if (!res.writableFinished) controller.abort();
 		});
+		// What the app's middleware had set before the mount, to give back if the answer fails.
+		const before = { ...res.getHeaders() };
 		try {
 			const request = toRequest(req, { trustProxy, signal: controller.signal });
 			await writeResponse(await dashboards.handler(request), res, report);
 		} catch (error) {
-			failed(error, res, next, report);
+			failed(error, res, { next, report, before });
 		}
 	};
 }

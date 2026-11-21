@@ -79,11 +79,17 @@ function streamOf(req: IncomingMessage): ReadableStream<Uint8Array> {
 	});
 }
 
+/** Whether a request said its body is JSON (`application/json`, or a `+json` type). */
+const saidJson = (headers: Headers) =>
+	/^application\/(?:[\w.-]+\+)?json\b/iu.test(headers.get("content-type") ?? "");
+
 /**
  * The body to hand on. Unread, it is the stream itself. Read by a body parser (Express's
  * `express.json()` reads the stream to its end and leaves the value on `req.body`), it is that
- * value: bytes and text as they are, anything else as JSON, the only body the handler reads.
- * The parsed body is a new body, so the old length no longer describes it.
+ * value: bytes and text as they are, and a parsed value written out as JSON again when the
+ * request said it sent JSON. A form a parser read (`express.urlencoded()`) is no JSON body:
+ * the handler is handed an empty one, and refuses it as it refuses the form itself where
+ * nothing parsed it. The parsed body is a new body, so the old length no longer describes it.
  */
 function bodyOf(req: NodeRequest, headers: Headers): RequestInit["body"] {
 	if (BODILESS.has(req.method ?? "GET")) return undefined;
@@ -91,8 +97,7 @@ function bodyOf(req: NodeRequest, headers: Headers): RequestInit["body"] {
 	if (req.body === undefined) return undefined;
 	headers.delete("content-length");
 	if (typeof req.body === "string" || req.body instanceof Uint8Array) return req.body;
-	headers.set("content-type", "application/json");
-	return JSON.stringify(req.body);
+	return saidJson(headers) ? JSON.stringify(req.body) : "";
 }
 
 /**

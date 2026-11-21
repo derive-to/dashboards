@@ -519,7 +519,8 @@ describe("a course", () => {
 });
 
 /** How far apart some heights reach: none for no height. */
-const spreadOf = (ys: readonly number[]) => (ys.length === 0 ? 0 : Math.max(...ys) - Math.min(...ys));
+const spreadOf = (ys: readonly number[]) =>
+	ys.length === 0 ? 0 : Math.max(...ys) - Math.min(...ys);
 
 /** A table whose first series' every value is one level, where it has one. */
 const levelled = (table: TimeTable, level: number): TimeTable => ({

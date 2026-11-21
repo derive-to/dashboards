@@ -70,12 +70,13 @@ function focusOpener(widgetId: string | undefined) {
 /**
  * The dashboard stays while it cannot be read again, and says why quietly: the server cannot be
  * reached, or a sign-in layer turned the viewer away, where waiting for a connection does not help.
+ * It is the board's last child, held at the foot of the view, so its coming moves nothing above.
  */
 function Unreachable({ unreachable, signedOut }: { unreachable: boolean; signedOut: boolean }) {
 	const { messages } = useDashboards();
 	if (!unreachable && !signedOut) return null;
 	return (
-		<p className="dd-tile-note" role="status">
+		<p className="dd-tile-note dd-unreachable" role="status">
 			{signedOut ? messages.dashboardSignedOutShown : messages.dashboardUnreachable}
 		</p>
 	);
@@ -127,7 +128,6 @@ function Board(props: DashboardProps) {
 			<DrillScope id={props.id} board={board} drill={props} tiles={props.tiles ?? "sheet"}>
 				<div className="dd-board">
 					<Bars board={board} props={props} />
-					<Unreachable unreachable={board.unreachable} signedOut={board.signedOut} />
 					<NotUpdatedContext.Provider value={board.tiles.notUpdated}>
 						<Canvas
 							board={board}
@@ -137,6 +137,7 @@ function Board(props: DashboardProps) {
 							dashboard={props}
 						/>
 					</NotUpdatedContext.Provider>
+					<Unreachable unreachable={board.unreachable} signedOut={board.signedOut} />
 				</div>
 				<Side board={board} props={props} />
 			</DrillScope>

@@ -35,6 +35,26 @@ const loginPage = () =>
 
 const failureOf = (promise: Promise<unknown>) => promise.catch((error: unknown) => error);
 
+/** A proxy's own "try again later" page, which a redirect led to. */
+const unavailable = () =>
+	as(
+		new Response("<html>Service unavailable</html>", {
+			status: 503,
+			headers: { "content-type": "text/html" },
+		}),
+		{ redirected: true, url: "https://app.example/api/dashboards/" },
+	);
+
+/** A fetch that answers a redirect when asked not to follow one, and `behind` when asked to. */
+const behindRedirect =
+	(behind: () => Response): typeof fetch =>
+	(_url, init) =>
+		Promise.resolve(
+			init?.redirect === "manual"
+				? new Response(null, { status: 302, headers: { location: "/api/dashboards/" } })
+				: behind(),
+		);
+
 describe("an answer the browser was redirected to, with no dd-contract header", () => {
 	it("is a viewer turned away: NO_HANDLER, 401, saying where the request was sent", async () => {
 		const client = createDashboardsClient({
@@ -267,5 +287,20 @@ describe("a web page answered in the handler's place", () => {
 		const failure = await failureOf(createDashboardsClient({ fetch: page }).listDashboards());
 		expect(failure).toMatchObject({ code: "NO_HANDLER", status: 503 });
 		expect(failureWords(failure, ENGLISH)).toBe(ENGLISH.dashboardBusy);
+	});
+
+	it("keeps an error status behind a redirect too: a host's own redirect to a proxy's 503 page is an outage, not a session that ended", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const client = createDashboardsClient({ fetch: behindRedirect(unavailable) });
+		const failure = await failureOf(client.listDashboards());
+		expect(failure).toMatchObject({ code: "NO_HANDLER", status: 503 });
+		expect(failureWords(failure, ENGLISH)).toBe(ENGLISH.dashboardBusy);
+		const read = async () => {
+			const lines = [];
+			for await (const line of client.tiles({ dashboardId: "d", picks: {}, tiles: [] }))
+				lines.push(line);
+			return lines;
+		};
+		await expect(read()).rejects.toMatchObject({ code: "NO_HANDLER", status: 503 });
 	});
 });
