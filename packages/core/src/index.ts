@@ -84,7 +84,7 @@ export {
 	namedPolicy,
 } from "./policy/bind";
 export { bindQueryViewer, bindViewer } from "./policy/bind-query";
-export { type Closure, queryClosure } from "./query/closure";
+export { type Closure, type Offer, queryClosure } from "./query/closure";
 export type {
 	AssertionContext,
 	BoundPolicy,

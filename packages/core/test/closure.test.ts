@@ -35,14 +35,25 @@ describe("a query's closure", () => {
 		]);
 	});
 
-	it("offers the member a mistyped id most likely meant, never a hidden or sensitive one", () => {
-		const query = (measure: string, member: string) =>
-			queryClosure(deriveModel, {
-				kind: "aggregate",
-				source: "job",
-				measures: [{ id: "m1", measure }],
-				dimensions: [{ id: "d1", member }],
-			}).issues.map((i) => i.message);
+	it("offers the member a mistyped id most likely meant, only among those offered, never hidden or sensitive", () => {
+		const query = (measure: string, member: string, offer: (id: string) => boolean = () => true) =>
+			queryClosure(
+				deriveModel,
+				{
+					kind: "aggregate",
+					source: "job",
+					measures: [{ id: "m1", measure }],
+					dimensions: [{ id: "d1", member }],
+				},
+				offer,
+			).issues.map((i) => i.message);
+		// No offer, or an offer that leaves the meant member out: no member is named.
+		expect(query("job.spned", "job.status", () => false)).toEqual([
+			'"job.spned" is not a measure of "job".',
+		]);
+		expect(query("job.spned", "job.status", (id) => id !== "job.spend")).toEqual([
+			'"job.spned" is not a measure of "job".',
+		]);
 		expect(query("job.spned", "job.stauts")).toEqual([
 			'"job.spned" is not a measure of "job". Did you mean "job.spend"?',
 			'"job.stauts" is not a dimension of "job". Did you mean "job.status"?',
@@ -59,11 +70,11 @@ describe("a query's closure", () => {
 				},
 			},
 		};
-		const issues = queryClosure(hidden, {
-			kind: "aggregate",
-			source: "job",
-			measures: [{ id: "m1", measure: "job.spned" }],
-		}).issues;
+		const issues = queryClosure(
+			hidden,
+			{ kind: "aggregate", source: "job", measures: [{ id: "m1", measure: "job.spned" }] },
+			() => true,
+		).issues;
 		expect(issues.map((i) => i.message)).toEqual(['"job.spned" is not a measure of "job".']);
 	});
 
