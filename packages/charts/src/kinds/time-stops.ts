@@ -23,6 +23,8 @@ export type StopPlace = {
 	band?: number;
 	/** What the kind says beside a bucket's name, by the bucket's place: that its column is an average. */
 	noteAt?: ((bucket: number) => string | undefined) | undefined;
+	/** The series are stacked: their items are listed from the top of the stack down, as it reads. */
+	topFirst?: boolean | undefined;
 };
 
 /** What a stop says of a bucket the data covers only part of. */
@@ -47,7 +49,7 @@ const foundAt = (series: Series, index: number, at: StopPlace): { x: number; y: 
 
 /** The series that have a value at a bucket, each as a stop's item. */
 function itemsAt(table: TimeTable, i: number, at: StopPlace & { words: AllWords }): HoverItem[] {
-	return table.series.flatMap((series, s): HoverItem[] => {
+	const items = table.series.flatMap((series, s): HoverItem[] => {
 		const value = textAt(series, i);
 		if (value === undefined) return [];
 		const before = series.previous?.[i] ?? null;
@@ -62,6 +64,7 @@ function itemsAt(table: TimeTable, i: number, at: StopPlace & { words: AllWords 
 			},
 		];
 	});
+	return at.topFirst === true ? items.toReversed() : items;
 }
 
 /** A stop's own fields, set by a kind that places its stops apart (a panel's): none to leave the bucket out. */

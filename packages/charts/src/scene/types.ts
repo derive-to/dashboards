@@ -229,6 +229,12 @@ export type Scene = {
 	summary: string;
 	/** Context to show beside the picture, such as the period covered by a merged column. */
 	footnote?: string;
+	/**
+	 * For a chart of rows (ranked bars, a heatmap), the height that draws every row, the same
+	 * at any height: a box that can grow, as a dashboard's tile on a phone does, takes it when
+	 * it has less, and draws them all.
+	 */
+	wants?: number;
 	nodes: readonly SceneNode[];
 	hover?: Hover;
 	/**

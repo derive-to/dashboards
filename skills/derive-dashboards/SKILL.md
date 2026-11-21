@@ -72,9 +72,9 @@ saves the same file from a button of your own.
 
 Your own rows, not the model: `timeBuckets(start, { grain, count, rows, at, series })` from
 `derive-dashboards/charts` makes the `TimeTable` a `lineChart` or `columnChart` draws (`docs/react.md`, Charts).
-Server rendering: pass a dashboard read on the server (`dashboards.api.getDashboard`) to
-`<DashboardsProvider dashboards={{ id: read }}>` and its layout is in the HTML; tiles say
-"Loading" until the browser reads them, so for a picture in the HTML use `renderSvg`.
+Server rendering: pass a dashboard and its first tab's tile answers read on the server
+(`dashboards.api.getDashboard`, `dashboards.api.tile`) to `<DashboardsProvider dashboards={{ id:
+read }} tiles={{ id: answers }}>` and its tiles are drawn in the HTML, then hydrate with no refetch.
 
 ## Agents
 

@@ -67,10 +67,11 @@ type LockFor<M extends Model> = {
 	};
 }[SourceNameOf<M>];
 
+/** A relative range as it may be written: its `includeCurrent` defaults to false. */
+type RelativeWritten = Omit<RelativeRange, "includeCurrent"> & { includeCurrent?: boolean };
+
 /** A range as it may be written: a relative one's `includeCurrent` defaults to false. */
-type RangeWritten =
-	| ExplicitRange
-	| (Omit<RelativeRange, "includeCurrent"> & { includeCurrent?: boolean });
+type RangeWritten = ExplicitRange | RelativeWritten;
 
 /** A stored query on one source of the model, naming only that source's members. */
 type StoredQueryFor<M extends Model> = {
@@ -106,8 +107,19 @@ type WidgetFor<M extends Model, K extends string> = K extends unknown
 		}
 	: never;
 
-/** A control; a filter control names a dimension of the model. */
-type ControlFor<M extends Model> = Control extends infer C
+/** A control as it may be written: a date range's presets and bounds may leave `includeCurrent` out, as a query's range may. */
+type ControlWritten = Control extends infer C
+	? C extends { kind: "date_range" }
+		? Omit<C, "presets" | "min" | "max"> & {
+				presets: readonly RelativeWritten[];
+				min?: RangeWritten;
+				max?: RangeWritten;
+			}
+		: C
+	: never;
+
+/** A control as it may be written; a filter control names a dimension of the model. */
+type ControlFor<M extends Model> = ControlWritten extends infer C
 	? C extends { kind: "filter" }
 		? Omit<C, "member"> & { member: DimensionId<M> }
 		: C
@@ -145,7 +157,7 @@ type TypedDoc<M extends Model, K extends string, W extends string = string> = Wr
 type WideDoc = Written & {
 	tabs?: Doc["tabs"];
 	widgets: Record<string, Omit<Widget, "queries"> & { queries: Record<string, WideQuery> }>;
-	controls?: Doc["controls"];
+	controls?: readonly ControlWritten[];
 	scope?: Omit<Scope, "bySource" | "dateRange"> & {
 		bySource?: Scope["bySource"];
 		dateRange?: RangeWritten;

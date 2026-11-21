@@ -18,8 +18,17 @@ export type ValueIn = number | string | null;
 /** How a measure's values read and what they mean. */
 export type Measure = {
 	label: string;
-	/** A short form for an axis: 12K, $1.2M. */
-	tick: (value: number) => string;
+	/**
+	 * A short form for an axis: 12K, $1.2M. `beside`, for values counted in `units`: a value
+	 * counted alike whose unit it is written in, so an axis's ticks all read in the unit it steps in.
+	 */
+	tick: (value: number, beside?: number) => string;
+	/**
+	 * For values counted in several units (a duration: a day, an hour, a minute, a second), the
+	 * size of each, largest first, counted as the values are. An axis steps in whole numbers of
+	 * one of them and writes every tick in it: 2, 4, 6 days, never 2.31 days.
+	 */
+	units?: readonly number[];
 	/** The full form, for a label or a tooltip. */
 	text: (value: number) => string;
 	/**
@@ -50,7 +59,7 @@ export type Measure = {
  * How a measure's numbers read, for whatever writes them along an axis: the short form, the
  * full form, and whether they step in whole numbers.
  */
-export type Reads = Pick<Measure, "tick" | "text" | "whole">;
+export type Reads = Pick<Measure, "tick" | "text" | "whole" | "units">;
 
 /**
  * The colour a thing asks for, in every kind that colours things one by one (a series, a

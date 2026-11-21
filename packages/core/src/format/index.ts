@@ -5,7 +5,7 @@ import { formatsIn, placesIn, type Writable, writeStyled } from "./write";
 // this one (a cell, a headline, a tick, a label, a tooltip, a summary): one rounding rule
 // (`digits.ts`), one sign (`write.ts`), so no two parts of a page write a value two ways.
 
-export type { NumberShape } from "./number";
+export { durationUnits, type NumberShape } from "./number";
 export { currencyOf, MINUS } from "./write";
 
 /** How numbers are written in one locale. */

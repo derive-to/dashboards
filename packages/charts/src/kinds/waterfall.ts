@@ -4,7 +4,7 @@ import type { Env, Header, Measure, ValueIn } from "../data/types";
 import { bare, headerNodes } from "../layout/frame";
 import type { Scene } from "../scene/types";
 import { seriesPaint } from "../theme";
-import { hasRoom, leftOf, leftOut, rowsMore, rowsZero } from "./row-chart";
+import { hasRoom, leftOf, leftOut, rowsMore, rowsZero, wantsOf } from "./row-chart";
 import { cleaned, type WaterfallStep as Given, walked } from "./waterfall-data";
 import { layoutOf } from "./waterfall-layout";
 import { joinNodes, rowNodes, type WaterfallAt } from "./waterfall-marks";
@@ -69,6 +69,7 @@ export function waterfallChart(
 		plot,
 		summary,
 		...leftOf(left),
+		...wantsOf(frame),
 		nodes: [
 			...headerNodes(env, options),
 			...joinNodes(kept, at),

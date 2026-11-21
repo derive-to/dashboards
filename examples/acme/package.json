@@ -18,7 +18,6 @@
 	"dependencies": {
 		"@derive-to/dashboards-core": "workspace:*",
 		"@derive-to/dashboards-react": "workspace:*",
-		"@derive-to/dashboards-recharts": "workspace:*",
 		"@electric-sql/pglite": "catalog:",
 		"@faker-js/faker": "catalog:",
 		"@hono/node-server": "catalog:",

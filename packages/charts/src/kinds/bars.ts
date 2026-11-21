@@ -1,5 +1,6 @@
 import { checkInput, HEADER, keysOf } from "../data/clean";
 import type { Env, Header, Measure, ValueIn } from "../data/types";
+import { wordsOf } from "../data/words";
 import { bare, headerNodes } from "../layout/frame";
 import type { Scene } from "../scene/types";
 import { paintsOf, seriesPaint } from "../theme";
@@ -7,7 +8,7 @@ import { type BarSort, cleaned, type BarRow as Given, ordered } from "./bars-dat
 import { layoutOf } from "./bars-layout";
 import { rowNodes } from "./bars-marks";
 import { describeBars, stopOf } from "./bars-words";
-import { hasRoom, leftOf, leftOut, rowsMore, rowsZero } from "./row-chart";
+import { hasRoom, leftOf, leftOut, rowsMore, rowsZero, wantsOf } from "./row-chart";
 
 // Ranked bars: one row per category, lying down so every name has room to be read, sorted by
 // value, each bar with its number at its end. There is no axis to look across to: the numbers
@@ -64,12 +65,19 @@ export function barChart(rows: readonly BarRow[], options: BarOptions, env: Env)
 		all,
 		placed.map(({ row }) => row),
 	);
+	// The line on each bar is named under the chart: a mark with no name says nothing.
+	const { againstLabel } = options;
+	const marked = placed.some(({ row }) => row.against !== undefined);
 	return {
 		width: env.width,
 		height: env.height,
 		plot,
 		summary,
+		...(marked && againstLabel !== undefined
+			? { footnote: wordsOf(env).against(againstLabel) }
+			: {}),
 		...leftOf(left),
+		...wantsOf(frame),
 		nodes: [
 			...headerNodes(env, options),
 			...placed.flatMap(({ nodes }) => nodes),

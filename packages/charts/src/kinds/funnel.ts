@@ -8,7 +8,7 @@ import { cleaned, flowOf, type FunnelStep as Given } from "./funnel-data";
 import { layoutOf } from "./funnel-layout";
 import { type FunnelAt, rateNodes, ratesWritten, rowNodes } from "./funnel-marks";
 import { describeFunnel, stopOf } from "./funnel-words";
-import { hasRoom, leftOf, leftOut, rowsMore, rowsZero } from "./row-chart";
+import { hasRoom, leftOf, leftOut, rowsMore, rowsZero, wantsOf } from "./row-chart";
 
 // A funnel as honest lengths: one bar per step, every bar starting at the same edge, its length
 // the step's value on a scale from zero. Behind each bar, a pale bar as long as the step before
@@ -59,6 +59,7 @@ export function funnelChart(given: readonly FunnelStep[], options: FunnelOptions
 		plot,
 		summary,
 		...leftOf(left),
+		...wantsOf(frame),
 		nodes: [
 			...headerNodes(env, options),
 			...placed.flatMap(({ slot, nodes }) => [...rateNodes(slot, at), ...nodes]),

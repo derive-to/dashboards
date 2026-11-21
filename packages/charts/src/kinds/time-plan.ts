@@ -38,6 +38,11 @@ export type TimePlan = {
 	zero: AxisRule["zero"];
 	/** Bars take a band each; a line runs edge to edge. */
 	bands: boolean;
+	/**
+	 * The series are stacked, the first at the bottom: a legend and a pointer's list name them
+	 * from the top down, as the stack and the names at its end read.
+	 */
+	stacked?: boolean;
 	/** The least room left of the plot, when a kind frames its chart more than once and must not see the plot grow. */
 	gutter?: number;
 	/** Sentences the kind adds to the summary, on how its marks stand for the data: buckets drawn several to a column. */

@@ -10,7 +10,7 @@ export default defineConfig({
 		conditions: ["dev-source"],
 		alias: [
 			{
-				find: /^derive-dashboards\/(core|react|recharts|cli)(\/[a-z]+)?$/u,
+				find: /^derive-dashboards\/(core|react|cli)(\/[a-z]+)?$/u,
 				replacement: "@derive-to/dashboards-$1$2",
 			},
 		],

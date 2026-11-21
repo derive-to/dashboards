@@ -32,6 +32,7 @@ export function createTileStore(onDraw: () => void) {
 	const failed = new Map<string, TileResult>();
 	const queued = new Map<string, { widgetId: string; result: TileResult }>();
 	let cancel: (() => void) | undefined;
+	let seeded = false;
 	const draw = () => {
 		cancel = undefined;
 		for (const [key, { widgetId, result }] of queued) {
@@ -56,6 +57,18 @@ export function createTileStore(onDraw: () => void) {
 			cancel ??= nextFrame(draw);
 		},
 		has: (key: string) => answers.has(key) || queued.has(key) || failed.has(key),
+		/**
+		 * Holds answers already read (on the server) as answered, once: a store takes them only
+		 * before it has asked for anything, for the tiles it first shows.
+		 */
+		seed: (given: readonly (readonly [string, string, TileResult])[]) => {
+			if (seeded) return;
+			seeded = true;
+			for (const [widgetId, key, result] of given) {
+				answers.set(key, result);
+				last.set(widgetId, result);
+			}
+		},
 		/** Whether any tile's request never reached the server. */
 		hasFailed: () => failed.size > 0,
 		/** Forgets the requests that never arrived, so the next refresh asks for them again. */

@@ -88,6 +88,7 @@ export function columnChart(given: TimeTable<ValueIn>, options: ColumnOptions, e
 		}),
 		zero: "always",
 		bands: true,
+		stacked: shape.stack,
 	};
 	// Each way of drawing the buckets in columns is averaged and stacked once: the axis that
 	// frames it and the marks drawn in that frame read the same columns.

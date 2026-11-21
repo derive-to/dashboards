@@ -95,7 +95,7 @@ export const OVERVIEW = {
 						source: "task",
 						measures: [
 							{ id: "opened", measure: "task.count", label: "Opened" },
-							{ id: "done", measure: "task.done", label: "Done since" },
+							{ id: "done", measure: "task.done", label: "Done" },
 						],
 						time: { dimension: "task.createdAt", grain: "week", range: LAST_12_WEEKS },
 						fill: "zero",

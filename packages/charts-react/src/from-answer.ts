@@ -8,6 +8,7 @@ import type {
 } from "@derive-to/dashboards-charts";
 import {
 	addsUp,
+	durationUnits,
 	parseTextTime,
 	type ResultColumn,
 	type TileAnswer,
@@ -45,9 +46,13 @@ import { keyedPoints } from "./point-keys";
  * split are summed or stacked only where it says so, never for an answer that does not say.
  */
 export function measureOf(column: ResultColumn, format: CellFormat): Measure {
+	const units = durationUnits(column);
 	return {
 		label: column.label,
-		tick: (value) => formatTick(value, column, format.locale),
+		tick: (value, beside) =>
+			formatTick(value, beside === undefined ? column : { ...column, beside }, format.locale),
+		// A duration's axis steps in whole days, hours, minutes or seconds.
+		...(units === undefined ? {} : { units }),
 		text: (value) => formatCell(value, column, format),
 		...(column.type === "int" ? { whole: true } : {}),
 		additive: addsUp(column),

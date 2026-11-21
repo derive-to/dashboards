@@ -160,7 +160,10 @@ export type Numeric = "float" | { scale: number; stored: "decimal" | "minor_unit
 type OverColumn = {
 	of: Column | Expr;
 	where?: WireFilter;
-	/** `duration`: the values are seconds, shown as "3.7 days", "2 h". */
+	/**
+	 * `duration`: the values are seconds, shown as "3.7 days", "2 h". A measure over an `elapsed`
+	 * alone is a duration without saying so, read in the microseconds it counts.
+	 */
 	format?: "duration";
 	/** Reserved for snapshot measures (the last value per partition). Refused by the model check until computed. */
 	partitionBy?: DimensionName;

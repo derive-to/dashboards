@@ -32,3 +32,4 @@ Also:
 - Documents may leave out `specVersion`, `tabs`, `controls` and `scope`; a widget on no tab is placed by its kind (a number 3x2, others 6x4).
 - `derive-dashboards/charts`: a currency that is no ISO 4217 code and a locale that is not one are refused with `ChartInputError`.
 - React tables name an hour bucket in the dashboard's zone, as the chart tiles do.
+- `derive-dashboards/react`: `<DashboardsProvider tiles>` takes tile answers read on the server, drawn in its HTML and hydrated with no refetch; a measure over an `elapsed` reads as a duration (`durationUnits`, chart `Measure.units`, `Scene.wants`, `Words.against`).

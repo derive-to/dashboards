@@ -244,6 +244,21 @@ describe("code dashboards are typed from the model", () => {
 		expectTypeOf(document.widgets["n"]?.kind).toEqualTypeOf<LibraryWidgetKind | undefined>();
 	});
 
+	it("takes a date range control's presets and bounds without includeCurrent, as a query's range", () => {
+		const period = {
+			id: "range",
+			label: "Period",
+			kind: "date_range",
+			presets: [
+				{ last: 7, unit: "day" },
+				{ last: 1, unit: "quarter", includeCurrent: true },
+			],
+			min: { last: 2, unit: "year" },
+		} as const;
+		const document = defineDashboard(model, { ...base, controls: [period], widgets: {} });
+		expectTypeOf(document).toHaveProperty("controls");
+	});
+
 	it("does not compile a misspelt lock member, a time that is not a time, or a layout entry for no widget", () => {
 		const lock = <const T extends string>(member: T) =>
 			[{ id: "L", on: "task", filter: { id: "f", member, op: "equals", values: ["o"] } }] as const;

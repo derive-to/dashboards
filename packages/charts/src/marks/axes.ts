@@ -14,13 +14,16 @@ export const X_ROOM = SPACE.under + LINE.tick;
 import type { Reads } from "../data/types";
 
 /**
- * How an axis's ticks read: the measure's short form, unless that reads two ticks alike (1M, 1M
- * for values a few hundred apart), in which case its full form.
+ * How an axis's ticks read: the measure's short form, in the unit the axis steps in when it
+ * names one, unless that reads two ticks alike (1M, 1M for values a few hundred apart), in
+ * which case its full form.
  */
 export function tickTexts(axis: ValueAxis, reads: Reads | undefined): (value: number) => string {
 	if (reads === undefined) return String;
-	const short = axis.ticks.map((t) => reads.tick(t));
-	return new Set(short).size === short.length ? reads.tick : reads.text;
+	const { unit } = axis;
+	const tick = (value: number) => reads.tick(value, unit);
+	const short = axis.ticks.map((t) => tick(t));
+	return new Set(short).size === short.length ? tick : reads.text;
 }
 
 /** The left margin a value axis needs: its widest label and the gutter. */

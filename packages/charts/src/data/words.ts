@@ -28,6 +28,11 @@ export type Words = {
 	averaged?: (count: number) => string;
 	/** Visible explanation when the plotted columns average several periods. */
 	merged?: (count: number, grain: Grain, approximate: boolean) => string;
+	/**
+	 * Under ranked bars, names what the line on each bar marks (`againstLabel`): "The line on
+	 * each bar: 90th percentile". English when left out.
+	 */
+	against?: (what: string) => string;
 	funnel: {
 		/** Between two steps: the share of the step above that went on, written as a percent. */
 		continues: (percent: string) => string;
@@ -70,6 +75,7 @@ export const ENGLISH: AllWords = {
 		" " +
 		grain +
 		(count === 1 ? "" : "s"),
+	against: (what) => `The line on each bar: ${what}`,
 	funnel: {
 		continues: (percent) => `${percent} continue`,
 		largestDrop: "largest drop",

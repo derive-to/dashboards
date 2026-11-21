@@ -214,7 +214,10 @@ function beforeText(
 	const delta = difference(now, was);
 	if (delta === undefined) return props.messages.drillBefore(wasText);
 	if (delta.sign === 0) return props.messages.beforeSame(wasText);
-	const change = `${delta.sign > 0 ? "+" : MINUS}${formatCell(delta.size, column, props)}`;
+	// Written in the unit of the value it stands beside: "+0.8 days", never "+19.2 hr" by "4.8 days".
+	const shownNow = numberOf(now);
+	const beside = shownNow === undefined ? column : { ...column, beside: shownNow };
+	const change = `${delta.sign > 0 ? "+" : MINUS}${formatCell(delta.size, beside, props)}`;
 	return props.messages.beforeChange(change, wasText);
 }
 

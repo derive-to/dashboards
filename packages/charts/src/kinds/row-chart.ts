@@ -38,6 +38,8 @@ export type RowFrame = {
 	/** How many rows fit, and how many are drawn: all, else one less, the last line counting the rest. */
 	fit: number;
 	shown: number;
+	/** The height that draws every row, the same at any height; none when the kind caps the rows. */
+	wants?: number;
 	/** The middle of the row in a slot, and the box of the whole row there. */
 	middle: (slot: number) => number;
 	band: (slot: number) => Box;
@@ -61,6 +63,13 @@ export type RowRule = {
 	labelsOf?: (shown: number) => readonly string[];
 };
 
+/**
+ * The height that draws every row, whatever the height now: the same at every height, so a box
+ * that grows to it draws them all and stays. None when the kind's cap leaves rows out.
+ */
+const wantsFor = (count: number, at: { room: number; cap: number; env: Env }) =>
+	count <= at.cap ? { wants: Math.ceil(at.env.height - at.room + count * ROW.least) } : {};
+
 /** Where the rows named by some labels go. */
 export function rowFrame(labels: readonly string[], rule: RowRule, env: Env): RowFrame {
 	const box = contentBox(env, rule.header);
@@ -68,7 +77,8 @@ export function rowFrame(labels: readonly string[], rule: RowRule, env: Env): Ro
 	const room = Math.max(0, box.height - (rule.above ?? 0) - (rule.below ?? 0));
 	const tallest = rule.most ?? ROW.most;
 	const rowHeight = Math.max(ROW.least, Math.min(tallest, room / Math.max(1, labels.length)));
-	const fit = Math.min(Math.floor(room / rowHeight), rule.cap ?? Number.POSITIVE_INFINITY);
+	const cap = rule.cap ?? Number.POSITIVE_INFINITY;
+	const fit = Math.min(Math.floor(room / rowHeight), cap);
 	// How many rows fit does not depend on their names, so the names measured are the drawn ones'.
 	const shown = labels.length <= fit ? labels.length : Math.max(0, fit - 1);
 	const words = [...(rule.labelsOf?.(shown) ?? labels.slice(0, shown)), ...(rule.also ?? [])];
@@ -80,6 +90,7 @@ export function rowFrame(labels: readonly string[], rule: RowRule, env: Env): Ro
 		rowHeight,
 		fit,
 		shown,
+		...wantsFor(labels.length, { room, cap, env }),
 		middle: (slot) => top + (slot + 0.5) * rowHeight,
 		band: (slot) => ({ x: 0, y: top + slot * rowHeight, width: env.width, height: rowHeight }),
 	};
@@ -165,3 +176,7 @@ export const slotsOf = (kept: readonly Slotted<unknown>[]) => (kept.at(-1)?.slot
  */
 export const hasRoom = (frame: RowFrame, reach: { from: number; to: number }, drawn: boolean) =>
 	drawn && frame.shown > 0 && reach.to - reach.from >= LEAST_PLOT;
+
+/** What a row chart's scene says of the height that draws all its rows. */
+export const wantsOf = (frame: RowFrame): { wants?: number } =>
+	frame.wants === undefined ? {} : { wants: frame.wants };

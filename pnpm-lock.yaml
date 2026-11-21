@@ -194,9 +194,6 @@ importers:
       '@derive-to/dashboards-react':
         specifier: workspace:*
         version: link:../../packages/react
-      '@derive-to/dashboards-recharts':
-        specifier: workspace:*
-        version: link:../../packages/recharts
       '@electric-sql/pglite':
         specifier: 'catalog:'
         version: 0.5.11
