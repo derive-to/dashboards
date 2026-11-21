@@ -232,10 +232,12 @@ export type Scene = {
 	nodes: readonly SceneNode[];
 	hover?: Hover;
 	/**
-	 * How tall the picture would be with every row at its fullest height and none left out,
-	 * whatever height it was given: what a chart of rows lying down asks for, so a box can be as
-	 * tall as its chart instead of cutting rows or leaving room under them. Left out by a chart
-	 * that fills whatever height it is given, and by one with no room to draw a row.
+	 * How tall the picture would be with every row at its fullest height and none left out for
+	 * want of height, whatever height it was given: what a chart of rows lying down asks for, so a
+	 * box can be as tall as its chart instead of cutting rows or leaving room under them. A grid
+	 * draws no more rows than its marks' budget has cells for (16 a pixel column of its width):
+	 * past that it asks for the rows it draws, and counts the rest however tall it is. Left out by
+	 * a chart that fills whatever height it is given, and by one with no room to draw a row.
 	 */
 	natural?: number;
 	/**

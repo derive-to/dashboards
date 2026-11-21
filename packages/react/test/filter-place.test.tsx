@@ -31,6 +31,19 @@ describe("a filter's panel", () => {
 		expect(placeOf(rect(300, 100, 80, 32), { width: 386, height: 300 }, narrow).left).toBe(8);
 	});
 
+	it("stays inside the viewport down the page too, where it fits neither under nor over its anchor", () => {
+		// A panel 480 tall under an anchor at 45% of a window 600 tall: 322 below, 264 above.
+		const small = { width: 800, height: 600 };
+		const place = placeOf(rect(200, 270, 160, 28), { width: 300, height: 480 }, small);
+		expect(place.top + 480).toBeLessThanOrEqual(600 - 8);
+		expect(place.top).toBeGreaterThanOrEqual(8);
+	});
+
+	it("starts at the top where it is taller than the window, so its head is in sight", () => {
+		const small = { width: 800, height: 400 };
+		expect(placeOf(rect(200, 180, 160, 28), { width: 300, height: 480 }, small).top).toBe(8);
+	});
+
 	it("opens above its anchor when there is no room below and more above", () => {
 		const place = placeOf(rect(200, 900, 160, 32), { width: 300, height: 240 }, viewport);
 		expect(place).toMatchObject({ up: true, top: 900 - 6 - 240 });

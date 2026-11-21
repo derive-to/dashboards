@@ -18,14 +18,23 @@ function leftOf(anchor: DOMRect, width: number, viewport: Size): number {
 }
 
 /**
- * Where the panel goes: under its anchor, above when there is no room below and more above,
- * inside the viewport. `panel` is the size it is laid out at, not the box it is drawn in: a
- * panel that scales in is drawn smaller for its first frames, and placed by that it ends past
- * the viewport's edge.
+ * Down: under the anchor, above it when there is no room below and more above; and inside the
+ * viewport either way, so a panel that fits neither under nor over its anchor is still all in
+ * sight. One taller than the viewport starts at its top, where its head is.
+ */
+function topOf(anchor: DOMRect, height: number, viewport: Size): { top: number; up: boolean } {
+	const below = viewport.height - anchor.bottom - GAP;
+	const up = below < height + MARGIN && anchor.top > below;
+	const top = up ? anchor.top - GAP - height : anchor.bottom + GAP;
+	const most = viewport.height - height - MARGIN;
+	return { top: Math.max(MARGIN, Math.min(top, most)), up };
+}
+
+/**
+ * Where the panel goes: by its anchor where it fits, inside the viewport always. `panel` is the
+ * size it is laid out at, not the box it is drawn in: a panel that scales in is drawn smaller
+ * for its first frames, and placed by that it ends past the viewport's edge.
  */
 export function placeOf(anchor: DOMRect, panel: Size, viewport: Size): Place {
-	const below = viewport.height - anchor.bottom - GAP;
-	const up = below < panel.height + MARGIN && anchor.top > below;
-	const top = up ? Math.max(MARGIN, anchor.top - GAP - panel.height) : anchor.bottom + GAP;
-	return { top, left: leftOf(anchor, panel.width, viewport), up };
+	return { ...topOf(anchor, panel.height, viewport), left: leftOf(anchor, panel.width, viewport) };
 }

@@ -53,7 +53,9 @@ export type ChartProps = {
 	 * chart's words in it, and the picture comes in the browser. So that its box is that tall before
 	 * it is measured, `draw` is first asked only for the height (`env.sizing`), which a chart of
 	 * rows answers without laying a row out; pass `fit` for a chart of rows, since any other is
-	 * laid out once more for nothing.
+	 * laid out once more for nothing. The height is asked at the `width` given, or a usual tile's
+	 * (640) until the box is measured: a grid of more rows than its cells allow at its real width
+	 * asks again once measured, and is laid out a second time.
 	 */
 	fit?: boolean;
 	/**

@@ -1025,7 +1025,8 @@ what does not fit scrolls inside it.
 A chart of many rows and a table of many rows hold back differently: the table draws 12 and a
 button for the rest; the chart closes its rows up to `--dd-fit-most` and then counts the ones
 left out under it ("Not drawn here: ..."), with no button. Known gap: a chart has no way to
-draw the rest in place; its rows are all in the table view and its CSV.
+draw the rest in place. Every row is in the tile's CSV; the table a screen reader is given
+for the chart holds the rows it draws. Show the widget as a table to read them all on the page.
 
 A renderer of your own is told when to size itself: `fit` in its props is true on a dashboard
 that is being read. One that draws as much as it has then says so on its root element by
@@ -1043,7 +1044,8 @@ function MyRows({ answer, fit }: TileRendererProps) {
 
 A renderer that draws with `<Chart>` passes `fit` on, for a chart of rows lying down (ranked
 bars, a funnel, a dumbbell, a waterfall, a heatmap): the chart is then as tall as its rows ask
-(`Scene.natural`, the height the kind says it wants with every row at its fullest), up to
+(`Scene.natural`, the height the kind says it wants with every row at its fullest; a heatmap
+draws no more rows than its cells allow at its width, and asks for those), up to
 `--dd-fit-most`, and marks its own box. A chart that fills any height (a line, columns) asks
 for none; leave `fit` off it.
 

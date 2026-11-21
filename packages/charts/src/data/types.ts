@@ -110,7 +110,9 @@ export type Env = {
 	 * header alone and that height, and says nothing of its rows. It is the height the chart asks
 	 * for laid out wherever it has room across for its rows; whether a width has that room is
 	 * known only by laying it out, so a chart too narrow to draw a row is still asked for its
-	 * rows' height here. A chart that fills any height asks for none, and is laid out as ever.
+	 * rows' height here. A grid's answer turns on the width asked at, since its width sets how
+	 * many rows its cells allow. A chart that fills any height asks for none, and is laid out as
+	 * ever.
 	 */
 	sizing?: boolean;
 };
