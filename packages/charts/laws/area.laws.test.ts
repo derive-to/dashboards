@@ -12,6 +12,7 @@ import { settled } from "./arbitraries";
 import { bandsOffData } from "./drawn";
 import { columnsOffData } from "./drawn-columns";
 import { pastOther } from "./drawn-other";
+import { columnsOwed } from "./merged";
 import { of } from "./scene";
 import { areaLook, type Chart, charts, NOTES, nameLaws, timeLaws } from "./time";
 import { adding, asShares, shareLaws } from "./time-shares";
@@ -21,7 +22,8 @@ import { adding, asShares, shareLaws } from "./time-shares";
  * sign it draws each band as thick at each stop as its value (as shares, its share of the
  * stop's whole), every stack ending at the whole. Where some series changes sign it draws no
  * band: a band from a gain to a loss would cross the others, so the table is drawn as columns,
- * each as tall as its value.
+ * each as tall as its value: its column's, where a bucket's own column would be under a pixel
+ * wide and several buckets share one (`columnsOwed`, the rule as the laws state it).
  */
 const shares: Chart = (table, options, env) =>
 	areaChart(table, { ...areaLook(options), arrange: "share" }, env);
@@ -73,6 +75,19 @@ const courses = fc
 		table: oneSign(chart.table, losses),
 	}));
 
+/** A series that changes sign in its first two months, with a few values far apart after them. */
+const SOME = new Map([
+	[0, 5],
+	[1, -5],
+	[2, 100],
+	[18, 100],
+	[23, 100],
+	[32, -80_000_000_000.05],
+	[35, 100],
+]);
+/** A picture narrower than forty columns can stand in. */
+const NARROW = { width: 120, height: 163, measure: tableMeasure, locale: "en-US" };
+
 /** Charts with a course to draw whose first series changes sign. */
 const crossings = charts
 	.filter(({ table }) => table.x.buckets.length >= 2)
@@ -96,9 +111,31 @@ describe("an area chart", () => {
 				const scene = areaChart(given, areaLook({ ...header, ...look }), env);
 				expect(given.series.some((s) => changesSign(s.values))).toBe(true);
 				expect(of(scene, "band", "path")).toEqual([]);
-				expect(columnsOffData(scene, given, true)).toEqual([]);
+				expect(columnsOffData(scene, columnsOwed(given, scene, true), true)).toEqual([]);
 			}),
 		);
+	});
+
+	// Found by the law above on CI, which then read every column as one bucket's: forty months in
+	// a picture 120 wide are drawn two to a column, each as tall as the average of its two.
+	it("draws more months than it has pixels for as columns of several, each as tall as their average", () => {
+		const months = Array.from({ length: 40 }, (_, i) => ({
+			label: new Date(Date.UTC(2025, 2 + i, 9)).toISOString().slice(0, 10),
+			from: Date.UTC(2025, 2 + i, 9),
+			to: Date.UTC(2025, 3 + i, 9),
+		}));
+		const values = months.map((_, i) => SOME.get(i) ?? 0);
+		const table: TimeTable = {
+			x: { grain: "month", buckets: months },
+			series: [
+				{ key: "s0", label: "", slot: 0, values, measure: measure("Value", { currency: "USD" }) },
+			],
+		};
+		const scene = areaChart(table, areaLook({ curve: "straight", zero: false }), NARROW);
+		const owed = columnsOwed(table, scene, true);
+		expect(owed.x.buckets.length).toBeLessThan(months.length);
+		expect(of(scene, "band", "path")).toEqual([]);
+		expect(columnsOffData(scene, owed, true)).toEqual([]);
 	});
 });
 
@@ -134,7 +171,7 @@ describe("an area chart of shares", () => {
 				const given = adding(table);
 				const scene = shares(given, { ...header, ...look }, env);
 				expect(of(scene, "band", "path")).toEqual([]);
-				expect(columnsOffData(scene, asShares(given), true)).toEqual([]);
+				expect(columnsOffData(scene, columnsOwed(asShares(given), scene, true), true)).toEqual([]);
 			}),
 		);
 	});
