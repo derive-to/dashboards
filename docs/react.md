@@ -876,15 +876,16 @@ const svg = renderSvg(lineChart(table, {}, { width: 480, height: 200, measure: t
 ```
 
 The chart functions, called on their own, check their input before they read it and refuse what
-they cannot draw with a `ChartInputError`, whose `field` names the input to fix: a list that is
-not a list (`rows`), a measure left out (`measure`), a grain they do not know (`x.grain`), a
-`focus` key that names no series (`focus[0]`), a `timeBuckets` series key no row has
-(`series.signups`), a grid with more or fewer rows of values than rows
-(`values`), a size that is not a number of pixels above zero (`width`), more or fewer values than
-buckets, buckets out of order, numbers sent as text, an infinity, a currency that is no ISO 4217
-code (`currency`, in any case) and a locale that is not one (`locale`). `renderSvg` refuses a
-scene of no size the same way. Pass numbers or null (NaN is drawn as no value), and buckets in
-time order.
+they cannot draw with a `ChartInputError` (code `CHART_INPUT`), whose `field` names the input to
+fix: a list that is not a list (`rows`), a measure left out (`measure`), a grain they do not know
+(`x.grain`), a `focus` key that names no series (`focus[0]`), two series with one key
+(`series[1].key`), a `timeBuckets` series key no row has (`series.signups`), a grid with more or
+fewer rows of values than rows (`values`), a size that is not a number of pixels above zero
+(`width`), more or fewer values than buckets, buckets out of order, text that is no number, an
+infinity, a currency that is no ISO 4217 code (`currency`, in any case) and a locale that is not
+one (`locale`). `renderSvg` refuses a scene of no size the same way. Pass numbers, decimal text
+as a driver sends a numeric (`"31900.50"`, drawn as its number and written with every digit by a
+`measure`), or null (NaN is drawn as no value), and buckets in time order.
 
 ## Export
 

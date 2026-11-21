@@ -1,5 +1,5 @@
 import { running, starting } from "../data/buckets";
-import { cleanTable, drawable } from "../data/clean";
+import { cleanTable, drawable, writtenOf } from "../data/clean";
 import {
 	arrowed,
 	arrowOf,
@@ -85,7 +85,10 @@ export function statOf(given: Given, percent: Percent): Stat {
 		title: given.title,
 		measure: given.measure,
 		value,
-		text: value === null ? undefined : (said(given.text) ?? given.measure.text(value)),
+		text:
+			value === null
+				? undefined
+				: (said(given.text) ?? writtenOf(given.value, given.measure) ?? given.measure.text(value)),
 		short: value === null ? undefined : given.measure.tick(value),
 		change: changeOf(value, given, percent),
 	};

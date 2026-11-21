@@ -1,4 +1,4 @@
-import { drawable, finiteOrNone } from "../data/clean";
+import { drawable, finiteOrNone, writtenOf } from "../data/clean";
 import { orderAsWritten, type Percent, said, topAsWritten } from "../data/format";
 import type { Named } from "../data/rows";
 import type { Measure, Value } from "../data/types";
@@ -42,11 +42,14 @@ export type Says = { measure: Measure; percent: Percent };
 /**
  * The steps as they can be drawn. A value that is not finite is missing. So is a negative one:
  * a count of people cannot be below zero, so it is a fault upstream, not a number to draw or say.
+ * A value given as decimal text is written with every digit.
  */
-export const cleaned = (steps: readonly FunnelStep[]): FunnelStep[] =>
+export const cleaned = (steps: readonly FunnelStep[], measure: Measure): FunnelStep[] =>
 	steps.map((step, i) => {
 		const value = drawable(step.value, "steps[#].value", i);
-		return { ...step, value: value !== null && value >= 0 ? value : null };
+		const drawn = value !== null && value >= 0 ? value : null;
+		const text = drawn === null ? undefined : (step.text ?? writtenOf(step.value, measure));
+		return { ...step, value: drawn, ...(text === undefined ? {} : { text }) };
 	});
 
 /**
