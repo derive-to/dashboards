@@ -10,6 +10,8 @@ export type Parts = { year: number; month: number; day: number; hour: number; we
 
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/u;
 
+const DAY = 86_400_000;
+
 /** The calendar parts of each bucket, in the buckets' order. */
 export function partsOf(x: TimeX): Parts[] {
 	let zoned: ReturnType<typeof zonedParts> | undefined;
@@ -53,6 +55,32 @@ function zonedParts(zone: string | undefined): (ms: number) => Parts {
 			hour: number("hour"),
 			weekday: days.indexOf(parts.get("weekday") ?? "Sun"),
 		};
+	};
+}
+
+/** A zone's offset from UTC at an instant, in ms east; a zone the runtime does not know throws. */
+function offsetIn(zone: string): (ms: number) => number {
+	if (zone === "UTC") return () => 0;
+	const format = new Intl.DateTimeFormat("en-US", { timeZone: zone, timeZoneName: "longOffset" });
+	return (ms) => {
+		const name = format.formatToParts(new Date(ms)).find((p) => p.type === "timeZoneName");
+		const found = /([+-])(\d{2}):(\d{2})/u.exec(name?.value ?? "");
+		if (found === null) return 0;
+		return (found[1] === "-" ? -60_000 : 60_000) * (Number(found[2]) * 60 + Number(found[3]));
+	};
+}
+
+/**
+ * The instant a wall time (held as if it were UTC) names in a zone. A time a clock change
+ * repeats is its first; one it skips is the change itself, so a day that skips its midnight
+ * starts when the clocks move.
+ */
+export function wallInstants(zone: string): (wall: number) => number {
+	const offset = offsetIn(zone);
+	return (wall) => {
+		const named = [wall - offset(wall - DAY), wall - offset(wall + DAY)];
+		const real = named.filter((ms) => ms + offset(ms) === wall);
+		return real.length > 0 ? Math.min(...real) : Math.max(...named);
 	};
 }
 
@@ -122,8 +150,6 @@ export function tickText(
 	if (kind === "day") return write.text(parts, newMonth ? FORMS.monthDay : FORMS.day);
 	return write.text(parts, parts.hour === 0 ? FORMS.monthDay : FORMS.hour);
 }
-
-const DAY = 86_400_000;
 
 const TITLES: Record<Exclude<Grain, "week" | "quarter">, Intl.DateTimeFormatOptions> = {
 	hour: { month: "short", day: "numeric", hour: "numeric" },

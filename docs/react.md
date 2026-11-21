@@ -839,7 +839,11 @@ const svg = renderSvg(
 A time chart (`lineChart`, `areaChart`, `columnChart`, `multiplesChart`) reads a `TimeTable`:
 its buckets and one list of values per series, a value for each bucket in order, `null` for a
 bucket with none. `timeBuckets` makes the buckets, and given your own rows with a date field
-(one row per bucket at most, the date as text or a `Date`), the whole table:
+(one row per bucket at most, the date as a `Date` or ISO 8601 text), the whole table. Each
+bucket starts at midnight in `timezone` (an IANA zone, UTC when left out), and a date or time
+with no offset (`2026-09-30T23:30:00`, as a `timestamp` column gives it) is read as the wall
+time there, so the same rows make the same chart on any server. `timezone: "America/New_York"`
+puts `2026-09-30T22:00:00-04:00` in September:
 
 ```tsx
 import { lineChart, measure, renderSvg, tableMeasure, THEMES, timeBuckets } from "derive-dashboards/charts";

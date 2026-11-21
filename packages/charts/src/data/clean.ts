@@ -178,7 +178,7 @@ export function drawable(value: unknown, field: string, i = -1, j = -1): Value {
 			pathOf(field, [i, j]),
 			typeof value === "number"
 				? "Expected a finite number or null."
-				: "Expected a number or null. Convert database strings before drawing.",
+				: `Expected a number or null. Convert ${typeof value === "bigint" ? "a bigint with Number()" : "database strings"} before drawing.`,
 		);
 	return value;
 }
