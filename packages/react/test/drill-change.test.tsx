@@ -70,17 +70,19 @@ describe("a Breakdown of the change", () => {
 			["Too expensive", 0.25, 0.2496, 0.0004],
 			[{ mark: "all" }, 0.246, 0.2508, -0.0048],
 		]);
+		// A rate and what it was keep the tenth of a point their change is written to, so a row
+		// adds up: "7.6%, was 12%, −4.1 pts" left the reader at 4.4.
 		expect(values()).toEqual([
-			"7.6%, was 12%, −4.1 pts",
-			"28%, was 25%, +3.2 pts",
+			"7.6%, was 11.7%, −4.1 pts",
+			"28%, was 24.8%, +3.2 pts",
 			// A move under a twentieth of a point is written to the figures that show it.
 			"25%, was 25%, +0.04 pts",
 		]);
-		expect(screen.getByText("vs 25%, −0.5 pts")).toBeTruthy();
+		expect(screen.getByText("vs 25.1%, −0.5 pts")).toBeTruthy();
 		cleanup();
 		const { fraction: _fraction, ...points } = share;
 		draw(points, [["Technical issues", 7.6, 11.7, -4.1]]);
-		expect(values()).toEqual(["7.6%, was 12%, −4.1 pts"]);
+		expect(values()).toEqual(["7.6%, was 11.7%, −4.1 pts"]);
 	});
 
 	it("writes an amount's change as an amount, with its sign", () => {
