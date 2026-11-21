@@ -75,7 +75,7 @@ export function useReview(dashboardId: string, edit: DraftEditor) {
 	const preview = overThen(loaded, over);
 	// The draft revision the review last read, so following the draft reads it once: a decision
 	// reads the draft it left itself, and the panel's follow then has nothing more to read.
-	const readFor = useRef<number>(undefined);
+	const readFor = useRef<number | undefined>(undefined);
 	const read = () => {
 		readFor.current = edit.current()?.revision;
 		return load();
