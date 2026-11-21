@@ -1,4 +1,5 @@
 import { didYouMean } from "../model/validate/fields";
+import { linkWhereIssues } from "../query/drill/links";
 import type { Issue } from "../types/primitives";
 
 // What each kind of widget the library draws reads from `display`, typed. In a document
@@ -9,7 +10,7 @@ import type { Issue } from "../types/primitives";
 // here without the schema library, so the reducer and a browser read it too.
 
 /** The types an option may have. */
-export type OptionType = "boolean" | "text" | "texts" | "colors" | "comparisons";
+export type OptionType = "boolean" | "text" | "link" | "texts" | "colors" | "comparisons";
 
 /** The first field groups the selected row; the second optionally groups its children. */
 type DistinctPair<First extends string, All extends string = First> = First extends unknown
@@ -24,7 +25,7 @@ type ValueOf<T, Field extends string = string> = T extends "comparisons"
 	? Readonly<Record<string, ComparisonFields<Field>>>
 	: T extends "boolean"
 		? boolean
-		: T extends "text"
+		: T extends "text" | "link"
 			? string
 			: T extends "texts"
 				? readonly string[]
@@ -48,7 +49,7 @@ export const DISPLAY_OPTIONS = {
 		comparisons: "comparisons",
 		full: "boolean",
 	},
-	list: { ...SHARED, title: "text", subtitle: "texts", avatar: "text", meta: "text", href: "text" },
+	list: { ...SHARED, title: "text", subtitle: "texts", avatar: "text", meta: "text", href: "link" },
 	line: CHART,
 	bar: { ...CHART, against: "text" },
 	area: { ...CHART, share: "boolean" },
@@ -81,7 +82,7 @@ export const DISPLAY_HELP: Readonly<Record<string, string>> = {
 	subtitle: "Query entries shown under the title, joined with a dot.",
 	avatar: "The query entry whose initials make the row's avatar.",
 	meta: "The query entry shown as the number at the end of the row.",
-	href: 'A link per row, with {entry} replaced by that entry\'s value: "/tasks/{id}".',
+	href: 'A link per row, a path on this site, with {entry} replaced by that entry\'s value: "/tasks/{id}".',
 };
 
 /** A kind of widget the library draws. A host's own kind is not here: its options are its own. */
@@ -123,6 +124,11 @@ type OptionRule = {
 const TYPES: Record<OptionType, OptionRule> = {
 	boolean: { fits: (v) => typeof v === "boolean", takes: "true or false" },
 	text: { fits: isText, takes: "text" },
+	// A link a viewer follows: an unsafe stored one (javascript:, another site by "//") is never read.
+	link: {
+		fits: (v) => isText(v) && linkWhereIssues(v, false).length === 0,
+		takes: 'a path on this site, starting with one "/" ("/tasks/{id}")',
+	},
 	texts: {
 		fits: (v) => Array.isArray(v) && v.every((entry) => isText(entry)),
 		takes: "a list of texts",

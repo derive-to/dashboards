@@ -35,6 +35,7 @@ export function toolSchemas(): {
 const OPTION_TYPES: Record<string, JsonSchema> = {
 	boolean: { type: "boolean" },
 	text: { type: "string" },
+	link: { type: "string", pattern: "^/(?![/\\\\])" },
 	texts: { type: "array", items: { type: "string" } },
 	comparisons: {
 		type: "object",

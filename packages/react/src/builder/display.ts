@@ -61,6 +61,8 @@ function namesOf(kind: string, name: string): Names | undefined {
  */
 function ruleOf(kind: string, name: string, type: OptionType): Rule | undefined {
 	if (type === "boolean") return { shape: "boolean" };
+	// A link is written as text; core refuses one that goes off-site or runs script.
+	if (type === "link") return { shape: "text" };
 	if (type !== "text" && type !== "texts") return undefined;
 	const names = namesOf(kind, name);
 	if (names !== undefined) return { shape: type === "text" ? "entry" : "entries", names };

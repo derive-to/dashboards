@@ -32,6 +32,9 @@ const LINK_PART = /\{(id|key\.[^{}]+)\}/gu;
  */
 const SAFE_START = /^(?:\/(?![/\\])|https?:\/\/[^/\\?#{}\s@]+(?:[/?#]|$))/iu;
 
+/** A path on the host's own site: one "/", then not a second "/" or "\\". */
+const SAME_SITE = /^\/(?![/\\])/u;
+
 /**
  * What the URL parser strips or reads as a break before it reads a link: whitespace and control
  * characters. Text checked with one inside is not the link a browser follows (`"/\t/evil.example"`
@@ -40,20 +43,34 @@ const SAFE_START = /^(?:\/(?![/\\])|https?:\/\/[^/\\?#{}\s@]+(?:[/?#]|$))/iu;
 const UNWRITTEN = /[\s\p{Cc}]/u;
 
 /**
+ * What is wrong with where a link template goes, in words; none when it is right: a path on the
+ * host's site or, when `offSite` (a link the host's own code writes), an http(s) URL with its
+ * host written out; holding no space or control character. The one rule for every link the
+ * library writes: item links (`offSite`), and a list's `href`, which editors write (same site).
+ */
+export function linkWhereIssues(template: string, offSite = true): string[] {
+	if (UNWRITTEN.test(template))
+		return [
+			`${JSON.stringify(template)}: a link holds no space or control character, which a browser drops or reads as a break ("/\\t/evil.example" goes to evil.example); encode one as %20 or %09.`,
+		];
+	if (!offSite && !SAME_SITE.test(template))
+		return [
+			`"${template}": a link an editor writes is a path on this site, starting with one "/" ("/tasks/{id}").`,
+		];
+	if (!SAFE_START.test(template))
+		return [
+			`"${template}": a link is a path starting with one "/" ("/orders/{id}") or an http(s) URL with its host written out ("https://crm.example.com/o/{id}").`,
+		];
+	return [];
+}
+
+/**
  * What is wrong with a link template for a source with this key, in words; none when it is right.
  * A template is a path on the host's site ("/orders/{id}") or an http(s) URL with its host written
  * out ("https://crm.example.com/o/{id}"), and names only {id} and {key.<column>} of that key.
  */
 export function linkTemplateIssues(template: string, key: readonly string[]): string[] {
-	const issues: string[] = [];
-	if (UNWRITTEN.test(template))
-		issues.push(
-			`${JSON.stringify(template)}: a link holds no space or control character, which a browser drops or reads as a break ("/\\t/evil.example" goes to evil.example); encode one as %20 or %09.`,
-		);
-	else if (!SAFE_START.test(template))
-		issues.push(
-			`"${template}": a link is a path starting with one "/" ("/orders/{id}") or an http(s) URL with its host written out ("https://crm.example.com/o/{id}").`,
-		);
+	const issues = linkWhereIssues(template);
 	for (const [, part = ""] of template.matchAll(/\{([^{}]*)\}/gu)) {
 		const column = part.startsWith("key.") ? part.slice(4) : undefined;
 		if (part !== "id" && column === undefined)

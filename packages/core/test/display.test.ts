@@ -43,7 +43,12 @@ describe("an option of the wrong type", () => {
 			"A table's keepDateRange is true or false.",
 		],
 		["list", { subtitle: "status" }, "subtitle", "A list's subtitle is a list of texts."],
-		["list", { href: 7 }, "href", "A list's href is text."],
+		[
+			"list",
+			{ href: 7 },
+			"href",
+			'A list\'s href is a path on this site, starting with one "/" ("/tasks/{id}").',
+		],
 	])("is named for a %s, at the option", (kind, display, option, message) => {
 		expect(displayIssues(kind, display, ["widgets", "w", "display"])).toEqual([
 			{ code: "DISPLAY_INVALID", message, path: ["widgets", "w", "display", option] },
@@ -209,5 +214,34 @@ describe("the display options an agent is told", () => {
 				},
 			},
 		});
+	});
+});
+
+describe("a list's link, which an editor writes", () => {
+	const hostile = [
+		"javascript:alert(document.cookie)",
+		"JavaScript:alert(1)",
+		"data:text/html,<script>alert(1)</script>",
+		"//evil.example/{id}",
+		"/\\evil.example/{id}",
+		"/\t/evil.example/{id}",
+		"https://evil.example/{id}",
+		" /tasks/{id}",
+		"tasks/{id}",
+	];
+
+	it.each(hostile)(
+		"refuses %j when a document is checked, and never reads it when stored",
+		(href) => {
+			expect(displayIssues("list", { href }, ["display"])).toEqual([
+				expect.objectContaining({ code: "DISPLAY_INVALID", path: ["display", "href"] }),
+			]);
+			expect(displayOf("list", { href }).href).toBeUndefined();
+		},
+	);
+
+	it("takes a path on this site", () => {
+		expect(displayIssues("list", { href: "/tasks/{id}" })).toEqual([]);
+		expect(displayOf("list", { href: "/tasks/{id}" }).href).toBe("/tasks/{id}");
 	});
 });
