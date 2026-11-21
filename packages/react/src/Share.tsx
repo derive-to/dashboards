@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useId, useRef, useState } from "react";
+import { type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useDashboards } from "./context";
 
 /**
@@ -19,8 +19,9 @@ function CopyByHand({
 	const said = useId();
 	const panel = useRef<HTMLFieldSetElement>(null);
 	const field = useRef<HTMLInputElement>(null);
-	// Focus selects it (onFocus), so one copy takes the whole link.
-	useEffect(() => {
+	// Focus selects it (onFocus), so one copy takes the whole link. It has focus as it is drawn,
+	// not a moment after: the panel opens on a press, in the browser, so there is always a layout.
+	useLayoutEffect(() => {
 		field.current?.focus();
 	}, []);
 	useOutside(panel, () => {
