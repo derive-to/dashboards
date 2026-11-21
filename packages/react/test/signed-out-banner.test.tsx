@@ -8,6 +8,7 @@ import {
 	DashboardsProvider,
 } from "../src/index";
 import { fakeClient } from "./fake";
+import { rule } from "./stylesheet";
 
 afterEach(() => {
 	cleanup();
@@ -76,6 +77,10 @@ describe("a dashboard shown when the session ends", () => {
 		expect(screen.queryByText(/Can't reach the server|connection/u)).toBeNull();
 		// The last answers stay.
 		expect(screen.getByText("1,234")).toBeTruthy();
+		// It comes after the tiles, so its coming moves neither the header nor a tile.
+		const tile = screen.getByText("1,234").closest(".dd-tile");
+		expect(tile?.compareDocumentPosition(banner)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+		expect(banner.parentElement?.lastElementChild).toBe(banner);
 		const before = asked.dashboard;
 		await act(() => vi.advanceTimersByTimeAsync(10 * 60_000));
 		expect(asked.dashboard).toBe(before);
@@ -98,5 +103,17 @@ describe("tiles a sign-in layer turned away", () => {
 			globalThis.dispatchEvent(new Event("focus"));
 		});
 		expect(asked.tiles).toBe(before + 1);
+	});
+});
+
+describe("the banner's place", () => {
+	it("rides at the foot of the dashboard's view on the surface, over the tiles it scrolls past", () => {
+		const banner = rule(".dd-unreachable");
+		expect(banner).toMatch(/position: sticky;/u);
+		expect(banner).toMatch(/bottom: var\(--dd-gap\);/u);
+		expect(banner).toMatch(/background: var\(--dd-surface\);/u);
+		// The Share panel at a phone's foot stays over it.
+		const z = (text: string) => Number(/z-index: (\d+);/u.exec(text)?.[1]);
+		expect(z(banner)).toBeLessThan(z(rule(".dd-share-panel")));
 	});
 });

@@ -77,6 +77,37 @@ describe("a filter control's fields", () => {
 			expect(issues(status({ member: "agent.name", also: [also] }))).toEqual([]);
 	});
 
+	it("say a measure is a measure, to whoever may read it: it is in the model, and no typo", () => {
+		const total = status({ also: ["artifact.count"] });
+		expect(issues(total, () => true)).toEqual([
+			'0.also.0: "artifact.count" is a measure, and a filter narrows by a dimension: a field of the rows themselves.',
+		]);
+		expect(issues(status({ member: "job.count" }), () => true)).toEqual([
+			'0.member: "job.count" is a measure, and a filter narrows by a dimension: a field of the rows themselves.',
+		]);
+		// One the asker may not read is not described: the words are those for any unknown name.
+		expect(issues(total)).toEqual(['0.also.0: "artifact.count" is not a field of the model.']);
+	});
+
+	it("read each field once, however many a control names: fifty sources cost fifty lookups, not their square", () => {
+		const names = Array.from({ length: 50 }, (_x, at) => `s${String(at)}`);
+		const plan = { kind: "string", column: "plan", collation: "binary" } as const;
+		const sources = Object.fromEntries(
+			names.map((name) => [name, { ...job, dimensions: { plan } }]),
+		);
+		const reads = { count: 0 };
+		const counted = new Proxy(sources, {
+			get(target, key, receiver) {
+				reads.count += 1;
+				return Reflect.get(target, key, receiver) as unknown;
+			},
+		});
+		const [member = "", ...also] = names.map((name) => `${name}.plan`);
+		const wide: Model = { ...deriveModel, sources: counted };
+		expect(controlFieldIssues([status({ member, also })], wide)).toEqual([]);
+		expect(reads.count).toBeLessThanOrEqual(names.length * 2);
+	});
+
 	it("offer the field a typo meant, only among those the asker may read", () => {
 		const typo = status({ also: ["artifact.kinf"] });
 		expect(issues(typo)).toEqual(['0.also.0: "artifact.kinf" is not a field of the model.']);

@@ -1,20 +1,30 @@
 import {
+	cellDigits,
 	MINUS,
-	parseTextTime,
 	type ResultCell,
 	type ResultColumn,
 	type TileAnswer,
 } from "@derive-to/dashboards-core";
-import { pointsText } from "../change-text";
-import { formatCell } from "../format";
+import { amountExact, pointsExact, pointsText } from "../change-text";
+import { formatCell, numberSent } from "../format";
 import { headlineWriterOf } from "../headline";
 import { type Difference, exactDifference, exactDigits } from "./exact";
+import { daysBefore } from "./number-period";
 import type { TileRendererProps } from "./props";
 
 // Under a headline number: how it moved against the period before. A reader takes it in at a
 // glance: which way (an arrow and a word, never a colour alone), by how much against where it
 // was (a percent for an amount, points for a rate), from what, and over which period. The
 // change as an amount stays exact, a pointer away and in the mark's name.
+
+/**
+ * A cell as its number is read: a number a driver sent as text, in a column of numbers, is its
+ * digits, as the headline above writes it (`numberSent`). Any other cell is itself.
+ */
+function readOf(cell: ResultCell | undefined, column: ResultColumn): ResultCell | undefined {
+	const sent = typeof cell === "string" ? numberSent(cell, column) : undefined;
+	return sent === undefined ? cell : { t: "decimal", v: sent.v };
+}
 
 /** A cell's number as it is held: a float, or an exact amount's digits read as one. */
 const held = (cell: ResultCell | undefined): number =>
@@ -36,15 +46,28 @@ const numberOf = (cell: ResultCell | undefined): number | undefined => {
 const FLOAT_NOISE = 1e-12;
 
 /**
+ * now − was of two floats as each is written (the shortest digits that read back as it), so
+ * 0.440000001 less 0.44 is 0.000000001, where the floats' own difference is 9.99999971718E−10.
+ * None when either is not written as a plain decimal.
+ */
+function writtenDifference(now: ResultCell | undefined, was: ResultCell): ResultCell | undefined {
+	const [a, b] = [cellDigits(now), cellDigits(was)];
+	return a === undefined || b === undefined ? undefined : exactDifference(a, b, "decimal").size;
+}
+
+/**
  * now − was in floats, for values that are not exact digits. None when either is no number to
  * compare, or their difference is past what a float holds: the line then says only what it was.
+ * Which way it went, whether it moved at all and how far a reader takes it to have moved are
+ * the floats' own; how far it moved as it is, is by their written digits where they have them.
  */
 function floatDifference(now: ResultCell | undefined, was: ResultCell): Difference | undefined {
 	const [x, y] = [numberOf(now), numberOf(was)];
 	if (x === undefined || y === undefined || !Number.isFinite(x - y)) return undefined;
 	const size = Math.abs(x - y);
 	const same = size <= FLOAT_NOISE * Math.max(Math.abs(x), Math.abs(y));
-	return { sign: same ? 0 : Math.sign(x - y), size };
+	const written = writtenDifference(now, was);
+	return { sign: same ? 0 : Math.sign(x - y), size, ...(written === undefined ? {} : { written }) };
 }
 
 /**
@@ -58,13 +81,24 @@ function difference(now: ResultCell | undefined, was: ResultCell): Difference | 
 	return exactDifference(a, b, type);
 }
 
+/**
+ * The size of a rate's change, as its column holds its values (a fraction of one, or points).
+ * None for a column that is no rate.
+ */
+const rateSize = (delta: Difference, column: ResultColumn): number | undefined =>
+	column.format === "percent" ? numberOf(delta.size) : undefined;
+
 /** The least share worth writing: under a twentieth of a percent it would read as no change. */
 const LEAST_SHARE = 0.0005;
 
+/** The share from which the amount says more: a hundredfold is 10,000%, which no one takes in. */
+const MOST_SHARE = 100;
+
 /**
  * An amount's change as a share of where it was ("14%"), written as any percent is: none from
- * nothing or from less than nothing, where a share says nothing, and none where the share is
- * too small to write (an amount of 2^53 that moved by 1). The amount is said then.
+ * nothing or from less than nothing, where a share says nothing, none where the share is too
+ * small to write (an amount of 2^53 that moved by 1), and none from a hundredfold up (a move
+ * from next to nothing). The amount is said then.
  */
 function shareText(
 	size: ResultCell,
@@ -74,8 +108,8 @@ function shareText(
 	const [moved, base] = [numberOf(size), numberOf(was)];
 	if (moved === undefined || base === undefined || base <= 0) return undefined;
 	const share = moved / base;
-	// Too small to write, or past what a number holds (a move from next to nothing): the amount says it.
-	if (!(share >= LEAST_SHARE) || !Number.isFinite(share)) return undefined;
+	// Too small to write, a hundredfold or more, or past what a number holds: the amount says it.
+	if (!(share >= LEAST_SHARE) || share >= MOST_SHARE) return undefined;
 	return formatCell(share, { format: "percent", fraction: true }, props);
 }
 
@@ -86,60 +120,9 @@ function movedText(
 	at: { column: ResultColumn; props: TileRendererProps },
 ) {
 	const { column, props } = at;
-	// A rate's change is in points (`pointsText`): the difference of two percents is no percent of anything.
-	if (column.format === "percent") return pointsText(numberOf(delta.size) ?? 0, column, props);
+	const rate = rateSize(delta, column);
+	if (rate !== undefined) return pointsText(rate, column, props);
 	return shareText(delta.size, was, props) ?? formatCell(delta.size, column, props);
-}
-
-const DAY_MICROS = 86_400_000_000;
-
-/** Whole days between two instants, to the nearest: a clock change shifts an end by an hour, not a day. */
-const daysBetween = (from: bigint, to: bigint) => Math.round(Number(to - from) / DAY_MICROS);
-
-/** A range's two ends as instants; none when there is no range, or an end is not a time. */
-function endsOf(range: { from: string; to: string } | undefined) {
-	const [from, to] = [range?.from, range?.to].map((text) => parseTextTime(text ?? ""));
-	return from === undefined || to === undefined ? undefined : { from, to };
-}
-
-type Ends = { from: bigint; to: bigint };
-
-/** How long a span is, in days and parts of one. */
-const daysIn = (from: bigint, to: bigint) => Number(to - from) / DAY_MICROS;
-
-/** How far two periods of about a month may differ in length and still be one after the other: a month is 28 to 31 days. */
-const MONTH_SLACK = 3;
-
-/**
- * Whether a period is the one just before another: about as long, starting about that long
- * before it, and ending where the other starts. It need not end exactly there: an answer that
- * runs to now is read against the period before up to the same hour of its last day, so it may
- * end up to a day short. A day read against a week, or a week that ends days before the
- * answer starts, is not the period just before, whatever lies between their starts.
- */
-function justBefore(before: Ends, own: Ends): boolean {
-	const long = Math.ceil(daysIn(own.from, own.to));
-	const alike = (days: number) => Math.abs(days - long) <= MONTH_SLACK;
-	const short = daysIn(before.to, own.from);
-	return (
-		short >= 0 &&
-		short < 1 &&
-		alike(daysBetween(before.from, own.from)) &&
-		alike(Math.ceil(daysIn(before.from, before.to)))
-	);
-}
-
-/**
- * How long the period before is, in days, when it is the one just before the answer's own
- * (`justBefore`): "in the 13 weeks before". None for the same period a year before, which is
- * not before in that sense, and none where a range is not known.
- */
-function daysBefore(answer: TileAnswer): number | undefined {
-	const before = endsOf(answer.compare?.range);
-	const own = before === undefined ? undefined : endsOf(answer.receipt.range);
-	if (before === undefined || own === undefined || !justBefore(before, own)) return undefined;
-	const days = daysBetween(before.from, own.from);
-	return days > 0 ? days : undefined;
 }
 
 type Moved = {
@@ -149,28 +132,32 @@ type Moved = {
 	exact: string;
 };
 
-/** The change itself, without a sign: a rate's in points, never as a percent of a percent; an amount's as an amount. */
-const exactText = (delta: Difference, column: ResultColumn, props: TileRendererProps) =>
-	column.format === "percent"
-		? pointsText(numberOf(delta.size) ?? 0, column, props)
-		: formatCell(delta.size, column, props);
+/**
+ * The change as it is, without a sign, for whoever asks: a rate's in points, never as a percent
+ * of a percent; an amount's with every digit it holds, where the line itself rounds.
+ */
+function exactText(delta: Difference, column: ResultColumn, props: TileRendererProps) {
+	const size = delta.written ?? delta.size;
+	return rateSize(delta, column) === undefined
+		? amountExact(size, column, props)
+		: pointsExact(size, column, props);
+}
 
-/** How the number moved, or undefined when it did not, or either value is not a number. */
+/** How the number moved from what it was, or undefined when it did not. */
 function movedOf(
-	props: TileRendererProps,
-	column: ResultColumn,
+	delta: Difference,
 	was: ResultCell,
+	at: { column: ResultColumn; props: TileRendererProps },
 ): Moved | undefined {
-	const delta = difference(props.answer.rows[0]?.[props.answer.columns.indexOf(column)], was);
-	if (delta === undefined || delta.sign === 0) return undefined;
+	if (delta.sign === 0) return undefined;
 	const up = delta.sign > 0;
 	// The size is written without a sign of its own, even of a column that is itself a change:
 	// the line says which way with its arrow and its word, and the exact amount with one sign.
-	const { signed: _signed, ...plain } = column;
+	const { signed: _signed, ...plain } = at.column;
 	return {
 		way: up ? "up" : "down",
-		size: movedText(delta, was, { column: plain, props }),
-		exact: `${up ? "+" : MINUS}${exactText(delta, plain, props)}`,
+		size: movedText(delta, was, { column: plain, props: at.props }),
+		exact: `${up ? "+" : MINUS}${exactText(delta, plain, at.props)}`,
 	};
 }
 
@@ -178,6 +165,28 @@ const ARROW = { up: "↑", down: "↓" } as const;
 
 /** What the line is said from: what the value was, and the period before's length when it is the one just before. */
 type From = { was: string; days: number | undefined };
+
+/** Every place a part is written in a sentence. */
+function placesOf(sentence: string, part: string): number[] {
+	const places: number[] = [];
+	for (let at = sentence.indexOf(part); at !== -1; at = sentence.indexOf(part, at + 1))
+		places.push(at);
+	return places;
+}
+
+/**
+ * Where a sentence wrote the size: its first writing that leaves room for what the number
+ * moved from. A sentence may say that first, and its figures may hold the size's ("−17" holds
+ * "17"), so the first match alone could set apart a piece of the wrong number. None when the
+ * sentence does not write the size.
+ */
+function sizeAt(sentence: string, size: string, was: string): number {
+	const sizes = placesOf(sentence, size);
+	const froms = placesOf(sentence, was);
+	const clear = (at: number) =>
+		froms.some((from) => at + size.length <= from || from + was.length <= at);
+	return sizes.find((at) => clear(at)) ?? sizes[0] ?? -1;
+}
 
 /**
  * The line when the number moved: the arrow and the word for it, then the sentence the host's
@@ -187,7 +196,7 @@ type From = { was: string; days: number | undefined };
 function MovedLine({ moved, from, props }: { moved: Moved; from: From; props: TileRendererProps }) {
 	const word = moved.way === "up" ? props.messages.changeUp : props.messages.changeDown;
 	const sentence = props.messages.changeSeen({ size: moved.size, ...from });
-	const at = sentence.indexOf(moved.size);
+	const at = sizeAt(sentence, moved.size, from.was);
 	const [lead, rest] =
 		at === -1 ? [sentence, ""] : [sentence.slice(0, at), sentence.slice(at + moved.size.length)];
 	return (
@@ -215,10 +224,6 @@ function spokenOf(moved: Moved | undefined, from: From, props: TileRendererProps
 	return props.messages.changeSaid({ way: moved.way, size: moved.size, exact, ...from });
 }
 
-/** Whether the two values can be compared as numbers at all: else the line says only what it was. */
-const comparable = (now: ResultCell | undefined, was: ResultCell) =>
-	difference(now, was) !== undefined;
-
 /** The period before of a number tile's large value: its row, its column and what the value was. */
 type Was = { row: readonly ResultCell[]; column: ResultColumn; was: ResultCell };
 
@@ -232,10 +237,9 @@ const noNumber = (cell: ResultCell) => typeof cell === "number" && !Number.isFin
 function wasOf(answer: TileAnswer, index: number): Was | undefined {
 	const row = answer.compare?.rows[0];
 	const column = answer.columns[index];
-	const was = row?.[index] ?? null;
-	return row === undefined || column === undefined || was === null || noNumber(was)
-		? undefined
-		: { row, column, was };
+	if (row === undefined || column === undefined) return undefined;
+	const was = readOf(row[index], column) ?? null;
+	return was === null || noNumber(was) ? undefined : { row, column, was };
 }
 
 /** What the line says, to the eye and in the mark's name: how the number moved from what, or only what it was. */
@@ -243,11 +247,13 @@ function lineOf(props: TileRendererProps, before: Was, index: number) {
 	const { column, was } = before;
 	// What it was is read against the headline, so it is written as the headline is.
 	const wasText = headlineWriterOf(props.widget)(was, column, props);
-	if (!comparable(props.answer.rows[0]?.[index], was)) {
+	const delta = difference(readOf(props.answer.rows[0]?.[index], column), was);
+	// Values that cannot be compared as numbers at all: the line says only what it was.
+	if (delta === undefined) {
 		const only = props.messages.drillBefore(wasText);
 		return { seen: only, spoken: only };
 	}
-	const moved = movedOf(props, column, was);
+	const moved = movedOf(delta, was, { column, props });
 	const from: From = { was: wasText, days: daysBefore(props.answer) };
 	const seen =
 		moved === undefined ? (

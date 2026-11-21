@@ -1,35 +1,128 @@
-import { MINUS, type ResultCell, type ResultColumn } from "@derive-to/dashboards-core";
+import { currencyOf, MINUS, type ResultCell, type ResultColumn } from "@derive-to/dashboards-core";
 import { formatCell, plotValue, writerIn } from "./format";
 import type { CellFormat, Messages } from "./messages";
+import { exactDigits } from "./renderers/exact";
 
 // How a change is written, by what it is a change of: under a headline number and in a drill's
 // Breakdown of the change alike. A rate's change is in points, since the difference of two
 // percents is no percent of anything and no fraction either. Any other change is written as
-// the value itself is, with its sign.
+// the value itself is. A change is written twice: as a reader takes it in at a glance,
+// rounded, and as it is, for whoever asks.
 
 type Format = CellFormat & { messages: Messages };
 
 /** The least move in points written to a tenth: under it a tenth would read as no move at all. */
 const LEAST_TENTH = 0.05;
 
+/** The least move in points written at all: under it a hundredth would read as none, too. */
+const LEAST_HUNDREDTH = 0.005;
+
+/** A rate's change in points: `size` is as the rate's column holds its values, a fraction of one or points. */
+const pointsOf = (size: number, column: Pick<ResultColumn, "fraction">) =>
+	Math.abs(size) * (column.fraction === true ? 100 : 1);
+
+/** A number of points to at most so many places after the point ("2.2 pts"). */
+const pointsTo = (places: number, points: number, { locale, messages }: Format) =>
+	messages.changePoints(
+		writerIn(locale).styled({ minimumFractionDigits: 0, maximumFractionDigits: places }, points),
+	);
+
 /**
- * The size of a rate's change in points ("4.1 pts"): the difference of two percents, which is
- * no percent of anything. To a tenth of a point; a smaller move is written to the figures that
- * show it (0.04 pts), never as none. The number writer does the rounding. `size` is as the
- * rate's column holds its values: a fraction of one, or points.
+ * The size of a rate's change in points as a reader takes it in ("4.1 pts"): to a tenth of a
+ * point, a smaller move to a hundredth (0.04 pts), and one smaller than that as less than a
+ * hundredth, never as none and never in the figures of a float (1E−7 pts). The number writer
+ * does the rounding.
  */
 export function pointsText(
 	size: number,
 	column: Pick<ResultColumn, "fraction">,
 	format: Format,
 ): string {
-	const points = Math.abs(size) * (column.fraction === true ? 100 : 1);
-	const tenths = { minimumFractionDigits: 0, maximumFractionDigits: 1 };
-	const written =
+	const points = pointsOf(size, column);
+	if (points >= LEAST_TENTH) return pointsTo(1, points, format);
+	if (points >= LEAST_HUNDREDTH) return pointsTo(2, points, format);
+	return format.messages.changeUnder(pointsTo(2, 0.01, format));
+}
+
+/**
+ * The figures a float's change keeps when it is written as it is: two floats that agree to
+ * this many are one number (`FLOAT_NOISE`), so past them only a float's own noise is left.
+ */
+const FLOAT_FIGURES = { maximumSignificantDigits: 12 };
+
+/** The most places after the point Intl writes: a number of more is written as its own digits. */
+const MOST_PLACES = 100;
+
+/** How many places after the point decimal text holds, zeros that end it apart. */
+const placesKept = (digits: string) => (digits.split(".")[1] ?? "").replace(/0+$/u, "").length;
+
+type Written = { digits: string; places: number; style?: Intl.NumberFormatOptions };
+
+/**
+ * Decimal text written to `places` after the point in the reader's locale: Intl writes the
+ * digits, never a float of them. Past what Intl holds or writes, the digits are the truth.
+ */
+function everyDigit({ digits, places, style }: Written, locale: string | undefined): string {
+	if (places > MOST_PLACES) return digits;
+	const exact = { minimumFractionDigits: places, maximumFractionDigits: places, ...style };
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- decimal text, which Intl formats exactly
+	const written = writerIn(locale).styled(exact, digits as `${number}`);
+	return written.includes("∞") ? digits : written;
+}
+
+/**
+ * The size of a rate's change in points as it is, for whoever asks: 2.2345 pts where the line
+ * says 2.2. Exact digits keep every one, their point moved by the two places of a percent; a
+ * float keeps the figures a float holds.
+ */
+export function pointsExact(
+	size: ResultCell,
+	column: Pick<ResultColumn, "fraction">,
+	format: Format,
+): string {
+	const digits = exactDigits(size);
+	const shift = column.fraction === true ? 2 : 0;
+	if (digits !== undefined) {
+		const places = Math.max(0, placesKept(digits) - shift);
+		const points = everyDigit({ digits: `${digits}E${String(shift)}`, places }, format.locale);
+		return format.messages.changePoints(points);
+	}
+	const points = pointsOf(typeof size === "number" ? size : Number.NaN, column);
+	return format.messages.changePoints(writerIn(format.locale).styled(FLOAT_FIGURES, points));
+}
+
+/**
+ * The size of an amount's change as it is, for whoever asks: exact digits with every one they
+ * hold (1.23456789 where a cell would write 1.23), money with cents to its currency's places
+ * ($27,000.50), and a float to the figures a float keeps. A length of time is written as its
+ * cell is.
+ */
+export function amountExact(size: ResultCell, column: ResultColumn, format: Format): string {
+	if (column.format === "duration") return formatCell(size, column, format);
+	const currency = currencyOf(column.unit);
+	const style = currency === undefined ? {} : { style: "currency" as const, currency };
+	const digits = exactDigits(size);
+	if (digits !== undefined) {
+		const kept = placesKept(digits);
+		const places = kept === 0 ? 0 : Math.max(kept, writerIn(format.locale).places(currency));
+		return everyDigit({ digits, places, style }, format.locale);
+	}
+	if (typeof size !== "number") return formatCell(size, column, format);
+	return writerIn(format.locale).styled({ ...FLOAT_FIGURES, ...style }, size);
+}
+
+/**
+ * The size of a rate's change in points for a column of changes, where every row is a number
+ * and none is words: to a tenth, and a smaller one to its first figure (0.04 pts, 0.001 pts),
+ * never in the figures of a float (1E−7 pts). None at all is "0 pts".
+ */
+function pointsFigure(size: number, column: Pick<ResultColumn, "fraction">, format: Format) {
+	const points = pointsOf(size, column);
+	const digits =
 		points >= LEAST_TENTH
-			? writerIn(format.locale).styled(tenths, points)
-			: formatCell(points, { type: "float" }, format);
-	return format.messages.changePoints(written);
+			? { minimumFractionDigits: 0, maximumFractionDigits: 1 }
+			: { maximumSignificantDigits: 1 };
+	return format.messages.changePoints(writerIn(format.locale).styled(digits, points));
 }
 
 /**
@@ -44,6 +137,6 @@ export function signedChange(
 	const size = plotValue(change) ?? undefined;
 	if (line?.format !== "percent" || size === undefined)
 		return formatCell(change, { ...line, signed: true }, format);
-	const text = pointsText(size, line, format);
+	const text = pointsFigure(size, line, format);
 	return size === 0 ? text : `${size > 0 ? "+" : MINUS}${text}`;
 }

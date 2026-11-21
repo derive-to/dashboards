@@ -1,5 +1,6 @@
-import type { TilesRequest, ViewState } from "@derive-to/dashboards-core";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import type { Picks, TilesRequest, ViewState } from "@derive-to/dashboards-core";
+import { act, cleanup, render, renderHook, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	Dashboard,
@@ -8,7 +9,9 @@ import {
 	DashboardsProvider,
 	ENGLISH,
 } from "../src/index";
-import { fakeClient } from "./fake";
+import { useTiles } from "../src/useTiles";
+import { doc, fakeClient } from "./fake";
+import { theme } from "./stylesheet";
 
 afterEach(() => {
 	cleanup();
@@ -100,5 +103,79 @@ describe("tiles a sign-in layer turned away after a new pick", () => {
 		expect(screen.queryAllByText(ENGLISH.tileNotUpdated)).toEqual([]);
 		expect(screen.queryByText(ENGLISH.dashboardSignedOutShown)).toBeNull();
 		expect(tileOf("1,234")?.dataset.notUpdated).toBeUndefined();
+	});
+});
+
+/** Every rule's selector list and body in the theme, flattened out of its layer and media blocks. */
+const rules = () =>
+	[...theme.matchAll(/([^{}]+)\{([^{}]*)\}/gu)].map(([, selectors = "", body = ""]) => ({
+		selectors: selectors
+			.replaceAll(/\/\*[\s\S]*?\*\//gu, "")
+			// Commas inside `:is(...)` are one selector's.
+			.split(/,(?![^(]*\))/u)
+			.map((s) => s.replaceAll(/\s+/gu, " ").trim()),
+		body,
+	}));
+
+describe("a tile not updated for these filters", () => {
+	it("is never dimmed as a whole, so its small text keeps its contrast; only the headline value and a chart's shapes are", () => {
+		const dimmed = rules().filter((r) => /\bopacity\s*:/u.test(r.body));
+		const selectors = dimmed.flatMap((r) => r.selectors);
+		expect(selectors).not.toContain(".dd-tile[data-not-updated] .dd-tile-body");
+		expect(selectors.filter((s) => s.startsWith(".dd-tile[data-not-updated]"))).toEqual([
+			".dd-tile[data-not-updated] .dd-number-value",
+			".dd-tile[data-not-updated] .dd-chart-picture svg :is(path, rect, circle, line, polygon, polyline, ellipse)",
+		]);
+	});
+
+	it("points each of its marks at the note that says so", async () => {
+		await pickAfterTheSessionEnded();
+		const tile = tileOf("1,234");
+		const note = tile?.querySelector(".dd-not-updated");
+		expect(note?.id).toBeTruthy();
+		const value = tile?.querySelector(".dd-number-value");
+		expect(value?.getAttribute("role")).toBe("button");
+		expect(value?.getAttribute("aria-describedby")).toBe(note?.id);
+	});
+
+	it("leaves the marks of an updated tile without a description", async () => {
+		const { client } = ending({ ended: false });
+		render(board(client, { picks: {} }));
+		const value = (await screen.findByText("1,234")).closest(".dd-number-value");
+		expect(value?.getAttribute("role")).toBe("button");
+		expect(value?.hasAttribute("aria-describedby")).toBe(false);
+	});
+});
+
+describe("the set of tiles not updated", () => {
+	const wrapper = (client: DashboardsClient) =>
+		function Wrapper({ children }: { children: ReactNode }) {
+			return (
+				<DashboardsProvider client={client} locale="en-US">
+					{children}
+				</DashboardsProvider>
+			);
+		};
+	const tab = doc.tabs[0];
+
+	it("is the same object from render to render while the same tiles are in it, and while none are", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const session = { ended: false };
+		const { client } = ending(session);
+		const { result, rerender } = renderHook(
+			({ picks }: { picks: Picks }) =>
+				useTiles({ dashboardId: "default:acme", doc, tab, picks, source: undefined }),
+			{ wrapper: wrapper(client), initialProps: { picks: {} } },
+		);
+		await expect.poll(() => result.current.results.size).toBeGreaterThan(0);
+		const none = result.current.notUpdated;
+		rerender({ picks: {} });
+		expect(result.current.notUpdated).toBe(none);
+		session.ended = true;
+		rerender({ picks: picked.picks });
+		await expect.poll(() => result.current.notUpdated.size).toBeGreaterThan(0);
+		const stale = result.current.notUpdated;
+		rerender({ picks: picked.picks });
+		expect(result.current.notUpdated).toBe(stale);
 	});
 });

@@ -2,16 +2,29 @@ import { type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } f
 import { useDashboards } from "./context";
 
 /**
+ * Selects the whole link from its end back to its start, so one copy takes it and the field
+ * shows where the link begins, not its last characters.
+ */
+function selectAll(field: HTMLInputElement) {
+	field.setSelectionRange(0, field.value.length, "backward");
+	field.scrollLeft = 0;
+}
+
+/**
  * The link to copy by hand, where the clipboard is refused (an iframe without clipboard-write,
- * plain http): in a read-only field, selected as it opens, so one copy takes it. Escape, Close
- * or a press outside it closes it. Focus moves into the field, so a screen reader reads the
- * panel's line, the field's name, once.
+ * plain http): in a read-only field, selected as it opens, so one copy takes it. Escape, Close,
+ * a press outside it or focus moving out of it closes it: on a phone it sits at the foot of the
+ * screen, over whatever focus moves to next. Share itself counts as inside, so its own press
+ * closes the panel once rather than closing it and opening it again. Focus moves into the field,
+ * so a screen reader reads the panel's line, the field's name, once.
  */
 function CopyByHand({
 	url,
+	opener,
 	onClose,
 }: {
 	url: string;
+	opener: RefObject<HTMLElement | null>;
 	/** `back` gives focus back to Share: on Escape and Close, not where a press put it elsewhere. */
 	onClose: (back: boolean) => void;
 }) {
@@ -24,7 +37,10 @@ function CopyByHand({
 	useLayoutEffect(() => {
 		field.current?.focus();
 	}, []);
-	useOutside(panel, () => {
+	const inside = (target: EventTarget | null) =>
+		target instanceof Node &&
+		(panel.current?.contains(target) === true || opener.current?.contains(target) === true);
+	useOutside(inside, () => {
 		onClose(false);
 	});
 	return (
@@ -32,6 +48,10 @@ function CopyByHand({
 			ref={panel}
 			className="dd-share-panel"
 			aria-labelledby={said}
+			onBlur={(event) => {
+				// Focus gone nowhere (the window left) keeps it; focus taken elsewhere closes it.
+				if (event.relatedTarget !== null && !inside(event.relatedTarget)) onClose(false);
+			}}
 			onKeyDown={(event) => {
 				if (event.key !== "Escape") return;
 				// The dashboard's own Escape closes panels and drills; this closes only the link.
@@ -49,7 +69,7 @@ function CopyByHand({
 				value={url}
 				aria-labelledby={said}
 				onFocus={(event) => {
-					event.currentTarget.select();
+					selectAll(event.currentTarget);
 				}}
 			/>
 			<button
@@ -65,20 +85,19 @@ function CopyByHand({
 	);
 }
 
-/** Calls `onOutside` on a press anywhere but inside `inside`. */
-function useOutside(inside: RefObject<HTMLElement | null>, onOutside: () => void) {
-	const latest = useRef(onOutside);
-	latest.current = onOutside;
+/** Calls `onOutside` on a press anywhere `inside` says is not inside. */
+function useOutside(inside: (target: EventTarget | null) => boolean, onOutside: () => void) {
+	const latest = useRef({ inside, onOutside });
+	latest.current = { inside, onOutside };
 	useEffect(() => {
 		const press = (event: Event) => {
-			if (event.target instanceof Node && inside.current?.contains(event.target) === true) return;
-			latest.current();
+			if (!latest.current.inside(event.target)) latest.current.onOutside();
 		};
 		document.addEventListener("pointerdown", press);
 		return () => {
 			document.removeEventListener("pointerdown", press);
 		};
-	}, [inside]);
+	}, []);
 }
 
 /** What Share has to say: nothing, that the link was copied, or the link to copy by hand. */
@@ -109,6 +128,11 @@ export function ShareButton({ link }: { link: () => string }) {
 		setSaid(undefined);
 	});
 	const share = async () => {
+		// A press while the link to copy by hand is open closes it, and only that.
+		if (said !== undefined && "byHand" in said) {
+			setSaid(undefined);
+			return;
+		}
 		const url = link();
 		try {
 			await navigator.clipboard.writeText(url);
@@ -135,6 +159,7 @@ export function ShareButton({ link }: { link: () => string }) {
 			{said !== undefined && "byHand" in said ? (
 				<CopyByHand
 					url={said.byHand}
+					opener={button}
 					onClose={(back) => {
 						setSaid(undefined);
 						if (back) button.current?.focus();

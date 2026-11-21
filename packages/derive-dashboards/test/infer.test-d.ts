@@ -316,9 +316,10 @@ describe("code dashboards are typed from the model", () => {
 		defineDashboard(plans, doc({ ...filter, member: "customer.plan", also: ["invoice.band"] }));
 		defineDashboard(plans, doc({ ...filter, member: "customer.plan", also: ["invoice.lower"] }));
 		defineDashboard(plans, doc({ ...filter, member: "customer.seats", also: ["invoice.seats"] }));
+		// A field one join away is typed as the source's own are.
 		defineDashboard(
 			plans,
-			doc({ ...filter, member: "invoice.plan", also: ["invoice.customer.plan"] }),
+			doc({ ...filter, member: "customer.plan", also: ["invoice.customer.plan"] }),
 		);
 		// @ts-expect-error "invoice.seats" holds numbers, and "customer.plan" text
 		defineDashboard(plans, doc({ ...filter, member: "customer.plan", also: ["invoice.seats"] }));

@@ -1,4 +1,5 @@
 import { DashboardsError } from "./errors";
+import { turnedAway } from "./failure-words";
 
 export { DashboardsError, type DashboardsErrorCode } from "./errors";
 
@@ -13,6 +14,7 @@ import type {
 import {
 	type ClientSchemas,
 	checkContract,
+	methodLost,
 	type Reader,
 	readerOf,
 	redirectedAway,
@@ -85,6 +87,14 @@ export type ClientOptions = {
 	 * checked either way.
 	 */
 	schemas?: ClientSchemas;
+	/**
+	 * Called when a request finds the viewer turned away by something in front of the handler:
+	 * a sign-in layer's redirect, its 401 or 403, or its sign-in page. Once, until the handler
+	 * answers a request again, however many requests were turned away; never for a request that
+	 * was stopped. Send the viewer to sign in here: the client asks with `redirect: "manual"`, so
+	 * a `fetch` of the host's own never sees that 401.
+	 */
+	onSignedOut?: () => void;
 };
 
 function isApiError(value: unknown): value is { error: ApiError } {
@@ -136,20 +146,58 @@ const stopped = (error: unknown, init: RequestInit) =>
 	init.signal?.aborted === true || (error instanceof Error && error.name === "AbortError");
 
 /**
- * Asks without following a redirect, since the handler never sends one. A browser that follows
- * a sign-in layer's redirect to a page on another origin fails CORS, and fetch rejects as if the
- * server were down. A redirect is followed once, to see whose answer is behind it: the handler's
- * (behind a trailing slash, say) is read; a page the browser will not let this page read is a
- * sign-in page on another site, a viewer turned away.
+ * Follows a redirect once, to see whose answer is behind it. Once the first answer was a
+ * redirect, any failure of this second ask, a real network drop included, reads as a redirect
+ * somewhere this page may not read: a browser rejects a cross-origin redirect it will not let
+ * the page read exactly as it rejects a dropped connection, so the two cannot be told apart.
  */
-async function ask(doFetch: typeof fetch, url: string, init: RequestInit): Promise<Response> {
-	const first = await doFetch(url, { ...init, redirect: "manual" });
-	if (!unfollowed(first)) return first;
+async function follow(doFetch: typeof fetch, url: string, init: RequestInit): Promise<Response> {
 	try {
 		return await doFetch(url, { ...init, redirect: "follow" });
 	} catch (error) {
 		throw stopped(error, init) ? error : redirectedAway(url);
 	}
+}
+
+/**
+ * Asks without following a redirect, since the handler never sends one. A browser that follows
+ * a sign-in layer's redirect to a page on another origin fails CORS, and fetch rejects as if the
+ * server were down. A redirect is followed once (`follow`): the handler's answer behind it (a
+ * trailing slash, say) is read, unless the redirect turned a POST into a GET (`methodLost`); a
+ * page the browser will not let this page read is a sign-in page on another site, a viewer
+ * turned away.
+ */
+async function ask(doFetch: typeof fetch, url: string, init: RequestInit): Promise<Response> {
+	const first = await doFetch(url, { ...init, redirect: "manual" });
+	if (!unfollowed(first)) return first;
+	const followed = await follow(doFetch, url, init);
+	const lost = await methodLost(first, followed, { url, method: init.method });
+	if (lost !== undefined) throw lost;
+	return followed;
+}
+
+/**
+ * Tells the host, once a spell, that the viewer was turned away (`onSignedOut`): a spell ends
+ * when the handler answers a request. A host's mistake in the callback is the host's to see on
+ * the console; it never takes the place of the request's own failure.
+ */
+function signedOutOnce(onSignedOut: (() => void) | undefined) {
+	let away = false;
+	return {
+		answered: () => {
+			away = false;
+		},
+		failed: (error: unknown) => {
+			if (away || onSignedOut === undefined || !turnedAway(error)) return;
+			away = true;
+			try {
+				onSignedOut();
+			} catch (mistake) {
+				// oxlint-disable-next-line no-console -- the host's callback failed; the request's own failure is what is thrown.
+				console.error("derive-dashboards: onSignedOut threw", mistake);
+			}
+		},
+	};
 }
 
 /** What a typed client reads from the server: pass `typeof dashboards` (what `deriveDashboards` returned). */
@@ -189,17 +237,24 @@ export function createDashboardsClient<S extends DashboardsServer = DashboardsSe
 	const base = options.baseURL ?? "/api/dashboards";
 	const doFetch = options.fetch ?? globalThis.fetch.bind(globalThis);
 	const reader = readerOf(options.schemas);
+	const spell = signedOutOnce(options.onSignedOut);
 	const request = async (path: string, body: unknown, signal?: AbortSignal) => {
 		const url = `${base}${path}`;
-		const response = await ask(doFetch, url, {
-			method: body === undefined ? "GET" : "POST",
-			credentials: "same-origin",
-			headers: { "content-type": "application/json", ...options.headers?.() },
-			...(body === undefined ? {} : { body: JSON.stringify(body) }),
-			...(signal === undefined ? {} : { signal }),
-		});
-		checkContract(response, options.schemas, url);
-		return response;
+		try {
+			const response = await ask(doFetch, url, {
+				method: body === undefined ? "GET" : "POST",
+				credentials: "same-origin",
+				headers: { "content-type": "application/json", ...options.headers?.() },
+				...(body === undefined ? {} : { body: JSON.stringify(body) }),
+				...(signal === undefined ? {} : { signal }),
+			});
+			checkContract(response, options.schemas, url);
+			spell.answered();
+			return response;
+		} catch (error) {
+			if (signal?.aborted !== true) spell.failed(error);
+			throw error;
+		}
 	};
 	async function fetchJson(path: string, body?: unknown, signal?: AbortSignal): Promise<unknown> {
 		const response = await request(path, body, signal);

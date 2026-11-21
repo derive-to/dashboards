@@ -243,41 +243,11 @@ const handler = (request: Request) => dashboards.handler(request);
 export { handler as GET, handler as POST };
 ```
 
-Express and `node:http` speak Node's request and response, so a few lines carry them across.
-The URL keeps the `Host` header's port: the handler checks a POST's `Origin` against it.
-
-```ts
-import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-
-async function serve(req: IncomingMessage, res: ServerResponse) {
-	const chunks: Buffer[] = [];
-	for await (const chunk of req) chunks.push(chunk as Buffer);
-	const response = await dashboards.handler(
-		new Request(new URL(req.url ?? "/", `http://${req.headers.host}`), {
-			method: req.method,
-			headers: req.headers as Record<string, string>,
-			body: chunks.length > 0 ? Buffer.concat(chunks) : undefined,
-		}),
-	);
-	res.writeHead(response.status, Object.fromEntries(response.headers));
-	res.end(Buffer.from(await response.arrayBuffer()));
-}
-
-// Express 5 (`/api/dashboards/*` in Express 4), before any body parser
-app.all("/api/dashboards/*path", serve);
-
-// node:http
-createServer((req, res) => {
-	if (req.url?.startsWith("/api/dashboards/")) void serve(req, res);
-	else yourApp(req, res);
-}).listen(3000);
-```
-
-That last line is Hono's, which hands the handler a fetch `Request`. On Express or plain
-`node:http`, mount `nodeHandler` from `derive-dashboards/node`: it builds the `Request` (the body
-read from the stream, or taken from `req.body` when `express.json()` got there first), streams the
-answer back a line at a time as tiles finish, and stops the queries when the viewer leaves. An
-error before anything is sent goes to Express's `next`.
+Express and `node:http` speak Node's request and response, not fetch's. Mount `nodeHandler` from
+`derive-dashboards/node`: it builds the `Request` (the body read from the stream, or taken from
+`req.body` when `express.json()` got there first), streams the answer back a line at a time as
+tiles finish, and stops the queries when the viewer leaves. An error before anything is sent
+goes to Express's `next`, with the app's own headers still on the response.
 
 ```ts
 import express from "express";
@@ -294,6 +264,13 @@ import { nodeHandler } from "derive-dashboards/node";
 
 createServer(nodeHandler(dashboards)).listen(3000);
 ```
+
+The path you mount at is the handler's `basePath`, `/api/dashboards` unless you set it: mounted
+at `/internal/boards`, pass `deriveDashboards({ basePath: "/internal/boards", … })`, or every
+request is answered `404 NOT_FOUND … outside basePath`. A body parser before the mount is fine
+when it is `express.json()`, `express.text()` or `express.raw()`. A form another parser read
+(`express.urlencoded()`) is refused with `BODY_INVALID`, as the form itself is: the handler
+reads JSON only.
 
 The request's URL comes from the Host header and the socket. Behind a proxy you run that sets
 `x-forwarded-proto` and `x-forwarded-host`, pass `nodeHandler(dashboards, { trustProxy: true })`

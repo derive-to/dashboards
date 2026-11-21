@@ -127,22 +127,23 @@ type NamesHolding<Dims, T extends DimensionValueType> = {
 	[D in keyof Dims & string]: Holds<Dims[D], T> extends true ? D : never;
 }[keyof Dims & string];
 
+/** Each source's dimensions that hold values of type `T`, by name. */
+type NamesHoldingIn<M extends Model, T extends DimensionValueType> = {
+	[K in SourceNameOf<M>]: NamesHolding<M["sources"][K]["dimensions"], T>;
+};
+
 /** A dimension id of the model, own or one join away, whose dimension holds values of type `T`. */
-type DimensionIdHolding<M extends Model, T extends DimensionValueType> = {
-	[K in SourceNameOf<M>]:
-		| `${K}.${NamesHolding<M["sources"][K]["dimensions"], T>}`
-		| (M["sources"][K] extends { joins: infer J extends Record<string, { to: string }> }
-				? {
-						[N in keyof J & string]: J[N]["to"] extends SourceNameOf<M>
-							? `${K}.${N}.${NamesHolding<M["sources"][J[N]["to"]]["dimensions"], T>}`
-							: never;
-					}[keyof J & string]
-				: never);
-}[SourceNameOf<M>];
+type DimensionIdHolding<M extends Model, T extends DimensionValueType> = DimensionId<
+	M,
+	SourceNameOf<M>,
+	NamesHoldingIn<M, T>
+>;
 
 /**
  * A filter control's fields: a dimension of the model, and the same field on other sources, each
- * holding the same type of value, so one pick narrows every one of them.
+ * holding the same type of value, so one pick narrows every one of them. The types hold each
+ * field to the model and to one type of value. That each is on a source of its own they do not
+ * say: a second field on a source is refused when the server starts (`CONTROL_FIELD`).
  */
 type FilterFields<M extends Model> = {
 	[T in DimensionValueType]: {

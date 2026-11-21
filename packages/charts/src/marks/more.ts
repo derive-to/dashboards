@@ -52,10 +52,11 @@ export function leftOut(all: readonly Named[], drawn: readonly Named[]): HoverCo
  * going from ten to nine. The step after it adds a whole ", " again, so a count that does not
  * fit rules out every count two or more past it; the two counts past the one the search
  * settles on are tried too, and the answer is the one counting down from every name would
- * give. A law holds it to that for the built-in words, and for a host's own (`notShown`) that
- * part two names by more than a digit is wide. Words that part names by nothing can get
- * narrower over many names: there the line may name fewer than counting down would, and still
- * fits.
+ * give. A law holds it to that for the built-in words, and for a host's own (`notShown`) of
+ * the same shape: names parted by more than a digit is wide, then the count, written the same
+ * way whatever its number. Words that part names by nothing, or whose count changes its form
+ * with its number (", another" for one, ", 14 more not included" for more), can get narrower
+ * as they name more: there the line may name fewer than counting down would, and still fits.
  */
 function leftText(left: readonly HoverColumn[], at: { width: number; env: Env }): string {
 	const labels = left.map((thing) => thing.label);
