@@ -1,6 +1,6 @@
 import type { Doc, Widget } from "../document/types";
 import { EngineError } from "../error/refusal";
-import { resolveDimension } from "../model/member";
+import { isOnSource, resolveDimension } from "../model/member";
 import type { Model } from "../model/types";
 import { type CompositionPolicy, DEFAULT_COMPOSITION_POLICY, type LockEntry } from "./compose";
 import { stripIds, type WireFilter } from "./filter";
@@ -41,23 +41,28 @@ const refuse = (code: "TILE_UNKNOWN" | "PICK_INVALID" | "SCOPE_UNFIT", message: 
 };
 
 /**
- * A filter control's pick as the filters it may add, one for each field the control names: its
- * own (`member`) first, then the same field on other sources (`also`). A tile takes the first
- * its source can read. A pick that does not fit the control is refused.
+ * A filter control's pick as read: what it asks (`op`, `values`), and the fields it may narrow,
+ * the control's own (`member`) first, then the same field on other sources (`also`). A tile
+ * takes the first its source can read. A pick that does not fit the control is refused.
  */
+type FilterPick = Extract<Picks[string], { op: unknown }> & {
+	id: string;
+	fields: readonly string[];
+};
+
 function filterPick(
 	control: Extract<Control, { kind: "filter" }>,
 	pick: Picks[string],
-): WireFilter[] {
+): FilterPick {
 	const problem = pickProblem(control, pick);
 	if (problem !== undefined || typeof pick !== "object" || pick === null || !("op" in pick))
 		return refuse("PICK_INVALID", problem ?? `The pick for "${control.id}" is not a filter.`);
 	const { op, values } = pick;
-	return [control.member, ...(control.also ?? [])].map((member) => ({ member, op, values }));
+	return { id: control.id, op, values, fields: [control.member, ...(control.also ?? [])] };
 }
 
-/** The viewer's picks as read: a date range, and each filter pick with the filters it may add. */
-type Picked = { range?: DateRange; filters: { id: string; filters: WireFilter[] }[] };
+/** The viewer's picks as read: a date range, and each filter pick with the fields it may narrow. */
+type Picked = { range?: DateRange; filters: FilterPick[] };
 
 /** Every pick checked against the document's controls; an unknown control is refused. */
 function readPicks(doc: Doc, picks: Picks): Picked {
@@ -69,10 +74,21 @@ function readPicks(doc: Doc, picks: Picks): Picked {
 		const problem = pickProblem(control, pick);
 		if (problem !== undefined) refuse("PICK_INVALID", problem);
 		if (control.kind === "date_range" && isDateRange(pick)) out.range = pick;
-		else if (control.kind === "filter")
-			out.filters.push({ id, filters: filterPick(control, pick) });
+		else if (control.kind === "filter") out.filters.push(filterPick(control, pick));
 	}
 	return out;
+}
+
+/**
+ * The filter a pick adds to a tile on `source`: on the first of its fields the source reads.
+ * None when the source reads none of them. A field of another source is passed over by its
+ * name alone, so a control over many sources costs a tile one lookup, not one for each.
+ */
+function pickFilter(model: Model, source: string, pick: FilterPick): WireFilter | undefined {
+	const member = pick.fields.find(
+		(id) => isOnSource(id, source) && resolveDimension(model, source, id) !== undefined,
+	);
+	return member === undefined ? undefined : { member, op: pick.op, values: pick.values };
 }
 
 function rangeFor(
@@ -178,7 +194,7 @@ export function composeTile(input: TileInput): ComposedTile {
 	const { wire, aliasToId } = toWire(stored);
 	const picked = readPicks(doc, input.picks ?? {});
 	const fits = picked.filters.flatMap((p) => {
-		const filter = p.filters.find((one) => filterFits(model, wire.source, one));
+		const filter = pickFilter(model, wire.source, p);
 		return filter === undefined ? [] : [{ id: p.id, filter }];
 	});
 	const applied = new Set(fits.map((p) => p.id));

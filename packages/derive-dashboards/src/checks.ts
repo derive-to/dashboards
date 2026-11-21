@@ -77,9 +77,17 @@ type Placed = { control: Control; path: Issue["path"] };
 const filterFields = (placed: readonly Placed[]) =>
 	placed.flatMap(({ control: c }) => (c.kind === "filter" ? [c.member, ...(c.also ?? [])] : []));
 
+/** Every member of a source, by id: its dimensions and its measures. */
+function membersOf(model: Runtime["options"]["model"], name: string): string[] {
+	const source = sourceOf(model, name);
+	const names = [...Object.keys(source?.dimensions ?? {}), ...Object.keys(source?.measures ?? {})];
+	return names.map((member) => `${name}.${member}`);
+}
+
 /**
- * The fields of the sources `fields` name that this editor may read, for naming the one a typo
- * meant: asked of the host only when a filter has a problem, so a valid edit costs no extra grants.
+ * The members of the sources `fields` name that this editor may read, for naming the field a
+ * typo meant, or saying that a name is a measure: asked of the host only when a filter has a
+ * problem, so a valid edit costs no extra grants.
  */
 async function readableFields(
 	rt: Runtime,
@@ -93,9 +101,7 @@ async function readableFields(
 	);
 	const ids = named
 		.filter((_name, i) => seen[i] === true)
-		.flatMap((name) =>
-			Object.keys(sourceOf(model, name)?.dimensions ?? {}).map((f) => `${name}.${f}`),
-		);
+		.flatMap((name) => membersOf(model, name));
 	const granted = await Promise.all(
 		ids.map((id) => allows(access, viewer, "view", { kind: "member", id })),
 	);
@@ -113,6 +119,27 @@ function placedIssues(rt: Runtime, placed: readonly Placed[], offer?: Offer): Is
 	);
 }
 
+/** The fields among `fields` the model has, each once, in the order first named. */
+const knownFields = (rt: Runtime, fields: readonly string[]) =>
+	[...new Set(fields)].filter((member) => {
+		const source = parseMemberId(member)?.source;
+		return source !== undefined && resolveDimension(rt.options.model, source, member) !== undefined;
+	});
+
+/**
+ * The first field named that the editor may not read, if any. The host is asked about every
+ * field together: its check may read its own database, and a document names many fields, so
+ * asked in turn a save waited for each answer. The first refused in the order named is the one
+ * reported, whichever answer came first, so the same edit is always refused for the same field.
+ */
+async function unreadable(rt: Runtime, viewer: Viewer, fields: readonly string[]) {
+	const known = knownFields(rt, fields);
+	const granted = await Promise.all(
+		known.map((id) => allows(rt.options.access, viewer, "view", { kind: "member", id })),
+	);
+	return known.find((_id, i) => granted[i] !== true);
+}
+
 /**
  * Every filter an edit adds narrows a field the model has, that the editor may read, and that
  * could ever apply (`controlFieldIssues`): a filter on a field that does not exist would never
@@ -122,15 +149,13 @@ function placedIssues(rt: Runtime, placed: readonly Placed[], offer?: Offer): Is
  */
 async function checkFilters(rt: Runtime, viewer: Viewer, placed: readonly Placed[]) {
 	const fields = filterFields(placed);
-	for (const member of fields) {
-		const source = parseMemberId(member)?.source;
-		if (source === undefined || resolveDimension(rt.options.model, source, member) === undefined)
-			continue;
-		// oxlint-disable-next-line no-await-in-loop -- one check per filter, in order
-		const can = await allows(rt.options.access, viewer, "view", { kind: "member", id: member });
-		if (!can) throw new HttpError(403, "FORBIDDEN", `A filter on "${member}" needs view on it.`);
-	}
+	const refused = await unreadable(rt, viewer, fields);
+	if (refused !== undefined)
+		throw new HttpError(403, "FORBIDDEN", `A filter on "${refused}" needs view on it.`);
+	// Nothing wrong is the usual case, and is known without asking the host anything more.
 	if (placedIssues(rt, placed).length === 0) return;
+	// Something is: it is said with the name a typo most likely meant, which is found only
+	// among the fields this editor may read, and so only now asked of the host.
 	const issues = placedIssues(rt, placed, await readableFields(rt, viewer, fields));
 	const [first] = issues;
 	if (first !== undefined) throw new HttpError(400, "EDIT_REFUSED", first.message, { issues });

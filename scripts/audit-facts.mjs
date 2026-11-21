@@ -79,8 +79,12 @@ const KEY_RULES = {
 		"laws/model-fields.laws.test.ts",
 		"test/model-fields.test.ts",
 		"test/model-fields.test-d.ts",
+		"laws/own-names.laws.test.ts",
 	],
-	"compose: picks checked against controls, lock kept apart": ["test/compose-tile.test.ts"],
+	"compose: picks checked against controls, lock kept apart": [
+		"test/compose-tile.test.ts",
+		"laws/control-fields.laws.test.ts",
+	],
 	"handler: no tile, record or value crosses a tenant or policy": [
 		"../../examples/acme/test/tenancy.test.ts",
 		"../../examples/acme/test/numbers.test.ts",

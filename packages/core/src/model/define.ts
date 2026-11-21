@@ -34,29 +34,50 @@ export type MeasureId<M extends Model, S extends SourceNameOf<M> = SourceNameOf<
 	[K in S]: `${K}.${keyof Sources<M>[K]["measures"] & string}`;
 }[S];
 
-/** `source.dimension`: a dimension the source owns. */
-export type OwnDimensionId<M extends Model, S extends SourceNameOf<M> = SourceNameOf<M>> = {
-	[K in S]: `${K}.${keyof Sources<M>[K]["dimensions"] & string}`;
+/**
+ * The dimension names an id may end in, by source: every dimension of each, unless a caller
+ * keeps fewer (those holding one type of value, for a filter's fields).
+ */
+type DimensionNames<M extends Model> = {
+	[K in SourceNameOf<M>]: keyof Sources<M>[K]["dimensions"] & string;
+};
+
+type Names<M extends Model> = Record<SourceNameOf<M>, string>;
+
+/** `source.dimension`: a dimension the source owns, among the names `N` keeps. */
+export type OwnDimensionId<
+	M extends Model,
+	S extends SourceNameOf<M> = SourceNameOf<M>,
+	N extends Names<M> = DimensionNames<M>,
+> = {
+	[K in S]: `${K}.${N[K]}`;
 }[S];
 
 /**
- * `source.join.dimension`: a dimension reached through a named join. Naming the join keeps
- * two joins to one target apart (`created_by` and `assigned_to` both reaching `user`).
- * One hop only.
+ * `source.join.dimension`: a dimension reached through a named join, among the names `N`
+ * keeps. Naming the join keeps two joins to one target apart (`created_by` and `assigned_to`
+ * both reaching `user`). One hop only. This is the one walk of a model's joins in the types:
+ * a type that wants fewer ids narrows `N`, and does not walk them again.
  */
-export type JoinedDimensionId<M extends Model, S extends SourceNameOf<M> = SourceNameOf<M>> = {
+export type JoinedDimensionId<
+	M extends Model,
+	S extends SourceNameOf<M> = SourceNameOf<M>,
+	N extends Names<M> = DimensionNames<M>,
+> = {
 	[K in S]: Sources<M>[K] extends { joins: infer J extends Record<string, { to: string }> }
 		? {
-				[N in keyof J & string]: J[N]["to"] extends SourceNameOf<M>
-					? `${K}.${N}.${keyof Sources<M>[J[N]["to"]]["dimensions"] & string}`
+				[X in keyof J & string]: J[X]["to"] extends SourceNameOf<M>
+					? `${K}.${X}.${N[J[X]["to"]]}`
 					: never;
 			}[keyof J & string]
 		: never;
 }[S];
 
-export type DimensionId<M extends Model, S extends SourceNameOf<M> = SourceNameOf<M>> =
-	| OwnDimensionId<M, S>
-	| JoinedDimensionId<M, S>;
+export type DimensionId<
+	M extends Model,
+	S extends SourceNameOf<M> = SourceNameOf<M>,
+	N extends Names<M> = DimensionNames<M>,
+> = OwnDimensionId<M, S, N> | JoinedDimensionId<M, S, N>;
 
 /** Every id a query, filter, order or formula may name. */
 export type MemberId<M extends Model> = MeasureId<M> | DimensionId<M>;

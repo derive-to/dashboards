@@ -154,6 +154,33 @@ describe("what an edit may add", () => {
 		);
 	});
 
+	it("says a measure named as a filter's field is a measure, to an editor who may read it", async () => {
+		const id = await published("Measures", 1);
+		const apply = (who: string) =>
+			ask("/dashboards/draft/apply", who, {
+				dashboardId: id,
+				expectedRevision: 0,
+				commands: [
+					{
+						commandId: "measure",
+						type: "control.add",
+						control: {
+							id: "f",
+							label: "F",
+							kind: "filter",
+							member: "task.count",
+							ops: ["equals"],
+							multi: true,
+						},
+					},
+				],
+			});
+		await draftOf(id);
+		expect((await apply("admin")).body.error?.message).toBe(
+			'"task.count" is a measure, and a filter narrows by a dimension: a field of the rows themselves.',
+		);
+	});
+
 	it("refuses an unsafe id and a widget with no main query, saying why", async () => {
 		const id = await published("Ids", 1);
 		const apply = (command: unknown) =>

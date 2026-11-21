@@ -13,6 +13,14 @@ export function parseMemberId(id: string): MemberRef | undefined {
 }
 
 /**
+ * Whether a member id is on `source`: it starts with the source's name and a point. It says
+ * nothing of whether the member exists; it only spares parsing an id that cannot be the
+ * source's, where one is sought among many.
+ */
+export const isOnSource = (id: string, source: string): boolean =>
+	id.startsWith(source) && id.charAt(source.length) === ".";
+
+/**
  * The entry a name from outside the model names in one of its maps: only the map's own, so
  * `toString`, `constructor` or `__proto__` never reads what every object inherits.
  */
