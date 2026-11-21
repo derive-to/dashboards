@@ -1,7 +1,0 @@
----
-"derive-dashboards": minor
----
-
-A change against the period before can be drawn for the better or the worse. A number tile's arrow and size were always in ink, and a table's column of changes in the cell's ink, since nothing said whether more of a measure is good: more revenue is, more churn is not. A measure now takes `better: "higher"` or `better: "lower"` in the model, and a query's calc takes the same `better`, read from the calc alone (a formula can turn the sign around); a query's measure entry does not, its measure's is the model's. An answer's column carries it as `better`. Where it is said, a number tile's arrow and size are marked `data-better="true"` or `"false"` and drawn in `--dd-good` or `--dd-danger`, the arrow's `title` says "better" or "worse", and the mark's spoken name says it too ("Sales up 14% (+462, better) from 3,189"); a table's cell of a change is marked and coloured by its own sign, with the word for a screen reader after the value. Nothing is coloured unless the model or the query says which way is better. Any other value of `better` is refused by the model check (`MODEL_SHAPE`) and the query schema.
-
-Two words are new, `messages.changeBetter` and `messages.changeWorse`, and `changeSaid` receives an optional `better` (`"better"` or `"worse"`), so a translation written before still compiles; it says nothing of better or worse until it reads that field.
