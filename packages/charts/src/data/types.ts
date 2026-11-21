@@ -15,6 +15,11 @@ export type Measure = {
 	tick: (value: number) => string;
 	/** The full form, for a label or a tooltip. */
 	text: (value: number) => string;
+	/**
+	 * The full form of a value given as decimal text (a driver's numeric), every digit kept.
+	 * Left out, such a value is written as its number.
+	 */
+	exact?: (digits: string) => string;
 	/** Counts: the axis steps in whole numbers. */
 	whole?: boolean;
 	/** False for a rate or an average: its values are never stacked or summed. */
@@ -111,8 +116,8 @@ export type Env = {
 	 * for laid out wherever it has room across for its rows; whether a width has that room is
 	 * known only by laying it out, so a chart too narrow to draw a row is still asked for its
 	 * rows' height here. A grid's answer turns on the width asked at, since its width sets how
-	 * many rows its cells allow. A chart that fills any height asks for none, and is laid out as
-	 * ever.
+	 * many rows its cells allow, and so does small multiples', since their width sets how many
+	 * panels stand across. A chart that fills any height asks for none, and is laid out as ever.
 	 */
 	sizing?: boolean;
 };

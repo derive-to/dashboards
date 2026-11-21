@@ -1,4 +1,4 @@
-import { drawable } from "../data/clean";
+import { drawable, writtenOf } from "../data/clean";
 import { said } from "../data/format";
 import { keyOf, type Named, ranked } from "../data/rows";
 import type { Measure, Toned, Value } from "../data/types";
@@ -36,12 +36,21 @@ export const ordered = (rows: readonly BarRow[], sort: BarSort | undefined): Bar
 export const inFocus = (row: BarRow, focus: readonly string[] | undefined) =>
 	focus === undefined || focus.includes(keyOf(row));
 
-/** The rows as they can be drawn: a value or a tick that is not a finite number is none. */
-export function cleaned(rows: readonly BarRow[]): BarRow[] {
+/**
+ * The rows as they can be drawn: a value or a tick that is not a finite number is none, and a
+ * value given as decimal text is written with every digit.
+ */
+export function cleaned(rows: readonly BarRow[], measure: Measure): BarRow[] {
 	return rows.map((row, i) => {
 		const { against, ...rest } = row;
 		const mark = against === undefined ? null : drawable(against, "rows[#].against", i);
 		const value = drawable(row.value, "rows[#].value", i);
-		return { ...rest, value, ...(mark === null ? {} : { against: mark }) };
+		const text = row.text ?? writtenOf(row.value, measure);
+		return {
+			...rest,
+			value,
+			...(text === undefined ? {} : { text }),
+			...(mark === null ? {} : { against: mark }),
+		};
 	});
 }

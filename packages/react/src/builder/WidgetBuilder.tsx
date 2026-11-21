@@ -2,6 +2,7 @@ import type { Control, StoredQuery, Widget } from "@derive-to/dashboards-core";
 import { useEffect, useRef, useState } from "react";
 import { useDashboards } from "../context";
 import { CalcSection } from "./Calcs";
+import { DisplayOptions } from "./DisplayOptions";
 import { FilterSection } from "./Filters";
 import { GroupSection } from "./Groups";
 import { Preview } from "./Preview";
@@ -120,7 +121,10 @@ function DashboardNote({ b, controls }: { b: Builder; controls: readonly Control
 	return <p className="dd-builder-note">{messages.followsFilters(followed(controls, query))}</p>;
 }
 
-/** Rare things, folded: the widget as JSON, to hand to an agent or keep in code. */
+/**
+ * How the tile looks, then the widget as JSON, to hand to an agent or keep in code. It shows
+ * once the widget has a measure, open.
+ */
 function OptionsSection({ b }: { b: Builder }) {
 	const { messages } = useDashboards();
 	const [copied, setCopied] = useState<"no" | "yes" | "refused">("no");
@@ -137,8 +141,9 @@ function OptionsSection({ b }: { b: Builder }) {
 		}
 	};
 	return (
-		<details className="dd-builder-section">
+		<details className="dd-builder-section" open>
 			<summary>{messages.options}</summary>
+			<DisplayOptions b={b} />
 			<button type="button" className="dd-button" onClick={() => void copy()}>
 				{copied === "yes" ? messages.copied : messages.copyJson}
 			</button>

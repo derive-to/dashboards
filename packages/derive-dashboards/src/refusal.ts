@@ -5,9 +5,11 @@ import { HttpError, isAsyncIterable } from "./http";
 // `refusalBoundary` (`run` in `handler.ts`), over HTTP and as `api.<name>` alike: so an engine
 // refusal is an `HttpError` with one status and code, whichever way it came.
 
-/** Engine refusals the caller can fix are 400s; a plan that fails its own check is a 500. */
+const SERVER_FAULTS = new Set(["PLAN_ASSERTION", "NUMERIC_STORAGE", "ANSWER_INVALID"]);
+
+/** Engine refusals the caller can fix are 400s; a fault of the plan, the data or the host is a 500. */
 function engineStatus(error: EngineError): number {
-	if (error.code === "PLAN_ASSERTION" || error.code === "NUMERIC_STORAGE") return 500;
+	if (SERVER_FAULTS.has(error.code)) return 500;
 	return error.code === "TENANT_MISSING" ? 403 : 400;
 }
 

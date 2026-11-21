@@ -172,11 +172,11 @@ export const DRILL_REASONS = {
 	SOURCE_OFF: "The model turns drilling off for this source.",
 } as const;
 
-/** A dashboard edit the document reducer refuses. */
+/** Why an edit to a dashboard is refused: by the document reducer, or as an issue inside `EDIT_REFUSED`. */
 export const DOCUMENT_REFUSALS = {
 	CONTROL_EXISTS: "A control with that id already exists.",
 	CONTROL_FIELD:
-		"A filter control names a field the model does not have, a second field on a source it already covers, or a field of another kind than its own.",
+		"A filter control names a field the model does not have, a second field on a source it already covers, or a field holding another type of value than its own. Named in the issues of EDIT_REFUSED on an edit or a restore, and of DOCUMENT_INVALID when a code dashboard starts; the reducer itself does not read the model, so a draft's stored commands replay.",
 	DOCUMENT_INVALID:
 		"A dashboard document does not match its schema, or a code-defined dashboard has a display option its widget or query cannot use.",
 	DOCUMENT_TOO_NEW:
@@ -223,6 +223,8 @@ export const BASE_ERROR_CODES = defineErrorCodes({
 	PLAN_ASSERTION: "The query plan is missing a required tenant, policy or lock filter.",
 	LOCK_NOT_APPLICABLE: "A lock on this dashboard cannot be applied to this tile.",
 	NUMERIC_STORAGE: "A column declared as an exact number holds a value that is not one.",
+	ANSWER_INVALID:
+		"A custom source or a database driver answered a value that breaks the contract, a bug in the host; the message names the column.",
 	VERSION_CONFLICT: "The dashboard changed since this draft was started.",
 	DRAFT_CONFLICT: "The draft changed since this edit was made. Reload the draft and try again.",
 	DRAFT_CLOSED: "The draft was published or discarded. Start a new edit.",

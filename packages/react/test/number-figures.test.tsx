@@ -125,7 +125,7 @@ const changes = () =>
 
 describe("a number tile", () => {
 	it("shows a calc large when its query has one and its widget names nothing, with no second figure", () => {
-		expect(figures({})).toEqual(["30%", undefined]);
+		expect(figures({})).toEqual(["29.9%", undefined]);
 	});
 
 	it("shows the entry its widget names large, and a second one under it beside its label", () => {
@@ -165,7 +165,7 @@ describe("a number tile", () => {
 	});
 
 	it("passes over a name that reaches a group: only a value is a figure", () => {
-		expect(figures({ value: "d1", secondary: "d1" }, grouped)).toEqual(["30%", undefined]);
+		expect(figures({ value: "d1", secondary: "d1" }, grouped)).toEqual(["29.9%", undefined]);
 	});
 
 	it("writes the period before under the number it is of, over the second figure", () => {
@@ -175,6 +175,6 @@ describe("a number tile", () => {
 	});
 
 	it("falls back to its own choice when the entry named to show large is not in the answer", () => {
-		expect(figures({ value: "gone", secondary: "m1" })).toEqual(["30%", "5,838 Sessions"]);
+		expect(figures({ value: "gone", secondary: "m1" })).toEqual(["29.9%", "5,838 Sessions"]);
 	});
 });

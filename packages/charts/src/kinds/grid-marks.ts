@@ -14,7 +14,7 @@ import { rowName } from "./row-chart";
 /** How far over the cells the middle of their columns' names sits: half a line of them. */
 const OVER = LINE.tick / 2;
 
-type Word = { text: string; x: number; anchor: "start" | "middle" | "end" };
+type Word = { text: string; x: number; y?: number; anchor: "start" | "middle" | "end" };
 
 /**
  * The columns' names over the cells: every one when they fit side by side, else the first at
@@ -61,12 +61,26 @@ function columnNames(data: GridData, layout: GridLayout, env: Env): Word[] {
 	];
 }
 
-/** The words over the grid: the title over the names, the one over the sizes, and the columns' names. */
+/**
+ * The words over the grid: the title over the names, the one over the sizes, the columns' names,
+ * and the word over those on a line of its own, from the first cell's left edge.
+ */
 export function heads(data: GridData, options: GridOptions, at: GridAt): SceneNode[] {
 	const { layout, env } = at;
 	const { names } = layout.frame;
+	const { plot } = layout;
 	const fit = (text: string, room: number) => fitted(text, room, TEXT.tick, env.measure);
 	const titles: Word[] = [
+		...(options.columnTitle === undefined
+			? []
+			: [
+					{
+						...fit(options.columnTitle, plot.width),
+						x: plot.x,
+						y: plot.y - OVER - LINE.tick,
+						anchor: "start" as const,
+					},
+				]),
 		...(options.rowTitle === undefined
 			? []
 			: [{ ...fit(options.rowTitle, names), x: 0, anchor: "start" as const }]),
@@ -85,7 +99,7 @@ export function heads(data: GridData, options: GridOptions, at: GridAt): SceneNo
 		.map((word) => ({
 			kind: "text",
 			part: "column",
-			y: layout.plot.y - OVER,
+			y: plot.y - OVER,
 			...TEXT.tick,
 			...word,
 		}));
@@ -147,15 +161,17 @@ export const emptyNodes = (layout: GridLayout): SceneNode[] =>
 	}));
 
 /** A cell's colour: the grid's one hue, whatever its value. What its stop's swatch wears too. */
-export const colorOf = (cell: Cell, at: Pick<GridAt, "own" | "negative" | "mixed">): Paint =>
-	at.mixed && cell.value < 0 ? at.negative : at.own;
+export const colorOf = (
+	cell: Pick<Cell, "value">,
+	at: Pick<GridAt, "own" | "negative" | "mixed">,
+): Paint => (at.mixed && cell.value < 0 ? at.negative : at.own);
 
 /**
- * How a cell is filled: its colour, as strong as its value is high. A cell with its number on
- * it stops short of the full hue, so the ink reads on every cell in a light and a dark theme,
- * which the palette law holds it to.
+ * How a cell holding a value is filled: its colour, as strong as its value is high. A cell with
+ * its number on it stops short of the full hue, so the ink reads on every cell in a light and a
+ * dark theme, which the palette law holds it to. The legend's steps are filled by this too.
  */
-function shadeOf(cell: Cell, at: GridAt) {
+export function fillOf(cell: Pick<Cell, "value">, at: GridAt) {
 	const deepest = at.layout.numbers ? at.deepest : MARK.deepestBare;
 	const opacity = MARK.palest + (deepest - MARK.palest) * at.shade(cell.value);
 	return { fill: colorOf(cell, at), opacity };
@@ -169,7 +185,7 @@ export function cellNodes(cell: Cell, at: GridAt): SceneNode[] {
 	const { box } = cell;
 	const text = at.measure.tick(cell.value);
 	return [
-		{ kind: "rect", part: "cell", key: cell.key, ...box, radius: MARK.round, ...shadeOf(cell, at) },
+		{ kind: "rect", part: "cell", key: cell.key, ...box, radius: MARK.round, ...fillOf(cell, at) },
 		...(at.layout.numbers
 			? [
 					{

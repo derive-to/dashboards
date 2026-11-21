@@ -7,6 +7,7 @@ import {
 	roleOf,
 	type TimeBucket,
 } from "@derive-to/dashboards-core";
+import { signedChange } from "../change-text";
 import { useDashboards } from "../context";
 import { ENGLISH } from "../english";
 import { formatCell, plotValue } from "../format";
@@ -45,10 +46,6 @@ export type Bar = {
 	negative: boolean;
 	text: string;
 };
-
-/** A change with its sign: "+6" when it went up. */
-const signed = (text: string, size: number) =>
-	size > 0 && !text.startsWith("+") ? `+${text}` : text;
 
 const isAll = (row: readonly ResultCell[]) => row.some((c) => isMark(c) && c.mark === "all");
 
@@ -120,7 +117,7 @@ function barsOf(view: DrillGroupedView, entry: string | undefined, format: Forma
 					? format.messages.drillChange(
 							text(row, at),
 							formatCell(row[before] ?? null, columns[at], format),
-							signed(text(row, sized), size),
+							signedChange(row[change] ?? null, columns[at], format),
 						)
 					: text(row, at),
 		};
@@ -176,7 +173,7 @@ function comparedTotal(view: DrillGroupedView) {
 	return (total[before] ?? null) === null ? undefined : { total, before, change };
 }
 
-/** The whole change in a Breakdown of the change: "vs 169, +33", from its total row. */
+/** The whole change in a Breakdown of the change: "vs 169, +33", from its total row, written as the line is (`signedChange`). */
 function changeLine(
 	view: DrillGroupedView,
 	entry: string | undefined,
@@ -187,10 +184,9 @@ function changeLine(
 	const { total, before, change } = compared;
 	const { columns } = view.answer;
 	const at = lineAt(view, entry);
-	const size = plotValue(total[change] ?? null) ?? 0;
 	return format.messages.drillVersus(
 		formatCell(total[before] ?? null, columns[at], format),
-		signed(formatCell(total[change] ?? null, columns[change], format), size),
+		signedChange(total[change] ?? null, columns[at], format),
 	);
 }
 

@@ -1,8 +1,9 @@
-import type {
-	MetaResponse,
-	RefOf,
-	StoredFormulaNode,
-	StoredQuery,
+import {
+	type MetaResponse,
+	parseMemberId,
+	type RefOf,
+	type StoredFormulaNode,
+	type StoredQuery,
 } from "@derive-to/dashboards-core";
 
 export type Meta = MetaResponse;
@@ -29,10 +30,24 @@ function joinedLabel(meta: Meta, own: Source | undefined, name: string, field: s
  * member the viewer's meta does not have keeps its id, so nothing is hidden.
  */
 export function labelOf(meta: Meta, member: string): string {
-	const [from = "", join = "", field] = member.split(".");
-	const own = sourceIn(meta, from);
-	if (field === undefined) return memberIn(own, member)?.label ?? member;
-	return joinedLabel(meta, own, join, field) ?? member;
+	const ref = parseMemberId(member);
+	if (ref === undefined) return member;
+	const own = sourceIn(meta, ref.source);
+	if (ref.join === undefined) return memberIn(own, member)?.label ?? member;
+	return joinedLabel(meta, own, ref.join, ref.name) ?? member;
+}
+
+/**
+ * An entry of a query by its id, for a person: a measure's own label or its field's, a group's
+ * field, or a calc's name. An id the query does not have is shown as it is.
+ */
+export function entryLabelOf(meta: Meta, query: StoredQuery | undefined, id: string): string {
+	if (query === undefined) return id;
+	const measure = query.measures.find((m) => m.id === id);
+	if (measure !== undefined) return measure.label ?? labelOf(meta, measure.measure);
+	const group = (query.dimensions ?? []).find((d) => d.id === id);
+	if (group !== undefined) return labelOf(meta, group.member);
+	return (query.calc ?? []).find((c) => c.id === id)?.label ?? id;
 }
 
 /** A title from what the widget shows: "Tasks by assignee name", "Hours logged per week". */

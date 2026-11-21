@@ -3,40 +3,13 @@ import type { Showing } from "./board";
 import { useDashboards } from "./context";
 import type { DashboardProps } from "./Dashboard";
 import { datesKey, datesShown, useDatesKept } from "./dates-shown";
+import type { FilterBarOptions } from "./FilterBar";
 import { Grid } from "./Grid";
 import { Header } from "./Header";
 import { type DatesSaid, SaysDatesContext, useDatesSaid, useSaid } from "./says-dates";
+import { TabStrip } from "./TabStrip";
 import type { Board } from "./useBoard";
 import { linkTo } from "./view";
-
-function Tabs({
-	doc,
-	current,
-	onSelect,
-}: {
-	doc: Doc;
-	current: Tab;
-	onSelect: (id: string) => void;
-}) {
-	if (doc.tabs.length < 2) return null;
-	return (
-		<div className="dd-tabs" role="tablist">
-			{doc.tabs.map((t) => (
-				<button
-					key={t.id}
-					type="button"
-					role="tab"
-					aria-selected={t.id === current.id}
-					onClick={() => {
-						onSelect(t.id);
-					}}
-				>
-					{t.title}
-				</button>
-			))}
-		</div>
-	);
-}
 
 /** The filters a link carried that this dashboard does not have, named once. */
 function Dropped({ names }: { names: readonly string[] }) {
@@ -89,11 +62,17 @@ function useDatesText(board: Board, tab: Tab) {
  * The host's filter bar (the built-in one by default), told the zone dates are read in and
  * the dates most tiles cover, which its date control says.
  */
-function Filters(props: { board: Board; doc: Doc; span: string | null | undefined }) {
+function Filters(props: {
+	board: Board;
+	doc: Doc;
+	span: string | null | undefined;
+	options: FilterBarOptions | undefined;
+}) {
 	const { board, doc } = props;
 	const Bar = useDashboards().components.FilterBar;
 	return (
 		<Bar
+			{...props.options}
 			controls={doc.controls}
 			picks={board.view.picks}
 			onChange={board.view.setPicks}
@@ -148,10 +127,18 @@ export function Canvas(props: {
 				onAdd={add}
 				onHistory={panels.toggleHistory}
 				link={() => linkTo(view.current, props.dashboard.linkFor)}
-				filters={<Filters board={board} doc={shown.doc} span={span} />}
+				filters={
+					<Filters board={board} doc={shown.doc} span={span} options={props.dashboard.filterBar} />
+				}
 			/>
 			<Dropped names={view.dropped} />
-			<Tabs doc={shown.doc} current={shown.tab} onSelect={view.setTab} />
+			<TabStrip
+				doc={shown.doc}
+				current={shown.tab}
+				onSelect={view.setTab}
+				edit={edit}
+				readOnly={panels.previewing !== undefined}
+			/>
 			<DashboardSpan doc={shown.doc} dates={dates} span={span} />
 			{edit.draft === undefined || !emptyTab(shown) ? null : <EmptyTab onAdd={add} />}
 			<Grid

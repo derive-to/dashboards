@@ -18,7 +18,11 @@ const OUT = "docs/errors.md";
 
 /** @type {[string, string, Record<string, string>][]} */
 const SECTIONS = [
-	["Model checks", "Returned by `validateModel` and thrown by `defineModel`.", MODEL_ISSUES],
+	[
+		"Model checks",
+		"Returned by `validateModel`, and thrown by `defineModel` as a `ModelError` whose `issues` lists them.",
+		MODEL_ISSUES,
+	],
 	[
 		"Catalog checks",
 		"Returned by `checkCatalog` and `derive-dashboards check`: the model against the database.",
@@ -34,7 +38,11 @@ const SECTIONS = [
 		"An answer that came back, with something the viewer should know. In the receipt's `warnings`.",
 		RESULT_WARNINGS,
 	],
-	["Dashboard edits", "An edit the document reducer refuses.", DOCUMENT_REFUSALS],
+	[
+		"Dashboard edits",
+		"Why an edit to a dashboard is refused: by the document reducer, or, for a display option or a filter's fields (`DISPLAY_INVALID`, `CONTROL_FIELD`), as an issue inside `EDIT_REFUSED`.",
+		DOCUMENT_REFUSALS,
+	],
 	[
 		"Start-up refusals",
 		"Why `deriveDashboards` refuses to start: `StartError.code`, with every problem at its path in `issues`. A code dashboard's document is refused as `DOCUMENT_INVALID` (`DashboardDocumentError`, a kind of `StartError`).",

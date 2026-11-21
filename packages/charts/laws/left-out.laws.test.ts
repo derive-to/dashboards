@@ -14,8 +14,10 @@ import { names } from "./arbitraries";
  *
  * - it says the same words as the plain rule it replaced, which counted down from every name
  *   until the line fit, never below one (`linear`, kept here as the reference);
- * - it measures the line a few times per doubling of the names, not once per name, so a chart
- *   of thousands of rows draws in milliseconds;
+ * - it measures the line a few times per doubling of the names, not once per name, and reads
+ *   few characters doing so, so a chart of thousands of rows draws in milliseconds;
+ * - in a host's own words that part two names by more than a digit is wide, it says the same
+ *   words as counting down too;
  * - in any host's words, the line it names fits the width, unless it names only the first.
  */
 
@@ -115,6 +117,45 @@ describe("the line naming what a chart left out", () => {
 		const left = columnsOf(Array.from({ length: 2000 }, (_, index) => `Plan ${String(index + 1)}`));
 		leftLine(left, { y: 0, width: 300, env: envOf(300, counting) });
 		expect(measured).toBeLessThanOrEqual(64);
+	});
+
+	// The search starts from one name and doubles, so it reads the short lines near its answer,
+	// not half of every name at each step from the top. One line of every name is still read.
+	it("reads few characters past the line of every name, however many rows were left out", () => {
+		let read = 0;
+		const counting: TextMeasurer = (text, font) => {
+			read += text.length;
+			return tableMeasure(text, font);
+		};
+		const given = Array.from({ length: 20_000 }, (_, index) => `Plan ${String(index + 1)}`);
+		const whole = wordsOf({}).notShown(given, 0).length;
+		leftLine(columnsOf(given), { y: 0, width: 480, env: envOf(480, counting) });
+		expect(read - whole).toBeLessThanOrEqual(2000);
+	});
+
+	// A host's words are held to counting down where their line grows as it names more: names
+	// parted by something wider than a digit, the rest counted after them. Words that part
+	// names by nothing can get narrower over many names, and are held only to fitting.
+	it("says the same words as counting down in a host's words that part names visibly", () => {
+		const hosts: AllWords["notShown"][] = [
+			(named, more) =>
+				`Hidden: ${[...named, ...(more > 0 ? [`+${String(more)}`] : [])].join("; ")}`,
+			(named, more) => `${named.join(" · ")}${more > 0 ? ` · und ${String(more)} weitere` : ""}`,
+			(named, more) => `非表示: ${named.join("、 ")}${more > 0 ? `、 他${String(more)}件` : ""}`,
+		];
+		fc.assert(
+			fc.property(
+				fc.array(labels, { minLength: 1, maxLength: 120 }),
+				widths,
+				fc.constantFrom(...hosts),
+				(given, width, notShown) => {
+					const left = columnsOf(given);
+					const env = envOf(width, tableMeasure, { ...wordsOf({}), notShown });
+					expect(saidBy(left, env)).toBe(linear(left, { width, env }));
+				},
+			),
+			{ numRuns: 300 },
+		);
 	});
 
 	it("in any host's words, fits the width or names only the first", () => {

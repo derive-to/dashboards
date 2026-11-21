@@ -2,22 +2,45 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 
 // How a table is drawn in the room it has. Only the browser knows how wide a column is, so the
 // room is measured, not guessed from a width: a table whose columns fit is drawn in columns;
-// one whose columns do not fit a narrow box becomes cards, a row each; and in a wider box it
-// keeps its columns and scrolls sideways under its first, since a card that wide parts each
-// value from the ones it is read against.
+// one a little too wide is first drawn tighter, still in columns; one whose columns do not fit
+// a narrow box even so becomes cards, a row each; and in a wider box it keeps its columns and
+// scrolls sideways under its first, since a card that wide parts each value from the ones it is
+// read against.
 
 /** A server has no layout to measure: there the effect waits for the browser. */
 const useLayout = typeof document === "undefined" ? useEffect : useLayoutEffect;
 
-/** How a table is drawn: in columns that fit, as cards, or in columns that scroll sideways. */
-export type Fit = "columns" | "cards" | "scroll";
+/**
+ * How a table is drawn: in columns that fit, in tighter columns (column names over two lines,
+ * shorter bars), as cards, or in columns that scroll sideways.
+ */
+export type Fit = "columns" | "tight" | "cards" | "scroll";
 
 /** The width under which a table whose columns do not fit is drawn as cards. */
 const CARDS_UNDER = 480;
 
-/** How a table is drawn, from whether its columns are wider than its box and how wide the box is. */
-const fitOf = (over: boolean, width: number): Fit => {
-	if (!over) return "columns";
+/**
+ * The width a table's columns take, by how they are drawn: as they are, and tighter once that
+ * has been tried. Measured while drawn so, and kept while the table is drawn another way. The
+ * answer they were measured for is kept with them: another answer's columns are other widths.
+ */
+type Need = { of: unknown; columns: number; tight?: number };
+
+/** What is known of the widths after a draw of `of` in a layout whose columns took `width`. */
+function needAfter(known: Need, drawn: { of: unknown; layout: string | undefined; width: number }) {
+	const kept: Need = known.of === drawn.of ? known : { of: drawn.of, columns: 0 };
+	if (drawn.layout === "tight") return { ...kept, tight: drawn.width };
+	// Cards have no columns to measure: what was measured before them stands.
+	return drawn.layout === "cards" ? kept : { ...kept, columns: drawn.width };
+}
+
+/**
+ * How a table is drawn in a box, from what its columns take. Tighter is tried (drawn, then
+ * measured) before the columns are given up; it is kept where it fits and plain columns do not.
+ */
+const fitOf = (need: Need, width: number): Fit => {
+	if (need.columns <= width) return "columns";
+	if (need.tight === undefined || need.tight <= width) return "tight";
 	return width < CARDS_UNDER ? "cards" : "scroll";
 };
 
@@ -28,8 +51,7 @@ const fitOf = (over: boolean, width: number): Fit => {
  */
 export function useFit(of: unknown) {
 	const table = useRef<HTMLTableElement>(null);
-	// The width the columns take: measured while they are drawn, kept while the table is cards.
-	const need = useRef(0);
+	const need = useRef<Need>({ of, columns: 0 });
 	const [fit, setFit] = useState<Fit>("columns");
 	const [seen, setSeen] = useState(of);
 	if (seen !== of) {
@@ -39,9 +61,10 @@ export function useFit(of: unknown) {
 	const measure = useCallback(() => {
 		const box = table.current?.parentElement;
 		if (table.current === null || box === null || box === undefined) return;
-		if (table.current.dataset["layout"] !== "cards") need.current = box.scrollWidth;
-		setFit(fitOf(need.current > box.clientWidth, box.clientWidth));
-	}, []);
+		const layout = table.current.dataset["layout"];
+		need.current = needAfter(need.current, { of, layout, width: box.scrollWidth });
+		setFit(fitOf(need.current, box.clientWidth));
+	}, [of]);
 	useLayout(measure);
 	useLayout(() => {
 		const box = table.current?.parentElement;

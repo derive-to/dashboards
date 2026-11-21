@@ -1,3 +1,4 @@
+import { EngineError } from "../../error/refusal";
 import { parseExact } from "../../exact/decimal";
 import type { Cell } from "../../query/types";
 import { cellOf, exactNum } from "../../result/number";
@@ -8,23 +9,32 @@ import type { HostCell } from "./request";
 /** A host's answer that does not keep the contract: a bug in the host, not a refusal. */
 function wrong(what: string, cell: HostCell | undefined): never {
 	const shown = typeof cell === "bigint" ? cell.toString() : JSON.stringify(cell ?? null);
-	throw new TypeError(`The custom source answered ${shown} where ${what} was expected.`);
+	throw new EngineError(
+		"ANSWER_INVALID",
+		`The custom source answered ${shown} where ${what} was expected.`,
+	);
 }
+
+/** Runs a decode, naming where a malformed answer was met (`where: ...`) in what it throws. */
+function naming<T>(where: string, decode: () => T): T {
+	try {
+		return decode();
+	} catch (error) {
+		if (!(error instanceof EngineError) || error.code !== "ANSWER_INVALID") throw error;
+		throw new EngineError("ANSWER_INVALID", `${where}: ${error.message}`);
+	}
+}
+
+/** Decodes one column of a host's answer, naming the column (a member id) a malformed cell came in. */
+export const inColumn = <T>(column: string, decode: () => T): T =>
+	naming(`Column "${column}"`, decode);
 
 /**
  * Decodes a host's answer, naming the source a malformed cell came from: which read of which
  * source the host answered wrongly is what its author needs to find the bug.
  */
-export function decodedFrom<T>(source: string, what: string, decode: () => T): T {
-	try {
-		return decode();
-	} catch (error) {
-		if (!(error instanceof TypeError)) throw error;
-		throw new TypeError(`In its answer to a ${what} of "${source}": ${error.message}`, {
-			cause: error,
-		});
-	}
-}
+export const decodedFrom = <T>(source: string, what: string, decode: () => T): T =>
+	naming(`In its answer to a ${what} of "${source}"`, decode);
 
 const inner = (cell: HostCell | undefined) =>
 	typeof cell === "object" && cell !== null ? cell.v : cell;

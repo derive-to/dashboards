@@ -1,3 +1,4 @@
+import { ROW_SIZES } from "@derive-to/dashboards-charts";
 import type { TileAnswer } from "@derive-to/dashboards-core";
 import { afterEach, describe, expect, it } from "vitest";
 import { lyingHeight } from "../src/fit";
@@ -90,5 +91,11 @@ describe("bars that keep the box they were given", () => {
 		expect(root?.style.height).toBe("");
 		expect(picture?.style.height).toBe("");
 		expect(picture?.style.maxHeight).toBe("");
+	});
+});
+
+describe("a row of bars lying down", () => {
+	it("is as tall as the charts kit draws one, read from that kit and not written down again", () => {
+		expect(lyingHeight(8, false) - lyingHeight(7, false)).toBe(ROW_SIZES.most);
 	});
 });

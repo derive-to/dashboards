@@ -6,11 +6,11 @@ import {
 	roleOf,
 } from "@derive-to/dashboards-core";
 import { isValue } from "../columns";
-import { formatCell } from "../format";
 import { answerIds } from "./entries";
 import type { TileRendererProps } from "./props";
 import type { Measured } from "./table-cells";
 import { isSummary, measurable, rangeOf, scaleOf } from "./table-scale";
+import { valueText } from "./table-whole";
 
 // What a table's widget asks of its value columns beyond their numbers (a bar, a shade), worked
 // out once for an answer and the rows drawn: what each such column is measured against, and
@@ -20,6 +20,8 @@ type Asked = Pick<TileRendererProps, "answer" | "widget" | "messages"> & {
 	locale: string | undefined;
 	/** The places of the rows drawn, when they are not all of them: only those are written out. */
 	drawn: readonly number[] | undefined;
+	/** The columns written in whole units (`wholeColumns`). */
+	whole: ReadonlySet<string>;
 };
 
 /** One column's measure: its scale over every row, and the values of the rows drawn as written, with the room the longest takes. */
@@ -31,8 +33,9 @@ function measure(
 ): Measured {
 	const { rows } = asked.answer;
 	const places = asked.drawn ?? rows.map((_, place) => place);
+	const how = { whole: asked.whole, format: asked };
 	const texts = new Map(
-		places.map((place) => [place, formatCell(rows[place]?.[at] ?? null, column, asked)]),
+		places.map((place) => [place, valueText(rows[place]?.[at] ?? null, column, how)]),
 	);
 	const scale = scaleOf(rows, at, column);
 	return {

@@ -9,8 +9,8 @@ import {
 } from "@derive-to/dashboards-core";
 import { bucketOf, isRunning } from "./bucket-name";
 import { isValue } from "./columns";
-import { formatCell, plotValue } from "./format";
-import { type CellFormat, ENGLISH } from "./messages";
+import { ENGLISH_CELL, formatCell, plotValue } from "./format";
+import type { CellFormat } from "./messages";
 import { type SeriesSlots, seriesSlots } from "./series-slots";
 
 /** One point of a chart: its x label, its place (`#`, never an entry id) and a number per series key. */
@@ -134,7 +134,7 @@ function shapeOf(
 	// A key with no value is a group of its own, named as tables name it ("No assignee").
 	const keyText = (cell: ResultCell, column: ResultColumn | undefined) => {
 		if (cell !== null && cell !== "") return formatCell(cell, column, format);
-		const words = format.messages ?? ENGLISH;
+		const words = format.messages ?? ENGLISH_CELL;
 		return column === undefined ? words.empty : words.drillNone(column.label);
 	};
 	return { answer, keys, keyText, seen, slots };

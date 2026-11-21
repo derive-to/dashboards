@@ -8,7 +8,7 @@ import type {
 	StoredFilter,
 	StoredQuery,
 } from "@derive-to/dashboards-core";
-import { formulaRefs } from "@derive-to/dashboards-core";
+import { formulaRefs, parseMemberId } from "@derive-to/dashboards-core";
 import {
 	type BuilderState,
 	cleared,
@@ -19,13 +19,14 @@ import {
 	refersTo,
 	withQuery,
 } from "./base";
+import { type Display, setOption, toggleEntry } from "./display";
 import { addCondition, type GroupMode, removeNode, setMode } from "./filter-tree";
 import type { Meta } from "./labels";
 
 /** The builder's changes to measures, groups, time and filters. Calcs are in `calc.ts`. */
 
 const GROUP_LIMIT = 10;
-const sourceOf = (member: string) => member.split(".")[0] ?? member;
+const sourceOf = (member: string) => parseMemberId(member)?.source ?? member;
 
 /** Adds a measure. One from another source starts a new query on that source. */
 export function addMeasure(meta: Meta, state: BuilderState, measure: string): BuilderState {
@@ -203,4 +204,29 @@ export function setFilterMode(
 	const query = state.query;
 	if (query === undefined) return state;
 	return withFilter(meta, state, setMode(query.filters, change.mode, change.group));
+}
+
+/** The state's display, or none yet. */
+const displayIn = (state: BuilderState): Display => state.display ?? {};
+
+/**
+ * Sets one of the tile's display options, or clears it with its default (false, empty text, no
+ * entry): a cleared option is removed, not stored. The query is untouched, so nothing reruns.
+ */
+export function setDisplay(
+	_meta: Meta,
+	state: BuilderState,
+	name: string,
+	value: unknown,
+): BuilderState {
+	return { ...state, display: setOption(displayIn(state), name, value) };
+}
+
+/** Ticks or unticks one entry of an option that names several (a table's bars, a list's subtitle). */
+export function toggleDisplay(
+	_meta: Meta,
+	state: BuilderState,
+	change: { name: string; entry: EntryId; on: boolean },
+): BuilderState {
+	return { ...state, display: toggleEntry(displayIn(state), state.query, change) };
 }

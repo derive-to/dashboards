@@ -6,7 +6,7 @@ import {
 } from "@derive-to/dashboards-core";
 import { memo, type ReactNode, useContext, useState } from "react";
 import { useDashboards } from "./context";
-import { spanKey, wasRead } from "./dates-shown";
+import { EVERY_DATE, spanKey, wasRead } from "./dates-shown";
 import { useTileDrill } from "./drill/host";
 import type { TileDrill } from "./drill/props";
 import { ExportButton } from "./export/ExportButton";
@@ -15,6 +15,7 @@ import { Roving } from "./roving";
 import { ScopeContext, SeriesSlotsContext } from "./scope";
 import { seriesSlots } from "./series-slots";
 import { rendererOf, TileState, Unrendered } from "./TileState";
+import { NotUpdatedContext } from "./useTiles";
 
 type Props = {
 	widgetId: string;
@@ -129,8 +130,9 @@ export function Span({ result, shared }: { result: Props["result"]; shared?: str
 	const picked = useDatesPicked();
 	if (result === undefined || !wasRead(result)) return null;
 	const range = result.receipt.range;
+	// Where the dashboard says it shows all time (`EVERY_DATE`), that is said once, there.
 	if (range === undefined)
-		return picked || shared !== undefined ? (
+		return picked || (shared !== undefined && shared !== EVERY_DATE) ? (
 			<p className="dd-tile-span">{format.messages.tileAllTime}</p>
 		) : null;
 	if (shared !== undefined && spanKey(result) === shared) return null;
@@ -145,12 +147,15 @@ export function Span({ result, shared }: { result: Props["result"]; shared?: str
 export const Tile = memo(function Tile(props: Props) {
 	const { messages } = useDashboards();
 	const drill = useTileDrill(props.widgetId, props.result);
+	// Its answer is to the filters picked before: a sign-in layer turned away the one for these.
+	const notUpdated = useContext(NotUpdatedContext).has(props.widgetId);
 	return (
 		<section
 			className="dd-tile"
 			aria-busy={props.loading}
 			data-kind={props.widget.kind}
 			data-widget={props.widgetId}
+			{...(notUpdated ? { "data-not-updated": "" } : {})}
 		>
 			<header className="dd-tile-header">
 				<h3 className="dd-tile-title" title={props.widget.title} tabIndex={-1}>
@@ -177,6 +182,7 @@ export const Tile = memo(function Tile(props: Props) {
 				</span>
 			</header>
 			<Span result={props.result} shared={props.sharedSpan} />
+			{notUpdated ? <p className="dd-tile-note dd-not-updated">{messages.tileNotUpdated}</p> : null}
 			<TileBody
 				widget={props.widget}
 				result={props.result}

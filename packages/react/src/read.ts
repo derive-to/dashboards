@@ -41,6 +41,26 @@ const redirect = (response: Response) =>
 	response.type === "opaqueredirect" ||
 	(response.status >= 300 && response.status < 400);
 
+/**
+ * Whether an answer is a redirect that fetch left for the caller (`redirect: "manual"`), not
+ * the handler's: an opaque redirect in a browser, a 3xx elsewhere, with no fingerprint.
+ */
+export const unfollowed = (response: Response) =>
+	response.headers.get("dd-contract") === null &&
+	(response.type === "opaqueredirect" || (response.status >= 300 && response.status < 400));
+
+/**
+ * A redirect the browser would not let this page follow and read: most often a sign-in page on
+ * another site (Okta, Auth0, a cloud's access proxy) turning away a session that ended. It is a
+ * viewer turned away, as a sign-in layer's 401 is, so the page says the same.
+ */
+export function redirectedAway(url: string): DashboardsError {
+	return new DashboardsError(401, {
+		code: "NO_HANDLER",
+		message: `The request to ${pathOf(url)} was redirected somewhere this page may not read: most often a sign-in page on another site turning away a session that ended. If the viewer is signed in, check that requests to that path reach the dashboards handler without a redirect.`,
+	});
+}
+
 /** Whether an ok answer is a web page, which the handler never sends. */
 const webPage = (response: Response) =>
 	response.ok && (response.headers.get("content-type") ?? "").toLowerCase().startsWith("text/html");

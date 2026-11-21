@@ -302,6 +302,113 @@
 		color: var(--dd-ink);
 		border-bottom-color: var(--dd-ink);
 	}
+	/*
+	 * While editing, a tab is its name and, beside it, a small button for its menu; Add tab
+	 * follows the last one. The underline is the whole tab's, so it runs under both.
+	 */
+	.dd-tab {
+		display: flex;
+		align-items: center;
+		flex: none;
+		border-bottom: 2px solid transparent;
+	}
+	.dd-tab:has(> [aria-selected="true"]) {
+		border-bottom-color: var(--dd-ink);
+	}
+	.dd-tabs .dd-tab > [role="tab"] {
+		border-bottom: 0;
+		padding-inline-end: 2px;
+	}
+	.dd-tabs .dd-tab-menu {
+		display: inline-grid;
+		place-items: center;
+		width: 22px;
+		height: 22px;
+		padding: 0;
+		border: 0;
+		border-radius: var(--dd-radius-control);
+		color: var(--dd-muted);
+		line-height: 1;
+	}
+	.dd-tabs .dd-tab-menu:hover,
+	.dd-tabs .dd-tab-menu[aria-expanded="true"] {
+		color: var(--dd-ink);
+		background: color-mix(in srgb, var(--dd-ink) 6%, transparent);
+	}
+	/* A ghost of a tab: a tab's size and type, quieter. */
+	.dd-tabs .dd-tab-add {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		font-weight: 400;
+	}
+	.dd-tabs .dd-tab-add:hover {
+		color: var(--dd-ink);
+	}
+	.dd-tabs .dd-tab-add[aria-disabled="true"] {
+		color: var(--dd-muted);
+		cursor: default;
+		opacity: 0.6;
+	}
+	.dd-tabs .dd-tab-menu:focus-visible {
+		outline: 2px solid var(--dd-accent);
+		outline-offset: 1px;
+	}
+	/* Inset: the strip scrolls, and would cut a ring drawn outside a button as tall as it. */
+	.dd-tabs .dd-tab-add:focus-visible {
+		outline: 2px solid var(--dd-accent);
+		outline-offset: -2px;
+	}
+	.dd-tab-name {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		padding: 5px 4px;
+	}
+	.dd-tab-input {
+		font-family: var(--dd-font);
+		font-size: 14px;
+		font-weight: 500;
+		line-height: 1.4;
+		color: var(--dd-ink);
+		background: var(--dd-surface);
+		border: 1px solid var(--dd-line);
+		border-radius: var(--dd-radius-control);
+		padding: 3px 6px;
+	}
+	.dd-tab-input:focus-visible {
+		outline: 2px solid var(--dd-accent);
+		outline-offset: 0;
+	}
+	.dd-tab-input[aria-invalid="true"] {
+		border-color: var(--dd-danger);
+	}
+	.dd-tab-error {
+		color: var(--dd-danger);
+		font-size: 12px;
+		white-space: nowrap;
+	}
+	.dd-fb-pop.dd-tab-menu-pop {
+		width: auto;
+		min-width: 180px;
+	}
+	.dd-tab-menu-pop .dd-tab-item[aria-disabled="true"] {
+		color: var(--dd-muted);
+		background: none;
+		cursor: default;
+	}
+	.dd-tab-menu-pop .dd-tab-item[data-asking="true"] {
+		color: var(--dd-danger);
+		font-weight: 600;
+	}
+	/* On a wide screen with a pointer, a tab's menu button shows on the open tab, on hover and on
+	   focus; it is only faded, so the keyboard and screen readers still reach it. */
+	@media (hover: hover) and (min-width: 721px) {
+		.dd-tab:not(:hover):not(:focus-within):not(:has(> [aria-selected="true"]))
+			.dd-tab-menu:not([aria-expanded="true"]) {
+			opacity: 0;
+		}
+	}
 	.dd-filters {
 		display: flex;
 		flex-wrap: wrap;
@@ -1027,6 +1134,25 @@
 			left / 14px 100% no-repeat scroll;
 	}
 	/*
+	 * A table a little too wide for its tile is first drawn tighter (`data-layout="tight"`),
+	 * still in columns: its column names break over lines, its words break before they push
+	 * the numbers out, and its bars are shorter. It gives up its columns only when that is not
+	 * enough.
+	 */
+	.dd-table[data-layout="tight"] thead th {
+		white-space: normal;
+		text-wrap: balance;
+	}
+	.dd-table[data-layout="tight"] .dd-table-text {
+		min-inline-size: 10ch;
+		white-space: normal;
+		overflow-wrap: anywhere;
+		text-wrap: balance;
+	}
+	.dd-table[data-layout="tight"] .dd-table-bar-track {
+		inline-size: 36px;
+	}
+	/*
 	 * Where its columns do not fit a narrow tile, each row is a small card: its first cell as
 	 * its name, then each value on a line of its own, named by its column. A name and its value
 	 * share a line while both fit; a long one takes the next line, and nothing is cut.
@@ -1070,6 +1196,15 @@
 		inline-size: auto;
 		max-inline-size: none;
 		font-weight: 600;
+	}
+	/* A card's cell that opens is one button over its whole line: it lays its column's name, its
+	   value and its bar as the cell itself does. */
+	.dd-table[data-layout="cards"] .dd-cell-mark {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		align-items: center;
+		gap: 2px 16px;
 	}
 	/* The column's name before each cell but the card's own name. */
 	.dd-table-label {
@@ -1196,20 +1331,19 @@
 	.dd-lines-row:not(:has(.dd-lines-avatar)) .dd-lines-text {
 		grid-column: 1 / 3;
 	}
+	/* In a narrow list a long end (a date and time) goes under its row's words; a brief one
+	   (a number, "41 min. ago") keeps its place at the end of the row. */
 	@container dd-list (max-width: 23rem) {
-		.dd-lines-meta {
+		.dd-lines-meta:not([data-brief="true"]) {
 			grid-column: 2 / -1;
 			grid-row: 2;
 			white-space: normal;
 			overflow-wrap: anywhere;
 		}
-		.dd-lines-row:not(:has(.dd-lines-avatar)) .dd-lines-meta {
+		.dd-lines-row:not(:has(.dd-lines-avatar)) .dd-lines-meta:not([data-brief="true"]) {
 			grid-column: 1 / -1;
 		}
-		.dd-lines-text {
-			grid-column-end: -1;
-		}
-		.dd-lines-row:not(:has(.dd-lines-avatar)) .dd-lines-text {
+		.dd-lines-row:has(.dd-lines-meta:not([data-brief="true"])) .dd-lines-text {
 			grid-column-end: -1;
 		}
 	}
@@ -1230,6 +1364,15 @@
 			flex-shrink: 1;
 			white-space: normal;
 			overflow-wrap: anywhere;
+		}
+		/* So does a tile's, beside its Rows and CSV buttons, to two lines: tiles are one to a row
+		   here, so a taller header moves no neighbour's. */
+		.dd-tile-title {
+			white-space: normal;
+			overflow-wrap: anywhere;
+			display: -webkit-box;
+			-webkit-box-orient: vertical;
+			-webkit-line-clamp: 2;
 		}
 		/* A phone has no width to give to a tile's margins: a chart keeps it. */
 		.dd-tile {
@@ -1315,6 +1458,14 @@
 		margin: 6px 0 0;
 		font-size: 12px;
 		color: var(--dd-muted);
+	}
+	/* A tile still showing its answer to the filters picked before: dimmed as a loading tile
+	   is, and saying so above it, so it is not taken for the answer to these. */
+	.dd-tile[data-not-updated] .dd-tile-body {
+		opacity: 0.6;
+	}
+	.dd-not-updated {
+		margin: 0 0 6px;
 	}
 	/* The widget builder: one full page, the query on the left, the live chart on the right. */
 	.dd-builder {
@@ -1807,6 +1958,35 @@
 	details.dd-builder-section > button {
 		align-self: flex-start;
 	}
+	/* The tile's display options in the builder: a name, its quiet help line, then the control. */
+	.dd-options {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		padding-block: 4px 6px;
+	}
+	.dd-option {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		min-width: 0;
+		margin: 0;
+		padding: 0;
+		border: 0;
+	}
+	.dd-option-name {
+		font-weight: 600;
+		color: var(--dd-ink);
+		padding: 0;
+	}
+	.dd-option-help {
+		font-size: 12px;
+		color: var(--dd-muted);
+	}
+	.dd-option input.dd-control[type="text"] {
+		width: 100%;
+		box-sizing: border-box;
+	}
 	:root {
 		--dd-other: #737984;
 	}
@@ -2211,9 +2391,10 @@
 	.dd-history-note {
 		font-size: 12px;
 	}
-	/* Share, and what it says: a small note hung under the button, over the page, so the
-	   header's buttons do not move as it comes and goes. A link to copy by hand may be long:
-	   it wraps, and one press selects it all. */
+	/* Share, and what it says: "Link copied" is a small note hung under the button, over the
+	   page, so the header's buttons do not move as it comes and goes; a press goes through it
+	   to whatever is under it. The link to copy by hand is a small panel there, with a close
+	   button, kept inside the page's gutter. */
 	.dd-share {
 		position: relative;
 		display: inline-flex;
@@ -2227,17 +2408,65 @@
 		inset-inline-end: 0;
 		z-index: 20;
 		width: max-content;
-		max-width: min(44ch, 80vw);
+		max-width: min(44ch, calc(100vw - 32px));
 		padding: 6px 10px;
 		border-radius: var(--dd-radius-small);
 		background: var(--dd-ink);
 		color: var(--dd-surface);
 		font-size: 12px;
-		overflow-wrap: anywhere;
-		user-select: all;
+		pointer-events: none;
 		box-shadow:
 			0 10px 30px -8px rgb(0 0 0 / 0.18),
 			0 2px 6px -2px rgb(0 0 0 / 0.08);
+	}
+	.dd-share-panel {
+		position: absolute;
+		inset-block-start: calc(100% + 6px);
+		inset-inline-end: 0;
+		z-index: 20;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: 6px 8px;
+		align-items: center;
+		width: 36ch;
+		max-width: calc(100vw - 32px);
+		min-width: 0;
+		margin: 0;
+		padding: 10px;
+		border: 1px solid var(--dd-line);
+		border-radius: var(--dd-radius);
+		background: var(--dd-surface);
+		color: var(--dd-ink);
+		font-size: 13px;
+		box-shadow:
+			0 10px 30px -8px rgb(0 0 0 / 0.18),
+			0 2px 6px -2px rgb(0 0 0 / 0.08);
+	}
+	.dd-share-line {
+		grid-column: 1 / -1;
+		margin: 0;
+	}
+	.dd-share-link {
+		min-width: 0;
+		padding: 4px 6px;
+		border: 1px solid var(--dd-line);
+		border-radius: var(--dd-radius-small);
+		background: var(--dd-surface);
+		color: inherit;
+		font: inherit;
+	}
+	/* On a phone the button may sit at the screen's edge, over the filter row: the note and the
+	   panel sit at the foot of the screen instead, inside the gutter, covering no filter. */
+	@media (max-width: 720px) {
+		.dd-share-said,
+		.dd-share-panel {
+			position: fixed;
+			inset-inline: 16px;
+			inset-block-start: auto;
+			inset-block-end: 16px;
+			width: auto;
+			max-width: none;
+		}
 	}
 	/* At phone width the panel goes over the canvas, where it opened; a row it points at scrolls its tile into view. */
 	@media (max-width: 900px) {
@@ -2294,12 +2523,31 @@
 		.dd-dashboard[data-editing="true"] {
 			padding-bottom: 72px;
 		}
-		/* Big enough to tap. */
+		/* Big enough to tap, and quiet: here they are on every tile and always in sight, so
+		   they are words without a box, closer together. */
+		.dd-tile-actions {
+			gap: 0;
+		}
 		.dd-tile-actions .dd-tile-rows {
 			min-height: 36px;
 			min-width: 36px;
-			padding: 4px 10px;
+			padding: 4px 8px;
 			font-size: 13px;
+			border-color: transparent;
+		}
+		/* The tabs scroll sideways under the header, never wrap; their buttons are big enough to
+		   tap, and a tab's name is typed at 16px so the phone does not zoom in on it. */
+		.dd-tabs {
+			flex-wrap: nowrap;
+			overflow-x: auto;
+		}
+		.dd-tabs .dd-tab-menu,
+		.dd-tabs .dd-tab-add {
+			min-width: 40px;
+			min-height: 40px;
+		}
+		.dd-tab-input {
+			font-size: 16px;
 		}
 	}
 	.dd-list li {
@@ -2516,6 +2764,7 @@
 	}
 	/* Which way the number moved and how far, in ink: it is the line's news. What it moved from
 	   stays quiet beside it. */
+	.dd-number-way,
 	.dd-number-moved {
 		color: var(--dd-ink);
 		font-weight: 600;
@@ -3779,9 +4028,14 @@
 		font-size: 18px;
 		color: var(--dd-muted);
 	}
-	.dd-fb-icon-button:hover {
+	.dd-fb-icon-button:hover:not(:disabled) {
 		background: var(--dd-fb-hover);
 		color: var(--dd-ink);
+	}
+	/* No month to turn to: the last one with a day to pick is in sight. */
+	.dd-fb-icon-button:disabled {
+		opacity: 0.3;
+		cursor: default;
 	}
 	.dd-fb-months {
 		display: flex;

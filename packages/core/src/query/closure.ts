@@ -1,5 +1,12 @@
-import { parseMemberId, resolveDimension, resolveMeasure } from "../model/member";
-import type { MeasureDef, Model } from "../model/types";
+import {
+	ownEntry,
+	parseMemberId,
+	resolveDimension,
+	resolveMeasure,
+	sourceOf,
+} from "../model/member";
+import type { MeasureDef, MemberMeta, Model } from "../model/types";
+import { didYouMean } from "../model/validate/fields";
 import type { Issue, SourceName } from "../types/primitives";
 import { derivedIssues } from "./derived-rules";
 import type { WireFilter } from "./filter";
@@ -14,17 +21,47 @@ import type { WireQuery } from "./types";
  */
 export type Closure = { sources: SourceName[]; members: string[] };
 
-type Walk = { model: Model; sources: Set<SourceName>; members: Set<string>; issues: Issue[] };
+/** Which members a typo may be offered as: those the asker may read. None unless the caller says. */
+export type Offer = (memberId: string) => boolean;
+
+type Walk = {
+	model: Model;
+	sources: Set<SourceName>;
+	members: Set<string>;
+	issues: Issue[];
+	offer: Offer;
+};
 
 function issue(w: Walk, message: string, path: readonly (string | number)[]): void {
 	w.issues.push({ code: "QUERY_INVALID", message, path });
+}
+
+/**
+ * The member a mistyped id most likely meant, among the source's own members of that kind that
+ * the model shows (never a hidden or sensitive one) and the asker may read (`offer`): a typo
+ * never names a member the asker could not see.
+ */
+function shownMeant(
+	w: Walk,
+	id: string,
+	source: string,
+	defs: Readonly<Record<string, MemberMeta>> = {},
+) {
+	const shown = Object.entries(defs).filter(
+		([name, d]) => d.hidden !== true && d.sensitive !== true && w.offer(`${source}.${name}`),
+	);
+	return didYouMean(
+		id,
+		shown.map(([name]) => `${source}.${name}`),
+	);
 }
 
 /** A dimension id seen from `source`: own or one join away, recorded as its target's own member. */
 function dimension(w: Walk, source: string, id: string, path: readonly (string | number)[]) {
 	const resolved = resolveDimension(w.model, source, id);
 	if (resolved === undefined) {
-		issue(w, `"${id}" is not a dimension of "${source}".`, path);
+		const near = shownMeant(w, id, source, sourceOf(w.model, source)?.dimensions);
+		issue(w, `"${id}" is not a dimension of "${source}".${near}`, path);
 		return resolved;
 	}
 	const name = parseMemberId(id)?.name ?? id;
@@ -36,7 +73,8 @@ function dimension(w: Walk, source: string, id: string, path: readonly (string |
 function measure(w: Walk, source: string, id: string, path: readonly (string | number)[]): void {
 	const def = resolveMeasure(w.model, source, id);
 	if (def === undefined) {
-		issue(w, `"${id}" is not a measure of "${source}".`, path);
+		const near = shownMeant(w, id, source, sourceOf(w.model, source)?.measures);
+		issue(w, `"${id}" is not a measure of "${source}".${near}`, path);
 		return;
 	}
 	w.members.add(id);
@@ -54,7 +92,7 @@ function childFilter(
 	node: { join: string; where: WireFilter },
 	path: readonly (string | number)[],
 ): void {
-	const target = w.model.sources[source]?.joins?.[node.join];
+	const target = ownEntry(sourceOf(w.model, source)?.joins, node.join);
 	if (target?.relationship !== "one_to_many") {
 		issue(w, `"${node.join}" is not a one-to-many join of "${source}".`, path);
 		return;
@@ -110,11 +148,27 @@ function aliases(w: Walk, query: WireQuery): void {
 	rankings(w, query, known);
 }
 
-/** The closure of a query, and every reference in it that does not resolve. */
-export function queryClosure(model: Model, query: WireQuery): Closure & { issues: Issue[] } {
-	const w: Walk = { model, sources: new Set(), members: new Set(), issues: [] };
+/** The query's time axis, when it has one: a dimension of the source, and a time one. */
+function timeAxis(w: Walk, source: string, query: WireQuery): void {
+	if (query.time === undefined) return;
+	const time = dimension(w, source, query.time.dimension, ["time", "dimension"]);
+	if (time !== undefined && time.dimension.kind !== "time")
+		issue(w, `"${query.time.dimension}" is not a time dimension.`, ["time", "dimension"]);
+}
+
+/**
+ * The closure of a query, and every reference in it that does not resolve. A mistyped member is
+ * offered its nearest name only among members `offer` allows: none by default.
+ */
+export function queryClosure(
+	model: Model,
+	query: WireQuery,
+	offer: Offer = () => false,
+): Closure & { issues: Issue[] } {
+	const w: Walk = { model, sources: new Set(), members: new Set(), issues: [], offer };
 	const { source } = query;
-	if (model.sources[source] === undefined) {
+	// Only a source the model declares: `constructor` names nothing here, though every object has one.
+	if (sourceOf(model, source) === undefined) {
 		issue(w, `There is no source "${source}".`, ["source"]);
 		return { sources: [], members: [], issues: w.issues };
 	}
@@ -126,11 +180,7 @@ export function queryClosure(model: Model, query: WireQuery): Closure & { issues
 	for (const [i, d] of (query.dimensions ?? []).entries())
 		dimension(w, source, d.member, ["dimensions", i, "member"]);
 	if (query.filters !== undefined) filter(w, source, query.filters, ["filters"]);
-	if (query.time !== undefined) {
-		const time = dimension(w, source, query.time.dimension, ["time", "dimension"]);
-		if (time !== undefined && time.dimension.kind !== "time")
-			issue(w, `"${query.time.dimension}" is not a time dimension.`, ["time", "dimension"]);
-	}
+	timeAxis(w, source, query);
 	aliases(w, query);
 	w.issues.push(...derivedIssues(model, query));
 	return {

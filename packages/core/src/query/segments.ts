@@ -255,7 +255,7 @@ export function withSegmentOthers<A extends Placing>(
  * The segment-Other rows of an answer and of its comparison period, in the query's layout,
  * from the answer to `segmentOtherQuery`. Each is absent when it has no row.
  */
-export function segmentOthers(
+function segmentOthers(
 	query: WireQuery,
 	folded: { rows: Rows; compare?: { rows: Rows } } | undefined,
 ): { now?: Cell[][]; before?: Cell[][] } {

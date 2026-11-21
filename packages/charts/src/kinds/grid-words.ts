@@ -57,21 +57,31 @@ export const stopsOf = (layout: Pick<GridLayout, "filled" | "empty">, data: Grid
 /** What a grid's words are written with. */
 export type Wording = { measure: Measure };
 
-/** The cell with the highest value, named as a pointer finds it; nothing when the top two read alike. */
-function highestOf(data: GridData, measure: Measure): string | undefined {
-	const cells = data.rows.flatMap((row, r) =>
+/** Every cell with a value: its row, its column, its value, and its place. */
+const valuedCells = (data: GridData) =>
+	data.rows.flatMap((row, r) =>
 		data.columns.flatMap((column, c) => {
 			const value = data.values[r]?.[c] ?? null;
 			return value === null ? [] : [{ row, column, value, at: { row: r, column: c } }];
 		}),
 	);
-	const top = topAsWritten(cells, (cell) => cell.value, measure.text);
-	if (top === undefined) return undefined;
-	const written = writtenAt(data, top.at) ?? measure.text(top.value);
-	return `Highest: ${top.row.label} · ${top.column.label}, ${written}`;
+
+/**
+ * The cell with the highest value (`way` 1) or the lowest (`way` -1), named as a pointer finds
+ * it; nothing when the two at that end read alike. The two are the ends the shades run between.
+ */
+function endOf(data: GridData, measure: Measure, way: 1 | -1): string | undefined {
+	const end = topAsWritten(
+		valuedCells(data),
+		(cell) => way * cell.value,
+		(value) => measure.text(way * value),
+	);
+	if (end === undefined) return undefined;
+	const written = writtenAt(data, end.at) ?? measure.text(end.value);
+	return `${way > 0 ? "Highest" : "Lowest"}: ${end.row.label} · ${end.column.label}, ${written}`;
 }
 
-/** The grid in words: what it is of, its rows and how many have room, its columns, its highest cell, and how many cells are empty. */
+/** The grid in words: what it is of, its rows and how many have room, its columns, its highest and lowest cells, and how many cells are empty. */
 export function describeGrid(data: GridData, at: Wording & { shown: number }): string {
 	const cells = data.rows.flatMap((_row, r) =>
 		data.columns.map((_column, c) => data.values[r]?.[c] ?? null),
@@ -84,7 +94,8 @@ export function describeGrid(data: GridData, at: Wording & { shown: number }): s
 		],
 		[
 			data.mergeNote,
-			highestOf(data, at.measure),
+			endOf(data, at.measure, 1),
+			endOf(data, at.measure, -1),
 			noValue(cells.filter((v) => v === null).length, "cell"),
 		],
 	);

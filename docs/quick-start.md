@@ -138,7 +138,7 @@ not fit the schema stops the server at start, with every problem named: a key it
 any depth, is one (a `lock` at the root rather than in `scope` says `Unknown key "lock"`, and
 `scope.locks` says `Did you mean "lock"?`), so a misplaced lock never leaves a dashboard unlocked.
 A widget's `display` options are the renderer's, and a plugin's data goes in `ext`; both keep
-keys of their own. A member the model lacks is refused when its tile runs, with the member named. `examples/acme/src/dashboards.ts` has a fuller one: filters, groups, shares.
+keys of their own. A member the model lacks is refused when its tile runs, with the member named. `examples/acme/src/dashboards/` has fuller ones: filters, groups, shares, every chart kind.
 
 ## 4. Mount the handler
 
@@ -229,8 +229,48 @@ export const dashboards = deriveDashboards({
 	time: { timezone: "America/New_York" }, // a dashboard's own zone wins; UTC when neither says
 	secret: process.env.DASHBOARDS_SECRET, // seals drill links and cursors; required in production
 });
+```
 
+`dashboards.handler` takes a Fetch `Request` and returns a `Response`, for `GET` and `POST`
+under `/api/dashboards`. Mount it in your framework:
+
+```ts
+// Hono
 app.all("/api/dashboards/*", (c) => dashboards.handler(c.req.raw));
+
+// Next.js: app/api/dashboards/[...path]/route.ts
+const handler = (request: Request) => dashboards.handler(request);
+export { handler as GET, handler as POST };
+```
+
+Express and `node:http` speak Node's request and response, so a few lines carry them across.
+The URL keeps the `Host` header's port: the handler checks a POST's `Origin` against it.
+
+```ts
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+
+async function serve(req: IncomingMessage, res: ServerResponse) {
+	const chunks: Buffer[] = [];
+	for await (const chunk of req) chunks.push(chunk as Buffer);
+	const response = await dashboards.handler(
+		new Request(new URL(req.url ?? "/", `http://${req.headers.host}`), {
+			method: req.method,
+			headers: req.headers as Record<string, string>,
+			body: chunks.length > 0 ? Buffer.concat(chunks) : undefined,
+		}),
+	);
+	res.writeHead(response.status, Object.fromEntries(response.headers));
+	res.end(Buffer.from(await response.arrayBuffer()));
+}
+
+// Express 5 (`/api/dashboards/*` in Express 4), before any body parser
+app.all("/api/dashboards/*path", serve);
+
+// node:http
+createServer((req, res) => {
+	if (req.url?.startsWith("/api/dashboards/")) void serve(req, res);
+	else yourApp(req, res);
+}).listen(3000);
 ```
 
 That last line is Hono's, which hands the handler a fetch `Request`. On Express or plain
@@ -258,6 +298,21 @@ createServer(nodeHandler(dashboards)).listen(3000);
 The request's URL comes from the Host header and the socket. Behind a proxy you run that sets
 `x-forwarded-proto` and `x-forwarded-host`, pass `nodeHandler(dashboards, { trustProxy: true })`
 so the browser's origin matches; leave it off otherwise, since any client can send those headers.
+
+An Express app usually signs its users in with middleware that leaves them on the request
+(`req.user`, `req.session`). Your `viewer` is handed a fetch `Request`, which has neither:
+`nodeRequest(request)`, from the same entry, is the Node request it was built from, so `viewer`
+reads who signed in there and does not check the session a second time.
+
+```ts
+import { type NodeRequest, nodeRequest } from "derive-dashboards/node";
+
+viewer: (request) => {
+	const node: (NodeRequest & { user?: AppUser }) | undefined = nodeRequest(request);
+	const user = node?.user;
+	return user === undefined ? null : { id: user.id, tenant: { org: user.orgId } };
+},
+```
 
 `access.can` grants only when it answers `true` (or a promise of `true`); any other answer
 refuses. Without an `access.can` function the server does not start: `deriveDashboards` throws
@@ -329,7 +384,7 @@ links never change. A dashboard people made has its own id, from the list or fro
 client is typed from `auth`: `client.call("/dashboards/get", { dashboardId })` takes each
 endpoint's body and gives its answer, your plugins' endpoints included, and a wrong path or
 body shape does not compile. Member names inside a free query (`/query/run`) are checked by the
-server, which names the ones that would work; `MemberId<typeof model>` types them in your code. Import the server's type only (`import type`), never its code.
+server, which names the member a typo most likely meant ("Did you mean ..."); `MemberId<typeof model>` types them in your code. Import the server's type only (`import type`), never its code.
 
 `<Dashboard>` takes `editable={false}` to show a dashboard read-only whatever the viewer may
 do, and `onPublish` to hear each publish (to log it or say so).

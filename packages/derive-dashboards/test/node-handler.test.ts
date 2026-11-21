@@ -12,7 +12,9 @@ import {
 	type FetchHandler,
 	type NodeHandler,
 	type NodeHandlerOptions,
+	type NodeRequest,
 	nodeHandler,
+	nodeRequest,
 } from "../src/node/index";
 import { dash, db, doc, fixtureOptions } from "./fixture";
 
@@ -129,6 +131,12 @@ const parsedFirst =
 		await handler(express, res);
 	};
 
+/** Who the app's middleware said signed in, read off the Node request behind a fetch `Request`. */
+function userOf(incoming: Request): string | undefined {
+	const node: (NodeRequest & { user?: string }) | undefined = nodeRequest(incoming);
+	return node?.user;
+}
+
 /** The handler behind an Express-style `next` that records the error and answers 502. */
 const withNext =
 	(handler: NodeHandler, seen: unknown[]): Serve =>
@@ -161,6 +169,15 @@ function oneLineThenWait(cancelled: () => void): ReadableStream<Uint8Array> {
 		},
 		pull: () => new Promise<void>(() => {}),
 		cancel: cancelled,
+	});
+}
+
+/** A body that fails before it sends anything. */
+function failsAtOnce(): ReadableStream<Uint8Array> {
+	return new ReadableStream<Uint8Array>({
+		pull() {
+			throw new Error("no tile could be read");
+		},
 	});
 }
 
@@ -364,6 +381,39 @@ describe("nodeHandler on node:http", () => {
 		expect(onError).toHaveBeenCalledWith(
 			new Error("The request has no Host header, so its URL cannot be known."),
 		);
+	});
+
+	it("answers an error with none of the handler's headers when the answer fails before its first byte", async () => {
+		// The head was set and no byte sent: the 500 that goes out is not the handler's answer, and
+		// must not carry its `dd-contract`, which a client reads as "the handler said this".
+		const headers = { "dd-contract": "abc", "cache-control": "private, max-age=60" };
+		const failing = answering(() => new Response(failsAtOnce(), { headers }));
+		const plain = await fetch(`${await mount(failing, { onError: () => {} })}/x`);
+		expect(plain.status).toBe(500);
+		expect(plain.headers.get("dd-contract")).toBeNull();
+		expect(plain.headers.get("cache-control")).toBeNull();
+		// The same through Express's `next`: its error page is the app's, not the handler's.
+		const seen: unknown[] = [];
+		const base = await listen(withNext(nodeHandler(failing), seen));
+		const handed = await fetch(`${base}/x`);
+		expect(handed.status).toBe(502);
+		expect(handed.headers.get("dd-contract")).toBeNull();
+		expect(seen).toEqual([new Error("no tile could be read")]);
+	});
+
+	it("lets the handler read what the app's middleware put on the Node request: who signed in", async () => {
+		// An Express app signs its users in with middleware that sets `req.user`. The handler is
+		// given a fetch `Request`, which has no such field: `nodeRequest` finds the Node request
+		// it was built from, so `viewer` need not check the session a second time.
+		const whoAsked: FetchHandler = {
+			handler: (incoming) => Promise.resolve(new Response(String(userOf(incoming)))),
+		};
+		const signedIn: Serve = (req, res) =>
+			nodeHandler(whoAsked)(Object.assign(req, { user: "ada" }), res);
+		const response = await fetch(`${await listen(signedIn)}/x`);
+		expect(await response.text()).toBe("ada");
+		// A request the Node handler did not build has none.
+		expect(nodeRequest(new Request("http://app.test/x"))).toBeUndefined();
 	});
 
 	it("cuts the connection and reports when the answer fails partway", async () => {

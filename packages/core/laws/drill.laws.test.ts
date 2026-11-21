@@ -6,7 +6,6 @@ import {
 	formatTextTime,
 	markedRows,
 	type ResultRows,
-	resolveRange,
 	resultColumns,
 	type WireQuery,
 } from "../src/index";
@@ -18,6 +17,7 @@ import {
 	population,
 	rowSelection,
 } from "../src/query/drill/internal";
+import { resolveRange } from "../src/time/range";
 
 /**
  * The list is the number: for every row of an answer (a group of text, text without case, a

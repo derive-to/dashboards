@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { TileResult } from "@derive-to/dashboards-core";
 import { describe, expect, it } from "vitest";
-import { sharedSpan } from "../src/dates-shown";
+import { EVERY_DATE, sharedSpan } from "../src/dates-shown";
 import { lastBucketOpen } from "../src/series";
 
 /** A weekly answer whose last row is the week of Nov 16, as the server names its buckets. */
@@ -97,7 +97,7 @@ describe("the span a dashboard says once", () => {
 		);
 	});
 
-	it("is none when most tiles read every date: two of five tiles do not speak for the dashboard", () => {
+	it("is every date when most tiles read every date: two of five tiles do not speak for the dashboard", () => {
 		const results = new Map([
 			["a", over("2026-10-18", "2026-11-16")],
 			["b", over("2026-10-18", "2026-11-16")],
@@ -105,7 +105,7 @@ describe("the span a dashboard says once", () => {
 			["d", lifetime],
 			["e", lifetime],
 		]);
-		expect(sharedSpan(results)).toBeUndefined();
+		expect(sharedSpan(results)).toBe(EVERY_DATE);
 	});
 
 	it("does not count a tile that read nothing: one refused, or one the viewer may not see", () => {

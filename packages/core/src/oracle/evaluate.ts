@@ -14,7 +14,7 @@ import { comparisonQuery } from "./time-axis";
  * With `time.whole`: the answer of the query without its grain (`withoutGrain`), its rows in
  * the layout `[...dimensions, ...measures, ...calcs]`, Other and totals one row each.
  */
-export type OracleWhole = {
+type OracleWhole = {
 	rows: Cell[][];
 	other?: Cell[][];
 	totals?: Cell[][];

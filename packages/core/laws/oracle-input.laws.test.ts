@@ -37,6 +37,7 @@ const SPOILERS: [string, (q: WireQuery) => unknown][] = [
 	["a grain that is not one", (q) => ({ ...q, time: { ...q.time, grain: "daily" } })],
 	["an unknown key", (q) => ({ ...q, limt: 5 })],
 	["no measures", (q) => ({ ...q, measures: [] })],
+	["measures left out", ({ measures: _left, ...q }) => q],
 	[
 		"a measure id out of place",
 		(q) => ({ ...q, measures: q.measures.map((m) => ({ ...m, id: "x1" })) }),
@@ -69,6 +70,14 @@ describe("the oracle's query", () => {
 			expect(differ).toEqual([]);
 		},
 	);
+
+	it("is refused with what to write when a field it needs is left out", () => {
+		const [query] = queries;
+		const { measures: _left, ...rest } = query ?? { measures: [] };
+		expect(oracleRefusal(rest)).toBe(
+			"QUERY_INVALID: measures: A query needs `measures`: a list of `{ id, measure }`.",
+		);
+	});
 
 	it("is refused when a source's data is not a list of rows", () => {
 		const [query] = queries;

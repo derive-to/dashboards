@@ -88,6 +88,10 @@ export function sizingOf(env: Env, rule: RowRule, rows: { count: number; drawn: 
 	return { ...scene, natural: naturalOf(rule, rows.count) };
 }
 
+/** How wide the names' column is for some words: as wide as the widest, never past its share of the width. */
+export const namesWidth = (words: readonly string[], env: Env) =>
+	Math.min(env.width * NAMES, Math.ceil(widest(words, TEXT.name, env.measure)));
+
 /** Where the rows named by some labels go. */
 export function rowFrame(labels: readonly string[], rule: RowRule, env: Env): RowFrame {
 	const box = contentBox(env, rule.header);
@@ -100,8 +104,10 @@ export function rowFrame(labels: readonly string[], rule: RowRule, env: Env): Ro
 	const fit = Math.min(Math.floor(room / rowHeight), rule.cap ?? Number.POSITIVE_INFINITY);
 	// How many rows fit does not depend on their names, so the names measured are the drawn ones'.
 	const shown = labels.length <= fit ? labels.length : Math.max(0, fit - 1);
-	const words = [...(rule.labelsOf?.(shown) ?? labels.slice(0, shown)), ...(rule.also ?? [])];
-	const names = Math.min(env.width * NAMES, Math.ceil(widest(words, TEXT.name, env.measure)));
+	const names = namesWidth(
+		[...(rule.labelsOf?.(shown) ?? labels.slice(0, shown)), ...(rule.also ?? [])],
+		env,
+	);
 	return {
 		names,
 		left: names + SPACE.names,

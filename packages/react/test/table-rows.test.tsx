@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ENGLISH } from "../src/messages";
 import { TableTile } from "../src/renderers/index";
 import { drawnOf, ROWS_DRAWN } from "../src/renderers/table-measure";
+import { rule } from "./stylesheet";
 
 afterEach(() => {
 	cleanup();
@@ -74,6 +75,18 @@ const long = (count: number): ResultCell[][] => [
 /** Makes every box read as `inside` wide with `needs` of content in it. */
 function boxOf(widths: { needs: number; inside: number }) {
 	vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(widths.needs);
+	vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(widths.inside);
+}
+
+/** Makes a table's box read as `inside` wide, its content as wide as the layout it is drawn in needs. */
+function boxBy(widths: { columns: number; tight: number; inside: number }) {
+	vi.restoreAllMocks();
+	vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function needs(
+		this: HTMLElement,
+	) {
+		const drawn = this.querySelector<HTMLElement>("table")?.dataset["layout"];
+		return drawn === "tight" ? widths.tight : widths.columns;
+	});
 	vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(widths.inside);
 }
 
@@ -325,6 +338,64 @@ describe("a group that is a number", () => {
 	});
 });
 
+describe("a group with no value, in a column that is not the row's name", () => {
+	const offers: ResultColumn[] = [
+		{ id: "d1", role: "dimension", label: "Offer type", type: "string" },
+		{ id: "d2", role: "dimension", label: "Coupon", type: "string" },
+		{ id: "d3", role: "dimension", label: "Pause months", type: "int" },
+		{ id: "m1", role: "measure", label: "Sessions", type: "int" },
+	];
+	const saves = (
+		<TableTile
+			answer={
+				{
+					columns: offers,
+					rows: [
+						["Pause", null, 1, 152],
+						["Discount", "HALF_OFF_1M", null, 116],
+						[null, null, null, 7],
+					],
+				} as never
+			}
+			widget={{ kind: "table", title: "Saves", queries: {} }}
+			messages={ENGLISH}
+			locale="en-US"
+		/>
+	);
+	/** A cell as the eye reads it, what a screen reader is told, and its title. */
+	const told = (cell: Element | undefined) => ({
+		seen: cell?.querySelector('[aria-hidden="true"]')?.textContent ?? cell?.textContent,
+		said: cell?.querySelector(".dd-sr-only")?.textContent,
+		title: cell?.getAttribute("title") ?? undefined,
+	});
+	const cells = (row: number) => [
+		...screen
+			.getByRole("table")
+			.querySelectorAll<HTMLElement>(`tbody tr:nth-child(${String(row + 1)}) > *`),
+	];
+
+	it("is a quiet dash, so the words do not repeat down the column; they are still said, and a pointer away", () => {
+		render(saves);
+		expect(cells(0).map((cell) => told(cell))).toEqual([
+			{ seen: "Pause" },
+			{ seen: "–", said: "No coupon", title: "No coupon" },
+			{ seen: "1" },
+			{ seen: "152" },
+		]);
+		expect(told(cells(1)[2])).toEqual({
+			seen: "–",
+			said: "No pause months",
+			title: "No pause months",
+		});
+		expect(cells(1)[2]?.dataset["empty"]).toBe("true");
+	});
+
+	it("keeps its words where it is the row's name: a row needs one", () => {
+		render(saves);
+		expect(told(cells(2)[0])).toEqual({ seen: "No offer type" });
+	});
+});
+
 describe("a table whose columns do not fit its tile", () => {
 	const answer = { columns, rows: long(2) };
 
@@ -340,6 +411,38 @@ describe("a table whose columns do not fit its tile", () => {
 		boxOf({ needs: 470, inside: 470 });
 		view.rerender(tileOf(answer));
 		expect(layout()).toEqual({ cards: false, sorts: 3, labels: [], roles: new Set([null]) });
+	});
+
+	it("is first drawn tighter, still in columns with its headers to click, and keeps that when it then fits", () => {
+		boxBy({ columns: 470, tight: 400, inside: 426 });
+		const view = render(tileOf(answer));
+		expect(screen.getByRole("table").dataset.layout).toBe("tight");
+		expect(layout()).toEqual({ cards: false, sorts: 3, labels: [], roles: new Set([null]) });
+		// With room for its columns as they are, it is drawn plainly again.
+		boxBy({ columns: 470, tight: 400, inside: 470 });
+		view.rerender(tileOf(answer));
+		expect(screen.getByRole("table").dataset.layout).toBeUndefined();
+	});
+
+	it("gives up its columns only when even tighter they do not fit", () => {
+		boxBy({ columns: 470, tight: 440, inside: 426 });
+		render(tileOf(answer));
+		expect(screen.getByRole("table").dataset.layout).toBe("cards");
+	});
+
+	it("comes back from cards to tighter columns when the box has the room they took", () => {
+		boxBy({ columns: 470, tight: 440, inside: 426 });
+		const view = render(tileOf(answer));
+		boxBy({ columns: 470, tight: 440, inside: 450 });
+		view.rerender(tileOf(answer));
+		expect(screen.getByRole("table").dataset.layout).toBe("tight");
+	});
+
+	it("lets a tighter table's column names break over lines and shortens its bars", () => {
+		expect(rule('.dd-table[data-layout="tight"] thead th')).toMatch(/white-space: normal;/u);
+		expect(rule('.dd-table[data-layout="tight"] .dd-table-bar-track')).toMatch(
+			/inline-size: \d+px;/u,
+		);
 	});
 
 	it.each([

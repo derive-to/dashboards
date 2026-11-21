@@ -125,7 +125,10 @@ function keptOf(
 			const { want } = counts(r.limit, cap);
 			// As `rankQuery` is cut: past the cap only when its limit and one more is past it too.
 			truncated ||= cap !== undefined && own.length > cap && r.limit + 1 > cap;
-			return [r.index, own.slice(0, want).map((row) => primitive(row[1 + i]))];
+			return [
+				r.index,
+				own.slice(0, want).map((row) => primitive(row[1 + i], `dimension ${i + 1}`)),
+			];
 		}),
 	);
 	return { kept, truncated };

@@ -1,5 +1,4 @@
-export { divideExact, EXACT_LIMIT, type Exact } from "./decimal";
-export { storedExact } from "./stored";
+export { EXACT_LIMIT, type Exact } from "./decimal";
 export { type ExactSum, type Operands, rowValue, sumLinear } from "./sum";
 export {
 	cellDigits,
@@ -7,5 +6,4 @@ export {
 	formatExact,
 	movePoint,
 	parseExact,
-	plainDecimal,
 } from "./text";

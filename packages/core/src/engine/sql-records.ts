@@ -92,7 +92,7 @@ export async function sqlRecords(base: SqlBase, ask: RecordsAsk): Promise<Record
 		raw.push(...(await read(pass, statement(test, want - raw.length))));
 	}
 	return {
-		rows: raw.map((r) => columns.map((c, i) => decode(c.dim, r[i]))),
-		at: raw.map((r) => r.slice(columns.length).map((v) => primitive(v))),
+		rows: raw.map((r) => columns.map((c, i) => decode(c, r[i]))),
+		at: raw.map((r) => r.slice(columns.length).map((v, i) => primitive(v, `order ${i + 1}`))),
 	};
 }

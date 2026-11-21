@@ -68,3 +68,59 @@ it.each([
 	expect(strong.tagName).toBe("STRONG");
 	expect(strong.getAttribute("title")).toBe(full);
 });
+
+// A rate's headline keeps a tenth of a point, which says more than a cell's whole percent
+// does: it is its own value in full. The panel read "24.6%" and, a pointer away, "25%".
+it("gives a rate's headline no coarser value in full", () => {
+	const rate: DrillSummary = {
+		...amountOf("0"),
+		value: 0.2462,
+		column: {
+			id: "m1",
+			role: "measure",
+			type: "float",
+			format: "percent",
+			fraction: true,
+			label: "Acceptance rate",
+		},
+	};
+	render(
+		<DashboardsProvider client={fakeClient([])} locale="en-US">
+			<Value summary={rate} parent={undefined} onRefresh={() => {}} />
+		</DashboardsProvider>,
+	);
+	const strong = screen.getByText("24.6%");
+	expect(strong.getAttribute("title")).toBeNull();
+	expect(screen.queryByText("25%")).toBeNull();
+});
+
+// The value the viewer clicked is written as the value beside it is: the panel says a value
+// moved only when it did. It read "24.6% now, 25% when the chart loaded" of a rate that had not.
+it("does not say a rate moved when it is the rate that was clicked", () => {
+	const rate: DrillSummary = {
+		...amountOf("0"),
+		value: 0.2462,
+		clicked: 0.2462,
+		column: {
+			id: "m1",
+			role: "measure",
+			type: "float",
+			format: "percent",
+			fraction: true,
+			label: "Acceptance rate",
+		},
+	};
+	render(
+		<DashboardsProvider client={fakeClient([])} locale="en-US">
+			<Value summary={rate} parent={undefined} onRefresh={() => {}} />
+		</DashboardsProvider>,
+	);
+	expect(screen.queryByText(/when the chart loaded/u)).toBeNull();
+	cleanup();
+	render(
+		<DashboardsProvider client={fakeClient([])} locale="en-US">
+			<Value summary={{ ...rate, clicked: 0.2512 }} parent={undefined} onRefresh={() => {}} />
+		</DashboardsProvider>,
+	);
+	expect(screen.getByText(/24\.6% now, 25\.1% when the chart loaded/u)).toBeTruthy();
+});

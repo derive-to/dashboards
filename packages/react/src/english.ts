@@ -1,6 +1,7 @@
 import { ENGLISH_BUILDER } from "./builder/words";
 import { ENGLISH_DRILL } from "./drill/words";
 import { relativeLabel } from "./filters/days";
+import { ENGLISH_CELL } from "./format";
 import type { ChartKind, Messages } from "./messages";
 import { ENGLISH_REVIEW } from "./review-words";
 
@@ -19,10 +20,7 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 	...ENGLISH_REVIEW,
 	...ENGLISH_DRILL,
 	...ENGLISH_BUILDER,
-	other: "Other",
-	total: "Total",
-	empty: "None",
-	noValue: "–",
+	...ENGLISH_CELL,
 	sortBy: (column) => `Sort by ${column}`,
 	showMoreRows: (more, of) => `Show ${more} more of ${of} rows`,
 	showFirstRows: (first) => `Show the first ${first} rows only`,
@@ -45,6 +43,8 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 		"Can't reach the server. Showing what was last loaded; it updates when the connection is back.",
 	dashboardSignedOutShown:
 		"Your session may have ended. Showing what was last loaded; sign in again, then reload to update it.",
+	tileNotUpdated: "Not updated for these filters. Sign in again to see it.",
+	shareCopyByHand: "Copy this link to share this view.",
 	dashboardMissing: "This dashboard isn't here. It may not be published yet, or it was removed.",
 	rowsFailed: "These rows could not be loaded.",
 	rows: "Rows",
@@ -139,7 +139,7 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 	chartPoints: "Points to open (arrow keys move between them)",
 	keptAside: ({ display, queries, fields }) => {
 		const parts = [
-			...(display ? ["its display settings"] : []),
+			...(display ? ["its other display settings"] : []),
 			...(fields.length === 0 ? [] : [`its own ${fields.join(", ")}`]),
 			...(queries.length === 0
 				? []
@@ -147,7 +147,7 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 						`its ${queries.map((q) => `"${q}"`).join(", ")} ${queries.length === 1 ? "query" : "queries"}`,
 					]),
 		];
-		return `Kept as they are: ${parts.join(" and ")}. This builder edits the title, the chart and the main query.`;
+		return `Kept as they are: ${parts.join(" and ")}. This builder edits the title, the chart, its options and the main query.`;
 	},
 	followsFilters: (labels) =>
 		labels.length === 0
@@ -174,6 +174,20 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 	undo: "Undo",
 	discardAsk: (n) => (n === 1 ? "Discard 1 change?" : `Discard all ${String(n)} changes?`),
 	emptyTab: "Nothing here yet. Add a widget to start.",
+	addTab: "Add tab",
+	newTab: (n) => (n < 2 ? "New tab" : `New tab ${String(n)}`),
+	tabName: "Tab name",
+	tabNameEmpty: "A tab needs a name",
+	tabOptions: (title) => `Tab options for ${title}`,
+	renameTab: "Rename",
+	moveTabLeft: "Move left",
+	moveTabRight: "Move right",
+	removeTab: "Remove tab",
+	removeTabAsk: (title, tiles) =>
+		tiles === 0
+			? `Remove "${title}"?`
+			: `Remove "${title}" and its ${String(tiles)} ${tiles === 1 ? "tile" : "tiles"}?`,
+	lastTab: "A dashboard needs at least one tab.",
 	discardConfirm: "Discard changes",
 	deleteNewAsk: "Delete this new dashboard? It was never published.",
 	deleteNewConfirm: "Delete dashboard",

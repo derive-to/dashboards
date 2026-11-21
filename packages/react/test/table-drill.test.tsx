@@ -5,6 +5,7 @@ import { rowEntry } from "../src/drill/state";
 import { formatCell } from "../src/format";
 import { ENGLISH } from "../src/messages";
 import { TableTile } from "../src/renderers/index";
+import { rule } from "./stylesheet";
 
 afterEach(cleanup);
 
@@ -63,6 +64,37 @@ describe("a table of two lines", () => {
 		fireEvent.click(screen.getByRole("button", { name: "open m2" }));
 		fireEvent.click(screen.getByRole("button", { name: "open m1" }));
 		expect(opened).toEqual(["m2", "m1"]);
+	});
+});
+
+describe("a table drawn as cards whose cells open", () => {
+	it("holds each cell's column name inside the button that opens it, so one box lays the name, the value and its bar on a line", () => {
+		// A box too narrow for the columns, however they are drawn.
+		vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(470);
+		vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(300);
+		render(
+			<TableTile
+				answer={answer as never}
+				widget={{ kind: "table" } as never}
+				messages={ENGLISH}
+				locale="en-US"
+				drill={namedOnly([])}
+			/>,
+		);
+		vi.restoreAllMocks();
+		expect(screen.getByRole("table").dataset["layout"]).toBe("cards");
+		const hours = screen.getByRole("button", { name: "open m1" });
+		expect([...hours.children].map((child) => child.className)).toEqual([
+			"dd-table-label",
+			"dd-table-value",
+		]);
+		// The name is for the eye: the button still says what it opens, and the cell holds nothing else.
+		expect(hours.querySelector(".dd-table-label")?.getAttribute("aria-hidden")).toBe("true");
+		expect(hours.parentElement?.children).toHaveLength(1);
+		const mark = rule('.dd-table[data-layout="cards"] .dd-cell-mark');
+		expect(mark).toMatch(/display: flex;/u);
+		expect(mark).toMatch(/flex-wrap: wrap;/u);
+		expect(mark).toMatch(/justify-content: space-between;/u);
 	});
 });
 

@@ -1,9 +1,10 @@
-import type {
-	Control,
-	MetaMember,
-	MetaResponse,
-	Picks,
-	Primitive,
+import {
+	type Control,
+	type MetaMember,
+	type MetaResponse,
+	type Picks,
+	type Primitive,
+	parseMemberId,
 } from "@derive-to/dashboards-core";
 import { useContext, useEffect, useMemo, useState } from "react";
 import useSWR from "swr";
@@ -96,13 +97,13 @@ export function useControlValues(
 
 /** A member in the viewer's meta: its own source's dimension, or one a join reaches. */
 export function fieldOf(meta: MetaResponse | undefined, member: string): MetaMember | undefined {
-	const [sourceName, a, b] = member.split(".");
-	const source = meta?.sources.find((s) => s.name === sourceName);
-	if (source === undefined || a === undefined) return undefined;
-	if (b === undefined) return source.dimensions.find((d) => d.id === member);
-	const join = source.joins.find((j) => j.name === a);
+	const ref = parseMemberId(member);
+	const source = meta?.sources.find((s) => s.name === ref?.source);
+	if (ref === undefined || source === undefined) return undefined;
+	if (ref.join === undefined) return source.dimensions.find((d) => d.id === member);
+	const join = source.joins.find((j) => j.name === ref.join);
 	const target = meta?.sources.find((s) => s.name === join?.source);
-	return target?.dimensions.find((d) => d.id === `${target.name}.${b}`);
+	return target?.dimensions.find((d) => d.id === `${target.name}.${ref.name}`);
 }
 
 /**

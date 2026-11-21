@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { nearest } from "../model/validate/fields";
+import { didYouMean } from "../model/validate/fields";
 import { unionError } from "./union-error";
 
 /**
@@ -18,8 +18,7 @@ function knownKeys(inst: unknown): string[] {
 
 /** One unknown key in words: what it is, and the key it most likely meant. */
 function unknownKey(key: string, known: readonly string[]): string {
-	const near = nearest(key, known);
-	return `Unknown key "${key}".${near === undefined ? "" : ` Did you mean "${near}"?`}`;
+	return `Unknown key "${key}".${didYouMean(key, known)}`;
 }
 
 /** The message for keys a shape does not have: each named, the nearest valid key offered, and the keys it takes. */
@@ -94,7 +93,14 @@ function ownProto(input: unknown, ctx: z.RefinementCtx): unknown {
  * A map of input, keyed by `key`: every key a reserved name refuses is refused at its path,
  * `__proto__` from JSON too. The strictness law holds every map of input to be one of these.
  */
-export const map = <V extends z.ZodType>(value: V) => z.preprocess(ownProto, z.record(key, value));
+export const map = <V extends z.ZodType>(value: V) =>
+	z.preprocess(
+		ownProto,
+		// A key refused says why (`reserved`), not zod's "Invalid key in record".
+		z.record(key, value, {
+			error: (issue) => (issue.code === "invalid_key" ? issue.issues[0]?.message : undefined),
+		}),
+	);
 
 /** The step every `map` takes before its record, for the strictness law to find. */
 export const MAP_GUARD = ownProto;

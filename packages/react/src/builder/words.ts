@@ -57,6 +57,16 @@ export type BuilderMessages = {
 	formulaUses: (names: readonly string[]) => string;
 	formulaProblem: (problem: FormulaProblem) => string;
 	addCalculation: string;
+	/** The short name of each display option the builder sets: "Second figure", "Bars". */
+	optionNames: Readonly<Record<string, string>>;
+	/** What each display option does, the quiet line under its name. */
+	optionHelp: Readonly<Record<string, string>>;
+	/** A one-entry option's first choice when the tile then picks for itself: "Automatic". */
+	optionAutomatic: string;
+	/** A one-entry option's first choice when the tile then shows nothing there: "None". */
+	optionNone: string;
+	/** Options, for a kind with no option of its own beyond the two every kind has. */
+	nothingToSet: string;
 };
 
 const ENGLISH_OPS: Record<Op, string> = {
@@ -122,4 +132,47 @@ export const ENGLISH_BUILDER: BuilderMessages = {
 		return `Expected a number, a measure or a bracket at character ${String(p.at)}.`;
 	},
 	addCalculation: "Add calculation",
+	optionNames: {
+		value: "Main figure",
+		secondary: "Second figure",
+		full: "Write amounts in full",
+		bars: "Bars",
+		heat: "Shade by value",
+		compact: "Closer rows",
+		title: "Row title",
+		subtitle: "Under the title",
+		avatar: "Avatar",
+		meta: "Number at the end",
+		href: "Link",
+		against: "Read against",
+		share: "Show as shares",
+		ownScales: "A scale for each chart",
+		keepDateRange: "Keep its own dates",
+		empty: "When there is no data",
+	},
+	// Written for the person at the builder. Core's own lines (`DISPLAY_HELP`) are for an agent
+	// reading a tool's definition, and speak of query entries.
+	optionHelp: {
+		value:
+			"The figure shown large. Automatic picks a calculation when there is one, else the first value.",
+		secondary: "A second, smaller figure under the number, beside its name.",
+		full: "Write every amount in full. Without it, amounts of a thousand or more are rounded to whole units.",
+		bars: "Draw a bar beside each value, as long as the value is against the column's largest.",
+		heat: "Shade each cell by its value, darker for more.",
+		compact: "Draw the rows closer together.",
+		title: "What each row is titled by.",
+		subtitle: "What is written under the title.",
+		avatar: "Whose initials make the row's avatar.",
+		meta: "What ends each row: a number, or how long ago.",
+		href: "A link for each row. {entry} becomes that entry's value, as in /tasks/{id}.",
+		against: "A value each bar is read against (a goal, an average), drawn as a tick on the bar.",
+		share: "Draw each band as its share of the whole.",
+		ownScales:
+			"Give each small chart its own scale. Without it they share one, so their heights compare.",
+		keepDateRange: "Keep this tile's own dates, whatever period the dashboard or a viewer picks.",
+		empty: "What the tile says when there is nothing to show.",
+	},
+	optionAutomatic: "Automatic",
+	optionNone: "None",
+	nothingToSet: "Nothing to set for this kind",
 };

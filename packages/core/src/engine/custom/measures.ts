@@ -13,6 +13,8 @@ type WireFilter = NonNullable<WireQuery["filters"]>;
 
 /** A query measure as aggregates the host computes, and how their cells become its cell. */
 export type Planned = {
+	/** The measure's id, to name it when the host answers it wrongly. */
+	member: string;
 	aggregates: ReadMeasure[];
 	decode: (cells: readonly HostCell[]) => Cell;
 	/** Whether the store can rank by it: its first aggregate is the measure itself. */
@@ -21,6 +23,8 @@ export type Planned = {
 	less?: Less;
 };
 
+/** A measure planned before it is named. */
+type Plan = Omit<Planned, "member">;
 type OfMeasure = Extract<MeasureDef, { of: unknown }>;
 /** `counted`: an exact sum also counts its values, so it can be subtracted (`sumLess`). */
 type Ctx = { at: Binding; source: string; line: WireFilter | undefined; counted: boolean };
@@ -68,7 +72,7 @@ const average =
 		return cellOf(divide(exactNum(sum, numeric.scale), exactNum(n, 0)), true);
 	};
 
-function ofPlan(ctx: Ctx, def: Exclude<OfMeasure, { kind: "ratio" }>): Planned {
+function ofPlan(ctx: Ctx, def: Exclude<OfMeasure, { kind: "ratio" }>): Plan {
 	const where = whereOf(ctx, def);
 	if (def.kind === "percentile") {
 		const of = operandOf(ctx, def, "float");
@@ -97,7 +101,7 @@ function ofPlan(ctx: Ctx, def: Exclude<OfMeasure, { kind: "ratio" }>): Planned {
 	return { aggregates, decode: counted, ranks: true, less: sumLess(numeric.scale) };
 }
 
-function planOf(ctx: Ctx, def: MeasureDef): Planned {
+function planOf(ctx: Ctx, def: MeasureDef): Plan {
 	if (def.kind === "ratio") return ratio(ctx, def);
 	if (def.kind !== "count") return ofPlan(ctx, def);
 	const distinct = def.distinct === undefined ? {} : { distinct: def.distinct };
@@ -111,7 +115,7 @@ function planOf(ctx: Ctx, def: MeasureDef): Planned {
 }
 
 /** A ratio reads both operands' aggregates; its cell is their quotient. */
-function ratio(ctx: Ctx, def: Extract<MeasureDef, { kind: "ratio" }>): Planned {
+function ratio(ctx: Ctx, def: Extract<MeasureDef, { kind: "ratio" }>): Plan {
 	const operand = (name: string) => {
 		const found = ctx.at.model.sources[ctx.source]?.measures[name];
 		if (found === undefined)
@@ -132,9 +136,10 @@ function ratio(ctx: Ctx, def: Extract<MeasureDef, { kind: "ratio" }>): Planned {
  * `counted`: exact sums count their values too, so Other can be the total less the kept groups.
  */
 export function planMeasures(at: Binding, query: WireQuery, counted = false): Planned[] {
-	return queryMeasures(at, query).map((m) =>
-		planOf({ at, source: query.source, line: m.line, counted }, m.def),
-	);
+	return queryMeasures(at, query).map((m) => ({
+		...planOf({ at, source: query.source, line: m.line, counted }, m.def),
+		member: m.member,
+	}));
 }
 
 /** The cell an aggregate has over no rows: a count is zero, anything else no value. */

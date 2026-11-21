@@ -2,7 +2,7 @@ import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import { type Env, gridChart, type Scene } from "../src/index";
-import { LINE } from "../src/theme";
+import { LINE, SPACE } from "../src/theme";
 import { numbers } from "./arbitraries";
 import { KINDS, sized } from "./every-kind";
 import { revenue } from "./every-kind-cases";
@@ -23,7 +23,8 @@ import { revenue } from "./every-kind-cases";
  *   whose numbers leave its marks none, is asked for its rows' height and then asks for none.
  */
 const ROWS = ["ranked bars", "dumbbell", "funnel", "waterfall", "grid"] as const;
-const FILLS = ["line", "column", "area", "multiples", "stat", "scatter", "histogram"] as const;
+// Small multiples ask for the height of a panel for every series: `multiples-natural.laws` holds that.
+const FILLS = ["line", "column", "area", "stat", "scatter", "histogram"] as const;
 
 /** A width with room for names, marks and numbers, so a row chart draws its rows. */
 const widths = fc.integer({ min: 360, max: 1400 });
@@ -100,8 +101,9 @@ describe("a chart of rows says the height its rows ask for", () => {
 			gridChart({ rows, columns, values: cells }, { measure: revenue }, env);
 		const room = sized(360, 320);
 		const laidOut = draw(room);
-		// The names over the columns (a tick's line and 6), then 9 rows of a cell's fullest 30.
-		expect(laidOut.natural).toBe(LINE.tick + 6 + 9 * 30);
+		// The names over the columns (a tick's line and 6), then 9 rows of a cell's fullest 30,
+		// then the legend under them (the gap under a plot and a tick's line).
+		expect(laidOut.natural).toBe(LINE.tick + 6 + 9 * 30 + SPACE.under + LINE.tick);
 		expect(draw({ ...room, sizing: true }).natural).toBe(laidOut.natural);
 		expect(draw({ ...room, height: laidOut.natural ?? 0 }).natural).toBe(laidOut.natural);
 	});

@@ -49,11 +49,15 @@ on the one control, and it reaches the tiles of each:
 	ops: ["equals", "in"], values: "lookup", multi: true },
 ```
 
-A tile is narrowed through the first of `member` and `also` that its source can read. The
+A tile is narrowed through the first of `member` and `also` that its source can read, so their
+order is the precedence; a tile whose source reads none of them reports the pick dropped. The
 control's label, type and listed values are `member`'s, so put first the source that has every
 value. Each name must be a field of the model, on a source no other name of the control is on,
-and of the same kind as `member`; a dashboard in code that gets one wrong stops the server with
-the name, and an edit that adds one is refused.
+and hold the same type of value as `member` (a text field read through a join, a bucket's labels
+and a text expression all hold text, so they mix with a text field). With `defineDashboard`, an
+`also` field of another type does not compile. A dashboard in code that gets one wrong stops the
+server (`DOCUMENT_INVALID`), and an edit that adds one is refused (`EDIT_REFUSED`), each naming
+the field with the issue `CONTROL_FIELD` and, for a typo, the field it most likely meant.
 
 **Lots of filters.** The first four filters the dashboard declares stay on the bar (`pinned`); the
 rest wait in the **Filter** menu, which shows how many it holds (`+3`). A filter set from the menu
@@ -84,12 +88,13 @@ filter's pick, which changes no dates, leaves them as they are. On a phone the
 control is the first pill of the filter row, set or not, and says the same there and in the
 sheet of every filter. "Most" is more than half of the tiles that read their data, the tiles
 that read every date among them: a dashboard of one tile says that tile's dates, and one where
-most tiles read every date says "Each widget's own". A tile that covers
-other dates says its own under its title, and wherever the dashboard says dates of its own, or
-dates are picked, a tile that reads every date whatever is picked says "All time"
+most tiles read every date (lifetime figures) says "All time", once, in the same place. A tile
+that covers other dates says its own under its title, and wherever the dashboard says a range
+of dates, or dates are picked, a tile that reads every date whatever is picked says "All time"
 (`messages.tileAllTime`). Calendar picks travel as plain days (`2026-10-01`) and the server reads them in the
 dashboard's time zone, which the picker names ("Days in America/New York"); "today" is today
-there too, so a range never shifts by a day. Future days can be picked, for scheduled work.
+there too, so a range never shifts by a day. A day after today cannot be picked, unless the bar
+is given `futureDays` for a dashboard of scheduled work (see the options below).
 
 **Numbers.** Quick picks from the field's `buckets` and a min and max, checked before they apply:
 finite numbers only, and only the boxes the control's `ops` give (a minimum for `gte`/`gt`, a
@@ -197,7 +202,14 @@ reset's element rules, and your own rules on `dd-*` classes win when they come l
 
 ## Options
 
-`FilterBar` takes options beside its props. Wrap it once and give it to the provider:
+`FilterBar` takes options beside its props. Pass them on the dashboard, with nothing to wrap:
+
+```tsx
+<Dashboard id="default:acme" filterBar={{ shortcuts: false, pinned: 6 }} />
+```
+
+Or, for every dashboard at once and for options that are components, wrap the bar and give it
+to the provider:
 
 ```tsx
 import { FilterBar, type FilterBarProps } from "derive-dashboards/react";
@@ -227,6 +239,10 @@ function MyFilterBar(props: FilterBarProps) {
 - `shortcuts`: whether the bar takes its two keys, F to open the Filter menu and Shift+F to
   remove the last filter. On by default; pass `false` on a page with keys of its own, and the
   Filter button shows no key.
+- `futureDays`: whether a day after today can be picked in the date control's calendar. Off by
+  default: days to come are dimmed, the arrow keys stop at today, and there is no month to turn
+  to past this one. Today is the dashboard's, in the zone its days are read in. Pass `true` for a
+  dashboard of what is planned (renewals, bookings).
 - `icons`: an icon per control id: any component taking `className`, such as one from
   lucide-react. None by default.
 - `renderMark`: what sits before a value, such as an avatar. Return `undefined` to keep the

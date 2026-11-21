@@ -2,7 +2,7 @@ import type { DrillCrumb, DrillSummary } from "@derive-to/dashboards-core";
 import { type ReactNode, useEffect, useId, useRef } from "react";
 import { useDashboards } from "../context";
 import { formatCell, formatInstantAt } from "../format";
-import { formatHeadline } from "../headline";
+import { formatFull, formatHeadline } from "../headline";
 import { countOf, countText } from "./counts";
 import { Notes, valueColumn } from "./Notes";
 
@@ -243,7 +243,7 @@ export function Value({
 	onRefresh: () => void;
 }) {
 	const format = useDashboards();
-	const value = formatCell(summary.value, valueColumn(summary), format);
+	const value = formatFull(summary.value, valueColumn(summary), format);
 	// The panel's large number is a headline, as the tile's it was opened from: an amount of a
 	// thousand or more in whole units, and in full a pointer away.
 	const headline = formatHeadline(summary.value, valueColumn(summary), format);

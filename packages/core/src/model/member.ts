@@ -1,4 +1,4 @@
-import type { DimensionDef, MeasureDef, Model } from "./types";
+import type { DimensionDef, MeasureDef, Model, SourceDef } from "./types";
 
 /** A member id: `source.name` for an own member, `source.join.name` one join away. */
 export type MemberRef = { source: string; join?: string; name: string };
@@ -12,10 +12,22 @@ export function parseMemberId(id: string): MemberRef | undefined {
 	return third === undefined ? { source, name: second } : { source, join: second, name: third };
 }
 
+/**
+ * The entry a name from outside the model names in one of its maps: only the map's own, so
+ * `toString`, `constructor` or `__proto__` never reads what every object inherits.
+ */
+export function ownEntry<T>(map: Readonly<Record<string, T>> | undefined, name: string) {
+	return map !== undefined && Object.hasOwn(map, name) ? map[name] : undefined;
+}
+
+/** The source a name from outside the model names; none for a name the model does not have. */
+export const sourceOf = (model: Model, name: string): SourceDef | undefined =>
+	ownEntry(model.sources, name);
+
 export type ResolvedDimension = { source: string; join?: string; dimension: DimensionDef };
 
 function ownDimension(model: Model, source: string, name: string): ResolvedDimension | undefined {
-	const dimension = model.sources[source]?.dimensions[name];
+	const dimension = ownEntry(sourceOf(model, source)?.dimensions, name);
 	return dimension === undefined ? undefined : { source, dimension };
 }
 
@@ -25,10 +37,24 @@ function joinedDimension(
 	join: string,
 	name: string,
 ): ResolvedDimension | undefined {
-	const def = model.sources[source]?.joins?.[join];
+	const def = ownEntry(sourceOf(model, source)?.joins, join);
 	if (def === undefined || def.relationship === "one_to_many") return undefined;
-	const dimension = model.sources[def.to]?.dimensions[name];
+	const dimension = ownEntry(sourceOf(model, def.to)?.dimensions, name);
 	return dimension === undefined ? undefined : { source: def.to, join, dimension };
+}
+
+/** The type of value a dimension holds: what a filter on it compares and a column of it is. */
+export type DimensionValueType = "string" | "number" | "boolean" | "time";
+
+/**
+ * The type of value a dimension holds, the one owner of it: a number, a boolean or a time as
+ * declared, an expression as its `type`, and text for the rest (a string, a ref to a joined
+ * label, a bucket's labels).
+ */
+export function dimensionValueType(def: DimensionDef): DimensionValueType {
+	if (def.kind === "number" || def.kind === "boolean" || def.kind === "time") return def.kind;
+	if (def.kind === "expr") return def.type;
+	return "string";
 }
 
 /**
@@ -55,7 +81,7 @@ export function resolveMeasure(
 ): MeasureDef | undefined {
 	const ref = parseMemberId(id);
 	if (ref === undefined || ref.source !== sourceName || ref.join !== undefined) return undefined;
-	return model.sources[sourceName]?.measures[ref.name];
+	return ownEntry(sourceOf(model, sourceName)?.measures, ref.name);
 }
 
 /** A dimension's place in a default records view: text first, then time, then the rest. */
@@ -75,7 +101,7 @@ const DEFAULT_RECORD_COLUMNS = 12;
  * records endpoint and a drill's Items.
  */
 export function recordDimensions(model: Model, sourceName: string): string[] {
-	const def = model.sources[sourceName];
+	const def = sourceOf(model, sourceName);
 	if (def === undefined) return [];
 	// The field that names each row leads, so a table of rows says which row is which.
 	const title = def.records?.title;

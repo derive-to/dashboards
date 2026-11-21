@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import { nearest } from "../model/validate/fields";
+import { meant, nearest } from "../model/validate/fields";
 
 type BranchIssue = { code: string; path: readonly PropertyKey[]; message: string };
 
@@ -40,7 +40,7 @@ const depth = (issues: readonly BranchIssue[]) =>
 /** "Expected an object with …", and the key the input most likely meant when one is close. */
 function expected(all: readonly string[], own: readonly string[]): string {
 	const near = own.map((key) => nearest(key, all)).find((key) => key !== undefined);
-	return `Expected an object with ${oneOf(all)}.${near === undefined ? "" : ` Did you mean "${near}"?`}`;
+	return `Expected an object with ${oneOf(all)}.${meant(near)}`;
 }
 
 /**

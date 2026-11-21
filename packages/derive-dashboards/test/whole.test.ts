@@ -103,7 +103,9 @@ describe("the result cache", () => {
 		const plain = byDay({ time: { ...byDay().time, whole: undefined } });
 		const first = await ask(byDay());
 		expect(first.receipt.cache).toBe("miss");
-		const without = await ask(JSON.parse(JSON.stringify(plain)));
+		// Sent as JSON is: a key held as undefined is not sent at all.
+		const sent: unknown = JSON.parse(JSON.stringify(plain));
+		const without = await ask(sent as object);
 		expect(without.receipt.cache).toBe("miss");
 		expect(without.whole).toBeUndefined();
 		const again = await ask(byDay());

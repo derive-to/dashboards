@@ -45,8 +45,9 @@ export type ChartProps = {
 	 * says how tall it is with every row at its fullest and none left out (`Scene.natural`); told
 	 * to fit, its stage is that tall, up to the most a tile grows (`--dd-fit-most`, 560 pixels
 	 * unless a theme says otherwise), past which its rows close up and then are counted. The box
-	 * then says so (`data-fit="content"`), for whatever sizes itself by what it holds. A chart
-	 * that fills any height it is given (over time, a grid of panels) asks for none and still
+	 * then says so (`data-fit="content"`), for whatever sizes itself by what it holds. Small
+	 * multiples say how tall a panel for every series is, and fit the same way. A chart that
+	 * fills any height it is given (a line, columns or an area over time) asks for none and still
 	 * fills its box, as does one with no room to draw a row. A `height` given is kept, and `fit`
 	 * then does nothing. A chart told to fit is always measured, with a `width` given too: its
 	 * most is the theme's to say, so a server writes its box at the height asked for, with the
@@ -55,7 +56,8 @@ export type ChartProps = {
 	 * rows answers without laying a row out; pass `fit` for a chart of rows, since any other is
 	 * laid out once more for nothing. The height is asked at the `width` given, or a usual tile's
 	 * (640) until the box is measured: a grid of more rows than its cells allow at its real width
-	 * asks again once measured, and is laid out a second time.
+	 * asks again once measured, and is laid out a second time, as small multiples are whose real
+	 * width gives another number of panels across.
 	 */
 	fit?: boolean;
 	/**

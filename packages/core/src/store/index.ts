@@ -3,7 +3,6 @@ export {
 	createTable,
 	type StoreDialect,
 	schemaChecks,
-	schemaStatements,
 	type TableCheck,
 } from "./ddl";
 export {

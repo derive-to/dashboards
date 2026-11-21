@@ -12,6 +12,7 @@ import { compareGroupLabel } from "../drill/words";
 import { formatCell, plotValue } from "../format";
 import type { CellFormat, Messages } from "../messages";
 import { depthOf, reachOf } from "./table-scale";
+import { valueText } from "./table-whole";
 
 // One cell of a table, by what it holds: words cut to one line, a number set to the right, yes
 // or no as a quiet badge, a value with a bar as long as it stands beside its column's largest,
@@ -32,11 +33,23 @@ export function rowMark(marks: DrillMarkProps | undefined) {
 	return { row: { onClick, "data-drill": "" }, button };
 }
 
-/** A cell's content, inside the button that opens it when the cell is a mark. */
-function Marked({ mark, children }: { mark: CellMark | undefined; children: ReactNode }) {
-	if (mark === undefined) return <>{children}</>;
+/**
+ * A cell's content, inside the button that opens it when the cell is a mark. A card's cell is
+ * led by its column's name (`label`), and the button holds that too: one box then lays the
+ * name, the value and its bar on a line, and the whole line opens the cell.
+ */
+function Marked(props: { mark: CellMark | undefined; label?: ReactNode; children: ReactNode }) {
+	const { mark, label, children } = props;
+	if (mark === undefined)
+		return (
+			<>
+				{label}
+				{children}
+			</>
+		);
 	return (
 		<button type="button" className="dd-cell-mark" {...mark}>
+			{label}
 			{children}
 		</button>
 	);
@@ -61,6 +74,8 @@ export type CellAt = {
 	format: CellFormat & { messages: Messages };
 	/** The columns drawn beyond their numbers, by column id. */
 	measured: ReadonlyMap<string, Measured>;
+	/** The value columns written in whole units, by column id (`wholeColumns`). */
+	whole: ReadonlySet<string>;
 	/** The row's place in the answer. */
 	place: number;
 	/** Whether the table is drawn as cards: each cell then says it is one, and is led by its column's name. */
@@ -140,18 +155,22 @@ function ValueCell(props: {
 	const Tag = at.heading ? "th" : "td";
 	// A total, and a cell with no value, are drawn plain: no bar, no shade.
 	const how = at.total || cell === null ? undefined : at.measured.get(column.id);
-	const text = how?.texts.get(at.place) ?? formatCell(cell, column, at.format);
+	const text = how?.texts.get(at.place) ?? valueText(cell, column, at);
+	// An amount written in whole units is in full a pointer away.
+	const full = at.whole.has(column.id) ? formatCell(cell, column, at.format) : text;
 	const shade = shadeOf(cell, how);
 	return (
 		<Tag
 			data-numeric="true"
+			title={full === text ? undefined : full}
 			data-empty={cell === null ? "true" : undefined}
 			data-heat={shade === undefined ? undefined : "true"}
 			style={shade}
 			{...semantics(at)}
 		>
-			<Label column={column} at={at} />
-			<Marked mark={mark}>{valueBody(text, cell, at, how)}</Marked>
+			<Marked mark={mark} label={<Label column={column} at={at} />}>
+				{valueBody(text, cell, at, how)}
+			</Marked>
 		</Tag>
 	);
 }
@@ -168,8 +187,7 @@ function WordCell(props: {
 	if (typeof cell === "boolean") {
 		return (
 			<Tag {...semantics(at)}>
-				<Label column={column} at={at} />
-				<Marked mark={mark}>
+				<Marked mark={mark} label={<Label column={column} at={at} />}>
 					<span className="dd-badge" data-tone={cell ? "accent" : "neutral"}>
 						{formatCell(cell, column, at.format)}
 					</span>
@@ -180,17 +198,29 @@ function WordCell(props: {
 	// A dimension with no value on a row is named as that ("No owner"), in the muted colour. In a
 	// column of numbers the words keep the column's side, under the numbers and their heading.
 	const text = groupName(at, { cell, column }, at.format);
+	// Only the row's name needs the words in sight: in any other column they would repeat down it.
+	const none = cell === null && !at.heading;
 	return (
 		<Tag
 			data-empty={cell === null ? "true" : undefined}
 			data-numeric={isNumeric(column) ? "true" : undefined}
+			title={none ? text : undefined}
 			{...semantics(at)}
 		>
-			<Label column={column} at={at} />
-			<Marked mark={mark}>
-				<span className="dd-table-text">{text}</span>
+			<Marked mark={mark} label={<Label column={column} at={at} />}>
+				{none ? <NoValue text={text} /> : <span className="dd-table-text">{text}</span>}
 			</Marked>
 		</Tag>
+	);
+}
+
+/** No value, in a column that is not the row's name: a dash for the eye, the words ("No coupon") for a screen reader. */
+function NoValue({ text }: { text: string }) {
+	return (
+		<span className="dd-table-text">
+			<span aria-hidden="true">–</span>
+			<span className="dd-sr-only">{text}</span>
+		</span>
 	);
 }
 

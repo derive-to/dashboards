@@ -1,0 +1,108 @@
+import type { DrillGroupedView, ResultCell, ResultColumn } from "@derive-to/dashboards-core";
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { Bars } from "../src/drill/Bars";
+import { DashboardsProvider } from "../src/index";
+import { fakeClient, receipt } from "./fake";
+
+afterEach(cleanup);
+
+// A Breakdown of the change says each group now, what it was, and how it moved. How it moved
+// is written as the line itself is: a rate's change in points (the difference of two percents
+// is no percent of anything, and no fraction either), an amount's as an amount. It read
+// "7.6%, was 12%, −0.041".
+
+const dimension: ResultColumn = { id: "d1", role: "dimension", label: "Reason", type: "string" };
+const before = (type: ResultColumn["type"]): ResultColumn => ({
+	id: "c1",
+	role: "calc",
+	label: "Before",
+	type,
+	signed: true,
+});
+const change = (type: ResultColumn["type"]): ResultColumn => ({
+	id: "c2",
+	role: "calc",
+	label: "Change",
+	type,
+	signed: true,
+});
+
+/** A Breakdown of the change of one line, with its total row. */
+const view = (line: ResultColumn, rows: ResultCell[][]): DrillGroupedView => ({
+	by: "breakdown",
+	member: "choice.reason",
+	offered: [],
+	drill: { answer: "a", closed: [] },
+	change: true,
+	answer: {
+		columns: [dimension, line, before(line.type), change(line.type)],
+		rows,
+		status: "complete",
+		receipt,
+	},
+});
+
+const draw = (line: ResultColumn, rows: ResultCell[][]) =>
+	render(
+		<DashboardsProvider client={fakeClient([])} locale="en-US">
+			<Bars view={view(line, rows)} entry="m1" onOpen={() => {}} />
+		</DashboardsProvider>,
+	);
+
+const values = () =>
+	[...document.querySelectorAll(".dd-drill-bar-value")].map((value) => value.textContent);
+
+describe("a Breakdown of the change", () => {
+	it("writes a rate's change in points, whichever way its column holds a rate", () => {
+		const share: ResultColumn = {
+			id: "m1",
+			role: "measure",
+			label: "Acceptance rate",
+			type: "float",
+			format: "percent",
+			fraction: true,
+		};
+		draw(share, [
+			["Technical issues", 0.076, 0.117, -0.041],
+			["Only needed it for a project", 0.28, 0.248, 0.032],
+			["Too expensive", 0.25, 0.2496, 0.0004],
+			[{ mark: "all" }, 0.246, 0.2508, -0.0048],
+		]);
+		expect(values()).toEqual([
+			"7.6%, was 12%, −4.1 pts",
+			"28%, was 25%, +3.2 pts",
+			// A move under a twentieth of a point is written to the figures that show it.
+			"25%, was 25%, +0.04 pts",
+		]);
+		expect(screen.getByText("vs 25%, −0.5 pts")).toBeTruthy();
+		cleanup();
+		const { fraction: _fraction, ...points } = share;
+		draw(points, [["Technical issues", 7.6, 11.7, -4.1]]);
+		expect(values()).toEqual(["7.6%, was 12%, −4.1 pts"]);
+	});
+
+	it("writes an amount's change as an amount, with its sign", () => {
+		const revenue: ResultColumn = {
+			id: "m1",
+			role: "measure",
+			label: "Revenue",
+			type: "decimal",
+			unit: "USD",
+		};
+		const usd = (v: string): ResultCell => ({ t: "decimal", v });
+		draw(revenue, [
+			["Discount", usd("821.50"), usd("700"), usd("121.50")],
+			["Pause", usd("183"), usd("200.25"), usd("-17.25")],
+			[{ mark: "all" }, usd("1004.50"), usd("900.25"), usd("104.25")],
+		]);
+		expect(values()).toEqual(["$821.50, was $700, +$121.50", "$183, was $200.25, −$17.25"]);
+		expect(screen.getByText("vs $900.25, +$104.25")).toBeTruthy();
+	});
+
+	it("writes a count's change as before", () => {
+		const deals: ResultColumn = { id: "m1", role: "measure", label: "Deals", type: "int" };
+		draw(deals, [["Ada", 9, 3, 6]]);
+		expect(values()).toEqual(["9, was 3, +6"]);
+	});
+});

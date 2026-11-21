@@ -68,6 +68,13 @@ export type Messages = ReviewMessages &
 		 * It does not update until the viewer signs in again.
 		 */
 		dashboardSignedOutShown: string;
+		/**
+		 * On a tile that still shows its answer to the filters picked before, because a sign-in
+		 * layer turned away its request for the filters picked now.
+		 */
+		tileNotUpdated: string;
+		/** Share, where the clipboard is refused: the line over the link to copy by hand. */
+		shareCopyByHand: string;
 		/** A dashboard this viewer cannot find: never published, removed, or not shared with them. */
 		dashboardMissing: string;
 		rowsFailed: string;
@@ -172,7 +179,7 @@ export type Messages = ReviewMessages &
 			ofFirstStep: (percent: string) => string;
 			ofStepBefore: (percent: string) => string;
 		};
-		/** What the builder keeps as it was, though it cannot edit it. */
+		/** What the builder keeps as it was, though it cannot edit it: `display` is a display option it does not offer for the kind. */
 		keptAside: (kept: {
 			display: boolean;
 			queries: readonly string[];
@@ -211,6 +218,24 @@ export type Messages = ReviewMessages &
 		discardAsk: (changes: number) => string;
 		/** A tab with no widgets yet, while editing. */
 		emptyTab: string;
+		/** After the last tab while editing: adds a tab. */
+		addTab: string;
+		/** A new tab's name: "New tab", then "New tab 2" when that is taken. */
+		newTab: (n: number) => string;
+		/** The field a tab's name is edited in, and what it says when left empty. */
+		tabName: string;
+		tabNameEmpty: string;
+		/** Screen-reader name of the button that opens a tab's menu, which says which tab. */
+		tabOptions: (title: string) => string;
+		/** A tab's menu: Rename, Move left, Move right, Remove tab. */
+		renameTab: string;
+		moveTabLeft: string;
+		moveTabRight: string;
+		removeTab: string;
+		/** Remove tab while it asks, naming the tab and how many tiles go with it. */
+		removeTabAsk: (title: string, tiles: number) => string;
+		/** Why the only tab cannot be removed. */
+		lastTab: string;
 		/** The button that confirms a discard, so it never reads the same as the one that asked. */
 		discardConfirm: string;
 		/** Discard on a dashboard never published, which goes with its draft. */

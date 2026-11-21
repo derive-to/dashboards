@@ -31,6 +31,15 @@ const NO_NUMBER = "–";
 const digitsOf = (value: NumberValue): string | undefined =>
 	typeof value === "number" ? plainDecimal(value) : plainDecimalText(value.v);
 
+/**
+ * The sign a column's numbers are written with. A change (`signed`) says which way it went,
+ * so a rise has its plus (+2.32, +$340.03) and nothing has neither; anything else has a sign
+ * only when it is below nothing.
+ */
+const signOf = (shape: NumberShape): Intl.NumberFormatOptions => ({
+	signDisplay: shape.signed === true ? "exceptZero" : "negative",
+});
+
 /** Decimal text as Intl's percent takes it: a fraction as it is, points two places down. */
 const shifted = (digits: string, fraction: boolean): `${number}` =>
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- decimal text, with an exponent Intl reads
@@ -51,7 +60,7 @@ function percentText(
 	const style: Intl.NumberFormatOptions = {
 		style: "percent",
 		...percentDigits(weigh(cell), fraction ? 1 : 100),
-		signDisplay: shape.signed === true ? "exceptZero" : "negative",
+		...signOf(shape),
 	};
 	return writeStyled(formats, style, shifted(digits, fraction));
 }
@@ -64,16 +73,21 @@ const DURATION_UNITS = [
 ] as const;
 
 /** Seconds in the largest unit that keeps the value at one or more: 90 is "1.5 min". A tick keeps three figures (75 is "1.25 min"). */
-function durationText(formats: Formats, seconds: number, tick: boolean): string {
+function durationText(
+	formats: Formats,
+	seconds: number,
+	how: { tick: boolean; sign?: Intl.NumberFormatOptions },
+): string {
 	const size = Math.abs(seconds);
 	const [unit, per] = DURATION_UNITS.find(([, n]) => size >= n) ?? ["second", 1];
-	const digits = tick ? tickDigits(seconds / per, 1, false) : digitsFor(seconds / per, 1);
+	const digits = how.tick ? tickDigits(seconds / per, 1, false) : digitsFor(seconds / per, 1);
 	const style = { style: "unit" as const, unit, unitDisplay: "short" as const, ...digits };
-	return writeStyled(formats, style, seconds / per);
+	return writeStyled(formats, { ...style, ...how.sign }, seconds / per);
 }
 
 /** Decimal text in the reader's locale, exactly: Intl formats the digits, never a float. */
-function exactText(text: string, formats: Formats, currency: string | undefined): string {
+function exactText(text: string, formats: Formats, shape: NumberShape): string {
+	const currency = currencyOf(shape.unit);
 	const cents = text.split(".")[1] ?? "";
 	// Whole amounts read without ".00" (1,168,000); anything with cents keeps its currency's places.
 	const most = placesIn(formats, currency);
@@ -90,7 +104,8 @@ function exactText(text: string, formats: Formats, currency: string | undefined)
 			: fine(size);
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- decimal text, which Intl formats exactly
 	const digits = text as `${number}`;
-	const written = writeStyled(formats, { ...fraction, ...moneyOf(currency) }, digits);
+	const style = { ...fraction, ...moneyOf(currency), ...signOf(shape) };
+	const written = writeStyled(formats, style, digits);
 	// An amount past what Intl holds is written as infinite: its own digits are the truth.
 	return written.includes("∞") ? text : written;
 }
@@ -101,11 +116,12 @@ export function textOf(value: NumberValue, shape: NumberShape, formats: Formats)
 	if (plain === undefined) return NO_NUMBER;
 	if (shape.format === "percent") return percentText(formats, value, plain, shape);
 	const seconds = typeof value === "number" ? value : Number(value.v);
-	if (shape.format === "duration") return durationText(formats, seconds, false);
+	if (shape.format === "duration")
+		return durationText(formats, seconds, { tick: false, sign: signOf(shape) });
+	if (typeof value !== "number") return exactText(value.v, formats, shape);
 	const currency = currencyOf(shape.unit);
-	if (typeof value !== "number") return exactText(value.v, formats, currency);
 	const digits = digitsFor(value, placesIn(formats, currency));
-	return writeStyled(formats, { ...digits, ...moneyOf(currency) }, value);
+	return writeStyled(formats, { ...digits, ...moneyOf(currency), ...signOf(shape) }, value);
 }
 
 /** A value of a percent or a plain or money tick, short: three figures, compact. */
@@ -117,7 +133,7 @@ export function tickOf(value: number, shape: NumberShape, formats: Formats): str
 		const style = { style: "percent" as const, ...tickDigits(value, fraction ? 1 : 100, false) };
 		return writeStyled(formats, style, shifted(plain, fraction));
 	}
-	if (shape.format === "duration") return durationText(formats, value, true);
+	if (shape.format === "duration") return durationText(formats, value, { tick: true });
 	const currency = currencyOf(shape.unit);
 	const digits = tickDigits(value, 1, currency !== undefined);
 	return writeStyled(formats, { ...digits, ...moneyOf(currency) }, value);

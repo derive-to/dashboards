@@ -10,7 +10,14 @@ import type {
 	TilesRequest,
 	WireQuery,
 } from "@derive-to/dashboards-core";
-import { type ClientSchemas, checkContract, type Reader, readerOf } from "./read";
+import {
+	type ClientSchemas,
+	checkContract,
+	type Reader,
+	readerOf,
+	redirectedAway,
+	unfollowed,
+} from "./read";
 
 /** The answer and body of one of the library's endpoints, from the one contract in core. */
 type Answer<P extends keyof CoreContract> = Promise<CoreContract[P]["answer"]>;
@@ -124,6 +131,27 @@ async function* tileLines(
 		throw new DashboardsError(502, { code: "RETRYABLE", message: "The answer was cut off." });
 }
 
+/** Whether a request failed because it was stopped, which is never a failure to tell anyone of. */
+const stopped = (error: unknown, init: RequestInit) =>
+	init.signal?.aborted === true || (error instanceof Error && error.name === "AbortError");
+
+/**
+ * Asks without following a redirect, since the handler never sends one. A browser that follows
+ * a sign-in layer's redirect to a page on another origin fails CORS, and fetch rejects as if the
+ * server were down. A redirect is followed once, to see whose answer is behind it: the handler's
+ * (behind a trailing slash, say) is read; a page the browser will not let this page read is a
+ * sign-in page on another site, a viewer turned away.
+ */
+async function ask(doFetch: typeof fetch, url: string, init: RequestInit): Promise<Response> {
+	const first = await doFetch(url, { ...init, redirect: "manual" });
+	if (!unfollowed(first)) return first;
+	try {
+		return await doFetch(url, { ...init, redirect: "follow" });
+	} catch (error) {
+		throw stopped(error, init) ? error : redirectedAway(url);
+	}
+}
+
 /** What a typed client reads from the server: pass `typeof dashboards` (what `deriveDashboards` returned). */
 export type DashboardsServer = { $Infer: { Endpoints: object } };
 
@@ -163,7 +191,7 @@ export function createDashboardsClient<S extends DashboardsServer = DashboardsSe
 	const reader = readerOf(options.schemas);
 	const request = async (path: string, body: unknown, signal?: AbortSignal) => {
 		const url = `${base}${path}`;
-		const response = await doFetch(url, {
+		const response = await ask(doFetch, url, {
 			method: body === undefined ? "GET" : "POST",
 			credentials: "same-origin",
 			headers: { "content-type": "application/json", ...options.headers?.() },
