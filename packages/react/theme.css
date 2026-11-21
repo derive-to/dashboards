@@ -635,9 +635,11 @@
 		}
 		/*
 		 * A tile whose height is its rows (a table, a list, a chart of rows) or a short state (a
-		 * refusal, no data) is as tall as what it draws, up to the rows it was given, as it is on a
-		 * phone: a row of such tiles is no taller than its tallest, and what is longer scrolls. A
-		 * tile still waiting for its first answer keeps its rows, so the page does not jump.
+		 * refusal, no data) is as tall as what it draws, as it is on a phone. It is not held to
+		 * the rows it was given: a table that stopped there hid its last rows and its total
+		 * behind a scroll of its own. What stops it is what its renderer draws (a table's first
+		 * rows, a chart's most, `--dd-fit-most`). A tile still waiting for its first answer keeps
+		 * its rows, so the page does not jump.
 		 */
 		.dd-dashboard[data-editing="false"]
 			.dd-cell:is(
@@ -648,11 +650,6 @@
 			):not(:has(.dd-tile-state[aria-busy="true"])) {
 			contain: none;
 			min-height: 0;
-			max-height: calc(
-				var(--dd-at-rows, 1) *
-				(var(--dd-track) + var(--dd-between)) -
-				var(--dd-between)
-			);
 			--dd-chart-grow: 1;
 		}
 	}
